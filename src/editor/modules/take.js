@@ -7,15 +7,19 @@ import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { val, get, part, editor } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
-import { live, motion, refresh, triggerAge } from '../workspace/live.js'
+import { live, motion, triggerAge } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 
 const { frames, rows } = media
 const current = (m) => val(m, 'asset').id
 function change(m, id) {
   if (id === current(m)) return
-  editor.session.reshape(m, (asset) => (asset.id = id))
-  refresh()
+  const s = editor.session
+  try {
+    s.edit('Change recording', () => s.reshape(m, (asset) => (asset.id = id)))
+  } catch (e) {
+    say('Sample · ' + e.message)
+  }
 }
 async function read(m, file) {
   const { session: s } = editor,

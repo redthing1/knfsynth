@@ -12,6 +12,12 @@ const control = (patch, id) =>
 
 const phrase = ({ serial, seq }) => ({ serial, steps: seq.steps, events: seq.events })
 
+const withPhrase = (p, { serial, steps, events }) => ({
+  ...p,
+  serial,
+  seq: { ...p.seq, steps, events }
+})
+
 // An undo should only rewind automation targets that this edit actually moved.
 // Decide that once, while both sides of the edit still have their original values.
 function step(name, p, after) {
@@ -30,8 +36,8 @@ function step(name, p, after) {
 class Session {
   constructor(patch, notify = () => {}, other = patch, second = false) {
     if (patch.device !== other.device) throw Error('Choose the same instrument on both sides')
-    const first = copy(validate(patch))
-    this.initial = [first, other === patch ? first : copy(validate(other))]
+    const first = copy(validate(patch, other))
+    this.initial = [first, other === patch ? first : copy(other)]
     this.bank = this.initial.map((p) => this.side(p))
     this.active = second ? 1 : 0
     this.notify = notify
@@ -59,6 +65,9 @@ class Session {
   }
   get p() {
     return this.state.p
+  }
+  get other() {
+    return this.bank[1 - this.active].p
   }
   get kit() {
     return this.p.device === 'Drum'
@@ -190,7 +199,7 @@ class Session {
       result = fn(this.p)
       edits = phases || swapped ? null : changes(before, this.p)
       // reject an invalid graph before it reaches undo or the audio host.
-      if (!edits) validate(this.p)
+      if (!edits || edits.some((e) => e.key === 'asset')) validate(this.p, this.other)
     } catch (e) {
       this.finish(true)
       throw e
@@ -209,7 +218,7 @@ class Session {
     const next = { serial: draft.serial, steps, events }
     if (steps === this.p.seq.steps && JSON.stringify(events) === JSON.stringify(this.p.seq.events))
       return
-    validate({ ...this.p, serial: next.serial, seq: { ...this.p.seq, steps, events } })
+    validate(withPhrase(this.p, next), this.other)
     this.record({ name, pattern: phrase(this.p) })
     this.setPattern(next)
   }
@@ -238,7 +247,7 @@ class Session {
   }
   useSound(patch) {
     if (this.pending || patch.device !== this.p.device) throw Error('Cannot replace this sound')
-    const next = this.side(validate(patch))
+    const next = this.side(validate(patch, this.other))
     const sound = this.exchange(next)
     this.record({ name: 'Use ' + patch.name, sound })
     this.refresh({ replace: { from: sound.selection } })
@@ -248,7 +257,11 @@ class Session {
     const src = redo ? future : past,
       dst = redo ? past : future
     if (this.pending || !src.length) return
-    const snap = src.pop()
+    // the other side may have acquired recordings since this edit.
+    const snap = src.at(-1)
+    const next = snap.pattern ? withPhrase(this.p, snap.pattern) : (snap.sound?.p ?? snap.p)
+    validate(next, this.other)
+    src.pop()
     if (snap.pattern) {
       dst.push({ name: snap.name, pattern: phrase(this.p) })
       this.setPattern(snap.pattern)
@@ -279,6 +292,7 @@ class Session {
     this.refresh({ edits: changes(before, this.p), rewind: !samePhrase(before, this.p) })
   }
   duplicate() {
+    validate(this.p, this.p)
     const i = 1 - this.active
     const other = this.bank[i]
     this.bank[i] = this.side(this.p)

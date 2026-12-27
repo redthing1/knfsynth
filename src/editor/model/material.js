@@ -103,9 +103,12 @@ function checked(file) {
 
 const pack = (data) => checked(attach(copy(data)))
 
+function pair(a, b, active = 0, view) {
+  return { format: 'KNF A/B', version: 1, sides: [a, b], active, view }
+}
+
 function snapshot(s, view) {
-  const sides = s.bank.map((side) => side.p)
-  return attach({ format: 'KNF A/B', version: 1, sides, active: s.active, view })
+  return attach(pair(s.bank[0].p, s.bank[1].p, s.active, view))
 }
 
 const comparison = (s, view) => checked(copy(snapshot(s, view)))
@@ -167,8 +170,10 @@ function open(file) {
   return { patch: patches[0], other: patches[1], second: !!data.active, view: data.view }
 }
 
-export const validate = (p) => {
-  documents.checkEdit(p, recordings(p))
+export function validate(p, other) {
+  // the two sides share one file and pay for each unique recording once.
+  const data = other ? pair(p, other) : p
+  documents.checkEdit(data, recordings(data))
   return p
 }
 

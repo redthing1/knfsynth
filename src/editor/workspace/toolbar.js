@@ -8,11 +8,19 @@ import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
 import { settings } from './settings.js'
 import { monitorLabel } from './listening.js'
-import { ask } from './messages.js'
+import { ask, say } from './messages.js'
 import { setView } from './navigation.js'
 import { read } from './readout.js'
 import { recall } from './recall.js'
 import { browse } from '../library/browser.js'
+
+export function changeHistory(action) {
+  try {
+    action()
+  } catch (error) {
+    say(error.message)
+  }
+}
 
 function renderTop() {
   const { select, cycle } = editor.documents
@@ -50,11 +58,11 @@ function renderTop() {
     'folder'
   )
   const undo = id(
-    icon('Undo', 'undo', () => s.undo()),
+    icon('Undo', 'undo', () => changeHistory(() => s.undo())),
     'undo'
   )
   const redo = id(
-    icon('Redo', 'redo', () => s.undo(true)),
+    icon('Redo', 'redo', () => changeHistory(() => s.undo(true))),
     'redo'
   )
   const compare = segments('Compare', ['A', 'B'], s.active === 1 ? 'B' : 'A', (_, i) =>
@@ -64,7 +72,7 @@ function renderTop() {
   const cp = short(
     'Copy current sound to the other side and edit it',
     s.active ? 'B → A' : 'A → B',
-    () => s.duplicate(),
+    () => changeHistory(() => s.duplicate()),
     'flat copy-side'
   )
   const view = segments('Workspace', recall.layouts, editor.layout, (name) => setView(name))

@@ -35,7 +35,7 @@ import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
 import { showParam } from './readout.js'
 import { recall } from './recall.js'
 import { resizeSurface } from './resize.js'
-import { historyButtons, renderTop } from './toolbar.js'
+import { changeHistory, historyButtons, renderTop } from './toolbar.js'
 
 const views = recall.layouts
 
@@ -210,7 +210,7 @@ function listen() {
     if (e.ctrlKey || e.metaKey) {
       if (k === 'z' && !editor.session.pending) {
         e.preventDefault()
-        editor.session.undo(e.shiftKey)
+        changeHistory(() => editor.session.undo(e.shiftKey))
       }
       if (k === 's') {
         e.preventDefault()

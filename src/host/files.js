@@ -11,11 +11,10 @@ function choose(accept) {
   })
 }
 
-const limit = limits.fileBytes
-
 async function open() {
   const file = await choose('.json,.knf')
   if (!file) return null
+  const limit = limits.fileBytes
   if (file.size > limit) throw Error(`Patch exceeds ${limit / 1e6} MB`)
   return JSON.parse(await file.text())
 }
@@ -35,9 +34,13 @@ function fileAccess(write = download) {
     open,
     recording,
     save(data, title) {
-      const text = JSON.stringify(data, null, 2)
-      if (new TextEncoder().encode(text).length > limit)
-        throw Error('Patch too large · use shorter takes')
+      const encoder = new TextEncoder()
+      let text = JSON.stringify(data, null, 2)
+      if (encoder.encode(text).length > limits.fileBytes) {
+        text = JSON.stringify(data)
+        if (encoder.encode(text).length > limits.fileBytes)
+          throw Error('Patch too large · use shorter takes')
+      }
       return write(name(title) + '.knf.json', text, 'application/json')
     },
     saveMidi(bytes, title) {
