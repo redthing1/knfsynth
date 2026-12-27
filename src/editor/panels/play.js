@@ -10,6 +10,7 @@ import { setDock } from '../workspace/navigation.js'
 
 const keys = 'awsedftgyhujkolp;'
 const pads = 'asdfghjk'
+const fingers = new Map()
 const pressedKeys = new Map(),
   timers = new Map()
 let serial = 0
@@ -105,17 +106,23 @@ function piano() {
   }
   kb.style.setProperty('--available', white)
   kb.append(...nodes)
-  let active = new Map()
+
   function keydown(e) {
     const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.note')
-    const k = target?.dataset.trigger
-    if (!k || active.get(e.pointerId) === k) return
-    const n = 'finger' + e.pointerId
-    if (active.has(e.pointerId)) up(n)
-    active.set(e.pointerId, k)
+    const key = target?.dataset.trigger
+    const previous = fingers.get(e.pointerId)
+    if (!key || (previous && pressedKeys.get(previous) === key)) return
+
     const rect = target.getBoundingClientRect()
-    const vel = e.shiftKey ? 49 : Math.round(50 + 76 * clamp((e.clientY - rect.y) / rect.height))
-    down(n, +k, vel)
+    const velocity = e.shiftKey
+      ? 49
+      : Math.round(50 + 76 * clamp((e.clientY - rect.y) / rect.height))
+    const id = 'finger' + ++serial
+    fingers.set(e.pointerId, id)
+
+    // overlap the two keys so the player can glide without a new attack.
+    down(id, +key, velocity)
+    if (previous) up(previous)
   }
   kb.onpointerdown = (e) => {
     if (e.button === 0) {
@@ -127,10 +134,7 @@ function piano() {
   kb.onpointermove = (e) => {
     if (kb.hasPointerCapture(e.pointerId)) keydown(e)
   }
-  kb.onlostpointercapture = (e) => {
-    up('finger' + e.pointerId)
-    active.delete(e.pointerId)
-  }
+  kb.onlostpointercapture = (e) => raiseFinger(e.pointerId)
   return kb
 }
 
@@ -175,6 +179,7 @@ function refreshLoop() {
 }
 
 function clearKeys() {
+  fingers.clear()
   pressedKeys.clear()
   for (const timer of timers.values()) clearTimeout(timer)
   timers.clear()
@@ -265,7 +270,12 @@ function renderPlay() {
   refreshLoop()
 }
 
-export const raiseFinger = (id) => up('finger' + id)
+export function raiseFinger(pointer) {
+  const id = fingers.get(pointer)
+  if (!id) return
+  fingers.delete(pointer)
+  up(id)
+}
 
 export const pressure = new Parameter({ name: 'Pressure', min: 0, max: 127, initial: 0, step: 1 })
 
