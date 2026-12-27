@@ -16,10 +16,14 @@ function canvas(title, cls = '') {
   })
   plot.append(g)
   plot.svg = g
+
+  // repeated meter frames can invalidate the whole plot even when nothing moved.
   plot.trace = (cls = 'main-line') => {
     const path = svg('path', { class: cls })
     g.append(path)
-    return (d) => path.setAttribute('d', d)
+    return (d) => {
+      if (path.getAttribute('d') !== d) path.setAttribute('d', d)
+    }
   }
   plot.handle = (label, style = 'node') => {
     const point = span(style)
@@ -38,7 +42,7 @@ function canvas(title, cls = '') {
       t = span('legend')
       plot.append(t)
     }
-    t.textContent = txt
+    if (t.textContent !== txt) t.textContent = txt
   }
   return plot
 }

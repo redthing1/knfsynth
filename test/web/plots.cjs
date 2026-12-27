@@ -2,9 +2,40 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, engine, math } = require('./setup.cjs')
+const { canvas } = require('../../src/editor/fabric/plot.js')
 const { addEvent, addMod } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
 const { defs } = require('../../src/knf/patch/catalog.js')
+
+test('repeated meter frames leave an unchanged path and legend untouched', (t) => {
+  const legend = {}
+  const path = {}
+  const surface = { append() {}, setAttribute() {}, querySelector: () => legend }
+  const trace = {
+    getAttribute: (key) => path[key],
+    setAttribute: (key, value) => (path[key] = value)
+  }
+  globalThis.document = {
+    createElement: () => surface,
+    createElementNS: (_, tag) => (tag === 'path' ? trace : surface)
+  }
+  t.after(() => delete globalThis.document)
+
+  const plot = canvas('Filter')
+  const line = plot.trace()
+  function paint(d, text) {
+    line(d)
+    plot.text(text)
+    assert.equal(path.d, d)
+    assert.equal(legend.textContent, text)
+  }
+  paint('M0 1', '440 Hz')
+  paint('M0 2', '880 Hz')
+
+  Object.freeze(path)
+  Object.freeze(legend)
+  paint('M0 2', '880 Hz')
+})
 
 test('the step display, a held LFO and the first rendered frame agree under swing', () => {
   const rate = 48000
