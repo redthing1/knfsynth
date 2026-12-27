@@ -1,7 +1,7 @@
 // Build the C++ view of the same parameter definitions loaded by the editor.
 // Wire numbers last for one build. Saved controls use their stable names.
 'use strict'
-const fs = require('node:fs')
+const output = require('./output.cjs')
 const {
   defs,
   shapes,
@@ -171,4 +171,4 @@ constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngin
 constexpr bool is_effect(module_kind k) noexcept { return ${kindTest(effects)}; }
 } // namespace knf
 `
-fs.writeFileSync(process.argv[2], result)
+output('generated/knf/patch/catalog.hpp', result)

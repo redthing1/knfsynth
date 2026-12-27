@@ -211,7 +211,7 @@ void session_edits() {
   auto before = project.current().find(101)->current().value;
   window->consume(project.begin_block(), recorded);
   CHECK(project.current().find(101)->current().value == before && recorded.count == 2);
-  CHECK(window->display(48000).find("Low wire") != std::string::npos);
+  CHECK(window->display(48000).find(project.current().save()) != std::string::npos);
 
   // saturating the UI queue must still end the gesture.
   bool full = false;

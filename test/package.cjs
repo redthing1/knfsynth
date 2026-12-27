@@ -3,8 +3,10 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const vm = require('node:vm')
 const { native } = require('../tools/bundle.cjs')
-const { fragments } = require('../tools/editor.cjs')
-const { pack } = require('../tools/library.cjs')
+const { execFileSync } = require('node:child_process')
+const { readFileSync } = require('node:fs')
+const page = require('../tools/editor.cjs')
+const read = (file) => readFileSync(path.join(__dirname, '..', file))
 
 function checkImports(modules) {
   const checked = new Set()
@@ -30,13 +32,18 @@ function checkImports(modules) {
 async function check() {
   const { script, modules } = await native(require(path.resolve(process.argv[2])))
   checkImports(modules)
-  const parts = fragments(script)
-  const { entries } = pack()
-  assert.equal(parts.length, entries.length + 1)
-  const html = parts.reduce(
-    (out, part, i) => out + (i ? JSON.stringify(entries[i - 1].file) : '') + part,
-    ''
-  )
+  const html = execFileSync(process.argv[3], ['--print'], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024
+  })
+  const expected = page(script)
+    .replace('@knf-font@', () =>
+      read('src/editor/fabric/type/inter-variable.ttf').toString('base64')
+    )
+    .replace('@knf-engine@', () => read('web/generated/engine.js').toString())
+    .replace('@knf-library@', () => read('web/generated/library.js').toString())
+  assert(html === expected, 'Embedded page differs from the packaged editor')
+
   // drive startup up to the first host request. the editor must open the entire
   // factory bank before asking for the current project, even without web audio.
   const packets = []

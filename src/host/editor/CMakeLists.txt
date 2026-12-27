@@ -1,19 +1,7 @@
-set(page "${generated}/editor.cpp")
-file(GLOB_RECURSE editor_files CONFIGURE_DEPENDS
-  "${PROJECT_SOURCE_DIR}/src/editor/*.js" "${PROJECT_SOURCE_DIR}/src/editor/*.css"
-  "${PROJECT_SOURCE_DIR}/src/editor/*.ttf"
-  "${PROJECT_SOURCE_DIR}/src/knf/*.js" "${PROJECT_SOURCE_DIR}/src/host/*.js")
-add_custom_command(OUTPUT "${page}"
-  COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated}"
-  COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/editor.cjs" "${esbuild_SOURCE_DIR}" "${page}"
-  DEPENDS ${editor_files} ${presets}
-          "${PROJECT_SOURCE_DIR}/tools/bundle.cjs"
-          "${PROJECT_SOURCE_DIR}/web/index.html"
-          "${PROJECT_SOURCE_DIR}/web/generated/engine.js"
-          "${PROJECT_SOURCE_DIR}/tools/library.cjs" "${PROJECT_SOURCE_DIR}/tools/editor.cjs"
-  VERBATIM)
-
-add_library(knf_view STATIC "${page}" view.cpp preferences.cpp)
+add_library(knf_view STATIC page.cpp view.cpp preferences.cpp)
+knf_embed(knf_view editor generated/editor.html.in)
+knf_embed(knf_view engine web/generated/engine.js)
+knf_embed(knf_view font src/editor/fabric/type/inter-variable.ttf)
 target_link_libraries(knf_view PUBLIC knf_library)
 knf_warnings(knf_view)
 

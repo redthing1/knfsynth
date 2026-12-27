@@ -4,7 +4,7 @@ Open [web/index.html](../web/index.html) directly to play the packaged instrumen
 
 ## App and plug-in together
 
-On macOS install a recent Xcode toolchain, CMake 3.25 or newer and Node.js 22.13 or newer. On Linux use a C++20 compiler plus the [standalone](#standalone) and [plug-in](#linux-and-windows) development packages. Run this [CMake workflow](https://cmake.org/cmake/help/v3.25/manual/cmake.1.html#run-a-workflow-preset) from the KNF directory.
+On macOS install a recent Xcode toolchain and CMake 3.25 or newer. On Linux use a C++20 compiler plus the [standalone](#standalone) and [plug-in](#linux-and-windows) development packages. Run this [CMake workflow](https://cmake.org/cmake/help/v3.25/manual/cmake.1.html#run-a-workflow-preset) from the KNF directory.
 
 ```sh
 cmake --workflow --preset desktop
@@ -26,7 +26,7 @@ cmake --install build/desktop --config Release --component plugin --prefix "$HOM
 
 ## Native
 
-Use a C and C++20 toolchain, CMake 3.20 or newer and Node.js 22.13 or newer. The build uses Node to read the [control catalog](../src/knf/patch/catalog.js). CMake fetches the pinned [yyjson reader](https://github.com/ibireme/yyjson/releases/tag/0.13.0) once per build directory. It verifies the archive and compiles one C file. For an offline build, pass `-DFETCHCONTENT_SOURCE_DIR_YYJSON=/path/to/yyjson-0.13.0` to CMake.
+Use a C and C++20 toolchain and CMake 3.20 or newer. The default build uses packaged assets and needs no JavaScript tools. CMake fetches the pinned [yyjson reader](https://github.com/ibireme/yyjson/releases/tag/0.13.0) once per build directory. It verifies the archive and compiles one C file. For an offline build, pass `-DFETCHCONTENT_SOURCE_DIR_YYJSON=/path/to/yyjson-0.13.0` to CMake.
 
 ```sh
 cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
@@ -77,13 +77,13 @@ CMake produces `KNF.clap` with a Cocoa window and WebKit editor.
 
 In REAPER add KNF Voice to a track, open Undertow, and play or enter MIDI. Travel is already in the first macro slot. Right-click its name and use **Host automation** to inspect the binding. Record a sweep with the track in Touch, then return it to Read. Add KNF Drum on a second track and open Hold. Save the project, quit, reopen and play before opening either editor. The sweep and the kit should both play. **Save A + B** in the editor also creates a portable file for the web instrument.
 
-With CLAP enabled, `ctest` also loads the built plug-in as a host would. It checks factory state, short reads and writes, parameter changes, timing, note lifetimes and the audio against the WebAssembly player. It does not open a window.
+With CLAP enabled, `ctest` also loads the built plug-in as a host would. It checks factory state, short reads and writes, parameter changes, timing, note lifetimes and audio output without opening a window. Enable [web tools](#editor) to compare the audio and saved state against the WebAssembly player.
 
 ## WebAssembly
 
 The offline player and the embedded editor use the same module. It requires [standard WebAssembly SIMD](https://emscripten.org/docs/porting/simd.html) for the oscillator and resonator. The browser player also uses AudioWorklet. Neither needs a server or shared memory.
 
-Install the [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34) for your build machine. Set `WASI_SDK_PATH` to the extracted folder. With CMake 3.25 or newer run `cmake --workflow --preset web` to build, package and test. On Windows select Ninja via `CMAKE_GENERATOR`. To run the individual steps use a separate build directory.
+Install Node.js 22.13 or newer and the [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34) for your build machine. Set `WASI_SDK_PATH` to the extracted folder. With CMake 3.25 or newer run `cmake --workflow --preset web` to build, package and test. On Windows select Ninja via `CMAKE_GENERATOR`. To run the individual steps use a separate build directory.
 
 ```sh
 cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release \
@@ -93,20 +93,21 @@ cmake --build build/wasm --target knf-package
 
 On Windows use Ninja for the cross build and pass `-G Ninja`. In PowerShell use `$env:WASI_SDK_PATH` and put the configure command on one line.
 
-The packaging target checks that the player has no system imports. It rebuilds the three scripts in `web/generated/`. Use it after changing C++ or the control catalog.
+The packaging target checks that the player has no system imports. It updates the offline scripts, the desktop window template, the factory index and the C++ control table. Use it after changing the player or the [control catalog](../src/knf/patch/catalog.js).
 
 ## Editor
 
-The [browser](../src/host/web/start.js) and [native window](../src/host/editor/start.js) import the [same editor](../src/editor/workspace/app.js). The browser has a separate [audio worklet](../src/host/web/worklet.js). The build uses [esbuild](https://esbuild.github.io/getting-started/#webassembly) to bundle local modules so double-clicking the page works offline. CMake fetches its [pinned archive](../cmake/esbuild.cmake). For an offline build set `-DFETCHCONTENT_SOURCE_DIR_ESBUILD=/path/to/extracted/esbuild-wasm`.
+The [browser](../src/host/web/start.js) and [native window](../src/host/editor/start.js) import the [same editor](../src/editor/workspace/app.js). The browser has a separate [audio worklet](../src/host/web/worklet.js). Packaging uses [esbuild](https://esbuild.github.io/getting-started/#webassembly) to bundle local modules so double-clicking the page works offline. Only the web workflow or `KNF_WEB_TOOLS=ON` fetches its [pinned archive](../cmake/esbuild.cmake). For an offline build set `-DFETCHCONTENT_SOURCE_DIR_ESBUILD=/path/to/extracted/esbuild-wasm`.
 
 Click the patch name to search titles, both sides, pad names and ingredients. Down moves from search into the results. Space previews the pattern, **F** marks a factory favorite and Esc cancels. **Session** keeps open files and edits until the window closes. Save the ones you want to keep.
 
 The sliders at the top right select the window theme and open shortcuts. The browser uses local storage when available. Desktop windows share a small preferences file in `~/Library/Application Support/KNF` on macOS or `$XDG_CONFIG_HOME/knf` on Linux (default `~/.config/knf`). These choices stay outside patches and REAPER sessions.
 
-After editing JavaScript, rebuild the browser from an existing desktop or web build directory. CSS updates on page reload. Rebuild the desktop target to embed either change.
+For editor development, install Node.js 22.13 or newer. Enable web tools in an existing desktop build. After changing JavaScript, CSS or the page, run `knf-assets` to update both packages and rebuild the desktop targets. The browser reads CSS directly on reload.
 
 ```sh
-cmake --build build/desktop --target knf-browser
+cmake -S . -B build/desktop -DKNF_WEB_TOOLS=ON
+cmake --build build/desktop --target knf-assets
 cmake --build build/desktop --config Release
 ctest --test-dir build/desktop -C Release --output-on-failure
 ```
@@ -120,7 +121,7 @@ node tools/library.cjs
 node tools/library.cjs --check
 ```
 
-This step only needs Node. Editing a sound in the running instrument requires no build.
+This updates both the offline library and its native index with Node alone. Rebuild the app or plug-in to include the new bank. Editing a sound in the running instrument requires no build.
 
 ## Checks
 
@@ -132,4 +133,4 @@ cmake --build build/native --target knf-format
 
 The load run reports timing and signal energy for held notes and overlapping releases.
 
-The format target appears when CMake finds clang-format. Use version 22 for the checked-in style. Native tests exercise signal processing, note lifetime, graph changes and allocations in the render loop. The recall check compares a fresh native process reading each factory file in 127-frame blocks with the packaged browser player rendering 128 frames at a time. It also checks an edited comparison with embedded samples at 44.1 and 96 kHz. Repackage after a sound change before comparing the builds. The JavaScript tests exercise the packaged player, patches and editor interactions.
+The format target appears when CMake finds clang-format. Use version 22 for the checked-in style. Native tests exercise signal processing, note lifetime, graph changes and allocations in the render loop. With web tools enabled, tests verify the packaged files against their sources. The recall check compares a fresh native process reading each factory file in 127-frame blocks with the packaged browser player rendering 128 frames at a time. It also checks an edited comparison with embedded samples at 44.1 and 96 kHz. Repackage after a sound change before comparing the builds. The JavaScript tests exercise the packaged player, patches and editor interactions.

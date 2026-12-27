@@ -1,9 +1,9 @@
 'use strict'
-const fs = require('node:fs')
+const output = require('./output.cjs')
+const page = require('./editor.cjs')
 const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
-const target = path.join(root, 'web/generated/editor.js')
 
 async function bundle(esbuild, input) {
   const result = await esbuild.build({
@@ -48,14 +48,10 @@ module.exports = { native, browser }
 
 async function main() {
   const esbuild = require(path.resolve(process.argv[2]))
-  const { script: source } = await browser(esbuild)
-  if (process.argv.includes('--check')) {
-    if (fs.readFileSync(target, 'utf8') !== source)
-      throw Error('Browser editor changed. Build the knf-browser target.')
-  } else {
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, source)
-  }
+  const web = await browser(esbuild)
+  const window = await native(esbuild)
+  output('web/generated/editor.js', web.script)
+  output('generated/editor.html.in', page(window.script))
 }
 
 if (require.main === module) main()

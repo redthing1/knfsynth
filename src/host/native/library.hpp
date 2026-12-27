@@ -14,6 +14,7 @@ struct preset {
 
 // built from the same ordered files and metadata as the offline browser library.
 std::span<const preset> library() noexcept;
+std::string_view library_script() noexcept;
 
 inline std::string initial_patch(device kind) {
   for (const auto& entry : library()) {

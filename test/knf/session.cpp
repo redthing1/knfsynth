@@ -1,5 +1,5 @@
-#include "host/native/session.hpp"
 #include "check.hpp"
+#include "host/native/library.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -151,9 +151,28 @@ void swap_while_playing(host::session& session, const std::string& data) {
   CHECK(blocks > 0);
   session.deactivate();
 }
+
+void factory() {
+  for (const auto& sound : host::library()) {
+    host::session session(sound.kind);
+    std::string file(sound.file);
+    CHECK(session.load(file));
+    CHECK(session.current().save() == file);
+    if (sound.initial) {
+      change_sound(session, file);
+      const auto saved = session.current().save();
+      edit_while_holding(sound.kind, saved);
+      swap_while_playing(session, saved);
+    }
+  }
+}
 } // namespace
 
 int main(int argc, char** argv) {
+  if (argc == 1) {
+    factory();
+    return 0;
+  }
   CHECK(argc == 2);
 #ifdef _WIN32
   _setmode(_fileno(stdin), _O_BINARY);

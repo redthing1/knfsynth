@@ -22,25 +22,19 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
   endif()
 endif()
 
-# the editor and the C++ catalog read the same module.
-find_program(NODE_EXECUTABLE node REQUIRED)
-if(CMAKE_SYSTEM_NAME STREQUAL "WASI" OR KNF_BUILD_STANDALONE OR (KNF_BUILD_CLAP AND KNF_BUILD_EDITOR))
+option(KNF_WEB_TOOLS "Enable packaging and JS integration tests" OFF)
+if(KNF_WEB_TOOLS OR CMAKE_SYSTEM_NAME STREQUAL "WASI")
+  find_program(NODE_EXECUTABLE node REQUIRED)
   include(cmake/esbuild.cmake)
-  add_custom_target(knf-browser
-    COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/bundle.cjs" "${esbuild_SOURCE_DIR}"
-    COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/library.cjs"
+  add_custom_target(knf-assets
+    COMMAND "${NODE_EXECUTABLE}" tools/catalog.cjs
+    COMMAND "${NODE_EXECUTABLE}" tools/library.cjs
+    COMMAND "${NODE_EXECUTABLE}" tools/bundle.cjs "${esbuild_SOURCE_DIR}"
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM)
 endif()
 
-set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
-set(catalog "${generated}/knf/patch/catalog.hpp")
-add_custom_command(OUTPUT "${catalog}"
-  COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated}/knf/patch"
-  COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/catalog.cjs" "${catalog}"
-  DEPENDS src/knf/patch/catalog.js tools/catalog.cjs
-  VERBATIM)
-
-add_library(knf STATIC "${catalog}"
+add_library(knf STATIC
   src/knf/patch/material.cpp
   src/knf/patch/module.cpp
   src/knf/dsp/signal.cpp
@@ -68,7 +62,7 @@ add_library(knf STATIC "${catalog}"
   src/knf/player/timeline.cpp
   src/knf/player/voices.cpp
 )
-target_include_directories(knf PUBLIC src "${generated}")
+target_include_directories(knf PUBLIC src generated)
 target_compile_features(knf PUBLIC cxx_std_20)
 function(knf_warnings target)
   if(MSVC)
@@ -116,9 +110,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     target_compile_options(${target} PRIVATE -fno-exceptions -fno-rtti
       "-D_LIBCPP_VERBOSE_ABORT(...)=__builtin_trap()")
   endforeach()
+  add_dependencies(knf knf-assets)
   add_custom_target(knf-package
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/wasm.cjs" "$<TARGET_FILE:knf_web>"
-    DEPENDS knf_web knf-browser
+    DEPENDS knf_web
     VERBATIM)
 else()
   add_library(knf_native STATIC
@@ -134,15 +129,22 @@ else()
   target_link_libraries(knf_native PUBLIC knf_document PRIVATE knf_json)
   knf_warnings(knf_native)
 
-  file(GLOB_RECURSE presets CONFIGURE_DEPENDS "library/*.json")
-  set(factory "${generated}/library.cpp")
-  add_custom_command(OUTPUT "${factory}"
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated}"
-    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/library.cjs" --native "${factory}"
-    DEPENDS tools/library.cjs ${presets}
-    VERBATIM)
-  add_library(knf_library STATIC EXCLUDE_FROM_ALL "${factory}")
+  function(knf_embed target name path)
+    set(input "${PROJECT_SOURCE_DIR}/${path}")
+    set(output "${CMAKE_CURRENT_BINARY_DIR}/embedded/${name}.inc")
+    set(script "${PROJECT_SOURCE_DIR}/cmake/embed.cmake")
+    add_custom_command(OUTPUT "${output}"
+      COMMAND "${CMAKE_COMMAND}" "-Dinput=${input}" "-Doutput=${output}" -P "${script}"
+      DEPENDS "${input}" "${script}"
+      VERBATIM)
+    target_sources(${target} PRIVATE "${output}")
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+  endfunction()
+
+  add_library(knf_library STATIC EXCLUDE_FROM_ALL src/host/native/library.cpp)
   target_link_libraries(knf_library PUBLIC knf_native)
+  knf_embed(knf_library library web/generated/library.js)
+  knf_warnings(knf_library)
 
   add_library(knf_playback STATIC EXCLUDE_FROM_ALL
     src/host/standalone/midi_queue.cpp

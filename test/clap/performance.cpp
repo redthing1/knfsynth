@@ -1,6 +1,7 @@
 #include "host.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <variant>
 #include <vector>
@@ -160,6 +161,12 @@ void play(const clap_plugin_t* plugin, const std::string& name) {
   CHECK(next == events.end());
   plugin->stop_processing(plugin);
   plugin->deactivate(plugin);
+  float peak{};
+  for (const auto sample : data) {
+    CHECK(std::isfinite(sample));
+    peak = std::max(peak, std::abs(sample));
+  }
+  CHECK(peak > 0);
   std::ofstream(name + ".f32", std::ios::binary)
       .write(
           reinterpret_cast<const char*>(data.data()),
