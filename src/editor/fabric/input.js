@@ -26,6 +26,16 @@ for (const type of ['keydown', 'pointerdown', 'focusin', 'focusout']) {
   document.addEventListener(type, focusCue, true)
 }
 
+function valueShortcut(e, el) {
+  if (!e.altKey && !e.metaKey) return false
+
+  // the pointer's default focus change would steal focus from the new input.
+  e.preventDefault()
+  if (e.altKey) entry(el)
+  else el.parameter.reset()
+  return true
+}
+
 function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   const p = el.parameter
   const draw = el.paint
@@ -72,15 +82,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   el.cancel = () => finish(true)
   el.addEventListener('pointerdown', (e) => {
     if (!enabled(el) || e.button !== 0 || e.ctrlKey || drag || p.editing) return
-    if (e.altKey) {
-      e.preventDefault()
-      entry(el)
-      return
-    }
-    if (e.metaKey) {
-      p.reset()
-      return
-    }
+    if (valueShortcut(e, el)) return
     p.begin()
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, f: p.fraction(), travel: 128 }
     el.setAttribute('data-active', '')
@@ -175,4 +177,4 @@ function valueMenu(node, more = [], point) {
   )
 }
 
-export { editable, entry, valueMenu }
+export { editable, valueShortcut, valueMenu }

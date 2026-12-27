@@ -14,7 +14,7 @@ import {
   icon,
   cmd
 } from '../fabric/elements.js'
-import { entry, valueMenu } from '../fabric/input.js'
+import { valueShortcut, valueMenu } from '../fabric/input.js'
 import { onContext, openMenu } from '../fabric/menu.js'
 import { midi, fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
@@ -288,14 +288,7 @@ function accentLane(m, count, width) {
     'Draw accents',
     ({ x, y, ev }) => {
       const index = slot(x)
-      if (ev.altKey) {
-        entry(controls[index])
-        return false
-      }
-      if (ev.metaKey) {
-        controls[index].parameter.reset()
-        return false
-      }
+      if (valueShortcut(ev, controls[index])) return false
       return { index, value: level(y) }
     },
     ({ x, y }, a) => {
