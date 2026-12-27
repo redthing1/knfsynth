@@ -1,5 +1,5 @@
 import { el, head, panel, gap, icon, div, span, button, $$ } from '../fabric/elements.js'
-import { popup } from '../fabric/input.js'
+import { popup } from '../fabric/menu.js'
 import { keys, pads } from '../panels/play.js'
 import { editor } from './context.js'
 import { segments } from './controls.js'
@@ -32,7 +32,6 @@ function settings(event) {
   if (audio.sampleRate) {
     content.append(div('rate', audio.mode, gap(), audio.sampleRate / 1000 + ' kHz'))
   }
-  anchor.setAttribute('aria-expanded', 'true')
   const menu = popup(anchor, 'Settings', content)
 }
 

@@ -1,5 +1,6 @@
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
+import { contextMenus } from './context_menu.js'
 import { clamp, spec, targetTypes } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { lower, dragSource, peek } from '../panels/modulation.js'
@@ -154,6 +155,7 @@ function update(info) {
 
 function listen() {
   resizeSurface(selected)
+  contextMenus($('#instrument'))
   $('#editors').addEventListener(
     'scroll',
     (e) => {
@@ -177,6 +179,7 @@ function listen() {
   $('#editors').addEventListener(
     'pointerdown',
     (e) => {
+      if (e.button !== 0 || e.ctrlKey) return
       if (e.target.closest('[data-solo],[data-tap],[data-keep]')) return
       const id = e.target.closest('[data-module]')?.dataset.module
       if (id && targetTypes.has(get(id)?.kind)) highlight(id)

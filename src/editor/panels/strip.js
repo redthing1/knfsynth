@@ -76,6 +76,16 @@ function keep(path) {
     say(c.m.name + ' · ' + c.d.name + (present ? ' removed' : ' kept on Strip'))
 }
 
+function stripAction(path) {
+  if (!S.control(editor.session, path)) return
+  const present = state().paths.includes(path)
+  return {
+    name: present ? 'Remove from Strip' : 'Keep on Strip',
+    hint: 'Q',
+    action: () => keep(path)
+  }
+}
+
 function keepButton(m, k) {
   const path = address(m, k)
   if (!S.control(editor.session, path)) return null
@@ -352,4 +362,4 @@ function strip() {
   return tray
 }
 
-export { strip, keep, keepButton, updateStripTab, redraw as refreshStrip }
+export { strip, stripAction, keep, keepButton, updateStripTab, redraw as refreshStrip }

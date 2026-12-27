@@ -1,4 +1,4 @@
-import { openMenu } from '../../editor/fabric/input.js'
+import { openMenu } from '../../editor/fabric/menu.js'
 import { symbol } from '../../editor/fabric/symbols.js'
 import { short, pressed, span } from '../../editor/fabric/elements.js'
 import { live, refresh } from '../../editor/workspace/live.js'

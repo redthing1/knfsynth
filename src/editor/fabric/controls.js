@@ -1,5 +1,6 @@
 import { el, span, row, button, glyph, label } from './elements.js'
-import { editable, openMenu } from './input.js'
+import { editable } from './input.js'
+import { openCommands, openMenu } from './menu.js'
 
 // A view subscribes only while connected. Moving or removing an editor does
 // not leave the parameter holding references to obsolete DOM fragments.
@@ -162,7 +163,7 @@ function menu(name, list, text = '', style = 'key', glyph) {
     icon: glyph || (text ? '' : 'dots'),
     action: () => {
       const items = typeof list === 'function' ? list() : list
-      if (items.length) openMenu(b, name, items, null, (i) => items[i].action(b))
+      openCommands(b, name, items)
     }
   })
   b.setAttribute('aria-haspopup', 'menu')

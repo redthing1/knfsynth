@@ -1,6 +1,6 @@
 import { menu } from '../fabric/controls.js'
 import { span, cmd } from '../fabric/elements.js'
-import { openMenu } from '../fabric/input.js'
+import { openCommands, openMenu } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { takeFor } from '../model/midi_take.js'
 import { editor } from '../workspace/context.js'
@@ -53,7 +53,7 @@ function commands(m, take) {
             cmd('Save without pitch shifts or stroke overrides', () => save(m, take)),
             cmd('Cancel', () => {})
           ]
-          openMenu(anchor, 'Pad triggers only', choices, null, (i) => choices[i].action())
+          openCommands(anchor, 'Pad triggers only', choices)
         },
         'folder'
       )

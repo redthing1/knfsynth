@@ -534,6 +534,13 @@
   min-width: 125px;
   width: 100%;
 }
+.knf .kf-hint {
+  margin-left: auto;
+  padding-left: 18px;
+  color: var(--knf-quiet);
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+}
 .knf .kf-btn.menu-item[aria-selected='true'] {
   background: var(--knf-key);
   color: var(--knf-ink);

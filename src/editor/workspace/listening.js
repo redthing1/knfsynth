@@ -1,4 +1,4 @@
-import { $, pressed, span, icon, short } from '../fabric/elements.js'
+import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { get, part, editor } from './context.js'
 import { refresh, live } from './live.js'
@@ -26,7 +26,7 @@ function listen(id, band = '') {
 }
 
 function pressTap(e, id, band) {
-  if (e.button !== 0 || !e.isPrimary) return
+  if (e.button !== 0 || e.ctrlKey || !e.isPrimary) return
   endTap?.()
   const { session: s } = editor,
     old = s.monitor,
@@ -108,10 +108,15 @@ function monitorLabel() {
   slot.replaceChildren(clear)
 }
 
+function soloAction(b) {
+  const active = editor.session.solo === b.id
+  return cmd(active ? 'Clear solo' : 'Solo ' + b.name, () => setSolo(b.id))
+}
+
 function solo(b) {
   const key = short('Solo ' + b.name, 'S', () => setSolo(b.id), 'solo')
   key.dataset.solo = b.id
   return live(key, (n) => pressed(n, editor.session.solo === b.id))
 }
 
-export { setSolo, listen, tap, tapName, monitorLabel, solo }
+export { setSolo, listen, tap, tapName, monitorLabel, solo, soloAction }

@@ -15,7 +15,7 @@ import {
   short,
   cmd
 } from '../fabric/elements.js'
-import { openMenu } from '../fabric/input.js'
+import { openCommands } from '../fabric/menu.js'
 import { midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
@@ -144,7 +144,7 @@ function destinations(from) {
   return patchDestinations(s.p).map((m) =>
     cmd(patchTitle(s.p, m), (anchor) => {
       const choices = connectFrom(from, m)
-      openMenu(anchor, 'Destination on ' + m.name, choices, null, (i) => choices[i].action())
+      openCommands(anchor, 'Destination on ' + m.name, choices)
     })
   )
 }
@@ -239,11 +239,6 @@ function macros(ms) {
     const label = source(m, 'source macro-source')
     const slot = editor.session.p.automation?.indexOf(m.id) ?? -1
     label.title += slot >= 0 ? ' · Host macro ' + (slot + 1) : ' · Right-click for automation'
-    label.addEventListener('contextmenu', (e) => {
-      e.preventDefault()
-      const items = modActions(m)
-      openMenu(label, m.name, items, null, (i) => items[i].action(label))
-    })
     dials.append(div('macro', knob(m, 'value', ''), label))
   }
   box.append(dials)

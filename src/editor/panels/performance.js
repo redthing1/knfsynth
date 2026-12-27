@@ -14,7 +14,7 @@ import {
   short,
   icon
 } from '../fabric/elements.js'
-import { openMenu } from '../fabric/input.js'
+import { openCommands } from '../fabric/menu.js'
 import { ms, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { addPad, addPart, removePad } from '../model/compose.js'
@@ -25,7 +25,7 @@ import { editor, clipboard } from '../workspace/context.js'
 import { pair as viewPair, power, knob, choice, number, drag } from '../workspace/controls.js'
 import { playAs } from '../workspace/files.js'
 import { reveal } from '../workspace/focus.js'
-import { solo, listen } from '../workspace/listening.js'
+import { solo, soloAction, listen } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { ask, say } from '../workspace/messages.js'
 import { selectPad } from '../workspace/navigation.js'
@@ -114,6 +114,7 @@ function padActions(d) {
       })
     })
   const list = [
+    soloAction(d),
     ...(editor.host.device ? [] : [cmd('Play ' + d.name + ' in Voice', () => playAs(d))]),
     cmd('Rename ' + d.name, () => rename('name', 'Pad name')),
     cmd('Stroke 1 · ' + d.main, () => rename('main', 'First stroke')),
@@ -127,7 +128,7 @@ function padActions(d) {
         ...names.map((n) => cmd(n, () => set(n))),
         cmd('New group…', () => ask('Choke group', '', set))
       ]
-      openMenu(anchor, 'Choke group', options, null, (i) => options[i].action())
+      openCommands(anchor, 'Choke group', options)
     }),
     cmd('Copy pad', () => {
       clipboard.pad = copyPad(s.p, d)

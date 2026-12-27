@@ -14,6 +14,7 @@ import {
   short,
   icon
 } from '../fabric/elements.js'
+import { onContext, openCommands } from '../fabric/menu.js'
 import { midi, fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
@@ -355,12 +356,20 @@ function showPattern() {
   table.style.setProperty('--steps', seq.steps)
   if (s.kit) drums(seq, table)
   else notes(seq, table)
-  table.addEventListener('contextmenu', (ev) => {
-    const id = ev.target.closest('[data-event]')?.dataset.event
-    if (id) {
-      ev.preventDefault()
-      remove(get(id))
-    }
+  onContext(table, (target, point) => {
+    const cell = target.closest('[data-event]')
+    if (!cell) return
+    const hit = get(cell.dataset.event)
+    const pad = get(hit.pad)
+    const options = [cmd('Edit ' + (pad ? pad.name : midi(hit.key)), () => pick(hit))]
+    if (pad)
+      options.push(
+        cmd('Use ' + (hit.alt ? pad.main : pad.alt), () =>
+          changeHit('Alternate stroke', hit, (e) => (e.alt = !e.alt))
+        )
+      )
+    options.push(cmd('Remove strike', () => remove(hit)))
+    return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
   const group = div('pattern-body', div('sequence', table, lane(seq, e)), inspect(e))
   group.style.setProperty('--steps', seq.steps)

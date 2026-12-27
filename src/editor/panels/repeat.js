@@ -14,7 +14,8 @@ import {
   icon,
   cmd
 } from '../fabric/elements.js'
-import { openMenu, entry } from '../fabric/input.js'
+import { entry, valueMenu } from '../fabric/input.js'
+import { onContext, openMenu } from '../fabric/menu.js'
 import { midi, fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { repeat } from '../model/repeat.js'
@@ -208,17 +209,17 @@ function actionLane(m, count, width) {
     const b = short('Step ' + (i + 1), String(i + 1), (e) => {
       if (!e.detail) set(i, next(i, e.shiftKey))
     })
-    b.oncontextmenu = (e) => {
-      e.preventDefault()
+    onContext(b, (_, point) => {
       const actions = ['hit', 'rest', 'tie']
-      openMenu(
+      return openMenu(
         b,
         'Step ' + (i + 1),
         ['Hit', 'Rest', 'Tie to previous'].map((name) => ({ name })),
         actions.indexOf(m.grid[i].action),
-        (j) => set(i, actions[j])
+        (j) => set(i, actions[j]),
+        point
       )
-    }
+    })
     return live(b, (n) => {
       const state = m.grid[i].action
       n.dataset.action = state
@@ -272,10 +273,7 @@ function accentLane(m, count, width) {
     const number = controlNumber(param)
     controls.push(number)
     const column = div('accent-bar', span('accent-fill'), number)
-    column.oncontextmenu = (e) => {
-      e.preventDefault()
-      entry(number)
-    }
+    onContext(column, (_, point) => valueMenu(number, [], point))
     return live(column, (n) => {
       const value = m.grid[i].accent
       param.set(value, true)
@@ -294,7 +292,7 @@ function accentLane(m, count, width) {
         entry(controls[index])
         return false
       }
-      if (ev.ctrlKey || ev.metaKey) {
+      if (ev.metaKey) {
         controls[index].parameter.reset()
         return false
       }

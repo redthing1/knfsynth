@@ -168,7 +168,8 @@ const ioNames = ['PM', 'FM', 'Sync', 'Ring']
 function drag(n, label, start, move, up) {
   n.classList.add('draggable')
   n.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || editor.session.pending || n.hasPointerCapture(e.pointerId)) return
+    if (e.button !== 0 || e.ctrlKey || editor.session.pending || n.hasPointerCapture(e.pointerId))
+      return
     const p = e.pointerId,
       box = n.getBoundingClientRect(),
       x = e.clientX,

@@ -1,4 +1,5 @@
 import { button } from './elements.js'
+import { openCommands, popup } from './menu.js'
 
 const clamp = (x) => Math.min(1, Math.max(0, x))
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
@@ -70,13 +71,13 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   }
   el.cancel = () => finish(true)
   el.addEventListener('pointerdown', (e) => {
-    if (!enabled(el) || e.button !== 0 || drag || p.editing) return
+    if (!enabled(el) || e.button !== 0 || e.ctrlKey || drag || p.editing) return
     if (e.altKey) {
       e.preventDefault()
       entry(el)
       return
     }
-    if (e.ctrlKey || e.metaKey) {
+    if (e.metaKey) {
       p.reset()
       return
     }
@@ -111,11 +112,6 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   el.addEventListener('dblclick', () => {
     if (enabled(el)) p.reset()
   })
-  el.addEventListener('contextmenu', (e) => {
-    if (!enabled(el) || p.editing) return
-    e.preventDefault()
-    entry(el)
-  })
   el.addEventListener('keydown', (e) => {
     if (!enabled(el) || p.editing || e.ctrlKey || e.metaKey || e.altKey) return
     if (field(e)) p.nudge(field(e), e.shiftKey)
@@ -126,33 +122,6 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
     e.preventDefault()
   })
   return el
-}
-
-// Native top-layer dialogs escape clipping and inherit the local skin.
-function popup(anchor, title, child) {
-  const dialog = document.createElement('dialog')
-  dialog.className = 'kf-popup'
-  dialog.setAttribute('aria-label', title)
-  dialog.append(child)
-  anchor.closest('.knf').append(dialog)
-  dialog.addEventListener('close', () => {
-    dialog.remove()
-    if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'false')
-    if (anchor.isConnected) anchor.focus({ preventScroll: true })
-  })
-  dialog.addEventListener('pointerdown', (e) => {
-    if (e.target === dialog) dialog.close()
-  })
-  dialog.showModal()
-  const b = anchor.getBoundingClientRect()
-  const x = Math.min(innerWidth - dialog.offsetWidth - 6, b.left)
-  const y =
-    b.bottom + 4 + dialog.offsetHeight <= innerHeight
-      ? b.bottom + 4
-      : b.top - dialog.offsetHeight - 4
-  dialog.style.left = Math.max(6, x) + 'px'
-  dialog.style.top = Math.max(6, y) + 'px'
-  return dialog
 }
 
 function entry(el) {
@@ -191,39 +160,19 @@ function entry(el) {
   }
 }
 
-function openMenu(anchor, name, options, selected, choose) {
-  const commands = selected == null
-  const list = document.createElement('div')
-  list.setAttribute('role', commands ? 'menu' : 'listbox')
-  list.setAttribute('aria-label', name)
-  const items = options.map(({ name, icon }, i) => {
-    const b = button(name, {
-      text: name,
-      icon,
-      style: 'menu-item',
-      action: () => {
-        dialog.close()
-        choose(i)
-      }
-    })
-    b.tabIndex = i === (selected ?? 0) ? 0 : -1
-    b.setAttribute('role', commands ? 'menuitem' : 'option')
-    if (!commands) b.setAttribute('aria-selected', i === selected)
-    list.append(b)
-    return b
-  })
-  anchor.setAttribute('aria-expanded', 'true')
-  const dialog = popup(anchor, name, list)
-  items[selected ?? 0].focus()
-  list.addEventListener('keydown', (e) => {
-    const delta = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]
-    const index = items.indexOf(document.activeElement)
-    if (delta) items[(index + delta + items.length) % items.length].focus()
-    else if (e.key === 'Home') items[0].focus()
-    else if (e.key === 'End') items.at(-1).focus()
-    else return
-    e.preventDefault()
-  })
+function valueMenu(node, more = [], point) {
+  const p = node.parameter
+  if (!enabled(node) || p.editing) return
+  return openCommands(
+    node,
+    p.name,
+    [
+      { name: 'Enter value…', hint: p.format(), action: () => entry(node) },
+      { name: 'Reset', hint: p.format(p.home), action: () => p.reset() },
+      ...more
+    ],
+    point
+  )
 }
 
-export { editable, entry, openMenu, popup }
+export { editable, entry, valueMenu }

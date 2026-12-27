@@ -10,7 +10,7 @@ import {
   limits
 } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
-import { openMenu } from '../fabric/input.js'
+import { openMenu } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
 import {
   addPart as patchAddPart,
@@ -27,9 +27,9 @@ import { repeat } from '../model/repeat.js'
 import { collect } from '../model/transfer.js'
 import { borrow } from './borrow.js'
 import { get, part, editor, clipboard } from './context.js'
-import { setSolo, listen, tapName } from './listening.js'
+import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say, ask } from './messages.js'
-import { openBank, follow, open } from './navigation.js'
+import { openBank, follow, open, pin } from './navigation.js'
 
 function addPart(kind, bundle = null, share = false) {
   const s = editor.session
@@ -100,6 +100,7 @@ function changeOrder(a, m) {
 
 function partActions(b) {
   return [
+    soloAction(b),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', null, b)
@@ -220,7 +221,15 @@ function moduleActions(m) {
   const s = editor.session,
     b = part(m.id),
     ms = b?.sources
-  const list = [cmd('Rename', () => rename(m)), cmd('Listen · ' + tapName(m), () => listen(m.id))]
+  const pinned = editor.view.kept.includes(m.id)
+  const keep = cmd(pinned ? 'Unpin from Desk' : 'Pin on Desk', () => pin(m.id))
+  if (m.kind === 'main') return [keep]
+  const hearing = s.monitor === m.id && !s.band
+  const list = [
+    cmd(hearing ? 'Stop listening' : 'Listen · ' + tapName(m), () => listen(m.id)),
+    keep,
+    cmd('Rename', () => rename(m))
+  ]
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'bank')
     list.push(
