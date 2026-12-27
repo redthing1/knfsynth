@@ -18,6 +18,7 @@ class Parameter {
     home = initial,
     log = false,
     unit = '',
+    alternate,
     digits,
     options,
     format,
@@ -47,6 +48,7 @@ class Parameter {
     this.initial = this.clamp(initial)
     this.home = this.clamp(home)
     this.#current = this.initial
+    this.alternate = alternate
     this.#formatter = format
     this.#parser = parse
   }
@@ -77,6 +79,12 @@ class Parameter {
     return Number(v.toFixed(this.digits)) + (this.unit ? ' ' + this.unit : '')
   }
 
+  secondary(v = this.value) {
+    const other = this.alternate?.()
+    if (!other) return ''
+    return Number((v * other.factor).toPrecision(4)) + ' ' + other.unit
+  }
+
   parse(text) {
     if (this.#parser) return this.#parser(text)
     if (this.options) {
@@ -84,6 +92,11 @@ class Parameter {
       if (i >= 0) return i
     }
     let raw = text.trim().replace('−', '-').replace(',', '.')
+    const other = this.alternate?.()
+    if (other && raw.toLowerCase().endsWith(other.unit.toLowerCase())) {
+      const value = raw.slice(0, -other.unit.length).trim()
+      return value ? Number(value) / other.factor : NaN
+    }
     if (this.unit && raw.endsWith(this.unit)) raw = raw.slice(0, -this.unit.length).trim()
     return raw ? Number(raw) : NaN
   }

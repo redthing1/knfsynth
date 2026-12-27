@@ -1,6 +1,6 @@
+import { audioLinks } from '../../knf/patch/catalog.js'
 import { div, span, mark, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { ioNames } from '../workspace/controls.js'
 
 function item(name, detail, onClick, check = false) {
   const b = short(
@@ -34,7 +34,10 @@ function list(label, autoSelect) {
 function path(b) {
   const operators = b.sources
     .filter((m) => m.to)
-    .map((m) => m.name + ' ' + ioNames[m.link] + ' → ' + b.sources.find((t) => t.id === m.to).name)
+    .map(
+      (m) =>
+        m.name + ' ' + audioLinks[m.link].short + ' → ' + b.sources.find((t) => t.id === m.to).name
+    )
   const dry = b.sources
     .filter((m) => !m.to)
     .map((m) => m.name)

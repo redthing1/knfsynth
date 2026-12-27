@@ -1,4 +1,4 @@
-import { fields, shapes } from '../../knf/patch/catalog.js'
+import { fields, shapes, audioLinks } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { changes, same, samePhrase } from './changes.js'
 import { replace, route, responseValues, pasteResponse } from './compose.js'
@@ -426,6 +426,16 @@ class Session {
     p?.set(value, true)
     return true
   }
+  // the same percentage also has a physical range when an oscillator
+  // drives phase or frequency. the current stroke can change that mode.
+  depthUnits(m, key) {
+    if (m.kind === 'route' && key === 'amount') return this.depthUnits(this.byId.get(m.to), m.key)
+    if (key !== 'depth' || !m.to) return
+    return () => {
+      const mode = audioLinks[this.val(m, 'link')]
+      if (mode.range) return { unit: mode.unit, factor: mode.range / 100 }
+    }
+  }
   param(m, k) {
     const id = address(m, k)
     if (this.params.has(id)) return this.params.get(id)
@@ -434,6 +444,7 @@ class Session {
     const scope = this.scopeFor(m)
     const p = new Parameter({
       ...def,
+      alternate: this.depthUnits(m, k),
       initial: read(this.p, m, k, scope),
       home: def.initial,
       change: () => {

@@ -18,6 +18,7 @@ const {
   nodeIds,
   fixed,
   oscillators,
+  audioLinks,
   filterEngines,
   kinds,
   fields: ports,
@@ -82,6 +83,14 @@ enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };
+
+namespace oscillator_input {
+enum class mode : unsigned { ${audioLinks.map((mode) => mode.id).join(', ')} };
+${audioLinks
+  .filter((mode) => mode.range)
+  .map((mode) => 'inline constexpr double ' + mode.id + '_range = ' + mode.range + ';')
+  .join('\n')}
+} // namespace oscillator_input
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 

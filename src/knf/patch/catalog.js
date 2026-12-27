@@ -32,6 +32,13 @@ const ratio = (name, initial, min, max) =>
   number(name, initial, min, max, '', max - min, { digits: 2 })
 const toggle = flag('Power')
 const pitch = number('Tune', 0, -48, 48, 'st', 48, { step: 1 })
+// the array order is part of the patch format. amounts are stored as percentages.
+const audioLinks = [
+  { id: 'phase', name: 'Phase mod', short: 'PM', range: 0.89, unit: 'cycles' },
+  { id: 'frequency', name: 'Linear FM', short: 'FM', range: 1650, unit: 'Hz' },
+  { id: 'sync', name: 'Hard sync', short: 'Sync' },
+  { id: 'ring', name: 'Ring mod', short: 'Ring' }
+]
 const oscillator = {
   on: toggle,
   pitch,
@@ -39,7 +46,10 @@ const oscillator = {
   phase: range('Phase'),
   width: range('Spread', 8),
   level: range('Level', 80),
-  link: choice('Audio input', ['Phase mod', 'Linear FM', 'Hard sync', 'Ring mod']),
+  link: choice(
+    'Audio input',
+    audioLinks.map((mode) => mode.name)
+  ),
   depth: range('Depth', 24)
 }
 const env = {
@@ -414,6 +424,7 @@ export {
   repeatOrder,
   limits,
   oscillators,
+  audioLinks,
   routeScale,
   routeDepth,
   defs,

@@ -4,7 +4,7 @@ import {
   labels,
   effects,
   canDrive,
-  defs,
+  audioLinks,
   fields,
   shapes,
   limits
@@ -111,15 +111,14 @@ function partActions(b) {
 }
 
 function addSource(b, kind, target, mode = 0) {
+  const sync = audioLinks[mode].id === 'sync'
   const a = editor.session.edit('Add source', (p) =>
     editor.session.localize(
       patchAddSource(
         p,
         b,
         kind,
-        target
-          ? { link: mode, ratio: mode === 2 ? 0.5 : 2, shape: 0, depth: mode === 2 ? 100 : 24 }
-          : {},
+        target ? { link: mode, ratio: sync ? 0.5 : 2, shape: 0, ...(sync && { depth: 100 }) } : {},
         target
       ),
       b.pad
@@ -146,8 +145,8 @@ function addSound(b) {
     ...b.sources
       .filter(canDrive)
       .flatMap((m) =>
-        ['PM', 'FM', 'Sync', 'Ring'].map((t, i) =>
-          cmd(t + ' → ' + m.name, () => addSource(b, 'osc', m, i))
+        audioLinks.map((mode, i) =>
+          cmd(mode.short + ' → ' + m.name, () => addSource(b, 'osc', m, i))
         )
       )
   ])
@@ -166,7 +165,7 @@ function feed(m) {
       )
     )
   for (const t of b.sources.filter((t) => canFeed(b, m, t))) {
-    for (const [i, name] of defs.osc.link.options.entries()) {
+    for (const [i, { name }] of audioLinks.entries()) {
       list.push(
         cmd(name + ' → ' + t.name, () =>
           editor.session.edit('Connect oscillator', () => {
@@ -240,7 +239,7 @@ function moduleActions(m) {
     }
     if (canDrive(m))
       list.push(
-        ...['Phase mod', 'Linear FM', 'Sync', 'Ring mod'].map((name, i) =>
+        ...audioLinks.map(({ name }, i) =>
           cmd('Add ' + name + ' input', () => addSource(b, 'osc', m, i))
         )
       )

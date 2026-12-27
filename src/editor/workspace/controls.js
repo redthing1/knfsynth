@@ -165,8 +165,6 @@ function keys(m) {
   return ['a', 'd', 's', 'r'].map((k) => fader(m, k, { caption: k.toUpperCase(), length: 48 }))
 }
 
-const ioNames = ['PM', 'FM', 'Sync', 'Ring']
-
 function drag(n, label, start, move, up) {
   n.classList.add('draggable')
   n.addEventListener('pointerdown', (e) => {
@@ -231,17 +229,4 @@ function drag(n, label, start, move, up) {
   return n
 }
 
-export {
-  knob,
-  number,
-  fader,
-  choice,
-  toggle,
-  power,
-  segments,
-  source,
-  pair,
-  keys as slides,
-  ioNames,
-  drag
-}
+export { knob, number, fader, choice, toggle, power, segments, source, pair, keys as slides, drag }

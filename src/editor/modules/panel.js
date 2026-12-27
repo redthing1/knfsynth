@@ -1,5 +1,6 @@
 import {
   canDrive,
+  audioLinks,
   shapes as patchShapes,
   synths,
   effects,
@@ -33,8 +34,7 @@ import {
   power,
   segments,
   pair,
-  slides as keys,
-  ioNames
+  slides as keys
 } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
@@ -61,7 +61,7 @@ function io(m) {
   const b = part(m.id)
   if (b.sources.length < 2 || !canDrive(m)) return null
   if (!feed(m).length) return null
-  const text = () => (m.to ? ioNames[val(m, 'link')] + ' → ' + get(m.to).name : 'Mix')
+  const text = () => (m.to ? audioLinks[val(m, 'link')].short + ' → ' + get(m.to).name : 'Mix')
   const btn = menu('Oscillator routing', () => feed(m), text(), 'key feed')
   live(btn, (n) => {
     n.textContent = text()

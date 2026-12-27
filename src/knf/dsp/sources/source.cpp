@@ -18,25 +18,26 @@ void source_input::add(
     return;
   }
 
-  switch (int(m.link())) {
-  case 0:
+  using oscillator_input::mode;
+  switch (mode(unsigned(m.link()))) {
+  case mode::phase:
     for (unsigned i = 0; i < slice.frames; ++i) {
-      phase[i] += source.audio[i] * depth * .89;
+      phase[i] += source.audio[i] * depth * oscillator_input::phase_range;
     }
     break;
-  case 1: {
-    const double cycles = depth * 1650 / slice.rate;
+  case mode::frequency: {
+    const double cycles = depth * oscillator_input::frequency_range / slice.rate;
     for (unsigned i = 0; i < slice.frames; ++i) {
       frequency[i] += source.audio[i] * cycles;
     }
     break;
   }
-  case 2:
+  case mode::sync:
     for (unsigned i = 0; i < slice.frames; ++i) {
       sync[i] += source.wrap[i] * depth;
     }
     break;
-  case 3:
+  case mode::ring:
     for (unsigned i = 0; i < slice.frames; ++i) {
       ring[i] *= 1 + depth * (source.audio[i] - 1.);
     }

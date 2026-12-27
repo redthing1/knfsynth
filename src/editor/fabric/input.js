@@ -131,7 +131,8 @@ function entry(el) {
   const form = document.createElement('form')
   const input = document.createElement('input')
   const label = document.createElement('label')
-  label.textContent = p.name
+  const alternate = p.alternate?.()
+  label.textContent = alternate ? p.name + ' · ' + p.unit + ' or ' + alternate.unit : p.name
   input.setAttribute('aria-label', p.name)
   const initial = p.format()
   input.value = initial

@@ -153,3 +153,30 @@ test('a pasted envelope is independent and starts enabled only on the chosen str
   assert.equal(read(s.p, pasted, 'on', s.pad + 'B'), 0)
   assert.equal(s.val(link, 'on'), 1)
 })
+
+test('the same oscillator depth accepts a percentage or the active input units', () => {
+  const s = new Session(library.get('knuckle').open().patch)
+  const op = s.group[0].sources.find((m) => m.to)
+  const link = s.p.links.find((l) => l.to === op.id && l.key === 'depth')
+  const depth = s.param(op, 'depth')
+  const amount = s.param(link, 'amount')
+
+  assert.equal(depth.parse('20%'), 20)
+  assert.equal(depth.parse('330 hz'), 20)
+  assert.equal(depth.secondary(20), '330 Hz')
+  assert.equal(amount.parse('−165 Hz'), -10)
+  assert.equal(amount.secondary(-10), '-165 Hz')
+  assert.ok(Number.isNaN(depth.parse('Hz')))
+
+  s.update(op, 'link', 0)
+  assert.equal(depth.parse('0,445 cycles'), 50)
+  assert.equal(amount.secondary(20), '0.178 cycles')
+  assert.ok(Number.isNaN(depth.parse('330 Hz')))
+
+  s.update(op, 'link', 2)
+  assert.equal(depth.parse('40'), 40)
+  assert.equal(depth.secondary(40), '')
+  assert.equal(amount.secondary(20), '')
+  assert.equal(op.depth, 0)
+  assert.equal(op.level, 0)
+})

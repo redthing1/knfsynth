@@ -1,4 +1,4 @@
-import { defs } from '../../knf/patch/catalog.js'
+import { audioLinks } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, $, icon, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -16,7 +16,7 @@ import { together } from '../panels/together.js'
 import { rename, partActions, partMenu, addFx, addSound, moduleActions } from './actions.js'
 import { deskSlots, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor } from './context.js'
-import { ioNames, number, fader, power, segments } from './controls.js'
+import { number, fader, power, segments } from './controls.js'
 import { selected } from './focus.js'
 import { tap as viewTap, monitorLabel, solo } from './listening.js'
 import { live, refresh } from './live.js'
@@ -55,8 +55,8 @@ function flow(b) {
   for (const m of inputs) {
     const to = get(m.to)
     const arrow = live(span('audio-link'), (n) => {
-      n.textContent = ioNames[val(m, 'link')] + ' →'
-      n.title = m.name + ' → ' + to.name + ' · ' + defs.osc.link.options[val(m, 'link')]
+      n.textContent = audioLinks[val(m, 'link')].short + ' →'
+      n.title = m.name + ' → ' + to.name + ' · ' + audioLinks[val(m, 'link')].name
     })
     const direct = live(span('direct', '+'), (n) => {
       const on = val(m, 'level') > 0 || incoming(editor.session.p, m.id, 'level').length

@@ -39,7 +39,9 @@ function showParam(p) {
     m.kind === 'route'
       ? get(m.from).name + ' → ' + title(s.p, get(m.to), m.key)
       : title(s.p, m, p.key)
-  read(desc, p.format(), s.scopeFor(m) ? (s.has(m, p.key) ? strokeLabel(s) : 'Shared') : '')
+  const value = [p.format(), p.secondary()].filter(Boolean).join(' · ')
+  const stroke = s.has(m, p.key) ? strokeLabel(s) : 'Shared'
+  read(desc, value, s.scopeFor(m) ? stroke : '')
 }
 
 export { read, showParam }
