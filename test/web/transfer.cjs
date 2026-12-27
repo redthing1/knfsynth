@@ -6,7 +6,8 @@ const { replace, insert, addMod, route } = require('../../src/editor/model/compo
 const { media, validate } = require('../../src/editor/model/material.js')
 const { read, lookup, incoming, copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { copyParts, paste } = require('../../src/editor/model/transfer.js')
+const { choke } = require('../../src/editor/model/choke.js')
+const { copyPad, copyParts, paste, pastePad } = require('../../src/editor/model/transfer.js')
 const { translate } = require('../../src/editor/model/translate.js')
 
 const patch = (key) => library.get(key).open().patch
@@ -42,6 +43,47 @@ test('two imported parts share one independent rule and leave the host performan
   assert.deepEqual(media.pack(s.p), expected)
   rule.grid[0].pitch += 1
   assert.notEqual(rule.grid[0].pitch, skip.grid[0].pitch)
+})
+
+test('a whole pad carries its choke direction through audition, file, undo and duplicate', () => {
+  const source = patch('heelToe')
+  const cut = source.pads.find((d) => d.name === 'Cut')
+  const bundle = copyPad(source, cut)
+  const s = new Session(patch('emptyKit'))
+  const trial = s.audition(bundle)
+  const pad = s.edit('Add pad', (p) => pastePad(p, bundle))
+  assert.deepEqual(trial.patch, s.p)
+  assert.equal(pad.choke, 'Bass')
+  assert.equal(pad.chokeMode, 'send')
+  assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+  const twin = pastePad(copy(source), bundle, true)
+  assert.equal(twin.chokeMode, 'send')
+
+  s.edit('Change group', () => choke.set(pad, 'Hat'))
+  assert.equal(pad.chokeMode, 'send')
+  s.edit('Remove group', () => choke.set(pad, ''))
+  assert.equal(Object.hasOwn(pad, 'chokeMode'), false)
+  s.undo()
+  assert.equal(s.p.pads.at(-1).chokeMode, 'send')
+  s.undo(true)
+  assert.equal(s.p.pads.at(-1).choke, '')
+})
+
+test('mutual groups need no metadata and invalid directions cannot enter a kit', () => {
+  const p = patch('kit')
+  const hat = p.pads[2]
+  const original = copy(hat)
+  choke.set(hat, hat.choke, 'receive')
+  validate(p)
+  choke.set(hat, hat.choke, 'both')
+  assert.deepEqual(hat, original)
+  for (const bad of ['maybe', '', 1, null]) {
+    hat.chokeMode = bad
+    assert.throws(() => validate(p), /choke mode/i)
+  }
+  hat.chokeMode = 'send'
+  hat.choke = ''
+  assert.throws(() => validate(p), /group/i)
 })
 
 test('move two ghost layers to just the first stroke of another pad', () => {

@@ -44,7 +44,6 @@ struct monitor {
 
 struct note_input {
   const voice& note;
-  const pad* kit_pad;
   double pitch, velocity;
 };
 

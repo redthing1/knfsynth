@@ -129,13 +129,9 @@ function pick(e) {
 function drums(seq, table) {
   const { session: s, view: v } = editor
   for (const pad of s.p.pads) {
-    const r = row(
-      'beat-lane',
-      pressed(
-        short('Edit ' + pad.name, pad.name, () => selectPad(pad.id, ''), 'lane-name'),
-        s.pad === pad.id
-      )
-    )
+    const name = short('Edit ' + pad.name, pad.name, () => selectPad(pad.id, ''), 'lane-name')
+    name.dataset.pad = pad.id
+    const r = row('beat-lane', pressed(name, s.pad === pad.id))
     const hits = div('steps')
     const padNotes = seq.events.filter((e) => e.pad === pad.id)
     for (let i = 0; i < seq.steps; i++) {

@@ -1,5 +1,6 @@
 import { span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
+import { choke } from '../model/choke.js'
 import { scaledTime } from '../model/timing.js'
 import { title } from '../model/patch.js'
 import { get, editor, strokeLabel } from './context.js'
@@ -8,22 +9,17 @@ function read(name, value, scope) {
   const n = $('#value')
   if (!n) return
   if (!name) {
-    n.replaceChildren(
-      span(
-        'patch-caption',
-        editor.session.kit
-          ? editor.session.padData.name +
-              ' · ' +
-              editor.session.group.length +
-              (editor.session.group.length === 1 ? ' part' : ' parts')
-          : editor.session.p.parts.length +
-              ' ' +
-              (editor.session.p.parts.length === 1 ? 'part' : 'parts') +
-              '  ·  ' +
-              editor.session.p.links.length +
-              ' routes'
-      )
-    )
+    const s = editor.session
+    const pad = s.padData
+    const count = pad ? s.group.length : s.p.parts.length
+    const parts = count + (count === 1 ? ' part' : ' parts')
+    const grouped = pad?.choke
+    const caption = pad
+      ? pad.name + (grouped ? choke.suffix(pad) : ' · ' + parts)
+      : parts + '  ·  ' + s.p.links.length + ' routes'
+    const label = span('patch-caption', caption)
+    label.title = grouped ? caption + ' · ' + parts : caption
+    n.replaceChildren(label)
   } else {
     n.replaceChildren(
       span('control-name', name),

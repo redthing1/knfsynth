@@ -2,6 +2,7 @@ import { fader as controlFader } from '../fabric/controls.js'
 import { div, row, span, panel, pressed, id, $, $$, mark, short, icon } from '../fabric/elements.js'
 import { Parameter, midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
+import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
 import { editor } from '../workspace/context.js'
 import { number, knob } from '../workspace/controls.js'
@@ -166,6 +167,8 @@ function triggerStrip() {
           },
           'key pad-key'
         )
+        key.dataset.pad = d.id
+        key.title += choke.suffix(d)
         key.dataset.trigger = d.id + (alt ? 'B' : 'A')
         return playable(key, (e) =>
           pressFinger(e.pointerId, d.key, padVelocity(d, alt), { pad: d, alt })

@@ -18,10 +18,18 @@ struct part {
   std::vector<module_spec> inserts;
 };
 
+enum class choke_mode { both, send, receive };
+
 struct pad {
   module_spec settings{module_kind::pad};
   int key{};
   node_id choke{};
+  choke_mode direction{choke_mode::both};
+
+  bool cuts(const pad& other) const noexcept {
+    return choke && choke == other.choke && direction != choke_mode::receive &&
+           other.direction != choke_mode::send;
+  }
 };
 
 struct route {

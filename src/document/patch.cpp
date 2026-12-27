@@ -47,6 +47,19 @@ void side::read_pads(value data, patch& sound) {
       const auto group = groups.try_emplace(string(choke), node_id(groups.size() + 1));
       pad.choke = group.first->second;
     }
+    if (const auto mode = get(item, "chokeMode")) {
+      if (!check(pad.choke, "Choke mode needs a group")) {
+        return;
+      }
+      const auto direction = string(mode);
+      if (direction == "send") {
+        pad.direction = choke_mode::send;
+      } else if (direction == "receive") {
+        pad.direction = choke_mode::receive;
+      } else {
+        check(direction == "both", "Invalid choke mode");
+      }
+    }
   });
 }
 

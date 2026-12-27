@@ -205,6 +205,8 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
   }
   for (unsigned i = 0; i < notes.size(); ++i) {
     auto& note = notes[i];
+    // group numbers belong to one graph. held tails follow the pad through a live edit.
+    note.drum = next.find_pad(note.playing.trigger.pad);
     order.apply(note);
     note.active.reset();
   }

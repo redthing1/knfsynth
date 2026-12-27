@@ -39,9 +39,7 @@ void instrument::fire(note key, const step* event) noexcept {
   const double phase =
       preview ? start_seconds(pattern, *preview) : (event ? clock.position : now) / rate;
   const frame end = event ? now + duration(pattern, *event, rate) : indefinite;
-  const strike hit{
-      {key, end, bool(event)}, preview ? preview : event, pad ? pad->choke : 0, phase
-  };
+  const strike hit{{key, end, bool(event)}, preview ? preview : event, pad, phase};
 
   if (key.channel && receive(key)) {
     return;
@@ -233,7 +231,7 @@ bool instrument::exchange_drawing(node_id id, stroke scope, drawing_data& data) 
 
 double instrument::pitch(const voice& note, double time) const noexcept {
   const auto& output = loaded->sound.output.base;
-  const auto* pad = loaded->find_pad(note.playing.trigger.pad);
+  const auto* pad = note.drum;
   const double key =
       pad ? pad->settings.base.note() + note.playing.shift : note.pitch(output, time, rate);
   return key + output.tune() + bend;
@@ -265,8 +263,7 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
   controllers.apply(v, *loaded, time, key);
 
   const auto id = v.playing.trigger.pad;
-  const auto* pad = loaded->find_pad(id);
-  const note_input input{v, pad, key, velocity};
+  const note_input input{v, key, velocity};
   bool alive = false;
   v.active.reset();
   for (unsigned i = 0; i < loaded->paths.size(); ++i) {

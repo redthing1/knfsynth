@@ -2,9 +2,10 @@ import { math } from '../../host/wasm/module.js'
 import { synths, labels, defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { head, panel, row, span, div, gap, pressed, cmd, short, icon } from '../fabric/elements.js'
-import { openCommands } from '../fabric/menu.js'
+import { openCommands, openMenu } from '../fabric/menu.js'
 import { ms, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
+import { choke } from '../model/choke.js'
 import { removePad } from '../model/compose.js'
 import { unique, partOf, clamp } from '../model/patch.js'
 import { copyPad } from '../model/transfer.js'
@@ -25,6 +26,28 @@ function newPad() {
     list.unshift(cmd('Paste ' + clipboard.pad.pad.name, () => createPad(null, clipboard.pad)))
   list.push(cmd('Borrow pad…', () => browse('pad')))
   return list
+}
+
+function chokeActions(d) {
+  const s = editor.session
+  const group = (name) => s.edit('Set choke group', () => choke.set(d, name))
+  const choose = cmd('Choke · ' + (d.choke || 'None'), (anchor) => {
+    const names = [...new Set(s.p.pads.map((other) => other.choke).filter(Boolean))]
+    openCommands(anchor, 'Choke group', [
+      cmd('None', () => group(''), d.choke ? '' : 'check'),
+      ...names.map((n) => cmd(n, () => group(n), d.choke === n ? 'check' : '')),
+      cmd('New group…', () => ask('Choke group', '', group))
+    ])
+  })
+  if (!d.choke) return [choose]
+
+  const current = choke.mode(d)
+  const direction = cmd('Direction · ' + current.name, (anchor) =>
+    openMenu(anchor, 'Choke direction', choke.modes, choke.modes.indexOf(current), (index) =>
+      s.edit('Set choke direction', () => choke.set(d, d.choke, choke.modes[index].id))
+    )
+  )
+  return [choose, direction]
 }
 
 function padActions(d) {
@@ -71,16 +94,7 @@ function padActions(d) {
     cmd('Stroke 1 · ' + d.main, () => rename('main', 'First stroke')),
     cmd('Stroke 2 · ' + d.alt, () => rename('alt', 'Second stroke')),
     cmd('MIDI trigger · ' + midi(d.key) + ' (' + d.key + ')', trigger),
-    cmd('Choke · ' + (d.choke || 'None'), (anchor) => {
-      const set = (name) => s.edit('Set choke group', () => (d.choke = name))
-      const names = [...new Set(s.p.pads.map((other) => other.choke).filter(Boolean))]
-      const options = [
-        cmd('None', () => set('')),
-        ...names.map((n) => cmd(n, () => set(n))),
-        cmd('New group…', () => ask('Choke group', '', set))
-      ]
-      openCommands(anchor, 'Choke group', options)
-    }),
+    ...chokeActions(d),
     cmd('Copy pad', () => {
       clipboard.pad = copyPad(s.p, d)
       say(d.name + ' copied · paste from + Pad')
@@ -128,7 +142,7 @@ function mixer() {
     )
     const ch = panel('kit-strip', header, row('pad-rotaries', level, pan), pair)
     ch.dataset.mix = d.id
-    if (d.choke) ch.title = 'Choke group · ' + d.choke
+    if (d.choke) ch.title = d.name + choke.suffix(d)
     live(ch, (b) =>
       b.classList.toggle(
         'quiet-pad',

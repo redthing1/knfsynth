@@ -12,6 +12,7 @@ import {
 } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
+import { choke } from '../model/choke.js'
 import { media } from '../model/material.js'
 import { constituents } from '../model/patch.js'
 import { copyPad, copyParts, nextKey } from '../model/transfer.js'
@@ -110,10 +111,7 @@ export function borrow(wholePad, close) {
     mapping.classList.remove('error')
     if (wholePad)
       mapping.textContent =
-        midi(nextKey(s.p, pad.key)) +
-        ' · ' +
-        strokes(pad) +
-        (pad.choke ? ' · Choke ' + pad.choke : '')
+        midi(nextKey(s.p, pad.key)) + ' · ' + strokes(pad) + choke.suffix(pad)
     else if (pad) mapping.textContent = strokes(pad, stroke) + ' → ' + strokes(s.padData, s.scope)
     else
       mapping.textContent = data?.links.length

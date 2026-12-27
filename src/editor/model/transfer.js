@@ -1,4 +1,5 @@
 import { defs } from '../../knf/patch/catalog.js'
+import { choke } from './choke.js'
 import { addPad, uid } from './compose.js'
 import { copy, unique, constituents } from './patch.js'
 
@@ -134,7 +135,8 @@ function nextKey(p, start = 36) {
 
 function pastePad(p, data, share = false) {
   const d = data.pad
-  const pad = addPad(p, d.name, nextKey(p, d.key), d.main, d.alt, d.choke)
+  const pad = addPad(p, d.name, nextKey(p, d.key), d.main, d.alt)
+  choke.set(pad, d.choke, d.chokeMode)
   for (const k of Object.keys(defs.pad)) pad[k] = d[k]
   paste(p, data, pad.id, share)
   return pad

@@ -11,7 +11,7 @@ namespace {
 constexpr double rate = 48000;
 
 strike key(node_id id, int pitch, frame end = indefinite) {
-  return {{{id, pitch, 87}, end, end != indefinite}, nullptr, 0, 0};
+  return {{{id, pitch, 87}, end, end != indefinite}, nullptr, nullptr, 0};
 }
 
 void host_beats() {
@@ -144,7 +144,7 @@ void restrike() {
   auto* other = bank.press(key(2, 60), settings, 0, rate);
   auto echo = key(3, 48);
   echo.key.rule = 7;
-  auto* attack = bank.start(echo, settings, 0, rate);
+  auto* attack = bank.start(echo, settings, 0, rate).fresh;
 
   auto* fresh = bank.press(key(4, 48), settings, 100, rate);
   CHECK(old->fade.level(100) == 1);
@@ -164,9 +164,74 @@ void restrike() {
 
   auto pad = key(6, 48);
   pad.key.trigger.pad = 2;
-  auto* drum = bank.start(pad, settings, 800, rate);
+  auto* drum = bank.start(pad, settings, 800, rate).fresh;
   bank.start(pad, settings, 820, rate);
   CHECK(drum->fade.level(2000) == 1);
+}
+
+void pad_chokes() {
+  auto output = defaults(module_kind::main);
+  output[param::restrike] = 30;
+  voices bank;
+  pad sub, cut;
+  sub.settings.id = 1;
+  cut.settings.id = 2;
+  sub.choke = cut.choke = 1;
+  cut.direction = choke_mode::send;
+
+  node_id id = 0;
+  auto play = [&](const pad& drum, frame at, node_id rule = 0) {
+    auto hit = key(++id, 36);
+    hit.key.trigger.pad = drum.settings.id;
+    hit.key.rule = rule;
+    hit.drum = &drum;
+    const auto started = bank.start(hit, output, at, rate);
+    CHECK(started.accepted);
+    return started.fresh;
+  };
+
+  // a repeat on Sub damps its own preceding attack, never the parent.
+  auto* parent = play(sub, 0);
+  auto* pulse = play(sub, 100, 7);
+  auto* next = play(sub, 200, 7);
+  CHECK(parent->fade.start == indefinite && pulse->fade.start == 200);
+  auto* stop = play(cut, 300, 8);
+  CHECK(parent->fade.start == 300 && next->fade.start == 300);
+  CHECK(pulse->fade.start == 200 && pulse->fade.ended(584));
+
+  // send-only strokes can overlap. a later Sub still stops itself.
+  auto* second = play(cut, 400);
+  auto* bass = play(sub, 401);
+  play(sub, 600);
+  CHECK(stop->fade.start == indefinite && second->fade.start == indefinite);
+  CHECK(bass->fade.start == 600);
+
+  bank.reset();
+  cut.direction = choke_mode::both;
+  play(cut, 0);
+  play(sub, 0);
+  CHECK(bank.size() == 2 && bank[0].fade.ended(384));
+  CHECK(bank[1].fade.start == indefinite);
+
+  bank.reset();
+  sub.direction = choke_mode::receive;
+  auto* first = play(cut, 0);
+  auto* left = play(sub, 100);
+  auto* right = play(sub, 200);
+  CHECK(first->fade.start == indefinite && left->fade.start == indefinite);
+  play(cut, 300);
+  CHECK(first->fade.start == 300 && left->fade.start == 300 && right->fade.start == 300);
+
+  for (const int limit : {1, 16}) {
+    output[param::voices] = limit;
+    for (const bool sender_first : {false, true}) {
+      bank.reset();
+      play(sender_first ? cut : sub, 0);
+      play(sender_first ? sub : cut, 0);
+      CHECK(bank.size() == 1 && bank[0].drum == &cut);
+      CHECK(bank[0].fade.start == indefinite);
+    }
+  }
 }
 
 void held_parents() {
@@ -178,14 +243,14 @@ void held_parents() {
   auto* core = bank.press(key(1, 45), settings, 0, rate);
   auto attack = key(1, 57);
   attack.key.rule = 7;
-  auto* contact = bank.start(attack, settings, 0, rate);
+  auto* contact = bank.start(attack, settings, 0, rate).fresh;
   CHECK(contact && core && contact != core && core->playing.gate == indefinite);
   CHECK(bank.inputs().size() == 1);
 
   bank.release_rule(7, 100);
   CHECK(contact->playing.gate == 100 && core->playing.gate == indefinite);
-  CHECK(bank.start(attack, settings, 120, rate) == contact);
-  CHECK(bank.start(attack, settings, 140, rate) == contact);
+  CHECK(bank.start(attack, settings, 120, rate).fresh == contact);
+  CHECK(bank.start(attack, settings, 140, rate).fresh == contact);
 
   bank.release(1, 200);
   bank.expire(settings, 200, rate);
@@ -200,7 +265,8 @@ void held_parents() {
 
   settings[param::voices] = 1;
   auto* single = bank.press(key(1, 48), settings, 100, rate);
-  CHECK(!bank.start(attack, settings, 120, rate));
+  const auto denied = bank.start(attack, settings, 120, rate);
+  CHECK(!denied.accepted && !denied.fresh);
   CHECK(single->playing.trigger.key == 48);
 }
 
@@ -227,6 +293,7 @@ void check_playing() {
   timeline_boundaries();
   legato();
   restrike();
+  pad_chokes();
   stealing();
   held_parents();
 }

@@ -266,6 +266,104 @@ test('A choke cuts the open-hat tail, changing the trigger key leaves the drum t
   assert.ok(error(x, dry(55)) > 1e-6)
 })
 
+test('Heel toe lets Cut stop Sub across MIDI channels and leaves Cut free to ring', () => {
+  const p = library.get('heelToe').open().patch
+  const sub = p.pads.find((d) => d.name === 'Sub')
+  const cut = p.pads.find((d) => d.name === 'Cut')
+  p.bus = []
+  p.echo.on = 0
+  function tail(first, next) {
+    const a = host(p)
+    a.post({ type: 'solo', id: first.id })
+    a.on(first.key, 'first', 106, { channel: 3 })
+    a.run(12)
+    if (next) a.on(next.key, 'second', 90, { channel: 6 })
+    return a.run(30).slice(384)
+  }
+  assert.ok(energy(tail(sub)) > 1e-7)
+  assert.equal(energy(tail(sub, cut)), 0)
+  assert.ok(energy(tail(cut)) > 1e-7)
+  assert.deepEqual(tail(cut, sub), tail(cut))
+
+  for (const [first, second] of [[sub, cut], [cut, sub]]) {
+    const a = host(p)
+    a.post({ type: 'solo', id: sub.id })
+    a.on(first.key, 'first')
+    a.on(second.key, 'second')
+    assert.equal(energy(a.run(24)), 0)
+  }
+})
+
+test('A live edit can renumber choke groups without retargeting the open hat', () => {
+  const p = library.get('kit').open().patch
+  const [kick, , shut, open] = p.pads
+  p.echo.on = 0
+  const a = host(p)
+  a.post({ type: 'solo', id: open.id })
+  a.on(open.key)
+  a.run(16)
+
+  kick.choke = 'Other'
+  shut.chokeMode = 'send'
+  a.post({ type: 'program', patch: p, solo: open.id })
+  a.on(kick.key, 'kick')
+  assert.ok(energy(a.run(24).slice(-480)) > 1e-7)
+  a.on(shut.key, 'shut')
+  assert.equal(energy(a.run(24).slice(-480)), 0)
+})
+
+test('A repeated hat chokes on its attack. Printed MIDI uses only the reserved channel', () => {
+  const p = library.get('kit').open().patch
+  const [shut, open] = p.pads.slice(2)
+  shut.chokeMode = 'send'
+  open.chokeMode = 'receive'
+  p.echo.on = 0
+  p.seq.bpm = 120
+  const rule = addMod(p, 'repeat', 'Hat', { length: 2, channel: 2 })
+  rule.grid[0].action = 'rest'
+  p.parts.find((b) => b.pad === shut.id).rule = rule.id
+
+  function ringing(playback, channel) {
+    rule.playback = playback
+    const a = host(p)
+    a.post({ type: 'solo', id: open.id })
+    a.on(open.key, 'open', 113, { channel: 3 })
+    a.run(16)
+    a.on(shut.key, 'shut', 101, { channel })
+    return [112, 42].map((ms) => energy(a.run(ms).slice(-480)) > 1e-7)
+  }
+  assert.deepEqual(ringing(0, 1), [true, false])
+  assert.deepEqual(ringing(0, 2), [true, true])
+  assert.deepEqual(ringing(1, 1), [true, true])
+  assert.deepEqual(ringing(1, 2), [false, false])
+})
+
+test('Simultaneous repeats capture both gates even when only the sender sounds', () => {
+  for (const senderFirst of [true, false]) {
+    const p = build('Hats', 'Drum')
+    const open = addPad(p, 'Open', 46, 'Tip', 'Edge', 'Hat')
+    const shut = addPad(p, 'Shut', 42, 'Tip', 'Edge', 'Hat')
+    shut.chokeMode = 'send'
+    const order = senderFirst ? [shut, open] : [open, shut]
+    for (const d of order) {
+      const rule = addMod(p, 'repeat', d.name)
+      addPart(p, 'osc', d.name, d.id).rule = rule.id
+    }
+
+    const a = host(p)
+    a.post({ type: 'solo', id: open.id })
+    for (const d of order) a.on(d.key, d.id)
+    assert.equal(energy(a.run(24)), 0)
+    for (const d of order) a.off(d.id)
+    a.run(1)
+
+    const hits = a.events.filter((e) => e.type === 'generated')
+    const ends = a.events.filter((e) => e.type === 'ended')
+    assert.deepEqual(hits.map((e) => e.pad), order.map((d) => d.id))
+    assert.deepEqual(ends.map((e) => e.gate), hits.map((e) => e.gate))
+  }
+})
+
 test('A held sample travels with an event. A fresh strike takes the new value', () => {
   const p = library.get('turn').open().patch
   const scan = p.mods.find((m) => m.name === 'Pulse'),

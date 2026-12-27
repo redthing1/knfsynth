@@ -118,7 +118,8 @@ activity renderer::render(
     const monitor& listen,
     part_audio& audio
 ) noexcept {
-  const auto& [note, pad, pitch, velocity] = input;
+  const auto& [note, pitch, velocity] = input;
+  const auto* pad = note.drum;
   const auto [settings, gate, local] = layer.trigger(amplitude, note);
   layer.duration[note.slot] = settings.duration();
   const double duration = settings.duration() * .01;

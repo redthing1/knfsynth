@@ -109,7 +109,15 @@ try {
   const voice = perform(bass, 48000, 32)
   const kit = editedKit()
   kit.active = 1
-  const drum = perform(kit, 44100, 39)
+  const [snare, , tip] = kit.sides[1].pads
+  Object.assign(snare, { choke: 'Wire', chokeMode: 'receive' })
+  Object.assign(tip, { choke: 'Wire', chokeMode: 'send' })
+  const drum = perform(kit, 44100, snare.key, [
+    [5521, 'midi', 0x91, tip.key, 115],
+    [5600, 'midi', 0x92, snare.key, 95],
+    [7107, 'on', 53, snare.key, 97],
+    [7107, 'on', 54, tip.key, 108]
+  ])
 
   run(voice, drum)
   for (const [key, preset] of library) {

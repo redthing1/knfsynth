@@ -34,7 +34,7 @@ struct voice_fade {
 struct voice {
   unsigned slot{};
   key_state playing;
-  node_id choke{};
+  const pad* drum{};
   stroke scope{};
   frame start{};
   voice_fade fade;
@@ -54,8 +54,14 @@ struct voice {
 struct strike {
   key_state key;
   const step* event;
-  node_id choke;
+  const pad* drum;
   double phase;
+};
+
+// a same-frame choke can silence an accepted MIDI gate before it needs a voice.
+struct voice_start {
+  voice* fresh{};
+  bool accepted{};
 };
 
 // keep a fixed set of voice indices. stealing or releasing one voice never
@@ -72,6 +78,7 @@ class voices {
   unsigned serial{};
 
   void remember(const key_state&, frame) noexcept;
+  bool resolve_choke_tie(const pad&, frame now) noexcept;
   voice* acquire(unsigned capacity, frame now, bool generated) noexcept;
 
 public:
@@ -93,7 +100,7 @@ public:
     return {held.data(), keys};
   }
 
-  voice* start(const strike&, const control_values&, frame now, double rate) noexcept;
+  voice_start start(const strike&, const control_values&, frame now, double rate) noexcept;
   voice* press(
       const strike&, const control_values&, frame now, double rate, bool audible = true
   ) noexcept;

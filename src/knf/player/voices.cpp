@@ -160,12 +160,41 @@ voice* voices::press(
     const strike& hit, const control_values& output, frame now, double rate, bool audible
 ) noexcept {
   remember(hit.key, now);
-  return audible ? start(hit, output, now, rate) : nullptr;
+  return audible ? start(hit, output, now, rate).fresh : nullptr;
 }
 
-voice* voices::start(
+bool voices::resolve_choke_tie(const pad& incoming, frame now) noexcept {
+  // only a one-way choke wins a tie. neither attack has rendered yet.
+  for (unsigned i = count; i > 0; --i) {
+    const auto& prior = (*this)[i - 1];
+    if (prior.start != now) {
+      break;
+    }
+    if (!prior.drum) {
+      continue;
+    }
+
+    const bool cuts_prior = incoming.cuts(*prior.drum);
+    const bool cuts_incoming = prior.drum->cuts(incoming);
+    if (cuts_prior == cuts_incoming) {
+      continue;
+    }
+    if (cuts_incoming) {
+      return false;
+    }
+    retire(i - 1);
+  }
+  return true;
+}
+
+voice_start voices::start(
     const strike& hit, const control_values& output, frame now, double rate
 ) noexcept {
+  const bool grouped = hit.drum && hit.drum->choke;
+  if (grouped && !resolve_choke_tie(*hit.drum, now)) {
+    return {.accepted = true};
+  }
+
   const auto& trigger = hit.key.trigger;
   const bool generated = hit.key.rule != 0;
   const bool mono = !generated && !trigger.pad && output.mode() > 0;
@@ -173,7 +202,7 @@ voice* voices::start(
   if (mono) {
     if (lead && output.mode() == 2) {
       lead->retarget(hit.key, from, now);
-      return nullptr;
+      return {.accepted = true};
     }
     if (lead) {
       lead->fade.begin(now, rate);
@@ -182,11 +211,11 @@ voice* voices::start(
 
   auto* slot = acquire(unsigned(output.voices()), now, generated);
   if (!slot) {
-    return nullptr;
+    return {};
   }
 
   const bool restrike = !trigger.pad && !output.mode() && output.restrike() > 0;
-  if (hit.choke || restrike) {
+  if (grouped || restrike) {
     for (unsigned i = 0; i + 1 < count; ++i) {
       auto& v = (*this)[i];
       const bool same_rule = v.playing.rule == hit.key.rule;
@@ -194,7 +223,8 @@ voice* voices::start(
       if (restrike && same_rule && !prior.pad && prior.key == trigger.key) {
         v.fade.begin(now, rate, output.restrike());
       }
-      if (hit.choke && v.choke == hit.choke &&
+      // a repeat on the same pad must leave its sustained parent alone.
+      if (grouped && v.drum && hit.drum->cuts(*v.drum) &&
           (!generated || prior.pad != trigger.pad || same_rule)) {
         v.fade.begin(now, rate);
       }
@@ -205,7 +235,7 @@ voice* voices::start(
   next.retarget(hit.key, from, now);
   next.event = hit.event;
   next.phase = hit.phase;
-  next.choke = hit.choke;
+  next.drum = hit.drum;
   next.controls.input(ids::random) = signal::dice(++serial) * 2 - 1;
   if (trigger.pad) {
     next.scope = trigger.alternate ? stroke::alternate : stroke::main;
@@ -213,7 +243,7 @@ voice* voices::start(
   if (mono) {
     lead = &next;
   }
-  return &next;
+  return {&next, true};
 }
 
 unsigned voices::available(unsigned frames, frame now) const noexcept {
