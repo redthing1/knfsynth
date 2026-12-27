@@ -1,11 +1,16 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
-const S = M.strip
-const busy = () => new M.Session(M.library.get('crowded').open().patch)
+const { library, renderNote } = require('./setup.cjs')
+const { replace, remove } = require('../../src/editor/model/compose.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { copy: clone, paths, lookup, address } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { strip } = require('../../src/editor/model/strip.js')
+const S = strip
+const busy = () => new Session(library.get('crowded').open().patch)
 const from = (s, i = 0) => S.collect(s, s.p.views[i].fields)
-const render = (p, keys = [48]) => M.renderNote(p, { keys, velocity: 97, frames: 33600 })
+const render = (p, keys = [48]) => renderNote(p, { keys, velocity: 97, frames: 33600 })
 const error = (a, b) => Math.sqrt(a.reduce((v, x, i) => v + (x - b[i]) ** 2, 0) / a.length)
 
 test('A named strip stores addresses. All editors still operate on the same parameter', () => {
@@ -26,17 +31,17 @@ test('A named strip stores addresses. All editors still operate on the same para
   )
   assert.deepEqual(render(s.p), out)
   assert.equal(s.state.past.length, 1)
-  const copy = new M.Session(M.validate(M.copy(s.p)))
+  const copy = new Session(validate(clone(s.p)))
   const label = copy.p.views.find((v) => v.name === w.name)
   assert.deepEqual(
     S.collect(copy, label.fields).map((c) => c.owner.name),
     ['Glass', 'Haze', 'Ash']
   )
-  s.edit('Exchange', (p) => M.replace(p, m, 'drive'))
+  s.edit('Exchange', (p) => replace(p, m, 'drive'))
   assert.equal(from(s).length, 2)
-  s.edit('Return', (p) => M.replace(p, m, 'filter'))
+  s.edit('Return', (p) => replace(p, m, 'filter'))
   assert.equal(from(s).length, 3)
-  s.edit('Remove', (p) => M.remove(p, m))
+  s.edit('Remove', (p) => remove(p, m))
   assert.equal(s.p.views[0].fields.length, 2)
   s.undo()
   assert.equal(s.p.views[0].fields.length, 3)
@@ -79,12 +84,12 @@ test('A relative trim uses the same interval, recovers after a clamp and takes o
 
 test('Turning three edits into a macro preserves both sounds, the existing motion and the base controls', () => {
   const s = busy(),
-    base = M.copy(s.p),
+    base = clone(s.p),
     fields = from(s)
   const gesture = S.capture(s, fields)
   const end = [89, 7900, 2730]
   fields.forEach((c, i) => s.update(c.m, c.key, end[i]))
-  const altered = M.copy(s.p)
+  const altered = clone(s.p)
   assert.equal(S.changes(s, gesture).length, 3)
   const m = S.makeMacro(s, gesture, 'Light')
   assert.equal(s.p.links.length, 48)
@@ -94,9 +99,9 @@ test('Turning three edits into a macro preserves both sounds, the existing motio
     from(s).map((c) => c.m[c.key]),
     from(busy()).map((c) => c.m[c.key])
   )
-  const links = M.paths(s.p, m.id)
+  const links = paths(s.p, m.id)
   assert.ok(Math.abs(links[1].amount - 12 * Math.log2(end[1] / 2030)) < 1e-6)
-  M.validate(s.p)
+  validate(s.p)
   for (const keys of [[39], [49, 55]]) {
     m.value = 0
     assert.deepEqual(render(s.p, keys), render(base, keys))
@@ -104,9 +109,9 @@ test('Turning three edits into a macro preserves both sounds, the existing motio
     assert.deepEqual(render(s.p, keys), render(altered, keys))
   }
   m.value = 50
-  const mid = M.copy(base)
-  from(new M.Session(mid)).forEach((c, i) => {
-    const target = M.lookup(mid, c.m.id)
+  const mid = clone(base)
+  from(new Session(mid)).forEach((c, i) => {
+    const target = lookup(mid, c.m.id)
     target[c.key] = i === 1 ? Math.sqrt(end[i] * c.m[c.key]) : (end[i] + c.m[c.key]) / 2
   })
   assert.ok(error(render(s.p), render(mid)) < 1e-6)
@@ -124,23 +129,23 @@ test('A fit that needs a bipolar route keeps endpoints. A wider change is reject
   assert.equal(plan.base - plan.amount, 790)
   assert.equal(plan.base + plan.amount, 4200)
   s.update(c.m, c.key, 6000)
-  const before = M.copy(s.p)
+  const before = clone(s.p)
   assert.throws(() => S.makeMacro(s, first, 'Impossible'), /exceeds/)
   assert.deepEqual(s.p, before)
 })
 
 test('A Ghost gesture keeps its inherited base and leaves Centre unmodified', () => {
-  const s = new M.Session(M.library.get('kit').open().patch)
+  const s = new Session(library.get('kit').open().patch)
   const snare = s.p.pads.find((p) => p.name === 'Snare')
   s.select(snare.id, 'B')
   const m = s.group[1].amp,
-    fields = S.collect(s, [M.address(m, 'wait'), M.address(m, 'send')])
+    fields = S.collect(s, [address(m, 'wait'), address(m, 'send')])
   const gesture = S.capture(s, fields)
-  const before = M.copy(s.p)
+  const before = clone(s.p)
   s.update(m, 'wait', 1)
   s.update(m, 'send', 73)
   const macro = S.makeMacro(s, gesture, 'Skim')
-  const links = M.paths(s.p, macro.id)
+  const links = paths(s.p, macro.id)
   assert.equal(s.has(m, 'send'), false)
   assert.equal(s.val(m, 'wait'), 23)
   assert.equal(links.length, 2)
@@ -148,5 +153,5 @@ test('A Ghost gesture keeps its inherited base and leaves Centre unmodified', ()
   s.select(snare.id, 'A')
   assert.ok(links.every((l) => !s.val(l, 'on')))
   assert.deepEqual(s.group[1].amp, before.parts.find((b) => b.id === m.id || b.amp.id === m.id).amp)
-  M.validate(s.p)
+  validate(s.p)
 })

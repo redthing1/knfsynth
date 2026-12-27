@@ -1,62 +1,67 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
-const { split, separate } = M.branch
+const { renderNote, library, engine: makePlayer } = require('./setup.cjs')
+const { branch } = require('../../src/editor/model/branch.js')
+const { addSource, route, insert } = require('../../src/editor/model/compose.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { incoming, copy } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { split, separate } = branch
 const rms = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length)
-const render = (p, keys = [48, 55]) => M.renderNote(p, { keys, velocity: 112, frames: 68000 })
+const render = (p, keys = [48, 55]) => renderNote(p, { keys, velocity: 112, frames: 68000 })
 
 test('The two sources sum to the original. Separating the upper range keeps the linear path and the echo', () => {
-  const p = M.library.get('glass').open().patch,
+  const p = library.get('glass').open().patch,
     b = p.parts[0],
     m = b.sources[0]
-  const hiSend = M.incoming(p, m.id, 'high')[0]
+  const hiSend = incoming(p, m.id, 'high')[0]
   const initial = render(p)
-  const shape = M.branch.split(p, b, m)
+  const shape = branch.split(p, b, m)
   assert.equal(shape.low, 0)
   assert.equal(m.top, 0)
   assert.equal(hiSend.to, shape.id)
-  assert.equal(hiSend, M.incoming(p, shape.id, 'high')[0])
-  assert.ok(rms(initial, render(M.validate(p))) < 1e-7)
+  assert.equal(hiSend, incoming(p, shape.id, 'high')[0])
+  assert.ok(rms(initial, render(validate(p))) < 1e-7)
   const high = separate(p, b, shape)
   assert.equal(p.parts[1], high)
   assert.equal(high.sources[0], shape)
-  assert.ok(rms(initial, render(M.validate(p))) < 1e-7)
-  const ring = M.incoming(p, shape.id, 'morph')[0].from
-  assert.equal(ring, M.incoming(p, m.id, 'morph')[0].from)
-  const a = M.copy(b)
+  assert.ok(rms(initial, render(validate(p))) < 1e-7)
+  const ring = incoming(p, shape.id, 'morph')[0].from
+  assert.equal(ring, incoming(p, m.id, 'morph')[0].from)
+  const a = copy(b)
   high.amp.a = 510
   assert.ok(rms(initial, render(p)) > 0.001)
   assert.deepEqual(b, a)
 })
 
 test('The split follows the carrier’s inputs including operators with audible direct signals', () => {
-  const p = M.library.get('glass').open().patch,
+  const p = library.get('glass').open().patch,
     b = p.parts[0],
     m = b.sources[0]
-  const op = M.addSource(p, b, 'osc', { name: 'Buzz', link: 0, depth: 18, ratio: 1.3 }, m)
+  const op = addSource(p, b, 'osc', { name: 'Buzz', link: 0, depth: 18, ratio: 1.3 }, m)
   op.level = 15
-  M.route(p, 'velocity', op, 'level', 13)
-  const extra = M.addSource(p, b, 'osc', { link: 1, ratio: 0.36, depth: 3 }, op)
-  M.insert(p, b, 'drive', { drive: 8, mix: 100 })
-  assert.ok(!M.branch.available(p, b, op).split)
+  route(p, 'velocity', op, 'level', 13)
+  const extra = addSource(p, b, 'osc', { link: 1, ratio: 0.36, depth: 3 }, op)
+  insert(p, b, 'drive', { drive: 8, mix: 100 })
+  assert.ok(!branch.available(p, b, op).split)
   const before = render(p),
     ids = {}
   const hi = split(p, b, m, ids)
-  assert.ok(rms(before, render(M.validate(p))) < 1e-7)
+  assert.ok(rms(before, render(validate(p))) < 1e-7)
   assert.deepEqual(Object.values(ids), [m.id, op.id, extra.id])
-  assert.deepEqual(M.branch.available(p, b, hi).nonlinear, ['Drive'])
+  assert.deepEqual(branch.available(p, b, hi).nonlinear, ['Drive'])
   const part = separate(p, b, hi)
   assert.equal(part.sources.length, 3)
   assert.deepEqual(b.sources, [m, op, extra])
-  assert.ok(rms(before, render(M.validate(p))) > 0.001)
+  assert.ok(rms(before, render(validate(p))) > 0.001)
 })
 
 test('Adding the second oscillator during held notes preserves oscillator phase and ringing filter state', () => {
-  const p = M.library.get('glass').open().patch,
+  const p = library.get('glass').open().patch,
     b = p.parts[0],
     m = b.sources[0]
-  const voices = [M.engine(48000), M.engine(48000)]
+  const voices = [makePlayer(48000), makePlayer(48000)]
   function block(n) {
     return voices.map((engine) => {
       const a = new Float32Array(n * 128),
@@ -66,39 +71,39 @@ test('Adding the second oscillator during held notes preserves oscillator phase 
     })
   }
   for (const v of voices) {
-    v.message({ type: 'program', patch: M.copy(p), restart: true })
+    v.message({ type: 'program', patch: copy(p), restart: true })
     for (const key of [43, 53, 63]) v.message({ type: 'on', key, id: 'key' + key, v: 99 })
   }
   assert.equal(rms(...block(138)), 0)
   const phases = {}
   const upper = split(p, b, m, phases)
-  voices[1].message({ type: 'program', patch: M.copy(p), phases })
+  voices[1].message({ type: 'program', patch: copy(p), phases })
   assert.ok(rms(...block(180)) < 1e-7)
   separate(p, b, upper)
-  voices[1].message({ type: 'program', patch: M.copy(p) })
+  voices[1].message({ type: 'program', patch: copy(p) })
   assert.ok(rms(...block(240)) < 1e-7)
 })
 
 test('Moving a source is reversible. Its stale shape and power never bleed into the other stroke', () => {
-  const s = new M.Session(M.library.get('emptyKit').open().patch),
+  const s = new Session(library.get('emptyKit').open().patch),
     b = s.group[0]
-  const m = M.addSource(s.p, b, 'wave', { top: 77, high: 11 })
+  const m = addSource(s.p, b, 'wave', { top: 77, high: 11 })
   s.refresh()
   s.select(s.pad, 'B')
   s.update(m, 'top', 47)
   s.reshape(m, (frames) => (frames[1][1] = 0.73))
-  const original = M.copy(s.p)
+  const original = copy(s.p)
   const high = s.edit('Split', (p) => split(p, b, m))
   assert.equal(s.val(m, 'top'), 0)
   assert.equal(s.val(high, 'top'), 47)
   assert.equal(high.top, 77)
   assert.equal(s.val(high, 'frames')[1][1], 0.73)
   s.edit('Separate', (p) => separate(p, b, high))
-  M.validate(s.p)
+  validate(s.p)
   s.undo()
   s.undo()
   assert.deepEqual(s.p, original)
   s.undo(true)
   s.undo(true)
-  M.validate(s.p)
+  validate(s.p)
 })

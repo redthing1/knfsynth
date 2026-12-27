@@ -3,6 +3,7 @@
 'use strict'
 const fs = require('node:fs')
 const path = require('node:path')
+const { native } = require('./bundle.cjs')
 const { pack } = require('./library.cjs')
 const web = path.resolve(__dirname, '..', 'web')
 const read = (file) => fs.readFileSync(file, 'utf8')
@@ -13,7 +14,7 @@ function library() {
   const meta = entries.map((entry) => ({ ...entry, file: marker }))
   const data = JSON.stringify({ ...rest, entries: meta }).replaceAll('<', '\\u003c')
   if (data.split(marker).length !== entries.length + 1) throw Error('Reserved library key')
-  return 'KNF.Instruments.installLibrary(' + data + ')'
+  return 'KNF.start(' + data + ')'
 }
 
 function css(file) {
@@ -26,13 +27,12 @@ function css(file) {
     })
 }
 
-function script(src, tag = '') {
-  const text = src === 'generated/library.js' ? library() : read(path.join(web, src))
-  if (/<\/script/i.test(text)) throw Error('Unexpected script boundary in ' + src)
-  return '<script' + tag + '>\n' + text + '\n</script>'
+function script(text) {
+  if (/<\/script/i.test(text)) throw Error('Unexpected script boundary')
+  return '<script>\n' + text + '\n</script>'
 }
 
-function fragments() {
+function fragments(editor) {
   const policy = [
     "default-src 'none'",
     "script-src 'unsafe-inline' 'wasm-unsafe-eval'",
@@ -48,17 +48,11 @@ function fragments() {
       /<link rel="stylesheet" href="([^"]+)" \/>/g,
       (_, href) => '<style>\n' + css(path.join(web, href)) + '\n</style>'
     )
-    .replace(/<script data-browser [^>]+><\/script>/g, '')
-    .replace(/<script (data-runtime )?src="([^"]+)"><\/script>/g, (_, tag, src) =>
-      script(src, tag ? ' data-runtime' : '')
+    .replace('<script src="generated/editor.js"></script>', () => script(editor))
+    .replace('<script src="generated/engine.js"></script>', () =>
+      script(read(path.join(web, 'generated/engine.js')))
     )
-    .replace(
-      '</body>',
-      () =>
-        ['client', 'devices', 'start']
-          .map((name) => script('../src/host/editor/' + name + '.js'))
-          .join('\n') + '</body>'
-    )
+    .replace('<script src="generated/library.js"></script>', () => script(library()))
   if (/<(?:script|link) [^>]*(?:src|href)=/i.test(html)) throw Error('Unpackaged editor asset')
   return html.split(JSON.stringify(marker))
 }
@@ -84,4 +78,11 @@ function source(parts) {
 }
 
 module.exports = { fragments }
-if (require.main === module) fs.writeFileSync(process.argv[2], source(fragments()))
+
+async function main() {
+  const esbuild = require(path.resolve(process.argv[2]))
+  const editor = await native(esbuild)
+  fs.writeFileSync(process.argv[3], source(fragments(editor)))
+}
+
+if (require.main === module) main()

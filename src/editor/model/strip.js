@@ -1,182 +1,197 @@
+import { Parameter } from '../fabric/parameter.js'
+import { addMod, route } from './compose.js'
+import { address, title, spec, targetTypes, clamp, unique } from './patch.js'
+import { filterEngines, carries, limits } from '../../knf/patch/catalog.js'
+
 // The working strip, a relative edit and a macro have different lifetimes.
 // Only a named view or a musical change becomes part of the patch.
-;(function (K, M) {
-  'use strict'
-  const { address, title, spec } = M
-  function control(s, path) {
-    const [id, key] = path.split('.')
-    const m = s.byId.get(id)
-    if (
-      !m ||
-      ['transport', 'event', 'input'].includes(m.kind) ||
-      path !== address(m, key) ||
-      key === 'on'
-    )
-      return
-    const d = spec(s.p, m, key)
-    if (!d || d.options || !Number.isFinite(m[key]) || !Number.isFinite(d.min)) return
-    const owner = s.owners.get(m.kind === 'route' ? m.to : id)
-    if ((owner?.pad && owner.pad !== s.pad) || (m.kind === 'pad' && s.pad !== m.id)) return
-    return { m, key, path, d, owner }
+function control(s, path) {
+  const [id, key] = path.split('.')
+  const m = s.byId.get(id)
+  if (
+    !m ||
+    ['transport', 'event', 'input'].includes(m.kind) ||
+    path !== address(m, key) ||
+    key === 'on'
+  )
+    return
+  const d = spec(s.p, m, key)
+  if (!d || d.options || !Number.isFinite(m[key]) || !Number.isFinite(d.min)) return
+  const owner = s.owners.get(m.kind === 'route' ? m.to : id)
+  if ((owner?.pad && owner.pad !== s.pad) || (m.kind === 'pad' && s.pad !== m.id)) return
+  return { m, key, path, d, owner }
+}
+
+function collect(s, paths) {
+  return Array.from(new Set(paths))
+    .map((id) => control(s, id))
+    .filter(Boolean)
+}
+
+const eligible = (c) => targetTypes.has(c.m.kind) && c.d.span
+function matching(s, c) {
+  return collect(
+    s,
+    Array.from(s.byId.values())
+      .filter(
+        (m) =>
+          (m.kind === c.m.kind ||
+            (filterEngines.includes(c.m.kind) &&
+              filterEngines.includes(m.kind) &&
+              carries(c.m.kind, m.kind, c.key))) &&
+          (m.kind !== 'route' ||
+            (m.key === c.m.key && s.byId.get(m.to)?.kind === s.byId.get(c.m.to)?.kind))
+      )
+      .map((m) => address(m, c.key))
+  )
+}
+// All deltas are computed from the original values on pointer-down.
+// At a clamp the offsets must recover on the way back. Drags form one undo.
+function trim(s, items, show = () => {}) {
+  const { d } = items[0]
+  const good = new Set(matching(s, items[0]).map((c) => c.path))
+  if (!items.every((c) => good.has(c.path))) throw Error('Choose the same control on each module')
+  const octave = d.log && !d.logPitch
+  const span = d.logPitch ? 24 : octave ? 2 : Math.min(d.span || Infinity, (d.max - d.min) * 0.5)
+  const convert = (v, x) => (d.log ? v * 2 ** (x / (octave ? 1 : 12)) : v + x)
+  const format = (x) =>
+    octave
+      ? '× ' + Number((2 ** x).toFixed(3))
+      : (x > 0 ? '+' : '') + Number(x.toFixed(2)) + ' ' + (d.logPitch ? 'st' : d.unit)
+  let baseline = null
+  const finish = (cancel) => {
+    if (!baseline) return
+    baseline = null
+    s.finish(cancel || delta.value === 0)
+    delta.set(0, true)
   }
-  function collect(s, paths) {
-    return Array.from(new Set(paths))
-      .map((id) => control(s, id))
-      .filter(Boolean)
+  const label = 'Trim ' + d.name + ' × ' + items.length
+  const parse = (text) => {
+    const raw = text
+      .replace('−', '-')
+      .replace(',', '.')
+      .replace(octave ? '×' : d.logPitch ? 'st' : d.unit, '')
+      .trim()
+    const value = raw ? Number(raw) : NaN
+    return octave ? Math.log2(value) : value
   }
-  const eligible = (c) => M.targetTypes.has(c.m.kind) && c.d.span
-  function matching(s, c) {
-    return collect(
-      s,
-      Array.from(s.byId.values())
-        .filter(
-          (m) =>
-            (m.kind === c.m.kind ||
-              (M.filterEngines.includes(c.m.kind) &&
-                M.filterEngines.includes(m.kind) &&
-                M.carries(c.m.kind, m.kind, c.key))) &&
-            (m.kind !== 'route' ||
-              (m.key === c.m.key && s.byId.get(m.to)?.kind === s.byId.get(c.m.to)?.kind))
-        )
-        .map((m) => address(m, c.key))
-    )
+  const delta = new Parameter({
+    name: label,
+    min: -span,
+    max: span,
+    initial: 0,
+    parse,
+    format,
+    step: d.step || 0,
+    change: () => finish(false)
+  })
+  const end = delta.end.bind(delta)
+  delta.end = (cancel) => {
+    end(cancel)
+    finish(cancel)
   }
-  // All deltas are computed from the original values on pointer-down.
-  // At a clamp the offsets must recover on the way back. Drags form one undo.
-  function trim(s, items, show = () => {}) {
-    const { d } = items[0]
-    const good = new Set(matching(s, items[0]).map((c) => c.path))
-    if (!items.every((c) => good.has(c.path))) throw Error('Choose the same control on each module')
-    const octave = d.log && !d.logPitch
-    const span = d.logPitch ? 24 : octave ? 2 : Math.min(d.span || Infinity, (d.max - d.min) * 0.5)
-    const convert = (v, x) => (d.log ? v * 2 ** (x / (octave ? 1 : 12)) : v + x)
-    const format = (x) =>
-      octave
-        ? '× ' + Number((2 ** x).toFixed(3))
-        : (x > 0 ? '+' : '') + Number(x.toFixed(2)) + ' ' + (d.logPitch ? 'st' : d.unit)
-    let baseline = null,
-      busy = false
-    const finish = (cancel) => {
-      if (!baseline) return
-      baseline = null
-      s.finish(cancel || delta.value === 0)
-      busy = true
-      delta.set(0)
-      busy = false
+  delta.onValue((_, external) => {
+    if (external || (!delta.value && !baseline)) return
+    if (!baseline) {
+      baseline = items.map((c) => s.val(c.m, c.key))
+      s.begin(label)
     }
-    const label = 'Trim ' + d.name + ' × ' + items.length
-    const parse = (text) => {
-      const raw = text
-        .replace('−', '-')
-        .replace(',', '.')
-        .replace(octave ? '×' : d.logPitch ? 'st' : d.unit, '')
-        .trim()
-      const value = raw ? Number(raw) : NaN
-      return octave ? Math.log2(value) : value
-    }
-    const delta = new K.Parameter({
-      name: label,
-      min: -span,
-      max: span,
-      initial: 0,
-      parse,
-      format,
-      step: d.step || 0,
-      change: () => finish(false)
-    })
-    const end = delta.end.bind(delta)
-    delta.end = (cancel) => {
-      end(cancel)
-      finish(cancel)
-    }
-    delta.watch(() => {
-      if (busy || (!delta.value && !baseline)) return
-      if (!baseline) {
-        baseline = items.map((c) => s.val(c.m, c.key))
-        s.begin(label)
-      }
-      items.forEach((c, i) => s.update(c.m, c.key, convert(baseline[i], delta.value)))
-      show(label, delta.format())
-    })
-    return delta
+    items.forEach((c, i) => s.update(c.m, c.key, convert(baseline[i], delta.value)))
+    show(label, delta.format())
+  })
+  return delta
+}
+
+function capture(s, items) {
+  const valid = items.filter(eligible)
+  if (!valid.length) throw Error('Keep a modulatable control first')
+  return {
+    active: s.active,
+    pad: s.pad,
+    scope: s.scope,
+    points: valid.map(({ path, key, m }) => ({
+      path,
+      kind: m.kind,
+      start: s.val(m, key),
+      inherited: !s.has(m, key)
+    }))
   }
-  function capture(s, items) {
-    const valid = items.filter(eligible)
-    if (!valid.length) throw Error('Keep a modulatable control first')
-    return {
-      active: s.active,
-      pad: s.pad,
-      scope: s.scope,
-      points: valid.map(({ path, key, m }) => ({
-        path,
-        kind: m.kind,
-        start: s.val(m, key),
-        inherited: !s.has(m, key)
-      }))
+}
+
+function changes(s, gesture) {
+  if (s.pad !== gesture.pad || s.scope !== gesture.scope || s.active !== gesture.active)
+    throw Error('Return to the original stroke and comparison side')
+  const list = []
+  for (const saved of gesture.points) {
+    const c = control(s, saved.path)
+    if (!c || c.m.kind !== saved.kind) throw Error('A captured control is no longer available')
+    const { m, key, d } = c
+    const target = s.val(m, key)
+    if (Math.abs(target - saved.start) < 1e-10) continue
+    // Frequency modulation amounts are in semitones, even though the
+    // underlying dials, patch values and direct edits are in Hertz.
+    let amount = d.logPitch ? 12 * Math.log2(target / saved.start) : target - saved.start
+    let base = saved.start,
+      scale = 0
+    if (Math.abs(amount) > d.span + 1e-8) {
+      amount /= 2
+      base = d.logPitch ? Math.sqrt(target * base) : (target + base) / 2
+      scale = 1
     }
-  }
-  function changes(s, gesture) {
-    if (s.pad !== gesture.pad || s.scope !== gesture.scope || s.active !== gesture.active)
-      throw Error('Return to the original stroke and comparison side')
-    const list = []
-    for (const saved of gesture.points) {
-      const c = control(s, saved.path)
-      if (!c || c.m.kind !== saved.kind) throw Error('A captured control is no longer available')
-      const { m, key, d } = c
-      const target = s.val(m, key)
-      if (Math.abs(target - saved.start) < 1e-10) continue
-      // Frequency modulation amounts are in semitones, even though the
-      // underlying dials, patch values and direct edits are in Hertz.
-      let amount = d.logPitch ? 12 * Math.log2(target / saved.start) : target - saved.start
-      let base = saved.start,
-        scale = 0
-      if (Math.abs(amount) > d.span + 1e-8) {
-        amount /= 2
-        base = d.logPitch ? Math.sqrt(target * base) : (target + base) / 2
-        scale = 1
-      }
-      if (Math.abs(amount) > d.span + 1e-8 || (d.step && base % 1))
-        throw Error(title(s.p, m, key) + ' exceeds the available depth')
-      list.push({
-        ...c,
-        base,
-        amount: M.clamp(amount, -d.span, d.span),
-        scale,
-        inherited: saved.inherited
-      })
-    }
-    return list
-  }
-  function makeMacro(s, gesture, name) {
-    const edits = changes(s, gesture)
-    if (!edits.length) throw Error('Move at least one of the captured controls')
-    if (s.p.mods.length >= M.limits.modulators || s.p.links.length + edits.length > M.limits.routes)
-      throw Error('No room for those assignments')
-    return s.edit('Create ' + name, (p) => {
-      const macro = M.addMod(p, 'macro', name, { value: 100 })
-      for (const { m, key, path, base, amount, scale, owner, inherited } of edits) {
-        const scope = s.scopeFor(m)
-        if (scope) {
-          const data = (p.local[scope] ||= {})
-          if (inherited && base === m[key]) delete data[path]
-          else data[path] = base
-        } else m[key] = base
-        s.localize(M.route(p, macro, m, key, amount, '', { scale }), owner?.pad)
-      }
-      return macro
+    if (Math.abs(amount) > d.span + 1e-8 || (d.step && base % 1))
+      throw Error(title(s.p, m, key) + ' exceeds the available depth')
+    list.push({
+      ...c,
+      base,
+      amount: clamp(amount, -d.span, d.span),
+      scale,
+      inherited: saved.inherited
     })
   }
-  function store(s, name, paths) {
-    const fields = collect(s, paths).map((c) => c.path)
-    if (!fields.length) throw Error('Keep a control first')
-    if (s.p.views?.length >= M.limits.views || fields.length > M.limits.viewFields)
-      throw Error('View is too large')
-    return s.edit('Store strip', (p) => {
-      const views = (p.views ||= [])
-      const view = { name: M.unique(views, name), pad: s.pad, fields }
-      views.push(view)
-      return view
-    })
-  }
-  M.strip = { control, collect, eligible, matching, trim, capture, changes, makeMacro, store }
-})(KNF, KNF.Instruments)
+  return list
+}
+
+function makeMacro(s, gesture, name) {
+  const edits = changes(s, gesture)
+  if (!edits.length) throw Error('Move at least one of the captured controls')
+  if (s.p.mods.length >= limits.modulators || s.p.links.length + edits.length > limits.routes)
+    throw Error('No room for those assignments')
+  return s.edit('Create ' + name, (p) => {
+    const macro = addMod(p, 'macro', name, { value: 100 })
+    for (const { m, key, path, base, amount, scale, owner, inherited } of edits) {
+      const scope = s.scopeFor(m)
+      if (scope) {
+        const data = (p.local[scope] ||= {})
+        if (inherited && base === m[key]) delete data[path]
+        else data[path] = base
+      } else m[key] = base
+      s.localize(route(p, macro, m, key, amount, '', { scale }), owner?.pad)
+    }
+    return macro
+  })
+}
+
+function store(s, name, paths) {
+  const fields = collect(s, paths).map((c) => c.path)
+  if (!fields.length) throw Error('Keep a control first')
+  if (s.p.views?.length >= limits.views || fields.length > limits.viewFields)
+    throw Error('View is too large')
+  return s.edit('Store strip', (p) => {
+    const views = (p.views ||= [])
+    const view = { name: unique(views, name), pad: s.pad, fields }
+    views.push(view)
+    return view
+  })
+}
+
+export const strip = {
+  control,
+  collect,
+  eligible,
+  matching,
+  trim,
+  capture,
+  changes,
+  makeMacro,
+  store
+}

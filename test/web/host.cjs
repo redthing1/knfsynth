@@ -1,16 +1,26 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const vm = require('node:vm')
-const M = require('./setup.cjs')
-require('../../web/midi.js')
-require('../../web/audio.js')
+const { register } = require('../../src/host/web/worklet.js')
+const { library, engine } = require('./setup.cjs')
+const { addPart, addEvent } = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { media } = require('../../src/editor/model/material.js')
+const { patternFit } = require('../../src/editor/model/pattern_fit.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { monitor } = require('../../src/host/monitor.js')
+const { playback } = require('../../src/host/playback.js')
+const { encodeTo } = require('../../src/host/wasm/messages.js')
+const { midiPort } = require('../../src/host/wasm/midi.js')
+const { workletOptions, workletPort } = require('../../src/host/web/audio.js')
+const { midiInput } = require('../../src/host/web/midi.js')
+const { nodeIds } = require('../../src/knf/patch/catalog.js')
 
 test('MIDI disconnect releases just that input, even with the same key on another port', async () => {
   const inputs = new Map()
   const access = { inputs }
   const log = []
-  const input = M.midiInput(
+  const input = midiInput(
     {
       press: (...args) => log.push(['on', ...args]),
       release: (id) => log.push(['off', id]),
@@ -67,8 +77,8 @@ function processor(postMessage, initial = []) {
     sampleRate: 48000,
     currentFrame: 0
   }
-  vm.runInNewContext(M.processorCode(), context)
-  const node = new Processor(M.workletOptions(initial))
+  register(context)
+  const node = new Processor(workletOptions(initial))
   const render = node.process.bind(node)
   node.process = (ins, outs) => {
     const running = render(ins, outs)
@@ -81,15 +91,15 @@ function processor(postMessage, initial = []) {
 test('the shipped worklet plays its first quantum and a later live edit with the same player', () => {
   const messages = []
   const initial = []
-  const encode = M.encodeTo((data) => initial.push(data))
-  const patch = M.library.get('glass').open().patch
+  const encode = encodeTo((data) => initial.push(data))
+  const patch = library.get('glass').open().patch
   const start = [
     { type: 'program', patch, restart: true },
     { type: 'on', id: 'held', key: 60, v: 100 }
   ]
   start.forEach(encode)
   const node = processor((data) => messages.push(data), initial)
-  const comparison = M.engine(48000)
+  const comparison = engine(48000)
   start.forEach(comparison.message)
   function compare(frames) {
     const pair = () => [new Float32Array(frames), new Float32Array(frames)]
@@ -102,7 +112,7 @@ test('the shipped worklet plays its first quantum and a later live edit with the
   }
   compare(128)
   assert.equal(messages[0].type, 'meters')
-  assert.deepEqual(M.monitor(M.nodeIds).status(messages[0].frame), comparison.info())
+  assert.deepEqual(monitor(nodeIds).status(messages[0].frame), comparison.info())
   const change = { type: 'panel', changes: [{ id: patch.parts[0].amp.id, key: 'a', value: 32 }] }
   encode(change)
   node.port.onmessage({ data: initial.at(-1) })
@@ -130,8 +140,8 @@ test('a busy editor can miss meters without missing strikes or holding up the pl
       node.port.onmessage({ data })
     }
   }
-  const send = M.workletPort(port, (m) => heard.push(m))
-  const { patch } = M.library.get('kit').open()
+  const send = workletPort(port, (m) => heard.push(m))
+  const { patch } = library.get('kit').open()
   const out = [[new Float32Array(128), new Float32Array(128)]]
   const render = () => node.process([], out)
   const strike = (id) => send({ type: 'on', key: patch.pads[0].key, id, v: 80 })
@@ -167,8 +177,8 @@ test('a busy editor can miss meters without missing strikes or holding up the pl
 test('the sample transfer returns its buffer after the last block and reuses just the required range', () => {
   const large = new Float32Array(100000).fill(0.3)
   const small = new Float32Array(21003).fill(0.1)
-  M.media.frames.set('long', { samples: large, rate: 48000 })
-  M.media.frames.set('clip', { samples: small, rate: 48000 })
+  media.frames.set('long', { samples: large, rate: 48000 })
+  media.frames.set('clip', { samples: small, rate: 48000 })
 
   try {
     const messages = [],
@@ -185,10 +195,10 @@ test('the sample transfer returns its buffer after the last block and reuses jus
       if (data.type === 'spare') spare = data.buffer
       port.onmessage({ data })
     })
-    const send = M.workletPort(port, (m) => messages.push(m))
+    const send = workletPort(port, (m) => messages.push(m))
     const out = [[new Float32Array(128), new Float32Array(128)]]
-    const patch = M.build('Takes')
-    const [source] = M.addPart(patch, 'take', 'Layer', '', { asset: { id: 'long' } }).sources
+    const patch = build('Takes')
+    const [source] = addPart(patch, 'take', 'Layer', '', { asset: { id: 'long' } }).sources
     send({ type: 'program', patch, restart: true })
     node.process([], out)
     assert.equal(spare, undefined)
@@ -210,20 +220,20 @@ test('the sample transfer returns its buffer after the last block and reuses jus
       ['tick']
     )
   } finally {
-    M.media.frames.delete('long')
-    M.media.frames.delete('clip')
+    media.frames.delete('long')
+    media.frames.delete('clip')
   }
 })
 
 test('a live sample swap sends just the new recording once to each player', () => {
-  const patch = M.library.get('hold').open().patch
+  const patch = library.get('hold').open().patch
   const take = patch.parts.flatMap((p) => p.sources).find((m) => m.kind === 'take')
   const sample = 'deepTap'
   const messages = []
-  const send = M.encodeTo((m) => messages.push(m))
+  const send = encodeTo((m) => messages.push(m))
   send({ type: 'program', patch })
   const original = messages[0].items.length
-  assert.equal(original, M.media.active(patch).length)
+  assert.equal(original, media.active(patch).length)
   assert.equal(messages[1].type, 'program')
 
   for (const id of [sample, take.asset.id, sample]) {
@@ -236,19 +246,19 @@ test('a live sample swap sends just the new recording once to each player', () =
   const decode = (bytes) => new TextDecoder().decode(bytes)
   const [[key, frames]] = messages[2].items
   assert.equal(decode(key), sample)
-  assert.equal(frames, M.media.frames.get(sample))
+  assert.equal(frames, media.frames.get(sample))
   for (const index of [3, 5]) {
     assert.deepEqual(JSON.parse(decode(messages[index].changes[0].drawing)), { id: sample })
   }
 })
 
 test('raw keys follow the player’s velocity split while a direct pad chooses its stroke', () => {
-  const patch = M.library.get('kit').open().patch
+  const patch = library.get('kit').open().patch
   const pad = patch.pads[0]
   pad.note = 60
   pad.altMax = 62
   const hits = []
-  const player = M.engine(48000, (message) => hits.push(message))
+  const player = engine(48000, (message) => hits.push(message))
   const send = player.message
   send({ type: 'program', patch, restart: true })
   send({ type: 'on', id: 'quiet', key: pad.key, v: 62 })
@@ -267,7 +277,7 @@ test('raw keys follow the player’s velocity split while a direct pad chooses i
 
 test('A sustained retrigger and the live key release independently, including on disconnect', () => {
   const log = []
-  const send = M.midiPort('keys', {
+  const send = midiPort('keys', {
     press: (...values) => log.push(['on', ...values]),
     release: (id, cut) => log.push([cut ? 'cut' : 'off', id]),
     bend: (value) => log.push(['bend', value]),
@@ -300,12 +310,12 @@ test('A sustained retrigger and the live key release independently, including on
 test('ending an audition while the web player is waking cancels its unsent strike', async () => {
   const messages = []
   const { promise, resolve } = Promise.withResolvers()
-  const audio = M.playback(
+  const audio = playback(
     { wake: () => promise, started: true },
     { update() {}, error: assert.fail }
   )
-  const original = M.library.get('init').open().patch
-  const candidate = M.library.get('relay').open().patch
+  const original = library.get('init').open().patch
+  const candidate = library.get('relay').open().patch
   audio.program(original, original.parts[0].id)
   audio.listen(original.parts[0].sources[0].id)
   audio.audition(candidate)
@@ -324,11 +334,11 @@ test('ending an audition while the web player is waking cancels its unsent strik
 
 test('accepting a trial switches directly to the new document on the playing clock', () => {
   const messages = []
-  const audio = M.playback({ started: true }, { update() {}, error: assert.fail })
+  const audio = playback({ started: true }, { update() {}, error: assert.fail })
   audio.attach((m) => messages.push(m))
-  const a = M.library.get('relay').open().patch
-  const b = M.library.get('linden').open().patch
-  const patch = M.patternFit(a, b).build().patch
+  const a = library.get('relay').open().patch
+  const b = library.get('linden').open().patch
+  const patch = patternFit(a, b).build().patch
   audio.program(a)
   audio.audition(patch, true)
   audio.program(patch, '', { replace: true })
@@ -344,17 +354,17 @@ test('accepting a trial switches directly to the new document on the playing clo
 
 test('arranging, undo and redo send only the grid and keep new events editable', () => {
   const packets = []
-  const audio = M.playback({ started: true }, { update() {}, error: assert.fail })
-  audio.attach(M.encodeTo((m) => packets.push(m)))
-  const { patch } = M.library.get('crowded').open()
-  const s = new M.Session(patch, (type, change) => {
+  const audio = playback({ started: true }, { update() {}, error: assert.fail })
+  audio.attach(encodeTo((m) => packets.push(m)))
+  const { patch } = library.get('crowded').open()
+  const s = new Session(patch, (type, change) => {
     if (type === 'structure') audio.program(s.p, '', change)
   })
   audio.program(s.p)
   packets.length = 0
   let hit
   audio.value(s.p.main, 'level', -12)
-  s.arrange('New step', (p) => (hit = M.addEvent(p, 1, { key: 105 })))
+  s.arrange('New step', (p) => (hit = addEvent(p, 1, { key: 105 })))
   s.undo()
   s.undo(true)
   audio.value(hit, 'v', 87)

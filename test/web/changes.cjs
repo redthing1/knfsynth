@@ -2,12 +2,18 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { library } = require('./setup.cjs')
+const { samePhrase } = require('../../src/editor/model/changes.js')
+const { addPart, publish, remove, addEvent } = require('../../src/editor/model/compose.js')
+const { media } = require('../../src/editor/model/material.js')
+const { copy, lookup } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { colors, limits } = require('../../src/knf/patch/catalog.js')
 
 function editing(key) {
   const messages = []
-  const { patch, other } = M.library.get(key).open()
-  const session = new M.Session(
+  const { patch, other } = library.get(key).open()
+  const session = new Session(
     patch,
     (type, m) => {
       if (type === 'structure') messages.push(m.edits)
@@ -41,7 +47,7 @@ test('undo and redo send just the parameter or drawing that moved', () => {
   assert.deepEqual(messages, [[change], [{ ...change, value: 271 }]])
 
   const m = s.byId.get(sources[0].id)
-  const frames = M.copy(m.frames)
+  const frames = copy(m.frames)
   s.reshape(m, (v) => (v[0][0] = 0.22))
   s.undo()
   assert.deepEqual(messages.at(-1), [{ id: m.id, key: 'frames', scope: '', value: frames }])
@@ -65,7 +71,7 @@ test('undo and A/B restore noise color while a modulator tint stays local to the
 
   s.edit('Tint', (p) => {
     const mod = p.mods[0]
-    mod.color = M.colors.find((tint) => tint !== mod.color)
+    mod.color = colors.find((tint) => tint !== mod.color)
   })
   assert.deepEqual(messages.at(-1), [])
 })
@@ -94,7 +100,7 @@ test('routing, ordering, stroke keys and new modules require a fresh graph', () 
   s.edit('Wire', (p) => {
     p.links[0].from = 'random'
   })
-  s.edit('Add', (p) => M.addPart(p, 'osc'))
+  s.edit('Add', (p) => addPart(p, 'osc'))
   assert.deepEqual(messages, [null, null, null, null])
   const kit = editing('emptyKit')
   kit.session.edit('Move pad', (p) => p.pads[0].key++)
@@ -103,7 +109,7 @@ test('routing, ordering, stroke keys and new modules require a fresh graph', () 
 
 test('a rejected structural edit leaves both the document and history intact', () => {
   const { session: s, messages } = editing('init')
-  const before = M.copy(s.p)
+  const before = copy(s.p)
   assert.throws(
     () =>
       s.edit('Bad cable', (p) => {
@@ -120,20 +126,20 @@ test('a rejected structural edit leaves both the document and history intact', (
 test('Host lanes follow identity, survive recall and never shift to a new occupant', () => {
   const { session: s, messages } = editing('bass')
   const [first, second] = s.p.automation
-  s.edit('Move lane', (p) => M.publish(p, s.byId.get(first), M.limits.macroSlots))
+  s.edit('Move lane', (p) => publish(p, s.byId.get(first), limits.macroSlots))
   assert.equal(s.p.automation[0], '')
   assert.equal(s.p.automation.at(-1), first)
   assert.deepEqual(messages, [[]])
 
-  assert.throws(() => M.publish(s.p, s.byId.get(second), M.limits.macroSlots), /in use/)
+  assert.throws(() => publish(s.p, s.byId.get(second), limits.macroSlots), /in use/)
   s.edit('Rename and move', (p) => {
     s.byId.get(first).name = 'Bend'
     p.mods.reverse()
   })
-  const reopened = M.media.open(M.media.pack(s.p)).patch
-  assert.equal(M.lookup(reopened, reopened.automation.at(-1)).name, 'Bend')
+  const reopened = media.open(media.pack(s.p)).patch
+  assert.equal(lookup(reopened, reopened.automation.at(-1)).name, 'Bend')
 
-  s.edit('Remove', (p) => M.remove(p, s.byId.get(first)))
+  s.edit('Remove', (p) => remove(p, s.byId.get(first)))
   assert.equal(s.p.automation[1], second)
   assert.equal(s.p.automation[0], '')
   assert.ok(!s.p.automation.includes(first))
@@ -145,7 +151,7 @@ test('Host lanes follow identity, survive recall and never shift to a new occupa
 })
 
 test('Host automation rejects missing and duplicate targets before importing either side', () => {
-  const p = M.library.get('undertow').open().patch
+  const p = library.get('undertow').open().patch
   const id = p.automation[0]
   const lfo = p.mods.find((m) => m.kind === 'lfo').id
   for (const list of [
@@ -154,15 +160,15 @@ test('Host automation rejects missing and duplicate targets before importing eit
     [lfo],
     [p.parts[0].id],
     [null],
-    Array(M.limits.macroSlots + 1).fill('')
+    Array(limits.macroSlots + 1).fill('')
   ]) {
-    assert.throws(() => M.media.open({ ...p, automation: list }), /Invalid/)
+    assert.throws(() => media.open({ ...p, automation: list }), /Invalid/)
   }
 })
 
 test('host playback updates every view without a gesture or history entry', () => {
   const events = []
-  const s = new M.Session(M.library.get('undertow').open().patch, (type) => events.push(type))
+  const s = new Session(library.get('undertow').open().patch, (type) => events.push(type))
   const id = s.p.automation[0]
   const macro = s.byId.get(id)
   const dial = s.param(macro, 'value')
@@ -210,7 +216,7 @@ test('undo and redo leave unrelated automation alone even during a drag', () => 
 test('pattern history keeps the synth, live clock and automation in place', () => {
   const { session: s } = editing('crowded')
   const { seq, serial, main } = s.p
-  const initial = M.copy(seq)
+  const initial = copy(seq)
   const amp = s.group[0].amp
   const control = s.param(amp, 'a')
   const tempo = s.param(seq, 'bpm')
@@ -219,7 +225,7 @@ test('pattern history keeps the synth, live clock and automation in place', () =
   let added
 
   s.arrange('Add note', (draft) => {
-    added = M.addEvent(draft, 1, { key: 82, v: 83 })
+    added = addEvent(draft, 1, { key: 82, v: 83 })
   })
   assert.ok(s.reflect(main.id, 'level', -17))
   assert.equal(s.byId.get(added.id), added)
@@ -253,7 +259,7 @@ test('pattern history keeps the synth, live clock and automation in place', () =
 
 test('invalid and empty pattern drafts leave the original, selection and history alone', () => {
   const { session: s, messages } = editing('kit')
-  const before = M.copy(s.p)
+  const before = copy(s.p)
   s.arrange('Nothing', () => {})
   assert.throws(() => s.arrange('Bad length', ({ seq }) => (seq.steps = 0)))
   assert.throws(() => s.arrange('Unknown pad', ({ seq }) => (seq.events[0].pad = 'n88888')))
@@ -268,7 +274,7 @@ test('a strike drag keeps the synth and any concurrently automated controls thro
   const amp = graph[0].amp
   const ctl = s.param(amp, 'a')
   const e = s.p.seq.events[0]
-  const initial = M.copy(e)
+  const initial = copy(e)
   const pitch = s.param(e, 'key')
   pitch.begin()
   pitch.set(67)
@@ -297,9 +303,9 @@ test('a strike drag keeps the synth and any concurrently automated controls thro
 })
 
 test('A/B rewinds only for a different preview performance', () => {
-  const { patch, other } = M.library.get('ripple').open()
+  const { patch, other } = library.get('ripple').open()
   const changes = []
-  const s = new M.Session(
+  const s = new Session(
     patch,
     (type, x) => {
       if (type === 'structure') changes.push(x)
@@ -311,20 +317,20 @@ test('A/B rewinds only for a different preview performance', () => {
   s.duplicate()
   assert.equal(changes.at(-1).rewind, false)
 
-  const p = M.copy(patch)
+  const p = copy(patch)
   p.seq.events.reverse()
   const n = p.seq.events[0]
   n.id = 'n' + ++p.serial
   n.v = 63
-  assert.ok(M.samePhrase(patch, p))
+  assert.ok(samePhrase(patch, p))
   n.key++
-  assert.equal(M.samePhrase(patch, p), false)
+  assert.equal(samePhrase(patch, p), false)
 
-  const kit = M.library.get('kit').open().patch
-  const b = M.copy(kit)
+  const kit = library.get('kit').open().patch
+  const b = copy(kit)
   const pad = b.pads.find((x) => x.id === b.seq.events[0].pad)
   pad.key++
-  assert.equal(M.samePhrase(kit, b), false)
+  assert.equal(samePhrase(kit, b), false)
 })
 
 test('an engine swap retires its controls and depths but preserves other live bindings', () => {

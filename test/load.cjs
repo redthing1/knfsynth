@@ -4,22 +4,28 @@
 
 const assert = require('node:assert/strict')
 const { performance } = require('node:perf_hooks')
-const M = require('./web/setup.cjs')
+const { library, wasmModule } = require('./web/setup.cjs')
+const { addMod, route, addEvent, replace } = require('../src/editor/model/compose.js')
+const { copy } = require('../src/editor/model/patch.js')
+const { delivery } = require('../src/host/wasm/delivery.js')
+const { encodeTo } = require('../src/host/wasm/messages.js')
+const { runtime } = require('../src/host/wasm/runtime.js')
+const { filterEngines, nodeIds } = require('../src/knf/patch/catalog.js')
 const rate = 48000
 const block = 128
 const budget = (1000 * block) / rate
 
-function workload(M, mode) {
-  const patch = M.library.get('crowded').open().patch
+function workload(mode) {
+  const patch = library.get('crowded').open().patch
   const keys = [48, 55, 60, 64]
   Object.assign(patch.seq, { bpm: 120, steps: 32, swing: 0, events: [] })
-  const motion = M.addMod(patch, 'lfo', 'Sweep', { rate: 8, clock: 0 })
+  const motion = addMod(patch, 'lfo', 'Sweep', { rate: 8, clock: 0 })
   for (const part of patch.parts)
     for (const effect of part.fx) {
-      if (M.filterEngines.includes(effect.kind)) M.route(patch, motion, effect, 'cut', 9)
+      if (filterEngines.includes(effect.kind)) route(patch, motion, effect, 'cut', 9)
     }
 
-  const add = (step, key, hold) => M.addEvent(patch, step, { key, v: 96, hold })
+  const add = (step, key, hold) => addEvent(patch, step, { key, v: 96, hold })
   if (mode === 'hold') for (const key of keys) add(0, key, 32)
   if (mode === 'single') for (let i = 0; i < 32; i++) add(i, keys[i % 4], 0.75)
   if (mode === 'chord') for (let i = 0; i < 32; i += 2) for (const key of keys) add(i, key, 1.5)
@@ -29,7 +35,7 @@ function workload(M, mode) {
 // prepare edits in the editor's time. measure only what runs in the worklet.
 function commands(patch, action) {
   const packets = []
-  const encode = M.encodeTo((data) => packets.push(data))
+  const encode = encodeTo((data) => packets.push(data))
   encode({ type: 'program', patch, restart: true })
   packets.length = 0
 
@@ -39,14 +45,14 @@ function commands(patch, action) {
       encode({ type: 'panel', changes: [{ id, key: 'cut', value }] })
   }
   if (action === 'phrase') {
-    const alt = M.copy(patch)
-    M.addEvent(alt, 1, { key: 105 })
+    const alt = copy(patch)
+    addEvent(alt, 1, { key: 105 })
     encode({ type: 'phrase', patch: alt })
     encode({ type: 'phrase', patch })
   }
   if (action === 'exchange') {
-    const alt = M.copy(patch)
-    M.replace(alt, alt.parts[0].fx[0], 'ladder')
+    const alt = copy(patch)
+    replace(alt, alt.parts[0].fx[0], 'ladder')
     encode({ type: 'program', patch: alt })
     encode({ type: 'program', patch })
   }
@@ -55,8 +61,8 @@ function commands(patch, action) {
 }
 
 function measure(name, patch, held = false, action) {
-  const player = M.runtime(M.wasmModule(), rate, M.nodeIds)
-  const send = M.encodeTo(player.message)
+  const player = runtime(wasmModule(), rate, nodeIds)
+  const send = encodeTo(player.message)
   send({ type: 'program', patch, restart: true })
   const left = new Float32Array(block),
     right = new Float32Array(block)
@@ -66,7 +72,7 @@ function measure(name, patch, held = false, action) {
   } else send({ type: 'loop', play: true })
 
   const edits = action && commands(patch, action)
-  const inbox = M.delivery(player, assert.fail)
+  const inbox = delivery(player, assert.fail)
 
   const times = new Float64Array(held ? 875 : (4 * rate) / block)
   let peak = 0,
@@ -107,13 +113,13 @@ if (require.main === module) {
   console.log(`${block} frames at ${rate} Hz, ${budget.toFixed(3)} ms per block`)
   for (let i = 0; i < 3; i++) {
     const rows = ['glass', 'crowded'].map((key) =>
-      measure(key, M.library.get(key).open().patch, true)
+      measure(key, library.get(key).open().patch, true)
     )
     if (process.argv.includes('--edits')) {
       for (const action of ['cutoff', 'phrase', 'exchange'])
-        rows.push(measure(action, M.library.get('crowded').open().patch, true, action))
+        rows.push(measure(action, library.get('crowded').open().patch, true, action))
     }
-    for (const mode of ['hold', 'single', 'chord']) rows.push(measure(mode, workload(M, mode)))
+    for (const mode of ['hold', 'single', 'chord']) rows.push(measure(mode, workload(mode)))
     console.table(rows)
   }
 }

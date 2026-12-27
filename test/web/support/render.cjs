@@ -2,7 +2,7 @@ module.exports = function render(
   patch,
   { rate = 48000, frames, keys, velocity = 127, preview, gate = Infinity, pad = '', alt = false }
 ) {
-  const dsp = KNF.Instruments.engine(rate)
+  const dsp = require('../setup.cjs').engine(rate)
   dsp.message({ type: 'program', patch, restart: true })
   for (const key of keys)
     dsp.message({ type: 'on', key, pad, alt, id: 'key' + key, v: velocity, preview })

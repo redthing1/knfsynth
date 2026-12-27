@@ -1,432 +1,430 @@
 // Parameter ranges, units and modulation domains are shared by every editor.
 // "span" is a route's full excursion in native units, or semitones for logPitch.
-;(function (M) {
-  'use strict'
-  const number = (name, initial, min, max, unit = '', span = 0, opts = {}) => ({
-    name,
-    initial,
-    min,
-    max,
-    unit,
-    span,
-    ...opts
-  })
-  const range = (name, initial = 0) => number(name, initial, 0, 100, '%', 100, { digits: 1 })
-  const percent = (name, initial = 0) => number(name, initial, -100, 100, '%', 100, { digits: 1 })
-  const db = (name, initial = 0, min = -60, max = 12) =>
-    number(name, initial, min, max, 'dB', 36, { digits: 1 })
-  const choice = (name, options, initial = 0) => ({
-    name,
-    options,
-    initial,
-    min: 0,
-    max: options.length - 1,
-    step: 1
-  })
-  const flag = (name, initial = 1) => number(name, initial, 0, 1, '', 0, { step: 1 })
-  const ms = (name, initial, max = 4000) =>
-    number(name, initial, 0, max, 'ms', Math.min(max, 2000), { digits: 1 })
-  const time = (name, initial, max = 6000) =>
-    number(name, initial, 0.1, max, 'ms', 2000, { digits: 1, log: true })
-  const hz = (name, initial, min = 20, max = 20000) =>
-    number(name, initial, min, max, 'Hz', 72, { log: true, logPitch: true, digits: 1 })
-  const ratio = (name, initial, min, max) =>
-    number(name, initial, min, max, '', max - min, { digits: 2 })
-  const toggle = flag('Power')
-  const pitch = number('Tune', 0, -48, 48, 'st', 48, { step: 1 })
-  const oscillator = {
+const number = (name, initial, min, max, unit = '', span = 0, opts = {}) => ({
+  name,
+  initial,
+  min,
+  max,
+  unit,
+  span,
+  ...opts
+})
+const range = (name, initial = 0) => number(name, initial, 0, 100, '%', 100, { digits: 1 })
+const percent = (name, initial = 0) => number(name, initial, -100, 100, '%', 100, { digits: 1 })
+const db = (name, initial = 0, min = -60, max = 12) =>
+  number(name, initial, min, max, 'dB', 36, { digits: 1 })
+const choice = (name, options, initial = 0) => ({
+  name,
+  options,
+  initial,
+  min: 0,
+  max: options.length - 1,
+  step: 1
+})
+const flag = (name, initial = 1) => number(name, initial, 0, 1, '', 0, { step: 1 })
+const ms = (name, initial, max = 4000) =>
+  number(name, initial, 0, max, 'ms', Math.min(max, 2000), { digits: 1 })
+const time = (name, initial, max = 6000) =>
+  number(name, initial, 0.1, max, 'ms', 2000, { digits: 1, log: true })
+const hz = (name, initial, min = 20, max = 20000) =>
+  number(name, initial, min, max, 'Hz', 72, { log: true, logPitch: true, digits: 1 })
+const ratio = (name, initial, min, max) =>
+  number(name, initial, min, max, '', max - min, { digits: 2 })
+const toggle = flag('Power')
+const pitch = number('Tune', 0, -48, 48, 'st', 48, { step: 1 })
+const oscillator = {
+  on: toggle,
+  pitch,
+  cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
+  phase: range('Phase'),
+  width: range('Spread', 8),
+  level: range('Level', 80),
+  link: choice('Audio input', ['Phase mod', 'Linear FM', 'Hard sync', 'Ring mod']),
+  depth: range('Depth', 24)
+}
+const env = {
+  a: time('Attack', 2),
+  d: time('Decay', 280),
+  s: range('Sustain', 68),
+  r: time('Release', 140, 9000),
+  curve: percent('Bend', -35)
+}
+const scan = {
+  time: time('Travel', 1700, 10000),
+  seek: range('Position', 0),
+  clock: choice('Scan', ['Once', 'Loop', 'Bounce', 'Manual'])
+}
+const filterPorts = {
+  on: toggle,
+  cut: hz('Cutoff', 2200),
+  q: range('Reso', 20),
+  mix: range('Mix', 100),
+  key: percent('Track')
+}
+const filterEngines = ['filter', 'ladder']
+const repeatSteps = 32
+const repeatShift = 24
+const repeatStarts = { press: 'Press', beat: 'Beat', join: 'Join' }
+const repeatKeys = { chord: 'Chord', up: 'Up', down: 'Down', played: 'Played', last: 'Last' }
+const repeatOrder = Object.fromEntries(Object.keys(repeatKeys).map((key, i) => [key, i]))
+const repeatRates = {
+  '1/32': 1 / 8,
+  '1/16T': 1 / 6,
+  '1/16': 1 / 4,
+  '1/8T': 1 / 3,
+  '1/8': 1 / 2,
+  '1/4T': 2 / 3,
+  '1/8.': 3 / 4,
+  '1/4': 1,
+  '1/2': 2
+}
+const stepCount = (name, initial, min = 1) =>
+  number(name, initial, min, repeatSteps, '', 0, { step: 1 })
+const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
+const defs = {
+  part: {
+    on: toggle,
+    velLow: number('Low velocity', 1, 1, 127, '', 0, { step: 1 }),
+    velHigh: number('High velocity', 127, 1, 127, '', 0, { step: 1 }),
+    keyLow: number('Low key', 0, 0, 127, '', 0, { step: 1 }),
+    keyHigh: number('High key', 127, 0, 127, '', 0, { step: 1 }),
+    fade: number('Fade', 0, 0, 63, 'vel', 0, { step: 1 }),
+    keyFade: number('Key fade', 0, 0, 63, 'st', 0, { step: 1 })
+  },
+  pad: {
+    on: toggle,
+    altMax: number('Alt ≤', 75, 0, 127, '', 0, { step: 1 }),
+    level: number('Level', 0, -48, 12, 'dB', 0, { digits: 1 }),
+    pan: number('Pan', 0, -100, 100, '%', 0, { digits: 1 }),
+    note: number('Pitch', 48, 12, 108, '', 0, { step: 1 })
+  },
+  osc: {
+    ...oscillator,
+    shape: choice('Wave', ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold'], 2),
+    skew: range('Warp', 50),
+    sub: range('Sub'),
+    ratio: ratio('Ratio', 1, 0.125, 12)
+  },
+  wave: {
+    ...oscillator,
+    morph: range('Morph', 18),
+    tilt: percent('Tilt'),
+    odd: percent('Odd'),
+    split: number('Split', 9, 2, 24, '', 0, { step: 1 }),
+    high: range('Hi send'),
+    top: range('Highs', 100),
+    low: range('Lows', 100)
+  },
+  take: {
     on: toggle,
     pitch,
-    cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
-    phase: range('Phase'),
-    width: range('Spread', 8),
-    level: range('Level', 80),
-    link: choice('Audio input', ['Phase mod', 'Linear FM', 'Hard sync', 'Ring mod']),
-    depth: range('Depth', 24)
-  }
-  const env = {
-    a: time('Attack', 2),
-    d: time('Decay', 280),
-    s: range('Sustain', 68),
-    r: time('Release', 140, 9000),
-    curve: percent('Bend', -35)
-  }
-  const scan = {
-    time: time('Travel', 1700, 10000),
-    seek: range('Position', 0),
-    clock: choice('Scan', ['Once', 'Loop', 'Bounce', 'Manual'])
-  }
-  const filterPorts = {
+    cents: oscillator.cents,
+    root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
+    track: range('Track', 100),
+    start: range('Start'),
+    end: range('End', 100),
+    fade: ms('Fade', 0.5, 80),
+    level: range('Level', 100),
+    clock: choice('Read', ['Once', 'Loop', 'Bounce'])
+  },
+  noise: {
     on: toggle,
-    cut: hz('Cutoff', 2200),
-    q: range('Reso', 20),
-    mix: range('Mix', 100),
-    key: percent('Track')
+    level: range('Level', 50),
+    tone: hz('Colour', 6000),
+    grain: range('Grain', 0),
+    color: choice('Noise', ['White', 'Pink', 'Dust', 'Metal']),
+    seed: number('Seed', 7, 1, 255, '', 0, { step: 1 })
+  },
+  field: {
+    on: toggle,
+    level: range('Level', 64),
+    ...scan,
+    tilt: percent('Tilt'),
+    shift: number('Shift', 0, -24, 24, 'st', 24, { digits: 1 }),
+    focus: range('Focus', 50),
+    key: range('Track', 0),
+    seed: number('Seed', 17, 1, 999, '', 0, { step: 1 })
+  },
+  bank: {
+    on: toggle,
+    ...scan,
+    time: { ...scan.time, initial: 500 },
+    pitch,
+    cents: oscillator.cents,
+    level: range('Level', 68),
+    stretch: number('Stretch', 0, -60, 60, 'ct/oct', 60, { digits: 1 }),
+    follow: range('Follow', 0),
+    root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
+    gain: db('Group', 0, -60, 18),
+    tune: number('Shift', 0, -24, 24, 'st', 24, { digits: 2 })
+  },
+  pulse: {
+    ...oscillator,
+    density: number('Density', 10, 2, 22, '', 16, { digits: 2 }),
+    bite: range('Bite', 52),
+    bend: range('Sweep', 64),
+    core: range('Core', 62),
+    detail: range('Detail', 0),
+    drift: percent('Fall', 10),
+    motion: time('Motion', 85, 1800)
+  },
+  filter: {
+    ...filterPorts,
+    type: choice('Filter', ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']),
+    trim: { ...db('Trim', 0, -24), digits: 2 }
+  },
+  ladder: {
+    ...filterPorts,
+    poles: choice('Output', ['12 dB', '18 dB', '24 dB'], 2),
+    push: db('Input', 10, 0, 36),
+    bass: range('Bass', 85),
+    trim: { ...db('Trim', 0, -24), digits: 2 }
+  },
+  drive: {
+    on: toggle,
+    type: choice('Drive', ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip']),
+    drive: db('Input', 6, 0, 36),
+    tone: hz('Tone', 9000, 140),
+    mix: range('Mix', 65),
+    trim: db('Trim', -3, -24)
+  },
+  body: {
+    on: toggle,
+    mode: choice('Geometry', ['String', 'Plate', 'Drum', 'Bell']),
+    tune: hz('Pitch', 220, 35, 2400),
+    key: range('Track', 100),
+    decay: time('Ring', 600, 6500),
+    damp: range('Damp', 42),
+    stretch: percent('Stretch'),
+    position: range('Strike', 30),
+    mix: range('Mix', 88)
+  },
+  amp: {
+    on: toggle,
+    ...env,
+    wait: ms('Onset', 0, 500),
+    level: db('Level', -5),
+    pan: percent('Pan'),
+    send: range('Send', 0),
+    gate: choice('Trigger', ['Key down', 'Key up']),
+    length: ms('Hold', 0, 1800)
+  },
+  env: {
+    on: toggle,
+    ...env,
+    s: range('Sustain', 0),
+    wait: ms('Delay', 0, 1000),
+    clock: choice('Start', ['Key', 'Part'])
+  },
+  lfo: {
+    on: toggle,
+    rate: number('Rate', 0.6, 0.025, 25, 'Hz', 0, { digits: 3, log: true }),
+    phase: range('Phase'),
+    type: choice('Shape', ['Sine', 'Triangle', 'Ramp', 'Square', 'Random']),
+    clock: choice('Clock', ['Free', 'Restart', 'At strike', 'Beat', 'Song']),
+    division: choice('Period', ['1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars'], 2),
+    bend: percent('Skew')
+  },
+  map: {
+    on: toggle,
+    input: choice('Input', ['Key', 'Velocity', 'Pressure']),
+    start: number('Start', 48, 0, 127, '', 0, { step: 1 }),
+    end: number('End', 84, 0, 127, '', 0, { step: 1 }),
+    curve: percent('Bend')
+  },
+  macro: { value: range('Value', 50) },
+  route: {
+    on: toggle,
+    curve: percent('Curve'),
+    scale: choice('Scale', ['Normal', 'Bipolar', 'Inverted']),
+    viaAmount: range('Via', 100),
+    follow: choice('Follow', ['Last', 'Held', 'Peak'])
+  },
+  echo: {
+    on: toggle,
+    time: time('Delay', 325, 960),
+    feedback: range('Feedback', 34),
+    tone: hz('Tone', 3600, 180, 17500),
+    width: range('Stereo', 72),
+    level: db('Return', -7),
+    spread: percent('Offset', 26)
+  },
+  main: {
+    level: db('Volume', -6, -54, 3),
+    stereo: range('Width', 100),
+    tune: number('Transpose', 0, -24, 24, 'st', 0, { step: 1 }),
+    mode: choice('Playing', ['Poly', 'Mono', 'Legato']),
+    glide: number('Glide', 65, 0, 1600, 'ms', 0, { digits: 1 }),
+    restrike: number('Re-strike', 0, 0, 500, 'ms', 0, { digits: 1 }),
+    voices: number('Voices', 16, 1, 24, '', 0, { step: 1 }),
+    velocity: number('Touch', 0, -100, 100, '%', 0, { digits: 1 }),
+    floor: number('Floor', 11.5, 0, 100, '%', 0, { digits: 1 })
+  },
+  transport: {
+    bpm: number('Tempo', 112, 45, 200, 'bpm', 0, { step: 1 }),
+    swing
+  },
+  repeat: {
+    on: toggle,
+    clock: choice('Start', Object.values(repeatStarts)),
+    order: choice('Keys', Object.values(repeatKeys)),
+    division: choice('Rate', Object.keys(repeatRates), 2),
+    advance: stepCount('Steps per key', 1),
+    swing,
+    length: stepCount('Notes', 8),
+    accentLength: stepCount('Accents', 0, 0),
+    velocity: choice('Touch', ['Scale', 'Fixed']),
+    playback: choice('Play from', ['Steps', 'MIDI'], 1),
+    channel: choice('Return', ['Off', ...Array.from({ length: 16 }, (_, i) => 'MIDI ' + (i + 1))])
+  },
+  event: {
+    v: number('Velocity', 100, 1, 127, '', 0, { step: 1 }),
+    key: number('Key', 48, 12, 108, '', 0, { step: 1 }),
+    hold: number('Length', 0.8, 0.08, 32, 'steps', 0, { digits: 2 }),
+    offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
   }
-  const filterEngines = ['filter', 'ladder']
-  const repeatSteps = 32
-  const repeatShift = 24
-  const repeatStarts = { press: 'Press', beat: 'Beat', join: 'Join' }
-  const repeatKeys = { chord: 'Chord', up: 'Up', down: 'Down', played: 'Played', last: 'Last' }
-  const repeatOrder = Object.fromEntries(Object.keys(repeatKeys).map((key, i) => [key, i]))
-  const repeatRates = {
-    '1/32': 1 / 8,
-    '1/16T': 1 / 6,
-    '1/16': 1 / 4,
-    '1/8T': 1 / 3,
-    '1/8': 1 / 2,
-    '1/4T': 2 / 3,
-    '1/8.': 3 / 4,
-    '1/4': 1,
-    '1/2': 2
-  }
-  const stepCount = (name, initial, min = 1) =>
-    number(name, initial, min, repeatSteps, '', 0, { step: 1 })
-  const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
-  const defs = {
-    part: {
-      on: toggle,
-      velLow: number('Low velocity', 1, 1, 127, '', 0, { step: 1 }),
-      velHigh: number('High velocity', 127, 1, 127, '', 0, { step: 1 }),
-      keyLow: number('Low key', 0, 0, 127, '', 0, { step: 1 }),
-      keyHigh: number('High key', 127, 0, 127, '', 0, { step: 1 }),
-      fade: number('Fade', 0, 0, 63, 'vel', 0, { step: 1 }),
-      keyFade: number('Key fade', 0, 0, 63, 'st', 0, { step: 1 })
-    },
-    pad: {
-      on: toggle,
-      altMax: number('Alt ≤', 75, 0, 127, '', 0, { step: 1 }),
-      level: number('Level', 0, -48, 12, 'dB', 0, { digits: 1 }),
-      pan: number('Pan', 0, -100, 100, '%', 0, { digits: 1 }),
-      note: number('Pitch', 48, 12, 108, '', 0, { step: 1 })
-    },
-    osc: {
-      ...oscillator,
-      shape: choice('Wave', ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold'], 2),
-      skew: range('Warp', 50),
-      sub: range('Sub'),
-      ratio: ratio('Ratio', 1, 0.125, 12)
-    },
-    wave: {
-      ...oscillator,
-      morph: range('Morph', 18),
-      tilt: percent('Tilt'),
-      odd: percent('Odd'),
-      split: number('Split', 9, 2, 24, '', 0, { step: 1 }),
-      high: range('Hi send'),
-      top: range('Highs', 100),
-      low: range('Lows', 100)
-    },
-    take: {
-      on: toggle,
-      pitch,
-      cents: oscillator.cents,
-      root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
-      track: range('Track', 100),
-      start: range('Start'),
-      end: range('End', 100),
-      fade: ms('Fade', 0.5, 80),
-      level: range('Level', 100),
-      clock: choice('Read', ['Once', 'Loop', 'Bounce'])
-    },
-    noise: {
-      on: toggle,
-      level: range('Level', 50),
-      tone: hz('Colour', 6000),
-      grain: range('Grain', 0),
-      color: choice('Noise', ['White', 'Pink', 'Dust', 'Metal']),
-      seed: number('Seed', 7, 1, 255, '', 0, { step: 1 })
-    },
-    field: {
-      on: toggle,
-      level: range('Level', 64),
-      ...scan,
-      tilt: percent('Tilt'),
-      shift: number('Shift', 0, -24, 24, 'st', 24, { digits: 1 }),
-      focus: range('Focus', 50),
-      key: range('Track', 0),
-      seed: number('Seed', 17, 1, 999, '', 0, { step: 1 })
-    },
-    bank: {
-      on: toggle,
-      ...scan,
-      time: { ...scan.time, initial: 500 },
-      pitch,
-      cents: oscillator.cents,
-      level: range('Level', 68),
-      stretch: number('Stretch', 0, -60, 60, 'ct/oct', 60, { digits: 1 }),
-      follow: range('Follow', 0),
-      root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
-      gain: db('Group', 0, -60, 18),
-      tune: number('Shift', 0, -24, 24, 'st', 24, { digits: 2 })
-    },
-    pulse: {
-      ...oscillator,
-      density: number('Density', 10, 2, 22, '', 16, { digits: 2 }),
-      bite: range('Bite', 52),
-      bend: range('Sweep', 64),
-      core: range('Core', 62),
-      detail: range('Detail', 0),
-      drift: percent('Fall', 10),
-      motion: time('Motion', 85, 1800)
-    },
-    filter: {
-      ...filterPorts,
-      type: choice('Filter', ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']),
-      trim: { ...db('Trim', 0, -24), digits: 2 }
-    },
-    ladder: {
-      ...filterPorts,
-      poles: choice('Output', ['12 dB', '18 dB', '24 dB'], 2),
-      push: db('Input', 10, 0, 36),
-      bass: range('Bass', 85),
-      trim: { ...db('Trim', 0, -24), digits: 2 }
-    },
-    drive: {
-      on: toggle,
-      type: choice('Drive', ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip']),
-      drive: db('Input', 6, 0, 36),
-      tone: hz('Tone', 9000, 140),
-      mix: range('Mix', 65),
-      trim: db('Trim', -3, -24)
-    },
-    body: {
-      on: toggle,
-      mode: choice('Geometry', ['String', 'Plate', 'Drum', 'Bell']),
-      tune: hz('Pitch', 220, 35, 2400),
-      key: range('Track', 100),
-      decay: time('Ring', 600, 6500),
-      damp: range('Damp', 42),
-      stretch: percent('Stretch'),
-      position: range('Strike', 30),
-      mix: range('Mix', 88)
-    },
-    amp: {
-      on: toggle,
-      ...env,
-      wait: ms('Onset', 0, 500),
-      level: db('Level', -5),
-      pan: percent('Pan'),
-      send: range('Send', 0),
-      gate: choice('Trigger', ['Key down', 'Key up']),
-      length: ms('Hold', 0, 1800)
-    },
-    env: {
-      on: toggle,
-      ...env,
-      s: range('Sustain', 0),
-      wait: ms('Delay', 0, 1000),
-      clock: choice('Start', ['Key', 'Part'])
-    },
-    lfo: {
-      on: toggle,
-      rate: number('Rate', 0.6, 0.025, 25, 'Hz', 0, { digits: 3, log: true }),
-      phase: range('Phase'),
-      type: choice('Shape', ['Sine', 'Triangle', 'Ramp', 'Square', 'Random']),
-      clock: choice('Clock', ['Free', 'Restart', 'At strike', 'Beat', 'Song']),
-      division: choice('Period', ['1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars'], 2),
-      bend: percent('Skew')
-    },
-    map: {
-      on: toggle,
-      input: choice('Input', ['Key', 'Velocity', 'Pressure']),
-      start: number('Start', 48, 0, 127, '', 0, { step: 1 }),
-      end: number('End', 84, 0, 127, '', 0, { step: 1 }),
-      curve: percent('Bend')
-    },
-    macro: { value: range('Value', 50) },
-    route: {
-      on: toggle,
-      curve: percent('Curve'),
-      scale: choice('Scale', ['Normal', 'Bipolar', 'Inverted']),
-      viaAmount: range('Via', 100),
-      follow: choice('Follow', ['Last', 'Held', 'Peak'])
-    },
-    echo: {
-      on: toggle,
-      time: time('Delay', 325, 960),
-      feedback: range('Feedback', 34),
-      tone: hz('Tone', 3600, 180, 17500),
-      width: range('Stereo', 72),
-      level: db('Return', -7),
-      spread: percent('Offset', 26)
-    },
-    main: {
-      level: db('Volume', -6, -54, 3),
-      stereo: range('Width', 100),
-      tune: number('Transpose', 0, -24, 24, 'st', 0, { step: 1 }),
-      mode: choice('Playing', ['Poly', 'Mono', 'Legato']),
-      glide: number('Glide', 65, 0, 1600, 'ms', 0, { digits: 1 }),
-      restrike: number('Re-strike', 0, 0, 500, 'ms', 0, { digits: 1 }),
-      voices: number('Voices', 16, 1, 24, '', 0, { step: 1 }),
-      velocity: number('Touch', 0, -100, 100, '%', 0, { digits: 1 }),
-      floor: number('Floor', 11.5, 0, 100, '%', 0, { digits: 1 })
-    },
-    transport: {
-      bpm: number('Tempo', 112, 45, 200, 'bpm', 0, { step: 1 }),
-      swing
-    },
-    repeat: {
-      on: toggle,
-      clock: choice('Start', Object.values(repeatStarts)),
-      order: choice('Keys', Object.values(repeatKeys)),
-      division: choice('Rate', Object.keys(repeatRates), 2),
-      advance: stepCount('Steps per key', 1),
-      swing,
-      length: stepCount('Notes', 8),
-      accentLength: stepCount('Accents', 0, 0),
-      velocity: choice('Touch', ['Scale', 'Fixed']),
-      playback: choice('Play from', ['Steps', 'MIDI'], 1),
-      channel: choice('Return', ['Off', ...Array.from({ length: 16 }, (_, i) => 'MIDI ' + (i + 1))])
-    },
-    event: {
-      v: number('Velocity', 100, 1, 127, '', 0, { step: 1 }),
-      key: number('Key', 48, 12, 108, '', 0, { step: 1 }),
-      hold: number('Length', 0.8, 0.08, 32, 'steps', 0, { digits: 2 }),
-      offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
-    }
-  }
-  const labels = {
-    bank: 'Partials',
-    take: 'Sample',
-    osc: 'Oscillator',
-    wave: 'Harmonics',
-    noise: 'Noise',
-    field: 'Noise field',
-    pulse: 'Pulse train',
-    filter: 'Filter',
-    ladder: 'Ladder',
-    body: 'Resonator',
-    drive: 'Drive',
-    amp: 'Amplitude',
-    env: 'Envelope',
-    lfo: 'LFO',
-    map: 'Map',
-    echo: 'Delay',
-    main: 'Output',
-    macro: 'Macro',
-    repeat: 'Repeat',
-    event: 'Strike',
-    route: 'Modulation',
-    transport: 'Loop'
-  }
-  const modulators = ['env', 'lfo', 'map', 'macro', 'repeat']
-  const names = ['Velocity', 'Key', 'Random', 'Pressure']
-  const fixed = names.map((name, i) => ({
-    id: name.toLowerCase(),
-    kind: 'input',
-    name,
-    color: ['gold', 'lime', 'pink', 'blue'][i]
-  }))
-  const kinds = Object.keys(defs)
-  const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
-  // route depth has its own range at each destination.
-  fields.route.push('amount')
-  const bandEdges = [
-    0, 320, 480, 640, 960, 1280, 1840, 2480, 3280, 4240, 5360, 6560, 8000, 9680, 11680, 13920, 16560
-  ]
-  const patternLengths = [8, 16, 32]
+}
+const labels = {
+  bank: 'Partials',
+  take: 'Sample',
+  osc: 'Oscillator',
+  wave: 'Harmonics',
+  noise: 'Noise',
+  field: 'Noise field',
+  pulse: 'Pulse train',
+  filter: 'Filter',
+  ladder: 'Ladder',
+  body: 'Resonator',
+  drive: 'Drive',
+  amp: 'Amplitude',
+  env: 'Envelope',
+  lfo: 'LFO',
+  map: 'Map',
+  echo: 'Delay',
+  main: 'Output',
+  macro: 'Macro',
+  repeat: 'Repeat',
+  event: 'Strike',
+  route: 'Modulation',
+  transport: 'Loop'
+}
+const modulators = ['env', 'lfo', 'map', 'macro', 'repeat']
+const names = ['Velocity', 'Key', 'Random', 'Pressure']
+const fixed = names.map((name, i) => ({
+  id: name.toLowerCase(),
+  kind: 'input',
+  name,
+  color: ['gold', 'lime', 'pink', 'blue'][i]
+}))
+const kinds = Object.keys(defs)
+const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
+// route depth has its own range at each destination.
+fields.route.push('amount')
+const bandEdges = [
+  0, 320, 480, 640, 960, 1280, 1840, 2480, 3280, 4240, 5360, 6560, 8000, 9680, 11680, 13920, 16560
+]
+const patternLengths = [8, 16, 32]
 
-  // these ports were added within version 1. earlier documents use their catalog defaults.
-  const optionalPorts = {
-    part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
-    pad: ['altMax'],
-    main: ['floor', 'restrike'],
-    env: ['clock'],
-    route: ['follow'],
-    repeat: ['channel', 'playback'],
-    wave: ['low'],
-    filter: ['trim']
-  }
+// these ports were added within version 1. earlier documents use their catalog defaults.
+const optionalPorts = {
+  part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
+  pad: ['altMax'],
+  main: ['floor', 'restrike'],
+  env: ['clock'],
+  route: ['follow'],
+  repeat: ['channel', 'playback'],
+  wave: ['low'],
+  filter: ['trim']
+}
 
-  const limits = {
-    serial: 999_999_999,
-    repeatSteps,
-    repeatShift,
-    fileBytes: 64_000_000,
-    name: 80,
-    views: 64,
-    viewFields: 256,
-    recordingSeconds: 12,
-    minRate: 8000,
-    maxRate: 192000,
-    ports: Math.max(...Object.values(fields).map((f) => f.length)),
-    harmonics: defs.wave.split.max,
-    modes: 8,
-    parts: 64,
-    pads: 32,
-    chain: 32,
-    bus: 20,
-    modulators: 96,
-    macroSlots: 8,
-    heldKeys: 256,
-    routes: 512,
-    events: 512,
-    partials: 128,
-    frames: 32,
-    voices: defs.main.voices.max
-  }
+const limits = {
+  serial: 999_999_999,
+  repeatSteps,
+  repeatShift,
+  fileBytes: 64_000_000,
+  name: 80,
+  views: 64,
+  viewFields: 256,
+  recordingSeconds: 12,
+  minRate: 8000,
+  maxRate: 192000,
+  ports: Math.max(...Object.values(fields).map((f) => f.length)),
+  harmonics: defs.wave.split.max,
+  modes: 8,
+  parts: 64,
+  pads: 32,
+  chain: 32,
+  bus: 20,
+  modulators: 96,
+  macroSlots: 8,
+  heldKeys: 256,
+  routes: 512,
+  events: 512,
+  partials: 128,
+  frames: 32,
+  voices: defs.main.voices.max
+}
 
-  // saved files use names. the renderer reserves ids above the editor's serial range.
-  const inputs = fixed.map((m) => m.id)
-  const nodeIds = Object.fromEntries(
-    [...inputs, 'main', 'echo', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
-  )
-  const oscillators = ['osc', 'wave', 'pulse']
-  // A drawing is one editable value. The arrays are large enough that it
-  // matters whether a stroke inherits the current drawing or owns a copy.
-  const shapes = {
-    repeat: { key: 'grid', name: 'Steps' },
-    wave: { key: 'frames', name: 'Harmonic frames' },
-    bank: { key: 'partials', name: 'Partial bank' },
-    take: { key: 'asset', name: 'Recording' },
-    field: { key: 'points', name: 'Noise field' },
-    body: { key: 'modes', name: 'Modes' }
-  }
-  const synths = [...oscillators, 'noise', 'field', 'take', 'bank'],
-    effects = [...filterEngines, 'body', 'drive']
-  // Reusing a definition object declares a common parameter. Identical
-  // spellings alone (two unrelated "type" choices, for instance) don't.
-  function carries(a, b, key) {
-    const first = defs[a]?.[key],
-      last = defs[b]?.[key]
-    if (!first || !last) return false
-    if (first === last) return true
-    if (key === 'level') return synths.includes(a) && synths.includes(b)
-    if (key === 'mix') return effects.includes(a) && effects.includes(b)
-    return false
-  }
-  const canDrive = (m) => oscillators.includes(m?.kind)
-  const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
-  const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
-  const routeDepth = (t) =>
-    number('Depth', 0, -t.span, t.span, t.logPitch ? 'st' : t.unit, 0, {
-      digits: t.span > 100 ? 1 : 2
-    })
-  Object.assign(M, {
-    nodeIds,
-    kinds,
-    fields,
-    bandEdges,
-    optionalPorts,
-    patternLengths,
-    repeatRates,
-    repeatStarts,
-    repeatOrder,
-    limits,
-    oscillators,
-    routeScale,
-    routeDepth,
-    defs,
-    shapes,
-    labels,
-    colors,
-    synths,
-    modulators,
-    effects,
-    filterEngines,
-    carries,
-    canDrive,
-    fixed
+// saved files use names. the renderer reserves ids above the editor's serial range.
+const inputs = fixed.map((m) => m.id)
+const nodeIds = Object.fromEntries(
+  [...inputs, 'main', 'echo', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
+)
+const oscillators = ['osc', 'wave', 'pulse']
+// A drawing is one editable value. The arrays are large enough that it
+// matters whether a stroke inherits the current drawing or owns a copy.
+const shapes = {
+  repeat: { key: 'grid', name: 'Steps' },
+  wave: { key: 'frames', name: 'Harmonic frames' },
+  bank: { key: 'partials', name: 'Partial bank' },
+  take: { key: 'asset', name: 'Recording' },
+  field: { key: 'points', name: 'Noise field' },
+  body: { key: 'modes', name: 'Modes' }
+}
+const synths = [...oscillators, 'noise', 'field', 'take', 'bank'],
+  effects = [...filterEngines, 'body', 'drive']
+// Reusing a definition object declares a common parameter. Identical
+// spellings alone (two unrelated "type" choices, for instance) don't.
+function carries(a, b, key) {
+  const first = defs[a]?.[key],
+    last = defs[b]?.[key]
+  if (!first || !last) return false
+  if (first === last) return true
+  if (key === 'level') return synths.includes(a) && synths.includes(b)
+  if (key === 'mix') return effects.includes(a) && effects.includes(b)
+  return false
+}
+const canDrive = (m) => oscillators.includes(m?.kind)
+const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
+const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
+const routeDepth = (t) =>
+  number('Depth', 0, -t.span, t.span, t.logPitch ? 'st' : t.unit, 0, {
+    digits: t.span > 100 ? 1 : 2
   })
-})(((globalThis.KNF ??= {}).Instruments = {}))
+
+export {
+  nodeIds,
+  kinds,
+  fields,
+  bandEdges,
+  optionalPorts,
+  patternLengths,
+  repeatRates,
+  repeatStarts,
+  repeatOrder,
+  limits,
+  oscillators,
+  routeScale,
+  routeDepth,
+  defs,
+  shapes,
+  labels,
+  colors,
+  synths,
+  modulators,
+  effects,
+  filterEngines,
+  carries,
+  canDrive,
+  fixed
+}

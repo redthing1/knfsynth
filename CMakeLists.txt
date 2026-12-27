@@ -22,8 +22,16 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "WASI")
   endif()
 endif()
 
-# the editor loads the catalog directly. Only the build needs Node, with no packages.
+# the editor and the C++ catalog read the same module.
 find_program(NODE_EXECUTABLE node REQUIRED)
+if(CMAKE_SYSTEM_NAME STREQUAL "WASI" OR KNF_BUILD_STANDALONE OR (KNF_BUILD_CLAP AND KNF_BUILD_EDITOR))
+  include(cmake/esbuild.cmake)
+  add_custom_target(knf-browser
+    COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/bundle.cjs" "${esbuild_SOURCE_DIR}"
+    COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/library.cjs"
+    VERBATIM)
+endif()
+
 set(generated "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(catalog "${generated}/knf/patch/catalog.hpp")
 add_custom_command(OUTPUT "${catalog}"
@@ -110,8 +118,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   endforeach()
   add_custom_target(knf-package
     COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/wasm.cjs" "$<TARGET_FILE:knf_web>"
-    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/library.cjs"
-    DEPENDS knf_web
+    DEPENDS knf_web knf-browser
     VERBATIM)
 else()
   add_library(knf_native STATIC

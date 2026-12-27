@@ -2,7 +2,6 @@
 // Wire numbers last for one build. Saved controls use their stable names.
 'use strict'
 const fs = require('node:fs')
-require('../src/knf/patch/catalog.js')
 const {
   defs,
   shapes,
@@ -23,7 +22,7 @@ const {
   kinds,
   fields: ports,
   bandEdges
-} = globalThis.KNF.Instruments
+} = require('../src/knf/patch/catalog.js')
 const fields = [...new Set(Object.values(ports).flat())]
 const snake = (s) => s.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())
 const declarations = kinds.map((k) => {

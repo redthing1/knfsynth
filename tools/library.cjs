@@ -92,7 +92,7 @@ const library = pack()
 if (process.argv[2] === '--native') {
   fs.writeFileSync(process.argv[3], header + native(library))
 } else {
-  const bundle = header + 'KNF.Instruments.installLibrary(' + JSON.stringify(library) + ')\n'
+  const bundle = header + 'KNF.start(' + JSON.stringify(library) + ')\n'
   if (process.argv.includes('--check')) {
     if (fs.readFileSync(output, 'utf8') !== bundle)
       throw Error('Library changed. Run node tools/library.cjs')

@@ -4,7 +4,11 @@ const fs = require('node:fs')
 const { spawnSync } = require('node:child_process')
 const os = require('node:os')
 const path = require('node:path')
-const M = require('../web/setup.cjs')
+const { engine: makePlayer, library } = require('../web/setup.cjs')
+const { addMod, route } = require('../../src/editor/model/compose.js')
+const { media } = require('../../src/editor/model/material.js')
+const { lookup, copy } = require('../../src/editor/model/patch.js')
+const { midiPort } = require('../../src/host/wasm/midi.js')
 const { editedKit } = require('../patches.cjs')
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'knf-clap-'))
@@ -22,11 +26,11 @@ function perform(file, rate, key, phrase = []) {
   const frames = (phrase.at(-1)?.[0] || 0) + 19403
   const audio = new Float32Array(2 * frames)
   const generated = []
-  const engine = M.engine(rate, (m) => {
+  const engine = makePlayer(rate, (m) => {
     if (m.type === 'generated') generated.push(m)
   })
   const send = engine.message
-  const midi = M.midiPort(1, {
+  const midi = midiPort(1, {
     press: (id, key, v, channel) => send({ type: 'on', id, key, v, channel }),
     release: (id, cut) => send({ type: 'off', id, cut }),
     pressure: (value) => send({ type: 'pressure', value: value / 127 }),
@@ -65,7 +69,7 @@ function perform(file, rate, key, phrase = []) {
     else if (type === 'transport')
       send({ type, beat: a / 16, seconds: a / 8, bpm: b, increment: c, playing: true })
     else if (type === 'value') {
-      M.lookup(patch, target).value = c
+      lookup(patch, target).value = c
       send({ type: 'panel', changes: [{ id: target, key: 'value', value: c }] })
     } else if (type === 'on') send({ type, id: String(a), key: b, v: c })
     else send({ type: 'off', id: String(a), cut: type === 'cut' })
@@ -98,22 +102,22 @@ function run(voice, drum) {
 }
 
 try {
-  const bass = M.library.get('undertow').open().patch
+  const bass = library.get('undertow').open().patch
   bass.mods.find((m) => m.kind === 'lfo').clock = 3
-  const slow = M.addMod(bass, 'lfo', 'Swell', { clock: 4, rate: 1.25 })
-  M.route(bass, slow, bass.parts[0].amp, 'level', 5)
+  const slow = addMod(bass, 'lfo', 'Swell', { clock: 4, rate: 1.25 })
+  route(bass, slow, bass.parts[0].amp, 'level', 5)
   const voice = perform(bass, 48000, 32)
   const kit = editedKit()
   kit.active = 1
   const drum = perform(kit, 44100, 39)
 
   run(voice, drum)
-  for (const [key, preset] of M.library) {
-    assert.deepEqual(M.copy(M.media.open(json(key + '.factory'))), preset.open(), key)
+  for (const [key, preset] of library) {
+    assert.deepEqual(copy(media.open(json(key + '.factory'))), preset.open(), key)
   }
 
   // a clock change in a tie, a jump in project time and a held roll.
-  const relay = M.library.get('relay').open().patch
+  const relay = library.get('relay').open().patch
   relay.mods.find((m) => m.kind === 'repeat').clock = 1
   const held = perform(relay, 48000, 36, [
     [6300, 'transport', 0, 120, 0],
@@ -124,7 +128,7 @@ try {
     [66513, 'transport', 32, 96, 0],
     [95555, 'off', 53, 36, 0]
   ])
-  const ghosts = perform(M.library.get('ghosts').open().patch, 44100, 29, [
+  const ghosts = perform(library.get('ghosts').open().patch, 44100, 29, [
     [7500, 'on', 53, 32, 117],
     [24009, 'transport', 20, 111, 0],
     [30251, 'on', 54, 30, 84],
@@ -137,7 +141,7 @@ try {
 
   // printed notes carry their own gates back on a separate channel.
   const incoming = (id, channel) => {
-    const p = M.library.get(id).open().patch
+    const p = library.get(id).open().patch
     p.mods.find((m) => m.kind === 'repeat').channel = channel
     return p
   }

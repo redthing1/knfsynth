@@ -1,5 +1,5 @@
 'use strict'
-const M = require('../setup.cjs')
+const { renderNote, math } = require('../setup.cjs')
 const rate = 48000,
   key = 57
 const size = 32768,
@@ -61,16 +61,12 @@ function spectrum(data, limit = 1000) {
     db((Math.hypot(x[i], y[i]) * (i ? 2 : 1)) / size)
   )
 }
-function compare(
-  patch,
-  interval = 6,
-  notes = prepare(interval).map((n) => M.renderNote(patch, n))
-) {
+function compare(patch, interval = 6, notes = prepare(interval).map((n) => renderNote(patch, n))) {
   const [low, high, both] = notes
   const sum = low.map((x, i) => x + high[i])
   const residue = both.map((x, i) => x - sum[i])
-  const root = M.math.hz(key + patch.main.tune),
-    top = M.math.hz(key + interval + patch.main.tune)
+  const root = math.hz(key + patch.main.tune),
+    top = math.hz(key + interval + patch.main.tune)
   const diff = top - root
   return {
     root,

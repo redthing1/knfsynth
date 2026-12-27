@@ -1,8 +1,16 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
-require('../../src/host/editor/client.js')
+const { library } = require('./setup.cjs')
+const { publish } = require('../../src/editor/model/compose.js')
+const { media } = require('../../src/editor/model/material.js')
+const { MidiTake } = require('../../src/editor/model/midi_take.js')
+const { copy, lookup } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { pastePad, copyPad } = require('../../src/editor/model/transfer.js')
+const { client } = require('../../src/host/editor/client.js')
+const { nodeIds } = require('../../src/knf/patch/catalog.js')
+const { dismissPreview } = require('../../src/editor/workspace/preview.js')
 
 function studio(key = 'undertow', switchable = false) {
   const packets = []
@@ -11,7 +19,7 @@ function studio(key = 'undertow', switchable = false) {
     v: { frames: {}, detail: new Set(), collapsed: new Set() },
     refresh() {},
     load(_, { patch, other, second }) {
-      this.s = new M.Session(patch, notify, other, second)
+      this.s = new Session(patch, notify, other, second)
       this.audio.program(this.s.p, '', { restart: true })
     }
   }
@@ -23,12 +31,32 @@ function studio(key = 'undertow', switchable = false) {
       if (type === 'structure') audio.program(U.s.p, U.s.solo, change)
     }
   }
-  const host = M.client(U, (raw) => {
-    packets.push(raw.startsWith('{') ? JSON.parse(raw) : { type: raw })
-  })
+  const host = client(
+    {
+      editor: {
+        get session() {
+          return U.s
+        },
+        get view() {
+          return U.v
+        },
+        get layout() {
+          return U.layout
+        },
+        documents: { load: U.load.bind(U) }
+      },
+      refresh: U.refresh,
+      dismissPreview() {
+        dismissPreview({ session: U.s, audio: U.audio }, U)
+      }
+    },
+    (raw) => {
+      packets.push(raw.startsWith('{') ? JSON.parse(raw) : { type: raw })
+    }
+  )
   U.audio = host.audio({ update() {}, error: assert.fail })
-  const { patch } = M.library.get(key).open()
-  host.receive({ rate: 44100, switchable, file: M.media.pack(patch), values: [] })
+  const { patch } = library.get(key).open()
+  host.receive({ rate: 44100, switchable, file: media.pack(patch), values: [] })
   return { U, s: U.s, audio: U.audio, host, packets, types: () => packets.map((p) => p.type) }
 }
 
@@ -36,7 +64,7 @@ test('opening the editor and moving automation from the DAW sends no edits', () 
   const { s, host, audio, packets } = studio()
   assert.equal(host.device, 'Voice')
   assert.equal(audio.sampleRate, 44100)
-  host.receive({ rate: 48000, values: [[M.nodeIds.main, 'level', -5.5]] })
+  host.receive({ rate: 48000, values: [[nodeIds.main, 'level', -5.5]] })
   assert.equal(s.p.main.level, -5.5)
   assert.equal(audio.sampleRate, 48000)
   assert.deepEqual(packets, [])
@@ -57,23 +85,23 @@ test('a drag sends small changes then saves both sides once', async () => {
   assert.deepEqual(types(), ['poll', 'panel', 'panel', 'finish', 'remember'])
   assert.equal(packets[1].changes[0].value, -9)
   assert.equal(packets[2].changes[0].value, -7)
-  const file = M.media.open(packets.at(-1).file)
+  const file = media.open(packets.at(-1).file)
   assert.equal(file.patch.main.level, -7)
   assert.equal(file.other.main.level, 0)
   assert.equal(file.view.layout, 'Desk')
 
   // a reply to a request issued before the last move must not undo it.
-  host.receive({ rate: 48000, values: [[M.nodeIds.main, 'level', 0]] })
+  host.receive({ rate: 48000, values: [[nodeIds.main, 'level', 0]] })
   assert.equal(dial.value, -7)
   host.poll()
-  host.receive({ rate: 48000, values: [[M.nodeIds.main, 'level', -11]] })
+  host.receive({ rate: 48000, values: [[nodeIds.main, 'level', -11]] })
   assert.equal(dial.value, -11)
 })
 
 test('reassigning a lane and switching sides each publish one live revision', async () => {
   const { s, packets, types } = studio()
   const macro = s.byId.get(s.p.automation[0])
-  s.edit('Reassign', (patch) => M.publish(patch, macro, 3))
+  s.edit('Reassign', (patch) => publish(patch, macro, 3))
   await Promise.resolve()
   assert.deepEqual(
     types().filter((m) => m !== 'finish'),
@@ -91,7 +119,7 @@ test('reassigning a lane and switching sides each publish one live revision', as
   assert.equal(next.restart, false)
   assert.equal(next.revision, current.revision + 1)
   assert.equal(next.file.active, 1)
-  assert.deepEqual(M.media.open(next.file).other.automation, [macro.id])
+  assert.deepEqual(media.open(next.file).other.automation, [macro.id])
 })
 
 test('partial strokes and per-step holds reach native playback without reinstalling the patch', async () => {
@@ -117,7 +145,7 @@ test('ordinary kit edits and side changes reuse the original recordings', async 
   const stored = packets.at(-1).file
   assert.equal(stored.recordings, undefined)
   assert.equal(stored.sides[0].main.level, -9.75)
-  assert.ok(JSON.stringify(stored).length < JSON.stringify(M.media.pack(s.p)).length / 4)
+  assert.ok(JSON.stringify(stored).length < JSON.stringify(media.pack(s.p)).length / 4)
 
   s.compare(1)
   await Promise.resolve()
@@ -130,37 +158,14 @@ test('ordinary kit edits and side changes reuse the original recordings', async 
   const replacement = packets.filter((p) => p.type === 'program').at(-1)
   assert.ok(!replacement.reuse)
   assert.ok(replacement.file.recordings.some((row) => row.id === 'deepTap'))
-  M.media.open(replacement.file)
-})
-
-test('the native page can validate and plot without web playback', () => {
-  const vm = require('node:vm')
-  const { fragments } = require('../../tools/editor.cjs')
-  const { pack } = require('../../tools/library.cjs')
-  const { entries } = pack()
-  const parts = fragments()
-  assert.equal(parts.length, entries.length + 1)
-  const html = parts.reduce(
-    (out, part, i) => (i ? out + JSON.stringify(entries[i - 1].file) + part : part),
-    ''
-  )
-  const frame = vm.createContext({ atob, TextEncoder, TextDecoder, structuredClone })
-  for (const [, text] of html.matchAll(/<script data-runtime>([\s\S]*?)<\/script>/g))
-    vm.runInContext(text, frame)
-  const api = frame.KNF.Instruments
-  assert.equal(api.library.size, entries.length)
-  assert.equal(api.runtime, undefined)
-  assert.equal(api.encodeTo, undefined)
-  assert.equal(api.library.get('hold').open().patch.device, 'Drum')
-  const plot = api.math.waveform(api.create('osc', 'n1'), 48000)
-  assert.ok(plot.every(Number.isFinite) && plot.some((n) => Math.abs(n) > 0.01))
+  media.open(replacement.file)
 })
 
 test('the standalone host leaves the instrument switch available on Voice and Drum', () => {
   for (const key of ['undertow', 'hold']) {
     const { host, packets, s } = studio(key, true)
     assert.equal(host.device, undefined)
-    assert.equal(s.p.device, M.library.get(key).device)
+    assert.equal(s.p.device, library.get(key).device)
     assert.deepEqual(packets, [])
   }
 })
@@ -169,17 +174,17 @@ test('browsing sounds keeps live controls under the fingers', () => {
   const { audio, packets } = studio()
   audio.pressure(0.44)
   audio.bend(-1.2)
-  audio.program(M.library.get('glaze').open().patch, '', { restart: true })
+  audio.program(library.get('glaze').open().patch, '', { restart: true })
   assert.equal(packets[2].type, 'program')
   assert.deepEqual(packets.slice(3), packets.slice(0, 2))
 })
 
 test('a temporary sound never publishes its new knobs or recordings to the host project', async () => {
   const { s, audio, packets, types } = studio('emptyKit')
-  const held = M.library.get('hold').open().patch
-  const candidate = M.copy(s.p)
-  const pad = M.pastePad(candidate, M.copyPad(held, held.pads[0]))
-  const before = M.media.pack(s.p)
+  const held = library.get('hold').open().patch
+  const candidate = copy(s.p)
+  const pad = pastePad(candidate, copyPad(held, held.pads[0]))
+  const before = media.pack(s.p)
   audio.audition(candidate)
   assert.equal(packets[0].type, 'audition')
   assert.equal(packets[0].file.recordings.length, 3)
@@ -187,14 +192,14 @@ test('a temporary sound never publishes its new knobs or recordings to the host 
   audio.audition(null)
   assert.deepEqual(packets[3], { type: 'audition' })
   assert.deepEqual(types(), ['audition', 'solo', 'listen', 'audition', 'solo', 'listen'])
-  assert.deepEqual(M.media.pack(s.p), before)
+  assert.deepEqual(media.pack(s.p), before)
   assert.equal(s.state.past.length, 0)
 
   // the audition cannot prime reuse of material that the host never saved.
   audio.program(s.p)
   assert.equal(packets.at(-1).type, 'program')
   assert.equal(packets.at(-1).file.recordings, undefined)
-  s.edit('Keep', (p) => M.pastePad(p, M.copyPad(held, held.pads[0])))
+  s.edit('Keep', (p) => pastePad(p, copyPad(held, held.pads[0])))
   await Promise.resolve()
   const kept = packets.filter((p) => p.type === 'program').at(-1)
   assert.equal(kept.file.recordings.length, 3)
@@ -203,8 +208,6 @@ test('a temporary sound never publishes its new knobs or recordings to the host 
 
 test('showing a hidden window clears the audition without sending commands or losing undo', async () => {
   const { U, s, host, audio, packets } = studio()
-  M.UI = U
-  require('../../src/editor/workspace/app.js')
   const dial = s.param(s.p.main, 'level')
   const before = dial.value
   dial.begin()
@@ -212,7 +215,7 @@ test('showing a hidden window clears the audition without sending commands or lo
   dial.end()
   await Promise.resolve()
 
-  const take = new M.MidiTake(2)
+  const take = new MidiTake(2)
   s.state.takes.set('rule', take)
   take.begin()
   let notice
@@ -229,9 +232,9 @@ test('showing a hidden window clears the audition without sending commands or lo
   host.poll()
   audio.pressure(0.6)
   audio.bend(-1)
-  audio.audition(M.library.get('glaze').open().patch)
+  audio.audition(library.get('glaze').open().patch)
   const n = packets.length
-  host.receive({ clearPreview: true, rate: 48000, values: [[M.nodeIds.main, 'level', 0]] })
+  host.receive({ clearPreview: true, rate: 48000, values: [[nodeIds.main, 'level', 0]] })
   await Promise.resolve()
   assert.match(notice, /hidden/)
   assert.equal(take.recording, false)
@@ -245,9 +248,9 @@ test('showing a hidden window clears the audition without sending commands or lo
 
 test('a whole-sound audition keeps host lanes bound to the current sound', () => {
   const { s, audio, host, packets } = studio('bass')
-  const candidate = M.library.get('glass').open().patch
+  const candidate = library.get('glass').open().patch
   const original = s.byId.get(s.p.automation[0])
-  const other = M.lookup(candidate, candidate.automation[0])
+  const other = lookup(candidate, candidate.automation[0])
   assert.equal(original.id, other.id)
   const previous = other.value
   audio.audition(candidate, true)

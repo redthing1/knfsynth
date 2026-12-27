@@ -1,10 +1,26 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { engine, library, math, renderNote } = require('./setup.cjs')
+const {
+  addPart,
+  addSource,
+  route,
+  clean: patchClean,
+  insert,
+  addEvent,
+  replace,
+  addPad,
+  addMod
+} = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { validate, media } = require('../../src/editor/model/material.js')
+const { copy, targetTypes } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { shapes, fields } = require('../../src/knf/patch/catalog.js')
 const host = (p, sr = 48000) => {
   const events = []
-  const a = M.engine(sr, (m) => events.push(m)),
+  const a = engine(sr, (m) => events.push(m)),
     post = (m) => a.message(m)
   const change = (m, key, value, scope = '') =>
     post({ type: 'panel', changes: [{ id: m.id, key, value, scope }] })
@@ -17,7 +33,7 @@ const host = (p, sr = 48000) => {
     for (let i = 0; i < n; i += 128) a.render(l.subarray(i, i + 128), r.subarray(i, i + 128))
     return l
   }
-  post({ type: 'program', patch: M.copy(p), restart: true })
+  post({ type: 'program', patch: copy(p), restart: true })
   return { run, post, on, off, info: a.info, change, events, sr }
 }
 const energy = (x) => x.reduce((s, v) => s + v * v, 0) / x.length
@@ -29,8 +45,8 @@ const play = (p, ms = 200) => {
 }
 
 test('Preroll silence leaves a fresh attack unchanged. A live volume edit still fades', () => {
-  const p = M.build('Attack')
-  M.addPart(p, 'osc', 'Tone', '', { shape: 0 }, { a: 0.3, s: 100 })
+  const p = build('Attack')
+  addPart(p, 'osc', 'Tone', '', { shape: 0 }, { a: 0.3, s: 100 })
   const first = host(p)
   const delayed = host(p)
   delayed.run(48)
@@ -46,8 +62,8 @@ test('Preroll silence leaves a fresh attack unchanged. A live volume edit still 
 })
 
 test('Every starting patch renders, keeps the clock and goes quiet on panic', () => {
-  for (const [label, entry] of M.library) {
-    const a = host(M.validate(entry.open().patch), 44100)
+  for (const [label, entry] of library) {
+    const a = host(validate(entry.open().patch), 44100)
     a.post({ type: 'loop', play: true })
     const x = a.run(870)
     assert.ok(
@@ -63,9 +79,9 @@ test('Every starting patch renders, keeps the clock and goes quiet on panic', ()
 })
 
 test('A zero-direct operator is productive only through its connection. All four links do real work', () => {
-  const p = M.library.get('init').open().patch,
+  const p = library.get('init').open().patch,
     b = p.parts[0]
-  const y = M.addSource(p, b, 'osc', { ratio: 0.52, shape: 0, width: 0, depth: 84 }, b.sources[0])
+  const y = addSource(p, b, 'osc', { ratio: 0.52, shape: 0, width: 0, depth: 84 }, b.sources[0])
   assert.equal(y.level, 0)
   y.on = 0
   const clean = play(p)
@@ -87,10 +103,10 @@ test('A zero-direct operator is productive only through its connection. All four
 })
 
 test('Switching source order or sliding a route up the list cannot change the sound', () => {
-  const p = M.library.get('bass').open().patch
+  const p = library.get('bass').open().patch
   const m = p.parts[0].sources[1]
-  M.route(p, 'velocity', m, 'depth', -80)
-  M.route(p, 'key', m, 'depth', 93)
+  route(p, 'velocity', m, 'depth', -80)
+  route(p, 'key', m, 'depth', 93)
   const x = play(p)
   p.parts[0].sources.reverse()
   p.links.reverse()
@@ -98,7 +114,7 @@ test('Switching source order or sliding a route up the list cannot change the so
 })
 
 test('One parameter edit keeps the clock, oscillator phase, attack and unrelated controller values', () => {
-  const p = M.library.get('turn').open().patch,
+  const p = library.get('turn').open().patch,
     a = host(p),
     b = host(p)
   for (const h of [a, b]) h.post({ type: 'loop', play: true })
@@ -115,9 +131,9 @@ test('One parameter edit keeps the clock, oscillator phase, attack and unrelated
 })
 
 test('Changing the upper-band split moves the echo input without changing dry harmonics', () => {
-  const p = M.library.get('glass').open().patch
+  const p = library.get('glass').open().patch
   p.parts = p.parts.slice(0, 1)
-  M.clean(p)
+  patchClean(p)
   const m = p.parts[0].sources[0]
   m.width = 23
   function variant(split, listen, ms = 420) {
@@ -136,7 +152,7 @@ test('Changing the upper-band split moves the echo input without changing dry ha
 })
 
 test('Listening to a silent operator leaves oscillator, filter and delay state alone', () => {
-  const p = M.library.get('bass').open().patch,
+  const p = library.get('bass').open().patch,
     a = host(p),
     b = host(p)
   const op = p.parts[0].sources[1]
@@ -149,9 +165,9 @@ test('Listening to a silent operator leaves oscillator, filter and delay state a
 })
 
 test('A tap across parts returns to the same solo, then the same full mix and tails', () => {
-  const p = M.library.get('glass').open().patch,
+  const p = library.get('glass').open().patch,
     [glass, halo] = p.parts
-  M.insert(p, null, 'drive', { drive: 8, mix: 60 })
+  insert(p, null, 'drive', { drive: 8, mix: 60 })
   const live = host(p),
     solo = host(p),
     full = host(p)
@@ -184,7 +200,7 @@ test('A tap across parts returns to the same solo, then the same full mix and ta
 })
 
 test('Solo retains the selected part’s shared processing and send', () => {
-  const p = M.library.get('glass').open().patch,
+  const p = library.get('glass').open().patch,
     a = host(p),
     chosen = p.parts[1]
   a.post({ type: 'solo', id: chosen.id })
@@ -196,7 +212,7 @@ test('Solo retains the selected part’s shared processing and send', () => {
 })
 
 test('The short exciter can end while the body rings. Lift waits for key-up', () => {
-  const p = M.library.get('bronze').open().patch
+  const p = library.get('bronze').open().patch
   const [b, , lift] = p.parts
   const a = host(p)
   a.post({ type: 'solo', id: b.id })
@@ -212,7 +228,7 @@ test('The short exciter can end while the body rings. Lift waits for key-up', ()
 })
 
 test('The alternate wire onset is local, keeps the main stroke fixed and still follows the intended modulator', () => {
-  const p = M.library.get('kit').open().patch
+  const p = library.get('kit').open().patch
   const w = p.parts.find((b) => b.name === 'Wires')
   const trigger = (alt, value) => {
     const a = host(p)
@@ -228,7 +244,7 @@ test('The alternate wire onset is local, keeps the main stroke fixed and still f
 })
 
 test('A choke cuts the open-hat tail, changing the trigger key leaves the drum tuning alone', () => {
-  const p = M.library.get('kit').open().patch,
+  const p = library.get('kit').open().patch,
     open = p.pads[3],
     closed = p.pads[2]
   p.echo.on = 0
@@ -251,7 +267,7 @@ test('A choke cuts the open-hat tail, changing the trigger key leaves the drum t
 })
 
 test('A held sample travels with an event. A fresh strike takes the new value', () => {
-  const p = M.library.get('turn').open().patch
+  const p = library.get('turn').open().patch
   const scan = p.mods.find((m) => m.name === 'Pulse'),
     e = p.seq.events[0]
   e.holds[scan.id] = 0.721
@@ -279,12 +295,12 @@ test('A held sample travels with an event. A fresh strike takes the new value', 
 
 test('Stopping a pattern releases its notes and preserves a held key, including legato', () => {
   for (const mode of [0, 1, 2]) {
-    const p = M.library.get('init').open().patch
+    const p = library.get('init').open().patch
     p.main.mode = mode
     p.echo.on = 0
     p.seq.events = []
     p.parts[0].amp.r = 30
-    M.addEvent(p, 0, { key: 61, hold: 8, v: 106 })
+    addEvent(p, 0, { key: 61, hold: 8, v: 106 })
     const a = host(p)
     a.on(48)
     a.post({ type: 'loop', play: true })
@@ -304,7 +320,7 @@ test('Stopping a pattern releases its notes and preserves a held key, including 
 })
 
 test('Stopping the pattern lets releases ring. Panic clears everything immediately', () => {
-  const a = host(M.library.get('glass').open().patch)
+  const a = host(library.get('glass').open().patch)
   a.post({ type: 'loop', play: true })
   a.run(280)
   a.post({ type: 'loop', play: false })
@@ -315,10 +331,10 @@ test('Stopping the pattern lets releases ring. Panic clears everything immediate
 })
 
 test('same-key damping shortens a ringing tail without shortening a neighbouring key', () => {
-  const p = M.build('Re-strike')
-  M.addPart(p, 'osc', 'Body', '', { shape: 0 }, { s: 100, r: 1200 })
+  const p = build('Re-strike')
+  addPart(p, 'osc', 'Body', '', { shape: 0 }, { s: 100, r: 1200 })
   delete p.main.restrike
-  assert.equal(M.media.open(p).patch.main.restrike, 0)
+  assert.equal(media.open(p).patch.main.restrike, 0)
   for (const sr of [44100, 48000, 96000]) {
     const player = host(p, sr)
     player.on(48)
@@ -339,7 +355,7 @@ test('same-key damping shortens a ringing tail without shortening a neighbouring
 })
 
 test('Legato borrows the current envelope and glides only across overlaps. Mono retriggers', () => {
-  const p = M.library.get('init').open().patch
+  const p = library.get('init').open().patch
   p.main.mode = 2
   p.main.glide = 120
   const a = host(p)
@@ -371,7 +387,7 @@ test('Legato borrows the current envelope and glides only across overlaps. Mono 
 })
 
 test('Bipolar sources invert around zero. Unipolar ones invert around the middle', () => {
-  const { response } = M.math
+  const { response } = math
   assert.equal(response({ scale: 2 }, -0.5, 1, true), 0.5)
   assert.equal(response({ scale: 2 }, 0.25), 0.75)
   assert.equal(response({ scale: 1 }, 0.25), -0.5)
@@ -379,13 +395,13 @@ test('Bipolar sources invert around zero. Unipolar ones invert around the middle
 })
 
 test('Busy engine changes under a held chord stay finite and preserve the transport', () => {
-  const p = M.library.get('glass').open().patch,
+  const p = library.get('glass').open().patch,
     a = host(p)
   a.post({ type: 'loop', play: true })
   a.run(100)
   for (const kind of ['osc', 'pulse', 'noise', 'wave']) {
-    M.replace(p, p.parts[0].sources[0], kind)
-    a.post({ type: 'program', patch: M.validate(M.copy(p)) })
+    replace(p, p.parts[0].sources[0], kind)
+    a.post({ type: 'program', patch: validate(copy(p)) })
     const now = a.info()
     const x = a.run(115)
     assert.ok(x.every(Number.isFinite))
@@ -394,7 +410,7 @@ test('Busy engine changes under a held chord stay finite and preserve the transp
 })
 
 test('Releasing a key before a zero-sustain decay ends still permits the full release', () => {
-  const p = M.library.get('init').open().patch,
+  const p = library.get('init').open().patch,
     b = p.parts[0]
   Object.assign(b.amp, { a: 1, d: 100, s: 0, r: 500, curve: 0 })
   const a = host(p)
@@ -408,12 +424,12 @@ test('Releasing a key before a zero-sustain decay ends still permits the full re
 })
 
 test('Changing drawn material on an alternate stroke never changes the main stroke', () => {
-  for (const kind of Object.keys(M.shapes)) {
-    if (!M.targetTypes.has(kind)) continue
-    const p = M.library.get('emptyKit').open().patch,
+  for (const kind of Object.keys(shapes)) {
+    if (!targetTypes.has(kind)) continue
+    const p = library.get('emptyKit').open().patch,
       b = p.parts[0]
-    const node = kind === 'body' ? M.insert(p, b, kind) : M.addSource(p, b, kind)
-    const s = new M.Session(p)
+    const node = kind === 'body' ? insert(p, b, kind) : addSource(p, b, kind)
+    const s = new Session(p)
     const play = (alt) => {
       const a = host(s.p)
       a.on(41, 'head', 99, { pad: s.pad, alt })
@@ -434,7 +450,7 @@ test('Changing drawn material on an alternate stroke never changes the main stro
 })
 
 test('A drawn strike changes the next preview without replacing or retiming a held note', () => {
-  const p = M.library.get('turn').open().patch
+  const p = library.get('turn').open().patch
   const scan = p.mods.find((m) => m.name === 'Pulse')
   const event = p.seq.events[0]
   event.holds[scan.id] = 0.17
@@ -457,7 +473,7 @@ test('A drawn strike changes the next preview without replacing or retiming a he
 })
 
 test('A rejected drawing can grow wasm memory without interrupting the ongoing note', () => {
-  const { patch } = M.library.get('undertow').open()
+  const { patch } = library.get('undertow').open()
   const bank = patch.parts[0].sources[0]
   const player = host(patch)
   const reference = host(patch)
@@ -475,7 +491,7 @@ test('A rejected drawing can grow wasm memory without interrupting the ongoing n
 
 test('A project seek moves Beat modulation without restarting keys or free motion', () => {
   function afterSeek(mode, jump) {
-    const p = M.library.get('undertow').open().patch
+    const p = library.get('undertow').open().patch
     const lfo = p.mods.find((m) => m.kind === 'lfo')
     lfo.clock = mode
     const a = host(p)
@@ -496,29 +512,29 @@ test('A project seek moves Beat modulation without restarting keys or free motio
 
 test('The same velocity curve and floor drive the graph, a key and a pad', () => {
   for (const device of ['Voice', 'Drum']) {
-    const p = M.build('Dynamics', device)
-    const pad = device === 'Drum' ? M.addPad(p, 'Kick', 36).id : ''
-    M.addPart(p, 'osc', 'Body', pad, { shape: 0, width: 0 })
+    const p = build('Dynamics', device)
+    const pad = device === 'Drum' ? addPad(p, 'Kick', 36).id : ''
+    addPart(p, 'osc', 'Body', pad, { shape: 0, width: 0 })
     p.echo.on = 0
     const rms = (velocity) =>
-      Math.sqrt(energy(M.renderNote(p, { frames: 4096, keys: [36], pad, velocity })))
+      Math.sqrt(energy(renderNote(p, { frames: 4096, keys: [36], pad, velocity })))
     const full = rms(127)
     assert.ok(full > 0)
     for (const floor of [0, 11.5, 100]) {
       p.main.floor = floor
       for (const v of [1, 4, 33, 101, 127]) {
-        const expected = M.math.touch(v / 127, p.main.velocity, floor)
+        const expected = math.touch(v / 127, p.main.velocity, floor)
         assert.ok(Math.abs(rms(v) / full - expected) < 1e-7)
       }
     }
     delete p.main.floor
-    assert.equal(M.media.open(p).patch.main.floor, 11.5)
+    assert.equal(media.open(p).patch.main.floor, 11.5)
   }
 })
 
 test('Song modulation follows seconds even on a negative count-in or a tempo change', () => {
   const clock = (mode, seconds, bpm) => {
-    const patch = M.library.get('undertow').open().patch
+    const patch = library.get('undertow').open().patch
     const lfo = patch.mods.find((m) => m.kind === 'lfo')
     lfo.clock = mode
     const a = host(patch)
@@ -528,7 +544,7 @@ test('Song modulation follows seconds even on a negative count-in or a tempo cha
     const i = a.info()
     const cursor = i.cursor[lfo.id]
     assert.ok(cursor >= 0 && cursor < 1)
-    assert.ok(Math.abs(M.math.lfo(lfo, cursor) - i.x[lfo.id]) < 1e-7)
+    assert.ok(Math.abs(math.lfo(lfo, cursor) - i.x[lfo.id]) < 1e-7)
     return x
   }
   const sample = clock(4, 24.075, 120)
@@ -539,17 +555,17 @@ test('Song modulation follows seconds even on a negative count-in or a tempo cha
 })
 
 test('A part envelope follows a delayed hit and a key-up hit, including the release of a tiny key press', () => {
-  const p = M.build('Flick')
-  const b = M.addPart(p, 'osc', 'Stick', '', { shape: 0 }, { length: 70, a: 0.3, d: 52, s: 0 })
-  const env = M.addMod(p, 'env', 'Bend', { clock: 1, a: 1, d: 16, s: 0, r: 10 })
-  const filter = M.insert(p, b, 'filter', { cut: 620 })
-  M.route(p, env, b.sources[0], 'pitch', 11)
-  M.route(p, env, filter, 'cut', 24)
-  M.route(p, 'velocity', b.amp, 'level', 6, env)
+  const p = build('Flick')
+  const b = addPart(p, 'osc', 'Stick', '', { shape: 0 }, { length: 70, a: 0.3, d: 52, s: 0 })
+  const env = addMod(p, 'env', 'Bend', { clock: 1, a: 1, d: 16, s: 0, r: 10 })
+  const filter = insert(p, b, 'filter', { cut: 620 })
+  route(p, env, b.sources[0], 'pitch', 11)
+  route(p, env, filter, 'cut', 24)
+  route(p, 'velocity', b.amp, 'level', 6, env)
   const render = (gate, delay) => {
     b.amp.wait = delay
     const frame = 48 * (delay + (b.amp.gate ? gate : 0))
-    const out = M.renderNote(p, { keys: [64], gate: gate * 48, frames: frame + 4800 })
+    const out = renderNote(p, { keys: [64], gate: gate * 48, frames: frame + 4800 })
     assert.ok(out.subarray(0, frame).every((v) => v === 0))
     return out.subarray(frame)
   }
@@ -565,15 +581,15 @@ test('A part envelope follows a delayed hit and a key-up hit, including the rele
 })
 
 test('Metered values follow each part, including a change of clock on a shared envelope', () => {
-  const p = M.build('Flam')
-  const hit = M.addPart(p, 'osc', 'Lead', '', {}, { length: 100 })
-  const second = M.addPart(p, 'osc', 'Answer', '', {}, { length: 100, wait: 28 })
-  const movement = M.addMod(p, 'env', 'Pressure', { a: 4, d: 12, s: 0, r: 7, clock: 1 })
-  for (const layer of p.parts) M.route(p, movement, layer.sources[0], 'pitch', 12)
+  const p = build('Flam')
+  const hit = addPart(p, 'osc', 'Lead', '', {}, { length: 100 })
+  const second = addPart(p, 'osc', 'Answer', '', {}, { length: 100, wait: 28 })
+  const movement = addMod(p, 'env', 'Pressure', { a: 4, d: 12, s: 0, r: 7, clock: 1 })
+  for (const layer of p.parts) route(p, movement, layer.sources[0], 'pitch', 12)
 
   const sound = host(p)
   const pitch = (layer, status) =>
-    status.controls[layer.sources[0].id]?.[M.fields.osc.indexOf('pitch')]
+    status.controls[layer.sources[0].id]?.[fields.osc.indexOf('pitch')]
   sound.on()
   sound.run(4)
   let msg = sound.info()
@@ -593,17 +609,17 @@ test('Metered values follow each part, including a change of clock on a shared e
 })
 
 test('Shared targets can follow the last, newest held or strongest sounding note per route', () => {
-  const p = M.build('Chord')
-  const layer = M.addPart(p, 'osc', 'Lead', '', {}, { s: 100, r: 100 })
+  const p = build('Chord')
+  const layer = addPart(p, 'osc', 'Lead', '', {}, { s: 100, r: 100 })
   p.echo.level = -12
-  const depth = M.route(p, 'velocity', p.echo, 'level', -12)
-  M.route(p, 'velocity', layer.amp, 'pan', 100)
+  const depth = route(p, 'velocity', p.echo, 'level', -12)
+  route(p, 'velocity', layer.amp, 'pan', 100)
 
   const sound = host(p)
   function monitor(level, pan) {
     sound.run(4)
     const { controls } = sound.info()
-    const value = (m, key) => controls[m.id]?.[M.fields[m.kind].indexOf(key)]
+    const value = (m, key) => controls[m.id]?.[fields[m.kind].indexOf(key)]
     assert.ok(Math.abs(value(p.echo, 'level') - level) < 1e-5, value(p.echo, 'level') + ' dB')
     if (pan !== undefined) assert.ok(Math.abs(value(layer.amp, 'pan') - pan) < 1e-5)
   }
@@ -629,11 +645,11 @@ test('Shared targets can follow the last, newest held or strongest sounding note
 })
 
 test('A ringing echo responds to a macro after the last key has finished', () => {
-  const p = M.build('After')
-  M.addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 30, s: 0, send: 100 })
+  const p = build('After')
+  addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 30, s: 0, send: 100 })
   Object.assign(p.echo, { time: 130, spread: 0, feedback: 0, level: 0 })
-  const level = M.addMod(p, 'macro', 'Duck', { value: 0 })
-  M.route(p, level, p.echo, 'level', -20)
+  const level = addMod(p, 'macro', 'Duck', { value: 0 })
+  route(p, level, p.echo, 'level', -20)
 
   function play(hushed) {
     const sound = host(p)
@@ -649,16 +665,16 @@ test('A ringing echo responds to a macro after the last key has finished', () =>
 })
 
 test('A tail follows the same captured controller after a structural edit', () => {
-  const p = M.build('Held')
-  M.addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 35, s: 0, send: 100 })
-  const key = M.addMod(p, 'lfo', 'Strike', { clock: 2, phase: 25 })
-  M.addMod(p, 'macro', 'Extra', { value: 0 })
-  M.route(p, key, p.echo, 'level', -12)
+  const p = build('Held')
+  addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 35, s: 0, send: 100 })
+  const key = addMod(p, 'lfo', 'Strike', { clock: 2, phase: 25 })
+  addMod(p, 'macro', 'Extra', { value: 0 })
+  route(p, key, p.echo, 'level', -12)
 
   const sound = host(p)
   sound.on()
   sound.run(60)
-  const echo = () => sound.info().controls.echo[M.fields.echo.indexOf('level')]
+  const echo = () => sound.info().controls.echo[fields.echo.indexOf('level')]
   const old = echo()
   assert.ok(Math.abs(old - p.echo.level) > 6)
   p.mods.reverse()
@@ -669,16 +685,16 @@ test('A tail follows the same captured controller after a structural edit', () =
 
 test('A ringing return keeps moving with a global LFO and stops with a keyed LFO', () => {
   function variation(clock) {
-    const p = M.build('Orbit')
-    M.addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 25, s: 0, send: 100 })
-    const phase = M.addMod(p, 'lfo', 'Sway', { clock, rate: 2 })
-    M.route(p, phase, p.echo, 'level', -6)
+    const p = build('Orbit')
+    addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 25, s: 0, send: 100 })
+    const phase = addMod(p, 'lfo', 'Sway', { clock, rate: 2 })
+    route(p, phase, p.echo, 'level', -6)
     const sound = host(p)
     sound.on()
     const value = () => {
       sound.run(125)
       assert.equal(sound.info().count, 0)
-      return sound.info().controls.echo[M.fields.echo.indexOf('level')]
+      return sound.info().controls.echo[fields.echo.indexOf('level')]
     }
     return Math.abs(value() - value())
   }
@@ -687,10 +703,10 @@ test('A ringing return keeps moving with a global LFO and stops with a keyed LFO
 })
 
 test('The map graph and the played notes agree on bends, crossed ends and thresholds', () => {
-  const p = M.build('Grip')
-  const part = M.addPart(p)
-  const source = M.addMod(p, 'map')
-  M.route(p, source, part.amp, 'pan', 84)
+  const p = build('Grip')
+  const part = addPart(p)
+  const source = addMod(p, 'map')
+  route(p, source, part.amp, 'pan', 84)
   const sound = host(p)
 
   for (const [input, start, end, curve] of [
@@ -702,7 +718,7 @@ test('The map graph and the played notes agree on bends, crossed ends and thresh
     const settings = { input, start, end, curve }
     for (const [k, v] of Object.entries(settings)) sound.change(source, k, v)
     for (const x of [24, 62, 63, 66, 67, 68, 70, 71, 120]) {
-      const expected = M.math.mapValue(settings, x)
+      const expected = math.mapValue(settings, x)
       if (start === end) assert.equal(expected, +(x >= start))
       if (x === 66 && input === 0) assert.equal(expected, 3 / 7)
 
@@ -711,7 +727,7 @@ test('The map graph and the played notes agree on bends, crossed ends and thresh
       sound.run(2)
       const info = sound.info()
       assert.ok(Math.abs(info.x[source.id] - expected) < 1e-5)
-      const pan = info.controls[part.amp.id][M.fields.amp.indexOf('pan')]
+      const pan = info.controls[part.amp.id][fields.amp.indexOf('pan')]
       assert.ok(Math.abs(pan - 84 * expected) < 1e-4)
       sound.off('note')
     }
@@ -719,24 +735,24 @@ test('The map graph and the played notes agree on bends, crossed ends and thresh
 })
 
 test('a live phrase can replace future notes and locks without disturbing the sounding note', () => {
-  const p = M.library.get('turn').open().patch
+  const p = library.get('turn').open().patch
   const scan = p.mods.find((m) => m.name === 'Pulse')
   p.seq.bpm = 120
   p.seq.swing = 0
   p.seq.events = []
-  M.addEvent(p, 0, { hold: 4, holds: { [scan.id]: 0.44 } })
+  addEvent(p, 0, { hold: 4, holds: { [scan.id]: 0.44 } })
 
   // compare with the same performance arranged before playback. adding a
   // new onset splits the modulation interval immediately preceding it.
-  const planned = M.copy(p)
-  M.addEvent(planned, 2, { key: 63, holds: { [scan.id]: -0.4 } })
+  const planned = copy(p)
+  addEvent(planned, 2, { key: 63, holds: { [scan.id]: -0.4 } })
   const a = host(p)
   const b = host(planned)
   for (const h of [a, b]) h.post({ type: 'loop', play: true })
   assert.deepEqual(a.run(29), b.run(29))
 
   p.seq.events = []
-  const added = M.addEvent(p, 2)
+  const added = addEvent(p, 2)
   a.post({ type: 'phrase', patch: p })
   a.change(added, 'key', 63)
   a.change(added, 'holds', { [scan.id]: -0.4 })
@@ -746,7 +762,7 @@ test('a live phrase can replace future notes and locks without disturbing the so
   assert.equal(a.info().key, 63)
   assert.equal(a.info().x[scan.id], -0.4)
 
-  const bad = M.copy(p)
+  const bad = copy(p)
   bad.seq.events[0].pad = 'n77'
   assert.throws(() => a.post({ type: 'phrase', patch: bad }), /Invalid phrase/)
   a.change(added, 'v', 99)
@@ -754,7 +770,7 @@ test('a live phrase can replace future notes and locks without disturbing the so
 })
 
 test('changing the preview phrase fades old automatic voices and preserves live keys', () => {
-  const { patch, other } = M.library.get('ripple').open()
+  const { patch, other } = library.get('ripple').open()
   const a = host(patch)
   a.on(54, 'held')
   a.post({ type: 'loop', play: true })

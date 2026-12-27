@@ -1,11 +1,17 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { math, library, engine, renderNote } = require('./setup.cjs')
+const { addPart, replace } = require('../../src/editor/model/compose.js')
+const { create, build } = require('../../src/editor/model/create.js')
+const { validate, media } = require('../../src/editor/model/material.js')
+const { copy, lookup, read } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { limits } = require('../../src/knf/patch/catalog.js')
 const { compare, sound, diff } = require('./support/splits.cjs')
-const names = (s, v, k = 48) => s.group.filter((b) => M.math.zone(b, k, v)).map((b) => b.name)
+const names = (s, v, k = 48) => s.group.filter((b) => math.zone(b, k, v)).map((b) => b.name)
 test('Every velocity switches exactly one component and preserves the shell', () => {
-  const s = new M.Session(M.library.get('hold').open().patch)
+  const s = new Session(library.get('hold').open().patch)
   for (const v of [1, 95, 102, 109, 127]) {
     const centre = s.group[1],
       edge = s.group[2]
@@ -28,8 +34,8 @@ test('Every velocity switches exactly one component and preserves the shell', ()
   a.ok(kick.difference > 0.04)
 })
 test('Joined drag has one history entry, undo and cancel cover both edges', () => {
-  const s = new M.Session(M.library.get('hold').open().patch),
-    original = M.copy(s.p)
+  const s = new Session(library.get('hold').open().patch),
+    original = copy(s.p)
   const ctl = s.param(s.group[1], 'velHigh')
   ctl.begin()
   ctl.set(70)
@@ -50,10 +56,10 @@ test('Joined drag has one history entry, undo and cancel cover both edges', () =
   a.deepEqual(names(s, 93), ['Shell', 'Centre', 'Edge'])
   s.update(s.group[2], 'velHigh', 64)
   a.equal(s.group[2].velHigh, 90)
-  M.validate(s.p)
+  validate(s.p)
 })
 test('Linked edges and restoration honor independent values of each stroke', () => {
-  const s = new M.Session(M.library.get('hold').open().patch),
+  const s = new Session(library.get('hold').open().patch),
     [shell, centre, edge] = s.group
   s.select(s.pad, 'B')
   s.update(centre, 'velHigh', 82)
@@ -70,32 +76,32 @@ test('Linked edges and restoration honor independent values of each stroke', () 
   s.clearLocal(shell, 'velHigh')
   a.equal(s.val(shell, 'velHigh'), 84)
   a.equal(s.val(shell, 'velLow'), 1)
-  M.validate(s.p)
+  validate(s.p)
   s.update(shell, 'velLow', 67)
   s.select(s.pad)
   s.update(shell, 'velHigh', 60)
   a.equal(s.val(shell, 'velHigh'), 67)
-  M.validate(s.p)
+  validate(s.p)
 })
 test('Equal-power fades only attenuate the inner sides of an overlap', () => {
-  const l = M.create('part', 'n1', 'Low', { velHigh: 85, fade: 20 })
-  const r = M.create('part', 'n2', 'High', { velLow: 66, fade: 20 })
+  const l = create('part', 'n1', 'Low', { velHigh: 85, fade: 20 })
+  const r = create('part', 'n2', 'High', { velLow: 66, fade: 20 })
   for (let v = 1; v <= 127; v++) {
-    const gain = M.math.zone(l, null, v) ** 2 + M.math.zone(r, null, v) ** 2
+    const gain = math.zone(l, null, v) ** 2 + math.zone(r, null, v) ** 2
     a.ok(Math.abs(gain - 1) < 0.000001)
   }
 })
 test('The played key selects the voice before transposition, glide or pitch bend', () => {
-  const p = M.library.get('init').open().patch,
+  const p = library.get('init').open().patch,
     b = p.parts[0],
-    c = M.addPart(p, 'osc', 'Second')
+    c = addPart(p, 'osc', 'Second')
   b.keyHigh = 59
   c.keyLow = 60
-  const s = new M.Session(p)
+  const s = new Session(p)
   s.update(s.group[0], 'keyHigh', 61)
   a.equal(s.group[1].keyLow, 62)
   s.p.main.tune = 18
-  const dsp = M.engine(44100),
+  const dsp = engine(44100),
     x = new Float32Array(512)
   dsp.message({ type: 'program', patch: s.p })
   dsp.message({ type: 'bend', value: 2 })
@@ -111,84 +117,84 @@ test('The played key selects the voice before transposition, glide or pitch bend
   }
 })
 test('Audio is packed once, parked and alternate takes survive structural changes', () => {
-  const s = new M.Session(M.library.get('hold').open().patch)
+  const s = new Session(library.get('hold').open().patch)
   const m = s.group[1].sources[0]
   s.select(s.pad, 'B')
   s.reshape(m, (a) => (a.id = 'deepTap'))
-  const before = M.copy(s.p)
-  M.replace(s.p, m, 'osc')
-  const file = M.copy(M.media.pack(s.p))
+  const before = copy(s.p)
+  replace(s.p, m, 'osc')
+  const file = copy(media.pack(s.p))
   a.equal(file.recordings.length, 8)
-  a.equal(M.media.active(s.p).length, 6)
+  a.equal(media.active(s.p).length, 6)
   a.ok(JSON.stringify(s.p).length < 18000)
-  const p = M.media.open(file).patch,
-    restored = M.lookup(p, m.id)
-  M.replace(p, restored, 'take')
+  const p = media.open(file).patch,
+    restored = lookup(p, m.id)
+  replace(p, restored, 'take')
   a.equal(restored.asset.id, 'centre')
-  a.equal(M.read(p, restored, 'asset', s.local).id, 'deepTap')
-  M.validate(p)
+  a.equal(read(p, restored, 'asset', s.local).id, 'deepTap')
+  validate(p)
   for (const v of [70, 122]) a.deepEqual(sound(p, 'Snare', v), sound(before, 'Snare', v))
 })
 test('structural edits verify parked material and the complete save size without decoding again', () => {
-  const p = M.library.get('hold').open().patch
+  const p = library.get('hold').open().patch
   const source = p.parts[1].sources[0]
-  M.replace(p, source, 'osc')
-  const packed = M.media.pack(p)
+  replace(p, source, 'osc')
+  const packed = media.pack(p)
   const size = Buffer.byteLength(JSON.stringify(packed))
-  const limit = M.limits.fileBytes
+  const limit = limits.fileBytes
   try {
-    M.limits.fileBytes = size - 1
-    a.throws(() => M.validate(p), /too large/)
-    M.limits.fileBytes = size
-    a.equal(M.validate(p), p)
+    limits.fileBytes = size - 1
+    a.throws(() => validate(p), /too large/)
+    limits.fileBytes = size
+    a.equal(validate(p), p)
   } finally {
-    M.limits.fileBytes = limit
+    limits.fileBytes = limit
   }
 
   const parked = source.variants.take.asset
   parked.extra = 1
-  a.throws(() => M.validate(p), /Invalid sample/)
+  a.throws(() => validate(p), /Invalid sample/)
   delete parked.extra
   const original = parked.id
   parked.id = 'missing'
-  a.throws(() => M.validate(p), /Missing recording/)
+  a.throws(() => validate(p), /Missing recording/)
   parked.id = original
-  a.equal(M.validate(p), p)
-  a.deepEqual(M.media.pack(p), packed)
+  a.equal(validate(p), p)
+  a.deepEqual(media.pack(p), packed)
 })
 test('Two open patches can use the same local recording ID without sharing the wrong sound', () => {
-  const p = M.library.get('hold').open().patch,
+  const p = library.get('hold').open().patch,
     before = sound(p, 'Snare', 100)
-  const file = M.media.pack(p)
+  const file = media.pack(p)
   const centre = file.recordings.find((r) => r.id === 'centre')
-  centre.pcm = M.media.rows.get('deep').pcm
-  a.notEqual(centre.pcm, M.media.rows.get('centre').pcm)
-  const input = M.copy(file)
-  const moved = M.media.open(file).patch
-  const size = M.media.rows.size
+  centre.pcm = media.rows.get('deep').pcm
+  a.notEqual(centre.pcm, media.rows.get('centre').pcm)
+  const input = copy(file)
+  const moved = media.open(file).patch
+  const size = media.rows.size
   a.deepEqual(file, input)
-  a.deepEqual(M.media.open(file).patch, moved)
-  a.equal(M.media.rows.size, size)
+  a.deepEqual(media.open(file).patch, moved)
+  a.equal(media.rows.size, size)
   a.equal(
-    M.media.pack(moved).recordings.find((r) => r.id === moved.parts[1].sources[0].asset.id).name,
+    media.pack(moved).recordings.find((r) => r.id === moved.parts[1].sources[0].asset.id).name,
     centre.name
   )
   a.notEqual(moved.parts[1].sources[0].asset.id, 'centre')
   a.deepEqual(sound(p, 'Snare', 100), before)
   a.ok(diff(sound(moved, 'Snare', 100), before) > 0.001)
-  const wrong = M.copy(M.media.pack(p))
+  const wrong = copy(media.pack(p))
   wrong.recordings.pop()
-  a.throws(() => M.media.open(wrong).patch, /Missing/)
-  const damaged = M.copy(M.media.pack(p))
+  a.throws(() => media.open(wrong).patch, /Missing/)
+  const damaged = copy(media.pack(p))
   damaged.recordings[1].pcm = 'AAAA'
-  a.throws(() => M.media.open(damaged).patch)
+  a.throws(() => media.open(damaged).patch)
 })
 test('A delayed beater preserves its first samples across audio block boundaries', () => {
-  const p = M.build('Impulse')
+  const p = build('Impulse')
   const data = new Float32Array(21)
   data[6] = 0.55
   data[16] = -0.25
-  const id = M.media.fromBuffer(
+  const id = media.fromBuffer(
     {
       numberOfChannels: 1,
       length: data.length,
@@ -198,7 +204,7 @@ test('A delayed beater preserves its first samples across audio block boundaries
     },
     'Probe'
   )
-  const b = M.addPart(
+  const b = addPart(
     p,
     'take',
     'Click',
@@ -206,7 +212,7 @@ test('A delayed beater preserves its first samples across audio block boundaries
     { asset: { id }, track: 0, fade: 0 },
     { s: 100, a: 0.1, r: 4, length: 80 }
   )
-  const render = () => M.renderNote(p, { keys: [48], frames: 4096 })
+  const render = () => renderNote(p, { keys: [48], frames: 4096 })
   const indices = (x) =>
     Array.from(x, (z, i) => (Math.abs(z) > 1e-5 ? i : -1)).filter((i) => i >= 0)
   for (const delay of [0, 1, 7, 45, 64, 87, 130, 1978]) {
@@ -224,25 +230,25 @@ test('A delayed beater preserves its first samples across audio block boundaries
   a.deepEqual(indices(render()).slice(0, 2), [2, 7])
 })
 test('Old files gain full ranges and their existing MIDI split without reshaping the sound', () => {
-  const p = M.library.get('kit').open().patch
+  const p = library.get('kit').open().patch
   for (const b of p.parts)
     for (const k of ['velHigh', 'velLow', 'keyHigh', 'keyLow', 'fade', 'keyFade']) delete b[k]
   for (const d of p.pads) delete d.altMax
-  a.deepEqual(M.media.open(p).patch, M.library.get('kit').open().patch)
+  a.deepEqual(media.open(p).patch, library.get('kit').open().patch)
 })
 
 function keyboardSplit() {
-  const p = M.library.get('init').open().patch
+  const p = library.get('init').open().patch
   p.parts[0].keyHigh = 44
-  M.addPart(p, 'osc', 'Open').keyLow = 45
+  addPart(p, 'osc', 'Open').keyLow = 45
   return p
 }
 
 test('Join keeps the width and centre of a keyboard fade editable in one gesture', () => {
-  const s = new M.Session(keyboardSplit())
+  const s = new Session(keyboardSplit())
   const [low, high] = s.group
   const fade = s.param(high, 'keyFade')
-  const before = M.copy(s.p)
+  const before = copy(s.p)
   fade.begin()
   for (let width = 0; width <= 63; width++) {
     fade.set(width)
@@ -250,7 +256,7 @@ test('Join keeps the width and centre of a keyboard fade editable in one gesture
     a.equal(high.keyFade, width)
     a.equal(low.keyHigh - high.keyLow + 1, width)
     for (let key = 0; key < 128; key++) {
-      const energy = M.math.zone(low, key, null) ** 2 + M.math.zone(high, key, null) ** 2
+      const energy = math.zone(low, key, null) ** 2 + math.zone(high, key, null) ** 2
       a.ok(Math.abs(energy - 1) < 0.000001)
     }
   }
@@ -261,7 +267,7 @@ test('Join keeps the width and centre of a keyboard fade editable in one gesture
   s.update(low, 'keyFade', 1)
   a.equal(low.keyHigh, 45)
   a.equal(high.keyLow, 45)
-  const middle = M.copy(s.p)
+  const middle = copy(s.p)
   const split = s.param(low, 'keyHigh')
   split.begin()
   split.set(64)
@@ -276,7 +282,7 @@ test('Join keeps the width and centre of a keyboard fade editable in one gesture
 })
 
 test('Fade edges stop at the last unblended key and unjoined layers stay independent', () => {
-  const s = new M.Session(keyboardSplit())
+  const s = new Session(keyboardSplit())
   const [low, high] = s.group
   s.update(low, 'keyFade', 20)
   s.update(high, 'keyLow', 0)
@@ -289,10 +295,10 @@ test('Fade edges stop at the last unblended key and unjoined layers stay indepen
   s.update(high, 'keyFade', 0)
   a.equal(low.keyFade, 20)
   a.equal(high.keyLow, 107)
-  M.validate(s.p)
+  validate(s.p)
   const p = keyboardSplit()
-  M.addPart(p, 'bank', 'Third').keyLow = 45
-  const stack = new M.Session(p)
+  addPart(p, 'bank', 'Third').keyLow = 45
+  const stack = new Session(p)
   stack.update(stack.group[0], 'keyFade', 3)
   a.deepEqual(
     stack.group.map((b) => b.keyFade),
@@ -302,9 +308,9 @@ test('Fade edges stop at the last unblended key and unjoined layers stay indepen
 })
 
 test('A velocity overlap on one stroke preserves the kit and the other stroke', () => {
-  const s = new M.Session(M.library.get('hold').open().patch)
+  const s = new Session(library.get('hold').open().patch)
   const [shell, centre, edge] = s.group
-  const before = M.copy(s.p)
+  const before = copy(s.p)
   s.select(s.pad, 'B')
   s.update(edge, 'fade', 7)
   a.equal(s.val(centre, 'velHigh'), 112)
@@ -312,7 +318,7 @@ test('A velocity overlap on one stroke preserves the kit and the other stroke', 
   a.equal(s.val(shell, 'fade'), 0)
   a.equal(s.val(centre, 'fade'), 7)
   a.equal(centre.fade, 0)
-  M.validate(s.p)
+  validate(s.p)
   s.undo()
   a.deepEqual(s.p, before)
 })

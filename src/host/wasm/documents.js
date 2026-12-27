@@ -1,8 +1,7 @@
-;(function (M) {
-  'use strict'
-  // document reads can grow memory. this instance owns no live audio or plot views.
-  const api = new WebAssembly.Instance(M.wasmModule()).exports
-  api._initialize()
+import { limits } from '../../knf/patch/catalog.js'
+
+// document reads can grow memory. this instance owns no live audio or plot views.
+export function reader(api) {
   const encoder = new TextEncoder()
   const decoder = new TextDecoder()
 
@@ -34,7 +33,7 @@
     const headers = files.map((row) => ({ ...row, pcm: '' }))
     const extra = encoder.encode(',"recordings":' + JSON.stringify(headers)).length
     const audio = files.reduce((n, row) => n + row.pcm.length, 0)
-    if (graph.length + extra + audio > M.limits.fileBytes) throw Error('Document too large')
+    if (graph.length + extra + audio > limits.fileBytes) throw Error('Document too large')
 
     try {
       for (const row of files) {
@@ -65,10 +64,10 @@
     return frames
   }
 
-  M.documents = {
+  return {
     check,
     checkEdit,
     open: (file) => read(file, false),
     collect: (rows) => read(rows, true)
   }
-})(KNF.Instruments)
+}

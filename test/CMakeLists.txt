@@ -1,6 +1,15 @@
 file(GLOB web_tests CONFIGURE_DEPENDS "web/*.cjs")
 add_test(NAME web COMMAND "${NODE_EXECUTABLE}" --test ${web_tests})
 
+if(TARGET knf-browser)
+  add_test(NAME browser-package COMMAND "${NODE_EXECUTABLE}"
+    "${PROJECT_SOURCE_DIR}/tools/bundle.cjs" "${esbuild_SOURCE_DIR}" --check)
+endif()
+if(TARGET knf_view)
+  add_test(NAME native-package COMMAND "${NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/package.cjs" "${esbuild_SOURCE_DIR}")
+endif()
+
 # the web player runs in Node even when the compiled target is WebAssembly.
 if(CMAKE_CROSSCOMPILING)
   return()

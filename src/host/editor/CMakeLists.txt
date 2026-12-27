@@ -1,12 +1,13 @@
 set(page "${generated}/editor.cpp")
 file(GLOB_RECURSE editor_files CONFIGURE_DEPENDS
   "${PROJECT_SOURCE_DIR}/src/editor/*.js" "${PROJECT_SOURCE_DIR}/src/editor/*.css"
-  "${PROJECT_SOURCE_DIR}/src/editor/*.ttf" "${PROJECT_SOURCE_DIR}/src/host/*.js")
+  "${PROJECT_SOURCE_DIR}/src/editor/*.ttf"
+  "${PROJECT_SOURCE_DIR}/src/knf/*.js" "${PROJECT_SOURCE_DIR}/src/host/*.js")
 add_custom_command(OUTPUT "${page}"
   COMMAND "${CMAKE_COMMAND}" -E make_directory "${generated}"
-  COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/editor.cjs" "${page}"
+  COMMAND "${NODE_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tools/editor.cjs" "${esbuild_SOURCE_DIR}" "${page}"
   DEPENDS ${editor_files} ${presets}
-          "${PROJECT_SOURCE_DIR}/src/knf/patch/catalog.js"
+          "${PROJECT_SOURCE_DIR}/tools/bundle.cjs"
           "${PROJECT_SOURCE_DIR}/web/index.html"
           "${PROJECT_SOURCE_DIR}/web/generated/engine.js"
           "${PROJECT_SOURCE_DIR}/tools/library.cjs" "${PROJECT_SOURCE_DIR}/tools/editor.cjs"

@@ -1,7 +1,14 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { wasmModule, library } = require('./setup.cjs')
+const { addPart, addSource } = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { media } = require('../../src/editor/model/material.js')
+const { delivery } = require('../../src/host/wasm/delivery.js')
+const { encodeTo } = require('../../src/host/wasm/messages.js')
+const { runtime } = require('../../src/host/wasm/runtime.js')
+const { nodeIds } = require('../../src/knf/patch/catalog.js')
 
 function recording(id, frames) {
   const samples = new Float32Array(frames)
@@ -9,9 +16,9 @@ function recording(id, frames) {
   return [new TextEncoder().encode(id), { rate: 48000, samples }]
 }
 function player() {
-  const run = M.runtime(M.wasmModule(), 48000, M.nodeIds)
+  const run = runtime(wasmModule(), 48000, nodeIds)
   const errors = []
-  const inbox = M.delivery(run, (m) => errors.push(m))
+  const inbox = delivery(run, (m) => errors.push(m))
   const left = new Float32Array(128),
     right = left.slice()
   function render() {
@@ -19,19 +26,19 @@ function player() {
     run.render(left, right)
     return left
   }
-  return { inbox, render, errors, run, send: M.encodeTo(inbox.receive) }
+  return { inbox, render, errors, run, send: encodeTo(inbox.receive) }
 }
 
 test('a replacement becomes audible only when its whole recording has arrived', () => {
   const { inbox, render, errors, run, send } = player()
-  const patch = M.library.get('init').open().patch
+  const patch = library.get('init').open().patch
   send({ type: 'program', patch, restart: true, revision: 1 })
   send({ type: 'on', id: 'key', key: 48, v: 96 })
   for (let i = 0; i < 4; i++) render()
 
   const file = recording('long', 160000)
-  const take = M.build('New material')
-  M.addPart(take, 'take', 'Attack', '', { asset: { id: 'long' }, track: 0 }, { s: 100 })
+  const take = build('New material')
+  addPart(take, 'take', 'Attack', '', { asset: { id: 'long' }, track: 0 }, { s: 100 })
   const encode = new TextEncoder()
   inbox.receive({ type: 'materials', items: [file] })
   inbox.receive({
@@ -51,7 +58,7 @@ test('a replacement becomes audible only when its whole recording has arrived', 
   assert.equal(run.info().count, 1)
   assert.ok(first.some((x) => x !== 0))
 
-  const reference = M.runtime(M.wasmModule(), 48000, M.nodeIds)
+  const reference = runtime(wasmModule(), 48000, nodeIds)
   reference.message({ type: 'materials', items: [file] })
   reference.message({
     type: 'program',
@@ -70,7 +77,7 @@ test('a replacement becomes audible only when its whole recording has arrived', 
 test('panic, releases and a stopped preview do not leave queued attacks behind', () => {
   for (const stop of [{ type: 'panic' }, { type: 'release' }, { type: 'off', id: 'queued' }]) {
     const { inbox, render, send, run, errors } = player()
-    send({ type: 'program', patch: M.library.get('glass').open().patch, revision: 1 })
+    send({ type: 'program', patch: library.get('glass').open().patch, revision: 1 })
     render()
     inbox.receive({ type: 'materials', items: [recording('new', 207777)] })
     send({ type: 'loop', play: true })
@@ -88,7 +95,7 @@ test('recordings share one copy budget while unrelated releases stay immediate',
   const events = [],
     wrote = [],
     errors = []
-  const inbox = M.delivery(
+  const inbox = delivery(
     {
       message: (m) => events.push(m),
       upload: ([, row], offset, n) => wrote.push([row.samples.length, offset, n])
@@ -117,19 +124,19 @@ test('recordings share one copy budget while unrelated releases stay immediate',
 })
 
 test('a full cache drops unused audio, keeps live takes and can reload an evicted take', () => {
-  const run = M.runtime(M.wasmModule(), 48000, M.nodeIds)
+  const run = runtime(wasmModule(), 48000, nodeIds)
   const trace = []
-  const encode = M.encodeTo((m) => {
+  const encode = encodeTo((m) => {
     const ids = m.items?.map(([key]) => new TextDecoder().decode(key))
     trace.push(ids ?? (m.type === 'forget' ? '-' + new TextDecoder().decode(m.key) : m.type))
     run.message(m)
   })
-  const patch = M.build('Large takes')
-  const part = M.addPart(patch, 'take', 'Test', '', { asset: { id: 'first' } })
-  const other = M.addSource(patch, part, 'take', { asset: { id: 'shared' } })
+  const patch = build('Large takes')
+  const part = addPart(patch, 'take', 'Test', '', { asset: { id: 'first' } })
+  const other = addSource(patch, part, 'take', { asset: { id: 'shared' } })
   const take = part.sources[0]
   const data = { rate: 192000, samples: new Float32Array(1200000) }
-  for (const id of ['first', 'shared', 'later']) M.media.frames.set(id, data)
+  for (const id of ['first', 'shared', 'later']) media.frames.set(id, data)
 
   try {
     encode({ type: 'program', patch })
@@ -152,14 +159,14 @@ test('a full cache drops unused audio, keeps live takes and can reload an evicte
       'program'
     ])
   } finally {
-    for (const id of ['first', 'shared', 'later']) M.media.frames.delete(id)
+    for (const id of ['first', 'shared', 'later']) media.frames.delete(id)
   }
 })
 
 test('a burst prepares one graph per block and keeps attacks with their new sound', () => {
   const { render, run, send, errors } = player()
   for (let i = 1; i <= 3; i++) {
-    const patch = M.library.get(['init', 'glass', 'crowded'][i - 1]).open().patch
+    const patch = library.get(['init', 'glass', 'crowded'][i - 1]).open().patch
     send({ type: 'program', patch, restart: true, revision: i })
     for (let n = 0; n < i; n++) send({ type: 'on', id: 'key' + n, key: 45 + n, v: 100 })
   }
@@ -174,12 +181,12 @@ test('a burst prepares one graph per block and keeps attacks with their new soun
 
 test('a failed edit names its control and leaves the next recording usable', () => {
   const { inbox, send, errors, render, run } = player()
-  send({ type: 'program', patch: M.library.get('init').open().patch, revision: 1 })
+  send({ type: 'program', patch: library.get('init').open().patch, revision: 1 })
   render()
   inbox.receive({ type: 'panel', changes: [{ target: 98765, index: 42, local: 0, value: 1 }] })
   assert.deepEqual(errors, ['Invalid setting n98765 / 42'])
   inbox.receive({ type: 'materials', items: [recording('invalid', 1)] })
-  send({ type: 'program', patch: M.library.get('hold').open().patch, revision: 2 })
+  send({ type: 'program', patch: library.get('hold').open().patch, revision: 2 })
   for (let i = 0; i < 5; ++i) render()
   assert.equal(run.info().revision, 2)
   assert.deepEqual(errors, ['Invalid setting n98765 / 42', 'Invalid recording'])

@@ -1,19 +1,22 @@
-;(function (M) {
-  'use strict'
+import { media } from './material.js'
+import { copy } from './patch.js'
 
-  function installLibrary({ entries, defaults, recordings, defaultRecording }) {
-    M.media.register(recordings)
-    const library = new Map()
+export const library = new Map()
+export let defaultPresets, defaultRecording
 
-    for (const { key, file, device, title, category, options } of entries) {
-      const sound = M.media.open(file)
-      // factory and user files share the same document. each session edits a private copy.
-      library.set(key, { ...options, key, title, category, device, open: () => M.copy(sound) })
-    }
+function installLibrary({ entries, defaults, recordings, defaultRecording: sample }) {
+  media.register(recordings)
+  library.clear()
 
-    if (!M.media.rows.has(defaultRecording)) throw Error('Missing default sample')
-    Object.assign(M, { library, defaultRecording, defaultPresets: defaults })
+  for (const { key, file, device, title, category, options } of entries) {
+    const sound = media.open(file)
+    // factory and user files share the same document. each session edits a private copy.
+    library.set(key, { ...options, key, title, category, device, open: () => copy(sound) })
   }
 
-  M.installLibrary = installLibrary
-})(KNF.Instruments)
+  if (!media.rows.has(sample)) throw Error('Missing default sample')
+  defaultPresets = defaults
+  defaultRecording = sample
+}
+
+export { installLibrary }

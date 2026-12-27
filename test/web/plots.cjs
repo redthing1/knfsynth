@@ -1,19 +1,22 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { library, engine, math } = require('./setup.cjs')
+const { addEvent, addMod } = require('../../src/editor/model/compose.js')
+const { create } = require('../../src/editor/model/create.js')
+const { defs } = require('../../src/knf/patch/catalog.js')
 
 test('the step display, a held LFO and the first rendered frame agree under swing', () => {
   const rate = 48000
-  const patch = M.library.get('init').open().patch
+  const patch = library.get('init').open().patch
   Object.assign(patch.seq, { events: [], bpm: 120, swing: 32 })
-  const hit = M.addEvent(patch, 1, { key: 48, v: 100, offset: -12, hold: 1 })
-  const lfo = M.addMod(patch, 'lfo', 'Pulse', { clock: 2, rate: 1.43, phase: 33 })
-  const player = M.engine(rate)
+  const hit = addEvent(patch, 1, { key: 48, v: 100, offset: -12, hold: 1 })
+  const lfo = addMod(patch, 'lfo', 'Pulse', { clock: 2, rate: 1.43, phase: 33 })
+  const player = engine(rate)
   player.message({ type: 'program', patch })
   player.message({ type: 'loop', play: true })
 
-  const time = M.math.clockTime(patch.seq, hit)
+  const time = math.clockTime(patch.seq, hit)
   const silent = Math.round(rate * time)
   assert.equal(silent, 7200)
   const left = new Float32Array(silent)
@@ -24,13 +27,13 @@ test('the step display, a held LFO and the first rendered frame agree under swin
   player.render(new Float32Array(1), new Float32Array(1))
   const state = player.info()
   assert.equal(state.count, 1)
-  const phase = time / M.math.duration(patch, lfo)
-  assert.ok(Math.abs(state.x[lfo.id] - M.math.lfo(lfo, phase)) < 1e-10)
+  const phase = time / math.duration(patch, lfo)
+  assert.ok(Math.abs(state.x[lfo.id] - math.lfo(lfo, phase)) < 1e-10)
 })
 
 test('plot queries stay independent of a sounding instrument', () => {
-  const patch = M.library.get('bass').open().patch
-  const players = [M.engine(48000), M.engine(48000)]
+  const patch = library.get('bass').open().patch
+  const players = [engine(48000), engine(48000)]
   for (const player of players) {
     player.message({ type: 'program', patch })
     player.message({ type: 'on', id: 'held', key: 41, v: 97 })
@@ -45,17 +48,17 @@ test('plot queries stay independent of a sounding instrument', () => {
   assert.ok(expected.some((x) => x !== 0))
   const plots = new Set()
   for (const kind of ['osc', 'pulse', 'noise']) {
-    const m = M.create(kind, 'n1')
+    const m = create(kind, 'n1')
     const choices = kind === 'osc' ? 'shape' : kind === 'noise' ? 'color' : null
-    const count = choices ? M.defs[kind][choices].options.length : 1
+    const count = choices ? defs[kind][choices].options.length : 1
     for (let i = 0; i < count; i++) {
       if (choices) m[choices] = i
-      const wave = M.math.waveform(m, 48000)
+      const wave = math.waveform(m, 48000)
       assert.ok(wave.every(Number.isFinite))
       assert.ok(wave.some((x) => Math.abs(x) > 0.01))
       plots.add(wave.join(','))
     }
   }
-  assert.equal(plots.size, M.defs.osc.shape.options.length + M.defs.noise.color.options.length + 1)
+  assert.equal(plots.size, defs.osc.shape.options.length + defs.noise.color.options.length + 1)
   assert.deepEqual(render(players[1]), expected)
 })

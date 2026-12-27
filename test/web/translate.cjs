@@ -1,11 +1,15 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
-const { asVoice, asDrum } = M.translate
+const { library, engine: makePlayer } = require('./setup.cjs')
+const { addMod, route, replace, addPart } = require('../../src/editor/model/compose.js')
+const { media, validate } = require('../../src/editor/model/material.js')
+const { copy: clone } = require('../../src/editor/model/patch.js')
+const { translate } = require('../../src/editor/model/translate.js')
+const { asVoice, asDrum } = translate
 
 function* sounds(device) {
-  for (const entry of M.library.values()) {
+  for (const entry of library.values()) {
     if (entry.device !== device) continue
     const { patch, other } = entry.open()
     yield patch
@@ -16,7 +20,7 @@ function* sounds(device) {
 // Compare both channels including effect returns. Each note begins from
 // rest with the same velocity and seed, so random routes are reproducible.
 function play(p, key, velocity = 108, pad = '', alt = false, frames = 24000) {
-  const engine = M.engine(48000)
+  const engine = makePlayer(48000)
   engine.message({ type: 'program', patch: p, restart: true })
   engine.message({ type: 'on', id: 'hit', key, pad, alt, v: velocity })
   const out = [new Float32Array(frames), new Float32Array(frames)]
@@ -32,7 +36,7 @@ function compare(a, b, label) {
 }
 test('Each pad and stroke keeps its sound at velocity boundaries', () => {
   for (const p of sounds('Drum')) {
-    const before = M.copy(p)
+    const before = clone(p)
     for (const d of p.pads)
       for (const alt of [false, true]) {
         const { patch: q, limited } = asVoice(p, d.id, alt)
@@ -59,7 +63,7 @@ test('Each pad and stroke keeps its sound at velocity boundaries', () => {
 })
 
 test('A recording follows new keys, with its original speed at the pad’s sounding note', () => {
-  const p = M.library.get('hold').open().patch,
+  const p = library.get('hold').open().patch,
     d = p.pads[1]
   d.note = 44
   p.main.tune = 3
@@ -72,24 +76,24 @@ test('A recording follows new keys, with its original speed at the pad’s sound
   const a = play(q, 44)
   compare(a, play(p, d.key, 108, d.id, true), 'root')
   assert.notDeepEqual(a, play(q, 56))
-  assert.deepEqual(M.media.open(M.media.pack(q)).patch, q)
+  assert.deepEqual(media.open(media.pack(q)).patch, q)
 })
 
 test('Playing a pad on keys resolves local settings of parked variants without dropping their routes', () => {
-  const p = M.library.get('taps').open().patch,
+  const p = library.get('taps').open().patch,
     d = p.pads[0],
     b = p.parts[0],
     m = b.sources[0]
-  const mod = M.addMod(p, 'macro', 'Weight'),
-    l = M.route(p, mod, m, 'tune', 1)
+  const mod = addMod(p, 'macro', 'Weight'),
+    l = route(p, mod, m, 'tune', 1)
   p.local[d.id + 'B'][l.id + '.amount'] = 2
   p.local[d.id + 'B'][m.id + '.tune'] = 0.562
-  M.replace(p, m, 'osc')
-  const q = asVoice(M.validate(p), d.id, true).patch
+  replace(p, m, 'osc')
+  const q = asVoice(validate(p), d.id, true).patch
   assert.equal(q.mods[0].name, 'Weight')
   const copy = q.parts[0].sources[0]
-  M.replace(q, copy, 'bank')
-  M.validate(q)
+  replace(q, copy, 'bank')
+  validate(q)
   assert.equal(copy.tune, 0.562)
   assert.equal(q.links[0].amount, 2)
   assert.deepEqual(q.local, {})
@@ -98,7 +102,7 @@ test('Playing a pad on keys resolves local settings of parked variants without d
 
 test('Any Voice can become a single independent pad at the played key', () => {
   for (const p of sounds('Voice')) {
-    const original = M.copy(p)
+    const original = clone(p)
     const key = p.seq.events[0]?.key ?? 43
     const q = asDrum(p, key)
     assert.equal(q.pads.length, 1)
@@ -115,7 +119,7 @@ test('Any Voice can become a single independent pad at the played key', () => {
 })
 
 test('Converting a split leaves the other paths visible but turned off, preserves strip fields and prevents an empty copy', () => {
-  const p = M.library.get('crowded').open().patch
+  const p = library.get('crowded').open().patch
   p.parts[0].keyHigh = 40
   for (const b of p.parts.slice(1)) b.keyLow = 60
   const q = asDrum(p, 64)
@@ -130,9 +134,9 @@ test('Converting a split leaves the other paths visible but turned off, preserve
 })
 
 test('Copying a blended key to a pad keeps the balance of the two layers', () => {
-  const p = M.library.get('init').open().patch
+  const p = library.get('init').open().patch
   const lower = p.parts[0],
-    upper = M.addPart(p, 'osc', 'Upper')
+    upper = addPart(p, 'osc', 'Upper')
   lower.keyHigh = upper.keyLow = 45
   lower.keyFade = upper.keyFade = 1
   const kit = asDrum(p, 45)

@@ -1,16 +1,18 @@
 'use strict'
-const M = require('../setup.cjs')
+const { engine, math } = require('../setup.cjs')
+const { addPart } = require('../../../src/editor/model/compose.js')
+const { build } = require('../../../src/editor/model/create.js')
 // run the actual instrument at arbitrary host block sizes.
 function render(m, frequency, samples, block = 128, rate = 48000) {
-  const patch = M.build('Partial test')
-  const part = M.addPart(patch, 'bank', 'Bank', '', {}, { a: 0.1, d: 0.1, s: 100 })
+  const patch = build('Partial test')
+  const part = addPart(patch, 'bank', 'Bank', '', {}, { a: 0.1, d: 0.1, s: 100 })
   const source = part.sources[0]
   Object.assign(source, m, { id: source.id })
   patch.echo.on = 0
 
-  const player = M.engine(rate)
+  const player = engine(rate)
   player.message({ type: 'program', patch, restart: true })
-  player.message({ type: 'bend', value: 12 * Math.log2(frequency / M.math.hz(m.root)) })
+  player.message({ type: 'bend', value: 12 * Math.log2(frequency / math.hz(m.root)) })
   player.message({ type: 'on', id: 'key', key: m.root, v: 100 })
 
   const out = new Float32Array(samples)

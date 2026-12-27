@@ -1,28 +1,35 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { renderNote, library, math, engine } = require('./setup.cjs')
+const { bank } = require('../../src/editor/model/bank.js')
+const { branch } = require('../../src/editor/model/branch.js')
+const { addPart } = require('../../src/editor/model/compose.js')
+const { build, partials: patchPartials } = require('../../src/editor/model/create.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
 function partialPatch(partials) {
-  const p = M.build('Bank')
-  M.addPart(p, 'bank', 'Tone', '', { partials })
+  const p = build('Bank')
+  addPart(p, 'bank', 'Tone', '', { partials })
   return p
 }
 const { synth, error, render: probe } = require('./support/partials.cjs')
 const params = (p) => p.parts[0].sources[0]
 const render = (p, alt = false) =>
-  M.renderNote(p, { keys: [48], pad: p.pads[0]?.id, alt, frames: 16800 })
+  renderNote(p, { keys: [48], pad: p.pads[0]?.id, alt, frames: 16800 })
 
 test('Group is independent of the frame. Moving a member out recovers that partial’s pitch', () => {
-  const m = params(M.library.get('fortyTwo').open().patch),
+  const m = params(library.get('fortyTwo').open().patch),
     x = m.partials
   assert.equal(x.group.length, 42)
   assert.equal(x.group.filter(Boolean).length, 29)
-  const original = M.copy(x)
+  const original = copy(x)
   m.tune = 12
-  assert.equal(M.math.bankPitch(m, 16), 34)
+  assert.equal(math.bankPitch(m, 16), 34)
   x.group[16] = 0
-  assert.equal(M.math.bankPitch(m, 16), 17)
-  assert.equal(M.math.bankPitch(m, 17), 36)
+  assert.equal(math.bankPitch(m, 16), 17)
+  assert.equal(math.bankPitch(m, 17), 36)
   for (const key of [
     'None',
     'All',
@@ -34,8 +41,8 @@ test('Group is independent of the frame. Moving a member out recovers that parti
     'Below',
     'Multiples'
   ]) {
-    M.bank.mask(x, key, 16)
-    M.validate(partialPatch(x))
+    bank.mask(x, key, 16)
+    validate(partialPatch(x))
   }
   assert.deepEqual(
     x.group.flatMap((v, i) => (v ? [i + 1] : [])),
@@ -45,47 +52,47 @@ test('Group is independent of the frame. Moving a member out recovers that parti
 })
 
 test('Resizing pads all frames with silent, unselected partials and bounds saved data', () => {
-  const p = M.library.get('taps').open().patch,
+  const p = library.get('taps').open().patch,
     m = params(p),
     x = m.partials
   const before = render(p)
-  M.bank.resize(x, 128)
-  M.validate(p)
+  bank.resize(x, 128)
+  validate(p)
   assert.deepEqual(render(p), before)
   assert.ok(x.points.every((f) => f.levels.length === 128 && f.levels[100] === 0))
-  assert.throws(() => M.bank.resize(x, 129))
+  assert.throws(() => bank.resize(x, 129))
   for (const n of [1, 24, 32]) {
-    M.bank.resize(x, n)
-    M.validate(p)
+    bank.resize(x, n)
+    validate(p)
   }
   x.points[3].phases[1] = 0.505
-  assert.throws(() => M.validate(p))
+  assert.throws(() => validate(p))
   x.points[3].phases[1] = -0.125
-  M.validate(p)
+  validate(p)
   x.offsets.pop()
-  assert.throws(() => M.validate(p))
+  assert.throws(() => validate(p))
 })
 
 test('A neutral new frame interpolates complex coefficients even at the phase wrap', () => {
-  const x = M.bank.create(2)
+  const x = patchPartials(2)
   Object.assign(x.points[0], { phases: [0.49, 0.25], levels: [0.9, 0.6] })
-  M.bank.insert(x.points, 0)
+  bank.insert(x.points, 0)
   x.points[1].phases = [-0.49, -0.25]
-  M.bank.insert(x.points, 0)
+  bank.insert(x.points, 0)
   const mid = x.points[1]
   assert.ok(mid.levels[0] > 0.89 && Math.abs(mid.phases[0]) === 0.5)
   assert.ok(mid.levels[1] < 1e-8)
   assert.equal(mid.at, 0.5)
-  M.validate(partialPatch(x))
+  validate(partialPatch(x))
 })
 
 test('Block boundaries do not smear an attack. Adding a frame stays neutral before it is edited', () => {
-  for (const b of M.library.get('taps').open().patch.parts) {
+  for (const b of library.get('taps').open().patch.parts) {
     const m = b.sources[0]
-    const base = M.math.hz(m.root)
+    const base = math.hz(m.root)
     const a = synth(m, base, 4100)
     assert.ok(error(a, synth(m, base, 4100, 51)) < 1e-6)
-    M.bank.insert(m.partials.points, 3)
+    bank.insert(m.partials.points, 3)
     assert.ok(error(a, synth(m, base, 4100)) < 1e-6)
     m.partials.points[4].levels[4] = 0.93
     assert.ok(error(a, synth(m, base, 4100)) > 0.01)
@@ -93,8 +100,8 @@ test('Block boundaries do not smear an attack. Adding a frame stays neutral befo
 })
 
 test('Frame time and oscillator pitch are independent, with optional duration tracking', () => {
-  const m = params(M.library.get('taps').open().patch),
-    ref = M.math.hz(m.root)
+  const m = params(library.get('taps').open().patch),
+    ref = math.hz(m.root)
   const run = (freq) => probe(m, freq, 512).position
   const a = run(ref)
   assert.ok(a > 0.2 && a < 0.4)
@@ -115,30 +122,27 @@ test('Frame time and oscillator pitch are independent, with optional duration tr
 })
 
 test('Group split sums to the original with active modulation and separate stroke drawings', () => {
-  for (const patch of [
-    M.library.get('taps').open().patch,
-    M.library.get('fortyTwo').open().patch
-  ]) {
-    const s = new M.Session(patch),
+  for (const patch of [library.get('taps').open().patch, library.get('fortyTwo').open().patch]) {
+    const s = new Session(patch),
       m = params(s.p),
       b = s.group[0]
     if (s.kit) {
       s.select(s.pad, 'B')
       s.reshape(m, (x) => {
-        M.bank.mask(x, 'Even', 2)
+        bank.mask(x, 'Even', 2)
         x.points[1].levels[7] = 0.7
       })
       s.update(m, 'tune', 2.54)
       s.select(s.pad)
     }
-    const original = M.copy(s.p)
+    const original = copy(s.p)
     const a = render(s.p),
       r = render(s.p, true)
-    const group = s.edit('Split', (p) => M.bank.extract(p, b, m))
-    assert.ok(error(a, render(M.validate(s.p))) < 2e-6)
+    const group = s.edit('Split', (p) => bank.extract(p, b, m))
+    assert.ok(error(a, render(validate(s.p))) < 2e-6)
     assert.ok(error(r, render(s.p, true)) < 2e-6)
-    const other = s.edit('Separate', (p) => M.branch.separate(p, b, group))
-    assert.ok(error(a, render(M.validate(s.p))) < 2e-6)
+    const other = s.edit('Separate', (p) => branch.separate(p, b, group))
+    assert.ok(error(a, render(validate(s.p))) < 2e-6)
     other.amp.wait = 32
     assert.ok(error(a, render(s.p)) > 0.05)
     s.undo()
@@ -146,17 +150,17 @@ test('Group split sums to the original with active modulation and separate strok
     assert.deepEqual(s.p, original)
     s.undo(true)
     s.undo(true)
-    M.validate(s.p)
+    validate(s.p)
   }
 })
 
 test('Splitting during a held note transfers phase and elapsed time, including detuned partials', () => {
-  for (const p of [M.library.get('fortyTwo').open().patch, M.library.get('taps').open().patch]) {
+  for (const p of [library.get('fortyTwo').open().patch, library.get('taps').open().patch]) {
     const m = params(p)
     m.tune = 2.319
     if (p.pads.length) m.time = 280
-    const a = M.engine(48000),
-      b = M.engine(48000)
+    const a = engine(48000),
+      b = engine(48000)
     const play = (e) => {
       const samples = new Float32Array(1280)
       for (let i = 0; i < samples.length; i += 128)
@@ -164,37 +168,37 @@ test('Splitting during a held note transfers phase and elapsed time, including d
       return samples
     }
     for (const e of [a, b]) {
-      e.message({ type: 'program', patch: M.copy(p), restart: true })
+      e.message({ type: 'program', patch: copy(p), restart: true })
       e.message({ type: 'on', key: 48, pad: p.pads[0]?.id, alt: true, v: 115, id: 'strike' })
       play(e)
     }
     const phases = {}
-    M.bank.extract(p, p.parts[0], m, phases)
-    b.message({ type: 'program', patch: M.copy(p), phases })
+    bank.extract(p, p.parts[0], m, phases)
+    b.message({ type: 'program', patch: copy(p), phases })
     assert.ok(error(play(a), play(b)) < 2e-6)
   }
 })
 
 test('A point at a chosen time preserves both the full bank and its individual curves', () => {
-  const p = M.library.get('glaze').open().patch
+  const p = library.get('glaze').open().patch
   const m = p.parts[1].sources[0]
   const { points, group } = m.partials
-  const baseline = M.copy(points)
-  const original = synth(m, M.math.hz(m.root), 16441)
+  const baseline = copy(points)
+  const original = synth(m, math.hz(m.root), 16441)
   const before = new Float64Array(2 * group.length)
   const full = new Float64Array(before.length)
   const after = new Float64Array(2)
   const at = 0.689
   const index = points.findLastIndex((point) => point.at < at)
-  M.bank.insert(points, index, at)
-  M.validate(p)
+  bank.insert(points, index, at)
+  validate(p)
   assert.equal(points[index + 1].at, at)
   for (let pos = 0; pos <= 512; pos++) {
     const t = pos / 512
-    M.math.spectrum(baseline, t, before)
-    M.math.spectrum(points, t, full)
+    math.spectrum(baseline, t, before)
+    math.spectrum(points, t, full)
     for (let i = 0; i < group.length; i++) {
-      M.math.spectrum(points, t, after, i)
+      math.spectrum(points, t, after, i)
       assert.equal(after[0], full[i * 2])
       assert.equal(after[1], full[i * 2 + 1])
       // the inserted point goes through the oscillator’s sine table again.
@@ -202,12 +206,12 @@ test('A point at a chosen time preserves both the full bank and its individual c
       assert.ok(Math.abs(after[1] - before[i * 2 + 1]) < 1e-6)
     }
   }
-  assert.ok(error(original, synth(m, M.math.hz(m.root), 16441)) < 1e-6)
+  assert.ok(error(original, synth(m, math.hz(m.root), 16441)) < 1e-6)
 })
 
 test('new bank views start on the strongest drawn partial across frames', () => {
   const shape = (...levels) => ({ points: levels.map((levels) => ({ levels })) })
-  assert.equal(M.bank.strongest(shape([0, 0, 0])), 0)
-  assert.equal(M.bank.strongest(shape([0, 0.07, 0.5], [0.1, 0.8, 0.3])), 1)
-  assert.equal(M.bank.strongest(shape([0.01, 0.07, 0.85], [0.85, 0.1, 0])), 0)
+  assert.equal(bank.strongest(shape([0, 0, 0])), 0)
+  assert.equal(bank.strongest(shape([0, 0.07, 0.5], [0.1, 0.8, 0.3])), 1)
+  assert.equal(bank.strongest(shape([0.01, 0.07, 0.85], [0.85, 0.1, 0])), 0)
 })

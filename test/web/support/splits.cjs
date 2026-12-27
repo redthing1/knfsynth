@@ -1,18 +1,20 @@
 'use strict'
-const M = require('../setup.cjs')
+const { renderNote, library } = require('../setup.cjs')
+const { copy } = require('../../../src/editor/model/patch.js')
+const { Session } = require('../../../src/editor/model/session.js')
 const rms = (xs) => Math.sqrt(xs.reduce((s, v) => s + v * v, 0) / xs.length)
 const diff = (a, b) => rms(a.map((v, i) => v - b[i]))
 function sound(p, name, velocity, only = '') {
   const d = p.pads.find((pad) => pad.name === name)
   if (only) {
-    p = M.copy(p)
+    p = copy(p)
     for (const b of p.parts) if (b.name !== only) b.on = 0
   }
-  return M.renderNote(p, { rate: 44100, frames: 22050, keys: [d.key], velocity, pad: d.id })
+  return renderNote(p, { rate: 44100, frames: 22050, keys: [d.key], velocity, pad: d.id })
 }
 function compare() {
-  const base = M.library.get('hold').open().patch,
-    s = new M.Session(base),
+  const base = library.get('hold').open().patch,
+    s = new Session(base),
     edge = s.group[2]
   s.update(edge, 'velLow', 95)
   const rows = []

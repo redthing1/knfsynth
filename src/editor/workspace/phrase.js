@@ -1,85 +1,88 @@
-;(function (M, U) {
-  'use strict'
-  const { div, span, midi, svg } = U
+import { div, span } from '../fabric/elements.js'
+import { svg } from '../modules/graph.js'
+import { midi } from './base.js'
+import { sounds } from './sounds.js'
+import { math } from '../../host/wasm/module.js'
+import { defs } from '../../knf/patch/catalog.js'
 
-  // draw from the same swung onsets the player uses. the workspace moves
-  // the highlight with the rest of the pattern's step indicators.
-  function score(seq, hits, pitched) {
-    const height = pitched ? 88 : 18
-    const step = M.math.stepTime(seq.bpm)
-    const graph = svg('svg', {
-      viewBox: '0 0 ' + seq.steps * 12 + ' ' + height,
-      preserveAspectRatio: 'none',
-      class: 'try-score',
-      'aria-hidden': true
-    })
-    for (let i = 0; i < seq.steps; i++) {
-      graph.append(
-        svg('rect', {
-          x: i * 12,
-          y: 0,
-          width: 12,
-          height,
-          'data-step': i,
-          class: i % 4 === 0 ? 'beat' : 'sub'
-        })
-      )
-    }
-
-    const keys = hits.map((e) => e.key)
-    const low = Math.min(...keys),
-      high = Math.max(...keys)
-    for (const hit of hits) {
-      const x = (12 * M.math.clockTime(seq, hit)) / step
-      const level = hit.v / 127
-      const h = pitched ? 4 : 3 + Math.round(level * 12)
-      const y = pitched
-        ? height / 2 -
-          h / 2 +
-          (((low + high) / 2 - hit.key) * (height - 16)) / Math.max(12, high - low)
-        : height - h - 1
-      const bar = svg('rect', {
-        x,
-        y,
-        width: pitched ? Math.max(2, hit.hold * 12 - 1) : 8,
-        height: h,
-        opacity: 0.42 + 0.58 * level,
-        class: hit.alt ? 'alternate' : 'normal'
+// draw from the same swung onsets the player uses. the workspace moves
+// the highlight with the rest of the pattern's step indicators.
+function score(seq, hits, pitched) {
+  const height = pitched ? 88 : 18
+  const step = math.stepTime(seq.bpm)
+  const graph = svg('svg', {
+    viewBox: '0 0 ' + seq.steps * 12 + ' ' + height,
+    preserveAspectRatio: 'none',
+    class: 'try-score',
+    'aria-hidden': true
+  })
+  for (let i = 0; i < seq.steps; i++) {
+    graph.append(
+      svg('rect', {
+        x: i * 12,
+        y: 0,
+        width: 12,
+        height,
+        'data-step': i,
+        class: i % 4 === 0 ? 'beat' : 'sub'
       })
-      graph.append(bar)
-    }
-    if (!pitched) return graph
-    return div(
-      'try-roll',
-      div('try-scale', span('', midi(high)), high !== low && span('', midi(low))),
-      graph
     )
   }
 
-  function layers(patch) {
-    const play = score(patch.seq, patch.seq.events, true)
-    const parts = patch.parts.map((b) => {
-      const rule = patch.mods.find((m) => m.id === b.rule)
-      const range = b.keyLow > M.defs.part.keyLow.min || b.keyHigh < M.defs.part.keyHigh.max
-      const detail = [rule?.name, range && midi(b.keyLow) + '–' + midi(b.keyHigh)].filter(Boolean)
-      const path = U.sounds.path(b)
-      const line = div(
-        'try-layer',
-        span('borrow-name', b.name),
-        span('try-path', path),
-        span('borrow-detail', detail.join(' · '))
-      )
-      line.title = [b.name, path, ...detail].join(' · ')
-      return line
+  const keys = hits.map((e) => e.key)
+  const low = Math.min(...keys),
+    high = Math.max(...keys)
+  for (const hit of hits) {
+    const x = (12 * math.clockTime(seq, hit)) / step
+    const level = hit.v / 127
+    const h = pitched ? 4 : 3 + Math.round(level * 12)
+    const y = pitched
+      ? height / 2 -
+        h / 2 +
+        (((low + high) / 2 - hit.key) * (height - 16)) / Math.max(12, high - low)
+      : height - h - 1
+    const bar = svg('rect', {
+      x,
+      y,
+      width: pitched ? Math.max(2, hit.hold * 12 - 1) : 8,
+      height: h,
+      opacity: 0.42 + 0.58 * level,
+      class: hit.alt ? 'alternate' : 'normal'
     })
-    return [play, ...parts]
+    graph.append(bar)
   }
+  if (!pitched) return graph
+  return div(
+    'try-roll',
+    div('try-scale', span('', midi(high)), high !== low && span('', midi(low))),
+    graph
+  )
+}
 
-  function strikes(seq, source) {
-    const hits = seq.events.filter((e) =>
-      source.kind === 'pad' ? e.pad === source.id : e.holds[source.id] != null
+function layers(patch) {
+  const play = score(patch.seq, patch.seq.events, true)
+  const parts = patch.parts.map((b) => {
+    const rule = patch.mods.find((m) => m.id === b.rule)
+    const range = b.keyLow > defs.part.keyLow.min || b.keyHigh < defs.part.keyHigh.max
+    const detail = [rule?.name, range && midi(b.keyLow) + '–' + midi(b.keyHigh)].filter(Boolean)
+    const path = sounds.path(b)
+    const line = div(
+      'try-layer',
+      span('borrow-name', b.name),
+      span('try-path', path),
+      span('borrow-detail', detail.join(' · '))
     )
-    return score(seq, hits, false)
-  }
-  U.phrase = { layers, strikes }
-})(KNF.Instruments, KNF.Instruments.UI)
+    line.title = [b.name, path, ...detail].join(' · ')
+    return line
+  })
+  return [play, ...parts]
+}
+
+function strikes(seq, source) {
+  const hits = seq.events.filter((e) =>
+    source.kind === 'pad' ? e.pad === source.id : e.holds[source.id] != null
+  )
+  return score(seq, hits, false)
+}
+
+export const phrase = { layers, strikes }

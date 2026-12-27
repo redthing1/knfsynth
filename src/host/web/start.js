@@ -1,5 +1,12 @@
-;(function (M) {
-  'use strict'
+import { start as open } from '../../editor/workspace/app.js'
+import { stop } from '../../editor/panels/play.js'
+import { installLibrary } from '../../editor/model/library.js'
+import { fileAccess } from '../files.js'
+import { midiInput } from './midi.js'
+import { host } from './audio.js'
+
+export function start(bank, processor) {
+  installLibrary(bank)
   const locationState = {
     replace(key, layout, side) {
       const suffix = side === undefined ? '' : side ? '/b' : '/a'
@@ -19,12 +26,12 @@
     }
   }
 
-  M.UI.start({
-    audio: M.host,
-    leave: M.UI.stop,
-    files: M.fileAccess(),
-    midi: navigator.requestMIDIAccess ? M.midiInput : null,
+  open({
+    audio: (callbacks) => host(callbacks, processor),
+    leave: stop,
+    files: fileAccess(),
+    midi: navigator.requestMIDIAccess ? midiInput : null,
     navigation: locationState
   })
   document.body.dataset.ready = 'yes'
-})(KNF.Instruments)
+}

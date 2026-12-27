@@ -1,17 +1,31 @@
 'use strict'
 const { readFileSync } = require('node:fs')
 const { resolve } = require('node:path')
+const { runInNewContext } = require('node:vm')
+const wasm = require('../../src/host/wasm/module.js')
+const { runtime } = require('../../src/host/wasm/runtime.js')
+const { encodeTo } = require('../../src/host/wasm/messages.js')
+const { nodeIds } = require('../../src/knf/patch/catalog.js')
+const factory = require('../../src/editor/model/library.js')
 
-// load the same headless scripts, in the same order, as the offline page.
-const web = resolve(__dirname, '../../web')
-const page = readFileSync(resolve(web, 'index.html'), 'utf8')
-for (const [, src] of page.matchAll(/<script (?:data-browser )?data-runtime src="([^"]+)"/g))
-  require(resolve(web, src))
+const web = resolve(__dirname, '../../web/generated')
+runInNewContext(readFileSync(resolve(web, 'engine.js'), 'utf8'), { KNF: { engine: wasm.engine } })
+factory.installLibrary(require('../../tools/library.cjs').pack())
 
-module.exports = global.KNF.Instruments
-module.exports.engine = (rate, announce) => {
-  const M = module.exports
-  const player = M.runtime(M.wasmModule(), rate, M.nodeIds, announce)
-  return { ...player, message: M.encodeTo(player.message) }
+function engine(rate, announce) {
+  const player = runtime(wasm.wasmModule(), rate, nodeIds, announce)
+  return { ...player, message: encodeTo(player.message) }
 }
-module.exports.renderNote = require('./support/render.cjs')
+
+const { math, documents, wasmModule } = wasm
+const { library, defaultPresets, defaultRecording } = factory
+module.exports = {
+  engine,
+  library,
+  defaultPresets,
+  defaultRecording,
+  math,
+  documents,
+  wasmModule,
+  renderNote: require('./support/render.cjs')
+}

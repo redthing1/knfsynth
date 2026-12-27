@@ -1,273 +1,292 @@
-;(function (M, U) {
-  'use strict'
-  const { get, param, refresh, $, $$, say, historyButtons, showParam } = U
-  const views = M.recall.layouts
-  U.playing = false
-  U.layout = views[0]
-  let previousStep = -1,
-    ticking = false,
-    lastHit
+import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
+import { clamp, spec, targetTypes } from '../model/patch.js'
+import { repeat } from '../model/repeat.js'
+import { lower, dragSource, peek } from '../panels/modulation.js'
+import { showPattern } from '../panels/pattern.js'
+import {
+  renderPlay,
+  firing,
+  pressure,
+  stop,
+  setLoop,
+  shiftOct,
+  keys,
+  pads,
+  keyboardHit,
+  raiseFinger,
+  clearKeys,
+  input
+} from '../panels/play.js'
+import { keep } from '../panels/strip.js'
+import { listen as viewListen, open, highlight, setSolo } from './actions.js'
+import { endAudition } from './audition.js'
+import { get, param, refresh, $, $$, say, animate } from './base.js'
+import { editor } from './context.js'
+import { createDocuments } from './documents.js'
+import { save } from './files.js'
+import { help } from './help.js'
+import { reveal, swapEditor, workspace, sidebar, toggleMap, setView } from './layout.js'
+import { recall } from './recall.js'
+import { resizeSurface } from './resize.js'
+import { historyButtons, showParam, renderTop } from './toolbar.js'
 
-  function notify(type, object) {
-    if (!U.s) return
-    const s = U.s
-    if (type === 'history' || type === 'structure' || type === 'settle') U.audio.commit?.()
-    if (type === 'history') {
+const views = recall.layouts
+
+let previousStep = -1,
+  ticking = false,
+  lastHit
+
+function notify(type, object) {
+  if (!editor.session) return
+  const s = editor.session
+  if (type === 'history' || type === 'structure' || type === 'settle') editor.audio.commit?.()
+  if (type === 'history') {
+    historyButtons()
+    if (object.tuned) showPattern()
+    return
+  }
+  if (type === 'structure') {
+    if (object.pattern) {
       historyButtons()
-      if (object.tuned) U.showPattern()
+      showPattern()
+      editor.audio.program(s.p, s.solo, object)
       return
     }
-    if (type === 'structure') {
-      if (object.pattern) {
-        historyButtons()
-        U.showPattern()
-        U.audio.program(s.p, s.solo, object)
-        return
+    if (object.replace) editor.documents.reframe(object.replace)
+    if (
+      s.monitor &&
+      (!get(s.monitor) ||
+        (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
+        (s.band === 'group' && get(s.monitor).kind !== 'bank'))
+    )
+      viewListen('')
+    // settle pins and module selections before the host takes its snapshot.
+    if (!object.swapped || !swapEditor(object.swapped)) draw()
+    if (object.swapped) open(object.swapped)
+    editor.documents.navigate()
+    editor.audio.program(s.p, s.solo, object)
+    if (object.rewind && editor.playing) editor.audio.loop(true)
+    return
+  }
+  if (type === 'shape') {
+    editor.audio.value(object.node, object.key, object.value, object.scope)
+    refresh()
+    return
+  }
+  const ctl = object
+  const m = ctl.node,
+    k = ctl.key,
+    scope = s.scopeFor(m)
+  editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
+  showParam(ctl)
+  if (k === 'clock' && (m.kind === 'bank' || m.kind === 'field')) workspace()
+  refresh()
+}
+
+function draw() {
+  const s = editor.session,
+    v = editor.view
+  if (s.kit && s.group.length === 0) {
+    s.select(s.p.pads[0].id)
+  }
+  if (s.kit && v.aux === 'Keys') v.aux = 'Kit'
+  if (!s.kit && v.aux === 'Kit') v.aux = 'Keys'
+  editor.audio.focus(s.pad)
+  $('#instrument').dataset.instrument = s.p.device
+  renderTop()
+  sidebar()
+  workspace()
+  lower()
+  renderPlay()
+  refresh()
+}
+
+function update(info) {
+  if (info.type === 'interrupted')
+    return interruptTakes(editor.session, say, 'fewer simultaneous notes may help')
+  if (info.type === 'generated' || info.type === 'ended') {
+    const { takes, passes } = editor.session.state
+    const error = takes.get(info.rule)?.hear(info, get(info.pad))
+    if (error) say(error)
+    if (info.type === 'generated') repeat.hear(passes, get(info.rule), info)
+    editor.sleeping = false
+    return
+  }
+  if (info.type === 'strike') {
+    if (info.rule) {
+      repeat.hear(editor.session.state.passes, get(info.rule), info)
+      editor.sleeping = false
+    }
+    firing(info)
+    return
+  }
+  lastHit = info
+  if (ticking) return
+  ticking = true
+  requestAnimationFrame(() => {
+    ticking = false
+    const m = lastHit
+    const level = $('#meter')
+    if (level) {
+      level.style.width = clamp(1 + (20 * Math.log10(m.peak || 0.00001)) / 54) * 100 + '%'
+      level.classList.toggle('over', m.peak > 0.72)
+    }
+    if (m.step !== previousStep || !m.playing) {
+      if (previousStep !== m.step) {
+        for (const n of $$('.playing')) n.classList.remove('playing')
+        for (const n of $$('[data-step="' + m.step + '"]')) n.classList.add('playing')
       }
-      if (object.replace) U.documents.reframe(object.replace)
-      if (
-        s.monitor &&
-        (!get(s.monitor) ||
-          (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
-          (s.band === 'group' && get(s.monitor).kind !== 'bank'))
+      previousStep = m.step
+    }
+    if (m.preview) return
+    const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
+    if (idle && editor.sleeping) return
+    editor.sleeping = idle
+    animate(m)
+  })
+}
+
+function listen() {
+  resizeSurface()
+  $('#editors').addEventListener(
+    'scroll',
+    (e) => {
+      editor.view.scroll[e.currentTarget.dataset.layout] = e.currentTarget.scrollTop
+    },
+    { passive: true }
+  )
+  $('#instrument').addEventListener('pointerover', (e) => {
+    const dest = e.target.closest('[data-target]')
+    if (dest) {
+      const [to, key] = dest.dataset.target.split('.')
+      editor.hover = { to, key }
+    }
+    const field = e.target.closest('[data-control]')
+    if (!field || editor.session.pending || $('[data-active]')) return
+    const [id, k] = field.dataset.control.split('.'),
+      m = get(id)
+    if (m && spec(editor.session.p, m, k)) showParam(param(m, k))
+  })
+  $('#instrument').addEventListener('pointerdown', dragSource)
+  $('#editors').addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.target.closest('[data-solo],[data-tap],[data-keep]')) return
+      const id = e.target.closest('[data-module]')?.dataset.module
+      if (id && targetTypes.has(get(id)?.kind)) highlight(id)
+    },
+    true
+  )
+  $('#instrument').addEventListener('pointerdown', (e) => {
+    if ($('#work.show-map') && !e.target.closest('#map,#show-map,dialog')) toggleMap(false)
+  })
+  $('#instrument').addEventListener(
+    'wheel',
+    (e) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX))
+        return
+      const lane = e.target.closest(
+        '.source-palette,.desk-chain,.trigger-bank,.strip-rail,.motions,.kit-mixer,.repeat-targets,.repeat-scroll'
       )
-        U.listen('')
-      // settle pins and module selections before the host takes its snapshot.
-      if (!object.swapped || !U.swapEditor(object.swapped)) draw()
-      if (object.swapped) U.open(object.swapped)
-      U.navigate()
-      U.audio.program(s.p, s.solo, object)
-      if (object.rewind && U.playing) U.audio.loop(true)
+      if (!lane || lane.scrollWidth <= lane.clientWidth) return
+      lane.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 18 : 1)
+      e.preventDefault()
+    },
+    { passive: false }
+  )
+  pressure.onValue((m) => editor.audio.pressure(m.value / 127))
+  window.addEventListener('keydown', (e) => {
+    if ($('dialog[open]') || e.defaultPrevented || e.target.closest('input,textarea')) return
+    const k = e.key.toLowerCase()
+    if (e.ctrlKey || e.metaKey) {
+      if (k === 'z' && !editor.session.pending) {
+        e.preventDefault()
+        editor.session.undo(e.shiftKey)
+      }
+      if (k === 's') {
+        e.preventDefault()
+        save(e.shiftKey)
+      }
       return
     }
-    if (type === 'shape') {
-      U.audio.value(object.node, object.key, object.value, object.scope)
-      refresh()
+    if (e.altKey || e.repeat) return
+    if ($('[data-active]') && ['v', '?', 'z', 'x', '1', '2', '3', '4', 'q'].includes(k)) return
+    if (k === 'q' && !editor.session.pending) {
+      e.preventDefault()
+      keep(
+        ($('[data-control]:hover') || document.activeElement?.closest('[data-control]'))?.dataset
+          .control
+      )
       return
     }
-    const ctl = object
-    const m = ctl.node,
-      k = ctl.key,
-      scope = s.scopeFor(m)
-    U.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
-    showParam(ctl)
-    if (k === 'clock' && (m.kind === 'bank' || m.kind === 'field')) U.workspace()
-    refresh()
-  }
-  function draw() {
-    const s = U.s,
-      v = U.v
-    if (s.kit && s.group.length === 0) {
-      s.select(s.p.pads[0].id)
+    if (k === 'v') {
+      e.preventDefault()
+      peek(true)
+      return
     }
-    if (s.kit && v.aux === 'Keys') v.aux = 'Kit'
-    if (!s.kit && v.aux === 'Kit') v.aux = 'Keys'
-    U.audio.focus(s.pad)
-    $('#instrument').dataset.instrument = s.p.device
-    U.renderTop()
-    U.sidebar()
-    U.workspace()
-    U.lower()
-    U.renderPlay()
-    refresh()
-  }
-  function interruptTakes(reason) {
-    U.s.state.passes.clear()
-    for (const take of U.s.state.takes.values()) {
-      if (take.recording) U.say('MIDI capture interrupted · ' + reason)
-      take.cancel()
+    if (k === 'escape') {
+      if (!$('[data-active]')) {
+        viewListen('')
+        stop()
+      }
+      return
     }
-  }
+    if (k === ' ') {
+      e.preventDefault()
+      setLoop(!editor.playing)
+      return
+    }
+    if (k === '?') {
+      e.preventDefault()
+      help()
+      return
+    }
+    if (k === 'z' || k === 'x') {
+      shiftOct(k === 'z' ? -1 : 1)
+      return
+    }
+    if (views[+k - 1]) {
+      setView(views[+k - 1])
+      return
+    }
+    if (keys.includes(k) || pads.includes(k)) {
+      e.preventDefault()
+      keyboardHit(k, true, e.shiftKey)
+    }
+  })
+  window.addEventListener('keyup', (e) => {
+    if (e.key.toLowerCase() === 'v') peek(false)
+    keyboardHit(e.key.toLowerCase(), false)
+  })
+  const raise = (e) => raiseFinger(e.pointerId)
+  window.addEventListener('pointerup', raise, true)
+  window.addEventListener('pointercancel', raise, true)
+  window.addEventListener('blur', () => {
+    peek(false)
+    editor.audio.release()
+    clearKeys()
+  })
+  window.addEventListener('pagehide', () => editor.host.leave?.())
+}
 
-  function update(info) {
-    if (info.type === 'interrupted') return interruptTakes('fewer simultaneous notes may help')
-    if (info.type === 'generated' || info.type === 'ended') {
-      const { takes, passes } = U.s.state
-      const error = takes.get(info.rule)?.hear(info, get(info.pad))
-      if (error) U.say(error)
-      if (info.type === 'generated') M.repeat.hear(passes, get(info.rule), info)
-      U.sleeping = false
-      return
-    }
-    if (info.type === 'strike') {
-      if (info.rule) {
-        M.repeat.hear(U.s.state.passes, get(info.rule), info)
-        U.sleeping = false
-      }
-      U.firing(info)
-      return
-    }
-    lastHit = info
-    if (ticking) return
-    ticking = true
-    requestAnimationFrame(() => {
-      ticking = false
-      const m = lastHit
-      const level = $('#meter')
-      if (level) {
-        level.style.width = M.clamp(1 + (20 * Math.log10(m.peak || 0.00001)) / 54) * 100 + '%'
-        level.classList.toggle('over', m.peak > 0.72)
-      }
-      if (m.step !== previousStep || !m.playing) {
-        if (previousStep !== m.step) {
-          for (const n of $$('.playing')) n.classList.remove('playing')
-          for (const n of $$('[data-step="' + m.step + '"]')) n.classList.add('playing')
-        }
-        previousStep = m.step
-      }
-      if (m.preview) return
-      const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
-      if (idle && U.sleeping) return
-      U.sleeping = idle
-      U.animate(m)
-    })
-  }
-  function listen() {
-    U.resizeSurface()
-    $('#editors').addEventListener(
-      'scroll',
-      (e) => {
-        U.v.scroll[e.currentTarget.dataset.layout] = e.currentTarget.scrollTop
-      },
-      { passive: true }
-    )
-    $('#instrument').addEventListener('pointerover', (e) => {
-      const dest = e.target.closest('[data-target]')
-      if (dest) {
-        const [to, key] = dest.dataset.target.split('.')
-        U.hover = { to, key }
-      }
-      const field = e.target.closest('[data-control]')
-      if (!field || U.s.pending || $('[data-active]')) return
-      const [id, k] = field.dataset.control.split('.'),
-        m = get(id)
-      if (m && M.spec(U.s.p, m, k)) showParam(param(m, k))
-    })
-    $('#instrument').addEventListener('pointerdown', U.dragSource)
-    $('#editors').addEventListener(
-      'pointerdown',
-      (e) => {
-        if (e.target.closest('[data-solo],[data-tap],[data-keep]')) return
-        const id = e.target.closest('[data-module]')?.dataset.module
-        if (id && M.targetTypes.has(get(id)?.kind)) U.highlight(id)
-      },
-      true
-    )
-    $('#instrument').addEventListener('pointerdown', (e) => {
-      if ($('#work.show-map') && !e.target.closest('#map,#show-map,dialog')) U.toggleMap(false)
-    })
-    $('#instrument').addEventListener(
-      'wheel',
-      (e) => {
-        if (
-          e.defaultPrevented ||
-          e.ctrlKey ||
-          e.metaKey ||
-          Math.abs(e.deltaY) <= Math.abs(e.deltaX)
-        )
-          return
-        const lane = e.target.closest(
-          '.source-palette,.desk-chain,.trigger-bank,.strip-rail,.motions,.kit-mixer,.repeat-targets,.repeat-scroll'
-        )
-        if (!lane || lane.scrollWidth <= lane.clientWidth) return
-        lane.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 18 : 1)
-        e.preventDefault()
-      },
-      { passive: false }
-    )
-    U.pressure.watch((m) => U.audio.pressure(m.value / 127))
-    window.addEventListener('keydown', (e) => {
-      if ($('dialog[open]') || e.defaultPrevented || e.target.closest('input,textarea')) return
-      const k = e.key.toLowerCase()
-      if (e.ctrlKey || e.metaKey) {
-        if (k === 'z' && !U.s.pending) {
-          e.preventDefault()
-          U.s.undo(e.shiftKey)
-        }
-        if (k === 's') {
-          e.preventDefault()
-          U.documents.save(e.shiftKey)
-        }
-        return
-      }
-      if (e.altKey || e.repeat) return
-      if ($('[data-active]') && ['v', '?', 'z', 'x', '1', '2', '3', '4', 'q'].includes(k)) return
-      if (k === 'q' && !U.s.pending) {
-        e.preventDefault()
-        U.keep(
-          ($('[data-control]:hover') || document.activeElement?.closest('[data-control]'))?.dataset
-            .control
-        )
-        return
-      }
-      if (k === 'v') {
-        e.preventDefault()
-        U.peek(true)
-        return
-      }
-      if (k === 'escape') {
-        if (!$('[data-active]')) {
-          U.listen('')
-          U.stop()
-        }
-        return
-      }
-      if (k === ' ') {
-        e.preventDefault()
-        U.setLoop(!U.playing)
-        return
-      }
-      if (k === '?') {
-        e.preventDefault()
-        U.help()
-        return
-      }
-      if (k === 'z' || k === 'x') {
-        U.shiftOct(k === 'z' ? -1 : 1)
-        return
-      }
-      if (views[+k - 1]) {
-        U.setView(views[+k - 1])
-        return
-      }
-      if (U.keys.includes(k) || U.pads.includes(k)) {
-        e.preventDefault()
-        U.keyboardHit(k, true, e.shiftKey)
-      }
-    })
-    window.addEventListener('keyup', (e) => {
-      if (e.key.toLowerCase() === 'v') U.peek(false)
-      U.keyboardHit(e.key.toLowerCase(), false)
-    })
-    const raise = (e) => U.raiseFinger(e.pointerId)
-    window.addEventListener('pointerup', raise, true)
-    window.addEventListener('pointercancel', raise, true)
-    window.addEventListener('blur', () => {
-      U.peek(false)
-      U.audio.release()
-      U.clearKeys()
-    })
-    window.addEventListener('pagehide', () => U.host.leave?.())
-  }
+function dismissPreview() {
+  resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure })
+}
+function leaveSound() {
+  endAudition()
+  for (const dialog of $$('dialog[open]')) dialog.close()
+  peek(false)
+  viewListen('')
+  clearKeys()
+}
 
-  // the host has lifted virtual keys. leave the open sound and its history in place.
-  function dismissPreview() {
-    interruptTakes('editor was hidden')
-    U.endAudition()
-    U.peek(false)
-    U.clearKeys()
-    U.setLoop(false)
-    U.setSolo('')
-    U.pressure.set(0, true)
-    U.audio.bend(0)
-  }
+export const start = (host) => {
+  editor.documents = createDocuments(editor, { change: notify, leave: leaveSound, draw, reveal })
+  editor.host = host
+  editor.audio = host.audio({ update, error: say })
+  editor.midiInput = host.midi?.(input)
+  listen()
+  host.navigation.subscribe(editor.documents.go)
+}
 
-  Object.assign(U, { notify, draw, dismissPreview })
-  U.start = (host) => {
-    U.host = host
-    U.audio = host.audio({ update, error: say })
-    U.midiInput = host.midi?.(U.input)
-    listen()
-    host.navigation.subscribe(U.documents.go)
-  }
-})(KNF.Instruments, KNF.Instruments.UI)
+export { notify, draw, dismissPreview }

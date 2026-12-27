@@ -1,85 +1,92 @@
+import { addEvent, clean, addPad } from './compose.js'
+import { validate } from './material.js'
+import { copy, clamp, incoming } from './patch.js'
+import { flattenStroke } from './transfer.js'
+import { math } from '../../host/wasm/module.js'
+import { limits, defs } from '../../knf/patch/catalog.js'
+
 // Change the playing surface by making ordinary, independent patches. No
 // special playback mode or link back to the former instrument is required.
-;(function (M) {
-  'use strict'
-  function audition(p, root, pad = '') {
-    const other = root <= 96 ? root + 12 : root - 12
-    p.seq.steps = 8
-    p.seq.events = []
-    M.addEvent(p, 0, { key: root, pad, v: 108, hold: 2 })
-    M.addEvent(p, 4, { key: pad ? root : other, pad, alt: !!pad, v: 108, hold: 2 })
-  }
-  function asVoice(source, pad, alt) {
-    const p = M.copy(source)
-    const d = p.pads.find((d) => d.id === pad)
-    if (!d) throw Error('Choose a pad first')
-    const scope = pad + (alt ? 'B' : 'A')
-    p.device = 'Voice'
-    p.name = (d.name + ' · ' + (alt ? d.alt : d.main)).slice(0, M.limits.name)
-    p.pads = []
-    p.parts = p.parts.filter((b) => b.pad === pad)
-    const parked = M.flattenStroke(p, p.local, scope)
-    p.local = {}
-    p.main.mode = 0
-    let limited = false
-    for (const b of p.parts) {
-      b.pad = ''
-      b.keyLow = M.defs.part.keyLow.min
-      b.keyHigh = M.defs.part.keyHigh.max
-      b.keyFade = M.defs.part.keyFade.initial
-      // A kit can mute a pad in the mix. Its underlying parts are still
-      // available to play at their own power settings in the new voice.
-      for (const k of ['level', 'pan']) {
-        const def = M.defs.amp[k],
-          v = b.amp[k] + d[k]
-        b.amp[k] = M.clamp(v, def.min, def.max)
-        limited ||= b.amp[k] !== v
-      }
-      for (const m of b.sources) {
-        // An unpitched recording can now follow the keyboard. Put its
-        // original sounding pitch at the root. Keep explicit Track routes.
-        const root = d.note + p.main.tune
-        if (
-          m.kind === 'take' &&
-          m.track === 0 &&
-          !M.incoming(p, m.id, 'track').length &&
-          root >= 12 &&
-          root <= 108
-        ) {
-          m.track = 100
-          m.root = root
-        }
+function audition(p, root, pad = '') {
+  const other = root <= 96 ? root + 12 : root - 12
+  p.seq.steps = 8
+  p.seq.events = []
+  addEvent(p, 0, { key: root, pad, v: 108, hold: 2 })
+  addEvent(p, 4, { key: pad ? root : other, pad, alt: !!pad, v: 108, hold: 2 })
+}
+
+function asVoice(source, pad, alt) {
+  const p = copy(source)
+  const d = p.pads.find((d) => d.id === pad)
+  if (!d) throw Error('Choose a pad first')
+  const scope = pad + (alt ? 'B' : 'A')
+  p.device = 'Voice'
+  p.name = (d.name + ' · ' + (alt ? d.alt : d.main)).slice(0, limits.name)
+  p.pads = []
+  p.parts = p.parts.filter((b) => b.pad === pad)
+  const parked = flattenStroke(p, p.local, scope)
+  p.local = {}
+  p.main.mode = 0
+  let limited = false
+  for (const b of p.parts) {
+    b.pad = ''
+    b.keyLow = defs.part.keyLow.min
+    b.keyHigh = defs.part.keyHigh.max
+    b.keyFade = defs.part.keyFade.initial
+    // A kit can mute a pad in the mix. Its underlying parts are still
+    // available to play at their own power settings in the new voice.
+    for (const k of ['level', 'pan']) {
+      const def = defs.amp[k],
+        v = b.amp[k] + d[k]
+      b.amp[k] = clamp(v, def.min, def.max)
+      limited ||= b.amp[k] !== v
+    }
+    for (const m of b.sources) {
+      // An unpitched recording can now follow the keyboard. Put its
+      // original sounding pitch at the root. Keep explicit Track routes.
+      const root = d.note + p.main.tune
+      if (
+        m.kind === 'take' &&
+        m.track === 0 &&
+        !incoming(p, m.id, 'track').length &&
+        root >= 12 &&
+        root <= 108
+      ) {
+        m.track = 100
+        m.root = root
       }
     }
-    if (p.views) p.views = p.views.filter((v) => v.pad === d.id).map((v) => ({ ...v, pad: '' }))
-    audition(p, d.note)
-    M.clean(p)
-    const used = new Set([...p.links, ...parked].flatMap((l) => [l.from, l.via]))
-    for (const part of p.parts) if (part.rule) used.add(part.rule)
-    for (const view of p.views || []) for (const k of view.fields) used.add(k.split('.')[0])
-    p.mods = p.mods.filter((m) => used.has(m.id))
-    M.clean(p)
-    return { patch: M.validate(p), limited }
   }
-  function asDrum(source, key) {
-    if (source.device !== 'Voice' || !Number.isInteger(key) || key < 12 || key > 108)
-      throw Error('Choose a playable key first')
-    const p = M.copy(source)
-    p.device = 'Drum'
-    const d = M.addPad(p, p.name, key, 'Hit', 'Alt')
-    d.altMax = 0
-    for (const b of p.parts) {
-      b.pad = d.id
-      const weight = M.math.zone(b, key, null)
-      if (!weight) b.on = 0
-      else if (weight < 1)
-        b.amp.level = Math.max(M.defs.amp.level.min, b.amp.level + 20 * Math.log10(weight))
-    }
-    if (!p.parts.some((b) => b.on)) throw Error('Play a note inside one of the key ranges first')
-    for (const view of p.views || []) view.pad = d.id
-    p.name = (p.name + ' · Pad').slice(0, M.limits.name)
-    audition(p, key, d.id)
-    return M.validate(p)
+  if (p.views) p.views = p.views.filter((v) => v.pad === d.id).map((v) => ({ ...v, pad: '' }))
+  audition(p, d.note)
+  clean(p)
+  const used = new Set([...p.links, ...parked].flatMap((l) => [l.from, l.via]))
+  for (const part of p.parts) if (part.rule) used.add(part.rule)
+  for (const view of p.views || []) for (const k of view.fields) used.add(k.split('.')[0])
+  p.mods = p.mods.filter((m) => used.has(m.id))
+  clean(p)
+  return { patch: validate(p), limited }
+}
+
+function asDrum(source, key) {
+  if (source.device !== 'Voice' || !Number.isInteger(key) || key < 12 || key > 108)
+    throw Error('Choose a playable key first')
+  const p = copy(source)
+  p.device = 'Drum'
+  const d = addPad(p, p.name, key, 'Hit', 'Alt')
+  d.altMax = 0
+  for (const b of p.parts) {
+    b.pad = d.id
+    const weight = math.zone(b, key, null)
+    if (!weight) b.on = 0
+    else if (weight < 1)
+      b.amp.level = Math.max(defs.amp.level.min, b.amp.level + 20 * Math.log10(weight))
   }
-  M.translate = { asVoice, asDrum }
-})(KNF.Instruments)
+  if (!p.parts.some((b) => b.on)) throw Error('Play a note inside one of the key ranges first')
+  for (const view of p.views || []) view.pad = d.id
+  p.name = (p.name + ' · Pad').slice(0, limits.name)
+  audition(p, key, d.id)
+  return validate(p)
+}
+
+export const translate = { asVoice, asDrum }

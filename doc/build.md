@@ -4,7 +4,7 @@ Open [web/index.html](../web/index.html) directly to play the packaged instrumen
 
 ## App and plug-in together
 
-On macOS install a recent Xcode toolchain, CMake 3.25 or newer and Node.js 22. On Linux use a C++20 compiler plus the [standalone](#standalone) and [plug-in](#linux-and-windows) development packages. Run this [CMake workflow](https://cmake.org/cmake/help/v3.25/manual/cmake.1.html#run-a-workflow-preset) from the KNF directory.
+On macOS install a recent Xcode toolchain, CMake 3.25 or newer and Node.js 22.13 or newer. On Linux use a C++20 compiler plus the [standalone](#standalone) and [plug-in](#linux-and-windows) development packages. Run this [CMake workflow](https://cmake.org/cmake/help/v3.25/manual/cmake.1.html#run-a-workflow-preset) from the KNF directory.
 
 ```sh
 cmake --workflow --preset desktop
@@ -26,7 +26,7 @@ cmake --install build/desktop --config Release --component plugin --prefix "$HOM
 
 ## Native
 
-Use a C and C++20 toolchain, CMake 3.20 or newer and Node.js 22. The build uses Node to read the [control catalog](../src/knf/patch/catalog.js). CMake fetches the pinned [yyjson reader](https://github.com/ibireme/yyjson/releases/tag/0.13.0) once per build directory. It verifies the archive and compiles one C file. For an offline build, pass `-DFETCHCONTENT_SOURCE_DIR_YYJSON=/path/to/yyjson-0.13.0` to CMake.
+Use a C and C++20 toolchain, CMake 3.20 or newer and Node.js 22.13 or newer. The build uses Node to read the [control catalog](../src/knf/patch/catalog.js). CMake fetches the pinned [yyjson reader](https://github.com/ibireme/yyjson/releases/tag/0.13.0) once per build directory. It verifies the archive and compiles one C file. For an offline build, pass `-DFETCHCONTENT_SOURCE_DIR_YYJSON=/path/to/yyjson-0.13.0` to CMake.
 
 ```sh
 cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
@@ -93,7 +93,19 @@ cmake --build build/wasm --target knf-package
 
 On Windows use Ninja for the cross build and pass `-G Ninja`. In PowerShell use `$env:WASI_SDK_PATH` and put the configure command on one line.
 
-The packaging target checks that the module has no system imports. It updates the two generated scripts that let the instrument run from a local folder. Rebuild after changing C++ or the control catalog.
+The packaging target checks that the player has no system imports. It rebuilds the three scripts in `web/generated/`. Use it after changing C++ or the control catalog.
+
+## Editor
+
+The [browser](../src/host/web/start.js) and [native window](../src/host/editor/start.js) import the [same editor](../src/editor/workspace/app.js). The browser has a separate [audio worklet](../src/host/web/worklet.js). The build uses [esbuild](https://esbuild.github.io/getting-started/#webassembly) to bundle local modules so double-clicking the page works offline. CMake fetches its [pinned archive](../cmake/esbuild.cmake). For an offline build set `-DFETCHCONTENT_SOURCE_DIR_ESBUILD=/path/to/extracted/esbuild-wasm`.
+
+After editing JavaScript, rebuild the browser from an existing desktop or web build directory. CSS updates on page reload. Rebuild the desktop target to embed either change.
+
+```sh
+cmake --build build/desktop --target knf-browser
+cmake --build build/desktop --config Release
+ctest --test-dir build/desktop -C Release --output-on-failure
+```
 
 ## Presets
 

@@ -12,7 +12,7 @@ if (imports.length)
 
 const target = path.join(__dirname, '../web/generated/engine.js')
 const header = '// generated from the KNF C++ player by tools/wasm.cjs\n'
-const body = header + 'KNF.Instruments.wasmBytes="' + bytes.toString('base64') + '"\n'
+const body = header + 'KNF.engine("' + bytes.toString('base64') + '")\n'
 if (process.argv.includes('--check')) {
   if (fs.readFileSync(target, 'utf8') !== body) throw Error('The WebAssembly build changed')
 } else {

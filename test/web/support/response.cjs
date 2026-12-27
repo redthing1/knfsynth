@@ -1,12 +1,15 @@
 'use strict'
-const M = require('../setup.cjs')
+const { engine, math, library, renderNote } = require('../setup.cjs')
+const { addPart, insert } = require('../../../src/editor/model/compose.js')
+const { build } = require('../../../src/editor/model/create.js')
+const { media } = require('../../../src/editor/model/material.js')
 const rate = 48000
 const rms = (s) => Math.sqrt(s.reduce((sum, x) => sum + x * x, 0) / s.length)
 const db = (x) => 20 * Math.log10(Math.max(1e-12, x))
 // use a one-shot as a known input. keep the final output below the safety curve.
 function filter(m, key, sr, input) {
-  const patch = M.build('Filter test')
-  const layer = M.addPart(
+  const patch = build('Filter test')
+  const layer = addPart(
     patch,
     'take',
     'Tone',
@@ -19,22 +22,22 @@ function filter(m, key, sr, input) {
     },
     { a: 0.1, d: 0.1, s: 100, level: 0, pan: -100 }
   )
-  const effect = M.insert(patch, layer, m.kind)
+  const effect = insert(patch, layer, m.kind)
   Object.assign(effect, m, { id: effect.id })
   patch.echo.on = 0
   patch.main.level = -36
 
-  const player = M.engine(sr)
-  M.media.frames.set('tone', { rate: sr, samples: input })
+  const player = engine(sr)
+  media.frames.set('tone', { rate: sr, samples: input })
   try {
     player.message({ type: 'program', patch, restart: true })
   } finally {
-    M.media.frames.delete('tone')
+    media.frames.delete('tone')
   }
   player.message({ type: 'on', id: 'trigger', key, v: 127 })
   const out = new Float32Array(input.length)
   player.render(out, new Float32Array(out.length))
-  const gain = M.math.db(patch.main.level)
+  const gain = math.db(patch.main.level)
   return out.map((x) => x / gain)
 }
 function measure(m, f, level = 0.00001, sr = rate) {
@@ -42,7 +45,7 @@ function measure(m, f, level = 0.00001, sr = rate) {
     input = new Float32Array(n)
   for (let i = 0; i < n; i++) input[i] = level * Math.cos((2 * Math.PI * i * f) / sr)
   const x = filter(m, 60, sr, input)
-  const [u, v] = M.math.transfer(m, f, 60, sr)
+  const [u, v] = math.transfer(m, f, 60, sr)
   let a = 0,
     b = 0
   for (let i = n / 2; i < n; i++) {
@@ -59,7 +62,7 @@ function measure(m, f, level = 0.00001, sr = rate) {
   }
 }
 function evaluate(opts = {}) {
-  const { patch: a, other: b } = M.library.get('sweep').open()
+  const { patch: a, other: b } = library.get('sweep').open()
   if (opts.zero) b.parts[0].fx[0].trim = 0
   function set(pairs) {
     let ar = 0,
@@ -67,8 +70,8 @@ function evaluate(opts = {}) {
     const levels = []
     for (const [key, velocity] of pairs) {
       const input = { rate, keys: [key], velocity, frames: 33600, gate: 21600 }
-      const x = M.renderNote(a, input),
-        y = M.renderNote(b, input)
+      const x = renderNote(a, input),
+        y = renderNote(b, input)
       const l = rms(x),
         r = rms(y),
         diff = db(r / l)

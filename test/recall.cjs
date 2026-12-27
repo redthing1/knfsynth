@@ -4,7 +4,10 @@ const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
-const M = require('./web/setup.cjs')
+const { engine, library } = require('./web/setup.cjs')
+const { media } = require('../src/editor/model/material.js')
+const { copy, lookup } = require('../src/editor/model/patch.js')
+const { limits } = require('../src/knf/patch/catalog.js')
 const reader = process.argv[2]
 
 function native(data, rate, block, frames) {
@@ -22,8 +25,8 @@ function compare(name, data, rate, block) {
   assert.equal(bytes.length, 8 * frames)
   const nativeAudio = new Float32Array(bytes.buffer, bytes.byteOffset, 2 * frames)
 
-  const file = M.media.open(JSON.parse(data))
-  const player = M.engine(rate)
+  const file = media.open(JSON.parse(data))
+  const player = engine(rate)
   player.message({ type: 'program', patch: file.second ? file.other : file.patch, restart: true })
   player.message({ type: 'loop', play: true })
   const output = new Float32Array(2 * frames)
@@ -72,35 +75,35 @@ for (const active of [0, 1]) {
   compare('edited A/B', bytes, 44100, 64)
   compare('edited A/B', bytes, 96000, 512)
 }
-const missing = M.copy(saved)
+const missing = copy(saved)
 missing.recordings = missing.recordings.filter((r) => r.id !== 'deepTap')
 reject(missing, /Missing/)
-const malformed = M.copy(saved)
+const malformed = copy(saved)
 malformed.sides[0].parts[1].sources[0].variants.take.asset.id = ''
 reject(malformed, /Invalid/)
 reject({ ...saved, active: 2 }, /Invalid/)
 reject({ ...saved, recordings: [...saved.recordings, saved.recordings[0]] }, /Duplicate/)
 
 function automate(input) {
-  const expected = M.copy(input)
+  const expected = copy(input)
   const patch = expected.sides?.[expected.active] ?? expected
   const body = { ...input }
   delete body.recordings
   const result = spawnSync(process.argv[3], [patch.device], {
     input: JSON.stringify(input) + '\n' + JSON.stringify(body),
-    maxBuffer: M.limits.fileBytes
+    maxBuffer: limits.fileBytes
   })
   assert.equal(result.status, 0, String(result.stderr))
   patch.main.level = -11.25
   patch.main.tune = -1
-  M.lookup(patch, patch.automation[0]).value = 64.25
+  lookup(patch, patch.automation[0]).value = 64.25
   const actual = JSON.parse(result.stdout)
   assert.deepEqual(actual, expected)
-  const sound = M.media.open(actual)
-  assert.equal(M.lookup(sound.second ? sound.other : sound.patch, patch.automation[0]).value, 64.25)
+  const sound = media.open(actual)
+  assert.equal(lookup(sound.second ? sound.other : sound.patch, patch.automation[0]).value, 64.25)
   compare('host automation', result.stdout, 48000, 211)
 }
 
-automate(M.library.get('undertow').open().patch)
+automate(library.get('undertow').open().patch)
 automate(saved)
 console.log('Native edits survived browser recall, including an A/B kit with parked recordings')

@@ -1,8 +1,7 @@
 // node --test test/web/parameter.cjs
 const test = require('node:test')
 const assert = require('node:assert/strict')
-require('../../src/editor/fabric/parameter.js')
-const { Parameter } = globalThis.KNF
+const { Parameter } = require('../../src/editor/fabric/parameter.js')
 
 test('linear, bipolar and logarithmic controls round-trip native values', () => {
   for (const config of [
@@ -107,4 +106,17 @@ test('invalid ranges and non-finite edits cannot corrupt the value', () => {
   const p = new Parameter({ name: 'Level', initial: 0.5 })
   for (const n of [Infinity, NaN, '12']) assert.throws(() => p.set(n), RangeError)
   assert.equal(p.value, 0.5)
+})
+
+test('binding a view paints once and sends no initial edit', () => {
+  const p = new Parameter({ name: 'Pressure', initial: 0.2 })
+  const changes = [],
+    paints = []
+  p.onValue((control) => changes.push(control.value))
+  p.watch((control) => paints.push(control.value))
+  assert.deepEqual(paints, [0.2])
+  assert.deepEqual(changes, [])
+  p.set(0.7)
+  assert.deepEqual(paints, [0.2, 0.7])
+  assert.deepEqual(changes, [0.7])
 })

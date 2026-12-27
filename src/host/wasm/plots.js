@@ -1,22 +1,21 @@
-;(function (M) {
-  'use strict'
+import { framesAt } from '../../knf/patch/frames.js'
+import { limits, fields as patchFields, defs, kinds } from '../../knf/patch/catalog.js'
 
-  // the editor borrows small buffers for one synchronous query. the audio worklet
-  // has a different instance of this module and never sees these settings.
-  const api = new WebAssembly.Instance(M.wasmModule()).exports
-  api._initialize()
+// the editor borrows small buffers for one synchronous query. the audio worklet
+// has a different instance of this module and never sees these settings.
+export function plots(api) {
   const buffer = api.memory.buffer
-  const parameters = new Float64Array(buffer, api.parameters(), M.limits.ports)
+  const parameters = new Float64Array(buffer, api.parameters(), limits.ports)
   const values = new Float64Array(buffer)
-  const frames = [0, 1].map((i) => new Float64Array(buffer, api.frame(i), M.limits.harmonics))
+  const frames = [0, 1].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
 
   function set(kind, m) {
-    const fields = M.fields[kind]
+    const fields = patchFields[kind]
     for (let i = 0; i < fields.length; i++) {
       const key = fields[i]
-      parameters[i] = m[key] ?? M.defs[kind][key]?.initial ?? 0
+      parameters[i] = m[key] ?? defs[kind][key]?.initial ?? 0
     }
-    return M.kinds.indexOf(kind)
+    return kinds.indexOf(kind)
   }
 
   function waveform(m, rate) {
@@ -29,7 +28,7 @@
     set('wave', m)
     frames[0].set(m.frames[0])
     frames[1].set(m.frames[1])
-    return new Float64Array(buffer, api.levels(), M.limits.harmonics)
+    return new Float64Array(buffer, api.levels(), limits.harmonics)
   }
 
   function transfer(m, freq, key = 60, rate = 48000) {
@@ -44,7 +43,7 @@
   }
 
   function spectrum(points, t, out, partial) {
-    const [a, b, u] = M.framesAt(points, t)
+    const [a, b, u] = framesAt(points, t)
     const count = partial == null ? a.levels.length : 1
     for (let k = 0; k < count; k++) {
       const i = partial ?? k
@@ -55,7 +54,7 @@
     return out
   }
 
-  M.math = {
+  return {
     waveform,
     levels,
     transfer,
@@ -65,7 +64,7 @@
     db: api.gain,
     sin: api.sine,
     frac: api.frac,
-    touch: (v, curve, floor = M.defs.main.floor.initial) => api.touch(v, curve, floor),
+    touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
     drive: api.drive,
     gate: api.gate_length,
     protect: api.protect,
@@ -106,4 +105,4 @@
       return api.zone(key ?? -1, velocity ?? -1)
     }
   }
-})(KNF.Instruments)
+}

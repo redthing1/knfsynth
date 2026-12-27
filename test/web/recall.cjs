@@ -1,9 +1,16 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
-const M = require('./setup.cjs')
-const { capture, apply } = M.recall
-const { comparison, open } = M.media
+const { renderNote, library } = require('./setup.cjs')
+const { bank } = require('../../src/editor/model/bank.js')
+const { replace, addMod } = require('../../src/editor/model/compose.js')
+const { media } = require('../../src/editor/model/material.js')
+const { copy, read: patchRead } = require('../../src/editor/model/patch.js')
+const { patternFit } = require('../../src/editor/model/pattern_fit.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { recall } = require('../../src/editor/workspace/recall.js')
+const { capture, apply } = recall
+const { comparison, open } = media
 function state(s) {
   return {
     focus: s.group[0].sources[0].id,
@@ -23,16 +30,16 @@ function state(s) {
   }
 }
 function read(data) {
-  const { patch, other, second, view } = open(M.copy(data))
-  const s = new M.Session(patch, () => {}, other)
+  const { patch, other, second, view } = open(copy(data))
+  const s = new Session(patch, () => {}, other)
   if (second) s.compare(1)
   const v = state(s)
   return { s, v, layout: apply(s, v, view) }
 }
 const play = (p, d) =>
-  M.renderNote(p, { keys: [d.key], pad: d.id, alt: true, frames: 18560, velocity: 115 })
+  renderNote(p, { keys: [d.key], pad: d.id, alt: true, frames: 18560, velocity: 115 })
 test('Save a comparison with both drum kits, alternate strokes, parked takes, one file per recording', () => {
-  const s = new M.Session(M.library.get('hold').open().patch),
+  const s = new Session(library.get('hold').open().patch),
     v = state(s)
   s.compare(1)
   const kick = s.p.pads[1]
@@ -40,7 +47,7 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
   const b = s.group[1],
     m = b.sources[0]
   s.reshape(m, (x) => (x.id = 'deepTap'))
-  M.replace(s.p, b.sources[0], 'osc')
+  replace(s.p, b.sources[0], 'osc')
   const snare = s.p.parts[2].sources[0]
   s.p.local[s.p.pads[0].id + 'B'][snare.id + '.asset'] = { id: 'deep' }
   v.focus = m.id
@@ -65,13 +72,13 @@ test('Save a comparison with both drum kits, alternate strokes, parked takes, on
     a.equal(next.s.bank[i].past.length, 0)
   }
   const restored = next.s.byId.get(m.id)
-  M.replace(next.s.p, restored, 'take')
-  a.equal(M.read(next.s.p, restored, 'asset', next.s.local).id, 'deepTap')
+  replace(next.s.p, restored, 'take')
+  a.equal(patchRead(next.s.p, restored, 'asset', next.s.local).id, 'deepTap')
   a.equal(s.p.parts[4].sources[0].kind, 'osc')
 })
 
 test('A comparison restores intent and the prior selection without window coordinates or a running gesture', () => {
-  const s = new M.Session(M.library.get('crowded').open().patch),
+  const s = new Session(library.get('crowded').open().patch),
     v = state(s),
     paths = s.p.views[0].fields
   const old = s.group.at(-1).amp.id
@@ -98,9 +105,9 @@ test('A comparison restores intent and the prior selection without window coordi
 })
 
 test('Keep oscillator detail selection and both independently edited sides of a saved comparison', () => {
-  const { patch, other } = M.library.get('taps').open()
-  for (const side of [patch, other]) M.bank.resize(side.parts[1].sources[0].partials, 96)
-  const s = new M.Session(patch, () => {}, other)
+  const { patch, other } = library.get('taps').open()
+  for (const side of [patch, other]) bank.resize(side.parts[1].sources[0].partials, 96)
+  const s = new Session(patch, () => {}, other)
   const v = state(s)
   s.compare(1)
   const d = s.p.pads[1]
@@ -121,32 +128,32 @@ test('Keep oscillator detail selection and both independently edited sides of a 
 })
 
 test('Every patch opens the same device panels, independent of its factory origin', () => {
-  for (const key of M.library.keys()) {
-    const s = new M.Session(M.library.get(key).open().patch)
+  for (const key of library.keys()) {
+    const s = new Session(library.get(key).open().patch)
     const v = state(s)
-    const panels = M.recall.panels(s)
-    const imported = read(M.media.pack(s.p))
-    a.deepEqual(panels, M.recall.panels(imported.s))
+    const panels = recall.panels(s)
+    const imported = read(media.pack(s.p))
+    a.deepEqual(panels, recall.panels(imported.s))
     a.deepEqual(
       panels.filter((tab) => tab !== 'Repeat'),
       ['Motion', 'Routes', 'Strip', 'Pattern', s.kit ? 'Kit' : 'Keys']
     )
-    a.deepEqual(open(M.copy(M.media.pack(s.p))), { patch: s.p })
+    a.deepEqual(open(copy(media.pack(s.p))), { patch: s.p })
     const q = read(comparison(s, { ...capture(s, v, 'Desk'), aux: 'Missing' }))
     a.notEqual(q.v.aux, 'Missing')
   }
 })
 
 test('A bad second patch fails atomically. Stale presentation preferences can be skipped safely', () => {
-  const s = new M.Session(M.library.get('hold').open().patch),
+  const s = new Session(library.get('hold').open().patch),
     v = state(s)
-  const data = M.copy(comparison(s, capture(s, v, 'Desk')))
-  const n = M.media.rows.size
+  const data = copy(comparison(s, capture(s, v, 'Desk')))
+  const n = media.rows.size
   data.sides[1].parts[0].amp.a = -4
   data.recordings[0].name = 'Another recording'
   a.throws(() => read(data), /Invalid/)
-  a.equal(n, M.media.rows.size)
-  a.throws(() => read({ ...data, sides: [s.p, M.library.get('init').open().patch] }), /Mixed/)
+  a.equal(n, media.rows.size)
+  a.throws(() => read({ ...data, sides: [s.p, library.get('init').open().patch] }), /Mixed/)
   a.throws(() => read({ ...data, active: 2 }), /Invalid/)
   const t = read(
     comparison(s, {
@@ -166,7 +173,7 @@ test('A bad second patch fails atomically. Stale presentation preferences can be
 })
 
 test('Opening or saving a comparison keeps edits isolated from its source and the next open', () => {
-  const s = new M.Session(M.library.get('hold').open().patch)
+  const s = new Session(library.get('hold').open().patch)
   const first = s.p.name
   const v = state(s)
   const file = comparison(s, capture(s, v, 'Desk'))
@@ -182,29 +189,29 @@ test('Opening or saving a comparison keeps edits isolated from its source and th
 })
 
 test('Repeat follows the drawing, including a second selected rule and a removed one', () => {
-  const s = new M.Session(M.library.get('init').open().patch)
+  const s = new Session(library.get('init').open().patch)
   const v = state(s)
-  a.equal(M.recall.panels(s).includes('Repeat'), false)
+  a.equal(recall.panels(s).includes('Repeat'), false)
   s.edit('Add two rules', (p) => {
-    M.addMod(p, 'repeat')
-    v.rule = M.addMod(p, 'repeat').id
+    addMod(p, 'repeat')
+    v.rule = addMod(p, 'repeat').id
   })
   v.aux = 'Repeat'
   const view = capture(s, v, 'Desk')
   const restored = read(comparison(s, view))
   a.equal(restored.v.aux, 'Repeat')
   a.equal(restored.v.rule, v.rule)
-  a.equal(M.recall.panels(restored.s).filter((tab) => tab === 'Repeat').length, 1)
+  a.equal(recall.panels(restored.s).filter((tab) => tab === 'Repeat').length, 1)
 
   s.undo()
   const cleared = read(comparison(s, view))
   a.notEqual(cleared.v.aux, 'Repeat')
   a.equal(cleared.v.rule, undefined)
-  a.equal(M.recall.panels(cleared.s).includes('Repeat'), false)
+  a.equal(recall.panels(cleared.s).includes('Repeat'), false)
 })
 
 test('A reopened partial curve keeps its harmonic, frame and view', () => {
-  const s = new M.Session(M.library.get('glaze').open().patch)
+  const s = new Session(library.get('glaze').open().patch)
   const v = state(s)
   const m = s.p.parts[1].sources[0]
   v.bankId = v.focus = m.id
@@ -220,70 +227,63 @@ test('A reopened partial curve keeps its harmonic, frame and view', () => {
 })
 
 function workspace() {
-  const links = []
-  const programs = []
-  const U = (M.UI = {
-    links,
-    programs,
-    host: { navigation: { replace: (...args) => links.push(args) } },
-    audio: { program: (p) => programs.push(p.name) },
-    endAudition() {},
-    $$: () => [],
-    peek() {},
-    listen() {},
+  const { workspaceState } = require('../../src/editor/workspace/context.js')
+  const { createDocuments } = require('../../src/editor/workspace/documents.js')
+  const ui = workspaceState()
+  ui.links = []
+  ui.programs = []
+  ui.host = { navigation: { replace: (...args) => ui.links.push(args) } }
+  ui.audio = { program: (p) => ui.programs.push(p.name) }
+  ui.documents = createDocuments(ui, {
+    leave() {},
     reveal() {},
-    clearKeys() {},
     draw() {},
-    layout: 'Desk',
-    notify(type, change) {
-      if (type === 'structure' && change.replace) U.documents.reframe(change.replace)
+    change(type, change) {
+      if (type === 'structure' && change.replace) ui.documents.reframe(change.replace)
     }
   })
-  const path = require.resolve('../../src/editor/workspace/documents.js')
-  delete require.cache[path]
-  require(path)
-  return U
+  return ui
 }
 
 test('opening a comparison link starts on the requested side and keeps edits in this session', () => {
-  const U = workspace()
-  U.documents.go('ripple', 'desk', 1)
-  a.deepEqual(U.programs, ['Ripple · Stutter'])
-  a.deepEqual(U.links.at(-1), ['ripple', 'Desk', 1])
+  const ui = workspace()
+  ui.documents.go('ripple', 'desk', 1)
+  a.deepEqual(ui.programs, ['Ripple · Stutter'])
+  a.deepEqual(ui.links.at(-1), ['ripple', 'Desk', 1])
 
-  U.s.edit('Rename', (p) => (p.name = 'My Stutter'))
-  U.documents.go('ripple', 'desk')
-  a.equal(U.s.p.name, 'Ripple · Halo')
-  U.navigate()
-  a.deepEqual(U.links.at(-1), ['ripple', 'Desk', undefined])
+  ui.session.edit('Rename', (p) => (p.name = 'My Stutter'))
+  ui.documents.go('ripple', 'desk')
+  a.equal(ui.session.p.name, 'Ripple · Halo')
+  ui.documents.navigate()
+  a.deepEqual(ui.links.at(-1), ['ripple', 'Desk', undefined])
 
-  U.load('relay')
-  U.documents.go('ripple', 'desk', 1)
-  a.equal(U.s.p.name, 'My Stutter')
-  a.deepEqual(U.programs, ['Ripple · Stutter', 'Relay', 'My Stutter'])
+  ui.documents.load('relay')
+  ui.documents.go('ripple', 'desk', 1)
+  a.equal(ui.session.p.name, 'My Stutter')
+  a.deepEqual(ui.programs, ['Ripple · Stutter', 'Relay', 'My Stutter'])
 })
 
 test('undo a sound choice back to the Repeat editor, then redo back to the new pins', () => {
-  const U = workspace()
-  U.load('relay')
-  const s = U.s
+  const ui = workspace()
+  ui.documents.load('relay')
+  const s = ui.session
   const rule = s.p.mods.find((m) => m.kind === 'repeat').id
   const focus = s.group[1].sources[0].id
-  Object.assign(U.v, { aux: 'Repeat', rule, focus, kept: [focus] })
-  s.useSound(M.patternFit(s.p, M.library.get('undertow').open().patch).build().patch)
-  a.equal(U.v.rule, undefined)
-  a.deepEqual(U.v.kept, [])
+  Object.assign(ui.view, { aux: 'Repeat', rule, focus, kept: [focus] })
+  s.useSound(patternFit(s.p, library.get('undertow').open().patch).build().patch)
+  a.equal(ui.view.rule, undefined)
+  a.deepEqual(ui.view.kept, [])
   const pin = s.group[0].amp.id
-  U.v.kept = [pin]
-  U.v.aux = 'Pattern'
+  ui.view.kept = [pin]
+  ui.view.aux = 'Pattern'
 
   s.undo()
-  a.equal(U.v.aux, 'Repeat')
-  a.equal(U.v.rule, rule)
-  a.equal(U.v.focus, focus)
-  a.deepEqual(U.v.kept, [focus])
+  a.equal(ui.view.aux, 'Repeat')
+  a.equal(ui.view.rule, rule)
+  a.equal(ui.view.focus, focus)
+  a.deepEqual(ui.view.kept, [focus])
   s.undo(true)
-  a.deepEqual(U.v.kept, [pin])
-  a.equal(U.v.aux, 'Pattern')
-  a.ok(U.documents.sources().some((x) => x.title === 'Relay' && !x.current))
+  a.deepEqual(ui.view.kept, [pin])
+  a.equal(ui.view.aux, 'Pattern')
+  a.ok(ui.documents.sources().some((x) => x.title === 'Relay' && !x.current))
 })

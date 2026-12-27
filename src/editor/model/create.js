@@ -1,0 +1,67 @@
+import { defs, labels, synths, limits, bandEdges } from '../../knf/patch/catalog.js'
+import { defaultRecording } from './library.js'
+import { repeat } from './repeat.js'
+
+export function partials(n = 24) {
+  const levels = Array.from({ length: n }, (_, i) => 0.5 / (1 + i))
+  return {
+    offsets: Array(n).fill(0),
+    group: levels.map((_, i) => +(i >= 4)),
+    points: [{ at: 0, levels, phases: Array(n).fill(-0.25) }]
+  }
+}
+
+const defaults = (kind) =>
+  Object.fromEntries(Object.entries(defs[kind] || {}).map(([k, d]) => [k, d.initial]))
+function create(kind, id, name, values = {}) {
+  let extra = {}
+  if (kind === 'wave')
+    extra = {
+      frames: [0, 1].map((j) =>
+        Array.from(
+          { length: limits.harmonics },
+          (_, i) => +((j ? (i % 2 === 0 ? 1 : 0) : 1) / (i + 1)).toFixed(4)
+        )
+      )
+    }
+  if (kind === 'bank') extra = { partials: partials() }
+  if (kind === 'take') extra = { asset: { id: defaultRecording } }
+  if (kind === 'field')
+    extra = {
+      points: [0, 0.27, 1].map((at, j) => ({
+        at,
+        bands: Array.from(
+          { length: bandEdges.length - 1 },
+          (_, i) => 0.08 + 0.7 * Math.exp(-((i - [4, 13, 7][j]) ** 2) / 12)
+        )
+      }))
+    }
+  if (kind === 'repeat')
+    extra = {
+      grid: Array.from({ length: limits.repeatSteps }, repeat.initial)
+    }
+  if (kind === 'body') extra = { modes: [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23] }
+  if (kind === 'part') extra = { sources: [], fx: [], pad: '' }
+  if (synths.includes(kind)) extra.to = ''
+  return { id, kind, name: name || labels[kind], ...defaults(kind), ...extra, ...values }
+}
+
+function build(name, device = 'Voice') {
+  return {
+    version: 1,
+    name,
+    device,
+    serial: 0,
+    parts: [],
+    pads: [],
+    mods: [],
+    links: [],
+    local: {},
+    echo: create('echo', 'echo', 'Echo'),
+    main: create('main', 'main', 'Output'),
+    bus: [],
+    seq: create('transport', 'loop', 'Loop', { events: [], steps: 16 })
+  }
+}
+
+export { build, create, defaults }

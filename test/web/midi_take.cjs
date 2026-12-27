@@ -1,7 +1,12 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const M = require('./setup.cjs')
+const { library, engine } = require('./setup.cjs')
+const { takeFor } = require('../../src/editor/model/midi_take.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { fileAccess } = require('../../src/host/files.js')
+const { midiFile } = require('../../src/host/midi_file.js')
+const { repeatOrder } = require('../../src/knf/patch/catalog.js')
 
 function decode(bytes) {
   const file = Buffer.from(bytes)
@@ -29,18 +34,18 @@ function decode(bytes) {
 }
 
 test('a printed chord retains beat timing over a change in tempo and a tie', () => {
-  const patch = M.library.get('relay').open().patch
+  const patch = library.get('relay').open().patch
   const m = patch.mods.find((m) => m.kind === 'repeat')
-  const session = new M.Session(patch)
-  const take = M.takeFor(session, m)
+  const session = new Session(patch)
+  const take = takeFor(session, m)
   take.channel = 3
-  const player = M.engine(48000, (event) => {
+  const player = engine(48000, (event) => {
     if (event.rule === m.id) take.hear(event)
   })
   const run = (count) => player.render(new Float32Array(count), new Float32Array(count))
 
   patch.seq.bpm = 120
-  m.order = M.repeatOrder.chord
+  m.order = repeatOrder.chord
   m.swing = 0
   m.grid[0].accent = 100
   m.grid[1].action = 'tie'
@@ -65,15 +70,15 @@ test('a printed chord retains beat timing over a change in tempo and a tie', () 
   ])
 
   const saved = []
-  M.fileAccess((...item) => saved.push(item)).saveMidi(take.file(), 'Wire/Contact')
+  fileAccess((...item) => saved.push(item)).saveMidi(take.file(), 'Wire/Contact')
   assert.deepEqual(saved, [['KNF Wire_Contact.mid', take.file(), 'audio/midi']])
 })
 
 test('a roll prints pad keys, remembers a risky stroke and protects the previous take', () => {
-  const patch = M.library.get('ghosts').open().patch
+  const patch = library.get('ghosts').open().patch
   const m = patch.mods.find((m) => m.kind === 'repeat')
-  const s = new M.Session(patch)
-  const take = M.takeFor(s, m)
+  const s = new Session(patch)
+  const take = takeFor(s, m)
   const pad = patch.pads.at(-1)
   const hit = (gate, beat) => ({
     type: 'generated',
@@ -108,9 +113,9 @@ test('a roll prints pad keys, remembers a risky stroke and protects the previous
   take.begin()
   take.hear(hit(3, 2), pad)
   s.compare(1)
-  assert.equal(M.takeFor(s, m).count, 0)
+  assert.equal(takeFor(s, m).count, 0)
   s.compare(0)
-  assert.deepEqual(M.takeFor(s, m).file(), file)
+  assert.deepEqual(takeFor(s, m).file(), file)
   assert.equal(s.state.past.length, 0)
   take.begin()
   take.hear(hit(4, 10), pad)
@@ -121,10 +126,10 @@ test('a roll prints pad keys, remembers a risky stroke and protects the previous
 test('export checks overlapping keys and preserves long gaps and the last channel', () => {
   const a = { key: 42, velocity: 81, start: 0, end: 1 }
   const b = { key: 42, velocity: 68, start: 0.5, end: 0.875 }
-  assert.throws(() => M.midiFile([a, b], 1), /overlap/)
-  assert.throws(() => M.midiFile([a], 17), /channel/)
-  assert.throws(() => M.midiFile([], 1), /phrase/)
-  assert.deepEqual(decode(M.midiFile([a, { ...b, start: 299, end: 299 }], 16)), [
+  assert.throws(() => midiFile([a, b], 1), /overlap/)
+  assert.throws(() => midiFile([a], 17), /channel/)
+  assert.throws(() => midiFile([], 1), /phrase/)
+  assert.deepEqual(decode(midiFile([a, { ...b, start: 299, end: 299 }], 16)), [
     [0, 0x9f, 42, 81],
     [1, 0x8f, 42, 0],
     [299, 0x9f, 42, 68],

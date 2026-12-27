@@ -1,21 +1,32 @@
-;(function (M, U) {
-  'use strict'
+import { editor } from '../../editor/workspace/context.js'
+import { start as open, dismissPreview } from '../../editor/workspace/app.js'
+import { refresh, say } from '../../editor/workspace/base.js'
+import { installLibrary } from '../../editor/model/library.js'
+import { fileAccess } from '../files.js'
+import { client } from './client.js'
+import { devices } from './devices.js'
+
+export { engine } from '../wasm/module.js'
+export let receive
+
+export function start(bank) {
+  installLibrary(bank)
   const bridge = window.webkit.messageHandlers.knf
   const send = (packet) => bridge.postMessage(packet)
-  const host = M.client(U, send)
+  const host = client({ editor, dismissPreview, refresh }, send)
 
-  KNF.receive = (data) => {
-    if (data.error) return U.say(data.error)
+  receive = (data) => {
+    if (data.error) return say(data.error)
     try {
       if (data.devices) return host.devices?.receive(data.devices)
-      if (data.switchable && !host.devices) host.devices = M.devices(U, send)
+      if (data.switchable && !host.devices) host.devices = devices(send)
       host.receive(data)
       document.body.dataset.ready = 'yes'
     } catch (error) {
-      U.say(error.message)
+      say(error.message)
     }
   }
-  host.files = M.fileAccess((name, data) => {
+  host.files = fileAccess((name, data) => {
     // both web views carry text packets. keep binary conversion at this boundary.
     const payload =
       typeof data === 'string'
@@ -32,5 +43,5 @@
       }, 1000 / 30)
     }
   }
-  U.start(host)
-})(KNF.Instruments, KNF.Instruments.UI)
+  open(host)
+}
