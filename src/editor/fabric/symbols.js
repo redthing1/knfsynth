@@ -33,7 +33,8 @@ const paths = {
   pin: 'M6 2h8m-7 1 .5 5L4 12h12l-3.5-4 .5-5M10 12v6',
   spacer: 'M3 3v14M17 3v14M10 4v12M6 7l4-4 4 4',
   stop: 'M4 4H16V16H4Z',
-  help: 'M6 7a4 4 0 1 1 6.4 3.2Q10 11.6 10 13m0 3v.4',
+  settings:
+    'M2 5h3m4 0h9M2 15h9m4 0h3M9 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M15 15a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   prev: 'M12 4 6 10l6 6',
   next: 'M8 4l6 6-6 6',
   flip: 'M9 3v14M6 5 1 15h5zM13 15h5V5z'
@@ -54,7 +55,7 @@ const waves = {
   ramp: 'M1 10L19 2',
   bend: 'M1 2q1 8 18 8'
 }
-const outlines = new Set(['headphones', 'pin', 'spacer', 'help', 'prev', 'next', 'flip'])
+const outlines = new Set(['headphones', 'pin', 'spacer', 'settings', 'prev', 'next', 'flip'])
 const strokes = new Set(['power', 'clock', 'key', 'reset', 'check', 'links'])
 const ns = 'http://www.w3.org/2000/svg'
 function symbol(name) {

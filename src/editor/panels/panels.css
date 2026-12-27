@@ -629,11 +629,11 @@
 }
 .knf .note.white {
   background: var(--knf-ivory);
-  color: var(--knf-pressed);
+  color: var(--knf-white-key);
 }
 .knf .note.black {
   background: var(--knf-ebony);
-  color: var(--knf-subtle);
+  color: var(--knf-black-key);
   height: 62%;
   width: calc(58% / var(--whites));
   transform: translateX(-50%);

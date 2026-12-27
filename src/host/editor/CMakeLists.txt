@@ -13,7 +13,7 @@ add_custom_command(OUTPUT "${page}"
           "${PROJECT_SOURCE_DIR}/tools/library.cjs" "${PROJECT_SOURCE_DIR}/tools/editor.cjs"
   VERBATIM)
 
-add_library(knf_view STATIC "${page}" view.cpp)
+add_library(knf_view STATIC "${page}" view.cpp preferences.cpp)
 target_link_libraries(knf_view PUBLIC knf_library)
 knf_warnings(knf_view)
 

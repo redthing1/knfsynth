@@ -16,7 +16,22 @@ export function start(bank) {
   const send = (packet) => bridge.postMessage(packet)
   const host = client({ editor, dismissPreview, refresh }, send)
 
+  let readPreferences
+  host.preferences = {
+    subscribe(read) {
+      readPreferences = read
+      const load = () => send('preferences')
+      window.addEventListener('focus', load)
+      load()
+    },
+    write(name, value) {
+      send('preference\n' + name + '=' + value)
+      return true
+    }
+  }
+
   receive = (data) => {
+    if (data.preferences) return readPreferences(data.preferences)
     if (data.error) return say(data.error)
     try {
       if (data.devices) return host.devices?.receive(data.devices)

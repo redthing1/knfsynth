@@ -540,11 +540,6 @@
   #lower[data-panel='Pattern'] {
     --rest: 188px;
   }
-  .help-window dl {
-    grid-template-columns: 68px 1fr;
-    gap: 7px;
-    padding: 7px 10px;
-  }
 }
 @media (max-width: 460px) {
   #sources {

@@ -226,4 +226,4 @@ function openMenu(anchor, name, options, selected, choose) {
   })
 }
 
-export { editable, entry, openMenu }
+export { editable, entry, openMenu, popup }

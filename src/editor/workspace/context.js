@@ -4,6 +4,7 @@ import { recall } from './recall.js'
 // one workspace per window. selecting a document also selects its view and undo history.
 export function workspaceState() {
   return {
+    preferences: null,
     documents: null,
     redraw: null,
     current: null,

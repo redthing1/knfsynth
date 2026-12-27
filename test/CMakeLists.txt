@@ -6,6 +6,10 @@ if(TARGET knf-browser)
     "${PROJECT_SOURCE_DIR}/tools/bundle.cjs" "${esbuild_SOURCE_DIR}" --check)
 endif()
 if(TARGET knf_view)
+  add_executable(knf_preferences_test knf/preferences.cpp)
+  target_link_libraries(knf_preferences_test PRIVATE knf_view)
+  add_test(NAME preferences COMMAND knf_preferences_test)
+
   add_test(NAME native-package COMMAND "${NODE_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/package.cjs" "${esbuild_SOURCE_DIR}")
 endif()

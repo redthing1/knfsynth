@@ -6,7 +6,7 @@ import { editor } from './context.js'
 import { segments } from './controls.js'
 import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
-import { help as viewHelp } from './help.js'
+import { settings } from './settings.js'
 import { monitorLabel } from './listening.js'
 import { ask } from './messages.js'
 import { setView } from './navigation.js'
@@ -75,7 +75,9 @@ function renderTop() {
     'flat copy-side'
   )
   const view = segments('Workspace', recall.layouts, editor.layout, (name) => setView(name))
-  const help = id(icon('Playing and editing · ?', 'help', viewHelp, 'icon'), 'help')
+  const options = id(icon('Settings and shortcuts', 'settings', settings), 'settings')
+  options.setAttribute('aria-haspopup', 'dialog')
+  options.setAttribute('aria-expanded', 'false')
   const map = id(
     pressed(
       short('Show parts and routing', 'Parts', () => toggleMap()),
@@ -96,7 +98,7 @@ function renderTop() {
     row('ab', compare, cp),
     id(div('status', id(div('readout'), 'value'), id(div('monitor-status'), 'monitor')), 'status'),
     row('views', view),
-    row('actions', help)
+    row('actions', options)
   )
   historyButtons()
   read()

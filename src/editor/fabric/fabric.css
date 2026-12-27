@@ -376,11 +376,8 @@
   height: 13px;
   font-weight: 900;
   font-size: var(--knf-compact);
-  background: var(--knf-pressed);
-  color: var(--knf-well);
-}
-.knf .kf-btn.solo[aria-pressed='true'] {
-  background: var(--knf-ink);
+  background: var(--knf-key);
+  color: var(--knf-muted);
 }
 .knf .kf-number {
   width: var(--knf-number-width);
@@ -504,6 +501,10 @@
 .knf .kf-btn:not(:disabled):hover,
 .knf .kf-number:not([aria-disabled='true']):hover {
   color: var(--knf-focus);
+}
+.knf .kf-btn.solo[aria-pressed='true'] {
+  background: var(--knf-ink);
+  color: var(--knf-well);
 }
 .knf .kf-btn:not(:disabled):active {
   box-shadow: inset 0 1px 3px var(--knf-deep-shadow);

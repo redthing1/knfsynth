@@ -1,0 +1,73 @@
+import { el, head, panel, gap, icon, div, span, button, $$ } from '../fabric/elements.js'
+import { popup } from '../fabric/input.js'
+import { keys, pads } from '../panels/play.js'
+import { editor } from './context.js'
+import { segments } from './controls.js'
+import { dialog } from './messages.js'
+import { themes } from './preferences.js'
+import { recall } from './recall.js'
+
+function settings(event) {
+  const anchor = event.currentTarget
+  const { preferences, audio } = editor
+  const codes = Object.keys(themes)
+  const choose = segments('Theme', Object.values(themes), themes[preferences.theme], (_, i) => {
+    preferences.theme = codes[i]
+  })
+  for (const [i, item] of $$('button', choose).entries()) {
+    const swatch = span('swatch')
+    swatch.dataset.theme = codes[i]
+    item.prepend(swatch)
+  }
+  const help = button('Keyboard shortcuts', {
+    style: 'menu-item',
+    text: 'Shortcuts',
+    action: () => {
+      menu.close()
+      shortcuts()
+    }
+  })
+  help.append(gap(), span('', '?'))
+  const content = div('settings', choose, help)
+  if (audio.sampleRate) {
+    content.append(div('rate', audio.mode, gap(), audio.sampleRate / 1000 + ' kHz'))
+  }
+  anchor.setAttribute('aria-expanded', 'true')
+  const menu = popup(anchor, 'Settings', content)
+}
+
+function shortcuts() {
+  const kit = editor.session.kit
+  const playing = kit ? pads : keys
+  const rows = [
+    [kit ? 'Pads' : 'Notes', playing.toUpperCase().split('').join(' ')],
+    ['Shift', kit ? 'Alternate stroke' : 'Soft note'],
+    ...(kit ? [] : [['Z · X', 'Octave down · up']]),
+    ['Space · Esc', 'Loop · stop all'],
+    ['1 – 4', recall.layouts.join(' · ')],
+    ['Shift + drag', 'Fine adjustment'],
+    ['Enter', 'Type value'],
+    ['Double-click', 'Reset'],
+    ['Q', 'Keep control on Strip'],
+    ['Hold V', 'Show modulation at pointer'],
+    ['⌘ / Ctrl Z', 'Undo · add Shift to redo'],
+    ['⌘ / Ctrl S', 'Save · add Shift for A + B']
+  ]
+  const list = el('dl', '')
+  for (const [key, action] of rows) list.append(el('dt', '', key), el('dd', '', action))
+  const d = dialog(
+    'Keyboard shortcuts',
+    panel(
+      'shortcuts',
+      head(
+        '',
+        'Shortcuts',
+        gap(),
+        icon('Close', 'close', () => d.close())
+      ),
+      list
+    )
+  )
+}
+
+export { settings, shortcuts }

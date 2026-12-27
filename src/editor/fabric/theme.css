@@ -5,7 +5,7 @@
   src: url('type/inter-variable.ttf') format('truetype');
   font-display: swap;
 }
-.knf {
+:where(.knf, .knf [data-theme]) {
   --knf-font: KNF, 'Helvetica Neue', Arial, sans-serif;
   /* At 11px Inter's x-height and cap height are almost exactly 6px and 8px. */
   --knf-weight: 670;
@@ -15,22 +15,22 @@
   --knf-compact: var(--knf-type);
   --knf-tracking: normal;
 
-  --knf-case: #1a1a1a;
-  --knf-panel: #383838;
-  --knf-well: #2d2d2d;
-  --knf-bar: #333;
-  --knf-key: #484848;
-  --knf-pressed: #606060;
-  --knf-ink: #ececec;
-  --knf-muted: #cacaca;
-  --knf-off: #838383;
-  --knf-cap: #d7d7d7;
-  --knf-rotor: #565656;
-  --knf-index: #232323;
-  --knf-track: #454545;
+  --knf-case: #121315;
+  --knf-panel: #2e2f32;
+  --knf-well: #242528;
+  --knf-bar: #292a2d;
+  --knf-key: #414246;
+  --knf-pressed: #585b61;
+  --knf-ink: #f0f0f2;
+  --knf-muted: #ccced2;
+  --knf-off: #989ba1;
+  --knf-cap: #dadbdd;
+  --knf-rotor: #53555a;
+  --knf-index: #1c1d21;
+  --knf-track: #414348;
   --knf-arc: #dedede;
-  --knf-rail: #414141;
-  --knf-fill: #989898;
+  --knf-rail: #3f4146;
+  --knf-fill: #94979e;
   --knf-thumb: #d3d3d3;
   --knf-focus: #f2f2f2;
   --knf-pointer: #fcfcfc;
@@ -51,6 +51,7 @@
   --knf-hit: color-mix(in srgb, var(--knf-ink) 21%, transparent);
   --knf-shade: #0001;
   --knf-scrim: #0005;
+  --knf-library: var(--knf-scrim);
   --knf-shadow: #0004;
   --knf-deep-shadow: #0006;
 
@@ -61,6 +62,8 @@
   --knf-lit: color-mix(in srgb, var(--knf-signal), var(--knf-pointer) 40%);
   --knf-warning: #ffd177;
   --knf-clip: #f88962;
+  --knf-white-key: #46474b;
+  --knf-black-key: #c9cbd0;
   --knf-ivory: linear-gradient(#848484, #c6c6c6 18%, #bebebe 94%, #8f8f8f);
   --knf-ebony: linear-gradient(#232323, #353535 85%, #454545 90%, #292929 96%);
   --knf-note-on: linear-gradient(
@@ -109,4 +112,77 @@
   --knf-rotor-shadow: 0 1px 2px #0002, 2px 5px 5px #0005;
   --knf-thumb-shadow: 0 1.5px 2px #0004, 1px 3px 5px #0004;
   --knf-label-shadow: 0 1px #0002;
+}
+
+.knf[data-theme='plum'],
+.knf [data-theme='plum'] {
+  --knf-case: #100d13;
+  --knf-panel: #2e2433;
+  --knf-well: #241b29;
+  --knf-bar: #2a1f2d;
+  --knf-key: #49384e;
+  --knf-pressed: #67506d;
+  --knf-ink: #f4ecf4;
+  --knf-muted: #d4c5d5;
+  --knf-off: #aa95af;
+  --knf-cap: #e3d7df;
+  --knf-rotor: #604e65;
+  --knf-index: #2b202e;
+  --knf-track: #4a374f;
+  --knf-arc: #e4d6e8;
+  --knf-rail: #49394b;
+  --knf-fill: #aa91ad;
+  --knf-thumb: #e0cede;
+  --knf-focus: #fff6ff;
+  --knf-pointer: #fff9ff;
+  --knf-signal: #91dac3;
+  --knf-blue: #4ca8f4;
+  --knf-red: #f27960;
+  --knf-violet: #aa9bff;
+  --knf-pink: #ed709c;
+}
+
+.knf[data-theme='light'],
+.knf [data-theme='light'] {
+  --knf-scheme: light;
+  --knf-library: #ffffff61;
+  --knf-case: #a6abb1;
+  --knf-panel: #eef0f2;
+  --knf-well: #dde1e5;
+  --knf-bar: #e3e6e9;
+  --knf-key: #f5f7f8;
+  --knf-pressed: #adb5be;
+  --knf-ink: #1b2027;
+  --knf-muted: #3e4754;
+  --knf-off: #596472;
+  --knf-cap: #414850;
+  --knf-rotor: #eff2f6;
+  --knf-index: #fff;
+  --knf-track: #c7cdd4;
+  --knf-arc: #465463;
+  --knf-rail: #b9c0c6;
+  --knf-fill: #64717f;
+  --knf-thumb: #313c47;
+  --knf-focus: #04090e;
+  --knf-pointer: #131d28;
+  --knf-shadow: #17233321;
+  --knf-deep-shadow: #19253737;
+  --knf-signal: #08654f;
+  --knf-warning: #885100;
+  --knf-clip: #b93617;
+  --knf-blue: #006bc2;
+  --knf-red: #be3e19;
+  --knf-green: #03745d;
+  --knf-lime: #527013;
+  --knf-gold: #925a03;
+  --knf-violet: #6447b5;
+  --knf-pink: #ae2659;
+  --knf-key-edge: inset 0 0 0 0.7px #ffffff85, inset 0 1px #ffffff92;
+  --knf-cap-shadow: inset 0 1px 1px #ffffff26, 1px 2px 2px #11223628, 0 5px 7px #1e314625;
+  --knf-rotor-shadow: 0 1px 2px #22334733, 1px 3px 4px #22334738;
+  --knf-label-shadow: 0 1px #ffffff44;
+  --knf-divider: #22334727;
+  --knf-popup-shadow: 0 5px 19px #18243342;
+  --knf-ivory: linear-gradient(#b0b8bf, #fff 20%, #f0f1f4 95%, #bec6cf);
+  --knf-ebony: linear-gradient(#1f262d, #36404b 85%, #495460 90%, #262e38 96%);
 }

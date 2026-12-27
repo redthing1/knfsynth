@@ -70,7 +70,7 @@ async function check() {
   })
   for (const [, text] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))
     vm.runInContext(text, frame)
-  assert.deepEqual(packets, ['ready'])
+  assert.deepEqual(packets, ['preferences', 'ready'])
   assert.equal(typeof frame.KNF.receive, 'function')
 }
 

@@ -4,6 +4,7 @@ import { installLibrary } from '../../editor/model/library.js'
 import { fileAccess } from '../files.js'
 import { midiInput } from './midi.js'
 import { host } from './audio.js'
+import { browserPreferences } from './preferences.js'
 
 export function start(bank, processor) {
   installLibrary(bank)
@@ -30,6 +31,7 @@ export function start(bank, processor) {
     audio: (callbacks) => host(callbacks, processor),
     leave: stop,
     files: fileAccess(),
+    preferences: browserPreferences(window),
     midi: navigator.requestMIDIAccess ? midiInput : null,
     navigation: locationState
   })

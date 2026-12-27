@@ -1,4 +1,5 @@
 #include "host/editor/view.hpp"
+#include "host/editor/preferences.hpp"
 #include "knf/patch/catalog.hpp"
 
 #include <charconv>
@@ -40,6 +41,20 @@ void view::terminated() noexcept try {
 }
 
 void view::message(std::string_view packet) noexcept try {
+  if (packet == "preferences") {
+    auto data = user_preferences().snapshot();
+    if (!data.empty()) {
+      reply(data);
+    }
+    return;
+  }
+  constexpr std::string_view change = "preference\n";
+  if (packet.starts_with(change)) {
+    if (!user_preferences().change(packet.substr(change.size()))) {
+      reply(R"({"error":"Preferences could not be saved"})");
+    }
+    return;
+  }
   if (packet == "poll") {
     recovering = false;
   }

@@ -1,4 +1,5 @@
 import { $, $$ } from '../fabric/elements.js'
+import { preferences } from './preferences.js'
 import { clamp, spec, targetTypes } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { lower, dragSource, peek } from '../panels/modulation.js'
@@ -23,7 +24,7 @@ import { get, param, editor } from './context.js'
 import { createDocuments } from './documents.js'
 import { save } from './files.js'
 import { reveal, toggleMap, selected } from './focus.js'
-import { help } from './help.js'
+import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
 import { listen as viewListen, setSolo } from './listening.js'
 import { refresh, animate } from './live.js'
@@ -243,7 +244,7 @@ function listen() {
     }
     if (k === '?') {
       e.preventDefault()
-      help()
+      shortcuts()
       return
     }
     if (k === 'z' || k === 'x') {
@@ -296,6 +297,11 @@ export const start = (host) => {
   }
   editor.documents = createDocuments(editor, { change: notify, leave: leaveSound, draw, reveal })
   editor.host = host
+  editor.preferences = preferences(
+    host.preferences,
+    (theme) => $('#instrument').setAttribute('data-theme', theme),
+    () => say('Preferences apply to this window only')
+  )
   editor.audio = host.audio({ update, error: say })
   editor.midiInput = host.midi?.(input)
   listen()
