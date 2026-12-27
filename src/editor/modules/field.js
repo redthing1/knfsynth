@@ -1,12 +1,14 @@
-import { div, row, span, gap } from '../fabric/elements.js'
+import { limits, bandEdges } from '../../knf/patch/catalog.js'
+import { div, row, span, gap, icon } from '../fabric/elements.js'
+import { ms, freq, fmt } from '../fabric/parameter.js'
+import { canvas, svg } from '../fabric/plot.js'
 import { bank, fieldBands } from '../model/bank.js'
 import { clamp } from '../model/patch.js'
-import { canvas, svg, activePlot } from './graph.js'
-import { pair } from './modules.js'
-import { icon, val, drag, live, ms, freq, fmt, refresh, say } from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { read } from '../workspace/toolbar.js'
-import { limits, bandEdges } from '../../knf/patch/catalog.js'
+import { val, editor } from '../workspace/context.js'
+import { pair, drag } from '../workspace/controls.js'
+import { activePlot, live, refresh } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
+import { read } from '../workspace/readout.js'
 
 let serial = 0
 const frames = (m) => (m.kind === 'bank' ? val(m, 'partials').points : val(m, 'points'))

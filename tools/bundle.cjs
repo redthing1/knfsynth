@@ -10,17 +10,18 @@ async function bundle(esbuild, input) {
     absWorkingDir: root,
     bundle: true,
     write: false,
+    metafile: true,
     target: 'es2022',
     charset: 'utf8',
     format: 'iife',
     ...input
   })
-  return result.outputFiles[0].text
+  return { script: result.outputFiles[0].text, modules: result.metafile.inputs }
 }
 
 async function browser(esbuild) {
   // local files have no server. carry the worklet as a self-contained script.
-  const processor = await bundle(esbuild, {
+  const { script: processor } = await bundle(esbuild, {
     stdin: {
       sourcefile: 'processor.js',
       resolveDir: root,
@@ -47,7 +48,7 @@ module.exports = { native, browser }
 
 async function main() {
   const esbuild = require(path.resolve(process.argv[2]))
-  const source = await browser(esbuild)
+  const { script: source } = await browser(esbuild)
   if (process.argv.includes('--check')) {
     if (fs.readFileSync(target, 'utf8') !== source)
       throw Error('Browser editor changed. Build the knf-browser target.')

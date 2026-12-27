@@ -1,7 +1,7 @@
-import { div } from '../fabric/elements.js'
+import { div, $, mark } from '../fabric/elements.js'
 import { clamp } from '../model/patch.js'
-import { $, mark, refresh } from './base.js'
-import { editorRegion, into, selected } from './layout.js'
+import { refresh } from './live.js'
+import { editorRegion, into } from './scroll.js'
 
 // Keep control sizes independent of the host surfaces. More room can reveal
 // extra editors, but resizing never reloads a patch or touches audio state.
@@ -103,7 +103,7 @@ function separator(rail) {
 }
 export let trackSurface
 
-function resizeSurface() {
+function resizeSurface(selected) {
   $('#dock').prepend(separator(false))
   const editors = $('#editors')
   // A saved scrollTop can put a focused module many screens away after

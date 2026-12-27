@@ -1,9 +1,9 @@
+import { math } from '../../host/wasm/module.js'
+import { limits } from '../../knf/patch/catalog.js'
 import { framesAt } from '../../knf/patch/frames.js'
 import { clean } from './compose.js'
 import { copy, unique, address } from './patch.js'
 import { paste, collect } from './transfer.js'
-import { math } from '../../host/wasm/module.js'
-import { limits } from '../../knf/patch/catalog.js'
 
 // One patch value owns the spectrum and the selection to which its two
 // group controls apply. A new source can take over that selection later.

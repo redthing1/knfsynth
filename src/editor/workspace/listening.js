@@ -1,0 +1,117 @@
+import { $, pressed, span, icon, short } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
+import { get, part, editor } from './context.js'
+import { refresh, live } from './live.js'
+
+function setSolo(id) {
+  const s = editor.session
+  s.solo = s.solo === id ? '' : id
+  editor.audio.solo(s.solo)
+  listen('')
+}
+// The headphones override the monitor, never the solo underneath it.
+let endTap
+function monitor(id, band = '') {
+  const s = editor.session
+  s.monitor = id
+  s.band = id ? band : ''
+  editor.audio.listen(id, s.band)
+  monitorLabel()
+  refresh()
+}
+
+function listen(id, band = '') {
+  endTap?.()
+  monitor(id === editor.session.monitor && band === editor.session.band ? '' : id, band)
+}
+
+function pressTap(e, id, band) {
+  if (e.button !== 0 || !e.isPrimary) return
+  endTap?.()
+  const { session: s } = editor,
+    old = s.monitor,
+    oldBand = s.band,
+    button = e.currentTarget
+  const chosen = id === old && band === oldBand
+  const controller = new AbortController()
+  const options = { capture: true, signal: controller.signal }
+  endTap = (event) => {
+    if (event?.pointerId != null && event.pointerId !== e.pointerId) return
+    controller.abort()
+    endTap = null
+    if (editor.session !== s) return
+    const click =
+      event?.type === 'pointerup' &&
+      event.timeStamp - e.timeStamp < 240 &&
+      button.contains(document.elementFromPoint(event.clientX, event.clientY))
+    if (!click) monitor(old, oldBand)
+    else if (chosen) monitor('')
+  }
+  for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, endTap, options)
+  window.addEventListener('blur', endTap, { signal: controller.signal })
+  button.addEventListener('lostpointercapture', endTap, options)
+  button.setPointerCapture(e.pointerId)
+  monitor(id, band)
+}
+
+function tapName(m, band) {
+  if (band === 'high') return 'High harmonics'
+  if (band === 'group') return 'Partial group'
+  if (m.kind === 'amp') return 'Echo input'
+  if (m.kind === 'echo') return 'Echo return'
+  return m.name
+}
+
+function tap(m, band = '') {
+  const name = tapName(m, band)
+  const el = icon(
+    'Listen to ' + name + ' alone',
+    'headphones',
+    (e) => {
+      if (e.detail === 0) listen(m.id, band) // keyboard and assistive activation
+    },
+    'icon monitor'
+  )
+  el.title += ' · Hold to audition, click to keep'
+  el.addEventListener('pointerdown', (e) => pressTap(e, m.id, band))
+  el.dataset.tap = m.id
+  el.dataset.band = band
+  return live(el, (n) =>
+    pressed(n, editor.session.monitor === m.id && editor.session.band === band)
+  )
+}
+
+function monitorLabel() {
+  const slot = $('#monitor')
+  if (!slot) return
+  const { session: s } = editor
+  const m = get(s.monitor),
+    solo = get(s.solo)
+  slot.hidden = !m && !solo
+  if (slot.hidden) {
+    slot.replaceChildren()
+    return
+  }
+  const name = m
+    ? [part(m.id)?.name, tapName(m, s.band)].filter(Boolean).join(' · ')
+    : 'Solo · ' + solo.name
+  const label =
+    m && solo
+      ? 'Return to solo · ' + solo.name
+      : solo
+        ? 'Clear solo · ' + solo.name
+        : 'Return to mix'
+  const clear = short(label, '', () => (m ? listen('') : setSolo(s.solo)), 'flat clear-tap')
+  if (m) clear.append(symbol('headphones'))
+  clear.append(span('', name))
+  clear.append(symbol('close'))
+  slot.replaceChildren(clear)
+}
+
+function solo(b) {
+  const key = short('Solo ' + b.name, 'S', () => setSolo(b.id), 'solo')
+  key.dataset.solo = b.id
+  return live(key, (n) => pressed(n, editor.session.solo === b.id))
+}
+
+export { setSolo, listen, tap, tapName, monitorLabel, solo }

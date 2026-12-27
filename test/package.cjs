@@ -6,9 +6,30 @@ const { native } = require('../tools/bundle.cjs')
 const { fragments } = require('../tools/editor.cjs')
 const { pack } = require('../tools/library.cjs')
 
+function checkImports(modules) {
+  const checked = new Set()
+  const chain = new Set()
+  function visit(name) {
+    if (checked.has(name)) return
+    assert(!chain.has(name), 'Circular editor import through ' + name)
+    chain.add(name)
+    for (const dep of modules[name].imports) {
+      if (name.startsWith('src/editor/fabric/'))
+        assert(dep.path.startsWith('src/editor/fabric/'), name + ' requires ' + dep.path)
+      visit(dep.path)
+    }
+    chain.delete(name)
+    checked.add(name)
+  }
+  for (const name of Object.keys(modules)) {
+    assert(!name.startsWith('src/host/web/'), name + ' included in the native window')
+    visit(name)
+  }
+}
+
 async function check() {
-  const script = await native(require(path.resolve(process.argv[2])))
-  assert.doesNotMatch(script, /AudioWorkletProcessor|src\/host\/web\//)
+  const { script, modules } = await native(require(path.resolve(process.argv[2])))
+  checkImports(modules)
   const parts = fragments(script)
   const { entries } = pack()
   assert.equal(parts.length, entries.length + 1)

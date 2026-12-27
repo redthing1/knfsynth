@@ -1,47 +1,3 @@
-import { div, span, row, head, panel, gap } from '../fabric/elements.js'
-import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
-import { clamp } from '../model/patch.js'
-import { bankLink } from './bank.js'
-import { scanDials, fieldDisplay } from './field.js'
-import { chart, canvas, curve, svg as viewSvg } from './graph.js'
-import { takeChooser } from './take.js'
-import {
-  feed,
-  frame,
-  selectStroke,
-  switchType,
-  scoped,
-  highlight,
-  open,
-  tap,
-  zoomModule,
-  moduleActions,
-  pin
-} from '../workspace/actions.js'
-import {
-  icon,
-  short,
-  cmd,
-  get,
-  part,
-  val,
-  param,
-  live,
-  knob,
-  number,
-  fader,
-  choice,
-  power,
-  $$,
-  segments,
-  refresh,
-  button,
-  $,
-  motion
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { setView } from '../workspace/layout.js'
 import {
   canDrive,
   shapes as patchShapes,
@@ -50,6 +6,43 @@ import {
   labels as patchLabels,
   filterEngines
 } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  gap,
+  $$,
+  $,
+  icon,
+  short,
+  cmd,
+  textButton as button
+} from '../fabric/elements.js'
+import { canvas, curve } from '../fabric/plot.js'
+import { symbol } from '../fabric/symbols.js'
+import { clamp } from '../model/patch.js'
+import { feed, switchType, scoped, moduleActions } from '../workspace/actions.js'
+import { frame, get, part, val, param, editor } from '../workspace/context.js'
+import {
+  knob,
+  number,
+  choice,
+  power,
+  segments,
+  pair,
+  slides as keys,
+  ioNames
+} from '../workspace/controls.js'
+import { tap } from '../workspace/listening.js'
+import { live, refresh, motion } from '../workspace/live.js'
+import { selectStroke, highlight, open, zoomModule, pin, setView } from '../workspace/navigation.js'
+import { bankLink } from './bank.js'
+import { scanDials, fieldDisplay } from './field.js'
+import { chart } from './graph.js'
+import { takeChooser } from './take.js'
 
 const shapeNames = ['sine', 'triangle', 'saw', 'square', 'bend']
 function shapes(m) {
@@ -64,20 +57,6 @@ function shapes(m) {
   return choices
 }
 
-function pair(m, k, label, steps = false) {
-  return row(
-    'pair',
-    span('pair-name', label || param(m, k).name),
-    gap(),
-    number(m, k, { arrows: steps })
-  )
-}
-
-function keys(m) {
-  return ['a', 'd', 's', 'r'].map((k) => fader(m, k, { caption: k.toUpperCase(), length: 48 }))
-}
-
-const ioNames = ['PM', 'FM', 'Sync', 'Ring']
 function io(m) {
   const b = part(m.id)
   if (b.sources.length < 2 || !canDrive(m)) return null
@@ -157,7 +136,7 @@ function cap(m, big) {
         'flat node-title'
       )
     : button(title, () => highlight(m.id), 'flat node-title')
-  if (type) label.append(controlIcon('down'))
+  if (type) label.append(symbol('down'))
   if (title !== patchLabels[m.kind])
     label.title = title + ' · ' + patchLabels[m.kind] + ' · choose engine'
   const n = head('module-title', power(m), label)
@@ -208,7 +187,7 @@ function cap(m, big) {
 }
 
 function pinButton(m) {
-  const keep = icon('Keep ' + m.name + ' on Desk', glyph('pin'), () => pin(m.id), 'icon pin')
+  const keep = icon('Keep ' + m.name + ' on Desk', 'pin', () => pin(m.id), 'icon pin')
   keep.dataset.keep = m.id
   return keep
 }
@@ -415,38 +394,4 @@ function busPanel() {
   return card
 }
 
-const glyphs = {
-  headphones: 'M2 14v-4a8 8 0 1 1 16 0v4M2 11h4v6H3a1 1 0 0 1-1-1zM18 11h-4v6h3a1 1 0 0 0 1-1z',
-  pin: 'M6 2h8m-7 1 .5 5L4 12h12l-3.5-4 .5-5M10 12v6',
-  save: 'M10 2v10M6 8l4 4 4-4M3 12v5h14v-5',
-  spacer: 'M3 3v14M17 3v14M10 4v12M6 7l4-4 4 4',
-  file: 'M2 5h6l2 2h8v10H2ZM3 10h14',
-  stop: 'M4 4H16V16H4Z',
-  help: 'M6 7a4 4 0 1 1 6.4 3.2Q10 11.6 10 13m0 3v.4',
-  prev: 'M12 4 6 10l6 6',
-  next: 'M8 4l6 6-6 6',
-  open: 'M4 12v4h4M16 8V4h-4M5 15 15 5',
-  loop: 'M3 8Q3 4 7 4h9M13 1l3 3-3 3M17 12q0 4-4 4H4m3 3-3-3 3-3',
-  flip: 'M9 3v14M6 5 1 15h5zM13 15h5V5z',
-  plus: 'M4 10h12M10 4v12',
-  matrix: 'M3 4h14M3 10h14M3 16h14M7 2v4M13 8v4M9 14v4'
-}
-
-function glyph(name) {
-  return () => {
-    const svg = viewSvg('svg', { viewBox: '0 0 20 20', class: 'kf-icon', 'aria-hidden': true })
-    svg.append(
-      viewSvg('path', {
-        d: glyphs[name],
-        stroke: 'currentColor',
-        'stroke-width': 1.85,
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        fill: name === 'stop' ? 'currentColor' : 'none'
-      })
-    )
-    return svg
-  }
-}
-
-export { modulePanel, busPanel, keys as slides, pair, glyph, ioNames, drawingLink }
+export { modulePanel, busPanel, drawingLink }

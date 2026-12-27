@@ -1,9 +1,11 @@
+import { fields } from '../../knf/patch/catalog.js'
 import { recall } from './recall.js'
 
 // one workspace per window. selecting a document also selects its view and undo history.
 export function workspaceState() {
   return {
     documents: null,
+    redraw: null,
     current: null,
     get session() {
       return this.current?.s
@@ -23,3 +25,24 @@ export function workspaceState() {
 
 export const editor = workspaceState()
 export const clipboard = { part: null, pad: null, motion: null, response: null }
+
+const color = (m) => (m.color ? 'var(--knf-' + m.color + ')' : 'var(--knf-muted)')
+const tint = (n, m) => {
+  n.style.setProperty('--ink', color(m))
+  return n
+}
+
+const get = (id) => editor.session.byId.get(id)
+const part = (id) => editor.session.owners.get(id)
+const val = (m, k) => editor.session.val(m, k)
+const param = (m, k) => editor.session.param(m, k)
+
+function signal(m, k, controls) {
+  return controls?.[m.id]?.[fields[m.kind].indexOf(k)] ?? val(m, k)
+}
+
+function frame(m) {
+  return editor.view.frames[m.id] || 0
+}
+
+export { color, tint, get, part, val, param, signal, frame }

@@ -1,6 +1,6 @@
-import { el, head, panel, gap } from '../fabric/elements.js'
-import { icon, dialog } from './base.js'
+import { el, head, panel, gap, icon } from '../fabric/elements.js'
 import { editor } from './context.js'
+import { dialog } from './messages.js'
 
 function help() {
   const detail = el('dl', '')

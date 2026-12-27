@@ -1,0 +1,188 @@
+import { modulators } from '../../knf/patch/catalog.js'
+import { $ } from '../fabric/elements.js'
+import { get, part, editor } from './context.js'
+import { toggleMap, revealPart, reveal, selected } from './focus.js'
+import { listen } from './listening.js'
+
+function setView(view) {
+  if (view === editor.layout && !editor.view.bankId && !editor.view.together) return
+  if (!editor.view.bankId && !editor.view.together)
+    editor.view.scroll[editor.layout] = $('#editors').scrollTop
+  editor.view.bankId = null
+  editor.view.together = null
+  editor.layout = view
+  editor.redraw.toolbar()
+  editor.redraw.editors()
+  reveal(editor.view.focus, view === 'Ranges')
+  editor.documents.navigate()
+}
+
+function openBank(m) {
+  const v = editor.view
+  if (!v.bankId) v.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
+  if (v.bankId !== m.id) v.scroll.Partials = 0
+  v.focus = v.bankId = m.id
+  v.part = part(m.id).id
+  toggleMap(false)
+  editor.redraw.editors()
+}
+
+function closeBank() {
+  if (editor.view.together) {
+    editor.view.bankId = null
+    editor.redraw.editors()
+    return
+  }
+  setView(editor.layout)
+}
+
+function follow(f = {}) {
+  editor.view.linkScroll = 0
+  editor.view.follow = f
+  editor.view.aux = 'Routes'
+  editor.view.fold = false
+  editor.redraw.dock()
+}
+
+function setDock(name) {
+  if (name === 'Routes' && editor.view.aux === 'Routes') editor.view.follow = {}
+  editor.view.aux = name
+  editor.view.fold = false
+  editor.redraw.dock()
+}
+
+function openPart(b) {
+  // A part already has a lane in Time. An explicit module jump may
+  // leave the timeline, but a click on the surrounding row stays here.
+  const { session: s, view: v, layout } = editor
+  if (b && layout === 'Time' && !v.bankId && !v.together) {
+    toggleMap(false)
+    v.focus = s.editorFor(b)
+    selected()
+    reveal(v.focus)
+  } else open(s.editorFor(b))
+}
+
+function open(id, detail = false) {
+  toggleMap(false)
+  const m = get(id)
+  if (!m) return
+  const s = editor.session,
+    v = editor.view,
+    b = part(id)
+  if (m.kind === 'macro' || m.kind === 'input') {
+    follow({ from: id })
+    return
+  }
+  if (m.kind === 'repeat') {
+    v.rule = id
+    setDock('Repeat')
+    return
+  }
+  if (modulators.includes(m.kind)) {
+    v.aux = 'Motion'
+    v.firstMod = id
+    v.fold = false
+    editor.redraw.dock()
+    reveal(id)
+    return
+  }
+  if (b && s.pad !== b.pad) selectPad(b.pad, '')
+  if (v.bankId) {
+    if (m.kind === 'bank' && !detail) return openBank(m)
+    v.bankId = null
+  }
+  if (v.together) {
+    if (v.together.ids.includes(id)) {
+      v.focus = id
+      v.part = b?.id || 'bus'
+      if (!$('.together')) editor.redraw.editors()
+      selected()
+      reveal(id)
+      return
+    }
+    v.together = null
+  }
+  v.focus = id
+  v.part = b?.id || 'bus'
+  const here = $('#editors [data-module="' + id + '"]')
+  if (here?.getClientRects().length && (!detail || v.detail.has(id) || editor.layout === 'Desk')) {
+    if (editor.layout === 'Desk') editor.redraw.context()
+    selected()
+    reveal(id)
+    return
+  }
+  v.collapsed.delete(v.part)
+  if (editor.layout === 'Time' && m.kind !== 'amp') setView('Desk')
+  if (detail) v.detail.add(id)
+  editor.redraw.editors()
+  reveal(id)
+}
+
+function highlight(id) {
+  if (id === editor.view.focus) return
+  editor.view.focus = id
+  if (!editor.view.together && editor.layout === 'Desk') editor.redraw.context()
+  selected()
+  revealPart()
+}
+
+function selectPad(pad, scope = '') {
+  toggleMap(false)
+  const s = editor.session,
+    v = editor.view,
+    changed = pad !== s.pad
+  s.select(pad, scope)
+  if (changed) {
+    listen('')
+    v.focus = s.editorFor()
+    v.together = null
+    if (v.bankId) v.bankId = get(v.focus)?.kind === 'bank' ? v.focus : null
+    v.kept = []
+    v.slots = []
+    if (get(v.event)?.pad !== pad) v.event = s.p.seq.events.find((e) => e.pad === pad)?.id
+    if (v.aux === 'Routes') v.follow = {}
+  }
+  editor.redraw.all()
+  if (changed) reveal(v.focus)
+}
+
+function pin(id) {
+  const v = editor.view
+  if (v.kept.includes(id)) v.kept.splice(v.kept.indexOf(id), 1)
+  else {
+    v.kept.push(id)
+    // A pin made in the extra columns stays reachable after narrowing.
+    if (editor.layout === 'Desk' && !v.slots.includes(id)) v.slots.push(id)
+  }
+  if (editor.layout === 'Desk' && !v.together) editor.redraw.context()
+  selected()
+}
+
+function zoomModule(m) {
+  const v = editor.view
+  if (v.detail.has(m.id)) v.detail.delete(m.id)
+  else v.detail.add(m.id)
+  v.focus = m.id
+  editor.redraw.editors()
+  reveal(m.id)
+}
+
+function selectStroke(scope) {
+  selectPad(editor.session.pad, scope)
+}
+
+export {
+  setView,
+  openBank,
+  closeBank,
+  follow,
+  setDock,
+  openPart,
+  open,
+  highlight,
+  selectPad,
+  pin,
+  zoomModule,
+  selectStroke
+}

@@ -1,5 +1,5 @@
-import { read, clamp, address } from './patch.js'
 import { defs } from '../../knf/patch/catalog.js'
+import { read, clamp, address } from './patch.js'
 
 // Ranges apply to every part. The same constraints govern the plot, dials,
 // keyboard entry and a kept control on Strip.

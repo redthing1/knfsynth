@@ -1,4 +1,4 @@
-import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
+import { $, $$ } from '../fabric/elements.js'
 import { clamp, spec, targetTypes } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { lower, dragSource, peek } from '../panels/modulation.js'
@@ -18,17 +18,22 @@ import {
   input
 } from '../panels/play.js'
 import { keep } from '../panels/strip.js'
-import { listen as viewListen, open, highlight, setSolo } from './actions.js'
 import { endAudition } from './audition.js'
-import { get, param, refresh, $, $$, say, animate } from './base.js'
-import { editor } from './context.js'
+import { get, param, editor } from './context.js'
 import { createDocuments } from './documents.js'
 import { save } from './files.js'
+import { reveal, toggleMap, selected } from './focus.js'
 import { help } from './help.js'
-import { reveal, swapEditor, workspace, sidebar, toggleMap, setView } from './layout.js'
+import { swapEditor, workspace, sidebar, context } from './layout.js'
+import { listen as viewListen, setSolo } from './listening.js'
+import { refresh, animate } from './live.js'
+import { say } from './messages.js'
+import { open, highlight, setView } from './navigation.js'
+import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
+import { showParam } from './readout.js'
 import { recall } from './recall.js'
 import { resizeSurface } from './resize.js'
-import { historyButtons, showParam, renderTop } from './toolbar.js'
+import { historyButtons, renderTop } from './toolbar.js'
 
 const views = recall.layouts
 
@@ -147,7 +152,7 @@ function update(info) {
 }
 
 function listen() {
-  resizeSurface()
+  resizeSurface(selected)
   $('#editors').addEventListener(
     'scroll',
     (e) => {
@@ -281,6 +286,14 @@ function leaveSound() {
 }
 
 export const start = (host) => {
+  editor.redraw = {
+    all: draw,
+    editors: workspace,
+    context,
+    toolbar: renderTop,
+    dock: lower,
+    pattern: showPattern
+  }
   editor.documents = createDocuments(editor, { change: notify, leave: leaveSound, draw, reveal })
   editor.host = host
   editor.audio = host.audio({ update, error: say })

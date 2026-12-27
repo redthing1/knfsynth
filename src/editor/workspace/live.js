@@ -1,0 +1,85 @@
+import { $$ } from '../fabric/elements.js'
+import { editor, part } from './context.js'
+
+function triggerAge(info, b) {
+  if (!info?.count) return -1
+  if (b && !info.timing?.[b.id]) return -1
+  if (
+    b?.pad &&
+    (info.scope?.slice(0, -1) !== b.pad ||
+      (editor.session.local && editor.session.local !== info.scope))
+  )
+    return -1
+  return b ? info.timing[b.id].age : info.age
+}
+
+function live(n, paint) {
+  n.dataset.reactive = ''
+  n.reactive = () => paint(n)
+  return n
+}
+// The Rack may have hundreds of off-screen plots. Keep them editable,
+// but spend animation time only on instruments visible in the window.
+const visible = new Set(),
+  watching = new Set()
+const observer = new IntersectionObserver((records) => {
+  for (const { target: n, isIntersecting } of records) {
+    if (!n.isConnected) continue
+    if (isIntersecting) {
+      visible.add(n)
+      n.reactive?.()
+      if (n.tick && editor.audio?.info && !editor.audio.info.preview) n.tick(editor.audio.info)
+    } else visible.delete(n)
+  }
+})
+function watch(n) {
+  if (!watching.has(n)) {
+    watching.add(n)
+    observer.observe(n)
+  }
+}
+
+function motion(n, paint) {
+  n.dataset.motion = ''
+  n.tick = (msg) => paint(msg, n)
+  watch(n)
+  return n
+}
+
+function animate(info) {
+  for (const n of visible) if (n.tick && n.isConnected) n.tick(info)
+}
+let rendering = 0
+function refresh() {
+  if (rendering) return
+  rendering = requestAnimationFrame(() => {
+    rendering = 0
+    for (const n of watching)
+      if (!n.isConnected) {
+        observer.unobserve(n)
+        watching.delete(n)
+        visible.delete(n)
+      }
+    for (const n of $$('[data-reactive]')) {
+      if (n.classList.contains('plot')) {
+        if (watching.has(n) && !visible.has(n) && n.painted) continue
+        watch(n)
+        n.painted = true
+      }
+      n.reactive()
+    }
+  })
+}
+
+const active = (node, module, paint) => {
+  const owner = part(module.id)
+  let visible = false
+  motion(node, (info, element) => {
+    if (!element.isConnected) return
+    const playing = triggerAge(info, owner) >= 0
+    if (visible || playing) paint(playing ? info : null)
+    visible = playing
+  })
+}
+
+export { triggerAge, live, motion, refresh, animate, active as activePlot }

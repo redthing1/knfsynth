@@ -1,34 +1,32 @@
-import { span, div, row, panel, head, gap } from '../fabric/elements.js'
+import { math } from '../../host/wasm/module.js'
+import { patternLengths } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import {
+  span,
+  div,
+  row,
+  panel,
+  head,
+  gap,
+  pressed,
+  $,
+  cmd,
+  short,
+  icon
+} from '../fabric/elements.js'
+import { midi, fmt } from '../fabric/parameter.js'
+import { canvas, curve } from '../fabric/plot.js'
+import { symbol } from '../fabric/symbols.js'
 import { addEvent } from '../model/compose.js'
 import { clamp } from '../model/patch.js'
 import { atStrike } from '../model/pattern_fit.js'
-import { canvas, curve } from '../modules/graph.js'
-import { pair, glyph } from '../modules/modules.js'
-import { poke } from './play.js'
-import { selectPad } from '../workspace/actions.js'
-import {
-  cmd,
-  short,
-  pressed,
-  icon,
-  live,
-  get,
-  drag,
-  midi,
-  fmt,
-  segments,
-  tint,
-  motion,
-  refresh,
-  $
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { read } from '../workspace/toolbar.js'
+import { get, tint, editor } from '../workspace/context.js'
+import { pair, segments, drag } from '../workspace/controls.js'
+import { live, motion, refresh } from '../workspace/live.js'
+import { selectPad } from '../workspace/navigation.js'
+import { read } from '../workspace/readout.js'
 import { trySound } from '../workspace/try_sound.js'
-import { math } from '../../host/wasm/module.js'
-import { patternLengths } from '../../knf/patch/catalog.js'
+import { poke } from './play.js'
 
 const movements = () => atStrike(editor.session.p)
 const free = (m, e) =>
@@ -53,7 +51,7 @@ function chooseSource(m) {
     m?.name || 'Velocity',
     'key lane-picker'
   )
-  b.append(controlIcon('down'))
+  b.append(symbol('down'))
   return b
 }
 
@@ -231,9 +229,9 @@ function inspect(e) {
   group.append(
     row(
       'event-title',
-      icon('Move earlier', glyph('prev'), () => step(-1)),
+      icon('Move earlier', 'prev', () => step(-1)),
       move,
-      icon('Move later', glyph('next'), () => step(1)),
+      icon('Move later', 'next', () => step(1)),
       gap(),
       short('Audition strike', pad?.name || midi(e.key), () => poke(e.key, e)),
       gap(),

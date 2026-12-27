@@ -1,25 +1,14 @@
-import { row, span } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import { row, span, cmd, icon } from '../fabric/elements.js'
+import { ms } from '../fabric/parameter.js'
+import { canvas } from '../fabric/plot.js'
+import { symbol } from '../fabric/symbols.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
-import { canvas } from './graph.js'
-import { glyph } from './modules.js'
-import {
-  val,
-  cmd,
-  icon,
-  drag,
-  live,
-  motion,
-  ms,
-  refresh,
-  get,
-  say,
-  triggerAge,
-  part
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
+import { val, get, part, editor } from '../workspace/context.js'
+import { drag } from '../workspace/controls.js'
+import { live, motion, refresh, triggerAge } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
 
 const { frames, rows } = media
 const current = (m) => val(m, 'asset').id
@@ -164,11 +153,11 @@ function takeChooser(m) {
   )
   live(select, (n) => {
     const { name } = rows.get(current(m))
-    n.replaceChildren(span('', name), controlIcon('down'))
+    n.replaceChildren(span('', name), symbol('down'))
     n.title = name + ' · Replace recording'
     n.classList.toggle('own', editor.session.has(m, 'asset'))
   })
-  const flip = icon('Reverse the cut', glyph('flip'), () => {
+  const flip = icon('Reverse the cut', 'flip', () => {
     const a = val(m, 'start'),
       b = val(m, 'end')
     editor.session.begin('Reverse')

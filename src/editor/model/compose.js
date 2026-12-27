@@ -1,14 +1,3 @@
-import { create } from './create.js'
-import {
-  lookup,
-  unique,
-  partOf,
-  spec,
-  copy,
-  targetTypes,
-  modules,
-  read as patchRead
-} from './patch.js'
 import {
   labels,
   defs,
@@ -21,6 +10,17 @@ import {
   shapes,
   carries
 } from '../../knf/patch/catalog.js'
+import { create } from './create.js'
+import {
+  lookup,
+  unique,
+  partOf,
+  spec,
+  copy,
+  targetTypes,
+  modules,
+  read as patchRead
+} from './patch.js'
 
 // Structure edits act on plain patch data. Views reference IDs only.
 const uid = (p) => 'n' + ++p.serial

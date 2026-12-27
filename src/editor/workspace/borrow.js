@@ -1,24 +1,29 @@
-import { div, span, row, head, marker, panel, gap } from '../fabric/elements.js'
+import { fixed, defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  marker,
+  panel,
+  gap,
+  pressed,
+  short,
+  textButton as button,
+  icon,
+  cmd
+} from '../fabric/elements.js'
+import { midi } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
 import { media } from '../model/material.js'
 import { constituents } from '../model/patch.js'
 import { copyPad, copyParts, nextKey } from '../model/transfer.js'
 import { audition } from './audition.js'
-import {
-  short,
-  pressed,
-  midi,
-  color,
-  button,
-  icon,
-  dialog as viewDialog,
-  cmd,
-  segments
-} from './base.js'
-import { editor } from './context.js'
+import { color, editor } from './context.js'
+import { segments } from './controls.js'
+import { dialog as viewDialog } from './messages.js'
 import { sounds as viewSounds } from './sounds.js'
-import { fixed, defs } from '../../knf/patch/catalog.js'
 
 function strokes(d, scope) {
   if (scope === 'A') return d.main
@@ -156,7 +161,7 @@ function borrow(wholePad, insert) {
         patch.pads.map((d) => cmd(d.name, () => choosePad(d))),
         span('borrow-name', pad.name)
       )
-      chooser.append(controlIcon('down'))
+      chooser.append(symbol('down'))
       tools.push(chooser)
       if (s.scope)
         tools.push(

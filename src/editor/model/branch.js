@@ -1,7 +1,7 @@
+import { limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
 import { address, unique } from './patch.js'
 import { collect, paste } from './transfer.js'
-import { limits } from '../../knf/patch/catalog.js'
 
 // Open up one partial range using ordinary source and part controls. After
 // either action the result can be built by hand, copied, changed or undone.

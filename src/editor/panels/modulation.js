@@ -1,7 +1,24 @@
-import { div, span, row, head, panel, gap, marker } from '../fabric/elements.js'
+import { math } from '../../host/wasm/module.js'
+import { fixed, colors, defs, modulators, labels } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  gap,
+  marker,
+  pressed,
+  $,
+  icon,
+  short,
+  cmd
+} from '../fabric/elements.js'
 import { openMenu } from '../fabric/input.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import { midi } from '../fabric/parameter.js'
+import { canvas, curve } from '../fabric/plot.js'
+import { symbol } from '../fabric/symbols.js'
 import {
   copyResponse as patchCopyResponse,
   pasteResponse as patchPasteResponse,
@@ -19,47 +36,35 @@ import {
   spec
 } from '../model/patch.js'
 import { envelope } from '../modules/envelope.js'
-import { chart, canvas, curve } from '../modules/graph.js'
-import { pair, slides, glyph } from '../modules/modules.js'
-import { showPattern } from './pattern.js'
-import { mixer, playingControls } from './performance.js'
-import { repeatPreview, repeatEditor } from './repeat.js'
-import { keepButton, updateStripTab, strip } from './strip.js'
-import { together } from './together.js'
-import { modActions, addMod, open, modMenu } from '../workspace/actions.js'
+import { chart } from '../modules/graph.js'
+import { modActions, addMod, modMenu } from '../workspace/actions.js'
+import { get, part, val, tint, color, editor, clipboard } from '../workspace/context.js'
 import {
-  icon,
-  short,
-  pressed,
-  cmd,
-  get,
-  part,
-  val,
-  live,
+  pair,
+  slides,
   knob,
   number,
   fader,
   choice,
   power,
   source,
-  tint,
-  drag,
-  $,
-  say,
-  midi,
-  color,
   segments,
-  refresh
-} from '../workspace/base.js'
-import { editor as studio, clipboard } from '../workspace/context.js'
-import { into } from '../workspace/layout.js'
+  drag
+} from '../workspace/controls.js'
+import { live, refresh } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
+import { open, follow, setDock } from '../workspace/navigation.js'
 import { recall } from '../workspace/recall.js'
 import { resetLower } from '../workspace/resize.js'
-import { math } from '../../host/wasm/module.js'
-import { fixed, colors, defs, modulators, labels } from '../../knf/patch/catalog.js'
+import { into } from '../workspace/scroll.js'
+import { showPattern } from './pattern.js'
+import { mixer, playingControls } from './performance.js'
+import { repeatPreview, repeatEditor } from './repeat.js'
+import { keepButton, updateStripTab, strip } from './strip.js'
+import { together } from './together.js'
 
-function assignments(f = studio.view.follow) {
-  const { session: s } = studio
+function assignments(f = editor.view.follow) {
+  const { session: s } = editor
   return s.p.links.filter(
     (l) =>
       (!f.from || l.from === f.from || l.via === f.from) &&
@@ -69,24 +74,16 @@ function assignments(f = studio.view.follow) {
 }
 
 function sources() {
-  return [...fixed, ...studio.session.p.mods]
-}
-
-function follow(f = {}) {
-  studio.view.linkScroll = 0
-  studio.view.follow = f
-  studio.view.aux = 'Routes'
-  studio.view.fold = false
-  lower()
+  return [...fixed, ...editor.session.p.mods]
 }
 
 function copyResponse(l) {
-  clipboard.response = patchCopyResponse(studio.session.p, l, studio.session.scopeFor(l))
+  clipboard.response = patchCopyResponse(editor.session.p, l, editor.session.scopeFor(l))
   say(clipboard.response.source.name + ' copied · open another control’s modulation mark to paste')
 }
 
 function pasteResponse(f) {
-  const s = studio.session
+  const s = editor.session
   const r = s.edit('Paste ' + clipboard.response.source.name + ' response', (p) => {
     const n = p.links.length
     const link = patchPasteResponse(p, clipboard.response, get(f.to), f.key)
@@ -96,34 +93,34 @@ function pasteResponse(f) {
 }
 
 function independent(l) {
-  studio.session.edit('Separate ' + get(l.from).name, (p) => {
+  editor.session.edit('Separate ' + get(l.from).name, (p) => {
     const m = copy(get(l.from))
     m.id = uid(p)
     m.name = unique(p.mods, m.name)
     m.color = colors[p.mods.length % colors.length]
     p.mods.push(m)
     l.from = m.id
-    studio.view.follow = { to: l.to, key: l.key }
+    editor.view.follow = { to: l.to, key: l.key }
   })
 }
 
 function actions(l) {
   const from = get(l.from)
   const list = [cmd('Copy response', () => copyResponse(l))]
-  if (from.kind !== 'input' && paths(studio.session.p, l.from).length > 1)
+  if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
     list.push(cmd('Give this route its own ' + from.name, () => independent(l)))
   list.push(
-    cmd('Remove assignment', () => studio.session.edit('Remove assignment', (p) => remove(p, l)))
+    cmd('Remove assignment', () => editor.session.edit('Remove assignment', (p) => remove(p, l)))
   )
   return list
 }
 
 function addLink(from, to, key) {
-  const s = studio.session
+  const s = editor.session
   const exists = s.p.links.find((r) => r.from === from && r.to === to && r.key === key)
-  studio.view.follow = { to, key }
-  studio.view.aux = 'Routes'
-  studio.view.fold = false
+  editor.view.follow = { to, key }
+  editor.view.aux = 'Routes'
+  editor.view.fold = false
   if (exists) {
     lower()
     return
@@ -143,7 +140,7 @@ function connectFrom(from, to, key) {
 }
 
 function destinations(from) {
-  const { session: s } = studio
+  const { session: s } = editor
   return patchDestinations(s.p).map((m) =>
     cmd(patchTitle(s.p, m), (anchor) => {
       const choices = connectFrom(from, m)
@@ -156,7 +153,7 @@ function modHead(m) {
   const n = live(
     short('See where ' + m.name + ' goes', '', () => follow({ from: m.id }), 'flat use-count'),
     (b) => {
-      const count = paths(studio.session.p, m.id).length
+      const count = paths(editor.session.p, m.id).length
       b.hidden = !count && m.kind === 'repeat'
       b.textContent = count + ' →'
     }
@@ -174,16 +171,16 @@ function modHead(m) {
 
 function modPanel(m) {
   const h = modHead(m),
-    editor = panel('motion-panel inset', h)
-  tint(editor, m)
-  editor.dataset.module = m.id
+    section = panel('motion-panel inset', h)
+  tint(section, m)
+  section.dataset.module = m.id
   if (m.kind === 'repeat') {
-    editor.append(repeatPreview(m))
+    section.append(repeatPreview(m))
   } else if (m.kind === 'map') {
     const keys = live(span('map-keys'), (n) => {
       n.textContent = m.input ? '' : midi(m.start) + ' → ' + midi(m.end)
     })
-    editor.append(
+    section.append(
       row(
         'mod-mid',
         div(
@@ -196,7 +193,7 @@ function modPanel(m) {
     )
   } else if (m.kind === 'env') {
     const pairs = row('env-slides', slides(m))
-    editor.append(
+    section.append(
       row(
         'mod-mid',
         div('display', chart(m), row('extras', pair(m, 'wait', 'Delay'), pair(m, 'curve', 'Bend'))),
@@ -216,7 +213,7 @@ function modPanel(m) {
         node.lastChild.hidden = m.clock !== 3
       }
     )
-    editor.append(
+    section.append(
       row(
         'mod-mid',
         div('display', chart(m), choices),
@@ -224,7 +221,7 @@ function modPanel(m) {
       )
     )
   }
-  return editor
+  return section
 }
 
 function macros(ms) {
@@ -240,7 +237,7 @@ function macros(ms) {
   const dials = row('macro-set')
   for (const m of ms) {
     const label = source(m, 'source macro-source')
-    const slot = studio.session.p.automation?.indexOf(m.id) ?? -1
+    const slot = editor.session.p.automation?.indexOf(m.id) ?? -1
     label.title += slot >= 0 ? ' · Host macro ' + (slot + 1) : ' · Right-click for automation'
     label.addEventListener('contextmenu', (e) => {
       e.preventDefault()
@@ -254,7 +251,7 @@ function macros(ms) {
 }
 
 function motions() {
-  const a = studio.session.p.mods
+  const a = editor.session.p.mods
   const r = div('motions')
   const mac = a.filter((m) => m.kind === 'macro')
   if (mac.length) r.append(macros(mac))
@@ -288,13 +285,13 @@ function plotRoute(m) {
     g,
     'Response curve',
     () => true,
-    (q) => studio.session.update(m, 'curve', 200 * (0.5 - q.y))
+    (q) => editor.session.update(m, 'curve', 200 * (0.5 - q.y))
   )
   return g
 }
 
 function viaChoices(l) {
-  const choose = (id) => studio.session.edit('Scale modulation', () => (l.via = id))
+  const choose = (id) => editor.session.edit('Scale modulation', () => (l.via = id))
   return [
     cmd('No scaling', () => choose('')),
     ...sources().map((src) => cmd(src.name, () => choose(src.id)))
@@ -315,7 +312,7 @@ function sharedFollow(l) {
 }
 
 function linkRow(l) {
-  const s = studio.session,
+  const s = editor.session,
     src = get(l.from),
     target = get(l.to),
     via = get(l.via),
@@ -361,7 +358,7 @@ function linkRow(l) {
         'link-output',
         amount,
         number(l, 'amount'),
-        controlIcon('right'),
+        symbol('right'),
         go,
         !b && sharedFollow(l),
         options
@@ -375,14 +372,14 @@ function linkRow(l) {
 }
 
 function routeTable() {
-  let f = studio.view.follow
+  let f = editor.view.follow
   if (
     (f.from && !get(f.from)) ||
-    (f.to && (!get(f.to) || !spec(studio.session.p, get(f.to), f.key)?.span))
+    (f.to && (!get(f.to) || !spec(editor.session.p, get(f.to), f.key)?.span))
   )
-    studio.view.follow = f = {}
+    editor.view.follow = f = {}
   const title = f.to
-    ? patchTitle(studio.session.p, get(f.to), f.key)
+    ? patchTitle(editor.session.p, get(f.to), f.key)
     : f.from
       ? get(f.from).name
       : 'All connections'
@@ -390,7 +387,7 @@ function routeTable() {
   if (f.from || f.to)
     top.append(
       short('Show all connections', 'All', () => follow()),
-      controlIcon('right')
+      symbol('right')
     )
   top.append(span('where', title), gap())
   if (f.to) {
@@ -455,21 +452,14 @@ function routeTable() {
   const out = panel('connections inset', top, list)
   const source = f.from && get(f.from)
   if (modulators.includes(source?.kind)) {
-    const editor = source.kind === 'macro' ? macros([source]) : modPanel(source)
-    return div('route-focus', editor, out)
+    const section = source.kind === 'macro' ? macros([source]) : modPanel(source)
+    return div('route-focus', section, out)
   }
   return out
 }
 
-function setDock(name) {
-  if (name === 'Routes' && studio.view.aux === 'Routes') studio.view.follow = {}
-  studio.view.aux = name
-  studio.view.fold = false
-  lower()
-}
-
 function peek(on) {
-  const v = studio.view
+  const v = editor.view
   if (!on) {
     if (!v.returnTo) return
     // Releasing V during a route drag must not unmount its knob.
@@ -477,7 +467,7 @@ function peek(on) {
       if (!v.pendingReturn)
         v.pendingReturn = requestAnimationFrame(function wait() {
           v.pendingReturn = 0
-          if (v === studio.view) peek(false)
+          if (v === editor.view) peek(false)
         })
       return
     }
@@ -490,7 +480,7 @@ function peek(on) {
       cancelAnimationFrame(v.pendingReturn)
       v.pendingReturn = 0
     }
-    const spot = studio.hover
+    const spot = editor.hover
     if (!spot || v.returnTo || !get(spot.to)) return
     v.returnTo = { aux: v.aux, fold: v.fold, follow: v.follow, linkScroll: v.linkScroll }
     follow(spot)
@@ -498,8 +488,8 @@ function peek(on) {
 }
 
 function lower() {
-  const s = studio.session,
-    v = studio.view,
+  const s = editor.session,
+    v = editor.view,
     h = $('#sources'),
     area = $('#lower')
   const names = recall.panels(s)
@@ -511,7 +501,7 @@ function lower() {
   )
   const tabs = segments('Lower panel', names, n, setDock)
   const stretch = pressed(
-    icon('More space for the lower panel', glyph('spacer'), () => {
+    icon('More space for the lower panel', 'spacer', () => {
       resetLower()
       v.tall = !v.tall
       v.fold = false
@@ -617,4 +607,4 @@ function dragSource(e) {
   window.addEventListener('keydown', escape)
 }
 
-export { assignments, follow, addLink, setDock, lower, dragSource, peek }
+export { assignments, addLink, lower, dragSource, peek }

@@ -81,7 +81,7 @@ module.exports = { fragments }
 
 async function main() {
   const esbuild = require(path.resolve(process.argv[2]))
-  const editor = await native(esbuild)
+  const { script: editor } = await native(esbuild)
   fs.writeFileSync(process.argv[3], source(fragments(editor)))
 }
 

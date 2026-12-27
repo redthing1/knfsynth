@@ -1,31 +1,18 @@
-import { div, span, row, head, panel, gap } from '../fabric/elements.js'
+import { math } from '../../host/wasm/module.js'
 import { menu } from '../fabric/controls.js'
+import { div, span, row, head, panel, gap, pressed, short, cmd } from '../fabric/elements.js'
+import { ms } from '../fabric/parameter.js'
+import { canvas, curve, fill } from '../fabric/plot.js'
 import { read, paths } from '../model/patch.js'
-import { openBank } from '../modules/bank.js'
 import { envelope } from '../modules/envelope.js'
 import { fieldTime, fieldControls } from '../modules/field.js'
-import { canvas, curve, fill } from '../modules/graph.js'
-import { pair } from '../modules/modules.js'
-import { open, tap, partMenu, addMod } from '../workspace/actions.js'
-import {
-  short,
-  pressed,
-  cmd,
-  part,
-  val,
-  param,
-  live,
-  number,
-  power,
-  drag,
-  ms,
-  source,
-  tint
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { workspace, setView, solo } from '../workspace/layout.js'
-import { read as viewRead } from '../workspace/toolbar.js'
-import { math } from '../../host/wasm/module.js'
+import { partMenu, addMod } from '../workspace/actions.js'
+import { part, val, param, tint, editor } from '../workspace/context.js'
+import { pair, number, power, source, drag } from '../workspace/controls.js'
+import { solo, tap } from '../workspace/listening.js'
+import { live } from '../workspace/live.js'
+import { openBank, open, setView } from '../workspace/navigation.js'
+import { read as viewRead } from '../workspace/readout.js'
 
 const ranges = [60, 125, 250, 500, 1000, 2000, 4000, 8000]
 function timeToolbar() {
@@ -35,7 +22,7 @@ function timeToolbar() {
     pressed(
       short('Include modulation envelopes', 'Envelopes', () => {
         v.showMod = !v.showMod
-        workspace()
+        editor.redraw.editors()
       }),
       v.showMod
     ),
@@ -45,7 +32,7 @@ function timeToolbar() {
         [60, 120, 250, 500, 1000, 2000, 3000, 4000].map((x) =>
           cmd(ms(x), () => {
             v.hold = x
-            workspace()
+            editor.redraw.editors()
           })
         ),
       'Gate ' + ms(v.hold)
@@ -56,7 +43,7 @@ function timeToolbar() {
         ranges.map((x) =>
           cmd(ms(x), () => {
             v.zoom = x
-            workspace()
+            editor.redraw.editors()
           })
         ),
       'Range ' + ms(v.zoom)

@@ -1,25 +1,28 @@
-import { div, span, row, head, panel, gap } from '../fabric/elements.js'
+import { defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  gap,
+  pressed,
+  mark,
+  short,
+  icon,
+  cmd,
+  textButton as viewButton
+} from '../fabric/elements.js'
+import { midi } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
 import { patternFit } from '../model/pattern_fit.js'
-import { glyph } from '../modules/modules.js'
 import { setLoop } from '../panels/play.js'
 import { ownAudition } from './audition.js'
-import {
-  short,
-  midi,
-  icon,
-  pressed,
-  cmd,
-  say,
-  button as viewButton,
-  dialog as viewDialog,
-  mark
-} from './base.js'
 import { editor } from './context.js'
+import { say, dialog as viewDialog } from './messages.js'
 import { phrase } from './phrase.js'
 import { sounds } from './sounds.js'
-import { defs } from '../../knf/patch/catalog.js'
 
 function address(m) {
   return m.kind === 'pad' ? m.name + ' · ' + midi(m.key) : m.name
@@ -35,7 +38,7 @@ function assignment(seq, route, redraw) {
     ],
     span('borrow-name', to ? address(to) : to === null ? 'Skip' : 'Assign…')
   )
-  button.append(controlIcon('down'))
+  button.append(symbol('down'))
   button.classList.toggle('unassigned', to === undefined)
 
   function choose(next) {
@@ -51,7 +54,7 @@ function assignment(seq, route, redraw) {
     label,
     phrase.strikes(seq, source),
     span('try-count', String(route.count)),
-    controlIcon('right'),
+    symbol('right'),
     button
   )
 }
@@ -98,7 +101,7 @@ function trySound() {
   function playback() {
     pressed(play, editor.playing)
     play.replaceChildren(
-      controlIcon(editor.playing ? glyph('stop') : 'right'),
+      symbol(editor.playing ? 'stop' : 'right'),
       editor.playing ? 'Stop' : 'Play'
     )
     mark(play, (editor.playing ? 'Stop' : 'Play') + ' pattern · Space')

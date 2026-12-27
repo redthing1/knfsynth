@@ -1,9 +1,9 @@
-import { div, span } from '../fabric/elements.js'
-import { svg } from '../modules/graph.js'
-import { midi } from './base.js'
-import { sounds } from './sounds.js'
 import { math } from '../../host/wasm/module.js'
 import { defs } from '../../knf/patch/catalog.js'
+import { div, span } from '../fabric/elements.js'
+import { midi } from '../fabric/parameter.js'
+import { svg } from '../fabric/plot.js'
+import { sounds } from './sounds.js'
 
 // draw from the same swung onsets the player uses. the workspace moves
 // the highlight with the rest of the pattern's step indicators.

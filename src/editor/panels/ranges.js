@@ -1,33 +1,32 @@
-import { div, span, row, panel, gap } from '../fabric/elements.js'
-import { menu, number as controlNumber } from '../fabric/controls.js'
-import { Parameter } from '../fabric/parameter.js'
-import { icon } from '../fabric/symbols.js'
-import { clamp, read } from '../model/patch.js'
-import { ranges } from '../model/ranges.js'
-import { canvas } from '../modules/graph.js'
-import { poke } from './play.js'
-import { partMenu, openPart } from '../workspace/actions.js'
-import {
-  short,
-  pressed,
-  number,
-  power,
-  val,
-  live,
-  motion,
-  drag,
-  mark,
-  midi,
-  $,
-  $$,
-  refresh,
-  segments,
-  icon as viewIcon
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { setView, workspace, solo } from '../workspace/layout.js'
 import { math } from '../../host/wasm/module.js'
 import { defs } from '../../knf/patch/catalog.js'
+import { menu, number as controlNumber } from '../fabric/controls.js'
+import {
+  div,
+  span,
+  row,
+  panel,
+  gap,
+  pressed,
+  mark,
+  $,
+  $$,
+  short,
+  icon as iconButton
+} from '../fabric/elements.js'
+import { Parameter, midi } from '../fabric/parameter.js'
+import { canvas } from '../fabric/plot.js'
+import { symbol } from '../fabric/symbols.js'
+import { clamp, read } from '../model/patch.js'
+import { ranges } from '../model/ranges.js'
+import { partMenu } from '../workspace/actions.js'
+import { val, editor } from '../workspace/context.js'
+import { number, power, segments, drag } from '../workspace/controls.js'
+import { showZone } from '../workspace/focus.js'
+import { solo } from '../workspace/listening.js'
+import { live, motion, refresh } from '../workspace/live.js'
+import { openPart, setView } from '../workspace/navigation.js'
+import { poke } from './play.js'
 
 const keyMode = () => !editor.session.kit && editor.view.rangeKey
 function domain() {
@@ -91,7 +90,7 @@ function rangeToolbar() {
     ? null
     : segments('Edit range', ['Velocity', 'Key'], keyMode() ? 'Key' : 'Velocity', (_, i) => {
         v.rangeKey = !!i
-        workspace()
+        editor.redraw.editors()
       })
   const link = pressed(
     short('Move matching boundaries together and share their fade', 'Join', () => {
@@ -100,7 +99,7 @@ function rangeToolbar() {
     }),
     s.linkRanges
   )
-  link.prepend(icon('links'))
+  link.prepend(symbol('links'))
   const pad = s.padData
   const alt = pad
     ? mark(
@@ -222,7 +221,7 @@ function tests(d) {
     initial: d.key ? (editor.view.rangeNote ?? editor.view.note) : editor.view.rangeVel,
     change: (p) => play(p.value)
   })
-  const check = viewIcon(
+  const check = iconButton(
     'Hear current ' + field.name.toLowerCase(),
     'right',
     () => play(field.value),
@@ -286,20 +285,4 @@ function rangeView(rackRow) {
   return view
 }
 
-function showZone(id) {
-  const region = $('.zone-list')
-  if (!region) return
-  for (const n of $$('[data-zone]', region)) {
-    const hit = n.dataset.zone === id
-    n.classList.toggle('current', hit)
-    if (hit) {
-      const a = n.getBoundingClientRect(),
-        r = region.getBoundingClientRect()
-      const header = $('.zone-axis', region).offsetHeight
-      if (a.bottom > r.bottom) region.scrollTop += a.bottom - r.bottom
-      if (a.top < r.top + header) region.scrollTop -= r.top + header - a.top
-    }
-  }
-}
-
-export { rangeToolbar, rangeView, showZone, rangeBadge }
+export { rangeToolbar, rangeView, rangeBadge }

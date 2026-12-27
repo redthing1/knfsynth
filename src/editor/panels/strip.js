@@ -1,29 +1,28 @@
-import { div, row, head, panel, span, gap } from '../fabric/elements.js'
+import { defs } from '../../knf/patch/catalog.js'
 import { menu, knob as controlKnob, number as controlNumber } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
-import { address, title, constituents } from '../model/patch.js'
-import { strip as patchStrip } from '../model/strip.js'
-import { lower, follow, setDock } from './modulation.js'
-import { together } from './together.js'
-import { open } from '../workspace/actions.js'
 import {
+  div,
+  row,
+  head,
+  panel,
+  span,
+  gap,
+  pressed,
+  $,
   icon,
   short,
-  pressed,
-  cmd,
-  knob,
-  number,
-  live,
-  get,
-  say,
-  $,
-  ask,
-  tint
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { workspace, setView } from '../workspace/layout.js'
-import { read } from '../workspace/toolbar.js'
-import { defs } from '../../knf/patch/catalog.js'
+  cmd
+} from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
+import { address, title, constituents } from '../model/patch.js'
+import { strip as patchStrip } from '../model/strip.js'
+import { get, tint, editor } from '../workspace/context.js'
+import { knob, number } from '../workspace/controls.js'
+import { live } from '../workspace/live.js'
+import { say, ask } from '../workspace/messages.js'
+import { open, setView, follow, setDock } from '../workspace/navigation.js'
+import { read } from '../workspace/readout.js'
+import { together } from './together.js'
 
 // A strip holds references. It has no DSP and it owns no parameter values.
 const S = patchStrip
@@ -43,7 +42,7 @@ function items() {
 }
 
 function redraw() {
-  if (editor.view.aux === 'Strip') return lower()
+  if (editor.view.aux === 'Strip') return editor.redraw.dock()
   updateStripTab()
 }
 
@@ -82,7 +81,7 @@ function keepButton(m, k) {
   if (!S.control(editor.session, path)) return null
   const b = short('Keep control on Strip · Q', 'Keep', () => {
     keep(path)
-    lower()
+    editor.redraw.dock()
   })
   return pressed(b, state().paths.includes(path))
 }
@@ -107,7 +106,7 @@ function show(c) {
     editor.view.rangeKey = c.key.startsWith('key')
     const b = c.m.kind === 'part' ? c.m : editor.session.group[0]
     editor.view.focus = editor.session.editorFor(b)
-    if (editor.layout === 'Ranges') workspace()
+    if (editor.layout === 'Ranges') editor.redraw.editors()
     else setView('Ranges')
   } else if (c.m.kind === 'pad') setDock('Kit')
   else open(c.m.id, true)
@@ -322,7 +321,7 @@ function strip() {
     (view) => view.pad === s.pad && view.fields.join() === w.paths.join()
   )
   const recall = menu('Recall or store a strip', views, saved?.name || 'Kept', 'flat strip-name')
-  recall.append(controlIcon('down'))
+  recall.append(symbol('down'))
   recall.disabled = !views().length
   const add = menu('Pick a control on the selected module', addMenu, '+ Control')
   const editors = together.button(

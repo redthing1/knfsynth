@@ -1,13 +1,12 @@
-import { div, span, head, el } from '../fabric/elements.js'
-import { icon } from '../fabric/symbols.js'
-import { ioNames } from '../modules/modules.js'
-import { short, pressed, mark, segments } from './base.js'
+import { div, span, head, el, pressed, mark, short } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
 import { editor } from './context.js'
+import { ioNames, segments } from './controls.js'
 
 function item(name, detail, onClick, check = false) {
   const b = short(
     name,
-    [check && icon('check'), span('borrow-name', name), span('borrow-detail', detail)],
+    [check && symbol('check'), span('borrow-name', name), span('borrow-detail', detail)],
     onClick,
     'flat'
   )

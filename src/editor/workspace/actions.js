@@ -1,3 +1,15 @@
+import {
+  modulators,
+  synths,
+  labels,
+  effects,
+  canDrive,
+  defs,
+  fields,
+  shapes,
+  limits
+} from '../../knf/patch/catalog.js'
+import { cmd } from '../fabric/elements.js'
 import { openMenu } from '../fabric/input.js'
 import { branch as patchBranch } from '../model/branch.js'
 import {
@@ -13,229 +25,11 @@ import {
 import { constituents, unique, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { collect } from '../model/transfer.js'
-import { openBank } from '../modules/bank.js'
-import { glyph } from '../modules/modules.js'
-import { follow, setDock, lower } from '../panels/modulation.js'
-import { draw } from './app.js'
-import { cmd, get, part, say, ask, refresh, $, icon, live, pressed } from './base.js'
 import { borrow } from './borrow.js'
-import { editor, clipboard } from './context.js'
-import {
-  toggleMap,
-  selected as viewSelected,
-  reveal,
-  workspace,
-  context,
-  setView,
-  revealPart
-} from './layout.js'
-import { monitorLabel } from './toolbar.js'
-import {
-  modulators,
-  synths,
-  labels,
-  effects,
-  canDrive,
-  defs,
-  fields,
-  shapes,
-  limits
-} from '../../knf/patch/catalog.js'
-
-function openPart(b) {
-  // A part already has a lane in Time. An explicit module jump may
-  // leave the timeline, but a click on the surrounding row stays here.
-  const { session: s, view: v, layout } = editor
-  if (b && layout === 'Time' && !v.bankId && !v.together) {
-    toggleMap(false)
-    v.focus = s.editorFor(b)
-    viewSelected()
-    reveal(v.focus)
-  } else open(s.editorFor(b))
-}
-
-function open(id, detail = false) {
-  toggleMap(false)
-  const m = get(id)
-  if (!m) return
-  const s = editor.session,
-    v = editor.view,
-    b = part(id)
-  if (m.kind === 'macro' || m.kind === 'input') {
-    follow({ from: id })
-    return
-  }
-  if (m.kind === 'repeat') {
-    v.rule = id
-    setDock('Repeat')
-    return
-  }
-  if (modulators.includes(m.kind)) {
-    v.aux = 'Motion'
-    v.firstMod = id
-    v.fold = false
-    lower()
-    reveal(id)
-    return
-  }
-  if (b && s.pad !== b.pad) selectPad(b.pad, '')
-  if (v.bankId) {
-    if (m.kind === 'bank' && !detail) return openBank(m)
-    v.bankId = null
-  }
-  if (v.together) {
-    if (v.together.ids.includes(id)) {
-      v.focus = id
-      v.part = b?.id || 'bus'
-      if (!$('.together')) workspace()
-      viewSelected()
-      reveal(id)
-      return
-    }
-    v.together = null
-  }
-  v.focus = id
-  v.part = b?.id || 'bus'
-  const here = $('#editors [data-module="' + id + '"]')
-  if (here?.getClientRects().length && (!detail || v.detail.has(id) || editor.layout === 'Desk')) {
-    if (editor.layout === 'Desk') context()
-    viewSelected()
-    reveal(id)
-    return
-  }
-  v.collapsed.delete(v.part)
-  if (editor.layout === 'Time' && m.kind !== 'amp') setView('Desk')
-  if (detail) v.detail.add(id)
-  workspace()
-  reveal(id)
-}
-
-function highlight(id) {
-  if (id === editor.view.focus) return
-  editor.view.focus = id
-  if (!editor.view.together && editor.layout === 'Desk') context()
-  viewSelected()
-  revealPart()
-}
-
-function selectPad(pad, scope = '') {
-  toggleMap(false)
-  const s = editor.session,
-    v = editor.view,
-    changed = pad !== s.pad
-  s.select(pad, scope)
-  if (changed) {
-    listen('')
-    v.focus = s.editorFor()
-    v.together = null
-    if (v.bankId) v.bankId = get(v.focus)?.kind === 'bank' ? v.focus : null
-    v.kept = []
-    v.slots = []
-    if (get(v.event)?.pad !== pad) v.event = s.p.seq.events.find((e) => e.pad === pad)?.id
-    if (v.aux === 'Routes') v.follow = {}
-  }
-  draw()
-  if (changed) reveal(v.focus)
-}
-
-function setSolo(id) {
-  const s = editor.session
-  s.solo = s.solo === id ? '' : id
-  editor.audio.solo(s.solo)
-  listen('')
-}
-// The headphones override the monitor, never the solo underneath it.
-let endTap
-function monitor(id, band = '') {
-  const s = editor.session
-  s.monitor = id
-  s.band = id ? band : ''
-  editor.audio.listen(id, s.band)
-  monitorLabel()
-  refresh()
-}
-
-function listen(id, band = '') {
-  endTap?.()
-  monitor(id === editor.session.monitor && band === editor.session.band ? '' : id, band)
-}
-
-function pressTap(e, id, band) {
-  if (e.button !== 0 || !e.isPrimary) return
-  endTap?.()
-  const { session: s } = editor,
-    old = s.monitor,
-    oldBand = s.band,
-    button = e.currentTarget
-  const chosen = id === old && band === oldBand
-  const controller = new AbortController()
-  const options = { capture: true, signal: controller.signal }
-  endTap = (event) => {
-    if (event?.pointerId != null && event.pointerId !== e.pointerId) return
-    controller.abort()
-    endTap = null
-    if (editor.session !== s) return
-    const click =
-      event?.type === 'pointerup' &&
-      event.timeStamp - e.timeStamp < 240 &&
-      button.contains(document.elementFromPoint(event.clientX, event.clientY))
-    if (!click) monitor(old, oldBand)
-    else if (chosen) monitor('')
-  }
-  for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, endTap, options)
-  window.addEventListener('blur', endTap, { signal: controller.signal })
-  button.addEventListener('lostpointercapture', endTap, options)
-  button.setPointerCapture(e.pointerId)
-  monitor(id, band)
-}
-
-function tapName(m, band) {
-  if (band === 'high') return 'High harmonics'
-  if (band === 'group') return 'Partial group'
-  if (m.kind === 'amp') return 'Echo input'
-  if (m.kind === 'echo') return 'Echo return'
-  return m.name
-}
-
-function tap(m, band = '') {
-  const name = tapName(m, band)
-  const el = icon(
-    'Listen to ' + name + ' alone',
-    glyph('headphones'),
-    (e) => {
-      if (e.detail === 0) listen(m.id, band) // keyboard and assistive activation
-    },
-    'icon monitor'
-  )
-  el.title += ' · Hold to audition, click to keep'
-  el.addEventListener('pointerdown', (e) => pressTap(e, m.id, band))
-  el.dataset.tap = m.id
-  el.dataset.band = band
-  return live(el, (n) =>
-    pressed(n, editor.session.monitor === m.id && editor.session.band === band)
-  )
-}
-
-function pin(id) {
-  const v = editor.view
-  if (v.kept.includes(id)) v.kept.splice(v.kept.indexOf(id), 1)
-  else {
-    v.kept.push(id)
-    // A pin made in the extra columns stays reachable after narrowing.
-    if (editor.layout === 'Desk' && !v.slots.includes(id)) v.slots.push(id)
-  }
-  if (editor.layout === 'Desk' && !v.together) context()
-  viewSelected()
-}
-
-function zoomModule(m) {
-  const v = editor.view
-  if (v.detail.has(m.id)) v.detail.delete(m.id)
-  else v.detail.add(m.id)
-  v.focus = m.id
-  workspace()
-  reveal(m.id)
-}
+import { get, part, editor, clipboard } from './context.js'
+import { setSolo, listen, tapName } from './listening.js'
+import { say, ask } from './messages.js'
+import { openBank, follow, open } from './navigation.js'
 
 function addPart(kind, bundle = null, share = false) {
   const s = editor.session
@@ -469,10 +263,6 @@ function moduleActions(m) {
   return list
 }
 
-function selectStroke(scope) {
-  selectPad(editor.session.pad, scope)
-}
-
 function addMod(kind, old = null, target) {
   const s = editor.session,
     v = editor.view
@@ -539,21 +329,7 @@ function modActions(m) {
   ]
 }
 
-function frame(m) {
-  return editor.view.frames[m.id] || 0
-}
-
 export {
-  open,
-  openPart,
-  highlight,
-  selectPad,
-  setSolo,
-  listen,
-  tap,
-  tapName,
-  pin,
-  zoomModule,
   addPart,
   partMenu,
   partActions,
@@ -564,12 +340,10 @@ export {
   feed,
   switchType,
   moduleActions,
-  selectStroke,
   addMod,
   modMenu,
   modActions,
   rename,
-  frame,
   scoped,
   branch
 }

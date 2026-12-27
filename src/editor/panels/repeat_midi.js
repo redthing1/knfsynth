@@ -1,10 +1,12 @@
-import { span } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
+import { span, cmd } from '../fabric/elements.js'
 import { openMenu } from '../fabric/input.js'
-import { icon } from '../fabric/symbols.js'
+import { symbol } from '../fabric/symbols.js'
 import { takeFor } from '../model/midi_take.js'
-import { cmd, live, motion, say, choice } from '../workspace/base.js'
 import { editor } from '../workspace/context.js'
+import { choice } from '../workspace/controls.js'
+import { live, motion } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
 
 async function save(m, take) {
   try {
@@ -90,7 +92,7 @@ function repeatMidi(m, keep) {
     label,
     'key repeat-midi'
   )
-  button.append(icon('down'))
+  button.append(symbol('down'))
   const paint = () => {
     if (m.channel) take.channel = m.channel
     let text = m.channel ? 'Ch ' + m.channel : 'MIDI'

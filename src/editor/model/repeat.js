@@ -1,6 +1,6 @@
+import { limits, repeatOrder } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { clamp } from './patch.js'
-import { limits, repeatOrder } from '../../knf/patch/catalog.js'
 
 const shift = limits.repeatShift
 const fields = {

@@ -1,25 +1,12 @@
-import { div, row, span, panel } from '../fabric/elements.js'
 import { fader as controlFader } from '../fabric/controls.js'
-import { Parameter } from '../fabric/parameter.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import { div, row, span, panel, pressed, id, $, $$, mark, short, icon } from '../fabric/elements.js'
+import { Parameter, midi } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
 import { clamp } from '../model/patch.js'
-import { glyph } from '../modules/modules.js'
-import { setDock } from './modulation.js'
-import { showPattern } from './pattern.js'
-import {
-  short,
-  pressed,
-  icon,
-  number,
-  knob,
-  id,
-  $,
-  $$,
-  midi,
-  say,
-  mark
-} from '../workspace/base.js'
 import { editor } from '../workspace/context.js'
+import { number, knob } from '../workspace/controls.js'
+import { say } from '../workspace/messages.js'
+import { setDock } from '../workspace/navigation.js'
 
 const keys = 'awsedftgyhujkolp;'
 const pads = 'asdfghjk'
@@ -52,7 +39,7 @@ function followPitch(key) {
   // a chord needs a single change of pitch rows. send all the notes first.
   followNote = requestAnimationFrame(() => {
     followNote = 0
-    if (!editor.session.pending && !editor.view.fold) showPattern()
+    if (!editor.session.pending && !editor.view.fold) editor.redraw.pattern()
   })
 }
 
@@ -181,10 +168,7 @@ function setLoop(want) {
 function refreshLoop() {
   const b = $('#toggle')
   if (!b) return
-  b.replaceChildren(
-    controlIcon(editor.playing ? glyph('stop') : 'right'),
-    editor.playing ? 'Stop' : 'Play'
-  )
+  b.replaceChildren(symbol(editor.playing ? 'stop' : 'right'), editor.playing ? 'Stop' : 'Play')
   pressed(b, editor.playing)
   b.setAttribute('aria-label', editor.playing ? 'Stop loop' : 'Play loop')
   if (!editor.playing) for (const n of $$('.playing')) n.classList.remove('playing')

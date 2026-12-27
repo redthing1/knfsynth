@@ -1,10 +1,13 @@
-import { clamp } from '../model/patch.js'
-import { fieldIndex, frameAt, selectFrame, insertFrame } from './field.js'
-import { canvas, activePlot } from './graph.js'
-import { val, $$, live, drag, fmt } from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { read } from '../workspace/toolbar.js'
 import { math } from '../../host/wasm/module.js'
+import { $$ } from '../fabric/elements.js'
+import { fmt } from '../fabric/parameter.js'
+import { canvas } from '../fabric/plot.js'
+import { clamp } from '../model/patch.js'
+import { val, editor } from '../workspace/context.js'
+import { drag } from '../workspace/controls.js'
+import { activePlot, live } from '../workspace/live.js'
+import { read } from '../workspace/readout.js'
+import { fieldIndex, frameAt, selectFrame, insertFrame } from './field.js'
 
 // sample each interval separately. two close frames can contain an entire dip
 // and opposite phases can cancel even when their levels are identical.

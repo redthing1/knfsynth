@@ -1,6 +1,6 @@
+import { modulators, defs, limits as patchLimits } from '../../knf/patch/catalog.js'
 import { bank } from '../model/bank.js'
 import { constituents } from '../model/patch.js'
-import { modulators, defs, limits as patchLimits } from '../../knf/patch/catalog.js'
 
 // Comparison files keep references to controls, never a second set of
 // their values. Rebuild the layout for the receiving window. Leave pixel

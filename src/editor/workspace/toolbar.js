@@ -1,14 +1,16 @@
-import { div, span, row } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
-import { title } from '../model/patch.js'
-import { glyph } from '../modules/modules.js'
-import { tapName, listen, setSolo } from './actions.js'
-import { icon, short, pressed, cmd, get, part, id, $, $$, segments, midi, ask } from './base.js'
+import { div, span, row, pressed, id, $, $$, icon, short, cmd } from '../fabric/elements.js'
+import { midi } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
 import { editor } from './context.js'
+import { segments } from './controls.js'
 import { openFile, save, playAs } from './files.js'
+import { toggleMap } from './focus.js'
 import { help as viewHelp } from './help.js'
-import { setView, toggleMap } from './layout.js'
+import { monitorLabel } from './listening.js'
+import { ask } from './messages.js'
+import { setView } from './navigation.js'
+import { read } from './readout.js'
 import { recall } from './recall.js'
 import { trySound } from './try_sound.js'
 
@@ -24,13 +26,13 @@ function renderTop() {
   const preset = menu(
     'Choose a patch',
     () => [
-      cmd('Try sounds with this pattern…', trySound, glyph('headphones')),
+      cmd('Try sounds with this pattern…', trySound, 'headphones'),
       ...presets().map((o) => cmd(o.name, () => load(o.key)))
     ],
     s.p.name,
     'preset'
   )
-  preset.append(controlIcon('down'))
+  preset.append(symbol('down'))
   preset.id = 'patch'
   const file = menu(
     'Save, open or reset',
@@ -73,7 +75,7 @@ function renderTop() {
     'flat copy-side'
   )
   const view = segments('Workspace', recall.layouts, editor.layout, (name) => setView(name))
-  const help = id(icon('Playing and editing · ?', glyph('help'), viewHelp, 'icon'), 'help')
+  const help = id(icon('Playing and editing · ?', 'help', viewHelp, 'icon'), 'help')
   const map = id(
     pressed(
       short('Show parts and routing', 'Parts', () => toggleMap()),
@@ -86,9 +88,9 @@ function renderTop() {
     row(
       'library',
       file,
-      icon('Previous patch', glyph('prev'), () => cycle(-1)),
+      icon('Previous patch', 'prev', () => cycle(-1)),
       preset,
-      icon('Next patch', glyph('next'), () => cycle(1))
+      icon('Next patch', 'next', () => cycle(1))
     ),
     row('history', undo, redo),
     row('ab', compare, cp),
@@ -99,33 +101,6 @@ function renderTop() {
   historyButtons()
   read()
   monitorLabel()
-}
-
-function monitorLabel() {
-  const slot = $('#monitor')
-  if (!slot) return
-  const { session: s } = editor
-  const m = get(s.monitor),
-    solo = get(s.solo)
-  slot.hidden = !m && !solo
-  if (slot.hidden) {
-    slot.replaceChildren()
-    return
-  }
-  const name = m
-    ? [part(m.id)?.name, tapName(m, s.band)].filter(Boolean).join(' · ')
-    : 'Solo · ' + solo.name
-  const label =
-    m && solo
-      ? 'Return to solo · ' + solo.name
-      : solo
-        ? 'Clear solo · ' + solo.name
-        : 'Return to mix'
-  const clear = short(label, '', () => (m ? listen('') : setSolo(s.solo)), 'flat clear-tap')
-  if (m) clear.append(controlIcon(glyph('headphones')))
-  clear.append(span('', name))
-  clear.append(controlIcon('close'))
-  slot.replaceChildren(clear)
 }
 
 function historyButtons() {
@@ -141,54 +116,4 @@ function historyButtons() {
   }
 }
 
-function read(name, value, scope) {
-  const n = $('#value')
-  if (!n) return
-  if (!name) {
-    n.replaceChildren(
-      span(
-        'patch-caption',
-        editor.session.kit
-          ? editor.session.padData.name +
-              ' · ' +
-              editor.session.group.length +
-              (editor.session.group.length === 1 ? ' part' : ' parts')
-          : editor.session.p.parts.length +
-              ' ' +
-              (editor.session.p.parts.length === 1 ? 'part' : 'parts') +
-              '  ·  ' +
-              editor.session.p.links.length +
-              ' routes'
-      )
-    )
-  } else {
-    n.replaceChildren(
-      span('control-name', name),
-      span('control-value', value ?? ''),
-      ...(scope ? [span('control-scope', scope)] : [])
-    )
-  }
-}
-
-function showParam(p) {
-  const s = editor.session,
-    m = p.node
-  if (!m) return
-  const desc =
-    m.kind === 'route'
-      ? get(m.from).name + ' → ' + title(s.p, get(m.to), m.key)
-      : title(s.p, m, p.key)
-  read(
-    desc,
-    p.format(),
-    s.scopeFor(m)
-      ? s.has(m, p.key)
-        ? s.scope === 'B'
-          ? s.padData.alt
-          : s.padData.main
-        : 'Shared'
-      : ''
-  )
-}
-
-export { renderTop, read, showParam, historyButtons, monitorLabel }
+export { renderTop, historyButtons }

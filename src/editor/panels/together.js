@@ -1,18 +1,11 @@
-import { span, row, div } from '../fabric/elements.js'
-import { targetTypes } from '../model/patch.js'
-import { open } from '../workspace/actions.js'
-import { short, live, pressed, part, get, $, $$ } from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import {
-  toggleMap,
-  workspace,
-  reveal,
-  revealPart,
-  fullEditor,
-  deskSpace,
-  sizeBoard
-} from '../workspace/layout.js'
 import { defs } from '../../knf/patch/catalog.js'
+import { span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
+import { targetTypes } from '../model/patch.js'
+import { fullEditor, deskSpace, sizeBoard } from '../workspace/board.js'
+import { part, get, editor } from '../workspace/context.js'
+import { toggleMap, reveal, revealPart } from '../workspace/focus.js'
+import { live } from '../workspace/live.js'
+import { open } from '../workspace/navigation.js'
 
 // A temporary group of full editors shares the controls on the strip or
 // the destinations of a gesture. The regular Desk and its pins stay put.
@@ -70,7 +63,7 @@ function button(title, paths) {
         if (!ids.includes(v.focus)) v.focus = ids[0]
         v.part = part(v.focus)?.id || 'bus'
         toggleMap(false)
-        workspace()
+        editor.redraw.editors()
       },
       'key together-button'
     ),
@@ -98,7 +91,7 @@ function back() {
   v.bankId = null
   v.focus = focus
   v.part = part
-  workspace()
+  editor.redraw.editors()
   const editors = $('#editors')
   if (editors.clientWidth !== width || editors.clientHeight !== height) reveal(v.focus)
   revealPart()

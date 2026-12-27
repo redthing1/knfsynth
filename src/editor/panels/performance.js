@@ -1,37 +1,36 @@
-import { head, panel, row, span, div, gap } from '../fabric/elements.js'
+import { math } from '../../host/wasm/module.js'
+import { synths, labels, defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
+import {
+  head,
+  panel,
+  row,
+  span,
+  div,
+  gap,
+  pressed,
+  $,
+  cmd,
+  short,
+  icon
+} from '../fabric/elements.js'
 import { openMenu } from '../fabric/input.js'
+import { ms, midi } from '../fabric/parameter.js'
+import { canvas, curve } from '../fabric/plot.js'
 import { addPad, addPart, removePad } from '../model/compose.js'
 import { unique, partOf, clamp } from '../model/patch.js'
 import { pastePad, nextKey, copyPad } from '../model/transfer.js'
-import { canvas, curve } from '../modules/graph.js'
-import { pair as viewPair } from '../modules/modules.js'
-import { strike } from './play.js'
-import { listen, selectPad } from '../workspace/actions.js'
-import {
-  cmd,
-  short,
-  icon,
-  pressed,
-  power,
-  knob,
-  choice,
-  number,
-  live,
-  drag,
-  ms,
-  midi,
-  $,
-  ask,
-  say,
-  motion
-} from '../workspace/base.js'
 import { borrow } from '../workspace/borrow.js'
 import { editor, clipboard } from '../workspace/context.js'
+import { pair as viewPair, power, knob, choice, number, drag } from '../workspace/controls.js'
 import { playAs } from '../workspace/files.js'
-import { into, reveal, solo } from '../workspace/layout.js'
-import { math } from '../../host/wasm/module.js'
-import { synths, labels, defs } from '../../knf/patch/catalog.js'
+import { reveal } from '../workspace/focus.js'
+import { solo, listen } from '../workspace/listening.js'
+import { live, motion } from '../workspace/live.js'
+import { ask, say } from '../workspace/messages.js'
+import { selectPad } from '../workspace/navigation.js'
+import { into } from '../workspace/scroll.js'
+import { strike } from './play.js'
 
 function choosePad(d) {
   const s = editor.session,

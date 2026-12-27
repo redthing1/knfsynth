@@ -1,35 +1,34 @@
-import { div, span, row, head, panel, marker, gap } from '../fabric/elements.js'
-import { menu, number as controlNumber } from '../fabric/controls.js'
-import { openMenu, entry } from '../fabric/input.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
-import { repeat } from '../model/repeat.js'
-import { repeatMidi } from './repeat_midi.js'
-import { open as viewOpen, addMod, modActions } from '../workspace/actions.js'
-import {
-  short,
-  pressed,
-  icon,
-  cmd,
-  live,
-  motion,
-  get,
-  tint,
-  power,
-  choice,
-  number,
-  drag,
-  midi,
-  $,
-  color,
-  say,
-  fmt
-} from '../workspace/base.js'
-import { editor as studio } from '../workspace/context.js'
 import { limits, defs, repeatOrder } from '../../knf/patch/catalog.js'
+import { menu, number as controlNumber } from '../fabric/controls.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  marker,
+  gap,
+  pressed,
+  $,
+  short,
+  icon,
+  cmd
+} from '../fabric/elements.js'
+import { openMenu, entry } from '../fabric/input.js'
+import { midi, fmt } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
+import { repeat } from '../model/repeat.js'
+import { addMod, modActions } from '../workspace/actions.js'
+import { get, tint, color, editor } from '../workspace/context.js'
+import { power, choice, number, drag } from '../workspace/controls.js'
+import { live, motion } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
+import { open as viewOpen } from '../workspace/navigation.js'
+import { repeatMidi } from './repeat_midi.js'
 
 const accents = (m) => m.accentLength || m.length
-const pass = (m) => studio.session.state.passes.get(m.id)
-const rules = () => studio.session.p.mods.filter((m) => m.kind === 'repeat')
+const pass = (m) => editor.session.state.passes.get(m.id)
+const rules = () => editor.session.p.mods.filter((m) => m.kind === 'repeat')
 const open = (m) => viewOpen(m.id)
 
 function ruleButton(b) {
@@ -72,7 +71,7 @@ function repeatPreview(m) {
 }
 
 function partTargets(m) {
-  const { session: s, view: v } = studio
+  const { session: s, view: v } = editor
   const area = div('repeat-targets')
   const others = s.p.parts.filter((b) => b.rule === m.id && b.pad !== s.pad)
   const targets = s.kit ? [...s.group, ...others] : s.p.parts
@@ -107,7 +106,7 @@ function keep(m) {
       say(result.reason)
       return
     }
-    studio.session.edit('Keep played pitches', () => repeat.imprint(m, result))
+    editor.session.edit('Keep played pitches', () => repeat.imprint(m, result))
     say('Play ' + source(result) + ' to hear the captured pitches')
   })
   let latest
@@ -142,7 +141,7 @@ function header(m) {
     'flat repeat-name'
   )
   picker.prepend(marker(color(m)))
-  picker.append(controlIcon('down'))
+  picker.append(symbol('down'))
   return head(
     'repeat-toolbar',
     row(
@@ -202,7 +201,7 @@ function actionLane(m, count, width) {
   const next = (i, tie) =>
     m.grid[i].action === (tie ? 'tie' : 'rest') ? 'hit' : tie ? 'tie' : 'rest'
   const set = (i, action) =>
-    studio.session.reshape(m, (grid) => {
+    editor.session.reshape(m, (grid) => {
       grid[i].action = action
     })
   cells(lane, count, width, (i) => {
@@ -236,7 +235,7 @@ function actionLane(m, count, width) {
     ({ x }, stroke) => {
       const at = slot(x)
       if (stroke.index === at && m.grid[at % count].action === stroke.mode) return
-      studio.session.reshape(m, (grid) => {
+      editor.session.reshape(m, (grid) => {
         for (let i = Math.min(at, stroke.index); i <= Math.max(at, stroke.index); i++)
           grid[i % count].action = stroke.mode
       })
@@ -248,7 +247,7 @@ function actionLane(m, count, width) {
 function values(m, count, width, key) {
   const lane = div('repeat-values repeat-' + key)
   const format = (v) => (key === 'gate' ? v + '%' : (v > 0 ? '+' : '') + fmt(v))
-  const controls = Array.from({ length: count }, (_, i) => repeat.cell(studio.session, m, i, key))
+  const controls = Array.from({ length: count }, (_, i) => repeat.cell(editor.session, m, i, key))
   cells(lane, count, width, (i) => {
     const control = controls[i]
     const field = div('repeat-value', controlNumber(control, { format }))
@@ -265,7 +264,7 @@ function values(m, count, width, key) {
 function accentLane(m, count, width) {
   const lane = div('repeat-accents')
   const params = Array.from({ length: count }, (_, i) =>
-    repeat.cell(studio.session, m, i, 'accent')
+    repeat.cell(editor.session, m, i, 'accent')
   )
   const controls = []
   cells(lane, count, width, (i) => {
@@ -305,7 +304,7 @@ function accentLane(m, count, width) {
       const at = slot(x),
         value = level(y)
       if (at === a.index && m.grid[at % count].accent === value) return
-      studio.session.reshape(m, (grid) => {
+      editor.session.reshape(m, (grid) => {
         const distance = Math.abs(at - a.index)
         for (let i = 1; i < distance; i++) {
           const index = (a.index + i * Math.sign(at - a.index)) % count
@@ -414,7 +413,7 @@ function labels(m) {
 }
 
 function repeatEditor() {
-  const { session: s, view: v } = studio
+  const { session: s, view: v } = editor
   const selected = get(v.rule)
   const m = selected?.kind === 'repeat' ? selected : get(s.recentPart?.rule) || rules()[0]
   v.rule = m.id
@@ -422,18 +421,18 @@ function repeatEditor() {
   scroll.onscroll = () => {
     v.scroll[m.id] = scroll.scrollLeft
   }
-  const editor = tint(
+  const section = tint(
     panel('repeat-editor inset', header(m), div('repeat-body', settings(m), scroll)),
     m
   )
-  editor.dataset.module = m.id
+  section.dataset.module = m.id
   requestAnimationFrame(() => {
-    if (editor.isConnected) {
+    if (section.isConnected) {
       scroll.scrollLeft = v.scroll[m.id] || 0
-      $('.repeat-targets', editor).scrollLeft = v.targetScroll || 0
+      $('.repeat-targets', section).scrollLeft = v.targetScroll || 0
     }
   })
-  return live(editor, (n) => n.classList.toggle('receiving', !!m.channel && !!m.playback))
+  return live(section, (n) => n.classList.toggle('receiving', !!m.channel && !!m.playback))
 }
 
 export { repeatEditor, repeatPreview, ruleButton }

@@ -1,99 +1,26 @@
-import { div, span } from '../fabric/elements.js'
-import { replace } from '../model/compose.js'
-import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
-import { bankOverview } from './bank.js'
-import { envelope } from './envelope.js'
-import { recording } from './take.js'
-import { frame as viewFrame } from '../workspace/actions.js'
-import {
-  mark,
-  val,
-  param,
-  drag,
-  live,
-  motion,
-  signal,
-  freq,
-  ms,
-  fmt,
-  part,
-  tint,
-  get
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { read as viewRead } from '../workspace/toolbar.js'
 import { math } from '../../host/wasm/module.js'
 import { fields, defs, limits } from '../../knf/patch/catalog.js'
 
-const ns = 'http://www.w3.org/2000/svg'
-function svg(name, attrs = {}) {
-  const n = document.createElementNS(ns, name)
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v)
-  return n
-}
-
-function canvas(title, cls = '') {
-  const plot = mark(div('plot ' + cls), title)
-  const g = svg('svg', {
-    viewBox: '0 0 360 100',
-    preserveAspectRatio: 'none',
-    'aria-hidden': true
-  })
-  plot.append(g)
-  plot.svg = g
-  plot.trace = (cls = 'main-line') => {
-    const path = svg('path', { class: cls })
-    g.append(path)
-    return (d) => path.setAttribute('d', d)
-  }
-  plot.handle = (label, style = 'node') => {
-    const point = span(style)
-    plot.append(point)
-    point.setAttribute('aria-hidden', 'true')
-    if (label) point.dataset.name = label
-    return (x, y) => {
-      point.style.left = x * 100 + '%'
-      point.style.top = y * 100 + '%'
-      point.hidden = x < 0 || x > 1 || y < 0 || y > 1
-    }
-  }
-  plot.text = (txt) => {
-    let t = plot.querySelector('.legend')
-    if (!t) {
-      t = span('legend')
-      plot.append(t)
-    }
-    t.textContent = txt
-  }
-  return plot
-}
-
-function curve(n, fn, x0 = 0, x1 = 1) {
-  let d = ''
-  for (let i = 0; i <= n; i++) {
-    const x = x0 + ((x1 - x0) * i) / n
-    d += (i ? 'L' : 'M') + (360 * x).toFixed(2) + ' ' + (100 * fn(x, i / n)).toFixed(2)
-  }
-  return d
-}
-
-const fill = (d) => d + ' L360 102 L0 102Z'
-const active = (n, m, fn) => {
-  const owner = part(m.id)
-  let anim = false
-  motion(n, (info, node) => {
-    if (!node.isConnected) return
-    const visible =
-      info?.count &&
-      (!owner || info.timing?.[owner.id]) &&
-      (!owner?.pad ||
-        (info.scope?.slice(0, -1) === owner.pad &&
-          (!editor.session.local || editor.session.local === info.scope)))
-    if (!visible && !anim) return
-    anim = !!visible
-    fn(visible ? info : null)
-  })
-}
+import { freq, ms, fmt } from '../fabric/parameter.js'
+import { svg, canvas, curve, fill } from '../fabric/plot.js'
+import { replace } from '../model/compose.js'
+import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
+import {
+  frame as viewFrame,
+  val,
+  param,
+  signal,
+  part,
+  tint,
+  get,
+  editor
+} from '../workspace/context.js'
+import { drag } from '../workspace/controls.js'
+import { live, activePlot as active } from '../workspace/live.js'
+import { read as viewRead } from '../workspace/readout.js'
+import { bankOverview } from './bank.js'
+import { envelope } from './envelope.js'
+import { recording } from './take.js'
 
 function waveform(m) {
   const osc = m.kind === 'osc',
@@ -438,4 +365,4 @@ function chart(m) {
   }[m.kind](m)
 }
 
-export { active as activePlot, chart, canvas, curve, fill, svg }
+export { chart }

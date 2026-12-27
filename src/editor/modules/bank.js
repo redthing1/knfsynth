@@ -1,38 +1,34 @@
-import { div, row, span, head, panel, gap } from '../fabric/elements.js'
-import { menu, number as controlNumber } from '../fabric/controls.js'
-import { Parameter } from '../fabric/parameter.js'
-import { icon } from '../fabric/symbols.js'
-import { bank } from '../model/bank.js'
-import { clamp } from '../model/patch.js'
-import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from './field.js'
-import { canvas, svg, curve, activePlot } from './graph.js'
-import { pair } from './modules.js'
-import { partialCurve } from './partial_curve.js'
-import { listen, open, tap } from '../workspace/actions.js'
-import {
-  short,
-  live,
-  cmd,
-  choice,
-  knob,
-  val,
-  fmt,
-  drag,
-  refresh,
-  $,
-  part,
-  get,
-  say,
-  ask,
-  icon as viewIcon,
-  segments,
-  pressed
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
-import { toggleMap, workspace, setView, into } from '../workspace/layout.js'
-import { read } from '../workspace/toolbar.js'
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
+import { menu, number as controlNumber } from '../fabric/controls.js'
+import {
+  div,
+  row,
+  span,
+  head,
+  panel,
+  gap,
+  $,
+  pressed,
+  short,
+  cmd,
+  icon as iconButton
+} from '../fabric/elements.js'
+import { Parameter, fmt } from '../fabric/parameter.js'
+import { canvas, svg, curve } from '../fabric/plot.js'
+import { symbol } from '../fabric/symbols.js'
+import { bank } from '../model/bank.js'
+import { clamp } from '../model/patch.js'
+import { val, part, get, editor } from '../workspace/context.js'
+import { pair, choice, knob, segments, drag } from '../workspace/controls.js'
+import { listen, tap } from '../workspace/listening.js'
+import { activePlot, live, refresh } from '../workspace/live.js'
+import { say, ask } from '../workspace/messages.js'
+import { open, openBank } from '../workspace/navigation.js'
+import { read } from '../workspace/readout.js'
+import { into } from '../workspace/scroll.js'
+import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from './field.js'
+import { partialCurve } from './partial_curve.js'
 
 // Detailed editing borrows the central area. The current pad, playing notes,
 // modulation source palette, dock, pins and ordinary workspace stay intact.
@@ -108,24 +104,6 @@ const values = {
   }
 }
 
-function openBank(m) {
-  const v = editor.view
-  if (!v.bankId) v.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
-  if (v.bankId !== m.id) v.scroll.Partials = 0
-  v.focus = v.bankId = m.id
-  v.part = part(m.id).id
-  toggleMap(false)
-  workspace()
-}
-
-function closeBank() {
-  if (editor.view.together) {
-    editor.view.bankId = null
-    workspace()
-    return
-  }
-  setView(editor.layout)
-}
 // This editor follows one partial as the user changes frames. Superficial
 // selection changes must never create a drawing or a stroke exception.
 function readout(m, label) {
@@ -327,7 +305,7 @@ function group(m) {
     },
     'Select'
   )
-  select.append(icon('down'))
+  select.append(symbol('down'))
   const split = short('Split partial group into a new source', 'Split', () => {
     try {
       const phases = {}
@@ -378,7 +356,7 @@ function count(m) {
         ),
     data(m).group.length + ' partials'
   )
-  size.append(icon('down'))
+  size.append(symbol('down'))
   return size
 }
 // Phase is easier to judge in a waveform. Reconstruct just the selected
@@ -423,9 +401,9 @@ function travel(m) {
   const step = (d) => selectFrame(m, clamp(fieldIndex(m) + d, 0, n - 1))
   const footer = row(
     'field-foot',
-    n > 1 && viewIcon('Previous frame', 'left', () => step(-1)),
+    n > 1 && iconButton('Previous frame', 'left', () => step(-1)),
     title,
-    n > 1 && viewIcon('Next frame', 'right', () => step(1)),
+    n > 1 && iconButton('Next frame', 'right', () => step(1)),
     gap(),
     fieldControls(m)
   )
@@ -454,7 +432,7 @@ function bankEditor(m) {
     (mode) => {
       const rebuild = (v.mode === 'Curves') !== (mode === 'Curves')
       v.mode = mode
-      if (rebuild) workspace()
+      if (rebuild) editor.redraw.editors()
       else refresh()
     }
   )
@@ -550,4 +528,4 @@ function overview(m) {
   return row('partial-overview', spectrum, levelCurve(m))
 }
 
-export { openBank, closeBank, bankEditor, bankLink, overview as bankOverview }
+export { bankEditor, bankLink, overview as bankOverview }

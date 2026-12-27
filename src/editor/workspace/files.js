@@ -1,7 +1,8 @@
+import { midi } from '../fabric/parameter.js'
 import { media } from '../model/material.js'
 import { translate } from '../model/translate.js'
-import { midi, say } from './base.js'
 import { editor } from './context.js'
+import { say } from './messages.js'
 import { recall } from './recall.js'
 
 let imported = 0

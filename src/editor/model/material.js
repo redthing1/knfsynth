@@ -1,6 +1,6 @@
-import { clamp, unique, copy, all } from './patch.js'
 import { documents } from '../../host/wasm/module.js'
 import { limits, optionalPorts, defs } from '../../knf/patch/catalog.js'
+import { clamp, unique, copy, all } from './patch.js'
 
 // Undo, comparisons and the DSP exchange small stable sample IDs. A saved
 // patch carries its own recordings, including sounds parked in other engines.

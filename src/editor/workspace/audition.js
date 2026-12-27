@@ -1,6 +1,6 @@
-import { icon } from '../fabric/symbols.js'
+import { pressed, textButton as viewButton } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
 import { clamp } from '../model/patch.js'
-import { button as viewButton, pressed } from './base.js'
 import { editor } from './context.js'
 
 let current
@@ -23,7 +23,7 @@ function audition(dialog, selection, report) {
       if (!e.detail) start(e)
     },
     'key hear',
-    [icon('right'), 'Hear']
+    [symbol('right'), 'Hear']
   )
   const hint = s.kit && !s.scope ? ' · Shift for the other stroke' : ''
   button.title = 'Hold to listen in this patch' + hint

@@ -1,7 +1,7 @@
+import { filterEngines, carries, limits } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { addMod, route } from './compose.js'
 import { address, title, spec, targetTypes, clamp, unique } from './patch.js'
-import { filterEngines, carries, limits } from '../../knf/patch/catalog.js'
 
 // The working strip, a relative edit and a macro have different lifetimes.
 // Only a named view or a musical change becomes part of the patch.

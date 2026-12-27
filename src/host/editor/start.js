@@ -1,6 +1,7 @@
 import { editor } from '../../editor/workspace/context.js'
 import { start as open, dismissPreview } from '../../editor/workspace/app.js'
-import { refresh, say } from '../../editor/workspace/base.js'
+import { refresh } from '../../editor/workspace/live.js'
+import { say } from '../../editor/workspace/messages.js'
 import { installLibrary } from '../../editor/model/library.js'
 import { fileAccess } from '../files.js'
 import { client } from './client.js'

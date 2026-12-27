@@ -1,3 +1,4 @@
+import { fields, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { changes, samePhrase } from './changes.js'
 import { replace } from './compose.js'
@@ -5,7 +6,6 @@ import { validate } from './material.js'
 import { copy, address, spec, read, all, constituents, title as patchTitle } from './patch.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
-import { fields, shapes } from '../../knf/patch/catalog.js'
 
 const control = (patch, id) =>
   patch.main.id === id ? patch.main : patch.mods.find((m) => m.id === id && m.kind === 'macro')

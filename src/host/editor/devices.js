@@ -1,7 +1,8 @@
 import { openMenu } from '../../editor/fabric/input.js'
-import { icon } from '../../editor/fabric/symbols.js'
-import { short, live, pressed, refresh, say } from '../../editor/workspace/base.js'
-import { span } from '../../editor/fabric/elements.js'
+import { symbol } from '../../editor/fabric/symbols.js'
+import { short, pressed, span } from '../../editor/fabric/elements.js'
+import { live, refresh } from '../../editor/workspace/live.js'
+import { say } from '../../editor/workspace/messages.js'
 
 function devices(send) {
   let state = {}
@@ -27,7 +28,7 @@ function devices(send) {
   function output() {
     const button = menuButton('output', '', 'audio-port')
     const label = span('port-label')
-    button.append(label, icon('down'))
+    button.append(label, symbol('down'))
     return live(button, () => {
       const text = state.audio === false ? 'Offline' : 'Output'
       if (label.textContent !== text) label.textContent = text

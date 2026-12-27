@@ -1,4 +1,4 @@
-import { el, span, button as controlButton, marker as controlMarker } from '../fabric/elements.js'
+import { fields } from '../../knf/patch/catalog.js'
 import {
   dialAngle,
   knob as controlKnob,
@@ -8,127 +8,21 @@ import {
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
+import {
+  span,
+  marker as controlMarker,
+  $,
+  mark,
+  row,
+  gap,
+  short,
+  icon
+} from '../fabric/elements.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, incoming, clamp } from '../model/patch.js'
-import { follow } from '../panels/modulation.js'
-import { selectPad } from './actions.js'
-import { editor } from './context.js'
-import { fields } from '../../knf/patch/catalog.js'
-
-const $ = (sel, el = document) => el.querySelector(sel)
-const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel))
-
-const mark = (n, text) => {
-  n.title = text
-  n.setAttribute('aria-label', text)
-  return n
-}
-
-const id = (n, name) => {
-  n.id = name
-  return n
-}
-
-const pressed = (n, state) => {
-  n.setAttribute('aria-pressed', !!state)
-  return n
-}
-
-const button = (name, action, style = 'key', text = name) =>
-  controlButton(name, { action, style, text })
-const short = (name, text, action, style = 'key') => mark(button(name, action, style, text), name)
-const icon = (name, glyph, action, style = 'icon') =>
-  controlButton(name, { icon: glyph, style, action })
-const cmd = (name, action, icon) => ({ name, action, icon })
-const color = (m) => (m.color ? 'var(--knf-' + m.color + ')' : 'var(--knf-muted)')
-const tint = (n, m) => {
-  n.style.setProperty('--ink', color(m))
-  return n
-}
-
-const get = (id) => editor.session.byId.get(id)
-const part = (id) => editor.session.owners.get(id)
-const val = (m, k) => editor.session.val(m, k)
-const param = (m, k) => editor.session.param(m, k)
-const fmt = (x, n = 1) => Number(x.toFixed(n)).toString().replace('-', '−')
-const midi = (k) =>
-  ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][k % 12] +
-  (Math.floor(k / 12) - 1)
-const ms = (x) => (x >= 1000 ? fmt(x / 1000, 2) + ' s' : fmt(x, x < 10 ? 1 : 0) + ' ms')
-const freq = (x) => (x >= 1000 ? fmt(x / 1000, 2) + ' kHz' : fmt(x, x < 100 ? 1 : 0) + ' Hz')
-function triggerAge(info, b) {
-  if (!info?.count) return -1
-  if (b && !info.timing?.[b.id]) return -1
-  if (
-    b?.pad &&
-    (info.scope?.slice(0, -1) !== b.pad ||
-      (editor.session.local && editor.session.local !== info.scope))
-  )
-    return -1
-  return b ? info.timing[b.id].age : info.age
-}
-
-function live(n, paint) {
-  n.dataset.reactive = ''
-  n.reactive = () => paint(n)
-  return n
-}
-// The Rack may have hundreds of off-screen plots. Keep them editable,
-// but spend animation time only on instruments visible in the window.
-const visible = new Set(),
-  watching = new Set()
-const observer = new IntersectionObserver((records) => {
-  for (const { target: n, isIntersecting } of records) {
-    if (!n.isConnected) continue
-    if (isIntersecting) {
-      visible.add(n)
-      n.reactive?.()
-      if (n.tick && editor.audio?.info && !editor.audio.info.preview) n.tick(editor.audio.info)
-    } else visible.delete(n)
-  }
-})
-function watch(n) {
-  if (!watching.has(n)) {
-    watching.add(n)
-    observer.observe(n)
-  }
-}
-
-function motion(n, paint) {
-  n.dataset.motion = ''
-  n.tick = (msg) => paint(msg, n)
-  watch(n)
-  return n
-}
-
-function animate(info) {
-  for (const n of visible) if (n.tick && n.isConnected) n.tick(info)
-}
-let rendering = 0
-function refresh() {
-  if (rendering) return
-  rendering = requestAnimationFrame(() => {
-    rendering = 0
-    for (const n of watching)
-      if (!n.isConnected) {
-        observer.unobserve(n)
-        watching.delete(n)
-        visible.delete(n)
-      }
-    for (const n of $$('[data-reactive]')) {
-      if (n.classList.contains('plot')) {
-        if (watching.has(n) && !visible.has(n) && n.painted) continue
-        watch(n)
-        n.painted = true
-      }
-      n.reactive()
-    }
-  })
-}
-
-function signal(m, k, controls) {
-  return controls?.[m.id]?.[fields[m.kind].indexOf(k)] ?? val(m, k)
-}
+import { editor, color, tint, get, val, param } from './context.js'
+import { live, motion } from './live.js'
+import { follow, selectPad } from './navigation.js'
 
 function field(m, k, node, wrap = true) {
   const s = editor.session,
@@ -256,44 +150,21 @@ function source(m, style = 'source', name = m.name) {
   return b
 }
 
-function dialog(label, ...content) {
-  const d = el('dialog', 'kf-popup float', ...content)
-  d.setAttribute('aria-label', label)
-  d.addEventListener('close', () => d.remove(), { once: true })
-  d.addEventListener('pointerdown', (e) => {
-    if (e.target === d) d.close()
-  })
-  $('#instrument').append(d)
-  d.showModal()
-  return d
+function pair(m, k, label, steps = false) {
+  return row(
+    'pair',
+    span('pair-name', label || param(m, k).name),
+    gap(),
+    number(m, k, { arrows: steps })
+  )
 }
 
-function ask(label, value, fn) {
-  const input = el('input', '')
-  input.value = value
-  input.spellcheck = false
-  input.maxLength = 22
-  input.setAttribute('aria-label', label)
-  const form = el('form', '', el('label', '', label, input), icon('Apply', 'check'))
-  form.lastChild.type = 'submit'
-  const d = dialog(label, form)
-  input.select()
-  form.onsubmit = (e) => {
-    e.preventDefault()
-    const text = input.value.trim()
-    d.close()
-    if (text && text !== value) fn(text)
-  }
+function keys(m) {
+  return ['a', 'd', 's', 'r'].map((k) => fader(m, k, { caption: k.toUpperCase(), length: 48 }))
 }
-let timeout
-function say(text) {
-  const n = $('#notice')
-  n.hidden = false
-  n.textContent = text
-  clearTimeout(timeout)
-  timeout = setTimeout(() => (n.hidden = true), 2300)
-}
-// A plotted edit snapshots once and uses the same Parameter as its dial.
+
+const ioNames = ['PM', 'FM', 'Sync', 'Ring']
+
 function drag(n, label, start, move, up) {
   n.classList.add('draggable')
   n.addEventListener('pointerdown', (e) => {
@@ -358,31 +229,6 @@ function drag(n, label, start, move, up) {
 }
 
 export {
-  $,
-  $$,
-  mark,
-  id,
-  pressed,
-  button,
-  short,
-  icon,
-  cmd,
-  color,
-  tint,
-  get,
-  part,
-  val,
-  param,
-  fmt,
-  midi,
-  ms,
-  freq,
-  live,
-  motion,
-  animate,
-  refresh,
-  signal,
-  triggerAge,
   knob,
   number,
   fader,
@@ -391,8 +237,8 @@ export {
   power,
   segments,
   source,
-  dialog,
-  ask,
-  say,
+  pair,
+  keys as slides,
+  ioNames,
   drag
 }

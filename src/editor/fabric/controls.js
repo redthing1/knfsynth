@@ -1,5 +1,5 @@
-import { editable, openMenu } from './input.js'
 import { el, span, row, button, glyph, label } from './elements.js'
+import { editable, openMenu } from './input.js'
 
 // A view subscribes only while connected. Moving or removing an editor does
 // not leave the parameter holding references to obsolete DOM fragments.

@@ -1,65 +1,37 @@
-import { div, span, row, head, panel, gap } from '../fabric/elements.js'
+import { defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { icon as controlIcon } from '../fabric/symbols.js'
+import { div, span, row, head, panel, gap, pressed, $, icon, short } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
 import { constituents, incoming } from '../model/patch.js'
-import { closeBank, bankEditor } from '../modules/bank.js'
-import { ioNames, busPanel, modulePanel, drawingLink } from '../modules/modules.js'
+import { bankEditor } from '../modules/bank.js'
+import { busPanel, modulePanel, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { newPad, padActions } from '../panels/performance.js'
 import { strike } from '../panels/play.js'
-import { rangeBadge, rangeToolbar, rangeView, showZone } from '../panels/ranges.js'
+import { rangeBadge, rangeToolbar, rangeView } from '../panels/ranges.js'
 import { ruleButton } from '../panels/repeat.js'
 import { refreshStrip } from '../panels/strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
-import {
-  setSolo,
-  open as viewOpen,
-  openPart,
-  rename,
-  partActions,
-  selectPad,
-  partMenu,
-  addFx,
-  addSound,
-  selectStroke,
-  tap as viewTap,
-  moduleActions
-} from './actions.js'
-import {
-  icon,
-  short,
-  pressed,
-  get,
-  part,
-  val,
-  live,
-  number,
-  fader,
-  power,
-  $,
-  $$,
-  segments,
-  refresh
-} from './base.js'
-import { editor as studio } from './context.js'
-import { resizeRail, trackSurface } from './resize.js'
-import { read, monitorLabel, renderTop } from './toolbar.js'
-import { defs } from '../../knf/patch/catalog.js'
+import { rename, partActions, partMenu, addFx, addSound, moduleActions } from './actions.js'
+import { fullEditor, deskSpace, sizeBoard } from './board.js'
+import { get, part, val, editor } from './context.js'
+import { ioNames, number, fader, power, segments } from './controls.js'
+import { selected } from './focus.js'
+import { tap as viewTap, monitorLabel, solo } from './listening.js'
+import { live, refresh } from './live.js'
+import { closeBank, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
+import { read } from './readout.js'
+import { resizeRail } from './resize.js'
+import { into } from './scroll.js'
 
 const padMark = (b, id) => {
   b.dataset.pad = id
   return b
 }
 
-function solo(b) {
-  const key = short('Solo ' + b.name, 'S', () => setSolo(b.id), 'solo')
-  key.dataset.solo = b.id
-  return live(key, (n) => pressed(n, studio.session.solo === b.id))
-}
-
 function devices(b) {
-  if (!b) return [...studio.session.p.bus, studio.session.p.echo, studio.session.p.main]
+  if (!b) return [...editor.session.p.bus, editor.session.p.echo, editor.session.p.main]
   return constituents(b)
 }
 
@@ -87,7 +59,7 @@ function flow(b) {
       n.title = m.name + ' → ' + to.name + ' · ' + defs.osc.link.options[val(m, 'link')]
     })
     const direct = live(span('direct', '+'), (n) => {
-      const on = val(m, 'level') > 0 || incoming(studio.session.p, m.id, 'level').length
+      const on = val(m, 'level') > 0 || incoming(editor.session.p, m.id, 'level').length
       n.style.opacity = on ? 1 : 0
       n.title = on ? 'Also mixed directly' : ''
     })
@@ -114,7 +86,7 @@ function partTarget(lane, b) {
 }
 
 function groupCard(b) {
-  const s = studio.session
+  const s = editor.session
   const name = short('Edit ' + b.name, b.name, () => openPart(b), 'flat part-name')
   name.addEventListener('dblclick', () => rename(b))
   const h = row(
@@ -140,7 +112,7 @@ function groupCard(b) {
 }
 
 function padList() {
-  const s = studio.session
+  const s = editor.session
   const list = div('pads')
   s.p.pads.forEach((d, i) => {
     const b = short('Edit ' + d.name, d.name, () => selectPad(d.id, ''), 'pad-select')
@@ -157,8 +129,8 @@ function padList() {
 }
 
 function sidebar() {
-  const s = studio.session,
-    v = studio.view
+  const s = editor.session,
+    v = editor.view
   const main = $('#map')
   const padTop = $('.pads', main)?.scrollTop || 0
   const old = $('.map-parts', main)?.scrollTop || 0
@@ -203,17 +175,6 @@ function sidebar() {
   }
 }
 
-function toggleMap(value) {
-  const work = $('#work')
-  const open = value ?? !work.classList.contains('show-map')
-  work.classList.toggle('show-map', open)
-  pressed($('#show-map'), open)
-  if (open) {
-    revealPart()
-    if (studio.session.kit) into($('.pad[data-pad="' + studio.session.pad + '"]'), $('.pads'))
-  }
-}
-
 function addButtons(b) {
   const actions = row('builders')
   if (b) actions.append(menu('Add source to ' + b.name, () => addSound(b), '+ Source', 'key'))
@@ -223,7 +184,7 @@ function addButtons(b) {
 
 function rackRow(b) {
   const id = b?.id || 'bus',
-    v = studio.view,
+    v = editor.view,
     folded = v.collapsed.has(id),
     label = b?.name || 'Shared output'
   const fold = short(
@@ -236,13 +197,13 @@ function rackRow(b) {
     },
     'flat fold'
   )
-  fold.prepend(controlIcon(folded ? 'right' : 'down'))
+  fold.prepend(symbol(folded ? 'right' : 'down'))
   fold.setAttribute('aria-expanded', !folded)
   const bar = head(
     'rack-bar',
     fold,
     b && solo(b),
-    b && studio.layout === 'Rack' && rangeBadge(b),
+    b && editor.layout === 'Rack' && rangeBadge(b),
     gap(),
     addButtons(b)
   )
@@ -258,23 +219,8 @@ function rackRow(b) {
   return block
 }
 
-const fullEditor = (m) => (m.kind === 'main' ? busPanel() : modulePanel(m, true))
-function deskSpace(parent) {
-  const w = parent.clientWidth,
-    h = parent.clientHeight
-  return {
-    cols: w < 715 ? 1 : w < 1220 ? 2 : Math.max(3, Math.floor(w / 410)),
-    rows: Math.max(2, Math.floor(h / 268))
-  }
-}
-
-function sizeBoard(n, cols, count) {
-  n.style.setProperty('--desk-columns', Math.max(1, cols))
-  n.style.maxHeight = Math.ceil(count / Math.max(1, cols)) * 390 + 'px'
-}
-
 function desk() {
-  const { view: v, session: s } = studio
+  const { view: v, session: s } = editor
   const hot = get(v.focus),
     owner = part(v.focus)
   const primary = devices(owner)
@@ -323,7 +269,7 @@ function desk() {
 }
 
 function scopes() {
-  const s = studio.session,
+  const s = editor.session,
     pad = s.padData,
     labels = ['Shared', pad.main, pad.alt]
   const scope = segments('Edit stroke', labels, labels[['', 'A', 'B'].indexOf(s.scope)], (_, i) =>
@@ -349,7 +295,7 @@ function scopes() {
 }
 
 function context() {
-  const { session: s, view: v, layout } = studio
+  const { session: s, view: v, layout } = editor
   const region = $('#context')
   region.replaceChildren()
   if (v.bankId) {
@@ -401,36 +347,8 @@ function context() {
   }
 }
 
-function visibleEditor(id) {
-  const b = part(id)
-  return $('#editors').dataset.layout === 'Time' && b && !$('#editors [data-module="' + id + '"]')
-    ? b.amp.id
-    : id
-}
-
-function selected() {
-  const { view: v, session: s } = studio
-  if (!v) return
-  v.part = part(v.focus)?.id || 'bus'
-  s.rememberEditor(v.focus)
-  const shown = visibleEditor(v.focus)
-  for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
-  for (const n of $$('[data-jump]')) {
-    pressed(n, n.dataset.jump === v.focus)
-    n.classList.toggle('pinned', v.kept.includes(n.dataset.jump))
-  }
-  for (const n of $$('[data-module]')) n.classList.toggle('current', n.dataset.module === shown)
-  for (const n of $$('[data-part]')) {
-    const current = n.dataset.part === v.part
-    n.classList.toggle('current', current)
-    $('.part-name', n).setAttribute('aria-current', current)
-  }
-  into($('#context [data-jump="' + v.focus + '"]'), $('#context .desk-chain'))
-  trackSurface()
-}
-
 function swapEditor(id) {
-  const { view: v, layout } = studio
+  const { view: v, layout } = editor
   if (v.bankId || v.together || (layout !== 'Desk' && layout !== 'Rack')) return false
   const card = (key) => $('#editors .module[data-module="' + key + '"]')
   if (!card(id)) return false
@@ -451,7 +369,7 @@ function swapEditor(id) {
   } else $('#map [data-jump="' + id + '"]')?.replaceWith(shortcut(m))
 
   read()
-  if (studio.session.monitor === id) monitorLabel()
+  if (editor.session.monitor === id) monitorLabel()
   if (v.aux === 'Routes' || v.aux === 'Pattern') lower()
   else refreshStrip()
   refresh()
@@ -459,9 +377,9 @@ function swapEditor(id) {
 }
 
 function workspace() {
-  const { session: s, view: v, layout } = studio
-  const editor = $('#editors'),
-    old = editor.scrollTop
+  const { session: s, view: v, layout } = editor
+  const surface = $('#editors'),
+    old = surface.scrollTop
   const ok = new Set([...s.group.flatMap(constituents), ...devices()].map((x) => x.id))
   if (!ok.has(v.focus)) v.focus = s.editorFor()
   v.part = part(v.focus)?.id || 'bus'
@@ -470,96 +388,35 @@ function workspace() {
   if (v.bankId !== v.focus || get(v.focus)?.kind !== 'bank') v.bankId = null
   context()
   if (v.bankId) {
-    editor.dataset.layout = 'Partials'
-    editor.replaceChildren(bankEditor(get(v.bankId)))
-    editor.scrollTop = v.scroll.Partials ?? 0
+    surface.dataset.layout = 'Partials'
+    surface.replaceChildren(bankEditor(get(v.bankId)))
+    surface.scrollTop = v.scroll.Partials ?? 0
     selected()
     refresh()
     return
   }
   if (v.together) {
-    editor.dataset.layout = 'Together'
+    surface.dataset.layout = 'Together'
     const board = together.board()
-    editor.replaceChildren(board)
+    surface.replaceChildren(board)
     board.fit()
-    editor.scrollTop = v.scroll.Together ?? 0
+    surface.scrollTop = v.scroll.Together ?? 0
     selected()
     refresh()
     return
   }
-  editor.dataset.layout = layout
-  if (layout === 'Rack') editor.replaceChildren(div('rack', s.group.map(rackRow), rackRow(null)))
+  surface.dataset.layout = layout
+  if (layout === 'Rack') surface.replaceChildren(div('rack', s.group.map(rackRow), rackRow(null)))
   if (layout === 'Desk') {
     const board = desk()
-    editor.replaceChildren(board)
+    surface.replaceChildren(board)
     board.fit()
   }
-  if (layout === 'Ranges') editor.replaceChildren(rangeView(rackRow))
-  if (layout === 'Time') editor.replaceChildren(timeline())
-  editor.scrollTop = v.scroll[layout] ?? old
+  if (layout === 'Ranges') surface.replaceChildren(rangeView(rackRow))
+  if (layout === 'Time') surface.replaceChildren(timeline())
+  surface.scrollTop = v.scroll[layout] ?? old
   selected()
   refresh()
 }
 
-function into(n, region) {
-  if (!n || !region) return
-  const a = n.getBoundingClientRect(),
-    b = region.getBoundingClientRect()
-  if (a.top < b.top || a.height > b.height) region.scrollTop += a.top - b.top - 2
-  else if (a.bottom > b.bottom) region.scrollTop += a.bottom - b.bottom + 2
-  if (a.left < b.left || a.width > b.width) region.scrollLeft += a.left - b.left - 2
-  else if (a.right > b.right) region.scrollLeft += a.right - b.right + 2
-}
-
-function revealPart() {
-  into($('.map-parts [data-part="' + studio.view.part + '"]'), $('.map-parts'))
-}
-
-function editorRegion(node) {
-  const row = node?.closest('.focus-row')
-  return row && getComputedStyle(row).overflowY === 'auto' ? row : $('#editors')
-}
-
-function reveal(id, overview = false) {
-  const n = $('[data-module="' + visibleEditor(id) + '"]')
-  const region = n?.closest('.motions') || editorRegion(n)
-  if (!overview || region !== $('#editors')) into(n, region)
-  if (studio.layout === 'Ranges') showZone(studio.view.part)
-  if (n && n.closest('#editors') && !studio.view.bankId)
-    studio.view.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
-  if (studio.view.together) into($('#context [data-jump="' + id + '"]'), $('#context .desk-chain'))
-  revealPart()
-  trackSurface()
-}
-
-function setView(view) {
-  if (view === studio.layout && !studio.view.bankId && !studio.view.together) return
-  if (!studio.view.bankId && !studio.view.together)
-    studio.view.scroll[studio.layout] = $('#editors').scrollTop
-  studio.view.bankId = null
-  studio.view.together = null
-  studio.layout = view
-  renderTop()
-  workspace()
-  reveal(studio.view.focus, view === 'Ranges')
-  studio.documents.navigate()
-}
-
-export {
-  solo,
-  devices,
-  sidebar,
-  toggleMap,
-  workspace,
-  swapEditor,
-  selected,
-  editorRegion,
-  reveal,
-  revealPart,
-  into,
-  setView,
-  context,
-  deskSpace,
-  sizeBoard,
-  fullEditor
-}
+export { devices, sidebar, workspace, swapEditor, context }

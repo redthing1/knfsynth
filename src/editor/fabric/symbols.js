@@ -28,7 +28,15 @@ const paths = {
   echo: 'M1 4h3v12H1ZM6 6h3v10H6Zm5 3h3v7h-3Zm5 3h3v4h-3Z',
   eq: 'M0 10h4l5-9 5 9h6l-5 9-5-9Z',
   pan: 'M1 4a6 6 0 1 1 0 12V4Zm18 0v12a6 6 0 1 1 0-12Z',
-  menu: 'M2 3h16v3H2Zm0 6h16v3H2Zm0 6h16v3H2Z'
+  menu: 'M2 3h16v3H2Zm0 6h16v3H2Zm0 6h16v3H2Z',
+  headphones: 'M2 14v-4a8 8 0 1 1 16 0v4M2 11h4v6H3a1 1 0 0 1-1-1zM18 11h-4v6h3a1 1 0 0 0 1-1z',
+  pin: 'M6 2h8m-7 1 .5 5L4 12h12l-3.5-4 .5-5M10 12v6',
+  spacer: 'M3 3v14M17 3v14M10 4v12M6 7l4-4 4 4',
+  stop: 'M4 4H16V16H4Z',
+  help: 'M6 7a4 4 0 1 1 6.4 3.2Q10 11.6 10 13m0 3v.4',
+  prev: 'M12 4 6 10l6 6',
+  next: 'M8 4l6 6-6 6',
+  flip: 'M9 3v14M6 5 1 15h5zM13 15h5V5z'
 }
 const waves = {
   sine: 'M1 6Q5-2 10 6t9 0',
@@ -46,10 +54,10 @@ const waves = {
   ramp: 'M1 10L19 2',
   bend: 'M1 2q1 8 18 8'
 }
+const outlines = new Set(['headphones', 'pin', 'spacer', 'help', 'prev', 'next', 'flip'])
 const strokes = new Set(['power', 'clock', 'key', 'reset', 'check', 'links'])
 const ns = 'http://www.w3.org/2000/svg'
-function icon(name) {
-  if (typeof name === 'function') return name()
+function symbol(name) {
   const path = document.createElementNS(ns, 'path')
   const svg = document.createElementNS(ns, 'svg')
   const shape = Object.hasOwn(waves, name)
@@ -59,7 +67,13 @@ function icon(name) {
   svg.setAttribute('viewBox', shape ? '0 0 20 12' : '0 0 20 20')
   svg.setAttribute('aria-hidden', 'true')
   path.setAttribute('d', drawing)
-  if (shape || strokes.has(name)) {
+  if (outlines.has(name)) {
+    path.setAttribute('stroke', 'currentColor')
+    path.setAttribute('stroke-width', 1.85)
+    path.setAttribute('stroke-linecap', 'round')
+    path.setAttribute('stroke-linejoin', 'round')
+    path.setAttribute('fill', 'none')
+  } else if (shape || strokes.has(name)) {
     path.setAttribute('stroke', 'currentColor')
     path.setAttribute('fill', 'none')
     path.setAttribute('stroke-width', ['noise', 'scatter'].includes(name) ? 1 : shape ? 1.5 : 2.35)
@@ -73,4 +87,4 @@ function icon(name) {
   return svg
 }
 
-export { icon }
+export { symbol }

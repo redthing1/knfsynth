@@ -1,18 +1,9 @@
-import { paths, clamp } from '../model/patch.js'
-import { canvas, curve, fill } from './graph.js'
-import {
-  val,
-  param,
-  live,
-  drag,
-  signal,
-  choice,
-  part as viewPart,
-  motion,
-  triggerAge
-} from '../workspace/base.js'
-import { editor } from '../workspace/context.js'
 import { math } from '../../host/wasm/module.js'
+import { canvas, curve, fill } from '../fabric/plot.js'
+import { paths, clamp } from '../model/patch.js'
+import { val, param, signal, part as viewPart, editor } from '../workspace/context.js'
+import { choice, drag } from '../workspace/controls.js'
+import { live, motion, triggerAge } from '../workspace/live.js'
 
 function start(m) {
   const field = choice(m, 'clock', { arrows: false })

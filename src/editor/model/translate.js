@@ -1,9 +1,9 @@
+import { math } from '../../host/wasm/module.js'
+import { limits, defs } from '../../knf/patch/catalog.js'
 import { addEvent, clean, addPad } from './compose.js'
 import { validate } from './material.js'
 import { copy, clamp, incoming } from './patch.js'
 import { flattenStroke } from './transfer.js'
-import { math } from '../../host/wasm/module.js'
-import { limits, defs } from '../../knf/patch/catalog.js'
 
 // Change the playing surface by making ordinary, independent patches. No
 // special playback mode or link back to the former instrument is required.

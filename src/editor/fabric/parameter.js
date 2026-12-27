@@ -149,4 +149,11 @@ class Parameter {
   }
 }
 
-export { Parameter }
+const fmt = (x, n = 1) => Number(x.toFixed(n)).toString().replace('-', '−')
+const midi = (k) =>
+  ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][k % 12] +
+  (Math.floor(k / 12) - 1)
+const ms = (x) => (x >= 1000 ? fmt(x / 1000, 2) + ' s' : fmt(x, x < 10 ? 1 : 0) + ' ms')
+const freq = (x) => (x >= 1000 ? fmt(x / 1000, 2) + ' kHz' : fmt(x, x < 100 ? 1 : 0) + ' Hz')
+
+export { Parameter, fmt, ms, freq, midi }
