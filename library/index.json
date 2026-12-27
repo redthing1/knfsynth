@@ -8,6 +8,12 @@
       "category": "Bass",
       "first": 36
     },
+    "knuckle": {
+      "category": "Bass",
+      "first": 36,
+      "dock": "Strip",
+      "hold": 420
+    },
     "relay": {
       "category": "Bass",
       "first": 36,
@@ -20,6 +26,12 @@
     "updraft": {
       "category": "Bass",
       "first": 36
+    },
+    "kestrel": {
+      "category": "Lead",
+      "first": 60,
+      "dock": "Strip",
+      "hold": 780
     },
     "crosswind": {
       "title": "Crosswind",
