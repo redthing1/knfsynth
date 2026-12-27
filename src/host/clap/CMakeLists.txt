@@ -5,7 +5,7 @@ add_library(knf_clap MODULE
   process.cpp
   state.cpp
 )
-target_link_libraries(knf_clap PRIVATE knf_library knf_clap_headers)
+target_link_libraries(knf_clap PRIVATE knf_library knf_clap_headers knf_json)
 if(TARGET knf_editor)
   target_sources(knf_clap PRIVATE gui.cpp gestures.cpp)
   if(TARGET knf_window)

@@ -109,6 +109,19 @@ void controls(const clap_plugin_t* plugin) {
     CHECK(params.text_to_value(plugin, info.id, text, &parsed) && current == parsed);
     CHECK(!params.text_to_value(plugin, info.id, "nonsense", &parsed));
   }
+  char exact[8]{};
+  double x = 0;
+  CHECK(params.value_to_text(plugin, 1, -4.5, exact, sizeof(exact)));
+  CHECK(std::string_view(exact) == "-4.5 dB");
+  CHECK(!params.value_to_text(plugin, 1, -4.5, exact, sizeof(exact) - 1));
+  CHECK(params.text_to_value(plugin, 1, "-.5dB", &x) && x == -.5);
+  CHECK(params.text_to_value(plugin, 1, " 002", &x) && x == 2.);
+  CHECK(params.text_to_value(plugin, 1, "+2.", &x) && x == 2.);
+  CHECK(params.text_to_value(plugin, 1, "-1.25e-2 dB", &x) && x == -.0125);
+  for (const auto* bad : {"", ".", "dB", "--4", "2%", "2.1 dB extra", "1e400", "nan", "inf"}) {
+    CHECK(!params.text_to_value(plugin, 1, bad, &x));
+  }
+
   // flush before activation exercises the inactive state path.
   sequence pending;
   pending.block.emplace_back(change(1, -8.25));

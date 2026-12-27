@@ -1,10 +1,12 @@
-
 #include "host/clap/plugin.hpp"
 
+#include <yyjson.h>
+
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <cstring>
+#include <optional>
+#include <string_view>
 
 namespace knf::clap {
 namespace {
@@ -48,20 +50,66 @@ format(const clap_plugin_t* self, clap_id id, double x, char* out, uint32_t size
   if (!p || !out || !size || !std::isfinite(x)) {
     return false;
   }
-  const auto unit = p->field->unit;
-  auto [end, ec] = std::to_chars(out, out + size - 1, x);
-  if (ec != std::errc{}) {
+
+  // the patch codec also handles decimal conversion on older standard libraries.
+  yyjson_val number{};
+  yyjson_set_real(&number, x);
+  char buffer[40];
+  const char* end = yyjson_write_number(&number, buffer);
+  if (!end) {
     return false;
   }
+  std::string_view digits(buffer, end - buffer);
+  if (digits.ends_with(".0")) {
+    digits.remove_suffix(2);
+  }
+
+  const auto unit = p->field->unit;
+  const auto length = digits.size() + (unit.empty() ? 0 : unit.size() + 1);
+  if (size <= length) {
+    return false;
+  }
+  out = std::copy(digits.begin(), digits.end(), out);
   if (!unit.empty()) {
-    if (std::size_t(out + size - end) < unit.size() + 2) {
-      return false;
-    }
-    *end++ = ' ';
-    end = std::copy(unit.begin(), unit.end(), end);
+    *out++ = ' ';
+    out = std::copy(unit.begin(), unit.end(), out);
+  }
+  *out = '\0';
+  return true;
+}
+
+std::optional<double> decimal(std::string_view input) noexcept {
+  // keep shorthand such as -.5 dB and +2 usable in host text fields.
+  const bool negative = input.starts_with('-');
+  if (negative || input.starts_with('+')) {
+    input.remove_prefix(1);
+  }
+  const auto digit = [](char ch) { return ch >= '0' && ch <= '9'; };
+  if (input.empty() || input.size() >= CLAP_NAME_SIZE || input == "." ||
+      (!digit(input.front()) && input.front() != '.')) {
+    return std::nullopt;
+  }
+  while (input.size() > 1 && input.front() == '0' && digit(input[1])) {
+    input.remove_prefix(1);
+  }
+
+  char buffer[CLAP_NAME_SIZE + 2];
+  char* end = buffer;
+  if (input.front() == '.') {
+    *end++ = '0';
+  }
+  end = std::copy(input.begin(), input.end(), end);
+  if (input.back() == '.') {
+    *end++ = '0';
   }
   *end = '\0';
-  return true;
+
+  yyjson_val number{};
+  if (yyjson_read_number(buffer, &number, YYJSON_READ_NOFLAG, nullptr, nullptr) != end) {
+    return std::nullopt;
+  }
+  const double value = yyjson_get_num(&number);
+  return negative ? -value : value;
 }
 
 bool CLAP_ABI
@@ -70,19 +118,24 @@ parse(const clap_plugin_t* self, clap_id id, const char* text, double* out) noex
   if (!p || !text || !out) {
     return false;
   }
-  const auto* last = text + std::strlen(text);
-  double x{};
-  auto [end, ec] = std::from_chars(text, last, x);
-  if (ec != std::errc{} || !accepts(*p->field, x)) {
+
+  std::string_view input(text);
+  while (input.starts_with(' ')) {
+    input.remove_prefix(1);
+  }
+  const auto unit = p->field->unit;
+  if (input.ends_with(unit)) {
+    input.remove_suffix(unit.size());
+  }
+  while (input.ends_with(' ')) {
+    input.remove_suffix(1);
+  }
+
+  const auto x = decimal(input);
+  if (!x || !accepts(*p->field, *x)) {
     return false;
   }
-  while (end != last && *end == ' ') {
-    ++end;
-  }
-  if (end != last && std::string_view(end, last - end) != p->field->unit) {
-    return false;
-  }
-  *out = x;
+  *out = *x;
   return true;
 }
 } // namespace
