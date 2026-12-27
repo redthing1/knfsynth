@@ -42,8 +42,9 @@ export function waveform(m) {
   const trace = g.trace()
   const gain = pulse ? 0.27 : osc ? 0.36 : 0.33
 
-  function path(settings, rate, inputs, key) {
-    const samples = math.waveform(settings, rate, inputs, key)
+  function path(settings, rate, inputs, key, controls) {
+    const duration = signal(owner.amp, 'duration', controls)
+    const samples = math.waveform(settings, rate, inputs, key, duration)
     const n = samples.length - 1
     return curve(n, (t) => clamp(0.5 - gain * samples[Math.round(t * n)], 0.014, 0.986))
   }
@@ -64,9 +65,9 @@ export function waveform(m) {
       const rate = editor.audio?.sampleRate || 48000
       const key = info?.timing?.[owner.id]?.pitch ?? 60
       const target = model(m, info?.controls)
-      if (reference) reference(path(target, rate, [], key))
+      if (reference) reference(path(target, rate, [], key, info?.controls))
       const sources = inputs.map((source) => model(source, info?.controls))
-      trace(path(target, rate, sources, key))
+      trace(path(target, rate, sources, key, info?.controls))
       const span = ((math.waveSamples - 1) * 1000) / rate
       g.text(midi(clamp(Math.round(key), 0, 127)) + ' · ' + fmt(span) + ' ms')
     }
@@ -79,12 +80,16 @@ export function waveform(m) {
       paint(info)
     })
   } else {
-    const snap = g.trace('motion-line')
-    live(g, () => trace(path(model(m), editor.audio?.sampleRate || 48000)))
-    if (incoming(editor.session.p, m.id).length) {
-      active(g, m, (i) =>
-        snap(i ? path(model(m, i.controls), editor.audio?.sampleRate || 48000) : '')
-      )
+    const moving = incoming(editor.session.p, m.id).length
+    const shape = (controls) =>
+      path(model(m, controls), editor.audio?.sampleRate || 48000, [], null, controls)
+    live(g, () => trace(shape()))
+    if (moving || pulse) {
+      const snap = g.trace('motion-line')
+      active(g, m, (i) => {
+        const stretched = signal(owner.amp, 'duration', i?.controls) !== val(owner.amp, 'duration')
+        snap(i && (moving || stretched) ? shape(i.controls) : '')
+      })
     }
   }
   return g

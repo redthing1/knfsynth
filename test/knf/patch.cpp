@@ -212,6 +212,12 @@ void check_part_time() {
   CHECK(hit.local.age == 4 && hit.local.gate == 40);
   CHECK(hit.amp.level() == -10 && hit.amp.pan() == 50);
 
+  // the onset stays put. both a source and a via see the same stretched contour.
+  const auto slow = dest.trigger(current, stroke::shared, frame, 200);
+  CHECK(slow.amp.wait() == 24 && slow.gate == 104);
+  CHECK(slow.local.age == 2 && slow.local.gate == 40);
+  CHECK(slow.amp.level() == -12 && slow.amp.pan() == 25);
+
   amp.base[param::gate] = 1;
   const auto lift = dest.trigger(current, stroke::shared, frame);
   CHECK(lift.local.age == 1 && lift.amp.pan() == 12.5);
@@ -219,6 +225,15 @@ void check_part_time() {
   env[param::clock] = 0;
   const auto key = dest.trigger(current, stroke::shared, frame);
   CHECK(key.amp.level() == -12 && key.amp.pan() == 25);
+
+  amp.base[param::length] = 0;
+  const auto release = dest.trigger(current, stroke::shared, frame, 200);
+  CHECK(release.gate == 24 + 230 && release.local.gate == 115);
+
+  amp.base[param::gate] = 0;
+  frame.key.gate = 68;
+  const auto held = dest.trigger(current, stroke::shared, frame, 200);
+  CHECK(held.gate == 68 && held.local.gate == 22);
 }
 
 void check_preparation() {

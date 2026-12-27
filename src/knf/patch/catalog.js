@@ -217,7 +217,8 @@ const defs = {
     pan: percent('Pan'),
     send: range('Send', 0),
     gate: choice('Trigger', ['Key down', 'Key up']),
-    length: ms('Hold', 0, 1800)
+    length: ms('Hold', 0, 1800),
+    duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 })
   },
   env: {
     on: toggle,
@@ -340,6 +341,7 @@ const optionalPorts = {
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
   pad: ['altMax'],
   main: ['floor', 'restrike'],
+  amp: ['duration'],
   env: ['clock'],
   route: ['follow'],
   repeat: ['channel', 'playback'],

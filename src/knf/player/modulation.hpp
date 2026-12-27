@@ -93,7 +93,9 @@ public:
     return evaluate(scratch, stroke::shared, {chord.last, nullptr, &chord});
   }
 
-  part_trigger trigger(control_values&, stroke, const modulation_frame&) const noexcept;
+  part_trigger trigger(
+      control_values&, stroke, const modulation_frame&, double duration = 0
+  ) const noexcept;
 
   void visit(const control_values& values, auto&& emit) const noexcept {
     const auto fields = ports(module->kind());

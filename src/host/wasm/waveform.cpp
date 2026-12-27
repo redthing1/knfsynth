@@ -34,7 +34,9 @@ bool waveform::input(
   return true;
 }
 
-const float* waveform::render(control_values carrier, unsigned count, double rate, double hz) {
+const float* waveform::render(
+    control_values carrier, unsigned count, double rate, double hz, double duration
+) {
   if (!count) {
     sources.clear();
   }
@@ -70,7 +72,7 @@ const float* waveform::render(control_values carrier, unsigned count, double rat
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
-    const dsp::render_slice slice{rate, hz, age, frames, 0, dsp::quantum - frames};
+    const dsp::render_slice slice{rate, hz, age, frames, 0, dsp::quantum - frames, duration};
     for (unsigned i = 0; i < order.size(); ++i) {
       if (order[i].receives) {
         channels[i].modulation.clear(frames);

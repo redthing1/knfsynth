@@ -9,9 +9,11 @@ function editedKit() {
   const first = library.get('hold').open().patch
   const other = copy(first)
   const source = first.parts[1].sources[0]
-  first.local[first.pads[0].id + 'B'] ??= {}
-  first.local[first.pads[0].id + 'B'][source.id + '.asset'] = { id: 'deepTap' }
+  const alternate = (first.local[first.pads[0].id + 'B'] ??= {})
+  alternate[source.id + '.asset'] = { id: 'deepTap' }
+  alternate[first.parts[0].amp.id + '.duration'] = 75
   replace(first, source, 'osc')
+  other.parts[0].amp.duration = 162.5
   other.main.level = -9
   const session = new Session(first, () => {}, other)
   const saved = media.comparison(session, { layout: 'Desk' })

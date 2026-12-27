@@ -10,6 +10,7 @@ struct render_slice {
   double rate, hz, age_ms;
   unsigned frames;
   unsigned elapsed{}, remaining{};
+  double duration{1.};
 };
 
 struct source_output {
@@ -48,7 +49,7 @@ struct noise_source {
 struct playback_cursor {
   double position{}, expected{-1}, remainder{};
   void restart(const render_slice&, double speed) noexcept;
-  double begin_scan(const render_slice&, double period, double speed = 1.) noexcept;
+  double begin_scan(const render_slice&, const control_values&, double speed = 1.) noexcept;
   void advance(double distance) noexcept;
 };
 

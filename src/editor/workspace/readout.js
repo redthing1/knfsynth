@@ -1,4 +1,6 @@
 import { span, $ } from '../fabric/elements.js'
+import { ms } from '../fabric/parameter.js'
+import { scaledTime } from '../model/timing.js'
 import { title } from '../model/patch.js'
 import { get, editor, strokeLabel } from './context.js'
 
@@ -42,7 +44,11 @@ function showParam(p) {
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
   const desc = key === 'depth' && !target.to ? 'No target · ' + raw : raw
-  const value = [p.format(), p.secondary()].filter(Boolean).join(' · ')
+  const factor = scaledTime(s, m, p.key)
+  const value =
+    factor !== 1 && p.value
+      ? p.format() + ' → ' + ms(p.value * factor)
+      : [p.format(), p.secondary()].filter(Boolean).join(' · ')
   const stroke = s.has(m, p.key) ? strokeLabel(s) : 'Shared'
   read(desc, value, s.scopeFor(m) ? stroke : '')
 }

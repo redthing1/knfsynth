@@ -213,6 +213,32 @@
   gap: 4px;
   font-size: 12px;
 }
+.time-row .time-amp {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 7px;
+}
+.knf .timeline-name .kf-btn.flat {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.knf .time-amp .kf-btn.flat {
+  white-space: normal;
+  height: auto;
+  max-height: 2.2em;
+  line-height: 1.1;
+}
+.time-amp .kf-number {
+  --knf-number-width: 52px;
+  font-size: 10.6px;
+}
 .timeline .time-row.axis {
   min-height: 27px;
   height: 27px;

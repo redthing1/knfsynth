@@ -1,9 +1,10 @@
 import { math } from '../../host/wasm/module.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, short, cmd } from '../fabric/elements.js'
-import { ms } from '../fabric/parameter.js'
+import { fmt, ms } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { read, paths } from '../model/patch.js'
+import { envelopeTimes, scaledTime } from '../model/timing.js'
 import { envelope } from '../modules/envelope.js'
 import { fieldTime, fieldControls } from '../modules/field.js'
 import { partMenu, addMod } from '../workspace/actions.js'
@@ -62,20 +63,12 @@ function axis() {
     'time-row axis',
     span('timeline-name', 'At trigger'),
     scale,
-    span('time-values', 'Amplitude envelope')
+    span('time-values', 'Base envelope')
   )
 }
 
 function events(m, scope) {
-  const r = (k) => read(editor.session.p, m, k, scope)
-  const a = r('a'),
-    d = r('d'),
-    s = r('s'),
-    wait = r('wait'),
-    release = r('r')
-  const gate =
-    m.kind === 'amp' ? math.gate(r('length'), r('gate'), editor.view.hold, wait) : editor.view.hold
-  return { a, d, s, wait, r: release, curve: r('curve'), gate }
+  return envelopeTimes(m, (key) => read(editor.session.p, m, key, scope), editor.view.hold)
 }
 
 function pointing(m) {
@@ -164,9 +157,10 @@ function track(m, b) {
       const scale = q.ev.shiftKey ? 0.1 : 1
       const dx = q.dx * scale * v.zoom
       const key = k === 'delay' ? 'wait' : k
-      s.update(m, key, original[key] + dx)
+      const factor = k === 'delay' ? 1 : original.factor
+      s.update(m, key, (original[key] + dx) / factor)
       if (k === 'd') s.update(m, 's', original.s - (q.dy * scale) / 0.0082)
-      viewRead((b?.name || m.name) + ' · ' + param(m, key).name, ms(val(m, key)))
+      viewRead((b?.name || m.name) + ' · ' + param(m, key).name, ms(val(m, key) * factor))
     }
   )
   return n
@@ -187,14 +181,14 @@ function timeRow(m, b) {
       )
   const title = mod
     ? div('timeline-name time-env', row('', power(m), name), envelope.start(m))
-    : row('timeline-name', power(b), name, gap(), solo(b))
+    : div('timeline-name time-amp', row('', power(b), name, gap(), solo(b)), envelope.duration(m))
   const fields = row(
     'time-values',
     ...['wait', 'a', 'd', 's', 'r'].map((k) =>
       div(
         'time-value',
         span('', k === 'wait' ? 'Start' : k.toUpperCase()),
-        number(m, k, { format: (v) => (k === 's' ? fmtP(v) : ms(v)) })
+        number(m, k, { format: (v) => (k === 's' ? fmtP(v) : v < 100 ? fmt(v) + ' ms' : ms(v)) })
       )
     )
   )
@@ -222,7 +216,7 @@ function fieldRow(m, b) {
   const map = fieldTime(m)
   const area = live(div('field-clip', map), (n) => {
     const scale = 100 / editor.view.zoom,
-      width = val(m, 'time') * scale
+      width = val(m, 'time') * scaledTime(editor.session, m, 'time') * scale
     const wait = val(b.amp, 'wait') * scale,
       start = val(m, 'seek') * 0.01
     n.style.clipPath = 'inset(0 0 0 ' + wait + '%)'

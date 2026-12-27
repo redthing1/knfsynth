@@ -20,9 +20,10 @@ struct source {
   explicit source(const module_spec& spec) : controls(spec) {}
 };
 
+struct voice;
+
 struct insert {
   target controls;
-  target* amp{};
   dsp::effect_channels processor;
 
   explicit insert(const module_spec& spec) : controls(spec) {}
@@ -32,6 +33,8 @@ struct path {
   const part& data;
   const module_spec* rule{};
   target amp;
+  // zero until the first control block of each strike.
+  std::array<double, limits::voices> duration{};
   std::vector<source> sources;
   std::vector<insert> inserts;
 
@@ -42,6 +45,7 @@ struct path {
   }
 
   void reset(unsigned voice) noexcept;
+  part_trigger trigger(control_values&, const voice&) const noexcept;
 };
 
 struct edit {
@@ -70,7 +74,7 @@ class program {
     double depth_limit{};
     source* generator{};
     insert* processor{};
-    node_id pad{};
+    const path* owner{};
   };
 
   patch sound;

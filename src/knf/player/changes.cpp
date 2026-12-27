@@ -120,9 +120,14 @@ void instrument::transfer_rules(program& next) noexcept {
 }
 
 void instrument::transfer(program& next, std::span<const phase_copy> phases) noexcept {
-  auto previous = [this](node_id id, node_id pad = 0) -> program::entry* {
+  auto previous = [this](node_id id, const path* next_path = nullptr) -> program::entry* {
     const auto it = loaded->index.find(id);
-    if (it == loaded->index.end() || it->second.pad != pad) {
+    if (it == loaded->index.end()) {
+      return nullptr;
+    }
+    const auto* prior = it->second.owner;
+    // a bus processor has no part clock. never transfer it into a voice.
+    if (bool(prior) != bool(next_path) || (prior && prior->data.pad != next_path->data.pad)) {
       return nullptr;
     }
     return &it->second;
@@ -144,13 +149,20 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
   for (auto& path : next.paths) {
     const auto pad = path.data.pad;
+    const auto* timing = previous(path.data.amp.id, &path);
+    if (timing && timing->module->kind() == module_kind::amp) {
+      path.duration = timing->owner->duration;
+    } else {
+      path.duration.fill(0);
+    }
+
     for (auto& source : path.sources) {
       const auto& spec = source.controls.spec();
       const auto clone = std::find_if(phases.begin(), phases.end(), [&](const auto& item) {
         return item.to == spec.id;
       });
       const bool twin = clone != phases.end();
-      auto* old = previous(twin ? clone->from : spec.id, pad);
+      auto* old = previous(twin ? clone->from : spec.id, &path);
       const auto* from = old && old->module->kind() == spec.kind() ? old->generator : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {
@@ -171,7 +183,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
 
     for (auto& effect : path.inserts) {
-      auto* old = previous(effect.controls.spec().id, pad);
+      auto* old = previous(effect.controls.spec().id, &path);
       auto* prior = old ? old->processor : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {
@@ -179,7 +191,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         if (note.playing.trigger.pad == pad) {
           transfer_insert(effect, prior, note.slot, [&](insert& from) {
             control_values amplitude;
-            const auto trigger = from.amp->trigger(amplitude, note.scope, note.controls);
+            const auto trigger = old->owner->trigger(amplitude, note);
             return from.controls.read(current, note.scope, note.controls, &trigger.local);
           });
         }

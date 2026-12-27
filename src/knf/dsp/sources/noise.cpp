@@ -114,7 +114,7 @@ double field_source::render(
   retune(m, frequency, slice.rate);
 
   const unsigned until = slice.frames + slice.remaining;
-  const double step = play.begin_scan(slice, m.time());
+  const double step = play.begin_scan(slice, m);
   // aim for the same control boundary even when the host splits this interval.
   follow(field, signal::scan_position(m, play.position + until * step), until, fresh);
 

@@ -38,6 +38,7 @@ import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import { selectStroke, highlight, open, zoomModule, pin, setView } from '../workspace/navigation.js'
 import { bankLink } from './bank.js'
+import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { routing } from './operators.js'
@@ -250,7 +251,7 @@ function lines(m, big) {
     case 'ladder':
       return filterControls(m, big)
     case 'amp':
-      return big ? [pair(m, 'length', 'Hold'), pair(m, 'curve', 'Bend')] : []
+      return big ? [pair(m, 'length', 'Hold'), envelope.duration(m), pair(m, 'curve', 'Bend')] : []
     case 'echo':
       return [pair(m, 'spread', 'Offset'), pair(m, 'level', 'Return')]
     default:

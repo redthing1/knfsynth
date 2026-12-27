@@ -14,7 +14,7 @@ Click the colored mark under a control to edit its modulation. Click a source to
 | --- | --- |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
-| [Ghosts](web/index.html#ghosts/time) | Move the second stroke of Drag. Hold **J** for a roll. |
+| [Ghosts](web/index.html#ghosts/time) | Set Drag answer’s **Duration** to 200% to stretch the second strike. Move **Start** to change the gap. Hold **J** for a roll. |
 | [Init voice](web/index.html#init/desk) | Choose **+ Part → Borrow parts → Relay**. Select Wire and Contact. Hold **Hear** to try them. **Add** keeps their shared rhythm. |
 
 ## Build

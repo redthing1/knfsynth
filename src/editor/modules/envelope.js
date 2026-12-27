@@ -1,15 +1,25 @@
 import { math } from '../../host/wasm/module.js'
+import { $ } from '../fabric/elements.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { paths, clamp } from '../model/patch.js'
+import { partClock } from '../model/timing.js'
 import { val, param, signal, part as viewPart, editor } from '../workspace/context.js'
-import { choice, drag } from '../workspace/controls.js'
+import { choice, drag, pair } from '../workspace/controls.js'
 import { live, motion, triggerAge } from '../workspace/live.js'
+
+function duration(m) {
+  const field = pair(m, 'duration')
+  const help = 'Next strike · stretch the envelope, hold and one-shot motion after onset'
+  field.title = help
+  $('[data-control]', field).title = help
+  return field
+}
 
 function start(m) {
   const field = choice(m, 'clock', { arrows: false })
   field.classList.add('envelope-start')
   field.title =
-    'Start at key press or with each destination part · shared controls, onset and hold follow the key'
+    'Start at key press or with each destination part · onset, hold and duration follow the key'
   return field
 }
 
@@ -17,7 +27,7 @@ function destinations(m) {
   const targets = new Set()
   for (const link of paths(editor.session.p, m.id)) {
     const part = viewPart(link.to)
-    const timing = part?.amp.id === link.to && ['wait', 'length'].includes(link.key)
+    const timing = part?.amp.id === link.to && ['wait', 'length', 'duration'].includes(link.key)
     targets.add(timing ? null : part)
   }
   return targets
@@ -52,7 +62,9 @@ function track(plot, m, position) {
           if (age < 0) continue
           const onset = signal(part.amp, 'wait', info.controls)
           const gate = info.timing[part.id].gate
-          show(count++, age - onset, gate == null ? null : gate - onset, info)
+          const duration = signal(part.amp, 'duration', info.controls)
+          const local = partClock(age, gate, onset, duration)
+          show(count++, local.age, local.gate, info)
         }
       }
     }
@@ -130,10 +142,16 @@ function contour(m) {
   track(g, m, (age, gate, info) => {
     const { a, d, r } = shape()
     const start = Math.max(a + d + 0.04, 0.68)
-    const t = age - signal(m, 'wait', info.controls)
+    const local = partClock(
+      age,
+      gate,
+      signal(m, 'wait', info.controls),
+      signal(m, 'duration', info.controls)
+    )
+    const t = local.age
     if (t < 0) return -1
-    if (gate != null && age > gate) {
-      const progress = (age - gate) / signal(m, 'r', info.controls)
+    if (local.gate != null && t > local.gate) {
+      const progress = (t - local.gate) / signal(m, 'r', info.controls)
       return progress > 1 ? -1 : start + r * progress
     }
     const attack = signal(m, 'a', info.controls)
@@ -143,4 +161,4 @@ function contour(m) {
   return g
 }
 
-export const envelope = { start, track, contour }
+export const envelope = { start, track, contour, duration }

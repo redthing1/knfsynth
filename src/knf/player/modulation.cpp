@@ -30,8 +30,15 @@ double sample(const module_spec* source, double value, const envelope_time* part
 
 part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
   const double start = amp.gate() ? key.gate : 0;
-  const double gate = signal::gate_length(amp.length(), amp.gate(), key.gate, amp.wait());
-  return {amp, gate, {key.age - start - amp.wait(), std::max(0., gate - amp.wait())}};
+  const double duration = amp.duration() * .01;
+  const double gate =
+      signal::gate_length(amp.length(), amp.gate(), key.gate, amp.wait(), duration);
+  envelope_time local{key.age - start - amp.wait(), std::max(0., gate - amp.wait())};
+  if (duration != 1.) {
+    local.age /= duration;
+    local.gate /= duration;
+  }
+  return {amp, gate, local};
 }
 } // namespace
 
@@ -107,7 +114,8 @@ double target::connection::amount(stroke scope, input in) const noexcept {
 }
 
 bool target::group::timing() const noexcept {
-  return port->field == param::wait || port->field == param::length;
+  return port->field == param::wait || port->field == param::length ||
+         port->field == param::duration;
 }
 
 void target::group::apply(control_values& values, stroke scope, input in) const noexcept {
@@ -121,18 +129,21 @@ void target::group::apply(control_values& values, stroke scope, input in) const 
 }
 
 part_trigger target::trigger(
-    control_values& adjusted, stroke scope, const modulation_frame& frame
+    control_values& adjusted, stroke scope, const modulation_frame& frame, double duration
 ) const noexcept {
   const auto& base = module->values(scope);
-  if (groups.empty()) {
+  if (groups.empty() && (!duration || duration == base.duration())) {
     return begin_part(base, frame.key);
   }
 
-  // onset and hold define the local clock. read them in key time so a
-  // part envelope can never move the instant that starts it.
+  // only key time can define the part's clock. a held note keeps its original
+  // duration even when automation changes before a delayed part sounds.
   adjusted = base;
+  if (duration) {
+    adjusted[param::duration] = duration;
+  }
   for (const auto& group : groups) {
-    if (group.timing()) {
+    if (group.timing() && !(duration && group.port->field == param::duration)) {
       group.apply(adjusted, scope, {&frame});
     }
   }

@@ -68,10 +68,10 @@ double period(double bpm) KNF_EXPORT(period) {
   return player::tempo{bpm}.period(read(module_kind::lfo));
 }
 
-double gate_length(double length, bool release, double held, double onset) KNF_EXPORT(
-    gate_length
-) {
-  return signal::gate_length(length, release, held, onset);
+double gate_length(
+    double length, bool release, double held, double onset, double duration
+) KNF_EXPORT(gate_length) {
+  return signal::gate_length(length, release, held, onset, duration * .01);
 }
 
 double envelope(double t, double gate) KNF_EXPORT(envelope) {
@@ -159,11 +159,13 @@ bool wave_input(unsigned index, unsigned target, unsigned kind) KNF_EXPORT(wave_
   return wave.input(index, target, read(module_kind(kind)), frames);
 }
 
-const float* trace(unsigned kind, double rate, unsigned count, double hz) KNF_EXPORT(waveform) {
+const float* trace(
+    unsigned kind, double rate, unsigned count, double hz, double duration
+) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
-  return wave.render(read(module_kind(kind)), count, rate, hz);
+  return wave.render(read(module_kind(kind)), count, rate, hz, duration * .01);
 }
 
 } // namespace knf::host::plots

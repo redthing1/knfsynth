@@ -222,7 +222,8 @@ void oscillator_state::render(
   if (kind == module_kind::pulse) {
     const pulse_shape pulse(m);
     const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
-    const double drift = m.drift() * .004 * std::max(0., 1 - age / m.motion());
+    const double motion = m.motion() * slice.duration;
+    const double drift = m.drift() * .004 * std::max(0., 1 - age / motion);
     const double target = std::clamp(m.density() * (1 + drift), 1., 24.);
     const double start = density ? density : target;
     const double slope = (target - start) / (slice.frames + slice.remaining);

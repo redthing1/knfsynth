@@ -91,7 +91,7 @@
     min-width: 0;
   }
   .timeline .time-row {
-    grid-template-columns: 95px minmax(0, 1fr);
+    grid-template-columns: 100px minmax(0, 1fr);
     grid-template-rows: 69px auto;
     gap: 2px 9px;
   }
@@ -110,10 +110,8 @@
     gap: 4px;
     justify-content: center;
   }
-  .knf .timeline-name .flat {
-    padding: 0;
-    flex: 0 1 auto;
-    min-width: 0;
+  .time-amp .kf-number {
+    --knf-number-width: 47px;
   }
   .timeline-name .source {
     min-width: 0;

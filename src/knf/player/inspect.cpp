@@ -34,14 +34,25 @@ void show_layer(
     bool newest
 ) noexcept {
   control_values amplitude, current;
-  const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
+  const auto [amp, gate, local] = layer.trigger(amplitude, note);
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
   const bool held = !amp.gate() && !amp.length() && note.playing.gate > now;
   sink.active(layer.data.settings.id, age, held ? -1 : gate, pitch, newest);
 
   // use the part's own onset and gate for both the sound and the display.
-  report(sink, layer.amp, amp);
+  constexpr unsigned duration =
+      port(module_kind::amp, "duration") - ports(module_kind::amp).data();
+  bool sent_duration = false;
+  layer.amp.visit(amp, [&](node_id id, unsigned index, double value) {
+    sink.resolved(id, index, value);
+    if (index == duration) {
+      sent_duration = true;
+    }
+  });
+  if (!sent_duration && amp.duration() != layer.data.amp.values(note.scope).duration()) {
+    sink.resolved(layer.data.amp.id, duration, amp.duration());
+  }
   const auto describe = [&](const target& control) {
     report(sink, control, control.read(current, note.scope, note.controls, &local).values);
   };

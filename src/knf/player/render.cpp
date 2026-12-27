@@ -4,6 +4,21 @@
 namespace knf::player {
 namespace {
 
+// the amplitude envelope runs on the sample clock. convert its intervals once
+// per control block and leave onset, external note-off and effect tails alone.
+const control_values& timed_envelope(
+    const control_values& amp, double duration, control_values& scratch
+) noexcept {
+  if (duration == 1.) {
+    return amp;
+  }
+  scratch = amp;
+  for (const auto field : {param::a, param::d, param::r}) {
+    scratch[field] *= duration;
+  }
+  return scratch;
+}
+
 double tail_ms(const path& path, const voice& note) noexcept {
   double length = 18;
   for (const auto& effect : path.inserts) {
@@ -111,7 +126,10 @@ activity renderer::render(
     part_audio& audio
 ) noexcept {
   const auto& [note, pad, pitch, velocity] = input;
-  const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
+  const auto [settings, gate, local] = layer.trigger(amplitude, note);
+  layer.duration[note.slot] = settings.duration();
+  const double duration = settings.duration() * .01;
+  const auto& amp = timed_envelope(settings, duration, amplitude);
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   if (origin == indefinite) {
     return activity::waiting;
@@ -149,7 +167,8 @@ activity renderer::render(
         elapsed,
         time.frames - skip,
         unsigned(time.now - time.first) + skip,
-        unsigned(time.until - time.now) - time.frames
+        unsigned(time.until - time.now) - time.frames,
+        duration
     };
     capture = generate(layer, note, local, listen, source_time, audio);
     audio.apply_envelope(amp, time, skip, age, gate, capture);

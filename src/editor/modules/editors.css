@@ -541,6 +541,9 @@
 .knf .module.large .parameters {
   max-height: 125px;
 }
+.module.large.amp .parameters {
+  min-width: 106px;
+}
 .knf .module.amp .module-content {
   gap: 12px;
 }

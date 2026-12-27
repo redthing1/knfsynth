@@ -580,6 +580,87 @@ test('A part envelope follows a delayed hit and a key-up hit, including the rele
   assert.ok(render(4, 32).some((x, i) => Math.abs(x - hit[i]) > 0.1))
 })
 
+test('An answer can last twice as long without moving the flam or stretching the lead', () => {
+  const { patch } = library.get('ghosts').open()
+  const pad = patch.pads.find((p) => p.name === 'Flam')
+  const [lead, answer] = patch.parts.filter((p) => p.pad === pad.id)
+  const strike = (alt) => {
+    const s = host(patch)
+    s.on(pad.note, 'hit', 96, { pad: pad.id, alt })
+    return s
+  }
+  const bent = (s, part) => s.info().controls[part.sources[0].id][fields.bank.indexOf('pitch')]
+  const original = strike(false)
+  original.run(8)
+  const pitch = bent(original, lead)
+  original.run(20.6)
+  const at = original.info().cursor
+
+  patch.local[pad.id + 'A'] = { [answer.amp.id + '.duration']: 200 }
+  const slow = strike(false)
+  slow.run(8)
+  assert.equal(bent(slow, lead), pitch)
+  slow.run(12)
+  assert.ok(!slow.info().parts.includes(answer.id))
+  slow.run(16.6)
+  assert.ok(bent(slow, answer) > 1)
+  for (const m of answer.sources) assert.ok(Math.abs(slow.info().cursor[m.id] - at[m.id]) < 0.001)
+  assert.equal(slow.info().timing[answer.id].gate, 1020.6)
+
+  const other = strike(true)
+  other.run(36.6)
+  assert.equal(other.info().timing[answer.id].gate, 520.6)
+})
+
+test('One macro stretches pitch and spectral scans together on the next strike', () => {
+  const { other: patch } = library.get('crosswind').open()
+  const size = addMod(patch, 'macro', 'Size', { value: 0 })
+  const pitch = patch.mods.find((m) => m.kind === 'env')
+  pitch.clock = 1
+  for (const b of patch.parts) route(patch, size, b.amp, 'duration', 100)
+
+  const { patch: saved } = media.open(media.pack(patch))
+  const sound = host(saved)
+  sound.on()
+  sound.run(50)
+  sound.change(size, 'value', 100)
+  sound.run(50)
+  const first = sound.info()
+  sound.off()
+  sound.on()
+  sound.run(200)
+  const second = sound.info()
+  for (const b of patch.parts) {
+    const id = b.sources[0].id
+    assert.equal(first.controls[b.amp.id][fields.amp.indexOf('duration')], 100)
+    assert.equal(second.controls[b.amp.id][fields.amp.indexOf('duration')], 200)
+    assert.ok(Math.abs(first.cursor[id] - second.cursor[id]) < 1e-5)
+    if (b.sources[0].kind === 'bank') {
+      const port = fields.bank.indexOf('pitch')
+      assert.ok(Math.abs(first.controls[id][port] - second.controls[id][port]) < 0.04)
+    }
+  }
+})
+
+test('A pending part keeps its captured duration through edits. Loops keep their rate', () => {
+  const p = build('Reply')
+  const b = addPart(p, 'field', 'Air', '', { time: 100 }, { wait: 20, length: 80, duration: 200 })
+  const loop = addSource(p, b, 'bank', { time: 100, clock: 1 })
+  const s = host(p)
+  s.on()
+  s.run(10)
+  s.change(b.amp, 'duration', 50)
+  b.amp.duration = 50
+  insert(p, b, 'filter')
+  s.post({ type: 'program', patch: p })
+  s.run(60)
+  const { controls, timing, cursor } = s.info()
+  assert.equal(controls[b.amp.id][fields.amp.indexOf('duration')], 200)
+  assert.equal(timing[b.id].gate, math.gate(80, 0, 0, 20, 200))
+  assert.ok(Math.abs(cursor[b.sources[0].id] - 0.25) < 1e-5)
+  assert.ok(Math.abs(cursor[loop.id] - 0.5) < 1e-5)
+})
+
 test('Metered values follow each part, including a change of clock on a shared envelope', () => {
   const p = build('Flam')
   const hit = addPart(p, 'osc', 'Lead', '', {}, { length: 100 })

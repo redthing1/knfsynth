@@ -61,11 +61,13 @@ struct sine_table {
 
 extern const sine_table sine;
 
-inline double gate_length(double length, bool at_release, double held, double onset) noexcept {
+inline double gate_length(
+    double length, bool at_release, double held, double onset, double duration = 1.
+) noexcept {
   if (length > 0) {
-    return onset + length;
+    return onset + length * duration;
   }
-  return at_release ? onset + 115. : held;
+  return at_release ? onset + 115. * duration : held;
 }
 
 struct envelope {

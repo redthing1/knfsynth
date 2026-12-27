@@ -1,4 +1,5 @@
 #include "knf/player/program.hpp"
+#include "knf/player/voices.hpp"
 #include "knf/player/wiring.hpp"
 
 namespace knf::player {
@@ -31,6 +32,8 @@ bool program::build_path(part& layer) {
     return false;
   }
 
+  index.at(layer.amp.id).owner = &result;
+
   const auto order = wire_sources(layer.sources);
   if (order.empty()) {
     return false;
@@ -46,7 +49,7 @@ bool program::build_path(part& layer) {
     }
     auto& entry = index.at(node->module.id);
     entry.generator = &source;
-    entry.pad = layer.pad;
+    entry.owner = &result;
   }
 
   result.inserts.reserve(layer.inserts.size());
@@ -59,20 +62,24 @@ bool program::build_path(part& layer) {
       return false;
     }
     auto& entry = index.at(model.id);
-    effect.amp = &result.amp;
     entry.processor = &effect;
-    entry.pad = layer.pad;
+    entry.owner = &result;
   }
   return true;
 }
 
 void path::reset(unsigned voice) noexcept {
+  duration[voice] = 0;
   for (auto& node : sources) {
     node.voices.reset(voice);
   }
   for (auto& effect : inserts) {
     effect.processor.reset(voice);
   }
+}
+
+part_trigger path::trigger(control_values& current, const voice& note) const noexcept {
+  return amp.trigger(current, note.scope, note.controls, duration[note.slot]);
 }
 
 } // namespace knf::player

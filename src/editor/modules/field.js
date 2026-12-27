@@ -4,6 +4,7 @@ import { ms, freq, fmt } from '../fabric/parameter.js'
 import { canvas, svg } from '../fabric/plot.js'
 import { bank, fieldBands } from '../model/bank.js'
 import { clamp } from '../model/patch.js'
+import { scaledTime } from '../model/timing.js'
 import { val, editor } from '../workspace/context.js'
 import { pair, drag } from '../workspace/controls.js'
 import { activePlot, live, refresh } from '../workspace/live.js'
@@ -15,7 +16,8 @@ const frames = (m) => (m.kind === 'bank' ? val(m, 'partials').points : val(m, 'p
 // Manual scan is indexed directly by position. Its frames have no
 // physical duration until the user chooses a playback clock again.
 const manual = (m) => val(m, 'clock') === 3
-const stamp = (m, at) => (manual(m) ? fmt(at * 100) + ' %' : ms(at * val(m, 'time')))
+const stamp = (m, at) =>
+  manual(m) ? fmt(at * 100) + ' %' : ms(at * val(m, 'time') * scaledTime(editor.session, m, 'time'))
 function scanDials(m, big = true) {
   if (frames(m).length < 2) return []
   if (manual(m)) return ['seek']

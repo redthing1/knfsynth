@@ -13,10 +13,11 @@ void playback_cursor::restart(const render_slice& slice, double speed) noexcept 
 }
 
 double playback_cursor::begin_scan(
-    const render_slice& slice, double period, double speed
+    const render_slice& slice, const control_values& m, double speed
 ) noexcept {
-  // integrate cycles. changing travel time changes only the distance ahead.
-  const double per_ms = speed / period;
+  // only a one-shot follows the part. preserve the pulse of a loop and
+  // integrate changes to travel time without seeking to another frame.
+  const double per_ms = speed / (m.time() * (m.clock() ? 1. : slice.duration));
   restart(slice, per_ms);
   return 1000 * per_ms / slice.rate;
 }
@@ -204,7 +205,7 @@ double partial_source::render(
 ) noexcept {
   using namespace signal;
   const double speed = std::pow(slice.hz / hz(m.root()), m.follow() * .01);
-  const double step = play.begin_scan(slice, m.time(), speed);
+  const double step = play.begin_scan(slice, m, speed);
 
   const bool moving = bank.points.size() > 1 && m.clock() != 3;
   const double part = gain(m.gain());

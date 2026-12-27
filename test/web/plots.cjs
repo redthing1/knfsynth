@@ -5,6 +5,8 @@ const { library, engine, math } = require('./setup.cjs')
 const { canvas } = require('../../src/editor/fabric/plot.js')
 const { addEvent, addMod, addSource } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { envelopeTimes, scaledTime, partClock } = require('../../src/editor/model/timing.js')
 const { defs, limits } = require('../../src/knf/patch/catalog.js')
 
 test('repeated meter frames leave an unchanged path and legend untouched', (t) => {
@@ -98,7 +100,7 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
   const patch = library.get('init').open().patch
   const layer = patch.parts[0]
   const [carrier] = layer.sources
-  Object.assign(layer.amp, { s: 100, a: 0.1 })
+  Object.assign(layer.amp, { s: 100, a: 0.1, duration: 160 })
   const driver = addSource(patch, layer, 'osc', { ratio: 1.73, shape: 0, depth: 72 }, carrier)
   const drawing = addSource(patch, layer, 'wave', { pitch: 8, depth: 34, link: 2 }, driver)
   const spikes = addSource(
@@ -110,7 +112,8 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
   )
   const key = 47
   const rate = 44100
-  const preview = () => math.waveform(carrier, rate, [driver, drawing, spikes], key).slice()
+  const preview = () =>
+    math.waveform(carrier, rate, [driver, drawing, spikes], key, layer.amp.duration).slice()
   const naked = math.waveform(carrier, rate, [], key).slice()
   const peak = (buffer) => Math.max(...buffer.map(Math.abs))
 
@@ -130,7 +133,7 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
     player.render(left, new Float32Array(left.length))
 
     // the source probe carries the amp envelope. compare shape after attack at unity sustain.
-    const begin = Math.ceil((layer.amp.a * rate) / 1000)
+    const begin = Math.ceil((layer.amp.a * layer.amp.duration * 0.01 * rate) / 1000)
     const gain = peak(left.subarray(begin)) / peak(expected.subarray(begin))
     assert.ok(gain > 0)
     assert.ok(left.every((x, i) => i < begin || Math.abs(x - expected[i] * gain) < 1e-7))
@@ -162,4 +165,38 @@ test('the inspector handles a full chain and recovers from an invalid connection
   chain[0].to = dest.id
   assert.throws(() => math.waveform(carrier, 48000, chain))
   assert.deepEqual(preview(), before)
+})
+
+test('the ruler, the envelope head and the spectrum use one part clock', () => {
+  const session = new Session(library.get('init').open().patch)
+  const layer = session.p.parts[0]
+  const amp = layer.amp
+  const travel = addSource(session.p, layer, 'bank', { time: 240, clock: 0 })
+  const pulse = addSource(session.p, layer, 'pulse')
+  session.index()
+  Object.assign(amp, { wait: 20, length: 240, a: 12, d: 70, s: 54, r: 30, duration: 175 })
+
+  const time = () => envelopeTimes(amp, (k) => session.val(amp, k), 180)
+  const played = time()
+  assert.equal(played.wait, 20)
+  assert.equal(played.a, 21)
+  assert.equal(played.d, 122.5)
+  assert.equal(played.r, 52.5)
+  assert.equal(played.gate, 440)
+  const clock = (age, gate) => partClock(age, gate, amp.wait, amp.duration)
+  assert.deepEqual(clock(41, null), { age: 12, gate: null })
+  assert.deepEqual(clock(475, played.gate), { age: 260, gate: 240 })
+  assert.equal(scaledTime(session, amp, 'wait'), 1)
+  assert.equal(scaledTime(session, amp, 'r'), 1.75)
+  assert.equal(scaledTime(session, amp, 's'), 1)
+  assert.equal(scaledTime(session, pulse, 'motion'), 1.75)
+  assert.equal(scaledTime(session, travel, 'time') * travel.time, played.gate - played.wait)
+
+  travel.clock = 1
+  amp.length = 0
+  assert.equal(time().gate, 180)
+  assert.equal(scaledTime(session, travel, 'time'), 1)
+  assert.equal(scaledTime(session, travel, 'seek'), 1)
+  const mod = create('env', 'n11')
+  assert.equal(envelopeTimes(mod, (k) => mod[k], 180).d, mod.d)
 })

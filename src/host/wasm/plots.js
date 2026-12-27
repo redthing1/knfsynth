@@ -31,7 +31,7 @@ export function plots(api) {
     frames[1].set(m.frames[1])
   }
 
-  function waveform(m, rate, inputs = [], key = null) {
+  function waveform(m, rate, inputs = [], key = null, duration = defs.amp.duration.initial) {
     for (let i = 0; i < inputs.length; i++) {
       const source = inputs[i]
       const target = source.to === m.id ? 0 : inputs.findIndex((n) => n.id === source.to) + 1
@@ -43,7 +43,7 @@ export function plots(api) {
     }
     const pitch = key ?? (inputs.length ? 60 : null)
     const hz = pitch == null ? 0 : api.hz(pitch)
-    const ptr = api.waveform(set(m.kind, m), rate, inputs.length, hz)
+    const ptr = api.waveform(set(m.kind, m), rate, inputs.length, hz, duration)
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
     return new Float32Array(buffer, ptr, waveSamples)
@@ -91,7 +91,8 @@ export function plots(api) {
     frac: api.frac,
     touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
     drive: api.drive,
-    gate: api.gate_length,
+    gate: (length, release, held, onset, duration = defs.amp.duration.initial) =>
+      api.gate_length(length, release, held, onset, duration),
     protect: api.protect,
     stepTime: api.step_time,
     modeLevel: api.mode_level,
