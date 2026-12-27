@@ -26,7 +26,7 @@ export function collection(slots, current, device) {
   for (const preset of library.values()) {
     if (device && preset.device !== device) continue
     const slot = slots.get(preset.key)
-    const edited = slot?.s.bank.some((side) => side.past.length || side.future.length)
+    const edited = slot?.s.hasHistory
     const active = slot && !edited
     entries.push({
       ...preset,

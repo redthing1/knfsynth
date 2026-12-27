@@ -319,6 +319,31 @@ test('opening a clean factory version preserves unnamed edits, both sides and un
   a.equal(s.p.main.level, level)
 })
 
+test('a host preset change keeps the edited project in Session without collecting clean loads', () => {
+  const ui = workspace()
+  ui.host.device = 'Voice'
+  const load = (key) => ui.documents.load('instance', library.get(key).open())
+  load('ripple')
+  const project = ui.session
+  project.edit('Rename', (p) => (p.name = 'Base'))
+  project.compare(1)
+  project.edit('Rename', (p) => (p.name = 'Alternate'))
+  project.undo()
+
+  ui.documents.load('undertow')
+  load('glass')
+  load('relay')
+  const entries = ui.documents.sources().filter((e) => e.bank === 'Session')
+  a.deepEqual(entries.map((e) => e.category).sort(), ['Draft', 'Project'])
+  a.equal(ui.session.p.name, 'Relay')
+  ui.documents.activate(entries.find((e) => e.category === 'Draft'))
+  a.equal(ui.session, project)
+  a.equal(project.active, 1)
+  project.undo(true)
+  a.equal(project.p.name, 'Alternate')
+  a.equal(project.other.name, 'Base')
+})
+
 test('the browser can choose a side before sending the sound to the host', () => {
   const ui = workspace()
   ui.documents.load('kit')

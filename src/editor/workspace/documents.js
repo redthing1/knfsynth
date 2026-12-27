@@ -79,10 +79,10 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     if (editor.current) leave()
     editor.hover = null
     if (document) {
-      // opening a fresh factory copy must leave both sides and the undo
-      // history of the earlier edit reachable in Session.
+      // factory and host loads reuse a key. keep the previous edit in
+      // Session even if the player has since moved to another sound.
       const edit = slots.get(key)
-      if (edit && library.has(key)) {
+      if (edit?.s.hasHistory) {
         edit.key = 'draft-' + ++serial
         slots.set(edit.key, edit)
       }

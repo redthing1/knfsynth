@@ -63,6 +63,9 @@ class Session {
   get state() {
     return this.bank[this.active]
   }
+  get hasHistory() {
+    return this.bank.some((side) => side.past.length || side.future.length)
+  }
   get p() {
     return this.state.p
   }
