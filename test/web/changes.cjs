@@ -367,3 +367,33 @@ test('an engine swap retires its controls and depths but preserves other live bi
   s.undo()
   assert.notEqual(s.group[0].fx[0].cut, 3400)
 })
+
+test('a late partial edit can be cancelled, undone and redone without touching the other side', () => {
+  const { session: s } = editing('taps')
+  const source = () => s.p.parts.at(-1).sources[0]
+  const row = (bank) => bank.points.at(-1).levels
+  const level = () => row(source().partials).at(-1)
+  const initial = level()
+  const second = JSON.stringify(s.other)
+  const set = (n) =>
+    s.reshape(source(), (bank) => {
+      const values = row(bank)
+      values[values.length - 1] = n
+    })
+
+  s.begin('Last partial')
+  set(0.37)
+  s.finish(true)
+  assert.equal(level(), initial)
+  set(initial)
+  assert.equal(s.state.past.length, 0)
+
+  const changed = initial === 1 ? 0 : 1
+  set(changed)
+  assert.equal(level(), changed)
+  s.undo()
+  assert.equal(level(), initial)
+  s.undo(true)
+  assert.equal(level(), changed)
+  assert.equal(JSON.stringify(s.other), second)
+})

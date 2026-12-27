@@ -43,7 +43,27 @@ function title(p, m, k) {
     .join(' · ')
 }
 
-const copy = (o) => JSON.parse(JSON.stringify(o))
+// Patch data is a tree of plain records and arrays. Copy dense numeric rows
+// directly so starting a gesture never formats thousands of decimal strings.
+function copy(value) {
+  if (!value || typeof value !== 'object') return value
+
+  if (Array.isArray(value)) {
+    const row = value.slice()
+    for (let i = 0; i < row.length; i++) {
+      if (typeof row[i] === 'object') row[i] = copy(row[i])
+    }
+    return row
+  }
+
+  const result = { ...value }
+  for (const key of Object.keys(value)) {
+    if (value[key] === undefined) delete result[key]
+    else if (typeof value[key] === 'object') result[key] = copy(value[key])
+  }
+  return result
+}
+
 function unique(names, name) {
   if (!names.some((t) => t.name === name)) return name
   let i = 2

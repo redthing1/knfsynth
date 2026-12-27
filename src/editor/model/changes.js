@@ -1,9 +1,22 @@
 import { fields, shapes } from '../../knf/patch/catalog.js'
 
 const keys = (a, b) => new Set([...Object.keys(a), ...Object.keys(b)])
-const same = (a, b) =>
-  a === b ||
-  (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))
+function same(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i] && !same(a[i], b[i])) return false
+    }
+    return true
+  }
+
+  const fields = Object.keys(a)
+  if (Array.isArray(b) || fields.length !== Object.keys(b).length) return false
+  return fields.every((key) => Object.hasOwn(b, key) && same(a[key], b[key]))
+}
 
 // history already owns both sides of an edit. derive the smallest player
 // update here, without keeping a shadow copy of the instrument in each host.
@@ -73,4 +86,4 @@ function samePhrase(a, b) {
   return same(notes(a), notes(b))
 }
 
-export { changes, samePhrase }
+export { changes, same, samePhrase }

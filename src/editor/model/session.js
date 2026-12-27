@@ -1,6 +1,6 @@
 import { fields, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
-import { changes, samePhrase } from './changes.js'
+import { changes, same, samePhrase } from './changes.js'
 import { replace } from './compose.js'
 import { validate } from './material.js'
 import { copy, address, spec, read, all, constituents, title as patchTitle } from './patch.js'
@@ -135,7 +135,7 @@ class Session {
     }
     const previous = old.pattern || old.p
     const current = old.pattern ? phrase(this.p) : this.p
-    if (JSON.stringify(previous) === JSON.stringify(current)) return
+    if (same(previous, current)) return
 
     // One cell can show one strike. Resolve a chord collision on release,
     // so sweeping over other notes never permutes the entire chord.
@@ -217,8 +217,7 @@ class Session {
     change(draft)
     const { steps, events } = draft.seq
     const next = { serial: draft.serial, steps, events }
-    if (steps === this.p.seq.steps && JSON.stringify(events) === JSON.stringify(this.p.seq.events))
-      return
+    if (steps === this.p.seq.steps && same(events, this.p.seq.events)) return
     validate(withPhrase(this.p, next), this.other)
     this.record({ name, pattern: phrase(this.p) })
     this.setPattern(next)
