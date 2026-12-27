@@ -5,6 +5,8 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { defaultPresets, library } = require('./setup.cjs')
 const { media } = require('../../src/editor/model/material.js')
+const { collection, matching, suggestedSide } = require('../../src/editor/library/collection.js')
+const { Session } = require('../../src/editor/model/session.js')
 
 test('The offline library is the packaged form of the editable documents', () => {
   execFileSync(process.execPath, [path.resolve(__dirname, '../../tools/library.cjs'), '--check'])
@@ -30,4 +32,58 @@ test('Every library entry opens independently, including both sides and parked m
       assert.deepEqual(side, copy)
     }
   }
+})
+
+test('search includes both sides, sources, playing rules and stroke names', () => {
+  const voice = collection(new Map(), null, 'Voice')
+  const drum = collection(new Map(), null, 'Drum')
+  const [pair] = matching(voice, { query: '  Stutter  CHORDS   ' })
+  assert.equal(pair.key, 'ripple')
+  assert.equal(suggestedSide(pair, 'stutter'), 1)
+  assert.equal(suggestedSide(pair, 'glass'), 0)
+  assert.equal(suggestedSide(pair, 'ripple period'), undefined)
+  assert.deepEqual(
+    matching(voice, { query: 'Carrier Repeat Contact' }).map((e) => e.key),
+    ['relay']
+  )
+  assert.equal(matching(drum, { query: 'Snare Ghost Tight' })[0].key, 'kit')
+  assert.deepEqual(matching(voice, { query: 'Snare Ghost Tight' }), [])
+})
+
+test('narrowing a large bank by favourite, category and name never opens patches', () => {
+  const entries = Array.from({ length: 900 }, (_, i) => ({
+    ...library.get('init'),
+    key: 'test' + i,
+    favorite: 'test' + i,
+    title: 'Key ' + (i % 300),
+    bank: 'Bank ' + Math.floor(i / 300),
+    category: 'Pluck',
+    open: () => assert.fail('reading a document while filtering')
+  }))
+  const filters = { query: 'key 293', bank: 'Bank 1', category: 'Pluck', starred: true }
+  const get = (key) => matching(entries, filters, { starred: (k) => k === key })
+  assert.deepEqual(
+    get('test593').map((e) => e.key),
+    ['test593']
+  )
+  assert.deepEqual(get('test293'), [])
+})
+
+test('repeated file titles remain distinct from each other and from a favourite', () => {
+  const sessions = new Map()
+  for (const key of ['file-1', 'file-2']) {
+    const s = new Session(library.get('relay').open().patch)
+    sessions.set(key, { key, s })
+  }
+  const current = sessions.get('file-2').s
+  const results = collection(sessions, current, 'Voice').filter((e) => e.title === 'Relay')
+  assert.deepEqual(
+    results.map((e) => e.detail),
+    ['Factory', 'File', 'File 2']
+  )
+  assert.equal(results.find((e) => e.current).slot, 'file-2')
+  assert.deepEqual(
+    matching(results, { starred: true }, { starred: () => true }).map((e) => e.key),
+    ['relay']
+  )
 })

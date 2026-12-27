@@ -3,7 +3,7 @@ import { defs } from '../../knf/patch/catalog.js'
 import { div, span } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { svg } from '../fabric/plot.js'
-import { sounds } from './sounds.js'
+import { path as describePath } from './controls.js'
 
 // draw from the same swung onsets the player uses. the workspace moves
 // the highlight with the rest of the pattern's step indicators.
@@ -60,22 +60,22 @@ function score(seq, hits, pitched) {
 }
 
 function layers(patch) {
-  const play = score(patch.seq, patch.seq.events, true)
+  const play = patch.seq.events.length ? score(patch.seq, patch.seq.events, true) : null
   const parts = patch.parts.map((b) => {
     const rule = patch.mods.find((m) => m.id === b.rule)
     const range = b.keyLow > defs.part.keyLow.min || b.keyHigh < defs.part.keyHigh.max
     const detail = [rule?.name, range && midi(b.keyLow) + '–' + midi(b.keyHigh)].filter(Boolean)
-    const path = sounds.path(b)
+    const path = describePath(b)
     const line = div(
       'try-layer',
-      span('borrow-name', b.name),
+      span('library-name', b.name),
       span('try-path', path),
-      span('borrow-detail', detail.join(' · '))
+      span('library-detail', detail.join(' · '))
     )
     line.title = [b.name, path, ...detail].join(' · ')
     return line
   })
-  return [play, ...parts]
+  return play ? [play, ...parts] : parts
 }
 
 function strikes(seq, source) {

@@ -5,17 +5,14 @@ import { editor } from './context.js'
 import { say } from './messages.js'
 import { recall } from './recall.js'
 
-let imported = 0
-
 export function playAs(d) {
   const { session: s, view: v } = editor
   try {
-    const key = 'draft-' + ++imported
     if (s.kit) {
       const a = translate.asVoice(s.p, d.id, false)
       const b = translate.asVoice(s.p, d.id, true)
       const second = d.id === s.pad && s.scope === 'B'
-      editor.documents.load(key, { patch: a.patch, other: b.patch, key: d.note, second })
+      editor.documents.create({ patch: a.patch, other: b.patch, key: d.note, second })
       say(
         'A · ' +
           d.main +
@@ -27,7 +24,7 @@ export function playAs(d) {
       )
     } else {
       const p = translate.asDrum(s.p, v.note)
-      editor.documents.load(key, { patch: p })
+      editor.documents.create({ patch: p })
       say('Drum · ' + midi(v.note) + '     Hit and Alt start together')
     }
   } catch (e) {
@@ -50,7 +47,7 @@ export async function openFile() {
     const file = await editor.host.files.open()
     if (!file) return
     const data = media.open(file)
-    editor.documents.load('file-' + ++imported, data)
+    editor.documents.create(data, 'file')
     say(editor.session.p.name + (data.other ? ' · A + B opened' : ' opened'))
   } catch (error) {
     say('Could not open · ' + error.message)

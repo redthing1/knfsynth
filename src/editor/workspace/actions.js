@@ -13,7 +13,6 @@ import { cmd } from '../fabric/elements.js'
 import { openMenu } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
 import {
-  addPart as patchAddPart,
   remove,
   addSource as patchAddSource,
   insert,
@@ -25,25 +24,18 @@ import {
 import { constituents, unique, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { copyParts } from '../model/transfer.js'
-import { borrow } from './borrow.js'
+import { browse } from '../library/browser.js'
+import { addPart } from './build.js'
 import { get, part, editor, clipboard } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say, ask } from './messages.js'
 import { openBank, follow, open, pin } from './navigation.js'
 
-function addPart(kind, bundle = null, share = false) {
-  const s = editor.session
-  const b = bundle
-    ? s.pasteParts(bundle, share)
-    : s.edit('Add part', (p) => s.localize(patchAddPart(p, kind, '', s.pad), s.pad))
-  open(b.sources[0].id)
-}
-
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
   const bundle = clipboard.part
   if (bundle) list.unshift(cmd('Paste ' + bundle.parts[0].name, () => addPart(null, bundle)))
-  list.push(cmd('Borrow parts…', () => borrow(false, (data) => addPart(null, data))))
+  list.push(cmd('Borrow parts…', () => browse('parts')))
   return scoped(list)
 }
 
@@ -347,7 +339,6 @@ function modActions(m) {
 }
 
 export {
-  addPart,
   partMenu,
   partActions,
   addInsert,

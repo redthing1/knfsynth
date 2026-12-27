@@ -12,10 +12,10 @@ import { ask } from './messages.js'
 import { setView } from './navigation.js'
 import { read } from './readout.js'
 import { recall } from './recall.js'
-import { trySound } from './try_sound.js'
+import { browse } from '../library/browser.js'
 
 function renderTop() {
-  const { select, presets, cycle, load } = editor.documents
+  const { select, cycle } = editor.documents
   const s = editor.session
   const logo = div('brand')
   logo.innerHTML =
@@ -23,15 +23,8 @@ function renderTop() {
   const device = editor.host.device
     ? span('device-name', s.p.device)
     : segments('Instrument', ['Voice', 'Drum'], s.p.device, select)
-  const preset = menu(
-    'Choose a patch',
-    () => [
-      cmd('Try sounds with this pattern…', trySound, 'headphones'),
-      ...presets().map((o) => cmd(o.name, () => load(o.key)))
-    ],
-    s.p.name,
-    'preset'
-  )
+  const preset = short('Browse sounds', s.p.name, () => browse('open'), 'preset')
+  preset.setAttribute('aria-haspopup', 'dialog')
   preset.append(symbol('down'))
   preset.id = 'patch'
   const file = menu(

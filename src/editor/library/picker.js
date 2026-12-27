@@ -1,0 +1,162 @@
+import { div, el, icon, mark, pressed, row, short, span, $ } from '../fabric/elements.js'
+import { openMenu } from '../fabric/menu.js'
+import { symbol } from '../fabric/symbols.js'
+import { matching } from './collection.js'
+import { item } from './controls.js'
+import { results as resultList } from './results.js'
+
+function filterMenu(label, values, choose) {
+  const options = [label, ...new Set(values)].map((name) => ({ name }))
+  let selected = 0
+  const text = span('library-name', label)
+  const field = short(label, text, () => {
+    openMenu(field, label, options, selected, (index) => {
+      selected = index
+      text.textContent = options[index].name
+      choose(index ? text.textContent : '')
+    })
+  })
+  field.append(symbol('down'))
+  field.setAttribute('aria-haspopup', 'listbox')
+  field.setAttribute('aria-expanded', 'false')
+  return field
+}
+
+export function picker(entries, preferences, select, enter, inspect) {
+  const query = mark(el('input', ''), 'Find sound')
+  query.placeholder = 'Find sound'
+  query.spellcheck = false
+  const list = resultList(result)
+  const results = list.node
+  const filters = { query: '', bank: '', category: '', starred: false }
+  const banks = filterMenu(
+    'All banks',
+    entries.map((e) => e.bank),
+    (value) => {
+      filters.bank = value
+      filter()
+    }
+  )
+  const categories = filterMenu('Category', entries.map((e) => e.category).sort(), (value) => {
+    filters.category = value
+    filter()
+  })
+  const stars = pressed(
+    icon('Favourites', 'star', () => {
+      filters.starred = !filters.starred
+      pressed(stars, filters.starred)
+      filter()
+    }),
+    false
+  )
+
+  let active = entries.find((e) => e.current)
+  let matches = []
+  const button = (index) => list.row(index)?.querySelector('[data-sound]')
+
+  function choose(index, focus) {
+    const previous = $('[data-sound][aria-pressed=true]', results)
+    if (previous) {
+      pressed(previous, false)
+      previous.tabIndex = -1
+    }
+    active = matches[index]
+    const next = list.reveal(index)?.querySelector('[data-sound]')
+    if (next) {
+      pressed(next, true)
+      next.tabIndex = 0
+      if (focus) next.focus({ preventScroll: true })
+    }
+    select(active, filters.query)
+  }
+
+  function starButton(entry) {
+    const key = entry.favorite
+    if (!key) return span('session-mark', '•')
+    const name = 'Favourite ' + entry.title
+    const star = icon(
+      name,
+      'star',
+      () => {
+        const on = !preferences.starred(key)
+        preferences.star(key, on)
+        pressed(star, on)
+        if (filters.starred) {
+          filter()
+          focus()
+        } else button(matches.indexOf(active))?.focus({ preventScroll: true })
+      },
+      'icon favourite'
+    )
+    star.tabIndex = -1
+    star.title = name + ' · F'
+    return pressed(star, preferences.starred(key))
+  }
+
+  function result(index) {
+    const entry = matches[index]
+    const label = entry.detail ?? entry.category
+    const name = item(entry.title, label, () => choose(index, true))
+    if (entry.detail) mark(name, entry.title + ' · ' + entry.detail + ' · ' + entry.category)
+    name.dataset.sound = entry.key
+    name.tabIndex = entry === active ? 0 : -1
+    name.addEventListener('dblclick', enter)
+    return row('result', starButton(entry), pressed(name, entry === active))
+  }
+
+  function filter() {
+    matches = matching(entries, filters, preferences)
+    list.reset(matches.length)
+    choose(Math.max(0, matches.indexOf(active)), false)
+  }
+
+  function focus() {
+    const current = list.reveal(matches.indexOf(active))?.querySelector('[data-sound]')
+    if (current) current.focus()
+    else query.focus()
+  }
+
+  results.onkeydown = (e) => {
+    if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return
+    const index = matches.indexOf(active)
+    const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: matches.length - 1 }[
+      e.key
+    ]
+    if (next != null) {
+      if (matches[next]) choose(next, true)
+    } else if (e.key === 'ArrowRight') inspect()
+    else if (e.key === 'Enter') enter()
+    else if (e.key.toLowerCase() === 'f') list.row(index)?.querySelector('.favourite')?.click()
+    else return
+    e.preventDefault()
+  }
+
+  query.oninput = () => {
+    filters.query = query.value
+    filter()
+  }
+  query.onkeydown = (e) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey) return
+    if (e.key === 'ArrowDown') focus()
+    else if (e.key === 'Enter') enter()
+    else return
+    e.preventDefault()
+  }
+  function start() {
+    filter()
+    query.focus()
+  }
+
+  return {
+    node: div(
+      'library-sounds',
+      row('sound-find', query, stars),
+      row('sound-filter', banks, categories),
+      results
+    ),
+    results,
+    focus,
+    dispose: list.dispose,
+    start
+  }
+}

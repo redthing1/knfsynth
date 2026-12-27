@@ -4,14 +4,10 @@ import {
   div,
   span,
   row,
-  head,
   marker,
-  panel,
-  gap,
   pressed,
   short,
   textButton as button,
-  icon,
   cmd
 } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
@@ -20,10 +16,10 @@ import { media } from '../model/material.js'
 import { constituents } from '../model/patch.js'
 import { copyPad, copyParts, nextKey } from '../model/transfer.js'
 import { audition } from './audition.js'
-import { color, editor } from './context.js'
-import { segments } from './controls.js'
-import { dialog as viewDialog } from './messages.js'
-import { sounds as viewSounds } from './sounds.js'
+import { color, editor } from '../workspace/context.js'
+import { segments } from '../workspace/controls.js'
+import { addPart, createPad } from '../workspace/build.js'
+import { item, list, path } from './controls.js'
 
 function strokes(d, scope) {
   if (scope === 'A') return d.main
@@ -72,37 +68,17 @@ function details(data) {
   return elements
 }
 
-function borrow(wholePad, insert) {
-  const { item, list, path } = viewSounds
+export function borrow(wholePad, close) {
   const s = editor.session
-  const browser = viewSounds.picker(choose, () => items.querySelector('button')?.focus())
-  const sounds = browser.list
   const items = list(wholePad ? 'Pads' : 'Parts', wholePad)
-  const bar = head('borrow-bar')
+  const tools = row('library-tools')
   const picked = div('borrow-info')
-  const mapping = span('borrow-map')
-  const title = wholePad ? 'Borrow pad' : 'Borrow parts'
-  const destination = s.kit && !wholePad ? s.padData.name : s.p.name
+  const mapping = span('library-map')
   const add = button('Add', accept)
-  const cancel = button('Cancel', () => dialog.close())
-  const body = panel(
-    'borrow',
-    head(
-      '',
-      title,
-      gap(),
-      span('borrow-target', destination),
-      icon('Close', 'close', () => dialog.close())
-    ),
-    div('borrow-body', browser.node, div('borrow-content', bar, items, picked)),
-    row('borrow-actions', mapping, gap(), cancel, add)
-  )
-  const dialog = viewDialog(title, body)
-  let entry, file, patch, pad, data, stroke
-  let choices = []
   const selected = new Set()
-  const hear = audition(dialog, () => data, report)
-  cancel.before(hear.button)
+  let patch, pad, data, stroke
+  let choices = []
+  const hear = audition(() => data, report)
 
   function report(error) {
     mapping.textContent = error.message
@@ -114,8 +90,9 @@ function borrow(wholePad, insert) {
     if (!data || add.disabled) return
     try {
       hear.stop()
-      insert(data)
-      dialog.close()
+      if (wholePad) createPad(null, data)
+      else addPart(null, data)
+      close()
     } catch (error) {
       report(error)
     }
@@ -147,24 +124,17 @@ function borrow(wholePad, insert) {
   }
 
   function draw() {
-    const tools = [span('borrow-title', patch.name), gap()]
-    if (file.other)
-      tools.push(
-        viewSounds.side(file, patch, (next) => {
-          patch = next
-          choosePad(patch.pads[0])
-        })
-      )
+    const fields = []
     if (pad && !wholePad) {
       const chooser = menu(
         'Source pad',
         patch.pads.map((d) => cmd(d.name, () => choosePad(d))),
-        span('borrow-name', pad.name)
+        span('library-name', pad.name)
       )
       chooser.append(symbol('down'))
-      tools.push(chooser)
+      fields.push(chooser)
       if (s.scope)
-        tools.push(
+        fields.push(
           segments(
             'Source stroke',
             [pad.main, pad.alt],
@@ -182,14 +152,14 @@ function borrow(wholePad, insert) {
     if (wholePad) selected.add(pad)
     else if (choices.length === 1) selected.add(choices[0])
     else
-      tools.push(
+      fields.push(
         short('Select all parts or clear', 'All', () => {
           if (selected.size === choices.length) selected.clear()
           else for (const b of choices) selected.add(b)
           summary()
         })
       )
-    bar.replaceChildren(...tools)
+    tools.replaceChildren(...fields)
 
     const buttons = choices.map((b) => {
       if (wholePad)
@@ -228,34 +198,29 @@ function borrow(wholePad, insert) {
     draw()
   }
 
-  function choose(source) {
-    if (!source) {
+  function select(choice) {
+    if (!choice) {
       hear.stop()
       data = null
-      bar.replaceChildren()
+      tools.replaceChildren()
       items.replaceChildren()
       picked.replaceChildren()
       hear.button.disabled = add.disabled = true
       mapping.textContent = mapping.title = ''
       return
     }
-    entry = source
-    file = entry.open()
-    patch = file.second ? file.other : file.patch
-    choosePad(patch.pads.find((d) => d.id === entry.pad) || patch.pads[0])
+    patch = choice.patch
+    choosePad(patch.pads.find((d) => d.id === choice.entry.pad) || patch.pads[0])
   }
 
-  dialog.onkeydown = (e) => {
-    if (e.key === 'ArrowRight' && sounds.contains(e.target))
-      items.querySelector('[tabindex="0"]')?.focus()
-    if (e.key === 'ArrowLeft' && items.contains(e.target))
-      sounds.querySelector('[aria-pressed=true]')?.focus()
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault()
-      accept()
-    }
+  return {
+    tools,
+    body: [items, picked],
+    status: mapping,
+    secondary: [hear.button],
+    accept: add,
+    select,
+    dispose: hear.stop,
+    enter: () => items.querySelector('[tabindex="0"]')?.focus()
   }
-  browser.start()
 }
-
-export { borrow }

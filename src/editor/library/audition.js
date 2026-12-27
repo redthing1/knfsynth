@@ -1,7 +1,7 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp } from '../model/patch.js'
-import { editor } from './context.js'
+import { editor } from '../workspace/context.js'
 
 let current
 const endAudition = () => current?.()
@@ -15,7 +15,7 @@ function ownAudition(stop) {
 
 // a tap plays one note. hold to play longer or to hear the current loop
 // through the candidate patch. the audition owns only its own key.
-function audition(dialog, selection, report) {
+function audition(selection, report) {
   const { session: s, audio } = editor
   const button = viewButton(
     'Hear',
@@ -38,6 +38,7 @@ function audition(dialog, selection, report) {
     clearTimeout(timeout)
     timeout = undefined
     sounding = false
+    window.removeEventListener('blur', stop)
     release()
     pressed(button, false)
     if (note) audio.off('borrow', true)
@@ -56,6 +57,7 @@ function audition(dialog, selection, report) {
       const velocity = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
       release = ownAudition(stop)
       sounding = true
+      window.addEventListener('blur', stop)
       pressed(button, true)
       audio.audition(patch)
       if (pad || !editor.playing || !patch.seq.events.length) {
@@ -89,15 +91,6 @@ function audition(dialog, selection, report) {
   button.onlostpointercapture = () => {
     if (!timeout) stop()
   }
-  window.addEventListener('blur', stop)
-  dialog.addEventListener(
-    'close',
-    () => {
-      stop()
-      window.removeEventListener('blur', stop)
-    },
-    { once: true }
-  )
   return { button, stop }
 }
 

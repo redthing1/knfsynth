@@ -26,7 +26,7 @@ import { pair, segments, drag } from '../workspace/controls.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
-import { trySound } from '../workspace/try_sound.js'
+import { browse } from '../library/browser.js'
 import { poke } from './play.js'
 
 const movements = () => atStrike(editor.session.p)
@@ -77,7 +77,7 @@ function sequenceHeader() {
     pair(seq, 'swing', 'Swing'),
     length,
     gap(),
-    short('Try sounds with this pattern', 'Try sounds…', trySound),
+    short('Try sounds with this pattern', 'Try sounds…', () => browse('try')),
     short('Clear all events · undo to restore', 'Clear', () =>
       s.arrange('Clear performance', ({ seq }) => (seq.events = []))
     )

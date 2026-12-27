@@ -1,3 +1,4 @@
+import { collection } from '../library/collection.js'
 import { defaultPresets, library } from '../model/library.js'
 import { clamp } from '../model/patch.js'
 import { Session } from '../model/session.js'
@@ -35,6 +36,7 @@ function view(s, preset, pitch) {
 export function createDocuments(editor, { change, leave, draw, reveal }) {
   const slots = new Map()
   const last = {}
+  let serial = 0
 
   function setup(key, { patch: p, other, second, key: pitch }, side) {
     const home = second ? 1 : 0
@@ -71,11 +73,22 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     if (editor.current?.key === key && !document) return
     const device = document?.patch.device ?? slots.get(key)?.s.p.device ?? library.get(key)?.device
     if (editor.host.device && editor.host.device !== device) throw Error('Open in KNF ' + device)
+    if (!document && !slots.has(key)) document = library.get(key).open()
+    const next = document ? setup(key, document, side) : slots.get(key)
+
     if (editor.current) leave()
     editor.hover = null
-    if (!document && !slots.has(key)) document = library.get(key).open()
-    if (document) slots.set(key, setup(key, document, side))
-    editor.current = slots.get(key)
+    if (document) {
+      // opening a fresh factory copy must leave both sides and the undo
+      // history of the earlier edit reachable in Session.
+      const edit = slots.get(key)
+      if (edit && library.has(key)) {
+        edit.key = 'draft-' + ++serial
+        slots.set(edit.key, edit)
+      }
+      slots.set(key, next)
+    }
+    editor.current = next
     editor.session.monitor = ''
     if (document?.view)
       editor.layout = recall.apply(editor.session, editor.view, document.view) || editor.layout
@@ -86,60 +99,29 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     navigate()
   }
 
-  function retitled(s) {
-    return s && s.p.name !== s.initial[s.active].name
-  }
-
-  function presets() {
-    const factory = [...library.values()]
-      .filter((x) => !editor.host.device || x.device === editor.host.device)
-      .map(({ title, category, key }) => {
-        const s = slots.get(key)?.s
-        return { name: title + ' · ' + (retitled(s) ? s.p.name : category), key }
-      })
-    return [...factory, ...drafts()]
-  }
-
-  // an open sound supplies its edits and its active side. browsing a factory
-  // patch here should never open it in place of the destination.
   function sources() {
-    const entries = new Map()
-    const device = editor.session.p.device
-    for (const entry of library.values()) {
-      if (entry.device === device) entries.set(entry.key, entry)
+    return collection(slots, editor.session, editor.session.p.device)
+  }
+
+  function create(document, source = 'draft') {
+    load(source + '-' + ++serial, document)
+  }
+
+  function activate(entry, side) {
+    if (entry.slot) {
+      const slot = slots.get(entry.slot)
+      if (side != null) slot.s.compare(side)
+      if (slot !== editor.current) load(slot.key)
+      return
     }
-    for (const { key, s } of slots.values()) {
-      if (s.p.device !== device) continue
-      // keep the factory sound reachable after replacing one of its sides.
-      const id = entries.has(key) && retitled(s) ? 'open-' + key : key
-      entries.set(id, {
-        key: id,
-        title: s.p.name,
-        current: s === editor.session,
-        category: s === editor.session ? 'Current' : 'Open',
-        open() {
-          const [a, b] = s.bank
-          const hasB = s.active || s.initial[0] !== s.initial[1] || a.past.length || b.past.length
-          return { patch: a.p, other: hasB ? b.p : null, second: !!s.active }
-        }
-      })
-    }
-    return [...entries.values()]
+
+    load(entry.key, entry.open(), side)
   }
 
   function cycle(k) {
-    const items = presets()
-    const i = items.findIndex((t) => t.key === editor.current.key)
-    load(items[(i + k + items.length) % items.length].key)
-  }
-
-  function drafts() {
-    return [...slots.values()]
-      .filter((o) => !library.has(o.key))
-      .map((o) => ({
-        name: (o.key.startsWith('draft') ? 'Draft' : 'Saved') + ' · ' + o.s.p.name,
-        key: o.key
-      }))
+    const items = sources().filter((entry) => entry.slot || !slots.has(entry.key))
+    const i = items.findIndex((t) => t.current)
+    activate(items[(i + k + items.length) % items.length])
   }
 
   function go(slug = '', view = '', side) {
@@ -160,7 +142,8 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     go,
     load,
     navigate,
-    presets,
+    activate,
+    create,
     sources,
     reframe,
     cycle,

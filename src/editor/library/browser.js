@@ -1,0 +1,114 @@
+import { div, gap, head, icon, panel, row, span, textButton } from '../fabric/elements.js'
+import { editor } from '../workspace/context.js'
+import { segments } from '../workspace/controls.js'
+import { dialog, say } from '../workspace/messages.js'
+import { borrow } from './borrow.js'
+import { suggestedSide } from './collection.js'
+import { picker } from './picker.js'
+import { openSound } from './open.js'
+import { trySound } from './try_sound.js'
+
+export function browse(initial) {
+  const { session, documents, preferences } = editor
+  if ([...session.state.takes.values()].some((t) => t.recording))
+    return say('Finish MIDI capture first')
+  const modes = { open: 'Open', try: 'Try pattern', parts: 'Borrow parts', pad: 'Borrow pad' }
+  if (!session.kit) delete modes.pad
+  if (!session.p.seq.events.length) delete modes.try
+  if (!Object.hasOwn(modes, initial)) return say('Add notes in Pattern first')
+
+  let pane, choice
+  const tabs = segments('Sound browser', Object.values(modes), modes[initial], (_, i) =>
+    mount(Object.keys(modes)[i])
+  )
+  const sounds = picker(
+    documents.sources(),
+    preferences,
+    choose,
+    () => pane.enter(),
+    () => (pane.inspect || pane.enter)()
+  )
+  const bar = head('library-bar')
+  const body = div('library-content')
+  const target = span('library-target')
+  const cancel = textButton('Cancel', close)
+  const footer = row('library-actions')
+  const content = panel(
+    'sound-browser',
+    head('', tabs, gap(), target, icon('Close', 'close', close)),
+    div('library-body', sounds.node, body),
+    footer
+  )
+  const modal = dialog(session.p.device + ' library', content)
+
+  function close() {
+    if (!pane) return
+    pane.dispose()
+    pane = null
+    sounds.dispose()
+    if (modal.open) modal.close()
+  }
+
+  function update() {
+    if (!choice) {
+      bar.replaceChildren()
+      pane.select(null)
+      return
+    }
+
+    const { file, side, patch } = choice
+    const title = span('library-title', patch.name)
+    title.title = patch.name
+    bar.replaceChildren(title, gap())
+    if (pane.tools) bar.append(pane.tools)
+    if (file.other)
+      bar.append(
+        segments('Source side', ['A', 'B'], side ? 'B' : 'A', (_, i) => {
+          choice.side = i
+          choice.patch = i ? file.other : file.patch
+          title.textContent = title.title = choice.patch.name
+          pane.select(choice)
+        })
+      )
+    pane.select(choice)
+  }
+
+  function choose(entry, query) {
+    if (entry) {
+      const hint = suggestedSide(entry, query)
+      if (entry === choice?.entry && (hint == null || hint === choice.side)) return
+      const file = entry === choice?.entry ? choice.file : entry.open()
+      const side = hint ?? (file.second ? 1 : 0)
+      choice = { entry, file, side, patch: side ? file.other : file.patch }
+    } else choice = null
+    update()
+  }
+
+  function mount(mode) {
+    pane?.dispose()
+    const patch = session.p
+    target.textContent = mode === 'parts' && session.kit ? session.padData.name : patch.name
+    if (mode === 'try') {
+      pane = trySound(close)
+      target.textContent += ' · ' + patch.seq.steps + ' steps · ' + patch.seq.bpm + ' bpm'
+    } else if (mode === 'open') pane = openSound(close)
+    else pane = borrow(mode === 'pad', close)
+    content.dataset.intent = mode
+    body.replaceChildren(bar, ...pane.body)
+    footer.replaceChildren(pane.status, gap(), ...pane.secondary, cancel, pane.accept)
+    update()
+  }
+
+  modal.addEventListener('close', close, { once: true })
+  modal.onkeydown = (e) => {
+    if (e.defaultPrevented || e.isComposing || !pane) return
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) pane.accept.click()
+    else if (e.key === 'ArrowLeft' && e.target.closest('.library-content .library-list'))
+      sounds.focus()
+    else if (e.key === ' ' && pane.toggle && sounds.results.contains(e.target)) pane.toggle()
+    else return
+    e.preventDefault()
+  }
+  mount(initial)
+  sounds.start()
+}

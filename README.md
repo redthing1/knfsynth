@@ -4,6 +4,8 @@ A modular synthesizer and a percussion instrument for the web, standalone and CL
 
 Play with the letter keys. **Space** starts the pattern, **Esc** stops all sound and **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
 
+Click the patch name to browse. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Use **F** on a result to mark a favorite. Save your work before closing.
+
 ## Try it
 
 | Sound | Edit |

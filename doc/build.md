@@ -99,6 +99,8 @@ The packaging target checks that the player has no system imports. It rebuilds t
 
 The [browser](../src/host/web/start.js) and [native window](../src/host/editor/start.js) import the [same editor](../src/editor/workspace/app.js). The browser has a separate [audio worklet](../src/host/web/worklet.js). The build uses [esbuild](https://esbuild.github.io/getting-started/#webassembly) to bundle local modules so double-clicking the page works offline. CMake fetches its [pinned archive](../cmake/esbuild.cmake). For an offline build set `-DFETCHCONTENT_SOURCE_DIR_ESBUILD=/path/to/extracted/esbuild-wasm`.
 
+Click the patch name to search titles, both sides, pad names and ingredients. Down moves from search into the results. Space previews the pattern, **F** marks a factory favorite and Esc cancels. **Session** keeps open files and edits until the window closes. Save the ones you want to keep.
+
 The sliders at the top right select the window theme and open shortcuts. The browser uses local storage when available. Desktop windows share a small preferences file in `~/Library/Application Support/KNF` on macOS or `$XDG_CONFIG_HOME/knf` on Linux (default `~/.config/knf`). These choices stay outside patches and REAPER sessions.
 
 After editing JavaScript, rebuild the browser from an existing desktop or web build directory. CSS updates on page reload. Rebuild the desktop target to embed either change.
@@ -111,7 +113,7 @@ ctest --test-dir build/desktop -C Release --output-on-failure
 
 ## Presets
 
-Save a single patch or an A/B pair into [library/voice](../library/voice/) or [library/drum](../library/drum/) as `my_sound.knf.json`. Names must be unique across both folders. Optional categories and starting views go in [library/index.json](../library/index.json).
+Save a single patch or an A/B pair into [library/voice](../library/voice/) or [library/drum](../library/drum/) as `my_sound.knf.json`. Names must be unique across both folders. Optional `bank` and `category` names and starting views go in [library/index.json](../library/index.json).
 
 ```sh
 node tools/library.cjs

@@ -1,78 +1,29 @@
 import { math } from '../../host/wasm/module.js'
 import { synths, labels, defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import {
-  head,
-  panel,
-  row,
-  span,
-  div,
-  gap,
-  pressed,
-  $,
-  cmd,
-  short,
-  icon
-} from '../fabric/elements.js'
+import { head, panel, row, span, div, gap, pressed, cmd, short, icon } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { ms, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
-import { addPad, addPart, removePad } from '../model/compose.js'
+import { removePad } from '../model/compose.js'
 import { unique, partOf, clamp } from '../model/patch.js'
-import { pastePad, nextKey, copyPad } from '../model/transfer.js'
-import { borrow } from '../workspace/borrow.js'
+import { copyPad } from '../model/transfer.js'
+import { browse } from '../library/browser.js'
+import { choosePad, createPad } from '../workspace/build.js'
 import { editor, clipboard } from '../workspace/context.js'
 import { pair as viewPair, power, knob, choice, number, drag } from '../workspace/controls.js'
 import { playAs } from '../workspace/files.js'
-import { reveal } from '../workspace/focus.js'
-import { solo, soloAction, listen } from '../workspace/listening.js'
+import { solo, soloAction } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { ask, say } from '../workspace/messages.js'
 import { selectPad } from '../workspace/navigation.js'
-import { into } from '../workspace/scroll.js'
 import { strike } from './play.js'
-
-function choosePad(d) {
-  const s = editor.session,
-    v = editor.view
-  s.select(d.id)
-  v.part = s.group[0].id
-  v.focus = s.group[0].sources[0].id
-  v.kept = []
-  v.slots = []
-  v.event = null
-  v.follow = {}
-}
-
-function createPad(kind, data, share = false) {
-  const s = editor.session
-  listen('')
-  const d = s.edit('Add pad', (p) => {
-    let d
-    if (data) d = pastePad(p, data, share)
-    else {
-      d = addPad(p, 'Pad', nextKey(p))
-      const tone = kind === 'osc' ? { shape: 0, width: 0 } : kind === 'noise' ? { tone: 12000 } : {}
-      addPart(p, kind, kind === 'noise' ? 'Noise' : 'Tone', d.id, tone, {
-        a: 0.3,
-        d: 210,
-        s: 0,
-        level: -6
-      })
-    }
-    choosePad(d)
-    return d
-  })
-  reveal(editor.view.focus)
-  into($('[data-pad="' + d.id + '"]'), $('.pads'))
-  into($('[data-mix="' + d.id + '"]'), $('.mixer'))
-}
 
 function newPad() {
   const list = synths.map((k) => cmd('New · ' + labels[k], () => createPad(k)))
   if (clipboard.pad)
     list.unshift(cmd('Paste ' + clipboard.pad.pad.name, () => createPad(null, clipboard.pad)))
-  list.push(cmd('Borrow pad…', () => borrow(true, (data) => createPad(null, data))))
+  list.push(cmd('Borrow pad…', () => browse('pad')))
   return list
 }
 
