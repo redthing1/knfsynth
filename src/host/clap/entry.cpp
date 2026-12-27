@@ -60,12 +60,12 @@ activate(const clap_plugin_t* self, double rate, uint32_t min, uint32_t max) noe
     return false;
   }
   auto& plugin = get(self);
-  player::observer* observer = nullptr;
+  player::note_listener* listener = nullptr;
 #ifdef KNF_EDITOR
-  observer = plugin.ui.link.observer();
+  listener = plugin.ui.link.listener();
   plugin.ui.rate = rate;
 #endif
-  return plugin.session.activate(rate, observer);
+  return plugin.session.activate(rate, listener);
 } catch (...) {
 
   return false;

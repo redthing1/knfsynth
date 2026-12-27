@@ -81,6 +81,10 @@ public:
     return count;
   }
 
+  const voice& operator[](unsigned i) const noexcept {
+    return pool[order[i]];
+  }
+
   voice& operator[](unsigned i) noexcept {
     return pool[order[i]];
   }

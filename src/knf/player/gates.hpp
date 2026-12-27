@@ -10,6 +10,8 @@ struct gate_stamp {
 };
 
 struct note_listener {
+  virtual void struck(const note&, node_id) noexcept {}
+
   virtual void generated(const key_state&, gate_stamp, int) noexcept {}
 
   virtual void ended(node_id, gate_stamp) noexcept {}

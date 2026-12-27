@@ -24,7 +24,7 @@ class feedback {
   frame display{};
 
 public:
-  player::observer* observer() noexcept {
+  player::note_listener* listener() noexcept {
     return &meters;
   }
 

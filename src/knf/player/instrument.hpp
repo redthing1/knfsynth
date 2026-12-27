@@ -20,21 +20,17 @@ struct snapshot {
   int step;
 };
 
-struct observer : note_listener {
-  virtual void struck(const note&, node_id) noexcept {}
-
-  virtual void active(node_id, double, double, double, bool) noexcept {}
-
-  virtual void resolved(node_id, unsigned, double) noexcept {}
-
-  virtual void cursor(node_id, double) noexcept {}
-
-  virtual void loss(node_id, double) noexcept {}
+struct meter_sink {
+  virtual void active(node_id, double age, double gate, double pitch, bool newest) noexcept = 0;
+  virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
+  virtual void cursor(node_id, double) noexcept = 0;
+  virtual void loss(node_id, double) noexcept = 0;
+  virtual ~meter_sink() = default;
 };
 
 class instrument {
   const double rate;
-  observer* events;
+  note_listener* events;
   gates played;
   frame now{};
   frame control_start{}, control_end{};
@@ -76,7 +72,7 @@ public:
   static constexpr double minimum_rate = 8000;
   static constexpr double maximum_rate = 384000;
 
-  explicit instrument(double sample_rate, observer* listener = nullptr);
+  explicit instrument(double sample_rate, note_listener* listener = nullptr);
 
   const program* current() const noexcept {
     return loaded.get();
@@ -106,7 +102,8 @@ public:
   void listen(node_id, bool upper = false) noexcept;
 
   void render(std::span<float> left, std::span<float> right) noexcept;
-  snapshot inspect(node_id pad = 0) noexcept;
+  snapshot inspect(node_id pad = 0) const noexcept;
+  snapshot read_meters(meter_sink&, node_id pad) noexcept;
 };
 
 } // namespace knf::player

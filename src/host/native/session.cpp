@@ -89,7 +89,7 @@ unsigned session::publish(const player::edit& change) noexcept {
   return 0;
 }
 
-bool session::activate(double rate, player::observer* listener) {
+bool session::activate(double rate, player::note_listener* listener) {
   if (output.synth || !selected ||
       !(rate >= player::instrument::minimum_rate && rate <= player::instrument::maximum_rate)) {
     return false;

@@ -108,7 +108,7 @@ void session_edits() {
   auto window = std::make_unique<editor::connection>(project);
   const auto file = preset_file("undertow");
   CHECK(project.load(file));
-  CHECK(project.activate(48000, window->observer()));
+  CHECK(project.activate(48000, window->listener()));
   CHECK(window->receive("ready") == result::ready);
   CHECK(window->display(48000).find("Undertow") != std::string::npos);
 
@@ -265,12 +265,37 @@ void audition() {
   project.deactivate();
 }
 
+void status_without_capture() {
+  monitor meters;
+  session project;
+  CHECK(project.load(preset_file("crowded")));
+  CHECK(project.activate(48000, &meters));
+  auto& synth = project.begin_block().player();
+  std::array<float, 256> left, right;
+
+  in_audio_callback = true;
+  synth.note_on({1, 60, 100});
+  synth.render(left, right);
+  const auto peak = synth.inspect().peak;
+  CHECK(peak > 0);
+  // status polling while the window is closed must leave the pending meter frame alone.
+  for (unsigned i = 0; i < 4096; ++i) {
+    const auto state = synth.inspect();
+    CHECK(state.count == 1);
+    CHECK(state.peak == peak);
+  }
+  const auto* display = meters.read(synth, 0, 48000);
+  CHECK(display[6] == peak);
+  CHECK(synth.inspect().peak == 0);
+  in_audio_callback = false;
+}
+
 void hidden_editor() {
   using editor::result;
   session project(device::voice);
   auto window = std::make_unique<editor::connection>(project);
   CHECK(project.load(preset_file("bass")));
-  CHECK(project.activate(48000, window->observer()));
+  CHECK(project.activate(48000, window->listener()));
   CHECK(window->receive("ready") == result::ready);
   window->display(48000);
 
@@ -344,7 +369,7 @@ void expression_ownership() {
   session project(device::voice);
   auto window = std::make_unique<editor::connection>(project);
   CHECK(project.load(preset_file("init")));
-  CHECK(project.activate(48000, window->observer()));
+  CHECK(project.activate(48000, window->listener()));
   CHECK(window->receive("ready") == result::ready);
   window->display(48000);
 
@@ -420,6 +445,7 @@ void switch_instrument() {
 
 int main() {
   audition();
+  status_without_capture();
   hidden_editor();
   switch_instrument();
   expression_ownership();

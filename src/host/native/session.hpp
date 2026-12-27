@@ -129,7 +129,7 @@ public:
       std::string_view file, bool reuse, audition_scope scope
   ) const;
   unsigned publish(const player::edit&) noexcept;
-  bool activate(double sample_rate, player::observer* listener = nullptr);
+  bool activate(double sample_rate, player::note_listener* listener = nullptr);
   void deactivate() noexcept;
 
   const sound& current() const noexcept {

@@ -7,7 +7,7 @@ namespace knf::host {
 using strike_record = std::array<double, 11>;
 using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
 
-class monitor : public player::observer {
+class monitor : public player::note_listener, private player::meter_sink {
   // a modulated port needs at least one route. position records are per part.
   static constexpr auto max_values = limits::parts * (3 + 2 * limits::chain) + limits::bus +
                                      player::input_count + 3 * limits::modulators +

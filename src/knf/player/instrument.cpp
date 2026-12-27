@@ -5,7 +5,7 @@
 
 namespace knf::player {
 
-instrument::instrument(double sample_rate, observer* listener)
+instrument::instrument(double sample_rate, note_listener* listener)
     : rate(
           std::isfinite(sample_rate) ? std::clamp(sample_rate, minimum_rate, maximum_rate)
                                      : 48000.

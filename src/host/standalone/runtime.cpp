@@ -15,7 +15,7 @@ struct local_gestures final : gesture_sink {
 } // namespace
 
 bool runtime::open(std::string file) {
-  return project.load(std::move(file)) && project.activate(rate, window.observer());
+  return project.load(std::move(file)) && project.activate(rate, window.listener());
 }
 
 std::string runtime::message(std::string_view packet, bool online) {

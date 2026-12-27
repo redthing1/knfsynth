@@ -1,12 +1,11 @@
 #include "knf/player/instrument.hpp"
 
 #include <cmath>
-#include <utility>
 
 namespace knf::player {
 namespace {
 
-void measure(observer& sink, insert& node, unsigned channel, bool stereo) noexcept {
+void measure(meter_sink& sink, insert& node, unsigned channel, bool stereo) noexcept {
   const auto& spec = node.controls.spec();
   if (spec.kind() != module_kind::ladder) {
     return;
@@ -19,14 +18,14 @@ void measure(observer& sink, insert& node, unsigned channel, bool stereo) noexce
   sink.loss(spec.id, 10 * std::log10(1 + peak));
 }
 
-void report(observer& sink, const target& control, const control_values& values) noexcept {
+void report(meter_sink& sink, const target& control, const control_values& values) noexcept {
   control.visit(values, [&](node_id id, unsigned port, double value) {
     sink.resolved(id, port, value);
   });
 }
 
 void show_layer(
-    observer& sink,
+    meter_sink& sink,
     path& layer,
     const voice& note,
     frame now,
@@ -62,7 +61,7 @@ void show_layer(
 }
 } // namespace
 
-snapshot instrument::inspect(node_id pad) noexcept {
+snapshot instrument::inspect(node_id pad) const noexcept {
   const voice* current = nullptr;
   for (unsigned i = notes.size(); i > 0; --i) {
     const auto& candidate = notes[i - 1];
@@ -72,19 +71,34 @@ snapshot instrument::inspect(node_id pad) noexcept {
     }
   }
 
-  if (events && loaded) {
+  return {
+      current,
+      now,
+      clock.position / rate,
+      current ? pitch(*current, now) : 0,
+      mix.peak,
+      notes.size(),
+      clock.running,
+      clock.step_index()
+  };
+}
+
+snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
+  const auto status = inspect(pad);
+  mix.peak = 0;
+  if (loaded) {
     control_values scratch;
     const auto global = shared();
     const auto report_shared = [&](const target& controls) {
       if (global.last) {
-        report(*events, controls, controls.read(scratch, global).values);
+        report(sink, controls, controls.read(scratch, global).values);
       }
     };
     report_shared(loaded->output);
     report_shared(loaded->echo);
     for (auto& effect : loaded->bus) {
       report_shared(effect.controls);
-      measure(*events, effect, 0, true);
+      measure(sink, effect, 0, true);
     }
 
     // the newest note can miss a key split or play only the repeated attack.
@@ -101,7 +115,7 @@ snapshot instrument::inspect(node_id pad) noexcept {
           continue;
         }
         if (note.active[i]) {
-          show_layer(*events, layer, note, now, rate, pitch(note, now), newest);
+          show_layer(sink, layer, note, now, rate, pitch(note, now), newest);
           break;
         }
         newest = false;
@@ -109,16 +123,7 @@ snapshot instrument::inspect(node_id pad) noexcept {
     }
   }
 
-  return {
-      current,
-      now,
-      clock.position / rate,
-      current ? pitch(*current, now) : 0,
-      std::exchange(mix.peak, 0.),
-      notes.size(),
-      clock.running,
-      clock.step_index()
-  };
+  return status;
 }
 
 } // namespace knf::player

@@ -26,8 +26,8 @@ public:
   void show(bool) noexcept;
   void close() noexcept;
 
-  player::observer* observer() noexcept {
-    return meters.observer();
+  player::note_listener* listener() noexcept {
+    return meters.listener();
   }
 
   void consume(performance& output, gesture_sink& sink) noexcept {

@@ -149,7 +149,7 @@ void held_order() {
   CHECK(rule.select(keys, out) == 3 && out[0].trigger.id == 2);
 }
 
-struct trace : observer {
+struct trace : note_listener {
   struct hit {
     frame time;
     key_state key;

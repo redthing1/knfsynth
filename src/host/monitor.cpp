@@ -65,6 +65,9 @@ const double* monitor::take_hits() noexcept {
 }
 
 void monitor::record(unsigned type, node_id id, double value) noexcept {
+  if (end + 3 > data.size()) {
+    return;
+  }
   data[end++] = type;
   data[end++] = id;
   data[end++] = value;
@@ -90,7 +93,7 @@ void monitor::loss(node_id id, double value) noexcept {
 
 const double* monitor::read(player::instrument& player, node_id pad, double rate) noexcept {
   end = header;
-  const auto status = player.inspect(pad);
+  const auto status = player.read_meters(*this, pad);
   data[1] = status.now / rate;
   data[2] = status.position;
   data[3] = status.running;
