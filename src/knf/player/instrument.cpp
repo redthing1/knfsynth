@@ -1,0 +1,360 @@
+#include "knf/player/instrument.hpp"
+#include "knf/dsp/signal.hpp"
+
+#include <utility>
+
+namespace knf::player {
+
+instrument::instrument(double sample_rate, observer* listener)
+    : rate(
+          std::isfinite(sample_rate) ? std::clamp(sample_rate, minimum_rate, maximum_rate)
+                                     : 48000.
+      ),
+      events(listener), played(listener), mix(rate) {}
+
+void instrument::fire(note key, const step* event) noexcept {
+  const auto& sound = loaded->sound;
+  const auto& pattern = loaded->sequence;
+  const auto* pad = key.pad ? loaded->find_pad(key.pad) : nullptr;
+  if (!pad && !sound.pads.empty()) {
+    for (const auto& candidate : sound.pads) {
+      if (!key.pad && candidate.key == key.key) {
+        pad = &candidate;
+        key.pad = pad->settings.id;
+        key.alternate = key.alternate || key.velocity <= pad->settings.base.alt_max;
+        break;
+      }
+    }
+    if (!pad) {
+      return;
+    }
+  }
+  if (pad) {
+    key.key = int(pad->settings.base.note);
+  } else if (key.pad) {
+    return;
+  }
+
+  const auto* preview = key.preview ? loaded->find_step(key.preview) : nullptr;
+  const double phase =
+      preview ? start_seconds(pattern, *preview) : (event ? clock.position : now) / rate;
+  const frame end = event ? now + duration(pattern, *event, rate) : indefinite;
+  const strike hit{
+      {key, end, bool(event)}, preview ? preview : event, pad ? pad->choke : 0, phase
+  };
+
+  if (key.channel && receive(key)) {
+    return;
+  }
+  control_end = now;
+  initialize(notes.press(hit, sound.output.base, now, rate, direct(key.pad)));
+  if (events && (event || pad)) {
+    events->struck(key, 0);
+  }
+}
+
+void instrument::initialize(voice* fresh) noexcept {
+  if (!fresh) {
+    return;
+  }
+  latest = fresh;
+  for (auto& layer : loaded->paths) {
+    if (layer.data.pad == fresh->playing.trigger.pad) {
+      layer.reset(fresh->slot);
+    }
+  }
+}
+
+void instrument::note_on(note key) noexcept {
+  if (!loaded || key.key < 0 || key.key > 127 || key.velocity < 1 || key.velocity > 127) {
+    return;
+  }
+  if (!loaded->repeats.empty()) {
+    expire_inputs();
+  }
+  fire(key, nullptr);
+}
+
+void instrument::note_off(node_id id, bool cut) noexcept {
+  if (loaded) {
+    if (notes.release(id, now)) {
+      control_end = now;
+      expire_inputs();
+    }
+    if (cut) {
+      for (unsigned i = 0; i < notes.size(); ++i) {
+        auto& v = notes[i];
+        if (!v.playing.automatic && (!id || v.playing.trigger.id == id)) {
+          control_end = now;
+          v.fade.begin(now, rate);
+        }
+      }
+    }
+  }
+}
+
+void instrument::pitch_bend(double semitones) noexcept {
+  if (std::isfinite(semitones)) {
+    bend = std::clamp(semitones, -96., 96.);
+  }
+}
+
+void instrument::aftertouch(double value) noexcept {
+  if (std::isfinite(value)) {
+    pressure = signal::unit(value);
+  }
+}
+
+void instrument::sync(transport change) noexcept {
+  if (loaded) {
+    const auto previous = beats();
+    project.sync(change, now, rate, loaded->sequence.clock.base.bpm);
+    if (!loaded->repeats.empty()) {
+      const auto next = beats();
+      if (std::abs(next.first - previous.first) > .5 * next.step) {
+        align_rules();
+      }
+      if (std::abs(next.step - previous.step) > 1e-12 || next.change != previous.change) {
+        control_end = now;
+      }
+    }
+  }
+}
+
+void instrument::loop(bool play) noexcept {
+  // hiding an idle editor must not restart variation in a live performance.
+  if (!play && !clock.running) {
+    return;
+  }
+  if (clock.running && loaded) {
+    notes.release(0, now, true);
+    expire_inputs();
+    if (play) {
+      // jumping to a new phrase retires only the previous loop's voices.
+      // ordinary stop still lets their full release envelopes play.
+      for (unsigned i = 0; i < notes.size(); ++i) {
+        if (notes[i].playing.automatic) {
+          notes[i].fade.begin(now, rate);
+        }
+      }
+    }
+  }
+
+  control_end = now;
+  clock.rewind(play);
+  notes.reset_random();
+}
+
+void instrument::panic() noexcept {
+  control_end = now;
+  clock.rewind(false);
+  played.stop(now);
+  notes.reset();
+  latest = nullptr;
+  have_tail = false;
+  if (loaded) {
+    for (auto& rule : loaded->repeats) {
+      rule.cycle = {};
+    }
+    mix.reset(loaded->bus);
+  }
+}
+
+void instrument::reset() noexcept {
+  // a host may have played silence for an arbitrary time before starting a bounce.
+  // unlike a live panic, its reset restarts every free clock and random sequence.
+  panic();
+  now = control_start = control_end = 0;
+  pressure = bend = 0;
+  project = {};
+  notes.reset_random();
+}
+
+void instrument::solo(node_id id) noexcept {
+  if (loaded) {
+    mix.solo(id, loaded->bus);
+  }
+}
+
+void instrument::listen(node_id id, bool upper) noexcept {
+  mix.listen(id, upper, !now);
+}
+
+bool instrument::set(const edit& change) noexcept {
+  if (!loaded) {
+    return false;
+  }
+
+  const auto result = loaded->set(change);
+  if (result == edit_result::mode_changed) {
+    control_end = now;
+    notes.release_lead(now);
+  } else if (result == edit_result::input_changed) {
+    // keep the accent phase when the source of attacks changes.
+    control_end = now;
+    release_rule(change.id);
+  } else if (result == edit_result::rule_changed) {
+    control_end = now;
+    for (auto& rule : loaded->repeats) {
+      if (rule.settings.id == change.id) {
+        if (rule.plays_notes() || !rule.settings.base.on) {
+          release_rule(change.id);
+        }
+        rule.cycle = {};
+        if (!rule.settings.base.on) {
+          resume_direct(nullptr, change.id);
+        }
+        break;
+      }
+    }
+  } else if (result == edit_result::timing_changed) {
+    control_end = now;
+    clock.rebuild(loaded->sequence, rate);
+  }
+  return result != edit_result::rejected;
+}
+
+bool instrument::exchange_holds(node_id id, std::vector<step::hold>& values) noexcept {
+  return loaded && loaded->exchange_holds(id, values);
+}
+
+bool instrument::exchange_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
+  return loaded && loaded->exchange_drawing(id, scope, data);
+}
+
+double instrument::pitch(const voice& note, double time) const noexcept {
+  const auto& output = loaded->sound.output.base;
+  const auto* pad = loaded->find_pad(note.playing.trigger.pad);
+  const double key =
+      pad ? pad->settings.base.note + note.playing.shift : note.pitch(output, time, rate);
+  return key + output.tune + bend;
+}
+
+void instrument::begin_interval() noexcept {
+  expire_inputs();
+  while (const auto* event = clock.next()) {
+    const auto& hit = event->settings;
+    fire({hit.id, int(hit.base.key), int(hit.base.v), event->pad, event->alternate}, event);
+  }
+
+  // a host may request just part of this interval. only a timed event or
+  // the end of our control period can move the modulation sampling point.
+  control_start = now;
+  const auto available = notes.available(clock.available(dsp::quantum), now);
+  control_end = now + trigger_rules(available);
+}
+
+bool instrument::play_voice(voice& v, render_time time) noexcept {
+  if (v.fade.ended(time.first)) {
+    return false;
+  }
+
+  const double key = pitch(v, time.midpoint());
+  const auto& output = loaded->sound.output.base;
+  const double velocity =
+      signal::touch(v.playing.trigger.velocity / 127., output.velocity, output.floor);
+  controllers.apply(v, *loaded, time, key);
+
+  const auto id = v.playing.trigger.pad;
+  const auto* pad = loaded->find_pad(id);
+  bool alive = false;
+  v.active.reset();
+  for (unsigned i = 0; i < loaded->paths.size(); ++i) {
+    auto& layer = loaded->paths[i];
+    if (layer.data.pad != id || layer.input() != v.playing.rule) {
+      continue;
+    }
+
+    const auto state = render_path.render(layer, v, pad, key, velocity, time, mix);
+    alive |= state != activity::ended;
+    v.active[i] = state == activity::sounding;
+  }
+  return alive;
+}
+
+shared_controls instrument::shared() noexcept {
+  shared_controls controls;
+  controls.last = latest ? &latest->controls : have_tail ? &tail : nullptr;
+  for (unsigned n = notes.size(); n > 0; --n) {
+    const auto& note = notes[n - 1];
+    if (note.active.none()) {
+      continue;
+    }
+    controls.sounding[controls.count++] = &note.controls;
+    if (!controls.held && note.playing.gate > control_start &&
+        note.fade.start > control_start) {
+      controls.held = &note.controls;
+    }
+  }
+  return controls;
+}
+
+void instrument::render(std::span<float> left, std::span<float> right) noexcept {
+  if (!loaded || left.size() != right.size()) {
+    std::fill(left.begin(), left.end(), 0);
+    std::fill(right.begin(), right.end(), 0);
+    return;
+  }
+
+  while (!left.empty()) {
+    if (now == control_end) {
+      begin_interval();
+    }
+    const auto frames = unsigned(std::min<std::size_t>(left.size(), control_end - now));
+    render_time time{rate, now, frames, control_start, control_end};
+    const double middle = time.midpoint();
+    const double local =
+        (clock.running ? clock.position - (now - control_start) : middle) / rate;
+    time.beat = project.has_beats(clock.running) ? project.beat_at(middle, rate)
+                                                 : local * loaded->sequence.clock.base.bpm / 60;
+    time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
+
+    mix.begin(frames);
+    if (notes.size() || have_tail) {
+      controllers.sample(*loaded, time, pressure);
+    }
+    for (unsigned n = notes.size(); n > 0; --n) {
+      auto& note = notes[n - 1];
+      if (!play_voice(note, time)) {
+        if (latest == &note) {
+          tail = note.controls;
+          have_tail = true;
+          latest = nullptr;
+        }
+        notes.retire(n - 1);
+      }
+    }
+
+    if (!latest && have_tail) {
+      controllers.apply(tail);
+    }
+
+    const auto controls = shared();
+    const auto echo = loaded->echo.read(controls);
+    const auto output = loaded->output.read(controls);
+    mix.finish(
+        loaded->bus,
+        controls,
+        echo.values,
+        output.values,
+        left.first(frames),
+        right.first(frames)
+    );
+
+    if (!loaded->repeats.empty()) {
+      const auto elapsed = beats().elapsed(frames);
+      played.advance(elapsed);
+      for (auto& rule : loaded->repeats) {
+        rule.cycle.advance(elapsed);
+      }
+    }
+
+    now += frames;
+    if (clock.running) {
+      clock.position += frames;
+    }
+    left = left.subspan(frames);
+    right = right.subspan(frames);
+  }
+}
+} // namespace knf::player

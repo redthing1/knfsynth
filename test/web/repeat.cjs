@@ -1,0 +1,473 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const M = require('./setup.cjs')
+
+function split() {
+  const p = M.build('Held keys')
+  const core = M.addPart(p, 'osc', 'Core')
+  const wire = M.addPart(p, 'wave', 'Wire')
+  const rule = M.addMod(p, 'repeat', 'Ripple', { length: 4, accentLength: 3 })
+  wire.rule = rule.id
+  rule.grid[1].pitch = 7
+  rule.grid[1].accent = 49
+  rule.grid[2].action = 'rest'
+  rule.grid[3].action = 'tie'
+  p.seq.bpm = 120
+  return { p, rule, core, wire }
+}
+
+function performance(p) {
+  const notes = []
+  const ends = []
+  const player = M.engine(48000, (m) => {
+    if (m.type === 'ended') ends.push(m)
+    else notes.push(m)
+  })
+  player.message({ type: 'program', patch: p, restart: true })
+  function run(n) {
+    const samples = new Float32Array(n)
+    player.render(samples, samples.slice())
+    assert.ok(samples.every(Number.isFinite))
+    return player.info()
+  }
+  return { ...player, notes, ends, run }
+}
+
+test('a shared figure is one ordinary drawing with independent controls and undo', () => {
+  const { p, core, wire, rule } = split()
+  core.rule = rule.id
+  const s = new M.Session(p)
+  const mod = s.byId.get(rule.id)
+  s.begin('Draw gates')
+  s.reshape(mod, (grid) => {
+    grid[0].gate = 22
+  })
+  s.reshape(mod, (grid) => {
+    grid[1].gate = 37
+  })
+  s.finish()
+  assert.equal(s.state.past.length, 1)
+  assert.equal(M.changes(p, s.p).length, 1)
+  const saved = M.media.pack(s.p)
+  s.undo()
+  assert.deepEqual(s.p, p)
+  s.undo(true)
+  assert.deepEqual(M.media.open(saved).patch, s.p)
+  M.remove(s.p, s.byId.get(rule.id))
+  for (const layer of s.p.parts) assert.equal(layer.rule, undefined)
+  M.validate(s.p)
+  assert.equal(wire.rule, rule.id)
+})
+
+test('copy a part with its playing rule, share in place or give a new patch a private copy', () => {
+  const { p, wire, rule } = split()
+  const data = M.collect(p, wire)
+  const twin = M.paste(p, data, '', true)
+  assert.equal(twin.rule, rule.id)
+  assert.equal(p.mods.length, 1)
+  const target = M.library.get('bass').open().patch
+  const fresh = M.paste(target, data)
+  assert.notEqual(fresh.rule, rule.id)
+  assert.deepEqual(M.lookup(target, fresh.rule).grid, rule.grid)
+  M.validate(p)
+  M.validate(target)
+})
+
+test('reject a missing rule, bad ports and malformed hidden steps before playback', () => {
+  for (const bad of [
+    ({ core, wire }) => {
+      wire.rule = core.id
+    },
+    ({ rule }) => {
+      rule.length = 0
+    },
+    ({ rule }) => {
+      rule.grid.pop()
+    },
+    ({ rule }) => {
+      rule.grid[31].gate = 101
+    },
+    ({ rule }) => {
+      rule.grid[31].pitch = 5.5
+    },
+    ({ rule }) => {
+      rule.grid[31].accent = 0
+    },
+    ({ rule }) => {
+      rule.grid[31].action = 'maybe'
+    }
+  ]) {
+    const data = split()
+    bad(data)
+    assert.throws(() => M.validate(data.p))
+  }
+})
+
+test('the monitor follows both clocks, the actual attacks and the sustained layer', () => {
+  const { p, rule, core, wire } = split()
+  M.route(p, rule, core.amp, 'level', 3)
+  const { message, run, notes } = performance(p)
+  message({ type: 'on', key: 43, v: 88, id: 'a' })
+  let info = run(5999)
+  assert.deepEqual(info.parts, [core.id, wire.id])
+  assert.equal(info.steps[rule.id], 0)
+  assert.equal(info.accents[rule.id], 0)
+  assert.equal(info.x[rule.id], 100 / 127)
+  info = run(12)
+  assert.equal(info.steps[rule.id], 1)
+  assert.equal(info.x[rule.id], 49 / 127)
+  assert.deepEqual(
+    notes.map((n) => [n.rule, n.frame, n.step, n.root, n.key, n.v]),
+    [
+      [rule.id, 0, 0, 43, 43, 88],
+      [rule.id, 6000, 1, 43, 50, 43]
+    ]
+  )
+  info = run(18000)
+  assert.equal(info.steps[rule.id], 0)
+  assert.equal(info.accents[rule.id], 1)
+  assert.equal(notes.length, 3)
+  message({ type: 'off', id: 'a' })
+  info = run(64000)
+  assert.equal(info.steps[rule.id], undefined)
+  assert.equal(notes.length, 3)
+  assert.equal(info.count, 0)
+})
+
+test('capture the last complete ascending chord as one-key intervals and keep the accent cycle', () => {
+  const { p, rule } = split()
+  rule.order = 1
+  rule.grid[2].action = 'hit'
+  const s = new M.Session(p)
+  const mod = s.byId.get(rule.id)
+  const { message, run, notes } = performance(s.p)
+  for (const key of [55, 47, 50]) message({ type: 'on', key, v: 100, id: 'k' + key })
+  run(24001)
+  const passes = s.state.passes
+  for (const event of notes.slice(0, 2)) M.repeat.hear(passes, mod, event)
+  assert.ok(M.repeat.capture(mod, passes.get(mod.id)).reason)
+  for (const event of notes.slice(2)) M.repeat.hear(passes, mod, event)
+  const take = M.repeat.capture(mod, passes.get(mod.id))
+  assert.deepEqual(take, { root: 47, offsets: [0, 10, 8, null] })
+  s.edit('Keep notes', () => M.repeat.imprint(mod, take))
+  assert.equal(mod.accentLength, 3)
+  const single = performance(s.p)
+  single.message({ type: 'on', key: 59, v: 100, id: 'root' })
+  single.run(18001)
+  assert.deepEqual(
+    single.notes.map((n) => n.key),
+    [59, 69, 67]
+  )
+  assert.deepEqual(
+    single.notes.map((n) => n.v),
+    notes.slice(0, 3).map((n) => n.v)
+  )
+  s.undo()
+  assert.deepEqual(s.p, p)
+  s.compare(1)
+  assert.equal(s.state.passes.size, 0)
+})
+
+test('capture does not silently collapse simultaneous chord tones or mix pads', () => {
+  const { p, rule } = split()
+  const { message, run, notes } = performance(p)
+  for (const key of [40, 50]) message({ type: 'on', key, v: 90, id: 'k' + key })
+  run(6010)
+  const passes = new Map()
+  for (const note of notes) M.repeat.hear(passes, rule, note)
+  assert.match(M.repeat.capture(rule, passes.get(rule.id)).reason, /one note/)
+  passes.clear()
+  for (const note of [notes[0], notes[2]])
+    M.repeat.hear(passes, rule, { ...note, pad: 'p' + note.step })
+  assert.match(M.repeat.capture(rule, passes.get(rule.id)).reason, /single pad/)
+})
+
+test('capture one roll with the triggering pad and pitches relative to the tuned head', () => {
+  const patch = M.library.get('ghosts').open().patch
+  const pad = patch.pads.find((pad) => pad.name === 'Roll')
+  const rule = patch.mods.find((mod) => mod.kind === 'repeat')
+  const { message, run, notes } = performance(patch)
+  message({ type: 'on', id: 'roll', key: pad.key, v: 98 })
+  run(30000)
+
+  const passes = new Map()
+  for (const event of notes) {
+    if (event.type === 'generated') M.repeat.hear(passes, rule, event)
+  }
+  const take = M.repeat.capture(rule, passes.get(rule.id))
+  assert.equal(take.pad, pad.id)
+  assert.equal(take.root, pad.note)
+  assert.deepEqual(
+    take.offsets,
+    rule.grid.slice(0, rule.length).map((step) => step.pitch)
+  )
+})
+
+test('drawing cells use normal value entry, rollback and one undo per gesture', () => {
+  const { p, rule } = split()
+  const s = new M.Session(p)
+  const m = s.byId.get(rule.id)
+  const pitch = M.repeat.cell(s, m, 1, 'pitch')
+
+  pitch.begin()
+  pitch.set(-5)
+  pitch.set(-19.75)
+  assert.equal(m.grid[1].pitch, -20)
+  pitch.end(true)
+  assert.equal(s.pending, null)
+  assert.deepEqual(s.p, p)
+  assert.equal(s.state.past.length, 0)
+
+  pitch.begin()
+  pitch.set(-13)
+  pitch.set(2000)
+  pitch.end()
+  assert.equal(m.grid[1].pitch, M.limits.repeatShift)
+  assert.equal(s.state.past.length, 1)
+  pitch.reset()
+  assert.equal(m.grid[1].pitch, 0)
+  s.undo()
+  assert.equal(s.byId.get(m.id).grid[1].pitch, M.limits.repeatShift)
+
+  // controls belonging to an old comparison or a replaced patch must detach.
+  pitch.set(7)
+  s.undo()
+  assert.deepEqual(s.p, p)
+  assert.equal(s.pending, null)
+})
+
+test('an incomplete pass cannot overwrite a different rhythm or discard a chord tone', () => {
+  const { rule } = split()
+  const passes = new Map()
+  const play = (step, key, frame) => M.repeat.hear(passes, rule, { step, key, frame, root: 40 })
+  const take = () => M.repeat.capture(rule, passes.get(rule.id))
+  play(0, 40, 0)
+  play(1, 47, 6000)
+  assert.deepEqual(take().offsets, [0, 7, null, null])
+  play(1, 52, 6000)
+  assert.match(take().reason, /one note/)
+
+  play(0, 40, 24000)
+  play(1, 43, 30000)
+  play(0, 45, 48000)
+  assert.deepEqual(take().offsets, [0, 3, null, null])
+
+  rule.grid[1].action = 'tie'
+  assert.match(take().reason, /complete/)
+  rule.grid[2].action = 'hit'
+  play(2, 49, 60000)
+  assert.match(take().reason, /complete/)
+  play(0, 25, 72000)
+  play(2, 120, 84000)
+  assert.match(take().reason, /range/)
+})
+
+test('a repeating attack leaves the body meter on its own key, velocity and age', () => {
+  const { p, rule, core, wire } = split()
+  M.route(p, 'velocity', core.amp, 'level', 8)
+  M.route(p, 'velocity', wire.amp, 'level', 8)
+  rule.grid[1].accent = 50
+  const { message, run } = performance(p)
+  message({ type: 'on', key: 41, v: 106, id: 'a' })
+  const info = run(6480)
+  const body = info.timing[core.id]
+  const attack = info.timing[wire.id]
+  assert.equal(body.age, 135)
+  assert.equal(attack.age, 10)
+  assert.equal(body.pitch, 41)
+  assert.equal(attack.pitch, 48)
+  const level = M.fields.amp.indexOf('level')
+  assert.equal(info.controls[core.amp.id][level], core.amp.level + (8 * 106) / 127)
+  assert.equal(info.controls[wire.amp.id][level], wire.amp.level + (8 * 53) / 127)
+})
+
+test('returned notes replace only one rule while accents follow the held chord', () => {
+  const p = M.library.get('relay').open().patch
+  const rule = p.mods.find((m) => m.kind === 'repeat')
+  const core = p.parts.find((b) => !b.rule)
+  const wire = p.parts.find((b) => b.rule)
+  p.seq.bpm = 120
+  rule.channel = 2
+  const { message, run, notes } = performance(p)
+  const midi = M.midiPort('track', {
+    press: (id, key, v, channel) => message({ type: 'on', id, key, v, channel }),
+    release: (id) => message({ type: 'off', id })
+  })
+  midi(0x90, 36, 98)
+  midi(0x90, 43, 96)
+  let info = run(7450)
+  assert.equal(info.timing[wire.id], undefined)
+  assert.equal(info.timing[core.id].pitch, 43)
+  assert.equal(info.steps[rule.id], 1)
+  midi(0x91, 55, 76)
+  info = run(4300)
+  const arrived = notes.shift()
+  assert.equal(arrived.type, 'strike')
+  assert.equal(arrived.rule, rule.id)
+  assert.equal(arrived.channel, 2)
+  assert.equal(arrived.v, 76)
+  assert.equal(arrived.key, 55)
+  assert.equal(info.timing[wire.id].pitch, 55)
+  assert.equal(info.timing[core.id].pitch, 43)
+  assert.equal(info.steps[rule.id], 1)
+
+  midi(0xb1, 64, 127)
+  midi(0x81, 55, 0)
+  info = run(7800)
+  assert.equal(info.steps[rule.id], 3)
+  assert.equal(info.x[rule.id], rule.grid[3].accent / 127)
+  assert.equal(info.timing[wire.id].gate, null)
+  assert.equal(notes.length, 0)
+  midi(0xb1, 64, 0)
+  info = run(5)
+  assert.ok(info.timing[wire.id].gate > 240)
+  message({ type: 'panel', changes: [{ id: rule.id, key: 'channel', value: 0 }] })
+  info = run(100)
+  assert.equal(info.steps[rule.id], 3)
+  run(6600)
+  assert.equal(notes.length, 1)
+  assert.equal(notes[0].step, 4)
+})
+
+test('a printed Roll in Ghosts plays one stroke with its own velocity and no feedback', () => {
+  const p = M.library.get('ghosts').open().patch
+  const rule = p.mods.find((m) => m.kind === 'repeat')
+  rule.channel = 16
+  const { message, run, notes } = performance(p)
+  message({ type: 'on', channel: 16, key: 32, id: 'roll', v: 94 })
+  const info = run(310)
+  assert.equal(info.count, 1)
+  assert.equal(info.velocity, 94)
+  assert.equal(notes[0].rule, rule.id)
+  assert.equal(notes[0].channel, 16)
+  assert.equal(info.steps[rule.id], undefined)
+  message({ type: 'off', id: 'roll' })
+  run(17000)
+  assert.deepEqual(
+    notes.map((n) => n.type),
+    ['strike']
+  )
+  message({ type: 'on', channel: 1, key: 32, id: 'held', v: 98 })
+  const motion = run(8400)
+  assert.ok(motion.steps[rule.id] > 0)
+  assert.equal(notes.filter((n) => n.type === 'generated').length, 0)
+})
+
+test('join catches a loose entry once and keeps the next tied gate on the beat', () => {
+  const { p, rule } = split()
+  rule.clock = M.defs.repeat.clock.options.indexOf('Join')
+  rule.grid[2].action = 'tie'
+  rule.grid[3].action = 'hit'
+  for (const late of [-129, 0, 121]) {
+    const { message, run, notes, ends } = performance(p)
+    message({ type: 'transport', playing: true, bpm: 120, beat: 0.25 + late / 24000 })
+    message({ type: 'on', id: 'wire', key: 58, v: 91 })
+    const first = run(5)
+    assert.equal(first.steps[rule.id], 1)
+    assert.equal(first.accents[rule.id], 1)
+    run(12300)
+    assert.deepEqual(
+      notes.map((n) => [n.frame, n.key, n.step]),
+      [
+        [0, 65, 1],
+        [12000 - late, 58, 3]
+      ]
+    )
+    assert.equal(ends[0].frame, 10200 - late)
+    message({ type: 'transport', playing: true, bpm: 120, beat: 9.73 })
+    run(479)
+    assert.equal(notes.length, 2)
+    run(3)
+    assert.equal(notes[2].frame, 12785)
+  }
+})
+
+test('reported attacks carry distinct gates and beat durations through a tempo change', () => {
+  const { p, rule } = split()
+  rule.grid[1].action = 'tie'
+  rule.grid[1].gate = 50
+  const { message, run, notes, ends } = performance(p)
+  message({ type: 'on', id: 'low', key: 36, v: 93 })
+  message({ type: 'on', id: 'high', key: 43, v: 80 })
+  run(3001)
+  message({ type: 'off', id: 'low' })
+  run(4499)
+  message({ type: 'transport', playing: true, bpm: 60, beat: 0.3125 })
+  run(3001)
+  assert.equal(notes.length, 2)
+  assert.notEqual(notes[0].gate, notes[1].gate)
+  assert.deepEqual(
+    ends.map((e) => [e.rule, e.gate, e.frame]),
+    [
+      [rule.id, notes[0].gate, 3001],
+      [rule.id, notes[1].gate, 10500]
+    ]
+  )
+  assert.ok(Math.abs(ends[1].beat - 0.375) < 1e-10)
+})
+
+test('the recent arrivals on one channel stay separate from a captured cycle', () => {
+  const { rule } = split()
+  rule.channel = 3
+  const passes = new Map()
+  const hear = (n) => M.repeat.hear(passes, rule, n)
+  const pass = () => passes.get(rule.id)
+  const incoming = (key, channel) => hear({ type: 'strike', key, channel })
+  for (const step of [0, 1]) hear({ step, frame: step, key: 48 + step, root: 48 })
+  const kept = M.repeat.capture(rule, pass())
+  assert.deepEqual(kept.offsets, [0, 1, null, null])
+
+  for (let i = 0; i < 32; i++) incoming(i, 3)
+  incoming(110, 2)
+  assert.deepEqual(
+    pass().incoming.map((n) => n.key),
+    [31, 30, 29, 28, 27, 26, 25, 24]
+  )
+  rule.channel = 6
+  incoming(109, 6)
+  assert.deepEqual(
+    pass().incoming.map((n) => n.key),
+    [109]
+  )
+  assert.deepEqual(M.repeat.capture(rule, pass()), kept)
+
+  rule.playback = 0
+  hear({ step: 0, frame: 3, key: 56, root: 48 })
+  incoming(108, 6)
+  assert.equal(pass().incoming, null)
+  assert.deepEqual(M.repeat.capture(rule, pass()), kept)
+})
+
+test('the reserved channel cannot leak extra notes into the steps or change their sound', () => {
+  const p = M.library.get('relay').open().patch
+  const rule = p.mods.find((m) => m.kind === 'repeat')
+  rule.channel = 2
+  rule.playback = 0
+  const play = (withReturn) => {
+    const { message, render, notes } = performance(p)
+    const output = new Float32Array(49000)
+    const extra = (event) => {
+      if (withReturn) message(event)
+    }
+    let frame = 0
+    function until(to) {
+      const dest = output.subarray(frame, to)
+      render(dest, new Float32Array(dest.length))
+      frame = to
+    }
+    for (const key of [36, 43]) message({ type: 'on', channel: 1, id: String(key), key, v: 92 })
+    for (const [i, start] of [67, 11539, 23110, 37563].entries()) {
+      until(start)
+      const id = 'edit' + i
+      extra({ type: 'on', id, key: 72 - i, v: 88, channel: 2 })
+      until(start + 4147)
+      extra({ type: 'off', id })
+    }
+    until(output.length)
+    return { output, notes }
+  }
+  assert.deepEqual(play(true), play(false))
+  rule.on = 0
+  assert.deepEqual(play(true), play(false))
+})

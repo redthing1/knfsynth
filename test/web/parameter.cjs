@@ -1,0 +1,110 @@
+// node --test test/web/parameter.cjs
+const test = require('node:test')
+const assert = require('node:assert/strict')
+require('../../src/editor/fabric/parameter.js')
+const { Parameter } = globalThis.KNF
+
+test('linear, bipolar and logarithmic controls round-trip native values', () => {
+  for (const config of [
+    { min: 0, max: 1 },
+    { min: -24, max: 24 },
+    { min: 20, max: 20000, log: true }
+  ]) {
+    const p = new Parameter({ name: 'Frequency', ...config })
+    for (let i = 0; i <= 100; ++i) {
+      const unit = i / 100
+      assert.ok(Math.abs(p.fraction(p.at(unit)) - unit) < 1e-10)
+    }
+    assert.equal(p.fraction(-10e5), 0)
+    assert.equal(p.fraction(10e5), 1)
+  }
+})
+
+test('a whole drag is one change, while observers see each value', () => {
+  const events = [],
+    seen = [],
+    mirror = []
+  const p = new Parameter({ name: 'Depth', change: (p, old) => events.push([old, p.value]) })
+  const detach = p.watch((p) => seen.push(p.value))
+  p.watch((p) => mirror.push(p.value))
+  assert.ok(p.begin())
+  assert.ok(!p.begin())
+  p.set(0.1)
+  p.set(0.1)
+  p.value = 0.4
+  p.end()
+  assert.deepEqual(events, [[0, 0.4]])
+  assert.deepEqual(seen, [0, 0.1, 0.4])
+  assert.deepEqual(mirror, seen)
+  detach()
+  p.begin()
+  p.set(0.6)
+  p.end(true)
+  assert.equal(p.value, 0.4)
+  assert.deepEqual(events, [[0, 0.4]])
+  assert.deepEqual(seen, [0, 0.1, 0.4])
+  assert.deepEqual(mirror, [0, 0.1, 0.4, 0.6, 0.4])
+})
+
+test('a stepped parameter snaps from its minimum and resets to its home', () => {
+  const p = new Parameter({
+    name: 'Gain',
+    min: -12,
+    max: 12,
+    step: 0.1,
+    initial: -3,
+    home: 0,
+    unit: 'dB'
+  })
+  p.value = 1.369
+  assert.equal(p.value, 1.4)
+  assert.equal(p.format(), '1.4 dB')
+  assert.equal(p.parse('−1,6 dB'), -1.6)
+  assert.ok(Number.isNaN(p.parse('')))
+  p.value = 50
+  assert.equal(p.value, 12)
+  p.reset()
+  assert.equal(p.value, 0)
+  assert.equal(p.initial, -3)
+})
+
+test('enum controls share order, display names and wraparound', () => {
+  const p = new Parameter({
+    name: 'Shape',
+    options: ['Sine', { name: 'Saw', icon: 'saw' }, 'Pulse']
+  })
+  p.nudge(-1)
+  assert.equal(p.format(), 'Pulse')
+  p.nudge(1)
+  assert.equal(p.value, 0)
+  p.value = p.parse('Saw')
+  assert.equal(p.format(), 'Saw')
+})
+
+test('custom formatting receives the real value and parsing returns native units', () => {
+  const p = new Parameter({
+    name: 'Time',
+    min: 0,
+    max: 2000,
+    initial: 125,
+    format: (ms) => ms / 1000 + 's',
+    parse: (text) => Number.parseFloat(text) * 1000
+  })
+  assert.equal(p.format(), '0.125s')
+  assert.equal(p.parse(p.format()), 125)
+})
+
+test('invalid ranges and non-finite edits cannot corrupt the value', () => {
+  for (const opts of [
+    { log: true },
+    { min: 2, max: 2 },
+    { step: -1 },
+    { options: [] },
+    { digits: -2 }
+  ]) {
+    assert.throws(() => new Parameter({ name: 'Invalid', ...opts }), RangeError)
+  }
+  const p = new Parameter({ name: 'Level', initial: 0.5 })
+  for (const n of [Infinity, NaN, '12']) assert.throws(() => p.set(n), RangeError)
+  assert.equal(p.value, 0.5)
+})

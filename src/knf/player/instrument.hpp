@@ -1,0 +1,111 @@
+#pragma once
+
+#include "knf/player/gates.hpp"
+#include "knf/player/render.hpp"
+
+namespace knf::player {
+
+struct phase_copy {
+  node_id to, from;
+};
+
+// read on the same thread as render. the voice belongs to the player and is
+// valid only until the next event, edit or render call.
+struct snapshot {
+  const voice* current;
+  frame now;
+  double position, pitch, peak;
+  unsigned count;
+  bool running;
+  int step;
+};
+
+struct observer : note_listener {
+  virtual void struck(const note&, node_id) noexcept {}
+
+  virtual void active(node_id, double, double, double, bool) noexcept {}
+
+  virtual void resolved(node_id, unsigned, double) noexcept {}
+
+  virtual void cursor(node_id, double) noexcept {}
+
+  virtual void loss(node_id, double) noexcept {}
+};
+
+class instrument {
+  const double rate;
+  observer* events;
+  gates played;
+  frame now{};
+  frame control_start{}, control_end{};
+
+  double pressure{}, bend{};
+
+  std::unique_ptr<program> loaded;
+  timeline clock;
+  project_clock project;
+  voices notes;
+  std::array<key_state, limits::held_keys> selected;
+  mixer mix;
+  renderer render_path;
+  motion controllers;
+  voice* latest{};
+  modulation_frame tail;
+  bool have_tail{};
+
+  void fire(note, const step*) noexcept;
+  void initialize(voice*) noexcept;
+  bool receive(note) noexcept;
+  void replay(const key_state&, int position = -1) noexcept;
+  bool direct(node_id pad, node_id except = 0) const noexcept;
+  void resume_direct(const program* previous, node_id disabled = 0) noexcept;
+  void release_rule(node_id) noexcept;
+  void expire_inputs() noexcept;
+  beat_span beats() const noexcept;
+  void align_rules() noexcept;
+  unsigned trigger_rules(unsigned frames) noexcept;
+  double pitch(const voice&, double time) const noexcept;
+  void begin_interval() noexcept;
+  shared_controls shared() noexcept;
+  bool play_voice(voice&, render_time) noexcept;
+  void reschedule() noexcept;
+  void transfer(program& next, std::span<const phase_copy>) noexcept;
+
+public:
+  static constexpr double minimum_rate = 8000;
+  static constexpr double maximum_rate = 384000;
+
+  explicit instrument(double sample_rate, observer* listener = nullptr);
+
+  const program* current() const noexcept {
+    return loaded.get();
+  }
+
+  // prepare off the audio thread. keep the returned program until it is safe to destroy.
+  std::unique_ptr<program> install(
+      std::unique_ptr<program> next,
+      bool restart = true,
+      std::span<const phase_copy> phases = {}
+  ) noexcept;
+  bool set(const edit&) noexcept;
+  // exchange leaves the previous storage with the caller for off-thread disposal.
+  bool exchange_phrase(phrase&) noexcept;
+  bool exchange_holds(node_id, std::vector<step::hold>&) noexcept;
+  bool exchange_drawing(node_id, stroke, drawing_data&) noexcept;
+
+  void note_on(note) noexcept;
+  void note_off(node_id id = 0, bool cut = false) noexcept;
+  void pitch_bend(double semitones) noexcept;
+  void aftertouch(double value) noexcept;
+  void sync(transport) noexcept;
+  void loop(bool play) noexcept;
+  void panic() noexcept;
+  void reset() noexcept;
+  void solo(node_id) noexcept;
+  void listen(node_id, bool upper = false) noexcept;
+
+  void render(std::span<float> left, std::span<float> right) noexcept;
+  snapshot inspect(node_id pad = 0) noexcept;
+};
+
+} // namespace knf::player

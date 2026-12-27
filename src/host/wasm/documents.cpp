@@ -1,0 +1,49 @@
+#include "document/document.hpp"
+#include "host/wasm/export.hpp"
+
+namespace {
+using namespace knf;
+std::vector<char> bytes;
+document::recordings decoded;
+} // namespace
+
+// called from the editor's own instance. decoded audio stays valid until the
+// editor has taken a copy for drawing and sending to the audio worklet.
+char* reserve_bytes(unsigned count) KNF_EXPORT(bytes) {
+  if (count > limits::file_bytes) {
+    return nullptr;
+  }
+  bytes.resize(count);
+  return bytes.data();
+}
+
+const char* check(unsigned mode) KNF_EXPORT(check) {
+  const std::string_view data(bytes.data(), bytes.size());
+  decoded.clear();
+  if (mode == 2) {
+    return document::collect(data, decoded);
+  }
+  return document::validate(data, mode == 1 ? &decoded : nullptr);
+}
+
+// an editor gesture can only refer to immutable rows already accepted on
+// import. these headers are sufficient for validation and never enter a player.
+void reference(const char* id, unsigned size, double rate) KNF_EXPORT(reference) {
+  auto item = std::make_shared<recording>();
+  item->id = node_id(decoded.size() + 1);
+  item->rate = rate;
+  decoded.emplace(std::string(id, size), std::move(item));
+}
+
+const char* check_edit() KNF_EXPORT(check_edit) {
+  return document::snapshot({bytes.data(), bytes.size()}, decoded, false).error;
+}
+
+const float* samples(const char* key, unsigned length) KNF_EXPORT(samples) {
+  const auto found = decoded.find(std::string_view{key, length});
+  return found == decoded.end() ? nullptr : found->second->audio.data();
+}
+
+void release_samples() KNF_EXPORT(release_samples) {
+  decoded.clear();
+}

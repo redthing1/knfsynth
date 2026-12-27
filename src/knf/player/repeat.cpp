@@ -1,0 +1,200 @@
+#include "knf/player/repeat.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace knf::player {
+namespace {
+unsigned wrap(frame index, unsigned length) noexcept {
+  const auto at = index % length;
+  return unsigned(at < 0 ? at + length : at);
+}
+
+double period(const control_values& settings) noexcept {
+  return catalog::repeat_beats[unsigned(settings.division)];
+}
+
+double swing(const control_values& settings, frame i) noexcept {
+  return i % 2 ? settings.swing * .01 : 0.;
+}
+
+double width(const control_values& m, frame step) noexcept {
+  return period(m) * (1 + swing(m, step + 1) - swing(m, step));
+}
+
+unsigned key_index(key_order order, frame step, unsigned count) noexcept {
+  const unsigned key = wrap(step, count);
+  switch (order) {
+  case key_order::down:
+    return count - 1 - key;
+  case key_order::last:
+    return count - 1;
+  default:
+    return key;
+  }
+}
+} // namespace
+
+void repeat_cycle::start(const control_values& m, beat_span time, repeat_start mode) noexcept {
+  started = true;
+  if (mode == repeat_start::press) {
+    return;
+  }
+
+  // include the earlier swung edge, even in a negative count-in. beat waits
+  // for the next edge. join chooses the nearest, breaking a tie forward.
+  const double span = period(m);
+  const double phase = std::clamp(time.first / span, -1e12, 1e12);
+  index = frame(std::floor(phase)) - 1;
+  for (unsigned n = 0; n < 4; ++n, ++index) {
+    remaining = (index + swing(m, index) - phase) * span;
+    const bool nearest = remaining > -.5 * width(m, index);
+    const bool ahead = remaining >= -.5 * time.step;
+    if (mode == repeat_start::join ? nearest : ahead) {
+      break;
+    }
+  }
+}
+
+void repeat_cycle::seek(const control_values& m, beat_span time) noexcept {
+  if (started) {
+    // a transport jump under a held chord is not a fresh press.
+    *this = {};
+    start(m, time, repeat_start::beat);
+  }
+}
+
+beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept {
+  const auto& m = rule.base;
+  const auto mode = repeat_start(unsigned(m.clock));
+  const bool join = !started && mode == repeat_start::join;
+  if (!started) {
+    start(m, time, mode);
+  }
+
+  beat_action change;
+  if (gate && time.due(*gate)) {
+    change.release = true;
+    gate.reset();
+  }
+  if (!join && !time.due(remaining)) {
+    return change;
+  }
+
+  const auto& grid = std::get<repeat_grid>(rule.drawing);
+  const auto length = unsigned(m.length);
+  const auto i = wrap(index, length);
+  const auto j = wrap(index, m.accent_length ? unsigned(m.accent_length) : length);
+  const auto& step = grid[i];
+  visible = {int(i), int(j), grid[j].accent / 127.};
+
+  change.release |= step.action != articulation::tie;
+  change.hit = step.action == articulation::hit;
+
+  double duration = width(m, index);
+  if (join) {
+    // only the first interval stretches or shrinks. its gate keeps the same proportion.
+    duration += remaining;
+    remaining = 0;
+  }
+
+  const bool tied = grid[(i + 1) % length].action == articulation::tie;
+  gate.reset();
+  if (step.action != articulation::rest && !tied) {
+    gate = remaining + duration * step.gate * .01;
+  }
+  remaining += duration;
+  ++index;
+  return change;
+}
+
+unsigned repeat_cycle::available(beat_span time, unsigned frames) const noexcept {
+  if (!started) {
+    return frames;
+  }
+  const double next = gate ? std::min(*gate, remaining) : remaining;
+  return std::max(1u, time.before(next, frames));
+}
+
+void repeat_cycle::advance(double beats) noexcept {
+  if (!started) {
+    return;
+  }
+  remaining -= beats;
+  if (gate) {
+    *gate -= beats;
+  }
+}
+
+repeat_rule::repeat_rule(const module_spec& m, std::span<const part> parts) : settings(m) {
+  for (const auto& part : parts) {
+    if (part.rule == m.id && !accepts(part.pad)) {
+      pads.push_back(part.pad);
+    }
+  }
+}
+
+bool repeat_rule::accepts(node_id pad) const noexcept {
+  return std::find(pads.begin(), pads.end(), pad) != pads.end();
+}
+
+bool repeat_rule::reserves(const note& key) const noexcept {
+  const auto& m = settings.base;
+  return key.channel && key.channel == m.channel && accepts(key.pad);
+}
+
+bool repeat_rule::follows(std::span<const key_state> inputs) const noexcept {
+  if (!settings.base.on || inputs.empty()) {
+    return false;
+  }
+  // a motion-only rule follows the keyboard without triggering a part.
+  return pads.empty() || std::any_of(inputs.begin(), inputs.end(), [&](const auto& key) {
+           return accepts(key.trigger.pad);
+         });
+}
+
+unsigned repeat_rule::select(
+    std::span<const key_state> inputs, std::span<key_state> output
+) const noexcept {
+  const auto& pos = cycle.position();
+  if (pos.step < 0 || !plays_notes()) {
+    return 0;
+  }
+  unsigned count = 0;
+  for (const auto& key : inputs) {
+    if (count < output.size() && accepts(key.trigger.pad)) {
+      output[count++] = key;
+    }
+  }
+  if (!count) {
+    return 0;
+  }
+
+  const auto& m = settings.base;
+  const auto order = key_order(unsigned(m.order));
+  if (order == key_order::up || order == key_order::down) {
+    std::sort(output.begin(), output.begin() + count, [](const auto& a, const auto& b) {
+      return a.trigger.key < b.trigger.key ||
+             (a.trigger.key == b.trigger.key && a.trigger.id < b.trigger.id);
+    });
+  }
+  if (order != key_order::chord) {
+    const auto step = frame(std::floor(double(cycle.current()) / m.advance));
+    output[0] = output[key_index(order, step, count)];
+    count = 1;
+  }
+
+  const auto& grid = std::get<repeat_grid>(settings.drawing);
+  const auto accent = grid[pos.accent].accent;
+  for (auto& key : output.first(count)) {
+    key.rule = settings.id;
+    auto& note = key.trigger;
+    const auto pitch = std::clamp(note.key + grid[pos.step].pitch, 0, 127);
+    key.shift = pitch - note.key;
+    note.key = pitch;
+    const int scaled = (note.velocity * int(accent) + 50) / 100;
+    note.velocity = m.velocity ? int(accent) : std::clamp(scaled, 1, 127);
+  }
+  return count;
+}
+} // namespace knf::player

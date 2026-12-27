@@ -1,0 +1,232 @@
+#include "fixture.hpp"
+#include "knf/player/keyboard.hpp"
+#include "knf/player/voices.hpp"
+
+#include <cmath>
+
+using namespace knf;
+using namespace knf::player;
+
+namespace {
+constexpr double rate = 48000;
+
+strike key(node_id id, int pitch, frame end = indefinite) {
+  return {{{id, pitch, 87}, end, end != indefinite}, nullptr, 0, 0};
+}
+
+void host_beats() {
+  project_clock clock;
+  const transport start{-.25, 120, .001, true};
+  clock.sync(start, 0, rate, 70);
+  CHECK(clock.has_beats(true));
+  CHECK(clock.beat_at(0, rate) == -.25);
+  // tempo_inc applies after each sample, including across a block boundary.
+  const double position = -.25 + (120. * 750 + .001 * 749 * 750 * .5) / (60 * rate);
+  CHECK(std::abs(clock.beat_at(750, rate) - position) < 1e-12);
+  clock.sync({position, 120.75, .001, true}, 750, rate, 70);
+  const auto before = clock.beat_at(895, rate);
+  clock.sync({{}, 90, 0, true}, 895, rate, 70);
+  CHECK(std::abs(clock.beat_at(895, rate) - before) < 1e-12);
+
+  clock.sync({22., 90, 0, true}, 1200, rate, 70);
+  CHECK(clock.beat_at(1200, rate) == 22.);
+  clock.sync({22., 90, 0, false}, 1200, rate, 70);
+  CHECK(!clock.has_beats(true) && clock.has_beats(false));
+  clock.sync({22., 90, 0, false}, 1320, rate, 70);
+  CHECK(std::abs(clock.beat_at(49200, rate) - 23.5) < 1e-12);
+
+  clock.sync({0., 0, 0, true}, 49200, rate, 60);
+  CHECK(clock.beat_at(97200, rate) == 1.);
+  clock.sync({}, 97200, rate, 70);
+  CHECK(!clock.has_beats(false));
+}
+
+void host_seconds() {
+  project_clock clock;
+  CHECK(clock.seconds_at(rate, rate, .5, false) == 1);
+  CHECK(clock.seconds_at(rate, rate, .5, true) == .5);
+  clock.sync({{}, 0, 0, true, -.25}, rate, rate, 70);
+  CHECK(!clock.has_beats(false));
+  CHECK(clock.seconds_at(rate * 2, rate, .5, true) == .75);
+
+  clock.sync({32, 95, 0, true, 24}, rate * 2, rate, 70);
+  clock.sync({34, 151, 0, true}, rate * 3, rate, 70);
+  CHECK(clock.seconds_at(rate * 4, rate, .5, true) == 26);
+  clock.sync({35, 151, 0, false, 26}, rate * 4, rate, 70);
+  CHECK(clock.seconds_at(rate * 5, rate, .5, false) == 27);
+  CHECK(clock.seconds_at(rate * 5, rate, .5, true) == .5);
+}
+
+void timeline_boundaries() {
+  pattern p;
+  p.clock.base.bpm = 120;
+  p.clock.base.swing = 25;
+  p.grid.notes.resize(3);
+  p.grid.notes[0].position = 1;
+  p.grid.notes[1].position = 0;
+  p.grid.notes[2].position = 1;
+
+  timeline clock;
+  clock.rebuild(p, rate);
+  clock.rewind(true);
+  CHECK(clock.next() == &p.grid.notes[1]);
+  CHECK(!clock.next());
+  CHECK(clock.available(10000) == 7500);
+  clock.position += 7500;
+  CHECK(clock.next() == &p.grid.notes[0]);
+  CHECK(clock.next() == &p.grid.notes[2]);
+  CHECK(!clock.next());
+
+  // rebuilding the same grid must never round the cursor back a frame.
+  for (frame cursor : {27, 101, 4917, 7500}) {
+    clock.position = cursor;
+    clock.rebuild(p, rate);
+    CHECK(clock.position == cursor);
+  }
+
+  p.clock.base.bpm = 60;
+  clock.rebuild(p, rate);
+  CHECK(clock.position == 15000);
+  clock.position = 192000;
+  CHECK(clock.next() == &p.grid.notes[1]);
+}
+
+void legato() {
+  auto settings = defaults(module_kind::main);
+  settings.mode = 2;
+  settings.glide = 100;
+  voices bank;
+  auto* first = bank.press(key(1, 48), settings, 0, rate);
+  CHECK(first && first->start == 0);
+  CHECK(!bank.press(key(2, 60, 8000), settings, 2400, rate));
+  CHECK(bank.size() == 1);
+  CHECK(first->pitch(settings, 4800, rate) == 54);
+
+  bank.release(0, 4800, true);
+  bank.expire(settings, 4800, rate);
+  CHECK(first->playing.trigger.id == 1);
+  CHECK(first->playing.gate == indefinite);
+  CHECK(first->pitch(settings, 4800, rate) == 54);
+  CHECK(first->pitch(settings, 9600, rate) == 48);
+
+  bank.release(1, 9800);
+  bank.expire(settings, 9800, rate);
+  CHECK(first->playing.gate == 9800);
+}
+
+void keyboard_lifetime() {
+  keyboard input;
+  const auto first = input.press({4, 60, 80}, 91).front().handle;
+  const auto second = input.press({4, 60, 82}, 81).front().handle;
+  CHECK(first != second);
+  CHECK(input.release({4, 60, 80}).front().handle == first);
+  CHECK(input.release({4, 60, 80}).empty());
+  CHECK(input.release({-1, 60}).front().handle == second);
+
+  input.midi(0xb2, 64, 127);
+  for (unsigned i = 0; i < limits::held_keys; ++i) {
+    CHECK(input.midi(0x92, 43, 88).size() == 1);
+    CHECK(input.midi(0x82, 43, 0).empty());
+  }
+  const auto actions = input.midi(0xb2, 121, 0);
+  CHECK(actions.size() == limits::held_keys + 2);
+  CHECK(actions.back().type == key_action::kind::pressure);
+  CHECK(input.disconnect().empty());
+  CHECK(input.midi(0x90, 128, 80).empty());
+  CHECK(input.press({-1, 60}, 127).empty());
+}
+
+void restrike() {
+  auto settings = defaults(module_kind::main);
+  settings.restrike = 20;
+  voices bank;
+  auto* old = bank.press(key(1, 48), settings, 0, rate);
+  auto* other = bank.press(key(2, 60), settings, 0, rate);
+  auto echo = key(3, 48);
+  echo.key.rule = 7;
+  auto* attack = bank.start(echo, settings, 0, rate);
+
+  auto* fresh = bank.press(key(4, 48), settings, 100, rate);
+  CHECK(old->fade.level(100) == 1);
+  CHECK(old->fade.level(580) == .5);
+  CHECK(old->fade.ended(1060));
+  CHECK(fresh->fade.level(1060) == 1);
+  CHECK(attack->fade.level(1060) == 1);
+  CHECK(other->fade.level(1060) == 1);
+
+  // another attack cannot lift the falling tail. cutting it immediately
+  // starts the short fade from its current level.
+  bank.press(key(5, 48), settings, 580, rate);
+  CHECK(old->fade.level(580) == .5);
+  old->fade.begin(580, rate);
+  CHECK(old->fade.level(772) == .25);
+  CHECK(old->fade.ended(964));
+
+  auto pad = key(6, 48);
+  pad.key.trigger.pad = 2;
+  auto* drum = bank.start(pad, settings, 800, rate);
+  bank.start(pad, settings, 820, rate);
+  CHECK(drum->fade.level(2000) == 1);
+}
+
+void held_parents() {
+  auto settings = defaults(module_kind::main);
+  settings.voices = 2;
+  settings.mode = 2;
+  voices bank;
+
+  auto* core = bank.press(key(1, 45), settings, 0, rate);
+  auto attack = key(1, 57);
+  attack.key.rule = 7;
+  auto* contact = bank.start(attack, settings, 0, rate);
+  CHECK(contact && core && contact != core && core->playing.gate == indefinite);
+  CHECK(bank.inputs().size() == 1);
+
+  bank.release_rule(7, 100);
+  CHECK(contact->playing.gate == 100 && core->playing.gate == indefinite);
+  CHECK(bank.start(attack, settings, 120, rate) == contact);
+  CHECK(bank.start(attack, settings, 140, rate) == contact);
+
+  bank.release(1, 200);
+  bank.expire(settings, 200, rate);
+  CHECK(bank.inputs().empty() && core->playing.gate == 200 && contact->playing.gate == 200);
+
+  bank.reset();
+  CHECK(!bank.press(key(10, 40, 55), settings, 0, rate, false));
+  CHECK(bank.size() == 0 && bank.inputs().size() == 1);
+  CHECK(bank.available(64, 0) == 55);
+  bank.expire(settings, 55, rate);
+  CHECK(bank.inputs().empty());
+
+  settings.voices = 1;
+  auto* single = bank.press(key(1, 48), settings, 100, rate);
+  CHECK(!bank.start(attack, settings, 120, rate));
+  CHECK(single->playing.trigger.key == 48);
+}
+
+void stealing() {
+  auto settings = defaults(module_kind::main);
+  settings.voices = 2;
+  voices bank;
+  auto* a = bank.press(key(1, 48), settings, 0, rate);
+  auto* b = bank.press(key(2, 60, 120), settings, 100, rate);
+  CHECK(bank.available(64, 100) == 20);
+
+  CHECK(bank.press(key(3, 67), settings, 180, rate) == b);
+  CHECK(&bank[0] == a && a->playing.trigger.id == 1);
+  CHECK(bank.press(key(4, 36), settings, 190, rate) == a);
+  CHECK(&bank[0] == b && b->playing.trigger.id == 3);
+}
+
+} // namespace
+
+void check_playing() {
+  keyboard_lifetime();
+  host_beats();
+  host_seconds();
+  timeline_boundaries();
+  legato();
+  restrike();
+  stealing();
+  held_parents();
+}

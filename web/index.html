@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KNF Voice &amp; Drum</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="stylesheet" href="../src/editor/fabric/fabric.css" />
+    <link rel="stylesheet" href="../src/editor/workspace/frame.css" />
+    <link rel="stylesheet" href="../src/editor/workspace/borrow.css" />
+    <link rel="stylesheet" href="../src/editor/modules/editors.css" />
+    <link rel="stylesheet" href="../src/editor/panels/panels.css" />
+    <link rel="stylesheet" href="../src/editor/panels/repeat.css" />
+    <link rel="stylesheet" href="../src/editor/workspace/sizes.css" />
+    <link rel="stylesheet" href="../src/editor/panels/ranges.css" />
+    <link rel="stylesheet" href="../src/editor/modules/bank.css" />
+  </head>
+  <body>
+    <main class="knf" id="instrument">
+      <header id="top"></header>
+      <section id="work">
+        <aside id="map" aria-label="Parts and routing"></aside>
+        <div id="central">
+          <div id="context"></div>
+          <div id="editors" aria-label="Editors"></div>
+        </div>
+      </section>
+      <aside id="dock" aria-label="Modulation and performance">
+        <div id="sources"></div>
+        <div id="lower"></div>
+      </aside>
+      <footer id="play"></footer>
+      <span id="notice" role="status" hidden></span>
+      <div id="drag" hidden></div>
+    </main>
+    <noscript>Open web/index.html with JavaScript enabled.</noscript>
+    <script data-runtime src="../src/editor/fabric/parameter.js"></script>
+    <script data-runtime src="../src/knf/patch/catalog.js"></script>
+    <script data-runtime src="../src/editor/model/patch.js"></script>
+    <script data-runtime src="../src/editor/model/bank.js"></script>
+    <script data-runtime src="../src/editor/model/compose.js"></script>
+    <script data-runtime src="../src/editor/model/transfer.js"></script>
+    <script data-runtime src="../src/editor/model/branch.js"></script>
+    <script data-runtime src="../src/editor/model/translate.js"></script>
+    <script data-runtime src="../src/editor/model/pattern_fit.js"></script>
+    <script data-runtime src="../src/editor/model/ranges.js"></script>
+    <script data-runtime src="../src/editor/model/repeat.js"></script>
+    <script data-runtime src="../src/editor/model/midi_take.js"></script>
+    <script data-runtime src="../src/editor/model/changes.js"></script>
+    <script data-runtime src="../src/editor/model/session.js"></script>
+    <script data-runtime src="../src/editor/model/strip.js"></script>
+    <script data-runtime src="../src/editor/model/material.js"></script>
+    <script data-runtime src="../src/editor/model/library.js"></script>
+    <script data-runtime src="../src/host/playback.js"></script>
+    <script data-runtime src="../src/host/monitor.js"></script>
+    <script data-runtime src="../src/host/midi_file.js"></script>
+    <script data-runtime src="../src/host/commands.js"></script>
+    <script data-browser data-runtime src="../src/host/wasm/messages.js"></script>
+    <script data-runtime src="generated/engine.js"></script>
+    <script data-runtime src="../src/host/wasm/module.js"></script>
+    <script data-browser data-runtime src="../src/host/wasm/runtime.js"></script>
+    <script data-browser data-runtime src="../src/host/wasm/delivery.js"></script>
+    <script data-runtime src="../src/host/wasm/plots.js"></script>
+    <script data-runtime src="../src/host/wasm/documents.js"></script>
+    <script data-runtime src="generated/library.js"></script>
+    <script data-runtime src="../src/editor/workspace/recall.js"></script>
+
+    <script src="../src/editor/fabric/symbols.js"></script>
+    <script src="../src/editor/fabric/input.js"></script>
+    <script src="../src/editor/fabric/controls.js"></script>
+    <script data-browser src="audio.js"></script>
+    <script data-runtime src="../src/host/files.js"></script>
+    <script data-browser src="midi.js"></script>
+    <script src="../src/editor/workspace/base.js"></script>
+    <script src="../src/editor/modules/graph.js"></script>
+    <script src="../src/editor/modules/envelope.js"></script>
+    <script src="../src/editor/modules/field.js"></script>
+    <script src="../src/editor/modules/take.js"></script>
+    <script src="../src/editor/workspace/actions.js"></script>
+    <script src="../src/editor/modules/modules.js"></script>
+    <script src="../src/editor/modules/partial_curve.js"></script>
+    <script src="../src/editor/modules/bank.js"></script>
+    <script src="../src/editor/workspace/resize.js"></script>
+    <script src="../src/editor/workspace/layout.js"></script>
+    <script src="../src/editor/panels/together.js"></script>
+    <script src="../src/editor/panels/strip.js"></script>
+    <script src="../src/editor/panels/ranges.js"></script>
+    <script src="../src/editor/panels/time.js"></script>
+    <script src="../src/editor/panels/modulation.js"></script>
+    <script src="../src/editor/panels/repeat_midi.js"></script>
+    <script src="../src/editor/panels/repeat.js"></script>
+    <script src="../src/editor/panels/pattern.js"></script>
+    <script src="../src/editor/panels/performance.js"></script>
+    <script src="../src/editor/panels/play.js"></script>
+    <script src="../src/editor/workspace/help.js"></script>
+    <script src="../src/editor/workspace/documents.js"></script>
+    <script src="../src/editor/workspace/audition.js"></script>
+    <script src="../src/editor/workspace/sounds.js"></script>
+    <script src="../src/editor/workspace/borrow.js"></script>
+    <script src="../src/editor/workspace/phrase.js"></script>
+    <script src="../src/editor/workspace/try_sound.js"></script>
+    <script src="../src/editor/workspace/toolbar.js"></script>
+    <script src="../src/editor/workspace/app.js"></script>
+    <script data-browser src="start.js"></script>
+  </body>
+</html>

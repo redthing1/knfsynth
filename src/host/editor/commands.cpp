@@ -1,0 +1,162 @@
+#include "host/editor/commands.hpp"
+
+#include <algorithm>
+
+namespace knf::host::editor {
+static_assert(std::atomic<unsigned>::is_always_lock_free);
+
+bool commands::send(version stamp, action command) noexcept {
+  const auto slot = written.load(std::memory_order_relaxed);
+  const auto consumed = read.load(std::memory_order_acquire);
+  // an exchanged shape comes back in its original slot. reclaim it on
+  // the producer side, after the player has stopped borrowing it.
+  while (retired != consumed) {
+    items[retired++ % capacity].command = signal::finish;
+  }
+  if (slot - consumed == capacity) {
+    overflow.store(true, std::memory_order_release);
+    return false;
+  }
+
+  items[slot % capacity] = {stamp, std::move(command)};
+  written.store(slot + 1, std::memory_order_release);
+  return true;
+}
+
+void commands::lift(performance& output) noexcept {
+  while (count) {
+    output.player().note_off(down[--count]);
+  }
+}
+
+void commands::finish(gesture_sink& sink) noexcept {
+  while (held) {
+    sink.end(touched[--held]);
+  }
+}
+
+void commands::apply(action& command, performance& output, gesture_sink& sink) noexcept {
+  if (auto* change = std::get_if<control>(&command)) {
+    const auto id = change->published;
+    const auto& edit = change->edit;
+    if (!id) {
+      if (output.playing()) {
+        output.player().set(edit);
+      }
+      return;
+    }
+    if (!edit.value || !output.set(id, *edit.value)) {
+      return;
+    }
+    const auto end = touched.begin() + held;
+    if (std::find(touched.begin(), end, id) == end) {
+      if (held == touched.size()) {
+        finish(sink);
+      }
+      touched[held++] = id;
+      sink.begin(id);
+    }
+    sink.value(id, *edit.value);
+    return;
+  }
+  auto* event = std::get_if<signal>(&command);
+  if (event && (*event == signal::finish || *event == signal::close)) {
+    finish(sink);
+  }
+  if (!output.playing() || (event && *event == signal::finish)) {
+    return;
+  }
+
+  auto& synth = output.player();
+  if (auto* trial = std::get_if<audition>(&command)) {
+    output.audition(trial->graph, trial->scope);
+  } else if (auto* curve = std::get_if<shape>(&command)) {
+    synth.exchange_drawing(curve->target, curve->local, *curve->data);
+  } else if (auto* step = std::get_if<holds>(&command)) {
+    synth.exchange_holds(step->target, step->values);
+  } else if (auto* grid = std::get_if<std::unique_ptr<phrase>>(&command)) {
+    synth.exchange_phrase(**grid);
+  } else if (auto* key = std::get_if<player::note>(&command)) {
+    if (count == down.size()) {
+      lift(output);
+    }
+    const auto end = down.begin() + count;
+    if (std::find(down.begin(), end, key->id) == end) {
+      down[count++] = key->id;
+    }
+    synth.note_on(*key);
+  } else if (auto* key = std::get_if<release>(&command)) {
+    const auto end = down.begin() + count;
+    const auto found = std::find(down.begin(), end, key->handle);
+    if (found != end) {
+      *found = down[--count];
+      synth.note_off(key->handle, key->cut);
+    }
+  } else if (auto* loop = std::get_if<preview>(&command)) {
+    synth.loop(loop->play);
+  } else if (auto* probe = std::get_if<listen>(&command)) {
+    synth.listen(probe->id, probe->upper);
+  } else if (auto* part = std::get_if<solo>(&command)) {
+    synth.solo(part->id);
+  } else if (auto* amount = std::get_if<expression>(&command)) {
+    if (amount->type == expression::bend) {
+      synth.pitch_bend(amount->value);
+    } else {
+      synth.aftertouch(amount->value);
+    }
+  } else if (event) {
+    if (*event == signal::end_audition) {
+      output.end_audition();
+      return;
+    }
+    lift(output);
+    if (*event == signal::close) {
+      output.end_audition();
+      output.restore_expression();
+      synth.listen(0);
+      synth.solo(0);
+      synth.loop(false);
+    }
+    if (*event == signal::panic) {
+      output.keys.reset();
+      synth.panic();
+    }
+  }
+}
+
+void commands::consume(performance& output, gesture_sink& sink) noexcept {
+  const auto stamp = output.identity();
+  if (stamp.preset != preset) {
+    finish(sink);
+    count = 0;
+    preset = stamp.preset;
+  }
+  auto cursor = read.load(std::memory_order_relaxed);
+  const auto limit = written.load(std::memory_order_acquire);
+  while (cursor != limit) {
+    auto& item = items[cursor % capacity];
+    // a newer document may have arrived since the host began this block.
+    if (item.stamp.revision > stamp.revision) {
+      break;
+    }
+    ++cursor;
+    if (item.stamp.preset != stamp.preset) {
+      continue;
+    }
+    if (item.stamp.revision != stamp.revision &&
+        (std::holds_alternative<audition>(item.command) ||
+         std::holds_alternative<control>(item.command) ||
+         std::holds_alternative<shape>(item.command) ||
+         std::holds_alternative<std::unique_ptr<phrase>>(item.command) ||
+         std::holds_alternative<holds>(item.command))) {
+      continue;
+    }
+    apply(item.command, output, sink);
+  }
+  read.store(cursor, std::memory_order_release);
+  if (overflow.exchange(false, std::memory_order_acq_rel)) {
+    action close = signal::close;
+    apply(close, output, sink);
+  }
+}
+} // namespace knf::host::editor

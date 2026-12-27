@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "name": "Init voice",
+  "device": "Voice",
+  "serial": 5,
+  "parts": [
+    {
+      "id": "n1",
+      "kind": "part",
+      "name": "Tone",
+      "on": 1,
+      "velLow": 1,
+      "velHigh": 127,
+      "keyLow": 0,
+      "keyHigh": 127,
+      "fade": 0,
+      "sources": [
+        {
+          "id": "n3",
+          "kind": "osc",
+          "name": "Oscillator",
+          "on": 1,
+          "pitch": 0,
+          "cents": 0,
+          "phase": 0,
+          "width": 0,
+          "level": 80,
+          "link": 0,
+          "depth": 24,
+          "shape": 1,
+          "skew": 50,
+          "sub": 0,
+          "ratio": 1,
+          "to": ""
+        }
+      ],
+      "fx": [],
+      "pad": "",
+      "amp": {
+        "id": "n2",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 2,
+        "d": 280,
+        "s": 68,
+        "r": 140,
+        "curve": -35,
+        "wait": 0,
+        "level": -5,
+        "pan": 0,
+        "send": 0,
+        "gate": 0,
+        "length": 0
+      }
+    }
+  ],
+  "pads": [],
+  "mods": [],
+  "links": [],
+  "local": {},
+  "echo": {
+    "id": "echo",
+    "kind": "echo",
+    "name": "Echo",
+    "on": 1,
+    "time": 325,
+    "feedback": 34,
+    "tone": 3600,
+    "width": 72,
+    "level": -7,
+    "spread": 26
+  },
+  "main": {
+    "id": "main",
+    "kind": "main",
+    "name": "Output",
+    "level": -6,
+    "stereo": 100,
+    "tune": 0,
+    "mode": 0,
+    "glide": 65,
+    "voices": 16,
+    "velocity": 0
+  },
+  "bus": [],
+  "seq": {
+    "id": "loop",
+    "kind": "transport",
+    "name": "Loop",
+    "bpm": 110,
+    "swing": 0,
+    "events": [
+      {
+        "id": "n4",
+        "kind": "event",
+        "name": "Strike",
+        "v": 70,
+        "key": 48,
+        "hold": 5,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n5",
+        "kind": "event",
+        "name": "Strike",
+        "v": 110,
+        "key": 48,
+        "hold": 5,
+        "offset": 0,
+        "step": 8,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      }
+    ],
+    "steps": 16
+  }
+}

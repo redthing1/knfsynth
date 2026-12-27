@@ -1,0 +1,58 @@
+#include "check.hpp"
+#include "knf/dsp/signal.hpp"
+
+using namespace knf;
+
+void check_effects();
+void check_sources();
+void check_patch();
+void check_playing();
+void check_repeat();
+void check_instrument();
+
+int main() {
+  check_effects();
+  check_sources();
+  check_patch();
+  check_playing();
+  check_repeat();
+  check_instrument();
+
+  const auto* cutoff = port(module_kind::filter, "cut");
+  CHECK(cutoff && cutoff->logarithmic);
+  CHECK(cutoff->field == port(module_kind::ladder, "cut")->field);
+  CHECK(signal::modulate(*cutoff, 470, 12) == 940);
+  CHECK(signal::modulate(*cutoff, 12000, 12) == cutoff->maximum);
+
+  auto m = defaults(module_kind::amp);
+  m.wait = 2;
+  m.a = 3;
+  m.r = 7;
+  const signal::envelope curve(m, 4);
+  CHECK(curve(2) == 0);
+  CHECK(curve(4) == 2. / 3.);
+  CHECK(curve(5) > 0 && curve(5) < curve(4));
+  CHECK(curve(11) == 0);
+
+  CHECK(std::abs(signal::sine(-.25) + 1) < 1e-7);
+  CHECK(std::isfinite(signal::sine(-1e-19)));
+  const auto output = defaults(module_kind::main);
+  CHECK(std::abs(signal::touch(0, 0, output.floor) - .115) < 1e-12);
+  CHECK(signal::touch(.25, 0, 0) == .25);
+  CHECK(signal::touch(.15, -40, 100) == 1);
+  CHECK(signal::touch(1, 70, 25) == 1);
+
+  auto zone = defaults(module_kind::part);
+  zone.key_low = 48;
+  CHECK(signal::zone(zone, 43, 127) == 0);
+  CHECK(signal::zone(zone, -1, 127) == 1);
+
+  zone.key_fade = 1;
+  zone.vel_high = 100;
+  zone.fade = 1;
+  CHECK(std::abs(signal::zone(zone, 48, 100) - .5) < 1e-6);
+  CHECK(std::abs(signal::zone(zone, 48, -1) - std::sqrt(.5)) < 1e-6);
+  CHECK(signal::zone(zone, -1, 98) == 1);
+  CHECK(signal::zone(zone, 49, 99) == 1);
+  CHECK(signal::zone(zone, 49, 101) == 0);
+}

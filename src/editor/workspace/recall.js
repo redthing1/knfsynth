@@ -1,0 +1,137 @@
+// Comparison files keep references to controls, never a second set of
+// their values. Rebuild the layout for the receiving window. Leave pixel
+// sizes, the undo stack, held keys, solo and transport state on this machine.
+;(function (M) {
+  'use strict'
+  const layouts = ['Rack', 'Desk', 'Time', 'Ranges']
+  function panels(s) {
+    const tabs = ['Motion', 'Routes', 'Strip']
+    if (s.p.mods.some((m) => m.kind === 'repeat')) tabs.push('Repeat')
+    return [...tabs, 'Pattern', s.kit ? 'Kit' : 'Keys']
+  }
+  const switches = ['fold', 'tall', 'showMod', 'rangeKey']
+  const limits = {
+    first: [12, 72],
+    note: [12, 108],
+    zoom: [60, 8000],
+    hold: [60, 4000],
+    rangeVel: [1, 127],
+    rangeNote: [0, 127]
+  }
+  function capture(s, v, layout) {
+    const { focus, kept, slots, detail, collapsed, bankId, together, frames, event, lockMod } = v
+    const { aux, follow, fold } = v.returnTo || v
+    const strips = Array.from(v.strips || [], ([scope, { paths }]) => ({ scope, paths }))
+    const group = together && {
+      title: together.title,
+      paths: together.paths,
+      back: together.previous.focus
+    }
+    const options = {}
+    for (const k of [...switches, ...Object.keys(limits)]) options[k] = v[k]
+    const selection = {}
+    for (const [key, x] of Object.entries(frames))
+      selection[key] = typeof x === 'object' ? { mode: x.mode, i: x.i } : x
+    return {
+      layout,
+      aux,
+      pad: s.pad,
+      stroke: s.scope,
+      focus,
+      kept,
+      slots,
+      detail: [...detail],
+      collapsed: [...collapsed],
+      strips,
+      group,
+      bankId,
+      frames: selection,
+      follow,
+      event,
+      lockMod,
+      ...(v.rule ? { rule: v.rule } : {}),
+      ...options,
+      fold
+    }
+  }
+  const array = (a) => (Array.isArray(a) ? a : [])
+  const paths = (a) =>
+    array(a).filter((x) => typeof x === 'string' && /^(n[1-9]\d*|echo|main)\.[a-zA-Z]+$/.test(x))
+  // Treat display preferences as hints. Unknown controls or a stale
+  // selection must never prevent two valid patches from opening.
+  function apply(s, v, r) {
+    if (!r || typeof r !== 'object') return
+    const { p } = s
+    if (s.kit && p.pads.some((d) => d.id === r.pad))
+      s.select(r.pad, ['A', 'B'].includes(r.stroke) ? r.stroke : '')
+    const editors = new Set(
+      [...s.group.flatMap(M.constituents), ...p.bus, p.echo, p.main].map((n) => n.id)
+    )
+    const focus = (x) => (editors.has(x) ? x : s.group[0].sources[0].id)
+    const part = (id) => s.owners.get(id)?.id || 'bus'
+    const ids = (a) => Array.from(new Set(array(a).filter((id) => editors.has(id))))
+    v.focus = focus(r.focus)
+    v.part = part(v.focus)
+    v.kept = ids(r.kept)
+    v.slots = ids(r.slots)
+    v.detail = new Set(ids(r.detail))
+    v.collapsed = new Set(
+      array(r.collapsed).filter((id) => id === 'bus' || s.byId.get(id)?.kind === 'part')
+    )
+    if (panels(s).includes(r.aux)) v.aux = r.aux
+    if (s.byId.get(r.rule)?.kind === 'repeat') v.rule = r.rule
+    for (const k of switches) if (typeof r[k] === 'boolean') v[k] = r[k]
+    for (const [k, [lo, hi]] of Object.entries(limits)) {
+      if (Number.isInteger(r[k]) && r[k] >= lo && r[k] <= hi) v[k] = r[k]
+    }
+    if (s.byId.get(r.event)?.kind === 'event') v.event = r.event
+    if (r.lockMod === 'velocity' || s.byId.get(r.lockMod)?.kind === 'lfo') v.lockMod = r.lockMod
+    const f = r.follow
+    const from = s.byId.get(f?.from)
+    if (from?.kind === 'input' || M.modulators.includes(from?.kind)) v.follow = { from: f.from }
+    else if (
+      editors.has(f?.to) &&
+      typeof f.key === 'string' &&
+      M.defs[s.byId.get(f.to).kind][f.key]?.span
+    )
+      v.follow = { to: f.to, key: f.key }
+    v.strips = new Map()
+    for (const a of array(r.strips)) {
+      if (typeof a?.scope === 'string' && /^[01]-(?:n\d+)?-[AB]?$/.test(a.scope))
+        v.strips.set(a.scope, { paths: paths(a.paths), chosen: [], scroll: 0 })
+    }
+    for (const [key, x] of Object.entries(r.frames || {})) {
+      const [id, suffix] = key.split('.')
+      if (!editors.has(id)) continue
+      if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
+      else if (
+        /^field[01](?:n\d+[AB])?$/.test(suffix) &&
+        Number.isInteger(x) &&
+        x >= 0 &&
+        x < M.limits.frames
+      )
+        v.frames[key] = x
+      else if (
+        (suffix === 'partial' || /^partial[01](?:n\d+[AB])?$/.test(suffix)) &&
+        M.bank.modes.includes(x?.mode) &&
+        Number.isInteger(x.i) &&
+        x.i >= 0 &&
+        x.i < M.limits.partials
+      ) {
+        const activeKey = suffix === 'partial' ? s.frameKey(s.byId.get(id), 'partial') : key
+        v.frames[activeKey] = { mode: x.mode, i: x.i, left: 0 }
+      }
+    }
+    if (r.bankId === v.focus && s.byId.get(v.focus).kind === 'bank') v.bankId = v.focus
+    if (r.group && typeof r.group.title === 'string') {
+      const id = focus(r.group.back)
+      v.together = {
+        title: r.group.title.slice(0, 100),
+        paths: paths(r.group.paths),
+        previous: { focus: id, part: part(id) }
+      }
+    }
+    if (layouts.includes(r.layout)) return r.layout
+  }
+  M.recall = { capture, apply, layouts, panels }
+})(KNF.Instruments)

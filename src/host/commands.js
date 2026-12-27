@@ -1,0 +1,83 @@
+;(function (M) {
+  'use strict'
+  const shape = Object.fromEntries(Object.entries(M.shapes).map(([kind, info]) => [kind, info.key]))
+  const { nodeIds, fields } = M
+  function commands() {
+    const types = new Map()
+
+    const id = (key) => (!key ? 0 : (nodeIds[key] ?? Number(key.slice(1))))
+    const scope = (local) => (!local ? 0 : local.endsWith('B') ? 2 : 1)
+
+    function index(patch) {
+      types.clear()
+      for (const node of M.all(patch)) types.set(node.id, node.kind)
+    }
+
+    function edit(change) {
+      const kind = types.get(change.id)
+      if (!kind) return null
+      const { key, value } = change
+      const target = id(change.id)
+      const local = scope(change.scope)
+      if (kind === 'event' && key === 'holds') {
+        const entries = Object.entries(value).flatMap(([mod, v]) => [id(mod), v])
+        return { target, holds: entries }
+      }
+      if (key === shape[kind]) {
+        return { target, local, kind, drawing: value ?? null }
+      }
+      const index = fields[kind].indexOf(key)
+      return index < 0 ? null : { target, local, index, value }
+    }
+
+    const down = new Map()
+    let serial = 1_500_000_000
+    function message(m) {
+      switch (m.type) {
+        case 'program': {
+          if (m.restart) down.clear()
+          index(m.patch)
+          const phases = Object.entries(m.phases ?? {}).flatMap(([to, from]) => [id(to), id(from)])
+          return {
+            type: m.type,
+            patch: m.patch,
+            phases,
+            restart: !!m.restart,
+            solo: id(m.solo),
+            revision: m.revision ?? 0
+          }
+        }
+        case 'phrase': {
+          index(m.patch)
+          const { steps, events } = m.patch.seq
+          return { type: m.type, data: { steps, events } }
+        }
+        case 'panel':
+          return { type: m.type, changes: m.changes.map(edit).filter(Boolean) }
+        case 'focus':
+          return { type: m.type, pad: id(m.pad) }
+        case 'listen':
+          return { type: m.type, id: id(m.id), upper: m.band === 'high' || m.band === 'group' }
+        case 'solo':
+          return { type: m.type, id: id(m.id) }
+        case 'on': {
+          if (!down.has(m.id)) down.set(m.id, ++serial)
+          return { ...m, handle: down.get(m.id), pad: id(m.pad), preview: id(m.preview) }
+        }
+        case 'off': {
+          const handle = down.get(m.id)
+          down.delete(m.id)
+          return handle ? { type: m.type, handle, cut: m.cut } : null
+        }
+        case 'release':
+        case 'panic':
+          down.clear()
+          return m
+        default:
+          return m
+      }
+    }
+    return message
+  }
+  M.commands = commands
+})(KNF.Instruments)

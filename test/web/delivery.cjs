@@ -1,0 +1,186 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const M = require('./setup.cjs')
+
+function recording(id, frames) {
+  const samples = new Float32Array(frames)
+  for (let i = 0; i < frames; i++) samples[i] = 0.33 * Math.cos(i / 43)
+  return [new TextEncoder().encode(id), { rate: 48000, samples }]
+}
+function player() {
+  const run = M.runtime(M.wasmModule(), 48000, M.nodeIds)
+  const errors = []
+  const inbox = M.delivery(run, (m) => errors.push(m))
+  const left = new Float32Array(128),
+    right = left.slice()
+  function render() {
+    inbox.advance()
+    run.render(left, right)
+    return left
+  }
+  return { inbox, render, errors, run, send: M.encodeTo(inbox.receive) }
+}
+
+test('a replacement becomes audible only when its whole recording has arrived', () => {
+  const { inbox, render, errors, run, send } = player()
+  const patch = M.library.get('init').open().patch
+  send({ type: 'program', patch, restart: true, revision: 1 })
+  send({ type: 'on', id: 'key', key: 48, v: 96 })
+  for (let i = 0; i < 4; i++) render()
+
+  const file = recording('long', 160000)
+  const take = M.build('New material')
+  M.addPart(take, 'take', 'Attack', '', { asset: { id: 'long' }, track: 0 }, { s: 100 })
+  const encode = new TextEncoder()
+  inbox.receive({ type: 'materials', items: [file] })
+  inbox.receive({
+    type: 'program',
+    data: encode.encode(JSON.stringify(take)),
+    phases: [],
+    revision: 2,
+    restart: false
+  })
+  for (let i = 0; i < 2; ++i) {
+    assert.ok(render().some((x) => x !== 0))
+    assert.equal(run.info().revision, 1)
+  }
+  const first = render().slice()
+  assert.deepEqual(errors, [])
+  assert.equal(run.info().revision, 2)
+  assert.equal(run.info().count, 1)
+  assert.ok(first.some((x) => x !== 0))
+
+  const reference = M.runtime(M.wasmModule(), 48000, M.nodeIds)
+  reference.message({ type: 'materials', items: [file] })
+  reference.message({
+    type: 'program',
+    data: encode.encode(JSON.stringify(take)),
+    phases: [],
+    restart: true
+  })
+  reference.message({ type: 'on', handle: 1, key: 48, v: 96 })
+  const left = new Float32Array(128),
+    right = left.slice()
+  for (let i = 0; i < 6; i++) reference.render(left, right)
+  reference.render(left, right)
+  assert.deepEqual(first, left)
+})
+
+test('panic, releases and a stopped preview do not leave queued attacks behind', () => {
+  for (const stop of [{ type: 'panic' }, { type: 'release' }, { type: 'off', id: 'queued' }]) {
+    const { inbox, render, send, run, errors } = player()
+    send({ type: 'program', patch: M.library.get('glass').open().patch, revision: 1 })
+    render()
+    inbox.receive({ type: 'materials', items: [recording('new', 207777)] })
+    send({ type: 'loop', play: true })
+    send({ type: 'on', id: 'queued', key: 50, v: 100 })
+    render()
+    send(stop)
+    if (stop.type !== 'panic') send({ type: 'loop', play: false })
+    for (let i = 0; i < 10; i++) assert.ok(render().every((s) => s === 0))
+    assert.equal(run.info().count, 0)
+    assert.deepEqual(errors, [])
+  }
+})
+
+test('recordings share one copy budget while unrelated releases stay immediate', () => {
+  const events = [],
+    wrote = [],
+    errors = []
+  const inbox = M.delivery(
+    {
+      message: (m) => events.push(m),
+      upload: ([, row], offset, n) => wrote.push([row.samples.length, offset, n])
+    },
+    (m) => errors.push(m)
+  )
+  inbox.receive({
+    type: 'materials',
+    items: [recording('first', 14000), recording('last', 177000)]
+  })
+  inbox.receive({ type: 'on', handle: 3 })
+  inbox.receive({ type: 'on', handle: 4 })
+  inbox.advance()
+  assert.equal(wrote.length, 2)
+  assert.equal(wrote[0][2] + wrote[1][2], 65536)
+  inbox.receive({ type: 'off', handle: 3 })
+  assert.deepEqual(events, [{ type: 'off', handle: 3 }])
+  inbox.advance()
+  inbox.advance()
+  assert.deepEqual(events, [
+    { type: 'off', handle: 3 },
+    { type: 'on', handle: 4 }
+  ])
+  assert.deepEqual(wrote.at(-1), [177000, 117072, 59928])
+  assert.deepEqual(errors, [])
+})
+
+test('a full cache drops unused audio, keeps live takes and can reload an evicted take', () => {
+  const run = M.runtime(M.wasmModule(), 48000, M.nodeIds)
+  const trace = []
+  const encode = M.encodeTo((m) => {
+    const ids = m.items?.map(([key]) => new TextDecoder().decode(key))
+    trace.push(ids ?? (m.type === 'forget' ? '-' + new TextDecoder().decode(m.key) : m.type))
+    run.message(m)
+  })
+  const patch = M.build('Large takes')
+  const part = M.addPart(patch, 'take', 'Test', '', { asset: { id: 'first' } })
+  const other = M.addSource(patch, part, 'take', { asset: { id: 'shared' } })
+  const take = part.sources[0]
+  const data = { rate: 192000, samples: new Float32Array(1200000) }
+  for (const id of ['first', 'shared', 'later']) M.media.frames.set(id, data)
+
+  try {
+    encode({ type: 'program', patch })
+    for (const id of ['later', 'first']) {
+      take.asset = { id }
+      encode({ type: 'panel', patch, changes: [{ id: take.id, key: 'asset', value: { id } }] })
+      encode({ type: 'program', patch })
+    }
+    assert.equal(other.asset.id, 'shared')
+    assert.deepEqual(trace, [
+      ['first', 'shared'],
+      'program',
+      '-first',
+      ['later'],
+      'panel',
+      'program',
+      '-later',
+      ['first'],
+      'panel',
+      'program'
+    ])
+  } finally {
+    for (const id of ['first', 'shared', 'later']) M.media.frames.delete(id)
+  }
+})
+
+test('a burst prepares one graph per block and keeps attacks with their new sound', () => {
+  const { render, run, send, errors } = player()
+  for (let i = 1; i <= 3; i++) {
+    const patch = M.library.get(['init', 'glass', 'crowded'][i - 1]).open().patch
+    send({ type: 'program', patch, restart: true, revision: i })
+    for (let n = 0; n < i; n++) send({ type: 'on', id: 'key' + n, key: 45 + n, v: 100 })
+  }
+
+  for (let i = 1; i <= 3; i++) {
+    assert.ok(render().some((x) => x !== 0))
+    assert.equal(run.info().revision, i)
+    assert.equal(run.info().count, i)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('a failed edit names its control and leaves the next recording usable', () => {
+  const { inbox, send, errors, render, run } = player()
+  send({ type: 'program', patch: M.library.get('init').open().patch, revision: 1 })
+  render()
+  inbox.receive({ type: 'panel', changes: [{ target: 98765, index: 42, local: 0, value: 1 }] })
+  assert.deepEqual(errors, ['Invalid setting n98765 / 42'])
+  inbox.receive({ type: 'materials', items: [recording('invalid', 1)] })
+  send({ type: 'program', patch: M.library.get('hold').open().patch, revision: 2 })
+  for (let i = 0; i < 5; ++i) render()
+  assert.equal(run.info().revision, 2)
+  assert.deepEqual(errors, ['Invalid setting n98765 / 42', 'Invalid recording'])
+})

@@ -1,0 +1,46 @@
+#pragma once
+#include "host/editor/commands.hpp"
+#include "host/editor/feedback.hpp"
+
+namespace knf::host::editor {
+enum class result { ignored, invalid, sent, changed, loaded, ready, poll };
+
+// main-thread endpoint for the shared editor. only the two mailboxes
+// cross the audio boundary, neither contains a window or a script handle.
+class connection {
+  session& project;
+  commands input;
+  feedback meters;
+  bool attached{}, visible{true}, clear_preview{};
+  uint64_t opened{};
+  unsigned revision{};
+
+  bool send(action);
+  void detach() noexcept;
+
+public:
+  explicit connection(session& project) : project(project) {}
+
+  result receive(std::string_view packet);
+  std::string display(double rate);
+  void show(bool) noexcept;
+  void close() noexcept;
+
+  player::observer* observer() noexcept {
+    return meters.observer();
+  }
+
+  void consume(performance& output, gesture_sink& sink) noexcept {
+    input.consume(output, sink);
+  }
+
+  void capture(
+      player::instrument& synth,
+      double rate,
+      std::span<const float> left,
+      std::span<const float> right
+  ) noexcept {
+    meters.capture(synth, rate, left, right);
+  }
+};
+} // namespace knf::host::editor

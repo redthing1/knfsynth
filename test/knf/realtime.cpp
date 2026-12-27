@@ -1,0 +1,84 @@
+#include "fixture.hpp"
+#include "knf/player/instrument.hpp"
+
+extern bool in_audio_callback;
+
+int main() {
+  using namespace knf;
+  using namespace knf::player;
+
+  auto patch = fixture::simple_patch();
+  auto& layer = patch.parts[0];
+  layer.inserts.emplace_back(module_kind::filter, 4);
+  layer.sources.push_back({module_spec(module_kind::osc, 5), 3});
+  patch.inserts.emplace_back(module_kind::drive, 6);
+  layer.sources.push_back({module_spec(module_kind::bank, 7)});
+  partial_bank bank{{{0, {1, .25}, {0, 0}}}, {0, 0}, {0, 1}};
+  CHECK(layer.sources.back().module.set_drawing(stroke::shared, bank));
+  bank.points.front().levels.front() = .4;
+  drawing_data replacement = std::move(bank);
+
+  auto& rule = patch.modulators.emplace_back(module_kind::repeat, 8);
+  rule.drawing = repeat_grid{};
+  rule.base.order = 1;
+  rule.base.division = 0;
+  layer.rule = rule.id;
+  drawing_data steps = repeat_grid{};
+  std::get<repeat_grid>(steps)[1].pitch = 12;
+
+  auto& duck = patch.routes.emplace_back();
+  duck.settings.id = 9;
+  duck.from = ids::velocity;
+  duck.to = patch.echo.id;
+  duck.port = fixture::parameter(patch.echo.kind, "level");
+  duck.settings.base.follow = 2;
+  duck.settings.base.amount = -16;
+
+  pattern pattern;
+  for (unsigned i = 0; i < 16; ++i) {
+    auto& step = pattern.grid.notes.emplace_back();
+    step.settings.id = 10 + i;
+    step.position = i;
+  }
+
+  auto other = pattern.grid;
+  other.notes.back().settings.id = 90;
+  std::vector<step::hold> values;
+
+  instrument player(48000);
+  player.install(program::prepare(patch, pattern));
+  layer.inserts[0] = module_spec(module_kind::ladder, 4);
+  auto swap = program::prepare(patch, pattern);
+  CHECK(swap);
+
+  std::array<float, 137> left, right;
+  const auto level = fixture::parameter(module_kind::osc, "level");
+  const auto swing = fixture::parameter(module_kind::transport, "swing");
+
+  in_audio_callback = true;
+  player.loop(true);
+  for (unsigned i = 0; i < 32; ++i) {
+    player.note_on({100 + i, 36 + int(i), 110});
+    player.aftertouch(i / 32.);
+    CHECK(player.exchange_drawing(8, stroke::shared, steps));
+    CHECK(player.exchange_drawing(7, stroke::shared, replacement));
+    CHECK(
+        std::get<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
+    );
+    CHECK(player.exchange_phrase(other));
+    CHECK(player.exchange_holds(10, values));
+    CHECK(player.set({3, level, stroke::shared, double(i)}));
+    CHECK(player.set({ids::loop, swing, stroke::shared, double(i)}));
+    player.render(left, right);
+    player.inspect();
+  }
+  auto retired = player.install(std::move(swap), false);
+  player.solo(1);
+  player.render(left, right);
+  player.listen(4);
+  player.render(left, right);
+  player.note_off();
+  player.loop(false);
+  player.panic();
+  in_audio_callback = false;
+}

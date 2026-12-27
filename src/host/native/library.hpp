@@ -1,0 +1,26 @@
+
+#pragma once
+#include "host/native/session.hpp"
+
+namespace knf::host {
+struct preset {
+  device kind;
+  const char* key;
+  const char* title;
+  const char* category;
+  bool initial;
+  std::string_view file;
+};
+
+// built from the same ordered files and metadata as the offline browser library.
+std::span<const preset> library() noexcept;
+
+inline std::string initial_patch(device kind) {
+  for (const auto& entry : library()) {
+    if (entry.initial && entry.kind == kind) {
+      return std::string(entry.file);
+    }
+  }
+  return {};
+}
+} // namespace knf::host

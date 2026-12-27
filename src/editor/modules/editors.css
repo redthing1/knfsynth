@@ -1,0 +1,778 @@
+/* The same editor can occupy a compact strip or one of the larger work
+   spaces. The dial diameter, hit boxes and labeling are independent of it. */
+.module {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: stretch;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.rack-strip > .module {
+  height: 164px;
+}
+.rack-strip:has(> .large) > .module {
+  height: 212px;
+}
+.knf .module-title,
+.knf .motion-header {
+  padding: 0 6px;
+  gap: 3px;
+  height: 25px;
+}
+.knf .module.current > .module-title {
+  background: linear-gradient(var(--knf-current), var(--knf-panel));
+}
+.knf .module-title .parent {
+  color: var(--knf-quiet);
+  font-size: 11px;
+  max-width: 92px;
+  flex: 0 1 auto;
+  border-right: 1px solid var(--knf-edge);
+  border-radius: 0;
+}
+.knf .module-title .node-title {
+  flex: 0 1 auto;
+  color: var(--knf-label);
+  font-size: 11.5px;
+  padding-inline: 1px;
+  gap: 1px;
+  min-width: 18px;
+  justify-content: flex-start;
+}
+.knf .module-title .kf-btn.zoom {
+  font-size: 14px;
+  width: 19px;
+  padding: 0;
+  font-weight: 520;
+}
+.knf .module-title .kf-select {
+  --knf-select-width: 76px;
+  --knf-button: 18px;
+}
+.knf .module-title .pin .kf-icon {
+  height: 13px;
+  width: 13px;
+  transform: rotate(27deg);
+}
+.knf .kf-head .drawing {
+  color: var(--knf-gold);
+}
+.knf .module-title .feed {
+  font-size: 10.7px;
+  min-width: 0;
+  max-width: 104px;
+  height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  padding: 0 5px;
+}
+.knf .module-title .kf-number {
+  --knf-number-width: 54px;
+}
+.knf .module.bypassed :is(.module-content, .rotaries) {
+  opacity: 0.43;
+}
+.module-content {
+  padding: 5px 11px 2px;
+  gap: 12px;
+  flex: 1 1 auto;
+  align-items: stretch;
+  position: relative;
+  justify-content: center;
+}
+.module .display,
+.motion-panel .display {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+}
+.display .kf-group.shapes {
+  margin-top: -2px;
+}
+.display .kf-group.shapes .segment {
+  width: 22px;
+  height: 15px;
+}
+.display .kf-group.shapes .kf-icon {
+  width: 16px;
+  height: 11px;
+}
+.parameters,
+.mini-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: stretch;
+  justify-content: center;
+  flex: none;
+  --field-column: 94px;
+  width: var(--field-column);
+}
+.parameters .kf-number,
+.mini-fields .kf-number,
+.extras .kf-number {
+  --knf-number-width: 47px;
+  --knf-button: 18px;
+}
+.knf .parameters .kf-select {
+  --knf-select-width: 92px;
+}
+.pair {
+  gap: 3px;
+  flex: none;
+}
+.pair .kf-row {
+  gap: 0;
+}
+.pair-name {
+  color: var(--knf-muted);
+  font-size: 10.6px;
+  font-weight: 610;
+}
+.knf .parameters .kf-btn.segment {
+  min-width: 0;
+  padding: 0 3px;
+}
+.parameters .kf-group {
+  width: 100%;
+}
+.adsr {
+  gap: 1px;
+  justify-content: center;
+  --knf-fader-width: 23px;
+  align-self: center;
+}
+.knf .adsr .kf-fader,
+.knf .env-slides .kf-fader {
+  gap: 4px;
+}
+.rotaries {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: center;
+  position: relative;
+  min-height: 70px;
+  align-items: center;
+  padding: 4px 3px 10px;
+  z-index: 2;
+}
+.rotaries > .setting {
+  flex: 0 1 var(--knf-width);
+  min-width: 0;
+}
+.rotaries .kf-knob {
+  width: min(var(--knf-width), 100%);
+}
+.knf .rotaries .kf-caption {
+  line-height: 16px;
+  font-size: 11px;
+  letter-spacing: -0.08px;
+}
+.setting {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  position: relative;
+}
+.setting:has(.kf-edit[data-active]) {
+  z-index: 5;
+}
+.knf .kf-btn.mod-mark {
+  position: absolute;
+  top: calc(100% - 1px);
+  height: 11px;
+  min-width: 27px;
+  padding: 0 2px;
+  gap: 2px;
+  z-index: 2;
+}
+.mod-mark .stripe {
+  width: 10px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.mod-mark .stripe.is-off {
+  opacity: 0.4;
+}
+.mod-mark .stripe:nth-child(n + 4) {
+  display: none;
+}
+.mod-mark .mark-add {
+  opacity: 0;
+  color: var(--knf-label);
+  font-size: 13px;
+  line-height: 11px;
+}
+.knf .mod-mark:hover,
+.knf .mod-mark[data-keyboard] {
+  background: var(--knf-grid);
+}
+.setting:hover .mark-add,
+.setting:focus-within .mark-add {
+  opacity: 0.8;
+}
+.setting:has(.kf-number, .kf-fader, .kf-group, .kf-select) > .mod-mark {
+  right: -3px;
+  top: auto;
+  bottom: -4px;
+  min-width: 14px;
+  height: 7px;
+}
+.setting:has(.kf-number, .kf-fader, .kf-group, .kf-select) > .mod-mark .mark-add {
+  display: none;
+}
+.knf .setting.drop .kf-dial::after {
+  background: var(--knf-focus);
+}
+.knf.assigning .setting[data-target] .kf-caption {
+  color: var(--knf-pointer);
+}
+.knf.assigning .setting[data-target] {
+  background: var(--knf-grid);
+  border-radius: 3px;
+}
+.knf.assigning .setting.drop {
+  background: var(--knf-hit);
+}
+.kf-dial .travel {
+  position: absolute;
+  inset: -3px;
+  pointer-events: none;
+}
+.kf-dial .travel:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 1px var(--knf-scrim);
+}
+.knf .setting .restore,
+.knf .setting .exception-tag {
+  position: absolute;
+  z-index: 3;
+  right: -2px;
+  top: -3px;
+  min-width: 13px;
+  height: 14px;
+  padding: 0 1px;
+  color: var(--knf-gold);
+  font-size: 10px;
+  border-radius: 3px;
+}
+.knf .setting .restore:hover,
+.knf .setting .exception-tag:hover {
+  background: var(--knf-canvas);
+}
+.knf
+  .setting:has(.kf-number, .kf-flag, .kf-fader, .kf-group, .kf-select)
+  :is(.restore, .exception-tag) {
+  top: -5px;
+  right: -6px;
+  font-size: 9px;
+  background: var(--knf-row);
+}
+.knf .setting .restore .kf-icon {
+  width: 12px;
+  height: 12px;
+}
+.knf .setting.exception :is(.kf-number, .kf-caption) {
+  color: var(--knf-gold);
+}
+.knf .setting:has(> .kf-flag) :is(.restore, .exception-tag) {
+  position: relative;
+  inset: auto;
+  background: none;
+  flex: none;
+  margin-left: 1px;
+}
+.module.large .module-content {
+  padding: 10px 20px 2px;
+  gap: 17px;
+}
+.module.large .rotaries {
+  padding-bottom: 15px;
+  min-height: 82px;
+}
+.module.large .parameters {
+  width: 125px;
+  gap: 5px;
+}
+.knf .module.large .parameters .kf-select {
+  --knf-select-width: 125px;
+}
+.module.large .parameters .kf-number {
+  --knf-number-width: 62px;
+}
+.module.large .adsr {
+  --knf-fader-width: 29px;
+}
+.module.large .kf-caption {
+  font-size: 11px;
+}
+.knf .module.large .kf-head {
+  height: 27px;
+  gap: 4px;
+}
+@container (width < 401px) {
+  .module-content {
+    gap: 7px !important;
+    padding-inline: 9px !important;
+  }
+  .module.large .parameters {
+    width: 96px;
+  }
+  .module.large .adsr {
+    --knf-fader-width: 22px;
+  }
+  .module.large .parameters .kf-number {
+    --knf-number-width: 48px;
+  }
+  .knf .module.large .parameters .kf-select {
+    --knf-select-width: 94px;
+  }
+  .parameters .kf-group.shapes .segment {
+    width: 16px;
+  }
+  .parameters .kf-group.shapes .kf-icon {
+    width: 13px;
+  }
+  .rotaries > .setting {
+    flex-shrink: 1;
+  }
+}
+@container (width < 322px) {
+  .parent {
+    display: none !important;
+  }
+}
+@container (width >= 322px) and (width < 401px) {
+  .knf .module-title .parent {
+    max-width: 60px;
+    padding-inline: 4px;
+  }
+}
+@container (width < 295px) {
+  .module-title .kf-btn.icon {
+    width: 15px;
+  }
+  .module-title .feed {
+    max-width: 69px;
+  }
+  .module-title .node-title {
+    font-size: 11px;
+  }
+}
+/* All curves are vectors. Vertical ranges and gesture handles stay
+   independent of pixel ratio. No stretched bitmap backgrounds. */
+.plot {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  width: 100%;
+  min-height: 22px;
+  touch-action: none;
+  --grid-x: 12.5%;
+  --grid-y: 25%;
+  background:
+    linear-gradient(to right, var(--knf-minor-grid) 1px, transparent 1px) 0 0 / var(--grid-x) 100%,
+    linear-gradient(to bottom, var(--knf-minor-grid) 1px, transparent 1px) 0 0/100% var(--grid-y);
+}
+.plot.draggable {
+  cursor: crosshair;
+}
+.plot[data-active] {
+  cursor: grabbing;
+}
+.plot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.plot :is(path, line) {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.45;
+  stroke: var(--knf-curve);
+}
+.plot .main-line {
+  stroke: var(--ink);
+}
+.plot .shade {
+  fill: var(--ink);
+  stroke: none;
+  opacity: 0.078;
+}
+.plot .base-line {
+  stroke-dasharray: 3.5 3.5;
+  stroke-width: 1.15;
+  stroke: color-mix(in srgb, var(--knf-label) 56%, transparent);
+}
+.plot .motion-line {
+  stroke: var(--knf-blue);
+  opacity: 0.8;
+}
+.plot .delay-line {
+  stroke-width: 3px;
+}
+.plot .dim {
+  opacity: 0.62;
+}
+.plot .gate-line {
+  stroke: color-mix(in srgb, var(--knf-subtle) 33%, transparent);
+  stroke-width: 1.1;
+}
+.plot.bipolar:before,
+.plot.waveform:before,
+.plot.echo:before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  background: var(--knf-grid);
+  height: 1px;
+}
+.plot .node {
+  position: absolute;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--knf-bar) 80%, transparent);
+  background: var(--ink);
+  pointer-events: none;
+}
+.plot:hover .node {
+  box-shadow: 0 0 0 3px var(--knf-grid);
+  background-color: var(--knf-focus);
+}
+.plot .node.delay {
+  border-radius: 1px;
+}
+.plot .legend {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  font-weight: 620;
+  line-height: 1.24;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-muted);
+  text-shadow: 0 1px 2px var(--knf-canvas);
+}
+.plot .column {
+  fill: var(--knf-subtle);
+  opacity: 0.92;
+}
+.plot .column.upper {
+  fill: var(--knf-signal);
+}
+.plot .column.silenced {
+  opacity: 0.23;
+}
+.plot .split-line {
+  stroke: var(--knf-lit);
+  stroke-width: 1.4;
+}
+.plot .bar-end {
+  stroke: var(--knf-focus);
+  stroke-width: 1.5;
+  stroke-linecap: butt;
+}
+.plot .locator {
+  position: absolute;
+  height: 100%;
+  width: 1px;
+  background: color-mix(in srgb, var(--knf-pointer) 43%, transparent);
+  pointer-events: none;
+}
+.plot .locator:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 3px;
+  height: 3px;
+  background: var(--knf-pointer);
+}
+.knf .motion-panel .plot .main-line {
+  stroke-width: 1.7;
+}
+.knf .kf-row.module-content,
+.knf .kf-row.mod-mid {
+  align-items: stretch;
+}
+.knf .plot.filter .legend {
+  bottom: 2px;
+  background: color-mix(in srgb, var(--knf-panel), transparent 24%);
+  border-radius: 1px;
+}
+.knf .kf-row.module-content:has(.plot.filter, .plot.bipolar) {
+  padding: 7px 13px 2px;
+}
+.knf .module.large .kf-row.module-content {
+  padding: 11px 18px 3px;
+}
+.knf .module.large .adsr .kf-rail {
+  height: 77px;
+}
+.knf .module.large .parameters {
+  max-height: 125px;
+}
+.knf .module.amp .module-content {
+  gap: 12px;
+}
+.knf .module.large .adsr {
+  align-self: center;
+}
+.knf .module .kf-head {
+  box-shadow: var(--knf-module-shadow);
+}
+
+.knf .kf-btn.icon.monitor {
+  color: var(--knf-muted);
+  width: 17px;
+  touch-action: none;
+}
+.knf .kf-btn.clear-tap span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.knf .kf-btn.solo {
+  min-width: 18px;
+  height: 18px;
+}
+.knf .kf-btn.solo[aria-pressed='true'] {
+  color: var(--knf-gold);
+}
+.knf .kf-btn.icon.monitor[aria-pressed='true'],
+.knf .kf-btn.clear-tap {
+  color: var(--knf-gold);
+}
+.knf .kf-btn.clear-tap {
+  max-width: 100%;
+  font-size: 11px;
+  gap: 7px;
+}
+.knf .monitor .kf-icon {
+  height: 13px;
+  width: 13px;
+}
+.parameters .split-row {
+  gap: 4px;
+}
+.split-row > .pair {
+  flex: 1;
+}
+.knf .split-row .pair-name {
+  font-size: 10px;
+}
+.knf .split-row .kf-number {
+  --knf-number-width: 34px;
+}
+.knf .module.large .split-row .kf-number {
+  --knf-number-width: 62px;
+}
+.knf .fine-controls {
+  justify-content: center;
+  gap: 13px;
+  margin-top: 2px;
+}
+.knf .fine-controls .kf-number {
+  --knf-number-width: 49px;
+  --knf-button: 18px;
+}
+.knf .part-fader > .setting:first-child :is(.restore, .exception-tag),
+.knf .link-output > .setting:has(.kf-knob) :is(.restore, .exception-tag) {
+  display: none;
+}
+@container (width < 390px) {
+  .knf .module.large .split-row .kf-number {
+    --knf-number-width: 35px;
+  }
+  .knf .fine-controls {
+    gap: 4px;
+  }
+  .knf .fine-controls .kf-number {
+    --knf-number-width: 40px;
+  }
+}
+@container (width < 257px) {
+  .knf .module-title .kf-btn.icon.monitor {
+    display: none;
+  }
+  .knf .module-title {
+    padding-inline: 4px;
+    gap: 2px;
+  }
+}
+.knf .kf-row.fields {
+  align-items: stretch;
+  gap: 14px;
+}
+.fields .display:first-child {
+  flex: 1.2;
+}
+.field-time {
+  color: var(--knf-signal);
+  background-color: var(--knf-well);
+}
+.field-time .frame-handle {
+  position: absolute;
+  width: 1px;
+  background: color-mix(in srgb, var(--knf-ink) 45%, transparent);
+  height: 100%;
+  pointer-events: none;
+}
+.field-time .frame-handle.chosen {
+  background: var(--knf-focus);
+}
+.field-time .frame-handle.chosen:before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 0;
+  border: 4px solid var(--knf-focus);
+  border-color: var(--knf-pointer) transparent transparent;
+}
+.field-time .locator {
+  background: var(--knf-gold);
+}
+.knf .field-spectrum .column {
+  fill: var(--knf-signal);
+}
+.field-foot {
+  height: 20px;
+  width: 100%;
+  font-size: 10.5px;
+  color: var(--knf-muted);
+  justify-content: space-between;
+  gap: 6px;
+}
+.field-foot .kf-number {
+  --knf-number-width: 36px;
+  --knf-button: 17px;
+}
+.field-foot .frame-time {
+  min-width: 47px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.field-foot .kf-icon {
+  width: 12px;
+  height: 12px;
+}
+@container (width < 377px) {
+  .field-foot .frame-index {
+    display: none;
+  }
+  .knf .field-foot {
+    gap: 2px;
+  }
+  .field-foot .frame-time {
+    min-width: 43px;
+  }
+  .knf .kf-row.fields {
+    gap: 7px;
+  }
+}
+
+.knf .take .recording {
+  cursor: ew-resize;
+  min-height: 26px;
+}
+.recording .take-wave {
+  stroke: none;
+  fill: var(--ink);
+  fill-opacity: 0.72;
+}
+.recording .take-mask {
+  stroke: none;
+  fill: var(--knf-well);
+  fill-opacity: 0.73;
+}
+.recording .legend {
+  padding: 1px 3px;
+  background: color-mix(in srgb, var(--knf-case) 60%, transparent);
+}
+.recording.drop-file {
+  background: var(--knf-grid);
+}
+.take-picker {
+  align-self: stretch;
+  gap: 2px;
+  min-width: 0;
+}
+.knf .kf-btn.recording-select {
+  flex: 1 1 60px;
+  min-width: 0;
+  justify-content: space-between;
+  height: 18px;
+  padding: 0 4px;
+}
+.recording-select span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.7px;
+}
+.knf .recording-select.own {
+  color: var(--knf-gold);
+}
+.knf .take-picker .icon {
+  width: 16px;
+  height: 18px;
+}
+.take .plot .locator {
+  background: var(--knf-pointer);
+}
+
+.plot .other-filter {
+  stroke: var(--knf-green);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 2;
+}
+.pair-name.pre-gain {
+  position: relative;
+}
+.pre-gain .saturation {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  height: 2px;
+  background: var(--knf-gold);
+  width: 0;
+  transition: width 55ms linear;
+}
+.module.large:is(.filter, .ladder) .parameters {
+  height: 88px;
+  align-self: center;
+  justify-content: flex-start;
+}
+.module.large:is(.filter, .ladder) .parameters .kf-group .segment {
+  flex: 1;
+}
+.plot .group-level {
+  stroke: var(--knf-green);
+}

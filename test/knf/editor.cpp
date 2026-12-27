@@ -1,0 +1,427 @@
+#include "check.hpp"
+#include "host/editor/connection.hpp"
+#include "host/native/library.hpp"
+
+using namespace knf::host;
+extern bool in_audio_callback;
+
+namespace {
+struct gestures : gesture_sink {
+  unsigned count{};
+  bool active{};
+  double last{};
+
+  void begin(unsigned id) noexcept override {
+    CHECK(id == 101 && !active);
+    active = true;
+  }
+
+  void value(unsigned id, double x) noexcept override {
+    CHECK(id == 101 && active);
+    last = x;
+    ++count;
+  }
+
+  void end(unsigned id) noexcept override {
+    CHECK(id == 101 && active);
+    active = false;
+  }
+};
+
+std::string preset_file(std::string_view key) {
+  for (const auto& sound : library()) {
+    if (key == sound.key) {
+      return std::string(sound.file);
+    }
+  }
+  return {};
+}
+
+std::string panel(const sound& patch, double value) {
+  const auto* p = patch.find(101);
+  CHECK(p && p->node);
+  return R"({"type":"panel","changes":[{"local":0,"target":)" + std::to_string(p->node) +
+         R"(,"index":)" + std::to_string(p->port) + R"(,"value":)" + std::to_string(value) +
+         "}]}";
+}
+
+void live_material() {
+  using namespace knf;
+  session project(device::voice);
+  auto window = std::make_unique<editor::connection>(project);
+  CHECK(project.load(preset_file("undertow")));
+  CHECK(project.activate(48000));
+  window->receive("ready");
+  window->display(48000);
+  auto& perf = project.begin_block();
+  auto& player = perf.player();
+  const auto* sound = player.current();
+  const auto& settings = sound->settings();
+  const auto& source = settings.parts[0].sources[0].module;
+  const auto& note = sound->preview().grid.notes.front();
+  const auto& roll = settings.modulators.front();
+  player.note_on({125, 40, 105});
+
+  const auto panel =
+      R"({"type":"panel","changes":[{"target":)" + std::to_string(source.id) +
+      R"(,"kind":"bank","drawing":{"offsets":[0,0],"group":[0,1],"points":[{"at":0,"levels":[0.5,0.7],"phases":[0,0]}]}},{"target":)" +
+      std::to_string(note.settings.id) + R"(,"holds":[)" + std::to_string(roll.id) +
+      R"(,-0.75]}]})";
+  CHECK(window->receive(panel) == editor::result::sent);
+  gestures host;
+  window->consume(perf, host);
+  CHECK(player.current() == sound && player.inspect().count == 1);
+  CHECK(std::get<partial_bank>(source.drawing).points.front().levels[1] == .7);
+  CHECK(
+      note.holds.size() == 1 && note.holds[0].target == roll.id && note.holds[0].value == -.75
+  );
+  CHECK(!host.count);
+  CHECK(
+      window->receive(
+          R"({"type":"panel","changes":[{"target":1,"kind":"bank","drawing":{}}]})"
+      ) == editor::result::invalid
+  );
+  const auto phrase = R"({"type":"phrase","data":{"steps":8,"events":[
+    {"kind":"event","name":"Strike","id":"n9876","pad":"","step":4,
+     "key":69,"v":108,"hold":1,"offset":0,"alt":false,"holds":{}}
+  ]}})";
+  CHECK(window->receive(phrase) == editor::result::sent);
+  CHECK(
+      window->receive(R"({"type":"phrase","data":{"steps":1,"events":[]}})") ==
+      editor::result::invalid
+  );
+  CHECK(
+      window->receive(R"({"type":"panel","changes":[{"target":9876,"index":0,"value":83}]})") ==
+      editor::result::sent
+  );
+  window->consume(perf, host);
+  CHECK(player.current() == sound && player.inspect().count == 1);
+  CHECK(sound->preview().grid.steps == 8 && sound->preview().grid.notes.size() == 1);
+  CHECK(sound->find_step(9876) && sound->find(9876)->base.v == 83);
+  project.deactivate();
+}
+
+void session_edits() {
+  using editor::result;
+  session project(device::voice);
+  auto window = std::make_unique<editor::connection>(project);
+  const auto file = preset_file("undertow");
+  CHECK(project.load(file));
+  CHECK(project.activate(48000, window->observer()));
+  CHECK(window->receive("ready") == result::ready);
+  CHECK(window->display(48000).find("Undertow") != std::string::npos);
+
+  gestures recorded;
+  auto& output = project.begin_block();
+  output.play(output.keys.midi(0x90, 32, 104));
+  CHECK(
+      window->receive(R"({"type":"on","handle":1500000001,"key":32,"v":120})") == result::sent
+  );
+  auto edit = [&](double x) { return window->receive(panel(project.current(), x)); };
+  CHECK(edit(15) == result::sent && edit(42.5) == result::sent);
+  window->consume(output, recorded);
+  CHECK(recorded.active && recorded.count == 2 && recorded.last == 42.5);
+  CHECK(output.player().inspect().count == 2);
+
+  std::array<float, 127> l, r;
+  for (unsigned i = 0; i < 10; ++i) {
+    output.player().render(l, r);
+    window->capture(output.player(), 48000, l, r);
+  }
+  CHECK(window->display(48000).find("\"status\"") != std::string::npos);
+  CHECK(window->receive("finish") == result::sent);
+  CHECK(window->receive(R"({"type":"remember","file":)" + file + "}") == result::changed);
+  CHECK(window->receive(R"({"type":"remember","file":{}})") == result::invalid);
+  window->consume(output, recorded);
+  CHECK(!recorded.active && recorded.count == 2);
+  auto restored = sound::open(device::voice, project.current().save());
+  CHECK(restored && restored->find(101)->current().value == 42.5);
+
+  // closing the editor lifts its own press. the track still owns its note.
+  window->close();
+  window->consume(output, recorded);
+  for (unsigned i = 0; i < 200; ++i) {
+    output.player().render(l, r);
+  }
+  const auto* track = output.player().inspect().current;
+  CHECK(track && track->playing.gate == knf::player::indefinite);
+  CHECK(output.keys.release({}).size() == 1);
+  CHECK(window->display(48000).empty());
+  CHECK(edit(70) == result::ignored);
+
+  // a stale control must not land on the next preset, even if the slot matches.
+  CHECK(window->receive("ready") == result::ready);
+  window->display(48000);
+  CHECK(edit(1) == result::sent);
+  CHECK(project.load(preset_file("bass")));
+  CHECK(edit(2) == result::ignored);
+  auto before = project.current().find(101)->current().value;
+  window->consume(project.begin_block(), recorded);
+  CHECK(project.current().find(101)->current().value == before && recorded.count == 2);
+  CHECK(window->display(48000).find("Low wire") != std::string::npos);
+
+  // saturating the UI queue must still end the gesture.
+  bool full = false;
+  for (unsigned i = 0; i < 4096 && !full; ++i) {
+    full = edit(i % 100) == result::invalid;
+  }
+  CHECK(full);
+  window->consume(project.begin_block(), recorded);
+  CHECK(!recorded.active && recorded.count > 2);
+  project.deactivate();
+}
+
+void audition() {
+  using editor::result;
+  session project(device::voice);
+  editor::connection window(project);
+  gestures sink;
+  CHECK(project.load(preset_file("bass")));
+  CHECK(project.activate(48000));
+  CHECK(window.receive("ready") == result::ready);
+  window.display(48000);
+
+  auto& live = project.begin_block();
+  auto& player = live.player();
+  const auto before = project.current().save();
+  const auto original = player.current();
+  player.note_on({12, 51, 91});
+  const auto play = [&](std::string_view key) {
+    const auto packet = R"({"type":"audition","file":)" + preset_file(key) + "}";
+    return window.receive(packet);
+  };
+  const auto consume = [&] {
+    in_audio_callback = true;
+    window.consume(project.begin_block(), sink);
+    in_audio_callback = false;
+  };
+
+  CHECK(play("kit") == result::invalid);
+  CHECK(play("undertow") == result::invalid);
+  CHECK(play("glass") == result::sent);
+  CHECK(player.current() == original);
+  consume();
+  CHECK(player.current() != original && player.inspect().count == 1);
+  CHECK(project.current().save() == before);
+  CHECK(live.set(101, 27.25));
+  const auto automated = project.current().save();
+
+  CHECK(play("relay") == result::sent);
+  consume();
+  const auto macro = project.current().find(101)->node;
+  CHECK(player.current()->find(macro)->base.value == 27.25);
+  CHECK(window.receive(R"({"type":"audition"})") == result::sent);
+  consume();
+  CHECK(player.current() == original);
+  CHECK(player.current()->find(macro)->base.value == 27.25);
+  CHECK(player.inspect().count == 1 && project.current().save() == automated);
+
+  CHECK(play("glass") == result::sent);
+  consume();
+  window.close();
+  consume();
+  CHECK(player.current() == original && player.inspect().count == 1);
+  CHECK(!sink.count && project.current().save() == automated);
+
+  // a whole sound owns its macro meanings. hearing it must not redirect
+  // host automation, even when two unrelated controls use the same ID.
+  CHECK(window.receive("ready") == result::ready);
+  window.display(48000);
+  const auto listen = [&](std::string_view key) {
+    const auto packet = R"({"type":"audition","whole":true,"file":)" + preset_file(key) + "}";
+    return window.receive(packet);
+  };
+  CHECK(listen("kit") == result::invalid);
+  CHECK(listen("undertow") == result::sent);
+  consume();
+  CHECK(player.current()->settings().output.base.level == 0);
+  CHECK(live.set(101, 11) && live.set(1, -9.5));
+  CHECK(listen("glass") == result::sent);
+  consume();
+  const auto bloom = player.current()->find(macro)->base.value;
+  CHECK(bloom != 11 && live.set(101, 71));
+  CHECK(player.current()->find(macro)->base.value == bloom);
+  CHECK(player.current()->settings().output.base.level != -9.5);
+  CHECK(window.receive(R"({"type":"audition"})") == result::sent);
+  consume();
+  CHECK(player.current() == original && player.inspect().count == 1);
+  CHECK(player.current()->find(macro)->base.value == 71);
+  CHECK(player.current()->settings().output.base.level == -9.5);
+  const auto kept = sound::open(device::voice, project.current().save());
+  CHECK(kept && kept->find(101)->node == macro && kept->find(101)->current().value == 71);
+  window.close();
+
+  // the queued audition cannot replace a more recent edit of the same patch.
+  CHECK(window.receive("ready") == result::ready);
+  window.display(48000);
+  CHECK(play("glass") == result::sent);
+  const auto next = preset_file("relay");
+  CHECK(project.revise(next));
+  consume();
+  CHECK(project.current().save() == next);
+  CHECK(!player.current()->settings().parts.front().sources.empty());
+  CHECK(player.current()->settings().parts.back().rule);
+  project.deactivate();
+}
+
+void hidden_editor() {
+  using editor::result;
+  session project(device::voice);
+  auto window = std::make_unique<editor::connection>(project);
+  CHECK(project.load(preset_file("bass")));
+  CHECK(project.activate(48000, window->observer()));
+  CHECK(window->receive("ready") == result::ready);
+  window->display(48000);
+
+  gestures host;
+  auto& output = project.begin_block();
+  auto& player = output.player();
+  auto consume = [&] {
+    in_audio_callback = true;
+    window->consume(project.begin_block(), host);
+    in_audio_callback = false;
+  };
+  const auto original = player.current();
+  const auto trial = R"({"type":"audition","file":)" + preset_file("glass") + "}";
+  const auto note = R"({"type":"on","handle":1500000001,"key":50,"v":90})";
+  const auto loop = R"({"type":"loop","play":true})";
+  output.play(output.keys.midi(0x90, 41, 100));
+  CHECK(window->receive(panel(project.current(), 33)) == result::sent);
+  CHECK(window->receive(trial) == result::sent);
+  CHECK(window->receive(note) == result::sent);
+  CHECK(window->receive(loop) == result::sent);
+  consume();
+  CHECK(player.current() != original && host.active && player.inspect().running);
+
+  window->show(false);
+  CHECK(window->receive(note) == result::ignored);
+  CHECK(window->receive(trial) == result::ignored);
+  CHECK(window->receive(loop) == result::ignored);
+  consume();
+  CHECK(player.current() == original && !host.active && !player.inspect().running);
+  CHECK(output.keys.release({}).size() == 1);
+
+  // a delayed edit still belongs to this document. a delayed note is stale.
+  CHECK(window->receive(panel(project.current(), 44)) == result::sent);
+  consume();
+  CHECK(!host.active && host.last == 44);
+  CHECK(window->display(48000).find("clearPreview") == std::string::npos);
+  window->show(true);
+  CHECK(window->receive(note) == result::ignored);
+  const auto resumed = window->display(48000);
+  CHECK(resumed.find("clearPreview") != std::string::npos);
+  CHECK(resumed.find("\"file\"") == std::string::npos);
+  CHECK(window->display(48000).find("clearPreview") == std::string::npos);
+  const auto before = project.current().save();
+
+  CHECK(window->receive(trial) == result::sent);
+  CHECK(window->receive(loop) == result::sent);
+  consume();
+  CHECK(player.current() != original && player.inspect().running);
+  CHECK(window->receive("ready") == result::ready);
+  CHECK(window->display(48000).find("\"file\"") != std::string::npos);
+  consume();
+  CHECK(player.current() == original && !player.inspect().running);
+  CHECK(project.current().save() == before);
+
+  // a crashed page may never finish reloading. release it immediately.
+  CHECK(window->receive(loop) == result::sent);
+  consume();
+  CHECK(player.inspect().running);
+  CHECK(window->receive("detached") == result::sent);
+  CHECK(window->receive(note) == result::ignored);
+  CHECK(window->receive("poll") == result::ignored);
+  consume();
+  CHECK(!player.inspect().running && project.current().save() == before);
+  CHECK(window->receive("ready") == result::ready);
+  CHECK(window->display(48000).find("\"file\"") != std::string::npos);
+  project.deactivate();
+}
+
+void expression_ownership() {
+  using editor::result;
+  session project(device::voice);
+  auto window = std::make_unique<editor::connection>(project);
+  CHECK(project.load(preset_file("init")));
+  CHECK(project.activate(48000, window->observer()));
+  CHECK(window->receive("ready") == result::ready);
+  window->display(48000);
+
+  gestures host;
+  auto& output = project.begin_block();
+  auto midi = [&](int status, int a, int b) { output.play(output.keys.midi(status, a, b)); };
+  auto check = [&](double pitch, double pressure) {
+    std::array<float, 64> left, right;
+    in_audio_callback = true;
+    window->consume(output, host);
+    output.player().render(left, right);
+    const auto status = output.player().inspect();
+    in_audio_callback = false;
+    CHECK(status.current && status.count == 1 && status.pitch == pitch);
+    const auto index = knf::ids::pressure - knf::ids::inputs[0];
+    CHECK(status.current->controls.values[index] == pressure);
+  };
+  midi(0x90, 57, 100);
+  midi(0xb0, 64, 127);
+  midi(0x80, 57, 0);
+  midi(0xe0, 0, 96);
+  midi(0xd0, 85, 0);
+  check(58, 85 / 127.);
+  const auto variation = [&] {
+    const auto slot = knf::ids::random - knf::ids::inputs[0];
+    return output.player().inspect().current->controls.values[slot];
+  };
+  const double first = variation();
+
+  CHECK(window->receive(R"({"type":"pressure","value":0.25})") == result::sent);
+  CHECK(window->receive(R"({"type":"bend","value":-3})") == result::sent);
+  check(54, .25);
+  window->close();
+  check(58, 85 / 127.);
+  midi(0xb0, 64, 0);
+  CHECK(output.player().inspect().current->playing.gate != knf::player::indefinite);
+  midi(0x90, 57, 100);
+  CHECK(variation() != first);
+  project.deactivate();
+}
+
+void switch_instrument() {
+  const auto voice = preset_file("undertow");
+  const auto drum = preset_file("hold");
+  session project;
+  editor::connection link(project);
+  CHECK(project.load(voice));
+  CHECK(project.activate(48000));
+  CHECK(link.receive("ready") == editor::result::ready);
+  CHECK(link.display(48000).find(R"("switchable":true)") != std::string::npos);
+
+  // changing instrument is a fresh start. a gesture cannot switch a voice into a kit.
+  const auto first = project.begin_block().identity();
+  CHECK(!project.revise(drum));
+  CHECK(!project.remember(drum));
+  CHECK(
+      link.receive(R"({"type":"program","restart":true,"file":)" + drum + "}") ==
+      editor::result::loaded
+  );
+  CHECK(project.begin_block().identity().preset != first.preset);
+  CHECK(project.revise(drum));
+  CHECK(!project.revise(voice));
+  CHECK(project.load(voice));
+  CHECK(project.begin_block().identity().preset == first.preset + 2);
+  project.deactivate();
+
+  session fixed(device::voice);
+  CHECK(fixed.load(voice));
+  CHECK(!fixed.switchable());
+  CHECK(!fixed.load(drum));
+}
+} // namespace
+
+int main() {
+  audition();
+  hidden_editor();
+  switch_instrument();
+  expression_ownership();
+  session_edits();
+  live_material();
+}

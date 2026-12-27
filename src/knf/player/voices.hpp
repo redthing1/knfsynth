@@ -1,0 +1,109 @@
+#pragma once
+
+#include "knf/dsp/signal.hpp"
+#include "knf/player/modulation.hpp"
+#include "knf/player/timeline.hpp"
+
+#include <bitset>
+
+namespace knf::player {
+
+struct key_state {
+  note trigger;
+  frame gate{indefinite};
+  bool automatic{};
+  node_id rule{};
+  int shift{};
+};
+
+struct voice_fade {
+  frame start{indefinite};
+  double duration{}, initial{1};
+
+  void begin(frame now, double rate, double ms = 8) noexcept;
+
+  double level(frame now) const noexcept {
+    return start == indefinite ? 1 : initial * signal::unit(1 - (now - start) / duration);
+  }
+
+  bool ended(frame now) const noexcept {
+    return start != indefinite && now - start >= duration;
+  }
+};
+
+struct voice {
+  unsigned slot{};
+  key_state playing;
+  node_id choke{};
+  stroke scope{};
+  frame start{};
+  voice_fade fade;
+  frame glide_at{};
+  double glide_from{}, phase{};
+
+  modulation_frame controls;
+  std::bitset<limits::modulators> captured;
+  std::array<double, limits::modulators> locks{}, cycles{};
+  std::bitset<limits::parts> active;
+  const step* event{};
+
+  double pitch(const control_values& output, double time, double rate) const noexcept;
+  void retarget(key_state, double from, frame time) noexcept;
+};
+
+struct strike {
+  key_state key;
+  const step* event;
+  node_id choke;
+  double phase;
+};
+
+// keep a fixed set of voice indices. stealing or releasing one voice never
+// moves the oscillator, filter or sample history of its neighbours.
+class voices {
+  std::array<voice, limits::voices> pool{};
+  std::array<unsigned, limits::voices> order{};
+  unsigned count{};
+
+  // a held key can outlive every voice it has started.
+  std::array<key_state, limits::held_keys> held{};
+  unsigned keys{};
+  voice* lead{};
+  unsigned serial{};
+
+  void remember(const key_state&, frame) noexcept;
+  voice* acquire(unsigned capacity, frame now, bool generated) noexcept;
+
+public:
+  voices() noexcept;
+
+  unsigned size() const noexcept {
+    return count;
+  }
+
+  voice& operator[](unsigned i) noexcept {
+    return pool[order[i]];
+  }
+
+  std::span<const key_state> inputs() const noexcept {
+    return {held.data(), keys};
+  }
+
+  voice* start(const strike&, const control_values&, frame now, double rate) noexcept;
+  voice* press(
+      const strike&, const control_values&, frame now, double rate, bool audible = true
+  ) noexcept;
+  void release_rule(node_id, frame now) noexcept;
+  bool release(node_id, frame now, bool automatic = false) noexcept;
+  void expire(const control_values&, frame now, double rate) noexcept;
+  void release_lead(frame now) noexcept;
+  unsigned available(unsigned frames, frame now) const noexcept;
+  void retire(unsigned position) noexcept;
+  void reset() noexcept;
+
+  void reset_random() noexcept {
+    serial = 0;
+  }
+};
+
+} // namespace knf::player

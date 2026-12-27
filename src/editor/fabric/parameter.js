@@ -1,0 +1,149 @@
+// Value, units and gesture boundaries, independent of the renderer.
+;(function (api) {
+  'use strict'
+  const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
+  const round = (x) => Number(x.toPrecision(13))
+
+  class Parameter {
+    #listeners = new Set()
+    #current
+    #start
+    #formatter
+    #parser
+
+    constructor({
+      name,
+      min = 0,
+      max = 1,
+      step = 0,
+      initial = min,
+      home = initial,
+      log = false,
+      unit = '',
+      digits,
+      options,
+      format,
+      parse,
+      change,
+      settle
+    }) {
+      if (options) {
+        this.options = options.map((o) => (typeof o === 'string' ? { name: o } : o))
+        min = 0
+        max = options.length - 1
+        step = 1
+      }
+      if (
+        !name ||
+        !(max > min) ||
+        step < 0 ||
+        (log && min <= 0) ||
+        ![min, max, step, initial, home].every(Number.isFinite)
+      ) {
+        throw new RangeError('Invalid control range for ' + name)
+      }
+      const precision = digits ?? (step && Number.isInteger(step) ? 0 : 2)
+      if (!Number.isInteger(precision) || precision < 0 || precision > 100)
+        throw new RangeError('Invalid display precision for ' + name)
+      Object.assign(this, { name, min, max, step, log, unit, digits: precision, change, settle })
+      this.initial = this.clamp(initial)
+      this.home = this.clamp(home)
+      this.#current = this.initial
+      this.#formatter = format
+      this.#parser = parse
+    }
+
+    clamp(v) {
+      if (!Number.isFinite(v)) throw new RangeError(this.name + ' expects a finite value')
+      if (v >= this.max) return this.max
+      const { min, step } = this
+      const snap = step ? min + step * Math.round((v - min) / step) : v
+      return clip(round(snap), min, this.max)
+    }
+
+    fraction(v = this.value) {
+      const { min, max } = this
+      const n = clip(v, min, max)
+      return this.log ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
+    }
+
+    at(fraction) {
+      const t = clip(fraction, 0, 1)
+      const { min, max } = this
+      return this.clamp(this.log ? min * (max / min) ** t : min + (max - min) * t)
+    }
+
+    format(v = this.value) {
+      if (this.#formatter) return this.#formatter(v)
+      if (this.options) return this.options[v].name
+      return Number(v.toFixed(this.digits)) + (this.unit ? ' ' + this.unit : '')
+    }
+
+    parse(text) {
+      if (this.#parser) return this.#parser(text)
+      if (this.options) {
+        const i = this.options.findIndex((o) => o.name === text.trim())
+        if (i >= 0) return i
+      }
+      let raw = text.trim().replace('−', '-').replace(',', '.')
+      if (this.unit && raw.endsWith(this.unit)) raw = raw.slice(0, -this.unit.length).trim()
+      return raw ? Number(raw) : NaN
+    }
+
+    get value() {
+      return this.#current
+    }
+    set value(v) {
+      this.set(v)
+    }
+    get editing() {
+      return this.#start !== undefined
+    }
+
+    // Observe the value for as long as a view is mounted.
+    watch(fn) {
+      this.#listeners.add(fn)
+      fn(this)
+      return () => this.#listeners.delete(fn)
+    }
+
+    begin() {
+      if (this.editing) return false
+      this.#start = this.value
+      return true
+    }
+
+    set(v, external = false) {
+      const next = this.clamp(v)
+      const before = this.#current
+      if (before === next) return
+      this.#current = next
+      for (const fn of [...this.#listeners]) fn(this, external)
+      if (!external && !this.editing) this.change?.(this, before)
+    }
+
+    end(cancel = false) {
+      if (!this.editing) return
+      const before = this.#start
+      if (cancel) this.set(before)
+      this.#start = undefined
+      if (before !== this.value) this.change?.(this, before)
+      else this.settle?.(this)
+    }
+
+    nudge(direction, fine = false) {
+      if (this.options) {
+        this.set((this.value + direction + this.options.length) % this.options.length)
+      } else if (this.step) {
+        this.set(this.value + direction * this.step)
+      } else {
+        this.set(this.at(this.fraction() + direction * (fine ? 0.001 : 0.01)))
+      }
+    }
+
+    reset() {
+      this.set(this.home)
+    }
+  }
+  api.Parameter = Parameter
+})((globalThis.KNF ||= {}))

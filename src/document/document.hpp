@@ -1,0 +1,51 @@
+#pragma once
+
+#include "knf/player/instrument.hpp"
+
+#include <string>
+
+namespace knf::document {
+
+using recordings = std::map<std::string, recording_ptr, std::less<>>;
+
+struct macro_slot {
+  node_id id{};
+  std::string name;
+};
+
+using assignments = std::array<macro_slot, limits::macro_slots>;
+
+// the host keeps the original bytes for recall. the player takes just the selected
+// graph and retains its material independently of the input and the reader.
+struct result {
+  std::unique_ptr<player::program> sound;
+  const char* error{};
+  unsigned active{};
+  unsigned sides{};
+  assignments macros{};
+  bool drum{};
+};
+
+result open(std::string_view file, recordings* collected = nullptr);
+
+// editor snapshots may borrow the current document's immutable recordings.
+// only full documents cross file and project boundaries.
+result snapshot(std::string_view file, const recordings& media, bool play);
+std::string recording_rows(std::string_view file);
+
+// write host edits into a previously opened file. keep the other side,
+// recordings, drawings and editor state, including fields the host never sees.
+std::string update(
+    std::string_view file, std::span<const player::edit> edits, std::string_view rows = {}
+);
+
+const char* validate(std::string_view file, recordings* collected = nullptr);
+const char* collect(std::string_view list, recordings&);
+
+// a live editor has already collected its samples. edits name the same nodes,
+// drawings and recordings as the full file, without retransmitting the pcm.
+result prepare(std::string_view patch, const recordings& media);
+const char* read_phrase(std::string_view, phrase&);
+bool reshape(player::instrument&, node_id, stroke, std::string_view value, const recordings&);
+
+} // namespace knf::document

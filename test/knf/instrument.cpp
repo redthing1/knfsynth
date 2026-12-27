@@ -1,0 +1,382 @@
+#include "knf/player/instrument.hpp"
+#include "fixture.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+using namespace knf;
+using namespace knf::player;
+
+namespace {
+
+struct block {
+  std::array<float, 128> left{}, right{};
+
+  void render(instrument& player) {
+    player.render(left, right);
+    for (unsigned i = 0; i < left.size(); ++i) {
+      CHECK(std::isfinite(left[i]) && std::isfinite(right[i]));
+    }
+  }
+
+  bool silent() const {
+    const auto zero = [](float x) { return x == 0; };
+    return std::all_of(left.begin(), left.end(), zero) &&
+           std::all_of(right.begin(), right.end(), zero);
+  }
+
+  bool operator==(const block&) const = default;
+};
+
+void fragmented_performance() {
+  auto data = fixture::simple_patch();
+  data.parts[0].sources[0].module = module_spec(module_kind::pulse, 3);
+  data.parts[0].inserts.emplace_back(module_kind::filter, 4);
+  data.modulators.emplace_back(module_kind::lfo, 5);
+  data.modulators.back().base.rate = 6;
+  auto& sweep = data.routes.emplace_back();
+  sweep.settings.id = 6;
+  sweep.from = 5;
+  sweep.to = 4;
+  sweep.port = fixture::parameter(module_kind::filter, "cut");
+  sweep.settings.base.amount = 24;
+  const auto cutoff = sweep.port;
+
+  auto& strength = data.routes.emplace_back();
+  strength.settings.id = 7;
+  strength.from = ids::pressure;
+  strength.to = 3;
+  strength.port = fixture::parameter(module_kind::pulse, "level");
+  strength.settings.base.amount = -60;
+
+  auto play = [&](unsigned block) {
+    instrument player(44100);
+    player.install(program::prepare(data));
+    std::array<float, 4096> audio{};
+    std::array<float, 1024> right{};
+    unsigned pos = 0;
+    auto until = [&](unsigned frame) {
+      while (pos < frame) {
+        const unsigned n = std::min(block, frame - pos);
+        player.render({audio.data() + pos, n}, {right.data(), n});
+        pos += n;
+      }
+    };
+
+    until(37);
+    player.note_on({1, 55, 97});
+    until(981);
+    player.aftertouch(.8);
+    player.pitch_bend(.45);
+    until(994);
+    CHECK(player.set({4, cutoff, stroke::shared, 824}));
+    until(1719);
+    player.note_on({2, 63, 111});
+    until(2002);
+    player.note_off(1);
+    until(2297);
+    player.note_off(2);
+    until(audio.size());
+    return audio;
+  };
+
+  const auto reference = play(1024);
+  CHECK(std::all_of(reference.begin(), reference.begin() + 37, [](float x) { return x == 0; }));
+  CHECK(std::any_of(reference.begin() + 37, reference.begin() + 50, [](float x) {
+    return x != 0;
+  }));
+  for (unsigned block : {1, 7, 63, 127, 256, 511}) {
+    const auto audio = play(block);
+    for (unsigned i = 0; i < audio.size(); ++i) {
+      CHECK(std::abs(audio[i] - reference[i]) < 2e-6);
+    }
+  }
+}
+
+void restart_after_idle() {
+  auto data = fixture::simple_patch();
+  data.modulators.emplace_back(module_kind::lfo, 4);
+  data.modulators.back().base.rate = 3.25;
+  for (auto id : {node_id(4), ids::random, ids::pressure}) {
+    auto& route = data.routes.emplace_back();
+    route.settings.id = node_id(data.routes.size() + 4);
+    route.from = id;
+    route.to = 3;
+    route.port = fixture::parameter(module_kind::osc, "level");
+    route.settings.base.amount = -14;
+  }
+
+  instrument player(48000);
+  player.install(program::prepare(data));
+  const auto pitch = fixture::parameter(module_kind::osc, "pitch");
+  CHECK(player.set({3, pitch, stroke::shared, 5}));
+
+  block reference, result;
+  player.note_on({1, 52, 94});
+  reference.render(player);
+  CHECK(!reference.silent());
+  for (unsigned blocks : {0, 2, 7, 19}) {
+    player.pitch_bend(1.5);
+    player.aftertouch(1);
+    player.note_on({2, 62, 112});
+    result.render(player);
+    player.panic();
+    CHECK(player.inspect().now > 0);
+    for (unsigned i = 0; i < 2 * blocks; ++i) {
+      result.render(player);
+    }
+
+    player.reset();
+    CHECK(player.inspect().now == 0);
+    CHECK(player.current()->find(3)->base.pitch == 5);
+    player.note_on({1, 52, 94});
+    result.render(player);
+    CHECK(result == reference);
+  }
+}
+
+void live_changes() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts.front();
+  layer.inserts.emplace_back(module_kind::filter, 4);
+  layer.amp.base.send = 63;
+  data.inserts.emplace_back(module_kind::drive, 5);
+  data.echo.base.time = 8;
+
+  instrument edited(48000), reference(48000);
+  block a, b;
+  for (auto* player : {&edited, &reference}) {
+    player->install(program::prepare(data));
+    player->note_on({42, 55, 100});
+  }
+
+  for (unsigned i = 0; i < 20; ++i) {
+    a.render(edited);
+    b.render(reference);
+    CHECK(a == b && !a.silent());
+  }
+
+  // rebuilding an unchanged patch must preserve every running state.
+  auto old = edited.install(program::prepare(data), false);
+  CHECK(old);
+  old.reset();
+  a.render(edited);
+  b.render(reference);
+  CHECK(a == b);
+
+  edited.solo(1);
+  edited.listen(3);
+  a.render(edited);
+  b.render(reference);
+  CHECK(a != b);
+
+  edited.listen(0);
+  edited.solo(0);
+  for (int i = 0; i < 4; ++i) {
+    a.render(edited);
+    b.render(reference);
+  }
+  CHECK(a == b);
+
+  layer.inserts.front() = module_spec(module_kind::ladder, 4);
+  edited.install(program::prepare(data), false);
+  a.render(edited);
+  b.render(reference);
+  CHECK(a.left[0] == b.left[0]);
+  CHECK(a != b && !a.silent());
+  CHECK(edited.inspect().current->start == 0);
+
+  const auto level = fixture::parameter(module_kind::osc, "level");
+  CHECK(edited.set({3, level, stroke::shared, 38.2}));
+  CHECK(edited.current()->find(3)->base.level == 38.2);
+  CHECK(!edited.set({3, level, stroke::shared, 999}));
+  CHECK(!edited.install(program::prepare({})));
+  CHECK(edited.current()->find(3)->base.level == 38.2);
+
+  edited.panic();
+  a.render(edited);
+  CHECK(a.silent());
+  CHECK(edited.inspect().count == 0);
+}
+
+void live_phrase() {
+  auto data = fixture::simple_patch();
+  data.parts[0].amp.base.send = 63;
+  data.echo.base.time = 8;
+  data.modulators.emplace_back(module_kind::lfo, 4).base.clock = 2;
+
+  pattern start;
+  start.clock.base.bpm = 120;
+  auto& first = start.grid.notes.emplace_back();
+  first.settings.id = 5;
+  first.settings.base.hold = 4;
+  first.holds.push_back({4, .75});
+
+  instrument edited(48000), original(48000);
+  block a, b;
+  for (auto* player : {&edited, &original}) {
+    player->install(program::prepare(data, start));
+    player->loop(true);
+    player->note_on({100, 37, 90});
+    player->aftertouch(.7);
+  }
+  const auto* sound = edited.current();
+  const auto match = [&] {
+    a.render(edited);
+    b.render(original);
+    CHECK(a == b && !a.silent());
+    CHECK(edited.inspect().position == original.inspect().position);
+  };
+  match();
+  CHECK(edited.inspect().current->locks[0] == .75);
+
+  auto next = start.grid;
+  next.notes[0].holds[0].value = -.75;
+  CHECK(edited.exchange_phrase(next));
+  CHECK(edited.inspect().current->event == sound->find_step(5));
+  match();
+  CHECK(edited.inspect().current->locks[0] == .75);
+
+  // delete the sounding step. release its storage before rendering again.
+  next.notes[0].settings.id = 6;
+  next.notes[0].position = 2;
+  CHECK(edited.exchange_phrase(next));
+  next = {};
+  CHECK(edited.current() == sound && !sound->find(5));
+  CHECK(!edited.inspect().current->event);
+  const auto key = fixture::parameter(module_kind::event, "key");
+  CHECK(!edited.set({5, key, stroke::shared, 70}));
+  CHECK(edited.set({6, key, stroke::shared, 70}));
+  std::vector<step::hold> locks{{4, -.5}};
+  CHECK(edited.exchange_holds(6, locks));
+  CHECK(locks.size() == 1 && locks[0].value == .75);
+
+  // at 120 bpm the first new strike is sample 12000.
+  for (int i = 2; i < 93; ++i) {
+    match();
+  }
+  a.render(edited);
+  b.render(original);
+  CHECK(std::equal(a.left.begin(), a.left.begin() + 96, b.left.begin()));
+  CHECK(a != b);
+  const auto* hit = edited.inspect().current;
+  CHECK(hit->start == 12000 && hit->event == sound->find_step(6));
+  CHECK(hit->locks[0] == -.5 && edited.inspect().pitch == 70);
+
+  for (node_id id : {0u, 3u, ids::velocity}) {
+    auto bad = start.grid;
+    bad.notes[0].settings.id = id;
+    CHECK(!edited.exchange_phrase(bad));
+  }
+  auto bad = start.grid;
+  bad.notes.push_back(first);
+  bad.notes.back().position = 2;
+  CHECK(!edited.exchange_phrase(bad));
+  bad = start.grid;
+  bad.notes[0].holds[0].target = 6;
+  CHECK(!edited.exchange_phrase(bad));
+  bad = start.grid;
+  bad.notes[0].pad = 7;
+  CHECK(!edited.exchange_phrase(bad));
+  CHECK(sound->find(6) && hit->event == sound->find_step(6));
+
+  // a keyboard handle can have the same number as a step.
+  edited.loop(false);
+  edited.note_on({5, 40, 96});
+  CHECK(edited.exchange_phrase(start.grid));
+  CHECK(!edited.inspect().current->event);
+}
+
+void midi_performance() {
+  auto data = fixture::simple_patch();
+  data.output.base.mode = 2;
+  data.output.base.glide = 0;
+  pattern pattern;
+  auto& step = pattern.grid.notes.emplace_back();
+  step.settings.id = 4;
+  step.settings.base.key = 72;
+
+  instrument player(44100);
+  player.install(program::prepare(data, pattern));
+  player.note_on({11, 48, 100});
+  player.loop(true);
+  block audio;
+  audio.render(player);
+  CHECK(player.inspect().pitch == 72);
+
+  player.loop(false);
+  player.pitch_bend(2);
+  player.aftertouch(.75);
+  audio.render(player);
+  const auto state = player.inspect();
+  CHECK(state.count == 1 && state.pitch == 50);
+  CHECK(state.current->controls.values[ids::pressure - ids::inputs[0]] == .75);
+  CHECK(!state.running && !audio.silent());
+  player.note_off(11);
+
+  for (unsigned i = 0; i < 256; ++i) {
+    audio.render(player);
+  }
+  CHECK(player.inspect().count == 0);
+}
+
+void ringing_decay() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts[0];
+  layer.amp.base.s = 0;
+  layer.amp.base.a = .5;
+  layer.amp.base.d = 10;
+  auto& body = layer.inserts.emplace_back(module_kind::body, 4);
+  body.drawing = mode_levels{1, .8, .6, .4, .2, .1, .04, .02};
+  body.base.decay = 70;
+  auto& link = data.routes.emplace_back();
+  link.settings.id = 5;
+  link.from = ids::velocity;
+  link.to = body.id;
+  link.port = fixture::parameter(body.kind, "decay");
+  link.settings.base.amount = 700;
+
+  instrument player(48000);
+  player.install(program::prepare(data));
+  player.note_on({11, 48, 127});
+  block audio;
+  for (unsigned i = 0; i < 60; ++i) {
+    audio.render(player);
+  }
+  CHECK(player.inspect().count == 1 && !audio.silent());
+  for (unsigned i = 0; i < 300; ++i) {
+    audio.render(player);
+  }
+  CHECK(player.inspect().count == 0);
+}
+
+void pad_keys() {
+  auto data = fixture::simple_patch();
+  auto& pad = data.pads.emplace_back();
+  pad.settings.id = 4;
+  pad.key = 36;
+  pad.settings.base.note = 50;
+  data.parts[0].pad = 4;
+
+  instrument player(96000);
+  player.install(program::prepare(data));
+  player.note_on({3, 37, 120});
+  CHECK(player.inspect().count == 0);
+  player.note_on({4, 36, 37});
+  CHECK(player.inspect().current->scope == stroke::alternate);
+  player.note_on({5, 36, 127});
+  const auto latest = player.inspect();
+  CHECK(latest.pitch == 50 && latest.current->scope == stroke::main);
+}
+
+} // namespace
+
+void check_instrument() {
+  fragmented_performance();
+  restart_after_idle();
+  live_changes();
+  live_phrase();
+  midi_performance();
+  pad_keys();
+  ringing_decay();
+}

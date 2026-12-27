@@ -1,0 +1,174 @@
+#include "host/wasm/export.hpp"
+#include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/spectrum.hpp"
+#include "knf/player/timeline.hpp"
+
+// the editor instantiates the same binary with private memory. inspecting
+// a different sound cannot retune a live voice or advance its playhead.
+namespace knf::host::plots {
+namespace {
+
+std::array<double, limits::ports> input;
+std::array<double, 3> result;
+std::array<float, 513> wave;
+harmonic_frames frames;
+dsp::harmonic_state harmonics;
+
+control_values read(module_kind kind) noexcept {
+  control_values values{};
+  unsigned i = 0;
+  for (const auto& port : ports(kind)) {
+    values.*port.field = input[i++];
+  }
+  return values;
+}
+
+} // namespace
+
+double* parameters() KNF_EXPORT(parameters) {
+  return input.data();
+}
+
+double frequency(double key) KNF_EXPORT(hz) {
+  return signal::hz(key);
+}
+
+double gain(double db) KNF_EXPORT(gain) {
+  return signal::gain(db);
+}
+
+double sine(double phase) KNF_EXPORT(sine) {
+  return signal::sine(phase);
+}
+
+double fraction(double phase) KNF_EXPORT(frac) {
+  return signal::fraction(phase);
+}
+
+double protection(double value) KNF_EXPORT(protect) {
+  return signal::protect(value);
+}
+
+double touch(double velocity, double curve, double floor_percent) KNF_EXPORT(touch) {
+  return signal::touch(velocity, curve, floor_percent);
+}
+
+double step_time(double bpm) KNF_EXPORT(step_time) {
+  return player::tempo{bpm}.seconds();
+}
+
+double onset(double bpm, double swing, unsigned position, double offset) KNF_EXPORT(onset) {
+  return player::tempo{bpm}.onset(position, swing, offset);
+}
+
+double period(double bpm) KNF_EXPORT(period) {
+  return player::tempo{bpm}.period(read(module_kind::lfo));
+}
+
+double gate_length(double length, bool release, double held, double onset) KNF_EXPORT(
+    gate_length
+) {
+  return signal::gate_length(length, release, held, onset);
+}
+
+double envelope(double t, double gate) KNF_EXPORT(envelope) {
+  const auto m = read(module_kind::env);
+  return signal::envelope(m, gate)(t);
+}
+
+double lfo(double phase) KNF_EXPORT(lfo) {
+  return signal::lfo(read(module_kind::lfo), phase);
+}
+
+double map_value(double x) KNF_EXPORT(map_value) {
+  return signal::map_value(read(module_kind::map), x);
+}
+
+double response(double x, double via, bool bipolar) KNF_EXPORT(response) {
+  return signal::response(read(module_kind::route), x, via, bipolar);
+}
+
+double zone(int key, int velocity) KNF_EXPORT(zone) {
+  return signal::zone(read(module_kind::part), key, velocity);
+}
+
+double cutoff(double key, double rate) KNF_EXPORT(cutoff) {
+  return dsp::cutoff(read(module_kind::filter), key, rate);
+}
+
+const double* transfer(unsigned kind, double freq, double key, double rate) KNF_EXPORT(
+    transfer
+) {
+  const auto k = module_kind(kind);
+  const auto z = dsp::filter_response(k, read(k), freq, key, rate);
+  result[0] = z.real();
+  result[1] = z.imag();
+  return result.data();
+}
+
+const double* echo() KNF_EXPORT(echo) {
+  const dsp::delay_taps taps(read(module_kind::echo), 1.);
+  result = {taps.left, taps.right, taps.feedback};
+  return result.data();
+}
+
+double drive(int type, double value) KNF_EXPORT(drive) {
+  return dsp::saturate(type, value);
+}
+
+double mode(double weight, unsigned index, double position) KNF_EXPORT(mode_level) {
+  return dsp::mode_level(weight, index, position);
+}
+
+double* frame(unsigned index) KNF_EXPORT(frame) {
+  return frames.at(index).data();
+}
+
+const double* levels() KNF_EXPORT(levels) {
+  harmonics.update(read(module_kind::wave), frames, limits::harmonics);
+  return harmonics.levels.data();
+}
+
+double ratio(unsigned index, double offset, bool selected) KNF_EXPORT(partial_ratio) {
+  return dsp::partial_ratio(read(module_kind::bank), index, offset, selected);
+}
+
+const double* interpolate(
+    double a, double phase_a, double b, double phase_b, double t
+) KNF_EXPORT(blend) {
+  const auto [real, imag] = dsp::blend(a, phase_a, b, phase_b, t);
+  result[0] = real;
+  result[1] = imag;
+  return result.data();
+}
+
+unsigned wave_size() KNF_EXPORT(wave_size) {
+  return wave.size();
+}
+
+const float* waveform(unsigned kind, double rate) KNF_EXPORT(waveform) {
+  const auto type = module_kind(kind);
+  if (type != module_kind::osc && type != module_kind::pulse && type != module_kind::noise) {
+    return nullptr;
+  }
+
+  // normalize pitch for the display. two oscillator periods show a complete sub cycle.
+  auto m = read(type);
+  m.pitch = m.cents = 0;
+  m.ratio = m.on = 1;
+  const double hz = (type == module_kind::osc ? 2. : 1.) * rate / (wave.size() - 1);
+  const drawing_data none;
+  dsp::source_state source;
+  source.reset(type);
+  dsp::source_output buffer;
+  for (unsigned i = 0; i < wave.size(); i += dsp::quantum) {
+    const auto n = std::min(dsp::quantum, unsigned(wave.size()) - i);
+    source.render({type, m, none}, {rate, hz, 0., n}, nullptr, buffer);
+    std::copy_n(buffer.audio.begin(), n, wave.begin() + i);
+  }
+  return wave.data();
+}
+
+} // namespace knf::host::plots

@@ -1,0 +1,135 @@
+;(function (M) {
+  'use strict'
+  function monitor(nodeIds, announce) {
+    const names = new Map(Object.entries(nodeIds).map(([k, id]) => [id, k]))
+    const name = (id) => (id ? (names.get(id) ?? 'n' + id) : '')
+
+    function strikes(numbers, at = 0, manual) {
+      const end = at + numbers[at]
+      for (let i = at + 1; i < end; i += 11) {
+        const kind = numbers[i]
+        const id = numbers[i + 1]
+        if (kind === 3) {
+          announce({ type: 'interrupted' })
+          continue
+        }
+        if (kind === 2) {
+          announce({
+            type: 'ended',
+            rule: name(id),
+            gate: numbers[i + 2],
+            frame: numbers[i + 3],
+            beat: numbers[i + 4]
+          })
+          continue
+        }
+        const key = numbers[i + 2],
+          pad = name(numbers[i + 3]),
+          alt = !!numbers[i + 4]
+        if (kind === 1) {
+          announce({
+            type: 'generated',
+            rule: name(numbers[i + 5]),
+            root: id,
+            key,
+            pad,
+            alt,
+            v: numbers[i + 6],
+            step: numbers[i + 7],
+            frame: numbers[i + 8],
+            beat: numbers[i + 9],
+            gate: numbers[i + 10]
+          })
+        } else {
+          announce({
+            type: 'strike',
+            id: manual ?? name(id),
+            key,
+            pad,
+            alt,
+            rule: name(numbers[i + 5]),
+            v: numbers[i + 6],
+            channel: numbers[i + 7]
+          })
+        }
+      }
+    }
+
+    function status(numbers, at = 0, revision = 0) {
+      const [
+        size,
+        seconds,
+        seq,
+        playing,
+        step,
+        count,
+        peak,
+        key,
+        velocity,
+        pad,
+        alt,
+        age,
+        gate,
+        phase,
+        pitch
+      ] = at ? numbers.subarray(at, at + 15) : numbers
+      const parts = [],
+        cursor = {},
+        loss = {},
+        x = {},
+        locks = {},
+        steps = {},
+        accents = {},
+        timing = {},
+        controls = {}
+      const groups = [null, cursor, loss, x, locks, steps, accents]
+      for (let i = at + 15; i < at + size; i += 3) {
+        const type = numbers[i],
+          key = name(numbers[i + 1])
+        const value = numbers[i + 2]
+        // a held split can still sound without belonging to the latest attack.
+        if (type === 0 || type === 9) {
+          if (type === 0) parts.push(key)
+          timing[key] = { age: value }
+        } else if (type === 7) timing[key].gate = value < 0 ? null : value
+        else if (type === 8) timing[key].pitch = value
+        else if (type >= 10) (controls[key] ??= [])[type - 10] = value
+        else groups[type][key] = value
+      }
+      const result = {
+        type: 'tick',
+        parts,
+        timing,
+        controls,
+        steps,
+        accents,
+        cursor,
+        loss,
+        step,
+        count,
+        peak,
+        seconds,
+        seq,
+        playing: !!playing,
+        revision
+      }
+      if (key < 0) return { ...result, age: -1, gate: null, pitch: null }
+      const scope = pad ? name(pad) + (alt ? 'B' : 'A') : ''
+      return {
+        ...result,
+        scope,
+        key,
+        velocity,
+        age,
+        gate: gate < 0 ? null : gate,
+        phase,
+        pitch,
+        x,
+        locks
+      }
+    }
+
+    return { strikes, status, name }
+  }
+  M.monitor = monitor
+})(KNF.Instruments)

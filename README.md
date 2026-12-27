@@ -1,0 +1,19 @@
+# KNF Voice & KNF Drum
+
+A modular synthesizer and a percussion instrument for the web, standalone and CLAP. Open [web/index.html](web/index.html) to play offline. Keep the folder together.
+
+Play with the letter keys. **Space** starts the pattern, **Esc** stops all sound and **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
+
+## Try it
+
+| Sound | Edit |
+| --- | --- |
+| [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
+| [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
+| [Ghosts](web/index.html#ghosts/time) | Move the second stroke of Drag. Hold **J** for a roll. |
+| [Init voice](web/index.html#init/desk) | Choose **+ Part → Borrow parts → Relay**. Select Wire and Contact. Hold **Hear** to try them. **Add** keeps their shared rhythm. |
+
+## Build
+
+Run `cmake --workflow --preset desktop` on macOS or Linux to build the app and both instruments. See [Build and install](doc/build.md) for prerequisites, supported hosts, Windows builds, tests and web packaging.
+

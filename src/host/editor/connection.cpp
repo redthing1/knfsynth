@@ -1,0 +1,260 @@
+#include "host/editor/connection.hpp"
+#include "document/reader.hpp"
+
+namespace knf::host::editor {
+namespace {
+using namespace document::detail;
+
+unsigned number(value data, const char* field) noexcept {
+  auto n = get(data, field);
+  return yyjson_is_uint(n) && yyjson_get_uint(n) <= UINT32_MAX ? unsigned(yyjson_get_uint(n))
+                                                               : 0;
+}
+
+bool flag(value data, const char* field) noexcept {
+  return yyjson_get_bool(get(data, field));
+}
+
+std::optional<action> change(session& project, value item) {
+  const auto id = number(item, "target");
+  const auto scope = number(item, "local");
+  if (!id || scope > 2) {
+    return {};
+  }
+  if (auto values = get(item, "holds")) {
+    const auto count = yyjson_arr_size(values);
+    if (!yyjson_is_arr(values) || count % 2 || count > 2 * limits::modulators) {
+      return {};
+    }
+    holds update{id, {}};
+    update.values.reserve(count / 2);
+    for (size_t i = 0; i < count; i += 2) {
+      const auto key = yyjson_get_uint(yyjson_arr_get(values, i));
+      const auto level = yyjson_arr_get(values, i + 1);
+      if (!key || key >= ids::velocity || !yyjson_is_num(level) ||
+          std::abs(yyjson_get_num(level)) > 1) {
+        return {};
+      }
+      update.values.push_back({node_id(key), yyjson_get_num(level)});
+    }
+    return update;
+  }
+
+  if (auto data = get(item, "drawing")) {
+    const auto kind = kind_of(item);
+    if (unsigned(kind) >= std::size(catalog::drawing_keys) ||
+        catalog::drawing_keys[unsigned(kind)].empty() || kind == module_kind::take) {
+      return {};
+    }
+    auto payload = std::make_unique<drawing_data>();
+    if (!scope || !yyjson_is_null(data)) {
+      reader decoder;
+      const document::recordings empty;
+      assets media{empty, {}};
+      *payload = drawing(decoder, kind, data, media);
+      if (decoder.error || !valid_drawing(kind, *payload)) {
+        return {};
+      }
+    }
+    return shape{id, stroke(scope), std::move(payload)};
+  }
+
+  auto data = get(item, "value");
+  if (!yyjson_is_uint(get(item, "index")) ||
+      yyjson_get_uint(get(item, "index")) >= limits::ports ||
+      (!yyjson_is_num(data) && !yyjson_is_null(data))) {
+    return {};
+  }
+  player::edit edit{id, number(item, "index"), stroke(scope), std::nullopt};
+  if (yyjson_is_num(data)) {
+    edit.value = yyjson_get_num(data);
+  }
+  return control{edit, project.publish(edit)};
+}
+} // namespace
+
+bool connection::send(action message) {
+  return input.send(project.current().identity(), std::move(message));
+}
+
+result connection::receive(std::string_view packet) {
+  if (packet == "ready") {
+    // a new web process can arrive while the same plug-in window is alive.
+    detach();
+    opened = 0;
+    attached = true;
+    meters.watch(visible);
+    return result::ready;
+  }
+  if (!attached) {
+    return result::ignored;
+  }
+  if (packet == "detached") {
+    detach();
+    return result::sent;
+  }
+  if (packet == "poll") {
+    return result::poll;
+  }
+  if (opened != project.current().identity().preset) {
+    return result::ignored;
+  }
+  if (packet == "finish") {
+    return send(signal::finish) ? result::sent : result::invalid;
+  }
+
+  using namespace document::detail;
+  json incoming(packet);
+  auto data = incoming.root();
+  const auto type = string(get(data, "type"));
+  // wait for the editor's first refresh after showing it again. events from
+  // the previous visit can still be queued in the browser process.
+  const bool preview_enabled = visible && !clear_preview;
+  if (type == "audition") {
+    if (!preview_enabled) {
+      return result::ignored;
+    }
+    auto file = get(data, "file");
+    if (!file) {
+      return send(signal::end_audition) ? result::sent : result::invalid;
+    }
+
+    const auto scope = flag(data, "whole") ? audition_scope::sound : audition_scope::parts;
+    auto graph = project.prepare_audition(encode(file), flag(data, "reuse"), scope);
+    if (!graph) {
+      return result::invalid;
+    }
+    return send(audition{scope, std::move(graph)}) ? result::sent : result::invalid;
+  }
+  if (type == "program") {
+    std::vector<player::phase_copy> phases;
+    auto pairs = get(data, "phases");
+    if (yyjson_arr_size(pairs) % 2 ||
+        yyjson_arr_size(pairs) > 2 * limits::parts * limits::chain) {
+      return result::invalid;
+    }
+    for (size_t i = 0; i < yyjson_arr_size(pairs); i += 2) {
+      phases.push_back(
+          {unsigned(yyjson_get_uint(yyjson_arr_get(pairs, i))),
+           unsigned(yyjson_get_uint(yyjson_arr_get(pairs, i + 1)))}
+      );
+    }
+    auto bytes = encode(get(data, "file"));
+    const bool ok =
+        flag(data, "restart")
+            ? project.load(std::move(bytes))
+            : project.revise(std::move(bytes), std::move(phases), flag(data, "reuse"));
+    if (!ok) {
+      return result::invalid;
+    }
+    opened = project.current().identity().preset;
+    revision = number(data, "revision");
+    if (preview_enabled) {
+      send(solo{number(data, "solo")});
+    }
+    return result::loaded;
+  }
+  if (type == "remember") {
+    if (!project.remember(encode(get(data, "file")))) {
+      return result::invalid;
+    }
+    return result::changed;
+  }
+  if (type == "phrase") {
+    auto grid = std::make_unique<phrase>();
+    if (read_phrase(get(data, "data"), *grid)) {
+      return result::invalid;
+    }
+    return send(std::move(grid)) ? result::sent : result::invalid;
+  }
+  if (type == "panel") {
+    auto changes = get(data, "changes");
+    if (!yyjson_is_arr(changes)) {
+      return result::invalid;
+    }
+    auto iter = yyjson_arr_iter_with(changes);
+    while (auto* item = yyjson_arr_iter_next(&iter)) {
+      auto update = change(project, item);
+      if (!update || !send(std::move(*update))) {
+        return result::invalid;
+      }
+    }
+    if (!preview_enabled) {
+      send(signal::finish);
+    }
+    return result::sent;
+  }
+
+  if (type == "focus") {
+    meters.select(number(data, "pad"));
+    return result::ignored;
+  }
+  if (!preview_enabled) {
+    return result::ignored;
+  }
+  action message{};
+  if (type == "on") {
+    auto handle = number(data, "handle");
+    if (!handle) {
+      return result::invalid;
+    }
+    message = player::note{
+        handle,
+        int(number(data, "key")),
+        int(number(data, "v")),
+        number(data, "pad"),
+        flag(data, "alt"),
+        number(data, "preview")
+    };
+  } else if (type == "off") {
+    message = release{number(data, "handle"), flag(data, "cut")};
+  } else if (type == "loop") {
+    message = preview{flag(data, "play")};
+  } else if (type == "solo") {
+    message = solo{number(data, "id")};
+  } else if (type == "listen") {
+    message = listen{number(data, "id"), flag(data, "upper")};
+  } else if (type == "pressure" || type == "bend") {
+    message = expression{
+        type == "pressure" ? expression::pressure : expression::bend,
+        yyjson_get_num(get(data, "value"))
+    };
+  } else if (type == "panic") {
+    message = signal::panic;
+  } else if (type == "release") {
+    message = signal::release_keys;
+  } else {
+    return result::invalid;
+  }
+  return send(std::move(message)) ? result::sent : result::invalid;
+}
+
+void connection::show(bool on) noexcept {
+  if (visible == on) {
+    return;
+  }
+  visible = on;
+  if (!attached) {
+    return;
+  }
+  meters.watch(on);
+  if (!on) {
+    send(signal::close);
+    clear_preview = true;
+  }
+}
+
+void connection::detach() noexcept {
+  if (attached) {
+    meters.watch(false);
+    send(signal::close);
+    attached = false;
+    clear_preview = false;
+  }
+}
+
+void connection::close() noexcept {
+  detach();
+  visible = true;
+}
+} // namespace knf::host::editor

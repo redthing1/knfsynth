@@ -1,0 +1,36 @@
+#pragma once
+
+#include "knf/player/instrument.hpp"
+
+namespace knf::host {
+
+using strike_record = std::array<double, 11>;
+using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
+
+class monitor : public player::observer {
+  // a modulated port needs at least one route. position records are per part.
+  static constexpr auto max_values = limits::parts * (3 + 2 * limits::chain) + limits::bus +
+                                     player::input_count + 3 * limits::modulators +
+                                     limits::routes;
+  static constexpr unsigned header = 15;
+  std::array<double, header + 3 * max_values> data{};
+  strike_packet hits{};
+  unsigned end{}, count{};
+
+  void record(unsigned type, node_id id, double value) noexcept;
+  void append(strike_record) noexcept;
+  void struck(const player::note&, node_id) noexcept override;
+  void generated(const player::key_state&, player::gate_stamp, int) noexcept override;
+  void ended(node_id, player::gate_stamp) noexcept override;
+  void interrupted() noexcept override;
+  void active(node_id, double age, double gate, double pitch, bool newest) noexcept override;
+  void resolved(node_id, unsigned port, double value) noexcept override;
+  void cursor(node_id, double) noexcept override;
+  void loss(node_id, double) noexcept override;
+
+public:
+  const double* read(player::instrument&, node_id pad, double rate) noexcept;
+  const double* take_hits() noexcept;
+};
+
+} // namespace knf::host

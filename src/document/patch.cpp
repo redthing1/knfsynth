@@ -1,0 +1,249 @@
+#include "document/reader.hpp"
+
+#include <algorithm>
+
+namespace knf::document::detail {
+namespace {
+
+bool includes(const auto& list, const auto& item) {
+  return std::find(std::begin(list), std::end(list), item) != std::end(list);
+}
+
+bool letters(text key) {
+  return !key.empty() && std::all_of(key.begin(), key.end(), [](char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+  });
+}
+} // namespace
+
+node_id side::pad_id(value item) {
+  if (pads.empty()) {
+    check(yyjson_is_str(item) && string(item).empty(), "Invalid part owner");
+    return 0;
+  }
+  const auto name = id(string(item));
+  check(pads.contains(name), "Invalid pad");
+  return name;
+}
+
+void side::read_pads(value data, patch& sound) {
+  std::map<text, node_id> groups;
+  list(data, limits::pads, "Invalid pads", [&](value item) {
+    auto& pad = sound.pads.emplace_back();
+    pad.settings = module(item);
+    pads.insert(pad.settings.id);
+    pad.key = int(integer(get(item, "key"), 127, "Invalid trigger key"));
+    check(accepts(*port(module_kind::pad, "note"), pad.key), "Invalid trigger key");
+
+    const auto main = get(item, "main"), alt = get(item, "alt"), choke = get(item, "choke");
+    if (!check(named(main) && named(alt) && named(choke), "Invalid strokes")) {
+      return;
+    }
+    check(
+        string(main) != string(alt) && string(main) != "Shared" && string(alt) != "Shared",
+        "Invalid strokes"
+    );
+    if (!string(choke).empty()) {
+      const auto group = groups.try_emplace(string(choke), node_id(groups.size() + 1));
+      pad.choke = group.first->second;
+    }
+  });
+}
+
+void side::layers(value data, patch& sound) {
+  read_pads(get(data, "pads"), sound);
+  check((string(get(data, "device")) == "Drum") == !pads.empty(), "Invalid pads");
+  read_local(get(data, "local"), local);
+
+  std::set<node_id> used;
+  list(get(data, "parts"), limits::parts, "Invalid parts", [&](value row) {
+    auto& layer = sound.parts.emplace_back();
+    layer.pad = pad_id(get(row, "pad"));
+    layer.rule = reference(get(row, "rule"), true);
+    if (layer.pad) {
+      used.insert(layer.pad);
+    }
+    layer.settings = module(row, layer.pad);
+    layer.amp = module(get(row, "amp"), layer.pad);
+    for (auto scope : {stroke::shared, stroke::main, stroke::alternate}) {
+      const auto& c = layer.settings.values(scope);
+      check(c.vel_low <= c.vel_high && c.key_low <= c.key_high, "Invalid part range");
+    }
+
+    list(get(row, "sources"), limits::chain, "Invalid sources", [&](value src) {
+      layer.sources.push_back({module(src, layer.pad), reference(get(src, "to"), true)});
+      if (!error) {
+        slots.at(layer.sources.back().module.id).part = layer.settings.id;
+      }
+    });
+    list(get(row, "fx"), limits::chain, "Invalid inserts", [&](value fx) {
+      layer.inserts.push_back(module(fx, layer.pad));
+    });
+  });
+  check(used == pads, "Invalid pad without parts");
+
+  list(get(data, "bus"), limits::bus, "Invalid bus", [&](value fx) {
+    sound.inserts.push_back(module(fx));
+  });
+  sound.echo = module(get(data, "echo"));
+  sound.output = module(get(data, "main"));
+}
+
+void side::modulations(value data, patch& sound) {
+  list(get(data, "mods"), limits::modulators, "Invalid modulators", [&](value item) {
+    check(includes(catalog::colors, string(get(item, "color"))), "Invalid modulator");
+    sound.modulators.push_back(module(item));
+  });
+
+  list(get(data, "links"), limits::routes, "Invalid assignments", [&](value item) {
+    auto& link = sound.routes.emplace_back();
+    link.to = reference(get(item, "to"));
+
+    const auto to = slots.find(link.to);
+    if (!check(to != slots.end(), "Invalid destination")) {
+      return;
+    }
+    connection(item, link, to->second.kind);
+    link.settings = module(item, to->second.pad);
+  });
+}
+
+void side::automation(value data, assignments* out) {
+  const auto lanes = get(data, "automation");
+  if (!lanes) {
+    return;
+  }
+
+  std::set<node_id> assigned;
+  unsigned index = 0;
+  constexpr auto reason = "Invalid automation slot";
+  list(lanes, limits::macro_slots, reason, [&](value name) {
+    if (yyjson_is_str(name) && string(name).empty()) {
+      ++index;
+      return;
+    }
+    const auto target = id(string(name));
+    const auto slot = slots.find(target);
+    if (!check(
+            slot != slots.end() && slot->second.kind == module_kind::macro &&
+                assigned.insert(target).second,
+            reason
+        )) {
+      return;
+    }
+    if (out) {
+      (*out)[index] = {target, std::string(slot->second.name)};
+    }
+    ++index;
+  });
+}
+
+void side::notes(value data, phrase& preview) {
+  preview.steps = integer(get(data, "steps"), limits::events, "Invalid pattern length");
+  if (!check(includes(catalog::pattern_lengths, preview.steps), "Invalid pattern length")) {
+    return;
+  }
+
+  std::set<std::pair<unsigned, node_id>> strikes;
+  list(get(data, "events"), limits::events, "Invalid pattern", [&](value item) {
+    auto& event = preview.notes.emplace_back();
+    if (!check(kind_of(item) == module_kind::event, "Invalid strike")) {
+      return;
+    }
+    event.settings = module(item);
+    event.position = integer(get(item, "step"), preview.steps - 1, "Invalid step");
+    // a live phrase can arrive on its own. the player checks pad and
+    // modulation references against the graph that will play it.
+    auto pad = get(item, "pad");
+    check(yyjson_is_str(pad), "Invalid pad");
+    event.pad = string(pad).empty() ? 0 : id(string(pad));
+
+    const auto alt = get(item, "alt");
+    if (!check(yyjson_is_bool(alt), "Invalid stroke")) {
+      return;
+    }
+    event.alternate = yyjson_get_bool(alt);
+    const auto key = event.pad ? event.pad : node_id(event.settings.base.key);
+    check(strikes.emplace(event.position, key).second, "Invalid duplicate strike");
+
+    fields(get(item, "holds"), "Invalid strike modulation", [&](text name, value v) {
+      if (check(event.holds.size() < limits::modulators, "Too many held values")) {
+        event.holds.push_back({id(name), number(v, "Invalid held value")});
+      }
+    });
+  });
+}
+
+void side::views(value data) {
+  if (!data) {
+    return;
+  }
+  list(data, limits::views, "Invalid saved views", [&](value v) {
+    pad_id(get(v, "pad"));
+    auto paths = get(v, "fields");
+    check(named(get(v, "name")) && yyjson_arr_size(paths) > 0, "Invalid saved strip");
+    list(paths, limits::view_fields, "Invalid saved strip", [&](value item) {
+      const auto path = string(item);
+      const auto dot = path.find('.');
+      if (!check(
+              named(item) && dot != text::npos && letters(path.substr(dot + 1)),
+              "Invalid saved control"
+          )) {
+        return;
+      }
+      const auto target = path.substr(0, dot);
+      if (target != "main" && target != "echo") {
+        id(target);
+      }
+    });
+  });
+}
+
+std::unique_ptr<player::program> side::read(value data, bool playing, assignments* published) {
+  const auto device = string(get(data, "device"));
+  const auto version = integer(get(data, "version"), 1, "Invalid instrument file");
+  if (!check(
+          version == 1 && (device == "Voice" || device == "Drum"), "Invalid instrument file"
+      )) {
+    return {};
+  }
+  serial = integer(get(data, "serial"), limits::serial, "Invalid serial");
+  if (!check(serial && named(get(data, "name")), "Invalid instrument name")) {
+    return {};
+  }
+
+  patch sound;
+  pattern preview;
+  layers(data, sound);
+  modulations(data, sound);
+  automation(data, published);
+  auto seq = get(data, "seq");
+  preview.clock = module(seq);
+  notes(seq, preview.grid);
+  views(get(data, "views"));
+  // parked slots may reference later sources or modulators.
+  for (const auto& [identity, alternatives] : saved) {
+    variants(identity, alternatives, sound.modulators);
+  }
+  if (!check(local.empty(), "Invalid stroke control")) {
+    return {};
+  }
+
+  constexpr auto reason = "Invalid module or signal routing";
+  if (!playing) {
+    check(player::program::validate(std::move(sound), std::move(preview)), reason);
+    return {};
+  }
+  auto ready = player::program::prepare(std::move(sound), std::move(preview));
+  check(bool(ready), reason);
+  return ready;
+}
+
+const char* read_phrase(value data, phrase& out) {
+  const recordings none;
+  assets media{none, {}};
+  side decoder(media);
+  decoder.notes(data, out);
+  return decoder.error;
+}
+} // namespace knf::document::detail

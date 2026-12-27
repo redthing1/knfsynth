@@ -1,0 +1,166 @@
+'use strict'
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const M = require('./setup.cjs')
+const patch = (key) => M.library.get(key).open().patch
+const notes = ({ seq }) => seq.events.map(({ id, ...event }) => event)
+
+test('keep the played phrase and take the new sound’s own playing rules', () => {
+  const original = patch('linden')
+  const candidate = patch('relay')
+  const saved = M.copy(candidate)
+  const { patch: result, missing } = M.patternFit(original, candidate).build()
+  assert.deepEqual(missing, [])
+  assert.equal(result.seq.bpm, original.seq.bpm)
+  assert.deepEqual(notes(result), notes(original))
+  assert.deepEqual(result.mods, candidate.mods)
+  assert.deepEqual(result.parts, candidate.parts)
+  result.parts[0].name = 'Local'
+  assert.deepEqual(candidate, saved)
+})
+
+test('snare follows the name before the MIDI key and retains alternate hits', () => {
+  const from = patch('hold')
+  const to = patch('kit')
+  const { patch: result, missing } = M.patternFit(from, to).build()
+  const snare = to.pads.find((d) => d.name === 'Snare')
+  assert.equal(missing.length, 0)
+  assert.equal(snare.key, 38)
+  for (const [i, event] of from.seq.events.entries()) {
+    const hit = result.seq.events[i]
+    if (event.pad === from.pads[0].id) {
+      assert.equal(hit.key, snare.key)
+      assert.equal(hit.pad, snare.id)
+    }
+    assert.equal(hit.alt, event.alt)
+    assert.equal(hit.v, event.v)
+    assert.equal(hit.offset, event.offset)
+  }
+  assert.equal(result.seq.events.length, from.seq.events.length)
+})
+
+test('a smaller kit exposes unmatched pads and rejects conflicting hits on one step', () => {
+  const original = patch('kit')
+  const fit = M.patternFit(original, patch('hold'))
+  const preview = fit.build()
+  assert.equal(preview.missing.length, 3)
+  assert.equal(preview.patch.seq.events.length, 21)
+  for (const r of preview.missing) r.to = null
+  assert.deepEqual(fit.build().missing, [])
+  for (const r of fit.rows) r.to = r.targets[0]
+  assert.throws(() => fit.build(), /two hits at step/)
+  assert.equal(original.seq.events.length, 28)
+})
+
+test('strike holds require a corresponding LFO, even when numeric IDs coincide', () => {
+  const a = patch('init')
+  const before = M.addMod(a, 'lfo', 'Shape', { clock: 2 })
+  a.seq.events[0].holds[before.id] = -0.72
+  const b = patch('init')
+  const unrelated = M.addMod(b, 'lfo', 'Vibrato', { clock: 2 })
+  assert.equal(unrelated.id, before.id)
+  M.addMod(b, 'lfo', 'Shape', { clock: 0 })
+  const target = M.addMod(b, 'lfo', 'Cut', { clock: 2 })
+  const fit = M.patternFit(a, b)
+  assert.deepEqual(fit.rows[0].targets, [unrelated, target])
+  const trial = fit.build()
+  assert.equal(trial.missing.length, 1)
+  assert.deepEqual(trial.patch.seq.events[0].holds, {})
+  fit.rows[0].to = target
+  assert.deepEqual(fit.build().patch.seq.events[0].holds, { [target.id]: -0.72 })
+  fit.rows[0].to = null
+  assert.equal(fit.build().skipped, 1)
+})
+
+test('using a sound replaces one side and restores its selection, take and history on undo', () => {
+  const s = new M.Session(patch('relay'))
+  const original = M.copy(s.p)
+  s.compare(1)
+  s.edit('Fine tune', (p) => (p.main.tune = 1))
+  const part = s.group[1]
+  s.solo = part.id
+  s.rememberEditor(part.amp.id)
+  const rule = s.p.mods.find((m) => m.kind === 'repeat')
+  const take = new M.MidiTake(2)
+  take.clip = [{ key: 68 }]
+  s.state.takes.set(rule.id, take)
+  const saved = M.copy(s.p)
+  const { patch: matched } = M.patternFit(s.p, patch('linden')).build()
+  s.useSound(matched)
+  assert.equal(s.state.past.length, 2)
+  assert.equal(s.solo, '')
+  assert.equal(s.state.takes.size, 0)
+  assert.deepEqual(s.bank[0].p, original)
+  assert.deepEqual(s.p, matched)
+  s.undo()
+  assert.deepEqual(s.p, saved)
+  assert.equal(s.solo, part.id)
+  assert.equal(s.editorFor(), part.amp.id)
+  assert.equal(s.state.takes.get(rule.id), take)
+  s.undo()
+  assert.deepEqual(s.p, original)
+  s.undo(true)
+  s.undo(true)
+  assert.deepEqual(s.p, matched)
+  assert.deepEqual(s.bank[0].p, original)
+})
+
+test('transpose the phrase without changing the note rule, original or source', () => {
+  const original = patch('linden')
+  const relay = patch('relay')
+  const fit = M.patternFit(original, relay)
+  const down = fit.build(-12).patch
+  assert.deepEqual(
+    notes(down),
+    notes(original).map((e) => ({ ...e, key: e.key - 12 }))
+  )
+  assert.deepEqual(down.mods, relay.mods)
+  assert.deepEqual(notes(fit.build().patch), notes(original))
+  assert.throws(() => fit.build(128))
+})
+
+test('the same sound keeps dormant holds and distinguishes pads with the same name', () => {
+  const kit = patch('kit')
+  kit.pads[1].name = kit.pads[0].name
+  const source = M.addMod(kit, 'lfo', 'Sway', { clock: 0 })
+  kit.seq.events[0].holds[source.id] = 0.2
+  const { patch: copy, missing } = M.patternFit(kit, kit).build()
+  assert.deepEqual(missing, [])
+  assert.deepEqual(notes(copy), notes(kit))
+})
+
+test('dropping a pad also drops its holds from the decisions still to make', () => {
+  const kit = patch('kit')
+  const source = M.addMod(kit, 'lfo', 'Edge', { clock: 2 })
+  const target = patch('hold')
+  const open = kit.pads.find((m) => m.name === 'Open hat')
+  const hit = kit.seq.events.find((e) => e.pad === open.id)
+  hit.holds[source.id] = 0.21
+  const fit = M.patternFit(kit, target)
+  const pad = fit.rows.find((r) => r.source === open)
+  const hold = fit.rows.find((r) => r.source === source)
+  pad.to = target.pads[0]
+  for (const row of fit.rows) if (row !== pad && row !== hold) row.to = null
+  assert.deepEqual(fit.build().missing, [hold])
+  pad.to = null
+  assert.deepEqual(fit.build().missing, [])
+  assert.equal(fit.build().skipped, 0)
+})
+
+test('every factory side can preview every phrase on the same instrument', () => {
+  const sounds = Array.from(M.library.values()).flatMap((entry) => {
+    const { patch, other } = entry.open()
+    return other ? [patch, other] : [patch]
+  })
+  for (const source of sounds) {
+    for (const to of sounds) {
+      if (source.device !== to.device) continue
+      const { patch: p, missing } = M.patternFit(source, to).build()
+      assert.equal(p.seq.bpm, source.seq.bpm)
+      if (!missing.length) assert.equal(p.seq.events.length, source.seq.events.length)
+      if (source === to) assert.deepEqual(p, source)
+      if (source.device === 'Voice') assert.deepEqual(notes(p), notes(source))
+    }
+  }
+})

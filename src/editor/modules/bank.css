@@ -1,0 +1,344 @@
+.module.bank .plot.bars {
+  cursor: zoom-in;
+}
+.knf .partial-overview {
+  align-items: stretch;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  gap: 10px;
+}
+.knf .partial-overview .plot.bars {
+  flex: 0 0 32%;
+  cursor: pointer;
+}
+.plot .partial-line {
+  position: absolute;
+  height: 100%;
+  width: 5px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--knf-pointer) 21%, transparent);
+  border-top: 3px solid var(--knf-pointer);
+  pointer-events: none;
+}
+.knf .bank-link {
+  gap: 3px;
+  --knf-button: 18px;
+}
+.knf .bank-link .kf-btn.key {
+  font-size: 10.8px;
+}
+.bank-name {
+  color: var(--knf-muted);
+  max-width: 130px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#editors[data-layout='Partials'] {
+  background: var(--knf-case);
+}
+.bank-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--knf-gap);
+  height: 100%;
+  max-height: 810px;
+}
+.bank-top {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-height: 215px;
+}
+.knf .bank-toolbar {
+  height: auto;
+  padding: 4px 9px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.knf .bank-toolbar .kf-btn {
+  white-space: nowrap;
+}
+.knf .bank-group {
+  gap: 4px;
+  flex: none;
+}
+.knf .bank-group .group-label {
+  font-size: 11px;
+  color: var(--knf-green);
+}
+.bank-group .group-size {
+  font-size: 11px;
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-ink);
+}
+.bank-curves {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  flex: 1;
+  min-height: 140px;
+  margin: 5px 14px 0 10px;
+  gap: 6px;
+}
+.knf .partial-lane {
+  min-height: 0;
+  gap: 10px;
+  align-items: stretch;
+}
+.partial-lane > span {
+  align-self: center;
+  flex: 0 0 40px;
+  color: var(--knf-quiet);
+}
+.knf .plot.partial-curve {
+  cursor: ns-resize;
+}
+.plot.partial-curve.in-group {
+  --ink: var(--knf-green);
+}
+.partial-curve .knot-line {
+  position: absolute;
+  height: 100%;
+  pointer-events: none;
+  border-left: 1px dotted color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.plot.partial-curve .node {
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
+  box-shadow: none;
+}
+.plot.partial-curve .node.chosen {
+  border-color: var(--knf-focus);
+  box-shadow: 0 0 0 2px var(--knf-grid);
+}
+.bank-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  flex: 1;
+  min-height: 140px;
+  margin: 5px 10px 0;
+}
+.bank-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--knf-well);
+}
+.plot.bank-bars {
+  --grid-x: 0;
+  --grid-y: 16.666667%;
+  --knf-minor-grid: var(--knf-grid);
+}
+.plot.bank-bars.group-mode {
+  cursor: pointer;
+}
+.plot.bank-bars .column {
+  fill: var(--knf-ink);
+  opacity: 0.76;
+}
+.plot.bank-bars .column.upper {
+  fill: var(--knf-green);
+  opacity: 0.97;
+}
+.plot.bank-bars .partial-focus {
+  fill: var(--knf-ink);
+  opacity: 0.13;
+}
+.bank-axis {
+  display: grid;
+  height: 19px;
+  background: var(--knf-shade);
+  flex: none;
+  cursor: pointer;
+  touch-action: none;
+}
+.bank-axis .bar-tick {
+  font-weight: 610;
+  line-height: 18px;
+  color: transparent;
+  font-size: 10.5px;
+  text-align: center;
+  justify-self: stretch;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.bank-axis {
+  overflow: hidden;
+}
+.bank-axis .bar-tick:is(:first-child, :last-child) {
+  width: max-content;
+  min-width: 100%;
+}
+.bank-axis .bar-tick:first-child {
+  justify-self: start;
+}
+.bank-axis .bar-tick:last-child {
+  justify-self: end;
+}
+.bank-axis .numbered {
+  color: var(--knf-muted);
+}
+.bank-axis .current {
+  background: var(--knf-key);
+  color: var(--knf-ink);
+}
+.knf .bank-inspect {
+  justify-content: center;
+  gap: 6px 17px;
+  flex-wrap: wrap;
+  padding: 6px 10px 8px;
+}
+.knf .bank-inspect .pair {
+  gap: 5px;
+  --knf-number-width: 69px;
+}
+.bank-inspect .partial-index {
+  --knf-number-width: 36px !important;
+}
+.knf .bank-inspect .kf-btn[aria-pressed='true'] {
+  color: var(--knf-green);
+}
+.bank-base {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+  flex: none;
+  padding: 9px 10px;
+}
+.bank-time {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 4px;
+  min-height: 100px;
+}
+.bank-time .plot {
+  background-color: var(--knf-well);
+}
+.knf .bank-time .field-foot {
+  gap: 3px;
+}
+.knf .bank-time .frame-index {
+  display: inline;
+  white-space: nowrap;
+}
+.bank-scan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  gap: 3px;
+}
+.knf .bank-sound {
+  gap: 6px;
+  justify-content: center;
+}
+.bank-tuning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  --knf-number-width: 52px;
+  --knf-button: 18px;
+}
+.knf .bank-base .group-dials {
+  background: var(--knf-divider);
+  border-radius: var(--knf-corner);
+}
+.knf .group-dials .kf-caption {
+  color: var(--knf-green);
+}
+.knf .bank-base .rotaries {
+  padding-inline: 1px;
+}
+.knf .bank-base .rotaries > .setting {
+  width: var(--knf-width);
+  flex: none;
+}
+@container editors (height < 390px) {
+  .knf .bank-top {
+    min-height: 171px;
+  }
+  .knf .bank-scroll {
+    min-height: 96px;
+  }
+  .knf .bank-time {
+    min-height: 88px;
+  }
+  .knf .bank-base {
+    padding-block: 5px;
+  }
+}
+@container editors (width < 778px) {
+  .bank-base {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+  }
+  .bank-base:has(.bank-scan) .bank-sound {
+    width: 100%;
+  }
+}
+@container editors (width < 620px) {
+  .knf .bank-toolbar {
+    justify-content: center;
+    gap: 5px;
+  }
+  .knf .bank-toolbar > .kf-slot {
+    display: none;
+  }
+  .knf .bank-inspect {
+    gap: 5px 9px;
+  }
+  .bank-base .bank-time {
+    flex-basis: 100%;
+  }
+  .knf .bank-base {
+    gap: 5px;
+    padding: 6px;
+    align-items: center;
+  }
+  .knf .bank-base .bank-scan {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .knf .bank-sound {
+    gap: 2px;
+  }
+}
+@container editors (width < 366px) {
+  .knf .bank-toolbar {
+    padding: 4px 1px;
+  }
+  .knf .bank-group {
+    gap: 2px;
+  }
+  .knf .bank-base .bank-scan {
+    padding: 0;
+  }
+  .knf .bank-base .bank-scan .kf-select {
+    --knf-select-width: 91px;
+  }
+  .knf .bank-sound .bank-tuning {
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .knf .bank-base .bank-sound {
+    flex-wrap: wrap;
+  }
+  .knf .bank-sound .pair {
+    gap: 3px;
+  }
+}
+@media (max-width: 640px) {
+  #context:has(.bank-name) .scopes {
+    order: 2;
+  }
+}

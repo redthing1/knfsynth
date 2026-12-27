@@ -1,0 +1,67 @@
+#pragma once
+
+#include "knf/player/voices.hpp"
+
+namespace knf::player {
+
+struct repeat_position {
+  int step{-1}, accent{-1};
+  double value{};
+};
+
+struct beat_action {
+  bool release{}, hit{};
+};
+
+// distance to each edge is in beats. a tempo change during a gate moves its
+// end, and a new render block never restarts the figure.
+class repeat_cycle {
+  bool started{};
+  frame index{};
+  double remaining{};
+  std::optional<double> gate;
+  repeat_position visible;
+
+  void start(const control_values&, beat_span, repeat_start) noexcept;
+
+public:
+  void seek(const control_values&, beat_span) noexcept;
+  beat_action tick(const module_spec&, beat_span) noexcept;
+  unsigned available(beat_span, unsigned frames) const noexcept;
+  void advance(double beats) noexcept;
+
+  const repeat_position& position() const noexcept {
+    return visible;
+  }
+
+  frame current() const noexcept {
+    return index - 1;
+  }
+};
+
+class repeat_rule {
+  std::vector<node_id> pads;
+  bool accepts(node_id pad) const noexcept;
+
+public:
+  const module_spec& settings;
+  repeat_cycle cycle;
+
+  repeat_rule(const module_spec&, std::span<const part>);
+
+  bool follows(std::span<const key_state>) const noexcept;
+
+  bool reserves(const note&) const noexcept;
+
+  bool uses_midi() const noexcept {
+    return settings.base.channel && settings.base.playback;
+  }
+
+  bool plays_notes() const noexcept {
+    return !pads.empty() && !uses_midi();
+  }
+
+  // the caller owns a fixed buffer so selecting a chord never allocates.
+  unsigned select(std::span<const key_state>, std::span<key_state>) const noexcept;
+};
+} // namespace knf::player

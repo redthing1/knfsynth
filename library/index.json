@@ -1,0 +1,115 @@
+{
+  "defaults": {
+    "Voice": "bass",
+    "Drum": "kit"
+  },
+  "presets": {
+    "bass": {
+      "category": "Bass",
+      "first": 36
+    },
+    "relay": {
+      "category": "Bass",
+      "first": 36,
+      "dock": "Repeat"
+    },
+    "undertow": {
+      "category": "Bass",
+      "first": 24
+    },
+    "updraft": {
+      "category": "Bass",
+      "first": 36
+    },
+    "crosswind": {
+      "title": "Crosswind",
+      "category": "Sweep",
+      "first": 36,
+      "hold": 330
+    },
+    "frost": {
+      "category": "Texture",
+      "first": 36,
+      "hold": 900
+    },
+    "glass": {
+      "category": "Chords"
+    },
+    "ripple": {
+      "title": "Ripple",
+      "category": "Chords",
+      "first": 48,
+      "dock": "Strip",
+      "hold": 1550
+    },
+    "bronze": {
+      "category": "Struck body"
+    },
+    "glaze": {
+      "title": "Glaze",
+      "category": "Bell",
+      "first": 72
+    },
+    "linden": {
+      "title": "Linden",
+      "category": "Pluck",
+      "first": 60
+    },
+    "kit": {
+      "category": "Kit",
+      "pad": "n8"
+    },
+    "ghosts": {
+      "category": "Snare",
+      "pad": "n42",
+      "zoom": 125,
+      "dock": "Motion"
+    },
+    "heelToe": {
+      "category": "Impact",
+      "dock": "Pattern"
+    },
+    "hold": {
+      "category": "Touch",
+      "dock": "Pattern",
+      "velocity": 108
+    },
+    "turn": {
+      "title": "Turn",
+      "category": "Motion",
+      "first": 36
+    },
+    "rain": {
+      "title": "Rain",
+      "category": "Texture",
+      "zoom": 4000,
+      "hold": 3000
+    },
+    "sweep": {
+      "category": "Filter"
+    },
+    "fortyTwo": {
+      "category": "Group",
+      "first": 36
+    },
+    "taps": {
+      "title": "Taps",
+      "category": "Strike",
+      "zoom": 125
+    },
+    "pair": {
+      "title": "Pair",
+      "category": "Interaction"
+    },
+    "init": {
+      "category": "Build"
+    },
+    "crowded": {
+      "category": "Scale"
+    },
+    "emptyKit": {
+      "category": "Build"
+    }
+  },
+  "defaultRecording": "roundTap"
+}

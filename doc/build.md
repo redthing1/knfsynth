@@ -1,0 +1,117 @@
+# Building KNF
+
+Open [web/index.html](../web/index.html) directly to play the packaged instrument. Run the commands below from the repository root when changing the code.
+
+## App and plug-in together
+
+On macOS install a recent Xcode toolchain, CMake 3.25 or newer and Node.js 22. On Linux use a C++20 compiler plus the [standalone](#standalone) and [plug-in](#linux-and-windows) development packages. Run this [CMake workflow](https://cmake.org/cmake/help/v3.25/manual/cmake.1.html#run-a-workflow-preset) from the KNF directory.
+
+```sh
+cmake --workflow --preset desktop
+```
+
+It builds both instruments, their editor and the standalone app, then runs the tests. The first build fetches the pinned archives. Open `build/desktop/bin/KNF.app` on a Mac or run `build/desktop/bin/KNF` on Linux. Multi-configuration generators add a Release subdirectory inside bin. Try a patch here before installing the plug-in.
+
+With REAPER closed, install the plug-in for the current user. Choose your platform’s command.
+
+```sh
+# macOS
+cmake --install build/desktop --config Release --component plugin --prefix "$HOME/Library/Audio/Plug-Ins/CLAP"
+
+# Linux
+cmake --install build/desktop --config Release --component plugin --prefix "$HOME/.clap"
+```
+
+[Try a session](#try-a-session). The standalone app can stay where it was built. To copy it to your Mac’s Applications folder, use `cmake --install build/desktop --config Release --component standalone --prefix "$HOME/Applications"`.
+
+## Native
+
+Use a C and C++20 toolchain, CMake 3.20 or newer and Node.js 22. The build uses Node to read the [control catalog](../src/knf/patch/catalog.js). CMake fetches the pinned [yyjson reader](https://github.com/ibireme/yyjson/releases/tag/0.13.0) once per build directory. It verifies the archive and compiles one C file. For an offline build, pass `-DFETCHCONTENT_SOURCE_DIR_YYJSON=/path/to/yyjson-0.13.0` to CMake.
+
+```sh
+cmake -S . -B build/native -DCMAKE_BUILD_TYPE=Release
+cmake --build build/native --config Release
+ctest --test-dir build/native -C Release --output-on-failure
+```
+
+The default generator can use Apple Clang on macOS, GCC or Clang on Linux, or Visual Studio on Windows. The player lives in `src/knf/`. The reader in `src/document/` opens a complete `.knf.json` file, checks both sides and prepares the selected graph. The host keeps the original document for saving.
+
+## Standalone
+
+Use the [native tools](#native). On macOS use Xcode with the macOS SDK. On Linux install pkg-config and development files for GTK 3, WebKitGTK `webkit2gtk-4.1` 2.40 or newer and ALSA. The standalone target builds [miniaudio](https://github.com/mackron/miniaudio/releases/tag/0.11.26) for playback and [RtMidi](https://github.com/thestk/rtmidi/releases/tag/6.1.0) for input from verified archives.
+
+```sh
+cmake -S . -B build/app -DCMAKE_BUILD_TYPE=Release -DKNF_BUILD_STANDALONE=ON
+cmake --build build/app --config Release --parallel --target knf_app
+```
+
+Open `build/app/bin/KNF.app` on macOS or run `build/app/bin/KNF` on Linux. With a multi-configuration generator look in `bin/Release`. The Linux executable and the executable inside the Mac bundle also take a patch or A/B file as their first argument. For example, on Linux run `build/app/bin/KNF library/voice/glaze.knf.json`.
+
+**Output** selects a device and the requested buffer size. **MIDI** connects one input. Choose Off to release it. The engine runs at 48 kHz and the device layer adapts the output rate. Core Audio and direct ALSA start at 128 frames. PulseAudio starts at 2,048 frames. Try a shorter buffer for faster response. If audio stops, the editor stays open. Try selecting System output after unplugging an interface. Save edits through the folder menu. Device choices last for this run.
+
+## REAPER plug-in
+
+One CLAP package supplies **KNF Voice** and **KNF Drum**. The build uses the native prerequisites above and the [CLAP 1.2.11 headers](https://github.com/free-audio/clap/tree/1.2.11/include). For an offline checkout also set `-DFETCHCONTENT_SOURCE_DIR_CLAP=/path/to/clap-1.2.11`. The editor and library are embedded. The checked-in WebAssembly package supports the editor’s graphs and file reader. Native C++ renders the music, including when the window is closed.
+
+### macOS
+
+To build only the plug-in with a recent Xcode toolchain, use the commands below. Close REAPER before the install step.
+
+```sh
+cmake -S . -B build/plugin -DCMAKE_BUILD_TYPE=Release \
+  -DKNF_BUILD_CLAP=ON -DKNF_BUILD_EDITOR=ON
+cmake --build build/plugin --config Release --parallel
+ctest --test-dir build/plugin -C Release --output-on-failure
+cmake --install build/plugin --config Release --prefix "$HOME/Library/Audio/Plug-Ins/CLAP"
+```
+
+CMake produces `KNF.clap` with a Cocoa window and WebKit editor.
+
+### Linux and Windows
+
+- **Linux with an X11 editor** uses the first three commands above. Install development files for `pkg-config`, X11 and WebKitGTK `webkit2gtk-4.1` 2.40 or newer. Run `cmake --install build/plugin --config Release --prefix "$HOME/.clap"`. Keep `KNF-editor` beside `KNF.clap`. The helper runs the GTK event loop separately. The host must support CLAP file descriptor callbacks.
+- **Windows** currently exposes host controls and state. Use the same configure command on one line with `-DKNF_BUILD_EDITOR=OFF`, then build and test. In PowerShell use `cmake --install build/plugin --config Release --prefix "$env:LOCALAPPDATA\Programs\Common\CLAP"`.
+- **Without an editor** on any platform use `-DKNF_BUILD_EDITOR=OFF`. The host can play and restore saved sessions. Use a build with the editor to browse and edit sounds.
+
+### Try a session
+
+In REAPER add KNF Voice to a track, open Undertow, and play or enter MIDI. Travel is already in the first macro slot. Right-click its name and use **Host automation** to inspect the binding. Record a sweep with the track in Touch, then return it to Read. Add KNF Drum on a second track and open Hold. Save the project, quit, reopen and play before opening either editor. The sweep and the kit should both play. **Save A + B** in the editor also creates a portable file for the web instrument.
+
+With CLAP enabled, `ctest` also loads the built plug-in as a host would. It checks factory state, short reads and writes, parameter changes, timing, note lifetimes and the audio against the WebAssembly player. It does not open a window.
+
+## WebAssembly
+
+Install the [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34) for your build machine. Set `WASI_SDK_PATH` to the extracted folder. With CMake 3.25 or newer run `cmake --workflow --preset web` to build, package and test. On Windows select Ninja via `CMAKE_GENERATOR`. To run the individual steps use a separate build directory.
+
+```sh
+cmake -S . -B build/wasm -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$WASI_SDK_PATH/share/cmake/wasi-sdk-p1.cmake"
+cmake --build build/wasm --target knf-package
+```
+
+On Windows use Ninja for the cross build and pass `-G Ninja`. In PowerShell use `$env:WASI_SDK_PATH` and put the configure command on one line.
+
+The packaging target checks that the module has no system imports. It updates the two generated scripts that let the instrument run from a local folder. Rebuild after changing C++ or the control catalog.
+
+## Presets
+
+Save a single patch or an A/B pair into [library/voice](../library/voice/) or [library/drum](../library/drum/) as `my_sound.knf.json`. Names must be unique across both folders. Optional categories and starting views go in [library/index.json](../library/index.json).
+
+```sh
+node tools/library.cjs
+node tools/library.cjs --check
+```
+
+This step only needs Node. Editing a sound in the running instrument requires no build.
+
+## Checks
+
+```sh
+node --test test/web/*.cjs
+node test/load.cjs
+cmake --build build/native --target knf-format
+```
+
+The load run reports timing and signal energy for held notes and overlapping releases.
+
+The format target appears when CMake finds clang-format. Use version 22 for the checked-in style. Native tests exercise signal processing, note lifetime, graph changes and allocations in the render loop. The recall check compares a fresh native process reading each factory file in 127-frame blocks with the packaged browser player rendering 128 frames at a time. It also checks an edited comparison with embedded samples at 44.1 and 96 kHz. Repackage after a sound change before comparing the builds. The JavaScript tests exercise the packaged player, patches and editor interactions.

@@ -1,0 +1,145 @@
+#include "host/monitor.hpp"
+#include "knf/dsp/signal.hpp"
+
+#include <algorithm>
+
+namespace knf::host {
+
+void monitor::append(strike_record record) noexcept {
+  if (count == limits::events) {
+    interrupted();
+    return;
+  }
+  const auto index = 1 + record.size() * count++;
+  std::copy(record.begin(), record.end(), hits.begin() + index);
+}
+
+void monitor::struck(const player::note& note, node_id rule) noexcept {
+  append(
+      {0,
+       double(note.id),
+       double(note.key),
+       double(note.pad),
+       double(note.alternate),
+       double(rule),
+       double(note.velocity),
+       double(note.channel)}
+  );
+}
+
+void monitor::generated(
+    const player::key_state& key, player::gate_stamp at, int position
+) noexcept {
+  const auto& note = key.trigger;
+  append(
+      {1,
+       double(note.key - key.shift),
+       double(note.key),
+       double(note.pad),
+       double(note.alternate),
+       double(key.rule),
+       double(note.velocity),
+       double(position),
+       double(at.sample),
+       at.beat,
+       double(at.id)}
+  );
+}
+
+void monitor::ended(node_id rule, player::gate_stamp at) noexcept {
+  append({2, double(rule), double(at.id), double(at.sample), at.beat});
+}
+
+void monitor::interrupted() noexcept {
+  count = 0;
+  append({3});
+}
+
+const double* monitor::take_hits() noexcept {
+  if (!count) {
+    return nullptr;
+  }
+  hits[0] = 1 + std::tuple_size_v<strike_record> * count;
+  count = 0;
+  return hits.data();
+}
+
+void monitor::record(unsigned type, node_id id, double value) noexcept {
+  data[end++] = type;
+  data[end++] = id;
+  data[end++] = value;
+}
+
+void monitor::active(node_id id, double age, double gate, double pitch, bool newest) noexcept {
+  record(newest ? 0 : 9, id, age);
+  record(7, id, gate);
+  record(8, id, pitch);
+}
+
+void monitor::resolved(node_id id, unsigned port, double value) noexcept {
+  record(10 + port, id, value);
+}
+
+void monitor::cursor(node_id id, double value) noexcept {
+  record(1, id, value);
+}
+
+void monitor::loss(node_id id, double value) noexcept {
+  record(2, id, value);
+}
+
+const double* monitor::read(player::instrument& player, node_id pad, double rate) noexcept {
+  end = header;
+  const auto status = player.inspect(pad);
+  data[1] = status.now / rate;
+  data[2] = status.position;
+  data[3] = status.running;
+  data[4] = status.step;
+  data[5] = status.count;
+  data[6] = status.peak;
+  data[7] = -1;
+
+  if (player.current()) {
+    for (const auto& rule : player.current()->rules()) {
+      const auto& active = rule.cycle.position();
+      if (active.step >= 0) {
+        record(5, rule.settings.id, active.step);
+        record(6, rule.settings.id, active.accent);
+      }
+    }
+  }
+
+  if (const auto* v = status.current) {
+    const auto& note = v->playing.trigger;
+    data[7] = note.key;
+    data[8] = note.velocity;
+    data[9] = note.pad;
+    data[10] = note.alternate;
+    data[11] = 1000. * (status.now - v->start) / rate;
+    data[12] = status.now >= v->playing.gate ? 1000. * (v->playing.gate - v->start) / rate : -1;
+    data[13] = v->phase;
+    data[14] = status.pitch;
+
+    const auto& values = v->controls.values;
+    for (unsigned i = 0; i < player::input_count; ++i) {
+      record(3, ids::inputs[i], values[i]);
+    }
+    const auto& mods = player.current()->settings().modulators;
+    for (unsigned i = 0; i < mods.size(); ++i) {
+      const auto& mod = mods[i];
+      record(3, mod.id, values[player::input_count + i]);
+      if (mod.kind == module_kind::lfo && mod.base.on) {
+        cursor(mod.id, signal::fraction(v->cycles[i]));
+      }
+    }
+    if (v->event) {
+      for (const auto& hold : v->event->holds) {
+        record(4, hold.target, hold.value);
+      }
+    }
+  }
+
+  data[0] = end;
+  return data.data();
+}
+} // namespace knf::host

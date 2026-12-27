@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+/build/
+/build-*/
+/out/
+CMakeUserPresets.json
+node_modules/
+
+*.RPP*
+*.rpp*
+*.reapeaks
+*.wav
+*.flac
+*.aiff
+*.mp3
+*.mid

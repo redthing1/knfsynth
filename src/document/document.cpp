@@ -1,0 +1,103 @@
+#include "document/reader.hpp"
+
+namespace knf::document {
+namespace {
+
+result read_file(
+    std::string_view bytes,
+    bool play,
+    recordings* collected,
+    const recordings* previous = nullptr
+) {
+  using namespace detail;
+  constexpr auto invalid = "Invalid instrument file";
+  json file(bytes);
+  const auto root = file.root();
+  if (!yyjson_is_obj(root)) {
+    return {{}, invalid};
+  }
+
+  reader decoder;
+  result out;
+  recordings loaded;
+  if (auto items = get(root, "recordings")) {
+    if (previous) {
+      return {{}, "Unexpected recording data"};
+    }
+    decode_recordings(decoder, items, loaded);
+    if (decoder.error) {
+      return {{}, decoder.error};
+    }
+  }
+
+  assets media{previous ? *previous : loaded, {}};
+  const bool pair = string(get(root, "format")) == "KNF A/B";
+  out.sides = pair ? 2 : 1;
+  const auto sides = get(root, "sides");
+  if (pair) {
+    constexpr auto issue = "Invalid comparison";
+    out.active = decoder.integer(get(root, "active"), 1, issue);
+    if (decoder.integer(get(root, "version"), 1, issue) != 1 || decoder.error ||
+        yyjson_arr_size(sides) != 2) {
+      return {{}, issue};
+    }
+    const auto device = [&](unsigned i) {
+      return string(get(yyjson_arr_get(sides, i), "device"));
+    };
+    if (device(0) != device(1)) {
+      return {{}, "Mixed instruments in comparison"};
+    }
+  } else if (sides || get(root, "format")) {
+    return {{}, invalid};
+  }
+
+  for (unsigned i = 0; i < out.sides; ++i) {
+    const auto patch = pair ? yyjson_arr_get(sides, i) : root;
+    side graph(media);
+    const bool active = i == out.active;
+    if (active) {
+      out.drum = string(get(patch, "device")) == "Drum";
+    }
+    auto sound = graph.read(patch, play && active, active ? &out.macros : nullptr);
+    if (graph.error) {
+      return {{}, graph.error};
+    }
+    if (sound) {
+      out.sound = std::move(sound);
+    }
+  }
+  if (media.referenced.size() != media.available.size()) {
+    return {{}, "Unreferenced recording"};
+  }
+  if (collected) {
+    *collected = std::move(loaded);
+  }
+  return out;
+}
+
+} // namespace
+
+result open(std::string_view bytes, recordings* collected) {
+  return read_file(bytes, true, collected);
+}
+
+result snapshot(std::string_view bytes, const recordings& media, bool play) {
+  return read_file(bytes, play, nullptr, &media);
+}
+
+const char* validate(std::string_view bytes, recordings* collected) {
+  return read_file(bytes, false, collected).error;
+}
+
+result prepare(std::string_view bytes, const recordings& available) {
+  detail::json patch(bytes);
+  detail::assets media{available, {}};
+  detail::side graph(media);
+  auto sound = graph.read(patch.root(), true);
+  return {std::move(sound), graph.error, 0, 1};
+}
+
+const char* read_phrase(std::string_view bytes, phrase& out) {
+  return detail::read_phrase(detail::json(bytes).root(), out);
+}
+} // namespace knf::document

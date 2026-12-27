@@ -1,0 +1,114 @@
+#include "knf/dsp/signal.hpp"
+#include "knf/player/render.hpp"
+
+namespace knf::player {
+namespace {
+
+double at_strike(const voice& v, const module_spec& mod) noexcept {
+  if (v.event) {
+    for (const auto& hold : v.event->holds) {
+      if (hold.target == mod.id) {
+        return hold.value;
+      }
+    }
+  }
+  return signal::lfo(mod.base, v.phase * mod.base.rate);
+}
+
+double global_cycle(const control_values& m, render_time time) noexcept {
+  switch (int(m.clock)) {
+  case 3:
+    return time.beat / tempo::period_beats(m);
+  case 4:
+    return time.song_seconds * m.rate;
+  default:
+    return time.midpoint() * m.rate / time.rate;
+  }
+}
+
+double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
+  if (!note.captured[slot]) {
+    note.captured[slot] = true;
+    note.cycles[slot] = note.phase * mod.base.rate;
+    note.locks[slot] = at_strike(note, mod);
+  }
+  return note.locks[slot];
+}
+
+} // namespace
+
+void motion::sample(const program& patch, render_time time, double aftertouch) noexcept {
+  pressure = aftertouch;
+  count = 0;
+  auto rules = patch.rules();
+  for (const auto& mod : patch.settings().modulators) {
+    auto& src = sampled[count++];
+    src = {};
+    const auto& m = mod.base;
+    if (mod.kind == module_kind::repeat) {
+      src.value = rules.front().cycle.position().value;
+      rules = rules.subspan(1);
+    } else if (mod.kind == module_kind::macro) {
+      src.value = m.value * .01;
+    } else if (m.on && mod.kind == module_kind::map) {
+      src.per_note = m.input != 2;
+      if (!src.per_note) {
+        src.value = signal::map_value(m, 127 * pressure);
+      }
+    } else if (m.on) {
+      src.per_note = mod.kind == module_kind::env || m.clock == 1 || m.clock == 2;
+      if (!src.per_note) {
+        src.phase = global_cycle(m, time);
+        src.value = signal::lfo(m, src.phase);
+      }
+    }
+  }
+}
+
+void motion::apply(
+    voice& v, const program& patch, render_time time, double pitch
+) const noexcept {
+  const double age = (time.midpoint() - v.start) / time.rate;
+  const double gate = (v.playing.gate - v.start) / time.rate;
+
+  auto& controls = v.controls;
+  controls.key = {age * 1000, 1000. * (v.playing.gate - v.start) / time.rate};
+  controls.input(ids::key) = signal::unit((pitch - 24) / 72);
+  controls.input(ids::pressure) = pressure;
+
+  for (unsigned i = 0; i < count; ++i) {
+    auto& value = controls.custom(i);
+    const auto& src = sampled[i];
+    if (!src.per_note) {
+      value = src.value;
+      v.cycles[i] = src.phase;
+      continue;
+    }
+
+    const auto& mod = patch.settings().modulators[i];
+    const auto& m = mod.base;
+    if (mod.kind == module_kind::map) {
+      const double x = m.input == 0 ? pitch : v.playing.trigger.velocity;
+      value = signal::map_value(m, x);
+    } else if (mod.kind == module_kind::env) {
+      value = signal::envelope(m, gate * 1000)(age * 1000);
+    } else if (m.clock == 2) {
+      value = capture(v, i, mod);
+    } else {
+      v.cycles[i] = age * m.rate;
+      value = signal::lfo(m, v.cycles[i]);
+    }
+  }
+}
+
+void motion::apply(modulation_frame& tail) const noexcept {
+  // keep the final strike values, while performance and clocks remain live.
+  tail.input(ids::pressure) = pressure;
+  for (unsigned i = 0; i < count; ++i) {
+    if (!sampled[i].per_note) {
+      tail.custom(i) = sampled[i].value;
+    }
+  }
+}
+
+} // namespace knf::player

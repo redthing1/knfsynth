@@ -1,0 +1,61 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "release",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BUILD_TESTING": true }
+    },
+    {
+      "name": "desktop",
+      "inherits": "release",
+      "displayName": "Standalone and CLAP with the shared editor",
+      "cacheVariables": {
+        "KNF_BUILD_CLAP": true,
+        "KNF_BUILD_EDITOR": true,
+        "KNF_BUILD_STANDALONE": true
+      }
+    },
+    {
+      "name": "web",
+      "inherits": "release",
+      "displayName": "WebAssembly player and factory library",
+      "toolchainFile": "$env{WASI_SDK_PATH}/share/cmake/wasi-sdk-p1.cmake"
+    }
+  ],
+  "buildPresets": [
+    { "name": "desktop", "configurePreset": "desktop", "configuration": "Release" },
+    { "name": "web", "configurePreset": "web", "targets": ["knf-package"] }
+  ],
+  "testPresets": [
+    {
+      "name": "checks",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "desktop", "inherits": "checks", "configurePreset": "desktop", "configuration": "Release" },
+    { "name": "web", "inherits": "checks", "configurePreset": "web" }
+  ],
+  "workflowPresets": [
+    {
+      "name": "desktop",
+      "displayName": "Build and check the app and both instruments",
+      "steps": [
+        { "type": "configure", "name": "desktop" },
+        { "type": "build", "name": "desktop" },
+        { "type": "test", "name": "desktop" }
+      ]
+    },
+    {
+      "name": "web",
+      "displayName": "Rebuild the offline browser instrument",
+      "steps": [
+        { "type": "configure", "name": "web" },
+        { "type": "build", "name": "web" },
+        { "type": "test", "name": "web" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+#include "knf/player/voices.hpp"
+#include "knf/dsp/signal.hpp"
+
+#include <algorithm>
+#include <numeric>
+
+namespace knf::player {
+
+void voice_fade::begin(frame now, double rate, double ms) noexcept {
+  const double length = rate * (ms * .001);
+  if (start != indefinite) {
+    // an additional choke can shorten a fade, never restart it at full volume.
+    if (now - start + length >= duration) {
+      return;
+    }
+    initial = level(now);
+  }
+
+  start = now;
+  duration = length;
+}
+
+double voice::pitch(const control_values& output, double time, double rate) const noexcept {
+  const double key = playing.trigger.key;
+  if (!output.glide || glide_from == key) {
+    return key;
+  }
+
+  const double progress = (time - glide_at) * 1000 / rate / output.glide;
+  return key + (glide_from - key) * signal::unit(1 - progress);
+}
+
+void voice::retarget(key_state key, double from, frame time) noexcept {
+  playing = key;
+  glide_from = from;
+  glide_at = time;
+  controls.input(ids::velocity) = key.trigger.velocity / 127.;
+  controls.input(ids::key) = signal::unit((key.trigger.key - 24.) / 72.);
+}
+
+voices::voices() noexcept {
+  std::iota(order.begin(), order.end(), 0u);
+}
+
+void voices::reset() noexcept {
+  count = 0;
+  keys = 0;
+  lead = nullptr;
+}
+
+void voices::retire(unsigned position) noexcept {
+  const auto slot = order[position];
+  if (lead == &pool[slot]) {
+    lead = nullptr;
+  }
+
+  std::move(order.begin() + position + 1, order.begin() + count, order.begin() + position);
+  order[--count] = slot;
+}
+
+voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
+  while (count >= capacity) {
+    unsigned first = 0;
+    while (first < count && (*this)[first].playing.gate > now &&
+           (*this)[first].fade.start > now) {
+      ++first;
+    }
+    if (first == count && generated) {
+      // a repeating attack may take an older repeat, never its sustained parent.
+      first = 0;
+      while (first < count && !(*this)[first].playing.rule) {
+        ++first;
+      }
+      if (first == count) {
+        return nullptr;
+      }
+    }
+    retire(first < count ? first : 0);
+  }
+
+  const unsigned slot = order[count++];
+  auto& next = pool[slot];
+  next = {};
+  next.slot = slot;
+  next.start = now;
+  return &next;
+}
+
+void voices::remember(const key_state& key, frame now) noexcept {
+  if (!key.automatic) {
+    for (unsigned i = 0; i < keys; ++i) {
+      if (!held[i].automatic && held[i].trigger.id == key.trigger.id) {
+        std::move(held.begin() + i + 1, held.begin() + keys, held.begin() + i);
+        --keys;
+        release(key.trigger.id, now);
+        break;
+      }
+    }
+  }
+  if (keys == held.size()) {
+    std::move(held.begin() + 1, held.end(), held.begin());
+    --keys;
+  }
+  held[keys++] = key;
+}
+
+void voices::release_rule(node_id rule, frame now) noexcept {
+  for (unsigned i = 0; i < count; ++i) {
+    auto& key = (*this)[i].playing;
+    if (key.rule == rule) {
+      key.gate = std::min(key.gate, now);
+    }
+  }
+}
+
+void voices::release_lead(frame now) noexcept {
+  if (lead) {
+    lead->playing.gate = now;
+  }
+  lead = nullptr;
+}
+
+bool voices::release(node_id id, frame now, bool automatic) noexcept {
+  bool changed = false;
+  auto lift = [&](key_state& key) {
+    if (key.automatic == automatic && (!id || key.trigger.id == id) && key.gate > now) {
+      key.gate = now;
+      changed = true;
+    }
+  };
+  for (unsigned i = 0; i < keys; ++i) {
+    lift(held[i]);
+  }
+  for (unsigned i = 0; i < count; ++i) {
+    lift((*this)[i].playing);
+  }
+  return changed;
+}
+
+void voices::expire(const control_values& output, frame now, double rate) noexcept {
+  if (!keys) {
+    return;
+  }
+
+  const bool lift_lead = held[keys - 1].gate <= now;
+  auto end = std::remove_if(held.begin(), held.begin() + keys, [=](const auto& key) {
+    return key.gate <= now;
+  });
+  keys = unsigned(end - held.begin());
+
+  if (!keys) {
+    release_lead(now);
+  } else if (lead && lift_lead) {
+    // only the top note changed. resume the previous held key without an attack.
+    lead->retarget(held[keys - 1], lead->pitch(output, now, rate), now);
+  }
+}
+
+voice* voices::press(
+    const strike& hit, const control_values& output, frame now, double rate, bool audible
+) noexcept {
+  remember(hit.key, now);
+  return audible ? start(hit, output, now, rate) : nullptr;
+}
+
+voice* voices::start(
+    const strike& hit, const control_values& output, frame now, double rate
+) noexcept {
+  const auto& trigger = hit.key.trigger;
+  const bool generated = hit.key.rule != 0;
+  const bool mono = !generated && !trigger.pad && output.mode > 0;
+  const double from = mono && lead ? lead->pitch(output, now, rate) : trigger.key;
+  if (mono) {
+    if (lead && output.mode == 2) {
+      lead->retarget(hit.key, from, now);
+      return nullptr;
+    }
+    if (lead) {
+      lead->fade.begin(now, rate);
+    }
+  }
+
+  auto* slot = acquire(unsigned(output.voices), now, generated);
+  if (!slot) {
+    return nullptr;
+  }
+
+  const bool restrike = !trigger.pad && !output.mode && output.restrike > 0;
+  if (hit.choke || restrike) {
+    for (unsigned i = 0; i + 1 < count; ++i) {
+      auto& v = (*this)[i];
+      const bool same_rule = v.playing.rule == hit.key.rule;
+      const auto& prior = v.playing.trigger;
+      if (restrike && same_rule && !prior.pad && prior.key == trigger.key) {
+        v.fade.begin(now, rate, output.restrike);
+      }
+      if (hit.choke && v.choke == hit.choke &&
+          (!generated || prior.pad != trigger.pad || same_rule)) {
+        v.fade.begin(now, rate);
+      }
+    }
+  }
+
+  auto& next = *slot;
+  next.retarget(hit.key, from, now);
+  next.event = hit.event;
+  next.phase = hit.phase;
+  next.choke = hit.choke;
+  next.controls.input(ids::random) = signal::dice(++serial) * 2 - 1;
+  if (trigger.pad) {
+    next.scope = trigger.alternate ? stroke::alternate : stroke::main;
+  }
+  if (mono) {
+    lead = &next;
+  }
+  return &next;
+}
+
+unsigned voices::available(unsigned frames, frame now) const noexcept {
+  for (unsigned i = 0; i < count; ++i) {
+    const auto end = pool[order[i]].playing.gate;
+    if (end > now && end < now + frames) {
+      frames = unsigned(end - now);
+    }
+  }
+  for (const auto& key : inputs()) {
+    if (key.gate > now && key.gate < now + frames) {
+      frames = unsigned(key.gate - now);
+    }
+  }
+  return frames;
+}
+} // namespace knf::player

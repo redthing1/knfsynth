@@ -1,0 +1,108 @@
+#pragma once
+
+#include "knf/patch/pattern.hpp"
+
+#include <limits>
+#include <optional>
+
+namespace knf::player {
+
+using frame = std::int64_t;
+constexpr frame indefinite = std::numeric_limits<frame>::max();
+
+struct note {
+  node_id id{};
+  int key{48};
+  int velocity{100};
+  node_id pad{};
+  bool alternate{};
+  node_id preview{};
+  int channel{}; // 1–16 for MIDI, zero for local keys and pattern events
+};
+
+struct tempo {
+  double bpm;
+
+  double seconds(double steps = 1) const noexcept {
+    return steps * 15 / bpm;
+  }
+
+  static double period_beats(const control_values& lfo) noexcept;
+  double period(const control_values& lfo) const noexcept;
+
+  double onset(unsigned position, double swing, double offset) const noexcept;
+};
+
+// host positions describe the sample at which they arrive. a count-in can be negative.
+struct transport {
+  std::optional<double> beat;
+  double bpm{};
+  double tempo_increment{};
+  bool playing{};
+  std::optional<double> seconds{};
+};
+
+// length in beats of a run of samples, including a host tempo ramp.
+struct beat_span {
+  double first{};
+  double step{};
+  double change{};
+
+  double elapsed(unsigned frames) const noexcept;
+  bool due(double remaining) const noexcept;
+  unsigned before(double remaining, unsigned frames) const noexcept;
+};
+
+class project_clock {
+  double seconds_offset{};
+  frame anchor{};
+  double first_beat{}, bpm{}, increment{};
+  bool rolling{};
+
+public:
+  void sync(transport, frame now, double rate, double local_bpm) noexcept;
+  double beat_at(double sample, double rate) const noexcept;
+  beat_span window(
+      frame now, double rate, double local_bpm, std::optional<frame> preview
+  ) const noexcept;
+
+  double seconds_at(double sample, double rate, double local, bool preview) const noexcept {
+    return preview && !rolling ? local : seconds_offset + sample / rate;
+  }
+
+  bool has_beats(bool preview) const noexcept {
+    return bpm > 0 && (rolling || !preview);
+  }
+};
+
+double start_seconds(const pattern&, const step&) noexcept;
+frame duration(const pattern&, const step&, double rate) noexcept;
+
+// a pattern is one note source. the player's sample clock continues when
+// the preview stops, so held keys and effect tails remain audible.
+class timeline {
+  struct entry {
+    frame at;
+    const step* event;
+  };
+
+  std::array<entry, limits::events> order{};
+  frame length{1};
+  unsigned count{}, cursor{}, steps{};
+  int current{-1};
+
+public:
+  bool running{};
+  frame position{};
+
+  void rebuild(const pattern&, double rate) noexcept;
+  void rewind(bool play) noexcept;
+  const step* next() noexcept;
+  unsigned available(unsigned frames) const noexcept;
+
+  int step_index() const noexcept {
+    return current;
+  }
+};
+
+} // namespace knf::player

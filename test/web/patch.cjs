@@ -1,0 +1,496 @@
+'use strict'
+const test = require('node:test')
+const a = require('node:assert/strict')
+const M = require('./setup.cjs')
+const roundtrip = (p) => M.validate(M.copy(p))
+const shell = (p) => p.parts.find((b) => b.name === 'Shell')
+const wires = (p) => p.parts.find((b) => b.name === 'Wires')
+
+test('All factory states are ordinary JSON and all their addresses resolve', () => {
+  for (const entry of M.library.values()) {
+    const p = entry.open().patch
+    a.deepEqual(roundtrip(p), p)
+    for (const l of p.links) {
+      a.ok(M.lookup(p, l.from))
+      a.ok(M.spec(p, M.lookup(p, l.to), l.key).span)
+      a.ok(M.spec(p, l, 'amount'))
+    }
+  }
+})
+
+test('One drawing is one undo, Escape discards the entire gesture', () => {
+  const s = new M.Session(M.library.get('bass').open().patch)
+  const p0 = JSON.stringify(s.p)
+  const m = s.group[0].fx[0]
+  s.begin('Filter plot')
+  for (let i = 1; i <= 65; i++) {
+    s.update(m, 'cut', 100 + 30 * i)
+    s.update(m, 'q', i)
+  }
+  s.finish()
+  a.equal(s.state.past.length, 1)
+  const p1 = JSON.stringify(s.p)
+  s.undo()
+  a.equal(JSON.stringify(s.p), p0)
+  s.undo(true)
+  a.equal(JSON.stringify(s.p), p1)
+  s.begin('Filter plot')
+  s.update(s.group[0].fx[0], 'cut', 9999)
+  s.finish(true)
+  a.equal(JSON.stringify(s.p), p1)
+})
+
+test('Revisit editors by identity across parts, shared output, removals and undo', () => {
+  const s = new M.Session(M.library.get('crowded').open().patch)
+  const [a1, a2] = s.group,
+    filter = a1.fx[0].id
+  s.rememberEditor(filter)
+  s.rememberEditor(s.p.main.id)
+  a.equal(s.editorFor(), filter)
+  s.rememberEditor(a2.amp.id)
+  a.equal(s.editorFor(null), s.p.main.id)
+  a.equal(s.editorFor(), a2.amp.id)
+  a.equal(s.editorFor(a1), filter)
+  s.compare(1)
+  a.equal(s.editorFor(), s.group[0].sources[0].id)
+  s.compare(0)
+  a.equal(s.editorFor(a1), filter)
+  a.equal(s.state.past.length, 0)
+  s.edit('Move filter', () => a2.fx.push(a1.fx.pop()))
+  a.equal(s.editorFor(a1), a1.sources[0].id)
+  s.undo()
+  a.equal(s.editorFor(s.group[0]), filter)
+  a.equal(s.editorFor(), a2.amp.id)
+})
+
+test('Reopening a pad restores its last part and editor, even after a change of stroke', () => {
+  const s = new M.Session(M.library.get('kit').open().patch),
+    b = wires(s.p)
+  s.select(b.pad)
+  s.solo = b.id
+  s.rememberEditor(b.amp.id)
+  s.select(s.p.pads.find((p) => p.id !== b.pad).id)
+  a.equal(s.solo, b.id)
+  s.rememberEditor(s.group[0].sources[0].id)
+  s.select(b.pad, 'B')
+  a.equal(s.editorFor(), b.amp.id)
+  a.equal(s.state.past.length, 0)
+})
+
+test('Desk choices, solo, scope and A/B edits do not leak between patch histories', () => {
+  const s = new M.Session(M.library.get('kit').open().patch)
+  const b = wires(s.p)
+  s.select(b.pad, 'B')
+  s.solo = b.id
+  a.equal(s.state.past.length, 0)
+  const p = s.param(b.amp, 'wait')
+  a.equal(p.value, 23)
+  p.value = 10
+  s.duplicate()
+  s.param(wires(s.p).amp, 'wait').value = 42
+  s.compare(0)
+  a.equal(s.val(b.amp, 'wait'), 10)
+  s.undo()
+  a.equal(s.val(wires(s.p).amp, 'wait'), 23)
+  s.compare(1)
+  a.equal(s.val(wires(s.p).amp, 'wait'), 42)
+  s.undo()
+  a.equal(s.val(wires(s.p).amp, 'wait'), 10)
+  s.undo()
+  a.equal(s.val(wires(s.p).amp, 'wait'), 23)
+})
+
+test('A ghost can rejoin an evolving common value, including the depth of a route', () => {
+  const s = new M.Session(M.library.get('kit').open().patch)
+  const b = wires(s.p),
+    m = b.amp,
+    l = s.p.links.find((r) => r.to === m.id && r.key === 'wait')
+  const change = (scope, n, k, value) => {
+    s.select(b.pad, scope)
+    s.update(n, k, value)
+  }
+  change('B', l, 'amount', -6)
+  change('B', m, 'wait', 9)
+  change('', m, 'wait', 32)
+  change('', l, 'amount', 4)
+  s.select(b.pad, 'A')
+  a.equal(s.val(m, 'wait'), 32)
+  a.equal(s.val(l, 'amount'), 4)
+  s.select(b.pad, 'B')
+  a.equal(s.val(m, 'wait'), 9)
+  a.equal(s.val(l, 'amount'), -6)
+  s.clearLocal(m, 'wait')
+  a.equal(s.val(m, 'wait'), 32)
+  a.equal(s.val(l, 'amount'), -6)
+  change('', m, 'wait', 34)
+  s.select(b.pad, 'B')
+  a.equal(s.val(m, 'wait'), 34)
+  roundtrip(s.p)
+})
+
+test('Unchanged and cancelled gestures never create a local override', () => {
+  const s = new M.Session(M.library.get('kit').open().patch)
+  const b = wires(s.p)
+  s.select(b.pad, 'A')
+  const p = s.param(b.amp, 'wait'),
+    initial = p.value
+  p.begin()
+  p.set(90)
+  p.end(true)
+  a.equal(p.value, initial)
+  a.equal(s.has(b.amp, 'wait'), false)
+  p.begin()
+  p.set(68)
+  p.set(initial)
+  p.end()
+  a.equal(s.has(b.amp, 'wait'), false)
+  a.equal(s.state.past.length, 0)
+})
+
+test('Operator order is independent of signal order and cannot create cycles', () => {
+  const p = M.library.get('init').open().patch,
+    b = p.parts[0],
+    x = b.sources[0]
+  const y = M.addSource(p, b, 'osc', {}, x)
+  const z = M.addSource(p, b, 'wave', {}, y)
+  a.equal(M.canFeed(b, x, z), false)
+  a.equal(M.canFeed(b, x, y), false)
+  a.equal(M.canFeed(b, z, x), true)
+  b.sources.reverse()
+  roundtrip(p)
+  x.to = z.id
+  a.throws(() => roundtrip(p), /routing/)
+})
+
+test('Changing and saving an engine parks its modulation, audio input and local values', () => {
+  let p = M.library.get('kit').open().patch
+  const b = shell(p),
+    m = b.sources[0],
+    id = m.id
+  const from = p.mods.find((t) => t.kind === 'env')
+  const l = M.route(p, from, m, 'skew', 30)
+  p.local[b.pad + 'B'][l.id + '.amount'] = -50
+  p.local[b.pad + 'B'][id + '.skew'] = 81
+  M.replace(p, m, 'noise')
+  a.equal(b.sources[1].to, '')
+  a.ok(!M.lookup(p, l.id))
+  p = roundtrip(p)
+  M.replace(p, M.lookup(p, id), 'osc')
+  a.equal(shell(p).sources[1].to, id)
+  a.equal(p.local[b.pad + 'B'][id + '.skew'], 81)
+  a.equal(p.local[b.pad + 'B'][l.id + '.amount'], -50)
+  a.equal(M.lookup(p, l.id).from, from.id)
+  roundtrip(p)
+})
+
+test('A parked engine uses the same modulation sources and depth limits as the live path', () => {
+  const p = M.library.get('kit').open().patch
+  const part = shell(p)
+  const osc = part.sources[0]
+  const from = p.mods.find((m) => m.kind === 'env')
+  const route = M.route(p, from, osc, 'skew', 30)
+  M.replace(p, osc, 'noise')
+  roundtrip(p)
+
+  for (const change of [
+    (v) => (v.parked.find((l) => l.id === route.id).from = part.id),
+    (v) => (v.parked.find((l) => l.id === route.id).via = 'loop'),
+    (v) => (v.parked.find((l) => l.id === route.id).amount = 10000),
+    (v) => (v.outgoing = [wires(p).sources[0].id]),
+    (v) => (v.outgoing = [osc.id]),
+    (v) => v.outgoing.push(...v.outgoing),
+    (v) => (v.to = part.amp.id)
+  ]) {
+    const file = M.copy(p)
+    change(shell(file).sources[0].variants.osc)
+    a.throws(() => M.media.open(file), /Invalid/)
+  }
+  M.remove(p, part.sources[1])
+  a.deepEqual(osc.variants.osc.outgoing, [])
+  roundtrip(p)
+})
+
+test('An independent part keeps internal wiring. Shared modulation stays shared only when requested', () => {
+  const p = M.library.get('bass').open().patch,
+    b = p.parts[0]
+  const n = p.mods.length
+  const data = M.collect(p, b)
+  const q = M.paste(p, data, '', true)
+  a.equal(n, p.mods.length)
+  a.equal(q.sources[1].to, q.sources[0].id)
+  a.notEqual(q.sources[1].to, b.sources[0].id)
+  const independent = M.paste(p, data)
+  a.ok(p.mods.length > n)
+  const input = (o) => M.incoming(p, o.sources[1].id, 'depth')[0].from
+  a.equal(input(q), input(b))
+  a.notEqual(input(independent), input(b))
+  roundtrip(p)
+})
+
+test('Copies keep the other engine, its local controls and its operator chain on their own pad', () => {
+  const p = M.library.get('kit').open().patch,
+    b = shell(p),
+    m = b.sources[0],
+    scope = b.pad + 'B'
+  const shape = M.addMod(p, 'env', 'Rising'),
+    via = M.addMod(p, 'macro', 'Edge')
+  const r = M.route(p, shape, m, 'skew', 25, via)
+  p.local[scope][m.id + '.skew'] = 71
+  p.local[scope][r.id + '.amount'] = -43
+  M.replace(p, m, 'noise')
+  const dest = M.library.get('emptyKit').open().patch
+  const d = M.pastePad(
+    dest,
+    M.copyPad(
+      p,
+      p.pads.find((d) => d.id === b.pad)
+    )
+  )
+  const q = roundtrip(dest),
+    copy = q.parts.find((a) => a.pad === d.id && a.name === b.name),
+    fresh = copy.sources[0]
+  a.equal(fresh.kind, 'noise')
+  M.replace(q, fresh, 'osc')
+  const out = M.incoming(q, fresh.id, 'skew').find((l) => M.lookup(q, l.from).name === 'Rising')
+  a.equal(M.lookup(q, out.via).name, 'Edge')
+  a.equal(M.read(q, out, 'amount', d.id + 'B'), -43)
+  a.equal(M.read(q, fresh, 'skew', d.id + 'B'), 71)
+  a.equal(copy.sources[1].to, fresh.id)
+  a.equal(m.kind, 'noise')
+  const common = M.paste(p, M.collect(p, b, true), b.pad, true)
+  M.replace(p, common.sources[0], 'osc')
+  const shared = M.incoming(p, common.sources[0].id, 'skew').find((l) => l.from === shape.id)
+  a.equal(shared.via, via.id)
+  a.notEqual(shared.id, r.id)
+  a.equal(M.read(p, shared, 'amount', scope), -43)
+  a.equal(common.sources[1].to, common.sources[0].id)
+  const plain = M.paste(p, M.collect(p, b), b.pad)
+  M.replace(p, plain.sources[0], 'osc')
+  a.equal(p.local[scope][plain.sources[0].id + '.skew'], undefined)
+  roundtrip(p)
+  roundtrip(q)
+})
+
+test('A temporarily hidden amount can return to a named strip, and retiring its source removes it', () => {
+  const p = M.library.get('kit').open().patch,
+    b = shell(p),
+    m = b.sources[0],
+    scope = b.pad + 'B'
+  const shape = M.addMod(p, 'env', 'Rising'),
+    via = M.addMod(p, 'macro', 'Edge')
+  const r = M.route(p, shape, m, 'skew', 25, via)
+  const field = r.id + '.amount'
+  p.local[scope][field] = -43
+  p.views = [{ name: 'Touch', pad: b.pad, fields: [field] }]
+  M.replace(p, m, 'noise')
+  a.equal(p.views[0].fields[0], field)
+  M.remove(p, via)
+  M.replace(p, m, 'osc')
+  a.equal(M.lookup(p, r.id).via, '')
+  a.equal(p.local[scope][field], -43)
+  M.replace(p, m, 'noise')
+  M.remove(p, shape)
+  a.deepEqual(p.views, [])
+  roundtrip(p)
+  M.replace(p, m, 'osc')
+  a.equal(M.lookup(p, r.id), undefined)
+  a.equal(p.local[scope]?.[field], undefined)
+  roundtrip(p)
+})
+
+test('Duplicate Turn with new controllers, then restore the wide drawing independently', () => {
+  const p = M.library.get('turn').open().other,
+    m = p.parts[0].sources[0]
+  const q = M.paste(p, M.collect(p, p.parts[0])),
+    copy = q.sources[0]
+  M.replace(p, copy, 'bank')
+  const controls = M.incoming(p, copy.id, 'seek')
+  a.equal(controls.length, 3)
+  a.ok(controls.every((l) => !M.incoming(p, m.id).some((n) => n.from === l.from)))
+  a.notEqual(copy.partials, m.variants.bank.partials)
+  a.deepEqual(copy.partials, m.variants.bank.partials)
+  roundtrip(p)
+})
+
+test('A pad travels as one playable object. Its performance stays behind', () => {
+  const src = M.library.get('kit').open().patch,
+    data = M.copyPad(src, src.pads[1]),
+    p = M.library.get('emptyKit').open().patch
+  const d = M.pastePad(p, data)
+  a.equal(p.pads.length, 2)
+  a.equal(p.seq.events.length, 2)
+  const b = wires(p)
+  a.equal(b.pad, d.id)
+  a.equal(M.read(p, b.amp, 'wait', d.id + 'B'), 23)
+  const t = M.pastePad(p, M.copyPad(p, d), true)
+  a.notEqual(t.key, d.key)
+  a.equal(t.note, d.note)
+  const w = p.parts.find((q) => q.pad === t.id && q.name === 'Wires')
+  a.equal(M.read(p, w.amp, 'wait', t.id + 'B'), 23)
+  const l = (m) => M.incoming(p, m.amp.id, 'wait')[0].from
+  a.equal(l(w), l(b))
+  M.addEvent(p, 4, { pad: t.id })
+  roundtrip(p)
+  M.removePad(p, t)
+  a.equal(p.seq.events.length, 2)
+  a.ok(!p.local[t.id + 'B'])
+  roundtrip(p)
+})
+
+test('Only the timing, curve and sensitivity can be lifted into a different instrument', () => {
+  const p = M.library.get('bass').open().patch
+  const l = M.incoming(p, p.parts[0].fx[0].id, 'cut')[0]
+  const data = M.copyResponse(p, l),
+    q = M.library.get('kit').open().patch,
+    b = wires(q)
+  const r = M.pasteResponse(q, data, b.amp, 'level')
+  a.equal(M.lookup(q, r.from).d, M.lookup(p, l.from).d)
+  a.equal(r.via, 'velocity')
+  a.equal(r.amount, (l.amount * 36) / 72)
+  M.lookup(q, r.from).d = 999
+  a.notEqual(M.lookup(p, l.from).d, 999)
+  roundtrip(q)
+})
+
+test('Bad imports fail before entering the editor or render thread', () => {
+  for (const bad of [
+    (p) => (p.serial = 1),
+    (p) => (p.parts[0].amp.a = -10),
+    (p) => p.parts[1].sources[0].frames[0].pop(),
+    (p) => (p.mods[0].id = p.parts[1].id),
+    (p) => (p.links[0].from = 'nowhere'),
+    (p) => (p.links[2].amount = Infinity),
+    (p) => (p.seq.events[0].holds = { broken: 1 }),
+    (p) => (p.seq.events[0].step = -1),
+    (p) => (p.parts[0].sources[0].to = p.parts[0].sources[1].id),
+    (p) => (p.local = { noSuchStroke: {} })
+  ]) {
+    const p = M.library.get('bass').open().patch
+    bad(p)
+    a.throws(() => M.validate(p))
+  }
+})
+
+test('A stroke owns only the drawing it touches. Drawings can be parked, pasted and rejoined', () => {
+  for (const [kind, { key }] of Object.entries(M.shapes)) {
+    if (!M.targetTypes.has(kind)) continue
+    const patch = M.library.get('emptyKit').open().patch,
+      b = patch.parts[0]
+    const id = (kind === 'body' ? M.insert(patch, b, kind) : M.addSource(patch, b, kind)).id
+    const s = new M.Session(patch)
+    const m = () => s.byId.get(id)
+    const first = M.copy(m()[key])
+    const alter = (points, v) => {
+      if (kind === 'wave') points[0][0] = v
+      else if (kind === 'field') points[1].bands[2] = v
+      else if (kind === 'bank') points.points[0].levels[2] = v
+      else if (kind === 'take')
+        points.id = v > 1 ? '' : v < 0.2 ? 'shell' : v < 0.3 ? 'edge' : 'deep'
+      else points[0] = v
+    }
+    s.select(s.pad, 'B')
+    s.begin('Draw')
+    s.reshape(m(), (points) => alter(points, 0.44))
+    s.reshape(m(), (points) => alter(points, 0.22))
+    s.finish()
+    const changed = M.copy(s.val(m(), key))
+    a.notDeepEqual(changed, first)
+    a.deepEqual(m()[key], first)
+    a.equal(s.state.past.length, 1)
+    s.undo()
+    a.deepEqual(s.val(m(), key), first)
+    s.undo(true)
+    a.deepEqual(s.val(m(), key), changed)
+    s.edit('Away', (p) => M.replace(p, m(), kind === 'body' ? 'filter' : 'noise'))
+    M.validate(M.copy(s.p))
+    a.equal(s.has(m(), key), false)
+    s.edit('Back', (p) => M.replace(p, m(), kind))
+    a.deepEqual(s.val(m(), key), changed)
+    const other = M.library.get('emptyKit').open().patch
+    const second = M.pastePad(other, M.copyPad(s.p, s.padData))
+    const target = other.parts.find((p) => p.pad === second.id)
+    const sound = M.constituents(target).find((o) => o.kind === kind)
+    a.deepEqual(M.read(other, sound, key, second.id + 'B'), changed)
+    a.deepEqual(sound[key], first)
+    M.validate(other)
+    s.select(s.pad)
+    s.reshape(m(), (points) => alter(points, 0.11))
+    const current = M.copy(m()[key])
+    s.select(s.pad, 'B')
+    a.deepEqual(s.val(m(), key), changed)
+    s.clearLocal(m(), key)
+    a.deepEqual(s.val(m(), key), current)
+    s.reshape(m(), (points) => alter(points, 1.1))
+    a.throws(() => M.validate(s.p))
+  }
+})
+
+test('A new component added to one stroke uses normal power overrides', () => {
+  const s = new M.Session(M.library.get('emptyKit').open().patch)
+  s.select(s.pad, 'B')
+  const part = s.edit('Extra part', (p) => s.localize(M.addPart(p, 'noise', 'Noise', s.pad), s.pad))
+  const fx = s.edit('Filter', (p) => s.localize(M.insert(p, s.group[0], 'filter'), s.pad))
+  const link = s.edit('Link', (p) => s.localize(M.route(p, 'velocity', fx, 'cut', 14), s.pad))
+  for (const m of [part, fx, link]) {
+    a.equal(m.on, 0)
+    a.equal(s.val(m, 'on'), 1)
+    a.equal(M.read(s.p, m, 'on', s.pad + 'A'), 0)
+    a.equal(s.has(m, 'on'), true)
+  }
+  M.validate(s.p)
+})
+
+test('Retuning a chord swaps the final occupied key only and leaves no hidden event', () => {
+  const patch = M.library.get('init').open().patch
+  patch.seq.events = []
+  for (const key of [48, 52, 55]) M.addEvent(patch, 2, { key })
+  const s = new M.Session(patch)
+  const knob = s.param(s.p.seq.events[0], 'key')
+  knob.begin()
+  knob.set(52)
+  knob.set(54)
+  knob.set(55)
+  knob.end()
+  a.deepEqual(
+    s.p.seq.events.map((e) => e.key),
+    [55, 52, 48]
+  )
+  M.validate(s.p)
+  a.equal(s.state.past.length, 1)
+  s.undo()
+  a.deepEqual(s.p, patch)
+  s.update(s.p.seq.events[0], 'key', 52)
+  a.deepEqual(
+    s.p.seq.events.map((e) => e.key),
+    [52, 48, 55]
+  )
+  s.p.seq.events[2].key = 48
+  a.throws(() => M.validate(s.p), /duplicate/)
+})
+
+test('Chord following survives copying between shared targets and remains local to the route', () => {
+  const p = M.library.get('bass').open().patch
+  const l = M.route(p, 'velocity', p.echo, 'level', -12)
+  l.follow = 2
+  const copy = M.copyResponse(p, l)
+  const shared = M.pasteResponse(p, copy, p.main, 'level')
+  const part = M.pasteResponse(p, copy, p.parts[0].amp, 'level')
+  a.equal(shared.follow, 2)
+  a.equal(part.follow, 0)
+  roundtrip(p)
+})
+
+test('Older files keep Last when restoring a parked route', () => {
+  const p = M.library.get('kit').open().patch
+  const osc = shell(p).sources[0]
+  const l = M.route(p, 'velocity', osc, 'skew', 30)
+  M.replace(p, osc, 'noise')
+  delete l.follow
+  for (const active of p.links) delete active.follow
+
+  const q = M.media.open(p).patch
+  M.replace(q, M.lookup(q, osc.id), 'osc')
+  a.equal(M.lookup(q, l.id).follow, 0)
+  a.ok(q.links.every((r) => r.follow === 0))
+  roundtrip(q)
+})

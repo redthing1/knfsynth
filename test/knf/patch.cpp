@@ -1,0 +1,227 @@
+#include "fixture.hpp"
+#include "knf/player/modulation.hpp"
+#include "knf/player/program.hpp"
+
+using namespace knf;
+using namespace knf::player;
+
+namespace {
+
+void check_layers() {
+  module_spec wave(module_kind::wave, 1);
+  CHECK(!wave.valid());
+  harmonic_frames drawing{};
+  drawing[0][3] = 1;
+  CHECK(wave.set_drawing(stroke::shared, drawing));
+  CHECK(wave.valid());
+
+  wave.enable_strokes();
+  auto alternate = drawing;
+  alternate[1][6] = .75;
+  CHECK(wave.set_drawing(stroke::alternate, alternate));
+  CHECK(std::get<harmonic_frames>(wave.shape(stroke::main)) == drawing);
+  CHECK(std::get<harmonic_frames>(wave.shape(stroke::alternate)) == alternate);
+
+  CHECK(!wave.set_drawing(stroke::alternate, noise_field{}));
+  CHECK(wave.set_drawing(stroke::alternate, {}));
+  CHECK(std::get<harmonic_frames>(wave.shape(stroke::alternate)) == drawing);
+
+  partial_bank invalid;
+  invalid.group = {0, 1};
+  invalid.offsets = {0, 0};
+  invalid.points.push_back({0, {1}, {0, 0}});
+  CHECK(!valid_drawing(module_kind::bank, invalid));
+  invalid.points[0].levels.push_back(.4);
+  CHECK(valid_drawing(module_kind::bank, invalid));
+}
+
+void check_recordings() {
+  auto data = std::make_shared<recording>();
+  data->rate = 48000;
+  data->audio = {0, .5f, 0};
+  std::weak_ptr<const recording> lifetime = data;
+
+  module_spec take(module_kind::take, 1);
+  CHECK(!take.set_drawing(stroke::shared, recording_ptr{}));
+  CHECK(take.set_drawing(stroke::shared, data));
+  take.enable_strokes();
+  CHECK(take.set_drawing(stroke::alternate, data));
+  data.reset();
+
+  CHECK(
+      take.set_drawing(stroke::shared, std::make_shared<recording>(recording{2, 44100, {0, 0}}))
+  );
+  CHECK(!lifetime.expired());
+  CHECK(std::get<recording_ptr>(take.shape(stroke::alternate))->audio[1] == .5f);
+
+  CHECK(take.set_drawing(stroke::alternate, {}));
+  CHECK(lifetime.expired());
+}
+
+void check_modulation() {
+  module_spec amp(module_kind::amp, 1);
+  amp.base.pan = 90;
+  amp.enable_strokes();
+  const auto pan = fixture::parameter(module_kind::amp, "pan");
+
+  route up, down;
+  up.to = down.to = amp.id;
+  up.from = ids::velocity;
+  down.from = ids::pressure;
+  up.port = down.port = pan;
+  up.settings.base.amount = 50;
+  down.settings.base.amount = -70;
+  down.settings.enable_strokes();
+  const auto amount = fixture::parameter(module_kind::route, "amount");
+
+  target output(amp);
+  CHECK(output.connect(up, {}));
+  CHECK(output.connect(down, {}));
+
+  modulation_frame frame;
+  frame.input(ids::velocity) = frame.input(ids::pressure) = 1;
+  CHECK(output.read(stroke::main, &frame).values.pan == 70);
+  CHECK(down.settings.set(amount, stroke::alternate, -10));
+  CHECK(output.read(stroke::alternate, &frame).values.pan == 100);
+  CHECK(output.read(stroke::main, &frame).values.pan == 70);
+
+  CHECK(amp.set(pan, stroke::main, -25));
+  CHECK(amp.set(pan, stroke::shared, 40));
+  CHECK(output.read(stroke::alternate, &frame).values.pan == 80);
+  CHECK(output.read(stroke::main, &frame).values.pan == -45);
+  CHECK(amp.set(pan, stroke::main, std::nullopt));
+  CHECK(output.read(stroke::main, &frame).values.pan == 20);
+
+  down.via = 1234;
+  CHECK(!output.connect(down, {}));
+  down.via = ids::key;
+  down.settings.base.amount = -1000;
+  CHECK(!output.connect(down, {}));
+}
+
+void check_shared_modulation() {
+  module_spec echo(module_kind::echo, ids::echo);
+  echo.base.level = -12;
+  target output(echo);
+
+  route link;
+  link.from = ids::random;
+  link.via = ids::velocity;
+  link.to = echo.id;
+  link.port = fixture::parameter(echo.kind, "level");
+  link.settings.base.amount = 8;
+  CHECK(output.connect(link, {}));
+
+  modulation_frame old, recent;
+  old.input(ids::random) = -.75;
+  old.input(ids::velocity) = .5;
+  recent.input(ids::random) = .25;
+  recent.input(ids::velocity) = 1;
+  shared_controls chord{&recent, &old, {&recent, &old}, 2};
+  CHECK(output.read(chord).values.level == -10);
+
+  link.settings.base.follow = 1;
+  CHECK(output.read(chord).values.level == -15);
+  chord.held = nullptr;
+  CHECK(output.read(chord).values.level == -12);
+
+  // peak compares each note after via scaling, keeping the sign of the winner.
+  link.settings.base.follow = 2;
+  CHECK(output.read(chord).values.level == -15);
+  recent.input(ids::random) = .375;
+  CHECK(output.read(chord).values.level == -9);
+  recent.input(ids::random) = .5;
+  CHECK(output.read(chord).values.level == -8);
+  CHECK(output.read(stroke::shared, &old).values.level == -15);
+
+  chord.count = 0;
+  CHECK(output.read(chord).values.level == -12);
+  link.settings.base.follow = 0;
+  CHECK(output.read(chord).values.level == -8);
+}
+
+void check_part_time() {
+  std::array mods{module_spec(module_kind::env, 4)};
+  auto& env = mods.front().base;
+  env.a = 8;
+  env.clock = 1;
+  module_spec amp(module_kind::amp, 1);
+  amp.base.wait = 20;
+  amp.base.length = 40;
+  amp.base.level = -14;
+  target dest(amp);
+
+  // add the dependent controls first. route order must not change the onset.
+  route pan, level, onset;
+  pan.to = level.to = onset.to = amp.id;
+  level.from = onset.from = pan.via = mods.front().id;
+  pan.from = ids::velocity;
+  pan.port = fixture::parameter(amp.kind, "pan");
+  level.port = fixture::parameter(amp.kind, "level");
+  onset.port = fixture::parameter(amp.kind, "wait");
+  pan.settings.base.amount = 100;
+  level.settings.base.amount = 8;
+  onset.settings.base.amount = 16;
+  CHECK(dest.connect(level, mods));
+  CHECK(dest.connect(pan, mods));
+  CHECK(dest.connect(onset, mods));
+
+  modulation_frame frame;
+  frame.input(ids::velocity) = 1;
+  frame.custom(0) = .25;
+  frame.key = {28, 3};
+  const auto hit = dest.trigger(stroke::shared, frame);
+  CHECK(hit.amp.wait == 24 && hit.gate == 64);
+  CHECK(hit.local.age == 4 && hit.local.gate == 40);
+  CHECK(hit.amp.level == -10 && hit.amp.pan == 50);
+
+  amp.base.gate = 1;
+  const auto lift = dest.trigger(stroke::shared, frame);
+  CHECK(lift.local.age == 1 && lift.amp.pan == 12.5);
+
+  env.clock = 0;
+  const auto key = dest.trigger(stroke::shared, frame);
+  CHECK(key.amp.level == -12 && key.amp.pan == 25);
+}
+
+void check_preparation() {
+  auto sound = fixture::simple_patch();
+  auto& sources = sound.parts[0].sources;
+  sources.push_back({module_spec(module_kind::pulse, 4), 3});
+  sources.push_back({module_spec(module_kind::osc, 5), 4});
+
+  auto patch = program::prepare(sound);
+  CHECK(patch);
+  const auto& order = patch->parts()[0].sources;
+  CHECK(order.size() == 3);
+  CHECK(order[0].controls.spec().id == 5 && order[0].feeds == 1);
+  CHECK(order[1].controls.spec().id == 4 && order[1].feeds == 2 && order[1].receives);
+  CHECK(order[2].controls.spec().id == 3 && order[2].feeds < 0 && order[2].receives);
+  CHECK(patch->settings().parts[0].sources[0].module.id == 3);
+
+  const auto level = fixture::parameter(module_kind::osc, "level");
+  CHECK(patch->set({3, level, stroke::shared, 37.5}) == edit_result::applied);
+  CHECK(order[2].controls.spec().base.level == 37.5);
+  CHECK(patch->set({3, level, stroke::alternate, 16}) == edit_result::rejected);
+  CHECK(patch->set({3, level, stroke::shared, 101}) == edit_result::rejected);
+
+  sources[0].target = 5;
+  CHECK(!program::prepare(sound));
+  sources[0].target = 999;
+  CHECK(!program::prepare(sound));
+  sources[0].target = 0;
+  sources[1].module.id = 1;
+  CHECK(!program::prepare(sound));
+  CHECK(!program::prepare({}));
+}
+
+} // namespace
+
+void check_patch() {
+  check_layers();
+  check_recordings();
+  check_modulation();
+  check_shared_modulation();
+  check_part_time();
+  check_preparation();
+}

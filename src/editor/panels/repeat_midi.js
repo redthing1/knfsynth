@@ -1,0 +1,110 @@
+;(function (K, M, U) {
+  'use strict'
+  const { cmd, live, motion, span, say } = U
+
+  async function save(m, take) {
+    try {
+      const title = [U.s.p.name, m.name, 'ch ' + take.channel].join(' - ')
+      await U.host.files.saveMidi(take.file(), title)
+    } catch (error) {
+      say(error.message)
+    }
+  }
+
+  function start(m, take) {
+    if (!m.on) return say('Switch ' + m.name + ' on first')
+    if (!U.s.p.parts.some((part) => part.rule === m.id)) return say('Choose a part to play first')
+    take.begin()
+  }
+
+  function channel(anchor, m, take) {
+    const items = U.s.param(m, 'channel').options.slice(1)
+    K.openMenu(anchor, 'MIDI channel', items, take.channel - 1, (index) => {
+      take.channel = index + 1
+      if (m.channel) U.s.param(m, 'channel').set(take.channel)
+    })
+  }
+
+  function commands(m, take) {
+    const list = []
+    if (take.recording) {
+      if (!take.closing) list.push(cmd('Stop capture', () => take.finish()))
+      list.push(cmd('Cancel capture', () => take.cancel()))
+      return list
+    }
+
+    if (!m.channel || !m.playback) list.push(cmd('Capture MIDI', () => start(m, take), 'note'))
+    if (take.clip.length) {
+      const changed = take.clip.some((n) => n.changed)
+      const label = changed ? 'Save pad triggers only' : 'Save MIDI'
+      list.push(
+        cmd(
+          label + ' · ' + take.count + (take.count === 1 ? ' hit…' : ' hits…'),
+          (anchor) => {
+            if (!changed) return save(m, take)
+            const choices = [
+              cmd('Save without pitch shifts or stroke overrides', () => save(m, take)),
+              cmd('Cancel', () => {})
+            ]
+            K.openMenu(anchor, 'Pad triggers only', choices, null, (i) => choices[i].action())
+          },
+          'folder'
+        )
+      )
+    }
+    const route = m.channel ? 0 : take.channel
+    list.push(
+      cmd(route ? 'Play from MIDI ' + route : 'Release MIDI ' + m.channel, () => {
+        U.s.edit(route ? 'Reserve MIDI ' + route : 'Release MIDI ' + m.channel, () => {
+          m.channel = route
+          m.playback = 1
+        })
+      })
+    )
+    list.push(cmd('Channel · ' + take.channel + '…', (anchor) => channel(anchor, m, take)))
+    return list
+  }
+
+  function repeatMidi(m, keep) {
+    const take = M.takeFor(U.s, m)
+    const source = U.choice(m, 'playback', { group: true })
+    source.classList.add('repeat-source')
+    const label = span('')
+    const button = U.menu(
+      'MIDI capture and playback',
+      () => {
+        const list = commands(m, take)
+        return list.map((item) => ({
+          ...item,
+          action: (anchor) => {
+            item.action(anchor)
+            paint()
+          }
+        }))
+      },
+      label,
+      'key repeat-midi'
+    )
+    button.append(K.icon('down'))
+    const paint = () => {
+      if (m.channel) take.channel = m.channel
+      let text = m.channel ? 'Ch ' + m.channel : 'MIDI'
+      if (take.recording) text = take.closing ? 'Finishing' : 'REC ' + take.count
+      if (text === label.textContent) return
+      source.hidden = !m.channel
+      keep.hidden = !!m.channel
+      source.title = 'Compare printed notes with live steps · MIDI ' + m.channel + ' stays reserved'
+      button.title = take.recording
+        ? 'MIDI starts on the first hit · click to stop or cancel'
+        : m.channel
+          ? 'MIDI ' + m.channel + ' plays the selected parts · held keys still drive accents'
+          : 'MIDI capture and playback'
+      label.textContent = text
+      button.classList.toggle('recording', take.recording)
+      button.classList.toggle('receiving', !!m.channel)
+    }
+    paint()
+    return [keep, source, motion(live(button, paint), paint)]
+  }
+  U.repeatMidi = repeatMidi
+})(KNF, KNF.Instruments, KNF.Instruments.UI)

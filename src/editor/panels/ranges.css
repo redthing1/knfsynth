@@ -1,0 +1,240 @@
+/* The list can grow above the current chain without moving its editor.
+   Keep the ruler and both sides of a split available while auditioning. */
+.knf .kf-btn.range-badge {
+  font-size: 10.7px;
+  color: var(--knf-muted);
+  padding-inline: 6px;
+  line-height: 18px;
+  background: var(--knf-scrim);
+}
+.range-tools,
+.zone-alt,
+.zone-tests {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.zone-alt,
+.zone-tests,
+.zone-axis {
+  color: var(--knf-muted);
+  font-size: 11px;
+  font-weight: 580;
+}
+.zone-alt .kf-number,
+.zone-tests .kf-number {
+  --knf-number-width: 35px;
+}
+.range-tools .kf-btn .kf-icon {
+  height: 13px;
+  width: 13px;
+}
+#editors[data-layout='Ranges'] {
+  background: var(--knf-case);
+}
+.range-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--knf-gap);
+  height: 100%;
+  min-height: 313px;
+}
+.zone-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: none;
+  max-height: clamp(124px, 53%, 480px);
+  background: var(--knf-well);
+}
+.range-view .focus-row {
+  min-height: 0;
+  overflow: auto;
+  flex: 1;
+}
+.knf .range-view .zone-row {
+  display: grid;
+  grid-template-columns: clamp(127px, 15vw, 182px) minmax(0, 1fr) 178px;
+  align-items: center;
+  gap: 15px;
+  padding: 0 9px;
+  height: 48px;
+  margin: 0 0 2px;
+}
+.knf .range-view .zone-axis {
+  height: 25px;
+  position: sticky;
+  top: 0;
+  background: var(--knf-bar);
+  z-index: 3;
+  text-align: center;
+}
+.knf .zone-label {
+  gap: 5px;
+  min-width: 0;
+}
+.zone-name {
+  min-width: 0;
+  max-width: calc(100% - 49px);
+}
+.knf .zone-row.current .zone-name {
+  color: var(--knf-pointer);
+}
+.knf .zone-row.current .zone-label .zone-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--knf-quiet) 54%, transparent);
+}
+.zone-scale {
+  cursor: pointer;
+  touch-action: none;
+}
+.zone-scale .tick {
+  pointer-events: none;
+}
+.zone-values {
+  justify-content: center;
+  gap: 9px;
+}
+.zone-values > span {
+  flex: 0 1 52px;
+  min-width: 0;
+}
+.zone-values .kf-number {
+  --knf-number-width: 52px;
+  min-width: 0;
+}
+.zone-plot.plot {
+  height: 35px;
+  --grid-y: 100%;
+  background-color: var(--knf-canvas);
+  cursor: ew-resize;
+}
+.zone-plot .node {
+  width: 6px;
+  height: 14px;
+  border-radius: 2px;
+}
+.zone-plot .main-line {
+  stroke-width: 1.3px;
+}
+.zone-plot .shade {
+  opacity: 0.16;
+}
+.zone-plot.z-playing .shade {
+  fill: var(--knf-green);
+  opacity: 0.32;
+}
+.zone-plot.z-playing .main-line {
+  stroke: var(--knf-green);
+}
+.zone-plot .locator {
+  background: var(--knf-gold);
+}
+.zone-plot.z-off {
+  opacity: 0.4;
+}
+.zone-tests {
+  padding: 3px 12px;
+  min-height: 30px;
+  background: var(--knf-bar);
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.zone-comparisons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 6px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.zone-run {
+  gap: 2px;
+  border-left: 1px solid var(--knf-rotor);
+  padding-left: 10px;
+}
+.knf .zone-run .kf-btn[aria-pressed='false'] {
+  color: var(--knf-muted);
+}
+.zone-run .kf-btn {
+  font-variant-numeric: tabular-nums;
+  min-width: 38px;
+}
+@container editors (width < 700px) {
+  .knf .range-view .zone-row {
+    grid-template-columns: 109px minmax(0, 1fr) 140px;
+    gap: 9px;
+  }
+  .zone-values {
+    gap: 5px;
+  }
+  .zone-values .kf-number {
+    --knf-number-width: 43px;
+    font-size: 10px;
+  }
+  .zone-scale .tick:nth-child(even) {
+    display: none;
+  }
+}
+@container editors (width < 530px) {
+  .knf .range-view .zone-row {
+    grid-template-columns: 108px minmax(0, 1fr);
+    grid-template-rows: 38px 25px;
+    gap: 0 7px;
+    height: 68px;
+  }
+  .knf .range-view .zone-axis {
+    height: 25px;
+    grid-template-rows: 1fr;
+  }
+  .zone-row .zone-values {
+    grid-column: 2;
+    justify-content: space-between;
+  }
+  .zone-values .kf-number {
+    --knf-number-width: 43px;
+  }
+  .zone-axis .zone-values {
+    display: none;
+  }
+  .zone-plot.plot {
+    height: 29px;
+  }
+  .zone-scale .tick:nth-child(3),
+  .zone-scale .tick:nth-child(7) {
+    display: none;
+  }
+  .zone-comparisons {
+    gap: 6px;
+    margin-left: 2px;
+  }
+  .zone-audition {
+    display: none;
+  }
+}
+@media (max-width: 405px) {
+  .range-tools {
+    gap: 3px;
+  }
+}
+
+@container editors (height <= 444px) {
+  .zone-list {
+    max-height: max(130px, 100% - 225px);
+  }
+}
+
+/* a short window needs one scrollable workspace to reach the whole chain. */
+@container editors (height < 355px) {
+  .range-view {
+    height: auto;
+    min-height: 100%;
+  }
+  .zone-list {
+    max-height: clamp(130px, 70cqh, 220px);
+  }
+  .range-view .focus-row {
+    flex: none;
+    overflow: visible;
+  }
+}

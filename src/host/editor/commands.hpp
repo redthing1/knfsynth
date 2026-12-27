@@ -1,0 +1,104 @@
+#pragma once
+#include "host/native/session.hpp"
+
+#include <variant>
+
+namespace knf::host {
+struct gesture_sink {
+  virtual void begin(unsigned id) noexcept = 0;
+  virtual void value(unsigned id, double value) noexcept = 0;
+  virtual void end(unsigned id) noexcept = 0;
+  virtual ~gesture_sink() = default;
+};
+
+namespace editor {
+struct release {
+  node_id handle;
+  bool cut;
+};
+
+struct audition {
+  audition_scope scope;
+  std::unique_ptr<player::program> graph;
+};
+
+struct preview {
+  bool play;
+};
+
+struct listen {
+  node_id id;
+  bool upper;
+};
+
+struct solo {
+  node_id id;
+};
+
+struct expression {
+  enum kind { bend, pressure } type;
+
+  double value;
+};
+
+struct control {
+  player::edit edit;
+  unsigned published;
+};
+
+struct shape {
+  node_id target;
+  stroke local;
+  std::unique_ptr<drawing_data> data;
+};
+
+struct holds {
+  node_id target;
+  std::vector<step::hold> values;
+};
+
+enum class signal { finish, release_keys, end_audition, panic, close };
+using action = std::variant<
+    control,
+    shape,
+    holds,
+    std::unique_ptr<phrase>,
+    player::note,
+    release,
+    audition,
+    preview,
+    listen,
+    solo,
+    expression,
+    signal>;
+
+// one producer on the main thread and one consumer at the block boundary.
+// the reader stops at the published cursor even if a drag is still in progress.
+class commands {
+  static constexpr unsigned capacity = 1024;
+
+  struct item {
+    version stamp;
+    action command;
+  };
+
+  std::array<item, capacity> items{};
+  std::atomic<unsigned> written{}, read{};
+  std::atomic<bool> overflow{};
+  std::array<unsigned, sound::control_count> touched{};
+  unsigned held{}, retired{};
+  uint64_t preset{};
+
+  // editor keys and keys from the track have different owners.
+  std::array<node_id, limits::held_keys> down{};
+  unsigned count{};
+  void lift(performance&) noexcept;
+  void finish(gesture_sink&) noexcept;
+  void apply(action&, performance&, gesture_sink&) noexcept;
+
+public:
+  bool send(version stamp, action) noexcept;
+  void consume(performance&, gesture_sink&) noexcept;
+};
+} // namespace editor
+} // namespace knf::host

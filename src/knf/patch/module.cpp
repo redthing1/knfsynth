@@ -1,0 +1,119 @@
+#include "knf/patch/module.hpp"
+
+#include <cmath>
+#include <utility>
+
+namespace knf {
+
+bool accepts(const port_info& port, double value) noexcept {
+  if (!std::isfinite(value)) {
+    return false;
+  }
+
+  if (port.discrete && std::trunc(value) != value) {
+    return false;
+  }
+
+  // a route's range comes from the destination port.
+  return port.field == &control_values::amount ||
+         (port.minimum <= value && value <= port.maximum);
+}
+
+bool module_spec::valid() const noexcept {
+  if (!id || ports(kind).empty() || !valid_drawing(kind, drawing)) {
+    return false;
+  }
+
+  for (const auto& parameter : ports(kind)) {
+    if (!accepts(parameter, base.*parameter.field)) {
+      return false;
+    }
+  }
+
+  for (const auto& local : strokes) {
+    if (!std::holds_alternative<std::monostate>(local.drawing) &&
+        !valid_drawing(kind, local.drawing)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void module_spec::enable_strokes() {
+  if (!strokes.empty()) {
+    return;
+  }
+
+  strokes.resize(2);
+  for (auto& local : strokes) {
+    local.values = base;
+  }
+}
+
+bool module_spec::set(unsigned index, stroke scope, std::optional<double> value) noexcept {
+  const auto parameters = ports(kind);
+  if (index >= parameters.size() || unsigned(scope) > strokes.size()) {
+    return false;
+  }
+
+  const auto& port = parameters[index];
+  if (value && !accepts(port, *value)) {
+    return false;
+  }
+
+  const auto field = port.field;
+  const auto bit = 1u << index;
+
+  if (scope != stroke::shared) {
+    auto& local = strokes[unsigned(scope) - 1];
+    local.mask = value ? local.mask | bit : local.mask & ~bit;
+    local.values.*field = value.value_or(base.*field);
+    return true;
+  }
+
+  if (!value) {
+    return false;
+  }
+
+  base.*field = *value;
+  for (auto& local : strokes) {
+    if (!(local.mask & bit)) {
+      local.values.*field = *value;
+    }
+  }
+  return true;
+}
+
+bool module_spec::exchange_drawing(stroke scope, drawing_data& data) noexcept {
+  if (unsigned(scope) > strokes.size()) {
+    return false;
+  }
+
+  const bool inherit = scope != stroke::shared && std::holds_alternative<std::monostate>(data);
+  if (!inherit && !valid_drawing(kind, data)) {
+    return false;
+  }
+
+  auto& target = scope == stroke::shared ? drawing : strokes[unsigned(scope) - 1].drawing;
+  target.swap(data);
+  return true;
+}
+
+const control_values& module_spec::values(stroke scope) const noexcept {
+  if (scope == stroke::shared || unsigned(scope) > strokes.size()) {
+    return base;
+  }
+
+  return strokes[unsigned(scope) - 1].values;
+}
+
+const drawing_data& module_spec::shape(stroke scope) const noexcept {
+  if (scope == stroke::shared || unsigned(scope) > strokes.size()) {
+    return drawing;
+  }
+
+  const auto& local = strokes[unsigned(scope) - 1].drawing;
+  return std::holds_alternative<std::monostate>(local) ? drawing : local;
+}
+
+} // namespace knf

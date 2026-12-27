@@ -1,0 +1,112 @@
+/* override these properties on an instrument root. dimensions are in css pixels. */
+@font-face {
+  font-family: KNF;
+  font-weight: 100 900;
+  src: url('type/inter-variable.ttf') format('truetype');
+  font-display: swap;
+}
+.knf {
+  --knf-font: KNF, 'Helvetica Neue', Arial, sans-serif;
+  /* At 11px Inter's x-height and cap height are almost exactly 6px and 8px. */
+  --knf-weight: 670;
+  --knf-type: 11px;
+  --knf-title: 12px;
+  --knf-minor: var(--knf-type);
+  --knf-compact: var(--knf-type);
+  --knf-tracking: normal;
+
+  --knf-case: #1a1a1a;
+  --knf-panel: #383838;
+  --knf-well: #2d2d2d;
+  --knf-bar: #333;
+  --knf-key: #484848;
+  --knf-pressed: #606060;
+  --knf-ink: #ececec;
+  --knf-muted: #cacaca;
+  --knf-off: #838383;
+  --knf-cap: #d7d7d7;
+  --knf-rotor: #565656;
+  --knf-index: #232323;
+  --knf-track: #454545;
+  --knf-arc: #dedede;
+  --knf-rail: #414141;
+  --knf-fill: #989898;
+  --knf-thumb: #d3d3d3;
+  --knf-focus: #f2f2f2;
+  --knf-pointer: #fcfcfc;
+  --knf-scheme: dark;
+
+  /* surfaces and text derive from the same base colors as the controls. */
+  --knf-canvas: color-mix(in srgb, var(--knf-case), var(--knf-panel) 18%);
+  --knf-tray: color-mix(in srgb, var(--knf-case), var(--knf-panel) 33%);
+  --knf-row: color-mix(in srgb, var(--knf-panel), var(--knf-case) 23%);
+  --knf-current: color-mix(in srgb, var(--knf-panel), var(--knf-ink) 6%);
+  --knf-label: color-mix(in srgb, var(--knf-ink), var(--knf-muted) 48%);
+  --knf-subtle: color-mix(in srgb, var(--knf-muted), var(--knf-off) 18%);
+  --knf-quiet: color-mix(in srgb, var(--knf-muted), var(--knf-off) 45%);
+  --knf-grid: color-mix(in srgb, var(--knf-ink) 7%, transparent);
+  --knf-minor-grid: color-mix(in srgb, var(--knf-ink) 2.5%, transparent);
+  --knf-edge: color-mix(in srgb, var(--knf-ink) 13%, transparent);
+  --knf-hover: color-mix(in srgb, var(--knf-ink) 5%, transparent);
+  --knf-hit: color-mix(in srgb, var(--knf-ink) 21%, transparent);
+  --knf-shade: #0001;
+  --knf-scrim: #0005;
+  --knf-shadow: #0004;
+  --knf-deep-shadow: #0006;
+
+  /* signal colors are independent of modulation identity. */
+  --knf-curve: var(--knf-ink);
+  --knf-signal: #79c9ae;
+  --knf-playing: color-mix(in srgb, var(--knf-signal), var(--knf-ink) 25%);
+  --knf-lit: color-mix(in srgb, var(--knf-signal), var(--knf-pointer) 40%);
+  --knf-warning: #ffd177;
+  --knf-clip: #f88962;
+  --knf-ivory: linear-gradient(#848484, #c6c6c6 18%, #bebebe 94%, #8f8f8f);
+  --knf-ebony: linear-gradient(#232323, #353535 85%, #454545 90%, #292929 96%);
+  --knf-note-on: linear-gradient(
+    color-mix(in srgb, var(--knf-signal), var(--knf-case) 40%),
+    var(--knf-signal)
+  );
+
+  /* Color belongs to source identity, including its modulation marks. */
+  --knf-blue: #2397f4;
+  --knf-red: #e35d3f;
+  --knf-green: #18b98c;
+  --knf-lime: #7dc643;
+  --knf-gold: #edb13e;
+  --knf-violet: #9488ff;
+  --knf-pink: #e55a85;
+
+  --knf-width: 56px;
+  --knf-small-width: 44px;
+  --knf-diameter: 36px;
+  --knf-small: 28px;
+  --knf-button: 20px;
+  --knf-head: 26px;
+  --knf-number-width: 31px;
+  --knf-select-width: 132px;
+  --knf-fader-width: 30px;
+  --knf-rail-size: 75px;
+  --knf-rail-width: 6.5px;
+  --knf-thumb-width: 15px;
+  --knf-thumb-height: 4px;
+  --knf-gap: 2px;
+  --knf-corner: 4px;
+  --knf-bevel: 2px;
+  /* Stroke weights in the 72-unit dial graphic. */
+  --knf-ring-weight: 3.6;
+  --knf-accent-weight: 4.8;
+
+  --knf-key-glaze: linear-gradient(transparent, #0001);
+  --knf-key-edge: inset 0 0 0 0.7px #ffffff0d, inset 0 1px #ffffff08;
+  --knf-head-shadow: 0 2px 4px var(--knf-shade);
+  --knf-module-shadow: 0 4px 8px var(--knf-divider);
+  --knf-popup-shadow: 0 6px 24px #0006;
+  --knf-divider: #0002;
+  --knf-cap-shadow:
+    inset 0.4px 0.4px 1.5px #fff2, 1.25px 1.5px 1.8px #0002, 2px 3px 4px #0002, 0 13px 11px #0002;
+  --knf-face-shadow: 0 -0.6px 1px #ffffff1a, 2.2px 3.2px 4.25px #0004;
+  --knf-rotor-shadow: 0 1px 2px #0002, 2px 5px 5px #0005;
+  --knf-thumb-shadow: 0 1.5px 2px #0004, 1px 3px 5px #0004;
+  --knf-label-shadow: 0 1px #0002;
+}

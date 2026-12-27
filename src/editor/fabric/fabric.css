@@ -1,0 +1,560 @@
+@import url('theme.css');
+
+/* The host owns the layout. No global body, button or heading rules. */
+.knf {
+  font: var(--knf-weight) var(--knf-type) / 1.08 var(--knf-font);
+  letter-spacing: var(--knf-tracking);
+  text-rendering: geometricPrecision;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color: var(--knf-ink);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: var(--knf-scheme);
+}
+.knf,
+.knf * {
+  box-sizing: border-box;
+}
+.knf :where(.kf-btn, .kf-popup input) {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-rendering: inherit;
+}
+.knf .kf-btn {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.knf :where(.kf-btn:disabled, .kf-edit[aria-disabled='true']) {
+  opacity: 0.37;
+  cursor: default;
+}
+/* A short mark on the control distinguishes keyboard focus from a latched
+   selection. Never trace the rectangular hit area around a rotary control. */
+.knf :is(.kf-btn, .kf-edit, .kf-popup, .kf-popup input):focus {
+  outline: none;
+}
+.knf :is(.kf-btn, .kf-edit):focus:where([data-keyboard])::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  margin: auto;
+  width: min(60%, 18px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--knf-focus);
+  pointer-events: none;
+}
+.knf :is(.kf-knob, .kf-fader):focus::after {
+  bottom: -2px;
+}
+.knf :is(.kf-knob.bare, .kf-btn.solo):focus::after {
+  bottom: -4px;
+}
+.knf .kf-popup input:focus {
+  box-shadow: inset 0 -2px var(--knf-focus);
+}
+@media (forced-colors: active) {
+  .knf :is(.kf-btn, .kf-edit):focus::after {
+    background: Highlight;
+  }
+  .knf .kf-popup input:focus {
+    outline: 1px solid Highlight;
+  }
+}
+.knf [hidden] {
+  display: none !important;
+}
+.knf knf-bind {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+}
+.knf .kf-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  flex: none;
+}
+.knf .kf-panel {
+  min-width: 0;
+  position: relative;
+  border-radius: var(--knf-corner);
+  background: linear-gradient(
+    176deg,
+    color-mix(in srgb, var(--knf-panel), white 1.3%) 0%,
+    var(--knf-panel) 47%,
+    color-mix(in srgb, var(--knf-panel), black 8.5%)
+  );
+}
+.knf .kf-panel.inset {
+  background: linear-gradient(
+    180deg,
+    var(--knf-well) 31%,
+    color-mix(in srgb, var(--knf-well), black 4%)
+  );
+}
+.knf .kf-head {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--knf-head);
+  padding: 0 7px;
+  color: color-mix(in srgb, var(--knf-ink), black 11%);
+  background: linear-gradient(var(--knf-bar), color-mix(in srgb, var(--knf-bar), black 4%));
+  border-radius: var(--knf-corner) var(--knf-corner) 0 0;
+  box-shadow: var(--knf-head-shadow);
+  font-size: var(--knf-title);
+  font-weight: 700;
+}
+.knf .kf-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.knf .kf-slot {
+  flex: 1;
+  min-width: 0;
+}
+.knf .kf-caption {
+  display: block;
+  white-space: nowrap;
+  text-align: center;
+  font-size: var(--knf-type);
+  height: 15px;
+  line-height: 16px;
+  font-weight: var(--knf-weight);
+  text-shadow: var(--knf-label-shadow);
+  pointer-events: none;
+}
+.knf :is(.kf-knob.small, .kf-fader) .kf-caption {
+  font-size: var(--knf-minor);
+  color: var(--knf-muted);
+}
+.knf .kf-edit {
+  touch-action: none;
+  position: relative;
+  cursor: ns-resize;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.knf .kf-edit:is([data-active], [data-keyboard]:focus) {
+  z-index: 4;
+}
+.knf .kf-edit[aria-disabled='true'] {
+  cursor: default;
+}
+.knf .kf-edit[data-active] .kf-caption {
+  color: var(--knf-focus);
+}
+
+/* Both caps share a single center, pointer rotation and optional range. */
+.knf .kf-knob {
+  --kf-size: var(--knf-diameter);
+  width: var(--knf-width);
+  flex-direction: column;
+  gap: 3.5px;
+  color: var(--knf-ink);
+  border-radius: var(--knf-bevel);
+}
+.knf .kf-knob.small {
+  --kf-size: var(--knf-small);
+  width: var(--knf-small-width);
+}
+.knf .kf-knob.bare {
+  width: var(--kf-size);
+}
+.knf .kf-dial {
+  position: relative;
+  width: var(--kf-size);
+  height: var(--kf-size);
+  pointer-events: none;
+}
+.knf .kf-dial::before,
+.knf .kf-dial::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.knf .kf-dial::before {
+  --kf-rotor: color-mix(in srgb, var(--knf-rotor), var(--knf-focus) var(--kf-light, 0%));
+  inset: 16.2%;
+  background: linear-gradient(
+    158deg,
+    color-mix(in srgb, var(--kf-rotor), white 9%) 5%,
+    var(--kf-rotor) 52%,
+    color-mix(in srgb, var(--kf-rotor), black 11%) 92%
+  );
+  box-shadow: var(--knf-rotor-shadow);
+}
+.knf .kf-knob.ivory .kf-dial::before {
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--knf-cap), black 5%),
+    color-mix(in srgb, var(--knf-cap), white 10%) 34%,
+    color-mix(in srgb, var(--knf-cap), black 5%) 57%,
+    color-mix(in srgb, var(--knf-cap), black 15%) 89%
+  );
+  box-shadow: var(--knf-cap-shadow);
+}
+.knf .kf-knob.ivory .kf-dial::after {
+  inset: 19.45%;
+  background: var(--knf-cap);
+  box-shadow: var(--knf-face-shadow);
+}
+.knf .kf-dial svg {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 1;
+  display: block;
+  overflow: visible;
+  stroke-width: var(--knf-ring-weight);
+}
+.knf .kf-track {
+  stroke: var(--knf-track);
+}
+.knf .kf-arc {
+  stroke: var(--kf-source, var(--knf-arc));
+}
+.knf .kf-knob.accent .kf-arc {
+  stroke-width: var(--knf-accent-weight);
+}
+.knf .kf-pointer {
+  stroke: var(--knf-pointer);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.knf .kf-knob.ivory .kf-pointer {
+  stroke: var(--knf-index);
+  stroke-width: 4.35;
+  stroke-linecap: butt;
+}
+.knf .kf-knob:not([aria-disabled='true']):is(:hover, [data-active]) .kf-dial {
+  --kf-light: 6%;
+}
+.knf .kf-knob.ivory:not([aria-disabled='true']):is(:hover, [data-active]) .kf-dial::after {
+  background: color-mix(in srgb, var(--knf-cap), var(--knf-focus) 25%);
+}
+
+/* Linear controls share their rail and just change the direction of travel. */
+.knf .kf-fader {
+  flex-direction: column;
+  gap: 8px;
+  width: var(--knf-fader-width);
+}
+.knf .kf-rail {
+  --kf-thumb-x: var(--knf-thumb-width);
+  --kf-thumb-y: var(--knf-thumb-height);
+  display: block;
+  position: relative;
+  background: var(--knf-rail);
+  height: var(--knf-rail-size);
+  width: var(--knf-rail-width);
+  border-radius: calc(var(--knf-rail-width) * 0.35);
+  pointer-events: none;
+}
+.knf .kf-rail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  top: calc(100% - var(--kf-pos));
+  background: var(--knf-fill);
+  border-radius: inherit;
+}
+.knf .kf-rail::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - var(--kf-thumb-x) / 2);
+  bottom: calc(var(--kf-pos) - var(--kf-thumb-y) / 2);
+  background: var(--knf-thumb);
+  width: var(--kf-thumb-x);
+  height: var(--kf-thumb-y);
+  border-radius: 1px;
+  box-shadow: var(--knf-thumb-shadow);
+}
+.knf .kf-fader:not([aria-disabled='true']):is(:hover, [data-active]) .kf-rail::after {
+  background-color: var(--knf-focus);
+}
+.knf .kf-fader.horizontal {
+  cursor: ew-resize;
+  width: var(--knf-rail-size);
+  min-height: 20px;
+}
+.knf .kf-fader.horizontal .kf-rail {
+  --kf-thumb-x: var(--knf-thumb-height);
+  --kf-thumb-y: var(--knf-thumb-width);
+  height: var(--knf-rail-width);
+  width: 100%;
+}
+.knf .kf-fader.horizontal .kf-rail::before {
+  inset: 0;
+  right: calc(100% - var(--kf-pos));
+}
+.knf .kf-fader.horizontal .kf-rail::after {
+  left: calc(var(--kf-pos) - var(--kf-thumb-x) / 2);
+  bottom: calc(50% - var(--kf-thumb-y) / 2);
+}
+.knf .kf-gem {
+  --kf-base: var(--kf-source, var(--knf-blue));
+  width: 11px;
+  height: 12px;
+  display: inline-block;
+  flex: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background:
+    conic-gradient(
+      from 30deg,
+      var(--knf-grid) 0deg 60deg,
+      transparent 60deg 120deg,
+      var(--knf-shade) 120deg 180deg,
+      var(--knf-edge) 180deg 240deg,
+      var(--knf-grid) 240deg 300deg,
+      var(--knf-edge) 300deg
+    ),
+    var(--kf-base);
+}
+
+/* A single button surface supplies fields, toggles, menus and segments. */
+.knf .kf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--knf-button);
+  line-height: 1;
+  flex: none;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--knf-muted);
+  border-radius: var(--knf-bevel);
+  position: relative;
+}
+.knf .kf-btn:disabled {
+  pointer-events: none;
+}
+.knf :is(.kf-btn.key, .kf-number, .kf-group, .kf-select) {
+  background: var(--knf-key-glaze), var(--knf-key);
+  border-radius: var(--knf-bevel);
+  box-shadow: var(--knf-key-edge);
+}
+.knf .kf-btn.key {
+  padding: 0 9px;
+  min-width: var(--knf-button);
+  font-weight: var(--knf-weight);
+}
+.knf .kf-btn.key[aria-pressed='false'] {
+  color: var(--knf-off);
+  background-color: color-mix(in srgb, var(--knf-key), black 10%);
+}
+.knf .kf-btn.key[aria-pressed='true'],
+.knf .kf-btn.key:not([aria-pressed]) {
+  color: var(--knf-ink);
+}
+.knf .kf-btn:is(.icon, .solo) {
+  width: var(--knf-button);
+}
+.knf .kf-btn.icon {
+  color: var(--knf-off);
+}
+.knf .kf-btn.icon[aria-pressed='true'] {
+  color: var(--knf-ink);
+}
+.knf .kf-btn.solo {
+  width: 13px;
+  height: 13px;
+  font-weight: 900;
+  font-size: var(--knf-compact);
+  background: var(--knf-pressed);
+  color: var(--knf-well);
+}
+.knf .kf-btn.solo[aria-pressed='true'] {
+  background: var(--knf-ink);
+}
+.knf .kf-number {
+  width: var(--knf-number-width);
+  height: calc(var(--knf-button) - 1px);
+  color: var(--knf-ink);
+  font-size: var(--knf-compact);
+  font-weight: 700;
+  font-variant-numeric: normal;
+}
+.knf .kf-steps {
+  flex: none;
+  display: flex;
+  height: 100%;
+  align-items: center;
+}
+.knf .kf-steps .step {
+  width: var(--knf-button);
+  height: 100%;
+  color: var(--knf-muted);
+  border-radius: 0;
+  box-shadow:
+    -1px 0 var(--knf-divider),
+    inset 0.5px 0 var(--knf-hover);
+}
+.knf .kf-btn.step .kf-icon {
+  width: 11px;
+  height: 11px;
+}
+.knf .kf-steps.stacked {
+  flex-direction: column;
+  justify-content: center;
+  width: 12px;
+  height: var(--knf-button);
+}
+.knf .kf-steps.stacked .step {
+  width: 100%;
+  height: 8px;
+  box-shadow: none;
+  color: var(--knf-pressed);
+}
+.knf .kf-steps.stacked .step .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .kf-select {
+  width: var(--knf-select-width);
+  height: var(--knf-button);
+  display: flex;
+  flex-shrink: 0;
+}
+.knf .kf-btn.select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  color: var(--knf-ink);
+  padding: 0 6px;
+  box-shadow: inset -7px 0 11px -9px var(--knf-shadow);
+}
+.knf .kf-btn.select .kf-icon {
+  position: absolute;
+  left: 8px;
+  width: 12px;
+  height: 12px;
+  color: var(--knf-pressed);
+}
+.knf .kf-btn.select:has(.kf-icon) {
+  padding-inline: 27px 9px;
+}
+.knf .kf-select:has(.select:only-child) .select:has(.kf-icon) {
+  padding-inline: 20px 3px;
+}
+.knf .kf-select .select:only-child .kf-icon {
+  left: 5px;
+}
+.knf .kf-selection {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  line-height: 1.2;
+  padding-top: 1px;
+}
+.knf .kf-group {
+  display: inline-grid;
+  grid-template-columns: repeat(var(--kf-cols), 1fr);
+  width: max-content;
+  align-items: stretch;
+  padding: 1px;
+  gap: 1px;
+}
+.knf .kf-btn.segment {
+  color: var(--knf-off);
+  height: calc(var(--knf-button) - 2px);
+  padding: 0 7px;
+  min-width: 31px;
+  gap: 1px;
+  border-radius: 1px;
+  font-size: var(--knf-compact);
+  font-weight: 750;
+  box-shadow: inset 0 0.5px var(--knf-hover);
+}
+.knf .kf-btn.segment[aria-checked='true'] {
+  background: var(--knf-pressed);
+  color: var(--knf-ink);
+  box-shadow: inset 0 0.5px var(--knf-grid);
+}
+.knf .kf-group.shapes {
+  gap: 4px 2px;
+  padding: 2px 1px;
+  background-color: color-mix(in srgb, var(--knf-key), black 6%);
+}
+.knf .kf-group.shapes .segment {
+  width: 26px;
+  min-width: 0;
+  height: 17px;
+  padding: 0;
+  box-shadow: none;
+}
+.knf .kf-group.shapes .kf-shape {
+  width: 19px;
+  height: 12px;
+}
+.knf .kf-btn:not(:disabled):hover,
+.knf .kf-number:not([aria-disabled='true']):hover {
+  color: var(--knf-focus);
+}
+.knf .kf-btn:not(:disabled):active {
+  box-shadow: inset 0 1px 3px var(--knf-deep-shadow);
+}
+.knf .kf-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-height: min(75vh, 420px);
+  border: 1px solid var(--knf-pressed);
+  padding: 3px;
+  color: var(--knf-ink);
+  font-size: var(--knf-title);
+  background: var(--knf-well);
+  border-radius: var(--knf-corner);
+  box-shadow: var(--knf-popup-shadow);
+  overscroll-behavior: contain;
+}
+.knf .kf-popup::backdrop {
+  background: transparent;
+}
+.knf .kf-popup .menu-item {
+  display: flex;
+  justify-content: flex-start;
+  height: 26px;
+  padding: 0 11px;
+  min-width: 125px;
+  width: 100%;
+}
+.knf .kf-btn.menu-item[aria-selected='true'] {
+  background: var(--knf-key);
+  color: var(--knf-ink);
+}
+.knf .kf-popup .menu-item:hover {
+  background: var(--knf-pressed);
+}
+.knf .kf-popup form,
+.knf .kf-popup label {
+  display: flex;
+  padding: 3px;
+  gap: 9px;
+  align-items: center;
+}
+.knf .kf-popup input {
+  background: var(--knf-case);
+  padding: 4px 6px;
+  width: 110px;
+  user-select: text;
+}
+@media (pointer: coarse) {
+  .knf .kf-popup input {
+    font-size: 16px;
+  }
+}

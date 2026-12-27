@@ -1,0 +1,278 @@
+#include "knf/player/program.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace knf::player {
+namespace {
+auto find_event(auto& grid, node_id id) noexcept {
+  const auto it =
+      std::ranges::find(grid.notes, id, [](const step& item) { return item.settings.id; });
+  return it == grid.notes.end() ? nullptr : &*it;
+}
+} // namespace
+
+program::program(patch&& data, pattern&& audition)
+    : sound(std::move(data)), sequence(std::move(audition)), echo(sound.echo),
+      output(sound.output) {}
+
+bool program::validate(patch data, pattern audition) {
+  program draft(std::move(data), std::move(audition));
+  return draft.build();
+}
+
+std::unique_ptr<program> program::prepare(patch data, pattern audition) {
+  auto result = std::unique_ptr<program>(new program(std::move(data), std::move(audition)));
+  if (!result->build()) {
+    return {};
+  }
+
+  // a saved comparison must validate both graphs. only the side we will hear
+  // needs per-voice state and mix buffers.
+  for (auto& layer : result->paths) {
+    for (auto& source : layer.sources) {
+      source.voices.resize(limits::voices);
+    }
+    for (auto& effect : layer.inserts) {
+      effect.prepare(limits::voices);
+    }
+  }
+  for (auto& effect : result->bus) {
+    effect.prepare(4);
+  }
+  return result;
+}
+
+bool program::add(module_spec& spec, target* destination) {
+  if (!spec.valid()) {
+    return false;
+  }
+  for (auto id : ids::inputs) {
+    if (id == spec.id) {
+      return false;
+    }
+  }
+  return index.emplace(spec.id, entry{&spec, destination}).second;
+}
+
+bool program::build() {
+  if (sound.parts.empty() || sound.parts.size() > limits::parts ||
+      sound.pads.size() > limits::pads || sound.inserts.size() > limits::bus ||
+      sound.modulators.size() > limits::modulators || sound.routes.size() > limits::routes) {
+    return false;
+  }
+
+  if (sound.echo.kind != module_kind::echo || sound.echo.id != ids::echo ||
+      !add(sound.echo, &echo)) {
+    return false;
+  }
+  if (sound.output.kind != module_kind::main || sound.output.id != ids::main ||
+      !add(sound.output, &output)) {
+    return false;
+  }
+
+  std::array<bool, 128> keys{};
+  for (auto& pad : sound.pads) {
+    if (pad.settings.kind != module_kind::pad || !add(pad.settings) || pad.key < 0 ||
+        pad.key > 127 || keys[pad.key]) {
+      return false;
+    }
+    keys[pad.key] = true;
+  }
+
+  for (auto& mod : sound.modulators) {
+    const auto kind = mod.kind;
+    if (!is_modulator(kind) || !add(mod)) {
+      return false;
+    }
+    if (kind == module_kind::repeat) {
+      repeats.emplace_back(mod, sound.parts);
+    }
+  }
+
+  // reserve first. the edit index stores the address of each destination.
+  paths.reserve(sound.parts.size());
+  for (auto& part : sound.parts) {
+    if (!build_path(part)) {
+      return false;
+    }
+  }
+
+  bus.reserve(sound.inserts.size());
+  for (auto& model : sound.inserts) {
+    if (!is_effect(model.kind)) {
+      return false;
+    }
+    auto& effect = bus.emplace_back(model);
+    if (!add(model, &effect.controls)) {
+      return false;
+    }
+    index.at(model.id).processor = &effect;
+  }
+
+  auto& clock = sequence.clock;
+  return build_routes() && clock.kind == module_kind::transport && clock.id == ids::loop &&
+         add(clock) && valid_phrase(sequence.grid);
+}
+
+bool program::build_routes() {
+  for (auto& link : sound.routes) {
+    if (link.settings.kind != module_kind::route || !add(link.settings)) {
+      return false;
+    }
+
+    const auto found = index.find(link.to);
+    if (found == index.end()) {
+      return false;
+    }
+    auto* target = found->second.destination;
+    if (!target || !target->connect(link, sound.modulators)) {
+      return false;
+    }
+
+    if (target->spec().has_strokes()) {
+      link.settings.enable_strokes();
+    }
+    const auto& port = ports(target->spec().kind)[link.port];
+    index.at(link.settings.id).depth_limit = port.span;
+  }
+  return true;
+}
+
+bool program::valid_phrase(const phrase& grid) const noexcept {
+  if (!grid.steps || grid.steps > limits::events || grid.notes.size() > limits::events) {
+    return false;
+  }
+
+  // event identities live only as long as their phrase. keeping pointers to
+  // them in the graph index would force a rebuild on every step edit.
+  std::array<node_id, limits::events> keys;
+  auto end = keys.begin();
+  for (const auto& event : grid.notes) {
+    const auto& spec = event.settings;
+    if (spec.kind != module_kind::event || !spec.valid() || spec.id > limits::serial ||
+        index.contains(spec.id) || event.position >= grid.steps ||
+        (sound.pads.empty() ? event.pad != 0 : !find_pad(event.pad)) ||
+        !valid_holds(event.holds)) {
+      return false;
+    }
+    *end++ = spec.id;
+  }
+  std::sort(keys.begin(), end);
+  return std::adjacent_find(keys.begin(), end) == end;
+}
+
+bool program::valid_holds(std::span<const step::hold> values) const noexcept {
+  if (values.size() > sound.modulators.size()) {
+    return false;
+  }
+  for (unsigned i = 0; i < values.size(); ++i) {
+    const auto& hold = values[i];
+    const auto it = index.find(hold.target);
+    const auto* mod = it == index.end() ? nullptr : it->second.module;
+    if (!mod || mod->kind != module_kind::lfo || !(std::abs(hold.value) <= 1)) {
+      return false;
+    }
+    for (unsigned j = 0; j < i; ++j) {
+      if (values[j].target == hold.target) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+const module_spec* program::find(node_id id) const noexcept {
+  const auto it = index.find(id);
+  if (it != index.end()) {
+    return it->second.module;
+  }
+  const auto* event = find_step(id);
+  return event ? &event->settings : nullptr;
+}
+
+const pad* program::find_pad(node_id id) const noexcept {
+  for (const auto& pad : sound.pads) {
+    if (pad.settings.id == id) {
+      return &pad;
+    }
+  }
+  return nullptr;
+}
+
+const step* program::find_step(node_id id) const noexcept {
+  return find_event(sequence.grid, id);
+}
+
+bool program::exchange_holds(node_id id, std::vector<step::hold>& values) noexcept {
+  auto* event = find_event(sequence.grid, id);
+  if (!event || !valid_holds(values)) {
+    return false;
+  }
+
+  // a held note owns its capture. these values affect future strikes only.
+  event->holds.swap(values);
+  return true;
+}
+
+edit_result program::set(const edit& change) noexcept {
+  const auto found = index.find(change.id);
+  entry item{};
+  if (found != index.end()) {
+    item = found->second;
+  } else if (auto* event = find_event(sequence.grid, change.id)) {
+    item.module = &event->settings;
+  } else {
+    return edit_result::rejected;
+  }
+
+  auto& spec = *item.module;
+  const auto parameters = ports(spec.kind);
+  if (change.port >= parameters.size()) {
+    return edit_result::rejected;
+  }
+
+  const auto field = parameters[change.port].field;
+  if (field == &control_values::amount && change.value &&
+      std::abs(*change.value) > item.depth_limit) {
+    return edit_result::rejected;
+  }
+
+  const double before = spec.base.*field;
+  if (!spec.set(change.port, change.scope, change.value)) {
+    return edit_result::rejected;
+  }
+  if (before == spec.base.*field) {
+    return edit_result::applied;
+  }
+
+  if (spec.kind == module_kind::main && field == &control_values::mode) {
+    return edit_result::mode_changed;
+  }
+  if (spec.kind == module_kind::repeat) {
+    if ((field == &control_values::channel ||
+         (field == &control_values::playback && spec.base.channel)) &&
+        spec.base.on) {
+      return edit_result::input_changed;
+    }
+    if (field == &control_values::on || (field == &control_values::clock && spec.base.on)) {
+      return edit_result::rule_changed;
+    }
+  }
+  if (spec.kind == module_kind::transport ||
+      (spec.kind == module_kind::event && field == &control_values::offset)) {
+    return edit_result::timing_changed;
+  }
+  return edit_result::applied;
+}
+
+bool program::exchange_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
+  const auto found = index.find(id);
+  if (found == index.end()) {
+    return false;
+  }
+  return found->second.module->exchange_drawing(scope, data);
+}
+
+} // namespace knf::player

@@ -1,0 +1,223 @@
+.borrow {
+  width: min(664px, 94vw);
+  height: min(396px, 86vh);
+  display: flex;
+  flex-direction: column;
+}
+.borrow-body {
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  flex: 1;
+  gap: var(--knf-gap);
+  background: var(--knf-case);
+}
+.borrow-sounds,
+.borrow-content {
+  display: flex;
+  flex-direction: column;
+  background: var(--knf-panel);
+}
+.knf .borrow .kf-head {
+  gap: 5px;
+  padding: 0 7px;
+  height: 30px;
+}
+.knf .borrow input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  height: var(--knf-button);
+}
+.borrow-list {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.knf .borrow-list .kf-btn.flat {
+  width: 100%;
+  height: 24px;
+  justify-content: start;
+  text-align: left;
+  gap: 8px;
+}
+.knf .borrow-list .kf-btn.flat[aria-pressed='true'] {
+  color: var(--knf-ink);
+  background: var(--knf-pressed);
+}
+.borrow-list button:not([aria-pressed='true']) .kf-icon {
+  visibility: hidden;
+}
+.borrow-detail,
+.borrow-title,
+.borrow-map,
+.borrow-target,
+.borrow-bar .kf-btn,
+.borrow-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.borrow-detail {
+  font-size: var(--knf-compact);
+  font-weight: 525;
+  color: var(--knf-muted);
+  margin-left: auto;
+  text-align: right;
+}
+.borrow-empty,
+.borrow-target,
+.borrow-map,
+.borrow-label {
+  font-size: var(--knf-type);
+  font-weight: var(--knf-weight);
+  color: var(--knf-muted);
+}
+.borrow-empty {
+  padding: 7px;
+}
+.borrow-info {
+  display: grid;
+  grid-template-columns: fit-content(30%) minmax(0, 1fr);
+  padding: 6px 9px;
+  align-content: start;
+  background: var(--knf-well);
+  gap: 2px 12px;
+  line-height: 16px;
+  max-height: 55%;
+  overflow: auto;
+}
+.borrow-info:empty {
+  display: none;
+}
+.borrow-info .borrow-label,
+.borrow-dest {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.borrow-info .kf-gem {
+  display: inline-block;
+  margin-right: 5px;
+}
+.borrow-dest {
+  font-weight: 550;
+}
+.borrow-bar .kf-btn {
+  max-width: 30%;
+}
+.borrow-bar .kf-group .kf-btn {
+  max-width: none;
+}
+.borrow-actions {
+  gap: 5px;
+  flex: none;
+  padding: 6px 8px;
+  background: var(--knf-bar);
+}
+.borrow-actions .error {
+  color: var(--knf-warning);
+}
+.borrow-actions .kf-btn {
+  min-width: 78px;
+}
+
+.try-content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px 7px;
+  flex: 1;
+}
+.try-roll {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  margin-bottom: 6px;
+  padding: 4px;
+  background: var(--knf-well);
+}
+.try-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--knf-muted);
+}
+.try-roll .try-score {
+  height: 88px;
+}
+.try-score {
+  width: 100%;
+  height: 18px;
+  background: var(--knf-well);
+  fill: var(--knf-curve);
+  shape-rendering: crispEdges;
+}
+.try-score .beat {
+  fill: var(--knf-pressed);
+  opacity: 0.44;
+}
+.try-score .sub {
+  fill: none;
+}
+.try-score .playing {
+  fill: var(--knf-ink);
+  opacity: 0.22;
+}
+.try-score .alternate {
+  fill: var(--knf-gold);
+}
+
+.try-layer,
+.try-route {
+  display: grid;
+  height: 27px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  color: var(--knf-ink);
+  border-bottom: 1px solid var(--knf-case);
+}
+.try-layer {
+  grid-template-columns: minmax(64px, 22%) minmax(0, 1fr) auto;
+}
+.try-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--knf-muted);
+  white-space: nowrap;
+}
+.try-route {
+  grid-template-columns: minmax(80px, 27%) minmax(0, 1fr) 21px 12px minmax(88px, 34%);
+  height: 33px;
+}
+.try-route .kf-btn {
+  min-width: 0;
+  justify-content: space-between;
+}
+.try-count {
+  color: var(--knf-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.knf .try-route .kf-btn.unassigned {
+  color: var(--knf-gold);
+}
+.try-octave {
+  flex: none;
+}
+.try-octave .kf-btn {
+  max-width: none;
+}
+.knf .try-octave .kf-btn.flat {
+  min-width: 44px;
+}
+.knf .try-sound .borrow-actions .kf-btn {
+  min-width: 70px;
+}
+
+.knf .try-sound .borrow-actions .kf-btn.key[aria-pressed] {
+  color: var(--knf-ink);
+}
+.knf .try-sound .borrow-actions .kf-btn.key[aria-pressed='true'] {
+  background-color: var(--knf-pressed);
+}

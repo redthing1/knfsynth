@@ -1,0 +1,363 @@
+'use strict'
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const M = require('./setup.cjs')
+
+function editing(key) {
+  const messages = []
+  const { patch, other } = M.library.get(key).open()
+  const session = new M.Session(
+    patch,
+    (type, m) => {
+      if (type === 'structure') messages.push(m.edits)
+    },
+    other
+  )
+  return { session, messages }
+}
+
+test('rename, pin and history changes do not disturb the player', () => {
+  const { session: s, messages } = editing('crowded')
+  s.edit('Rename', (p) => (p.parts[0].name = 'New name'))
+  s.edit('View', (p) => (p.views = [{ name: 'Tone', pad: '', fields: [p.parts[0].amp.id + '.a'] }]))
+  s.undo()
+  s.undo()
+  s.undo(true)
+  assert.deepEqual(messages, [[], [], [], [], []])
+})
+
+test('undo and redo send just the parameter or drawing that moved', () => {
+  const { session: s, messages } = editing('crowded')
+  const { amp, sources } = s.group[0]
+  const original = amp.a
+  const control = s.param(amp, 'a')
+  control.begin()
+  control.set(271)
+  control.end()
+  s.undo()
+  s.undo(true)
+  const change = { id: amp.id, key: 'a', scope: '', value: original }
+  assert.deepEqual(messages, [[change], [{ ...change, value: 271 }]])
+
+  const m = s.byId.get(sources[0].id)
+  const frames = M.copy(m.frames)
+  s.reshape(m, (v) => (v[0][0] = 0.22))
+  s.undo()
+  assert.deepEqual(messages.at(-1), [{ id: m.id, key: 'frames', scope: '', value: frames }])
+})
+
+test('undo and A/B restore noise color while a modulator tint stays local to the editor', () => {
+  const { session: s, messages } = editing('crowded')
+  const noise = s.p.parts.flatMap((part) => part.sources).find((m) => m.kind === 'noise')
+  const before = noise.color
+  const after = (before + 1) % 4
+  const color = s.param(noise, 'color')
+  color.begin()
+  color.set(after)
+  color.end()
+  s.undo()
+  s.undo(true)
+  s.compare(1)
+  s.compare(0)
+  const expected = (value) => [{ id: noise.id, key: 'color', value, scope: '' }]
+  assert.deepEqual(messages, [before, after, before, after].map(expected))
+
+  s.edit('Tint', (p) => {
+    const mod = p.mods[0]
+    mod.color = M.colors.find((tint) => tint !== mod.color)
+  })
+  assert.deepEqual(messages.at(-1), [])
+})
+
+test('a local parameter can rejoin the shared sound, including through undo', () => {
+  const { session: s, messages } = editing('emptyKit')
+  const pad = s.pad,
+    amp = s.group[0].amp
+  s.select(pad, 'B')
+  const scope = s.local
+  s.edit('Shorter', (p) => {
+    p.local[scope] = { [amp.id + '.d']: 20 }
+  })
+  s.clearLocal(amp, 'd')
+  s.undo()
+  assert.deepEqual(
+    messages,
+    [20, null, 20].map((value) => [{ id: amp.id, key: 'd', scope, value }])
+  )
+})
+
+test('routing, ordering, stroke keys and new modules require a fresh graph', () => {
+  const { session: s, messages } = editing('crowded')
+  s.edit('Move', (p) => p.parts.reverse())
+  s.undo()
+  s.edit('Wire', (p) => {
+    p.links[0].from = 'random'
+  })
+  s.edit('Add', (p) => M.addPart(p, 'osc'))
+  assert.deepEqual(messages, [null, null, null, null])
+  const kit = editing('emptyKit')
+  kit.session.edit('Move pad', (p) => p.pads[0].key++)
+  assert.deepEqual(kit.messages, [null])
+})
+
+test('a rejected structural edit leaves both the document and history intact', () => {
+  const { session: s, messages } = editing('init')
+  const before = M.copy(s.p)
+  assert.throws(
+    () =>
+      s.edit('Bad cable', (p) => {
+        const source = p.parts[0].sources[0]
+        source.to = source.id
+      }),
+    /routing/
+  )
+  assert.deepEqual(s.p, before)
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(messages, [[]])
+})
+
+test('Host lanes follow identity, survive recall and never shift to a new occupant', () => {
+  const { session: s, messages } = editing('bass')
+  const [first, second] = s.p.automation
+  s.edit('Move lane', (p) => M.publish(p, s.byId.get(first), M.limits.macroSlots))
+  assert.equal(s.p.automation[0], '')
+  assert.equal(s.p.automation.at(-1), first)
+  assert.deepEqual(messages, [[]])
+
+  assert.throws(() => M.publish(s.p, s.byId.get(second), M.limits.macroSlots), /in use/)
+  s.edit('Rename and move', (p) => {
+    s.byId.get(first).name = 'Bend'
+    p.mods.reverse()
+  })
+  const reopened = M.media.open(M.media.pack(s.p)).patch
+  assert.equal(M.lookup(reopened, reopened.automation.at(-1)).name, 'Bend')
+
+  s.edit('Remove', (p) => M.remove(p, s.byId.get(first)))
+  assert.equal(s.p.automation[1], second)
+  assert.equal(s.p.automation[0], '')
+  assert.ok(!s.p.automation.includes(first))
+  s.undo()
+  assert.equal(s.p.automation.at(-1), first)
+  s.undo()
+  s.undo()
+  assert.equal(s.p.automation[0], first)
+})
+
+test('Host automation rejects missing and duplicate targets before importing either side', () => {
+  const p = M.library.get('undertow').open().patch
+  const id = p.automation[0]
+  const lfo = p.mods.find((m) => m.kind === 'lfo').id
+  for (const list of [
+    [id, id],
+    ['n9999'],
+    [lfo],
+    [p.parts[0].id],
+    [null],
+    Array(M.limits.macroSlots + 1).fill('')
+  ]) {
+    assert.throws(() => M.media.open({ ...p, automation: list }), /Invalid/)
+  }
+})
+
+test('host playback updates every view without a gesture or history entry', () => {
+  const events = []
+  const s = new M.Session(M.library.get('undertow').open().patch, (type) => events.push(type))
+  const id = s.p.automation[0]
+  const macro = s.byId.get(id)
+  const dial = s.param(macro, 'value')
+  const strip = s.param(macro, 'value')
+  const shown = []
+  for (const view of [dial, strip]) view.watch((p) => shown.push(p.value))
+  s.reflect(id, 'value', 78.75)
+  assert.deepEqual(shown, [100, 100, 78.75, 78.75])
+  assert.equal(macro.value, 78.75)
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(events, [])
+
+  dial.begin()
+  dial.set(24)
+  assert.equal(s.reflect(id, 'value', 95), false)
+  assert.equal(strip.value, 24)
+  dial.end()
+  assert.deepEqual(events, ['value', 'history'])
+  s.undo()
+  assert.equal(s.byId.get(id).value, 78.75)
+})
+
+test('undo and redo leave unrelated automation alone even during a drag', () => {
+  const { session: s } = editing('undertow')
+  const id = s.p.automation[0]
+  const amp = s.group[0].amp
+  const decay = s.param(amp, 'd')
+  const start = decay.value
+  decay.begin()
+  decay.set(350)
+  s.reflect(id, 'value', 35)
+  decay.end()
+  s.reflect(id, 'value', 48)
+  s.undo()
+  assert.equal(s.byId.get(amp.id).d, start)
+  assert.equal(s.byId.get(id).value, 48)
+  s.reflect(id, 'value', 67)
+  s.reflect('main', 'level', -11)
+  s.undo(true)
+  assert.equal(s.byId.get(amp.id).d, 350)
+  assert.equal(s.byId.get(id).value, 67)
+  assert.equal(s.p.main.level, -11)
+})
+
+test('pattern history keeps the synth, live clock and automation in place', () => {
+  const { session: s } = editing('crowded')
+  const { seq, serial, main } = s.p
+  const initial = M.copy(seq)
+  const amp = s.group[0].amp
+  const control = s.param(amp, 'a')
+  const tempo = s.param(seq, 'bpm')
+  const strike = s.param(seq.events[0], 'v')
+  const old = seq.events[0].v
+  let added
+
+  s.arrange('Add note', (draft) => {
+    added = M.addEvent(draft, 1, { key: 82, v: 83 })
+  })
+  assert.ok(s.reflect(main.id, 'level', -17))
+  assert.equal(s.byId.get(added.id), added)
+  assert.equal(s.param(amp, 'a'), control)
+  assert.equal(s.param(seq, 'bpm'), tempo)
+  assert.notEqual(s.param(s.p.seq.events[0], 'v'), strike)
+  strike.value = 49
+  assert.equal(s.p.seq.events[0].v, old)
+  assert.equal(s.state.past.length, 1)
+  s.undo()
+  assert.equal(s.p.seq, seq)
+  assert.deepEqual(s.p.seq, initial)
+  assert.equal(s.p.serial, serial)
+  assert.equal(s.byId.has(added.id), false)
+  s.undo(true)
+  assert.equal(s.byId.get(added.id), added)
+  assert.equal(s.group[0].amp, amp)
+  assert.equal(s.p.main, main)
+  assert.equal(s.p.main.level, -17)
+  assert.equal(s.param(seq, 'bpm'), tempo)
+  control.value = 174
+  assert.equal(amp.a, 174)
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p.seq, initial)
+  s.undo(true)
+  s.undo(true)
+  assert.equal(s.group[0].amp.a, 174)
+  assert.equal(s.byId.get(added.id).key, 82)
+})
+
+test('invalid and empty pattern drafts leave the original, selection and history alone', () => {
+  const { session: s, messages } = editing('kit')
+  const before = M.copy(s.p)
+  s.arrange('Nothing', () => {})
+  assert.throws(() => s.arrange('Bad length', ({ seq }) => (seq.steps = 0)))
+  assert.throws(() => s.arrange('Unknown pad', ({ seq }) => (seq.events[0].pad = 'n88888')))
+  assert.deepEqual(s.p, before)
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(messages, [])
+})
+
+test('a strike drag keeps the synth and any concurrently automated controls through undo or cancel', () => {
+  const { session: s, messages } = editing('undertow')
+  const graph = s.p.parts
+  const amp = graph[0].amp
+  const ctl = s.param(amp, 'a')
+  const e = s.p.seq.events[0]
+  const initial = M.copy(e)
+  const pitch = s.param(e, 'key')
+  pitch.begin()
+  pitch.set(67)
+  s.reflect('main', 'level', -18)
+  pitch.end()
+  assert.equal(s.state.past[0].p, undefined)
+  assert.deepEqual(s.state.past[0].pattern.events[0], initial)
+  s.undo()
+  assert.deepEqual(s.p.seq.events[0], initial)
+  assert.equal(s.param(amp, 'a'), ctl)
+  assert.equal(s.p.main.level, -18)
+  s.undo(true)
+  assert.equal(s.p.seq.events[0].key, 67)
+  assert.equal(messages.at(-1)[0].key, 'key')
+
+  const hit = s.p.seq.events[0]
+  s.begin('Change velocity', hit)
+  s.update(hit, 'v', 33)
+  assert.ok(s.reflect('main', 'level', -20))
+  s.finish(true)
+  assert.equal(s.p.seq.events[0].v, initial.v)
+  assert.equal(s.p.main.level, -20)
+  assert.equal(s.p.parts, graph)
+  assert.equal(ctl, s.param(amp, 'a'))
+  assert.equal(s.state.past.length, 1)
+})
+
+test('A/B rewinds only for a different preview performance', () => {
+  const { patch, other } = M.library.get('ripple').open()
+  const changes = []
+  const s = new M.Session(
+    patch,
+    (type, x) => {
+      if (type === 'structure') changes.push(x)
+    },
+    other
+  )
+  s.compare(1)
+  assert.equal(changes.at(-1).rewind, true)
+  s.duplicate()
+  assert.equal(changes.at(-1).rewind, false)
+
+  const p = M.copy(patch)
+  p.seq.events.reverse()
+  const n = p.seq.events[0]
+  n.id = 'n' + ++p.serial
+  n.v = 63
+  assert.ok(M.samePhrase(patch, p))
+  n.key++
+  assert.equal(M.samePhrase(patch, p), false)
+
+  const kit = M.library.get('kit').open().patch
+  const b = M.copy(kit)
+  const pad = b.pads.find((x) => x.id === b.seq.events[0].pad)
+  pad.key++
+  assert.equal(M.samePhrase(kit, b), false)
+})
+
+test('an engine swap retires its controls and depths but preserves other live bindings', () => {
+  const { session: s, messages } = editing('crowded')
+  const part = s.group[0]
+  const source = part.sources[0]
+  const filter = part.fx[0]
+  const linked = s.p.links.find((r) => r.to === source.id)
+  const amount = s.param(linked, 'amount')
+  const morph = s.param(source, 'morph')
+  const cutoff = s.param(filter, 'cut')
+  const original = source.morph
+
+  s.swapModule(source, 'noise')
+  assert.equal(messages.at(-1), null)
+  assert.ok(!s.byId.has(linked.id))
+  assert.equal(s.param(filter, 'cut'), cutoff)
+  cutoff.set(3400)
+  assert.equal(filter.cut, 3400)
+  s.finish()
+
+  s.swapModule(source, 'wave')
+  assert.notEqual(s.param(source, 'morph'), morph)
+  const restored = s.byId.get(linked.id)
+  assert.notEqual(s.param(restored, 'amount'), amount)
+  const depth = restored.amount
+  amount.set(0)
+  morph.set(100)
+  assert.equal(restored.amount, depth)
+  assert.equal(source.morph, original)
+  assert.equal(s.param(filter, 'cut'), cutoff)
+  s.undo()
+  assert.equal(s.group[0].sources[0].kind, 'noise')
+  s.undo()
+  assert.notEqual(s.group[0].fx[0].cut, 3400)
+})
