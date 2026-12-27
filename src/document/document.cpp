@@ -89,11 +89,16 @@ const char* validate(std::string_view bytes, recordings* collected) {
   return read_file(bytes, false, collected).error;
 }
 
-result prepare(std::string_view bytes, const recordings& available) {
-  detail::json patch(bytes);
+result prepare(std::string_view bytes, const recordings& available, drawing_list& previous) {
+  detail::json packet(bytes);
+  const auto root = packet.root();
   detail::assets media{available, {}};
+  if (const auto* error = detail::read_tables(detail::get(root, "drawings"), media, previous)) {
+    return {{}, error};
+  }
+
   detail::side graph(media);
-  auto sound = graph.read(patch.root(), true);
+  auto sound = graph.read(detail::get(root, "patch"), true);
   return {std::move(sound), graph.error, 0, 1};
 }
 

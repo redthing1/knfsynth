@@ -13,11 +13,13 @@ void decode_recordings(reader&, value, recordings&);
 struct assets {
   const recordings& available;
   std::set<text> referenced;
+  std::span<const drawing_data> drawings{};
 
   recording_ptr resolve(reader&, value);
 };
 
 drawing_data drawing(reader&, module_kind, value, assets&);
+const char* read_tables(value, assets&, drawing_list&);
 
 struct setting {
   node_id pad;

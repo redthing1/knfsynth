@@ -131,6 +131,6 @@ node test/load.cjs
 cmake --build build/native --target knf-format
 ```
 
-The load run reports timing and signal energy for held notes and overlapping releases.
+The load run reports timing and signal energy for held notes and overlapping releases. Add `--edits` to measure cutoff moves, phrase changes and filter swaps during playback, including one held note across twelve full-size partial banks.
 
 The format target appears when CMake finds clang-format. Use version 22 for the checked-in style. Native tests exercise signal processing, note lifetime, graph changes and allocations in the render loop. With web tools enabled, tests verify the packaged files against their sources. The recall check compares a fresh native process reading each factory file in 127-frame blocks with the packaged browser player rendering 128 frames at a time. It also checks an edited comparison with embedded samples at 44.1 and 96 kHz. Repackage after a sound change before comparing the builds. The JavaScript tests exercise the packaged player, patches and editor interactions.

@@ -9,6 +9,7 @@ namespace {
 using namespace knf;
 
 document::recordings media;
+document::drawing_list drawings;
 node_id recording_id{};
 
 struct transfer {
@@ -86,7 +87,7 @@ const char* install(const char* data, unsigned size, bool restart, node_id solo)
   if (input.size() % 2) {
     return "Invalid phase mapping";
   }
-  auto next = document::prepare({data, size}, media);
+  auto next = document::prepare({data, size}, media, drawings);
   if (next.error) {
     return next.error;
   }

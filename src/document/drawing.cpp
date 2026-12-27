@@ -1,5 +1,7 @@
 #include "document/reader.hpp"
 
+#include <algorithm>
+
 namespace knf::document::detail {
 namespace {
 
@@ -64,6 +66,14 @@ partial_bank partials(reader& r, value data) {
 } // namespace
 
 drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
+  if (!media.drawings.empty()) {
+    if (const auto ref = get(data, "ref")) {
+      const auto index =
+          r.integer(ref, unsigned(media.drawings.size() - 1), "Invalid drawing reference");
+      return media.drawings[index];
+    }
+  }
+
   switch (kind) {
   case module_kind::repeat:
     return make_drawing(rhythm(r, data));
@@ -102,6 +112,44 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   }
 }
 
+// packets arrive in order. a reference names an immutable drawing from the
+// previous packet, independent of edits made to the currently playing sound.
+const char* read_tables(value tables, assets& media, drawing_list& previous) {
+  constexpr auto invalid = "Invalid drawing list";
+  constexpr auto limit = 3 * limits::parts * limits::chain;
+  drawing_list next;
+  reader list;
+  list.list(tables, limit, invalid, [&](value item) {
+    auto& slot = next.emplace_back();
+    if (yyjson_is_uint(item)) {
+      const auto index = yyjson_get_uint(item);
+      if (index < previous.size()) {
+        slot = previous[index];
+      }
+      return;
+    }
+
+    reader entry;
+    const auto kind = kind_of(item);
+    if (kind != module_kind::take) {
+      auto shape = drawing(entry, kind, get(item, "data"), media);
+      if (!entry.error) {
+        slot = std::move(shape);
+      }
+    }
+  });
+
+  // even a rejected graph advances the sender's list. a bad entry keeps
+  // its empty slot so later packets can still reuse the other drawings.
+  previous = std::move(next);
+  if (list.error || std::any_of(previous.begin(), previous.end(), [](const auto& slot) {
+        return std::holds_alternative<std::monostate>(slot);
+      })) {
+    return invalid;
+  }
+  media.drawings = previous;
+  return nullptr;
+}
 } // namespace knf::document::detail
 
 namespace knf::document {

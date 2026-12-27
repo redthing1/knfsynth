@@ -44,7 +44,8 @@ const char* collect(std::string_view list, recordings&);
 
 // a live editor has already collected its samples. edits name the same nodes,
 // drawings and recordings as the full file, without retransmitting the pcm.
-result prepare(std::string_view patch, const recordings& media);
+using drawing_list = std::vector<drawing_data>;
+result prepare(std::string_view packet, const recordings& media, drawing_list& previous);
 const char* read_phrase(std::string_view, phrase&);
 bool reshape(player::instrument&, node_id, stroke, std::string_view value, const recordings&);
 

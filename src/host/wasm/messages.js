@@ -1,5 +1,6 @@
 import { media } from '../../editor/model/material.js'
 import { commands } from '../commands.js'
+import { programEncoder } from './program.js'
 import { limits } from '../../knf/patch/catalog.js'
 
 const encoder = new TextEncoder()
@@ -10,13 +11,7 @@ function encodeTo(send) {
   const budget = limits.recordingSeconds * limits.maxRate
   let frames = 0
   const message = commands()
-  function program(patch) {
-    // only the active graph crosses to the worklet. the document retains
-    // all parked settings, which may refer to other recordings.
-    const live = (key, value) =>
-      key === 'variants' || key === 'views' || key === 'automation' ? undefined : value
-    return encoder.encode(JSON.stringify(patch, live))
-  }
+  const program = programEncoder()
 
   function provide(patch, items) {
     const incoming = new Map(items)
@@ -62,7 +57,7 @@ function encodeTo(send) {
     const data = message(m)
     if (!data) return
     if (data.type === 'program') {
-      data.data = program(data.patch)
+      data.data = encoder.encode(program(data.patch, data.restart))
       delete data.patch
     }
     if (data.type === 'phrase') data.data = bytes(data.data)

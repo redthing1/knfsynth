@@ -8,6 +8,7 @@ const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 const { delivery } = require('../../src/host/wasm/delivery.js')
 const { encodeTo } = require('../../src/host/wasm/messages.js')
+const { programEncoder } = require('../../src/host/wasm/program.js')
 const { runtime } = require('../../src/host/wasm/runtime.js')
 const { nodeIds } = require('../../src/knf/patch/catalog.js')
 
@@ -40,11 +41,11 @@ test('a replacement becomes audible only when its whole recording has arrived', 
   const file = recording('long', 160000)
   const take = build('New material')
   addPart(take, 'take', 'Attack', '', { asset: { id: 'long' }, track: 0 }, { s: 100 })
-  const encode = new TextEncoder()
+  const data = new TextEncoder().encode(programEncoder()(take, true))
   inbox.receive({ type: 'materials', items: [file] })
   inbox.receive({
     type: 'program',
-    data: encode.encode(JSON.stringify(take)),
+    data,
     phases: [],
     revision: 2,
     restart: false
@@ -63,7 +64,7 @@ test('a replacement becomes audible only when its whole recording has arrived', 
   reference.message({ type: 'materials', items: [file] })
   reference.message({
     type: 'program',
-    data: encode.encode(JSON.stringify(take)),
+    data,
     phases: [],
     restart: true
   })
