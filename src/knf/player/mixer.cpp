@@ -1,6 +1,8 @@
 #include "knf/player/mixer.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <utility>
+
 namespace knf::player {
 
 void stereo_mix::clear(unsigned frames) noexcept {
@@ -72,12 +74,25 @@ void mixer::sum(
   const double right = signal::sine((100 + audio.pan) * .00125);
   const bool include = selected && (selected == layer.pad || selected == layer.settings.id);
 
-  for (unsigned i = 0; i < time.frames; ++i) {
-    const double gain = audio.level * fade.level(time.now + i);
+  const auto accumulate = [&](unsigned i, double gain) {
     const double dry = audio.dry[i] * gain;
     const double wet = dry * audio.send_gain + audio.send[i] * gain;
     full.dry.add(i, dry, left, right);
     full.send.add(i, wet, left, right);
+    return std::pair{dry, wet};
+  };
+
+  // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
+  if (fade.start == indefinite && !include && audio.capture == part_audio::probe::none) {
+    for (unsigned i = 0; i < time.frames; ++i) {
+      accumulate(i, audio.level);
+    }
+    return;
+  }
+
+  for (unsigned i = 0; i < time.frames; ++i) {
+    const double gain = audio.level * fade.level(time.now + i);
+    const auto [dry, wet] = accumulate(i, gain);
     if (include) {
       isolated.dry.add(i, dry, left, right);
       isolated.send.add(i, wet, left, right);

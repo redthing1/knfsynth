@@ -195,14 +195,18 @@ void oscillator_state::render(
   const double offset = m.phase() * .01;
 
   auto tick = [&](unsigned i) {
-    const double shift = input ? input->phase[i] + offset : offset;
-    const phase_sample sample{
-        fraction(phase + shift), side + shift, input ? input->ring[i] : 1.
+    const auto sample = [main = phase, detuned = side](double shift, double ring) {
+      return phase_sample{fraction(main + shift), detuned + shift, ring};
     };
     side = fraction(side + side_rate);
-    const double fm = input ? input->frequency[i] : 0.;
-    out.wrap[i] = advance(step + fm, input ? input->sync[i] : 0.);
-    return sample;
+
+    if (input) {
+      out.wrap[i] = advance(step + input->frequency[i], input->sync[i]);
+      return sample(input->phase[i] + offset, input->ring[i]);
+    }
+
+    out.wrap[i] = advance(step, 0.);
+    return sample(offset, 1.);
   };
 
   if (wave) {
