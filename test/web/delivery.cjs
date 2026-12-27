@@ -5,6 +5,7 @@ const { wasmModule, library } = require('./setup.cjs')
 const { addPart, addSource } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
+const { playback } = require('../../src/host/playback.js')
 const { delivery } = require('../../src/host/wasm/delivery.js')
 const { encodeTo } = require('../../src/host/wasm/messages.js')
 const { runtime } = require('../../src/host/wasm/runtime.js')
@@ -72,6 +73,36 @@ test('a replacement becomes audible only when its whole recording has arrived', 
   for (let i = 0; i < 6; i++) reference.render(left, right)
   reference.render(left, right)
   assert.deepEqual(first, left)
+})
+
+test('a queued restart plays the latest pressure and bend on both sides of a transfer', async () => {
+  const { run, send, inbox, render, errors } = player()
+  const audio = playback({ started: true }, { update() {}, error: assert.fail })
+  const patch = library.get('init').open().patch
+  const check = (revision, pitch, pressure) => {
+    render()
+    const state = run.info()
+    assert.equal(state.revision, revision)
+    assert.equal(state.pitch, pitch)
+    assert.equal(state.x.pressure, pressure)
+  }
+
+  audio.program(patch)
+  audio.bend(2)
+  audio.pressure(0.73)
+  audio.attach(send)
+  await audio.hit({ id: 'first', key: 60, v: 100 })
+  check(1, 62, 0.73)
+
+  inbox.receive({ type: 'materials', items: [recording('large', 160000)] })
+  audio.program(patch, '', { restart: true })
+  await audio.hit({ id: 'next', key: 65, v: 100 })
+  check(1, 62, 0.73)
+  audio.bend(-1)
+  audio.pressure(0.25)
+  check(1, 59, 0.25)
+  check(2, 64, 0.25)
+  assert.deepEqual(errors, [])
 })
 
 test('panic, releases and a stopped preview do not leave queued attacks behind', () => {

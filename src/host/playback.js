@@ -50,11 +50,12 @@ function playback(port, { update, error }) {
   }
   async function send(m) {
     const token = epoch
-    const sound = trial
+    const owner = trial || active
     try {
       const opening = port.wake?.()
       if (opening) await opening
-      if (token !== epoch || (m.type === 'on' && sound && sound !== trial)) return
+      if (token !== epoch) return
+      if (m.type === 'on' && owner !== active && owner !== trial) return
       post(m)
     } catch (e) {
       error('Audio unavailable · ' + e.message)
@@ -95,7 +96,12 @@ function playback(port, { update, error }) {
     if (!restart && !replace && trial) audition(null)
     trial = null
     const changedSolo = active?.solo !== solo
-    active = { p, solo }
+
+    // edits keep the owner of a pending key. opening a new patch clears
+    // the editor's held keys, so the old attack can no longer be released.
+    if (!active || restart) active = {}
+    active.p = p
+    active.solo = solo
     if (restart || replace) {
       listen = { type: 'listen', id: '', band: '' }
     }

@@ -12,7 +12,7 @@ const { client } = require('../../src/host/editor/client.js')
 const { nodeIds } = require('../../src/knf/patch/catalog.js')
 const { dismissPreview } = require('../../src/editor/workspace/preview.js')
 
-function studio(key = 'undertow', switchable = false) {
+function studio(key = 'undertow', switchable = false, update = () => {}) {
   const packets = []
   const U = {
     layout: 'Desk',
@@ -54,7 +54,7 @@ function studio(key = 'undertow', switchable = false) {
       packets.push(raw.startsWith('{') ? JSON.parse(raw) : { type: raw })
     }
   )
-  U.audio = host.audio({ update() {}, error: assert.fail })
+  U.audio = host.audio({ update, error: assert.fail })
   const { patch } = library.get(key).open()
   host.receive({ rate: 44100, switchable, file: media.pack(patch), values: [] })
   return { U, s: U.s, audio: U.audio, host, packets, types: () => packets.map((p) => p.type) }
@@ -96,6 +96,41 @@ test('a drag sends small changes then saves both sides once', async () => {
   host.poll()
   host.receive({ rate: 48000, values: [[nodeIds.main, 'level', -11]] })
   assert.equal(dial.value, -11)
+})
+
+test('a stale control snapshot still delivers every MIDI gate to its original side', () => {
+  const take = new MidiTake(2)
+  const events = []
+  const { s, host, audio } = studio('relay', false, (event) => {
+    events.push(event.type)
+    take.hear(event)
+  })
+  const rule = Number(s.p.mods.find((m) => m.kind === 'repeat').id.slice(1))
+  const level = s.p.main.level
+  const reply = (strikes) =>
+    host.receive({ rate: 48000, values: [[nodeIds.main, 'level', level - 1]], strikes })
+  const attack = [12, 1, 60, 60, 0, 0, rule, 96, 0, 0, 0, 11]
+  const release = [12, 2, rule, 11, 12000, 0.25, 0, 0, 0, 0, 0, 0]
+
+  take.begin()
+  host.poll()
+  audio.bend(1)
+  reply(attack)
+  take.finish()
+  assert.equal(take.closing, true)
+
+  host.poll()
+  audio.pressure(0.7)
+  reply(release)
+  assert.equal(take.recording, false)
+  assert.equal(take.clip.length, 1)
+  assert.equal(take.clip[0].end, 0.25)
+  assert.equal(s.p.main.level, level)
+
+  host.poll()
+  s.compare(1)
+  reply(attack)
+  assert.deepEqual(events, ['generated', 'ended'])
 })
 
 test('reassigning a lane and switching sides each publish one live revision', async () => {

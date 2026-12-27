@@ -368,6 +368,36 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
   assert.equal(contexts[1].node.port.onmessage, null)
 })
 
+test('a fresh patch cancels a waking key but keeps the pattern and later keys', async () => {
+  const messages = []
+  const { promise, resolve } = Promise.withResolvers()
+  const audio = playback(
+    { wake: () => promise, started: true },
+    { update() {}, error: assert.fail }
+  )
+  audio.program(library.get('init').open().patch)
+  const before = audio.hit({ id: 'old', key: 42, v: 102 })
+  const loop = audio.loop(true)
+
+  const patch = library.get('relay').open().patch
+  audio.program(patch, '', { restart: true })
+  const after = audio.hit({ id: 'new', key: 57, v: 98 })
+  audio.program({ ...patch, name: 'Revised' })
+  audio.attach((packet) => messages.push(packet))
+  resolve()
+  await Promise.all([before, loop, after])
+
+  assert.equal(messages[0].patch.name, 'Revised')
+  assert.deepEqual(
+    messages.filter((m) => m.type === 'loop'),
+    [{ type: 'loop', play: true }]
+  )
+  assert.deepEqual(
+    messages.filter((m) => m.type === 'on').map((m) => m.id),
+    ['new']
+  )
+})
+
 test('ending an audition while the web player is waking cancels its unsent strike', async () => {
   const messages = []
   const { promise, resolve } = Promise.withResolvers()

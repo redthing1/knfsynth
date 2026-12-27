@@ -2,6 +2,7 @@
 // the playing sound immediately while dependent edits wait for the new take.
 function delivery(player, report, recycle) {
   const pending = []
+  let bend, pressure
   let next = 0,
     offset = 0
 
@@ -43,7 +44,11 @@ function delivery(player, report, recycle) {
         }
         break
       case 'bend':
+        bend = m
+        break
       case 'pressure':
+        pressure = m
+        break
       case 'focus':
         break
       default:
@@ -65,8 +70,13 @@ function delivery(player, report, recycle) {
       if (command?.type === 'program') {
         if (installed) return
         installed = true
-      }
-      if (command?.type === 'recording') {
+        apply(command)
+
+        // expression reaches the old sound immediately. a cold start or
+        // restart clears it, so restore the latest values before the next key.
+        if (bend) apply(bend)
+        if (pressure) apply(pressure)
+      } else if (command?.type === 'recording') {
         if (installed) return
         const { item } = command
         const length = item[1].samples.length
@@ -87,6 +97,7 @@ function delivery(player, report, recycle) {
     if (next === pending.length) {
       pending.length = 0
       next = 0
+      bend = pressure = null
     }
   }
 

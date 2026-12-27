@@ -10,11 +10,9 @@ import { nodeIds } from '../../knf/patch/catalog.js'
 function client(ui, send) {
   const port = { mode: 'Native', sampleRate: 0, running: false, started: true }
   const encode = commands()
-  let audio, meters, revision, published, host, samples
+  let audio, meters, revision, published, host, samples, waiting
   let loading = false,
-    waiting = false,
-    stale = false
-  let pending = false,
+    pending = false,
     save = false
 
   function bindings() {
@@ -39,7 +37,7 @@ function client(ui, send) {
       .join(',')
 
   function post(message) {
-    if (waiting) stale = true
+    if (waiting) waiting.stale = true
     send(JSON.stringify(message))
   }
 
@@ -121,7 +119,8 @@ function client(ui, send) {
   }
 
   function receive(data) {
-    waiting = false
+    const request = waiting
+    waiting = null
     port.sampleRate = data.rate
     port.running = data.rate > 0
     if (data.file || data.clearPreview) {
@@ -133,21 +132,24 @@ function client(ui, send) {
         loading = false
       }
     }
-    if (!data.file && stale) return
+
+    // the host sends each strike once. a gate release can outlive
+    // its control snapshot, but only on the side that played it.
+    if (!data.file && request && request.side !== ui.editor.session?.state) return
+    if (data.strikes) meters.strikes(data.strikes)
+    if (!data.file && request?.stale) return
 
     let redraw = false
     for (const [id, key, value] of data.values)
       if (ui.editor.session.reflect(meters.name(id), key, value)) redraw = true
     if (redraw) ui.refresh()
     if (data.scope) audio.scope.set(data.scope)
-    if (data.strikes) meters.strikes(data.strikes)
     if (data.status) audio.receive(meters.status(data.status, 0, revision))
   }
 
   function poll() {
     if (waiting) return
-    stale = false
-    waiting = true
+    waiting = { side: ui.editor.session?.state, stale: false }
     send('poll')
   }
 
