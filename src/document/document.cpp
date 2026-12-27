@@ -89,11 +89,11 @@ const char* validate(std::string_view bytes, recordings* collected) {
   return read_file(bytes, false, collected).error;
 }
 
-result prepare(std::string_view bytes, const recordings& available, drawing_list& previous) {
+result prepare(std::string_view bytes, const recordings& available, drawing_cache& cache) {
   detail::json packet(bytes);
   const auto root = packet.root();
   detail::assets media{available, {}};
-  if (const auto* error = detail::read_tables(detail::get(root, "drawings"), media, previous)) {
+  if (const auto* error = detail::read_tables(detail::get(root, "drawings"), media, cache)) {
     return {{}, error};
   }
 

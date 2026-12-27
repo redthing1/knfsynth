@@ -9,7 +9,7 @@ namespace {
 using namespace knf;
 
 document::recordings media;
-document::drawing_list drawings;
+document::drawing_cache drawings;
 node_id recording_id{};
 
 struct transfer {
@@ -81,15 +81,19 @@ double* reserve_packet(unsigned count) KNF_EXPORT(reserve) {
   return input.data();
 }
 
+void stage_drawings(const char* data, unsigned size) KNF_EXPORT(stage_drawings) {
+  document::stage_drawings({data, size}, media, drawings);
+}
+
 const char* install(const char* data, unsigned size, bool restart, node_id solo) KNF_EXPORT(
     install
 ) {
-  if (input.size() % 2) {
-    return "Invalid phase mapping";
-  }
   auto next = document::prepare({data, size}, media, drawings);
   if (next.error) {
     return next.error;
+  }
+  if (input.size() % 2) {
+    return "Invalid phase mapping";
   }
 
   phases.clear();

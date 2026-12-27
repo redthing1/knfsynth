@@ -112,19 +112,18 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   }
 }
 
-// packets arrive in order. a reference names an immutable drawing from the
-// previous packet, independent of edits made to the currently playing sound.
-const char* read_tables(value tables, assets& media, drawing_list& previous) {
-  constexpr auto invalid = "Invalid drawing list";
+// every batch refers to the last complete list, even when a live gesture
+// has replaced a drawing in the playing sound.
+void append_tables(value tables, assets& media, drawing_cache& cache) {
   constexpr auto limit = 3 * limits::parts * limits::chain;
-  drawing_list next;
+  const auto remaining = limit - unsigned(cache.pending.size());
   reader list;
-  list.list(tables, limit, invalid, [&](value item) {
-    auto& slot = next.emplace_back();
+  list.list(tables, remaining, "Invalid drawing list", [&](value item) {
+    auto& slot = cache.pending.emplace_back();
     if (yyjson_is_uint(item)) {
       const auto index = yyjson_get_uint(item);
-      if (index < previous.size()) {
-        slot = previous[index];
+      if (index < cache.current.size()) {
+        slot = cache.current[index];
       }
       return;
     }
@@ -138,21 +137,34 @@ const char* read_tables(value tables, assets& media, drawing_list& previous) {
       }
     }
   });
+  cache.invalid |= list.error != nullptr;
+}
+
+const char* read_tables(value tables, assets& media, drawing_cache& cache) {
+  append_tables(tables, media, cache);
 
   // even a rejected graph advances the sender's list. a bad entry keeps
   // its empty slot so later packets can still reuse the other drawings.
-  previous = std::move(next);
-  if (list.error || std::any_of(previous.begin(), previous.end(), [](const auto& slot) {
+  cache.current.swap(cache.pending);
+  cache.pending.clear();
+  const bool invalid = std::exchange(cache.invalid, false);
+  if (invalid || std::ranges::any_of(cache.current, [](const auto& slot) {
         return std::holds_alternative<std::monostate>(slot);
       })) {
-    return invalid;
+    return "Invalid drawing list";
   }
-  media.drawings = previous;
+  media.drawings = cache.current;
   return nullptr;
 }
 } // namespace knf::document::detail
 
 namespace knf::document {
+void stage_drawings(std::string_view batch, const recordings& media, drawing_cache& cache) {
+  detail::json input(batch);
+  detail::assets files{media, {}};
+  detail::append_tables(input.root(), files, cache);
+}
+
 bool reshape(
     player::instrument& engine,
     node_id id,

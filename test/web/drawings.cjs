@@ -4,7 +4,9 @@ const assert = require('node:assert/strict')
 const { wasmModule } = require('./setup.cjs')
 const { runtime } = require('../../src/host/wasm/runtime.js')
 const { encodeTo } = require('../../src/host/wasm/messages.js')
-const { nodeIds } = require('../../src/knf/patch/catalog.js')
+const { delivery } = require('../../src/host/wasm/delivery.js')
+const { workletPort } = require('../../src/host/web/audio.js')
+const { limits, nodeIds } = require('../../src/knf/patch/catalog.js')
 const { build, partials } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { addPart, addSource, addPad, insert } = require('../../src/editor/model/compose.js')
@@ -13,6 +15,23 @@ function spectrum() {
   const bank = partials(96)
   bank.points = [0, 0.3, 0.7, 1].map((at) => ({ ...copy(bank.points[0]), at }))
   return bank
+}
+
+function sparseBanks() {
+  const patch = build('Sparse banks')
+  for (let i = 0; i < 12; i++) {
+    const bank = partials(limits.partials)
+    const point = bank.points[0]
+    point.levels.fill(0)
+    point.phases.fill(0)
+    point.levels[i] = 0.5
+    bank.points = Array.from({ length: limits.frames }, (_, j) => ({
+      ...copy(point),
+      at: j / (limits.frames - 1)
+    }))
+    addPart(patch, 'bank', 'Layer ' + i, '', { partials: bank })
+  }
+  return patch
 }
 
 // Compare the actual message stream against independent graphs carrying every value inline.
@@ -47,6 +66,91 @@ function compare() {
   }
   return { message, listen }
 }
+
+test('drawing batches keep the held sound live and publish the whole graph at once', () => {
+  const live = runtime(wasmModule(), 48000, nodeIds)
+  const reference = runtime(wasmModule(), 48000, nodeIds)
+  const inbox = delivery(live, assert.fail)
+  const packets = []
+  const port = {
+    postMessage(packet, transfer) {
+      const data = structuredClone(packet, { transfer })
+      for (const batch of packet.batches || []) assert.equal(batch.byteLength, 0)
+      packets.push(data)
+      inbox.receive(data)
+    }
+  }
+  const send = workletPort(port, assert.fail)
+  const pair = () => [new Float32Array(128), new Float32Array(128)]
+  const actual = pair()
+  const expected = pair()
+  function compareBlock() {
+    inbox.advance()
+    live.render(...actual)
+    reference.render(...expected)
+    assert.deepEqual(actual, expected)
+    assert.deepEqual(live.info(), reference.info())
+  }
+
+  const small = build('Plain')
+  addPart(small, 'osc', 'Tone')
+  send({ type: 'program', patch: small, revision: 1 })
+  send({ type: 'on', id: 'held', key: 53, v: 99 })
+  for (const packet of packets.splice(0)) reference.message(packet)
+  compareBlock()
+
+  const patch = sparseBanks()
+  send({ type: 'program', patch, revision: 2 })
+  send({ type: 'on', id: 'lifted', key: 60, v: 90 })
+  send({ type: 'off', id: 'lifted' })
+  insert(patch, patch.parts[0], 'filter')
+  send({ type: 'program', patch, revision: 3 })
+  const [banks, filtered] = packets.filter((m) => m.type === 'program')
+  assert.ok(banks.batches.length > 1)
+  assert.equal(filtered.batches, undefined)
+
+  for (let i = 0; i < banks.batches.length; i++) {
+    compareBlock()
+    assert.equal(live.info().revision, 1)
+  }
+  for (const program of [banks, filtered]) {
+    reference.message(program)
+    compareBlock()
+    assert.equal(live.info().revision, program.revision)
+    assert.equal(live.info().count, 1)
+  }
+})
+
+test('the drawing limit applies to all batches of one program together', () => {
+  const patch = build('A bank')
+  addPart(patch, 'bank', 'Tone', '', { partials: spectrum() })
+  const live = runtime(wasmModule(), 48000, nodeIds)
+  const packets = []
+  const send = encodeTo((m) => packets.push(m))
+  send({ type: 'program', patch, revision: 1 })
+  send({ type: 'program', patch, revision: 2 })
+  live.message(packets[0])
+
+  const refs = Array(3 * limits.parts * limits.chain).fill(0)
+  const batch = new TextEncoder().encode(JSON.stringify(refs))
+  assert.throws(() => live.message({ ...packets[1], batches: [batch] }), /Invalid drawing list/)
+  assert.equal(live.info().revision, 1)
+  live.message(packets[1])
+  assert.equal(live.info().revision, 2)
+})
+
+test('a bad drawing in the first batch leaves the later slots reusable', () => {
+  const patch = sparseBanks()
+  const { message, listen } = compare()
+  const first = patch.parts[0].sources[0].partials.points[0]
+  first.levels.pop()
+  assert.throws(() => message({ type: 'program', patch }), /Invalid/)
+  first.levels.push(0)
+  const { drawings } = message({ type: 'program', patch })
+  assert.equal(drawings.filter(Number.isInteger).length, patch.parts.length - 1)
+  message({ type: 'on', id: 'note', key: 52, v: 99 })
+  listen()
+})
 
 test('two layers share an unchanged bank, then diverge and rejoin while a note is held', () => {
   const patch = build('Two banks')

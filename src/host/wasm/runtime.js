@@ -92,6 +92,10 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     }
   }
 
+  function stage(rows) {
+    api.stage_drawings(write(rows), rows.length)
+  }
+
   function dispatch(m) {
     if (!m) return
     switch (m.type) {
@@ -104,7 +108,12 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
       case 'materials':
         for (const item of m.items) upload(item, 0, item[1].samples.length)
         break
+      case 'drawings':
+        stage(m.data)
+        break
       case 'program': {
+        // offline rendering needs the complete sound on its first frame.
+        if (m.batches) for (const rows of m.batches) stage(rows)
         writeNumbers(m.phases)
         const error = api.install(write(m.data), m.data.length, m.restart, m.solo)
         if (error) throw problem(error)

@@ -2,6 +2,7 @@ import { shapes } from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
 const tables = new Map(['bank', 'field'].map((kind) => [shapes[kind].key, kind]))
+const batchBudget = 256 * 1024
 
 function programEncoder() {
   let previous = new Map()
@@ -9,6 +10,22 @@ function programEncoder() {
   return (patch, restart) => {
     const current = new Map()
     const drawings = []
+    const batches = []
+    let size = 0
+
+    function append(kind, value, data) {
+      // sparse banks are short on the wire but every level and phase still
+      // needs decoding. budget at least six characters per number.
+      const pairs = kind === 'bank' ? (value.points?.length ?? 0) * (value.offsets?.length ?? 0) : 0
+      const cost = Math.max(data.length, 12 * pairs)
+      if (drawings.length && size + cost > batchBudget) {
+        batches.push('[' + drawings.join(',') + ']')
+        drawings.length = 0
+        size = 0
+      }
+      drawings.push(`{"kind":"${kind}","data":${data}}`)
+      size += cost
+    }
 
     function live(key, value) {
       if (key === 'variants' || key === 'views' || key === 'automation') return
@@ -25,15 +42,17 @@ function programEncoder() {
       const identity = kind + data
       if (!current.has(identity)) {
         const old = restart ? undefined : previous.get(identity)
-        current.set(identity, drawings.length)
-        drawings.push(old ?? `{"kind":"${kind}","data":${data}}`)
+        current.set(identity, current.size)
+        if (old === undefined) append(kind, value, data)
+        else drawings.push(old)
       }
       return { ref: current.get(identity) }
     }
 
     const graph = JSON.stringify(patch, live)
     previous = current
-    return `{"patch":${graph},"drawings":[${drawings.join(',')}]}`
+    const body = `{"patch":${graph},"drawings":[${drawings.join(',')}]}`
+    return { body, batches }
   }
 }
 

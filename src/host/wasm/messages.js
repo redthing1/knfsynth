@@ -57,7 +57,9 @@ function encodeTo(send) {
     const data = message(m)
     if (!data) return
     if (data.type === 'program') {
-      data.data = encoder.encode(program(data.patch, data.restart))
+      const { body, batches } = program(data.patch, data.restart)
+      data.data = encoder.encode(body)
+      if (batches.length) data.batches = batches.map((rows) => encoder.encode(rows))
       delete data.patch
     }
     if (data.type === 'phrase') data.data = bytes(data.data)

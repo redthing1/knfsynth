@@ -19,7 +19,7 @@ struct assets {
 };
 
 drawing_data drawing(reader&, module_kind, value, assets&);
-const char* read_tables(value, assets&, drawing_list&);
+const char* read_tables(value, assets&, drawing_cache&);
 
 struct setting {
   node_id pad;

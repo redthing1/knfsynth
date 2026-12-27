@@ -29,8 +29,11 @@ function workletPort(port, receive) {
   }
 
   return encodeTo((data) => {
-    if (data.type === 'program' || data.type === 'phrase')
-      return port.postMessage(data, [data.data.buffer])
+    if (data.type === 'program' || data.type === 'phrase') {
+      const transfer = [data.data.buffer]
+      if (data.batches) for (const batch of data.batches) transfer.push(batch.buffer)
+      return port.postMessage(data, transfer)
+    }
     if (data.type !== 'materials') return port.postMessage(data)
     const items = data.items.map(([id, frame]) => [
       id,
