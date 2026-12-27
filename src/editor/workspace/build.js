@@ -28,24 +28,24 @@ function choosePad(d) {
 }
 
 function createPad(kind, data, share = false) {
-  const s = editor.session
-  listen('')
-  const d = s.edit('Add pad', (p) => {
-    let d
-    if (data) d = pastePad(p, data, share)
-    else {
-      d = addPad(p, 'Pad', nextKey(p))
-      const tone = kind === 'osc' ? { shape: 0, width: 0 } : kind === 'noise' ? { tone: 12000 } : {}
-      patchAddPart(p, kind, kind === 'noise' ? 'Noise' : 'Tone', d.id, tone, {
-        a: 0.3,
-        d: 210,
-        s: 0,
-        level: -6
-      })
-    }
-    choosePad(d)
-    return d
-  })
+  function add(p) {
+    if (data) return pastePad(p, data, share)
+    const pad = addPad(p, 'Pad', nextKey(p))
+    const tone = kind === 'osc' ? { shape: 0, width: 0 } : kind === 'noise' ? { tone: 12000 } : {}
+    patchAddPart(p, kind, kind === 'noise' ? 'Noise' : 'Tone', pad.id, tone, {
+      a: 0.3,
+      d: 210,
+      s: 0,
+      level: -6
+    })
+    return pad
+  }
+  function select(pad) {
+    listen('')
+    choosePad(pad)
+  }
+
+  const d = editor.session.edit('Add pad', add, { select })
   reveal(editor.view.focus)
   into($('[data-pad="' + d.id + '"]'), $('.pads'))
   into($('[data-mix="' + d.id + '"]'), $('.mixer'))

@@ -191,7 +191,7 @@ class Session {
   swapModule(m, kind) {
     if (kind !== m.kind) this.edit('Swap ' + m.name, (p) => replace(p, m, kind), { swapped: m.id })
   }
-  edit(name, fn, { phases, swapped } = {}) {
+  edit(name, fn, { phases, swapped, select } = {}) {
     this.begin(name)
     this.pending.atomic = true
     const before = this.pending.p
@@ -206,6 +206,8 @@ class Session {
       throw e
     }
     const follow = this.finish()
+    // select the committed item before publishing a single new view.
+    select?.(result)
     this.refresh({ edits, phases, swapped, follow })
     return result
   }

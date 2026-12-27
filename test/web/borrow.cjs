@@ -1,0 +1,116 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { library } = require('./setup.cjs')
+const { limits } = require('../../src/knf/patch/catalog.js')
+const { editor } = require('../../src/editor/workspace/context.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { addPart } = require('../../src/editor/model/compose.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { copyPad, copyParts } = require('../../src/editor/model/transfer.js')
+const { audition, ownAudition } = require('../../src/editor/library/audition.js')
+
+// exercise the same button handlers as the browser, without mounting the workspace.
+const element = () => ({
+  append() {},
+  setAttribute() {},
+  addEventListener() {},
+  setPointerCapture() {}
+})
+globalThis.document = {
+  createElement: element,
+  createElementNS: element,
+  querySelector: () => null
+}
+globalThis.window = new EventTarget()
+globalThis.IntersectionObserver = class {}
+globalThis.requestAnimationFrame = () => 0
+const { createPad } = require('../../src/editor/workspace/build.js')
+
+const patch = (key) => library.get(key).open().patch
+const press = (trial, shiftKey = false) =>
+  trial.button.onpointerdown({ button: 0, isPrimary: true, shiftKey })
+
+function hear(s, data, shiftKey = false) {
+  const events = []
+  editor.current = { s, v: { note: 72, rangeVel: 100 } }
+  editor.audio = {
+    audition: (p) => events.push(p),
+    hit: (note) => events.push(note),
+    off: (id, cut) => events.push([id, cut])
+  }
+  const trial = audition(() => data, assert.fail)
+  press(trial, shiftKey)
+  trial.stop()
+  const [candidate, note, ...end] = events
+  assert.deepEqual(candidate, s.audition(data).patch)
+  assert.deepEqual(end, [['borrow', true], null])
+  assert.deepEqual(s.p, s.initial[0])
+  assert.equal(s.state.past.length, 0)
+  return note
+}
+
+test('Hear reaches both sides of the Tip split, including a stroke override', () => {
+  const s = new Session(patch('emptyKit'))
+  const hold = patch('hold')
+  const tip = hold.pads.find((p) => p.name === 'Tip')
+  const parts = hold.parts.filter((b) => b.pad === tip.id)
+  const [light, full] = parts
+  const data = copyPad(hold, tip)
+  assert.equal(hear(s, data).v, 112)
+  assert.equal(hear(s, data, true).v, 62)
+  assert.equal(hear(s, copyParts(hold, parts)).v, 112)
+  assert.equal(hear(s, copyParts(hold, [full, light]), true).v, 62)
+
+  const stroke = (hold.local[tip.id + 'B'] ||= {})
+  stroke[light.id + '.on'] = 0
+  stroke[full.id + '.velLow'] = 92
+  assert.equal(hear(s, copyPad(hold, tip), true).v, 92)
+  delete stroke[light.id + '.on']
+  stroke[light.sources[0].id + '.on'] = 0
+  assert.equal(hear(s, copyPad(hold, tip), true).v, 92)
+})
+
+test('Hear keeps the played pitch inside a later split and clamps a single part', () => {
+  const s = new Session(patch('init'))
+  const voice = patch('updraft')
+  assert.equal(hear(s, copyParts(voice, voice.parts)).key, 72)
+  assert.equal(hear(s, copyParts(voice, [voice.parts[0]])).key, 45)
+  voice.parts[1].velHigh = 64
+  const { key, v } = hear(s, copyParts(voice, voice.parts))
+  assert.deepEqual([key, v], [72, 64])
+})
+
+test('a rejected pad leaves the listening position, focus and undo stack alone', () => {
+  const p = patch('kit')
+  while (p.parts.length < limits.parts) addPart(p, 'osc', '', p.pads[0].id)
+  const s = new Session(p)
+  s.select(p.pads[1].id, 'B')
+  s.solo = s.pad
+  s.monitor = s.group[0].sources[0].id
+  const v = { focus: s.monitor, kept: [s.monitor], slots: [s.pad], follow: { from: 'velocity' } }
+  const before = copy(v)
+  editor.current = { s, v }
+  editor.audio = { listen: () => assert.fail('monitor reset') }
+  const data = copyPad(p, p.pads[0])
+  const release = ownAudition(assert.fail)
+  try {
+    let error
+    const trial = audition(
+      () => data,
+      (e) => (error = e)
+    )
+    press(trial)
+    assert.match(error.message, /parts/i)
+    assert.throws(() => createPad(null, data), /parts/i)
+  } finally {
+    release()
+  }
+  assert.deepEqual(s.p, p)
+  assert.equal(s.state.past.length, 0)
+  assert.equal(s.solo, p.pads[1].id)
+  assert.equal(s.pad, s.solo)
+  assert.equal(s.scope, 'B')
+  assert.equal(s.monitor, before.focus)
+  assert.deepEqual(v, before)
+})
