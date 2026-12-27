@@ -1,0 +1,51 @@
+'use strict'
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { deskSlots } = require('../../src/editor/workspace/board.js')
+
+const chain = ['tone', 'grain', 'filter', 'amp', 'echo', 'main']
+
+test('Desk starts in signal order and reserves space for a selection off the end', () => {
+  const view = { focus: 'amp', slots: [], kept: [] }
+  view.slots = deskSlots(view, chain, 4)
+  assert.deepEqual(view.slots, chain.slice(0, 4))
+  view.focus = 'main'
+  assert.deepEqual(deskSlots(view, chain, 4), ['tone', 'grain', 'filter', 'main'])
+})
+
+test('a wide Desk can shrink past the previous focus and pinned positions', () => {
+  const view = { focus: 'echo', kept: ['grain', 'main'], slots: chain }
+  const next = deskSlots(view, chain, 2)
+  assert.deepEqual(next, ['tone', 'grain', 'main', 'echo'])
+  assert.deepEqual(deskSlots({ ...view, slots: next }, chain, 2), next)
+})
+
+test('pins can fill the visible area without trapping the selection', () => {
+  const view = { focus: 'main', kept: chain.slice(0, 5), slots: chain }
+  view.slots = deskSlots(view, chain, 1)
+  assert.deepEqual(view.slots, chain)
+  view.focus = 'another'
+  assert.deepEqual(deskSlots(view, ['another', ...chain], 1), [...view.kept, 'another'])
+})
+
+test('repeated part changes and resizes retain valid positions and never grow holes', () => {
+  const ids = Array.from({ length: 48 }, (_, i) => 'm' + i)
+  const view = { kept: [], slots: [] }
+  for (let i = 0; i < 96; ++i) {
+    const n = (17 * i) % ids.length
+    const candidates = [...ids.slice(n), ...ids.slice(0, n), ...ids]
+    view.focus = candidates[0]
+    view.kept = ids.slice(0, (5 * i) % 13)
+    const visible = (i * 7) % 17
+    const next = deskSlots(view, candidates, visible)
+    const members = new Set(next)
+    assert.equal(next.length, Math.max(4, visible, view.kept.length + 1))
+    assert.equal(members.size, next.length)
+    assert.ok(next.every((id) => ids.includes(id)))
+    for (const id of [...view.kept, view.focus]) assert.ok(members.has(id))
+    view.slots.slice(0, next.length).forEach((id, index) => {
+      if (members.has(id)) assert.equal(next[index], id)
+    })
+    view.slots = next
+  }
+})

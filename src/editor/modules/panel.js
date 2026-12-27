@@ -394,4 +394,8 @@ function busPanel() {
   return card
 }
 
-export { modulePanel, busPanel, drawingLink }
+function fullEditor(m) {
+  return m.kind === 'main' ? busPanel() : modulePanel(m, true)
+}
+
+export { modulePanel, fullEditor, busPanel, drawingLink }

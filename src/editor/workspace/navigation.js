@@ -3,6 +3,7 @@ import { $ } from '../fabric/elements.js'
 import { get, part, editor } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { listen } from './listening.js'
+import { refresh } from './live.js'
 
 function setView(view) {
   if (view === editor.layout && !editor.view.bankId && !editor.view.together) return
@@ -113,8 +114,8 @@ function open(id, detail = false) {
     return
   }
   v.collapsed.delete(v.part)
-  if (editor.layout === 'Time' && m.kind !== 'amp') setView('Desk')
   if (detail) v.detail.add(id)
+  if (editor.layout === 'Time' && m.kind !== 'amp') return setView('Desk')
   editor.redraw.editors()
   reveal(id)
 }
@@ -132,6 +133,7 @@ function selectPad(pad, scope = '') {
   const s = editor.session,
     v = editor.view,
     changed = pad !== s.pad
+  if (!changed && scope === s.scope) return
   s.select(pad, scope)
   if (changed) {
     listen('')
@@ -150,12 +152,12 @@ function selectPad(pad, scope = '') {
 function pin(id) {
   const v = editor.view
   if (v.kept.includes(id)) v.kept.splice(v.kept.indexOf(id), 1)
-  else {
-    v.kept.push(id)
-    // A pin made in the extra columns stays reachable after narrowing.
-    if (editor.layout === 'Desk' && !v.slots.includes(id)) v.slots.push(id)
+  else v.kept.push(id)
+  if (editor.layout === 'Desk' && !v.together && !v.bankId) {
+    editor.redraw.context()
+    $('#editors .board')?.fit()
+    refresh()
   }
-  if (editor.layout === 'Desk' && !v.together) editor.redraw.context()
   selected()
 }
 

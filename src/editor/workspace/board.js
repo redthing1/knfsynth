@@ -1,6 +1,23 @@
-import { busPanel, modulePanel } from '../modules/panel.js'
+function deskSlots({ focus, kept, slots }, candidates, visible) {
+  // pins can scroll. always make room to bring in one more editor.
+  const limit = Math.max(4, visible, kept.length + 1)
+  const order = [...new Set([...kept, ...candidates, focus])]
+  const wanted = new Set([focus])
+  for (const id of order) {
+    if (wanted.size === limit) break
+    wanted.add(id)
+  }
 
-const fullEditor = (m) => (m.kind === 'main' ? busPanel() : modulePanel(m, true))
+  // reserve surviving positions only inside the new grid. fill gaps in
+  // signal order, even if the old selection was far off screen.
+  const next = Array.from({ length: wanted.size }, (_, i) => {
+    if (wanted.delete(slots[i])) return slots[i]
+  })
+  const remaining = order.filter((id) => wanted.has(id))
+  let index = 0
+  return next.map((id) => id ?? remaining[index++])
+}
+
 function deskSpace(parent) {
   const w = parent.clientWidth,
     h = parent.clientHeight
@@ -15,4 +32,4 @@ function sizeBoard(n, cols, count) {
   n.style.maxHeight = Math.ceil(count / Math.max(1, cols)) * 390 + 'px'
 }
 
-export { fullEditor, deskSpace, sizeBoard }
+export { deskSlots, deskSpace, sizeBoard }

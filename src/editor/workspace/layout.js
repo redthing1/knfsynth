@@ -4,7 +4,7 @@ import { div, span, row, head, panel, gap, pressed, $, icon, short } from '../fa
 import { symbol } from '../fabric/symbols.js'
 import { constituents, incoming } from '../model/patch.js'
 import { bankEditor } from '../modules/bank.js'
-import { busPanel, modulePanel, drawingLink } from '../modules/panel.js'
+import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { newPad, padActions } from '../panels/performance.js'
 import { strike } from '../panels/play.js'
@@ -14,7 +14,7 @@ import { refreshStrip } from '../panels/strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
 import { rename, partActions, partMenu, addFx, addSound, moduleActions } from './actions.js'
-import { fullEditor, deskSpace, sizeBoard } from './board.js'
+import { deskSlots, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor } from './context.js'
 import { ioNames, number, fader, power, segments } from './controls.js'
 import { selected } from './focus.js'
@@ -220,50 +220,43 @@ function rackRow(b) {
 }
 
 function desk() {
-  const { view: v, session: s } = editor
-  const hot = get(v.focus),
-    owner = part(v.focus)
-  const primary = devices(owner)
-  const candidates = [...primary, ...devices()].map((m) => m.id)
-  const kept = v.kept,
-    prev = v.slots
-  // Four is the ordinary desk. A larger working set is allowed to grow.
-  // Always leave a place for a new selection, even on a very small screen.
-  const capacity = Math.max(4, kept.length + 1)
-  const slots = Array(capacity).fill(null)
-  for (let i = 0; i < capacity; i++) if (kept.includes(prev[i])) slots[i] = prev[i]
-  for (const id of kept) if (!slots.includes(id)) slots[slots.indexOf(null)] = id
-  const place = (id) => {
-    if (slots.includes(id) || !slots.includes(null)) return
-    const old = prev.indexOf(id)
-    slots[old !== -1 && !slots[old] ? old : slots.indexOf(null)] = id
-  }
-  if (primary.some((m) => m.id === v.focus) && prev.includes(v.focus)) place(v.focus)
-  for (const id of candidates) place(id)
-  if (!slots.includes(v.focus)) {
-    const free = slots.findLastIndex((x) => !kept.includes(x))
-    if (free >= 0) slots[free] = v.focus
-  }
+  const { view, session } = editor
   const board = div('board')
-  const seat = (id) => board.append(fullEditor(get(id)))
-  for (const id of slots) if (id) seat(id)
-  // Bigger desks have room for the rest of this path, shared output,
-  // and neighbouring paths. Resize only adds or removes these extras.
-  const order = [...new Set([...candidates, ...s.group.flatMap(devices).map((m) => m.id)])]
+  function afterDrag() {
+    if (!board.isConnected) return
+    board.fit()
+    selected()
+    refresh()
+  }
+
   board.fit = () => {
+    // moving a captured control would cancel the edit mid-drag.
+    const active = board.querySelector('[data-active]')
+    if (active) {
+      active.addEventListener('lostpointercapture', afterDrag, { once: true })
+      return
+    }
+
     const { cols, rows } = deskSpace(board.parentNode)
-    const capacity = Math.max(4, cols * rows)
-    const keep = new Set([...slots, ...v.kept, v.focus].filter(Boolean))
-    const more = (id) => !keep.has(id)
-    for (const id of order) if (keep.size < capacity) keep.add(id)
-    for (const node of [...board.children])
-      if (more(node.dataset.module) && !node.querySelector('[data-active]')) node.remove()
-    const have = new Set([...board.children].map((n) => n.dataset.module))
-    for (const id of order) if (!more(id) && !have.has(id)) seat(id)
-    v.slots = [...board.children].map((n) => n.dataset.module)
-    // Use a whole number of rows when just a few slots are populated.
-    const count = Math.min(cols, Math.ceil(v.slots.length / 2))
-    sizeBoard(board, count, v.slots.length)
+    const owner = part(view.focus)
+    const order = [...devices(owner), ...devices(), ...session.group.flatMap(devices)]
+    const next = deskSlots(
+      view,
+      order.map((m) => m.id),
+      cols * rows
+    )
+
+    const mounted = new Map([...board.children].map((node) => [node.dataset.module, node]))
+    for (const [id, node] of mounted) if (!next.includes(id)) node.remove()
+    next.forEach((id, i) => {
+      const node = mounted.get(id) ?? fullEditor(get(id))
+      const here = board.children[i]
+      if (here !== node) board.insertBefore(node, here ?? null)
+    })
+
+    view.slots = next
+    const count = Math.min(cols, Math.ceil(next.length / 2))
+    sizeBoard(board, count, next.length)
   }
   return board
 }
