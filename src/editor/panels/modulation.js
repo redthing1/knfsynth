@@ -19,13 +19,7 @@ import { openCommands } from '../fabric/menu.js'
 import { midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import {
-  copyResponse as patchCopyResponse,
-  pasteResponse as patchPasteResponse,
-  uid,
-  remove,
-  route
-} from '../model/compose.js'
+import { copyResponse as patchCopyResponse, uid, remove } from '../model/compose.js'
 import {
   copy,
   unique,
@@ -37,7 +31,7 @@ import {
 } from '../model/patch.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
-import { modActions, addMod, modMenu } from '../workspace/actions.js'
+import { modActions, addMod, modMenu, scoped } from '../workspace/actions.js'
 import { get, part, val, tint, color, editor, clipboard } from '../workspace/context.js'
 import {
   pair,
@@ -82,14 +76,16 @@ function copyResponse(l) {
   say(clipboard.response.source.name + ' copied · open another control’s modulation mark to paste')
 }
 
+function showLink(link) {
+  into($('[data-route="' + link.id + '"]'), $('.link-list'))
+}
+
 function pasteResponse(f) {
-  const s = editor.session
-  const r = s.edit('Paste ' + clipboard.response.source.name + ' response', (p) => {
-    const n = p.links.length
-    const link = patchPasteResponse(p, clipboard.response, get(f.to), f.key)
-    return p.links.length > n ? s.localize(link, part(f.to)?.pad) : link
-  })
-  into($('[data-route="' + r.id + '"]'), $('.link-list'))
+  try {
+    showLink(editor.session.pasteResponse(clipboard.response, f.to, f.key))
+  } catch (error) {
+    say(error.message)
+  }
 }
 
 function independent(l) {
@@ -106,32 +102,29 @@ function independent(l) {
 
 function actions(l) {
   const from = get(l.from)
-  const list = [cmd('Copy response', () => copyResponse(l))]
+  const list = []
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
     list.push(cmd('Give this route its own ' + from.name, () => independent(l)))
   list.push(
     cmd('Remove assignment', () => editor.session.edit('Remove assignment', (p) => remove(p, l)))
   )
-  return list
+  return [cmd('Copy response', () => copyResponse(l)), ...scoped(list, false)]
 }
 
 function addLink(from, to, key) {
   const s = editor.session
-  const exists = s.p.links.find((r) => r.from === from && r.to === to && r.key === key)
   editor.view.follow = { to, key }
   editor.view.aux = 'Routes'
   editor.view.fold = false
-  if (exists) {
-    lower()
-    return
-  }
-  const r = s.edit('Connect ' + get(from).name, (p) =>
-    s.localize(route(p, from, to, key), part(to)?.pad)
-  )
-  const target = $('[data-route="' + r.id + '"]')
-  into(target, $('.link-list'))
-  if (s.scopeFor(r))
-    say('Connected on ' + (s.scope === 'A' ? s.padData.main : s.padData.alt) + ' only')
+
+  const { link, state } = s.connect(from, to, key)
+  if (state !== 'added') lower()
+  showLink(link)
+
+  const local = s.scopeFor(link)
+  const stroke = local && (s.scope === 'A' ? s.padData.main : s.padData.alt)
+  const message = { added: 'Connected', enabled: 'Enabled', existing: 'Already connected' }
+  if (stroke || state !== 'added') say(message[state] + (stroke ? ' · ' + stroke : ''))
 }
 
 function connectFrom(from, to, key) {
@@ -287,10 +280,13 @@ function plotRoute(m) {
 
 function viaChoices(l) {
   const choose = (id) => editor.session.edit('Scale modulation', () => (l.via = id))
-  return [
-    cmd('No scaling', () => choose('')),
-    ...sources().map((src) => cmd(src.name, () => choose(src.id)))
-  ]
+  return scoped(
+    [
+      cmd('No scaling', () => choose('')),
+      ...sources().map((src) => cmd(src.name, () => choose(src.id)))
+    ],
+    false
+  )
 }
 
 function sharedFollow(l) {
@@ -390,9 +386,7 @@ function routeTable() {
     if (keep) top.append(keep)
     if (clipboard.response)
       top.append(
-        short('Paste as a new response', 'Paste ' + clipboard.response.source.name, () =>
-          pasteResponse(f)
-        )
+        short('Paste response', 'Paste ' + clipboard.response.source.name, () => pasteResponse(f))
       )
     top.append(
       menu(

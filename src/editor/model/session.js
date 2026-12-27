@@ -1,7 +1,7 @@
 import { fields, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { changes, same, samePhrase } from './changes.js'
-import { replace } from './compose.js'
+import { replace, route, responseValues, pasteResponse } from './compose.js'
 import { validate } from './material.js'
 import { copy, address, spec, read, all, constituents, title as patchTitle } from './patch.js'
 import { ranges } from './ranges.js'
@@ -357,6 +357,49 @@ class Session {
     const pad = bundle.pad ? pastePad(patch, bundle) : patch.pads.find((d) => d.id === this.pad)
     if (!bundle.pad) this.placeParts(patch, bundle)
     return { patch: validate(patch), pad }
+  }
+
+  connection(from, to, key) {
+    // imported patches can have several responses on the same pair of ports.
+    const links = this.targets.get(to + '.' + key)?.filter((l) => l.from === from)
+    return links?.find((l) => this.val(l, 'on')) || links?.[0]
+  }
+
+  connect(from, to, key) {
+    const existing = this.connection(from, to, key)
+    if (existing) {
+      if (this.val(existing, 'on')) return { link: existing, state: 'existing' }
+      this.update(existing, 'on', 1)
+      return { link: existing, state: 'enabled' }
+    }
+
+    const source = this.byId.get(from)
+    if (!source) throw Error('Unknown modulation source')
+    const link = this.edit('Connect ' + source.name, (p) =>
+      this.localize(route(p, from, to, key), this.owners.get(to)?.pad)
+    )
+    return { link, state: 'added' }
+  }
+
+  pasteResponse(data, to, key) {
+    const target = this.byId.get(to)
+    const existing = data.source.kind === 'input' && this.connection(data.source.id, to, key)
+    const local = existing && this.scopeFor(existing)
+
+    // a fixed input reuses its route. both strokes share its via source.
+    if (local && !same(data.via, this.byId.get(existing.via) || null))
+      throw Error('Choose Shared to change Via for both strokes')
+
+    return this.edit('Paste ' + data.source.name + ' response', (p) => {
+      if (local) {
+        const values = responseValues(p, data, target, key)
+        for (const [k, value] of Object.entries(values)) this.update(existing, k, value)
+        this.update(existing, 'on', 1)
+        return existing
+      }
+      const link = pasteResponse(p, data, target, key)
+      return existing ? link : this.localize(link, this.owners.get(to)?.pad)
+    })
   }
 
   // Adding a path to one stroke uses the same power switch the player

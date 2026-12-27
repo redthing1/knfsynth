@@ -1,0 +1,155 @@
+'use strict'
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { library } = require('./setup.cjs')
+const { addMod, copyResponse, route, uid } = require('../../src/editor/model/compose.js')
+const { media } = require('../../src/editor/model/material.js')
+const { copy, read } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+
+test('connecting the other stroke enables its own power and keeps the first response', () => {
+  const s = new Session(library.get('emptyKit').open().patch)
+  const connect = () => s.connect('velocity', s.group[0].amp.id, 'level')
+  s.select(s.pad, 'A')
+  const { link, state } = connect()
+  assert.equal(state, 'added')
+  assert.equal(link.on, 0)
+  s.update(link, 'amount', -5)
+  const first = copy(s.p)
+
+  s.select(s.pad, 'B')
+  assert.equal(s.val(link, 'on'), 0)
+  assert.deepEqual(connect(), { link, state: 'enabled' })
+  assert.equal(s.val(link, 'on'), 1)
+  assert.equal(link.on, 0)
+  assert.equal(s.p.links.length, 1)
+  assert.equal(read(s.p, link, 'on', s.pad + 'A'), 1)
+  assert.equal(read(s.p, link, 'amount', s.pad + 'A'), -5)
+  assert.equal(s.val(link, 'amount'), link.amount)
+
+  const both = media.open(media.pack(s.p)).patch
+  const reopened = new Session(both)
+  reopened.select(s.pad, 'B')
+  assert.equal(reopened.connect(link.from, link.to, link.key).state, 'existing')
+  assert.equal(reopened.state.past.length, 0)
+
+  s.undo()
+  assert.deepEqual(s.p, first)
+  s.undo(true)
+  assert.deepEqual(s.p, both)
+})
+
+test('reconnecting a muted local route rejoins shared power without resetting its response', () => {
+  const s = new Session(library.get('kit').open().patch)
+  const link = s.p.links.find((l) => l.via === 'velocity')
+  s.select(s.owners.get(link.to).pad, 'B')
+  s.update(link, 'curve', -36)
+  s.update(link, 'on', 0)
+  const muted = copy(s.p)
+  const connect = () => s.connect(link.from, link.to, link.key)
+
+  assert.equal(connect().state, 'enabled')
+  assert.equal(s.has(link, 'on'), false)
+  assert.equal(s.val(link, 'curve'), -36)
+  assert.deepEqual(s.p.links, muted.links)
+  assert.equal(connect().state, 'existing')
+  s.undo()
+  assert.deepEqual(s.p, muted)
+})
+
+test('a shared return stays shared and reconnecting only sends the power change', () => {
+  const p = library.get('emptyKit').open().patch
+  const link = route(p, 'velocity', p.echo, 'level', -6, '', { on: 0, follow: 2 })
+  const messages = []
+  const s = new Session(p, (type, change) => {
+    if (type === 'structure') messages.push(change.edits)
+    if (type === 'value') messages.push([change.node.id, change.key, change.value])
+  })
+  s.select(s.pad, 'B')
+
+  const { state, link: enabled } = s.connect(link.from, link.to, link.key)
+  assert.equal(state, 'enabled')
+  assert.deepEqual(enabled, { ...link, on: 1 })
+  assert.deepEqual(s.p.local, p.local)
+  assert.deepEqual(messages, [[link.id, 'on', 1]])
+})
+
+test('an active parallel response wins over a muted one with the same endpoints', () => {
+  const p = library.get('init').open().patch
+  const level = route(p, 'velocity', p.parts[0].amp, 'level', 6)
+  level.on = 0
+  const active = { ...level, id: uid(p), on: 1, via: 'pressure' }
+  p.links.push(active)
+  const s = new Session(p)
+
+  const result = s.connect(level.from, level.to, level.key)
+  assert.equal(result.state, 'existing')
+  assert.equal(result.link.id, active.id)
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(s.p, p)
+})
+
+test('pasting onto a fixed input edits just the selected stroke in one step', () => {
+  const p = library.get('emptyKit').open().patch
+  const amp = p.parts[0].amp
+  const source = route(p, 'velocity', amp, 'level', -9, 'pressure', {
+    curve: 42,
+    scale: 2,
+    viaAmount: 63
+  })
+  const target = route(p, 'velocity', amp, 'pan', 8, 'pressure', { on: 0 })
+  const s = new Session(p)
+  s.select(s.pad, 'B')
+
+  const data = copyResponse(p, source)
+  const pasted = s.pasteResponse(data, amp.id, 'pan')
+  assert.equal(pasted.id, target.id)
+  assert.equal(s.val(pasted, 'on'), 1)
+  assert.equal(s.val(pasted, 'amount'), -25)
+  assert.deepEqual(copyResponse(s.p, pasted, s.local), data)
+  assert.deepEqual(s.p.links, p.links)
+  assert.deepEqual(Object.keys(s.p.local), [s.local])
+  const saved = media.open(media.pack(s.p)).patch
+  s.undo()
+  assert.deepEqual(s.p, p)
+  s.undo(true)
+  assert.deepEqual(s.p, saved)
+})
+
+test('changing Via on an existing connection needs Shared and creates no stray sources', () => {
+  const p = library.get('emptyKit').open().patch
+  const amp = p.parts[0].amp
+  const via = addMod(p, 'env')
+  const source = route(p, 'velocity', amp, 'level', 9, via)
+  const target = route(p, 'velocity', amp, 'pan', 8)
+  const data = copyResponse(p, source)
+  const s = new Session(p)
+  s.select(s.pad, 'B')
+
+  assert.throws(() => s.pasteResponse(data, amp.id, 'pan'), /Shared.*Via/)
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(s.p, p)
+
+  s.select(s.pad)
+  const pasted = s.pasteResponse(data, amp.id, 'pan')
+  assert.equal(pasted.id, target.id)
+  assert.equal(pasted.amount, 25)
+  assert.equal(s.p.mods.length, p.mods.length + 1)
+  assert.notEqual(pasted.via, via.id)
+  assert.equal(s.byId.get(pasted.via).kind, 'env')
+})
+
+test('a pasted envelope is independent and starts enabled only on the chosen stroke', () => {
+  const s = new Session(library.get('kit').open().patch)
+  const link = s.p.links.find((l) => l.via === 'velocity')
+  const data = copyResponse(s.p, link)
+  s.select(s.owners.get(link.to).pad, 'A')
+
+  const pasted = s.pasteResponse(data, link.to, link.key)
+  assert.notEqual(pasted.from, link.from)
+  assert.equal(pasted.via, link.via)
+  assert.equal(s.val(pasted, 'on'), 1)
+  assert.equal(read(s.p, pasted, 'on', s.pad + 'B'), 0)
+  assert.equal(s.val(link, 'on'), 1)
+})

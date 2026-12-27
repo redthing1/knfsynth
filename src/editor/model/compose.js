@@ -289,6 +289,16 @@ function copyResponse(p, l, scope = '') {
   })
 }
 
+function responseValues(p, data, target, key) {
+  return {
+    amount: data.amount * spec(p, target, key).span,
+    scale: data.scale,
+    follow: partOf(p, target.id) ? 0 : (data.follow ?? 0),
+    viaAmount: data.viaAmount,
+    curve: data.curve
+  }
+}
+
 function pasteResponse(p, data, target, key) {
   const fresh = new Map()
   function take(m) {
@@ -305,16 +315,9 @@ function pasteResponse(p, data, target, key) {
   }
   const from = take(data.source),
     via = take(data.via)
-  const l = route(p, from, target, key, data.amount * spec(p, target, key).span, via)
-  Object.assign(l, {
-    amount: data.amount * spec(p, target, key).span,
-    scale: data.scale,
-    follow: partOf(p, l.to) ? 0 : (data.follow ?? 0),
-    viaAmount: data.viaAmount,
-    curve: data.curve,
-    via
-  })
-  return l
+  const values = responseValues(p, data, target, key)
+  const link = route(p, from, target, key, values.amount, via)
+  return Object.assign(link, values, { via })
 }
 
 export {
@@ -333,5 +336,6 @@ export {
   replace,
   removePad,
   copyResponse,
+  responseValues,
   pasteResponse
 }
