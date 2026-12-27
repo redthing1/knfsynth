@@ -348,10 +348,10 @@ class Session {
     for (let i = start; i < p.parts.length; ++i) this.localize(p.parts[i], this.pad, p)
     return first
   }
-  pasteParts(bundle, share = false) {
+  pasteParts(bundle, { share = false, select } = {}) {
     const count = bundle.parts.length
     const title = count === 1 ? 'Add ' + bundle.parts[0].name : 'Add ' + count + ' parts'
-    return this.edit(title, (p) => this.placeParts(p, bundle, share))
+    return this.edit(title, (p) => this.placeParts(p, bundle, share), { select })
   }
 
   audition(bundle) {

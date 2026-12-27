@@ -7,11 +7,20 @@ import { listen } from './listening.js'
 import { open } from './navigation.js'
 import { into } from './scroll.js'
 
+// after validation, keep a pad solo if it includes the new part. release
+// any narrower listening position before the player receives the patch.
+function hearAddition(pad) {
+  const s = editor.session
+  if (s.solo !== pad) s.solo = ''
+  if (s.monitor) listen('')
+}
+
 function addPart(kind, bundle = null, share = false) {
   const s = editor.session
+  const select = (b) => hearAddition(b.pad)
   const b = bundle
-    ? s.pasteParts(bundle, share)
-    : s.edit('Add part', (p) => s.localize(patchAddPart(p, kind, '', s.pad), s.pad))
+    ? s.pasteParts(bundle, { share, select })
+    : s.edit('Add part', (p) => s.localize(patchAddPart(p, kind, '', s.pad), s.pad), { select })
   open(b.sources[0].id)
 }
 
@@ -41,7 +50,7 @@ function createPad(kind, data, share = false) {
     return pad
   }
   function select(pad) {
-    listen('')
+    hearAddition(pad.id)
     choosePad(pad)
   }
 
