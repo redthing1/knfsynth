@@ -9,7 +9,7 @@ const { media, validate } = require('../../src/editor/model/material.js')
 const { lookup } = require('../../src/editor/model/patch.js')
 const { repeat } = require('../../src/editor/model/repeat.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { collect, paste } = require('../../src/editor/model/transfer.js')
+const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 const { midiPort } = require('../../src/host/wasm/midi.js')
 const { limits, fields, defs } = require('../../src/knf/patch/catalog.js')
 
@@ -72,7 +72,7 @@ test('a shared figure is one ordinary drawing with independent controls and undo
 
 test('copy a part with its playing rule, share in place or give a new patch a private copy', () => {
   const { p, wire, rule } = split()
-  const data = collect(p, wire)
+  const data = copyParts(p, [wire], 'shared')
   const twin = paste(p, data, '', true)
   assert.equal(twin.rule, rule.id)
   assert.equal(p.mods.length, 1)

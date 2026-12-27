@@ -24,7 +24,7 @@ import {
 } from '../model/compose.js'
 import { constituents, unique, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
-import { collect } from '../model/transfer.js'
+import { copyParts } from '../model/transfer.js'
 import { borrow } from './borrow.js'
 import { get, part, editor, clipboard } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
@@ -41,24 +41,32 @@ function addPart(kind, bundle = null, share = false) {
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
-  if (clipboard.part?.part)
-    list.unshift(cmd('Paste ' + clipboard.part.part.name, () => addPart(null, clipboard.part)))
+  const bundle = clipboard.part
+  if (bundle) list.unshift(cmd('Paste ' + bundle.parts[0].name, () => addPart(null, bundle)))
   list.push(cmd('Borrow parts…', () => borrow(false, (data) => addPart(null, data))))
   return scoped(list)
+}
+
+function strokeLabel(s, scope) {
+  if (scope === 'both') return 'both strokes'
+  return scope === 'A' ? s.padData.main : s.padData.alt
 }
 
 function scoped(items, local = true) {
   const { session: s } = editor
   if (!s.local) return items
-  const suffix = local
-    ? ' · ' + (s.scope === 'A' ? s.padData.main : s.padData.alt)
-    : ' · both strokes'
+  const suffix = ' · ' + strokeLabel(s, local ? s.scope : 'both')
   return items.map((item) => ({ ...item, name: item.name + suffix }))
 }
 
-function doCopy(b) {
-  clipboard.part = collect(editor.session.p, b)
-  say(b.name + ' copied · paste it from + Part')
+function copyAction(b, name = 'Copy part') {
+  const s = editor.session
+  const scope = s.scopeFor(b) ? s.scope : 'both'
+  const suffix = s.kit ? ' · ' + strokeLabel(s, scope) : ''
+  return cmd(name + suffix, () => {
+    clipboard.part = copyParts(s.p, [b], scope)
+    say(b.name + ' copied · paste it from + Part')
+  })
 }
 
 function removePart(b) {
@@ -105,10 +113,10 @@ function partActions(b) {
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', null, b)
     ),
-    cmd('Copy part', () => doCopy(b)),
-    cmd('Duplicate · independent', () => addPart(null, collect(editor.session.p, b, true))),
+    copyAction(b),
+    cmd('Duplicate · independent', () => addPart(null, copyParts(editor.session.p, [b]))),
     cmd('Duplicate · share modulation', () =>
-      addPart(null, collect(editor.session.p, b, true), true)
+      addPart(null, copyParts(editor.session.p, [b]), true)
     ),
     ...(!editor.session.kit ? changeOrder(editor.session.p.parts, b) : []),
     ...(editor.session.group.length > 1 ? [cmd('Remove part', () => removePart(b))] : [])
@@ -266,7 +274,7 @@ function moduleActions(m) {
       })
     )
   }
-  if (b) list.push(cmd('Copy ' + b.name + ' part', () => doCopy(b)))
+  if (b) list.push(copyAction(b, 'Copy ' + b.name + ' part'))
   if (!['echo', 'amp'].includes(m.kind) && (!ms?.includes(m) || ms.length > 1))
     list.push(cmd('Remove ' + m.name, () => s.edit('Remove ' + m.name, (p) => remove(p, m))))
   return list

@@ -58,11 +58,6 @@ function copyParts(p, parts, scope = 'both') {
   return data
 }
 
-function collect(p, b, strokes = false) {
-  const data = copyParts(p, [b], strokes ? 'both' : 'shared')
-  return { part: data.parts[0], ...data }
-}
-
 function paste(p, bundle, pad = '', share = false) {
   const { parts, links, mods, strokes } = copy(bundle)
   const ids = new Map(),
@@ -145,4 +140,4 @@ function pastePad(p, data, share = false) {
   return pad
 }
 
-export { flattenStroke, collect, copyParts, paste, copyPad, pastePad, nextKey }
+export { flattenStroke, copyParts, paste, copyPad, pastePad, nextKey }

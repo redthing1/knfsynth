@@ -27,7 +27,7 @@ const {
   constituents
 } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { collect, paste, pastePad, copyPad } = require('../../src/editor/model/transfer.js')
+const { copyParts, paste, pastePad, copyPad } = require('../../src/editor/model/transfer.js')
 const { shapes } = require('../../src/knf/patch/catalog.js')
 const roundtrip = (p) => validate(clone(p))
 const shell = (p) => p.parts.find((b) => b.name === 'Shell')
@@ -241,7 +241,7 @@ test('An independent part keeps internal wiring. Shared modulation stays shared 
   const p = library.get('bass').open().patch,
     b = p.parts[0]
   const n = p.mods.length
-  const data = collect(p, b)
+  const data = copyParts(p, [b], 'shared')
   const q = paste(p, data, '', true)
   a.equal(n, p.mods.length)
   a.equal(q.sources[1].to, q.sources[0].id)
@@ -284,14 +284,14 @@ test('Copies keep the other engine, its local controls and its operator chain on
   a.equal(read(q, fresh, 'skew', d.id + 'B'), 71)
   a.equal(copy.sources[1].to, fresh.id)
   a.equal(m.kind, 'noise')
-  const common = paste(p, collect(p, b, true), b.pad, true)
+  const common = paste(p, copyParts(p, [b]), b.pad, true)
   replace(p, common.sources[0], 'osc')
   const shared = incoming(p, common.sources[0].id, 'skew').find((l) => l.from === shape.id)
   a.equal(shared.via, via.id)
   a.notEqual(shared.id, r.id)
   a.equal(read(p, shared, 'amount', scope), -43)
   a.equal(common.sources[1].to, common.sources[0].id)
-  const plain = paste(p, collect(p, b), b.pad)
+  const plain = paste(p, copyParts(p, [b], 'shared'), b.pad)
   replace(p, plain.sources[0], 'osc')
   a.equal(p.local[scope][plain.sources[0].id + '.skew'], undefined)
   roundtrip(p)
@@ -328,7 +328,7 @@ test('A temporarily hidden amount can return to a named strip, and retiring its 
 test('Duplicate Turn with new controllers, then restore the wide drawing independently', () => {
   const p = library.get('turn').open().other,
     m = p.parts[0].sources[0]
-  const q = paste(p, collect(p, p.parts[0])),
+  const q = paste(p, copyParts(p, [p.parts[0]], 'shared')),
     copy = q.sources[0]
   replace(p, copy, 'bank')
   const controls = incoming(p, copy.id, 'seek')
