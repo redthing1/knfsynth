@@ -35,7 +35,8 @@ bool renderer::generate(
     const voice& note,
     const envelope_time& local,
     const monitor& listen,
-    dsp::render_slice slice
+    dsp::render_slice slice,
+    part_audio& audio
 ) noexcept {
   auto& sources = layer.sources;
   for (unsigned i = 0; i < sources.size(); ++i) {
@@ -49,7 +50,7 @@ bool renderer::generate(
     auto& node = sources[i];
     const auto model = node.controls.read(current, note.scope, note.controls, &local);
     node.voices.render(note.slot, model, slice, node.receives ? &links[i] : nullptr, buffer);
-    node.voices.mix(note.slot, model, slice, buffer, dry, send);
+    node.voices.mix(note.slot, model, slice, buffer, audio.dry, audio.send);
     if (node.feeds >= 0) {
       links[node.feeds].add(buffer, model.values, slice);
     }
@@ -57,26 +58,26 @@ bool renderer::generate(
     if (listen.probe == node.controls.spec().id && model.values.on()) {
       const bool split = model.kind() == module_kind::wave || model.kind() == module_kind::bank;
       const auto& signal = listen.upper && split ? buffer.upper : buffer.audio;
-      std::copy_n(signal.begin(), slice.frames, tap.begin());
+      std::copy_n(signal.begin(), slice.frames, audio.tap.begin());
       capture = true;
     }
   }
   return capture;
 }
 
-void renderer::apply_envelope(
+void part_audio::apply_envelope(
     const control_values& amp,
     render_time time,
     unsigned skip,
     double age,
     double gate,
-    bool capture
+    bool tapped
 ) noexcept {
   const signal::envelope env(amp, gate);
   const auto apply = [&](unsigned i, double level) {
     dry[i] = float(dry[i - skip] * level);
     send[i] = float(send[i - skip] * level);
-    if (capture) {
+    if (tapped) {
       tap[i] = float(tap[i - skip] * level * .72);
     }
   };
@@ -104,13 +105,12 @@ void renderer::apply_envelope(
 
 activity renderer::render(
     path& layer,
-    const voice& note,
-    const pad* pad,
-    double pitch,
-    double velocity,
+    const note_input& input,
     render_time time,
-    mixer& mix
+    const monitor& listen,
+    part_audio& audio
 ) noexcept {
+  const auto& [note, pad, pitch, velocity] = input;
   const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   if (origin == indefinite) {
@@ -132,9 +132,8 @@ activity renderer::render(
     return activity::waiting;
   }
 
-  const auto& listen = mix.listening();
-  std::fill_n(dry.begin(), time.frames, 0);
-  std::fill_n(send.begin(), time.frames, 0);
+  std::fill_n(audio.dry.begin(), time.frames, 0);
+  std::fill_n(audio.send.begin(), time.frames, 0);
   bool capture = false;
   if (first_age <= end) {
     const auto skip =
@@ -152,30 +151,29 @@ activity renderer::render(
         unsigned(time.now - time.first) + skip,
         unsigned(time.until - time.now) - time.frames
     };
-    capture = generate(layer, note, local, listen, source_time);
-    apply_envelope(amp, time, skip, age, gate, capture);
+    capture = generate(layer, note, local, listen, source_time, audio);
+    audio.apply_envelope(amp, time, skip, age, gate, capture);
   }
 
   for (auto& effect : layer.inserts) {
     const auto model = effect.controls.read(current, note.scope, note.controls, &local);
-    effect.processor.process(note.slot, model, pitch, time.rate, {dry.data(), time.frames});
+    effect.processor.process(
+        note.slot, model, pitch, time.rate, {audio.dry.data(), time.frames}
+    );
     if (listen.probe == effect.controls.spec().id) {
-      std::copy_n(dry.begin(), time.frames, tap.begin());
+      std::copy_n(audio.dry.begin(), time.frames, audio.tap.begin());
       capture = true;
     }
   }
 
-  const double level =
+  audio.level =
       signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
-  const double pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
-  const bool send_only = listen.probe == layer.data.amp.id;
-  mix.sum(layer.data, pan, time.frames, [&](unsigned i) {
-    const double gain = level * note.fade.level(time.now + i);
-    const double sample = dry[i] * gain;
-    const double wet = sample * (amp.send() * .01) + send[i] * gain;
-    const double probe = send_only ? wet : capture ? tap[i] * gain : 0;
-    return contribution{sample, wet, probe};
-  });
+  audio.pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
+  audio.send_gain = amp.send() * .01;
+  audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
+  if (listen.probe == layer.data.amp.id) {
+    audio.capture = part_audio::probe::send;
+  }
   return activity::sounding;
 }
 } // namespace knf::player

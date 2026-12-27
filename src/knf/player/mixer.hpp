@@ -1,8 +1,7 @@
 #pragma once
 
 #include "knf/dsp/effects/delay.hpp"
-#include "knf/dsp/signal.hpp"
-#include "knf/player/program.hpp"
+#include "knf/player/render.hpp"
 
 namespace knf::player {
 
@@ -13,16 +12,6 @@ struct stereo_mix {
   explicit stereo_mix(double rate) : echo(rate) {}
 
   void clear(unsigned frames) noexcept;
-};
-
-struct contribution {
-  double sample, send, probe;
-};
-
-struct monitor {
-  node_id probe{};
-  bool upper{};
-  node_id solo{};
 };
 
 // solo runs a second copy of the shared effects only. the original mix keeps
@@ -57,24 +46,7 @@ public:
 
   void begin(unsigned frames) noexcept;
 
-  void sum(const part& layer, double pan, unsigned frames, const auto& read) noexcept {
-    const double left = signal::sine((100 - pan) * .00125);
-    const double right = signal::sine((100 + pan) * .00125);
-    const bool include = selected && (selected == layer.pad || selected == layer.settings.id);
-
-    for (unsigned i = 0; i < frames; ++i) {
-      const auto [dry, wet, probe] = read(i);
-      full.dry.add(i, dry, left, right);
-      full.send.add(i, wet, left, right);
-      if (include) {
-        isolated.dry.add(i, dry, left, right);
-        isolated.send.add(i, wet, left, right);
-      }
-      if (audition.probe) {
-        tap.add(i, probe, left, right);
-      }
-    }
-  }
+  void sum(const part&, const part_audio&, const voice_fade&, render_time) noexcept;
 
   void finish(
       std::span<insert>,

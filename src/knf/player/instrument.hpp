@@ -1,7 +1,7 @@
 #pragma once
 
 #include "knf/player/gates.hpp"
-#include "knf/player/render.hpp"
+#include "knf/player/mixer.hpp"
 
 namespace knf::player {
 
@@ -48,6 +48,7 @@ class instrument {
   std::array<key_state, limits::held_keys> selected;
   mixer mix;
   renderer render_path;
+  part_audio part_buffer;
   motion controllers;
   voice* latest{};
   modulation_frame tail;

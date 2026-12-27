@@ -65,6 +65,30 @@ void mixer::begin(unsigned frames) noexcept {
   }
 }
 
+void mixer::sum(
+    const part& layer, const part_audio& audio, const voice_fade& fade, render_time time
+) noexcept {
+  const double left = signal::sine((100 - audio.pan) * .00125);
+  const double right = signal::sine((100 + audio.pan) * .00125);
+  const bool include = selected && (selected == layer.pad || selected == layer.settings.id);
+
+  for (unsigned i = 0; i < time.frames; ++i) {
+    const double gain = audio.level * fade.level(time.now + i);
+    const double dry = audio.dry[i] * gain;
+    const double wet = dry * audio.send_gain + audio.send[i] * gain;
+    full.dry.add(i, dry, left, right);
+    full.send.add(i, wet, left, right);
+    if (include) {
+      isolated.dry.add(i, dry, left, right);
+      isolated.send.add(i, wet, left, right);
+    }
+    if (audio.capture != part_audio::probe::none) {
+      const double probe = audio.capture == part_audio::probe::send ? wet : audio.tap[i] * gain;
+      tap.add(i, probe, left, right);
+    }
+  }
+}
+
 void mixer::process_bus(
     std::span<insert> bus, const shared_controls& controls, const target& delay, unsigned frames
 ) noexcept {

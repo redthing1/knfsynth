@@ -1,6 +1,6 @@
 #pragma once
 
-#include "knf/player/mixer.hpp"
+#include "knf/player/program.hpp"
 #include "knf/player/voices.hpp"
 
 namespace knf::player {
@@ -36,24 +36,42 @@ public:
 
 enum class activity { ended, waiting, sounding };
 
-// a single set of buffers serves every layer of every note in turn.
+struct monitor {
+  node_id probe{};
+  bool upper{};
+  node_id solo{};
+};
+
+struct note_input {
+  const voice& note;
+  const pad* kit_pad;
+  double pitch, velocity;
+};
+
+struct part_audio {
+  enum class probe { none, tap, send };
+
+  dsp::sample_block dry, send, tap;
+  double level, pan, send_gain;
+  probe capture;
+
+  void apply_envelope(
+      const control_values&, render_time, unsigned skip, double age, double gate, bool tapped
+  ) noexcept;
+};
+
+// each renderer owns its intermediate buffers. the caller owns the result.
 class renderer {
   std::array<dsp::source_input, limits::chain> links;
   dsp::source_output buffer;
-  dsp::sample_block dry, send, tap;
   control_values amplitude, current;
 
   bool generate(
-      path&, const voice&, const envelope_time&, const monitor&, dsp::render_slice
-  ) noexcept;
-  void apply_envelope(
-      const control_values&, render_time, unsigned skip, double age, double gate, bool capture
+      path&, const voice&, const envelope_time&, const monitor&, dsp::render_slice, part_audio&
   ) noexcept;
 
 public:
-  activity render(
-      path&, const voice&, const pad*, double pitch, double velocity, render_time, mixer&
-  ) noexcept;
+  activity render(path&, const note_input&, render_time, const monitor&, part_audio&) noexcept;
 };
 
 } // namespace knf::player

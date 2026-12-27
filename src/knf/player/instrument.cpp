@@ -257,6 +257,7 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
 
   const auto id = v.playing.trigger.pad;
   const auto* pad = loaded->find_pad(id);
+  const note_input input{v, pad, key, velocity};
   bool alive = false;
   v.active.reset();
   for (unsigned i = 0; i < loaded->paths.size(); ++i) {
@@ -265,7 +266,10 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
       continue;
     }
 
-    const auto state = render_path.render(layer, v, pad, key, velocity, time, mix);
+    const auto state = render_path.render(layer, input, time, mix.listening(), part_buffer);
+    if (state == activity::sounding) {
+      mix.sum(layer.data, part_buffer, v.fade, time);
+    }
     alive |= state != activity::ended;
     v.active[i] = state == activity::sounding;
   }
