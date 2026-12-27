@@ -39,7 +39,7 @@ struct voice {
   frame start{};
   voice_fade fade;
   frame glide_at{};
-  double glide_from{}, phase{};
+  double glide_from{}, glide_ms{}, phase{};
 
   modulation_frame controls;
   std::bitset<limits::modulators> captured;
@@ -47,8 +47,8 @@ struct voice {
   std::bitset<limits::parts> active;
   const step* event{};
 
-  double pitch(const control_values& output, double time, double rate) const noexcept;
-  void retarget(key_state, double from, frame time) noexcept;
+  double pitch(double time, double rate) const noexcept;
+  void retarget(key_state, double from, frame time, double glide) noexcept;
 };
 
 struct strike {

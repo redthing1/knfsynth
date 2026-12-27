@@ -20,20 +20,22 @@ void voice_fade::begin(frame now, double rate, double ms) noexcept {
   duration = length;
 }
 
-double voice::pitch(const control_values& output, double time, double rate) const noexcept {
+double voice::pitch(double time, double rate) const noexcept {
   const double key = playing.trigger.key;
-  if (!output.glide() || glide_from == key) {
+  if (!glide_ms || glide_from == key) {
     return key;
   }
 
-  const double progress = (time - glide_at) * 1000 / rate / output.glide();
+  const double progress = (time - glide_at) * 1000 / rate / glide_ms;
   return key + (glide_from - key) * signal::unit(1 - progress);
 }
 
-void voice::retarget(key_state key, double from, frame time) noexcept {
+void voice::retarget(key_state key, double from, frame time, double glide) noexcept {
   playing = key;
   glide_from = from;
   glide_at = time;
+  // lengthening the next glide must never pull a settled key back.
+  glide_ms = glide;
   controls.input(ids::velocity) = key.trigger.velocity / 127.;
   controls.input(ids::key) = signal::unit((key.trigger.key - 24.) / 72.);
 }
@@ -152,7 +154,7 @@ void voices::expire(const control_values& output, frame now, double rate) noexce
     release_lead(now);
   } else if (lead && lift_lead) {
     // only the top note changed. resume the previous held key without an attack.
-    lead->retarget(held[keys - 1], lead->pitch(output, now, rate), now);
+    lead->retarget(held[keys - 1], lead->pitch(now, rate), now, output.glide());
   }
 }
 
@@ -198,10 +200,10 @@ voice_start voices::start(
   const auto& trigger = hit.key.trigger;
   const bool generated = hit.key.rule != 0;
   const bool mono = !generated && !trigger.pad && output.mode() > 0;
-  const double from = mono && lead ? lead->pitch(output, now, rate) : trigger.key;
+  const double from = mono && lead ? lead->pitch(now, rate) : trigger.key;
   if (mono) {
     if (lead && output.mode() == 2) {
-      lead->retarget(hit.key, from, now);
+      lead->retarget(hit.key, from, now, output.glide());
       return {.accepted = true};
     }
     if (lead) {
@@ -232,7 +234,7 @@ voice_start voices::start(
   }
 
   auto& next = *slot;
-  next.retarget(hit.key, from, now);
+  next.retarget(hit.key, from, now, output.glide());
   next.event = hit.event;
   next.phase = hit.phase;
   next.drum = hit.drum;

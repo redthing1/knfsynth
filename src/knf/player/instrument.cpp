@@ -234,7 +234,7 @@ double instrument::pitch(const voice& note, double time) const noexcept {
   const auto& output = loaded->sound.output.base;
   const auto* pad = note.drum;
   const double key =
-      pad ? pad->settings.base.note() + note.playing.shift : note.pitch(output, time, rate);
+      pad ? pad->settings.base.note() + note.playing.shift : note.pitch(time, rate);
   return key + output.tune() + bend;
 }
 

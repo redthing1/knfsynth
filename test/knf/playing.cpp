@@ -100,18 +100,23 @@ void legato() {
   CHECK(first && first->start == 0);
   CHECK(!bank.press(key(2, 60, 8000), settings, 2400, rate));
   CHECK(bank.size() == 1);
-  CHECK(first->pitch(settings, 4800, rate) == 54);
+  // editing the knob mid-slide applies to the next transition.
+  settings[param::glide] = 200;
+  CHECK(first->pitch(4800, rate) == 54);
 
   bank.release(0, 4800, true);
   bank.expire(settings, 4800, rate);
   CHECK(first->playing.trigger.id == 1);
   CHECK(first->playing.gate == indefinite);
-  CHECK(first->pitch(settings, 4800, rate) == 54);
-  CHECK(first->pitch(settings, 9600, rate) == 48);
+  CHECK(first->pitch(4800, rate) == 54);
+  CHECK(first->pitch(9600, rate) == 51);
+  CHECK(first->pitch(14400, rate) == 48);
 
-  bank.release(1, 9800);
-  bank.expire(settings, 9800, rate);
-  CHECK(first->playing.gate == 9800);
+  settings[param::glide] = 1000;
+  CHECK(first->pitch(14400, rate) == 48);
+  bank.release(1, 14600);
+  bank.expire(settings, 14600, rate);
+  CHECK(first->playing.gate == 14600);
 }
 
 void keyboard_lifetime() {
