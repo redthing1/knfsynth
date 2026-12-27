@@ -76,8 +76,7 @@
       "pad": "n7",
       "dock": "Strip",
       "zoom": 250,
-      "velocity": 108,
-      "hold": 610
+      "velocity": 108
     },
     "ghosts": {
       "category": "Snare",

@@ -69,8 +69,13 @@ function poke(key, e = {}) {
   setTimeout(() => up(name), pad ? 172 : 420)
 }
 
+function padVelocity(pad, alt) {
+  // keep the chosen stroke when a take returns on an ordinary MIDI key.
+  return alt ? clamp(pad.altMax, 1, 58) : clamp(pad.altMax + 1, 110, 127)
+}
+
 function strike(pad, alt) {
-  if (pad) poke(pad.key, { alt, pad: pad.id, v: alt ? 63 : 112 })
+  if (pad) poke(pad.key, { alt, pad: pad.id, v: padVelocity(pad, alt) })
 }
 
 function keyboardHit(k, on, soft = false) {
@@ -80,8 +85,29 @@ function keyboardHit(k, on, soft = false) {
   }
   if (editor.session.kit) {
     const d = editor.session.p.pads[pads.indexOf(k)]
-    if (d) down('kbd' + k, d.key, soft ? 58 : 110, { pad: d, alt: soft })
+    if (d) down('kbd' + k, d.key, padVelocity(d, soft), { pad: d, alt: soft })
   } else if (keys.includes(k)) down('kbd' + k, editor.view.first + keys.indexOf(k), soft ? 48 : 106)
+}
+
+function pressFinger(pointer, key, velocity, options) {
+  const previous = fingers.get(pointer)
+  const id = 'finger' + ++serial
+  fingers.set(pointer, id)
+
+  // overlap the two keys so the player can glide without a new attack.
+  down(id, key, velocity, options)
+  if (previous) up(previous)
+}
+
+function playable(node, press) {
+  node.onpointerdown = (e) => {
+    if (e.button !== 0 || e.ctrlKey) return
+    e.preventDefault()
+    node.setPointerCapture(e.pointerId)
+    press(e)
+  }
+  node.onlostpointercapture = (e) => raiseFinger(e.pointerId)
+  return node
 }
 
 function piano() {
@@ -117,25 +143,12 @@ function piano() {
     const velocity = e.shiftKey
       ? 49
       : Math.round(50 + 76 * clamp((e.clientY - rect.y) / rect.height))
-    const id = 'finger' + ++serial
-    fingers.set(e.pointerId, id)
-
-    // overlap the two keys so the player can glide without a new attack.
-    down(id, +key, velocity)
-    if (previous) up(previous)
-  }
-  kb.onpointerdown = (e) => {
-    if (e.button === 0) {
-      e.preventDefault()
-      kb.setPointerCapture(e.pointerId)
-      keydown(e)
-    }
+    pressFinger(e.pointerId, +key, velocity)
   }
   kb.onpointermove = (e) => {
-    if (kb.hasPointerCapture(e.pointerId)) keydown(e)
+    if (kb.hasPointerCapture(e.pointerId) && fingers.has(e.pointerId)) keydown(e)
   }
-  kb.onlostpointercapture = (e) => raiseFinger(e.pointerId)
-  return kb
+  return playable(kb, keydown)
 }
 
 function triggerStrip() {
@@ -144,9 +157,19 @@ function triggerStrip() {
     'trigger-bank',
     s.p.pads.map((d, i) => {
       const pair = [d.main, d.alt].map((name, a) => {
-        const key = short(d.name + ' · ' + name, name, (e) => strike(d, !!a), 'key pad-key')
-        key.dataset.trigger = d.id + (a ? 'B' : 'A')
-        return key
+        const alt = !!a
+        const key = short(
+          d.name + ' · ' + name,
+          name,
+          (e) => {
+            if (!e.detail) strike(d, alt)
+          },
+          'key pad-key'
+        )
+        key.dataset.trigger = d.id + (alt ? 'B' : 'A')
+        return playable(key, (e) =>
+          pressFinger(e.pointerId, d.key, padVelocity(d, alt), { pad: d, alt })
+        )
       })
       return div(
         'hit-pair',

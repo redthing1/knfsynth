@@ -667,6 +667,7 @@
   color: var(--knf-off);
 }
 .knf .pad-key {
+  touch-action: none;
   padding: 0 3px;
   font-size: 10.8px;
 }
