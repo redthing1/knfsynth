@@ -84,7 +84,6 @@ class commands {
 
   std::array<item, capacity> items{};
   std::atomic<unsigned> written{}, read{};
-  std::atomic<bool> overflow{};
   std::array<unsigned, sound::control_count> touched{};
   unsigned held{}, retired{};
   uint64_t preset{};

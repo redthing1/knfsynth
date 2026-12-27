@@ -279,13 +279,32 @@ void session_edits() {
       result::ignored
   );
 
-  // saturating the UI queue must still end the gesture.
+  // the block has already taken the old revision when the next one fills the queue.
+  output.play(output.keys.midi(0x90, 43, 98));
+  CHECK(
+      window->receive(R"({"type":"program","file":)" + preset_file("bass") + "}") ==
+      result::loaded
+  );
+  CHECK(
+      window->receive(R"({"type":"on","handle":1500000002,"key":71,"v":91})") == result::sent
+  );
   bool full = false;
   for (unsigned i = 0; i < 4096 && !full; ++i) {
     full = edit(i % 100) == result::invalid;
   }
   CHECK(full);
+  CHECK(window->receive(R"({"type":"off","handle":1500000002})") == result::invalid);
+
+  in_audio_callback = true;
+  window->consume(output, recorded);
   window->consume(project.begin_block(), recorded);
+  for (unsigned i = 0; i < 200; ++i) {
+    output.player().render(l, r);
+  }
+  in_audio_callback = false;
+
+  const auto status = output.player().inspect();
+  CHECK(status.count == 1 && status.current->playing.trigger.key == 43);
   CHECK(!recorded.active && recorded.count > 2);
   project.deactivate();
 }

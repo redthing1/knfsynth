@@ -13,14 +13,20 @@ bool commands::send(version stamp, action command) noexcept {
   while (retired != consumed) {
     items[retired++ % capacity].command = signal::finish;
   }
-  if (slot - consumed == capacity) {
-    overflow.store(true, std::memory_order_release);
+  const auto pending = slot - consumed;
+  if (pending == capacity) {
     return false;
   }
 
+  // reserve the final slot so recovery follows the presses and gestures
+  // it releases, even when their revision must wait for the next block.
+  const bool overflow = pending == capacity - 1;
+  if (overflow) {
+    command = signal::close;
+  }
   items[slot % capacity] = {stamp, std::move(command)};
   written.store(slot + 1, std::memory_order_release);
-  return true;
+  return !overflow;
 }
 
 void commands::lift(performance& output) noexcept {
@@ -154,9 +160,5 @@ void commands::consume(performance& output, gesture_sink& sink) noexcept {
     apply(item.command, output, sink);
   }
   read.store(cursor, std::memory_order_release);
-  if (overflow.exchange(false, std::memory_order_acq_rel)) {
-    action close = signal::close;
-    apply(close, output, sink);
-  }
 }
 } // namespace knf::host::editor
