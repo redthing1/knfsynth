@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { fields, defs, limits } from '../../knf/patch/catalog.js'
+import { defs, limits } from '../../knf/patch/catalog.js'
 
 import { freq, ms, fmt } from '../fabric/parameter.js'
 import { svg, canvas, curve, fill } from '../fabric/plot.js'
@@ -21,44 +21,7 @@ import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './bank.js'
 import { envelope } from './envelope.js'
 import { recording } from './take.js'
-
-function waveform(m) {
-  const osc = m.kind === 'osc',
-    pulse = m.kind === 'pulse',
-    k = osc ? 'skew' : pulse ? 'density' : 'tone'
-  const g = canvas(
-    osc
-      ? 'Drag to change warp'
-      : pulse
-        ? 'Drag for pulse density and sweep'
-        : 'Drag for colour and grain',
-    'waveform'
-  )
-  const draw = g.trace(),
-    snap = g.trace('motion-line')
-  function path(controls) {
-    const settings = { kind: m.kind }
-    for (const key of fields[m.kind]) settings[key] = signal(m, key, controls)
-    const samples = math.waveform(settings, editor.audio?.sampleRate || 48000)
-    const n = samples.length - 1
-    const gain = pulse ? 0.27 : osc ? 0.36 : 0.33
-    return curve(n, (t) => clamp(0.5 - gain * samples[Math.round(t * n)], 0.014, 0.986))
-  }
-  drag(
-    g,
-    'Shape ' + m.name,
-    () => true,
-    (q) => {
-      editor.session.update(m, k, param(m, k).at(q.x))
-      if (!osc) editor.session.update(m, pulse ? 'bend' : 'grain', 100 * (1 - q.y))
-    }
-  )
-  live(g, () => draw(path()))
-  if (incoming(editor.session.p, m.id).length) {
-    active(g, m, (i) => snap(i ? path(i.controls) : ''))
-  }
-  return g
-}
+import { waveform } from './waveform.js'
 
 const mpos = (m, k) => param(m, k).fraction()
 function filter(m) {

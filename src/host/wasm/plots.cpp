@@ -1,4 +1,5 @@
 #include "host/wasm/export.hpp"
+#include "host/wasm/waveform.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/sources/source.hpp"
@@ -12,7 +13,7 @@ namespace {
 
 std::array<double, limits::ports> input;
 std::array<double, 3> result;
-std::array<float, 513> wave;
+waveform wave;
 harmonic_frames frames;
 dsp::harmonic_state harmonics;
 
@@ -148,40 +149,21 @@ const double* interpolate(
 }
 
 unsigned wave_size() KNF_EXPORT(wave_size) {
-  return wave.size();
+  return wave.samples.size();
 }
 
-const float* waveform(unsigned kind, double rate) KNF_EXPORT(waveform) {
-  const auto type = module_kind(kind);
-  if (type != module_kind::osc && type != module_kind::pulse && type != module_kind::noise) {
+bool wave_input(unsigned index, unsigned target, unsigned kind) KNF_EXPORT(wave_input) {
+  if (kind >= unsigned(module_kind::count) || target >= limits::chain) {
+    return false;
+  }
+  return wave.input(index, target, read(module_kind(kind)), frames);
+}
+
+const float* trace(unsigned kind, double rate, unsigned count, double hz) KNF_EXPORT(waveform) {
+  if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
-
-  // normalize pitch for the display. two oscillator periods show a complete sub cycle.
-  auto m = read(type);
-  if (type != module_kind::noise) {
-    m[param::pitch] = m[param::cents] = 0;
-  }
-  if (type == module_kind::osc) {
-    m[param::ratio] = 1;
-  }
-  m[param::on] = 1;
-  const double hz = (type == module_kind::osc ? 2. : 1.) * rate / (wave.size() - 1);
-  const drawing_data none;
-  dsp::oscillator_state oscillator;
-  dsp::noise_source noise;
-  dsp::source_output buffer;
-  for (unsigned i = 0; i < wave.size(); i += dsp::quantum) {
-    const auto n = std::min(dsp::quantum, unsigned(wave.size()) - i);
-    const dsp::render_slice slice{rate, hz, 0., n};
-    if (type == module_kind::noise) {
-      noise.render(m, slice, buffer.audio);
-    } else {
-      oscillator.render({m, none}, nullptr, slice, nullptr, buffer);
-    }
-    std::copy_n(buffer.audio.begin(), n, wave.begin() + i);
-  }
-  return wave.data();
+  return wave.render(read(module_kind(kind)), count, rate, hz);
 }
 
 } // namespace knf::host::plots

@@ -61,6 +61,7 @@ add_library(knf STATIC
   src/knf/player/repeat.cpp
   src/knf/player/timeline.cpp
   src/knf/player/voices.cpp
+  src/knf/player/wiring.cpp
 )
 target_include_directories(knf PUBLIC src generated)
 target_compile_features(knf PUBLIC cxx_std_20)
@@ -100,6 +101,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     src/host/wasm/memory.cpp
     src/host/wasm/keyboard.cpp
     src/host/wasm/plots.cpp
+    src/host/wasm/waveform.cpp
   )
   target_link_libraries(knf_web PRIVATE knf_document)
   knf_warnings(knf_web)

@@ -3,9 +3,9 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, engine, math } = require('./setup.cjs')
 const { canvas } = require('../../src/editor/fabric/plot.js')
-const { addEvent, addMod } = require('../../src/editor/model/compose.js')
+const { addEvent, addMod, addSource } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
-const { defs } = require('../../src/knf/patch/catalog.js')
+const { defs, limits } = require('../../src/knf/patch/catalog.js')
 
 test('repeated meter frames leave an unchanged path and legend untouched', (t) => {
   const legend = {}
@@ -92,4 +92,74 @@ test('plot queries stay independent of a sounding instrument', () => {
   }
   assert.equal(plots.size, defs.osc.shape.options.length + defs.noise.color.options.length + 1)
   assert.deepEqual(render(players[1]), expected)
+})
+
+test('a coupled preview follows the same drivers, pulse drift and pitch as the player', () => {
+  const patch = library.get('init').open().patch
+  const layer = patch.parts[0]
+  const [carrier] = layer.sources
+  Object.assign(layer.amp, { s: 100, a: 0.1 })
+  const driver = addSource(patch, layer, 'osc', { ratio: 1.73, shape: 0, depth: 72 }, carrier)
+  const drawing = addSource(patch, layer, 'wave', { pitch: 8, depth: 34, link: 2 }, driver)
+  const spikes = addSource(
+    patch,
+    layer,
+    'pulse',
+    { density: 5, bend: 70, pitch: -4, depth: 22, link: 1 },
+    carrier
+  )
+  const key = 47
+  const rate = 44100
+  const preview = () => math.waveform(carrier, rate, [driver, drawing, spikes], key).slice()
+  const naked = math.waveform(carrier, rate, [], key).slice()
+  const peak = (buffer) => Math.max(...buffer.map(Math.abs))
+
+  for (let mode = 0; mode < defs.osc.link.options.length; mode++) {
+    driver.link = mode
+    const expected = preview()
+    assert.notDeepEqual(expected, naked)
+    driver.level = 100
+    assert.deepEqual(preview(), expected)
+    driver.level = 0
+
+    const player = engine(rate)
+    player.message({ type: 'program', patch })
+    player.message({ type: 'listen', id: carrier.id })
+    player.message({ type: 'on', id: 'held', key, v: 127 })
+    const left = new Float32Array(math.waveSamples)
+    player.render(left, new Float32Array(left.length))
+
+    // the source probe carries the amp envelope. compare shape after attack at unity sustain.
+    const begin = Math.ceil((layer.amp.a * rate) / 1000)
+    const gain = peak(left.subarray(begin)) / peak(expected.subarray(begin))
+    assert.ok(gain > 0)
+    assert.ok(left.every((x, i) => i < begin || Math.abs(x - expected[i] * gain) < 1e-7))
+  }
+
+  driver.depth = 0
+  spikes.on = 0
+  assert.deepEqual(preview(), naked)
+})
+
+test('the inspector handles a full chain and recovers from an invalid connection', () => {
+  const carrier = create('pulse', 'n1')
+  const preview = () => math.waveform(carrier, 48000).slice()
+  const before = preview()
+  const chain = []
+  let dest = carrier
+  for (let i = 1; i < limits.chain; i++) {
+    const source = create('wave', 'n' + (i + 1))
+    source.to = dest.id
+    chain.push(source)
+    dest = source
+  }
+  const spectrum = math.levels(dest).slice()
+  const full = math.waveform(carrier, 48000, chain).slice()
+  assert.ok(full.every(Number.isFinite))
+  assert.deepEqual(math.waveform(carrier, 48000, chain.toReversed()), full)
+  assert.deepEqual(math.levels(dest), spectrum)
+
+  chain[0].to = dest.id
+  assert.throws(() => math.waveform(carrier, 48000, chain))
+  assert.deepEqual(preview(), before)
 })

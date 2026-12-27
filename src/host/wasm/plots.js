@@ -4,10 +4,18 @@ import { limits, fields as patchFields, defs, kinds } from '../../knf/patch/cata
 // the editor borrows small buffers for one synchronous query. the audio worklet
 // has a different instance of this module and never sees these settings.
 export function plots(api) {
-  const buffer = api.memory.buffer
-  const parameters = new Float64Array(buffer, api.parameters(), limits.ports)
-  const values = new Float64Array(buffer)
-  const frames = [0, 1].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
+  const waveSamples = api.wave_size()
+  let buffer, parameters, values, frames
+
+  // a first large coupled waveform can grow the private wasm memory.
+  function bind() {
+    if (buffer === api.memory.buffer) return
+    buffer = api.memory.buffer
+    parameters = new Float64Array(buffer, api.parameters(), limits.ports)
+    values = new Float64Array(buffer)
+    frames = [0, 1].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
+  }
+  bind()
 
   function set(kind, m) {
     const fields = patchFields[kind]
@@ -18,16 +26,32 @@ export function plots(api) {
     return kinds.indexOf(kind)
   }
 
-  function waveform(m, rate) {
-    const ptr = api.waveform(set(m.kind, m), rate)
+  function drawing(m) {
+    frames[0].set(m.frames[0])
+    frames[1].set(m.frames[1])
+  }
+
+  function waveform(m, rate, inputs = [], key = null) {
+    for (let i = 0; i < inputs.length; i++) {
+      const source = inputs[i]
+      const target = source.to === m.id ? 0 : inputs.findIndex((n) => n.id === source.to) + 1
+      if (!target && source.to !== m.id) throw Error('Missing oscillator destination')
+      if (source.kind === 'wave') drawing(source)
+      const ok = api.wave_input(i, target, set(source.kind, source))
+      bind()
+      if (!ok) throw Error('Invalid oscillator input')
+    }
+    const pitch = key ?? (inputs.length ? 60 : null)
+    const hz = pitch == null ? 0 : api.hz(pitch)
+    const ptr = api.waveform(set(m.kind, m), rate, inputs.length, hz)
+    bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
-    return new Float32Array(buffer, ptr, api.wave_size())
+    return new Float32Array(buffer, ptr, waveSamples)
   }
 
   function levels(m) {
     set('wave', m)
-    frames[0].set(m.frames[0])
-    frames[1].set(m.frames[1])
+    drawing(m)
     return new Float64Array(buffer, api.levels(), limits.harmonics)
   }
 
@@ -56,6 +80,7 @@ export function plots(api) {
 
   return {
     waveform,
+    waveSamples,
     levels,
     transfer,
     echo,

@@ -1,58 +1,7 @@
 #include "knf/player/program.hpp"
-
-#include <algorithm>
+#include "knf/player/wiring.hpp"
 
 namespace knf::player {
-namespace {
-
-// preserve the editor order wherever audio-rate dependencies allow it.
-std::vector<generator*> order_sources(part& layer) {
-  std::vector<generator*> pending, ordered;
-  for (auto& node : layer.sources) {
-    if (!is_source(node.module.kind()) || (node.target && !is_oscillator(node.module.kind()))) {
-      return {};
-    }
-    pending.push_back(&node);
-  }
-
-  while (!pending.empty()) {
-    auto ready = std::find_if(pending.begin(), pending.end(), [&](auto* node) {
-      return std::none_of(pending.begin(), pending.end(), [&](auto* other) {
-        return other->target == node->module.id;
-      });
-    });
-    if (ready == pending.end()) {
-      return {};
-    }
-
-    ordered.push_back(*ready);
-    pending.erase(ready);
-  }
-  return ordered;
-}
-
-bool link_sources(std::span<generator* const> nodes, std::span<source> sources) {
-  for (unsigned i = 0; i < nodes.size(); ++i) {
-    const auto id = nodes[i]->target;
-    if (!id) {
-      continue;
-    }
-
-    const auto dest = std::find_if(nodes.begin() + i + 1, nodes.end(), [=](auto* node) {
-      return node->module.id == id;
-    });
-    if (dest == nodes.end() || !is_oscillator((*dest)->module.kind())) {
-      return false;
-    }
-
-    const auto index = dest - nodes.begin();
-    sources[i].feeds = int(index);
-    sources[index].receives = true;
-  }
-  return true;
-}
-
-} // namespace
 
 bool program::build_path(part& layer) {
   if (layer.settings.kind() != module_kind::part || layer.amp.kind() != module_kind::amp ||
@@ -82,14 +31,16 @@ bool program::build_path(part& layer) {
     return false;
   }
 
-  const auto order = order_sources(layer);
+  const auto order = wire_sources(layer.sources);
   if (order.empty()) {
     return false;
   }
 
   result.sources.reserve(order.size());
-  for (auto* node : order) {
+  for (const auto& [node, feeds, receives] : order) {
     auto& source = result.sources.emplace_back(node->module);
+    source.feeds = feeds;
+    source.receives = receives;
     if (!bind(node->module, &source.controls)) {
       return false;
     }
@@ -112,7 +63,7 @@ bool program::build_path(part& layer) {
     entry.processor = &effect;
     entry.pad = layer.pad;
   }
-  return link_sources(order, result.sources);
+  return true;
 }
 
 void path::reset(unsigned voice) noexcept {
