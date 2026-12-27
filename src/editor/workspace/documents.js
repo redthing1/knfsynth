@@ -1,5 +1,6 @@
 import { collection } from '../library/collection.js'
 import { defaultPresets, library } from '../model/library.js'
+import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { Session } from '../model/session.js'
 import { recall } from './recall.js'
@@ -69,17 +70,21 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     editor.host.navigation.replace(key, editor.layout, s.active === home ? undefined : s.active)
   }
 
+  function checkDevice(device) {
+    if (editor.host.device && editor.host.device !== device) throw Error('Open in KNF ' + device)
+  }
+
   function load(key, document, side) {
     if (editor.current?.key === key && !document) return
     const device = document?.patch.device ?? slots.get(key)?.s.p.device ?? library.get(key)?.device
-    if (editor.host.device && editor.host.device !== device) throw Error('Open in KNF ' + device)
+    checkDevice(device)
     if (!document && !slots.has(key)) document = library.get(key).open()
     const next = document ? setup(key, document, side) : slots.get(key)
 
     if (editor.current) leave()
     editor.hover = null
     if (document) {
-      // factory and host loads reuse a key. keep the previous edit in
+      // preset and host loads reuse a key. keep the previous edit in
       // Session even if the player has since moved to another sound.
       const edit = slots.get(key)
       if (edit?.s.hasHistory) {
@@ -107,7 +112,15 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     load(source + '-' + ++serial, document)
   }
 
+  function openFile(file) {
+    if (editor.host.device) checkDevice(media.inspect(file).patch.device)
+    const sound = media.open(file)
+    create(sound, 'file')
+    return sound
+  }
+
   function activate(entry, side) {
+    checkDevice(entry.device)
     if (entry.slot) {
       const slot = slots.get(entry.slot)
       if (side != null) slot.s.compare(side)
@@ -144,6 +157,7 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     navigate,
     activate,
     create,
+    openFile,
     sources,
     reframe,
     cycle,

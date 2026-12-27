@@ -4,7 +4,9 @@ A modular synthesizer and a percussion instrument for the web, standalone and CL
 
 Play with the letter keys. **Space** starts the pattern. **Esc** backs out of an edit or stops playback. **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
 
-Click the patch name to browse. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Use **F** on a result to mark a favorite. Save your work before closing.
+Click the patch name to browse. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Press **F** on a factory sound to mark a favorite.
+
+Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
 
 Click the colored mark under a control to edit its modulation. Click a source to see everything it moves. **Esc** brings you back. Drag a source to another control to connect it.
 

@@ -114,7 +114,9 @@ ctest --test-dir build/desktop -C Release --output-on-failure
 
 ## Presets
 
-Save a single patch or an A/B pair into [library/voice](../library/voice/) or [library/drum](../library/drum/) as `my_sound.knf.json`. Names must be unique across both folders. Optional `bank` and `category` names and starting views go in [library/index.json](../library/index.json).
+For your own sounds, click the patch name, then the folder beside the star. Select one or more saved files and click **Personal**. This leaves the originals on disk. Each editor window has its own selection. In a fixed plug-in, **Borrow parts** can read both instruments. Open and Try pattern use the current instrument.
+
+To bundle a sound with KNF, save a single patch or an A/B pair into [library/voice](../library/voice/) or [library/drum](../library/drum/) as `my_sound.knf.json`. Names must be unique across both folders. Optional `bank` and `category` names and starting views go in [library/index.json](../library/index.json).
 
 ```sh
 node tools/library.cjs

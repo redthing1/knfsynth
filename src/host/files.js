@@ -1,22 +1,41 @@
 import { limits } from '../knf/patch/catalog.js'
 
-function choose(accept) {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = accept
-    input.oncancel = () => resolve(null)
-    input.onchange = () => resolve(input.files?.[0] ?? null)
-    input.click()
-  })
+const patchTypes = '.json,.knf'
+
+async function choose(accept, multiple = false) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = accept
+  input.multiple = multiple
+
+  // keep a live input while WebKit waits on the native file panel.
+  input.hidden = true
+  document.body.append(input)
+  try {
+    return await new Promise((resolve) => {
+      input.oncancel = () => resolve([])
+      input.onchange = () => resolve(Array.from(input.files || []))
+      input.click()
+    })
+  } finally {
+    input.remove()
+  }
 }
 
-async function open() {
-  const file = await choose('.json,.knf')
-  if (!file) return null
+async function readPatch(file) {
   const limit = limits.fileBytes
   if (file.size > limit) throw Error(`Patch exceeds ${limit / 1e6} MB`)
   return JSON.parse(await file.text())
+}
+
+async function open() {
+  const [file] = await choose(patchTypes)
+  return file ? readPatch(file) : null
+}
+
+async function patches() {
+  const files = await choose(patchTypes, true)
+  return files.map((file) => ({ name: file.name, read: () => readPatch(file) }))
 }
 
 function download(name, data, type) {
@@ -32,6 +51,7 @@ const name = (title) => 'KNF ' + title.replace(/[^a-z0-9 -]/gi, '_').slice(0, 21
 function fileAccess(write = download) {
   return {
     open,
+    patches,
     recording,
     save(data, title) {
       const encoder = new TextEncoder()
@@ -50,7 +70,7 @@ function fileAccess(write = download) {
 }
 
 async function recording(dropped) {
-  const file = dropped ?? (await choose('audio/*,.wav,.aif,.aiff,.flac'))
+  const file = dropped ?? (await choose('audio/*,.wav,.aif,.aiff,.flac'))[0]
   if (!file) return null
   if (file.size > 16_000_000) throw Error('Choose an attack under 16 MB')
 

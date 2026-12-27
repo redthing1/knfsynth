@@ -33,6 +33,59 @@ export function describe({ patch, other }) {
   return [patch, other].filter(Boolean).map(ingredients)
 }
 
+function addFile(filename, file) {
+  // compare the actual document. a name can describe several revisions,
+  // and the same file can arrive under a new name.
+  const source = JSON.stringify(file)
+  for (const entry of library.values()) {
+    if (entry.sameFile?.(source)) return { entry, added: false }
+  }
+
+  const info = media.inspect(file)
+  const { name, device } = info.second ? info.other : info.patch
+  const key = 'personal-' + library.size
+  let sound
+  const entry = {
+    key,
+    filename,
+    title: name,
+    device,
+    bank: 'Personal',
+    category: device,
+    detail: 'Personal',
+    pad: info.view?.pad,
+    keywords: describe(info),
+    sameFile: (candidate) => candidate === source,
+    open() {
+      sound ??= media.open(JSON.parse(source))
+      return copy(sound)
+    }
+  }
+  library.set(key, entry)
+  return { entry, added: true }
+}
+
+export async function addFiles(files, signal) {
+  const entries = []
+  const errors = []
+  let added = 0
+
+  // one transient document at a time, even when picking a folder's worth of takes.
+  for (const file of files) {
+    if (signal?.aborted) break
+    try {
+      const data = await file.read()
+      if (signal?.aborted) break
+      const result = addFile(file.name, data)
+      entries.push(result.entry)
+      if (result.added) added++
+    } catch (error) {
+      errors.push(file.name + ' · ' + error.message)
+    }
+  }
+  return { entries, errors, added }
+}
+
 function installLibrary({ entries, defaults, recordings, defaultRecording: sample }) {
   media.register(recordings)
   library.clear()

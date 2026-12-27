@@ -1,4 +1,5 @@
-import { div, gap, head, icon, panel, row, span, textButton } from '../fabric/elements.js'
+import { div, gap, head, icon, mark, panel, row, span, textButton } from '../fabric/elements.js'
+import { addFiles } from '../model/library.js'
 import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
 import { dialog, say } from '../workspace/messages.js'
@@ -21,12 +22,17 @@ export function browse(initial) {
   const tabs = segments('Sound browser', Object.values(modes), modes[initial], (_, i) =>
     mount(Object.keys(modes)[i])
   )
+  let reading, offered
+  const add = icon('Add files to Personal…', 'folder', pickFiles)
+  const message = span('library-name')
+  const report = textButton('Show Personal', showFiles, 'key library-report', message)
   const sounds = picker(
     documents.sources(null),
     preferences,
     choose,
     () => pane.enter(),
-    () => (pane.inspect || pane.enter)()
+    () => (pane.inspect || pane.enter)(),
+    add
   )
   const bar = head('library-bar')
   const body = div('library-content')
@@ -35,7 +41,7 @@ export function browse(initial) {
   const footer = row('library-actions')
   const content = panel(
     'sound-browser',
-    head('', tabs, gap(), target, icon('Close', 'close', close)),
+    head('', tabs, gap(), target, report, icon('Close', 'close', close)),
     div('library-body', sounds.node, body),
     footer
   )
@@ -43,10 +49,57 @@ export function browse(initial) {
 
   function close() {
     if (!pane) return
+    reading?.abort()
     pane.dispose()
     pane = null
     sounds.dispose()
     if (modal.open) modal.close()
+  }
+
+  async function pickFiles() {
+    add.disabled = true
+    try {
+      const files = await editor.host.files.patches()
+      if (!files.length || !modal.open) return
+      reading = new AbortController()
+      target.hidden = true
+      report.hidden = false
+      message.textContent = 'Stop import'
+      mark(report, 'Stop import')
+
+      const result = await addFiles(files, reading.signal)
+      if (modal.open) summarize(result)
+    } catch (error) {
+      offered = null
+      target.hidden = true
+      report.hidden = false
+      message.textContent = 'Import failed'
+      mark(report, error.message)
+    } finally {
+      reading = null
+      add.disabled = false
+    }
+  }
+
+  function summarize({ entries, added, errors }) {
+    if (added) sounds.refresh(documents.sources(null))
+    offered = entries.find((e) => e.device === session.p.device) || entries[0]
+    const summary = [reading.signal.aborted ? 'Stopped' : 'Personal']
+    if (added) summary.push(added + ' added')
+    if (entries.length > added) summary.push(entries.length - added + ' existing')
+    if (errors.length) summary.push(errors.length + ' skipped')
+    message.textContent = summary.join(' · ')
+    const action = offered?.device === session.p.device ? 'Show Personal' : 'Borrow parts'
+    mark(report, [offered ? action : 'Dismiss', message.textContent, ...errors].join('\n'))
+  }
+
+  function showFiles() {
+    if (reading) return reading.abort()
+    report.hidden = true
+    target.hidden = false
+    if (!offered) return
+    if (offered.device !== session.p.device) tabs.parameter.set(Object.keys(modes).indexOf('parts'))
+    sounds.personal(offered.key)
   }
 
   function update() {
@@ -76,14 +129,15 @@ export function browse(initial) {
   function choose(entry, query) {
     if (entry) {
       const hint = suggestedSide(entry, query)
-      if (entry === choice?.entry && (hint == null || hint === choice.side)) {
+      const same = entry.key === choice?.entry.key
+      if (same && (hint == null || hint === choice.side)) {
         if (choice.query !== query) {
           choice.query = query
           pane.suggest?.(query)
         }
         return
       }
-      const file = entry === choice?.entry ? choice.file : entry.open()
+      const file = same ? choice.file : entry.open()
       const side = hint ?? (file.second ? 1 : 0)
       choice = { entry, file, side, query, patch: side ? file.other : file.patch }
     } else choice = null
@@ -92,6 +146,8 @@ export function browse(initial) {
 
   function mount(mode) {
     pane?.dispose()
+    report.hidden = !reading
+    target.hidden = !!reading
     const patch = session.p
     target.textContent = mode === 'parts' && session.kit ? session.padData.name : patch.name
     if (mode === 'try') {

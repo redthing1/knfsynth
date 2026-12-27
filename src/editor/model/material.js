@@ -101,6 +101,14 @@ function checked(file) {
   return file
 }
 
+function sides(data) {
+  if (!data.sides) return { patch: data }
+  const [patch, other] = data.sides
+  return { patch, other, second: !!data.active, view: data.view }
+}
+
+// indexing validates both sides without adding their takes to the editor.
+const inspect = (file) => sides(checked(file))
 const pack = (data) => checked(attach(copy(data)))
 
 function pair(a, b, active = 0, view) {
@@ -166,8 +174,7 @@ function open(file) {
   const patches = data.sides || [data]
   for (const p of patches) fillDefaults(p)
   restore(patches, recordings, decoded)
-  if (!data.sides) return { patch: data }
-  return { patch: patches[0], other: patches[1], second: !!data.active, view: data.view }
+  return sides(data)
 }
 
 export function validate(p, other) {
@@ -184,6 +191,7 @@ export const media = {
   fromBuffer,
   active,
   recordings,
+  inspect,
   pack,
   snapshot,
   comparison,

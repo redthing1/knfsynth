@@ -26,7 +26,7 @@ function filterMenu(label, values, current, choose) {
   return field
 }
 
-export function picker(library, preferences, select, enter, inspect) {
+export function picker(library, preferences, select, enter, inspect, add) {
   const query = mark(el('input', ''), 'Find sound')
   query.placeholder = 'Find sound'
   query.spellcheck = false
@@ -35,6 +35,7 @@ export function picker(library, preferences, select, enter, inspect) {
   const filters = { query: '', bank: '', category: '', starred: false }
   let entries = library
   let device = null
+  let only
   const controls = row('sound-filter')
   const instruments = segments(
     'Source instrument',
@@ -42,7 +43,7 @@ export function picker(library, preferences, select, enter, inspect) {
     'Both',
     (name, i) => {
       device = i ? name : null
-      scope(device)
+      scope()
     }
   )
 
@@ -56,15 +57,37 @@ export function picker(library, preferences, select, enter, inspect) {
     })
   }
 
-  function scope(only) {
-    entries = only ? library.filter((e) => e.device === only) : library
+  function scope(preserve = false) {
+    const kind = only || device
+    entries = kind ? library.filter((e) => e.device === kind) : library
     controls.replaceChildren(menu('All banks', 'bank'), menu('Category', 'category'))
-    filter()
+    filter(preserve)
   }
 
-  function show(only) {
+  function show(kind) {
+    only = kind
     instruments.hidden = !!only
-    scope(only || device)
+    scope()
+  }
+
+  function refresh(next) {
+    library = next
+    active = library.find((entry) => entry.key === active?.key)
+    scope(true)
+  }
+
+  function personal(key) {
+    query.value = filters.query = filters.category = ''
+    filters.bank = 'Personal'
+    filters.starred = false
+    pressed(stars, false)
+    if (!only) {
+      device = null
+      instruments.parameter.set(0, true)
+    }
+    active = library.find((entry) => entry.key === key)
+    scope()
+    focus()
   }
 
   const stars = pressed(
@@ -123,20 +146,26 @@ export function picker(library, preferences, select, enter, inspect) {
     const entry = matches[index]
     const label = entry.detail ?? entry.category
     const name = item(entry.title, label, () => choose(index, true))
-    if (entry.detail) mark(name, entry.title + ' · ' + entry.detail + ' · ' + entry.category)
+    if (entry.detail)
+      mark(name, [entry.title, label, entry.category, entry.filename].filter(Boolean).join(' · '))
+    if (entry.filename) name.classList.add('personal-file')
     name.dataset.sound = entry.key
     name.tabIndex = entry === active ? 0 : -1
     name.addEventListener('dblclick', enter)
     return row('result', starButton(entry), pressed(name, entry === active))
   }
 
-  function filter() {
+  function filter(preserve = false) {
     matches = matching(entries, filters, preferences)
     list.reset(matches.length)
-    choose(Math.max(0, matches.indexOf(active)), false)
+    const index = Math.max(0, matches.indexOf(active))
+    // adding files must not audition the first search result or disturb a borrow selection.
+    if (preserve) list.reveal(index)
+    else choose(index, false)
   }
 
   function focus() {
+    if (!active && matches.length) return choose(0, true)
     const current = list.reveal(matches.indexOf(active))?.querySelector('[data-sound]')
     if (current) current.focus()
     else query.focus()
@@ -164,17 +193,27 @@ export function picker(library, preferences, select, enter, inspect) {
   query.onkeydown = (e) => {
     if (e.isComposing || e.ctrlKey || e.metaKey) return
     if (e.key === 'ArrowDown') focus()
-    else if (e.key === 'Enter') enter()
-    else return
+    else if (e.key === 'Enter') {
+      if (!active && matches.length) choose(0)
+      enter()
+    } else return
     e.preventDefault()
   }
 
   return {
-    node: div('library-sounds', row('sound-find', query, stars), instruments, controls, results),
+    node: div(
+      'library-sounds',
+      row('sound-find', query, stars, add),
+      instruments,
+      controls,
+      results
+    ),
     results,
     focus,
     dispose: list.dispose,
     show,
+    refresh,
+    personal,
     search: () => query.focus()
   }
 }

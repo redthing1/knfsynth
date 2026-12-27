@@ -22,6 +22,10 @@
   padding: 0 7px;
   height: 30px;
 }
+.knf .sound-browser .library-report {
+  min-width: 0;
+  flex: 0 1 auto;
+}
 .knf .sound-browser input {
   width: 100%;
   min-width: 0;
@@ -294,7 +298,7 @@
 
 @media (max-width: 630px) {
   .knf .sound-browser .library-target,
-  .sound-browser .result .library-detail {
+  .sound-browser .result .kf-btn:not(.personal-file) .library-detail {
     display: none;
   }
   .library-body {

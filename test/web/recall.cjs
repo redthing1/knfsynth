@@ -358,3 +358,52 @@ test('the browser can choose a side before sending the sound to the host', () =>
   a.equal(current.length, 1)
   a.ok(current[0].open().second)
 })
+
+test('index both instruments in fixed Voice, borrow a take and reopen the untouched pair', async (t) => {
+  const { documents } = require('./setup.cjs')
+  const { addFiles } = require('../../src/editor/model/library.js')
+  const { copyParts } = require('../../src/editor/model/transfer.js')
+  const ui = workspace()
+  ui.host.device = 'Voice'
+  ui.documents.load('init')
+  const original = ui.session
+  const { patch, other } = library.get('ripple').open()
+  const pair = comparison(new Session(patch, () => {}, other, true), { layout: 'Desk' })
+  const drum = media.pack(library.get('hold').open().patch)
+  drum.recordings[0].name = 'Personal shell'
+  const count = media.rows.size
+  const reads = t.mock.method(documents, 'open')
+  await addFiles([
+    { name: 'Pair.knf.json', read: () => pair },
+    { name: 'Drum.knf.json', read: () => drum }
+  ])
+
+  const personal = (e) => e.bank === 'Personal'
+  const kit = ui.documents.sources(null).find((e) => personal(e) && e.device === 'Drum')
+  const [voice] = ui.documents.sources().filter(personal)
+  a.equal(voice.title, other.name)
+  a.throws(() => ui.documents.openFile(drum), /Open in KNF Drum/)
+  a.throws(() => ui.documents.activate(kit), /Open in KNF Drum/)
+  a.equal(reads.mock.callCount(), 0)
+  a.equal(media.rows.size, count)
+  a.equal(ui.session, original)
+  a.equal(ui.programs.length, 1)
+
+  const source = kit.open().patch
+  original.pasteParts(copyParts(source, [source.parts[0]], 'B'))
+  const file = media.pack(original.p)
+  a.equal(file.recordings[0].name, 'Personal shell')
+  a.notEqual(file.recordings[0].id, drum.recordings[0].id)
+  a.deepEqual(open(file).patch, original.p)
+  original.undo()
+  a.deepEqual(original.p, original.initial[0])
+
+  ui.documents.activate(voice)
+  a.equal(ui.layout, 'Desk')
+  a.deepEqual(ui.session.p, other)
+  ui.session.edit('Rename', (p) => (p.name = 'My variation'))
+  ui.documents.activate(ui.documents.sources().find(personal), 0)
+  a.deepEqual(ui.session.p, patch)
+  a.deepEqual(ui.session.other, other)
+  a.ok(ui.documents.sources().some((e) => e.title === 'My variation'))
+})

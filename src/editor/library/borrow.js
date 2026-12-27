@@ -131,6 +131,7 @@ export function borrow(wholePad, close) {
         b.name,
         '',
         () => {
+          if (choices.length === 1) return
           if (selected.has(b)) selected.delete(b)
           else selected.add(b)
           summary()

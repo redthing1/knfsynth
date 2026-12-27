@@ -46,8 +46,7 @@ export async function openFile() {
   try {
     const file = await editor.host.files.open()
     if (!file) return
-    const data = media.open(file)
-    editor.documents.create(data, 'file')
+    const data = editor.documents.openFile(file)
     say(editor.session.p.name + (data.other ? ' · A + B opened' : ' opened'))
   } catch (error) {
     say('Could not open · ' + error.message)

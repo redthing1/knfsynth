@@ -53,8 +53,10 @@ export function collection(slots, current, device) {
   for (const copies of titles.values()) {
     if (copies.length < 2) continue
     const seen = new Map()
+    const files = new Set(copies.map((e) => e.filename).filter(Boolean))
     for (const entry of copies) {
-      const label = entry.slot && !entry.favorite ? entry.category : entry.bank
+      const filename = files.size > 1 && entry.filename?.replace(/(?:\.knf)?\.json$|\.knf$/i, '')
+      const label = filename || (entry.bank === 'Session' ? entry.category : entry.bank)
       const count = (seen.get(label) || 0) + 1
       seen.set(label, count)
       entry.detail = count === 1 ? label : label + ' ' + count
@@ -102,7 +104,8 @@ export function matching(
       entry.device,
       entry.category,
       entry.bank,
-      entry.key,
+      entry.favorite,
+      entry.filename,
       ...entry.keywords
     ]
       .join(' ')
