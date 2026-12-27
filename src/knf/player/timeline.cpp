@@ -18,12 +18,13 @@ double beat_span::elapsed(unsigned frames) const noexcept {
 }
 
 bool beat_span::due(double remaining) const noexcept {
-  return remaining <= 0 || remaining < .5 * step;
+  return remaining <= 0 || remaining < .5 * step - tolerance();
 }
 
 unsigned beat_span::before(double remaining, unsigned frames) const noexcept {
   const auto reached = [&](unsigned n) {
-    return remaining < elapsed(n) + .5 * (step + n * change);
+    const beat_span at{.step = step + n * change};
+    return at.due(remaining - elapsed(n));
   };
   if (!reached(frames)) {
     return frames;

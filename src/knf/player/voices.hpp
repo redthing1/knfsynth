@@ -97,7 +97,7 @@ public:
   voice* press(
       const strike&, const control_values&, frame now, double rate, bool audible = true
   ) noexcept;
-  void release_rule(node_id, frame now) noexcept;
+  void release_rule(node_id, frame now, std::optional<node_id> pad = {}) noexcept;
   bool release(node_id, frame now, bool automatic = false) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
   void release_lead(frame now) noexcept;

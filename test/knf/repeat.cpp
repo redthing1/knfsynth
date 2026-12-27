@@ -78,6 +78,13 @@ void downbeat() {
   cycle = {};
   CHECK(cycle.tick(spec, {12.3, straight.step, 0}).hit);
   CHECK(cycle.position().step == 1);
+
+  // a beat exactly half a sample ago belongs to this sample.
+  cycle = {};
+  CHECK(cycle.tick(spec, {.3 + .5 * straight.step, straight.step, 0}).hit);
+  CHECK(cycle.position().step == 1);
+  cycle = {};
+  CHECK(!cycle.tick(spec, {.3 + .5001 * straight.step, straight.step, 0}).hit);
 }
 
 void join_the_grid() {
@@ -104,6 +111,11 @@ void join_the_grid() {
     CHECK(cycle.tick(spec, straight).hit);
     CHECK(cycle.position().step == 2);
   }
+  // halfway from .8 to 1 beat, join selects the next edge.
+  repeat_cycle halfway;
+  CHECK(halfway.tick(spec, {.9, straight.step, 0}).hit);
+  CHECK(halfway.position().step == 0);
+
   spec.base[param::swing] = -20;
   grid[3].action = articulation::rest;
   spec.drawing = make_drawing(grid);
@@ -195,6 +207,30 @@ pattern performance() {
   return seq;
 }
 
+void fractional_edges() {
+  // at 44.1 kHz a sixteenth lasts 5512.5 samples. both the gate and the
+  // next hit can fall exactly halfway between samples.
+  auto sound = split();
+  repeat_grid grid{};
+  for (auto& step : grid) {
+    step.gate = 20;
+  }
+  sound.modulators.front().drawing = make_drawing(grid);
+
+  for (unsigned width : {1u, 64u, 127u}) {
+    trace heard;
+    instrument player(44100, &heard);
+    player.install(program::prepare(sound, performance()));
+    player.note_on({1, 60});
+    audio(player, 44100, width);
+    CHECK(heard.starts.size() == 8 && heard.ends.size() == 8);
+    for (unsigned i = 0; i < 8; ++i) {
+      CHECK(heard.starts[i].sample == std::llround(i * 5512.5));
+      CHECK(heard.ends[i].sample == std::llround(i * 5512.5 + 1102.5));
+    }
+  }
+}
+
 void mixed_input() {
   trace events;
   instrument player(rate, &events);
@@ -284,28 +320,84 @@ void printed_notes() {
   auto patch = split();
   auto& rule = patch.modulators.front();
   repeat_grid rows{};
-  rows[1].pitch = 7;
+  rows[0].accent = 90;
+  rows[1] = {.gate = 50, .accent = 70, .action = articulation::tie};
+  rows[2] = {.accent = 80, .action = articulation::rest};
+  rows[3] = {.pitch = 7, .gate = 55, .accent = 110};
+  rows[4] = {.pitch = -12, .accent = 60};
+  rows[5].action = articulation::rest;
+  rows[6].pitch = 2;
+  rows[7] = {.gate = 40, .action = articulation::tie};
+  rule.base[param::length] = 8;
+  rule.base[param::accent_length] = 5;
+  rule.base[param::clock] = double(repeat_start::beat);
   rule.drawing = make_drawing(rows);
 
-  instrument live(rate);
-  live.install(program::prepare(patch, performance()));
-  live.note_on({1, 55, 90});
-  const auto expected = audio(live, 24000, 113);
+  auto& pressure = patch.routes.emplace_back();
+  pressure.settings.id = 8;
+  pressure.from = ids::pressure;
+  pressure.to = 6;
+  pressure.port = fixture::parameter(module_kind::osc, "level");
+  pressure.settings.base[param::amount] = -40;
 
-  trace heard;
-  instrument printed(rate, &heard);
+  trace take, heard;
+  instrument live(rate, &take), printed(rate, &heard);
+  live.install(program::prepare(patch, performance()));
   rule.base[param::channel] = 2;
   printed.install(program::prepare(patch, performance()));
-  printed.note_on({.id = 1, .key = 55, .velocity = 90, .channel = 1});
-  for (unsigned step = 0; step < 4; ++step) {
-    printed.note_on({.id = step + 2, .key = step == 1 ? 62 : 55, .velocity = 90, .channel = 2});
-    auto hit = audio(printed, 4200);
-    printed.note_off(step + 2);
-    auto tail = audio(printed, 1800);
-    const auto at = expected.begin() + 6000 * step;
-    CHECK(std::equal(hit.begin(), hit.end(), at));
-    CHECK(std::equal(tail.begin(), tail.end(), at + 4200));
+
+  // replay the recorded gates on channel 2. channel 1 still plays the
+  // direct part and drives the independent five-step accent cycle.
+  unsigned start = 0, end = 0;
+  const auto until = [&](frame target) {
+    const auto first = live.inspect().now;
+    const auto expected = audio(live, unsigned(target - first), 113);
+    const auto compare = [&](frame at) {
+      const auto from = printed.inspect().now;
+      CHECK(from <= at && at <= target);
+      const auto actual = audio(printed, unsigned(at - from));
+      CHECK(std::equal(actual.begin(), actual.end(), expected.begin() + (from - first)));
+    };
+    while (start < take.starts.size() || end < take.ends.size()) {
+      if (start == take.starts.size() ||
+          (end < take.ends.size() && take.ends[end].sample <= take.starts[start].sample)) {
+        compare(take.ends[end].sample);
+        printed.note_off(100 + take.ends[end++].id);
+      } else {
+        compare(take.starts[start].sample);
+        auto key = take.hits[start].key.trigger;
+        key.id = 100 + take.starts[start++].id;
+        key.channel = 2;
+        printed.note_on(key);
+      }
+    }
+    compare(target);
+  };
+
+  for (auto* player : {&live, &printed}) {
+    player->sync({0., 120, 0, true});
+    player->note_on({.id = 1, .key = 55, .velocity = 90, .channel = 1});
+    player->note_on({.id = 2, .key = 62, .velocity = 100, .channel = 1});
   }
+  until(3301);
+  for (auto* player : {&live, &printed}) {
+    player->pitch_bend(.5);
+    player->aftertouch(.7);
+  }
+  until(7001);
+  live.note_off(1);
+  printed.note_off(1);
+  const auto sync = [&](frame at, transport change) {
+    until(at);
+    live.sync(change);
+    printed.sync(change);
+  };
+  sync(24000, {1., 60, 0, true});
+  sync(30000, {4., 120, 0, true});
+  sync(45000, {4.625, 120, 0, false});
+  until(90600);
+  CHECK(take.starts.size() == 9 && take.ends.size() == 9);
+  CHECK(take.ends[0].sample == 7001 && take.ends[1].sample == 9000);
   CHECK(heard.hits.empty());
 
   // the returned gate belongs to the player, even across a clock edge.
@@ -314,7 +406,7 @@ void printed_notes() {
   const auto status = printed.inspect();
   CHECK(status.current && status.current->playing.trigger.id == 9);
   CHECK(status.current->playing.gate == indefinite);
-  printed.note_off(1);
+  printed.note_off(2);
   CHECK(printed.inspect().current->playing.gate == indefinite);
   printed.note_off(9);
   CHECK(printed.inspect().current->playing.gate == printed.inspect().now);
@@ -381,6 +473,66 @@ void live_assignment() {
   CHECK(!player.inspect().count);
 }
 
+void reassign_during_tie() {
+  auto sound = split();
+  repeat_grid grid{};
+  grid[1].action = articulation::tie;
+  grid[1].gate = 50;
+  sound.modulators.front().drawing = make_drawing(grid);
+  for (unsigned i = 0; i < 2; ++i) {
+    auto& pad = sound.pads.emplace_back();
+    pad.settings.id = 9 + i;
+    pad.key = 36 + i;
+    sound.parts[i].pad = pad.settings.id;
+    sound.parts[i].rule = 7;
+  }
+
+  trace heard;
+  instrument player(rate, &heard);
+  player.install(program::prepare(sound, performance()));
+  player.note_on({1, 36});
+  player.note_on({2, 37});
+  audio(player, 3201);
+  CHECK(heard.starts.size() == 2 && heard.ends.empty());
+
+  // detaching the second pad must leave the first pad's tie intact.
+  sound.parts.back().rule = 0;
+  auto before = player.install(program::prepare(sound, performance()), false);
+  CHECK(heard.ends.size() == 1 && heard.ends[0].id == heard.starts[1].id);
+  CHECK(heard.ends[0].sample == 3201);
+  audio(player, 7000);
+  CHECK(heard.ends.size() == 2 && heard.ends[1].id == heard.starts[0].id);
+  CHECK(heard.ends[1].sample == 9000);
+
+  // returning to an audition after key-up must not resume a stale step.
+  player.note_off();
+  player.install(std::move(before), false);
+  player.note_on({3, 36});
+  audio(player, 100);
+  CHECK(heard.starts.size() == 3 && heard.starts.back().sample == 10201);
+}
+
+void remove_repeat_target() {
+  for (bool replace : {false, true}) {
+    trace heard;
+    instrument player(rate, &heard);
+    auto sound = split();
+    player.install(program::prepare(sound, performance()));
+    player.note_on({1, 55});
+    audio(player, 3201);
+
+    sound.parts.back().rule = 0;
+    if (replace) {
+      sound.modulators.front() = module_spec(module_kind::lfo, 7);
+    }
+    player.install(program::prepare(sound, performance()), false);
+    CHECK(heard.ends.size() == 1 && heard.ends.front().sample == 3201);
+    audio(player, 24000);
+    player.note_off();
+    CHECK(heard.ends.size() == 1 && heard.starts.size() == 1);
+  }
+}
+
 void assignments() {
   auto sound = fixture::simple_patch();
   auto& mod = sound.modulators.emplace_back(figure());
@@ -403,10 +555,13 @@ void check_repeat() {
   downbeat();
   join_the_grid();
   held_order();
+  fractional_edges();
   mixed_input();
   sustained_body();
   recorded_gates();
   printed_notes();
   live_clock();
   live_assignment();
+  reassign_during_tie();
+  remove_repeat_target();
 }

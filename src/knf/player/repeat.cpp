@@ -48,8 +48,8 @@ void repeat_cycle::start(const control_values& m, beat_span time, repeat_start m
   index = frame(std::floor(phase)) - 1;
   for (unsigned n = 0; n < 4; ++n, ++index) {
     remaining = (index + swing(m, index) - phase) * span;
-    const bool nearest = remaining > -.5 * width(m, index);
-    const bool ahead = remaining >= -.5 * time.step;
+    const bool nearest = remaining > -.5 * width(m, index) + time.tolerance();
+    const bool ahead = remaining >= -.5 * time.step - time.tolerance();
     if (mode == repeat_start::join ? nearest : ahead) {
       break;
     }
@@ -73,9 +73,9 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept
   }
 
   beat_action change;
-  if (gate && time.due(*gate)) {
+  if (gate_lead && time.due(remaining - *gate_lead)) {
     change.release = true;
-    gate.reset();
+    gate_lead.reset();
   }
   if (!join && !time.due(remaining)) {
     return change;
@@ -99,9 +99,9 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept
   }
 
   const bool tied = grid[(i + 1) % length].action == articulation::tie;
-  gate.reset();
+  gate_lead.reset();
   if (step.action != articulation::rest && !tied) {
-    gate = remaining + duration * step.gate * .01;
+    gate_lead = duration * (100 - step.gate) * .01;
   }
   remaining += duration;
   ++index;
@@ -112,7 +112,7 @@ unsigned repeat_cycle::available(beat_span time, unsigned frames) const noexcept
   if (!started) {
     return frames;
   }
-  const double next = gate ? std::min(*gate, remaining) : remaining;
+  const double next = remaining - gate_lead.value_or(0.);
   return std::max(1u, time.before(next, frames));
 }
 
@@ -120,10 +120,13 @@ void repeat_cycle::advance(double beats) noexcept {
   if (!started) {
     return;
   }
-  remaining -= beats;
-  if (gate) {
-    *gate -= beats;
-  }
+
+  // carry rounding error across small callbacks. the gate and the next
+  // step share this one countdown, even through tempo changes.
+  const double delta = beats + correction;
+  const double next = remaining - delta;
+  correction = delta - (remaining - next);
+  remaining = next;
 }
 
 repeat_rule::repeat_rule(const module_spec& m, std::span<const part> parts) : settings(m) {

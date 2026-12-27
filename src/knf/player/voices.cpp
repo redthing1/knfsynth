@@ -104,10 +104,10 @@ void voices::remember(const key_state& key, frame now) noexcept {
   held[keys++] = key;
 }
 
-void voices::release_rule(node_id rule, frame now) noexcept {
+void voices::release_rule(node_id rule, frame now, std::optional<node_id> pad) noexcept {
   for (unsigned i = 0; i < count; ++i) {
     auto& key = (*this)[i].playing;
-    if (key.rule == rule) {
+    if (key.rule == rule && (!pad || key.trigger.pad == *pad)) {
       key.gate = std::min(key.gate, now);
     }
   }

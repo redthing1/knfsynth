@@ -18,8 +18,8 @@ struct beat_action {
 class repeat_cycle {
   bool started{};
   frame index{};
-  double remaining{};
-  std::optional<double> gate;
+  double remaining{}, correction{};
+  std::optional<double> gate_lead;
   repeat_position visible;
 
   void start(const control_values&, beat_span, repeat_start) noexcept;
@@ -41,7 +41,6 @@ public:
 
 class repeat_rule {
   std::vector<node_id> pads;
-  bool accepts(node_id pad) const noexcept;
 
 public:
   const module_spec& settings;
@@ -49,6 +48,11 @@ public:
 
   repeat_rule(const module_spec&, std::span<const part>);
 
+  std::span<const node_id> targets() const noexcept {
+    return pads;
+  }
+
+  bool accepts(node_id pad) const noexcept;
   bool follows(std::span<const key_state>) const noexcept;
 
   bool reserves(const note&) const noexcept;

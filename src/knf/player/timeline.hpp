@@ -48,6 +48,11 @@ struct beat_span {
   double step{};
   double change{};
 
+  // allow a millionth of a sample for roundoff in accumulated beat distances.
+  double tolerance() const noexcept {
+    return step * 1e-6;
+  }
+
   double elapsed(unsigned frames) const noexcept;
   bool due(double remaining) const noexcept;
   unsigned before(double remaining, unsigned frames) const noexcept;

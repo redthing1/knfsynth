@@ -14,12 +14,12 @@ void gates::start(const key_state& key, frame now, int position) noexcept {
   if (!++serial) {
     ++serial;
   }
-  open[count++] = {key.rule, key.trigger.id, key.gate, key.automatic, serial};
+  open[count++] = {key.rule, key.trigger.id, key.trigger.pad, key.gate, key.automatic, serial};
   sink->generated(key, {now, elapsed, serial}, position);
 }
 
-void gates::release(node_id rule, frame now) noexcept {
-  close(now, [rule](const auto& note) { return note.rule == rule; });
+void gates::release(node_id rule, frame now, std::optional<node_id> pad) noexcept {
+  close(now, [=](const auto& note) { return note.rule == rule && (!pad || note.pad == *pad); });
 }
 
 void gates::expire(std::span<const key_state> keys, frame now) noexcept {

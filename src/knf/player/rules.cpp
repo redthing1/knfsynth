@@ -71,9 +71,9 @@ void instrument::replay(const key_state& key, int position) noexcept {
   }
 }
 
-void instrument::release_rule(node_id rule) noexcept {
-  notes.release_rule(rule, now);
-  played.release(rule, now);
+void instrument::release_rule(node_id rule, std::optional<node_id> pad) noexcept {
+  notes.release_rule(rule, now, pad);
+  played.release(rule, now, pad);
 }
 
 void instrument::expire_inputs() noexcept {

@@ -1,5 +1,6 @@
 #include "knf/player/instrument.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace knf::player {
@@ -68,6 +69,49 @@ struct controller_order {
 
 } // namespace
 
+void instrument::transfer_rules(program& next) noexcept {
+  if (next.repeats.size() != loaded->repeats.size()) {
+    control_end = now;
+  }
+  for (auto& old : loaded->repeats) {
+    // the previous program can return from an audition after key-up.
+    // only the live player keeps the position of the held chord.
+    const auto cycle = std::exchange(old.cycle, {});
+    const auto id = old.settings.id;
+    const auto found =
+        std::ranges::find(next.repeats, id, [](const auto& rule) { return rule.settings.id; });
+    if (found == next.repeats.end()) {
+      release_rule(id);
+      control_end = now;
+      continue;
+    }
+
+    auto& rule = *found;
+    const auto& before = old.settings.base;
+    const auto& after = rule.settings.base;
+    const bool same_clock = before.clock() == after.clock();
+    const bool same_input = before.channel() == after.channel() &&
+                            old.uses_midi() == rule.uses_midi() && before.on() == after.on();
+    if (!same_input || (!same_clock && old.plays_notes())) {
+      release_rule(id);
+      control_end = now;
+    } else {
+      for (auto pad : old.targets()) {
+        if (!rule.accepts(pad)) {
+          release_rule(id, pad);
+          control_end = now;
+        }
+      }
+    }
+
+    if (same_clock && rule.follows(notes.inputs())) {
+      rule.cycle = cycle;
+    } else {
+      control_end = now;
+    }
+  }
+}
+
 void instrument::transfer(program& next, std::span<const phase_copy> phases) noexcept {
   auto previous = [this](node_id id, node_id pad = 0) -> program::entry* {
     const auto it = loaded->index.find(id);
@@ -77,31 +121,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     return &it->second;
   };
 
-  for (const auto& old : loaded->repeats) {
-    if (!next.find(old.settings.id)) {
-      release_rule(old.settings.id);
-    }
-  }
-  for (auto& rule : next.repeats) {
-    const auto& spec = rule.settings;
-    const auto found =
-        std::find_if(loaded->repeats.begin(), loaded->repeats.end(), [&](const auto& old) {
-          return old.settings.id == spec.id;
-        });
-    if (found != loaded->repeats.end() &&
-        (spec.base.channel() != found->settings.base.channel() ||
-         rule.uses_midi() != found->uses_midi() ||
-         spec.base.on() != found->settings.base.on())) {
-      release_rule(spec.id);
-      control_end = now;
-    }
-    if (found != loaded->repeats.end() && spec.base.clock() == found->settings.base.clock() &&
-        rule.follows(notes.inputs())) {
-      rule.cycle = found->cycle;
-    } else {
-      control_end = now;
-    }
-  }
+  transfer_rules(next);
 
   control_values current;
   const auto chord = shared();
