@@ -12,24 +12,24 @@ double at_strike(const voice& v, const module_spec& mod) noexcept {
       }
     }
   }
-  return signal::lfo(mod.base, v.phase * mod.base.rate);
+  return signal::lfo(mod.base, v.phase * mod.base.rate());
 }
 
 double global_cycle(const control_values& m, render_time time) noexcept {
-  switch (int(m.clock)) {
+  switch (int(m.clock())) {
   case 3:
     return time.beat / tempo::period_beats(m);
   case 4:
-    return time.song_seconds * m.rate;
+    return time.song_seconds * m.rate();
   default:
-    return time.midpoint() * m.rate / time.rate;
+    return time.midpoint() * m.rate() / time.rate;
   }
 }
 
 double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
   if (!note.captured[slot]) {
     note.captured[slot] = true;
-    note.cycles[slot] = note.phase * mod.base.rate;
+    note.cycles[slot] = note.phase * mod.base.rate();
     note.locks[slot] = at_strike(note, mod);
   }
   return note.locks[slot];
@@ -45,18 +45,18 @@ void motion::sample(const program& patch, render_time time, double aftertouch) n
     auto& src = sampled[count++];
     src = {};
     const auto& m = mod.base;
-    if (mod.kind == module_kind::repeat) {
+    if (mod.kind() == module_kind::repeat) {
       src.value = rules.front().cycle.position().value;
       rules = rules.subspan(1);
-    } else if (mod.kind == module_kind::macro) {
-      src.value = m.value * .01;
-    } else if (m.on && mod.kind == module_kind::map) {
-      src.per_note = m.input != 2;
+    } else if (mod.kind() == module_kind::macro) {
+      src.value = m.value() * .01;
+    } else if (m.on() && mod.kind() == module_kind::map) {
+      src.per_note = m.input() != 2;
       if (!src.per_note) {
         src.value = signal::map_value(m, 127 * pressure);
       }
-    } else if (m.on) {
-      src.per_note = mod.kind == module_kind::env || m.clock == 1 || m.clock == 2;
+    } else if (m.on()) {
+      src.per_note = mod.kind() == module_kind::env || m.clock() == 1 || m.clock() == 2;
       if (!src.per_note) {
         src.phase = global_cycle(m, time);
         src.value = signal::lfo(m, src.phase);
@@ -87,15 +87,15 @@ void motion::apply(
 
     const auto& mod = patch.settings().modulators[i];
     const auto& m = mod.base;
-    if (mod.kind == module_kind::map) {
-      const double x = m.input == 0 ? pitch : v.playing.trigger.velocity;
+    if (mod.kind() == module_kind::map) {
+      const double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
       value = signal::map_value(m, x);
-    } else if (mod.kind == module_kind::env) {
+    } else if (mod.kind() == module_kind::env) {
       value = signal::envelope(m, gate * 1000)(age * 1000);
-    } else if (m.clock == 2) {
+    } else if (m.clock() == 2) {
       value = capture(v, i, mod);
     } else {
-      v.cycles[i] = age * m.rate;
+      v.cycles[i] = age * m.rate();
       value = signal::lfo(m, v.cycles[i]);
     }
   }

@@ -21,22 +21,22 @@ unsigned slot(node_id id, std::span<const module_spec> mods) noexcept {
 }
 
 double sample(const module_spec* source, double value, const envelope_time* part) noexcept {
-  if (!part || !source || source->kind != module_kind::env || !source->base.clock) {
+  if (!part || !source || source->kind() != module_kind::env || !source->base.clock()) {
     return value;
   }
   const auto& env = source->base;
-  return env.on ? signal::envelope(env, part->gate)(part->age) : 0;
+  return env.on() ? signal::envelope(env, part->gate)(part->age) : 0;
 }
 
 part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
-  const double start = amp.gate ? key.gate : 0;
-  const double gate = signal::gate_length(amp.length, amp.gate, key.gate, amp.wait);
-  return {amp, gate, {key.age - start - amp.wait, std::max(0., gate - amp.wait)}};
+  const double start = amp.gate() ? key.gate : 0;
+  const double gate = signal::gate_length(amp.length(), amp.gate(), key.gate, amp.wait());
+  return {amp, gate, {key.age - start - amp.wait(), std::max(0., gate - amp.wait())}};
 }
 } // namespace
 
 bool target::connect(const route& link, std::span<const module_spec> mods) {
-  const auto parameters = ports(module->kind);
+  const auto parameters = ports(module->kind());
   if (link.to != module->id || link.port >= parameters.size()) {
     return false;
   }
@@ -46,7 +46,7 @@ bool target::connect(const route& link, std::span<const module_spec> mods) {
     return false;
   }
   for (auto scope : {stroke::shared, stroke::main, stroke::alternate}) {
-    if (std::abs(link.settings.values(scope).amount) > port.span) {
+    if (std::abs(link.settings.values(scope).amount()) > port.span) {
       return false;
     }
   }
@@ -66,7 +66,8 @@ bool target::connect(const route& link, std::span<const module_spec> mods) {
   }
 
   const auto* source = from < input_count ? nullptr : &mods[from - input_count];
-  const bool bipolar = link.from == ids::random || (source && source->kind == module_kind::lfo);
+  const bool bipolar =
+      link.from == ids::random || (source && source->kind() == module_kind::lfo);
   const auto* via_source =
       via < input_count || via == absent ? nullptr : &mods[via - input_count];
   group->incoming.push_back({&link.settings, source, via_source, from, via, bipolar});
@@ -75,20 +76,21 @@ bool target::connect(const route& link, std::span<const module_spec> mods) {
 
 double target::connection::amount(stroke scope, input in) const noexcept {
   const auto& settings = route->values(scope);
-  if (!settings.on || (source && source->kind != module_kind::macro && !source->base.on)) {
+  if (!settings.on() ||
+      (source && source->kind() != module_kind::macro && !source->base.on())) {
     return 0;
   }
 
   auto depth = [&](const modulation_frame& frame) {
     const double value = sample(source, frame.values[from], in.part);
     const double scale = via == absent ? 1 : sample(via_source, frame.values[via], in.part);
-    return settings.amount * signal::response(settings, value, scale, bipolar);
+    return settings.amount() * signal::response(settings, value, scale, bipolar);
   };
 
-  if (!in.chord || !settings.follow) {
+  if (!in.chord || !settings.follow()) {
     return depth(*in.note);
   }
-  if (settings.follow == 1) {
+  if (settings.follow() == 1) {
     return in.chord->held ? depth(*in.chord->held) : 0;
   }
 
@@ -105,7 +107,7 @@ double target::connection::amount(stroke scope, input in) const noexcept {
 }
 
 bool target::group::timing() const noexcept {
-  return port->field == &control_values::wait || port->field == &control_values::length;
+  return port->field == param::wait || port->field == param::length;
 }
 
 void target::group::apply(control_values& values, stroke scope, input in) const noexcept {
@@ -115,7 +117,7 @@ void target::group::apply(control_values& values, stroke scope, input in) const 
     total += source.amount(scope, in);
   }
   const auto field = port->field;
-  values.*field = signal::modulate(*port, values.*field, total);
+  values[field] = signal::modulate(*port, values[field], total);
 }
 
 part_trigger target::trigger(
@@ -147,14 +149,14 @@ module_view target::evaluate(control_values& adjusted, stroke scope, input in) c
   const auto& base = module->values(scope);
   const auto& drawing = module->shape(scope);
   if (!in.note || groups.empty()) {
-    return {module->kind, base, drawing};
+    return {base, drawing};
   }
 
   adjusted = base;
   for (const auto& group : groups) {
     group.apply(adjusted, scope, in);
   }
-  return {module->kind, adjusted, drawing};
+  return {adjusted, drawing};
 }
 
 } // namespace knf::player

@@ -13,15 +13,15 @@ constexpr beat_span straight{0, 1. / 24000, 0};
 module_spec figure() {
   module_spec rule(module_kind::repeat, 7);
   rule.drawing = repeat_grid{};
-  rule.base.length = 4;
+  rule.base[param::length] = 4;
   return rule;
 }
 
 void independent_cycles() {
   auto spec = figure();
   auto& grid = std::get<repeat_grid>(spec.drawing);
-  spec.base.accent_length = 5;
-  spec.base.swing = 25;
+  spec.base[param::accent_length] = 5;
+  spec.base[param::swing] = 25;
   grid[1].action = articulation::tie;
   grid[1].gate = 50;
   grid[2].action = articulation::rest;
@@ -64,8 +64,8 @@ void halfway() {
 
 void downbeat() {
   auto spec = figure();
-  spec.base.clock = 1;
-  spec.base.swing = 20;
+  spec.base[param::clock] = 1;
+  spec.base[param::swing] = 20;
   repeat_cycle cycle;
   const beat_span lead{-.225, straight.step, 0};
   CHECK(!cycle.tick(spec, lead).hit);
@@ -81,8 +81,8 @@ void downbeat() {
 
 void join_the_grid() {
   auto spec = figure();
-  spec.base.clock = double(repeat_start::join);
-  spec.base.swing = 20;
+  spec.base[param::clock] = double(repeat_start::join);
+  spec.base[param::swing] = 20;
   auto& grid = std::get<repeat_grid>(spec.drawing);
   grid[1].gate = 50;
 
@@ -102,7 +102,7 @@ void join_the_grid() {
     CHECK(cycle.tick(spec, straight).hit);
     CHECK(cycle.position().step == 2);
   }
-  spec.base.swing = -20;
+  spec.base[param::swing] = -20;
   grid[3].action = articulation::rest;
   repeat_cycle cycle;
   CHECK(!cycle.tick(spec, {-.29, straight.step, 0}).hit);
@@ -116,8 +116,8 @@ void join_the_grid() {
 
 void held_order() {
   auto spec = figure();
-  spec.base.order = 1;
-  spec.base.advance = 2;
+  spec.base[param::order] = 1;
+  spec.base[param::advance] = 2;
   auto& grid = std::get<repeat_grid>(spec.drawing);
   grid[0].pitch = -12;
   grid[0].accent = 50;
@@ -130,18 +130,18 @@ void held_order() {
   CHECK(rule.cycle.tick(spec, straight).hit);
   CHECK(rule.select(keys, out) == 1 && out[0].trigger.id == 5);
   CHECK(out[0].trigger.key == 43 && out[0].trigger.velocity == 50);
-  spec.base.velocity = 1;
-  spec.base.order = 2;
+  spec.base[param::velocity] = 1;
+  spec.base[param::order] = 2;
   CHECK(rule.select(keys, out) == 1 && out[0].trigger.id == 2 && out[0].trigger.velocity == 50);
-  spec.base.order = 3;
+  spec.base[param::order] = 3;
   for (unsigned i = 0; i < 2; ++i) {
     rule.cycle.advance(.25);
     CHECK(rule.cycle.tick(spec, straight).hit);
     CHECK(rule.select(keys, out) == 1 && out[0].trigger.id == (i ? 5u : 2u));
   }
-  spec.base.order = 4;
+  spec.base[param::order] = 4;
   CHECK(rule.select(keys, out) == 1 && out[0].trigger.id == 8);
-  spec.base.order = 0;
+  spec.base[param::order] = 0;
   CHECK(rule.select(keys, out) == 3 && out[0].trigger.id == 2);
 }
 
@@ -187,7 +187,7 @@ std::vector<float> audio(instrument& player, unsigned frames, unsigned width = 1
 
 pattern performance() {
   pattern seq;
-  seq.clock.base.bpm = 120;
+  seq.clock.base[param::bpm] = 120;
   return seq;
 }
 
@@ -197,8 +197,8 @@ void mixed_input() {
   auto seq = performance();
   auto& step = seq.grid.notes.emplace_back();
   step.settings.id = 8;
-  step.settings.base.key = 70;
-  step.settings.base.hold = 3;
+  step.settings.base[param::key] = 70;
+  step.settings.base[param::hold] = 3;
   player.install(program::prepare(split(), seq));
   CHECK(player.current());
   player.note_on({12, 48});
@@ -251,8 +251,8 @@ void recorded_gates() {
 
   // even an attack that goes silent in 10 ms owns its full musical gate.
   auto& amp = patch.parts.back().amp.base;
-  amp.length = 10;
-  amp.r = 1;
+  amp[param::length] = 10;
+  amp[param::r] = 1;
   source.install(program::prepare(patch, performance()));
   source.note_on({1, 48, 99});
   source.note_on({2, 50, 101});
@@ -292,7 +292,7 @@ void printed_notes() {
 
   trace heard;
   instrument printed(rate, &heard);
-  rule.base.channel = 2;
+  rule.base[param::channel] = 2;
   printed.install(program::prepare(patch, performance()));
   printed.note_on({.id = 1, .key = 55, .velocity = 90, .channel = 1});
   for (unsigned step = 0; step < 4; ++step) {
@@ -341,7 +341,7 @@ void live_clock() {
 
   player.reset();
   events.hits.clear();
-  sound.modulators[0].base.clock = 1;
+  sound.modulators[0].base[param::clock] = 1;
   player.install(program::prepare(sound, performance()));
   player.sync({4.125, 120, 0, true});
   player.note_on({2, 48});

@@ -54,7 +54,7 @@ public:
   bool reserves(const note&) const noexcept;
 
   bool uses_midi() const noexcept {
-    return settings.base.channel && settings.base.playback;
+    return settings.base.channel() && settings.base.playback();
   }
 
   bool plays_notes() const noexcept {

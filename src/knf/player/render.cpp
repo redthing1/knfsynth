@@ -8,12 +8,12 @@ double tail_ms(const path& path, const voice& note) noexcept {
   double length = 18;
   for (const auto& effect : path.inserts) {
     const auto& spec = effect.controls.spec();
-    if (spec.kind == module_kind::body) {
+    if (spec.kind() == module_kind::body) {
       const auto& model = spec.values(note.scope);
-      if (model.on) {
+      if (model.on()) {
         // decay can be modulated separately for every note. use the tuning that is ringing.
         const auto decay = effect.processor.ringing_decay(note.slot);
-        length = std::max(length, decay > 0 ? decay : model.decay);
+        length = std::max(length, decay > 0 ? decay : model.decay());
       }
     }
   }
@@ -21,11 +21,11 @@ double tail_ms(const path& path, const voice& note) noexcept {
 }
 
 double envelope_end(const control_values& amp, double gate) noexcept {
-  const double decay = amp.wait + amp.a + amp.d;
-  if (!amp.s && decay <= gate) {
+  const double decay = amp.wait() + amp.a() + amp.d();
+  if (!amp.s() && decay <= gate) {
     return decay;
   }
-  return gate + amp.r;
+  return gate + amp.r();
 }
 
 } // namespace
@@ -54,8 +54,8 @@ bool renderer::generate(
       links[node.feeds].add(buffer, model.values, slice);
     }
 
-    if (listen.probe == node.controls.spec().id && model.values.on) {
-      const bool split = model.kind == module_kind::wave || model.kind == module_kind::bank;
+    if (listen.probe == node.controls.spec().id && model.values.on()) {
+      const bool split = model.kind() == module_kind::wave || model.kind() == module_kind::bank;
       const auto& signal = listen.upper && split ? buffer.upper : buffer.audio;
       std::copy_n(signal.begin(), slice.frames, tap.begin());
       capture = true;
@@ -112,7 +112,7 @@ activity renderer::render(
     mixer& mix
 ) noexcept {
   const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
-  const auto origin = amp.gate ? note.playing.gate : note.start;
+  const auto origin = amp.gate() ? note.playing.gate : note.start;
   if (origin == indefinite) {
     return activity::waiting;
   }
@@ -127,8 +127,8 @@ activity renderer::render(
   const auto& part = layer.data.settings.values(note.scope);
   const auto& trigger = note.playing.trigger;
   const double zone = signal::zone(part, pad ? -1 : trigger.key, trigger.velocity);
-  if (!zone || !part.on || !amp.on || (pad && !pad->settings.base.on) ||
-      age + time.frames * 1000. / time.rate <= amp.wait) {
+  if (!zone || !part.on() || !amp.on() || (pad && !pad->settings.base.on()) ||
+      age + time.frames * 1000. / time.rate <= amp.wait()) {
     return activity::waiting;
   }
 
@@ -138,12 +138,12 @@ activity renderer::render(
   bool capture = false;
   if (first_age <= end) {
     const auto skip =
-        unsigned(std::max(0., std::ceil((amp.wait - age) * time.rate * .001 - 1e-7)));
+        unsigned(std::max(0., std::ceil((amp.wait() - age) * time.rate * .001 - 1e-7)));
     if (skip >= time.frames) {
       return activity::waiting;
     }
 
-    const double elapsed = std::max(0., age + skip * 1000. / time.rate - amp.wait);
+    const double elapsed = std::max(0., age + skip * 1000. / time.rate - amp.wait());
     const dsp::render_slice source_time{
         time.rate,
         signal::hz(pitch),
@@ -166,13 +166,13 @@ activity renderer::render(
   }
 
   const double level =
-      signal::gain(amp.level + (pad ? pad->settings.base.level : 0)) * velocity * zone;
-  const double pan = std::clamp(amp.pan + (pad ? pad->settings.base.pan : 0), -100., 100.);
+      signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
+  const double pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
   const bool send_only = listen.probe == layer.data.amp.id;
   mix.sum(layer.data, pan, time.frames, [&](unsigned i) {
     const double gain = level * note.fade.level(time.now + i);
     const double sample = dry[i] * gain;
-    const double wet = sample * (amp.send * .01) + send[i] * gain;
+    const double wet = sample * (amp.send() * .01) + send[i] * gain;
     const double probe = send_only ? wet : capture ? tap[i] * gain : 0;
     return contribution{sample, wet, probe};
   });

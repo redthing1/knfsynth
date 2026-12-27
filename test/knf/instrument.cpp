@@ -33,13 +33,13 @@ void fragmented_performance() {
   data.parts[0].sources[0].module = module_spec(module_kind::pulse, 3);
   data.parts[0].inserts.emplace_back(module_kind::filter, 4);
   data.modulators.emplace_back(module_kind::lfo, 5);
-  data.modulators.back().base.rate = 6;
+  data.modulators.back().base[param::rate] = 6;
   auto& sweep = data.routes.emplace_back();
   sweep.settings.id = 6;
   sweep.from = 5;
   sweep.to = 4;
   sweep.port = fixture::parameter(module_kind::filter, "cut");
-  sweep.settings.base.amount = 24;
+  sweep.settings.base[param::amount] = 24;
   const auto cutoff = sweep.port;
 
   auto& strength = data.routes.emplace_back();
@@ -47,7 +47,7 @@ void fragmented_performance() {
   strength.from = ids::pressure;
   strength.to = 3;
   strength.port = fixture::parameter(module_kind::pulse, "level");
-  strength.settings.base.amount = -60;
+  strength.settings.base[param::amount] = -60;
 
   auto play = [&](unsigned block) {
     instrument player(44100);
@@ -96,14 +96,14 @@ void fragmented_performance() {
 void restart_after_idle() {
   auto data = fixture::simple_patch();
   data.modulators.emplace_back(module_kind::lfo, 4);
-  data.modulators.back().base.rate = 3.25;
+  data.modulators.back().base[param::rate] = 3.25;
   for (auto id : {node_id(4), ids::random, ids::pressure}) {
     auto& route = data.routes.emplace_back();
     route.settings.id = node_id(data.routes.size() + 4);
     route.from = id;
     route.to = 3;
     route.port = fixture::parameter(module_kind::osc, "level");
-    route.settings.base.amount = -14;
+    route.settings.base[param::amount] = -14;
   }
 
   instrument player(48000);
@@ -128,7 +128,7 @@ void restart_after_idle() {
 
     player.reset();
     CHECK(player.inspect().now == 0);
-    CHECK(player.current()->find(3)->base.pitch == 5);
+    CHECK(player.current()->find(3)->base.pitch() == 5);
     player.note_on({1, 52, 94});
     result.render(player);
     CHECK(result == reference);
@@ -139,9 +139,9 @@ void live_changes() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts.front();
   layer.inserts.emplace_back(module_kind::filter, 4);
-  layer.amp.base.send = 63;
+  layer.amp.base[param::send] = 63;
   data.inserts.emplace_back(module_kind::drive, 5);
-  data.echo.base.time = 8;
+  data.echo.base[param::time] = 8;
 
   instrument edited(48000), reference(48000);
   block a, b;
@@ -188,10 +188,10 @@ void live_changes() {
 
   const auto level = fixture::parameter(module_kind::osc, "level");
   CHECK(edited.set({3, level, stroke::shared, 38.2}));
-  CHECK(edited.current()->find(3)->base.level == 38.2);
+  CHECK(edited.current()->find(3)->base.level() == 38.2);
   CHECK(!edited.set({3, level, stroke::shared, 999}));
   CHECK(!edited.install(program::prepare({})));
-  CHECK(edited.current()->find(3)->base.level == 38.2);
+  CHECK(edited.current()->find(3)->base.level() == 38.2);
 
   edited.panic();
   a.render(edited);
@@ -235,15 +235,15 @@ void return_from_audition() {
 
 void live_phrase() {
   auto data = fixture::simple_patch();
-  data.parts[0].amp.base.send = 63;
-  data.echo.base.time = 8;
-  data.modulators.emplace_back(module_kind::lfo, 4).base.clock = 2;
+  data.parts[0].amp.base[param::send] = 63;
+  data.echo.base[param::time] = 8;
+  data.modulators.emplace_back(module_kind::lfo, 4).base[param::clock] = 2;
 
   pattern start;
-  start.clock.base.bpm = 120;
+  start.clock.base[param::bpm] = 120;
   auto& first = start.grid.notes.emplace_back();
   first.settings.id = 5;
-  first.settings.base.hold = 4;
+  first.settings.base[param::hold] = 4;
   first.holds.push_back({4, .75});
 
   instrument edited(48000), original(48000);
@@ -323,12 +323,12 @@ void live_phrase() {
 
 void midi_performance() {
   auto data = fixture::simple_patch();
-  data.output.base.mode = 2;
-  data.output.base.glide = 0;
+  data.output.base[param::mode] = 2;
+  data.output.base[param::glide] = 0;
   pattern pattern;
   auto& step = pattern.grid.notes.emplace_back();
   step.settings.id = 4;
-  step.settings.base.key = 72;
+  step.settings.base[param::key] = 72;
 
   instrument player(44100);
   player.install(program::prepare(data, pattern));
@@ -357,18 +357,18 @@ void midi_performance() {
 void ringing_decay() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts[0];
-  layer.amp.base.s = 0;
-  layer.amp.base.a = .5;
-  layer.amp.base.d = 10;
+  layer.amp.base[param::s] = 0;
+  layer.amp.base[param::a] = .5;
+  layer.amp.base[param::d] = 10;
   auto& body = layer.inserts.emplace_back(module_kind::body, 4);
   body.drawing = mode_levels{1, .8, .6, .4, .2, .1, .04, .02};
-  body.base.decay = 70;
+  body.base[param::decay] = 70;
   auto& link = data.routes.emplace_back();
   link.settings.id = 5;
   link.from = ids::velocity;
   link.to = body.id;
-  link.port = fixture::parameter(body.kind, "decay");
-  link.settings.base.amount = 700;
+  link.port = fixture::parameter(body.kind(), "decay");
+  link.settings.base[param::amount] = 700;
 
   instrument player(48000);
   player.install(program::prepare(data));
@@ -389,7 +389,7 @@ void pad_keys() {
   auto& pad = data.pads.emplace_back();
   pad.settings.id = 4;
   pad.key = 36;
-  pad.settings.base.note = 50;
+  pad.settings.base[param::note] = 50;
   data.parts[0].pad = 4;
 
   instrument player(96000);

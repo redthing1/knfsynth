@@ -32,14 +32,14 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   // needs per-voice state and mix buffers.
   for (auto& layer : result->paths) {
     for (auto& source : layer.sources) {
-      source.voices.prepare(source.controls.spec().kind);
+      source.voices.prepare(source.controls.spec().kind());
     }
     for (auto& effect : layer.inserts) {
-      effect.processor.prepare(effect.controls.spec().kind, limits::voices);
+      effect.processor.prepare(effect.controls.spec().kind(), limits::voices);
     }
   }
   for (auto& effect : result->bus) {
-    effect.processor.prepare(effect.controls.spec().kind, 4);
+    effect.processor.prepare(effect.controls.spec().kind(), 4);
   }
   return result;
 }
@@ -63,18 +63,18 @@ bool program::build() {
     return false;
   }
 
-  if (sound.echo.kind != module_kind::echo || sound.echo.id != ids::echo ||
+  if (sound.echo.kind() != module_kind::echo || sound.echo.id != ids::echo ||
       !add(sound.echo, &echo)) {
     return false;
   }
-  if (sound.output.kind != module_kind::main || sound.output.id != ids::main ||
+  if (sound.output.kind() != module_kind::main || sound.output.id != ids::main ||
       !add(sound.output, &output)) {
     return false;
   }
 
   std::array<bool, 128> keys{};
   for (auto& pad : sound.pads) {
-    if (pad.settings.kind != module_kind::pad || !add(pad.settings) || pad.key < 0 ||
+    if (pad.settings.kind() != module_kind::pad || !add(pad.settings) || pad.key < 0 ||
         pad.key > 127 || keys[pad.key]) {
       return false;
     }
@@ -82,7 +82,7 @@ bool program::build() {
   }
 
   for (auto& mod : sound.modulators) {
-    const auto kind = mod.kind;
+    const auto kind = mod.kind();
     if (!is_modulator(kind) || !add(mod)) {
       return false;
     }
@@ -101,7 +101,7 @@ bool program::build() {
 
   bus.reserve(sound.inserts.size());
   for (auto& model : sound.inserts) {
-    if (!is_effect(model.kind)) {
+    if (!is_effect(model.kind())) {
       return false;
     }
     auto& effect = bus.emplace_back(model);
@@ -112,13 +112,13 @@ bool program::build() {
   }
 
   auto& clock = sequence.clock;
-  return build_routes() && clock.kind == module_kind::transport && clock.id == ids::loop &&
+  return build_routes() && clock.kind() == module_kind::transport && clock.id == ids::loop &&
          add(clock) && valid_phrase(sequence.grid);
 }
 
 bool program::build_routes() {
   for (auto& link : sound.routes) {
-    if (link.settings.kind != module_kind::route || !add(link.settings)) {
+    if (link.settings.kind() != module_kind::route || !add(link.settings)) {
       return false;
     }
 
@@ -134,7 +134,7 @@ bool program::build_routes() {
     if (target->spec().has_strokes()) {
       link.settings.enable_strokes();
     }
-    const auto& port = ports(target->spec().kind)[link.port];
+    const auto& port = ports(target->spec().kind())[link.port];
     index.at(link.settings.id).depth_limit = port.span;
   }
   return true;
@@ -151,7 +151,7 @@ bool program::valid_phrase(const phrase& grid) const noexcept {
   auto end = keys.begin();
   for (const auto& event : grid.notes) {
     const auto& spec = event.settings;
-    if (spec.kind != module_kind::event || !spec.valid() || spec.id > limits::serial ||
+    if (spec.kind() != module_kind::event || !spec.valid() || spec.id > limits::serial ||
         index.contains(spec.id) || event.position >= grid.steps ||
         (sound.pads.empty() ? event.pad != 0 : !find_pad(event.pad)) ||
         !valid_holds(event.holds)) {
@@ -171,7 +171,7 @@ bool program::valid_holds(std::span<const step::hold> values) const noexcept {
     const auto& hold = values[i];
     const auto it = index.find(hold.target);
     const auto* mod = it == index.end() ? nullptr : it->second.module;
-    if (!mod || mod->kind != module_kind::lfo || !(std::abs(hold.value) <= 1)) {
+    if (!mod || mod->kind() != module_kind::lfo || !(std::abs(hold.value) <= 1)) {
       return false;
     }
     for (unsigned j = 0; j < i; ++j) {
@@ -228,40 +228,38 @@ edit_result program::set(const edit& change) noexcept {
   }
 
   auto& spec = *item.module;
-  const auto parameters = ports(spec.kind);
+  const auto parameters = ports(spec.kind());
   if (change.port >= parameters.size()) {
     return edit_result::rejected;
   }
 
   const auto field = parameters[change.port].field;
-  if (field == &control_values::amount && change.value &&
-      std::abs(*change.value) > item.depth_limit) {
+  if (field == param::amount && change.value && std::abs(*change.value) > item.depth_limit) {
     return edit_result::rejected;
   }
 
-  const double before = spec.base.*field;
+  const double before = spec.base[field];
   if (!spec.set(change.port, change.scope, change.value)) {
     return edit_result::rejected;
   }
-  if (before == spec.base.*field) {
+  if (before == spec.base[field]) {
     return edit_result::applied;
   }
 
-  if (spec.kind == module_kind::main && field == &control_values::mode) {
+  if (spec.kind() == module_kind::main && field == param::mode) {
     return edit_result::mode_changed;
   }
-  if (spec.kind == module_kind::repeat) {
-    if ((field == &control_values::channel ||
-         (field == &control_values::playback && spec.base.channel)) &&
-        spec.base.on) {
+  if (spec.kind() == module_kind::repeat) {
+    if ((field == param::channel || (field == param::playback && spec.base.channel())) &&
+        spec.base.on()) {
       return edit_result::input_changed;
     }
-    if (field == &control_values::on || (field == &control_values::clock && spec.base.on)) {
+    if (field == param::on || (field == param::clock && spec.base.on())) {
       return edit_result::rule_changed;
     }
   }
-  if (spec.kind == module_kind::transport ||
-      (spec.kind == module_kind::event && field == &control_values::offset)) {
+  if (spec.kind() == module_kind::transport ||
+      (spec.kind() == module_kind::event && field == param::offset)) {
     return edit_result::timing_changed;
   }
   return edit_result::applied;

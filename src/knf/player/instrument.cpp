@@ -21,7 +21,7 @@ void instrument::fire(note key, const step* event) noexcept {
       if (!key.pad && candidate.key == key.key) {
         pad = &candidate;
         key.pad = pad->settings.id;
-        key.alternate = key.alternate || key.velocity <= pad->settings.base.alt_max;
+        key.alternate = key.alternate || key.velocity <= pad->settings.base.alt_max();
         break;
       }
     }
@@ -30,7 +30,7 @@ void instrument::fire(note key, const step* event) noexcept {
     }
   }
   if (pad) {
-    key.key = int(pad->settings.base.note);
+    key.key = int(pad->settings.base.note());
   } else if (key.pad) {
     return;
   }
@@ -108,7 +108,7 @@ void instrument::aftertouch(double value) noexcept {
 void instrument::sync(transport change) noexcept {
   if (loaded) {
     const auto previous = beats();
-    project.sync(change, now, rate, loaded->sequence.clock.base.bpm);
+    project.sync(change, now, rate, loaded->sequence.clock.base.bpm());
     if (!loaded->repeats.empty()) {
       const auto next = beats();
       if (std::abs(next.first - previous.first) > .5 * next.step) {
@@ -197,11 +197,11 @@ bool instrument::set(const edit& change) noexcept {
     control_end = now;
     for (auto& rule : loaded->repeats) {
       if (rule.settings.id == change.id) {
-        if (rule.plays_notes() || !rule.settings.base.on) {
+        if (rule.plays_notes() || !rule.settings.base.on()) {
           release_rule(change.id);
         }
         rule.cycle = {};
-        if (!rule.settings.base.on) {
+        if (!rule.settings.base.on()) {
           resume_direct(nullptr, change.id);
         }
         break;
@@ -226,15 +226,15 @@ double instrument::pitch(const voice& note, double time) const noexcept {
   const auto& output = loaded->sound.output.base;
   const auto* pad = loaded->find_pad(note.playing.trigger.pad);
   const double key =
-      pad ? pad->settings.base.note + note.playing.shift : note.pitch(output, time, rate);
-  return key + output.tune + bend;
+      pad ? pad->settings.base.note() + note.playing.shift : note.pitch(output, time, rate);
+  return key + output.tune() + bend;
 }
 
 void instrument::begin_interval() noexcept {
   expire_inputs();
   while (const auto* event = clock.next()) {
     const auto& hit = event->settings;
-    fire({hit.id, int(hit.base.key), int(hit.base.v), event->pad, event->alternate}, event);
+    fire({hit.id, int(hit.base.key()), int(hit.base.v()), event->pad, event->alternate}, event);
   }
 
   // a host may request just part of this interval. only a timed event or
@@ -252,7 +252,7 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
   const double key = pitch(v, time.midpoint());
   const auto& output = loaded->sound.output.base;
   const double velocity =
-      signal::touch(v.playing.trigger.velocity / 127., output.velocity, output.floor);
+      signal::touch(v.playing.trigger.velocity / 127., output.velocity(), output.floor());
   controllers.apply(v, *loaded, time, key);
 
   const auto id = v.playing.trigger.pad;
@@ -305,8 +305,9 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     const double middle = time.midpoint();
     const double local =
         (clock.running ? clock.position - (now - control_start) : middle) / rate;
-    time.beat = project.has_beats(clock.running) ? project.beat_at(middle, rate)
-                                                 : local * loaded->sequence.clock.base.bpm / 60;
+    time.beat = project.has_beats(clock.running)
+                    ? project.beat_at(middle, rate)
+                    : local * loaded->sequence.clock.base.bpm() / 60;
     time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
     mix.begin(frames);

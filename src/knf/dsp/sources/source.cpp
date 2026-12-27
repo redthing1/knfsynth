@@ -13,12 +13,12 @@ void source_input::clear(unsigned n) noexcept {
 void source_input::add(
     const source_output& source, const control_values& m, const render_slice& slice
 ) noexcept {
-  const double depth = m.depth * .01;
-  if (!m.on || !depth) {
+  const double depth = m.depth() * .01;
+  if (!m.on() || !depth) {
     return;
   }
 
-  switch (int(m.link)) {
+  switch (int(m.link())) {
   case 0:
     for (unsigned i = 0; i < slice.frames; ++i) {
       phase[i] += source.audio[i] * depth * .89;
@@ -98,7 +98,7 @@ void source_voices::render(
     source_output& out
 ) noexcept {
   const auto& m = model.values;
-  if (!m.on) {
+  if (!m.on()) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
     std::fill_n(out.wrap.begin(), slice.frames, 0);
     return;
@@ -134,12 +134,12 @@ void source_voices::mix(
     sample_block& send
 ) noexcept {
   const auto& m = model.values;
-  if (!m.on) {
+  if (!m.on()) {
     return;
   }
 
   auto& level = outputs[slot].level;
-  const double gain = m.level * .01;
+  const double gain = m.level() * .01;
   const double start = level < 0 ? gain : level;
   const double step = (gain - start) / (slice.frames + slice.remaining);
   level = slice.remaining ? start + step * slice.frames : gain;
@@ -148,9 +148,9 @@ void source_voices::mix(
     dry[i] += out.audio[i] * (start + i * step);
   }
 
-  if (model.kind == module_kind::wave && m.high > 0) {
+  if (model.kind() == module_kind::wave && m.high() > 0) {
     for (unsigned i = 0; i < slice.frames; ++i) {
-      send[i] += out.upper[i] * gain * m.high * .01;
+      send[i] += out.upper[i] * gain * m.high() * .01;
     }
   }
 }

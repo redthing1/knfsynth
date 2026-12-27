@@ -110,12 +110,12 @@ void mixer::finish(
   const auto frames = unsigned(left.size());
   process_bus(bus, controls, delay, frames);
   const auto& output = main.read(current, controls).values;
-  const double target = signal::gain(output.level);
+  const double target = signal::gain(output.level());
   // preroll silence must not change the attack of the first note.
   if (!volume) {
     volume = target;
   }
-  const double width = output.stereo * .005;
+  const double width = output.stereo() * .005;
   const double fade = 250 / rate;
 
   for (unsigned i = 0; i < frames; ++i) {

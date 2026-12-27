@@ -128,7 +128,7 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
     for (unsigned i = 0; i < mods.size(); ++i) {
       const auto& mod = mods[i];
       record(3, mod.id, values[player::input_count + i]);
-      if (mod.kind == module_kind::lfo && mod.base.on) {
+      if (mod.kind() == module_kind::lfo && mod.base.on()) {
         cursor(mod.id, signal::fraction(v->cycles[i]));
       }
     }

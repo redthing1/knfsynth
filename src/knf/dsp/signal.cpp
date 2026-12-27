@@ -17,9 +17,9 @@ double dice(std::uint32_t seed) noexcept {
 }
 
 double lfo(const control_values& m, double phase) noexcept {
-  const double p = phase + m.phase * .01;
-  const double t = bend(fraction(p), factor(m.bend * .55));
-  switch (int(m.type)) {
+  const double p = phase + m.phase() * .01;
+  const double t = bend(fraction(p), factor(m.bend() * .55));
+  switch (int(m.type())) {
   case 1:
     return 1 - std::abs(4 * t - 2);
   case 2:
@@ -35,24 +35,24 @@ double lfo(const control_values& m, double phase) noexcept {
 
 double map_value(const control_values& m, double x) noexcept {
   // crossed handles invert the map. coincident handles give a clean threshold.
-  if (m.start == m.end) {
-    return x >= m.start ? 1 : 0;
+  if (m.start() == m.end()) {
+    return x >= m.start() ? 1 : 0;
   }
-  const double position = unit((x - m.start) / (m.end - m.start));
-  return m.curve ? bend(position, factor(m.curve)) : position;
+  const double position = unit((x - m.start()) / (m.end() - m.start()));
+  return m.curve() ? bend(position, factor(m.curve())) : position;
 }
 
 double response(const control_values& m, double x, double via, bool bipolar) noexcept {
-  if (m.scale == 1) {
+  if (m.scale() == 1) {
     x = bipolar ? .5 + .5 * x : 2 * x - 1;
   }
-  if (m.scale == 2) {
+  if (m.scale() == 2) {
     x = bipolar ? -x : 1 - x;
   }
-  if (m.curve) {
-    x = std::copysign(bend(std::abs(x), factor(m.curve)), x);
+  if (m.curve()) {
+    x = std::copysign(bend(std::abs(x), factor(m.curve())), x);
   }
-  return x * (1 + (via - 1) * m.via_amount * .01);
+  return x * (1 + (via - 1) * m.via_amount() * .01);
 }
 
 namespace {
@@ -77,21 +77,21 @@ double range_gain(int value, int first, double low, double high, double fade) no
 } // namespace
 
 double zone(const control_values& m, int key, int velocity) noexcept {
-  const double pitch = range_gain(key, 0, m.key_low, m.key_high, m.key_fade);
-  return pitch * range_gain(velocity, 1, m.vel_low, m.vel_high, m.fade);
+  const double pitch = range_gain(key, 0, m.key_low(), m.key_high(), m.key_fade());
+  return pitch * range_gain(velocity, 1, m.vel_low(), m.vel_high(), m.fade());
 }
 
 double scan_position(const control_values& m, double cycles) noexcept {
-  double x = cycles + m.seek * .01;
-  if (m.clock == 1) {
+  double x = cycles + m.seek() * .01;
+  if (m.clock() == 1) {
     x = fraction(x);
     if (x > 1. - 1e-10) {
       x = 0;
     }
-  } else if (m.clock == 2) {
+  } else if (m.clock() == 2) {
     x = 1 - std::abs(2 * fraction(x * .5) - 1);
-  } else if (m.clock == 3) {
-    x = m.seek * .01;
+  } else if (m.clock() == 3) {
+    x = m.seek() * .01;
   }
   return unit(x);
 }

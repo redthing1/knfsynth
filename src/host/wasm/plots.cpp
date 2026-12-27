@@ -17,10 +17,10 @@ harmonic_frames frames;
 dsp::harmonic_state harmonics;
 
 control_values read(module_kind kind) noexcept {
-  control_values values{};
+  control_values values(kind);
   unsigned i = 0;
   for (const auto& port : ports(kind)) {
-    values.*port.field = input[i++];
+    values[port.field] = input[i++];
   }
   return values;
 }
@@ -102,7 +102,10 @@ const double* transfer(unsigned kind, double freq, double key, double rate) KNF_
     transfer
 ) {
   const auto k = module_kind(kind);
-  const auto z = dsp::filter_response(k, read(k), freq, key, rate);
+  if (!is_filter(k)) {
+    return nullptr;
+  }
+  const auto z = dsp::filter_response(read(k), freq, key, rate);
   result[0] = z.real();
   result[1] = z.imag();
   return result.data();
@@ -156,8 +159,13 @@ const float* waveform(unsigned kind, double rate) KNF_EXPORT(waveform) {
 
   // normalize pitch for the display. two oscillator periods show a complete sub cycle.
   auto m = read(type);
-  m.pitch = m.cents = 0;
-  m.ratio = m.on = 1;
+  if (type != module_kind::noise) {
+    m[param::pitch] = m[param::cents] = 0;
+  }
+  if (type == module_kind::osc) {
+    m[param::ratio] = 1;
+  }
+  m[param::on] = 1;
   const double hz = (type == module_kind::osc ? 2. : 1.) * rate / (wave.size() - 1);
   const drawing_data none;
   dsp::oscillator_state oscillator;
@@ -169,7 +177,7 @@ const float* waveform(unsigned kind, double rate) KNF_EXPORT(waveform) {
     if (type == module_kind::noise) {
       noise.render(m, slice, buffer.audio);
     } else {
-      oscillator.render({type, m, none}, nullptr, slice, nullptr, buffer);
+      oscillator.render({m, none}, nullptr, slice, nullptr, buffer);
     }
     std::copy_n(buffer.audio.begin(), n, wave.begin() + i);
   }

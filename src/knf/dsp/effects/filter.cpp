@@ -12,16 +12,16 @@ double warp(double normalized) noexcept {
 }
 
 double damping_for(const control_values& settings) noexcept {
-  const double resonance = settings.q * .01;
+  const double resonance = settings.q() * .01;
   return 1 / (.51 + 12 * (resonance * resonance));
 }
 
 double feedback_for(const control_values& settings) noexcept {
-  return 3.86 * std::pow(settings.q * .01, 1.55);
+  return 3.86 * std::pow(settings.q() * .01, 1.55);
 }
 
 double compensation(const control_values& settings, double feedback) noexcept {
-  return signal::gain(settings.trim) * (1 + feedback * settings.bass * .01);
+  return signal::gain(settings.trim()) * (1 + feedback * settings.bass() * .01);
 }
 
 constexpr double formant_ratio = 1.76;
@@ -63,9 +63,9 @@ void run_svf(
   const double damping = damping_for(settings);
   const double normalization = std::sqrt(damping);
 
-  const int type = int(settings.type);
-  const double trim = signal::gain(settings.trim);
-  const double mix = settings.mix * .01;
+  const int type = int(settings.type());
+  const double trim = signal::gain(settings.trim());
+  const double mix = settings.mix() * .01;
 
   const state_variable_stage first(warp(frequency), damping);
   const auto second =
@@ -129,8 +129,8 @@ void run_ladder(
   const double loop_gain = feedback * h * h * h * h;
 
   const double trim = compensation(settings, feedback);
-  const double drive = .35 * signal::gain(settings.push);
-  const double mix = settings.mix * .01;
+  const double drive = .35 * signal::gain(settings.push());
+  const double mix = settings.mix() * .01;
 
   auto& [a, b, c, d, peak] = state;
   for (auto& sample : audio) {
@@ -148,7 +148,7 @@ void run_ladder(
     c = 2 * p3 - c;
     d = 2 * p4 - d;
 
-    const double wet = settings.poles == 0 ? p2 : settings.poles == 1 ? p3 : p4;
+    const double wet = settings.poles() == 0 ? p2 : settings.poles() == 1 ? p3 : p4;
     sample = float(input + mix * (trim * wet - input));
   }
 }
@@ -163,7 +163,7 @@ complex svf_response(const control_values& settings, double normalized, double a
     return complex{0., w * std::sqrt(damping)} * lowpass(w);
   };
   const auto low = lowpass(r);
-  switch (int(settings.type)) {
+  switch (int(settings.type())) {
   case 1:
     return bandpass(r);
   case 2:
@@ -183,7 +183,9 @@ complex ladder_response(const control_values& settings, double normalized, doubl
   const auto pole = 1. / complex{1., warp(normalized) / warp(at)};
   const auto second = pole * pole;
   const auto fourth = second * second;
-  const auto tap = settings.poles == 0 ? second : settings.poles == 1 ? second * pole : fourth;
+  const auto tap = settings.poles() == 0   ? second
+                   : settings.poles() == 1 ? second * pole
+                                           : fourth;
   const double feedback = feedback_for(settings);
   return compensation(settings, feedback) * tap / (1. + feedback * fourth);
 }
@@ -191,33 +193,29 @@ complex ladder_response(const control_values& settings, double normalized, doubl
 } // namespace
 
 double cutoff(const control_values& settings, double key, double rate) noexcept {
-  const double tracking = std::exp2((key - 60) * settings.key / 1200);
-  return std::clamp(settings.cut * tracking, 18., rate * frequency_limit);
+  const double tracking = std::exp2((key - 60) * settings.key() / 1200);
+  return std::clamp(settings.cut() * tracking, 18., rate * frequency_limit);
 }
 
 // the trace is the small-signal response. drive compression depends on the played level.
 std::complex<double> filter_response(
-    module_kind kind, const control_values& m, double frequency, double key, double rate
+    const control_values& m, double frequency, double key, double rate
 ) noexcept {
-  if (!m.on) {
+  if (!m.on()) {
     return 1.;
   }
   const double at = cutoff(m, key, rate) / rate;
-  const auto wet = kind == module_kind::ladder
+  const auto wet = m.kind() == module_kind::ladder
                        ? ladder_response(m, frequency / rate, at)
-                       : signal::gain(m.trim) * svf_response(m, frequency / rate, at);
-  return 1. + m.mix * .01 * (wet - 1.);
+                       : signal::gain(m.trim()) * svf_response(m, frequency / rate, at);
+  return 1. + m.mix() * .01 * (wet - 1.);
 }
 
 void filter_state::run(
-    module_kind kind,
-    const control_values& settings,
-    double key,
-    double rate,
-    std::span<float> audio
+    const control_values& settings, double key, double rate, std::span<float> audio
 ) noexcept {
   const double frequency = cutoff(settings, key, rate) / rate;
-  if (kind == module_kind::filter) {
+  if (settings.kind() == module_kind::filter) {
     run_svf(*this, settings, frequency, audio);
   } else {
     run_ladder(*this, settings, frequency, audio);
@@ -227,8 +225,8 @@ void filter_state::run(
 bool filter_change::apply(
     std::span<float> before, std::span<float> after, double key, double rate
 ) noexcept {
-  if (settings.on) {
-    old.run(kind, settings, key, rate, before);
+  if (settings.on()) {
+    old.run(settings, key, rate, before);
   }
 
   const double duration = rate * .006;
@@ -248,8 +246,8 @@ void filter_channel::process(
     std::copy(audio.begin(), audio.end(), previous.begin());
   }
 
-  if (model.values.on) {
-    current.run(model.kind, model.values, key, rate, audio);
+  if (model.values.on()) {
+    current.run(model.values, key, rate, audio);
   }
 
   if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate)) {

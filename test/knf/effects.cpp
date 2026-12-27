@@ -17,16 +17,16 @@ void check_effects() {
   std::array<float, 64> block{};
   filter_state filter;
   block.front() = 1;
-  filter.run(module_kind::filter, original, 60, sample_rate, block);
+  filter.run(original, 60, sample_rate, block);
 
-  filter_change swap{filter, original, module_kind::filter};
+  filter_change swap{filter, original};
   filter_state ladder;
   for (int step = 0; step < 7; ++step) {
     block.fill(.317f);
     auto before = block;
     auto old = block;
-    filter.run(module_kind::filter, original, 60, sample_rate, old);
-    ladder.run(module_kind::ladder, next, 60, sample_rate, block);
+    filter.run(original, 60, sample_rate, old);
+    ladder.run(next, 60, sample_rate, block);
     const auto fresh = block;
     swap.apply(before, block, 60, sample_rate);
     if (!step) {
@@ -41,14 +41,14 @@ void check_effects() {
 
   for (double rate : {32000., 44100., 48000., 96000.}) {
     filter_state state;
-    next.q = next.bass = 100;
+    next[param::q] = next[param::bass] = 100;
     for (unsigned j = 0; j < 1000; ++j) {
-      next.cut = j % 3 ? 20 : 20000;
-      next.push = j % 2 ? 36 : 0;
+      next[param::cut] = j % 3 ? 20 : 20000;
+      next[param::push] = j % 2 ? 36 : 0;
       for (unsigned i = 0; i < block.size(); ++i) {
         block[i] = float(25 * std::sin(.17 * (j * block.size() + i)));
       }
-      state.run(module_kind::ladder, next, 60, rate, block);
+      state.run(next, 60, rate, block);
       CHECK(std::isfinite(state.a) && std::isfinite(state.b));
       CHECK(std::isfinite(state.c) && std::isfinite(state.d));
       for (float x : block) {
@@ -56,11 +56,11 @@ void check_effects() {
       }
     }
 
-    next.cut = 500;
-    next.q = 60;
+    next[param::cut] = 500;
+    next[param::q] = 60;
     for (unsigned i = 0; i < rate; i += block.size()) {
       block.fill(0);
-      state.run(module_kind::ladder, next, 64, rate, block);
+      state.run(next, 64, rate, block);
     }
     CHECK(std::abs(block.back()) < .00001);
   }
@@ -70,13 +70,13 @@ void check_effects() {
   const auto body = defaults(module_kind::body);
   block.fill(0);
   block.front() = .1f;
-  z.run({module_kind::body, body, shape}, 60, sample_rate, block);
+  z.run({body, shape}, 60, sample_rate, block);
   block.fill(0);
-  z.run({module_kind::body, body, shape}, 60, sample_rate, block);
+  z.run({body, shape}, 60, sample_rate, block);
   CHECK(std::abs(block[4]) > 1e-6);
   for (int i = 0; i < 2000; ++i) {
     block.fill(0);
-    z.run({module_kind::body, body, shape}, 60, sample_rate, block);
+    z.run({body, shape}, 60, sample_rate, block);
   }
   CHECK(std::abs(block[4]) < 1e-10);
 }

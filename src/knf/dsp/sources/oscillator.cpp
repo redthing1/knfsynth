@@ -20,12 +20,12 @@ double blep(double phase, double step) noexcept {
 }
 
 void classic(const control_values& m, auto render) noexcept {
-  const double skew = .035 + .0093 * m.skew;
+  const double skew = .035 + .0093 * m.skew();
   const auto shape = [skew](double phase) {
     return phase < skew ? .5 * phase / skew : 1 - .5 * (1 - phase) / (1 - skew);
   };
 
-  switch (int(m.shape)) {
+  switch (int(m.shape())) {
   case 0:
     return render([&](double p, double) { return sine(shape(p)); });
   case 1:
@@ -37,7 +37,7 @@ void classic(const control_values& m, auto render) noexcept {
     });
   case 4:
     return render([&](double p, double) {
-      return sine(p + .235 * m.skew * .01 * sine(3 * p));
+      return sine(p + .235 * m.skew() * .01 * sine(3 * p));
     });
   default:
     return render([&](double p, double step) { return 2 * shape(p) - 1 - blep(p, step); });
@@ -48,8 +48,8 @@ struct pulse_shape {
   double bend, scale, edge, detail, core;
 
   explicit pulse_shape(const control_values& m) noexcept
-      : bend(.55 + m.bend * .043), scale(1 - std::exp2(-bend)), edge(m.bite * .013),
-        detail(m.detail * .01), core(m.core * .01) {}
+      : bend(.55 + m.bend() * .043), scale(1 - std::exp2(-bend)), edge(m.bite() * .013),
+        detail(m.detail() * .01), core(m.core() * .01) {}
 
   double operator()(double phase, double density) const noexcept {
     const double half = fraction(phase * 2);
@@ -111,9 +111,9 @@ void harmonics(
 ) noexcept {
   const auto count = wave.roll;
   const std::span<const double> levels(wave.levels.data(), count);
-  const auto split = std::min(unsigned(m.split) - 1, count);
-  const double top = m.top * .01;
-  const double low = m.low * .01;
+  const auto split = std::min(unsigned(m.split()) - 1, count);
+  const double top = m.top() * .01;
+  const double low = m.low() * .01;
 
   const auto detuned = [&](double p) { return low * sine(p); };
   for (unsigned start = 0; start < frames; start += partial_sum::width) {
@@ -142,10 +142,10 @@ void harmonic_state::update(
 ) noexcept {
   // morphing costs one interpolation per partial. Rebuild the endpoints
   // only when the drawing or the spectral balance changes.
-  if (shape != data || tilt != m.tilt || odd != m.odd) {
+  if (shape != data || tilt != m.tilt() || odd != m.odd()) {
     shape = data;
-    tilt = m.tilt;
-    odd = m.odd;
+    tilt = m.tilt();
+    odd = m.odd();
     morph = -1;
 
     for (unsigned i = 0; i < base.size(); ++i) {
@@ -155,11 +155,11 @@ void harmonic_state::update(
     }
   }
 
-  if (morph == m.morph && roll == count) {
+  if (morph == m.morph() && roll == count) {
     return;
   }
 
-  morph = m.morph;
+  morph = m.morph();
   roll = count;
   double power = 0;
   for (unsigned i = 0; i < roll; ++i) {
@@ -185,13 +185,14 @@ void oscillator_state::render(
     const source_input* input,
     source_output& out
 ) noexcept {
-  const auto& [kind, m, drawing] = model;
-  const double ratio = kind == module_kind::osc ? m.ratio : 1;
-  const double frequency = slice.hz * ratio * std::exp2((m.pitch + m.cents * .01) / 12);
+  const auto& [m, drawing] = model;
+  const auto kind = m.kind();
+  const double ratio = kind == module_kind::osc ? m.ratio() : 1;
+  const double frequency = slice.hz * ratio * std::exp2((m.pitch() + m.cents() * .01) / 12);
   const double step = std::clamp(frequency / slice.rate, 0., .466);
-  const double spread = m.width * .01;
+  const double spread = m.width() * .01;
   const double side_rate = step * (1 + spread * .0148);
-  const double offset = m.phase * .01;
+  const double offset = m.phase() * .01;
 
   auto tick = [&](unsigned i) {
     const double shift = input ? input->phase[i] + offset : offset;
@@ -221,8 +222,8 @@ void oscillator_state::render(
   if (kind == module_kind::pulse) {
     const pulse_shape pulse(m);
     const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
-    const double drift = m.drift * .004 * std::max(0., 1 - age / m.motion);
-    const double target = std::clamp(m.density * (1 + drift), 1., 24.);
+    const double drift = m.drift() * .004 * std::max(0., 1 - age / m.motion());
+    const double target = std::clamp(m.density() * (1 + drift), 1., 24.);
     const double start = density ? density : target;
     const double slope = (target - start) / (slice.frames + slice.remaining);
     density = slice.remaining ? start + slope * slice.frames : target;
@@ -234,8 +235,8 @@ void oscillator_state::render(
   classic(m, [&](auto shape) {
     auto tone = [&](double p, unsigned) {
       double value = shape(p, step);
-      if (m.sub > 0) {
-        value += (sine(sub) * 1.18 - value * .36) * m.sub * .01;
+      if (m.sub() > 0) {
+        value += (sine(sub) * 1.18 - value * .36) * m.sub() * .01;
       }
       sub = fraction(sub + step * .5);
       return value;

@@ -6,11 +6,11 @@
 namespace knf::player {
 
 double tempo::period_beats(const control_values& lfo) noexcept {
-  return .25 * std::exp2(lfo.division);
+  return .25 * std::exp2(lfo.division());
 }
 
 double tempo::period(const control_values& lfo) const noexcept {
-  return lfo.clock == 3 ? 60 * period_beats(lfo) / bpm : 1 / lfo.rate;
+  return lfo.clock() == 3 ? 60 * period_beats(lfo) / bpm : 1 / lfo.rate();
 }
 
 double beat_span::elapsed(unsigned frames) const noexcept {
@@ -92,17 +92,17 @@ double tempo::onset(unsigned position, double swing, double offset) const noexce
 
 double start_seconds(const pattern& seq, const step& event) noexcept {
   const auto& clock = seq.clock.base;
-  return tempo{clock.bpm}.onset(event.position, clock.swing, event.settings.base.offset);
+  return tempo{clock.bpm()}.onset(event.position, clock.swing(), event.settings.base.offset());
 }
 
 frame duration(const pattern& seq, const step& event, double rate) noexcept {
-  const tempo clock{seq.clock.base.bpm};
-  return std::llround(clock.seconds(event.settings.base.hold) * rate);
+  const tempo clock{seq.clock.base.bpm()};
+  return std::llround(clock.seconds(event.settings.base.hold()) * rate);
 }
 
 void timeline::rebuild(const pattern& seq, double rate) noexcept {
   steps = seq.grid.steps;
-  const auto duration = std::llround(rate * tempo{seq.clock.base.bpm}.seconds(steps));
+  const auto duration = std::llround(rate * tempo{seq.clock.base.bpm()}.seconds(steps));
   if (duration != length) {
     position = frame(double(position) / length * duration);
     length = duration;

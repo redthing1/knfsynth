@@ -9,9 +9,12 @@ namespace knf {
 bool accepts(const port_info& port, double value) noexcept;
 
 struct module_view {
-  module_kind kind;
   const control_values& values;
   const drawing_data& drawing;
+
+  module_kind kind() const noexcept {
+    return values.kind();
+  }
 };
 
 enum class stroke { shared, main, alternate };
@@ -30,13 +33,16 @@ class module_spec {
   std::vector<local_settings> strokes;
 
 public:
-  module_kind kind;
   node_id id;
   control_values base;
   drawing_data drawing;
 
   explicit module_spec(module_kind model, node_id identity = 0)
-      : kind(model), id(identity), base(defaults(model)) {}
+      : id(identity), base(defaults(model)) {}
+
+  module_kind kind() const noexcept {
+    return base.kind();
+  }
 
   bool valid() const noexcept;
 

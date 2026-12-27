@@ -69,19 +69,19 @@ void resonator_state::run(
     module_view model, double key, double rate, std::span<float> audio
 ) noexcept {
   const auto& settings = model.values;
-  const double pitch = settings.tune * std::exp2((key - 60) * settings.key / 1200);
+  const double pitch = settings.tune() * std::exp2((key - 60) * settings.key() / 1200);
   const tuning target{
       pitch,
-      settings.mode,
-      settings.stretch,
-      settings.damp,
-      settings.decay,
-      settings.position,
+      settings.mode(),
+      settings.stretch(),
+      settings.damp(),
+      settings.decay(),
+      settings.position(),
       std::get<mode_levels>(model.drawing)
   };
   retune(target, rate);
 
-  const double mix = settings.mix * .01;
+  const double mix = settings.mix() * .01;
   for (auto& sample : audio) {
     const double wet = excite(sample);
     sample = float(sample + mix * (signal::saturation(wet * .91) - sample));

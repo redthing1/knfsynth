@@ -12,14 +12,14 @@ player::edit parameter::current() const noexcept {
 void sound::bind(
     parameter& control, unsigned id, node_id node, module_kind kind, std::string_view key
 ) {
-  const auto* field = port(kind, key);
+  const auto* info = port(kind, key);
   control.id = id;
   control.node = node;
-  control.label = field->name;
-  control.field = field;
-  control.port = unsigned(field - ports(kind).data());
+  control.label = info->name;
+  control.field = info;
+  control.port = unsigned(info - ports(kind).data());
   control.value.store(
-      node ? graph->find(node)->base.*field->field : field->initial, std::memory_order_relaxed
+      node ? graph->find(node)->base[info->field] : info->initial, std::memory_order_relaxed
   );
 }
 

@@ -36,9 +36,9 @@ void delay::process(
     const control_values& model, double rate, unsigned frames, const stereo& send, stereo& wet
 ) noexcept {
   const auto [l, r, feedback] = delay_taps(model, rate);
-  const double width = model.width * .01;
-  const double tone = 1 - std::exp(-signal::tau * model.tone / rate);
-  const double gain = model.on ? signal::gain(model.level) : 0;
+  const double width = model.width() * .01;
+  const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
+  const double gain = model.on() ? signal::gain(model.level()) : 0;
 
   if (!left.samples) {
     left.samples = l;
@@ -52,9 +52,10 @@ void delay::process(
 
     const double x = left.level;
     const double y = right.level;
-    left.history[head] = model.on ? float(send.left[i] + feedback * (x + width * (y - x))) : 0;
+    left.history[head] =
+        model.on() ? float(send.left[i] + feedback * (x + width * (y - x))) : 0;
     right.history[head] =
-        model.on ? float(send.right[i] + feedback * (y + width * (x - y))) : 0;
+        model.on() ? float(send.right[i] + feedback * (y + width * (x - y))) : 0;
     wet.left[i] = float(x * gain);
     wet.right[i] = float(y * gain);
 

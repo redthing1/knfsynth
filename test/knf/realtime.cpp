@@ -20,8 +20,8 @@ int main() {
 
   auto& rule = patch.modulators.emplace_back(module_kind::repeat, 8);
   rule.drawing = repeat_grid{};
-  rule.base.order = 1;
-  rule.base.division = 0;
+  rule.base[param::order] = 1;
+  rule.base[param::division] = 0;
   layer.rule = rule.id;
   drawing_data steps = repeat_grid{};
   std::get<repeat_grid>(steps)[1].pitch = 12;
@@ -30,9 +30,9 @@ int main() {
   duck.settings.id = 9;
   duck.from = ids::velocity;
   duck.to = patch.echo.id;
-  duck.port = fixture::parameter(patch.echo.kind, "level");
-  duck.settings.base.follow = 2;
-  duck.settings.base.amount = -16;
+  duck.port = fixture::parameter(patch.echo.kind(), "level");
+  duck.settings.base[param::follow] = 2;
+  duck.settings.base[param::amount] = -16;
 
   pattern pattern;
   for (unsigned i = 0; i < 16; ++i) {

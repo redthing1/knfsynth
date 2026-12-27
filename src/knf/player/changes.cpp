@@ -11,8 +11,8 @@ void transfer_insert(insert& to, insert* from, unsigned channel, auto previous) 
     return;
   }
 
-  const auto old = from->controls.spec().kind;
-  const auto next = to.controls.spec().kind;
+  const auto old = from->controls.spec().kind();
+  const auto next = to.controls.spec().kind();
   if (old == next) {
     to.processor.inherit(channel, from->processor);
   } else if (is_filter(old) && is_filter(next)) {
@@ -31,7 +31,7 @@ struct controller_order {
     for (const auto& mod : after.modulators) {
       unsigned slot = limits::modulators;
       for (unsigned j = 0; j < before.modulators.size(); ++j) {
-        if (before.modulators[j].id == mod.id && before.modulators[j].kind == mod.kind) {
+        if (before.modulators[j].id == mod.id && before.modulators[j].kind() == mod.kind()) {
           slot = j;
           break;
         }
@@ -89,12 +89,13 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
           return old.settings.id == spec.id;
         });
     if (found != loaded->repeats.end() &&
-        (spec.base.channel != found->settings.base.channel ||
-         rule.uses_midi() != found->uses_midi() || spec.base.on != found->settings.base.on)) {
+        (spec.base.channel() != found->settings.base.channel() ||
+         rule.uses_midi() != found->uses_midi() ||
+         spec.base.on() != found->settings.base.on())) {
       release_rule(spec.id);
       control_end = now;
     }
-    if (found != loaded->repeats.end() && spec.base.clock == found->settings.base.clock &&
+    if (found != loaded->repeats.end() && spec.base.clock() == found->settings.base.clock() &&
         rule.follows(notes.inputs())) {
       rule.cycle = found->cycle;
     } else {
@@ -123,7 +124,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       });
       const bool twin = clone != phases.end();
       auto* old = previous(twin ? clone->from : spec.id, pad);
-      const auto* from = old && old->module->kind == spec.kind ? old->generator : nullptr;
+      const auto* from = old && old->module->kind() == spec.kind() ? old->generator : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];
@@ -135,7 +136,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         if (!from) {
           source.voices.reset(note.slot);
         } else if (twin) {
-          source.voices.split(note.slot, from->voices, spec.kind);
+          source.voices.split(note.slot, from->voices, spec.kind());
         } else {
           source.voices.inherit(note.slot, from->voices);
         }
@@ -213,7 +214,7 @@ std::unique_ptr<program> instrument::install(
     mix.listen(0, false, true);
     loop(running);
   } else {
-    if (loaded->sound.output.base.mode != next->sound.output.base.mode) {
+    if (loaded->sound.output.base.mode() != next->sound.output.base.mode()) {
       control_end = now;
       notes.release_lead(now);
     }

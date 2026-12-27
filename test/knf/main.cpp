@@ -25,9 +25,9 @@ int main() {
   CHECK(signal::modulate(*cutoff, 12000, 12) == cutoff->maximum);
 
   auto m = defaults(module_kind::amp);
-  m.wait = 2;
-  m.a = 3;
-  m.r = 7;
+  m[param::wait] = 2;
+  m[param::a] = 3;
+  m[param::r] = 7;
   const signal::envelope curve(m, 4);
   CHECK(curve(2) == 0);
   CHECK(curve(4) == 2. / 3.);
@@ -37,19 +37,19 @@ int main() {
   CHECK(std::abs(signal::sine(-.25) + 1) < 1e-7);
   CHECK(std::isfinite(signal::sine(-1e-19)));
   const auto output = defaults(module_kind::main);
-  CHECK(std::abs(signal::touch(0, 0, output.floor) - .115) < 1e-12);
+  CHECK(std::abs(signal::touch(0, 0, output.floor()) - .115) < 1e-12);
   CHECK(signal::touch(.25, 0, 0) == .25);
   CHECK(signal::touch(.15, -40, 100) == 1);
   CHECK(signal::touch(1, 70, 25) == 1);
 
   auto zone = defaults(module_kind::part);
-  zone.key_low = 48;
+  zone[param::key_low] = 48;
   CHECK(signal::zone(zone, 43, 127) == 0);
   CHECK(signal::zone(zone, -1, 127) == 1);
 
-  zone.key_fade = 1;
-  zone.vel_high = 100;
-  zone.fade = 1;
+  zone[param::key_fade] = 1;
+  zone[param::vel_high] = 100;
+  zone[param::fade] = 1;
   CHECK(std::abs(signal::zone(zone, 48, 100) - .5) < 1e-6);
   CHECK(std::abs(signal::zone(zone, 48, -1) - std::sqrt(.5)) < 1e-6);
   CHECK(signal::zone(zone, -1, 98) == 1);

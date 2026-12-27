@@ -13,23 +13,20 @@ double mode_level(double weight, unsigned index, double position) noexcept;
 
 double cutoff(const control_values&, double key, double rate) noexcept;
 std::complex<double> filter_response(
-    module_kind, const control_values&, double frequency, double key, double rate
+    const control_values&, double frequency, double key, double rate
 ) noexcept;
 
 struct filter_state {
   double a{}, b{}, c{}, d{};
   double peak{};
 
-  void run(
-      module_kind, const control_values&, double key, double rate, std::span<float> audio
-  ) noexcept;
+  void run(const control_values&, double key, double rate, std::span<float> audio) noexcept;
 };
 
 // at most one previous filter can survive a model change.
 struct filter_change {
   filter_state old;
   control_values settings;
-  module_kind kind{};
   unsigned elapsed{};
 
   bool apply(std::span<float> before, std::span<float> after, double key, double rate) noexcept;

@@ -19,7 +19,7 @@ void exercise(module_kind kind, const drawing_data& drawing) {
   source_voices voices;
   voices.prepare(kind);
   const auto m = defaults(kind);
-  const module_view model{kind, m, drawing};
+  const module_view model{m, drawing};
 
   constexpr unsigned other = limits::voices - 1;
   source_output first{}, second{};
@@ -65,8 +65,8 @@ void check_noise_grains() {
 
   // changing color or spacing does not restart a grain already in progress.
   for (unsigned pass = 0; pass < 9; ++pass) {
-    settings.color = pass % 4;
-    settings.grain = (17 * pass) % 101;
+    settings[param::color] = pass % 4;
+    settings[param::grain] = (17 * pass) % 101;
     const unsigned frames = quantum - pass;
     block.render(settings, {48000, 440, 0, frames}, whole);
     for (unsigned i = 0; i < frames; ++i) {
@@ -85,11 +85,11 @@ void check_harmonic_blocks() {
   }
   const drawing_data shape = levels;
   auto values = defaults(module_kind::wave);
-  values.morph = 37;
-  values.phase = 10;
-  values.width = 24;
-  values.split = 8;
-  const module_view model{module_kind::wave, values, shape};
+  values[param::morph] = 37;
+  values[param::phase] = 10;
+  values[param::width] = 24;
+  values[param::split] = 8;
+  const module_view model{values, shape};
 
   source_input input{};
   for (unsigned i = 0; i < quantum; ++i) {
@@ -156,12 +156,12 @@ void check_sources() {
   source_input modulation{};
   render_slice slice{48000, 997, 0, quantum};
   auto m = defaults(module_kind::osc);
-  m.level = 0;
+  m[param::level] = 0;
   source_voices op;
   op.prepare(module_kind::osc);
   source_output from{}, to{};
   const drawing_data empty;
-  const module_view modulator{module_kind::osc, m, empty};
+  const module_view modulator{m, empty};
   op.render(0, modulator, slice, nullptr, from);
   sample_block dry{}, send{};
   op.mix(0, modulator, slice, from, dry, send);
@@ -170,13 +170,11 @@ void check_sources() {
   std::array<sample_block, 4> shapes{};
   for (unsigned i = 0; i < shapes.size(); ++i) {
     modulation.clear(quantum);
-    m.link = i;
+    m[param::link] = i;
     modulation.add(from, m, slice);
     source_voices carrier;
     carrier.prepare(module_kind::osc);
-    carrier.render(
-        0, {module_kind::osc, defaults(module_kind::osc), {}}, slice, &modulation, to
-    );
+    carrier.render(0, {defaults(module_kind::osc), {}}, slice, &modulation, to);
     CHECK(power(to.audio) > 0);
     for (unsigned j = 0; j < i; ++j) {
       CHECK(to.audio != shapes[j]);

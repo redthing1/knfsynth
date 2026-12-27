@@ -96,9 +96,9 @@ public:
   part_trigger trigger(control_values&, stroke, const modulation_frame&) const noexcept;
 
   void visit(const control_values& values, auto&& emit) const noexcept {
-    const auto fields = ports(module->kind);
+    const auto fields = ports(module->kind());
     for (const auto& group : groups) {
-      emit(module->id, unsigned(group.port - fields.data()), values.*group.port->field);
+      emit(module->id, unsigned(group.port - fields.data()), values[group.port->field]);
     }
   }
 };

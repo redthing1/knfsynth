@@ -22,11 +22,11 @@ void voice_fade::begin(frame now, double rate, double ms) noexcept {
 
 double voice::pitch(const control_values& output, double time, double rate) const noexcept {
   const double key = playing.trigger.key;
-  if (!output.glide || glide_from == key) {
+  if (!output.glide() || glide_from == key) {
     return key;
   }
 
-  const double progress = (time - glide_at) * 1000 / rate / output.glide;
+  const double progress = (time - glide_at) * 1000 / rate / output.glide();
   return key + (glide_from - key) * signal::unit(1 - progress);
 }
 
@@ -168,10 +168,10 @@ voice* voices::start(
 ) noexcept {
   const auto& trigger = hit.key.trigger;
   const bool generated = hit.key.rule != 0;
-  const bool mono = !generated && !trigger.pad && output.mode > 0;
+  const bool mono = !generated && !trigger.pad && output.mode() > 0;
   const double from = mono && lead ? lead->pitch(output, now, rate) : trigger.key;
   if (mono) {
-    if (lead && output.mode == 2) {
+    if (lead && output.mode() == 2) {
       lead->retarget(hit.key, from, now);
       return nullptr;
     }
@@ -180,19 +180,19 @@ voice* voices::start(
     }
   }
 
-  auto* slot = acquire(unsigned(output.voices), now, generated);
+  auto* slot = acquire(unsigned(output.voices()), now, generated);
   if (!slot) {
     return nullptr;
   }
 
-  const bool restrike = !trigger.pad && !output.mode && output.restrike > 0;
+  const bool restrike = !trigger.pad && !output.mode() && output.restrike() > 0;
   if (hit.choke || restrike) {
     for (unsigned i = 0; i + 1 < count; ++i) {
       auto& v = (*this)[i];
       const bool same_rule = v.playing.rule == hit.key.rule;
       const auto& prior = v.playing.trigger;
       if (restrike && same_rule && !prior.pad && prior.key == trigger.key) {
-        v.fade.begin(now, rate, output.restrike);
+        v.fade.begin(now, rate, output.restrike());
       }
       if (hit.choke && v.choke == hit.choke &&
           (!generated || prior.pad != trigger.pad || same_rule)) {

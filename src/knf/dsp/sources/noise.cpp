@@ -11,13 +11,13 @@ double noise_random::next() noexcept {
 void noise_source::render(
     const control_values& m, const render_slice& slice, sample_block& out
 ) noexcept {
-  if (random.seed != m.seed) {
-    random.seed = unsigned(m.seed);
+  if (random.seed != m.seed()) {
+    random.seed = unsigned(m.seed());
     random.bits = random.seed * 196613 + 77;
   }
 
-  const int step = 1 + int(std::round(m.grain * m.grain * .002));
-  const double tone = 1 - std::exp(-signal::tau * m.tone / slice.rate);
+  const int step = 1 + int(std::round(m.grain() * m.grain() * .002));
+  const double tone = 1 - std::exp(-signal::tau * m.tone() / slice.rate);
 
   auto play = [&](auto color) {
     for (unsigned i = 0; i < slice.frames; ++i) {
@@ -30,7 +30,7 @@ void noise_source::render(
     }
   };
 
-  switch (int(m.color)) {
+  switch (int(m.color())) {
   case 1:
     return play([&](double white) {
       pink1 = .997 * pink1 + .054 * white;
@@ -55,13 +55,13 @@ void noise_source::render(
 
 void field_source::retune(const control_values& m, double frequency, double rate) noexcept {
   using namespace signal;
-  if (shift == frequency && focus == m.focus && tilt == m.tilt) {
+  if (shift == frequency && focus == m.focus() && tilt == m.tilt()) {
     return;
   }
 
   shift = frequency;
-  focus = m.focus;
-  tilt = m.tilt;
+  focus = m.focus();
+  tilt = m.tilt();
 
   const auto& edges = noise_field::edges;
   const double width = std::exp2((50 - focus) * .038);
@@ -104,17 +104,17 @@ double field_source::render(
     const render_slice& slice,
     sample_block& out
 ) noexcept {
-  if (random.seed != m.seed) {
-    random.seed = unsigned(m.seed);
+  if (random.seed != m.seed()) {
+    random.seed = unsigned(m.seed());
     random.bits = random.seed * 92657 + 53;
   }
 
   const bool fresh = shift == 0;
-  const double frequency = std::exp2(m.shift / 12) * std::pow(slice.hz / 220, m.key * .01);
+  const double frequency = std::exp2(m.shift() / 12) * std::pow(slice.hz / 220, m.key() * .01);
   retune(m, frequency, slice.rate);
 
   const unsigned until = slice.frames + slice.remaining;
-  const double step = play.begin_scan(slice, m.time);
+  const double step = play.begin_scan(slice, m.time());
   // aim for the same control boundary even when the host splits this interval.
   follow(field, signal::scan_position(m, play.position + until * step), until, fresh);
 

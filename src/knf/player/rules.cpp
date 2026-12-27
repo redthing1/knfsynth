@@ -21,7 +21,7 @@ bool instrument::direct(node_id pad, node_id except) const noexcept {
 
 void instrument::resume_direct(const program* previous, node_id disabled) noexcept {
   auto keys = notes.inputs();
-  if (loaded->sound.output.base.mode && loaded->sound.pads.empty() && !keys.empty()) {
+  if (loaded->sound.output.base.mode() && loaded->sound.pads.empty() && !keys.empty()) {
     keys = keys.last(1);
   }
   for (const auto& key : keys) {
@@ -41,7 +41,7 @@ bool instrument::receive(note key) noexcept {
     }
     // the channel stays private even during a comparison with the steps.
     routed = true;
-    if (rule.settings.base.on && rule.uses_midi()) {
+    if (rule.settings.base.on() && rule.uses_midi()) {
       control_end = now;
       replay({.trigger = key, .rule = rule.settings.id});
       if (events) {
@@ -92,12 +92,12 @@ void instrument::expire_inputs() noexcept {
 
 beat_span instrument::beats() const noexcept {
   const auto preview = clock.running ? std::optional{clock.position} : std::nullopt;
-  return project.window(now, rate, loaded->sequence.clock.base.bpm, preview);
+  return project.window(now, rate, loaded->sequence.clock.base.bpm(), preview);
 }
 
 void instrument::align_rules() noexcept {
   for (auto& rule : loaded->repeats) {
-    if (rule.settings.base.clock) {
+    if (rule.settings.base.clock()) {
       if (rule.plays_notes()) {
         release_rule(rule.settings.id);
       }

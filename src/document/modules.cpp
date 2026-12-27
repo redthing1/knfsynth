@@ -73,21 +73,21 @@ void side::apply(module_spec& spec, node_id pad, overrides& edits) {
     return;
   }
 
-  const auto drawing_key = catalog::drawing_keys[unsigned(spec.kind)];
+  const auto drawing_key = catalog::drawing_keys[unsigned(spec.kind())];
   spec.enable_strokes();
   for (const auto& change : it->second) {
     if (!check(pad && pad == change.pad, "Invalid stroke owner")) {
       return;
     }
     if (!drawing_key.empty() && drawing_key == change.key) {
-      auto shape = drawing(*this, spec.kind, change.data, media);
-      check(spec.set_drawing(change.scope, std::move(shape)), reason(spec.kind));
+      auto shape = drawing(*this, spec.kind(), change.data, media);
+      check(spec.set_drawing(change.scope, std::move(shape)), reason(spec.kind()));
     } else {
-      const auto* field = port(spec.kind, change.key);
+      const auto* field = port(spec.kind(), change.key);
       if (!check(field, "Invalid stroke control")) {
         return;
       }
-      const auto i = unsigned(field - ports(spec.kind).data());
+      const auto i = unsigned(field - ports(spec.kind()).data());
       const double v = number(change.data, "Invalid stroke value");
       check(spec.set(i, change.scope, v), "Invalid stroke value");
     }
@@ -99,21 +99,21 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
   if (!check(named(get(data, "name")), "Invalid module name")) {
     return;
   }
-  for (const auto& field : ports(spec.kind)) {
-    const auto item = get(data, field.key);
-    if (!item && field.optional) {
+  for (const auto& info : ports(spec.kind())) {
+    const auto item = get(data, info.key);
+    if (!item && info.optional) {
       continue;
     }
-    spec.base.*field.field = number(item, "Invalid control value");
+    spec.base[info.field] = number(item, "Invalid control value");
   }
 
-  const auto key = catalog::drawing_keys[unsigned(spec.kind)];
+  const auto key = catalog::drawing_keys[unsigned(spec.kind())];
   if (!key.empty()) {
-    spec.drawing = drawing(*this, spec.kind, get(data, key), media);
+    spec.drawing = drawing(*this, spec.kind(), get(data, key), media);
   }
 
   apply(spec, pad, edits);
-  check(spec.valid(), reason(spec.kind));
+  check(spec.valid(), reason(spec.kind()));
 }
 
 module_spec side::module(value data, node_id pad) {

@@ -73,31 +73,31 @@ struct envelope {
   double gate, decay, release;
 
   envelope(const control_values& values, double gate_ms) noexcept
-      : settings(values), gate(gate_ms), decay(factor(values.curve)),
-        release(factor(std::min(-8., values.curve))) {}
+      : settings(values), gate(gate_ms), decay(factor(values.curve())),
+        release(factor(std::min(-8., values.curve()))) {}
 
   bool sustaining(double first_ms, double last_ms) const noexcept {
-    return first_ms - settings.wait >= settings.a + settings.d && last_ms <= gate;
+    return first_ms - settings.wait() >= settings.a() + settings.d() && last_ms <= gate;
   }
 
   double operator()(double ms) const noexcept {
-    const double elapsed = std::min(ms, gate) - settings.wait;
-    if (elapsed <= 0 || ms >= gate + settings.r) {
+    const double elapsed = std::min(ms, gate) - settings.wait();
+    if (elapsed <= 0 || ms >= gate + settings.r()) {
       return 0;
     }
 
     // a release during attack starts at the level reached at key-up.
-    const double sustain = settings.s * .01;
+    const double sustain = settings.s() * .01;
     double level = sustain;
-    if (elapsed < settings.a) {
-      level = elapsed / settings.a;
-    } else if (elapsed < settings.a + settings.d) {
-      const double progress = (elapsed - settings.a) / settings.d;
+    if (elapsed < settings.a()) {
+      level = elapsed / settings.a();
+    } else if (elapsed < settings.a() + settings.d()) {
+      const double progress = (elapsed - settings.a()) / settings.d();
       level += (1 - sustain) * bend(1 - progress, decay);
     }
 
     if (ms > gate) {
-      const double progress = (ms - gate) / settings.r;
+      const double progress = (ms - gate) / settings.r();
       level *= bend(1 - progress, release);
     }
     return level;

@@ -59,8 +59,8 @@ void host_seconds() {
 
 void timeline_boundaries() {
   pattern p;
-  p.clock.base.bpm = 120;
-  p.clock.base.swing = 25;
+  p.clock.base[param::bpm] = 120;
+  p.clock.base[param::swing] = 25;
   p.grid.notes.resize(3);
   p.grid.notes[0].position = 1;
   p.grid.notes[1].position = 0;
@@ -84,7 +84,7 @@ void timeline_boundaries() {
     CHECK(clock.position == cursor);
   }
 
-  p.clock.base.bpm = 60;
+  p.clock.base[param::bpm] = 60;
   clock.rebuild(p, rate);
   CHECK(clock.position == 15000);
   clock.position = 192000;
@@ -93,8 +93,8 @@ void timeline_boundaries() {
 
 void legato() {
   auto settings = defaults(module_kind::main);
-  settings.mode = 2;
-  settings.glide = 100;
+  settings[param::mode] = 2;
+  settings[param::glide] = 100;
   voices bank;
   auto* first = bank.press(key(1, 48), settings, 0, rate);
   CHECK(first && first->start == 0);
@@ -138,7 +138,7 @@ void keyboard_lifetime() {
 
 void restrike() {
   auto settings = defaults(module_kind::main);
-  settings.restrike = 20;
+  settings[param::restrike] = 20;
   voices bank;
   auto* old = bank.press(key(1, 48), settings, 0, rate);
   auto* other = bank.press(key(2, 60), settings, 0, rate);
@@ -171,8 +171,8 @@ void restrike() {
 
 void held_parents() {
   auto settings = defaults(module_kind::main);
-  settings.voices = 2;
-  settings.mode = 2;
+  settings[param::voices] = 2;
+  settings[param::mode] = 2;
   voices bank;
 
   auto* core = bank.press(key(1, 45), settings, 0, rate);
@@ -198,7 +198,7 @@ void held_parents() {
   bank.expire(settings, 55, rate);
   CHECK(bank.inputs().empty());
 
-  settings.voices = 1;
+  settings[param::voices] = 1;
   auto* single = bank.press(key(1, 48), settings, 100, rate);
   CHECK(!bank.start(attack, settings, 120, rate));
   CHECK(single->playing.trigger.key == 48);
@@ -206,7 +206,7 @@ void held_parents() {
 
 void stealing() {
   auto settings = defaults(module_kind::main);
-  settings.voices = 2;
+  settings[param::voices] = 2;
   voices bank;
   auto* a = bank.press(key(1, 48), settings, 0, rate);
   auto* b = bank.press(key(2, 60, 120), settings, 100, rate);

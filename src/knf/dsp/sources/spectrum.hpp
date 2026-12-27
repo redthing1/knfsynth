@@ -23,8 +23,8 @@ inline double partial_ratio(
     const control_values& m, unsigned index, double offset, bool selected
 ) noexcept {
   const double cents =
-      offset + m.stretch * std::log2(index + 1) + (selected ? 100 * m.tune : 0);
-  return (index + 1) * std::exp2((cents + m.cents + 100 * m.pitch) / 1200);
+      offset + m.stretch() * std::log2(index + 1) + (selected ? 100 * m.tune() : 0);
+  return (index + 1) * std::exp2((cents + m.cents() + 100 * m.pitch()) / 1200);
 }
 
 inline double emphasis(double tilt, double odd, unsigned index) noexcept {

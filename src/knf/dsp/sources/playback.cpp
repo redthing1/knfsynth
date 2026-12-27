@@ -42,15 +42,15 @@ double sample_source::render(
   }
 
   const auto last = double(data.size() - 1);
-  const double origin = m.start * .01 * last;
-  const double end = m.end * .01 * last;
+  const double origin = m.start() * .01 * last;
+  const double end = m.end() * .01 * last;
   const double direction = origin < end ? 1 : -1;
   const double span = std::abs(end - origin) + 1;
 
-  const double speed = std::exp2((m.pitch + .01 * m.cents) / 12) *
-                       std::pow(slice.hz / signal::hz(m.root), m.track * .01);
+  const double speed = std::exp2((m.pitch() + .01 * m.cents()) / 12) *
+                       std::pow(slice.hz / signal::hz(m.root()), m.track() * .01);
   const double step = speed * sample.rate / slice.rate;
-  const double fade = std::min(span * .5, m.fade * sample.rate * .001);
+  const double fade = std::min(span * .5, m.fade() * sample.rate * .001);
 
   if (file != sample.id) {
     file = sample.id;
@@ -62,12 +62,12 @@ double sample_source::render(
   for (unsigned i = 0; i < slice.frames; ++i, play.position += step) {
     double u = play.position;
     if (u >= span) {
-      if (!m.clock) {
+      if (!m.clock()) {
         std::fill(out.begin() + i, out.begin() + slice.frames, 0);
         play.position += step * (slice.frames - i);
         return -1;
       }
-      u = std::fmod(u, m.clock == 1 ? span : span * 2);
+      u = std::fmod(u, m.clock() == 1 ? span : span * 2);
       if (u >= span) {
         u = span * 2 - 1 - u;
       }
@@ -110,16 +110,16 @@ unsigned segment(
     unsigned remaining
 ) noexcept {
   const auto& points = bank.points;
-  if (points.size() == 1 || m.clock == 3) {
+  if (points.size() == 1 || m.clock() == 3) {
     return remaining;
   }
-  const double pos = cycles + m.seek * .01;
-  if (m.clock == 0 && pos >= 1) {
+  const double pos = cycles + m.seek() * .01;
+  if (m.clock() == 0 && pos >= 1) {
     return remaining;
   }
 
   const double x = signal::scan_position(m, cycles);
-  const bool back = m.clock == 2 && signal::fraction(pos * .5) >= .5;
+  const bool back = m.clock() == 2 && signal::fraction(pos * .5) >= .5;
   double next = back ? 0 : 1;
   if (back) {
     for (auto i = points.rbegin(); i != points.rend(); ++i) {
@@ -188,11 +188,11 @@ double partial_source::render(
     source_output& out
 ) noexcept {
   using namespace signal;
-  const double speed = std::pow(slice.hz / hz(m.root), m.follow * .01);
-  const double step = play.begin_scan(slice, m.time, speed);
+  const double speed = std::pow(slice.hz / hz(m.root()), m.follow() * .01);
+  const double step = play.begin_scan(slice, m.time(), speed);
 
-  const bool moving = bank.points.size() > 1 && m.clock != 3;
-  const double part = gain(m.gain);
+  const bool moving = bank.points.size() > 1 && m.clock() != 3;
+  const double part = gain(m.gain());
   std::fill_n(out.audio.begin(), slice.frames, 0);
   std::fill_n(out.upper.begin(), slice.frames, 0);
 

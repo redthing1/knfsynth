@@ -38,7 +38,7 @@ struct path {
   explicit path(const part& p) : data(p), amp(p.amp) {}
 
   node_id input() const noexcept {
-    return rule && rule->base.on ? rule->id : 0;
+    return rule && rule->base.on() ? rule->id : 0;
   }
 
   void reset(unsigned voice) noexcept;

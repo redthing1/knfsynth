@@ -67,7 +67,7 @@ void side::layers(value data, patch& sound) {
     layer.amp = module(get(row, "amp"), layer.pad);
     for (auto scope : {stroke::shared, stroke::main, stroke::alternate}) {
       const auto& c = layer.settings.values(scope);
-      check(c.vel_low <= c.vel_high && c.key_low <= c.key_high, "Invalid part range");
+      check(c.vel_low() <= c.vel_high() && c.key_low() <= c.key_high(), "Invalid part range");
     }
 
     list(get(row, "sources"), limits::chain, "Invalid sources", [&](value src) {
@@ -163,7 +163,7 @@ void side::notes(value data, phrase& preview) {
       return;
     }
     event.alternate = yyjson_get_bool(alt);
-    const auto key = event.pad ? event.pad : node_id(event.settings.base.key);
+    const auto key = event.pad ? event.pad : node_id(event.settings.base.key());
     check(strikes.emplace(event.position, key).second, "Invalid duplicate strike");
 
     fields(get(item, "holds"), "Invalid strike modulation", [&](text name, value v) {

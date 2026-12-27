@@ -30,18 +30,18 @@ void change_sound(host::session& session, const std::string& data) {
   CHECK(session.activate(48000));
   auto& engine = instrument.player();
   const auto macro = session.current().find(101)->node;
-  CHECK(engine.current()->find(macro)->base.value == 7.125);
+  CHECK(engine.current()->find(macro)->base.value() == 7.125);
   CHECK(instrument.set(101, 64.25));
   CHECK(instrument.set(1, -11.25));
   CHECK(instrument.set(3, -1));
-  CHECK(engine.current()->find(macro)->base.value == 64.25);
+  CHECK(engine.current()->find(macro)->base.value() == 64.25);
 
   CHECK(!session.load("{}"));
   CHECK(&instrument == &session.begin_block());
   session.deactivate();
   CHECK(session.activate(96000));
-  CHECK(instrument.player().current()->find(macro)->base.value == 64.25);
-  CHECK(instrument.player().current()->settings().output.base.level == -11.25);
+  CHECK(instrument.player().current()->find(macro)->base.value() == 64.25);
+  CHECK(instrument.player().current()->settings().output.base.level() == -11.25);
 }
 
 void reuse_kit(host::session& session, const std::string& edit) {

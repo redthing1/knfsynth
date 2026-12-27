@@ -15,24 +15,23 @@ bool accepts(const port_info& port, double value) noexcept {
   }
 
   // a route's range comes from the destination port.
-  return port.field == &control_values::amount ||
-         (port.minimum <= value && value <= port.maximum);
+  return port.field == param::amount || (port.minimum <= value && value <= port.maximum);
 }
 
 bool module_spec::valid() const noexcept {
-  if (!id || ports(kind).empty() || !valid_drawing(kind, drawing)) {
+  if (!id || ports(kind()).empty() || !valid_drawing(kind(), drawing)) {
     return false;
   }
 
-  for (const auto& parameter : ports(kind)) {
-    if (!accepts(parameter, base.*parameter.field)) {
+  for (const auto& parameter : ports(kind())) {
+    if (!accepts(parameter, base[parameter.field])) {
       return false;
     }
   }
 
   for (const auto& local : strokes) {
     if (!std::holds_alternative<std::monostate>(local.drawing) &&
-        !valid_drawing(kind, local.drawing)) {
+        !valid_drawing(kind(), local.drawing)) {
       return false;
     }
   }
@@ -51,7 +50,7 @@ void module_spec::enable_strokes() {
 }
 
 bool module_spec::set(unsigned index, stroke scope, std::optional<double> value) noexcept {
-  const auto parameters = ports(kind);
+  const auto parameters = ports(kind());
   if (index >= parameters.size() || unsigned(scope) > strokes.size()) {
     return false;
   }
@@ -67,7 +66,7 @@ bool module_spec::set(unsigned index, stroke scope, std::optional<double> value)
   if (scope != stroke::shared) {
     auto& local = strokes[unsigned(scope) - 1];
     local.mask = value ? local.mask | bit : local.mask & ~bit;
-    local.values.*field = value.value_or(base.*field);
+    local.values[field] = value.value_or(base[field]);
     return true;
   }
 
@@ -75,10 +74,10 @@ bool module_spec::set(unsigned index, stroke scope, std::optional<double> value)
     return false;
   }
 
-  base.*field = *value;
+  base[field] = *value;
   for (auto& local : strokes) {
     if (!(local.mask & bit)) {
-      local.values.*field = *value;
+      local.values[field] = *value;
     }
   }
   return true;
@@ -90,7 +89,7 @@ bool module_spec::exchange_drawing(stroke scope, drawing_data& data) noexcept {
   }
 
   const bool inherit = scope != stroke::shared && std::holds_alternative<std::monostate>(data);
-  if (!inherit && !valid_drawing(kind, data)) {
+  if (!inherit && !valid_drawing(kind(), data)) {
     return false;
   }
 

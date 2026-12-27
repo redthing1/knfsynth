@@ -2,6 +2,7 @@
 #include "host/editor/connection.hpp"
 #include "host/native/library.hpp"
 
+using knf::param;
 using namespace knf::host;
 extern bool in_audio_callback;
 
@@ -97,7 +98,7 @@ void live_material() {
   window->consume(perf, host);
   CHECK(player.current() == sound && player.inspect().count == 1);
   CHECK(sound->preview().grid.steps == 8 && sound->preview().grid.notes.size() == 1);
-  CHECK(sound->find_step(9876) && sound->find(9876)->base.v == 83);
+  CHECK(sound->find_step(9876) && sound->find(9876)->base.v() == 83);
   project.deactivate();
 }
 
@@ -209,11 +210,11 @@ void audition() {
   CHECK(play("relay") == result::sent);
   consume();
   const auto macro = project.current().find(101)->node;
-  CHECK(player.current()->find(macro)->base.value == 27.25);
+  CHECK(player.current()->find(macro)->base.value() == 27.25);
   CHECK(window.receive(R"({"type":"audition"})") == result::sent);
   consume();
   CHECK(player.current() == original);
-  CHECK(player.current()->find(macro)->base.value == 27.25);
+  CHECK(player.current()->find(macro)->base.value() == 27.25);
   CHECK(player.inspect().count == 1 && project.current().save() == automated);
 
   CHECK(play("glass") == result::sent);
@@ -234,19 +235,19 @@ void audition() {
   CHECK(listen("kit") == result::invalid);
   CHECK(listen("undertow") == result::sent);
   consume();
-  CHECK(player.current()->settings().output.base.level == 0);
+  CHECK(player.current()->settings().output.base.level() == 0);
   CHECK(live.set(101, 11) && live.set(1, -9.5));
   CHECK(listen("glass") == result::sent);
   consume();
-  const auto bloom = player.current()->find(macro)->base.value;
+  const auto bloom = player.current()->find(macro)->base.value();
   CHECK(bloom != 11 && live.set(101, 71));
-  CHECK(player.current()->find(macro)->base.value == bloom);
-  CHECK(player.current()->settings().output.base.level != -9.5);
+  CHECK(player.current()->find(macro)->base.value() == bloom);
+  CHECK(player.current()->settings().output.base.level() != -9.5);
   CHECK(window.receive(R"({"type":"audition"})") == result::sent);
   consume();
   CHECK(player.current() == original && player.inspect().count == 1);
-  CHECK(player.current()->find(macro)->base.value == 71);
-  CHECK(player.current()->settings().output.base.level == -9.5);
+  CHECK(player.current()->find(macro)->base.value() == 71);
+  CHECK(player.current()->settings().output.base.level() == -9.5);
   const auto kept = sound::open(device::voice, project.current().save());
   CHECK(kept && kept->find(101)->node == macro && kept->find(101)->current().value == 71);
   window.close();

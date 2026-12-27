@@ -8,7 +8,7 @@ namespace {
 
 void measure(observer& sink, insert& node, unsigned channel, bool stereo) noexcept {
   const auto& spec = node.controls.spec();
-  if (spec.kind != module_kind::ladder) {
+  if (spec.kind() != module_kind::ladder) {
     return;
   }
 
@@ -36,9 +36,9 @@ void show_layer(
 ) noexcept {
   control_values amplitude, current;
   const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
-  const auto origin = amp.gate ? note.playing.gate : note.start;
+  const auto origin = amp.gate() ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
-  const bool held = !amp.gate && !amp.length && note.playing.gate > now;
+  const bool held = !amp.gate() && !amp.length() && note.playing.gate > now;
   sink.active(layer.data.settings.id, age, held ? -1 : gate, pitch, newest);
 
   // use the part's own onset and gate for both the sound and the display.
@@ -55,7 +55,7 @@ void show_layer(
     describe(source.controls);
     const auto& m = source.controls.spec();
     const auto cursor = source.voices.cursor(note.slot);
-    if (cursor >= 0 && m.values(note.scope).on) {
+    if (cursor >= 0 && m.values(note.scope).on()) {
       sink.cursor(m.id, cursor);
     }
   }

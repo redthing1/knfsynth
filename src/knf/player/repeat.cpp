@@ -11,11 +11,11 @@ unsigned wrap(frame index, unsigned length) noexcept {
 }
 
 double period(const control_values& settings) noexcept {
-  return catalog::repeat_beats[unsigned(settings.division)];
+  return catalog::repeat_beats[unsigned(settings.division())];
 }
 
 double swing(const control_values& settings, frame i) noexcept {
-  return i % 2 ? settings.swing * .01 : 0.;
+  return i % 2 ? settings.swing() * .01 : 0.;
 }
 
 double width(const control_values& m, frame step) noexcept {
@@ -66,7 +66,7 @@ void repeat_cycle::seek(const control_values& m, beat_span time) noexcept {
 
 beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept {
   const auto& m = rule.base;
-  const auto mode = repeat_start(unsigned(m.clock));
+  const auto mode = repeat_start(unsigned(m.clock()));
   const bool join = !started && mode == repeat_start::join;
   if (!started) {
     start(m, time, mode);
@@ -82,9 +82,9 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept
   }
 
   const auto& grid = std::get<repeat_grid>(rule.drawing);
-  const auto length = unsigned(m.length);
+  const auto length = unsigned(m.length());
   const auto i = wrap(index, length);
-  const auto j = wrap(index, m.accent_length ? unsigned(m.accent_length) : length);
+  const auto j = wrap(index, m.accent_length() ? unsigned(m.accent_length()) : length);
   const auto& step = grid[i];
   visible = {int(i), int(j), grid[j].accent / 127.};
 
@@ -140,11 +140,11 @@ bool repeat_rule::accepts(node_id pad) const noexcept {
 
 bool repeat_rule::reserves(const note& key) const noexcept {
   const auto& m = settings.base;
-  return key.channel && key.channel == m.channel && accepts(key.pad);
+  return key.channel && key.channel == m.channel() && accepts(key.pad);
 }
 
 bool repeat_rule::follows(std::span<const key_state> inputs) const noexcept {
-  if (!settings.base.on || inputs.empty()) {
+  if (!settings.base.on() || inputs.empty()) {
     return false;
   }
   // a motion-only rule follows the keyboard without triggering a part.
@@ -171,7 +171,7 @@ unsigned repeat_rule::select(
   }
 
   const auto& m = settings.base;
-  const auto order = key_order(unsigned(m.order));
+  const auto order = key_order(unsigned(m.order()));
   if (order == key_order::up || order == key_order::down) {
     std::sort(output.begin(), output.begin() + count, [](const auto& a, const auto& b) {
       return a.trigger.key < b.trigger.key ||
@@ -179,7 +179,7 @@ unsigned repeat_rule::select(
     });
   }
   if (order != key_order::chord) {
-    const auto step = frame(std::floor(double(cycle.current()) / m.advance));
+    const auto step = frame(std::floor(double(cycle.current()) / m.advance()));
     output[0] = output[key_index(order, step, count)];
     count = 1;
   }
@@ -193,7 +193,7 @@ unsigned repeat_rule::select(
     key.shift = pitch - note.key;
     note.key = pitch;
     const int scaled = (note.velocity * int(accent) + 50) / 100;
-    note.velocity = m.velocity ? int(accent) : std::clamp(scaled, 1, 127);
+    note.velocity = m.velocity() ? int(accent) : std::clamp(scaled, 1, 127);
   }
   return count;
 }

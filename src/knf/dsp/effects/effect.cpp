@@ -21,13 +21,13 @@ namespace {
 void drive(
     double& low, const control_values& settings, double rate, std::span<float> audio
 ) noexcept {
-  const double input = signal::gain(settings.drive);
-  const double output = signal::gain(settings.trim);
-  const double coefficient = 1 - std::exp(-signal::tau * settings.tone / rate);
-  const double mix = settings.mix * .01;
+  const double input = signal::gain(settings.drive());
+  const double output = signal::gain(settings.trim());
+  const double coefficient = 1 - std::exp(-signal::tau * settings.tone() / rate);
+  const double mix = settings.mix() * .01;
 
   for (auto& sample : audio) {
-    const double wet = saturate(int(settings.type), sample * input);
+    const double wet = saturate(int(settings.type()), sample * input);
     low += coefficient * (wet - low);
     sample = float(sample + mix * (low * output - sample));
   }
@@ -51,7 +51,7 @@ void effect_channels::change_filter(
   auto& next = engines.get<filter_channel>(channel);
   const auto& old = prior.engines.get<filter_channel>(channel);
   next.current = {};
-  next.fading = filter_change{old.current, previous.values, previous.kind};
+  next.fading = filter_change{old.current, previous.values};
 }
 
 void effect_channels::process(
@@ -61,12 +61,12 @@ void effect_channels::process(
       channel,
       [&](filter_channel& filter) { filter.process(model, key, rate, audio); },
       [&](resonator_state& body) {
-        if (model.values.on) {
+        if (model.values.on()) {
           body.run(model, key, rate, audio);
         }
       },
       [&](drive_state& shaper) {
-        if (model.values.on) {
+        if (model.values.on()) {
           drive(shaper.low, model.values, rate, audio);
         }
       }

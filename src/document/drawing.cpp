@@ -114,7 +114,7 @@ bool reshape(
 ) {
   const auto* loaded = engine.current();
   const auto* spec = loaded ? loaded->find(id) : nullptr;
-  if (!spec || catalog::drawing_keys[unsigned(spec->kind)].empty()) {
+  if (!spec || catalog::drawing_keys[unsigned(spec->kind())].empty()) {
     return false;
   }
 
@@ -126,7 +126,7 @@ bool reshape(
   detail::json input(data);
   detail::reader decoder;
   detail::assets files{media, {}};
-  auto shape = detail::drawing(decoder, spec->kind, input.root(), files);
+  auto shape = detail::drawing(decoder, spec->kind(), input.root(), files);
   return !decoder.error && engine.exchange_drawing(id, scope, shape);
 }
 } // namespace knf::document

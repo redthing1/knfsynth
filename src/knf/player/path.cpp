@@ -9,7 +9,7 @@ namespace {
 std::vector<generator*> order_sources(part& layer) {
   std::vector<generator*> pending, ordered;
   for (auto& node : layer.sources) {
-    if (!is_source(node.module.kind) || (node.target && !is_oscillator(node.module.kind))) {
+    if (!is_source(node.module.kind()) || (node.target && !is_oscillator(node.module.kind()))) {
       return {};
     }
     pending.push_back(&node);
@@ -41,7 +41,7 @@ bool link_sources(std::span<generator* const> nodes, std::span<source> sources) 
     const auto dest = std::find_if(nodes.begin() + i + 1, nodes.end(), [=](auto* node) {
       return node->module.id == id;
     });
-    if (dest == nodes.end() || !is_oscillator((*dest)->module.kind)) {
+    if (dest == nodes.end() || !is_oscillator((*dest)->module.kind())) {
       return false;
     }
 
@@ -55,7 +55,7 @@ bool link_sources(std::span<generator* const> nodes, std::span<source> sources) 
 } // namespace
 
 bool program::build_path(part& layer) {
-  if (layer.settings.kind != module_kind::part || layer.amp.kind != module_kind::amp ||
+  if (layer.settings.kind() != module_kind::part || layer.amp.kind() != module_kind::amp ||
       layer.sources.empty() || layer.sources.size() > limits::chain ||
       layer.inserts.size() > limits::chain) {
     return false;
@@ -74,7 +74,7 @@ bool program::build_path(part& layer) {
   auto& result = paths.emplace_back(layer);
   if (layer.rule) {
     result.rule = find(layer.rule);
-    if (!result.rule || result.rule->kind != module_kind::repeat) {
+    if (!result.rule || result.rule->kind() != module_kind::repeat) {
       return false;
     }
   }
@@ -100,7 +100,7 @@ bool program::build_path(part& layer) {
 
   result.inserts.reserve(layer.inserts.size());
   for (auto& model : layer.inserts) {
-    if (!is_effect(model.kind)) {
+    if (!is_effect(model.kind())) {
       return false;
     }
     auto& effect = result.inserts.emplace_back(model);
