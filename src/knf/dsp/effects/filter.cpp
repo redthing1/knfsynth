@@ -1,3 +1,4 @@
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/signal.hpp"
 
@@ -223,17 +224,36 @@ void filter_state::run(
   }
 }
 
-void filter_change::apply(
+bool filter_change::apply(
     std::span<float> before, std::span<float> after, double key, double rate
 ) noexcept {
   if (settings.on) {
     old.run(kind, settings, key, rate, before);
   }
 
+  const double duration = rate * .006;
   for (unsigned i = 0; i < before.size(); ++i) {
-    const double amount = signal::unit(elapsed++ / (rate * .006));
+    const double amount = signal::unit(elapsed++ / duration);
     const double previous = before[i];
     after[i] = float(previous + (after[i] - previous) * amount);
+  }
+  return elapsed >= duration;
+}
+
+void filter_channel::process(
+    module_view model, double key, double rate, std::span<float> audio
+) noexcept {
+  sample_block previous;
+  if (fading) {
+    std::copy(audio.begin(), audio.end(), previous.begin());
+  }
+
+  if (model.values.on) {
+    current.run(model.kind, model.values, key, rate, audio);
+  }
+
+  if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate)) {
+    fading.reset();
   }
 }
 

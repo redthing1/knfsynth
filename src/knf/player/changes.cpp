@@ -5,17 +5,20 @@
 namespace knf::player {
 namespace {
 
-void move_processor(insert& to, insert& from, unsigned channel, auto read_previous) noexcept {
-  const auto old = from.controls.spec().kind;
+void transfer_insert(insert& to, insert* from, unsigned channel, auto previous) noexcept {
+  if (!from || from->processor.size() != to.processor.size()) {
+    to.processor.reset(channel);
+    return;
+  }
+
+  const auto old = from->controls.spec().kind;
   const auto next = to.controls.spec().kind;
   if (old == next) {
-    to.memory[channel] = from.memory[channel];
-    if (!to.changes.empty()) {
-      to.changes[channel] = from.changes[channel];
-    }
+    to.processor.inherit(channel, from->processor);
   } else if (is_filter(old) && is_filter(next)) {
-    const auto model = read_previous(from);
-    to.changes[channel] = {from.memory[channel].filter, model.values, old, 0};
+    to.processor.change_filter(channel, from->processor, previous(*from));
+  } else {
+    to.processor.reset(channel);
   }
 }
 
@@ -102,12 +105,11 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
   const auto chord = shared();
   for (auto& effect : next.bus) {
     auto* old = previous(effect.controls.spec().id);
-    if (old && old->processor && old->processor->memory.size() == effect.memory.size()) {
-      for (unsigned c = 0; c < effect.memory.size(); ++c) {
-        move_processor(effect, *old->processor, c, [&](insert& from) {
-          return from.controls.read(chord);
-        });
-      }
+    auto* prior = old ? old->processor : nullptr;
+    for (unsigned c = 0; c < effect.processor.size(); ++c) {
+      transfer_insert(effect, prior, c, [&](insert& from) {
+        return from.controls.read(chord);
+      });
     }
   }
 
@@ -141,14 +143,12 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
     for (auto& effect : path.inserts) {
       auto* old = previous(effect.controls.spec().id, pad);
-      if (!old || !old->processor || old->processor->memory.size() != effect.memory.size()) {
-        continue;
-      }
+      auto* prior = old ? old->processor : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];
         if (note.playing.trigger.pad == pad) {
-          move_processor(effect, *old->processor, note.slot, [&](insert& from) {
+          transfer_insert(effect, prior, note.slot, [&](insert& from) {
             const auto trigger = from.amp->trigger(note.scope, note.controls);
             return from.controls.read(note.scope, &note.controls, &trigger.local);
           });

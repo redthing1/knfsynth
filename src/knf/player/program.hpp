@@ -23,16 +23,9 @@ struct source {
 struct insert {
   target controls;
   target* amp{};
-  std::vector<dsp::effect_state> memory;
-  std::vector<dsp::filter_change> changes;
+  dsp::effect_channels processor;
 
   explicit insert(const module_spec& spec) : controls(spec) {}
-
-  void prepare(unsigned channels);
-  void reset(unsigned channel) noexcept;
-  void run(
-      unsigned channel, module_view, double key, double rate, std::span<float> audio
-  ) noexcept;
 };
 
 struct path {

@@ -12,8 +12,8 @@ void mixer::reset(std::span<insert> bus) noexcept {
   full.echo.reset();
   isolated.echo.reset();
   for (auto& effect : bus) {
-    for (unsigned ch = 0; ch < effect.memory.size(); ++ch) {
-      effect.reset(ch);
+    for (unsigned ch = 0; ch < effect.processor.size(); ++ch) {
+      effect.processor.reset(ch);
     }
   }
 
@@ -33,8 +33,8 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
     selected = id;
     isolated.echo.reset();
     for (auto& effect : bus) {
-      effect.reset(2);
-      effect.reset(3);
+      effect.processor.reset(2);
+      effect.processor.reset(3);
     }
   }
 
@@ -80,8 +80,8 @@ void mixer::process_bus(
   for (auto& effect : bus) {
     const auto model = effect.controls.read(controls);
     auto process = [&](dsp::stereo& block, unsigned offset) {
-      effect.run(offset, model, 60, rate, {block.left.data(), frames});
-      effect.run(offset + 1, model, 60, rate, {block.right.data(), frames});
+      effect.processor.process(offset, model, 60, rate, {block.left.data(), frames});
+      effect.processor.process(offset + 1, model, 60, rate, {block.right.data(), frames});
     };
     process(full.dry, 0);
     if (selected) {

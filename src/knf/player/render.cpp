@@ -12,7 +12,7 @@ double tail_ms(const path& path, const voice& note) noexcept {
       const auto& model = spec.values(note.scope);
       if (model.on) {
         // decay can be modulated separately for every note. use the tuning that is ringing.
-        const auto decay = effect.memory[note.slot].resonator.current.decay;
+        const auto decay = effect.processor.ringing_decay(note.slot);
         length = std::max(length, decay > 0 ? decay : model.decay);
       }
     }
@@ -158,7 +158,7 @@ activity renderer::render(
 
   for (auto& effect : layer.inserts) {
     const auto model = effect.controls.read(note.scope, &note.controls, &local);
-    effect.run(note.slot, model, pitch, time.rate, {dry.data(), time.frames});
+    effect.processor.process(note.slot, model, pitch, time.rate, {dry.data(), time.frames});
     if (listen.probe == effect.controls.spec().id) {
       std::copy_n(dry.begin(), time.frames, tap.begin());
       capture = true;

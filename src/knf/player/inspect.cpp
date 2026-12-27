@@ -12,9 +12,9 @@ void measure(observer& sink, insert& node, unsigned channel, bool stereo) noexce
     return;
   }
 
-  auto peak = std::exchange(node.memory[channel].filter.peak, 0.);
+  auto peak = node.processor.take_peak(channel);
   if (stereo) {
-    peak = std::max(peak, std::exchange(node.memory[channel + 1].filter.peak, 0.));
+    peak = std::max(peak, node.processor.take_peak(channel + 1));
   }
   sink.loss(spec.id, 10 * std::log10(1 + peak));
 }

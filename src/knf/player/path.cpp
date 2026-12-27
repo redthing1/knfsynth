@@ -120,40 +120,8 @@ void path::reset(unsigned voice) noexcept {
     node.voices.reset(voice);
   }
   for (auto& effect : inserts) {
-    effect.reset(voice);
+    effect.processor.reset(voice);
   }
 }
 
-void insert::prepare(unsigned channels) {
-  memory.resize(channels);
-  if (is_filter(controls.spec().kind)) {
-    changes.resize(channels);
-  }
-}
-
-void insert::reset(unsigned channel) noexcept {
-  memory[channel] = {};
-  if (!changes.empty()) {
-    changes[channel].kind = {};
-  }
-}
-
-void insert::run(
-    unsigned channel, module_view model, double key, double rate, std::span<float> audio
-) noexcept {
-  auto& processor = memory[channel];
-  if (changes.empty() || !is_filter(changes[channel].kind)) {
-    processor.process(model, key, rate, audio);
-    return;
-  }
-
-  auto& change = changes[channel];
-  dsp::sample_block previous;
-  std::copy(audio.begin(), audio.end(), previous.begin());
-  processor.process(model, key, rate, audio);
-  change.apply({previous.data(), audio.size()}, audio, key, rate);
-  if (change.elapsed >= rate * .006) {
-    change.kind = {};
-  }
-}
 } // namespace knf::player

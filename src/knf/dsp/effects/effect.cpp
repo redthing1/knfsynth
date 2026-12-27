@@ -1,6 +1,8 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <utility>
+
 namespace knf::dsp {
 double saturate(int type, double x) noexcept {
   switch (type) {
@@ -33,20 +35,50 @@ void drive(
 
 } // namespace
 
-void effect_state::process(
-    module_view model, double key, double rate, std::span<float> audio
-) noexcept {
-  if (!model.values.on) {
-    return;
+void effect_channels::prepare(module_kind kind, unsigned count) {
+  if (is_filter(kind)) {
+    engines.prepare<filter_channel>(count);
+  } else if (kind == module_kind::body) {
+    engines.prepare<resonator_state>(count);
+  } else {
+    engines.prepare<drive_state>(count);
   }
+}
 
-  if (is_filter(model.kind)) {
-    filter.run(model.kind, model.values, key, rate, audio);
-  } else if (model.kind == module_kind::body) {
-    resonator.run(model, key, rate, audio);
-  } else if (model.kind == module_kind::drive) {
-    drive(low, model.values, rate, audio);
-  }
+void effect_channels::change_filter(
+    unsigned channel, const effect_channels& prior, module_view previous
+) noexcept {
+  auto& next = engines.get<filter_channel>(channel);
+  const auto& old = prior.engines.get<filter_channel>(channel);
+  next.current = {};
+  next.fading = filter_change{old.current, previous.values, previous.kind};
+}
+
+void effect_channels::process(
+    unsigned channel, module_view model, double key, double rate, std::span<float> audio
+) noexcept {
+  engines.visit(
+      channel,
+      [&](filter_channel& filter) { filter.process(model, key, rate, audio); },
+      [&](resonator_state& body) {
+        if (model.values.on) {
+          body.run(model, key, rate, audio);
+        }
+      },
+      [&](drive_state& shaper) {
+        if (model.values.on) {
+          drive(shaper.low, model.values, rate, audio);
+        }
+      }
+  );
+}
+
+double effect_channels::take_peak(unsigned channel) noexcept {
+  return std::exchange(engines.get<filter_channel>(channel).current.peak, 0.);
+}
+
+double effect_channels::ringing_decay(unsigned channel) const noexcept {
+  return engines.get<resonator_state>(channel).current.decay;
 }
 
 } // namespace knf::dsp

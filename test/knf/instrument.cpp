@@ -199,6 +199,40 @@ void live_changes() {
   CHECK(edited.inspect().count == 0);
 }
 
+void return_from_audition() {
+  auto original = fixture::simple_patch();
+  auto& inserts = original.parts.front().inserts;
+  inserts.emplace_back(module_kind::body, 4);
+  inserts.back().drawing = mode_levels{1., .5, .25};
+  original.inserts.emplace_back(module_kind::drive, 5);
+
+  auto candidate = fixture::simple_patch();
+  candidate.parts.front().sources.front().module = module_spec(module_kind::noise, 6);
+
+  instrument audition(48000), reference(48000);
+  block a, b;
+  for (auto* player : {&audition, &reference}) {
+    player->install(program::prepare(original));
+    player->note_on({42, 57, 97});
+  }
+
+  a.render(audition);
+  b.render(reference);
+  CHECK(a == b && !a.silent());
+  auto retained = audition.install(program::prepare(candidate), false);
+  reference.install(program::prepare(candidate), false);
+  a.render(audition);
+  b.render(reference);
+  CHECK(a == b && !a.silent());
+
+  // a restored model with no matching live node must sound like a fresh one.
+  audition.install(std::move(retained), false);
+  reference.install(program::prepare(original), false);
+  a.render(audition);
+  b.render(reference);
+  CHECK(a == b && !a.silent());
+}
+
 void live_phrase() {
   auto data = fixture::simple_patch();
   data.parts[0].amp.base.send = 63;
@@ -375,6 +409,7 @@ void check_instrument() {
   fragmented_performance();
   restart_after_idle();
   live_changes();
+  return_from_audition();
   live_phrase();
   midi_performance();
   pad_keys();

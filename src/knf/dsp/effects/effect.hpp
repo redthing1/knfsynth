@@ -1,8 +1,10 @@
 #pragma once
 
+#include "knf/dsp/channels.hpp"
 #include "knf/patch/module.hpp"
 
 #include <complex>
+#include <optional>
 
 namespace knf::dsp {
 
@@ -30,7 +32,14 @@ struct filter_change {
   module_kind kind{};
   unsigned elapsed{};
 
-  void apply(std::span<float> before, std::span<float> after, double key, double rate) noexcept;
+  bool apply(std::span<float> before, std::span<float> after, double key, double rate) noexcept;
+};
+
+struct filter_channel {
+  filter_state current;
+  std::optional<filter_change> fading;
+
+  void process(module_view, double key, double rate, std::span<float> audio) noexcept;
 };
 
 struct resonator_state {
@@ -50,12 +59,36 @@ struct resonator_state {
   void run(module_view model, double key, double rate, std::span<float> audio) noexcept;
 };
 
-struct effect_state {
-  filter_state filter;
-  resonator_state resonator;
-  double low{};
+class effect_channels {
+  struct drive_state {
+    double low{};
+  };
 
-  void process(module_view model, double key, double rate, std::span<float> audio) noexcept;
+  channels<drive_state, filter_channel, resonator_state> engines;
+
+public:
+  void prepare(module_kind, unsigned count);
+
+  unsigned size() const noexcept {
+    return engines.size();
+  }
+
+  void reset(unsigned channel) noexcept {
+    engines.reset(channel);
+  }
+
+  void inherit(unsigned channel, const effect_channels& prior) noexcept {
+    engines.inherit(channel, prior.engines);
+  }
+
+  void change_filter(
+      unsigned channel, const effect_channels& prior, module_view previous
+  ) noexcept;
+  void process(
+      unsigned channel, module_view, double key, double rate, std::span<float> audio
+  ) noexcept;
+  double take_peak(unsigned channel) noexcept;
+  double ringing_decay(unsigned channel) const noexcept;
 };
 
 } // namespace knf::dsp
