@@ -141,42 +141,57 @@ unsigned segment(
   return unsigned(std::clamp(std::floor(length - 1e-9), 1., double(remaining)));
 }
 
-void add_partial(
-    double step,
-    double phase,
-    double scale,
-    coefficient first,
-    coefficient last,
-    std::span<float> audio,
-    float* group
-) noexcept {
-  const auto length = audio.size();
-  double real = first.real * scale;
-  double imag = first.imag * scale;
-  const double dr = (last.real * scale - real) / length;
-  const double di = (last.imag * scale - imag) / length;
-  if (!(real || imag || dr || di)) {
-    return;
-  }
+// a complex rotation advances one partial without a sine and cosine per sample.
+struct partial {
+  double real, imag, dr, di;
+  double x, y, dx, dy;
+  bool upper;
 
-  // a complex rotation advances one partial without evaluating sin and cos per sample.
-  const double dx = std::cos(step * signal::tau);
-  const double dy = std::sin(step * signal::tau);
-  double x = std::cos(phase * signal::tau);
-  double y = std::sin(phase * signal::tau);
-
-  for (unsigned i = 0; i < length; ++i) {
-    const double value = x * real - y * imag;
-    audio[i] += value;
-    if (group) {
-      group[i] += value;
+  bool begin(
+      double step,
+      double phase,
+      double scale,
+      coefficient first,
+      coefficient last,
+      unsigned length,
+      bool selected
+  ) noexcept {
+    real = first.real * scale;
+    imag = first.imag * scale;
+    dr = (last.real * scale - real) / length;
+    di = (last.imag * scale - imag) / length;
+    if (!(real || imag || dr || di)) {
+      return false;
     }
 
+    dx = std::cos(step * signal::tau);
+    dy = std::sin(step * signal::tau);
+    x = std::cos(phase * signal::tau);
+    y = std::sin(phase * signal::tau);
+    upper = selected;
+    return true;
+  }
+
+  double next() noexcept {
+    const double value = x * real - y * imag;
     const double previous = x;
     x = dx * x - dy * y;
     y = dx * y + dy * previous;
     real += dr;
     imag += di;
+    return value;
+  }
+};
+
+void sum_partials(auto partials, source_output& out, unsigned start, unsigned length) noexcept {
+  for (unsigned i = start; i < start + length; ++i) {
+    for (auto& partial : partials) {
+      const double value = partial.next();
+      out.audio[i] += value;
+      if (partial.upper) {
+        out.upper[i] += value;
+      }
+    }
   }
 }
 } // namespace
@@ -215,6 +230,9 @@ double partial_source::render(
       spectrum(bank, cursor, right);
     }
 
+    // interleave two independent rotations. each addition still rounds to float in order.
+    std::array<partial, 2> pair;
+    unsigned active = 0;
     for (unsigned i = 0; i < count; ++i) {
       const double increment = rates[i];
       const double phase = cycles[i];
@@ -223,10 +241,21 @@ double partial_source::render(
         continue;
       }
 
-      const double scale = unit((.49 - increment) * 22) * (bank.group[i] ? part : 1);
-      auto audio = std::span(out.audio).subspan(start, length);
-      auto* group = bank.group[i] ? out.upper.data() + start : nullptr;
-      add_partial(increment, phase, scale, left[i], moving ? right[i] : left[i], audio, group);
+      const bool upper = bank.group[i];
+      const double scale = unit((.49 - increment) * 22) * (upper ? part : 1);
+      const auto last = moving ? right[i] : left[i];
+      if (!pair[active].begin(increment, phase, scale, left[i], last, length, upper)) {
+        continue;
+      }
+
+      ++active;
+      if (active == pair.size()) {
+        sum_partials(std::span(pair), out, start, length);
+        active = 0;
+      }
+    }
+    if (active) {
+      sum_partials(std::span(pair).first<1>(), out, start, length);
     }
 
     if (moving) {
