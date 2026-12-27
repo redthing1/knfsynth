@@ -68,6 +68,9 @@
   flex-shrink: 1;
   padding: 0 5px;
 }
+.knf .setting.unwired .kf-knob {
+  opacity: 0.55;
+}
 .knf .module-title .kf-number {
   --knf-number-width: 54px;
 }

@@ -1,7 +1,7 @@
 import { fields, shapes, audioLinks } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { changes, same, samePhrase } from './changes.js'
-import { replace, route, responseValues, pasteResponse } from './compose.js'
+import { canFeed, replace, route, responseValues, pasteResponse } from './compose.js'
 import { validate } from './material.js'
 import { copy, address, spec, read, all, constituents, title as patchTitle } from './patch.js'
 import { ranges } from './ranges.js'
@@ -357,6 +357,23 @@ class Session {
     const pad = bundle.pad ? pastePad(patch, bundle) : patch.pads.find((d) => d.id === this.pad)
     if (!bundle.pad) this.placeParts(patch, bundle)
     return { patch: validate(patch), pad }
+  }
+
+  // wiring is shared across strokes. changing the mode of an existing
+  // connection is an ordinary value edit that can belong to one stroke.
+  feed(source, target, mode) {
+    const part = this.owners.get(source.id)
+    if (target && (!part?.sources.includes(target) || !canFeed(part, source, target)))
+      throw Error('Choose another oscillator in the same part')
+    const to = target?.id || ''
+    if (to === source.to) {
+      if (mode != null) this.update(source, 'link', mode)
+      return
+    }
+    this.edit(target ? 'Connect oscillator' : 'Disconnect oscillator', () => {
+      source.to = to
+      if (mode != null) this.update(source, 'link', mode)
+    })
   }
 
   connection(from, to, key) {

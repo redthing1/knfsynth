@@ -1,9 +1,9 @@
-import { audioLinks } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, $, icon, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { constituents, incoming } from '../model/patch.js'
 import { bankEditor } from '../modules/bank.js'
+import { edge } from '../modules/operators.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { newPad, padActions } from '../panels/performance.js'
@@ -54,16 +54,12 @@ function flow(b) {
   const inputs = b.sources.filter((m) => m.to)
   for (const m of inputs) {
     const to = get(m.to)
-    const arrow = live(span('audio-link'), (n) => {
-      n.textContent = audioLinks[val(m, 'link')].short + ' →'
-      n.title = m.name + ' → ' + to.name + ' · ' + audioLinks[val(m, 'link')].name
-    })
     const direct = live(span('direct', '+'), (n) => {
       const on = val(m, 'level') > 0 || incoming(editor.session.p, m.id, 'level').length
       n.style.opacity = on ? 1 : 0
       n.title = on ? 'Also mixed directly' : ''
     })
-    lane.append(row('audio-edge', shortcut(m, b), arrow, shortcut(to, b), direct))
+    lane.append(row('audio-edge', shortcut(m, b), edge(m, to), shortcut(to, b), direct))
   }
   const chain = div('quick-flow dry-flow')
   for (const m of devices(b)) {

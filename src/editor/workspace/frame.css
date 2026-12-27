@@ -289,7 +289,8 @@ body {
   max-width: calc(50% - 24px);
 }
 .audio-edge .direct,
-.audio-link {
+.knf .kf-btn.audio-link {
+  padding-inline: 1px;
   font-size: 10px;
   color: var(--knf-muted);
   white-space: nowrap;

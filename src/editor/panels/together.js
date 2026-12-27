@@ -1,32 +1,13 @@
-import { defs } from '../../knf/patch/catalog.js'
 import { span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
-import { targetTypes } from '../model/patch.js'
 import { fullEditor } from '../modules/panel.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
 import { part, get, editor } from '../workspace/context.js'
-import { toggleMap, reveal, revealPart } from '../workspace/focus.js'
+import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
-import { open } from '../workspace/navigation.js'
-
-// A temporary group of full editors shares the controls on the strip or
-// the destinations of a gesture. The regular Desk and its pins stay put.
-function available(paths) {
-  const ids = new Set(),
-    fields = new Set()
-  for (const path of paths) {
-    const [id, key] = path.split('.')
-    const m = get(id),
-      b = part(id)
-    if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key] || (b && b.pad !== editor.session.pad))
-      continue
-    fields.add(path)
-    ids.add(id)
-  }
-  return { ids: [...ids], fields }
-}
+import { groupTargets, openGroup, open } from '../workspace/navigation.js'
 
 function button(title, paths) {
-  const { ids, fields } = available(paths)
+  const { ids, fields } = groupTargets(paths)
   if (!ids.length) return null
   const label =
     ids.length +
@@ -49,22 +30,7 @@ function button(title, paths) {
           back()
           return
         }
-        const { view: v } = editor
-        if (!v.together && !v.bankId) v.scroll[editor.layout] = $('#editors').scrollTop
-        const editors = $('#editors')
-        const previous = v.together?.previous || {
-          focus: v.focus,
-          part: v.part,
-          width: editors.clientWidth,
-          height: editors.clientHeight
-        }
-        v.together = { title, previous, paths: [...paths], ids, fields }
-        v.bankId = null
-        v.scroll.Together = 0
-        if (!ids.includes(v.focus)) v.focus = ids[0]
-        v.part = part(v.focus)?.id || 'bus'
-        toggleMap(false)
-        editor.redraw.editors()
+        openGroup(title, paths)
       },
       'key together-button'
     ),
@@ -76,7 +42,7 @@ function refreshGroup(allowed) {
   const { view: v } = editor,
     a = v.together
   if (!a) return
-  const current = available(a.paths)
+  const current = groupTargets(a.paths)
   if (!current.ids.length || !allowed.has(v.focus) || !current.ids.includes(v.focus)) {
     v.together = null
     return

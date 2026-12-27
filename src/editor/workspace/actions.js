@@ -16,7 +16,6 @@ import {
   remove,
   addSource as patchAddSource,
   insert,
-  canFeed,
   clean,
   addMod as patchAddMod,
   publish
@@ -150,35 +149,6 @@ function addSound(b) {
         )
       )
   ])
-}
-
-function feed(m) {
-  const b = part(m.id)
-  const list = []
-  if (m.to)
-    list.push(
-      cmd('Mix only', () =>
-        editor.session.edit('Disconnect oscillator', () => {
-          m.to = ''
-          if (!m.level) m.level = 65
-        })
-      )
-    )
-  for (const t of b.sources.filter((t) => canFeed(b, m, t))) {
-    for (const [i, { name }] of audioLinks.entries()) {
-      list.push(
-        cmd(name + ' → ' + t.name, () =>
-          editor.session.edit('Connect oscillator', () => {
-            m.to = t.id
-            m.link = i
-            if (i === 2) m.depth = 100
-            else if (!m.depth) m.depth = 25
-          })
-        )
-      )
-    }
-  }
-  return scoped(list, false)
 }
 
 function switchType(m, type) {
@@ -339,7 +309,6 @@ export {
   addFx,
   addSound,
   addSource,
-  feed,
   switchType,
   moduleActions,
   addMod,

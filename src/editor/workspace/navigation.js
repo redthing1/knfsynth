@@ -1,5 +1,6 @@
-import { modulators } from '../../knf/patch/catalog.js'
+import { defs, modulators } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
+import { targetTypes } from '../model/patch.js'
 import { get, part, editor } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { listen } from './listening.js'
@@ -16,6 +17,44 @@ function setView(view) {
   editor.redraw.editors()
   reveal(editor.view.focus, view === 'Ranges')
   editor.documents.navigate()
+}
+
+// A temporary group of full editors shares the controls on the strip or
+// the destinations of a gesture. The regular Desk and its pins stay put.
+function groupTargets(paths) {
+  const ids = new Set(),
+    fields = new Set()
+  for (const path of paths) {
+    const [id, key] = path.split('.')
+    const m = get(id),
+      b = part(id)
+    if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key] || (b && b.pad !== editor.session.pad))
+      continue
+    fields.add(path)
+    ids.add(id)
+  }
+  return { ids: [...ids], fields }
+}
+
+function openGroup(title, paths) {
+  const { ids, fields } = groupTargets(paths)
+  if (!ids.length) return
+  const { view: v } = editor
+  const editors = $('#editors')
+  if (!v.together && !v.bankId) v.scroll[editor.layout] = editors.scrollTop
+  const previous = v.together?.previous || {
+    focus: v.focus,
+    part: v.part,
+    width: editors.clientWidth,
+    height: editors.clientHeight
+  }
+  v.together = { title, previous, paths: [...paths], ids, fields }
+  v.bankId = null
+  v.scroll.Together = 0
+  if (!ids.includes(v.focus)) v.focus = ids[0]
+  v.part = part(v.focus)?.id || 'bus'
+  toggleMap(false)
+  editor.redraw.editors()
 }
 
 function openBank(m) {
@@ -186,6 +225,8 @@ function selectStroke(scope) {
 export {
   setView,
   openBank,
+  groupTargets,
+  openGroup,
   closeBank,
   follow,
   dockPosition,

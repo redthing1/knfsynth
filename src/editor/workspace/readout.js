@@ -35,10 +35,13 @@ function showParam(p) {
   const s = editor.session,
     m = p.node
   if (!m) return
-  const desc =
+  const raw =
     m.kind === 'route'
       ? get(m.from).name + ' → ' + title(s.p, get(m.to), m.key)
       : title(s.p, m, p.key)
+  const target = m.kind === 'route' ? get(m.to) : m
+  const key = m.kind === 'route' ? m.key : p.key
+  const desc = key === 'depth' && !target.to ? 'No target · ' + raw : raw
   const value = [p.format(), p.secondary()].filter(Boolean).join(' · ')
   const stroke = s.has(m, p.key) ? strokeLabel(s) : 'Shared'
   read(desc, value, s.scopeFor(m) ? stroke : '')

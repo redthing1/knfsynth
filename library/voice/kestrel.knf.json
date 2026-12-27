@@ -38,7 +38,7 @@
         {
           "id": "n9",
           "kind": "osc",
-          "name": "Hard sync",
+          "name": "Driver",
           "on": 1,
           "pitch": 0,
           "cents": 0,

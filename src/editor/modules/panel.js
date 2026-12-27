@@ -1,6 +1,4 @@
 import {
-  canDrive,
-  audioLinks,
   shapes as patchShapes,
   synths,
   effects,
@@ -25,8 +23,8 @@ import {
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp } from '../model/patch.js'
-import { feed, switchType, scoped, moduleActions } from '../workspace/actions.js'
-import { frame, get, part, val, param, editor } from '../workspace/context.js'
+import { switchType, scoped, moduleActions } from '../workspace/actions.js'
+import { frame, part, val, param, editor } from '../workspace/context.js'
 import {
   knob,
   number,
@@ -42,6 +40,7 @@ import { selectStroke, highlight, open, zoomModule, pin, setView } from '../work
 import { bankLink } from './bank.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
+import { routing } from './operators.js'
 import { takeChooser } from './take.js'
 
 const shapeNames = ['sine', 'triangle', 'saw', 'square', 'bend']
@@ -55,19 +54,6 @@ function shapes(m) {
   const choices = choice(m, 'shape', { group: true, style: 'shapes' })
   $$('[role=radio]', choices).forEach((b, i) => (b.title = p.options[i].name))
   return choices
-}
-
-function io(m) {
-  const b = part(m.id)
-  if (b.sources.length < 2 || !canDrive(m)) return null
-  if (!feed(m).length) return null
-  const text = () => (m.to ? audioLinks[val(m, 'link')].short + ' → ' + get(m.to).name : 'Mix')
-  const btn = menu('Oscillator routing', () => feed(m), text(), 'key feed')
-  live(btn, (n) => {
-    n.textContent = text()
-    n.title = 'Audio routing · ' + text()
-  })
-  return btn
 }
 
 function frameSwitch(m) {
@@ -155,7 +141,7 @@ function cap(m, big) {
   n.append(gap())
   drawingLink(n, m)
   if (synths.includes(m.kind)) {
-    const sel = io(m)
+    const sel = routing(m)
     if (sel) n.append(sel)
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
@@ -273,6 +259,8 @@ function lines(m, big) {
 }
 
 function dials(m, big) {
+  const output =
+    m.to || editor.session.targets.has(m.id + '.depth') ? ['depth', ['level', 'Direct']] : ['level']
   const gain = m.to ? 'depth' : 'level',
     lvl = m.to ? 'Depth' : 'Level'
   switch (m.kind) {
@@ -280,27 +268,11 @@ function dials(m, big) {
       return ['wait', 'level', 'pan', 'send']
     case 'osc':
       return big
-        ? [
-            'skew',
-            'sub',
-            'phase',
-            'width',
-            ...(m.to ? ['depth'] : []),
-            ['level', m.to ? 'Direct' : 'Level']
-          ]
+        ? ['skew', 'sub', 'phase', 'width', ...output]
         : ['skew', 'sub', m.to ? ['level', 'Direct'] : 'width', [gain, lvl]]
     case 'wave':
       return big
-        ? [
-            'morph',
-            'tilt',
-            'odd',
-            'low',
-            'top',
-            'high',
-            ...(m.to ? ['depth'] : []),
-            ['level', m.to ? 'Direct' : 'Level']
-          ]
+        ? ['morph', 'tilt', 'odd', 'low', 'top', 'high', ...output]
         : ['morph', 'tilt', 'high', [gain, lvl]]
     case 'bank': {
       const scan = scanDials(m, big)
@@ -316,16 +288,7 @@ function dials(m, big) {
       return [...scanDials(m, big), 'tilt', 'shift', ...(big ? ['focus', 'key'] : []), 'level']
     case 'pulse':
       return big
-        ? [
-            'density',
-            'bend',
-            'bite',
-            'core',
-            'detail',
-            'drift',
-            ...(m.to ? ['depth'] : []),
-            ['level', m.to ? 'Direct' : 'Level']
-          ]
+        ? ['density', 'bend', 'bite', 'core', 'detail', 'drift', ...output]
         : ['density', 'bend', 'bite', [gain, lvl]]
     case 'filter':
     case 'ladder':
@@ -361,7 +324,12 @@ function modulePanel(m, big = false) {
     'rotaries',
     dials(m, big).map((item) => {
       let [key, caption] = typeof item === 'string' ? [item] : item
-      return knob(m, key, caption)
+      const dial = knob(m, key, caption)
+      if (key === 'depth' && !m.to) {
+        dial.classList.add('unwired')
+        $('[data-control]', dial).title += ' · choose an oscillator to hear this input'
+      }
+      return dial
     })
   )
   card.append(mid, bottom)
