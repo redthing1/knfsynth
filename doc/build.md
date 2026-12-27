@@ -81,6 +81,8 @@ With CLAP enabled, `ctest` also loads the built plug-in as a host would. It chec
 
 ## WebAssembly
 
+The offline player and the embedded editor use the same module. It requires [standard WebAssembly SIMD](https://emscripten.org/docs/porting/simd.html) for the oscillator and resonator. The browser player also uses AudioWorklet. Neither needs a server or shared memory.
+
 Install the [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-34) for your build machine. Set `WASI_SDK_PATH` to the extracted folder. With CMake 3.25 or newer run `cmake --workflow --preset web` to build, package and test. On Windows select Ninja via `CMAKE_GENERATOR`. To run the individual steps use a separate build directory.
 
 ```sh

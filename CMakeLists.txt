@@ -85,6 +85,12 @@ target_link_libraries(knf_document PUBLIC knf PRIVATE knf_json)
 knf_warnings(knf_document)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
+  # independent samples and resonator modes can use simd without reassociating sums.
+  set_property(SOURCE
+    src/knf/dsp/sources/oscillator.cpp
+    src/knf/dsp/effects/resonator.cpp
+    APPEND PROPERTY COMPILE_OPTIONS -msimd128)
+
   add_executable(knf_web
     src/host/wasm/documents.cpp
     src/host/monitor.cpp
