@@ -26,6 +26,8 @@ function delivery(player, report, recycle) {
       for (const item of m.items) pending.push({ type: 'recording', item })
       return
     }
+    // a preset change retires the old key handles before the new sound is ready.
+    if (pending.length && m.type === 'program' && m.restart) apply({ type: 'release' })
     if (!pending.length && m.type !== 'program') return apply(m)
     switch (m.type) {
       case 'panic':

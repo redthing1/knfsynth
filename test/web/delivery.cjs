@@ -76,6 +76,29 @@ test('a replacement becomes audible only when its whole recording has arrived', 
   assert.deepEqual(first, left)
 })
 
+test('a delayed preset change lets the previous keys release while the take loads', () => {
+  const { inbox, send, run, render, errors } = player()
+  const patch = library.get('init').open().patch
+  patch.parts[0].amp.r = 1
+  send({ type: 'program', patch, revision: 1 })
+  send({ type: 'on', id: 'old', key: 60, v: 96 })
+  for (let i = 0; i < 6; i++) render()
+
+  inbox.receive({ type: 'materials', items: [recording('long', 560000)] })
+  send({ type: 'program', patch: library.get('glass').open().patch, restart: true, revision: 2 })
+  send({ type: 'off', id: 'old' })
+  send({ type: 'on', id: 'new', key: 65, v: 96 })
+
+  assert.ok(render().some((x) => x !== 0))
+  for (let i = 1; i < 8; i++) render()
+  assert.equal(run.info().revision, 1)
+  assert.equal(run.info().count, 0)
+  render()
+  assert.equal(run.info().revision, 2)
+  assert.equal(run.info().pitch, 65)
+  assert.deepEqual(errors, [])
+})
+
 test('a queued restart plays the latest pressure and bend on both sides of a transfer', async () => {
   const { run, send, inbox, render, errors } = player()
   const audio = playback({ started: true }, { update() {}, error: assert.fail })
