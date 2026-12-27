@@ -71,6 +71,13 @@
       "category": "Kit",
       "pad": "n8"
     },
+    "offcut": {
+      "category": "Break kit",
+      "pad": "n9",
+      "dock": "Strip",
+      "zoom": 250,
+      "velocity": 110
+    },
     "tabletop": {
       "category": "Hand drums",
       "pad": "n7",
