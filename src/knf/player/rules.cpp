@@ -41,7 +41,7 @@ bool instrument::receive(note key) noexcept {
     }
     // the channel stays private even during a comparison with the steps.
     routed = true;
-    if (rule.settings.base.on() && rule.uses_midi()) {
+    if (rule.settings.base.on() && rule.uses_midi() && rule.accepts(key.input())) {
       control_end = now;
       replay({.trigger = key, .rule = rule.settings.id});
       if (events) {
@@ -71,9 +71,24 @@ void instrument::replay(const key_state& key, int position) noexcept {
   }
 }
 
-void instrument::release_rule(node_id rule, std::optional<node_id> pad) noexcept {
-  notes.release_rule(rule, now, pad);
-  played.release(rule, now, pad);
+void instrument::release_rule(node_id rule, std::optional<pad_stroke> input) noexcept {
+  notes.release_rule(rule, now, input);
+  played.release(rule, now, input);
+}
+
+void instrument::change_strokes(const path& layer) noexcept {
+  control_end = now;
+  auto& rule = *layer.rule;
+  for (const auto& target : rule.targets()) {
+    if (target.input.pad == layer.data.pad && !target.enabled) {
+      release_rule(rule.settings.id, target.input);
+    }
+  }
+
+  end_cycle(rule);
+  if (!rule.follows(notes.inputs())) {
+    rule.cycle = {};
+  }
 }
 
 void instrument::end_cycle(repeat_rule& rule, std::optional<beat_span> at) noexcept {

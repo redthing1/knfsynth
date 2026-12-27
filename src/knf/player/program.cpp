@@ -242,6 +242,14 @@ edit_result program::set(const edit& change) noexcept {
   if (!spec.set(change.port, change.scope, change.value)) {
     return edit_result::rejected;
   }
+
+  if (field == param::on && spec.kind() == module_kind::part) {
+    const auto& layer = *item.owner;
+    const auto pad = layer.data.pad;
+    if (pad && layer.rule && layer.rule->refresh(pad, sound.parts)) {
+      return edit_result::strokes_changed;
+    }
+  }
   if (before == spec.base[field]) {
     return edit_result::applied;
   }

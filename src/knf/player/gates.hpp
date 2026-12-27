@@ -32,7 +32,7 @@ class gates {
   struct open_gate {
     node_id rule;
     node_id parent;
-    node_id pad;
+    pad_stroke input;
     frame until;
     bool automatic;
     unsigned id;
@@ -61,7 +61,7 @@ public:
 
   void start(const key_state&, frame now, int position) noexcept;
   void cycle(node_id rule, frame now, cycle_phase) noexcept;
-  void release(node_id rule, frame now, std::optional<node_id> pad) noexcept;
+  void release(node_id rule, frame now, std::optional<pad_stroke> input) noexcept;
   void expire(std::span<const key_state> keys, frame now) noexcept;
   void stop(frame now) noexcept;
 

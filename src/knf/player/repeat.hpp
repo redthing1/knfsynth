@@ -44,7 +44,15 @@ public:
 };
 
 class repeat_rule {
-  std::vector<node_id> pads;
+  struct destination {
+    pad_stroke input;
+    bool enabled;
+
+    bool operator==(const destination&) const = default;
+  };
+
+  std::vector<destination> bindings;
+  const destination* find(pad_stroke) const noexcept;
 
 public:
   const module_spec& settings;
@@ -53,11 +61,12 @@ public:
 
   repeat_rule(const module_spec&, std::span<const part>);
 
-  std::span<const node_id> targets() const noexcept {
-    return pads;
+  std::span<const destination> targets() const noexcept {
+    return bindings;
   }
 
-  bool accepts(node_id pad) const noexcept;
+  bool refresh(node_id pad, std::span<const part>) noexcept;
+  bool accepts(pad_stroke) const noexcept;
   bool follows(std::span<const key_state>) const noexcept;
 
   bool reserves(const note&) const noexcept;
@@ -67,7 +76,7 @@ public:
   }
 
   bool plays_notes() const noexcept {
-    return !pads.empty() && !uses_midi();
+    return !bindings.empty() && !uses_midi();
   }
 
   // the caller owns a fixed buffer so selecting a chord never allocates.

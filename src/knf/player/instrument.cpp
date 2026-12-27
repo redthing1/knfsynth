@@ -188,6 +188,8 @@ bool instrument::set(const edit& change) noexcept {
   const auto result = loaded->set(change);
   if (result == edit_result::mode_changed) {
     notes.change_mode(loaded->sound.output.base, now, rate);
+  } else if (result == edit_result::strokes_changed) {
+    change_strokes(*loaded->index.find(change.id)->second.owner);
   } else if (
       result == edit_result::input_changed || result == edit_result::rule_changed ||
       result == edit_result::length_changed

@@ -31,7 +31,7 @@ struct insert {
 
 struct path {
   const part& data;
-  const module_spec* rule{};
+  repeat_rule* rule{};
   target amp;
   // zero until the first control block of each strike.
   std::array<double, limits::voices> duration{};
@@ -41,7 +41,7 @@ struct path {
   explicit path(const part& p) : data(p), amp(p.amp) {}
 
   node_id input() const noexcept {
-    return rule && rule->base.on() ? rule->id : 0;
+    return rule && rule->settings.base.on() ? rule->settings.id : 0;
   }
 
   void reset(unsigned voice) noexcept;
@@ -59,6 +59,7 @@ enum class edit_result {
   rejected,
   applied,
   mode_changed,
+  strokes_changed,
   timing_changed,
   rule_changed,
   length_changed,

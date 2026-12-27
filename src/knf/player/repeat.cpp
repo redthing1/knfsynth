@@ -132,19 +132,48 @@ void repeat_cycle::advance(double beats) noexcept {
 
 repeat_rule::repeat_rule(const module_spec& m, std::span<const part> parts) : settings(m) {
   for (const auto& part : parts) {
-    if (part.rule == m.id && !accepts(part.pad)) {
-      pads.push_back(part.pad);
+    if (part.rule != m.id || find({part.pad, false})) {
+      continue;
+    }
+    bindings.push_back({{part.pad, false}, true});
+    if (part.pad) {
+      bindings.push_back({{part.pad, true}, true});
+      refresh(part.pad, parts);
     }
   }
 }
 
-bool repeat_rule::accepts(node_id pad) const noexcept {
-  return std::find(pads.begin(), pads.end(), pad) != pads.end();
+const repeat_rule::destination* repeat_rule::find(pad_stroke input) const noexcept {
+  const auto found = std::ranges::find(bindings, input, &destination::input);
+  return found == bindings.end() ? nullptr : &*found;
+}
+
+// each stroke can switch a part off independently. the clock follows
+// that stroke only while at least one of its assigned parts is on.
+bool repeat_rule::refresh(node_id pad, std::span<const part> parts) noexcept {
+  bool changed = false;
+  for (auto& dst : bindings) {
+    if (dst.input.pad != pad) {
+      continue;
+    }
+    const auto scope = dst.input.alternate ? stroke::alternate : stroke::main;
+    const bool enabled = std::ranges::any_of(parts, [&](const auto& layer) {
+      return layer.pad == pad && layer.rule == settings.id && layer.settings.values(scope).on();
+    });
+    changed |= dst.enabled != enabled;
+    dst.enabled = enabled;
+  }
+  return changed;
+}
+
+bool repeat_rule::accepts(pad_stroke input) const noexcept {
+  const auto* dst = find(input);
+  return dst && dst->enabled;
 }
 
 bool repeat_rule::reserves(const note& key) const noexcept {
   const auto& m = settings.base;
-  return key.channel && key.channel == m.channel() && accepts(key.pad);
+  return key.channel && key.channel == m.channel() && find(key.input());
 }
 
 bool repeat_rule::follows(std::span<const key_state> inputs) const noexcept {
@@ -152,8 +181,8 @@ bool repeat_rule::follows(std::span<const key_state> inputs) const noexcept {
     return false;
   }
   // a motion-only rule follows the keyboard without triggering a part.
-  return pads.empty() || std::any_of(inputs.begin(), inputs.end(), [&](const auto& key) {
-           return accepts(key.trigger.pad);
+  return bindings.empty() || std::any_of(inputs.begin(), inputs.end(), [&](const auto& key) {
+           return accepts(key.trigger.input());
          });
 }
 
@@ -166,7 +195,7 @@ unsigned repeat_rule::select(
   }
   unsigned count = 0;
   for (const auto& key : inputs) {
-    if (count < output.size() && accepts(key.trigger.pad)) {
+    if (count < output.size() && accepts(key.trigger.input())) {
       output[count++] = key;
     }
   }

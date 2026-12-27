@@ -98,10 +98,12 @@ void instrument::transfer_rules(program& next) noexcept {
       release_rule(id);
       control_end = now;
     } else {
-      for (auto pad : old.targets()) {
-        if (!rule.accepts(pad)) {
+      for (const auto& target : old.targets()) {
+        if (std::ranges::find(rule.targets(), target) == rule.targets().end()) {
           same_targets = false;
-          release_rule(id, pad);
+          if (target.enabled) {
+            release_rule(id, target.input);
+          }
           control_end = now;
         }
       }

@@ -2,6 +2,8 @@
 #include "knf/player/voices.hpp"
 #include "knf/player/wiring.hpp"
 
+#include <algorithm>
+
 namespace knf::player {
 
 bool program::build_path(part& layer) {
@@ -23,15 +25,19 @@ bool program::build_path(part& layer) {
 
   auto& result = paths.emplace_back(layer);
   if (layer.rule) {
-    result.rule = find(layer.rule);
-    if (!result.rule || result.rule->kind() != module_kind::repeat) {
+    // all rules are in place before the first path takes a reference.
+    const auto rule =
+        std::ranges::find(repeats, layer.rule, [](const auto& r) { return r.settings.id; });
+    if (rule == repeats.end()) {
       return false;
     }
+    result.rule = &*rule;
   }
   if (!bind(layer.settings) || !bind(layer.amp, &result.amp)) {
     return false;
   }
 
+  index.at(layer.settings.id).owner = &result;
   index.at(layer.amp.id).owner = &result;
 
   const auto order = wire_sources(layer.sources);

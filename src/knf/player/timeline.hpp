@@ -10,6 +10,13 @@ namespace knf::player {
 using frame = std::int64_t;
 constexpr frame indefinite = std::numeric_limits<frame>::max();
 
+struct pad_stroke {
+  node_id pad{};
+  bool alternate{};
+
+  bool operator==(const pad_stroke&) const = default;
+};
+
 struct note {
   node_id id{};
   int key{48};
@@ -18,6 +25,10 @@ struct note {
   bool alternate{};
   node_id preview{};
   int channel{}; // 1–16 for MIDI, zero for local keys and pattern events
+
+  pad_stroke input() const noexcept {
+    return {pad, pad && alternate};
+  }
 };
 
 struct tempo {

@@ -481,3 +481,108 @@ test('the reserved channel cannot leak extra notes into the steps or change thei
   rule.on = 0
   assert.deepEqual(play(true), play(false))
 })
+
+test('only the receiving stroke starts the borrowed figure or sends it to capture', () => {
+  const source = library.get('relay').open().patch
+  const before = library.get('kit').open().patch
+  const rim = before.pads.find((pad) => pad.name === 'Rim')
+  const s = new Session(before)
+  s.select(rim.id, 'B')
+  const part = s.pasteParts(copyParts(source, source.parts.slice(1)))
+
+  function strike(patch, alt) {
+    const p = performance(patch)
+    p.message({ type: 'on', id: 'key', key: rim.key, pad: rim.id, v: alt ? 70 : 110, alt })
+    const left = new Float32Array(48000),
+      right = left.slice()
+    p.render(left, right)
+    return { left, right, notes: p.notes.filter((n) => n.rule === part.rule) }
+  }
+  const stick = strike(before, false)
+  const after = strike(s.p, false)
+  assert.equal(after.notes.length, 0)
+  assert.deepEqual(after, stick)
+
+  const tick = strike(s.p, true)
+  assert.ok(tick.notes.length > 1)
+  assert.ok(tick.notes.every((n) => n.alt))
+  assert.notDeepEqual(tick.left, strike(before, true).left)
+})
+
+test('a running roll follows the union of its layers on each stroke', () => {
+  for (const rebuild of [false, true]) {
+    const p = library.get('emptyKit').open().patch
+    const pad = p.pads[0].id
+    const rule = addMod(p, 'repeat', 'Roll', { length: 4, order: 0 })
+    const click = addPart(p, 'osc', 'Click', pad)
+    const body = addPart(p, 'osc', 'Body', pad)
+    click.rule = body.rule = rule.id
+    p.seq.bpm = 120
+    for (const step of rule.grid) {
+      step.action = 'hit'
+      step.gate = 90
+    }
+
+    const { message, run, notes, ends } = performance(p)
+    function power(part, stroke, value) {
+      const scope = pad + stroke
+      const local = (p.local[scope] ||= {})
+      local[part.id + '.on'] = value
+      if (rebuild) message({ type: 'program', patch: p, restart: false })
+      else message({ type: 'panel', changes: [{ id: part.id, key: 'on', value, scope }] })
+    }
+    const generated = () => notes.filter((n) => n.rule === rule.id)
+    for (const alt of [false, true])
+      message({ type: 'on', pad, key: 41, id: alt ? 'rim' : 'head', v: 90, alt })
+    run(180)
+    const [head, rim] = generated()
+    assert.deepEqual([head.alt, rim.alt], [false, true])
+
+    power(click, 'B', 0)
+    run(50)
+    assert.equal(ends.length, 0)
+    power(body, 'B', 0)
+    run(5950)
+    assert.deepEqual(
+      ends.map((n) => [n.id, n.frame]),
+      [
+        [rim.id, 230],
+        [head.id, 5400]
+      ]
+    )
+    assert.equal(generated().length, 3)
+    assert.equal(generated()[2].frame, 6000)
+    assert.equal(generated()[2].alt, false)
+
+    power(click, 'A', 0)
+    power(body, 'A', 0)
+    run(7000)
+    assert.equal(generated().length, 3)
+    assert.equal(ends.at(-1).frame, 6180)
+    power(body, 'B', 1)
+    run(25)
+    const last = generated().at(-1)
+    assert.deepEqual([last.alt, last.step, last.frame], [true, 0, 13180])
+  }
+})
+
+test('a silent stroke on a private return cannot trigger the pad or the steps', () => {
+  const p = library.get('emptyKit').open().patch
+  const pad = p.pads[0].id
+  const rule = addMod(p, 'repeat', 'Roll', { channel: 4, playback: 1 })
+  const layer = addPart(p, 'osc', 'Rim', pad)
+  layer.rule = rule.id
+  layer.on = 0
+  p.local[pad + 'B'] = { [layer.id + '.on']: 1 }
+  const { message, run, notes } = performance(p)
+  message({ type: 'on', key: 41, id: 'head', v: 115, channel: 4 })
+  assert.equal(run(128).count, 0)
+  assert.equal(notes.length, 0)
+
+  message({ type: 'on', key: 41, id: 'rim', v: 64, channel: 4 })
+  assert.equal(run(128).count, 1)
+  assert.deepEqual(
+    notes.map((n) => [n.rule, n.alt, n.v]),
+    [[rule.id, true, 64]]
+  )
+})

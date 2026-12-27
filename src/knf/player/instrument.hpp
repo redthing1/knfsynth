@@ -56,7 +56,8 @@ class instrument {
   void replay(const key_state&, int position = -1) noexcept;
   bool direct(node_id pad, node_id except = 0) const noexcept;
   void resume_direct(const program* previous, node_id disabled = 0) noexcept;
-  void release_rule(node_id, std::optional<node_id> pad = {}) noexcept;
+  void release_rule(node_id, std::optional<pad_stroke> input = {}) noexcept;
+  void change_strokes(const path&) noexcept;
   void end_cycle(repeat_rule&, std::optional<beat_span> at = {}) noexcept;
   void expire_inputs() noexcept;
   beat_span beats() const noexcept;

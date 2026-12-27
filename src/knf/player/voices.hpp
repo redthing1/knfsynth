@@ -104,7 +104,7 @@ public:
   voice* press(
       const strike&, const control_values&, frame now, double rate, bool audible = true
   ) noexcept;
-  void release_rule(node_id, frame now, std::optional<node_id> pad = {}) noexcept;
+  void release_rule(node_id, frame now, std::optional<pad_stroke> input = {}) noexcept;
   bool release(node_id, frame now, bool automatic = false) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
   void change_mode(const control_values&, frame now, double rate) noexcept;
