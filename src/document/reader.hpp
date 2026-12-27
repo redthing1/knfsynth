@@ -8,7 +8,7 @@ namespace knf::document::detail {
 module_kind kind_of(value item);
 bool asset_name(value id);
 
-void decode_recordings(reader&, value, recordings&);
+void read_recordings(reader&, value, recordings&, bool samples);
 
 struct assets {
   const recordings& available;

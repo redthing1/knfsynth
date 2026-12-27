@@ -24,7 +24,7 @@ result read_file(
     if (previous) {
       return {{}, "Unexpected recording data"};
     }
-    decode_recordings(decoder, items, loaded);
+    read_recordings(decoder, items, loaded, play || collected);
     if (decoder.error) {
       return {{}, decoder.error};
     }

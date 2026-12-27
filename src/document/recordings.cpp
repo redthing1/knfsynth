@@ -15,10 +15,11 @@ constexpr auto alphabet() {
   return values;
 }
 
+constexpr auto table = alphabet();
+
 // each four base64 characters are one signed little-endian 24-bit sample.
 // decode directly into immutable playback storage, with no temporary pcm buffer.
 bool decode(text pcm, std::vector<float>& output) {
-  static constexpr auto table = alphabet();
   output.resize(pcm.size() / 4);
   for (auto& sample : output) {
     const unsigned a = table[static_cast<unsigned char>(pcm[0])];
@@ -50,7 +51,7 @@ bool asset_name(value id) {
          });
 }
 
-void decode_recordings(reader& r, value list, recordings& out) {
+void read_recordings(reader& r, value list, recordings& out, bool samples) {
   constexpr auto reason = "Invalid recording";
   r.list(list, limits::parts * limits::chain * 6, reason, [&](value row) {
     const auto id = get(row, "id");
@@ -73,7 +74,11 @@ void decode_recordings(reader& r, value list, recordings& out) {
     auto item = std::make_shared<recording>();
     item->id = node_id(out.size() + 1);
     item->rate = rate;
-    if (!r.check(decode(pcm, item->audio), reason)) {
+    // indexing needs valid references and base64, but no playback buffers.
+    const auto valid =
+        samples ? decode(pcm, item->audio)
+                : std::ranges::all_of(pcm, [](unsigned char c) { return table[c] < 64; });
+    if (!r.check(valid, reason)) {
       return;
     }
     r.check(out.emplace(string(id), std::move(item)).second, "Duplicate recording");
@@ -100,7 +105,7 @@ const char* collect(std::string_view data, recordings& destination) {
   detail::json input(data);
   detail::reader decoder;
   recordings result;
-  detail::decode_recordings(decoder, input.root(), result);
+  detail::read_recordings(decoder, input.root(), result, true);
   if (!decoder.error) {
     destination = std::move(result);
   }
