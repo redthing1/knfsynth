@@ -38,7 +38,7 @@ bool CLAP_ABI value(const clap_plugin_t* self, clap_id id, double* out) noexcept
   if (!p || !out) {
     return false;
   }
-  *out = p->value.load(std::memory_order_relaxed);
+  *out = p->read();
   return true;
 }
 

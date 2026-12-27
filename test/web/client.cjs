@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
-const { publish } = require('../../src/editor/model/compose.js')
+const { addPart, publish } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
 const { MidiTake } = require('../../src/editor/model/midi_take.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
@@ -27,7 +27,7 @@ function studio(key = 'undertow', switchable = false, update = () => {}) {
     const audio = U.audio
     if (type === 'value') audio.value(change.node, change.key, change.value)
     else {
-      audio.commit()
+      audio.commit(change?.follow)
       if (type === 'structure') audio.program(U.s.p, U.s.solo, change)
     }
   }
@@ -295,4 +295,36 @@ test('a whole-sound audition keeps host lanes bound to the current sound', () =>
   assert.equal(other.value, previous)
   audio.audition(null)
   assert.deepEqual(packets[3], { type: 'audition' })
+})
+
+test('an unrelated graph edit keeps live lanes, a deliberate edit takes its own values', async () => {
+  const { s, packets } = studio()
+  const published = () => packets.filter((p) => p.type === 'program').at(-1)
+  const macro = s.byId.get(s.p.automation[0])
+  const lane = Number(macro.id.slice(1))
+  const follows = (target, field) =>
+    (published().follow ?? []).some(([node, key]) => node === target && key === field)
+
+  s.edit('Rename', () => (macro.name = 'Distance'))
+  await Promise.resolve()
+  assert.ok(follows(lane, 'value'))
+  assert.ok(follows(nodeIds.main, 'level'))
+
+  s.edit('Edit sound and volume', (p) => {
+    addPart(p, 'osc', 'Another')
+    p.main.level = -7
+  })
+  assert.ok(follows(lane, 'value'))
+  assert.ok(!follows(nodeIds.main, 'level'))
+  s.undo()
+  assert.ok(follows(lane, 'value'))
+  assert.ok(!follows(nodeIds.main, 'level'))
+
+  s.compare(1)
+  await Promise.resolve()
+  assert.equal(published().file.active, 1)
+  assert.equal(published().follow, undefined)
+
+  s.useSound(library.get('relay').open().patch)
+  assert.equal(published().follow, undefined)
 })

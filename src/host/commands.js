@@ -3,10 +3,11 @@ import { nodeIds, fields, shapes } from '../knf/patch/catalog.js'
 
 const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [kind, info.key]))
 
+const id = (key) => (!key ? 0 : (nodeIds[key] ?? Number(key.slice(1))))
+
 function commands() {
   const types = new Map()
 
-  const id = (key) => (!key ? 0 : (nodeIds[key] ?? Number(key.slice(1))))
   const scope = (local) => (!local ? 0 : local.endsWith('B') ? 2 : 1)
 
   function index(patch) {
@@ -81,4 +82,4 @@ function commands() {
   return message
 }
 
-export { commands }
+export { commands, id as nodeNumber }

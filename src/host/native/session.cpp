@@ -7,15 +7,25 @@ bool session::load(std::string file) {
   return offer(sound::open(fixed, std::move(file)), true);
 }
 
-bool session::revise(std::string file, std::vector<player::phase_copy> phases, bool reuse) {
+bool session::revise(std::string file, revision_options options) {
   if (!selected) {
     return false;
   }
-  auto next = sound::open(selected->kind, std::move(file), reuse ? selected.get() : nullptr);
+  auto next =
+      sound::open(selected->kind, std::move(file), options.reuse ? selected.get() : nullptr);
   if (!next) {
     return false;
   }
-  next->phases = std::move(phases);
+  // keep the same cell even if automation arrives between this offer
+  // and the first block that uses it. remapping a lane breaks the link.
+  for (size_t i = 0; i < next->parameters.size(); ++i) {
+    const auto& old = selected->parameters[i];
+    auto& target = next->parameters[i];
+    if (options.follow[i] && old.node == target.node && old.field == target.field) {
+      target.value = old.value;
+    }
+  }
+  next->phases = std::move(options.phases);
   return offer(std::move(next), false);
 }
 
@@ -64,7 +74,7 @@ bool session::remember(std::string file) {
     return false;
   }
   if (!output.synth) {
-    return revise(std::move(file), {}, true);
+    return revise(std::move(file), {.reuse = true});
   }
   const auto info = document::snapshot(file, selected->samples->audio, false);
   if (!selected->matches(info)) {
@@ -82,7 +92,7 @@ unsigned session::publish(const player::edit& change) noexcept {
   for (auto& control : selected->parameters) {
     if (control.node == change.id && control.port == change.port &&
         accepts(*control.field, *change.value)) {
-      control.value.store(*change.value, std::memory_order_relaxed);
+      control.write(*change.value);
       return control.id;
     }
   }

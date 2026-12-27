@@ -3,6 +3,8 @@
 #include "knf/player/keyboard.hpp"
 
 #include <atomic>
+#include <bitset>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -17,7 +19,18 @@ struct parameter {
   node_id node{};
   const port_info* field{};
   unsigned port{};
-  std::atomic<double> value{};
+
+  // a live binding can outlast the graph that first exposed it. the main
+  // thread owns all references. playback only reads or writes the cell.
+  std::shared_ptr<std::atomic<double>> value;
+
+  double read() const noexcept {
+    return value ? value->load(std::memory_order_relaxed) : field->initial;
+  }
+
+  void write(double next) noexcept {
+    value->store(next, std::memory_order_relaxed);
+  }
 
   player::edit current() const noexcept;
 };
@@ -102,6 +115,12 @@ public:
   void reset() noexcept;
 };
 
+struct revision_options {
+  bool reuse{};
+  std::vector<player::phase_copy> phases{};
+  std::bitset<sound::control_count> follow{};
+};
+
 class session {
   const std::optional<device> fixed;
   std::unique_ptr<sound> selected, retained;
@@ -121,9 +140,7 @@ public:
   session& operator=(const session&) = delete;
 
   bool load(std::string file);
-  bool revise(
-      std::string file, std::vector<player::phase_copy> phases = {}, bool reuse = false
-  );
+  bool revise(std::string file, revision_options options = {});
   bool remember(std::string file);
   std::unique_ptr<player::program> prepare_audition(
       std::string_view file, bool reuse, audition_scope scope

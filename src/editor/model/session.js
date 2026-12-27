@@ -156,6 +156,7 @@ class Session {
       ? { name: old.name, pattern: old.pattern }
       : step(old.name, old.p, this.p)
     this.record(snapshot, old.tuned)
+    return snapshot.follow
   }
   record(snapshot, tuned) {
     this.state.past.push(snapshot)
@@ -204,8 +205,8 @@ class Session {
       this.finish(true)
       throw e
     }
-    this.finish()
-    this.refresh({ edits, phases, swapped })
+    const follow = this.finish()
+    this.refresh({ edits, phases, swapped, follow })
     return result
   }
   // a phrase edit owns the event list and the ids it allocates. leave the
@@ -277,7 +278,7 @@ class Session {
     for (const [id, key] of snap.follow) control(snap.p, id)[key] = control(before, id)[key]
     dst.push({ ...snap, p: before })
     this.state.p = snap.p
-    this.refresh({ edits: changes(before, this.p) })
+    this.refresh({ edits: changes(before, this.p), follow: snap.follow })
   }
   reset() {
     this.edit('Reset patch', () => {

@@ -73,7 +73,7 @@ bool performance::set(unsigned id, double value) noexcept {
         !synth->set({p.node, p.port, stroke::shared, value})) {
       return false;
     }
-    p.value.store(value, std::memory_order_relaxed);
+    p.write(value);
     return true;
   }
   return false;

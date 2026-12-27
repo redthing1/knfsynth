@@ -102,6 +102,58 @@ void live_material() {
   project.deactivate();
 }
 
+void automation_while_editing() {
+  session project(device::voice);
+  const auto original = preset_file("undertow");
+  CHECK(project.load(original));
+  CHECK(project.activate(48000));
+
+  auto window = std::make_unique<editor::connection>(project);
+  window->receive("ready");
+  window->display(48000);
+
+  auto& output = project.begin_block();
+  const auto node = project.current().find(101)->node;
+  const auto level = project.current().find(1)->node;
+  const auto baseline = project.current().find(101)->current().value;
+
+  // the editor's last poll was before the DAW started writing both controls.
+  auto file = original;
+  file.replace(file.find("Travel"), 6, "Distance");
+  const auto revise = R"({"type":"program","follow":[[)" + std::to_string(node) +
+                      R"(,"value"],[)" + std::to_string(level) + R"(,"level"]],"file":)" +
+                      file + "}";
+  CHECK(output.set(101, 68.25));
+  CHECK(output.set(1, -9.75));
+  CHECK(window->receive(revise) == editor::result::loaded);
+  CHECK(project.current().find(101)->label.find("Distance") != std::string::npos);
+  CHECK(project.current().find(101)->current().value == 68.25);
+
+  // a second edit can supersede the offer before either graph is adopted.
+  CHECK(window->receive(revise) == editor::result::loaded);
+  in_audio_callback = true;
+  CHECK(output.set(101, 81.75));
+  project.begin_block();
+  in_audio_callback = false;
+  const auto* graph = output.player().current();
+  CHECK(graph->find(node)->base.value() == 81.75);
+  CHECK(graph->settings().output.base.level() == -9.75);
+
+  const auto saved = sound::open(device::voice, project.current().save());
+  CHECK(saved && saved->find(101)->current().value == 81.75);
+  CHECK(saved->find(1)->current().value == -9.75);
+
+  // a deliberate replacement can reuse IDs without inheriting values.
+  CHECK(
+      window->receive(R"({"type":"program","file":)" + original + "}") == editor::result::loaded
+  );
+  CHECK(output.set(101, 33));
+  project.begin_block();
+  CHECK(project.current().find(101)->current().value == baseline);
+  CHECK(output.player().current()->find(node)->base.value() == baseline);
+  project.deactivate();
+}
+
 void session_edits() {
   using editor::result;
   session project(device::voice);
@@ -450,5 +502,6 @@ int main() {
   switch_instrument();
   expression_ownership();
   session_edits();
+  automation_while_editing();
   live_material();
 }

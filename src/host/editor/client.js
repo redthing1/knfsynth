@@ -1,6 +1,6 @@
 import { media } from '../../editor/model/material.js'
 import { recall } from '../../editor/workspace/recall.js'
-import { commands } from '../commands.js'
+import { commands, nodeNumber } from '../commands.js'
 import { monitor } from '../monitor.js'
 import { playback } from '../playback.js'
 import { nodeIds } from '../../knf/patch/catalog.js'
@@ -10,7 +10,7 @@ import { nodeIds } from '../../knf/patch/catalog.js'
 function client(ui, send) {
   const port = { mode: 'Native', sampleRate: 0, running: false, started: true }
   const encode = commands()
-  let audio, meters, revision, published, host, samples, waiting
+  let audio, meters, revision, published, host, samples, waiting, follow
   let loading = false,
     pending = false,
     save = false
@@ -69,6 +69,8 @@ function client(ui, send) {
       save = false
       if (loading) return
       delete cmd.patch
+      if (follow?.length && !cmd.restart)
+        cmd.follow = follow.map(([id, key]) => [nodeNumber(id), key])
       samples = prepare(cmd, snapshot())
     } else if (loading && cmd.type !== 'focus') return
     if (cmd.type === 'panel' && cmd.changes.some((x) => x.kind === 'take')) {
@@ -78,7 +80,20 @@ function client(ui, send) {
     post(cmd)
   }
 
-  function commit() {
+  function remember() {
+    const file = snapshot()
+    if (bindings() !== published || material(file) !== samples) {
+      audio.program(ui.editor.session.p, ui.editor.session.solo)
+    } else {
+      delete file.recordings
+      post({ type: 'remember', file })
+    }
+  }
+
+  function commit(unchanged) {
+    // undo already knows which controls the edit left alone. the host
+    // may have written those controls since the last editor poll.
+    follow = unchanged
     save = true
     if (pending) return
     pending = true
@@ -87,15 +102,9 @@ function client(ui, send) {
       pending = false
       audio.flush()
       send('finish')
-      if (!save) return
+      if (save) remember()
       save = false
-      const file = snapshot()
-      if (bindings() !== published || material(file) !== samples) {
-        audio.program(ui.editor.session.p, ui.editor.session.solo)
-      } else {
-        delete file.recordings
-        post({ type: 'remember', file })
-      }
+      follow = undefined
     })
   }
 

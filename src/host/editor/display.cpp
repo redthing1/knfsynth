@@ -71,7 +71,7 @@ std::string connection::display(double rate) {
     auto* item = yyjson_mut_arr_add_arr(doc, params);
     yyjson_mut_arr_add_uint(doc, item, p.node);
     yyjson_mut_arr_add_strn(doc, item, p.field->key.data(), p.field->key.size());
-    yyjson_mut_arr_add_real(doc, item, p.value.load(std::memory_order_relaxed));
+    yyjson_mut_arr_add_real(doc, item, p.read());
   }
 
   size_t length{};

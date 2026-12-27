@@ -6,7 +6,7 @@ namespace knf::host {
 static_assert(std::atomic<double>::is_always_lock_free);
 
 player::edit parameter::current() const noexcept {
-  return {node, port, stroke::shared, value.load(std::memory_order_relaxed)};
+  return {node, port, stroke::shared, read()};
 }
 
 void sound::bind(
@@ -18,9 +18,9 @@ void sound::bind(
   control.label = info->name;
   control.field = info;
   control.port = unsigned(info - ports(kind).data());
-  control.value.store(
-      node ? graph->find(node)->base[info->field] : info->initial, std::memory_order_relaxed
-  );
+  if (node) {
+    control.value = std::make_shared<std::atomic<double>>(graph->find(node)->base[info->field]);
+  }
 }
 
 sound::sound(

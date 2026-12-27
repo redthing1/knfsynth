@@ -46,7 +46,8 @@ let previousStep = -1,
 function notify(type, object) {
   if (!editor.session) return
   const s = editor.session
-  if (type === 'history' || type === 'structure' || type === 'settle') editor.audio.commit?.()
+  if (type === 'history' || type === 'structure' || type === 'settle')
+    editor.audio.commit?.(object?.follow)
   if (type === 'history') {
     historyButtons()
     if (object.tuned) showPattern()

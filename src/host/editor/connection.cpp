@@ -15,6 +15,44 @@ bool flag(value data, const char* field) noexcept {
   return yyjson_get_bool(get(data, field));
 }
 
+std::optional<revision_options> read_revision(value data, const sound& previous) {
+  revision_options options{.reuse = flag(data, "reuse")};
+  auto pairs = get(data, "phases");
+  if (yyjson_arr_size(pairs) % 2 ||
+      yyjson_arr_size(pairs) > 2 * limits::parts * limits::chain) {
+    return {};
+  }
+  for (size_t i = 0; i < yyjson_arr_size(pairs); i += 2) {
+    options.phases.push_back(
+        {unsigned(yyjson_get_uint(yyjson_arr_get(pairs, i))),
+         unsigned(yyjson_get_uint(yyjson_arr_get(pairs, i + 1)))}
+    );
+  }
+
+  const auto follow = get(data, "follow");
+  if (follow &&
+      (!yyjson_is_arr(follow) ||
+       yyjson_arr_size(follow) > ports(module_kind::main).size() + limits::macro_slots)) {
+    return {};
+  }
+  const auto& controls = previous.parameters;
+  for (size_t i = 0; i < yyjson_arr_size(follow); ++i) {
+    const auto item = yyjson_arr_get(follow, i);
+    const auto node = yyjson_get_uint(yyjson_arr_get(item, 0));
+    const auto key = string(yyjson_arr_get(item, 1));
+    if (yyjson_arr_size(item) != 2 || !node || key.empty()) {
+      return {};
+    }
+    for (size_t j = 0; j < controls.size(); ++j) {
+      const auto& parameter = controls[j];
+      if (parameter.node == node && parameter.field->key == key) {
+        options.follow.set(j);
+      }
+    }
+  }
+  return options;
+}
+
 std::optional<action> change(session& project, value item) {
   const auto id = number(item, "target");
   const auto scope = number(item, "local");
@@ -127,23 +165,15 @@ result connection::receive(std::string_view packet) {
     return send(audition{scope, std::move(graph)}) ? result::sent : result::invalid;
   }
   if (type == "program") {
-    std::vector<player::phase_copy> phases;
-    auto pairs = get(data, "phases");
-    if (yyjson_arr_size(pairs) % 2 ||
-        yyjson_arr_size(pairs) > 2 * limits::parts * limits::chain) {
+    auto options = read_revision(data, project.current());
+    if (!options) {
       return result::invalid;
     }
-    for (size_t i = 0; i < yyjson_arr_size(pairs); i += 2) {
-      phases.push_back(
-          {unsigned(yyjson_get_uint(yyjson_arr_get(pairs, i))),
-           unsigned(yyjson_get_uint(yyjson_arr_get(pairs, i + 1)))}
-      );
-    }
+
     auto bytes = encode(get(data, "file"));
-    const bool ok =
-        flag(data, "restart")
-            ? project.load(std::move(bytes))
-            : project.revise(std::move(bytes), std::move(phases), flag(data, "reuse"));
+    const bool ok = flag(data, "restart")
+                        ? project.load(std::move(bytes))
+                        : project.revise(std::move(bytes), std::move(*options));
     if (!ok) {
       return result::invalid;
     }

@@ -57,7 +57,7 @@ void reuse_kit(host::session& session, const std::string& edit) {
   CHECK(first_take() == original);
   const auto edited = session.current().save();
   CHECK(!document::validate(edited));
-  CHECK(session.revise(edit, {}, true));
+  CHECK(session.revise(edit, {.reuse = true}));
   session.begin_block();
   CHECK(first_take() == original);
   CHECK(output.set(101, 64.25) && output.set(1, -11.25) && output.set(3, -1));
