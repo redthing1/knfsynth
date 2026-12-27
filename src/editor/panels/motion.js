@@ -1,0 +1,136 @@
+import { fixed, modulators, labels } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
+import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
+import { midi } from '../fabric/parameter.js'
+import { paths } from '../model/patch.js'
+import { envelope } from '../modules/envelope.js'
+import { chart } from '../modules/graph.js'
+import { modActions, addMod } from '../workspace/actions.js'
+import { tint, editor } from '../workspace/context.js'
+import { pair, slides, knob, number, choice, power, source } from '../workspace/controls.js'
+import { live } from '../workspace/live.js'
+import { follow } from '../workspace/navigation.js'
+import { repeatPreview } from './repeat.js'
+
+function sources() {
+  return [...fixed, ...editor.session.p.mods]
+}
+
+function modHead(m) {
+  const n = live(
+    short('See where ' + m.name + ' goes', '', () => follow({ from: m.id }), 'flat use-count'),
+    (b) => {
+      const count = paths(editor.session.p, m.id).length
+      b.hidden = !count && m.kind === 'repeat'
+      b.textContent = count + ' →'
+    }
+  )
+  return head(
+    'motion-header',
+    source(m),
+    gap(),
+    m.kind === 'env' ? envelope.start(m) : null,
+    n,
+    power(m),
+    menu(m.name + ' actions', () => modActions(m), '', 'plain')
+  )
+}
+
+function modPanel(m) {
+  const h = modHead(m),
+    section = panel('motion-panel inset', h)
+  tint(section, m)
+  section.dataset.module = m.id
+  if (m.kind === 'repeat') {
+    section.append(repeatPreview(m))
+  } else if (m.kind === 'map') {
+    const keys = live(span('map-keys'), (n) => {
+      n.textContent = m.input ? '' : midi(m.start) + ' → ' + midi(m.end)
+    })
+    section.append(
+      row(
+        'mod-mid',
+        div(
+          'display',
+          chart(m),
+          row('extras map-input', choice(m, 'input', { arrows: false }), keys)
+        ),
+        div('mini-fields', pair(m, 'start'), pair(m, 'end'), pair(m, 'curve'))
+      )
+    )
+  } else if (m.kind === 'env') {
+    const pairs = row('env-slides', slides(m))
+    section.append(
+      row(
+        'mod-mid',
+        div('display', chart(m), row('extras', pair(m, 'wait', 'Delay'), pair(m, 'curve', 'Bend'))),
+        pairs
+      )
+    )
+  } else {
+    const choices = row(
+      'extras lfo-mode',
+      choice(m, 'type', { arrows: false }),
+      choice(m, 'clock', { arrows: false })
+    )
+    const tempo = live(
+      div('tempo', number(m, 'rate'), choice(m, 'division', { arrows: false })),
+      (node) => {
+        node.firstChild.hidden = m.clock === 3
+        node.lastChild.hidden = m.clock !== 3
+      }
+    )
+    section.append(
+      row(
+        'mod-mid',
+        div('display', chart(m), choices),
+        div('mini-fields', tempo, pair(m, 'phase'), pair(m, 'bend'))
+      )
+    )
+  }
+  return section
+}
+
+function macros(ms) {
+  const box = panel(
+    'macros',
+    head(
+      'motion-header',
+      'Macros',
+      gap(),
+      icon('Add a macro', 'plus', () => addMod('macro'))
+    )
+  )
+  const dials = row('macro-set')
+  for (const m of ms) {
+    const label = source(m, 'source macro-source')
+    const slot = editor.session.p.automation?.indexOf(m.id) ?? -1
+    label.title += slot >= 0 ? ' · Host macro ' + (slot + 1) : ' · Right-click for automation'
+    dials.append(div('macro', knob(m, 'value', ''), label))
+  }
+  box.append(dials)
+  return box
+}
+
+function motions() {
+  const a = editor.session.p.mods
+  const r = div('motions')
+  const mac = a.filter((m) => m.kind === 'macro')
+  if (mac.length) r.append(macros(mac))
+  for (const m of a.filter((m) => m.kind !== 'macro')) r.append(modPanel(m))
+  if (!a.length) r.append(quickAdd())
+  return r
+}
+
+function quickAdd() {
+  return row(
+    'add-mod',
+    modulators.map((kind) => short('Add ' + labels[kind], '+ ' + labels[kind], () => addMod(kind)))
+  )
+}
+
+function sourceEditor(m) {
+  return m.kind === 'macro' ? macros([m]) : modPanel(m)
+}
+
+export { sources, sourceEditor, motions }
