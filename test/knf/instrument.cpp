@@ -387,6 +387,53 @@ void midi_performance() {
   CHECK(player.inspect().count == 0);
 }
 
+void playing_mode_edits() {
+  for (const bool rebuild : {false, true}) {
+    auto data = fixture::simple_patch();
+    data.output.base[param::glide] = 0;
+    instrument player(48000);
+    player.install(program::prepare(data));
+    const auto mode = fixture::parameter(module_kind::main, "mode");
+    const auto change = [&](double next) {
+      if (rebuild) {
+        data.output.base[param::mode] = next;
+        player.install(program::prepare(data), false);
+      } else {
+        CHECK(player.set({data.output.id, mode, stroke::shared, next}));
+      }
+    };
+
+    block audio;
+    player.note_on({11, 48, 100});
+    audio.render(player);
+    player.note_on({12, 60, 100});
+    const auto start = player.inspect().current->start;
+    audio.render(player);
+
+    // the newer attack becomes the lead. its predecessor fades only once.
+    change(2);
+    for (int i = 0; i < 5; ++i) {
+      audio.render(player);
+    }
+    CHECK(player.inspect().count == 1 && player.inspect().current->start == start);
+    player.note_on({13, 67, 100});
+    CHECK(player.inspect().pitch == 67 && player.inspect().current->start == start);
+    player.note_off(13);
+    CHECK(player.inspect().pitch == 60 && player.inspect().count == 1);
+
+    change(1);
+    CHECK(player.inspect().current->playing.gate == indefinite);
+    player.note_off(12);
+    CHECK(player.inspect().pitch == 48);
+    change(0);
+    CHECK(player.inspect().current->playing.gate == indefinite);
+    player.note_on({14, 60, 100});
+    CHECK(player.inspect().count == 2);
+    player.note_off(11);
+    CHECK(player.inspect().current->playing.gate == indefinite);
+  }
+}
+
 void ringing_decay() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts[0];
@@ -446,6 +493,7 @@ void check_instrument() {
   return_from_audition();
   live_phrase();
   midi_performance();
+  playing_mode_edits();
   pad_keys();
   ringing_decay();
 }

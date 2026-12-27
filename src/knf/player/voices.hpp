@@ -107,7 +107,7 @@ public:
   void release_rule(node_id, frame now, std::optional<node_id> pad = {}) noexcept;
   bool release(node_id, frame now, bool automatic = false) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
-  void release_lead(frame now) noexcept;
+  void change_mode(const control_values&, frame now, double rate) noexcept;
   unsigned available(unsigned frames, frame now) const noexcept;
   void retire(unsigned position) noexcept;
   void reset() noexcept;

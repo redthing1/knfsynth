@@ -256,8 +256,7 @@ std::unique_ptr<program> instrument::install(
     loop(running);
   } else {
     if (loaded->sound.output.base.mode() != next->sound.output.base.mode()) {
-      control_end = now;
-      notes.release_lead(now);
+      notes.change_mode(next->sound.output.base, now, rate);
     }
     transfer(*next, phases);
 

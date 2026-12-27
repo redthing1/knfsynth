@@ -115,11 +115,29 @@ void voices::release_rule(node_id rule, frame now, std::optional<node_id> pad) n
   }
 }
 
-void voices::release_lead(frame now) noexcept {
-  if (lead) {
-    lead->playing.gate = now;
+void voices::change_mode(const control_values& output, frame now, double rate) noexcept {
+  // changing how the next key plays is never a key-up.
+  if (!output.mode()) {
+    lead = nullptr;
+    return;
   }
-  lead = nullptr;
+  if (lead) {
+    return;
+  }
+
+  // fold a chord into its newest held voice. leave tails and repeats alone.
+  for (unsigned i = count; i > 0; --i) {
+    auto& v = (*this)[i - 1];
+    const auto& key = v.playing;
+    if (key.trigger.pad || key.rule || key.gate <= now || v.fade.start != indefinite) {
+      continue;
+    }
+    if (!lead) {
+      lead = &v;
+    } else {
+      v.fade.begin(now, rate);
+    }
+  }
 }
 
 bool voices::release(node_id id, frame now, bool automatic) noexcept {
@@ -144,15 +162,15 @@ void voices::expire(const control_values& output, frame now, double rate) noexce
     return;
   }
 
-  const bool lift_lead = held[keys - 1].gate <= now;
   auto end = std::remove_if(held.begin(), held.begin() + keys, [=](const auto& key) {
     return key.gate <= now;
   });
   keys = unsigned(end - held.begin());
 
-  if (!keys) {
-    release_lead(now);
-  } else if (lead && lift_lead) {
+  if (lead && !keys) {
+    lead->playing.gate = now;
+    lead = nullptr;
+  } else if (lead && lead->playing.gate <= now) {
     // only the top note changed. resume the previous held key without an attack.
     lead->retarget(held[keys - 1], lead->pitch(now, rate), now, output.glide());
   }
