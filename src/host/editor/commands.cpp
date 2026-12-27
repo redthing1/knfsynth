@@ -5,7 +5,7 @@
 namespace knf::host::editor {
 static_assert(std::atomic<unsigned>::is_always_lock_free);
 
-bool commands::send(version stamp, action command) noexcept {
+bool commands::send(session& project, action command) noexcept {
   const auto slot = written.load(std::memory_order_relaxed);
   const auto consumed = read.load(std::memory_order_acquire);
   // an exchanged shape comes back in its original slot. reclaim it on
@@ -23,8 +23,11 @@ bool commands::send(version stamp, action command) noexcept {
   const bool overflow = pending == capacity - 1;
   if (overflow) {
     command = signal::close;
+  } else if (auto* change = std::get_if<control>(&command)) {
+    change->published = project.publish(change->edit);
   }
-  items[slot % capacity] = {stamp, std::move(command)};
+
+  items[slot % capacity] = {project.current().identity(), std::move(command)};
   written.store(slot + 1, std::memory_order_release);
   return !overflow;
 }
@@ -41,17 +44,21 @@ void commands::finish(gesture_sink& sink) noexcept {
   }
 }
 
-void commands::apply(action& command, performance& output, gesture_sink& sink) noexcept {
+void commands::apply(
+    action& command, performance& output, gesture_sink& sink, bool current
+) noexcept {
   if (auto* change = std::get_if<control>(&command)) {
-    const auto id = change->published;
     const auto& edit = change->edit;
-    if (!id) {
-      if (output.playing()) {
+    if (!change->published) {
+      if (current && output.playing()) {
         output.player().set(edit);
       }
       return;
     }
-    if (!edit.value || !output.set(id, *edit.value)) {
+
+    // a followed lane keeps its gesture even when its graph has changed.
+    const auto id = output.apply_binding(change->published);
+    if (!id) {
       return;
     }
     const auto end = touched.begin() + held;
@@ -149,15 +156,14 @@ void commands::consume(performance& output, gesture_sink& sink) noexcept {
     if (item.stamp.preset != stamp.preset) {
       continue;
     }
-    if (item.stamp.revision != stamp.revision &&
-        (std::holds_alternative<audition>(item.command) ||
-         std::holds_alternative<control>(item.command) ||
-         std::holds_alternative<shape>(item.command) ||
-         std::holds_alternative<std::unique_ptr<phrase>>(item.command) ||
-         std::holds_alternative<holds>(item.command))) {
+    const bool current = item.stamp.revision == stamp.revision;
+    if (!current && (std::holds_alternative<audition>(item.command) ||
+                     std::holds_alternative<shape>(item.command) ||
+                     std::holds_alternative<std::unique_ptr<phrase>>(item.command) ||
+                     std::holds_alternative<holds>(item.command))) {
       continue;
     }
-    apply(item.command, output, sink);
+    apply(item.command, output, sink, current);
   }
   read.store(cursor, std::memory_order_release);
 }

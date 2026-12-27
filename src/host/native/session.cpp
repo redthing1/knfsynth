@@ -133,18 +133,18 @@ bool session::remember(std::string file) {
   return true;
 }
 
-unsigned session::publish(const player::edit& change) noexcept {
+parameter::binding session::publish(const player::edit& change) noexcept {
   if (change.scope != stroke::shared || !change.id || !change.value) {
-    return 0;
+    return {};
   }
   for (auto& control : selected->parameters) {
     if (control.node == change.id && control.port == change.port &&
         accepts(*control.field, *change.value)) {
       control.write(*change.value);
-      return control.id;
+      return control.value;
     }
   }
-  return 0;
+  return {};
 }
 
 bool session::activate(double rate, player::note_listener* listener) {

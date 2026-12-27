@@ -133,11 +133,16 @@ void automation_while_editing() {
   CHECK(project.current().find(101)->current().value == 68.25);
 
   // a second edit can supersede the offer before either graph is adopted.
+  // the host still needs the gesture, without rolling back its more recent write.
+  gestures host;
+  CHECK(window->receive(panel(project.current(), 42.5)) == editor::result::sent);
+  CHECK(window->receive("finish") == editor::result::sent);
   CHECK(window->receive(revise) == editor::result::loaded);
   in_audio_callback = true;
   CHECK(output.set(101, 81.75));
-  project.begin_block();
+  window->consume(project.begin_block(), host);
   in_audio_callback = false;
+  CHECK(host.count == 1 && !host.active && host.last == 42.5);
   const auto* graph = output.player().current();
   CHECK(graph->find(node)->base.value() == 81.75);
   CHECK(graph->settings().output.base.level() == -9.75);
@@ -146,14 +151,63 @@ void automation_while_editing() {
   CHECK(saved && saved->find(101)->current().value == 81.75);
   CHECK(saved->find(1)->current().value == -9.75);
 
-  // a deliberate replacement can reuse IDs without inheriting values.
+  // a deliberate replacement can reuse IDs without inheriting values or gestures.
+  CHECK(window->receive(panel(project.current(), 77)) == editor::result::sent);
   CHECK(
       window->receive(R"({"type":"program","file":)" + original + "}") == editor::result::loaded
   );
   CHECK(output.set(101, 33));
-  project.begin_block();
+  window->consume(project.begin_block(), host);
+  CHECK(host.count == 1 && !host.active);
   CHECK(project.current().find(101)->current().value == baseline);
   CHECK(output.player().current()->find(node)->base.value() == baseline);
+  project.deactivate();
+}
+
+void last_value_during_block() {
+  // model a drag and a structural edit arriving just after the reader
+  // takes its batch. the rest of that batch must leave the newer cell alone.
+  struct interleaved : gestures {
+    editor::connection* window{};
+    std::string last_edit, revise;
+
+    void value(unsigned id, double next) noexcept override {
+      gestures::value(id, next);
+      if (count == 1) {
+        CHECK(window->receive(last_edit) == editor::result::sent);
+        CHECK(window->receive("finish") == editor::result::sent);
+        CHECK(window->receive(revise) == editor::result::loaded);
+      }
+    }
+  } host;
+
+  session project(device::voice);
+  const auto file = preset_file("undertow");
+  CHECK(project.load(file));
+  CHECK(project.activate(48000));
+  const auto node = project.current().find(101)->node;
+
+  auto window = std::make_unique<editor::connection>(project);
+  window->receive("ready");
+  window->display(48000);
+  host.window = window.get();
+  host.last_edit = panel(project.current(), 42.5);
+  host.revise = R"({"type":"program","follow":[[)" + std::to_string(node) +
+                R"(,"value"]],"file":)" + file + "}";
+
+  CHECK(window->receive(panel(project.current(), 21)) == editor::result::sent);
+  CHECK(window->receive(panel(project.current(), 22)) == editor::result::sent);
+  window->consume(project.begin_block(), host);
+  CHECK(host.active && host.count == 2 && host.last == 22);
+
+  in_audio_callback = true;
+  auto& output = project.begin_block();
+  window->consume(output, host);
+  in_audio_callback = false;
+
+  CHECK(!host.active && host.count == 3 && host.last == 42.5);
+  CHECK(output.player().current()->find(node)->base.value() == 42.5);
+  CHECK(project.current().find(101)->read() == 42.5);
   project.deactivate();
 }
 
@@ -293,6 +347,9 @@ void session_edits() {
     full = edit(i % 100) == result::invalid;
   }
   CHECK(full);
+  const auto accepted = project.current().find(101)->read();
+  CHECK(edit(100) == result::invalid);
+  CHECK(project.current().find(101)->read() == accepted);
   CHECK(window->receive(R"({"type":"off","handle":1500000002})") == result::invalid);
 
   in_audio_callback = true;
@@ -673,6 +730,7 @@ int main() {
   expression_ownership();
   session_edits();
   automation_while_editing();
+  last_value_during_block();
   queued_splits();
   live_material();
 }

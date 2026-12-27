@@ -59,6 +59,21 @@ void performance::reset() noexcept {
   synth->reset();
 }
 
+unsigned performance::apply_binding(const parameter::binding& binding) noexcept {
+  for (const auto& p : active->parameters) {
+    if (p.value != binding) {
+      continue;
+    }
+    // the producer may already have published a later point in the drag.
+    // read the current value without writing an older one back to the cell.
+    if (synth && listening != audition_scope::sound && !synth->set(p.current())) {
+      return 0;
+    }
+    return p.id;
+  }
+  return 0;
+}
+
 bool performance::set(unsigned id, double value) noexcept {
   for (auto& p : active->parameters) {
     if (p.id != id) {

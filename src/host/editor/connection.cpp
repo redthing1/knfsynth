@@ -53,7 +53,7 @@ std::optional<revision_options> read_revision(value data, const sound& previous)
   return options;
 }
 
-std::optional<action> change(session& project, value item) {
+std::optional<action> change(value item) {
   const auto id = number(item, "target");
   const auto scope = number(item, "local");
   if (!id || scope > 2) {
@@ -107,12 +107,12 @@ std::optional<action> change(session& project, value item) {
   if (yyjson_is_num(data)) {
     edit.value = yyjson_get_num(data);
   }
-  return control{edit, project.publish(edit)};
+  return control{edit};
 }
 } // namespace
 
 bool connection::send(action message) {
-  return input.send(project.current().identity(), std::move(message));
+  return input.send(project, std::move(message));
 }
 
 result connection::receive(std::string_view packet) {
@@ -212,7 +212,7 @@ result connection::receive(std::string_view packet) {
     }
     auto iter = yyjson_arr_iter_with(changes);
     while (auto* item = yyjson_arr_iter_next(&iter)) {
-      auto update = change(project, item);
+      auto update = change(item);
       if (!update || !send(std::move(*update))) {
         return result::invalid;
       }

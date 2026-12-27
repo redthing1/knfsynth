@@ -43,7 +43,7 @@ struct expression {
 
 struct control {
   player::edit edit;
-  unsigned published;
+  parameter::binding published{};
 };
 
 struct shape {
@@ -93,10 +93,10 @@ class commands {
   unsigned count{};
   void lift(performance&) noexcept;
   void finish(gesture_sink&) noexcept;
-  void apply(action&, performance&, gesture_sink&) noexcept;
+  void apply(action&, performance&, gesture_sink&, bool current) noexcept;
 
 public:
-  bool send(version stamp, action) noexcept;
+  bool send(session&, action) noexcept;
   void consume(performance&, gesture_sink&) noexcept;
 };
 } // namespace editor

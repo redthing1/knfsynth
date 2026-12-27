@@ -22,7 +22,8 @@ struct parameter {
 
   // a live binding can outlast the graph that first exposed it. the main
   // thread owns all references. playback only reads or writes the cell.
-  std::shared_ptr<std::atomic<double>> value;
+  using binding = std::shared_ptr<std::atomic<double>>;
+  binding value;
 
   double read() const noexcept {
     return value ? value->load(std::memory_order_relaxed) : field->initial;
@@ -107,6 +108,7 @@ public:
     return *synth;
   }
 
+  unsigned apply_binding(const parameter::binding&) noexcept;
   bool set(unsigned id, double value) noexcept;
   void play(std::span<const player::key_action>) noexcept;
   void audition(std::unique_ptr<player::program>& trial, audition_scope scope) noexcept;
@@ -146,7 +148,7 @@ public:
   std::unique_ptr<player::program> prepare_audition(
       std::string_view file, bool reuse, audition_scope scope
   ) const;
-  unsigned publish(const player::edit&) noexcept;
+  parameter::binding publish(const player::edit&) noexcept;
   bool activate(double sample_rate, player::note_listener* listener = nullptr);
   void deactivate() noexcept;
 
