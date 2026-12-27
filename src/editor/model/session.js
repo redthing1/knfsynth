@@ -426,10 +426,11 @@ class Session {
   localize(m, pad, patch = this.p) {
     if (!this.local || pad !== this.pad) return m
     const id = address(m, 'on')
+    const power = read(patch, m, 'on', this.local)
     m.on = 0
     const other = pad + (this.scope === 'B' ? 'A' : 'B')
     if (patch.local[other]) delete patch.local[other][id]
-    ;(patch.local[this.local] ||= {})[id] = 1
+    ;(patch.local[this.local] ||= {})[id] = power
     return m
   }
   reflect(id, key, value) {

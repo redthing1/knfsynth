@@ -18,8 +18,8 @@ function applyStroke(nodes, fields) {
 }
 
 // use the same stroke when switching to a parked engine later.
-function flattenStroke({ parts, links, bus }, local, scope) {
-  applyStroke([...contents(parts), ...links], local[scope])
+function flattenStroke({ parts, links, bus }, scope, fields) {
+  applyStroke([...contents(parts), ...links], fields)
   const parked = []
   for (const v of variants(parts, bus)) {
     applyStroke([v, ...v.parked], v.locals[scope])
@@ -29,8 +29,15 @@ function flattenStroke({ parts, links, bus }, local, scope) {
   return parked
 }
 
+function forStroke({ parts, links, mods, strokes }, scope) {
+  if (!['shared', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
+  const data = copy({ parts, links, mods, strokes: {} })
+  const id = scope === 'shared' ? '' : parts[0].pad + scope
+  flattenStroke(data, id, strokes[scope])
+  return data
+}
+
 function copyParts(p, parts, scope = 'both') {
-  if (!['shared', 'both', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
   const pad = parts[0]?.pad
   if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
 
@@ -38,12 +45,13 @@ function copyParts(p, parts, scope = 'both') {
   const owned = new Set(contents(parts).map((m) => m.id))
   const links = p.links.filter((l) => owned.has(l.to))
   for (const l of links) owned.add(l.id)
-  const parked = variants(parts).flatMap((v) => v.parked)
+  const saved = variants(parts)
+  const parked = saved.flatMap((v) => v.parked)
   const uses = new Set([...links, ...parked].flatMap((l) => [l.from, l.via]))
   for (const part of parts) if (part.rule) uses.add(part.rule)
 
   const strokes = {}
-  if (pad && scope === 'both') {
+  if (pad) {
     for (const suffix of ['A', 'B']) {
       const locals = p.local[pad + suffix] || {}
       for (const [field, value] of Object.entries(locals))
@@ -51,15 +59,20 @@ function copyParts(p, parts, scope = 'both') {
     }
   }
 
-  const data = copy({ parts, strokes, links, mods: p.mods.filter((m) => uses.has(m.id)) })
-  if (pad && scope !== 'both') {
-    const selected = scope === 'shared' ? '' : pad + scope
-    flattenStroke(data, p.local, selected)
+  const data = { parts, strokes, links, mods: p.mods.filter((m) => uses.has(m.id)) }
+  if (scope !== 'both') return forStroke(data, scope)
+
+  // a shared copy can outlive its source patch. keep the names only when
+  // choosing a stroke could change the result, including a parked engine.
+  if (pad && (strokes.A || strokes.B || saved.some((v) => Object.keys(v.locals).length))) {
+    const d = p.pads.find((d) => d.id === pad)
+    data.strokeNames = [d.main, d.alt]
   }
-  return data
+  return copy(data)
 }
 
 function paste(p, bundle, pad = '', share = false) {
+  if (!pad && bundle.strokeNames) throw Error('Choose a stroke')
   const { parts, links, mods, strokes } = copy(bundle)
   const ids = new Map(),
     saved = variants(parts),
@@ -142,4 +155,4 @@ function pastePad(p, data, share = false) {
   return pad
 }
 
-export { flattenStroke, copyParts, paste, copyPad, pastePad, nextKey }
+export { flattenStroke, forStroke, copyParts, paste, copyPad, pastePad, nextKey }

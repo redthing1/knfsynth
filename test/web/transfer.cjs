@@ -7,7 +7,13 @@ const { media, validate } = require('../../src/editor/model/material.js')
 const { read, lookup, incoming, copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { choke } = require('../../src/editor/model/choke.js')
-const { copyPad, copyParts, paste, pastePad } = require('../../src/editor/model/transfer.js')
+const {
+  copyPad,
+  copyParts,
+  forStroke,
+  paste,
+  pastePad
+} = require('../../src/editor/model/transfer.js')
 const { translate } = require('../../src/editor/model/translate.js')
 
 const patch = (key) => library.get(key).open().patch
@@ -173,4 +179,66 @@ test('every factory side can lend all the parts of a key or pad without linking 
       assert.deepEqual(source, before)
     }
   }
+})
+
+test('borrowing a layered stroke leaves its muted layers available but silent', () => {
+  const source = patch('kit')
+  const parts = source.parts.slice(0, 2)
+  parts[0].on = 0
+  const suffix = parts[0].pad + 'A'
+  source.local[suffix] = {
+    ...source.local[suffix],
+    [parts[0].id + '.on']: 1,
+    [parts[1].id + '.on']: 0
+  }
+  const data = copyParts(source, parts, 'A')
+
+  const s = new Session(patch('emptyKit'))
+  s.select(s.pad, 'B')
+  const trial = s.audition(data)
+  s.pasteParts(data)
+  assert.deepEqual(s.p, trial.patch)
+  const added = s.group.slice(-2)
+  assert.deepEqual(
+    added.map((b) => s.val(b, 'on')),
+    [1, 0]
+  )
+  assert.deepEqual(
+    added.map((b) => read(s.p, b, 'on', s.pad + 'A')),
+    [0, 0]
+  )
+  assert.deepEqual(
+    added.map((b) => b.on),
+    [0, 0]
+  )
+  s.undo()
+  assert.deepEqual(s.p, s.initial[0])
+})
+
+test('a clipboard stroke resolves active and parked settings even after the kit changes', () => {
+  const kit = patch('hold')
+  const [b] = kit.parts
+  const [take] = b.sources
+  const key = b.pad + 'B'
+  kit.local[key][take.id + '.asset'] = { id: 'deepTap' }
+  replace(kit, take, 'osc')
+  b.on = 0
+  kit.local[key][b.id + '.on'] = 1
+  const data = copyParts(kit, [b])
+  const expected = copyParts(kit, [b], 'B')
+  const target = new Session(patch('init'))
+  assert.throws(() => target.pasteParts(data), /stroke/i)
+  assert.deepEqual(target.p, target.initial[0])
+  kit.local[key][b.id + '.on'] = 0
+  const rim = forStroke(data, 'B')
+  assert.deepEqual(rim, expected)
+  assert.equal(forStroke(data, 'A').parts[0].on, 0)
+  assert.equal(rim.parts[0].on, 1)
+  const layer = target.pasteParts(rim)
+  assert.equal(layer.on, 1)
+  const sound = layer.sources[0]
+  target.swapModule(sound, 'take')
+  assert.equal(target.byId.get(sound.id).asset.id, 'deepTap')
+  assert.deepEqual(target.p.local, {})
+  validate(target.p)
 })

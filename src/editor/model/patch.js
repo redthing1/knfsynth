@@ -19,10 +19,14 @@ const targetTypes = new Set([...synths, ...effects, 'amp', 'echo', 'main'])
 const destinations = (p) => [...p.parts.flatMap(constituents), ...p.bus, p.echo, p.main]
 const bipolar = (m) => m?.kind === 'lfo' || m?.id === 'random'
 const address = (obj, key) => obj.id + '.' + key
-const read = (p, obj, key, scope) =>
-  scope && p.local[scope]?.[address(obj, key)] != null
-    ? p.local[scope][address(obj, key)]
-    : obj[key]
+const field = (obj, key, overrides) => overrides?.[address(obj, key)] ?? obj[key]
+const read = (p, obj, key, scope) => field(obj, key, scope && p.local[scope])
+
+function partEnabled(b, overrides) {
+  const on = (m) => field(m, 'on', overrides)
+  return !!(on(b) && on(b.amp) && b.sources.some(on))
+}
+
 function spec(p, m, k) {
   if (m.kind === 'route' && k === 'scale' && bipolar(lookup(p, m.from))) return routeScale
   if (m.kind === 'route' && k === 'amount') {
@@ -86,6 +90,7 @@ export {
   bipolar,
   address,
   read,
+  partEnabled,
   spec,
   title,
   copy,

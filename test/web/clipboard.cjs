@@ -69,3 +69,24 @@ test('Voice copies have no stroke choice', (t) => {
   assert.deepEqual(data.parts, [tone])
   assert.equal(partMenu()[0].name, 'Paste Tone')
 })
+
+test('a shared drum layer offers the two source strokes when pasting onto keys', (t) => {
+  const s = open(t, 'emptyKit')
+  const b = s.group[0]
+  b.on = 0
+  s.p.local[s.pad + 'B'] = { [b.id + '.on']: 1 }
+  copy(partActions(b), 'Copy part · both strokes')
+  assert.equal(partMenu()[0].name, 'Paste ' + b.name)
+
+  s.select(s.pad, 'A')
+  const options = () =>
+    partMenu()
+      .filter((c) => c.name.startsWith('Paste'))
+      .map((c) => c.name)
+  assert.deepEqual(options(), [
+    'Paste ' + b.name + ' · Head (off) → Head',
+    'Paste ' + b.name + ' · Rim → Head'
+  ])
+  editor.current.s = new Session(library.get('init').open().patch)
+  assert.deepEqual(options(), ['Paste ' + b.name + ' · Head (off)', 'Paste ' + b.name + ' · Rim'])
+})

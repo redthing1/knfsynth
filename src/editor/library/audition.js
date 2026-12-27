@@ -1,6 +1,6 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { clamp, read } from '../model/patch.js'
+import { clamp, partEnabled, read } from '../model/patch.js'
 import { editor } from '../workspace/context.js'
 
 let current
@@ -18,13 +18,12 @@ function previewNote(patch, pad, parts, alt) {
   const v = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
   const note = { id: 'borrow', key, v, pad: pad?.id || '', alt }
   const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
-  const enabled = (m) => read(patch, m, 'on', scope)
 
   // keep the played pitch before matching touch. both coordinates must
   // belong to the same active range on the stroke we're about to hear.
   let best = Infinity
   for (const b of parts) {
-    if (!enabled(b) || !enabled(b.amp) || !b.sources.some(enabled)) continue
+    if (!partEnabled(b, patch.local[scope])) continue
     const pitch = pad ? key : clamp(key, b.keyLow, b.keyHigh)
     const velocity = clamp(v, read(patch, b, 'velLow', scope), read(patch, b, 'velHigh', scope))
     const distance = 128 * Math.abs(pitch - key) + Math.abs(velocity - v)

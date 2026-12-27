@@ -24,7 +24,7 @@ function asVoice(source, pad, alt) {
   p.name = (d.name + ' · ' + (alt ? d.alt : d.main)).slice(0, limits.name)
   p.pads = []
   p.parts = p.parts.filter((b) => b.pad === pad)
-  const parked = flattenStroke(p, p.local, scope)
+  const parked = flattenStroke(p, scope, p.local[scope])
   p.local = {}
   p.main.mode = 0
   let limited = false

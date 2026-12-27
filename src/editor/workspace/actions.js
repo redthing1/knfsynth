@@ -20,9 +20,9 @@ import {
   addMod as patchAddMod,
   publish
 } from '../model/compose.js'
-import { constituents, unique, copy } from '../model/patch.js'
+import { constituents, unique, partEnabled, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
-import { copyParts } from '../model/transfer.js'
+import { copyParts, forStroke } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard } from './context.js'
@@ -32,10 +32,24 @@ import { openBank, follow, open, pin } from './navigation.js'
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
-  const bundle = clipboard.part
-  if (bundle) list.unshift(cmd('Paste ' + bundle.parts[0].name, () => addPart(null, bundle)))
   list.push(cmd('Borrow parts…', () => browse('parts')))
-  return scoped(list)
+  const s = editor.session
+  const bundle = clipboard.part
+  if (!bundle) return scoped(list)
+
+  const label = 'Paste ' + bundle.parts[0].name
+  if (!bundle.strokeNames || (s.kit && !s.local)) {
+    list.unshift(cmd(label, () => addPart(null, bundle)))
+    return scoped(list)
+  }
+
+  const target = s.local ? ' → ' + strokeLabel(s) : ''
+  const choices = bundle.strokeNames.map((name, i) => {
+    const scope = i ? 'B' : 'A'
+    const off = partEnabled(bundle.parts[0], bundle.strokes[scope]) ? '' : ' (off)'
+    return cmd(label + ' · ' + name + off + target, () => addPart(null, forStroke(bundle, scope)))
+  })
+  return [...choices, ...scoped(list)]
 }
 
 function scoped(items, local = true) {
