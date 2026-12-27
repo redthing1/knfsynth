@@ -1,0 +1,171 @@
+import { math } from '../../host/wasm/module.js'
+import { colors, defs } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
+import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
+import { canvas, curve } from '../fabric/plot.js'
+import { copyResponse as patchCopyResponse, uid, remove } from '../model/compose.js'
+import { copy, unique, paths, bipolar } from '../model/patch.js'
+import { scoped } from '../workspace/actions.js'
+import {
+  get,
+  part,
+  val,
+  param,
+  color,
+  editor,
+  strokeLabel,
+  clipboard
+} from '../workspace/context.js'
+import { knob, number, fader, choice, source, drag } from '../workspace/controls.js'
+import { live } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
+import { sources } from './motion.js'
+
+function copyResponse(l) {
+  clipboard.response = patchCopyResponse(editor.session.p, l, editor.session.scopeFor(l))
+  say(clipboard.response.source.name + ' copied · open another control’s modulation mark to paste')
+}
+
+function pasteResponse(f, select) {
+  try {
+    select(editor.session.pasteResponse(clipboard.response, f.to, f.key))
+  } catch (error) {
+    say(error.message)
+  }
+}
+
+function independent(l) {
+  editor.session.edit('Separate ' + get(l.from).name, (p) => {
+    const m = copy(get(l.from))
+    m.id = uid(p)
+    m.name = unique(p.mods, m.name)
+    m.color = colors[p.mods.length % colors.length]
+    p.mods.push(m)
+    if (editor.view.follow.from === l.from) editor.view.follow = { from: m.id }
+    l.from = m.id
+  })
+}
+
+function actions(l) {
+  const from = get(l.from)
+  const list = []
+  if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
+    list.push(cmd('Give this route its own ' + from.name, () => independent(l)))
+  list.push(
+    cmd('Remove assignment', () => editor.session.edit('Remove assignment', (p) => remove(p, l)))
+  )
+  return [cmd('Copy response', () => copyResponse(l)), ...scoped(list, false)]
+}
+
+function connect(from, to, key) {
+  const s = editor.session
+  const { link, state } = s.connect(from, to, key)
+  const local = s.scopeFor(link)
+  const stroke = local && strokeLabel(s)
+  const message = { added: 'Connected', enabled: 'Enabled', existing: 'Already connected' }
+  if (stroke || state !== 'added') say(message[state] + (stroke ? ' · ' + stroke : ''))
+  return link
+}
+
+function sourceChoices({ to, key }, select) {
+  return sources().map((m) => cmd(m.name, () => select(connect(m.id, to, key))))
+}
+
+function quickSources(target, select) {
+  const buttons = sources().map((m) => {
+    const choose = () => select(connect(m.id, target.to, target.key))
+    const button = short('Connect ' + m.name, m.name, choose, 'key')
+    button.prepend(marker(color(m)))
+    return button
+  })
+  return row('quick-sources', buttons)
+}
+
+function plotRoute(m) {
+  const via = get(m.via)
+  const hint = via ? ' · dashed at minimum ' + via.name : ''
+  const g = canvas('Drag the response curve' + hint, 'route-curve')
+  const faint = via && g.trace('base-line')
+  const trace = g.trace()
+  const bi = bipolar(get(m.from))
+  const minimum = bipolar(via) ? -1 : 0
+  live(g, () => {
+    const map = {
+      scale: val(m, 'scale'),
+      curve: val(m, 'curve'),
+      via: m.via,
+      viaAmount: val(m, 'viaAmount')
+    }
+    const signed = minimum < 0 || bi !== (map.scale === 1)
+    const line = (level) =>
+      curve(75, (t) => {
+        const x = math.response(map, bi ? 2 * t - 1 : t, level, bi)
+        return signed ? 0.5 - x * 0.42 : 0.92 - x * 0.84
+      })
+    trace(line(1))
+    if (via) faint(line(minimum))
+  })
+  drag(
+    g,
+    'Response curve',
+    () => true,
+    (q) => editor.session.update(m, 'curve', 200 * (0.5 - q.y))
+  )
+  return g
+}
+
+function viaChoices(l, visit) {
+  const choose = (id) => editor.session.edit('Scale modulation', () => (l.via = id))
+  const choices = scoped(
+    [
+      cmd('No scaling', () => choose('')),
+      ...sources().map((src) => cmd(src.name, () => choose(src.id)))
+    ],
+    false
+  )
+  const via = get(l.via)
+  if (via) choices.unshift(cmd('Show ' + via.name + ' assignments', () => visit(via.id)))
+  return choices
+}
+
+function sharedFollow(l) {
+  const field = choice(l, 'follow', { arrows: false })
+  const help = [
+    'Last keeps the newest note’s response after it ends.',
+    'Held follows the newest sounding key still down.',
+    'Peak takes the strongest response, including releases.'
+  ].join(' ')
+  const button = $('button', field)
+  button.title = help
+  button.setAttribute('aria-description', help)
+  return row('shared-follow', span('kf-caption', defs.route.follow.name), field)
+}
+
+function routeControls(l, visit) {
+  const src = get(l.from)
+  const via = get(l.via)
+  const input = source(src, 'source', src.name, () => visit(src.id))
+  const multiplier = menu(
+    'Scale this connection with another source',
+    () => viaChoices(l, visit),
+    via ? '× ' + via.name : '× Via',
+    'key via'
+  )
+  const level = param(l, 'amount')
+  const depth = number(l, 'amount', {
+    format: (value) => (value > 0 ? '+' : '') + level.format(value)
+  })
+  return {
+    input,
+    multiplier,
+    depth,
+    amount: knob(l, 'amount', '', { accent: 'var(--ink)' }),
+    viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
+    scale: choice(l, 'scale', { arrows: false }),
+    curve: plotRoute(l),
+    follow: !part(l.to) && sharedFollow(l),
+    options: menu('Connection options', () => actions(l), '', 'plain')
+  }
+}
+
+export { connect, pasteResponse, sourceChoices, quickSources, routeControls }

@@ -41,9 +41,11 @@ function field(m, k, node, wrap = true) {
     const b = short(
       'Modulate ' + name + ' · hold V to peek',
       '',
-      () => follow({ to: m.id, key: k }),
+      (e) => editor.redraw.routes(e.currentTarget),
       'mod-mark'
     )
+    b.setAttribute('aria-haspopup', 'dialog')
+    b.setAttribute('aria-expanded', 'false')
     for (const route of assignments) {
       const src = get(route.from)
       const line = tint(span('stripe'), src)
@@ -132,14 +134,14 @@ function segments(name, items, current, fn) {
   return group(p)
 }
 
-function source(m, style = 'source', name = m.name) {
+function source(m, style = 'source', name = m.name, activate) {
   const suffix = name.match(/ \d+$/)?.[0] || ''
   const label = span('source-name', name.slice(0, name.length - suffix.length))
   const b = tint(
     short(
       m.name + ' · click for assignments, drag to a control',
       label,
-      () => follow({ from: m.id }),
+      activate ?? (() => follow({ from: m.id })),
       style
     ),
     m

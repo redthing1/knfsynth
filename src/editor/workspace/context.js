@@ -38,6 +38,12 @@ const part = (id) => editor.session.owners.get(id)
 const val = (m, k) => editor.session.val(m, k)
 const param = (m, k) => editor.session.param(m, k)
 
+function strokeLabel(s, scope = s.scope) {
+  if (!scope) return 'Shared'
+  if (scope === 'both') return 'both strokes'
+  return scope === 'A' ? s.padData.main : s.padData.alt
+}
+
 function signal(m, k, controls) {
   return controls?.[m.id]?.[fields[m.kind].indexOf(k)] ?? val(m, k)
 }
@@ -46,4 +52,4 @@ function frame(m) {
   return editor.view.frames[m.id] || 0
 }
 
-export { color, tint, get, part, val, param, signal, frame }
+export { color, tint, get, part, val, param, strokeLabel, signal, frame }

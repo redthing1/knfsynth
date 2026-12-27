@@ -22,7 +22,7 @@ function modHead(m) {
     (b) => {
       const count = paths(editor.session.p, m.id).length
       b.hidden = !count && m.kind === 'repeat'
-      b.textContent = count + ' →'
+      b.textContent = '→ ' + count
     }
   )
   return head(

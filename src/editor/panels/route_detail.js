@@ -1,0 +1,273 @@
+import { menu } from '../fabric/controls.js'
+import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
+import { clamp, paths, title } from '../model/patch.js'
+import { editor, get, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
+import { power } from '../workspace/controls.js'
+import { live, refresh } from '../workspace/live.js'
+import { dockPosition, follow, open as reveal } from '../workspace/navigation.js'
+import { into } from '../workspace/scroll.js'
+import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
+
+// the dock remains playable. remember a control address so a structural
+// edit can replace the controls under the open panel.
+let active
+
+function close(restore = false) {
+  if (!active) return
+  const { box, mark, events } = active
+  active = null
+  events.abort()
+  box.remove()
+  mark.setAttribute('aria-expanded', 'false')
+  if (restore && mark.isConnected) mark.focus({ preventScroll: true })
+}
+
+function position() {
+  if (!active) return
+  const { box, mark } = active
+  if (!mark.getClientRects().length) return close()
+  const field = mark.parentElement.getBoundingClientRect()
+  const area = mark.closest('#editors,#map,#play,#lower')?.getBoundingClientRect()
+  const edge = 6
+  const width = box.offsetWidth
+  const limitX = document.documentElement.clientWidth - width - edge
+  const end = Math.min(innerHeight, $('#play').getBoundingClientRect().top) - edge
+
+  // stay to one side of the dial when possible. on narrow hosts scroll
+  // the list instead of covering either the dial or the keyboard.
+  const right = field.right + edge
+  const left = field.left - edge - width
+  const beside = left >= edge || right <= limitX
+  const below = Math.max(field.bottom, mark.getBoundingClientRect().bottom) + edge
+  const above = field.top - edge
+  const up = above - edge >= end - below
+  const space = beside ? end - edge : up ? above - edge : end - below
+  box.style.maxHeight = Math.min(320, Math.max(80, space)) + 'px'
+  const height = box.offsetHeight
+  const limitY = end - height
+  let x, y
+  if (beside) {
+    x = right <= limitX ? right : left
+    y = field.top + (field.height - height) / 2
+    if (area) y = clamp(y, area.top, area.bottom - height)
+  } else {
+    x = field.left + (field.width - width) / 2
+    y = up ? above - height : below
+  }
+  box.style.left = Math.round(clamp(x, edge, limitX)) + 'px'
+  box.style.top = Math.round(clamp(y, edge, limitY)) + 'px'
+}
+
+function visit(target, route) {
+  const { origin, name } = active
+  const previous = dockPosition()
+  // one return gesture. a second visit replaces the first.
+  previous.routeBack = null
+  close()
+  follow(target, route, {
+    title: name,
+    side: origin.side,
+    restore() {
+      Object.assign(editor.view, previous)
+      editor.redraw.dock()
+      if (origin.region === 'editors' && !anchor(origin)) reveal(origin.target.to, true)
+      mount(origin)
+      if (active) {
+        const source = $('[data-route="' + route + '"] .source', active.box)
+        source?.focus({ preventScroll: true })
+      }
+    }
+  })
+}
+
+function compact(link) {
+  const { origin } = active
+  const src = get(link.from)
+  const controls = routeControls(link, (from) => visit({ from }, link.id))
+  const count = paths(editor.session.p, src.id).length
+  if (count > 1) {
+    controls.input.append(span('route-count', '→ ' + count))
+    controls.input.title = src.name + ' · ' + count + ' assignments'
+  }
+
+  const more = icon('Edit response from ' + src.name, 'down', () => {
+    origin.expand = origin.expand === link.id ? '' : link.id
+    expand()
+  })
+  const main = row(
+    'route-summary',
+    power(link),
+    controls.input,
+    controls.multiplier,
+    gap(),
+    controls.amount,
+    controls.depth,
+    more,
+    controls.options
+  )
+  const response = row(
+    'route-response',
+    controls.scale,
+    controls.curve,
+    controls.viaLevel && row('via-amount', span('', 'Via'), controls.viaLevel),
+    controls.follow
+  )
+  const line = tint(div('route-item', main, response), src)
+  line.dataset.route = link.id
+  more.classList.add('disclosure')
+  return live(line, (n) => n.classList.toggle('muted', !val(link, 'on')))
+}
+
+function expand() {
+  const { box, origin } = active
+  for (const line of $$('.route-item', box)) {
+    const open = line.dataset.route === origin.expand
+    $('.route-response', line).hidden = !open
+    $('.disclosure', line).setAttribute('aria-expanded', open)
+  }
+  position()
+  if (origin.expand) into($('[data-route="' + origin.expand + '"]', box), $('.route-lines', box))
+}
+
+function select(link) {
+  if (!active) return
+  const { box } = active
+  const row = $('[data-route="' + link.id + '"]', box)
+  if (!row) return
+  into(row, $('.route-lines', box))
+  $('.kf-number', row)?.focus({ preventScroll: true })
+}
+
+function render() {
+  const { box, origin, name } = active
+  const s = editor.session
+  const { to } = origin.target
+  const links = s.targets.get(origin.path) || []
+  const paste =
+    clipboard.response &&
+    short('Paste response from ' + clipboard.response.source.name, 'Paste', () =>
+      pasteResponse(origin.target, select)
+    )
+  const scope = s.applies(get(to)) && strokeLabel(s)
+  const header = head(
+    'link-header',
+    span('where', name),
+    gap(),
+    scope && span('route-scope', scope),
+    paste,
+    links.length > 0 &&
+      menu('Connect to ' + name, () => sourceChoices(origin.target, select), '+ Source'),
+    short('Show in Routes', 'Routes', () => visit(origin.target, origin.expand)),
+    icon('Close modulation', 'close', () => close(true))
+  )
+  const rows = div('route-lines', links.map(compact))
+  if (!links.length) rows.append(quickSources(origin.target, select))
+  box.replaceChildren(header, rows)
+  rows.scrollTop = origin.scroll
+  expand()
+  rows.onscroll = () => {
+    origin.scroll = rows.scrollTop
+  }
+  refresh()
+}
+
+function anchor(origin) {
+  const region = $('#' + origin.region)
+  const targets = $$('[data-target="' + origin.path + '"]', region)
+  const setting = targets[origin.index] || targets[0]
+  return setting && $('.mod-mark', setting)
+}
+
+function mount(origin) {
+  close()
+  if (origin.side !== editor.session.active) return
+  const mark = anchor(origin)
+  if (!mark?.getClientRects().length) return
+  mark.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  const { to, key } = origin.target
+  const name = title(editor.session.p, get(to), key)
+  const box = panel('route-detail inset')
+  box.setAttribute('role', 'dialog')
+  box.setAttribute('aria-label', name + ' modulation')
+  mark.setAttribute('aria-expanded', 'true')
+  $('#instrument').append(box)
+
+  const events = new AbortController()
+  active = { box, mark, origin, name, events }
+  // keyboard view changes and scrolling can take the anchor off screen.
+  const visibility = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting && active?.mark === mark) close()
+  })
+  visibility.observe(mark)
+  events.signal.addEventListener('abort', () => visibility.disconnect())
+  const capture = { capture: true, signal: events.signal }
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (
+        box.contains(e.target) ||
+        mark.parentElement.contains(e.target) ||
+        e.target.closest('dialog,.keyboard,.pad-key,#undo,#redo')
+      )
+        return
+      close()
+    },
+    capture
+  )
+  window.addEventListener('resize', position, capture)
+  window.addEventListener(
+    'scroll',
+    (e) => {
+      if (!box.contains(e.target)) position()
+    },
+    capture
+  )
+  render()
+}
+
+function open(node, add) {
+  const setting = node.closest('[data-target]')
+  const region = setting.closest('#editors,#map,#play,#lower,#instrument')
+  const path = setting.dataset.target
+  const index = $$('[data-target="' + path + '"]', region).indexOf(setting)
+  const [to, key] = path.split('.')
+  if (active && setting.contains(active.mark) && !add) return close()
+  const origin = {
+    side: editor.session.active,
+    region: region.id,
+    path,
+    index,
+    target: { to, key },
+    expand: '',
+    scroll: 0
+  }
+  if (add) {
+    const link = connect(add, to, key)
+    mount(origin)
+    select(link)
+  } else {
+    mount(origin)
+    if (active && node.hasAttribute('data-keyboard')) $('button', active.box)?.focus()
+  }
+}
+
+function redraw() {
+  if (!active) return
+  const { origin, box } = active
+  const focused = document.activeElement
+  const field = box.contains(focused) && focused.dataset.control
+  const selector = field && '[data-control="' + field + '"]'
+  const index = field && $$(selector, box).indexOf(focused)
+  mount(origin)
+  if (active && field) $$(selector, active.box)[index]?.focus({ preventScroll: true })
+}
+
+function escape() {
+  if (active) close(true)
+  else if (editor.view.aux === 'Routes' && editor.view.routeBack && !editor.view.fold)
+    editor.view.routeBack.restore()
+  else return false
+  return true
+}
+
+export const routeDetail = { open, close, redraw, escape }

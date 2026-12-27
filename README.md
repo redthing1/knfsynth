@@ -2,9 +2,11 @@
 
 A modular synthesizer and a percussion instrument for the web, standalone and CLAP. Open [web/index.html](web/index.html) to play offline. Keep the folder together.
 
-Play with the letter keys. **Space** starts the pattern, **Esc** stops all sound and **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
+Play with the letter keys. **Space** starts the pattern. **Esc** backs out of an edit or stops playback. **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
 
 Click the patch name to browse. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Use **F** on a result to mark a favorite. Save your work before closing.
+
+Click the colored mark under a control to edit its modulation. Click a source to see everything it moves. **Esc** brings you back. Drag a source to another control to connect it.
 
 ## Try it
 

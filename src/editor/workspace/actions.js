@@ -26,7 +26,7 @@ import { repeat } from '../model/repeat.js'
 import { copyParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { addPart } from './build.js'
-import { get, part, editor, clipboard } from './context.js'
+import { get, part, editor, strokeLabel, clipboard } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say, ask } from './messages.js'
 import { openBank, follow, open, pin } from './navigation.js'
@@ -37,11 +37,6 @@ function partMenu() {
   if (bundle) list.unshift(cmd('Paste ' + bundle.parts[0].name, () => addPart(null, bundle)))
   list.push(cmd('Borrow parts…', () => browse('parts')))
   return scoped(list)
-}
-
-function strokeLabel(s, scope) {
-  if (scope === 'both') return 'both strokes'
-  return scope === 'A' ? s.padData.main : s.padData.alt
 }
 
 function scoped(items, local = true) {

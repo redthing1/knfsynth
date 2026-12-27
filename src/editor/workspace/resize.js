@@ -136,7 +136,10 @@ function resizeSurface(selected) {
     const board = $('.board', editors)
     const saved = anchor
     if (board?.fit) board.fit()
-    if (saved?.isConnected) {
+    const editing = $('.mod-mark[aria-expanded="true"]', editors)
+    if (editing) {
+      into(editing, editorRegion(editing))
+    } else if (saved?.isConnected) {
       const node = saved,
         area = editorRegion(node),
         active = document.activeElement

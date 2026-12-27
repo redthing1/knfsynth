@@ -1,0 +1,283 @@
+.link-header .where {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link-list {
+  overflow: auto;
+  flex: auto;
+}
+.link-row {
+  max-height: 46px;
+  gap: 12px;
+  padding: 0 9px;
+  height: calc((var(--drawer) - var(--knf-head)) / 3);
+  min-height: 38px;
+  border-bottom: 1px solid var(--knf-hover);
+}
+.link-row.selected {
+  background: color-mix(in srgb, var(--ink) 12%, var(--knf-panel));
+}
+#lower.tall .link-row {
+  height: 44px;
+}
+.link-input,
+.link-output {
+  gap: inherit;
+}
+.link-input {
+  flex: none;
+}
+.link-output {
+  flex: 1;
+}
+.knf :is(.link-input, .link-output) > :not(.destination) {
+  flex-shrink: 0;
+}
+.link-row .kf-btn.source {
+  width: 101px;
+  justify-content: flex-start;
+}
+.link-row .kf-btn.via {
+  width: 104px;
+  overflow: hidden;
+}
+.link-row .kf-select {
+  --knf-select-width: 74px;
+}
+.shared-follow {
+  gap: 5px;
+}
+.shared-follow .kf-select {
+  --knf-select-width: 54px;
+}
+.via-space {
+  width: 44px;
+  flex: none;
+}
+.link-input .route-curve {
+  height: 32px;
+  width: 150px;
+  flex: none;
+}
+.link-row .kf-number {
+  --knf-number-width: 76px;
+}
+.link-row .kf-btn.destination {
+  flex: 1;
+  min-width: 90px;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.link-row.muted .link-input > :not(:first-child),
+.link-row.muted .link-output {
+  opacity: 0.53;
+}
+.quick-sources {
+  padding: 12px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.route-focus {
+  height: 100%;
+  display: flex;
+  gap: var(--knf-gap);
+}
+.route-focus .connections {
+  flex: 1;
+  min-width: 328px;
+}
+.route-focus .motion-panel {
+  flex: 0 0 clamp(266px, 24vw, 381px);
+}
+.route-focus .macros {
+  min-width: 104px;
+}
+.route-count {
+  font-size: 10px;
+  color: var(--knf-quiet);
+}
+.connections {
+  container-type: inline-size;
+}
+.knf .link-row .destination {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@container (width < 1010px) {
+  .knf .link-row {
+    gap: 8px;
+    padding-inline: 6px;
+  }
+  .knf .link-row .kf-btn.source {
+    width: 82px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .knf .link-row .route-curve {
+    max-width: 74px;
+  }
+  .knf .link-row .kf-btn.via {
+    width: 74px;
+  }
+  .knf .link-row .kf-number {
+    --knf-number-width: 62px;
+  }
+  .knf .link-row .kf-btn.destination {
+    min-width: 120px;
+  }
+  .shared-follow .kf-caption {
+    display: none;
+  }
+}
+@container (width < 766px) {
+  .knf .link-row {
+    gap: 5px;
+  }
+  .knf .link-row .kf-btn.source {
+    width: 70px;
+  }
+  .knf .link-row .kf-btn.destination {
+    min-width: 105px;
+  }
+  .knf .link-row .route-curve {
+    max-width: clamp(43px, 100cqw - 635px, 74px);
+  }
+}
+@container (width < 680px) {
+  .knf .link-row .kf-btn.destination {
+    min-width: 92px;
+  }
+  .link-row .kf-select {
+    --knf-select-width: 62px;
+  }
+  .shared-follow .kf-select {
+    --knf-select-width: 48px;
+  }
+  .knf .link-row .kf-number {
+    --knf-number-width: 54px;
+  }
+}
+
+@container (width < 660px) {
+  .knf .link-row {
+    flex-direction: column;
+    justify-content: center;
+    padding: 3px 6px;
+    gap: 0;
+    min-height: 69px;
+  }
+  .link-input,
+  .link-output {
+    gap: 5px;
+    width: 100%;
+  }
+  .knf .link-row .route-curve {
+    flex: 1;
+    height: 24px;
+    max-width: none;
+    min-width: 34px;
+  }
+  .knf .link-row .kf-btn.source {
+    width: clamp(48px, 31cqw - 46px, 104px);
+  }
+  .knf .link-row .kf-btn.via {
+    width: clamp(56px, 27cqw - 30px, 99px);
+  }
+  .shared-follow .kf-select {
+    --knf-select-width: 54px;
+  }
+}
+
+/* direct editing keeps the playing controls and the current dock in place. */
+.knf .route-detail {
+  position: fixed;
+  z-index: 20;
+  width: min(386px, 100% - 12px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 0 0 1px var(--knf-case),
+    var(--knf-popup-shadow);
+}
+.route-detail .link-header {
+  padding-inline: 8px 5px;
+}
+.route-detail .where {
+  font-size: var(--knf-type);
+  color: var(--knf-ink);
+}
+.route-detail .route-scope {
+  color: var(--knf-muted);
+  max-width: 65px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.route-lines {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.route-item + .route-item {
+  border-top: 1px solid var(--knf-edge);
+}
+.route-summary,
+.route-response {
+  min-height: 39px;
+  padding: 0 6px;
+  gap: 5px;
+  --knf-number-width: 68px;
+  --knf-select-width: 72px;
+}
+.route-item .setting,
+.route-item .kf-toggle,
+.route-item .kf-btn.icon,
+.route-item .kf-btn.plain {
+  flex: none;
+}
+.knf .route-item .source {
+  flex: 0 1 101px;
+  min-width: 50px;
+  padding: 0 2px;
+  justify-content: flex-start;
+}
+.route-item .source-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.route-item .route-count {
+  white-space: nowrap;
+}
+.knf .route-item .via {
+  flex: 0 1 91px;
+  min-width: 44px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .route-item .disclosure .kf-icon {
+  width: 12px;
+}
+.route-item .disclosure[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.route-response {
+  padding: 0 9px 5px 31px;
+  gap: 10px;
+}
+.route-item .route-curve {
+  flex: 1;
+  height: 32px;
+}
+.via-amount {
+  color: var(--knf-muted);
+  gap: 6px;
+}
+.route-item.muted .route-summary > :not(:first-child),
+.route-item.muted .route-response {
+  opacity: 0.55;
+}
+.knf .mod-mark[aria-expanded='true'] {
+  background: var(--knf-pressed);
+}

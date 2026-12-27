@@ -1,6 +1,6 @@
 import { span, $ } from '../fabric/elements.js'
 import { title } from '../model/patch.js'
-import { get, editor } from './context.js'
+import { get, editor, strokeLabel } from './context.js'
 
 function read(name, value, scope) {
   const n = $('#value')
@@ -39,17 +39,7 @@ function showParam(p) {
     m.kind === 'route'
       ? get(m.from).name + ' → ' + title(s.p, get(m.to), m.key)
       : title(s.p, m, p.key)
-  read(
-    desc,
-    p.format(),
-    s.scopeFor(m)
-      ? s.has(m, p.key)
-        ? s.scope === 'B'
-          ? s.padData.alt
-          : s.padData.main
-        : 'Shared'
-      : ''
-  )
+  read(desc, p.format(), s.scopeFor(m) ? (s.has(m, p.key) ? strokeLabel(s) : 'Shared') : '')
 }
 
 export { read, showParam }

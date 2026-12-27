@@ -37,7 +37,14 @@ function closeBank() {
   setView(editor.layout)
 }
 
-function follow(f = {}) {
+function dockPosition() {
+  const { aux, fold, follow, route, routeBack, linkScroll } = editor.view
+  return { aux, fold, follow, route, routeBack, linkScroll }
+}
+
+function follow(f = {}, route = '', back = null) {
+  editor.view.routeBack = back
+  editor.view.route = route
   editor.view.linkScroll = 0
   editor.view.follow = f
   editor.view.aux = 'Routes'
@@ -46,7 +53,8 @@ function follow(f = {}) {
 }
 
 function setDock(name) {
-  if (name === 'Routes' && editor.view.aux === 'Routes') editor.view.follow = {}
+  editor.view.routeBack = null
+  if (name === 'Routes' && editor.view.aux === 'Routes') return follow()
   editor.view.aux = name
   editor.view.fold = false
   editor.redraw.dock()
@@ -143,6 +151,7 @@ function selectPad(pad, scope = '') {
     v.kept = []
     v.slots = []
     if (get(v.event)?.pad !== pad) v.event = s.p.seq.events.find((e) => e.pad === pad)?.id
+    v.routeBack = null
     if (v.aux === 'Routes') v.follow = {}
   }
   editor.redraw.all()
@@ -179,6 +188,7 @@ export {
   openBank,
   closeBank,
   follow,
+  dockPosition,
   setDock,
   openPart,
   open,

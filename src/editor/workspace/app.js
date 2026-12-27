@@ -5,6 +5,7 @@ import { clamp, spec, targetTypes } from '../model/patch.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { lower, dragSource, peek } from '../panels/modulation.js'
+import { routeDetail } from '../panels/route_detail.js'
 import { showPattern } from '../panels/pattern.js'
 import {
   renderPlay,
@@ -61,7 +62,10 @@ function notify(type, object) {
       editor.audio.program(s.p, s.solo, object)
       return
     }
-    if (object.replace) editor.documents.reframe(object.replace)
+    if (object.replace) {
+      routeDetail.close()
+      editor.documents.reframe(object.replace)
+    }
     if (
       s.monitor &&
       (!get(s.monitor) ||
@@ -71,6 +75,7 @@ function notify(type, object) {
       viewListen('')
     // settle pins and module selections before the host takes its snapshot.
     if (!object.swapped || !swapEditor(object.swapped)) draw()
+    else routeDetail.redraw()
     if (object.swapped) open(object.swapped)
     editor.documents.navigate()
     editor.audio.program(s.p, s.solo, object)
@@ -95,6 +100,7 @@ function notify(type, object) {
 function draw() {
   const s = editor.session,
     v = editor.view
+  if (v.routeBack && v.routeBack.side !== s.active) v.routeBack = null
   if (s.kit && s.group.length === 0) {
     s.select(s.p.pads[0].id)
   }
@@ -107,6 +113,7 @@ function draw() {
   workspace()
   lower()
   renderPlay()
+  routeDetail.redraw()
   refresh()
 }
 
@@ -238,6 +245,7 @@ function listen() {
     }
     if (k === 'escape') {
       if (!$('[data-active]')) {
+        if (routeDetail.escape()) return
         viewListen('')
         stop()
       }
@@ -284,6 +292,7 @@ function dismissPreview() {
   resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure })
 }
 function leaveSound() {
+  routeDetail.close()
   endAudition()
   for (const dialog of $$('dialog[open]')) dialog.close()
   peek(false)
@@ -298,6 +307,7 @@ export const start = (host) => {
     context,
     toolbar: renderTop,
     dock: lower,
+    routes: routeDetail.open,
     pattern: showPattern
   }
   editor.documents = createDocuments(editor, { change: notify, leave: leaveSound, draw, reveal })

@@ -4,7 +4,7 @@ import { modMenu } from '../workspace/actions.js'
 import { get, tint, editor } from '../workspace/context.js'
 import { source, segments } from '../workspace/controls.js'
 import { refresh } from '../workspace/live.js'
-import { follow, setDock } from '../workspace/navigation.js'
+import { dockPosition, follow, setDock } from '../workspace/navigation.js'
 import { recall } from '../workspace/recall.js'
 import { resetLower } from '../workspace/resize.js'
 import { into } from '../workspace/scroll.js'
@@ -13,7 +13,7 @@ import { sources, motions } from './motion.js'
 import { mixer, playingControls } from './performance.js'
 import { repeatEditor } from './repeat.js'
 import { updateStripTab, strip } from './strip.js'
-import { routeTable, addLink } from './routes.js'
+import { routeTable, locateRoute } from './routes.js'
 
 function peek(on) {
   const v = editor.view
@@ -39,7 +39,7 @@ function peek(on) {
     }
     const spot = editor.hover
     if (!spot || v.returnTo || !get(spot.to)) return
-    v.returnTo = { aux: v.aux, fold: v.fold, follow: v.follow, linkScroll: v.linkScroll }
+    v.returnTo = dockPosition()
     follow(spot)
   }
 }
@@ -93,6 +93,7 @@ function lower() {
     const routes = $('.link-list', area)
     if (routes) {
       routes.scrollTop = v.linkScroll || 0
+      locateRoute(routes, v.route)
       routes.addEventListener(
         'scroll',
         () => {
@@ -154,7 +155,7 @@ function dragSource(e) {
       capture: true,
       signal: AbortSignal.timeout(150)
     })
-    if (hit && ev.type === 'pointerup') addLink(from, ...hit.dataset.target.split('.'))
+    if (hit && ev.type === 'pointerup') editor.redraw.routes(hit, from)
   }
   function escape(ev) {
     if (ev.key === 'Escape') end(ev)
