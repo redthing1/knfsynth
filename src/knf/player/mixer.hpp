@@ -31,6 +31,7 @@ class mixer {
   const double rate;
   stereo_mix full, isolated;
   dsp::stereo tap;
+  control_values current;
 
   node_id selected{};
   double solo_gain{}, probe_gain{}, volume{};
@@ -38,7 +39,7 @@ class mixer {
   monitor audition;
 
   void process_bus(
-      std::span<insert>, const shared_controls&, const control_values& echo, unsigned frames
+      std::span<insert>, const shared_controls&, const target& echo, unsigned frames
   ) noexcept;
 
 public:
@@ -78,8 +79,8 @@ public:
   void finish(
       std::span<insert>,
       const shared_controls&,
-      const control_values& echo,
-      const control_values& output,
+      const target& echo,
+      const target& output,
       std::span<float> left,
       std::span<float> right
   ) noexcept;

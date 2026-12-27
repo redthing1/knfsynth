@@ -66,9 +66,8 @@ class target {
 
   const module_spec* module;
   std::vector<group> groups;
-  control_values adjusted{};
 
-  module_view evaluate(stroke, input) noexcept;
+  module_view evaluate(control_values&, stroke, input) const noexcept;
 
 public:
   explicit target(const module_spec& spec) : module(&spec) {}
@@ -79,18 +78,22 @@ public:
 
   bool connect(const route&, std::span<const module_spec> modulators);
 
-  // the view remains valid until the next read of this destination.
+  // the view borrows either the patch or the caller's scratch values. independent
+  // reads of one target never share writable state.
   module_view read(
-      stroke scope, const modulation_frame* note, const envelope_time* part = nullptr
-  ) noexcept {
-    return evaluate(scope, {note, part});
+      control_values& scratch,
+      stroke scope,
+      const modulation_frame& note,
+      const envelope_time* part = nullptr
+  ) const noexcept {
+    return evaluate(scratch, scope, {&note, part});
   }
 
-  module_view read(const shared_controls& chord) noexcept {
-    return evaluate(stroke::shared, {chord.last, nullptr, &chord});
+  module_view read(control_values& scratch, const shared_controls& chord) const noexcept {
+    return evaluate(scratch, stroke::shared, {chord.last, nullptr, &chord});
   }
 
-  part_trigger trigger(stroke, const modulation_frame&) noexcept;
+  part_trigger trigger(control_values&, stroke, const modulation_frame&) const noexcept;
 
   void visit(const control_values& values, auto&& emit) const noexcept {
     const auto fields = ports(module->kind);

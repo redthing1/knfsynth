@@ -102,13 +102,14 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
   }
 
+  control_values current;
   const auto chord = shared();
   for (auto& effect : next.bus) {
     auto* old = previous(effect.controls.spec().id);
     auto* prior = old ? old->processor : nullptr;
     for (unsigned c = 0; c < effect.processor.size(); ++c) {
       transfer_insert(effect, prior, c, [&](insert& from) {
-        return from.controls.read(chord);
+        return from.controls.read(current, chord);
       });
     }
   }
@@ -149,8 +150,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         const auto& note = notes[i];
         if (note.playing.trigger.pad == pad) {
           transfer_insert(effect, prior, note.slot, [&](insert& from) {
-            const auto trigger = from.amp->trigger(note.scope, note.controls);
-            return from.controls.read(note.scope, &note.controls, &trigger.local);
+            control_values amplitude;
+            const auto trigger = from.amp->trigger(amplitude, note.scope, note.controls);
+            return from.controls.read(current, note.scope, note.controls, &trigger.local);
           });
         }
       }

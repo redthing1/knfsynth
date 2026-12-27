@@ -47,7 +47,7 @@ bool renderer::generate(
   bool capture = false;
   for (unsigned i = 0; i < sources.size(); ++i) {
     auto& node = sources[i];
-    const auto model = node.controls.read(note.scope, &note.controls, &local);
+    const auto model = node.controls.read(current, note.scope, note.controls, &local);
     node.voices.render(note.slot, model, slice, node.receives ? &links[i] : nullptr, buffer);
     node.voices.mix(note.slot, model, slice, buffer, dry, send);
     if (node.feeds >= 0) {
@@ -111,7 +111,7 @@ activity renderer::render(
     render_time time,
     mixer& mix
 ) noexcept {
-  const auto [amp, gate, local] = layer.amp.trigger(note.scope, note.controls);
+  const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
   const auto origin = amp.gate ? note.playing.gate : note.start;
   if (origin == indefinite) {
     return activity::waiting;
@@ -157,7 +157,7 @@ activity renderer::render(
   }
 
   for (auto& effect : layer.inserts) {
-    const auto model = effect.controls.read(note.scope, &note.controls, &local);
+    const auto model = effect.controls.read(current, note.scope, note.controls, &local);
     effect.processor.process(note.slot, model, pitch, time.rate, {dry.data(), time.frames});
     if (listen.probe == effect.controls.spec().id) {
       std::copy_n(dry.begin(), time.frames, tap.begin());

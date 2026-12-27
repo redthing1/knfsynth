@@ -41,6 +41,7 @@ class renderer {
   std::array<dsp::source_input, limits::chain> links;
   dsp::source_output buffer;
   dsp::sample_block dry, send, tap;
+  control_values amplitude, current;
 
   bool generate(
       path&, const voice&, const envelope_time&, const monitor&, dsp::render_slice

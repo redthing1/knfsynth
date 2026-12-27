@@ -329,14 +329,11 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
       controllers.apply(tail);
     }
 
-    const auto controls = shared();
-    const auto echo = loaded->echo.read(controls);
-    const auto output = loaded->output.read(controls);
     mix.finish(
         loaded->bus,
-        controls,
-        echo.values,
-        output.values,
+        shared(),
+        loaded->echo,
+        loaded->output,
         left.first(frames),
         right.first(frames)
     );

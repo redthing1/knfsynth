@@ -34,7 +34,8 @@ void show_layer(
     double pitch,
     bool newest
 ) noexcept {
-  const auto [amp, gate, local] = layer.amp.trigger(note.scope, note.controls);
+  control_values amplitude, current;
+  const auto [amp, gate, local] = layer.amp.trigger(amplitude, note.scope, note.controls);
   const auto origin = amp.gate ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
   const bool held = !amp.gate && !amp.length && note.playing.gate > now;
@@ -42,8 +43,8 @@ void show_layer(
 
   // use the part's own onset and gate for both the sound and the display.
   report(sink, layer.amp, amp);
-  const auto describe = [&](target& control) {
-    report(sink, control, control.read(note.scope, &note.controls, &local).values);
+  const auto describe = [&](const target& control) {
+    report(sink, control, control.read(current, note.scope, note.controls, &local).values);
   };
   for (auto& effect : layer.inserts) {
     describe(effect.controls);
@@ -72,10 +73,11 @@ snapshot instrument::inspect(node_id pad) noexcept {
   }
 
   if (events && loaded) {
+    control_values scratch;
     const auto global = shared();
-    const auto report_shared = [&](target& controls) {
+    const auto report_shared = [&](const target& controls) {
       if (global.last) {
-        report(*events, controls, controls.read(global).values);
+        report(*events, controls, controls.read(scratch, global).values);
       }
     };
     report_shared(loaded->output);

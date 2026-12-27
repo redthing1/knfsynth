@@ -66,10 +66,7 @@ void mixer::begin(unsigned frames) noexcept {
 }
 
 void mixer::process_bus(
-    std::span<insert> bus,
-    const shared_controls& controls,
-    const control_values& echo,
-    unsigned frames
+    std::span<insert> bus, const shared_controls& controls, const target& delay, unsigned frames
 ) noexcept {
   const auto& listening = audition.solo ? isolated : full;
   auto capture = [&](const dsp::stereo& audio) {
@@ -78,7 +75,7 @@ void mixer::process_bus(
   };
 
   for (auto& effect : bus) {
-    const auto model = effect.controls.read(controls);
+    const auto model = effect.controls.read(current, controls);
     auto process = [&](dsp::stereo& block, unsigned offset) {
       effect.processor.process(offset, model, 60, rate, {block.left.data(), frames});
       effect.processor.process(offset + 1, model, 60, rate, {block.right.data(), frames});
@@ -92,6 +89,7 @@ void mixer::process_bus(
     }
   }
 
+  const auto& echo = delay.read(current, controls).values;
   full.echo.process(echo, rate, frames, full.send, full.wet);
   if (selected) {
     isolated.echo.process(echo, rate, frames, isolated.send, isolated.wet);
@@ -104,13 +102,14 @@ void mixer::process_bus(
 void mixer::finish(
     std::span<insert> bus,
     const shared_controls& controls,
-    const control_values& echo,
-    const control_values& output,
+    const target& delay,
+    const target& main,
     std::span<float> left,
     std::span<float> right
 ) noexcept {
   const auto frames = unsigned(left.size());
-  process_bus(bus, controls, echo, frames);
+  process_bus(bus, controls, delay, frames);
+  const auto& output = main.read(current, controls).values;
   const double target = signal::gain(output.level);
   // preroll silence must not change the attack of the first note.
   if (!volume) {

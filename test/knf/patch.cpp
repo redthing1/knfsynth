@@ -74,23 +74,27 @@ void check_modulation() {
   down.settings.enable_strokes();
   const auto amount = fixture::parameter(module_kind::route, "amount");
 
+  control_values current;
   target output(amp);
   CHECK(output.connect(up, {}));
   CHECK(output.connect(down, {}));
 
   modulation_frame frame;
   frame.input(ids::velocity) = frame.input(ids::pressure) = 1;
-  CHECK(output.read(stroke::main, &frame).values.pan == 70);
+  CHECK(output.read(current, stroke::main, frame).values.pan == 70);
   CHECK(down.settings.set(amount, stroke::alternate, -10));
-  CHECK(output.read(stroke::alternate, &frame).values.pan == 100);
-  CHECK(output.read(stroke::main, &frame).values.pan == 70);
+  control_values separate;
+  const auto main = output.read(current, stroke::main, frame);
+  const auto alternate = output.read(separate, stroke::alternate, frame);
+  CHECK(main.values.pan == 70);
+  CHECK(alternate.values.pan == 100);
 
   CHECK(amp.set(pan, stroke::main, -25));
   CHECK(amp.set(pan, stroke::shared, 40));
-  CHECK(output.read(stroke::alternate, &frame).values.pan == 80);
-  CHECK(output.read(stroke::main, &frame).values.pan == -45);
+  CHECK(output.read(current, stroke::alternate, frame).values.pan == 80);
+  CHECK(output.read(current, stroke::main, frame).values.pan == -45);
   CHECK(amp.set(pan, stroke::main, std::nullopt));
-  CHECK(output.read(stroke::main, &frame).values.pan == 20);
+  CHECK(output.read(current, stroke::main, frame).values.pan == 20);
 
   down.via = 1234;
   CHECK(!output.connect(down, {}));
@@ -102,6 +106,7 @@ void check_modulation() {
 void check_shared_modulation() {
   module_spec echo(module_kind::echo, ids::echo);
   echo.base.level = -12;
+  control_values current;
   target output(echo);
 
   route link;
@@ -118,26 +123,26 @@ void check_shared_modulation() {
   recent.input(ids::random) = .25;
   recent.input(ids::velocity) = 1;
   shared_controls chord{&recent, &old, {&recent, &old}, 2};
-  CHECK(output.read(chord).values.level == -10);
+  CHECK(output.read(current, chord).values.level == -10);
 
   link.settings.base.follow = 1;
-  CHECK(output.read(chord).values.level == -15);
+  CHECK(output.read(current, chord).values.level == -15);
   chord.held = nullptr;
-  CHECK(output.read(chord).values.level == -12);
+  CHECK(output.read(current, chord).values.level == -12);
 
   // peak compares each note after via scaling, keeping the sign of the winner.
   link.settings.base.follow = 2;
-  CHECK(output.read(chord).values.level == -15);
+  CHECK(output.read(current, chord).values.level == -15);
   recent.input(ids::random) = .375;
-  CHECK(output.read(chord).values.level == -9);
+  CHECK(output.read(current, chord).values.level == -9);
   recent.input(ids::random) = .5;
-  CHECK(output.read(chord).values.level == -8);
-  CHECK(output.read(stroke::shared, &old).values.level == -15);
+  CHECK(output.read(current, chord).values.level == -8);
+  CHECK(output.read(current, stroke::shared, old).values.level == -15);
 
   chord.count = 0;
-  CHECK(output.read(chord).values.level == -12);
+  CHECK(output.read(current, chord).values.level == -12);
   link.settings.base.follow = 0;
-  CHECK(output.read(chord).values.level == -8);
+  CHECK(output.read(current, chord).values.level == -8);
 }
 
 void check_part_time() {
@@ -149,6 +154,7 @@ void check_part_time() {
   amp.base.wait = 20;
   amp.base.length = 40;
   amp.base.level = -14;
+  control_values current;
   target dest(amp);
 
   // add the dependent controls first. route order must not change the onset.
@@ -170,17 +176,17 @@ void check_part_time() {
   frame.input(ids::velocity) = 1;
   frame.custom(0) = .25;
   frame.key = {28, 3};
-  const auto hit = dest.trigger(stroke::shared, frame);
+  const auto hit = dest.trigger(current, stroke::shared, frame);
   CHECK(hit.amp.wait == 24 && hit.gate == 64);
   CHECK(hit.local.age == 4 && hit.local.gate == 40);
   CHECK(hit.amp.level == -10 && hit.amp.pan == 50);
 
   amp.base.gate = 1;
-  const auto lift = dest.trigger(stroke::shared, frame);
+  const auto lift = dest.trigger(current, stroke::shared, frame);
   CHECK(lift.local.age == 1 && lift.amp.pan == 12.5);
 
   env.clock = 0;
-  const auto key = dest.trigger(stroke::shared, frame);
+  const auto key = dest.trigger(current, stroke::shared, frame);
   CHECK(key.amp.level == -12 && key.amp.pan == 25);
 }
 

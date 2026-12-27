@@ -118,7 +118,9 @@ void target::group::apply(control_values& values, stroke scope, input in) const 
   values.*field = signal::modulate(*port, values.*field, total);
 }
 
-part_trigger target::trigger(stroke scope, const modulation_frame& frame) noexcept {
+part_trigger target::trigger(
+    control_values& adjusted, stroke scope, const modulation_frame& frame
+) const noexcept {
   const auto& base = module->values(scope);
   if (groups.empty()) {
     return begin_part(base, frame.key);
@@ -141,7 +143,7 @@ part_trigger target::trigger(stroke scope, const modulation_frame& frame) noexce
   return trigger;
 }
 
-module_view target::evaluate(stroke scope, input in) noexcept {
+module_view target::evaluate(control_values& adjusted, stroke scope, input in) const noexcept {
   const auto& base = module->values(scope);
   const auto& drawing = module->shape(scope);
   if (!in.note || groups.empty()) {
