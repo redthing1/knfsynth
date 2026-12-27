@@ -4,9 +4,19 @@ function midiInput(receiver, request = () => navigator.requestMIDIAccess()) {
   let access,
     enabled = false
   const ports = new Map()
+  const owners = { bend: null, pressure: null }
 
   function connect(input) {
-    const send = midiPort(input.id, receiver)
+    // expression is shared, but each control can come from a different keyboard.
+    const target = { ...receiver }
+    for (const key of Object.keys(owners)) {
+      target[key] = (value) => {
+        owners[key] = value ? input : null
+        receiver[key](value)
+      }
+    }
+
+    const send = midiPort(input.id, target)
     input.onmidimessage = ({ data }) => {
       if (data.length >= 2) send(data[0], data[1], data[2])
     }
@@ -26,6 +36,12 @@ function midiInput(receiver, request = () => navigator.requestMIDIAccess()) {
     for (const input of inputs) {
       if (!ports.has(input)) ports.set(input, connect(input))
     }
+    for (const [key, owner] of Object.entries(owners)) {
+      if (!enabled || (owner && !ports.has(owner))) {
+        owners[key] = null
+        receiver[key](0)
+      }
+    }
   }
 
   async function toggle() {
@@ -33,10 +49,6 @@ function midiInput(receiver, request = () => navigator.requestMIDIAccess()) {
     enabled = !enabled
     access.onstatechange = enabled ? refresh : null
     refresh()
-    if (!enabled) {
-      receiver.bend(0)
-      receiver.pressure(0)
-    }
     return ports.size
   }
 

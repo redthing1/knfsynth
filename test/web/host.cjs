@@ -65,6 +65,37 @@ test('MIDI disconnect releases just that input, even with the same key on anothe
   ])
 })
 
+test('unplugging releases only the expression controls last moved by that input', async () => {
+  const a = { id: 'a' }
+  const b = { id: 'b' }
+  const access = {
+    inputs: new Map([
+      ['a', a],
+      ['b', b]
+    ])
+  }
+  const values = {}
+  const input = midiInput(
+    {
+      bend: (v) => (values.bend = v),
+      pressure: (v) => (values.pressure = v)
+    },
+    async () => access
+  )
+  await input.toggle()
+  a.onmidimessage({ data: [0xe0, 0, 96] })
+  a.onmidimessage({ data: [0xd0, 80] })
+  b.onmidimessage({ data: [0xd0, 42] })
+  assert.deepEqual(values, { bend: 1, pressure: 42 })
+
+  access.inputs.delete('a')
+  access.onstatechange()
+  assert.deepEqual(values, { bend: 0, pressure: 42 })
+  access.inputs.delete('b')
+  access.onstatechange()
+  assert.deepEqual(values, { bend: 0, pressure: 0 })
+})
+
 function processor(postMessage, initial = []) {
   let Processor
   const context = {
