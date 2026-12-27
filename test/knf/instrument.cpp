@@ -28,6 +28,39 @@ struct block {
   bool operator==(const block&) const = default;
 };
 
+void envelope_slices() {
+  auto amp = defaults(module_kind::amp);
+  amp[param::wait] = .5;
+  amp[param::a] = 2;
+  amp[param::r] = 4;
+
+  const signal::envelope early(amp, 1.);
+  CHECK(early(1.) == .25);
+  CHECK(early(3.) > 0 && early(3.) < .25);
+  CHECK(early(5.) == 0);
+
+  const render_time time{8000, 0, 64, 0, 64};
+
+  // release during attack, decay or sustain. compare even a slice straddling key-up.
+  for (double gate : {.25, 1., 5., 400.}) {
+    const signal::envelope reference(amp, gate);
+    for (double age : {0., 300., gate - .25, gate, gate + .125}) {
+      part_audio audio{};
+      audio.dry.fill(1);
+      audio.send.fill(-.5f);
+      audio.tap.fill(1);
+      audio.apply_envelope(amp, time, age == 0 ? 4 : 0, age, gate, true);
+
+      for (unsigned i = 0; i < time.frames; ++i) {
+        const double level = reference(age + i * .125);
+        CHECK(audio.dry[i] == float(level));
+        CHECK(audio.send[i] == float(-.5 * level));
+        CHECK(audio.tap[i] == float(.72 * level));
+      }
+    }
+  }
+}
+
 void fragmented_performance() {
   auto data = fixture::simple_patch();
   data.parts[0].sources[0].module = module_spec(module_kind::pulse, 3);
@@ -406,6 +439,7 @@ void pad_keys() {
 } // namespace
 
 void check_instrument() {
+  envelope_slices();
   fragmented_performance();
   restart_after_idle();
   live_changes();

@@ -89,28 +89,21 @@ void part_audio::apply_envelope(
     bool tapped
 ) noexcept {
   const signal::envelope env(amp, gate);
-  const auto apply = [&](unsigned i, double level) {
-    dry[i] = float(dry[i - skip] * level);
-    send[i] = float(send[i - skip] * level);
-    if (tapped) {
-      tap[i] = float(tap[i - skip] * level * .72);
-    }
-  };
-
   const double last = age + (time.frames - 1) * 1000. / time.rate;
-  if (env.sustaining(age, last)) {
-    const double level = env(age);
-    for (unsigned i = 0; i < time.frames; ++i) {
-      apply(i, level);
-    }
-    return;
-  }
 
   // shift backwards so a delayed onset consumes no samples before its first frame.
-  for (unsigned end = time.frames; end > skip; --end) {
-    const unsigned i = end - 1;
-    apply(i, env(age + i * 1000. / time.rate));
-  }
+  env.segment(age, last, [&](const auto& curve) {
+    for (unsigned end = time.frames; end > skip; --end) {
+      const unsigned i = end - 1;
+      const double level = curve(age + i * 1000. / time.rate);
+      dry[i] = float(dry[i - skip] * level);
+      send[i] = float(send[i - skip] * level);
+      if (tapped) {
+        tap[i] = float(tap[i - skip] * level * .72);
+      }
+    }
+  });
+
   if (skip) {
     std::fill_n(dry.begin(), skip, 0);
     std::fill_n(send.begin(), skip, 0);
