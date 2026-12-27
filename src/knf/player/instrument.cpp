@@ -67,7 +67,8 @@ void instrument::note_on(note key) noexcept {
   if (!loaded || key.key < 0 || key.key > 127 || key.velocity < 1 || key.velocity > 127) {
     return;
   }
-  if (!loaded->repeats.empty()) {
+  // a host key can arrive exactly on a pattern release, before the next render.
+  if (clock.running && now == control_end) {
     expire_inputs();
   }
   fire(key, nullptr);

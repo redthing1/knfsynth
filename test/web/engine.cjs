@@ -391,6 +391,33 @@ test('A held sample travels with an event. A fresh strike takes the new value', 
   assert.equal(c.info().x[scan.id], 0.721)
 })
 
+test('an input touching a pattern gate starts fresh with or without a Repeat', () => {
+  const p = library.get('init').open().patch
+  p.main.mode = 2
+  p.seq.bpm = 120
+  p.seq.events = []
+  addEvent(p, 0, { key: 48, hold: 1, v: 100 })
+
+  // one step is exactly 6000 frames. only the early finger overlaps it.
+  function press(frame) {
+    const a = host(p)
+    a.post({ type: 'loop', play: true })
+    a.run(frame / 48)
+    a.on(60)
+    a.run(1)
+    return a.info()
+  }
+
+  for (const repeat of [false, true]) {
+    if (repeat) addMod(p, 'repeat', 'Idle', { on: 0 })
+    assert.ok(press(5999).age > 125)
+    const fresh = press(6000)
+    assert.equal(fresh.age, 1)
+    assert.equal(fresh.pitch, 60)
+    assert.equal(press(6001).age, 1)
+  }
+})
+
 test('Stopping a pattern releases its notes and preserves a held key, including legato', () => {
   for (const mode of [0, 1, 2]) {
     const p = library.get('init').open().patch
