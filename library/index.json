@@ -47,6 +47,13 @@
     "glass": {
       "category": "Chords"
     },
+    "opaline": {
+      "category": "Chords",
+      "first": 48,
+      "dock": "Strip",
+      "zoom": 4000,
+      "hold": 3000
+    },
     "ripple": {
       "title": "Ripple",
       "category": "Chords",
