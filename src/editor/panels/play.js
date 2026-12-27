@@ -67,7 +67,7 @@ function poke(key, e = {}) {
   const name = 'aud' + ++serial
   const pad = editor.session.p.pads.find((d) => d.id === e.pad)
   down(name, key, e.v || 100, { pad, alt: !!e.alt, preview: e.id })
-  setTimeout(() => up(name), pad ? 172 : 420)
+  setTimeout(() => up(name), editor.session.kit ? 172 : 420)
 }
 
 function padVelocity(pad, alt) {

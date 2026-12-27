@@ -6,6 +6,7 @@ const { addPart, replace } = require('../../src/editor/model/compose.js')
 const { create, build } = require('../../src/editor/model/create.js')
 const { validate, media } = require('../../src/editor/model/material.js')
 const { copy, lookup, read } = require('../../src/editor/model/patch.js')
+const { ranges } = require('../../src/editor/model/ranges.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { compare, sound, diff } = require('./support/splits.cjs')
@@ -33,6 +34,32 @@ test('Every velocity switches exactly one component and preserves the shell', ()
   a.equal(kick.body, 0)
   a.ok(kick.difference > 0.04)
 })
+test('Shared audition follows each reachable stroke, explicit strokes can use any velocity', () => {
+  const s = new Session(library.get('offcut').open().patch)
+  const snare = s.p.pads.find((pad) => pad.name === 'Snare')
+  s.select(snare.id)
+  const cuts = () => ranges.thresholds(s, ranges.axis('vel'))
+  a.deepEqual(cuts(), [63, 84, 96])
+
+  const skin = s.group[0]
+  s.select(snare.id, 'B')
+  s.update(skin, 'velLow', 18)
+  s.update(skin, 'velHigh', 49)
+  a.deepEqual(cuts(), [18, 50, 84, 96])
+  s.select(snare.id, 'A')
+  s.update(skin, 'velLow', 26)
+  a.deepEqual(cuts(), [26, 84, 96])
+
+  s.select(snare.id)
+  a.deepEqual(cuts(), [18, 50, 63, 84, 96])
+  s.update(snare, 'altMax', 49)
+  a.deepEqual(cuts(), [18, 50, 84, 96])
+  s.update(snare, 'altMax', 0)
+  a.deepEqual(cuts(), [26, 84, 96])
+  s.update(snare, 'altMax', 127)
+  a.deepEqual(cuts(), [18, 50, 84, 96])
+})
+
 test('Joined drag has one history entry, undo and cancel cover both edges', () => {
   const s = new Session(library.get('hold').open().patch),
     original = copy(s.p)
@@ -247,6 +274,7 @@ function keyboardSplit() {
 test('Join keeps the width and centre of a keyboard fade editable in one gesture', () => {
   const s = new Session(keyboardSplit())
   const [low, high] = s.group
+  a.deepEqual(ranges.thresholds(s, ranges.axis('key')), [45])
   const fade = s.param(high, 'keyFade')
   const before = copy(s.p)
   fade.begin()

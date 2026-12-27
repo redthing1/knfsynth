@@ -14,6 +14,7 @@ Click the colored mark under a control to edit its modulation. Click a source to
 | --- | --- |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
+| [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. |
 | [Ghosts](web/index.html#ghosts/time) | Set Drag answer’s **Duration** to 200% to stretch the second strike. Move **Start** to change the gap. Hold **J** for a roll. |
 | [Heel toe](web/index.html#heelToe/desk) | Strike Sub, then Cut. Reverse the order. Right-click Cut to try both directions in the Bass choke group. |
 | [Init voice](web/index.html#init/desk) | Choose **+ Part → Borrow parts → Relay**. Select Wire and Contact. Hold **Hear** to try them. **Add** keeps their shared rhythm. |

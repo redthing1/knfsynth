@@ -29,6 +29,30 @@ function axis(key) {
   }
 }
 
+// a comparison plays the values on either side of a change. in Shared,
+// a stroke's own ranges only apply on its side of the MIDI split.
+function thresholds(s, d) {
+  const cuts = new Set()
+  const group = s.group
+  function include(scope, first, last) {
+    for (const part of group) {
+      const low = read(s.p, part, d.low, scope)
+      const end = read(s.p, part, d.high, scope) + 1
+      if (low > first && low <= last) cuts.add(low)
+      if (end > first && end <= last) cuts.add(end)
+    }
+  }
+
+  const pad = s.padData
+  if (pad && !s.local) {
+    const split = pad.altMax
+    if (split > 0 && split < 127) cuts.add(split + 1)
+    include(pad.id + 'B', 1, split)
+    include(pad.id + 'A', split + 1, 127)
+  } else include(s.local, d.first, 127)
+  return [...cuts].sort((a, b) => a - b)
+}
+
 // two adjoining ranges can share a boundary. a fade changes both edges,
 // so offer it only when this is the only seam on either part.
 function pair(s, b, key, d) {
@@ -121,4 +145,4 @@ function restore(p, b, k, scope) {
   if (k.endsWith('High') ? v > b[k] : v < b[k]) delete map[address(b, other)]
 }
 
-export const ranges = { bind, edges, axis, limits, restore }
+export const ranges = { bind, edges, axis, limits, restore, thresholds }

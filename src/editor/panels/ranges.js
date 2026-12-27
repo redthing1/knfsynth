@@ -36,11 +36,8 @@ function domain() {
     n = 128 - min
   return {
     key,
-    min,
+    ...axis,
     n,
-    lo: axis.low,
-    hi: axis.high,
-    fade: axis.fade,
     label: key ? midi : String,
     at: (x) => clamp(min + Math.floor(x * n), min, 127),
     where: (v) => (v - min + 0.5) / n
@@ -79,7 +76,7 @@ function play(value) {
   poke(pad ? pad.key : (v.rangeNote ?? v.note), {
     v: v.rangeVel,
     alt: s.scope === 'B',
-    pad: s.pad
+    pad: s.local ? s.pad : ''
   })
   refresh()
 }
@@ -103,7 +100,11 @@ function rangeToolbar() {
   const pad = s.padData
   const alt = pad
     ? mark(
-        row('zone-alt', span('', 'MIDI alt ≤'), number(pad, 'altMax', { arrows: true })),
+        row(
+          'zone-alt',
+          span('', 'MIDI ' + pad.alt + ' ≤'),
+          number(pad, 'altMax', { arrows: true })
+        ),
         'Highest MIDI velocity for ' + pad.alt + ' · 0 keeps ' + pad.main
       )
     : null
@@ -148,11 +149,11 @@ function plot(b, d) {
   const model = (scope) =>
     Object.fromEntries(Object.keys(defs.part).map((k) => [k, read(editor.session.p, b, k, scope)]))
   function bounds(m) {
-    const a = (m[d.lo] - d.min) / d.n,
-      z = (m[d.hi] - d.min + 1) / d.n
+    const a = (m[d.low] - d.first) / d.n,
+      z = (m[d.high] - d.first + 1) / d.n
     let path = 'M' + 360 * a + ' 86'
     if (m[d.fade]) {
-      for (let v = m[d.lo]; v <= m[d.hi]; v++) {
+      for (let v = m[d.low]; v <= m[d.high]; v++) {
         const gain = math.zone(m, d.key ? v : null, d.key ? null : v)
         path += 'L' + (360 * d.where(v)).toFixed(2) + ' ' + (86 - 69 * gain).toFixed(2)
       }
@@ -183,15 +184,15 @@ function plot(b, d) {
     n,
     'Change ' + b.name + ' ' + label,
     (q) => {
-      const lo = val(b, d.lo),
-        hi = val(b, d.hi)
-      const a = Math.abs(q.x - (lo - d.min) / d.n),
-        z = Math.abs(q.x - (hi - d.min + 1) / d.n)
+      const lo = val(b, d.low),
+        hi = val(b, d.high)
+      const a = Math.abs(q.x - (lo - d.first) / d.n),
+        z = Math.abs(q.x - (hi - d.first + 1) / d.n)
       if (Math.min(a, z) * q.w > 12) {
         play(d.at(q.x))
         return false
       }
-      const key = a < z ? d.lo : d.hi
+      const key = a < z ? d.low : d.high
       return { key, at: val(b, key) }
     },
     (q, { key, at }) => {
@@ -205,7 +206,7 @@ function plot(b, d) {
 function zoneRow(b, d) {
   const btn = short('Show ' + b.name + ' below', b.name, () => openPart(b), 'flat zone-name')
   const labels = row('zone-label', power(b), btn, gap(), solo(b))
-  const fields = row('zone-values', number(b, d.lo), number(b, d.hi), number(b, d.fade))
+  const fields = row('zone-values', number(b, d.low), number(b, d.high), number(b, d.fade))
   const line = panel('zone-row', labels, plot(b, d), fields)
   line.dataset.zone = b.id
   return line
@@ -215,7 +216,7 @@ function tests(d) {
   const group = div('zone-comparisons')
   const field = new Parameter({
     name: d.key ? 'Key' : 'Velocity',
-    min: d.min,
+    min: d.first,
     max: 127,
     step: 1,
     initial: d.key ? (editor.view.rangeNote ?? editor.view.note) : editor.view.rangeVel,
@@ -231,14 +232,7 @@ function tests(d) {
   const label = span('zone-audition', d.key ? 'Play key' : 'Play velocity')
   let last = ''
   live(group, () => {
-    const markers = new Set()
-    for (const b of editor.session.group) {
-      const a = val(b, d.lo),
-        z = val(b, d.hi)
-      if (a > d.min) markers.add(a)
-      if (z < 127) markers.add(z + 1)
-    }
-    const values = [...markers].sort((a, b) => a - b)
+    const values = ranges.thresholds(editor.session, d)
     const signature = values.join(',')
     if (signature !== last) {
       last = signature
@@ -253,12 +247,7 @@ function tests(d) {
       group.replaceChildren(...runs.map((run) => row('zone-run', run.map(button))))
     }
     const v = d.key ? (editor.view.rangeNote ?? editor.view.note) : editor.view.rangeVel
-    if (field.value !== v && !field.editing) {
-      const fn = field.change
-      field.change = null
-      field.set(v)
-      field.change = fn
-    }
+    if (!field.editing) field.set(v, true)
     for (const btn of $$('button', group)) pressed(btn, btn.textContent === d.label(v))
   })
   return row('zone-tests', label, check, pick, group)
