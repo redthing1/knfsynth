@@ -71,6 +71,14 @@
       "category": "Kit",
       "pad": "n8"
     },
+    "tabletop": {
+      "category": "Hand drums",
+      "pad": "n7",
+      "dock": "Strip",
+      "zoom": 250,
+      "velocity": 108,
+      "hold": 610
+    },
     "ghosts": {
       "category": "Snare",
       "pad": "n42",
