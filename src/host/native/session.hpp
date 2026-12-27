@@ -127,6 +127,7 @@ class session {
   std::atomic<sound*> queued{};
   performance output;
 
+  bool replace_queued(sound&);
   bool offer(std::unique_ptr<sound>, bool restart);
 
 public:

@@ -157,6 +157,65 @@ void automation_while_editing() {
   project.deactivate();
 }
 
+void queued_splits() {
+  const auto original = preset_file("glass");
+  const auto layers = preset_file("crowded");
+  const auto other = preset_file("crosswind");
+
+  struct edit {
+    const std::string& file;
+    std::vector<knf::player::phase_copy> phases{};
+    bool play_block{};
+  };
+
+  auto play = [&](std::initializer_list<edit> edits) {
+    session project(device::voice);
+    CHECK(project.load(original));
+    CHECK(project.activate(48000));
+    auto& voice = project.begin_block();
+    voice.play(voice.keys.midi(0x90, 53, 99));
+    std::array<float, 1021> left, right;
+    voice.player().render(left, right);
+
+    for (const auto& change : edits) {
+      revision_options options{.phases = change.phases};
+      options.follow.set();
+      CHECK(project.revise(change.file, std::move(options)));
+      if (change.play_block) {
+        project.begin_block().player().render(left, right);
+      }
+    }
+
+    in_audio_callback = true;
+    CHECK(voice.set(1, -9.75));
+    project.begin_block();
+    CHECK(voice.player().current()->settings().output.base.level() == -9.75);
+    voice.player().render(left, right);
+    voice.play(voice.keys.midi(0x80, 53, 0));
+    const auto state = voice.player().inspect();
+    CHECK(state.count == 1 && state.current->playing.gate == state.now);
+    in_audio_callback = false;
+    return std::pair{left, right};
+  };
+
+  // twelve parts adds three detuned copies of slow glass's first oscillator.
+  const edit split{layers, {{42, 10}}};
+  const edit again{layers, {{66, 42}}};
+  const edit both{layers, {{42, 10}, {66, 10}}};
+  const auto unsplit = play({{layers}});
+  CHECK(play({split}) != unsplit);
+  CHECK(play({split, {layers}}) == play({split}));
+  CHECK(play({split, again, {layers}}) == play({both}));
+
+  // once the detuned oscillator has sounded, keep its independent phase.
+  const edit sounding{layers, split.phases, true};
+  CHECK(play({sounding, {layers}}) == play({sounding}));
+
+  // undo forgets the split. crosswind uses the same destination for a noise field.
+  CHECK(play({split, {original}, {layers}}) == unsplit);
+  CHECK(play({split, {other}}) == play({{other}}));
+}
+
 void session_edits() {
   using editor::result;
   session project(device::voice);
@@ -546,5 +605,6 @@ int main() {
   expression_ownership();
   session_edits();
   automation_while_editing();
+  queued_splits();
   live_material();
 }

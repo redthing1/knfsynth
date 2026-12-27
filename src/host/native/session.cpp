@@ -1,7 +1,39 @@
 #include "host/native/session.hpp"
 
+#include <algorithm>
+
 namespace knf::host {
 static_assert(std::atomic<sound*>::is_always_lock_free);
+
+namespace {
+using player::phase_copy;
+
+std::vector<phase_copy> compose_splits(
+    const player::program& next,
+    std::span<const phase_copy> pending,
+    std::span<const phase_copy> direct
+) {
+  std::vector<phase_copy> result;
+  result.reserve(pending.size() + direct.size());
+  for (auto split : direct) {
+    const auto parent = std::ranges::find(pending, split.from, &phase_copy::to);
+    if (parent != pending.end()) {
+      split.from = parent->from;
+    }
+    result.push_back(split);
+  }
+
+  // undo may remove a destination before the player ever hears it.
+  for (auto split : pending) {
+    const auto* target = next.find(split.to);
+    if (target && is_source(target->kind()) &&
+        std::ranges::find(direct, split.to, &phase_copy::to) == direct.end()) {
+      result.push_back(split);
+    }
+  }
+  return result;
+}
+} // namespace
 
 bool session::load(std::string file) {
   return offer(sound::open(fixed, std::move(file)), true);
@@ -29,6 +61,22 @@ bool session::revise(std::string file, revision_options options) {
   return offer(std::move(next), false);
 }
 
+bool session::replace_queued(sound& next) {
+  auto* waiting = queued.load(std::memory_order_acquire);
+  if (waiting && waiting->stamp.preset == next.stamp.preset && !waiting->phases.empty()) {
+    // only the immutable origins are safe to read. the player can take the graph at any time.
+    auto phases = compose_splits(*next.graph, waiting->phases, next.phases);
+    phases.swap(next.phases);
+    if (queued.compare_exchange_strong(waiting, &next, std::memory_order_acq_rel)) {
+      return true;
+    }
+
+    // the player already took that split. the new copy now has its own phase.
+    phases.swap(next.phases);
+  }
+  return queued.exchange(&next, std::memory_order_acq_rel) != nullptr;
+}
+
 bool session::offer(std::unique_ptr<sound> next, bool restart) {
   if (!next) {
     return false;
@@ -42,7 +90,7 @@ bool session::offer(std::unique_ptr<sound> next, bool restart) {
   }
   if (!output.synth) {
     output.active = next.get();
-  } else if (!queued.exchange(next.get(), std::memory_order_acq_rel)) {
+  } else if (!replace_queued(*next)) {
     // the previous offer was taken. keep its storage on the main thread
     // until the audio thread takes another one.
     retained = std::move(selected);
