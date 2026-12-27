@@ -77,7 +77,7 @@ void resonator_state::run(
       settings.damp(),
       settings.decay(),
       settings.position(),
-      std::get<mode_levels>(model.drawing)
+      drawing_as<mode_levels>(model.drawing)
   };
   retune(target, rate);
 

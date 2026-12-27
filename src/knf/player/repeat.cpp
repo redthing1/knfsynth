@@ -81,7 +81,7 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept
     return change;
   }
 
-  const auto& grid = std::get<repeat_grid>(rule.drawing);
+  const auto& grid = drawing_as<repeat_grid>(rule.drawing);
   const auto length = unsigned(m.length());
   const auto i = wrap(index, length);
   const auto j = wrap(index, m.accent_length() ? unsigned(m.accent_length()) : length);
@@ -184,7 +184,7 @@ unsigned repeat_rule::select(
     count = 1;
   }
 
-  const auto& grid = std::get<repeat_grid>(settings.drawing);
+  const auto& grid = drawing_as<repeat_grid>(settings.drawing);
   const auto accent = grid[pos.accent].accent;
   for (auto& key : output.first(count)) {
     key.rule = settings.id;

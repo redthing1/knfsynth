@@ -114,13 +114,13 @@ void source_voices::render(
       },
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },
       [&](field_source& field) {
-        cursor = field.render(m, std::get<noise_field>(shape), slice, out.audio);
+        cursor = field.render(m, drawing_as<noise_field>(shape), slice, out.audio);
       },
       [&](partial_source& bank) {
-        cursor = bank.render(m, std::get<partial_bank>(shape), slice, out);
+        cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out);
       },
       [&](sample_source& sample) {
-        cursor = sample.render(m, *std::get<recording_ptr>(shape), slice, out.audio);
+        cursor = sample.render(m, drawing_as<recording>(shape), slice, out.audio);
       }
   );
 }

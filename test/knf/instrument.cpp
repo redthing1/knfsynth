@@ -203,7 +203,7 @@ void return_from_audition() {
   auto original = fixture::simple_patch();
   auto& inserts = original.parts.front().inserts;
   inserts.emplace_back(module_kind::body, 4);
-  inserts.back().drawing = mode_levels{1., .5, .25};
+  inserts.back().drawing = make_drawing(mode_levels{1., .5, .25});
   original.inserts.emplace_back(module_kind::drive, 5);
 
   auto candidate = fixture::simple_patch();
@@ -361,7 +361,7 @@ void ringing_decay() {
   layer.amp.base[param::a] = .5;
   layer.amp.base[param::d] = 10;
   auto& body = layer.inserts.emplace_back(module_kind::body, 4);
-  body.drawing = mode_levels{1, .8, .6, .4, .2, .1, .04, .02};
+  body.drawing = make_drawing(mode_levels{1, .8, .6, .4, .2, .1, .04, .02});
   body.base[param::decay] = 70;
   auto& link = data.routes.emplace_back();
   link.settings.id = 5;

@@ -208,7 +208,7 @@ void oscillator_state::render(
   if (wave) {
     const auto count = step > 0 ? unsigned(std::min(double(limits::harmonics), .46 / step))
                                 : limits::harmonics;
-    wave->update(m, std::get<harmonic_frames>(drawing), count);
+    wave->update(m, drawing_as<harmonic_frames>(drawing), count);
     return harmonics(*wave, m, slice.frames, spread, tick, out);
   }
 

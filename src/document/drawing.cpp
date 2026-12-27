@@ -66,7 +66,7 @@ partial_bank partials(reader& r, value data) {
 drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   switch (kind) {
   case module_kind::repeat:
-    return rhythm(r, data);
+    return make_drawing(rhythm(r, data));
   case module_kind::wave: {
     harmonic_frames frames{};
     constexpr auto reason = "Invalid harmonics";
@@ -76,12 +76,12 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
     for (unsigned i = 0; i < frames.size(); ++i) {
       numbers(r, yyjson_arr_get(data, i), frames[i], reason);
     }
-    return frames;
+    return make_drawing(frames);
   }
   case module_kind::body: {
     mode_levels levels{};
     numbers(r, data, levels, "Invalid modes");
-    return levels;
+    return make_drawing(levels);
   }
   case module_kind::field: {
     noise_field field;
@@ -91,10 +91,10 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
       f.at = r.number(get(item, "at"), reason);
       numbers(r, get(item, "bands"), f.bands, reason);
     });
-    return field;
+    return make_drawing(std::move(field));
   }
   case module_kind::bank:
-    return partials(r, data);
+    return make_drawing(partials(r, data));
   case module_kind::take:
     return media.resolve(r, data);
   default:

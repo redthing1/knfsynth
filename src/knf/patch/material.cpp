@@ -60,12 +60,17 @@ bool valid(const noise_field& field) noexcept {
   return true;
 }
 
+template <typename T> const T* find(const drawing_data& data) noexcept {
+  const auto* source = std::get_if<material_ptr<T>>(&data);
+  return source ? source->get() : nullptr;
+}
+
 } // namespace
 
 bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
   switch (kind) {
   case module_kind::repeat: {
-    const auto* grid = std::get_if<repeat_grid>(&data);
+    const auto* grid = find<repeat_grid>(data);
     return grid && std::all_of(grid->begin(), grid->end(), [](const repeat_step& item) {
              constexpr int shift = limits::repeat_shift;
              return item.pitch >= -shift && item.pitch <= shift && item.gate >= 1 &&
@@ -74,24 +79,24 @@ bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
            });
   }
   case module_kind::body: {
-    const auto* weights = std::get_if<mode_levels>(&data);
+    const auto* weights = find<mode_levels>(data);
     return weights && within(*weights, 0, 1);
   }
   case module_kind::wave: {
-    const auto* frames = std::get_if<harmonic_frames>(&data);
+    const auto* frames = find<harmonic_frames>(data);
     return frames && within((*frames)[0], 0, 1) && within((*frames)[1], 0, 1);
   }
   case module_kind::bank: {
-    const auto* bank = std::get_if<partial_bank>(&data);
+    const auto* bank = find<partial_bank>(data);
     return bank && valid(*bank);
   }
   case module_kind::field: {
-    const auto* field = std::get_if<noise_field>(&data);
+    const auto* field = find<noise_field>(data);
     return field && valid(*field);
   }
   case module_kind::take: {
-    const auto* sample = std::get_if<recording_ptr>(&data);
-    return sample && *sample && std::isfinite((*sample)->rate) && (*sample)->rate > 0;
+    const auto* sample = find<recording>(data);
+    return sample && std::isfinite(sample->rate) && sample->rate > 0;
   }
   default:
     return std::holds_alternative<std::monostate>(data);

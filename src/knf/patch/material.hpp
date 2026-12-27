@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -30,9 +31,10 @@ struct recording {
   std::vector<float> audio;
 };
 
-// share immutable material across layers and compiled sounds. rendering borrows
-// the samples without copying or touching the reference count.
-using recording_ptr = std::shared_ptr<const recording>;
+// graphs share immutable drawings. a live edit swaps handles, and the host
+// retires the previous material outside the audio callback.
+template <typename T> using material_ptr = std::shared_ptr<const T>;
+using recording_ptr = material_ptr<recording>;
 
 struct noise_field {
   static constexpr const auto& edges = catalog::band_edges;
@@ -60,11 +62,20 @@ struct partial_bank {
 
 using drawing_data = std::variant<
     std::monostate,
-    harmonic_frames,
-    repeat_grid,
-    mode_levels,
+    material_ptr<harmonic_frames>,
+    material_ptr<repeat_grid>,
+    material_ptr<mode_levels>,
     recording_ptr,
-    noise_field,
-    partial_bank>;
+    material_ptr<noise_field>,
+    material_ptr<partial_bank>>;
+
+template <typename T> drawing_data make_drawing(T value) {
+  return std::make_shared<const T>(std::move(value));
+}
+
+template <typename T> const T& drawing_as(const drawing_data& drawing) noexcept {
+  return *std::get<material_ptr<T>>(drawing);
+}
+
 bool valid_drawing(module_kind, const drawing_data&) noexcept;
 } // namespace knf

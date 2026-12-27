@@ -83,7 +83,7 @@ void check_harmonic_blocks() {
     levels[0][i] = .7 / (i + 1);
     levels[1][i] = i % 2 ? .1 : .2;
   }
-  const drawing_data shape = levels;
+  const auto shape = make_drawing(levels);
   auto values = defaults(module_kind::wave);
   values[param::morph] = 37;
   values[param::phase] = 10;
@@ -148,9 +148,9 @@ void check_sources() {
   exercise(module_kind::osc, {});
   exercise(module_kind::pulse, {});
   exercise(module_kind::noise, {});
-  exercise(module_kind::wave, h);
-  exercise(module_kind::field, noise);
-  exercise(module_kind::bank, bank);
+  exercise(module_kind::wave, make_drawing(h));
+  exercise(module_kind::field, make_drawing(noise));
+  exercise(module_kind::bank, make_drawing(bank));
   exercise(module_kind::take, data);
 
   source_input modulation{};

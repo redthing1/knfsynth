@@ -49,7 +49,7 @@ struct control {
 struct shape {
   node_id target;
   stroke local;
-  std::unique_ptr<drawing_data> data;
+  drawing_data data;
 };
 
 struct holds {

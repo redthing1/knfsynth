@@ -72,7 +72,7 @@ void live_material() {
   gestures host;
   window->consume(perf, host);
   CHECK(player.current() == sound && player.inspect().count == 1);
-  CHECK(std::get<partial_bank>(source.drawing).points.front().levels[1] == .7);
+  CHECK(drawing_as<partial_bank>(source.drawing).points.front().levels[1] == .7);
   CHECK(
       note.holds.size() == 1 && note.holds[0].target == roll.id && note.holds[0].value == -.75
   );

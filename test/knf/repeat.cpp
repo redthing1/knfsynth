@@ -12,20 +12,21 @@ constexpr beat_span straight{0, 1. / 24000, 0};
 
 module_spec figure() {
   module_spec rule(module_kind::repeat, 7);
-  rule.drawing = repeat_grid{};
+  rule.drawing = make_drawing(repeat_grid{});
   rule.base[param::length] = 4;
   return rule;
 }
 
 void independent_cycles() {
   auto spec = figure();
-  auto& grid = std::get<repeat_grid>(spec.drawing);
+  repeat_grid grid{};
   spec.base[param::accent_length] = 5;
   spec.base[param::swing] = 25;
   grid[1].action = articulation::tie;
   grid[1].gate = 50;
   grid[2].action = articulation::rest;
   grid[4].accent = 78;
+  spec.drawing = make_drawing(grid);
 
   repeat_cycle cycle;
   const auto next = [&](unsigned samples) {
@@ -83,8 +84,9 @@ void join_the_grid() {
   auto spec = figure();
   spec.base[param::clock] = double(repeat_start::join);
   spec.base[param::swing] = 20;
-  auto& grid = std::get<repeat_grid>(spec.drawing);
+  repeat_grid grid{};
   grid[1].gate = 50;
+  spec.drawing = make_drawing(grid);
 
   // an early or late press catches the same swung beat. the following edge
   // and the accent index remain on the song clock.
@@ -104,6 +106,7 @@ void join_the_grid() {
   }
   spec.base[param::swing] = -20;
   grid[3].action = articulation::rest;
+  spec.drawing = make_drawing(grid);
   repeat_cycle cycle;
   CHECK(!cycle.tick(spec, {-.29, straight.step, 0}).hit);
   CHECK(cycle.position().step == 3);
@@ -118,9 +121,10 @@ void held_order() {
   auto spec = figure();
   spec.base[param::order] = 1;
   spec.base[param::advance] = 2;
-  auto& grid = std::get<repeat_grid>(spec.drawing);
+  repeat_grid grid{};
   grid[0].pitch = -12;
   grid[0].accent = 50;
+  spec.drawing = make_drawing(grid);
   auto patch = fixture::simple_patch();
   patch.parts.front().rule = spec.id;
   repeat_rule rule(spec, patch.parts);
@@ -245,9 +249,10 @@ void recorded_gates() {
   trace heard;
   instrument source(rate, &heard);
   auto patch = split();
-  auto& grid = std::get<repeat_grid>(patch.modulators.front().drawing);
+  repeat_grid grid{};
   grid[1].action = articulation::tie;
   grid[1].gate = 50;
+  patch.modulators.front().drawing = make_drawing(grid);
 
   // even an attack that goes silent in 10 ms owns its full musical gate.
   auto& amp = patch.parts.back().amp.base;
@@ -278,12 +283,9 @@ void recorded_gates() {
 void printed_notes() {
   auto patch = split();
   auto& rule = patch.modulators.front();
-  auto& rows = std::get<repeat_grid>(rule.drawing);
-  for (auto& row : rows) {
-    row.gate = 70;
-    row.accent = 100;
-  }
+  repeat_grid rows{};
   rows[1].pitch = 7;
+  rule.drawing = make_drawing(rows);
 
   instrument live(rate);
   live.install(program::prepare(patch, performance()));
@@ -387,7 +389,9 @@ void assignments() {
   sound.parts.front().rule = 3;
   CHECK(!program::validate(sound, {}));
   sound.parts.front().rule = mod.id;
-  std::get<repeat_grid>(mod.drawing)[22].accent = 0;
+  repeat_grid grid{};
+  grid[22].accent = 0;
+  mod.drawing = make_drawing(grid);
   CHECK(!program::validate(sound, {}));
 }
 } // namespace

@@ -14,17 +14,18 @@ int main() {
   patch.inserts.emplace_back(module_kind::drive, 6);
   layer.sources.push_back({module_spec(module_kind::bank, 7)});
   partial_bank bank{{{0, {1, .25}, {0, 0}}}, {0, 0}, {0, 1}};
-  CHECK(layer.sources.back().module.set_drawing(stroke::shared, bank));
+  CHECK(layer.sources.back().module.set_drawing(stroke::shared, make_drawing(bank)));
   bank.points.front().levels.front() = .4;
-  drawing_data replacement = std::move(bank);
+  auto replacement = make_drawing(std::move(bank));
 
   auto& rule = patch.modulators.emplace_back(module_kind::repeat, 8);
-  rule.drawing = repeat_grid{};
+  rule.drawing = make_drawing(repeat_grid{});
   rule.base[param::order] = 1;
   rule.base[param::division] = 0;
   layer.rule = rule.id;
-  drawing_data steps = repeat_grid{};
-  std::get<repeat_grid>(steps)[1].pitch = 12;
+  repeat_grid grid{};
+  grid[1].pitch = 12;
+  auto steps = make_drawing(grid);
 
   auto& duck = patch.routes.emplace_back();
   duck.settings.id = 9;
@@ -63,7 +64,7 @@ int main() {
     CHECK(player.exchange_drawing(8, stroke::shared, steps));
     CHECK(player.exchange_drawing(7, stroke::shared, replacement));
     CHECK(
-        std::get<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
+        drawing_as<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
     );
     CHECK(player.exchange_phrase(other));
     CHECK(player.exchange_holds(10, values));

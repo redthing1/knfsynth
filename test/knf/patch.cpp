@@ -33,27 +33,37 @@ void check_layers() {
   CHECK(!wave.valid());
   harmonic_frames drawing{};
   drawing[0][3] = 1;
-  CHECK(wave.set_drawing(stroke::shared, drawing));
+  CHECK(wave.set_drawing(stroke::shared, make_drawing(drawing)));
   CHECK(wave.valid());
+
+  const auto copy = wave;
+  const auto& shared = drawing_as<harmonic_frames>(copy.shape(stroke::shared));
+  CHECK(&shared == &drawing_as<harmonic_frames>(wave.shape(stroke::shared)));
 
   wave.enable_strokes();
   auto alternate = drawing;
   alternate[1][6] = .75;
-  CHECK(wave.set_drawing(stroke::alternate, alternate));
-  CHECK(std::get<harmonic_frames>(wave.shape(stroke::main)) == drawing);
-  CHECK(std::get<harmonic_frames>(wave.shape(stroke::alternate)) == alternate);
+  CHECK(wave.set_drawing(stroke::alternate, make_drawing(alternate)));
+  CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::main)) == drawing);
+  CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::alternate)) == alternate);
 
-  CHECK(!wave.set_drawing(stroke::alternate, noise_field{}));
+  CHECK(!wave.set_drawing(stroke::alternate, make_drawing(noise_field{})));
   CHECK(wave.set_drawing(stroke::alternate, {}));
-  CHECK(std::get<harmonic_frames>(wave.shape(stroke::alternate)) == drawing);
+  CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::alternate)) == drawing);
+
+  auto replacement = make_drawing(alternate);
+  CHECK(wave.exchange_drawing(stroke::shared, replacement));
+  CHECK(&drawing_as<harmonic_frames>(replacement) == &shared);
+  CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::alternate)) == alternate);
+  CHECK(shared == drawing);
 
   partial_bank invalid;
   invalid.group = {0, 1};
   invalid.offsets = {0, 0};
   invalid.points.push_back({0, {1}, {0, 0}});
-  CHECK(!valid_drawing(module_kind::bank, invalid));
+  CHECK(!valid_drawing(module_kind::bank, make_drawing(invalid)));
   invalid.points[0].levels.push_back(.4);
-  CHECK(valid_drawing(module_kind::bank, invalid));
+  CHECK(valid_drawing(module_kind::bank, make_drawing(invalid)));
 }
 
 void check_recordings() {

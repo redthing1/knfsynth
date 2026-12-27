@@ -46,13 +46,13 @@ std::optional<action> change(session& project, value item) {
         catalog::drawing_keys[unsigned(kind)].empty() || kind == module_kind::take) {
       return {};
     }
-    auto payload = std::make_unique<drawing_data>();
+    drawing_data payload;
     if (!scope || !yyjson_is_null(data)) {
       reader decoder;
       const document::recordings empty;
       assets media{empty, {}};
-      *payload = drawing(decoder, kind, data, media);
-      if (decoder.error || !valid_drawing(kind, *payload)) {
+      payload = drawing(decoder, kind, data, media);
+      if (decoder.error || !valid_drawing(kind, payload)) {
         return {};
       }
     }

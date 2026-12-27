@@ -66,7 +66,7 @@ void check_effects() {
   }
 
   resonator_state z;
-  const mode_levels shape{1, .82, .63, .56, .47, .39, .3, .23};
+  const auto shape = make_drawing(mode_levels{1, .82, .63, .56, .47, .39, .3, .23});
   const auto body = defaults(module_kind::body);
   block.fill(0);
   block.front() = .1f;
