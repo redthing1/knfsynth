@@ -11,9 +11,8 @@ function client(ui, send) {
   const port = { mode: 'Native', sampleRate: 0, running: false, started: true }
   const encode = commands()
   let audio, meters, revision, published, host, samples, waiting, follow
-  let loading = false,
-    pending = false,
-    save = false
+  let loading, pending
+  let save = false
 
   function bindings() {
     const s = ui.editor.session
@@ -72,7 +71,11 @@ function client(ui, send) {
       if (follow?.length && !cmd.restart)
         cmd.follow = follow.map(([id, key]) => [nodeNumber(id), key])
       samples = prepare(cmd, snapshot())
-    } else if (loading && cmd.type !== 'focus') return
+    } else if (loading) {
+      // drawing the new kit can select a pad before the host knows it opened.
+      if (cmd.type === 'focus') loading.focus = cmd
+      return
+    }
     if (cmd.type === 'panel' && cmd.changes.some((x) => x.kind === 'take')) {
       audio.program(ui.editor.session.p, ui.editor.session.solo)
       return
@@ -91,15 +94,20 @@ function client(ui, send) {
   }
 
   function commit(unchanged) {
+    if (loading) return
+
     // undo already knows which controls the edit left alone. the host
     // may have written those controls since the last editor poll.
     follow = unchanged
     save = true
     if (pending) return
-    pending = true
-    // history and structure can be reported by the same operation.
+
+    // a host load can replace the document before this gesture finishes.
+    const session = ui.editor.session
+    pending = session
     queueMicrotask(() => {
-      pending = false
+      if (pending !== session) return
+      pending = undefined
       audio.flush()
       send('finish')
       if (save) remember()
@@ -123,8 +131,11 @@ function client(ui, send) {
       return existing?.pcm === row.pcm && existing.rate === row.rate && existing.name === row.name
     })
     samples = same === false ? null : material(data.file)
+
+    pending = follow = undefined
     host.device = data.switchable ? undefined : loaded.patch.device
     ui.editor.documents.load('instance', loaded)
+    if (data.replacement) send('opened ' + data.replacement)
   }
 
   function receive(data) {
@@ -133,12 +144,13 @@ function client(ui, send) {
     port.sampleRate = data.rate
     port.running = data.rate > 0
     if (data.file || data.clearPreview) {
-      loading = true
+      loading = {}
       try {
         if (data.clearPreview && ui.editor.session) ui.dismissPreview()
         if (data.file) open(data)
+        if (loading.focus) post(loading.focus)
       } finally {
-        loading = false
+        loading = undefined
       }
     }
 
@@ -157,8 +169,9 @@ function client(ui, send) {
   }
 
   function poll() {
-    if (waiting) return
-    waiting = { side: ui.editor.session?.state, stale: false }
+    // the ready message already requested the first document.
+    if (waiting || !ui.editor.session) return
+    waiting = { side: ui.editor.session.state, stale: false }
     send('poll')
   }
 

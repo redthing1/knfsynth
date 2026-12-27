@@ -134,7 +134,15 @@ result connection::receive(std::string_view packet) {
   if (packet == "poll") {
     return result::poll;
   }
-  if (opened != project.current().identity().preset) {
+
+  const auto preset = project.current().identity().preset;
+  if (packet.starts_with("opened ")) {
+    if (packet.substr(7) == std::to_string(preset)) {
+      opened = preset;
+    }
+    return result::ignored;
+  }
+  if (opened != preset) {
     return result::ignored;
   }
   if (packet == "finish") {

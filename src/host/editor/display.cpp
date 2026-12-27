@@ -30,13 +30,20 @@ std::string connection::display(double rate) {
   const auto stamp = sound.identity();
   std::string bytes;
   if (opened != stamp.preset) {
-    opened = stamp.preset;
-    yyjson_mut_obj_add_bool(doc, out, "switchable", project.switchable());
-    revision = 0;
     bytes = sound.save();
     if (bytes.empty()) {
       return {};
     }
+
+    // a fresh page has no previous document. on later host loads, wait for
+    // the editor to acknowledge the replacement after its old commands.
+    if (opened) {
+      yyjson_mut_obj_add_uint(doc, out, "replacement", stamp.preset);
+    } else {
+      opened = stamp.preset;
+    }
+    revision = 0;
+    yyjson_mut_obj_add_bool(doc, out, "switchable", project.switchable());
     yyjson_mut_obj_add_val(doc, out, "file", yyjson_mut_rawn(doc, bytes.data(), bytes.size()));
     if (meters.read()) {
       meters.release();

@@ -274,6 +274,10 @@ void session_edits() {
   window->consume(project.begin_block(), recorded);
   CHECK(project.current().find(101)->current().value == before && recorded.count == 2);
   CHECK(window->display(48000).find(project.current().save()) != std::string::npos);
+  CHECK(
+      window->receive("opened " + std::to_string(project.current().identity().preset)) ==
+      result::ignored
+  );
 
   // saturating the UI queue must still end the gesture.
   bool full = false;
@@ -284,6 +288,50 @@ void session_edits() {
   window->consume(project.begin_block(), recorded);
   CHECK(!recorded.active && recorded.count > 2);
   project.deactivate();
+}
+
+void replacement_during_poll() {
+  using editor::result;
+  const auto glass = preset_file("glass");
+  const auto crowded = preset_file("crowded");
+  session project(device::voice);
+  editor::connection window(project);
+  CHECK(project.load(glass));
+  CHECK(project.activate(48000));
+  CHECK(window.receive("ready") == result::ready);
+  window.display(48000);
+
+  const auto edit = panel(project.current(), 57);
+  const auto save = R"({"type":"remember","file":)" + glass + "}";
+  const auto preview = R"({"type":"audition","file":)" + glass + "}";
+  const auto load = R"({"type":"program","restart":true,"file":)" + glass + "}";
+  CHECK(window.receive("poll") == result::poll);
+  CHECK(project.load(crowded));
+
+  // a reply can still be in transit while the old editor finishes a gesture.
+  const auto reply = window.display(48000);
+  CHECK(window.receive(save) == result::ignored);
+  CHECK(window.receive(edit) == result::ignored);
+  CHECK(window.receive(preview) == result::ignored);
+  CHECK(window.receive(load) == result::ignored);
+  CHECK(project.current().save() == crowded);
+  CHECK(project.begin_block().player().current()->settings().parts.size() == 12);
+
+  const auto replaced = std::to_string(project.current().identity().preset);
+  CHECK(reply.find(R"("replacement":)" + replaced) != std::string::npos);
+  CHECK(project.load(preset_file("bass")));
+  const auto current = std::to_string(project.current().identity().preset);
+  CHECK(window.display(48000).find(R"("replacement":)" + current) != std::string::npos);
+  CHECK(window.receive("opened " + replaced) == result::ignored);
+  CHECK(window.receive(edit) == result::ignored);
+
+  // a local preset choice and its next edit need no host round trip.
+  CHECK(window.receive("opened " + current) == result::ignored);
+  CHECK(window.receive(load) == result::loaded);
+  CHECK(window.receive(edit) == result::sent);
+  CHECK(window.receive(save) == result::changed);
+  CHECK(project.current().find(101)->read() == 57);
+  CHECK(window.display(48000).find(R"("file":)") == std::string::npos);
 }
 
 void audition() {
@@ -597,6 +645,7 @@ void switch_instrument() {
 } // namespace
 
 int main() {
+  replacement_during_poll();
   audition();
   status_without_capture();
   cycle_packets();

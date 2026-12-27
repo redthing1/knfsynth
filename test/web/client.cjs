@@ -70,6 +70,25 @@ test('opening the editor and moving automation from the DAW sends no edits', () 
   assert.deepEqual(packets, [])
 })
 
+test('a replacement drops the old pending save and keeps subsequent edits local', async () => {
+  const { U, s, host, packets, types } = studio('glass')
+  host.poll()
+  s.param(s.p.main, 'level').set(-9)
+  const file = media.pack(library.get('crowded').open().patch)
+  host.receive({ file, rate: 48000, values: [], replacement: 41 })
+  await Promise.resolve()
+  assert.deepEqual(types(), ['poll', 'opened 41'])
+
+  const next = U.s
+  next.param(next.p.main, 'level').set(-14)
+  await Promise.resolve()
+  assert.deepEqual(types().slice(2), ['panel', 'finish', 'remember'])
+  assert.equal(media.open(packets.at(-1).file).patch.main.level, -14)
+  host.receive({ rate: 48000, values: [] })
+  next.undo()
+  assert.equal(next.p.main.level, file.main.level)
+})
+
 test('a drag sends small changes then saves both sides once', async () => {
   const { s, packets, types, host } = studio()
   const dial = s.param(s.p.main, 'level')
