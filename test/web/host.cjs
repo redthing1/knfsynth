@@ -12,7 +12,7 @@ const { monitor } = require('../../src/host/monitor.js')
 const { playback } = require('../../src/host/playback.js')
 const { encodeTo } = require('../../src/host/wasm/messages.js')
 const { midiPort } = require('../../src/host/wasm/midi.js')
-const { workletOptions, workletPort } = require('../../src/host/web/audio.js')
+const { host, workletOptions, workletPort } = require('../../src/host/web/audio.js')
 const { midiInput } = require('../../src/host/web/midi.js')
 const { nodeIds } = require('../../src/knf/patch/catalog.js')
 
@@ -305,6 +305,67 @@ test('A sustained retrigger and the live key release independently, including on
     ['on', 'midikeys/4', 63, 84, 1],
     ['off', 'midikeys/4']
   ])
+})
+
+test('a restored page keeps the patch and cannot inherit a late worklet or note', async () => {
+  const contexts = [],
+    packets = []
+  const surface = {
+    addEventListener(event, action) {
+      this[event] = action
+    },
+    AudioContext: class {
+      state = 'running'
+      load = Promise.withResolvers()
+      audioWorklet = { addModule: () => this.load.promise }
+      constructor() {
+        contexts.push(this)
+      }
+      createAnalyser() {
+        return { connect() {}, disconnect() {} }
+      }
+      async close() {
+        this.state = 'closed'
+      }
+    },
+    AudioWorkletNode: class {
+      constructor(context) {
+        context.node = this
+      }
+      port = {
+        postMessage(packet) {
+          packets.push(packet)
+        },
+        close() {
+          this.closed = true
+        }
+      }
+      connect() {}
+      disconnect() {}
+    }
+  }
+  const audio = host({ update() {}, error: assert.fail }, '', surface)
+  audio.program(library.get('init').open().patch)
+  const before = audio.hit({ id: 'before', key: 62, v: 82 })
+  surface.pagehide()
+  const after = audio.hit({ id: 'after', key: 69, v: 108 })
+  contexts[1].load.resolve()
+  await after
+  contexts[0].load.resolve()
+  await before
+
+  assert.equal(contexts[0].state, 'closed')
+  assert.equal(contexts[0].node, undefined)
+  assert.equal(audio.running, true)
+  assert.equal(packets.filter((p) => p.type === 'program').length, 1)
+  assert.deepEqual(
+    packets.filter((p) => p.type === 'on').map((p) => p.id),
+    ['after']
+  )
+  surface.pagehide()
+  assert.equal(audio.running, false)
+  assert.equal(contexts[1].node.port.closed, true)
+  assert.equal(contexts[1].node.port.onmessage, null)
 })
 
 test('ending an audition while the web player is waking cancels its unsent strike', async () => {

@@ -53,69 +53,86 @@ function workletOptions(initial = []) {
   }
 }
 
-function host(callbacks, processor) {
-  let context, monitor, startup
+function host(callbacks, processor, surface = window) {
+  let current
 
-  async function setup() {
-    const ctx = context
-    if (!ctx.audioWorklet || !window.AudioWorkletNode) throw Error('AudioWorklet is required')
-    await ctx.audioWorklet.addModule(
+  function close() {
+    if (!current) return
+    const { context, monitor, node } = current
+    current = null
+    controls.detach()
+
+    if (node) {
+      node.onprocessorerror = node.port.onmessage = null
+      node.port.close()
+      node.disconnect()
+    }
+    monitor?.disconnect()
+    context.close().catch((e) => callbacks.error(e.message))
+  }
+
+  async function setup(player) {
+    const { context } = player
+    if (!context.audioWorklet || !surface.AudioWorkletNode) throw Error('AudioWorklet is required')
+    await context.audioWorklet.addModule(
       'data:text/javascript;charset=utf-8,' + encodeURIComponent(processor)
     )
+    // a restored page may have opened another context during compilation.
+    if (current !== player) return
 
-    const node = new AudioWorkletNode(ctx, 'knf-voice-drum', workletOptions())
-    monitor = ctx.createAnalyser()
+    const node = new surface.AudioWorkletNode(context, 'knf-voice-drum', workletOptions())
+    player.node = node
+    const monitor = context.createAnalyser()
+    player.monitor = monitor
     monitor.fftSize = controls.scope.length
-    monitor.connect(ctx.destination)
+    monitor.connect(context.destination)
     node.connect(monitor)
     node.onprocessorerror = () => {
-      node.disconnect()
-      node.port.close()
-      monitor.disconnect()
-      controls.detach()
-      startup = context = null
-      ctx.close().catch((e) => callbacks.error(e.message))
+      if (current !== player) return
+      close()
       callbacks.error('Audio stopped · play a note to restart')
     }
     controls.attach(workletPort(node.port, controls.receive))
   }
-  function openContext() {
-    if (!context)
-      context = new AudioContext({
-        latencyHint: 'interactive'
+
+  function wake() {
+    if (!current) current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
+    const player = current
+    if (player.context.state !== 'running') {
+      player.context.resume().catch((e) => {
+        if (current === player) callbacks.error(e.message)
       })
-    if (context.state !== 'running') context.resume().catch((err) => callbacks.error(err.message))
-    return context
+    }
+    player.ready ??= setup(player).catch((error) => {
+      if (current !== player) return
+      close()
+      throw error
+    })
+    return player.ready
   }
 
   const controls = playback(
     {
-      wake() {
-        openContext()
-        startup ??= setup().catch((e) => {
-          startup = null
-          throw e
-        })
-        return startup
-      },
+      wake,
       readScope(buffer) {
-        monitor?.getFloatTimeDomainData(buffer)
+        current?.monitor?.getFloatTimeDomainData(buffer)
       },
       get started() {
-        return !!startup
+        return !!current
       },
       get mode() {
-        return monitor && context ? 'AudioWorklet' : ''
+        return current?.monitor ? 'AudioWorklet' : ''
       },
       get running() {
-        return context?.state === 'running'
+        return current?.context.state === 'running'
       },
       get sampleRate() {
-        return context?.sampleRate
+        return current?.context.sampleRate
       }
     },
     callbacks
   )
+  surface.addEventListener('pagehide', close)
   return controls
 }
 

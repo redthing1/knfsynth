@@ -272,7 +272,6 @@ function listen() {
     editor.audio.release()
     clearKeys()
   })
-  window.addEventListener('pagehide', () => editor.host.leave?.())
 }
 
 function dismissPreview() {

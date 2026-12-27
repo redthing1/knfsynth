@@ -29,11 +29,11 @@ export function start(bank, processor) {
 
   open({
     audio: (callbacks) => host(callbacks, processor),
-    leave: stop,
     files: fileAccess(),
     preferences: browserPreferences(window),
     midi: navigator.requestMIDIAccess ? midiInput : null,
     navigation: locationState
   })
+  window.addEventListener('pagehide', stop)
   document.body.dataset.ready = 'yes'
 }
