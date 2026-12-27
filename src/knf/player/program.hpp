@@ -15,7 +15,7 @@ struct source {
   target controls;
   int feeds = -1;
   bool receives = false;
-  std::vector<dsp::source_state> voices;
+  dsp::source_voices voices;
 
   explicit source(const module_spec& spec) : controls(spec) {}
 };

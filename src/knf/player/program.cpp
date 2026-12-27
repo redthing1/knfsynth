@@ -32,7 +32,7 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   // needs per-voice state and mix buffers.
   for (auto& layer : result->paths) {
     for (auto& source : layer.sources) {
-      source.voices.resize(limits::voices);
+      source.voices.prepare(source.controls.spec().kind);
     }
     for (auto& effect : layer.inserts) {
       effect.prepare(limits::voices);

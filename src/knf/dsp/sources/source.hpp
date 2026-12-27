@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/channels.hpp"
 #include "knf/patch/module.hpp"
 
 namespace knf::dsp {
@@ -94,29 +95,47 @@ struct oscillator_state {
   ) noexcept;
 };
 
-// one persistent state per source per active note. The sample and modulation
-// blocks are borrowed for one render slice, shared across all the voices.
-struct source_state {
-  oscillator_state oscillator;
-  std::variant<
-      std::monostate,
-      harmonic_state,
+class source_voices {
+  struct harmonic_voice {
+    oscillator_state oscillator;
+    harmonic_state harmonics;
+  };
+
+  struct output_state {
+    double level{-1}, cursor{-1};
+  };
+
+  channels<
+      oscillator_state,
+      harmonic_voice,
       noise_source,
       field_source,
       sample_source,
       partial_source>
-      state;
-  double level{-1}, cursor{-1};
+      engines;
+  std::array<output_state, limits::voices> outputs;
 
-  void reset(module_kind) noexcept;
-  void render(module_view, const render_slice&, const source_input*, source_output&) noexcept;
+public:
+  void prepare(module_kind);
+  void reset(unsigned slot) noexcept;
+  void inherit(unsigned slot, const source_voices& previous) noexcept;
+  void split(unsigned slot, const source_voices& previous, module_kind) noexcept;
+
+  void render(
+      unsigned slot, module_view, const render_slice&, const source_input*, source_output&
+  ) noexcept;
   void mix(
+      unsigned slot,
       module_view,
       const render_slice&,
       const source_output&,
       sample_block& dry,
       sample_block& send
   ) noexcept;
+
+  double cursor(unsigned slot) const noexcept {
+    return outputs[slot].cursor;
+  }
 };
 
 } // namespace knf::dsp

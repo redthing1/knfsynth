@@ -19,26 +19,6 @@ void move_processor(insert& to, insert& from, unsigned channel, auto read_previo
   }
 }
 
-void start_source(
-    dsp::source_state& to, const dsp::source_state* from, module_kind kind, bool twin
-) noexcept {
-  if (!from) {
-    to.reset(kind);
-    return;
-  }
-  if (!twin) {
-    to = *from;
-    return;
-  }
-
-  // split sources inherit timing, then acquire their own controls and gain ramp.
-  to.reset(kind);
-  to.oscillator = from->oscillator;
-  if (kind == module_kind::bank) {
-    std::get<dsp::partial_source>(to.state) = std::get<dsp::partial_source>(from->state);
-  }
-}
-
 // state is indexed for playback. resolve identities once when the graph changes.
 struct controller_order {
   std::array<unsigned, limits::modulators> old{};
@@ -140,14 +120,21 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       });
       const bool twin = clone != phases.end();
       auto* old = previous(twin ? clone->from : spec.id, pad);
-      auto* src = old && old->module->kind == spec.kind ? old->generator : nullptr;
+      const auto* from = old && old->module->kind == spec.kind ? old->generator : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];
-        if (note.playing.trigger.pad == pad) {
-          const unsigned slot = note.slot;
-          const auto* from = src ? &src->voices[slot] : nullptr;
-          start_source(source.voices[slot], from, spec.kind, twin);
+        if (note.playing.trigger.pad != pad) {
+          continue;
+        }
+
+        // returning from an audition can bring back a previously used graph.
+        if (!from) {
+          source.voices.reset(note.slot);
+        } else if (twin) {
+          source.voices.split(note.slot, from->voices, spec.kind);
+        } else {
+          source.voices.inherit(note.slot, from->voices);
         }
       }
     }

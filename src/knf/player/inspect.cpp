@@ -53,7 +53,7 @@ void show_layer(
   for (auto& source : layer.sources) {
     describe(source.controls);
     const auto& m = source.controls.spec();
-    const auto cursor = source.voices[note.slot].cursor;
+    const auto cursor = source.voices.cursor(note.slot);
     if (cursor >= 0 && m.values(note.scope).on) {
       sink.cursor(m.id, cursor);
     }

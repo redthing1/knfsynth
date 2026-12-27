@@ -16,21 +16,45 @@ double power(const sample_block& b) {
 }
 
 void exercise(module_kind kind, const drawing_data& drawing) {
-  source_state a, b;
-  a.reset(kind);
-  b.reset(kind);
+  source_voices voices;
+  voices.prepare(kind);
   const auto m = defaults(kind);
   const module_view model{kind, m, drawing};
 
+  constexpr unsigned other = limits::voices - 1;
   source_output first{}, second{};
+  sample_block attack;
   double total = 0;
   for (unsigned i = 0; i < 8; ++i) {
     render_slice t{48000, 261.625, i * quantum * 1000. / 48000, quantum};
-    a.render(model, t, nullptr, first);
-    b.render(model, t, nullptr, second);
+    voices.render(0, model, t, nullptr, first);
+    voices.render(other, model, t, nullptr, second);
     CHECK(first.audio == second.audio);
+    if (!i) {
+      attack = first.audio;
+    }
     total += power(first.audio);
   }
+
+  source_voices next;
+  next.prepare(kind);
+  next.inherit(0, voices);
+  next.split(other, voices, kind);
+
+  const render_slice t{48000, 261.625, 8 * quantum * 1000. / 48000, quantum};
+  voices.render(0, model, t, nullptr, first);
+  next.render(0, model, t, nullptr, second);
+  CHECK(first.audio == second.audio);
+  CHECK(voices.cursor(0) == next.cursor(0));
+  if (is_oscillator(kind) || kind == module_kind::bank) {
+    next.render(other, model, t, nullptr, second);
+    CHECK(first.audio == second.audio);
+  }
+
+  next.reset(0);
+  CHECK(next.cursor(0) < 0);
+  next.render(0, model, {48000, 261.625, 0, quantum}, nullptr, first);
+  CHECK(first.audio == attack);
   CHECK(std::isfinite(total) && total > 0);
 }
 
@@ -74,13 +98,12 @@ void check_harmonic_blocks() {
     input.ring[i] = float(1 - .025 * i);
     input.sync[i] = i % 11 ? 0 : .75f;
   }
-  source_state block, individual;
-  block.reset(model.kind);
-  individual.reset(model.kind);
+  oscillator_state block, individual;
+  harmonic_state combined, separate;
 
   source_output a{}, b{};
   constexpr unsigned length = quantum - 1;
-  block.render(model, {48000, 950, 0, length}, &input, a);
+  block.render(model, &combined, {48000, 950, 0, length}, &input, a);
 
   for (unsigned i = 0; i < length; ++i) {
     source_input single{};
@@ -88,15 +111,15 @@ void check_harmonic_blocks() {
     single.frequency[0] = input.frequency[i];
     single.ring[0] = input.ring[i];
     single.sync[0] = input.sync[i];
-    individual.render(model, {48000, 950, 0, 1}, &single, b);
+    individual.render(model, &separate, {48000, 950, 0, 1}, &single, b);
     CHECK(a.audio[i] == b.audio[0]);
     CHECK(a.upper[i] == b.upper[0]);
     CHECK(a.wrap[i] == b.wrap[0]);
   }
 
   CHECK(power(a.upper) > 0);
-  CHECK(block.oscillator.phase == individual.oscillator.phase);
-  CHECK(block.oscillator.side == individual.oscillator.side);
+  CHECK(block.phase == individual.phase);
+  CHECK(block.side == individual.side);
 }
 } // namespace
 
@@ -134,14 +157,14 @@ void check_sources() {
   render_slice slice{48000, 997, 0, quantum};
   auto m = defaults(module_kind::osc);
   m.level = 0;
-  source_state op;
-  op.reset(module_kind::osc);
+  source_voices op;
+  op.prepare(module_kind::osc);
   source_output from{}, to{};
   const drawing_data empty;
   const module_view modulator{module_kind::osc, m, empty};
-  op.render(modulator, slice, nullptr, from);
+  op.render(0, modulator, slice, nullptr, from);
   sample_block dry{}, send{};
-  op.mix(modulator, slice, from, dry, send);
+  op.mix(0, modulator, slice, from, dry, send);
   CHECK(power(dry) == 0);
 
   std::array<sample_block, 4> shapes{};
@@ -149,9 +172,11 @@ void check_sources() {
     modulation.clear(quantum);
     m.link = i;
     modulation.add(from, m, slice);
-    source_state carrier;
-    carrier.reset(module_kind::osc);
-    carrier.render({module_kind::osc, defaults(module_kind::osc), {}}, slice, &modulation, to);
+    source_voices carrier;
+    carrier.prepare(module_kind::osc);
+    carrier.render(
+        0, {module_kind::osc, defaults(module_kind::osc), {}}, slice, &modulation, to
+    );
     CHECK(power(to.audio) > 0);
     for (unsigned j = 0; j < i; ++j) {
       CHECK(to.audio != shapes[j]);

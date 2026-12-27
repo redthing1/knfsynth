@@ -117,7 +117,7 @@ bool program::build_path(part& layer) {
 
 void path::reset(unsigned voice) noexcept {
   for (auto& node : sources) {
-    node.voices[voice].reset(node.controls.spec().kind);
+    node.voices.reset(voice);
   }
   for (auto& effect : inserts) {
     effect.reset(voice);

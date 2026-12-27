@@ -48,9 +48,8 @@ bool renderer::generate(
   for (unsigned i = 0; i < sources.size(); ++i) {
     auto& node = sources[i];
     const auto model = node.controls.read(note.scope, &note.controls, &local);
-    auto& state = node.voices[note.slot];
-    state.render(model, slice, node.receives ? &links[i] : nullptr, buffer);
-    state.mix(model, slice, buffer, dry, send);
+    node.voices.render(note.slot, model, slice, node.receives ? &links[i] : nullptr, buffer);
+    node.voices.mix(note.slot, model, slice, buffer, dry, send);
     if (node.feeds >= 0) {
       links[node.feeds].add(buffer, model.values, slice);
     }

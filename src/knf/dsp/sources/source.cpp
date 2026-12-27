@@ -44,66 +44,89 @@ void source_input::add(
   }
 }
 
-void source_state::reset(module_kind kind) noexcept {
-  oscillator = {};
-  level = cursor = -1;
-
+void source_voices::prepare(module_kind kind) {
   switch (kind) {
   case module_kind::wave:
-    state.emplace<harmonic_state>();
+    engines.prepare<harmonic_voice>(limits::voices);
     break;
   case module_kind::noise:
-    state.emplace<noise_source>();
+    engines.prepare<noise_source>(limits::voices);
     break;
   case module_kind::field:
-    state.emplace<field_source>();
+    engines.prepare<field_source>(limits::voices);
     break;
   case module_kind::bank:
-    state.emplace<partial_source>();
+    engines.prepare<partial_source>(limits::voices);
     break;
   case module_kind::take:
-    state.emplace<sample_source>();
+    engines.prepare<sample_source>(limits::voices);
     break;
   default:
-    state.emplace<std::monostate>();
+    engines.prepare<oscillator_state>(limits::voices);
     break;
   }
 }
 
-void source_state::render(
-    module_view model, const render_slice& slice, const source_input* input, source_output& out
+void source_voices::reset(unsigned slot) noexcept {
+  engines.reset(slot);
+  outputs[slot] = {};
+}
+
+void source_voices::inherit(unsigned slot, const source_voices& previous) noexcept {
+  engines.inherit(slot, previous.engines);
+  outputs[slot] = previous.outputs[slot];
+}
+
+// a split starts in phase with its parent, with independent controls and gain.
+void source_voices::split(
+    unsigned slot, const source_voices& previous, module_kind kind
 ) noexcept {
-  const auto& [kind, m, shape] = model;
+  reset(slot);
+  if (kind == module_kind::wave) {
+    engines.get<harmonic_voice>(slot).oscillator =
+        previous.engines.get<harmonic_voice>(slot).oscillator;
+  } else if (kind == module_kind::bank || is_oscillator(kind)) {
+    engines.inherit(slot, previous.engines);
+  }
+}
+
+void source_voices::render(
+    unsigned slot,
+    module_view model,
+    const render_slice& slice,
+    const source_input* input,
+    source_output& out
+) noexcept {
+  const auto& m = model.values;
   if (!m.on) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
     std::fill_n(out.wrap.begin(), slice.frames, 0);
     return;
   }
 
-  switch (kind) {
-  case module_kind::noise:
-    std::get<noise_source>(state).render(m, slice, out.audio);
-    break;
-  case module_kind::field:
-    cursor =
-        std::get<field_source>(state).render(m, std::get<noise_field>(shape), slice, out.audio);
-    break;
-  case module_kind::bank:
-    cursor =
-        std::get<partial_source>(state).render(m, std::get<partial_bank>(shape), slice, out);
-    break;
-  case module_kind::take:
-    cursor = std::get<sample_source>(state).render(
-        m, *std::get<recording_ptr>(shape), slice, out.audio
-    );
-    break;
-  default:
-    oscillator.render(model, std::get_if<harmonic_state>(&state), slice, input, out);
-    break;
-  }
+  const auto& shape = model.drawing;
+  auto& cursor = outputs[slot].cursor;
+  engines.visit(
+      slot,
+      [&](oscillator_state& plain) { plain.render(model, nullptr, slice, input, out); },
+      [&](harmonic_voice& wave) {
+        wave.oscillator.render(model, &wave.harmonics, slice, input, out);
+      },
+      [&](noise_source& noise) { noise.render(m, slice, out.audio); },
+      [&](field_source& field) {
+        cursor = field.render(m, std::get<noise_field>(shape), slice, out.audio);
+      },
+      [&](partial_source& bank) {
+        cursor = bank.render(m, std::get<partial_bank>(shape), slice, out);
+      },
+      [&](sample_source& sample) {
+        cursor = sample.render(m, *std::get<recording_ptr>(shape), slice, out.audio);
+      }
+  );
 }
 
-void source_state::mix(
+void source_voices::mix(
+    unsigned slot,
     module_view model,
     const render_slice& slice,
     const source_output& out,
@@ -115,6 +138,7 @@ void source_state::mix(
     return;
   }
 
+  auto& level = outputs[slot].level;
   const double gain = m.level * .01;
   const double start = level < 0 ? gain : level;
   const double step = (gain - start) / (slice.frames + slice.remaining);

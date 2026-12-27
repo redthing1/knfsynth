@@ -160,12 +160,17 @@ const float* waveform(unsigned kind, double rate) KNF_EXPORT(waveform) {
   m.ratio = m.on = 1;
   const double hz = (type == module_kind::osc ? 2. : 1.) * rate / (wave.size() - 1);
   const drawing_data none;
-  dsp::source_state source;
-  source.reset(type);
+  dsp::oscillator_state oscillator;
+  dsp::noise_source noise;
   dsp::source_output buffer;
   for (unsigned i = 0; i < wave.size(); i += dsp::quantum) {
     const auto n = std::min(dsp::quantum, unsigned(wave.size()) - i);
-    source.render({type, m, none}, {rate, hz, 0., n}, nullptr, buffer);
+    const dsp::render_slice slice{rate, hz, 0., n};
+    if (type == module_kind::noise) {
+      noise.render(m, slice, buffer.audio);
+    } else {
+      oscillator.render({type, m, none}, nullptr, slice, nullptr, buffer);
+    }
     std::copy_n(buffer.audio.begin(), n, wave.begin() + i);
   }
   return wave.data();
