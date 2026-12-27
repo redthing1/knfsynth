@@ -242,3 +242,47 @@ test('a clipboard stroke resolves active and parked settings even after the kit 
   assert.deepEqual(target.p.local, {})
   validate(target.p)
 })
+
+test('every pad stroke and voice can lend its parts to the other instrument', () => {
+  function check(source, parts, scope, target, destination) {
+    const s = new Session(target)
+    s.select(s.pad, destination)
+    const data = copyParts(source, parts, scope)
+    const { patch: trial } = s.audition(data)
+    s.pasteParts(data)
+    assert.deepEqual(s.p, trial)
+    assert.deepEqual(s.p.seq, target.seq)
+    assert.deepEqual(s.p.bus, target.bus)
+    assert.deepEqual(s.p.automation, target.automation)
+    assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+
+    const added = s.group.slice(-parts.length)
+    for (const [i, b] of added.entries()) {
+      const original = parts[i]
+      const from = scope === 'both' ? '' : original.pad + scope
+      const value = (m, key) => read(source, m, key, from)
+      assert.equal(s.val(b, 'on'), value(original, 'on'))
+      assert.equal(s.val(b, 'velLow'), value(original, 'velLow'))
+      assert.equal(s.val(b, 'velHigh'), value(original, 'velHigh'))
+      assert.equal(s.val(b.amp, 'd'), value(original.amp, 'd'))
+      if (destination) assert.equal(read(s.p, b, 'on', s.pad + 'A'), 0)
+    }
+    s.undo()
+    assert.deepEqual(s.p, target)
+  }
+
+  const voice = patch('init')
+  const drum = patch('emptyKit')
+  for (const preset of library.values()) {
+    const { patch: p, other } = preset.open()
+    for (const source of [p, other].filter(Boolean)) {
+      const before = copy(source)
+      if (source.device === 'Voice') check(source, source.parts, 'both', drum, 'B')
+      for (const pad of source.pads) {
+        const parts = source.parts.filter((b) => b.pad === pad.id)
+        for (const scope of ['A', 'B']) check(source, parts, scope, voice, '')
+      }
+      assert.deepEqual(source, before)
+    }
+  }
+})

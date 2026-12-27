@@ -1,4 +1,3 @@
-import { audioLinks } from '../../knf/patch/catalog.js'
 import { div, span, mark, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 
@@ -31,19 +30,4 @@ function list(label, autoSelect) {
   return group
 }
 
-function path(b) {
-  const operators = b.sources
-    .filter((m) => m.to)
-    .map(
-      (m) =>
-        m.name + ' ' + audioLinks[m.link].short + ' → ' + b.sources.find((t) => t.id === m.to).name
-    )
-  const dry = b.sources
-    .filter((m) => !m.to)
-    .map((m) => m.name)
-    .join(' + ')
-  const input = operators.length ? operators.join(' · ') : dry
-  return [input, ...b.fx.map((m) => m.name)].join(' › ')
-}
-
-export { item, list, path }
+export { item, list }

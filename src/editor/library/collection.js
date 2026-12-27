@@ -24,7 +24,7 @@ function sessionItem({ key, s }, current, category) {
 export function collection(slots, current, device) {
   const entries = []
   for (const preset of library.values()) {
-    if (preset.device !== device) continue
+    if (device && preset.device !== device) continue
     const slot = slots.get(preset.key)
     const edited = slot?.s.bank.some((side) => side.past.length || side.future.length)
     const active = slot && !edited
@@ -38,7 +38,7 @@ export function collection(slots, current, device) {
   }
 
   for (const slot of slots.values()) {
-    if (library.has(slot.key) || slot.s.p.device !== device) continue
+    if (library.has(slot.key) || (device && slot.s.p.device !== device)) continue
     const label =
       slot.key === 'instance' ? 'Project' : slot.key.startsWith('file-') ? 'File' : 'Draft'
     entries.push(sessionItem(slot, current, label))
@@ -74,6 +74,18 @@ export function suggestedSide(entry, query) {
   }
 }
 
+// a word like "open" can be a stroke on every pad. only move the pad
+// selection when its name or a unique stroke gives an unambiguous match.
+export function suggestedHit(pads, query, fallback) {
+  const terms = new Set(words(query))
+  const named = (name) => words(name).every((term) => terms.has(term))
+  const names = pads.filter((d) => named(d.name))
+  const matches = names.length ? names : pads.filter((d) => named(d.main) || named(d.alt))
+  const pad = matches.length === 1 ? matches[0] : fallback
+  const stroke = named(pad.alt) === named(pad.main) ? null : named(pad.alt) ? 'B' : 'A'
+  return { pad, stroke }
+}
+
 export function matching(
   entries,
   { query = '', bank = '', category = '', starred = false },
@@ -85,7 +97,14 @@ export function matching(
     if (category && category !== entry.category) return false
     if (starred && (!entry.favorite || !preferences.starred(entry.favorite))) return false
     if (!terms.length) return true
-    const haystack = [entry.title, entry.category, entry.bank, entry.key, ...entry.keywords]
+    const haystack = [
+      entry.title,
+      entry.device,
+      entry.category,
+      entry.bank,
+      entry.key,
+      ...entry.keywords
+    ]
       .join(' ')
       .toLowerCase()
     return terms.every((term) => haystack.includes(term))

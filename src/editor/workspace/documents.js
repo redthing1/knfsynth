@@ -99,8 +99,8 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     navigate()
   }
 
-  function sources() {
-    return collection(slots, editor.session, editor.session.p.device)
+  function sources(device = editor.session.p.device) {
+    return collection(slots, editor.session, device)
   }
 
   function create(document, source = 'draft') {

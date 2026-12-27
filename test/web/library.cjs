@@ -5,7 +5,12 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { defaultPresets, library } = require('./setup.cjs')
 const { media } = require('../../src/editor/model/material.js')
-const { collection, matching, suggestedSide } = require('../../src/editor/library/collection.js')
+const {
+  collection,
+  matching,
+  suggestedSide,
+  suggestedHit
+} = require('../../src/editor/library/collection.js')
 const { Session } = require('../../src/editor/model/session.js')
 
 test('The offline library is the packaged form of the editable documents', () => {
@@ -86,4 +91,32 @@ test('repeated file titles remain distinct from each other and from a favourite'
     matching(results, { starred: true }, { starred: () => true }).map((e) => e.key),
     ['relay']
   )
+})
+
+test('the parts collection finds both instruments without replacing the current one', () => {
+  const current = new Session(library.get('init').open().patch)
+  const kit = new Session(library.get('emptyKit').open().patch)
+  const slots = new Map([
+    ['instance', { key: 'instance', s: current }],
+    ['file-1', { key: 'file-1', s: kit }]
+  ])
+  const both = collection(slots, current, null)
+  assert.equal(both.find((e) => e.current).device, 'Voice')
+  assert.deepEqual(
+    matching(both, { query: 'Drum Init File' }).map((e) => e.slot),
+    ['file-1']
+  )
+  assert.equal(matching(both, { query: 'Drum Back room' })[0].key, 'kit')
+  assert.ok(collection(slots, current, 'Voice').every((e) => e.device === 'Voice'))
+})
+
+test('a precise search follows a drum pad and stroke without guessing between ties', () => {
+  const { pads } = library.get('hold').open().patch
+  const [snare, kick, tip] = pads
+  assert.deepEqual(suggestedHit(pads, 'Cross stick Tip DAMP', snare), { pad: tip, stroke: 'B' })
+  assert.deepEqual(suggestedHit(pads, 'Cross stick open', kick), { pad: kick, stroke: 'A' })
+  assert.deepEqual(suggestedHit(pads, 'cross stick op', kick), { pad: kick, stroke: null })
+  const kit = library.get('kit').open().patch.pads
+  assert.deepEqual(suggestedHit(kit, 'Back room half', kit[0]), { pad: kit[3], stroke: 'B' })
+  assert.deepEqual(suggestedHit(kit, 'tight hat', kit[0]), { pad: kit[2], stroke: null })
 })

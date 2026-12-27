@@ -1,72 +1,21 @@
-import { fixed, defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import {
-  div,
-  span,
-  row,
-  marker,
-  pressed,
-  short,
-  textButton as button,
-  cmd
-} from '../fabric/elements.js'
+import { div, span, row, pressed, short, textButton as button, cmd } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { choke } from '../model/choke.js'
-import { media } from '../model/material.js'
-import { constituents } from '../model/patch.js'
 import { copyPad, copyParts, nextKey } from '../model/transfer.js'
 import { audition } from './audition.js'
-import { color, editor } from '../workspace/context.js'
+import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
 import { addPart, createPad } from '../workspace/build.js'
-import { item, list, path } from './controls.js'
+import { item, list } from './controls.js'
+import { details, path } from './ingredients.js'
+import { suggestedHit } from './collection.js'
 
 function strokes(d, scope) {
   if (scope === 'A') return d.main
   if (scope === 'B') return d.alt
   return d.main + ' / ' + d.alt
-}
-
-function details(data) {
-  const { mods, parts, links, strokes } = data
-  const elements = []
-  function add(name, names, m) {
-    if (!names.length) return
-    const label = span('borrow-label', m && marker(color(m)), name)
-    label.title = name
-    const detail = names.join(' · ')
-    const value = span('borrow-dest', detail)
-    value.title = detail
-    elements.push(label, value)
-  }
-
-  if (data.pad)
-    add(
-      'Parts',
-      parts.map((b) => b.name)
-    )
-  add(
-    'Samples',
-    media.recordings({ parts, local: strokes }).map((r) => r.name)
-  )
-  const targets = new Map()
-  for (const part of parts) for (const m of constituents(part)) targets.set(m.id, [part, m])
-  for (const m of [...mods, ...fixed]) {
-    const destinations = []
-    const repeated = parts.filter((b) => b.rule === m.id)
-    if (repeated.length) destinations.push('Repeat ' + repeated.map((b) => b.name).join(' + '))
-    for (const link of links) {
-      if (link.from !== m.id && link.via !== m.id) continue
-      const [part, node] = targets.get(link.to)
-      const field = defs[node.kind][link.key].name
-      const prefix = link.via === m.id ? 'Scale ' : ''
-      destinations.push(prefix + part.name + ' / ' + node.name + ' / ' + field)
-    }
-    if (m.kind !== 'input' || destinations.length)
-      add(m.name, destinations.length ? destinations : ['Parked'], m)
-  }
-  return elements
 }
 
 export function borrow(wholePad, close) {
@@ -101,7 +50,14 @@ export function borrow(wholePad, close) {
 
   function summary() {
     hear.stop()
-    for (const [i, b] of Array.from(items.children).entries()) pressed(b, selected.has(choices[i]))
+    for (const [i, b] of Array.from(items.children).entries()) {
+      const part = choices[i]
+      pressed(b, selected.has(part))
+      if (wholePad) continue
+      const detail = path(patch, part, pad, stroke)
+      b.querySelector('.library-detail').textContent = detail
+      b.title = part.name + ' · ' + detail
+    }
     const parts = choices.filter((b) => selected.has(b))
     data = wholePad ? copyPad(patch, pad) : parts.length ? copyParts(patch, parts, stroke) : null
     const n = data?.parts.length || 0
@@ -110,10 +66,12 @@ export function borrow(wholePad, close) {
     add.setAttribute('aria-label', add.textContent)
     mapping.classList.remove('error')
     if (wholePad)
-      mapping.textContent =
-        midi(nextKey(s.p, pad.key)) + ' · ' + strokes(pad) + choke.suffix(pad)
-    else if (pad) mapping.textContent = strokes(pad, stroke) + ' → ' + strokes(s.padData, s.scope)
-    else
+      mapping.textContent = midi(nextKey(s.p, pad.key)) + ' · ' + strokes(pad) + choke.suffix(pad)
+    else if (pad || s.kit) {
+      const from = pad ? strokes(pad, stroke) : 'Keys'
+      const to = s.kit ? strokes(s.padData, s.scope) + ' · ' + midi(s.padData.note) : 'Keys'
+      mapping.textContent = from + ' → ' + to
+    } else
       mapping.textContent = data?.links.length
         ? data.links.length + (data.links.length === 1 ? ' route' : ' routes')
         : ''
@@ -131,18 +89,15 @@ export function borrow(wholePad, close) {
       )
       chooser.append(symbol('down'))
       fields.push(chooser)
-      if (s.scope)
-        fields.push(
-          segments(
-            'Source stroke',
-            [pad.main, pad.alt],
-            stroke === 'A' ? pad.main : pad.alt,
-            (_, i) => {
-              stroke = i ? 'B' : 'A'
-              summary()
-            }
-          )
-        )
+      const options = [pad.main, pad.alt]
+      if (s.kit && !s.scope) options.push('Both')
+      const scopes = ['A', 'B', 'both']
+      fields.push(
+        segments('Source stroke', options, options[scopes.indexOf(stroke)], (_, i) => {
+          stroke = scopes[i]
+          summary()
+        })
+      )
     }
 
     choices = wholePad ? patch.pads : patch.parts.filter((b) => b.pad === (pad?.id || ''))
@@ -174,7 +129,7 @@ export function borrow(wholePad, close) {
         )
       return item(
         b.name,
-        path(b),
+        '',
         () => {
           if (selected.has(b)) selected.delete(b)
           else selected.add(b)
@@ -190,10 +145,17 @@ export function borrow(wholePad, close) {
     summary()
   }
 
-  function choosePad(d) {
+  function choosePad(d, scoped) {
     pad = d
-    stroke = s.scope || 'both'
+    stroke = scoped || (d && !s.kit ? 'A' : s.scope || 'both')
     draw()
+  }
+
+  function suggest(query, initial) {
+    if (!patch.pads.length) return
+    const hint = suggestedHit(patch.pads, query, initial || pad)
+    const scope = wholePad ? null : hint.stroke
+    if (initial || pad !== hint.pad || (scope && stroke !== scope)) choosePad(hint.pad, scope)
   }
 
   function select(choice) {
@@ -208,7 +170,9 @@ export function borrow(wholePad, close) {
       return
     }
     patch = choice.patch
-    choosePad(patch.pads.find((d) => d.id === choice.entry.pad) || patch.pads[0])
+    if (patch.pads.length)
+      suggest(choice.query, patch.pads.find((d) => d.id === choice.entry.pad) || patch.pads[0])
+    else choosePad(null)
   }
 
   return {
@@ -218,6 +182,7 @@ export function borrow(wholePad, close) {
     secondary: [hear.button],
     accept: add,
     select,
+    suggest,
     dispose: hear.stop,
     enter: () => items.querySelector('[tabindex="0"]')?.focus()
   }

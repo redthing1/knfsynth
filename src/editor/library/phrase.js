@@ -3,7 +3,7 @@ import { defs } from '../../knf/patch/catalog.js'
 import { div, span } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { svg } from '../fabric/plot.js'
-import { path as describePath } from './controls.js'
+import { path as describePath } from './ingredients.js'
 
 // draw from the same swung onsets the player uses. the workspace moves
 // the highlight with the rest of the pattern's step indicators.
@@ -65,7 +65,7 @@ function layers(patch) {
     const rule = patch.mods.find((m) => m.id === b.rule)
     const range = b.keyLow > defs.part.keyLow.min || b.keyHigh < defs.part.keyHigh.max
     const detail = [rule?.name, range && midi(b.keyLow) + '–' + midi(b.keyHigh)].filter(Boolean)
-    const path = describePath(b)
+    const path = describePath(patch, b)
     const line = div(
       'try-layer',
       span('library-name', b.name),

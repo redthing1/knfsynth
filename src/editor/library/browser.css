@@ -50,6 +50,10 @@
 .sound-filter .kf-icon {
   width: 10px;
 }
+.knf .library-sounds > .kf-group {
+  margin: 0 5px 5px;
+  width: auto;
+}
 .results {
   position: relative;
   overflow-anchor: none;

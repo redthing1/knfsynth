@@ -22,7 +22,7 @@ export function browse(initial) {
     mount(Object.keys(modes)[i])
   )
   const sounds = picker(
-    documents.sources(),
+    documents.sources(null),
     preferences,
     choose,
     () => pane.enter(),
@@ -76,10 +76,16 @@ export function browse(initial) {
   function choose(entry, query) {
     if (entry) {
       const hint = suggestedSide(entry, query)
-      if (entry === choice?.entry && (hint == null || hint === choice.side)) return
+      if (entry === choice?.entry && (hint == null || hint === choice.side)) {
+        if (choice.query !== query) {
+          choice.query = query
+          pane.suggest?.(query)
+        }
+        return
+      }
       const file = entry === choice?.entry ? choice.file : entry.open()
       const side = hint ?? (file.second ? 1 : 0)
-      choice = { entry, file, side, patch: side ? file.other : file.patch }
+      choice = { entry, file, side, query, patch: side ? file.other : file.patch }
     } else choice = null
     update()
   }
@@ -96,7 +102,9 @@ export function browse(initial) {
     content.dataset.intent = mode
     body.replaceChildren(bar, ...pane.body)
     footer.replaceChildren(pane.status, gap(), ...pane.secondary, cancel, pane.accept)
-    update()
+    const previous = choice
+    sounds.show(mode === 'parts' ? null : patch.device)
+    if (choice === previous) update()
   }
 
   modal.addEventListener('close', close, { once: true })
@@ -110,5 +118,5 @@ export function browse(initial) {
     e.preventDefault()
   }
   mount(initial)
-  sounds.start()
+  sounds.search()
 }

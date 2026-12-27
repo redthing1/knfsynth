@@ -1,14 +1,18 @@
 import { div, el, icon, mark, pressed, row, short, span, $ } from '../fabric/elements.js'
 import { openMenu } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
+import { segments } from '../workspace/controls.js'
 import { matching } from './collection.js'
 import { item } from './controls.js'
 import { results as resultList } from './results.js'
 
-function filterMenu(label, values, choose) {
+function filterMenu(label, values, current, choose) {
   const options = [label, ...new Set(values)].map((name) => ({ name }))
-  let selected = 0
-  const text = span('library-name', label)
+  let selected = Math.max(
+    0,
+    options.findIndex((v) => v.name === current)
+  )
+  const text = span('library-name', options[selected].name)
   const field = short(label, text, () => {
     openMenu(field, label, options, selected, (index) => {
       selected = index
@@ -22,25 +26,47 @@ function filterMenu(label, values, choose) {
   return field
 }
 
-export function picker(entries, preferences, select, enter, inspect) {
+export function picker(library, preferences, select, enter, inspect) {
   const query = mark(el('input', ''), 'Find sound')
   query.placeholder = 'Find sound'
   query.spellcheck = false
   const list = resultList(result)
   const results = list.node
   const filters = { query: '', bank: '', category: '', starred: false }
-  const banks = filterMenu(
-    'All banks',
-    entries.map((e) => e.bank),
-    (value) => {
-      filters.bank = value
-      filter()
+  let entries = library
+  let device = null
+  const controls = row('sound-filter')
+  const instruments = segments(
+    'Source instrument',
+    ['Both', 'Voice', 'Drum'],
+    'Both',
+    (name, i) => {
+      device = i ? name : null
+      scope(device)
     }
   )
-  const categories = filterMenu('Category', entries.map((e) => e.category).sort(), (value) => {
-    filters.category = value
+
+  function menu(label, key) {
+    const values = entries.map((e) => e[key])
+    if (key === 'category') values.sort()
+    if (!values.includes(filters[key])) filters[key] = ''
+    return filterMenu(label, values, filters[key], (value) => {
+      filters[key] = value
+      filter()
+    })
+  }
+
+  function scope(only) {
+    entries = only ? library.filter((e) => e.device === only) : library
+    controls.replaceChildren(menu('All banks', 'bank'), menu('Category', 'category'))
     filter()
-  })
+  }
+
+  function show(only) {
+    instruments.hidden = !!only
+    scope(only || device)
+  }
+
   const stars = pressed(
     icon('Favourites', 'star', () => {
       filters.starred = !filters.starred
@@ -142,21 +168,13 @@ export function picker(entries, preferences, select, enter, inspect) {
     else return
     e.preventDefault()
   }
-  function start() {
-    filter()
-    query.focus()
-  }
 
   return {
-    node: div(
-      'library-sounds',
-      row('sound-find', query, stars),
-      row('sound-filter', banks, categories),
-      results
-    ),
+    node: div('library-sounds', row('sound-find', query, stars), instruments, controls, results),
     results,
     focus,
     dispose: list.dispose,
-    start
+    show,
+    search: () => query.focus()
   }
 }
