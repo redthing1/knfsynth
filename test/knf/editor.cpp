@@ -1,6 +1,9 @@
 #include "check.hpp"
+#include "fixture.hpp"
 #include "host/editor/connection.hpp"
 #include "host/native/library.hpp"
+
+#include <cmath>
 
 using knf::param;
 using namespace knf::host;
@@ -342,6 +345,45 @@ void status_without_capture() {
   in_audio_callback = false;
 }
 
+void cycle_packets() {
+  using namespace knf;
+  auto sound = fixture::simple_patch();
+  auto& rule = sound.modulators.emplace_back(module_kind::repeat, 4);
+  rule.base[param::length] = 1;
+  rule.drawing = make_drawing(repeat_grid{});
+  sound.parts.front().rule = rule.id;
+  pattern phrase;
+  phrase.clock.base[param::bpm] = 120;
+
+  monitor meters;
+  player::instrument synth(48000, &meters);
+  synth.install(player::program::prepare(sound, phrase));
+  std::array<float, 500> left, right;
+
+  in_audio_callback = true;
+  synth.note_on({1, 64});
+  for (unsigned i = 0; i < 13; ++i) {
+    synth.render(left, right);
+  }
+  synth.note_off(1);
+  const auto* packet = meters.take_hits();
+  in_audio_callback = false;
+
+  // step zero stays visible through the entire one-step figure. markers
+  // precede attacks and never repeat on a gate-only tick.
+  CHECK(packet && packet[0] == 1 + 7 * 11);
+  const auto marker = [&](unsigned i, unsigned sample, unsigned phase) {
+    const auto* event = packet + 1 + 11 * i;
+    CHECK(event[0] == 4 && event[1] == rule.id && event[2] == sample);
+    CHECK(std::abs(event[3] - sample / 24000.) < 1e-10 && event[4] == phase);
+  };
+  marker(0, 0, 1);
+  CHECK(packet[1 + 11] == 1 && packet[1 + 2 * 11] == 2);
+  marker(3, 6000, 3);
+  CHECK(packet[1 + 4 * 11] == 1 && packet[1 + 5 * 11] == 2);
+  marker(6, 6500, 0);
+}
+
 void hidden_editor() {
   using editor::result;
   session project(device::voice);
@@ -498,6 +540,7 @@ void switch_instrument() {
 int main() {
   audition();
   status_without_capture();
+  cycle_packets();
   hidden_editor();
   switch_instrument();
   expression_ownership();

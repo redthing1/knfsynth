@@ -90,6 +90,7 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept
 
   change.release |= step.action != articulation::tie;
   change.hit = step.action == articulation::hit;
+  change.first_step = i == 0;
 
   double duration = width(m, index);
   if (join) {

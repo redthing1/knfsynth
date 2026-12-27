@@ -2,7 +2,7 @@ export function interruptTakes(session, say, reason) {
   session.state.passes.clear()
   for (const take of session.state.takes.values()) {
     if (take.recording) say('MIDI capture interrupted · ' + reason)
-    take.cancel()
+    take.interrupt()
   }
 }
 

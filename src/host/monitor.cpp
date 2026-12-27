@@ -50,6 +50,12 @@ void monitor::ended(node_id rule, player::gate_stamp at) noexcept {
   append({2, double(rule), double(at.id), double(at.sample), at.beat});
 }
 
+void monitor::cycle(
+    node_id rule, player::frame at, double beat, player::cycle_phase phase
+) noexcept {
+  append({4, double(rule), double(at), beat, double(phase)});
+}
+
 void monitor::interrupted() noexcept {
   count = 0;
   append({3});

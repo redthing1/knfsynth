@@ -10,7 +10,7 @@ struct repeat_position {
 };
 
 struct beat_action {
-  bool release{}, hit{};
+  bool release{}, hit{}, first_step{};
 };
 
 // distance to each edge is in beats. a tempo change during a gate moves its
@@ -30,6 +30,10 @@ public:
   unsigned available(beat_span, unsigned frames) const noexcept;
   void advance(double beats) noexcept;
 
+  bool wrap_due(const control_values& settings, beat_span time) const noexcept {
+    return visible.step + 1 == settings.length() && time.due(remaining);
+  }
+
   const repeat_position& position() const noexcept {
     return visible;
   }
@@ -45,6 +49,7 @@ class repeat_rule {
 public:
   const module_spec& settings;
   repeat_cycle cycle;
+  bool pass_open{};
 
   repeat_rule(const module_spec&, std::span<const part>);
 

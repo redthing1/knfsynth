@@ -57,6 +57,7 @@ enum class edit_result {
   mode_changed,
   timing_changed,
   rule_changed,
+  length_changed,
   input_changed
 };
 

@@ -250,6 +250,9 @@ edit_result program::set(const edit& change) noexcept {
     return edit_result::mode_changed;
   }
   if (spec.kind() == module_kind::repeat) {
+    if (field == param::length) {
+      return edit_result::length_changed;
+    }
     if ((field == param::channel || (field == param::playback && spec.base.channel())) &&
         spec.base.on()) {
       return edit_result::input_changed;

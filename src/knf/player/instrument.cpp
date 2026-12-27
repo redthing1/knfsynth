@@ -112,7 +112,7 @@ void instrument::sync(transport change) noexcept {
     if (!loaded->repeats.empty()) {
       const auto next = beats();
       if (std::abs(next.first - previous.first) > .5 * next.step) {
-        align_rules();
+        align_rules(previous);
       }
       if (std::abs(next.step - previous.step) > 1e-12 || next.change != previous.change) {
         control_end = now;
@@ -148,16 +148,17 @@ void instrument::loop(bool play) noexcept {
 void instrument::panic() noexcept {
   control_end = now;
   clock.rewind(false);
-  played.stop(now);
   notes.reset();
   latest = nullptr;
   have_tail = false;
   if (loaded) {
     for (auto& rule : loaded->repeats) {
+      end_cycle(rule);
       rule.cycle = {};
     }
     mix.reset(loaded->bus);
   }
+  played.stop(now);
 }
 
 void instrument::reset() noexcept {
@@ -189,23 +190,31 @@ bool instrument::set(const edit& change) noexcept {
   if (result == edit_result::mode_changed) {
     control_end = now;
     notes.release_lead(now);
-  } else if (result == edit_result::input_changed) {
-    // keep the accent phase when the source of attacks changes.
-    control_end = now;
-    release_rule(change.id);
-  } else if (result == edit_result::rule_changed) {
-    control_end = now;
+  } else if (
+      result == edit_result::input_changed || result == edit_result::rule_changed ||
+      result == edit_result::length_changed
+  ) {
     for (auto& rule : loaded->repeats) {
-      if (rule.settings.id == change.id) {
-        if (rule.plays_notes() || !rule.settings.base.on()) {
+      if (rule.settings.id != change.id) {
+        continue;
+      }
+      if (result != edit_result::length_changed) {
+        control_end = now;
+        if (result == edit_result::input_changed || rule.plays_notes() ||
+            !rule.settings.base.on()) {
           release_rule(change.id);
         }
+      }
+      end_cycle(rule);
+
+      // editing the length or source of attacks preserves the accent phase.
+      if (result == edit_result::rule_changed) {
         rule.cycle = {};
         if (!rule.settings.base.on()) {
           resume_direct(nullptr, change.id);
         }
-        break;
       }
+      break;
     }
   } else if (result == edit_result::timing_changed) {
     control_end = now;

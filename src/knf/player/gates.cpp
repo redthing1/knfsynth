@@ -3,6 +3,12 @@
 #include <algorithm>
 
 namespace knf::player {
+void gates::cycle(node_id rule, frame now, cycle_phase phase) noexcept {
+  if (sink) {
+    sink->cycle(rule, now, elapsed, phase);
+  }
+}
+
 void gates::start(const key_state& key, frame now, int position) noexcept {
   if (!sink) {
     return;

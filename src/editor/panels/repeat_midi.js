@@ -8,10 +8,10 @@ import { choice } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 
-async function save(m, take) {
+async function save(m, take, cycle) {
   try {
     const title = [editor.session.p.name, m.name, 'ch ' + take.channel].join(' - ')
-    await editor.host.files.saveMidi(take.file(), title)
+    await editor.host.files.saveMidi(take.file(cycle), cycle ? title + ' - cycle' : title)
   } catch (error) {
     say(error.message)
   }
@@ -32,6 +32,28 @@ function channel(anchor, m, take) {
   })
 }
 
+function exportItem(m, take, cycle = null) {
+  // freeze the menu's selection while the next phrase plays.
+  const notes = cycle ? cycle.notes : take.clip
+  const changed = notes.some((n) => n.changed)
+  const tail = cycle && notes.some((n) => n.end > cycle.span)
+  const name = cycle ? 'Save last cycle' : 'Save MIDI'
+  const count = notes.length + (notes.length === 1 ? ' hit' : ' hits')
+  const title = [name, count, tail && 'tail', changed && 'pad triggers only'].filter(Boolean)
+  return cmd(
+    title.join(' · ') + '…',
+    (anchor) => {
+      if (!changed) return save(m, take, cycle)
+      const choices = [
+        cmd('Save without pitch shifts or stroke overrides', () => save(m, take, cycle)),
+        cmd('Cancel', () => {})
+      ]
+      openCommands(anchor, 'Pad triggers only', choices)
+    },
+    'folder'
+  )
+}
+
 function commands(m, take) {
   const list = []
   if (take.recording) {
@@ -41,24 +63,11 @@ function commands(m, take) {
   }
 
   if (!m.channel || !m.playback) list.push(cmd('Capture MIDI', () => start(m, take), 'note'))
-  if (take.clip.length) {
-    const changed = take.clip.some((n) => n.changed)
-    const label = changed ? 'Save pad triggers only' : 'Save MIDI'
-    list.push(
-      cmd(
-        label + ' · ' + take.count + (take.count === 1 ? ' hit…' : ' hits…'),
-        (anchor) => {
-          if (!changed) return save(m, take)
-          const choices = [
-            cmd('Save without pitch shifts or stroke overrides', () => save(m, take)),
-            cmd('Cancel', () => {})
-          ]
-          openCommands(anchor, 'Pad triggers only', choices)
-        },
-        'folder'
-      )
-    )
-  }
+  if (take.clip.length) list.push(exportItem(m, take))
+  if (take.lastCycle) list.push(exportItem(m, take, take.lastCycle))
+  else if (!m.channel || !m.playback)
+    list.push(cmd('Save last cycle…', () => say('Hold through one complete cycle first'), 'folder'))
+
   const route = m.channel ? 0 : take.channel
   list.push(
     cmd(route ? 'Play from MIDI ' + route : 'Release MIDI ' + m.channel, () => {

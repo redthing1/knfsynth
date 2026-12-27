@@ -167,9 +167,19 @@ struct trace : note_listener {
     key_state key;
   };
 
-  std::vector<hit> hits;
+  struct boundary {
+    frame sample;
+    double beat;
+    cycle_phase phase;
+  };
 
+  std::vector<hit> hits;
+  std::vector<boundary> cycles;
   std::vector<gate_stamp> starts, ends;
+
+  void cycle(node_id, frame at, double beat, cycle_phase phase) noexcept override {
+    cycles.push_back({at, beat, phase});
+  }
 
   void ended(node_id, gate_stamp at) noexcept override {
     ends.push_back(at);
@@ -229,6 +239,62 @@ void fractional_edges() {
       CHECK(heard.ends[i].sample == std::llround(i * 5512.5 + 1102.5));
     }
   }
+}
+
+void cycle_edges() {
+  auto sound = split();
+  auto& rule = sound.modulators.front();
+  rule.base[param::clock] = double(repeat_start::join);
+  rule.base[param::swing] = 20;
+  repeat_grid grid{};
+  grid[0] = {.gate = 50, .action = articulation::tie};
+  grid[1].action = grid[2].action = articulation::rest;
+  rule.drawing = make_drawing(grid);
+
+  // joining at the last hit gives a partial lead-in. every gate spans
+  // step zero, so none of the cycle boundaries coincide with an attack.
+  trace heard;
+  instrument player(rate, &heard);
+  player.install(program::prepare(sound, performance()));
+  player.sync({.8, 120, 0, true});
+  player.note_on({1, 60});
+  audio(player, 52800, 73);
+  CHECK(heard.cycles.size() == 2 && heard.hits.size() == 3);
+  CHECK(heard.ends.size() == 2);
+  CHECK(heard.cycles[0].phase == cycle_phase::start && heard.cycles[0].sample == 4800);
+  CHECK(heard.cycles[1].phase == cycle_phase::wrap && heard.cycles[1].sample == 28800);
+  CHECK(heard.starts[1].sample == 24000 && heard.ends[1].sample == 32400);
+
+  // a host loop, then a key-up, each land exactly on a boundary before
+  // the next step has rendered. both complete a pass without a new attack.
+  player.sync({0., 120, 0, true});
+  audio(player, 24000);
+  player.note_off(1);
+  CHECK(heard.cycles.size() == 5);
+  CHECK(heard.cycles[2].phase == cycle_phase::finish && heard.cycles[2].sample == 52800);
+  CHECK(heard.cycles[3].phase == cycle_phase::start && heard.cycles[3].sample == 52800);
+  CHECK(heard.cycles[4].phase == cycle_phase::finish && heard.cycles[4].sample == 76800);
+  CHECK(std::abs(heard.cycles[4].beat - 3.2) < 1e-10);
+}
+
+void cycle_edits() {
+  trace heard;
+  instrument player(rate, &heard);
+  player.install(program::prepare(split(), performance()));
+  player.note_on({1, 60});
+  audio(player, 100);
+  const auto length = fixture::parameter(module_kind::repeat, "length");
+  CHECK(player.set({7, length, stroke::shared, 2}));
+  audio(player, 11901);
+  CHECK(heard.cycles.size() == 3);
+  CHECK(heard.cycles[1].phase == cycle_phase::cancel && heard.cycles[1].sample == 100);
+  CHECK(heard.cycles[2].phase == cycle_phase::start && heard.cycles[2].sample == 12000);
+  CHECK(!heard.ends.empty() && heard.ends.front().sample == 4200);
+
+  const auto channel = fixture::parameter(module_kind::repeat, "channel");
+  CHECK(player.set({7, channel, stroke::shared, 2}));
+  audio(player, 24000);
+  CHECK(heard.cycles.size() == 4 && heard.cycles.back().phase == cycle_phase::cancel);
 }
 
 void mixed_input() {
@@ -398,7 +464,10 @@ void printed_notes() {
   until(90600);
   CHECK(take.starts.size() == 9 && take.ends.size() == 9);
   CHECK(take.ends[0].sample == 7001 && take.ends[1].sample == 9000);
-  CHECK(heard.hits.empty());
+  CHECK(take.cycles.size() == 4 && take.cycles[1].phase == cycle_phase::cancel);
+  CHECK(take.cycles.back().sample == 78000 && take.cycles.back().phase == cycle_phase::wrap);
+  CHECK(std::abs(take.cycles.back().beat - 3.125) < 1e-10);
+  CHECK(heard.hits.empty() && heard.cycles.empty());
 
   // the returned gate belongs to the player, even across a clock edge.
   printed.note_on({.id = 9, .key = 59, .velocity = 77, .channel = 2});
@@ -432,8 +501,10 @@ void live_clock() {
   player.sync({18., 60, 0, true});
   audio(player, 12100);
   CHECK(events.hits.size() == 3 && events.hits.back().time == 21000);
+  CHECK(events.cycles.size() == 1 && events.cycles.front().phase == cycle_phase::start);
 
   player.reset();
+  CHECK(events.cycles.size() == 2 && events.cycles.back().phase == cycle_phase::cancel);
   events.hits.clear();
   sound.modulators[0].base[param::clock] = 1;
   player.install(program::prepare(sound, performance()));
@@ -498,6 +569,7 @@ void reassign_during_tie() {
   // detaching the second pad must leave the first pad's tie intact.
   sound.parts.back().rule = 0;
   auto before = player.install(program::prepare(sound, performance()), false);
+  CHECK(heard.cycles.size() == 2 && heard.cycles.back().phase == cycle_phase::cancel);
   CHECK(heard.ends.size() == 1 && heard.ends[0].id == heard.starts[1].id);
   CHECK(heard.ends[0].sample == 3201);
   audio(player, 7000);
@@ -530,6 +602,7 @@ void remove_repeat_target() {
     audio(player, 24000);
     player.note_off();
     CHECK(heard.ends.size() == 1 && heard.starts.size() == 1);
+    CHECK(heard.cycles.size() == 2 && heard.cycles.back().phase == cycle_phase::cancel);
   }
 }
 
@@ -556,6 +629,8 @@ void check_repeat() {
   join_the_grid();
   held_order();
   fractional_edges();
+  cycle_edges();
+  cycle_edits();
   mixed_input();
   sustained_body();
   recorded_gates();

@@ -76,6 +76,17 @@ void instrument::release_rule(node_id rule, std::optional<node_id> pad) noexcept
   played.release(rule, now, pad);
 }
 
+void instrument::end_cycle(repeat_rule& rule, std::optional<beat_span> at) noexcept {
+  if (!rule.pass_open) {
+    return;
+  }
+
+  // a key-up or host loop can arrive on the wrap before the next tick.
+  const bool complete = at && rule.cycle.wrap_due(rule.settings.base, *at);
+  played.cycle(rule.settings.id, now, complete ? cycle_phase::finish : cycle_phase::cancel);
+  rule.pass_open = false;
+}
+
 void instrument::expire_inputs() noexcept {
   const auto before = notes.inputs().size();
   notes.expire(loaded->sound.output.base, now, rate);
@@ -85,6 +96,7 @@ void instrument::expire_inputs() noexcept {
   played.expire(notes.inputs(), now);
   for (auto& rule : loaded->repeats) {
     if (!rule.follows(notes.inputs())) {
+      end_cycle(rule, beats());
       rule.cycle = {};
     }
   }
@@ -95,12 +107,13 @@ beat_span instrument::beats() const noexcept {
   return project.window(now, rate, loaded->sequence.clock.base.bpm(), preview);
 }
 
-void instrument::align_rules() noexcept {
+void instrument::align_rules(beat_span previous) noexcept {
   for (auto& rule : loaded->repeats) {
     if (rule.settings.base.clock()) {
       if (rule.plays_notes()) {
         release_rule(rule.settings.id);
       }
+      end_cycle(rule, previous);
       rule.cycle.seek(rule.settings.base, beats());
       control_end = now;
     }
@@ -117,16 +130,26 @@ unsigned instrument::trigger_rules(unsigned frames) noexcept {
       continue;
     }
     const auto change = rule.cycle.tick(rule.settings, time);
-    if (change.release && rule.plays_notes()) {
+    frames = rule.cycle.available(time, frames);
+    if (!rule.plays_notes()) {
+      continue;
+    }
+
+    if (change.release) {
       release_rule(rule.settings.id);
     }
-    if (change.hit && rule.plays_notes()) {
+    if (change.first_step) {
+      played.cycle(
+          rule.settings.id, now, rule.pass_open ? cycle_phase::wrap : cycle_phase::start
+      );
+      rule.pass_open = true;
+    }
+    if (change.hit) {
       const unsigned count = rule.select(notes.inputs(), selected);
       for (const auto& key : std::span(selected).first(count)) {
         replay(key, rule.cycle.position().step);
       }
     }
-    frames = rule.cycle.available(time, frames);
   }
   return frames;
 }

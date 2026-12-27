@@ -36,7 +36,7 @@ function edges(notes) {
   return events.sort((a, b) => a.tick - b.tick || Number(!!a.velocity) - Number(!!b.velocity))
 }
 
-function midiFile(notes, channel) {
+function midiFile(notes, channel, span = 0) {
   if (!Number.isInteger(channel) || channel < 1 || channel > 16)
     throw Error('Choose a MIDI channel from 1 to 16')
   if (!notes.length) throw Error('Play a phrase first')
@@ -47,7 +47,9 @@ function midiFile(notes, channel) {
     now = tick
     track.push((velocity ? 0x90 : 0x80) + channel - 1, key, velocity)
   }
-  track.push(0, 0xff, 0x2f, 0)
+  // retain trailing rests without truncating ties that cross the wrap.
+  delta(track, Math.max(0, ticks(span) - now))
+  track.push(0xff, 0x2f, 0)
 
   // single-track SMF. leave the host's tempo and meter alone.
   const file = new Uint8Array(22 + track.length)

@@ -2,6 +2,7 @@ import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
 import { contextMenus } from './context_menu.js'
 import { clamp, spec, targetTypes } from '../model/patch.js'
+import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { lower, dragSource, peek } from '../panels/modulation.js'
 import { showPattern } from '../panels/pattern.js'
@@ -112,11 +113,12 @@ function draw() {
 function update(info) {
   if (info.type === 'interrupted')
     return interruptTakes(editor.session, say, 'fewer simultaneous notes may help')
-  if (info.type === 'generated' || info.type === 'ended') {
-    const { takes, passes } = editor.session.state
-    const error = takes.get(info.rule)?.hear(info, get(info.pad))
+  if (info.type === 'generated' || info.type === 'ended' || info.type === 'cycle') {
+    const rule = get(info.rule)
+    if (rule?.kind !== 'repeat') return
+    const error = takeFor(editor.session, rule).hear(info, get(info.pad))
     if (error) say(error)
-    if (info.type === 'generated') repeat.hear(passes, get(info.rule), info)
+    if (info.type === 'generated') repeat.hear(editor.session.state.passes, rule, info)
     editor.sleeping = false
     return
   }

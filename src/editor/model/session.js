@@ -238,7 +238,7 @@ class Session {
   exchange({ selection, ...sound }) {
     const { past, future, ...previous } = this.state
     previous.selection = { pad: this.pad, scope: this.scope, solo: this.solo }
-    for (const take of previous.takes.values()) take.cancel()
+    for (const take of previous.takes.values()) take.interrupt()
     this.bank[this.active] = { ...sound, past, future }
     this.select(selection?.pad || sound.p.pads[0]?.id || '', selection?.scope)
     this.solo = selection?.solo || ''
@@ -287,7 +287,7 @@ class Session {
   compare(n) {
     if (this.active === n) return
     const before = this.p
-    for (const take of this.state.takes.values()) take.cancel()
+    for (const take of this.state.takes.values()) take.interrupt()
     this.active = n
     this.refresh({ edits: changes(before, this.p), rewind: !samePhrase(before, this.p) })
   }

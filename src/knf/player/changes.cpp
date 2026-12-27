@@ -82,6 +82,7 @@ void instrument::transfer_rules(program& next) noexcept {
         std::ranges::find(next.repeats, id, [](const auto& rule) { return rule.settings.id; });
     if (found == next.repeats.end()) {
       release_rule(id);
+      end_cycle(old);
       control_end = now;
       continue;
     }
@@ -92,12 +93,14 @@ void instrument::transfer_rules(program& next) noexcept {
     const bool same_clock = before.clock() == after.clock();
     const bool same_input = before.channel() == after.channel() &&
                             old.uses_midi() == rule.uses_midi() && before.on() == after.on();
+    bool same_targets = old.targets().size() == rule.targets().size();
     if (!same_input || (!same_clock && old.plays_notes())) {
       release_rule(id);
       control_end = now;
     } else {
       for (auto pad : old.targets()) {
         if (!rule.accepts(pad)) {
+          same_targets = false;
           release_rule(id, pad);
           control_end = now;
         }
@@ -106,9 +109,13 @@ void instrument::transfer_rules(program& next) noexcept {
 
     if (same_clock && rule.follows(notes.inputs())) {
       rule.cycle = cycle;
+      if (same_input && same_targets && before.length() == after.length()) {
+        rule.pass_open = std::exchange(old.pass_open, false);
+      }
     } else {
       control_end = now;
     }
+    end_cycle(old);
   }
 }
 

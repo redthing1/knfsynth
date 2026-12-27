@@ -7,6 +7,18 @@ function monitor(nodeIds, announce) {
     for (let i = at + 1; i < end; i += 11) {
       const kind = numbers[i]
       const id = numbers[i + 1]
+      if (kind === 4) {
+        const phase = numbers[i + 4]
+        announce({
+          type: 'cycle',
+          rule: name(id),
+          frame: numbers[i + 2],
+          beat: numbers[i + 3],
+          opens: !!(phase & 1),
+          seals: !!(phase & 2)
+        })
+        continue
+      }
       if (kind === 3) {
         announce({ type: 'interrupted' })
         continue

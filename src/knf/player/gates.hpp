@@ -3,6 +3,9 @@
 #include "knf/player/voices.hpp"
 
 namespace knf::player {
+// a wrap seals the preceding pass and starts the next at the same sample.
+enum class cycle_phase { cancel = 0, start = 1, finish = 2, wrap = 3 };
+
 struct gate_stamp {
   frame sample;
   double beat;
@@ -15,6 +18,8 @@ struct note_listener {
   virtual void generated(const key_state&, gate_stamp, int) noexcept {}
 
   virtual void ended(node_id, gate_stamp) noexcept {}
+
+  virtual void cycle(node_id, frame, double, cycle_phase) noexcept {}
 
   virtual void interrupted() noexcept {}
 
@@ -55,6 +60,7 @@ public:
   explicit gates(note_listener* listener) noexcept : sink(listener) {}
 
   void start(const key_state&, frame now, int position) noexcept;
+  void cycle(node_id rule, frame now, cycle_phase) noexcept;
   void release(node_id rule, frame now, std::optional<node_id> pad) noexcept;
   void expire(std::span<const key_state> keys, frame now) noexcept;
   void stop(frame now) noexcept;

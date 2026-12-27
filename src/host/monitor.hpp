@@ -22,6 +22,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void struck(const player::note&, node_id) noexcept override;
   void generated(const player::key_state&, player::gate_stamp, int) noexcept override;
   void ended(node_id, player::gate_stamp) noexcept override;
+  void cycle(node_id, player::frame, double, player::cycle_phase) noexcept override;
   void interrupted() noexcept override;
   void active(node_id, double age, double gate, double pitch, bool newest) noexcept override;
   void resolved(node_id, unsigned port, double value) noexcept override;

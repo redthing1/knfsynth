@@ -32,7 +32,7 @@ function performance(p) {
   const ends = []
   const player = engine(48000, (m) => {
     if (m.type === 'ended') ends.push(m)
-    else notes.push(m)
+    else if (m.type !== 'cycle') notes.push(m)
   })
   player.message({ type: 'program', patch: p, restart: true })
   function run(n) {

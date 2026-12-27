@@ -57,9 +57,10 @@ class instrument {
   bool direct(node_id pad, node_id except = 0) const noexcept;
   void resume_direct(const program* previous, node_id disabled = 0) noexcept;
   void release_rule(node_id, std::optional<node_id> pad = {}) noexcept;
+  void end_cycle(repeat_rule&, std::optional<beat_span> at = {}) noexcept;
   void expire_inputs() noexcept;
   beat_span beats() const noexcept;
-  void align_rules() noexcept;
+  void align_rules(beat_span previous) noexcept;
   void transfer_rules(program&) noexcept;
   unsigned trigger_rules(unsigned frames) noexcept;
   double pitch(const voice&, double time) const noexcept;
