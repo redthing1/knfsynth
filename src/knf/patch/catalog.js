@@ -322,7 +322,11 @@ const defs = {
     altMax: number('Alt ≤', 75, 0, 127, '', 0, { step: 1 }),
     level: number('Level', 0, -48, 12, 'dB', 0, { digits: 1 }),
     pan: number('Pan', 0, -100, 100, '%', 0, { digits: 1 }),
-    note: number('Pitch', 48, 12, 108, '', 0, { step: 1 })
+    note: number('Pitch', 48, 12, 108, '', 0, { step: 1 }),
+    cutAt: number('Full cut at', 1, 1, 127, '', 0, {
+      step: 1,
+      hint: 'Softer hits in this choke group damp the ring. At 1 every hit cuts.'
+    })
   },
   osc: {
     ...oscillator,
@@ -725,7 +729,7 @@ const patternLengths = [8, 12, 16, 24, 32, 48, 64, 96, 128]
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const optionalPorts = {
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
-  pad: ['altMax'],
+  pad: ['altMax', 'cutAt'],
   main: ['floor', 'restrike'],
   amp: ['duration', 'pitch'],
   env: ['clock'],

@@ -118,9 +118,10 @@ void mixer::sum(
     };
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-    if (fade.start == indefinite && !include && audio.capture == part_audio::probe::none) {
+    if (fade.settled(time.now) && !include && audio.capture == part_audio::probe::none) {
+      const double gain = audio.level * fade.target;
       for (unsigned i = 0; i < time.frames; ++i) {
-        accumulate(i, audio.level);
+        accumulate(i, gain);
       }
       return;
     }

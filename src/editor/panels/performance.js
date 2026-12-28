@@ -1,13 +1,14 @@
 import { math } from '../../host/wasm/module.js'
 import { synths, labels, defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
+import { entry } from '../fabric/input.js'
 import { head, panel, row, span, div, gap, pressed, cmd, short, icon } from '../fabric/elements.js'
 import { openCommands, openMenu } from '../fabric/menu.js'
 import { ms, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { choke } from '../model/choke.js'
 import { removePad } from '../model/compose.js'
-import { unique, partOf, clamp } from '../model/patch.js'
+import { address, unique, partOf, clamp } from '../model/patch.js'
 import { copyPad } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { outputAction, sendAction } from '../workspace/groups.js'
@@ -27,6 +28,7 @@ import { solo, soloAction } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { ask, say } from '../workspace/messages.js'
 import { selectPad } from '../workspace/navigation.js'
+import { stripAction } from '../workspace/strip.js'
 import { strike } from './play.js'
 
 function newPad() {
@@ -56,7 +58,34 @@ function chokeActions(d) {
       s.edit('Set choke direction', () => choke.set(d, d.choke, choke.modes[index].id))
     )
   )
-  return [choose, direction]
+  if (current.id === 'send') return [choose, direction]
+
+  const cut = s.param(d, 'cutAt')
+  const label = cut.value === cut.home ? 'Every hit' : '≥ ' + cut.format()
+  const response = cmd('Full cut · ' + label, (anchor) => {
+    const touch = 96
+    const custom = cut.value !== cut.home && cut.value !== touch
+    const actions = [
+      { name: 'Cut every hit', current: cut.value === cut.home, action: () => cut.reset() },
+      {
+        name: 'Damp softer hits',
+        hint: 'Below ' + touch,
+        current: cut.value === touch,
+        action: () => cut.set(touch)
+      },
+      {
+        name: cut.name + '…',
+        hint: custom ? cut.format() : cut.min + '–' + cut.max,
+        current: custom,
+        action: () => entry(anchor, cut)
+      }
+    ]
+    const keep = stripAction(address(d, 'cutAt'))
+    if (keep) actions.push(keep)
+    openCommands(anchor, 'Choke response', actions)
+  })
+  response.help = defs.pad.cutAt.hint
+  return [choose, direction, response]
 }
 
 function renameStroke(d, field) {

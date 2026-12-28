@@ -1,6 +1,5 @@
 #pragma once
 
-#include "knf/dsp/signal.hpp"
 #include "knf/player/modulation.hpp"
 #include "knf/player/timeline.hpp"
 
@@ -17,17 +16,25 @@ struct key_state {
 };
 
 struct voice_fade {
+  static constexpr double cut_ms = 8;
   frame start{indefinite};
-  double duration{}, initial{1};
+  double duration{}, initial{1}, target{1};
 
-  void begin(frame now, double rate, double ms = 8) noexcept;
+  void begin(frame now, double rate, double ms = cut_ms, double retained = 0) noexcept;
+
+  bool settled(frame now) const noexcept {
+    return start == indefinite || now - start >= duration;
+  }
 
   double level(frame now) const noexcept {
-    return start == indefinite ? 1 : initial * signal::unit(1 - (now - start) / duration);
+    if (settled(now)) {
+      return target;
+    }
+    return target + (initial - target) * (1 - (now - start) / duration);
   }
 
   bool ended(frame now) const noexcept {
-    return start != indefinite && now - start >= duration;
+    return target == 0 && settled(now);
   }
 };
 
@@ -49,7 +56,7 @@ struct voice {
   const step* event{};
 
   bool held(frame now) const noexcept {
-    return playing.gate > now && fade.start > now;
+    return playing.gate > now && (fade.target > 0 || fade.start > now);
   }
 
   unsigned variation_step(const control_values&) const noexcept;
@@ -89,7 +96,7 @@ class voices {
   std::array<unsigned, 128> pad_turns{};
 
   void remember(const key_state&, frame) noexcept;
-  bool resolve_choke_tie(const pad&, frame now) noexcept;
+  double resolve_choke_tie(const strike&, frame now, bool can_layer) noexcept;
   voice* acquire(unsigned capacity, frame now, bool generated) noexcept;
 
 public:

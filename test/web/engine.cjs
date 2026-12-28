@@ -309,6 +309,34 @@ test('Heel toe lets Cut stop Sub across MIDI channels and leaves Cut free to rin
   }
 })
 
+test('A second hand can damp a released drum, even after a live threshold edit', () => {
+  const p = build('Hand', 'Drum')
+  const head = addPad(p, 'Head', 48, 'Palm', 'Finger', 'Skin')
+  const heel = addPad(p, 'Heel', 50, 'Stop', 'Touch', 'Skin')
+  head.chokeMode = 'receive'
+  heel.chokeMode = 'send'
+  const hit = addPart(p, 'contact', 'Strike', head.id, {}, { length: 22, r: 10 })
+  insert(p, hit, 'body', { tune: 520, key: 0, decay: 1250, mix: 100 })
+  addPart(p, 'contact', 'Press', heel.id)
+  p.echo.on = 0
+
+  function tail(velocity) {
+    const a = host(p)
+    a.post({ type: 'solo', id: head.id })
+    a.on(head.key, 'first', 112)
+    a.run(36)
+    a.off('first')
+    a.change(head, 'cutAt', 96)
+    a.run(20)
+    if (velocity) a.on(heel.key, 'second', velocity)
+    return energy(a.run(48).slice(384))
+  }
+  const full = tail(0)
+  assert.ok(full > 1e-7)
+  assert.ok(Math.abs(tail(48) / full - 0.25) < 0.002)
+  assert.equal(tail(96), 0)
+})
+
 test('A live edit can renumber choke groups without retargeting the open hat', () => {
   const p = library.get('kit').open().patch
   const [kick, , shut, open] = p.pads

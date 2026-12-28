@@ -180,6 +180,27 @@ test('a whole pad carries its choke direction through audition, file, undo and d
   assert.equal(s.p.pads.at(-1).choke, '')
 })
 
+test('a damper belongs to the receiving pad across strokes, copies and comparisons', () => {
+  const source = patch('kit')
+  const pad = source.pads[3]
+  delete pad.cutAt
+  const s = new Session(media.open(media.pack(source)).patch)
+  s.select(pad.id, 'B')
+  assert.equal(s.padData.cutAt, 1)
+  s.param(s.padData, 'cutAt').set(91)
+  assert.equal(s.padData.cutAt, 91)
+  s.undo()
+  assert.equal(s.padData.cutAt, 1)
+  s.undo(true)
+  const bundle = copyPad(s.p, s.padData)
+  assert.equal(pastePad(patch('emptyKit'), bundle).cutAt, 91)
+  s.duplicate()
+  s.param(s.padData, 'cutAt').reset()
+  const file = media.comparison(s, {})
+  assert.deepEqual(file.sides.map((p) => p.pads[3].cutAt), [91, 1])
+  media.open(file)
+})
+
 test('mutual groups need no metadata and invalid directions cannot enter a kit', () => {
   const p = patch('kit')
   const hat = p.pads[2]

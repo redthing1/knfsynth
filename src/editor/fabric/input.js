@@ -233,4 +233,4 @@ function valueMenu(node, more = [], point, plotted) {
   )
 }
 
-export { editable, valueShortcut, valueMenu }
+export { editable, entry, valueShortcut, valueMenu }

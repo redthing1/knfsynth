@@ -8,16 +8,22 @@
 
 namespace knf::player {
 
-void voice_fade::begin(frame now, double rate, double ms) noexcept {
+namespace {
+double choke_gain(const pad& receiver, int velocity) noexcept {
+  const double cut = receiver.settings.base.cut_at();
+  return velocity >= cut ? 0 : signal::smoothstep(1 - velocity / cut);
+}
+} // namespace
+
+void voice_fade::begin(frame now, double rate, double ms, double retained) noexcept {
   const double length = rate * (ms * .001);
-  if (start != indefinite) {
-    // an additional choke can shorten a fade, never restart it at full volume.
-    if (now - start + length >= duration) {
-      return;
-    }
-    initial = level(now);
+  if (target == 0 && now - start + length >= duration) {
+    return;
   }
 
+  // fresh touches combine even inside an unfinished ramp. never lift a fading tail.
+  initial = level(now);
+  target *= retained;
   start = now;
   duration = length;
 }
@@ -159,7 +165,7 @@ void voices::change_mode(const control_values& output, frame now, double rate) n
   for (unsigned i = count; i > 0; --i) {
     auto& v = (*this)[i - 1];
     const auto& key = v.playing;
-    if (key.trigger.pad || key.rule || key.gate <= now || v.fade.start != indefinite) {
+    if (key.trigger.pad || key.rule || !v.held(now)) {
       continue;
     }
     if (!lead) {
@@ -215,8 +221,11 @@ voice* voices::press(
   return audible ? start(hit, output, now, rate).fresh : nullptr;
 }
 
-bool voices::resolve_choke_tie(const pad& incoming, frame now) noexcept {
-  // only a one-way choke wins a tie. neither attack has rendered yet.
+double voices::resolve_choke_tie(const strike& hit, frame now, bool can_layer) noexcept {
+  // a one-way damper acts from the first sample, whichever key arrived first.
+  // with one voice the sender keeps priority, even on a light stroke.
+  const auto& incoming = *hit.drum;
+  double gain = 1;
   for (unsigned i = count; i > 0; --i) {
     const auto& prior = (*this)[i - 1];
     if (prior.start != now) {
@@ -232,18 +241,24 @@ bool voices::resolve_choke_tie(const pad& incoming, frame now) noexcept {
       continue;
     }
     if (cuts_incoming) {
-      return false;
+      gain *= choke_gain(incoming, prior.playing.trigger.velocity);
+      if (!can_layer || gain == 0) {
+        return 0;
+      }
+    } else if (!can_layer || choke_gain(*prior.drum, hit.key.trigger.velocity) == 0) {
+      retire(i - 1);
     }
-    retire(i - 1);
   }
-  return true;
+  return gain;
 }
 
 voice_start voices::start(
     const strike& hit, const control_values& output, frame now, double rate
 ) noexcept {
   const bool grouped = hit.drum && hit.drum->choke;
-  if (grouped && !resolve_choke_tie(*hit.drum, now)) {
+  const auto capacity = unsigned(output.voices());
+  const double gain = grouped ? resolve_choke_tie(hit, now, capacity > 1) : 1;
+  if (gain == 0) {
     return {.accepted = true};
   }
 
@@ -261,7 +276,7 @@ voice_start voices::start(
     }
   }
 
-  auto* slot = acquire(unsigned(output.voices()), now, generated);
+  auto* slot = acquire(capacity, now, generated);
   if (!slot) {
     return {};
   }
@@ -282,7 +297,12 @@ voice_start voices::start(
     // a repeat on the same pad must leave its sustained parent alone.
     if (grouped && v.drum && hit.drum->cuts(*v.drum) &&
         (!generated || prior.pad != trigger.pad || same_rule)) {
-      v.fade.begin(now, rate);
+      const double retained = choke_gain(*v.drum, trigger.velocity);
+      if (v.start == now && retained > 0) {
+        v.fade.target *= retained;
+      } else {
+        v.fade.begin(now, rate, voice_fade::cut_ms, retained);
+      }
     }
     if (prior.pad == trigger.pad && v.held(now)) {
       held_slots |= 1u << v.held_slot;
@@ -290,6 +310,7 @@ voice_start voices::start(
   }
 
   auto& next = *slot;
+  next.fade.target = gain;
   next.retarget(hit.key, from, now, output.glide());
   next.event = hit.event;
   next.phase = hit.phase;

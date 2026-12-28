@@ -369,8 +369,7 @@ shared_controls instrument::shared() noexcept {
       continue;
     }
     controls.sounding[controls.count++] = &note.controls;
-    if (!controls.held && note.playing.gate > control_start &&
-        note.fade.start > control_start) {
+    if (!controls.held && note.held(control_start)) {
       controls.held = &note.controls;
     }
   }

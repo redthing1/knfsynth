@@ -197,8 +197,9 @@ void pad_chokes() {
   cut.direction = choke_mode::send;
 
   node_id id = 0;
-  auto play = [&](const pad& drum, frame at, node_id rule = 0) {
+  auto play = [&](const pad& drum, frame at, node_id rule = 0, int velocity = 87) {
     auto hit = key(++id, 36);
+    hit.key.trigger.velocity = velocity;
     hit.key.trigger.pad = drum.settings.id;
     hit.key.rule = rule;
     hit.drum = &drum;
@@ -249,6 +250,37 @@ void pad_chokes() {
       CHECK(bank[0].fade.start == indefinite);
     }
   }
+
+  cut.direction = choke_mode::send;
+  sub.settings.base[param::cut_at] = 96;
+  for (const bool sender_first : {false, true}) {
+    output[param::voices] = 1;
+    bank.reset();
+    play(sender_first ? cut : sub, 0, 0, 48);
+    play(sender_first ? sub : cut, 0, 0, 48);
+    CHECK(bank.size() == 1 && bank[0].drum == &cut);
+
+    output[param::voices] = 16;
+    bank.reset();
+    const auto* a = sender_first ? play(cut, 0, 0, 48) : play(sub, 0);
+    const auto* b = sender_first ? play(sub, 0) : play(cut, 0, 0, 48);
+    CHECK(bank.size() == 2);
+    CHECK((sender_first ? a : b)->fade.level(0) == 1);
+    CHECK((sender_first ? b : a)->fade.level(0) == .5);
+  }
+
+  // two touches in one ramp keep both losses and the gate. a full cut is final.
+  bank.reset();
+  auto* ring = play(sub, 0);
+  play(cut, 100, 0, 48);
+  CHECK(ring->fade.level(292) == .75);
+  play(cut, 292, 7, 48);
+  CHECK(ring->fade.level(292) == .75 && ring->fade.level(676) == .25);
+  CHECK(ring->held(676) && !ring->fade.ended(676));
+  play(cut, 700, 0, 96);
+  CHECK(!ring->held(700) && ring->fade.level(700) == .25);
+  play(cut, 892, 0, 12);
+  CHECK(ring->fade.level(892) == .125 && ring->fade.ended(1084));
 }
 
 void held_parents() {
