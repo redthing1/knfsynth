@@ -87,10 +87,13 @@ void route_outputs(
 }
 
 struct note_inserts {
+  enum class position { before_amp, after_amp };
+
   part_audio& audio;
   const voice& note;
   double rate, pitch;
   unsigned frames;
+  bool before_amp;
   std::span<dsp::stereo> lanes;
   std::span<const dsp::sample_block> taps;
 
@@ -117,7 +120,7 @@ struct note_inserts {
       }
     }
     block.inputs = std::span(feeds).first(lanes.size());
-    block.before_amp = !lanes.empty();
+    block.before_amp = before_amp;
     block.taps = taps;
     return engine.process(chain, block, listen, read);
   }
@@ -208,7 +211,9 @@ activity renderer::render(
 
   const double first_age = 1000. * (time.first - origin) / time.rate;
   const double age = 1000. * (time.now - origin) / time.rate;
+  const double until = age + time.frames * 1000. / time.rate;
   const double end = envelope_end(amp, gate);
+  timing.amp_closed = until >= end;
   if (first_age > end && first_age > end + tail_ms(layer.inserts_after_amp(), note)) {
     return activity::ended;
   }
@@ -221,7 +226,7 @@ activity renderer::render(
   const auto& trigger = note.playing.trigger;
   const double zone = signal::zone(part, pad ? -1 : trigger.key, trigger.velocity);
   if (!zone || !part.on() || !amp.on() || (pad && !pad->settings.base.on()) ||
-      age + time.frames * 1000. / time.rate <= amp.wait()) {
+      until <= amp.wait()) {
     return activity::waiting;
   }
 
@@ -235,12 +240,16 @@ activity renderer::render(
   };
 
   std::span<dsp::sample_block> active_taps;
-  const auto process = [&](std::span<insert> chain, unsigned frames, unsigned inputs = 0) {
+  using position = note_inserts::position;
+  const auto process = [&](position side, unsigned frames) {
+    const bool before = side == position::before_amp;
+    const auto chain = before ? layer.inserts_before_amp() : layer.inserts_after_amp();
     if (chain.empty()) {
       return false;
     }
+    const auto inputs = std::span(lanes).first(before ? layer.inputs : 0);
     const note_inserts block{
-        audio, note, time.rate, pitch, frames, std::span(lanes).first(inputs), active_taps
+        audio, note, time.rate, pitch, frames, before, inputs, active_taps
     };
     return audio.stereo ? block.run(stereo, chain, listen, read)
                         : block.run(mono, chain, listen, read);
@@ -274,7 +283,7 @@ activity renderer::render(
       timing.stereo = true;
     }
     active_taps = std::span(taps).first(layer.taps);
-    const bool processed = process(layer.source_mixer(), source_time.frames, layer.inputs);
+    const bool processed = process(position::before_amp, source_time.frames);
     if (skip) {
       // after the amp the delayed attack is back on the note clock.
       for (auto& tap : active_taps) {
@@ -289,7 +298,7 @@ activity renderer::render(
     audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));
   }
 
-  capture |= process(layer.inserts_after_amp(), time.frames);
+  capture |= process(position::after_amp, time.frames);
   audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
   route_outputs(audio, layer, timing, time, listen.probe, read);
   timing.attack = onset::started;

@@ -96,6 +96,7 @@ void side::inserts(value data, insert_chain& chain, unsigned limit, const part* 
 }
 
 void side::layers(value data, patch& sound) {
+  check(!get(data, "preAmp"), "Amp position belongs to a part");
   read_pads(get(data, "pads"), sound);
   check((string(get(data, "device")) == "Drum") == !pads.empty(), "Invalid pads");
   read_local(get(data, "local"), local);
@@ -131,6 +132,9 @@ void side::layers(value data, patch& sound) {
       }
     });
     inserts(get(row, "fx"), layer.inserts, limits::chain, &layer);
+    if (const auto before = get(row, "preAmp")) {
+      layer.pre_amp = integer(before, limits::chain, "Invalid amp position");
+    }
     if (auto sends = get(row, "sends")) {
       list(sends, limits::bus, "Invalid group sends", [&](value item) {
         layer.sends.push_back({module(item, layer.pad), reference(get(item, "to"))});

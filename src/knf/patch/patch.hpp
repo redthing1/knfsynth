@@ -47,6 +47,7 @@ struct part {
   std::vector<generator> sources;
   std::vector<group_send> sends;
   insert_chain inserts;
+  unsigned pre_amp{}; // top-level inserts before the envelope, excluding source groups
 };
 
 enum class choke_mode { both, send, receive };

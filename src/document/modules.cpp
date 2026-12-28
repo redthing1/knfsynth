@@ -125,6 +125,9 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
   if (!check(named(get(data, "name")), "Invalid module name")) {
     return;
   }
+  check(
+      spec.kind() == module_kind::part || !get(data, "preAmp"), "Amp position belongs to a part"
+  );
   for (const auto& info : ports(spec.kind())) {
     const auto item = get(data, info.key);
     if (!item && info.optional) {

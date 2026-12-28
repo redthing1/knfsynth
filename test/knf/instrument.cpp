@@ -536,6 +536,103 @@ void silent_motion() {
   CHECK(player.inspect().count == 0);
 }
 
+void amp_position() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts[0];
+  auto& hit = layer.sources[0].module;
+  hit = module_spec(module_kind::contact, 3);
+  hit.drawing = make_drawing(contact_pattern{{{.decay = .5}}});
+  layer.amp.base[param::wait] = .5;
+  layer.amp.base[param::a] = .1;
+  layer.amp.base[param::s] = 100;
+  layer.amp.base[param::r] = 2;
+  auto& filter = layer.inserts.emplace_back(module_spec{module_kind::sweep, 4}).module;
+  filter.base[param::cut] = 1000;
+  filter.base[param::q] = 100;
+
+  // one brief contact excites both filters. only the one inside the
+  // envelope can sustain a held key after the input has gone silent.
+  instrument after(48000), before(48000);
+  after.install(program::prepare(data));
+  layer.pre_amp = 1;
+  before.install(program::prepare(data));
+  block a, b;
+  after.note_on({11, 60, 100});
+  before.note_on({11, 60, 100});
+  for (unsigned i = 0; i < 32; ++i) {
+    a.render(after);
+    b.render(before);
+    if (!i) {
+      CHECK(!a.silent() && !b.silent());
+      CHECK(std::all_of(b.left.begin(), b.left.begin() + 24, [](float x) { return x == 0; }));
+    }
+  }
+  CHECK(a.silent() && !b.silent());
+
+  // moving the live ring across the envelope keeps the excited circuit.
+  const auto move = [&](unsigned count) {
+    layer.pre_amp = count;
+    before.install(program::prepare(data), false);
+    b.render(before);
+  };
+  move(0);
+  CHECK(!b.silent());
+  move(1);
+  CHECK(!b.silent());
+  before.note_off(11);
+  b.render(before);
+  CHECK(!b.silent());
+  b.render(before);
+  CHECK(b.silent());
+
+  // exposing a processor after the release must not restart its old ring.
+  move(0);
+  CHECK(b.silent());
+}
+
+void amp_branches() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts[0];
+  layer.amp.base[param::wait] = .5;
+  layer.pre_amp = 1;
+  for (auto id : {4u, 5u}) {
+    auto& filter = layer.inserts.emplace_back(module_spec{module_kind::filter, id});
+    filter.driver = 3;
+    filter.module.base[param::fm] = 10;
+  }
+  const auto play = [](const patch& sound, node_id tap) {
+    instrument player(48000);
+    player.install(program::prepare(sound));
+    player.listen(tap);
+    player.note_on({11, 60, 100});
+    block audio;
+    audio.render(player);
+    CHECK(!audio.silent());
+    return audio;
+  };
+
+  // grouping the source and nesting the first filter in a parallel path
+  // must leave both the output and each side's delayed FM clock intact.
+  const auto direct = data;
+  auto& chain = layer.inserts;
+  insert_stage groups(module_spec{module_kind::groups, 6});
+  groups.children.emplace_back(module_spec{module_kind::lane, 7});
+  layer.sources[0].output = 7;
+  insert_stage split(module_spec{module_kind::parallel, 8});
+  auto& path = split.children.emplace_back(module_spec{module_kind::lane, 9});
+  path.children.push_back(std::move(chain.front()));
+  split.children.emplace_back(module_spec{module_kind::lane, 10}).module.base[param::on] = 0;
+  chain.front() = std::move(split);
+  chain.insert(chain.begin(), std::move(groups));
+  for (auto tap : {0u, 4u, 5u}) {
+    CHECK(play(data, tap) == play(direct, tap));
+  }
+  layer.pre_amp = 2;
+  CHECK(program::prepare(data));
+  layer.pre_amp = 3;
+  CHECK(!program::prepare(data));
+}
+
 void moving_tail() {
   auto data = fixture::simple_patch();
   auto& answer = data.parts.emplace_back();
@@ -656,6 +753,8 @@ void check_instrument() {
   pad_keys();
   delayed_attacks();
   silent_motion();
+  amp_position();
+  amp_branches();
   moving_tail();
   ringing_decay(module_kind::body);
   ringing_decay(module_kind::string);

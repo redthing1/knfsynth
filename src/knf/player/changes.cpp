@@ -283,7 +283,8 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
             const auto trigger = old->owner->trigger(amplitude, note);
             return from.controls.read(current, note.scope, note.controls, &trigger.local);
           };
-          const bool inherited = transfer_insert(effect, prior, note.slot, settings);
+          auto* live = prior && old->owner->can_resume(*prior, note.slot) ? prior : nullptr;
+          const bool inherited = transfer_insert(effect, live, note.slot, settings);
           if (inherited && path.timing[note.slot].stereo &&
               !old->owner->timing[note.slot].stereo) {
             effect.processor.widen(note.slot);

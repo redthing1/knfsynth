@@ -89,6 +89,7 @@ struct part_timing {
   held_beats beats{};
   onset attack{};
   bool stereo{};
+  bool amp_closed{};
 };
 
 struct path {
@@ -101,7 +102,7 @@ struct path {
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
   std::vector<pitch_link> tuning;
-  unsigned inputs{}, taps{};
+  unsigned inputs{}, taps{}, amp_index{};
   std::vector<insert> inserts;
 
   explicit path(const part& p) : data(p), amp(p.amp) {}
@@ -110,12 +111,17 @@ struct path {
     return rule && rule->settings.base.on() ? rule->settings.id : 0;
   }
 
-  std::span<insert> source_mixer() noexcept {
-    return std::span(inserts).first(inputs ? inserts.front().extent : 0);
+  std::span<insert> inserts_before_amp() noexcept {
+    return std::span(inserts).first(amp_index);
   }
 
   std::span<insert> inserts_after_amp() noexcept {
-    return std::span(inserts).subspan(source_mixer().size());
+    return std::span(inserts).subspan(amp_index);
+  }
+
+  bool can_resume(const insert& effect, unsigned slot) const noexcept {
+    // a stopped pre-amp processor may still hold energy from its last input.
+    return !timing[slot].amp_closed || &effect >= inserts.data() + amp_index;
   }
 
   void start(const voice&) noexcept;

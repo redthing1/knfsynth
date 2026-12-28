@@ -46,6 +46,17 @@ bool program::build_chain(insert_chain& stages, path* owner) {
     return false;
   }
 
+  if (owner) {
+    // the source mixer always precedes the amp. cross each parallel as one step.
+    const unsigned mixer = !group_lanes(stages).empty();
+    if (owner->data.pre_amp > stages.size() - mixer) {
+      return false;
+    }
+    for (unsigned i = 0; i < mixer + owner->data.pre_amp; ++i) {
+      owner->amp_index += order[owner->amp_index].extent;
+    }
+  }
+
   // keep node addresses stable for edits and state transfer.
   auto& plan = owner ? owner->inserts : bus;
   plan.reserve(count);
