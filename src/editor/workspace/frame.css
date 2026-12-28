@@ -433,9 +433,19 @@ body {
 #context .builders {
   margin-left: auto;
 }
-#context .desk-chain {
-  gap: 3px;
+#context .desk-nav {
   flex: 1;
+  gap: 2px;
+}
+#context .desk-nav > .kf-btn {
+  flex: none;
+  padding-inline: 1px;
+  width: 18px;
+}
+#context .desk-items {
+  flex: none;
+  width: max-content;
+  gap: 3px;
 }
 #editors {
   flex: 1;
@@ -600,6 +610,7 @@ body {
   color: var(--knf-focus);
 }
 #context .desk-chain {
+  flex: 1;
   overflow: auto;
   scrollbar-width: none;
 }

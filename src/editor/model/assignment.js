@@ -79,9 +79,9 @@ export function reach(s, link) {
   return [Math.min(base, apply(change[0])), Math.max(base, apply(change[1]))]
 }
 
-export function hasDirect(s, m) {
-  if (s.val(m, 'level') > 0) return true
-  const links = s.targets.get(m.id + '.level')
+export function hasLevel(s, m, key = 'level') {
+  if (s.val(m, key) > 0) return true
+  const links = s.targets.get(m.id + '.' + key)
   return !!links?.some((l) => reach(s, l)?.[1] > 0)
 }
 
@@ -95,7 +95,7 @@ export function oscillatorUse(s, m, key) {
   if (key !== 'unison' && s.val(m, 'unison') === 1) return { idle: true, label: 'One voice' }
   const clock = mode?.id === 'sync'
   if (mode && (clock || key === 'stereo')) {
-    const audible = hasDirect(s, m)
+    const audible = hasLevel(s, m)
     return {
       idle: !audible,
       label: audible ? 'Direct only' : clock ? 'Sync uses centre pitch' : 'Direct is off'

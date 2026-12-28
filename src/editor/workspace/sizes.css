@@ -387,7 +387,7 @@
   #context .scopes + .desk-owner {
     border: 0;
   }
-  #context .desk-chain {
+  #context .desk-nav {
     order: 4;
     flex: auto;
     width: 100%;

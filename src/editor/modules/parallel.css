@@ -225,7 +225,30 @@
   white-space: nowrap;
   max-width: 100%;
 }
-.knf .desk-chain .to-send {
+.knf .builders .lane-insert {
+  max-width: 124px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.knf .desk-chain .join {
+  padding-inline: 2px;
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+  gap: 3px;
+}
+.knf .desk-chain .join .kf-icon {
+  width: 14px;
+  height: 14px;
+}
+.knf .desk-chain .path-crumb.bypassed {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.knf .desk-chain .to-shared .feed-name {
+  width: auto;
+}
+.knf .desk-chain :is(.to-shared, .to-send) {
   margin-left: 4px;
   padding-left: 8px;
   border-left: 1px solid var(--knf-divider);

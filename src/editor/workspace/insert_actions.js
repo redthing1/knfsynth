@@ -42,7 +42,8 @@ function insertButton(owner, { compact = false, name } = {}) {
   const build = () => addFx(owner, b, room)
   const button = compact
     ? moduleMenu(label, build, '', 'key add-insert', 'plus')
-    : moduleMenu(label, build, '+ FX')
+    : moduleMenu(label, build, owner?.kind === 'lane' ? '+ FX · ' + owner.name : '+ FX')
+  if (!compact && owner?.kind === 'lane') button.classList.add('lane-insert')
   return limit(button, room)
 }
 

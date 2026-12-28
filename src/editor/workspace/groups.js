@@ -140,7 +140,11 @@ function groupInput(lane) {
   const sent = groups.senders(editor.session.p, lane)
   const edit = short(
     'Inputs to ' + lane.name,
-    members.length ? sourceName(members) : sent.length ? 'Sends' : 'No input',
+    members.length
+      ? sourceName(members)
+      : sent.length
+        ? sent.length + (sent.length === 1 ? ' send' : ' sends')
+        : 'No input',
     () => editGroup(lane),
     members.length ? 'group-input' : 'group-input sends-only'
   )

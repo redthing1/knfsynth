@@ -59,7 +59,16 @@ function selected() {
     n.classList.toggle('current', current)
     $('.part-name', n).setAttribute('aria-current', current)
   }
-  into($('#context [data-jump="' + id + '"]'), $('#context .desk-chain'))
+  const strip = $('#context .desk-chain')
+  if (strip) {
+    const current =
+      $(`[data-feed="${v.focus}"],[data-lane="${v.focus}"]`, strip) ||
+      $('[data-jump="' + id + '"]', strip)
+    const previous = $('[data-follow]', strip)
+    if (previous) delete previous.dataset.follow
+    if (current) current.dataset.follow = ''
+    into(current, strip, 88)
+  }
   trackSurface()
 }
 

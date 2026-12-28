@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
-const { hasDirect, oscillatorUse } = require('../../src/editor/model/assignment.js')
+const { hasLevel, oscillatorUse } = require('../../src/editor/model/assignment.js')
 const { canFeed, oscillatorPath } = require('../../src/editor/model/oscillators.js')
 const { library } = require('./setup.cjs')
 const {
@@ -215,11 +215,11 @@ test('The direct contribution follows the range of a modulation', () => {
   const s = new Session(p)
   const op = s.byId.get(m.id)
   const gain = s.byId.get(link.id)
-  a.equal(hasDirect(s, op), false)
+  a.equal(hasLevel(s, op), false)
   a.equal(oscillatorUse(s, op, 'stereo').idle, true)
   a.equal(oscillatorUse(s, op, 'detune'), undefined)
   s.update(gain, 'scale', 1)
-  a.equal(hasDirect(s, op), true)
+  a.equal(hasLevel(s, op), true)
   a.equal(oscillatorUse(s, op, 'stereo').idle, false)
   s.update(gain, 'on', 0)
   s.update(op, 'link', 2)
@@ -234,12 +234,12 @@ test('A Drum stroke can take the operator into the mix on its own', () => {
   const op = b.sources.find((o) => o.to)
   s.select(b.pad, 'A')
   s.update(op, 'level', 0)
-  a.equal(hasDirect(s, op), false)
+  a.equal(hasLevel(s, op), false)
   s.select(b.pad, 'B')
   s.update(op, 'level', 18)
-  a.equal(hasDirect(s, op), true)
+  a.equal(hasLevel(s, op), true)
   s.select(b.pad, 'A')
-  a.equal(hasDirect(s, op), false)
+  a.equal(hasLevel(s, op), false)
 })
 
 test('Changing and saving an engine parks its modulation, audio input and local values', () => {

@@ -22,6 +22,8 @@ In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring**
 
 ## Follow the signal
 
+On Desk the top row follows the selected path. In [Kiln](../web/index.html#kiln/desk), click **Lip** inside Rim. Drag **Fire** onto **Mix** in the top row to distort the whole sum. Click **Lip** again, then drag **Fire** back onto **Rim**. Each merge symbol marks a return.
+
 Use the headphones in **+ FX** to compare processors in place. A new parallel path starts at zero. The picker then lets you hear that path before its fader. Turn it up to include it in the mix.
 
 To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.

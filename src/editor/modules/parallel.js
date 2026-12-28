@@ -7,7 +7,7 @@ import { editor, part, val, partName } from '../workspace/context.js'
 import { groupInput, directInputs, sendActions } from '../workspace/groups.js'
 import { rename } from '../workspace/commands.js'
 import { level, power } from '../workspace/controls.js'
-import { series, shortcut } from '../workspace/flow.js'
+import { series, shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
@@ -101,7 +101,7 @@ function connection(place, input) {
   }
   if (!b) return input ? span('straight', 'Dry sum') : shortcut(editor.session.p.main)
   if (input) return shortcut(b.amp, b)
-  return short('Open ' + b.name + ' level and send', 'Level', () => open(b.amp.id), 'node-button')
+  return outputLevel(b)
 }
 
 function parallelPanel(stage) {

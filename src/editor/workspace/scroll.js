@@ -1,13 +1,42 @@
-import { $ } from '../fabric/elements.js'
+import { $, row, icon } from '../fabric/elements.js'
 
-function into(n, region) {
+function into(n, region, margin = 0) {
   if (!n || !region) return
   const a = n.getBoundingClientRect(),
     b = region.getBoundingClientRect()
   if (a.top < b.top || a.height > b.height) region.scrollTop += a.top - b.top - 2
   else if (a.bottom > b.bottom) region.scrollTop += a.bottom - b.bottom + 2
-  if (a.left < b.left || a.width > b.width) region.scrollLeft += a.left - b.left - 2
-  else if (a.right > b.right) region.scrollLeft += a.right - b.right + 2
+  const pad = Math.max(0, Math.min(margin, (b.width - a.width) / 2 - 2))
+  if (a.left < b.left + pad || a.width > b.width) region.scrollLeft += a.left - b.left - 2 - pad
+  else if (a.right > b.right - pad) region.scrollLeft += a.right - b.right + 2 + pad
+}
+
+// measure the whole row against the space available without either button.
+// including the buttons in that comparison would keep them visible after a resize.
+export function browseChain(content) {
+  const strip = row('desk-chain', content)
+  const step = (direction) => () => {
+    strip.scrollLeft += direction * strip.clientWidth * 0.75
+  }
+  const back = icon('Scroll left', 'prev', step(-1), 'plain')
+  const next = icon('Scroll right', 'next', step(1), 'plain')
+  const bar = row('desk-nav', back, strip, next)
+  back.hidden = next.hidden = true
+
+  function update() {
+    back.disabled = strip.scrollLeft <= 0.5
+    next.disabled = strip.scrollWidth - strip.clientWidth - strip.scrollLeft <= 0.5
+  }
+  strip.addEventListener('scroll', update, { passive: true })
+  const size = new ResizeObserver(() => {
+    if (!bar.isConnected) return size.disconnect()
+    back.hidden = next.hidden = content.offsetWidth <= bar.clientWidth
+    into($('[data-follow]', strip), strip, 88)
+    update()
+  })
+  size.observe(bar)
+  size.observe(content)
+  return bar
 }
 
 // a compact host can show less than one editor. when jumping into a

@@ -6,6 +6,7 @@ import { deskSpace, sizeBoard } from '../workspace/board.js'
 import { part, get, editor } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
+import { browseChain } from '../workspace/scroll.js'
 import { groupTargets, openGroup, open } from '../workspace/navigation.js'
 
 function button(title, paths) {
@@ -68,7 +69,7 @@ function back() {
 
 function header(region) {
   const group = editor.view.together
-  const strip = row('desk-chain')
+  const strip = row('desk-items')
   for (const id of group.ids) {
     const m = get(id)
     const owner = motionTargets.includes(m.kind) ? 'Motion' : part(id)?.name || 'Shared'
@@ -80,7 +81,7 @@ function header(region) {
   region.append(
     short('Back to ' + editor.layout, '‹ ' + editor.layout, back),
     span('desk-owner', group.title),
-    strip
+    browseChain(strip)
   )
 }
 
