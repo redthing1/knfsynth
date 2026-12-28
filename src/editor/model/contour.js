@@ -1,4 +1,5 @@
 import { contourModes, defs, limits } from '../../knf/patch/catalog.js'
+import { math } from '../../host/wasm/module.js'
 import { clamp } from './patch.js'
 import { noteName, quarter } from './timing.js'
 
@@ -104,7 +105,45 @@ function snap(m, at, pixels) {
   return Math.abs(at - nearest) * pixels <= 3 ? nearest : at
 }
 
+// keep a short release editable even for a long travel. the time view
+// shows both sections on the actual clock.
+const heldWidth = (m) => (m.lift ? 1 : 0.69)
+const sections = (m) => (m.lift ? ['held'] : ['held', 'release'])
+const width = (m, section) => (section === 'held' ? heldWidth(m) : 1 - heldWidth(m))
+const x = (m, p) => (p.section === 'held' ? 0 : heldWidth(m)) + p.at * width(m, p.section)
+
+// visit the knots exactly, even if two are only a fraction of a pixel apart.
+function trace(m, visit) {
+  math.traceContour(m, (sample) => {
+    let left = 0
+    visit(0, m.line.held[0].level, true)
+    for (const section of sections(m)) {
+      const held = section === 'held'
+      const origin = held ? 0 : m.time
+      const length = held ? m.time : m.r
+      let from = 0
+      for (let i = held ? 1 : 0; i < m.line[section].length; i++) {
+        const p = point(m, section, i)
+        const right = x(m, p)
+        for (let k = 1; k < 36; k++) {
+          const t = k / 36
+          const at = from + (p.at - from) * t
+          visit(left + (right - left) * t, sample(origin + length * at, m.time))
+        }
+        visit(right, p.level, true)
+        from = p.at
+        left = right
+      }
+    }
+  })
+}
+
 export const contour = {
+  heldWidth,
+  sections,
+  width,
+  x,
+  trace,
   point,
   move,
   insert,

@@ -2,7 +2,7 @@ import { math } from '../../host/wasm/module.js'
 import { div, row, mark, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt, ms } from '../fabric/parameter.js'
-import { canvas, curve, fill } from '../fabric/plot.js'
+import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { contour } from '../model/contour.js'
 import { clamp } from '../model/patch.js'
 import { quarter } from '../model/timing.js'
@@ -14,14 +14,8 @@ import { stamp, loopText, setLoop, togglePoint, contourActions } from './contour
 import { read } from '../workspace/readout.js'
 import { envelope } from './envelope.js'
 
-// keep a short release editable even when travel lasts many seconds.
-// time view shows both parts of the shape on the actual clock.
-const heldWidth = (m) => (m.lift ? 1 : 0.69)
 const y = (level) => 0.91 - 0.82 * level
-const sections = (m) => (m.lift ? ['held'] : ['held', 'release'])
-const width = (m, section) => (section === 'held' ? heldWidth(m) : 1 - heldWidth(m))
-const x = (m, p) => (p.section === 'held' ? 0 : heldWidth(m)) + p.at * width(m, p.section)
-const duration = (m, section) => (section === 'held' ? m.time : m.r)
+const { heldWidth, sections, width, x } = contour
 
 function hit(m, q) {
   let distance = 10,
@@ -111,31 +105,18 @@ function paint(plot, m) {
     grid(guides(m))
     tint(m.mode ? `M${start} 0H${split * 360}V100H${start}Z` : '')
     divide(m.lift ? '' : `M${split * 360} 0V100`)
-    const d = math.traceContour(m, (sample) => {
-      let path = '',
-        last = 0,
-        count = 0
-      for (const section of sections(m)) {
-        for (const i of m.line[section].keys()) {
-          const p = contour.point(m, section, i)
-          const end = x(m, p)
-          const place = (handles[count++] ??= plot.handle())
-          place(end, y(p.level))
-          if (!end) continue
-
-          const t0 = section === 'held' ? 0 : m.time
-          const t1 = t0 + p.at * duration(m, section)
-          const dt = ((end - last) * duration(m, section)) / width(m, section)
-          const piece = curve(36, (_, u) => y(sample(t1 - (1 - u) * dt, m.time)), last, end)
-          path += path ? piece.replace('M', 'L') : piece
-          last = end
-        }
+    let path = '',
+      count = 0
+    contour.trace(m, (at, level, knot) => {
+      if (knot) {
+        const place = (handles[count++] ??= plot.handle())
+        place(at, y(level))
       }
-      for (let i = count; i < handles.length; i++) handles[i](-1, 0)
-      return path
+      path += plotPoint(at, y(level))
     })
-    line(d)
-    shade(fill(d))
+    for (let i = count; i < handles.length; i++) handles[i](-1, 0)
+    line(path)
+    shade(fill(path))
   })
   envelope.track(plot, m, (age, gate, info, beats) => {
     if (age < 0) return -1

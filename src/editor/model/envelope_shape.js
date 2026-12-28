@@ -1,3 +1,4 @@
+import { math } from '../../host/wasm/module.js'
 import { releasePosition } from './playhead.js'
 
 export const top = 0.075
@@ -12,6 +13,32 @@ export function envelopeShape(point, bend) {
     r: 0.055 + span.r * point('r'),
     b: bend
   }
+}
+
+export function envelopeLevel(shape, gate, draw) {
+  const { a, d, s, r, b } = shape
+  const env = { a, d, s: ((bottom - s) / (bottom - top)) * 100, r, curve: b }
+  return math.traceEnvelope(env, (sample) => draw((x) => sample(x, gate)))
+}
+
+export function envelopeTrace(shape, visit) {
+  const { a, d, r } = shape
+  const gate = releasePosition(shape)
+  envelopeLevel(shape, gate, (sample) => {
+    const segment = (start, length, count) => {
+      for (let i = 1; i <= count; i++) {
+        const x = start + (length * i) / count
+        visit(x, sample(x))
+      }
+    }
+    visit(0, 0)
+    segment(0, a, 16)
+    segment(a, d, 64)
+    visit(gate, sample(gate))
+    segment(gate, r, 48)
+    visit(1, 0)
+  })
+  return gate
 }
 
 export function stageAt(shape, { x, y, w, h }) {

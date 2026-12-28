@@ -1,8 +1,15 @@
-import { math } from '../../host/wasm/module.js'
 import { $, div, row } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
-import { canvas, curve, fill } from '../fabric/plot.js'
-import { bottom, top, envelopeShape, stageAt, envelopeDrag } from '../model/envelope_shape.js'
+import { canvas, plotPoint, fill } from '../fabric/plot.js'
+import {
+  bottom,
+  top,
+  envelopeShape,
+  envelopeLevel,
+  envelopeTrace,
+  stageAt,
+  envelopeDrag
+} from '../model/envelope_shape.js'
 import { paths } from '../model/patch.js'
 import { envelopePosition, releasePosition as release } from '../model/playhead.js'
 import { partClock } from '../model/timing.js'
@@ -83,27 +90,21 @@ function track(plot, m, position, resolve, createHead) {
 const matches = (x, y) =>
   x === y || (x.a === y.a && x.d === y.d && x.s === y.s && x.r === y.r && x.b === y.b)
 
-function graph(shape, gate, draw) {
-  const { a, d, s, r, b } = shape
-  const env = { a, d, s: ((bottom - s) / (bottom - top)) * 100, r, curve: b }
-  return math.traceEnvelope(env, (sample) => draw((x) => bottom - (bottom - top) * sample(x, gate)))
-}
+const y = (level) => bottom - (bottom - top) * level
 
 function trace(settings) {
-  const { a, d, r } = settings
-  const start = release(settings)
-  return graph(settings, start, (level) => {
-    const decay = curve(64, level, a, a + d)
-    const rel = curve(48, level, start, start + r)
-    return 'M0 92.5 ' + decay.replace('M', 'L') + rel.replace('M', 'L') + 'L360 92.5'
-  })
+  let path = ''
+  envelopeTrace(settings, (x, level) => (path += plotPoint(x, y(level))))
+  return path
 }
 
 function follower(plot, shape) {
   const head = plot.handle('Level', 'sounding')
   return (point) => {
     if (!point || point === -1) return head(-1, 0)
-    graph(shape(), point.gate ?? 2, (level) => head(point.x, level(point.sample ?? point.x)))
+    envelopeLevel(shape(), point.gate ?? 2, (level) =>
+      head(point.x, y(level(point.sample ?? point.x)))
+    )
   }
 }
 

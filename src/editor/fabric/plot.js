@@ -49,11 +49,15 @@ function canvas(title, cls = '') {
   return plot
 }
 
+export function plotPoint(x, y, first = x === 0) {
+  return (first ? 'M' : 'L') + (360 * x).toFixed(2) + ' ' + (100 * y).toFixed(2)
+}
+
 function curve(n, fn, x0 = 0, x1 = 1) {
   let d = ''
   for (let i = 0; i <= n; i++) {
     const x = x0 + ((x1 - x0) * i) / n
-    d += (i ? 'L' : 'M') + (360 * x).toFixed(2) + ' ' + (100 * fn(x, i / n)).toFixed(2)
+    d += plotPoint(x, fn(x, i / n), !i)
   }
   return d
 }
