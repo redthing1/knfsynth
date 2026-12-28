@@ -55,10 +55,7 @@ function closest(controls, current, { x, y, w, h }) {
 }
 
 function graph(path) {
-  const plot = canvas(
-    'Drag a number to adjust that filter',
-    'filter-result'
-  )
+  const plot = canvas('Drag a number to adjust that filter', 'filter-result')
   plot.trace('gate-line')('M0 40H360')
   const label = ringing(plot)
   const area = plot.trace('shade')
@@ -85,11 +82,17 @@ function graph(path) {
     const reading = label(current.cut, tunings.get(current.m))
     plot.text(current.m.name + ' · ' + reading + ' · ' + current.q.format())
     let selected
-    const combined = responseOf(path.stages, grid.x.length, read, (m) => {
-      const values = math.filterCurve(models.get(m), grid.hz, pitch, rate)
-      if (m === current.m) selected = responseLine(grid, values)
-      return values
-    })
+    const combined = responseOf(
+      path.stages,
+      grid.x.length,
+      read,
+      (m) => {
+        const stage = math.filterStage(models.get(m), grid.hz, pitch, rate)
+        if (m === current.m) selected = responseLine(grid, stage.curve)
+        return stage
+      },
+      () => math.filterReference(grid.hz, rate)
+    )
     const trace = responseLine(grid, combined)
     area(fill(trace))
     line(trace)

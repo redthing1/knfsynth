@@ -198,11 +198,27 @@ export function plots(api) {
     return filterCurve(m, [freq], key, rate)
   }
 
-  function filterCurve(m, frequencies, key, rate) {
+  function filterStage(m, frequencies, key, rate) {
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)
+    let depth = 0
     for (let i = 0; i < frequencies.length; i++) {
       const at = api.transfer(type, frequencies[i], key, rate) / 8
+      curve[i * 2] = values[at]
+      curve[i * 2 + 1] = values[at + 1]
+      depth = values[at + 2]
+    }
+    return { curve, depth }
+  }
+
+  function filterCurve(m, frequencies, key, rate) {
+    return filterStage(m, frequencies, key, rate).curve
+  }
+
+  function filterReference(frequencies, rate) {
+    const curve = new Float64Array(frequencies.length * 2)
+    for (let i = 0; i < frequencies.length; i++) {
+      const at = api.filter_reference(frequencies[i] / rate) / 8
       curve[i * 2] = values[at]
       curve[i * 2 + 1] = values[at + 1]
     }
@@ -287,6 +303,8 @@ export function plots(api) {
     levels,
     transfer,
     filterCurve,
+    filterStage,
+    filterReference,
     echo,
     chorus,
     room,

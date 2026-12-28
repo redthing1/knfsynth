@@ -5,6 +5,7 @@
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/string.hpp"
@@ -225,9 +226,15 @@ const double* transfer(unsigned kind, double freq, double key, double rate) KNF_
   if (!is_filter(k)) {
     return nullptr;
   }
-  const auto z = dsp::filter_response(read(k), freq, key, rate);
-  result[0] = z.real();
-  result[1] = z.imag();
+  const auto settings = read(k);
+  const auto z = dsp::filter_response(settings, freq, key, rate);
+  result = {z.real(), z.imag(), double(dsp::needs_alignment(settings))};
+  return result.data();
+}
+
+const double* filter_reference(double frequency) KNF_EXPORT(filter_reference) {
+  const auto z = dsp::oversampler_4x::reference(frequency);
+  result = {z.real(), z.imag()};
   return result.data();
 }
 

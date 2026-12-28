@@ -44,18 +44,38 @@ function cascade(left, right) {
   }
 }
 
-export function responseOf(stages, count, read, transfer) {
+export function responseOf(stages, count, read, transfer, reference) {
+  let clock
+  function align({ curve, depth }, target) {
+    if (depth === target) return
+    clock ??= reference()
+    for (let i = depth; i < target; i++) cascade(curve, clock)
+  }
+
   function split(stage) {
     const mix = read(stage, 'mix') * 0.01
-    const out = flat(1 - mix)
+    const dry = { curve: flat(1 - mix), depth: 0 }
+    if (!mix) return dry
+
+    const branches = []
+    let depth = 0
     for (const lane of stage.lanes) {
       if (!read(lane, 'on')) continue
       const gain = read(lane, 'level') * 0.01 * mix
       if (!gain) continue
-      const branch = series(lane.fx)
-      for (let i = 0; i < out.length; i++) out[i] += gain * branch[i]
+      const path = series(lane.fx)
+      branches.push({ path, gain })
+      depth = Math.max(depth, path.depth)
     }
-    return out
+
+    // apply the same converter response to every shorter branch at the join.
+    if (mix < 1) align(dry, depth)
+    const curve = dry.curve
+    for (const { path, gain } of branches) {
+      align(path, depth)
+      for (let i = 0; i < curve.length; i++) curve[i] += gain * path.curve[i]
+    }
+    return { curve, depth }
   }
 
   function flat(level) {
@@ -65,14 +85,16 @@ export function responseOf(stages, count, read, transfer) {
   }
 
   function series(fx) {
-    let out
+    let curve,
+      depth = 0
     for (const m of fx) {
       if (!read(m, 'on')) continue
       const next = m.kind === 'parallel' ? split(m) : transfer(m)
-      if (!out) out = next
-      else cascade(out, next)
+      depth += next.depth
+      if (!curve) curve = next.curve
+      else cascade(curve, next.curve)
     }
-    return out ?? flat(1)
+    return { curve: curve ?? flat(1), depth }
   }
-  return series(stages)
+  return series(stages).curve
 }

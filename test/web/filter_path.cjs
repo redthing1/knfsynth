@@ -3,6 +3,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
+const { build } = require('../../src/editor/model/create.js')
+const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { measure } = require('./support/response.cjs')
 
@@ -11,7 +13,8 @@ function verify(stages, frequencies) {
     stages,
     frequencies.length,
     (m, k) => m[k],
-    (m) => math.filterCurve(m, frequencies, 60, 48000)
+    (m) => math.filterStage(m, frequencies, 60, 48000),
+    () => math.filterReference(frequencies, 48000)
   )
   for (const [i, f] of frequencies.entries()) {
     const point = expected.subarray(i * 2, i * 2 + 2)
@@ -53,6 +56,30 @@ test('A dry return, nested filters, levels, wet mix and bypass match the audio p
   verify(run.stages, [960])
   split.on = 0
   verify(run.stages, [960])
+})
+
+test('a bright parallel blend keeps the circuit phase without a converter notch', () => {
+  for (const [kind, hz] of [
+    ['transistor', 6100],
+    ['edge', 6624]
+  ]) {
+    const p = build('Open')
+    const b = addPart(p)
+    const stage = insert(p, b, 'parallel')
+    const model = insert(p, stage.lanes[0], kind, { cut: 16500, q: 60 })
+    const direct = { ...model, mix: 50 }
+    const expected = math.transfer(direct, hz, 60, 48000)
+    const result = measure([stage], hz, 0.00001, 48000, expected)
+    assert.ok(result.db > -1 && result.error < 0.00005, JSON.stringify(result))
+
+    const inner = insert(p, stage.lanes[1], 'parallel', { mix: 71 })
+    insert(p, inner.lanes[0], 'filter', { cut: 18000 })
+    insert(p, inner.lanes[1], kind, { cut: 13500, mix: 32 })
+    insert(p, inner.lanes[1], kind, { cut: 10000 })
+    verify([stage], [hz, 15000])
+    inner.lanes[1].level = 0
+    verify([stage], [hz])
+  }
 })
 
 test('Only contiguous filters with a common input have one response', () => {
