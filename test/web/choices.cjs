@@ -301,6 +301,47 @@ test('A fresh split stays at unity. Branch and join additions are audible in the
   )
 })
 
+test('parallel audition puts the return at the exact gap and commits as one edit', () => {
+  const s = sound('init')
+  const lane = insertChoice(s, s.group[0], 'parallel').commit().lanes[0]
+  const tail = insertChoice(s, lane, 'drive').commit()
+  lane.level = 0
+  const original = copy(s.p)
+  const choice = insertChoice(s, lane, 'ladder', { parallel: true, index: 0 })
+  const preview = choice.hear()
+  assert.equal(preview.monitor, lane.id)
+  assert.deepEqual(s.p, original)
+  const filter = choice.commit()
+  const [split, after] = lane.fx
+  assert.equal(after, tail)
+  assert.deepEqual(
+    split.lanes.map((l) => l.fx),
+    [[], [filter]]
+  )
+  assert.deepEqual(preview.patch, s.p)
+  s.undo()
+  assert.deepEqual(s.p, original)
+  s.undo(true)
+  assert.deepEqual(s.p, preview.patch)
+})
+
+test('a split on a single source can belong to one drum stroke', () => {
+  const s = sound('kit')
+  const wires = s.p.parts.find((b) => b.name === 'Wires')
+  s.select(wires.pad, 'B')
+  const strike = (p, alt) =>
+    renderNote(p, { keys: [s.padData.key], pad: wires.pad, alt, frames: 4800 })
+  const choice = insertChoice(s, wires.sources[0], 'body', { parallel: true })
+  const preview = choice.hear()
+  assert.deepEqual(strike(preview.patch, false), strike(s.p, false))
+  assert.notDeepEqual(strike(preview.patch, true), strike(s.p, true))
+  const body = choice.commit()
+  assert.deepEqual(s.p, preview.patch)
+  const [split] = groups.destination(wires, wires.sources[0]).fx
+  assert.equal(split.on, 0)
+  assert.deepEqual(split.lanes[1].fx, [body])
+})
+
 test('audition a processor on the partial group and keep the new path in a single edit', () => {
   const s = sound('fortyTwo')
   const start = copy(s.p)

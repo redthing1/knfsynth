@@ -65,6 +65,7 @@ export function soundingPitch(b, info) {
 }
 
 export function compactName(m) {
+  if (m.kind === 'parallel' && /^Parallel( \d+)?$/.test(m.name)) return 'Split'
   return m.name.replace(/^Oscillator(?= |$)/, 'Osc').replace(/^Pulse train(?= |$)/, 'Pulse')
 }
 

@@ -90,7 +90,9 @@ Choose **Ring** and draw how long each harmonic takes to fall 60 dB. Drag to the
 
 Use **+ FX** on the **part** to process the whole note after Amp. A filter before Amp closes with the key. A resonator after Amp can ring past the end of a short hit.
 
-**+ FX → Parallel** starts two equal branches. **+ Branch** adds another at 25%. Choose **Parallel** inside a branch for another split. To wrap an existing effect, right-click it and choose **Put in parallel**. Its new dry branch starts at zero so you can blend it in.
+Click **›** between two steps or **+ FX** at the end. The picker shows which signal comes in and what follows. Choose **Series** for one path, or **Parallel** to mix a dry branch and your new effect equally. Hold the headphones beside an effect to try that placement before adding it.
+
+**+ Branch** adds another return to this split at 25%. **+ FX → Parallel** inside a branch splits just that signal. Read down to **Join** for effects on the sum. Drag a processor to another row, onto **+ Branch**, or across the join. Rest at the edge to scroll. Right-click an existing effect and choose **Put in parallel** to give it a dry branch starting at zero.
 
 To reuse a processor or a split, choose **+ FX → Borrow FX**. Search for **Kiln**. **Shell** brings all three paths with their modulation. **Fire** brings just the drive and its controls. Hold **Hear** to listen in the receiving patch. You can also right-click a processor and copy it, then paste from **+ FX**.
 

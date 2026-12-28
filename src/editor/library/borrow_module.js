@@ -46,7 +46,8 @@ export function moduleTarget(intent, receiver) {
       list: 'Effects',
       button: 'Add FX',
       destination: name,
-      entries: (entries) => effectCandidates(entries, s.p, part, chain.extraSlots(owner, part)),
+      entries: (entries) =>
+        effectCandidates(entries, s.p, part, chain.extraSlots(owner, part, receiver.parallel)),
       capture: copyInsert,
       choose: (data) => pasteChoice(s, owner, data, receiver)
     }

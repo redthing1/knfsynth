@@ -40,7 +40,7 @@
   border-inline: 1px solid var(--rail);
   padding-inline: 7px;
 }
-.branch-row:not(:first-child) > .return-strip {
+.branch-row:not(:first-child) > .return-strip:first-child {
   border-top: 1px solid var(--knf-divider);
 }
 .knf .return-strip {
@@ -74,9 +74,7 @@
   background: var(--knf-current);
   border-radius: var(--knf-corner);
 }
-.knf .return-strip.bypassed > :not(:first-child, :last-child, .monitor) {
-  opacity: 0.5;
-}
+
 .knf .path-name {
   flex: 0 1 68px;
   min-width: 44px;
@@ -179,19 +177,63 @@
     flex-basis: 60px;
   }
 }
+.return-strip.into-split::after,
+.return-strip.continued::before {
+  display: none;
+}
+.knf .return-strip.into-split .pin .kf-icon,
+.knf .return-strip.continued .join .kf-icon {
+  width: 13px;
+  height: 13px;
+}
+.knf .return-strip.continued .join {
+  min-width: 53px;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+}
+.knf .return-strip.continued .join:hover {
+  color: var(--knf-ink);
+}
 .knf .nested-split {
-  margin: 1px 2px 6px 10px;
-  border-left: 1px solid var(--knf-grid);
-  border-radius: var(--knf-corner);
+  margin: 0 2px 0 13px;
   min-height: 0;
+  background: var(--knf-panel);
+}
+.knf .into-split > .monitor {
+  margin-left: auto;
+}
+.knf .split-tools {
+  gap: 2px;
+  padding-left: 3px;
+  border-left: 1px solid var(--knf-grid);
+}
+.knf .return-to {
+  max-width: min(16cqw, 76px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  font-weight: var(--knf-weight);
+}
+.knf .nested-split .return-mix {
+  margin-inline: 7px;
+  padding-inline: 7px;
 }
 .knf .returns.nested-paths {
   overflow: visible;
   padding: 0 7px;
   scrollbar-gutter: auto;
 }
-.knf .nested-split .split-in {
-  display: none;
+.knf .nested-split .branch-row {
+  background: var(--knf-panel);
+}
+.knf .nested-split.bypassed > .returns {
+  opacity: 0.55;
+}
+.knf .branch-row.muted-path > .return-strip > :not(:first-child, :last-child, .monitor),
+.branch-row.muted-path > .nested-split {
+  opacity: 0.52;
 }
 .straight,
 .mix-name {
@@ -306,16 +348,18 @@
   .knf .nested-split .branch-row {
     padding-inline: 3px;
   }
-  .knf .nested-split .signal-end {
+  .knf .nested-split .return-mix {
+    margin: 0;
     padding-inline: 4px;
   }
 }
-@container (width < 430px) {
+@container (width < 354px) {
   .knf .return-strip {
     flex-wrap: wrap;
     padding-block: 4px;
   }
-  .knf .return-strip .path-name {
+  .knf .return-strip .path-name,
+  .knf .return-strip.continued .join {
     flex: 1;
   }
   .knf .return-strip .path-chain {

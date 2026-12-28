@@ -51,13 +51,15 @@ function selected() {
   const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
   revealRoute(through, focus)
+  // a lane may continue below a nested split. reveal the row containing
+  // the actual processor, without scrolling first to every ancestor.
+  const immediate = v.focus === id && through.at(-1)?.lane.id
   for (const row of $$('.return-strip[data-lane],.feed-strip')) {
-    const current =
-      row.dataset.feed === v.focus ||
-      row.dataset.lane === v.focus ||
-      through.some(({ lane }) => lane.id === row.dataset.lane)
+    const hit =
+      immediate && row.dataset.lane === immediate && row.querySelector('[data-jump="' + id + '"]')
+    const current = row.dataset.feed === v.focus || row.dataset.lane === v.focus || !!hit
     row.classList.toggle('current', current)
-    if (current) into(row, row.closest('[data-paths]'))
+    if (hit || row.dataset.feed === v.focus) into(row, row.closest('[data-paths]'))
   }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {

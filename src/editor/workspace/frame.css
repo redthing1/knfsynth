@@ -631,12 +631,12 @@ body {
   color: var(--knf-muted);
   border-bottom: 1px solid var(--knf-grid);
 }
-.source-picker .add-as {
+.module-picker .add-as {
   gap: 5px;
   padding: 2px 3px 5px;
   border-bottom: 1px solid var(--knf-grid);
 }
-.knf .source-picker .segment {
+.knf .module-picker .segment {
   min-width: 33px;
   padding-inline: 4px;
 }
@@ -673,4 +673,50 @@ body {
   color: var(--knf-muted);
   font-size: var(--knf-compact);
   padding: 4px 6px;
+}
+
+.module-picker:has(.fx-header) .menu-item {
+  scroll-margin-top: 66px;
+}
+.module-picker .fx-header {
+  position: sticky;
+  top: -3px;
+  z-index: 1;
+  min-width: min(200px, 75vw);
+  background: var(--knf-well);
+  border-bottom: 1px solid var(--knf-grid);
+}
+.module-picker .fx-header .add-as {
+  border: none;
+  padding-bottom: 1px;
+  justify-content: space-between;
+}
+.module-picker .fx-owner,
+.module-picker .fx-neighbour {
+  max-width: 95px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.module-picker .fx-new,
+.module-picker .fx-route {
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+}
+.module-picker .fx-route {
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 5px 5px;
+}
+.module-picker .fx-slot {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-weight: var(--knf-weight);
+  color: var(--knf-ink);
+}
+.module-picker .fx-slot .kf-icon {
+  width: 12px;
+  height: 12px;
 }

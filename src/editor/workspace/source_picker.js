@@ -7,8 +7,8 @@ import {
   synths
 } from '../../knf/patch/catalog.js'
 import { select } from '../fabric/controls.js'
-import { cmd, div, row, short, span } from '../fabric/elements.js'
-import { optionList, popup } from '../fabric/menu.js'
+import { cmd, div, row, span } from '../fabric/elements.js'
+import { entries, pickerButton, showPicker } from './module_picker.js'
 import { Parameter } from '../fabric/parameter.js'
 import { browse } from '../library/browser.js'
 import { feedChoice, sourceChoice } from '../model/choices.js'
@@ -51,19 +51,6 @@ function destination(targets, focus, change = endAudition) {
   }
 }
 
-function entries(list, name, options) {
-  const items = optionList(name, options, null, (i) => {
-    list.closest('dialog').close()
-    options[i].action()
-  })
-  list.replaceChildren(items)
-}
-
-function showPicker(anchor, name, header, list) {
-  popup(anchor, name, div('source-picker', header, list))
-  list.querySelector('[tabindex="0"]').focus()
-}
-
 function chooseSource(anchor, part) {
   const s = editor.session
   const targets = part.sources.filter(canDrive)
@@ -102,13 +89,6 @@ function chooseSource(anchor, part) {
   }
   show(0)
   showPicker(anchor, 'Add source to ' + part.name, header, list)
-}
-
-function pickerButton(label, text, open, style) {
-  const button = short(label, text, () => open(button), style)
-  button.setAttribute('aria-haspopup', 'dialog')
-  button.setAttribute('aria-expanded', 'false')
-  return button
 }
 
 export function addSound(part) {

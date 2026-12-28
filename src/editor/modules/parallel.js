@@ -93,49 +93,95 @@ function processor(m, b) {
   return n
 }
 
-function branch(lane, stage, nest) {
+function before(lane, index) {
+  const m = lane.fx[index]
+  const gap = insertButton(lane, {
+    index,
+    name: 'Insert before ' + m.name + ' on ' + lane.name,
+    text: '›'
+  })
+  gap.classList.add('path-gap')
+  gap.replaceChildren()
+  return gap
+}
+
+function continuation(stage) {
+  const join = short(
+    'Back to ' + stage.name,
+    'Join',
+    () => open(stage.id),
+    'flat join signal-label'
+  )
+  join.prepend(symbol('merge'))
+  join.dataset.join = stage.id
+  join.dataset.side = 'after'
+  return join
+}
+
+function branch(lane, stage, tools) {
   const b = part(lane.id)
   const grouped = stage.kind === 'groups'
-  const processors = row('path-chain')
-  if (grouped) processors.append(groupInput(lane))
-  if (!lane.fx.length && !grouped) processors.append(span('straight', 'Dry'))
-  const inside = []
+  const label = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
+  const line = row('return-strip', power(lane), label)
+  line.dataset.lane = lane.id
+  const path = div(grouped ? 'branch-row group-row' : 'branch-row', line)
+  const sends =
+    grouped && !b ? groups.senders(editor.session.p, lane).map((b) => sendRow(b, lane)) : []
+  path.append(...sends)
+
+  let current = line
+  let steps = row('path-chain')
+  current.append(steps)
+  if (grouped) steps.append(groupInput(lane))
+  if (!lane.fx.length && !grouped) steps.append(span('straight', 'Dry'))
+
   for (const [index, m] of lane.fx.entries()) {
-    const gap = insertButton(lane, {
-      index,
-      name: 'Insert before ' + m.name + ' on ' + lane.name,
-      destination: lane.name + ' · Before ' + m.name,
-      text: '›'
-    })
-    gap.classList.add('path-gap')
-    gap.replaceChildren()
-    const step = row('flow-step', gap, processor(m, b))
-    if (nest && chain.isMixer(m)) {
-      const child = nest(m)
-      step.append(foldButton(m, lane, child))
-      inside.push(child)
-    }
-    processors.append(step)
+    const next = row('flow-step', before(lane, index), processor(m, b))
+    steps.append(next)
+    if (!tools || !chain.isMixer(m)) continue
+
+    // the next processor hears the sum. place it below all the branches
+    // instead of asking the player to jump back to a row above them.
+    const child = nestedSplit(m, tools)
+    next.append(foldButton(m, lane, child))
+    current.classList.add('into-split')
+    current.dataset.insertGap = index
+    current.dataset.owner = lane.id
+    current.append(tap(m, 'input'), row('split-tools', ...tools(m)))
+    steps = row('path-chain')
+    current = row('return-strip continued', continuation(m), steps)
+    current.dataset.lane = lane.id
+    path.append(child, current)
   }
-  const last = lane.fx.at(-1)
-  processors.append(
-    insertButton(lane, { destination: last ? lane.name + ' · After ' + last.name : lane.name })
-  )
-  const name = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
-  const line = row(
-    'return-strip',
-    power(lane),
-    name,
-    processors,
+  steps.append(insertButton(lane))
+  if (current !== line) current.append(span('return-to', lane.name))
+  current.append(
     tap(lane),
     strip(lane, 'level'),
     menu(lane.name + ' options', () => laneActions(lane), '', 'plain')
   )
-  line.dataset.lane = lane.id
-  live(line, (n) => n.classList.toggle('bypassed', !val(lane, 'on')))
-  const sends =
-    grouped && !b ? groups.senders(editor.session.p, lane).map((b) => sendRow(b, lane)) : []
-  return div(grouped ? 'branch-row group-row' : 'branch-row', line, sends, inside)
+  return live(path, (n) => n.classList.toggle('muted-path', !val(lane, 'on')))
+}
+
+function mixer(stage) {
+  return row(
+    'return-mix',
+    addPathButton(stage),
+    gap(),
+    span('mix-name', 'Mix'),
+    strip(stage, 'mix'),
+    tap(stage)
+  )
+}
+
+function lanes(stage, tools) {
+  return stage.lanes.map((lane) => branch(lane, stage, tools))
+}
+
+function nestedSplit(m, tools) {
+  const box = div('nested-split parallel', div('returns nested-paths', lanes(m, tools)), mixer(m))
+  box.dataset.module = m.id
+  return live(box, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
 }
 
 function connection(place, input) {
@@ -161,18 +207,12 @@ function connection(place, input) {
 function endpoint(stage, place, input) {
   const before = place.index
   const parent = place.through.at(-1)?.lane || place.part
-  const where = (input ? 'Before ' : 'After ') + stage.name
   const sourceJoin = stage.kind === 'groups' && parent
   const add = insertButton(parent, {
     index: before + Number(!input),
     name: sourceJoin
       ? 'Insert after ' + parent.amp.name
-      : (input ? 'Insert before ' : 'Insert after ') + stage.name,
-    destination: sourceJoin
-      ? 'After ' + parent.amp.name
-      : parent?.kind === 'lane'
-        ? parent.name + ' · ' + where
-        : where
+      : (input ? 'Insert before ' : 'Insert after ') + stage.name
   })
   const { part: b } = place
   const connected = connection(place, input)
@@ -194,16 +234,11 @@ function endpoint(stage, place, input) {
   return link
 }
 
-function parallelPanel(stage, nest) {
+function parallelPanel(stage, tools) {
   const place = chain.locate(editor.session.p, stage)
   const grouped = stage.kind === 'groups'
-  const paths = div(
-    'returns',
-    stage.lanes.map((lane) => branch(lane, stage, nest)),
-    grouped && directInputs(place.part)
-  )
-  if (nest && place.through.length) paths.classList.add('nested-paths')
-  else paths.dataset.paths = stage.id
+  const paths = div('returns', lanes(stage, tools), grouped && directInputs(place.part))
+  paths.dataset.paths = stage.id
   const input = grouped
     ? row(
         'signal-end split-in',
@@ -213,16 +248,7 @@ function parallelPanel(stage, nest) {
         tap(stage, 'input')
       )
     : endpoint(stage, place, true)
-  const add = addPathButton(stage)
-  const mix = row(
-    'return-mix',
-    add,
-    gap(),
-    span('mix-name', 'Mix'),
-    strip(stage, 'mix'),
-    tap(stage)
-  )
-  return [input, paths, mix, endpoint(stage, place, false)]
+  return [input, paths, mixer(stage), endpoint(stage, place, false)]
 }
 
 export { parallelPanel }

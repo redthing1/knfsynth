@@ -171,11 +171,16 @@ function cap(m, big) {
     more.dataset.zoom = m.id
     n.append(more)
   }
-  n.append(
-    pinButton(m),
-    menu(title + ' options', () => moduleActions(m), '', 'plain')
-  )
+  n.append(...moduleTools(m))
   return n
+}
+
+function moduleTools(m) {
+  return [pinButton(m), menu(m.name + ' options', () => moduleActions(m), '', 'plain')]
+}
+
+function splitTools(m) {
+  return [power(m), ...moduleTools(m)]
 }
 
 function pinButton(m) {
@@ -343,8 +348,7 @@ function sourceTools(m, pages) {
   target.append(symbol('down'))
   const scope = current || m
   const ins = insertButton(scope, {
-    name: 'Process ' + portName(scope) + ' before amp',
-    destination: portName(scope) + ' → ' + b.amp.name
+    name: 'Process ' + portName(scope) + ' before amp'
   })
   tools.append(gap(), span('connector', '→'), target, ins)
   return tools
@@ -359,14 +363,7 @@ function modulePanel(m, big = false, tree = false) {
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
   if (chain.isMixer(m)) {
-    const nest = tree
-      ? (node) => {
-          const child = modulePanel(node, true, true)
-          child.classList.add('nested-split')
-          return child
-        }
-      : null
-    card.append(...parallelPanel(m, nest))
+    card.append(...parallelPanel(m, tree ? splitTools : null))
     return card
   }
   if (synths.includes(m.kind)) card.append(sourceTools(m, pages))

@@ -136,21 +136,25 @@ export function feedChoice(s, source, target, mode) {
   return wire
 }
 
-function processorChoice(s, target, action, { index, band }, make) {
+function processorChoice(s, target, action, { index, band, parallel }, make) {
   const owner = s.owners.get(target?.id)
   const apply = (p) => {
-    const at = target && lookup(p, target.id)
+    let at = target && lookup(p, target.id)
     if (at?.kind === 'parallel') {
       const lane = s.localize(chain.branch(p, at), owner?.pad, p)
       return make(p, lane, index)
     }
     if (owner?.sources.includes(target)) {
       const b = lookup(p, owner.id)
-      const path = band ? groups.addBand(p, b, at) : groups.addSources(p, b, [at])
-      return s.localize(make(p, path, index), b.pad, p)
+      at = band ? groups.addBand(p, b, at) : groups.addSources(p, b, [at])
     }
-    const node = make(p, at, index)
-    return s.localize(node, owner?.pad, p)
+    if (parallel) {
+      // bypass the whole split on the other stroke, even if one return is later muted.
+      const split = insert(p, at, 'parallel', {}, index)
+      s.localize(split, owner?.pad, p)
+      return make(p, split.lanes[1])
+    }
+    return s.localize(make(p, at, index), owner?.pad, p)
   }
   return choice(s, owner, action, apply, destination(s, target))
 }

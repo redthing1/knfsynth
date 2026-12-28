@@ -138,9 +138,7 @@ function addButtons(b) {
   if (b) actions.append(addSound(b))
   const split = (b?.fx || editor.session.p.bus).some(chain.isMixer)
   const end = b?.name || 'Shared'
-  const settings = split
-    ? { name: 'Add effect at end of ' + end, destination: end + ' · End', text: '+ FX · End' }
-    : {}
+  const settings = split ? { name: 'Add effect at end of ' + end, text: '+ FX · End' } : {}
   actions.append(insertButton(b, settings))
   return actions
 }

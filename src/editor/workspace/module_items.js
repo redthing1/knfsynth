@@ -63,7 +63,7 @@ export function insertItem(place, kind) {
   const choice = insertChoice(editor.session, place.owner, kind, place)
   const show = (node) => open(node.id)
   if (kind === 'parallel')
-    return { ...cmd(name, () => accept(() => choice, show)), hint: '2 branches · 50/50' }
+    return { ...cmd('Two dry branches', () => accept(() => choice, show)), hint: '50 / 50' }
   return moduleItem(name, choice, show)
 }
 

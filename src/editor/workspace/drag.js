@@ -11,6 +11,26 @@ function modulationDrop(source, target) {
   return { element, commit: () => editor.redraw.routes(element, source.id) }
 }
 
+function edgeOf(target, x, y) {
+  const region = target?.closest('[data-paths], .desk-chain, .map-parts, .focus-row, #editors')
+  if (!region) return
+  const across = region.classList.contains('desk-chain')
+  const position = across ? 'scrollLeft' : 'scrollTop'
+  const limit = across
+    ? region.scrollWidth - region.clientWidth
+    : region.scrollHeight - region.clientHeight
+  if (limit < 1) return
+
+  const rect = region.getBoundingClientRect()
+  const start = across ? x - rect.left : y - rect.top
+  const end = across ? rect.right - x : rect.bottom - y
+  const border = Math.min(23, (start + end) / 4)
+  if (start < border && region[position] > 0)
+    return { region, position, speed: -(border - start) / border }
+  if (end < border && region[position] < limit - 0.5)
+    return { region, position, speed: (border - end) / border }
+}
+
 export function dragNode(start) {
   if (start.button !== 0 || !start.isPrimary || start.ctrlKey || start.metaKey || start.altKey)
     return
@@ -25,7 +45,7 @@ export function dragNode(start) {
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
   let moving = false
-  let drop
+  let drop, pointer, edge, frame, last
 
   function move(event) {
     if (event.pointerId !== start.pointerId) return
@@ -40,18 +60,47 @@ export function dragNode(start) {
       tag.hidden = false
     }
 
-    if (drop) delete drop.element.dataset.drop
+    pointer = event
+    aim()
+  }
+
+  function aim() {
+    const { clientX: x, clientY: y } = pointer
     const target = document.elementFromPoint(x, y)
-    drop = find(node, target, event)
+    const next = edgeOf(target, x, y)
+    // a quick drop on the last visible row must leave that row in place.
+    if (next && (next.region !== edge?.region || next.speed * edge.speed < 0))
+      last = performance.now() + 220
+    edge = next
+    if (edge && !frame) frame = requestAnimationFrame(scroll)
+
+    if (drop) delete drop.element.dataset.drop
+    drop = find(node, target, pointer)
     if (drop) drop.element.dataset.drop = drop.side || 'into'
     tag.textContent = drop?.label || node.name
     tag.style.left = Math.min(innerWidth - tag.offsetWidth - 2, x + 13) + 'px'
     tag.style.top = Math.max(2, y - 30) + 'px'
   }
+
+  function scroll(now) {
+    frame = 0
+    if (!edge) return
+    if (now < last) {
+      frame = requestAnimationFrame(scroll)
+      return
+    }
+    const { region, position, speed } = edge
+    const dt = Math.min(38, now - last)
+    last = now
+    region[position] += Math.sign(speed) * Math.max(1, Math.abs(speed) * dt * 0.54)
+    aim()
+  }
+
   function end(event) {
     if (event.pointerId != null && event.pointerId !== start.pointerId) return
     listeners.abort()
     if (!moving) return
+    cancelAnimationFrame(frame)
     tag.hidden = true
     root.classList.remove(mode)
     if (drop) delete drop.element.dataset.drop

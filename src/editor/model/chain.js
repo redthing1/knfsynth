@@ -34,9 +34,15 @@ function freeSlots(p, part) {
   return (part ? limits.chain : limits.bus) - chainNodes(part?.fx || p.bus).length
 }
 
-function extraSlots(owner, part) {
-  if (part?.sources.includes(owner)) return part.fx[0]?.kind === 'groups' ? 1 : 2
-  return Number(owner?.kind === 'parallel')
+const splitSlots = 3
+
+function extraSlots(owner, part, parallel = false) {
+  const path = part?.sources.includes(owner)
+    ? part.fx[0]?.kind === 'groups'
+      ? 1
+      : 2
+    : Number(owner?.kind === 'parallel')
+  return path + (parallel ? splitSlots : 0)
 }
 
 function requirements(node) {
@@ -150,6 +156,7 @@ export const chain = {
   locate,
   path,
   freeSlots,
+  splitSlots,
   extraSlots,
   accepts,
   requirements,

@@ -20,8 +20,7 @@ export function group(m) {
   const lane = groups.bandTarget(b, m)
   const fx = insertButton(lane || m, {
     band: !lane,
-    name: 'Process partial group before amp',
-    destination: (lane?.name || 'Group') + ' → ' + b.amp.name
+    name: 'Process partial group before amp'
   })
   const select = menu(
     'Choose partial group',

@@ -1,18 +1,18 @@
-import { effectsFor, synths } from '../../knf/patch/catalog.js'
-import { cmd, short, row } from '../fabric/elements.js'
+import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
-import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
 import { chainNodes } from '../model/patch.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
-import { changeOrder, rename, scoped } from './commands.js'
+import { changeOrder, rename } from './commands.js'
 import { editor, get, part, strokeLabel } from './context.js'
+import { chooseFx } from './insert_picker.js'
+import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
-import { moduleMenu, insertItem, copyModule, pasteEffects } from './module_items.js'
+import { copyModule } from './module_items.js'
 import { open } from './navigation.js'
 
 function edit(name, change) {
@@ -36,48 +36,22 @@ function limit(button, room) {
   return button
 }
 
-function insertButton(owner, { name, index, destination, text, band } = {}) {
+function insertButton(owner, { name, index, text, band } = {}) {
   const branch = owner?.kind === 'parallel'
-  const lane = owner?.kind === 'lane'
-  const source = synths.includes(owner?.kind)
-  const parent = branch || lane || source ? part(owner.id) : owner
+  const parent = part(owner?.id)
   const room = freeSlots(parent) - chain.extraSlots(owner, parent)
   const label =
     name ||
     (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
-  const captionText = text || (branch ? '+ Branch' : '+ FX')
-  const caption =
-    destination ||
-    (branch ? owner.name + ' · New branch at ' + chain.branchLevel + '%' : lane ? owner.name : '')
-  const build = () => {
-    const options = addFx({ owner, index, name: caption, band }, parent, room)
-    if (branch) options.unshift(cmd('Dry branch', () => newPath(owner)))
-    if (caption && options.length) options[0].heading = row('module-listen', caption)
-    return options
-  }
-  const button = moduleMenu(label, build, captionText, 'key add-insert')
+  const caption = text || (branch ? '+ Branch' : '+ FX')
+  const show = (anchor) => chooseFx(anchor, { owner, index, band }, parent, room, newPath)
+  const button = pickerButton(label, caption, show, 'key add-insert')
   if (branch) button.dataset.newLane = owner.id
-  if (index != null) {
-    button.dataset.insertGap = index
+  if (index != null || (!branch && !parent?.sources.includes(owner))) {
+    button.dataset.insertGap = index ?? (owner?.fx || editor.session.p.bus).length
     button.dataset.owner = owner?.id || ''
   }
   return limit(button, room + Number(branch))
-}
-
-function addFx(target, parent, room) {
-  const { owner, index } = target
-  const s = editor.session
-  const options = room > 0 ? effectsFor(parent).map((kind) => insertItem(target, kind)) : []
-  if (room >= 3) options.push(insertItem(target, 'parallel'))
-  if (owner?.kind === 'part' && index == null && groups.canAdd(owner))
-    options.push(cmd('Group sources…', () => editGroup(null, [], [], owner)))
-  if (!owner && index == null && groups.canAdd(s.p))
-    options.push(cmd('Group parts…', () => editGroup()))
-  return [
-    ...pasteEffects(target, parent, room),
-    ...(parent ? scoped(options) : options),
-    ...(room > 0 ? [cmd('Borrow FX…', () => browse('fx', target))] : [])
-  ]
 }
 
 function newPath(stage) {
@@ -202,7 +176,7 @@ function insertActions(node) {
   if (moves.length)
     list.push(cmd('Move to…', (anchor) => openCommands(anchor, 'Move ' + node.name, moves)))
   const room = freeSlots(place.part)
-  if (room >= 3)
+  if (room >= chain.splitSlots)
     list.push(
       cmd('Put in parallel', () =>
         edit('Put ' + node.name + ' in parallel', (p) => chain.split(p, node))
@@ -223,13 +197,21 @@ function insertActions(node) {
   return list
 }
 
+function moveLabel(node, owner, fx, index) {
+  const name = owner?.name || 'Shared'
+  const before = fx[index]
+  const gap = before ? ' · Before ' + before.name : fx.length ? ' · End' : ''
+  return node.name + ' → ' + name + gap
+}
+
 function insertDrop(node, target, pointer) {
   const spot = target?.closest(
     '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part]'
   )
   if (!spot) return
-  if (spot.disabled) return
   const keys = spot.dataset
+  // a full chain can still move one of its processors into this gap.
+  if (spot.disabled && keys.insertGap == null) return
   const { session: s } = editor
   const p = s.p
   const source = part(node.id)
@@ -246,7 +228,9 @@ function insertDrop(node, target, pointer) {
       element: spot,
       label:
         node.name +
-        ' → new path' +
+        ' → ' +
+        stage.name +
+        ' · New branch' +
         (source?.pad && s.local && !part(stage.id) ? ' · ' + strokeLabel(s) : ''),
       commit: () =>
         edit('Move to new path', (patch) => {
@@ -262,7 +246,7 @@ function insertDrop(node, target, pointer) {
     targetPart = owner && part(owner.id)
     fx = owner?.fx || p.bus
     index = +keys.insertGap
-    label = node.name + ' · ' + spot.title
+    label = moveLabel(node, owner, fx, index)
   } else if (keys.insert || keys.join) {
     const anchor = get(keys.join || keys.insert)
     if (!anchor || node === anchor) return
@@ -273,13 +257,13 @@ function insertDrop(node, target, pointer) {
     fx = here.fx
     index = here.index + Number(after)
     side = after ? 'after' : 'before'
-    label = node.name + ' ' + side + ' ' + anchor.name
+    label = moveLabel(node, here.through.at(-1)?.lane || targetPart, fx, index)
   } else {
     const owner = get(keys.lane || keys.part)
     targetPart = owner && part(owner.id)
     fx = owner?.fx || p.bus
     index = fx.length
-    label = node.name + ' → ' + (owner?.name || 'Shared')
+    label = moveLabel(node, owner, fx, index)
   }
 
   if (fx[0]?.kind === 'groups' && !index) return
