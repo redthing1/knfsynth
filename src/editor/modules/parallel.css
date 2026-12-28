@@ -1,0 +1,191 @@
+.rack-strip > .module.parallel {
+  flex-basis: 364px;
+}
+.returns {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.knf .return-strip {
+  position: relative;
+  min-height: 32px;
+  padding: 5px 6px;
+  gap: 3px;
+  margin-inline: 5px;
+}
+.return-strip::before,
+.return-strip::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset-block: 0;
+  width: 6px;
+  border: solid color-mix(in srgb, var(--knf-subtle) 54%, transparent);
+  border-width: 0;
+  background: linear-gradient(currentColor, currentColor) center/100% 1px no-repeat;
+  color: color-mix(in srgb, var(--knf-subtle) 54%, transparent);
+}
+.return-strip::before {
+  left: -5px;
+  border-left-width: 1px;
+}
+.return-strip::after {
+  right: -5px;
+  border-right-width: 1px;
+}
+.return-strip:first-child::before,
+.return-strip:first-child::after {
+  top: 50%;
+  background-position: top;
+}
+.return-strip:last-child::before,
+.return-strip:last-child::after {
+  bottom: 50%;
+  background-position: bottom;
+}
+.knf .return-strip:hover,
+.knf .return-strip.current {
+  background: var(--knf-current);
+  border-radius: var(--knf-corner);
+}
+.knf .return-strip.bypassed > :not(:first-child, :last-child, .monitor) {
+  opacity: 0.5;
+}
+.knf .path-name {
+  flex: 0 1 72px;
+  min-width: 43px;
+  padding-inline: 3px;
+  font-size: 11px;
+  justify-content: flex-start;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.knf .path-chain {
+  flex: 1;
+  min-width: 55px;
+  padding-block: 2px;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.knf .return-strip .add-insert {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--knf-bevel);
+  padding: 0;
+}
+.knf .return-strip .add-insert .kf-icon {
+  width: 11px;
+  height: 11px;
+}
+.straight,
+.mix-name {
+  font-size: 11px;
+  color: var(--knf-muted);
+  font-weight: 600;
+}
+.knf .return-level {
+  gap: 8px;
+  flex: 0 0 clamp(110px, 32cqw, 180px);
+}
+.return-level > .setting:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.knf .return-level .kf-fader.horizontal {
+  width: 100%;
+}
+.return-level > .setting:first-child :is(.mod-mark, .restore, .exception-tag) {
+  display: none;
+}
+.knf .return-level .kf-number {
+  --knf-number-width: 46px;
+}
+.knf .return-mix {
+  height: 35px;
+  flex: none;
+  gap: 6px;
+  padding: 0 12px 0 7px;
+  background: var(--knf-row);
+}
+.knf .return-mix > .node-button {
+  flex: 0 1 auto;
+  max-width: 24%;
+}
+.knf .return-mix .common-mix {
+  flex: 1;
+  justify-content: center;
+  gap: 10px;
+  padding-right: 5px;
+}
+.common-mix .return-level {
+  flex: 1 1 90px;
+  max-width: 180px;
+}
+@container (width < 380px) {
+  .knf .returns {
+    padding-inline: 3px;
+  }
+  .knf .return-strip {
+    flex-wrap: wrap;
+    padding-block: 4px;
+  }
+  .knf .return-strip .path-name {
+    flex: 1;
+  }
+  .knf .return-strip .path-chain {
+    flex: 1 0 calc(100% - 55px);
+    order: 2;
+    padding-left: 25px;
+  }
+  .knf .return-strip .add-insert {
+    order: 3;
+    margin-right: 23px;
+  }
+  .knf .return-strip .return-level {
+    flex-basis: clamp(84px, 36cqw, 128px);
+  }
+  .knf .return-mix {
+    gap: 3px;
+  }
+}
+
+.knf .module-title .path-parent {
+  font-size: 10.5px;
+  min-width: 38px;
+  overflow: hidden;
+  padding-inline: 4px;
+}
+.knf .node-button .path-count .kf-icon {
+  width: 12px;
+  height: 12px;
+}
+.knf .node-button.upstream {
+  color: var(--knf-ink);
+}
+.knf .desk-chain .path-crumb {
+  font-weight: 640;
+  font-size: 11px;
+  padding-inline: 1px;
+}
+.knf .parallel.bypassed .returns {
+  opacity: 0.5;
+}
+.knf [data-insert] {
+  touch-action: none;
+  cursor: grab;
+}
+.knf.routing [data-insert] {
+  cursor: grabbing;
+}
+.knf.routing [data-drop='before'] {
+  box-shadow: inset 2px 0 var(--knf-gold);
+}
+.knf.routing [data-drop='after'] {
+  box-shadow: inset -2px 0 var(--knf-gold);
+}
+.knf.routing [data-drop='into'] {
+  background: color-mix(in srgb, var(--knf-gold) 18%, var(--knf-panel));
+}

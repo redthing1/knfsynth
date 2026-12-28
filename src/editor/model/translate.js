@@ -2,8 +2,7 @@ import { math } from '../../host/wasm/module.js'
 import { limits, defs } from '../../knf/patch/catalog.js'
 import { addEvent, clean, addPad } from './compose.js'
 import { validate } from './material.js'
-import { copy, clamp, incoming } from './patch.js'
-import { flattenStroke } from './transfer.js'
+import { copy, clamp, incoming, flattenStroke, modules } from './patch.js'
 
 // Change the playing surface by making ordinary, independent patches. No
 // special playback mode or link back to the former instrument is required.
@@ -24,7 +23,7 @@ function asVoice(source, pad, alt) {
   p.name = (d.name + ' · ' + (alt ? d.alt : d.main)).slice(0, limits.name)
   p.pads = []
   p.parts = p.parts.filter((b) => b.pad === pad)
-  const parked = flattenStroke(p, scope, p.local[scope])
+  const parked = flattenStroke([...modules(p), ...p.links], scope, p.local[scope])
   p.local = {}
   p.main.mode = 0
   let limited = false

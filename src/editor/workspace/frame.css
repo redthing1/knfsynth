@@ -288,15 +288,54 @@ body {
 .knf .quick-flow .audio-edge .node-button {
   max-width: calc(50% - 24px);
 }
-.audio-edge .direct,
 .knf .kf-btn.audio-link {
   padding-inline: 1px;
   font-size: 10px;
   color: var(--knf-muted);
   white-space: nowrap;
 }
-.audio-edge .direct {
-  color: var(--knf-gold);
+.knf .flow-line {
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 2px;
+}
+.knf .feed-name {
+  color: var(--knf-muted);
+  font-weight: 600;
+  font-size: 10.5px;
+  width: 30px;
+}
+.knf .desk-chain .flow-line {
+  width: auto;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.knf .desk-chain .flow-line + .flow-line {
+  padding-left: 10px;
+  border-left: 1px solid var(--knf-divider);
+  margin-left: 4px;
+}
+.knf .desk-chain .flow-step {
+  flex-shrink: 0;
+}
+.knf .flow-step {
+  max-width: 100%;
+  gap: 2px;
+}
+.knf .flow-step .node-button {
+  max-width: calc(100% - 9px);
+}
+.knf .node-button.bypassed {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.path-count {
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  padding-left: 3px;
+  color: var(--knf-muted);
 }
 .knf .node-button {
   background: var(--knf-divider);

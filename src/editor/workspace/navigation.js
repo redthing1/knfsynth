@@ -1,5 +1,6 @@
 import { defs, modulators } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
+import { chain } from '../model/chain.js'
 import { targetTypes } from '../model/patch.js'
 import { get, part, editor } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
@@ -31,7 +32,7 @@ function groupTargets(paths) {
     if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key] || (b && b.pad !== editor.session.pad))
       continue
     fields.add(path)
-    ids.add(id)
+    ids.add(editor.session.panelId(id))
   }
   return { ids: [...ids], fields }
 }
@@ -118,6 +119,13 @@ function open(id, detail = false) {
   const s = editor.session,
     v = editor.view,
     b = part(id)
+  if (m.kind === 'lane') {
+    const parent = s.panelId(id)
+    open(parent)
+    const row = $('#editors [data-lane="' + id + '"]')
+    if (row) row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    return
+  }
   if (m.kind === 'macro' || m.kind === 'input') {
     follow({ from: id })
     return
@@ -155,7 +163,13 @@ function open(id, detail = false) {
   v.part = b?.id || 'bus'
   const here = $('#editors [data-module="' + id + '"]')
   if (here?.getClientRects().length && (!detail || v.detail.has(id) || editor.layout === 'Desk')) {
-    if (editor.layout === 'Desk') editor.redraw.context()
+    if (editor.layout === 'Desk') {
+      editor.redraw.context()
+      if (chain.isInsert(m)) {
+        $('#editors .board')?.fit()
+        refresh()
+      }
+    }
     selected()
     reveal(id)
     return

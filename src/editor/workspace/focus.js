@@ -1,5 +1,6 @@
 import { pressed, $, $$ } from '../fabric/elements.js'
-import { part, editor } from './context.js'
+import { chain } from '../model/chain.js'
+import { part, editor, get } from './context.js'
 import { trackSurface } from './resize.js'
 import { into, editorRegion } from './scroll.js'
 
@@ -27,10 +28,21 @@ function selected() {
   v.part = part(v.focus)?.id || 'bus'
   s.rememberEditor(v.focus)
   const shown = visibleEditor(v.focus)
+  const focus = get(v.focus)
+  const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
+  for (const row of $$('.return-strip')) {
+    const current = through.some(({ lane }) => lane.id === row.dataset.lane)
+    row.classList.toggle('current', current)
+    if (current) into(row, row.closest('.returns'))
+  }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {
     pressed(n, n.dataset.jump === v.focus)
     n.classList.toggle('pinned', v.kept.includes(n.dataset.jump))
+    n.classList.toggle(
+      'upstream',
+      through.some(({ stage }) => stage.id === n.dataset.jump)
+    )
   }
   for (const n of $$('[data-module]')) n.classList.toggle('current', n.dataset.module === shown)
   for (const n of $$('[data-part]')) {

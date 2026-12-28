@@ -6,6 +6,7 @@ import { incoming, spec, targetTypes } from '../model/patch.js'
 import { padActions } from '../panels/performance.js'
 import { stripAction } from '../panels/strip.js'
 import { modActions, partActions, moduleActions } from './actions.js'
+import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { follow } from './navigation.js'
 
@@ -40,6 +41,7 @@ function parameterActions(node) {
 }
 
 function actionsFor(m) {
+  if (m.kind === 'lane') return laneActions(m)
   if (m.kind === 'part') return partActions(m)
   if (m.kind === 'pad') return padActions(m)
   if (m.kind === 'input') return [cmd('Assignments', () => follow({ from: m.id }))]
@@ -48,7 +50,7 @@ function actionsFor(m) {
   return []
 }
 
-const subjects = ['module', 'jump', 'source', 'part', 'chain', 'zone', 'pad', 'mix']
+const subjects = ['module', 'jump', 'lane', 'source', 'part', 'chain', 'zone', 'pad', 'mix']
 const selector = subjects.map((key) => '[data-' + key + ']').join(',')
 
 export function contextMenus(root) {

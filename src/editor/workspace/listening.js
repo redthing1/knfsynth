@@ -55,6 +55,7 @@ function pressTap(e, id, band) {
 }
 
 function tapName(m, band) {
+  if (band === 'input') return m.name + ' input'
   if (band === 'high') return 'High harmonics'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'amp') return 'Echo input'
@@ -72,6 +73,7 @@ function tap(m, band = '') {
     },
     'icon monitor'
   )
+  if (m.kind === 'lane') el.title += ' · Before level'
   el.title += ' · Hold to audition, click to keep'
   el.addEventListener('pointerdown', (e) => pressTap(e, m.id, band))
   el.dataset.tap = m.id

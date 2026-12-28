@@ -82,6 +82,31 @@ function copy(value) {
   return result
 }
 
+function applyStroke(nodes, fields) {
+  if (!fields) return
+  const byId = new Map(nodes.map((m) => [m.id, m]))
+  for (const [address, value] of Object.entries(fields)) {
+    const [id, key] = address.split('.')
+    const node = byId.get(id)
+    if (node) node[key] = typeof value === 'object' ? copy(value) : value
+  }
+}
+
+// a per-stroke edit can become a shared setting when a sound changes
+// context. honour the same stroke when a parked engine is restored.
+function flattenStroke(nodes, scope, fields) {
+  applyStroke(nodes, fields)
+  const parked = []
+  for (const node of nodes) {
+    for (const v of Object.values(node.variants || {})) {
+      applyStroke([v, ...v.parked], v.locals[scope])
+      v.locals = {}
+      parked.push(...v.parked)
+    }
+  }
+  return parked
+}
+
 function unique(names, name) {
   if (!names.some((t) => t.name === name)) return name
   let i = 2
@@ -110,5 +135,6 @@ export {
   spec,
   title,
   copy,
-  unique
+  unique,
+  flattenStroke
 }

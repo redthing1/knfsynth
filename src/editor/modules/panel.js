@@ -22,8 +22,12 @@ import {
 } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
+import { addPathButton } from '../workspace/insert_actions.js'
+import { parallelPanel } from './parallel.js'
+import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
-import { switchType, scoped, moduleActions } from '../workspace/actions.js'
+import { scoped } from '../workspace/commands.js'
+import { switchType, moduleActions } from '../workspace/actions.js'
 import { frame, part, val, param, editor } from '../workspace/context.js'
 import {
   knob,
@@ -124,10 +128,21 @@ function cap(m, big) {
       )
     : button(title, () => highlight(m.id), 'flat node-title')
   if (type) label.append(symbol('down'))
+  if (chain.isInsert(m)) label.dataset.insert = m.id
   if (title !== patchLabels[m.kind])
     label.title = title + ' · ' + patchLabels[m.kind] + ' · choose engine'
   const n = head('module-title', power(m), label)
-  if ((editor.layout === 'Desk' || editor.view.together) && b) {
+  const homePath = chain.isInsert(m) && chain.locate(editor.session.p, m).through.at(-1)
+  if (homePath) {
+    const { stage, lane } = homePath
+    const back = short(
+      'Back to ' + stage.name + ' · ' + lane.name,
+      lane.name,
+      () => open(lane.id),
+      'flat parent path-parent'
+    )
+    n.insertBefore(back, label)
+  } else if ((editor.layout === 'Desk' || editor.view.together) && b) {
     const home = short(
       'See ' + b.name + ' in Rack',
       b.name,
@@ -155,6 +170,7 @@ function cap(m, big) {
   if (m.kind === 'ladder') n.append(choice(m, 'poles', { arrows: false }))
   if (['filter', 'body', 'drive'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
+  if (m.kind === 'parallel') n.append(addPathButton(m))
   n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
@@ -311,6 +327,11 @@ function modulePanel(m, big = false) {
     cap(m, big)
   )
   card.dataset.module = m.id
+  live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
+  if (m.kind === 'parallel') {
+    card.append(...parallelPanel(m))
+    return card
+  }
   const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
     columns = lines(m, big)
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
@@ -334,7 +355,6 @@ function modulePanel(m, big = false) {
     })
   )
   card.append(mid, bottom)
-  live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
   return card
 }
 

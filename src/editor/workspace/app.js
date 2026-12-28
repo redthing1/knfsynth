@@ -4,7 +4,8 @@ import { contextMenus } from './context_menu.js'
 import { clamp, spec, targetTypes } from '../model/patch.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
-import { lower, dragSource, peek } from '../panels/modulation.js'
+import { dragNode } from './drag.js'
+import { lower, peek } from '../panels/modulation.js'
 import { routeDetail } from '../panels/route_detail.js'
 import { showPattern } from '../panels/pattern.js'
 import {
@@ -185,12 +186,12 @@ function listen() {
       m = get(id)
     if (m && spec(editor.session.p, m, k)) showParam(param(m, k))
   })
-  $('#instrument').addEventListener('pointerdown', dragSource)
+  $('#instrument').addEventListener('pointerdown', dragNode)
   $('#editors').addEventListener(
     'pointerdown',
     (e) => {
       if (e.button !== 0 || e.ctrlKey) return
-      if (e.target.closest('[data-solo],[data-tap],[data-keep]')) return
+      if (e.target.closest('[data-solo],[data-tap],[data-keep],[data-insert]')) return
       const id = e.target.closest('[data-module]')?.dataset.module
       if (id && targetTypes.has(get(id)?.kind)) highlight(id)
     },

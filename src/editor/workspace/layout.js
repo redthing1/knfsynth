@@ -1,9 +1,19 @@
 import { menu } from '../fabric/controls.js'
-import { div, span, row, head, panel, gap, pressed, $, icon, short } from '../fabric/elements.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  gap,
+  pressed,
+  $,
+  $$,
+  icon,
+  short
+} from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { constituents, incoming } from '../model/patch.js'
 import { bankEditor } from '../modules/bank.js'
-import { edge } from '../modules/operators.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { newPad, padActions } from '../panels/performance.js'
@@ -13,10 +23,13 @@ import { ruleButton } from '../panels/repeat.js'
 import { refreshStrip } from '../panels/strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
-import { rename, partActions, partMenu, addFx, addSound, moduleActions } from './actions.js'
+import { rename } from './commands.js'
+import { insertButton } from './insert_actions.js'
+import { partActions, partMenu, addSound, moduleActions } from './actions.js'
 import { deskSlots, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor } from './context.js'
 import { number, fader, power, segments } from './controls.js'
+import { devices, flow, sharedFlow, focusPath, neighbours } from './flow.js'
 import { selected } from './focus.js'
 import { tap as viewTap, monitorLabel, solo } from './listening.js'
 import { live, refresh } from './live.js'
@@ -28,47 +41,6 @@ import { into } from './scroll.js'
 const padMark = (b, id) => {
   b.dataset.pad = id
   return b
-}
-
-function devices(b) {
-  if (!b) return [...editor.session.p.bus, editor.session.p.echo, editor.session.p.main]
-  return constituents(b)
-}
-
-function shortcut(m, b) {
-  const route = m.to ? get(m.to) : null
-  const name = m.name === 'Oscillator' ? 'Osc' : m.name === 'Pulse train' ? 'Pulse' : m.name
-  const key = short(
-    (b?.name || 'Output') + ' · ' + m.name,
-    name,
-    () => viewOpen(m.id),
-    'node-button'
-  )
-  key.dataset.jump = m.id
-  if (route) key.title += ' → ' + route.name
-  return key
-}
-
-function flow(b) {
-  const lane = div('quick-flow')
-  const inputs = b.sources.filter((m) => m.to)
-  for (const m of inputs) {
-    const to = get(m.to)
-    const direct = live(span('direct', '+'), (n) => {
-      const on = val(m, 'level') > 0 || incoming(editor.session.p, m.id, 'level').length
-      n.style.opacity = on ? 1 : 0
-      n.title = on ? 'Also mixed directly' : ''
-    })
-    lane.append(row('audio-edge', shortcut(m, b), edge(m, to), shortcut(to, b), direct))
-  }
-  const chain = div('quick-flow dry-flow')
-  for (const m of devices(b)) {
-    if (m.to) continue
-    if (chain.childNodes.length) chain.append(span('connector', b.sources.includes(m) ? '+' : '›'))
-    chain.append(shortcut(m, b))
-  }
-  lane.append(chain)
-  return lane
 }
 
 function partTarget(lane, b) {
@@ -138,18 +110,6 @@ function sidebar() {
     gap(),
     menu('Add parallel part', partMenu, '+ Part', 'key')
   )
-  const sums = div('quick-flow')
-  if (s.p.bus.length) {
-    const dry = row('audio-edge', span('audio-link', 'Dry'))
-    for (const m of s.p.bus) dry.append(shortcut(m))
-    sums.append(dry)
-  }
-  sums.append(
-    span('audio-link', 'Return'),
-    shortcut(s.p.echo),
-    span('connector', '›'),
-    shortcut(s.p.main)
-  )
   const bus = partTarget(
     panel(
       'map-return',
@@ -157,9 +117,9 @@ function sidebar() {
         'part-top',
         short('Edit shared output', 'Shared', () => openPart(null), 'flat part-name'),
         gap(),
-        menu('Add shared insert', () => addFx(null), '+ FX', 'key')
+        insertButton(null, { name: 'Add shared insert' })
       ),
-      sums
+      sharedFlow()
     ),
     null
   )
@@ -171,10 +131,10 @@ function sidebar() {
   }
 }
 
-function addButtons(b) {
+function addButtons(b, owner = b) {
   const actions = row('builders')
   if (b) actions.append(menu('Add source to ' + b.name, () => addSound(b), '+ Source', 'key'))
-  actions.append(menu('Insert into ' + (b?.name || 'shared output'), () => addFx(b), '+ FX', 'key'))
+  actions.append(insertButton(owner))
   return actions
 }
 
@@ -235,7 +195,12 @@ function desk() {
 
     const { cols, rows } = deskSpace(board.parentNode)
     const owner = part(view.focus)
-    const order = [...devices(owner), ...devices(), ...session.group.flatMap(devices)]
+    const order = [
+      ...neighbours(view.focus),
+      ...devices(owner),
+      ...devices(),
+      ...session.group.flatMap(devices)
+    ]
     const next = deskSlots(
       view,
       order.map((m) => m.id),
@@ -317,15 +282,8 @@ function context() {
   if (layout === 'Time') region.append(gap(), timeToolbar())
   else if (layout === 'Desk') {
     const b = part(v.focus)
-    region.append(
-      span('desk-owner', b?.name || 'Shared'),
-      row(
-        'desk-chain',
-        devices(b).map((m) => shortcut(m, b))
-      ),
-      gap(),
-      addButtons(b)
-    )
+    const { strip, owner } = focusPath(b, v.focus)
+    region.append(span('desk-owner', b?.name || 'Shared'), strip, gap(), addButtons(b, owner))
     if (v.kept.length)
       region.append(
         short('Release all kept editors', 'Unpin', () => {
@@ -336,17 +294,33 @@ function context() {
   }
 }
 
+// editors can be rebuilt while working on a path beyond the first page.
+function rememberPaths() {
+  const positions = $$('#editors [data-paths]')
+    .filter((n) => n.scrollTop)
+    .map((n) => [n.dataset.paths, n.scrollTop])
+  return () => {
+    for (const [id, offset] of positions) {
+      const list = $('#editors [data-paths="' + id + '"]')
+      if (list) list.scrollTop = offset
+    }
+  }
+}
+
 function swapEditor(id) {
   const { view: v, layout } = editor
   if (v.bankId || v.together || (layout !== 'Desk' && layout !== 'Rack')) return false
   const card = (key) => $('#editors .module[data-module="' + key + '"]')
   if (!card(id)) return false
+  const restore = rememberPaths()
 
   // a different oscillator can change the available FM and sync connections
   // on its neighbours. inserts only change their own controls.
   const m = get(id)
   const b = part(id)
-  const affected = b?.sources.includes(m) ? b.sources : [m]
+  const affected = b?.sources.includes(m)
+    ? b.sources
+    : [m, ...devices(b).filter((item) => item.kind === 'parallel')]
   for (const node of affected) {
     const big = layout === 'Desk' || v.detail.has(node.id)
     card(node.id)?.replaceWith(modulePanel(node, big))
@@ -355,7 +329,9 @@ function swapEditor(id) {
   if (b) {
     const lane = $('#map [data-part="' + b.id + '"] .quick-flow')
     lane?.replaceWith(flow(b))
-  } else $('#map [data-jump="' + id + '"]')?.replaceWith(shortcut(m))
+  } else $('#map .map-return .quick-flow')?.replaceWith(sharedFlow())
+  context()
+  restore()
 
   read()
   if (editor.session.monitor === id) monitorLabel()
@@ -369,7 +345,8 @@ function workspace() {
   const { session: s, view: v, layout } = editor
   const surface = $('#editors'),
     old = surface.scrollTop
-  const ok = new Set([...s.group.flatMap(constituents), ...devices()].map((x) => x.id))
+  const restore = rememberPaths()
+  const ok = new Set([...s.group.flatMap(devices), ...devices()].map((x) => x.id))
   if (!ok.has(v.focus)) v.focus = s.editorFor()
   v.part = part(v.focus)?.id || 'bus'
   v.kept = v.kept.filter((id) => ok.has(id))
@@ -390,6 +367,7 @@ function workspace() {
     surface.replaceChildren(board)
     board.fit()
     surface.scrollTop = v.scroll.Together ?? 0
+    restore()
     selected()
     refresh()
     return
@@ -404,6 +382,7 @@ function workspace() {
   if (layout === 'Ranges') surface.replaceChildren(rangeView(rackRow))
   if (layout === 'Time') surface.replaceChildren(timeline())
   surface.scrollTop = v.scroll[layout] ?? old
+  restore()
   selected()
   refresh()
 }

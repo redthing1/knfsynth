@@ -1,0 +1,218 @@
+import { effects, labels, limits } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
+import { cmd, short } from '../fabric/elements.js'
+import { openCommands } from '../fabric/menu.js'
+import { chain } from '../model/chain.js'
+import { insert, clean } from '../model/compose.js'
+import { chainNodes } from '../model/patch.js'
+import { changeOrder, rename, scoped } from './commands.js'
+import { editor, get, part, strokeLabel } from './context.js'
+import { listen } from './listening.js'
+import { say } from './messages.js'
+import { open } from './navigation.js'
+
+function edit(name, change) {
+  try {
+    const next = editor.session.edit(name, change)
+    if (next) open(next.id)
+  } catch (error) {
+    say(error.message)
+  }
+}
+
+function freeSlots(b) {
+  return (b ? limits.chain : limits.bus) - chainNodes(b?.fx || editor.session.p.bus).length
+}
+
+function limit(button, room) {
+  if (room <= 0) {
+    button.disabled = true
+    button.title = 'No free inserts'
+  }
+  return button
+}
+
+function insertButton(owner, { compact = false, name } = {}) {
+  const label = name || 'Insert into ' + (owner?.name || 'shared output')
+  const b = owner?.kind === 'lane' ? part(owner.id) : owner
+  const room = freeSlots(b)
+  const build = () => addFx(owner, b, room)
+  const button = compact
+    ? menu(label, build, '', 'key add-insert', 'plus')
+    : menu(label, build, '+ FX')
+  return limit(button, room)
+}
+
+function addFx(owner, parent, room) {
+  const s = editor.session
+  const models = room >= 3 ? [...effects, 'parallel'] : effects
+  const options = models.map((kind) =>
+    cmd(labels[kind], () =>
+      edit('Add ' + labels[kind], (p) => s.localize(insert(p, owner, kind), parent?.pad))
+    )
+  )
+  return parent ? scoped(options) : options
+}
+
+function newPath(stage) {
+  edit('Add parallel path', (p) => chain.addPath(p, stage))
+}
+
+function addPathButton(stage) {
+  const button = short('Add path to ' + stage.name, '+ Path', () => newPath(stage))
+  button.dataset.newLane = stage.id
+  return limit(button, freeSlots(part(stage.id)))
+}
+
+function move(p, node, target, at) {
+  chain.move(p, node, target, at, editor.session.local)
+  clean(p)
+  return node
+}
+
+function moveInsert(node, target, at) {
+  edit('Move ' + node.name, (p) => move(p, node, target, at))
+}
+
+function destinations(node, place) {
+  const list = []
+  for (const m of chainNodes(place.root)) {
+    if (m.kind !== 'parallel') continue
+    for (const lane of m.lanes) {
+      if (lane.fx === place.fx || chain.contains(node, lane.fx)) continue
+      list.push(cmd(m.name + ' · ' + lane.name, () => moveInsert(node, lane.fx)))
+    }
+  }
+  const outside = place.through.at(-1)
+  if (outside) {
+    const { stage, fx, index } = outside
+    list.unshift(
+      cmd('Before ' + stage.name, () => moveInsert(node, fx, index)),
+      cmd('After ' + stage.name, () => moveInsert(node, fx, index + 1))
+    )
+  }
+  return list
+}
+
+function flatten(stage, keep = stage.lanes) {
+  edit('Remove ' + stage.name + ' mixer', (p) => {
+    const location = chain.locate(p, stage)
+    const [first] = chain.flatten(p, stage, keep)
+    clean(p)
+    return first || location.through.at(-1)?.stage || location.part?.amp || p.main
+  })
+}
+
+function laneActions(lane) {
+  const { session: s } = editor
+  const stage = chain.locate(s.p, lane).stage
+  const list = [
+    cmd(s.monitor === lane.id ? 'Stop listening' : 'Listen · ' + lane.name, () => listen(lane.id)),
+    cmd('Rename', () => rename(lane)),
+    ...changeOrder(stage.lanes, lane),
+    cmd('Keep only ' + lane.name + ' in series', () => flatten(stage, [lane]))
+  ]
+  if (stage.lanes.length > 2)
+    list.push(
+      cmd('Remove ' + lane.name, () =>
+        edit('Remove ' + lane.name, (p) => {
+          stage.lanes.splice(stage.lanes.indexOf(lane), 1)
+          clean(p)
+          return stage
+        })
+      )
+    )
+  return list
+}
+
+function insertActions(node) {
+  const s = editor.session
+  const place = chain.locate(s.p, node)
+  const list = changeOrder(place.fx, node)
+  const moves = destinations(node, place)
+  if (moves.length)
+    list.push(cmd('Move to…', (anchor) => openCommands(anchor, 'Move ' + node.name, moves)))
+  const room = freeSlots(place.part)
+  if (room >= 3)
+    list.push(
+      cmd('Put in parallel', () =>
+        edit('Put ' + node.name + ' in parallel', (p) => chain.split(p, node))
+      )
+    )
+  if (node.kind === 'parallel') {
+    if (room) list.push(cmd('Add path', () => newPath(node)))
+    list.push(cmd('Put all paths in series', () => flatten(node)))
+  }
+
+  const output = !place.part && s.recentPart
+  if (freeSlots(output) >= chainNodes([node]).length) {
+    const source = s.local && !output ? ' · ' + strokeLabel(s) : ''
+    const label = output ? 'Move to ' + output.name : 'Move to shared output' + source
+    list.push(cmd(label, () => moveInsert(node, output ? output.fx : s.p.bus)))
+  }
+  return list
+}
+
+function insertDrop(node, target, pointer) {
+  const spot = target?.closest('[data-insert],[data-lane],[data-new-lane],[data-join],[data-part]')
+  if (!spot) return
+  if (spot.disabled) return
+  const keys = spot.dataset
+  const { session: s } = editor
+  const p = s.p
+  const source = part(node.id)
+  const fits = (target, extra = 0) => {
+    const size = target === source ? 0 : chainNodes([node]).length
+    return (!size && !extra) || freeSlots(target) >= size + extra
+  }
+  if (keys.newLane) {
+    const stage = get(keys.newLane)
+    if (
+      !stage ||
+      stage === node ||
+      !fits(part(stage.id), 1) ||
+      chain.contains(node, chain.locate(p, stage).fx)
+    )
+      return
+    return {
+      element: spot,
+      label:
+        node.name +
+        ' → new path' +
+        (source?.pad && s.local && !part(stage.id) ? ' · ' + strokeLabel(s) : ''),
+      commit: () =>
+        edit('Move to new path', (patch) => {
+          const lane = chain.addPath(patch, stage)
+          return move(patch, node, lane.fx)
+        })
+    }
+  }
+
+  let fx, index, side, label, targetPart
+  if (keys.insert || keys.join) {
+    const anchor = get(keys.join || keys.insert)
+    if (!anchor || node === anchor) return
+    const here = chain.locate(p, anchor)
+    const rect = spot.getBoundingClientRect()
+    const after = keys.join ? keys.side === 'after' : pointer.clientX >= rect.left + rect.width / 2
+    targetPart = here.part
+    fx = here.fx
+    index = here.index + Number(after)
+    side = after ? 'after' : 'before'
+    label = node.name + ' ' + side + ' ' + anchor.name
+  } else {
+    const owner = get(keys.lane || keys.part)
+    targetPart = owner && part(owner.id)
+    fx = owner?.fx || p.bus
+    index = fx.length
+    label = node.name + ' → ' + (owner?.name || 'Shared')
+  }
+
+  if (!fits(targetPart) || chain.contains(node, fx)) return
+  if (source?.pad && s.local && !targetPart) label += ' · ' + strokeLabel(s)
+  const from = fx.indexOf(node)
+  if (from >= 0 && (index === from || index === from + 1)) return
+  return { element: spot, label, side, commit: () => moveInsert(node, fx, index) }
+}
+
+export { insertDrop, insertButton, addPathButton, laneActions, insertActions }

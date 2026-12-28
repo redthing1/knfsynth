@@ -2,7 +2,6 @@ import {
   modulators,
   synths,
   labels,
-  effects,
   canDrive,
   audioLinks,
   fields,
@@ -15,19 +14,20 @@ import { branch as patchBranch } from '../model/branch.js'
 import {
   remove,
   addSource as patchAddSource,
-  insert,
-  clean,
   addMod as patchAddMod,
   publish
 } from '../model/compose.js'
-import { constituents, unique, partEnabled, copy } from '../model/patch.js'
+import { partEnabled, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { copyParts, forStroke } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
+import { scoped, changeOrder, rename } from './commands.js'
+import { chain } from '../model/chain.js'
+import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
-import { say, ask } from './messages.js'
+import { say } from './messages.js'
 import { openBank, follow, open, pin } from './navigation.js'
 
 function partMenu() {
@@ -52,13 +52,6 @@ function partMenu() {
   return [...choices, ...scoped(list)]
 }
 
-function scoped(items, local = true) {
-  const { session: s } = editor
-  if (!s.local) return items
-  const suffix = ' · ' + strokeLabel(s, local ? s.scope : 'both')
-  return items.map((item) => ({ ...item, name: item.name + suffix }))
-}
-
 function copyAction(b, name = 'Copy part') {
   const s = editor.session
   const scope = s.scopeFor(b) ? s.scope : 'both'
@@ -72,38 +65,6 @@ function copyAction(b, name = 'Copy part') {
 function removePart(b) {
   if (editor.session.group.length <= 1) return
   editor.session.edit('Remove ' + b.name, (p) => remove(p, b))
-}
-
-function rename(m) {
-  ask('Name', m.name, (name) =>
-    editor.session.edit('Rename', (p) => {
-      const b = part(m.id)
-      const siblings = m.kind === 'part' ? p.parts : b ? constituents(b) : p.mods
-      m.name = unique(
-        siblings.filter((x) => x !== m),
-        name
-      )
-    })
-  )
-}
-
-function move(a, m, by) {
-  const i = a.indexOf(m),
-    j = i + by
-  if (i < 0 || j < 0 || j >= a.length) return
-  editor.session.edit('Move ' + m.name, () => {
-    a.splice(i, 1)
-    a.splice(j, 0, m)
-  })
-  if (m.kind !== 'part') open(m.id)
-}
-
-function changeOrder(a, m) {
-  const i = a.indexOf(m),
-    items = []
-  if (i > 0) items.push(cmd('Move earlier', () => move(a, m, -1)))
-  if (i < a.length - 1) items.push(cmd('Move later', () => move(a, m, 1)))
-  return items
 }
 
 function partActions(b) {
@@ -138,18 +99,6 @@ function addSource(b, kind, target, mode = 0) {
     )
   )
   open(a.id, true)
-}
-
-function addInsert(b, kind) {
-  const m = editor.session.edit('Add ' + labels[kind], (p) =>
-    editor.session.localize(insert(p, b, kind), b?.pad)
-  )
-  open(m.id)
-}
-
-const addFx = (b) => {
-  const items = effects.map((k) => cmd(labels[k], () => addInsert(b, k)))
-  return b ? scoped(items) : items
 }
 
 function addSound(b) {
@@ -229,21 +178,7 @@ function moduleActions(m) {
       )
     list.push(...changeOrder(ms, m))
   }
-  if (effects.includes(m.kind)) {
-    list.push(...changeOrder(b?.fx || s.p.bus, m))
-    const target = b ? null : s.recentPart
-    list.push(
-      cmd(b ? 'Move to shared output' : 'Move to ' + target.name, () => {
-        s.edit('Move insert', (p) => {
-          const group = b?.fx || p.bus
-          group.splice(group.indexOf(m), 1)
-          ;(target?.fx || p.bus).push(m)
-          clean(p)
-        })
-        open(m.id)
-      })
-    )
-  }
+  if (chain.isInsert(m)) list.push(...insertActions(m))
   if (b) list.push(copyAction(b, 'Copy ' + b.name + ' part'))
   if (!['echo', 'amp'].includes(m.kind) && (!ms?.includes(m) || ms.length > 1))
     list.push(cmd('Remove ' + m.name, () => s.edit('Remove ' + m.name, (p) => remove(p, m))))
@@ -319,8 +254,6 @@ function modActions(m) {
 export {
   partMenu,
   partActions,
-  addInsert,
-  addFx,
   addSound,
   addSource,
   switchType,
@@ -328,7 +261,5 @@ export {
   addMod,
   modMenu,
   modActions,
-  rename,
-  scoped,
   branch
 }

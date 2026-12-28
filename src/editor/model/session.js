@@ -3,7 +3,17 @@ import { Parameter } from '../fabric/parameter.js'
 import { changes, same, samePhrase } from './changes.js'
 import { addMod, canFeed, replace, route, responseValues, pasteResponse } from './compose.js'
 import { validate } from './material.js'
-import { copy, address, spec, read, all, constituents, title as patchTitle } from './patch.js'
+import { chain } from './chain.js'
+import {
+  copy,
+  address,
+  spec,
+  read,
+  all,
+  chainNodes,
+  constituents,
+  title as patchTitle
+} from './patch.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
@@ -94,11 +104,15 @@ class Session {
     const b = this.byId.get(this.state.lastPart.get(this.pad))
     return b?.kind === 'part' && b.pad === this.pad ? b : this.group[0]
   }
+  panelId(id) {
+    const node = this.byId.get(id)
+    return node?.kind === 'lane' ? chain.locate(this.p, node).stage.id : id
+  }
   editorFor(b = this.recentPart) {
     const id = this.state.editors.get(b?.id || 'bus')
     if (b) return this.owners.get(id) === b ? id : b.sources[0].id
     const { bus, echo, main } = this.p
-    return id === main.id || bus.some((m) => m.id === id) ? id : echo.id
+    return id === main.id || chainNodes(bus).some((m) => m.id === id) ? id : echo.id
   }
   index() {
     this.byId = new Map(all(this.p).map((m) => [m.id, m]))

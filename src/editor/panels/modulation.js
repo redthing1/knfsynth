@@ -1,7 +1,7 @@
 import { menu } from '../fabric/controls.js'
 import { row, pressed, $, icon } from '../fabric/elements.js'
 import { modMenu } from '../workspace/actions.js'
-import { get, tint, editor } from '../workspace/context.js'
+import { get, editor } from '../workspace/context.js'
 import { source, segments } from '../workspace/controls.js'
 import { refresh } from '../workspace/live.js'
 import { dockPosition, follow, setDock } from '../workspace/navigation.js'
@@ -114,55 +114,4 @@ function lower() {
   refresh()
 }
 
-function dragSource(e) {
-  const n = e.target.closest('[data-source]')
-  if (e.button !== 0 || !n || e.altKey || e.ctrlKey || e.metaKey) return
-  const from = n.dataset.source,
-    id = e.pointerId,
-    x = e.clientX,
-    y = e.clientY,
-    tag = $('#drag')
-  let moving = false,
-    hit
-  function move(ev) {
-    if (ev.pointerId !== id) return
-    if (!moving && Math.hypot(ev.clientX - x, ev.clientY - y) < 5) return
-    if (!moving) {
-      moving = true
-      tag.textContent = get(from).name
-      tint(tag, get(from))
-      tag.hidden = false
-      $('#instrument').classList.add('assigning')
-      n.setPointerCapture(id)
-    }
-    tag.style.left = Math.min(innerWidth - tag.offsetWidth - 2, ev.clientX + 13) + 'px'
-    tag.style.top = Math.max(2, ev.clientY - 30) + 'px'
-    hit?.classList.remove('drop')
-    hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-target]')
-    hit?.classList.add('drop')
-  }
-  function end(ev) {
-    if (ev.pointerId && ev.pointerId !== id) return
-    window.removeEventListener('pointermove', move)
-    for (const k of ['pointerup', 'pointercancel', 'blur']) window.removeEventListener(k, end)
-    window.removeEventListener('keydown', escape)
-    if (!moving) return
-    tag.hidden = true
-    $('#instrument').classList.remove('assigning')
-    hit?.classList.remove('drop')
-    n.addEventListener('click', (event) => event.stopImmediatePropagation(), {
-      once: true,
-      capture: true,
-      signal: AbortSignal.timeout(150)
-    })
-    if (hit && ev.type === 'pointerup') editor.redraw.routes(hit, from)
-  }
-  function escape(ev) {
-    if (ev.key === 'Escape') end(ev)
-  }
-  window.addEventListener('pointermove', move)
-  for (const k of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(k, end)
-  window.addEventListener('keydown', escape)
-}
-
-export { lower, dragSource, peek }
+export { lower, peek }

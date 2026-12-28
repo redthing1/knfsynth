@@ -1,6 +1,7 @@
 // A small, extendable glyph set. The catalog uses the same symbols as clients.
 const paths = {
   star: 'M10 1.8 12.6 7l5.7.8-4.1 4 .9 5.8-5.1-2.7-5.1 2.7.9-5.8-4.1-4L7.4 7Z',
+  parallel: 'M1 10h4V5h10v10H5v-5h10m0 0h4',
   links: 'M8 12l4-4m-5 1L4 12a3 3 0 1 0 4 4l3-3m2-2 3-3a3 3 0 1 0-4-4L9 7',
   up: 'M5 14l5-8 5 8Z',
   down: 'M5 6l5 8 5-8Z',
@@ -56,7 +57,16 @@ const waves = {
   ramp: 'M1 10L19 2',
   bend: 'M1 2q1 8 18 8'
 }
-const outlines = new Set(['headphones', 'pin', 'spacer', 'settings', 'prev', 'next', 'flip'])
+const outlines = new Set([
+  'parallel',
+  'headphones',
+  'pin',
+  'spacer',
+  'settings',
+  'prev',
+  'next',
+  'flip'
+])
 const strokes = new Set(['power', 'clock', 'key', 'reset', 'check', 'links'])
 const ns = 'http://www.w3.org/2000/svg'
 function symbol(name) {

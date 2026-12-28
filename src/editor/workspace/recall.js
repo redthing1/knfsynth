@@ -1,6 +1,6 @@
 import { modulators, defs, limits as patchLimits } from '../../knf/patch/catalog.js'
 import { bank } from '../model/bank.js'
-import { constituents } from '../model/patch.js'
+import { chainNodes, constituents } from '../model/patch.js'
 
 // Comparison files keep references to controls, never a second set of
 // their values. Rebuild the layout for the receiving window. Leave pixel
@@ -70,7 +70,9 @@ function apply(s, v, r) {
   if (s.kit && p.pads.some((d) => d.id === r.pad))
     s.select(r.pad, ['A', 'B'].includes(r.stroke) ? r.stroke : '')
   const editors = new Set(
-    [...s.group.flatMap(constituents), ...p.bus, p.echo, p.main].map((n) => n.id)
+    [...s.group.flatMap(constituents), ...chainNodes(p.bus), p.echo, p.main]
+      .filter((m) => m.kind !== 'lane')
+      .map((n) => n.id)
   )
   const focus = (x) => (editors.has(x) ? x : s.group[0].sources[0].id)
   const part = (id) => s.owners.get(id)?.id || 'bus'

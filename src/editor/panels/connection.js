@@ -6,7 +6,7 @@ import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { copyResponse as patchCopyResponse, uid, remove } from '../model/compose.js'
 import { copy, unique, paths, bipolar } from '../model/patch.js'
-import { scoped } from '../workspace/actions.js'
+import { scoped } from '../workspace/commands.js'
 import {
   get,
   part,

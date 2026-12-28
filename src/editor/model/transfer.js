@@ -1,39 +1,16 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { choke } from './choke.js'
 import { addPad, uid } from './compose.js'
-import { copy, unique, constituents, chainNodes } from './patch.js'
+import { copy, unique, constituents, flattenStroke } from './patch.js'
 
 const contents = (parts) => parts.flatMap((b) => [b, ...constituents(b)])
-const variants = (parts, bus = []) =>
-  [...contents(parts), ...chainNodes(bus)].flatMap((m) => Object.values(m.variants || {}))
-
-function applyStroke(nodes, fields) {
-  if (!fields) return
-  const byId = new Map(nodes.map((m) => [m.id, m]))
-  for (const [address, value] of Object.entries(fields)) {
-    const [id, key] = address.split('.')
-    const node = byId.get(id)
-    if (node) node[key] = typeof value === 'object' ? copy(value) : value
-  }
-}
-
-// use the same stroke when switching to a parked engine later.
-function flattenStroke({ parts, links, bus }, scope, fields) {
-  applyStroke([...contents(parts), ...links], fields)
-  const parked = []
-  for (const v of variants(parts, bus)) {
-    applyStroke([v, ...v.parked], v.locals[scope])
-    v.locals = {}
-    parked.push(...v.parked)
-  }
-  return parked
-}
+const variants = (parts) => contents(parts).flatMap((m) => Object.values(m.variants || {}))
 
 function forStroke({ parts, links, mods, strokes }, scope) {
   if (!['shared', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
   const data = copy({ parts, links, mods, strokes: {} })
   const id = scope === 'shared' ? '' : parts[0].pad + scope
-  flattenStroke(data, id, strokes[scope])
+  flattenStroke([...contents(data.parts), ...data.links], id, strokes[scope])
   return data
 }
 
@@ -155,4 +132,4 @@ function pastePad(p, data, share = false) {
   return pad
 }
 
-export { flattenStroke, forStroke, copyParts, paste, copyPad, pastePad, nextKey }
+export { forStroke, copyParts, paste, copyPad, pastePad, nextKey }

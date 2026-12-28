@@ -1,6 +1,6 @@
 import { effects, labels } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
-import { chainNodes, partOf, uid, unique } from './patch.js'
+import { chainNodes, flattenStroke, partOf, uid, unique } from './patch.js'
 
 // the tree is the only routing document. reconstruct the breadcrumb and
 // neighbouring stages at the moment an operation needs them.
@@ -26,7 +26,7 @@ function locate(p, node) {
 
 function addPath(p, stage, name = '', level = 0) {
   const order = stage.lanes.length + 1
-  const label = unique(stage.lanes, name || 'Path ' + order)
+  const label = unique(chainNodes(locate(p, stage).root), name || 'Path ' + order)
   const lane = create('lane', uid(p), label, { level })
   stage.lanes.push(lane)
   return lane
@@ -53,9 +53,16 @@ function split(p, node) {
 
 // 'at' addresses a gap in the original list. moving a whole split carries
 // the identities, processors, parked models and assignments of its paths.
-function move(p, node, target, at = target.length) {
-  const { fx, index } = locate(p, node)
+function move(p, node, target, at = target.length, scope = '') {
+  const { fx, index, part } = locate(p, node)
   if (node.kind === 'lane' || contains(node, target)) throw Error('Cannot move a path into itself')
+  if (part?.pad && (target === p.bus || p.bus.some((m) => contains(m, target)))) {
+    const nodes = chainNodes([node])
+    const owned = new Set(nodes.map((m) => m.id))
+    const links = p.links.filter((m) => owned.has(m.to))
+    flattenStroke([...nodes, ...links], scope, p.local[scope])
+  }
+
   if (fx === target && index < at) at--
   fx.splice(index, 1)
   target.splice(at, 0, node)

@@ -170,3 +170,33 @@ test('the whole routing tree shares one budget', () => {
   chain.addPath(patch, group)
   assert.throws(() => validate(patch))
 })
+
+test('moving a processor to the bus takes the chosen stroke, including parked controls', () => {
+  const { patch, part, pad } = strike(true)
+  const src = insert(patch, part, 'parallel')
+  const lane = src.lanes[0]
+  const filter = insert(patch, lane, 'filter')
+  const shared = insert(patch, null, 'parallel')
+  const macro = addMod(patch, 'macro', 'Wind')
+  const sweep = route(patch, macro, filter, 'cut', 22)
+  const gain = route(patch, macro, lane, 'level', -20)
+  const scope = pad.id + 'B'
+  patch.local[scope] = {
+    [lane.id + '.level']: 37,
+    [filter.id + '.cut']: 5900,
+    [sweep.id + '.amount']: 11,
+    [gain.id + '.amount']: -12,
+    [part.amp.id + '.level']: -8
+  }
+  replace(patch, filter, 'body')
+  chain.move(patch, src, shared.lanes[1].fx, 0, scope)
+  clean(patch)
+  validate(patch)
+  assert.equal(lane.level, 37)
+  assert.equal(gain.amount, -12)
+  assert.deepEqual(patch.local[scope], { [part.amp.id + '.level']: -8 })
+  replace(patch, filter, 'filter')
+  validate(patch)
+  assert.equal(filter.cut, 5900)
+  assert.equal(patch.links.find((l) => l.id === sweep.id).amount, 11)
+})
