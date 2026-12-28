@@ -301,6 +301,77 @@ const double* levels() KNF_EXPORT(levels) {
   return harmonics.levels.data();
 }
 
+double* contact_input() KNF_EXPORT(contact_input) {
+  static std::array<double, limits::contacts * std::size(catalog::contact_attributes)> values;
+  return values.data();
+}
+
+static contact_point contact_at(unsigned i) {
+  contact_point point;
+  const auto* value = contact_input() + i * std::size(catalog::contact_attributes);
+  for (const auto& field : catalog::contact_attributes) {
+    point.*field.member = *value++;
+  }
+  return point;
+}
+
+const double* contact_curve(double key, double duration, double rate) KNF_EXPORT(
+    contact_curve
+) {
+  const auto point = contact_at(0);
+  const dsp::contact_controls settings(
+      read(module_kind::contact), signal::hz(key), duration * .01
+  );
+  const dsp::contact_shape shape(point, settings, rate);
+  constexpr auto steps = 32u;
+  static std::array<double, 7 + 3 * (steps + 1)> view;
+  view[0] = steps;
+  view[1] = point.at * settings.time;
+  view[2] = shape.rise;
+  view[3] = shape.decay;
+  view[4] = shape.sweep;
+  view[5] = shape.width;
+  view[6] = shape.level;
+  // sample each side of the peak separately so even a 0.1 ms tap keeps its shape.
+  for (unsigned i = 0; i <= steps; ++i) {
+    const double t = double(i) / steps;
+    view[7 + 3 * i] = shape.gain(shape.rise * t);
+    view[8 + 3 * i] = shape.gain(shape.rise + shape.decay * t);
+    view[9 + 3 * i] = shape.frequency(shape.rise + shape.sweep * t);
+  }
+  return view.data();
+}
+
+// the ruler and this waveform both use the drawing's own clock, before
+// performance controls. render the sum so opposite polarities cancel.
+const float* contact_wave(
+    unsigned count, unsigned outlet, unsigned samples, double rate
+) KNF_EXPORT(contact_wave) {
+  if (!count || count > limits::contacts || outlet > count ||
+      !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate) || samples > 2 * rate) {
+    return nullptr;
+  }
+  contact_pattern pattern;
+  pattern.points.reserve(count);
+  for (unsigned i = 0; i < count; ++i) {
+    pattern.points.push_back(contact_at(i));
+  }
+
+  const auto m = read(module_kind::contact);
+  dsp::contact_source source;
+  dsp::source_output out;
+  static std::vector<float> audio;
+  audio.resize(samples);
+  for (unsigned i = 0; i < samples; i += dsp::quantum) {
+    const auto n = std::min(dsp::quantum, samples - i);
+    const dsp::render_slice span{rate, signal::hz(60), i * 1000. / rate, n};
+    source.render(m, pattern, span, out, outlet);
+    const auto& channel = outlet ? out.detail : out.audio;
+    std::copy_n(channel.begin(), n, audio.data() + i);
+  }
+  return audio.data();
+}
+
 double* offsets() KNF_EXPORT(partial_offsets) {
   static std::array<double, limits::partials> pitch;
   return pitch.data();

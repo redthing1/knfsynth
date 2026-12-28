@@ -464,6 +464,7 @@ test('A stroke owns only the drawing it touches. Drawings can be parked, pasted 
       if (kind === 'wave') points[0][0] = v
       else if (kind === 'table') points.rows[0].frames[0].samples[0] = v
       else if (kind === 'field') points[1].bands[2] = v
+      else if (kind === 'contact') points[0].level = 100 * v
       else if (kind === 'bank') points.points[0].levels[2] = v
       else if (kind === 'take')
         points.id = v > 1 ? '' : v < 0.2 ? 'shell' : v < 0.3 ? 'edge' : 'deep'

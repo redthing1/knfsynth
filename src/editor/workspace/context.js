@@ -91,6 +91,13 @@ export function rememberMode(m, view) {
   editor.view.frames[m.id + '.mode'] = view
 }
 
+export function contactSelection(m) {
+  const id = editor.session.frameKey(m, 'contact')
+  const selected = (editor.view.frames[id] ||= { i: 0 })
+  selected.i = Math.min(selected.i, val(m, 'contacts').length - 1)
+  return selected
+}
+
 export function cycleSelection(m) {
   const index = editor.view.frames[editor.session.frameKey(m, 'cycle')]
   return frameAt(val(m, 'cycles'), index, val(m, 'seek') * 0.01, val(m, 'row') * 0.01)

@@ -74,6 +74,9 @@ void source_voices::prepare(module_kind kind) {
   case module_kind::noise:
     engines.prepare<noise_source>(limits::voices);
     break;
+  case module_kind::contact:
+    engines.prepare<contact_source>(limits::voices);
+    break;
   case module_kind::field:
     engines.prepare<field_source>(limits::voices);
     break;
@@ -165,6 +168,9 @@ void source_voices::render(
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },
       [&](field_source& field) {
         cursor = field.render(m, drawing_as<noise_field>(shape), slice, out.audio);
+      },
+      [&](contact_source& hand) {
+        cursor = hand.render(m, drawing_as<contact_pattern>(shape), slice, out, outlet);
       },
       [&](partial_source& bank) {
         out.monitor_detail = outlet != 0;

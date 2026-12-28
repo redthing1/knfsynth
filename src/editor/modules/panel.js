@@ -43,6 +43,7 @@ import {
   pin,
   setView
 } from '../workspace/navigation.js'
+import { contactBody } from './contact/overview.js'
 import { bankLink } from './partials/overview.js'
 import { tableLink } from './table/frames.js'
 import { envelope } from './envelope.js'
@@ -258,6 +259,10 @@ function dials(m, big) {
       return ['start', 'end', 'fade', 'level']
     case 'noise':
       return ['tone', 'grain', 'level']
+    case 'contact':
+      return big
+        ? ['pitch', 'track', 'stretch', 'touch', 'level']
+        : ['pitch', 'stretch', 'touch', 'level']
     case 'field':
       return [...scanDials(m, big), 'tilt', 'shift', ...(big ? ['focus', 'key'] : []), 'level']
     case 'pulse':
@@ -289,6 +294,7 @@ function dials(m, big) {
 function moduleBody(m, big) {
   if (m.kind === 'amp') return envelope.controls(m, big)
   if (filterEngines.includes(m.kind)) return filterBody(m, big)
+  if (m.kind === 'contact') return contactBody(m, big)
   const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
     columns = lines(m, big)
   if (m.kind === 'bank') graphBlock.append(bankLink(m))

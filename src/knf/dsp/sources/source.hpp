@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
+#include "knf/dsp/sources/contact.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 
 namespace knf::dsp {
@@ -153,6 +154,7 @@ class source_voices {
       harmonic_voice,
       noise_source,
       field_source,
+      contact_source,
       sample_source,
       partial_source>
       engines;

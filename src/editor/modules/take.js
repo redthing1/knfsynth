@@ -1,7 +1,7 @@
 import { menu } from '../fabric/controls.js'
 import { row, span, cmd, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
-import { canvas } from '../fabric/plot.js'
+import { canvas, wavePath } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
@@ -29,22 +29,7 @@ function read(m, file) {
 const outlines = new WeakMap()
 function outline(frame) {
   if (outlines.has(frame)) return outlines.get(frame)
-  const a = frame.samples,
-    n = Math.min(720, a.length)
-  let hi = '',
-    lo = ''
-  for (let i = 0; i < n; i++) {
-    let min = 0,
-      max = 0
-    for (let j = Math.floor((i * a.length) / n); j < Math.floor(((i + 1) * a.length) / n); j++) {
-      min = Math.min(min, a[j])
-      max = Math.max(max, a[j])
-    }
-    const x = ((i * 360) / (n - 1)).toFixed(2)
-    hi += 'L' + x + ' ' + (50 - max * 49).toFixed(2)
-    lo = 'L' + x + ' ' + (50 - min * 49).toFixed(2) + lo
-  }
-  const path = 'M0 50' + hi + lo + 'Z'
+  const path = wavePath(frame.samples)
   outlines.set(frame, path)
   return path
 }

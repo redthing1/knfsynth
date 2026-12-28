@@ -60,6 +60,10 @@ struct contour_shape {
   unsigned loop{};
 };
 
+struct contact_pattern {
+  std::vector<contact_point> points;
+};
+
 struct noise_field {
   static constexpr const auto& edges = catalog::band_edges;
 
@@ -111,6 +115,7 @@ using drawing_data = std::variant<
     drawing_ptr<mode_shape>,
     recording_ptr,
     drawing_ptr<noise_field>,
+    drawing_ptr<contact_pattern>,
     drawing_ptr<partial_bank>,
     drawing_ptr<wavetable>>;
 

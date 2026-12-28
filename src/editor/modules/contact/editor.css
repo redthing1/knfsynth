@@ -1,0 +1,266 @@
+.knf .contact-link {
+  width: 100%;
+  gap: 6px;
+  --knf-button: 18px;
+}
+.knf .contact-link .pair {
+  --knf-number-width: 42px;
+  gap: 3px;
+}
+.contact-summary.plot {
+  cursor: zoom-in;
+}
+.contact-summary .noise {
+  --ink: var(--knf-green);
+}
+.contact-summary .chosen {
+  --ink: var(--knf-gold);
+}
+.plot .contact-width {
+  fill: var(--ink);
+  fill-opacity: 0.18;
+  stroke: none;
+}
+.plot .contact-line {
+  stroke: var(--ink);
+  stroke-width: 1.15;
+}
+.contact-editor {
+  height: 100%;
+  max-height: 790px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(254px, 28%);
+  grid-template-rows: minmax(240px, 1fr) 76px;
+  gap: var(--knf-gap);
+  min-height: 320px;
+}
+.knf .contact-taps,
+.knf .contact-point {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  padding: 5px;
+  --knf-button: 20px;
+  --knf-number-width: 66px;
+}
+.contact-track {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.knf .contact-actions {
+  gap: 4px;
+  min-height: 25px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--knf-edge);
+  flex: none;
+}
+.knf .contact-zoom {
+  gap: 1px;
+}
+.knf .contact-zoom .kf-btn {
+  padding-inline: 2px;
+}
+.contact-lanes {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: auto;
+  scroll-padding-top: 20px;
+  --name-width: 102px;
+  isolation: isolate;
+}
+.knf .contact-ruler {
+  font-size: 10.5px;
+  color: var(--knf-muted);
+  background: var(--knf-panel);
+  position: sticky;
+  top: 0;
+  height: 20px;
+  flex: none;
+  gap: 0;
+  z-index: 1;
+}
+.knf .contact-unit {
+  width: var(--name-width);
+  text-align: right;
+  padding-right: 9px;
+}
+.contact-scale {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  font-variant-numeric: tabular-nums;
+  position: relative;
+}
+.knf .contact-lane {
+  flex: 1;
+  max-height: 124px;
+  min-height: 46px;
+  align-items: stretch;
+  gap: 0;
+  padding: 2px 0;
+  border-top: 1px solid var(--knf-edge);
+  --ink: var(--knf-label);
+}
+.knf .contact-lane.band {
+  --ink: var(--knf-green);
+}
+.knf .contact-lane.active {
+  background: var(--knf-hover);
+  --ink: var(--knf-gold);
+}
+.knf .contact-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-inline: 6px;
+  gap: 3px;
+  height: auto;
+  width: var(--name-width);
+  color: var(--ink);
+}
+.contact-id {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.contact-detail {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--knf-muted);
+}
+.plot.contact-envelope {
+  min-width: 0;
+  overflow: hidden;
+  cursor: move;
+  --grid-y: 50%;
+}
+.plot.contact-envelope .shade {
+  opacity: 0.19;
+}
+.plot.contact-envelope[data-grip='tail'],
+.plot.contact-envelope[data-grip='rise'] {
+  cursor: ew-resize;
+}
+.plot.contact-envelope .tap-tail {
+  width: 5px;
+  height: 10px;
+  border-radius: 1px;
+  transform: translate(-50%, -85%);
+}
+.plot.contact-envelope .contact-bottom {
+  stroke: var(--ink);
+  opacity: 0.48;
+}
+.knf .contact-point {
+  padding-inline: 9px;
+  gap: 7px;
+}
+.knf .contact-title {
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  min-width: 0;
+  padding-inline: 1px;
+  font-size: 12px;
+}
+.contact-pitch {
+  cursor: ns-resize;
+  --ink: var(--knf-gold);
+}
+.contact-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 11px;
+  border-bottom: 1px solid var(--knf-edge);
+  padding-bottom: 7px;
+}
+.knf .contact-finish {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  height: 20px;
+  flex: none;
+}
+.knf .contact-base {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1/-1;
+  padding-inline: 8px;
+  --knf-number-width: 48px;
+}
+.knf .contact-base .pair {
+  gap: 3px;
+}
+.knf .contact-base .rotaries > .setting {
+  flex: none;
+  width: var(--knf-width);
+}
+.contact-guide {
+  position: absolute;
+  top: 0;
+  color: var(--knf-ink);
+  background: var(--knf-pressed);
+  z-index: 2;
+  white-space: nowrap;
+  padding-inline: 4px;
+  pointer-events: none;
+}
+.plot .contact-cursor {
+  opacity: 0.66;
+  stroke: var(--knf-gold);
+  stroke-width: 1;
+}
+.contact-guide.end {
+  transform: translateX(-100%);
+}
+
+.plot.contact-wave {
+  height: 54px;
+  cursor: ew-resize;
+  --ink: var(--knf-label);
+}
+.contact-wave.focus .take-wave {
+  --ink: var(--knf-gold);
+}
+@container editors (width < 665px) {
+  .contact-editor {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(244px, 1fr) 268px 126px;
+    min-height: 646px;
+  }
+  .knf .contact-base {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .plot.contact-wave {
+    flex: 0 0 100%;
+    height: 46px;
+  }
+  .knf .contact-actions {
+    flex-wrap: wrap;
+  }
+  .contact-lanes {
+    --name-width: 76px;
+  }
+}
+@container editors (width < 740px) {
+  .contact-scale span:nth-child(even) {
+    visibility: hidden;
+  }
+}
+@container editors (width < 405px) {
+  .knf .contact-base {
+    gap: 3px;
+    --knf-number-width: 39px;
+    --knf-width: 46px;
+  }
+  .knf .contact-actions {
+    gap: 2px;
+  }
+}

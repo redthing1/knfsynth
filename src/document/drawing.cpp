@@ -127,6 +127,20 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
     }
     return make_drawing(shape);
   }
+  case module_kind::contact: {
+    contact_pattern pattern;
+    constexpr auto reason = "Invalid contact";
+    r.list(data, limits::contacts, reason, [&](value item) {
+      auto& point = pattern.points.emplace_back();
+      if (const auto name = get(item, "name")) {
+        r.check(named(name), reason);
+      }
+      for (const auto& field : catalog::contact_attributes) {
+        point.*field.member = r.number(get(item, field.key), reason);
+      }
+    });
+    return make_drawing(std::move(pattern));
+  }
   case module_kind::field: {
     noise_field field;
     constexpr auto reason = "Invalid noise field";

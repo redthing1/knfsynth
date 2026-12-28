@@ -1,0 +1,105 @@
+#include "check.hpp"
+#include "knf/dsp/sources/source.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+using namespace knf;
+using namespace knf::dsp;
+
+namespace {
+
+const contact_pattern stroke_shape{
+    {{0, 217, 60, .48, 14, 0, 11, 4, 1},
+     {.271, 1320, -22, .14, 36, 650, -1, 7, 2},
+     {.384, 4100, 18, .115, 17, 2230, 4, 5.2, 3},
+     {2.26, 990, 9.1, 3.2, 57, 740, 5, 14.1, 4}}
+};
+
+void check_timing() {
+  auto m = defaults(module_kind::contact);
+  const contact_controls settings(m, 220, 1);
+  auto point = stroke_shape.points.front();
+  contact_shape original(point, settings, 48000);
+  point.decay *= 5;
+  contact_shape longer(point, settings, 48000);
+
+  // extending a tail must leave the bend and its accumulated phase alone.
+  for (unsigned i = 0; i < 500; ++i) {
+    const double ms = .02 * i;
+    CHECK(original.frequency(ms) == longer.frequency(ms));
+    CHECK(original.cycles(ms) == longer.cycles(ms));
+    const double change = original.cycles(ms + 1e-6) - original.cycles(ms - 1e-6);
+    CHECK(std::abs(change * 5e8 - original.frequency(ms)) < .001);
+  }
+}
+
+void check_stroke(double rate) {
+  contact_source full, divided;
+  std::array<contact_source, 4> tapped;
+  auto m = defaults(module_kind::contact);
+  source_output complete, fragment;
+  double peak = 0;
+
+  for (unsigned block = 0; block < rate * .12; block += quantum) {
+    m[param::touch] = 85 * std::cos(block * .006);
+    m[param::pitch] = std::round(12 * std::sin(block * .001));
+    m[param::stretch] = block < quantum * 5 ? .74 : 1.043;
+    const render_slice slice{rate, 261, block * 1000. / rate, quantum};
+    full.render(m, stroke_shape, slice, complete, 0);
+
+    sample_block sum{};
+    for (unsigned i = 0; i < tapped.size(); ++i) {
+      tapped[i].render(m, stroke_shape, slice, fragment, i + 1);
+      CHECK(fragment.audio == complete.audio);
+      for (unsigned j = 0; j < quantum; ++j) {
+        sum[j] += fragment.detail[j];
+      }
+    }
+    CHECK(sum == complete.audio);
+
+    // an event elsewhere may end any host block. the noise and pressure
+    // trajectories are still functions of the same physical clock.
+    for (unsigned j = 0; j < quantum; j += 13) {
+      const unsigned n = std::min(quantum - j, 13u);
+      const render_slice piece{
+          rate, slice.hz, (block + j) * 1000. / rate, n, j, quantum - j - n
+      };
+      divided.render(m, stroke_shape, piece, fragment, 0);
+      for (unsigned k = 0; k < n; ++k) {
+        const double value = complete.audio[k + j];
+        CHECK(std::abs(fragment.audio[k] - value) < 1e-6);
+        peak = std::max(peak, std::abs(value));
+      }
+    }
+  }
+  CHECK(peak > .1);
+  CHECK(std::ranges::all_of(complete.audio, [](float value) { return value == 0; }));
+}
+
+void check_overlapping_edits() {
+  contact_source changing, original;
+  auto m = defaults(module_kind::contact);
+  source_output a, b;
+  const contact_pattern silent{{{.level = 0}}};
+  for (unsigned block = 0; block < 1600; block += quantum) {
+    const render_slice slice{48000, 220, block / 48., quantum};
+    original.render(m, stroke_shape, slice, a, 0);
+    changing.render(m, block ? silent : stroke_shape, slice, b, 0);
+    CHECK(a.audio == b.audio);
+  }
+
+  // the next strike, including a reused voice slot, takes the new drawing.
+  changing.render(m, silent, {48000, 220, 0, quantum}, b, 0);
+  CHECK(std::ranges::all_of(b.audio, [](float value) { return value == 0; }));
+}
+
+} // namespace
+
+void check_contact() {
+  check_timing();
+  for (double rate : {8000., 22050., 44100., 48000., 96000., 192000., 384000.}) {
+    check_stroke(rate);
+  }
+  check_overlapping_edits();
+}

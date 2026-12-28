@@ -1,0 +1,63 @@
+#pragma once
+
+#include "knf/dsp/sources/slice.hpp"
+#include "knf/patch/material.hpp"
+
+namespace knf::dsp {
+
+struct source_output;
+
+struct contact_controls {
+  double time, pitch, touch;
+
+  contact_controls(const control_values&, double reference_hz, double duration) noexcept;
+};
+
+// the editor and the sounding point use the same clocks and pitch trajectory.
+struct contact_shape {
+  double rise, decay, level, pitch, bend, sweep, width, touch;
+  double edge, margin;
+
+  contact_shape(const contact_point&, const contact_controls&, double rate) noexcept;
+  double envelope(double elapsed_ms) const noexcept;
+  double frequency(double elapsed_ms) const noexcept;
+  double gain(double elapsed_ms) const noexcept;
+  double cycles(double elapsed_ms) const noexcept;
+};
+
+class contact_source {
+  struct tap {
+    contact_point point;
+    double phase{}, grain{}, level{}, touch{};
+    bool active{};
+  };
+
+  std::array<tap, limits::contacts> taps{};
+  unsigned size{}, seed{};
+  double expected{-1}, offset{}, interval{}, end{};
+  std::uint64_t frames{};
+
+  double position() const noexcept {
+    return offset + double(frames) * interval;
+  }
+
+  void strike(const contact_pattern&, unsigned noise_seed, double at) noexcept;
+  void render_tap(
+      tap&, const contact_controls&, const render_slice&, source_output&, bool listen
+  ) noexcept;
+
+public:
+  void reset(phase_mode, unsigned) noexcept {
+    expected = -1;
+  }
+
+  double render(
+      const control_values&,
+      const contact_pattern&,
+      const render_slice&,
+      source_output&,
+      unsigned outlet
+  ) noexcept;
+};
+
+} // namespace knf::dsp

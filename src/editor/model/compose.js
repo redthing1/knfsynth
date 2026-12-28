@@ -36,12 +36,11 @@ function addMod(p, kind = 'env', name, options = {}) {
 
 function addPart(p, kind = 'osc', name = '', pad = '', src = {}, amp = {}) {
   const b = create('part', uid(p), unique(p.parts, name || 'Part'), { pad })
-  b.amp = create(
-    'amp',
-    uid(p),
-    'Amp',
-    p.device === 'Drum' ? { d: 150, s: 0, length: 450, r: 45, ...amp } : amp
-  )
+  b.amp = create('amp', uid(p), 'Amp', {
+    ...(kind === 'contact' ? { a: 0.1 } : {}),
+    ...(p.device === 'Drum' ? { d: 150, s: 0, length: 450, r: 45 } : {}),
+    ...amp
+  })
   p.parts.push(b)
   addSource(p, b, kind, src)
   return b

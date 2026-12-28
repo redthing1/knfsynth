@@ -36,6 +36,7 @@ const {
   resonanceOnset,
   kinds,
   fields: ports,
+  contactPoint,
   bandEdges
 } = require('../src/knf/patch/catalog.js')
 const fields = [...new Set(Object.values(ports).flat())]
@@ -112,6 +113,12 @@ ${audioLinks
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 
+struct contact_point {
+${Object.entries(contactPoint)
+  .map(([name, d]) => `  double ${snake(name)}{${d.initial}};`)
+  .join('\n')}
+};
+
 struct port_info {
   std::string_view key;
   param field;
@@ -127,6 +134,19 @@ inline constexpr std::string_view table_modes[] = {${Object.keys(tableModes)
 inline constexpr std::string_view kind_names[] = {${kinds.map((k) => JSON.stringify(k)).join(', ')}};
 inline constexpr std::string_view drawing_keys[] = {${kinds.map((k) => JSON.stringify(shapes[k]?.key || '')).join(', ')}};
 inline constexpr std::string_view colors[] = {${colors.map((c) => JSON.stringify(c)).join(', ')}};
+struct contact_attribute {
+  std::string_view key;
+  double contact_point::*member;
+  double minimum, maximum;
+  bool discrete;
+};
+inline constexpr contact_attribute contact_attributes[] = {
+${Object.entries(contactPoint)
+  .map(
+    ([name, d]) => `  {"${name}", &contact_point::${snake(name)}, ${d.min}, ${d.max}, ${!!d.step}}`
+  )
+  .join(',\n')}
+};
 inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};

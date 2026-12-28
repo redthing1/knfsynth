@@ -21,20 +21,22 @@ function canvas(title, cls = '') {
   plot.trace = (cls = 'main-line') => {
     const path = svg('path', { class: cls })
     g.append(path)
-    return (d) => {
+    const draw = (d) => {
       if (path.getAttribute('d') !== d) path.setAttribute('d', d)
     }
+    return Object.assign(draw, { element: path })
   }
   plot.handle = (label, style = 'node') => {
     const point = span(style)
     plot.append(point)
     point.setAttribute('aria-hidden', 'true')
     if (label) point.dataset.name = label
-    return (x, y) => {
+    const move = (x, y) => {
       point.style.left = x * 100 + '%'
       point.style.top = y * 100 + '%'
       point.hidden = x < 0 || x > 1 || y < 0 || y > 1
     }
+    return Object.assign(move, { element: point })
   }
   plot.text = (txt) => {
     let t = plot.querySelector('.legend')
@@ -54,6 +56,24 @@ function curve(n, fn, x0 = 0, x1 = 1) {
     d += (i ? 'L' : 'M') + (360 * x).toFixed(2) + ' ' + (100 * fn(x, i / n)).toFixed(2)
   }
   return d
+}
+
+export function wavePath(a) {
+  const n = Math.min(720, a.length)
+  let hi = '',
+    lo = ''
+  for (let i = 0; i < n; i++) {
+    let min = 0,
+      max = 0
+    for (let j = Math.floor((i * a.length) / n); j < Math.floor(((i + 1) * a.length) / n); j++) {
+      min = Math.min(min, a[j])
+      max = Math.max(max, a[j])
+    }
+    const x = ((i * 360) / (n - 1)).toFixed(2)
+    hi += 'L' + x + ' ' + (50 - max * 49).toFixed(2)
+    lo = 'L' + x + ' ' + (50 - min * 49).toFixed(2) + lo
+  }
+  return 'M0 50' + hi + lo + 'Z'
 }
 
 const fill = (d) => d + ' L360 102 L0 102Z'

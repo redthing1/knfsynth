@@ -14,6 +14,7 @@ import {
   short
 } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { contactEditor } from '../modules/contact/editor.js'
 import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
@@ -34,14 +35,14 @@ import { get, part, val, editor } from './context.js'
 import { level, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
-import { listen, tap as viewTap, monitorLabel, solo } from './listening.js'
+import { listen, tap as viewTap, monitorLabel, solo, followSelection } from './listening.js'
 import { live, paintControls, refresh } from './live.js'
 import { closeDrawing, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
 import { read } from './readout.js'
 import { resizeRail } from './resize.js'
 import { into } from './scroll.js'
 
-const drawingEditors = { bank: bankEditor, table: tableEditor }
+const drawingEditors = { bank: bankEditor, table: tableEditor, contact: contactEditor }
 
 const padMark = (b, id) => {
   b.dataset.pad = id
@@ -387,7 +388,11 @@ function workspace() {
   v.kept = v.kept.filter((id) => ok.has(id))
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null
-  if (s.band === 'frame' && s.monitor !== v.drawingId) listen('')
+  // a different stroke or undo can change both the selection and its audio outlet.
+  if (s.band === 'frame' || s.band === 'contact') {
+    if (s.monitor !== v.drawingId) listen('')
+    else followSelection(get(s.monitor), s.band)
+  }
   context()
   if (draw) {
     surface.dataset.layout = 'Drawing'

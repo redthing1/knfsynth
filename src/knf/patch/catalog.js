@@ -222,6 +222,19 @@ const bandControls = {
   })
 }
 
+// the attack drawing, in milliseconds and Hz. each noise band keeps
+// its own seed so moving one tap never changes another's sound.
+const contactPoint = {
+  at: number('Start', 0, 0, 500, 'ms', 0, { digits: 2 }),
+  hz: hz('Pitch', 560),
+  level: percent('Gain', 48),
+  rise: { ...time('Rise', 0.28, 100, 0.06), digits: 2 },
+  decay: { ...time('Tail', 8, 500, 0.08), digits: 2 },
+  width: number('Band', 0, 0, 14000, 'Hz', 0, { digits: 1 }),
+  bend: number('Bend', 0, -48, 48, 'st', 0, { digits: 2 }),
+  sweep: { ...time('Glide', 4, 400, 0.08), digits: 2 },
+  seed: number('Grain', 1, 1, 65535, '', 0, { step: 1 })
+}
 const defs = {
   part: {
     on: toggle,
@@ -280,6 +293,25 @@ const defs = {
     grain: range('Grain', 0),
     color: choice('Noise', ['White', 'Pink', 'Dust', 'Metal']),
     seed: number('Seed', 7, 1, 255, '', 0, { step: 1 })
+  },
+  contact: {
+    on: toggle,
+    pitch,
+    track: range('Track', 0),
+    stretch: number('Stretch', 1, 0.25, 4, '×', 2, {
+      digits: 3,
+      log: true,
+      hint: 'Move the taps and stretch their tails without changing pitch'
+    }),
+    touch: {
+      ...percent('Touch'),
+      hint: 'Soften or sharpen the attack, especially its upper bands'
+    },
+    seed: number('Seed', 0, 0, 999, '', 0, {
+      step: 1,
+      hint: 'Change the noise in every band together'
+    }),
+    level: range('Level', 55)
   },
   field: {
     on: toggle,
@@ -506,6 +538,7 @@ const labels = {
   wave: 'Harmonics',
   table: 'Wavetable',
   noise: 'Noise',
+  contact: 'Contact',
   field: 'Noise field',
   pulse: 'Pulse train',
   filter: 'Filter',
@@ -588,6 +621,7 @@ const limits = {
   ports: Math.max(...Object.values(fields).map((f) => f.length)),
   harmonics: defs.wave.split.max,
   cycleSamples: 256,
+  contacts: 16,
   unison: defs.osc.unison.max,
   modes: 8,
   modeCents: 1200,
@@ -624,9 +658,10 @@ const shapes = {
   bank: { key: 'partials', name: 'Partial bank', editor: 'Edit partials' },
   take: { key: 'asset', name: 'Recording' },
   field: { key: 'points', name: 'Noise field' },
+  contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
   body: { key: 'modes', name: 'Modes' }
 }
-const synths = [...oscillators, 'noise', 'field', 'take', 'bank']
+const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 const voiceEffects = [...filterEngines, 'body', 'drive']
 const stereoEffects = ['chorus', 'room']
 const effects = [...voiceEffects, ...stereoEffects]
@@ -659,6 +694,7 @@ export {
   kinds,
   fields,
   bandEdges,
+  contactPoint,
   optionalPorts,
   patternLengths,
   contourModes,

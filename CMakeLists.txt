@@ -56,6 +56,7 @@ add_library(knf STATIC
   src/knf/dsp/sources/sync.cpp
   src/knf/dsp/sources/sync_kernel.cpp
   src/knf/dsp/sources/unison.cpp
+  src/knf/dsp/sources/contact.cpp
   src/knf/dsp/sources/noise.cpp
   src/knf/dsp/sources/playback.cpp
   src/knf/dsp/sources/partials.cpp

@@ -74,6 +74,7 @@ function notify(type, object) {
       s.monitor &&
       (!get(s.monitor) ||
         (s.band === 'mode' && get(s.monitor).kind !== 'body') ||
+        (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
         (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
         (s.band === 'group' && get(s.monitor).kind !== 'bank'))
     )

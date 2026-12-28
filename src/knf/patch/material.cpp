@@ -68,6 +68,23 @@ bool valid(const partial_bank& bank) noexcept {
   return true;
 }
 
+bool valid(const contact_pattern& pattern) noexcept {
+  if (pattern.points.empty() || pattern.points.size() > limits::contacts) {
+    return false;
+  }
+
+  for (const auto& point : pattern.points) {
+    for (const auto& field : catalog::contact_attributes) {
+      const double value = point.*field.member;
+      if (!(value >= field.minimum && value <= field.maximum) ||
+          (field.discrete && std::trunc(value) != value)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 bool valid(const noise_field& field) noexcept {
   if (field.frames.size() < 2 || !ordered(field.frames)) {
     return false;
@@ -118,6 +135,7 @@ template <typename T> checked_shape<T>::checked_shape(T&& shape) {
 template class checked_shape<contour_shape>;
 template class checked_shape<partial_bank>;
 template class checked_shape<noise_field>;
+template class checked_shape<contact_pattern>;
 template class checked_shape<repeat_grid>;
 template class checked_shape<mode_shape>;
 template class checked_shape<harmonic_frames>;
@@ -139,6 +157,8 @@ bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
     return find<partial_bank>(data);
   case module_kind::field:
     return find<noise_field>(data);
+  case module_kind::contact:
+    return find<contact_pattern>(data);
   case module_kind::take: {
     const auto* sample = find<recording>(data);
     return sample && std::isfinite(sample->rate) && sample->rate > 0;

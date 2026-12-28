@@ -1,10 +1,17 @@
 import { nodeNumber } from '../commands.js'
 import { gridOf, blendIndex } from '../../knf/patch/cycles.js'
 import { framesAt } from '../../knf/patch/frames.js'
-import { limits, fields as patchFields, defs, kinds } from '../../knf/patch/catalog.js'
+import {
+  limits,
+  fields as patchFields,
+  defs,
+  kinds,
+  contactPoint
+} from '../../knf/patch/catalog.js'
 
 // the editor borrows small buffers for one synchronous query. the audio worklet
 // has a different instance of this module and never sees these settings.
+const contactKeys = Object.keys(contactPoint)
 export function plots(api) {
   const waveSamples = api.wave_size()
   let buffer, parameters, values, frames, modes
@@ -27,6 +34,11 @@ export function plots(api) {
       parameters[i] = m[key] ?? defs[kind][key]?.initial ?? 0
     }
     return kinds.indexOf(kind)
+  }
+
+  function writeContact(point, i) {
+    let offset = api.contact_input() / 8 + i * contactKeys.length
+    for (const key of contactKeys) values[offset++] = point[key]
   }
 
   function drawing(m) {
@@ -227,6 +239,26 @@ export function plots(api) {
     cutoff(m, key, rate) {
       set('filter', m)
       return api.cutoff(key, rate)
+    },
+    contact(m, point, key = 60, duration = 100, rate = 48000) {
+      bind()
+      set('contact', m)
+      writeContact(point, 0)
+      const start = api.contact_curve(key, duration, rate) / 8
+      const [steps, at, rise, decay, sweep, width, level] = values.subarray(start, start + 7)
+      const samples = values.slice(start + 7, start + 7 + 3 * (steps + 1))
+      return { at, rise, decay, sweep, width, level, steps, samples }
+    },
+    contactWave(points, seed, ms, outlet = 0, rate = 48000) {
+      if (!points.length || points.length > limits.contacts) throw Error('Invalid contact count')
+      bind()
+      set('contact', { seed })
+      points.forEach(writeContact)
+      const samples = Math.ceil(ms * rate * 0.001)
+      const ptr = api.contact_wave(points.length, outlet, samples, rate)
+      if (!ptr) throw Error('Invalid contact preview')
+      bind()
+      return new Float32Array(buffer, ptr, samples).slice()
     },
     partialTaper: api.partial_taper,
     retention: api.partial_retention,

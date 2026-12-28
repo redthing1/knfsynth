@@ -16,6 +16,8 @@ const char* reason(module_kind k) {
   switch (k) {
   case module_kind::field:
     return "Invalid noise field";
+  case module_kind::contact:
+    return "Invalid contact";
   case module_kind::contour:
     return "Invalid contour";
   default:
