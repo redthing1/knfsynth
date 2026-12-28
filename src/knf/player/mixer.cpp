@@ -1,6 +1,7 @@
 #include "knf/player/mixer.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <cmath>
 #include <utility>
 
 namespace knf::player {
@@ -177,13 +178,13 @@ void mixer::finish(
 
     if (selected) {
       solo_gain = signal::unit(solo_gain + (audition.solo ? fade : -fade));
-      l += (double(isolated.dry.left[i]) + isolated.wet.left[i] - l) * solo_gain;
-      r += (double(isolated.dry.right[i]) + isolated.wet.right[i] - r) * solo_gain;
+      l = std::lerp(l, double(isolated.dry.left[i]) + isolated.wet.left[i], solo_gain);
+      r = std::lerp(r, double(isolated.dry.right[i]) + isolated.wet.right[i], solo_gain);
     }
     if (audition.probe || probe_gain > 0) {
       probe_gain = signal::unit(probe_gain + (pressed ? fade : -fade));
-      l += (tap.left[i] - l) * probe_gain;
-      r += (tap.right[i] - r) * probe_gain;
+      l = std::lerp(l, double(tap.left[i]), probe_gain);
+      r = std::lerp(r, double(tap.right[i]), probe_gain);
     }
 
     const double mid = .5 * (l + r);

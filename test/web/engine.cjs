@@ -199,6 +199,34 @@ test('A tap across parts returns to the same solo, then the same full mix and ta
   assert.equal(error(back.slice(256), uninterrupted.slice(256)), 0)
 })
 
+test('Changing an unheard stack leaves even the quietest solo and probe tails alone', () => {
+  const p = build('Isolation')
+  const root = addPart(p, 'osc', 'Root', '', { shape: 0, width: 0 }, { s: 70, r: 80 })
+  const other = addPart(p, 'wave', 'Overtones', '', { unison: 3 }, { s: 100, r: 1000 })
+  insert(p, root, 'drive')
+  for (const monitor of [
+    { type: 'solo', id: root.id },
+    { type: 'listen', id: root.sources[0].id }
+  ]) {
+    function tail(width) {
+      other.sources[0].stereo = width
+      const a = host(p)
+      a.post(monitor)
+      a.on(38)
+      a.run(500)
+      a.off()
+      return a.run(240)
+    }
+    const dry = tail(0),
+      wide = tail(100)
+    assert.ok(energy(dry) > 1e-6)
+    assert.equal(
+      dry.findIndex((x, i) => x !== wide[i]),
+      -1
+    )
+  }
+})
+
 test('Solo retains the selected part’s shared processing and send', () => {
   const p = library.get('glass').open().patch,
     a = host(p),
