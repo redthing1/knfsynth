@@ -87,6 +87,23 @@ body {
   border-radius: 3px;
   gap: 1px;
 }
+/* On older iPadOS and iOS the Home Screen blur extends past the safe area. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    #instrument {
+      padding-top: 0;
+    }
+    #top {
+      position: sticky;
+      top: 0;
+      box-sizing: content-box;
+      margin-inline: calc(-1 * var(--knf-gap));
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) var(--knf-gap) 0;
+      background: var(--knf-well);
+      border-radius: 0;
+    }
+  }
+}
 #top .kf-row {
   padding: 0 7px;
   gap: 4px;
