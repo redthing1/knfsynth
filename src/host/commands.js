@@ -60,6 +60,8 @@ function commands() {
         return { type: m.type, pad: id(m.pad) }
       case 'listen':
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
+        if (m.band === 'bodyA' || m.band === 'bodyB')
+          return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
         if (m.band === 'tableGroup')
           return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 2 }
         return {

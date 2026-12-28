@@ -1,12 +1,12 @@
-import { math } from '../../host/wasm/module.js'
-import { limits, fields } from '../../knf/patch/catalog.js'
-import { number } from '../fabric/controls.js'
-import { cmd, row, span } from '../fabric/elements.js'
-import { onContext, openCommands } from '../fabric/menu.js'
-import { freq, ms, Parameter } from '../fabric/parameter.js'
-import { canvas, svg } from '../fabric/plot.js'
-import { clamp } from '../model/patch.js'
-import { axes, modeUnits } from '../model/resonator.js'
+import { math } from '../../../host/wasm/module.js'
+import { limits, fields } from '../../../knf/patch/catalog.js'
+import { number } from '../../fabric/controls.js'
+import { cmd, row, span } from '../../fabric/elements.js'
+import { onContext, openCommands } from '../../fabric/menu.js'
+import { freq, ms, Parameter } from '../../fabric/parameter.js'
+import { canvas, svg } from '../../fabric/plot.js'
+import { clamp } from '../../model/patch.js'
+import { axes, modeUnits } from '../../model/resonator.js'
 import {
   editor,
   modeSelection,
@@ -15,12 +15,12 @@ import {
   signal,
   val,
   soundingPitch
-} from '../workspace/context.js'
-import { segments } from '../workspace/controls.js'
-import { tap, followSelection } from '../workspace/listening.js'
-import { activePlot, live, refresh } from '../workspace/live.js'
-import { read } from '../workspace/readout.js'
-import { drawBars, drawingNumber, tuningScale } from './drawing.js'
+} from '../../workspace/context.js'
+import { choice, segments } from '../../workspace/controls.js'
+import { tap, followSelection } from '../../workspace/listening.js'
+import { activePlot, live, refresh } from '../../workspace/live.js'
+import { read } from '../../workspace/readout.js'
+import { drawBars, drawingNumber, tuningScale } from '../drawing.js'
 
 const count = limits.modes
 const bottom = Math.log2(limits.modeShorten)
@@ -56,11 +56,13 @@ const values = {
   }
 }
 
-function measure(m, info) {
+export function measure(m, info, pair = false) {
   const model = { modes: val(m, 'modes') }
   for (const k of fields.body) model[k] = signal(m, k, info?.controls)
   const key = soundingPitch(part(m.id), info)
-  return { rows: math.resonances(model, key), decay: model.decay }
+  const rows = math.resonances(model, key)
+  const other = pair ? math.resonances(model, key, true) : null
+  return { rows, other, decay: model.decay }
 }
 
 function details(ring) {
@@ -119,7 +121,15 @@ function toolbar(m, v, choose, description, ring) {
     amount()
     refresh()
   })
-  return row('mode-controls', sections, description, index, edit, tap(m, 'mode'))
+  return row(
+    'mode-controls',
+    choice(m, 'mode', { arrows: false }),
+    sections,
+    description,
+    index,
+    edit,
+    tap(m, 'mode')
+  )
 }
 
 function context(m, plot, v, choose) {

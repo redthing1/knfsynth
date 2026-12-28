@@ -831,6 +831,7 @@ export {
   tableModes,
   tableTravel,
   stackControls,
+  bridgeControls,
   audioLinks,
   routeScale,
   routeDepth,

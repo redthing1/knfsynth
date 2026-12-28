@@ -858,11 +858,11 @@
   right: 0;
 }
 
-.knf .tone-pages {
+.knf .module-pages {
   grid-template-columns: repeat(var(--kf-cols), auto);
   flex: none;
 }
-.knf .tone-pages .segment {
+.knf .module-pages .segment {
   gap: 3px;
   padding-inline: 4px;
 }

@@ -8,7 +8,7 @@ const { build, create } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
-const { modeUnits } = require('../../src/editor/model/resonator.js')
+const { modeUnits, alignments, resonanceScale } = require('../../src/editor/model/resonator.js')
 const { difference } = require('./support/stereo.cjs')
 
 test('each ring follows the key, stretch and damping with independent tuning and decay', () => {
@@ -42,6 +42,25 @@ test('a second geometry can line up with the third partial of the first', () => 
   }
 })
 
+test('matching any two modes solves for the interval and survives transposition', () => {
+  const m = create('body', 'n1', 'Shell', { mode: 2, partner: 2, interval: -3.14 })
+  m.modes.cents[1] = 23
+  const a = math.resonances(m)
+  const b = math.resonances(m, 60, true)
+  const scale = resonanceScale(a, b)
+  for (const r of [...a, ...b]) {
+    const x = scale.at(r.frequency, a[0].frequency)
+    assert.ok(x > 0 && x < 1)
+    assert.equal(scale.at(2 * r.frequency, 2 * a[0].frequency), x)
+  }
+  const matches = alignments(a, b[0], m.interval)
+  assert.equal(matches[0].i, 0)
+  m.interval = matches.find((t) => t.i === 1).interval
+  const aligned = math.resonances(m, 72, true)[0].frequency
+  assert.ok(Math.abs(aligned - 2 * a[1].frequency) < 1e-8)
+  assert.equal(alignments([{ frequency: 10000 }], { frequency: 23 }, 0).length, 0)
+})
+
 test('absolute entry keeps the pitch and decay heard when the editor opened', () => {
   const m = create('body', 'n1', 'Plate', { tune: 220, decay: 500, damp: 0 })
   m.modes.cents[1] = 700
@@ -72,7 +91,8 @@ test('absolute entry keeps the pitch and decay heard when the editor opened', ()
 
 function hammer(p, node, index) {
   const dsp = engine(48000)
-  const listen = (id) => dsp.message({ type: 'listen', id, band: 'mode', index })
+  const band = typeof index === 'string' ? index : 'mode'
+  const listen = (id) => dsp.message({ type: 'listen', id, band, index })
   dsp.message({ type: 'program', patch: p, restart: true })
   if (index != null) listen(node.id)
   dsp.message({ type: 'on', id: 'hit', key: 66, v: 110 })
@@ -129,8 +149,8 @@ test('two body taps and the mode meters follow stored energy independently of pi
   })
   body.modes.levels.fill(0, 1)
   const dry = hammer(p, body)
-  const a = hammer(p, body, limits.modes)
-  const b = hammer(p, body, limits.modes + 1)
+  const a = hammer(p, body, 'bodyA')
+  const b = hammer(p, body, 'bodyB')
   assert.deepEqual(a.probe, dry.probe)
   assert.ok(difference(a.probe[0], b.probe[0]) > 0.001)
   assert.deepEqual(a.resumed, b.resumed)

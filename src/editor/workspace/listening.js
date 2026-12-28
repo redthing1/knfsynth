@@ -88,6 +88,7 @@ function tapName(m, band) {
   if (band === 'tableGroup') return 'Playback group'
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'mode') return 'Selected resonance'
+  if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
   if (band === 'contact') return 'Selected contact'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name

@@ -58,7 +58,7 @@ import { routing } from './operators.js'
 import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
 import { insertButton } from '../workspace/insert_actions.js'
 import { tuning, companion } from './tuning.js'
-import { oscillatorPages } from './oscillator.js'
+import { modulePages } from './pages.js'
 import { tracking } from './formant.js'
 import { takeChooser } from './take.js'
 
@@ -114,7 +114,7 @@ function drawingLink(n, m) {
   }
 }
 
-function cap(m, big) {
+function cap(m, big, pages) {
   const b = part(m.id),
     title = m.name
   const effects = effectsFor(b)
@@ -166,8 +166,8 @@ function cap(m, big) {
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
   if (m.kind === 'echo') n.append(beatMenu(m))
-  if (['body', 'drive', 'chorus'].includes(m.kind))
-    n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
+  if (m.kind === 'body') n.append(pages.tab)
+  if (m.kind === 'drive' || m.kind === 'chorus') n.append(choice(m, 'type', { arrows: false }))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
@@ -371,10 +371,10 @@ function sourceTools(m, pages) {
 }
 
 function modulePanel(m, big = false, tree = false) {
-  const pages = canDrive(m) && oscillatorPages(m)
+  const pages = modulePages(m)
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
-    cap(m, big)
+    cap(m, big, pages)
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))

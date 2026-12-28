@@ -1,5 +1,4 @@
 import {
-  canDrive,
   shapes,
   motionTargets,
   modulators,
@@ -7,6 +6,7 @@ import {
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
 import { axes } from '../model/resonator.js'
+import { pagesFor } from '../model/pages.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents } from '../model/patch.js'
 
@@ -102,8 +102,7 @@ function apply(s, v, r) {
       const [id, tab] = entry
       if (!editors.has(id)) continue
       const m = s.byId.get(id)
-      if ((tab === 'unison' && canDrive(m)) || (tab === 'scan' && m?.kind === 'table'))
-        selected.set(id, tab)
+      if (pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
     }
     return selected
   }

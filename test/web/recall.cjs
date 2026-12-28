@@ -2,6 +2,7 @@
 const test = require('node:test')
 const a = require('node:assert/strict')
 const { renderNote, library } = require('./setup.cjs')
+const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
 const { bank } = require('../../src/editor/model/bank.js')
 const { replace, addMod } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
@@ -510,6 +511,29 @@ test('A comparison reopens unison and a linked envelope editor at the control be
   a.deepEqual(next.together.paths, v.together.paths)
   a.equal(next.together.previous.focus, src.id)
   a.deepEqual(next.follow, v.follow)
+})
+
+test('following a destination keeps visible controls and opens hidden ones', () => {
+  const table = pagesFor({ kind: 'table' })
+  for (const [current, key, expected] of [
+    [2, 'row', 2],
+    [1, 'seek', 0],
+    [0, 'detune', 1],
+    [1, 'time', 2],
+    [2, 'level', 2]
+  ]) {
+    a.equal(pageForField(table, current, key), expected)
+  }
+  const body = pagesFor({ kind: 'body' })
+  for (const [current, key, expected] of [
+    [0, 'felt', 1],
+    [1, 'mode', 1],
+    [1, 'mix', 1],
+    [1, 'tune', 0]
+  ]) {
+    a.equal(pageForField(body, current, key), expected)
+  }
+  a.equal(pagesFor({ kind: 'amp' }), undefined)
 })
 
 test('an oscillator page follows its engine and older comparisons still open on Unison', () => {
