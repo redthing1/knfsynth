@@ -77,7 +77,7 @@
     "hold": { "category": "Kits", "dock": "Pattern", "velocity": 108 },
     "hydro": { "category": "Breakbeats", "pad": "n17", "dock": "Pattern", "velocity": 112 },
     "monster": { "category": "Breakbeats", "pad": "n5", "dock": "Pattern", "velocity": 112 },
-    "retroChirp": { "category": "Breakbeats", "pad": "n11", "dock": "Pattern", "velocity": 112 },
+    "retroChirp": { "category": "Breakbeats", "pad": "n172", "dock": "Pattern", "velocity": 112 },
     "footfall": { "category": "Breakbeats", "pad": "n5", "dock": "Pattern", "velocity": 112 },
     "pip": { "category": "Breakbeats", "pad": "n60", "dock": "Pattern", "velocity": 112 },
     "palm": { "category": "Hand drums", "dock": "Strip", "zoom": 125, "velocity": 110 },
