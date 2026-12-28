@@ -39,7 +39,7 @@ bool renderer::generate(
     dsp::render_slice slice,
     part_audio& audio
 ) noexcept {
-  auto inputs = std::span(lanes).first(layer.inputs);
+  auto inputs = std::span(lanes).first(layer.inputs.count());
   for (auto& lane : inputs) {
     std::fill_n(lane.left.begin(), slice.frames, 0);
     if (audio.stereo) {

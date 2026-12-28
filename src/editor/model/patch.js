@@ -25,6 +25,12 @@ function groupMixer(owner) {
   return first?.kind === 'groups' ? first : null
 }
 
+// only the first mixer can separate the original signals. a copy can
+// rejoin the common chain at any subsequent mixer.
+function sendTargets(p) {
+  return p.bus.flatMap((m) => (m.kind === 'groups' ? m.lanes : []))
+}
+
 // a split counts as one stage. individual source paths always meet
 // before the envelope, independent of where it sits in the series.
 function signalChain(b) {
@@ -166,6 +172,7 @@ export {
   uid,
   chainNodes,
   groupMixer,
+  sendTargets,
   signalChain,
   afterSources,
   setLanes,

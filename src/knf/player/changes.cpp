@@ -74,17 +74,10 @@ struct controller_order {
 struct group_order {
   std::array<unsigned, std::max(limits::bus, limits::chain)> outputs{};
 
-  group_order(
-      std::span<const insert_stage> before, std::span<const insert_stage> after
-  ) noexcept {
+  group_order(const input_layout& before, const input_layout& after) noexcept {
     // follow groups by identity even when reordered during a switch.
-    for (unsigned i = 0; i < before.size(); ++i) {
-      for (unsigned j = 0; j < after.size(); ++j) {
-        if (before[i].module.id == after[j].module.id) {
-          outputs[i + 1] = j + 1;
-          break;
-        }
-      }
+    for (unsigned i = 0; i < before.lanes.size(); ++i) {
+      outputs[i + 1] = after.slot(before.lanes[i]);
     }
   }
 
@@ -208,7 +201,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
   }
 
-  const group_order groups(loaded->sound.groups(), next.sound.groups());
+  const group_order groups(loaded->inputs, next.inputs);
   for (auto& path : next.paths) {
     const auto pad = path.data.pad;
     const auto* amp = previous(path.data.amp.id, &path);
@@ -219,9 +212,8 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
 
     const auto* prior = amp ? amp->owner : nullptr;
-    const auto before =
-        prior ? group_lanes(prior->data.inserts) : std::span<const insert_stage>{};
-    const group_order inputs(before, group_lanes(path.data.inserts));
+    const input_layout empty;
+    const group_order inputs(prior ? prior->inputs : empty, path.inputs);
 
     for (auto& source : path.sources) {
       const auto& spec = source.controls.spec();
@@ -232,12 +224,12 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       auto* old = previous(twin ? clone->from : spec.id, &path);
       const auto* from = old && old->module->kind() == spec.kind() ? old->generator : nullptr;
       source.output.start = source.band.start = indefinite;
-      if (path.inputs && prior && old && old->owner == prior && old->generator) {
-        inputs.follow(source.output, old->generator->output, prior->inputs, now, rate);
+      if (path.inputs.count() && prior && old && old->owner == prior && old->generator) {
+        inputs.follow(source.output, old->generator->output, prior->inputs.count(), now, rate);
         if (source.can_split) {
           const auto& band =
               old->generator->can_split ? old->generator->band : old->generator->output;
-          inputs.follow(source.band, band, prior->inputs, now, rate);
+          inputs.follow(source.band, band, prior->inputs.count(), now, rate);
         }
       }
 

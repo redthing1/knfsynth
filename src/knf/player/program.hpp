@@ -53,10 +53,27 @@ struct source {
 
 struct voice;
 
+// input zero is the direct sum. only a mixer at the entrance can take
+// a main output away from it. later mixers add copies to the signal so far.
+struct input_layout {
+  std::vector<node_id> lanes;
+  unsigned initial{};
+
+  input_layout() = default;
+  explicit input_layout(const insert_chain&);
+  unsigned slot(node_id) const noexcept;
+
+  unsigned count() const noexcept {
+    return lanes.empty() ? 0 : 1 + unsigned(lanes.size());
+  }
+};
+
 struct insert {
   target controls;
   dsp::effect processor;
   unsigned extent;
+  unsigned input_offset{};
+  bool additive{};
   std::optional<unsigned> driver;
 
   struct power {
@@ -102,10 +119,11 @@ struct path {
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
   std::vector<pitch_link> tuning;
-  unsigned inputs{}, taps{}, amp_index{};
+  input_layout inputs;
+  unsigned taps{}, amp_index{};
   std::vector<insert> inserts;
 
-  explicit path(const part& p) : data(p), amp(p.amp) {}
+  explicit path(const part& p) : data(p), amp(p.amp), inputs(p.inserts) {}
 
   node_id input() const noexcept {
     return rule && rule->settings.base.on() ? rule->settings.id : 0;
@@ -166,6 +184,7 @@ class program {
   std::map<node_id, entry> index;
   std::vector<path> paths;
   std::vector<repeat_rule> repeats;
+  input_layout inputs;
   std::vector<insert> bus;
   target echo, output;
 

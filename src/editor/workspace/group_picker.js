@@ -6,11 +6,18 @@ import { editor, partName } from './context.js'
 import { dialog, say } from './messages.js'
 import { open } from './navigation.js'
 
-export function editGroup(lane = null, selection = [], copies = [], part = null) {
+function pickerTitle(lane, sources, returnOnly) {
+  if (sources) return lane ? 'Edit source inputs' : 'Group sources'
+  if (returnOnly) return lane ? 'Edit return' : 'New return'
+  return lane ? 'Edit group' : 'New group'
+}
+
+export function editGroup(lane, { selection = [], copies = [], part, stage } = {}) {
   const s = editor.session
   const p = s.p
   const owner = lane ? groups.parent(p, lane) : part || p
   const sources = owner !== p
+  const returnOnly = lane ? groups.later(owner, lane) : stage && stage !== groups.mixer(owner)
   const candidates = inputPorts(owner)
   const chosen = new Set(
     candidates.filter((port) =>
@@ -19,14 +26,8 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
   )
   const sent = lane ? groups.senders(owner, lane) : copies
   const sending = new Set(candidates.filter((port) => sent.includes(port.node)))
-  const existing = groups.lanes(owner).filter((a) => a !== lane)
-  const title = sources
-    ? lane
-      ? 'Edit source inputs'
-      : 'Group sources'
-    : lane
-      ? 'Edit group'
-      : 'New group'
+  const existing = groups.targets(owner).filter((a) => a !== lane)
+  const title = pickerTitle(lane, sources, returnOnly)
   const name = el('input', '')
   name.setAttribute('aria-label', 'Group name')
   name.maxLength = 22
@@ -43,7 +44,7 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
     for (const { port, route, send, current, hint } of rows) {
       const output = chosen.has(port)
       const copy = sending.has(port)
-      route.setAttribute('aria-pressed', output)
+      route?.setAttribute('aria-pressed', output)
       send?.setAttribute('aria-pressed', copy)
       const before = current?.name || 'Direct'
       const next = output ? name.value.trim() : lane && current === lane ? 'Direct' : before
@@ -62,11 +63,11 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
       else selected.add(port)
       update()
     }
-    const route = short('Route ' + label, sources ? 'Include' : 'Output', () =>
-      toggle(chosen, sending)
-    )
+    const route = returnOnly
+      ? null
+      : short('Route ' + label, sources ? 'Include' : 'Output', () => toggle(chosen, sending))
     const send = sources ? null : short('Send ' + label, 'Send', () => toggle(sending, chosen))
-    route.title = 'Move the main output here'
+    if (route) route.title = 'Move the main output here'
     if (send) send.title = 'Send a copy and keep the main output'
     const current = groups.destination(owner, port)
     const hint = span('straight')
@@ -81,10 +82,11 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
   const selectAll =
     candidates.length > 5 &&
     textButton(
-      sources ? 'All sources' : 'All outputs',
+      sources ? 'All sources' : returnOnly ? 'All sends' : 'All outputs',
       () => {
         sending.clear()
-        for (const b of candidates) chosen.add(b)
+        const set = returnOnly ? sending : chosen
+        for (const b of candidates) set.add(b)
         update()
       },
       'flat'
@@ -119,7 +121,13 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
       const bands = [...chosen].filter((c) => c.band).map((c) => c.node)
       const sends = [...sending].map((c) => c.node)
       const updated = s.edit(title, (p) => {
-        if (!lane) return groups.add(p, inputs, label, sends, owner, bands)
+        if (!lane)
+          return groups.add(p, inputs, label, {
+            copies: sends,
+            owner,
+            bands,
+            stage
+          })
         lane.name = label
         groups.setMembers(p, lane, inputs, sends, bands)
         return lane

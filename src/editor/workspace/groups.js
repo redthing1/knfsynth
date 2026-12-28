@@ -49,7 +49,8 @@ function outputAction(parts) {
         same ? 'check' : ''
       )
     })
-    if (groups.canAdd(s.p)) items.push(cmd('New group…', () => editGroup(null, parts)))
+    if (groups.canAdd(s.p))
+      items.push(cmd('New group…', () => editGroup(null, { selection: parts })))
     openCommands(anchor, 'Output', items)
   })
 }
@@ -84,7 +85,7 @@ function sendAction(parts) {
   const suffix = local ? ' · ' + strokeLabel(s) : ''
   return cmd('Send to…' + suffix, (anchor) => {
     const items = []
-    for (const lane of groups.lanes(p)) {
+    for (const lane of groups.targets(p)) {
       const available = parts.filter((b) => b.output !== lane.id)
       if (!available.length) continue
       const current = available.every((b) => groups.feed(b, lane))
@@ -102,7 +103,9 @@ function sendAction(parts) {
     if (groups.canAdd(p, 1)) items.push(cmd('New Room', () => sendTo(parts, null, true)))
     if (groups.canAdd(p))
       items.push(
-        cmd(local ? 'New group… · both strokes' : 'New group…', () => editGroup(null, [], parts))
+        cmd(local ? 'New group… · both strokes' : 'New group…', () =>
+          editGroup(null, { copies: parts })
+        )
       )
     if (items.length) openCommands(anchor, 'Send to', items)
     else say('No free groups')
@@ -222,7 +225,8 @@ export function sourceOutputs(m, b) {
     current: lane === current
   }))
   if (current) options.unshift(cmd('Open ' + current.name, () => open(current.id)))
-  if (groups.canAdd(b)) options.push(cmd('New path…', () => editGroup(null, [m], [], b)))
+  if (groups.canAdd(b))
+    options.push(cmd('New path…', () => editGroup(null, { selection: [m], part: b })))
   return { current, output, options }
 }
 

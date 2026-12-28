@@ -144,7 +144,7 @@ function publish(p, macro, slot) {
 }
 
 function remove(p, m) {
-  if (m.kind === 'lane' && groups.lanes(groups.parent(p, m)).includes(m)) {
+  if (m.kind === 'lane' && groups.targets(groups.parent(p, m)).includes(m)) {
     groups.remove(p, m)
     return true
   }

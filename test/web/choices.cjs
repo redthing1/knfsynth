@@ -243,7 +243,7 @@ test('audition follows the innermost silent return through a bypassed mixer', ()
 test('a group previews a pad feeding the insert, including a send through a nested path', () => {
   const s = sound('kit')
   const arm = s.p.parts.find((b) => b.pad !== s.pad)
-  const output = groups.add(s.p, [], 'Air', [arm])
+  const output = groups.add(s.p, [], 'Air', { copies: [arm] })
   const branch = insertChoice(s, output, 'parallel').commit().lanes[0]
   const load = insertChoice(s, branch, 'chorus')
   const { patch, pad, parts, monitor } = load.hear()

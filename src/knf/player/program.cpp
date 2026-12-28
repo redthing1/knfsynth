@@ -15,7 +15,7 @@ auto find_event(auto& grid, node_id id) noexcept {
 
 program::program(patch&& data, pattern&& audition)
     : sound(std::move(data)), sequence(std::move(audition)), movements(sound.modulators),
-      echo(sound.echo), output(sound.output) {}
+      inputs(sound.inserts), echo(sound.echo), output(sound.output) {}
 
 bool program::validate(patch data, pattern audition) {
   program draft(std::move(data), std::move(audition));

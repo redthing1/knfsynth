@@ -26,13 +26,6 @@ struct insert_stage {
 
 using insert_chain = std::vector<insert_stage>;
 
-inline std::span<const insert_stage> group_lanes(const insert_chain& chain) noexcept {
-  if (!chain.empty() && chain.front().module.kind() == module_kind::groups) {
-    return chain.front().children;
-  }
-  return {};
-}
-
 struct group_send {
   module_spec settings;
   node_id to;
@@ -78,15 +71,5 @@ struct patch {
   insert_chain inserts;
   module_spec echo{module_kind::echo, ids::echo};
   module_spec output{module_kind::main, ids::main};
-
-  // the first input carries parts going straight to the common inserts.
-  unsigned group_inputs() const noexcept {
-    const auto lanes = groups();
-    return lanes.empty() ? 0 : 1 + unsigned(lanes.size());
-  }
-
-  std::span<const insert_stage> groups() const noexcept {
-    return group_lanes(inserts);
-  }
 };
 } // namespace knf

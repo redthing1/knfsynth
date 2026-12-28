@@ -57,7 +57,7 @@ test('A whole split moves as one stage, including modulation, with source groups
   const [source] = b.sources
   const [a, c, d] = ['sweep', 'transistor', 'drive'].map((k) => insert(p, b, k))
   const link = route(p, 'wheel', c, 'cut', 16)
-  const lane = groups.add(p, [source], 'Top', [], b)
+  const lane = groups.addSources(p, b, [source], 'Top')
   const [inputs] = b.fx
   const stage = chain.split(p, a, 2)
   chain.move(p, b.amp, b.fx, 3)

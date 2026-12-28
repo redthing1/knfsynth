@@ -186,13 +186,14 @@ private:
         wet[ch] = &work->sum[ch];
         branch[ch] = &work->branch[ch];
         if (grouped) {
-          std::copy_n(io.inputs[0][ch]->begin(), io.frames, wet[ch]->begin());
+          const auto& direct = node.additive ? audio : io.inputs[0];
+          std::copy_n(direct[ch]->begin(), io.frames, wet[ch]->begin());
         } else {
           std::fill_n(wet[ch]->begin(), io.frames, 0.f);
         }
       }
 
-      unsigned index = 0;
+      unsigned index = node.input_offset;
       while (!paths.empty()) {
         auto [lane, effects] = next(paths);
         ++index;

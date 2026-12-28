@@ -247,7 +247,7 @@ activity renderer::render(
     if (chain.empty()) {
       return false;
     }
-    const auto inputs = std::span(lanes).first(before ? layer.inputs : 0);
+    const auto inputs = std::span(lanes).first(before ? layer.inputs.count() : 0);
     const note_inserts block{
         audio, note, time.rate, pitch, frames, before, inputs, active_taps
     };

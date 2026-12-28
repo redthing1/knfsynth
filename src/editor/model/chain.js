@@ -147,7 +147,7 @@ function split(p, node, count = 1) {
   if (
     count < 1 ||
     index + count > order.length ||
-    order.slice(index, index + count).includes(part?.amp)
+    order.slice(index, index + count).some((m) => m === part?.amp || m.kind === 'groups')
   )
     throw Error('Choose adjacent processors on one side of Amp')
   if (freeSlots(p, part) < 1 + Math.max(2, count)) throw Error('No free inserts')

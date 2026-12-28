@@ -399,7 +399,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     time.bpm = project.tempo_at(now + (frames - 1) * .5, loaded->sequence.clock.base.bpm());
     time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
-    mix.begin(frames, loaded->sound.group_inputs());
+    mix.begin(frames, loaded->inputs.count());
     if (notes.size() || have_tail) {
       controllers.sample(*loaded, time, live);
     }

@@ -1,14 +1,15 @@
 import { reunite } from './outlets.js'
 import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
 import { canFeed, canFollow } from './oscillators.js'
-import { chainNodes, groupMixer, modules, partOf, setLanes, spec } from './patch.js'
+import { chainNodes, groupMixer, sendTargets, modules, partOf, setLanes, spec } from './patch.js'
 
 // prune outputs first. their removal may retire modulation targets,
 // stroke exceptions and fields on a saved strip in the same edit.
 function outputs(p) {
-  const valid = new Set(groupMixer(p)?.lanes.map((m) => m.id))
+  const main = new Set(groupMixer(p)?.lanes.map((m) => m.id))
+  const valid = new Set(sendTargets(p).map((m) => m.id))
   for (const b of p.parts) {
-    if (b.output && !valid.has(b.output)) delete b.output
+    if (b.output && !main.has(b.output)) delete b.output
     const inputs = new Set(groupMixer(b)?.lanes.map((l) => l.id))
     for (const source of b.sources) {
       if (source.output && !inputs.has(source.output)) delete source.output

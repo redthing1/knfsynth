@@ -216,7 +216,11 @@ function endpoint(stage, place, input) {
   const arrow = () => span('connector', '›')
   const link = row(
     'signal-end ' + (input ? 'split-in' : 'split-out'),
-    span('signal-label', symbol('merge'), input ? 'Split' : 'Join'),
+    span(
+      'signal-label',
+      symbol('merge'),
+      input ? (stage.kind === 'groups' ? 'From' : 'Split') : 'Join'
+    ),
     ...(input ? [connected, arrow(), add, gap(), tap(stage, 'input')] : [add, arrow(), connected])
   )
   link.dataset.join = stage.id
@@ -227,9 +231,10 @@ function endpoint(stage, place, input) {
 function parallelPanel(stage, tools) {
   const place = chain.locate(editor.session.p, stage)
   const grouped = stage.kind === 'groups'
-  const paths = div('returns', lanes(stage, tools), grouped && directInputs(place.part))
+  const first = grouped && place.index === 0
+  const paths = div('returns', lanes(stage, tools), first && directInputs(place.part))
   paths.dataset.paths = stage.id
-  const input = grouped
+  const input = first
     ? row(
         'signal-end split-in',
         span('signal-label', 'Input'),

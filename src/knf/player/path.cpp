@@ -6,6 +6,28 @@
 
 namespace knf::player {
 
+input_layout::input_layout(const insert_chain& chain) {
+  for (const auto& stage : chain) {
+    if (stage.module.kind() != module_kind::groups) {
+      continue;
+    }
+    for (const auto& lane : stage.children) {
+      lanes.push_back(lane.module.id);
+    }
+    if (&stage == &chain.front()) {
+      initial = unsigned(lanes.size());
+    }
+  }
+}
+
+unsigned input_layout::slot(node_id id) const noexcept {
+  if (!id) {
+    return 0;
+  }
+  const auto it = std::ranges::find(lanes, id);
+  return it == lanes.end() ? 0 : 1 + unsigned(it - lanes.begin());
+}
+
 bool program::build_chain(insert_chain& stages, path* owner) {
   // lay out a subtree in playing order. its extent lets the player skip it
   // or pass it to a branch without following names, allocating or sorting.
@@ -25,9 +47,10 @@ bool program::build_chain(insert_chain& stages, path* owner) {
       if (count == limit || !allowed || (owner && stereo_only(kind))) {
         return false;
       }
-      // only the first stage can address individual sources or parts.
-      if (kind == module_kind::groups && (count != 0 || stage.children.empty())) {
-        return false;
+      if (kind == module_kind::groups) {
+        if (&chain != &stages || (owner && count != 0) || stage.children.empty()) {
+          return false;
+        }
       }
       if ((kind == module_kind::parallel && stage.children.size() < 2) ||
           (is_effect(kind) && !stage.children.empty())) {
@@ -48,7 +71,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
 
   if (owner) {
     // the source mixer always precedes the amp. cross each parallel as one step.
-    const unsigned mixer = !group_lanes(stages).empty();
+    const unsigned mixer = owner->inputs.initial != 0;
     if (owner->data.pre_amp > stages.size() - mixer) {
       return false;
     }
@@ -60,10 +83,16 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   // keep node addresses stable for edits and state transfer.
   auto& plan = owner ? owner->inserts : bus;
   plan.reserve(count);
+  unsigned assigned = 0;
   for (unsigned i = 0; i < count; ++i) {
     auto& stage = *order[i].stage;
     auto& model = stage.module;
     auto& effect = plan.emplace_back(model, order[i].extent);
+    if (model.kind() == module_kind::groups) {
+      effect.input_offset = assigned;
+      effect.additive = i != 0;
+      assigned += unsigned(stage.children.size());
+    }
     if (stage.driver) {
       if (!owner || !is_filter(model.kind())) {
         return false;
@@ -89,28 +118,13 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   return true;
 }
 
-namespace {
-
-// input zero always carries the direct sum.
-unsigned input_for(std::span<const insert_stage> groups, node_id id) noexcept {
-  if (!id) {
-    return 0;
-  }
-  const auto group =
-      std::ranges::find(groups, id, [](const auto& lane) { return lane.module.id; });
-  return group == groups.end() ? 0 : 1 + unsigned(group - groups.begin());
-}
-
-} // namespace
-
 bool program::build_outputs(part& layer, path& result) {
-  const auto groups = sound.groups();
-  if (groups.size() >= limits::bus || layer.sends.size() > groups.size()) {
+  if (inputs.count() > limits::bus || layer.sends.size() > inputs.lanes.size()) {
     return false;
   }
-  result.outputs = sound.group_inputs();
-  result.destination = input_for(groups, layer.output);
-  if (layer.output && !result.destination) {
+  result.outputs = inputs.count();
+  result.destination = inputs.slot(layer.output);
+  if (layer.output && (!result.destination || result.destination > inputs.initial)) {
     return false;
   }
 
@@ -118,7 +132,7 @@ bool program::build_outputs(part& layer, path& result) {
   used.set(result.destination);
   result.sends.reserve(layer.sends.size());
   for (auto& send : layer.sends) {
-    const auto slot = input_for(groups, send.to);
+    const auto slot = inputs.slot(send.to);
     if (!slot || used[slot] || send.settings.kind() != module_kind::feed) {
       return false;
     }
@@ -163,15 +177,13 @@ bool program::build_path(part& layer) {
     return false;
   }
 
-  const auto groups = group_lanes(layer.inserts);
-  result.inputs = groups.empty() ? 0 : 1 + unsigned(groups.size());
   result.tuning = std::move(plan.pitch);
   result.sources.reserve(plan.audio.size());
   for (const auto& [node, feeds, receives] : plan.audio) {
     auto& source = result.sources.emplace_back(node->module);
     source.feeds = feeds;
     source.receives = receives;
-    source.output.target = input_for(groups, node->output);
+    source.output.target = result.inputs.slot(node->output);
     if (node->output && !source.output.target) {
       return false;
     }
@@ -179,7 +191,7 @@ bool program::build_path(part& layer) {
     source.can_split =
         kind == module_kind::bank || kind == module_kind::wave || kind == module_kind::table;
     const auto band = node->band_output.value_or(node->output);
-    source.band.target = input_for(groups, band);
+    source.band.target = result.inputs.slot(band);
     if ((node->band_output && !source.can_split) || (band && !source.band.target)) {
       return false;
     }

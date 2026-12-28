@@ -88,7 +88,7 @@ function effects(target, part, room, newPath) {
   if (room > 0) items.push(cmd('Borrow FX…', () => browse('fx', target)))
   if (!parallel && index == null) {
     if (owner?.kind === 'part' && groups.canAdd(owner))
-      items.push(cmd('Group sources…', () => editGroup(null, [], [], owner)))
+      items.push(cmd('Group sources…', () => editGroup(null, { part: owner })))
     if (!owner && groups.canAdd(editor.session.p))
       items.push(cmd('Group parts…', () => editGroup()))
   }

@@ -372,7 +372,7 @@ test('a send and its modulation can belong to just one drum stroke', () => {
 
 test('a duplicate keeps send automation while a borrowed part sheds its local destinations', () => {
   const { p, a } = chord()
-  const x = groups.add(p, [], 'Room', [a])
+  const x = groups.add(p, [], 'Room', { copies: [a] })
   const send = groups.feed(a, x)
   const mod = addMod(p, 'env')
   route(p, mod, send, 'level', 50)
@@ -409,4 +409,74 @@ test('A return accepts one connection per part. Feedback and foreign destination
   }
   a.sends.push({ ...feed, id: 'n' + ++p.serial })
   assert.throws(() => validate(p))
+})
+
+test('a copy can join after a shared effect without sending the whole mix through it again', () => {
+  const { p, a, b, low } = chord()
+  const wind = groups.add(p, [a, b], 'Wind')
+  insert(p, wind, 'filter', { cut: 410 })
+  const drive = insert(p, null, 'drive', { drive: 25 })
+  const before = render(p)
+  const room = groups.addReturn(p, 'Space', [a])
+  const m = groups.feed(a, room)
+  m.level = 50
+  const after = render(p)
+  const heard = render(p, room)
+  const source = render(p, m)
+  const alone = copy(p)
+  alone.parts.splice(1)
+  alone.bus = []
+  delete alone.parts[0].sends
+  delete alone.parts[0].output
+  const raw = render(alone)
+
+  for (const ch of ['samples', 'right']) {
+    assert.deepEqual(heard[ch], source[ch])
+    assert.ok(
+      difference(
+        heard[ch],
+        raw[ch].map((v) => v * 0.5)
+      ) < 1e-7
+    )
+    assert.ok(difference(after[ch], sum(before[ch], heard[ch])) < 1e-7)
+  }
+  assert.throws(() => groups.assign(p, [low], room))
+  const bad = copy(p)
+  bad.parts[2].output = room.id
+  assert.throws(() => validate(bad))
+
+  const other = groups.addReturn(p, 'Air', [low])
+  assert.equal(p.bus.length, 3)
+  assert.deepEqual(groups.targets(p), [wind, room, other])
+  remove(p, room)
+  assert.equal(a.sends, undefined)
+  assert.ok(groups.feed(low, other))
+  remove(p, other)
+  assert.deepEqual(p.bus, [groups.mixer(p), drive])
+  assert.deepEqual(render(p).samples, before.samples)
+})
+
+test('successive returns stay on their own inputs as the earlier mix changes', () => {
+  const { p, a, b } = chord()
+  insert(p, null, 'filter', { cut: 400 })
+  const base = render(p)
+  const room = groups.addReturn(p, 'Space', [a])
+  const one = render(p, room)
+  const drive = insert(p, null, 'drive', { drive: 19 })
+  const filtered = render(p)
+  const snap = groups.addReturn(p, 'Snap', [b])
+  const two = render(p, snap)
+  const result = render(p)
+  assert.ok(difference(two.samples, one.samples) > 1e-4)
+  assert.ok(difference(result.samples, sum(filtered.samples, two.samples)) < 1e-7)
+  p.bus.at(-1).mix = 0
+  assert.deepEqual(render(p).samples, filtered.samples)
+  p.bus[1].on = 0
+  drive.on = 0
+  assert.deepEqual(render(p).samples, base.samples)
+  p.bus.at(-1).mix = 100
+  assert.deepEqual(render(p, snap).samples, two.samples)
+  const invalid = copy(p)
+  invalid.bus[1].lanes[0].fx.push(invalid.bus.pop())
+  assert.throws(() => validate(invalid))
 })

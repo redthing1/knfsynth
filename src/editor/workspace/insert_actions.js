@@ -70,9 +70,12 @@ function newPath(stage) {
 function addPathButton(stage) {
   if (stage.kind === 'groups') {
     const b = part(stage.id)
+    const later = !b && groups.mixer(editor.session.p) !== stage
     return limit(
-      short(b ? 'Group sources' : 'New output group', b ? '+ Source path' : '+ Group', () =>
-        editGroup(null, [], [], b)
+      short(
+        b ? 'Group sources' : later ? 'New return' : 'New output group',
+        b ? '+ Source path' : later ? '+ Return' : '+ Group',
+        () => editGroup(null, { part: b, stage })
       ),
       freeSlots(b)
     )
@@ -141,10 +144,12 @@ function laneActions(lane) {
         )
       )
     list.push(
-      cmd('Remove ' + lane.name + ' · route to Direct', () =>
+      cmd('Remove ' + lane.name + (groups.later(owner, lane) ? '' : ' · route to Direct'), () =>
         edit('Remove ' + lane.name, (p) => {
           remove(p, lane)
-          return groups.mixer(owner) || owner.amp || p.bus[0] || p.main
+          return (
+            (stage.lanes.length && stage) || groups.mixer(owner) || owner.amp || p.bus[0] || p.main
+          )
         })
       )
     )
@@ -214,10 +219,10 @@ function insertActions(node) {
   const place = chain.locate(s.p, node)
   if (node.kind === 'groups') {
     const list = [cmd('Capture balance as macro', () => captureBalance(node))]
-    if (groups.canAdd(place.part || s.p))
-      list.unshift(
-        cmd(place.part ? 'Group sources…' : 'New group…', () => editGroup(null, [], [], place.part))
-      )
+    if (groups.canAdd(place.part || s.p, 0, node)) {
+      const label = place.part ? 'Group sources…' : place.index ? 'New return…' : 'New group…'
+      list.unshift(cmd(label, () => editGroup(null, { part: place.part, stage: node })))
+    }
     return list
   }
   const list = orderActions(node, place)
