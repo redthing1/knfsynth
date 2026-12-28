@@ -156,8 +156,8 @@
   --knf-bar: #f8fafc;
   --knf-row: #ebeff3;
   --knf-key: #e9edf2;
-  --knf-pressed: #bfdfda;
-  --knf-current: #e2f3ef;
+  --knf-pressed: #c4cfdf;
+  --knf-current: #e9eef6;
   --knf-ink: #142638;
   --knf-muted: #415263;
   --knf-off: #526476;
@@ -166,14 +166,14 @@
   --knf-index: #fff;
   --knf-track: #d7e1eb;
   --knf-arc: #465463;
-  --knf-rail: #dae2e9;
-  --knf-fill: #6b8c99;
+  --knf-rail: #dce2eb;
+  --knf-fill: #7185a1;
   --knf-thumb: #293e50;
   --knf-focus: #04090e;
   --knf-pointer: #131d28;
   --knf-shadow: #17233321;
   --knf-deep-shadow: #19253737;
-  --knf-signal: #047568;
+  --knf-signal: #285bcb;
   --knf-warning: #885100;
   --knf-clip: #b93617;
   --knf-blue: #006bc2;
