@@ -152,7 +152,8 @@ function entry(el) {
       dialog.close()
       return
     }
-    const v = p.parse(input.value)
+    // keep the same reference pitch or decay if the note ends during entry.
+    const v = p.parse(input.value, alternate)
     if (!Number.isFinite(v) || v < p.min || v > p.max) {
       input.setCustomValidity(p.format(p.min) + ' – ' + p.format(p.max))
       input.reportValidity()

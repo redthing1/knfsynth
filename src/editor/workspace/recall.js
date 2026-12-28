@@ -6,6 +6,7 @@ import {
   defs,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
+import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents } from '../model/patch.js'
 
@@ -124,6 +125,14 @@ function apply(s, v, r) {
     const [id, suffix] = key.split('.')
     if (!editors.has(id)) continue
     if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
+    else if (
+      suffix === 'mode' &&
+      axes.includes(x?.mode) &&
+      Number.isInteger(x.i) &&
+      x.i >= 0 &&
+      x.i < patchLimits.modes
+    )
+      v.frames[key] = { mode: x.mode, i: x.i }
     else if (
       /^(?:field|cycle)[01](?:n\d+[AB])?$/.test(suffix) &&
       Number.isInteger(x) &&

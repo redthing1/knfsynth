@@ -1,5 +1,7 @@
 import { audioLinks, canDrive, defs, oscillators } from '../../knf/patch/catalog.js'
 
+import { scaledUnit } from '../fabric/parameter.js'
+
 const inputsOf = (b, m) => b.sources.filter((src) => src.to === m.id)
 const next = (b, m) => m.to && b.sources.find((o) => o.id === m.to)
 
@@ -15,7 +17,7 @@ function canFeed(b, src, target) {
 
 export function inputUnits(index) {
   const mode = audioLinks[index]
-  return mode.range ? { unit: mode.unit, factor: mode.range / 100 } : null
+  return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null
 }
 
 // new drivers follow the played key at a clean octave, without doubling.

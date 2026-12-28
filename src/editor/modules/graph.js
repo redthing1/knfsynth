@@ -21,6 +21,7 @@ import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './bank.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
+import { resonator } from './resonator.js'
 import { room } from './room.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
@@ -103,15 +104,9 @@ function filter(m) {
   return g
 }
 
-function bars(m) {
-  const harmonic = m.kind === 'wave',
-    count = harmonic ? limits.harmonics : limits.modes
-  const g = canvas(
-    harmonic
-      ? 'Draw partials in the chosen frame. Split sets the first high harmonic.'
-      : 'Drag to tune the strength of each mode.',
-    'bars'
-  )
+function harmonics(m) {
+  const count = limits.harmonics
+  const g = canvas('Draw partials in the chosen frame. Split sets the first high harmonic.', 'bars')
   const bars = Array.from({ length: count }, (_, i) => {
     const x = (360 * (i + 0.1)) / count,
       width = (360 * 0.8) / count
@@ -120,63 +115,56 @@ function bars(m) {
     g.svg.append(seg, dot)
     return { seg, dot }
   })
-  const marker = harmonic ? g.trace('split-line') : null
-  const key = harmonic ? 'frames' : 'modes'
+  const marker = g.trace('split-line')
   function draw(controls) {
-    const frame = harmonic ? viewFrame(m) : 0,
-      split = harmonic ? val(m, 'split') - 1 : 0
-    const material = val(m, key)
-    const settings = { [key]: material }
-    for (const k of harmonic ? ['morph', 'tilt', 'odd', 'top', 'low'] : ['position'])
-      settings[k] = signal(m, k, controls)
-    const levels = harmonic ? math.levels(settings) : math.resonances(settings)
+    const frame = viewFrame(m)
+    const split = val(m, 'split') - 1
+    const material = val(m, 'frames')
+    const settings = { frames: material }
+    for (const k of ['morph', 'tilt', 'odd', 'top', 'low']) settings[k] = signal(m, k, controls)
+    const levels = math.levels(settings)
     for (let i = 0; i < count; i++) {
       const { seg, dot } = bars[i]
-      const level = harmonic
-        ? levels[i] * (i >= split ? settings.top : settings.low) * 0.01
-        : levels[i].level
+      const level = levels[i] * (i >= split ? settings.top : settings.low) * 0.01
       if (!controls) {
-        const v = harmonic ? material[frame === 1 ? 1 : 0][i] : material.levels[i]
+        const v = material[frame === 1 ? 1 : 0][i]
         const h = 2 + Math.sqrt(v) * 91
         seg.setAttribute('height', h)
         seg.setAttribute('y', 97 - h)
-        seg.classList.toggle('upper', harmonic && i >= split)
-        seg.classList.toggle(
-          'silenced',
-          harmonic && (i >= split ? settings.top : settings.low) === 0
-        )
+        seg.classList.toggle('upper', i >= split)
+        seg.classList.toggle('silenced', (i >= split ? settings.top : settings.low) === 0)
       }
       dot.setAttribute('transform', 'translate(0 ' + (96 - 93 * Math.sqrt(clamp(level))) + ')')
     }
-    if (marker) marker('M' + (split * 360) / count + ' 2v96')
+    marker('M' + (split * 360) / count + ' 2v96')
   }
   live(g, () => draw())
   if (
     incoming(editor.session.p, m.id).some((r) =>
-      ['morph', 'tilt', 'odd', 'top', 'low', 'position'].includes(r.key)
+      ['morph', 'tilt', 'odd', 'top', 'low'].includes(r.key)
     )
   )
     active(g, m, (i) => draw(i?.controls))
   drag(
     g,
-    harmonic ? 'Draw spectrum' : 'Shape resonator',
+    'Draw spectrum',
     () => ({ i: -1, y: 0 }),
     (q, state) => {
       const i = clamp(Math.floor(q.x * count), 0, count - 1)
-      if (harmonic && viewFrame(m) === 2) {
+      if (viewFrame(m) === 2) {
         editor.session.update(m, 'split', i + 1)
         return
       }
       const y = clamp((0.95 - q.y) / 0.91) ** 2
       editor.session.reshape(m, (data) => {
-        const a = harmonic ? data[viewFrame(m)] : data.levels
+        const a = data[viewFrame(m)]
         for (let j = state.i < 0 ? i : state.i; j !== i; j += Math.sign(i - state.i))
           a[j] = clamp(state.y + ((y - state.y) * (j - state.i)) / (i - state.i))
         a[i] = y
       })
       state.i = i
       state.y = y
-      viewRead((harmonic ? 'Harmonic ' : 'Mode ') + (i + 1), fmt(y * 100) + '%')
+      viewRead('Harmonic ' + (i + 1), fmt(y * 100) + '%')
     }
   )
   return g
@@ -293,8 +281,8 @@ function chart(m) {
     pulse: waveform,
     filter,
     ladder: filter,
-    wave: bars,
-    body: bars,
+    wave: harmonics,
+    body: resonator,
     drive: transfer,
     lfo,
     map: mapping,

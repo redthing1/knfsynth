@@ -1,4 +1,5 @@
 import { fields } from '../../knf/patch/catalog.js'
+import { axes } from '../model/resonator.js'
 import { recall } from './recall.js'
 
 // one workspace per window. selecting a document also selects its view and undo history.
@@ -51,6 +52,15 @@ function strokeLabel(s, scope = s.scope) {
 
 function signal(m, k, controls) {
   return controls?.[m.id]?.[fields[m.kind].indexOf(k)] ?? val(m, k)
+}
+
+// keep the selected ring when comparing the two strokes.
+export function modeSelection(m) {
+  return editor.view.frames[m.id + '.mode'] || { mode: axes[0], i: 0 }
+}
+
+export function rememberMode(m, view) {
+  editor.view.frames[m.id + '.mode'] = view
 }
 
 function frame(m) {

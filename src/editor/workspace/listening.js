@@ -1,6 +1,6 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { get, part, editor } from './context.js'
+import { get, part, editor, modeSelection } from './context.js'
 import { refresh, live } from './live.js'
 
 function setSolo(id) {
@@ -17,14 +17,17 @@ function monitor(id, band = '') {
   const s = editor.session
   s.monitor = id
   s.band = id ? band : ''
-  editor.audio.listen(id, s.band, s.band === 'frame' ? frameIndex(get(id)) : 0)
+  let index = 0
+  if (s.band === 'frame') index = frameIndex(get(id))
+  if (s.band === 'mode') index = modeSelection(get(id)).i
+  editor.audio.listen(id, s.band, index)
   monitorLabel()
   refresh()
 }
 
-export function followFrame(m) {
+export function followSelection(m, band) {
   const s = editor.session
-  if (s.monitor === m.id && s.band === 'frame') monitor(m.id, 'frame')
+  if (s.monitor === m.id && s.band === band) monitor(m.id, band)
 }
 
 function listen(id, band = '') {
@@ -65,6 +68,7 @@ function tapName(m, band) {
   if (band === 'input') return m.name + ' input'
   if (band === 'high') return 'High harmonics'
   if (band === 'frame') return 'Selected frame'
+  if (band === 'mode') return 'Selected resonance'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'amp') return 'Echo input'
@@ -103,10 +107,13 @@ function monitorLabel() {
     slot.replaceChildren()
     return
   }
+  const labelFor = (m) => {
+    if (s.band === 'frame') return 'Frame ' + (frameIndex(m) + 1)
+    if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
+    return tapName(m, s.band)
+  }
   const name = m
-    ? [part(m.id)?.name, s.band === 'frame' ? 'Frame ' + (frameIndex(m) + 1) : tapName(m, s.band)]
-        .filter(Boolean)
-        .join(' · ')
+    ? [part(m.id)?.name, labelFor(m)].filter(Boolean).join(' · ')
     : 'Solo · ' + solo.name
   const label =
     m && solo

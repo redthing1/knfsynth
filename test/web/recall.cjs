@@ -485,3 +485,19 @@ test('Wavetable keeps its open editor, selected frame and alternate stroke drawi
   a.equal(view.frames[reopened.frameKey(restored, 'cycle')], undefined)
   a.deepEqual(reopened.val(restored, 'cycles'), restored.cycles)
 })
+
+test('a comparison keeps the selected ring and axis without storing a solo', () => {
+  const s = new Session(library.get('bronze').open().patch)
+  const v = state(s)
+  const body = s.group[0].fx.find((m) => m.kind === 'body')
+  v.focus = body.id
+  v.frames[body.id + '.mode'] = { mode: 'Ring', i: 6 }
+  s.monitor = body.id
+  s.band = 'mode'
+  s.reshape(body, (data) => (data.lengths[6] = 0.7))
+
+  const { s: reopened, v: view } = read(comparison(s, capture(s, v, 'Desk')))
+  a.equal(reopened.byId.get(body.id).modes.lengths[6], 0.7)
+  a.deepEqual(view.frames[body.id + '.mode'], { mode: 'Ring', i: 6 })
+  a.ok(!reopened.monitor)
+})

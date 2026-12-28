@@ -72,6 +72,7 @@ function notify(type, object) {
     if (
       s.monitor &&
       (!get(s.monitor) ||
+        (s.band === 'mode' && get(s.monitor).kind !== 'body') ||
         (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
         (s.band === 'group' && get(s.monitor).kind !== 'bank'))
     )

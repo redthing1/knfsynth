@@ -2,6 +2,10 @@
 const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const round = (x) => Number(x.toPrecision(13))
 
+export function scaledUnit(unit, factor) {
+  return { unit, from: (value) => value / factor, to: (value) => value * factor }
+}
+
 class Parameter {
   #listeners = new Set()
   #current
@@ -83,20 +87,19 @@ class Parameter {
 
   secondary(v = this.value, other = this.alternate?.()) {
     if (!other) return ''
-    return Number((v * other.factor).toPrecision(4)) + ' ' + other.unit
+    return Number(other.to(v).toPrecision(4)) + ' ' + other.unit
   }
 
-  parse(text) {
+  parse(text, other = this.alternate?.()) {
     if (this.#parser) return this.#parser(text)
     if (this.options) {
       const i = this.options.findIndex((o) => o.name === text.trim())
       if (i >= 0) return i
     }
     let raw = text.trim().replace('−', '-').replace(',', '.')
-    const other = this.alternate?.()
     if (other && raw.toLowerCase().endsWith(other.unit.toLowerCase())) {
       const value = raw.slice(0, -other.unit.length).trim()
-      return value ? Number(value) / other.factor : NaN
+      return value ? other.from(Number(value)) : NaN
     }
     if (this.unit && raw.endsWith(this.unit)) raw = raw.slice(0, -this.unit.length).trim()
     return raw ? Number(raw) : NaN
