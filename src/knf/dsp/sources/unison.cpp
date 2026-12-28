@@ -147,7 +147,8 @@ void oscillator_bank::render(
     const source_input* input,
     source_output& out,
     double travel,
-    table_output read
+    table_output read,
+    const table_group_scan* group
 ) noexcept {
   const auto& m = model.values;
   auto& centre = members.front();
@@ -174,7 +175,7 @@ void oscillator_bank::render(
     const auto position = slice.ramp_to(shape, m.shape());
     cycle.emplace(position, bend, slice.frames, fresh);
   }
-  const oscillator_source source{model, wave, cycle ? &*cycle : nullptr, input};
+  const oscillator_source source{model, wave, cycle ? &*cycle : nullptr, input, group};
 
   if (m.unison() == 1 && active <= 1) {
     active = 1;
@@ -196,6 +197,9 @@ void oscillator_bank::render(
     auto& voice = members[i];
     if (i >= resumed) {
       voice.oscillator = centre.oscillator;
+      if (group) {
+        group->positions[i] = group->positions.front();
+      }
     }
     voice.level = voice.balance = 0;
     voice.offset = layout.placement(i).phase;
@@ -215,13 +219,23 @@ void oscillator_bank::render(
       {.travel = travel, .read = read},
       clock_only ? member_mode::clock : member_mode::centre
   );
-  sum audio, detail, difference, detail_difference;
-  if (!clock_only) {
-    const auto level = slice.ramp_to(centre.level, anchor);
-    audio.add(out.audio, slice.frames, level);
+
+  struct mix {
+    sum audio, detail, moved;
+  };
+
+  mix mid, side;
+  const auto add = [&](mix& target, const source_output& voice, ramp level) {
+    target.audio.add(voice.audio, slice.frames, level);
     if (detail_output) {
-      detail.add(out.detail, slice.frames, level);
+      target.detail.add(voice.detail, slice.frames, level);
     }
+    if (group) {
+      target.moved.add(group->out.audio, slice.frames, level);
+    }
+  };
+  if (!clock_only) {
+    add(mid, out, slice.ramp_to(centre.level, anchor));
   }
 
   source_output voice;
@@ -233,37 +247,36 @@ void oscillator_bank::render(
       member.level = weight;
       member.balance = pos.pan * weight;
     }
-    const auto mid = slice.ramp_to(member.level, weight);
-    const auto side = slice.ramp_to(member.balance, pos.pan * weight);
+    const auto level = slice.ramp_to(member.level, weight);
+    const auto balance = slice.ramp_to(member.balance, pos.pan * weight);
     const auto phase = slice.ramp_to(member.offset, weight ? pos.phase : member.offset);
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
     member.oscillator.render(
-        source, shifted, voice, {phase, pos.lane, travel, read}, member_mode::pair
+        source, shifted, voice, {phase, pos.lane, travel, read, slot}, member_mode::pair
     );
 
-    audio.add(voice.audio, slice.frames, mid);
-    if (detail_output) {
-      detail.add(voice.detail, slice.frames, mid);
-    }
-    if (!side.start && !side.step) {
-      continue;
-    }
-    out.stereo = true;
-    difference.add(voice.audio, slice.frames, side);
-    if (detail_output) {
-      detail_difference.add(voice.detail, slice.frames, side);
+    add(mid, voice, level);
+    if (balance.start || balance.step) {
+      out.stereo = true;
+      add(side, voice, balance);
     }
   }
 
-  audio.finish(out.audio, slice.frames);
+  mid.audio.finish(out.audio, slice.frames);
   if (detail_output) {
-    detail.finish(out.detail, slice.frames);
+    mid.detail.finish(out.detail, slice.frames);
+  }
+  if (group) {
+    mid.moved.finish(group->out.audio, slice.frames);
   }
   if (out.stereo) {
-    difference.finish(out.side, slice.frames);
+    side.audio.finish(out.side, slice.frames);
     if (detail_output) {
-      detail_difference.finish(out.detail_side, slice.frames);
+      side.detail.finish(out.detail_side, slice.frames);
+    }
+    if (group) {
+      side.moved.finish(group->out.side, slice.frames);
     }
   }
   active = slice.remaining ? end : layout.end();

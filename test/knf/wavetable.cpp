@@ -167,6 +167,12 @@ void held_surface(const drawing_data& drawing) {
       table_scan direct({m, drawing}, slice, step, shift, a, from);
       table_scan held({m, drawing}, slice, step, shift, b, start, &storage);
 
+      // a newly detached scan starts at its own position and may still
+      // have a different warp ramp from the held scan.
+      table_position moved{.86, .17};
+      double depth = step < .01 ? .1 : -.2;
+      table_scan group({m, drawing}, slice, step, {.read = table_output::group}, moved, depth);
+
       for (unsigned i = 0; i < quantum; ++i) {
         const double phase = signal::fraction(.073 * i);
         const double side = .31 - .119 * i;
@@ -174,6 +180,12 @@ void held_surface(const drawing_data& drawing) {
         const auto sample = held.render(i, phase, side, .7);
         CHECK(sample.full == full);
         CHECK(sample.selected == selected);
+        if (read == table_output::split) {
+          const auto both = held.together(&group, i, phase, side, .7);
+          CHECK(both.main.full == full);
+          CHECK(both.main.selected == selected);
+          CHECK(both.moved == group.render(i, phase, side, .7).selected);
+        }
       }
     }
   }

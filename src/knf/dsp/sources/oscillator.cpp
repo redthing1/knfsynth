@@ -224,7 +224,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input] = source;
+  const auto& [model, wave, classic, input, group] = source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
@@ -236,17 +236,40 @@ void oscillator_state::render(
   const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
 
   if (kind == module_kind::table) {
+    const double band_rate = spread ? side_rate : step;
+    double group_bend = warp;
     table_scan::scratch storage;
     table_scan scan(
-        model,
-        slice,
-        spread ? side_rate : step,
-        shift,
-        position,
-        warp,
-        clock_only ? nullptr : &storage
+        model, slice, band_rate, shift, position, warp, clock_only ? nullptr : &storage
     );
     position.pass.hz = float(step * slice.rate);
+
+    if (group) {
+      auto& cursor = group->positions[shift.slot];
+      const member_shift offset{shift.phase, shift.lane, group->travel, table_output::group};
+      table_scan::scratch extra;
+      table_scan next(
+          {group->controls, drawing},
+          slice,
+          band_rate,
+          offset,
+          cursor,
+          group_bend,
+          clock_only ? nullptr : &extra
+      );
+      cursor.pass.hz = position.pass.hz;
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        const auto sample = tick(i);
+        if (!clock_only) {
+          const auto [main, moved] = scan.together(&next, i, sample.main, sample.side, spread);
+          out.audio[i] = float(main.full * sample.ring);
+          out.detail[i] = float(main.selected * sample.ring);
+          group->out.audio[i] = float(moved * sample.ring);
+        }
+      }
+      return;
+    }
+
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
       if (!clock_only) {

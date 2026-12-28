@@ -39,6 +39,24 @@ void replace_group(
   }
 }
 
+table_step advance(const render_slice& time, table_path& path, control_values& m) noexcept {
+  if (m.clock() == 3) {
+    path = {};
+    return {};
+  }
+  const auto step = path.advance(time, m);
+  if (m.reverse()) {
+    // swap after modulation so the same gesture still controls each end.
+    std::swap(m[param::seek], m[param::end]);
+    std::swap(m[param::row], m[param::end_row]);
+  }
+  return step;
+}
+
+bool returning(table_step step) noexcept {
+  return step.home.start || step.home.step;
+}
+
 } // namespace
 
 void table_reader::fade_from(const drawing_data& drawing, double& amount) noexcept {
@@ -81,7 +99,7 @@ void table_reader::move(
     table_step step,
     table_output read
 ) const noexcept {
-  if (!step.home.start && !step.home.step) {
+  if (!returning(step)) {
     frame(bank, model, out, read, step.travel);
     return;
   }
@@ -104,31 +122,6 @@ void table_reader::move(
   }
 }
 
-void table_reader::scan(
-    oscillator_bank& bank,
-    module_view model,
-    source_output& out,
-    table_path& path,
-    table_output read
-) const noexcept {
-  if (model.values.clock() == 3) {
-    path = {};
-    frame(bank, model, out, read);
-    return;
-  }
-
-  const auto step = path.advance(time, model.values);
-  if (model.values.reverse()) {
-    // swap after modulation so the same gesture still controls each end.
-    auto m = model.values;
-    std::swap(m[param::seek], m[param::end]);
-    std::swap(m[param::row], m[param::end_row]);
-    move(bank, {m, model.drawing}, out, step, read);
-  } else {
-    move(bank, model, out, step, read);
-  }
-}
-
 void table_reader::render(
     table_heads& heads, oscillator_bank& bank, module_view model, source_output& out, bool split
 ) const noexcept {
@@ -138,9 +131,11 @@ void table_reader::render(
   if (other.level < 0) {
     other.level = independent ? 1 : 0;
   }
+  auto primary = model.values;
   if (!independent && !other.level) {
     const auto read = split ? table_output::split : table_output::all;
-    scan(bank, model, out, heads.main, read);
+    const auto step = advance(time, heads.main, primary);
+    move(bank, {primary, model.drawing}, out, step, read);
     return;
   }
 
@@ -163,13 +158,23 @@ void table_reader::render(
     bank.remember(other.positions);
   }
 
-  auto reader = bank;
-  reader.seek(other.positions);
+  const auto main = advance(time, heads.main, primary);
+  const auto group = advance(time, other.path, controls);
+  const module_view voice{primary, model.drawing};
   source_output moved;
-  scan(reader, {controls, model.drawing}, moved, other.path, table_output::group);
-  reader.remember(other.positions);
+  if (older || returning(main) || returning(group)) {
+    // during a drawing edit or loop return the two paths can need
+    // different crossfades and inherit different ending positions.
+    auto reader = bank;
+    reader.seek(other.positions);
+    move(reader, {controls, model.drawing}, moved, group, table_output::group);
+    reader.remember(other.positions);
+    move(bank, voice, out, main, table_output::split);
+  } else {
+    const table_group_scan next{controls, group.travel, other.positions, moved};
+    bank.render(voice, nullptr, time, input, out, main.travel, table_output::split, &next);
+  }
 
-  scan(bank, model, out, heads.main, table_output::split);
   replace_group(out, moved, time.frames, time.ramp_to(other.level, independent ? 1 : 0));
   if (!other.level) {
     other = {.level = 0};

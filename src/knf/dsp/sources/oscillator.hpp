@@ -12,6 +12,7 @@ template <typename Wave> struct oscillator_voice;
 class classic_wave;
 struct source_input;
 struct source_output;
+struct table_group_scan;
 
 constexpr bool has_ratio(module_kind kind) noexcept {
   return catalog::positions[unsigned(param::ratio)][unsigned(kind)] < limits::ports;
@@ -52,6 +53,7 @@ struct member_shift {
   ramp phase{};
   double lane{}, travel{};
   table_output read{};
+  unsigned slot{};
 };
 
 struct formant_state {
@@ -64,6 +66,7 @@ struct oscillator_source {
   harmonic_state* harmonics;
   const classic_wave* classic;
   const source_input* input;
+  const table_group_scan* group{};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -152,8 +155,17 @@ public:
       const source_input*,
       source_output&,
       double travel = 0,
-      table_output read = table_output::all
+      table_output read = table_output::all,
+      const table_group_scan* group = nullptr
   ) noexcept;
+};
+
+// one additional position per member, using the same clocks and unison mix.
+struct table_group_scan {
+  const control_values& controls;
+  double travel;
+  oscillator_bank::heads& positions;
+  source_output& out;
 };
 
 } // namespace knf::dsp

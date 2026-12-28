@@ -234,11 +234,22 @@ public:
     double full, selected;
   };
 
-  outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
+  struct pair_sample {
+    outputs main;
+    double moved{};
+  };
+
+  pair_sample together(
+      table_scan* other, unsigned frame, double main, double side, double spread
+  ) noexcept {
     if (spread > 0) {
-      return play<2>(frame, main, signal::fraction(side), spread);
+      return play<2>(other, frame, main, signal::fraction(side), spread);
     }
-    return play<1>(frame, main, 0, 0);
+    return play<1>(other, frame, main, 0, 0);
+  }
+
+  outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
+    return together(nullptr, frame, main, side, spread).main;
   }
 
 private:
@@ -290,6 +301,10 @@ private:
     origin = first;
   }
 
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  // keep the scan coordinates local to each read.
+  [[gnu::always_inline]]
+#endif
   point at(unsigned i) noexcept {
     double x = signal::unit(position(i));
     if (waves.interpolation() == table_mode::step) {
@@ -343,32 +358,60 @@ private:
     return result;
   }
 
+  struct projection {
+    double main, side, gain, side_gain;
+  };
+
   template <std::size_t n>
-  outputs play(unsigned frame, double first, double second, double spread) noexcept {
+  pair_sample play(
+      table_scan* other, unsigned frame, double first, double second, double spread
+  ) noexcept {
+    const auto project = [&](double depth) {
+      double main = first, side = second;
+      const double gain = distort(main, depth);
+      const double side_gain = n == 2 ? distort(side, depth) : 0;
+      return projection{main, side, gain, side_gain};
+    };
+    const auto read = [&](table_scan& scan, const projection& p) {
+      if (scan.active_group) {
+        return scan.evaluate<n, true>(frame, p.main, p.side, p.gain, p.side_gain, spread);
+      }
+      return scan.evaluate<n, false>(frame, p.main, p.side, p.gain, p.side_gain, spread);
+    };
+
+    const auto time = project(warp(frame));
+    const auto primary = read(*this, time);
+    if (!other) {
+      return {primary};
+    }
+
+    // both heads follow the same oscillator. a fresh path can start on
+    // its own warp ramp when detached during a held note.
+    const auto moved = warp.start == other->warp.start ? time : project(other->warp(frame));
+    return {primary, read(*other, moved).selected};
+  }
+
+  template <std::size_t n, bool grouped>
+  outputs evaluate(
+      unsigned frame, double first, double second, double gain, double side_gain, double spread
+  ) noexcept {
     const auto where = at(frame);
     std::array<double, n> phase{first};
     if constexpr (n == 2) {
       phase[1] = second;
     }
-
-    const double bend = warp(frame);
-    std::array<double, n> weight;
-    for (unsigned i = 0; i < n; ++i) {
-      weight[i] = distort(phase[i], bend);
-    }
-
     const auto combine = [&](const std::array<double, n>& audio) {
-      const double main = weight[0] * audio[0];
+      const double main = gain * audio[0];
       if constexpr (n == 1) {
         return main;
       } else {
-        return main + spread * .5 * (weight[1] * audio[1] - main);
+        return main + spread * .5 * (side_gain * audio[1] - main);
       }
     };
 
     // the second playhead usually fits entirely below the pitch limit.
     // in that case the prepared group already contains everything it needs.
-    if (selection_only) {
+    if (grouped && selection_only) {
       if (!active_group->upper) {
         return {};
       }
@@ -390,7 +433,7 @@ private:
       }
     }
 
-    if (!active_group) {
+    if constexpr (!grouped) {
       return {combine(full), 0};
     }
 
@@ -398,11 +441,11 @@ private:
     for (unsigned i = 0; i < n; ++i) {
       detail[i] = active_group->wide * wide[i] + active_group->narrow * narrow[i];
     }
-    const auto include = [&](double gain, const wavetable::band& level) {
-      if (gain) {
+    const auto include = [&](double level_gain, const wavetable::band& level) {
+      if (level_gain) {
         const auto extra = sample<true>(level, phase, where);
         for (unsigned i = 0; i < n; ++i) {
-          detail[i] += gain * extra[i];
+          detail[i] += level_gain * extra[i];
         }
       }
     };

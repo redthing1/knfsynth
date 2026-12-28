@@ -26,9 +26,6 @@ class table_reader {
   void move(
       oscillator_bank&, module_view, source_output&, table_step, table_output
   ) const noexcept;
-  void scan(
-      oscillator_bank&, module_view, source_output&, table_path&, table_output
-  ) const noexcept;
 
 public:
   table_reader(const render_slice& slice, const source_input* modulation) noexcept
