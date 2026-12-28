@@ -12,7 +12,10 @@ namespace knf::dsp {
 // detail carries the secondary output of this engine, such as a selected
 // harmonic group or an isolated frame. it never drives oscillator links.
 struct source_output {
-  sample_block audio, detail, wrap, side, detail_side;
+  sample_block audio, detail, side, detail_side;
+
+  // time of the centre oscillator's wrap in each sample interval.
+  std::array<double, quantum> wrap;
   bool stereo = false, monitor_detail = false;
 };
 
@@ -26,8 +29,15 @@ struct source_mix {
 
 struct source_input {
   sample_block phase, frequency, ring, sync;
+
+  // fraction of each sample left after its reset. a link stays active
+  // between resets, even in a block with no events.
+  std::array<double, quantum> remaining;
+  bool synced{};
+
   void clear(unsigned n) noexcept;
   void add(const source_output&, const control_values&, const render_slice&) noexcept;
+  double advance(double& clock, double step, unsigned index) const noexcept;
 };
 
 struct noise_random {

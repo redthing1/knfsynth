@@ -72,4 +72,30 @@ public:
   }
 };
 
+// use the same blend for ordinary samples and for the change at reset.
+struct classic_voice {
+  classic_wave wave;
+  double step, side_rate, spread, sub;
+
+  double mix(double main, const auto& low, const auto& side) const noexcept {
+    if (sub > 0) {
+      main += (low() * 1.18 - main * .36) * sub * .01;
+    }
+    if (spread > 0) {
+      main += spread * .5 * (side() - main);
+    }
+    return main;
+  }
+
+  double sample(
+      double phase, double side, double bass, double rate, unsigned i
+  ) const noexcept {
+    return mix(
+        wave(phase, rate, i),
+        [&] { return signal::sine(bass); },
+        [&] { return wave(signal::fraction(side), side_rate, i); }
+    );
+  }
+};
+
 } // namespace knf::dsp

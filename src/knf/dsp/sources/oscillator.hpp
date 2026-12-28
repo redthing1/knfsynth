@@ -1,10 +1,12 @@
 #pragma once
 
 #include "knf/dsp/sources/slice.hpp"
+#include "knf/dsp/sources/sync.hpp"
 #include "knf/patch/module.hpp"
 
 namespace knf::dsp {
 
+struct classic_voice;
 struct source_input;
 struct source_output;
 
@@ -21,7 +23,8 @@ struct oscillator_state {
   double phase{}, side{.13}, sub{}, density{};
   double position{-1}, warp{}, skew{-1}, shape{-1};
 
-  bool advance(double cycles, double sync) noexcept;
+  sync_filter sync{};
+
   void render(
       module_view,
       harmonic_state*,
@@ -30,6 +33,16 @@ struct oscillator_state {
       source_output&,
       ramp shift = {},
       bool clock_only = false
+  ) noexcept;
+
+private:
+  void render_synced(
+      const classic_voice&,
+      const render_slice&,
+      const source_input&,
+      source_output&,
+      ramp offset,
+      bool clock_only
   ) noexcept;
 };
 

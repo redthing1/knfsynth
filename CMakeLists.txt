@@ -50,6 +50,8 @@ add_library(knf STATIC
   src/knf/dsp/sources/source.cpp
   src/knf/dsp/sources/table_edit.cpp
   src/knf/dsp/sources/oscillator.cpp
+  src/knf/dsp/sources/sync.cpp
+  src/knf/dsp/sources/sync_kernel.cpp
   src/knf/dsp/sources/unison.cpp
   src/knf/dsp/sources/noise.cpp
   src/knf/dsp/sources/playback.cpp
@@ -99,6 +101,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   # independent samples and resonator modes can use simd without reassociating sums.
   set_property(SOURCE
     src/knf/dsp/sources/oscillator.cpp
+    src/knf/dsp/sources/sync.cpp
+    src/knf/dsp/sources/sync_kernel.cpp
     src/knf/dsp/sources/unison.cpp
     src/knf/dsp/effects/resonator.cpp
     APPEND PROPERTY COMPILE_OPTIONS -msimd128)

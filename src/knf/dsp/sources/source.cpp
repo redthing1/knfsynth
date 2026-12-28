@@ -6,8 +6,11 @@ namespace knf::dsp {
 void source_input::clear(unsigned n) noexcept {
   std::fill_n(phase.begin(), n, 0);
   std::fill_n(frequency.begin(), n, 0);
-  std::fill_n(sync.begin(), n, 0);
   std::fill_n(ring.begin(), n, 1);
+
+  synced = false;
+  std::fill_n(sync.begin(), n, 0);
+  std::fill_n(remaining.begin(), n, 0);
 }
 
 void source_input::add(
@@ -33,8 +36,15 @@ void source_input::add(
     break;
   }
   case mode::sync:
+    synced = true;
     for (unsigned i = 0; i < slice.frames; ++i) {
-      sync[i] += source.wrap[i] * depth;
+      if (const double at = source.wrap[i]) {
+        // clock inputs in the same sample add their depths and share
+        // a crossing at their depth-weighted position.
+        const double total = sync[i] + depth;
+        remaining[i] += (1. - at - remaining[i]) * depth / total;
+        sync[i] = float(total);
+      }
     }
     break;
   case mode::ring:
@@ -43,6 +53,12 @@ void source_input::add(
     }
     break;
   }
+}
+
+double source_input::advance(double& clock, double step, unsigned i) const noexcept {
+  const double rate = step + frequency[i];
+  return sync[i] > 0 ? phase_reset(clock, rate, sync[i], remaining[i]).wrap
+                     : advance_phase(clock, rate);
 }
 
 void source_voices::prepare(module_kind kind) {

@@ -74,6 +74,111 @@ void exercise(module_kind kind, const drawing_data& drawing) {
   CHECK(std::isfinite(total) && total > 0);
 }
 
+void check_hard_sync() {
+  constexpr unsigned size = 2048;
+  constexpr unsigned periods = 65;
+  constexpr double rate = 48000;
+  constexpr double pitch = rate * periods / size;
+
+  auto master = defaults(module_kind::osc);
+  master[param::link] = unsigned(oscillator_input::mode::sync);
+  master[param::depth] = 100;
+  auto carrier = defaults(module_kind::osc);
+  carrier[param::shape] = 2;
+  carrier[param::ratio] = 2.37;
+  carrier[param::width] = 0;
+
+  // settle the 5 Hz dc blocker before comparing a periodic window.
+  constexpr unsigned preroll = 12 * size;
+  const auto render = [&](unsigned frames, bool reverse = false) {
+    oscillator_bank clock, voice;
+    source_input fm{}, input{};
+    source_output source{}, output{};
+    std::array<float, size> samples{};
+    unsigned wraps = 0;
+    fm.clear(quantum);
+    fm.frequency.fill(float(-2 * pitch / rate));
+    for (unsigned i = 0; i < preroll + size; i += frames) {
+      const auto n = std::min(frames, preroll + size - i);
+      const render_slice slice{rate, pitch, 0, n};
+      clock.render({master, {}}, nullptr, slice, reverse ? &fm : nullptr, source);
+      input.clear(n);
+      input.add(source, master, slice);
+      if (reverse) {
+        input.frequency.fill(float(-4 * pitch / rate));
+      }
+      voice.render({carrier, {}}, nullptr, slice, &input, output);
+      for (unsigned j = 0; j < n; ++j) {
+        if (i + j >= preroll) {
+          samples[i + j - preroll] = output.audio[j];
+          wraps += output.wrap[j] > 0;
+        }
+      }
+    }
+    const unsigned per_cycle = reverse ? 1 : unsigned(carrier.ratio());
+    CHECK(wraps == periods * per_cycle);
+    return samples;
+  };
+
+  // after settling, a locked carrier has only dc and master harmonics.
+  const auto check_spectrum = [&](const auto& samples) {
+    double mean = 0, power = 0;
+    for (double value : samples) {
+      mean += value;
+      power += value * value;
+    }
+    const double ac = power - mean * mean / size;
+    CHECK(std::abs(mean / size) < 1e-6);
+    CHECK(ac > .01 * size);
+    double harmonic = 0;
+    for (unsigned k = periods; k < size / 2; k += periods) {
+      double x = 0, y = 0;
+      for (unsigned i = 0; i < size; ++i) {
+        const double angle = signal::tau * k * i / size;
+        x += samples[i] * std::cos(angle);
+        y += samples[i] * std::sin(angle);
+      }
+      harmonic += 2 * (x * x + y * y) / size;
+    }
+    CHECK(ac - harmonic < ac * 1e-7);
+  };
+
+  check_spectrum(render(quantum));
+  carrier[param::shape] = 2.5;
+  carrier[param::skew] = 93;
+  carrier[param::phase] = 73;
+  carrier[param::width] = 34;
+  carrier[param::sub] = 52;
+  carrier[param::unison] = 4;
+  const auto stack = render(quantum);
+  CHECK(stack == render(7));
+  check_spectrum(stack);
+  check_spectrum(render(13, true));
+
+  // a partial pull at an exact integer ratio must leave the natural
+  // wrap in place so another oscillator can follow this clock.
+  master[param::depth] = 50;
+  carrier[param::ratio] = 2;
+  carrier[param::width] = 0;
+  carrier[param::sub] = 0;
+  carrier[param::unison] = 1;
+  check_spectrum(render(1));
+
+  // at this ratio the pulse never crosses its falling edge before the
+  // next reset. even a constant segment must not leave a standing voltage.
+  master[param::depth] = 100;
+  carrier[param::shape] = 3;
+  carrier[param::phase] = 18;
+  carrier[param::skew] = 100;
+  carrier[param::ratio] = .25;
+  const auto pulse = render(quantum);
+  double bias = 0;
+  for (auto sample : pulse) {
+    bias += sample;
+  }
+  CHECK(std::abs(bias / size) < 1e-6);
+}
+
 void check_oscillator_spectrum() {
   // choose a pitch that visits the whole cycle before repeating. only
   // four harmonics fit below nyquist and any other bin is an alias.
@@ -215,6 +320,7 @@ void check_harmonic_blocks() {
 
 void check_sources() {
   check_oscillator_spectrum();
+  check_hard_sync();
   check_noise_grains();
   check_noise_clock();
   check_cycle_interpolation();

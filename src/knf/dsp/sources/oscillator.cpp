@@ -147,15 +147,6 @@ void harmonic_state::update(
   scale = .92 / std::sqrt(std::max(1., power));
 }
 
-bool oscillator_state::advance(double cycles, double sync) noexcept {
-  const double next = phase + cycles;
-  phase = fraction(next);
-  if (sync > 0) {
-    phase *= 1 - std::min(sync, 1.);
-  }
-  return next >= 1 || next < 0;
-}
-
 void oscillator_state::render(
     module_view model,
     harmonic_state* wave,
@@ -182,11 +173,11 @@ void oscillator_state::render(
     side = fraction(side + side_rate);
 
     if (input) {
-      out.wrap[i] = advance(step + input->frequency[i], input->sync[i]);
+      out.wrap[i] = input->advance(phase, step, i);
       return sample(input->phase[i] + offset, input->ring[i]);
     }
 
-    out.wrap[i] = advance(step, 0.);
+    out.wrap[i] = advance_phase(phase, step);
     return sample(offset, 1.);
   };
 
@@ -202,28 +193,48 @@ void oscillator_state::render(
     return;
   }
 
-  ramp position_in_wave, bend;
   if (kind == module_kind::osc) {
     const double target = .5 + .0093 * (m.skew() - 50);
-    if (skew < 0) {
+    const bool fresh = skew < 0;
+    if (fresh) {
       skew = target;
       shape = m.shape();
     }
-    bend = slice.ramp_to(skew, target);
-    position_in_wave = slice.ramp_to(shape, m.shape());
+    const auto bend = slice.ramp_to(skew, target);
+    const auto position_in_wave = slice.ramp_to(shape, m.shape());
+    const classic_voice voice{{position_in_wave, bend}, step, side_rate, spread, m.sub()};
+
+    if (input && input->synced) {
+      sync.begin(slice.rate, fresh);
+      return render_synced(voice, slice, *input, out, {origin, shift.step}, clock_only);
+    }
+
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const auto sample = tick(i);
+      if (!clock_only) {
+        const double value = voice.sample(sample.main, sample.side, sub, step, i);
+        out.audio[i] = float(value * sample.ring);
+      }
+      sub = fraction(sub + step * .5);
+    }
+    if (sync.active()) {
+      if (clock_only) {
+        sync = {};
+      } else {
+        sync.release({out.audio.data(), slice.frames});
+      }
+    }
+    return;
   }
 
   if (clock_only) {
-    // the centre can rejoin on the next edit. preserve its sub cycle and
-    // the pulse density ramp, but skip all waveform and spectrum evaluation.
+    // the centre can rejoin on the next edit. preserve its clock and
+    // pulse ramp, but skip all waveform and spectrum evaluation.
     if (kind == module_kind::pulse) {
       density_ramp(m, slice, density);
     }
     for (unsigned i = 0; i < slice.frames; ++i) {
       tick(i);
-      if (kind == module_kind::osc) {
-        sub = fraction(sub + step * .5);
-      }
     }
     return;
   }
@@ -235,30 +246,11 @@ void oscillator_state::render(
     return harmonics(*wave, m, slice.frames, spread, tick, out);
   }
 
-  auto render = [&](const auto& main, const auto& detuned) {
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      const auto sample = tick(i);
-      out.audio[i] = sample.mix(main(sample.main, i), spread, detuned);
-    }
-  };
-
-  if (kind == module_kind::pulse) {
-    const pulse_shape pulse(m);
-    const auto motion = density_ramp(m, slice, density);
-    render([&](double p, unsigned i) { return pulse(p, motion(i)); }, sine);
-    return;
-  }
-
-  const classic_wave cycle(position_in_wave, bend);
+  const pulse_shape pulse(m);
+  const auto motion = density_ramp(m, slice, density);
   for (unsigned i = 0; i < slice.frames; ++i) {
     const auto sample = tick(i);
-    double value = cycle(sample.main, step, i);
-    if (m.sub() > 0) {
-      value += (sine(sub) * 1.18 - value * .36) * m.sub() * .01;
-    }
-    sub = fraction(sub + step * .5);
-    out.audio[i] =
-        sample.mix(value, spread, [&](double p) { return cycle(fraction(p), side_rate, i); });
+    out.audio[i] = sample.mix(pulse(sample.main, motion(i)), spread, sine);
   }
 }
 } // namespace knf::dsp
