@@ -64,7 +64,7 @@ function outputLevel(b) {
 function join(stage) {
   const button = short(
     'Rejoin ' + stage.name + ' · open mixer',
-    '',
+    'Join',
     () => open(stage.id),
     'flat join'
   )

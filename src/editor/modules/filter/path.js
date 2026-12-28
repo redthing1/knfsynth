@@ -8,7 +8,7 @@ import { filterPath, responseOf } from '../../model/filter_path.js'
 import { chain } from '../../model/chain.js'
 import { editor, param, part, signal, soundingPitch, val } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
-import { insertButton } from '../../workspace/insert_actions.js'
+import { insertButton, splitSeries } from '../../workspace/insert_actions.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
 import { highlight, open, openGroup } from '../../workspace/navigation.js'
@@ -166,6 +166,18 @@ export function responsePanel(path) {
     div('response-plot', graph(path)),
     labels(path)
   )
-  if (!path.splits.length) n.classList.add('series')
+  if (!path.splits.length) {
+    n.classList.add('series')
+    const { filters } = path
+    const owner = part(filters[0].id)
+    if (chain.freeSlots(editor.session.p, owner) >= filters.length + 1) {
+      const both = owner && editor.session.local ? ' · both strokes' : ''
+      const name = 'Run ' + filters.length + ' filters in parallel at equal levels' + both
+      const action = short(name, 'Run in parallel' + both, () =>
+        splitSeries(filters[0], filters.length)
+      )
+      title.insertBefore(action, title.children[1])
+    }
+  }
   return n
 }

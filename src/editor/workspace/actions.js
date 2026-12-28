@@ -177,8 +177,12 @@ function moduleActions(m) {
       )
     list.push(...changeOrder(ms, m))
   }
-  if (chain.isInsert(m)) list.push(...insertActions(m))
-  if (b) list.push(copyAction(b, 'Copy ' + b.name + ' part'))
+  if (chain.isInsert(m)) {
+    const routes = insertActions(m)
+    if (routes.length) routes[0].separate = true
+    list.push(...routes)
+  }
+  if (b) list.push({ ...copyAction(b, 'Copy ' + b.name + ' part'), separate: true })
   if (!['echo', 'amp'].includes(m.kind) && (!ms?.includes(m) || ms.length > 1))
     list.push(cmd('Remove ' + m.name, () => s.edit('Remove ' + m.name, (p) => remove(p, m))))
   return list

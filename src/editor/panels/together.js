@@ -49,6 +49,8 @@ function refreshGroup() {
     a = v.together
   if (!a) return
   if (a.response) {
+    // undoing a split removes its mixer, but leaves the filters in reach.
+    if (!get(v.focus)) v.focus = a.ids?.find((id) => get(id)) || v.focus
     const id = editor.session.panelId(v.focus)
     const path = filterPath(editor.session.p, get(id))
     if (!path) {
@@ -84,7 +86,7 @@ function header(region) {
   const group = editor.view.together
   const backButton = short('Back to ' + editor.layout, '‹ ' + editor.layout, back)
   if (group.response) {
-    const id = editor.session.panelId(editor.view.focus)
+    const id = editor.view.focus
     region.append(backButton, span('desk-owner', group.title), focusPath(part(id), id))
     return
   }

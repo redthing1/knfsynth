@@ -210,6 +210,7 @@ function endpoint(stage, place, input) {
   const sourceJoin = stage.kind === 'groups' && parent
   const add = insertButton(parent, {
     index: before + Number(!input),
+    text: sourceJoin ? '+ FX' : input ? '+ FX before' : '+ FX after',
     name: sourceJoin
       ? 'Insert after ' + parent.amp.name
       : (input ? 'Insert before ' : 'Insert after ') + stage.name

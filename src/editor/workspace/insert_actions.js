@@ -166,6 +166,39 @@ function laneActions(lane) {
   return list
 }
 
+export function splitSeries(first, count) {
+  edit('Run in parallel', (p) => chain.split(p, first, count))
+}
+
+function placementActions(node, place, room) {
+  const { fx, index, through, part } = place
+  const owner = through.at(-1)?.lane || part
+  const gap = (name, at) =>
+    cmd(name + '…', (anchor) => chooseFx(anchor, { owner, index: at }, part, room, newPath))
+  const add = []
+  if (room) {
+    add.push(gap('Insert before', index), gap('Insert after', index + 1))
+    if (node.kind === 'parallel')
+      add.push(
+        cmd('Add branch…', (anchor) => chooseFx(anchor, { owner: node }, part, room - 1, newPath))
+      )
+  }
+  if (room < chain.splitSlots) return add
+  if (!chain.isMixer(node)) {
+    for (const i of [index - 1, index + 1]) {
+      const other = fx[i]
+      if (!other || chain.isMixer(other)) continue
+      const both = editor.session.local && part ? ' · both strokes' : ''
+      add.push({
+        ...cmd('Parallel with ' + other.name + both, () => splitSeries(fx[Math.min(i, index)], 2)),
+        hint: '50 / 50'
+      })
+    }
+  }
+  add.push({ ...cmd('Split off a dry branch', () => splitSeries(node, 1)), hint: '100 / 0' })
+  return add
+}
+
 function insertActions(node) {
   const s = editor.session
   const place = chain.locate(s.p, node)
@@ -182,14 +215,10 @@ function insertActions(node) {
   if (moves.length)
     list.push(cmd('Move to…', (anchor) => openCommands(anchor, 'Move ' + node.name, moves)))
   const room = freeSlots(place.part)
-  if (room >= chain.splitSlots)
-    list.push(
-      cmd('Put in parallel', () =>
-        edit('Put ' + node.name + ' in parallel', (p) => chain.split(p, node))
-      )
-    )
+  const placement = placementActions(node, place, room)
+  if (placement.length) placement[0].separate = true
+  list.push(...placement)
   if (node.kind === 'parallel') {
-    if (room) list.push(cmd('Add dry branch · ' + chain.branchLevel + '%', () => newPath(node)))
     list.push(cmd('Capture balance as macro', () => captureBalance(node)))
     list.push(cmd('Put all paths in series', () => flatten(node)))
   }
@@ -205,8 +234,11 @@ function insertActions(node) {
 
 function moveLabel(node, owner, fx, index) {
   const name = owner?.name || 'Shared'
-  const before = fx[index]
-  const gap = before ? ' · Before ' + before.name : fx.length ? ' · End' : ''
+  const before = fx[index],
+    after = fx[index - 1]
+  if (after?.kind === 'parallel') return node.name + ' → After ' + after.name + ' joins'
+  if (before?.kind === 'parallel') return node.name + ' → Before ' + before.name + ' splits'
+  const gap = before ? ' · Before ' + before.name : after ? ' · After ' + after.name : ''
   return node.name + ' → ' + name + gap
 }
 
@@ -263,7 +295,11 @@ function insertDrop(node, target, pointer) {
     fx = here.fx
     index = here.index + Number(after)
     side = after ? 'after' : 'before'
-    label = moveLabel(node, here.through.at(-1)?.lane || targetPart, fx, index)
+    label =
+      keys.join && anchor.kind === 'parallel'
+        ? node.name +
+          (after ? ' → After ' + anchor.name + ' joins' : ' → Before ' + anchor.name + ' splits')
+        : moveLabel(node, here.through.at(-1)?.lane || targetPart, fx, index)
   } else {
     const owner = get(keys.lane || keys.part)
     targetPart = owner && part(owner.id)

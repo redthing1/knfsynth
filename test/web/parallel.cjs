@@ -485,3 +485,44 @@ test('room reflections follow the editor and keep their tail through a live spli
     assert.deepEqual(tail[side], expected[side])
   }
 })
+
+test('put a run of processors on equal returns and retain their modulation and neighbours', () => {
+  const { patch, part } = strike()
+  const start = insert(patch, part, 'drive')
+  const bank = ['edge', 'transistor', 'filter', 'sweep'].map((kind) => insert(patch, part, kind))
+  const end = insert(patch, part, 'drive')
+  const link = route(patch, 'velocity', bank[2], 'cut', 13)
+  const before = copy(patch)
+  const stage = chain.split(patch, bank[0], bank.length)
+  assert.deepEqual(part.fx, [start, stage, end])
+  assert.deepEqual(
+    stage.lanes.map((l) => l.fx),
+    bank.map((f) => [f])
+  )
+  assert.deepEqual(
+    stage.lanes.map((l) => l.level),
+    [25, 25, 25, 25]
+  )
+  assert.equal(patch.links[0], link)
+  assert.equal(chain.parallelAt(patch, { owner: part, index: 1 }), stage)
+  assert.equal(chain.parallelAt(patch, { owner: part, index: 2 }), stage)
+  assert.equal(chain.parallelAt(patch, { owner: part }), undefined)
+  validate(patch)
+  chain.flatten(patch, stage)
+  assert.deepEqual(play(patch)().samples, play(before)().samples)
+})
+
+test('another return stays next to the current branch rather than splitting its last processor', () => {
+  const { patch, part } = strike()
+  const outer = insert(patch, part, 'parallel')
+  const rim = outer.lanes[1]
+  const inner = insert(patch, rim, 'parallel')
+  assert.equal(chain.parallelAt(patch, { owner: rim }), outer)
+  assert.equal(chain.parallelAt(patch, { owner: inner.lanes[0] }), inner)
+  assert.equal(chain.parallelAt(patch, { owner: part.sources[0] }), undefined)
+  insert(patch, part, 'parallel')
+  assert.equal(chain.parallelAt(patch, { owner: part, index: 1 }), undefined)
+  const prior = copy(patch)
+  assert.throws(() => chain.split(patch, outer, 3), /adjacent/)
+  assert.deepEqual(patch, prior)
+})

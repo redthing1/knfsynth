@@ -88,6 +88,7 @@ function addPath(p, stage, name = '', level = 0) {
 }
 
 const branchLevel = 25
+const equalLevel = (count) => 100 / count
 
 // adding a new return should be audible without rewriting the other levels
 // or their modulation. a new pair of dry branches sums to unity.
@@ -105,21 +106,46 @@ function insert(p, owner, kind, options = {}, at) {
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
   fx.splice(at ?? fx.length, 0, node)
   if (kind === 'parallel') {
-    addPath(p, node, '', 50)
-    addPath(p, node, '', 50)
+    addPath(p, node, '', equalLevel(2))
+    addPath(p, node, '', equalLevel(2))
   }
   return node
 }
 
-function split(p, node) {
+function split(p, node, count = 1) {
   if (node.kind === 'groups') throw Error('Groups must come first')
   const { fx, index, through, part } = locate(p, node)
+  if (count < 1 || index + count > fx.length) throw Error('Choose adjacent processors')
+  if (freeSlots(p, part) < 1 + Math.max(2, count)) throw Error('No free inserts')
+
+  // a single wrapped processor keeps the sound. spreading a series
+  // across the same input starts each return at an equal share.
   const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
-  // wrapping an existing processor must leave its sound alone.
-  stage.lanes[0].level = 100
-  stage.lanes[1].level = 0
-  stage.lanes[0].fx.push(...fx.splice(index + 1, 1))
+  const items = fx.splice(index + 1, count)
+  for (const [i, item] of items.entries()) {
+    const lane = stage.lanes[i] ?? addPath(p, stage)
+    lane.level = equalLevel(count)
+    lane.fx.push(item)
+  }
+  if (count === 1) stage.lanes[1].level = 0
   return stage
+}
+
+// adding alongside a lane belongs to its current split. a gap next to a
+// split in a straight chain can also feed that split directly.
+function parallelAt(p, { owner, index }) {
+  if (owner?.kind === 'lane') {
+    const { stage } = locate(p, owner)
+    if (stage.kind === 'parallel') return stage
+  }
+  if (owner && !owner.fx) return
+  const list = owner?.fx || p.bus
+  const at = index ?? list.length
+  const left = list[at - 1],
+    right = list[at]
+  if (left?.kind === 'parallel' && right?.kind === 'parallel') return
+  if (left?.kind === 'parallel') return left
+  if (right?.kind === 'parallel') return right
 }
 
 function stereoOnly(node) {
@@ -189,7 +215,9 @@ export const chain = {
   addPath,
   branch,
   branchLevel,
+  equalLevel,
   split,
+  parallelAt,
   move,
   contains,
   flatten,

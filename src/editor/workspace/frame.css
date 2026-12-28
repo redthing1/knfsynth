@@ -681,13 +681,13 @@ body {
 }
 
 .module-picker:has(.fx-header) .menu-item {
-  scroll-margin-top: 66px;
+  scroll-margin-top: 94px;
 }
 .module-picker .fx-header {
   position: sticky;
   top: -3px;
   z-index: 1;
-  min-width: min(200px, 75vw);
+  width: min(294px, 83vw);
   background: var(--knf-well);
   border-bottom: 1px solid var(--knf-grid);
 }
@@ -703,7 +703,6 @@ body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.module-picker .fx-new,
 .module-picker .fx-route {
   font-size: var(--knf-compact);
   color: var(--knf-muted);
@@ -712,6 +711,7 @@ body {
   justify-content: center;
   gap: 6px;
   padding: 3px 5px 5px;
+  min-height: 42px;
 }
 .module-picker .fx-slot {
   display: inline-flex;
@@ -721,7 +721,41 @@ body {
   font-weight: var(--knf-weight);
   color: var(--knf-ink);
 }
-.module-picker .fx-slot .kf-icon {
-  width: 12px;
-  height: 12px;
+.module-picker .fx-fork {
+  flex: none;
+  min-width: 82px;
+  padding-inline: 10px;
+  text-align: center;
+  border-inline: 1px solid var(--knf-grid);
+}
+.module-picker .fx-fork > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 16px;
+  position: relative;
+}
+.module-picker .fx-fork > *::before,
+.module-picker .fx-fork > *::after {
+  position: absolute;
+  content: '';
+  height: 1px;
+  background: var(--knf-grid);
+  width: 7px;
+}
+.module-picker .fx-fork > *::before {
+  left: -10px;
+}
+.module-picker .fx-fork > *::after {
+  right: -10px;
+}
+.module-picker .fx-added {
+  color: var(--knf-signal);
+}
+.module-picker .fx-header .kf-group {
+  flex: none;
+}
+.module-picker .fx-header .fx-owner {
+  max-width: none;
 }

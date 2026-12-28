@@ -35,7 +35,8 @@ function neighbours({ owner, index, band }, part) {
   const lane = owner?.kind === 'lane'
   let input = fx[gap - 1]
   if (part && input?.kind === 'groups') input = part.amp
-  let left = input?.name || part?.amp.name || 'Dry sum'
+  let left =
+    input?.kind === 'parallel' ? input.name + ' join' : input?.name || part?.amp.name || 'Dry sum'
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
     if (stage.kind === 'parallel') left = splitInput(p, stage)
@@ -45,17 +46,27 @@ function neighbours({ owner, index, band }, part) {
     }
   }
   const end = lane ? owner.name + ' level' : part ? 'Level' : p.main.name
-  return [left, fx[gap]?.name || end]
+  const next = fx[gap]
+  return [left, next?.kind === 'parallel' ? next.name + ' split' : next?.name || end]
 }
 
-function route([from, to], parallel) {
-  const edge = (name) => {
-    const text = span('fx-neighbour', name)
-    text.title = name
-    return text
-  }
-  const slot = parallel ? span('fx-slot', symbol('parallel'), 'Dry + FX') : span('fx-slot', 'FX')
-  return row('fx-route', edge(from), span('connector', '›'), slot, span('connector', '›'), edge(to))
+function neighbour(name) {
+  const text = span('fx-neighbour', name)
+  text.title = name
+  return text
+}
+
+function route(target, [from, to]) {
+  const sibling = target.owner?.kind === 'parallel' && target.owner
+  const split = target.parallel || sibling
+  const node = span('fx-slot', 'FX')
+  const amount = sibling ? chain.branchLevel : chain.equalLevel(2)
+  const other = sibling ? sibling.lanes.length + ' branches' : 'Dry ' + amount + '%'
+  const middle = split
+    ? div('fx-fork', span('unchanged', other), row('fx-added', node, span('share', amount + '%')))
+    : node
+  const edge = () => span('connector', '›')
+  return row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
 }
 
 function effects(target, part, room, newPath) {
@@ -76,34 +87,56 @@ function effects(target, part, room, newPath) {
   return items
 }
 
+function placements(place, room) {
+  if (place.owner?.kind === 'parallel') return [{ place, room }]
+  const choices = [{ label: 'Series', place, room }]
+  if (room >= chain.splitSlots)
+    choices.push({
+      label: 'Split here',
+      place: { ...place, parallel: true },
+      room: room - chain.splitSlots
+    })
+  const sibling = chain.parallelAt(editor.session.p, place)
+  if (sibling && room >= 1)
+    choices.push({ label: '+ Branch', place: { owner: sibling }, room: room - 1 })
+  return choices
+}
+
 export function chooseFx(anchor, place, part, room, newPath) {
-  const { owner } = place
-  const adding = owner?.kind === 'parallel'
-  const name = owner?.name || 'Shared'
-  const ends = neighbours(place, part)
-  const label = span('fx-owner', name)
-  const mode = adding
-    ? span('fx-new', 'Branch ' + (owner.lanes.length + 1) + ' · ' + chain.branchLevel + '%')
-    : room >= chain.splitSlots &&
-      segments('Place effect', ['Series', 'Parallel'], 'Series', (_, i) => show(!!i))
+  const choices = placements(place, room)
+  const label = span('fx-owner')
+  const mode =
+    choices.length > 1 &&
+    segments(
+      'Place effect',
+      choices.map((c) => c.label),
+      choices[0].label,
+      (_, i) => show(choices[i])
+    )
   const header = div('fx-header', row('add-as', label, mode))
   const preview = div('')
   header.append(preview)
   const list = div('')
-  function show(parallel) {
+  function show({ place, room }) {
     endAudition()
-    const remaining = room - (parallel ? chain.splitSlots : 0)
-    const description = [ends[0], parallel ? 'Dry + FX' : 'FX', ends[1]].join(' › ')
-    const target = { ...place, parallel, name: name + ' · ' + description }
-    const options = effects(target, part, remaining, newPath)
+    const { owner, parallel } = place
+    const name = owner?.name || 'Shared'
+    const ends = neighbours(place, part)
+    const newBranch = owner?.kind === 'parallel'
+    const slot = newBranch ? 'Branch ' + (owner.lanes.length + 1) : parallel ? 'Dry + FX' : 'FX'
+    const description = [ends[0], slot, ends[1]].join(' › ')
+    const target = { ...place, name: name + ' · ' + description }
+    const options = effects(target, part, room, newPath)
+    label.textContent = newBranch ? name + ' · ' + slot : name
+    label.title = target.name
     const before = options.find((o) => o.before)?.before
-    preview.replaceChildren(route(ends, parallel))
+    preview.replaceChildren(route(target, ends))
     if (before)
       preview.append(
         row('module-listen', span('', before.name + ' · Before level'), symbol('headphones'))
       )
     entries(list, 'Effect', options)
   }
-  show(false)
+  show(choices[0])
   showPicker(anchor, anchor.getAttribute('aria-label'), header, list)
 }

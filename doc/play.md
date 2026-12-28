@@ -34,7 +34,7 @@ On a filter inside a part, choose **+ FM**. Audition an existing source or add a
 
 Try [Spar](../web/index.html#spar/desk). Pull **Strike** down to hear the brass without its metallic attack. **Reach** moves the upper stack while the bass stays centred. Follow **Tine FM →** and change Ratio, or play the FM depth with pressure. Switch to B to hear a rounder attack.
 
-Open [Pincer](../web/index.html#pincer/desk) and press **Play**. Turn **Snap** down and move **Pinch**. A closes a high-pass and a low-pass around the note. B gives them the same input and adds the results. **Clamp** brings in the clipped sound. Bring Snap back up and play harder for a faster attack. Click **Response** on either filter or the mixer.
+Open [Pincer](../web/index.html#pincer/desk) and press **Play**. Turn **Snap** down and move **Pinch**. A closes a high-pass and a low-pass around the note. B gives them the same input and adds the results. **Clamp** brings in the clipped sound. Bring Snap back up and play harder for a faster attack. Click **Response** on either filter or the mixer. On A, try **Run in parallel**. It puts each filter on an equal return with the same assignments. Undo restores the series.
 
 Drag a number on the combined curve for cutoff and resonance. **Shift** slows the drag. Hover to read frequency and gain, or right-click to type a cutoff. The dashed line is the selected filter. The solid curve shows the result at low level, including phase cancellation, dry sound and branch levels. It stops at processors such as Drive and at independent source groups. Use the headphones to check what happens under drive. **Esc** returns to the previous view.
 
@@ -126,9 +126,13 @@ Choose **Ring** and draw how long each harmonic takes to fall 60 dB. Drag to the
 
 Use **+ FX** on the **part** to process the whole note after Amp. A filter before Amp closes with the key. A resonator after Amp can ring past the end of a short hit.
 
-Click **›** between two steps or **+ FX** at the end. The picker shows which signal comes in and what follows. Choose **Series** for one path, or **Parallel** to mix a dry branch and your new effect equally. Hold the headphones beside an effect to try that placement before adding it.
+In [Kiln](../web/index.html#kiln/desk), click **+ FX** after Fire. Hold a processor’s headphones while comparing placements.
 
-**+ Branch** adds another return to this split at 25%. **+ FX → Parallel** inside a branch splits just that signal. Read down to **Join** for effects on the sum. Drag a processor to another row, onto **+ Branch**, or across the join. Rest at the edge to scroll. Right-click an existing effect and choose **Put in parallel** to give it a dry branch starting at zero.
+- **Series** processes Fire’s output on Rim.
+- **Split here** sends Fire’s output through two equal paths, dry and processed. They meet before Rim’s level.
+- **+ Branch** adds a fourth return to Shell at 25%. It hears the same strike as Rim.
+
+Read down to **Join** for effects on the sum. Drag a processor there, to a branch or onto **+ Branch**. Rest at an edge to scroll. Right-click Lip and choose **Parallel with Fire** to put the two on equal returns. **Split off a dry branch** keeps Lip on its own path with the new return at zero.
 
 To reuse a processor or a split, choose **+ FX → Borrow FX**. Search for **Kiln**. **Shell** brings all three paths with their modulation. **Fire** brings just the drive and its controls. Hold **Hear** to listen in the receiving patch. You can also right-click a processor and copy it, then paste from **+ FX**.
 

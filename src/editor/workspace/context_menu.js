@@ -53,7 +53,19 @@ function actionsFor(m) {
   return []
 }
 
-const subjects = ['module', 'jump', 'lane', 'feed', 'source', 'part', 'chain', 'zone', 'pad', 'mix']
+const subjects = [
+  'module',
+  'jump',
+  'lane',
+  'join',
+  'feed',
+  'source',
+  'part',
+  'chain',
+  'zone',
+  'pad',
+  'mix'
+]
 const selector = subjects.map((key) => '[data-' + key + ']').join(',')
 
 export function contextMenus(root) {

@@ -590,6 +590,11 @@
   min-width: 125px;
   width: 100%;
 }
+.knf .kf-popup .menu-divider {
+  display: block;
+  margin: 2px 5px;
+  border-top: 1px solid var(--knf-grid);
+}
 .knf .kf-popup .kf-option {
   min-width: min(236px, 80vw);
 }
