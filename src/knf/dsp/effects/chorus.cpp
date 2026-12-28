@@ -28,7 +28,7 @@ chorus_settings::chorus_settings(const control_values& m, double sample_rate) no
       feedback(m.feedback() * .01), stack(m.type()) {
   // compensate for three decorrelated taps at the output only. keep
   // the feedback path at unity gain before applying the feedback knob.
-  const double angle = m.on() ? m.mix() * .0025 : 0;
+  const double angle = m.mix() * .0025;
   dry = signal::sine(.25 - angle);
   wet = signal::sine(angle) * (stack ? std::sqrt(3.) : 1.);
 }
@@ -88,11 +88,6 @@ double chorus::tap(const line& channel, double samples) const noexcept {
 void chorus::run(
     const control_values& model, double sample_rate, std::span<float> l, std::span<float> r
 ) noexcept {
-  if (!model.on() && (!filled || !current.wet)) {
-    reset();
-    return;
-  }
-
   const chorus_settings target(model, sample_rate);
   if (!filled) {
     current = target;

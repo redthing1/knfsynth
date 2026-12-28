@@ -246,9 +246,7 @@ void filter_channel::process(
     std::copy(audio.begin(), audio.end(), previous.begin());
   }
 
-  if (model.values.on()) {
-    current.run(model.values, key, rate, audio);
-  }
+  current.run(model.values, key, rate, audio);
 
   if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate)) {
     fading.reset();

@@ -3,7 +3,9 @@
 #include "knf/dsp/block.hpp"
 #include "knf/player/program.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <span>
 
 namespace knf::player {
@@ -69,11 +71,69 @@ private:
       tapped = true;
     }
 
+    bool monitoring(const module_spec& spec, std::span<const insert> children) const noexcept {
+      if (!listen.probe) {
+        return false;
+      }
+      if (spec.kind() == module_kind::lane && spec.id == listen.probe) {
+        return true;
+      }
+      return std::ranges::any_of(children, [&](const insert& child) {
+        return child.controls.spec().id == listen.probe;
+      });
+    }
+
+    bool active(insert& node, std::span<insert> children) noexcept {
+      auto& power = node.switches[io.slot];
+      const auto& spec = node.controls.spec();
+      if (spec.values(io.scope).on() || power.gain > 0 || monitoring(spec, children)) {
+        power.sleeping = false;
+        return true;
+      }
+
+      // retire the histories once the fade and any pre-fader audition end.
+      if (!power.sleeping) {
+        node.processor.reset(io.slot);
+        for (auto& child : children) {
+          child.reset(io.slot);
+        }
+        power = {0, true};
+      }
+      return false;
+    }
+
     void run(
         insert& node, const signal& audio, std::span<dsp::sample_block* const> input = {}
     ) noexcept {
       const dsp::effect_block block{audio, input, io.frames, listen.measure};
-      node.processor.process(io.slot, read(node.controls), io.pitch, io.rate, block);
+      const auto model = read(node.controls);
+      const double target = model.values.on();
+      auto& gain = node.switches[io.slot].gain;
+      if (gain < 0) {
+        gain = target;
+      }
+      if (gain == target) {
+        if (gain > 0) {
+          node.processor.process(io.slot, model, io.pitch, io.rate, block);
+        }
+        return;
+      }
+
+      // a path adds into the sum. the other inserts replace their input.
+      // in both cases the signal before the operation is the bypass sound.
+      std::array<dsp::sample_block, Channels> before;
+      for (unsigned ch = 0; ch < Channels; ++ch) {
+        std::copy_n(audio[ch]->begin(), io.frames, before[ch].begin());
+      }
+      node.processor.process(io.slot, model, io.pitch, io.rate, block);
+      const double step = 500. / io.rate;
+      for (unsigned i = 0; i < io.frames; ++i) {
+        gain = std::clamp(target, gain - step, gain + step);
+        for (unsigned ch = 0; ch < Channels; ++ch) {
+          auto& sample = (*audio[ch])[i];
+          sample = float(std::lerp(double(before[ch][i]), double(sample), gain));
+        }
+      }
     }
 
     void play(std::span<insert> steps, const signal& audio, split* work) noexcept {
@@ -81,13 +141,13 @@ private:
         auto [node, paths] = next(steps);
         const auto& spec = node.controls.spec();
         const bool before = !paths.empty() && listen.upper;
-        if (paths.empty()) {
-          run(node, audio);
-        } else {
-          if (before && listen.probe == spec.id) {
-            capture(audio);
-          }
-          if (spec.values(io.scope).on()) {
+        if (before && listen.probe == spec.id) {
+          capture(audio);
+        }
+        if (active(node, paths)) {
+          if (paths.empty()) {
+            run(node, audio);
+          } else {
             mix(node, paths, audio, work);
           }
         }
@@ -108,8 +168,7 @@ private:
       while (!paths.empty()) {
         auto [lane, effects] = next(paths);
         const auto& settings = lane.controls.spec();
-        const bool on = settings.values(io.scope).on();
-        if (!on && !listen.probe) {
+        if (!active(lane, effects)) {
           continue;
         }
 
@@ -125,9 +184,7 @@ private:
         if (listen.probe == settings.id) {
           capture(path);
         }
-        if (on) {
-          run(lane, wet, path);
-        }
+        run(lane, wet, path);
       }
       run(node, audio, wet);
     }

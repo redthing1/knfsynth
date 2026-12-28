@@ -337,3 +337,68 @@ test('solo meters follow the isolated sum and forget unheard peaks', () => {
   render(128)
   assert.ok(info().levels[lane.id].input > 0)
 })
+
+test('power fades the wet signal and discards the history of a silent subtree', () => {
+  const { patch } = strike()
+  const body = insert(patch, null, 'body', { mix: 100, decay: 1100 })
+  const group = chain.split(patch, body)
+  const nested = chain.split(patch, body)
+  const reference = play(patch)
+  reference(2400)
+  const fade = reference(256).samples.map((sample, i) => sample * Math.max(0, 1 - (i + 1) / 96))
+  assert.ok(fade.some((x) => Math.abs(x) > 1e-4))
+
+  for (const node of [body, nested.lanes[0], nested, group.lanes[0], group]) {
+    const render = play(patch)
+    const { post } = render(2400)
+    const power = (value) =>
+      post({ type: 'panel', changes: [{ id: node.id, key: 'on', value, scope: '' }] })
+    power(0)
+    assert.ok(difference(render(256).samples, fade) < 1e-6)
+    render(12000)
+    power(1)
+    const tail = render(4096)
+    for (const side of [tail.samples, tail.right]) assert.ok(side.every((x) => x === 0))
+  }
+})
+
+test('a zero fader runs the effect and a disabled return leaves its sibling alone', () => {
+  const { patch } = strike()
+  const chorus = insert(patch, null, 'chorus', { mix: 100, time: 11, depth: 0, feedback: 74 })
+  const [path, second] = chain.split(patch, chorus).lanes
+  second.level = 45
+  insert(patch, second, 'body', { mix: 100, decay: 1100 })
+  const normal = play(copy(patch))
+  const zero = play(copy(patch))
+  const off = play(copy(patch))
+  path.on = 0
+  const other = play(patch)
+  const toggle = (render, key) => {
+    const { post } = render(2222)
+    const set = (value) =>
+      post({ type: 'panel', changes: [{ id: path.id, key, value, scope: '' }] })
+    set(0)
+    render(1313)
+    set(key === 'on' ? 1 : 100)
+    return render(2000).samples
+  }
+  normal(3535)
+  other(3535)
+  const both = normal(2000).samples
+  const only = other(2000).samples
+  assert.ok(difference(both, only) > 1e-5)
+  assert.deepEqual(toggle(zero, 'level').subarray(128), both.subarray(128))
+  assert.deepEqual(toggle(off, 'on'), only)
+})
+
+test('headphones can reach a path inside a disabled mixer', () => {
+  const { patch } = strike()
+  const effect = insert(patch, null, 'body', { mix: 100, decay: 1000 })
+  const expected = play(patch)().samples
+  const group = chain.split(patch, effect)
+  const lane = group.lanes[0]
+  group.on = lane.on = 0
+  for (const target of [lane, effect]) {
+    assert.deepEqual(play(patch, target)().samples, expected)
+  }
+})

@@ -131,14 +131,10 @@ void effect::process(
         each(sides, [&](auto& filter, auto audio) { filter.process(model, key, rate, audio); });
       },
       [&](pair<resonator_state>& sides) {
-        if (m.on()) {
-          each(sides, [&](auto& body, auto audio) { body.run(model, key, rate, audio); });
-        }
+        each(sides, [&](auto& body, auto audio) { body.run(model, key, rate, audio); });
       },
       [&](pair<drive_state>& sides) {
-        if (m.on()) {
-          each(sides, [&](auto& shaper, auto audio) { drive(shaper.low, m, rate, audio); });
-        }
+        each(sides, [&](auto& shaper, auto audio) { drive(shaper.low, m, rate, audio); });
       },
       [&](pair<return_gain>& sides) {
         for (unsigned ch = 0; ch < block.audio.size(); ++ch) {

@@ -6,6 +6,7 @@
 #include "knf/player/modulation.hpp"
 #include "knf/player/repeat.hpp"
 
+#include <array>
 #include <map>
 #include <memory>
 
@@ -27,7 +28,20 @@ struct insert {
   dsp::effect processor;
   unsigned extent;
 
+  struct power {
+    // start a new note at its chosen setting. only live switches need a fade.
+    double gain = -1;
+    bool sleeping{};
+  };
+
+  std::array<power, limits::voices> switches;
+
   insert(const module_spec& spec, unsigned extent) : controls(spec), extent(extent) {}
+
+  void reset(unsigned slot) noexcept {
+    switches[slot] = {};
+    processor.reset(slot);
+  }
 };
 
 enum class onset { pending, started, missed };

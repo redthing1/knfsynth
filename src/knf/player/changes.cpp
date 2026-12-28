@@ -8,18 +8,20 @@ namespace {
 
 bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noexcept {
   if (!from || from->processor.size() != to.processor.size()) {
-    to.processor.reset(slot);
+    to.reset(slot);
     return false;
   }
 
   const auto old = from->controls.spec().kind();
   const auto next = to.controls.spec().kind();
+  // an edited branch may have acquired a ringing processor while it was off.
+  to.switches[slot] = {from->switches[slot].gain, false};
   if (old == next) {
     to.processor.inherit(slot, from->processor);
   } else if (is_filter(old) && is_filter(next)) {
     to.processor.change_filter(slot, from->processor, previous(*from));
   } else {
-    to.processor.reset(slot);
+    to.reset(slot);
     return false;
   }
   return true;

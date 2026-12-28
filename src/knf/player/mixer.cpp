@@ -16,7 +16,7 @@ void mixer::reset(std::span<insert> bus) noexcept {
   isolated.echo.reset();
   for (auto& effect : bus) {
     for (unsigned slot = 0; slot < effect.processor.size(); ++slot) {
-      effect.processor.reset(slot);
+      effect.reset(slot);
     }
   }
 
@@ -36,7 +36,7 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
     selected = id;
     isolated.echo.reset();
     for (auto& effect : bus) {
-      effect.processor.reset(1);
+      effect.reset(1);
     }
   }
 
