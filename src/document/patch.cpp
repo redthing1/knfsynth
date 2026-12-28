@@ -118,6 +118,11 @@ void side::layers(value data, patch& sound) {
       }
     });
     inserts(get(row, "fx"), layer.inserts, limits::chain, layer.pad);
+    if (auto sends = get(row, "sends")) {
+      list(sends, limits::bus, "Invalid group sends", [&](value item) {
+        layer.sends.push_back({module(item, layer.pad), reference(get(item, "to"))});
+      });
+    }
   });
   check(used == pads, "Invalid pad without parts");
 

@@ -1,4 +1,4 @@
-import { canFeed } from './oscillators.js'
+import { clean } from './cleanup.js'
 import {
   labels,
   defs,
@@ -10,7 +10,6 @@ import {
   fixed,
   canDrive,
   limits,
-  shapes,
   carries
 } from '../../knf/patch/catalog.js'
 import { blockedSources, copyMovement, pasteMovement } from './movements.js'
@@ -26,7 +25,7 @@ import {
   partOf,
   spec,
   targetTypes,
-  modules,
+  setLanes,
   read as patchRead
 } from './patch.js'
 
@@ -120,11 +119,7 @@ function addPad(p, name, key, main = 'Centre', alt = 'Ghost', choke = '') {
   p.pads.push(pad)
   return pad
 }
-function setLanes(p, lanes) {
-  while (lanes.length && !lanes.at(-1)) lanes.pop()
-  if (lanes.length) p.automation = lanes
-  else delete p.automation
-}
+
 // slot numbers belong to a patch. copying a source or changing display
 // order must never reassign a lane that the host is already automating.
 function publish(p, macro, slot) {
@@ -143,76 +138,15 @@ function publish(p, macro, slot) {
   )
 }
 
-function clean(p) {
-  const known = new Map(modules(p).map((m) => [m.id, m]))
-  const src = new Set([...p.mods, ...fixed].map((m) => m.id))
-  for (const b of p.parts) {
-    if (b.output && !groups.destination(p, b)) delete b.output
-    if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
-    const sources = new Map(b.sources.map((m) => [m.id, m]))
-    for (const m of b.sources) {
-      if (m.to && !canFeed(b, m, sources.get(m.to))) m.to = ''
-      for (const v of Object.values(m.variants || {})) {
-        if (v.to && !sources.has(v.to)) v.to = ''
-        v.outgoing = v.outgoing.filter((id) => sources.has(id))
-      }
-    }
-  }
-  if (p.automation)
-    setLanes(
-      p,
-      p.automation.map((id) => (known.get(id)?.kind === 'macro' ? id : ''))
-    )
-  const connected = (l) => {
-    if (!src.has(l.via)) l.via = ''
-    return src.has(l.from)
-  }
-  p.links = p.links.filter((l) => connected(l) && !!defs[known.get(l.to)?.kind]?.[l.key]?.span)
-  // A controller can be removed while its destination engine is parked.
-  // Retire that connection and just its own stroke exceptions together.
-  const saved = new Set()
-  for (const m of known.values())
-    for (const v of Object.values(m.variants || {})) {
-      v.parked = v.parked.filter(connected)
-      for (const r of v.parked) saved.add(r.id)
-      for (const fields of Object.values(v.locals))
-        for (const field of Object.keys(fields)) {
-          const id = field.split('.')[0]
-          if (id !== v.id && !saved.has(id)) delete fields[field]
-        }
-    }
-  for (const l of p.links) known.set(l.id, l)
-  for (const [scope, locals] of Object.entries(p.local)) {
-    for (const field of Object.keys(locals)) {
-      const [id, k] = field.split('.'),
-        m = known.get(id)
-      const b = m && partOf(p, m.kind === 'route' ? m.to : id)
-      if (!b?.pad || b.pad !== scope.slice(0, -1) || (!spec(p, m, k) && shapes[m.kind]?.key !== k))
-        delete locals[field]
-    }
-    if (!Object.keys(locals).length) delete p.local[scope]
-  }
-  for (const ev of p.seq.events)
-    for (const id of Object.keys(ev.holds)) if (!known.has(id)) delete ev.holds[id]
-  if (p.views) {
-    const ids = new Set([...known.keys(), ...saved, ...p.pads.map((x) => x.id)])
-    for (const v of p.views) v.fields = v.fields.filter((path) => ids.has(path.split('.')[0]))
-    p.views = p.views.filter(
-      (v) => v.fields.length && (!v.pad || p.pads.some((d) => d.id === v.pad))
-    )
-  }
-}
-
 function remove(p, m) {
   if (groups.lanes(p).includes(m)) {
     groups.remove(p, m)
-    clean(p)
     return true
   }
   const b = partOf(p, m.id)
   const list = chain.isInsert(m)
     ? chain.locate(p, m)?.fx
-    : [p.parts, p.mods, p.links, p.seq.events, b?.sources].find((a) => a?.includes(m))
+    : [p.parts, p.mods, p.links, p.seq.events, b?.sources, b?.sends].find((a) => a?.includes(m))
   if (
     !list ||
     (list === b?.sources && list.length < 2) ||

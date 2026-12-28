@@ -44,7 +44,10 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   return result;
 }
 
-bool program::add(module_spec& spec, target* destination) {
+bool program::add(module_spec& spec, target* destination, const path* owner) {
+  if (owner && owner->data.pad) {
+    spec.enable_strokes();
+  }
   if (!spec.valid()) {
     return false;
   }
@@ -53,7 +56,9 @@ bool program::add(module_spec& spec, target* destination) {
       return false;
     }
   }
-  return index.emplace(spec.id, entry{&spec, destination}).second;
+  return index
+      .emplace(spec.id, entry{.module = &spec, .destination = destination, .owner = owner})
+      .second;
 }
 
 bool program::build() {

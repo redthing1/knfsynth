@@ -20,7 +20,8 @@ function chainNodes(fx) {
     return [m, ...m.lanes.flatMap((lane) => [lane, ...chainNodes(lane.fx)])]
   })
 }
-const constituents = (p) => [...p.sources, ...chainNodes(p.fx), p.amp]
+const groupMixer = (p) => (p.bus[0]?.kind === 'groups' ? p.bus[0] : null)
+const constituents = (p) => [...p.sources, ...chainNodes(p.fx), p.amp, ...(p.sends || [])]
 const modules = (p) => [
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
   ...p.mods,
@@ -34,7 +35,7 @@ const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
-const partTypes = new Set([...synths, ...effectsFor(true), 'parallel', 'lane', 'amp'])
+const partTypes = new Set([...synths, ...effectsFor(true), 'parallel', 'lane', 'amp', 'feed'])
 const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'echo', 'main'])
 const targetTypes = new Set([...audioTypes, ...motionTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
@@ -69,7 +70,8 @@ function title(p, m, k) {
   }
   const b = partOf(p, m.id),
     cap = spec(p, m, k)?.name
-  return [b && m !== b ? b.name : '', m.kind === 'macro' && cap ? '' : m.name, cap]
+  const name = m.kind === 'feed' ? lookup(p, m.to)?.name : m.name
+  return [b && m !== b ? b.name : '', m.kind === 'macro' && cap ? '' : name, cap]
     .filter(Boolean)
     .join(' · ')
 }
@@ -120,6 +122,12 @@ function flattenStroke(nodes, scope, fields) {
   return parked
 }
 
+function setLanes(p, lanes) {
+  while (lanes.length && !lanes.at(-1)) lanes.pop()
+  if (lanes.length) p.automation = lanes
+  else delete p.automation
+}
+
 function unique(names, name) {
   if (!names.some((t) => t.name === name)) return name
   let i = 2
@@ -131,6 +139,8 @@ function unique(names, name) {
 export {
   uid,
   chainNodes,
+  groupMixer,
+  setLanes,
   clamp,
   all,
   modules,

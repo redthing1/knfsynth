@@ -1,12 +1,20 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const strike = require('./support/render.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { addPart, insert, remove, route, addMod } = require('../../src/editor/model/compose.js')
+const {
+  addPad,
+  addPart,
+  insert,
+  remove,
+  route,
+  addMod
+} = require('../../src/editor/model/compose.js')
 const { changes } = require('../../src/editor/model/changes.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { copyParts, localParts, paste } = require('../../src/editor/model/transfer.js')
@@ -180,4 +188,225 @@ test('groups receive only parts and can only precede the shared chain', () => {
   assert.equal(groups.lanes(p).length, limits.bus - 5)
   assert.throws(() => groups.add(p, [b]))
   validate(p)
+})
+
+test('a send taps the stereo part after its own inserts and before its output group', () => {
+  const { p, a } = chord()
+  p.parts = [a]
+  Object.assign(a.sources[0], { unison: 5, stereo: 62 })
+  insert(p, a, 'drive', { drive: 12, mix: 67 })
+  const dry = render(p)
+  const straight = groups.add(p, [a], 'Straight')
+  straight.level = 23
+  const via = [12, 22, 46, 20].map((level, i) => {
+    const lane = groups.add(p, [], 'Path ' + i)
+    groups.send(p, a, lane, { level })
+    return lane
+  })
+  const send = groups.feed(a, via[1])
+  const dial = addMod(p, 'macro', 'Lift', { value: 50 })
+  route(p, dial, send, 'level', 40)
+
+  const mixed = render(p)
+  const post = render(p, via[1])
+  const alone = render(p, send)
+  assert.equal(mixed.info().controls[send.id][1], 42)
+  for (const ch of ['samples', 'right']) {
+    assert.ok(
+      difference(
+        mixed[ch],
+        dry[ch].map((v) => v * 1.43)
+      ) < 1e-7
+    )
+    assert.ok(
+      difference(
+        post[ch],
+        dry[ch].map((v) => v * 0.42)
+      ) < 1e-7
+    )
+    assert.deepEqual(alone[ch], post[ch])
+  }
+  const mute = copy(p)
+  groups.mixer(mute).on = 0
+  assert.deepEqual(render(mute).samples, dry.samples)
+  const published = copy(p)
+  send.level = 18
+  assert.deepEqual(changes(published, p), [{ id: send.id, key: 'level', scope: '', value: 18 }])
+})
+
+test('moving sends during a held chord follows the current level through edits and undo', () => {
+  const { p, a } = chord()
+  p.parts = [a]
+  const x = groups.add(p, [], 'A')
+  const y = groups.add(p, [], 'B')
+  const run = play(p),
+    reference = play(copy(p))
+  const { post } = run(721)
+  reference(721)
+  const apply = () => post({ type: 'program', patch: p })
+  const check = (length, extra) => {
+    const mix = run(length)
+    const dry = reference(length)
+    for (const ch of ['samples', 'right']) {
+      const goal = dry[ch].map((v, i) => v * (1 + extra(i)))
+      assert.ok(difference(mix[ch], goal) < 1e-7)
+    }
+  }
+  y.level = 0
+  const send = groups.send(p, a, x, { level: 75 })
+  apply()
+  check(44, (i) => i / 192)
+  groups.lanes(p).reverse()
+  apply()
+  check(49, (i) => (44 + i) / 192)
+  const on = (value) =>
+    post({ type: 'panel', changes: [{ id: send.id, key: 'on', value, scope: '' }] })
+  on(0)
+  check(66, (i) => (93 - i) / 192)
+  on(1)
+  check(227, (i) => Math.min(0.75, (27 + i) / 192))
+  remove(p, send)
+  apply()
+  check(155, (i) => Math.max(0, 0.75 - i / 192))
+})
+
+test('dropping the last mixer mid-fade resets direct gain for the next mixer', () => {
+  const { p, a } = chord()
+  p.parts = [a]
+  const x = groups.add(p, [a], 'Left')
+  const y = groups.add(p, [], 'Right')
+  const run = play(p)
+  const dry = play(copy(p))
+  const { post } = run(314)
+  dry(314)
+
+  const match = (length) => {
+    post({ type: 'program', patch: p })
+    const expected = dry(length)
+    const heard = run(length)
+    for (const ch of ['samples', 'right']) assert.ok(difference(heard[ch], expected[ch]) < 1e-7)
+  }
+  groups.assign(p, [a], y)
+  match(49)
+  remove(p, y)
+  remove(p, x)
+  match(54)
+  groups.add(p, [], 'Fresh')
+  match(225)
+})
+
+test('multiple sends meet before the insert and follow a part solo', () => {
+  const { p, a, b } = chord()
+  const dry = render(p)
+  const lane = groups.add(p, [], 'Edge')
+  const sends = [a, b].map((part) => groups.send(p, part, lane, { level: 100 }))
+  const drive = { drive: 20, type: 1, mix: 100 }
+  insert(p, lane, 'drive', drive)
+  const pair = copy(p)
+  pair.bus = []
+  pair.parts.pop()
+  for (const part of pair.parts) delete part.sends
+  insert(pair, null, 'drive', drive)
+  const together = render(pair)
+  const full = render(p)
+  const returnOnly = render(p, lane)
+  for (const ch of ['samples', 'right']) {
+    assert.deepEqual(returnOnly[ch], together[ch])
+    assert.ok(difference(full[ch], sum(dry[ch], together[ch])) < 1e-7)
+  }
+  sends[1].on = 0
+  assert.ok(render(p, sends[1]).samples.every((x) => !x))
+  const single = copy(p)
+  single.parts = [single.parts[0]]
+  const mix = play(p)
+  const solo = play(single)
+  const { post } = mix(278)
+  solo(278)
+  post({ type: 'solo', id: a.id })
+  mix(321)
+  solo(321)
+  assert.ok(difference(mix(1536).samples, solo(1536).samples) < 1e-7)
+})
+
+test('a send and its modulation can belong to just one drum stroke', () => {
+  const p = build('Throw', 'Drum')
+  const pad = addPad(p, 'Snare', 38)
+  const b = addPart(p, 'noise', 'Wire', pad.id, { seed: 8 })
+  p.echo.on = 0
+  p.main.level = -18
+  const play = (alt) => strike(p, { keys: [38], pad: pad.id, alt, frames })
+  const hit = play(false)
+  const ghost = play(true)
+  const lane = groups.add(p, [], 'Air')
+  const send = groups.send(p, b, lane, { on: 0, level: 8 })
+  const amount = addMod(p, 'macro', 'Throw', { value: 50 })
+  const link = route(p, amount, send, 'level', 10)
+  const scope = pad.id + 'B'
+  p.local[scope] = { [send.id + '.on']: 1, [send.id + '.level']: 20, [link.id + '.amount']: 50 }
+  validate(p)
+  assert.deepEqual(play(false), hit)
+  assert.ok(ghost.some((x) => Math.abs(x) > 1e-3))
+  assert.ok(
+    difference(
+      play(true),
+      ghost.map((v) => v * 1.45)
+    ) < 1e-7
+  )
+  const room = groups.add(p, [], 'Space')
+  assert.deepEqual(groups.available(p, b), [room])
+  groups.move(p, b, send, room)
+  assert.deepEqual(groups.senders(p, lane), [])
+  assert.equal(groups.feed(b, room), send)
+  assert.equal(link.to, send.id)
+  assert.ok(
+    difference(
+      play(true),
+      ghost.map((v) => v * 1.45)
+    ) < 1e-7
+  )
+  groups.remove(p, room)
+  assert.equal(p.local[scope], undefined)
+  assert.equal(p.links.length, 0)
+  assert.deepEqual(play(true), ghost)
+})
+
+test('a duplicate keeps send automation while a borrowed part sheds its local destinations', () => {
+  const { p, a } = chord()
+  const x = groups.add(p, [], 'Room', [a])
+  const send = groups.feed(a, x)
+  const mod = addMod(p, 'env')
+  route(p, mod, send, 'level', 50)
+  const next = paste(p, localParts(p, [a]))
+  const other = groups.feed(next, x)
+  assert.notEqual(send.id, other.id)
+  assert.equal(p.links.at(-1).to, other.id)
+  const bundle = copyParts(p, [a])
+  assert.equal(bundle.parts[0].sends, undefined)
+  assert.deepEqual(bundle.links, [])
+  assert.deepEqual(bundle.mods, [])
+  groups.assign(p, [a], x)
+  assert.equal(a.sends, undefined)
+  assert.deepEqual(groups.senders(p, x), [next])
+  assert.equal(p.links.length, 1)
+  remove(p, x)
+  assert.equal(next.sends, undefined)
+  assert.equal(p.links.length, 0)
+  validate(p)
+})
+
+test('A return accepts one connection per part. Feedback and foreign destinations are rejected', () => {
+  const { p, a } = chord()
+  const x = groups.add(p, [a], 'Group')
+  const y = groups.add(p, [], 'Reverb')
+  const feed = groups.send(p, a, y)
+  assert.equal(groups.send(p, a, y), feed)
+  assert.throws(() => groups.send(p, a, x))
+  validate(p)
+  for (const to of [a.id, x.id, groups.mixer(p).id, 'main']) {
+    const next = copy(p)
+    next.parts[0].sends[0].to = to
+    assert.throws(() => validate(next))
+  }
+  a.sends.push({ ...feed, id: 'n' + ++p.serial })
+  assert.throws(() => validate(p))
 })

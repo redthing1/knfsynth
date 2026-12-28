@@ -272,7 +272,7 @@ const defs = {
     wait: ms('Onset', 0, 500),
     level: db('Level', -5),
     pan: percent('Pan'),
-    send: range('Send', 0),
+    send: { ...range('Echo', 0), hint: 'Send to Echo independently of the main output' },
     gate: choice('Trigger', ['Key down', 'Key up']),
     length: ms('Hold', 0, 1800),
     duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 })
@@ -398,6 +398,10 @@ const defs = {
     operation: choice('Operation', Object.values(operations)),
     left: { ...percent('A'), hint: 'Offset before combining' },
     right: { ...percent('B'), hint: 'Offset before combining' }
+  },
+  feed: {
+    on: toggle,
+    level: range('Send', 25)
   }
 }
 const labels = {
@@ -417,6 +421,7 @@ const labels = {
   room: 'Room',
   parallel: 'Parallel',
   groups: 'Groups',
+  feed: 'Send',
   lane: 'Path',
   amp: 'Amplitude',
   env: 'Envelope',

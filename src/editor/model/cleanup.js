@@ -1,0 +1,75 @@
+import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
+import { canFeed } from './oscillators.js'
+import { groupMixer, modules, partOf, setLanes, spec } from './patch.js'
+
+// prune outputs first. their removal may retire modulation targets,
+// stroke exceptions and fields on a saved strip in the same edit.
+function outputs(p) {
+  const valid = new Set(groupMixer(p)?.lanes.map((m) => m.id))
+  for (const b of p.parts) {
+    if (b.output && !valid.has(b.output)) delete b.output
+    if (!b.sends) continue
+    b.sends = b.sends.filter((m) => valid.has(m.to) && m.to !== b.output)
+    if (!b.sends.length) delete b.sends
+  }
+}
+
+export function clean(p) {
+  outputs(p)
+  const known = new Map(modules(p).map((m) => [m.id, m]))
+  const src = new Set([...p.mods, ...fixed].map((m) => m.id))
+  for (const b of p.parts) {
+    if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
+    const sources = new Map(b.sources.map((m) => [m.id, m]))
+    for (const m of b.sources) {
+      if (m.to && !canFeed(b, m, sources.get(m.to))) m.to = ''
+      for (const v of Object.values(m.variants || {})) {
+        if (v.to && !sources.has(v.to)) v.to = ''
+        v.outgoing = v.outgoing.filter((id) => sources.has(id))
+      }
+    }
+  }
+  if (p.automation)
+    setLanes(
+      p,
+      p.automation.map((id) => (known.get(id)?.kind === 'macro' ? id : ''))
+    )
+  const connected = (l) => {
+    if (!src.has(l.via)) l.via = ''
+    return src.has(l.from)
+  }
+  p.links = p.links.filter((l) => connected(l) && !!defs[known.get(l.to)?.kind]?.[l.key]?.span)
+  // A controller can be removed while its destination engine is parked.
+  // Retire that connection and just its own stroke exceptions together.
+  const saved = new Set()
+  for (const m of known.values())
+    for (const v of Object.values(m.variants || {})) {
+      v.parked = v.parked.filter(connected)
+      for (const r of v.parked) saved.add(r.id)
+      for (const fields of Object.values(v.locals))
+        for (const field of Object.keys(fields)) {
+          const id = field.split('.')[0]
+          if (id !== v.id && !saved.has(id)) delete fields[field]
+        }
+    }
+  for (const l of p.links) known.set(l.id, l)
+  for (const [scope, locals] of Object.entries(p.local)) {
+    for (const field of Object.keys(locals)) {
+      const [id, k] = field.split('.'),
+        m = known.get(id)
+      const b = m && partOf(p, m.kind === 'route' ? m.to : id)
+      if (!b?.pad || b.pad !== scope.slice(0, -1) || (!spec(p, m, k) && shapes[m.kind]?.key !== k))
+        delete locals[field]
+    }
+    if (!Object.keys(locals).length) delete p.local[scope]
+  }
+  for (const ev of p.seq.events)
+    for (const id of Object.keys(ev.holds)) if (!known.has(id)) delete ev.holds[id]
+  if (p.views) {
+    const ids = new Set([...known.keys(), ...saved, ...p.pads.map((x) => x.id)])
+    for (const v of p.views) v.fields = v.fields.filter((path) => ids.has(path.split('.')[0]))
+    p.views = p.views.filter(
+      (v) => v.fields.length && (!v.pad || p.pads.some((d) => d.id === v.pad))
+    )
+  }
+}

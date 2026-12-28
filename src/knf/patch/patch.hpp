@@ -21,6 +21,11 @@ struct insert_stage {
 
 using insert_chain = std::vector<insert_stage>;
 
+struct group_send {
+  module_spec settings;
+  node_id to;
+};
+
 struct part {
   module_spec settings{module_kind::part};
   module_spec amp{module_kind::amp};
@@ -28,6 +33,7 @@ struct part {
   node_id rule{};
   node_id output{}; // zero goes straight to the common inserts
   std::vector<generator> sources;
+  std::vector<group_send> sends;
   insert_chain inserts;
 };
 
@@ -59,6 +65,12 @@ struct patch {
   insert_chain inserts;
   module_spec echo{module_kind::echo, ids::echo};
   module_spec output{module_kind::main, ids::main};
+
+  // the first input carries parts going straight to the common inserts.
+  unsigned group_inputs() const noexcept {
+    const auto lanes = groups();
+    return lanes.empty() ? 0 : 1 + unsigned(lanes.size());
+  }
 
   std::span<const insert_stage> groups() const noexcept {
     if (!inserts.empty() && inserts.front().module.kind() == module_kind::groups) {

@@ -46,13 +46,14 @@ struct insert {
 
 enum class onset { pending, started, missed };
 
-struct output_fade {
-  unsigned previous{};
-  double weight{};
+struct feed {
+  target controls;
+  unsigned destination;
 };
 
 struct part_timing {
-  output_fade routing;
+  // index zero is the direct signal, also the initial mix without groups.
+  std::array<double, limits::bus> levels{1.};
   double duration{};
   onset attack{};
   bool stereo{};
@@ -62,6 +63,8 @@ struct path {
   const part& data;
   repeat_rule* rule{};
   unsigned destination{};
+  unsigned outputs{};
+  std::vector<feed> sends;
   target amp;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
@@ -117,9 +120,10 @@ class program {
   target echo, output;
 
   program(patch&&, pattern&&);
-  bool add(module_spec&, target* destination = nullptr);
+  bool add(module_spec&, target* destination = nullptr, const path* owner = nullptr);
   bool build();
   bool build_path(part&);
+  bool build_outputs(part&, path&);
   bool build_chain(insert_chain&, path* owner = nullptr);
   bool build_routes();
   bool valid_phrase(const phrase&) const noexcept;

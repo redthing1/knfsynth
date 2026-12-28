@@ -51,16 +51,44 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   plan.reserve(count);
   for (unsigned i = 0; i < count; ++i) {
     auto& model = *order[i].module;
-    if (owner && owner->data.pad) {
-      model.enable_strokes();
-    }
     auto& effect = plan.emplace_back(model, order[i].extent);
-    if (!add(model, &effect.controls)) {
+    if (!add(model, &effect.controls, owner)) {
       return false;
     }
-    auto& entry = index.at(model.id);
-    entry.processor = &effect;
-    entry.owner = owner;
+    index.at(model.id).processor = &effect;
+  }
+  return true;
+}
+
+bool program::build_outputs(part& layer, path& result) {
+  const auto groups = sound.groups();
+  if (groups.size() >= limits::bus || layer.sends.size() > groups.size()) {
+    return false;
+  }
+  const auto destination = [&](node_id id) -> unsigned {
+    const auto group =
+        std::ranges::find(groups, id, [](const auto& lane) { return lane.module.id; });
+    return group == groups.end() ? 0 : 1 + unsigned(group - groups.begin());
+  };
+  result.outputs = sound.group_inputs();
+  result.destination = destination(layer.output);
+  if (layer.output && !result.destination) {
+    return false;
+  }
+
+  std::bitset<limits::bus> used;
+  used.set(result.destination);
+  result.sends.reserve(layer.sends.size());
+  for (auto& send : layer.sends) {
+    const auto slot = destination(send.to);
+    if (!slot || used[slot] || send.settings.kind() != module_kind::feed) {
+      return false;
+    }
+    used.set(slot);
+    auto& wire = result.sends.emplace_back(target(send.settings), slot);
+    if (!add(send.settings, &wire.controls, &result)) {
+      return false;
+    }
   }
   return true;
 }
@@ -74,24 +102,11 @@ bool program::build_path(part& layer) {
     return false;
   }
 
-  auto bind = [&](module_spec& spec, target* controls = nullptr) {
-    if (layer.pad) {
-      spec.enable_strokes();
-    }
-    return add(spec, controls);
-  };
-
   auto& result = paths.emplace_back(layer);
-  if (layer.output) {
-    const auto groups = sound.groups();
-    const auto group = std::ranges::find(groups, layer.output, [](const auto& lane) {
-      return lane.module.id;
-    });
-    if (group == groups.end()) {
-      return false;
-    }
-    result.destination = 1 + unsigned(group - groups.begin());
+  if (!build_outputs(layer, result)) {
+    return false;
   }
+
   if (layer.rule) {
     // all rules are in place before the first path takes a reference.
     const auto rule =
@@ -101,12 +116,9 @@ bool program::build_path(part& layer) {
     }
     result.rule = &*rule;
   }
-  if (!bind(layer.settings) || !bind(layer.amp, &result.amp)) {
+  if (!add(layer.settings, nullptr, &result) || !add(layer.amp, &result.amp, &result)) {
     return false;
   }
-
-  index.at(layer.settings.id).owner = &result;
-  index.at(layer.amp.id).owner = &result;
 
   const auto order = wire_sources(layer.sources);
   if (order.empty()) {
@@ -118,12 +130,10 @@ bool program::build_path(part& layer) {
     auto& source = result.sources.emplace_back(node->module);
     source.feeds = feeds;
     source.receives = receives;
-    if (!bind(node->module, &source.controls)) {
+    if (!add(node->module, &source.controls, &result)) {
       return false;
     }
-    auto& entry = index.at(node->module.id);
-    entry.generator = &source;
-    entry.owner = &result;
+    index.at(node->module.id).generator = &source;
   }
 
   return build_chain(layer.inserts, &result);

@@ -35,6 +35,52 @@ double tail_ms(const path& path, const voice& note) noexcept {
   return length;
 }
 
+void route_outputs(
+    part_audio& audio,
+    const path& layer,
+    part_timing& timing,
+    render_time time,
+    node_id probe,
+    auto read
+) noexcept {
+  audio.count = 0;
+  if (!layer.outputs) {
+    return;
+  }
+
+  std::array<double, limits::bus> levels{};
+  levels[layer.destination] = 1;
+  unsigned tapped = 0;
+  for (const auto& send : layer.sends) {
+    if (send.controls.spec().id == probe) {
+      tapped = send.destination;
+    }
+    const auto& settings = read(send.controls).values;
+    if (settings.on()) {
+      levels[send.destination] = settings.level() * .01;
+    }
+  }
+
+  // a new strike starts at its intended balance. held notes slew from
+  // the actual level reached, including through a move followed by undo.
+  audio.slew = 1 / (.004 * time.rate);
+  for (unsigned i = 0; i < layer.outputs; ++i) {
+    auto& previous = timing.levels[i];
+    const double from = timing.attack == onset::started ? previous : levels[i];
+    if (from || levels[i]) {
+      const group_level output{i, from, levels[i]};
+      audio.outputs[audio.count++] = output;
+      if (tapped && tapped == i) {
+        audio.capture = part_audio::probe::group;
+        audio.tapped = output;
+      }
+      previous = output.gain(audio.slew * time.frames);
+    } else {
+      previous = 0;
+    }
+  }
+}
+
 double envelope_end(const control_values& amp, double gate) noexcept {
   const double decay = amp.wait() + amp.a() + amp.d();
   if (!amp.s() && decay <= gate) {
@@ -207,7 +253,6 @@ activity renderer::render(
     audio.apply_envelope(amp, time, skip, age, gate, capture);
   }
 
-  timing.attack = onset::started;
   const auto read = [&](const target& node) {
     return node.read(current, note.scope, note.controls, &local);
   };
@@ -242,11 +287,13 @@ activity renderer::render(
     capture |= mono.process(layer.inserts, block, listen, read);
   }
 
+  audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
+  route_outputs(audio, layer, timing, time, listen.probe, read);
+  timing.attack = onset::started;
   audio.level =
       signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
   audio.pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
   audio.send_gain = amp.send() * .01;
-  audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
   if (listen.probe == layer.data.amp.id) {
     audio.capture = part_audio::probe::send;
   }

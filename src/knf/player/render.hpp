@@ -50,13 +50,26 @@ struct note_input {
   double pitch, velocity;
 };
 
+struct group_level {
+  unsigned slot;
+  double from, to;
+
+  double gain(double travel) const noexcept {
+    return std::clamp(to, from - travel, from + travel);
+  }
+};
+
 struct part_audio {
-  enum class probe { none, tap, send };
+  enum class probe { none, tap, send, group };
 
   dsp::source_mix left, right;
   bool stereo = false;
   double level, pan, send_gain;
+  std::array<group_level, limits::bus> outputs;
+  unsigned count{};
+  double slew{};
   probe capture;
+  group_level tapped;
 
   // keep the choice of channel layout outside the sample loops.
   void with_layout(auto run) const noexcept {

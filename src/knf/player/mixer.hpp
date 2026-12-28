@@ -47,7 +47,7 @@ public:
     return audition;
   }
 
-  void begin(unsigned frames, unsigned groups) noexcept;
+  void begin(unsigned frames, unsigned inputs) noexcept;
 
   void sum(path&, const part_audio&, const voice&, render_time) noexcept;
 

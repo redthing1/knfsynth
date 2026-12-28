@@ -90,20 +90,23 @@ struct group_order {
 
   void apply(path& to, const path& from) const noexcept {
     to.timing = from.timing;
-    const auto prior = outputs[from.destination];
     for (auto& slot : to.timing) {
       if (slot.attack != onset::started) {
         continue;
       }
-      auto& fade = slot.routing;
-      fade.previous = outputs[fade.previous];
-      if (fade.previous == prior) {
-        fade.weight = 0;
+      if (!to.outputs) {
+        slot.levels = {1.};
+        continue;
       }
-      if (prior != to.destination) {
-        // a quick undo reverses a fade at the level it has reached.
-        const double weight = fade.previous == to.destination ? 1 - fade.weight : 1;
-        fade = {prior, weight};
+      const auto before = slot.levels;
+      slot.levels.fill(0.);
+      slot.levels[0] = before[0];
+      for (unsigned i = 1; i < from.outputs; ++i) {
+        // a removed main group falls back to direct. a removed send
+        // has no remaining return and must never leak into the dry path.
+        if (outputs[i] || i == from.destination) {
+          slot.levels[outputs[i]] += before[i];
+        }
       }
     }
   }

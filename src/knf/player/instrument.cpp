@@ -347,7 +347,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     );
     time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
-    mix.begin(frames, unsigned(loaded->sound.groups().size()));
+    mix.begin(frames, loaded->sound.group_inputs());
     if (notes.size() || have_tail) {
       controllers.sample(*loaded, time, pressure);
     }

@@ -108,6 +108,7 @@ class Session {
   }
   panelId(id) {
     const node = this.byId.get(id)
+    if (node?.kind === 'feed') return this.panelId(node.to)
     return node?.kind === 'lane' ? chain.locate(this.p, node).stage.id : id
   }
   editorFor(b = this.recentPart) {

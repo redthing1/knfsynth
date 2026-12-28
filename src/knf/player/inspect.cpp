@@ -81,6 +81,9 @@ void show_layer(
   const auto describe = [&](const target& control) {
     report(sink, control, control.read(current, note.scope, note.controls, &local).values);
   };
+  for (const auto& send : layer.sends) {
+    describe(send.controls);
+  }
   for (auto& effect : layer.inserts) {
     describe(effect.controls);
     measure(sink, effect, note.slot);

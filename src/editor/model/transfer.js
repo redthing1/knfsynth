@@ -53,9 +53,13 @@ function localParts(p, parts, scope = 'both') {
 // a destination belongs to this mixer. a matching id in another patch
 // could be an entirely different group.
 function copyParts(p, parts, scope = 'both') {
-  const data = localParts(p, parts, scope)
-  for (const b of data.parts) delete b.output
-  return data
+  const dry = parts.map((part) => {
+    const b = { ...part }
+    delete b.output
+    delete b.sends
+    return b
+  })
+  return localParts(p, dry, scope)
 }
 
 function paste(p, bundle, pad = '', share = false) {
