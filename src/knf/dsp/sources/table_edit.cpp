@@ -1,3 +1,4 @@
+#include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 #include <algorithm>
@@ -36,10 +37,11 @@ void render_table(
     const source_input* input,
     const drawing_data& older,
     double& amount,
-    source_output& out
+    source_output& out,
+    double travel = 0
 ) noexcept {
   if (!amount) {
-    bank.render(model, nullptr, time, input, out);
+    bank.render(model, nullptr, time, input, out, travel);
     return;
   }
 
@@ -48,8 +50,8 @@ void render_table(
   auto prior = bank;
   const module_view before{model.values, older};
   source_output previous;
-  prior.render(before, nullptr, time, input, previous);
-  bank.render(model, nullptr, time, input, out);
+  prior.render(before, nullptr, time, input, previous, travel);
+  bank.render(model, nullptr, time, input, out, travel);
 
   const double step = 1 / (.002 * time.rate);
   for (unsigned i = 0; i < time.frames && amount > 0; ++i) {
@@ -99,7 +101,38 @@ void source_voices::table_edit::render(
   } else {
     note.preview = {};
   }
-  render_table(bank, model, time, input, older, note.amount, out);
+  if (model.values.clock() == 3) {
+    note.path = {};
+    render_table(bank, model, time, input, older, note.amount, out);
+    return;
+  }
+
+  const auto step = note.path.advance(time, model.values);
+  if (!step.home.start && !step.home.step) {
+    render_table(bank, model, time, input, older, note.amount, out, step.travel);
+    return;
+  }
+
+  // during the return read both ends at identical oscillator phases.
+  // the next pass inherits the starting waves, including unison offsets.
+  auto home = bank;
+  home.seek({});
+  auto amount = note.amount;
+  source_output head;
+  render_table(home, model, time, input, older, amount, head);
+  render_table(bank, model, time, input, older, note.amount, out, step.travel);
+
+  for (unsigned i = 0; i < time.frames; ++i) {
+    const double mix = signal::unit(step.home(i));
+    const double weight = mix * mix * (3 - 2 * mix);
+    out.audio[i] += weight * (head.audio[i] - out.audio[i]);
+    if (out.stereo) {
+      out.side[i] += weight * (head.side[i] - out.side[i]);
+    }
+  }
+  if (step.closing) {
+    bank = home;
+  }
 }
 
 } // namespace knf::dsp

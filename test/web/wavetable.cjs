@@ -22,7 +22,7 @@ const {
   line
 } = require('../../src/editor/model/wavetable.js')
 const { validate } = require('../../src/editor/model/material.js')
-const { limits } = require('../../src/knf/patch/catalog.js')
+const { fields, limits } = require('../../src/knf/patch/catalog.js')
 
 function table() {
   const p = build('Scan')
@@ -402,6 +402,67 @@ test('voice spread picks independent X and Y positions and the frame headphones 
     normal = original(1217)
   assert.deepEqual(back.samples, normal.samples)
   assert.deepEqual(back.right, normal.right)
+})
+
+test('a held note can cross rows in either direction, bend time and follow the song', () => {
+  const { p, b, m } = table()
+  Object.assign(m, { clock: 0, seek: 90, row: 10, end: 10, endRow: 90, time: 100 })
+  const locate = (ms) => {
+    const head = play(p)(ms * 48).info().controls[m.id]
+    return ['seek', 'row'].map((k) => +head[fields.table.indexOf(k)].toFixed(5))
+  }
+  assert.deepEqual(locate(25), [70, 30])
+  assert.deepEqual(locate(180), [10, 90])
+  m.curve = 34
+  assert.ok(locate(25)[0] < 70)
+  m.curve = 0
+  b.amp.duration = 200
+  assert.deepEqual(locate(50), [70, 30])
+  m.clock = 2
+  assert.deepEqual(locate(125), [30, 70])
+  m.sync = 1
+  p.seq.bpm = 60
+  assert.deepEqual(locate(150), [30, 70])
+  assert.deepEqual(locate(350), [70, 30])
+})
+
+test('a loop returns directly to its first wave, skipping the middle on the way home', () => {
+  const { p, m } = table()
+  const sine = cycle('Sine')
+  const soft = sine.map((v) => v * 0.01)
+  m.cycles = { blend: 'linear', rows: [{ at: 0, frames: spaced([soft, sine, soft]) }] }
+  Object.assign(m, { clock: 1, seek: 0, end: 100, time: 100, fade: 20 })
+  const samples = play(p, m)(12000).samples
+  const peak = (a, b) => Math.max(...samples.slice(48 * a, 48 * b).map(Math.abs))
+  for (const t of [0, 100]) {
+    const middle = peak(t + 37, t + 43)
+    assert.ok(middle > 0.1)
+    assert.ok(peak(t + 84, t + 100) < middle * 0.012)
+  }
+})
+
+test('unison, a looping table and a moving return survive a split host buffer', () => {
+  const { p, m } = table()
+  Object.assign(m, {
+    clock: 1,
+    time: 37,
+    fade: 19,
+    curve: -24,
+    unison: 4,
+    spreadX: 26,
+    wander: 2,
+    width: 16
+  })
+  const whole = play(p)(6524)
+  const split = play(p)
+  for (let at = 0; at < whole.samples.length; ) {
+    const size = Math.min(13 + (at % 117), whole.samples.length - at)
+    const block = split(size)
+    for (const ch of ['samples', 'right']) {
+      assert.ok(difference(block[ch], whole[ch].subarray(at, at + size)) < 1e-6)
+    }
+    at += size
+  }
 })
 
 test('a spectral frame can exceed unity without a level jump, and bad tables fail closed', () => {

@@ -187,7 +187,7 @@ void oscillator_state::render(
   };
 
   if (kind == module_kind::table) {
-    table_scan scan(model, slice, spread ? side_rate : step, shift.lane, position, warp);
+    table_scan scan(model, slice, spread ? side_rate : step, shift, position, warp);
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
       if (!clock_only) {

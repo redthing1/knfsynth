@@ -14,7 +14,7 @@ double sample(const drawing_data& drawing, double x, double y, double phase, dou
   values[param::row] = 100 * y;
   table_position position{};
   double bend{};
-  table_scan scan({values, drawing}, {48000, step * 48000, 0, 64}, step, 0, position, bend);
+  table_scan scan({values, drawing}, {48000, step * 48000, 0, 64}, step, {}, position, bend);
   return scan(phase, scan.at(0));
 }
 

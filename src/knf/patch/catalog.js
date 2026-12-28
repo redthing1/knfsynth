@@ -118,6 +118,18 @@ const scan = {
   seek: range('Position', 0),
   clock: choice('Scan', ['Once', 'Loop', 'Bounce', 'Manual'])
 }
+const tableTravel = {
+  clock: { ...scan.clock, initial: 3 },
+  sync,
+  time: time('Travel', 1200, 30000, 20),
+  end: { ...range('End', 100), hint: 'Last position in the scan' },
+  endRow: { ...range('End row'), hint: 'Last row in the scan' },
+  curve: { ...percent('Bend'), hint: 'Positive values reach the destination earlier' },
+  fade: number('Return', 8, 0, 50, '%', 50, {
+    digits: 1,
+    hint: 'Share of a loop spent fading back to its first sound'
+  })
+}
 // one reference pitch for resonators. the played key sounds as written at full tracking.
 const resonatorPitch = {
   tune: hz('Pitch', 261.6255653005986, 24, 6000),
@@ -534,7 +546,8 @@ const defs = {
     spreadY: { ...percent('Spread Y'), hint: 'Send each voice to a different row' },
     warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
     ratio: tuningRatio,
-    ...stackControls
+    ...stackControls,
+    ...tableTravel
   },
   combine: {
     on: toggle,
@@ -617,7 +630,16 @@ const optionalPorts = {
   osc: ['restart', ...Object.keys(stackControls)],
   pulse: ['restart', ...Object.keys(stackControls)],
   wave: ['restart', 'low', ...Object.keys(stackControls)],
-  table: ['restart', 'spacing', 'wander', 'wanderRate', 'row', 'spreadX', 'spreadY'],
+  table: [
+    'restart',
+    'spacing',
+    'wander',
+    'wanderRate',
+    'row',
+    'spreadX',
+    'spreadY',
+    ...Object.keys(tableTravel)
+  ],
   filter: ['trim'],
   field: ['sync'],
   bank: ['sync', ...Object.keys(bandControls)],
@@ -730,6 +752,7 @@ export {
   waveStops,
   phaseModes,
   tableModes,
+  tableTravel,
   stackControls,
   audioLinks,
   routeScale,

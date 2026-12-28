@@ -130,7 +130,8 @@ void oscillator_bank::render(
     harmonic_state* wave,
     const render_slice& slice,
     const source_input* input,
-    source_output& out
+    source_output& out,
+    double travel
 ) noexcept {
   const auto& m = model.values;
   auto& centre = members.front();
@@ -149,7 +150,7 @@ void oscillator_bank::render(
     active = 1;
     resumed = 0;
     centre.level = 1;
-    centre.oscillator.render(model, wave, base, input, out);
+    centre.oscillator.render(model, wave, base, input, out, {.travel = travel});
     out.stereo = false;
     return;
   }
@@ -176,7 +177,7 @@ void oscillator_bank::render(
     centre.level = anchor;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;
-  centre.oscillator.render(model, wave, base, input, out, {}, clock_only);
+  centre.oscillator.render(model, wave, base, input, out, {.travel = travel}, clock_only);
   sum audio, detail, difference, detail_difference;
   if (!clock_only) {
     const auto level = slice.ramp_to(centre.level, anchor);
@@ -200,7 +201,7 @@ void oscillator_bank::render(
     const auto phase = slice.ramp_to(member.offset, weight ? pos.phase : member.offset);
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
-    member.oscillator.render(model, wave, shifted, input, voice, {phase, pos.lane});
+    member.oscillator.render(model, wave, shifted, input, voice, {phase, pos.lane, travel});
 
     audio.add(voice.audio, slice.frames, mid);
     if (wave) {

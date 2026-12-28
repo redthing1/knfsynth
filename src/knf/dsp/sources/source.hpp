@@ -4,6 +4,7 @@
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/sources/contact.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
+#include "knf/dsp/sources/playback.hpp"
 
 namespace knf::dsp {
 
@@ -60,13 +61,6 @@ struct noise_source {
   double phase{}, side{.13}, sub{}, held{}, last{};
 
   void render(const control_values&, const render_slice&, sample_block&) noexcept;
-};
-
-struct playback_cursor {
-  double position{}, expected{-1}, remainder{};
-  void restart(const render_slice&, double speed) noexcept;
-  double begin_scan(const render_slice&, const control_values&, double speed = 1.) noexcept;
-  void advance(double distance) noexcept;
 };
 
 struct field_source {
@@ -130,6 +124,7 @@ class source_voices {
       stroke previous{};
       double amount{};
       table_position preview{};
+      table_path path{};
     };
 
     std::array<drawing_data, 3> history;
@@ -183,6 +178,10 @@ public:
   std::array<double, 2> ring_times(unsigned slot) const noexcept {
     const auto& bank = engines.get<partial_source>(slot);
     return {bank.age, bank.selected_age};
+  }
+
+  table_position head(unsigned slot) const noexcept {
+    return engines.get<oscillator_bank>(slot).position();
   }
 
   double cursor(unsigned slot) const noexcept {

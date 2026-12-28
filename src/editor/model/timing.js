@@ -96,7 +96,7 @@ export function scaledTime(session, m, key, bpm = session.p.seq.bpm) {
     return session.val(m, 'duration') / 100
   }
   const sweep =
-    (m.kind === 'bank' || m.kind === 'field') && key === 'time' && !session.val(m, 'clock')
+    ['bank', 'field', 'table'].includes(m.kind) && key === 'time' && !session.val(m, 'clock')
   if (sweep || (m.kind === 'pulse' && key === 'motion')) {
     return (scale * session.val(session.owners.get(m.id).amp, 'duration')) / 100
   }

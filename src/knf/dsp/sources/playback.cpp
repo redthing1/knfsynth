@@ -30,6 +30,44 @@ void playback_cursor::advance(double distance) noexcept {
   position = next;
 }
 
+table_step table_path::advance(const render_slice& slice, const control_values& m) noexcept {
+  const bool first = clock.expected < 0;
+  if (first) {
+    // starting a scan under a held key starts at the handle.
+    clock.expected = slice.age_ms;
+  }
+  const auto step = clock.begin_scan(slice, m);
+  if (first || !slice.elapsed) {
+    const double turns = clock.position + step * (slice.frames + slice.remaining);
+    double x = signal::unit(turns);
+    target = 0;
+    if (m.clock() == 1) {
+      const double phase = turns - std::floor(clock.position + 1e-10);
+      const double join = m.fade() * .01;
+      // even a zero-length return gets a single control ramp. a reset
+      // must not sweep through unrelated waves on the way home.
+      const bool closing = phase >= 1. - 1e-10;
+      x = closing ? 1. : signal::unit(phase / (1. - join));
+      if (closing) {
+        target = 1;
+      } else if (join) {
+        target = signal::unit((phase - (1. - join)) / join);
+      }
+    } else if (m.clock() == 2) {
+      x = 1 - std::abs(2 * signal::fraction(turns * .5) - 1);
+    }
+    travel = m.curve() ? signal::bend(x, signal::factor(m.curve())) : x;
+  }
+  clock.advance(step * slice.frames);
+
+  const bool closing = target == 1 && !slice.remaining;
+  const auto fade = slice.ramp_to(mix, target);
+  if (closing) {
+    mix = 0;
+  }
+  return {travel, fade, closing};
+}
+
 double sample_source::render(
     const control_values& m,
     const recording& sample,

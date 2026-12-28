@@ -92,21 +92,26 @@ public:
       module_view model,
       const render_slice& slice,
       double step,
-      double lane,
+      member_shift shift,
       table_position& cursor,
       double& bend
   ) noexcept
       : waves(drawing_as<wavetable>(model.drawing)) {
     const auto& m = model.values;
-    const double seek = signal::unit((m.seek() + lane * m.spread_x()) * .01);
-    const double destination = signal::unit((m.row() + lane * m.spread_y()) * .01);
+    const auto offset = [&](double value, double spread) {
+      return signal::unit((value + shift.lane * spread) * .01);
+    };
+    const double x = m.seek() + (m.end() - m.seek()) * shift.travel;
+    const double y = m.row() + (m.end_row() - m.row()) * shift.travel;
+    const double seek = offset(x, m.spread_x());
+    const double destination = offset(y, m.spread_y());
     // taper the extra harmonics of phase distortion near the top octave.
     const double headroom = signal::unit((.16 - step) / .12);
     const double amount = m.warp() * .0098 * headroom * headroom;
     const bool fresh = cursor.x < 0;
     if (fresh) {
-      cursor.x = seek;
-      cursor.y = destination;
+      cursor.x = offset(m.seek(), m.spread_x());
+      cursor.y = offset(m.row(), m.spread_y());
       bend = amount;
     }
     if (waves.interpolation() == table_mode::step) {
