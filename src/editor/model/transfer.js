@@ -1,68 +1,22 @@
-import { defs } from '../../knf/patch/catalog.js'
-import { collect, install, remap } from './movements.js'
-import { choke } from './choke.js'
+import { audioLinks, canDrive, defs, limits } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
-import { addPad, uid } from './compose.js'
-import { copy, unique, chainNodes, constituents, flattenStroke } from './patch.js'
-
-function contents({ parts, processor }) {
-  return processor ? chainNodes([processor]) : parts.flatMap((b) => [b, ...constituents(b)])
-}
-const variants = (nodes) => nodes.flatMap((m) => Object.values(m.variants || {}))
-
-function forStroke({ parts, processor, sourcePad, links, mods, strokes }, scope) {
-  if (!['shared', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
-  const selection = processor ? { processor } : { parts }
-  const data = copy({ ...selection, links, mods, strokes: {} })
-  const id = scope === 'shared' ? '' : sourcePad + scope
-  flattenStroke([...contents(data), ...data.links], id, strokes[scope])
-  return data
-}
-
-// take only the movements required by this selection. overlapping paths
-// share one copy of their inputs, including assignments parked by an exchange.
-function capture(p, selection, pad, scope) {
-  const nodes = contents(selection)
-  const owned = new Set(nodes.map((m) => m.id))
-  const links = p.links.filter((l) => owned.has(l.to))
-  for (const l of links) owned.add(l.id)
-  const saved = variants(nodes)
-  const parked = saved.flatMap((v) => v.parked)
-  const uses = new Set([...links, ...parked].flatMap((l) => [l.from, l.via]))
-  for (const part of selection.parts || []) if (part.rule) uses.add(part.rule)
-
-  const strokes = {}
-  if (pad) {
-    for (const suffix of ['A', 'B']) {
-      const locals = p.local[pad + suffix] || {}
-      for (const [field, value] of Object.entries(locals))
-        if (owned.has(field.split('.')[0])) (strokes[suffix] ||= {})[field] = value
-    }
-  }
-
-  const network = collect(p, uses)
-  const data = {
-    ...selection,
-    sourcePad: pad,
-    strokes,
-    links: [...links, ...network.links],
-    mods: network.mods
-  }
-  if (scope !== 'both') return forStroke(data, scope)
-
-  // a shared copy can outlive its source patch. keep the names only when
-  // choosing a stroke could change the result, including a parked engine.
-  if (pad && (strokes.A || strokes.B || saved.some((v) => Object.keys(v.locals).length))) {
-    const d = p.pads.find((d) => d.id === pad)
-    data.strokeNames = [d.main, d.alt]
-  }
-  return copy(data)
-}
+import { choke } from './choke.js'
+import { addPad } from './compose.js'
+import { inputTree } from './oscillators.js'
+import { address, copy, unique, chainNodes } from './patch.js'
+import { capture, restoreSelection } from './selection.js'
 
 function localParts(p, parts, scope = 'both') {
   const pad = parts[0]?.pad
   if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
   return capture(p, { parts }, pad, scope)
+}
+
+function copySource(p, part, node, scope = 'both') {
+  const sources = inputTree(part, node)
+  const root = sources.indexOf(node)
+  if (root < 0) throw Error('Choose a source in this part')
+  return capture(p, { sources, root }, part.pad, scope)
 }
 
 function copyInsert(p, processor, scope = 'both') {
@@ -83,47 +37,52 @@ function copyParts(p, parts, scope = 'both') {
   return localParts(p, dry, scope)
 }
 
-function restoreSelection(p, bundle, pad, share = false) {
-  if (!pad && bundle.strokeNames) throw Error('Choose a stroke')
-  const data = copy(bundle)
-  const { links: inputs, mods, strokes } = data
-  const nodes = contents(data)
-  // a linked duplicate still points to the original movements. copying
-  // their incoming assignments would double their effect.
-  const shared = share ? new Set(p.mods.map((m) => m.id)) : null
-  const links = shared ? inputs.filter((link) => !shared.has(link.to)) : inputs
-  const ids = new Map(),
-    saved = variants(nodes),
-    connections = [...links, ...saved.flatMap((v) => v.parked)]
-  function renew(m) {
-    ids.set(m.id, uid(p))
-    m.id = ids.get(m.id)
+function restoreSources(p, bundle, part, share = false) {
+  if (part.sources.length + bundle.sources.length > limits.chain)
+    throw Error('Not enough room for these sources')
+  return restoreSelection(p, bundle, part.pad, share)
+}
+
+// a pasted input keeps its own pitch and motion. the new connection belongs
+// to the chosen receiver, even if an old id happens to occur in this patch.
+function pasteSource(p, bundle, part, target, mode) {
+  const original = bundle.sources[bundle.root]
+  if (
+    target &&
+    (!part.sources.includes(target) ||
+      !canDrive(original) ||
+      !canDrive(target) ||
+      !audioLinks[mode])
+  )
+    throw Error('Choose a receiving oscillator in the same part')
+
+  const { sources, root } = restoreSources(p, bundle, part)
+  const node = sources[root]
+  if (target) {
+    node.to = target.id
+    node.link = mode
+    for (const fields of Object.values(p.local)) delete fields[address(node, 'link')]
+    if (!original.to) quietDirect(p, sources)
+  } else if (original.to && !node.level) node.level = defs[node.kind].level.initial
+
+  for (const m of sources) {
+    m.name = unique(part.sources, m.name)
+    part.sources.push(m)
   }
-  for (const m of [...nodes, ...connections]) renew(m)
-  // A saved engine shares the active slot's ID. Its assignments have
-  // their own IDs. Remap both before copying either stroke's settings.
-  function restore(target, suffix, fields) {
-    if (!pad) return
-    for (const [field, value] of Object.entries(fields)) {
-      const [id, key] = field.split('.')
-      if (ids.has(id)) (target[pad + suffix] ||= {})[ids.get(id) + '.' + key] = value
-    }
+  return { node, sources }
+}
+
+// turning a mixed branch into an input should never double it through the amp.
+// keep its direct-level assignments available for the player to turn back on.
+function quietDirect(p, sources) {
+  const ids = new Set(sources.map((m) => m.id))
+  const direct = p.links.filter((l) => ids.has(l.to) && l.key === 'level')
+  for (const m of sources) m.level = 0
+  for (const link of direct) link.on = 0
+  for (const fields of Object.values(p.local)) {
+    for (const m of sources) delete fields[address(m, 'level')]
+    for (const l of direct) delete fields[address(l, 'on')]
   }
-  for (const v of saved) {
-    v.id = ids.get(v.id)
-    v.outgoing = v.outgoing.map((id) => ids.get(id)).filter(Boolean)
-    const old = v.locals
-    v.locals = {}
-    for (const [scope, fields] of Object.entries(old)) restore(v.locals, scope.slice(-1), fields)
-  }
-  for (const s of [...(data.parts || []).flatMap((b) => b.sources), ...saved])
-    if (s.to) s.to = ids.get(s.to) || ''
-  install(p, mods, ids, share)
-  for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule
-  remap(connections, ids)
-  p.links.push(...links)
-  for (const [suffix, fields] of Object.entries(strokes)) restore(p.local, suffix, fields)
-  return data
 }
 
 function pasteInsert(p, bundle, target) {
@@ -185,13 +144,15 @@ function pastePad(p, data, share = false) {
 }
 
 export {
-  forStroke,
   localParts,
   copyParts,
   paste,
   copyPad,
   pastePad,
   nextKey,
+  copySource,
+  restoreSources,
+  pasteSource,
   copyInsert,
   pasteInsert
 }

@@ -13,10 +13,10 @@ const {
   pasteInsert,
   copyPad,
   copyParts,
-  forStroke,
   paste,
   pastePad
 } = require('../../src/editor/model/transfer.js')
+const { forStroke } = require('../../src/editor/model/selection.js')
 const { translate } = require('../../src/editor/model/translate.js')
 
 const patch = (key) => library.get(key).open().patch

@@ -7,6 +7,9 @@ const { addSource, route, insert } = require('../../src/editor/model/compose.js'
 const { validate } = require('../../src/editor/model/material.js')
 const { incoming, copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { pasteSourceChoice } = require('../../src/editor/model/choices.js')
+const { copySource } = require('../../src/editor/model/transfer.js')
+const { media } = require('../../src/editor/model/material.js')
 const { split, separate } = branch
 const rms = (a, b) => Math.sqrt(a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length)
 const render = (p, keys = [48, 55]) => renderNote(p, { keys, velocity: 112, frames: 68000 })
@@ -106,4 +109,77 @@ test('Moving a source is reversible. Its stale shape and power never bleed into 
   s.undo(true)
   s.undo(true)
   validate(s.p)
+})
+
+test('a borrowed branch is local to one stroke, including its two audible paths', () => {
+  const p = library.get('opaline').open().patch
+  const from = p.parts[0]
+  const root = from.sources[0]
+  from.sources.reverse()
+  const bundle = copySource(p, from, root)
+  const frozen = copy(bundle)
+  const s = new Session(library.get('latch').open().patch)
+  const pad = s.padData
+  s.select(pad.id, 'B')
+  const part = s.group[0]
+  const before = copy(s.p)
+  const hit = (patch, alt) =>
+    renderNote(patch, { frames: 20000, pad: pad.id, keys: [pad.key], alt })
+  const add = pasteSourceChoice(s, part, bundle)
+  const trial = add.hear().patch
+  assert.deepEqual(s.p, before)
+  assert.deepEqual(hit(trial, false), hit(before, false))
+  assert.ok(rms(hit(before, true), hit(trial, true)) > 0.001)
+
+  const carrier = add.commit()
+  assert.deepEqual(s.p, trial)
+  const [lip, edge, stem] = part.sources.slice(1)
+  assert.equal(carrier, stem)
+  assert.equal(stem.name, 'Stem')
+  assert.equal(lip.to, stem.id)
+  assert.equal(edge.to, stem.id)
+  assert.ok(lip.level > 0)
+  assert.equal(part.fx.length, before.parts[0].fx.length)
+  assert.deepEqual(part.amp, before.parts[0].amp)
+  assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+  assert.deepEqual(bundle, frozen)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('repurposing a mixed branch as FM leaves its direct assignments available but silent', () => {
+  const p = library.get('opaline').open().patch
+  const b = p.parts[0],
+    stem = b.sources[0],
+    lip = b.sources[2]
+  route(p, 'velocity', lip, 'level', 43)
+  const original = copySource(p, b, stem)
+  const s = new Session(library.get('init').open().patch)
+  const part = s.group[0],
+    target = part.sources[0]
+  const before = render(s.p)
+  const driver = pasteSourceChoice(s, part, original, target, 1).commit()
+  assert.equal(driver.to, target.id)
+  assert.equal(driver.link, 1)
+  assert.ok(rms(before, render(s.p)) > 1e-4)
+  for (const op of part.sources.slice(1)) assert.equal(op.level, 0)
+  const links = incoming(s.p, part.sources.at(-1).id, 'level')
+  assert.equal(links.length, 1)
+  assert.equal(links[0].on, 0)
+  driver.depth = 0
+  assert.ok(rms(before, render(validate(s.p))) < 1e-7)
+})
+
+test('an isolated operator leaves its old receiver behind and is audible through the mixer', () => {
+  const p = library.get('flume').open().patch
+  const b = p.parts[0],
+    input = b.sources[1]
+  assert.ok(input.to)
+  const bundle = copySource(p, b, input)
+  const s = new Session(library.get('lilt').open().patch)
+  assert.equal(s.group[0].sources[0].id, input.to)
+  const added = pasteSourceChoice(s, s.group[0], bundle).commit()
+  assert.ok(!added.to)
+  assert.ok(added.level > 0)
+  assert.equal(bundle.sources.length, 1)
 })

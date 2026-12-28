@@ -32,6 +32,7 @@ export const clipboard = {
   motion: null,
   response: null,
   cycle: null,
+  source: null,
   processor: null
 }
 

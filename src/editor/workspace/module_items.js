@@ -1,11 +1,15 @@
-import { audioLinks, labels } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, labels, limits } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { exchangeChoice, insertChoice, pasteChoice } from '../model/choices.js'
+import { exchangeChoice, insertChoice, pasteChoice, pasteSourceChoice } from '../model/choices.js'
+import { chain } from '../model/chain.js'
+import { inputTree } from '../model/oscillators.js'
+import { forStroke } from '../model/selection.js'
+import { copyInsert, copySource } from '../model/transfer.js'
 import { title } from '../model/patch.js'
 import { audition, endAudition } from './audition.js'
-import { editor, val } from './context.js'
+import { clipboard, editor, strokeLabel, val } from './context.js'
 import { say } from './messages.js'
 import { open } from './navigation.js'
 
@@ -62,15 +66,68 @@ export function insertItem(target, kind) {
   return moduleItem(name, choice, show)
 }
 
-export function pasteItem(target, name, bundle) {
-  const choice = pasteChoice(editor.session, target, bundle)
-  const item = moduleItem(name, choice, (node) => open(node.id))
-  const n = bundle.mods.length
-  if (n) {
-    item.hint = '+' + n + (n === 1 ? ' mod' : ' mods')
-    item.help = 'Independent copy · ' + bundle.mods.map((m) => m.name).join(', ')
+function inputs(n) {
+  return n ? ' + ' + n + (n === 1 ? ' input' : ' inputs') : ''
+}
+
+export function copyModule(node, owner) {
+  const s = editor.session
+  const fx = chain.movable(node)
+  const scope = s.scopeFor(node) ? s.scope : 'both'
+  const count = fx ? '' : inputs(inputTree(owner, node).length - 1)
+  const suffix = owner?.pad ? ' · ' + strokeLabel(s, scope) : ''
+  return cmd('Copy ' + node.name + count + suffix, () => {
+    if (fx) clipboard.processor = copyInsert(s.p, node, scope)
+    else clipboard.source = copySource(s.p, owner, node, scope)
+    const destination = !fx ? '+ Source' : chain.stereoOnly(node) ? 'Shared → + FX' : '+ FX'
+    say(node.name + ' copied · paste from ' + destination)
+  })
+}
+
+function pasteOptions(part, bundle, build) {
+  const s = editor.session
+  const local = part?.pad && s.local
+  const name =
+    'Paste ' +
+    (bundle.processor?.name ?? bundle.sources[bundle.root].name + inputs(bundle.sources.length - 1))
+  function item(label, data) {
+    const option = build(label, data)
+    const n = data.mods.length
+    if (n) {
+      option.hint = '+' + n + (n === 1 ? ' mod' : ' mods')
+      option.help = 'Independent copy · ' + data.mods.map((m) => m.name).join(', ')
+    }
+    return option
   }
-  return item
+  if (!bundle.strokeNames || (part?.pad && !local)) {
+    const label = local ? name + ' · ' + strokeLabel(s) : name
+    return [item(label, bundle)]
+  }
+  const suffix = local ? ' → ' + strokeLabel(s) : ''
+  return bundle.strokeNames.map((stroke, i) =>
+    item(name + ' · ' + stroke + suffix, forStroke(bundle, i ? 'B' : 'A'))
+  )
+}
+
+export function pasteEffects(owner, part) {
+  const bundle = clipboard.processor
+  if (!bundle || !chain.fits(editor.session.p, part, bundle.processor)) return []
+  return pasteOptions(part, bundle, (name, data) =>
+    moduleItem(name, pasteChoice(editor.session, owner, data), (node) => open(node.id))
+  )
+}
+
+export function pasteSources(part, target, mode) {
+  const bundle = clipboard.source
+  if (!bundle || bundle.sources.length + part.sources.length > limits.chain) return []
+  if (target && !canDrive(bundle.sources[bundle.root])) return []
+  return pasteOptions(part, bundle, (name, data) =>
+    audibleItem(
+      name,
+      () => pasteSourceChoice(editor.session, part, data, target?.selected(), mode),
+      (node) => open(node.id, true)
+    )
+  )
 }
 
 function changes(m, { parked, inputs, output }) {

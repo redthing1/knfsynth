@@ -15,6 +15,14 @@ function canFeed(b, src, target) {
   return true
 }
 
+export function inputTree(b, m) {
+  // each operator has one audio destination, so an entire input path
+  // can move with its carrier. keep the original display order.
+  const keep = new Set([m])
+  for (const node of keep) for (const source of inputsOf(b, node)) keep.add(source)
+  return b.sources.filter((source) => keep.has(source))
+}
+
 export function inputUnits(index) {
   const mode = audioLinks[index]
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null

@@ -13,7 +13,7 @@ import { Parameter } from '../fabric/parameter.js'
 import { feedChoice, sourceChoice } from '../model/choices.js'
 import { inputUnits } from '../model/oscillators.js'
 import { endAudition } from './audition.js'
-import { audibleItem } from './module_items.js'
+import { audibleItem, pasteSources } from './module_items.js'
 import { scoped } from './commands.js'
 import { editor, strokeLabel } from './context.js'
 import { segments } from './controls.js'
@@ -90,7 +90,7 @@ function chooseSource(anchor, part) {
         )
       )
     )
-    entries(list, 'Source', options)
+    entries(list, 'Source', [...pasteSources(part, drive ? target : null, index - 1), ...options])
   }
   show(0)
   showPicker(anchor, 'Add source to ' + part.name, header, list)

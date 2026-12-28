@@ -17,11 +17,13 @@ import { readPeriod } from '../model/wavetable.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { partEnabled } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
-import { copyParts, localParts, forStroke } from '../model/transfer.js'
+import { forStroke } from '../model/selection.js'
+import { copyParts, localParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { scoped, changeOrder, rename } from './commands.js'
 import { chain } from '../model/chain.js'
 import { outputAction, sendAction } from './groups.js'
+import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard, val } from './context.js'
@@ -137,6 +139,7 @@ function moduleActions(m) {
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (m.kind === 'bank') list.push(cmd('Listen · partial group', () => listen(m.id, 'group')))
   if (synths.includes(m.kind)) {
+    list.push(copyModule(m, b))
     const options = patchBranch.available(s.p, b, m)
     if (options.split) list.push(cmd('Split highs into a new source', () => branch(m, true)))
     if (options.move) {

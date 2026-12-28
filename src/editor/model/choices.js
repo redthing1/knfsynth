@@ -6,7 +6,7 @@ import { replace, exchangePlan } from './exchange.js'
 import { copy, lookup, partEnabled, read, write } from './patch.js'
 import { canFeed, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
-import { pasteInsert } from './transfer.js'
+import { pasteInsert, pasteSource } from './transfer.js'
 
 // choose the note at the input of the edited path. a new parallel path
 // starts at zero, so listen before that fader until it joins the sum.
@@ -54,14 +54,29 @@ function choice(session, owner, name, apply, path) {
   }
 }
 
-export function sourceChoice(s, part, kind, target = null, mode = 0) {
-  const settings = target ? inputSettings(kind, mode) : {}
-  return choice(s, part, 'Add ' + labels[kind], (p, owner) => {
+function addingSource(s, part, target, title, make) {
+  return choice(s, part, title, (p, owner) => {
     const receiver = target && owner.sources.find((m) => m.id === target.id)
     if (target && !receiver) throw Error('Choose an oscillator in the same part')
-    const next = addSource(p, owner, kind, settings, receiver)
-    return s.localize(next, owner.pad, p)
+    const { node, sources } = make(p, owner, receiver)
+    for (const source of sources) s.localize(source, owner.pad, p)
+    return node
   })
+}
+
+export function sourceChoice(s, part, kind, target = null, mode = 0) {
+  const settings = target ? inputSettings(kind, mode) : {}
+  return addingSource(s, part, target, 'Add ' + labels[kind], (p, owner, receiver) => {
+    const node = addSource(p, owner, kind, settings, receiver)
+    return { node, sources: [node] }
+  })
+}
+
+export function pasteSourceChoice(s, part, bundle, target, mode) {
+  const name = bundle.sources[bundle.root].name
+  return addingSource(s, part, target, 'Paste ' + name, (p, owner, receiver) =>
+    pasteSource(p, bundle, owner, receiver, mode)
+  )
 }
 
 // wiring belongs to the part. each stroke may play the same connection
