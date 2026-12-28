@@ -153,7 +153,8 @@ function branch(lane, stage, tools) {
     current.dataset.lane = lane.id
     path.append(child, current)
   }
-  steps.append(insertButton(lane))
+  current.insertTarget = insertButton(lane)
+  steps.append(current.insertTarget)
   if (current !== line) current.append(span('return-to', lane.name))
   current.append(
     tap(lane),
@@ -163,15 +164,8 @@ function branch(lane, stage, tools) {
   return live(path, (n) => n.classList.toggle('muted-path', !val(lane, 'on')))
 }
 
-function mixer(stage) {
-  return row(
-    'return-mix',
-    addPathButton(stage),
-    gap(),
-    span('mix-name', 'Mix'),
-    strip(stage, 'mix'),
-    tap(stage)
-  )
+function mixer(stage, output = addPathButton(stage)) {
+  return row('return-mix', output, gap(), span('mix-name', 'Mix'), strip(stage, 'mix'), tap(stage))
 }
 
 function lanes(stage, tools) {
@@ -221,10 +215,10 @@ function endpoint(stage, place, input) {
       symbol('merge'),
       input ? (stage.kind === 'groups' ? 'Main' : 'Split') : 'Join'
     ),
-    ...(input ? [connected, arrow(), add, gap(), tap(stage, 'input')] : [add, arrow(), connected])
+    ...(input ? [connected, arrow(), add] : [add, arrow(), connected])
   )
   link.dataset.join = stage.id
-  link.dataset.side = input ? 'before' : 'after'
+  link.insertTarget = add
   return link
 }
 
@@ -238,12 +232,11 @@ function parallelPanel(stage, tools) {
     ? row(
         'signal-end split-in',
         span('signal-label', 'Input'),
-        span('straight', place.part ? 'All sources' : 'All parts'),
-        gap(),
-        tap(stage, 'input')
+        span('straight', place.part ? 'All sources' : 'All parts')
       )
     : endpoint(stage, place, true)
-  return [input, paths, mixer(stage), endpoint(stage, place, false)]
+  input.append(gap(), addPathButton(stage), tap(stage, 'input'))
+  return [input, paths, mixer(stage, endpoint(stage, place, false))]
 }
 
 export { parallelPanel }

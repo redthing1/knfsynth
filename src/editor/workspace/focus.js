@@ -59,7 +59,8 @@ function selected() {
       immediate && row.dataset.lane === immediate && row.querySelector('[data-jump="' + id + '"]')
     const current = row.dataset.feed === v.focus || row.dataset.lane === v.focus || !!hit
     row.classList.toggle('current', current)
-    if (hit || row.dataset.feed === v.focus) into(row, row.closest('[data-paths]'))
+    if (hit || (current && !row.classList.contains('continued')))
+      into(row, row.closest('[data-paths]'))
   }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {

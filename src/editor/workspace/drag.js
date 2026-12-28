@@ -77,9 +77,12 @@ export function dragNode(start) {
     if (drop) delete drop.element.dataset.drop
     drop = find(node, target, pointer)
     if (drop) drop.element.dataset.drop = drop.side || 'into'
-    tag.textContent = drop?.label || node.name
-    tag.style.left = Math.min(innerWidth - tag.offsetWidth - 2, x + 13) + 'px'
-    tag.style.top = Math.max(2, y - 30) + 'px'
+    const label = drop?.label || node.name
+    if (tag.textContent !== label) tag.textContent = label
+    const top = y - tag.offsetHeight - 16
+    const left = Math.min(innerWidth - tag.offsetWidth - 2, x + 13)
+    tag.style.left = Math.max(2, left) + 'px'
+    tag.style.top = (top < 2 ? y + 16 : top) + 'px'
   }
 
   function scroll(now) {

@@ -262,10 +262,12 @@ function moveLabel(node, owner, fx, index) {
 }
 
 function insertDrop(node, target, pointer) {
-  const spot = target?.closest(
+  const hit = target?.closest(
     '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part]'
   )
-  if (!spot) return
+  if (!hit) return
+  // releasing on the row and on its add button uses the same gap.
+  const spot = hit.insertTarget || hit
   const keys = spot.dataset
   // a full chain can still move one of its processors into this gap.
   if (spot.disabled && keys.insertGap == null) return

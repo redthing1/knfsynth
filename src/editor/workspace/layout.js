@@ -199,13 +199,13 @@ function tallMixer(graph) {
     )
   )
     return true
-  if (graph.kind !== 'groups') return graph.lanes.length > 3
+  if (graph.kind !== 'groups') return graph.lanes.length > 4
 
   const owner = part(graph.id) || editor.session.p
   let rows = graph.lanes.length
   if (graph === groups.mixer(owner) && groups.members(owner).length) rows++
   for (const lane of graph.lanes) rows += groups.connections(owner, lane).length
-  return rows > 3
+  return rows > 4
 }
 
 function desk() {
@@ -246,7 +246,8 @@ function desk() {
       wide ? 1 : 0
     )
 
-    const next = placeChain(slots, signal, view.kept.map(panelRoot))
+    // the mixer stays within reach while the other editors follow its branches.
+    const next = placeChain(slots, signal, kept)
     const mounted = new Map([...board.children].map((node) => [node.dataset.module, node]))
     for (const [id, node] of mounted) if (!next.includes(id)) node.remove()
     next.forEach((id, i) => {
