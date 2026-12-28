@@ -359,7 +359,7 @@
 .knf .module.large .parameters .kf-select {
   --knf-select-width: 125px;
 }
-.module.large .parameters .kf-number {
+.module.large :is(.parameters, .display > .pair) .kf-number {
   --knf-number-width: 62px;
 }
 .module.large .adsr {
@@ -383,7 +383,7 @@
   .module.large .adsr {
     --knf-fader-width: 22px;
   }
-  .module.large .parameters .kf-number {
+  .module.large :is(.parameters, .display > .pair) .kf-number {
     --knf-number-width: 48px;
   }
   .knf .module.large .parameters .kf-select {
