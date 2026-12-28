@@ -244,6 +244,11 @@
 .contour-fields .kf-number {
   --knf-number-width: 54px;
 }
+.plot .contour-grid {
+  stroke: var(--ink);
+  opacity: 0.18;
+  shape-rendering: crispEdges;
+}
 .plot .loop-tint {
   fill: var(--ink);
   stroke: none;

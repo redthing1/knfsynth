@@ -41,7 +41,11 @@ function watch(n) {
 
 function motion(n, paint) {
   n.dataset.motion = ''
-  n.tick = (msg) => paint(msg, n)
+  const previous = n.tick
+  n.tick = (msg) => {
+    previous?.(msg)
+    paint(msg, n)
+  }
   watch(n)
   return n
 }

@@ -7,7 +7,7 @@ import { editor, val, tempo } from '../workspace/context.js'
 import { field } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 
-export function beatMenu(m) {
+export function beatMenu(m, caption) {
   const s = editor.session
   const name = m.name + ' · Beat sync'
   const menu = button(name, { style: 'select' })
@@ -27,7 +27,13 @@ export function beatMenu(m) {
   const control = field(m, 'sync', view, s.applies(m))
   return live(control, () => {
     const sync = !!val(m, 'sync')
-    const label = sync ? noteName(val(m, 'time')) || 'Beat' : 'ms'
+    const label = caption
+      ? sync
+        ? 'Beats'
+        : caption
+      : sync
+        ? noteName(val(m, 'time')) || 'Beat'
+        : 'ms'
     menu.classList.toggle('synced', sync)
     if (menu.textContent !== label) {
       menu.textContent = label

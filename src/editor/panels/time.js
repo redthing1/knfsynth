@@ -170,10 +170,12 @@ function contourTime(m) {
   const area = plot.trace('shade')
   const line = plot.trace()
   const release = plot.trace('gate-line')
-  live(plot, () => {
+  timed(plot, () => {
     const { zoom, hold } = editor.view
-    const path = math.traceContour(m, (sample) =>
-      curve(600, (x) => 0.91 - 0.82 * sample(x * zoom, hold))
+    const path = math.traceContour(
+      m,
+      (sample) => curve(600, (x) => 0.91 - 0.82 * sample(x * zoom, hold)),
+      scaledTime(editor.session, m, 'time', tempo())
     )
     line(path)
     area(fill(path))

@@ -1,0 +1,91 @@
+import { limits } from '../../knf/patch/catalog.js'
+import { cmd } from '../fabric/elements.js'
+import { fmt, ms } from '../fabric/parameter.js'
+import { contour } from '../model/contour.js'
+import { clamp } from '../model/patch.js'
+import { beatUnits } from '../model/timing.js'
+import { editor } from '../workspace/context.js'
+import { ask, say } from '../workspace/messages.js'
+import { read } from '../workspace/readout.js'
+
+export const stamp = (m, time) => (m.sync ? beatUnits.format(time) : ms(time))
+export const loopText = (m) =>
+  stamp(m, contour.loopStart(m)) + ' · Loop ' + stamp(m, contour.loopLength(m))
+
+export function setLoop(m, index) {
+  if (index === m.line.loop) return
+  editor.session.reshape(m, (line) => {
+    line.loop = index
+  })
+  read('Loop start', loopText(m))
+}
+
+export function togglePoint(m, { node, section, at, level }) {
+  if (node && !node.canRemove) return
+  editor.session.reshape(m, (line) => {
+    if (node) contour.remove(line, node)
+    else contour.insert(line, section, at, level)
+  })
+}
+
+function loopLength(m, length) {
+  const next = contour.retime(m, length)
+  if (!next) return say('Loop length out of range')
+  const s = editor.session
+  s.edit('Loop length', () => {
+    s.reshape(m, (line) => {
+      line.held.forEach((point, i) => {
+        point.at = next.points[i]
+      })
+    })
+    s.update(m, 'time', next.time)
+  })
+}
+
+function enter(label, initial, apply, beats = false) {
+  const value = beats ? beatUnits.format(initial) : fmt(initial, 4)
+  const parse = beats ? beatUnits.parse : (text) => Number(text.replace('−', '-'))
+  return cmd(label + '…', () => {
+    ask(label, value, (text) => {
+      const n = parse(text)
+      if (Number.isFinite(n)) apply(n)
+      else say(beats ? 'Enter beats or a note length' : 'Enter a number')
+    })
+  })
+}
+
+export function contourActions(m, hit) {
+  const options = []
+  const edit = (fn) => editor.session.reshape(m, fn)
+  const time = (name, initial, apply, synced) =>
+    options.push(enter(name + (synced ? ' (beats)' : ' (ms)'), initial, apply, synced))
+
+  if (m.mode) time('Loop length', contour.loopLength(m), (n) => loopLength(m, n), m.sync)
+  if (!hit) return options
+
+  const { node, section, segment } = hit
+  if (node) {
+    if (m.mode && node.canLoop && m.line.loop !== node.index)
+      options.push(cmd('Start loop here', () => setLoop(m, node.index)))
+    const move = (at, level) => edit((line) => contour.move(line, node, at, level))
+    options.push(enter('Level (%)', node.level * 100, (n) => move(node.at, n / 100)))
+    if (node.min !== node.max) {
+      const held = node.section === 'held'
+      const period = held ? m.time : m.r
+      time('Position', node.at * period, (n) => move(n / period, node.level), held && m.sync)
+    }
+    if (node.canRemove) options.push(cmd('Remove point', () => togglePoint(m, hit)))
+  } else if (m.line[section].length < limits.frames) {
+    options.push(cmd('Add point', () => togglePoint(m, hit)))
+  }
+  const part = node ?? segment
+  if (part.at > 0) {
+    const bend = (n) =>
+      edit((line) => {
+        line[part.section][part.index].bend = clamp(n, -100, 100)
+      })
+    options.push(enter('Bend (%)', part.bend, bend))
+    if (part.bend) options.push(cmd('Straighten', () => bend(0)))
+  }
+  return options
+}

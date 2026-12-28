@@ -40,9 +40,9 @@ function track(plot, m, position, resolve) {
   const owner = amp ? viewPart(m.id) : null
   const receivers = amp ? null : destinations(m)
   const heads = []
-  const show = (i, age, gate, info) => {
+  const show = (i, age, gate, info, beats = info.beats) => {
     heads[i] ??= plot.handle('Time', 'locator')
-    heads[i](position(age, gate, info), 0)
+    heads[i](position(age, gate, info, beats), 0)
   }
   motion(plot, (info) => {
     resolve?.(triggerAge(info, owner) >= 0 ? info.controls : null)
@@ -65,7 +65,7 @@ function track(plot, m, position, resolve) {
           const gate = info.timing[part.id].gate
           const duration = signal(part.amp, 'duration', info.controls)
           const local = partClock(age, gate, onset, duration)
-          show(count++, local.age, local.gate, info)
+          show(count++, local.age, local.gate, info, info.timing[part.id].beats)
         }
       }
     }

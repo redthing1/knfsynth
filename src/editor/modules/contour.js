@@ -1,15 +1,16 @@
 import { math } from '../../host/wasm/module.js'
-import { limits } from '../../knf/patch/catalog.js'
-import { cmd, div, row, mark, span } from '../fabric/elements.js'
+import { div, row, mark, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt, ms } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { contour } from '../model/contour.js'
 import { clamp } from '../model/patch.js'
+import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
-import { choice, drag, pair } from '../workspace/controls.js'
+import { choice, drag, pair, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
-import { ask } from '../workspace/messages.js'
+import { beatMenu } from './beats.js'
+import { stamp, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
 import { read } from '../workspace/readout.js'
 import { envelope } from './envelope.js'
 
@@ -45,7 +46,10 @@ function locate(plot, m, position) {
   const box = plot.getBoundingClientRect()
   const x = clamp((position.x - box.left) / box.width)
   const y = clamp((position.y - box.top) / box.height)
-  return hit(m, { x, y, w: box.width, h: box.height })
+  const hitPoint = hit(m, { x, y, w: box.width, h: box.height })
+  if (!position.shiftKey && hitPoint.section === 'held')
+    hitPoint.at = contour.snap(m, hitPoint.at, box.width * split)
+  return hitPoint
 }
 
 function loopMarker(plot, m) {
@@ -78,20 +82,22 @@ function loopMarker(plot, m) {
     spanLine.style.width = (split - start) * 100 + '%'
     anchor.setAttribute('aria-valuemax', m.line.held.length - 1)
     anchor.setAttribute('aria-valuenow', m.line.loop + 1)
-    anchor.setAttribute('aria-valuetext', ms(m.line.held[m.line.loop].at * m.time))
+    anchor.setAttribute('aria-valuetext', loopText(m))
+    anchor.title = 'Loop start ' + loopText(m) + ' · Right-click for length'
   }
 }
 
-function setLoop(m, index) {
-  if (index === m.line.loop) return
-  editor.session.reshape(m, (line) => {
-    line.loop = index
-  })
-  read('Loop start', ms(m.line.held[index].at * m.time))
+function guides(m) {
+  const step = contour.grid(m)
+  if (!step) return ''
+  let path = ''
+  for (let n = 1; n * step < 1 - 1e-8; n++) path += 'M' + n * step * split * 360 + ' 0v100'
+  return path
 }
 
 function paint(plot, m) {
   const marker = loopMarker(plot, m)
+  const grid = plot.trace('contour-grid')
   const tint = plot.trace('loop-tint')
   const divide = plot.trace('gate-line')
   const shade = plot.trace('shade')
@@ -100,6 +106,7 @@ function paint(plot, m) {
   live(plot, () => {
     const start = m.line.held[m.line.loop].at * split * 360
     marker(start / 360)
+    grid(guides(m))
     tint(m.mode ? `M${start} 0H${split * 360}V100H${start}Z` : '')
     divide(`M${split * 360} 0V100`)
     const d = math.traceContour(m, (sample) => {
@@ -128,7 +135,7 @@ function paint(plot, m) {
     line(d)
     shade(fill(d))
   })
-  envelope.track(plot, m, (age, gate, info) => {
+  envelope.track(plot, m, (age, gate, info, beats) => {
     if (age < 0) return -1
     if (gate != null && age > gate) {
       const progress = (age - gate) / signal(m, 'r', info.controls)
@@ -137,7 +144,7 @@ function paint(plot, m) {
     return (
       split *
       math.contourPosition(
-        age / signal(m, 'time', info.controls),
+        (m.sync ? beats * quarter : age) / signal(m, 'time', info.controls),
         m.line.held[m.line.loop].at,
         m.mode
       )
@@ -147,9 +154,6 @@ function paint(plot, m) {
 
 function gestures(plot, m) {
   const edit = (fn) => editor.session.reshape(m, fn)
-  const insert = ({ section, at, level }) =>
-    edit((line) => contour.insert(line, section, at, level))
-  const remove = (node) => edit((line) => contour.remove(line, node))
 
   drag(
     plot,
@@ -159,14 +163,20 @@ function gestures(plot, m) {
       if (loop) return setLoop(m, contour.nearestLoop(m.line, q.x / split))
       const scale = q.ev.shiftKey ? 0.1 : 1
       if (node) {
-        const at = clamp(node.at + (q.dx * scale) / width(node.section), node.min, node.max)
+        let at = node.at + (q.dx * scale) / width(node.section)
+        if (node.section === 'held' && !q.ev.shiftKey && Math.abs(q.dx * q.w) > 1)
+          at = contour.snap(m, at, q.w * split)
+        at = clamp(at, node.min, node.max)
         const level = clamp(node.level - (q.dy * scale) / 0.82)
         const current = contour.point(m, node.section, node.index)
         if (current.at === at && current.level === level) return
         edit((line) => contour.move(line, node, at, level))
         read(
           node.section === 'held' ? m.name : 'Release',
-          ms(at * duration(m, node.section)) + ' · ' + fmt(100 * level, 1) + '%'
+          (node.section === 'held' ? stamp(m, at * m.time) : ms(at * m.r)) +
+            ' · ' +
+            fmt(100 * level, 1) +
+            '%'
         )
       } else {
         const bend = clamp(segment.bend - q.dy * scale * 180, -100, 100)
@@ -183,70 +193,26 @@ function gestures(plot, m) {
   plot.ondblclick = (event) => {
     event.preventDefault()
     if (event.target.closest('.loop-anchor')) return
-    const hit = locate(plot, m, { x: event.clientX, y: event.clientY })
-    if (hit.node) remove(hit.node)
-    else insert(hit)
+    togglePoint(m, locate(plot, m, event))
   }
 
-  onContext(plot, (_, pos) => {
-    if (!pos || editor.session.pending) return
-    const hit = locate(plot, m, pos)
-    const { node, section, segment } = hit
-    const options = []
-    const enter = (label, initial, apply) =>
-      options.push(
-        cmd(label + '…', () => {
-          ask(label, String(Number(initial.toFixed(4))), (text) => {
-            const n = Number(text)
-            if (Number.isFinite(n)) edit((line) => apply(line, n))
-          })
-        })
-      )
-    if (node) {
-      if (m.mode && node.canLoop && m.line.loop !== node.index)
-        options.push(
-          cmd('Start loop here', () =>
-            edit((line) => {
-              line.loop = node.index
-            })
-          )
-        )
-      enter('Level (%)', node.level * 100, (line, n) => contour.move(line, node, node.at, n / 100))
-      if (node.min !== node.max) {
-        const period = duration(m, node.section)
-        enter('Position (ms)', node.at * period, (line, n) =>
-          contour.move(line, node, n / period, node.level)
-        )
-      }
-      if (node.canRemove) options.push(cmd('Remove point', () => remove(node)))
-    } else if (m.line[section].length < limits.frames) {
-      options.push(cmd('Add point', () => insert(hit)))
-    }
-    const part = node ?? segment
-    if (part.at > 0) {
-      enter('Bend (%)', part.bend, (line, n) => {
-        line[part.section][part.index].bend = clamp(n, -100, 100)
-      })
-      if (part.bend)
-        options.push(
-          cmd('Straighten', () =>
-            edit((line) => {
-              line[part.section][part.index].bend = 0
-            })
-          )
-        )
-    }
-    return openCommands(plot, m.name, options, pos)
+  onContext(plot, (target, pos) => {
+    if (editor.session.pending) return
+    const marker = target.closest('.loop-anchor')
+    if (!pos && !marker) return
+    const hit = marker ? null : locate(plot, m, pos)
+    return openCommands(marker || plot, m.name, contourActions(m, hit), pos)
   })
 }
 
 function controls(m) {
-  return row('contour-fields', choice(m, 'mode', { arrows: false }), pair(m, 'time'), pair(m, 'r'))
+  const travel = row('pair', beatMenu(m, 'Travel'), number(m, 'time'))
+  return row('contour-fields', choice(m, 'mode', { arrows: false }), travel, pair(m, 'r'))
 }
 
 function contourEditor(m) {
   const plot = canvas(
-    'Drag to shape · double-click to add or remove · right-click for values',
+    'Drag to shape · Shift for fine edits · double-click to add or remove · right-click for values',
     'contour'
   )
   paint(plot, m)
