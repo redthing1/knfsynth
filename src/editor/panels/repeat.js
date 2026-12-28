@@ -17,19 +17,18 @@ import {
 import { columnAt, drawSteps } from './draw_steps.js'
 import { valueMenu } from '../fabric/input.js'
 import { onContext, openMenu } from '../fabric/menu.js'
-import { midi, fmt } from '../fabric/parameter.js'
+import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { repeat } from '../model/repeat.js'
 import { addMod, modActions } from '../workspace/actions.js'
 import { get, tint, color, editor } from '../workspace/context.js'
 import { power, choice, number, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
-import { say } from '../workspace/messages.js'
+import { played, arrivals } from './repeat_output.js'
 import { open as viewOpen } from '../workspace/navigation.js'
 import { repeatMidi } from './repeat_midi.js'
 
 const accents = (m) => m.accentLength || m.length
-const pass = (m) => editor.session.state.passes.get(m.id)
 const rules = () => editor.session.p.mods.filter((m) => m.kind === 'repeat')
 const open = (m) => viewOpen(m.id)
 
@@ -99,43 +98,7 @@ function partTargets(m) {
   return area
 }
 
-function keep(m) {
-  const take = () => repeat.capture(m, pass(m))
-  const source = (result) => get(result.pad)?.name || midi(result.root)
-  const button = short('Keep one cycle of played pitches', 'Keep pitches', () => {
-    const result = take()
-    if (result.reason) {
-      say(result.reason)
-      return
-    }
-    editor.session.edit('Keep played pitches', () => repeat.imprint(m, result))
-    say('Play ' + source(result) + ' to hear the captured pitches')
-  })
-  let latest
-  const paint = () => {
-    latest = pass(m)?.latest
-    const result = take()
-    button.setAttribute('aria-disabled', !!result.reason)
-    if (result.reason) {
-      button.title = result.reason
-      return
-    }
-    const phrase = result.offsets.map((offset, i) =>
-      offset === null ? (m.grid[i].action === 'tie' ? '—' : '·') : midi(result.root + offset)
-    )
-    button.title =
-      'Last complete cycle · ' +
-      phrase.join(' ') +
-      '\nPlay ' +
-      source(result) +
-      ' · keeps gates and accents'
-  }
-  return motion(live(button, paint), () => {
-    if (latest !== pass(m)?.latest) paint()
-  })
-}
-
-function header(m) {
+function header(m, keep) {
   const picker = menu(
     'Choose a repeat',
     () => rules().map((rule) => cmd(rule.name, () => open(rule))),
@@ -155,7 +118,7 @@ function header(m) {
       menu(m.name + ' actions', () => modActions(m), '', 'plain')
     ),
     partTargets(m),
-    ...repeatMidi(m, keep(m))
+    ...repeatMidi(m, keep)
   )
 }
 
@@ -304,51 +267,7 @@ function accentLane(m, count, width) {
   )
 }
 
-function output(m, count, width) {
-  const notes = div('repeat-output')
-  cells(notes, count, width, () => span(''))
-  let lastHit
-  const paint = () => {
-    const heard = pass(m)
-    for (const label of notes.children) {
-      const i = Number(label.dataset.cell)
-      const chord = heard?.live?.[i] || heard?.complete?.[i]
-      const played = m.grid[i].action === 'hit' && chord ? chord.map((x) => midi(x.key)) : []
-      label.textContent =
-        played.length > 1 ? played[0] + ' +' + (played.length - 1) : played.join('')
-      label.title = played.join(' · ')
-      label.classList.toggle('earlier', !heard?.live?.[i])
-    }
-    lastHit = heard?.latest
-  }
-  return motion(live(notes, paint), () => {
-    if (lastHit !== pass(m)?.latest) paint()
-  })
-}
-
-// incoming MIDI is free of the step grid. list recent arrivals, newest first.
-function arrivals(m) {
-  const lane = div('repeat-input')
-  lane.title = 'MIDI notes · newest first'
-  let last
-  const paint = () => {
-    const incoming = pass(m)?.incoming
-    const current = incoming?.[0].channel === m.channel ? incoming : []
-    if (last === current[0]) return
-    last = current[0]
-    lane.replaceChildren(
-      ...current.map((note) => {
-        const name = get(note.pad)?.name || midi(note.key)
-        const chip = row('', span('', name), span('', note.v))
-        chip.title = name + ' · velocity ' + note.v + ' · MIDI ' + note.channel
-        return chip
-      })
-    )
-  }
-  return motion(live(lane, paint), paint)
-}
-
-function tracks(m) {
+function tracks(m, output) {
   const columns = div('repeat-tracks')
   let rows = [],
     notes,
@@ -359,12 +278,15 @@ function tracks(m) {
     notes = m.length
     levels = a
     const width = Math.max(notes, levels)
+    output.replaceChildren()
+    cells(output, notes, width, () => span(''))
+    output.index = null
     rows = [
       actionLane(m, notes, width),
       values(m, notes, width, 'pitch'),
       values(m, notes, width, 'gate'),
       accentLane(m, levels, width),
-      output(m, notes, width)
+      output
     ]
     columns.style.setProperty('--cells', width)
     columns.replaceChildren(...rows, arrivals(m))
@@ -382,7 +304,7 @@ function tracks(m) {
   })
 }
 
-function labels(m) {
+function labels(m, output) {
   const length = number(m, 'length')
   const cycle = number(m, 'accentLength', { format: (v) => v || '=' })
   cycle.title = 'Accent steps · = follows Notes'
@@ -392,9 +314,7 @@ function labels(m) {
     span('', 'Pitch'),
     span('', 'Gate'),
     row('', span('', 'Accents'), cycle),
-    live(span(''), (n) => {
-      n.textContent = m.channel && m.playback ? 'MIDI in' : 'Played'
-    })
+    output
   )
 }
 
@@ -403,12 +323,13 @@ function repeatEditor() {
   const selected = get(v.rule)
   const m = selected?.kind === 'repeat' ? selected : get(s.recentPart?.rule) || rules()[0]
   v.rule = m.id
-  const scroll = div('repeat-scroll', labels(m), tracks(m))
+  const result = played(m)
+  const scroll = div('repeat-scroll', labels(m, result.label), tracks(m, result.notes))
   scroll.onscroll = () => {
     v.scroll[m.id] = scroll.scrollLeft
   }
   const section = tint(
-    panel('repeat-editor inset', header(m), div('repeat-body', settings(m), scroll)),
+    panel('repeat-editor inset', header(m, result.button), div('repeat-body', settings(m), scroll)),
     m
   )
   section.dataset.module = m.id

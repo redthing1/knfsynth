@@ -293,6 +293,18 @@
 .repeat-output span.earlier {
   color: var(--knf-quiet);
 }
+.repeat-result {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repeat-result.preview,
+.repeat-output.preview span {
+  color: var(--ink);
+}
+.repeat-output.preview span.current {
+  background: none;
+}
 .repeat-mini {
   padding: 7px 10px;
   display: flex;

@@ -142,7 +142,7 @@ function update(info) {
     if (rule?.kind !== 'repeat') return
     const error = takeFor(editor.session, rule).hear(info, get(info.pad))
     if (error) say(error)
-    if (info.type === 'generated') repeat.hear(editor.session.state.passes, rule, info)
+    if (info.type !== 'ended') repeat.hear(editor.session.state.passes, rule, info)
     editor.sleeping = false
     return
   }

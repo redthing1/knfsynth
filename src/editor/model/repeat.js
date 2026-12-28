@@ -66,6 +66,10 @@ function hits(rule) {
 function hear(passes, rule, hit) {
   if (rule?.kind !== 'repeat') return
   let pass = passes.get(rule.id)
+  if (hit.type === 'cycle') {
+    if (pass) pass.closed = true
+    return
+  }
   if (hit.type === 'strike') {
     if (!rule.playback || !rule.on || !rule.channel || hit.channel !== rule.channel) return
     if (!pass) {
@@ -86,13 +90,14 @@ function hear(passes, rule, hit) {
     passes.set(rule.id, pass)
   }
   pass.incoming = null
-  const previous = pass.latest
+  const previous = pass.closed ? null : pass.latest
+  pass.closed = false
   pass.latest = hit
   if (previous && hit.frame === previous.frame && hit.step === previous.step) {
     pass.live[hit.step].push(hit)
     return
   }
-  if (!pass.live || hit.step <= previous.step) pass.live = []
+  if (!previous || hit.step <= previous.step) pass.live = []
   pass.live[hit.step] = [hit]
   if (mask.every((enabled, i) => !enabled || pass.live[i])) pass.complete = pass.live
 }

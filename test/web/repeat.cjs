@@ -269,6 +269,24 @@ test('drawing cells use normal value entry, rollback and one undo per gesture', 
   assert.equal(s.pending, null)
 })
 
+test('a late join cannot stitch two partial performances into one set of pitches', () => {
+  const { rule } = split()
+  const passes = new Map()
+  const hear = (hit) => repeat.hear(passes, rule, hit)
+  const take = () => repeat.capture(rule, passes.get(rule.id))
+  hear({ step: 0, key: 50, root: 50, frame: 0 })
+  hear({ type: 'cycle', opens: false, seals: false })
+  hear({ step: 1, key: 64, root: 57, frame: 6000 })
+  assert.match(take().reason, /complete/)
+
+  hear({ type: 'cycle', opens: true, seals: false })
+  hear({ step: 0, key: 52, root: 52, frame: 24000 })
+  hear({ step: 1, key: 66, root: 59, frame: 30000 })
+  hear({ type: 'cycle', opens: true, seals: true })
+  hear({ step: 0, key: 54, root: 54, frame: 48000 })
+  assert.deepEqual(take(), { root: 52, offsets: [0, 14, null, null] })
+})
+
 test('an incomplete pass cannot overwrite a different rhythm or discard a chord tone', () => {
   const { rule } = split()
   const passes = new Map()
