@@ -238,13 +238,21 @@ void oscillator_state::render(
   if (kind == module_kind::table) {
     const double band_rate = spread ? side_rate : step;
     double group_bend = warp;
+    const auto* group = table.group;
+    auto* workspace = group ? group->workspace : nullptr;
     table_scan::scratch storage;
     table_scan scan(
-        model, slice, band_rate, shift, position, warp, clock_only ? nullptr : &storage
+        model,
+        slice,
+        band_rate,
+        shift,
+        position,
+        warp,
+        clock_only ? nullptr : &storage,
+        workspace
     );
     position.pass.hz = float(step * slice.rate);
 
-    const auto* group = table.group;
     table_scan::scratch extra, start, group_start;
     std::optional<table_scan> moved, first, second;
     table_scan::companions heads;
@@ -260,7 +268,8 @@ void oscillator_state::render(
           offset,
           cursor,
           group_bend,
-          clock_only ? nullptr : &extra
+          clock_only ? nullptr : &extra,
+          workspace
       );
       cursor.pass.hz = position.pass.hz;
     }

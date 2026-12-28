@@ -91,7 +91,7 @@ void source_voices::table_edit::render(
     note.isolated = false;
   }
 
-  table_reader reader(time, input);
+  table_reader reader(time, input, workspace);
   reader.fade_from(older, note.amount);
   reader.render(note.heads, bank, model, out, split || out.monitor_detail);
 }

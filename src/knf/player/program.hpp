@@ -3,6 +3,7 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/pattern.hpp"
 #include "knf/player/modulation.hpp"
 #include "knf/player/repeat.hpp"
@@ -227,6 +228,7 @@ class program {
   pattern sequence;
   modulation_plan movements;
   std::map<node_id, entry> index;
+  std::unique_ptr<dsp::table_workspace> scans;
   std::vector<path> paths;
   std::vector<repeat_rule> repeats;
   input_layout inputs;

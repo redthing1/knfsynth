@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
+#include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/material.hpp"
 #include "knf/patch/table/reconstruction.hpp"
 
@@ -29,6 +30,7 @@ class table_scan {
   std::optional<selection> active_group;
   bool selection_only{};
   const float* direct{};
+  const float* periods{};
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
     if (waves.interpolation() != table_mode::step) {
@@ -112,7 +114,10 @@ class table_scan {
   [[gnu::always_inline]]
 #endif
   std::array<double, n> sample(
-      const wavetable::band& level, std::array<double, n> phase, const point& p
+      const wavetable::band& level,
+      std::array<double, n> phase,
+      const point& p,
+      const float* prepared = nullptr
   ) const noexcept {
     const unsigned base = selected ? group_origin : origin;
     const unsigned start = level.offset - base - (wavetable::guard - 1);
@@ -125,8 +130,9 @@ class table_scan {
       offset[i] = start + wrapped;
     }
 
-    auto samples = held ? cycle_windows<n>::load(direct, offset) : window<selected>(offset, p);
-    const float balance = held ? 0 : float(p.odd);
+    auto samples = held || prepared ? cycle_windows<n>::load(held ? direct : prepared, offset)
+                                    : window<selected>(offset, p);
+    const float balance = held || prepared ? 0 : float(p.odd);
     if (balance) {
       // a half turn flips odd harmonics. the half sum keeps evens, the half
       // difference keeps odds. share the fractional delay before phase warp.
@@ -157,7 +163,8 @@ public:
       member_shift shift,
       table_position& cursor,
       double& bend,
-      scratch* storage = nullptr
+      scratch* storage = nullptr,
+      table_workspace* workspace = nullptr
   ) noexcept
       : waves(drawing_as<wavetable>(model.drawing)) {
     const auto& m = model.values;
@@ -228,6 +235,12 @@ public:
     }
     if (storage && !position.step && !height.step) {
       prepare(*storage, slice.frames, m.width() > 0);
+    } else if (
+        storage && workspace && active_group && active_group->upper && !active_group->below &&
+        waves.interpolation() == table_mode::spectral
+    ) {
+      auto& lanes = shift.read == table_output::group ? workspace->group : workspace->primary;
+      share(lanes[shift.slot], slice.frames, m.width() > 0);
     }
   }
 
@@ -283,6 +296,45 @@ private:
     std::copy_n(start, guard, start + length);
   }
 
+  unsigned taps(bool stereo) const noexcept {
+    return cycle_kernel::size * (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
+  }
+
+  void share(table_workspace::lane& lane, unsigned frames, bool stereo) noexcept {
+    const auto& level = waves.storage().selected;
+    constexpr auto guard = wavetable::guard;
+    const unsigned count = level.length + 2 * guard;
+    if (count > table_workspace::width) {
+      return;
+    }
+
+    const table_workspace::motion path{
+        &waves,
+        position.start,
+        position.step,
+        height.start,
+        height.step,
+        odd.start,
+        odd.step,
+        frames
+    };
+    periods = lane.read(path, taps(stereo), count, [&](float* data) {
+      // walking a copy leaves the main bands at the beginning of their ramp.
+      auto cursor = *this;
+      for (unsigned i = 0; i < frames; ++i) {
+        const auto p = cursor.at(i);
+        cursor.materialize<true>({data, count}, level.offset - guard, p);
+        if (p.odd) {
+          balance_cycle(data + guard, level.length, float(p.odd));
+        }
+        data += table_workspace::width;
+      }
+    });
+    if (periods) {
+      group_origin = level.offset - guard;
+    }
+  }
+
   // with fixed x and y, overlapping reads repeat exactly the same blends.
   // build the active periods once if that costs fewer taps than direct playback.
   void prepare(scratch& samples, unsigned frames, bool stereo) noexcept {
@@ -298,9 +350,8 @@ private:
     const unsigned extra =
         (below ? length(layout.below) : 0) + (above ? length(layout.selected) : 0);
     const unsigned levels = (selection_only ? 0 : blend ? 2 : 1) + below + above;
-    const unsigned phases = (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
-    const unsigned reads = frames * phases * levels;
-    if (count + extra > samples.size() || count + extra >= reads * cycle_kernel::size) {
+    const unsigned reads = frames * taps(stereo) * levels;
+    if (count + extra > samples.size() || count + extra >= reads) {
       return;
     }
 
@@ -460,7 +511,9 @@ private:
       unsigned frame, double first, double second, double gain, double side_gain, double spread
   ) noexcept {
     constexpr bool held = mode == lookup::prepared;
-    const auto where = held ? point{} : at(frame);
+    const auto* row =
+        mode == lookup::split && periods ? periods + frame * table_workspace::width : nullptr;
+    const auto where = held || (row && selection_only) ? point{} : at(frame);
     std::array<double, n> phase{first};
     if constexpr (n == 2) {
       phase[1] = second;
@@ -480,7 +533,7 @@ private:
       if (!active_group->upper) {
         return {};
       }
-      auto selected = sample<held, true>(waves.storage().selected, phase, where);
+      auto selected = sample<held, true>(waves.storage().selected, phase, where, row);
       // two adjacent pitch bands can straddle an entire narrow group.
       for (auto& value : selected) {
         value *= active_group->upper;
@@ -508,7 +561,7 @@ private:
     }
     const auto include = [&](double level_gain, const wavetable::band& level) {
       if (level_gain) {
-        const auto extra = sample<held, true>(level, phase, where);
+        const auto extra = sample<held, true>(level, phase, where, row);
         for (unsigned i = 0; i < n; ++i) {
           detail[i] += level_gain * extra[i];
         }

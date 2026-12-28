@@ -143,6 +143,7 @@ class source_voices {
       table_heads heads{};
     };
 
+    table_workspace* workspace{};
     std::array<drawing_data, 3> history;
     drawing_data isolated, former;
     std::array<transition, limits::voices> notes;
@@ -177,7 +178,7 @@ public:
   static constexpr unsigned selected_cycle = limits::table_frames + 1;
   static constexpr unsigned selected_group = selected_cycle + 1;
   bool isolate(drawing_data&) noexcept;
-  void prepare(module_kind);
+  void prepare(module_kind, table_workspace* = nullptr);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;
   void reset(unsigned slot, phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
   void inherit(unsigned slot, const source_voices& previous) noexcept;

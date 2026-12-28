@@ -61,12 +61,13 @@ double source_input::advance(double& clock, double step, unsigned i) const noexc
                      : advance_phase(clock, rate);
 }
 
-void source_voices::prepare(module_kind kind) {
+void source_voices::prepare(module_kind kind, table_workspace* workspace) {
   edits.reset();
   switch (kind) {
   case module_kind::table:
     engines.prepare<oscillator_bank>(limits::voices);
     edits = std::make_unique<table_edit>();
+    edits->workspace = workspace;
     break;
   case module_kind::wave:
     engines.prepare<harmonic_voice>(limits::voices);

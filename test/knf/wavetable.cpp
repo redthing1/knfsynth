@@ -2,6 +2,7 @@
 #include "knf/dsp/sources/table.hpp"
 
 #include <cmath>
+#include <memory>
 
 namespace {
 
@@ -210,6 +211,45 @@ void held_surface(const drawing_data& drawing) {
   }
 }
 
+void shared_scan(const drawing_data& drawing) {
+  auto m = defaults(module_kind::table);
+  m[param::seek] = 77;
+  m[param::row] = 44;
+  m[param::warp] = 35;
+  m[param::width] = 70;
+  m[param::odd] = -38;
+  auto workspace = std::make_unique_for_overwrite<table_workspace>();
+
+  // build a chord with two distinct paths. each note has its own pitch,
+  // bend and phase. the last key takes a different path under the same mask.
+  for (unsigned block = 0; block < 3; ++block) {
+    for (unsigned note = 0; note < 7; ++note) {
+      for (auto read : {table_output::split, table_output::group}) {
+        const unsigned count = block == 2 ? 23 : quantum;
+        const double step = .002 + note * .001;
+        const render_slice slice{48000, step * 48000, 0, count};
+        const double start = read == table_output::split ? .11 : .91;
+        table_position a{start + .01 * block, .26, 0, note == 6 && block == 2 ? -.21 : .17},
+            b = a;
+        double bend = -.1 + .03 * note, depth = bend;
+        table_scan::scratch storage;
+        const member_shift shift{.read = read};
+        table_scan reference({m, drawing}, slice, step, shift, a, bend);
+        table_scan shared(
+            {m, drawing}, slice, step, shift, b, depth, &storage, workspace.get()
+        );
+        for (unsigned i = 0; i < count; ++i) {
+          const double phase = signal::fraction(.071 * i + .13 * note);
+          const auto single = reference.render(i, phase, .37 - phase, .7);
+          const auto chord = shared.render(i, phase, .37 - phase, .7);
+          CHECK(chord.full == single.full);
+          CHECK(chord.selected == single.selected);
+        }
+      }
+    }
+  }
+}
+
 void dense_surface() {
   std::vector<wavetable::point> points(256);
   std::array<wavetable::row, 16> rows{};
@@ -255,6 +295,7 @@ void dense_surface() {
   }
   CHECK(bytes < 82 * 1024 * 1024);
   held_surface(drawing);
+  shared_scan(drawing);
 
   // editing the first frame of a row changes only its outgoing edge.
   points[16].samples[0] += .1f;

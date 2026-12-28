@@ -80,6 +80,9 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   for (auto& [id, node] : result->index) {
     if (node.module->kind() == module_kind::table) {
       node.module->prepare_tables();
+      if (!result->scans) {
+        result->scans = std::make_unique_for_overwrite<dsp::table_workspace>();
+      }
     }
   }
 
@@ -87,7 +90,7 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   // needs per-voice state and mix buffers.
   for (auto& layer : result->paths) {
     for (auto& source : layer.sources) {
-      source.voices.prepare(source.controls.spec().kind());
+      source.voices.prepare(source.controls.spec().kind(), result->scans.get());
     }
     const unsigned before = prepare_chain(layer.inserts_before_amp(), limits::voices);
     const unsigned after = prepare_chain(layer.inserts_after_amp(), limits::voices);
@@ -341,6 +344,10 @@ bool program::replace_drawing(node_id id, stroke scope, drawing_data& data) noex
     return false;
   }
   if (node.generator) {
+    // a subsequent edit may reuse the old drawing's address.
+    if (scans) {
+      scans->clear();
+    }
     node.generator->voices.replace_drawing(*node.module, scope, data);
   }
   return true;

@@ -186,7 +186,9 @@ void table_reader::render(
   const auto main = advance(time, heads.main, primary);
   const auto group = advance(time, other.path, controls);
   source_output moved;
-  const table_group_scan next{controls, group, other.positions, moved};
+  const table_group_scan next{
+      controls, group, other.positions, moved, older ? nullptr : workspace
+  };
   frame(bank, {primary, model.drawing}, out, main, table_output::split, &next);
   replace_group(out, moved, time.frames, time.ramp_to(other.level, independent ? 1 : 0));
   if (!other.level) {

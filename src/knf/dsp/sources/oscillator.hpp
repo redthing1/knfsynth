@@ -14,6 +14,7 @@ class classic_wave;
 struct source_input;
 struct source_output;
 struct table_group_scan;
+struct table_workspace;
 
 constexpr bool has_ratio(module_kind kind) noexcept {
   return catalog::positions[unsigned(param::ratio)][unsigned(kind)] < limits::ports;
@@ -175,6 +176,7 @@ struct table_group_scan {
   table_step step;
   oscillator_bank::heads& positions;
   source_output& out;
+  table_workspace* workspace{};
 };
 
 } // namespace knf::dsp
