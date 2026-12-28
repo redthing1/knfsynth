@@ -545,6 +545,11 @@
   padding: 0;
   box-shadow: none;
 }
+.knf .kf-group.shapes .segment:not(:hover) {
+  --weight: calc(var(--kf-weight, 0) * 100%);
+  background: color-mix(in srgb, var(--knf-pressed) var(--weight), transparent);
+  color: color-mix(in srgb, var(--knf-ink) var(--weight), var(--knf-off));
+}
 .knf .kf-group.shapes .kf-shape {
   width: 19px;
   height: 12px;

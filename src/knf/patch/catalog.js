@@ -49,6 +49,24 @@ const stackControls = {
   stereo: { ...range('Stereo', 72), hint: 'Spread the voices across the stereo field' }
 }
 const tuningRatio = ratio('Ratio', 1, 0.125, 12)
+const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
+const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.length - 1, {
+  digits: 2,
+  format(v) {
+    const i = Math.floor(v)
+    const percent = Math.round((v - i) * 100)
+    if (percent === 0) return waveStops[i]
+    if (percent === 100) return waveStops[i + 1]
+    return waveStops[i] + ' → ' + waveStops[i + 1] + ' ' + percent + '%'
+  },
+  parse(text) {
+    const value = text.trim()
+    const index = waveStops.findIndex((name) => name.toLowerCase() === value.toLowerCase())
+    if (index >= 0) return index
+    if (!value) return NaN
+    return Number(value.replace(',', '.'))
+  }
+})
 const oscillator = {
   on: toggle,
   pitch,
@@ -164,7 +182,7 @@ const defs = {
   },
   osc: {
     ...oscillator,
-    shape: choice('Wave', ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold'], 2),
+    shape: waveShape,
     skew: range('Warp', 50),
     sub: range('Sub'),
     ratio: tuningRatio,
@@ -573,6 +591,7 @@ export {
   repeatOrder,
   limits,
   oscillators,
+  waveStops,
   stackControls,
   audioLinks,
   routeScale,

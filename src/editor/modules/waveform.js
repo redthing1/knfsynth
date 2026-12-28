@@ -4,6 +4,7 @@ import { fmt, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
 import { val, param, signal, part, editor } from '../workspace/context.js'
+import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 
@@ -26,7 +27,7 @@ function upstream(m, nodes) {
 
 export function waveform(m) {
   const [x, y, hint] = {
-    osc: ['skew', null, 'Drag to change warp'],
+    osc: ['shape', 'skew', 'Drag across to blend waves · up or down to warp'],
     table: ['seek', 'warp', 'Drag to scan · move up or down to warp'],
     pulse: ['density', 'bend', 'Drag for pulse density and sweep'],
     noise: ['tone', 'grain', 'Drag for colour and grain']
@@ -47,13 +48,24 @@ export function waveform(m) {
     return curve(n, (t) => clamp(0.5 - gain * samples[Math.round(t * n)], 0.014, 0.986))
   }
 
+  const wave = m.kind === 'osc'
   drag(
     g,
     'Shape ' + m.name,
-    () => (y ? val(m, y) : null),
+    () => ({ x: val(m, x), y: val(m, y) }),
     (q, initial) => {
+      if (wave) {
+        // allow a little hand movement on either axis without changing the other.
+        const dx = Math.abs(q.dx * q.w) > 2 ? q.dx : 0
+        const dy = Math.abs(q.dy * q.h) > 2 ? q.dy : 0
+        const scale = q.ev.shiftKey ? 0.1 : 1
+        editor.session.update(m, x, initial.x + dx * param(m, x).max * scale)
+        editor.session.update(m, y, initial.y - dy * 100 * scale)
+        read(param(m, x).format(), 'Warp ' + param(m, y).format())
+        return
+      }
       editor.session.update(m, x, param(m, x).at(q.x))
-      if (y) editor.session.update(m, y, y === 'warp' ? initial - 200 * q.dy : 100 * (1 - q.y))
+      editor.session.update(m, y, y === 'warp' ? initial.y - 200 * q.dy : 100 * (1 - q.y))
     }
   )
 

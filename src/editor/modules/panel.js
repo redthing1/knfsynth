@@ -4,9 +4,10 @@ import {
   effectsFor,
   labels as patchLabels,
   filterEngines,
+  waveStops,
   canDrive
 } from '../../knf/patch/catalog.js'
-import { menu } from '../fabric/controls.js'
+import { group, menu } from '../fabric/controls.js'
 import {
   div,
   span,
@@ -45,17 +46,10 @@ import { routing } from './operators.js'
 import { unison } from './unison.js'
 import { takeChooser } from './take.js'
 
-const shapeNames = ['sine', 'triangle', 'saw', 'square', 'bend']
+const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
+const stops = waveStops.map((name, i) => ({ name, icon: waveIcons[i], text: '' }))
 function shapes(m) {
-  const p = param(m, 'shape')
-  // The catalog describes the choices once. Fabric can show their glyphs.
-  p.options.forEach((opt, i) => {
-    opt.icon = shapeNames[i]
-    opt.text = ''
-  })
-  const choices = choice(m, 'shape', { group: true, style: 'shapes' })
-  $$('[role=radio]', choices).forEach((b, i) => (b.title = p.options[i].name))
-  return choices
+  return group(param(m, 'shape'), { style: 'shapes', options: stops })
 }
 
 function frameSwitch(m) {
@@ -219,12 +213,7 @@ function lines(m, big) {
     case 'osc':
     case 'table':
       return big
-        ? [
-            ...(m.kind === 'osc' ? [shapes(m)] : []),
-            pair(m, 'pitch', 'Tune', true),
-            pair(m, 'ratio', null),
-            pair(m, 'cents', 'Fine')
-          ]
+        ? [pair(m, 'pitch', 'Tune', true), pair(m, 'ratio', null), pair(m, 'cents', 'Fine')]
         : [pair(m, 'pitch', 'Tune', true), pair(m, 'ratio')]
     case 'wave':
       return [
@@ -277,10 +266,14 @@ function dials(m, big) {
       return ['wait', 'level', 'pan', 'send']
     case 'osc':
     case 'table': {
-      const shape = m.kind === 'osc' ? ['skew', 'sub'] : ['seek', 'warp']
+      const shape = m.kind === 'osc' ? ['shape', 'skew', 'sub'] : ['seek', 'warp']
       return big
         ? [...shape, 'phase', 'width', ...output]
-        : [...shape, m.to ? ['level', 'Direct'] : 'width', [gain, lvl]]
+        : [
+            ...shape,
+            ...(m.to ? [['level', 'Direct']] : m.kind === 'table' ? ['width'] : []),
+            [gain, lvl]
+          ]
     }
     case 'wave':
       return big
@@ -327,7 +320,7 @@ function moduleBody(m, big) {
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m))
-  if (m.kind === 'osc' && !big) graphBlock.append(shapes(m))
+  if (m.kind === 'osc') graphBlock.append(shapes(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
   if (columns.length) mid.append(div('parameters', ...columns))
   if (big && ['wave', 'pulse'].includes(m.kind))

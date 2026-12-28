@@ -156,9 +156,9 @@ function toggle(param, { text, icon, style = 'key', disabled = false } = {}) {
 
 function group(
   param,
-  { style = 'segments', columns = param.options.length, disabled = false } = {}
+  { style = 'segments', options = param.options, columns = options.length, disabled = false } = {}
 ) {
-  const buttons = param.options.map(({ name, icon, text, color }, i) => {
+  const buttons = options.map(({ name, icon, text, color }, i) => {
     const b = button(name, { icon, text, style: 'segment', disabled, action: () => param.set(i) })
     if (color) b.style.setProperty('--kf-source', color)
     b.setAttribute('role', 'radio')
@@ -178,7 +178,8 @@ function group(
     'kf-group ' + style,
     (view, p) => {
       buttons.forEach((b, i) => {
-        b.tabIndex = i === p.value ? 0 : -1
+        b.tabIndex = i === Math.round(p.value) ? 0 : -1
+        if (!p.options) b.style.setProperty('--kf-weight', Math.max(0, 1 - Math.abs(p.value - i)))
         b.setAttribute('aria-checked', i === p.value)
       })
     },

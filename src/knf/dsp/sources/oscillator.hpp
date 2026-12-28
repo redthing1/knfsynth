@@ -19,7 +19,7 @@ struct harmonic_state {
 
 struct oscillator_state {
   double phase{}, side{.13}, sub{}, density{};
-  double position{-1}, warp{}, skew{-1};
+  double position{-1}, warp{}, skew{-1}, shape{-1};
 
   bool advance(double cycles, double sync) noexcept;
   void render(

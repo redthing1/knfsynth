@@ -85,7 +85,7 @@ void check_oscillator_spectrum() {
   source_output output{};
   const drawing_data empty;
 
-  for (unsigned shape = 0; shape < 5; ++shape) {
+  for (double shape = 0; shape <= 4; shape += .25) {
     m[param::shape] = shape;
     for (double skew : {0., 30., 50., 100.}) {
       m[param::skew] = skew;
@@ -111,6 +111,7 @@ void check_oscillator_spectrum() {
         wanted += 2 * (real[n] * real[n] + imag[n] * imag[n]) / size;
       }
       CHECK(power > 1);
+      CHECK(std::hypot(real[0], imag[0]) > .06 * size);
       CHECK(std::abs(mean / size) < 1e-5);
       CHECK(power - wanted < power * 1e-6);
     }

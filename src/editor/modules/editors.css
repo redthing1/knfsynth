@@ -112,14 +112,17 @@
   min-height: 0;
   min-width: 0;
 }
-.display .kf-group.shapes {
-  margin-top: -2px;
+.knf .display .kf-group.shapes {
+  width: 100%;
+  gap: 0;
+  padding: 1px;
+  background: var(--knf-well);
 }
-.display .kf-group.shapes .segment {
-  width: 22px;
-  height: 15px;
+.knf .display .kf-group.shapes .segment {
+  width: auto;
+  height: 16px;
 }
-.display .kf-group.shapes .kf-icon {
+.display .shapes .kf-icon {
   width: 16px;
   height: 11px;
 }
@@ -371,12 +374,6 @@
   }
   .knf .module.large .parameters .kf-select {
     --knf-select-width: 94px;
-  }
-  .parameters .kf-group.shapes .segment {
-    width: 16px;
-  }
-  .parameters .kf-group.shapes .kf-icon {
-    width: 13px;
   }
   .rotaries > .setting {
     flex-shrink: 1;

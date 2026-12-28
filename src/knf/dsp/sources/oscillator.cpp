@@ -1,5 +1,5 @@
 #include "knf/dsp/signal.hpp"
-#include "knf/dsp/sources/curved.hpp"
+#include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table.hpp"
@@ -8,41 +8,6 @@ namespace knf::dsp {
 namespace {
 using signal::fraction;
 using signal::sine;
-
-const curved_wave<false> bent_sine;
-const curved_wave<true> folded;
-
-// keep the cycle centred as the edges move. a dc term here detunes a
-// downstream fm carrier and changes the bias in a driven filter.
-void classic(int shape, ramp skew, auto render) noexcept {
-  switch (shape) {
-  case 0:
-    return render([&](double p, double step, unsigned i) {
-      return bent_sine(p, step, skew(i));
-    });
-  case 3:
-    return render([&](double p, double step, unsigned i) {
-      const double w = skew(i);
-      const double square = (p < w ? 2. : 0.) - 2 * w;
-      return square + edges.periodic(p, step, 2) +
-             edges.periodic(fraction(p - w), std::abs(step - skew.step), -2);
-    });
-  case 4:
-    return render([&](double p, double step, unsigned i) { return folded(p, step, skew(i)); });
-  default:
-    return render([&](double p, double step, unsigned i) {
-      const double w = skew(i);
-      const bool triangle = shape == 1;
-      const double bend = triangle ? 1 : .5 - w;
-      const double jump = triangle ? 0 : -2;
-      const double slope = 2 * bend / (w * (1 - w));
-      const double ramp = triangle ? 0 : 2 * p - 1;
-      const double peak = p < w ? 2 * p / w - 1 : 2 * (1 - p) / (1 - w) - 1;
-      return ramp + bend * peak + edges.periodic(p, step, jump, slope) +
-             edges.periodic(fraction(p - w), std::abs(step - skew.step), 0, -slope);
-    });
-  }
-}
 
 struct pulse_shape {
   double bend, scale, edge, detail, core;
@@ -237,13 +202,15 @@ void oscillator_state::render(
     return;
   }
 
-  ramp bend;
+  ramp position_in_wave, bend;
   if (kind == module_kind::osc) {
     const double target = .5 + .0093 * (m.skew() - 50);
     if (skew < 0) {
       skew = target;
+      shape = m.shape();
     }
     bend = slice.ramp_to(skew, target);
+    position_in_wave = slice.ramp_to(shape, m.shape());
   }
 
   if (clock_only) {
@@ -282,17 +249,16 @@ void oscillator_state::render(
     return;
   }
 
-  classic(int(m.shape()), bend, [&](auto shape) {
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      const auto sample = tick(i);
-      double value = shape(sample.main, step, i);
-      if (m.sub() > 0) {
-        value += (sine(sub) * 1.18 - value * .36) * m.sub() * .01;
-      }
-      sub = fraction(sub + step * .5);
-      out.audio[i] =
-          sample.mix(value, spread, [&](double p) { return shape(fraction(p), side_rate, i); });
+  const classic_wave cycle(position_in_wave, bend);
+  for (unsigned i = 0; i < slice.frames; ++i) {
+    const auto sample = tick(i);
+    double value = cycle(sample.main, step, i);
+    if (m.sub() > 0) {
+      value += (sine(sub) * 1.18 - value * .36) * m.sub() * .01;
     }
-  });
+    sub = fraction(sub + step * .5);
+    out.audio[i] =
+        sample.mix(value, spread, [&](double p) { return cycle(fraction(p), side_rate, i); });
+  }
 }
 } // namespace knf::dsp
