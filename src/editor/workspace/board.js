@@ -18,6 +18,23 @@ function deskSlots({ focus, kept, slots }, candidates, visible, extra = 0) {
   return next.map((id) => id ?? remaining[index++])
 }
 
+// keep the two halves of a sound together when there is still space.
+function deskOrder(nodes) {
+  const byInput = new Map()
+  for (const fx of nodes) {
+    if (!fx.driver) continue
+    if (!byInput.has(fx.driver)) byInput.set(fx.driver, [])
+    byInput.get(fx.driver).push(fx)
+  }
+  if (!byInput.size) return nodes
+  const order = new Set()
+  for (const m of nodes) {
+    order.add(m)
+    if (byInput.has(m.id)) for (const fx of byInput.get(m.id)) order.add(fx)
+  }
+  return [...order]
+}
+
 function deskSpace(parent) {
   const w = parent.clientWidth,
     h = parent.clientHeight
@@ -32,4 +49,4 @@ function sizeBoard(n, cols, count) {
   n.style.maxHeight = Math.ceil(count / Math.max(1, cols)) * 390 + 'px'
 }
 
-export { deskSlots, deskSpace, sizeBoard }
+export { deskSlots, deskOrder, deskSpace, sizeBoard }

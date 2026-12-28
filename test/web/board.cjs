@@ -1,9 +1,19 @@
 'use strict'
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { deskSlots } = require('../../src/editor/workspace/board.js')
+const { deskSlots, deskOrder } = require('../../src/editor/workspace/board.js')
 
 const chain = ['tone', 'grain', 'filter', 'amp', 'echo', 'main']
+
+test('A source brings the filters it drives beside it. Each editor gets one slot', () => {
+  const [core, top, tine, mix, amp, a, b] = Array.from({ length: 7 }, (_, id) => ({
+    id: String(id)
+  }))
+  const signal = [core, top, tine, mix, amp, a, b]
+  assert.deepEqual(deskOrder(signal), signal)
+  a.driver = b.driver = tine.id
+  assert.deepEqual(deskOrder(signal), [core, top, tine, a, b, mix, amp])
+})
 
 test('Desk starts in signal order and reserves space for a selection off the end', () => {
   const view = { focus: 'amp', slots: [], kept: [] }

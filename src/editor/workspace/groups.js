@@ -5,6 +5,8 @@ import { bandName, separated } from '../model/outlets.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
+import { hasLevel } from '../model/assignment.js'
+import { live } from './live.js'
 import { insert, remove } from '../model/compose.js'
 import { editor, get, partName, part, strokeLabel, val } from './context.js'
 import { editGroup } from './group_picker.js'
@@ -165,18 +167,21 @@ function groupInput(lane) {
 function directInputs(owner = editor.session.p) {
   const parts = inputPorts(owner).filter((port) => !port.output)
   if (!parts.length) return null
-  return row(
-    'return-strip direct-parts',
-    span('straight', 'Direct'),
-    parts.map(({ node: b, name, band }) =>
-      short(
-        'Open ' + (owner.sources ? name : partName(b)),
-        owner.sources ? name : shortName(b),
-        () => (owner.sources ? openPort(b, band) : open(editor.session.editorFor(b))),
-        'node-button'
-      )
+  const buttons = parts.map(({ node: b, name, band }) =>
+    short(
+      'Open ' + (owner.sources ? name : partName(b)),
+      owner.sources ? name : shortName(b),
+      () => (owner.sources ? openPort(b, band) : open(editor.session.editorFor(b))),
+      'node-button'
     )
   )
+  const line = row('return-strip direct-parts', span('straight', 'Direct'), buttons)
+  if (!owner.sources) return line
+  return live(line, (n) => {
+    for (const [i, button] of buttons.entries())
+      button.hidden = !hasLevel(editor.session, parts[i].node)
+    n.hidden = buttons.every((button) => button.hidden)
+  })
 }
 
 export function sourceOutputs(m, b) {

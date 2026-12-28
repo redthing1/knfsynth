@@ -30,7 +30,7 @@ import { rename } from './commands.js'
 import { insertButton } from './insert_actions.js'
 import { addSound } from './source_picker.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
-import { deskSlots, deskSpace, sizeBoard } from './board.js'
+import { deskSlots, deskOrder, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor, harmonicSelection } from './context.js'
 import { level, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
@@ -211,7 +211,12 @@ function desk() {
     const focus = panelRoot(session.panelId(view.focus))
     const owner = part(focus)
     const near = workingChain(view.focus)
-    const order = [...near, ...devices(owner), ...devices(), ...session.group.flatMap(devices)]
+    const order = [
+      ...near,
+      ...deskOrder(devices(owner)),
+      ...devices(),
+      ...session.group.flatMap(devices)
+    ]
     const candidates = order.map((m) => panelRoot(m.id))
     const selected = get(focus)
     const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)
