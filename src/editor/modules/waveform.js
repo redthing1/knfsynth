@@ -18,9 +18,12 @@ function model(node, controls) {
 }
 
 export function waveform(m) {
+  const rows = m.kind === 'table' && val(m, 'cycles').rows.length > 1
   const [x, y, hint] = {
     osc: ['shape', 'skew', 'Drag across to blend waves · up or down to warp'],
-    table: ['seek', 'warp', 'Drag to scan · move up or down to warp'],
+    table: rows
+      ? ['seek', 'row', 'Drag to play across waves and between rows']
+      : ['seek', 'warp', 'Drag to scan · move up or down to warp'],
     pulse: ['density', 'bend', 'Drag for pulse density and sweep'],
     noise: ['tone', 'grain', 'Drag for colour and grain']
   }[m.kind]
@@ -41,8 +44,14 @@ export function waveform(m) {
       const span = ((samples.length - 1) * 1000) / rate
       g.text(fmt(hz) + ' Hz · ' + fmt(span) + ' ms')
     }
+    let displayGain = gain
+    if (m.kind === 'table') {
+      let peak = 0
+      for (const v of samples) peak = Math.max(peak, Math.abs(v))
+      displayGain = Math.min(gain, 0.48 / (peak || 1))
+    }
     const n = samples.length - 1
-    return curve(n, (t) => clamp(0.5 - gain * samples[Math.round(t * n)], 0.014, 0.986))
+    return curve(n, (t) => clamp(0.5 - displayGain * samples[Math.round(t * n)], 0.014, 0.986))
   }
 
   const wave = m.kind === 'osc'

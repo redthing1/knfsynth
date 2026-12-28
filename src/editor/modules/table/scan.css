@@ -1,0 +1,204 @@
+.knf .table-navigator {
+  align-items: stretch;
+  gap: var(--knf-gap);
+}
+.table-navigator .cycle-selector {
+  flex: 1;
+  min-width: 0;
+}
+.knf .table-add {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  padding-right: 7px;
+  --knf-button: 20px;
+}
+.knf .table-add .key {
+  padding-inline: 5px;
+  font-size: var(--knf-compact);
+}
+.table-navigator .cycle-list {
+  min-width: 0;
+}
+.knf .table-rows {
+  width: 31%;
+  max-width: 295px;
+  min-width: 146px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 9px 10px;
+  border-right: 1px solid var(--knf-grid);
+  gap: 8px;
+}
+.knf .row-controls {
+  --knf-button: 18px;
+  --knf-number-width: 48px;
+  justify-content: space-between;
+  gap: 3px;
+}
+.knf .row-controls .key {
+  padding-inline: 3px;
+  font-size: var(--knf-compact);
+}
+.knf .row-name .kf-icon,
+.knf .wave-blend .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .table-link .key {
+  font-size: var(--knf-compact);
+  padding-inline: 3px;
+  flex: none;
+  gap: 1px;
+}
+.knf .wave-blend {
+  gap: 3px;
+}
+.knf .blend-list {
+  width: auto;
+  margin: 0 10px 7px;
+  --knf-button: 18px;
+}
+.knf .blend-list .segment {
+  padding-inline: 2px;
+  min-width: 0;
+  font-size: var(--knf-compact);
+}
+.knf .set-target {
+  white-space: pre;
+  gap: 0;
+}
+.knf .cycle-tools .wave-blend {
+  display: none;
+}
+.knf .plot.scan-map {
+  flex: 1;
+  min-height: 20px;
+  min-width: 0;
+  cursor: crosshair;
+  overflow: visible;
+  background: var(--knf-well);
+}
+.knf .table-rows .scan-map {
+  margin-inline: 5px;
+}
+.knf .table-link .plot.scan-map {
+  height: 16px;
+  min-height: 16px;
+}
+.knf .scan-map path.row-guides {
+  stroke: var(--knf-grid);
+  stroke-width: 1;
+}
+.knf .scan-map path.scan-guides {
+  stroke: var(--knf-blue);
+  stroke-width: 1;
+}
+.knf .scan-map .scan-anchor,
+.knf .scan-map .scan-centre,
+.knf .scan-map .scan-voice {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  min-width: 0;
+  background: var(--knf-muted);
+  pointer-events: none;
+  padding: 0;
+}
+.knf .scan-map button.scan-anchor {
+  width: 13px;
+  height: 13px;
+  background: none;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+.knf .scan-map button.scan-anchor::before {
+  content: '';
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--knf-muted);
+}
+.knf .scan-map button.scan-anchor:is(:hover, [aria-pressed='true'])::before {
+  background: var(--knf-ink);
+  box-shadow:
+    0 0 0 2px var(--knf-well),
+    0 0 0 3px var(--knf-ink);
+}
+.knf .scan-map .scan-centre {
+  background: var(--knf-blue);
+  z-index: 2;
+  box-shadow: 0 0 0 1px var(--knf-well);
+}
+.knf .scan-map .scan-voice {
+  background: var(--knf-gold);
+  width: 4px;
+  height: 4px;
+}
+.knf .voice-positions {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 12px;
+  padding-right: 4px;
+}
+.knf .voice-positions .scan-map {
+  margin: 4px 0;
+}
+.knf .scan-map path.spread-guide {
+  stroke: var(--knf-gold);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.knf .voice-positions .scan-voice {
+  width: 6px;
+  height: 6px;
+  box-shadow: 0 0 0 1px var(--knf-well);
+}
+.knf .spread-pairs {
+  --knf-button: 18px;
+  --knf-number-width: 48px;
+  gap: 10px;
+}
+@container editors (max-width:640px) {
+  .knf .cycle-result .blend-list {
+    display: none;
+  }
+  .knf .cycle-result .cycle-tools .wave-blend {
+    display: flex;
+  }
+  .knf .cycle-result .cycle-tools .result-name {
+    display: none;
+  }
+  .knf .cycle-result .cycle-tools .key {
+    padding-inline: 3px;
+  }
+}
+@container editors (max-width:500px) {
+  .knf .cycle-result .cycle-tools {
+    justify-content: space-between;
+  }
+  .knf .cycle-result .cycle-tools .set-target span,
+  .knf .cycle-result .cycle-tools .wave-blend .kf-icon {
+    display: none;
+  }
+  .knf .cycle-result .cycle-tools .key {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+  .knf .cycle-result .cycle-tools .kf-slot {
+    display: none;
+  }
+
+  .knf .table-rows {
+    min-width: 136px;
+    padding-inline: 4px;
+  }
+}

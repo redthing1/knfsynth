@@ -61,29 +61,6 @@ contour_shape contour(reader& r, value data) {
   return shape;
 }
 
-wavetable cycles(reader& r, value data, const drawing_data* previous) {
-  constexpr auto reason = "Invalid wavetable cycle";
-  std::vector<wavetable::point> waves;
-  r.list(data, limits::frames, reason, [&](value item) {
-    const auto samples = get(item, "samples");
-    if (!r.check(yyjson_arr_size(samples) == limits::cycle_samples, reason)) {
-      return;
-    }
-    auto& wave = waves.emplace_back();
-    wave.at = r.number(get(item, "at"), reason);
-    unsigned i = 0;
-    r.list(samples, limits::cycle_samples, reason, [&](value n) {
-      const double level = r.number(n, reason);
-      if (r.check(std::abs(level) <= 1, reason)) {
-        wave.samples[i++] = float(level);
-      }
-    });
-  });
-
-  const auto* old = std::get_if<drawing_ptr<wavetable>>(previous);
-  return wavetable(waves, old ? old->get() : nullptr);
-}
-
 partial_bank partials(reader& r, value data) {
   constexpr auto reason = "Invalid partial bank";
   partial_bank bank;
@@ -107,9 +84,7 @@ partial_bank partials(reader& r, value data) {
 
 } // namespace
 
-drawing_data drawing(
-    reader& r, module_kind kind, value data, assets& media, const drawing_data* previous
-) {
+drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   if (!media.drawings.empty()) {
     if (const auto ref = get(data, "ref")) {
       const auto index =
@@ -124,7 +99,7 @@ drawing_data drawing(
   case module_kind::repeat:
     return make_drawing(rhythm(r, data));
   case module_kind::table:
-    return make_drawing(cycles(r, data, previous));
+    return make_drawing(cycles(r, data, nullptr).complete());
   case module_kind::wave: {
     harmonic_frames frames{};
     constexpr auto reason = "Invalid harmonics";
@@ -166,81 +141,4 @@ drawing_data drawing(
   }
 }
 
-// every batch refers to the last complete list, even when a live gesture
-// has replaced a drawing in the playing sound.
-void append_tables(value tables, assets& media, drawing_cache& cache) {
-  constexpr auto limit = 3 * limits::parts * limits::chain;
-  const auto remaining = limit - unsigned(cache.pending.size());
-  reader list;
-  list.list(tables, remaining, "Invalid drawing list", [&](value item) {
-    auto& slot = cache.pending.emplace_back();
-    if (yyjson_is_uint(item)) {
-      const auto index = yyjson_get_uint(item);
-      if (index < cache.current.size()) {
-        slot = cache.current[index];
-      }
-      return;
-    }
-
-    reader entry;
-    const auto kind = kind_of(item);
-    if (kind != module_kind::take) {
-      auto shape = drawing(entry, kind, get(item, "data"), media);
-      if (!entry.error) {
-        slot = std::move(shape);
-      }
-    }
-  });
-  cache.invalid |= list.error != nullptr;
-}
-
-const char* read_tables(value tables, assets& media, drawing_cache& cache) {
-  append_tables(tables, media, cache);
-
-  // even a rejected graph advances the sender's list. a bad entry keeps
-  // its empty slot so later packets can still reuse the other drawings.
-  cache.current.swap(cache.pending);
-  cache.pending.clear();
-  const bool invalid = std::exchange(cache.invalid, false);
-  if (invalid || std::ranges::any_of(cache.current, [](const auto& slot) {
-        return std::holds_alternative<std::monostate>(slot);
-      })) {
-    return "Invalid drawing list";
-  }
-  media.drawings = cache.current;
-  return nullptr;
-}
 } // namespace knf::document::detail
-
-namespace knf::document {
-void stage_drawings(std::string_view batch, const recordings& media, drawing_cache& cache) {
-  detail::json input(batch);
-  detail::assets files{media, {}};
-  detail::append_tables(input.root(), files, cache);
-}
-
-bool reshape(
-    player::instrument& engine,
-    node_id id,
-    stroke scope,
-    std::string_view data,
-    const recordings& media
-) {
-  const auto* loaded = engine.current();
-  const auto* spec = loaded ? loaded->find(id) : nullptr;
-  if (!spec || catalog::drawing_keys[unsigned(spec->kind())].empty()) {
-    return false;
-  }
-
-  if (data.empty()) {
-    drawing_data empty;
-    return engine.replace_drawing(id, scope, empty);
-  }
-
-  detail::json input(data);
-  detail::reader decoder;
-  detail::assets files{media, {}};
-  auto shape = detail::drawing(decoder, spec->kind(), input.root(), files, &spec->shape(scope));
-  return !decoder.error && engine.replace_drawing(id, scope, shape);
-}
-} // namespace knf::document

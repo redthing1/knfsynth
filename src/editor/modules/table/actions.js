@@ -1,0 +1,168 @@
+import { limits } from '../../../knf/patch/catalog.js'
+import { frameCount } from '../../../knf/patch/cycles.js'
+import { cmd } from '../../fabric/elements.js'
+import { monoSamples } from '../../model/material.js'
+import { openAudio } from '../../workspace/audio_file.js'
+import { nearestFrame } from '../../../knf/patch/frames.js'
+import {
+  readPeriod,
+  addFrame,
+  insertAt,
+  spaced,
+  normalize,
+  smooth,
+  blend,
+  offsetOf,
+  duplicateRow
+} from '../../model/wavetable.js'
+import { editor, clipboard, val, cycleSelection } from '../../workspace/context.js'
+import { followSelection } from '../../workspace/listening.js'
+import { refresh } from '../../workspace/live.js'
+import { say } from '../../workspace/messages.js'
+
+export const grid = (m) => val(m, 'cycles')
+export const current = (m) => cycleSelection(m).i
+export const currentRow = (m) => cycleSelection(m).row
+export const frameData = (m, drawing = grid(m)) => drawing.rows[currentRow(m)].frames
+const position = (m) => val(m, 'seek') * 0.01
+
+function remember(m, row, i) {
+  editor.view.frames[editor.session.frameKey(m, 'cycle')] = offsetOf(grid(m).rows, row) + i
+  followSelection(m, 'frame')
+}
+
+export function select(m, i, row = currentRow(m)) {
+  const changed = row !== currentRow(m)
+  remember(m, row, i)
+  if (changed) editor.redraw.editors()
+  else refresh()
+}
+
+export function chooseRow(m, row) {
+  select(m, nearestFrame(grid(m).rows[row].frames, position(m)), row)
+}
+
+export function setPosition(m) {
+  const { row, i } = cycleSelection(m)
+  const target = grid(m).rows[row]
+  const s = editor.session
+  s.begin('Set wavetable position')
+  s.update(m, 'seek', 100 * target.frames[i].at)
+  if (grid(m).rows.length > 1) s.update(m, 'row', 100 * target.at)
+  s.finish()
+}
+
+export function addRow(m) {
+  const { row, i } = cycleSelection(m)
+  const s = editor.session
+  s.edit('Duplicate row', () =>
+    s.reshape(m, (table) => {
+      const next = duplicateRow(table, row)
+      remember(m, next, i)
+      s.update(m, 'row', table.rows[next].at * 100)
+    })
+  )
+}
+
+export function removeRow(m) {
+  const row = currentRow(m)
+  if (grid(m).rows.length === 1) return
+  const s = editor.session
+  s.edit('Remove row', () =>
+    s.reshape(m, ({ rows }) => {
+      rows.splice(row, 1)
+      const next = Math.min(row, rows.length - 1)
+      remember(m, next, nearestFrame(rows[next].frames, position(m)))
+      s.update(m, 'row', rows[next].at * 100)
+    })
+  )
+}
+
+const room = (m) => frameCount(grid(m)) < limits.frames
+
+export const insertion = (m) => (room(m) ? insertAt(frameData(m), position(m)) : -1)
+export function add(m, at = insertion(m), samples) {
+  const s = editor.session
+  if (at < 0 || !room(m)) return say('Choose a wider interval')
+  const row = currentRow(m)
+  s.edit('Add frame', () =>
+    s.reshape(m, (table) => {
+      const frames = table.rows[row].frames
+      const index = addFrame(frames, at, samples || blend(frames, at, table.blend))
+      remember(m, row, index)
+    })
+  )
+}
+
+export function remove(m) {
+  const s = editor.session
+  if (frameData(m).length < 2) return
+  const { row, i } = cycleSelection(m)
+  s.edit('Remove frame', () =>
+    s.reshape(m, (table) => {
+      const frames = table.rows[row].frames
+      frames.splice(i, 1)
+      remember(m, row, Math.min(i, frames.length - 1))
+    })
+  )
+}
+
+export function transform(m, fn) {
+  const i = current(m)
+  editor.session.reshape(m, (table) => {
+    const point = frameData(m, table)[i]
+    point.samples = fn(point.samples)
+  })
+}
+
+export function loadCycle(m, file) {
+  const index = current(m)
+  const frame = frameData(m)[index]
+  const original = frame.samples.slice()
+  return openAudio(m, file, ({ data }) => {
+    if (
+      current(m) !== index ||
+      frameData(m)[index] !== frame ||
+      frame.samples.some((v, i) => v !== original[i])
+    )
+      throw Error('Frame changed · choose the file again')
+    const samples = readPeriod(monoSamples(data))
+    transform(m, () => samples)
+  })
+}
+
+export function frameActions(m) {
+  const i = current(m)
+  const frames = frameData(m)
+  const samples = frames[i].samples
+  const commands = [
+    cmd('Set Position here', () => setPosition(m)),
+    cmd('Copy frame', () => {
+      clipboard.cycle = samples.slice()
+    })
+  ]
+  if (clipboard.cycle)
+    commands.push(cmd('Paste frame', () => transform(m, () => clipboard.cycle.slice())))
+  commands.push(cmd('Load single cycle…', () => loadCycle(m), 'folder'))
+  const copyAt = insertAt(frames, frames[i].at)
+  if (copyAt >= 0 && room(m)) commands.push(cmd('Duplicate frame', () => add(m, copyAt, samples)))
+  commands.push(
+    cmd('Invert', () => transform(m, (a) => a.map((x) => -x))),
+    cmd('Reverse', () => transform(m, (a) => a.map((_, i) => a[(a.length - i) % a.length]))),
+    cmd('Smooth', () => transform(m, smooth)),
+    cmd('Normalize', () => transform(m, normalize)),
+    cmd('Clear frame', () => transform(m, (a) => a.map(() => 0)))
+  )
+  if (frames.length > 1)
+    commands.push(
+      cmd('Space frames evenly', () =>
+        editor.session.reshape(m, (table) => {
+          const a = frameData(m, table)
+          const result = spaced(a.map((p) => p.samples))
+          a.splice(0, a.length, ...result)
+        })
+      ),
+      cmd('Remove frame', () => remove(m))
+    )
+  return commands
+}

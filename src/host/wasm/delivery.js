@@ -8,9 +8,9 @@ function delivery(player, report, recycle) {
   let next = 0,
     offset = 0
 
-  function apply(message) {
+  function apply(message, realtime = false) {
     try {
-      player.message(message)
+      return player.message(message, realtime)
     } catch (err) {
       report(err.message)
     }
@@ -23,7 +23,14 @@ function delivery(player, report, recycle) {
     }
   }
 
+  const preparesTable = (m) =>
+    m?.type === 'panel' && m.changes.some((c) => c.kind === 'table' && c.drawing)
+
   function receive(m) {
+    if (preparesTable(m)) {
+      pending.push(m)
+      return
+    }
     if (m.type === 'materials') {
       for (const item of m.items) pending.push({ type: 'recording', item })
       return
@@ -80,9 +87,9 @@ function delivery(player, report, recycle) {
       const command = pending[next]
       // intermediate graphs can carry phase transfers and note changes.
       // keep their order, but prepare at most one per audio block.
-      if (command?.type === 'drawings') {
+      if (command?.type === 'drawings' || preparesTable(command)) {
         if (installed || frames !== recordingBudget) return
-        apply(command)
+        if (apply(command, true) === false) return
         operations = 0
       } else if (command?.type === 'program') {
         if (installed) return

@@ -35,7 +35,7 @@ import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import { selectStroke, highlight, open, zoomModule, pin, setView } from '../workspace/navigation.js'
 import { bankLink } from './bank.js'
-import { tableLink } from './cycle_strip.js'
+import { tableLink } from './table/frames.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
@@ -227,7 +227,10 @@ function dials(m, big) {
       return ['wait', 'pitch', 'level', 'pan', 'send']
     case 'osc':
     case 'table': {
-      const shape = m.kind === 'osc' ? ['shape', 'skew', 'sub'] : ['seek', 'warp']
+      const shape =
+        m.kind === 'osc'
+          ? ['shape', 'skew', 'sub']
+          : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'warp']
       return big
         ? [...shape, 'phase', ...output]
         : [...shape, ...(m.to ? [['level', 'Direct']] : []), [gain, lvl]]

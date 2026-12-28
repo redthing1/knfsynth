@@ -6,6 +6,7 @@
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/player/timeline.hpp"
+#include <algorithm>
 
 // the editor instantiates the same binary with private memory. inspecting
 // a different sound cannot retune a live voice or advance its playhead.
@@ -18,6 +19,8 @@ waveform wave;
 harmonic_frames frames;
 mode_shape modes;
 std::array<wavetable::point, limits::frames> cycles;
+std::array<wavetable::row, limits::frames> rows;
+table_mode blend;
 std::vector<float> period_samples;
 dsp::harmonic_state harmonics;
 contour_shape line;
@@ -32,19 +35,40 @@ control_values read(module_kind kind) noexcept {
   return values;
 }
 
-module_spec oscillator(module_kind kind, unsigned slot, unsigned count) {
+// two visible carriers both occupy slot zero in their own traces. cache
+// by module and compare the actual drawing even when the id matches.
+drawing_data table_for(node_id id, std::span<const wavetable::row> input) {
+  struct entry {
+    node_id id{};
+    drawing_data drawing;
+  };
+
+  static std::array<entry, limits::chain> recent;
+  auto at = std::ranges::find(recent, id, &entry::id);
+  if (at == recent.end()) {
+    at = recent.end() - 1;
+    at->id = id;
+    at->drawing = {};
+  }
+  std::rotate(recent.begin(), at, at + 1);
+
+  auto& current = recent.front().drawing;
+  const auto* saved = std::get_if<drawing_ptr<wavetable>>(&current);
+  const auto* previous = saved ? saved->get() : nullptr;
+  if (!previous || !previous->matches(input, blend)) {
+    current = make_drawing(wavetable(input, blend, previous));
+  }
+  return current;
+}
+
+module_spec oscillator(module_kind kind, node_id id, unsigned count) {
   module_spec node(kind);
   node.base = read(kind);
   if (kind == module_kind::wave) {
     node.drawing = make_drawing(frames);
   }
   if (kind == module_kind::table && count <= cycles.size()) {
-    // the moving trace usually changes controls on a static set of cycles.
-    static std::array<drawing_data, limits::chain> previous;
-    auto& cache = previous[slot];
-    const auto* old = std::get_if<drawing_ptr<wavetable>>(&cache);
-    cache = make_drawing(wavetable({cycles.data(), count}, old ? old->get() : nullptr));
-    node.drawing = cache;
+    node.drawing = table_for(id, {rows.data(), count});
   }
   return node;
 }
@@ -186,7 +210,7 @@ const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
     return nullptr;
   }
   const dsp::unison_layout layout(read(module_kind(kind)), cursor);
-  static std::array<double, 1 + 3 * limits::unison> view;
+  static std::array<double, 1 + 4 * limits::unison> view;
   view[0] = layout.count;
   unsigned next = 1;
   for (unsigned slot = layout.first(); slot < layout.end(); ++slot) {
@@ -194,6 +218,7 @@ const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
     view[next++] = pos.cents;
     view[next++] = pos.phase;
     view[next++] = pos.pan;
+    view[next++] = pos.lane;
   }
   return view.data();
 }
@@ -313,14 +338,35 @@ float* wave_cycle(unsigned index, double at) KNF_EXPORT(wave_cycle) {
   return cycles[index].samples.data();
 }
 
+bool wave_row(
+    unsigned index, double at, unsigned start, unsigned length, unsigned mode
+) KNF_EXPORT(wave_row) {
+  if (index >= rows.size() || start >= cycles.size() || length > cycles.size() - start ||
+      mode >= std::size(catalog::table_modes)) {
+    return false;
+  }
+  blend = table_mode(mode);
+  rows[index] = {at, std::span(cycles).subspan(start, length)};
+  return true;
+}
+
+const float* blend_cycle(unsigned mode, double t) KNF_EXPORT(blend_cycle) {
+  if (mode >= std::size(catalog::table_modes) || !(t >= 0 && t <= 1)) {
+    return nullptr;
+  }
+  auto& first = cycles.front().samples;
+  first = wavetable::materialize(first, cycles[1].samples, table_mode(mode), t);
+  return first.data();
+}
+
 bool wave_input(
-    unsigned index, node_id target, node_id follows, unsigned kind, unsigned rows
+    unsigned index, node_id target, node_id follows, unsigned kind, unsigned rows, node_id id
 ) KNF_EXPORT(wave_input) {
   if (kind >= unsigned(module_kind::count) || target > limits::chain ||
       index >= limits::chain - 1) {
     return false;
   }
-  return wave.input(index, target, follows, oscillator(module_kind(kind), index + 1, rows));
+  return wave.input(index, target, follows, oscillator(module_kind(kind), id, rows));
 }
 
 double wave_pitch() KNF_EXPORT(wave_pitch) {
@@ -334,13 +380,14 @@ const float* trace(
     unsigned count,
     double hz,
     double duration,
-    unsigned rows
+    unsigned rows,
+    node_id id
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
   return wave.render(
-      oscillator(module_kind(kind), 0, rows), follows, count, rate, hz, duration * .01
+      oscillator(module_kind(kind), id, rows), follows, count, rate, hz, duration * .01
   );
 }
 

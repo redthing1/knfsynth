@@ -1,6 +1,6 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { get, part, editor, modeSelection } from './context.js'
+import { get, part, editor, modeSelection, cycleSelection, val } from './context.js'
 import { refresh, live } from './live.js'
 
 function setSolo(id) {
@@ -11,14 +11,13 @@ function setSolo(id) {
 }
 // The headphones override the monitor, never the solo underneath it.
 let endTap
-const frameIndex = (m) => editor.view.frames[editor.session.frameKey(m, 'cycle')] ?? 0
 
 function monitor(id, band = '') {
   const s = editor.session
   s.monitor = id
   s.band = id ? band : ''
   let index = 0
-  if (s.band === 'frame') index = frameIndex(get(id))
+  if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'mode') index = modeSelection(get(id)).i
   editor.audio.listen(id, s.band, index)
   monitorLabel()
@@ -108,7 +107,12 @@ function monitorLabel() {
     return
   }
   const labelFor = (m) => {
-    if (s.band === 'frame') return 'Frame ' + (frameIndex(m) + 1)
+    if (s.band === 'frame') {
+      const { row, i } = cycleSelection(m)
+      return (
+        (val(m, 'cycles').rows.length > 1 ? 'Row ' + (row + 1) + ' · ' : '') + 'Frame ' + (i + 1)
+      )
+    }
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
     return tapName(m, s.band)
   }

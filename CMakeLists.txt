@@ -37,6 +37,8 @@ endif()
 add_library(knf STATIC
   src/knf/patch/material.cpp
   src/knf/patch/module.cpp
+  src/knf/patch/table/interpolation.cpp
+  src/knf/patch/table/spectrum.cpp
   src/knf/patch/wavetable.cpp
   src/knf/dsp/contour.cpp
   src/knf/dsp/signal.cpp
@@ -87,11 +89,13 @@ knf_warnings(knf)
 include(cmake/yyjson.cmake)
 
 add_library(knf_document STATIC
+  src/document/batch.cpp
   src/document/document.cpp
   src/document/drawing.cpp
   src/document/modules.cpp
   src/document/patch.cpp
   src/document/recordings.cpp
+  src/document/table.cpp
   src/document/update.cpp
 )
 target_link_libraries(knf_document PUBLIC knf PRIVATE knf_json)

@@ -26,7 +26,7 @@ void check_cycle_interpolation() {
   }
   for (unsigned i = 0; i < 4096; ++i) {
     const double t = i / 4096.;
-    const auto value = cycle_kernel(t)(samples.data());
+    const auto value = cycle_kernel(t)(cycle_window::load(samples.data()));
     CHECK(std::abs(value - std::sin(rate * (3 + t))) < 1e-6);
   }
 }
@@ -72,6 +72,56 @@ void exercise(module_kind kind, const drawing_data& drawing) {
   next.render(0, model, {48000, 261.625, 0, quantum}, nullptr, first);
   CHECK(first.audio == attack);
   CHECK(std::isfinite(total) && total > 0);
+}
+
+void check_stepped_table() {
+  std::array<wavetable::point, 2> points{};
+  points[1].at = 1;
+  for (unsigned i = 0; i < limits::cycle_samples; ++i) {
+    const auto v = float(std::sin(signal::tau * i / limits::cycle_samples));
+    points[0].samples[i] = v;
+    points[1].samples[i] = -v;
+  }
+  const std::array rows{wavetable::row{0, points}};
+  const auto drawing = make_drawing(wavetable(rows, table_mode::step));
+  const auto& waves = drawing_as<wavetable>(drawing);
+  CHECK(waves.matches(rows, table_mode::step));
+  CHECK(!waves.matches(rows, table_mode::aligned));
+  CHECK(waves.bandwidth() == 1);
+  points[1].at = .9;
+  CHECK(!waves.matches(rows, table_mode::step));
+
+  const auto render = [&](unsigned block) {
+    oscillator_bank oscillator;
+    source_output result;
+    auto m = defaults(module_kind::table);
+    m[param::width] = 0;
+    std::array<float, quantum * 16> samples;
+    for (unsigned first = 0; first < samples.size(); first += quantum) {
+      m[param::seek] = (first / (quantum * 2)) % 2 ? 100 : 0;
+      for (unsigned pos = 0; pos < quantum; pos += block) {
+        const unsigned n = std::min(block, quantum - pos);
+        const render_slice t{
+            48000, 130.812, (first + pos) * 1000. / 48000, n, pos, quantum - pos - n
+        };
+        oscillator.render({m, drawing}, nullptr, t, nullptr, result);
+        std::copy_n(result.audio.begin(), n, samples.begin() + first + pos);
+      }
+    }
+    return samples;
+  };
+
+  // opposite frames must not introduce a discontinuity, even when the
+  // host splits a transition across several calls.
+  const auto whole = render(quantum);
+  CHECK(whole == render(13));
+  CHECK(whole == render(1));
+  double peak = 0, jump = 0;
+  for (unsigned i = 1; i < whole.size(); ++i) {
+    peak = std::max(peak, std::abs(double(whole[i])));
+    jump = std::max(jump, std::abs(double(whole[i] - whole[i - 1])));
+  }
+  CHECK(peak > .1 && jump < .06 * peak);
 }
 
 void check_hard_sync() {
@@ -320,6 +370,7 @@ void check_harmonic_blocks() {
 
 void check_sources() {
   check_oscillator_spectrum();
+  check_stepped_table();
   check_hard_sync();
   check_noise_grains();
   check_noise_clock();

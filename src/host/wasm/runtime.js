@@ -69,13 +69,13 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
   }
 
   function panel(changes) {
+    let drawing = 0
     for (const c of changes) {
       if (c.holds) {
         writeNumbers(c.holds)
         if (!api.holds(c.target)) throw Error('Invalid strike modulation')
       } else if (c.drawing) {
-        if (!api.draw(c.target, c.local, write(c.drawing), c.drawing.length))
-          throw Error('Invalid drawing')
+        if (!api.draw(c.target, c.local, drawing++)) throw Error('Invalid drawing')
       } else {
         if (!api.edit(c.target, c.index, c.local, c.value == null, c.value ?? 0))
           throw Error('Invalid setting ' + meters.name(c.target) + ' / ' + c.index)
@@ -83,9 +83,37 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     }
   }
 
-  // rejected loads and drawings may also grow memory and detach the old views.
-  function message(m) {
+  let building
+  function drawings(m, realtime) {
+    const patchEdit = m.type === 'panel'
     try {
+      if (building !== m) {
+        building = m
+        if (patchEdit) {
+          for (const c of m.changes) {
+            if (c.drawing && !api.stage_edit(c.target, c.local, write(c.drawing), c.drawing.length))
+              throw Error('Invalid drawing')
+          }
+        } else stage(m.data)
+      }
+
+      if (!api.advance_drawings(patchEdit, realtime ? 8 : 0xffffffff)) return false
+      if (patchEdit) panel(m.changes)
+      building = null
+      return true
+    } catch (error) {
+      building = null
+      throw error
+    } finally {
+      if (patchEdit && !building) api.end_edits()
+    }
+  }
+
+  // rejected loads and drawings may also grow memory and detach the old views.
+  function message(m, realtime = false) {
+    try {
+      if (m?.type === 'drawings' || (m?.type === 'panel' && m.changes.some((c) => c.drawing)))
+        return drawings(m, realtime)
       dispatch(m)
     } finally {
       refresh()
@@ -107,9 +135,6 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         break
       case 'materials':
         for (const item of m.items) upload(item, 0, item[1].samples.length)
-        break
-      case 'drawings':
-        stage(m.data)
         break
       case 'program': {
         // offline rendering needs the complete sound on its first frame.

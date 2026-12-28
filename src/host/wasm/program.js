@@ -1,3 +1,4 @@
+import { frameCount } from '../../knf/patch/cycles.js'
 import { shapes } from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
@@ -13,20 +14,24 @@ function programEncoder() {
     const batches = []
     let size = 0
 
+    function flush() {
+      batches.push('[' + drawings.join(',') + ']')
+      drawings.length = 0
+      size = 0
+    }
+
     function append(kind, value, data) {
       // sparse banks are short on the wire but every level and phase still
       // needs decoding. budget at least six characters per number.
       const pairs = kind === 'bank' ? (value.points?.length ?? 0) * (value.offsets?.length ?? 0) : 0
-      // a cycle expands into several bandwidths before the first note.
-      const cycles = kind === 'table' ? value.length : 0
-      const cost = Math.max(data.length, 12 * pairs, (batchBudget / 16) * cycles)
-      if (drawings.length && size + cost > batchBudget) {
-        batches.push('[' + drawings.join(',') + ']')
-        drawings.length = 0
-        size = 0
-      }
+      const cycles = kind === 'table' ? frameCount(value) : 0
+      const cost = Math.max(data.length, 12 * pairs, (cycles * batchBudget) / 8)
+      if (drawings.length && size + cost > batchBudget) flush()
       drawings.push(`{"kind":"${kind}","data":${data}}`)
       size += cost
+      // spectral interpolation also prepares the path between two frames.
+      // let the worklet build these in slices before publishing the graph.
+      if (cycles && (value.blend === 'spectral' || cycles > 4)) flush()
     }
 
     function live(key, value) {

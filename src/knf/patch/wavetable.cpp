@@ -1,211 +1,205 @@
-#include "knf/patch/wavetable.hpp"
-#include "knf/patch/cycle_kernel.hpp"
+#include "knf/patch/table/spectrum.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
-#include <numbers>
 
 namespace knf {
 namespace {
 
-constexpr unsigned resolution = limits::cycle_samples;
-static_assert(std::has_single_bit(resolution) && resolution >= 16);
-
-constexpr auto guard = wavetable::guard;
-
-// use two bandwidths per octave above the first two harmonics. each
-// period has guard samples on either side for interpolation.
-constexpr auto layout = [] {
-  std::array<wavetable::band, 2 * (std::bit_width(resolution) - 2)> bands{};
-  unsigned offset = guard;
-  unsigned count = 0;
-  const auto add = [&](unsigned harmonics, unsigned length) {
-    bands[count++] = {std::min(harmonics, resolution / 2 - 1), length, offset};
-    offset += length + 2 * guard;
-  };
-  for (unsigned top = 1; top <= resolution / 2; top *= 2) {
-    const auto length = std::max(32u, 8 * top);
-    if (top >= 4) {
-      add(3 * top / 4, length);
-    }
-    add(top, length);
+// spectral interpolation can align peaks that were apart in the end
+// frames. preserve that crest while bounding the energy of a full period.
+bool bounded(const wavetable::cycle& samples) noexcept {
+  double energy = 0;
+  for (const double sample : samples) {
+    energy += sample * sample;
   }
-  return bands;
-}();
+  return energy <= samples.size() * 1.00001;
+}
 
-constexpr unsigned longest = layout.back().length;
-constexpr unsigned storage = layout.back().offset + longest + guard;
+bool ordered(double value, double previous) noexcept {
+  return value >= 0 && value <= 1 && value > previous;
+}
 
-struct bin {
-  float real, imag;
-};
-
-constexpr unsigned grid_size = 8 * resolution;
-static_assert(grid_size >= longest);
-
-const auto roots = [] {
-  std::array<bin, grid_size / 2> result{};
-  for (unsigned i = 0; i < result.size(); ++i) {
-    const double phase = 2 * std::numbers::pi * i / grid_size;
-    result[i] = {float(std::cos(phase)), float(std::sin(phase))};
-  }
-  return result;
-}();
-
-void transform(std::span<bin> data, bool inverse) noexcept {
-  const auto n = unsigned(data.size());
-  unsigned reverse = 0;
-  for (unsigned i = 1; i < n; ++i) {
-    unsigned bit = n / 2;
-    while (reverse & bit) {
-      reverse ^= bit;
-      bit >>= 1;
+unsigned count_frames(std::span<const wavetable::row> input) noexcept {
+  double y = -1;
+  std::size_t count = 0;
+  for (const auto& r : input) {
+    if (r.points.empty() || !ordered(r.at, y) || r.points.size() > limits::frames - count) {
+      return 0;
     }
-    reverse |= bit;
-    if (i < reverse) {
-      std::swap(data[i], data[reverse]);
-    }
-  }
+    y = r.at;
+    count += r.points.size();
 
-  for (unsigned width = 2; width <= n; width *= 2) {
-    const unsigned half = width / 2;
-    const unsigned stride = grid_size / width;
-    for (unsigned base = 0; base < n; base += width) {
-      for (unsigned j = 0; j < half; ++j) {
-        const auto [c, s] = roots[j * stride];
-        const float y = inverse ? s : -s;
-        auto& a = data[base + j];
-        auto& b = data[base + j + half];
-        const float real = b.real * c - b.imag * y;
-        const float imag = b.imag * c + b.real * y;
-        b = {a.real - real, a.imag - imag};
-        a = {a.real + real, a.imag + imag};
+    double x = -1;
+    for (const auto& [at, wave] : r.points) {
+      if (!ordered(at, x) || !bounded(wave)) {
+        return 0;
       }
+      x = at;
     }
   }
+  return unsigned(count);
 }
 
 } // namespace
 
-std::span<const wavetable::band> wavetable::bands() noexcept {
-  return layout;
-}
+wavetable::wavetable(std::span<const point> input, const wavetable* previous)
+    : wavetable(std::array{row{0, input}}, mode::linear, previous) {}
 
-wavetable::cycle wavetable::from_period(std::span<const float> samples) noexcept {
-  cycle result{};
-  if (samples.empty()) {
-    return result;
-  }
-  if (samples.size() == resolution) {
-    std::ranges::copy(samples, result.begin());
-    return result;
-  }
+wavetable::wavetable(std::span<const row> input, mode m, const wavetable* previous)
+    : wavetable(preparation(input, m, previous).complete()) {}
 
-  // place the cut on a fine periodic grid. a long recording still costs
-  // one pass over its samples and two fixed-size transforms.
-  std::array<double, grid_size> grid{};
-  const double step = double(grid_size) / samples.size();
-  for (unsigned i = 0; i < samples.size(); ++i) {
-    const double x = step * i;
-    const auto j = unsigned(x);
-    cycle_kernel(x - j).deposit(grid, j, samples[i]);
-  }
-  std::array<bin, grid_size> spectrum;
-  for (unsigned i = 0; i < grid.size(); ++i) {
-    spectrum[i] = {float(grid[i] / samples.size()), 0};
-  }
-  transform(spectrum, false);
-
-  // omit frequencies above either bandwidth. the last bin of an even,
-  // shorter input is real and splits evenly between the two output bins.
-  std::array<bin, resolution> work{};
-  work[0] = spectrum[0];
-  for (unsigned h = 1; h < resolution / 2 && h * 2 <= samples.size(); ++h) {
-    auto value = spectrum[h];
-    if (h * 2 == samples.size()) {
-      value = {value.real * .5f, 0};
-    }
-    work[h] = value;
-    work[resolution - h] = {value.real, -value.imag};
-  }
-  transform(work, true);
-  for (unsigned i = 0; i < result.size(); ++i) {
-    result[i] = work[i].real;
-  }
-  return result;
-}
-
-wavetable::frame::frame(const cycle& input) : original(input), data(storage) {
-  std::array<bin, resolution> spectrum;
-  for (unsigned i = 0; i < resolution; ++i) {
-    spectrum[i] = {input[i] / resolution, 0};
-  }
-  transform(spectrum, false);
-
-  // two bands of equal length fit in one inverse transform, one on each
-  // axis. omit dc and the ambiguous nyquist bin in both.
-  std::array<bin, longest> work;
-  for (unsigned i = 0; i < layout.size(); i += 2) {
-    const auto lower = layout[i];
-    const auto upper = layout[i + 1];
-    const auto n = lower.length;
-    std::fill_n(work.begin(), n, bin{});
-    for (unsigned h = 1; h <= upper.harmonics; ++h) {
-      const auto hi = spectrum[h];
-      const auto lo = h <= lower.harmonics ? hi : bin{};
-      work[h] = {lo.real - hi.imag, lo.imag + hi.real};
-      work[n - h] = {lo.real + hi.imag, hi.real - lo.imag};
-    }
-    transform({work.data(), n}, true);
-
-    for (unsigned j = 0; j < n + 2 * guard; ++j) {
-      const auto sample = work[(j + n - guard) & (n - 1)];
-      data[lower.offset - guard + j] = sample.real;
-      data[upper.offset - guard + j] = sample.imag;
-    }
-  }
-}
-
-wavetable::wavetable(std::span<const point> input, const wavetable* previous) {
-  if (input.empty() || input.size() > limits::frames) {
+wavetable::preparation::preparation(
+    std::span<const row> input, mode m, const wavetable* previous
+)
+    : result(m) {
+  const unsigned count = count_frames(input);
+  if (!count) {
     return;
   }
-  double last = -1;
-  for (const auto& [at, wave] : input) {
-    if (!(at >= 0 && at > last && at <= 1) ||
-        !std::ranges::all_of(wave, [](float v) { return v >= -1 && v <= 1; })) {
-      return;
-    }
-    last = at;
+
+  result.frames.reserve(count);
+  result.paths.reserve(input.size());
+  if (!previous) {
+    jobs.reserve(count);
   }
 
-  frames.reserve(input.size());
-  for (const auto& [at, wave] : input) {
-    if (previous) {
-      const auto& old = previous->frames;
-      const auto same =
-          std::ranges::find_if(old, [&](const key& k) { return k.wave->original == wave; });
-      if (same != old.end()) {
-        frames.push_back({at, same->wave});
-        continue;
+  const auto reuse = [&](const cycle& wave) -> std::shared_ptr<const frame> {
+    if (previous && (previous->kind == mode::aligned) == (m == mode::aligned)) {
+      for (const auto& old : previous->frames) {
+        if (old.wave->original == wave) {
+          return old.wave;
+        }
       }
     }
-    frames.push_back({at, std::make_shared<const frame>(wave)});
+    return {};
+  };
+
+  const auto edge = [&](const key& a, const key& b) -> const key* {
+    if (a.wave && b.wave && previous && previous->kind == mode::spectral) {
+      const auto& old = previous->frames;
+      for (const auto& lane : previous->paths) {
+        for (unsigned i = lane.start + 1; i < lane.end; ++i) {
+          if (old[i - 1].wave == a.wave && old[i].wave == b.wave) {
+            return &old[i - 1];
+          }
+        }
+      }
+    }
+    return nullptr;
+  };
+
+  // each job owns its inputs. the previous patch and editor buffers may
+  // disappear as soon as we return, before the first transform.
+  auto& frames = result.frames;
+  for (const auto& r : input) {
+    const unsigned start = result.size();
+    for (const auto& [at, wave] : r.points) {
+      const unsigned index = result.size();
+      frames.push_back({at, reuse(wave), {}});
+      bool connect = m == mode::spectral && index > start;
+      if (connect) {
+        auto& from = frames[index - 1];
+        if (const auto* source = edge(from, frames.back())) {
+          from.correction = source->correction;
+          connect = false;
+        }
+      }
+      if (!frames.back().wave || connect) {
+        jobs.push_back({index, connect, {}});
+        if (!frames.back().wave) {
+          jobs.back().samples = wave;
+        }
+      }
+    }
+    result.paths.push_back({r.at, start, result.size()});
   }
 }
 
-wavetable::interval wavetable::at(double position) const noexcept {
-  const auto right = std::ranges::upper_bound(frames, position, {}, &key::at);
-  if (right == frames.begin()) {
+void wavetable::preparation::advance() {
+  if (done()) {
+    return;
+  }
+  const auto& job = jobs[next++];
+  auto& target = result.frames[job.index];
+  if (job.samples) {
+    target.wave = std::make_shared<const frame>(*job.samples, result.kind == mode::aligned);
+  }
+  if (job.connect) {
+    auto& from = result.frames[job.index - 1];
+    from.correction = table::make_curve(from.wave->original, target.wave->original);
+  }
+}
+
+wavetable wavetable::preparation::complete() && {
+  while (!done()) {
+    advance();
+  }
+  for (const auto& key : result.frames) {
+    result.highest = std::max(result.highest, key.wave->highest);
+  }
+  return std::move(result);
+}
+
+bool wavetable::matches(std::span<const row> input, mode m) const noexcept {
+  if (m != kind || input.size() != paths.size()) {
+    return false;
+  }
+  for (unsigned i = 0; i < paths.size(); ++i) {
+    const auto& [at, start, end] = paths[i];
+    const auto& r = input[i];
+    if (r.at != at || r.points.size() != end - start) {
+      return false;
+    }
+    for (unsigned j = start; j < end; ++j) {
+      const auto& source = r.points[j - start];
+      if (source.at != frames[j].at || source.samples != frames[j].wave->original) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+double wavetable::height(unsigned i) const noexcept {
+  const auto p = std::ranges::upper_bound(paths, i, {}, &path::start);
+  return p[-1].at;
+}
+
+wavetable::range wavetable::across(double y) const noexcept {
+  const auto right = std::ranges::upper_bound(paths, y, {}, &path::at);
+  if (right == paths.begin()) {
+    return {0, 0, 0, right->at};
+  }
+  const auto i = unsigned(right - paths.begin()) - 1;
+  if (right == paths.end()) {
+    return {i, i, right[-1].at, 1};
+  }
+  return {i, i + 1, right[-1].at, right->at};
+}
+
+wavetable::interval wavetable::at(double position, unsigned index) const noexcept {
+  const auto& lane = paths[index];
+  const auto begin = frames.begin() + lane.start;
+  const auto end = frames.begin() + lane.end;
+  const auto right =
+      std::upper_bound(begin, end, position, [](double x, const key& k) { return x < k.at; });
+  if (right == begin) {
     return {right->wave->data.data(), nullptr, 0, right->at};
   }
   const auto& left = right[-1];
   const auto* wave = left.wave->data.data();
-  if (right == frames.end()) {
+  if (right == end) {
     return {wave, nullptr, left.at, 1};
   }
-  return {wave, right->wave->data.data(), left.at, right->at};
+  if (kind == mode::step) {
+    const double split = left.at + .5 * (right->at - left.at);
+    if (position > split) {
+      return {right->wave->data.data(), nullptr, std::nextafter(split, right->at), right->at};
+    }
+    return {wave, nullptr, left.at, split};
+  }
+  return {wave, right->wave->data.data(), left.at, right->at, left.correction.get()};
 }
 
 } // namespace knf

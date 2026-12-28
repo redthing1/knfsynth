@@ -10,6 +10,9 @@ const {
   cycle,
   readPeriod,
   spaced,
+  blend,
+  duplicateRow,
+  smooth,
   insertAt,
   addFrame,
   moveFrame,
@@ -61,19 +64,43 @@ test('adding an in-between frame preserves the sweep and moving it only changes 
   const { p, m } = table()
   Object.assign(m, { warp: 41, stereo: 77, unison: 4, width: 23 })
   const before = Array.from({ length: 101 }, (_, i) => wave(m, i))
-  const at = insertAt(m.cycles, 0.46)
-  const i = addFrame(m.cycles, at)
+  const frames = m.cycles.rows[0].frames
+  const at = insertAt(frames, 0.46)
+  const i = addFrame(frames, at)
   assert.equal(i, 2)
-  assert.equal(m.cycles[i].at, 0.46)
+  assert.equal(frames[i].at, 0.46)
   for (const [x, original] of before.entries()) assert.ok(difference(wave(m, x), original) < 1e-6)
-  moveFrame(m.cycles, i, 0.6)
+  moveFrame(frames, i, 0.6)
   assert.ok(difference(wave(m, 46), before[46]) > 0.01)
   for (const x of [0, 17, 33, 67, 81, 100]) assert.deepEqual(wave(m, x), before[x])
-  moveFrame(m.cycles, i, 0)
-  assert.ok(m.cycles[i].at > m.cycles[i - 1].at)
+  moveFrame(frames, i, 0)
+  assert.ok(frames[i].at > frames[i - 1].at)
   validate(p)
-  m.cycles[i].at = m.cycles[i - 1].at
+  frames[i].at = frames[i - 1].at
   assert.throws(() => validate(p))
+})
+
+test('insert a spectral frame, reshape a copy of the row and return to the original', () => {
+  for (const mode of ['spectral', 'aligned']) {
+    const { p, m } = table()
+    const frames = spaced([cycle('Triangle'), cycle('Saw')])
+    const grid = (m.cycles = { blend: mode, rows: [{ at: 0, frames }] })
+    const before = Array.from({ length: 21 }, (_, i) => wave(m, i * 5))
+    const at = 0.46
+    const index = addFrame(frames, at, blend(frames, at, mode))
+    assert.equal(index, 1)
+    for (const [i, samples] of before.entries())
+      assert.ok(difference(samples, wave(m, i * 5)) < 1e-5)
+    const next = duplicateRow(grid, 0)
+    grid.rows[next].frames[1].samples.fill(0)
+    m.row = 100
+    assert.ok(wave(m, 46).every((v) => Math.abs(v) < 1e-5))
+    m.row = 0
+    assert.ok(difference(wave(m, 50), before[10]) < 1e-5)
+    validate(p)
+  }
+  const crest = cycle('Sine').map((v) => v * 1.3)
+  assert.ok(smooth(crest)[limits.cycleSamples / 4] > 1.29)
 })
 
 test('a quick stroke fills skipped samples and both ends meet at one value', () => {
@@ -121,7 +148,7 @@ test('redrawing under held keys preserves phase and sends new notes straight to 
   const reference = play(copy(p))
   const { post } = run(1303)
   reference(1303)
-  m.cycles[0].samples.fill(0)
+  m.cycles.rows[0].frames[0].samples.fill(0)
   post({ type: 'panel', changes: [{ id: m.id, key: 'cycles', value: m.cycles, scope: '' }] })
   post({ type: 'on', id: 'fresh', key: 58, v: 98 })
   const dry = reference(201)
@@ -246,4 +273,159 @@ test('taking a reversed cut includes its boundaries and leaves the shared record
   assert.throws(() => readPeriod(data, start, start), /3 samples/)
   data[200] = NaN
   assert.throws(() => readPeriod(data, start, end), /Invalid audio/)
+})
+
+const opposite = (blend) => {
+  const sine = cycle('Sine')
+  return { blend, rows: [{ at: 0, frames: spaced([sine, sine.map((v) => -v)]) }] }
+}
+
+test('opposite phases cancel only when crossfading and each switch has one boundary', () => {
+  const { p, m } = table()
+  const sine = wave(m, 0)
+  const negative = sine.map((v) => -v)
+  for (const blend of ['linear', 'step', 'spectral', 'aligned']) {
+    m.cycles = opposite(blend)
+    validate(p)
+    assert.ok(difference(wave(m, 0), sine) < 1e-5)
+    assert.ok(difference(wave(m, 100), blend === 'aligned' ? sine : negative) < 1e-5)
+    const middle = wave(m, 50)
+    if (blend === 'linear') assert.ok(middle.every((v) => Math.abs(v) < 1e-7))
+    if (blend === 'step') {
+      assert.deepEqual(middle, sine)
+      assert.equal(difference(wave(m, 50.001), negative), 0)
+    }
+    if (blend === 'spectral') {
+      assert.ok(Math.abs(middle[128]) < 2e-6)
+      assert.ok(Math.abs(Math.abs(middle[0]) - 1) < 1e-5)
+      const forward = wave(m, 36.7)
+      m.cycles.rows[0].frames.reverse().forEach((p, i) => (p.at = i))
+      assert.ok(difference(forward, wave(m, 63.3)) < 1e-6)
+    }
+    if (blend === 'aligned') assert.ok(difference(middle, sine) < 1e-5)
+  }
+})
+
+test('a row has its own knots and a single wave can fill a whole row', () => {
+  const { m, p } = table()
+  const a = cycle('Sine')
+  m.cycles = {
+    blend: 'linear',
+    rows: [
+      {
+        at: 0.2,
+        frames: [
+          { at: 0.1, samples: a },
+          { at: 0.7, samples: a.map((x) => -0.5 * x) }
+        ]
+      },
+      { at: 0.8, frames: spaced([a.map((x) => 0.5 * x)]) }
+    ]
+  }
+  validate(p)
+  const full = wave(m, 0)
+  for (const [x, y, amp] of [
+    [0, 0, 1],
+    [70, 20, -0.5],
+    [50, 0, 0],
+    [70, 50, 0],
+    [13, 80, 0.5],
+    [100, 100, 0.5],
+    [30, 90, 0.5]
+  ]) {
+    assert.ok(
+      difference(
+        wave({ ...m, row: y }, x),
+        full.map((v) => v * amp)
+      ) < 1e-5
+    )
+  }
+})
+
+test('voice spread picks independent X and Y positions and the frame headphones lock both', () => {
+  const { p, m } = table()
+  m.cycles = {
+    blend: 'spectral',
+    rows: [
+      { at: 0, frames: spaced([cycle('Sine'), cycle('Square')]) },
+      { at: 1, frames: spaced([cycle('Triangle'), cycle('Saw')]) }
+    ]
+  }
+  Object.assign(m, {
+    seek: 50,
+    row: 50,
+    unison: 2,
+    stereo: 100,
+    scatter: 0,
+    detune: 0,
+    spreadX: 50,
+    spreadY: 50
+  })
+  const live = play(p)
+  const original = play(p)
+  const collapsed = copy(p)
+  Object.assign(collapsed.parts[0].sources[0], { spreadX: 0, spreadY: 0 })
+  const locked = (seek, row) => {
+    const q = copy(collapsed)
+    Object.assign(q.parts[0].sources[0], { seek, row })
+    return play(q, m)
+  }
+  const frame = locked(0, 100)
+  const { post, samples, right } = live(1413)
+  original(1413)
+  frame(1413)
+  assert.ok(difference(samples, right) > 0.1)
+  const flat = play(collapsed)(1413)
+  assert.deepEqual(flat.samples, flat.right)
+  for (const key of ['spreadX', 'spreadY']) {
+    const q = copy(p)
+    q.parts[0].sources[0][key] = 0
+    const trial = play(q)(1413)
+    assert.ok(difference(samples, trial.samples) > 0.01, key)
+  }
+  post({ type: 'listen', id: m.id, band: 'frame', index: 2 })
+  for (const run of [live, frame, original]) run(2417)
+  const tapped = live(2087),
+    same = frame(2087)
+  original(2087)
+  for (const channel of ['samples', 'right'])
+    assert.ok(difference(tapped[channel], same[channel]) < 1e-6, channel)
+  post({ type: 'listen', id: '' })
+  live(1408)
+  original(1408)
+  const back = live(1217),
+    normal = original(1217)
+  assert.deepEqual(back.samples, normal.samples)
+  assert.deepEqual(back.right, normal.right)
+})
+
+test('a spectral frame can exceed unity without a level jump, and bad tables fail closed', () => {
+  const { p, m } = table()
+  const sine = cycle('Sine')
+  const frame = { at: 0, samples: sine }
+  const rows = [{ at: 0, frames: [frame] }]
+  const peak = sine.map((v, i) => (i === 0 ? 1.2 : v))
+  m.cycles = { blend: 'spectral', rows: [{ at: 0, frames: spaced([peak]) }] }
+  validate(p)
+  const half = wave(m, 0)
+  assert.ok(
+    difference(
+      half,
+      wave({ ...m, cycles: spaced([peak.map((v) => 0.5 * v)]) }, 0).map((v) => v * 2)
+    ) < 1e-6
+  )
+  for (const cycles of [
+    { blend: 'phasey', rows },
+    { blend: 'spectral', rows: [] },
+    { blend: 'step', rows: [...rows, ...rows] },
+    { blend: 'step', rows: [{ at: 0.9, frames: [] }] },
+    {
+      blend: 'linear',
+      rows: [...rows, { at: 1, frames: spaced(Array(limits.frames).fill(sine)) }]
+    },
+    { blend: 'aligned', rows: [{ at: 1, frames: spaced([sine.map(() => 1.1)]) }] }
+  ]) {
+    m.cycles = cycles
+    assert.throws(() => validate(p))
+  }
 })

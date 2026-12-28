@@ -67,7 +67,7 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   }
   const double offset = wander ? wander * drift(slot, position_in_walk) : 0;
   if (!slot) {
-    return {offset, 0, 0};
+    return {offset, 0, 0, 0};
   }
 
   // pairs grow out from the centre. alternate their handedness so a
@@ -80,7 +80,12 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   // the outside pair sets the pitch range. spacing only moves inner
   // pitches, leaving pan, phase and the pitch of the centre independent.
   const double tuning = signal::bend(distance, spacing);
-  return {detune * tuning * direction + offset, scatter * phase, stereo * distance * pan};
+  return {
+      detune * tuning * direction + offset,
+      scatter * phase,
+      stereo * distance * pan,
+      direction * distance
+  };
 }
 
 double unison_layout::spacing_for(double distance, double tuning) noexcept {
@@ -114,7 +119,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   }
 }
 
-void oscillator_bank::seek(double position) noexcept {
+void oscillator_bank::seek(table_position position) noexcept {
   for (unsigned i = 0; i < active; ++i) {
     members[i].oscillator.position = position;
   }
@@ -195,7 +200,7 @@ void oscillator_bank::render(
     const auto phase = slice.ramp_to(member.offset, weight ? pos.phase : member.offset);
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
-    member.oscillator.render(model, wave, shifted, input, voice, phase);
+    member.oscillator.render(model, wave, shifted, input, voice, {phase, pos.lane});
 
     audio.add(voice.audio, slice.frames, mid);
     if (wave) {

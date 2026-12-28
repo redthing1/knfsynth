@@ -1,18 +1,20 @@
-import { limits } from '../../knf/patch/catalog.js'
-import { menu } from '../fabric/controls.js'
-import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
-import { canvas } from '../fabric/plot.js'
-import { openCommands, onContext } from '../fabric/menu.js'
-import { clamp } from '../model/patch.js'
-import { shapes, cycle, line, moveFrame, smooth } from '../model/wavetable.js'
-import { editor, val } from '../workspace/context.js'
-import { drag, knob, pair } from '../workspace/controls.js'
-import { audioDrop } from '../workspace/audio_file.js'
-import { tap } from '../workspace/listening.js'
-import { live } from '../workspace/live.js'
-import { drawingNumber } from './drawing.js'
-import { cyclePath, filmstrip } from './cycle_strip.js'
+import { limits } from '../../../knf/patch/catalog.js'
+import { menu } from '../../fabric/controls.js'
+import { div, span, row, head, panel, gap, icon, short } from '../../fabric/elements.js'
+import { canvas } from '../../fabric/plot.js'
+import { openCommands, onContext } from '../../fabric/menu.js'
+import { clamp } from '../../model/patch.js'
+import { shapes, cycle, line, moveFrame, smooth, cycleScale } from '../../model/wavetable.js'
+import { editor, val } from '../../workspace/context.js'
+import { drag, knob, pair } from '../../workspace/controls.js'
+import { audioDrop } from '../../workspace/audio_file.js'
+import { tap } from '../../workspace/listening.js'
+import { live } from '../../workspace/live.js'
+import { drawingNumber } from '../drawing.js'
+import { cyclePath, filmstrip } from './frames.js'
 import {
+  grid,
+  currentRow,
   frameData,
   current,
   select,
@@ -21,8 +23,10 @@ import {
   transform,
   remove,
   setPosition
-} from './table_actions.js'
-import { waveform } from './waveform.js'
+} from './actions.js'
+import { blendControl } from './scan.js'
+import { tuning } from '../tuning.js'
+import { waveform } from '../waveform.js'
 
 const frame = (m) => frameData(m)[current(m)]
 const length = limits.cycleSamples
@@ -32,6 +36,7 @@ function pencil(m) {
     'Draw a cycle · Shift for a line · Alt to rotate · Drop one cycle',
     'cycle-pencil bipolar'
   )
+  let scale = cycleScale(frame(m).samples)
   const previous = plot.trace('cycle-guide')
   const next = plot.trace('cycle-guide')
   const draw = plot.trace()
@@ -55,7 +60,7 @@ function pencil(m) {
       const dest = point(p)
       cursor(p.x, p.y)
       editor.session.reshape(m, (frames) => {
-        const f = frames[stroke.index]
+        const f = frameData(m, frames)[stroke.index]
         if (stroke.rotate) {
           const offset = Math.round(p.dx * length)
           f.samples = stroke.original.map(
@@ -63,7 +68,7 @@ function pencil(m) {
           )
         } else {
           if (stroke.shift) f.samples = stroke.original.slice()
-          line(f.samples, stroke.last, dest)
+          line(f.samples, stroke.last, dest, scale)
           if (!stroke.shift) stroke.last = dest
         }
       })
@@ -75,9 +80,11 @@ function pencil(m) {
   return live(plot, () => {
     const data = frameData(m),
       i = current(m)
+    if (!plot.hasAttribute('data-active')) scale = cycleScale(data[i].samples)
+    plot.text(scale > 1.001 ? '±' + scale.toFixed(2) : '')
     previous(i ? cyclePath(data[i - 1].samples) : '')
     next(data[i + 1] ? cyclePath(data[i + 1].samples) : '')
-    draw(cyclePath(data[i].samples))
+    draw(cyclePath(data[i].samples, scale))
   })
 }
 
@@ -91,7 +98,7 @@ function tools(m) {
     m,
     { name: 'Frame position', min: 0, max: 100, unit: '%', digits: 2 },
     () => frame(m).at * 100,
-    (frames, value) => moveFrame(frames, current(m), value * 0.01)
+    (frames, value) => moveFrame(frameData(m, frames), current(m), value * 0.01)
   )
   const choices = Object.keys(shapes).map((name) =>
     icon('Replace with ' + name, name.toLowerCase(), () => transform(m, () => cycle(name)), 'key')
@@ -112,19 +119,44 @@ function tools(m) {
 }
 
 function playback(m) {
-  const aim = short('Set Position to selected frame', 'Set position', () => setPosition(m))
-  live(aim, (b) => (b.disabled = Math.abs(val(m, 'seek') - 100 * frame(m).at) < 1e-7))
-  const header = head('cycle-tools', span('result-name', 'Oscillator'), gap(), aim)
-  const tune = row('cycle-tune', pair(m, 'pitch', 'Tune', true), pair(m, 'cents'), pair(m, 'ratio'))
+  const multi = grid(m).rows.length > 1
+  const aim = short(
+    'Set Position to selected frame',
+    ['Set', span('', ' position')],
+    () => setPosition(m),
+    'key set-target'
+  )
+  live(
+    aim,
+    (b) =>
+      (b.disabled =
+        Math.abs(val(m, 'seek') - 100 * frame(m).at) < 1e-7 &&
+        (!multi || Math.abs(val(m, 'row') - grid(m).rows[currentRow(m)].at * 100) < 1e-7))
+  )
+  const header = head(
+    'cycle-tools',
+    span('result-name', 'Playback'),
+    gap(),
+    blendControl(m, true),
+    aim
+  )
+  const tune = row('cycle-tune', tuning(m), pair(m, 'cents'), pair(m, 'ratio'))
   const controls = row(
     'rotaries',
     knob(m, 'seek'),
+    multi && knob(m, 'row'),
     knob(m, 'warp'),
     knob(m, 'phase'),
-    knob(m, 'width'),
     knob(m, m.to ? 'depth' : 'level')
   )
-  return panel('cycle-result', header, div('cycle-window', waveform(m)), tune, controls)
+  return panel(
+    'cycle-result',
+    header,
+    div('cycle-window', waveform(m)),
+    blendControl(m),
+    tune,
+    controls
+  )
 }
 
 export function tableEditor(m) {

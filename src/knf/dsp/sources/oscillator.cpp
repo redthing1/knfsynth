@@ -159,7 +159,7 @@ void oscillator_state::render(
     const render_slice& slice,
     const source_input* input,
     source_output& out,
-    ramp shift,
+    member_shift shift,
     bool clock_only
 ) noexcept {
   const auto& [m, drawing] = model;
@@ -168,10 +168,10 @@ void oscillator_state::render(
   const double step = std::clamp(frequency / slice.rate, 0., .466);
   const double spread = m.width() * .01;
   const double side_rate = step * (1 + spread * .0148);
-  const double origin = m.phase() * .01 + shift.start;
+  const double origin = m.phase() * .01 + shift.phase.start;
 
   auto tick = [&](unsigned i) {
-    const double offset = origin + i * shift.step;
+    const double offset = origin + i * shift.phase.step;
     const auto sample = [main = phase, detuned = side](double shift, double ring) {
       return phase_sample{fraction(main + shift), detuned + shift, ring};
     };
@@ -187,12 +187,13 @@ void oscillator_state::render(
   };
 
   if (kind == module_kind::table) {
-    table_scan scan(model, slice, spread ? side_rate : step, position, warp);
+    table_scan scan(model, slice, spread ? side_rate : step, shift.lane, position, warp);
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
       if (!clock_only) {
-        const auto detuned = [&](double p) { return scan(fraction(p), i); };
-        out.audio[i] = sample.mix(scan(sample.main, i), spread, detuned);
+        const auto point = scan.at(i);
+        const auto detuned = [&](double p) { return scan(fraction(p), point); };
+        out.audio[i] = sample.mix(scan(sample.main, point), spread, detuned);
       }
     }
     return;
@@ -211,7 +212,7 @@ void oscillator_state::render(
 
     if (input && input->synced) {
       sync.begin(slice.rate, fresh);
-      return render_synced(voice, slice, *input, out, {origin, shift.step}, clock_only);
+      return render_synced(voice, slice, *input, out, {origin, shift.phase.step}, clock_only);
     }
 
     for (unsigned i = 0; i < slice.frames; ++i) {

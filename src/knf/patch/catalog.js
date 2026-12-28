@@ -80,6 +80,12 @@ const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.lengt
     return Number(value.replace(',', '.'))
   }
 })
+const tableModes = {
+  linear: 'Crossfade',
+  step: 'Step',
+  spectral: 'Spectral',
+  aligned: 'Zero phase'
+}
 const phaseModes = { reset: 'Reset', random: 'Random', flow: 'Flow' }
 const oscillator = {
   on: toggle,
@@ -442,7 +448,10 @@ const defs = {
   groups: mixControls,
   table: {
     ...oscillator,
-    seek: scan.seek,
+    seek: { ...scan.seek, hint: 'Position along the waves in each row' },
+    row: { ...range('Row'), hint: 'Fade between rows of waves' },
+    spreadX: { ...percent('Spread X'), hint: 'Send each voice to a different position in the row' },
+    spreadY: { ...percent('Spread Y'), hint: 'Send each voice to a different row' },
     warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
     ratio: tuningRatio,
     ...stackControls
@@ -525,7 +534,7 @@ const optionalPorts = {
   osc: ['restart', ...Object.keys(stackControls)],
   pulse: ['restart', ...Object.keys(stackControls)],
   wave: ['restart', 'low', ...Object.keys(stackControls)],
-  table: ['restart', 'spacing', 'wander', 'wanderRate'],
+  table: ['restart', 'spacing', 'wander', 'wanderRate', 'row', 'spreadX', 'spreadY'],
   filter: ['trim'],
   field: ['sync'],
   bank: ['sync'],
@@ -630,6 +639,7 @@ export {
   oscillators,
   waveStops,
   phaseModes,
+  tableModes,
   stackControls,
   audioLinks,
   routeScale,

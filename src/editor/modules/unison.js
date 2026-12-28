@@ -6,6 +6,7 @@ import { clamp } from '../model/patch.js'
 import { editor, signal, val } from '../workspace/context.js'
 import { pair, knob, drag, segments } from '../workspace/controls.js'
 import { live, activePlot, cursor, refresh } from '../workspace/live.js'
+import { scanMap } from './table/scan.js'
 import { read } from '../workspace/readout.js'
 
 const resolution = 0.25
@@ -155,9 +156,15 @@ function gesture(plot, m, drawing) {
 }
 
 function body(m) {
+  const display = div('display')
+  if (m.kind === 'table') {
+    display.append(div('voice-positions', image(m), scanMap(m, 'unison')))
+    const multi = val(m, 'cycles').rows.length > 1
+    display.append(row('spread-pairs', pair(m, 'spreadX'), multi && pair(m, 'spreadY')))
+  } else display.append(image(m))
   return row(
     'module-content stack-content',
-    div('display', image(m)),
+    display,
     div('parameters', pair(m, 'unison', 'Voices', true), pair(m, 'scatter'), pair(m, 'wanderRate'))
   )
 }
@@ -208,7 +215,8 @@ export function unison(m) {
     strip = dials
     toneDials = controls
     card.showField = (key) => {
-      if (key === 'width' || Object.hasOwn(stackControls, key)) tab.parameter.set(1)
+      if (['width', 'spreadX', 'spreadY'].includes(key) || Object.hasOwn(stackControls, key))
+        tab.parameter.set(1)
       else if (!shared(key)) tab.parameter.set(0)
     }
     if (state.has(m.id)) show(true)

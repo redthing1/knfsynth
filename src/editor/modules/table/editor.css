@@ -1,14 +1,10 @@
 .knf .table-link {
   --knf-button: 18px;
   width: 100%;
-  gap: 12px;
-  padding-left: 5px;
+  gap: 10px;
   flex: none;
 }
-.knf .table-link .key {
-  padding-inline: 6px;
-  font-size: 10.8px;
-}
+
 .cycle-rail {
   cursor: ew-resize;
   position: relative;
@@ -87,9 +83,6 @@
 .cycle-selector .cycle-rail {
   margin: 3px 6px 0;
   height: 22px;
-}
-.cycle-band {
-  gap: 7px;
 }
 .cycle-list {
   display: flex;
@@ -338,6 +331,10 @@
   .knf .cycle-shapes .key {
     width: 18px;
     min-width: 18px;
+  }
+  .knf .cycle-result .rotaries > .setting {
+    flex-shrink: 1;
+    min-width: 0;
   }
   .knf .cycle-editor .rotaries .kf-caption {
     font-size: 10px;

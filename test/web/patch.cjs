@@ -462,7 +462,7 @@ test('A stroke owns only the drawing it touches. Drawings can be parked, pasted 
     const first = clone(m()[key])
     const alter = (points, v) => {
       if (kind === 'wave') points[0][0] = v
-      else if (kind === 'table') points[0].samples[0] = v
+      else if (kind === 'table') points.rows[0].frames[0].samples[0] = v
       else if (kind === 'field') points[1].bands[2] = v
       else if (kind === 'bank') points.points[0].levels[2] = v
       else if (kind === 'take')
@@ -502,7 +502,10 @@ test('A stroke owns only the drawing it touches. Drawings can be parked, pasted 
     a.deepEqual(s.val(m(), key), changed)
     s.clearLocal(m(), key)
     a.deepEqual(s.val(m(), key), current)
-    s.reshape(m(), (points) => alter(points, 1.1))
+    s.reshape(m(), (points) => {
+      if (kind === 'table') points.rows[0].frames[0].samples.fill(1.1)
+      else alter(points, 1.1)
+    })
     a.throws(() => validate(s.p))
   }
 })

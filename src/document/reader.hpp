@@ -18,9 +18,8 @@ struct assets {
   recording_ptr resolve(reader&, value);
 };
 
-drawing_data drawing(
-    reader&, module_kind, value, assets&, const drawing_data* previous = nullptr
-);
+drawing_data drawing(reader&, module_kind, value, assets&);
+wavetable::preparation cycles(reader&, value, const drawing_data* previous);
 const char* read_tables(value, assets&, drawing_cache&);
 
 struct setting {

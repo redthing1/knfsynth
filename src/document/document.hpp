@@ -47,14 +47,35 @@ const char* collect(std::string_view list, recordings&);
 
 // a live editor has already collected its samples. edits name the same nodes,
 // drawings and recordings as the full file, without retransmitting the pcm.
+struct drawing_batch {
+  struct task {
+    std::size_t index;
+    wavetable::preparation wave;
+  };
+
+  std::vector<drawing_data> entries;
+  std::vector<task> work;
+
+  bool advance(unsigned budget);
+  void finish();
+};
+
 struct drawing_cache {
-  std::vector<drawing_data> current, pending;
+  std::vector<drawing_data> current;
+  drawing_batch pending;
   bool invalid{};
 };
 
 void stage_drawings(std::string_view batch, const recordings& media, drawing_cache&);
 result prepare(std::string_view packet, const recordings& media, drawing_cache&);
 const char* read_phrase(std::string_view, phrase&);
-bool reshape(player::instrument&, node_id, stroke, std::string_view value, const recordings&);
+bool stage_edit(
+    drawing_batch&,
+    const player::instrument&,
+    node_id,
+    stroke,
+    std::string_view,
+    const recordings&
+);
 
 } // namespace knf::document

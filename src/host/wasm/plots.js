@@ -1,3 +1,5 @@
+import { nodeNumber } from '../commands.js'
+import { gridOf, blendIndex } from '../../knf/patch/cycles.js'
 import { framesAt } from '../../knf/patch/frames.js'
 import { limits, fields as patchFields, defs, kinds } from '../../knf/patch/catalog.js'
 
@@ -32,16 +34,32 @@ export function plots(api) {
     frames[1].set(m.frames[1])
   }
 
+  function writeCycle(i, { at, samples }) {
+    const offset = api.wave_cycle(i, at)
+    if (!offset || samples.length !== limits.cycleSamples) throw Error('Invalid wavetable cycle')
+    new Float32Array(buffer, offset, limits.cycleSamples).set(samples)
+  }
+
   function waveData(m) {
     if (m.kind === 'wave') drawing(m)
     if (m.kind !== 'table') return 0
-    if (m.cycles.length > limits.frames) throw Error('Too many wavetable frames')
-    for (let i = 0; i < m.cycles.length; i++) {
-      const { at, samples: wave } = m.cycles[i]
-      if (wave.length !== limits.cycleSamples) throw Error('Invalid wavetable cycle')
-      new Float32Array(buffer, api.wave_cycle(i, at), wave.length).set(wave)
+    const { blend, rows } = gridOf(m.cycles)
+    const mode = blendIndex(blend)
+    let start = 0
+    for (let i = 0; i < rows.length; i++) {
+      const { at, frames } = rows[i]
+      if (!api.wave_row(i, at, start, frames.length, mode)) throw Error('Invalid wavetable row')
+      for (const frame of frames) writeCycle(start++, frame)
     }
-    return m.cycles.length
+    return rows.length
+  }
+
+  function blendCycle(a, b, t, blend) {
+    writeCycle(0, a)
+    writeCycle(1, b)
+    const ptr = api.blend_cycle(blendIndex(blend), t)
+    if (!ptr) throw Error('Invalid wave blend')
+    return Array.from(new Float32Array(buffer, ptr, limits.cycleSamples))
   }
 
   function waveform(m, rate, inputs = [], key = null, duration = defs.amp.duration.initial) {
@@ -59,7 +77,8 @@ export function plots(api) {
         ref(source.to),
         ref(source.follows),
         set(source.kind, source),
-        waveData(source)
+        waveData(source),
+        nodeNumber(source.id)
       )
       bind()
       if (!ok) throw Error('Invalid oscillator input')
@@ -73,7 +92,8 @@ export function plots(api) {
       inputs.length,
       hz,
       duration,
-      waveData(m)
+      waveData(m),
+      nodeNumber(m.id)
     )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
@@ -159,6 +179,7 @@ export function plots(api) {
 
   return {
     waveform,
+    blendCycle,
     period(samples) {
       const ptr = api.period_input(samples.length)
       bind()
@@ -191,8 +212,13 @@ export function plots(api) {
       const at = api.unison(set(m.kind, m), cursor) / 8
       if (!at) throw Error('Unknown oscillator')
       return Array.from({ length: values[at] }, (_, i) => {
-        const start = at + 1 + i * 3
-        return { cents: values[start], phase: values[start + 1], pan: values[start + 2] }
+        const start = at + 1 + i * 4
+        return {
+          cents: values[start],
+          phase: values[start + 1],
+          pan: values[start + 2],
+          lane: values[start + 3]
+        }
       })
     },
     unisonSpacing: api.unison_spacing,

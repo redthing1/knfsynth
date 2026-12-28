@@ -2,7 +2,57 @@
 
 #include "knf/patch/wavetable.hpp"
 
+#include <bit>
+#include <cstring>
+
 namespace knf {
+
+// a window is exactly the eight samples used by one fractional read.
+// keep them together through all the blends so the horizontal sum runs once.
+class cycle_window {
+#if defined(__clang__) || defined(__GNUC__)
+  using group = float __attribute__((vector_size(16)));
+#else
+  using group = float;
+#endif
+
+  static constexpr unsigned lanes = sizeof(group) / sizeof(float);
+  static constexpr unsigned half = wavetable::guard / lanes;
+  static_assert(wavetable::guard == 4);
+  group data[2 * half];
+
+public:
+  static cycle_window load(const float* samples) noexcept {
+    cycle_window v;
+    std::memcpy(v.data, samples, sizeof(v.data));
+    return v;
+  }
+
+  cycle_window mix(const cycle_window& to, float amount) const noexcept {
+    cycle_window result;
+    for (unsigned i = 0; i < 2 * half; ++i) {
+      result.data[i] = data[i] + amount * (to.data[i] - data[i]);
+    }
+    return result;
+  }
+
+  cycle_window add(const cycle_window& extra, float amount) const noexcept {
+    cycle_window result;
+    for (unsigned i = 0; i < 2 * half; ++i) {
+      result.data[i] = data[i] + amount * extra.data[i];
+    }
+    return result;
+  }
+
+  double dot(const cycle_window& samples) const noexcept {
+    group halves[half];
+    for (unsigned i = 0; i < half; ++i) {
+      halves[i] = data[i] * samples.data[i] + data[half + i] * samples.data[half + i];
+    }
+    const auto pair = std::bit_cast<std::array<float, 4>>(halves);
+    return double(pair[0] + pair[2]) + (pair[1] + pair[3]);
+  }
+};
 
 // a fractional delay of t reads between samples 3 and 4. prepare
 // the eight lagrange weights once and share them between both frames.
@@ -28,35 +78,27 @@ class cycle_kernel {
     return result;
   }();
 
-  taps weights;
+  cycle_window weights;
 
 public:
   explicit cycle_kernel(double t) noexcept {
     const double x = t * steps;
     const auto k = unsigned(x);
-    const float mix = float(x - k);
-    for (unsigned i = 0; i < weights.size(); ++i) {
-      const float a = kernels[k][i];
-      weights[i] = a + (kernels[k + 1][i] - a) * mix;
-    }
+    const auto a = cycle_window::load(kernels[k].data());
+    weights = a.mix(cycle_window::load(kernels[k + 1].data()), float(x - k));
   }
 
-  double operator()(const float* samples) const noexcept {
-    // independent pairs vectorize without changing summation order.
-    static_assert(radius == 4);
-    std::array<float, radius> pair;
-    for (unsigned i = 0; i < pair.size(); ++i) {
-      pair[i] = weights[i] * samples[i] + weights[i + radius] * samples[i + radius];
-    }
-    return double(pair[0] + pair[2]) + (pair[1] + pair[3]);
+  double operator()(const cycle_window& samples) const noexcept {
+    return weights.dot(samples);
   }
 
   // the reverse operation places a sample at a fractional index. the grid
   // wraps so that both sides of the seam receive their share.
   template <std::size_t N>
   void deposit(std::array<double, N>& grid, unsigned index, double sample) const noexcept {
-    for (unsigned i = 0; i < weights.size(); ++i) {
-      grid[(N + index + i - (radius - 1)) % N] += sample * weights[i];
+    const auto values = std::bit_cast<taps>(weights);
+    for (unsigned i = 0; i < values.size(); ++i) {
+      grid[(N + index + i - (radius - 1)) % N] += sample * values[i];
     }
   }
 };

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "knf/dsp/signal.hpp"
-#include "knf/dsp/sources/slice.hpp"
+#include "knf/dsp/sources/oscillator.hpp"
 #include "knf/patch/cycle_kernel.hpp"
 #include "knf/patch/material.hpp"
 
@@ -11,38 +11,112 @@ class table_scan {
   const wavetable& waves;
   const wavetable::band* band;
   double blend;
-  ramp position, warp;
-  wavetable::interval segment;
+  ramp position, height, warp;
+  double from{}, to{};
+  wavetable::range rows;
+  wavetable::interval lower, upper{};
 
-  double read(double phase, double mix) const noexcept {
-    const auto sample = [&](const wavetable::band& level) {
-      const double x = phase * level.length;
-      const auto i = unsigned(x);
-      const auto offset = level.offset + (i & (level.length - 1)) - (wavetable::guard - 1);
-      const cycle_kernel filter(x - i);
-      const double a = filter(segment.first + offset);
-      return mix ? a + mix * (filter(segment.second + offset) - a) : a;
-    };
-    const double a = sample(*band);
-    return blend ? a + blend * (sample(band[-1]) - a) : a;
+  wavetable::interval segment(double x, unsigned row) const noexcept {
+    if (waves.interpolation() != table_mode::step) {
+      return waves.at(x, row);
+    }
+    const auto* old = waves.at(from, row).first;
+    const auto* next = from == to ? old : waves.at(to, row).first;
+    return {old, old == next ? nullptr : next, 0, 1};
+  }
+
+  void locate(double x, double y) noexcept {
+    rows = waves.rows() == 1 ? wavetable::range{0, 0, 0, 1} : waves.across(y);
+    lower = segment(x, rows.first);
+    if (rows.first != rows.second) {
+      upper = segment(x, rows.second);
+    }
+  }
+
+  double follow(wavetable::interval& span, unsigned index, double x) noexcept {
+    if (x < span.start || x > span.end) {
+      span = waves.at(x, index);
+    }
+    return span.mix(x);
+  }
+
+  static cycle_window read(
+      const wavetable::interval& span, unsigned offset, double mix
+  ) noexcept {
+    const auto a = cycle_window::load(span.first + offset);
+    if (!mix) {
+      return a;
+    }
+
+    const auto b = cycle_window::load(span.second + offset);
+    const auto base = a.mix(b, float(mix));
+    if (!span.correction) {
+      return base;
+    }
+
+    const auto& curve = *span.correction;
+    const float x = float(1 - 2 * mix);
+    const auto* start = curve.data.data() + offset;
+    auto value = cycle_window::load(start);
+    for (unsigned j = curve.stride; j < curve.data.size(); j += curve.stride) {
+      value = cycle_window::load(start + j).add(value, x);
+    }
+    return base.add(value, 1 - x * x);
+  }
+
+  struct point {
+    double a, b, y;
+    double warp;
+  };
+
+  double sample(const wavetable::band& level, double phase, const point& p) const noexcept {
+    const double x = phase * level.length;
+    const auto i = unsigned(x);
+    const auto offset = level.offset + (i & (level.length - 1)) - (wavetable::guard - 1);
+    const auto first = read(lower, offset, p.a);
+    const auto samples = p.y ? first.mix(read(upper, offset, p.b), float(p.y)) : first;
+    return cycle_kernel(x - i)(samples);
   }
 
 public:
   table_scan(
-      module_view model, const render_slice& slice, double step, double& cursor, double& bend
+      module_view model,
+      const render_slice& slice,
+      double step,
+      double lane,
+      table_position& cursor,
+      double& bend
   ) noexcept
       : waves(drawing_as<wavetable>(model.drawing)) {
     const auto& m = model.values;
-    const double seek = m.seek() * .01;
+    const double seek = signal::unit((m.seek() + lane * m.spread_x()) * .01);
+    const double destination = signal::unit((m.row() + lane * m.spread_y()) * .01);
     // taper the extra harmonics of phase distortion near the top octave.
     const double headroom = signal::unit((.16 - step) / .12);
     const double amount = m.warp() * .0098 * headroom * headroom;
-    if (cursor < 0) {
-      cursor = seek;
+    const bool fresh = cursor.x < 0;
+    if (fresh) {
+      cursor.x = seek;
+      cursor.y = destination;
       bend = amount;
     }
-    position = slice.ramp_to(cursor, seek);
-    segment = waves.at(position.start);
+    if (waves.interpolation() == table_mode::step) {
+      // latch the nearest frames once per control period. fade between
+      // their signals at the same phase without widening the step in X.
+      if (!slice.elapsed || fresh) {
+        cursor.from = cursor.x;
+        cursor.x = seek;
+      }
+      from = cursor.from;
+      to = cursor.x;
+      const double step_size = 1. / (slice.elapsed + slice.frames + slice.remaining);
+      position = {slice.elapsed * step_size, step_size};
+    } else {
+      position = slice.ramp_to(cursor.x, seek);
+      cursor.from = cursor.x;
+    }
+    height = slice.ramp_to(cursor.y, destination);
+    locate(position.start, height.start);
     warp = slice.ramp_to(bend, amount);
 
     // cross into the next narrower band before its predecessor aliases.
@@ -59,11 +133,30 @@ public:
     while (band != levels.data() && band->harmonics > harmonics) {
       --band;
     }
-    blend = band == levels.data() ? 0 : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
+    blend = band == levels.data() || band[-1].harmonics >= waves.bandwidth()
+                ? 0
+                : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
   }
 
-  double operator()(double phase, unsigned i) noexcept {
-    const double distortion = warp(i);
+  // one X/Y move applies to both copies and both bandwidths. keep it
+  // separate from the two independent phase reads.
+  point at(unsigned i) noexcept {
+    double x = signal::unit(position(i));
+    if (waves.interpolation() == table_mode::step) {
+      x = x * x * (3 - 2 * x);
+    }
+    const double y = signal::unit(height(i));
+    if (y < rows.start || y > rows.end) {
+      locate(x, y);
+    }
+    const double a = follow(lower, rows.first, x);
+    const double t = rows.first == rows.second ? 0 : (y - rows.start) / (rows.end - rows.start);
+    const double b = t ? follow(upper, rows.second, x) : 0;
+    return {a, b, t, warp(i)};
+  }
+
+  double operator()(double phase, const point& where) const noexcept {
+    const double distortion = where.warp;
     double weight = 1;
     if (distortion) {
       // weight by the rate of phase travel so an asymmetric cycle
@@ -73,12 +166,8 @@ public:
       phase += distortion * sine * (1. / signal::tau);
     }
 
-    const double x = signal::unit(position(i));
-    if (x < segment.start || x > segment.end) {
-      segment = waves.at(x);
-    }
-    const double mix = segment.second ? (x - segment.start) / (segment.end - segment.start) : 0;
-    return weight * read(phase, mix);
+    const double value = sample(*band, phase, where);
+    return weight * (blend ? value + blend * (sample(band[-1], phase, where) - value) : value);
   }
 };
 

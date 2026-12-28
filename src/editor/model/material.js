@@ -1,5 +1,6 @@
+import { gridOf } from '../../knf/patch/cycles.js'
 import { documents } from '../../host/wasm/module.js'
-import { limits, optionalPorts, defs } from '../../knf/patch/catalog.js'
+import { limits, optionalPorts, defs, shapes } from '../../knf/patch/catalog.js'
 import { modeShape } from './resonator.js'
 import { clamp, unique, copy, all } from './patch.js'
 
@@ -180,11 +181,13 @@ function fillDefaults(p) {
     const variants = Object.values(m.variants || {})
     const parked = variants.flatMap((v) => v.parked || [])
     for (const model of [m, ...variants, ...parked]) {
-      if (model.kind === 'body') {
-        if (Array.isArray(model.modes)) model.modes = modeShape(model.modes)
-        const id = model.id + '.modes'
+      const normalize = model.kind === 'body' ? modeShape : model.kind === 'table' ? gridOf : null
+      if (normalize) {
+        const key = shapes[model.kind].key
+        if (Array.isArray(model[key])) model[key] = normalize(model[key])
+        const id = model.id + '.' + key
         for (const stroke of Object.values(model.locals || p.local)) {
-          if (Array.isArray(stroke[id])) stroke[id] = modeShape(stroke[id])
+          if (Array.isArray(stroke[id])) stroke[id] = normalize(stroke[id])
         }
       }
       for (const key of optionalPorts[model.kind] || []) {

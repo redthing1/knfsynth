@@ -1,3 +1,4 @@
+import { gridOf, frameCount } from '../../knf/patch/cycles.js'
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { framesAt, nearestFrame } from '../../knf/patch/frames.js'
@@ -17,11 +18,68 @@ const level = (value) => +clamp(value, -1, 1).toFixed(6)
 const cycle = (name) => Array.from({ length }, (_, i) => level(shapes[name](i / length)))
 const spaced = (waves) =>
   waves.map((samples, i) => ({ at: i / Math.max(1, waves.length - 1), samples }))
-const initialCycles = () => spaced(Object.keys(shapes).map(cycle))
+const initialCycles = () => gridOf(spaced(Object.keys(shapes).map(cycle)))
 
-function blend(frames, at) {
+export function cycleScale(samples) {
+  let peak = 1
+  for (const v of samples) peak = Math.max(peak, Math.abs(v))
+  return peak
+}
+
+// a phase-aligned crest can be taller than either source. preserve it
+// while drawing the rest of the period and only limit total energy.
+export function limitEnergy(samples) {
+  let energy = 0
+  for (const v of samples) energy += v * v
+  if (energy <= samples.length) return
+  const scale = Math.sqrt(samples.length / energy)
+  for (let i = 0; i < samples.length; i++) samples[i] *= scale
+}
+
+export function offsetOf(rows, row) {
+  let start = 0
+  for (let j = 0; j < row; j++) start += rows[j].frames.length
+  return start
+}
+
+export function frameAt(grid, index, x, y) {
+  const { rows } = grid
+  if (index == null) {
+    const row = nearestFrame(rows, y)
+    const i = nearestFrame(rows[row].frames, x)
+    return { row, i, index: offsetOf(rows, row) + i }
+  }
+  let row = 0
+  let i = index
+  while (row < rows.length - 1 && i >= rows[row].frames.length) {
+    i -= rows[row].frames.length
+    row++
+  }
+  const end = rows[row].frames.length - 1
+  return { row, i: Math.min(i, end), index: index - Math.max(0, i - end) }
+}
+
+export function rowSpace(grid, row) {
+  const { rows } = grid
+  if (frameCount(grid) + rows[row].frames.length > limits.frames) return -1
+  if (rows.length === 1) return rows[0].at <= 0.5 ? 1 : 0
+  return insertAt(rows, rows[row].at)
+}
+
+export function duplicateRow(grid, row) {
+  const at = rowSpace(grid, row)
+  if (at < 0) throw Error('No room for another row')
+  const frames = grid.rows[row].frames.map(({ at, samples }) => ({ at, samples: samples.slice() }))
+  const next = { at, frames }
+  grid.rows.push(next)
+  grid.rows.sort((a, b) => a.at - b.at)
+  return grid.rows.indexOf(next)
+}
+
+function blend(frames, at, mode = 'linear') {
   const [a, b, t] = framesAt(frames, at)
-  return a.samples.map((v, i) => v + (b.samples[i] - v) * t)
+  if (!t || t === 1) return (t ? b : a).samples.slice()
+  return math.blendCycle(a, b, t, mode)
 }
 
 // if the cursor already lands on a frame, split the following interval.
@@ -53,13 +111,14 @@ function moveFrame(frames, index, at) {
   if (lower <= upper) frames[index].at = clamp(at, lower, upper)
 }
 
-function line(samples, a, b) {
+function line(samples, a, b, scale = 1) {
   const start = Math.min(a.index, b.index)
   const end = Math.max(a.index, b.index)
   for (let i = start; i <= end; i++) {
     const t = start === end ? 1 : (i - a.index) / (b.index - a.index)
-    samples[i % length] = level(a.value + t * (b.value - a.value))
+    samples[i % length] = scale * level(a.value + t * (b.value - a.value))
   }
+  if (scale > 1) limitEnergy(samples)
 }
 
 // include both boundaries as in sample playback. never reverse the original.
@@ -82,7 +141,7 @@ function normalize(samples) {
 
 function smooth(samples) {
   const value = (i) => samples[(i + length) % length]
-  return samples.map((v, i) => level((value(i - 1) + 2 * v + value(i + 1)) * 0.25))
+  return samples.map((v, i) => (value(i - 1) + 2 * v + value(i + 1)) * 0.25)
 }
 
 export {

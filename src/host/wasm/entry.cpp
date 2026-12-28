@@ -10,6 +10,7 @@ using namespace knf;
 
 document::recordings media;
 document::drawing_cache drawings;
+document::drawing_batch edits;
 node_id recording_id{};
 
 struct transfer {
@@ -143,14 +144,32 @@ bool holds(node_id id) KNF_EXPORT(holds) {
   return audio->synth.exchange_holds(id, values);
 }
 
-bool draw(node_id id, unsigned scope, const char* data, unsigned size) KNF_EXPORT(draw) {
-  return document::reshape(
+bool stage_edit(node_id id, unsigned scope, const char* data, unsigned size) KNF_EXPORT(
+    stage_edit
+) {
+  return document::stage_edit(
+      edits,
       audio->synth,
       id,
       stroke(scope),
       size ? std::string_view(data, size) : std::string_view{},
       media
   );
+}
+
+bool advance_drawings(bool panel, unsigned budget) KNF_EXPORT(advance_drawings) {
+  auto& batch = panel ? edits : drawings.pending;
+  return batch.advance(budget);
+}
+
+bool draw(node_id id, unsigned scope, unsigned index) KNF_EXPORT(draw) {
+  return index < edits.entries.size() &&
+         audio->synth.replace_drawing(id, stroke(scope), edits.entries[index]);
+}
+
+void end_edits() KNF_EXPORT(end_edits) {
+  edits.work.clear();
+  edits.entries.clear();
 }
 
 const double* note_on(

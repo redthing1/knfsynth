@@ -29,6 +29,7 @@ const {
   fixed,
   oscillators,
   phaseModes,
+  tableModes,
   audioLinks,
   filterEngines,
   kinds,
@@ -95,6 +96,7 @@ enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 enum class operation : unsigned { ${Object.keys(operations).join(', ')} };
 enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
+enum class table_mode : unsigned { ${Object.keys(tableModes).join(', ')} };
 enum class phase_mode : unsigned { ${Object.keys(phaseModes).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };
 
@@ -117,6 +119,9 @@ struct port_info {
 };
 
 namespace catalog {
+inline constexpr std::string_view table_modes[] = {${Object.keys(tableModes)
+  .map((k) => JSON.stringify(k))
+  .join(', ')}};
 inline constexpr std::string_view kind_names[] = {${kinds.map((k) => JSON.stringify(k)).join(', ')}};
 inline constexpr std::string_view drawing_keys[] = {${kinds.map((k) => JSON.stringify(shapes[k]?.key || '')).join(', ')}};
 inline constexpr std::string_view colors[] = {${colors.map((c) => JSON.stringify(c)).join(', ')}};

@@ -1,7 +1,10 @@
-import { div, row, span, short, mark, pressed, icon } from '../fabric/elements.js'
-import { canvas, curve } from '../fabric/plot.js'
-import { openCommands, onContext } from '../fabric/menu.js'
+import { div, row, span, short, mark, pressed } from '../../fabric/elements.js'
+import { canvas, curve } from '../../fabric/plot.js'
+import { openCommands, onContext } from '../../fabric/menu.js'
 import {
+  grid,
+  addRow,
+  currentRow,
   frameData,
   current,
   select,
@@ -9,17 +12,18 @@ import {
   frameActions,
   add,
   insertion
-} from './table_actions.js'
-import { moveFrame } from '../model/wavetable.js'
-import { editor, val, signal } from '../workspace/context.js'
-import { drag } from '../workspace/controls.js'
-import { activePlot, live } from '../workspace/live.js'
-import { into } from '../workspace/scroll.js'
-import { openDrawing } from '../workspace/navigation.js'
+} from './actions.js'
+import { scanMap, rowPanel, blendControl } from './scan.js'
+import { moveFrame, cycleScale, rowSpace } from '../../model/wavetable.js'
+import { editor, val, signal } from '../../workspace/context.js'
+import { drag } from '../../workspace/controls.js'
+import { activePlot, live } from '../../workspace/live.js'
+import { into } from '../../workspace/scroll.js'
+import { openDrawing } from '../../workspace/navigation.js'
 
-export function cyclePath(samples) {
+export function cyclePath(samples, scale = cycleScale(samples)) {
   const n = samples.length
-  return curve(n, (t) => 0.5 - 0.46 * samples[Math.round(t * n) % n])
+  return curve(n, (t) => 0.5 - (0.46 * samples[Math.round(t * n) % n]) / scale)
 }
 
 const percent = (x) => +(x * 100).toFixed(2) + '%'
@@ -64,7 +68,8 @@ function positionRail(m, compact) {
     },
     (p, { i }) => {
       if (i < 0) s.update(m, 'seek', 100 * p.x)
-      else if (Math.abs(p.dx * p.w) > 2) s.reshape(m, (data) => moveFrame(data, i, p.x))
+      else if (Math.abs(p.dx * p.w) > 2)
+        s.reshape(m, (data) => moveFrame(frameData(m, data), i, p.x))
     }
   )
   live(bar, () => point(start, val(m, 'seek') * 0.01))
@@ -77,8 +82,16 @@ function positionRail(m, compact) {
 }
 
 export function tableLink(m) {
-  const edit = short('Edit frames', 'Edit ' + frameData(m).length, () => openDrawing(m))
-  return row('table-link', positionRail(m, true), edit)
+  const { rows } = grid(m)
+  const multi = rows.length > 1
+  const label = multi ? rows.length + ' rows' : frameData(m).length
+  const edit = short('Edit frames', 'Edit ' + label, () => openDrawing(m))
+  return row(
+    'table-link',
+    blendControl(m, true),
+    multi ? scanMap(m, 'tone') : positionRail(m, true),
+    edit
+  )
 }
 
 function thumbnail(m, i, list) {
@@ -131,17 +144,16 @@ export function filmstrip(m) {
     select(m, next)
     cells[next].focus()
   })
-  const plus = icon('Add frame at Position', 'plus', () => add(m), 'key')
-  return div(
-    'cycle-selector',
-    row(
-      'cycle-band',
-      list,
-      live(plus, (el) => {
-        el.disabled = insertion(m) < 0
-        el.title = el.disabled ? 'No room for a new frame' : 'Add frame at ' + percent(insertion(m))
-      })
-    ),
-    positionRail(m, false)
-  )
+  const plus = short('Add frame at Position', '+ Frame', () => add(m))
+  live(plus, (el) => {
+    const spot = insertion(m)
+    el.disabled = spot < 0
+    el.title = el.disabled ? 'No room for a new frame' : 'Add frame at ' + percent(spot)
+  })
+  const addLine = short('Duplicate selected row', '+ Row', () => addRow(m))
+  live(addLine, (el) => {
+    el.disabled = rowSpace(grid(m), currentRow(m)) < 0
+  })
+  const strip = div('cycle-selector', list, positionRail(m, false))
+  return row('table-navigator', rowPanel(m), strip, div('table-add', plus, addLine))
 }

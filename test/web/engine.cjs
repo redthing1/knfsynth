@@ -602,7 +602,9 @@ test('Changing drawn material on an alternate stroke never changes the main stro
     s.reshape(s.byId.get(node.id), (points) => {
       if (kind === 'field') for (const f of points) f.bands.fill(0)
       if (kind === 'wave') for (const f of points) f.fill(0)
-      if (kind === 'table') for (const f of points) f.samples.fill(0)
+      if (kind === 'table') {
+        for (const row of points.rows) for (const frame of row.frames) frame.samples.fill(0)
+      }
       if (kind === 'body') points.levels.fill(0)
       if (kind === 'bank') points.points[0].levels.fill(0)
       if (kind === 'take') points.id = 'deep'

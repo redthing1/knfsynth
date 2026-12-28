@@ -1,3 +1,4 @@
+import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
 import { axes } from '../model/resonator.js'
 import { recall } from './recall.js'
@@ -88,6 +89,11 @@ export function modeSelection(m) {
 
 export function rememberMode(m, view) {
   editor.view.frames[m.id + '.mode'] = view
+}
+
+export function cycleSelection(m) {
+  const index = editor.view.frames[editor.session.frameKey(m, 'cycle')]
+  return frameAt(val(m, 'cycles'), index, val(m, 'seek') * 0.01, val(m, 'row') * 0.01)
 }
 
 function frame(m) {

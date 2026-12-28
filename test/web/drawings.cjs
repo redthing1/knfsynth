@@ -216,3 +216,74 @@ test('a rejected graph keeps the following noise field and pad override in their
   message({ type: 'on', id: 'ghost', key: 38, v: 100, pad: pad.id, alt: true })
   assert.notDeepEqual(listen(), first)
 })
+
+test('a spectral program and a live table change keep the old voices intact until every frame is ready', () => {
+  const live = runtime(wasmModule(), 48000, nodeIds)
+  const immediate = runtime(wasmModule(), 48000, nodeIds)
+  const inbox = delivery(live, assert.fail)
+  const a = new Float32Array(128),
+    b = new Float32Array(128),
+    other = new Float32Array(128)
+  let last
+  const send = encodeTo((message) => {
+    last = message
+    inbox.receive(message)
+  })
+  const equalBlock = () => {
+    live.render(a, other)
+    immediate.render(b, other)
+    assert.deepEqual(a, b)
+  }
+  const patch = build('Frost')
+  const m = addPart(patch, 'table', 'Mouth').sources[0]
+  send({ type: 'program', patch, revision: 1, restart: true })
+  immediate.message(last)
+  send({ type: 'on', id: 'held', key: 54, v: 91 })
+  immediate.message(last)
+  inbox.advance()
+  equalBlock()
+  const steps = 17
+  const frames = Array.from({ length: steps }, (_, i) => ({
+    at: i / (steps - 1),
+    samples: Array.from({ length: limits.cycleSamples }, (_, j) =>
+      Math.sin(2 * Math.PI * (i / steps + j / limits.cycleSamples))
+    )
+  }))
+  m.cycles = { blend: 'spectral', rows: [{ at: 0, frames }] }
+  Object.assign(m, { seek: 41 })
+  send({ type: 'program', patch, revision: 2, restart: false })
+  const program = last
+  let blocks = 0
+  while (live.info().revision === 1 && blocks++ < steps * 2) {
+    inbox.advance()
+    if (live.info().revision === 2) immediate.message(program)
+    equalBlock()
+  }
+  assert.equal(live.info().revision, 2)
+  assert.ok(blocks > steps / 2)
+
+  frames.reverse().forEach((frame, i) => (frame.at = i / (steps - 1)))
+  send({
+    type: 'panel',
+    changes: [
+      { id: m.id, key: 'cycles', value: m.cycles },
+      { id: m.id, key: 'seek', value: 27 }
+    ]
+  })
+  const edit = last
+  // no partially published fields. a release must reach the old sound.
+  inbox.advance()
+  equalBlock()
+  send({ type: 'off', id: 'held' })
+  immediate.message(last)
+  for (let i = 0; i < 4; i++) {
+    inbox.advance()
+    equalBlock()
+  }
+  send({ type: 'on', id: 'another', key: 68, v: 110 })
+  for (let i = 0; i < steps * 2; i++) inbox.advance()
+  immediate.message(edit)
+  immediate.message(last)
+  for (let i = 0; i < 8; i++) equalBlock()
+  assert.ok(a.some((v) => v))
+})

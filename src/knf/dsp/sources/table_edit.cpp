@@ -80,10 +80,12 @@ void source_voices::table_edit::render(
     // listen from the live phase and stereo layout. only the copy ignores
     // position modulation. switching frames glides over one control interval.
     const auto& waves = drawing_as<wavetable>(model.drawing);
-    const double target = waves.position(std::min(outlet, waves.size()) - 1);
+    const unsigned frame = std::min(outlet, waves.size()) - 1;
     auto locked = bank;
     auto controls = model.values;
-    controls[param::seek] = target * 100;
+    controls[param::seek] = waves.position(frame) * 100;
+    controls[param::row] = waves.height(frame) * 100;
+    controls[param::spread_x] = controls[param::spread_y] = 0;
     locked.seek(note.preview);
 
     auto fade = note.amount;
@@ -95,7 +97,7 @@ void source_voices::table_edit::render(
       std::copy_n(detail.side.begin(), time.frames, out.detail_side.begin());
     }
   } else {
-    note.preview = -1;
+    note.preview = {};
   }
   render_table(bank, model, time, input, older, note.amount, out);
 }

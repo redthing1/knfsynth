@@ -113,7 +113,8 @@ class source_voices {
     struct transition {
       std::optional<stroke> playing;
       stroke previous{};
-      double amount{}, preview{-1};
+      double amount{};
+      table_position preview;
     };
 
     std::array<drawing_data, 3> history;

@@ -21,9 +21,19 @@ struct harmonic_state {
   void update(const control_values&, const harmonic_frames&, unsigned count) noexcept;
 };
 
+struct table_position {
+  double x{-1}, y{}, from{};
+};
+
+struct member_shift {
+  ramp phase{};
+  double lane{};
+};
+
 struct oscillator_state {
   double phase{}, side{.13}, sub{}, density{};
-  double position{-1}, warp{}, skew{-1}, shape{-1};
+  table_position position{};
+  double warp{}, skew{-1}, shape{-1};
 
   sync_filter sync{};
 
@@ -33,7 +43,7 @@ struct oscillator_state {
       const render_slice&,
       const source_input*,
       source_output&,
-      ramp shift = {},
+      member_shift shift = {},
       bool clock_only = false
   ) noexcept;
 
@@ -50,7 +60,7 @@ private:
 
 struct unison_layout {
   struct position {
-    double cents, phase, pan;
+    double cents, phase, pan, lane;
   };
 
   explicit unison_layout(const control_values& m, double cursor = -1) noexcept;
@@ -82,13 +92,13 @@ class oscillator_bank {
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
-  void seek(double position) noexcept;
+  void seek(table_position position) noexcept;
 
   double wander_cursor() const noexcept {
     return walk;
   }
 
-  double position() const noexcept {
+  table_position position() const noexcept {
     return members.front().oscillator.position;
   }
 
