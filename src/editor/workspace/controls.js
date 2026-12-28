@@ -1,5 +1,5 @@
-import { canDrive, stackControls, tableTravel } from '../../knf/patch/catalog.js'
-import { oscillatorUse } from '../model/assignment.js'
+import { canDrive, stackControls } from '../../knf/patch/catalog.js'
+import { oscillatorUse, scanControl } from '../model/assignment.js'
 import {
   knob as controlKnob,
   number as controlNumber,
@@ -8,15 +8,7 @@ import {
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
-import {
-  span,
-  marker as controlMarker,
-  mark,
-  row,
-  gap,
-  short,
-  icon
-} from '../fabric/elements.js'
+import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
@@ -35,9 +27,7 @@ function field(m, k, node, wrap = true) {
   node.title = hint
   if (
     canDrive(m) &&
-    (k === 'depth' ||
-      Object.hasOwn(stackControls, k) ||
-      (m.kind === 'table' && Object.hasOwn(tableTravel, k)))
+    (k === 'depth' || Object.hasOwn(stackControls, k) || (m.kind === 'table' && scanControl(k)))
   ) {
     live(node, (n) => {
       const use = oscillatorUse(s, m, k)

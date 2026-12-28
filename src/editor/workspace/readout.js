@@ -1,6 +1,7 @@
 import { oscillatorUse } from '../model/assignment.js'
 import { span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
+import { pathFor } from '../model/scans.js'
 import { choke } from '../model/choke.js'
 import { scaledTime, beatSettings } from '../model/timing.js'
 import { title } from '../model/patch.js'
@@ -58,7 +59,8 @@ function showParam(p) {
   const s = editor.session,
     m = p.node
   if (!m) return
-  if (p.key === 'sync') p = s.param(m, 'time')
+  const keys = pathFor(p.key)
+  if (p.key === keys.sync) p = s.param(m, keys.time)
   const raw = title(s.p, m, p.key)
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key

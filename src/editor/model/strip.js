@@ -1,4 +1,4 @@
-import { filterEngines, carries, limits } from '../../knf/patch/catalog.js'
+import { filterEngines, carries, limits, groupPath } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { available } from './assignment.js'
 import { addMod, route } from './compose.js'
@@ -15,7 +15,8 @@ function control(s, path) {
     ['transport', 'event', 'input'].includes(m.kind) ||
     path !== address(m, key) ||
     key === 'on' ||
-    key === 'sync'
+    key === 'sync' ||
+    key === groupPath.sync
   )
     return
   const d = spec(s.p, m, key)

@@ -1,4 +1,4 @@
-import { tableTravel } from '../../knf/patch/catalog.js'
+import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
 import { span } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { editor, val } from '../workspace/context.js'
@@ -8,7 +8,7 @@ import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
 
-const views = { unison, scan: travel, pair: bodyPair }
+const views = { unison, pair: bodyPair }
 
 function badge(button, m, id) {
   if (id === 'unison') {
@@ -27,6 +27,11 @@ function badge(button, m, id) {
       const mode = val(m, 'clock')
       arrow.textContent = ['→', '↻', '↔', ''][mode]
       button.title = 'Scan · ' + tableTravel.clock.options[mode]
+      const other = val(m, 'groupClock')
+      if (val(m, 'cycles').group && other !== followScan) {
+        arrow.textContent += ['→', '↻', '↔', '•'][other]
+        button.title += ' · Group ' + tableTravel.clock.options[other]
+      }
     })
   }
 }
@@ -38,15 +43,20 @@ export function modulePages(m) {
   const { pages } = layout
   const state = (editor.view.together || editor.view).pages
   const paired = m.kind === 'body' && (val(m, 'coupling') || val(m, 'aim') || val(m, 'pickup'))
-  const selection = state.get(m.id) ?? (paired ? 'pair' : '')
+  let selection = state.get(m.id) ?? (paired ? 'pair' : '')
+  if (selection === 'groupScan' && !val(m, 'cycles')?.group) selection = 'scan'
   let current = Math.max(
     0,
     pages.findIndex((p) => p.id === selection)
   )
-  const names = pages.map((p) => ({ name: p.label + ' · ' + m.name, text: p.label }))
-  const tab = segments('Edit ' + m.name, names, names[current].name, (_, i) => show(i))
+  const tabs = pages.filter((p) => !p.parent)
+  const tabFor = (page) => tabs.findIndex((t) => t.id === (page.parent || page.id))
+  const names = tabs.map((p) => ({ name: p.label + ' · ' + m.name, text: p.label }))
+  const tab = segments('Edit ' + m.name, names, names[tabFor(pages[current])].name, (_, i) =>
+    show(pages.indexOf(tabs[i]))
+  )
   tab.classList.add('module-pages')
-  pages.forEach((page, i) => badge(tab.children[i], m, page.id))
+  tabs.forEach((page, i) => badge(tab.children[i], m, page.id))
 
   const mounted = []
   let strip
@@ -54,13 +64,19 @@ export function modulePages(m) {
   function show(index) {
     const page = pages[index]
     if (!mounted[index]) {
-      const body = views[page.id](m)
-      const dials = page.dials.map((k) => knob(m, k))
+      const group = page.id === 'groupScan'
+      const selectScan = (group) =>
+        show(pages.findIndex((p) => p.id === (group ? 'groupScan' : 'scan')))
+      const body = group || page.id === 'scan' ? travel(m, group, selectScan) : views[page.id](m)
+      const dials = page.dials
+        .filter((k) => k !== 'spreadY' || val(m, 'cycles').rows.length > 1)
+        .map((k) => (group ? knob(m, groupPath[k], defs.table[k].name) : knob(m, k)))
       strip.before(body)
       strip.prepend(...dials)
       mounted[index] = { body, dials }
     }
     state.set(m.id, page.id)
+    strip.parentElement.dataset.page = page.id
     current = index
     mounted.forEach(({ body, dials }, i) => {
       body.hidden = i !== index
@@ -72,7 +88,11 @@ export function modulePages(m) {
   function mount(card, content, dials, controls) {
     strip = dials
     mounted.push({ body: content, dials: controls })
-    card.showField = (key) => tab.parameter.set(pageForField(layout, current, key))
+    card.showField = (key) => {
+      const index = pageForField(layout, current, key)
+      tab.parameter.set(tabFor(pages[index]), true)
+      show(index)
+    }
     if (current) show(current)
   }
   return { tab, mount, shared: (key) => layout.shared.includes(key) }

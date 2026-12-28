@@ -1,4 +1,5 @@
 import { defs, referenceBpm, noteLengths } from '../../knf/patch/catalog.js'
+import { mainPath, pathFor } from './scans.js'
 import { math } from '../../host/wasm/module.js'
 
 // hold and the envelope run in part time. onset and an external key-up stay on the ruler.
@@ -59,16 +60,17 @@ export const beatUnits = {
 
 export function beatSettings(s, m, key) {
   if (m.kind === 'route' && key === 'amount') return beatSettings(s, s.byId.get(m.to), m.key)
-  if (key === 'time' && defs[m.kind].sync && s.val(m, 'sync')) return beatUnits
+  const keys = pathFor(key)
+  if (key === keys.time && defs[m.kind][keys.sync] && s.val(m, keys.sync)) return beatUnits
 }
 
 // switching units keeps the base duration. picking a note sets
 // the same continuous control to an exact beat length, in one edit.
-export function timeChoices(s, m, bpm) {
-  const synced = !!s.val(m, 'sync')
-  const time = s.val(m, 'time')
+export function timeChoices(s, m, bpm, keys = mainPath) {
+  const synced = !!s.val(m, keys.sync)
+  const time = s.val(m, keys.time)
   const scale = referenceBpm / bpm
-  const { min, max } = defs[m.kind].time
+  const { min, max } = defs[m.kind][keys.time]
   const clip = (v) => Math.max(min, Math.min(max, v))
   const free = synced ? time * scale : time
   const beats = synced ? time : time / scale
@@ -83,8 +85,8 @@ export function timeChoices(s, m, bpm) {
     if (i === selected) return
     const next = choices[i]
     s.edit(m.name + ' · ' + next.name, () => {
-      s.update(m, 'sync', next.sync)
-      s.update(m, 'time', next.time)
+      s.update(m, keys.sync, next.sync)
+      s.update(m, keys.time, next.time)
     })
   }
   return { choices, selected, apply }
@@ -95,8 +97,9 @@ export function scaledTime(session, m, key, bpm = session.p.seq.bpm) {
   if (m.kind === 'amp' && ['a', 'd', 'r', 'length'].includes(key)) {
     return session.val(m, 'duration') / 100
   }
+  const keys = pathFor(key)
   const sweep =
-    ['bank', 'field', 'table'].includes(m.kind) && key === 'time' && !session.val(m, 'clock')
+    ['bank', 'field', 'table'].includes(m.kind) && key === keys.time && !session.val(m, keys.clock)
   if (sweep || (m.kind === 'pulse' && key === 'motion')) {
     return (scale * session.val(session.owners.get(m.id).amp, 'duration')) / 100
   }

@@ -563,7 +563,11 @@ test('following a destination keeps visible controls and opens hidden ones', () 
     [1, 'seek', 0],
     [0, 'detune', 1],
     [1, 'time', 2],
-    [2, 'level', 2]
+    [2, 'level', 2],
+    [0, 'groupTime', 3],
+    [1, 'groupSpreadX', 3],
+    [3, 'pan', 3],
+    [3, 'time', 2]
   ]) {
     a.equal(pageForField(table, current, key), expected)
   }

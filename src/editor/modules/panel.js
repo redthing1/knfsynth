@@ -31,7 +31,7 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
-import { frame, part, val, param, editor } from '../workspace/context.js'
+import { frame, part, val, param, editor, tableGroupName } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
@@ -55,8 +55,8 @@ import { responseButton } from './filter/path.js'
 import { filterTargets } from './filter/input.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
-import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
-import { insertButton } from '../workspace/insert_actions.js'
+import { sourceOutputs, groupInput, bandRoute, bandOutputs } from '../workspace/groups.js'
+import { insertButton, bandEffect } from '../workspace/insert_actions.js'
 import { tuning, companion } from './tuning.js'
 import { modulePages } from './pages.js'
 import { tracking } from './formant.js'
@@ -351,6 +351,13 @@ function moduleBody(m, big) {
   return mid
 }
 
+function outputMenu(name, options, label) {
+  const target = menu(name, options, span('destination', label), 'key source-out')
+  target.append(symbol('down'))
+  target.title = name + ' · ' + label
+  return target
+}
+
 function sourceTools(m, pages) {
   const b = part(m.id)
   const { current, output, options } = sourceOutputs(m, b)
@@ -364,13 +371,20 @@ function sourceTools(m, pages) {
   const driven = filterTargets(m)
   if (driven) tools.append(driven)
   const label = separated(m) ? restName(m) + ' → ' + output : output
-  const target = menu('Output of ' + portName(m), options, label, 'key source-out')
-  target.append(symbol('down'))
+  const target = outputMenu('Output of ' + portName(m), options, label)
   const scope = current || m
   const ins = insertButton(scope, {
     name: 'Process ' + portName(scope) + ' before amp'
   })
-  tools.append(gap(), span('connector', '→'), target, ins)
+  tools.append(gap(), span('connector', '→'))
+  if (m.kind === 'table' && val(m, 'cycles').group) {
+    const port = bandOutputs(m, b)
+    const band = outputMenu(portName(m, true) + ' output', port.options, port.output)
+    tools.append(
+      span('main-outlet', target, ins),
+      span('group-outlet', band, bandEffect(m, tableGroupName(m, true)))
+    )
+  } else tools.append(target, ins)
   return tools
 }
 

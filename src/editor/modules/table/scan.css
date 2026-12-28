@@ -242,13 +242,43 @@
 .knf .travel-options {
   gap: 6px;
 }
-.knf .travel-options > :first-child {
+.knf .travel-options .travel-modes {
   flex: 1;
   min-width: 0;
 }
 .knf .travel-options .kf-group {
   width: 100%;
   --knf-button: 18px;
+}
+.knf .scan-select {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  --knf-button: 18px;
+}
+.knf .scan-select .kf-group {
+  width: 100%;
+  grid-template-columns: auto;
+  min-width: 48px;
+}
+.knf .travel-content .copy-path {
+  min-width: 108px;
+  font-size: var(--knf-compact);
+  padding-inline: 3px;
+  --knf-button: 18px;
+}
+.knf .scan-map path.travel-guide {
+  stroke: var(--knf-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.knf .travel-map .scan-centre.guide-head {
+  z-index: 0;
+  background: var(--knf-well);
+  border: 1px solid var(--knf-muted);
 }
 .knf .travel-content .segment {
   white-space: nowrap;
@@ -370,7 +400,8 @@
     padding-inline: 1px;
     font-size: 10px;
   }
-  .knf .travel-content .kf-group {
+  .knf .travel-content:not(.group-motion) .travel-modes:is(.kf-group),
+  .knf .travel-content:not(.group-motion) .travel-modes .kf-group {
     grid-template-columns: 0.9fr 0.85fr 1.2fr 1.15fr;
   }
   .knf .travel-options .travel-units .kf-select {
@@ -380,4 +411,54 @@
     padding-inline: 2px;
     font-size: 10px;
   }
+}
+
+.knf .travel-options .copy-path,
+.knf .travel-panel .inherited-path {
+  display: none;
+}
+.knf .travel-content.following .copy-path {
+  display: inline-flex;
+}
+.knf .travel-content.following .inherited-path {
+  display: flex;
+  opacity: 0.82;
+  pointer-events: none;
+}
+.knf .travel-content.following .travel-units,
+.knf .travel-content.following .travel-ends:not(.inherited-path),
+.knf .module:has(> .travel-content.following:not([hidden])) .rotaries > [data-knob*='.group'] {
+  display: none;
+}
+@container (width < 390px) {
+  .knf .travel-content.has-group .travel-panel {
+    gap: 5px;
+  }
+  .knf .travel-content.has-group .travel-options {
+    gap: 3px;
+  }
+  .knf .travel-content.has-group .travel-modes .segment {
+    padding-inline: 1px;
+    font-size: 10px;
+  }
+  .knf .travel-content.has-group .travel-units .kf-select {
+    --knf-select-width: 42px;
+  }
+  .knf .travel-content.has-group .travel-units .kf-btn {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+  .knf .travel-content .copy-path {
+    min-width: 82px;
+    font-size: 10px;
+  }
+}
+
+.knf .source-tools .main-outlet,
+.knf .module[data-page='groupScan'] .source-tools .group-outlet {
+  display: contents;
+}
+.knf .source-tools .group-outlet,
+.knf .module[data-page='groupScan'] .source-tools .main-outlet {
+  display: none;
 }

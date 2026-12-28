@@ -6,6 +6,7 @@ import { bandRoute } from '../../workspace/groups.js'
 import { bandEffect } from '../../workspace/insert_actions.js'
 import { tap, listen } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
+import { openField } from '../../workspace/navigation.js'
 import { openPort } from '../../workspace/ports.js'
 import { grid } from './actions.js'
 
@@ -66,6 +67,7 @@ export function groupOutput(m) {
     'harmonic-output',
     target,
     group && tap(m, 'tableGroup'),
+    group && short('Scan ' + tableGroupName(m, true), 'Scan', () => openField(m.id, 'groupClock')),
     bandRoute(m),
     group && bandEffect(m, 'harmonic group'),
     gap(),

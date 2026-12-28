@@ -1,4 +1,5 @@
 import { canDrive, stackControls, tableTravel, bridgeControls } from '../../knf/patch/catalog.js'
+import { isGroupControl } from './scans.js'
 
 const unison = {
   id: 'unison',
@@ -13,6 +14,12 @@ const scan = {
   owns: (k) => Object.hasOwn(tableTravel, k),
   also: ['seek', 'row']
 }
+const groupScan = {
+  id: 'groupScan',
+  parent: scan.id,
+  dials: [...scan.dials, 'spreadX', 'spreadY'],
+  owns: isGroupControl
+}
 const pair = {
   id: 'pair',
   label: 'Pair',
@@ -22,7 +29,7 @@ const pair = {
 }
 const tone = { id: 'tone', label: 'Tone' }
 const stack = { pages: [tone, unison], shared: ['level', 'pan', 'depth'] }
-const table = { ...stack, pages: [...stack.pages, scan] }
+const table = { ...stack, pages: [...stack.pages, scan, groupScan] }
 const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
 
 export function pagesFor(m) {

@@ -176,7 +176,8 @@ function open(target, detail = false) {
   }
   v.focus = target
   v.part = b?.id || 'bus'
-  const here = $('#editors [data-module="' + id + '"]')
+  // a drawing also carries the module id but cannot reveal the panel's controls.
+  const here = $('#editors:not([data-layout="Drawing"]) [data-module="' + id + '"]')
   if (here?.getClientRects().length && (!detail || v.detail.has(id) || editor.layout === 'Desk')) {
     if (editor.layout === 'Desk') {
       editor.redraw.context()

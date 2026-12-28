@@ -4,14 +4,17 @@ import {
   defs,
   stackControls,
   tableTravel,
+  followScan,
   variationCells
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
+import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
 import { bipolar } from './patch.js'
 
 // moving a chain to the stereo bus preserves settings for the return trip.
 // the bus receives a mix and has no played note for key tracking.
 export function available(s, m, key) {
+  if (m.kind === 'table' && isGroupControl(key) && !s.val(m, 'cycles').group) return false
   return !defs[m.kind]?.[key]?.noteOnly || s.owners.has(m.id)
 }
 
@@ -96,16 +99,28 @@ export function hasLevel(s, m, key = 'level') {
   return !!links?.some((l) => reach(s, l)?.[1] > 0)
 }
 
+export const scanControl = (key) => isGroupControl(key) || Object.hasOwn(mainPath, key)
+
 export function oscillatorUse(s, m, key) {
   if (!canDrive(m)) return
   if (key === 'depth' && !m.to) return { idle: true, label: 'No target' }
   const mode = m.to && audioLinks[s.val(m, 'link')]
   if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
   if (mode && key === 'level') return { label: 'Direct level' }
-  if (m.kind === 'table' && Object.hasOwn(tableTravel, key)) {
-    if (key === 'clock' || key === 'reverse') return
-    if (s.val(m, 'clock') === 3) return { idle: true, label: 'Scan is manual' }
-    if (key === 'fade' && s.val(m, 'clock') !== 1) return { idle: true, label: 'Loop only' }
+  if (m.kind === 'table' && scanControl(key)) {
+    const group = isGroupControl(key)
+    const path = mainKey(key)
+    const clock = s.val(m, pathFor(key).clock)
+    if (group && !s.val(m, 'cycles').group) return { idle: true, label: 'No harmonic group' }
+    if (path === 'clock') return
+    if (clock === followScan) return { idle: true, label: 'Follows main scan' }
+    if (path === 'spreadX' || path === 'spreadY') {
+      if (s.val(m, 'unison') === 1) return { idle: true, label: 'One voice' }
+      return
+    }
+    if (!Object.hasOwn(tableTravel, path) || path === 'reverse') return
+    if (clock === 3) return { idle: true, label: 'Scan is manual' }
+    if (path === 'fade' && clock !== 1) return { idle: true, label: 'Loop only' }
   }
   if (!Object.hasOwn(stackControls, key)) return
   if (key === 'wander') return

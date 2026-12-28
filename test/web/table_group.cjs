@@ -10,6 +10,9 @@ const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { isolate } = require('../../src/editor/model/harmonics.js')
 const { validate } = require('../../src/editor/model/material.js')
+const { copyScan } = require('../../src/editor/model/scans.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { scaledTime, timeChoices } = require('../../src/editor/model/timing.js')
 const { copy } = require('../../src/editor/model/patch.js')
 
 function sweep() {
@@ -108,6 +111,43 @@ test('the selected harmonics can travel independently without a second oscillato
       assert.ok(difference(selected[side], reference[side]) < 1e-7)
     }
   }
+})
+
+test('copying a scan shares the gestures, with independent depths and beat timing', () => {
+  const { other } = library.get('swivel').open()
+  const s = new Session(other)
+  const m = s.p.parts[0].sources[0]
+  const original = play(s.p)(9984)
+  const moves = s.p.links.filter((l) => l.to === m.id && Object.hasOwn(groupPath, l.key))
+  assert.ok(moves.length)
+  const copy = copyScan(s, m)
+  assert.equal(copy.assignments, moves.length)
+  copy.apply()
+  const shared = play(s.p)(9984)
+  for (const side of ['samples', 'right']) assert.equal(difference(original[side], shared[side]), 0)
+
+  const source = moves[0]
+  const link = s.p.links.find(
+    (l) => l.to === m.id && l.key === groupPath[source.key] && l.from === source.from
+  )
+  assert.notEqual(link.id, source.id)
+  assert.equal(link.amount, source.amount)
+  const amount = source.amount
+  s.update(link, 'amount', 0)
+  assert.equal(source.amount, amount)
+  assert.equal(copyScan(s, m).assignments, 0)
+
+  const time = m.time
+  const timing = timeChoices(s, m, 90, groupPath)
+  const eighth = timing.choices.findIndex((c) => c.name === '1/8')
+  timing.apply(eighth)
+  assert.equal(m.time, time)
+  assert.equal(m.groupSync, 1)
+  assert.ok(Math.abs(m.groupTime * scaledTime(s, m, 'groupTime', 90) - 60000 / 180) < 1e-6)
+  s.undo()
+  const after = s.byId.get(m.id)
+  assert.equal(after.groupTime, time)
+  assert.equal(after.groupClock, after.clock)
 })
 
 test('the group reports its own playhead when the rest stays still', () => {

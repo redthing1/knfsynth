@@ -1000,6 +1000,11 @@
   max-width: 96px;
   gap: 3px;
 }
+.knf .source-tools .destination {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .knf .source-tools .add-insert {
   flex: none;
 }
