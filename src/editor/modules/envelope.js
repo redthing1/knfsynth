@@ -1,5 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { $, div, row } from '../fabric/elements.js'
+import { resetGesture } from '../fabric/input.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { bottom, top, envelopeShape, stageAt, envelopeDrag } from '../model/envelope_shape.js'
 import { paths } from '../model/patch.js'
@@ -120,6 +121,7 @@ function editShape(g, m, shape) {
   }
 
   plotField(g, m, (point) => stageAt(shape(), point))
+  resetGesture(g, (e) => g.fieldAt({ x: e.clientX, y: e.clientY }))
 
   drag(
     g,
@@ -135,7 +137,10 @@ function editShape(g, m, shape) {
         editor.session.update(m, name, p.at(start.get(name) + amount))
       }
       const adjust = envelopeDrag(key, q.w, q.h)
+      let resting = q.ev.pointerType === 'touch'
       return (point) => {
+        if (resting && Math.hypot(point.dx * q.w, point.dy * q.h) < 5) return
+        resting = false
         adjust(point.dx * q.w, point.dy * q.h, point.ev.shiftKey, move)
         show(key)
       }

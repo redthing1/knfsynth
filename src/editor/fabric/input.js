@@ -36,6 +36,42 @@ function valueShortcut(e, el) {
   return true
 }
 
+// Touch browsers can omit dblclick or send it after the second tap.
+// A plot may have several handles, so match the parameter too.
+export function resetGesture(el, parameterAt) {
+  let first, start, touch
+  const cancel = () => {
+    start = first = null
+  }
+  el.addEventListener('pointerdown', (e) => {
+    touch = e.pointerType === 'touch'
+    if (!touch || !e.isPrimary || e.button !== 0 || !enabled(el)) return cancel()
+    start = e
+  })
+  function moved(e) {
+    return Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= 5
+  }
+  el.addEventListener('pointermove', (e) => {
+    if (start && moved(e)) cancel()
+  })
+  el.addEventListener('pointerup', (e) => {
+    if (!start || start.pointerId !== e.pointerId) return
+    if (moved(e) || e.timeStamp - start.timeStamp > 300) return cancel()
+    const p = parameterAt(start)
+    if (p && first?.p === p && start.timeStamp - first.time < 330) {
+      cancel()
+      p.reset()
+    } else {
+      first = { p, time: e.timeStamp }
+      start = null
+    }
+  })
+  el.addEventListener('pointercancel', cancel)
+  el.addEventListener('dblclick', (e) => {
+    if (!touch && enabled(el)) parameterAt(e)?.reset()
+  })
+}
+
 function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   const p = el.parameter
   const draw = el.paint
@@ -58,14 +94,13 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
     let amount = rail ? (horizontal ? dx : -dy) : dx * 0.4 - dy
-    if (drag.touch) {
-      // A finger can rest on a dial without nudging it. Move out to
-      // either side for finer vertical travel, without a modifier key.
-      if (drag.hold) {
-        if (Math.hypot(dx, dy) < 5) return
-        clearTimeout(drag.hold)
-        drag.hold = null
-      }
+    if (drag.hold) {
+      if (Math.hypot(dx, dy) < 5) return
+      clearTimeout(drag.hold)
+      drag.hold = null
+    }
+    if (drag.touch && !rail) {
+      // Move out to either side for finer vertical travel.
       const distance = Math.abs(e.clientX - drag.origin)
       amount = -dy * (1 - 0.9 * clamp((distance - 24) / 80))
     }
@@ -101,7 +136,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
     el.setPointerCapture(e.pointerId)
     window.addEventListener('keydown', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
-    if (!rail && e.pointerType === 'touch') {
+    if (e.pointerType === 'touch') {
       drag.touch = true
       drag.origin = e.clientX
       drag.hold = holdMenu(el, el.cancel)
@@ -110,7 +145,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
       const box = rail.getBoundingClientRect()
       drag.travel = horizontal ? box.width : box.height
       const pos = (horizontal ? e.clientX - box.left : box.bottom - e.clientY) / drag.travel
-      if (Math.abs(pos - drag.f) * drag.travel > 5 && !e.shiftKey) {
+      if (!drag.touch && Math.abs(pos - drag.f) * drag.travel > 5 && !e.shiftKey) {
         drag.f = clamp(pos)
         p.set(p.at(drag.f))
       }
@@ -128,9 +163,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
       if (e.pointerId === drag?.id) el.cancel()
     })
   }
-  el.addEventListener('dblclick', () => {
-    if (enabled(el)) p.reset()
-  })
+  resetGesture(el, () => p)
   el.addEventListener('keydown', (e) => {
     if (!enabled(el) || p.editing || e.ctrlKey || e.metaKey || e.altKey) return
     if (field(e)) p.nudge(field(e), e.shiftKey)

@@ -40,8 +40,9 @@ function settings(event) {
 function shortcuts() {
   const kit = editor.session.kit
   const playing = kit ? pads : keys
+  const touch = matchMedia('(pointer: coarse)').matches
   const rows = [
-    ...(matchMedia('(pointer: coarse)').matches
+    ...(touch
       ? [
           ['Hold a dial', 'Enter a value or reset'],
           ['Selected step', 'Tap to delete · hold for options'],
@@ -57,7 +58,7 @@ function shortcuts() {
     ['⌘ / Ctrl O', 'Open patch'],
     ['Shift + drag', 'Fine adjustment'],
     ['Enter', 'Type value'],
-    ['Double-click', 'Reset'],
+    [touch ? 'Double-tap' : 'Double-click', 'Reset'],
     ['Q', 'Keep control on Strip'],
     ['Hold V', 'Show modulation at pointer'],
     ['⌘ / Ctrl Z', 'Undo · add Shift to redo'],
