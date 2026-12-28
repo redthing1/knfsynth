@@ -71,7 +71,7 @@ function selected() {
     )
   }
   for (const n of $$('[data-module]')) n.classList.toggle('current', n.dataset.module === shown)
-  for (const n of $$('[data-part]')) {
+  for (const n of $$('#map [data-part]')) {
     const current = n.dataset.part === v.part
     n.classList.toggle('current', current)
     $('.part-name', n).setAttribute('aria-current', current)
