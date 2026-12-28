@@ -90,16 +90,13 @@ void mixer::sum(
         }
       };
 
-  const double left = signal::sine((100 - audio.pan) * .00125);
-  const double right = signal::sine((100 + audio.pan) * .00125);
+  const auto [left, right, width] = signal::pan(audio.pan);
   const bool include =
       selected && (selected == layer.data.pad || selected == layer.data.settings.id);
 
   audio.with_layout([&]<bool stereo>() {
-    const auto width = 1 - std::abs(audio.pan) * .01;
     const auto position = [&](double a, double b) -> dsp::sample_pair {
       if constexpr (stereo) {
-        // narrow towards mono at either edge so a hard pan carries both sides.
         const double mid = (a + b) * .5;
         const double side = (a - b) * .5 * width;
         return {(mid + side) * left, (mid - side) * right};

@@ -75,7 +75,8 @@ bool renderer::generate(
         !inputs.empty() && node.can_split && band.moving(note.start, now, slice.rate);
     const bool split = node.can_split && (main.target != band.target || move_main || move_band);
     node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet, split);
-    if (buffer.stereo && !audio.stereo) {
+    const bool pan = model.values.on() && model.values.pan() != 0;
+    if ((buffer.stereo || pan) && !audio.stereo) {
       audio.right.duplicate(audio.left, slice.frames, capture);
       for (auto& lane : inputs) {
         std::copy_n(lane.left.begin(), slice.frames, lane.right.begin());

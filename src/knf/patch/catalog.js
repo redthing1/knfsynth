@@ -90,6 +90,13 @@ const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
 const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
 
 const phaseModes = { reset: 'Reset', random: 'Random', flow: 'Flow' }
+const sourceLevel = (initial) => ({
+  level: range('Level', initial),
+  pan: {
+    ...percent('Pan'),
+    hint: 'Place this source before processing. Audio connections keep the centre signal.'
+  }
+})
 const oscillator = {
   on: toggle,
   pitch,
@@ -100,7 +107,7 @@ const oscillator = {
     hint: 'Start at Phase, pick a new phase per note, or resume this voice'
   },
   width: { ...range('Double', 8), hint: 'Blend in a second tone, up to 25 cents sharp' },
-  level: range('Level', 80),
+  ...sourceLevel(80),
   link: choice(
     'Audio input',
     audioLinks.map((mode) => mode.name)
@@ -305,12 +312,12 @@ const defs = {
     start: range('Start'),
     end: range('End', 100),
     fade: ms('Fade', 0.5, 80),
-    level: range('Level', 100),
+    ...sourceLevel(100),
     clock: choice('Read', ['Once', 'Loop', 'Bounce'])
   },
   noise: {
     on: toggle,
-    level: range('Level', 50),
+    ...sourceLevel(50),
     tone: hz('Colour', 6000),
     grain: range('Grain', 0),
     color: choice('Noise', ['White', 'Pink', 'Dust', 'Metal']),
@@ -333,11 +340,11 @@ const defs = {
       step: 1,
       hint: 'Change the noise in every band together'
     }),
-    level: range('Level', 55)
+    ...sourceLevel(55)
   },
   field: {
     on: toggle,
-    level: range('Level', 64),
+    ...sourceLevel(64),
     ...scan,
     tilt: percent('Tilt'),
     shift: number('Shift', 0, -24, 24, 'st', 24, { digits: 1 }),
@@ -352,7 +359,7 @@ const defs = {
     time: { ...scan.time, initial: 500 },
     pitch,
     cents: oscillator.cents,
-    level: range('Level', 68),
+    ...sourceLevel(68),
     stretch: number('Stretch', 0, -60, 60, 'ct/oct', 60, { digits: 1 }),
     follow: range('Follow', 0),
     root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
@@ -728,6 +735,7 @@ const shapes = {
   body: { key: 'modes', name: 'Modes' }
 }
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
+for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive']
 const stereoEffects = ['chorus', 'room']
 const effects = [...voiceEffects, ...stereoEffects]

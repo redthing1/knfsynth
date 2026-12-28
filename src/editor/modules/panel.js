@@ -235,48 +235,48 @@ function lines(m, big) {
   }
 }
 
-function dials(m, big) {
-  const output =
-    m.to || editor.session.targets.has(m.id + '.depth') ? ['depth', ['level', 'Direct']] : ['level']
-  const gain = m.to ? 'depth' : 'level',
-    lvl = m.to ? 'Depth' : 'Level'
+function toneDials(m, big) {
   switch (m.kind) {
-    case 'amp':
-      return ['wait', 'pitch', 'level', 'pan', 'send']
     case 'osc':
     case 'table': {
       const shape =
         m.kind === 'osc'
           ? ['shape', 'skew', 'sub']
           : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'warp']
-      return big
-        ? [...shape, 'phase', ...output]
-        : [...shape, ...(m.to ? [['level', 'Direct']] : []), [gain, lvl]]
+      return big ? [...shape, 'phase'] : shape
     }
     case 'wave':
-      return big
-        ? ['morph', 'tilt', 'odd', 'low', 'top', 'high', ...output]
-        : ['morph', 'tilt', 'high', [gain, lvl]]
+      return big ? ['morph', 'tilt', 'odd', 'low', 'top', 'high'] : ['morph', 'tilt', 'high']
     case 'bank': {
       const scan = scanDials(m, big)
       if (big) scan.push('stretch')
       else if (!scan.length) scan.push('pitch')
-      return [...scan, 'gain', 'tune', 'level']
+      return [...scan, 'gain', 'tune']
     }
     case 'take':
-      return ['start', 'end', 'fade', 'level']
+      return ['start', 'end', 'fade']
     case 'noise':
-      return ['tone', 'grain', 'level']
+      return ['tone', 'grain']
     case 'contact':
-      return big
-        ? ['pitch', 'track', 'stretch', 'touch', 'level']
-        : ['pitch', 'stretch', 'touch', 'level']
+      return big ? ['pitch', 'track', 'stretch', 'touch'] : ['pitch', 'stretch', 'touch']
     case 'field':
-      return [...scanDials(m, big), 'tilt', 'shift', ...(big ? ['focus', 'key'] : []), 'level']
+      return [...scanDials(m, big), 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
     case 'pulse':
       return big
-        ? ['density', 'bend', 'bite', 'core', 'detail', 'drift', ...output]
-        : ['density', 'bend', 'bite', [gain, lvl]]
+        ? ['density', 'bend', 'bite', 'core', 'detail', 'drift']
+        : ['density', 'bend', 'bite']
+  }
+}
+
+function dials(m, big) {
+  if (synths.includes(m.kind)) {
+    const linked = m.to || editor.session.targets.has(m.id + '.depth')
+    const mix = linked ? ['depth', 'pan', ['level', 'Direct']] : ['pan', 'level']
+    return [...toneDials(m, big), ...mix]
+  }
+  switch (m.kind) {
+    case 'amp':
+      return ['wait', 'pitch', 'level', 'pan', 'send']
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
     case 'edge':

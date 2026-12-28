@@ -1056,7 +1056,15 @@
 .knf .source-tools ~ .module-content .parameters {
   gap: 3px;
 }
+.knf .source-tools ~ .rotaries::before {
+  content: '';
+  margin-right: auto;
+}
+.knf .source-tools ~ .rotaries > .setting[data-knob$='.pan'] {
+  margin-left: auto;
+}
 .knf .source-tools ~ .rotaries {
+  padding-inline: clamp(2px, 7cqi - 20px, 18px);
   padding-block: 5px 10px;
   min-height: 71px;
 }

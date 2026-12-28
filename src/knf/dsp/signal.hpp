@@ -86,6 +86,32 @@ struct sine_table {
 
 extern const sine_table sine;
 
+struct panorama {
+  double left, right, width;
+
+  // a source passes through a second pan at the amp. keep its centre at
+  // unity so it still hits the next processor at the same level.
+  static panorama source(double percent) noexcept;
+};
+
+inline panorama pan(double percent) noexcept {
+  // fold the sides into the centre as we approach either speaker.
+  return {
+      sine((100 - percent) * .00125),
+      sine((100 + percent) * .00125),
+      1 - std::abs(percent) * .01
+  };
+}
+
+inline panorama panorama::source(double percent) noexcept {
+  if (percent == 0) {
+    return {1, 1, 1};
+  }
+  const auto position = pan(percent);
+  const auto centre = sine(.125);
+  return {position.left / centre, position.right / centre, position.width};
+}
+
 inline double time_ms(const control_values& m, double bpm) noexcept {
   return m.sync() && bpm > 0 ? m.time() * catalog::reference_bpm / bpm : m.time();
 }

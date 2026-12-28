@@ -131,7 +131,29 @@ test('All oscillator models keep the centre while opening into stereo, including
   }
 })
 
-test('The width of a silent operator never changes the sound it drives', () => {
+test('Pan places one source before the effects and leaves its neighbours in place', () => {
+  for (const kind of oscillators) {
+    const { p, b, src } = setup(kind)
+    src.pan = -100
+    const alone = play(p)()
+    assert.ok(alone.right.every((x) => x === 0))
+    src.stereo = 0
+    assert.ok(difference(alone.samples, play(p)().samples) < 1e-6)
+    const next = addSource(p, b, 'osc', { pan: 100, ratio: 2, level: 43 })
+    const both = play(p)()
+    assert.ok(difference(alone.samples, both.samples) < 1e-6)
+    src.on = 0
+    const other = play(p)()
+    assert.deepEqual(other.right, both.right)
+    assert.ok(other.samples.every((x) => x === 0))
+    assert.ok(other.right.some((x) => Math.abs(x) > 0.01))
+    delete next.pan
+    const reopened = media.open(p).patch
+    assert.equal(reopened.parts[0].sources.find((s) => s.id === next.id).pan, 0)
+  }
+})
+
+test('Position and width of a silent operator never change the sound it drives', () => {
   for (const link of [0, 1, 2, 3]) {
     const { p, b, src } = setup('osc', 1)
     const op = addSource(
@@ -143,6 +165,7 @@ test('The width of a silent operator never changes the sound it drives', () => {
     )
     const a = play(p)()
     op.stereo = 100
+    op.pan = -100
     const wide = play(p)()
     assert.deepEqual(wide.samples, a.samples)
     assert.deepEqual(wide.right, a.right)

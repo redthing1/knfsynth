@@ -460,6 +460,21 @@ void check_sources() {
     CHECK(bus.tap[i] == 0 && second.tap[i] == .5f);
   }
 
+  // both bands and the high send arrive on the chosen side. the source
+  // still presents its original centre signal to audio-rate connections.
+  wave[param::pan] = -100;
+  stack.reset(0);
+  dsp::stereo low{}, high{};
+  bus.clear(quantum);
+  second.clear(quantum);
+  stack.mix(0, {wave, empty}, slice, stereo, {bus, &second, &low, &high});
+  for (unsigned i = 0; i < quantum; ++i) {
+    CHECK(low.right[i] == 0 && high.right[i] == 0 && second.send[i] == 0);
+    CHECK(std::abs(low.left[i] - std::sqrt(.125)) < 1e-6);
+    CHECK(high.left[i] == low.left[i] && bus.send[i] == low.left[i] * .5f);
+    CHECK(stereo.audio[i] == .5f && stereo.detail[i] == .25f);
+  }
+
   std::array<sample_block, 4> shapes{};
   for (unsigned i = 0; i < shapes.size(); ++i) {
     modulation.clear(quantum);

@@ -229,12 +229,21 @@ void source_voices::mix(
     return;
   }
 
-  auto& level = outputs[slot].level;
+  auto& state = outputs[slot];
   const double gain = m.level() * .01;
-  if (level < 0) {
-    level = gain;
-  }
-  const auto volume = slice.ramp_to(level, gain);
+  const bool fresh = state.level < 0;
+  const auto follow = [&](double& current, double target) {
+    if (fresh) {
+      current = target;
+    }
+    return slice.ramp_to(current, target);
+  };
+  const auto volume = follow(state.level, gain);
+
+  const auto position = signal::panorama::source(m.pan());
+  const auto left_gain = follow(state.left, position.left);
+  const auto right_gain = follow(state.right, position.right);
+  const auto spread = follow(state.width, position.width);
 
   auto add = [&](const sample_block& centre,
                  const sample_block& side,
@@ -250,9 +259,9 @@ void source_voices::mix(
 
     for (unsigned i = 0; i < slice.frames; ++i) {
       const double weight = scale(i);
-      const double offset = out.stereo ? side[i] : 0;
-      a[i] += (centre[i] + offset) * weight;
-      (*b)[i] += (centre[i] - offset) * weight;
+      const double offset = out.stereo ? side[i] * spread(i) : 0;
+      a[i] += (centre[i] + offset) * weight * left_gain(i);
+      (*b)[i] += (centre[i] - offset) * weight * right_gain(i);
     }
   };
   auto& first = lane ? lane->left : left.dry;
@@ -265,13 +274,14 @@ void source_voices::mix(
     for (unsigned i = 0; i < slice.frames; ++i) {
       const double g = volume(i);
       const double selected = out.detail[i], rest = double(out.audio[i]) - selected;
-      const double width = out.stereo ? out.detail_side[i] : 0;
-      const double side = out.stereo ? double(out.side[i]) - width : 0;
-      first[i] += (rest + side) * g;
-      band->left[i] += (selected + width) * g;
+      const double width = out.stereo ? out.detail_side[i] * spread(i) : 0;
+      const double side =
+          out.stereo ? (double(out.side[i]) - out.detail_side[i]) * spread(i) : 0;
+      first[i] += (rest + side) * g * left_gain(i);
+      band->left[i] += (selected + width) * g * left_gain(i);
       if (second) {
-        (*second)[i] += (rest - side) * g;
-        band->right[i] += (selected - width) * g;
+        (*second)[i] += (rest - side) * g * right_gain(i);
+        band->right[i] += (selected - width) * g * right_gain(i);
       }
     }
   }

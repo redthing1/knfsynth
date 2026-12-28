@@ -55,7 +55,7 @@ export function oscillatorPages(m) {
     })
   }
 
-  const shared = (key) => key === 'level' || key === 'depth'
+  const shared = (key) => key === 'level' || key === 'pan' || key === 'depth'
   const views = []
   let strip
 
