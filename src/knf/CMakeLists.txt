@@ -26,6 +26,7 @@ add_library(knf STATIC
   dsp/sources/unison.cpp
   dsp/sources/contact.cpp
   dsp/sources/noise.cpp
+  dsp/sources/field.cpp
   dsp/sources/playback.cpp
   dsp/sources/partials.cpp
   player/changes.cpp

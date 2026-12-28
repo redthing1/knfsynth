@@ -271,7 +271,7 @@ function toneDials(m, big) {
     case 'contact':
       return big ? ['pitch', 'track', 'stretch', 'touch'] : ['pitch', 'stretch', 'touch']
     case 'field':
-      return [...scanDials(m, big), 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
+      return [...scanDials(m, big), 'ridges', 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
     case 'pulse':
       return big
         ? ['density', 'bend', 'bite', 'core', 'detail', 'drift']

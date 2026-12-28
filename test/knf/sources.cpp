@@ -1,6 +1,7 @@
 #include "check.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/classic.hpp"
+#include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/patch/cycle_kernel.hpp"
 #include <algorithm>
@@ -328,6 +329,73 @@ void check_noise_grains() {
   }
 }
 
+void check_field_surface() {
+  noise_field field;
+  field.frames.resize(2);
+  field.frames[1].at = 1;
+  for (auto& frame : field.frames) {
+    frame.bands.fill(.2);
+  }
+
+  // the surface should loop without a seam or a large change in power.
+  constexpr unsigned length = quantum * 380;
+  const field_surface texture(53, 1. / length);
+  double power = 0;
+  for (unsigned i = 0; i < length; ++i) {
+    const double level = texture.pressure(double(i) / length, .6);
+    power += level * level;
+  }
+  CHECK(std::abs(power / length - 1) < .2);
+  CHECK(texture.pressure(0, .6) == texture.pressure(1, .6));
+
+  auto settings = defaults(module_kind::field);
+  settings[param::ridges] = 60;
+  settings[param::time] = 91;
+  // a hand, a loop and a free-running stroke all aim at the same
+  // control boundary even when the host slices a block into four.
+  for (unsigned clock = 0; clock < 4; ++clock) {
+    settings[param::clock] = clock;
+    field_source whole, split, flat;
+    double difference = 0;
+    for (unsigned at = 0; at < length; at += quantum) {
+      if (clock == 3 && at == length / 2) {
+        settings[param::seek] = 80;
+      }
+      const render_slice block{48000, 440, at / 48., quantum};
+      sample_block expected{}, plain{}, actual{};
+      whole.render(settings, field, block, expected);
+      settings[param::ridges] = 0;
+      flat.render(settings, field, block, plain);
+      settings[param::ridges] = 60;
+
+      if (clock == 3) {
+        if (!settings.seek()) {
+          CHECK(expected == plain);
+        } else if (at == length / 2) {
+          CHECK(whole.position > 0 && whole.position < .25);
+        }
+      }
+
+      for (unsigned offset = 0; offset < quantum;) {
+        const unsigned n = std::min(17u, quantum - offset);
+        auto part = block;
+        part.frames = n;
+        part.elapsed = offset;
+        part.remaining = quantum - offset - n;
+        part.age_ms += offset / 48.;
+        split.render(settings, field, part, actual);
+        for (unsigned i = 0; i < n; ++i) {
+          CHECK(std::abs(expected[offset + i] - actual[i]) < 1e-6);
+          difference += std::abs(expected[offset + i] - plain[offset + i]);
+        }
+        offset += n;
+      }
+    }
+    CHECK(difference > 1);
+    CHECK(flat.random.bits == whole.random.bits);
+  }
+}
+
 void check_noise_clock() {
   auto settings = defaults(module_kind::noise);
   sample_block audio{};
@@ -411,6 +479,7 @@ void check_sources() {
   check_hard_sync();
   check_noise_grains();
   check_noise_clock();
+  check_field_surface();
   check_cycle_interpolation();
   check_harmonic_blocks();
 

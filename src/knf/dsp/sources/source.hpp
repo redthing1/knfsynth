@@ -74,6 +74,7 @@ struct field_source {
   noise_random random;
   std::array<band_state, noise_field::edges.size() - 1> bands{};
   double shift{}, focus{}, tilt{};
+  double position{}, contact{};
 
   void retune(const control_values&, double frequency, double rate) noexcept;
   void follow(const noise_field&, double time, unsigned frames, bool fresh) noexcept;

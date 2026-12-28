@@ -369,7 +369,11 @@ const defs = {
     shift: number('Shift', 0, -24, 24, 'st', 24, { digits: 1 }),
     focus: range('Focus', 50),
     key: range('Track', 0),
-    seed: number('Seed', 17, 1, 999, '', 0, { step: 1 })
+    seed: number('Seed', 17, 1, 999, '', 0, { step: 1 }),
+    ridges: {
+      ...range('Ridges'),
+      hint: 'Catch on the same spots as you move back and forth. Seed changes the surface.'
+    }
   },
   bank: {
     on: toggle,
@@ -720,7 +724,7 @@ const optionalPorts = {
   body: Object.keys(bridgeControls),
   filter: ['trim'],
   transistor: ['feedback'],
-  field: ['sync'],
+  field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls)],
   echo: ['sync']
 }
