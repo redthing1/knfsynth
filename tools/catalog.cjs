@@ -9,6 +9,9 @@ const {
   optionalPorts,
   patternLengths,
   contourModes,
+  referenceBpm,
+  echoLimit,
+  lfoRates,
   repeatRates,
   repeatStarts,
   repeatOrder,
@@ -110,6 +113,9 @@ namespace catalog {
 inline constexpr std::string_view kind_names[] = {${kinds.map((k) => JSON.stringify(k)).join(', ')}};
 inline constexpr std::string_view drawing_keys[] = {${kinds.map((k) => JSON.stringify(shapes[k]?.key || '')).join(', ')}};
 inline constexpr std::string_view colors[] = {${colors.map((c) => JSON.stringify(c)).join(', ')}};
+inline constexpr double reference_bpm = ${referenceBpm};
+inline constexpr double echo_limit_ms = ${echoLimit};
+inline constexpr double lfo_beats[] = {${Object.values(lfoRates).join(', ')}};
 inline constexpr double repeat_beats[] = {${Object.values(repeatRates).join(', ')}};
 inline constexpr unsigned pattern_lengths[] = {${patternLengths.join(', ')}};
 struct fixed_node { std::string_view name; node_id id; };

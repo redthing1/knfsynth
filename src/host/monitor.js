@@ -65,6 +65,7 @@ function monitor(nodeIds, announce) {
     }
   }
 
+  const header = 16
   function status(numbers, at = 0, revision = 0) {
     const [
       size,
@@ -81,8 +82,9 @@ function monitor(nodeIds, announce) {
       age,
       gate,
       phase,
-      pitch
-    ] = at ? numbers.subarray(at, at + 15) : numbers
+      pitch,
+      hostBpm
+    ] = at ? numbers.subarray(at, at + header) : numbers
     const parts = [],
       cursor = {},
       loss = {},
@@ -94,7 +96,7 @@ function monitor(nodeIds, announce) {
       levels = {},
       controls = {}
     const groups = [null, cursor, loss, x, locks, steps, accents]
-    for (let i = at + 15; i < at + size; i += 3) {
+    for (let i = at + header; i < at + size; i += 3) {
       const type = numbers[i],
         key = name(numbers[i + 1])
       const value = numbers[i + 2]
@@ -111,6 +113,7 @@ function monitor(nodeIds, announce) {
     }
     const result = {
       type: 'tick',
+      hostBpm,
       parts,
       timing,
       controls,

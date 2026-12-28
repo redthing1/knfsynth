@@ -29,7 +29,7 @@ class mixer {
   monitor audition;
 
   void process_bus(
-      std::span<insert>, const shared_controls&, const target& echo, unsigned frames
+      std::span<insert>, const shared_controls&, const target& echo, double bpm, unsigned frames
   ) noexcept;
 
 public:
@@ -54,6 +54,7 @@ public:
       const shared_controls&,
       const target& echo,
       const target& output,
+      double bpm,
       std::span<float> left,
       std::span<float> right
   ) noexcept;

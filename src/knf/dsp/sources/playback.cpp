@@ -17,7 +17,8 @@ double playback_cursor::begin_scan(
 ) noexcept {
   // only a one-shot follows the part. preserve the pulse of a loop and
   // integrate changes to travel time without seeking to another frame.
-  const double per_ms = speed / (m.time() * (m.clock() ? 1. : slice.duration));
+  const double per_ms =
+      speed / (signal::time_ms(m, slice.bpm) * (m.clock() ? 1. : slice.duration));
   restart(slice, per_ms);
   return 1000 * per_ms / slice.rate;
 }

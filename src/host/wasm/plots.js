@@ -85,9 +85,9 @@ export function plots(api) {
     return { limit: values[at + 1], taps }
   }
 
-  function echo(m) {
+  function echo(m, bpm = 0) {
     set('echo', m)
-    const at = api.echo() / 8
+    const at = api.echo(bpm) / 8
     return [values[at], values[at + 1], values[at + 2]]
   }
 

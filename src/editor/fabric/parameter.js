@@ -21,6 +21,7 @@ class Parameter {
     alternate,
     digits,
     options,
+    order,
     format,
     parse,
     change,
@@ -28,6 +29,7 @@ class Parameter {
   }) {
     if (options) {
       this.options = options.map((o) => (typeof o === 'string' ? { name: o } : o))
+      this.order = order ?? options.map((_, i) => i)
       min = 0
       max = options.length - 1
       step = 1
@@ -149,7 +151,8 @@ class Parameter {
 
   nudge(direction, fine = false) {
     if (this.options) {
-      this.set((this.value + direction + this.options.length) % this.options.length)
+      const at = this.order.indexOf(this.value)
+      this.set(this.order[(at + direction + this.order.length) % this.order.length])
     } else if (this.step) {
       this.set(this.value + direction * this.step)
     } else {

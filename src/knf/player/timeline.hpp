@@ -78,6 +78,7 @@ class project_clock {
 public:
   void sync(transport, frame now, double rate, double local_bpm) noexcept;
   double beat_at(double sample, double rate) const noexcept;
+  double tempo_at(double sample, bool preview, double fallback) const noexcept;
   beat_span window(
       frame now, double rate, double local_bpm, std::optional<frame> preview
   ) const noexcept;

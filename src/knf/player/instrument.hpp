@@ -20,6 +20,7 @@ struct snapshot {
   unsigned count;
   bool running;
   int step;
+  double host_bpm;
 };
 
 struct meter_sink {

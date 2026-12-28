@@ -204,8 +204,8 @@ const double* chorus(double phase) KNF_EXPORT(chorus) {
   return view.data();
 }
 
-const double* echo() KNF_EXPORT(echo) {
-  const dsp::delay_taps taps(read(module_kind::echo), 1.);
+const double* echo(double bpm) KNF_EXPORT(echo) {
+  const dsp::delay_taps taps(read(module_kind::echo), bpm);
   result = {taps.left, taps.right, taps.feedback};
   return result.data();
 }

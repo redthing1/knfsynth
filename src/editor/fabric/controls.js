@@ -96,9 +96,12 @@ function select(param, { arrows = true, icon, disabled = false } = {}) {
   b.replaceChildren(...(icon ? [glyph(icon)] : []), value)
   b.setAttribute('aria-haspopup', 'listbox')
   b.setAttribute('aria-expanded', 'false')
-  b.addEventListener('click', () =>
-    openMenu(b, param.name, param.options, param.value, (i) => param.set(i))
-  )
+  b.addEventListener('click', () => {
+    const entries = param.order.map((i) => param.options[i])
+    openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
+      param.set(param.order[i])
+    )
+  })
   b.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       param.nudge(e.key === 'ArrowDown' ? 1 : -1)

@@ -117,7 +117,8 @@ snapshot instrument::inspect(node_id pad) const noexcept {
       mix.peak,
       notes.size(),
       clock.running,
-      clock.step_index()
+      clock.step_index(),
+      project.tempo_at(now, clock.running, 0)
   };
 }
 

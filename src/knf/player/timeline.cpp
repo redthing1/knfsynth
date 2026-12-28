@@ -6,7 +6,7 @@
 namespace knf::player {
 
 double tempo::period_beats(const control_values& lfo) noexcept {
-  return .25 * std::exp2(lfo.division());
+  return catalog::lfo_beats[unsigned(lfo.division())];
 }
 
 double tempo::period(const control_values& lfo) const noexcept {
@@ -50,8 +50,16 @@ beat_span project_clock::window(
     const double step = local_bpm / (60 * rate);
     return {preview.value_or(now) * step, step, 0};
   }
-  const double slope = (bpm + (now - anchor) * increment) / (60 * rate);
+  const double slope = tempo_at(now, false, local_bpm) / (60 * rate);
   return {beat_at(now, rate), slope, increment / (60 * rate)};
+}
+
+double project_clock::tempo_at(double sample, bool preview, double fallback) const noexcept {
+  if (!has_beats(preview)) {
+    return fallback;
+  }
+  const double value = bpm + (sample - anchor) * increment;
+  return std::isfinite(value) && value > 0 ? value : fallback;
 }
 
 double project_clock::beat_at(double sample, double rate) const noexcept {

@@ -198,7 +198,8 @@ activity renderer::render(
         time.frames - skip,
         unsigned(time.now - time.first) + skip,
         unsigned(time.until - time.now) - time.frames,
-        duration
+        duration,
+        time.bpm
     };
     capture = generate(layer, note, local, listen, source_time, audio);
     audio.apply_envelope(amp, time, skip, age, gate, capture);

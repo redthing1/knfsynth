@@ -340,6 +340,11 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     time.beat = project.has_beats(clock.running)
                     ? project.beat_at(middle, rate)
                     : local * loaded->sequence.clock.base.bpm() / 60;
+    // the mean tempo gives the exact distance along a linear ramp, including
+    // intervals split by a MIDI event or the end of a host buffer.
+    time.bpm = project.tempo_at(
+        now + (frames - 1) * .5, clock.running, loaded->sequence.clock.base.bpm()
+    );
     time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
     mix.begin(frames);
@@ -372,6 +377,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
         shared(),
         loaded->echo,
         loaded->output,
+        time.bpm,
         left.first(frames),
         right.first(frames)
     );

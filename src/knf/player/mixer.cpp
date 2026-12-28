@@ -126,7 +126,11 @@ void mixer::sum(
 }
 
 void mixer::process_bus(
-    std::span<insert> bus, const shared_controls& controls, const target& delay, unsigned frames
+    std::span<insert> bus,
+    const shared_controls& controls,
+    const target& delay,
+    double bpm,
+    unsigned frames
 ) noexcept {
   auto process = [&](dsp::stereo& audio, unsigned offset, const monitor& listen) {
     const insert_renderer<2>::block block{
@@ -142,9 +146,9 @@ void mixer::process_bus(
   }
 
   const auto& echo = delay.read(current, controls).values;
-  full.echo.process(echo, rate, frames, full.send, full.wet);
+  full.echo.process(echo, rate, bpm, frames, full.send, full.wet);
   if (selected) {
-    isolated.echo.process(echo, rate, frames, isolated.send, isolated.wet);
+    isolated.echo.process(echo, rate, bpm, frames, isolated.send, isolated.wet);
   }
   if (audition.probe == ids::echo) {
     const auto& wet = audition.solo ? isolated.wet : full.wet;
@@ -158,11 +162,12 @@ void mixer::finish(
     const shared_controls& controls,
     const target& delay,
     const target& main,
+    double bpm,
     std::span<float> left,
     std::span<float> right
 ) noexcept {
   const auto frames = unsigned(left.size());
-  process_bus(bus, controls, delay, frames);
+  process_bus(bus, controls, delay, bpm, frames);
   const auto& output = main.read(current, controls).values;
   const double target = signal::gain(output.level());
   // preroll silence must not change the attack of the first note.

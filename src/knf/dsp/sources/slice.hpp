@@ -15,6 +15,7 @@ struct render_slice {
   unsigned frames;
   unsigned elapsed{}, remaining{};
   double duration{1.};
+  double bpm{};
 
   // a MIDI event or host buffer can split a control interval. the ramp
   // must still reach its destination on the original sample.

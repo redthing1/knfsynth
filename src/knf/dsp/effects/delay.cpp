@@ -3,8 +3,17 @@
 
 namespace knf::dsp {
 
+delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
+  // bound each tap independently. an offset can still fit on one side
+  // while a slow tempo pushes the other past the prepared history.
+  const double ms = signal::time_ms(m, bpm);
+  left = .001 * std::min(ms, catalog::echo_limit_ms);
+  right = .001 * std::min(ms * (1 + m.spread() * .006), catalog::echo_limit_ms);
+  feedback = m.feedback() * .0095;
+}
+
 delay::delay(double rate) {
-  const auto length = unsigned(std::ceil(rate * 2));
+  const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
   left.history.resize(length);
   right.history.resize(length);
 }
@@ -33,22 +42,29 @@ void delay::tap::follow(double target, double tone, unsigned head, unsigned fill
 }
 
 void delay::process(
-    const control_values& model, double rate, unsigned frames, const stereo& send, stereo& wet
+    const control_values& model,
+    double rate,
+    double bpm,
+    unsigned frames,
+    const stereo& send,
+    stereo& wet
 ) noexcept {
-  const auto [l, r, feedback] = delay_taps(model, rate);
+  const auto [l, r, feedback] = delay_taps(model, bpm);
+  const double left_samples = std::max(1., l * rate);
+  const double right_samples = std::max(1., r * rate);
   const double width = model.width() * .01;
   const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
   const double gain = model.on() ? signal::gain(model.level()) : 0;
 
   if (!left.samples) {
-    left.samples = l;
-    right.samples = r;
+    left.samples = left_samples;
+    right.samples = right_samples;
   }
 
   const auto length = unsigned(left.history.size());
   for (unsigned i = 0; i < frames; ++i) {
-    left.follow(l, tone, head, filled);
-    right.follow(r, tone, head, filled);
+    left.follow(left_samples, tone, head, filled);
+    right.follow(right_samples, tone, head, filled);
 
     const double x = left.level;
     const double y = right.level;

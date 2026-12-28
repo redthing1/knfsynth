@@ -10,7 +10,7 @@ struct render_time {
   frame now;
   unsigned frames;
   frame first, until;
-  double beat{}, song_seconds{};
+  double beat{}, song_seconds{}, bpm{};
 
   double midpoint() const noexcept {
     return first + (until - first) * .5;

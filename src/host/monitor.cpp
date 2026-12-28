@@ -112,6 +112,7 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
   data[5] = status.count;
   data[6] = status.peak;
   data[7] = -1;
+  data[15] = status.host_bpm;
 
   if (player.current()) {
     for (const auto& rule : player.current()->rules()) {

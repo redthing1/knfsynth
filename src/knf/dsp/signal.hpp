@@ -61,6 +61,10 @@ struct sine_table {
 
 extern const sine_table sine;
 
+inline double time_ms(const control_values& m, double bpm) noexcept {
+  return m.sync() && bpm > 0 ? m.time() * catalog::reference_bpm / bpm : m.time();
+}
+
 inline double gate_length(
     double length, bool at_release, double held, double onset, double duration = 1.
 ) noexcept {

@@ -12,7 +12,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr auto max_values = limits::parts * (4 + 3 * limits::chain) + 2 * limits::bus +
                                      player::input_count + 3 * limits::modulators +
                                      limits::routes;
-  static constexpr unsigned header = 15;
+  static constexpr unsigned header = 16;
   std::array<double, header + 3 * max_values> data{};
   strike_packet hits{};
   unsigned end{}, count{};

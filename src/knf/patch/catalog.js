@@ -68,7 +68,9 @@ const env = {
   r: time('Release', 140, 9000),
   curve: percent('Bend', -35)
 }
+const sync = { ...flag('Beat sync', 0), format: (v) => (v ? 'Beats' : 'ms') }
 const scan = {
+  sync,
   time: time('Travel', 1700, 10000),
   seek: range('Position', 0),
   clock: choice('Scan', ['Once', 'Loop', 'Bounce', 'Manual'])
@@ -88,16 +90,46 @@ const repeatShift = 24
 const repeatStarts = { press: 'Press', beat: 'Beat', join: 'Join' }
 const repeatKeys = { chord: 'Chord', up: 'Up', down: 'Down', played: 'Played', last: 'Last' }
 const repeatOrder = Object.fromEntries(Object.keys(repeatKeys).map((key, i) => [key, i]))
-const repeatRates = {
+// beat lengths are in quarter notes. a synced time and its modulation
+// share one continuous scale, in milliseconds at the reference tempo.
+const referenceBpm = 120
+const echoLimit = 2000
+const noteLengths = {
   '1/32': 1 / 8,
   '1/16T': 1 / 6,
+  '1/32.': 3 / 16,
   '1/16': 1 / 4,
   '1/8T': 1 / 3,
+  '1/16.': 3 / 8,
   '1/8': 1 / 2,
   '1/4T': 2 / 3,
   '1/8.': 3 / 4,
   '1/4': 1,
-  '1/2': 2
+  '1/2T': 4 / 3,
+  '1/4.': 3 / 2,
+  '1/2': 2,
+  '1/1T': 8 / 3,
+  '1/2.': 3,
+  '1/1': 4,
+  '2/1': 8,
+  '4/1': 16
+}
+// keep saved indices stable while sharing the same musical divisions.
+const periods = (first, max) =>
+  Object.fromEntries(
+    [...new Set([...first, ...Object.keys(noteLengths)])]
+      .filter((name) => noteLengths[name] <= max)
+      .map((name) => [name, noteLengths[name]])
+  )
+const repeatRates = periods(
+  ['1/32', '1/16T', '1/16', '1/8T', '1/8', '1/4T', '1/8.', '1/4', '1/2'],
+  2
+)
+const lfoRates = periods(['1/16', '1/8', '1/4', '1/2', '1/1', '2/1', '4/1'], 16)
+function division(name, rates) {
+  const options = Object.keys(rates)
+  const order = options.map((_, i) => i).sort((a, b) => rates[options[a]] - rates[options[b]])
+  return { ...choice(name, options, 2), order }
 }
 const stepCount = (name, initial, min = 1) =>
   number(name, initial, min, repeatSteps, '', 0, { step: 1 })
@@ -254,7 +286,7 @@ const defs = {
     phase: range('Phase'),
     type: choice('Shape', ['Sine', 'Triangle', 'Ramp', 'Square', 'Random']),
     clock: choice('Clock', ['Free', 'Restart', 'At strike', 'Beat', 'Song']),
-    division: choice('Period', ['1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars'], 2),
+    division: division('Period', lfoRates),
     bend: percent('Skew')
   },
   map: {
@@ -274,7 +306,8 @@ const defs = {
   },
   echo: {
     on: toggle,
-    time: time('Delay', 325, 960),
+    time: time('Delay', 325, echoLimit),
+    sync,
     feedback: range('Feedback', 34),
     tone: hz('Tone', 3600, 180, 17500),
     width: range('Stereo', 72),
@@ -300,7 +333,7 @@ const defs = {
     on: toggle,
     clock: choice('Start', Object.values(repeatStarts)),
     order: choice('Keys', Object.values(repeatKeys)),
-    division: choice('Rate', Object.keys(repeatRates), 2),
+    division: division('Rate', repeatRates),
     advance: stepCount('Steps per key', 1),
     swing,
     length: stepCount('Notes', 8),
@@ -393,7 +426,10 @@ const optionalPorts = {
   osc: Object.keys(stackControls),
   pulse: Object.keys(stackControls),
   wave: ['low', ...Object.keys(stackControls)],
-  filter: ['trim']
+  filter: ['trim'],
+  field: ['sync'],
+  bank: ['sync'],
+  echo: ['sync']
 }
 
 const limits = {
@@ -474,6 +510,10 @@ export {
   optionalPorts,
   patternLengths,
   contourModes,
+  referenceBpm,
+  echoLimit,
+  noteLengths,
+  lfoRates,
   repeatRates,
   repeatStarts,
   repeatOrder,

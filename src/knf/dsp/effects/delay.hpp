@@ -8,9 +8,7 @@ namespace knf::dsp {
 struct delay_taps {
   double left, right, feedback;
 
-  explicit delay_taps(const control_values& m, double rate) noexcept
-      : left(m.time() * rate * .001), right(left * (1 + m.spread() * .006)),
-        feedback(m.feedback() * .0095) {}
+  delay_taps(const control_values&, double bpm) noexcept;
 };
 
 class delay {
@@ -28,7 +26,12 @@ public:
   explicit delay(double sample_rate);
   void reset() noexcept;
   void process(
-      const control_values&, double rate, unsigned frames, const stereo& send, stereo& wet
+      const control_values&,
+      double rate,
+      double bpm,
+      unsigned frames,
+      const stereo& send,
+      stereo& wet
   ) noexcept;
 };
 
