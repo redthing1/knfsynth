@@ -20,7 +20,7 @@ inline double ladder_gain(const control_values& m, double feedback) noexcept {
 
 // both ladders close the loop at the fourth stage, even at the shallower taps.
 inline std::complex<double> ladder_transfer(
-    double ratio, double feedback, unsigned tap
+    double ratio, auto feedback, unsigned tap
 ) noexcept {
   const auto pole = 1. / std::complex<double>{1., ratio};
   const auto second = pole * pole;

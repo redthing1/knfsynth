@@ -109,6 +109,10 @@ void resonate(
         }
       }
       if (!awake) {
+        // forget shared control history when the last channel goes to sleep.
+        if constexpr (requires { filter.sleep(); }) {
+          filter.sleep();
+        }
         // the driver follows the note clock, even if the resonator
         // wakes partway through a block after a long silence.
         if (pitch.connected()) {

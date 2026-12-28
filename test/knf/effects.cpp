@@ -141,6 +141,76 @@ void check_transistor() {
   check_folded_energy(m);
 }
 
+void check_return() {
+  auto m = defaults(module_kind::transistor);
+  CHECK(m.feedback() == 0);
+  m[param::cut] = 1200;
+  m[param::q] = 60;
+  const auto gain = [&](double hz) { return std::abs(filter_response(m, hz, 60, 48000)); };
+  const double dc = gain(0), body = gain(300), high = gain(1200);
+
+  // change the balance of the two peaks without amplifying dc.
+  m[param::feedback] = 60;
+  CHECK(std::abs(gain(0) - dc) < 1e-9);
+  CHECK(gain(300) > 2 * body && gain(1200) < .6 * high);
+  check_complex_gain(m);
+  check_folded_energy(m);
+  m[param::feedback] = -42;
+  CHECK(gain(300) < body && gain(1200) > 2 * high);
+  check_complex_gain(m);
+
+  m[param::q] = 0;
+  const auto pitch = [&] { return filter_pitches(m, 60, 48000); };
+  m[param::feedback] = 90;
+  CHECK(pitch().lower == 300);
+  CHECK(pitch().ring == 0);
+  m[param::feedback] = 91;
+  CHECK(pitch().ring == 300);
+  m[param::feedback] = -79;
+  CHECK(pitch().ring == 0);
+  m[param::feedback] = -81;
+  CHECK(pitch().ring == 1200);
+  m[param::q] = 100;
+  m[param::feedback] = 25;
+  CHECK(pitch().ring == 0);
+
+  // the same impulse excites either the tracked 1 kHz cutoff or 250 Hz.
+  m[param::q] = 60;
+  m[param::cut] = 500;
+  m[param::key] = 100;
+  m[param::push] = 15;
+  for (double amount : {-100., 100.}) {
+    m[param::feedback] = amount;
+    const unsigned period = amount < 0 ? 48 : 192;
+    CHECK(filter_pitches(m, 72, 48000).ring == 48000. / period);
+    std::array<float, 12288> wave{};
+    wave[0] = .1f;
+    filter_state filter;
+    filter.run(m, 72, 48000, {wave});
+    CHECK(*std::max_element(wave.end() - 2048, wave.end()) > .1);
+    for (unsigned i = 10000; i < 12000; ++i) {
+      CHECK(std::abs(wave[i] - wave[i + period]) < .002);
+      CHECK(std::abs(wave[i] + wave[i + period / 2]) < .002);
+    }
+  }
+
+  // sleep and wake in the same block during a polarity change.
+  // the new excitation must not inherit the old return's slew.
+  filter_state resting, fresh;
+  m[param::key] = 0;
+  m[param::feedback] = 95;
+  std::array<float, 512> burst{};
+  burst[12] = 1;
+  resting.run(m, 60, 8000, {burst}, false);
+  m[param::feedback] = -100;
+  sample_block block{};
+  block[28] = .4f;
+  auto expected = block;
+  resting.run(m, 60, 8000, {block}, false);
+  fresh.run(m, 60, 8000, {std::span(expected).subspan(28)}, false);
+  CHECK(std::equal(block.begin() + 28, block.end(), expected.begin() + 28));
+}
+
 void check_edge() {
   constexpr double rate = 48000;
   auto m = defaults(module_kind::edge);
@@ -269,6 +339,9 @@ void check_filter_fm(module_kind kind) {
     for (unsigned n = 0; n < 120; ++n) {
       sample_block audio, right, driver;
       m[param::fm] = n % 5 ? -48 : 48;
+      if (kind == module_kind::transistor) {
+        m[param::feedback] = n % 3 ? -100 : 100;
+      }
       m[param::cut] = n % 2 ? 16000 : 440;
       for (unsigned i = 0; i < quantum; ++i) {
         audio[i] = float(.36 * signal::sine((i + n * quantum) * .031));
@@ -301,6 +374,9 @@ void check_filter_wake(module_kind kind) {
   m[param::cut] = 220;
   m[param::q] = 75;
   m[param::fm] = -24;
+  if (kind == module_kind::transistor) {
+    m[param::feedback] = 85;
+  }
 
   // let the right channel sleep while the left keeps ringing.
   filter_state pair, solo;
@@ -341,7 +417,8 @@ void check_filter_wake(module_kind kind) {
 void check_filter_widen() {
   // widen while a previous model is fading. both histories should
   // continue exactly as if the note had started on two channels.
-  const auto first = defaults(module_kind::transistor);
+  auto first = defaults(module_kind::transistor);
+  first[param::feedback] = 88;
   const auto next = defaults(module_kind::edge);
   const drawing_data drawing{};
   effect mono, pair;
@@ -476,6 +553,7 @@ void check_effects() {
   check_modes();
   check_sweep();
   check_transistor();
+  check_return();
   check_edge();
   check_edge_motion();
   for (auto kind :

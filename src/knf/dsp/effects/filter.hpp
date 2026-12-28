@@ -12,6 +12,15 @@
 namespace knf::dsp {
 
 double cutoff(const control_values&, double key, double rate) noexcept;
+
+struct filter_tuning {
+  double cutoff;
+  double lower{};
+  double ring{};
+};
+
+filter_tuning filter_pitches(const control_values&, double key, double rate) noexcept;
+
 std::complex<double> filter_response(
     const control_values&, double frequency, double key, double rate
 ) noexcept;

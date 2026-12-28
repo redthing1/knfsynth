@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/ladder.hpp"
+#include "knf/dsp/effects/transistor_return.hpp"
 #include "knf/dsp/signal.hpp"
 
 namespace knf::dsp {
@@ -223,6 +224,17 @@ double cutoff(const control_values& settings, double key, double rate) noexcept 
   return std::clamp(settings.cut() * tracking, 18., rate * frequency_limit);
 }
 
+filter_tuning filter_pitches(const control_values& m, double key, double rate) noexcept {
+  const double hz = cutoff(m, key, rate);
+  if (m.kind() == module_kind::transistor) {
+    const transistor_return path(m);
+    const double lower = m.feedback() > 0 ? hz * path.ratio : 0;
+    return {hz, lower, hz * path.ring(m.feedback())};
+  }
+  const bool rings = is_ringing_filter(m.kind()) && m.q() > catalog::resonance_onset;
+  return {hz, 0, rings ? hz : 0};
+}
+
 // the trace is the small-signal response. drive compression depends on the played level.
 std::complex<double> filter_response(
     const control_values& m, double frequency, double key, double rate
@@ -266,7 +278,7 @@ void filter_state::run(
   } else if (settings.kind() == module_kind::sweep) {
     select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, gated ? 0 : rate);
   } else if (settings.kind() == module_kind::transistor) {
-    select<transistor_state>(circuit).run(settings, frequency, audio, peaks, gated ? 0 : rate);
+    select<transistor_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::edge) {
     select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else {

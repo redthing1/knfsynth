@@ -412,7 +412,11 @@ const defs = {
   transistor: {
     ...ladderPorts,
     trim: filterTrim(),
-    cells: { ...range('Cells', 75), hint: 'Bend the four stages harder as the signal rises' }
+    cells: { ...range('Cells', 75), hint: 'Bend the four stages harder as the signal rises' },
+    feedback: {
+      ...percent('Return'),
+      hint: 'Left reinforces cutoff · right adds a peak two octaves below'
+    }
   },
   edge: {
     ...filterPorts,
@@ -713,6 +717,7 @@ const optionalPorts = {
   ],
   body: Object.keys(bridgeControls),
   filter: ['trim'],
+  transistor: ['feedback'],
   field: ['sync'],
   bank: ['sync', ...Object.keys(bandControls)],
   echo: ['sync']

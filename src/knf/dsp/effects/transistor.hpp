@@ -9,7 +9,8 @@ struct transistor_state {
 
   struct channel {
     sampler oversample;
-    resonant_filter<4> circuit;
+    // four ladder cells and two coupling capacitors share one release.
+    resonant_filter<6> circuit;
 
     void clear_tiny_values() noexcept {
       oversample.clear_tiny_values();
@@ -18,13 +19,19 @@ struct transistor_state {
 
   std::array<channel, 2> sides{};
   sampler::side_input modulator;
+  std::optional<double> return_level;
+
+  void sleep() noexcept {
+    return_level.reset();
+  }
 
   void run(
       const control_values&,
       cutoff_motion pitch,
       filter_audio audio,
       filter_peaks& peaks,
-      double idle_rate = 0
+      double rate,
+      bool gated
   ) noexcept;
 };
 
