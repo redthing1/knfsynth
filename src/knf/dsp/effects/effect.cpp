@@ -1,4 +1,9 @@
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/resonator.hpp"
+#include "knf/dsp/effects/room.hpp"
+#include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <utility>
@@ -86,6 +91,26 @@ void return_gain::combine(
       audio[i] = float(audio[i] + weight * (double(input[i]) - audio[i]));
     }
   }
+}
+
+effect::effect() = default;
+
+effect::~effect() = default;
+
+effect::effect(effect&&) noexcept = default;
+
+effect& effect::operator=(effect&&) noexcept = default;
+
+unsigned effect::size() const noexcept {
+  return states.size();
+}
+
+void effect::reset(unsigned slot) noexcept {
+  states.reset(slot);
+}
+
+void effect::inherit(unsigned slot, effect& prior) noexcept {
+  states.inherit(slot, prior.states);
 }
 
 void effect::prepare(module_kind kind, unsigned count) {

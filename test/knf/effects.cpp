@@ -1,5 +1,8 @@
 #include "check.hpp"
+#include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>

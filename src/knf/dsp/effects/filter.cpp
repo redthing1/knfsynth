@@ -1,5 +1,5 @@
+#include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/block.hpp"
-#include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/ladder.hpp"
 #include "knf/dsp/signal.hpp"
 

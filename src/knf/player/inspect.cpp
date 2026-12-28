@@ -1,3 +1,4 @@
+#include "knf/dsp/effects/resonance.hpp"
 #include "knf/player/instrument.hpp"
 
 #include <cmath>

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "host/native/library.hpp"
+#include "host/native/session.hpp"
 #include <clap/clap.h>
 #ifdef KNF_EDITOR
 #include "host/clap/gui.hpp"

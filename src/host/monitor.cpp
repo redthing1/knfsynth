@@ -1,4 +1,5 @@
 #include "host/monitor.hpp"
+#include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>

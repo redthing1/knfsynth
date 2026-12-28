@@ -1,3 +1,4 @@
+#include "host/native/session.hpp"
 #include "check.hpp"
 #include "host/native/library.hpp"
 

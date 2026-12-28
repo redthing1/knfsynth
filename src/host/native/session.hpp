@@ -1,4 +1,5 @@
 #pragma once
+#include "host/native/device.hpp"
 #include "host/native/waves.hpp"
 #include "knf/player/keyboard.hpp"
 
@@ -9,7 +10,6 @@
 #include <utility>
 
 namespace knf::host {
-enum class device { voice, drum };
 enum class audition_scope { none, parts, sound };
 
 // host IDs are permanent. wire offsets into the player may change on every build.

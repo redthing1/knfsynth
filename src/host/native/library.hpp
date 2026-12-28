@@ -1,6 +1,9 @@
-
 #pragma once
-#include "host/native/session.hpp"
+#include "host/native/device.hpp"
+
+#include <span>
+#include <string>
+#include <string_view>
 
 namespace knf::host {
 struct preset {

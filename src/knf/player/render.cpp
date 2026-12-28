@@ -1,4 +1,5 @@
 #include "knf/player/render.hpp"
+#include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/signal.hpp"
 
 namespace knf::player {

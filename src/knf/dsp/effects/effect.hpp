@@ -2,82 +2,20 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
-#include "knf/dsp/effects/chorus.hpp"
-#include "knf/dsp/effects/edge.hpp"
-#include "knf/dsp/effects/resonator.hpp"
-#include "knf/dsp/effects/room.hpp"
-#include "knf/dsp/effects/string.hpp"
-#include "knf/dsp/effects/sweep.hpp"
-#include "knf/dsp/effects/transistor.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
-#include <complex>
-#include <optional>
-#include <variant>
 
 namespace knf::dsp {
 
 double saturate(int type, double x) noexcept;
 
-double cutoff(const control_values&, double key, double rate) noexcept;
-std::complex<double> filter_response(
-    const control_values&, double frequency, double key, double rate
-) noexcept;
-
-struct filter_registers {
-  struct channel {
-    double a{}, b{}, c{}, d{};
-  };
-
-  std::array<channel, 2> sides{};
-};
-
-struct filter_state {
-  std::variant<filter_registers, sweep_state, transistor_state, edge_state> circuit;
-  filter_peaks peaks;
-  std::optional<double> depth;
-
-  void widen() noexcept;
-
-  void run(
-      const control_values&,
-      double key,
-      double rate,
-      filter_audio audio,
-      bool gated = true,
-      std::span<const float> driver = {}
-  ) noexcept;
-};
-
-// at most one previous filter can survive a model change.
-struct filter_change {
-  filter_state old;
-  control_values settings;
-  unsigned elapsed{};
-
-  bool apply(
-      filter_audio before,
-      filter_audio after,
-      double key,
-      double rate,
-      std::span<const float> driver = {}
-  ) noexcept;
-};
-
-struct filter_slot {
-  filter_state current;
-  std::optional<filter_change> fading;
-
-  void process(
-      module_view,
-      double key,
-      double rate,
-      filter_audio audio,
-      bool before_amp,
-      std::span<const float> driver
-  ) noexcept;
-};
+struct filter_peaks;
+struct filter_slot;
+struct resonator_state;
+class chorus;
+class room;
+class string_state;
 
 struct return_peaks {
   double input{}, output{};
@@ -139,22 +77,16 @@ class effect {
       states;
 
 public:
+  effect();
+  ~effect();
+  effect(effect&&) noexcept;
+  effect& operator=(effect&&) noexcept;
+
   void prepare(module_kind, unsigned count);
-
-  unsigned size() const noexcept {
-    return states.size();
-  }
-
-  void reset(unsigned slot) noexcept {
-    states.reset(slot);
-  }
-
+  unsigned size() const noexcept;
+  void reset(unsigned slot) noexcept;
   void widen(unsigned slot) noexcept;
-
-  void inherit(unsigned slot, effect& prior) noexcept {
-    states.inherit(slot, prior.states);
-  }
-
+  void inherit(unsigned slot, effect& prior) noexcept;
   void change_filter(unsigned slot, const effect& prior, module_view previous) noexcept;
   void process(
       unsigned slot, module_view, double key, double rate, const effect_block&
