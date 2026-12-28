@@ -28,6 +28,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | [Oriel](web/index.html#oriel/desk) | Play a chord. Click **Touch** and turn **Reach** down to soften the attack. Click **Edit 6** and use the headphones beside **Frame** to hear each cycle. Drag to draw, **Shift** for a line or **Alt** to rotate. |
 | [Kiln](web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |
 | [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
+| [Lilt](web/index.html#lilt/desk) | Hold a chord. Turn **Pulse** down for a sustained sound. Right-click the triangle above **Skip** and set **Loop length** to `1/8.`. Change tempo and watch **Time**. |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Click **1/8.** beside Loop to change the rhythm, then drag **Travel** off the grid. Switch to [B](web/index.html#ripple/desk/b) for Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
 | [Latch](web/index.html#latch/desk) | **Strainer** balances Skin and Wires. On [B](web/index.html#latch/desk/b), press Space and turn the **Space** macro. Click **Loft** on Rattle to find Room. Click **Snare + Open** to change which parts feed it. |

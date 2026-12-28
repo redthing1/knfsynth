@@ -78,6 +78,13 @@
       "dock": "Motion",
       "hold": 1600
     },
+    "lilt": {
+      "category": "Chords",
+      "dock": "Motion",
+      "first": 48,
+      "hold": 3000,
+      "zoom": 4000
+    },
     "ripple": {
       "title": "Ripple",
       "category": "Chords",
