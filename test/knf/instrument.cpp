@@ -46,16 +46,23 @@ void envelope_slices() {
     const signal::envelope reference(amp, gate);
     for (double age : {0., 300., gate - .25, gate, gate + .125}) {
       part_audio audio{};
-      audio.dry.fill(1);
-      audio.send.fill(-.5f);
-      audio.tap.fill(1);
+      audio.left.dry.fill(1);
+      audio.left.send.fill(-.5f);
+      audio.left.tap.fill(1);
+      audio.stereo = true;
+      audio.right.dry.fill(-.25f);
+      audio.right.send.fill(.5f);
+      audio.right.tap.fill(-1);
       audio.apply_envelope(amp, time, age == 0 ? 4 : 0, age, gate, true);
 
       for (unsigned i = 0; i < time.frames; ++i) {
         const double level = reference(age + i * .125);
-        CHECK(audio.dry[i] == float(level));
-        CHECK(audio.send[i] == float(-.5 * level));
-        CHECK(audio.tap[i] == float(.72 * level));
+        CHECK(audio.left.dry[i] == float(level));
+        CHECK(audio.left.send[i] == float(-.5 * level));
+        CHECK(audio.left.tap[i] == float(.72 * level));
+        CHECK(audio.right.dry[i] == float(-.25 * level));
+        CHECK(audio.right.send[i] == float(.5 * level));
+        CHECK(audio.right.tap[i] == float(-.72 * level));
       }
     }
   }

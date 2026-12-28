@@ -10,6 +10,10 @@ constexpr double maximum_rate = 384000;
 constexpr unsigned quantum = 64;
 using sample_block = std::array<float, quantum>;
 
+struct sample_pair {
+  double left, right;
+};
+
 struct stereo {
   sample_block left, right;
 
@@ -18,9 +22,9 @@ struct stereo {
     std::fill_n(right.begin(), frames, 0);
   }
 
-  void add(unsigned i, double value, double l, double r) noexcept {
-    left[i] += value * l;
-    right[i] += value * r;
+  void add(unsigned i, sample_pair sample) noexcept {
+    left[i] += sample.left;
+    right[i] += sample.right;
   }
 };
 

@@ -98,6 +98,7 @@ void source_voices::render(
     const source_input* input,
     source_output& out
 ) noexcept {
+  out.stereo = false;
   const auto& m = model.values;
   if (!m.on()) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
@@ -126,13 +127,40 @@ void source_voices::render(
   );
 }
 
+void source_mix::clear(unsigned frames) noexcept {
+  std::fill_n(dry.begin(), frames, 0);
+  std::fill_n(send.begin(), frames, 0);
+}
+
+void source_mix::duplicate(const source_mix& other, unsigned frames, bool tapped) noexcept {
+  std::copy_n(other.dry.begin(), frames, dry.begin());
+  std::copy_n(other.send.begin(), frames, send.begin());
+  if (tapped) {
+    std::copy_n(other.tap.begin(), frames, tap.begin());
+  }
+}
+
+void source_mix::listen(
+    const source_output& out, unsigned frames, bool upper, int side
+) noexcept {
+  const auto& centre = upper ? out.upper : out.audio;
+  if (!out.stereo) {
+    std::copy_n(centre.begin(), frames, tap.begin());
+    return;
+  }
+  const auto& difference = upper ? out.upper_side : out.side;
+  for (unsigned i = 0; i < frames; ++i) {
+    tap[i] = centre[i] + side * difference[i];
+  }
+}
+
 void source_voices::mix(
     unsigned slot,
     module_view model,
     const render_slice& slice,
     const source_output& out,
-    sample_block& dry,
-    sample_block& send
+    source_mix& left,
+    source_mix* right
 ) noexcept {
   const auto& m = model.values;
   if (!m.on()) {
@@ -145,14 +173,30 @@ void source_voices::mix(
   const double step = (gain - start) / (slice.frames + slice.remaining);
   level = slice.remaining ? start + step * slice.frames : gain;
 
-  for (unsigned i = 0; i < slice.frames; ++i) {
-    dry[i] += out.audio[i] * (start + i * step);
-  }
-
-  if (model.kind() == module_kind::wave && m.high() > 0) {
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      send[i] += out.upper[i] * gain * m.high() * .01;
+  auto add = [&](const sample_block& centre,
+                 const sample_block& side,
+                 auto member,
+                 double base,
+                 double slope) {
+    auto& a = left.*member;
+    if (!right) {
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        a[i] += centre[i] * (base + i * slope);
+      }
+      return;
     }
+
+    auto& b = right->*member;
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const double weight = base + i * slope;
+      const double offset = out.stereo ? side[i] : 0;
+      a[i] += (centre[i] + offset) * weight;
+      b[i] += (centre[i] - offset) * weight;
+    }
+  };
+  add(out.audio, out.side, &source_mix::dry, start, step);
+  if (model.kind() == module_kind::wave && m.high() > 0) {
+    add(out.upper, out.upper_side, &source_mix::send, gain * m.high() * .01, 0);
   }
 }
 } // namespace knf::dsp

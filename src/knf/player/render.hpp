@@ -53,9 +53,19 @@ struct note_input {
 struct part_audio {
   enum class probe { none, tap, send };
 
-  dsp::sample_block dry, send, tap;
+  dsp::source_mix left, right;
+  bool stereo = false;
   double level, pan, send_gain;
   probe capture;
+
+  // keep the choice of channel layout outside the sample loops.
+  void with_layout(auto run) const noexcept {
+    if (stereo) {
+      run.template operator()<true>();
+    } else {
+      run.template operator()<false>();
+    }
+  }
 
   void apply_envelope(
       const control_values&, render_time, unsigned skip, double age, double gate, bool tapped
@@ -67,7 +77,8 @@ class renderer {
   std::array<dsp::source_input, limits::chain> links;
   dsp::source_output buffer;
   control_values amplitude, current;
-  insert_renderer<1> inserts;
+  insert_renderer<1> mono;
+  insert_renderer<2> stereo;
 
   bool generate(
       path&, const voice&, const envelope_time&, const monitor&, dsp::render_slice, part_audio&

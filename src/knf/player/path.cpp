@@ -121,7 +121,7 @@ void path::reset(unsigned voice) noexcept {
     node.voices.reset(voice);
   }
   for (auto& effect : inserts) {
-    effect.processor.reset(voice);
+    effect.processor.reset(channel(voice));
   }
 }
 

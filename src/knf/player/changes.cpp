@@ -186,6 +186,19 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       }
     }
 
+    // a processor moved from a wider part can have a tail in each channel.
+    // decide the layout before inheriting any of this part's processors.
+    for (const auto& effect : path.inserts) {
+      const auto* old = previous(effect.controls.spec().id, &path);
+      if (!old || !old->processor || old->owner == (amp ? amp->owner : nullptr)) {
+        continue;
+      }
+      for (unsigned i = 0; i < notes.size(); ++i) {
+        const auto slot = notes[i].slot;
+        path.timing[slot].stereo |= old->owner->timing[slot].stereo;
+      }
+    }
+
     for (auto& effect : path.inserts) {
       auto* old = previous(effect.controls.spec().id, &path);
       auto* prior = old ? old->processor : nullptr;
@@ -193,11 +206,20 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];
         if (note.playing.trigger.pad == pad) {
-          const bool inherited = transfer_insert(effect, prior, note.slot, [&](insert& from) {
+          const auto settings = [&](insert& from) {
             control_values amplitude;
             const auto trigger = old->owner->trigger(amplitude, note);
             return from.controls.read(current, note.scope, note.controls, &trigger.local);
-          });
+          };
+          const auto first = path::channel(note.slot);
+          const bool inherited = transfer_insert(effect, prior, first, settings);
+          if (path.timing[note.slot].stereo) {
+            if (inherited && old->owner->timing[note.slot].stereo) {
+              transfer_insert(effect, prior, first + 1, settings);
+            } else {
+              effect.processor.widen(first);
+            }
+          }
           // moving a ringing insert can give an untouched part an audible tail.
           if (inherited && old->owner->timing[note.slot].attack == onset::started) {
             path.timing[note.slot].attack = onset::started;

@@ -35,6 +35,7 @@ enum class onset { pending, started, missed };
 struct part_timing {
   double duration{};
   onset attack{};
+  bool stereo{};
 };
 
 struct path {
@@ -49,6 +50,10 @@ struct path {
 
   node_id input() const noexcept {
     return rule && rule->settings.base.on() ? rule->settings.id : 0;
+  }
+
+  static constexpr unsigned channel(unsigned voice) noexcept {
+    return 2 * voice;
   }
 
   void reset(unsigned voice) noexcept;

@@ -163,9 +163,37 @@ void check_sources() {
   const drawing_data empty;
   const module_view modulator{m, empty};
   op.render(0, modulator, slice, nullptr, from);
-  sample_block dry{}, send{};
-  op.mix(0, modulator, slice, from, dry, send);
-  CHECK(power(dry) == 0);
+  source_mix bus{};
+  op.mix(0, modulator, slice, from, bus, nullptr);
+  CHECK(power(bus.dry) == 0);
+
+  // a stereo contribution can enter after a mono one. keep both sends
+  // and the isolated high band independently audible.
+  source_mix second{};
+  bus.dry.fill(.125f);
+  bus.send.fill(-.125f);
+  bus.tap.fill(.3f);
+  second.duplicate(bus, quantum, true);
+  CHECK(second.tap == bus.tap);
+  auto wave = defaults(module_kind::wave);
+  wave[param::high] = 50;
+  wave[param::level] = 100;
+  source_output stereo{};
+  stereo.stereo = true;
+  stereo.audio.fill(.5f);
+  stereo.side.fill(.125f);
+  stereo.upper.fill(.25f);
+  stereo.upper_side.fill(-.25f);
+  source_voices stack;
+  stack.prepare(module_kind::wave);
+  stack.mix(0, {wave, empty}, slice, stereo, bus, &second);
+  bus.listen(stereo, quantum, true, 1);
+  second.listen(stereo, quantum, true, -1);
+  for (unsigned i = 0; i < quantum; ++i) {
+    CHECK(bus.dry[i] == .75f && second.dry[i] == .5f);
+    CHECK(bus.send[i] == -.125f && second.send[i] == .125f);
+    CHECK(bus.tap[i] == 0 && second.tap[i] == .5f);
+  }
 
   std::array<sample_block, 4> shapes{};
   for (unsigned i = 0; i < shapes.size(); ++i) {

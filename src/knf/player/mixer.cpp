@@ -74,34 +74,54 @@ void mixer::sum(
   const double right = signal::sine((100 + audio.pan) * .00125);
   const bool include = selected && (selected == layer.pad || selected == layer.settings.id);
 
-  const auto accumulate = [&](unsigned i, double gain) {
-    const double dry = audio.dry[i] * gain;
-    const double wet = dry * audio.send_gain + audio.send[i] * gain;
-    full.dry.add(i, dry, left, right);
-    full.send.add(i, wet, left, right);
-    return std::pair{dry, wet};
-  };
+  audio.with_layout([&]<bool stereo>() {
+    const auto width = 1 - std::abs(audio.pan) * .01;
+    const auto position = [&](double a, double b) -> dsp::sample_pair {
+      if constexpr (stereo) {
+        // narrow towards mono at either edge so a hard pan carries both sides.
+        const double mid = (a + b) * .5;
+        const double side = (a - b) * .5 * width;
+        return {(mid + side) * left, (mid - side) * right};
+      }
+      return {a * left, a * right};
+    };
 
-  // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-  if (fade.start == indefinite && !include && audio.capture == part_audio::probe::none) {
+    const auto& other = stereo ? audio.right : audio.left;
+    const auto accumulate = [&](unsigned i, double gain) {
+      const double a = audio.left.dry[i] * gain;
+      const double b = other.dry[i] * gain;
+      const auto dry = position(a, b);
+      const auto wet = position(
+          a * audio.send_gain + audio.left.send[i] * gain,
+          b * audio.send_gain + other.send[i] * gain
+      );
+      full.dry.add(i, dry);
+      full.send.add(i, wet);
+      return std::pair{dry, wet};
+    };
+
+    // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
+    if (fade.start == indefinite && !include && audio.capture == part_audio::probe::none) {
+      for (unsigned i = 0; i < time.frames; ++i) {
+        accumulate(i, audio.level);
+      }
+      return;
+    }
+
     for (unsigned i = 0; i < time.frames; ++i) {
-      accumulate(i, audio.level);
+      const double gain = audio.level * fade.level(time.now + i);
+      const auto [dry, wet] = accumulate(i, gain);
+      if (include) {
+        isolated.dry.add(i, dry);
+        isolated.send.add(i, wet);
+      }
+      if (audio.capture == part_audio::probe::tap) {
+        tap.add(i, position(audio.left.tap[i] * gain, other.tap[i] * gain));
+      } else if (audio.capture == part_audio::probe::send) {
+        tap.add(i, wet);
+      }
     }
-    return;
-  }
-
-  for (unsigned i = 0; i < time.frames; ++i) {
-    const double gain = audio.level * fade.level(time.now + i);
-    const auto [dry, wet] = accumulate(i, gain);
-    if (include) {
-      isolated.dry.add(i, dry, left, right);
-      isolated.send.add(i, wet, left, right);
-    }
-    if (audio.capture != part_audio::probe::none) {
-      const double probe = audio.capture == part_audio::probe::send ? wet : audio.tap[i] * gain;
-      tap.add(i, probe, left, right);
-    }
-  }
+  });
 }
 
 void mixer::process_bus(

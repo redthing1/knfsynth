@@ -94,6 +94,8 @@ public:
     engines.reset(channel);
   }
 
+  void widen(unsigned first) noexcept;
+
   void inherit(unsigned channel, effect_channels& prior) noexcept {
     engines.inherit(channel, prior.engines);
   }

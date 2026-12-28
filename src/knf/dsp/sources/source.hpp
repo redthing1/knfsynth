@@ -13,8 +13,19 @@ struct render_slice {
   double duration{1.};
 };
 
+// modulation uses the centre signal. a source can also supply a
+// difference signal for the two channels entering a part's processors.
 struct source_output {
-  sample_block audio, upper, wrap;
+  sample_block audio, upper, wrap, side, upper_side;
+  bool stereo = false;
+};
+
+struct source_mix {
+  sample_block dry, send, tap;
+
+  void clear(unsigned frames) noexcept;
+  void duplicate(const source_mix&, unsigned frames, bool tapped) noexcept;
+  void listen(const source_output&, unsigned frames, bool upper, int side) noexcept;
 };
 
 struct source_input {
@@ -130,8 +141,8 @@ public:
       module_view,
       const render_slice&,
       const source_output&,
-      sample_block& dry,
-      sample_block& send
+      source_mix& left,
+      source_mix* right
   ) noexcept;
 
   double cursor(unsigned slot) const noexcept {

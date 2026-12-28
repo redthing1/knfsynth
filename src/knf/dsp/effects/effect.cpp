@@ -102,6 +102,16 @@ void effect_channels::prepare(module_kind kind, unsigned count) {
   }
 }
 
+void effect_channels::widen(unsigned first) noexcept {
+  // only the part path calls this. shared delays always have two channels.
+  engines.visit(first, [&](const auto& state) {
+    using model = std::remove_cvref_t<decltype(state)>;
+    if constexpr (std::is_nothrow_copy_assignable_v<model>) {
+      engines.get<model>(first + 1) = state;
+    }
+  });
+}
+
 void effect_channels::change_filter(
     unsigned channel, const effect_channels& prior, module_view previous
 ) noexcept {
