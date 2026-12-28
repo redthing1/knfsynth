@@ -28,6 +28,7 @@ class table_scan {
   wavetable::interval lower, upper{};
   std::optional<selection> active_group;
   bool selection_only{};
+  const float* direct{};
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
     if (waves.interpolation() != table_mode::step) {
@@ -106,7 +107,7 @@ class table_scan {
     return samples;
   }
 
-  template <bool selected = false, std::size_t n>
+  template <bool held, bool selected = false, std::size_t n>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
@@ -124,8 +125,8 @@ class table_scan {
       offset[i] = start + wrapped;
     }
 
-    auto samples = window<selected>(offset, p);
-    const float balance = float(p.odd);
+    auto samples = held ? cycle_windows<n>::load(direct, offset) : window<selected>(offset, p);
+    const float balance = held ? 0 : float(p.odd);
     if (balance) {
       // a half turn flips odd harmonics. the half sum keeps evens, the half
       // difference keeps odds. share the fractional delay before phase warp.
@@ -234,22 +235,30 @@ public:
     double full, selected;
   };
 
-  struct pair_sample {
-    outputs main;
-    double moved{};
+  struct companions {
+    table_scan* group{};
+    table_scan* home{};
+    table_scan* group_home{};
   };
 
-  pair_sample together(
-      table_scan* other, unsigned frame, double main, double side, double spread
+  struct readings {
+    outputs main;
+    double moved{};
+    outputs home{};
+    double group_home{};
+  };
+
+  readings together(
+      const companions& heads, unsigned frame, double main, double side, double spread
   ) noexcept {
     if (spread > 0) {
-      return play<2>(other, frame, main, signal::fraction(side), spread);
+      return play<2>(heads, frame, main, signal::fraction(side), spread);
     }
-    return play<1>(other, frame, main, 0, 0);
+    return play<1>(heads, frame, main, 0, 0);
   }
 
   outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
-    return together(nullptr, frame, main, side, spread).main;
+    return together({}, frame, main, side, spread).main;
   }
 
 private:
@@ -259,6 +268,19 @@ private:
     for (unsigned i = 0; i < out.size(); i += cycle_kernel::size) {
       window<selected>(std::array{first + i}, p).store(out.data() + i);
     }
+  }
+
+  // apply the same half-turn mix as a live window before rebuilding the guards.
+  static void balance_cycle(float* start, unsigned length, float amount) noexcept {
+    const unsigned half = length / 2;
+    for (unsigned i = 0; i < half; ++i) {
+      const float a = start[i], b = start[i + half];
+      start[i] = a - std::abs(amount) * a - amount * b;
+      start[i + half] = b - std::abs(amount) * b - amount * a;
+    }
+    constexpr auto guard = wavetable::guard;
+    std::copy_n(start + length - guard, guard, start - guard);
+    std::copy_n(start, guard, start + length);
   }
 
   // with fixed x and y, overlapping reads repeat exactly the same blends.
@@ -283,9 +305,11 @@ private:
     }
 
     const auto p = at(0);
-    if (!p.a && !p.y) {
+    if (!p.a && !p.y && !odd.start && !odd.step) {
+      direct = lower.first;
       return;
     }
+
     auto data = std::span(samples);
     materialize<false>(data.first(count), first, p);
     if (extra) {
@@ -294,11 +318,32 @@ private:
       group_origin = start - count;
     }
 
-    // the contiguous bands include their original guards. a single row
-    // now supplies the same windows at every phase, even as warp changes.
-    rows = {0, 0, 0, 1};
-    lower = {samples.data(), nullptr, 0, 1};
     origin = first;
+    if (odd.step) {
+      // the balance still moves. keep reading both halves of the prepared row.
+      rows = {0, 0, 0, 1};
+      lower = {samples.data(), nullptr, 0, 1};
+      return;
+    }
+
+    if (odd.start) {
+      const auto fold = [&](const wavetable::band& level, unsigned base) {
+        balance_cycle(samples.data() + (level.offset - base), level.length, float(odd.start));
+      };
+      if (!selection_only) {
+        fold(*band, origin);
+        if (blend) {
+          fold(band[-1], origin);
+        }
+      }
+      if (below) {
+        fold(layout.below, group_origin);
+      }
+      if (above) {
+        fold(layout.selected, group_origin);
+      }
+    }
+    direct = samples.data();
   }
 
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
@@ -362,9 +407,11 @@ private:
     double main, side, gain, side_gain;
   };
 
+  enum class lookup { full, split, prepared };
+
   template <std::size_t n>
-  pair_sample play(
-      table_scan* other, unsigned frame, double first, double second, double spread
+  readings play(
+      const companions& heads, unsigned frame, double first, double second, double spread
   ) noexcept {
     const auto project = [&](double depth) {
       double main = first, side = second;
@@ -373,29 +420,47 @@ private:
       return projection{main, side, gain, side_gain};
     };
     const auto read = [&](table_scan& scan, const projection& p) {
-      if (scan.active_group) {
-        return scan.evaluate<n, true>(frame, p.main, p.side, p.gain, p.side_gain, spread);
+      if (scan.direct) {
+        return scan.evaluate<n, lookup::prepared>(
+            frame, p.main, p.side, p.gain, p.side_gain, spread
+        );
       }
-      return scan.evaluate<n, false>(frame, p.main, p.side, p.gain, p.side_gain, spread);
+      if (scan.active_group) {
+        return scan.evaluate<n, lookup::split>(
+            frame, p.main, p.side, p.gain, p.side_gain, spread
+        );
+      }
+      return scan.evaluate<n, lookup::full>(frame, p.main, p.side, p.gain, p.side_gain, spread);
     };
 
     const auto time = project(warp(frame));
-    const auto primary = read(*this, time);
-    if (!other) {
-      return {primary};
+    readings result{read(*this, time)};
+    if (auto* group = heads.group) {
+      // a fresh path can start on its own warp ramp when detached under a held key.
+      const auto moved = warp.start == group->warp.start ? time : project(group->warp(frame));
+      result.moved = read(*group, moved).selected;
     }
 
-    // both heads follow the same oscillator. a fresh path can start on
-    // its own warp ramp when detached during a held note.
-    const auto moved = warp.start == other->warp.start ? time : project(other->warp(frame));
-    return {primary, read(*other, moved).selected};
+    if (auto* start = heads.home ? heads.home : heads.group_home) {
+      // both return positions are fresh. warp may still be moving on the way out.
+      const auto depth = start->warp.start;
+      const auto initial = warp.start == depth ? time : project(depth);
+      if (heads.home) {
+        result.home = read(*heads.home, initial);
+      }
+      if (heads.group_home) {
+        result.group_home = read(*heads.group_home, initial).selected;
+      }
+    }
+    return result;
   }
 
-  template <std::size_t n, bool grouped>
+  template <std::size_t n, lookup mode>
   outputs evaluate(
       unsigned frame, double first, double second, double gain, double side_gain, double spread
   ) noexcept {
-    const auto where = at(frame);
+    constexpr bool held = mode == lookup::prepared;
+    const auto where = held ? point{} : at(frame);
     std::array<double, n> phase{first};
     if constexpr (n == 2) {
       phase[1] = second;
@@ -411,11 +476,11 @@ private:
 
     // the second playhead usually fits entirely below the pitch limit.
     // in that case the prepared group already contains everything it needs.
-    if (grouped && selection_only) {
+    if (mode != lookup::full && selection_only) {
       if (!active_group->upper) {
         return {};
       }
-      auto selected = sample<true>(waves.storage().selected, phase, where);
+      auto selected = sample<held, true>(waves.storage().selected, phase, where);
       // two adjacent pitch bands can straddle an entire narrow group.
       for (auto& value : selected) {
         value *= active_group->upper;
@@ -423,17 +488,17 @@ private:
       return {0, combine(selected)};
     }
 
-    const auto wide = sample(*band, phase, where);
+    const auto wide = sample<held>(*band, phase, where);
     auto full = wide;
     std::array<double, n> narrow{};
     if (blend) {
-      narrow = sample(band[-1], phase, where);
+      narrow = sample<held>(band[-1], phase, where);
       for (unsigned i = 0; i < n; ++i) {
         full[i] += blend * (narrow[i] - wide[i]);
       }
     }
 
-    if constexpr (!grouped) {
+    if (mode == lookup::full || (held && !active_group)) {
       return {combine(full), 0};
     }
 
@@ -443,7 +508,7 @@ private:
     }
     const auto include = [&](double level_gain, const wavetable::band& level) {
       if (level_gain) {
-        const auto extra = sample<true>(level, phase, where);
+        const auto extra = sample<held, true>(level, phase, where);
         for (unsigned i = 0; i < n; ++i) {
           detail[i] += level_gain * extra[i];
         }

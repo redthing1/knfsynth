@@ -57,6 +57,16 @@ struct member_shift {
   unsigned slot{};
 };
 
+// only the scan positions differ. the outgoing and returning signals have
+// independent sums so a crossfade sees the same rounding as a single read.
+struct table_frame {
+  table_step step{};
+  table_output read{};
+  const table_group_scan* group{};
+  source_output* home{};
+  source_output* group_home{};
+};
+
 struct formant_state {
   double centre{}, sigma{}, peak{}, core{};
 };
@@ -67,7 +77,7 @@ struct oscillator_source {
   harmonic_state* harmonics;
   const classic_wave* classic;
   const source_input* input;
-  const table_group_scan* group{};
+  table_frame table{};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -155,9 +165,7 @@ public:
       const render_slice&,
       const source_input*,
       source_output&,
-      double travel = 0,
-      table_output read = table_output::all,
-      const table_group_scan* group = nullptr
+      table_frame = {}
   ) noexcept;
 };
 

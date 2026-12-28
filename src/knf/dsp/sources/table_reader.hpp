@@ -23,15 +23,6 @@ class table_reader {
   const drawing_data* older{};
   ramp fade{};
 
-  void move(
-      oscillator_bank&,
-      module_view,
-      source_output&,
-      table_step,
-      table_output,
-      const table_group_scan* = nullptr
-  ) const noexcept;
-
 public:
   table_reader(const render_slice& slice, const source_input* modulation) noexcept
       : time(slice), input(modulation) {}
@@ -42,8 +33,8 @@ public:
       oscillator_bank&,
       module_view,
       source_output&,
+      table_step = {},
       table_output = table_output::all,
-      double travel = 0,
       const table_group_scan* = nullptr
   ) const noexcept;
 

@@ -224,7 +224,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, group] = source;
+  const auto& [model, wave, classic, input, table] = source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
@@ -244,14 +244,17 @@ void oscillator_state::render(
     );
     position.pass.hz = float(step * slice.rate);
 
+    const auto* group = table.group;
+    table_scan::scratch extra, start, group_start;
+    std::optional<table_scan> moved, first, second;
+    table_scan::companions heads;
     if (group) {
       auto& cursor = group->positions[shift.slot];
       const member_shift offset{
-          shift.phase, shift.lane, group->step.travel, table_output::group
+          shift.phase, shift.lane, group->step.travel, table_output::group, shift.slot
       };
-      table_scan::scratch extra;
-      table_scan next(
-          {group->controls, drawing},
+      heads.group = &moved.emplace(
+          module_view{group->controls, drawing},
           slice,
           band_rate,
           offset,
@@ -260,27 +263,68 @@ void oscillator_state::render(
           clock_only ? nullptr : &extra
       );
       cursor.pass.hz = position.pass.hz;
-      for (unsigned i = 0; i < slice.frames; ++i) {
-        const auto sample = tick(i);
-        if (!clock_only) {
-          const auto [main, moved] = scan.together(&next, i, sample.main, sample.side, spread);
-          out.audio[i] = float(main.full * sample.ring);
-          out.detail[i] = float(main.selected * sample.ring);
-          group->out.audio[i] = float(moved * sample.ring);
-        }
+    }
+
+    // the loop returns to the exact start. only the position survives a
+    // closing fade, even if the other path is still moving independently.
+    const auto rewind = [&](std::optional<table_scan>& head,
+                            table_scan::scratch& buffer,
+                            const control_values& controls,
+                            table_output read,
+                            table_position& cursor,
+                            bool closing) {
+      table_position initial{};
+      double bend{};
+      auto& prepared = head.emplace(
+          module_view{controls, drawing},
+          slice,
+          band_rate,
+          member_shift{shift.phase, shift.lane, 0, read, shift.slot},
+          initial,
+          bend,
+          clock_only ? nullptr : &buffer
+      );
+      if (closing) {
+        initial.pass.hz = position.pass.hz;
+        cursor = initial;
       }
-      return;
+      return &prepared;
+    };
+    if (table.home) {
+      heads.home = rewind(first, start, m, shift.read, position, table.step.closing);
+    }
+    if (table.group_home) {
+      heads.group_home = rewind(
+          second,
+          group_start,
+          group->controls,
+          table_output::group,
+          group->positions[shift.slot],
+          group->step.closing
+      );
     }
 
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
-      if (!clock_only) {
-        const auto [full, selected] = scan.render(i, sample.main, sample.side, spread);
-        out.audio[i] =
-            float((shift.read == table_output::group ? selected : full) * sample.ring);
+      if (clock_only) {
+        continue;
+      }
+      const auto frame = scan.together(heads, i, sample.main, sample.side, spread);
+      const auto write = [&](source_output& target, const table_scan::outputs& values) {
+        target.audio[i] = float(values.full * sample.ring);
         if (shift.read == table_output::split) {
-          out.detail[i] = float(selected * sample.ring);
+          target.detail[i] = float(values.selected * sample.ring);
         }
+      };
+      write(out, frame.main);
+      if (group) {
+        group->out.audio[i] = float(frame.moved * sample.ring);
+      }
+      if (table.home) {
+        write(*table.home, frame.home);
+      }
+      if (table.group_home) {
+        table.group_home->audio[i] = float(frame.group_home * sample.ring);
       }
     }
     return;

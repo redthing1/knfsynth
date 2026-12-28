@@ -54,6 +54,64 @@ struct sum {
   }
 };
 
+// each channel pair rounds to float only after all members have played.
+struct stereo_sum {
+  sum mid, side;
+
+  void add(const sample_block& in, unsigned frames, ramp level, ramp pan) noexcept {
+    mid.add(in, frames, level);
+    if (pan.start || pan.step) {
+      side.add(in, frames, pan);
+    }
+  }
+
+  void finish(
+      sample_block& out, sample_block& width, unsigned frames, bool stereo
+  ) const noexcept {
+    mid.finish(out, frames);
+    if (stereo) {
+      side.finish(width, frames);
+    }
+  }
+};
+
+struct mix {
+  stereo_sum audio, detail, band;
+
+  void add(
+      const source_output* main,
+      const source_output* moved,
+      bool split,
+      unsigned frames,
+      ramp level,
+      ramp pan
+  ) noexcept {
+    if (main) {
+      audio.add(main->audio, frames, level, pan);
+      if (split) {
+        detail.add(main->detail, frames, level, pan);
+      }
+    }
+    if (moved) {
+      band.add(moved->audio, frames, level, pan);
+    }
+  }
+
+  void finish(
+      source_output* main, source_output* moved, bool split, unsigned frames, bool stereo
+  ) const noexcept {
+    if (main) {
+      audio.finish(main->audio, main->side, frames, stereo);
+      if (split) {
+        detail.finish(main->detail, main->detail_side, frames, stereo);
+      }
+    }
+    if (moved) {
+      band.finish(moved->audio, moved->side, frames, stereo);
+    }
+  }
+};
+
 } // namespace
 
 unison_layout::unison_layout(const control_values& m, double cursor) noexcept
@@ -146,10 +204,10 @@ void oscillator_bank::render(
     const render_slice& slice,
     const source_input* input,
     source_output& out,
-    double travel,
-    table_output read,
-    const table_group_scan* group
+    table_frame table
 ) noexcept {
+  const auto& [step, read, group, home, group_home] = table;
+  const double travel = step.travel;
   const auto& m = model.values;
   auto& centre = members.front();
   const double cursor = walk;
@@ -175,7 +233,7 @@ void oscillator_bank::render(
     const auto position = slice.ramp_to(shape, m.shape());
     cycle.emplace(position, bend, slice.frames, fresh);
   }
-  const oscillator_source source{model, wave, cycle ? &*cycle : nullptr, input, group};
+  const oscillator_source source{model, wave, cycle ? &*cycle : nullptr, input, table};
 
   if (m.unison() == 1 && active <= 1) {
     active = 1;
@@ -220,22 +278,20 @@ void oscillator_bank::render(
       clock_only ? member_mode::clock : member_mode::centre
   );
 
-  struct mix {
-    sum audio, detail, moved;
-  };
-
-  mix mid, side;
-  const auto add = [&](mix& target, const source_output& voice, ramp level) {
-    target.audio.add(voice.audio, slice.frames, level);
-    if (detail_output) {
-      target.detail.add(voice.detail, slice.frames, level);
-    }
-    if (group) {
-      target.moved.add(group->out.audio, slice.frames, level);
+  mix active_mix;
+  auto* moved = group ? &group->out : nullptr;
+  std::optional<mix> return_mix;
+  if (home || group_home) {
+    return_mix.emplace();
+  }
+  const auto add = [&](const source_output& voice, ramp level, ramp pan = {}) {
+    active_mix.add(&voice, moved, detail_output, slice.frames, level, pan);
+    if (return_mix) {
+      return_mix->add(home, group_home, detail_output, slice.frames, level, pan);
     }
   };
   if (!clock_only) {
-    add(mid, out, slice.ramp_to(centre.level, anchor));
+    add(out, slice.ramp_to(centre.level, anchor));
   }
 
   source_output voice;
@@ -256,28 +312,15 @@ void oscillator_bank::render(
         source, shifted, voice, {phase, pos.lane, travel, read, slot}, member_mode::pair
     );
 
-    add(mid, voice, level);
+    add(voice, level, balance);
     if (balance.start || balance.step) {
       out.stereo = true;
-      add(side, voice, balance);
     }
   }
 
-  mid.audio.finish(out.audio, slice.frames);
-  if (detail_output) {
-    mid.detail.finish(out.detail, slice.frames);
-  }
-  if (group) {
-    mid.moved.finish(group->out.audio, slice.frames);
-  }
-  if (out.stereo) {
-    side.audio.finish(out.side, slice.frames);
-    if (detail_output) {
-      side.detail.finish(out.detail_side, slice.frames);
-    }
-    if (group) {
-      side.moved.finish(group->out.side, slice.frames);
-    }
+  active_mix.finish(&out, moved, detail_output, slice.frames, out.stereo);
+  if (return_mix) {
+    return_mix->finish(home, group_home, detail_output, slice.frames, out.stereo);
   }
   active = slice.remaining ? end : layout.end();
 }

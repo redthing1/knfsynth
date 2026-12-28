@@ -173,6 +173,21 @@ void held_surface(const drawing_data& drawing) {
       double depth = step < .01 ? .1 : -.2;
       table_scan group({m, drawing}, slice, step, {.read = table_output::group}, moved, depth);
 
+      // both returning heads start with the target warp and a fixed odd/even
+      // balance, even while the outgoing heads follow different ramps.
+      auto start_m = m;
+      start_m[param::seek] = 62;
+      table_position first{}, next{};
+      double home_bend{}, group_bend{};
+      table_scan::scratch prepared;
+      table_scan home({start_m, drawing}, slice, step, shift, first, home_bend, &prepared);
+      table_position independent{};
+      double warp{};
+      table_scan live({start_m, drawing}, slice, step, shift, independent, warp);
+      table_scan other(
+          {m, drawing}, slice, step, {.read = table_output::group}, next, group_bend
+      );
+
       for (unsigned i = 0; i < quantum; ++i) {
         const double phase = signal::fraction(.073 * i);
         const double side = .31 - .119 * i;
@@ -181,10 +196,14 @@ void held_surface(const drawing_data& drawing) {
         CHECK(sample.full == full);
         CHECK(sample.selected == selected);
         if (read == table_output::split) {
-          const auto both = held.together(&group, i, phase, side, .7);
+          const auto both = held.together({&group, &home, &other}, i, phase, side, .7);
           CHECK(both.main.full == full);
           CHECK(both.main.selected == selected);
           CHECK(both.moved == group.render(i, phase, side, .7).selected);
+          const auto reference = live.render(i, phase, side, .7);
+          CHECK(both.home.full == reference.full);
+          CHECK(both.home.selected == reference.selected);
+          CHECK(both.group_home == other.render(i, phase, side, .7).selected);
         }
       }
     }
