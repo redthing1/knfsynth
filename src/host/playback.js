@@ -8,9 +8,17 @@ function playback(port, { update, error }) {
     rev = 0,
     epoch = 0
   let focus = '',
-    listen = { type: 'listen', id: '', band: '' },
-    pressure = 0,
-    bend = 0
+    listen = { type: 'listen', id: '', band: '' }
+  const expression = { pressure: 0, bend: 0, wheel: 0 }
+  const control =
+    (type) =>
+    (value, external = false) => {
+      expression[type] = value
+      if (!external) post({ type, value })
+    }
+  function restore(all = false) {
+    for (const [type, value] of Object.entries(expression)) if (all || value) post({ type, value })
+  }
   const pending = new Map()
   const scope = new Float32Array(1024)
   function post(m) {
@@ -40,8 +48,7 @@ function playback(port, { update, error }) {
       post(listen)
     }
     post({ type: 'focus', pad: focus })
-    post({ type: 'pressure', value: pressure })
-    post({ type: 'bend', value: bend })
+    restore(true)
   }
   function detach() {
     pending.clear()
@@ -116,8 +123,7 @@ function playback(port, { update, error }) {
     pending.clear()
     post({ type: 'program', patch: p, solo, restart, phases, revision: ++rev })
     if (replace) post(listen)
-    if (restart && pressure) post({ type: 'pressure', value: pressure })
-    if (restart && bend) post({ type: 'bend', value: bend })
+    if (restart) restore()
   }
   function queue(change) {
     pending.set(change.scope + '.' + change.id + '.' + change.key, change)
@@ -168,14 +174,9 @@ function playback(port, { update, error }) {
     release() {
       if (port.started) send({ type: 'release' })
     },
-    pressure(value) {
-      pressure = value
-      post({ type: 'pressure', value })
-    },
-    bend(value) {
-      bend = value
-      post({ type: 'bend', value })
-    },
+    pressure: control('pressure'),
+    bend: control('bend'),
+    wheel: control('wheel'),
     get info() {
       return latest
     },

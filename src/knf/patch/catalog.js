@@ -387,7 +387,7 @@ const defs = {
   },
   map: {
     on: toggle,
-    input: choice('Input', ['Key', 'Velocity', 'Pressure']),
+    input: choice('Input', ['Key', 'Velocity', 'Pressure', 'Wheel']),
     start: number('Start', 48, 0, 127, '', 0, { step: 1 }),
     end: number('End', 84, 0, 127, '', 0, { step: 1 }),
     curve: percent('Bend')
@@ -530,12 +530,12 @@ const envelopes = ['env', 'contour']
 const modulators = [...envelopes, 'lfo', 'map', 'combine', 'macro', 'repeat']
 const motionTargets = [...envelopes, 'combine']
 const bipolarSources = ['lfo', 'combine']
-const names = ['Velocity', 'Key', 'Random', 'Pressure']
+const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel']
 const fixed = names.map((name, i) => ({
   id: name.toLowerCase(),
   kind: 'input',
   name,
-  color: ['gold', 'lime', 'pink', 'blue'][i]
+  color: ['gold', 'lime', 'pink', 'blue', 'violet'][i]
 }))
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))

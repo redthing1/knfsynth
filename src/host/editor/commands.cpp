@@ -115,6 +115,8 @@ void commands::apply(
   } else if (auto* amount = std::get_if<expression>(&command)) {
     if (amount->type == expression::bend) {
       synth.pitch_bend(amount->value);
+    } else if (amount->type == expression::wheel) {
+      synth.mod_wheel(amount->value);
     } else {
       synth.aftertouch(amount->value);
     }

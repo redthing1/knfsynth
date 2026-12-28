@@ -190,10 +190,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         api.panic()
         break
       case 'pressure':
-        api.pressure(m.value)
-        break
+      case 'wheel':
       case 'bend':
-        api.bend(m.value)
+        api[m.type](m.value)
         break
     }
   }

@@ -365,12 +365,6 @@
   .transport-small {
     justify-content: center;
   }
-  .keyboard .note:nth-child(n + 26) {
-    display: none;
-  }
-  .keyboard {
-    --whites: 15 !important;
-  }
   .route-focus {
     overflow: auto;
   }
@@ -680,7 +674,7 @@
 }
 /* Add keys and editors as space opens up. Never optically scale a dial. */
 .keyboard {
-  --whites: 22;
+  --whites: min(22, var(--available));
 }
 .keyboard .note:nth-child(n + 38) {
   display: none;
@@ -688,7 +682,23 @@
 .board {
   grid-template-columns: repeat(var(--desk-columns, 2), minmax(0, 1fr));
 }
-@media (min-width: 1510px) {
+@container playing (width < 615px) {
+  .keyboard {
+    --whites: min(15, var(--available));
+  }
+  .keyboard .note:nth-child(n + 26) {
+    display: none;
+  }
+}
+@container playing (width < 454px) {
+  .keyboard {
+    --whites: min(10, var(--available));
+  }
+  .keyboard .note:nth-child(n + 18) {
+    display: none;
+  }
+}
+@container playing (width > 1010px) {
   .keyboard {
     --whites: min(29, var(--available));
   }
@@ -696,7 +706,7 @@
     display: inline-flex;
   }
 }
-@media (min-width: 1850px) {
+@container playing (width > 1340px) {
   .keyboard {
     --whites: min(36, var(--available));
   }
@@ -704,7 +714,7 @@
     display: inline-flex;
   }
 }
-@media (min-width: 2240px) {
+@container playing (width > 1730px) {
   .keyboard {
     --whites: var(--available);
   }

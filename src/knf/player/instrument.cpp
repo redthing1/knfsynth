@@ -112,13 +112,19 @@ void instrument::note_off(node_id id, bool cut) noexcept {
 
 void instrument::pitch_bend(double semitones) noexcept {
   if (std::isfinite(semitones)) {
-    bend = std::clamp(semitones, -96., 96.);
+    live.bend = std::clamp(semitones, -96., 96.);
   }
 }
 
 void instrument::aftertouch(double value) noexcept {
   if (std::isfinite(value)) {
-    pressure = signal::unit(value);
+    live.pressure = signal::unit(value);
+  }
+}
+
+void instrument::mod_wheel(double value) noexcept {
+  if (std::isfinite(value)) {
+    live.wheel = signal::unit(value);
   }
 }
 
@@ -183,7 +189,7 @@ void instrument::reset() noexcept {
   // unlike a live panic, its reset restarts every free clock and random sequence.
   panic();
   now = control_start = control_end = 0;
-  pressure = bend = 0;
+  live = {};
   project = {};
   notes.reset_random();
   if (loaded) {
@@ -261,7 +267,7 @@ double instrument::pitch(const voice& note, double time) const noexcept {
   const auto* pad = note.drum;
   const double key =
       pad ? pad->settings.base.note() + note.playing.shift : note.pitch(time, rate);
-  return key + output.tune() + bend;
+  return key + output.tune() + live.bend;
 }
 
 void instrument::begin_interval() noexcept {
@@ -370,7 +376,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
 
     mix.begin(frames, loaded->sound.group_inputs());
     if (notes.size() || have_tail) {
-      controllers.sample(*loaded, time, pressure);
+      controllers.sample(*loaded, time, live);
     }
     // render newest first. only measure the sounding voice that the
     // editor follows for each part, including the two sides of a key split.

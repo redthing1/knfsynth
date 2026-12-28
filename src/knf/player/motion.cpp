@@ -37,8 +37,10 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 
 } // namespace
 
-void motion::sample(const program& patch, const render_time& time, double aftertouch) noexcept {
-  pressure = aftertouch;
+void motion::sample(
+    const program& patch, const render_time& time, channel_controls input
+) noexcept {
+  live = input;
   count = 0;
   auto rules = patch.rules();
   for (const auto& mod : patch.settings().modulators) {
@@ -51,9 +53,10 @@ void motion::sample(const program& patch, const render_time& time, double aftert
     } else if (mod.kind() == module_kind::macro) {
       src.value = m.value() * .01;
     } else if (m.on() && mod.kind() == module_kind::map) {
-      src.per_note = m.input() != 2;
+      src.per_note = m.input() < 2;
       if (!src.per_note) {
-        src.value = signal::map_value(m, 127 * pressure);
+        const double level = m.input() == 2 ? live.pressure : live.wheel;
+        src.value = signal::map_value(m, 127 * level);
       }
     } else if (is_motion_target(mod.kind())) {
       src.per_note = m.on();
@@ -78,7 +81,7 @@ void motion::apply(
   clock.gate = 1000. * (v.playing.gate - v.start) / time.rate;
   clock.beats.advance(time, clock.age, clock.gate);
   controls.input(ids::key) = signal::unit((pitch - 24) / 72);
-  controls.input(ids::pressure) = pressure;
+  live.apply(controls);
 
   const auto& plan = patch.modulation();
   for (const unsigned i : plan.order) {
@@ -110,7 +113,7 @@ void motion::apply(
 
 void motion::apply(modulation_frame& tail, const modulation_plan& plan) const noexcept {
   // keep the final strike values, while performance and clocks remain live.
-  tail.input(ids::pressure) = pressure;
+  live.apply(tail);
   for (const unsigned i : plan.order) {
     if (!sampled[i].per_note) {
       tail.custom(i) = sampled[i].value;

@@ -664,7 +664,7 @@ void expression_ownership() {
   gestures host;
   auto& output = project.begin_block();
   auto midi = [&](int status, int a, int b) { output.play(output.keys.midi(status, a, b)); };
-  auto check = [&](double pitch, double pressure) {
+  auto check = [&](double pitch, double pressure, double wheel) {
     std::array<float, 64> left, right;
     in_audio_callback = true;
     window->consume(output, host);
@@ -674,13 +674,15 @@ void expression_ownership() {
     CHECK(status.current && status.count == 1 && status.pitch == pitch);
     const auto index = knf::ids::pressure - knf::ids::inputs[0];
     CHECK(status.current->controls.values[index] == pressure);
+    CHECK(status.current->controls.values[knf::ids::wheel - knf::ids::inputs[0]] == wheel);
   };
   midi(0x90, 57, 100);
   midi(0xb0, 64, 127);
   midi(0x80, 57, 0);
   midi(0xe0, 0, 96);
   midi(0xd0, 85, 0);
-  check(58, 85 / 127.);
+  midi(0xb0, 1, 42);
+  check(58, 85 / 127., 42 / 127.);
   const auto variation = [&] {
     const auto slot = knf::ids::random - knf::ids::inputs[0];
     return output.player().inspect().current->controls.values[slot];
@@ -689,9 +691,10 @@ void expression_ownership() {
 
   CHECK(window->receive(R"({"type":"pressure","value":0.25})") == result::sent);
   CHECK(window->receive(R"({"type":"bend","value":-3})") == result::sent);
-  check(54, .25);
+  CHECK(window->receive(R"({"type":"wheel","value":0.75})") == result::sent);
+  check(54, .25, .75);
   window->close();
-  check(58, 85 / 127.);
+  check(58, 85 / 127., 42 / 127.);
   midi(0xb0, 64, 0);
   CHECK(output.player().inspect().current->playing.gate != knf::player::indefinite);
   midi(0x90, 57, 100);

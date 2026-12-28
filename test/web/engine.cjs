@@ -948,6 +948,23 @@ test('A ringing return keeps moving with a global LFO and stops with a keyed LFO
   assert.equal(variation(1), 0)
 })
 
+test('Wheel and pressure stay independent between notes', () => {
+  const p = build('Felt')
+  const part = addPart(p)
+  route(p, 'wheel', part.amp, 'pan', 56)
+  const sound = host(p)
+  sound.post({ type: 'pressure', value: 0.1 })
+  sound.post({ type: 'wheel', value: 0.875 })
+  assert.deepEqual(sound.info().x, { wheel: 0.875, pressure: 0.1 })
+  sound.on(49, 'a', 88)
+  sound.run(2)
+  assert.equal(sound.info().controls[part.amp.id][fields.amp.indexOf('pan')], 49)
+  sound.post({ type: 'wheel', value: 0.125 })
+  sound.run(2)
+  assert.equal(sound.info().controls[part.amp.id][fields.amp.indexOf('pan')], 7)
+  assert.equal(sound.info().x.pressure, 0.1)
+})
+
 test('The map graph and the played notes agree on bends, crossed ends and thresholds', () => {
   const p = build('Grip')
   const part = addPart(p)
@@ -959,7 +976,8 @@ test('The map graph and the played notes agree on bends, crossed ends and thresh
     [0, 63, 70, 0],
     [1, 70, 63, -38],
     [1, 68, 68, 0],
-    [2, 60, 70, 48]
+    [2, 60, 70, 48],
+    [3, 64, 100, -20]
   ]) {
     const settings = { input, start, end, curve }
     for (const [k, v] of Object.entries(settings)) sound.change(source, k, v)
@@ -969,6 +987,7 @@ test('The map graph and the played notes agree on bends, crossed ends and thresh
       if (x === 66 && input === 0) assert.equal(expected, 3 / 7)
 
       sound.post({ type: 'pressure', value: input === 2 ? x / 127 : 0 })
+      sound.post({ type: 'wheel', value: input === 3 ? x / 127 : 0 })
       sound.on(input === 0 ? x : 52, 'note', input === 1 ? x : 100)
       sound.run(2)
       const info = sound.info()

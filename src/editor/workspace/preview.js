@@ -15,5 +15,6 @@ export function dismissPreview(editor, controls) {
   controls.setLoop(false)
   controls.setSolo('')
   controls.pressure.set(0, true)
+  controls.wheel.set(0, true)
   editor.audio.bend(0)
 }

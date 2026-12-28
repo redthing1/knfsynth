@@ -159,6 +159,10 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
         record(4, hold.target, hold.value);
       }
     }
+  } else {
+    const auto live = player.expression();
+    record(3, ids::pressure, live.pressure);
+    record(3, ids::wheel, live.wheel);
   }
 
   data[0] = end;

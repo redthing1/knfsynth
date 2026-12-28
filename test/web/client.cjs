@@ -255,9 +255,10 @@ test('browsing sounds keeps live controls under the fingers', () => {
   const { audio, packets } = studio()
   audio.pressure(0.44)
   audio.bend(-1.2)
+  audio.wheel(0.57)
   audio.program(library.get('glaze').open().patch, '', { restart: true })
-  assert.equal(packets[2].type, 'program')
-  assert.deepEqual(packets.slice(3), packets.slice(0, 2))
+  assert.equal(packets[3].type, 'program')
+  assert.deepEqual(packets.slice(4), packets.slice(0, 3))
 })
 
 test('a temporary sound never publishes its new knobs or recordings to the host project', async () => {
@@ -307,10 +308,12 @@ test('showing a hidden window clears the audition without sending commands or lo
     endAudition: () => audio.audition(null),
     setLoop: audio.loop,
     setSolo: audio.solo,
+    wheel: { set: audio.wheel },
     pressure: { set: audio.pressure }
   })
 
   host.poll()
+  audio.wheel(0.4)
   audio.pressure(0.6)
   audio.bend(-1)
   audio.audition(library.get('glaze').open().patch)

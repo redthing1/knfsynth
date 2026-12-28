@@ -41,7 +41,7 @@ struct solo {
 };
 
 struct expression {
-  enum kind { bend, pressure } type;
+  enum kind { bend, pressure, wheel } type;
 
   double value;
 };

@@ -194,6 +194,10 @@ void pressure(double value) KNF_EXPORT(pressure) {
   audio->synth.aftertouch(value);
 }
 
+void wheel(double value) KNF_EXPORT(wheel) {
+  audio->synth.mod_wheel(value);
+}
+
 void bend(double value) KNF_EXPORT(bend) {
   audio->synth.pitch_bend(value);
 }

@@ -4,7 +4,7 @@ const recordingBudget = 65536
 // still reach the playing sound while dependent edits wait for the new one.
 function delivery(player, report, recycle) {
   const pending = []
-  let bend, pressure
+  const expression = { bend: null, pressure: null, wheel: null }
   let next = 0,
     offset = 0
 
@@ -64,10 +64,9 @@ function delivery(player, report, recycle) {
         }
         break
       case 'bend':
-        bend = m
-        break
       case 'pressure':
-        pressure = m
+      case 'wheel':
+        expression[m.type] = m
         break
       case 'focus':
         break
@@ -98,8 +97,7 @@ function delivery(player, report, recycle) {
 
         // expression reaches the old sound immediately. a cold start or
         // restart clears it, so restore the latest values before the next key.
-        if (bend) apply(bend)
-        if (pressure) apply(pressure)
+        for (const type in expression) if (expression[type]) apply(expression[type])
       } else if (command?.type === 'recording') {
         if (installed) return
         const { item } = command
@@ -121,7 +119,7 @@ function delivery(player, report, recycle) {
     if (next === pending.length) {
       pending.length = 0
       next = 0
-      bend = pressure = null
+      for (const type in expression) expression[type] = null
     }
   }
 

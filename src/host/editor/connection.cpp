@@ -261,11 +261,12 @@ result connection::receive(std::string_view packet) {
     message = solo{number(data, "id")};
   } else if (type == "listen") {
     message = listen{number(data, "id"), number(data, "outlet")};
-  } else if (type == "pressure" || type == "bend") {
-    message = expression{
-        type == "pressure" ? expression::pressure : expression::bend,
-        yyjson_get_num(get(data, "value"))
-    };
+  } else if (type == "bend") {
+    message = expression{expression::bend, yyjson_get_num(get(data, "value"))};
+  } else if (type == "pressure") {
+    message = expression{expression::pressure, yyjson_get_num(get(data, "value"))};
+  } else if (type == "wheel") {
+    message = expression{expression::wheel, yyjson_get_num(get(data, "value"))};
   } else if (type == "panic") {
     message = signal::panic;
   } else if (type == "release") {

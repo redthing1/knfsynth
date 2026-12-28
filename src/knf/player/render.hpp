@@ -14,10 +14,10 @@ class motion {
 
   std::array<reading, limits::modulators> sampled;
   unsigned count{};
-  double pressure{};
+  channel_controls live;
 
 public:
-  void sample(const program&, const render_time&, double pressure) noexcept;
+  void sample(const program&, const render_time&, channel_controls) noexcept;
   void apply(voice&, const program&, const render_time&, double pitch) const noexcept;
   void apply(modulation_frame& tail, const modulation_plan&) const noexcept;
 

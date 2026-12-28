@@ -4,7 +4,7 @@
 
 namespace {
 knf::player::keyboard keys;
-std::array<double, 1 + 5 * (knf::limits::held_keys + 2)> output;
+std::array<double, 1 + 5 * knf::player::keyboard::max_events> output;
 } // namespace
 
 // one decoder instance per browser input. a port disconnect lifts even

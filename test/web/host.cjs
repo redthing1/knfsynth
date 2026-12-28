@@ -24,6 +24,7 @@ test('MIDI disconnect releases just that input, even with the same key on anothe
     {
       press: (...args) => log.push(['on', ...args]),
       release: (id) => log.push(['off', id]),
+      wheel: (value) => log.push(['wheel', value]),
       pressure: (value) => log.push(['pressure', value]),
       bend: (value) => log.push(['bend', value])
     },
@@ -51,17 +52,20 @@ test('MIDI disconnect releases just that input, even with the same key on anothe
     ['off', 'midia/1']
   ])
 
+  second.onmidimessage({ data: [0xb2, 1, 107] })
   second.onmidimessage({ data: [0xd2, 72] })
   second.onmidimessage({ data: [0xe2, 0, 96] })
   assert.equal(await input.toggle(), 0)
   assert.equal(second.onmidimessage, null)
   assert.equal(access.onstatechange, null)
   assert.deepEqual(log.slice(5), [
+    ['wheel', 107],
     ['pressure', 72],
     ['bend', 1],
     ['off', 'midib/1'],
     ['bend', 0],
-    ['pressure', 0]
+    ['pressure', 0],
+    ['wheel', 0]
   ])
 })
 
@@ -78,7 +82,8 @@ test('unplugging releases only the expression controls last moved by that input'
   const input = midiInput(
     {
       bend: (v) => (values.bend = v),
-      pressure: (v) => (values.pressure = v)
+      pressure: (v) => (values.pressure = v),
+      wheel: (v) => (values.wheel = v)
     },
     async () => access
   )
@@ -86,14 +91,15 @@ test('unplugging releases only the expression controls last moved by that input'
   a.onmidimessage({ data: [0xe0, 0, 96] })
   a.onmidimessage({ data: [0xd0, 80] })
   b.onmidimessage({ data: [0xd0, 42] })
-  assert.deepEqual(values, { bend: 1, pressure: 42 })
+  b.onmidimessage({ data: [0xb0, 1, 58] })
+  assert.deepEqual(values, { bend: 1, pressure: 42, wheel: 58 })
 
   access.inputs.delete('a')
   access.onstatechange()
-  assert.deepEqual(values, { bend: 0, pressure: 42 })
+  assert.deepEqual(values, { bend: 0, pressure: 42, wheel: 58 })
   access.inputs.delete('b')
   access.onstatechange()
-  assert.deepEqual(values, { bend: 0, pressure: 0 })
+  assert.deepEqual(values, { bend: 0, pressure: 0, wheel: 0 })
 })
 
 function processor(postMessage, initial = []) {
@@ -312,6 +318,7 @@ test('A sustained retrigger and the live key release independently, including on
     press: (...values) => log.push(['on', ...values]),
     release: (id, cut) => log.push([cut ? 'cut' : 'off', id]),
     bend: (value) => log.push(['bend', value]),
+    wheel: (value) => log.push(['wheel', value]),
     pressure: (value) => log.push(['pressure', value])
   })
   send(0x90, 60, 94)

@@ -43,6 +43,15 @@ struct modulation_frame {
   }
 };
 
+struct channel_controls {
+  double pressure{}, wheel{}, bend{};
+
+  void apply(modulation_frame& frame) const noexcept {
+    frame.input(ids::pressure) = pressure;
+    frame.input(ids::wheel) = wheel;
+  }
+};
+
 // newest first. a release can still be sounding after a different key takes over.
 struct shared_controls {
   const modulation_frame* last{};

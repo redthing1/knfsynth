@@ -133,7 +133,7 @@ function mapping(m) {
     end(b, 0.1)
   })
   active(g, m, (i) => {
-    const x = i && [i.pitch, i.velocity, i.x.pressure * 127][m.input]
+    const x = i && [i.pitch, i.velocity, i.x.pressure * 127, i.x.wheel * 127][m.input]
     cursor(x == null ? -1 : where(x), 0)
   })
   drag(

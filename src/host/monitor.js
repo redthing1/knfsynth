@@ -139,7 +139,7 @@ function monitor(nodeIds, announce) {
       playing: !!playing,
       revision
     }
-    if (key < 0) return { ...result, age: -1, gate: null, pitch: null }
+    if (key < 0) return { ...result, x, age: -1, gate: null, pitch: null }
     const scope = pad ? name(pad) + (alt ? 'B' : 'A') : ''
     return {
       ...result,

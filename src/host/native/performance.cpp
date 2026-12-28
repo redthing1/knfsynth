@@ -5,7 +5,7 @@ void performance::use(sound& next) noexcept {
   const bool restart = next.stamp.preset != generation;
   if (restart) {
     keys.reset();
-    midi_bend = midi_pressure = 0;
+    physical = {};
   }
   generation = next.stamp.preset;
   active = &next;
@@ -49,13 +49,14 @@ void performance::end_audition() noexcept {
 }
 
 void performance::restore_expression() noexcept {
-  synth->pitch_bend(midi_bend);
-  synth->aftertouch(midi_pressure);
+  synth->pitch_bend(physical.bend);
+  synth->aftertouch(physical.pressure);
+  synth->mod_wheel(physical.wheel);
 }
 
 void performance::reset() noexcept {
   keys.reset();
-  midi_bend = midi_pressure = 0;
+  physical = {};
   synth->reset();
 }
 
@@ -110,12 +111,16 @@ void performance::play(std::span<const player::key_action> actions) noexcept {
       synth->note_off(e.handle, true);
       break;
     case action::pressure:
-      midi_pressure = e.value / 127.;
-      synth->aftertouch(midi_pressure);
+      physical.pressure = e.value / 127.;
+      synth->aftertouch(physical.pressure);
+      break;
+    case action::wheel:
+      physical.wheel = e.value / 127.;
+      synth->mod_wheel(physical.wheel);
       break;
     case action::bend:
-      midi_bend = e.value;
-      synth->pitch_bend(midi_bend);
+      physical.bend = e.value;
+      synth->pitch_bend(physical.bend);
       break;
     }
   }

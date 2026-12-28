@@ -4,7 +4,7 @@ function midiInput(receiver, request = () => navigator.requestMIDIAccess()) {
   let access,
     enabled = false
   const ports = new Map()
-  const owners = { bend: null, pressure: null }
+  const owners = { bend: null, pressure: null, wheel: null }
 
   function connect(input) {
     // expression is shared, but each control can come from a different keyboard.

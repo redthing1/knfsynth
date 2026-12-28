@@ -221,6 +221,9 @@ function stop() {
 export const input = {
   press: (id, key, v, channel) => down(id, key, v, { channel }),
   release: up,
+  wheel(value) {
+    wheel.value = value
+  },
   pressure(value) {
     pressure.value = value
   },
@@ -239,6 +242,14 @@ async function midiConnect() {
   }
 }
 
+function controlStrip(param) {
+  return row(
+    'expression',
+    span('pr-label', param.name),
+    controlFader(param, { horizontal: true, length: 58 })
+  )
+}
+
 function renderPlay() {
   const s = editor.session,
     v = editor.view
@@ -252,19 +263,18 @@ function renderPlay() {
     number(s.p.seq, 'bpm')
   )
   const transport = panel('transport', toggle, extra)
-  const oct = s.kit
-    ? null
-    : div(
-        'octave',
-        row(
-          'oct-buttons',
-          icon('Octave down · Z', 'minus', () => shiftOct(-1)),
-          span('', midi(v.first)),
-          icon('Octave up · X', 'plus', () => shiftOct(1))
-        ),
-        controlFader(pressure, { horizontal: true, length: 58, caption: '' }),
-        span('pr-label', 'Pressure')
-      )
+  const oct = div(
+    'octave',
+    !s.kit &&
+      row(
+        'oct-buttons',
+        icon('Octave down · Z', 'minus', () => shiftOct(-1)),
+        span('', midi(v.first)),
+        icon('Octave up · X', 'plus', () => shiftOct(1))
+      ),
+    controlStrip(wheel),
+    controlStrip(pressure)
+  )
   const pianoPanel = panel('play-input', oct, s.kit ? triggerStrip() : piano())
   const meter = mark(
     div('out-meter', id(span('meter-in'), 'meter')),
@@ -302,7 +312,9 @@ export function raiseFinger(pointer) {
   up(id)
 }
 
-export const pressure = new Parameter({ name: 'Pressure', min: 0, max: 127, initial: 0, step: 1 })
+const controller = (name) => new Parameter({ name, min: 0, max: 127, initial: 0, step: 1 })
+export const pressure = controller('Pressure'),
+  wheel = controller('Wheel')
 
 export {
   renderPlay,

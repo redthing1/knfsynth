@@ -13,6 +13,7 @@ import {
   renderPlay,
   firing,
   pressure,
+  wheel,
   stop,
   setLoop,
   shiftOct,
@@ -177,6 +178,10 @@ function paintMeters(m, time) {
     previousStep = m.step
   }
   if (m.preview) return
+  if (editor.audio.mode === 'Native' && m.x) {
+    if (!wheel.editing) wheel.set(m.x.wheel * 127, true)
+    if (!pressure.editing) pressure.set(m.x.pressure * 127, true)
+  }
   const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
   if (idle && editor.sleeping && m.hostBpm === hostBpm) return
   hostBpm = m.hostBpm
@@ -237,7 +242,8 @@ function listen() {
     },
     { passive: false }
   )
-  pressure.onValue((m) => editor.audio.pressure(m.value / 127))
+  wheel.onValue((m, external) => editor.audio.wheel(m.value / 127, external))
+  pressure.onValue((m, external) => editor.audio.pressure(m.value / 127, external))
   window.addEventListener('keydown', (e) => {
     if ($('dialog[open]') || e.defaultPrevented || e.target.closest('input,textarea')) return
     const k = e.key.toLowerCase()
@@ -314,7 +320,7 @@ function listen() {
 }
 
 function dismissPreview() {
-  resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure })
+  resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure, wheel })
 }
 function leaveSound() {
   routeDetail.close()

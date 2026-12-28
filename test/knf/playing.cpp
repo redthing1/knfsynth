@@ -133,9 +133,12 @@ void keyboard_lifetime() {
     CHECK(input.midi(0x92, 43, 88).size() == 1);
     CHECK(input.midi(0x82, 43, 0).empty());
   }
+  const auto wheel = input.midi(0xb2, 1, 95);
+  CHECK(wheel.size() == 1 && wheel.front().type == key_action::kind::wheel);
+  CHECK(wheel.front().value == 95);
   const auto actions = input.midi(0xb2, 121, 0);
-  CHECK(actions.size() == limits::held_keys + 2);
-  CHECK(actions.back().type == key_action::kind::pressure);
+  CHECK(actions.size() == keyboard::max_events);
+  CHECK(actions.back().type == key_action::kind::wheel && actions.back().value == 0);
   CHECK(input.disconnect().empty());
   CHECK(input.midi(0x90, 128, 80).empty());
   CHECK(input.press({-1, 60}, 127).empty());

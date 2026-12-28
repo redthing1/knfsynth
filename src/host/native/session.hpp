@@ -88,7 +88,7 @@ class performance {
   std::unique_ptr<player::instrument> synth;
   sound* active{};
   uint64_t generation{};
-  double midi_bend{}, midi_pressure{};
+  player::channel_controls physical;
   audition_scope listening{};
 
   void apply_parameters() noexcept;

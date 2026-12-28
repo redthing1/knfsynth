@@ -45,7 +45,7 @@ class instrument {
   frame now{};
   frame control_start{}, control_end{};
 
-  double pressure{}, bend{};
+  channel_controls live;
 
   std::unique_ptr<program> loaded;
   timeline clock;
@@ -94,6 +94,10 @@ public:
     return loaded.get();
   }
 
+  channel_controls expression() const noexcept {
+    return live;
+  }
+
   // prepare off the audio thread. keep the returned program until it is safe to destroy.
   std::unique_ptr<program> install(
       std::unique_ptr<program> next,
@@ -111,6 +115,7 @@ public:
   void note_off(node_id id = 0, bool cut = false) noexcept;
   void pitch_bend(double semitones) noexcept;
   void aftertouch(double value) noexcept;
+  void mod_wheel(double value) noexcept;
   void sync(transport) noexcept;
   void loop(bool play) noexcept;
   void panic() noexcept;

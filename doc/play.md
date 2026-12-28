@@ -2,6 +2,8 @@
 
 Play with the letter keys. **Space** starts the pattern. **Esc** backs out of an edit or stops playback. **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
 
+Drag **Wheel** or **Pressure** from the modulation strip onto a control. The sliders beside the keys play those assignments. A MIDI controller can move them with CC1 and channel pressure. Use **Map** for a custom response.
+
 Click the patch name to browse. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Press **F** on a factory sound to mark a favorite.
 
 Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.

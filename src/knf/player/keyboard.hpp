@@ -16,7 +16,7 @@ struct key_address {
 };
 
 struct key_action {
-  enum class kind { press, release, cut, pressure, bend };
+  enum class kind { press, release, cut, pressure, bend, wheel };
   kind type;
   node_id handle;
   int pitch;
@@ -25,6 +25,11 @@ struct key_action {
 };
 
 class keyboard {
+public:
+  // reset controllers can release every sustained key in the same event.
+  static constexpr unsigned max_events = limits::held_keys + 3;
+
+private:
   struct held_key {
     key_address address;
     node_id handle;
@@ -36,7 +41,7 @@ class keyboard {
   std::bitset<16> pedal;
   node_id serial{};
 
-  std::array<key_action, limits::held_keys + 2> events{};
+  std::array<key_action, max_events> events{};
   unsigned size{};
 
   void end(unsigned index, bool cut) noexcept;

@@ -62,7 +62,9 @@ void keyboard::start(key_address address, int velocity) noexcept {
 
 void keyboard::controller(int channel, int number, int value) noexcept {
   const auto index = unsigned(channel);
-  if (number == 64 || number == 121) {
+  if (number == 1) {
+    events[size++] = {action::wheel, 0, 0, double(value)};
+  } else if (number == 64 || number == 121) {
     pedal[index] = number == 64 && value >= 64;
     if (!pedal[index]) {
       lift({channel}, false, true);
@@ -70,6 +72,7 @@ void keyboard::controller(int channel, int number, int value) noexcept {
     if (number == 121) {
       events[size++] = {action::bend, 0, 0, 0};
       events[size++] = {action::pressure, 0, 0, 0};
+      events[size++] = {action::wheel, 0, 0, 0};
     }
   } else if (number == 120 || number == 123) {
     lift({channel}, number == 120);

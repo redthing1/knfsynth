@@ -99,33 +99,36 @@ test('a delayed preset change lets the previous keys release while the take load
   assert.deepEqual(errors, [])
 })
 
-test('a queued restart plays the latest pressure and bend on both sides of a transfer', async () => {
+test('a queued restart plays the latest expression on both sides of a transfer', async () => {
   const { run, send, inbox, render, errors } = player()
   const audio = playback({ started: true }, { update() {}, error: assert.fail })
   const patch = library.get('init').open().patch
-  const check = (revision, pitch, pressure) => {
+  const check = (revision, pitch, pressure, wheel) => {
     render()
     const state = run.info()
     assert.equal(state.revision, revision)
     assert.equal(state.pitch, pitch)
     assert.equal(state.x.pressure, pressure)
+    assert.equal(state.x.wheel, wheel)
   }
 
   audio.program(patch)
   audio.bend(2)
   audio.pressure(0.73)
+  audio.wheel(0.09)
   audio.attach(send)
   await audio.hit({ id: 'first', key: 60, v: 100 })
-  check(1, 62, 0.73)
+  check(1, 62, 0.73, 0.09)
 
   inbox.receive({ type: 'materials', items: [recording('large', 160000)] })
   audio.program(patch, '', { restart: true })
   await audio.hit({ id: 'next', key: 65, v: 100 })
-  check(1, 62, 0.73)
+  check(1, 62, 0.73, 0.09)
   audio.bend(-1)
   audio.pressure(0.25)
-  check(1, 59, 0.25)
-  check(2, 64, 0.25)
+  audio.wheel(0.92)
+  check(1, 59, 0.25, 0.92)
+  check(2, 64, 0.25, 0.92)
   assert.deepEqual(errors, [])
 })
 
