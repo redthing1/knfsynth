@@ -8,7 +8,7 @@ Click the patch name to browse. **Open** takes the whole instrument, **Try patte
 
 Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
 
-Click the mark under a control to edit its modulation or choose **+ New**. Click a source to see everything it moves. **Esc** brings you back. Drag a source to another control to connect it.
+Hover a source to see its reach. The moving tick shows the current value. Click the source to see all its assignments. **Esc** brings you back. Drag a source to another control, or click the mark under a control and choose **+ New**.
 
 To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
 
@@ -20,6 +20,7 @@ To split a signal, right-click an effect and choose **Put in parallel**. Use **+
 | [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
+| [Latch](web/index.html#latch/desk) | Play Snare. **Strainer** balances Skin and Wires. **Snap** opens Crack for the first 26 ms. Select **Ghost** and tap ▶ to hear the hit without it. |
 | [Squeeze](web/index.html#squeeze/desk) | Play **A** and **S**. In **Heel**, turn the dark **Palm** dial to change that stroke’s bend. Click **Palm** above Travel to edit the shared curve. |
 | [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. |
 | [Ghosts](web/index.html#ghosts/time) | Set Drag answer’s **Duration** to 200% to stretch the second strike. Move **Start** to change the gap. Hold **J** for a roll. |

@@ -98,6 +98,12 @@
       "zoom": 250,
       "velocity": 110
     },
+    "latch": {
+      "category": "Break kit",
+      "dock": "Strip",
+      "zoom": 250,
+      "velocity": 110
+    },
     "squeeze": {
       "category": "Hand drums",
       "pad": "n5",
