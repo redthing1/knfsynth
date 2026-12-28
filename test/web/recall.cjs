@@ -433,3 +433,28 @@ test('A comparison reopens unison and a linked envelope editor at the control be
   a.equal(next.together.previous.focus, src.id)
   a.deepEqual(next.follow, v.follow)
 })
+
+test('Wavetable keeps its open editor, selected frame and alternate stroke drawing in a comparison', () => {
+  const s = new Session(library.get('hold').open().patch)
+  const v = state(s)
+  s.compare(1)
+  const pad = s.p.pads[1]
+  s.select(pad.id, 'B')
+  const m = s.group[0].sources[0]
+  s.swapModule(m, 'table')
+  const table = s.byId.get(m.id)
+  v.drawingId = v.focus = table.id
+  v.frames[s.frameKey(table, 'cycle')] = 2
+  s.reshape(table, (frames) => (frames[2].samples[8] = -0.939))
+
+  const { s: reopened, v: view } = read(comparison(s, capture(s, v, 'Desk')))
+  const restored = reopened.byId.get(table.id)
+  a.equal(reopened.local, pad.id + 'B')
+  a.equal(view.drawingId, restored.id)
+  a.equal(view.frames[reopened.frameKey(restored, 'cycle')], 2)
+  a.equal(reopened.val(restored, 'cycles')[2].samples[8], -0.939)
+  a.notEqual(restored.cycles[2].samples[8], -0.939)
+  reopened.select(pad.id, 'A')
+  a.equal(view.frames[reopened.frameKey(restored, 'cycle')], undefined)
+  a.deepEqual(reopened.val(restored, 'cycles'), restored.cycles)
+})

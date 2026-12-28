@@ -496,7 +496,7 @@ const shapes = {
   contour: { key: 'line', name: 'Contour' },
   repeat: { key: 'grid', name: 'Steps' },
   wave: { key: 'frames', name: 'Harmonic frames' },
-  table: { key: 'cycles', name: 'Wavetable' },
+  table: { key: 'cycles', name: 'Wavetable', editor: 'Edit frames' },
   bank: { key: 'partials', name: 'Partial bank', editor: 'Edit partials' },
   take: { key: 'asset', name: 'Recording' },
   field: { key: 'points', name: 'Noise field' },

@@ -25,7 +25,7 @@ export function workspaceState() {
 }
 
 export const editor = workspaceState()
-export const clipboard = { part: null, pad: null, motion: null, response: null }
+export const clipboard = { part: null, pad: null, motion: null, response: null, cycle: null }
 
 const color = (m) => (m.color ? 'var(--knf-' + m.color + ')' : 'var(--knf-muted)')
 const tint = (n, m) => {

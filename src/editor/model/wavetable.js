@@ -1,5 +1,5 @@
 import { limits } from '../../knf/patch/catalog.js'
-import { framesAt } from '../../knf/patch/frames.js'
+import { framesAt, nearestFrame } from '../../knf/patch/frames.js'
 import { clamp } from './patch.js'
 
 const length = limits.cycleSamples
@@ -18,11 +18,6 @@ const spaced = (waves) =>
   waves.map((samples, i) => ({ at: i / Math.max(1, waves.length - 1), samples }))
 const initialCycles = () => spaced(Object.keys(shapes).map(cycle))
 
-function nearest(frames, at) {
-  const [a, b, t] = framesAt(frames, at)
-  return frames.indexOf(t < 0.5 ? a : b)
-}
-
 function blend(frames, at) {
   const [a, b, t] = framesAt(frames, at)
   return a.samples.map((v, i) => v + (b.samples[i] - v) * t)
@@ -32,7 +27,7 @@ function blend(frames, at) {
 // at the right edge prefer the gap just before it.
 function insertAt(frames, cursor) {
   if (frames.length >= limits.frames) return -1
-  const i = nearest(frames, cursor)
+  const i = nearestFrame(frames, cursor)
   const here = frames[i].at
   if (Math.abs(here - cursor) >= gap) return cursor
   const next = frames[i + 1]?.at ?? 1
@@ -82,7 +77,6 @@ export {
   cycle,
   spaced,
   initialCycles,
-  nearest,
   blend,
   insertAt,
   addFrame,

@@ -14,6 +14,7 @@ import {
 } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { bankEditor } from '../modules/bank.js'
+import { tableEditor } from '../modules/table.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
 import { newPad, padActions } from '../panels/performance.js'
@@ -38,7 +39,7 @@ import { read } from './readout.js'
 import { resizeRail } from './resize.js'
 import { into } from './scroll.js'
 
-const drawingEditors = { bank: bankEditor }
+const drawingEditors = { bank: bankEditor, table: tableEditor }
 
 const padMark = (b, id) => {
   b.dataset.pad = id

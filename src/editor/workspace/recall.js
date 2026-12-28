@@ -125,7 +125,7 @@ function apply(s, v, r) {
     if (!editors.has(id)) continue
     if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
     else if (
-      /^field[01](?:n\d+[AB])?$/.test(suffix) &&
+      /^(?:field|cycle)[01](?:n\d+[AB])?$/.test(suffix) &&
       Number.isInteger(x) &&
       x >= 0 &&
       x < patchLimits.frames

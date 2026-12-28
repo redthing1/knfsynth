@@ -1,4 +1,5 @@
 import { limits, bandEdges } from '../../knf/patch/catalog.js'
+import { nearestFrame } from '../../knf/patch/frames.js'
 import { div, row, span, gap, icon } from '../fabric/elements.js'
 import { ms, freq, fmt } from '../fabric/parameter.js'
 import { canvas, svg } from '../fabric/plot.js'
@@ -42,12 +43,7 @@ const select = (m, index) => {
   refresh()
 }
 
-function nearest(m, x) {
-  return frames(m).reduce(
-    (best, p, i, a) => (Math.abs(p.at - x) < Math.abs(a[best].at - x) ? i : best),
-    0
-  )
-}
+const nearest = (m, x) => nearestFrame(frames(m), x)
 
 function add(m, position) {
   const a = frames(m)

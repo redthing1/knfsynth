@@ -18,9 +18,10 @@ import { Parameter, fmt } from '../fabric/parameter.js'
 import { canvas, svg, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { bank } from '../model/bank.js'
+import { drawingNumber } from './drawing.js'
 import { beatMenu } from './beats.js'
 import { clamp } from '../model/patch.js'
-import { val, part, get, editor } from '../workspace/context.js'
+import { val, part, editor } from '../workspace/context.js'
 import { pair, choice, knob, segments, drag } from '../workspace/controls.js'
 import { listen, tap } from '../workspace/listening.js'
 import { activePlot, live, refresh } from '../workspace/live.js'
@@ -105,31 +106,14 @@ const values = {
   }
 }
 
-// This editor follows one partial as the user changes frames. Superficial
-// selection changes must never create a drawing or a stroke exception.
 function readout(m, label) {
-  const info = values[label],
-    s = editor.session
-  const p = new Parameter({ name: 'Partial ' + label, ...info, initial: info.get(m, index(m)) })
-  const input = controlNumber(p)
-  let held = false
-  p.onValue((_, external) => {
-    if (external || s !== editor.session || get(m.id) !== m) return
-    if (p.editing && !held) {
-      held = true
-      s.begin('Partial ' + label)
-    }
-    s.reshape(m, (x) => info.set(x, x.points[fieldIndex(m)], index(m), p.value))
-  })
-  const end = p.end.bind(p)
-  p.end = (cancel) => {
-    end(cancel)
-    if (held && s === editor.session) s.finish(cancel)
-    held = false
-  }
-  live(input, () => {
-    if (!p.editing) p.set(info.get(m, index(m)), true)
-  })
+  const info = values[label]
+  const input = drawingNumber(
+    m,
+    { name: 'Partial ' + label, ...info },
+    () => info.get(m, index(m)),
+    (x, value) => info.set(x, x.points[fieldIndex(m)], index(m), value)
+  )
   return row('pair', span('pair-name', label), input)
 }
 

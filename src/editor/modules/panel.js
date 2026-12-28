@@ -35,6 +35,7 @@ import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import { selectStroke, highlight, open, zoomModule, pin, setView } from '../workspace/navigation.js'
 import { bankLink } from './bank.js'
+import { tableLink } from './cycle_strip.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
@@ -330,6 +331,7 @@ function moduleBody(m, big) {
   const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
     columns = lines(m, big)
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
+  if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m))
   if (m.kind === 'osc' && !big) graphBlock.append(shapes(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
