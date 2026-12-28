@@ -42,6 +42,11 @@ public:
     }
   }
 
+  static bool local(double rate) noexcept {
+    return radius * rate <= .5;
+  }
+
+  template <bool local>
   double periodic(double phase, double rate, double jump, double slope = 0) const noexcept {
     const double reach = rate * radius;
     const auto at = [&](double distance, double amplitude) {
@@ -49,9 +54,22 @@ public:
       const auto i = std::min(unsigned(t), count - 1);
       const auto a = curve[i], b = curve[i + 1];
       const double u = t - i;
-      return amplitude * (a.jump + u * (b.jump - a.jump)) +
-             slope * rate * (a.slope + u * (b.slope - a.slope));
+      const auto blend = [u](double a, double b) { return a + u * (b - a); };
+      if (!jump) {
+        return slope * rate * blend(a.slope, b.slope);
+      }
+      if (!slope) {
+        return amplitude * blend(a.jump, b.jump);
+      }
+      return amplitude * blend(a.jump, b.jump) + slope * rate * blend(a.slope, b.slope);
     };
+
+    // at most one edge can reach this sample when the support fits half a cycle.
+    if constexpr (local) {
+      const double other = 1 - phase;
+      const double distance = std::min(phase, other);
+      return distance < reach ? at(distance, phase < other ? jump : -jump) : 0;
+    }
 
     // at high pitches the support spans adjacent periods.
     double sum = 0;

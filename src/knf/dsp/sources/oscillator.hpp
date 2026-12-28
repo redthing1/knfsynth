@@ -9,6 +9,7 @@
 namespace knf::dsp {
 
 template <typename Wave> struct oscillator_voice;
+class classic_wave;
 struct source_input;
 struct source_output;
 
@@ -55,22 +56,30 @@ struct formant_state {
   double centre{}, sigma{}, peak{}, core{};
 };
 
+// each member reads the same sources and control motion but keeps its own clock.
+struct oscillator_source {
+  module_view model;
+  harmonic_state* harmonics;
+  const classic_wave* classic;
+  const source_input* input;
+};
+
+enum class member_mode { centre, clock, pair };
+
 struct oscillator_state {
   double phase{}, side{.13}, sub{}, density{};
   table_position position{};
-  double warp{}, skew{-1}, shape{-1};
+  double warp{};
 
   sync_filter sync{};
   formant_state formant{};
 
   void render(
-      module_view,
-      harmonic_state*,
+      const oscillator_source&,
       const render_slice&,
-      const source_input*,
       source_output&,
       member_shift shift = {},
-      bool clock_only = false
+      member_mode mode = member_mode::centre
   ) noexcept;
 
 private:
@@ -116,7 +125,7 @@ class oscillator_bank {
   // slot zero supplies the sync clock even when only pairs are audible.
   std::array<member, 1 + 2 * (limits::unison / 2)> members{};
   unsigned active{}, resumed{};
-  double walk{};
+  double walk{}, skew{-1}, shape{-1};
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;

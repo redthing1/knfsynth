@@ -66,13 +66,17 @@ struct sine_table {
     return a + t * (samples[i + 1] - a);
   }
 
-  double operator()(double cycles) const noexcept {
-    const double p = fraction(cycles) * period;
-    if (!(p >= 0 && p < period)) {
-      return 0; // tiny negative cycles can round up to 1
-    }
+  // oscillators keep their own phase in [0, 1]. a tiny negative fraction
+  // can round up to one, which is the start of the next cycle.
+  double wrapped(double phase) const noexcept {
+    const double p = phase * period;
     const auto i = unsigned(p);
-    return sample(i, p - i);
+    return sample(i % period, p - i);
+  }
+
+  double operator()(double cycles) const noexcept {
+    const double phase = fraction(cycles);
+    return phase >= 0 && phase < 1 ? wrapped(phase) : 0;
   }
 
   // a wrapped phase has one fractional index for both sine and cosine.

@@ -280,7 +280,7 @@ void check_oscillator_spectrum() {
     m[param::shape] = shape;
     for (double skew : {0., 30., 50., 100.}) {
       m[param::skew] = skew;
-      oscillator_state osc;
+      oscillator_bank osc;
       double mean = 0, power = 0;
       std::array<double, 4> real{}, imag{};
       for (unsigned i = 0; i < size; ++i) {
@@ -384,7 +384,7 @@ void check_harmonic_blocks() {
 
   source_output a{}, b{};
   constexpr unsigned length = quantum - 1;
-  block.render(model, &combined, {48000, 950, 0, length}, &input, a);
+  block.render({model, &combined, nullptr, &input}, {48000, 950, 0, length}, a);
 
   for (unsigned i = 0; i < length; ++i) {
     source_input single{};
@@ -392,7 +392,7 @@ void check_harmonic_blocks() {
     single.frequency[0] = input.frequency[i];
     single.ring[0] = input.ring[i];
     single.sync[0] = input.sync[i];
-    individual.render(model, &separate, {48000, 950, 0, 1}, &single, b);
+    individual.render({model, &separate, nullptr, &single}, {48000, 950, 0, 1}, b);
     CHECK(a.audio[i] == b.audio[0]);
     CHECK(a.detail[i] == b.detail[0]);
     CHECK(a.wrap[i] == b.wrap[0]);

@@ -55,6 +55,69 @@ struct phase_sample {
   }
 };
 
+struct phase_clock {
+  const source_input* input;
+  std::array<double, quantum>& wrap;
+  ramp offset;
+  double step, side_rate;
+
+  phase_sample tick(unsigned i, double& main, double& side, bool report) const noexcept {
+    const double start = offset(i);
+    const double turn = input ? input->phase[i] + start : start;
+    const phase_sample sample{fraction(main + turn), side + turn, input ? input->ring[i] : 1.};
+    side = fraction(side + side_rate);
+
+    // only the centre supplies a clock to the rest of the patch. resets
+    // still affect all members, including those with no clock output.
+    if (report || (input && input->sync[i] > 0)) {
+      wrap[i] = input ? input->advance(main, step, i) : advance_phase(main, step);
+    } else {
+      const double rate = input ? step + input->frequency[i] : step;
+      main = fraction(main + rate);
+    }
+    return sample;
+  }
+};
+
+// synthesize the two cycles at their own rates, then apply the original
+// sub, width and ring mix in order. the sample clocks never move in bulk.
+template <bool report>
+void classic_run(
+    const oscillator_voice<classic_wave>& voice,
+    oscillator_state& state,
+    const phase_clock& clock,
+    std::span<float> out
+) noexcept {
+  std::array<double, quantum> main, side, bass;
+  double first = state.phase, second = state.side, sub = state.sub;
+
+  for (unsigned i = 0; i < out.size(); ++i) {
+    const auto sample = clock.tick(i, first, second, report);
+    main[i] = sample.main;
+    if (voice.spread) {
+      side[i] = fraction(sample.side);
+    }
+    if (voice.sub) {
+      bass[i] = sine.wrapped(sub);
+    }
+    sub = fraction(sub + voice.step * .5);
+  }
+  state.phase = first;
+  state.side = second;
+  state.sub = sub;
+
+  voice.wave.render(std::span(main).first(out.size()), voice.step);
+  if (voice.spread) {
+    voice.wave.render(std::span(side).first(out.size()), voice.side_rate);
+  }
+
+  for (unsigned i = 0; i < out.size(); ++i) {
+    const double value =
+        voice.mix(main[i], voice.sub ? bass[i] : 0, voice.spread ? side[i] : 0);
+    out[i] = float(value * (clock.input ? clock.input->ring[i] : 1.));
+  }
+}
+
 // consecutive samples have independent recurrences. advancing a few at a time
 // keeps the sum in harmonic order and carries the same phase across the split.
 struct partial_sum {
@@ -155,34 +218,22 @@ double tuned_hz(const control_values& m, double reference) noexcept {
 }
 
 void oscillator_state::render(
-    module_view model,
-    harmonic_state* wave,
+    const oscillator_source& source,
     const render_slice& slice,
-    const source_input* input,
     source_output& out,
     member_shift shift,
-    bool clock_only
+    member_mode mode
 ) noexcept {
+  const auto& [model, wave, classic, input] = source;
+  const bool clock_only = mode == member_mode::clock;
+  const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
   const auto [step, spread, side_rate] = oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate);
   const double origin = m.phase() * .01 + shift.phase.start;
 
-  auto tick = [&](unsigned i) {
-    const double offset = origin + i * shift.phase.step;
-    const auto sample = [main = phase, detuned = side](double shift, double ring) {
-      return phase_sample{fraction(main + shift), detuned + shift, ring};
-    };
-    side = fraction(side + side_rate);
-
-    if (input) {
-      out.wrap[i] = input->advance(phase, step, i);
-      return sample(input->phase[i] + offset, input->ring[i]);
-    }
-
-    out.wrap[i] = advance_phase(phase, step);
-    return sample(offset, 1.);
-  };
+  const phase_clock clock{input, out.wrap, {origin, shift.phase.step}, step, side_rate};
+  const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
 
   if (kind == module_kind::table) {
     table_scan scan(model, slice, spread ? side_rate : step, shift, position, warp);
@@ -200,20 +251,21 @@ void oscillator_state::render(
     return;
   }
 
-  const auto play = [&](const auto& voice, bool fresh) {
+  const auto play = [&](const auto& voice, bool fresh, const auto& free_run) {
     if (input && input->synced) {
       sync.begin(slice.rate, fresh);
-      return render_synced(voice, {slice, *input, out, {origin, shift.phase.step}, clock_only});
+      return render_synced(voice, {slice, *input, out, clock.offset, clock_only});
     }
 
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      const auto sample = tick(i);
-      if (!clock_only) {
-        const double value = voice.sample(sample.main, sample.side, sub, step, i);
-        out.audio[i] = float(value * sample.ring);
+    if (clock_only) {
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        tick(i);
+        sub = fraction(sub + step * .5);
       }
-      sub = fraction(sub + step * .5);
+    } else {
+      free_run();
     }
+
     if (sync.active()) {
       if (clock_only) {
         sync = {};
@@ -226,20 +278,27 @@ void oscillator_state::render(
   if (kind == module_kind::formant) {
     const bool fresh = !formant.centre;
     const formant_wave cycle(formant, m, slice, step, side_rate);
-    return play(oscillator_voice{cycle, step, side_rate, spread, 0.}, fresh);
+    const oscillator_voice voice{cycle, step, side_rate, spread, 0.};
+    return play(voice, fresh, [&] {
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        const auto sample = tick(i);
+        const double value = voice.sample(sample.main, sample.side, sub, step, i);
+        out.audio[i] = float(value * sample.ring);
+        sub = fraction(sub + step * .5);
+      }
+    });
   }
 
-  if (kind == module_kind::osc) {
-    const double target = .5 + .0093 * (m.skew() - 50);
-    const bool fresh = skew < 0;
-    if (fresh) {
-      skew = target;
-      shape = m.shape();
-    }
-    const auto bend = slice.ramp_to(skew, target);
-    const auto position_in_wave = slice.ramp_to(shape, m.shape());
-    const classic_wave cycle{position_in_wave, bend};
-    return play(oscillator_voice{cycle, step, side_rate, spread, m.sub()}, fresh);
+  if (classic) {
+    const oscillator_voice voice{*classic, step, side_rate, spread, m.sub()};
+    return play(voice, classic->fresh, [&] {
+      const auto audio = std::span(out.audio).first(slice.frames);
+      if (report) {
+        classic_run<true>(voice, *this, clock, audio);
+      } else {
+        classic_run<false>(voice, *this, clock, audio);
+      }
+    });
   }
 
   if (clock_only) {

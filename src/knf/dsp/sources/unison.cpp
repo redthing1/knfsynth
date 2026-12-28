@@ -1,8 +1,10 @@
 #include "knf/dsp/signal.hpp"
+#include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace knf::dsp {
 namespace {
@@ -104,6 +106,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
     walk = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
   }
   active = 0;
+  skew = shape = -1;
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
     o = {.phase = o.phase, .side = o.side, .sub = o.sub};
@@ -147,11 +150,25 @@ void oscillator_bank::render(
     }
   }
 
+  std::optional<classic_wave> cycle;
+  if (m.kind() == module_kind::osc) {
+    const double target = .5 + .0093 * (m.skew() - 50);
+    const bool fresh = skew < 0;
+    if (fresh) {
+      skew = target;
+      shape = m.shape();
+    }
+    const auto bend = slice.ramp_to(skew, target);
+    const auto position = slice.ramp_to(shape, m.shape());
+    cycle.emplace(position, bend, slice.frames, fresh);
+  }
+  const oscillator_source source{model, wave, cycle ? &*cycle : nullptr, input};
+
   if (m.unison() == 1 && active <= 1) {
     active = 1;
     resumed = 0;
     centre.level = 1;
-    centre.oscillator.render(model, wave, base, input, out, {.travel = travel, .group = group});
+    centre.oscillator.render(source, base, out, {.travel = travel, .group = group});
     out.stereo = false;
     return;
   }
@@ -180,7 +197,11 @@ void oscillator_bank::render(
   const bool clock_only = anchor == 0 && centre.level == 0;
   const bool detail_output = wave || group;
   centre.oscillator.render(
-      model, wave, base, input, out, {.travel = travel, .group = group}, clock_only
+      source,
+      base,
+      out,
+      {.travel = travel, .group = group},
+      clock_only ? member_mode::clock : member_mode::centre
   );
   sum audio, detail, difference, detail_difference;
   if (!clock_only) {
@@ -206,7 +227,7 @@ void oscillator_bank::render(
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
     member.oscillator.render(
-        model, wave, shifted, input, voice, {phase, pos.lane, travel, group}
+        source, shifted, voice, {phase, pos.lane, travel, group}, member_mode::pair
     );
 
     audio.add(voice.audio, slice.frames, mid);

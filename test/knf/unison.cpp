@@ -3,6 +3,7 @@
 #include "knf/dsp/sources/source.hpp"
 
 #include <cmath>
+#include <span>
 
 using namespace knf;
 using namespace knf::dsp;
@@ -10,20 +11,33 @@ using namespace knf::dsp;
 namespace {
 
 void paired_cycles() {
-  // audio-rate FM and sync can put the two phases on opposite sides
-  // of the transition to a bandlimited cycle.
-  const classic_wave wave({0, 4. / (quantum - 1)}, {.035, .93 / (quantum - 1)});
-  for (double rate : {0., .008, .019, .047, .113, .5}) {
-    for (double side : {.002, .017, .024, .18, .466}) {
-      for (unsigned i = 0; i < quantum; ++i) {
-        const double first = signal::fraction(.17 * i);
-        const double second = signal::fraction(.13 - .24 * i);
-        const auto pair = wave(std::array{first, second}, std::array{rate, side}, i);
-        CHECK(pair[0] == wave(first, rate, i));
-        CHECK(pair[1] == wave(second, side, i));
+  // a free-running stack batches each stop. sync can request those same
+  // phases individually, with the two pitches on opposite sides of a fade.
+  const auto check = [](ramp shape, ramp skew, unsigned n) {
+    const classic_wave wave(shape, skew, n);
+    std::array<double, quantum> first{}, second{};
+    for (unsigned i = 0; i < n; ++i) {
+      first[i] = signal::fraction(.17 * i);
+      second[i] = signal::fraction(.13 - .24 * i);
+    }
+
+    for (double step : {0., .008, .019, .025, .034, .036, .047, .113, .5}) {
+      const double side = step < .03 ? .18 : .017;
+      auto main = first, pair = second;
+      wave.render(std::span(main).first(n), step);
+      wave.render(std::span(pair).first(n), side);
+      for (unsigned i = 0; i < n; ++i) {
+        const auto sample = wave(std::array{first[i], second[i]}, std::array{step, side}, i);
+        CHECK(main[i] == sample[0]);
+        CHECK(pair[i] == sample[1]);
       }
     }
-  }
+  };
+
+  check({0, 4. / (quantum - 1)}, {.035, .93 / (quantum - 1)}, quantum);
+  check({4, -1. / 12}, {.965, -.93 / 48}, 49);
+  check({.32, 0}, {.035, .93 / 32}, 33);
+  check({0, 0}, {.5, 0}, 1);
 }
 
 void coincident() {

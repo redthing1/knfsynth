@@ -8,7 +8,7 @@ namespace knf::dsp {
 
 // use the same blend for ordinary samples and for the change at reset.
 template <typename Wave> struct oscillator_voice {
-  Wave wave;
+  const Wave& wave;
   double step, side_rate, spread, sub;
 
   double mix(double main, double low, double side) const noexcept {

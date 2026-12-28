@@ -178,12 +178,29 @@ public:
     }
   }
 
-  double operator()(double phase, double step, double width) const noexcept {
-    if (step < minimum || step >= stop) {
+  // the two harmonic limits and their crossfade hold across a phase run.
+  struct cursor {
+    const band* selected{};
+    float mix{};
+
+    explicit cursor(double step) noexcept {
+      if (step >= minimum && step < stop) {
+        selected = &layout[interval(step)];
+        mix = float((selected->rate - step) * selected->scale);
+      }
+    }
+  };
+
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  // keep the selected band's scale and addresses live across the phase run.
+  [[gnu::always_inline]]
+#endif
+  double operator()(double phase, const cursor& pitch, double width) const noexcept {
+    if (!pitch.selected) {
       return 0;
     }
 
-    const auto& b = layout[interval(step)];
+    const auto& b = *pitch.selected;
     const double w = fold ? width : std::min(width, 1 - width);
     const double row = std::clamp(column(w), 0., double(b.widths - 1));
     const auto first = std::min(unsigned(row), b.widths - 2);
@@ -198,9 +215,8 @@ public:
       return left.mix(right, mix);
     };
 
-    const float t = float((b.rate - step) * b.scale);
     const cycle_kernel kernel(position);
-    const double value = kernel(read(b.high).mix(read(b.low), t));
+    const double value = kernel(read(b.high).mix(read(b.low), pitch.mix));
     return reverse ? -value : value;
   }
 };

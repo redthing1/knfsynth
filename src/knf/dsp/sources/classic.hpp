@@ -1,18 +1,16 @@
 #pragma once
 
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/sources/curved.hpp"
 #include "knf/dsp/sources/slice.hpp"
 
 #include <array>
 #include <cstddef>
+#include <span>
 
 namespace knf::dsp {
 
 class classic_wave {
-  inline static const curved_wave<false> bent_sine{};
-  inline static const curved_wave<true> folded{};
-  ramp shape, warp;
-
   // follow the phase of the fundamental through the sweep. both waves
   // arrive at their original phase at the named stops, even with pwm.
   static double rotation(unsigned lower, double width) noexcept {
@@ -28,86 +26,156 @@ class classic_wave {
     }
   }
 
+  struct point {
+    unsigned lower, end;
+    double mix, first, second;
+  };
+
+  std::array<point, quantum> points;
+  std::array<cycle_bend, quantum> bends;
+  double skew_step;
+
   // a dc term here would detune a downstream fm carrier and change
   // the bias of a driven filter as the edges move.
-  template <std::size_t n>
-  std::array<double, n> tone(
-      unsigned stop,
-      const std::array<double, n>& phase,
-      const std::array<double, n>& step,
-      double w
-  ) const noexcept {
-    if (stop == 0) {
-      return bent_sine(phase, step, w);
-    }
-    if (stop == 4) {
-      return folded(phase, step, w);
+  template <unsigned stop, bool local, std::size_t n>
+  void apply(std::span<double, n> phase, double step, unsigned start) const noexcept {
+    if constexpr (stop == 0 || stop == 4) {
+      return curved_wave<stop == 4>::template render<local>(phase, step, bends.data() + start);
     }
 
-    std::array<double, n> value;
-    if (stop == 3) {
-      for (unsigned i = 0; i < n; ++i) {
-        const double p = phase[i];
-        const double square = (p < w ? 2. : 0.) - 2 * w;
-        value[i] = square + edges.periodic(p, step[i], 2) +
-                   edges.periodic(signal::fraction(p - w), std::abs(step[i] - warp.step), -2);
-      }
-      return value;
-    }
-
-    const bool triangle = stop == 1;
-    const double bend = triangle ? 1 : .5 - w;
-    const double jump = triangle ? 0 : -2;
-    const double slope = 2 * bend / (w * (1 - w));
-    for (unsigned i = 0; i < n; ++i) {
+    const double moving = std::abs(step - skew_step);
+    for (unsigned i = 0; i < phase.size(); ++i) {
+      const auto& bend = bends[start + i];
       const double p = phase[i];
-      const double saw = triangle ? 0 : 2 * p - 1;
-      if (!bend) {
-        value[i] = saw + edges.periodic(p, step[i], jump);
-        continue;
+      const double w = bend.width;
+      const double split = signal::fraction(p - w);
+
+      if constexpr (stop == 3) {
+        const double square = (p < w ? 2. : 0.) - 2 * w;
+        phase[i] = square + edges.periodic<local>(p, step, 2) +
+                   edges.periodic<local>(split, moving, -2);
+      } else {
+        constexpr bool triangle = stop == 1;
+        const double saw = triangle ? 0 : 2 * p - 1;
+        const double amount = triangle ? 1 : .5 - w;
+        const double jump = triangle ? 0 : -2;
+        if (!amount) {
+          phase[i] = saw + edges.periodic<local>(p, step, jump);
+          continue;
+        }
+
+        const double slope = triangle ? bend.triangle_slope : bend.saw_slope;
+        const double peak = bend.position(p, 2) - 1;
+        phase[i] = saw + amount * peak + edges.periodic<local>(p, step, jump, slope) +
+                   edges.periodic<local>(split, moving, 0, -slope);
       }
-      const double peak = p < w ? 2 * p / w - 1 : 2 * (1 - p) / (1 - w) - 1;
-      value[i] =
-          saw + bend * peak + edges.periodic(p, step[i], jump, slope) +
-          edges.periodic(signal::fraction(p - w), std::abs(step[i] - warp.step), 0, -slope);
     }
-    return value;
+  }
+
+  template <unsigned stop, std::size_t n>
+  void render_stop(std::span<double, n> phase, double step, unsigned start) const noexcept {
+    if constexpr (n == std::dynamic_extent) {
+      if (edges.local(step) && edges.local(std::abs(step - skew_step))) {
+        return apply<stop, true>(phase, step, start);
+      }
+    }
+    apply<stop, false>(phase, step, start);
+  }
+
+  template <std::size_t n>
+  void tone(
+      unsigned stop, std::span<double, n> phase, double step, unsigned start
+  ) const noexcept {
+    switch (stop) {
+    case 0:
+      return render_stop<0>(phase, step, start);
+    case 1:
+      return render_stop<1>(phase, step, start);
+    case 2:
+      return render_stop<2>(phase, step, start);
+    case 3:
+      return render_stop<3>(phase, step, start);
+    default:
+      return render_stop<4>(phase, step, start);
+    }
+  }
+
+  template <std::size_t n>
+  void run(std::span<double, n> phase, double step, unsigned start) const noexcept {
+    const auto& shape = points[start];
+    if (!shape.mix) {
+      return tone(shape.lower, phase, step, start);
+    }
+
+    std::array<double, n == std::dynamic_extent ? quantum : n> upper;
+    for (unsigned i = 0; i < phase.size(); ++i) {
+      const auto& p = points[start + i];
+      upper[i] = signal::fraction(phase[i] + p.second);
+      phase[i] = signal::fraction(phase[i] + p.first);
+    }
+
+    tone(shape.lower, phase, step, start);
+    tone(shape.lower + 1, std::span<double, n>(upper.data(), phase.size()), step, start);
+
+    for (unsigned i = 0; i < phase.size(); ++i) {
+      phase[i] += (upper[i] - phase[i]) * points[start + i].mix;
+    }
   }
 
 public:
-  classic_wave(ramp shape, ramp warp) noexcept : shape(shape), warp(warp) {}
+  const bool fresh;
 
-  // shape and skew move together for the two phases. each still has
-  // its own edge correction and harmonic limit.
-  template <std::size_t n>
-  std::array<double, n> operator()(
-      const std::array<double, n>& phase, const std::array<double, n>& step, unsigned i
-  ) const noexcept {
-    const double position = std::clamp(shape(i), 0., 4.);
-    const auto lower = unsigned(position);
-    const double blend = position - lower;
-    const double w = warp(i);
-    if (!blend) {
-      return tone(lower, phase, step, w);
-    }
+  classic_wave(ramp shape, ramp warp, unsigned n = quantum, bool reset = false) noexcept
+      : skew_step(warp.step), fresh(reset) {
+    // every unison member sees the same two control ramps. remember where
+    // each stop or blend ends so we can evaluate whole runs of phases.
+    for (unsigned end = n; end > 0; --end) {
+      const unsigned i = end - 1;
+      const double position = std::clamp(shape(i), 0., 4.);
+      const auto lower = unsigned(position);
+      const double mix = position - lower;
+      const double w = warp(i);
+      const double turn = rotation(lower, w);
 
-    const double turn = rotation(lower, w);
-    std::array<double, n> first, second;
-    for (unsigned k = 0; k < n; ++k) {
-      first[k] = signal::fraction(phase[k] + turn * blend);
-      second[k] = signal::fraction(phase[k] + turn * (blend - 1));
-    }
+      bends[i] = cycle_bend::at(w);
+      auto& p = points[i];
+      p = {lower, end, mix, turn * mix, turn * (mix - 1)};
 
-    auto a = tone(lower, first, step, w);
-    const auto b = tone(lower + 1, second, step, w);
-    for (unsigned k = 0; k < n; ++k) {
-      a[k] += (b[k] - a[k]) * blend;
+      if (!shape.step && !warp.step) {
+        std::fill_n(points.begin(), n - 1, p);
+        std::fill_n(bends.begin(), n - 1, bends[i]);
+        return;
+      }
+
+      if (end < n && points[end].lower == lower && bool(points[end].mix) == bool(mix)) {
+        p.end = points[end].end;
+      }
     }
-    return a;
   }
 
+  void render(std::span<double> phase, double step) const noexcept {
+    unsigned start = 0;
+    while (start < phase.size()) {
+      const unsigned end = std::min(points[start].end, unsigned(phase.size()));
+      run(phase.subspan(start, end - start), step, start);
+      start = end;
+    }
+  }
+
+  // fractional sync samples the same point at several phases around a reset.
   double operator()(double phase, double step, unsigned i) const noexcept {
-    return (*this)(std::array{phase}, std::array{step}, i)[0];
+    run(std::span<double, 1>(&phase, 1), step, i);
+    return phase;
+  }
+
+  template <std::size_t n>
+  std::array<double, n> operator()(
+      std::array<double, n> phase, const std::array<double, n>& step, unsigned i
+  ) const noexcept {
+    for (unsigned k = 0; k < n; ++k) {
+      phase[k] = (*this)(phase[k], step[k], i);
+    }
+    return phase;
   }
 };
 
