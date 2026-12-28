@@ -5,6 +5,7 @@
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
+#include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/effects/sweep.hpp"
 #include "knf/dsp/effects/transistor.hpp"
 #include "knf/patch/module.hpp"
@@ -107,6 +108,7 @@ class effect {
       pair<filter_channel>,
       pair<resonator_state>,
       pair<return_gain>,
+      string_state,
       chorus,
       room>
       states;
@@ -134,7 +136,7 @@ public:
   ) noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;
-  double ringing_decay(unsigned slot) const noexcept;
+  double ringing_decay(unsigned slot, module_kind kind) const noexcept;
   double chorus_phase(unsigned slot) const noexcept;
 };
 

@@ -11,6 +11,7 @@ import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './partials/overview.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
+import { stringBody } from './string.js'
 import { resonator } from './resonator.js'
 import { room } from './room.js'
 import { recording } from './take.js'
@@ -193,6 +194,7 @@ function chart(m) {
     pulse: waveform,
     wave: harmonics,
     body: resonator,
+    string: stringBody,
     drive: transfer,
     lfo,
     map: mapping,

@@ -49,6 +49,7 @@ add_library(knf STATIC
   src/knf/dsp/effects/sweep.cpp
   src/knf/dsp/effects/transistor.cpp
   src/knf/dsp/effects/resonator.cpp
+  src/knf/dsp/effects/string.cpp
   src/knf/dsp/effects/room.cpp
   src/knf/dsp/sources/source.cpp
   src/knf/dsp/sources/table_edit.cpp

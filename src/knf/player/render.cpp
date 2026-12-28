@@ -27,11 +27,11 @@ double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
     if (is_ringing_filter(spec.kind()) && spec.values(note.scope).on()) {
       // a self-oscillating filter can excite the next one until it settles.
       release += dsp::resonance_tail_ms;
-    } else if (spec.kind() == module_kind::body) {
+    } else if (spec.kind() == module_kind::body || spec.kind() == module_kind::string) {
       const auto& model = spec.values(note.scope);
       if (model.on()) {
         // decay can be modulated separately for every note. use the tuning that is ringing.
-        const auto decay = effect.processor.ringing_decay(note.slot);
+        const auto decay = effect.processor.ringing_decay(note.slot, spec.kind());
         length = std::max(length, decay > 0 ? decay : model.decay());
       }
     }

@@ -12,6 +12,8 @@ int main() {
   layer.inserts.emplace_back(module_spec{module_kind::filter, 4});
   layer.sources.push_back({module_spec(module_kind::osc, 5), 3});
   patch.inserts.emplace_back(module_spec{module_kind::drive, 6});
+  layer.inserts.emplace_back(module_spec{module_kind::string, 310});
+  patch.inserts.emplace_back(module_spec{module_kind::string, 311});
   layer.sources.push_back({module_spec(module_kind::bank, 7)});
   partial_bank bank{{{0, {1, .25}, {0, 0}}}, {0, 0}, {0, 1}};
   CHECK(layer.sources.back().module.set_drawing(stroke::shared, make_drawing(bank)));

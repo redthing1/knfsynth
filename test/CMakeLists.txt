@@ -31,6 +31,7 @@ add_executable(knf_test
   knf/main.cpp
   knf/effects.cpp
   knf/room.cpp
+  knf/string.cpp
   knf/contact.cpp
   knf/sources.cpp
   knf/unison.cpp

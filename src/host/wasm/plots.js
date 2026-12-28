@@ -133,8 +133,13 @@ export function plots(api) {
     modes[0].set(levels)
     modes[1].set(cents)
     modes[2].set(lengths)
-    const start = api.resonances(key) / 8
-    return Array.from({ length: limits.modes }, (_, i) => {
+    return modeList(api.resonances(key), limits.modes)
+  }
+
+  function modeList(pointer, length) {
+    if (!pointer) throw Error('Invalid resonance preview')
+    const start = pointer / 8
+    return Array.from({ length }, (_, i) => {
       const j = start + i * 3
       return { frequency: values[j], decay: values[j + 1], level: values[j + 2] }
     })
@@ -218,6 +223,11 @@ export function plots(api) {
     protect: api.protect,
     stepTime: api.step_time,
     resonances,
+    stringModes(m, key, rate, count) {
+      bind()
+      set('string', m)
+      return modeList(api.string_modes(key, rate, count), count)
+    },
     contourPosition: api.contour_position,
     traceContour,
     unison(m, cursor = -1) {

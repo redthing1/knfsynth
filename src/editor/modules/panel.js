@@ -216,6 +216,8 @@ function lines(m, big) {
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'pulse':
       return big ? [tuning(m), pair(m, 'cents'), pair(m, 'phase')] : [tuning(m), pair(m, 'motion')]
+    case 'string':
+      return !big && available(editor.session, m, 'key') ? [pair(m, 'key')] : []
     case 'room':
       return [pair(m, 'time', 'Pre'), pair(m, 'cut'), pair(m, 'width')]
     case 'chorus':
@@ -276,6 +278,10 @@ function dials(m, big) {
       return big ? ['cut', 'q', 'bass', 'key', 'mix'] : ['cut', 'q', 'key', 'mix']
     case 'filter':
       return ['cut', 'q', 'key', 'mix']
+    case 'string':
+      return big
+        ? ['tune', 'decay', 'damp', 'position', 'key', 'mix']
+        : ['tune', 'decay', 'damp', 'mix']
     case 'body':
       return big
         ? ['tune', 'decay', 'damp', 'position', 'stretch', 'key', 'mix']

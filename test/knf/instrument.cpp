@@ -571,14 +571,16 @@ void moving_tail() {
   CHECK(moved && moved->active[1] && !audio.silent());
 }
 
-void ringing_decay() {
+void ringing_decay(module_kind kind) {
   auto data = fixture::simple_patch();
   auto& layer = data.parts[0];
   layer.amp.base[param::s] = 0;
   layer.amp.base[param::a] = .5;
   layer.amp.base[param::d] = 10;
-  auto& body = layer.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
-  body.drawing = make_drawing(mode_shape{{1, .8, .6, .4, .2, .1, .04, .02}});
+  auto& body = layer.inserts.emplace_back(module_spec{kind, 4}).module;
+  if (kind == module_kind::body) {
+    body.drawing = make_drawing(mode_shape{{1, .8, .6, .4, .2, .1, .04, .02}});
+  }
   body.base[param::decay] = 70;
   auto& link = data.routes.emplace_back();
   link.settings.id = 5;
@@ -600,6 +602,9 @@ void ringing_decay() {
   }
   CHECK(player.inspect().count == 0);
 
+  if (kind != module_kind::body) {
+    return;
+  }
   data.routes.clear();
   mode_shape modes;
   modes.levels[1] = 1;
@@ -652,5 +657,6 @@ void check_instrument() {
   delayed_attacks();
   silent_motion();
   moving_tail();
-  ringing_decay();
+  ringing_decay(module_kind::body);
+  ringing_decay(module_kind::string);
 }

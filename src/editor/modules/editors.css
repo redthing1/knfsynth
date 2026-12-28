@@ -1089,3 +1089,58 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+.string-response {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+.string-modes.plot {
+  --grid-x: calc(100% / 6);
+  --ink: var(--knf-signal);
+}
+.string-modes.plot svg {
+  height: calc(100% - 14px);
+}
+.string-modes.plot .column {
+  opacity: 0.42;
+}
+.string-modes.plot .ring {
+  fill: var(--ink);
+  opacity: 1;
+}
+.string-modes.plot .legend {
+  background: color-mix(in srgb, var(--knf-panel) 80%, transparent);
+}
+.plot.pick-line {
+  background: none;
+  flex: none;
+  height: 28px;
+  --ink: var(--knf-label);
+  cursor: ew-resize;
+}
+.plot.pick-line .main-line {
+  stroke: var(--knf-subtle);
+}
+.pick-stop {
+  position: absolute;
+  bottom: -2px;
+  transform: translateX(-50%);
+  color: var(--knf-muted);
+  font-size: 9px;
+  pointer-events: none;
+}
+.pick-stop::before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  height: 6px;
+  bottom: 13px;
+  left: 50%;
+  background: var(--knf-subtle);
+}
+.pick-line .pin {
+  z-index: 2;
+}

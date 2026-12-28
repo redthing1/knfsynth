@@ -292,6 +292,21 @@ const double* resonances(double key) KNF_EXPORT(resonances) {
   return view.data();
 }
 
+const double* string_modes(double key, double rate, unsigned count) KNF_EXPORT(string_modes) {
+  if (count > limits::partials || !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate)) {
+    return nullptr;
+  }
+  const dsp::string_tuning tuning(read(module_kind::string), key, rate);
+  static std::array<double, 3 * limits::partials> view;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto mode = tuning.partial(i + 1, rate);
+    view[3 * i] = mode.frequency;
+    view[3 * i + 1] = mode.decay_ms;
+    view[3 * i + 2] = mode.strength;
+  }
+  return view.data();
+}
+
 double* frame(unsigned index) KNF_EXPORT(frame) {
   return frames.at(index).data();
 }

@@ -118,6 +118,12 @@ const scan = {
   seek: range('Position', 0),
   clock: choice('Scan', ['Once', 'Loop', 'Bounce', 'Manual'])
 }
+// one reference pitch for resonators. the played key sounds as written at full tracking.
+const resonatorPitch = {
+  tune: hz('Pitch', 261.6255653005986, 24, 6000),
+  key: { ...range('Track', 100), noteOnly: true }
+}
+
 const filterPorts = {
   on: toggle,
   cut: hz('Cutoff', 2200),
@@ -374,11 +380,21 @@ const defs = {
     mix: range('Mix', 65),
     trim: db('Trim', -3, -24)
   },
+  string: {
+    on: toggle,
+    ...resonatorPitch,
+    decay: { ...time('Ring', 1400, 10000, 40), hint: 'Time for the fundamental to fall 60 dB' },
+    damp: { ...range('Damp', 38), hint: 'Shorten the upper partials while the low note rings' },
+    position: number('Pick', 21, 2, 50, '%', 48, {
+      digits: 1,
+      hint: 'Position along the string · 50% is the centre'
+    }),
+    mix: range('Mix', 100)
+  },
   body: {
     on: toggle,
     mode: choice('Geometry', ['String', 'Plate', 'Drum', 'Bell']),
-    tune: hz('Pitch', 220, 35, 2400),
-    key: { ...range('Track', 100), noteOnly: true },
+    ...resonatorPitch,
     decay: time('Ring', 600, 6500),
     damp: range('Damp', 42),
     stretch: percent('Stretch'),
@@ -546,6 +562,7 @@ const labels = {
   sweep: 'Sweep',
   transistor: 'Transistor',
   body: 'Resonator',
+  string: 'String',
   drive: 'Drive',
   chorus: 'Chorus',
   room: 'Room',
@@ -662,7 +679,7 @@ const shapes = {
   body: { key: 'modes', name: 'Modes' }
 }
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
-const voiceEffects = [...filterEngines, 'body', 'drive']
+const voiceEffects = [...filterEngines, 'body', 'string', 'drive']
 const stereoEffects = ['chorus', 'room']
 const effects = [...voiceEffects, ...stereoEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)

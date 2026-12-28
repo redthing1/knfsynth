@@ -95,6 +95,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<chorus>(count);
   } else if (kind == module_kind::room) {
     states.prepare<room>(count);
+  } else if (kind == module_kind::string) {
+    states.prepare<string_state>(count);
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
   } else if (is_mixer(kind) || kind == module_kind::lane) {
@@ -142,6 +144,10 @@ void effect::process(
           );
         }
       },
+      [&](string_state& string) {
+        const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
+        string.run(m, key, rate, block.samples(0), right);
+      },
       [&](pair<drive_state>& sides) {
         each(sides, [&](auto& shaper, auto audio) { drive(shaper.low, m, rate, audio); });
       },
@@ -176,7 +182,10 @@ double effect::chorus_phase(unsigned slot) const noexcept {
   return states.get<chorus>(slot).position();
 }
 
-double effect::ringing_decay(unsigned slot) const noexcept {
+double effect::ringing_decay(unsigned slot, module_kind kind) const noexcept {
+  if (kind == module_kind::string) {
+    return states.get<string_state>(slot).tail_ms;
+  }
   return states.get<pair<resonator_state>>(slot)[0].tail_ms;
 }
 
