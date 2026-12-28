@@ -150,6 +150,9 @@ bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
   case module_kind::body:
     return find<mode_shape>(data);
   case module_kind::table:
+    if (const auto* request = std::get_if<table_recipe>(&data)) {
+      return *request && (*request)->valid();
+    }
     return find<wavetable>(data);
   case module_kind::wave:
     return find<harmonic_frames>(data);

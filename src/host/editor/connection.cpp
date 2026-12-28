@@ -53,7 +53,7 @@ std::optional<revision_options> read_revision(value data, const sound& previous)
   return options;
 }
 
-std::optional<action> change(value item) {
+std::optional<action> change(value item, session& project) {
   const auto id = number(item, "target");
   const auto scope = number(item, "local");
   if (!id || scope > 2) {
@@ -89,9 +89,14 @@ std::optional<action> change(value item) {
       reader decoder;
       const document::recordings empty;
       assets media{empty, {}};
-      payload = drawing(decoder, kind, data, media);
+      auto* old = kind == module_kind::table ? project.last_table(id, stroke(scope)) : nullptr;
+      payload = old ? make_drawing(cycles(decoder, data, old).complete())
+                    : drawing(decoder, kind, data, media);
       if (decoder.error || !valid_drawing(kind, payload)) {
         return {};
+      }
+      if (old) {
+        *old = payload;
       }
     }
     return shape{id, stroke(scope), std::move(payload)};
@@ -220,7 +225,7 @@ result connection::receive(std::string_view packet) {
     }
     auto iter = yyjson_arr_iter_with(changes);
     while (auto* item = yyjson_arr_iter_next(&iter)) {
-      auto update = change(item);
+      auto update = change(item, project);
       if (!update || !send(std::move(*update))) {
         return result::invalid;
       }

@@ -51,6 +51,7 @@ public:
   }
 
   void enable_strokes();
+  void prepare_tables();
   bool set(unsigned port_index, stroke, std::optional<double> value) noexcept;
   bool exchange_drawing(stroke, drawing_data&) noexcept;
 

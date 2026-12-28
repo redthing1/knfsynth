@@ -38,6 +38,7 @@ add_library(knf STATIC
   src/knf/patch/material.cpp
   src/knf/patch/module.cpp
   src/knf/patch/table/interpolation.cpp
+  src/knf/patch/table/plan.cpp
   src/knf/patch/table/reconstruction.cpp
   src/knf/patch/table/spectrum.cpp
   src/knf/patch/wavetable.cpp
@@ -111,6 +112,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   set_property(SOURCE
     src/knf/patch/wavetable.cpp
     src/knf/patch/table/interpolation.cpp
+    src/knf/patch/table/plan.cpp
     src/knf/patch/table/reconstruction.cpp
     src/knf/patch/table/spectrum.cpp
     src/knf/dsp/sources/oscillator.cpp
@@ -125,6 +127,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     src/host/monitor.cpp
     src/host/wasm/entry.cpp
     src/host/wasm/memory.cpp
+    src/host/wasm/tables.cpp
     src/host/wasm/keyboard.cpp
     src/host/wasm/plots.cpp
     src/host/wasm/waveform.cpp

@@ -1,16 +1,18 @@
 import { monitor as createMonitor } from '../monitor.js'
 import { playback } from '../playback.js'
 import { encodeTo } from '../wasm/messages.js'
+import { tableQueue } from './tables.js'
 import { wasmModule } from '../wasm/module.js'
 import { nodeIds } from '../../knf/patch/catalog.js'
 
-function workletPort(port, receive) {
+function workletPort(port, receive, tables) {
   const meters = createMonitor(nodeIds, receive)
 
   // keep one returned allocation per player. the editor owns the immutable
   // take and the worklet only borrows its copy until the last block arrives.
   let spare
   port.onmessage = ({ data }) => {
+    if (data.type === 'consumed') return tables.consumed()
     if (data.type === 'meters') {
       const status = meters.status(data.frame, 0, data.revision)
       port.postMessage(data, [data.frame.buffer])
@@ -31,7 +33,7 @@ function workletPort(port, receive) {
   return encodeTo((data) => {
     if (data.type === 'program' || data.type === 'phrase') {
       const transfer = [data.data.buffer]
-      if (data.batches) for (const batch of data.batches) transfer.push(batch.buffer)
+      for (const batch of data.batches ?? []) if (batch.buffer) transfer.push(batch.buffer)
       return port.postMessage(data, transfer)
     }
     if (data.type !== 'materials') return port.postMessage(data)
@@ -43,7 +45,7 @@ function workletPort(port, receive) {
       { ...data, items },
       items.map(([, frame]) => frame.samples.buffer)
     )
-  })
+  }, tables?.prepare)
 }
 
 // offline contexts can finish before the first port message is delivered.
@@ -56,14 +58,15 @@ function workletOptions(initial = []) {
   }
 }
 
-function host(callbacks, processor, surface = window) {
+function host(callbacks, processor, surface = window, script) {
   let current
 
   function close() {
     if (!current) return
-    const { context, monitor, node } = current
+    const { context, monitor, node, tables } = current
     current = null
     controls.detach()
+    tables?.close()
 
     if (node) {
       node.onprocessorerror = node.port.onmessage = null
@@ -95,7 +98,9 @@ function host(callbacks, processor, surface = window) {
       close()
       callbacks.error('Audio stopped · play a note to restart')
     }
-    controls.attach(workletPort(node.port, controls.receive))
+    const forward = (m) => node.port.postMessage(m, m.data ? [m.data.buffer] : [])
+    player.tables = tableQueue(wasmModule(), script, forward, surface)
+    controls.attach(workletPort(node.port, controls.receive, player.tables))
   }
 
   function wake() {

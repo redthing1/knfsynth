@@ -1,4 +1,7 @@
-import { limits } from '../../knf/patch/catalog.js'
+import { limits, shapes } from '../../knf/patch/catalog.js'
+import { gridOf } from '../../knf/patch/cycles.js'
+import { tableSource } from './tables.js'
+import { passTable } from './pack.js'
 
 // document reads can grow memory. this instance owns no live audio or plot views.
 export function reader(api) {
@@ -25,17 +28,39 @@ export function reader(api) {
   }
 
   function checkEdit(patch, files) {
-    if (!files.length) return check(patch)
+    const tables = []
+    const field = shapes.table.key
+    let replaced = 0
+    const graph = encoder.encode(
+      JSON.stringify(patch, function (key, data) {
+        if (!(key === field && this.kind === 'table') && !key.endsWith('.' + field)) return data
+
+        const source = tableSource(data)
+        // use a conservative bound for finite json numbers. if the document
+        // approaches the limit we'll charge its true size below.
+        const frames = new Set(gridOf(data).rows.flatMap((row) => row.frames))
+        const body = JSON.stringify(data, function (key, value) {
+          return key === 'samples' && frames.has(this) ? [] : value
+        })
+        replaced += encoder.encode(body).length + 32 * source.count * source.length
+        return { ref: tables.push(source) - 1 }
+      })
+    )
 
     // charge the exact size of a full document without moving the pcm.
     // validated base64 characters always occupy one byte in a json string.
-    const graph = encoder.encode(JSON.stringify(patch))
     const headers = files.map((row) => ({ ...row, pcm: '' }))
-    const extra = encoder.encode(',"recordings":' + JSON.stringify(headers)).length
+    const extra = files.length
+      ? encoder.encode(',"recordings":' + JSON.stringify(headers)).length
+      : 0
     const audio = files.reduce((n, row) => n + row.pcm.length, 0)
-    if (graph.length + extra + audio > limits.fileBytes) throw Error('Document too large')
+    if (graph.length + replaced + extra + audio > limits.fileBytes) {
+      const exact = encoder.encode(JSON.stringify(patch)).length
+      if (exact + extra + audio > limits.fileBytes) throw Error('Document too large')
+    }
 
     try {
+      for (const source of tables) passTable(api, api.table_input, source)
       for (const row of files) {
         const key = encoder.encode(row.id)
         api.reference(write(key), key.length, row.rate)

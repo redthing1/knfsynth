@@ -83,18 +83,48 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
     }
   }
 
-  let building
+  const packets = []
+  function accept(ticket, panel) {
+    const packet = packets[0]
+    if (!packet || packet.ticket > ticket) return false
+    packets.shift()
+    announce({ type: 'consumed' })
+    const part = packet.data
+    const result = part && api.unpack_table(write(part), part.length)
+    // finish the stream even when a rejected panel discarded a later
+    // drawing. the next table can still reference its unchanged frames.
+    if (packet.ticket !== ticket || !packet.final) return false
+    if (!api.stage_table(panel, result === 2)) throw Error('Invalid prepared wavetable')
+    return true
+  }
+
+  let building, index
   function drawings(m, realtime) {
     const patchEdit = m.type === 'panel'
     try {
       if (building !== m) {
         building = m
-        if (patchEdit) {
-          for (const c of m.changes) {
-            if (c.drawing && !api.stage_edit(c.target, c.local, write(c.drawing), c.drawing.length))
+        index = 0
+      }
+      if (patchEdit) {
+        let transferred = false
+        while (index < m.changes.length) {
+          const c = m.changes[index]
+          if (c.drawing?.ticket) {
+            if (transferred || !accept(c.drawing.ticket, true)) return false
+            transferred = true
+          } else if (c.drawing) {
+            const { target, local, drawing } = c
+            if (!api.stage_edit(target, local, write(drawing), drawing.length))
               throw Error('Invalid drawing')
           }
-        } else stage(m.data)
+          ++index
+        }
+      } else if (m.data.ticket) {
+        if (!accept(m.data.ticket, false)) return false
+      } else if (!index) {
+        stage(m.data)
+        index = 1
       }
 
       if (!api.advance_drawings(patchEdit, realtime ? 8 : 0xffffffff)) return false
@@ -127,6 +157,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
   function dispatch(m) {
     if (!m) return
     switch (m.type) {
+      case 'prepared':
+        packets.push(m)
+        break
       case 'focus':
         focus = m.pad
         break

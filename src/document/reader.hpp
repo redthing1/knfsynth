@@ -14,6 +14,7 @@ struct assets {
   const recordings& available;
   std::set<text> referenced;
   std::span<const drawing_data> drawings{};
+  const table_cache* previous{};
 
   recording_ptr resolve(reader&, value);
 };
@@ -54,6 +55,7 @@ class side : public reader {
   node_id pad_id(value);
   void views(value);
   void read_local(value, overrides&);
+  drawing_data material(const module_spec&, stroke, value);
   void apply(module_spec&, node_id, overrides&);
   void settings(value, module_spec&, node_id, overrides&);
   module_spec module(value, node_id pad = 0);

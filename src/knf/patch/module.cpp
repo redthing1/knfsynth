@@ -38,6 +38,19 @@ bool module_spec::valid() const noexcept {
   return true;
 }
 
+void module_spec::prepare_tables() {
+  const auto finish = [](drawing_data& data) {
+    if (const auto* request = std::get_if<table_recipe>(&data)) {
+      auto job = **request;
+      data = make_drawing(std::move(job).complete());
+    }
+  };
+  finish(drawing);
+  for (auto& local : strokes) {
+    finish(local.drawing);
+  }
+}
+
 void module_spec::enable_strokes() {
   if (!strokes.empty()) {
     return;

@@ -7,7 +7,8 @@ result read_file(
     std::string_view bytes,
     bool play,
     recordings* collected,
-    const recordings* previous = nullptr
+    const recordings* previous = nullptr,
+    editor_drawings tables = {}
 ) {
   using namespace detail;
   constexpr auto invalid = "Invalid instrument file";
@@ -31,6 +32,8 @@ result read_file(
   }
 
   assets media{previous ? *previous : loaded, {}};
+  media.previous = tables.previous;
+  media.drawings = tables.supplied;
   const bool pair = string(get(root, "format")) == "KNF A/B";
   out.sides = pair ? 2 : 1;
   const auto sides = get(root, "sides");
@@ -81,8 +84,10 @@ result open(std::string_view bytes, recordings* collected) {
   return read_file(bytes, true, collected);
 }
 
-result snapshot(std::string_view bytes, const recordings& media, bool play) {
-  return read_file(bytes, play, nullptr, &media);
+result snapshot(
+    std::string_view bytes, const recordings& media, bool play, editor_drawings tables
+) {
+  return read_file(bytes, play, nullptr, &media, tables);
 }
 
 const char* validate(std::string_view bytes, recordings* collected) {

@@ -27,6 +27,7 @@ function delivery(player, report, recycle) {
     m?.type === 'panel' && m.changes.some((c) => c.kind === 'table' && c.drawing)
 
   function receive(m) {
+    if (m.type === 'prepared') return apply(m)
     if (preparesTable(m)) {
       pending.push(m)
       return

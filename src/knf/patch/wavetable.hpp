@@ -13,12 +13,14 @@ namespace knf {
 class wavetable {
 public:
   class preparation;
+  class stream;
   using cycle = std::vector<float>;
   static constexpr unsigned guard = 4;
 
   struct residual {
     // higher powers decay rapidly. only the tail uses scaled 16-bit storage.
     static constexpr unsigned keep = 3;
+    static constexpr unsigned terms = 8;
     static constexpr float ratio = 1.f / 3;
     std::vector<float> data;
     std::vector<std::int16_t> tail;
@@ -107,6 +109,7 @@ private:
     unsigned highest{};
     std::vector<float> data;
 
+    frame() = default;
     frame(cycle, bool aligned);
   };
 
@@ -131,6 +134,7 @@ private:
 // edit-side only. consume a job at a time for incremental loading or call
 // complete() on a worker. never publish a partially prepared table.
 class wavetable::preparation {
+
   struct job {
     unsigned index;
     bool connect;
@@ -143,6 +147,10 @@ class wavetable::preparation {
 
 public:
   preparation(std::span<const row>, mode, const wavetable* previous = nullptr);
+
+  bool valid() const noexcept {
+    return result.size() != 0;
+  }
 
   bool done() const noexcept {
     return next == jobs.size();

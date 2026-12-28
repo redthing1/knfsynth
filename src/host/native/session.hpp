@@ -76,7 +76,10 @@ public:
   }
 
   static std::unique_ptr<sound> open(
-      std::optional<device>, std::string, sound* previous = nullptr
+      std::optional<device>,
+      std::string,
+      sound* previous = nullptr,
+      const document::table_cache* tables = nullptr
   );
   std::string save() const;
   const parameter* find(unsigned id) const noexcept;
@@ -129,6 +132,9 @@ class session {
   std::unique_ptr<sound> selected, retained;
   std::atomic<sound*> queued{};
   performance output;
+  document::table_cache tables;
+
+  void retain_tables(const player::program&);
 
   bool replace_queued(sound&);
   bool offer(std::unique_ptr<sound>, bool restart);
@@ -146,6 +152,7 @@ public:
   bool load(std::string file);
   bool revise(std::string file, revision_options options = {});
   bool remember(std::string file);
+  drawing_data* last_table(node_id, stroke) noexcept;
   void remember_view(std::string state);
   std::unique_ptr<player::program> prepare_audition(
       std::string_view file, bool reuse, audition_scope scope

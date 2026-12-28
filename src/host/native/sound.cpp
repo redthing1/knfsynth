@@ -73,13 +73,16 @@ bool sound::can_link(std::string_view body) {
 }
 
 std::unique_ptr<sound> sound::open(
-    std::optional<device> fixed, std::string bytes, sound* previous
+    std::optional<device> fixed,
+    std::string bytes,
+    sound* previous,
+    const document::table_cache* tables
 ) {
   if (previous && !previous->can_link(bytes)) {
     return {};
   }
   auto media = previous ? previous->samples : std::make_shared<sample_set>();
-  auto decoded = previous ? document::snapshot(bytes, media->audio, true)
+  auto decoded = previous ? document::snapshot(bytes, media->audio, true, {.previous = tables})
                           : document::open(bytes, &media->audio);
   if (decoded.error || !decoded.sound) {
     return {};

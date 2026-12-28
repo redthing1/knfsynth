@@ -43,8 +43,9 @@ bool session::revise(std::string file, revision_options options) {
   if (!selected) {
     return false;
   }
-  auto next =
-      sound::open(selected->kind, std::move(file), options.reuse ? selected.get() : nullptr);
+  auto next = sound::open(
+      selected->kind, std::move(file), options.reuse ? selected.get() : nullptr, &tables
+  );
   if (!next) {
     return false;
   }
@@ -77,12 +78,37 @@ bool session::replace_queued(sound& next) {
   return queued.exchange(&next, std::memory_order_acq_rel) != nullptr;
 }
 
+// snapshot these handles before publication. a later gesture may replace
+// a shape inside the playing graph while the producer prepares its next edit.
+void session::retain_tables(const player::program& program) {
+  tables.clear();
+  for (const auto& part : program.parts()) {
+    for (const auto& source : part.sources) {
+      const auto& spec = source.controls.spec();
+      if (spec.kind() == module_kind::table) {
+        tables.emplace(std::pair{spec.id, stroke::shared}, spec.drawing);
+        if (spec.has_strokes()) {
+          for (auto scope : {stroke::main, stroke::alternate}) {
+            tables.emplace(std::pair{spec.id, scope}, spec.shape(scope));
+          }
+        }
+      }
+    }
+  }
+}
+
+drawing_data* session::last_table(node_id id, stroke scope) noexcept {
+  const auto it = tables.find({id, scope});
+  return it != tables.end() ? &it->second : nullptr;
+}
+
 bool session::offer(std::unique_ptr<sound> next, bool restart) {
   if (!next) {
     return false;
   }
   // if a preset load and a live edit arrive together, the first audio
   // block must still distinguish that new preset from the one being played.
+  retain_tables(*next->graph);
   next->stamp = selected ? selected->stamp : version{};
   ++next->stamp.revision;
   if (restart) {
@@ -160,13 +186,17 @@ bool session::activate(double rate, player::note_listener* listener) {
     return false;
   }
   if (!selected->graph) {
-    auto decoded = selected->linked
-                       ? document::snapshot(selected->file, selected->samples->audio, true)
-                       : document::open(selected->file, &selected->samples->audio);
+    auto decoded =
+        selected->linked
+            ? document::snapshot(
+                  selected->file, selected->samples->audio, true, {.previous = &tables}
+              )
+            : document::open(selected->file, &selected->samples->audio);
     selected->graph = std::move(decoded.sound);
     if (!selected->graph) {
       return false;
     }
+    retain_tables(*selected->graph);
   }
   output.synth = std::make_unique<player::instrument>(rate, listener);
   output.use(*selected);

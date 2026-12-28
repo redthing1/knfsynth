@@ -107,6 +107,10 @@ template <typename T>
 using drawing_ptr =
     std::conditional_t<std::is_same_v<T, recording>, recording_ptr, checked_shape<T>>;
 
+// checking a parked engine or the inactive side requires a valid source,
+// while only a program about to play needs all of its rendered bands.
+using table_recipe = material_ptr<wavetable::preparation>;
+
 using drawing_data = std::variant<
     std::monostate,
     drawing_ptr<harmonic_frames>,
@@ -117,7 +121,8 @@ using drawing_data = std::variant<
     drawing_ptr<noise_field>,
     drawing_ptr<contact_pattern>,
     drawing_ptr<partial_bank>,
-    drawing_ptr<wavetable>>;
+    drawing_ptr<wavetable>,
+    table_recipe>;
 
 template <typename T> drawing_data make_drawing(T value) {
   return checked_shape<T>(std::move(value));

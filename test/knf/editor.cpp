@@ -105,6 +105,61 @@ void live_material() {
   project.deactivate();
 }
 
+void live_table() {
+  using namespace knf;
+  session project(device::voice);
+  const auto file = preset_file("estuary");
+  CHECK(project.load(file));
+  CHECK(project.activate(48000));
+  auto window = std::make_unique<editor::connection>(project);
+  window->receive("ready");
+  window->display(48000);
+
+  auto& player = project.begin_block().player();
+  const auto& source = player.current()->settings().parts.front().sources.front().module;
+  const auto id = source.id;
+  const auto original = source.drawing;
+  CHECK(project.revise(file, {.reuse = true}));
+  auto& perf = project.begin_block();
+  const auto& loaded = player.current()->find(id)->drawing;
+  CHECK(
+      drawing_as<wavetable>(loaded).at(0).first == drawing_as<wavetable>(original).at(0).first
+  );
+
+  std::string rest;
+  for (unsigned i = 1; i < 256; ++i) {
+    rest += ",0";
+  }
+  const auto update = [&](std::string_view phase) {
+    const auto request = R"({"type":"panel","changes":[{"kind":"table","target":)" +
+                         std::to_string(id) + R"(,"drawing":[{"at":0,"samples":[1)" + rest +
+                         R"(]},{"at":1,"samples":[)" + std::string(phase) + rest + R"(]}]}]})";
+    CHECK(window->receive(request) == editor::result::sent);
+  };
+
+  // the second edit departs from the first offer, even before either
+  // queued drawing reaches the audio thread.
+  update("0");
+  const auto first = *project.last_table(id, stroke::shared);
+  update("-1");
+  const auto& next = drawing_as<wavetable>(*project.last_table(id, stroke::shared));
+  CHECK(next.at(0).first == drawing_as<wavetable>(first).at(0).first);
+  CHECK(next.at(1).first != drawing_as<wavetable>(first).at(1).first);
+
+  gestures host;
+  in_audio_callback = true;
+  window->consume(perf, host);
+  in_audio_callback = false;
+  CHECK(drawing_as<wavetable>(loaded).at(1).first == next.at(1).first);
+
+  std::array<wavetable::point, 1> points{};
+  const std::array rows{wavetable::row{0, points}};
+  drawing_data recipe =
+      std::make_shared<const wavetable::preparation>(rows, table_mode::linear);
+  CHECK(!player.replace_drawing(id, stroke::shared, recipe));
+  project.deactivate();
+}
+
 void automation_while_editing() {
   session project(device::voice);
   const auto original = preset_file("undertow");
@@ -747,4 +802,5 @@ int main() {
   last_value_during_block();
   queued_splits();
   live_material();
+  live_table();
 }

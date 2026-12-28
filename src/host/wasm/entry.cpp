@@ -1,6 +1,7 @@
 #include "document/document.hpp"
 #include "host/monitor.hpp"
 #include "host/wasm/export.hpp"
+#include "host/wasm/tables.hpp"
 
 #include <utility>
 
@@ -87,6 +88,15 @@ bool finish_recording() KNF_EXPORT(finish_recording) {
 double* reserve_packet(unsigned count) KNF_EXPORT(reserve) {
   input.resize(count);
   return input.data();
+}
+
+bool stage_table(bool panel, bool valid) KNF_EXPORT(stage_table) {
+  auto& batch = panel ? edits : drawings.pending;
+  auto& entry = batch.entries.emplace_back();
+  if (valid) {
+    entry = host::prepared_table();
+  }
+  return valid_drawing(module_kind::table, entry);
 }
 
 void stage_drawings(const char* data, unsigned size) KNF_EXPORT(stage_drawings) {

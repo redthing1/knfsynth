@@ -8,6 +8,13 @@ namespace knf::document {
 
 using recordings = std::map<std::string, recording_ptr, std::less<>>;
 
+using table_cache = std::map<std::pair<node_id, stroke>, drawing_data>;
+
+struct editor_drawings {
+  const table_cache* previous{};
+  std::span<const drawing_data> supplied{};
+};
+
 struct macro_slot {
   node_id id{};
   std::string name;
@@ -30,7 +37,9 @@ result open(std::string_view file, recordings* collected = nullptr);
 
 // editor snapshots may borrow the current document's immutable recordings.
 // only full documents cross file and project boundaries.
-result snapshot(std::string_view file, const recordings& media, bool play);
+result snapshot(
+    std::string_view file, const recordings& media, bool play, editor_drawings tables = {}
+);
 std::string recording_rows(std::string_view file);
 
 // write host edits into a previously opened file. keep the other side,

@@ -76,6 +76,21 @@ void side::read_local(value data, overrides& edits) {
   });
 }
 
+drawing_data side::material(const module_spec& spec, stroke scope, value data) {
+  if (spec.kind() != module_kind::table || get(data, "ref")) {
+    return drawing(*this, spec.kind(), data, media);
+  }
+
+  const drawing_data* previous{};
+  if (media.previous) {
+    const auto found = media.previous->find({spec.id, scope});
+    if (found != media.previous->end()) {
+      previous = &found->second;
+    }
+  }
+  return std::make_shared<const wavetable::preparation>(cycles(*this, data, previous));
+}
+
 void side::apply(module_spec& spec, node_id pad, overrides& edits) {
   const auto it = edits.find(spec.id);
   if (it == edits.end()) {
@@ -89,7 +104,7 @@ void side::apply(module_spec& spec, node_id pad, overrides& edits) {
       return;
     }
     if (!drawing_key.empty() && drawing_key == change.key) {
-      auto shape = drawing(*this, spec.kind(), change.data, media);
+      auto shape = material(spec, change.scope, change.data);
       check(spec.set_drawing(change.scope, std::move(shape)), reason(spec.kind()));
     } else {
       const auto* field = port(spec.kind(), change.key);
@@ -118,7 +133,7 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
 
   const auto key = catalog::drawing_keys[unsigned(spec.kind())];
   if (!key.empty()) {
-    spec.drawing = drawing(*this, spec.kind(), get(data, key), media);
+    spec.drawing = material(spec, stroke::shared, get(data, key));
   }
 
   apply(spec, pad, edits);

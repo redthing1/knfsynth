@@ -1,17 +1,19 @@
 import { media } from '../../editor/model/material.js'
 import { commands } from '../commands.js'
+import { tableSource } from './tables.js'
 import { programEncoder } from './program.js'
 import { limits } from '../../knf/patch/catalog.js'
 
 const encoder = new TextEncoder()
 const bytes = (value) => encoder.encode(JSON.stringify(value))
 
-function encodeTo(send) {
+function encodeTo(send, prepare) {
   const cached = new Map()
   const budget = limits.recordingSeconds * limits.maxRate
-  let frames = 0
+  let frames = 0,
+    queued
   const message = commands()
-  const program = programEncoder()
+  const program = programEncoder(prepare)
 
   function provide(patch, items) {
     const incoming = new Map(items)
@@ -42,6 +44,8 @@ function encodeTo(send) {
   }
 
   return (m) => {
+    const previous = queued
+    queued = undefined
     if (m.type === 'program') provide(m.patch, media.active(m.patch, cached))
     if (m.type === 'panel') {
       const assets = m.changes.filter((change) => change.key === 'asset')
@@ -59,13 +63,27 @@ function encodeTo(send) {
     if (data.type === 'program') {
       const { body, batches } = program(data.patch, data.restart)
       data.data = encoder.encode(body)
-      if (batches.length) data.batches = batches.map((rows) => encoder.encode(rows))
+      if (batches.length)
+        data.batches = batches.map((rows) =>
+          typeof rows === 'string' ? encoder.encode(rows) : rows
+        )
       delete data.patch
     }
     if (data.type === 'phrase') data.data = bytes(data.data)
     if (data.type === 'panel')
       for (const c of data.changes) {
-        if ('drawing' in c) c.drawing = c.drawing == null ? new Uint8Array() : bytes(c.drawing)
+        if (prepare && c.kind === 'table' && c.drawing) {
+          // consecutive points in a drag may replace a job still waiting to
+          // start. a key, a parameter edit or a graph change ends that run.
+          const single = data.changes.length === 1
+          const same = single && previous?.target === c.target && previous.local === c.local
+          const pending = same ? previous.drawing : undefined
+          c.drawing = prepare(tableSource(c.drawing), pending)
+          if (single) queued = c
+          if (c.drawing === pending) return
+        } else if ('drawing' in c) {
+          c.drawing = c.drawing == null ? new Uint8Array() : bytes(c.drawing)
+        }
         if (c.holds) c.holds = Float64Array.from(c.holds)
       }
     send(data)

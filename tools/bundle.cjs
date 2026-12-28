@@ -28,6 +28,13 @@ async function browser(esbuild) {
       contents: "import { register } from './src/host/web/worklet.js'\nregister(globalThis)"
     }
   })
+  const { script: compiler } = await bundle(esbuild, {
+    stdin: {
+      sourcefile: 'compiler.js',
+      resolveDir: root,
+      contents: "import { install } from './src/host/wasm/pack.js'\ninstall(globalThis)"
+    }
+  })
   return bundle(esbuild, {
     globalName: 'KNF',
     stdin: {
@@ -35,7 +42,7 @@ async function browser(esbuild) {
       resolveDir: root,
       contents: `export { engine } from './src/host/wasm/module.js'
         import { start as open } from './src/host/web/start.js'
-        export function start(bank) { open(bank, ${JSON.stringify(processor)}) }`
+        export function start(bank) { open(bank, ${JSON.stringify(processor)}, ${JSON.stringify(compiler)}) }`
     }
   })
 }

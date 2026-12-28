@@ -1,0 +1,50 @@
+import { blendIndex, frameCount, gridOf } from '../../knf/patch/cycles.js'
+import { limits } from '../../knf/patch/catalog.js'
+
+// a drawing may be changed in place before its turn on the worker.
+// freeze only its native input precision, including the double knots.
+function tableSource(value) {
+  const { blend, rows } = gridOf(value)
+  const count = frameCount(value)
+  const length = rows[0]?.frames[0]?.samples?.length
+  if (!count || count > limits.tableFrames || !length || length > limits.tableSamples)
+    throw Error('Invalid wavetable')
+
+  const buffer = new ArrayBuffer(count * (16 + 4 * length))
+  const positions = new Float64Array(buffer, 0, count * 2)
+  const samples = new Float32Array(buffer, positions.byteLength)
+  let i = 0,
+    last
+  for (const row of rows) {
+    if (!row.frames.length || row.at === last || typeof row.at !== 'number')
+      throw Error('Invalid wavetable row')
+    last = row.at
+    for (const frame of row.frames) {
+      if (
+        !Array.isArray(frame.samples) ||
+        frame.samples.length !== length ||
+        typeof frame.at !== 'number'
+      )
+        throw Error('Invalid wavetable cycle')
+      positions[i * 2] = row.at
+      positions[i * 2 + 1] = frame.at
+      const offset = i++ * length
+      for (let j = 0; j < length; ++j) {
+        const value = frame.samples[j]
+        if (typeof value !== 'number') throw Error('Invalid wavetable sample')
+        samples[offset + j] = value
+      }
+    }
+  }
+  return { buffer, count, length, mode: blendIndex(blend) }
+}
+
+function sameTable(a, b) {
+  if (a.mode !== b.mode || a.count !== b.count || a.length !== b.length) return false
+  const left = new Uint32Array(a.buffer)
+  const right = new Uint32Array(b.buffer)
+  for (let i = 0; i < left.length; ++i) if (left[i] !== right[i]) return false
+  return true
+}
+
+export { tableSource, sameTable }

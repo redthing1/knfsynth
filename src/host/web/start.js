@@ -6,7 +6,7 @@ import { midiInput } from './midi.js'
 import { host } from './audio.js'
 import { browserPreferences } from './preferences.js'
 
-export function start(bank, processor) {
+export function start(bank, processor, compiler) {
   installLibrary(bank)
   const locationState = {
     replace(key, layout, side) {
@@ -28,7 +28,7 @@ export function start(bank, processor) {
   }
 
   open({
-    audio: (callbacks) => host(callbacks, processor),
+    audio: (callbacks) => host(callbacks, processor, window, compiler),
     files: fileAccess(),
     preferences: browserPreferences(window),
     midi: navigator.requestMIDIAccess ? midiInput : null,

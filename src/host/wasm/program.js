@@ -1,3 +1,4 @@
+import { sameTable, tableSource } from './tables.js'
 import { frameCount } from '../../knf/patch/cycles.js'
 import { shapes } from '../../knf/patch/catalog.js'
 
@@ -5,7 +6,7 @@ import { shapes } from '../../knf/patch/catalog.js'
 const tables = new Map(['bank', 'field', 'table'].map((kind) => [shapes[kind].key, kind]))
 const batchBudget = 256 * 1024
 
-function programEncoder() {
+function programEncoder(prepare) {
   let previous = new Map()
 
   return (patch, restart) => {
@@ -34,6 +35,25 @@ function programEncoder() {
       if (cycles && (value.blend === 'spectral' || cycles > 4)) flush()
     }
 
+    function table(value) {
+      const source = tableSource(value)
+      const match = (map) => {
+        for (const [key, index] of map)
+          if (typeof key === 'object' && sameTable(key, source)) return index
+      }
+      const found = match(current)
+      if (found !== undefined) return { ref: found }
+      const ref = current.size
+      current.set(source, ref)
+      const old = restart ? undefined : match(previous)
+      if (old !== undefined) drawings.push(old)
+      else {
+        if (drawings.length) flush()
+        batches.push(prepare(source))
+      }
+      return { ref }
+    }
+
     function live(key, value) {
       if (key === 'variants' || key === 'views' || key === 'automation') return
       if (!value || typeof value !== 'object') return value
@@ -41,6 +61,8 @@ function programEncoder() {
       const dot = key.indexOf('.')
       const kind = tables.get(dot < 0 ? key : key.slice(dot + 1))
       if (!kind || (dot < 0 && this.kind !== kind)) return value
+
+      if (prepare && kind === 'table') return table(value)
 
       // Mutable editor objects can be changed in place or replaced by undo.
       // Compare the actual data. Small drawings can travel inline.

@@ -28,6 +28,12 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
     return {};
   }
 
+  for (auto& [id, node] : result->index) {
+    if (node.module->kind() == module_kind::table) {
+      node.module->prepare_tables();
+    }
+  }
+
   // a saved comparison must validate both graphs. only the side we will hear
   // needs per-voice state and mix buffers.
   for (auto& layer : result->paths) {
@@ -276,6 +282,10 @@ edit_result program::set(const edit& change) noexcept {
 }
 
 bool program::replace_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
+  // live replacements arrive fully rendered. never start a transform here.
+  if (std::holds_alternative<table_recipe>(data)) {
+    return false;
+  }
   const auto found = index.find(id);
   if (found == index.end()) {
     return false;

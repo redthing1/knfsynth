@@ -9,7 +9,7 @@ namespace knf::table {
 namespace {
 
 using harmonic = std::complex<double>;
-constexpr unsigned terms = 8;
+constexpr unsigned terms = wavetable::residual::terms;
 
 struct node {
   double x;

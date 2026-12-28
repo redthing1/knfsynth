@@ -1,69 +1,10 @@
+#include "knf/patch/table/plan.hpp"
 #include "knf/patch/table/spectrum.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <cmath>
 
 namespace knf {
-namespace {
-
-// spectral interpolation can align peaks that were apart in the end
-// frames. preserve that crest while bounding the energy of a full period.
-bool bounded(const wavetable::cycle& samples) noexcept {
-  double energy = 0;
-  for (const double sample : samples) {
-    energy += sample * sample;
-  }
-  return energy <= samples.size() * 1.00001;
-}
-
-bool same(const wavetable::cycle& a, const wavetable::cycle& b) noexcept {
-  if (a.empty() || a.size() != b.size() || a.front() != b.front()) {
-    return false;
-  }
-  // an exact comparison of the stored bits vectorizes on both native and wasm.
-  std::uint32_t difference = 0;
-  for (unsigned i = 0; i < a.size(); ++i) {
-    difference |= std::bit_cast<std::uint32_t>(a[i]) ^ std::bit_cast<std::uint32_t>(b[i]);
-  }
-  return difference == 0;
-}
-
-bool ordered(double value, double previous) noexcept {
-  return value >= 0 && value <= 1 && value > previous;
-}
-
-unsigned count_frames(std::span<const wavetable::row> input) noexcept {
-  if (input.empty() || input.front().points.empty()) {
-    return 0;
-  }
-  const auto samples = input.front().points.front().samples.size();
-  if (samples > limits::table_samples || !wavetable::accepts(unsigned(samples))) {
-    return 0;
-  }
-  double y = -1;
-  std::size_t count = 0;
-  for (const auto& r : input) {
-    if (r.points.empty() || !ordered(r.at, y) ||
-        r.points.size() > limits::table_frames - count) {
-      return 0;
-    }
-    y = r.at;
-    count += r.points.size();
-
-    double x = -1;
-    for (const auto& [at, wave] : r.points) {
-      if (!ordered(at, x) || wave.size() != samples) {
-        return 0;
-      }
-      x = at;
-    }
-  }
-  return unsigned(count);
-}
-
-} // namespace
-
 wavetable::wavetable(std::span<const point> input, const wavetable* previous)
     : wavetable(std::array{row{0, input}}, mode::linear, previous) {}
 
@@ -74,79 +15,46 @@ wavetable::preparation::preparation(
     std::span<const row> input, mode m, const wavetable* previous
 )
     : result(m) {
-  const unsigned count = count_frames(input);
-  if (!count) {
+
+  table::inventory old;
+  if (previous) {
+    old.mode = previous->kind;
+    old.frames.reserve(previous->size());
+    for (const auto& path : previous->paths) {
+      for (unsigned i = path.start; i < path.end; ++i) {
+        old.frames.push_back({&previous->frames[i].wave->original, i == path.start});
+      }
+    }
+  }
+  const auto changes = table::plan(input, m, old);
+  if (changes.empty()) {
     return;
   }
 
-  const unsigned size = unsigned(input.front().points.front().samples.size());
+  const unsigned size = unsigned(changes.front().input->samples.size());
   result.levels = table::bands(size);
   units = size / limits::cycle_samples;
-  result.frames.reserve(count);
+  result.frames.reserve(changes.size());
   result.paths.reserve(input.size());
-  if (!previous) {
-    jobs.reserve(count);
-  }
+  jobs.reserve(changes.size());
 
-  const auto reuse = [&](const cycle& wave, unsigned index) -> std::shared_ptr<const frame> {
-    if (previous && (previous->kind == mode::aligned) == (m == mode::aligned)) {
-      const auto& frames = previous->frames;
-      if (index < frames.size() && same(frames[index].wave->original, wave)) {
-        return frames[index].wave;
-      }
-      for (const auto& old : frames) {
-        if (same(old.wave->original, wave)) {
-          return old.wave;
-        }
-      }
+  // hold every input required by the delayed transforms. the caller may
+  // retire the previous graph or mutate its editor buffers immediately.
+  for (const auto& [point, y, reuse, incoming] : changes) {
+    const auto index = result.size();
+    if (result.paths.empty() || y != result.paths.back().at) {
+      result.paths.push_back({y, index, index});
     }
-    return {};
-  };
-
-  const auto edge = [&](const key& a, const key& b) -> const key* {
-    if (a.wave && b.wave && previous && previous->kind == mode::spectral) {
-      const auto& old = previous->frames;
-      for (const auto& lane : previous->paths) {
-        for (unsigned i = lane.start + 1; i < lane.end; ++i) {
-          if (old[i - 1].wave == a.wave && old[i].wave == b.wave) {
-            return &old[i - 1];
-          }
-        }
-      }
+    ++result.paths.back().end;
+    if (incoming == table::edge::reuse) {
+      result.frames.back().correction = previous->frames[reuse - 2].correction;
     }
-    return nullptr;
-  };
-
-  // each job owns its inputs. the previous patch and editor buffers may
-  // disappear as soon as we return, before the first transform.
-  auto& frames = result.frames;
-  for (const auto& r : input) {
-    const unsigned start = result.size();
-    for (const auto& [at, wave] : r.points) {
-      const unsigned index = result.size();
-      auto prior = reuse(wave, index);
-      if (!prior && !bounded(wave)) {
-        result = wavetable(m);
-        jobs.clear();
-        return;
-      }
-      frames.push_back({at, std::move(prior), {}});
-      bool connect = m == mode::spectral && index > start;
-      if (connect) {
-        auto& from = frames[index - 1];
-        if (const auto* source = edge(from, frames.back())) {
-          from.correction = source->correction;
-          connect = false;
-        }
-      }
-      if (!frames.back().wave || connect) {
-        jobs.push_back({index, connect, {}});
-        if (!frames.back().wave) {
-          jobs.back().samples = wave;
-        }
-      }
+    result.frames.push_back(
+        {point->at, reuse ? previous->frames[reuse - 1].wave : nullptr, {}}
+    );
+    if (!reuse || incoming == table::edge::build) {
+      jobs.push_back({index, incoming == table::edge::build, reuse ? cycle{} : point->samples});
     }
-    result.paths.push_back({r.at, start, result.size()});
   }
 }
 
@@ -188,7 +96,7 @@ bool wavetable::matches(std::span<const row> input, mode m) const noexcept {
     }
     for (unsigned j = start; j < end; ++j) {
       const auto& source = r.points[j - start];
-      if (source.at != frames[j].at || !same(source.samples, frames[j].wave->original)) {
+      if (source.at != frames[j].at || !table::same(source.samples, frames[j].wave->original)) {
         return false;
       }
     }

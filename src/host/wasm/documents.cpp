@@ -1,10 +1,12 @@
 #include "document/document.hpp"
 #include "host/wasm/export.hpp"
+#include "host/wasm/tables.hpp"
 
 namespace {
 using namespace knf;
 std::vector<char> bytes;
 document::recordings decoded;
+std::vector<drawing_data> tables;
 } // namespace
 
 // called from the editor's own instance. decoded audio stays valid until the
@@ -35,8 +37,24 @@ void reference(const char* id, unsigned size, double rate) KNF_EXPORT(reference)
   decoded.emplace(std::string(id, size), std::move(item));
 }
 
+bool table_input(
+    const double* knots, unsigned count, unsigned length, unsigned mode
+) KNF_EXPORT(table_input) {
+  host::table_source source;
+  if (!source.read(knots, count, length, mode)) {
+    return false;
+  }
+  auto plan = std::make_shared<const wavetable::preparation>(source.rows, table_mode(mode));
+  if (!plan->valid()) {
+    return false;
+  }
+  tables.push_back(std::move(plan));
+  return true;
+}
+
 const char* check_edit() KNF_EXPORT(check_edit) {
-  return document::snapshot({bytes.data(), bytes.size()}, decoded, false).error;
+  return document::snapshot({bytes.data(), bytes.size()}, decoded, false, {.supplied = tables})
+      .error;
 }
 
 const float* samples(const char* key, unsigned length) KNF_EXPORT(samples) {
@@ -46,4 +64,5 @@ const float* samples(const char* key, unsigned length) KNF_EXPORT(samples) {
 
 void release_samples() KNF_EXPORT(release_samples) {
   decoded.clear();
+  tables.clear();
 }
