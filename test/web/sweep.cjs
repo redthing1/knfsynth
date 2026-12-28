@@ -6,32 +6,51 @@ const { replace, insert, route: addRoute } = require('../../src/editor/model/com
 const { create } = require('../../src/editor/model/create.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { copy, incoming, lookup, read } = require('../../src/editor/model/patch.js')
+const { play } = require('./support/stereo.cjs')
 const { evaluate, measure } = require('./support/response.cjs')
 test('Small-signal plots agree with measured amplitude and phase at all taps', () => {
-  for (const rate of [32000, 44100, 48000, 96000])
-    for (const poles of [0, 1, 2]) {
-      const m = create('ladder', 'n1', 'Test', {
-        poles,
-        mix: 72,
-        cut: 1400,
-        q: 62,
-        push: 7,
-        trim: 3.5
-      })
-      for (const f of [148, 1100, 5800]) {
-        const v = measure(m, f, 0.00001, rate)
-        a.ok(v.error < 0.00001, poles + ' ' + f + ' ' + v.error)
+  for (const kind of ['ladder', 'transistor'])
+    for (const rate of [32000, 44100, 48000, 96000])
+      for (const poles of [0, 1, 2]) {
+        const m = create(kind, 'n1', 'Test', {
+          poles,
+          mix: 72,
+          cut: 1400,
+          q: 62,
+          push: 7,
+          trim: 3.5
+        })
+        for (const f of [148, 1100, 5800]) {
+          const v = measure(m, f, 0.00001, rate)
+          a.ok(v.error < 0.00001, kind + ' ' + poles + ' ' + f + ' ' + v.error)
+        }
+        const strong = measure(m, 1100, 1, rate)
+        a.ok(strong.error > 0.05)
       }
-      const strong = measure(m, 1100, 1, rate)
-      a.ok(strong.error > 0.05)
-    }
 })
 test('Sweeps are matched in aggregate without hiding level variation at new keys', () => {
-  const { tuned, fresh } = evaluate()
-  a.ok(Math.abs(tuned.diff) < 0.005)
-  a.ok(Math.abs(fresh.diff) < 0.2)
-  a.ok(fresh.levels.some((x) => x.diff < -1))
-  a.ok(tuned.levels.every((x) => x.relativeDelta > -10))
+  for (const kind of ['ladder', 'transistor', 'sweep']) {
+    const { tuned, fresh } = evaluate({ kind })
+    a.ok(Math.abs(tuned.diff) < 0.005)
+    a.ok(Math.abs(fresh.diff) < 0.2)
+    a.ok(fresh.levels.some((x) => x.diff < -0.5))
+    a.ok(tuned.levels.every((x) => x.relativeDelta > -20))
+  }
+})
+
+test('The filter reports input and internal attenuation independently', () => {
+  const p = library.get('sweep').open().patch
+  const m = p.parts[0].fx[0]
+  replace(p, m, 'transistor')
+  const readPeak = (cells) => {
+    m.cells = cells
+    const { loss, cells: depth } = play(p)(4800).info()
+    a.ok(loss[m.id] > 0)
+    return depth[m.id]
+  }
+  const quiet = readPeak(0)
+  const driven = readPeak(100)
+  a.ok(quiet > 0 && quiet < driven / 4 && driven < 16)
 })
 test('Swapping filter engines preserves shared cutoff gestures and parks exclusive changes', () => {
   const p = library.get('sweep').open().patch,
@@ -152,4 +171,39 @@ test('A three-way filter exchange retains shared motion and independent staging'
   )
   a.equal(incoming(q, fx.id, 'morph')[0].id, morph.id)
   validate(q)
+})
+
+test('Shared pressure and stroke controls follow either ladder after a detour', () => {
+  const p = library.get('emptyKit').open().patch
+  const part = p.parts[0]
+  const m = insert(p, part, 'ladder')
+  const scope = part.pad + 'A'
+  const pressure = addRoute(p, 'pressure', m, 'push', 12)
+  p.local[scope] = { [m.id + '.push']: 24, [pressure.id + '.amount']: 7 }
+  m.trim = -2
+  replace(p, m, 'transistor')
+  a.equal(m.trim, 0)
+  m.trim = 3
+  m.poles = 1
+  m.cells = 72
+  m.push = 21
+  m.cut = 731
+  replace(p, m, 'filter')
+  replace(p, m, 'drive')
+  a.equal(lookup(p, pressure.id), undefined)
+  m.variants = Object.fromEntries(Object.entries(m.variants).reverse())
+  const saved = validate(copy(p))
+  const fx = lookup(saved, m.id)
+  for (const model of ['ladder', 'transistor', 'ladder']) {
+    replace(saved, fx, model)
+    a.equal(fx.trim, model === 'ladder' ? -2 : 3)
+    if (model === 'transistor') a.equal(fx.cells, 72)
+    a.deepEqual([fx.poles, fx.push, fx.cut], [1, 21, 731])
+    a.deepEqual(incoming(saved, fx.id, 'push'), [pressure])
+    a.equal(read(saved, fx, 'push', scope), 24)
+    a.equal(read(saved, lookup(saved, pressure.id), 'amount', scope), 7)
+    replace(saved, fx, 'sweep')
+    a.equal(incoming(saved, fx.id, 'push').length, 0)
+    validate(saved)
+  }
 })

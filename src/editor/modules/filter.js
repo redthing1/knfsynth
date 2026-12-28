@@ -1,5 +1,12 @@
 import { math } from '../../host/wasm/module.js'
-import { filterEngines, fields, labels, carries } from '../../knf/patch/catalog.js'
+import {
+  filterEngines,
+  ringingFilters,
+  resonanceOnset,
+  fields,
+  labels,
+  carries
+} from '../../knf/patch/catalog.js'
 import { group } from '../fabric/controls.js'
 import { div, row, span, $, $$ } from '../fabric/elements.js'
 import { freq } from '../fabric/parameter.js'
@@ -11,15 +18,19 @@ import { choice, pair, segments, drag } from '../workspace/controls.js'
 import { live, motion, activePlot } from '../workspace/live.js'
 import { switchType } from '../workspace/module_items.js'
 
-function input(m) {
-  const control = pair(m, 'push')
+function metered(m, key = 'push') {
+  const cells = key === 'cells'
+  const control = pair(m, key)
   const label = $('.pair-name', control)
-  label.title = 'Peak attenuation in the filter · 0–24 dB'
+  label.title = cells
+    ? 'Strongest attenuation inside the four stages · 0–16 dB'
+    : 'Peak attenuation at the input · 0–24 dB'
   label.classList.add('pre-gain')
   const meter = span('saturation')
   label.append(meter)
   motion(label, (info) => {
-    meter.style.width = clamp((info.loss?.[m.id] || 0) / 24) * 100 + '%'
+    const loss = cells ? info.cells?.[m.id] : info.loss?.[m.id]
+    meter.style.width = clamp((loss || 0) / (cells ? 16 : 24)) * 100 + '%'
   })
   return control
 }
@@ -32,11 +43,16 @@ function controls(m, big) {
   const select = (key) => choice(m, key, { arrows: false })
   const common = big ? [pair(m, 'trim')] : []
   if (m.kind === 'filter') return [select('type'), ...common]
-  if (m.kind === 'ladder') return [select('poles'), input(m), pair(m, 'bass'), ...common]
+  if (m.kind === 'ladder' || m.kind === 'transistor') {
+    const poles = big ? choice(m, 'poles', { group: true }) : select('poles')
+    const cells = m.kind === 'transistor' ? [metered(m, 'cells')] : []
+    const bass = big ? [] : [pair(m, 'bass')]
+    return [poles, metered(m), ...cells, ...bass, ...common]
+  }
   return [
     stops(m, 'morph', ['Low', 'Mid', 'High']),
     stops(m, 'band', ['Notch', 'Band']),
-    input(m),
+    metered(m),
     ...common
   ]
 }
@@ -107,7 +123,7 @@ export function filterBody(m, big) {
     line(path)
     area(fill(path))
     point(cut.fraction(), 0.91 - 0.82 * resonance.fraction())
-    const ringing = m.kind === 'sweep' && model.q > 90
+    const ringing = ringingFilters.includes(m.kind) && model.q > resonanceOnset
     g.text(freq(math.cutoff(model, key, rate)) + (ringing ? ' · Ring' : ''))
   }
   drag(

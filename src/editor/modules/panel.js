@@ -266,8 +266,10 @@ function dials(m, big) {
         : ['density', 'bend', 'bite', [gain, lvl]]
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
-    case 'filter':
+    case 'transistor':
     case 'ladder':
+      return big ? ['cut', 'q', 'bass', 'key', 'mix'] : ['cut', 'q', 'key', 'mix']
+    case 'filter':
       return ['cut', 'q', 'key', 'mix']
     case 'body':
       return big

@@ -1,6 +1,6 @@
 'use strict'
 const { engine, math, library, renderNote } = require('../setup.cjs')
-const { addPart, insert } = require('../../../src/editor/model/compose.js')
+const { addPart, insert, replace } = require('../../../src/editor/model/compose.js')
 const { build } = require('../../../src/editor/model/create.js')
 const { media } = require('../../../src/editor/model/material.js')
 const rate = 48000
@@ -63,6 +63,7 @@ function measure(m, f, level = 0.00001, sr = rate) {
 }
 function evaluate(opts = {}) {
   const { patch: a, other: b } = library.get('sweep').open()
+  if (opts.kind) replace(b, b.parts[0].fx[0], opts.kind)
   if (opts.zero) b.parts[0].fx[0].trim = 0
   function set(pairs) {
     let ar = 0,

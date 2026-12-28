@@ -6,11 +6,13 @@
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/sweep.hpp"
+#include "knf/dsp/effects/transistor.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
 #include <complex>
 #include <optional>
+#include <variant>
 
 namespace knf::dsp {
 
@@ -21,10 +23,13 @@ std::complex<double> filter_response(
     const control_values&, double frequency, double key, double rate
 ) noexcept;
 
-struct filter_state {
+struct filter_registers {
   double a{}, b{}, c{}, d{};
-  double peak{};
-  sweep_state sweep;
+};
+
+struct filter_state {
+  std::variant<filter_registers, sweep_state, transistor_state> circuit;
+  filter_peaks peaks;
 
   void run(
       const control_values&, double key, double rate, std::span<float> audio, bool gated = true
@@ -128,7 +133,7 @@ public:
       unsigned slot, module_view, double key, double rate, const effect_block&
   ) noexcept;
   return_peaks take_return(unsigned slot) noexcept;
-  double take_peak(unsigned slot) noexcept;
+  filter_peaks take_filter(unsigned slot) noexcept;
   double ringing_decay(unsigned slot) const noexcept;
   double chorus_phase(unsigned slot) const noexcept;
 };

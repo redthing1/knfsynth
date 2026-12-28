@@ -1,23 +1,15 @@
 #pragma once
 
-#include "knf/patch/catalog.hpp"
-
-#include <array>
-#include <complex>
-#include <span>
+#include "knf/dsp/effects/resonance.hpp"
 
 namespace knf::dsp {
 
 class sweep_state {
-  std::array<double, 4> up{}, down{};
-  double band{}, low{}, power{};
-  unsigned quiet{};
+  halfband<4> oversample;
+  resonant_filter<2> circuit;
+  double power{};
 
 public:
-  static constexpr double tail_ms = 64;
-
-  // a note can ring until its amp closes. on a shared bus, pass the
-  // sample rate to release the oscillator after the last input dies away.
   void run(
       const control_values&,
       double cutoff,

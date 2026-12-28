@@ -34,7 +34,7 @@ struct meter_sink {
   virtual void decay(node_id, double age, double selected) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
-  virtual void loss(node_id, double) noexcept = 0;
+  virtual void loss(node_id, double input, double cells) noexcept = 0;
   virtual ~meter_sink() = default;
 };
 

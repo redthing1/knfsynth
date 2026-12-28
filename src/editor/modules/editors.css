@@ -805,8 +805,13 @@
   stroke-width: 1.5;
   stroke-dasharray: 5 2;
 }
-.pair-name.pre-gain {
+.knf .pair-name.pre-gain {
   position: relative;
+  overflow: visible;
+  flex: 1;
+}
+.pre-gain + .kf-slot {
+  display: none;
 }
 .pre-gain .saturation {
   position: absolute;
@@ -817,6 +822,9 @@
   width: 0;
   transition: width 55ms linear;
 }
+.module:not(.large) .filter-editor .parameters {
+  gap: 2px;
+}
 .knf .filter-editor .kf-group {
   width: 100%;
   flex: none;
@@ -826,6 +834,9 @@
   min-width: 0;
   padding: 0 2px;
   width: auto;
+}
+.knf .filter-editor .display .kf-group {
+  grid-template-columns: repeat(var(--kf-cols), minmax(max-content, 1fr));
 }
 .knf .filter-editor .parameters .shapes {
   gap: 1px;

@@ -24,9 +24,9 @@ double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
   double release = 0;
   for (const auto& effect : chain) {
     const auto& spec = effect.controls.spec();
-    if (spec.kind() == module_kind::sweep && spec.values(note.scope).on()) {
+    if (is_ringing_filter(spec.kind()) && spec.values(note.scope).on()) {
       // a self-oscillating filter can excite the next one until it settles.
-      release += dsp::sweep_state::tail_ms;
+      release += dsp::resonance_tail_ms;
     } else if (spec.kind() == module_kind::body) {
       const auto& model = spec.values(note.scope);
       if (model.on()) {

@@ -8,27 +8,9 @@ using complex = std::complex<double>;
 
 // two allpass paths approximate half a sample of relative delay.
 // coefficients fitted for the passband up to .445 of the host rate.
-constexpr std::array halfband{
+constexpr std::array taps{
     .113731233425643, .373455774804628, .646202196588545, .883324917086534
 };
-using memory = std::array<double, halfband.size()>;
-
-double phase(memory& state, unsigned side, double input) noexcept {
-  for (unsigned i = side; i < halfband.size(); i += 2) {
-    const double output = state[i] + halfband[i] * input;
-    state[i] = input - halfband[i] * output;
-    input = output;
-  }
-  return input;
-}
-
-complex phase_response(unsigned side, complex delay) noexcept {
-  complex result = 1;
-  for (unsigned i = side; i < halfband.size(); i += 2) {
-    result *= (halfband[i] + delay) / (1. + halfband[i] * delay);
-  }
-  return result;
-}
 
 struct shape {
   double g, damping, trim;
@@ -36,7 +18,7 @@ struct shape {
 
   shape(const control_values& m, double cutoff) noexcept {
     g = std::tan(signal::pi * .5 * cutoff);
-    const double q = (90 - m.q()) * .01;
+    const double q = (catalog::resonance_onset - m.q()) * .01;
     damping = q * (.6 + 1.6 * q * q);
     trim = signal::gain(m.trim());
 
@@ -119,72 +101,24 @@ void sweep_state::run(
 ) noexcept {
   const shape mix(m, cutoff);
   loop filter(mix, m.push());
-  const double wet = m.mix() * .01;
-  const auto hold = unsigned(idle_rate * .04);
-  const auto stop = unsigned(idle_rate * tail_ms * .001);
-
-  for (auto& sample : audio) {
-    const double input = sample;
-    quiet = stop && std::abs(input) < 1e-7 ? quiet + 1 : 0;
-    if (stop && quiet >= stop) {
-      if (quiet == stop) {
-        *this = {};
-      }
-      quiet = stop;
-      sample = float((1 - wet) * input);
-      continue;
-    }
-
-    const double prior_band = band;
-    const double prior_low = low;
-    const double first = filter.step(phase(up, 0, input), band, low, power);
-    const double second = filter.step(phase(up, 1, input), band, low, power);
-    const double output = .5 * (phase(down, 1, first) + phase(down, 0, second));
-    sample = float(input + wet * (mix.trim * output - input));
-
-    if (quiet > hold) {
-      // end the oscillation without muting a new attack or reviving a
-      // hidden oscillator when input returns halfway through the fade.
-      const double before = prior_band * prior_band + prior_low * prior_low;
-      const double after = band * band + low * low;
-      const double limit = after > before ? std::sqrt(before / after) : 1;
-      const double release = limit * (1 - 660 / idle_rate);
-      band *= release;
-      low *= release;
-    }
-  }
-  peak = std::max(peak, filter.peak * filter.peak - 1);
-
-  // an impulse leaves tiny allpass limit cycles on hosts that preserve
-  // subnormals. clear them per block below the range of a float input.
-  const auto quieten = [](double& value) {
-    if (std::abs(value) < 1e-60) {
-      value = 0;
-    }
+  auto& [band, low] = circuit.state;
+  const auto process = [&](double x) {
+    return oversample.process(taps, x, [&](double y) {
+      return filter.step(y, band, low, power);
+    });
   };
-  for (unsigned i = 0; i < up.size(); ++i) {
-    quieten(up[i]);
-    quieten(down[i]);
-  }
-  quieten(band);
-  quieten(low);
-  quieten(power);
+
+  circuit.run(audio, mix.trim, m.mix() * .01, idle_rate, process, [this] { *this = {}; });
+  peak = std::max(peak, filter.peak * filter.peak - 1);
+  oversample.clear_tiny_values();
+  clear_tiny(power);
 }
 
 complex sweep_response(const control_values& m, double frequency, double cutoff) noexcept {
   const shape mix(m, cutoff);
-  const double angle = signal::pi * frequency;
-  const auto step = std::polar(1., angle);
-  const auto delay = 1. / (step * step);
-  const auto a = phase_response(0, delay) * step;
-  const auto b = phase_response(1, delay);
-
-  // include both bands of the 2x path, and its phase against the dry input.
-  const auto base = b + a;
-  const auto image = b - a;
-  const double x = std::tan(.5 * angle);
-  return .25 * mix.trim / step *
-         (base * base * mix.response(x, mix.g) - image * image * mix.response(-1, x * mix.g));
+  return mix.trim * halfband_response(taps, frequency, [&](double f) {
+           return mix.response(std::tan(signal::pi * f), mix.g);
+         });
 }
 
 } // namespace knf::dsp

@@ -90,6 +90,7 @@ function monitor(nodeIds, announce) {
       cursor = {},
       decay = {},
       loss = {},
+      cells = {},
       x = {},
       locks = {},
       steps = {},
@@ -115,7 +116,8 @@ function monitor(nodeIds, announce) {
         else beats = value
       } else if (type === 13) decay[key] = { age: value }
       else if (type === 14) decay[key].selected = value
-      else if (type >= 15) (controls[key] ??= [])[type - 15] = value
+      else if (type === 15) cells[key] = value
+      else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
     const result = {
@@ -130,6 +132,7 @@ function monitor(nodeIds, announce) {
       cursor,
       decay,
       loss,
+      cells,
       levels,
       step,
       count,

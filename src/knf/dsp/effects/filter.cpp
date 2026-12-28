@@ -1,5 +1,6 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/ladder.hpp"
 #include "knf/dsp/signal.hpp"
 
 namespace knf::dsp {
@@ -18,10 +19,6 @@ double damping_for(const control_values& settings) noexcept {
 
 double feedback_for(const control_values& settings) noexcept {
   return 3.86 * std::pow(settings.q() * .01, 1.55);
-}
-
-double compensation(const control_values& settings, double feedback) noexcept {
-  return signal::gain(settings.trim()) * (1 + feedback * settings.bass() * .01);
 }
 
 constexpr double formant_ratio = 1.76;
@@ -55,7 +52,7 @@ struct state_variable_stage {
 };
 
 void run_svf(
-    filter_state& state,
+    filter_registers& state,
     const control_values& settings,
     double frequency,
     std::span<float> audio
@@ -118,7 +115,8 @@ double saturate(double input, double feedback, double drive, double& peak) noexc
 }
 
 void run_ladder(
-    filter_state& state,
+    filter_registers& state,
+    double& peak,
     const control_values& settings,
     double frequency,
     std::span<float> audio
@@ -128,11 +126,12 @@ void run_ladder(
   const double feedback = feedback_for(settings);
   const double loop_gain = feedback * h * h * h * h;
 
-  const double trim = compensation(settings, feedback);
-  const double drive = .35 * signal::gain(settings.push());
+  const double trim = ladder_gain(settings, feedback);
+  const double drive = ladder_drive(settings);
+  const unsigned tap = ladder_tap(settings);
   const double mix = settings.mix() * .01;
 
-  auto& [a, b, c, d, peak, sweep] = state;
+  auto& [a, b, c, d] = state;
   for (auto& sample : audio) {
     const double input = sample;
     const double history = (1 - h) * (d + h * (c + h * (b + h * a)));
@@ -148,7 +147,7 @@ void run_ladder(
     c = 2 * p3 - c;
     d = 2 * p4 - d;
 
-    const double wet = settings.poles() == 0 ? p2 : settings.poles() == 1 ? p3 : p4;
+    const double wet = tap == 1 ? p2 : tap == 2 ? p3 : p4;
     sample = float(input + mix * (trim * wet - input));
   }
 }
@@ -180,14 +179,17 @@ complex svf_response(const control_values& settings, double normalized, double a
 }
 
 complex ladder_response(const control_values& settings, double normalized, double at) noexcept {
-  const auto pole = 1. / complex{1., warp(normalized) / warp(at)};
-  const auto second = pole * pole;
-  const auto fourth = second * second;
-  const auto tap = settings.poles() == 0   ? second
-                   : settings.poles() == 1 ? second * pole
-                                           : fourth;
   const double feedback = feedback_for(settings);
-  return compensation(settings, feedback) * tap / (1. + feedback * fourth);
+  const double ratio = warp(normalized) / warp(at);
+  return ladder_gain(settings, feedback) *
+         ladder_transfer(ratio, feedback, ladder_tap(settings));
+}
+
+template <class Model> Model& select(auto& circuit) noexcept {
+  if (auto* existing = std::get_if<Model>(&circuit)) {
+    return *existing;
+  }
+  return circuit.template emplace<Model>();
 }
 
 } // namespace
@@ -209,6 +211,8 @@ std::complex<double> filter_response(
   std::complex<double> wet;
   if (m.kind() == module_kind::sweep) {
     wet = sweep_response(m, x, at);
+  } else if (m.kind() == module_kind::transistor) {
+    wet = transistor_response(m, x, at);
   } else if (m.kind() == module_kind::ladder) {
     wet = ladder_response(m, x, at);
   } else {
@@ -222,11 +226,13 @@ void filter_state::run(
 ) noexcept {
   const double frequency = cutoff(settings, key, rate) / rate;
   if (settings.kind() == module_kind::filter) {
-    run_svf(*this, settings, frequency, audio);
+    run_svf(select<filter_registers>(circuit), settings, frequency, audio);
   } else if (settings.kind() == module_kind::sweep) {
-    sweep.run(settings, frequency, audio, peak, gated ? 0 : rate);
+    select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, gated ? 0 : rate);
+  } else if (settings.kind() == module_kind::transistor) {
+    select<transistor_state>(circuit).run(settings, frequency, audio, peaks, gated ? 0 : rate);
   } else {
-    run_ladder(*this, settings, frequency, audio);
+    run_ladder(select<filter_registers>(circuit), peaks.input, settings, frequency, audio);
   }
 }
 

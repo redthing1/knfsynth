@@ -125,10 +125,18 @@ const filterPorts = {
   mix: range('Mix', 100),
   key: { ...percent('Track'), noteOnly: true }
 }
-// gain staging belongs to a model, including its pressure and velocity routes.
+// the two ladders share input gestures, but each model keeps its own output trim.
 const filterDrive = (initial) => db('Input', initial, 0, 36)
 const filterTrim = () => ({ ...db('Trim', 0, -24), digits: 2 })
-const filterEngines = ['filter', 'ladder', 'sweep']
+const ladderPorts = {
+  ...filterPorts,
+  poles: choice('Output', ['12 dB', '18 dB', '24 dB'], 2),
+  push: filterDrive(10),
+  bass: range('Bass', 85)
+}
+const ringingFilters = ['sweep', 'transistor']
+const resonanceOnset = 90
+const filterEngines = ['filter', 'ladder', ...ringingFilters]
 const operations = {
   add: 'Add',
   multiply: 'Multiply',
@@ -313,19 +321,18 @@ const defs = {
     type: choice('Filter', ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']),
     trim: filterTrim()
   },
-  ladder: {
-    ...filterPorts,
-    poles: choice('Output', ['12 dB', '18 dB', '24 dB'], 2),
-    push: filterDrive(10),
-    bass: range('Bass', 85),
-    trim: filterTrim()
-  },
+  ladder: { ...ladderPorts, trim: filterTrim() },
   sweep: {
     ...filterPorts,
     morph: { ...range('Morph'), hint: 'Low pass through the centre to high pass' },
     band: { ...range('Centre'), hint: 'At the midpoint, blend from notch to band pass' },
     push: filterDrive(8),
     trim: filterTrim()
+  },
+  transistor: {
+    ...ladderPorts,
+    trim: filterTrim(),
+    cells: { ...range('Cells', 75), hint: 'Bend the four stages harder as the signal rises' }
   },
   drive: {
     on: toggle,
@@ -504,6 +511,7 @@ const labels = {
   filter: 'Filter',
   ladder: 'Ladder',
   sweep: 'Sweep',
+  transistor: 'Transistor',
   body: 'Resonator',
   drive: 'Drive',
   chorus: 'Chorus',
@@ -685,6 +693,8 @@ export {
   mixers,
   stereoEffects,
   filterEngines,
+  ringingFilters,
+  resonanceOnset,
   carries,
   canDrive,
   fixed

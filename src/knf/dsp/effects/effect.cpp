@@ -164,11 +164,12 @@ return_peaks effect::take_return(unsigned slot) noexcept {
   return mix;
 }
 
-double effect::take_peak(unsigned slot) noexcept {
-  auto& sides = states.get<pair<filter_channel>>(slot);
-  return std::max(
-      std::exchange(sides[0].current.peak, 0.), std::exchange(sides[1].current.peak, 0.)
-  );
+filter_peaks effect::take_filter(unsigned slot) noexcept {
+  filter_peaks result;
+  for (auto& side : states.get<pair<filter_channel>>(slot)) {
+    result.include(std::exchange(side.current.peaks, {}));
+  }
+  return result;
 }
 
 double effect::chorus_phase(unsigned slot) const noexcept {

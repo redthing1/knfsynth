@@ -24,7 +24,9 @@ Click **+ Sub** for an independent sine one octave down. Change **Tune** on the 
 
 Open [Sweep](../web/index.html#sweep/desk). Under the filter graph, choose **Sweep**. Click **Mid**, then **Notch** or **Band**. Turn **Morph** through that middle sound from low-pass to high-pass. **Centre** blends the two midpoints. Drag the plot for cutoff and resonance. Above 90% resonance a short attack can start a ringing tone. Raise **Input** to compress it. The line shows the response at low levels. The meter under Input shows how hard the filter is working.
 
-Switch between **SVF**, **Ladder** and **Sweep**. Cutoff, resonance, tracking, mix and their assignments follow you. Each model remembers its own shape, input and trim.
+Switch between **SVF**, **Ladder**, **Sweep** and **Transistor** while the notes repeat. Cutoff, resonance, tracking, mix and their assignments follow you. Each filter remembers its own **Trim**.
+
+**Ladder** and **Transistor** share the 12, 18 and 24 dB slopes, **Bass** compensation and pressure on **Input**. On Transistor, push **Input** to 20 dB and move **Cells**. The bars below these controls show how hard you’re driving the input and the four stages inside the filter. The sound can change even when the line stays still.
 
 Open [Lilt](../web/index.html#lilt/desk). Start the pattern. Choose **+ Source → FM**. Hold the headphones beside **Wavetable** to try it. Click the name to add it. Click **FM → Wire** on Wavetable to compare modulation modes or choose another receiver. **Mix only** removes the connection and keeps the direct level.
 

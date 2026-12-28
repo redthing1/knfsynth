@@ -12,7 +12,7 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     return;
   }
   const bool lane = spec.kind() == module_kind::lane;
-  if (!lane && spec.kind() != module_kind::ladder && spec.kind() != module_kind::sweep) {
+  if (!lane && spec.kind() != module_kind::ladder && !is_ringing_filter(spec.kind())) {
     return;
   }
 
@@ -21,7 +21,7 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
   const unsigned start = shared ? 0 : slot;
   const unsigned end = shared ? node.processor.size() : slot + 1;
   dsp::return_peaks peaks;
-  double loss = 0;
+  dsp::filter_peaks loss;
   for (unsigned i = start; i < end; ++i) {
     const bool heard = i == slot;
     if (lane) {
@@ -30,14 +30,14 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
         peaks.include(side.input, side.output);
       }
     } else {
-      const double peak = node.processor.take_peak(i);
+      const auto peak = node.processor.take_filter(i);
       if (heard) {
-        loss = std::max(loss, peak);
+        loss.include(peak);
       }
     }
   }
   if (!lane) {
-    sink.loss(spec.id, 10 * std::log10(1 + loss));
+    sink.loss(spec.id, 10 * std::log10(1 + loss.input), 10 * std::log10(1 + loss.cells));
   } else if (peaks.input > 0) {
     sink.levels(spec.id, peaks.input, peaks.output);
   }

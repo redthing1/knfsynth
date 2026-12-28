@@ -87,7 +87,7 @@ void monitor::active(node_id id, player::part_meter value) noexcept {
 }
 
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {
-  record(15 + port, id, value);
+  record(16 + port, id, value);
 }
 
 void monitor::decay(node_id id, double age, double selected) noexcept {
@@ -104,8 +104,11 @@ void monitor::levels(node_id id, double input, double output) noexcept {
   record(11, id, output);
 }
 
-void monitor::loss(node_id id, double value) noexcept {
-  record(2, id, value);
+void monitor::loss(node_id id, double input, double cells) noexcept {
+  record(2, id, input);
+  if (cells > 0) {
+    record(15, id, cells);
+  }
 }
 
 const double* monitor::read(player::instrument& player, node_id pad, double rate) noexcept {

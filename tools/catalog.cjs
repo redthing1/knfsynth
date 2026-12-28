@@ -32,6 +32,8 @@ const {
   tableModes,
   audioLinks,
   filterEngines,
+  ringingFilters,
+  resonanceOnset,
   kinds,
   fields: ports,
   bandEdges
@@ -125,6 +127,7 @@ inline constexpr std::string_view table_modes[] = {${Object.keys(tableModes)
 inline constexpr std::string_view kind_names[] = {${kinds.map((k) => JSON.stringify(k)).join(', ')}};
 inline constexpr std::string_view drawing_keys[] = {${kinds.map((k) => JSON.stringify(shapes[k]?.key || '')).join(', ')}};
 inline constexpr std::string_view colors[] = {${colors.map((c) => JSON.stringify(c)).join(', ')}};
+inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};
 inline constexpr double lfo_beats[] = {${Object.values(lfoRates).join(', ')}};
@@ -201,6 +204,7 @@ constexpr bool is_bipolar(module_kind k) noexcept { return ${kindTest(bipolarSou
 constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulators)}; }
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }
+constexpr bool is_ringing_filter(module_kind k) noexcept { return ${kindTest(ringingFilters)}; }
 constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngines)}; }
 constexpr bool stereo_only(module_kind k) noexcept { return ${kindTest(stereoEffects)}; }
 constexpr bool is_mixer(module_kind k) noexcept { return ${kindTest(mixers)}; }

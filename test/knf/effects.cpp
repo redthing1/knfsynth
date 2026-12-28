@@ -8,22 +8,10 @@ using namespace knf;
 using namespace knf::dsp;
 
 namespace {
-void check_sweep() {
-  constexpr double rate = 48000;
-  auto m = defaults(module_kind::sweep);
-  m[param::cut] = 2200;
-  m[param::q] = 80;
-  m[param::morph] = 50;
-  m[param::band] = 0;
-  m[param::mix] = 100;
-  m[param::trim] = 0;
-  CHECK(std::abs(filter_response(m, 2200, 60, rate)) < 1e-4);
-  m[param::band] = 100;
-  CHECK(std::abs(filter_response(m, 2200, 60, rate)) > 10);
 
-  // check the complex gain including the phase of the parallel dry path.
-  m[param::morph] = 39;
-  m[param::band] = 65;
+void check_complex_gain(control_values m) {
+  constexpr double rate = 48000;
+  // a parallel dry path makes this sensitive to resampler phase.
   m[param::mix] = 57;
   m[param::trim] = -3;
   filter_state state;
@@ -42,18 +30,20 @@ void check_sweep() {
     const auto expected = filter_response(m, frequency, 60, rate);
     CHECK(std::abs(measured / double(impulse) - expected) < 2e-5);
   }
+}
+
+void check_filter_ringing(control_values m) {
+  constexpr double rate = 48000;
+  filter_state state;
+  std::array<float, 8192> wave{};
 
   // a short impulse starts the oscillator. tracking one octave up makes
   // the full cycle 48 samples. compare opposite and equal phases.
-  m[param::morph] = 0;
   m[param::cut] = 500;
   m[param::key] = 100;
   m[param::q] = 100;
-  m[param::push] = 8;
   m[param::mix] = 100;
   m[param::trim] = 0;
-  state = {};
-  wave.fill(0);
   wave[0] = .1f;
   state.run(m, 72, rate, wave);
   const auto peak = *std::max_element(wave.end() - 1024, wave.end());
@@ -64,14 +54,37 @@ void check_sweep() {
   }
 
   // the same filter on a shared bus must return to digital silence.
-  sweep_state shared;
+  filter_state shared;
   wave.fill(0);
   wave[0] = .1f;
-  double gain = 0;
-  shared.run(m, 1000 / rate, wave, gain, rate);
-  CHECK(gain > 0 && *std::max_element(wave.begin(), wave.begin() + 1800) > .1f);
+  shared.run(m, 72, rate, wave, false);
+  CHECK(shared.peaks.input > 0 && *std::max_element(wave.begin(), wave.begin() + 1800) > .1f);
   CHECK(std::all_of(wave.begin() + 4096, wave.end(), [](float x) { return x == 0; }));
+}
 
+void check_sweep() {
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::sweep);
+  m[param::cut] = 2200;
+  m[param::q] = 80;
+  m[param::morph] = 50;
+  m[param::band] = 0;
+  m[param::mix] = 100;
+  m[param::trim] = 0;
+  CHECK(std::abs(filter_response(m, 2200, 60, rate)) < 1e-4);
+  m[param::band] = 100;
+  CHECK(std::abs(filter_response(m, 2200, 60, rate)) > 10);
+
+  m[param::morph] = 39;
+  m[param::band] = 65;
+  check_complex_gain(m);
+
+  m[param::morph] = 0;
+  m[param::push] = 8;
+  check_filter_ringing(m);
+
+  filter_state state;
+  std::array<float, 8192> wave{};
   // at 15 kHz no higher harmonic fits below nyquist. a large departure
   // from the sine recurrence means the resonance has folded back.
   m[param::cut] = 15000;
@@ -81,11 +94,44 @@ void check_sweep() {
   for (unsigned i = 0; i < wave.size(); ++i) {
     wave[i] = float(std::sin(step * i));
   }
-  state = {};
   state.run(m, 60, rate, wave);
   for (unsigned i = 4096; i < wave.size(); ++i) {
     CHECK(std::abs(wave[i] - 2 * std::cos(step) * wave[i - 1] + wave[i - 2]) < .001);
   }
+}
+
+void check_transistor() {
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::transistor);
+  m[param::cut] = 2200;
+  m[param::q] = 80;
+  for (unsigned tap = 0; tap < 3; ++tap) {
+    m[param::poles] = tap;
+    check_complex_gain(m);
+  }
+  m[param::push] = 15;
+  check_filter_ringing(m);
+
+  // only the fundamental fits at this frequency. bound the folded
+  // harmonics relative to its level even under maximum input drive.
+  m[param::cut] = 16500;
+  m[param::push] = 36;
+  m[param::q] = 73;
+  constexpr double step = signal::tau * 10541 / rate;
+  std::array<float, 8192> wave{};
+  for (unsigned i = 0; i < wave.size(); ++i) {
+    wave[i] = float(.85 * std::sin(step * i));
+  }
+  filter_state state;
+  state.run(m, 60, rate, wave);
+  double residual = 0;
+  double power = 0;
+  for (unsigned i = 4096; i < wave.size(); ++i) {
+    const double error = wave[i] - 2 * std::cos(step) * wave[i - 1] + wave[i - 2];
+    residual += error * error;
+    power += wave[i] * wave[i];
+  }
+  CHECK(power > 1 && residual < 1e-4 * power);
 }
 
 void check_modes() {
@@ -181,6 +227,7 @@ void check_chorus() {
 void check_effects() {
   check_modes();
   check_sweep();
+  check_transistor();
   check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;
@@ -225,8 +272,9 @@ void check_effects() {
         block[i] = float(25 * std::sin(.17 * (j * block.size() + i)));
       }
       state.run(next, 60, rate, block);
-      CHECK(std::isfinite(state.a) && std::isfinite(state.b));
-      CHECK(std::isfinite(state.c) && std::isfinite(state.d));
+      const auto& [a, b, c, d] = std::get<filter_registers>(state.circuit);
+      CHECK(std::isfinite(a) && std::isfinite(b));
+      CHECK(std::isfinite(c) && std::isfinite(d));
       for (float x : block) {
         CHECK(std::isfinite(x) && std::abs(x) < 300);
       }

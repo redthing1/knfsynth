@@ -29,7 +29,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void decay(node_id, double age, double selected) noexcept override;
   void cursor(node_id, double) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
-  void loss(node_id, double) noexcept override;
+  void loss(node_id, double input, double cells) noexcept override;
 
 public:
   const double* read(player::instrument&, node_id pad, double rate) noexcept;
