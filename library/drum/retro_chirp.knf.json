@@ -578,7 +578,7 @@
           "shape": 0.32,
           "skew": 42,
           "sub": 0,
-          "ratio": 6.349604,
+          "ratio": 5.65692,
           "to": ""
         }
       ],
@@ -590,10 +590,10 @@
         "name": "Amp",
         "on": 1,
         "a": 1.9,
-        "d": 94,
+        "d": 116,
         "s": 0,
         "r": 38,
-        "curve": -16,
+        "curve": -20,
         "wait": 0,
         "level": -12,
         "pan": -12,
@@ -1136,7 +1136,7 @@
       "id": "n2",
       "kind": "macro",
       "name": "Chirp",
-      "value": 41,
+      "value": 50,
       "color": "red"
     },
     {
@@ -1185,10 +1185,10 @@
       "name": "Sweep",
       "on": 1,
       "a": 0.12,
-      "d": 70,
+      "d": 50,
       "s": 0,
       "r": 18,
-      "curve": -21,
+      "curve": -15,
       "wait": 0,
       "color": "lime"
     },
@@ -1330,7 +1330,7 @@
       "from": "n64",
       "to": "n62",
       "key": "pitch",
-      "amount": -11,
+      "amount": -5,
       "via": ""
     },
     {
@@ -1339,12 +1339,12 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 0,
+      "scale": 1,
       "viaAmount": 100,
       "from": "n2",
       "to": "n62",
       "key": "pitch",
-      "amount": 9,
+      "amount": 12,
       "via": ""
     },
     {
@@ -1353,12 +1353,12 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 0,
+      "scale": 1,
       "viaAmount": 100,
       "from": "n2",
       "to": "n64",
       "key": "d",
-      "amount": 92,
+      "amount": 36,
       "via": ""
     },
     {
@@ -1433,9 +1433,9 @@
       "n52.pan": -6
     },
     "n60B": {
-      "n65.amount": 7,
+      "n65.amount": 5,
       "n62.pitch": -5,
-      "n62.d": 112,
+      "n62.d": 124,
       "n62.pan": 17,
       "n67.level": -10
     },
