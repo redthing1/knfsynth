@@ -57,6 +57,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | Sound | Edit |
 | --- | --- |
 | [Porcelain](../web/index.html#porcelain/desk) | Two rings beat against each other. Stop playback and set **Shell → Tune → #2** to `262 Hz`. Play middle C and undo to compare. Switch to [B](../web/index.html#porcelain/desk/b) and raise **Pressure** to bow the same shell. |
+| [Keel](../web/index.html#keel/desk) | The first two Strip controls set the speed and depth of the fall. On Amp, **Pitch** bends the entire part. Hold the headphones beside **Bite** to isolate the filtered upper stack. [B](../web/index.html#keel/desk/b) adds a phase input and a separate **Grain** path. |
 | [Sateen](../web/index.html#sateen/desk) | Click **Swell** above the keys, then **2 editors**. Hold a chord and turn Swell. **Bloom** brings in chorus on A. On [B](../web/index.html#sateen/desk/b) it spreads five voices before the filter. Click **Unison** and drag a dot sideways for stereo or vertically for pitch. |
 | [Oriel](../web/index.html#oriel/desk) | Play a chord. Click **Touch** and turn **Reach** down to soften the attack. Click **Edit 6** and use the headphones beside **Frame** to hear each cycle. Drag to draw, **Shift** for a line or **Alt** to rotate. |
 | [Kiln](../web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](../web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |

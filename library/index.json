@@ -20,6 +20,7 @@
       "dock": "Strip",
       "hold": 510
     },
+    "keel": { "category": "Bass", "first": 24, "dock": "Strip", "hold": 478 },
     "relay": {
       "category": "Bass",
       "first": 36,
