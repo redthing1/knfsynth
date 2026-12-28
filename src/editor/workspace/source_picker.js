@@ -11,6 +11,7 @@ import { cmd, div, row, span } from '../fabric/elements.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
 import { Parameter } from '../fabric/parameter.js'
 import { browse } from '../library/browser.js'
+import { afterSources } from '../model/patch.js'
 import { feedChoice, sourceChoice } from '../model/choices.js'
 import { inputUnits } from '../model/oscillators.js'
 import { endAudition } from './audition.js'
@@ -25,10 +26,10 @@ const roles = [
   ...audioLinks.map(({ name, short }) => ({ name, text: short }))
 ]
 
-function destination(targets, focus, change = endAudition) {
+function destination(targets, focus, { change = endAudition, mix } = {}) {
   const chosen = targets.find((m) => m.id === focus) || targets.find((m) => !m.to) || targets[0]
   const visible = span('source-target')
-  const amp = span('mix-amp', 'Amp')
+  const direct = span('mix-receiver', mix?.name || '')
   const index = targets.indexOf(chosen)
   const choices =
     targets.length > 1
@@ -40,12 +41,13 @@ function destination(targets, focus, change = endAudition) {
         })
       : null
   const selector = choices ? select(choices, { arrows: false }) : span('mix-receiver', chosen.name)
-  visible.append(amp, selector)
+  if (mix) visible.append(direct)
+  visible.append(selector)
   return {
     visible,
     selected: () => targets[choices?.value ?? index],
     connect(on) {
-      amp.hidden = on
+      direct.hidden = on
       selector.hidden = !on
     }
   }
@@ -56,7 +58,9 @@ function chooseSource(anchor, part) {
   const targets = part.sources.filter(canDrive)
   let header
   const list = div('')
-  const target = targets.length ? destination(targets, editor.view.focus) : null
+  const target = targets.length
+    ? destination(targets, editor.view.focus, { mix: afterSources(part) })
+    : null
   if (target) {
     const type = segments('Add as', roles, 'Mix', (_, i) => show(i))
     header = row('add-as', type, span('connector', '→'), target.visible)
@@ -104,7 +108,7 @@ export function addSound(part) {
 
 function chooseRoute(anchor, source, targets, related) {
   const s = editor.session
-  const target = destination(targets, source.to, show)
+  const target = destination(targets, source.to, { change: show })
   target.connect(true)
   const heading = row(
     'add-as routing-head',

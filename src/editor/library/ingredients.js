@@ -3,7 +3,7 @@ import { span, marker } from '../fabric/elements.js'
 import { groups } from '../model/groups.js'
 import { bandName } from '../model/outlets.js'
 import { media } from '../model/material.js'
-import { chainNodes, constituents, partEnabled, read } from '../model/patch.js'
+import { chainNodes, constituents, partEnabled, read, signalChain } from '../model/patch.js'
 import { color } from '../workspace/context.js'
 
 export function path(p, b, pad, stroke = 'both') {
@@ -50,7 +50,8 @@ export function path(p, b, pad, stroke = 'both') {
   const groupsIn = groups.mixer(b)
   const branches = groups.lanes(b).map(mix)
   const input = [mix(), ...branches.map((name) => '(' + name + ')')].filter(Boolean).join(' + ')
-  const stages = series(groupsIn ? b.fx.slice(1) : b.fx)
+  const order = b.preAmp ? signalChain(b) : b.fx
+  const stages = series(groupsIn ? order.slice(1) : order)
   const signal = [input, stages].filter(Boolean).join(' › ')
   const chain = [...links, signal].filter(Boolean).join('   /   ')
   return label ? label + ' · ' + chain : chain

@@ -129,8 +129,9 @@ function cap(m, big, pages) {
       )
     : button(title, () => highlight(m.id), 'flat node-title')
   if (type) label.append(symbol('down'))
-  if (chain.movable(m)) label.dataset.insert = m.id
-  if (title !== patchLabels[m.kind])
+  if (chain.reorderable(m)) label.dataset.insert = m.id
+  if (m.kind === 'amp') label.title = 'Drag along the main path to move the envelope'
+  else if (title !== patchLabels[m.kind])
     label.title = title + ' · ' + patchLabels[m.kind] + ' · choose engine'
   const n = head('module-title', power(m), label)
   const homePath = chain.isInsert(m) && chain.locate(editor.session.p, m).through.at(-1)

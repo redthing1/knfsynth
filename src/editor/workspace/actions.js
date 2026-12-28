@@ -129,13 +129,13 @@ function moduleActions(m) {
   const pinned = editor.view.kept.includes(m.id)
   const keep = cmd(pinned ? 'Unpin from Desk' : 'Pin on Desk', () => pin(m.id))
   if (m.kind === 'main') return [keep]
-  const hearing = s.monitor === m.id && !s.band
-  const list = [
-    cmd(hearing ? 'Stop listening' : 'Listen · ' + tapName(m), () => listen(m.id)),
-    keep,
-    cmd('Rename', () => rename(m))
-  ]
-  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]))
+  const listenTo = (band = '') => {
+    const hearing = s.monitor === m.id && s.band === band
+    const label = hearing ? 'Stop listening' : 'Listen · ' + tapName(m, band)
+    return cmd(label, () => listen(m.id, band))
+  }
+  const list = [listenTo(), keep, cmd('Rename', () => rename(m))]
+  if (m.kind === 'amp') list.push(listenTo('send'), outputAction([b]), sendAction([b]))
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
@@ -177,7 +177,7 @@ function moduleActions(m) {
       )
     list.push(...changeOrder(ms, m))
   }
-  if (chain.isInsert(m)) {
+  if (chain.isInsert(m) || m.kind === 'amp') {
     const routes = insertActions(m)
     if (routes.length) routes[0].separate = true
     list.push(...routes)

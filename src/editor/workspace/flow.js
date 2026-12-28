@@ -36,8 +36,9 @@ function shortcut(m, b, band = false, describe = false) {
   key.dataset.jump = m.id
   if (to) key.title += ' → ' + to.name
   if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name
-  if (m.kind === 'amp') key.title += ' · envelope before inserts, level and send after'
-  if (chain.movable(m)) key.dataset.insert = m.id
+  if (m.kind === 'amp')
+    key.title += ' · drag to move the envelope · level and sends stay at the end'
+  if (chain.reorderable(m)) key.dataset.insert = m.id
   if (chain.isMixer(m)) {
     const branches = describe && m.kind === 'parallel' && routeNames(m)
     if (branches) {
@@ -303,7 +304,7 @@ function focusPath(b, id) {
 
 function workingChain(id) {
   const m = get(editor.session.panelId(id))
-  if (!chain.isInsert(m)) {
+  if (!chain.isInsert(m) && m.kind !== 'amp') {
     const b = part(id)
     if (!b?.sources.includes(m)) return []
     const lane = groups.destination(b, m)
@@ -312,10 +313,10 @@ function workingChain(id) {
     const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
     return [...inputsOf(b, m), m, get(m.to), ...driven, ...route].filter(Boolean)
   }
-  const { fx, index, through } = chain.locate(editor.session.p, m)
+  const { order, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
   const active = editor.session.laneFor(id)
-  const near = active ? [m, ...active.fx] : [fx[index - 1], m, fx[index + 1]].filter(Boolean)
+  const near = active ? [m, ...active.fx] : [order[index - 1], m, order[index + 1]].filter(Boolean)
   if (lane) {
     near.unshift(lane.stage)
     if (lane.stage.kind === 'groups' && part(id))

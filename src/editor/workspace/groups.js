@@ -5,6 +5,7 @@ import { bandName, separated } from '../model/outlets.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
+import { afterSources } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { live } from './live.js'
 import { insert, remove } from '../model/compose.js'
@@ -186,12 +187,12 @@ function directInputs(owner = editor.session.p) {
 
 export function sourceOutputs(m, b) {
   const current = groups.destination(b, m)
-  const output = current?.name || b.amp.name
+  const output = current?.name || afterSources(b).name
   const route = (lane) => {
     editor.session.edit('Route ' + m.name, () => groups.assign(b, [m], lane))
   }
   const options = [undefined, ...groups.lanes(b)].map((lane) => ({
-    ...cmd(lane?.name || 'Direct to ' + b.amp.name, () => route(lane)),
+    ...cmd(lane?.name || 'Direct to ' + afterSources(b).name, () => route(lane)),
     current: lane === current
   }))
   if (current) options.unshift(cmd('Open ' + current.name, () => open(current.id)))
@@ -205,7 +206,7 @@ export function bandOutputs(m, b = part(m.id)) {
   const isolated = separated(m)
   const current = isolated ? groups.bandTarget(b, m) : primary
   const title = bandName(m)
-  const output = current?.name || b.amp.name
+  const output = current?.name || afterSources(b).name
   const options = []
   const route = (lane) => s.edit('Route ' + title, () => groups.assignBand(b, m, lane))
   if (current && isolated) options.push(cmd('Open ' + current.name, () => open(current.id)))
@@ -218,7 +219,7 @@ export function bandOutputs(m, b = part(m.id)) {
       })
     )
   for (const lane of [undefined, ...groups.lanes(b)]) {
-    const target = lane?.name || b.amp.name
+    const target = lane?.name || afterSources(b).name
     const label = lane === primary ? 'Together → ' + target : lane?.name || 'Direct to ' + target
     options.push({ ...cmd(label, () => route(lane)), current: lane === current })
   }

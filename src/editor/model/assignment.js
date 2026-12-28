@@ -101,7 +101,7 @@ export function oscillatorUse(s, m, key) {
   if (key === 'depth' && !m.to) return { idle: true, label: 'No target' }
   const mode = m.to && audioLinks[s.val(m, 'link')]
   if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
-  if (mode && key === 'level') return { label: 'Direct to amp' }
+  if (mode && key === 'level') return { label: 'Direct level' }
   if (m.kind === 'table' && Object.hasOwn(tableTravel, key)) {
     if (key === 'clock' || key === 'reverse') return
     if (s.val(m, 'clock') === 3) return { idle: true, label: 'Scan is manual' }

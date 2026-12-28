@@ -185,10 +185,8 @@ function nestedSplit(m, tools) {
 }
 
 function connection(place, input) {
-  const { fx, index, through, part: b } = place
-  const adjacent = fx[index + (input ? -1 : 1)]
-  if (b && !through.length && (place.stage.kind === 'groups' || adjacent?.kind === 'groups'))
-    return shortcut(b.amp, b)
+  const { order, index, through, part: b } = place
+  const adjacent = order[index + (input ? -1 : 1)]
   if (adjacent) return shortcut(adjacent, b)
   const parent = through.at(-1)
   if (parent) {
@@ -201,34 +199,25 @@ function connection(place, input) {
     )
   }
   if (!b) return input ? span('straight', 'Dry sum') : shortcut(editor.session.p.main)
-  return input ? shortcut(b.amp, b) : outputLevel(b)
+  if (!input) return outputLevel(b)
+  const sources = b.sources.filter((m) => !m.to)
+  return sources.length === 1 ? shortcut(sources[0], b) : span('straight', 'Sources')
 }
 
 function endpoint(stage, place, input) {
   const before = place.index
   const parent = place.through.at(-1)?.lane || place.part
-  const sourceJoin = stage.kind === 'groups' && parent
   const add = insertButton(parent, {
     index: before + Number(!input),
-    text: sourceJoin ? '+ FX' : input ? '+ FX before' : '+ FX after',
-    name: sourceJoin
-      ? 'Insert after ' + parent.amp.name
-      : (input ? 'Insert before ' : 'Insert after ') + stage.name
+    text: input ? '+ FX before' : '+ FX after',
+    name: (input ? 'Insert before ' : 'Insert after ') + stage.name
   })
-  const { part: b } = place
   const connected = connection(place, input)
-  const sources =
-    input && !before && !place.through.length && b ? b.sources.filter((m) => !m.to) : []
-  const feed = sources.length === 1 ? [shortcut(sources[0], b), span('connector', '›')] : []
   const arrow = () => span('connector', '›')
   const link = row(
     'signal-end ' + (input ? 'split-in' : 'split-out'),
     span('signal-label', symbol('merge'), input ? 'Split' : 'Join'),
-    ...(input
-      ? [...feed, connected, arrow(), add, gap(), tap(stage, 'input')]
-      : sourceJoin
-        ? [connected, arrow(), add]
-        : [add, arrow(), connected])
+    ...(input ? [connected, arrow(), add, gap(), tap(stage, 'input')] : [add, arrow(), connected])
   )
   link.dataset.join = stage.id
   link.dataset.side = input ? 'before' : 'after'

@@ -1,10 +1,11 @@
 import { inputPorts, portName } from './ports.js'
 import { effectsFor } from '../../knf/patch/catalog.js'
-import { cmd, div, row, span } from '../fabric/elements.js'
+import { button, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
+import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
 import { editor, tableGroupName } from './context.js'
 import { endAudition } from './audition.js'
@@ -14,11 +15,15 @@ import { editGroup } from './group_picker.js'
 import { insertItem, pasteEffects } from './module_items.js'
 import { entries, showPicker } from './module_picker.js'
 
+function origin(part) {
+  if (!part) return 'Dry sum'
+  const sources = part.sources.filter((m) => !m.to)
+  return sources.length === 1 ? portName(sources[0]) : 'Sources'
+}
+
 function splitInput(p, stage) {
-  const { fx, index, through, part } = chain.locate(p, stage)
-  const prior = fx[index - 1]
-  if (prior && (prior.kind !== 'groups' || !part)) return prior.name
-  return through.at(-1)?.lane.name || part?.amp.name || 'Dry sum'
+  const { order, index, through, part } = chain.locate(p, stage)
+  return order[index - 1]?.name || through.at(-1)?.lane.name || origin(part)
 }
 
 // name the two sides of the gap as the player hears them.
@@ -27,16 +32,14 @@ function neighbours({ owner, index, band }, part) {
   if (owner?.kind === 'parallel') return [splitInput(p, owner), 'Join']
   if (part?.sources.includes(owner)) {
     const group = owner.kind === 'table' && band ? tableGroupName(owner) : bandName(owner)
-    return [band ? group : portName(owner), part.amp.name]
+    return [band ? group : portName(owner), afterSources(part).name]
   }
 
-  const fx = owner?.fx || p.bus
-  const gap = index ?? fx.length
+  const order = chain.orderOf(p, owner?.fx || p.bus)
+  const gap = index ?? order.length
   const lane = owner?.kind === 'lane'
-  let input = fx[gap - 1]
-  if (part && input?.kind === 'groups') input = part.amp
-  let left =
-    input?.kind === 'parallel' ? input.name + ' join' : input?.name || part?.amp.name || 'Dry sum'
+  const input = order[gap - 1]
+  let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
     if (stage.kind === 'parallel') left = splitInput(p, stage)
@@ -46,7 +49,7 @@ function neighbours({ owner, index, band }, part) {
     }
   }
   const end = lane ? owner.name + ' level' : part ? 'Level' : p.main.name
-  const next = fx[gap]
+  const next = order[gap]
   return [left, next?.kind === 'parallel' ? next.name + ' split' : next?.name || end]
 }
 
@@ -56,7 +59,7 @@ function neighbour(name) {
   return text
 }
 
-function route(target, [from, to]) {
+function route(target, [from, to], position) {
   const sibling = target.owner?.kind === 'parallel' && target.owner
   const split = target.parallel || sibling
   const node = span('fx-slot', 'FX')
@@ -66,7 +69,12 @@ function route(target, [from, to]) {
     ? div('fx-fork', span('unchanged', other), row('fx-added', node, span('share', amount + '%')))
     : node
   const edge = () => span('connector', '›')
-  return row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
+  const line = row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
+  if (position) {
+    line.prepend(position.earlier, gap())
+    line.append(gap(), position.later)
+  }
+  return line
 }
 
 function effects(target, part, room, newPath) {
@@ -102,23 +110,37 @@ function placements(place, room) {
   return choices
 }
 
+function gapControls(order, index, move) {
+  const first = Number(order[0]?.kind === 'groups')
+  if (order.length <= first) return
+
+  function step(delta, icon, label, preposition) {
+    const disabled = index + delta < first || index + delta > order.length
+    const target = order[delta < 0 ? index - 1 : index]
+    const name = disabled ? label : label + ' · ' + preposition + ' ' + target.name
+    return button(name, { icon, disabled, action: () => move(index + delta, delta) })
+  }
+  return {
+    earlier: step(-1, 'prev', 'Earlier', 'before'),
+    later: step(1, 'next', 'Later', 'after')
+  }
+}
+
+// the preview, audition and eventual insertion all point at this gap.
 export function chooseFx(anchor, place, part, room, newPath) {
-  const choices = placements(place, room)
+  const p = editor.session.p
+  const fx = place.owner ? place.owner.fx : p.bus
+  const order = fx ? chain.orderOf(p, fx) : []
   const label = span('fx-owner')
-  const mode =
-    choices.length > 1 &&
-    segments(
-      'Place effect',
-      choices.map((c) => c.label),
-      choices[0].label,
-      (_, i) => show(choices[i])
-    )
-  const header = div('fx-header', row('add-as', label, mode))
+  const top = row('add-as')
   const preview = div('')
-  header.append(preview)
+  const header = div('fx-header', top, preview)
   const list = div('')
-  function show({ place, room }) {
+  let nav, selected
+
+  function show({ place, room, label: kind }) {
     endAudition()
+    selected = kind
     const { owner, parallel } = place
     const name = owner?.name || 'Shared'
     const ends = neighbours(place, part)
@@ -127,16 +149,43 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const description = [ends[0], slot, ends[1]].join(' › ')
     const target = { ...place, name: name + ' · ' + description }
     const options = effects(target, part, room, newPath)
+
     label.textContent = newBranch ? name + ' · ' + slot : name
     label.title = target.name
+    preview.replaceChildren(route(target, ends, !newBranch && nav))
     const before = options.find((o) => o.before)?.before
-    preview.replaceChildren(route(target, ends))
     if (before)
       preview.append(
         row('module-listen', span('', before.name + ' · Before level'), symbol('headphones'))
       )
     entries(list, 'Effect', options)
   }
-  show(choices[0])
+
+  function position(index, direction) {
+    const gap = { ...place, index: index === order.length ? undefined : index }
+    const choices = placements(gap, room)
+    const choice = choices.find((c) => c.label === selected) || choices[0]
+    top.replaceChildren(label)
+    if (choices.length > 1)
+      top.append(
+        segments(
+          'Place effect',
+          choices.map((c) => c.label),
+          choice.label,
+          (_, i) => show(choices[i])
+        )
+      )
+
+    nav = gapControls(order, index, position)
+    show(choice)
+    if (direction) {
+      const { earlier, later } = nav
+      const next = direction < 0 ? earlier : later
+      const other = direction < 0 ? later : earlier
+      ;(next.disabled ? other : next).focus({ preventScroll: true })
+    }
+  }
+
+  position(place.index ?? order.length)
   showPicker(anchor, anchor.getAttribute('aria-label'), header, list)
 }
