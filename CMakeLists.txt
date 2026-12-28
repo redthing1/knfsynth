@@ -46,6 +46,7 @@ add_library(knf STATIC
   src/knf/dsp/signal.cpp
   src/knf/dsp/effects/chorus.cpp
   src/knf/dsp/effects/delay.cpp
+  src/knf/dsp/effects/edge.cpp
   src/knf/dsp/effects/effect.cpp
   src/knf/dsp/effects/filter.cpp
   src/knf/dsp/effects/sweep.cpp

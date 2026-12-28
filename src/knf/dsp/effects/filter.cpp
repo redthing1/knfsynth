@@ -213,6 +213,8 @@ std::complex<double> filter_response(
     wet = sweep_response(m, x, at);
   } else if (m.kind() == module_kind::transistor) {
     wet = transistor_response(m, x, at);
+  } else if (m.kind() == module_kind::edge) {
+    wet = edge_response(m, x, at);
   } else if (m.kind() == module_kind::ladder) {
     wet = ladder_response(m, x, at);
   } else {
@@ -231,6 +233,8 @@ void filter_state::run(
     select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, gated ? 0 : rate);
   } else if (settings.kind() == module_kind::transistor) {
     select<transistor_state>(circuit).run(settings, frequency, audio, peaks, gated ? 0 : rate);
+  } else if (settings.kind() == module_kind::edge) {
+    select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else {
     run_ladder(select<filter_registers>(circuit), peaks.input, settings, frequency, audio);
   }

@@ -99,6 +99,9 @@ int main() {
   layer.inserts[0].module = module_spec(module_kind::ladder, 4);
   auto swap = program::prepare(patch, pattern);
   CHECK(swap);
+  layer.inserts[0].module = module_spec(module_kind::edge, 4);
+  auto edge = program::prepare(patch, pattern);
+  CHECK(edge);
 
   std::array<float, 137> left, right;
   const auto level = fixture::parameter(module_kind::osc, "level");
@@ -130,6 +133,7 @@ int main() {
   auto retired = player.install(std::move(swap), false);
   player.solo(1);
   player.render(left, right);
+  auto previous = player.install(std::move(edge), false);
   player.listen(4);
   player.render(left, right);
   player.note_off();

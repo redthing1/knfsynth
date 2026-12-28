@@ -5,10 +5,8 @@
 namespace knf::dsp {
 
 class transistor_state {
-  halfband<6> outer;
-  halfband<2> inner;
+  oversampler_4x oversample;
   resonant_filter<4> circuit;
-  double prior{}, centre{};
 
 public:
   void run(

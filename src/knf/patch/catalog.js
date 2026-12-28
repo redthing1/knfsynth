@@ -153,7 +153,7 @@ const ladderPorts = {
   push: filterDrive(10),
   bass: range('Bass', 85)
 }
-const ringingFilters = ['sweep', 'transistor']
+const ringingFilters = ['sweep', 'transistor', 'edge']
 const resonanceOnset = 90
 const filterEngines = ['filter', 'ladder', ...ringingFilters]
 const operations = {
@@ -385,6 +385,13 @@ const defs = {
     trim: filterTrim(),
     cells: { ...range('Cells', 75), hint: 'Bend the four stages harder as the signal rises' }
   },
+  edge: {
+    ...filterPorts,
+    type: choice('Filter', ['Low pass', 'High pass']),
+    push: filterDrive(10),
+    clip: { ...range('Clip', 70), hint: 'Move from the raw filter output to its clipped return' },
+    trim: filterTrim()
+  },
   drive: {
     on: toggle,
     type: choice('Drive', ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip']),
@@ -575,6 +582,7 @@ const labels = {
   ladder: 'Ladder',
   sweep: 'Sweep',
   transistor: 'Transistor',
+  edge: 'Edge',
   body: 'Resonator',
   string: 'String',
   drive: 'Drive',

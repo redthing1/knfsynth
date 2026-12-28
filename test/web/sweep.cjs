@@ -29,7 +29,7 @@ test('Small-signal plots agree with measured amplitude and phase at all taps', (
       }
 })
 test('Sweeps are matched in aggregate without hiding level variation at new keys', () => {
-  for (const kind of ['ladder', 'transistor', 'sweep']) {
+  for (const kind of ['ladder', 'transistor', 'sweep', 'edge']) {
     const { tuned, fresh } = evaluate({ kind })
     a.ok(Math.abs(tuned.diff) < 0.005)
     a.ok(Math.abs(fresh.diff) < 0.2)
@@ -52,6 +52,31 @@ test('The filter reports input and internal attenuation independently', () => {
   const driven = readPeak(100)
   a.ok(quiet > 0 && quiet < driven / 4 && driven < 16)
 })
+test('Edge plots include the resampler phase, and the Clip tap moves attenuation out of the loop', () => {
+  for (const type of [0, 1]) {
+    const m = create('edge', 'n1', 'Test', { type, cut: 5300, q: 66, clip: 64, mix: 58, push: 16 })
+    for (const hz of [200, 5300, 13500, 20480]) {
+      const result = measure(m, hz)
+      a.ok(result.error < 1e-5, type + ' / ' + hz + ' / ' + result.error)
+    }
+  }
+  const p = library.get('sweep').open().patch
+  const m = p.parts[0].fx[0]
+  replace(p, m, 'edge')
+  m.push = 21
+  const loss = (clip) => {
+    m.clip = clip
+    const meters = play(p)(4800).info()
+    return [meters.loss[m.id] || 0, meters.cells[m.id] || 0]
+  }
+  const [raw, feedback] = loss(0)
+  const [limited, rest] = loss(100)
+  a.equal(raw, 0)
+  a.equal(rest, 0)
+  a.ok(limited > 1)
+  a.ok(Math.abs(limited - feedback) < 0.001)
+})
+
 test('Swapping filter engines preserves shared cutoff gestures and parks exclusive changes', () => {
   const p = library.get('sweep').open().patch,
     m = p.parts[0].fx[0],

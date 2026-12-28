@@ -136,6 +136,23 @@
                   "parked": [],
                   "locals": {},
                   "outgoing": []
+                },
+                "edge": {
+                  "id": "n8",
+                  "kind": "edge",
+                  "name": "Edge",
+                  "on": 1,
+                  "cut": 2200,
+                  "q": 20,
+                  "mix": 100,
+                  "key": 0,
+                  "type": 0,
+                  "push": 10,
+                  "clip": 70,
+                  "trim": 2.42,
+                  "parked": [],
+                  "locals": {},
+                  "outgoing": []
                 }
               }
             }
@@ -175,13 +192,7 @@
           "wait": 0,
           "color": "gold"
         },
-        {
-          "id": "n2",
-          "kind": "macro",
-          "name": "Open",
-          "value": 35,
-          "color": "blue"
-        },
+        { "id": "n2", "kind": "macro", "name": "Open", "value": 35, "color": "blue" },
         {
           "id": "n3",
           "kind": "lfo",
@@ -448,6 +459,23 @@
                   "parked": [],
                   "locals": {},
                   "outgoing": []
+                },
+                "edge": {
+                  "id": "n8",
+                  "kind": "edge",
+                  "name": "Edge",
+                  "on": 1,
+                  "cut": 2200,
+                  "q": 20,
+                  "mix": 100,
+                  "key": 0,
+                  "type": 0,
+                  "push": 10,
+                  "clip": 70,
+                  "trim": 2.42,
+                  "parked": [],
+                  "locals": {},
+                  "outgoing": []
                 }
               }
             }
@@ -487,13 +515,7 @@
           "wait": 0,
           "color": "gold"
         },
-        {
-          "id": "n2",
-          "kind": "macro",
-          "name": "Open",
-          "value": 35,
-          "color": "blue"
-        },
+        { "id": "n2", "kind": "macro", "name": "Open", "value": 35, "color": "blue" },
         {
           "id": "n3",
           "kind": "lfo",

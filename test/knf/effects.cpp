@@ -100,24 +100,14 @@ void check_sweep() {
   }
 }
 
-void check_transistor() {
+void check_folded_energy(control_values m, double frequency = 10541) {
   constexpr double rate = 48000;
-  auto m = defaults(module_kind::transistor);
-  m[param::cut] = 2200;
-  m[param::q] = 80;
-  for (unsigned tap = 0; tap < 3; ++tap) {
-    m[param::poles] = tap;
-    check_complex_gain(m);
-  }
-  m[param::push] = 15;
-  check_filter_ringing(m);
-
   // only the fundamental fits at this frequency. bound the folded
   // harmonics relative to its level even under maximum input drive.
   m[param::cut] = 16500;
   m[param::push] = 36;
   m[param::q] = 73;
-  constexpr double step = signal::tau * 10541 / rate;
+  const double step = signal::tau * frequency / rate;
   std::array<float, 8192> wave{};
   for (unsigned i = 0; i < wave.size(); ++i) {
     wave[i] = float(.85 * std::sin(step * i));
@@ -132,6 +122,112 @@ void check_transistor() {
     power += wave[i] * wave[i];
   }
   CHECK(power > 1 && residual < 1e-4 * power);
+}
+
+void check_transistor() {
+  auto m = defaults(module_kind::transistor);
+  m[param::cut] = 2200;
+  m[param::q] = 80;
+  for (unsigned tap = 0; tap < 3; ++tap) {
+    m[param::poles] = tap;
+    check_complex_gain(m);
+  }
+  m[param::push] = 15;
+  check_filter_ringing(m);
+
+  check_folded_energy(m);
+}
+
+void check_edge() {
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::edge);
+  m[param::q] = 80;
+  for (unsigned mode = 0; mode < 2; ++mode) {
+    m[param::type] = mode;
+    check_complex_gain(m);
+    check_filter_ringing(m);
+
+    auto hard = m;
+    hard[param::clip] = 100;
+    check_folded_energy(hard);
+    // a third harmonic just past nyquist falls in the halfband transition.
+    check_folded_energy(hard, 8001);
+
+    // a high sustained note should still be in tune at three samples per cycle.
+    auto upper = m;
+    upper[param::cut] = rate / 3;
+    upper[param::q] = 100;
+    filter_state state;
+    std::array<float, 4096> wave{};
+    wave[0] = .1f;
+    state.run(upper, 60, rate, wave);
+    CHECK(*std::max_element(wave.end() - 64, wave.end()) > .1f);
+    for (unsigned i = 2048; i < wave.size(); ++i) {
+      CHECK(std::abs(wave[i] - wave[i - 3]) < .001);
+    }
+  }
+
+  // the high-pass shoulder passes six more decibels per octave.
+  m[param::type] = 1;
+  m[param::q] = 0;
+  m[param::cut] = 2200;
+  const auto gain = [&](double hz) { return std::abs(filter_response(m, hz, 60, rate)); };
+  CHECK(std::abs(gain(220) / gain(110) - 2) < .01);
+
+  // moving the output tap changes the timbre without changing the loop.
+  m[param::type] = 0;
+  m[param::cut] = 1200;
+  m[param::q] = 60;
+  m[param::push] = 18;
+  const auto third = [&](filter_state& state, double clip) {
+    constexpr double step = signal::tau * 125 / rate;
+    std::array<float, 3072> wave{};
+    for (unsigned i = 0; i < wave.size(); ++i) {
+      wave[i] = float(.7 * std::sin(i * step));
+    }
+    m[param::clip] = clip;
+    state.run(m, 60, rate, wave);
+    std::complex<double> base{}, harmonic{};
+    for (unsigned i = wave.size() / 2; i < wave.size(); ++i) {
+      base += double(wave[i]) * std::polar(1., step * i);
+      harmonic += double(wave[i]) * std::polar(1., 3 * step * i);
+    }
+    return std::abs(harmonic / base);
+  };
+
+  filter_state raw, limited;
+  const double soft = third(raw, 0);
+  CHECK(third(limited, 100) > 3 * soft);
+  CHECK(raw.peaks.input == 0 && limited.peaks.cells == 0);
+  CHECK(raw.peaks.cells > 0 && raw.peaks.cells == limited.peaks.input);
+}
+
+void check_edge_motion() {
+  auto m = defaults(module_kind::edge);
+  m[param::key] = 100;
+  for (double rate : {8000., 44100., 96000., 384000.}) {
+    filter_state whole, split;
+    for (unsigned n = 0; n < 90; ++n) {
+      m[param::type] = n % 2;
+      m[param::cut] = n % 3 ? 20 : 20000;
+      m[param::q] = n % 4 ? 100 : 0;
+      m[param::push] = n % 5 ? 0 : 36;
+      m[param::clip] = n % 7 ? 100 : 0;
+      const double key = n % 5 ? 0 : 127;
+      sample_block block;
+      for (unsigned i = 0; i < block.size(); ++i) {
+        block[i] = float(12 * signal::sine(i * .127));
+      }
+      auto other = block;
+      whole.run(m, key, rate, block);
+      split.run(m, key, rate, std::span(other).first(17));
+      split.run(m, key, rate, std::span(other).subspan(17));
+      CHECK(block == other);
+      CHECK(std::ranges::all_of(block, [](float x) {
+        return std::isfinite(x) && std::abs(x) < 24;
+      }));
+    }
+  }
 }
 
 void check_modes() {
@@ -228,6 +324,8 @@ void check_effects() {
   check_modes();
   check_sweep();
   check_transistor();
+  check_edge();
+  check_edge_motion();
   check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;

@@ -4,17 +4,6 @@
 namespace knf::dsp {
 namespace {
 
-// minimise the half-sample phase error up to .456 and .24 of each input rate.
-constexpr std::array outer_taps{
-    .0647659185227983,
-    .2297913258793681,
-    .4332904913203809,
-    .6256371881087516,
-    .7886337275313802,
-    .9301085739792700
-};
-constexpr std::array inner_taps{.1349477896431418, .5796901410893522};
-
 double feedback_for(const control_values& m) noexcept {
   return 4 * std::pow(m.q() / catalog::resonance_onset, 1.35);
 }
@@ -118,15 +107,9 @@ void transistor_state::run(
     double idle_rate
 ) noexcept {
   ladder filter(m, cutoff);
-  const auto step = [&](double next) {
-    const double result = filter.step(circuit.state, centre, .5 * (next - prior));
-    prior = centre;
-    centre = next;
-    return result;
-  };
-  const auto process = [&](double x) {
-    return outer.process(outer_taps, x, [&](double y) {
-      return inner.process(inner_taps, y, step);
+  const auto process = [&](double input) {
+    return oversample.process(input, [&](double x, double slope) {
+      return filter.step(circuit.state, x, slope);
     });
   };
 
@@ -134,10 +117,7 @@ void transistor_state::run(
   circuit.run(audio, gain, m.mix() * .01, idle_rate, process, [this] { *this = {}; });
   const double cells = (1 + 6 * filter.cell_peak) / (1 + filter.cell_peak);
   peaks.include({filter.loss * filter.loss - 1, cells * cells - 1});
-  outer.clear_tiny_values();
-  inner.clear_tiny_values();
-  clear_tiny(prior);
-  clear_tiny(centre);
+  oversample.clear_tiny_values();
 }
 
 std::complex<double> transistor_response(
@@ -148,12 +128,9 @@ std::complex<double> transistor_response(
   // the limiting peak at the pitch of the sustained note.
   const double k = feedback < 4 ? feedback : 3.999;
   const double g = std::tan(signal::pi * .25 * cutoff);
-  const auto core = [&](double f) {
-    const auto delay = std::polar(1., -signal::tau * f);
-    return delay * ladder_transfer(std::tan(signal::pi * f) / g, k, ladder_tap(m));
-  };
-  const auto inner = [&](double f) { return halfband_response(inner_taps, f, core); };
-  return ladder_gain(m, feedback) * halfband_response(outer_taps, frequency, inner);
+  return ladder_gain(m, feedback) * oversampler_4x::response(frequency, [&](double f) {
+           return ladder_transfer(std::tan(signal::pi * f) / g, k, ladder_tap(m));
+         });
 }
 
 } // namespace knf::dsp

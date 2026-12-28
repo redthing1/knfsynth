@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/edge.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/string.hpp"
@@ -29,7 +30,7 @@ struct filter_registers {
 };
 
 struct filter_state {
-  std::variant<filter_registers, sweep_state, transistor_state> circuit;
+  std::variant<filter_registers, sweep_state, transistor_state, edge_state> circuit;
   filter_peaks peaks;
 
   void run(

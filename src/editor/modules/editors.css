@@ -805,7 +805,7 @@
   stroke-width: 1.5;
   stroke-dasharray: 5 2;
 }
-.knf .pair-name.pre-gain {
+.knf .pre-gain {
   position: relative;
   overflow: visible;
   flex: 1;
@@ -821,6 +821,33 @@
   background: var(--knf-gold);
   width: 0;
   transition: width 55ms linear;
+}
+.knf .edge-loss {
+  gap: 8px;
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+  padding: 0 0 4px;
+}
+.knf .edge-loss .pre-gain {
+  border-bottom: 2px solid var(--knf-grid);
+  padding-bottom: 2px;
+}
+.knf .filter-editor .display {
+  container-type: inline-size;
+}
+@container (width < 217px) {
+  .knf .filter-editor .display > .kf-group {
+    display: none;
+  }
+  .knf .filter-editor .display > .kf-select {
+    --knf-select-width: 100%;
+    --knf-button: 18px;
+  }
+}
+@container (width >= 217px) {
+  .knf .filter-editor .display > .kf-select {
+    display: none;
+  }
 }
 .module:not(.large) .filter-editor .parameters {
   gap: 2px;

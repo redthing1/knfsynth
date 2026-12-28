@@ -7,32 +7,43 @@ import {
   labels,
   carries
 } from '../../knf/patch/catalog.js'
-import { group } from '../fabric/controls.js'
+import { group, select } from '../fabric/controls.js'
 import { div, row, span, $, $$ } from '../fabric/elements.js'
-import { freq } from '../fabric/parameter.js'
+import { freq, Parameter } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { replace } from '../model/compose.js'
 import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
 import { val, param, signal, part, tint, get, editor, soundingPitch } from '../workspace/context.js'
-import { choice, pair, segments, drag } from '../workspace/controls.js'
+import { choice, pair, drag } from '../workspace/controls.js'
 import { live, motion, activePlot } from '../workspace/live.js'
 import { switchType } from '../workspace/module_items.js'
 
+function attenuation(m, label, key, description, range = 24) {
+  const meter = span('saturation')
+  label.title = description + ' · 0–' + range + ' dB'
+  label.classList.add('pre-gain')
+  label.append(meter)
+  return motion(label, (info) => {
+    const loss = info[key]?.[m.id] || 0
+    meter.style.width = clamp(loss / range) * 100 + '%'
+  })
+}
+
 function metered(m, key = 'push') {
-  const cells = key === 'cells'
   const control = pair(m, key)
   const label = $('.pair-name', control)
-  label.title = cells
-    ? 'Strongest attenuation inside the four stages · 0–16 dB'
-    : 'Peak attenuation at the input · 0–24 dB'
-  label.classList.add('pre-gain')
-  const meter = span('saturation')
-  label.append(meter)
-  motion(label, (info) => {
-    const loss = cells ? info.cells?.[m.id] : info.loss?.[m.id]
-    meter.style.width = clamp((loss || 0) / (cells ? 16 : 24)) * 100 + '%'
-  })
+  if (key === 'cells')
+    attenuation(m, label, 'cells', 'Strongest attenuation inside the four stages', 16)
+  else attenuation(m, label, 'loss', 'Peak attenuation at the input')
   return control
+}
+
+function edgeMeters(m) {
+  return row(
+    'edge-loss',
+    attenuation(m, span('', 'Out'), 'loss', 'Attenuation at the output tap'),
+    attenuation(m, span('', 'Loop'), 'cells', 'Further attenuation inside the resonant loop')
+  )
 }
 
 function stops(m, key, names) {
@@ -40,11 +51,21 @@ function stops(m, key, names) {
 }
 
 function controls(m, big) {
-  const select = (key) => choice(m, key, { arrows: false })
+  const single = (key) => choice(m, key, { arrows: false })
   const common = big ? [pair(m, 'trim')] : []
-  if (m.kind === 'filter') return [select('type'), ...common]
+  if (m.kind === 'filter') return [single('type'), ...common]
+  if (m.kind === 'edge') {
+    const type = choice(m, 'type', {
+      group: true,
+      options: [
+        { name: 'Low pass', text: 'LP 12' },
+        { name: 'High pass', text: 'HP 6' }
+      ]
+    })
+    return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), edgeMeters(m)]
+  }
   if (m.kind === 'ladder' || m.kind === 'transistor') {
-    const poles = big ? choice(m, 'poles', { group: true }) : select('poles')
+    const poles = big ? choice(m, 'poles', { group: true }) : single('poles')
     const cells = m.kind === 'transistor' ? [metered(m, 'cells')] : []
     const bass = big ? [] : [pair(m, 'bass')]
     return [poles, metered(m), ...cells, ...bass, ...common]
@@ -61,9 +82,13 @@ const names = filterEngines.map((kind) => (kind === 'filter' ? 'SVF' : labels[ki
 
 function models(m, preview) {
   const current = filterEngines.indexOf(m.kind)
-  const mode = segments('Filter engine', names, names[current], (_, i) =>
-    switchType(m, filterEngines[i])
-  )
+  const engine = new Parameter({
+    name: 'Filter engine',
+    options: names,
+    initial: current,
+    change: (p) => switchType(m, filterEngines[p.value])
+  })
+  const mode = group(engine)
   for (const [i, btn] of $$('[role=radio]', mode).entries()) {
     if (i === current) continue
     btn.title =
@@ -72,7 +97,7 @@ function models(m, preview) {
       btn.addEventListener(event, () => preview(filterEngines[i]))
     for (const event of ['pointerleave', 'blur']) btn.addEventListener(event, () => preview(null))
   }
-  return mode
+  return [mode, select(engine)]
 }
 
 function exchanged(m, kind) {
@@ -143,7 +168,7 @@ export function filterBody(m, big) {
   const display = div('display', g)
   if (big)
     display.append(
-      models(m, (kind) => {
+      ...models(m, (kind) => {
         other = kind && exchanged(m, kind)
         if (!other) ghost('')
         else paint(null)
