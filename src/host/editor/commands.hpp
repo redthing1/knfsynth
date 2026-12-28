@@ -28,7 +28,7 @@ struct preview {
 
 struct listen {
   node_id id;
-  bool upper;
+  unsigned outlet;
 };
 
 struct solo {

@@ -49,11 +49,11 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
   }
 }
 
-void mixer::listen(node_id id, bool upper, bool immediate) noexcept {
+void mixer::listen(node_id id, unsigned outlet, bool immediate) noexcept {
   pressed = id != 0;
   if (pressed || immediate) {
     audition.probe = id;
-    audition.upper = upper;
+    audition.outlet = outlet;
   }
   if (immediate || !volume) {
     probe_gain = pressed ? 1 : 0;

@@ -110,7 +110,7 @@ public:
   void panic() noexcept;
   void reset() noexcept;
   void solo(node_id) noexcept;
-  void listen(node_id, bool upper = false) noexcept;
+  void listen(node_id, unsigned outlet = 0) noexcept;
 
   void render(std::span<float> left, std::span<float> right) noexcept;
   snapshot inspect(node_id pad = 0) const noexcept;

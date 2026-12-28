@@ -65,6 +65,12 @@ class oscillator_bank {
 
 public:
   void reset() noexcept;
+  void seek(double position) noexcept;
+
+  double position() const noexcept {
+    return members.front().oscillator.position;
+  }
+
   void render(
       module_view, harmonic_state*, const render_slice&, const source_input*, source_output&
   ) noexcept;

@@ -112,6 +112,7 @@ int main() {
     CHECK(player.replace_drawing(8, stroke::shared, steps));
     CHECK(player.replace_drawing(7, stroke::shared, replacement));
     CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));
+    player.listen(70, 1 + i % 2);
     CHECK(
         drawing_as<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
     );

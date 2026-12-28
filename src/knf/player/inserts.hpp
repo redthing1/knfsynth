@@ -12,7 +12,8 @@ namespace knf::player {
 
 struct monitor {
   node_id probe{};
-  bool upper{};
+  // zero monitors the main signal. further outlets belong to the module.
+  unsigned outlet{};
   node_id solo{};
   bool measure = true;
 };
@@ -141,7 +142,7 @@ private:
       while (!steps.empty()) {
         auto [node, paths] = next(steps);
         const auto& spec = node.controls.spec();
-        const bool before = !paths.empty() && listen.upper;
+        const bool before = !paths.empty() && listen.outlet;
         if (before && listen.probe == spec.id) {
           capture(audio);
         }

@@ -7,6 +7,7 @@ import { clamp } from '../model/patch.js'
 import { shapes, cycle, line, moveFrame, smooth } from '../model/wavetable.js'
 import { editor, val } from '../workspace/context.js'
 import { drag, knob, pair } from '../workspace/controls.js'
+import { tap } from '../workspace/listening.js'
 import { live } from '../workspace/live.js'
 import { drawingNumber } from './drawing.js'
 import { cyclePath, filmstrip } from './cycle_strip.js'
@@ -78,7 +79,11 @@ function pencil(m) {
 }
 
 function tools(m) {
-  const index = live(span('frame-number'), (n) => (n.textContent = 'Frame ' + (current(m) + 1)))
+  const index = span(
+    'frame-number',
+    span('frame-word', 'Frame '),
+    live(span(), (n) => (n.textContent = current(m) + 1))
+  )
   const location = drawingNumber(
     m,
     { name: 'Frame position', min: 0, max: 100, unit: '%', digits: 2 },
@@ -94,6 +99,7 @@ function tools(m) {
     'cycle-tools',
     index,
     location,
+    tap(m, 'frame'),
     gap(),
     row('cycle-shapes', choices),
     short('Smooth selected frame', 'Smooth', () => transform(m, smooth), 'key cycle-smooth'),

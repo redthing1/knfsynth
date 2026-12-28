@@ -32,7 +32,7 @@ import { get, part, val, editor } from './context.js'
 import { number, fader, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
-import { tap as viewTap, monitorLabel, solo } from './listening.js'
+import { listen, tap as viewTap, monitorLabel, solo } from './listening.js'
 import { live, paintControls, refresh } from './live.js'
 import { closeDrawing, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
 import { read } from './readout.js'
@@ -358,6 +358,7 @@ function workspace() {
   v.kept = v.kept.filter((id) => ok.has(id))
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null
+  if (s.band === 'frame' && s.monitor !== v.drawingId) listen('')
   context()
   if (draw) {
     surface.dataset.layout = 'Drawing'

@@ -64,9 +64,10 @@ bool renderer::generate(
   for (unsigned i = 0; i < sources.size(); ++i) {
     auto& node = sources[i];
     const auto model = node.controls.read(current, note.scope, note.controls, &local);
-    node.voices.render(
-        note.slot, model, slice, node.receives ? &links[i] : nullptr, buffer, note.scope
-    );
+    const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
+    const auto outlet = tapped ? listen.outlet : 0;
+    const auto* input = node.receives ? &links[i] : nullptr;
+    node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet);
     if (buffer.stereo && !audio.stereo) {
       audio.right.duplicate(audio.left, slice.frames, capture);
       audio.stereo = true;
@@ -77,11 +78,10 @@ bool renderer::generate(
       links[node.feeds].add(buffer, model.values, slice);
     }
 
-    if (listen.probe == node.controls.spec().id && model.values.on()) {
-      const bool split = model.kind() == module_kind::wave || model.kind() == module_kind::bank;
-      audio.left.listen(buffer, slice.frames, listen.upper && split, 1);
+    if (tapped) {
+      audio.left.listen(buffer, slice.frames, 1);
       if (right) {
-        right->listen(buffer, slice.frames, listen.upper && split, -1);
+        right->listen(buffer, slice.frames, -1);
       }
       capture = true;
     }

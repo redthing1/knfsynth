@@ -295,10 +295,12 @@
   }
 }
 
-@container editors (max-width:535px) {
+@container editors (max-width:740px) {
   .knf .cycle-tools .cycle-smooth {
     display: none;
   }
+}
+@container editors (max-width:535px) {
   .knf .cycle-shapes .key {
     width: 21px;
   }
@@ -327,7 +329,7 @@
   .cycle-result .cycle-tools .kf-slot {
     display: none;
   }
-  .knf .cycle-edit .cycle-tools > .icon:not(.plain) {
+  .knf .cycle-edit .cycle-tools > .icon:not(.plain, .monitor) {
     display: none;
   }
   .cycle-tune .pair {
@@ -339,6 +341,14 @@
   }
   .knf .cycle-editor .rotaries .kf-caption {
     font-size: 10px;
+  }
+}
+@container editors (max-width:390px) {
+  .cycle-tools .frame-number {
+    min-width: 14px;
+  }
+  .cycle-tools .frame-word {
+    display: none;
   }
 }
 @container editors (max-height:268px) {

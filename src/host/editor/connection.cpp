@@ -251,7 +251,7 @@ result connection::receive(std::string_view packet) {
   } else if (type == "solo") {
     message = solo{number(data, "id")};
   } else if (type == "listen") {
-    message = listen{number(data, "id"), flag(data, "upper")};
+    message = listen{number(data, "id"), number(data, "outlet")};
   } else if (type == "pressure" || type == "bend") {
     message = expression{
         type == "pressure" ? expression::pressure : expression::bend,

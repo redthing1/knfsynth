@@ -157,8 +157,8 @@ function playback(port, { update, error }) {
       active.solo = id
       post({ type: 'solo', id })
     },
-    listen(id, band = '') {
-      listen = { type: 'listen', id, band }
+    listen(id, band = '', index = 0) {
+      listen = { type: 'listen', id, band, index }
       post(listen)
     },
     stop() {

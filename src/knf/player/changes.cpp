@@ -319,7 +319,7 @@ std::unique_ptr<program> instrument::install(
     const bool running = clock.running;
     reset();
     mix.solo(0, next->bus);
-    mix.listen(0, false, true);
+    mix.listen(0, 0, true);
     loop(running);
   } else {
     if (loaded->sound.output.base.mode() != next->sound.output.base.mode()) {
@@ -329,7 +329,7 @@ std::unique_ptr<program> instrument::install(
 
     const auto& listen = mix.listening();
     if (!next->find(listen.probe)) {
-      mix.listen(0, false, true);
+      mix.listen(0, 0, true);
     }
     if (!next->find(listen.solo)) {
       mix.solo(0, next->bus);

@@ -113,11 +113,11 @@ void check_harmonic_blocks() {
     single.sync[0] = input.sync[i];
     individual.render(model, &separate, {48000, 950, 0, 1}, &single, b);
     CHECK(a.audio[i] == b.audio[0]);
-    CHECK(a.upper[i] == b.upper[0]);
+    CHECK(a.detail[i] == b.detail[0]);
     CHECK(a.wrap[i] == b.wrap[0]);
   }
 
-  CHECK(power(a.upper) > 0);
+  CHECK(power(a.detail) > 0);
   CHECK(block.phase == individual.phase);
   CHECK(block.side == individual.side);
 }
@@ -196,13 +196,14 @@ void check_sources() {
   stereo.stereo = true;
   stereo.audio.fill(.5f);
   stereo.side.fill(.125f);
-  stereo.upper.fill(.25f);
-  stereo.upper_side.fill(-.25f);
+  stereo.detail.fill(.25f);
+  stereo.detail_side.fill(-.25f);
   source_voices stack;
   stack.prepare(module_kind::wave);
   stack.mix(0, {wave, empty}, slice, stereo, bus, &second);
-  bus.listen(stereo, quantum, true, 1);
-  second.listen(stereo, quantum, true, -1);
+  stereo.monitor_detail = true;
+  bus.listen(stereo, quantum, 1);
+  second.listen(stereo, quantum, -1);
   for (unsigned i = 0; i < quantum; ++i) {
     CHECK(bus.dry[i] == .75f && second.dry[i] == .5f);
     CHECK(bus.send[i] == -.125f && second.send[i] == .125f);

@@ -116,9 +116,11 @@ void source_voices::render(
     const render_slice& slice,
     const source_input* input,
     source_output& out,
-    stroke scope
+    stroke scope,
+    unsigned outlet
 ) noexcept {
   out.stereo = false;
+  out.monitor_detail = false;
   const auto& m = model.values;
   if (!m.on()) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
@@ -132,12 +134,14 @@ void source_voices::render(
       slot,
       [&](oscillator_bank& bank) {
         if (edits) {
-          edits->render(slot, scope, bank, model, slice, input, out);
+          out.monitor_detail = outlet != 0;
+          edits->render(slot, scope, outlet, bank, model, slice, input, out);
         } else {
           bank.render(model, nullptr, slice, input, out);
         }
       },
       [&](harmonic_voice& wave) {
+        out.monitor_detail = outlet != 0;
         wave.oscillator.render(model, &wave.harmonics, slice, input, out);
       },
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },
@@ -145,6 +149,7 @@ void source_voices::render(
         cursor = field.render(m, drawing_as<noise_field>(shape), slice, out.audio);
       },
       [&](partial_source& bank) {
+        out.monitor_detail = outlet != 0;
         cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out);
       },
       [&](sample_source& sample) {
@@ -166,15 +171,13 @@ void source_mix::duplicate(const source_mix& other, unsigned frames, bool tapped
   }
 }
 
-void source_mix::listen(
-    const source_output& out, unsigned frames, bool upper, int side
-) noexcept {
-  const auto& centre = upper ? out.upper : out.audio;
+void source_mix::listen(const source_output& out, unsigned frames, int side) noexcept {
+  const auto& centre = out.monitor_detail ? out.detail : out.audio;
   if (!out.stereo) {
     std::copy_n(centre.begin(), frames, tap.begin());
     return;
   }
-  const auto& difference = upper ? out.upper_side : out.side;
+  const auto& difference = out.monitor_detail ? out.detail_side : out.side;
   for (unsigned i = 0; i < frames; ++i) {
     tap[i] = centre[i] + side * difference[i];
   }
@@ -220,7 +223,7 @@ void source_voices::mix(
       };
   add(out.audio, out.side, &source_mix::dry, volume);
   if (model.kind() == module_kind::wave && m.high() > 0) {
-    add(out.upper, out.upper_side, &source_mix::send, {gain * m.high() * .01, 0});
+    add(out.detail, out.detail_side, &source_mix::send, {gain * m.high() * .01, 0});
   }
 }
 } // namespace knf::dsp

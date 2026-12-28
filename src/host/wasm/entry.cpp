@@ -176,8 +176,8 @@ void solo(node_id id) KNF_EXPORT(solo) {
   audio->synth.solo(id);
 }
 
-void listen(node_id id, bool upper) KNF_EXPORT(listen) {
-  audio->synth.listen(id, upper);
+void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
+  audio->synth.listen(id, outlet);
 }
 
 void sync_clock(

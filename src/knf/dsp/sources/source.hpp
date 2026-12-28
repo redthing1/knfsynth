@@ -8,9 +8,12 @@ namespace knf::dsp {
 
 // modulation uses the centre signal. a source can also supply a
 // difference signal for the two channels entering a part's processors.
+//
+// detail carries the secondary output of this engine, such as a selected
+// harmonic group or an isolated frame. it never drives oscillator links.
 struct source_output {
-  sample_block audio, upper, wrap, side, upper_side;
-  bool stereo = false;
+  sample_block audio, detail, wrap, side, detail_side;
+  bool stereo = false, monitor_detail = false;
 };
 
 struct source_mix {
@@ -18,7 +21,7 @@ struct source_mix {
 
   void clear(unsigned frames) noexcept;
   void duplicate(const source_mix&, unsigned frames, bool tapped) noexcept;
-  void listen(const source_output&, unsigned frames, bool upper, int side) noexcept;
+  void listen(const source_output&, unsigned frames, int side) noexcept;
 };
 
 struct source_input {
@@ -96,7 +99,7 @@ class source_voices {
     struct transition {
       std::optional<stroke> playing;
       stroke previous{};
-      double amount{};
+      double amount{}, preview{-1};
     };
 
     std::array<drawing_data, 3> history;
@@ -106,6 +109,7 @@ class source_voices {
     void render(
         unsigned,
         stroke,
+        unsigned outlet,
         oscillator_bank&,
         module_view,
         const render_slice&,
@@ -138,7 +142,8 @@ public:
       const render_slice&,
       const source_input*,
       source_output&,
-      stroke scope = stroke::shared
+      stroke scope = stroke::shared,
+      unsigned outlet = 0
   ) noexcept;
   void mix(
       unsigned slot,

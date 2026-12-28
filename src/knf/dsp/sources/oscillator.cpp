@@ -144,7 +144,7 @@ void harmonics(
     for (unsigned i = 0; i < n; ++i) {
       const double value = wave.scale * (lower[i] * low + upper[i] * top);
       out.audio[start + i] = samples[i].mix(value, spread, detuned);
-      out.upper[start + i] =
+      out.detail[start + i] =
           float(upper[i] * wave.scale * top * (1 - spread * .5) * samples[i].ring);
     }
   }

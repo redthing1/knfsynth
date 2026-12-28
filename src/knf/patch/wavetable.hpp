@@ -42,6 +42,10 @@ public:
 
   interval at(double position) const noexcept;
 
+  double position(unsigned i) const noexcept {
+    return frames[i].at;
+  }
+
 private:
   struct frame {
     cycle original;

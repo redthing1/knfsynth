@@ -191,7 +191,7 @@ void sum_partials(auto partials, source_output& out, unsigned start, unsigned le
       const double value = partial.next();
       out.audio[i] += value;
       if (partial.upper) {
-        out.upper[i] += value;
+        out.detail[i] += value;
       }
     }
   }
@@ -211,7 +211,7 @@ double partial_source::render(
   const bool moving = bank.points.size() > 1 && m.clock() != 3;
   const double part = gain(m.gain());
   std::fill_n(out.audio.begin(), slice.frames, 0);
-  std::fill_n(out.upper.begin(), slice.frames, 0);
+  std::fill_n(out.detail.begin(), slice.frames, 0);
 
   std::array<double, partial_bank::capacity> rates;
   const auto count = bank.group.size();

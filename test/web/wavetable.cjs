@@ -168,3 +168,45 @@ test('reject malformed cycles in active and parked engines', () => {
     assert.throws(() => validate(p))
   }
 })
+
+test('an isolated frame follows live phase and warp while the patch and its stereo returns keep playing', () => {
+  const { m, p, b } = table()
+  Object.assign(m, { seek: 5, warp: -32, width: 19, unison: 5, stereo: 78, scatter: 54 })
+  const driver = addSource(p, b, 'osc', 'Driver')
+  Object.assign(driver, { to: m.id, depth: 12, level: 0, ratio: 2 })
+  p.echo.on = 1
+  b.amp.send = 27
+  const live = play(p)
+  const untouched = play(p)
+  const locked = copy(p)
+  locked.parts[0].sources[0].seek = 100
+  const reference = play(locked, m)
+  const { post } = live(73)
+  untouched(73)
+  reference(73)
+  post({ type: 'listen', id: m.id, band: 'frame', index: 3 })
+  for (const n of [17, 119, 2048]) {
+    live(n)
+    reference(n)
+    untouched(n)
+  }
+
+  const tapped = live(1293)
+  const atEnd = reference(1293)
+  const normal = untouched(1293)
+  for (const side of ['samples', 'right']) {
+    assert.ok(difference(tapped[side], atEnd[side]) < 1e-6)
+    assert.ok(difference(tapped[side], normal[side]) > 0.01)
+  }
+
+  post({ type: 'listen', id: m.id, band: 'frame', index: 1 })
+  live(4013)
+  untouched(4013)
+  post({ type: 'listen', id: '' })
+  live(1301)
+  untouched(1301)
+  const back = live(9000)
+  const withoutTap = untouched(9000)
+  assert.deepEqual(back.samples, withoutTap.samples)
+  assert.deepEqual(back.right, withoutTap.right)
+})

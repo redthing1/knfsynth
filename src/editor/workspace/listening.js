@@ -11,13 +11,20 @@ function setSolo(id) {
 }
 // The headphones override the monitor, never the solo underneath it.
 let endTap
+const frameIndex = (m) => editor.view.frames[editor.session.frameKey(m, 'cycle')] ?? 0
+
 function monitor(id, band = '') {
   const s = editor.session
   s.monitor = id
   s.band = id ? band : ''
-  editor.audio.listen(id, s.band)
+  editor.audio.listen(id, s.band, s.band === 'frame' ? frameIndex(get(id)) : 0)
   monitorLabel()
   refresh()
+}
+
+export function followFrame(m) {
+  const s = editor.session
+  if (s.monitor === m.id && s.band === 'frame') monitor(m.id, 'frame')
 }
 
 function listen(id, band = '') {
@@ -57,6 +64,7 @@ function pressTap(e, id, band) {
 function tapName(m, band) {
   if (band === 'input') return m.name + ' input'
   if (band === 'high') return 'High harmonics'
+  if (band === 'frame') return 'Selected frame'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'amp') return 'Echo input'
   if (m.kind === 'echo') return 'Echo return'
@@ -95,7 +103,9 @@ function monitorLabel() {
     return
   }
   const name = m
-    ? [part(m.id)?.name, tapName(m, s.band)].filter(Boolean).join(' · ')
+    ? [part(m.id)?.name, s.band === 'frame' ? 'Frame ' + (frameIndex(m) + 1) : tapName(m, s.band)]
+        .filter(Boolean)
+        .join(' · ')
     : 'Solo · ' + solo.name
   const label =
     m && solo

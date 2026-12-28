@@ -61,6 +61,12 @@ void oscillator_bank::reset() noexcept {
   members.front() = {};
 }
 
+void oscillator_bank::seek(double position) noexcept {
+  for (unsigned i = 0; i < active; ++i) {
+    members[i].oscillator.position = position;
+  }
+}
+
 void oscillator_bank::render(
     module_view model,
     harmonic_state* wave,
@@ -98,13 +104,13 @@ void oscillator_bank::render(
   if (clock_only) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
     if (wave) {
-      std::fill_n(out.upper.begin(), slice.frames, 0);
+      std::fill_n(out.detail.begin(), slice.frames, 0);
     }
   } else {
     const auto level = slice.ramp_to(centre.level, anchor);
     scale(out.audio, slice.frames, level);
     if (wave) {
-      scale(out.upper, slice.frames, level);
+      scale(out.detail, slice.frames, level);
     }
   }
 
@@ -126,7 +132,7 @@ void oscillator_bank::render(
 
     mix(out.audio, voice.audio, slice.frames, mid);
     if (wave) {
-      mix(out.upper, voice.upper, slice.frames, mid);
+      mix(out.detail, voice.detail, slice.frames, mid);
     }
     if (!side.start && !side.step) {
       continue;
@@ -134,13 +140,13 @@ void oscillator_bank::render(
     if (!out.stereo) {
       std::fill_n(out.side.begin(), slice.frames, 0);
       if (wave) {
-        std::fill_n(out.upper_side.begin(), slice.frames, 0);
+        std::fill_n(out.detail_side.begin(), slice.frames, 0);
       }
       out.stereo = true;
     }
     mix(out.side, voice.audio, slice.frames, side);
     if (wave) {
-      mix(out.upper_side, voice.upper, slice.frames, side);
+      mix(out.detail_side, voice.detail, slice.frames, side);
     }
   }
   active = slice.remaining ? end : layout.end();

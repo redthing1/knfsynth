@@ -62,7 +62,10 @@ function commands() {
         return {
           type: m.type,
           id: id(m.id),
-          upper: m.band === 'high' || m.band === 'group' || m.band === 'input'
+          outlet:
+            m.band === 'frame'
+              ? 1 + (m.index ?? 0)
+              : Number(m.band === 'high' || m.band === 'group' || m.band === 'input')
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }

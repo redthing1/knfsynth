@@ -65,13 +65,15 @@ void centre_clock(module_kind kind) {
     CHECK(left.wrap == reference.wrap);
     CHECK(left.audio == centre.audio);
     if (wave) {
-      CHECK(left.upper == centre.upper);
+      CHECK(left.detail == centre.detail);
     }
     if (n > 1) {
       CHECK(left.stereo);
       CHECK(std::ranges::any_of(left.side, [](float x) { return std::abs(x) > .01f; }));
       if (wave) {
-        CHECK(std::ranges::any_of(left.upper_side, [](float x) { return std::abs(x) > .01f; }));
+        CHECK(std::ranges::any_of(left.detail_side, [](float x) {
+          return std::abs(x) > .01f;
+        }));
       }
     }
   }

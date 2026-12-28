@@ -3,6 +3,7 @@ import { clamp } from '../model/patch.js'
 import { nearestFrame } from '../../knf/patch/frames.js'
 import { addFrame, insertAt, spaced, normalize, smooth } from '../model/wavetable.js'
 import { editor, clipboard, val } from '../workspace/context.js'
+import { followFrame } from '../workspace/listening.js'
 import { refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 
@@ -21,6 +22,7 @@ export function current(m) {
 
 export function select(m, index) {
   editor.view.frames[key(m)] = index
+  followFrame(m)
   refresh()
 }
 

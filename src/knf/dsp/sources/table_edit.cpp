@@ -27,9 +27,46 @@ void source_voices::table_edit::replace(
   }
 }
 
+namespace {
+
+void render_table(
+    oscillator_bank& bank,
+    module_view model,
+    const render_slice& time,
+    const source_input* input,
+    const drawing_data& older,
+    double& amount,
+    source_output& out
+) noexcept {
+  if (!amount) {
+    bank.render(model, nullptr, time, input, out);
+    return;
+  }
+
+  // both drawings see the same modulation and phase. advance the real
+  // voice once and pass the blended result to any downstream oscillator.
+  auto prior = bank;
+  const module_view before{model.values, older};
+  source_output previous;
+  prior.render(before, nullptr, time, input, previous);
+  bank.render(model, nullptr, time, input, out);
+
+  const double step = 1 / (.002 * time.rate);
+  for (unsigned i = 0; i < time.frames && amount > 0; ++i) {
+    out.audio[i] += amount * (previous.audio[i] - out.audio[i]);
+    if (out.stereo) {
+      out.side[i] += amount * (previous.side[i] - out.side[i]);
+    }
+    amount = std::max(0., amount - step);
+  }
+}
+
+} // namespace
+
 void source_voices::table_edit::render(
     unsigned slot,
     stroke scope,
+    unsigned outlet,
     oscillator_bank& bank,
     module_view model,
     const render_slice& time,
@@ -38,27 +75,29 @@ void source_voices::table_edit::render(
 ) noexcept {
   auto& note = notes[slot];
   note.playing = scope;
-  if (!note.amount) {
-    bank.render(model, nullptr, time, input, out);
-    return;
-  }
+  const auto& older = history[unsigned(note.previous)];
+  if (outlet) {
+    // listen from the live phase and stereo layout. only the copy ignores
+    // position modulation. switching frames glides over one control interval.
+    const auto& waves = drawing_as<wavetable>(model.drawing);
+    const double target = waves.position(std::min(outlet, waves.size()) - 1);
+    auto locked = bank;
+    auto controls = model.values;
+    controls[param::seek] = target * 100;
+    locked.seek(note.preview);
 
-  // both drawings see the same modulation and phase. advance the real
-  // voice once and pass the blended result to any downstream oscillator.
-  auto prior = bank;
-  const module_view before{model.values, history[unsigned(note.previous)]};
-  source_output previous;
-  prior.render(before, nullptr, time, input, previous);
-  bank.render(model, nullptr, time, input, out);
-
-  const double step = 1 / (.002 * time.rate);
-  for (unsigned i = 0; i < time.frames && note.amount > 0; ++i) {
-    out.audio[i] += note.amount * (previous.audio[i] - out.audio[i]);
-    if (out.stereo) {
-      out.side[i] += note.amount * (previous.side[i] - out.side[i]);
+    auto fade = note.amount;
+    source_output detail;
+    render_table(locked, {controls, model.drawing}, time, input, older, fade, detail);
+    note.preview = locked.position();
+    std::copy_n(detail.audio.begin(), time.frames, out.detail.begin());
+    if (detail.stereo) {
+      std::copy_n(detail.side.begin(), time.frames, out.detail_side.begin());
     }
-    note.amount = std::max(0., note.amount - step);
+  } else {
+    note.preview = -1;
   }
+  render_table(bank, model, time, input, older, note.amount, out);
 }
 
 } // namespace knf::dsp

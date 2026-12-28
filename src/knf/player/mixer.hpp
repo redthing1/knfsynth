@@ -41,7 +41,7 @@ public:
 
   void reset(std::span<insert>) noexcept;
   void solo(node_id, std::span<insert>) noexcept;
-  void listen(node_id, bool upper, bool immediate = false) noexcept;
+  void listen(node_id, unsigned outlet, bool immediate = false) noexcept;
 
   const monitor& listening() const noexcept {
     return audition;

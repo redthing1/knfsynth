@@ -183,8 +183,8 @@ void instrument::solo(node_id id) noexcept {
   }
 }
 
-void instrument::listen(node_id id, bool upper) noexcept {
-  mix.listen(id, upper, !now);
+void instrument::listen(node_id id, unsigned outlet) noexcept {
+  mix.listen(id, outlet, !now);
 }
 
 bool instrument::set(const edit& change) noexcept {
