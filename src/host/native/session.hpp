@@ -56,6 +56,7 @@ class sound {
   const device kind;
   bool linked{};
   std::string file;
+  std::string editor_view;
   std::unique_ptr<player::program> graph;
   std::vector<player::phase_copy> phases;
   version stamp{};
@@ -145,6 +146,7 @@ public:
   bool load(std::string file);
   bool revise(std::string file, revision_options options = {});
   bool remember(std::string file);
+  void remember_view(std::string state);
   std::unique_ptr<player::program> prepare_audition(
       std::string_view file, bool reuse, audition_scope scope
   ) const;

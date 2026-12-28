@@ -36,7 +36,10 @@ std::string recording_rows(std::string_view file);
 // write host edits into a previously opened file. keep the other side,
 // recordings, drawings and editor state, including fields the host never sees.
 std::string update(
-    std::string_view file, std::span<const player::edit> edits, std::string_view rows = {}
+    std::string_view file,
+    std::span<const player::edit> edits,
+    std::string_view rows = {},
+    std::string_view view = {}
 );
 
 const char* validate(std::string_view file, recordings* collected = nullptr);

@@ -113,7 +113,11 @@ function checked(file) {
 }
 
 function sides(data) {
-  if (!data.sides) return { patch: data }
+  if (!data.sides) {
+    if (!Object.hasOwn(data, 'view')) return { patch: data }
+    const { view, ...patch } = data
+    return { patch, view }
+  }
   const [patch, other] = data.sides
   return { patch, other, second: !!data.active, view: data.view }
 }

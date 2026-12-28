@@ -280,6 +280,16 @@ void session_edits() {
   CHECK(window->receive("ready") == result::ready);
   CHECK(window->display(48000).find("Undertow") != std::string::npos);
 
+  const auto stamp = project.current().identity();
+  CHECK(window->receive(R"({"type":"view","state":[]})") == result::invalid);
+  CHECK(window->receive(R"({"type":"view","state":{"layout":"Desk"}})") == result::ignored);
+  const auto desk = project.current().save();
+  CHECK(desk.find(R"("view":{"layout":"Desk"})") != std::string::npos);
+  CHECK(sound::open(device::voice, desk));
+  CHECK(window->receive(R"({"type":"view","state":{"layout":"Time"}})") == result::ignored);
+  CHECK(project.current().identity().revision == stamp.revision);
+  CHECK(project.current().save().find(R"("view":{"layout":"Time"})") != std::string::npos);
+
   gestures recorded;
   auto& output = project.begin_block();
   output.play(output.keys.midi(0x90, 32, 104));
@@ -301,6 +311,7 @@ void session_edits() {
   CHECK(window->receive("finish") == result::sent);
   CHECK(window->receive(R"({"type":"remember","file":)" + file + "}") == result::changed);
   CHECK(window->receive(R"({"type":"remember","file":{}})") == result::invalid);
+  CHECK(project.current().save().find(R"("view":{"layout":"Time"})") == std::string::npos);
   window->consume(output, recorded);
   CHECK(!recorded.active && recorded.count == 2);
   auto restored = sound::open(device::voice, project.current().save());

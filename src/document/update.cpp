@@ -49,6 +49,31 @@ bool change(value patch, const player::edit& edit, bool& changed) {
   return yyjson_set_real(field, *edit.value);
 }
 
+std::string with_view(value root, text view) {
+  json next(view);
+  if (!yyjson_is_obj(next.root())) {
+    return {};
+  }
+  std::unique_ptr<yyjson_mut_doc, decltype(&yyjson_mut_doc_free)> doc(
+      yyjson_mut_doc_new(nullptr), &yyjson_mut_doc_free
+  );
+  if (!doc) {
+    return {};
+  }
+
+  auto* body = yyjson_val_mut_copy(doc.get(), root);
+  auto* key = yyjson_mut_str(doc.get(), "view");
+  auto* state = yyjson_val_mut_copy(doc.get(), next.root());
+  if (!body || !key || !state || !yyjson_mut_obj_put(body, key, state)) {
+    return {};
+  }
+  std::size_t length{};
+  std::unique_ptr<char, decltype(&std::free)> out(
+      yyjson_mut_val_write(body, YYJSON_WRITE_NOFLAG, &length), &std::free
+  );
+  return out ? std::string(out.get(), length) : std::string{};
+}
+
 } // namespace
 
 std::string recording_rows(std::string_view bytes) {
@@ -58,9 +83,12 @@ std::string recording_rows(std::string_view bytes) {
 }
 
 std::string update(
-    std::string_view bytes, std::span<const player::edit> edits, std::string_view rows
+    std::string_view bytes,
+    std::span<const player::edit> edits,
+    std::string_view rows,
+    std::string_view view
 ) {
-  if (edits.empty() && rows.empty()) {
+  if (edits.empty() && rows.empty() && view.empty()) {
     return std::string(bytes);
   }
   detail::json file(bytes);
@@ -71,16 +99,25 @@ std::string update(
       return {};
     }
   }
-  if (!changed && rows.empty()) {
+  if (!changed && rows.empty() && view.empty()) {
     return std::string(bytes);
   }
-  auto result = encode(file.root());
+  constexpr text recording_key = R"(,"recordings":)";
+  std::string result;
+  if (!view.empty()) {
+    result = with_view(file.root(), view);
+  }
+  // optional navigation must never crowd audio data out of a large project.
+  const auto extra = rows.empty() ? 0 : rows.size() + recording_key.size();
+  if (result.empty() || result.size() + extra > limits::file_bytes) {
+    result = encode(file.root());
+  }
   if (!rows.empty()) {
     if (result.empty() || result.back() != '}' || get(file.root(), "recordings")) {
       return {};
     }
     result.pop_back();
-    result.append(R"(,"recordings":)");
+    result.append(recording_key);
     result.append(rows);
     result.push_back('}');
   }

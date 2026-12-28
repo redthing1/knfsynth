@@ -237,6 +237,14 @@ test('Repeat follows the drawing, including a second selected rule and a removed
   a.equal(recall.panels(cleared.s).includes('Repeat'), false)
 })
 
+test('an instance can save navigation before its first sound edit', () => {
+  const { patch } = library.get('bronze').open()
+  const file = { ...media.pack(patch), view: { layout: 'Desk' } }
+  const { s, layout } = read(file)
+  a.equal(layout, 'Desk')
+  a.equal(Object.hasOwn(s.p, 'view'), false)
+})
+
 test('A reopened partial curve keeps its harmonic, frame and view', () => {
   const s = new Session(library.get('glaze').open().patch)
   const v = state(s)

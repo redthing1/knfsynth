@@ -11,7 +11,7 @@ function client(ui, send) {
   const port = { mode: 'Native', sampleRate: 0, running: false, started: true }
   const encode = commands()
   let audio, meters, revision, published, host, samples, waiting, follow
-  let loading, pending
+  let loading, pending, savedView
   let save = false
 
   function bindings() {
@@ -20,11 +20,24 @@ function client(ui, send) {
     return JSON.stringify([s.active, lanes])
   }
 
+  function view() {
+    const { session, view, layout } = ui.editor
+    return recall.capture(session, view, layout)
+  }
+
   function snapshot() {
-    return media.snapshot(
-      ui.editor.session,
-      recall.capture(ui.editor.session, ui.editor.view, ui.editor.layout)
-    )
+    const state = view()
+    savedView = JSON.stringify(state)
+    return media.snapshot(ui.editor.session, state)
+  }
+
+  function rememberView() {
+    if (loading || pending || !ui.editor.session) return
+    const next = JSON.stringify(view())
+    if (next === savedView) return
+    savedView = next
+    // navigation leaves the poll for incoming host controls valid.
+    send(`{"type":"view","state":${next}}`)
   }
 
   // Rows are immutable in the editor's pool. A file opening with a
@@ -135,6 +148,7 @@ function client(ui, send) {
     pending = follow = undefined
     host.device = data.switchable ? undefined : loaded.patch.device
     ui.editor.documents.load('instance', loaded)
+    savedView = JSON.stringify(view())
     if (data.replacement) send('opened ' + data.replacement)
   }
 
@@ -175,7 +189,7 @@ function client(ui, send) {
     send('poll')
   }
 
-  host = { audio: connect, receive, poll }
+  host = { audio: connect, receive, poll, rememberView }
   return host
 }
 

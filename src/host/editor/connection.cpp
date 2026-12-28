@@ -192,6 +192,14 @@ result connection::receive(std::string_view packet) {
     }
     return result::loaded;
   }
+  if (type == "view") {
+    const auto state = get(data, "state");
+    if (!yyjson_is_obj(state)) {
+      return result::invalid;
+    }
+    project.remember_view(encode(state));
+    return result::ignored;
+  }
   if (type == "remember") {
     if (!project.remember(encode(get(data, "file")))) {
       return result::invalid;

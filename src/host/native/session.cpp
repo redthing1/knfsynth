@@ -115,6 +115,12 @@ std::unique_ptr<player::program> session::prepare_audition(
   return std::move(next.sound);
 }
 
+void session::remember_view(std::string state) {
+  if (selected) {
+    selected->editor_view = std::move(state);
+  }
+}
+
 bool session::remember(std::string file) {
   // a completed value gesture already reached the player. only the saved
   // document changes. leave the graph and all voice memory alone.
@@ -129,6 +135,7 @@ bool session::remember(std::string file) {
     return false;
   }
   selected->file = std::move(file);
+  selected->editor_view.clear();
   selected->linked = true;
   return true;
 }

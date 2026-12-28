@@ -89,6 +89,33 @@ test('a replacement drops the old pending save and keeps subsequent edits local'
   assert.equal(next.p.main.level, file.main.level)
 })
 
+test('navigation travels alone without swallowing host automation or repeating a commit', async () => {
+  const { U, s, host, packets, types } = studio()
+  host.rememberView()
+  assert.deepEqual(types(), [])
+  host.poll()
+  U.layout = 'Rack'
+  U.v.frames['n10.mode'] = { mode: 'Ring', i: 4 }
+  host.rememberView()
+  host.rememberView()
+  assert.deepEqual(types(), ['poll', 'view'])
+  assert.deepEqual(Object.keys(packets[1]), ['type', 'state'])
+  assert.equal(packets[1].state.layout, 'Rack')
+  assert.deepEqual(packets[1].state.frames, U.v.frames)
+  host.receive({ rate: 48000, values: [[nodeIds.main, 'level', -5]] })
+  const dial = s.param(s.p.main, 'level')
+  assert.equal(s.p.main.level, -5)
+  dial.begin()
+  dial.set(-8)
+  U.layout = 'Desk'
+  dial.end()
+  host.rememberView()
+  await Promise.resolve()
+  host.rememberView()
+  assert.deepEqual(types(), ['poll', 'view', 'panel', 'finish', 'remember'])
+  assert.equal(packets.at(-1).file.view.layout, 'Desk')
+})
+
 test('a drag sends small changes then saves both sides once', async () => {
   const { s, packets, types, host } = studio()
   const dial = s.param(s.p.main, 'level')

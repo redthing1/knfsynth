@@ -50,8 +50,21 @@ export function start(bank) {
         : Array.from(data, (b) => b.toString(16).padStart(2, '0')).join('')
     send('save\n' + name + '\n' + payload)
   })
+  // wait until the whole gesture (including its click and any commit) finishes.
+  let scheduled = false
+  function navigation() {
+    if (scheduled) return
+    scheduled = true
+    setTimeout(() => {
+      scheduled = false
+      host.rememberView()
+    }, 0)
+  }
+  for (const event of ['pointerup', 'click', 'keyup'])
+    window.addEventListener(event, navigation, true)
+
   host.navigation = {
-    replace() {},
+    replace: navigation,
     subscribe() {
       send('ready')
       setInterval(() => {

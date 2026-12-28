@@ -101,7 +101,7 @@ std::string sound::save() const {
     }
   }
   return document::update(
-      file, edits, linked ? std::string_view(samples->rows) : std::string_view{}
+      file, edits, linked ? std::string_view(samples->rows) : std::string_view{}, editor_view
   );
 }
 
