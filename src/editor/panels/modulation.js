@@ -9,6 +9,7 @@ import { recall } from '../workspace/recall.js'
 import { resetLower } from '../workspace/resize.js'
 import { into } from '../workspace/scroll.js'
 import { showPattern } from './pattern.js'
+import { dampingSource } from './damping.js'
 import { sources, motions } from './motion.js'
 import { mixer, playingControls } from './performance.js'
 import { repeatEditor } from './repeat.js'
@@ -55,7 +56,7 @@ function lower() {
   const n = v.aux
   const list = row(
     'source-palette',
-    sources().map((m) => source(m))
+    sources().map((m) => (m.id === 'damp' ? dampingSource(m) : source(m)))
   )
   const tabs = segments('Lower panel', names, n, setDock)
   const stretch = pressed(

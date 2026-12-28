@@ -13,6 +13,7 @@ import { live } from '../workspace/live.js'
 import { openField, openGroup, follow } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
+import { dampingEditor } from './damping.js'
 import { depths } from './depths.js'
 import { sources, sourceEditor } from './motion.js'
 import { keepButton } from './strip.js'
@@ -212,6 +213,7 @@ function routeTable() {
       )
   }
   const out = panel('connections inset', top, list)
+  if (source?.id === 'damp') return div('route-focus', dampingEditor(source), out)
   if (modulators.includes(source?.kind)) {
     return div('route-focus', sourceEditor(source), out)
   }

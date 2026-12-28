@@ -971,3 +971,36 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+.damping .damp-from,
+.knf .damping .damp-pad {
+  min-width: 0;
+  max-width: 40%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.damp-from {
+  color: var(--knf-muted);
+}
+.knf .damping .damp-response {
+  margin: 6px 9px 0;
+  width: auto;
+}
+.damping .plot .node.hit {
+  background-color: var(--knf-playing);
+}
+.damping .plot .legend {
+  inset: 0 auto auto 0;
+}
+.damping .damp-controls {
+  padding: 4px 8px;
+  gap: 4px;
+}
+.damping .pair {
+  gap: 3px;
+  --knf-number-width: 56px;
+}
+.damping .pair:first-child {
+  --knf-number-width: 38px;
+}
