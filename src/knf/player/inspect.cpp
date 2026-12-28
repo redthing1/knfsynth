@@ -139,7 +139,7 @@ snapshot instrument::inspect(node_id pad) const noexcept {
       notes.size(),
       clock.running,
       clock.step_index(),
-      project.tempo_at(now, clock.running, 0)
+      project.tempo_at(now, 0)
   };
 }
 

@@ -1,11 +1,12 @@
 import { fader as controlFader } from '../fabric/controls.js'
-import { div, row, span, panel, pressed, id, $, $$, mark, short, icon } from '../fabric/elements.js'
-import { Parameter, midi } from '../fabric/parameter.js'
+import { div, row, span, panel, pressed, id, $, $$, mark, gap, short, icon } from '../fabric/elements.js'
+import { Parameter, fmt, midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
 import { editor } from '../workspace/context.js'
 import { number, knob, segments } from '../workspace/controls.js'
+import { motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { setDock } from '../workspace/navigation.js'
 
@@ -270,6 +271,27 @@ function controlStrip(param) {
   )
 }
 
+export function tempoControl(labeled = false) {
+  const field = number(editor.session.p.seq, 'bpm')
+  const local = field.firstChild
+  const host = mark(span('host-tempo'), 'Project tempo')
+  const label = span('pair-name', 'Tempo')
+  let previous
+  function update(info) {
+    const bpm = info?.hostBpm || 0
+    if (bpm === previous) return
+    if (!!bpm !== !!previous) {
+      field.replaceChildren(bpm ? host : local)
+      label.textContent = bpm ? 'Host' : 'Tempo'
+    }
+    if (bpm) host.textContent = fmt(bpm) + ' bpm'
+    previous = bpm
+  }
+  update(editor.audio?.info)
+  motion(field, update)
+  return labeled ? row('pair', label, gap(), field) : field
+}
+
 function renderPlay() {
   const s = editor.session,
     v = editor.view
@@ -280,7 +302,7 @@ function renderPlay() {
   const extra = row(
     'transport-small',
     short('Open the editable test pattern', 'Pattern', () => setDock('Pattern'), 'flat'),
-    number(s.p.seq, 'bpm')
+    tempoControl()
   )
   const transport = panel('transport', toggle, extra)
   const oct = div(

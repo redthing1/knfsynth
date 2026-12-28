@@ -76,6 +76,10 @@ void timeline_boundaries() {
   CHECK(clock.next() == &p.grid.notes[0]);
   CHECK(clock.next() == &p.grid.notes[2]);
   CHECK(!clock.next());
+  clock.follow(rate * tempo{60}.seconds());
+  CHECK(clock.position == 15000 && !clock.next());
+  clock.follow(rate * tempo{120}.seconds());
+  CHECK(clock.position == 7500 && !clock.next());
 
   // rebuilding the same grid must never round the cursor back a frame.
   for (frame cursor : {27, 101, 4917, 7500}) {
@@ -89,6 +93,11 @@ void timeline_boundaries() {
   CHECK(clock.position == 15000);
   clock.position = 192000;
   CHECK(clock.next() == &p.grid.notes[1]);
+  clock.rebuild(p, rate, 120);
+  clock.rewind(true);
+  CHECK(clock.next() == &p.grid.notes[1]);
+  CHECK(clock.available(10000) == 7500);
+  CHECK(p.clock.base.bpm() == 60);
 }
 
 void legato() {

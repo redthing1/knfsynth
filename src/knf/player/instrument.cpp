@@ -42,9 +42,16 @@ void instrument::fire(note key, const step* event) noexcept {
   if (key.preview && !source) {
     return;
   }
+  const tempo pace{project.tempo_at(now, pattern.clock.base.bpm())};
   const double phase =
-      key.preview ? start_seconds(pattern, *source) : (event ? clock.position : now) / rate;
-  const frame end = source ? now + duration(pattern, *source, rate) : indefinite;
+      key.preview
+          ? pace.onset(
+                source->position, pattern.clock.base.swing(), source->settings.base.offset()
+            )
+          : (event ? clock.position : now) / rate;
+  const frame end = source
+                        ? now + std::llround(pace.seconds(source->settings.base.hold()) * rate)
+                        : indefinite;
   const strike hit{{key, end, bool(event)}, source, pad, phase};
 
   if (key.channel && receive(key)) {
@@ -137,9 +144,9 @@ void instrument::sync(transport change) noexcept {
   if (loaded) {
     const auto previous = beats();
     project.sync(change, now, rate, loaded->sequence.clock.base.bpm());
-    if (!loaded->repeats.empty()) {
+    if (clock.running || !loaded->repeats.empty()) {
       const auto next = beats();
-      if (std::abs(next.first - previous.first) > .5 * next.step) {
+      if (!loaded->repeats.empty() && std::abs(next.first - previous.first) > .5 * next.step) {
         align_rules(previous);
       }
       if (std::abs(next.step - previous.step) > 1e-12 || next.change != previous.change) {
@@ -267,7 +274,7 @@ bool instrument::set(const edit& change) noexcept {
     }
   } else if (result == edit_result::timing_changed) {
     control_end = now;
-    clock.rebuild(loaded->sequence, rate);
+    clock.rebuild(loaded->sequence, rate, project.tempo_at(now, 0));
   }
   return result != edit_result::rejected;
 }
@@ -290,6 +297,11 @@ double instrument::pitch(const voice& note, double time) const noexcept {
 
 void instrument::begin_interval() noexcept {
   expire_inputs();
+  if (clock.running) {
+    clock.follow(
+        rate * tempo{project.tempo_at(now, loaded->sequence.clock.base.bpm())}.seconds()
+    );
+  }
   while (const auto* event = clock.next()) {
     const auto& hit = event->settings;
     fire({hit.id, int(hit.base.key()), int(hit.base.v()), event->pad, event->alternate}, event);
@@ -382,14 +394,10 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     const double local =
         (clock.running ? clock.position - (now - control_start) : middle) / rate;
     time.pulse = beats();
-    time.beat = project.has_beats(clock.running)
-                    ? time.pulse.first + time.pulse.elapsed(middle - now)
-                    : local * loaded->sequence.clock.base.bpm() / 60;
+    time.beat = time.pulse.first + time.pulse.elapsed(middle - now);
     // the mean tempo gives the exact distance along a linear ramp, including
     // intervals split by a MIDI event or the end of a host buffer.
-    time.bpm = project.tempo_at(
-        now + (frames - 1) * .5, clock.running, loaded->sequence.clock.base.bpm()
-    );
+    time.bpm = project.tempo_at(now + (frames - 1) * .5, loaded->sequence.clock.base.bpm());
     time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
     mix.begin(frames, loaded->sound.group_inputs());

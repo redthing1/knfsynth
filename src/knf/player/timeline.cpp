@@ -71,15 +71,15 @@ beat_span project_clock::window(
     frame now, double rate, double local_bpm, std::optional<frame> preview
 ) const noexcept {
   if (!has_beats(preview.has_value())) {
-    const double step = local_bpm / (60 * rate);
+    const double step = tempo_at(now, local_bpm) / (60 * rate);
     return {preview.value_or(now) * step, step, 0};
   }
-  const double slope = tempo_at(now, false, local_bpm) / (60 * rate);
+  const double slope = tempo_at(now, local_bpm) / (60 * rate);
   return {beat_at(now, rate), slope, increment / (60 * rate)};
 }
 
-double project_clock::tempo_at(double sample, bool preview, double fallback) const noexcept {
-  if (!has_beats(preview)) {
+double project_clock::tempo_at(double sample, double fallback) const noexcept {
+  if (!bpm) {
     return fallback;
   }
   const double value = bpm + (sample - anchor) * increment;
@@ -118,42 +118,53 @@ void project_clock::sync(transport change, frame now, double rate, double local_
                   : 0;
 }
 
-double tempo::onset(unsigned position, double swing, double offset) const noexcept {
+static double step_position(unsigned position, double swing, double offset) noexcept {
   const double shift = ((position % 2 ? swing : 0) + offset) * .01;
-  return seconds(std::max(0., position + shift));
+  return std::max(0., position + shift);
 }
 
-double start_seconds(const pattern& seq, const step& event) noexcept {
-  const auto& clock = seq.clock.base;
-  return tempo{clock.bpm()}.onset(event.position, clock.swing(), event.settings.base.offset());
+double tempo::onset(unsigned position, double swing, double offset) const noexcept {
+  return seconds(step_position(position, swing, offset));
 }
 
-frame duration(const pattern& seq, const step& event, double rate) noexcept {
-  const tempo clock{seq.clock.base.bpm()};
-  return std::llround(clock.seconds(event.settings.base.hold()) * rate);
+frame timeline::boundary() const noexcept {
+  return cursor < count ? std::llround(order[cursor].offset * frames_per_step) : length;
 }
 
-void timeline::rebuild(const pattern& seq, double rate) noexcept {
-  steps = seq.grid.steps;
-  const auto duration = std::llround(rate * tempo{seq.clock.base.bpm()}.seconds(steps));
-  if (duration != length) {
-    position = frame(double(position) / length * duration);
+// Keep the preview's phase when the project tempo changes. The event order
+// is musical, so a tempo ramp never needs to sort the pattern again.
+void timeline::follow(double samples) noexcept {
+  if (samples == frames_per_step) {
+    return;
+  }
+  frames_per_step = samples;
+  const auto duration = std::max<frame>(1, std::llround(samples * steps));
+  if (length != duration) {
+    const double next = (position + remainder) * duration / length;
+    position = std::llround(next);
+    remainder = next - position;
     length = duration;
   }
+}
 
+void timeline::rebuild(const pattern& seq, double rate, double host_bpm) noexcept {
+  steps = seq.grid.steps;
+  frames_per_step = 0;
+  const auto& base = seq.clock.base;
+  follow(rate * tempo{host_bpm > 0 ? host_bpm : base.bpm()}.seconds());
   count = 0;
   for (const auto& event : seq.grid.notes) {
-    const auto at = std::llround(rate * start_seconds(seq, event));
+    const auto at = step_position(event.position, base.swing(), event.settings.base.offset());
     order[count++] = {at, &event};
   }
 
   // break ties in document order without stable_sort's temporary allocation.
   std::sort(order.begin(), order.begin() + count, [](const auto& a, const auto& b) {
-    return a.at == b.at ? a.event < b.event : a.at < b.at;
+    return a.offset == b.offset ? a.event < b.event : a.offset < b.offset;
   });
 
   cursor = 0;
-  while (cursor < count && order[cursor].at < position) {
+  while (cursor < count && boundary() < position) {
     ++cursor;
   }
 }
@@ -162,6 +173,7 @@ void timeline::rewind(bool play) noexcept {
   running = play;
   cursor = 0;
   position = 0;
+  remainder = 0;
   current = -1;
 }
 
@@ -171,11 +183,12 @@ const step* timeline::next() noexcept {
   }
   if (position >= length) {
     position = 0;
+    remainder = 0;
     cursor = 0;
   }
 
   current = int(position * steps / length);
-  if (cursor < count && order[cursor].at <= position) {
+  if (cursor < count && boundary() <= position) {
     return order[cursor++].event;
   }
   return nullptr;
@@ -186,8 +199,7 @@ unsigned timeline::available(unsigned frames) const noexcept {
     return frames;
   }
 
-  const frame boundary = cursor < count ? order[cursor].at : length;
-  return unsigned(std::min<frame>(frames, boundary - position));
+  return unsigned(std::min<frame>(frames, boundary() - position));
 }
 
 } // namespace knf::player

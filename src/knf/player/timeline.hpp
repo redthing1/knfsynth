@@ -98,7 +98,7 @@ class project_clock {
 public:
   void sync(transport, frame now, double rate, double local_bpm) noexcept;
   double beat_at(double sample, double rate) const noexcept;
-  double tempo_at(double sample, bool preview, double fallback) const noexcept;
+  double tempo_at(double sample, double fallback) const noexcept;
   beat_span window(
       frame now, double rate, double local_bpm, std::optional<frame> preview
   ) const noexcept;
@@ -116,27 +116,28 @@ public:
   }
 };
 
-double start_seconds(const pattern&, const step&) noexcept;
-frame duration(const pattern&, const step&, double rate) noexcept;
-
 // a pattern is one note source. the player's sample clock continues when
 // the preview stops, so held keys and effect tails remain audible.
 class timeline {
   struct entry {
-    frame at;
+    double offset;
     const step* event;
   };
 
   std::array<entry, limits::events> order{};
   frame length{1};
+  double frames_per_step{};
+  double remainder{};
   unsigned count{}, cursor{}, steps{};
   int current{-1};
+  frame boundary() const noexcept;
 
 public:
   bool running{};
   frame position{};
 
-  void rebuild(const pattern&, double rate) noexcept;
+  void rebuild(const pattern&, double rate, double host_bpm = 0) noexcept;
+  void follow(double samples) noexcept;
   void rewind(bool play) noexcept;
   const step* next() noexcept;
   unsigned available(unsigned frames) const noexcept;

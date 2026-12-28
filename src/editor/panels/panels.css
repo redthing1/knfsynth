@@ -520,6 +520,11 @@
 .transport-small .kf-number {
   --knf-number-width: 63px;
 }
+.host-tempo {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-muted);
+}
 .play-input {
   flex: auto;
   container: playing / inline-size;

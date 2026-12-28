@@ -188,7 +188,7 @@ test('a held spectrum and noise field integrate the same beats through a ramp an
   assert.equal(sound.info().hostBpm, 90)
 })
 
-test('the stopped host sets live tempo. a local preview takes its own clock', () => {
+test('a stopped host sets the tempo for both live notes and the preview', () => {
   const p = build('Pace')
   p.seq.bpm = 90
   const b = addPart(p, 'field', 'Air', '', { clock: 1, sync: 1, time: 500 })
@@ -200,8 +200,8 @@ test('the stopped host sets live tempo. a local preview takes its own clock', ()
   assert.ok(Math.abs(pos() - 0.36) < 1e-9)
   sound.loop(true)
   sound.run(rate / 5)
-  assert.equal(sound.info().hostBpm, 0)
-  assert.ok(Math.abs(pos() - 0.66) < 1e-9)
+  assert.equal(sound.info().hostBpm, 108)
+  assert.ok(Math.abs(pos() - 0.72) < 1e-9)
   sound.loop(false)
   assert.equal(sound.info().hostBpm, 108)
 })

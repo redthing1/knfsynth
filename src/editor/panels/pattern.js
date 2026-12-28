@@ -21,18 +21,21 @@ import { symbol } from '../fabric/symbols.js'
 import { addEvent } from '../model/compose.js'
 import { clamp } from '../model/patch.js'
 import { atStrike } from '../model/pattern_fit.js'
-import { get, tint, editor } from '../workspace/context.js'
+import { get, tint, editor, tempo } from '../workspace/context.js'
 import { pair, drag } from '../workspace/controls.js'
-import { live, motion, refresh } from '../workspace/live.js'
+import { live, motion, refresh, timed } from '../workspace/live.js'
 import { navigateSteps } from './steps.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { browse } from '../library/browser.js'
-import { padTarget, poke, strokeTabs } from './play.js'
+import { padTarget, poke, strokeTabs, tempoControl } from './play.js'
 
 const movements = () => atStrike(editor.session.p)
-const free = (m, e) =>
-  math.lfo(m, math.clockTime(editor.session.p.seq, e) / math.duration(editor.session.p, m))
+const free = (m, e) => {
+  const p = editor.session.p
+  const bpm = tempo()
+  return math.lfo(m, math.clockTime(p.seq, e, bpm) / math.duration(p, m, bpm))
+}
 const sampled = (m, e) => e.holds[m.id] ?? free(m, e)
 function laneSource() {
   const a = movements()
@@ -74,7 +77,7 @@ function sequenceHeader() {
   )
   return head(
     'pattern-head',
-    pair(seq, 'bpm', 'Tempo'),
+    tempoControl(true),
     pair(seq, 'swing', 'Swing'),
     length,
     gap(),
@@ -311,19 +314,19 @@ function lane(seq, selected) {
     'performance-lane'
   )
   if (m) tint(g, m)
-  const scale = () => math.stepTime(seq.bpm)
-  const x = (e) => (math.clockTime(seq, e) / scale() + 0.5) / steps
+  const x = (e) => (math.clockTime(seq, e) / math.stepTime(seq.bpm) + 0.5) / steps
   const y = (e) => (m ? 0.5 - 0.397 * sampled(m, e) : 0.9 - (0.8 * e.v) / 127)
   const line = g.trace('performance-curve')
   const gate = gateBar(g, steps, x)
   const marks = events.map((e) => [e, g.trace('stem'), g.handle(e.id, 'strike-value')])
   const cursor = g.handle('Playhead', 'locator')
   cursor(-1, 0)
-  motion(g, (i) => cursor(i.playing ? (i.seq / scale() + 0.5) / steps : -1, 0))
-  live(g, () => {
+  motion(g, (i) => cursor(i.playing ? (i.seq / math.stepTime(tempo()) + 0.5) / steps : -1, 0))
+  timed(g, () => {
     gate(get(v.event))
     if (m) {
-      const cycles = (steps * scale()) / math.duration(s.p, m)
+      const bpm = tempo()
+      const cycles = (steps * math.stepTime(bpm)) / math.duration(s.p, m, bpm)
       line(
         curve(
           Math.max(240, Math.ceil(16 * cycles)),

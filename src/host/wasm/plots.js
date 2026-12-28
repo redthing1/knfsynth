@@ -326,7 +326,7 @@ export function plots(api) {
     },
     unison,
     unisonSpacing: api.unison_spacing,
-    clockTime: (seq, e) => api.onset(seq.bpm, seq.swing, e.step, e.offset),
+    clockTime: (seq, e, bpm = seq.bpm) => api.onset(bpm, seq.swing, e.step, e.offset),
 
     filterPitches(m, key = 60, rate = 48000) {
       const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
@@ -374,9 +374,9 @@ export function plots(api) {
       for (let i = 0; i < n; i++) if (!group[i]) weights[i] = 0
       return { fundamental, transpose, gain, centre, radius, scale, ratios, weights }
     },
-    duration(p, m) {
+    duration(p, m, bpm = p.seq.bpm) {
       set('lfo', m)
-      return api.period(p.seq.bpm)
+      return api.period(bpm)
     },
     lfo(m, phase) {
       set('lfo', m)

@@ -321,7 +321,7 @@ void instrument::reschedule() noexcept {
     }
   }
 
-  clock.rebuild(loaded->sequence, rate);
+  clock.rebuild(loaded->sequence, rate, project.tempo_at(now, 0));
   // preserve the modulation grid. only a newly scheduled onset or loop
   // boundary may shorten the current interval.
   if (clock.running && now < control_end) {
