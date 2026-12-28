@@ -37,6 +37,10 @@ public:
     return v;
   }
 
+  void store(float* samples) const noexcept {
+    std::memcpy(samples, data, sizeof(data));
+  }
+
   static cycle_windows unpack(const std::int16_t* samples, const offsets& at) noexcept {
     cycle_windows v;
     for (unsigned k = 0; k < n; ++k) {

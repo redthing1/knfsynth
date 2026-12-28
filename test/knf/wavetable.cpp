@@ -128,6 +128,37 @@ void harmonic_group() {
   }
 }
 
+void held_surface(const drawing_data& drawing) {
+  auto m = defaults(module_kind::table);
+  m[param::seek] = 35.7;
+  m[param::row] = 47.2;
+  m[param::warp] = 40;
+  m[param::width] = 70;
+
+  // the short periods fit in scratch, even with the extra group bands.
+  // the phases and warp still move independently of the fixed surface.
+  for (bool group : {false, true}) {
+    for (double step : {.0001, .006, .019, .09}) {
+      const render_slice slice{48000, 48000 * step, 0, quantum};
+      const member_shift shift{.group = group};
+      table_position a{m.seek() * .01, m.row() * .01}, b = a;
+      double from = .1, start = from;
+      table_scan::scratch storage;
+      table_scan direct({m, drawing}, slice, step, shift, a, from);
+      table_scan held({m, drawing}, slice, step, shift, b, start, &storage);
+
+      for (unsigned i = 0; i < quantum; ++i) {
+        const double phase = signal::fraction(.073 * i);
+        const double side = .31 - .119 * i;
+        const auto [full, selected] = direct.render(i, phase, side, .7);
+        const auto sample = held.render(i, phase, side, .7);
+        CHECK(sample.full == full);
+        CHECK(sample.selected == selected);
+      }
+    }
+  }
+}
+
 void dense_surface() {
   std::vector<wavetable::point> points(256);
   std::array<wavetable::row, 16> rows{};
@@ -172,6 +203,7 @@ void dense_surface() {
     }
   }
   CHECK(bytes < 82 * 1024 * 1024);
+  held_surface(drawing);
 
   // editing the first frame of a row changes only its outgoing edge.
   points[16].samples[0] += .1f;

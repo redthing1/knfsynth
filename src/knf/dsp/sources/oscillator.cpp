@@ -236,7 +236,16 @@ void oscillator_state::render(
   const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
 
   if (kind == module_kind::table) {
-    table_scan scan(model, slice, spread ? side_rate : step, shift, position, warp);
+    table_scan::scratch storage;
+    table_scan scan(
+        model,
+        slice,
+        spread ? side_rate : step,
+        shift,
+        position,
+        warp,
+        clock_only ? nullptr : &storage
+    );
     position.pass.hz = float(step * slice.rate);
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/patch/material.hpp"
@@ -8,6 +9,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 
 namespace knf::dsp {
 
@@ -19,6 +21,7 @@ class table_scan {
   const wavetable& waves;
   const wavetable::band* band;
   double blend;
+  unsigned origin{}, group_origin{};
   ramp position, height, warp;
   double from{}, to{};
   wavetable::range rows;
@@ -52,12 +55,8 @@ class table_scan {
   // use the same interval, polynomial and crossfades for both phases.
   // their windows stay independent up to the final width mix.
   template <bool selected, std::size_t n>
-#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
-  // keeping both windows in registers avoids a stack round trip for each row.
-  [[gnu::always_inline]]
-#endif
   static cycle_windows<n> read(
-      const wavetable::interval& span, const std::array<unsigned, n>& offset, double mix
+      const wavetable::interval& span, std::array<unsigned, n> offset, double mix
   ) noexcept {
     const auto a = cycle_windows<n>::load(span.first, offset);
     if (!mix) {
@@ -94,24 +93,38 @@ class table_scan {
     double warp;
   };
 
+  template <bool selected, std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  // keep both phase windows in registers until the reconstruction.
+  [[gnu::always_inline]]
+#endif
+  cycle_windows<n> window(std::array<unsigned, n> offset, const point& p) const noexcept {
+    auto samples = read<selected>(lower, offset, p.a);
+    if (p.y) {
+      samples = samples.mix(read<selected>(upper, offset, p.b), float(p.y));
+    }
+    return samples;
+  }
+
   template <bool selected = false, std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
   std::array<double, n> sample(
       const wavetable::band& level, std::array<double, n> phase, const point& p
   ) const noexcept {
+    const unsigned base = selected ? group_origin : origin;
+    const unsigned start = level.offset - base - (wavetable::guard - 1);
     std::array<unsigned, n> offset;
     std::array<double, n> location;
     for (unsigned i = 0; i < n; ++i) {
       location[i] = phase[i] * level.length;
       const auto index = unsigned(location[i]);
       const auto wrapped = index < level.length ? index : 0;
-      offset[i] = level.offset + wrapped - (wavetable::guard - 1);
+      offset[i] = start + wrapped;
     }
 
-    auto samples = read<selected>(lower, offset, p.a);
-    if (p.y) {
-      samples = samples.mix(read<selected>(upper, offset, p.b), float(p.y));
-    }
-
+    const auto samples = window<selected>(offset, p);
     std::array<double, n> result;
     for (unsigned i = 0; i < n; ++i) {
       const cycle_kernel kernel(location[i], table::reconstruction);
@@ -121,13 +134,17 @@ class table_scan {
   }
 
 public:
+  // two eight-tap windows per frame at full width.
+  using scratch = std::array<float, 2 * quantum * cycle_kernel::size>;
+
   table_scan(
       module_view model,
       const render_slice& slice,
       double step,
       member_shift shift,
       table_position& cursor,
-      double& bend
+      double& bend,
+      scratch* storage = nullptr
   ) noexcept
       : waves(drawing_as<wavetable>(model.drawing)) {
     const auto& m = model.values;
@@ -191,6 +208,9 @@ public:
     if (shift.group) {
       active_group = group();
     }
+    if (storage && !position.step && !height.step) {
+      prepare(*storage, slice.frames, m.width() > 0);
+    }
   }
 
   struct outputs {
@@ -198,14 +218,59 @@ public:
   };
 
   outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
-    const auto where = at(frame);
     if (spread > 0) {
-      return play(std::array{main, signal::fraction(side)}, where, spread);
+      return play<2>(frame, main, signal::fraction(side), spread);
     }
-    return play(std::array{main}, where, 0.);
+    return play<1>(frame, main, 0, 0);
   }
 
 private:
+  template <bool selected>
+  void materialize(std::span<float> out, unsigned first, const point& p) const noexcept {
+    // each band, guards included, consists of whole kernel windows.
+    for (unsigned i = 0; i < out.size(); i += cycle_kernel::size) {
+      window<selected>(std::array{first + i}, p).store(out.data() + i);
+    }
+  }
+
+  // with fixed x and y, overlapping reads repeat exactly the same blends.
+  // build the active periods once if that costs fewer taps than direct playback.
+  void prepare(scratch& samples, unsigned frames, bool stereo) noexcept {
+    const unsigned first = (blend ? band[-1] : *band).offset - wavetable::guard;
+    const unsigned count = band->offset + band->length + wavetable::guard - first;
+    const auto& layout = waves.storage();
+    const bool below = active_group && active_group->below;
+    const bool above = active_group && active_group->upper;
+    const auto length = [](const wavetable::band& level) {
+      return level.length + 2 * wavetable::guard;
+    };
+    const unsigned extra =
+        (below ? length(layout.below) : 0) + (above ? length(layout.selected) : 0);
+    const unsigned levels = (blend ? 2 : 1) + below + above;
+    const unsigned reads = frames * (stereo ? 2 : 1) * levels;
+    if (count + extra > samples.size() || count + extra >= reads * cycle_kernel::size) {
+      return;
+    }
+
+    const auto p = at(0);
+    if (!p.a && !p.y) {
+      return;
+    }
+    auto data = std::span(samples);
+    materialize<false>(data.first(count), first, p);
+    if (extra) {
+      const unsigned start = (below ? layout.below : layout.selected).offset - wavetable::guard;
+      materialize<true>(data.subspan(count, extra), start, p);
+      group_origin = start - count;
+    }
+
+    // the contiguous bands include their original guards. a single row
+    // now supplies the same windows at every phase, even as warp changes.
+    rows = {0, 0, 0, 1};
+    lower = {samples.data(), nullptr, 0, 1};
+    origin = first;
+  }
+
   point at(unsigned i) noexcept {
     double x = signal::unit(position(i));
     if (waves.interpolation() == table_mode::step) {
@@ -260,7 +325,13 @@ private:
   }
 
   template <std::size_t n>
-  outputs play(std::array<double, n> phase, const point& where, double spread) const noexcept {
+  outputs play(unsigned frame, double first, double second, double spread) noexcept {
+    const auto where = at(frame);
+    std::array<double, n> phase{first};
+    if constexpr (n == 2) {
+      phase[1] = second;
+    }
+
     std::array<double, n> weight;
     for (unsigned i = 0; i < n; ++i) {
       weight[i] = distort(phase[i], where.warp);
