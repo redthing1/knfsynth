@@ -12,7 +12,7 @@ import {
   shapes,
   carries
 } from '../../knf/patch/catalog.js'
-import { blockedSources, collect, install, remap } from './movements.js'
+import { blockedSources, copyMovement, pasteMovement } from './movements.js'
 import { create } from './create.js'
 import { chain, insert } from './chain.js'
 import { groups } from './groups.js'
@@ -23,7 +23,6 @@ import {
   unique,
   partOf,
   spec,
-  copy,
   targetTypes,
   modules,
   read as patchRead
@@ -279,18 +278,14 @@ function removePad(p, d) {
 function copyResponse(p, l, scope = '') {
   const span = spec(p, lookup(p, l.to), l.key).span
   const read = (k) => patchRead(p, l, k, scope)
-  const { mods, links } = collect(p, [l.from, l.via])
-  return copy({
-    inputs: mods.filter((m) => m.id !== l.from && m.id !== l.via),
-    links,
-    source: lookup(p, l.from),
-    via: lookup(p, l.via) || null,
+  return {
+    ...copyMovement(p, l.from, l.via),
     amount: read('amount') / span,
     scale: read('scale'),
     follow: read('follow'),
     curve: read('curve'),
     viaAmount: read('viaAmount')
-  })
+  }
 }
 
 function responseValues(p, data, target, key) {
@@ -304,21 +299,9 @@ function responseValues(p, data, target, key) {
 }
 
 function pasteResponse(p, data, target, key) {
-  const ids = new Map()
-  const roots = [data.source]
-  if (data.via && data.via.id !== data.source.id) roots.push(data.via)
-  const mods = copy([...data.inputs, ...roots.filter((m) => m.kind !== 'input')])
-  install(p, mods, ids)
-  const links = copy(data.links)
-  remap(links, ids)
-  for (const link of links) {
-    link.id = uid(p)
-    p.links.push(link)
-  }
-  const from = ids.get(data.source.id) || data.source.id
-  const via = ids.get(data.via?.id) || data.via?.id || ''
+  const { source, via } = pasteMovement(p, data)
   const values = responseValues(p, data, target, key)
-  const link = route(p, from, target, key, values.amount, via)
+  const link = route(p, source, target, key, values.amount, via)
   return Object.assign(link, values, { via })
 }
 

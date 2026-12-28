@@ -1,5 +1,5 @@
 import { envelopes, colors } from '../../knf/patch/catalog.js'
-import { copy, uid, unique } from './patch.js'
+import { copy, lookup, uid, unique } from './patch.js'
 
 // a movement and its depth source are both dependencies. keep the
 // controls in patch order even when a source appears after its target.
@@ -56,6 +56,25 @@ function remap(links, ids) {
   }
 }
 
+function copyMovement(p, from, via = '') {
+  const data = copy(collect(p, [from, via]))
+  const find = (id) => data.mods.find((m) => m.id === id) || lookup(p, id) || null
+  return { ...data, source: find(from), via: via ? find(via) : null }
+}
+
+function pasteMovement(p, data) {
+  const ids = new Map()
+  install(p, copy(data.mods), ids)
+  const links = copy(data.links)
+  remap(links, ids)
+  for (const link of links) {
+    link.id = uid(p)
+    p.links.push(link)
+  }
+  const id = (m) => ids.get(m.id) || m.id
+  return { source: lookup(p, id(data.source)), via: data.via ? id(data.via) : '' }
+}
+
 function separate(p, source) {
   const m = copy(source)
   const incoming = p.links.filter((l) => l.to === m.id)
@@ -65,4 +84,4 @@ function separate(p, source) {
   return m
 }
 
-export { upstream, blockedSources, collect, install, remap, separate }
+export { upstream, blockedSources, collect, install, remap, copyMovement, pasteMovement, separate }

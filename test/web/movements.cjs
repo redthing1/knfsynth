@@ -12,7 +12,12 @@ const {
 } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { validate } = require('../../src/editor/model/material.js')
-const { blockedSources, separate } = require('../../src/editor/model/movements.js')
+const {
+  blockedSources,
+  separate,
+  copyMovement,
+  pasteMovement
+} = require('../../src/editor/model/movements.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 
@@ -149,4 +154,24 @@ test('Separating one envelope keeps its inputs and leaves the other routes alone
   assert.deepEqual(original, phrase(p))
   clone.a = 900
   assert.notDeepEqual(original, phrase(p))
+})
+
+test('Duplicating a source shares its inputs. A pasted source owns its complete response', () => {
+  const { p, shape, input } = movement()
+  const clip = copyMovement(p, shape.id)
+  const twin = separate(p, shape)
+  assert.equal(p.links.find((l) => l.to === twin.id).via, input.id)
+  input.time = 112
+  for (const q of [p, sound().p]) {
+    const before = q.mods.length
+    const { source } = pasteMovement(q, clip)
+    assert.equal(q.mods.length - before, 3)
+    const next = q.links.find((l) => l.to === source.id)
+    const shapeInput = q.mods.find((m) => m.id === next.via)
+    assert.notEqual(shapeInput, input)
+    assert.equal(shapeInput.time, 251)
+    assert.equal(q.links.filter((l) => l.to === shapeInput.id).length, 1)
+    shapeInput.time = 501
+    validate(q)
+  }
 })

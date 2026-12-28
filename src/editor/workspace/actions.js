@@ -4,7 +4,6 @@ import {
   labels,
   canDrive,
   audioLinks,
-  fields,
   shapes,
   limits
 } from '../../knf/patch/catalog.js'
@@ -19,7 +18,8 @@ import {
 } from '../model/compose.js'
 import { media } from '../model/material.js'
 import { readPeriod } from '../model/wavetable.js'
-import { partEnabled, copy } from '../model/patch.js'
+import { copyMovement, pasteMovement, separate } from '../model/movements.js'
+import { partEnabled } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { copyParts, localParts, forStroke } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
@@ -76,7 +76,7 @@ function partActions(b) {
     outputAction([b]),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
-      b.rule ? open(b.rule) : addMod('repeat', null, b)
+      b.rule ? open(b.rule) : addMod('repeat', b)
     ),
     copyAction(b),
     cmd('Duplicate · independent', () => addPart(null, localParts(editor.session.p, [b]))),
@@ -198,35 +198,31 @@ function moduleActions(m) {
   return list
 }
 
-function addMod(kind, old = null, target) {
-  const s = editor.session,
-    v = editor.view
-  v.aux = 'Motion'
-  v.fold = false
-  const mod = s.edit('Add modulation', (p) => {
-    const m = patchAddMod(p, kind, old?.name)
-    if (old) {
-      for (const k of fields[kind]) m[k] = old[k]
-      const key = shapes[kind]?.key
-      if (key) m[key] = copy(old[key])
-    }
-    if (kind === 'repeat') {
-      const part = target || (!old && s.recentPart)
-      if (part && !part.rule) repeat.assign(part, m)
-    }
-    return m
-  })
-  if (kind === 'macro') follow({ from: mod.id })
+function newMovement(name, create) {
+  const mod = editor.session.edit(name, create)
+  if (mod.kind === 'macro') follow({ from: mod.id })
   else open(mod.id)
   return mod
 }
 
+function addMod(kind, target) {
+  return newMovement('Add ' + labels[kind], (p) => {
+    const m = patchAddMod(p, kind)
+    if (kind === 'repeat') {
+      const part = target || editor.session.recentPart
+      if (part && !part.rule) repeat.assign(part, m)
+    }
+    return m
+  })
+}
+
 function modMenu() {
   const items = modulators.map((kind) => cmd(labels[kind], () => addMod(kind)))
-  if (clipboard.motion)
-    items.unshift(
-      cmd('Paste ' + clipboard.motion.name, () => addMod(clipboard.motion.kind, clipboard.motion))
-    )
+  const data = clipboard.motion
+  if (data) {
+    const name = 'Paste ' + data.source.name
+    items.unshift(cmd(name, () => newMovement(name, (p) => pasteMovement(p, data).source)))
+  }
   return items
 }
 
@@ -253,10 +249,10 @@ function modActions(m) {
     ...(m.kind === 'macro' ? [cmd('Host automation…', (anchor) => assignMacro(anchor, m))] : []),
     cmd('Rename', () => rename(m)),
     cmd('Copy ' + m.name, () => {
-      clipboard.motion = copy(m)
+      clipboard.motion = copyMovement(editor.session.p, m.id)
       say(m.name + ' copied · paste from + Mod')
     }),
-    cmd('Duplicate', () => addMod(m.kind, m)),
+    cmd('Duplicate', () => newMovement('Duplicate ' + m.name, (p) => separate(p, m))),
     ...changeOrder(editor.session.p.mods, m),
     cmd('Remove ' + m.name + ' and routes', () =>
       editor.session.edit('Remove ' + m.name, (p) => remove(p, m))
