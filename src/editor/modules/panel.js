@@ -59,6 +59,7 @@ import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
 import { insertButton } from '../workspace/insert_actions.js'
 import { tuning, companion } from './tuning.js'
 import { oscillatorPages } from './oscillator.js'
+import { tracking } from './formant.js'
 import { takeChooser } from './take.js'
 
 const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
@@ -199,6 +200,7 @@ function pinButton(m) {
 function lines(m, big) {
   switch (m.kind) {
     case 'osc':
+    case 'formant':
     case 'table':
       return big
         ? [tuning(m), pair(m, 'ratio', null), pair(m, 'cents', 'Fine')]
@@ -251,6 +253,8 @@ function toneDials(m, big) {
           : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'warp']
       return big ? [...shape, 'phase'] : shape
     }
+    case 'formant':
+      return big ? ['centre', 'bandwidth', 'core', 'phase'] : ['centre', 'bandwidth', 'core']
     case 'wave':
       return big ? ['morph', 'tilt', 'odd', 'low', 'top', 'high'] : ['morph', 'tilt', 'high']
     case 'bank': {
@@ -317,6 +321,7 @@ function moduleBody(m, big) {
   if (m.kind === 'contact') return contactBody(m, big)
   const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
     columns = lines(m, big)
+  if (big && m.kind === 'formant') graphBlock.append(tracking(m))
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m))

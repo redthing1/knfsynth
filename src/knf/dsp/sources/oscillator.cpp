@@ -1,8 +1,10 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/classic.hpp"
+#include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table.hpp"
+#include "knf/dsp/sources/voice.hpp"
 
 namespace knf::dsp {
 namespace {
@@ -148,8 +150,7 @@ void harmonic_state::update(
 }
 
 double tuned_hz(const control_values& m, double reference) noexcept {
-  const auto kind = m.kind();
-  const double ratio = kind == module_kind::osc || kind == module_kind::table ? m.ratio() : 1;
+  const double ratio = has_ratio(m.kind()) ? m.ratio() : 1;
   return reference * ratio * std::exp2((m.pitch() + m.cents() * .01) / 12);
 }
 
@@ -164,10 +165,7 @@ void oscillator_state::render(
 ) noexcept {
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
-  const double frequency = tuned_hz(m, slice.hz);
-  const double step = std::clamp(frequency / slice.rate, 0., .466);
-  const double spread = m.width() * .01;
-  const double side_rate = step * (1 + spread * .0148);
+  const auto [step, spread, side_rate] = oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate);
   const double origin = m.phase() * .01 + shift.phase.start;
 
   auto tick = [&](unsigned i) {
@@ -202,20 +200,10 @@ void oscillator_state::render(
     return;
   }
 
-  if (kind == module_kind::osc) {
-    const double target = .5 + .0093 * (m.skew() - 50);
-    const bool fresh = skew < 0;
-    if (fresh) {
-      skew = target;
-      shape = m.shape();
-    }
-    const auto bend = slice.ramp_to(skew, target);
-    const auto position_in_wave = slice.ramp_to(shape, m.shape());
-    const classic_voice voice{{position_in_wave, bend}, step, side_rate, spread, m.sub()};
-
+  const auto play = [&](const auto& voice, bool fresh) {
     if (input && input->synced) {
       sync.begin(slice.rate, fresh);
-      return render_synced(voice, slice, *input, out, {origin, shift.phase.step}, clock_only);
+      return render_synced(voice, {slice, *input, out, {origin, shift.phase.step}, clock_only});
     }
 
     for (unsigned i = 0; i < slice.frames; ++i) {
@@ -233,7 +221,25 @@ void oscillator_state::render(
         sync.release({out.audio.data(), slice.frames});
       }
     }
-    return;
+  };
+
+  if (kind == module_kind::formant) {
+    const bool fresh = !formant.centre;
+    const formant_wave cycle(formant, m, slice, step, side_rate);
+    return play(oscillator_voice{cycle, step, side_rate, spread, 0.}, fresh);
+  }
+
+  if (kind == module_kind::osc) {
+    const double target = .5 + .0093 * (m.skew() - 50);
+    const bool fresh = skew < 0;
+    if (fresh) {
+      skew = target;
+      shape = m.shape();
+    }
+    const auto bend = slice.ramp_to(skew, target);
+    const auto position_in_wave = slice.ramp_to(shape, m.shape());
+    const classic_wave cycle{position_in_wave, bend};
+    return play(oscillator_voice{cycle, step, side_rate, spread, m.sub()}, fresh);
   }
 
   if (clock_only) {

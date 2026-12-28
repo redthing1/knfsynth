@@ -592,6 +592,25 @@ const defs = {
   feed: {
     on: toggle,
     level: range('Send', 25)
+  },
+  formant: {
+    ...oscillator,
+    width: { ...oscillator.width, initial: 0 },
+    ratio: tuningRatio,
+    centre: number('Centre', 4, 0.1, 64, '×', 24, {
+      digits: 2,
+      log: true,
+      hint: 'Harmonic at middle C'
+    }),
+    bandwidth: number('Width', 2, 0.08, 32, '×', 16, {
+      digits: 2,
+      log: true,
+      hint: 'Width at half amplitude, in harmonics at middle C'
+    }),
+    tracking: { ...bandControls.tracking, name: 'Centre tracking' },
+    widthTrack: { ...bandControls.tracking, name: 'Width tracking' },
+    core: { ...range('Core', 30), hint: 'Blend the fundamental back into the band' },
+    ...stackControls
   }
 }
 const labels = {
@@ -604,6 +623,7 @@ const labels = {
   contact: 'Contact',
   field: 'Noise field',
   pulse: 'Pulse train',
+  formant: 'Formant',
   filter: 'Filter',
   ladder: 'Ladder',
   sweep: 'Sweep',
@@ -727,7 +747,7 @@ const inputs = fixed.map((m) => m.id)
 const nodeIds = Object.fromEntries(
   [...inputs, 'main', 'echo', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
 )
-const oscillators = ['osc', 'table', 'wave', 'pulse']
+const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // A drawing is one editable value. The arrays are large enough that it
 // matters whether a stroke inherits the current drawing or owns a copy.
 const shapes = {

@@ -8,7 +8,16 @@ import {
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
-import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
+import {
+  $,
+  span,
+  marker as controlMarker,
+  mark,
+  row,
+  gap,
+  short,
+  icon
+} from '../fabric/elements.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
@@ -159,6 +168,16 @@ function pair(m, k, label, steps = false) {
 
 function keys(m) {
   return ['a', 'd', 's', 'r'].map((k) => fader(m, k, { caption: k.toUpperCase(), length: 48 }))
+}
+
+// a graph edits the same fields as the surrounding controls. context
+// actions and exact entry should reach those fields from either place.
+export function plotField(plot, m, locate) {
+  plot.fieldAt = (point) => {
+    const { left, top, width: w, height: h } = plot.getBoundingClientRect()
+    const key = locate({ x: (point.x - left) / w, y: (point.y - top) / h, w, h })
+    return $('[data-control="' + m.id + '.' + key + '"]', plot.closest('[data-module]'))
+  }
 }
 
 function drag(n, label, start, move, up) {

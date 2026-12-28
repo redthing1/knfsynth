@@ -8,6 +8,7 @@
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/string.hpp"
+#include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
@@ -234,6 +235,43 @@ const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
 
 double unison_spacing(double distance, double tuning) KNF_EXPORT(unison_spacing) {
   return dsp::unison_layout::spacing_for(distance, tuning);
+}
+
+double tuned(unsigned kind, double reference) KNF_EXPORT(tuned) {
+  if (kind >= unsigned(module_kind::count) || !is_oscillator(module_kind(kind))) {
+    return reference;
+  }
+  return dsp::tuned_hz(read(module_kind(kind)), reference);
+}
+
+const double* formant(double frequency, double rate) KNF_EXPORT(formant) {
+  if (!(frequency > 0 && rate >= dsp::minimum_rate && rate <= dsp::maximum_rate)) {
+    return nullptr;
+  }
+  const auto m = read(module_kind::formant);
+  const dsp::oscillator_rates clock(m, frequency, rate);
+  const double hz = std::max(.001, clock.step * rate);
+  const dsp::formant_packet band(m, hz, clock.side_rate);
+
+  // draw the fundamental separately. sample the audible band, even if
+  // a very low tuning moves its first significant harmonic above 1000.
+  constexpr auto capacity = 512u;
+  static std::array<double, 7 + capacity> view;
+  const auto first = unsigned(std::max(2., std::floor(band.centre - 5 * band.sigma)));
+  const auto end = unsigned(std::ceil(band.centre + 5 * band.sigma)) + 1;
+  const auto stride = (end - first + capacity - 1) / capacity;
+  const auto count = (end - first + stride - 1) / stride;
+  view[0] = hz;
+  view[1] = band.centre * hz;
+  view[2] = band.bandwidth() * hz;
+  view[3] = band.harmonic(1);
+  view[4] = first;
+  view[5] = stride;
+  view[6] = count;
+  for (unsigned i = 0; i < count; ++i) {
+    view[7 + i] = band.harmonic(first + stride * i);
+  }
+  return view.data();
 }
 
 const double* chorus(double phase) KNF_EXPORT(chorus) {

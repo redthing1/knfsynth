@@ -25,7 +25,7 @@ import {
   editor,
   soundingPitch
 } from '../../workspace/context.js'
-import { choice, pair, drag } from '../../workspace/controls.js'
+import { choice, pair, drag, plotField } from '../../workspace/controls.js'
 import { live, motion, activePlot } from '../../workspace/live.js'
 import { switchType } from '../../workspace/module_items.js'
 
@@ -153,7 +153,7 @@ export function filterBody(m, big) {
     const ringing = ringingFilters.includes(m.kind) && model.q > resonanceOnset
     g.text(freq(math.cutoff(model, key, rate)) + (ringing ? ' · Ring' : ''))
   }
-  g.fieldAt = () => $('[data-control="' + m.id + '.cut"]', g.closest('[data-module]'))
+  plotField(g, m, () => 'cut')
   drag(
     g,
     'Shape filter',

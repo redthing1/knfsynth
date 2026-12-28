@@ -8,6 +8,7 @@ void check_room();
 void check_string();
 void check_contact();
 void check_sources();
+void check_formant();
 void check_wavetable();
 void check_unison();
 void check_patch();
@@ -21,6 +22,7 @@ int main() {
   check_string();
   check_contact();
   check_sources();
+  check_formant();
   check_wavetable();
   check_unison();
   check_patch();

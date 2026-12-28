@@ -14,6 +14,7 @@ int main() {
   patch.inserts.emplace_back(module_spec{module_kind::drive, 6});
   layer.inserts.emplace_back(module_spec{module_kind::string, 310});
   patch.inserts.emplace_back(module_spec{module_kind::string, 311});
+  layer.sources.push_back({module_spec(module_kind::formant, 317)});
   layer.sources.push_back({module_spec(module_kind::bank, 7)});
   partial_bank bank{{{0, {1, .25}, {0, 0}}}, {0, 0}, {0, 1}};
   CHECK(layer.sources.back().module.set_drawing(stroke::shared, make_drawing(bank)));
@@ -106,6 +107,7 @@ int main() {
   std::array<float, 137> left, right;
   const auto level = fixture::parameter(module_kind::osc, "level");
   const auto count = fixture::parameter(module_kind::osc, "unison");
+  const auto centre = fixture::parameter(module_kind::formant, "centre");
   const auto swing = fixture::parameter(module_kind::transport, "swing");
   const auto gain = fixture::parameter(module_kind::lane, "level");
 
@@ -114,6 +116,7 @@ int main() {
   for (unsigned i = 0; i < 32; ++i) {
     player.note_on({100 + i, 36 + int(i), 110});
     player.aftertouch(i / 32.);
+    CHECK(player.set({317, centre, stroke::shared, 1. + i}));
     CHECK(player.replace_drawing(8, stroke::shared, steps));
     CHECK(player.replace_drawing(7, stroke::shared, replacement));
     CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));

@@ -106,7 +106,8 @@ void centre_clock(module_kind kind) {
 void check_unison() {
   paired_cycles();
   coincident();
-  for (auto kind : {module_kind::osc, module_kind::wave, module_kind::pulse}) {
+  for (auto kind :
+       {module_kind::osc, module_kind::wave, module_kind::pulse, module_kind::formant}) {
     centre_clock(kind);
   }
 }

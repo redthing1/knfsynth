@@ -1119,3 +1119,51 @@
 .pick-line .pin {
   z-index: 2;
 }
+
+.formant-band {
+  --grid-x: 23.5%;
+  margin-bottom: 14px;
+}
+.plot.formant-band .node {
+  width: 8px;
+  height: 8px;
+}
+.plot.formant-band .node.delay {
+  background: var(--knf-bar);
+  border: 1.5px solid var(--knf-focus);
+}
+.plot.formant-band .main-line {
+  stroke-width: 2.6;
+}
+.plot.formant-band .shade {
+  opacity: 0.16;
+}
+.plot.formant-band .legend {
+  bottom: -14px;
+  font-size: 10px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.band-follow {
+  width: 100%;
+  flex: none;
+  justify-content: center;
+  gap: clamp(4px, 6cqi - 18px, 12px);
+}
+
+.band-follow .pair {
+  gap: 3px;
+}
+.band-follow .kf-number {
+  --knf-number-width: 43px;
+  --knf-button: 18px;
+}
+
+@container (width < 390px) {
+  .band-follow > .pair-name {
+    display: none;
+  }
+  .band-follow .kf-number {
+    --knf-number-width: 38px;
+  }
+}

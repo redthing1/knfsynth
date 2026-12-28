@@ -1,4 +1,5 @@
 import { fields, shapes, labels } from '../../knf/patch/catalog.js'
+import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
@@ -492,10 +493,12 @@ class Session {
     p?.set(value, true)
     return true
   }
-  depthUnits(m, key, unit) {
+  alternateUnits(m, key, unit) {
+    if (m.kind === 'formant' && (key === 'centre' || key === 'bandwidth'))
+      return () => scaledUnit('Hz', math.hz(60))
     if (m.kind === 'route' && key === 'amount') {
       if (unit === 'st') return () => scaledUnit('ct', 100)
-      return this.depthUnits(this.byId.get(m.to), m.key)
+      return this.alternateUnits(this.byId.get(m.to), m.key)
     }
     // the current stroke can change the oscillator's input mode.
     if (key !== 'depth' || !m.to) return
@@ -510,7 +513,7 @@ class Session {
     const p = new Parameter({
       ...def,
       ...beatSettings(this, m, k),
-      alternate: this.depthUnits(m, k, def.unit),
+      alternate: this.alternateUnits(m, k, def.unit),
       initial: read(this.p, m, k, scope),
       home: def.initial,
       change: () => {

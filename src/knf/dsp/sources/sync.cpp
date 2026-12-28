@@ -1,5 +1,7 @@
 #include "knf/dsp/sources/classic.hpp"
+#include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/voice.hpp"
 
 namespace knf::dsp {
 namespace {
@@ -94,14 +96,11 @@ phase_reset::phase_reset(
   wrap = second ? 1 - remaining + second * remaining : earlier;
 }
 
+template <typename Wave>
 void oscillator_state::render_synced(
-    const classic_voice& voice,
-    const render_slice& slice,
-    const source_input& input,
-    source_output& out,
-    ramp offset,
-    bool clock_only
+    const oscillator_voice<Wave>& voice, sync_block block
 ) noexcept {
+  const auto& [slice, input, out, offset, clock_only] = block;
   const double bass_rate = .5 * voice.step;
   if (clock_only && sync.active()) {
     sync = {};
@@ -154,5 +153,12 @@ void oscillator_state::render_synced(
     sync.insert(remaining, delta);
   }
 }
+
+template void oscillator_state::render_synced(
+    const oscillator_voice<classic_wave>&, sync_block
+) noexcept;
+template void oscillator_state::render_synced(
+    const oscillator_voice<formant_wave>&, sync_block
+) noexcept;
 
 } // namespace knf::dsp

@@ -9,7 +9,7 @@ import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 
-function model(node, info) {
+export function waveSettings(node, info) {
   const settings = { kind: node.kind, id: node.id, to: node.to, follows: node.follows }
   for (const key of fields[node.kind]) settings[key] = sounding(node, key, info)
   const drawing = shapes[node.kind]?.key
@@ -82,10 +82,10 @@ export function waveform(m) {
     function paint(info) {
       const rate = editor.audio?.sampleRate || 48000
       const key = soundingPitch(owner, info)
-      const target = model(m, info)
-      const pitch = (node) => ({ ...model(node, info), to: '' })
+      const target = waveSettings(m, info)
+      const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
       if (reference) reference(path(target, rate, dry.map(pitch), key, info?.controls))
-      const sources = inputs.map((source) => model(source, info?.controls))
+      const sources = inputs.map((source) => waveSettings(source, info))
       sources.push(...tuning.map(pitch))
       trace(path(target, rate, sources, key, info?.controls))
     }
@@ -100,7 +100,7 @@ export function waveform(m) {
   } else {
     const moving = incoming(editor.session.p, m.id).length
     const shape = (info) =>
-      path(model(m, info), editor.audio?.sampleRate || 48000, [], null, info?.controls)
+      path(waveSettings(m, info), editor.audio?.sampleRate || 48000, [], null, info?.controls)
     live(g, () => trace(shape()))
     const table = m.kind === 'table'
     if (moving || pulse || table) {

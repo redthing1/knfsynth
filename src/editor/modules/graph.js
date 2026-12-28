@@ -16,6 +16,7 @@ import { resonator } from './resonator.js'
 import { room } from './room.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
+import { formant } from './formant.js'
 
 function harmonics(m) {
   const count = limits.harmonics
@@ -192,6 +193,7 @@ function chart(m) {
     table: waveform,
     noise: waveform,
     pulse: waveform,
+    formant,
     wave: harmonics,
     body: resonator,
     string: stringBody,

@@ -64,7 +64,7 @@ const float* waveform::render(
     const double periods = kind == module_kind::osc ? 2. : 1.;
     hz = periods * rate / (samples.size() - 1);
     output.module.base[param::pitch] = output.module.base[param::cents] = 0;
-    if (kind == module_kind::osc || kind == module_kind::table) {
+    if (dsp::has_ratio(kind)) {
       output.module.base[param::ratio] = 1;
     }
   }

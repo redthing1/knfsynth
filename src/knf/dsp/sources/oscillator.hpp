@@ -4,13 +4,27 @@
 #include "knf/dsp/sources/sync.hpp"
 #include "knf/patch/module.hpp"
 
+#include <algorithm>
+
 namespace knf::dsp {
 
-struct classic_voice;
+template <typename Wave> struct oscillator_voice;
 struct source_input;
 struct source_output;
 
+constexpr bool has_ratio(module_kind kind) noexcept {
+  return catalog::positions[unsigned(param::ratio)][unsigned(kind)] < limits::ports;
+}
+
 double tuned_hz(const control_values&, double reference) noexcept;
+
+struct oscillator_rates {
+  double step, spread, side_rate;
+
+  oscillator_rates(const control_values& m, double hz, double rate) noexcept
+      : step(std::clamp(hz / rate, 0., .466)), spread(m.width() * .01),
+        side_rate(step * (1 + spread * .0148)) {}
+};
 
 struct harmonic_state {
   harmonic_frames shape{};
@@ -37,12 +51,17 @@ struct member_shift {
   bool group{};
 };
 
+struct formant_state {
+  double centre{}, sigma{}, peak{}, core{};
+};
+
 struct oscillator_state {
   double phase{}, side{.13}, sub{}, density{};
   table_position position{};
   double warp{}, skew{-1}, shape{-1};
 
   sync_filter sync{};
+  formant_state formant{};
 
   void render(
       module_view,
@@ -55,14 +74,16 @@ struct oscillator_state {
   ) noexcept;
 
 private:
-  void render_synced(
-      const classic_voice&,
-      const render_slice&,
-      const source_input&,
-      source_output&,
-      ramp offset,
-      bool clock_only
-  ) noexcept;
+  struct sync_block {
+    const render_slice& slice;
+    const source_input& input;
+    source_output& out;
+    ramp offset;
+    bool clock_only;
+  };
+
+  template <typename Wave>
+  void render_synced(const oscillator_voice<Wave>&, sync_block) noexcept;
 };
 
 struct unison_layout {

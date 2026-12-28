@@ -6,7 +6,7 @@ import { paths } from '../model/patch.js'
 import { envelopePosition, releasePosition as release } from '../model/playhead.js'
 import { partClock } from '../model/timing.js'
 import { val, param, signal, part as viewPart, editor, tempo } from '../workspace/context.js'
-import { choice, drag, pair, slides } from '../workspace/controls.js'
+import { choice, drag, pair, plotField, slides } from '../workspace/controls.js'
 import { live, motion, cursor, triggerAge } from '../workspace/live.js'
 
 function duration(m) {
@@ -119,11 +119,7 @@ function editShape(g, m, shape) {
     g.text(caption)
   }
 
-  g.fieldAt = (point) => {
-    const { left, top, width: w, height: h } = g.getBoundingClientRect()
-    const key = stageAt(shape(), { x: (point.x - left) / w, y: (point.y - top) / h, w, h })
-    return $('[data-control="' + m.id + '.' + key + '"]', g.closest('[data-module]'))
-  }
+  plotField(g, m, (point) => stageAt(shape(), point))
 
   drag(
     g,

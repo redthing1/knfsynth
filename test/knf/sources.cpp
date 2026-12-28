@@ -228,6 +228,11 @@ void check_hard_sync() {
     bias += sample;
   }
   CHECK(std::abs(bias / size) < 1e-6);
+
+  carrier = defaults(module_kind::formant);
+  carrier[param::ratio] = 2.37;
+  carrier[param::centre] = 3.4;
+  check_spectrum(render(17));
 }
 
 void check_curved_taper() {
@@ -443,6 +448,7 @@ void check_sources() {
   exercise(module_kind::osc, {});
   exercise(module_kind::table, make_drawing(edited));
   exercise(module_kind::pulse, {});
+  exercise(module_kind::formant, {});
   exercise(module_kind::noise, {});
   exercise(module_kind::wave, make_drawing(h));
   exercise(module_kind::field, make_drawing(noise));

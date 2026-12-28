@@ -270,6 +270,21 @@ export function plots(api) {
     },
     contourPosition: api.contour_position,
     traceContour,
+    tuned: (node, reference) => api.tuned(set(node.kind, node), reference),
+    formant(m, frequency, rate) {
+      set('formant', m)
+      const at = api.formant(frequency, rate) / 8
+      if (!at) throw Error('Invalid formant pitch or sample rate')
+      return {
+        hz: values[at],
+        centre: values[at + 1],
+        bandwidth: values[at + 2],
+        fundamental: values[at + 3],
+        first: values[at + 4],
+        stride: values[at + 5],
+        levels: values.slice(at + 7, at + 7 + values[at + 6])
+      }
+    },
     unison(m, cursor = -1) {
       const at = api.unison(set(m.kind, m), cursor) / 8
       if (!at) throw Error('Unknown oscillator')
