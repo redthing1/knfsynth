@@ -42,6 +42,10 @@ Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click
 
 In **Wavetable → Edit**, use the headphones to hear one frame. **+ Frame** captures the current position on that row. **+ Row** copies the row. The white ring selects a frame to draw, the blue crosshair sets where to play. **Set position** puts playback on the selected frame. Under **Unison**, drag the left plot to place voices in pitch and stereo, the right plot to spread them over the waves.
 
+Open [Swivel](../web/index.html#swivel/desk) and choose **Scan** next to Unison. Hold a note. Draw between two places in the grid, or drag either end. Shift snaps to waves. The marks on the line are equally spaced in time. Turn **Bend** to bunch them up. The dashed line shows the path after modulation. Change **Open** and **Reach** to move it.
+
+**Once** stays at the last sound. **Bounce** plays back through the same waves. **Loop** blends directly back to the first sound during the fraction set by **Return**. **Reverse** keeps each end’s modulation. Use the button beside it for beats or milliseconds. Choose **Manual** to play Position and Row directly.
+
 For a whole table, open [Estuary](../web/index.html#estuary/desk), click **Edit** on Wavetable and choose **WAV…**. Choose the cycle length and row count, then click **Replace table**.
 
 Drag on the grid and release to edit the nearest wave. The green strip shows higher harmonics near the top. Drag across it to listen, or Shift-drag to select without moving playback. Use the arrow keys on a thumbnail and press Enter to play that frame. Dropping a WAV on the strip opens the table importer. Dropping it on the pencil drawing replaces one cycle.

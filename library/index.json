@@ -69,6 +69,7 @@
       "hold": 3000
     },
     "estuary": { "category": "Chords", "first": 48, "dock": "Strip", "hold": 1440 },
+    "swivel": { "category": "Chords", "first": 48, "dock": "Strip", "hold": 1330 },
     "oriel": {
       "category": "Chords",
       "first": 48,
