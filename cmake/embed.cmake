@@ -1,5 +1,8 @@
 if(direct)
-  file(WRITE "${output}" "#embed \"${input}\"\n")
+  # some compiler caches track included headers but miss embedded inputs.
+  # make the header itself change whenever the payload changes.
+  file(SHA256 "${input}" content)
+  file(WRITE "${output}" "// ${content}\n#embed \"${input}\"\n")
   return()
 endif()
 
