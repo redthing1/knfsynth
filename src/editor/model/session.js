@@ -1,6 +1,7 @@
 import { fields, shapes, labels } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
+import { notes } from './notes.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
@@ -514,6 +515,7 @@ class Session {
       ...def,
       ...beatSettings(this, m, k),
       alternate: this.alternateUnits(m, k, def.unit),
+      notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined,
       initial: read(this.p, m, k, scope),
       home: def.initial,
       change: () => {

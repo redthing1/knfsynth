@@ -1,4 +1,3 @@
-// node --test test/web/parameter.cjs
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
@@ -155,4 +154,35 @@ test('binding a view paints once and sends no initial edit', () => {
   p.set(0.7)
   assert.deepEqual(paints, [0.2, 0.7])
   assert.deepEqual(changes, [0.7])
+})
+
+test('pitched controls accept notes, accidentals and offsets while keeping Hz as their value', () => {
+  const { math } = require('./setup.cjs')
+  const { Session } = require('../../src/editor/model/session.js')
+  const { build } = require('../../src/editor/model/create.js')
+  const { insert, addPart } = require('../../src/editor/model/compose.js')
+  const p = build('Bars')
+  const a = addPart(p, 'formant', 'Blow')
+  const shell = insert(p, a, 'body')
+  const s = new Session(p)
+  const pitch = s.param(shell, 'tune')
+  for (const [label, key] of [
+    ['C4', 60],
+    ['eb3', 51],
+    ['D#3', 51],
+    ['F♯2 − 13ct', 41.87],
+    ['b♭5+8.5c', 82.085],
+    ['A4', 69]
+  ]) {
+    assert.ok(Math.abs(pitch.parse(label) - math.hz(key)) < 1e-8, label)
+  }
+  for (const raw of ['A', 'Ab.1', 'E###7', 'B2 Hz', 'C4+1st', 'D3.5', 'A4 xyz'])
+    assert.ok(Number.isNaN(pitch.parse(raw)), raw)
+  assert.equal(pitch.parse('440 Hz'), 440)
+  assert.equal(pitch.parse('440'), 440)
+  assert.equal(pitch.secondary(math.hz(60)), 'C4')
+  assert.equal(pitch.secondary(math.hz(63.27)), 'D#4 +27 ct')
+  assert.ok(Number.isNaN(s.param(shell, 'coupling').parse('C4')))
+  assert.ok(Number.isNaN(s.param(a.sources[0], 'bandwidth').parse('C4')))
+  assert.ok(Math.abs(s.param(a.sources[0], 'centre').parse('C5') - 2) < 1e-12)
 })

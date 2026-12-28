@@ -6,6 +6,7 @@ import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms, Parameter } from '../../fabric/parameter.js'
 import { canvas, svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
+import { notes } from '../../model/notes.js'
 import { axes, modeUnits } from '../../model/resonator.js'
 import {
   editor,
@@ -106,6 +107,7 @@ function toolbar(m, v, choose, description, ring) {
         m,
         {
           name: 'Mode ' + v.mode,
+          notes: v.mode === 'Tune' ? notes : undefined,
           ...field,
           alternate: () => modeUnits(v.mode, val(m, 'modes'), v.i, ring(v.i))
         },

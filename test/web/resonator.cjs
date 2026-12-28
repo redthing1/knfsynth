@@ -7,6 +7,7 @@ const { math, engine } = require('./setup.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
+const { notes } = require('../../src/editor/model/notes.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 const { modeUnits, alignments, resonanceScale } = require('../../src/editor/model/resonator.js')
 const { difference } = require('./support/stereo.cjs')
@@ -69,6 +70,7 @@ test('absolute entry keeps the pitch and decay heard when the editor opened', ()
   const units = (axis) => modeUnits(axis, m.modes, 1, math.resonances(m, note)[1])
   const pitch = new Parameter({
     name: 'Tune',
+    notes,
     min: -1200,
     max: 1200,
     unit: 'ct',
@@ -81,6 +83,8 @@ test('absolute entry keeps the pitch and decay heard when the editor opened', ()
   m.decay = 350
   assert.ok(Math.abs(pitch.parse('440 Hz', atEntry) + 1200) < 1e-9)
   assert.ok(Math.abs(pitch.parse('440 Hz')) < 1e-9)
+  assert.ok(Math.abs(pitch.parse('A4', atEntry) + 1200) < 1e-9)
+  assert.ok(Math.abs(pitch.parse('A4 +7ct') - 7) < 1e-9)
   assert.equal(pitch.parse('50 ct'), 50)
   assert.equal(ring.parse('125 ms', duration), 25)
   assert.equal(ring.parse('350ms'), 100)

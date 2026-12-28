@@ -1,5 +1,6 @@
 import { number } from '../fabric/controls.js'
 import { Parameter } from '../fabric/parameter.js'
+import { notes } from '../model/notes.js'
 import { clamp } from '../model/patch.js'
 import { drag } from '../workspace/controls.js'
 import { editor, get } from '../workspace/context.js'
@@ -9,7 +10,7 @@ import { live } from '../workspace/live.js'
 // commits as one edit even when it crosses many intermediate values.
 export function drawingNumber(m, spec, read, write, capture) {
   const s = editor.session
-  const p = new Parameter({ ...spec, initial: read() })
+  const p = new Parameter({ notes: spec.logPitch ? notes : undefined, ...spec, initial: read() })
   let held = false,
     original
   p.onValue((_, external) => {

@@ -25,6 +25,7 @@ class Parameter {
     centerScale,
     unit = '',
     alternate,
+    notes,
     digits,
     options,
     order,
@@ -65,6 +66,7 @@ class Parameter {
     this.home = this.clamp(home)
     this.#current = this.initial
     this.alternate = alternate
+    this.notes = notes
     this.#formatter = format
     this.#parser = parse
   }
@@ -106,7 +108,7 @@ class Parameter {
   }
 
   secondary(v = this.value, other = this.alternate?.()) {
-    if (!other) return ''
+    if (!other) return this.notes?.format(v) ?? ''
     return Number(other.to(v).toPrecision(4)) + ' ' + other.unit
   }
 
@@ -117,6 +119,10 @@ class Parameter {
       if (i >= 0) return i
     }
     let raw = text.trim().replace('−', '-').replace(',', '.')
+    if (this.notes && /^[a-g]/i.test(raw)) {
+      const hz = this.notes.parse(raw)
+      return other?.unit === 'Hz' ? other.from(hz) : hz
+    }
     if (other && raw.toLowerCase().endsWith(other.unit.toLowerCase())) {
       const value = raw.slice(0, -other.unit.length).trim()
       return value ? other.from(Number(value)) : NaN

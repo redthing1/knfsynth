@@ -132,12 +132,14 @@ function entry(el) {
   const input = document.createElement('input')
   const label = document.createElement('label')
   const alternate = p.alternate?.()
-  label.textContent = alternate ? p.name + ' · ' + p.unit + ' or ' + alternate.unit : p.name
+  const units = [p.unit, alternate?.unit, p.notes && 'note'].filter(Boolean)
+  label.textContent = units.length > 1 ? p.name + ' · ' + units.join(' / ') : p.name
   input.setAttribute('aria-label', p.name)
   const initial = p.format()
   input.value = initial
   input.autocomplete = 'off'
-  input.inputMode = 'decimal'
+  input.inputMode = p.notes ? 'text' : 'decimal'
+  input.spellcheck = false
   label.append(input)
   const apply = button('Set', { icon: 'check' })
   apply.type = 'submit'
