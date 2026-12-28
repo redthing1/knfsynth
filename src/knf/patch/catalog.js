@@ -600,7 +600,8 @@ const defs = {
     warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
     ratio: tuningRatio,
     ...stackControls,
-    ...tableTravel
+    ...tableTravel,
+    odd: { ...percent('Odd'), hint: 'Left keeps even harmonics, right keeps odd before Warp' }
   },
   combine: {
     on: toggle,
@@ -713,7 +714,8 @@ const optionalPorts = {
     'row',
     'spreadX',
     'spreadY',
-    ...Object.keys(tableTravel)
+    ...Object.keys(tableTravel),
+    'odd'
   ],
   body: Object.keys(bridgeControls),
   filter: ['trim'],

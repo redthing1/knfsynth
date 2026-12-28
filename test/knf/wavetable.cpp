@@ -138,6 +138,7 @@ void held_surface(const drawing_data& drawing) {
   // the short periods fit in scratch, even with the extra group bands.
   // the phases and warp still move independently of the fixed surface.
   for (bool group : {false, true}) {
+    m[param::odd] = group ? -57 : 0;
     for (double step : {.0001, .006, .019, .09}) {
       const render_slice slice{48000, 48000 * step, 0, quantum};
       const member_shift shift{.group = group};

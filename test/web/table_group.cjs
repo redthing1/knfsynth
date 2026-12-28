@@ -23,6 +23,7 @@ function sweep() {
     spreadY: 38,
     width: 37,
     warp: 62,
+    odd: -43,
     sync: 0,
     time: 50,
     reverse: 1

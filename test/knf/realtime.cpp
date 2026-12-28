@@ -116,6 +116,7 @@ int main() {
   const auto level = fixture::parameter(module_kind::osc, "level");
   const auto count = fixture::parameter(module_kind::osc, "unison");
   const auto centre = fixture::parameter(module_kind::formant, "centre");
+  const auto odd = fixture::parameter(module_kind::table, "odd");
   const auto swing = fixture::parameter(module_kind::transport, "swing");
   const auto gain = fixture::parameter(module_kind::lane, "level");
   const auto felt = fixture::parameter(module_kind::body, "felt");
@@ -129,6 +130,7 @@ int main() {
     CHECK(player.set({317, centre, stroke::shared, 1. + i}));
     CHECK(player.replace_drawing(8, stroke::shared, steps));
     CHECK(player.replace_drawing(7, stroke::shared, replacement));
+    CHECK(player.set({70, odd, stroke::shared, 6. * i - 93}));
     CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));
     player.listen(70, i % 3 ? 1 + i % 2 : dsp::source_voices::selected_group);
     CHECK(

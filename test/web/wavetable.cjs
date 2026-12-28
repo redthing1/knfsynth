@@ -63,6 +63,56 @@ test('a table preserves phase and relative amplitude between adjacent cycles', (
   assert.deepEqual(wave(m, 99), a)
 })
 
+test('Odd splits a saw before Warp and the two halves restore the original', () => {
+  const { m } = table()
+  const saw = cycle('Saw')
+  const odd = cycle('Square').map((v) => v * 0.5)
+  const even = saw.map((_, i) => saw[(i * 2) % saw.length] * 0.5)
+  m.cycles = spaced([saw])
+  for (const warp of [0, 71, -67]) {
+    m.warp = warp
+    const dry = wave(m, 0)
+    const hollow = wave({ ...m, odd: 100 }, 0)
+    const octave = wave({ ...m, odd: -100 }, 0)
+    assert.ok(difference(hollow, wave({ ...m, cycles: spaced([odd]) }, 0)) < 1e-6)
+    assert.ok(difference(octave, wave({ ...m, cycles: spaced([even]) }, 0)) < 1e-6)
+    assert.ok(
+      difference(
+        dry,
+        hollow.map((v, i) => v + octave[i])
+      ) < 1e-6
+    )
+  }
+})
+
+test('a routed Odd edit ramps through split buffers and returns to the same held phases', () => {
+  const { p, m } = table()
+  Object.assign(m, { cycles: spaced([cycle('Saw')]), warp: 48, unison: 3, width: 25 })
+  const macro = addMod(p, 'macro', 'Hollow', { value: 0 })
+  route(p, macro, m, 'odd', 100)
+  const live = play(p)
+  const dry = play(p)
+  macro.value = 100
+  const hollow = play(p)
+  const { post } = live(128)
+  assert.ok(difference(dry(128).samples, hollow(128).samples) > 0.01)
+  for (const value of [100, 0]) {
+    post({ type: 'panel', changes: [{ id: macro.id, key: 'value', value }] })
+    const a = dry(128)
+    const b = hollow(128)
+    const first = live(17)
+    const rest = live(111)
+    for (const side of ['samples', 'right']) {
+      const heard = [...first[side], ...rest[side]]
+      const expected = a[side].map((sample, i) => {
+        const t = Math.min(1, i / 64)
+        return sample + (b[side][i] - sample) * (value ? t : 1 - t)
+      })
+      assert.ok(difference(heard, expected) < 1e-6)
+    }
+  }
+})
+
 test('adding an in-between frame preserves the sweep and moving it only changes its neighbourhood', () => {
   const { p, m } = table()
   Object.assign(m, { warp: 41, stereo: 77, unison: 4, width: 23 })

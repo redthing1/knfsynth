@@ -42,7 +42,7 @@ struct table_passband {
 };
 
 struct table_position {
-  double x{-1}, y{}, from{};
+  double x{-1}, y{}, from{}, odd{};
   table_passband pass{};
 };
 

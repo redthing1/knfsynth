@@ -22,7 +22,7 @@ class table_scan {
   const wavetable::band* band;
   double blend;
   unsigned origin{}, group_origin{};
-  ramp position, height, warp;
+  ramp position, height, warp, odd;
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
@@ -89,8 +89,7 @@ class table_scan {
   }
 
   struct point {
-    double a, b, y;
-    double warp;
+    double a, b, y, odd;
   };
 
   template <bool selected, std::size_t n>
@@ -107,7 +106,7 @@ class table_scan {
   }
 
   template <bool selected = false, std::size_t n>
-#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
 #endif
   std::array<double, n> sample(
@@ -124,7 +123,19 @@ class table_scan {
       offset[i] = start + wrapped;
     }
 
-    const auto samples = window<selected>(offset, p);
+    auto samples = window<selected>(offset, p);
+    const float balance = float(p.odd);
+    if (balance) {
+      // a half turn flips odd harmonics. the half sum keeps evens, the half
+      // difference keeps odds. share the fractional delay before phase warp.
+      const auto half = level.length / 2;
+      for (auto& i : offset) {
+        i = i < start + half ? i + half : i - half;
+      }
+      const auto other = window<selected>(offset, p);
+      samples = samples.add(samples, -std::abs(balance)).add(other, -balance);
+    }
+
     std::array<double, n> result;
     for (unsigned i = 0; i < n; ++i) {
       const cycle_kernel kernel(location[i], table::reconstruction);
@@ -158,11 +169,13 @@ public:
     // taper the extra harmonics of phase distortion near the top octave.
     const double headroom = signal::unit((.16 - step) / .12);
     const double amount = m.warp() * .0098 * headroom * headroom;
+    const double balance = m.odd() * .005;
     const bool fresh = cursor.x < 0;
     if (fresh) {
       cursor.x = offset(m.seek(), m.spread_x());
       cursor.y = offset(m.row(), m.spread_y());
       bend = amount;
+      cursor.odd = balance;
     }
     if (waves.interpolation() == table_mode::step) {
       // latch the nearest frames once per control period. fade between
@@ -182,6 +195,7 @@ public:
     height = slice.ramp_to(cursor.y, destination);
     locate(position.start, height.start);
     warp = slice.ramp_to(bend, amount);
+    odd = slice.ramp_to(cursor.odd, balance);
 
     // cross into the next narrower band before its predecessor aliases.
     // base this choice on the control target, independent of host block size.
@@ -247,7 +261,8 @@ private:
     const unsigned extra =
         (below ? length(layout.below) : 0) + (above ? length(layout.selected) : 0);
     const unsigned levels = (blend ? 2 : 1) + below + above;
-    const unsigned reads = frames * (stereo ? 2 : 1) * levels;
+    const unsigned phases = (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
+    const unsigned reads = frames * phases * levels;
     if (count + extra > samples.size() || count + extra >= reads * cycle_kernel::size) {
       return;
     }
@@ -283,7 +298,7 @@ private:
     const double a = follow(lower, rows.first, x);
     const double t = rows.first == rows.second ? 0 : (y - rows.start) / (rows.end - rows.start);
     const double b = t ? follow(upper, rows.second, x) : 0;
-    return {a, b, t, warp(i)};
+    return {a, b, t, odd(i)};
   }
 
   static double distort(double& phase, double distortion) noexcept {
@@ -332,9 +347,10 @@ private:
       phase[1] = second;
     }
 
+    const double bend = warp(frame);
     std::array<double, n> weight;
     for (unsigned i = 0; i < n; ++i) {
-      weight[i] = distort(phase[i], where.warp);
+      weight[i] = distort(phase[i], bend);
     }
 
     const auto wide = sample(*band, phase, where);
