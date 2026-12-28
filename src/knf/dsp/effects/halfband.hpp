@@ -4,6 +4,7 @@
 
 #include <array>
 #include <complex>
+#include <utility>
 
 namespace knf::dsp {
 
@@ -14,13 +15,13 @@ inline void clear_tiny(double& value) noexcept {
   }
 }
 
-// the even and odd allpass paths differ by half an input sample.
-// reverse the paths on the way back to align the two outputs.
-template <std::size_t N> class halfband {
+// the two allpass arms differ by half a sample. the modulator follows
+// the same arms as the signal whose filter it controls.
+template <std::size_t N> class halfband_leg {
   using memory = std::array<double, N>;
-  memory up{}, down{};
+  memory state{};
 
-  static double phase(const memory& taps, memory& state, unsigned side, double input) noexcept {
+  double phase(const memory& taps, unsigned side, double input) noexcept {
     for (unsigned i = side; i < N; i += 2) {
       const double output = state[i] + taps[i] * input;
       state[i] = input - taps[i] * output;
@@ -30,17 +31,35 @@ template <std::size_t N> class halfband {
   }
 
 public:
-  double process(const memory& taps, double input, auto&& run) noexcept {
-    const double first = run(phase(taps, up, 0, input));
-    const double second = run(phase(taps, up, 1, input));
-    return .5 * (phase(taps, down, 1, first) + phase(taps, down, 0, second));
+  std::array<double, 2> up(const memory& taps, double input) noexcept {
+    return {phase(taps, 0, input), phase(taps, 1, input)};
+  }
+
+  double down(const memory& taps, double first, double second) noexcept {
+    return .5 * (phase(taps, 1, first) + phase(taps, 0, second));
   }
 
   void clear_tiny_values() noexcept {
-    for (unsigned i = 0; i < N; ++i) {
-      clear_tiny(up[i]);
-      clear_tiny(down[i]);
+    for (auto& x : state) {
+      clear_tiny(x);
     }
+  }
+};
+
+template <std::size_t N> class halfband {
+  halfband_leg<N> input, output;
+
+public:
+  double process(const std::array<double, N>& taps, double x, auto&& run) noexcept {
+    const auto [a, b] = input.up(taps, x);
+    const double first = run(a);
+    const double second = run(b);
+    return output.down(taps, first, second);
+  }
+
+  void clear_tiny_values() noexcept {
+    input.clear_tiny_values();
+    output.clear_tiny_values();
   }
 };
 
@@ -85,6 +104,27 @@ class oversampler_4x {
   double prior{}, centre{};
 
 public:
+  // the audio path computes a centred difference using one extra sample.
+  class side_input {
+    halfband_leg<6> outer;
+    halfband_leg<2> inner;
+    double centre{};
+
+  public:
+    std::array<double, 4> up(double x) noexcept {
+      const auto [a, b] = outer.up(outer_taps, x);
+      const auto [u, v] = inner.up(inner_taps, a);
+      const auto [w, next] = inner.up(inner_taps, b);
+      return {std::exchange(centre, next), u, v, w};
+    }
+
+    void clear_tiny_values() noexcept {
+      outer.clear_tiny_values();
+      inner.clear_tiny_values();
+      clear_tiny(centre);
+    }
+  };
+
   double process(double input, auto&& run) noexcept {
     const auto step = [&](double next) {
       const double result = run(centre, .5 * (next - prior));

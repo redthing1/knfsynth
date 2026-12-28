@@ -48,19 +48,23 @@ double rail(double value) noexcept {
 
 struct loop {
   const shape& mix;
-  double a, h, inverse_g;
+  double a, h, inverse_g, g, drive;
   double direct, stored;
   double peak = 1;
 
   loop(const shape& s, double push) noexcept : mix(s) {
-    const double g = mix.g;
+    drive = .23 * signal::gain(push);
+    tune(mix.g);
+  }
+
+  void tune(double tangent) noexcept {
+    g = tangent;
     a = 1 / (1 + g * (g + mix.damping));
     h = g * a;
     inverse_g = 1 / g;
 
     // near nyquist, measure the two integrators in quadrature so the
     // damping follows energy without generating bright folded harmonics.
-    const double drive = .23 * signal::gain(push);
     const double scale = 1 / (1 + g * g);
     const double cosine = (1 - g * g) * scale;
     const double fourth = cosine * cosine * cosine * cosine;
@@ -70,7 +74,7 @@ struct loop {
   }
 
   double step(double input, double& first, double& second, double& power) noexcept {
-    const double free_band = a * (first + mix.g * (input - second));
+    const double free_band = a * (first + g * (input - second));
     power += .18 * (first * first + second * second - power);
     const double energy = direct * free_band * free_band + stored * power;
 
@@ -82,7 +86,7 @@ struct loop {
     peak = std::max(peak, ratio);
 
     const double band = free_band / ratio;
-    const double low = second + mix.g * band;
+    const double low = second + g * band;
     const double high = (band - first) * inverse_g;
     first = 2 * band - first;
     second = 2 * low - second;
@@ -94,23 +98,31 @@ struct loop {
 
 void sweep_state::run(
     const control_values& m,
-    double cutoff,
+    cutoff_motion pitch,
     std::span<float> audio,
     double& peak,
     double idle_rate
 ) noexcept {
-  const shape mix(m, cutoff);
+  const shape mix(m, pitch.base);
   loop filter(mix, m.push());
   auto& [band, low] = circuit.state;
   const auto process = [&](double x) {
+    const auto step = [&](double y) { return filter.step(y, band, low, power); };
+    if (!pitch.connected()) {
+      return oversample.process(taps, x, step);
+    }
+    const auto movement = modulator.up(taps, pitch.next());
+    unsigned i = 0;
     return oversample.process(taps, x, [&](double y) {
-      return filter.step(y, band, low, power);
+      filter.tune(std::tan(signal::pi * .5 * pitch.tune(movement[i++])));
+      return step(y);
     });
   };
 
   circuit.run(audio, mix.trim, m.mix() * .01, idle_rate, process, [this] { *this = {}; });
   peak = std::max(peak, filter.peak * filter.peak - 1);
   oversample.clear_tiny_values();
+  modulator.clear_tiny_values();
   clear_tiny(power);
 }
 

@@ -201,6 +201,14 @@ void side::variants(
       return is_oscillator(kind) && other != identity && live.part && it != slots.end() &&
              it->second.part == live.part;
     };
+    if (const auto driver = reference(get(data, "driver"), true)) {
+      const auto it = slots.find(driver);
+      check(
+          is_filter(kind) && live.part && it != slots.end() && is_source(it->second.kind) &&
+              it->second.part == live.part,
+          "Invalid saved filter input"
+      );
+    }
     const auto to = reference(get(data, "to"), true);
     check(!to || sibling(to), "Invalid saved audio path");
     const auto follows = reference(get(data, "follows"), true);

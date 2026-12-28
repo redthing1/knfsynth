@@ -6,8 +6,6 @@
 namespace knf::dsp {
 namespace {
 
-constexpr double frequency_limit = .446;
-
 double warp(double normalized) noexcept {
   return std::tan(signal::pi * std::min(normalized, frequency_limit));
 }
@@ -54,7 +52,7 @@ struct state_variable_stage {
 void run_svf(
     filter_registers& state,
     const control_values& settings,
-    double frequency,
+    cutoff_motion pitch,
     std::span<float> audio
 ) noexcept {
   const double damping = damping_for(settings);
@@ -64,11 +62,18 @@ void run_svf(
   const double trim = signal::gain(settings.trim());
   const double mix = settings.mix() * .01;
 
-  const state_variable_stage first(warp(frequency), damping);
-  const auto second =
-      type == 5 ? state_variable_stage(warp(frequency * formant_ratio), damping) : first;
+  state_variable_stage first(warp(pitch.base), damping);
+  auto second =
+      type == 5 ? state_variable_stage(warp(pitch.base * formant_ratio), damping) : first;
 
   for (auto& sample : audio) {
+    if (pitch.connected()) {
+      const double at = pitch.tune(pitch.next());
+      first = {warp(at), damping};
+      if (type == 5) {
+        second = {warp(at * formant_ratio), damping};
+      }
+    }
     const double input = sample;
     const auto [band, low] = first.advance(input, state.a, state.b);
     const double high = input - damping * band - low;
@@ -85,7 +90,7 @@ void run_svf(
       filtered = low + high;
       break;
     case 4:
-      filtered = second.advance(low, state.c, state.d).low;
+      filtered = first.advance(low, state.c, state.d).low;
       break;
     case 5: {
       const double upper_band = second.advance(input, state.c, state.d).band;
@@ -118,13 +123,17 @@ void run_ladder(
     filter_registers& state,
     double& peak,
     const control_values& settings,
-    double frequency,
+    cutoff_motion pitch,
     std::span<float> audio
 ) noexcept {
-  const double g = warp(frequency);
-  const double h = g / (1 + g);
   const double feedback = feedback_for(settings);
-  const double loop_gain = feedback * h * h * h * h;
+  double h, loop_gain;
+  const auto tune = [&](double at) {
+    const double g = warp(at);
+    h = g / (1 + g);
+    loop_gain = feedback * h * h * h * h;
+  };
+  tune(pitch.base);
 
   const double trim = ladder_gain(settings, feedback);
   const double drive = ladder_drive(settings);
@@ -133,6 +142,9 @@ void run_ladder(
 
   auto& [a, b, c, d] = state;
   for (auto& sample : audio) {
+    if (pitch.connected()) {
+      tune(pitch.tune(pitch.next()));
+    }
     const double input = sample;
     const double history = (1 - h) * (d + h * (c + h * (b + h * a)));
     const double driven = saturate(input - feedback * history, loop_gain, drive, peak);
@@ -224,9 +236,15 @@ std::complex<double> filter_response(
 }
 
 void filter_state::run(
-    const control_values& settings, double key, double rate, std::span<float> audio, bool gated
+    const control_values& settings,
+    double key,
+    double rate,
+    std::span<float> audio,
+    bool gated,
+    std::span<const float> driver
 ) noexcept {
-  const double frequency = cutoff(settings, key, rate) / rate;
+  const double base = cutoff(settings, key, rate) / rate;
+  cutoff_motion frequency(base, rate, settings.fm(), depth, driver, peaks.range);
   if (settings.kind() == module_kind::filter) {
     run_svf(select<filter_registers>(circuit), settings, frequency, audio);
   } else if (settings.kind() == module_kind::sweep) {
@@ -241,10 +259,14 @@ void filter_state::run(
 }
 
 bool filter_change::apply(
-    std::span<float> before, std::span<float> after, double key, double rate
+    std::span<float> before,
+    std::span<float> after,
+    double key,
+    double rate,
+    std::span<const float> driver
 ) noexcept {
   if (settings.on()) {
-    old.run(settings, key, rate, before);
+    old.run(settings, key, rate, before, true, driver);
   }
 
   const double duration = rate * .006;
@@ -257,16 +279,21 @@ bool filter_change::apply(
 }
 
 void filter_channel::process(
-    module_view model, double key, double rate, std::span<float> audio, bool before_amp
+    module_view model,
+    double key,
+    double rate,
+    std::span<float> audio,
+    bool before_amp,
+    std::span<const float> driver
 ) noexcept {
   sample_block previous;
   if (fading) {
     std::copy(audio.begin(), audio.end(), previous.begin());
   }
 
-  current.run(model.values, key, rate, audio, before_amp);
+  current.run(model.values, key, rate, audio, before_amp, driver);
 
-  if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate)) {
+  if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate, driver)) {
     fading.reset();
   }
 }

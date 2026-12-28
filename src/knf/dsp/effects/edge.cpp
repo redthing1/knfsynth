@@ -35,21 +35,22 @@ void edge_state::controls::approach(const controls& target, double amount) noexc
   smooth(clip, target.clip, amount);
 }
 
-double edge_state::process(double input, filter_peaks& peaks) noexcept {
+double edge_state::process(
+    double input, filter_peaks& peaks, cutoff_motion& pitch, double target
+) noexcept {
   auto& [first, second] = circuit.state;
-  const auto [g, k, drive, high, clip] = current;
-
-  const double h = g / (1 + g);
-  const double band = h * (1 - h);
-  const double low = (1 - h) * (1 - h);
-  const double feed = (1 - high) * h * h + high * (1 - h);
-  const double loop = k * band;
-  const double phase = 2 * (1 - g * g) / (1 + g * g);
-  const double width = 2.5 * (1 - g * g);
-  const double base = 1 - loop;
-
+  const auto [centre, k, drive, high, clip] = current;
   double peak = 0;
-  const double result = oversample.process(input, [&](double x, double slope) {
+  const auto step = [&](double x, double slope, double g) {
+    const double h = g / (1 + g);
+    const double band = h * (1 - h);
+    const double low = (1 - h) * (1 - h);
+    const double feed = (1 - high) * h * h + high * (1 - h);
+    const double loop = k * band;
+    const double phase = 2 * (1 - g * g) / (1 + g * g);
+    const double width = 2.5 * (1 - g * g);
+    const double base = 1 - loop;
+
     // both positions share the same two integrators. the high-pass
     // injects x at the output for a gentler bottom octave.
     const double open = first * band + second * low + feed * x;
@@ -77,7 +78,24 @@ double edge_state::process(double input, filter_peaks& peaks) noexcept {
     // keep headroom for the raw tap if a hot upstream mix hits the rails.
     const double tap = limited * (1 + (1 - clip) * loss);
     return 8 * signal::protect(.125 * tap);
-  });
+  };
+
+  double result;
+  if (pitch.connected()) {
+    const auto movement = modulator.up(pitch.next());
+    unsigned i = 0;
+    // slew the knob without smoothing the oscillator driving it.
+    const double scale = centre / target;
+    result = oversample.process(input, [&](double x, double slope) {
+      const double at = pitch.tune(movement[i++]);
+      const double gain = std::min(.38, integration_gain(at, k) * scale);
+      return step(x, slope, gain);
+    });
+  } else {
+    result = oversample.process(input, [&](double x, double slope) {
+      return step(x, slope, centre);
+    });
+  }
 
   // the output tap divides the same voltage drop between what is
   // heard directly and what only returns to the resonator.
@@ -89,7 +107,7 @@ double edge_state::process(double input, filter_peaks& peaks) noexcept {
 
 void edge_state::run(
     const control_values& m,
-    double cutoff,
+    cutoff_motion pitch,
     std::span<float> audio,
     filter_peaks& peaks,
     double rate,
@@ -97,7 +115,7 @@ void edge_state::run(
 ) noexcept {
   const double feedback = feedback_for(m);
   const controls target{
-      integration_gain(cutoff, feedback),
+      integration_gain(pitch.base, feedback),
       feedback,
       .4 * signal::gain(m.push()),
       m.type(),
@@ -111,7 +129,7 @@ void edge_state::run(
       current.approach(target, travel);
       moving = current != target;
     }
-    return process(input, peaks);
+    return process(input, peaks, pitch, target.g);
   };
   const auto reset = [&] {
     *this = {};
@@ -120,6 +138,7 @@ void edge_state::run(
 
   circuit.run(audio, signal::gain(m.trim()), m.mix() * .01, gated ? 0 : rate, step, reset);
   oversample.clear_tiny_values();
+  modulator.clear_tiny_values();
   output.clear_tiny_values();
   clear_tiny(previous);
   clear_tiny(older);

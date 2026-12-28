@@ -29,6 +29,7 @@ public:
     stroke scope = stroke::shared;
     std::span<const signal> inputs{};
     bool before_amp{};
+    std::span<const dsp::sample_block> taps{};
   };
 
   bool process(
@@ -111,9 +112,10 @@ private:
         std::span<dsp::sample_block* const> input = {},
         dsp::effect_probe probe = {}
     ) noexcept {
-      const dsp::effect_block block{
-          audio, input, io.frames, listen.measure, probe, io.before_amp
-      };
+      dsp::effect_block block{audio, input, io.frames, listen.measure, probe, io.before_amp};
+      if (node.driver && !io.taps.empty()) {
+        block.driver = std::span(io.taps[*node.driver]).first(io.frames);
+      }
       const auto model = read(node.controls);
       const double target = model.values.on();
       auto& gain = node.switches[io.slot].gain;

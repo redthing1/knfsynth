@@ -10,7 +10,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   // lay out a subtree in playing order. its extent lets the player skip it
   // or pass it to a branch without following names, allocating or sorting.
   struct location {
-    module_spec* module;
+    insert_stage* stage;
     unsigned extent;
   };
 
@@ -38,7 +38,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
       if (!stage.children.empty() && !self(self, stage.children, mixer)) {
         return false;
       }
-      order[first] = {&stage.module, count - first};
+      order[first] = {&stage, count - first};
     }
     return true;
   };
@@ -50,8 +50,26 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   auto& plan = owner ? owner->inserts : bus;
   plan.reserve(count);
   for (unsigned i = 0; i < count; ++i) {
-    auto& model = *order[i].module;
+    auto& stage = *order[i].stage;
+    auto& model = stage.module;
     auto& effect = plan.emplace_back(model, order[i].extent);
+    if (stage.driver) {
+      if (!owner || !is_filter(model.kind())) {
+        return false;
+      }
+      auto& sources = owner->sources;
+      auto from = std::ranges::find(sources, stage.driver, [](const source& s) {
+        return s.controls.spec().id;
+      });
+      if (from == sources.end()) {
+        return false;
+      }
+      // every consumer can read the same tap after this source has played.
+      if (!from->tap) {
+        from->tap = owner->taps++;
+      }
+      effect.driver = from->tap;
+    }
     if (!add(model, &effect.controls, owner)) {
       return false;
     }

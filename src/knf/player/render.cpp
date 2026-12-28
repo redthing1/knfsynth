@@ -91,6 +91,7 @@ struct note_inserts {
   double rate, pitch;
   unsigned frames;
   std::span<dsp::stereo> lanes;
+  std::span<const dsp::sample_block> taps;
 
   template <unsigned channels>
   bool run(
@@ -116,6 +117,7 @@ struct note_inserts {
     }
     block.inputs = std::span(feeds).first(lanes.size());
     block.before_amp = !lanes.empty();
+    block.taps = taps;
     return engine.process(chain, block, listen, read);
   }
 };
@@ -231,12 +233,13 @@ activity renderer::render(
     return node.read(current, note.scope, note.controls, &local);
   };
 
+  std::span<dsp::sample_block> active_taps;
   const auto process = [&](std::span<insert> chain, unsigned frames, unsigned inputs = 0) {
     if (chain.empty()) {
       return false;
     }
     const note_inserts block{
-        audio, note, time.rate, pitch, frames, std::span(lanes).first(inputs)
+        audio, note, time.rate, pitch, frames, std::span(lanes).first(inputs), active_taps
     };
     return audio.stereo ? block.run(stereo, chain, listen, read)
                         : block.run(mono, chain, listen, read);
@@ -269,7 +272,17 @@ activity renderer::render(
       }
       timing.stereo = true;
     }
+    active_taps = std::span(taps).first(layer.taps);
     const bool processed = process(layer.source_mixer(), source_time.frames, layer.inputs);
+    if (skip) {
+      // after the amp the delayed attack is back on the note clock.
+      for (auto& tap : active_taps) {
+        std::copy_backward(
+            tap.begin(), tap.begin() + source_time.frames, tap.begin() + time.frames
+        );
+        std::fill_n(tap.begin(), skip, 0.f);
+      }
+    }
     capture = raw || processed;
     // raw source audition precedes its level control. paths already carry that gain.
     audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));

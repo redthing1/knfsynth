@@ -832,20 +832,55 @@
   border-bottom: 2px solid var(--knf-grid);
   padding-bottom: 2px;
 }
-.knf .filter-editor .display {
+.knf .filter-tools {
+  width: 100%;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+  --knf-button: 18px;
+  justify-content: flex-end;
+}
+.knf .filter-engines {
   container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
+.knf .filter-tools .kf-btn {
+  min-width: 0;
+  gap: 2px;
+  font-size: var(--knf-compact);
+  padding-inline: 5px;
+}
+.knf .filter-tools .fm-select {
+  flex: none;
+}
+.knf .fm-input {
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+.knf .fm-source {
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plot .fm-range {
+  fill: var(--knf-gold);
+  opacity: 0.135;
+  stroke: none;
 }
 @container (width < 217px) {
-  .knf .filter-editor .display > .kf-group {
+  .knf .filter-engines > .kf-group {
     display: none;
   }
-  .knf .filter-editor .display > .kf-select {
+  .knf .filter-engines > .kf-select {
     --knf-select-width: 100%;
     --knf-button: 18px;
   }
 }
 @container (width >= 217px) {
-  .knf .filter-editor .display > .kf-select {
+  .knf .filter-engines > .kf-select {
     display: none;
   }
 }

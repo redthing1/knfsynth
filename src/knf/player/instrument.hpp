@@ -36,7 +36,7 @@ struct meter_sink {
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void variation(node_id, unsigned step, unsigned held) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
-  virtual void loss(node_id, double input, double cells) noexcept = 0;
+  virtual void filter(node_id, const dsp::filter_peaks&) noexcept = 0;
   virtual ~meter_sink() = default;
 };
 

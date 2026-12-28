@@ -101,6 +101,7 @@ export function borrowModule(target, close) {
     if (choice?.before) info.push(choice.before.name + ' before level')
     if (data?.sources) info.push(target.connection(data.sources[data.root]))
     if (data?.sources?.length > 1) info.push(data.sources.length + ' sources')
+    if (data?.drivers) info.push('FM · ' + data.drivers.map((m) => m.name).join(', '))
     if (data?.mods.length) info.push(data.mods.length + (data.mods.length === 1 ? ' mod' : ' mods'))
     mapping.classList.remove('error')
     mapping.textContent = mapping.title = info.join(' · ')

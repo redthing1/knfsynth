@@ -63,7 +63,8 @@ void side::read_pads(value data, patch& sound) {
   });
 }
 
-void side::inserts(value data, insert_chain& chain, unsigned limit, node_id pad) {
+void side::inserts(value data, insert_chain& chain, unsigned limit, const part* owner) {
+  const auto pad = owner ? owner->pad : 0;
   // count the whole tree against one chain budget, including the returns.
   const auto read = [&](const auto& self, value rows, insert_chain& output) -> void {
     list(rows, limit, "Invalid inserts", [&](value item) {
@@ -72,6 +73,10 @@ void side::inserts(value data, insert_chain& chain, unsigned limit, node_id pad)
       }
       --limit;
       auto& stage = output.emplace_back(module(item, pad));
+      stage.driver = reference(get(item, "driver"), true);
+      if (!error && owner) {
+        slots.at(stage.module.id).part = owner->settings.id;
+      }
       const auto paths = get(item, "lanes");
       const auto fx = get(item, "fx");
       if (is_mixer(stage.module.kind())) {
@@ -125,7 +130,7 @@ void side::layers(value data, patch& sound) {
         slots.at(layer.sources.back().module.id).part = layer.settings.id;
       }
     });
-    inserts(get(row, "fx"), layer.inserts, limits::chain, layer.pad);
+    inserts(get(row, "fx"), layer.inserts, limits::chain, &layer);
     if (auto sends = get(row, "sends")) {
       list(sends, limits::bus, "Invalid group sends", [&](value item) {
         layer.sends.push_back({module(item, layer.pad), reference(get(item, "to"))});

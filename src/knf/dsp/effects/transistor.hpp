@@ -6,12 +6,13 @@ namespace knf::dsp {
 
 class transistor_state {
   oversampler_4x oversample;
+  oversampler_4x::side_input modulator;
   resonant_filter<4> circuit;
 
 public:
   void run(
       const control_values&,
-      double cutoff,
+      cutoff_motion pitch,
       std::span<float> audio,
       filter_peaks& peaks,
       double idle_rate = 0

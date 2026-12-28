@@ -60,6 +60,10 @@ function takeControls(target, saved, live) {
   })
   moveLocals(saved.locals, target.locals, saved.id, shared, routes)
 
+  if (shared('fm') && saved.driver) {
+    target.driver = saved.driver
+    delete saved.driver
+  }
   if (!canDrive(target) || !canDrive(saved)) return
   if (live || saved.to) target.to = saved.to
   if (live || saved.follows) target.follows = saved.follows

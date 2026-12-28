@@ -133,7 +133,7 @@ void effect::process(
       slot,
       [&](pair<filter_channel>& sides) {
         each(sides, [&](auto& filter, auto audio) {
-          filter.process(model, key, rate, audio, block.before_amp);
+          filter.process(model, key, rate, audio, block.before_amp, block.driver);
         });
       },
       [&](pair<resonator_state>& sides) {

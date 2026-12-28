@@ -14,16 +14,17 @@ class edge_state {
 
   controls current;
   oversampler_4x oversample;
+  oversampler_4x::side_input modulator;
   nyquist_guard output;
   resonant_filter<2> circuit;
   double previous{}, older{};
 
-  double process(double input, filter_peaks& peaks) noexcept;
+  double process(double input, filter_peaks& peaks, cutoff_motion&, double target) noexcept;
 
 public:
   void run(
       const control_values&,
-      double cutoff,
+      cutoff_motion pitch,
       std::span<float> audio,
       filter_peaks& peaks,
       double rate,

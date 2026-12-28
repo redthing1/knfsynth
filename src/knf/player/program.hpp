@@ -12,6 +12,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <optional>
 
 namespace knf::player {
 
@@ -44,6 +45,7 @@ struct source {
   bool receives = false;
   source_route output, band;
   bool can_split{};
+  std::optional<unsigned> tap;
   dsp::source_voices voices;
 
   explicit source(const module_spec& spec) : controls(spec) {}
@@ -55,6 +57,7 @@ struct insert {
   target controls;
   dsp::effect processor;
   unsigned extent;
+  std::optional<unsigned> driver;
 
   struct power {
     // start a new note at its chosen setting. only live switches need a fade.
@@ -98,7 +101,7 @@ struct path {
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
   std::vector<pitch_link> tuning;
-  unsigned inputs{};
+  unsigned inputs{}, taps{};
   std::vector<insert> inserts;
 
   explicit path(const part& p) : data(p), amp(p.amp) {}

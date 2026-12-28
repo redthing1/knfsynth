@@ -2,9 +2,10 @@ import { mapOutputs } from './outlets.js'
 import { collect, install, remap } from './movements.js'
 import { chainNodes, constituents, copy, flattenStroke, uid } from './patch.js'
 
-function contents({ parts, processor, sources }) {
+function contents({ parts, processor, sources, drivers }) {
   if (sources) return sources
-  return processor ? chainNodes([processor]) : parts.flatMap((b) => [b, ...constituents(b)])
+  if (processor) return [...chainNodes([processor]), ...(drivers || [])]
+  return parts.flatMap((b) => [b, ...constituents(b)])
 }
 const variants = (nodes) => nodes.flatMap((m) => Object.values(m.variants || {}))
 
@@ -90,7 +91,12 @@ function restoreSelection(p, bundle, pad, share = false) {
     v.locals = {}
     for (const [scope, fields] of Object.entries(old)) restore(v.locals, scope.slice(-1), fields)
   }
-  const sources = data.sources || (data.parts || []).flatMap((b) => b.sources)
+  for (const model of [...nodes, ...saved]) {
+    if (!model.driver) continue
+    if (ids.has(model.driver)) model.driver = ids.get(model.driver)
+    else if (!share) delete model.driver
+  }
+  const sources = data.sources || data.drivers || (data.parts || []).flatMap((b) => b.sources)
   for (const s of [...sources, ...saved]) {
     if (s.to) s.to = ids.get(s.to) || ''
     if (s.follows) {

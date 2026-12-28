@@ -12,7 +12,7 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     return;
   }
   const bool lane = spec.kind() == module_kind::lane;
-  if (!lane && spec.kind() != module_kind::ladder && !is_ringing_filter(spec.kind())) {
+  if (!lane && !is_filter(spec.kind())) {
     return;
   }
 
@@ -37,7 +37,7 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     }
   }
   if (!lane) {
-    sink.loss(spec.id, 10 * std::log10(1 + loss.input), 10 * std::log10(1 + loss.cells));
+    sink.filter(spec.id, loss);
   } else if (peaks.input > 0) {
     sink.levels(spec.id, peaks.input, peaks.output);
   }

@@ -230,6 +230,60 @@ void check_edge_motion() {
   }
 }
 
+void check_filter_fm(module_kind kind) {
+  auto m = defaults(kind);
+  m[param::cut] = 1200;
+  m[param::q] = 67;
+
+  // a constant driver must reach the same pitch as a direct cutoff edit.
+  // allow the matching halfband interpolators and the resonator to settle.
+  for (double amount : {-12., 0., 12.}) {
+    filter_state driven, reference;
+    m[param::fm] = amount;
+    auto manual = m;
+    manual[param::cut] *= std::exp2(amount / 12);
+    sample_block audio, other, driver;
+    driver.fill(1.f);
+    for (unsigned n = 0; n < 160; ++n) {
+      for (unsigned i = 0; i < quantum; ++i) {
+        audio[i] = float(.11 * signal::sine((i + n * quantum) * 997. / 48000));
+      }
+      other = audio;
+      driven.run(m, 60, 48000, audio, true, driver);
+      reference.run(manual, 60, 48000, other);
+      if (amount == 0 || n >= 144) {
+        for (unsigned i = 0; i < quantum; ++i) {
+          CHECK(std::abs(audio[i] - other[i]) < 2e-5);
+        }
+      }
+    }
+  }
+
+  // high resonance, abrupt depth changes and irregular host buffers.
+  m[param::q] = 100;
+  for (double rate : {8000., 48000., 192000.}) {
+    filter_state full, split;
+    for (unsigned n = 0; n < 120; ++n) {
+      sample_block audio, driver;
+      m[param::fm] = n % 5 ? -48 : 48;
+      m[param::cut] = n % 2 ? 16000 : 440;
+      for (unsigned i = 0; i < quantum; ++i) {
+        audio[i] = float(.36 * signal::sine((i + n * quantum) * .031));
+        driver[i] = float(2 * signal::sine((i + n * quantum) * .221));
+      }
+      auto other = audio;
+      full.run(m, 60, rate, audio, true, driver);
+      const unsigned at = n % 63 + 1;
+      split.run(m, 60, rate, std::span(other).first(at), true, std::span(driver).first(at));
+      split.run(m, 60, rate, std::span(other).subspan(at), true, std::span(driver).subspan(at));
+      for (unsigned i = 0; i < quantum; ++i) {
+        CHECK(std::isfinite(audio[i]) && std::abs(audio[i]) < 20);
+        CHECK(std::abs(other[i] - audio[i]) < 1e-6);
+      }
+    }
+  }
+}
+
 void check_modes() {
   auto body = defaults(module_kind::body);
   body[param::mix] = 100;
@@ -326,6 +380,14 @@ void check_effects() {
   check_transistor();
   check_edge();
   check_edge_motion();
+  for (auto kind :
+       {module_kind::filter,
+        module_kind::ladder,
+        module_kind::transistor,
+        module_kind::sweep,
+        module_kind::edge}) {
+    check_filter_fm(kind);
+  }
   check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;

@@ -51,6 +51,7 @@ import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { filterBody } from './filter.js'
+import { filterTargets } from './filter_input.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
 import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
@@ -346,6 +347,8 @@ function sourceTools(m, pages) {
   if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
   const links = routing(m)
   if (links) tools.append(links)
+  const driven = filterTargets(m)
+  if (driven) tools.append(driven)
   const label = separated(m) ? restName(m) + ' → ' + output : output
   const target = menu('Output of ' + portName(m), options, label, 'key source-out')
   target.append(symbol('down'))
@@ -373,7 +376,9 @@ function modulePanel(m, big = false, tree = false) {
   const mid = moduleBody(m, big)
   const controls = []
   const tone = []
-  for (const item of dials(m, big)) {
+  const strip = dials(m, big)
+  if (m.driver) strip.splice(1, 0, ['fm', 'FM'])
+  for (const item of strip) {
     const [key, caption] = typeof item === 'string' ? [item] : item
     if (!available(editor.session, m, key)) continue
     const control = knob(m, key, caption)

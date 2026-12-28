@@ -150,6 +150,11 @@ const resonatorPitch = {
 const filterPorts = {
   on: toggle,
   cut: hz('Cutoff', 2200),
+  fm: number('Filter FM', 0, -48, 48, 'st', 48, {
+    digits: 2,
+    noteOnly: true,
+    hint: 'Cutoff shift at full source amplitude, before its level and pan'
+  }),
   q: range('Reso', 20),
   mix: range('Mix', 100),
   key: { ...percent('Track'), noteOnly: true }
@@ -676,6 +681,8 @@ const optionalPorts = {
   bank: ['sync', ...Object.keys(bandControls)],
   echo: ['sync']
 }
+
+for (const kind of filterEngines) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'fm']
 
 const limits = {
   serial: 999_999_999,

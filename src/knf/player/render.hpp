@@ -81,6 +81,7 @@ struct part_audio {
 // each renderer owns its intermediate buffers. the caller owns the result.
 class renderer {
   std::array<dsp::source_input, limits::chain> links;
+  std::array<dsp::sample_block, limits::chain> taps;
   std::array<control_values, limits::chain> adjustments;
   std::array<source_parameters, limits::chain> settings;
   dsp::source_output buffer;

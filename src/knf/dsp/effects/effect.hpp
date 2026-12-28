@@ -32,9 +32,15 @@ struct filter_registers {
 struct filter_state {
   std::variant<filter_registers, sweep_state, transistor_state, edge_state> circuit;
   filter_peaks peaks;
+  std::optional<double> depth;
 
   void run(
-      const control_values&, double key, double rate, std::span<float> audio, bool gated = true
+      const control_values&,
+      double key,
+      double rate,
+      std::span<float> audio,
+      bool gated = true,
+      std::span<const float> driver = {}
   ) noexcept;
 };
 
@@ -44,7 +50,13 @@ struct filter_change {
   control_values settings;
   unsigned elapsed{};
 
-  bool apply(std::span<float> before, std::span<float> after, double key, double rate) noexcept;
+  bool apply(
+      std::span<float> before,
+      std::span<float> after,
+      double key,
+      double rate,
+      std::span<const float> driver = {}
+  ) noexcept;
 };
 
 struct filter_channel {
@@ -52,7 +64,12 @@ struct filter_channel {
   std::optional<filter_change> fading;
 
   void process(
-      module_view, double key, double rate, std::span<float> audio, bool before_amp
+      module_view,
+      double key,
+      double rate,
+      std::span<float> audio,
+      bool before_amp,
+      std::span<const float> driver
   ) noexcept;
 };
 
@@ -91,6 +108,7 @@ struct effect_block {
   bool measure;
   effect_probe probe{};
   bool before_amp{};
+  std::span<const float> driver{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};

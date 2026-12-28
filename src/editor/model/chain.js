@@ -45,13 +45,29 @@ function extraSlots(owner, part, parallel = false) {
   return path + (parallel ? splitSlots : 0)
 }
 
-function requirements(node) {
-  const nodes = chainNodes([node])
-  return { size: nodes.length, stereo: nodes.some((m) => stereoEffects.includes(m.kind)) }
+// parked filters retain their input even if the active model has none.
+function drivers(nodes) {
+  const ids = new Set()
+  for (const fx of nodes) {
+    if (fx.driver) ids.add(fx.driver)
+    if (fx.variants)
+      for (const model of Object.values(fx.variants)) if (model.driver) ids.add(model.driver)
+  }
+  return ids
 }
 
-function accepts(part, room, { size, stereo }) {
-  return size <= room && !(part && stereo)
+function requirements(node) {
+  const nodes = chainNodes([node])
+  const driven = drivers(nodes).size
+  return {
+    size: nodes.length,
+    stereo: nodes.some((m) => stereoEffects.includes(m.kind)),
+    ...(driven ? { driven: true } : {})
+  }
+}
+
+function accepts(part, room, { size, stereo, driven }) {
+  return size <= room && !(part ? stereo : driven)
 }
 
 // a move inside the same chain uses its existing slots. creating a path
@@ -59,7 +75,8 @@ function accepts(part, room, { size, stereo }) {
 function fits(p, target, node, move) {
   const room = freeSlots(p, target) - (move?.extra || 0)
   if (move && target?.id === move.from?.id) return room >= 0
-  return accepts(target, room, requirements(node))
+  const needs = requirements(node)
+  return !(move && needs.driven) && accepts(target, room, needs)
 }
 
 function addPath(p, stage, name = '', level = 0) {
@@ -119,6 +136,13 @@ function move(p, node, target, at = target.length, scope = '') {
   const shared = target === p.bus || p.bus.some((m) => contains(m, target))
   if (!shared && !part && stereoOnly(node))
     throw Error(node.name + ' needs the shared stereo output')
+  if (
+    part &&
+    target !== part.fx &&
+    !part.fx.some((m) => contains(m, target)) &&
+    requirements(node).driven
+  )
+    throw Error('Copy the filter with its source or disconnect FM first')
   if (part?.pad && shared) {
     const nodes = chainNodes([node])
     const owned = new Set(nodes.map((m) => m.id))
@@ -160,6 +184,7 @@ export const chain = {
   extraSlots,
   accepts,
   requirements,
+  drivers,
   fits,
   addPath,
   branch,

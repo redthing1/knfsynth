@@ -96,6 +96,7 @@ function monitor(nodeIds, announce) {
       passband = {},
       decay = {},
       loss = {},
+      cutoff = {},
       cells = {},
       x = {},
       locks = {},
@@ -132,6 +133,8 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort + 5) passband[key].upper = value
       else if (type === scanPort + 6) passband[key].gain = value
       else if (type === scanPort + 7) heldSteps[key] = value
+      else if (type === scanPort + 8) cutoff[key] = { low: value }
+      else if (type === scanPort + 9) cutoff[key].high = value
       else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
@@ -148,6 +151,7 @@ function monitor(nodeIds, announce) {
       cursor,
       scan,
       passband,
+      cutoff,
       decay,
       loss,
       cells,

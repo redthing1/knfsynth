@@ -1,7 +1,7 @@
 import { reunite } from './outlets.js'
 import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
 import { canFeed, canFollow } from './oscillators.js'
-import { groupMixer, modules, partOf, setLanes, spec } from './patch.js'
+import { chainNodes, groupMixer, modules, partOf, setLanes, spec } from './patch.js'
 
 // prune outputs first. their removal may retire modulation targets,
 // stroke exceptions and fields on a saved strip in the same edit.
@@ -30,6 +30,9 @@ export function clean(p) {
   for (const b of p.parts) {
     if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
     const sources = new Map(b.sources.map((m) => [m.id, m]))
+    for (const fx of chainNodes(b.fx))
+      for (const model of [fx, ...Object.values(fx.variants || {})])
+        if (model.driver && !sources.has(model.driver)) delete model.driver
     for (const m of b.sources) {
       if (m.to && !canFeed(b, m, sources.get(m.to))) m.to = ''
       if (m.follows && !canFollow(b, m, sources.get(m.follows))) delete m.follows

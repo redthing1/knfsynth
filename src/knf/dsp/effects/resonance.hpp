@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/cutoff.hpp"
 #include "knf/dsp/effects/halfband.hpp"
 
 #include <span>
@@ -11,10 +12,12 @@ inline constexpr double resonance_tail_ms = 64;
 // peak inverse power gain minus unity. no logarithms in the signal path.
 struct filter_peaks {
   double input{}, cells{};
+  cutoff_range range{};
 
   void include(filter_peaks other) noexcept {
     input = std::max(input, other.input);
     cells = std::max(cells, other.cells);
+    range.include(other.range);
   }
 };
 

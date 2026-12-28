@@ -90,6 +90,43 @@ export function subChoice(s, part, parent) {
   })
 }
 
+// a filter reads a source before its level. one source can colour several
+// filters and still supply a pitch reference or another oscillator's input.
+export function filterInputChoice(s, filter, source) {
+  const part = s.owners.get(filter.id)
+  const make = source === 'new'
+  if (!part || !Object.hasOwn(filter, 'fm') || (source && !make && !part.sources.includes(source)))
+    throw Error('Choose a source and filter in the same part')
+  const name = source ? 'Connect filter FM' : 'Disconnect filter FM'
+  return choice(
+    s,
+    part,
+    name,
+    (p, owner) => {
+      const fx = lookup(p, filter.id)
+      if (!source) {
+        delete fx.driver
+        return fx
+      }
+      const node = make
+        ? addSource(p, owner, 'osc', {
+            name: unique(owner.sources, 'Sine'),
+            shape: 0,
+            ratio: 2,
+            width: 0,
+            level: 0
+          })
+        : lookup(p, source.id)
+      const scope = s.scopeFor(filter)
+      if (!fx.driver && !read(p, fx, 'fm', scope) && !s.targets.has(fx.id + '.fm'))
+        write(p, fx, 'fm', 12, scope)
+      fx.driver = node.id
+      return node
+    },
+    destination(s, filter)
+  )
+}
+
 export function tuningChoice(s, source, reference) {
   const part = s.owners.get(source.id)
   if (reference && (!part.sources.includes(reference) || !canFollow(part, source, reference)))

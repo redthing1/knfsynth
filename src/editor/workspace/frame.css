@@ -302,6 +302,11 @@ body {
   flex-wrap: nowrap;
   flex-shrink: 0;
 }
+.knf .desk-chain .fm-pair {
+  padding-right: 8px;
+  margin-right: 5px;
+  border-right: 1px solid var(--knf-divider);
+}
 .knf .desk-chain .flow-line + .flow-line {
   padding-left: 10px;
   border-left: 1px solid var(--knf-divider);

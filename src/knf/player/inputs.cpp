@@ -112,6 +112,9 @@ bool renderer::generate(
       }
     }
 
+    if (node.tap) {
+      std::copy_n(buffer.audio.begin(), slice.frames, taps[*node.tap].begin());
+    }
     if (node.feeds >= 0) {
       links[node.feeds].add(buffer, model.values, slice);
     }

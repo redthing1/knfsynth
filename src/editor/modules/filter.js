@@ -1,3 +1,4 @@
+import { filterInput } from './filter_input.js'
 import { math } from '../../host/wasm/module.js'
 import {
   filterEngines,
@@ -123,6 +124,8 @@ function response(model, key, rate, cut) {
 
 export function filterBody(m, big) {
   const g = canvas('Drag horizontally for cutoff, vertically for resonance', 'filter')
+  const travel = m.driver && g.trace('fm-range')
+  if (travel) g.title += ' · Band shows the played FM range'
   const base = g.trace('base-line')
   const area = g.trace('shade')
   const line = g.trace()
@@ -163,16 +166,25 @@ export function filterBody(m, big) {
   live(g, () => paint(null))
   activePlot(g, m, (info) => {
     if (targets.length || val(m, 'key')) paint(info?.controls, soundingPitch(part(m.id), info))
+    if (!travel) return
+    const range = info?.cutoff?.[m.id]
+    if (!range || range.low >= range.high) return travel('')
+    const rate = editor.audio?.sampleRate || 48000
+    const x = (value) => (360 * cut.fraction(value * rate)).toFixed(2)
+    travel('M' + x(range.low) + ' 0H' + x(range.high) + 'V100H' + x(range.low) + 'Z')
   })
 
   const display = div('display', g)
-  if (big)
-    display.append(
-      ...models(m, (kind) => {
+  const input = filterInput(m)
+  if (big || input) {
+    const types =
+      big &&
+      models(m, (kind) => {
         other = kind && exchanged(m, kind)
         if (!other) ghost('')
         else paint(null)
       })
-    )
+    display.append(row('filter-tools', types && div('filter-engines', types), input))
+  }
   return row('module-content filter-editor', display, div('parameters', ...controls(m, big)))
 }

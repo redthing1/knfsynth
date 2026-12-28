@@ -8,6 +8,7 @@ import { chainNodes, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { oscillatorPath, inputsOf } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
+import { filterLink } from '../modules/filter_input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
 import { groupInput } from './groups.js'
 import { live } from './live.js'
@@ -106,9 +107,15 @@ function feedPath(b, steps) {
 function voices(b, focus, members = b.sources, bands = []) {
   const path = oscillatorPath(b, focus)
   const end = path.at(-1)?.node
+  const driving = new Set(
+    chainNodes(b.fx)
+      .map((m) => m.driver)
+      .filter(Boolean)
+  )
+  const direct = (m) => m.to || (driving.has(m.id) && members.length > 1)
   const items = []
   for (const m of members) {
-    if (m.to) continue
+    if (direct(m)) continue
     if (m === end) {
       if (items.length) items.push(span('connector', '+'))
       items.push(...feedPath(b, path))
@@ -121,7 +128,7 @@ function voices(b, focus, members = b.sources, bands = []) {
   }
 
   // a connected oscillator may also contribute directly to the sum.
-  for (const m of members.filter((m) => m.to)) {
+  for (const m of members.filter(direct)) {
     const add =
       focus && path.some((step) => step.node === m)
         ? row(
@@ -239,6 +246,11 @@ function flow(b) {
     const to = get(m.to)
     lane.append(row('audio-edge', shortcut(m, b), edge(m, to), shortcut(to, b)))
   }
+  for (const fx of chainNodes(b.fx)) {
+    if (!fx.driver) continue
+    const source = get(fx.driver)
+    lane.append(row('audio-edge', shortcut(source, b), filterLink(source, fx), shortcut(fx, b)))
+  }
   lane.append(div('quick-flow dry-flow', dry(b), destination(b, false), sends(b, false)))
   return lane
 }
@@ -274,6 +286,14 @@ function focusPath(b, id) {
   const path = chain.path(s.p, s.laneFor(id) || target)
   const strip = row('desk-items')
   if (b) {
+    for (const fx of chainNodes(b.fx)) {
+      if (fx.driver && (fx === target || fx.driver === target.id)) {
+        const source = get(fx.driver)
+        strip.append(
+          row('flow-line fm-pair', shortcut(source, b), filterLink(source, fx), shortcut(fx, b))
+        )
+      }
+    }
     strip.append(...dry(b, target, path))
     if (b.fx.length) strip.append(arrow(), outputLevel(b))
     strip.append(destination(b, true), sends(b, true))
@@ -289,7 +309,8 @@ function workingChain(id) {
     const lane = groups.destination(b, m)
     const band = groups.bandTarget(b, m)
     const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
-    return [...inputsOf(b, m), m, get(m.to), ...route].filter(Boolean)
+    const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
+    return [...inputsOf(b, m), m, get(m.to), ...driven, ...route].filter(Boolean)
   }
   const { fx, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
@@ -302,6 +323,7 @@ function workingChain(id) {
   }
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
+  if (m.driver) near.unshift(get(m.driver))
   const heads = near.flatMap((node) =>
     chain.isMixer(node) ? node.lanes.map((l) => l.fx[0]).filter(Boolean) : []
   )

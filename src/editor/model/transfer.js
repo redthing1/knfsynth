@@ -31,7 +31,19 @@ function copySource(p, part, node, scope = 'both') {
 function copyInsert(p, processor, scope = 'both') {
   if (!chain.movable(processor)) throw Error('Choose an effect or a parallel chain')
   const { part } = chain.locate(p, processor)
-  return capture(p, { processor }, part?.pad || '', scope)
+  const ids = chain.drivers(chainNodes([processor]))
+  if (!ids.size) return capture(p, { processor }, part?.pad || '', scope)
+
+  // take one copy of each driver and its dependencies. only its pre-fader
+  // signal belongs to this effect, even when the original was also audible.
+  const sources = new Set()
+  for (const m of part.sources)
+    if (ids.has(m.id)) for (const item of inputTree(part, m)) sources.add(item)
+  const playing = [...sources]
+  const drivers = [...playing, ...pitchReferences(part, playing)]
+  const bundle = capture(p, { processor, drivers }, part.pad, scope)
+  quietDirect(bundle, bundle.drivers)
+  return bundle
 }
 
 // a destination belongs to this mixer. a matching id in another patch
@@ -99,7 +111,14 @@ function pasteInsert(p, bundle, target, index) {
   if (part && chain.stereoOnly(bundle.processor))
     throw Error(bundle.processor.name + ' needs the shared stereo output')
 
-  const { processor } = restoreSelection(p, bundle, part?.pad)
+  if (bundle.drivers && !part) throw Error('Filter FM needs a part')
+  if (bundle.drivers && part.sources.length + bundle.drivers.length > limits.chain)
+    throw Error('Not enough room for filter inputs')
+  const { processor, drivers } = restoreSelection(p, bundle, part?.pad)
+  for (const m of drivers || []) {
+    m.name = unique(part.sources, m.name)
+    part.sources.push(m)
+  }
   const neighbours = chainNodes(part?.fx || p.bus).slice()
   for (const node of chainNodes([processor])) {
     node.name = unique(neighbours, node.name)

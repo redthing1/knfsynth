@@ -38,7 +38,7 @@ conductance pair_gain(double x, double slope) noexcept {
 using stages = std::array<double, 4>;
 
 struct ladder {
-  double feedback, drive, g, slope_scale;
+  double feedback, drive, g, slope_scale, cells;
   double scale, first, second;
   unsigned tap;
   double loss = 1, cell_peak = 0;
@@ -46,13 +46,17 @@ struct ladder {
   ladder(const control_values& m, double cutoff) noexcept {
     feedback = feedback_for(m);
     drive = ladder_drive(m);
-    const double cells = .2 + .01 * m.cells();
+    cells = .2 + .01 * m.cells();
+    scale = drive * drive * cells * cells / 15;
+    tap = ladder_tap(m);
+    tune(cutoff);
+  }
+
+  void tune(double cutoff) noexcept {
     g = integration_gain(cutoff, feedback, cells);
     slope_scale = feedback * 2 * g / (1 + g * g);
-    scale = drive * drive * cells * cells / 15;
     first = 12 - 3 * g;
     second = 36 + 6 * g;
-    tap = ladder_tap(m);
   }
 
   double step(stages& state, double input, double slope) noexcept {
@@ -101,15 +105,24 @@ struct ladder {
 
 void transistor_state::run(
     const control_values& m,
-    double cutoff,
+    cutoff_motion pitch,
     std::span<float> audio,
     filter_peaks& peaks,
     double idle_rate
 ) noexcept {
-  ladder filter(m, cutoff);
+  ladder filter(m, pitch.base);
   const auto process = [&](double input) {
-    return oversample.process(input, [&](double x, double slope) {
+    const auto step = [&](double x, double slope) {
       return filter.step(circuit.state, x, slope);
+    };
+    if (!pitch.connected()) {
+      return oversample.process(input, step);
+    }
+    const auto movement = modulator.up(pitch.next());
+    unsigned i = 0;
+    return oversample.process(input, [&](double x, double slope) {
+      filter.tune(pitch.tune(movement[i++]));
+      return step(x, slope);
     });
   };
 
@@ -118,6 +131,7 @@ void transistor_state::run(
   const double cells = (1 + 6 * filter.cell_peak) / (1 + filter.cell_peak);
   peaks.include({filter.loss * filter.loss - 1, cells * cells - 1});
   oversample.clear_tiny_values();
+  modulator.clear_tiny_values();
 }
 
 std::complex<double> transistor_response(

@@ -7,6 +7,7 @@ namespace knf::host {
 namespace {
 constexpr unsigned scan_port = 16 + limits::ports;
 constexpr unsigned held_port = scan_port + 7;
+constexpr unsigned cutoff_port = held_port + 1;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -130,10 +131,16 @@ void monitor::levels(node_id id, double input, double output) noexcept {
   record(11, id, output);
 }
 
-void monitor::loss(node_id id, double input, double cells) noexcept {
-  record(2, id, input);
-  if (cells > 0) {
-    record(15, id, cells);
+void monitor::filter(node_id id, const dsp::filter_peaks& peak) noexcept {
+  if (peak.input > 0) {
+    record(2, id, 10 * std::log10(1 + peak.input));
+  }
+  if (peak.cells > 0) {
+    record(15, id, 10 * std::log10(1 + peak.cells));
+  }
+  if (peak.range.high > 0) {
+    record(cutoff_port, id, peak.range.low);
+    record(cutoff_port + 1, id, peak.range.high);
   }
 }
 

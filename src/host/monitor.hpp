@@ -8,10 +8,11 @@ using strike_record = std::array<double, 11>;
 using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
 
 class monitor : public player::note_listener, private player::meter_sink {
-  // each part can report timing, playback cursors and both sides of each return.
-  static constexpr auto max_values = limits::parts * (5 + 7 * limits::chain) + 2 * limits::bus +
-                                     player::input_count + 1 + 3 * limits::modulators +
-                                     limits::routes;
+  // a part can have independent chains of sources and inserts. a moving
+  // table with wander uses eight values and a driven filter uses four.
+  static constexpr auto max_values = limits::parts * (5 + (8 + 4) * limits::chain) +
+                                     2 * limits::bus + player::input_count + 1 +
+                                     3 * limits::modulators + limits::routes;
   static constexpr unsigned header = 16;
   std::array<double, header + 3 * max_values> data{};
   strike_packet hits{};
@@ -31,7 +32,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void cursor(node_id, double) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
-  void loss(node_id, double input, double cells) noexcept override;
+  void filter(node_id, const dsp::filter_peaks&) noexcept override;
 
 public:
   const double* read(player::instrument&, node_id pad, double rate) noexcept;
