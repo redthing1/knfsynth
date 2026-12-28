@@ -138,3 +138,44 @@ test('old send assignments open as ordinary feed levels and an insert', () => {
   validate(p)
   assert.ok(peak(play(p, delay)().samples) > 1e-5)
 })
+
+test('a wet tap isolates the return independently of Mix and the insert switch', () => {
+  for (const kind of ['chorus', 'room', 'echo']) {
+    const p = build('Fog')
+    addPart(p, 'osc', 'Body', '', { pitch: -12 }, { a: 0.2, s: 92 })
+    const effect = insert(p, null, kind, { mix: 100 })
+    const whole = play(p, effect)(24000)
+    effect.mix = 0
+    const silentMix = play(p, effect, 'wet')(24000)
+    const dry = play(p)(24000)
+    effect.on = 0
+    const bypassed = play(p, effect, 'wet')(24000)
+    const off = play(p)(24000)
+    for (const channel of ['samples', 'right']) {
+      assert.ok(peak(whole[channel]) > 1e-5, kind)
+      assert.deepEqual(silentMix[channel], whole[channel])
+      assert.deepEqual(bypassed[channel], whole[channel])
+      assert.deepEqual(dry[channel], off[channel])
+    }
+  }
+})
+
+test('Porcelain headphones hear the first repeat at the displayed times on either side', () => {
+  const { patch, other } = library.get('porcelain').open()
+  for (const p of [patch, other]) {
+    const delay = p.bus.find((m) => m.kind === 'echo')
+    const heard = play(p, delay, 'wet')(33000)
+    for (const [samples, time] of [
+      [heard.samples, delay.time],
+      [heard.right, delay.time * (1 + delay.spread * 0.006)]
+    ]) {
+      const start = Math.floor(time * 48)
+      assert.equal(peak(samples.subarray(480, start)), 0)
+      assert.ok(peak(samples.subarray(start, start + 7600)) > 0.00001)
+    }
+    delay.on = 1
+    const after = play(p, delay, 'wet')(33000)
+    assert.deepEqual(after.samples, heard.samples)
+    assert.deepEqual(after.right, heard.right)
+  }
+})

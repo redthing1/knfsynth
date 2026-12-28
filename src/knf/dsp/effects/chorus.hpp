@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/stereo.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <memory>
@@ -36,12 +37,12 @@ struct chorus_sweep {
 
 struct chorus_settings {
   chorus_sweep sweep;
-  double rate{}, high_pass{}, feedback{}, stack{}, dry{}, wet{};
+  double rate{}, high_pass{}, feedback{}, stack{}, trim{};
+  stereo_levels gain;
 
   chorus_settings() = default;
   chorus_settings(const control_values&, double sample_rate) noexcept;
   bool operator==(const chorus_settings&) const = default;
-  void approach(const chorus_settings&, double travel, double blend) noexcept;
 };
 
 class chorus {
@@ -57,13 +58,11 @@ class chorus {
   chorus_settings current;
 
   double tap(const line&, double samples) const noexcept;
-  void process(line&, float& sample, bool right, double ms) const noexcept;
+  double process(line&, float sample, bool right, double ms) const noexcept;
 
 public:
   void reset() noexcept;
-  void run(
-      const control_values&, double sample_rate, std::span<float> l, std::span<float> r
-  ) noexcept;
+  void run(const control_values&, double sample_rate, stereo_block) noexcept;
 
   double position() const noexcept {
     return phase;

@@ -1,5 +1,4 @@
 #include "knf/dsp/effects/chorus.hpp"
-#include "knf/dsp/block.hpp"
 
 #include <bit>
 
@@ -18,28 +17,9 @@ static_assert(port(module_kind::chorus, "time")->minimum * .001 * minimum_rate >
 chorus_settings::chorus_settings(const control_values& m, double sample_rate) noexcept
     : sweep(m), rate(m.rate() / sample_rate),
       high_pass(1 - std::exp(-signal::tau * m.cut() / sample_rate)),
-      feedback(m.feedback() * .01), stack(m.type()) {
-  // compensate for three decorrelated taps at the output only. keep
-  // the feedback path at unity gain before applying the feedback knob.
-  const double angle = m.mix() * .0025;
-  dry = signal::sine(.25 - angle);
-  wet = signal::sine(angle) * (stack ? std::sqrt(3.) : 1.);
-}
-
-void chorus_settings::approach(
-    const chorus_settings& target, double travel, double blend
-) noexcept {
-  using signal::smooth;
-  smooth(sweep.time, target.sweep.time, travel);
-  smooth(sweep.depth, target.sweep.depth, travel);
-  smooth(sweep.spread, target.sweep.spread, travel);
-  smooth(rate, target.rate, blend);
-  smooth(high_pass, target.high_pass, blend);
-  smooth(feedback, target.feedback, blend);
-  smooth(stack, target.stack, blend);
-  smooth(dry, target.dry, blend);
-  smooth(wet, target.wet, blend);
-}
+      feedback(m.feedback() * .01), stack(m.type()),
+      // compensate for three decorrelated taps only outside the feedback loop.
+      trim(stack ? std::sqrt(3.) : 1.), gain(m.mix(), trim) {}
 
 chorus::line::line() : history(std::make_unique_for_overwrite<float[]>(capacity)) {}
 
@@ -79,9 +59,7 @@ double chorus::tap(const line& channel, double samples) const noexcept {
   return b + .5 * t * (u + t * (v + t * w));
 }
 
-void chorus::run(
-    const control_values& model, double sample_rate, std::span<float> l, std::span<float> r
-) noexcept {
+void chorus::run(const control_values& model, double sample_rate, stereo_block audio) noexcept {
   const chorus_settings target(model, sample_rate);
   if (!filled) {
     current = target;
@@ -91,16 +69,29 @@ void chorus::run(
   const double travel = moving ? 1 - std::exp(-1 / (24 * ms)) : 0;
   const double blend = moving ? 1 - std::exp(-1 / (2 * ms)) : 0;
 
-  for (unsigned i = 0; i < l.size(); ++i) {
+  for (unsigned i = 0; i < audio.left.size(); ++i) {
     if (moving) {
-      current.approach(target, travel, blend);
+      using signal::smooth;
+      smooth(current.sweep.time, target.sweep.time, travel);
+      smooth(current.sweep.depth, target.sweep.depth, travel);
+      smooth(current.sweep.spread, target.sweep.spread, travel);
+
+      smooth(current.rate, target.rate, blend);
+      smooth(current.high_pass, target.high_pass, blend);
+      smooth(current.feedback, target.feedback, blend);
+      smooth(current.stack, target.stack, blend);
+      smooth(current.trim, target.trim, blend);
+      current.gain.approach(target.gain, blend);
     }
-    process(left, l[i], false, ms);
-    process(right, r[i], true, ms);
+
+    const auto l = process(left, audio.left[i], false, ms);
+    const auto r = process(right, audio.right[i], true, ms);
+    audio.mix(i, {l, r}, current.gain, current.trim);
     head = (head + 1) & mask;
     filled = std::min(filled + 1, capacity);
     phase = signal::fraction(phase + current.rate);
   }
+
   for (auto* channel : {&left, &right}) {
     if (std::abs(channel->low) < 1e-30) {
       channel->low = 0;
@@ -108,7 +99,7 @@ void chorus::run(
   }
 }
 
-void chorus::process(line& channel, float& sample, bool is_right, double ms) const noexcept {
+double chorus::process(line& channel, float sample, bool is_right, double ms) const noexcept {
   const auto voice = [&](unsigned i) {
     return tap(channel, ms * current.sweep.delay(i, phase, is_right));
   };
@@ -122,7 +113,7 @@ void chorus::process(line& channel, float& sample, bool is_right, double ms) con
   const double high = difference * (1 - .5 * current.high_pass);
   const double next = high + wet * current.feedback;
   channel.history[head] = std::abs(next) < 1e-30 ? 0.f : float(next);
-  sample = float(sample * current.dry + current.wet * wet);
+  return wet;
 }
 
 } // namespace knf::dsp

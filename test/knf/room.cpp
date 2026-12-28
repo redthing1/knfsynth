@@ -17,7 +17,7 @@ struct response {
     if (strike) {
       left[0] = 1;
     }
-    processor.run(m, rate, left, right);
+    processor.run(m, rate, {left, right});
   }
 
   double energy(unsigned start) const {
@@ -78,7 +78,7 @@ void check_resize() {
       left.fill(0);
       right.fill(0);
       right.front() = 1;
-      processor.run(m, rate, left, right);
+      processor.run(m, rate, {left, right});
       CHECK(left == right);
       for (const auto value : left) {
         CHECK(std::isfinite(value));

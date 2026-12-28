@@ -1,3 +1,4 @@
+import { stereoEffects } from '../../knf/patch/catalog.js'
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
 import { contextMenus } from './context_menu.js'
@@ -80,6 +81,7 @@ function notify(type, object) {
           (get(s.monitor).kind !== 'table' || !s.val(get(s.monitor), 'cycles').group)) ||
         (['mode', 'bodyA', 'bodyB'].includes(s.band) && get(s.monitor).kind !== 'body') ||
         (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
+        (s.band === 'wet' && !stereoEffects.includes(get(s.monitor).kind)) ||
         (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
         (s.band === 'group' && get(s.monitor).kind !== 'bank'))
     )

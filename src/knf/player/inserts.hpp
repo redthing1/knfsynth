@@ -89,10 +89,11 @@ private:
       });
     }
 
-    bool active(insert& node, std::span<insert> children) noexcept {
+    bool active(insert& node, std::span<insert> children, bool preview = false) noexcept {
       auto& power = node.switches[io.slot];
       const auto& spec = node.controls.spec();
-      if (spec.values(io.scope).on() || power.gain > 0 || monitoring(spec, children)) {
+      if (spec.values(io.scope).on() || power.gain > 0 || preview ||
+          monitoring(spec, children)) {
         power.sleeping = false;
         return true;
       }
@@ -125,26 +126,35 @@ private:
       if (gain < 0) {
         gain = target;
       }
-      if (gain == target) {
-        if (gain > 0) {
-          node.processor.process(io.slot, model, io.pitch, io.rate, block);
-        }
+      if (gain == target && gain > 0) {
+        node.processor.process(io.slot, model, io.pitch, io.rate, block);
+        return;
+      }
+      const bool bypassed = gain == 0 && target == 0;
+      if (bypassed && !probe.outlet) {
         return;
       }
 
-      // a path adds into the sum. the other inserts replace their input.
-      // in both cases the signal before the operation is the bypass sound.
-      std::array<dsp::sample_block, Channels> before;
+      // a fade needs both signals. a bypassed preview needs only the tap.
+      // leave the dry signal in place and process a copy in either case.
+      std::array<dsp::sample_block, Channels> processed;
+      signal copy;
       for (unsigned ch = 0; ch < Channels; ++ch) {
-        std::copy_n(audio[ch]->begin(), io.frames, before[ch].begin());
+        copy[ch] = &processed[ch];
+        std::copy_n(audio[ch]->begin(), io.frames, processed[ch].begin());
       }
+      block.audio = copy;
       node.processor.process(io.slot, model, io.pitch, io.rate, block);
+      if (bypassed) {
+        return;
+      }
+
       const double step = 500. / io.rate;
       for (unsigned i = 0; i < io.frames; ++i) {
         gain = std::clamp(target, gain - step, gain + step);
         for (unsigned ch = 0; ch < Channels; ++ch) {
           auto& sample = (*audio[ch])[i];
-          sample = float(std::lerp(double(before[ch][i]), double(sample), gain));
+          sample = float(std::lerp(double(sample), double(processed[ch][i]), gain));
         }
       }
     }
@@ -158,17 +168,22 @@ private:
         if (before) {
           capture(audio);
         }
-        dsp::effect_probe probe;
-        if (here && spec.kind() == module_kind::body && listen.outlet &&
-            listen.outlet <= dsp::resonator_state::listen_b) {
+        const bool wet =
+            here && listen.outlet == dsp::stereo_block::wet_outlet && stereo_only(spec.kind());
+        const bool ring = here && spec.kind() == module_kind::body && listen.outlet &&
+                          listen.outlet <= dsp::resonator_state::listen_b;
+        if (ring) {
           // a bypassed resonator has no individual rings to hear.
           for (auto* channel : io.tap) {
             std::fill_n(channel->begin(), io.frames, 0.f);
           }
+        }
+        dsp::effect_probe probe;
+        if (wet || ring) {
           probe = {listen.outlet, io.tap};
           tapped = true;
         }
-        if (active(node, paths)) {
+        if (active(node, paths, wet)) {
           if (paths.empty()) {
             run(node, audio, {}, probe);
           } else {

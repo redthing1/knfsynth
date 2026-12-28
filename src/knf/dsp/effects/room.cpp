@@ -1,5 +1,4 @@
 #include "knf/dsp/effects/room.hpp"
-#include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <bit>
@@ -70,15 +69,14 @@ struct geometry {
 };
 
 struct levels {
-  double dry{}, wet{}, width{}, cut{};
+  stereo_levels mix;
+  double width{}, cut{};
   field low{}, high{}, send{};
 
   levels() = default;
 
-  levels(const control_values& m, const room_response& space, double rate) noexcept {
-    const double angle = m.mix() * .0025;
-    dry = signal::sine(.25 - angle);
-    wet = signal::sine(angle);
+  levels(const control_values& m, const room_response& space, double rate) noexcept
+      : mix(m.mix()) {
     width = .01 * m.width();
     cut = 1 - std::exp(-signal::tau * m.cut() / rate);
 
@@ -95,8 +93,7 @@ struct levels {
 
   void approach(const levels& target, double speed) noexcept {
     using signal::smooth;
-    smooth(dry, target.dry, speed);
-    smooth(wet, target.wet, speed);
+    mix.approach(target.mix, speed);
     smooth(width, target.width, speed);
     smooth(cut, target.cut, speed);
     for (unsigned i = 0; i < count; ++i) {
@@ -205,9 +202,7 @@ void room::reset() noexcept {
   data->state = {};
 }
 
-void room::run(
-    const control_values& m, double rate, std::span<float> left, std::span<float> right
-) noexcept {
+void room::run(const control_values& m, double rate, stereo_block audio) noexcept {
   const room_response space(m, rate);
   const placement target{space.lead, space.flight};
   const levels desired(m, space, rate);
@@ -228,7 +223,7 @@ void room::run(
     taps[i] = unsigned(std::round(scatter_ms[i] * rate * .001));
   }
 
-  for (unsigned i = 0; i < left.size(); ++i) {
+  for (unsigned i = 0; i < audio.left.size(); ++i) {
     // crossfade delay taps so a resize doesn't pitch-bend a held note.
     if (resizing) {
       state.layout.advance(target, 1 / (rate * .012));
@@ -236,12 +231,11 @@ void room::run(
     if (moving) {
       gain.approach(desired, speed);
     }
-    const auto input = data->enter({left[i], right[i]}, taps);
+    const auto input = data->enter({audio.left[i], audio.right[i]}, taps);
     const auto [l, r] = data->reflect(input, damp);
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
-    left[i] = float(left[i] * gain.dry + gain.wet * (mid + side));
-    right[i] = float(right[i] * gain.dry + gain.wet * (mid - side));
+    audio.mix(i, {mid + side, mid - side}, gain.mix);
   }
 
   const auto silence = [](auto& samples) {

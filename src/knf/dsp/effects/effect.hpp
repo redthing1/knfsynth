@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
+#include "knf/dsp/effects/stereo.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -59,6 +60,14 @@ struct effect_block {
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};
+  }
+
+  stereo_block stereo() const noexcept {
+    stereo_block result{samples(0), samples(1)};
+    if (probe.outlet == stereo_block::wet_outlet) {
+      result.tap = {probe.channel(0, frames), probe.channel(1, frames)};
+    }
+    return result;
   }
 };
 

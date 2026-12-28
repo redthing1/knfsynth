@@ -194,8 +194,8 @@ void effect::process(
           sides[ch].combine(m, rate, block.samples(ch), source, block.measure);
         }
       },
-      [&](delay& line) { line.run(m, rate, block.bpm, block.samples(0), block.samples(1)); },
-      [&](auto& stereo) { stereo.run(m, rate, block.samples(0), block.samples(1)); }
+      [&](delay& line) { line.run(m, rate, block.bpm, block.stereo()); },
+      [&](auto& stereo) { stereo.run(m, rate, block.stereo()); }
   );
 }
 

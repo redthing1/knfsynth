@@ -1,10 +1,10 @@
 #pragma once
 
+#include "knf/dsp/effects/stereo.hpp"
 #include "knf/patch/catalog.hpp"
 
 #include <array>
 #include <memory>
-#include <span>
 
 namespace knf::dsp {
 
@@ -28,9 +28,7 @@ public:
   room(room&&) noexcept;
   room& operator=(room&&) noexcept;
   void reset() noexcept;
-  void run(
-      const control_values&, double sample_rate, std::span<float> left, std::span<float> right
-  ) noexcept;
+  void run(const control_values&, double sample_rate, stereo_block) noexcept;
 };
 
 } // namespace knf::dsp

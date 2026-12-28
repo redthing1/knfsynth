@@ -549,7 +549,7 @@ void check_chorus() {
   chorus voice;
   std::array<float, 1024> impulse{}, silent{};
   impulse[0] = 1;
-  voice.run(m, rate, impulse, silent);
+  voice.run(m, rate, {impulse, silent});
   for (unsigned i = 0; i < lag; ++i) {
     CHECK(impulse[i] == 0);
   }
@@ -558,7 +558,7 @@ void check_chorus() {
 
   voice.reset();
   impulse.fill(0);
-  voice.run(m, rate, impulse, silent);
+  voice.run(m, rate, {impulse, silent});
   CHECK(std::ranges::all_of(impulse, [](auto x) { return x == 0; }));
 
   // exercise both ring boundaries, sign changes in the feedback loop and
@@ -574,7 +574,7 @@ void check_chorus() {
       for (unsigned i = 0; i < impulse.size(); ++i) {
         impulse[i] = float(signal::sine(i * .083));
       }
-      voice.run(m, sr, silent, impulse);
+      voice.run(m, sr, {silent, impulse});
       CHECK(std::ranges::all_of(impulse, [](auto x) {
         return std::isfinite(x) && std::abs(x) < 8;
       }));

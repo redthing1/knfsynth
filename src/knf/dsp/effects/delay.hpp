@@ -1,10 +1,9 @@
 #pragma once
 
-#include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/stereo.hpp"
 #include "knf/patch/module.hpp"
 
 #include <memory>
-#include <span>
 
 namespace knf::dsp {
 
@@ -31,9 +30,7 @@ class delay {
 
 public:
   void reset() noexcept;
-  void run(
-      const control_values&, double rate, double bpm, std::span<float> l, std::span<float> r
-  ) noexcept;
+  void run(const control_values&, double rate, double bpm, stereo_block) noexcept;
 };
 
 } // namespace knf::dsp

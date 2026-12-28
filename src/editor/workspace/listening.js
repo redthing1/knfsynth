@@ -1,4 +1,5 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
+import { stereoEffects } from '../../knf/patch/catalog.js'
 import { symbol } from '../fabric/symbols.js'
 import {
   get,
@@ -83,6 +84,7 @@ function pressTap(e, id, band) {
 }
 
 function tapName(m, band) {
+  if (band === 'wet') return m.name + ' · wet'
   if (band === 'input') return m.name + ' input'
   if (band === 'high') return 'High harmonics'
   if (band === 'frame') return 'Selected frame'
@@ -97,7 +99,7 @@ function tapName(m, band) {
   return m.name
 }
 
-function tap(m, band = '') {
+function tap(m, band = stereoEffects.includes(m.kind) ? 'wet' : '') {
   const name = m.kind === 'feed' ? sendName(m) + ' → ' + get(m.to).name : tapName(m, band)
   const el = icon(
     'Listen to ' + name + ' alone',
@@ -107,6 +109,7 @@ function tap(m, band = '') {
     },
     'icon monitor'
   )
+  if (band === 'wet') el.title += ' · Effect only, before Mix and bypass'
   if (m.kind === 'lane') el.title += ' · Before level'
   el.title += ' · Hold to audition, click to keep'
   el.addEventListener('pointerdown', (e) => pressTap(e, m.id, band))

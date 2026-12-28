@@ -46,20 +46,15 @@ void delay::tap::follow(
 }
 
 void delay::run(
-    const control_values& model,
-    double rate,
-    double bpm,
-    std::span<float> first,
-    std::span<float> second
+    const control_values& model, double rate, double bpm, stereo_block audio
 ) noexcept {
   const auto [l, r, feedback] = delay_taps(model, bpm);
   const double left_samples = std::max(1., l * rate);
   const double right_samples = std::max(1., r * rate);
   const double width = model.width() * .01;
   const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
-  const double blend = model.mix() * .0025;
-  const double wet = signal::sine(blend) * signal::gain(model.level());
-  const double dry = signal::sine(.25 - blend);
+  const double level = signal::gain(model.level());
+  const stereo_levels gain(model.mix(), level);
 
   if (!left.samples) {
     left.samples = left_samples;
@@ -67,16 +62,15 @@ void delay::run(
   }
 
   const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
-  for (unsigned i = 0; i < first.size(); ++i) {
+  for (unsigned i = 0; i < audio.left.size(); ++i) {
     left.follow(left_samples, tone, head, filled, length);
     right.follow(right_samples, tone, head, filled, length);
 
     const double x = left.level;
     const double y = right.level;
-    left.history[head] = float(first[i] + feedback * (x + width * (y - x)));
-    right.history[head] = float(second[i] + feedback * (y + width * (x - y)));
-    first[i] = float(first[i] * dry + x * wet);
-    second[i] = float(second[i] * dry + y * wet);
+    left.history[head] = float(audio.left[i] + feedback * (x + width * (y - x)));
+    right.history[head] = float(audio.right[i] + feedback * (y + width * (x - y)));
+    audio.mix(i, {x, y}, gain, level);
 
     filled = std::min(filled + 1, length);
     if (++head == length) {

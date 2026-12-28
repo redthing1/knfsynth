@@ -3,6 +3,7 @@ import { bandName, separated } from '../model/outlets.js'
 import {
   modulators,
   synths,
+  stereoEffects,
   labels,
   canDrive,
   audioLinks,
@@ -135,7 +136,13 @@ function moduleActions(m) {
     const label = hearing ? 'Stop listening' : 'Listen · ' + tapName(m, band)
     return cmd(label, () => listen(m.id, band))
   }
-  const list = [listenTo(), keep, cmd('Rename', () => rename(m))]
+  const list = []
+  if (stereoEffects.includes(m.kind)) list.push(listenTo('wet'))
+  list.push(
+    listenTo(),
+    keep,
+    cmd('Rename', () => rename(m))
+  )
   if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]))
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))

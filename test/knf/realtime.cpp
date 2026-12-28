@@ -146,6 +146,11 @@ int main() {
     player.render(left, right);
     player.inspect();
   }
+  CHECK(player.set({302, fixture::parameter(module_kind::echo, "on"), stroke::shared, 0}));
+  for (node_id id : {300u, 301u, 302u}) {
+    player.listen(id, 1);
+    player.render(left, right);
+  }
   auto retired = player.install(std::move(swap), false);
   player.solo(1);
   player.render(left, right);

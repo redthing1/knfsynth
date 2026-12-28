@@ -663,6 +663,98 @@ void amp_tap() {
   CHECK(play(layer.amp.id, 1).front().silent());
 }
 
+void wet_tap(module_kind kind) {
+  auto data = fixture::simple_patch();
+  data.parts[0].amp.base[param::r] = 1;
+  data.parts[0].sources[0].module.base[param::pan] = -31;
+  auto& fx = data.inserts.emplace_back(module_spec{kind, 4}).module.base;
+  fx[param::time] = 6;
+  if (kind == module_kind::echo) {
+    fx[param::level] = -9;
+  } else if (kind == module_kind::chorus) {
+    fx[param::feedback] = 60;
+  } else {
+    fx[param::width] = 23;
+  }
+
+  const auto play = [&](double mix, bool on, monitor tap = {}, unsigned start = 0) {
+    auto& settings = data.inserts.front().module.base;
+    settings[param::mix] = mix;
+    settings[param::on] = on;
+    instrument player(48000);
+    player.install(program::prepare(data));
+    player.note_on({11, 60, 100});
+
+    std::array<block, 20> sound;
+    for (unsigned i = 0; i < sound.size(); ++i) {
+      if (i == start) {
+        player.listen(tap.probe, tap.outlet);
+      }
+      if (i == 1) {
+        player.note_off(11);
+      }
+      sound[i].render(player);
+    }
+    return sound;
+  };
+
+  const auto dry = play(0, true);
+  const auto wet = play(100, true);
+  CHECK(!dry.front().silent() && dry.back().silent());
+  CHECK(wet.front().silent() && !wet.back().silent());
+
+  // both outlets must precede the next insert, even through bypass.
+  data.inserts.emplace_back(module_spec{module_kind::drive, 5});
+  const monitor output{4}, isolated{4, 1};
+  CHECK(play(0, true, output) == dry);
+  CHECK(play(100, true, output) == wet);
+  CHECK(play(0, true, isolated) == wet);
+  CHECK(play(100, true, isolated) == wet);
+  CHECK(play(100, false, output) == dry);
+  CHECK(play(0, false, isolated) == wet);
+
+  // joining a running tail at zero mix must reveal the original strike.
+  // allow two blocks for the monitor crossfade.
+  const auto late = play(0, true, isolated, 4);
+  CHECK(std::equal(wet.begin() + 6, wet.end(), late.begin() + 6));
+}
+
+void wet_release(module_kind kind) {
+  auto data = fixture::simple_patch();
+  auto& fx = data.inserts.emplace_back(module_spec{kind, 4}).module.base;
+  fx[param::time] = 6;
+  fx[param::mix] = 100;
+  fx[param::on] = 0;
+  // the second effect will expose any change to the bus during audition.
+  auto& delay = data.inserts.emplace_back(module_spec{module_kind::echo, 5}).module.base;
+  delay[param::time] = 28;
+  delay[param::mix] = 100;
+
+  instrument audition(48000), reference(48000);
+  for (auto* player : {&audition, &reference}) {
+    player->install(program::prepare(data));
+    player->note_on({11, 60, 100});
+  }
+  audition.listen(4, 1);
+  block a, b;
+  for (unsigned i = 0; i < 40; ++i) {
+    if (i == 8) {
+      audition.listen(0);
+    }
+    if (i == 12) {
+      // once released, a bypassed preview must leave no history behind.
+      for (auto* player : {&audition, &reference}) {
+        CHECK(player->set({4, fixture::parameter(kind, "on"), stroke::shared, 1}));
+      }
+    }
+    a.render(audition);
+    b.render(reference);
+    if (i >= 10) {
+      CHECK(a == b);
+    }
+  }
+}
+
 void moving_tail() {
   auto data = fixture::simple_patch();
   auto& answer = data.parts.emplace_back();
@@ -786,6 +878,10 @@ void check_instrument() {
   amp_position();
   amp_branches();
   amp_tap();
+  for (auto kind : {module_kind::echo, module_kind::chorus, module_kind::room}) {
+    wet_tap(kind);
+    wet_release(kind);
+  }
   moving_tail();
   ringing_decay(module_kind::body);
   ringing_decay(module_kind::string);
