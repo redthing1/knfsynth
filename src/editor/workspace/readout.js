@@ -1,3 +1,4 @@
+import { unwired } from '../../knf/patch/catalog.js'
 import { span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { choke } from '../model/choke.js'
@@ -60,7 +61,7 @@ function showParam(p) {
   const raw = title(s.p, m, p.key)
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
-  const desc = key === 'depth' && !target.to ? 'No target · ' + raw : raw
+  const desc = unwired(target, key) ? 'No target · ' + raw : raw
   const factor = scaledTime(s, m, p.key)
   const value =
     factor !== 1 && p.value

@@ -310,6 +310,17 @@ const defs = {
   lane: {
     on: toggle,
     level: range('Level', 100)
+  },
+  chorus: {
+    on: toggle,
+    type: choice('Voices', ['Single', 'Trio'], 1),
+    time: number('Delay', 9, 0.5, 20, 'ms', 20, { digits: 2, log: true }),
+    rate: number('Rate', 0.36, 0.02, 6, 'Hz', 6, { digits: 2, log: true }),
+    depth: number('Depth', 1.8, 0, 8, 'ms', 8, { digits: 2 }),
+    spread: range('Spread', 82),
+    feedback: number('Feedback', 0, -75, 75, '%', 100, { digits: 1 }),
+    cut: hz('Low cut', 135, 20, 2400),
+    mix: range('Mix', 32)
   }
 }
 const labels = {
@@ -324,6 +335,7 @@ const labels = {
   ladder: 'Ladder',
   body: 'Resonator',
   drive: 'Drive',
+  chorus: 'Chorus',
   parallel: 'Parallel',
   lane: 'Path',
   amp: 'Amplitude',
@@ -415,8 +427,11 @@ const shapes = {
   field: { key: 'points', name: 'Noise field' },
   body: { key: 'modes', name: 'Modes' }
 }
-const synths = [...oscillators, 'noise', 'field', 'take', 'bank'],
-  effects = [...filterEngines, 'body', 'drive']
+const synths = [...oscillators, 'noise', 'field', 'take', 'bank']
+const voiceEffects = [...filterEngines, 'body', 'drive']
+const stereoEffects = ['chorus']
+const effects = [...voiceEffects, ...stereoEffects]
+const effectsFor = (part) => (part ? voiceEffects : effects)
 // Reusing a definition object declares a common parameter. Identical
 // spellings alone (two unrelated "type" choices, for instance) don't.
 function carries(a, b, key) {
@@ -429,6 +444,7 @@ function carries(a, b, key) {
   return false
 }
 const canDrive = (m) => oscillators.includes(m?.kind)
+const unwired = (m, key) => key === 'depth' && canDrive(m) && !m.to
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
 const routeDepth = (t) =>
@@ -460,8 +476,11 @@ export {
   modulators,
   envelopes,
   effects,
+  effectsFor,
+  stereoEffects,
   filterEngines,
   carries,
   canDrive,
+  unwired,
   fixed
 }

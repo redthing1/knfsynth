@@ -28,6 +28,10 @@ int main() {
     }
   }
 
+  patch.inserts.back().children.front().children.emplace_back(
+      module_spec{module_kind::chorus, 300}
+  );
+
   auto& rule = patch.modulators.emplace_back(module_kind::repeat, 8);
   rule.drawing = make_drawing(repeat_grid{});
   rule.base[param::order] = 1;

@@ -2,7 +2,7 @@ import {
   labels,
   defs,
   synths,
-  effects,
+  effectsFor,
   colors,
   fixed,
   canDrive,
@@ -210,7 +210,7 @@ function replace(p, m, kind) {
   if (kind === m.kind) return
   const group = synths.includes(kind)
     ? b?.sources
-    : effects.includes(kind) && effects.includes(m.kind)
+    : effectsFor(b).includes(kind) && effectsFor(b).includes(m.kind)
       ? chainNodes(b?.fx || p.bus)
       : null
   if (!group?.includes(m)) throw Error('Cannot exchange these modules')

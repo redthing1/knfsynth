@@ -22,7 +22,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
       const auto kind = stage.module.kind();
       const bool parallel = kind == module_kind::parallel;
       const bool allowed = lanes ? kind == module_kind::lane : parallel || is_effect(kind);
-      if (count == limit || !allowed) {
+      if (count == limit || !allowed || (owner && stereo_only(kind))) {
         return false;
       }
       if ((parallel && stage.children.size() < 2) ||

@@ -1,4 +1,4 @@
-import { effects, labels, limits } from '../../knf/patch/catalog.js'
+import { effectsFor, labels, limits } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
@@ -46,6 +46,7 @@ function insertButton(owner, { compact = false, name } = {}) {
 
 function addFx(owner, parent, room) {
   const s = editor.session
+  const effects = effectsFor(parent)
   const models = room >= 3 ? [...effects, 'parallel'] : effects
   const options = models.map((kind) =>
     cmd(labels[kind], () =>
@@ -147,7 +148,7 @@ function insertActions(node) {
   }
 
   const output = !place.part && s.recentPart
-  if (freeSlots(output) >= chainNodes([node]).length) {
+  if ((!output || !chain.stereoOnly(node)) && freeSlots(output) >= chainNodes([node]).length) {
     const source = s.local && !output ? ' · ' + strokeLabel(s) : ''
     const label = output ? 'Move to ' + output.name : 'Move to shared output' + source
     list.push(cmd(label, () => moveInsert(node, output ? output.fx : s.p.bus)))
@@ -164,6 +165,7 @@ function insertDrop(node, target, pointer) {
   const p = s.p
   const source = part(node.id)
   const fits = (target, extra = 0) => {
+    if (target && !source && chain.stereoOnly(node)) return false
     const size = target === source ? 0 : chainNodes([node]).length
     return (!size && !extra) || freeSlots(target) >= size + extra
   }

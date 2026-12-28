@@ -5,6 +5,8 @@
 
 namespace knf::dsp {
 
+constexpr double minimum_rate = 8000;
+constexpr double maximum_rate = 384000;
 constexpr unsigned quantum = 64;
 using sample_block = std::array<float, quantum>;
 

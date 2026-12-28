@@ -7,26 +7,40 @@ namespace {
 
 void measure(meter_sink& sink, insert& node, unsigned channel, bool stereo) noexcept {
   const auto& spec = node.controls.spec();
-  if (spec.kind() == module_kind::lane) {
-    auto peaks = node.processor.take_return(channel);
-    if (stereo) {
-      const auto other = node.processor.take_return(channel + 1);
-      peaks.include(other.input, other.output);
-    }
-    if (peaks.input > 0) {
-      sink.levels(spec.id, peaks.input, peaks.output);
-    }
+  if (spec.kind() == module_kind::chorus) {
+    sink.cursor(spec.id, node.processor.chorus_phase(channel));
     return;
   }
-  if (spec.kind() != module_kind::ladder) {
+  const bool lane = spec.kind() == module_kind::lane;
+  if (!lane && spec.kind() != module_kind::ladder) {
     return;
   }
 
-  auto peak = node.processor.take_peak(channel);
-  if (stereo) {
-    peak = std::max(peak, node.processor.take_peak(channel + 1));
+  // drain both stereo histories. a solo switch should never bring back
+  // peaks collected while that mix was inaudible.
+  const unsigned start = stereo ? 0 : channel;
+  const unsigned end = stereo ? node.processor.size() : channel + 1;
+  dsp::return_peaks peaks;
+  double loss = 0;
+  for (unsigned i = start; i < end; ++i) {
+    const bool heard = !stereo || i / 2 == channel / 2;
+    if (lane) {
+      const auto side = node.processor.take_return(i);
+      if (heard) {
+        peaks.include(side.input, side.output);
+      }
+    } else {
+      const double peak = node.processor.take_peak(i);
+      if (heard) {
+        loss = std::max(loss, peak);
+      }
+    }
   }
-  sink.loss(spec.id, 10 * std::log10(1 + peak));
+  if (!lane) {
+    sink.loss(spec.id, 10 * std::log10(1 + loss));
+  } else if (peaks.input > 0) {
+    sink.levels(spec.id, peaks.input, peaks.output);
+  }
 }
 
 void report(meter_sink& sink, const target& control, const control_values& values) noexcept {
@@ -120,7 +134,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
     report_shared(loaded->echo);
     for (auto& effect : loaded->bus) {
       report_shared(effect.controls);
-      measure(sink, effect, 0, true);
+      measure(sink, effect, mix.listening().solo ? 2 : 0, true);
     }
 
     // the newest note can miss a key split or play only the repeated attack.

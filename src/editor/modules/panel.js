@@ -1,7 +1,8 @@
 import {
   shapes as patchShapes,
   synths,
-  effects,
+  effectsFor,
+  unwired,
   labels as patchLabels,
   filterEngines
 } from '../../knf/patch/catalog.js'
@@ -110,7 +111,8 @@ function drawingLink(n, m) {
 function cap(m, big) {
   const b = part(m.id),
     title = m.name
-  let type = synths.includes(m.kind) ? synths : effects.includes(m.kind) ? effects : null
+  const effects = effectsFor(b)
+  const type = synths.includes(m.kind) ? synths : effects.includes(m.kind) ? effects : null
   const options = () =>
     type.map((k) =>
       cmd(
@@ -168,7 +170,7 @@ function cap(m, big) {
   )
     n.append(choice(m, 'clock', { arrows: false }))
   if (m.kind === 'ladder') n.append(choice(m, 'poles', { arrows: false }))
-  if (['filter', 'body', 'drive'].includes(m.kind))
+  if (['filter', 'body', 'drive', 'chorus'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
   if (m.kind === 'parallel') n.append(addPathButton(m))
   n.append(tap(m))
@@ -268,6 +270,8 @@ function lines(m, big) {
       return filterControls(m, big)
     case 'amp':
       return big ? [pair(m, 'length', 'Hold'), envelope.duration(m), pair(m, 'curve', 'Bend')] : []
+    case 'chorus':
+      return [pair(m, 'time'), pair(m, 'cut'), pair(m, 'feedback', 'Regen')]
     case 'echo':
       return [pair(m, 'spread', 'Offset'), pair(m, 'level', 'Return')]
     default:
@@ -316,6 +320,8 @@ function dials(m, big) {
         : ['tune', 'decay', 'damp', 'mix']
     case 'drive':
       return ['drive', 'tone', 'trim', 'mix']
+    case 'chorus':
+      return ['rate', 'depth', 'spread', 'mix']
     case 'echo':
       return ['time', 'feedback', 'tone', 'width']
   }
@@ -347,7 +353,7 @@ function modulePanel(m, big = false) {
     dials(m, big).map((item) => {
       let [key, caption] = typeof item === 'string' ? [item] : item
       const dial = knob(m, key, caption)
-      if (key === 'depth' && !m.to) {
+      if (unwired(m, key)) {
         dial.classList.add('unwired')
         $('[data-control]', dial).title += ' · choose an oscillator to hear this input'
       }

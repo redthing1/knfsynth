@@ -1,6 +1,7 @@
 #pragma once
 
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -38,14 +39,28 @@ public:
   }
 
   void reset(unsigned index) noexcept {
-    std::visit([index](auto& items) { items[index] = {}; }, storage);
+    visit(index, [](auto& model) {
+      if constexpr (requires { model.reset(); }) {
+        model.reset();
+      } else {
+        model = {};
+      }
+    });
   }
 
-  void inherit(unsigned index, const channels& previous) noexcept {
+  void inherit(unsigned index, auto& previous) noexcept {
     std::visit(
         [&](auto& items) {
           using bank = std::remove_reference_t<decltype(items)>;
-          items[index] = std::get<bank>(previous.storage)[index];
+          auto& old = std::get<bank>(previous.storage)[index];
+          if constexpr (std::is_nothrow_copy_assignable_v<typename bank::value_type>) {
+            items[index] = old;
+          } else {
+            // the retiring graph takes back our empty delay line. neither
+            // buffer may be copied or released from the audio callback.
+            static_assert(std::is_nothrow_swappable_v<typename bank::value_type>);
+            std::swap(items[index], old);
+          }
         },
         storage
     );

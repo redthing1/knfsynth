@@ -91,6 +91,8 @@ void return_gain::combine(
 void effect_channels::prepare(module_kind kind, unsigned count) {
   if (is_filter(kind)) {
     engines.prepare<filter_channel>(count);
+  } else if (kind == module_kind::chorus) {
+    engines.prepare<chorus_channel>(count);
   } else if (kind == module_kind::body) {
     engines.prepare<resonator_state>(count);
   } else if (kind == module_kind::parallel || kind == module_kind::lane) {
@@ -126,6 +128,7 @@ void effect_channels::process(
           body.run(model, key, rate, audio);
         }
       },
+      [&](chorus_channel& chorus) { chorus.run(model.values, channel % 2 != 0, rate, audio); },
       [&](drive_state& shaper) {
         if (model.values.on()) {
           drive(shaper.low, model.values, rate, audio);
@@ -141,6 +144,10 @@ return_peaks effect_channels::take_return(unsigned channel) noexcept {
 
 double effect_channels::take_peak(unsigned channel) noexcept {
   return std::exchange(engines.get<filter_channel>(channel).current.peak, 0.);
+}
+
+double effect_channels::chorus_phase(unsigned channel) const noexcept {
+  return engines.get<chorus_channel>(channel).position();
 }
 
 double effect_channels::ringing_decay(unsigned channel) const noexcept {

@@ -19,6 +19,7 @@ import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './bank.js'
+import { chorus } from './chorus.js'
 import { envelope } from './envelope.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
@@ -324,6 +325,7 @@ function chart(m) {
     env: envelope.contour,
     lfo,
     map: mapping,
+    chorus,
     echo: delayPlot
   }[m.kind](m)
 }

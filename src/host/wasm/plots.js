@@ -69,6 +69,22 @@ export function plots(api) {
     return [values[at], values[at + 1]]
   }
 
+  function chorus(m, phase) {
+    set('chorus', m)
+    const at = api.chorus(phase) / 8
+    const taps = []
+    for (let i = 0; i < values[at]; ++i) {
+      const row = at + 2 + 4 * i
+      taps.push({
+        start: values[row],
+        end: values[row + 1],
+        left: values[row + 2],
+        right: values[row + 3]
+      })
+    }
+    return { limit: values[at + 1], taps }
+  }
+
   function echo(m) {
     set('echo', m)
     const at = api.echo() / 8
@@ -93,6 +109,7 @@ export function plots(api) {
     levels,
     transfer,
     echo,
+    chorus,
     spectrum,
     hz: api.hz,
     db: api.gain,

@@ -5,7 +5,53 @@
 using namespace knf;
 using namespace knf::dsp;
 
+namespace {
+void check_chorus() {
+  auto m = defaults(module_kind::chorus);
+  m[param::mix] = 100;
+  m[param::depth] = 0;
+  m[param::time] = 5;
+  m[param::type] = 0;
+  constexpr double rate = 48000;
+  constexpr auto lag = 240u;
+  chorus_channel voice;
+  std::array<float, 1024> impulse{};
+  impulse[0] = 1;
+  voice.run(m, false, rate, impulse);
+  for (unsigned i = 0; i < lag; ++i) {
+    CHECK(impulse[i] == 0);
+  }
+  CHECK(impulse[lag] > .98f);
+
+  voice.reset();
+  impulse.fill(0);
+  voice.run(m, false, rate, impulse);
+  CHECK(std::ranges::all_of(impulse, [](auto x) { return x == 0; }));
+
+  // exercise both ring boundaries, sign changes in the feedback loop and
+  // the full range of the moving interpolator at extreme device rates.
+  for (double sr : {8000., 44100., 96000., 384000.}) {
+    voice.reset();
+    for (unsigned n = 0; n < 90; n++) {
+      m[param::time] = n % 3 ? 20 : .5;
+      m[param::depth] = n % 3 ? 8 : 0;
+      m[param::type] = n % 4 ? 1 : 0;
+      m[param::rate] = 6;
+      m[param::feedback] = n % 2 ? 75 : -75;
+      for (unsigned i = 0; i < impulse.size(); ++i) {
+        impulse[i] = float(signal::sine(i * .083));
+      }
+      voice.run(m, true, sr, impulse);
+      CHECK(std::ranges::all_of(impulse, [](auto x) {
+        return std::isfinite(x) && std::abs(x) < 8;
+      }));
+    }
+  }
+}
+} // namespace
+
 void check_effects() {
+  check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;
     CHECK(std::abs(signal::saturation(value) - std::tanh(value)) < 2e-12);

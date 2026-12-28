@@ -78,8 +78,8 @@ class instrument {
   void transfer(program& next, std::span<const phase_copy>) noexcept;
 
 public:
-  static constexpr double minimum_rate = 8000;
-  static constexpr double maximum_rate = 384000;
+  static constexpr double minimum_rate = dsp::minimum_rate;
+  static constexpr double maximum_rate = dsp::maximum_rate;
 
   explicit instrument(double sample_rate, note_listener* listener = nullptr);
 

@@ -1,4 +1,4 @@
-import { effects, labels } from '../../knf/patch/catalog.js'
+import { effects, labels, stereoEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { chainNodes, flattenStroke, partOf, uid, unique } from './patch.js'
 
@@ -35,6 +35,8 @@ function addPath(p, stage, name = '', level = 0) {
 function insert(p, owner, kind, options = {}, at) {
   const fx = owner?.fx || p.bus
   const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
+  if (root !== p.bus && stereoEffects.includes(kind))
+    throw Error(labels[kind] + ' needs the shared stereo output')
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
   fx.splice(at ?? fx.length, 0, node)
   if (kind === 'parallel') {
@@ -51,12 +53,19 @@ function split(p, node) {
   return stage
 }
 
+function stereoOnly(node) {
+  return chainNodes([node]).some((m) => stereoEffects.includes(m.kind))
+}
+
 // 'at' addresses a gap in the original list. moving a whole split carries
 // the identities, processors, parked models and assignments of its paths.
 function move(p, node, target, at = target.length, scope = '') {
   const { fx, index, part } = locate(p, node)
   if (node.kind === 'lane' || contains(node, target)) throw Error('Cannot move a path into itself')
-  if (part?.pad && (target === p.bus || p.bus.some((m) => contains(m, target)))) {
+  const shared = target === p.bus || p.bus.some((m) => contains(m, target))
+  if (!shared && !part && stereoOnly(node))
+    throw Error(node.name + ' needs the shared stereo output')
+  if (part?.pad && shared) {
     const nodes = chainNodes([node])
     const owned = new Set(nodes.map((m) => m.id))
     const links = p.links.filter((m) => owned.has(m.to))
@@ -86,5 +95,5 @@ function flatten(p, stage, keep = stage.lanes) {
 
 const isInsert = (node) => node.kind === 'parallel' || effects.includes(node.kind)
 
-export const chain = { locate, addPath, split, move, contains, flatten, isInsert }
+export const chain = { locate, addPath, split, move, contains, flatten, isInsert, stereoOnly }
 export { insert }

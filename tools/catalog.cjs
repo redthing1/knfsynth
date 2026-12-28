@@ -16,6 +16,7 @@ const {
   modulators,
   envelopes,
   effects,
+  stereoEffects,
   limits,
   nodeIds,
   fixed,
@@ -181,6 +182,7 @@ constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulato
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }
 constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngines)}; }
+constexpr bool stereo_only(module_kind k) noexcept { return ${kindTest(stereoEffects)}; }
 constexpr bool is_effect(module_kind k) noexcept { return ${kindTest(effects)}; }
 } // namespace knf
 `

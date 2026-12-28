@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/channels.hpp"
+#include "knf/dsp/effects/chorus.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -80,7 +81,7 @@ class effect_channels {
     double low{};
   };
 
-  channels<drive_state, filter_channel, resonator_state, return_gain> engines;
+  channels<drive_state, filter_channel, resonator_state, return_gain, chorus_channel> engines;
 
 public:
   void prepare(module_kind, unsigned count);
@@ -93,7 +94,7 @@ public:
     engines.reset(channel);
   }
 
-  void inherit(unsigned channel, const effect_channels& prior) noexcept {
+  void inherit(unsigned channel, effect_channels& prior) noexcept {
     engines.inherit(channel, prior.engines);
   }
 
@@ -112,6 +113,7 @@ public:
   return_peaks take_return(unsigned channel) noexcept;
   double take_peak(unsigned channel) noexcept;
   double ringing_decay(unsigned channel) const noexcept;
+  double chorus_phase(unsigned channel) const noexcept;
 };
 
 } // namespace knf::dsp

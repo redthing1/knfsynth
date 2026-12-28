@@ -170,6 +170,23 @@ const double* transfer(unsigned kind, double freq, double key, double rate) KNF_
   return result.data();
 }
 
+const double* chorus(double phase) KNF_EXPORT(chorus) {
+  const auto values = read(module_kind::chorus);
+  const dsp::chorus_sweep sweep(values);
+  static std::array<double, 2 + 4 * dsp::chorus_sweep::voices> view;
+  const unsigned count = values.type() ? dsp::chorus_sweep::voices : 1;
+  view[0] = count;
+  view[1] = dsp::chorus_sweep::longest;
+  for (unsigned i = 0; i < count; ++i) {
+    const double start = sweep.start(i);
+    view[2 + i * 4] = start;
+    view[3 + i * 4] = start + 2 * sweep.depth;
+    view[4 + i * 4] = sweep.delay(i, phase, false);
+    view[5 + i * 4] = sweep.delay(i, phase, true);
+  }
+  return view.data();
+}
+
 const double* echo() KNF_EXPORT(echo) {
   const dsp::delay_taps taps(read(module_kind::echo), 1.);
   result = {taps.left, taps.right, taps.feedback};

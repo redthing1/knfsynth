@@ -200,3 +200,24 @@ test('the ruler, the envelope head and the spectrum use one part clock', () => {
   const mod = create('env', 'n11')
   assert.equal(envelopeTimes(mod, (k) => mod[k], 180).d, mod.d)
 })
+
+test('chorus shows the actual sweeps on a fixed ruler across modes', () => {
+  const m = create('chorus', 'n7', 'Swirl', { type: 0, time: 9, depth: 2, spread: 100 })
+  const single = math.chorus(m, 0)
+  assert.equal(single.taps.length, 1)
+  assert.deepEqual(single.taps[0], { start: 9, end: 13, left: 9, right: 13 })
+  m.type = 1
+  m.spread = 0
+  m.time = defs.chorus.time.max
+  m.depth = defs.chorus.depth.max
+  for (const phase of [0, 0.19, 0.42, 0.67, 0.96]) {
+    const { limit, taps } = math.chorus(m, phase)
+    assert.equal(taps.length, 3)
+    assert.equal(limit, single.limit)
+    assert.equal(taps.at(-1).end, limit)
+    for (const { start, end, left, right } of taps) {
+      assert.equal(left, right)
+      assert.ok(left >= start && left <= end)
+    }
+  }
+})
