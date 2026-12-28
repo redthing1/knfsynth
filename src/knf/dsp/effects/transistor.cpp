@@ -48,7 +48,7 @@ template <typename Value> using capacitors = std::array<Value, 6>;
 struct ladder {
   transistor_return path;
   double drive, g, slope_scale, cells;
-  double scale, first, second;
+  double scale, first, second, knee;
   double amount{}, weight{}, correction{}, pull{};
   double coupling{}, headroom{}, slope_gain{};
   unsigned tap;
@@ -56,6 +56,7 @@ struct ladder {
 
   ladder(const control_values& m, double start) noexcept : path(m) {
     drive = ladder_drive(m);
+    knee = 4 / (drive * drive);
     cells = .2 + .01 * m.cells();
     scale = drive * drive * cells * cells / 15;
     tap = ladder_tap(m);
@@ -96,7 +97,14 @@ struct ladder {
   }
 
   template <bool coupled, typename Value>
-  Value step(capacitors<Value>& state, Value input, Value slope) noexcept {
+  Value step(capacitors<Value>& state, Value input, Value slope, Value curvature) noexcept {
+    // central differences underestimate the rate at a steep crossing.
+    // fit the local bend against the first alias band. the correction
+    // fades at low levels and cannot reverse the slope.
+    const Value power =
+        knee + input * input + .15625 * slope * slope + .5 * curvature * curvature;
+    slope *= 1 + .625 * input * curvature / power;
+
     // estimate the return energy at the predicted fourth-cell voltage.
     // the limiter can run in parallel with the four cell tangents.
     Value send{};
@@ -171,8 +179,8 @@ std::array<double, n> solve(
 ) noexcept {
   std::array<double, n> out;
   for (unsigned ch = 0; ch < n; ++ch) {
-    const auto [x, slope] = input[ch];
-    out[ch] = filter.step<coupled>(sides[ch].circuit.state, x, slope);
+    const auto [x, slope, curvature] = input[ch];
+    out[ch] = filter.step<coupled>(sides[ch].circuit.state, x, slope, curvature);
   }
   return out;
 }
@@ -194,7 +202,8 @@ std::array<double, 2> solve(
 
   const pair_value x{input[0].value, input[1].value};
   const pair_value slope{input[0].slope, input[1].slope};
-  const auto y = filter.step<coupled>(state, x, slope);
+  const pair_value curvature{input[0].curvature, input[1].curvature};
+  const auto y = filter.step<coupled>(state, x, slope, curvature);
   for (unsigned i = 0; i < count; ++i) {
     left[i] = state[i][0];
     right[i] = state[i][1];

@@ -14,6 +14,15 @@ inline constexpr double pi = std::numbers::pi;
 inline constexpr double tau = 2 * pi;
 inline constexpr double reference_rate = 48000.;
 
+// the two neighbours are value - curvature ± slope, one step either side.
+struct sample_curve {
+  double value, slope, curvature;
+
+  static sample_curve through(double left, double centre, double right) noexcept {
+    return {centre, .5 * (right - left), centre - .5 * (right + left)};
+  }
+};
+
 inline double unit(double x) noexcept {
   return std::clamp(x, 0., 1.);
 }

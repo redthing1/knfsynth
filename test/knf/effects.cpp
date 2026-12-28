@@ -105,8 +105,8 @@ void check_sweep() {
 
 void check_folded_energy(control_values m, double frequency = 10541) {
   constexpr double rate = 48000;
-  // only the fundamental fits at this frequency. bound the folded
-  // harmonics relative to its level even under maximum input drive.
+  // the third harmonic and above lie outside the audible band. bound
+  // their folded energy relative to the fundamental at maximum drive.
   m[param::cut] = 16500;
   m[param::push] = 36;
   m[param::q] = 73;
@@ -127,6 +127,36 @@ void check_folded_energy(control_values m, double frequency = 10541) {
   CHECK(power > 1 && residual < 1e-4 * power);
 }
 
+void check_clipped_fm(control_values m) {
+  // the 14th sideband hits the fourth image when the driver pushes
+  // beyond cutoff's upper stop. its fold at bin 361 lands near 8.5 kHz.
+  constexpr unsigned n = 2048;
+  constexpr unsigned carrier = 173, driver = 547;
+  constexpr unsigned alias = 4 * n - (carrier + 14 * driver);
+  m[param::cut] = 9000;
+  m[param::push] = 22;
+  m[param::q] = 60;
+  m[param::fm] = 36;
+
+  std::array<float, 2 * n> audio, modulation;
+  for (unsigned i = 0; i < audio.size(); ++i) {
+    const double phase = signal::tau * i / n;
+    audio[i] = float(.47 * std::sin(carrier * phase));
+    modulation[i] = float(std::sin(driver * phase));
+  }
+
+  filter_state filter;
+  filter.run(m, 60, 48000, {audio}, true, modulation);
+  double energy = 0;
+  std::complex<double> folded{};
+  for (unsigned i = 0; i < n; ++i) {
+    const double x = audio[n + i];
+    energy += x * x;
+    folded += x * std::polar(1., signal::tau * alias * i / n);
+  }
+  CHECK(energy > 1 && 2 * std::norm(folded) < 1e-6 * n * energy);
+}
+
 void check_transistor() {
   auto m = defaults(module_kind::transistor);
   m[param::cut] = 2200;
@@ -139,6 +169,9 @@ void check_transistor() {
   check_filter_ringing(m);
 
   check_folded_energy(m);
+  check_folded_energy(m, 8001);
+  check_folded_energy(m, 17339);
+  check_clipped_fm(m);
 }
 
 void check_return() {
@@ -225,6 +258,7 @@ void check_edge() {
     check_folded_energy(hard);
     // a third harmonic just past nyquist falls in the halfband transition.
     check_folded_energy(hard, 8001);
+    check_clipped_fm(hard);
 
     // a high sustained note should still be in tune at three samples per cycle.
     auto upper = m;

@@ -41,9 +41,9 @@ void edge_state::controls::approach(const controls& target, double amount) noexc
   smooth(clip, target.clip, amount);
 }
 
-double edge_state::channel::step(sampler::point input, double g, double& peak) noexcept {
+double edge_state::channel::step(const sampler::point& input, double g, double& peak) noexcept {
   auto& [first, second] = circuit.state;
-  const auto [x, slope] = input;
+  const auto x = input.value;
   const auto [centre, k, drive, high, clip] = current;
 
   const double h = g / (1 + g);
@@ -62,7 +62,7 @@ double edge_state::channel::step(sampler::point input, double g, double& peak) n
   // predict the return at the resonant pitch only to estimate slew.
   // include the local ramp in the diode drive to round fast crossings.
   const double predicted = phase * previous - older;
-  const double prior = second + high * (x - .5 * slope);
+  const double prior = second + high * (x - .5 * input.slope);
   const double speed = width * (open + loop * predicted - prior);
 
   // solve for the limited return at the instantaneous loop gain.
@@ -129,7 +129,7 @@ void edge_state::run(
       return out;
     };
 
-    auto result = oversample(*this, input, pitch, step);
+    const auto result = oversample(*this, input, pitch, step);
     for (unsigned ch = 0; ch < n; ++ch) {
       auto& side = sides[ch];
       // the output tap divides the same voltage drop between what is
@@ -137,7 +137,6 @@ void edge_state::run(
       const double remaining = 1 + (1 - side.current.clip) * peak[ch];
       const double heard = (1 + peak[ch]) / remaining;
       peaks.include({heard * heard - 1, side.current.feedback ? remaining * remaining - 1 : 0});
-      result[ch] = side.output.process(result[ch]);
     }
     return result;
   };
@@ -158,8 +157,7 @@ std::complex<double> edge_response(
     const auto numerator = m.type() ? complex{-s * s, s} : complex{1., 0};
     return numerator / complex{1 - s * s, loss * s};
   };
-  return signal::gain(m.trim()) * nyquist_guard::response(frequency) *
-         oversampler_4x::response(frequency, stage);
+  return signal::gain(m.trim()) * oversampler_4x::response(frequency, stage);
 }
 
 } // namespace knf::dsp

@@ -158,7 +158,7 @@ std::array<double, n> oversample(
 
   const bool moving = pitch.connected();
   const auto movement =
-      moving ? filter.modulator.up(pitch.next()) : std::array<double, factor>{};
+      moving ? filter.modulator.up(pitch.next()) : std::array<point, factor>{};
 
   std::array<std::array<double, factor>, n> wet;
   for (unsigned phase = 0; phase < factor; ++phase) {

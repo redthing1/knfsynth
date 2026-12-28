@@ -4,7 +4,6 @@
 
 #include <array>
 #include <complex>
-#include <utility>
 
 namespace knf::dsp {
 
@@ -101,97 +100,6 @@ public:
   }
 };
 
-// centre the input difference on the sample entering a nonlinear stage.
-// account for that same delay when plotting a wet/dry mix.
-class oversampler_4x {
-public:
-  static constexpr unsigned factor = 4;
-
-private:
-  // minimise the half-sample phase error up to .456 and .24 of each input rate.
-  static constexpr std::array outer_taps{
-      .0647659185227983,
-      .2297913258793681,
-      .4332904913203809,
-      .6256371881087516,
-      .7886337275313802,
-      .9301085739792700
-  };
-  static constexpr std::array inner_taps{.1349477896431418, .5796901410893522};
-
-  struct stages {
-    halfband_leg<outer_taps> outer;
-    halfband_leg<inner_taps> inner;
-
-    std::array<double, factor> up(double x) noexcept {
-      const auto [a, b] = outer.up(x);
-      const auto [u, v] = inner.up(a);
-      const auto [w, z] = inner.up(b);
-      return {u, v, w, z};
-    }
-
-    void clear_tiny_values() noexcept {
-      outer.clear_tiny_values();
-      inner.clear_tiny_values();
-    }
-  };
-
-  stages input, output;
-  double prior{}, centre{};
-
-public:
-  // the audio path centres its slope on a sample one substep behind.
-  class side_input {
-    stages input;
-    double centre{};
-
-  public:
-    std::array<double, factor> up(double x) noexcept {
-      const auto [u, v, w, next] = input.up(x);
-      return {std::exchange(centre, next), u, v, w};
-    }
-
-    void clear_tiny_values() noexcept {
-      input.clear_tiny_values();
-      clear_tiny(centre);
-    }
-  };
-
-  struct point {
-    double value, slope;
-  };
-
-  std::array<point, factor> up(double x) noexcept {
-    const auto values = input.up(x);
-    std::array<point, factor> result;
-    for (unsigned i = 0; i < values.size(); ++i) {
-      result[i] = {centre, .5 * (values[i] - prior)};
-      prior = centre;
-      centre = values[i];
-    }
-    return result;
-  }
-
-  double down(const std::array<double, factor>& y) noexcept {
-    const double a = output.inner.down(y[0], y[1]);
-    const double b = output.inner.down(y[2], y[3]);
-    return output.outer.down(a, b);
-  }
-
-  static std::complex<double> response(double frequency, auto&& run) noexcept {
-    const auto core = [&](double f) { return std::polar(1., -signal::tau * f) * run(f); };
-    const auto middle = [&](double f) { return halfband_response(inner_taps, f, core); };
-    return halfband_response(outer_taps, frequency, middle);
-  }
-
-  void clear_tiny_values() noexcept {
-    input.clear_tiny_values();
-    output.clear_tiny_values();
-    clear_tiny(prior);
-    clear_tiny(centre);
-  }
-};
-
 // a harmonic just above nyquist can still fold through the halfband
 // transition. this elliptic low-pass covers that final sliver, with
 // .04 dB ripple to .452 of the host rate and 56 dB stop-band rejection.
@@ -240,6 +148,99 @@ public:
     for (double& x : state) {
       clear_tiny(x);
     }
+  }
+};
+
+// centre the input difference on the sample entering a nonlinear stage.
+// account for that same delay when plotting a wet/dry mix.
+class oversampler_4x {
+public:
+  static constexpr unsigned factor = 4;
+
+private:
+  // minimise the half-sample phase error up to .456 and .24 of each input rate.
+  static constexpr std::array outer_taps{
+      .0647659185227983,
+      .2297913258793681,
+      .4332904913203809,
+      .6256371881087516,
+      .7886337275313802,
+      .9301085739792700
+  };
+  static constexpr std::array inner_taps{.1349477896431418, .5796901410893522};
+
+  struct stages {
+    halfband_leg<outer_taps> outer;
+    halfband_leg<inner_taps> inner;
+
+    std::array<double, factor> up(double x) noexcept {
+      const auto [a, b] = outer.up(x);
+      const auto [u, v] = inner.up(a);
+      const auto [w, z] = inner.up(b);
+      return {u, v, w, z};
+    }
+
+    void clear_tiny_values() noexcept {
+      outer.clear_tiny_values();
+      inner.clear_tiny_values();
+    }
+  };
+
+public:
+  using point = signal::sample_curve;
+
+  // the centre sample is one substep behind. interpolate audio and
+  // cutoff on the same clock, including the neighbouring differences.
+  class side_input {
+    stages input;
+    double prior{}, centre{};
+
+  public:
+    std::array<point, factor> up(double x) noexcept {
+      const auto values = input.up(x);
+      std::array<point, factor> result;
+      for (unsigned i = 0; i < values.size(); ++i) {
+        result[i] = point::through(prior, centre, values[i]);
+        prior = centre;
+        centre = values[i];
+      }
+      return result;
+    }
+
+    void clear_tiny_values() noexcept {
+      input.clear_tiny_values();
+      clear_tiny(prior);
+      clear_tiny(centre);
+    }
+  };
+
+private:
+  side_input input;
+  stages output;
+  nyquist_guard guard;
+
+public:
+  std::array<point, factor> up(double x) noexcept {
+    return input.up(x);
+  }
+
+  double down(const std::array<double, factor>& y) noexcept {
+    const double a = output.inner.down(y[0], y[1]);
+    const double b = output.inner.down(y[2], y[3]);
+    return guard.process(output.outer.down(a, b));
+  }
+
+  static std::complex<double> response(double frequency, auto&& run) noexcept {
+    const auto core = [&](double f) { return std::polar(1., -signal::tau * f) * run(f); };
+    const auto middle = [&](double f) { return halfband_response(inner_taps, f, core); };
+    return nyquist_guard::response(frequency) *
+           halfband_response(outer_taps, frequency, middle);
+  }
+
+  void clear_tiny_values() noexcept {
+    input.clear_tiny_values();
+    output.clear_tiny_values();
+    guard.clear_tiny_values();
   }
 };
 

@@ -16,15 +16,13 @@ struct edge_state {
   struct channel {
     controls current;
     sampler oversample;
-    nyquist_guard output;
     resonant_filter<2> circuit;
     double previous{}, older{};
 
-    double step(sampler::point, double g, double& peak) noexcept;
+    double step(const sampler::point&, double g, double& peak) noexcept;
 
     void clear_tiny_values() noexcept {
       oversample.clear_tiny_values();
-      output.clear_tiny_values();
       clear_tiny(previous);
       clear_tiny(older);
     }
