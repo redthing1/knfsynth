@@ -6,7 +6,7 @@
   padding-inline: 6px;
 }
 .knf .harmonic-editor {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   padding: 6px 10px;
@@ -110,9 +110,20 @@
     min-height: 40px;
   }
 }
+.cycle-work.spectral {
+  flex: 1 0 auto;
+}
+@container editors (width <= 640px) {
+  .spectral .cycle-edit {
+    flex-basis: auto;
+    min-height: min-content;
+  }
+  .cycle-work.spectral {
+    grid-template-rows: 29px minmax(min-content, 1fr) 74px;
+  }
+}
 @container editors (width <= 640px) and (width > 331px) and (height < 320px) {
   .knf .spectral {
-    grid-template-rows: 29px minmax(122px, 1fr) 74px;
     grid-template-columns: minmax(212px, 1fr) minmax(111px, 24%);
   }
   .knf .spectral .cycle-result .set-target span,
@@ -120,8 +131,42 @@
     display: none;
   }
 }
-@container cycle (max-width:350px) {
+
+.knf .harmonic-output {
+  flex: none;
+  gap: 5px;
+  padding-top: 6px;
+  font-size: var(--knf-compact);
+}
+.knf .harmonic-output .group-range,
+.knf .table-link .table-group-link {
+  flex: none;
+  color: var(--knf-gold);
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 4px;
+}
+.knf .harmonic-output .group-empty {
+  color: var(--knf-muted);
+}
+.harmonic-map rect.group-range {
+  fill: var(--knf-gold);
+  fill-opacity: 0.22;
+  stroke: var(--knf-gold);
+  stroke-width: 0.8;
+}
+.knf .harmonic-strip .bar-tick.assigned {
+  box-shadow: inset 0 -2px var(--knf-gold);
+}
+.knf .table-link:has(.table-group-link) {
+  gap: 4px;
+}
+@container cycle (width < 414px) {
   .knf .harmonic-tools {
     flex-wrap: wrap;
+    gap: 3px;
+  }
+  .knf .harmonic-output {
+    gap: 2px;
   }
 }

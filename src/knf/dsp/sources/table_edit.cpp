@@ -46,6 +46,21 @@ void source_voices::table_edit::replace(
 
 namespace {
 
+void crossfade(
+    source_output& out, const source_output& from, unsigned i, double amount, bool group
+) noexcept {
+  out.audio[i] += amount * (from.audio[i] - out.audio[i]);
+  if (out.stereo) {
+    out.side[i] += amount * (from.side[i] - out.side[i]);
+  }
+  if (group) {
+    out.detail[i] += amount * (from.detail[i] - out.detail[i]);
+    if (out.stereo) {
+      out.detail_side[i] += amount * (from.detail_side[i] - out.detail_side[i]);
+    }
+  }
+}
+
 void render_table(
     oscillator_bank& bank,
     module_view model,
@@ -54,10 +69,11 @@ void render_table(
     const drawing_data& older,
     double& amount,
     source_output& out,
+    bool group = false,
     double travel = 0
 ) noexcept {
   if (!amount) {
-    bank.render(model, nullptr, time, input, out, travel);
+    bank.render(model, nullptr, time, input, out, travel, group);
     return;
   }
 
@@ -66,15 +82,12 @@ void render_table(
   auto prior = bank;
   const module_view before{model.values, older};
   source_output previous;
-  prior.render(before, nullptr, time, input, previous, travel);
-  bank.render(model, nullptr, time, input, out, travel);
+  prior.render(before, nullptr, time, input, previous, travel, group);
+  bank.render(model, nullptr, time, input, out, travel, group);
 
   const double step = 1 / (.002 * time.rate);
   for (unsigned i = 0; i < time.frames && amount > 0; ++i) {
-    out.audio[i] += amount * (previous.audio[i] - out.audio[i]);
-    if (out.stereo) {
-      out.side[i] += amount * (previous.side[i] - out.side[i]);
-    }
+    crossfade(out, previous, i, amount, group);
     amount = std::max(0., amount - step);
   }
 }
@@ -87,10 +100,11 @@ void render_path(
     const drawing_data& older,
     double& amount,
     source_output& out,
-    table_step step
+    table_step step,
+    bool group
 ) noexcept {
   if (!step.home.start && !step.home.step) {
-    render_table(bank, model, time, input, older, amount, out, step.travel);
+    render_table(bank, model, time, input, older, amount, out, group, step.travel);
     return;
   }
 
@@ -100,16 +114,13 @@ void render_path(
   home.seek({});
   auto head_amount = amount;
   source_output head;
-  render_table(home, model, time, input, older, head_amount, head);
-  render_table(bank, model, time, input, older, amount, out, step.travel);
+  render_table(home, model, time, input, older, head_amount, head, group);
+  render_table(bank, model, time, input, older, amount, out, group, step.travel);
 
   for (unsigned i = 0; i < time.frames; ++i) {
     const double mix = signal::unit(step.home(i));
     const double weight = signal::smoothstep(mix);
-    out.audio[i] += weight * (head.audio[i] - out.audio[i]);
-    if (out.stereo) {
-      out.side[i] += weight * (head.side[i] - out.side[i]);
-    }
+    crossfade(out, head, i, weight, group);
   }
   if (step.closing) {
     bank = home;
@@ -121,6 +132,7 @@ void source_voices::table_edit::render(
     unsigned slot,
     stroke scope,
     unsigned outlet,
+    bool split,
     oscillator_bank& bank,
     module_view model,
     const render_slice& time,
@@ -130,7 +142,8 @@ void source_voices::table_edit::render(
   auto& note = notes[slot];
   note.playing = scope;
   const auto& older = history[unsigned(note.previous)];
-  if (outlet) {
+  const bool group = split || out.monitor_detail;
+  if (out.monitor_preview) {
     // listen from the live phase and stereo layout. only the copy ignores
     // position modulation. switching frames glides over one control interval.
     note.isolated =
@@ -153,9 +166,9 @@ void source_voices::table_edit::render(
       render_table(locked, {controls, drawing}, time, input, older, fade, detail);
     }
     note.preview = locked.position();
-    std::copy_n(detail.audio.begin(), time.frames, out.detail.begin());
+    std::copy_n(detail.audio.begin(), time.frames, out.preview.begin());
     if (detail.stereo) {
-      std::copy_n(detail.side.begin(), time.frames, out.detail_side.begin());
+      std::copy_n(detail.side.begin(), time.frames, out.preview_side.begin());
     }
   } else {
     note.preview = {};
@@ -163,7 +176,7 @@ void source_voices::table_edit::render(
   }
   if (model.values.clock() == 3) {
     note.path = {};
-    render_table(bank, model, time, input, older, note.amount, out);
+    render_table(bank, model, time, input, older, note.amount, out, group);
     return;
   }
 
@@ -173,9 +186,9 @@ void source_voices::table_edit::render(
     auto m = model.values;
     std::swap(m[param::seek], m[param::end]);
     std::swap(m[param::row], m[param::end_row]);
-    render_path(bank, {m, model.drawing}, time, input, older, note.amount, out, step);
+    render_path(bank, {m, model.drawing}, time, input, older, note.amount, out, step, group);
   } else {
-    render_path(bank, model, time, input, older, note.amount, out, step);
+    render_path(bank, model, time, input, older, note.amount, out, step, group);
   }
 }
 

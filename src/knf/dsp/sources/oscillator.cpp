@@ -189,6 +189,23 @@ void oscillator_state::render(
   if (kind == module_kind::table) {
     table_scan scan(model, slice, spread ? side_rate : step, shift, position, warp);
     position.pass.hz = float(step * slice.rate);
+    if (shift.group && !clock_only) {
+      const auto group = scan.group();
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        const auto sample = tick(i);
+        const auto point = scan.at(i);
+        auto [all, selected] = scan.split(sample.main, point, group);
+        if (spread > 0) {
+          const auto [right, detail] = scan.split(fraction(sample.side), point, group);
+          all += spread * .5 * (right - all);
+          selected += spread * .5 * (detail - selected);
+        }
+        out.audio[i] = float(all * sample.ring);
+        out.detail[i] = float(selected * sample.ring);
+      }
+      return;
+    }
+
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
       if (!clock_only) {

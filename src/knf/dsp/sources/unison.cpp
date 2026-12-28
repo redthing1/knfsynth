@@ -131,7 +131,8 @@ void oscillator_bank::render(
     const render_slice& slice,
     const source_input* input,
     source_output& out,
-    double travel
+    double travel,
+    bool group
 ) noexcept {
   const auto& m = model.values;
   auto& centre = members.front();
@@ -150,7 +151,7 @@ void oscillator_bank::render(
     active = 1;
     resumed = 0;
     centre.level = 1;
-    centre.oscillator.render(model, wave, base, input, out, {.travel = travel});
+    centre.oscillator.render(model, wave, base, input, out, {.travel = travel, .group = group});
     out.stereo = false;
     return;
   }
@@ -177,12 +178,15 @@ void oscillator_bank::render(
     centre.level = anchor;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;
-  centre.oscillator.render(model, wave, base, input, out, {.travel = travel}, clock_only);
+  const bool detail_output = wave || group;
+  centre.oscillator.render(
+      model, wave, base, input, out, {.travel = travel, .group = group}, clock_only
+  );
   sum audio, detail, difference, detail_difference;
   if (!clock_only) {
     const auto level = slice.ramp_to(centre.level, anchor);
     audio.add(out.audio, slice.frames, level);
-    if (wave) {
+    if (detail_output) {
       detail.add(out.detail, slice.frames, level);
     }
   }
@@ -201,10 +205,12 @@ void oscillator_bank::render(
     const auto phase = slice.ramp_to(member.offset, weight ? pos.phase : member.offset);
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
-    member.oscillator.render(model, wave, shifted, input, voice, {phase, pos.lane, travel});
+    member.oscillator.render(
+        model, wave, shifted, input, voice, {phase, pos.lane, travel, group}
+    );
 
     audio.add(voice.audio, slice.frames, mid);
-    if (wave) {
+    if (detail_output) {
       detail.add(voice.detail, slice.frames, mid);
     }
     if (!side.start && !side.step) {
@@ -212,18 +218,18 @@ void oscillator_bank::render(
     }
     out.stereo = true;
     difference.add(voice.audio, slice.frames, side);
-    if (wave) {
+    if (detail_output) {
       detail_difference.add(voice.detail, slice.frames, side);
     }
   }
 
   audio.finish(out.audio, slice.frames);
-  if (wave) {
+  if (detail_output) {
     detail.finish(out.detail, slice.frames);
   }
   if (out.stereo) {
     difference.finish(out.side, slice.frames);
-    if (wave) {
+    if (detail_output) {
       detail_difference.finish(out.detail_side, slice.frames);
     }
   }

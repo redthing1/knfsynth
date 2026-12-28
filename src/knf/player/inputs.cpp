@@ -68,7 +68,13 @@ bool renderer::generate(
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
     const auto outlet = tapped ? listen.outlet : 0;
     const auto* input = node.receives ? &links[i] : nullptr;
-    node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet);
+    const auto& main = node.output;
+    const auto& band = node.band;
+    const bool move_main = !inputs.empty() && main.moving(note.start, now, slice.rate);
+    const bool move_band =
+        !inputs.empty() && node.can_split && band.moving(note.start, now, slice.rate);
+    const bool split = node.can_split && (main.target != band.target || move_main || move_band);
+    node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet, split);
     if (buffer.stereo && !audio.stereo) {
       audio.right.duplicate(audio.left, slice.frames, capture);
       for (auto& lane : inputs) {
@@ -81,13 +87,6 @@ bool renderer::generate(
     if (inputs.empty()) {
       node.voices.mix(note.slot, model, slice, buffer, to);
     } else {
-      const auto& main = node.output;
-      const auto& band = node.band;
-      const bool move_main = main.moving(note.start, now, slice.rate);
-      const bool move_band = node.can_split && band.moving(note.start, now, slice.rate);
-      const bool split =
-          node.can_split && (main.target != band.target || move_main || move_band);
-
       // a note can have started between two routing edits. only the
       // outlets that have actually moved since its attack need a fade.
       dsp::stereo rest, selected;

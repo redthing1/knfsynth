@@ -24,6 +24,7 @@ import { activePlot, live } from '../../workspace/live.js'
 import { into } from '../../workspace/scroll.js'
 import { openDrawing } from '../../workspace/navigation.js'
 
+import { groupLink } from './group.js'
 import { cycleTrace } from './spectrum.js'
 const percent = (x) => +(x * 100).toFixed(2) + '%'
 const point = (el, t) => (el.style.left = t * 100 + '%')
@@ -87,11 +88,13 @@ export function tableLink(m) {
   const { rows } = grid(m)
   const multi = rows.length > 1
   const label = multi ? rows.length + ' rows' : frameData(m).length
-  const edit = short('Edit frames', 'Edit ' + label, () => openDrawing(m))
+  const edit = short('Edit frames', ['Edit', span('edit-count', ' ' + label)], () => openDrawing(m))
+  edit.title = 'Edit ' + label
   return row(
     'table-link',
     blendControl(m, true),
     multi ? scanMap(m, 'tone') : positionRail(m, true),
+    groupLink(m),
     edit
   )
 }

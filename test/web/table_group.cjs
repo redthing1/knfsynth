@@ -1,0 +1,133 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { library, renderNote } = require('./setup.cjs')
+const { play, difference } = require('./support/stereo.cjs')
+const { addPad, addPart, addSource, insert, replace } = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { groups } = require('../../src/editor/model/groups.js')
+const { isolate } = require('../../src/editor/model/harmonics.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { copy } = require('../../src/editor/model/patch.js')
+
+function sweep() {
+  const p = library.get('swivel').open().patch
+  const b = p.parts[0]
+  const m = b.sources[0]
+  Object.assign(m, {
+    unison: 12,
+    restart: 1,
+    wander: 3,
+    scatter: 85,
+    spreadX: 27,
+    spreadY: 38,
+    width: 37,
+    warp: 62,
+    sync: 0,
+    time: 50,
+    reverse: 1
+  })
+  m.cycles.blend = 'spectral'
+  return { p, b, m }
+}
+
+test('a moving group follows every member and the loop return through the same phase', () => {
+  const { p, b, m } = sweep()
+  const frames = 6167
+  const plain = play(p)(frames)
+  const reference = copy(p)
+  const target = reference.parts[0].sources[0]
+  for (const row of target.cycles.rows)
+    for (const f of row.frames)
+      f.samples = isolate(f.samples, 6, 9, false).rows[0].frames[0].samples
+
+  const lane = groups.addBand(p, b, m, 'Edge')
+  m.cycles.group = [6, 9]
+  const joined = play(p)(frames)
+  const group = play(p, m, 'tableGroup')(frames)
+  const isolated = play(reference, target)(frames)
+  insert(p, lane, 'filter', { cut: 470, q: 42 })
+  const wet = play(p)(frames)
+  assert.ok(difference(group.samples, group.right) > 1e-4)
+  for (const side of ['samples', 'right']) {
+    assert.ok(difference(joined[side], plain[side]) < 1e-7)
+    assert.ok(difference(group[side], isolated[side]) < 1e-6)
+    assert.ok(difference(wet[side], plain[side]) > 1e-5)
+  }
+
+  // The moving group keeps feeding the filter while the listener is locked to one cycle.
+  const live = play(p)
+  const { post } = live(1133)
+  post({ type: 'listen', id: m.id, band: 'frame', index: 15 })
+  live(512)
+  const cycle = isolate(m.cycles.rows[0].frames[0].samples, 2, 5, false)
+  post({ type: 'listen', id: m.id, cycle })
+  live(2048)
+  post({ type: 'listen', id: '' })
+  live(1024)
+  const elapsed = 1133 + 512 + 2048 + 1024
+  const back = live(frames - elapsed)
+  for (const side of ['samples', 'right']) assert.deepEqual(back[side], wet[side].subarray(elapsed))
+})
+
+test('assigning and moving the group under a held key preserves its phase and scan', () => {
+  const { p, b, m } = sweep()
+  const live = play(p)
+  const dry = play(p)
+  const { post } = live(1649)
+  dry(1649)
+  const check = (n) => {
+    const x = live(n)
+    const y = dry(n)
+    for (const side of ['samples', 'right']) assert.ok(difference(x[side], y[side]) < 1e-7)
+  }
+
+  m.cycles.group = [6, 9]
+  groups.addBand(p, b, m, 'Group')
+  post({ type: 'program', patch: p })
+  check(313)
+  for (const group of [[3, 19], undefined]) {
+    m.cycles.group = group
+    post({ type: 'panel', changes: [{ id: m.id, key: 'cycles', value: m.cycles }] })
+    check(877)
+  }
+})
+
+test('the complete oscillator keeps driving linked tuning, FM, sync and ring modulation', () => {
+  const { p, b, m } = sweep()
+  const carrier = addSource(p, b, 'osc', { follows: m.id, ratio: 1.5 })
+  Object.assign(m, { to: carrier.id, depth: 73, unison: 4, pitch: 7 })
+  const lane = groups.addBand(p, b, m, 'Muted')
+  lane.on = 0
+  for (const link of [0, 1, 2, 3]) {
+    m.link = link
+    delete m.cycles.group
+    const plain = play(p, carrier)(8013)
+    m.cycles.group = [1, 9]
+    const split = play(p, carrier)(8013)
+    assert.deepEqual(split.samples, plain.samples)
+    assert.ok(split.samples.some((v) => v))
+  }
+})
+
+test('a stroke with no group sends everything to the main path, even after an engine swap', () => {
+  const p = build('Local', 'Drum')
+  const pad = addPad(p, 'Rim', 43)
+  const b = addPart(p, 'table', 'Wood', pad.id, { seek: 68 })
+  const m = b.sources[0]
+  const hit = (alt) => renderNote(p, { pad: pad.id, alt, keys: [43], frames: 4128 })
+  const whole = hit(true)
+  const lane = groups.addBand(p, b, m, 'Muted')
+  lane.on = 0
+  p.local[pad.id + 'B'] = { [m.id + '.cycles']: copy(m.cycles) }
+  m.cycles.group = [1, 127]
+  replace(p, m, 'osc')
+  validate(p)
+  replace(p, m, 'table')
+  validate(p)
+  assert.equal(m.bandOutput, lane.id)
+  assert.deepEqual(m.cycles.group, [1, 127])
+  assert.ok(whole.some((v) => v))
+  assert.deepEqual(hit(true), whole)
+  assert.ok(hit(false).every((v) => v === 0))
+})

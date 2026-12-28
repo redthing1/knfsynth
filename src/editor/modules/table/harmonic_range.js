@@ -8,6 +8,16 @@ import { editor } from '../../workspace/context.js'
 import { live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 
+const zooms = [16, 32, 64]
+
+export function revealBand(v, [first, last]) {
+  v.i = first
+  v.last = last
+  const width = last - first + 1
+  v.size = zooms.find((n) => n >= Math.max(v.size || 32, width)) || zooms.at(-1)
+  v.left = first - Math.floor(Math.max(0, v.size - width) / 2)
+}
+
 export function selectBand(v, a, b = a) {
   const first = Math.min(a, b)
   const last = Math.max(a, b)
@@ -35,7 +45,7 @@ function slide(node, start, move) {
   }
 }
 
-export function numberStrip(v, count, inspect) {
+export function numberStrip(v, count, inspect, group) {
   const strip = mark(
     div('bank-axis harmonic-strip'),
     'Drag the numbers to select a group · Drag the selected bars together'
@@ -68,6 +78,7 @@ export function numberStrip(v, count, inspect) {
       const tick = ticks[i]
       const selected = h >= v.i && h <= v.last
       tick.classList.toggle('chosen', selected)
+      if (group) tick.classList.toggle('assigned', h >= group[0] && h <= group[1])
       const text = h % interval === 0 || (h === 1 && interval * spacing > 15) ? String(h) : ''
       if (tick.textContent !== text) tick.textContent = text
     }
@@ -89,11 +100,23 @@ function silhouette(wave, total) {
 
 // the ruler always spans the whole wave. drag the window without changing
 // the selection, or click a distant peak to jump straight to it.
-export function navigator(v, count, total, wave) {
+export function navigator(v, count, total, wave, group) {
   if (total <= 16) return
   const rail = canvas('Drag to scroll through harmonics', 'harmonic-map')
   const draw = rail.trace('peaks')
   const cursor = svg('rect', { y: 0, height: 100, width: (360 * count) / total })
+  if (group) {
+    const [first, last] = group
+    rail.svg.append(
+      svg('rect', {
+        class: 'group-range',
+        x: (360 * (first - 1)) / total,
+        y: 0,
+        height: 100,
+        width: Math.max(1, (360 * (last - first + 1)) / total)
+      })
+    )
+  }
   rail.svg.append(cursor)
   slide(
     rail,
@@ -109,7 +132,7 @@ export function navigator(v, count, total, wave) {
   )
   const range = span()
   const options = () =>
-    [16, 32, 64]
+    zooms
       .filter((n) => n < total * 2)
       .map((n) => {
         const size = Math.min(n, total)

@@ -72,6 +72,55 @@ void high_partials() {
   }
 }
 
+void harmonic_group() {
+  const auto make = [](table_mode mode, table_group range, bool mask) {
+    std::array<wavetable::point, 2> points{};
+    points[1].at = 1;
+    for (auto& frame : points) {
+      frame.samples.resize(128);
+      for (unsigned i = 0; i < frame.samples.size(); ++i) {
+        for (unsigned h : {1u, 5u, 6u, 8u, 9u, 10u, 63u}) {
+          if (!mask || (range.first <= h && h <= range.last)) {
+            const auto angle = signal::tau * h * i / frame.samples.size() + frame.at * .31 * h;
+            frame.samples[i] += float(.13 * std::sin(angle));
+          }
+        }
+      }
+    }
+    const std::array rows{wavetable::row{0, points}};
+    return make_drawing(wavetable(rows, mode, nullptr, mask ? table_group{} : range));
+  };
+
+  // compare with a separately generated set of pure components, including
+  // cutoffs that cross a range boundary partway through a bandwidth fade.
+  constexpr table_group groups[]{{6, 9}, {5, 5}, {1, 1}, {1, 63}, {63, 63}, {9, 58}};
+  auto values = defaults(module_kind::table);
+  values[param::seek] = 37;
+  for (auto mode :
+       {table_mode::step, table_mode::linear, table_mode::spectral, table_mode::aligned}) {
+    const auto plain = make(mode, {}, false);
+    for (auto range : groups) {
+      const auto both = make(mode, range, false);
+      const auto only = make(mode, range, true);
+      for (double step : {.0003, .019, .037, .055, .073, .09}) {
+        table_position cursor{};
+        double bend{};
+        table_scan scan({values, both}, {48000, step * 48000, 0, 64}, step, {}, cursor, bend);
+        const auto group = scan.group();
+        for (unsigned i = 0; i < 64; ++i) {
+          const double phase = (i + .2) / 64;
+          const auto [full, selected] = scan.split(phase, scan.at(i), group);
+          CHECK(full == sample(plain, .37, 0, phase, step));
+          CHECK(std::abs(selected - sample(only, .37, 0, phase, step)) < 1e-5);
+          if (cursor.pass.upper < range.first) {
+            CHECK(selected == 0);
+          }
+        }
+      }
+    }
+  }
+}
+
 void dense_surface() {
   std::vector<wavetable::point> points(256);
   std::array<wavetable::row, 16> rows{};
@@ -92,11 +141,14 @@ void dense_surface() {
   excess.push_back({1, std::span(points).first(1)});
   CHECK(!wavetable(excess, table_mode::linear).size());
 
-  const auto drawing = make_drawing(wavetable(rows, table_mode::spectral));
+  const table_group group{6, 9};
+  const auto drawing = make_drawing(wavetable(rows, table_mode::spectral, nullptr, group));
   const auto& grid = drawing_as<wavetable>(drawing);
   CHECK(grid.size() == 256 && grid.rows() == 16);
-  const auto last = grid.bands().back();
-  const auto stride = last.offset + last.length + wavetable::guard;
+  CHECK(grid.matches(rows, table_mode::spectral, group));
+  CHECK(!grid.matches(rows, table_mode::spectral));
+  const auto stride = grid.storage().stride;
+  CHECK(stride - grid.storage().primary < 128);
   std::size_t bytes = grid.size() * (stride + 2048) * sizeof(float);
   for (unsigned r = 0; r < rows.size(); ++r) {
     CHECK(!grid.at(1, r).second);
@@ -116,7 +168,7 @@ void dense_surface() {
 
   // editing the first frame of a row changes only its outgoing edge.
   points[16].samples[0] += .1f;
-  wavetable::preparation edit(rows, table_mode::spectral, &grid);
+  wavetable::preparation edit(rows, table_mode::spectral, &grid, group);
   edit.advance();
   edit.advance();
   CHECK(edit.done());
@@ -132,5 +184,6 @@ void dense_surface() {
 void check_wavetable() {
   legacy_cycles();
   high_partials();
+  harmonic_group();
   dense_surface();
 }

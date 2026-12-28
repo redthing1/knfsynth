@@ -7,10 +7,11 @@ import {
   modeSelection,
   cycleSelection,
   harmonicSelection,
+  tableGroupName,
   contactSelection,
   val
 } from './context.js'
-import { isolate } from '../model/harmonics.js'
+import { harmonicRange, isolate } from '../model/harmonics.js'
 import { contact } from '../model/contact.js'
 import { refresh, live } from './live.js'
 
@@ -84,6 +85,7 @@ function tapName(m, band) {
   if (band === 'input') return m.name + ' input'
   if (band === 'high') return 'High harmonics'
   if (band === 'frame') return 'Selected frame'
+  if (band === 'tableGroup') return 'Playback group'
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'mode') return 'Selected resonance'
   if (band === 'contact') return 'Selected contact'
@@ -132,9 +134,10 @@ function monitorLabel() {
         (val(m, 'cycles').rows.length > 1 ? 'Row ' + (row + 1) + ' · ' : '') + 'Frame ' + (i + 1)
       )
     }
+    if (s.band === 'tableGroup') return tableGroupName(m)
     if (s.band === 'harmonics') {
       const { v } = harmonicSelection(m)
-      return v.i === v.last ? 'Harmonic ' + v.i : 'Harmonics ' + v.i + '–' + v.last
+      return (v.i === v.last ? 'Harmonic ' : 'Harmonics ') + harmonicRange(v.i, v.last)
     }
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
     if (s.band === 'contact') {

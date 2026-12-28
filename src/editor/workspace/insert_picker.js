@@ -4,8 +4,8 @@ import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
-import { portName } from '../model/outlets.js'
-import { editor } from './context.js'
+import { bandName, portName } from '../model/outlets.js'
+import { editor, tableGroupName } from './context.js'
 import { endAudition } from './audition.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
@@ -24,7 +24,10 @@ function splitInput(p, stage) {
 function neighbours({ owner, index, band }, part) {
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), 'Join']
-  if (part?.sources.includes(owner)) return [portName(owner, band), part.amp.name]
+  if (part?.sources.includes(owner)) {
+    const group = owner.kind === 'table' && band ? tableGroupName(owner) : bandName(owner)
+    return [band ? group : portName(owner), part.amp.name]
+  }
 
   const fx = owner?.fx || p.bus
   const gap = index ?? fx.length

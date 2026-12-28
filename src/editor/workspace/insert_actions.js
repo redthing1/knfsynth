@@ -54,6 +54,11 @@ function insertButton(owner, { name, index, text, band } = {}) {
   return limit(button, room + Number(branch))
 }
 
+export function bandEffect(m, name) {
+  const lane = groups.bandTarget(part(m.id), m)
+  return insertButton(lane || m, { band: !lane, name: 'Process ' + name + ' before amp' })
+}
+
 function newPath(stage) {
   edit('Add dry branch', (p) =>
     editor.session.localize(chain.branch(p, stage), part(stage.id)?.pad, p)

@@ -48,9 +48,19 @@ wavetable::preparation cycles(
   };
 
   auto mode = table_mode::linear;
+  table_group group;
   if (yyjson_is_arr(data)) {
     read_row(0, data);
   } else {
+    if (auto span = get(data, "group")) {
+      constexpr auto invalid = "Invalid harmonic group";
+      constexpr auto maximum = limits::table_samples / 2 - 1;
+      if (r.check(yyjson_arr_size(span) == 2, invalid)) {
+        group.first = r.integer(yyjson_arr_get(span, 0), maximum, invalid);
+        group.last = r.integer(yyjson_arr_get(span, 1), maximum, invalid);
+        r.check(group.first && group.first <= group.last, invalid);
+      }
+    }
     const auto name = string(get(data, "blend"));
     const auto* found = std::ranges::find(catalog::table_modes, name);
     if (r.check(found != std::end(catalog::table_modes), "Invalid wave blend")) {
@@ -61,7 +71,7 @@ wavetable::preparation cycles(
     }
   }
   const auto* old = std::get_if<drawing_ptr<wavetable>>(previous);
-  return wavetable::preparation(rows, mode, old ? old->get() : nullptr);
+  return wavetable::preparation(rows, mode, old ? old->get() : nullptr, group);
 }
 
 } // namespace knf::document::detail

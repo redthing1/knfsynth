@@ -5,20 +5,23 @@
 #include <cmath>
 
 namespace knf {
-wavetable::wavetable(std::span<const point> input, const wavetable* previous)
-    : wavetable(std::array{row{0, input}}, mode::linear, previous) {}
+wavetable::wavetable(std::span<const point> input, const wavetable* previous, table_group group)
+    : wavetable(std::array{row{0, input}}, mode::linear, previous, group) {}
 
-wavetable::wavetable(std::span<const row> input, mode m, const wavetable* previous)
-    : wavetable(preparation(input, m, previous).complete()) {}
+wavetable::wavetable(
+    std::span<const row> input, mode m, const wavetable* previous, table_group group
+)
+    : wavetable(preparation(input, m, previous, group).complete()) {}
 
 wavetable::preparation::preparation(
-    std::span<const row> input, mode m, const wavetable* previous
+    std::span<const row> input, mode m, const wavetable* previous, table_group group
 )
     : result(m) {
 
   table::inventory old;
   if (previous) {
     old.mode = previous->kind;
+    old.group = previous->planes.group;
     old.frames.reserve(previous->size());
     for (const auto& path : previous->paths) {
       for (unsigned i = path.start; i < path.end; ++i) {
@@ -26,13 +29,13 @@ wavetable::preparation::preparation(
       }
     }
   }
-  const auto changes = table::plan(input, m, old);
+  const auto changes = table::plan(input, m, old, group);
   if (changes.empty()) {
     return;
   }
 
   const unsigned size = unsigned(changes.front().input->samples.size());
-  result.levels = table::bands(size);
+  result.planes = layout(size, group);
   units = std::max(1u, size / limits::cycle_samples);
   result.frames.reserve(changes.size());
   result.paths.reserve(input.size());
@@ -65,12 +68,14 @@ void wavetable::preparation::advance() {
   auto& job = jobs[next++];
   auto& target = result.frames[job.index];
   if (!job.samples.empty()) {
-    target.wave =
-        std::make_shared<const frame>(std::move(job.samples), result.kind == mode::aligned);
+    target.wave = std::make_shared<const frame>(
+        std::move(job.samples), result.kind == mode::aligned, result.planes
+    );
   }
   if (job.connect) {
     auto& from = result.frames[job.index - 1];
-    from.correction = table::make_curve(from.wave->original, target.wave->original);
+    from.correction =
+        table::make_curve(from.wave->original, target.wave->original, result.planes);
   }
 }
 
@@ -84,8 +89,8 @@ wavetable wavetable::preparation::complete() && {
   return std::move(result);
 }
 
-bool wavetable::matches(std::span<const row> input, mode m) const noexcept {
-  if (m != kind || input.size() != paths.size()) {
+bool wavetable::matches(std::span<const row> input, mode m, table_group group) const noexcept {
+  if (m != kind || group != planes.group || input.size() != paths.size()) {
     return false;
   }
   for (unsigned i = 0; i < paths.size(); ++i) {

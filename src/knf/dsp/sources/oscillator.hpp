@@ -34,6 +34,7 @@ struct table_position {
 struct member_shift {
   ramp phase{};
   double lane{}, travel{};
+  bool group{};
 };
 
 struct oscillator_state {
@@ -114,7 +115,8 @@ public:
       const render_slice&,
       const source_input*,
       source_output&,
-      double travel = 0
+      double travel = 0,
+      bool group = false
   ) noexcept;
 };
 

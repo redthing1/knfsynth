@@ -13,6 +13,7 @@ struct inventory {
   };
 
   table_mode mode{};
+  table_group group{};
   std::vector<entry> frames;
 };
 
@@ -26,6 +27,8 @@ struct step {
 };
 
 bool same(const wavetable::cycle&, const wavetable::cycle&) noexcept;
-std::vector<step> plan(std::span<const wavetable::row>, table_mode, const inventory&);
+std::vector<step> plan(
+    std::span<const wavetable::row>, table_mode, const inventory&, table_group
+);
 
 } // namespace knf::table

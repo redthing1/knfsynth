@@ -390,10 +390,11 @@ function workspace() {
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null
   // a different stroke or undo can change both the selection and its audio outlet.
-  if (s.band === 'frame' || s.band === 'contact' || s.band === 'harmonics') {
+  const spectral = s.band === 'harmonics' || s.band === 'tableGroup'
+  if (s.band === 'frame' || s.band === 'contact' || spectral) {
     if (
       s.monitor !== v.drawingId ||
-      (s.band === 'harmonics' && harmonicSelection(get(s.monitor)).v.mode === 'Wave')
+      (spectral && harmonicSelection(get(s.monitor)).v.mode === 'Wave')
     )
       listen('')
     else followSelection(get(s.monitor), s.band)

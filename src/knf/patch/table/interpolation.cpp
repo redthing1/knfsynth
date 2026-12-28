@@ -130,15 +130,18 @@ std::array<harmonic, terms> correction(harmonic a, harmonic b) noexcept {
 }
 
 std::shared_ptr<const wavetable::residual> prepare_planes(
-    unsigned count, const coefficients& spectra, unsigned positive
+    unsigned count,
+    const coefficients& spectra,
+    unsigned positive,
+    const wavetable::layout& planes
 ) {
-  const unsigned storage = storage_size(2 * positive);
+  const auto storage = planes.stride;
   auto result = std::make_shared<wavetable::residual>();
   const auto kept = std::min(count, wavetable::residual::keep);
   result->data.resize(storage * kept);
   result->stride = storage;
   const auto bake_term = [&](std::span<float> data, unsigned term) {
-    bake(std::span(spectra).subspan(term * positive, positive), data);
+    bake(std::span(spectra).subspan(term * positive, positive), data, planes);
   };
   for (unsigned i = 0; i < kept; ++i) {
     bake_term(std::span(result->data).subspan(i * storage, storage), kept - 1 - i);
@@ -148,24 +151,37 @@ std::shared_ptr<const wavetable::residual> prepare_planes(
   const unsigned compressed = count - kept;
   if (compressed) {
     std::vector<float> work(storage * compressed);
-    float peak = 1.e-12f;
+    float peak = 1.e-12f, group_peak = 1.e-12f;
     float factor = 1;
     for (unsigned j = kept; j < count; ++j) {
       auto term = std::span(work).subspan((count - j - 1) * storage, storage);
       bake_term(term, j);
-      for (auto& v : term) {
-        v *= factor;
-        peak = std::max(peak, std::abs(v));
-      }
+      const auto measure = [&](std::span<float> samples, float& maximum) {
+        for (auto& v : samples) {
+          v *= factor;
+          maximum = std::max(maximum, std::abs(v));
+        }
+      };
+      measure(term.first(planes.primary), peak);
+      measure(term.subspan(planes.primary), group_peak);
       factor /= wavetable::residual::ratio;
     }
+    // a second output must never alter the rounding of the main cycle.
+    // even a tiny change to an FM driver can accumulate as pitch drift.
     result->scale = peak / 32766.f;
+    result->group_scale = group_peak / 32766.f;
     result->tail.resize(work.size());
-    const float multiplier = 1.f / result->scale;
-    for (unsigned i = 0; i < work.size(); ++i) {
-      const float v = work[i] * multiplier;
-      result->tail[i] = std::int16_t(v + std::copysign(.5f, v));
-    }
+    const auto pack = [&](unsigned first, unsigned end, float scale) {
+      const float multiplier = 1.f / scale;
+      for (unsigned plane = 0; plane < work.size(); plane += storage) {
+        for (unsigned i = first; i < end; ++i) {
+          const float v = work[plane + i] * multiplier;
+          result->tail[plane + i] = std::int16_t(v + std::copysign(.5f, v));
+        }
+      }
+    };
+    pack(0, planes.primary, result->scale);
+    pack(planes.primary, storage, result->group_scale);
   }
   return result;
 }
@@ -173,7 +189,9 @@ std::shared_ptr<const wavetable::residual> prepare_planes(
 } // namespace
 
 std::shared_ptr<const wavetable::residual> make_curve(
-    const wavetable::cycle& first, const wavetable::cycle& second
+    const wavetable::cycle& first,
+    const wavetable::cycle& second,
+    const wavetable::layout& planes
 ) {
   const auto a = spectrum_of(first);
   const auto b = spectrum_of(second);
@@ -205,7 +223,7 @@ std::shared_ptr<const wavetable::residual> make_curve(
   }
 
   to_monomials(count, positive, spectra);
-  return prepare_planes(count, spectra, positive);
+  return prepare_planes(count, spectra, positive, planes);
 }
 } // namespace knf::table
 

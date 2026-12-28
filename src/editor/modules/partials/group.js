@@ -3,10 +3,9 @@ import { menu } from '../../fabric/controls.js'
 import { row, span, short, cmd } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { bank } from '../../model/bank.js'
-import { groups } from '../../model/groups.js'
 import { part, editor } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
-import { insertButton } from '../../workspace/insert_actions.js'
+import { bandEffect } from '../../workspace/insert_actions.js'
 import { listen, tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { say } from '../../workspace/messages.js'
@@ -17,11 +16,7 @@ import { data, index } from './state.js'
 export function group(m) {
   const s = editor.session,
     b = part(m.id)
-  const lane = groups.bandTarget(b, m)
-  const fx = insertButton(lane || m, {
-    band: !lane,
-    name: 'Process partial group before amp'
-  })
+  const fx = bandEffect(m, 'partial group')
   const select = menu(
     'Choose partial group',
     () => {

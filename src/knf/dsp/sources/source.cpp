@@ -140,10 +140,12 @@ void source_voices::render(
     const source_input* input,
     source_output& out,
     stroke scope,
-    unsigned outlet
+    unsigned outlet,
+    bool split
 ) noexcept {
   out.stereo = false;
   out.monitor_detail = false;
+  out.monitor_preview = false;
   const auto& m = model.values;
   if (!m.on()) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
@@ -157,8 +159,9 @@ void source_voices::render(
       slot,
       [&](oscillator_bank& bank) {
         if (edits) {
-          out.monitor_detail = outlet != 0;
-          edits->render(slot, scope, outlet, bank, model, slice, input, out);
+          out.monitor_detail = outlet == selected_group;
+          out.monitor_preview = outlet && !out.monitor_detail;
+          edits->render(slot, scope, outlet, split, bank, model, slice, input, out);
         } else {
           bank.render(model, nullptr, slice, input, out);
         }
@@ -201,13 +204,15 @@ void source_mix::duplicate(const source_mix& other, unsigned frames, bool tapped
 
 void source_mix::listen(const source_output& out, unsigned frames, int side) noexcept {
   const auto& centre = out.monitor_detail ? out.detail : out.audio;
+  const auto& signal = out.monitor_preview ? out.preview : centre;
   if (!out.stereo) {
-    std::copy_n(centre.begin(), frames, tap.begin());
+    std::copy_n(signal.begin(), frames, tap.begin());
     return;
   }
-  const auto& difference = out.monitor_detail ? out.detail_side : out.side;
+  const auto& width = out.monitor_detail ? out.detail_side : out.side;
+  const auto& difference = out.monitor_preview ? out.preview_side : width;
   for (unsigned i = 0; i < frames; ++i) {
-    tap[i] = centre[i] + side * difference[i];
+    tap[i] = signal[i] + side * difference[i];
   }
 }
 

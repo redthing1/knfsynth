@@ -1,3 +1,4 @@
+import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
 import { axes } from '../model/resonator.js'
@@ -106,6 +107,11 @@ export function contactSelection(m) {
 export function cycleSelection(m) {
   const index = editor.view.frames[editor.session.frameKey(m, 'cycle')]
   return frameAt(val(m, 'cycles'), index, val(m, 'seek') * 0.01, val(m, 'row') * 0.01)
+}
+
+export function tableGroupName(m) {
+  const band = val(m, 'cycles').group
+  return band ? 'Group ' + harmonicRange(...band) : 'Group off'
 }
 
 export function harmonicSelection(m) {

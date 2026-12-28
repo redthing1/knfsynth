@@ -28,7 +28,7 @@ int main() {
   std::array<drawing_data, 32> revisions;
   for (unsigned i = 0; i < revisions.size(); ++i) {
     cycles.back().samples[i] = .75f;
-    revisions[i] = make_drawing(wavetable(cycles));
+    revisions[i] = make_drawing(wavetable(cycles, nullptr, {6, 9}));
   }
 
   for (auto* chain : {&layer.inserts, &patch.inserts}) {
@@ -117,7 +117,7 @@ int main() {
     CHECK(player.replace_drawing(8, stroke::shared, steps));
     CHECK(player.replace_drawing(7, stroke::shared, replacement));
     CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));
-    player.listen(70, 1 + i % 2);
+    player.listen(70, i % 3 ? 1 + i % 2 : dsp::source_voices::selected_group);
     CHECK(
         drawing_as<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
     );

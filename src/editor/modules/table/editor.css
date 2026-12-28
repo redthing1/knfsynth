@@ -1,8 +1,20 @@
 .knf .table-link {
+  container-type: inline-size;
   --knf-button: 18px;
   width: 100%;
   gap: 10px;
   flex: none;
+}
+
+@container (width < 245px) {
+  .knf .table-link:has(.table-group-link) .edit-count {
+    display: none;
+  }
+}
+@container (width < 210px) {
+  .knf .table-link:has(.table-group-link) .wave-blend {
+    display: none;
+  }
 }
 
 .cycle-rail {
@@ -318,8 +330,9 @@
   .knf .cycle-shapes .key {
     width: 21px;
   }
-  .cycle-tools .frame-number {
-    min-width: 44px;
+  .knf .cycle-edit .frame-number {
+    min-width: 0;
+    flex: none;
   }
   .knf .cycle-tools {
     --knf-number-width: 51px;

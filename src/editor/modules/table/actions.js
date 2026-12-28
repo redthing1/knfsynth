@@ -69,6 +69,9 @@ export function replaceRows(m, rows, index = 0, name = 'Load wavetable') {
     () => {
       s.reshape(m, (table) => {
         table.rows = rows
+        const last = rows[0].frames[0].samples.length / 2 - 1
+        if (table.group?.[0] > last) delete table.group
+        else if (table.group?.[1] > last) table.group = [table.group[0], last]
       })
       s.update(m, 'seek', rows[row].frames[i].at * 100)
       s.update(m, 'row', rows[row].at * 100)

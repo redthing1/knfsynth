@@ -88,7 +88,9 @@ test('streamed frames match direct playback through edits and a/b switches', () 
 
   const a = fixture('spectral')
   const b = fixture('aligned')
+  a.model.cycles.group = [6, 9]
   send({ type: 'program', patch: a.patch, revision: 1 })
+  send({ type: 'listen', id: a.model.id, band: 'tableGroup' })
   send({ type: 'on', id: 'press', key: 44, v: 103 })
   compare()
 
@@ -109,12 +111,17 @@ test('streamed frames match direct playback through edits and a/b switches', () 
   compare()
   assert.ok(sizes[1] < 2048 && sizes[2] < sizes[0] / 4)
 
+  // Changing only the range still needs a new set of prepared bands.
+  a.model.cycles.group = [1, 17]
+  send({ type: 'program', patch: a.patch, revision: 2 })
+  compare()
+  send({ type: 'listen', id: '' })
   for (const [i, patch] of [b.patch, a.patch, a.patch].entries()) {
-    send({ type: 'program', patch, revision: i + 2 })
-    assert.equal(target.player.info().revision, i + 2)
+    send({ type: 'program', patch, revision: i + 3 })
+    assert.equal(target.player.info().revision, i + 3)
     compare()
   }
-  assert.equal(sizes.length, 5)
+  assert.equal(sizes.length, 6)
 })
 
 test('compact edit checks validate inactive frames, mixed lengths and malformed values', () => {
@@ -135,7 +142,14 @@ test('compact edit checks validate inactive frames, mixed lengths and malformed 
     assert.throws(check)
   }
   frame.samples[7] = 0
+  for (const bad of [null, 1, [], [3], [0, 0], [8, 2], [1, 512], [1.5, 8], [1, 2, 3]]) {
+    b.model.cycles.group = bad
+    assert.throws(check)
+    assert.throws(() => documents.open(file))
+  }
+  b.model.cycles.group = [511, 511]
   check()
+  documents.open(file)
 })
 
 test('worker fallback observes queue order and keeps a released key silent', () => {

@@ -40,6 +40,7 @@ class table_scan {
     return span.mix(x);
   }
 
+  template <bool selected>
   static cycle_window read(
       const wavetable::interval& span, unsigned offset, double mix
   ) noexcept {
@@ -65,7 +66,7 @@ class table_scan {
       for (unsigned j = curve.stride; j < curve.tail.size(); j += curve.stride) {
         upper = cycle_window::unpack(compressed + j).add(upper, factor);
       }
-      value = value.add(upper, x * curve.scale);
+      value = value.add(upper, x * (selected ? curve.group_scale : curve.scale));
     }
     for (unsigned j = curve.stride; j < curve.data.size(); j += curve.stride) {
       value = cycle_window::load(start + j).add(value, x);
@@ -78,12 +79,14 @@ class table_scan {
     double warp;
   };
 
+  template <bool selected = false>
   double sample(const wavetable::band& level, double phase, const point& p) const noexcept {
     const double x = phase * level.length;
     const auto i = unsigned(x);
     const auto offset = level.offset + (i < level.length ? i : 0) - (wavetable::guard - 1);
-    const auto first = read(lower, offset, p.a);
-    const auto samples = p.y ? first.mix(read(upper, offset, p.b), float(p.y)) : first;
+    const auto first = read<selected>(lower, offset, p.a);
+    const auto samples =
+        p.y ? first.mix(read<selected>(upper, offset, p.b), float(p.y)) : first;
     return cycle_kernel(x - i, table::reconstruction)(samples);
   }
 
@@ -173,8 +176,8 @@ public:
     return {a, b, t, warp(i)};
   }
 
-  double operator()(double phase, const point& where) const noexcept {
-    const double distortion = where.warp;
+private:
+  static double distort(double& phase, double distortion) noexcept {
     double weight = 1;
     if (distortion) {
       // weight by the rate of phase travel so an asymmetric cycle
@@ -184,8 +187,74 @@ public:
       phase += distortion * sine * (1. / signal::tau);
     }
 
-    const double value = sample(*band, phase, where);
-    return weight * (blend ? value + blend * (sample(band[-1], phase, where) - value) : value);
+    return weight;
+  }
+
+  struct readings {
+    double value, wide, narrow;
+  };
+
+  readings bands(double phase, const point& where) const noexcept {
+    const double wide = sample(*band, phase, where);
+    if (!blend) {
+      return {wide, wide, 0};
+    }
+    const double narrow = sample(band[-1], phase, where);
+    return {wide + blend * (narrow - wide), wide, narrow};
+  }
+
+public:
+  double operator()(double phase, const point& where) const noexcept {
+    const double weight = distort(phase, where.warp);
+    return weight * bands(phase, where).value;
+  }
+
+  struct selection {
+    double wide{}, narrow{}, below{}, upper{};
+  };
+
+  selection group() const noexcept {
+    const auto selected = waves.storage().group;
+    selection result;
+    if (!selected.first) {
+      return result;
+    }
+    // the moving cutoff can straddle either edge of the group. keep
+    // exactly the same two bandwidths and gains as the complete voice.
+    const auto include = [&](unsigned h, double gain, double& direct) {
+      if (h > selected.last) {
+        result.upper += gain;
+      } else if (h >= selected.first) {
+        direct = gain;
+        if (selected.first > 1) {
+          result.below -= gain;
+        }
+      }
+    };
+    include(band->harmonics, 1 - blend, result.wide);
+    if (blend) {
+      include(band[-1].harmonics, blend, result.narrow);
+    }
+    return result;
+  }
+
+  struct outputs {
+    double full, selected;
+  };
+
+  outputs split(double phase, const point& where, const selection& group) const noexcept {
+    const double weight = distort(phase, where.warp);
+    const auto [value, wide, narrow] = bands(phase, where);
+
+    const auto& layout = waves.storage();
+    double selected = group.wide * wide + group.narrow * narrow;
+    if (group.below) {
+      selected += group.below * sample<true>(layout.below, phase, where);
+    }
+    if (group.upper) {
+      selected += group.upper * sample<true>(layout.selected, phase, where);
+    }
+    return {weight * value, weight * selected};
   }
 };
 

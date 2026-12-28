@@ -76,15 +76,19 @@ unsigned match(const inventory& old, const wavetable::cycle& wave, unsigned inde
 } // namespace
 
 std::vector<step> plan(
-    std::span<const wavetable::row> rows, table_mode mode, const inventory& old
+    std::span<const wavetable::row> rows,
+    table_mode mode,
+    const inventory& old,
+    table_group group
 ) {
   const auto count = count_frames(rows);
-  if (!count) {
+  if (!count || !group.valid(unsigned(rows.front().points.front().samples.size()))) {
     return {};
   }
   std::vector<step> jobs;
   jobs.reserve(count);
-  const bool compatible = (old.mode == table_mode::aligned) == (mode == table_mode::aligned);
+  const bool compatible =
+      old.group == group && (old.mode == table_mode::aligned) == (mode == table_mode::aligned);
   for (const auto& row : rows) {
     unsigned last = 0;
     for (const auto& point : row.points) {

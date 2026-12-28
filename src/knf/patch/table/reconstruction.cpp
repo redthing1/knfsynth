@@ -127,54 +127,112 @@ const cycle_kernel::bank reconstruction = [] {
   return result;
 }();
 
-std::span<const wavetable::band> bands(unsigned size) noexcept {
-  const unsigned index = std::bit_width(size / limits::table_min_samples) - 1;
-  return std::span(layouts[index]).first(level_count(size));
-}
+namespace {
 
-unsigned storage_size(unsigned size) noexcept {
-  const auto& last = bands(size).back();
-  return last.offset + last.length + guard;
-}
-
-void bake(std::span<const bin> spectrum, std::span<float> data) noexcept {
+void bake_pair(
+    std::span<const bin> spectrum,
+    std::span<float> data,
+    wavetable::band lower,
+    wavetable::band upper,
+    unsigned start = 1
+) noexcept {
   std::array<bin, top> work;
-  const auto layout = bands(2 * unsigned(spectrum.size()));
-  for (unsigned i = 0; i < layout.size(); i += 2) {
-    const auto lower = layout[i];
-    const auto upper = layout[i + 1];
-    const auto n = upper.length / phases;
-    const auto stride = top / n;
-    const auto mask = n - 1;
+  // pair inverse transforms only when both periods have the same length.
+  // the lower channel always starts at one. the upper can select a band.
+  const auto first_harmonic = lower.length ? 1 : start;
+  const auto n = upper.length / phases;
+  const auto stride = top / n;
+  const auto mask = n - 1;
 
-    // each inverse transform covers one third of both periods. the shift
-    // precedes folding, so interleaving preserves all harmonics through n.
-    for (unsigned p = 0; p < phases; ++p) {
-      std::fill_n(work.begin(), n, bin{});
-      for (unsigned h = 1; h <= upper.harmonics; ++h) {
-        const auto [c, s] = shifts[p][h * stride];
-        const auto [x, y] = spectrum[h];
-        const bin hi{x * c - y * s, y * c + x * s};
-        const bin lo = h <= lower.harmonics ? hi : bin{};
-        auto& a = work[h & mask];
-        auto& b = work[(n - h) & mask];
-        a.real += lo.real - hi.imag;
-        a.imag += lo.imag + hi.real;
-        b.real += lo.real + hi.imag;
-        b.imag += hi.real - lo.imag;
-      }
-      transform({work.data(), n}, true);
-      for (unsigned j = 0; j < n; ++j) {
+  // each inverse transform covers one third of both periods. the shift
+  // precedes folding, so interleaving preserves all harmonics through n.
+  for (unsigned p = 0; p < phases; ++p) {
+    std::fill_n(work.begin(), n, bin{});
+    for (unsigned h = first_harmonic; h <= upper.harmonics; ++h) {
+      const auto [c, s] = shifts[p][h * stride];
+      const auto [x, y] = spectrum[h];
+      const bin value{x * c - y * s, y * c + x * s};
+      const bin hi = h >= start ? value : bin{};
+      const bin lo = h <= lower.harmonics ? value : bin{};
+      auto& a = work[h & mask];
+      auto& b = work[(n - h) & mask];
+      a.real += lo.real - hi.imag;
+      a.imag += lo.imag + hi.real;
+      b.real += lo.real + hi.imag;
+      b.imag += hi.real - lo.imag;
+    }
+    transform({work.data(), n}, true);
+    for (unsigned j = 0; j < n; ++j) {
+      if (lower.length) {
         data[lower.offset + phases * j + p] = work[j].real;
-        data[upper.offset + phases * j + p] = work[j].imag;
       }
+      data[upper.offset + phases * j + p] = work[j].imag;
     }
-    for (const auto& band : {lower, upper}) {
-      auto* first = data.data() + band.offset;
-      std::copy_n(first + band.length - guard, guard, first - guard);
-      std::copy_n(first, guard, first + band.length);
+  }
+  for (const auto& band : {lower, upper}) {
+    if (!band.length) {
+      continue;
     }
+    auto* first = data.data() + band.offset;
+    std::copy_n(first + band.length - guard, guard, first - guard);
+    std::copy_n(first, guard, first + band.length);
   }
 }
 
+} // namespace
+
+void bake(
+    std::span<const bin> spectrum, std::span<float> data, const wavetable::layout& planes
+) noexcept {
+  for (unsigned i = 0; i < planes.full.size(); i += 2) {
+    bake_pair(spectrum, data, planes.full[i], planes.full[i + 1]);
+  }
+
+  const auto& below = planes.below;
+  const auto& selected = planes.selected;
+  if (below.length && below.length == selected.length) {
+    bake_pair(spectrum, data, below, selected, planes.group.first);
+    return;
+  }
+  if (below.length) {
+    bake_pair(spectrum, data, {}, below);
+  }
+  if (selected.length) {
+    bake_pair(spectrum, data, {}, selected, planes.group.first);
+  }
+}
 } // namespace knf::table
+
+namespace knf {
+
+wavetable::layout::layout(unsigned samples, table_group range) : group(range) {
+  if (!wavetable::accepts(samples) || !group.valid(samples)) {
+    return;
+  }
+  const unsigned index = std::bit_width(samples / limits::table_min_samples) - 1;
+  full = std::span(table::layouts[index]).first(table::level_count(samples));
+  const auto end = [](const band& b) { return b.offset + b.length + guard; };
+  primary = stride = end(full.back());
+  if (!group.first) {
+    return;
+  }
+
+  // inside the range each existing bandwidth already contains the
+  // selected part plus one common lower prefix. beyond it a single
+  // masked period serves every wider bandwidth.
+  const auto level = [&](unsigned harmonic) {
+    return std::ranges::lower_bound(full, harmonic, {}, &band::harmonics);
+  };
+  const auto append = [&](unsigned last) {
+    const band b{last, level(last)->length, stride + guard};
+    stride = end(b);
+    return b;
+  };
+  if (group.first > 1 && level(group.first)->harmonics <= group.last) {
+    below = append(group.first - 1);
+  }
+  if (group.last < full.back().harmonics) {
+    selected = append(group.last);
+  }
+}
+} // namespace knf

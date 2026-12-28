@@ -38,13 +38,20 @@ void reference(const char* id, unsigned size, double rate) KNF_EXPORT(reference)
 }
 
 bool table_input(
-    const double* knots, unsigned count, unsigned length, unsigned mode
+    const double* knots,
+    unsigned count,
+    unsigned length,
+    unsigned mode,
+    unsigned first,
+    unsigned last
 ) KNF_EXPORT(table_input) {
   host::table_source source;
   if (!source.read(knots, count, length, mode)) {
     return false;
   }
-  auto plan = std::make_shared<const wavetable::preparation>(source.rows, table_mode(mode));
+  auto plan = std::make_shared<const wavetable::preparation>(
+      source.rows, table_mode(mode), nullptr, table_group{first, last}
+  );
   if (!plan->valid()) {
     return false;
   }

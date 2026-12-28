@@ -11,14 +11,15 @@ namespace knf::dsp {
 // modulation uses the centre signal. a source can also supply a
 // difference signal for the two channels entering a part's processors.
 //
-// detail carries the secondary output of this engine, such as a selected
-// harmonic group or an isolated frame. it never drives oscillator links.
+// detail is the secondary output. a temporary frame preview must not
+// replace that output or change the signal sent to linked oscillators.
 struct source_output {
   sample_block audio, detail, side, detail_side;
+  sample_block preview, preview_side;
 
   // time of the centre oscillator's wrap in each sample interval.
   std::array<double, quantum> wrap;
-  bool stereo = false, monitor_detail = false;
+  bool stereo = false, monitor_detail = false, monitor_preview = false;
 };
 
 struct source_mix {
@@ -138,6 +139,7 @@ class source_voices {
         unsigned,
         stroke,
         unsigned outlet,
+        bool split,
         oscillator_bank&,
         module_view,
         const render_slice&,
@@ -160,6 +162,7 @@ class source_voices {
 
 public:
   static constexpr unsigned selected_cycle = limits::table_frames + 1;
+  static constexpr unsigned selected_group = selected_cycle + 1;
   bool isolate(drawing_data&) noexcept;
   void prepare(module_kind);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;
@@ -174,7 +177,8 @@ public:
       const source_input*,
       source_output&,
       stroke scope = stroke::shared,
-      unsigned outlet = 0
+      unsigned outlet = 0,
+      bool split = false
   ) noexcept;
   void mix(
       unsigned slot, module_view, const render_slice&, const source_output&, source_destinations

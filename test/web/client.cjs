@@ -395,6 +395,7 @@ test('native table edits send one period and keep A/B independent', async () => 
   painted[9] = 0.123456789012345
   s.edit('Paint', () => {
     frames(s.p)[0].samples = Object.freeze(painted)
+    source(s.p).cycles.group = [6, 9]
   })
   await Promise.resolve()
   const panel = packets.find((m) => m.type === 'panel' && m.waves)
@@ -403,6 +404,8 @@ test('native table edits send one period and keep A/B independent', async () => 
   const snapshot = packets.at(-1)
   assert.deepEqual(snapshot.waves, [])
   const [a, b] = snapshot.file.sides
+  assert.deepEqual(source(a).cycles.group, [6, 9])
+  assert.equal(source(b).cycles.group, undefined)
   assert.equal(frames(a)[0].samples, moved)
   assert.notEqual(frames(b)[0].samples, moved)
   assert.equal(frames(a)[1].samples, frames(b)[1].samples)
@@ -421,6 +424,7 @@ test('native table edits send one period and keep A/B independent', async () => 
   s.compare(0)
   s.undo()
   await Promise.resolve()
+  assert.equal(source(s.p).cycles.group, undefined)
   assert.deepEqual(frames(s.p)[0].samples, original)
   assert.deepEqual(packets.at(-1).waves, [])
 })

@@ -1,8 +1,8 @@
 function passTable(api, receive, source) {
-  const { buffer, count, length, mode } = source
+  const { buffer, count, length, mode, first = 0, last = 0 } = source
   const ptr = api.reserve(Math.ceil(buffer.byteLength / 8))
   new Uint8Array(api.memory.buffer, ptr, buffer.byteLength).set(new Uint8Array(buffer))
-  if (!receive(ptr, count, length, mode)) throw Error('Invalid wavetable')
+  if (!receive(ptr, count, length, mode, first, last)) throw Error('Invalid wavetable')
 }
 
 function packer(module) {

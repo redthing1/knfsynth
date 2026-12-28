@@ -10,6 +10,18 @@
 
 namespace knf {
 
+// one inclusive range applies to every frame in a scan. zeroes denote an
+// unassigned output, independent of where a part routes that output.
+struct table_group {
+  unsigned first{}, last{};
+
+  bool valid(unsigned samples) const noexcept {
+    return (!first && !last) || (first && first <= last && last < samples / 2);
+  }
+
+  bool operator==(const table_group&) const = default;
+};
+
 class wavetable {
 public:
   class preparation;
@@ -24,7 +36,7 @@ public:
     static constexpr float ratio = 1.f / 3;
     std::vector<float> data;
     std::vector<std::int16_t> tail;
-    float scale{};
+    float scale{}, group_scale{};
     unsigned stride{};
   };
 
@@ -62,8 +74,24 @@ public:
     unsigned offset;
   };
 
+  // a frame and each of its interpolation terms use the same layout.
+  // the selected levels occupy a compact tail of the ordinary buffer.
+  struct layout {
+    std::span<const band> full;
+    table_group group{};
+    band below{}, selected{};
+    unsigned primary{}, stride{};
+
+    layout() = default;
+    layout(unsigned samples, table_group);
+  };
+
+  const layout& storage() const noexcept {
+    return planes;
+  }
+
   std::span<const band> bands() const noexcept {
-    return levels;
+    return planes.full;
   }
 
   static bool accepts(unsigned samples) noexcept;
@@ -72,8 +100,12 @@ public:
       std::span<const float> samples, unsigned size = limits::cycle_samples
   );
 
-  explicit wavetable(std::span<const point>, const wavetable* previous = nullptr);
-  wavetable(std::span<const row>, mode, const wavetable* previous = nullptr);
+  explicit wavetable(
+      std::span<const point>, const wavetable* previous = nullptr, table_group group = {}
+  );
+  wavetable(
+      std::span<const row>, mode, const wavetable* previous = nullptr, table_group group = {}
+  );
 
   mode interpolation() const noexcept {
     return kind;
@@ -91,7 +123,7 @@ public:
     return unsigned(paths.size());
   }
 
-  bool matches(std::span<const row>, mode) const noexcept;
+  bool matches(std::span<const row>, mode, table_group group = {}) const noexcept;
   range across(double y) const noexcept;
   interval at(double position, unsigned path = 0) const noexcept;
 
@@ -110,7 +142,7 @@ private:
     std::vector<float> data;
 
     frame() = default;
-    frame(cycle, bool aligned);
+    frame(cycle, bool aligned, const layout&);
   };
 
   struct key {
@@ -126,7 +158,7 @@ private:
 
   mode kind{mode::linear};
   unsigned highest{};
-  std::span<const band> levels;
+  layout planes;
   std::vector<key> frames;
   std::vector<path> paths;
 };
@@ -146,7 +178,9 @@ class wavetable::preparation {
   unsigned next{}, units{};
 
 public:
-  preparation(std::span<const row>, mode, const wavetable* previous = nullptr);
+  preparation(
+      std::span<const row>, mode, const wavetable* previous = nullptr, table_group group = {}
+  );
 
   bool valid() const noexcept {
     return result.size() != 0;

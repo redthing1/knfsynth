@@ -1,5 +1,5 @@
 import { all } from '../editor/model/patch.js'
-import { nodeIds, fields, shapes } from '../knf/patch/catalog.js'
+import { nodeIds, fields, shapes, limits } from '../knf/patch/catalog.js'
 
 const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [kind, info.key]))
 
@@ -60,6 +60,8 @@ function commands() {
         return { type: m.type, pad: id(m.pad) }
       case 'listen':
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
+        if (m.band === 'tableGroup')
+          return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 2 }
         return {
           type: m.type,
           id: id(m.id),

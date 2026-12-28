@@ -18,7 +18,9 @@ struct tile {
   unsigned count, samples, blend, index;
   unsigned reuse, highest, terms;
   float scale;
-  unsigned space, padding;
+  unsigned space;
+  float group_scale;
+  table_group group;
 };
 
 constexpr unsigned keep_edge = ~0u;
@@ -29,9 +31,8 @@ struct storage {
   unsigned wave, edge;
 };
 
-storage estimate(unsigned samples) noexcept {
+storage estimate(unsigned samples, unsigned stride) noexcept {
   using residual = wavetable::residual;
-  const auto stride = table::storage_size(samples);
   const auto wave = (samples + stride) * sizeof(float);
   const auto edge = stride * (residual::keep * sizeof(float) +
                               (residual::terms - residual::keep) * sizeof(std::int16_t));
@@ -66,8 +67,9 @@ template <class T> bool take(input& in, std::vector<T>& values, unsigned count) 
 
 bool valid(const tile& h) noexcept {
   return h.count && h.count <= limits::table_frames && wavetable::accepts(h.samples) &&
-         h.blend < std::size(catalog::table_modes) && h.index < h.count &&
-         h.highest < h.samples / 2 && h.x >= 0 && h.x <= 1 && h.y >= 0 && h.y <= 1;
+         h.group.valid(h.samples) && h.blend < std::size(catalog::table_modes) &&
+         h.index < h.count && h.highest < h.samples / 2 && h.x >= 0 && h.x <= 1 && h.y >= 0 &&
+         h.y <= 1;
 }
 
 } // namespace
@@ -81,6 +83,7 @@ public:
     std::vector<table::step> plan;
     std::vector<point> originals;
     mode blend{};
+    layout planes;
     unsigned next{}, samples{}, space{};
 
     void send(unsigned i) {
@@ -98,22 +101,24 @@ public:
           0,
           0,
           i ? 0 : space,
-          0
+          0,
+          planes.group
       };
 
       std::optional<frame> wave;
       if (!step.reuse) {
-        wave.emplace(point.samples, blend == mode::aligned);
+        wave.emplace(point.samples, blend == mode::aligned, planes);
         h.highest = wave->highest;
       }
       std::shared_ptr<const residual> arc;
       if (step.incoming == table::edge::reuse) {
         h.terms = keep_edge;
       } else if (step.incoming == table::edge::build) {
-        arc = table::make_curve(originals[i - 1].samples, point.samples);
+        arc = table::make_curve(originals[i - 1].samples, point.samples, planes);
         if (arc) {
           h.terms = unsigned((arc->data.size() + arc->tail.size()) / arc->stride);
           h.scale = arc->scale;
+          h.group_scale = arc->group_scale;
         }
       }
 
@@ -131,7 +136,9 @@ public:
   public:
     bytes output;
 
-    bool begin(const double* at, unsigned count, unsigned n, unsigned method) {
+    bool begin(
+        const double* at, unsigned count, unsigned n, unsigned method, table_group group
+    ) {
       host::table_source source;
       if (!source.read(at, count, n, method)) {
         return false;
@@ -139,22 +146,24 @@ public:
 
       table::inventory old;
       old.mode = blend;
+      old.group = planes.group;
       old.frames.reserve(plan.size());
       for (unsigned i = 0; i < plan.size(); ++i) {
         old.frames.push_back({&originals[i].samples, !i || plan[i].row != plan[i - 1].row});
       }
 
-      auto changes = table::plan(source.rows, mode(method), old);
+      auto changes = table::plan(source.rows, mode(method), old, group);
       if (changes.size() != count) {
         return false;
       }
+      planes = layout(n, group);
       blend = mode(method);
       originals = std::move(source.points);
       plan = std::move(changes);
       next = 0;
       samples = n;
 
-      const auto cost = estimate(samples);
+      const auto cost = estimate(samples, planes.stride);
       space = count * frame_overhead;
       for (const auto& item : plan) {
         if (!item.reuse) {
@@ -197,16 +206,17 @@ public:
         transfer = wavetable(mode(h.blend));
         samples = h.samples;
         total = h.count;
-        transfer->levels = table::bands(samples);
+        transfer->planes = layout(samples, h.group);
         transfer->frames.reserve(total);
-        const auto cost = estimate(samples);
+        const auto cost = estimate(samples, transfer->planes.stride);
         if (h.space > total * (frame_overhead + cost.wave + cost.edge)) {
           return false;
         }
         host::reserve_pages(h.space);
       }
       if (!transfer || h.count != total || h.samples != samples ||
-          h.blend != unsigned(transfer->kind) || h.index != transfer->size()) {
+          h.blend != unsigned(transfer->kind) || h.group != transfer->planes.group ||
+          h.index != transfer->size()) {
         return false;
       }
 
@@ -223,11 +233,12 @@ public:
       }
       ++rows.back().end;
 
-      const auto stride = table::storage_size(samples);
+      const auto stride = dest.planes.stride;
       const auto* old = prior();
       auto& k = keys.emplace_back(key{h.x, {}, {}});
       if (h.reuse) {
-        if (!old || h.reuse > old->size() || old->levels.size() != dest.levels.size() ||
+        if (!old || h.reuse > old->size() || old->bands().size() != dest.bands().size() ||
+            old->planes.group != dest.planes.group ||
             (old->kind == mode::aligned) != (dest.kind == mode::aligned)) {
           return false;
         }
@@ -260,6 +271,7 @@ public:
       auto arc = std::make_shared<residual>();
       arc->stride = stride;
       arc->scale = h.scale;
+      arc->group_scale = h.group_scale;
       const auto full = std::min(residual::keep, h.terms);
       if (!take(in, arc->data, full * stride) ||
           !take(in, arc->tail, (h.terms - full) * stride)) {
@@ -333,10 +345,10 @@ drawing_data prepared_table() {
   return incoming.result();
 }
 
-bool start_table(const double* at, unsigned count, unsigned n, unsigned blend) KNF_EXPORT(
-    start_table
-) {
-  return outgoing.begin(at, count, n, blend);
+bool start_table(
+    const double* at, unsigned count, unsigned n, unsigned blend, unsigned first, unsigned last
+) KNF_EXPORT(start_table) {
+  return outgoing.begin(at, count, n, blend, {first, last});
 }
 
 unsigned pack_table() KNF_EXPORT(pack_table) {

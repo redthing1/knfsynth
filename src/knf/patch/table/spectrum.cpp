@@ -149,7 +149,8 @@ wavetable::cycle wavetable::from_period(std::span<const float> samples, unsigned
   return result;
 }
 
-wavetable::frame::frame(cycle input, bool aligned) : original(std::move(input)) {
+wavetable::frame::frame(cycle input, bool aligned, const layout& planes)
+    : original(std::move(input)) {
   auto spectrum = spectrum_of(original);
   double tail = 0;
   for (unsigned h = unsigned(spectrum.size()) - 1; h; --h) {
@@ -166,8 +167,8 @@ wavetable::frame::frame(cycle input, bool aligned) : original(std::move(input)) 
       spectrum[h] = {0, -std::hypot(bin.real, bin.imag)};
     }
   }
-  data.resize(storage_size(unsigned(original.size())));
-  bake(spectrum, data);
+  data.resize(planes.stride);
+  bake(spectrum, data, planes);
 }
 
 } // namespace knf

@@ -4,7 +4,15 @@ import { onContext, openCommands } from '../../fabric/menu.js'
 import { canvas, svg } from '../../fabric/plot.js'
 import { symbol } from '../../fabric/symbols.js'
 import { fmt, freq } from '../../fabric/parameter.js'
-import { amplitude, angle, binValue, brush, levelAt, spectrumOf } from '../../model/harmonics.js'
+import {
+  amplitude,
+  angle,
+  binValue,
+  brush,
+  harmonicRange,
+  levelAt,
+  spectrumOf
+} from '../../model/harmonics.js'
 import { clamp } from '../../model/patch.js'
 import { editor, harmonicSelection } from '../../workspace/context.js'
 import { tap, followSelection } from '../../workspace/listening.js'
@@ -13,11 +21,12 @@ import { live, refresh, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { drawBars, drawingNumber } from '../drawing.js'
 import { grid, frameData, current } from './actions.js'
+import { groupAction, groupButton, groupOutput } from './group.js'
 import { navigator, numberStrip, selectBand } from './harmonic_range.js'
 
 const wave = (m) => spectrumOf(frameData(m)[current(m)].samples)
 const selected = (v, h) => h >= v.i && h <= v.last
-const name = (v) => (v.i === v.last ? String(v.i) : v.i + '–' + v.last)
+const name = (v) => harmonicRange(v.i, v.last)
 const paint = (m, v) => brush(frameData(m), current(m), v.radius)
 
 export function harmonicView(m) {
@@ -204,6 +213,7 @@ function actions(plot, m, v, count) {
         change('Lower 6 dB', amplitude, -6),
         change('Raise 6 dB', amplitude, 6),
         change('Flip phase', angle, 180),
+        groupAction(m, v),
         cmd('Select visible', () => selectBand(v, v.left, v.left + count - 1))
       ],
       point
@@ -264,9 +274,18 @@ export function harmonics(m, { v, count, total }) {
   })
   return div(
     'harmonic-editor',
-    row('harmonic-tools', modes, value(m, v, axis), tap(m, 'harmonics'), gap(), reach(m, v)),
+    row(
+      'harmonic-tools',
+      modes,
+      value(m, v, axis),
+      tap(m, 'harmonics'),
+      groupButton(m, v),
+      gap(),
+      reach(m, v)
+    ),
     plot,
-    numberStrip(v, count, inspect),
-    navigator(v, count, total, () => wave(m))
+    numberStrip(v, count, inspect, grid(m).group),
+    navigator(v, count, total, () => wave(m), grid(m).group),
+    groupOutput(m)
   )
 }

@@ -8,6 +8,8 @@ const gain = (db) => (db <= silence ? 0 : Math.pow(10, db / 20))
 const db = (level) => Math.max(silence, 20 * Math.log10(level))
 const wrap = (degrees) => degrees - 360 * Math.floor((degrees + 180) / 360)
 
+export const harmonicRange = (first, last) => (first === last ? String(first) : first + '–' + last)
+
 export const amplitude = {
   name: 'Level',
   min: silence,

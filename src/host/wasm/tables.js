@@ -20,11 +20,23 @@ function writePeriod(dest, offset, period) {
 // a drawing may be changed in place before its turn on the worker.
 // freeze only its native input precision, including the double knots.
 function tableSource(value) {
-  const { blend, rows } = gridOf(value)
+  const { blend, rows, group } = gridOf(value)
   const count = frameCount(value)
   const length = rows[0]?.frames[0]?.samples?.length
   if (!count || count > limits.tableFrames || !length || length > limits.tableSamples)
     throw Error('Invalid wavetable')
+
+  if (
+    group !== undefined &&
+    (!Array.isArray(group) ||
+      group.length !== 2 ||
+      !Number.isInteger(group[0]) ||
+      !Number.isInteger(group[1]) ||
+      group[0] < 1 ||
+      group[0] > group[1] ||
+      group[1] >= length / 2)
+  )
+    throw Error('Invalid harmonic group')
 
   const buffer = new ArrayBuffer(count * (16 + 4 * length))
   const positions = new Float64Array(buffer, 0, count * 2)
@@ -47,11 +59,12 @@ function tableSource(value) {
       writePeriod(samples, i++ * length, frame.samples)
     }
   }
-  return { buffer, count, length, mode: blendIndex(blend) }
+  return { buffer, count, length, mode: blendIndex(blend), first: group?.[0], last: group?.[1] }
 }
 
 function sameTable(a, b) {
   if (a.mode !== b.mode || a.count !== b.count || a.length !== b.length) return false
+  if (a.first !== b.first || a.last !== b.last) return false
   const left = new Uint32Array(a.buffer)
   const right = new Uint32Array(b.buffer)
   for (let i = 0; i < left.length; ++i) if (left[i] !== right[i]) return false

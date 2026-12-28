@@ -2,7 +2,8 @@
 // an empty id explicitly sends just this band straight to the amp.
 const bands = {
   wave: ['Low', 'High'],
-  bank: ['Rest', 'Group']
+  bank: ['Rest', 'Group'],
+  table: ['Rest', 'Group']
 }
 
 export const restName = (m) => bands[m.kind]?.[0]
