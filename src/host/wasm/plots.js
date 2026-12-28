@@ -326,6 +326,10 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, ptr, samples).slice()
     },
+    fieldRelief(seed, ridges, time, rate) {
+      bind()
+      return new Float32Array(buffer, api.field_relief(seed, ridges, time, rate), 360)
+    },
     partialTaper: api.partial_taper,
     retention: api.partial_retention,
     partials(m, key = 60) {

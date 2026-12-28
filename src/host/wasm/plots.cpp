@@ -8,6 +8,7 @@
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/string.hpp"
+#include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
@@ -442,6 +443,27 @@ const float* contact_wave(
     std::copy_n(channel.begin(), n, audio.data() + i);
   }
   return audio.data();
+}
+
+const float* field_relief(unsigned seed, double ridges, double time, double rate) KNF_EXPORT(
+    field_relief
+) {
+  // average power over each display column so the fine detail stays legible.
+  static std::array<float, 360> profile;
+  constexpr unsigned samples = 16;
+  const double speed = 1000 / time;
+  const double depth = dsp::field_surface::depth(ridges, speed);
+  const dsp::field_surface surface(seed, speed / rate);
+  for (unsigned x = 0; x < profile.size(); ++x) {
+    double sum = 0;
+    for (unsigned i = 0; i < samples; ++i) {
+      const double t = (x + (i + .5) / samples) / profile.size();
+      const double weight = surface.pressure(t, depth);
+      sum += weight * weight;
+    }
+    profile[x] = float(std::sqrt(sum / samples));
+  }
+  return profile.data();
 }
 
 double* offsets() KNF_EXPORT(partial_offsets) {

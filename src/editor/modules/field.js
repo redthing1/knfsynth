@@ -1,8 +1,9 @@
+import { math } from '../../host/wasm/module.js'
 import { limits, bandEdges } from '../../knf/patch/catalog.js'
 import { nearestFrame } from '../../knf/patch/frames.js'
-import { div, row, span, gap, icon } from '../fabric/elements.js'
+import { div, row, span, gap, icon, mark } from '../fabric/elements.js'
 import { ms, freq, fmt } from '../fabric/parameter.js'
-import { canvas, svg } from '../fabric/plot.js'
+import { canvas, svg, fill, curve } from '../fabric/plot.js'
 import { bank, fieldBands } from '../model/bank.js'
 import { clamp } from '../model/patch.js'
 import { scaledTime } from '../model/timing.js'
@@ -78,9 +79,53 @@ function remove(m) {
   )
 }
 
+// moving a finger over the map should leave the spectral drawing intact.
+// keep frame editing on the tabs along the top in manual mode.
+function scrubArea(map, m) {
+  const strip = mark(div('field-scrub'), 'Drag to scan · Shift for fine movement')
+  const cursor = span('locator')
+  strip.append(cursor)
+  map.append(strip)
+  map.classList.add('manual')
+
+  drag(
+    strip,
+    'Scan ' + m.name,
+    () => val(m, 'seek'),
+    (q, start) => {
+      const value = q.ev.shiftKey ? start + q.dx * 10 : q.x * 100
+      editor.session.update(m, 'seek', value)
+      read('Position', fmt(val(m, 'seek')) + ' %')
+    }
+  )
+  live(strip, () => {
+    cursor.style.left = val(m, 'seek') + '%'
+  })
+}
+
+function relief(map, m) {
+  const trace = map.trace('relief')
+  let previous = ''
+  return () => {
+    const seed = val(m, 'seed')
+    const amount = val(m, 'ridges')
+    // use a single one-second pass as the scale for a freehand gesture.
+    const time = manual(m) ? 1000 : val(m, 'time') * scaledTime(editor.session, m, 'time', tempo())
+    const rate = editor.audio?.sampleRate || 48000
+    const id = [seed, amount, time, rate].join('/')
+    if (id === previous) return
+    previous = id
+    if (!amount) return trace('')
+    const profile = math.fieldRelief(seed, amount, time, rate)
+    const last = profile.length - 1
+    const height = 0.13 * Math.min(1, amount / 20)
+    trace(fill(curve(last, (x) => 1 - height * profile[Math.round(x * last)])))
+  }
+}
+
 function timeMap(m) {
   const map = canvas(
-    (manual(m) ? 'Position' : 'Time') + ' → · high frequencies at the top. Pick a line or drag it.',
+    (manual(m) ? 'Position' : 'Time') + ' → · high frequencies at the top. Drag a frame marker.',
     'field-time'
   )
   const id = 'field' + serial++ + '-'
@@ -113,11 +158,14 @@ function timeMap(m) {
     )
     return cells
   })
+  const texture = !isBank && relief(map, m)
   const markers = frames(m).map((_, i) => map.handle(String(i + 1), 'frame-handle'))
   const now = map.handle('Playing', 'locator')
   now(-1, 0)
   activePlot(map, m, (info) => now(info?.cursor?.[m.id] ?? -1, 0))
-  live(map, () => {
+  if (manual(m)) scrubArea(map, m)
+  timed(map, () => {
+    if (texture) texture()
     const index = selected(m)
     const points = map.querySelectorAll('.frame-handle')
     frames(m).forEach((point, j) => {

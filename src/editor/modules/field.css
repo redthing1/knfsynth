@@ -1,0 +1,30 @@
+.field-time .relief {
+  stroke: none;
+  fill: var(--knf-signal);
+  opacity: 0.68;
+}
+.field-time.manual .frame-handle:not(.chosen) {
+  height: min(14px, 36%);
+}
+.field-time.manual .frame-handle:not(.chosen):before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: 0;
+  border: 3px solid transparent;
+  border-top-color: var(--knf-ink);
+  opacity: 0.65;
+}
+.field-scrub {
+  position: absolute;
+  inset: min(14px, 36%) 0 0;
+  cursor: ew-resize;
+}
+.field-scrub .locator:before {
+  top: auto;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  left: -2px;
+  background: var(--knf-gold);
+}
