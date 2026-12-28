@@ -1,3 +1,4 @@
+import { filterEngines } from '../../knf/patch/catalog.js'
 import { chain } from '../model/chain.js'
 import { menu } from '../fabric/controls.js'
 import {
@@ -350,13 +351,13 @@ function swapEditor(id) {
   if (!card(id)) return false
   const restore = rememberPaths()
 
-  // a different oscillator can change the available FM and sync connections
-  // on its workingChain. inserts only change their own controls.
+  // exchanging a source changes the available FM and sync links.
+  // exchanging an insert can extend or interrupt the neighbouring response.
   const m = get(id)
   const b = part(id)
   const affected = b?.sources.includes(m)
     ? b.sources
-    : [m, ...devices(b).filter((item) => item.lanes)]
+    : devices(b).filter((item) => item === m || item.lanes || filterEngines.includes(item.kind))
   for (const node of affected) {
     const big = layout === 'Desk' || v.detail.has(node.id)
     if (layout === 'Desk' && panelRoot(node.id) !== node.id) continue

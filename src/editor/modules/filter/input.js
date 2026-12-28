@@ -1,12 +1,12 @@
-import { limits } from '../../knf/patch/catalog.js'
-import { menu } from '../fabric/controls.js'
-import { cmd, row, short } from '../fabric/elements.js'
-import { symbol } from '../fabric/symbols.js'
-import { filterInputChoice } from '../model/choices.js'
-import { chainNodes } from '../model/patch.js'
-import { editor, get, part } from '../workspace/context.js'
-import { audibleItem, moduleMenu } from '../workspace/module_items.js'
-import { open, openGroup } from '../workspace/navigation.js'
+import { limits } from '../../../knf/patch/catalog.js'
+import { menu } from '../../fabric/controls.js'
+import { cmd, row, short } from '../../fabric/elements.js'
+import { symbol } from '../../fabric/symbols.js'
+import { filterInputChoice } from '../../model/choices.js'
+import { chainNodes } from '../../model/patch.js'
+import { editor, get, part } from '../../workspace/context.js'
+import { audibleItem, moduleMenu } from '../../workspace/module_items.js'
+import { open, openGroup } from '../../workspace/navigation.js'
 
 export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-link') {
   return short(

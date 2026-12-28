@@ -50,8 +50,9 @@ import { tableLink } from './table/frames.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
-import { filterBody } from './filter.js'
-import { filterTargets } from './filter_input.js'
+import { filterBody } from './filter/editor.js'
+import { responseButton } from './filter/path.js'
+import { filterTargets } from './filter/input.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
 import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
@@ -158,6 +159,10 @@ function cap(m, big) {
   }
   n.append(gap())
   drawingLink(n, m)
+  if (m.kind === 'parallel' || filterEngines.includes(m.kind)) {
+    const combine = responseButton(m)
+    if (combine) n.append(combine)
+  }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
   if (m.kind === 'echo') n.append(beatMenu(m))
   if (['body', 'drive', 'chorus'].includes(m.kind))

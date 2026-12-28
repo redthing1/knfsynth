@@ -34,7 +34,9 @@ On a filter inside a part, choose **+ FM**. Audition an existing source or add a
 
 Try [Spar](../web/index.html#spar/desk). Pull **Strike** down to hear the brass without its metallic attack. **Reach** moves the upper stack while the bass stays centred. Follow **Tine FM →** and change Ratio, or play the FM depth with pressure. Switch to B to hear a rounder attack.
 
-Open [Pincer](../web/index.html#pincer/desk) and press **Play**. Turn **Snap** down and move **Pinch**. A closes a high-pass and a low-pass around the note. B gives them the same input and adds the results. **Clamp** brings in the clipped sound. Bring Snap back up and play harder for a faster attack. In **Strip** change **Gesture** to **Filters**, then click **2 editors** to work on both curves.
+Open [Pincer](../web/index.html#pincer/desk) and press **Play**. Turn **Snap** down and move **Pinch**. A closes a high-pass and a low-pass around the note. B gives them the same input and adds the results. **Clamp** brings in the clipped sound. Bring Snap back up and play harder for a faster attack. Click **Response** on either filter or the mixer.
+
+Drag a number on the combined curve for cutoff and resonance. **Shift** slows the drag. Hover to read frequency and gain, or right-click to type a cutoff. The dashed line is the selected filter. The solid curve shows the result at low level, including phase cancellation, dry sound and branch levels. It stops at processors such as Drive and at independent source groups. Use the headphones to check what happens under drive. **Esc** returns to the previous view.
 
 Open [Sweep](../web/index.html#sweep/desk). Under the filter graph, choose **Sweep**. Click **Mid**, then **Notch** or **Band**. Turn **Morph** through that middle sound from low-pass to high-pass. **Centre** blends the two midpoints. Drag the plot for cutoff and resonance. Above 90% resonance a short attack can start a ringing tone. Raise **Input** to compress it. The line shows the response at low levels. The meter under Input shows how hard the filter is working.
 

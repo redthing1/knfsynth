@@ -156,8 +156,18 @@ export function plots(api) {
   }
 
   function transfer(m, freq, key = 60, rate = 48000) {
-    const at = api.transfer(set(m.kind, m), freq, key, rate) / 8
-    return [values[at], values[at + 1]]
+    return filterCurve(m, [freq], key, rate)
+  }
+
+  function filterCurve(m, frequencies, key, rate) {
+    const type = set(m.kind, m)
+    const curve = new Float64Array(frequencies.length * 2)
+    for (let i = 0; i < frequencies.length; i++) {
+      const at = api.transfer(type, frequencies[i], key, rate) / 8
+      curve[i * 2] = values[at]
+      curve[i * 2 + 1] = values[at + 1]
+    }
+    return curve
   }
 
   function chorus(m, phase) {
@@ -237,6 +247,7 @@ export function plots(api) {
     waveSamples,
     levels,
     transfer,
+    filterCurve,
     echo,
     chorus,
     room,

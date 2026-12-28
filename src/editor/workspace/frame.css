@@ -439,16 +439,16 @@ body {
 #context .builders {
   margin-left: auto;
 }
-#context .desk-nav {
+:is(#context, .combined-response) .desk-nav {
   flex: 1;
   gap: 2px;
 }
-#context .desk-nav > .kf-btn {
+:is(#context, .combined-response) .desk-nav > .kf-btn {
   flex: none;
   padding-inline: 1px;
   width: 18px;
 }
-#context .desk-items {
+:is(#context, .combined-response) .desk-items {
   flex: none;
   width: max-content;
   gap: 3px;
@@ -616,12 +616,12 @@ body {
 #top .clear-tap.kf-btn:hover {
   color: var(--knf-focus);
 }
-#context .desk-chain {
+:is(#context, .combined-response) .desk-chain {
   flex: 1;
   overflow: auto;
   scrollbar-width: none;
 }
-#context .desk-chain .kf-btn {
+:is(#context, .combined-response) .desk-chain .kf-btn {
   flex: none;
 }
 .knf .map-return .quick-flow {

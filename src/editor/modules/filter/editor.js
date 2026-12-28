@@ -1,5 +1,6 @@
-import { filterInput } from './filter_input.js'
-import { math } from '../../host/wasm/module.js'
+import { response, filterDrag, probe } from './curve.js'
+import { filterInput } from './input.js'
+import { math } from '../../../host/wasm/module.js'
 import {
   filterEngines,
   ringingFilters,
@@ -7,17 +8,26 @@ import {
   fields,
   labels,
   carries
-} from '../../knf/patch/catalog.js'
-import { group, select } from '../fabric/controls.js'
-import { div, row, span, $, $$ } from '../fabric/elements.js'
-import { freq, Parameter } from '../fabric/parameter.js'
-import { canvas, curve, fill } from '../fabric/plot.js'
-import { replace } from '../model/compose.js'
-import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
-import { val, param, signal, part, tint, get, editor, soundingPitch } from '../workspace/context.js'
-import { choice, pair, drag } from '../workspace/controls.js'
-import { live, motion, activePlot } from '../workspace/live.js'
-import { switchType } from '../workspace/module_items.js'
+} from '../../../knf/patch/catalog.js'
+import { group, select } from '../../fabric/controls.js'
+import { div, row, span, $, $$ } from '../../fabric/elements.js'
+import { freq, Parameter } from '../../fabric/parameter.js'
+import { canvas, fill } from '../../fabric/plot.js'
+import { replace } from '../../model/compose.js'
+import { clamp, incoming, copy, lookup, read } from '../../model/patch.js'
+import {
+  val,
+  param,
+  signal,
+  part,
+  tint,
+  get,
+  editor,
+  soundingPitch
+} from '../../workspace/context.js'
+import { choice, pair, drag } from '../../workspace/controls.js'
+import { live, motion, activePlot } from '../../workspace/live.js'
+import { switchType } from '../../workspace/module_items.js'
 
 function attenuation(m, label, key, description, range = 24) {
   const meter = span('saturation')
@@ -110,18 +120,6 @@ function exchanged(m, kind) {
   return other
 }
 
-function response(model, key, rate, cut) {
-  const at = cut.fraction(math.cutoff(model, key, rate))
-  const height = (t) => {
-    const [re, im] = math.transfer(model, cut.min * (cut.max / cut.min) ** t, key, rate)
-    return clamp(0.4 - 0.31 * Math.log10(Math.max(0.001, Math.hypot(re, im))), 0.06, 0.94)
-  }
-  // sample the exact cutoff, even when a narrow notch lies between pixels.
-  const left = curve(Math.max(1, Math.round(at * 148)), height, 0, at)
-  const right = curve(Math.max(1, Math.round((1 - at) * 148)), height, at, 1)
-  return left + 'L' + right.slice(1)
-}
-
 export function filterBody(m, big) {
   const g = canvas('Drag horizontally for cutoff, vertically for resonance', 'filter')
   const travel = m.driver && g.trace('fm-range')
@@ -130,6 +128,7 @@ export function filterBody(m, big) {
   const area = g.trace('shade')
   const line = g.trace()
   const point = g.handle()
+  const inspect = probe(g)
   const ghost = g.trace('other-filter')
   const cut = param(m, 'cut')
   const resonance = param(m, 'q')
@@ -144,7 +143,7 @@ export function filterBody(m, big) {
       model[k] = k === 'on' ? 1 : signal(m, k, controls)
       if (other && carries(m.kind, other.kind, k)) other[k] = model[k]
     }
-    const path = response(model, key, rate, cut)
+    const path = response(model, key, rate, cut, inspect)
     if (other) ghost(response(other, key, rate, cut))
     if (!controls) saved = path
     base(controls ? saved : '')
@@ -154,14 +153,12 @@ export function filterBody(m, big) {
     const ringing = ringingFilters.includes(m.kind) && model.q > resonanceOnset
     g.text(freq(math.cutoff(model, key, rate)) + (ringing ? ' · Ring' : ''))
   }
+  g.fieldAt = () => $('[data-control="' + m.id + '.cut"]', g.closest('[data-module]'))
   drag(
     g,
     'Shape filter',
-    () => true,
-    (q) => {
-      editor.session.update(m, 'cut', cut.at(q.x))
-      editor.session.update(m, 'q', resonance.at((0.91 - q.y) / 0.82))
-    }
+    (start) => filterDrag({ m, cut, q: resonance }, start),
+    (point, move) => move(point)
   )
   live(g, () => paint(null))
   activePlot(g, m, (info) => {

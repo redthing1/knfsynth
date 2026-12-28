@@ -2,6 +2,9 @@ import { motionTargets } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
 import { span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
 import { fullEditor } from '../modules/panel.js'
+import { filterPath } from '../model/filter_path.js'
+import { responsePanel } from '../modules/filter/path.js'
+import { focusPath } from '../workspace/flow.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
 import { part, get, editor } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
@@ -45,6 +48,16 @@ function refreshGroup() {
   const { view: v } = editor,
     a = v.together
   if (!a) return
+  if (a.response) {
+    const id = editor.session.panelId(v.focus)
+    const path = filterPath(editor.session.p, get(id))
+    if (!path) {
+      v.together = null
+      return
+    }
+    a.paths = [...path.splits.map((m) => m.id + '.mix'), ...path.filters.map((m) => m.id + '.cut')]
+    a.path = path
+  }
   const current = groupTargets(a.paths)
   if (!current.ids.includes(editor.session.panelId(v.focus))) {
     v.together = null
@@ -69,6 +82,12 @@ function back() {
 
 function header(region) {
   const group = editor.view.together
+  const backButton = short('Back to ' + editor.layout, '‹ ' + editor.layout, back)
+  if (group.response) {
+    const id = editor.session.panelId(editor.view.focus)
+    region.append(backButton, span('desk-owner', group.title), focusPath(part(id), id))
+    return
+  }
   const strip = row('desk-items')
   for (const id of group.ids) {
     const m = get(id)
@@ -78,11 +97,7 @@ function header(region) {
     b.dataset.jump = id
     strip.append(b)
   }
-  region.append(
-    short('Back to ' + editor.layout, '‹ ' + editor.layout, back),
-    span('desk-owner', group.title),
-    browseChain(strip)
-  )
+  region.append(backButton, span('desk-owner', group.title), browseChain(strip))
 }
 
 function board() {
@@ -90,6 +105,7 @@ function board() {
   const initial = !group.pages
   group.pages ??= new Map()
   const n = div('board together')
+  if (group.response) n.append(responsePanel(group.path))
   for (const id of group.ids) {
     const m = get(id)
     const panel = motionTargets.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
@@ -104,6 +120,13 @@ function board() {
   }
   n.fit = () => {
     const { cols } = deskSpace(n.parentNode)
+    if (group.response) {
+      const width = Math.min(cols, Math.max(2, group.path.filters.length))
+      const span = Math.max(1, width - Number(!!group.path.splits.length))
+      n.firstChild.style.gridColumn = 'span ' + span
+      sizeBoard(n, width, group.ids.length + span)
+      return
+    }
     const across = group.ids.length === 3 && n.parentNode.clientWidth >= 1038
     sizeBoard(n, across ? 3 : Math.min(cols, group.ids.length), group.ids.length)
     if (across) n.style.maxHeight = '510px'

@@ -38,7 +38,7 @@ function groupTargets(paths) {
   return { ids: [...ids], fields }
 }
 
-function openGroup(title, paths) {
+function openGroup(title, paths, response = false) {
   const { ids, fields } = groupTargets(paths)
   if (!ids.length) return
   const { view: v } = editor
@@ -50,7 +50,7 @@ function openGroup(title, paths) {
     width: editors.clientWidth,
     height: editors.clientHeight
   }
-  v.together = { title, previous, paths: [...paths], ids, fields }
+  v.together = { title, previous, paths: [...paths], ids, fields, response }
   v.drawingId = null
   v.scroll.Together = 0
   if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
@@ -164,6 +164,10 @@ function open(target, detail = false) {
       v.focus = target
       v.part = b?.id || 'bus'
       if (!$('.together')) editor.redraw.editors()
+      else if (v.together.response) {
+        editor.redraw.context()
+        refresh()
+      }
       selected()
       reveal(id)
       return
@@ -202,6 +206,10 @@ function highlight(id) {
   if (id === editor.view.focus) return
   editor.view.focus = id
   if (!editor.view.together && editor.layout === 'Desk') editor.redraw.context()
+  if (editor.view.together?.response) {
+    editor.redraw.context()
+    refresh()
+  }
   selected()
   revealPart()
 }

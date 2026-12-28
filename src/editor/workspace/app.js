@@ -7,6 +7,7 @@ import { repeat } from '../model/repeat.js'
 import { traceAssignments } from './assignments.js'
 import { dragNode } from './drag.js'
 import { lower, peek } from '../panels/modulation.js'
+import { together } from '../panels/together.js'
 import { routeDetail } from '../panels/route_detail.js'
 import { showPattern } from '../panels/pattern.js'
 import {
@@ -294,6 +295,7 @@ function listen() {
       if (!$('[data-active]')) {
         if (routeDetail.escape()) return
         if (editor.view.drawingId) return closeDrawing()
+        if (editor.view.together) return together.back()
         viewListen('')
         stop()
       }

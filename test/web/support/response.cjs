@@ -1,6 +1,7 @@
 'use strict'
 const { engine, math, library, renderNote } = require('../setup.cjs')
 const { addPart, insert, replace } = require('../../../src/editor/model/compose.js')
+const { chainNodes, copy, uid } = require('../../../src/editor/model/patch.js')
 const { build } = require('../../../src/editor/model/create.js')
 const { media } = require('../../../src/editor/model/material.js')
 const rate = 48000
@@ -22,8 +23,13 @@ function filter(m, key, sr, input) {
     },
     { a: 0.1, d: 0.1, s: 100, level: 0, pan: -100 }
   )
-  const effect = insert(patch, layer, m.kind)
-  Object.assign(effect, m, { id: effect.id })
+  if (Array.isArray(m)) {
+    layer.fx = copy(m)
+    for (const node of chainNodes(layer.fx)) node.id = uid(patch)
+  } else {
+    const effect = insert(patch, layer, m.kind)
+    Object.assign(effect, m, { id: effect.id })
+  }
   patch.echo.on = 0
   patch.main.level = -36
 
@@ -40,12 +46,12 @@ function filter(m, key, sr, input) {
   const gain = math.db(patch.main.level)
   return out.map((x) => x / gain)
 }
-function measure(m, f, level = 0.00001, sr = rate) {
+function measure(m, f, level = 0.00001, sr = rate, expected) {
   const n = sr / 2,
     input = new Float32Array(n)
   for (let i = 0; i < n; i++) input[i] = level * Math.cos((2 * Math.PI * i * f) / sr)
   const x = filter(m, 60, sr, input)
-  const [u, v] = math.transfer(m, f, 60, sr)
+  const [u, v] = expected ?? math.transfer(m, f, 60, sr)
   let a = 0,
     b = 0
   for (let i = n / 2; i < n; i++) {

@@ -55,6 +55,15 @@ function showEditor(node, region) {
     return
   }
   into(row || node, region)
+  const header = node.parentNode?.firstElementChild
+  if (
+    header?.classList.contains('combined-response') &&
+    getComputedStyle(node).position !== 'sticky' &&
+    getComputedStyle(header).position === 'sticky'
+  ) {
+    const clipped = header.getBoundingClientRect().bottom - node.getBoundingClientRect().top
+    if (clipped > 0) region.scrollTop -= clipped
+  }
 }
 
 function editorRegion(node) {
