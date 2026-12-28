@@ -6,6 +6,7 @@ import { get, part, editor } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { listen } from './listening.js'
 import { refresh } from './live.js'
+import { into } from './scroll.js'
 
 function setView(view) {
   if (view === editor.layout && !editor.view.drawingId && !editor.view.together) return
@@ -129,11 +130,10 @@ function open(target, detail = false) {
     return
   }
   if (modulators.includes(m.kind) && !v.together?.ids.includes(id)) {
-    v.aux = 'Motion'
-    v.firstMod = id
-    v.fold = false
-    editor.redraw.dock()
-    reveal(id)
+    setDock('Motion')
+    // a timeline row and its editor can share the same module id.
+    const strip = $('.motions')
+    into($('[data-module="' + id + '"]', strip), strip)
     return
   }
   const source = part(target)
