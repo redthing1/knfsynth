@@ -44,6 +44,8 @@ function shortcuts() {
     ...(kit ? [] : [['Z · X', 'Octave down · up']]),
     ['Space · Esc', 'Loop · stop all'],
     ['1 – 4', recall.layouts.join(' · ')],
+    [' /   ·   [ ]', 'Find sound · previous / next'],
+    ['⌘ / Ctrl O', 'Open patch'],
     ['Shift + drag', 'Fine adjustment'],
     ['Enter', 'Type value'],
     ['Double-click', 'Reset'],

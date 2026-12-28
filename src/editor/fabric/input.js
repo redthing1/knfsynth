@@ -171,7 +171,9 @@ function valueMenu(node, more = [], point) {
     node,
     p.name,
     [
-      { name: 'Enter value…', hint: p.format(), action: () => entry(node) },
+      ...(p.options || node.classList.contains('kf-flag')
+        ? []
+        : [{ name: 'Enter value…', hint: p.format(), action: () => entry(node) }]),
       { name: 'Reset', hint: p.format(p.home), action: () => p.reset() },
       ...more
     ],

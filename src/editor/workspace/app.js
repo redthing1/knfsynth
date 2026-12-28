@@ -28,7 +28,8 @@ import { keep } from './strip.js'
 import { endAudition } from './audition.js'
 import { get, param, editor } from './context.js'
 import { createDocuments } from './documents.js'
-import { save } from './files.js'
+import { save, openFile } from './files.js'
+import { browse } from '../library/browser.js'
 import { reveal, toggleMap, selected } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
@@ -256,6 +257,10 @@ function listen() {
         e.preventDefault()
         changeHistory(() => editor.session.undo(e.shiftKey))
       }
+      if (k === 'o' && !editor.session.pending) {
+        e.preventDefault()
+        openFile()
+      }
       if (k === 's') {
         e.preventDefault()
         save(e.shiftKey)
@@ -264,6 +269,14 @@ function listen() {
     }
     if (e.altKey || e.repeat) return
     if ($('[data-active]') && ['v', '?', 'z', 'x', '1', '2', '3', '4', 'q'].includes(k)) return
+    if (k === '/' || k === '[' || k === ']') {
+      e.preventDefault()
+      if (!editor.session.pending && !$('[data-active]')) {
+        if (k === '/') browse('open')
+        else editor.documents.cycle(k === '[' ? -1 : 1)
+      }
+      return
+    }
     if (k === 'q' && !editor.session.pending) {
       e.preventDefault()
       keep(

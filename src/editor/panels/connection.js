@@ -45,7 +45,7 @@ function independent(l) {
   })
 }
 
-function actions(l) {
+function routeActions(l) {
   const from = get(l.from)
   const list = []
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
@@ -188,7 +188,7 @@ function signedDepth(l) {
 }
 
 function routeOptions(l) {
-  return menu('Connection options', () => actions(l), '', 'plain')
+  return menu('Connection options', () => routeActions(l), '', 'plain')
 }
 
 function responseControls(l, visit) {
@@ -227,5 +227,6 @@ export {
   responseControls,
   routeControls,
   routeOptions,
+  routeActions,
   signedDepth
 }

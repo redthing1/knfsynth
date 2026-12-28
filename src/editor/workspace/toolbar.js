@@ -1,3 +1,5 @@
+import { onContext, openCommands } from '../fabric/menu.js'
+import { initialSound } from '../model/library.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, pressed, id, $, $$, icon, short, cmd } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
@@ -22,6 +24,32 @@ export function changeHistory(action) {
   }
 }
 
+function patchActions() {
+  const s = editor.session
+  const initial = initialSound(s.p.device)
+  return [
+    cmd(initial.title, () => changeHistory(() => s.useSound(initial.open().patch)), 'reset'),
+    { ...cmd('Browse sounds…', () => browse('open')), hint: '/' },
+    cmd('Save patch…', () => save()),
+    cmd('Save A + B…', () => save(true)),
+    cmd('Open patch…', openFile, 'folder'),
+    ...(editor.host.device
+      ? []
+      : [
+          s.kit
+            ? cmd('Play ' + s.padData.name + ' in Voice', () => playAs(s.padData))
+            : cmd('Play ' + midi(editor.view.note) + ' in Drum', () => playAs())
+        ]),
+    cmd('Rename…', () =>
+      ask('Patch name', s.p.name, (t) => s.edit('Rename patch', (p) => (p.name = t)))
+    ),
+    {
+      ...cmd('Reset this side', () => changeHistory(() => s.reset()), 'reset'),
+      hint: s.initial[s.active].name
+    }
+  ]
+}
+
 function renderTop() {
   const { select, cycle } = editor.documents
   const s = editor.session
@@ -35,28 +63,10 @@ function renderTop() {
   preset.setAttribute('aria-haspopup', 'dialog')
   preset.append(symbol('down'))
   preset.id = 'patch'
-  const file = menu(
-    'Save, open or reset',
-    () => [
-      cmd('Save patch…', () => save(), 'check'),
-      cmd('Save A + B…', () => save(true), 'check'),
-      cmd('Open patch…', openFile, 'folder'),
-      ...(editor.host.device
-        ? []
-        : [
-            s.kit
-              ? cmd('Play ' + s.padData.name + ' in Voice', () => playAs(s.padData))
-              : cmd('Play ' + midi(editor.view.note) + ' in Drum', () => playAs())
-          ]),
-      cmd('Rename…', () =>
-        ask('Patch name', s.p.name, (t) => s.edit('Rename patch', (p) => (p.name = t)))
-      ),
-      cmd('Reset this side', () => s.reset(), 'reset')
-    ],
-    '',
-    'icon file',
-    'folder'
-  )
+  preset.setAttribute('aria-keyshortcuts', '/')
+  preset.title = 'Browse sounds · / · Right-click to initialise or save'
+  onContext(preset, (_, point) => openCommands(preset, s.p.name, patchActions(), point))
+  const file = menu('Save, open or reset', patchActions, '', 'icon file', 'folder')
   const undo = id(
     icon('Undo', 'undo', () => changeHistory(() => s.undo())),
     'undo'

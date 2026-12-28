@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { defaultPresets, library } = require('./setup.cjs')
+const { initialSound } = require('../../src/editor/model/library.js')
 const { media } = require('../../src/editor/model/material.js')
 const {
   collection,
@@ -20,6 +21,21 @@ test('The offline library is the packaged form of the editable documents', () =>
   execFileSync(process.execPath, [path.resolve(__dirname, '../../tools/library.cjs'), '--check'])
   for (const [device, key] of Object.entries(defaultPresets)) {
     assert.equal(library.get(key).device, device)
+  }
+})
+
+test('initialising the current instrument leaves the other side and the original recoverable', () => {
+  for (const [device, key] of Object.entries(defaultPresets)) {
+    const entries = [...library.values()].filter((e) => e.init && e.device === device)
+    assert.deepEqual(entries, [initialSound(device)])
+    const original = library.get(key).open().patch
+    const s = new Session(original)
+    s.compare(1)
+    s.useSound(initialSound(device).open().patch)
+    assert.equal(s.p.name, entries[0].title)
+    assert.deepEqual(s.other, original)
+    s.undo()
+    assert.deepEqual(s.p, original)
   }
 })
 

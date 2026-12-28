@@ -3,6 +3,7 @@ import { cmd } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { incoming, spec, targetTypes } from '../model/patch.js'
+import { routeActions } from '../panels/connection.js'
 import { padActions } from '../panels/performance.js'
 import { stripAction } from './strip.js'
 import { modActions, partActions, moduleActions } from './actions.js'
@@ -11,8 +12,7 @@ import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { follow } from './navigation.js'
 
-function parameterActions(node) {
-  const path = node.closest('[data-control]')?.dataset.control
+function parameterActions(path, p) {
   if (!path) return []
   const [id, key] = path.split('.')
   const m = get(id)
@@ -34,10 +34,11 @@ function parameterActions(node) {
   if (s.local && s.applies(m) && s.has(m, key)) {
     actions.push({
       name: 'Return to shared',
-      hint: node.parameter.format(m[key]),
+      hint: p.format(m[key]),
       action: () => s.clearLocal(m, key)
     })
   }
+  if (m.kind === 'route') actions.push(...routeActions(m))
   return actions
 }
 
@@ -58,9 +59,24 @@ const selector = subjects.map((key) => '[data-' + key + ']').join(',')
 export function contextMenus(root) {
   onContext(root, (target, point) => {
     if (!editor.session || editor.session.pending || target.closest('dialog')) return
-    const field =
-      target.closest('.kf-edit') ?? target.closest('.setting')?.querySelector('.kf-edit')
-    if (field) return valueMenu(field, parameterActions(field), point)
+    const control =
+      target.closest('[data-control]') ??
+      target.closest('.setting')?.querySelector('[data-control]')
+    const field = target.closest('.kf-edit') ?? control?.closest('knf-bind')
+    if (field?.parameter && !control?.disabled) {
+      const extra = parameterActions(control?.dataset.control, field.parameter)
+      return valueMenu(field, extra, point)
+    }
+
+    const route = get(target.closest('[data-route]')?.dataset.route)
+    if (route && !target.closest('[data-source]')) {
+      return openCommands(
+        target.closest('button') ?? target,
+        'Connection',
+        routeActions(route),
+        point
+      )
+    }
 
     // a source in a part and that same source on the map share an identity.
     const owner = target.closest(selector)

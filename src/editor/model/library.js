@@ -7,6 +7,13 @@ import { copy, chainNodes } from './patch.js'
 export const library = new Map()
 export let defaultPresets
 
+export function initialSound(device) {
+  for (const entry of library.values()) {
+    if (entry.device === device && entry.init) return entry
+  }
+  throw Error('Missing init sound for ' + device)
+}
+
 // only the selected result needs an editable document. searching never
 // copies audio, constructs a Session or asks the player for a preview.
 function ingredients(p) {
