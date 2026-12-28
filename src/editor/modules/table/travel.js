@@ -147,12 +147,15 @@ export function travel(m) {
   const modes = choice(m, 'clock', { group: true })
   return row(
     'module-content travel-content',
-    div('display', map(m), modes),
-    div(
-      'parameters',
-      multi(m) && row('travel-labels', span('', 'Position'), span('', 'Row')),
-      ends,
-      row('travel-units', flip, beatMenu(m))
-    )
+    row(
+      'travel-panel',
+      map(m),
+      div(
+        'parameters',
+        multi(m) && row('travel-labels', span('', 'Position'), span('', 'Row')),
+        ends
+      )
+    ),
+    row('travel-options', modes, row('travel-units', flip, beatMenu(m)))
   )
 }

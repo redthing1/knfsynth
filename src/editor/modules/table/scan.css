@@ -230,11 +230,28 @@
 .knf .scan-status {
   color: var(--knf-gold);
 }
-.knf .travel-content .kf-group {
+.knf .module .travel-content {
+  flex-direction: column;
+  gap: 4px !important;
+}
+.knf .travel-panel {
+  align-items: stretch;
+  flex: 1;
+  gap: 10px;
+}
+.knf .travel-options {
+  gap: 6px;
+}
+.knf .travel-options > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.knf .travel-options .kf-group {
   width: 100%;
   --knf-button: 18px;
 }
 .knf .travel-content .segment {
+  white-space: nowrap;
   font-size: var(--knf-compact);
   min-width: 0;
   padding-inline: 3px;
@@ -242,7 +259,7 @@
 .knf .travel-content .plot.travel-map {
   align-self: stretch;
   width: auto;
-  margin: 5px 5px 6px;
+  margin: 5px;
 }
 .knf .scan-map path.travel-active {
   stroke: var(--knf-blue);
@@ -346,4 +363,21 @@
 }
 .knf .module.large .travel-units .kf-select {
   --knf-select-width: 58px;
+}
+
+@container (width < 352px) {
+  .knf .travel-content .segment {
+    padding-inline: 1px;
+    font-size: 10px;
+  }
+  .knf .travel-content .kf-group {
+    grid-template-columns: 0.9fr 0.85fr 1.2fr 1.15fr;
+  }
+  .knf .travel-options .travel-units .kf-select {
+    --knf-select-width: 42px;
+  }
+  .knf .travel-units .kf-btn {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
 }
