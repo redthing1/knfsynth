@@ -12,6 +12,8 @@ Hover a source to see its reach. The moving tick shows the current value. Click 
 
 To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
 
+To process several parts together, choose **+ FX → Group parts…** under Shared. Parts on **Direct** skip the groups. Every part reaches the inserts after Groups. The Echo send is independent.
+
 In the mixer menu choose **Capture balance as macro**. Move any faders. Point at another control and press **Q** to include it before moving it. Click **Save** and name the macro. Its two ends recall the original and edited settings.
 
 ## Try it
@@ -23,7 +25,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Click **1/8.** beside Loop to change the rhythm, then drag **Travel** off the grid. Switch to [B](web/index.html#ripple/desk/b) for Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
-| [Latch](web/index.html#latch/desk) | Play Snare. **Strainer** balances Skin and Wires. **Snap** opens Crack for the first 26 ms. Select **Ghost** and tap ▶ to hear the hit without it. |
+| [Latch](web/index.html#latch/desk) | **Strainer** balances Skin and Wires. On [B](web/index.html#latch/desk/b), press Space and turn the **Space** macro. Click **Loft** on Rattle to find Room. Click **Snare + Open** to change which parts feed it. |
 | [Squeeze](web/index.html#squeeze/desk) | Play **A** and **S**. In **Heel**, turn the dark **Palm** dial to change that stroke’s bend. Click **Palm** above Travel to edit the shared curve. |
 | [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. |
 | [Ghosts](web/index.html#ghosts/time) | Set Drag answer’s **Duration** to 200% to stretch the second strike. Move **Start** to change the gap. Hold **J** for a roll. |
