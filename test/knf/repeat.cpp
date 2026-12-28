@@ -139,7 +139,7 @@ void held_order() {
   spec.drawing = make_drawing(grid);
   auto patch = fixture::simple_patch();
   patch.parts.front().rule = spec.id;
-  repeat_rule rule(spec, patch.parts);
+  repeat_rule rule(spec, patch);
   const std::array<key_state, 3> keys{{{{2, 64, 70}}, {{5, 55, 100}}, {{8, 60, 86}}}};
   std::array<key_state, 3> out;
   CHECK(rule.follows(keys));
@@ -481,6 +481,31 @@ void printed_notes() {
   CHECK(printed.inspect().current->playing.gate == printed.inspect().now);
 }
 
+void resume_steps() {
+  auto sound = split();
+  sound.parts.front().rule = 7;
+  auto& rule = sound.modulators.front();
+  rule.base[param::channel] = 3;
+  rule.base[param::swing] = 25;
+  const auto playback = fixture::parameter(module_kind::repeat, "playback");
+
+  // listen to MIDI across a tempo change. switch back just before the third attack.
+  trace heard;
+  instrument player(rate, &heard);
+  player.install(program::prepare(sound, performance()));
+  audio(player, 37);
+  player.note_on({2, 48});
+  audio(player, 9000, 31);
+  player.sync({.375, 60, 0, true});
+  audio(player, 5999, 127);
+  CHECK(heard.hits.empty());
+
+  CHECK(player.set({7, playback, stroke::shared, 0}));
+  audio(player, 2);
+  CHECK(heard.hits.size() == 1 && heard.hits.front().time == 15037);
+  CHECK(heard.hits.front().key.trigger.key == 48);
+}
+
 void live_clock() {
   trace events;
   instrument player(rate, &events);
@@ -635,6 +660,7 @@ void check_repeat() {
   sustained_body();
   recorded_gates();
   printed_notes();
+  resume_steps();
   live_clock();
   live_assignment();
   reassign_during_tie();

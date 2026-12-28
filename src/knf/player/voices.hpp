@@ -64,6 +64,10 @@ struct voice_start {
   bool accepted{};
 };
 
+struct key_release {
+  bool input{}, voice{};
+};
+
 // keep a fixed set of voice indices. stealing or releasing one voice never
 // moves the oscillator, filter or sample history of its neighbours.
 class voices {
@@ -105,7 +109,7 @@ public:
       const strike&, const control_values&, frame now, double rate, bool audible = true
   ) noexcept;
   void release_rule(node_id, frame now, std::optional<pad_stroke> input = {}) noexcept;
-  bool release(node_id, frame now, bool automatic = false) noexcept;
+  key_release release(node_id, frame now, bool automatic = false) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
   void change_mode(const control_values&, frame now, double rate) noexcept;
   unsigned available(unsigned frames, frame now) const noexcept;

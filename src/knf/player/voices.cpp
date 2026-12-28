@@ -140,21 +140,23 @@ void voices::change_mode(const control_values& output, frame now, double rate) n
   }
 }
 
-bool voices::release(node_id id, frame now, bool automatic) noexcept {
-  bool changed = false;
+key_release voices::release(node_id id, frame now, bool automatic) noexcept {
+  key_release released;
   auto lift = [&](key_state& key) {
-    if (key.automatic == automatic && (!id || key.trigger.id == id) && key.gate > now) {
-      key.gate = now;
-      changed = true;
+    if (key.automatic != automatic || (id && key.trigger.id != id) || key.gate <= now) {
+      return false;
     }
+    key.gate = now;
+    return true;
   };
+
   for (unsigned i = 0; i < keys; ++i) {
-    lift(held[i]);
+    released.input |= lift(held[i]);
   }
   for (unsigned i = 0; i < count; ++i) {
-    lift((*this)[i].playing);
+    released.voice |= lift((*this)[i].playing);
   }
-  return changed;
+  return released;
 }
 
 void voices::expire(const control_values& output, frame now, double rate) noexcept {

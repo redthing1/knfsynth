@@ -63,7 +63,9 @@ class instrument {
   beat_span beats() const noexcept;
   void align_rules(beat_span previous) noexcept;
   void transfer_rules(program&) noexcept;
+  bool clocked_input() const noexcept;
   unsigned trigger_rules(unsigned frames) noexcept;
+  void advance_rules(unsigned frames) noexcept;
   double pitch(const voice&, double time) const noexcept;
   void begin_interval() noexcept;
   shared_controls shared() noexcept;

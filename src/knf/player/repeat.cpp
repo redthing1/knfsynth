@@ -64,7 +64,7 @@ void repeat_cycle::seek(const control_values& m, beat_span time) noexcept {
   }
 }
 
-beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept {
+beat_action repeat_cycle::tick(const module_spec& rule, beat_span time, bool gates) noexcept {
   const auto& m = rule.base;
   const auto mode = repeat_start(unsigned(m.clock()));
   const bool join = !started && mode == repeat_start::join;
@@ -101,12 +101,26 @@ beat_action repeat_cycle::tick(const module_spec& rule, beat_span time) noexcept
 
   const bool tied = grid[(i + 1) % length].action == articulation::tie;
   gate_lead.reset();
-  if (step.action != articulation::rest && !tied) {
+  if (gates && step.action != articulation::rest && !tied) {
     gate_lead = duration * (100 - step.gate) * .01;
   }
   remaining += duration;
   ++index;
   return change;
+}
+
+// an unused grid still needs the right phase when the player switches back.
+// follow its edges without moving the control sampling points of other voices.
+void repeat_cycle::follow(const module_spec& rule, beat_span time, unsigned frames) noexcept {
+  while (frames) {
+    tick(rule, time, false);
+    const auto n = available(time, frames);
+    const auto elapsed = time.elapsed(n);
+    advance(elapsed);
+    time.first += elapsed;
+    time.step += n * time.change;
+    frames -= n;
+  }
 }
 
 unsigned repeat_cycle::available(beat_span time, unsigned frames) const noexcept {
@@ -130,15 +144,18 @@ void repeat_cycle::advance(double beats) noexcept {
   remaining = next;
 }
 
-repeat_rule::repeat_rule(const module_spec& m, std::span<const part> parts) : settings(m) {
-  for (const auto& part : parts) {
+repeat_rule::repeat_rule(const module_spec& m, const patch& sound) : settings(m) {
+  routed = std::ranges::any_of(sound.routes, [&](const route& link) {
+    return link.from == m.id || link.via == m.id;
+  });
+  for (const auto& part : sound.parts) {
     if (part.rule != m.id || find({part.pad, false})) {
       continue;
     }
     bindings.push_back({{part.pad, false}, true});
     if (part.pad) {
       bindings.push_back({{part.pad, true}, true});
-      refresh(part.pad, parts);
+      refresh(part.pad, sound.parts);
     }
   }
 }

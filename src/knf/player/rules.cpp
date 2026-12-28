@@ -19,6 +19,10 @@ bool instrument::direct(node_id pad, node_id except) const noexcept {
   return has_direct(*loaded, pad, except);
 }
 
+bool instrument::clocked_input() const noexcept {
+  return std::ranges::any_of(loaded->repeats, &repeat_rule::drives_sound);
+}
+
 void instrument::resume_direct(const program* previous, node_id disabled) noexcept {
   auto keys = notes.inputs();
   if (loaded->sound.output.base.mode() && loaded->sound.pads.empty() && !keys.empty()) {
@@ -135,18 +139,32 @@ void instrument::align_rules(beat_span previous) noexcept {
   }
 }
 
+void instrument::advance_rules(unsigned frames) noexcept {
+  const auto time = beats();
+  const auto elapsed = time.elapsed(frames);
+  played.advance(elapsed);
+  for (auto& rule : loaded->repeats) {
+    if (rule.drives_sound()) {
+      rule.cycle.advance(elapsed);
+    } else if (rule.follows(notes.inputs())) {
+      rule.cycle.follow(rule.settings, time, frames);
+    }
+  }
+}
+
 unsigned instrument::trigger_rules(unsigned frames) noexcept {
   if (loaded->repeats.empty()) {
     return frames;
   }
   const auto time = beats();
   for (auto& rule : loaded->repeats) {
-    if (!rule.follows(notes.inputs())) {
+    if (!rule.drives_sound() || !rule.follows(notes.inputs())) {
       continue;
     }
-    const auto change = rule.cycle.tick(rule.settings, time);
+    const bool plays = rule.plays_notes();
+    const auto change = rule.cycle.tick(rule.settings, time, plays);
     frames = rule.cycle.available(time, frames);
-    if (!rule.plays_notes()) {
+    if (!plays) {
       continue;
     }
 

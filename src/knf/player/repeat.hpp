@@ -26,7 +26,8 @@ class repeat_cycle {
 
 public:
   void seek(const control_values&, beat_span) noexcept;
-  beat_action tick(const module_spec&, beat_span) noexcept;
+  beat_action tick(const module_spec&, beat_span, bool gates = true) noexcept;
+  void follow(const module_spec&, beat_span, unsigned frames) noexcept;
   unsigned available(beat_span, unsigned frames) const noexcept;
   void advance(double beats) noexcept;
 
@@ -52,6 +53,7 @@ class repeat_rule {
   };
 
   std::vector<destination> bindings;
+  bool routed{};
   const destination* find(pad_stroke) const noexcept;
 
 public:
@@ -59,7 +61,7 @@ public:
   repeat_cycle cycle;
   bool pass_open{};
 
-  repeat_rule(const module_spec&, std::span<const part>);
+  repeat_rule(const module_spec&, const patch&);
 
   std::span<const destination> targets() const noexcept {
     return bindings;
@@ -77,6 +79,10 @@ public:
 
   bool plays_notes() const noexcept {
     return !bindings.empty() && !uses_midi();
+  }
+
+  bool drives_sound() const noexcept {
+    return settings.base.on() && (plays_notes() || routed);
   }
 
   // the caller owns a fixed buffer so selecting a chord never allocates.

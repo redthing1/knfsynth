@@ -45,8 +45,11 @@ void instrument::fire(note key, const step* event) noexcept {
   if (key.channel && receive(key)) {
     return;
   }
-  control_end = now;
-  initialize(notes.press(hit, sound.output.base, now, rate, direct(key.pad)));
+  const bool audible = direct(key.pad);
+  if (audible || clocked_input()) {
+    control_end = now;
+  }
+  initialize(notes.press(hit, sound.output.base, now, rate, audible));
   if (events && (event || pad)) {
     events->struck(key, 0);
   }
@@ -77,8 +80,11 @@ void instrument::note_on(note key) noexcept {
 
 void instrument::note_off(node_id id, bool cut) noexcept {
   if (loaded) {
-    if (notes.release(id, now)) {
+    const auto released = notes.release(id, now);
+    if (released.voice || (released.input && clocked_input())) {
       control_end = now;
+    }
+    if (released.input) {
       expire_inputs();
     }
     if (cut) {
@@ -364,11 +370,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     );
 
     if (!loaded->repeats.empty()) {
-      const auto elapsed = beats().elapsed(frames);
-      played.advance(elapsed);
-      for (auto& rule : loaded->repeats) {
-        rule.cycle.advance(elapsed);
-      }
+      advance_rules(frames);
     }
 
     now += frames;

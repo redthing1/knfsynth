@@ -482,6 +482,77 @@ test('the reserved channel cannot leak extra notes into the steps or change thei
   assert.deepEqual(play(true), play(false))
 })
 
+test('a parked pattern keeps its phase without resampling the returned sound', () => {
+  const p = library.get('shuttle').open().patch
+  const rule = p.mods.find((m) => m.kind === 'repeat')
+  rule.channel = 3
+  rule.playback = 1
+  function listen(hold, gate) {
+    rule.grid[0].gate = gate
+    const { message, render, notes, info } = performance(p)
+    const output = new Float32Array(41100)
+    let at = 0
+    const until = (time) => {
+      const samples = output.subarray(at, time)
+      render(samples, new Float32Array(samples.length))
+      at = time
+    }
+    message({ type: 'on', id: 'take', key: 57, channel: 3, v: 103 })
+    until(913)
+    if (hold) message({ type: 'on', id: 'chord', key: 45, channel: 1, v: 90 })
+    until(8238)
+    message({ type: 'off', id: 'take' })
+    until(11069)
+    message({ type: 'on', id: 'reply', key: 59, channel: 3, v: 103 })
+    until(23519)
+    if (hold) {
+      assert.equal(info().steps[rule.id], 3)
+      message({ type: 'off', id: 'chord' })
+    }
+    until(25601)
+    message({ type: 'off', id: 'reply' })
+    until(output.length)
+    assert.deepEqual(
+      notes.map((note) => note.key),
+      [57, 59]
+    )
+    return output
+  }
+
+  const alone = listen(false, 64)
+  assert.ok(alone.some((n) => Math.abs(n) > 0.01))
+  assert.ok(alone.every(Number.isFinite))
+  for (const gate of [25, 64, 98]) {
+    const played = listen(true, gate)
+    assert.equal(
+      played.findIndex((n, i) => n !== alone[i]),
+      -1
+    )
+  }
+})
+
+test('a held chord can still move a returned note through an accent or its depth', () => {
+  for (const via of [false, true]) {
+    const { p, core, wire, rule } = split()
+    core.rule = rule.id
+    rule.channel = 3
+    rule.playback = 1
+    route(p, via ? 'velocity' : rule, wire.amp, 'level', -6, via ? rule : '')
+
+    const { message, run, notes } = performance(p)
+    message({ type: 'on', id: 'midi', key: 65, v: 127, channel: 3 })
+    run(17)
+    message({ type: 'on', id: 'chord', key: 43, v: 91, channel: 1 })
+    const level = fields.amp.indexOf('level')
+    const at = (n) => run(n).controls[wire.amp.id][level]
+    assert.equal(at(6000), wire.amp.level - 6 * (100 / 127))
+    assert.equal(at(1), wire.amp.level - 6 * (49 / 127))
+    assert.equal(notes.length, 1)
+    message({ type: 'off', id: 'chord' })
+    assert.equal(at(1), wire.amp.level)
+  }
+})
+
 test('only the receiving stroke starts the borrowed figure or sends it to capture', () => {
   const source = library.get('relay').open().patch
   const before = library.get('kit').open().patch

@@ -87,7 +87,7 @@ bool program::build() {
       return false;
     }
     if (kind == module_kind::repeat) {
-      repeats.emplace_back(mod, sound.parts);
+      repeats.emplace_back(mod, sound);
     }
   }
 
