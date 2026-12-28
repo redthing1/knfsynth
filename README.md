@@ -1,15 +1,10 @@
-# KNF Voice & KNF Drum
+# KNF
 
-A modular synthesizer and a percussion instrument for the web, standalone and CLAP. Open [web/index.html](web/index.html) to play offline. Keep the folder together.
+KNF is a modular synthesizer for keys and drums. Combine wavetable, additive and FM synthesis with sampling and physical modeling in a single patch.
 
-Play with the letter keys. **Space** starts the pattern. **Esc** backs out of an edit or stops playback. **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
+**KNF Voice** gives each note its own signal path, with audio-rate modulation and parallel effects.
+**KNF Drum** puts a complete modular synth behind every pad, with independent control over each stroke.
 
-## Start playing
+Available as a [standalone app and CLAP plug-in](doc/build.md) or [offline in the browser](web/index.html).
 
-Open [Lilt](web/index.html#lilt/desk) to try oscillator routing or [Latch](web/index.html#latch/desk/b) to shape a kit. Hold the headphones beside a module to listen. Click its name to try another engine.
-
-See [Play and edit](doc/play.md) for patches, modulation, parallel processing and short sound design exercises.
-
-## Build
-
-Run `cmake --workflow --preset desktop` on macOS or Linux to build the app and both instruments. See [Build and install](doc/build.md) for prerequisites, supported hosts, Windows builds, tests and web packaging.
+[Playing and editing](doc/play.md)
