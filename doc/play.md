@@ -6,9 +6,11 @@ Drag **Wheel** or **Pressure** from the modulation strip onto a control. The sli
 
 Right-click the patch name for **Init voice** or **Init drum**. It clears the current side to a playable starting sound. Undo restores it. **Reset this side** restores the sound you loaded.
 
-Click the patch name or press **/** to browse. **[** and **]** step through sounds. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Press **F** on a factory sound to mark a favorite.
+Press **[** or **]** to change sounds. Click the patch name or press **/** to browse. In the list, click a name or use **↑ ↓** to listen. **Space** pauses previews, **Enter** opens the selection and **Esc** returns to your sound. Click a part, pad or gesture in the right pane to start editing there.
 
-Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
+**Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Press **F** on a factory sound to mark a favorite.
+
+Use the folder beside the search field to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
 
 When borrowing a source, effect or pad, press **Enter** after searching. Hold **Space** and use **↑ ↓** to listen through the list. **←** returns to the sounds. Press **Ctrl/⌘ + Enter** to add the selection.
 

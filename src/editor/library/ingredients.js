@@ -1,5 +1,7 @@
 import { audioLinks, fixed, defs } from '../../knf/patch/catalog.js'
 import { span, marker } from '../fabric/elements.js'
+import { groups } from '../model/groups.js'
+import { bandName } from '../model/outlets.js'
 import { media } from '../model/material.js'
 import { chainNodes, constituents, partEnabled, read } from '../model/patch.js'
 import { color } from '../workspace/context.js'
@@ -13,16 +15,44 @@ export function path(p, b, pad, stroke = 'both') {
     label = scope === 'A' ? pad.main : pad.alt
   } else if (!enabled(stroke === 'both' ? 'A' : stroke)) label = 'Off'
   const local = pad && scope !== 'both' ? b.pad + scope : ''
-  const mode = (source) => audioLinks[read(p, source, 'link', local)].short
-  const operators = b.sources
+  const sourceName = (id) => b.sources.find((m) => m.id === id)?.name
+  const via = new Set(
+    chainNodes(b.fx)
+      .map((fx) => fx.driver)
+      .filter(Boolean)
+  )
+  const direct = (m) =>
+    (!m.to && !via.has(m.id)) ||
+    read(p, m, 'level', local) > 0 ||
+    p.links.some((l) => l.to === m.id && l.key === 'level' && read(p, l, 'on', local))
+  const series = (stages) =>
+    stages
+      .map((m) => {
+        if (m.lanes) return '(' + m.lanes.map((lane) => series(lane.fx) || 'Dry').join(' + ') + ')'
+        return m.driver ? m.name + ' ← FM ' + sourceName(m.driver) : m.name
+      })
+      .join(' › ')
+  function mix(lane) {
+    const names = groups
+      .members(b, lane)
+      .filter(direct)
+      .map((m) => m.name)
+    for (const m of groups.bandMembers(b, lane)) names.push(m.name + ' · ' + bandName(m))
+    return [names.join(' + '), lane && series(lane.fx)].filter(Boolean).join(' › ')
+  }
+
+  const links = b.sources
     .filter((m) => m.to)
-    .map((m) => m.name + ' ' + mode(m) + ' → ' + b.sources.find((t) => t.id === m.to).name)
-  const dry = b.sources
-    .filter((m) => !m.to)
-    .map((m) => m.name)
-    .join(' + ')
-  const input = operators.length ? operators.join(' · ') : dry
-  const chain = [input, ...b.fx.map((m) => m.name)].join(' › ')
+    .map((m) => {
+      const mode = audioLinks[read(p, m, 'link', local)]
+      return m.name + ' ' + mode.short + ' → ' + sourceName(m.to)
+    })
+  const groupsIn = groups.mixer(b)
+  const branches = groups.lanes(b).map(mix)
+  const input = [mix(), ...branches.map((name) => '(' + name + ')')].filter(Boolean).join(' + ')
+  const stages = series(groupsIn ? b.fx.slice(1) : b.fx)
+  const signal = [input, stages].filter(Boolean).join(' › ')
+  const chain = [...links, signal].filter(Boolean).join('   /   ')
   return label ? label + ' · ' + chain : chain
 }
 

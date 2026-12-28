@@ -167,12 +167,13 @@ export function suggestedHit(pads, query, fallback) {
 
 export function matching(
   entries,
-  { query = '', bank = '', category = '', starred = false },
+  { query = '', bank = '', device = '', category = '', starred = false },
   preferences
 ) {
   const terms = words(query)
   return entries.filter((entry) => {
     if (bank && bank !== entry.bank) return false
+    if (device && device !== entry.device) return false
     if (category && category !== entry.category) return false
     if (starred && (!entry.favorite || !preferences.starred(entry.favorite))) return false
     if (!terms.length) return true
@@ -189,4 +190,39 @@ export function matching(
       .toLowerCase()
     return terms.every((term) => haystack.includes(term))
   })
+}
+
+// only factory patches have musical families. imported filenames and the
+// state of an open edit stay in search, without becoming extra categories.
+export function folders(entries, preferences) {
+  const banks = new Map()
+  let favourites = 0
+  for (const entry of entries) {
+    if (entry.favorite && preferences.starred(entry.favorite)) favourites++
+    const { bank, category, device } = entry
+    const factory = bank === 'Factory'
+    const key = factory ? device : bank
+    if (!banks.has(key)) {
+      const filter = factory ? { bank, device } : { bank }
+      banks.set(key, { title: key, filter, count: 0, children: new Map() })
+    }
+    const group = banks.get(key)
+    group.count++
+    if (entry.init) continue
+    const child = factory ? category : device
+    group.children.set(child, (group.children.get(child) || 0) + 1)
+  }
+
+  const rows = []
+  if (banks.size !== 1) rows.push({ title: 'All sounds', filter: {}, count: entries.length })
+  for (const { title, filter, count, children } of banks.values()) {
+    rows.push({ title, filter, count })
+    const key = filter.device ? 'category' : 'device'
+    for (const [name, size] of children) {
+      if (size === count) continue
+      rows.push({ title: name, filter: { ...filter, [key]: name }, count: size, nested: true })
+    }
+  }
+  rows.push({ title: 'Favourites', filter: { starred: true }, count: favourites })
+  return rows
 }

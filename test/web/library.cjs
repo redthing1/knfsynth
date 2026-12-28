@@ -8,6 +8,7 @@ const { initialSound } = require('../../src/editor/model/library.js')
 const { media } = require('../../src/editor/model/material.js')
 const {
   collection,
+  folders,
   matching,
   effectCandidates,
   sourceCandidates,
@@ -131,6 +132,29 @@ test('the browser groups inputs with their carrier and filters on the whole bran
   assert.deepEqual(
     fit.rows[0].map((row) => row.name),
     ['Lip', 'Edge']
+  )
+})
+
+test('the browser tree scopes both instruments and keeps open edits outside factory families', () => {
+  const patch = library.get('inlay').open().patch
+  const current = new Session(patch)
+  current.update(current.p.parts[0].amp, 'a', 82)
+  const slots = new Map([['inlay', { key: 'inlay', s: current }]])
+  const entries = collection(slots, current, null)
+  const preferences = { starred: (key) => key === 'inlay' }
+  const rows = folders(entries, preferences)
+  for (const row of rows) {
+    const matches = matching(entries, row.filter, preferences)
+    assert.equal(matches.length, row.count, row.title)
+    if (row.nested)
+      assert.ok(matches.every((e) => e.device === row.filter.device && e.category === row.title))
+  }
+  const session = rows.find((group) => group.title === 'Session')
+  assert.equal(matching(entries, session.filter)[0].slot, 'inlay')
+  const starred = rows.find((group) => group.filter.starred)
+  assert.deepEqual(
+    matching(entries, starred.filter, preferences).map((e) => e.key),
+    ['inlay']
   )
 })
 

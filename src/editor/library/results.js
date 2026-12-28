@@ -42,6 +42,13 @@ export function results(render) {
     rows.style.height = height * count + 'px'
   }
 
+  function centre(index) {
+    if (index < 0 || index >= count) return
+    const before = Math.floor(node.clientHeight / height / 2)
+    node.scrollTop = Math.max(0, index - before) * height
+    draw()
+  }
+
   function reveal(index) {
     if (index < 0 || index >= count) return
     const top = index * height
@@ -59,6 +66,7 @@ export function results(render) {
   return {
     node,
     reset,
+    centre,
     reveal,
     dispose: () => size.disconnect(),
     row: (index) => mounted.get(index)

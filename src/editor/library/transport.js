@@ -43,12 +43,18 @@ export function transport(close, accept) {
     if (started) audio.audition(comparing ? null : candidate, { whole: true })
   }
 
+  // the first deliberate visit can start the pattern. after Stop, browsing
+  // stays quiet until the player explicitly asks for sound again.
+  function start() {
+    if (!started && (candidate || session.p).seq.events.length) toggle()
+  }
+
   function select(next, canAccept, autoplay) {
     candidate = next
     allowed = canAccept
     comparing = false
     listen()
-    if (autoplay && candidate?.seq.events.length && !started) toggle()
+    if (autoplay && candidate) start()
   }
 
   function commit(apply) {
@@ -71,5 +77,5 @@ export function transport(close, accept) {
   }
 
   controls()
-  return { play, original, toggle, select, finish, commit }
+  return { play, original, toggle, start, select, finish, commit }
 }

@@ -59,7 +59,7 @@ function score(seq, hits, pitched) {
   )
 }
 
-function layers(patch) {
+function layers(patch, visit) {
   const play = patch.seq.events.length ? score(patch.seq, patch.seq.events, true) : null
   const parts = patch.parts.map((b) => {
     const rule = patch.mods.find((m) => m.id === b.rule)
@@ -73,7 +73,7 @@ function layers(patch) {
       span('library-detail', detail.join(' · '))
     )
     line.title = [b.name, path, ...detail].join(' · ')
-    return line
+    return visit ? visit(b, line) : line
   })
   return play ? [play, ...parts] : parts
 }

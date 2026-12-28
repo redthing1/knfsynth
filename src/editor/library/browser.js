@@ -1,4 +1,15 @@
-import { div, gap, head, icon, mark, panel, row, span, textButton } from '../fabric/elements.js'
+import {
+  cmd,
+  div,
+  gap,
+  head,
+  icon,
+  mark,
+  panel,
+  row,
+  span,
+  textButton
+} from '../fabric/elements.js'
 import { addFiles } from '../model/library.js'
 import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
@@ -39,9 +50,13 @@ export function browse(initial, receiver) {
   const sounds = picker(
     sources(),
     preferences,
-    choose,
-    () => pane.enter(),
-    () => (pane.inspect || pane.enter)(),
+    {
+      select: choose,
+      enter: () => pane.enter(),
+      inspect: () => (pane.inspect || pane.enter)(),
+      hear: () => pane.audition?.(),
+      commands
+    },
     add
   )
   const bar = head('library-bar')
@@ -52,10 +67,32 @@ export function browse(initial, receiver) {
   const content = panel(
     'sound-browser',
     head('', tabs, gap(), target, report, icon('Close', 'close', close)),
-    div('library-body', sounds.node, body),
+    div('library-body', sounds.tree, sounds.node, body),
     footer
   )
   const modal = dialog(session.p.device + ' library', content)
+
+  function commands(entry, pick) {
+    if (into)
+      return [
+        cmd('Show ' + into.title.toLowerCase(), () => {
+          pick()
+          pane.enter()
+        })
+      ]
+    const items = []
+    for (const [i, name] of Object.keys(modes).entries()) {
+      if (entry.device !== session.p.device && name !== 'parts') continue
+      items.push(
+        cmd(modes[name], () => {
+          pick()
+          tabs.parameter.set(i)
+          if (name === 'open') pane.enter()
+        })
+      )
+    }
+    return items
+  }
 
   function close() {
     if (!pane) return
@@ -132,6 +169,7 @@ export function browse(initial, receiver) {
           choice.patch = i ? file.other : file.patch
           title.textContent = title.title = choice.patch.name
           pane.select(choice)
+          pane.audition?.()
         })
       )
     pane.select(choice)
@@ -185,8 +223,12 @@ export function browse(initial, receiver) {
   modal.addEventListener('close', close, { once: true })
   modal.onkeydown = (e) => {
     if (e.defaultPrevented || e.isComposing || !pane) return
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) pane.accept.click()
-    else if (e.key === 'ArrowLeft' && e.target.closest('.library-content .library-list'))
+    if (e.key === '/' && e.target.tagName !== 'INPUT') sounds.search()
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) pane.accept.click()
+    else if (
+      e.key === 'ArrowLeft' &&
+      e.target.closest('.library-content :is(.library-list,.library-jump)')
+    )
       sounds.focus()
     else if (pane.hear && e.target.closest('[data-sound], .library-content .library-list'))
       return pane.hear.hold(e)
