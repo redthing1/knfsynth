@@ -15,6 +15,10 @@
   gap: 3px;
   margin-inline: 5px;
 }
+.knf .return-strip > .setting:first-child {
+  flex: 0 0 35px;
+  justify-content: flex-start;
+}
 .return-strip::before,
 .return-strip::after {
   content: '';
@@ -85,6 +89,12 @@
   font-size: 11px;
   color: var(--knf-muted);
   font-weight: 600;
+}
+.return-level .kf-range:not(.related) {
+  opacity: 0.68;
+}
+.return-level .setting:has(.kf-range.related) .kf-range:not(.related) {
+  opacity: 0.18;
 }
 .knf .path-meter {
   display: block;

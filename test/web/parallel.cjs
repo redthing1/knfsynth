@@ -2,6 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { engine, renderNote } = require('./setup.cjs')
+const { Session } = require('../../src/editor/model/session.js')
+const { reach } = require('../../src/editor/model/assignment.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
 const {
@@ -242,4 +244,38 @@ test('each keyboard zone meters its latest sounding note across a split', () => 
   player.message({ type: 'off', id: 'k73', cut: true })
   for (let i = 0; i < 4; ++i) play()
   assert.deepEqual(play(), [bass.id, treble.id].sort())
+})
+
+test('assignment spans use the same depth, scale and tuning as the player', () => {
+  const { patch, part, pad } = strike(true)
+  const group = insert(patch, part, 'parallel')
+  const level = group.lanes[1]
+  const filter = insert(patch, level, 'filter', { cut: 1100 })
+  const source = addMod(patch, 'env')
+  const depth = addMod(patch, 'macro', 'Depth', { value: 50 })
+  const accent = route(patch, source, level, 'level', 90, depth)
+  const sweep = route(patch, 'random', filter, 'cut', -12)
+  const pitch = route(patch, depth, filter, 'q', -80)
+  patch.local[pad.id + 'B'] = {
+    [accent.id + '.amount']: 30,
+    [sweep.id + '.scale']: 1,
+    [filter.id + '.cut']: 800
+  }
+
+  const s = new Session(patch)
+  const span = (link) => reach(s, s.byId.get(link.id))
+  assert.deepEqual(span(accent), [0, 45])
+  assert.deepEqual(span(sweep), [550, 2200])
+  assert.deepEqual(span(pitch), [0, 20])
+  s.select(pad.id, 'B')
+  assert.deepEqual(span(accent), [0, 15])
+  assert.deepEqual(span(sweep), [400, 800])
+  s.update(s.byId.get(depth.id), 'value', 25)
+  assert.deepEqual(span(accent), [0, 7.5])
+  s.update(s.byId.get(level.id), 'on', 0)
+  assert.equal(span(accent), undefined)
+  s.select(pad.id, 'A')
+  assert.deepEqual(span(accent), [0, 22.5])
+  s.update(s.byId.get(accent.id), 'on', 0)
+  assert.equal(span(accent), undefined)
 })

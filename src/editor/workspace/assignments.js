@@ -1,0 +1,105 @@
+import { fields, modulators } from '../../knf/patch/catalog.js'
+import { $$, short, span } from '../fabric/elements.js'
+import { indicator } from '../fabric/indicator.js'
+import { incoming } from '../model/patch.js'
+import { reach } from '../model/assignment.js'
+import { editor, get, tint, val } from './context.js'
+import { live, motion } from './live.js'
+
+function movement(m, key, node, links) {
+  const gauge = indicator(node)
+  if (!gauge) return
+  const { surface, current, show } = gauge
+  if (links.length === 1) tint(current, get(links[0].from))
+
+  // observe the control itself. a hidden tick cannot signal its own
+  // first intersection when the first note arrives.
+  const port = fields[m.kind].indexOf(key)
+  motion(surface, (msg) => show(msg.controls?.[m.id]?.[port]))
+
+  const ranges = links.map((link, index) => {
+    const bar = gauge.range(index)
+    tint(bar.element, get(link.from))
+    bar.element.dataset.assignment = link.id
+    return bar
+  })
+  surface.visibleOnly = true
+  live(surface, () => {
+    for (const [index, link] of links.entries()) {
+      const bar = ranges[index]
+      const extent = reach(editor.session, link)
+      bar.element.toggleAttribute('hidden', !extent)
+      if (extent) bar.draw(...extent)
+    }
+  })
+}
+
+export function assignmentMark(m, key, node, name) {
+  const links = incoming(editor.session.p, m.id, key)
+  const button = short(
+    'Modulate ' + name + ' · hold V to peek',
+    '',
+    (e) => editor.redraw.routes(e.currentTarget),
+    'mod-mark'
+  )
+  button.setAttribute('aria-haspopup', 'dialog')
+  button.setAttribute('aria-expanded', 'false')
+  if (!links.length) {
+    button.append(span('mark-add', '+'))
+    return button
+  }
+  const labels = []
+  for (const link of links) {
+    const from = get(link.from)
+    const stripe = tint(span('stripe'), from)
+    stripe.dataset.assignment = link.id
+    live(stripe, (n) => n.classList.toggle('is-off', !val(link, 'on')))
+    button.append(stripe)
+    const via = get(link.via)
+    labels.push(via ? from.name + ' × ' + via.name : from.name)
+  }
+  button.title = labels.join(' · ') + ' → ' + name
+  movement(m, key, node, links)
+  return button
+}
+
+// trace a source or destination in the current layout without selecting
+// anything, opening a panel or interrupting the note being played.
+export function traceAssignments(root) {
+  let last
+  const marked = new Set()
+  function mark(node) {
+    node.classList.add('related')
+    marked.add(node)
+  }
+
+  function trace(target) {
+    const spot = target?.closest('[data-source],[data-target],[data-control]')
+    if (spot === last) return
+    last = spot
+    for (const node of marked) node.classList.remove('related')
+    marked.clear()
+    if (!spot) return
+
+    const { source, control, target: path } = spot.dataset
+    const [id, key] = (path || control || '').split('.')
+    const m = get(id)
+    const from = source || (m && modulators.includes(m.kind) && id)
+    const related = editor.session.p.links.filter((link) =>
+      from
+        ? link.from === from || link.via === from
+        : link.id === id || (link.to === id && link.key === key)
+    )
+    if (!related.length) return
+    const links = new Set(related.map((r) => r.id))
+    const inputs = new Set(related.flatMap((r) => [r.from, r.via]))
+    for (const n of $$('[data-assignment]', root)) {
+      if (links.has(n.dataset.assignment)) mark(n)
+    }
+    for (const n of $$('.source-palette [data-source]', root)) {
+      if (inputs.has(n.dataset.source)) mark(n)
+    }
+  }
+  for (const type of ['pointerover', 'focusin']) root.addEventListener(type, (e) => trace(e.target))
+  for (const type of ['pointerleave', 'focusout']) root.addEventListener(type, () => trace(null))
+}

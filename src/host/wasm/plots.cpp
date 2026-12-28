@@ -123,6 +123,32 @@ double response(double x, double via, bool bipolar) KNF_EXPORT(response) {
   return signal::response(read(module_kind::route), x, via, bipolar);
 }
 
+const double* reach(
+    unsigned kind, unsigned index, double base, bool bipolar, double via_low, double via_high
+) KNF_EXPORT(reach) {
+  if (kind >= unsigned(module_kind::count)) {
+    return nullptr;
+  }
+  const auto fields = ports(module_kind(kind));
+  if (index >= fields.size()) {
+    return nullptr;
+  }
+
+  // a connection is monotonic in either input with the other held fixed.
+  // its possible extremes at full travel are among these four corners.
+  const auto route = read(module_kind::route);
+  result[0] = result[1] = base;
+  for (const auto via : {via_low, via_high}) {
+    for (const auto x : {bipolar ? -1. : 0., 1.}) {
+      const auto amount = route.amount() * signal::response(route, x, via, bipolar);
+      const auto value = signal::modulate(fields[index], base, amount);
+      result[0] = std::min(result[0], value);
+      result[1] = std::max(result[1], value);
+    }
+  }
+  return result.data();
+}
+
 double zone(int key, int velocity) KNF_EXPORT(zone) {
   return signal::zone(read(module_kind::part), key, velocity);
 }

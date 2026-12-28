@@ -1,4 +1,5 @@
 import { el, span, row, button, glyph, label } from './elements.js'
+import { dial } from './indicator.js'
 import { editable } from './input.js'
 import { openCommands, openMenu } from './menu.js'
 
@@ -20,46 +21,6 @@ function bind(param, cls, paint, ...children) {
   view.parameter = param
   view.paint = () => paint(view, param)
   return view
-}
-
-// A turn is a 300-degree sweep with a 60-degree open sector.
-const angle = (f) => (f - 0.5) * 300
-function point(f) {
-  const a = (angle(f) * Math.PI) / 180
-  return [36 + 32.6 * Math.sin(a), 36 - 32.6 * Math.cos(a)]
-}
-
-function arc(start, end) {
-  const [a, b] = start < end ? [start, end] : [end, start]
-  if (b - a < 0.0001) return ''
-  return `M${point(a)}A32.6 32.6 0 ${b - a > 0.6 ? 1 : 0} 1 ${point(b)}`
-}
-// The index and sweep share one vector coordinate system, including on small dials.
-function dial(face, origin, accent) {
-  const ns = 'http://www.w3.org/2000/svg'
-  const svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('viewBox', '0 0 72 72')
-  svg.setAttribute('aria-hidden', 'true')
-  svg.setAttribute('fill', 'none')
-  function add(cls, d = '') {
-    const p = document.createElementNS(ns, 'path')
-    p.setAttribute('class', cls)
-    p.setAttribute('d', d)
-    svg.append(p)
-    return p
-  }
-  const light = face === 'ivory'
-  if (!light) add('kf-track', arc(0, 1))
-  const line = !light || accent ? add('kf-arc') : null
-  if (accent) line.style.setProperty('--kf-source', accent)
-  const hand = add('kf-pointer', light ? 'M36 14V30.5' : 'M36 18V29')
-  return {
-    svg,
-    paint(f) {
-      hand.setAttribute('transform', `rotate(${angle(f)} 36 36)`)
-      if (line) line.setAttribute('d', arc(origin, f))
-    }
-  }
 }
 
 function knob(
@@ -226,4 +187,4 @@ function group(
   return view
 }
 
-export { angle as dialAngle, knob, fader, number, select, toggle, group, menu }
+export { knob, fader, number, select, toggle, group, menu }

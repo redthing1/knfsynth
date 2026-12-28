@@ -4,6 +4,7 @@ import { contextMenus } from './context_menu.js'
 import { clamp, spec, targetTypes } from '../model/patch.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
+import { traceAssignments } from './assignments.js'
 import { dragNode } from './drag.js'
 import { lower, peek } from '../panels/modulation.js'
 import { routeDetail } from '../panels/route_detail.js'
@@ -167,6 +168,7 @@ function update(info) {
 function listen() {
   resizeSurface(selected)
   contextMenus($('#instrument'))
+  traceAssignments($('#instrument'))
   $('#editors').addEventListener(
     'scroll',
     (e) => {

@@ -307,6 +307,57 @@
   left: calc(var(--kf-pos) - var(--kf-thumb-x) / 2);
   bottom: calc(50% - var(--kf-thumb-y) / 2);
 }
+.kf-rail .kf-travel {
+  position: absolute;
+  height: 2px;
+  bottom: calc(var(--position) - 1px);
+  left: -2px;
+  right: -2px;
+  background: var(--ink);
+}
+.horizontal .kf-rail .kf-travel {
+  width: 2px;
+  height: auto;
+  left: calc(var(--position) - 1px);
+  top: -2px;
+  bottom: -2px;
+}
+.kf-dial .kf-travel {
+  position: absolute;
+  inset: -3px;
+  pointer-events: none;
+}
+.kf-dial .kf-travel:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--ink);
+  box-shadow: 0 1px var(--knf-scrim);
+}
+.kf-dial .kf-range {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.kf-rail .kf-range {
+  position: absolute;
+  width: 2px;
+  left: calc(-3px - var(--row) * 3px);
+  top: calc(100% - var(--last));
+  bottom: var(--first);
+  background: var(--ink);
+}
+.horizontal .kf-rail .kf-range {
+  width: auto;
+  height: 2px;
+  top: calc(-4px - var(--row) * 3px);
+  left: var(--first);
+  right: calc(100% - var(--last));
+}
 .knf .kf-gem {
   --kf-base: var(--kf-source, var(--knf-blue));
   width: 11px;

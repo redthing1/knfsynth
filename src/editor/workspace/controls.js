@@ -1,6 +1,4 @@
-import { fields } from '../../knf/patch/catalog.js'
 import {
-  dialAngle,
   knob as controlKnob,
   number as controlNumber,
   fader as controlFader,
@@ -8,20 +6,12 @@ import {
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
-import {
-  span,
-  marker as controlMarker,
-  $,
-  mark,
-  row,
-  gap,
-  short,
-  icon
-} from '../fabric/elements.js'
+import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
 import { Parameter } from '../fabric/parameter.js'
-import { address, spec, title, targetTypes, incoming, clamp } from '../model/patch.js'
-import { editor, color, tint, get, val, param } from './context.js'
-import { live, motion } from './live.js'
+import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
+import { assignmentMark } from './assignments.js'
+import { editor, color, tint, param } from './context.js'
+import { live } from './live.js'
 import { follow, selectPad } from './navigation.js'
 
 function field(m, k, node, wrap = true) {
@@ -36,44 +26,8 @@ function field(m, k, node, wrap = true) {
   const box = span('setting', node)
   box.dataset.knob = a
   if (d.span && targetTypes.has(m.kind)) {
-    const assignments = incoming(s.p, m.id, k)
     box.dataset.target = a
-    const b = short(
-      'Modulate ' + name + ' · hold V to peek',
-      '',
-      (e) => editor.redraw.routes(e.currentTarget),
-      'mod-mark'
-    )
-    b.setAttribute('aria-haspopup', 'dialog')
-    b.setAttribute('aria-expanded', 'false')
-    for (const route of assignments) {
-      const src = get(route.from)
-      const line = tint(span('stripe'), src)
-      live(line, (n) => n.classList.toggle('is-off', !val(route, 'on')))
-      b.append(line)
-    }
-    if (assignments.length) {
-      const cap = $('.kf-dial', node)
-      const rail = $('.kf-rail', node)
-      if (cap || rail) {
-        // observe the visible surface. a hidden marker cannot observe its
-        // own first intersection when the first note arrives.
-        const surface = cap || rail
-        const marker = tint(span('travel'), get(assignments[0].from))
-        marker.hidden = true
-        surface.append(marker)
-        const port = fields[m.kind].indexOf(k)
-        motion(surface, (msg) => {
-          const value = msg.controls?.[m.id]?.[port]
-          marker.hidden = value == null
-          if (marker.hidden) return
-          const position = node.parameter.fraction(value)
-          if (cap) marker.style.transform = 'rotate(' + dialAngle(position) + 'deg)'
-          else marker.style.setProperty('--position', position * 100 + '%')
-        })
-      }
-    } else b.append(span('mark-add', '+'))
-    box.append(b)
+    box.append(assignmentMark(m, k, node, name))
   }
   if (s.applies(m)) {
     if (s.local) {

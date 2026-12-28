@@ -137,6 +137,13 @@ export function plots(api) {
       set('route', m)
       return api.response(x, m.via ? via : 1, bipolar)
     },
+    reach(kind, key, base, route, bipolar, viaLow, viaHigh) {
+      set('route', route)
+      const port = patchFields[kind].indexOf(key)
+      const at = api.reach(kinds.indexOf(kind), port, base, bipolar, viaLow, viaHigh) / 8
+      if (!at) throw Error('Unknown modulation target')
+      return [values[at], values[at + 1]]
+    },
     zone(m, key, velocity) {
       set('part', m)
       return api.zone(key ?? -1, velocity ?? -1)

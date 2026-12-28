@@ -61,7 +61,7 @@ function refresh() {
         visible.delete(n)
       }
     for (const n of $$('[data-reactive]')) {
-      if (n.classList.contains('plot')) {
+      if (n.classList.contains('plot') || n.visibleOnly) {
         if (watching.has(n) && !visible.has(n) && n.painted) continue
         watch(n)
         n.painted = true
