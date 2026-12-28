@@ -1,5 +1,6 @@
 #include "check.hpp"
 #include "knf/dsp/signal.hpp"
+#include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/patch/cycle_kernel.hpp"
 #include <algorithm>
@@ -229,6 +230,36 @@ void check_hard_sync() {
   CHECK(std::abs(bias / size) < 1e-6);
 }
 
+void check_curved_taper() {
+  // measure a single partial through both corners of its fade. the
+  // midpoint should keep its phase as well as half its amplitude.
+  const auto check = [](double shape, double skew, unsigned partial) {
+    const classic_wave wave({shape, 0}, {skew, 0});
+    const auto coefficient = [&](double rate) {
+      constexpr unsigned size = 2048;
+      double x = 0, y = 0;
+      for (unsigned i = 0; i < size; ++i) {
+        const double p = double(i) / size;
+        const double value = wave(p, rate, 0);
+        x += value * std::cos(signal::tau * p * partial);
+        y += value * std::sin(signal::tau * p * partial);
+      }
+      return std::array{x / size, y / size};
+    };
+
+    const auto [x, y] = coefficient(.39 / partial);
+    const auto [u, v] = coefficient(.44 / partial);
+    const auto [a, b] = coefficient(.49 / partial);
+    CHECK(std::hypot(x, y) > 1e-4);
+    CHECK(std::hypot(x - 2 * u, y - 2 * v) < 1e-6);
+    CHECK(std::hypot(a, b) < 1e-6);
+  };
+
+  check(0, .035, 37);
+  check(0, .965, 17);
+  check(4, .965, 8);
+}
+
 void check_oscillator_spectrum() {
   // choose a pitch that visits the whole cycle before repeating. only
   // four harmonics fit below nyquist and any other bin is an alias.
@@ -370,6 +401,7 @@ void check_harmonic_blocks() {
 
 void check_sources() {
   check_oscillator_spectrum();
+  check_curved_taper();
   check_stepped_table();
   check_hard_sync();
   check_noise_grains();
