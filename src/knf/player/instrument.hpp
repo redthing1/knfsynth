@@ -106,7 +106,7 @@ public:
   // hand back the material safe to retire. a short transition may still own the last drawing.
   bool replace_drawing(node_id, stroke, drawing_data&) noexcept;
 
-  void note_on(note) noexcept;
+  void note_on(note, bool when_idle = false) noexcept;
   void note_off(node_id id = 0, bool cut = false) noexcept;
   void pitch_bend(double semitones) noexcept;
   void aftertouch(double value) noexcept;

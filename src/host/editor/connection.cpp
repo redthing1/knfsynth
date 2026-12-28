@@ -236,7 +236,7 @@ result connection::receive(std::string_view packet) {
     if (!handle) {
       return result::invalid;
     }
-    message = player::note{
+    const player::note key{
         handle,
         int(number(data, "key")),
         int(number(data, "v")),
@@ -244,6 +244,7 @@ result connection::receive(std::string_view packet) {
         flag(data, "alt"),
         number(data, "preview")
     };
+    message = press{key, flag(data, "whenIdle")};
   } else if (type == "off") {
     message = release{number(data, "handle"), flag(data, "cut")};
   } else if (type == "loop") {

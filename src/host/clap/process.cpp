@@ -132,12 +132,12 @@ process(const clap_plugin_t* self, const clap_process_t* block) noexcept {
   out.constant_mask = 0;
   auto& sound = get(self).session.begin_block();
 
-#ifdef KNF_EDITOR
-  edit(get(self), sound, block->out_events);
-#endif
   if (block->transport) {
     sync(sound, *block->transport);
   }
+#ifdef KNF_EDITOR
+  edit(get(self), sound, block->out_events);
+#endif
 
   uint32_t cursor = 0;
   auto render_to = [&](uint32_t end) {

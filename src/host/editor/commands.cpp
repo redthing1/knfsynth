@@ -89,15 +89,16 @@ void commands::apply(
     synth.exchange_holds(step->target, step->values);
   } else if (auto* grid = std::get_if<std::unique_ptr<phrase>>(&command)) {
     synth.exchange_phrase(**grid);
-  } else if (auto* key = std::get_if<player::note>(&command)) {
+  } else if (auto* start = std::get_if<press>(&command)) {
+    const auto& key = start->key;
     if (count == down.size()) {
       lift(output);
     }
     const auto end = down.begin() + count;
-    if (std::find(down.begin(), end, key->id) == end) {
-      down[count++] = key->id;
+    if (std::find(down.begin(), end, key.id) == end) {
+      down[count++] = key.id;
     }
-    synth.note_on(*key);
+    synth.note_on(key, start->when_idle);
   } else if (auto* key = std::get_if<release>(&command)) {
     const auto end = down.begin() + count;
     const auto found = std::find(down.begin(), end, key->handle);

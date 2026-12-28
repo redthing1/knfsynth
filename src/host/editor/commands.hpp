@@ -12,6 +12,11 @@ struct gesture_sink {
 };
 
 namespace editor {
+struct press {
+  player::note key;
+  bool when_idle;
+};
+
 struct release {
   node_id handle;
   bool cut;
@@ -63,7 +68,7 @@ using action = std::variant<
     shape,
     holds,
     std::unique_ptr<phrase>,
-    player::note,
+    press,
     release,
     audition,
     preview,

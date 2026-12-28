@@ -132,3 +132,39 @@ test('previews and commits keep shared effects on the bus and cutoff motion on a
   assert.deepEqual(s.p, bus.patch)
   assert.equal(s.p.bus[0].kind, 'chorus')
 })
+
+test('audition borrows the project or held keys and can start a note during a release', () => {
+  const s = sound('lilt')
+  const player = engine(48000)
+  const send = player.message
+  const project = (playing) => send({ type: 'transport', bpm: 101, beat: 22, playing })
+  const listen = { type: 'on', id: 'listen', whenIdle: true, key: 52, v: 99 }
+  const samples = new Float32Array(128)
+  const tick = () => {
+    player.render(samples, new Float32Array(samples.length))
+    return player.info()
+  }
+
+  send({ type: 'program', patch: s.p, restart: true })
+  project(true)
+  send(listen)
+  assert.equal(tick().count, 0)
+  assert.ok(samples.every((x) => x === 0))
+  send({ type: 'off', id: 'listen', cut: true })
+
+  project(false)
+  send({ type: 'on', id: 'player', key: 55, v: 110 })
+  tick()
+  send(listen)
+  const borrowed = tick()
+  assert.equal(borrowed.count, 1)
+  assert.equal(borrowed.key, 55)
+  send({ type: 'off', id: 'listen', cut: true })
+
+  send({ type: 'off', id: 'player' })
+  assert.equal(tick().count, 1)
+  send(listen)
+  const started = tick()
+  assert.equal(started.count, 2)
+  assert.equal(started.key, 52)
+})

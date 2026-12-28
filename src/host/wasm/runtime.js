@@ -136,7 +136,16 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
         break
       case 'on':
         strikes(
-          api.on(m.handle, m.key ?? 48, m.v ?? 100, m.pad, m.alt, m.preview, m.channel ?? 0),
+          api.on(
+            m.handle,
+            m.key ?? 48,
+            m.v ?? 100,
+            m.pad,
+            m.alt,
+            m.preview,
+            m.channel ?? 0,
+            !!m.whenIdle
+          ),
           m.id
         )
         break

@@ -107,6 +107,10 @@ public:
     return preview && !rolling ? local : seconds_offset + sample / rate;
   }
 
+  bool playing() const noexcept {
+    return rolling;
+  }
+
   bool has_beats(bool preview) const noexcept {
     return bpm > 0 && (rolling || !preview);
   }

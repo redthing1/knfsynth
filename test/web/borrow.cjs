@@ -46,6 +46,7 @@ function hear(s, data, shiftKey = false) {
   press(trial, shiftKey)
   trial.stop()
   const [candidate, note, ...end] = events
+  assert.equal(note.whenIdle, true)
   assert.deepEqual(candidate, s.audition(data).patch)
   assert.deepEqual(end, [['audition', true], null])
   assert.deepEqual(s.p, s.initial[0])

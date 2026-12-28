@@ -67,10 +67,21 @@ void instrument::initialize(voice* fresh) noexcept {
   }
 }
 
-void instrument::note_on(note key) noexcept {
+void instrument::note_on(note key, bool when_idle) noexcept {
   if (!loaded || key.key < 0 || key.key > 127 || key.velocity < 1 || key.velocity > 127) {
     return;
   }
+  // an audition can borrow the performance, including rests in the
+  // arrangement. a release tail alone still permits a fresh test note.
+  if (when_idle) {
+    const auto held = [this](const key_state& input) {
+      return !input.automatic && input.gate > now;
+    };
+    if (project.playing() || std::ranges::any_of(notes.inputs(), held)) {
+      return;
+    }
+  }
+
   // a host key can arrive exactly on a pattern release, before the next render.
   if (clock.running && now == control_end) {
     expire_inputs();

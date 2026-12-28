@@ -154,9 +154,16 @@ bool draw(node_id id, unsigned scope, const char* data, unsigned size) KNF_EXPOR
 }
 
 const double* note_on(
-    node_id id, int key, int velocity, node_id pad, bool alt, node_id preview, int channel
+    node_id id,
+    int key,
+    int velocity,
+    node_id pad,
+    bool alt,
+    node_id preview,
+    int channel,
+    bool when_idle
 ) KNF_EXPORT(on) {
-  audio->synth.note_on({id, key, velocity, pad, alt, preview, channel});
+  audio->synth.note_on({id, key, velocity, pad, alt, preview, channel}, when_idle);
   return audio->meters.take_hits();
 }
 

@@ -16,7 +16,7 @@ function ownAudition(stop) {
 function previewNote(patch, pad, parts, alt) {
   const key = pad?.key ?? editor.view.note
   const v = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
-  const note = { id: 'audition', key, v, pad: pad?.id || '', alt }
+  const note = { id: 'audition', key, v, pad: pad?.id || '', alt, whenIdle: true }
   const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
 
   // keep the played pitch before matching touch. both coordinates must
@@ -85,7 +85,7 @@ function audition(prepare, report, label) {
       dialog?.addEventListener('close', stop)
       pressed(button, true)
       audio.audition(patch)
-      if (pad || !editor.playing || !patch.seq.events.length) {
+      if (!editor.playing || !patch.seq.events.some((e) => e.pad === (pad?.id || ''))) {
         const alt = pad && scope ? scope === 'B' : !!event.shiftKey
         note = true
         audio.hit(previewNote(patch, pad, parts, alt))
