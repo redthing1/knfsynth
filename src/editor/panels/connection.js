@@ -1,5 +1,6 @@
 import { math } from '../../host/wasm/module.js'
-import { colors, defs } from '../../knf/patch/catalog.js'
+import { openCommands } from '../fabric/menu.js'
+import { colors, defs, labels, modulators } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
@@ -67,8 +68,26 @@ function connect(from, to, key) {
   return link
 }
 
-function sourceChoices({ to, key }, select) {
-  return sources().map((m) => cmd(m.name, () => select(connect(m.id, to, key))))
+function newSources({ to, key }, select) {
+  // a repeat needs a playing part before it can supply accents.
+  return modulators
+    .filter((kind) => kind !== 'repeat')
+    .map((kind) =>
+      cmd(labels[kind], () => {
+        const link = editor.session.addModulation(kind, to, key)
+        select(link, { created: true })
+      })
+    )
+}
+
+function sourceChoices(target, select) {
+  const existing = sources().map((m) =>
+    cmd(m.name, () => select(connect(m.id, target.to, target.key)))
+  )
+  const create = cmd('New source…', (anchor) =>
+    openCommands(anchor, 'New source', newSources(target, select))
+  )
+  return [create, ...existing]
 }
 
 function quickSources(target, select) {
@@ -78,7 +97,11 @@ function quickSources(target, select) {
     button.prepend(marker(color(m)))
     return button
   })
-  return row('quick-sources', buttons)
+  return row(
+    'quick-sources',
+    menu('New source', () => newSources(target, select), '+ New'),
+    buttons
+  )
 }
 
 function plotRoute(m) {

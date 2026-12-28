@@ -129,8 +129,9 @@ function expand() {
   if (origin.expand) into($('[data-route="' + origin.expand + '"]', box), $('.route-lines', box))
 }
 
-function select(link) {
+function select(link, { created } = {}) {
   if (!active) return
+  if (created) return visit({ from: link.from }, link.id)
   const { box } = active
   const row = $('[data-route="' + link.id + '"]', box)
   if (!row) return

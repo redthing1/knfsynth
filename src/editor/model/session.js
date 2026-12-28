@@ -1,7 +1,7 @@
-import { fields, shapes, audioLinks } from '../../knf/patch/catalog.js'
+import { fields, shapes, audioLinks, labels } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { changes, same, samePhrase } from './changes.js'
-import { canFeed, replace, route, responseValues, pasteResponse } from './compose.js'
+import { addMod, canFeed, replace, route, responseValues, pasteResponse } from './compose.js'
 import { validate } from './material.js'
 import { copy, address, spec, read, all, constituents, title as patchTitle } from './patch.js'
 import { ranges } from './ranges.js'
@@ -401,6 +401,14 @@ class Session {
       this.localize(route(p, from, to, key), this.owners.get(to)?.pad)
     )
     return { link, state: 'added' }
+  }
+
+  addModulation(kind, to, key) {
+    return this.edit('Connect ' + labels[kind], (p) => {
+      const source = addMod(p, kind)
+      const link = route(p, source, to, key)
+      return this.localize(link, this.owners.get(to)?.pad)
+    })
   }
 
   pasteResponse(data, to, key) {

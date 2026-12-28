@@ -8,6 +8,29 @@ const { media } = require('../../src/editor/model/material.js')
 const { copy, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 
+test('adding movement at a destination creates one undoable, stroke-specific assignment', () => {
+  const s = new Session(library.get('emptyKit').open().patch)
+  const before = copy(s.p)
+  s.select(s.pad, 'B')
+  const where = s.group[0].amp
+  const link = s.addModulation('contour', where.id, 'level')
+
+  assert.equal(s.byId.get(link.from).kind, 'contour')
+  assert.equal(s.connection(link.from, where.id, 'level'), link)
+  assert.equal(s.val(link, 'on'), 1)
+  s.select(s.pad, 'A')
+  assert.equal(s.val(link, 'on'), 0)
+  s.undo()
+  assert.deepEqual(s.p, before)
+  s.undo(true)
+  assert.equal(s.p.mods.length, before.mods.length + 1)
+  assert.equal(s.connection(link.from, where.id, 'level').id, link.id)
+
+  const after = copy(s.p)
+  assert.throws(() => s.addModulation('env', where.id, 'unknown'), /no modulation input/)
+  assert.deepEqual(s.p, after)
+})
+
 test('connecting the other stroke enables its own power and keeps the first response', () => {
   const s = new Session(library.get('emptyKit').open().patch)
   const connect = () => s.connect('velocity', s.group[0].amp.id, 'level')

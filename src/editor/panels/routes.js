@@ -39,7 +39,8 @@ function locateRoute(list, id) {
   if (row) into(row, list)
 }
 
-function showLink(link) {
+function showLink(link, { created } = {}) {
+  if (created) return follow({ from: link.from }, link.id)
   editor.view.route = link.id
   locateRoute($('#lower .link-list'), link.id)
 }
