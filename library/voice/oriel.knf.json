@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Oriel",
   "device": "Voice",
-  "serial": 51,
+  "serial": 55,
   "parts": [
     {
       "id": "n5",
@@ -319,6 +319,17 @@
       "division": 2,
       "bend": 0,
       "color": "pink"
+    },
+    { "id": "n52", "kind": "macro", "name": "Reach", "value": 100, "color": "lime" },
+    {
+      "id": "n53",
+      "kind": "combine",
+      "name": "Touch",
+      "on": 1,
+      "operation": 1,
+      "left": 0,
+      "right": 0,
+      "color": "red"
     }
   ],
   "links": [
@@ -350,7 +361,7 @@
       "to": "n7",
       "key": "seek",
       "amount": 91,
-      "via": "velocity"
+      "via": "n53"
     },
     {
       "id": "n12",
@@ -470,6 +481,36 @@
       "to": "n19",
       "key": "mix",
       "amount": 64,
+      "via": ""
+    },
+    {
+      "id": "n54",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "velocity",
+      "to": "n53",
+      "key": "left",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n55",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n52",
+      "to": "n53",
+      "key": "right",
+      "amount": 100,
       "via": ""
     }
   ],
@@ -929,7 +970,7 @@
     ],
     "steps": 32
   },
-  "automation": ["n1", "n2", "n3", "n4"],
+  "automation": ["n1", "n2", "n3", "n4", "n52"],
   "views": [
     { "pad": "", "name": "Tone", "fields": ["n7.seek", "n7.warp", "n8.time", "n6.s", "n19.decay"] }
   ]
