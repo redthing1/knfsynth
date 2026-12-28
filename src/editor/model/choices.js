@@ -6,13 +6,13 @@ import { replace, exchangePlan } from './exchange.js'
 import { copy, lookup, partEnabled, read, write } from './patch.js'
 import { canFeed, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
+import { pasteInsert } from './transfer.js'
 
 // choose the note at the input of the edited path. a new parallel path
 // starts at zero, so listen before that fader until it joins the sum.
 function destination(s, target) {
   if (!target || (target.kind !== 'lane' && !chain.isInsert(target))) return {}
-  const { through, stage, lane } = chain.locate(s.p, target)
-  const path = lane ? [...through, { stage, lane }] : through
+  const path = chain.path(s.p, target)
   const group = path.find((step) => step.stage.kind === 'groups')?.lane
   const before = path.findLast(({ lane }) => !s.val(lane, 'level'))?.lane
   return { group, before }
@@ -91,14 +91,24 @@ export function feedChoice(s, source, target, mode) {
   return wire
 }
 
-export function insertChoice(s, target, kind) {
+function processorChoice(s, target, action, make) {
   const owner = s.owners.get(target?.id)
   const apply = (p) => {
     const at = target && lookup(p, target.id)
-    const node = insert(p, at, kind)
+    const node = make(p, at)
     return s.localize(node, owner?.pad, p)
   }
-  return choice(s, owner, 'Add ' + labels[kind], apply, destination(s, target))
+  return choice(s, owner, action, apply, destination(s, target))
+}
+
+export function insertChoice(s, target, kind) {
+  return processorChoice(s, target, 'Add ' + labels[kind], (p, at) => insert(p, at, kind))
+}
+
+export function pasteChoice(s, target, bundle) {
+  return processorChoice(s, target, 'Paste ' + bundle.processor.name, (p, at) =>
+    pasteInsert(p, bundle, at)
+  )
 }
 
 export function exchangeChoice(s, m, kind) {

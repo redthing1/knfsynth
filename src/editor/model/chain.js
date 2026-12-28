@@ -1,4 +1,4 @@
-import { effects, labels, mixers, stereoEffects } from '../../knf/patch/catalog.js'
+import { effects, labels, limits, mixers, stereoEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { chainNodes, flattenStroke, partOf, uid, unique } from './patch.js'
 
@@ -22,6 +22,25 @@ function locate(p, node) {
   const root = part?.fx || p.bus
   const place = find(root, node)
   if (place) return { ...place, part, root }
+}
+
+function path(p, node) {
+  const place = locate(p, node)
+  if (!place) return []
+  return place.lane ? [...place.through, place] : place.through
+}
+
+function freeSlots(p, part) {
+  return (part ? limits.chain : limits.bus) - chainNodes(part?.fx || p.bus).length
+}
+
+// a move inside the same chain uses its existing slots. creating a path
+// under the pointer takes one more even when the processor stays put.
+function fits(p, target, node, move) {
+  if (target && !move?.from && stereoOnly(node)) return false
+  const same = move && target?.id === move.from?.id
+  const size = same ? 0 : chainNodes([node]).length
+  return size + (move?.extra || 0) <= freeSlots(p, target)
 }
 
 function addPath(p, stage, name = '', level = 0) {
@@ -104,6 +123,9 @@ const movable = (node) => isInsert(node) && node.kind !== 'groups'
 
 export const chain = {
   locate,
+  path,
+  freeSlots,
+  fits,
   addPath,
   split,
   move,

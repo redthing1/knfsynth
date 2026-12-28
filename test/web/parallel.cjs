@@ -39,6 +39,29 @@ function strike(drum = false) {
   return { patch, part, pad }
 }
 
+test('a full chain can still move its own inserts between existing paths', () => {
+  const { patch, part } = strike()
+  const stage = insert(patch, part, 'parallel')
+  const fx = insert(patch, stage.lanes[0], 'filter')
+  const end = insert(patch, stage.lanes[1], 'parallel')
+  assert.deepEqual(
+    chain.path(patch, end.lanes[1]).map(({ lane }) => lane),
+    [stage.lanes[1], end.lanes[1]]
+  )
+
+  for (let i = chain.freeSlots(patch, part); i > 0; i--) insert(patch, part, 'filter')
+  assert.equal(chain.fits(patch, part, fx), false)
+  assert.equal(chain.fits(patch, part, fx, { from: part }), true)
+  assert.equal(chain.fits(patch, part, fx, { from: part, extra: 1 }), false)
+
+  const bus = insert(patch, null, 'parallel')
+  insert(patch, bus.lanes[0], 'room')
+  for (let i = chain.freeSlots(patch); i > 0; i--) insert(patch, null, 'filter')
+  assert.equal(chain.fits(patch, null, bus, { from: undefined }), true)
+  assert.equal(chain.fits(patch, undefined, bus), false)
+  assert.equal(chain.fits(patch, null, fx), false)
+})
+
 test('tracking sleeps on the bus and returns with its links even inside a moved split', () => {
   const { patch, part } = strike()
   const stage = insert(patch, part, 'parallel')

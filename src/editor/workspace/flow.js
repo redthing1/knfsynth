@@ -220,9 +220,7 @@ function sharedFlow() {
 function focusPath(b, id) {
   const target = get(id)
   const s = editor.session
-  const place = chain.locate(s.p, s.laneFor(id) || target)
-  const path = place?.through.slice() || []
-  if (place?.lane) path.push(place)
+  const path = chain.path(s.p, s.laneFor(id) || target)
   const owner = path.at(-1)?.lane || b
   const strip = row('desk-items')
   if (b) {

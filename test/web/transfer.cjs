@@ -1,13 +1,16 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { library } = require('./setup.cjs')
+const { library, renderNote } = require('./setup.cjs')
+const { pasteChoice } = require('../../src/editor/model/choices.js')
 const { replace, insert, addMod, route } = require('../../src/editor/model/compose.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { read, lookup, incoming, copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { choke } = require('../../src/editor/model/choke.js')
 const {
+  copyInsert,
+  pasteInsert,
   copyPad,
   copyParts,
   forStroke,
@@ -17,6 +20,107 @@ const {
 const { translate } = require('../../src/editor/model/translate.js')
 
 const patch = (key) => library.get(key).open().patch
+
+test('paste a processor or a whole split onto the ghost without changing the main stroke', () => {
+  for (const key of ['porcelain', 'kiln']) {
+    const from = patch(key)
+    const copyFrom = from.parts[0].fx[0]
+    const data = copyInsert(from, copyFrom)
+    const s = new Session(patch('latch'))
+    const before = copy(s.p)
+    const d = s.padData
+    const hit = (alt) => renderNote(s.p, { frames: 14000, keys: [d.key], pad: d.id, alt })
+    const main = hit(false),
+      ghost = hit(true)
+    s.select(d.id, 'B')
+    const choice = pasteChoice(s, s.group[0], data)
+    const trial = choice.hear()
+    assert.deepEqual(s.p, before)
+    assert.equal(trial.scope, 'B')
+    const node = choice.commit()
+    assert.deepEqual(s.p, trial.patch)
+    assert.equal(node.kind, copyFrom.kind)
+    assert.deepEqual(s.p.seq, before.seq)
+    assert.deepEqual(s.p.automation, before.automation)
+    assert.deepEqual(hit(false), main)
+    assert.ok(hit(true).some((x, i) => Math.abs(x - ghost[i]) > 0.01))
+    assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+
+    s.undo()
+    assert.deepEqual(s.p, before)
+    s.undo(true)
+    assert.deepEqual(s.p, trial.patch)
+  }
+})
+
+test('borrow just the ring and its movements, independently on every paste', () => {
+  const p = patch('porcelain')
+  const data = copyInsert(p, p.parts[0].fx[0])
+  assert.ok(data.mods.length > 0)
+  assert.equal(
+    data.mods.some((m) => m.name === 'Air'),
+    false
+  )
+  assert.equal(data.parts, undefined)
+  const stage = insert(p, p.parts[0], 'parallel')
+  const first = pasteInsert(p, data, stage.lanes[0])
+  const second = pasteInsert(p, data, stage.lanes[1])
+  assert.notEqual(first.name, second.name)
+  const macro = (fx) => incoming(p, fx.id, 'decay')[0].from
+  assert.equal(new Set([macro(p.parts[0].fx[0]), macro(first), macro(second)]).size, 3)
+  first.modes.lengths[1] = 2
+  assert.equal(second.modes.lengths[1], data.processor.modes.lengths[1])
+  assert.notEqual(second.modes.lengths[1], first.modes.lengths[1])
+  validate(p)
+})
+
+test('a parked filter retains its stroke-specific modulation through a copied split', () => {
+  const p = patch('emptyKit'),
+    b = p.parts[0]
+  const split = insert(p, b, 'parallel')
+  const filter = insert(p, split.lanes[1], 'filter')
+  const movement = addMod(p, 'macro', 'Lift')
+  const link = route(p, movement, filter, 'cut', 18)
+  p.local[b.pad + 'B'] = { [link.id + '.amount']: -5, [filter.id + '.cut']: 607 }
+  replace(p, filter, 'drive')
+  const data = copyInsert(p, split)
+  assert.deepEqual(data.strokeNames, ['Head', 'Rim'])
+  const voice = patch('init')
+  assert.throws(() => pasteInsert(voice, data, voice.parts[0]), /stroke/)
+  const tuned = pasteInsert(voice, forStroke(data, 'B'), voice.parts[0]).lanes[1].fx[0]
+  replace(voice, tuned, 'filter')
+  assert.equal(tuned.cut, 607)
+  assert.equal(incoming(voice, tuned.id, 'cut')[0].amount, -5)
+  validate(voice)
+
+  const kit = patch('latch'),
+    tom = kit.parts[1]
+  const both = pasteInsert(kit, data, tom).lanes[1].fx[0]
+  replace(kit, both, 'filter')
+  const restored = incoming(kit, both.id, 'cut')[0]
+  assert.equal(read(kit, both, 'cut', tom.pad + 'B'), 607)
+  assert.equal(read(kit, restored, 'amount', tom.pad + 'B'), -5)
+  assert.equal(read(kit, restored, 'amount', tom.pad + 'A'), 18)
+  validate(kit)
+})
+
+test('a stereo processor belongs on the bus and an output assignment stays with its parts', () => {
+  const p = library.get('latch').open().other
+  assert.throws(() => copyInsert(p, p.bus[0]), /effect/)
+  const room = copyInsert(p, p.bus[0].lanes[0].fx[0])
+  const s = new Session(patch('init'))
+  const before = copy(s.p)
+  assert.throws(() => pasteChoice(s, s.p.parts[0], room).commit(), /stereo/)
+  assert.deepEqual(s.p, before)
+  const stage = s.edit('Split', (p) => insert(p, null, 'parallel'))
+  const path = stage.lanes[1]
+  const choice = pasteChoice(s, path, room)
+  const preview = choice.hear()
+  assert.equal(preview.monitor, path.id)
+  choice.commit()
+  assert.deepEqual(s.p, preview.patch)
+  assert.equal(path.fx[0].kind, 'room')
+})
 
 test('two imported parts share one independent rule and leave the host performance alone', () => {
   const source = patch('relay')

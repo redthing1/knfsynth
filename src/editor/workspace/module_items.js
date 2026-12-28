@@ -2,7 +2,7 @@ import { audioLinks, labels } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { exchangeChoice, insertChoice } from '../model/choices.js'
+import { exchangeChoice, insertChoice, pasteChoice } from '../model/choices.js'
 import { title } from '../model/patch.js'
 import { audition, endAudition } from './audition.js'
 import { editor, val } from './context.js'
@@ -60,6 +60,17 @@ export function insertItem(target, kind) {
   const show = (node) => open(node.id)
   if (kind === 'parallel') return cmd(name, () => accept(() => choice, show))
   return moduleItem(name, choice, show)
+}
+
+export function pasteItem(target, name, bundle) {
+  const choice = pasteChoice(editor.session, target, bundle)
+  const item = moduleItem(name, choice, (node) => open(node.id))
+  const n = bundle.mods.length
+  if (n) {
+    item.hint = '+' + n + (n === 1 ? ' mod' : ' mods')
+    item.help = 'Independent copy · ' + bundle.mods.map((m) => m.name).join(', ')
+  }
+  return item
 }
 
 function changes(m, { parked, inputs, output }) {

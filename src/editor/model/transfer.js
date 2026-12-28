@@ -1,32 +1,35 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { collect, install, remap } from './movements.js'
 import { choke } from './choke.js'
+import { chain } from './chain.js'
 import { addPad, uid } from './compose.js'
-import { copy, unique, constituents, flattenStroke } from './patch.js'
+import { copy, unique, chainNodes, constituents, flattenStroke } from './patch.js'
 
-const contents = (parts) => parts.flatMap((b) => [b, ...constituents(b)])
-const variants = (parts) => contents(parts).flatMap((m) => Object.values(m.variants || {}))
+function contents({ parts, processor }) {
+  return processor ? chainNodes([processor]) : parts.flatMap((b) => [b, ...constituents(b)])
+}
+const variants = (nodes) => nodes.flatMap((m) => Object.values(m.variants || {}))
 
-function forStroke({ parts, links, mods, strokes }, scope) {
+function forStroke({ parts, processor, sourcePad, links, mods, strokes }, scope) {
   if (!['shared', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
-  const data = copy({ parts, links, mods, strokes: {} })
-  const id = scope === 'shared' ? '' : parts[0].pad + scope
-  flattenStroke([...contents(data.parts), ...data.links], id, strokes[scope])
+  const selection = processor ? { processor } : { parts }
+  const data = copy({ ...selection, links, mods, strokes: {} })
+  const id = scope === 'shared' ? '' : sourcePad + scope
+  flattenStroke([...contents(data), ...data.links], id, strokes[scope])
   return data
 }
 
-function localParts(p, parts, scope = 'both') {
-  const pad = parts[0]?.pad
-  if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
-
-  // all selected parts can refer to the same modulation source or repeat.
-  const owned = new Set(contents(parts).map((m) => m.id))
+// take only the movements required by this selection. overlapping paths
+// share one copy of their inputs, including assignments parked by an exchange.
+function capture(p, selection, pad, scope) {
+  const nodes = contents(selection)
+  const owned = new Set(nodes.map((m) => m.id))
   const links = p.links.filter((l) => owned.has(l.to))
   for (const l of links) owned.add(l.id)
-  const saved = variants(parts)
+  const saved = variants(nodes)
   const parked = saved.flatMap((v) => v.parked)
   const uses = new Set([...links, ...parked].flatMap((l) => [l.from, l.via]))
-  for (const part of parts) if (part.rule) uses.add(part.rule)
+  for (const part of selection.parts || []) if (part.rule) uses.add(part.rule)
 
   const strokes = {}
   if (pad) {
@@ -38,7 +41,13 @@ function localParts(p, parts, scope = 'both') {
   }
 
   const network = collect(p, uses)
-  const data = { parts, strokes, links: [...links, ...network.links], mods: network.mods }
+  const data = {
+    ...selection,
+    sourcePad: pad,
+    strokes,
+    links: [...links, ...network.links],
+    mods: network.mods
+  }
   if (scope !== 'both') return forStroke(data, scope)
 
   // a shared copy can outlive its source patch. keep the names only when
@@ -48,6 +57,18 @@ function localParts(p, parts, scope = 'both') {
     data.strokeNames = [d.main, d.alt]
   }
   return copy(data)
+}
+
+function localParts(p, parts, scope = 'both') {
+  const pad = parts[0]?.pad
+  if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
+  return capture(p, { parts }, pad, scope)
+}
+
+function copyInsert(p, processor, scope = 'both') {
+  if (!chain.movable(processor)) throw Error('Choose an effect or a parallel chain')
+  const { part } = chain.locate(p, processor)
+  return capture(p, { processor }, part?.pad || '', scope)
 }
 
 // a destination belongs to this mixer. a matching id in another patch
@@ -62,21 +83,23 @@ function copyParts(p, parts, scope = 'both') {
   return localParts(p, dry, scope)
 }
 
-function paste(p, bundle, pad = '', share = false) {
+function restoreSelection(p, bundle, pad, share = false) {
   if (!pad && bundle.strokeNames) throw Error('Choose a stroke')
-  const { parts, links: inputs, mods, strokes } = copy(bundle)
+  const data = copy(bundle)
+  const { links: inputs, mods, strokes } = data
+  const nodes = contents(data)
   // a linked duplicate still points to the original movements. copying
   // their incoming assignments would double their effect.
   const shared = share ? new Set(p.mods.map((m) => m.id)) : null
   const links = shared ? inputs.filter((link) => !shared.has(link.to)) : inputs
   const ids = new Map(),
-    saved = variants(parts),
+    saved = variants(nodes),
     connections = [...links, ...saved.flatMap((v) => v.parked)]
   function renew(m) {
     ids.set(m.id, uid(p))
     m.id = ids.get(m.id)
   }
-  for (const m of [...contents(parts), ...connections]) renew(m)
+  for (const m of [...nodes, ...connections]) renew(m)
   // A saved engine shares the active slot's ID. Its assignments have
   // their own IDs. Remap both before copying either stroke's settings.
   function restore(target, suffix, fields) {
@@ -93,21 +116,42 @@ function paste(p, bundle, pad = '', share = false) {
     v.locals = {}
     for (const [scope, fields] of Object.entries(old)) restore(v.locals, scope.slice(-1), fields)
   }
-  for (const s of [...parts.flatMap((b) => b.sources), ...saved])
+  for (const s of [...(data.parts || []).flatMap((b) => b.sources), ...saved])
     if (s.to) s.to = ids.get(s.to) || ''
   install(p, mods, ids, share)
+  for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule
   remap(connections, ids)
   p.links.push(...links)
+  for (const [suffix, fields] of Object.entries(strokes)) restore(p.local, suffix, fields)
+  return data
+}
+
+function pasteInsert(p, bundle, target) {
+  const part = target?.kind === 'lane' ? chain.locate(p, target).part : target
+  if (part && chain.stereoOnly(bundle.processor))
+    throw Error(bundle.processor.name + ' needs the shared stereo output')
+
+  const { processor } = restoreSelection(p, bundle, part?.pad)
+  const neighbours = chainNodes(part?.fx || p.bus).slice()
+  for (const node of chainNodes([processor])) {
+    node.name = unique(neighbours, node.name)
+    neighbours.push(node)
+  }
+  const fx = target?.fx || p.bus
+  fx.push(processor)
+  return processor
+}
+
+function paste(p, bundle, pad = '', share = false) {
+  const { parts } = restoreSelection(p, bundle, pad, share)
   for (const part of parts) {
     part.name = unique(
       p.parts.filter((b) => b.pad === pad),
       part.name
     )
     part.pad = pad
-    if (part.rule) part.rule = ids.get(part.rule) || part.rule
     p.parts.push(part)
   }
-  for (const [suffix, fields] of Object.entries(strokes)) restore(p.local, suffix, fields)
   return parts[0]
 }
 
@@ -140,4 +184,14 @@ function pastePad(p, data, share = false) {
   return pad
 }
 
-export { forStroke, localParts, copyParts, paste, copyPad, pastePad, nextKey }
+export {
+  forStroke,
+  localParts,
+  copyParts,
+  paste,
+  copyPad,
+  pastePad,
+  nextKey,
+  copyInsert,
+  pasteInsert
+}

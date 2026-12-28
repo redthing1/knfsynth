@@ -1,17 +1,18 @@
-import { effectsFor, limits } from '../../knf/patch/catalog.js'
+import { effectsFor } from '../../knf/patch/catalog.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
 import { chainNodes } from '../model/patch.js'
+import { copyInsert, forStroke } from '../model/transfer.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename, scoped } from './commands.js'
-import { editor, get, part, strokeLabel } from './context.js'
+import { clipboard, editor, get, part, strokeLabel } from './context.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
-import { moduleMenu, insertItem } from './module_items.js'
+import { moduleMenu, insertItem, pasteItem } from './module_items.js'
 import { open } from './navigation.js'
 
 function edit(name, change) {
@@ -24,7 +25,7 @@ function edit(name, change) {
 }
 
 function freeSlots(b) {
-  return (b ? limits.chain : limits.bus) - chainNodes(b?.fx || editor.session.p.bus).length
+  return chain.freeSlots(editor.session.p, b)
 }
 
 function limit(button, room) {
@@ -47,13 +48,41 @@ function insertButton(owner, { compact = false, name } = {}) {
   return limit(button, room)
 }
 
+function copyAction(node, owner) {
+  const s = editor.session
+  const scope = s.scopeFor(node) ? s.scope : 'both'
+  const suffix = owner?.pad ? ' · ' + strokeLabel(s, scope) : ''
+  return cmd('Copy ' + node.name + suffix, () => {
+    clipboard.processor = copyInsert(s.p, node, scope)
+    const destination = chain.stereoOnly(node) ? 'Shared → + FX' : '+ FX'
+    say(node.name + ' copied · paste from ' + destination)
+  })
+}
+
+function pasteOptions(owner, parent) {
+  const bundle = clipboard.processor
+  const s = editor.session
+  if (!bundle || !chain.fits(s.p, parent, bundle.processor)) return []
+  const name = 'Paste ' + bundle.processor.name
+  const local = parent?.pad && s.local
+  if (!bundle.strokeNames || (parent?.pad && !local)) {
+    const label = local ? name + ' · ' + strokeLabel(s) : name
+    return [pasteItem(owner, label, bundle)]
+  }
+
+  const suffix = local ? ' → ' + strokeLabel(s) : ''
+  return bundle.strokeNames.map((stroke, i) =>
+    pasteItem(owner, name + ' · ' + stroke + suffix, forStroke(bundle, i ? 'B' : 'A'))
+  )
+}
+
 function addFx(owner, parent, room) {
   const s = editor.session
   const effects = effectsFor(parent)
   const options = effects.map((kind) => insertItem(owner, kind))
   if (room >= 3) options.push(insertItem(owner, 'parallel'))
   if (!owner && groups.canAdd(s.p)) options.push(cmd('Group parts…', () => editGroup()))
-  return parent ? scoped(options) : options
+  return [...pasteOptions(owner, parent), ...(parent ? scoped(options) : options)]
 }
 
 function newPath(stage) {
@@ -160,7 +189,7 @@ function insertActions(node) {
     if (groups.canAdd(s.p)) list.unshift(cmd('New group…', () => editGroup()))
     return list
   }
-  const list = changeOrder(place.fx, node)
+  const list = [copyAction(node, place.part), ...changeOrder(place.fx, node)]
   const moves = destinations(node, place)
   if (moves.length)
     list.push(cmd('Move to…', (anchor) => openCommands(anchor, 'Move ' + node.name, moves)))
@@ -178,7 +207,7 @@ function insertActions(node) {
   }
 
   const output = !place.part && s.recentPart
-  if ((!output || !chain.stereoOnly(node)) && freeSlots(output) >= chainNodes([node]).length) {
+  if (chain.fits(s.p, output, node)) {
     const source = s.local && !output ? ' · ' + strokeLabel(s) : ''
     const label = output ? 'Move to ' + output.name : 'Move to shared output' + source
     list.push(cmd(label, () => moveInsert(node, output ? output.fx : s.p.bus)))
@@ -194,17 +223,12 @@ function insertDrop(node, target, pointer) {
   const { session: s } = editor
   const p = s.p
   const source = part(node.id)
-  const fits = (target, extra = 0) => {
-    if (target && !source && chain.stereoOnly(node)) return false
-    const size = target === source ? 0 : chainNodes([node]).length
-    return (!size && !extra) || freeSlots(target) >= size + extra
-  }
   if (keys.newLane) {
     const stage = get(keys.newLane)
     if (
       !stage ||
       stage === node ||
-      !fits(part(stage.id), 1) ||
+      !chain.fits(p, part(stage.id), node, { from: source, extra: 1 }) ||
       chain.contains(node, chain.locate(p, stage).fx)
     )
       return
@@ -243,7 +267,7 @@ function insertDrop(node, target, pointer) {
   }
 
   if (fx[0]?.kind === 'groups' && !index) return
-  if (!fits(targetPart) || chain.contains(node, fx)) return
+  if (!chain.fits(p, targetPart, node, { from: source }) || chain.contains(node, fx)) return
   if (source?.pad && s.local && !targetPart) label += ' · ' + strokeLabel(s)
   const from = fx.indexOf(node)
   if (from >= 0 && (index === from || index === from + 1)) return
