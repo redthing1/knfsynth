@@ -128,6 +128,18 @@ void oscillator_bank::seek(table_position position) noexcept {
   }
 }
 
+void oscillator_bank::seek(const heads& positions) noexcept {
+  for (unsigned i = 0; i < active; ++i) {
+    members[i].oscillator.position = positions[i];
+  }
+}
+
+void oscillator_bank::remember(heads& positions) const noexcept {
+  for (unsigned i = 0; i < active; ++i) {
+    positions[i] = members[i].oscillator.position;
+  }
+}
+
 void oscillator_bank::render(
     module_view model,
     harmonic_state* wave,
@@ -135,7 +147,7 @@ void oscillator_bank::render(
     const source_input* input,
     source_output& out,
     double travel,
-    bool group
+    table_output read
 ) noexcept {
   const auto& m = model.values;
   auto& centre = members.front();
@@ -168,7 +180,7 @@ void oscillator_bank::render(
     active = 1;
     resumed = 0;
     centre.level = 1;
-    centre.oscillator.render(source, base, out, {.travel = travel, .group = group});
+    centre.oscillator.render(source, base, out, {.travel = travel, .read = read});
     out.stereo = false;
     return;
   }
@@ -195,12 +207,12 @@ void oscillator_bank::render(
     centre.level = anchor;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;
-  const bool detail_output = wave || group;
+  const bool detail_output = wave || read == table_output::split;
   centre.oscillator.render(
       source,
       base,
       out,
-      {.travel = travel, .group = group},
+      {.travel = travel, .read = read},
       clock_only ? member_mode::clock : member_mode::centre
   );
   sum audio, detail, difference, detail_difference;
@@ -227,7 +239,7 @@ void oscillator_bank::render(
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
     member.oscillator.render(
-        source, shifted, voice, {phase, pos.lane, travel, group}, member_mode::pair
+        source, shifted, voice, {phase, pos.lane, travel, read}, member_mode::pair
     );
 
     audio.add(voice.audio, slice.frames, mid);

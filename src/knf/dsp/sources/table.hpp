@@ -27,6 +27,7 @@ class table_scan {
   wavetable::range rows;
   wavetable::interval lower, upper{};
   std::optional<selection> active_group;
+  bool selection_only{};
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
     if (waves.interpolation() != table_mode::step) {
@@ -219,8 +220,10 @@ public:
     cursor.pass.full = blend ? band[-1].harmonics : band->harmonics;
     cursor.pass.gain = float(1 - blend);
 
-    if (shift.group) {
+    if (shift.read != table_output::all) {
       active_group = group();
+      selection_only =
+          shift.read == table_output::group && !active_group->wide && !active_group->narrow;
     }
     if (storage && !position.step && !height.step) {
       prepare(*storage, slice.frames, m.width() > 0);
@@ -251,7 +254,8 @@ private:
   // build the active periods once if that costs fewer taps than direct playback.
   void prepare(scratch& samples, unsigned frames, bool stereo) noexcept {
     const unsigned first = (blend ? band[-1] : *band).offset - wavetable::guard;
-    const unsigned count = band->offset + band->length + wavetable::guard - first;
+    const unsigned count =
+        selection_only ? 0 : band->offset + band->length + wavetable::guard - first;
     const auto& layout = waves.storage();
     const bool below = active_group && active_group->below;
     const bool above = active_group && active_group->upper;
@@ -260,7 +264,7 @@ private:
     };
     const unsigned extra =
         (below ? length(layout.below) : 0) + (above ? length(layout.selected) : 0);
-    const unsigned levels = (blend ? 2 : 1) + below + above;
+    const unsigned levels = (selection_only ? 0 : blend ? 2 : 1) + below + above;
     const unsigned phases = (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
     const unsigned reads = frames * phases * levels;
     if (count + extra > samples.size() || count + extra >= reads * cycle_kernel::size) {
@@ -353,6 +357,29 @@ private:
       weight[i] = distort(phase[i], bend);
     }
 
+    const auto combine = [&](const std::array<double, n>& audio) {
+      const double main = weight[0] * audio[0];
+      if constexpr (n == 1) {
+        return main;
+      } else {
+        return main + spread * .5 * (weight[1] * audio[1] - main);
+      }
+    };
+
+    // the second playhead usually fits entirely below the pitch limit.
+    // in that case the prepared group already contains everything it needs.
+    if (selection_only) {
+      if (!active_group->upper) {
+        return {};
+      }
+      auto selected = sample<true>(waves.storage().selected, phase, where);
+      // two adjacent pitch bands can straddle an entire narrow group.
+      for (auto& value : selected) {
+        value *= active_group->upper;
+      }
+      return {0, combine(selected)};
+    }
+
     const auto wide = sample(*band, phase, where);
     auto full = wide;
     std::array<double, n> narrow{};
@@ -363,14 +390,6 @@ private:
       }
     }
 
-    const auto combine = [&](const std::array<double, n>& audio) {
-      const double main = weight[0] * audio[0];
-      if constexpr (n == 1) {
-        return main;
-      } else {
-        return main + spread * .5 * (weight[1] * audio[1] - main);
-      }
-    };
     if (!active_group) {
       return {combine(full), 0};
     }

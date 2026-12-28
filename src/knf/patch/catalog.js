@@ -141,6 +141,30 @@ const tableTravel = {
     hint: 'Share of a loop spent fading back to its first sound'
   })
 }
+const tableCoordinates = {
+  seek: { ...scan.seek, hint: 'Position along the waves in each row' },
+  row: { ...range('Row'), hint: 'Fade between rows of waves' },
+  spreadX: { ...percent('Spread X'), hint: 'Send each voice to a different position in the row' },
+  spreadY: { ...percent('Spread Y'), hint: 'Send each voice to a different row' }
+}
+// both heads read the same drawing. keep one set of units, ranges and scan modes.
+const pathControls = { ...tableCoordinates, ...tableTravel }
+const groupPath = Object.fromEntries(
+  Object.keys(pathControls).map((key) => [key, 'group' + key[0].toUpperCase() + key.slice(1)])
+)
+const followScan = tableTravel.clock.options.length
+const groupControls = Object.fromEntries(
+  Object.entries(groupPath).map(([key, id]) => {
+    const control = pathControls[key]
+    const name = 'Group ' + control.name.toLowerCase()
+    return [
+      id,
+      key === 'clock'
+        ? choice(name, [...control.options, 'Follow'], followScan)
+        : { ...control, name }
+    ]
+  })
+)
 // one reference pitch for resonators. the played key sounds as written at full tracking.
 const resonatorPitch = {
   tune: hz('Pitch', 261.6255653005986, 24, 6000),
@@ -600,15 +624,13 @@ const defs = {
   groups: mixControls,
   table: {
     ...oscillator,
-    seek: { ...scan.seek, hint: 'Position along the waves in each row' },
-    row: { ...range('Row'), hint: 'Fade between rows of waves' },
-    spreadX: { ...percent('Spread X'), hint: 'Send each voice to a different position in the row' },
-    spreadY: { ...percent('Spread Y'), hint: 'Send each voice to a different row' },
+    ...tableCoordinates,
     warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
     ratio: tuningRatio,
     ...stackControls,
     ...tableTravel,
-    odd: { ...percent('Odd'), hint: 'Left keeps even harmonics, right keeps odd before Warp' }
+    odd: { ...percent('Odd'), hint: 'Left keeps even harmonics, right keeps odd before Warp' },
+    ...groupControls
   },
   combine: {
     on: toggle,
@@ -722,7 +744,8 @@ const optionalPorts = {
     'spreadX',
     'spreadY',
     ...Object.keys(tableTravel),
-    'odd'
+    'odd',
+    ...Object.values(groupPath)
   ],
   body: Object.keys(bridgeControls),
   filter: ['trim'],
@@ -844,6 +867,8 @@ export {
   variationCells,
   tableModes,
   tableTravel,
+  groupPath,
+  followScan,
   stackControls,
   bridgeControls,
   audioLinks,

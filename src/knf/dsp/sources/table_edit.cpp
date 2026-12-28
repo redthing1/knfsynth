@@ -1,4 +1,3 @@
-#include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 #include <algorithm>
@@ -44,90 +43,6 @@ void source_voices::table_edit::replace(
   }
 }
 
-namespace {
-
-void crossfade(
-    source_output& out, const source_output& from, unsigned i, double amount, bool group
-) noexcept {
-  out.audio[i] += amount * (from.audio[i] - out.audio[i]);
-  if (out.stereo) {
-    out.side[i] += amount * (from.side[i] - out.side[i]);
-  }
-  if (group) {
-    out.detail[i] += amount * (from.detail[i] - out.detail[i]);
-    if (out.stereo) {
-      out.detail_side[i] += amount * (from.detail_side[i] - out.detail_side[i]);
-    }
-  }
-}
-
-void render_table(
-    oscillator_bank& bank,
-    module_view model,
-    const render_slice& time,
-    const source_input* input,
-    const drawing_data& older,
-    double& amount,
-    source_output& out,
-    bool group = false,
-    double travel = 0
-) noexcept {
-  if (!amount) {
-    bank.render(model, nullptr, time, input, out, travel, group);
-    return;
-  }
-
-  // both drawings see the same modulation and phase. advance the real
-  // voice once and pass the blended result to any downstream oscillator.
-  auto prior = bank;
-  const module_view before{model.values, older};
-  source_output previous;
-  prior.render(before, nullptr, time, input, previous, travel, group);
-  bank.render(model, nullptr, time, input, out, travel, group);
-
-  const double step = 1 / (.002 * time.rate);
-  for (unsigned i = 0; i < time.frames && amount > 0; ++i) {
-    crossfade(out, previous, i, amount, group);
-    amount = std::max(0., amount - step);
-  }
-}
-
-void render_path(
-    oscillator_bank& bank,
-    module_view model,
-    const render_slice& time,
-    const source_input* input,
-    const drawing_data& older,
-    double& amount,
-    source_output& out,
-    table_step step,
-    bool group
-) noexcept {
-  if (!step.home.start && !step.home.step) {
-    render_table(bank, model, time, input, older, amount, out, group, step.travel);
-    return;
-  }
-
-  // during the return read both ends at identical oscillator phases.
-  // the next pass inherits the starting waves, including unison offsets.
-  auto home = bank;
-  home.seek({});
-  auto head_amount = amount;
-  source_output head;
-  render_table(home, model, time, input, older, head_amount, head, group);
-  render_table(bank, model, time, input, older, amount, out, group, step.travel);
-
-  for (unsigned i = 0; i < time.frames; ++i) {
-    const double mix = signal::unit(step.home(i));
-    const double weight = signal::smoothstep(mix);
-    crossfade(out, head, i, weight, group);
-  }
-  if (step.closing) {
-    bank = home;
-  }
-}
-} // namespace
-
 void source_voices::table_edit::render(
     unsigned slot,
     stroke scope,
@@ -142,7 +57,6 @@ void source_voices::table_edit::render(
   auto& note = notes[slot];
   note.playing = scope;
   const auto& older = history[unsigned(note.previous)];
-  const bool group = split || out.monitor_detail;
   if (out.monitor_preview) {
     // listen from the live phase and stereo layout. only the copy ignores
     // position modulation. switching frames glides over one control interval.
@@ -158,13 +72,15 @@ void source_voices::table_edit::render(
     controls[param::spread_x] = controls[param::spread_y] = 0;
     locked.seek(note.preview);
 
+    table_reader audition(time, input);
     auto fade = note.amount;
     source_output detail;
     if (note.isolated) {
-      render_table(locked, {controls, drawing}, time, input, former, note.fading, detail);
+      audition.fade_from(former, note.fading);
     } else {
-      render_table(locked, {controls, drawing}, time, input, older, fade, detail);
+      audition.fade_from(older, fade);
     }
+    audition.frame(locked, {controls, drawing}, detail);
     note.preview = locked.position();
     std::copy_n(detail.audio.begin(), time.frames, out.preview.begin());
     if (detail.stereo) {
@@ -174,22 +90,10 @@ void source_voices::table_edit::render(
     note.preview = {};
     note.isolated = false;
   }
-  if (model.values.clock() == 3) {
-    note.path = {};
-    render_table(bank, model, time, input, older, note.amount, out, group);
-    return;
-  }
 
-  const auto step = note.path.advance(time, model.values);
-  if (model.values.reverse()) {
-    // swap after modulation so the same gesture still controls each end.
-    auto m = model.values;
-    std::swap(m[param::seek], m[param::end]);
-    std::swap(m[param::row], m[param::end_row]);
-    render_path(bank, {m, model.drawing}, time, input, older, note.amount, out, step, group);
-  } else {
-    render_path(bank, model, time, input, older, note.amount, out, step, group);
-  }
+  table_reader reader(time, input);
+  reader.fade_from(older, note.amount);
+  reader.render(note.heads, bank, model, out, split || out.monitor_detail);
 }
 
 } // namespace knf::dsp

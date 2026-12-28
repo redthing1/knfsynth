@@ -46,10 +46,12 @@ struct table_position {
   table_passband pass{};
 };
 
+enum class table_output { all, split, group };
+
 struct member_shift {
   ramp phase{};
   double lane{}, travel{};
-  bool group{};
+  table_output read{};
 };
 
 struct formant_state {
@@ -123,13 +125,17 @@ class oscillator_bank {
   };
 
   // slot zero supplies the sync clock even when only pairs are audible.
-  std::array<member, 1 + 2 * (limits::unison / 2)> members{};
+  static constexpr auto slots = 1 + 2 * (limits::unison / 2);
+  std::array<member, slots> members{};
   unsigned active{}, resumed{};
   double walk{}, skew{-1}, shape{-1};
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
+  using heads = std::array<table_position, slots>;
   void seek(table_position position) noexcept;
+  void seek(const heads& positions) noexcept;
+  void remember(heads& positions) const noexcept;
 
   double wander_cursor() const noexcept {
     return walk;
@@ -146,7 +152,7 @@ public:
       const source_input*,
       source_output&,
       double travel = 0,
-      bool group = false
+      table_output read = table_output::all
   ) noexcept;
 };
 

@@ -113,7 +113,7 @@ void source_voices::inherit(unsigned slot, const source_voices& previous) noexce
   outputs[slot] = previous.outputs[slot];
   if (edits) {
     const auto& earlier = previous.edits->notes[slot];
-    edits->notes[slot] = {.playing = earlier.playing, .path = earlier.path};
+    edits->notes[slot] = {.playing = earlier.playing, .heads = earlier.heads};
   }
 }
 
@@ -128,7 +128,8 @@ void source_voices::split(
   } else if (kind == module_kind::bank || is_oscillator(kind)) {
     engines.inherit(slot, previous.engines);
     if (edits) {
-      edits->notes[slot].path = previous.edits->notes[slot].path;
+      const auto& earlier = previous.edits->notes[slot];
+      edits->notes[slot] = {.heads = earlier.heads};
     }
   }
 }

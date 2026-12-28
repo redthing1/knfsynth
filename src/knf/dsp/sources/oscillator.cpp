@@ -251,8 +251,9 @@ void oscillator_state::render(
       const auto sample = tick(i);
       if (!clock_only) {
         const auto [full, selected] = scan.render(i, sample.main, sample.side, spread);
-        out.audio[i] = float(full * sample.ring);
-        if (shift.group) {
+        out.audio[i] =
+            float((shift.read == table_output::group ? selected : full) * sample.ring);
+        if (shift.read == table_output::split) {
           out.detail[i] = float(selected * sample.ring);
         }
       }

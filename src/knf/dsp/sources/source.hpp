@@ -4,7 +4,7 @@
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/sources/contact.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
-#include "knf/dsp/sources/playback.hpp"
+#include "knf/dsp/sources/table_reader.hpp"
 
 namespace knf::dsp {
 
@@ -123,13 +123,13 @@ class source_voices {
 
   struct table_edit {
     struct transition {
-      std::optional<stroke> playing;
+      std::optional<stroke> playing{};
       stroke previous{};
       double amount{};
       table_position preview{};
       double fading{};
       bool isolated{};
-      table_path path{};
+      table_heads heads{};
     };
 
     std::array<drawing_data, 3> history;
@@ -198,7 +198,7 @@ public:
 
   table_meter head(unsigned slot) const noexcept {
     const auto position = engines.get<oscillator_bank>(slot).position();
-    return {position.x, position.y, edits->notes[slot].path.returning(), position.pass};
+    return {position.x, position.y, edits->notes[slot].heads.main.returning(), position.pass};
   }
 
   double cursor(unsigned slot) const noexcept {

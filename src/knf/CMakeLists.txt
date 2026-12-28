@@ -20,6 +20,7 @@ add_library(knf STATIC
   dsp/effects/room.cpp
   dsp/sources/source.cpp
   dsp/sources/table_edit.cpp
+  dsp/sources/table_reader.cpp
   dsp/sources/oscillator.cpp
   dsp/sources/sync.cpp
   dsp/sources/sync_kernel.cpp

@@ -106,8 +106,26 @@ void harmonic_group() {
         table_position cursor{};
         double bend{};
         table_scan scan(
-            {values, both}, {48000, step * 48000, 0, 64}, step, {.group = true}, cursor, bend
+            {values, both},
+            {48000, step * 48000, 0, 64},
+            step,
+            {.read = table_output::split},
+            cursor,
+            bend
         );
+        table_position solo{};
+        double warp{};
+        table_scan::scratch storage;
+        table_scan group_only(
+            {values, both},
+            {48000, step * 48000, 0, 64},
+            step,
+            {.read = table_output::group},
+            solo,
+            warp,
+            &storage
+        );
+
         for (unsigned i = 0; i < 64; ++i) {
           const double phase = (i + .2) / 64;
           const auto [full, selected] = scan.render(i, phase);
@@ -122,6 +140,7 @@ void harmonic_group() {
           const auto pair = scan.render(i, phase, side, .74);
           CHECK(pair.full == full + .37 * (other.full - full));
           CHECK(pair.selected == selected + .37 * (other.selected - selected));
+          CHECK(group_only.render(i, phase, side, .74).selected == pair.selected);
         }
       }
     }
@@ -137,11 +156,11 @@ void held_surface(const drawing_data& drawing) {
 
   // the short periods fit in scratch, even with the extra group bands.
   // the phases and warp still move independently of the fixed surface.
-  for (bool group : {false, true}) {
-    m[param::odd] = group ? -57 : 0;
+  for (auto read : {table_output::all, table_output::split, table_output::group}) {
+    m[param::odd] = read == table_output::all ? 0 : -57;
     for (double step : {.0001, .006, .019, .09}) {
       const render_slice slice{48000, 48000 * step, 0, quantum};
-      const member_shift shift{.group = group};
+      const member_shift shift{.read = read};
       table_position a{m.seek() * .01, m.row() * .01}, b = a;
       double from = .1, start = from;
       table_scan::scratch storage;

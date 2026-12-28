@@ -31,6 +31,8 @@ import {
   variationModes,
   variationCells,
   tableModes,
+  groupPath,
+  followScan,
   audioLinks,
   filterEngines,
   ringingFilters,
@@ -116,6 +118,14 @@ ${audioLinks
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 inline constexpr param variation_cells[] = {${variationCells.map((key) => 'param::' + snake(key)).join(', ')}};
+
+inline constexpr unsigned follow_scan = ${followScan};
+struct scan_key { param main, group; };
+inline constexpr scan_key group_path[] = {
+${Object.entries(groupPath)
+  .map(([key, other]) => '  {param::' + snake(key) + ', param::' + snake(other) + '},')
+  .join('\n')}
+};
 
 struct contact_point {
 ${Object.entries(contactPoint)

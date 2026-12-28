@@ -2,6 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, renderNote } = require('./setup.cjs')
+const { groupPath, followScan } = require('../../src/knf/patch/catalog.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { addPad, addPart, addSource, insert, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -72,6 +73,75 @@ test('a moving group follows every member and the loop return through the same p
   for (const side of ['samples', 'right']) assert.deepEqual(back[side], wet[side].subarray(elapsed))
 })
 
+test('the selected harmonics can travel independently without a second oscillator', () => {
+  for (const blend of ['step', 'linear', 'spectral', 'aligned']) {
+    const { p, m } = sweep()
+    p.links = []
+    m.cycles.blend = blend
+    m.cycles.group = [3, 8]
+    m.unison = 5
+    const frames = 5867
+    const plain = play(p)(frames)
+    for (const [main, key] of Object.entries(groupPath)) m[key] = m[main]
+    const matched = play(p)(frames)
+    Object.assign(m, {
+      groupClock: 2,
+      groupTime: 67,
+      groupSeek: 93,
+      groupEnd: 10,
+      groupRow: 74,
+      groupEndRow: 19,
+      groupSpreadX: 8,
+      groupSpreadY: 9,
+      groupReverse: 0
+    })
+    const moving = play(p)(frames)
+    const selected = play(p, m, 'tableGroup')(frames)
+
+    // compare the moved harmonics against the same gesture on the whole table.
+    for (const [main, key] of Object.entries(groupPath)) m[main] = m[key]
+    m.groupClock = followScan
+    const reference = play(p, m, 'tableGroup')(frames)
+    for (const side of ['samples', 'right']) {
+      assert.equal(difference(matched[side], plain[side]), 0)
+      assert.ok(difference(moving[side], plain[side]) > 0.005)
+      assert.ok(difference(selected[side], reference[side]) < 1e-7)
+    }
+  }
+})
+
+test('detaching a group during a loop return and rejoining it preserve the held chord', () => {
+  const { p, m } = sweep()
+  p.links = []
+  m.cycles.group = [4, 10]
+  m.fade = 35
+  const live = play(p)
+  const dry = play(p)
+  const { post } = live(2017)
+  dry(2017)
+  const change = (values) => {
+    const changes = Object.entries(values).map(([key, value]) => ({ id: m.id, key, value }))
+    post({ type: 'panel', changes })
+  }
+  const check = (n, matched) => {
+    const a = live(n)
+    const b = dry(n)
+    for (const side of ['samples', 'right']) {
+      const error = difference(a[side], b[side])
+      assert.ok(matched ? error < 1e-7 : error > 0.001)
+    }
+  }
+
+  change(Object.fromEntries(Object.entries(groupPath).map(([main, key]) => [key, m[main]])))
+  for (const n of [8, 91, 373, 841]) check(n, true)
+  change({ groupTime: 170, groupRow: 92 })
+  check(3161, false)
+  change({ groupClock: followScan })
+  live(137)
+  dry(137)
+  check(2873, true)
+})
+
 test('assigning and moving the group under a held key preserves its phase and scan', () => {
   const { p, b, m } = sweep()
   const live = play(p)
@@ -123,6 +193,7 @@ test('a stroke with no group sends everything to the main path, even after an en
   lane.on = 0
   p.local[pad.id + 'B'] = { [m.id + '.cycles']: copy(m.cycles) }
   m.cycles.group = [1, 127]
+  m.groupClock = 2
   assert.equal(exchangePlan(p, b, m, 'osc').band, true)
   assert.equal(exchangePlan(p, b, m, 'table').band, false)
   replace(p, m, 'osc')
