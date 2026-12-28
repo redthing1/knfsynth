@@ -8,7 +8,7 @@ import { destinations as patchDestinations, title as patchTitle, spec } from '..
 import { get, part, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
-import { open, follow } from '../workspace/navigation.js'
+import { openField, follow } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 import { sources, sourceEditor } from './motion.js'
@@ -74,7 +74,7 @@ function linkRow(l) {
     'Reveal ' + name,
     name,
     () => {
-      open(l.to, true)
+      openField(l.to, l.key)
       const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
       if (box) {
         into(box, $('#editors'))

@@ -407,3 +407,29 @@ test('index both instruments in fixed Voice, borrow a take and reopen the untouc
   a.deepEqual(ui.session.other, other)
   a.ok(ui.documents.sources().some((e) => e.title === 'My variation'))
 })
+
+test('A comparison reopens unison and a linked envelope editor at the control being studied', () => {
+  const s = new Session(library.get('sateen').open().patch)
+  const v = state(s)
+  const part = s.p.parts[0]
+  const src = part.sources[0]
+  const env = s.p.mods.find((m) => m.kind === 'env')
+  v.stacks = new Set([src.id, part.amp.id, 'n5000'])
+  v.focus = env.id
+  v.aux = 'Routes'
+  v.follow = { to: env.id, key: 'a' }
+  v.together = {
+    title: 'Swell',
+    stacks: new Set(),
+    paths: [env.id + '.a', part.amp.id + '.a'],
+    previous: { focus: src.id }
+  }
+  const next = read(comparison(s, capture(s, v, 'Desk'))).v
+  a.deepEqual([...next.stacks], [src.id])
+  a.deepEqual([...next.together.stacks], [])
+  a.equal(next.focus, env.id)
+  a.equal(next.aux, 'Routes')
+  a.deepEqual(next.together.paths, v.together.paths)
+  a.equal(next.together.previous.focus, src.id)
+  a.deepEqual(next.follow, v.follow)
+})

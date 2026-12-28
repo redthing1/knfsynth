@@ -4,7 +4,8 @@ import {
   effectsFor,
   unwired,
   labels as patchLabels,
-  filterEngines
+  filterEngines,
+  canDrive
 } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import {
@@ -39,6 +40,7 @@ import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { routing } from './operators.js'
+import { unison } from './unison.js'
 import { takeChooser } from './take.js'
 
 const shapeNames = ['sine', 'triangle', 'saw', 'square', 'bend']
@@ -100,7 +102,7 @@ function drawingLink(n, m) {
   }
 }
 
-function cap(m, big) {
+function cap(m, big, stack) {
   const b = part(m.id),
     title = m.name
   const effects = effectsFor(b)
@@ -150,6 +152,7 @@ function cap(m, big) {
   }
   n.append(gap())
   drawingLink(n, m)
+  if (stack) n.append(stack.tab)
   if (synths.includes(m.kind)) {
     const sel = routing(m)
     if (sel) n.append(sel)
@@ -332,9 +335,10 @@ function moduleBody(m, big) {
 }
 
 function modulePanel(m, big = false) {
+  const stack = canDrive(m) && unison(m)
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
-    cap(m, big)
+    cap(m, big, stack)
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -356,6 +360,7 @@ function modulePanel(m, big = false) {
     })
   )
   card.append(mid, bottom)
+  if (stack) stack.mount(card, mid)
   return card
 }
 

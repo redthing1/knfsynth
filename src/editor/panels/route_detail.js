@@ -4,7 +4,7 @@ import { clamp, paths, title } from '../model/patch.js'
 import { editor, get, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
-import { dockPosition, follow, open as reveal } from '../workspace/navigation.js'
+import { dockPosition, follow, openField } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 
@@ -70,7 +70,8 @@ function visit(target, route) {
     restore() {
       Object.assign(editor.view, previous)
       editor.redraw.dock()
-      if (origin.region === 'editors' && !anchor(origin)) reveal(origin.target.to, true)
+      if (origin.region === 'editors' && !anchor(origin))
+        openField(origin.target.to, origin.target.key)
       mount(origin)
       if (active) {
         const source = $('[data-route="' + route + '"] .source', active.box)

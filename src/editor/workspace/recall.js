@@ -1,4 +1,10 @@
-import { modulators, defs, limits as patchLimits } from '../../knf/patch/catalog.js'
+import {
+  canDrive,
+  envelopes,
+  modulators,
+  defs,
+  limits as patchLimits
+} from '../../knf/patch/catalog.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents } from '../model/patch.js'
 
@@ -29,6 +35,7 @@ function capture(s, v, layout) {
   const group = together && {
     title: together.title,
     paths: together.paths,
+    ...(together.stacks ? { stacks: [...together.stacks] } : {}),
     back: together.previous.focus
   }
   const options = {}
@@ -45,6 +52,7 @@ function capture(s, v, layout) {
     kept,
     slots,
     detail: [...detail],
+    ...(v.stacks?.size ? { stacks: [...v.stacks] } : {}),
     collapsed: [...collapsed],
     strips,
     group,
@@ -82,6 +90,8 @@ function apply(s, v, r) {
   v.kept = ids(r.kept)
   v.slots = ids(r.slots)
   v.detail = new Set(ids(r.detail))
+  const stacks = (list) => new Set(ids(list).filter((id) => canDrive(s.byId.get(id))))
+  v.stacks = stacks(r.stacks)
   v.collapsed = new Set(
     array(r.collapsed).filter((id) => id === 'bus' || s.byId.get(id)?.kind === 'part')
   )
@@ -97,7 +107,9 @@ function apply(s, v, r) {
   const from = s.byId.get(f?.from)
   if (from?.kind === 'input' || modulators.includes(from?.kind)) v.follow = { from: f.from }
   else if (
-    editors.has(f?.to) &&
+    (editors.has(f?.to) ||
+      envelopes.includes(s.byId.get(f?.to)?.kind) ||
+      s.byId.get(f?.to)?.kind === 'lane') &&
     typeof f.key === 'string' &&
     defs[s.byId.get(f.to).kind][f.key]?.span
   )
@@ -132,8 +144,14 @@ function apply(s, v, r) {
   if (r.bankId === v.focus && s.byId.get(v.focus).kind === 'bank') v.bankId = v.focus
   if (r.group && typeof r.group.title === 'string') {
     const id = focus(r.group.back)
+    if (
+      envelopes.includes(s.byId.get(r.focus)?.kind) &&
+      paths(r.group.paths).some((path) => path.startsWith(r.focus + '.'))
+    )
+      v.focus = r.focus
     v.together = {
       title: r.group.title.slice(0, 100),
+      ...(Array.isArray(r.group.stacks) ? { stacks: stacks(r.group.stacks) } : {}),
       paths: paths(r.group.paths),
       previous: { focus: id, part: part(id) }
     }

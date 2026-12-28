@@ -816,3 +816,65 @@
   left: auto;
   right: 0;
 }
+
+.knf .module-title .stack-tab {
+  padding-inline: 5px;
+  gap: 4px;
+  flex: none;
+  color: var(--knf-muted);
+  font-size: 10.5px;
+}
+.knf .stacked .stack-count,
+.knf .stack-head.stacked .kf-number {
+  color: var(--knf-ink);
+}
+.stack-count {
+  font-variant-numeric: tabular-nums;
+}
+.knf .stack-head {
+  gap: 2px;
+  flex: none;
+}
+.knf .stack-head .kf-number {
+  --knf-number-width: 25px;
+  --knf-button: 18px;
+}
+.plot.unison .legend {
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--knf-panel);
+  padding-inline: 3px;
+  pointer-events: none;
+}
+.plot.unison .ear {
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  line-height: 1;
+  color: var(--knf-muted);
+  font-size: 10px;
+  pointer-events: none;
+}
+.plot.unison .ear.right {
+  left: auto;
+  right: 0;
+}
+.plot.unison .placement {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--knf-well);
+  border: 1.5px solid var(--knf-curve);
+  pointer-events: none;
+}
+.plot.unison .placement:before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  height: 5px;
+  width: 1.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--knf-curve);
+}

@@ -21,7 +21,7 @@ function field(m, k, node, wrap = true) {
     name = title(s.p, m, k)
   node.dataset.control = a
   node.setAttribute('aria-label', name)
-  node.title = name
+  node.title = d.hint ? name + ' · ' + d.hint : name
   if (!wrap) return node
   const box = span('setting', node)
   box.dataset.knob = a

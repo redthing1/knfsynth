@@ -86,10 +86,17 @@ function header(region) {
 
 function board() {
   const group = editor.view.together
+  const initial = !group.stacks
+  group.stacks ??= new Set()
   const n = div('board together')
   for (const id of group.ids) {
     const m = get(id)
-    n.append(envelopes.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m))
+    const panel = envelopes.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
+    if (initial && panel.showField) {
+      const path = [...group.fields].find((field) => field.startsWith(id + '.'))
+      if (path) panel.showField(path.split('.')[1])
+    }
+    n.append(panel)
   }
   for (const setting of $$('[data-knob]', n)) {
     if (group.fields.has(setting.dataset.knob)) setting.classList.add('gathered')

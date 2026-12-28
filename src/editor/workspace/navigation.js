@@ -181,6 +181,12 @@ function open(id, detail = false) {
   reveal(id)
 }
 
+function openField(id, key) {
+  open(id, true)
+  const card = $('#editors [data-module="' + id + '"]')
+  card?.showField?.(key)
+}
+
 function highlight(id) {
   if (id === editor.view.focus) return
   editor.view.focus = id
@@ -247,6 +253,7 @@ export {
   setDock,
   openPart,
   open,
+  openField,
   highlight,
   selectPad,
   pin,
