@@ -129,9 +129,14 @@ public:
     if (!webkit_user_content_manager_register_script_message_handler(manager, "knf")) {
       return false;
     }
+    // An ephemeral view on the default context starts two network processes.
+    // The whole context can be private for this single embedded document.
+    auto* context = webkit_web_context_new_ephemeral();
+    webkit_web_context_set_cache_model(context, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
     web = GTK_WIDGET(g_object_new(
-        WEBKIT_TYPE_WEB_VIEW, "user-content-manager", manager, "is-ephemeral", TRUE, nullptr
+        WEBKIT_TYPE_WEB_VIEW, "user-content-manager", manager, "web-context", context, nullptr
     ));
+    g_object_unref(context);
     g_object_ref_sink(web);
     auto* content = WEBKIT_WEB_VIEW(web);
     const GdkRGBA color{.1, .1, .1, 1};
