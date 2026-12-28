@@ -18,6 +18,9 @@ bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noe
   to.switches[slot] = {from->switches[slot].gain, false};
   if (old == next) {
     to.processor.inherit(slot, from->processor);
+    const auto& prior = from->shared_dry ? *from->shared_dry : from->alignment;
+    to.alignment.inherit(slot, prior);
+    to.direct.inherit(slot, from->direct);
   } else if (is_filter(old) && is_filter(next)) {
     to.processor.change_filter(slot, from->processor, previous(*from));
   } else {
@@ -25,6 +28,44 @@ bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noe
     return false;
   }
   return true;
+}
+
+// a source copy bypasses the inserts. carry its phase through a
+// graph edit only for the notes that can still reach this part.
+void transfer_copies(path& to, const path* from, const voices& notes) noexcept {
+  std::span<const source_send> copies;
+  if (from) {
+    copies = from->copies;
+  }
+  for (auto& send : to.copies) {
+    const auto id = send.controls.spec().id;
+    const auto previous =
+        std::ranges::find(copies, id, [](const auto& item) { return item.controls.spec().id; });
+    if (previous != copies.end()) {
+      send.levels = previous->levels;
+    } else {
+      send.levels.fill(0.);
+    }
+    if (send.before_amp.empty() && send.after_amp.empty()) {
+      continue;
+    }
+
+    for (unsigned i = 0; i < notes.size(); ++i) {
+      if (notes[i].playing.trigger.pad != to.data.pad) {
+        continue;
+      }
+      const auto slot = notes[i].slot;
+      if (previous == copies.end()) {
+        send.reset(slot);
+        continue;
+      }
+      send.before_amp.inherit(slot, previous->before_amp);
+      send.after_amp.inherit(slot, previous->after_amp);
+      if (to.timing[slot].stereo && !from->timing[slot].stereo) {
+        send.widen(slot);
+      }
+    }
+  }
 }
 
 // state is indexed for playback. resolve identities once when the graph changes.
@@ -96,18 +137,6 @@ struct group_order {
 
   void apply(path& to, const path& from) const noexcept {
     to.timing = from.timing;
-    for (auto& send : to.copies) {
-      const auto previous =
-          std::ranges::find(from.copies, send.controls.spec().id, [](const auto& item) {
-            return item.controls.spec().id;
-          });
-      if (previous != from.copies.end()) {
-        send.levels = previous->levels;
-      } else {
-        send.levels.fill(0.);
-      }
-    }
-
     for (auto& slot : to.timing) {
       if (slot.attack != onset::started) {
         continue;
@@ -275,6 +304,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       }
     }
 
+    transfer_copies(path, prior, notes);
     for (auto& effect : path.inserts) {
       auto* old = previous(effect.controls.spec().id, &path);
       auto* prior = old ? old->processor : nullptr;
@@ -291,7 +321,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
           const bool inherited = transfer_insert(effect, live, note.slot, settings);
           if (inherited && path.timing[note.slot].stereo &&
               !old->owner->timing[note.slot].stereo) {
-            effect.processor.widen(note.slot);
+            effect.widen(note.slot);
           }
           // moving a ringing insert can give an untouched part an audible tail.
           if (inherited && old->owner->timing[note.slot].attack == onset::started) {

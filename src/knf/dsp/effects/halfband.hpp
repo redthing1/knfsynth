@@ -152,6 +152,18 @@ public:
   }
 };
 
+// cross from the host clock to the converter only when the first wet
+// signal enters the mix. a fresh note starts at the requested setting.
+struct converter_blend {
+  double amount = -1;
+
+  double approach(bool active, double step) noexcept {
+    const double target = active ? 1 : 0;
+    amount = amount < 0 ? target : std::clamp(target, amount - step, amount + step);
+    return amount;
+  }
+};
+
 // centre the input difference on the sample entering a nonlinear stage.
 // account for that same delay when plotting a wet/dry mix.
 class oversampler_4x {
@@ -226,6 +238,7 @@ private:
   side_input input;
   stages output;
   nyquist_guard guard;
+  converter_blend blend;
 
 public:
   window up(double x) noexcept {
@@ -236,6 +249,24 @@ public:
     const double a = output.inner.down(y[0], y[1]);
     const double b = output.inner.down(y[2], y[3]);
     return guard.process(output.outer.down(a, b));
+  }
+
+  double finish(
+      double raw, const std::array<double, factor>& wet, bool active, double step
+  ) noexcept {
+    const double filtered = down(wet);
+    const double amount = blend.approach(active, step);
+    return raw + amount * (filtered - raw);
+  }
+
+  // the same traversal around unity for an independently processed path.
+  double through(double x) noexcept {
+    const auto source = up(x);
+    return down({source[0].value, source[1].value, source[2].value, source[3].value});
+  }
+
+  static std::complex<double> reference(double frequency) noexcept {
+    return response(frequency, [](double) { return 1.; });
   }
 
   static std::complex<double> response(double frequency, auto&& run) noexcept {

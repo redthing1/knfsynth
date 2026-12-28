@@ -102,7 +102,9 @@ void edge_state::run(
   };
 
   const double travel = 1 - std::exp(-2000 / rate);
-  const auto process = [&]<std::size_t n>(const std::array<double, n>& input) {
+  const auto process = [&]<std::size_t n>(
+                           const std::array<double, n>& input, filter_mix balance
+                       ) {
     // a side that slept starts at the target while its neighbour may
     // still be following an edit.
     for (unsigned ch = 0; ch < n; ++ch) {
@@ -129,7 +131,7 @@ void edge_state::run(
       return out;
     };
 
-    const auto result = oversample(*this, input, pitch, step);
+    const auto result = oversample(*this, input, pitch, balance, step);
     for (unsigned ch = 0; ch < n; ++ch) {
       auto& side = sides[ch];
       // the output tap divides the same voltage drop between what is
@@ -141,7 +143,14 @@ void edge_state::run(
     return result;
   };
   const double gain = signal::gain(m.trim());
-  resonate(*this, audio, pitch, gain, m.mix() * .01, gated ? 0 : rate, process);
+  resonate(
+      *this,
+      audio,
+      pitch,
+      {gain, m.mix() * .01, signal::switch_step(rate)},
+      gated ? 0 : rate,
+      process
+  );
 }
 
 std::complex<double> edge_response(

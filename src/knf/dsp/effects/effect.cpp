@@ -56,7 +56,7 @@ void return_gain::combine(
   }
   std::size_t i = 0;
   if (weight != target) {
-    const double step = 500. / rate;
+    const double step = signal::switch_step(rate);
     for (; i < audio.size() && weight != target; ++i) {
       weight = std::clamp(target, weight - step, weight + step);
       const double source = add ? input[i] : double(input[i]) - audio[i];

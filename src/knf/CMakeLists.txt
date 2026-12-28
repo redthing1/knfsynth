@@ -14,6 +14,7 @@ add_library(knf STATIC
   dsp/effects/effect.cpp
   dsp/effects/filter.cpp
   dsp/effects/ladder.cpp
+  dsp/effects/phase_match.cpp
   dsp/effects/sweep.cpp
   dsp/effects/transistor.cpp
   dsp/effects/resonator.cpp

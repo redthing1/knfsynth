@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/patch/pattern.hpp"
 #include "knf/player/modulation.hpp"
@@ -73,6 +74,8 @@ struct input_layout {
 struct insert {
   target controls;
   dsp::effect processor;
+  dsp::phase_match alignment, direct;
+  const dsp::phase_match* shared_dry{};
   unsigned extent;
   unsigned input_offset{};
   bool additive{};
@@ -91,8 +94,30 @@ struct insert {
   void reset(unsigned slot) noexcept {
     switches[slot] = {};
     processor.reset(slot);
+    alignment.reset(slot);
+    direct.reset(slot);
+  }
+
+  void widen(unsigned slot) noexcept {
+    processor.widen(slot);
+    alignment.widen(slot);
+    direct.widen(slot);
   }
 };
+
+struct insert_view {
+  insert& node;
+  std::span<insert> children;
+};
+
+// the prepared list is in playing order. both sizing and rendering
+// consume a whole subtree before advancing to its next sibling.
+inline insert_view next_stage(std::span<insert>& chain) noexcept {
+  auto& node = chain.front();
+  auto children = chain.subspan(1, node.extent - 1);
+  chain = chain.subspan(node.extent);
+  return {node, children};
+}
 
 enum class onset { pending, started, missed };
 
@@ -105,6 +130,17 @@ struct source_send {
   target controls;
   unsigned destination;
   std::array<double, limits::voices> levels{};
+  dsp::phase_match before_amp, after_amp;
+
+  void reset(unsigned slot) noexcept {
+    before_amp.reset(slot);
+    after_amp.reset(slot);
+  }
+
+  void widen(unsigned slot) noexcept {
+    before_amp.widen(slot);
+    after_amp.widen(slot);
+  }
 };
 
 struct part_timing {

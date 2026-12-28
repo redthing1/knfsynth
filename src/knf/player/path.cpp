@@ -246,6 +246,9 @@ void path::start(const voice& note) noexcept {
   for (auto& effect : inserts) {
     effect.reset(note.slot);
   }
+  for (auto& copy : copies) {
+    copy.reset(note.slot);
+  }
 }
 
 part_trigger path::trigger(

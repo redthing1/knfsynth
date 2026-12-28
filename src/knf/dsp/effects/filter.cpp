@@ -1,5 +1,6 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/transistor_return.hpp"
 #include "knf/dsp/signal.hpp"
 
@@ -149,7 +150,7 @@ filter_tuning filter_pitches(const control_values& m, double key, double rate) n
 std::complex<double> filter_response(
     const control_values& m, double frequency, double key, double rate
 ) noexcept {
-  if (!m.on()) {
+  if (!m.on() || m.mix() == 0) {
     return 1.;
   }
   const double at = cutoff(m, key, rate) / rate;
@@ -166,7 +167,11 @@ std::complex<double> filter_response(
   } else {
     wet = signal::gain(m.trim()) * svf_response(m, x, at);
   }
-  return 1. + m.mix() * .01 * (wet - 1.);
+  if (m.mix() == 100) {
+    return wet;
+  }
+  const auto dry = needs_alignment(m) ? oversampler_4x::reference(x) : 1.;
+  return dry + m.mix() * .01 * (wet - dry);
 }
 
 void filter_state::widen() noexcept {
@@ -207,7 +212,7 @@ bool filter_change::apply(
     old.run(settings, key, rate, before, true, driver);
   }
 
-  const double duration = rate * .006;
+  const double duration = rate * filter_exchange_seconds;
   const auto blend = [&](std::span<float> a, std::span<float> b) {
     for (unsigned i = 0; i < a.size(); ++i) {
       const double amount = signal::unit((elapsed + i) / duration);

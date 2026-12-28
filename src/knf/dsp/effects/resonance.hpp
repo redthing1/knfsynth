@@ -7,6 +7,7 @@
 #include <limits>
 #include <optional>
 #include <span>
+#include <type_traits>
 
 namespace knf::dsp {
 
@@ -81,6 +82,10 @@ template <std::size_t N> struct resonant_filter {
   }
 };
 
+struct filter_mix {
+  double gain, amount, step;
+};
+
 // an excited side can ring while its neighbour is already silent. limit
 // the energy of each tail separately, even as they share cutoff motion.
 template <class Filter>
@@ -88,8 +93,7 @@ void resonate(
     Filter& filter,
     filter_audio audio,
     cutoff_motion& pitch,
-    double gain,
-    double mix,
+    filter_mix mix,
     double idle_rate,
     auto&& process
 ) noexcept {
@@ -113,7 +117,7 @@ void resonate(
           circuit.quiet = circuit.asleep;
         }
         if (circuit.sleeping()) {
-          lanes[ch][i] = float((1 - mix) * value);
+          lanes[ch][i] = float((1 - mix.amount) * value);
           continue;
         }
         awake = true;
@@ -134,13 +138,13 @@ void resonate(
         }
         continue;
       }
-      const auto wet = process(input);
+      const auto wet = process(input, mix);
       for (unsigned ch = 0; ch < n; ++ch) {
         auto& circuit = filter.sides[ch].circuit;
         if (circuit.sleeping()) {
           continue;
         }
-        lanes[ch][i] = float(input[ch] + mix * (gain * wet[ch] - input[ch]));
+        lanes[ch][i] = float(wet[ch]);
         if (circuit.quiet > hold) {
           circuit.release(energy[ch], idle_rate);
         }
@@ -160,7 +164,11 @@ void resonate(
 // substep once, then solve both circuits at that same frequency.
 template <typename Filter, std::size_t n>
 std::array<double, n> oversample(
-    Filter& filter, const std::array<double, n>& input, cutoff_motion& pitch, auto&& step
+    Filter& filter,
+    const std::array<double, n>& input,
+    cutoff_motion& pitch,
+    filter_mix mix,
+    auto&& step
 ) noexcept {
   using sampler = typename Filter::sampler;
   using point = typename sampler::point;
@@ -184,13 +192,24 @@ std::array<double, n> oversample(
         moving ? std::optional{pitch.tune(movement[phase])} : std::nullopt;
     const auto result = step(points, at);
     for (unsigned ch = 0; ch < n; ++ch) {
-      wet[ch][phase] = result[ch];
+      // mix at the circuit input's phase, before decimation.
+      if constexpr (std::is_same_v<sampler, oversampler_4x>) {
+        wet[ch][phase] =
+            (mix.amount * mix.gain) * result[ch] + (1 - mix.amount) * points[ch].value;
+      } else {
+        wet[ch][phase] = result[ch];
+      }
     }
   }
 
   std::array<double, n> out;
   for (unsigned ch = 0; ch < n; ++ch) {
-    out[ch] = filter.sides[ch].oversample.down(wet[ch]);
+    auto& converter = filter.sides[ch].oversample;
+    if constexpr (std::is_same_v<sampler, oversampler_4x>) {
+      out[ch] = converter.finish(input[ch], wet[ch], mix.amount > 0, mix.step);
+    } else {
+      out[ch] = input[ch] + mix.amount * (mix.gain * converter.down(wet[ch]) - input[ch]);
+    }
   }
   return out;
 }

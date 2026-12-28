@@ -34,46 +34,53 @@ public:
     double bpm{};
   };
 
-  bool process(
+  struct result {
+    bool tapped;
+    unsigned depth;
+  };
+
+  result process(
       std::span<insert> chain, const block& io, const monitor& listen, auto read
   ) noexcept {
-    pass<decltype(read)> render{io, listen, read};
-    render.play(chain, io.audio, scratch.data());
-    return render.tapped;
+    pass<decltype(read)> render{io, listen, read, chain.data(), scratch.data()};
+    const unsigned depth = render.play(chain, io.audio);
+    return {render.tapped, depth};
   }
 
 private:
-  // each split needs a mixer and two paths. the optional first group
-  // mixer can start with just one named path beside the direct sum.
-  struct split {
-    std::array<dsp::sample_block, Channels> branch, sum;
+  struct row {
+    std::array<dsp::sample_block, Channels> storage;
+    bool enabled;
+    unsigned depth;
+
+    signal channels() noexcept {
+      signal result;
+      for (unsigned ch = 0; ch < Channels; ++ch) {
+        result[ch] = &storage[ch];
+      }
+      return result;
+    }
   };
 
-  static constexpr auto depth_limit = (std::max(limits::chain, limits::bus) + 1) / 3;
-  std::array<split, depth_limit> scratch;
-
-  struct stage {
-    insert& node;
-    std::span<insert> children;
-  };
-
-  static stage next(std::span<insert>& chain) noexcept {
-    auto& node = chain.front();
-    auto children = chain.subspan(1, node.extent - 1);
-    chain = chain.subspan(node.extent);
-    return {node, children};
-  }
+  static constexpr unsigned dry_row = std::max(limits::chain, limits::bus);
+  std::array<row, dry_row + 1> scratch;
 
   template <class Read> struct pass {
     const block& io;
     const monitor& listen;
     Read& read;
+    const insert* first;
+    row* rows;
     bool tapped{};
 
-    void capture(const signal& audio) noexcept {
+    void copy(const signal& from, std::span<dsp::sample_block* const> to) noexcept {
       for (unsigned ch = 0; ch < Channels; ++ch) {
-        std::copy_n(audio[ch]->begin(), io.frames, io.tap[ch]->begin());
+        std::copy_n(from[ch]->begin(), io.frames, to[ch]->begin());
       }
+    }
+
+    void capture(const signal& audio) noexcept {
+      copy(audio, io.tap);
       tapped = true;
     }
 
@@ -100,7 +107,7 @@ private:
 
       // retire the histories once the fade and any pre-fader audition end.
       if (!power.sleeping) {
-        node.processor.reset(io.slot);
+        node.reset(io.slot);
         for (auto& child : children) {
           child.reset(io.slot);
         }
@@ -109,11 +116,12 @@ private:
       return false;
     }
 
-    void run(
+    unsigned run(
         insert& node,
         const signal& audio,
         std::span<dsp::sample_block* const> input = {},
-        dsp::effect_probe probe = {}
+        dsp::effect_probe probe = {},
+        const signal& reference = {}
     ) noexcept {
       dsp::effect_block block{audio, input, io.frames, listen.measure, probe, io.before_amp};
       block.bpm = io.bpm;
@@ -122,46 +130,49 @@ private:
       }
       const auto model = read(node.controls);
       const double target = model.values.on();
+      const bool converted = dsp::needs_alignment(model.values);
       auto& gain = node.switches[io.slot].gain;
       if (gain < 0) {
         gain = target;
       }
       if (gain == target && gain > 0) {
+        if (reference[0]) {
+          copy(reference, audio);
+        }
         node.processor.process(io.slot, model, io.pitch, io.rate, block);
-        return;
+        return converted;
       }
       const bool bypassed = gain == 0 && target == 0;
       if (bypassed && !probe.outlet) {
-        return;
+        return converted;
       }
 
       // a fade needs both signals. a bypassed preview needs only the tap.
       // leave the dry signal in place and process a copy in either case.
-      std::array<dsp::sample_block, Channels> processed;
-      signal copy;
-      for (unsigned ch = 0; ch < Channels; ++ch) {
-        copy[ch] = &processed[ch];
-        std::copy_n(audio[ch]->begin(), io.frames, processed[ch].begin());
-      }
-      block.audio = copy;
+      row processed;
+      const auto output = processed.channels();
+      copy(reference[0] ? reference : audio, output);
+      block.audio = output;
       node.processor.process(io.slot, model, io.pitch, io.rate, block);
       if (bypassed) {
-        return;
+        return converted;
       }
 
-      const double step = 500. / io.rate;
+      const double step = knf::signal::switch_step(io.rate);
       for (unsigned i = 0; i < io.frames; ++i) {
         gain = std::clamp(target, gain - step, gain + step);
         for (unsigned ch = 0; ch < Channels; ++ch) {
           auto& sample = (*audio[ch])[i];
-          sample = float(std::lerp(double(sample), double(processed[ch][i]), gain));
+          sample = float(std::lerp(double(sample), double((*output[ch])[i]), gain));
         }
       }
+      return converted;
     }
 
-    void play(std::span<insert> steps, const signal& audio, split* work) noexcept {
+    unsigned play(std::span<insert> steps, const signal& audio) noexcept {
+      unsigned depth = 0;
       while (!steps.empty()) {
-        auto [node, paths] = next(steps);
+        auto [node, paths] = next_stage(steps);
         const auto& spec = node.controls.spec();
         const bool here = listen.probe == spec.id;
         const bool before = here && !paths.empty() && listen.outlet;
@@ -185,56 +196,88 @@ private:
         }
         if (active(node, paths, wet)) {
           if (paths.empty()) {
-            run(node, audio, {}, probe);
+            depth += run(node, audio, {}, probe);
           } else {
-            mix(node, paths, audio, work);
+            depth = mix(node, paths, audio, depth);
           }
         }
         if (here && !before && !probe.outlet) {
           capture(audio);
         }
       }
+      return depth;
     }
 
-    void mix(insert& node, std::span<insert> paths, const signal& audio, split* work) noexcept {
-      signal wet, branch;
+    unsigned mix(
+        insert& node, std::span<insert> paths, const signal& audio, unsigned depth
+    ) noexcept {
       const bool grouped = node.controls.spec().kind() == module_kind::groups;
-      for (unsigned ch = 0; ch < Channels; ++ch) {
-        wet[ch] = &work->sum[ch];
-        branch[ch] = &work->branch[ch];
-        if (grouped) {
-          const auto& direct = node.additive ? audio : io.inputs[0];
-          std::copy_n(direct[ch]->begin(), io.frames, wet[ch]->begin());
-        } else {
-          std::fill_n(wet[ch]->begin(), io.frames, 0.f);
+      const unsigned start = grouped ? depth : 0;
+      unsigned longest = start;
+      unsigned index = node.input_offset;
+
+      // render each branch at its own phase before deciding what the join needs.
+      for (auto lanes = paths; !lanes.empty();) {
+        auto [lane, effects] = next_stage(lanes);
+        ++index;
+        auto& result = rows[&lane - first];
+        result.enabled = active(lane, effects);
+        if (!result.enabled || lane.shared_dry) {
+          continue;
+        }
+        const auto& source = grouped ? io.inputs[index] : audio;
+        const auto output = result.channels();
+        copy(source, output);
+        result.depth = play(effects, output);
+        const auto& fader = read(lane.controls).values;
+        if (fader.on() && fader.level() > 0) {
+          longest = std::max(longest, result.depth);
         }
       }
 
-      unsigned index = node.input_offset;
+      const auto& settings = read(node.controls).values;
+      const unsigned extra = settings.mix() > 0 ? longest - start : 0;
+      const unsigned output_depth = settings.on() ? depth + extra : depth;
+
+      // a parallel mix and its empty branches share one dry traversal.
+      signal aligned{};
+      if (!node.alignment.empty()) {
+        aligned = rows[dry_row].channels();
+        copy(audio, aligned);
+        node.alignment.apply(io.slot, extra, aligned, io.frames, io.rate);
+      }
+      const auto& dry = aligned[0] ? aligned : audio;
+
+      const auto wet = rows[&node - first].channels();
+      if (grouped) {
+        copy(node.additive ? dry : io.inputs[0], wet);
+        node.direct.apply(io.slot, longest - start, wet, io.frames, io.rate);
+      } else {
+        for (auto* channel : wet) {
+          std::fill_n(channel->begin(), io.frames, 0.f);
+        }
+      }
+
+      // align before the return fader so the tap hears the same branch.
       while (!paths.empty()) {
-        auto [lane, effects] = next(paths);
-        ++index;
-        const auto& source = grouped ? io.inputs[index] : audio;
-        const auto& settings = lane.controls.spec();
-        if (!active(lane, effects)) {
+        auto& lane = next_stage(paths).node;
+        auto& result = rows[&lane - first];
+        if (!result.enabled) {
           continue;
         }
 
-        // the tap precedes the fader. a new path can be heard and adjusted
-        // while it is still silent in the mix.
-        const signal& path = effects.empty() ? source : branch;
-        if (!effects.empty()) {
-          for (unsigned ch = 0; ch < Channels; ++ch) {
-            std::copy_n(source[ch]->begin(), io.frames, branch[ch]->begin());
-          }
-          play(effects, branch, work + 1);
+        const auto output = lane.shared_dry ? dry : result.channels();
+        if (!lane.shared_dry) {
+          const auto add = longest > result.depth ? longest - result.depth : 0;
+          lane.alignment.apply(io.slot, add, output, io.frames, io.rate);
         }
-        if (listen.probe == settings.id) {
-          capture(path);
+        if (listen.probe == lane.controls.spec().id) {
+          capture(output);
         }
-        run(lane, wet, path);
+        run(lane, wet, output);
       }
-      run(node, audio, wet);
+      run(node, audio, wet, {}, aligned);
+      return output_depth;
     }
   };
 };

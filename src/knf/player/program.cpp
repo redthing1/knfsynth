@@ -11,6 +11,55 @@ auto find_event(auto& grid, node_id id) noexcept {
       std::ranges::find(grid.notes, id, [](const step& item) { return item.settings.id; });
   return it == grid.notes.end() ? nullptr : &*it;
 }
+
+// size each join for the longest converter path. a live switch can
+// shorten any branch, including one that currently sets this maximum.
+unsigned prepare_chain(std::span<insert> chain, unsigned count) {
+  unsigned depth = 0;
+  while (!chain.empty()) {
+    auto [node, paths] = next_stage(chain);
+    const auto kind = node.controls.spec().kind();
+    node.processor.prepare(kind, count);
+    if (!is_mixer(kind)) {
+      // any filter can be exchanging places with a fourfold model.
+      depth += is_filter(kind);
+      continue;
+    }
+
+    const bool grouped = kind == module_kind::groups;
+    unsigned longest = grouped ? depth : 0;
+    unsigned second = 0;
+    insert* leader = nullptr;
+    for (auto lanes = paths; !lanes.empty();) {
+      auto [lane, effects] = next_stage(lanes);
+      lane.processor.prepare(module_kind::lane, count);
+      const unsigned steps = prepare_chain(effects, count);
+      if (steps > longest) {
+        leader = &lane;
+        second = longest;
+        longest = steps;
+      } else {
+        second = std::max(second, steps);
+      }
+    }
+    node.alignment.prepare(longest, count);
+    if (grouped && !node.additive) {
+      node.direct.prepare(longest, count);
+    }
+    while (!paths.empty()) {
+      auto [lane, effects] = next_stage(paths);
+      if (!grouped && effects.empty()) {
+        // this reference also follows the lane if it later gets its own inserts.
+        lane.shared_dry = &node.alignment;
+      } else {
+        // a branch only has to reach the length of its siblings.
+        lane.alignment.prepare(&lane == leader ? second : longest, count);
+      }
+    }
+    depth = grouped ? longest : depth + longest;
+  }
+  return depth;
+}
 } // namespace
 
 program::program(patch&& data, pattern&& audition)
@@ -40,13 +89,14 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
     for (auto& source : layer.sources) {
       source.voices.prepare(source.controls.spec().kind());
     }
-    for (auto& effect : layer.inserts) {
-      effect.processor.prepare(effect.controls.spec().kind(), limits::voices);
+    const unsigned before = prepare_chain(layer.inserts_before_amp(), limits::voices);
+    const unsigned after = prepare_chain(layer.inserts_after_amp(), limits::voices);
+    for (auto& copy : layer.copies) {
+      copy.before_amp.prepare(before, limits::voices);
+      copy.after_amp.prepare(after, limits::voices);
     }
   }
-  for (auto& effect : result->bus) {
-    effect.processor.prepare(effect.controls.spec().kind(), 2);
-  }
+  prepare_chain(result->bus, 2);
   return result;
 }
 

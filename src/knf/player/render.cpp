@@ -109,6 +109,7 @@ struct note_inserts {
   bool before_amp;
   std::span<dsp::stereo> lanes;
   std::span<const dsp::sample_block> taps;
+  std::span<source_send> sends;
 
   template <unsigned channels>
   bool run(
@@ -135,7 +136,20 @@ struct note_inserts {
     block.inputs = std::span(feeds).first(lanes.size());
     block.before_amp = before_amp;
     block.taps = taps;
-    return engine.process(chain, block, listen, read);
+    const auto result = engine.process(chain, block, listen, read);
+
+    // a source copy skips the chain, but meets the part again at a return.
+    // keep the converter phase on the same side of the envelope as the effect.
+    auto copies = audio.copies();
+    for (unsigned i = 0; i < sends.size(); ++i) {
+      auto& match = before_amp ? sends[i].before_amp : sends[i].after_amp;
+      typename processor::signal pair{&copies[i].left};
+      if constexpr (channels == 2) {
+        pair[1] = &copies[i].right;
+      }
+      match.apply(note.slot, result.depth, pair, frames, rate);
+    }
+    return result.tapped;
   }
 };
 
@@ -274,7 +288,7 @@ activity renderer::render(
     }
     const auto inputs = std::span(lanes).first(before ? layer.inputs.count() : 0);
     const note_inserts block{
-        audio, note, time.rate, pitch, frames, before, inputs, active_taps
+        audio, note, time.rate, pitch, frames, before, inputs, active_taps, layer.copies
     };
     return audio.stereo ? block.run(stereo, chain, listen, read)
                         : block.run(mono, chain, listen, read);
@@ -304,7 +318,10 @@ activity renderer::render(
     if (audio.stereo && !timing.stereo) {
       // once widened the note stays stereo while the two tails can differ.
       for (auto& effect : layer.inserts) {
-        effect.processor.widen(note.slot);
+        effect.widen(note.slot);
+      }
+      for (auto& copy : layer.copies) {
+        copy.widen(note.slot);
       }
       timing.stereo = true;
     }

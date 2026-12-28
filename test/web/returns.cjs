@@ -36,6 +36,26 @@ test('a bypassed delay stays dry until enabled on either side of Porcelain', () 
   }
 })
 
+test('a source copy meets the part in phase on either side of Amp and on the bus', () => {
+  for (const where of ['before', 'after', 'bus']) {
+    const p = build('Wire')
+    const b = addPart(p, 'noise', 'Hit', '', { seed: 18, pan: 30 }, { wait: 3.7, a: 0.2 })
+    p.main.level = -24
+    const filter = insert(p, where === 'bus' ? null : b, 'transistor', { cut: 15800, mix: 50 })
+    if (where === 'before') b.preAmp = 1
+    const blended = play(p)(2541)
+
+    filter.mix = 100
+    const dry = groups.addReturn(p, 'Dry')
+    groups.send(p, b, dry, { from: b.sources[0].id, level: 100 })
+    const joined = play(p)(2541)
+    for (const side of ['samples', 'right']) {
+      assert.ok(peak(blended[side]) > 1e-4)
+      assert.ok(difference(joined[side], sum(blended[side], blended[side])) < 1e-7)
+    }
+  }
+})
+
 test('a source can send its spectrum to several returns ahead of the part inserts', () => {
   const p = build('Sustain')
   const b = addPart(p, 'wave', 'Reed', '', { pan: 32, unison: 3 }, { wait: 8, a: 4, pan: -17 })

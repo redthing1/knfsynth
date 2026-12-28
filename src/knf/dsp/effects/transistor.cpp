@@ -235,7 +235,7 @@ void transistor_state::run(
     return filter.amount ? solve<true>(filter, sides, points)
                          : solve<false>(filter, sides, points);
   };
-  const auto process = [&](const auto& input) {
+  const auto process = [&](const auto& input, filter_mix balance) {
     if (return_level != target) {
       if (return_level) {
         signal::smooth(*return_level, target, travel);
@@ -252,11 +252,18 @@ void transistor_state::run(
         filter.tune(pitch.base);
       }
     }
-    return oversample(*this, input, pitch, step);
+    return oversample(*this, input, pitch, balance, step);
   };
 
   const double gain = ladder_gain(m, filter.path.feedback);
-  resonate(*this, audio, pitch, gain, m.mix() * .01, gated ? 0 : rate, process);
+  resonate(
+      *this,
+      audio,
+      pitch,
+      {gain, m.mix() * .01, signal::switch_step(rate)},
+      gated ? 0 : rate,
+      process
+  );
   const double cells = (1 + 6 * filter.cell_peak) / (1 + filter.cell_peak);
   peaks.include({filter.loss * filter.loss - 1, cells * cells - 1});
 }

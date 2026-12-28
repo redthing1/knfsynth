@@ -14,6 +14,11 @@ inline constexpr double pi = std::numbers::pi;
 inline constexpr double tau = 2 * pi;
 inline constexpr double reference_rate = 48000.;
 
+// power and return controls slew over at most two milliseconds.
+inline constexpr double switch_step(double rate) noexcept {
+  return 500. / rate;
+}
+
 // the two neighbours are value - curvature ± slope, one step either side.
 struct sample_curve {
   double value, slope, curvature;

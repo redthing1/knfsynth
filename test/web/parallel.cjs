@@ -38,6 +38,38 @@ function strike(drum = false) {
   return { patch, part, pad }
 }
 
+test('editing the dry path keeps the same hit through bypass and a filter change', () => {
+  const { patch, part } = strike()
+  const stage = insert(patch, part, 'parallel')
+  const wet = insert(patch, stage.lanes[1], 'edge', { cut: 16500, q: 60 })
+  const split = play(patch)
+  const direct = copy(patch)
+  direct.parts[0].fx = [{ ...wet, mix: 50 }]
+  const mixed = play(direct)
+  const compare = (frames) => {
+    const a = split(frames),
+      b = mixed(frames)
+    assert.ok(difference(a.samples, b.samples) < 1e-7)
+    return [a.post, b.post]
+  }
+  const [left, right] = compare(241)
+  insert(patch, stage.lanes[0], 'filter', { on: 0 })
+  left({ type: 'program', patch })
+  compare(211)
+  replace(patch, wet, 'ladder')
+  replace(direct, direct.parts[0].fx[0], 'ladder')
+  direct.parts[0].fx[0].mix = 50
+  left({ type: 'program', patch })
+  right({ type: 'program', patch: direct })
+  compare(375)
+  for (const on of [0, 1]) {
+    const message = { type: 'panel', changes: [{ id: wet.id, key: 'on', value: on }] }
+    left(message)
+    right(message)
+    compare(199)
+  }
+})
+
 test('a full chain can still move its own inserts between existing paths', () => {
   const { patch, part } = strike()
   const stage = insert(patch, part, 'parallel')

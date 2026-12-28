@@ -111,9 +111,11 @@ void sweep_state::run(
         }
         return out;
       };
-  const auto process = [&](const auto& input) { return oversample(*this, input, pitch, step); };
+  const auto process = [&](const auto& input, filter_mix balance) {
+    return oversample(*this, input, pitch, balance, step);
+  };
 
-  resonate(*this, audio, pitch, mix.trim, m.mix() * .01, idle_rate, process);
+  resonate(*this, audio, pitch, {mix.trim, m.mix() * .01, 0}, idle_rate, process);
   peak = std::max(peak, filter.peak * filter.peak - 1);
 }
 
