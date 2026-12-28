@@ -370,7 +370,7 @@ function showPattern() {
   const group = div('pattern-body', div('sequence', table, lane(seq, e)), inspect(e))
   group.style.setProperty('--steps', seq.steps)
   area.replaceChildren(panel('pattern inset', sequenceHeader(), group))
-  if (!v.fold) {
+  if (!editor.folded) {
     table.scrollTop = v.noteScroll || 0
     table.onscroll = () => {
       v.noteScroll = table.scrollTop

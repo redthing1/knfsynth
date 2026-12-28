@@ -56,7 +56,12 @@
 @container editors (width < 715px) {
   .board {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: minmax(212px, 1fr);
+    --one-editor: 212px;
+  }
+}
+@container editors (height < 282px) {
+  .board {
+    grid-auto-rows: max(var(--one-editor), 100%);
   }
 }
 @container editors (width < 960px) and (width >= 480px) {
@@ -133,7 +138,7 @@
     gap: 11px;
   }
   .board:has(.rotaries > :nth-child(8)) {
-    grid-auto-rows: minmax(272px, 1fr);
+    --one-editor: 272px;
   }
   .rack-strip > .large:has(.rotaries > :nth-child(8)) {
     height: 270px;
@@ -146,7 +151,7 @@
     gap: 11px;
   }
   .board:has(.rotaries > :nth-child(7)) {
-    grid-auto-rows: minmax(274px, 1fr);
+    --one-editor: 274px;
   }
   .rack-strip > .large:has(.rotaries > :nth-child(7)) {
     height: 274px;
@@ -379,13 +384,25 @@
 @media (max-width: 640px) {
   #instrument {
     min-height: 562px;
-    --max-lower: max(140px, min(54vh, 100dvh - 424px));
   }
   #context .scopes {
     max-width: 100%;
+    gap: 3px;
+  }
+  #context .scopes .kf-group {
+    grid-template-columns: repeat(var(--kf-cols), auto);
+  }
+  #context .scopes .segment,
+  #context .builders .kf-btn {
+    padding-inline: 4px;
+  }
+  #context .scopes .strike {
+    padding-inline: 3px;
+    min-width: 22px;
   }
   #context .scopes + .desk-owner {
     border: 0;
+    padding-inline: 3px;
   }
   #context .desk-nav {
     order: 4;
@@ -538,7 +555,7 @@
 @media (max-width: 460px) {
   #sources {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 19px 19px;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-rows: 21px 20px;
     gap: 3px;
     padding: 3px 4px;
@@ -592,6 +609,11 @@
   #top .history .kf-btn.icon,
   #top .ab .kf-btn {
     height: 19px;
+  }
+}
+@media (max-width: 397px) {
+  #context:has(.desk-nav) .scopes {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 355px) {
@@ -657,6 +679,7 @@
 .resize-dock::after {
   inset: 3px 0;
 }
+#dock[data-fixed] :is(.stretch-dock, .resize-dock),
 #dock:has(#lower[hidden]) .resize-dock {
   display: none;
 }

@@ -1,7 +1,37 @@
 import { div, $, mark } from '../fabric/elements.js'
 import { clamp } from '../model/patch.js'
+import { editor } from './context.js'
 import { refresh } from './live.js'
 import { editorRegion, into, showEditor } from './scroll.js'
+
+// reserve one usable row. measuring both regions together makes the answer
+// independent of whether the panel is already folded or manually resized.
+function dockSpace() {
+  const lower = $('#lower')
+  const editors = $('#editors')
+  const min = parseFloat(getComputedStyle(lower).getPropertyValue('--min-lower'))
+  const surface = $('.board', editors) || editors
+  const row = parseFloat(getComputedStyle(surface).getPropertyValue('--one-editor'))
+  const gap = parseFloat(getComputedStyle($('#dock')).rowGap)
+  const space = editors.offsetHeight + (lower.hidden ? -gap : lower.offsetHeight)
+  // an explicit expansion can borrow the row. leave its heading in reach.
+  const max = Math.max(min, Math.floor(Math.min(space - 52, innerHeight * 0.58)))
+  return { min, max, compact: space < min + row }
+}
+
+function fitDock() {
+  if (!editor.view || !$('#editors').offsetWidth) return
+  const { min, max, compact } = dockSpace()
+  const dock = $('#dock')
+  dock.style.setProperty('--max-lower', max + 'px')
+  dock.toggleAttribute('data-fixed', min === max)
+  if (compact === editor.compactDock) return
+
+  const wasFolded = editor.folded
+  editor.compactDock = compact
+  editor.view.raised = compact && !!$('#lower [data-active], #lower :focus')
+  if (editor.folded !== wasFolded) editor.redraw.dock()
+}
 
 // Keep control sizes independent of the host surfaces. More room can reveal
 // extra editors, but resizing never reloads a patch or touches audio state.
@@ -18,21 +48,11 @@ function separator(rail) {
   handle.tabIndex = 0
   const host = $('#instrument')
   const size = () => (rail ? $(area).offsetWidth : $(area).offsetHeight)
-  const range = () =>
-    rail
-      ? [184, Math.min(415, Math.floor(innerWidth * 0.32))]
-      : [
-          140,
-          Math.max(
-            140,
-            Math.floor(
-              Math.min(
-                innerHeight * (innerWidth <= 640 ? 0.54 : 0.58),
-                innerHeight - (innerWidth <= 640 ? 424 : 340)
-              )
-            )
-          )
-        ]
+  function range() {
+    if (rail) return [184, Math.min(415, Math.floor(innerWidth * 0.32))]
+    const { min, max } = dockSpace()
+    return [min, max]
+  }
   function read() {
     const [lo, hi] = range()
     handle.setAttribute('aria-valuemin', lo)
@@ -132,7 +152,10 @@ function resizeSurface(selected) {
     { capture: true, passive: true }
   )
   trackSurface = track
+  let fit
   const observe = new ResizeObserver(() => {
+    cancelAnimationFrame(fit)
+    fit = requestAnimationFrame(fitDock)
     const board = $('.board', editors)
     const saved = anchor
     if (board?.fit) {

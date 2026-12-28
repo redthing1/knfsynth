@@ -62,35 +62,43 @@ function lower() {
     icon('More space for the lower panel', 'spacer', () => {
       resetLower()
       v.tall = !v.tall
-      v.fold = false
+      editor.folded = false
       lower()
     }),
     v.tall
   )
+  stretch.classList.add('stretch-dock')
   h.replaceChildren(
     tabs,
     list,
     menu('Add modulation source', modMenu, '+ Mod'),
     stretch,
-    icon(v.fold ? 'Open lower panel' : 'Fold lower panel', v.fold ? 'up' : 'down', () => {
-      v.fold = !v.fold
-      lower()
-    })
+    icon(
+      editor.folded ? 'Open lower panel' : 'Fold lower panel',
+      editor.folded ? 'up' : 'down',
+      () => {
+        editor.folded = !editor.folded
+        lower()
+      }
+    )
   )
   updateStripTab()
   $('[aria-checked="true"]', tabs)?.addEventListener('click', () => {
-    if (v.fold || n === 'Routes') setDock(n)
+    if (editor.compactDock && !editor.folded) {
+      editor.folded = true
+      lower()
+    } else if (editor.folded || n === 'Routes') setDock(n)
   })
   area.dataset.panel = n
   area.classList.toggle('tall', !!v.tall)
-  area.hidden = v.fold
+  area.hidden = editor.folded
   if (n === 'Motion') area.replaceChildren(motions())
   else if (n === 'Routes') area.replaceChildren(routeTable())
   else if (n === 'Strip') area.replaceChildren(strip())
   else if (n === 'Repeat') area.replaceChildren(repeatEditor())
   else if (n === 'Pattern') showPattern()
   else area.replaceChildren(s.kit ? mixer() : playingControls())
-  if (!v.fold) {
+  if (!editor.folded) {
     const routes = $('.link-list', area)
     if (routes) {
       routes.scrollTop = v.linkScroll || 0

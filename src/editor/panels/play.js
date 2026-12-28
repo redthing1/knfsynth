@@ -36,12 +36,11 @@ function firing(e) {
 let followNote
 function followPitch(key) {
   editor.view.note = clamp(key, 12, 108)
-  if (followNote || editor.view.aux !== 'Pattern' || editor.view.fold || editor.session.pending)
-    return
+  if (followNote || editor.view.aux !== 'Pattern' || editor.folded || editor.session.pending) return
   // a chord needs a single change of pitch rows. send all the notes first.
   followNote = requestAnimationFrame(() => {
     followNote = 0
-    if (!editor.session.pending && !editor.view.fold) editor.redraw.pattern()
+    if (!editor.session.pending && !editor.folded) editor.redraw.pattern()
   })
 }
 

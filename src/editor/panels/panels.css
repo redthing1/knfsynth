@@ -53,7 +53,7 @@
 }
 #lower {
   --rest: var(--drawer);
-  height: clamp(140px, var(--lower-size, var(--rest)), var(--max-lower));
+  height: clamp(var(--min-lower), var(--lower-size, var(--rest)), var(--max-lower, 58vh));
   position: relative;
   min-height: 0;
 }

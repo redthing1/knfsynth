@@ -280,6 +280,26 @@ function workspace() {
   return ui
 }
 
+test('making space for an editor in a short window keeps the saved dock preference', () => {
+  const ui = workspace()
+  ui.documents.load('lilt')
+  ui.compactDock = true
+  a.equal(ui.folded, true)
+  a.equal(capture(ui.session, ui.view, 'Desk').fold, false)
+
+  ui.folded = false
+  a.equal(ui.folded, false)
+  a.equal('raised' in capture(ui.session, ui.view, 'Desk'), false)
+  ui.folded = true
+  ui.compactDock = false
+  a.equal(ui.folded, false)
+
+  ui.folded = true
+  ui.compactDock = true
+  ui.compactDock = false
+  a.equal(ui.folded, true)
+})
+
 test('opening a comparison link starts on the requested side and keeps edits in this session', () => {
   const ui = workspace()
   ui.documents.go('ripple', 'desk', 1)

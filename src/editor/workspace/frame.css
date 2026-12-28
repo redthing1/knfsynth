@@ -10,7 +10,8 @@ body {
   --ink: var(--knf-curve);
   --parts-width: clamp(184px, var(--parts-size, clamp(194px, 16vw, 240px)), min(415px, 32vw));
   --drawer: clamp(140px, 16vh, 240px);
-  --max-lower: max(140px, min(58vh, 100dvh - 340px));
+  --min-lower: 140px;
+  --one-editor: 212px;
   width: 100%;
   margin: 0 auto;
   height: 100vh;
@@ -463,7 +464,8 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--knf-gap);
-  grid-auto-rows: minmax(195px, 1fr);
+  --one-editor: 195px;
+  grid-auto-rows: minmax(var(--one-editor), 1fr);
   height: 100%;
   align-content: start;
 }

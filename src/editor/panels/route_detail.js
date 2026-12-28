@@ -266,7 +266,7 @@ function redraw() {
 
 function escape() {
   if (active) close(true)
-  else if (editor.view.aux === 'Routes' && editor.view.routeBack && !editor.view.fold)
+  else if (editor.view.aux === 'Routes' && editor.view.routeBack && !editor.folded)
     editor.view.routeBack.restore()
   else return false
   return true

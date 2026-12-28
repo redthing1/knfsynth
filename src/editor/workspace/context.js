@@ -9,6 +9,15 @@ export function workspaceState() {
     documents: null,
     redraw: null,
     current: null,
+    compactDock: false,
+    // the saved fold is a preference. making space for one editor is local to this window.
+    get folded() {
+      return this.view.fold || (this.compactDock && !this.view.raised)
+    },
+    set folded(value) {
+      if (!this.compactDock || !value) this.view.fold = value
+      this.view.raised = this.compactDock && !value
+    },
     get session() {
       return this.current?.s
     },

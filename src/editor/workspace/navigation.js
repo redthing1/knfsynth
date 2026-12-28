@@ -79,8 +79,8 @@ function closeDrawing() {
 }
 
 function dockPosition() {
-  const { aux, fold, follow, route, routeBack, linkScroll } = editor.view
-  return { aux, fold, follow, route, routeBack, linkScroll }
+  const { aux, fold, raised, follow, route, routeBack, linkScroll } = editor.view
+  return { aux, fold, raised, follow, route, routeBack, linkScroll }
 }
 
 function follow(f = {}, route = '', back = null) {
@@ -89,7 +89,7 @@ function follow(f = {}, route = '', back = null) {
   editor.view.linkScroll = 0
   editor.view.follow = f
   editor.view.aux = 'Routes'
-  editor.view.fold = false
+  editor.folded = false
   editor.redraw.dock()
 }
 
@@ -97,7 +97,7 @@ function setDock(name) {
   editor.view.routeBack = null
   if (name === 'Routes' && editor.view.aux === 'Routes') return follow()
   editor.view.aux = name
-  editor.view.fold = false
+  editor.folded = false
   editor.redraw.dock()
 }
 

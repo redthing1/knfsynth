@@ -46,6 +46,10 @@ function showEditor(node, region) {
   const row =
     node.offsetHeight > region.clientHeight &&
     node.querySelector('.return-strip.current,.feed-strip.current')
+  if (!row && node.closest('.board') && node.offsetHeight * 2 > region.clientHeight) {
+    region.scrollTop += node.getBoundingClientRect().top - region.getBoundingClientRect().top
+    return
+  }
   into(row || node, region)
 }
 
