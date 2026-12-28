@@ -8,12 +8,13 @@ Click the patch name to browse. **Open** takes the whole instrument, **Try patte
 
 Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
 
-Click the colored mark under a control to edit its modulation. Click a source to see everything it moves. **Esc** brings you back. Drag a source to another control to connect it.
+Click the mark under a control to edit its modulation or choose **+ New**. Click a source to see everything it moves. **Esc** brings you back. Drag a source to another control to connect it.
 
 ## Try it
 
 | Sound | Edit |
 | --- | --- |
+| [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
 | [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. |
