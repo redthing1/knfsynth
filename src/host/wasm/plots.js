@@ -301,9 +301,10 @@ export function plots(api) {
     unisonSpacing: api.unison_spacing,
     clockTime: (seq, e) => api.onset(seq.bpm, seq.swing, e.step, e.offset),
 
-    cutoff(m, key, rate) {
-      set('filter', m)
-      return api.cutoff(key, rate)
+    filterPitches(m, key = 60, rate = 48000) {
+      const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
+      if (!start) throw Error('Invalid filter')
+      return { cutoff: values[start], lower: values[start + 1], ring: values[start + 2] }
     },
     contact(m, point, key = 60, duration = 100, rate = 48000) {
       bind()

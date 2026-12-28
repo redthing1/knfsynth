@@ -1,7 +1,6 @@
 import { fields } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
 import { canvas, fill } from '../../fabric/plot.js'
-import { freq } from '../../fabric/parameter.js'
 import { $, div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { filterPath, responseOf } from '../../model/filter_path.js'
@@ -13,7 +12,7 @@ import { live, activePlot } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
 import { highlight, open, openGroup } from '../../workspace/navigation.js'
 import { browseChain } from '../../workspace/scroll.js'
-import { frequencyGrid, responseLine, filterDrag, probe } from './curve.js'
+import { frequencyGrid, responseLine, filterDrag, probe, ringing } from './curve.js'
 
 function topology({ stages, splits }) {
   if (!splits.length) return 'Series'
@@ -61,6 +60,7 @@ function graph(path) {
     'filter-result'
   )
   plot.trace('gate-line')('M0 40H360')
+  const label = ringing(plot)
   const area = plot.trace('shade')
   const reference = plot.trace('base-line')
   const line = plot.trace()
@@ -74,12 +74,16 @@ function graph(path) {
     const rate = editor.audio?.sampleRate || 48000
     const read = (m, k) => signal(m, k, info?.controls)
     const models = new Map()
+    const tunings = new Map()
     for (const { m } of controls) {
       const model = { kind: m.kind }
       for (const key of fields[m.kind]) model[key] = read(m, key)
       models.set(m, model)
+      tunings.set(m, math.filterPitches(model, pitch, rate))
     }
-    const grid = frequencyGrid(current.cut, models.values(), pitch, rate, 244)
+    const grid = frequencyGrid(current.cut, tunings.values(), rate, 244)
+    const reading = label(current.cut, tunings.get(current.m))
+    plot.text(current.m.name + ' · ' + reading + ' · ' + current.q.format())
     let selected
     const combined = responseOf(path.stages, grid.x.length, read, (m) => {
       const values = math.filterCurve(models.get(m), grid.hz, pitch, rate)
@@ -99,7 +103,6 @@ function graph(path) {
       c.handle.element.classList.toggle('selected', c === current)
       c.handle.element.classList.toggle('off', !val(c.m, 'on'))
     }
-    plot.text(current.m.name + ' · ' + freq(current.cut.value) + ' · ' + current.q.format())
     draw(null)
   })
   activePlot(plot, current.m, draw)

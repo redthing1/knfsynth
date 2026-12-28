@@ -198,8 +198,15 @@ double zone(int key, int velocity) KNF_EXPORT(zone) {
   return signal::zone(read(module_kind::part), key, velocity);
 }
 
-double cutoff(double key, double rate) KNF_EXPORT(cutoff) {
-  return dsp::cutoff(read(module_kind::filter), key, rate);
+const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
+    filter_pitches
+) {
+  if (kind >= unsigned(module_kind::count) || !is_filter(module_kind(kind))) {
+    return nullptr;
+  }
+  const auto tuning = dsp::filter_pitches(read(module_kind(kind)), key, rate);
+  result = {tuning.cutoff, tuning.lower, tuning.ring};
+  return result.data();
 }
 
 const double* transfer(unsigned kind, double freq, double key, double rate) KNF_EXPORT(

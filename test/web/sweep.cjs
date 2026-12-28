@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
-const { library } = require('./setup.cjs')
+const { library, math } = require('./setup.cjs')
 const { replace, insert, route: addRoute } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
 const { validate } = require('../../src/editor/model/material.js')
@@ -28,6 +28,24 @@ test('Small-signal plots agree with measured amplitude and phase at all taps', (
         a.ok(strong.error > 0.05)
       }
 })
+test('Return moves the ringing pitch with tracking and can silence the upper mode', () => {
+  const m = create('transistor', 'n1', 'Keys', { cut: 440, q: 60, key: 100, feedback: 96 })
+  a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, lower: 220, ring: 220 })
+  m.feedback = -96
+  a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, lower: 0, ring: 880 })
+  m.q = 100
+  m.feedback = 25
+  a.equal(math.filterPitches(m).ring, 0)
+  m.feedback = 0
+  a.equal(math.filterPitches(m).ring, 440)
+
+  for (const feedback of [-42, 68]) {
+    m.q = 60
+    m.feedback = feedback
+    for (const f of [110, 440]) a.ok(measure(m, f, 0.00001, 48000).error < 0.00001)
+  }
+})
+
 test('Sweeps are matched in aggregate without hiding level variation at new keys', () => {
   for (const kind of ['ladder', 'transistor', 'sweep', 'edge']) {
     const { tuned, fresh } = evaluate({ kind })

@@ -1,17 +1,9 @@
-import { response, filterDrag, probe } from './curve.js'
+import { response, filterDrag, probe, ringing } from './curve.js'
 import { filterInput } from './input.js'
-import { math } from '../../../host/wasm/module.js'
-import {
-  filterEngines,
-  ringingFilters,
-  resonanceOnset,
-  fields,
-  labels,
-  carries
-} from '../../../knf/patch/catalog.js'
+import { filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
 import { div, row, span, $, $$ } from '../../fabric/elements.js'
-import { freq, Parameter } from '../../fabric/parameter.js'
+import { Parameter } from '../../fabric/parameter.js'
 import { canvas, fill } from '../../fabric/plot.js'
 import { replace } from '../../model/compose.js'
 import { clamp, incoming, copy, lookup, read } from '../../model/patch.js'
@@ -124,6 +116,7 @@ export function filterBody(m, big) {
   const g = canvas('Drag horizontally for cutoff, vertically for resonance', 'filter')
   const travel = m.driver && g.trace('fm-range')
   if (travel) g.title += ' · Band shows the played FM range'
+  const pitch = ringing(g)
   const base = g.trace('base-line')
   const area = g.trace('shade')
   const line = g.trace()
@@ -143,15 +136,14 @@ export function filterBody(m, big) {
       model[k] = k === 'on' ? 1 : signal(m, k, controls)
       if (other && carries(m.kind, other.kind, k)) other[k] = model[k]
     }
-    const path = response(model, key, rate, cut, inspect)
-    if (other) ghost(response(other, key, rate, cut))
+    const { path, tuning } = response(model, key, rate, cut, inspect)
+    if (other) ghost(response(other, key, rate, cut).path)
     if (!controls) saved = path
     base(controls ? saved : '')
     line(path)
     area(fill(path))
     point(cut.fraction(), 0.91 - 0.82 * resonance.fraction())
-    const ringing = ringingFilters.includes(m.kind) && model.q > resonanceOnset
-    g.text(freq(math.cutoff(model, key, rate)) + (ringing ? ' · Ring' : ''))
+    g.text(pitch(cut, tuning))
   }
   plotField(g, m, () => 'cut')
   drag(

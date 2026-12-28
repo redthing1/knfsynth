@@ -63,6 +63,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.plot .ring-pitch {
+  stroke: var(--knf-gold);
+  stroke-dasharray: 2 3;
+  stroke-width: 1.2;
+}
 .plot .fm-range {
   fill: var(--knf-gold);
   opacity: 0.135;

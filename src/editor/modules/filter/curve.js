@@ -1,15 +1,19 @@
 import { freq } from '../../fabric/parameter.js'
 import { span } from '../../fabric/elements.js'
+import { notes } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
 import { math } from '../../../host/wasm/module.js'
 import { clamp } from '../../model/patch.js'
 
 // use the same log scale for a single filter and for the result of a chain.
 // always sample every tuned cutoff, even if a narrow notch falls between pixels.
-export function frequencyGrid(cut, models, key, rate, count) {
+export function frequencyGrid(cut, tunings, rate, count) {
   const limit = cut.fraction(rate * 0.49999)
   const x = Array.from({ length: count + 1 }, (_, i) => (limit * i) / count)
-  for (const model of models) x.push(cut.fraction(math.cutoff(model, key, rate)))
+  for (const { cutoff, lower } of tunings) {
+    x.push(cut.fraction(cutoff))
+    if (lower >= cut.min) x.push(cut.fraction(lower))
+  }
   x.sort((a, b) => a - b)
   const hz = x.map((t) => cut.min * (cut.max / cut.min) ** t)
   return { x, hz }
@@ -30,10 +34,20 @@ export function responseLine(grid, values) {
 }
 
 export function response(model, key, rate, cut, inspect) {
-  const grid = frequencyGrid(cut, [model], key, rate, 148)
+  const tuning = math.filterPitches(model, key, rate)
+  const grid = frequencyGrid(cut, [tuning], rate, 148)
   const levels = math.filterCurve(model, grid.hz, key, rate)
   inspect?.(grid, levels)
-  return responseLine(grid, levels)
+  return { path: responseLine(grid, levels), tuning }
+}
+
+export function ringing(plot) {
+  const mark = plot.trace('ring-pitch')
+  return (cut, { cutoff, ring }) => {
+    const x = (360 * cut.fraction(ring)).toFixed(2)
+    mark(ring >= cut.min && ring <= cut.max ? 'M' + x + ' 0V100' : '')
+    return freq(cutoff) + (ring ? ' · Ring ' + notes.format(ring) : '')
+  }
 }
 
 export function filterDrag({ m, cut, q }, start) {
