@@ -4,41 +4,12 @@ A modular synthesizer and a percussion instrument for the web, standalone and CL
 
 Play with the letter keys. **Space** starts the pattern. **Esc** backs out of an edit or stops playback. **?** shows shortcuts. Use the folder menu to save a patch or both A/B sides.
 
-Click the patch name to browse. **Open** takes the whole instrument, **Try pattern** keeps your notes and **Borrow parts** brings selected layers into the current sound. Press **F** on a factory sound to mark a favorite.
+## Start playing
 
-Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
+Open [Lilt](web/index.html#lilt/desk) to try oscillator routing or [Latch](web/index.html#latch/desk/b) to shape a kit. Hold the headphones beside a module to listen. Click its name to try another engine.
 
-Hover a source to see its reach. The moving tick shows the current value. Click the source to see all its assignments. **Esc** brings you back. Drag a source to another control, or click the mark under a control and choose **+ New**.
-
-To scale a response twice, click its **×** menu and choose **Multiply by…**. Or add **Combine** from **+ Mod**. Click either input to edit the sources feeding it.
-
-To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
-
-To share an effect, choose **+ FX → Group parts…** under Shared. **Output** moves a part into the group. **Send** adds a copy with its own level. Right-click a part or pad and choose **Send to… → New Room** for a fully wet return. Echo has a separate send on Amp.
-
-Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click **Edit**, right-click a frame and paste. You can also drop a single-cycle WAV on the drawing. The entire cut or file becomes one period.
-
-In the mixer menu choose **Capture balance as macro**. Move any faders. Point at another control and press **Q** to include it before moving it. Click **Save** and name the macro. Its two ends recall the original and edited settings.
-
-## Try it
-
-| Sound | Edit |
-| --- | --- |
-| [Sateen](web/index.html#sateen/desk) | Click **Swell** above the keys, then **2 editors**. Hold a chord and turn Swell. **Bloom** brings in chorus on A. On [B](web/index.html#sateen/desk/b) it spreads five voices before the filter. Click **Unison** and drag a dot sideways for stereo or vertically for pitch. |
-| [Oriel](web/index.html#oriel/desk) | Play a chord. Click **Touch** and turn **Reach** down to soften the attack. Click **Edit 6** and use the headphones beside **Frame** to hear each cycle. Drag to draw, **Shift** for a line or **Alt** to rotate. |
-| [Kiln](web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |
-| [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
-| [Lilt](web/index.html#lilt/desk) | Hold a chord. Turn **Pulse** down for a sustained sound. Right-click the triangle above **Skip** and set **Loop length** to `1/8.`. Change tempo and watch **Time**. |
-| [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Click **1/8.** beside Loop to change the rhythm, then drag **Travel** off the grid. Switch to [B](web/index.html#ripple/desk/b) for Stutter. |
-| [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
-| [Latch](web/index.html#latch/desk) | **Strainer** balances Skin and Wires. On [B](web/index.html#latch/desk/b), press Space and turn the **Space** macro. Click **Loft** on Rattle to find Room. Click **Snare + Open** to change which parts feed it. |
-| [Squeeze](web/index.html#squeeze/desk) | Play **A** and **S**. In **Heel**, turn the dark **Palm** dial to change that stroke’s bend. On [B](web/index.html#squeeze/desk/b), click **Weight** to see both bends. Drag the velocity thresholds in **Force**. |
-| [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. On [B](web/index.html#offcut/desk/b), turn **Walls** and click **Mesh** on the strip to hear its room send. |
-| [Ghosts](web/index.html#ghosts/time) | Set Drag answer’s **Duration** to 200% to stretch the second strike. Move **Start** to change the gap. Hold **J** for a roll. |
-| [Heel toe](web/index.html#heelToe/desk) | Strike Sub, then Cut. Reverse the order. Right-click Cut to try both directions in the Bass choke group. |
-| [Init voice](web/index.html#init/desk) | Choose **+ Part → Borrow parts → Relay**. Select Wire and Contact. Hold **Hear** to try them. **Add** keeps their shared rhythm. |
+See [Play and edit](doc/play.md) for patches, modulation, parallel processing and short sound design exercises.
 
 ## Build
 
 Run `cmake --workflow --preset desktop` on macOS or Linux to build the app and both instruments. See [Build and install](doc/build.md) for prerequisites, supported hosts, Windows builds, tests and web packaging.
-
