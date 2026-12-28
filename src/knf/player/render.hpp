@@ -31,7 +31,7 @@ class motion {
 public:
   void sample(const program&, render_time, double pressure) noexcept;
   void apply(voice&, const program&, render_time, double pitch) const noexcept;
-  void apply(modulation_frame& tail) const noexcept;
+  void apply(modulation_frame& tail, const modulation_plan&) const noexcept;
 
   bool drives_last(const target& destination) const noexcept {
     return destination.follows_last([this](unsigned slot) {
@@ -81,7 +81,7 @@ class renderer {
   insert_renderer<2> stereo;
 
   bool generate(
-      path&, const voice&, const envelope_time&, const monitor&, dsp::render_slice, part_audio&
+      path&, const voice&, const part_clock&, const monitor&, dsp::render_slice, part_audio&
   ) noexcept;
 
 public:

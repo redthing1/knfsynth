@@ -86,6 +86,10 @@ double onset(double bpm, double swing, unsigned position, double offset) KNF_EXP
   return player::tempo{bpm}.onset(position, swing, offset);
 }
 
+double combination() KNF_EXPORT(combination) {
+  return signal::combine(read(module_kind::combine));
+}
+
 double period(double bpm) KNF_EXPORT(period) {
   return player::tempo{bpm}.period(read(module_kind::lfo));
 }
@@ -142,30 +146,17 @@ double response(double x, double via, bool bipolar) KNF_EXPORT(response) {
   return signal::response(read(module_kind::route), x, via, bipolar);
 }
 
-const double* reach(
-    unsigned kind, unsigned index, double base, bool bipolar, double via_low, double via_high
-) KNF_EXPORT(reach) {
+double modulate(unsigned kind, unsigned index, double base, double amount) KNF_EXPORT(
+    modulate
+) {
   if (kind >= unsigned(module_kind::count)) {
-    return nullptr;
+    return base;
   }
   const auto fields = ports(module_kind(kind));
   if (index >= fields.size()) {
-    return nullptr;
+    return base;
   }
-
-  // a connection is monotonic in either input with the other held fixed.
-  // its possible extremes at full travel are among these four corners.
-  const auto route = read(module_kind::route);
-  result[0] = result[1] = base;
-  for (const auto via : {via_low, via_high}) {
-    for (const auto x : {bipolar ? -1. : 0., 1.}) {
-      const auto amount = route.amount() * signal::response(route, x, via, bipolar);
-      const auto value = signal::modulate(fields[index], base, amount);
-      result[0] = std::min(result[0], value);
-      result[1] = std::max(result[1], value);
-    }
-  }
-  return result.data();
+  return signal::modulate(fields[index], base, amount);
 }
 
 double zone(int key, int velocity) KNF_EXPORT(zone) {

@@ -1,7 +1,7 @@
 import {
   canDrive,
   shapes,
-  envelopes,
+  motionTargets,
   modulators,
   defs,
   limits as patchLimits
@@ -109,7 +109,7 @@ function apply(s, v, r) {
   if (from?.kind === 'input' || modulators.includes(from?.kind)) v.follow = { from: f.from }
   else if (
     (editors.has(f?.to) ||
-      envelopes.includes(s.byId.get(f?.to)?.kind) ||
+      motionTargets.includes(s.byId.get(f?.to)?.kind) ||
       s.byId.get(f?.to)?.kind === 'lane') &&
     typeof f.key === 'string' &&
     defs[s.byId.get(f.to).kind][f.key]?.span
@@ -147,7 +147,7 @@ function apply(s, v, r) {
   if (r.group && typeof r.group.title === 'string') {
     const id = focus(r.group.back)
     if (
-      envelopes.includes(s.byId.get(r.focus)?.kind) &&
+      motionTargets.includes(s.byId.get(r.focus)?.kind) &&
       paths(r.group.paths).some((path) => path.startsWith(r.focus + '.'))
     )
       v.focus = r.focus

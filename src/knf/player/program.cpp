@@ -84,7 +84,7 @@ bool program::build() {
   for (unsigned i = 0; i < sound.modulators.size(); ++i) {
     auto& mod = sound.modulators[i];
     const auto kind = mod.kind();
-    auto* target = is_envelope(kind) ? &movements.nodes[i] : nullptr;
+    auto* target = is_motion_target(kind) ? &movements.nodes[i] : nullptr;
     if (!is_modulator(kind) || !add(mod, target)) {
       return false;
     }

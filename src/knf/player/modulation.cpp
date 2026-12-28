@@ -23,16 +23,10 @@ unsigned slot(node_id id, std::span<const target> mods) noexcept {
   return absent;
 }
 
-double sample(
-    const target* source,
-    const modulation_frame& frame,
-    unsigned slot,
-    const envelope_time* part
+double read_source(
+    const target* source, const modulation_frame& frame, unsigned slot, const part_clock* part
 ) noexcept {
-  if (part && source && is_envelope(source->spec().kind()) && source->spec().base.clock()) {
-    return source->envelope(frame, *part);
-  }
-  return frame.values[slot];
+  return part && source ? source->sample(frame, slot, *part) : frame.values[slot];
 }
 
 part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
@@ -45,7 +39,7 @@ part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
     local.age /= duration;
     local.gate /= duration;
   }
-  return {amp, gate, local};
+  return {amp, gate, part_clock(local)};
 }
 } // namespace
 
@@ -68,6 +62,29 @@ double target::envelope(const modulation_frame& frame, envelope_time time) const
   // then be sampled at several delayed or stretched part times.
   control_values current;
   return time.sample(read(current, stroke::shared, frame));
+}
+
+double target::combined(const modulation_frame& frame, const part_clock* part) const noexcept {
+  if (!module->base.on()) {
+    return 0;
+  }
+  control_values current;
+  return signal::combine(read(current, stroke::shared, frame, part).values);
+}
+
+double target::sample(
+    const modulation_frame& frame, unsigned slot, const part_clock& part
+) const noexcept {
+  const bool local = is_envelope(module->kind()) && module->base.clock();
+  if (!local && !uses_part_clock) {
+    return frame.values[slot];
+  }
+  const unsigned i = slot - input_count;
+  if (!part.ready[i]) {
+    part.values[i] = local ? envelope(frame, part) : combined(frame, &part);
+    part.ready.set(i);
+  }
+  return part.values[i];
 }
 
 bool target::connect(const route& link, std::span<const target> mods) {
@@ -102,7 +119,7 @@ bool target::connect(const route& link, std::span<const target> mods) {
 
   const auto* source = from < input_count ? nullptr : &mods[from - input_count];
   const bool bipolar =
-      link.from == ids::random || (source && source->spec().kind() == module_kind::lfo);
+      link.from == ids::random || (source && is_bipolar(source->spec().kind()));
   const auto* via_source =
       via < input_count || via == absent ? nullptr : &mods[via - input_count];
   group->incoming.push_back({&link.settings, source, via_source, from, via, bipolar});
@@ -117,8 +134,8 @@ double target::connection::amount(stroke scope, input in) const noexcept {
   }
 
   auto depth = [&](const modulation_frame& frame) {
-    const double value = sample(source, frame, from, in.part);
-    const double scale = via == absent ? 1 : sample(via_source, frame, via, in.part);
+    const double value = read_source(source, frame, from, in.part);
+    const double scale = via == absent ? 1 : read_source(via_source, frame, via, in.part);
     return settings.amount() * signal::response(settings, value, scale, bipolar);
   };
 
@@ -229,8 +246,19 @@ bool modulation_plan::schedule() {
     for (const auto& group : nodes[i].groups) {
       for (const auto& link : group.incoming) {
         for (const unsigned source : {link.from, link.via}) {
-          if (source >= input_count && source != absent && !self(self, source - input_count)) {
+          if (source < input_count || source == absent) {
+            continue;
+          }
+          const auto dependency = source - input_count;
+          if (!self(self, dependency)) {
             return false;
+          }
+          // an envelope can change its clock while playing. keep its
+          // timing controls on key time and propagate the output clock.
+          if (nodes[i].spec().kind() == module_kind::combine) {
+            const auto& parent = nodes[dependency];
+            nodes[i].uses_part_clock |=
+                is_envelope(parent.spec().kind()) || parent.uses_part_clock;
           }
         }
       }

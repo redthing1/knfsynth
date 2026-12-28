@@ -2,37 +2,75 @@ import { audioLinks, canDrive, stackControls } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { bipolar } from './patch.js'
 
-// one route in isolation. a macro used as a depth control has a known
-// setting, while a moving depth source can traverse its full range.
-export function reach(s, link) {
-  const source = s.byId.get(link.from)
-  const target = s.byId.get(link.to)
-  if (!s.val(link, 'on') || source.on === 0 || s.val(target, 'on') === 0) return
+// each operation is monotone in one input while the other is fixed.
+// testing the four corners bounds the result, even across negative depths.
+function corners(a, b, apply) {
+  const values = []
+  for (const x of a) for (const y of b) values.push(apply(x, y))
+  return [Math.min(...values), Math.max(...values)]
+}
 
-  const via = s.byId.get(link.via)
-  let low = 1,
-    high = 1
-  if (via?.kind === 'macro') low = high = via.value * 0.01
-  else if (via) {
-    low = bipolar(via) ? -1 : 0
-    if (via.on === 0) low = high = 0
+export function inputRange(s, m, key, cache = new Map()) {
+  let low = 0,
+    high = 0
+  for (const link of s.targets.get(m.id + '.' + key) ?? []) {
+    const change = amounts(s, link, cache)
+    if (!change) continue
+    low += change[0]
+    high += change[1]
   }
+  // the player clamps after summing every assignment to this input.
+  return [low, high].map((amount) => math.modulate(m.kind, key, m[key], amount))
+}
 
+export function sourceRange(s, m, cache = new Map()) {
+  if (!m) return [1, 1]
+  if (m.on === 0) return [0, 0]
+  if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
+  if (m.kind !== 'combine') return [bipolar(m) ? -1 : 0, 1]
+
+  if (!cache.has(m)) {
+    const a = inputRange(s, m, 'left', cache)
+    const b = inputRange(s, m, 'right', cache)
+    const range = corners(a, b, (left, right) =>
+      math.combine({ operation: m.operation, left, right })
+    )
+    cache.set(m, range)
+  }
+  return cache.get(m)
+}
+
+function amounts(s, link, cache, moving = false) {
+  const source = s.byId.get(link.from)
+  if (!s.val(link, 'on') || source.on === 0) return
+
+  // a dial shows the travel available when turning its assigned macro.
+  // inside a combined expression the same macro has a known setting.
+  const full = moving && source.kind === 'macro'
+  const range = full ? [0, 1] : sourceRange(s, source, cache)
+  const via = sourceRange(s, s.byId.get(link.via), cache)
+  const amount = s.val(link, 'amount')
   const values = {
-    amount: s.val(link, 'amount'),
     scale: s.val(link, 'scale'),
     curve: s.val(link, 'curve'),
+    via: link.via,
     viaAmount: s.val(link, 'viaAmount')
   }
-  return math.reach(
-    target.kind,
-    link.key,
-    s.val(target, link.key),
-    values,
-    bipolar(source),
-    low,
-    high
+  return corners(
+    range,
+    via,
+    (x, depth) => amount * math.response(values, x, depth, bipolar(source))
   )
+}
+
+export function reach(s, link) {
+  const target = s.byId.get(link.to)
+  if (s.val(target, 'on') === 0) return
+  const change = amounts(s, link, new Map(), true)
+  if (!change) return
+  const base = s.val(target, link.key)
+  const apply = (a) => math.modulate(target.kind, link.key, base, a)
+  return [Math.min(base, apply(change[0])), Math.max(base, apply(change[1]))]
 }
 
 export function hasDirect(s, m) {

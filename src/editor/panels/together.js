@@ -1,4 +1,4 @@
-import { envelopes } from '../../knf/patch/catalog.js'
+import { motionTargets } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
 import { span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
 import { fullEditor } from '../modules/panel.js'
@@ -71,7 +71,7 @@ function header(region) {
   const strip = row('desk-chain')
   for (const id of group.ids) {
     const m = get(id)
-    const owner = envelopes.includes(m.kind) ? 'Motion' : part(id)?.name || 'Shared'
+    const owner = motionTargets.includes(m.kind) ? 'Motion' : part(id)?.name || 'Shared'
     const name = owner + ' · ' + m.name
     const b = short('Show ' + name, name, () => open(id), 'node-button')
     b.dataset.jump = id
@@ -91,7 +91,7 @@ function board() {
   const n = div('board together')
   for (const id of group.ids) {
     const m = get(id)
-    const panel = envelopes.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
+    const panel = motionTargets.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
     if (initial && panel.showField) {
       const path = [...group.fields].find((field) => field.startsWith(id + '.'))
       if (path) panel.showField(path.split('.')[1])

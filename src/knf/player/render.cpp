@@ -48,7 +48,7 @@ double envelope_end(const control_values& amp, double gate) noexcept {
 bool renderer::generate(
     path& layer,
     const voice& note,
-    const envelope_time& local,
+    const part_clock& local,
     const monitor& listen,
     dsp::render_slice slice,
     part_audio& audio

@@ -1,10 +1,11 @@
 import { math } from '../../host/wasm/module.js'
 import { openCommands } from '../fabric/menu.js'
-import { defs, labels, modulators, envelopes } from '../../knf/patch/catalog.js'
+import { defs, labels, modulators, motionTargets } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
-import { copyResponse as patchCopyResponse, remove } from '../model/compose.js'
+import { copyResponse as patchCopyResponse, multiplyVia, remove } from '../model/compose.js'
+import { sourceRange } from '../model/assignment.js'
 import { blockedSources, separate } from '../model/movements.js'
 import { paths, bipolar } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
@@ -113,7 +114,6 @@ function plotRoute(m) {
   const faint = via && g.trace('base-line')
   const trace = g.trace()
   const bi = bipolar(get(m.from))
-  const minimum = bipolar(via) ? -1 : 0
   live(g, () => {
     const map = {
       scale: val(m, 'scale'),
@@ -121,14 +121,15 @@ function plotRoute(m) {
       via: m.via,
       viaAmount: val(m, 'viaAmount')
     }
+    const [minimum, maximum] = sourceRange(editor.session, via)
     const signed = minimum < 0 || bi !== (map.scale === 1)
     const line = (level) =>
       curve(75, (t) => {
         const x = math.response(map, bi ? 2 * t - 1 : t, level, bi)
         return signed ? 0.5 - x * 0.42 : 0.92 - x * 0.84
       })
-    trace(line(1))
-    if (via) faint(line(minimum))
+    trace(line(maximum))
+    if (via) faint(minimum === maximum ? '' : line(minimum))
   })
   drag(
     g,
@@ -149,7 +150,22 @@ function viaChoices(l, visit) {
     false
   )
   const via = get(l.via)
-  if (via) choices.unshift(cmd('Show ' + via.name + ' assignments', () => visit(via.id)))
+  if (via) {
+    const multiply = (factor) => {
+      const product = editor.session.edit('Scale ' + via.name, (p) => multiplyVia(p, l, factor))
+      visit(product.id)
+    }
+    const more = cmd('Multiply by…', (anchor) =>
+      openCommands(anchor, via.name + ' ×', [
+        cmd('New macro', () => multiply()),
+        ...available(l.to).map((m) => cmd(m.name, () => multiply(m)))
+      ])
+    )
+    choices.unshift(
+      cmd('Show ' + via.name + ' assignments', () => visit(via.id)),
+      ...scoped([more], false)
+    )
+  }
   return choices
 }
 
@@ -188,7 +204,7 @@ function routeControls(l, visit) {
     viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
     scale: choice(l, 'scale', { arrows: false }),
     curve: plotRoute(l),
-    follow: !part(l.to) && !envelopes.includes(get(l.to).kind) && sharedFollow(l),
+    follow: !part(l.to) && !motionTargets.includes(get(l.to).kind) && sharedFollow(l),
     options: menu('Connection options', () => actions(l), '', 'plain')
   }
 }

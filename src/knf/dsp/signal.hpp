@@ -172,6 +172,8 @@ inline double protect(double x) noexcept {
 double dice(std::uint32_t seed) noexcept;
 double lfo(const control_values& m, double phase) noexcept;
 double map_value(const control_values&, double x) noexcept;
+double combine(const control_values&) noexcept;
+
 double response(const control_values& m, double x, double via, bool bipolar) noexcept;
 double zone(const control_values& m, int key, int velocity) noexcept;
 double scan_position(const control_values& m, double cycles) noexcept;

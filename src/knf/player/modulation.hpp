@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/patch/patch.hpp"
+#include <bitset>
 
 namespace knf::player {
 
@@ -12,10 +13,19 @@ struct envelope_time {
   double sample(module_view shape) const noexcept;
 };
 
+// a part has its own clock. evaluate shared expressions once per part,
+// even when a result reaches several controls by different paths.
+struct part_clock : envelope_time {
+  mutable std::bitset<limits::modulators> ready;
+  mutable std::array<double, limits::modulators> values{};
+
+  explicit part_clock(envelope_time time) noexcept : envelope_time(time) {}
+};
+
 struct part_trigger {
   const control_values& amp;
   double gate;
-  envelope_time local;
+  part_clock local;
 };
 
 struct modulation_frame {
@@ -46,7 +56,7 @@ class target {
 
   struct input {
     const modulation_frame* note;
-    const envelope_time* part{};
+    const part_clock* part{};
     const shared_controls* chord{};
   };
 
@@ -69,6 +79,7 @@ class target {
   };
 
   const module_spec* module;
+  bool uses_part_clock{};
   std::vector<group> groups;
 
   module_view evaluate(control_values&, stroke, input) const noexcept;
@@ -83,6 +94,8 @@ public:
   bool moves_gate() const noexcept;
   bool connect(const route&, std::span<const target> modulators);
   double envelope(const modulation_frame&, envelope_time) const noexcept;
+  double combined(const modulation_frame&, const part_clock* = nullptr) const noexcept;
+  double sample(const modulation_frame&, unsigned slot, const part_clock&) const noexcept;
 
   // the view borrows either the patch or the caller's scratch values. independent
   // reads of one target never share writable state.
@@ -90,7 +103,7 @@ public:
       control_values& scratch,
       stroke scope,
       const modulation_frame& note,
-      const envelope_time* part = nullptr
+      const part_clock* part = nullptr
   ) const noexcept {
     return evaluate(scratch, scope, {&note, part});
   }

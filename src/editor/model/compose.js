@@ -4,7 +4,8 @@ import {
   defs,
   synths,
   effectsFor,
-  envelopes,
+  motionTargets,
+  operations,
   colors,
   fixed,
   canDrive,
@@ -18,6 +19,7 @@ import { chain, insert } from './chain.js'
 import { groups } from './groups.js'
 import {
   uid,
+  incoming,
   chainNodes,
   lookup,
   unique,
@@ -70,8 +72,8 @@ function route(p, src, target, key, amount, via = '', details = {}) {
   const from = src.id || src,
     to = target.id || target
   const node = lookup(p, to)
-  if (!targetTypes.has(node?.kind) || !spec(p, node, key)?.span)
-    throw Error('This value has no modulation input')
+  const span = targetTypes.has(node?.kind) && spec(p, node, key)?.span
+  if (!span) throw Error('This value has no modulation input')
   const canSend = (id) => p.mods.some((m) => m.id === id) || fixed.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
   const blocked = blockedSources(p, node)
@@ -79,16 +81,32 @@ function route(p, src, target, key, amount, via = '', details = {}) {
     throw Error('That would feed a movement back into itself')
   const found = p.links.find((l) => l.from === from && l.to === to && l.key === key)
   if (found) return found
+  // a blank operand should pass its first input at full strength.
+  const direct = node.kind === 'combine' && !node[key] && !incoming(p, to, key).length
   const l = create('route', uid(p), 'Route', {
     from,
     to,
     key,
-    amount: amount ?? spec(p, lookup(p, to), key).span * 0.2,
+    amount: amount ?? (direct ? span : span * 0.2),
     via: via.id || via,
     ...details
   })
   p.links.push(l)
   return l
+}
+
+function multiplyVia(p, link, factor) {
+  if (!link.via) throw Error('Choose a depth source first')
+  if (factor && blockedSources(p, lookup(p, link.to)).has(factor.id || factor))
+    throw Error('That would feed a movement back into itself')
+  if (!factor) factor = addMod(p, 'macro', 'Depth', { value: 100 })
+  const product = addMod(p, 'combine', 'Product', {
+    operation: Object.keys(operations).indexOf('multiply')
+  })
+  route(p, link.via, product, 'left')
+  route(p, factor, product, 'right')
+  link.via = product.id
+  return product
 }
 
 function addEvent(p, step, values = {}) {
@@ -292,7 +310,7 @@ function responseValues(p, data, target, key) {
   return {
     amount: data.amount * spec(p, target, key).span,
     scale: data.scale,
-    follow: partOf(p, target.id) || envelopes.includes(target.kind) ? 0 : (data.follow ?? 0),
+    follow: partOf(p, target.id) || motionTargets.includes(target.kind) ? 0 : (data.follow ?? 0),
     viaAmount: data.viaAmount,
     curve: data.curve
   }
@@ -314,6 +332,7 @@ export {
   addEvent,
   insert,
   route,
+  multiplyVia,
   publish,
   remove,
   clean,

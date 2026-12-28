@@ -188,16 +188,18 @@ export function plots(api) {
       set('map', m)
       return api.map_value(x)
     },
+    combine(m) {
+      set('combine', m)
+      return api.combination()
+    },
     response(m, x, via = 1, bipolar = false) {
       set('route', m)
       return api.response(x, m.via ? via : 1, bipolar)
     },
-    reach(kind, key, base, route, bipolar, viaLow, viaHigh) {
-      set('route', route)
+    modulate(kind, key, base, amount) {
       const port = patchFields[kind].indexOf(key)
-      const at = api.reach(kinds.indexOf(kind), port, base, bipolar, viaLow, viaHigh) / 8
-      if (!at) throw Error('Unknown modulation target')
-      return [values[at], values[at + 1]]
+      if (port < 0) throw Error('Unknown modulation target')
+      return api.modulate(kinds.indexOf(kind), port, base, amount)
     },
     zone(m, key, velocity) {
       set('part', m)

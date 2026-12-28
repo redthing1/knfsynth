@@ -42,6 +42,24 @@ double map_value(const control_values& m, double x) noexcept {
   return m.curve() ? bend(position, factor(m.curve())) : position;
 }
 
+double combine(const control_values& m) noexcept {
+  const double a = m.left() * .01;
+  const double b = m.right() * .01;
+  switch (operation(unsigned(m.operation()))) {
+  case operation::add:
+    return std::clamp(a + b, -1., 1.);
+  case operation::multiply:
+    return a * b;
+  case operation::subtract:
+    return std::clamp(a - b, -1., 1.);
+  case operation::lower:
+    return std::min(a, b);
+  case operation::higher:
+    return std::max(a, b);
+  }
+  return 0;
+}
+
 double response(const control_values& m, double x, double via, bool bipolar) noexcept {
   if (m.scale() == 1) {
     x = bipolar ? .5 + .5 * x : 2 * x - 1;

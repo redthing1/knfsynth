@@ -369,7 +369,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     }
 
     if (!latest && have_tail) {
-      controllers.apply(tail);
+      controllers.apply(tail, loaded->modulation());
     }
 
     mix.finish(

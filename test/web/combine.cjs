@@ -1,0 +1,159 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { engine, renderNote, math } = require('./setup.cjs')
+const { operations, limits, fields } = require('../../src/knf/patch/catalog.js')
+const { build } = require('../../src/editor/model/create.js')
+const {
+  addPart,
+  addPad,
+  addMod,
+  route,
+  multiplyVia,
+  copyResponse,
+  pasteResponse
+} = require('../../src/editor/model/compose.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { sourceRange, reach } = require('../../src/editor/model/assignment.js')
+const { copyParts, paste } = require('../../src/editor/model/transfer.js')
+
+function strike() {
+  const p = build('Strike')
+  p.echo.on = 0
+  const part = addPart(p, 'osc', 'Strike', '', { shape: 0, level: 7 }, { wait: 13, duration: 145 })
+  return { p, part, source: part.sources[0] }
+}
+
+function note(p, velocity = 73) {
+  return renderNote(validate(p), { frames: 9600, keys: [51, 65], velocity, gate: 6592 })
+}
+
+function play(p) {
+  const a = engine(48000)
+  a.message({ type: 'program', patch: validate(p), restart: true })
+  a.message({ type: 'on', key: 55, v: 127, id: 'note' })
+  return (m, key, value) => {
+    if (m) a.message({ type: 'panel', changes: [{ id: m.id, key, value, scope: '' }] })
+    a.render(new Float32Array(128), new Float32Array(128))
+    return a.info()
+  }
+}
+
+test('The signed operations agree with their meters during playback', () => {
+  const { p, source } = strike()
+  const m = addMod(p, 'combine', 'Mix', { left: -75, right: 50 })
+  route(p, m, source, 'level', 60)
+  const read = play(p)
+  const values = { add: -0.25, multiply: -0.375, subtract: -1, lower: -0.75, higher: 0.5 }
+  for (const [i, name] of Object.keys(operations).entries()) {
+    m.operation = i
+    assert.equal(math.combine(m), values[name])
+    assert.equal(read(m, 'operation', i).x[m.id], values[name])
+  }
+  assert.equal(read(m, 'on', 0).x[m.id], 0)
+  assert.equal(read(m, 'on', 1).x[m.id], 0.5)
+})
+
+test('Several connections sum before limiting. A nested combination follows its inputs in any order', () => {
+  const { p, source } = strike()
+  const first = addMod(p, 'combine', 'Sum', { left: 40, right: 5 })
+  const depth = addMod(p, 'macro', 'Depth', { value: 80 })
+  const second = addMod(p, 'combine', 'Difference', {
+    operation: Object.keys(operations).indexOf('subtract'),
+    right: 75
+  })
+  route(p, 'velocity', first, 'left', 100)
+  route(p, depth, first, 'left', -75)
+  const secondInput = route(p, first, second, 'left')
+  assert.equal(secondInput.amount, 100)
+  route(p, second, source, 'level', 40)
+  const read = play(p)
+  const info = read()
+  assert.equal(info.controls[first.id][fields.combine.indexOf('left')], 80)
+  assert.ok(Math.abs(info.x[second.id] - 0.1) < 1e-10)
+  assert.equal(read(depth, 'value', 0).x[second.id], 0.25)
+  assert.equal(read(first, 'on', 0).x[second.id], -0.75)
+  const expected = note(p)
+  p.mods.reverse()
+  p.links.reverse()
+  assert.deepEqual(note(p), expected)
+
+  assert.throws(() => route(p, 'pressure', first, 'right', 80, second), /back into itself/)
+  const feedback = copy(p)
+  Object.assign(
+    feedback.links.find((l) => l.to === first.id),
+    { via: second.id, on: 0 }
+  )
+  assert.throws(() => validate(feedback), /routing/i)
+})
+
+test('Multiplying a Via keeps the original response and can be undone in one step', () => {
+  const { p, source } = strike()
+  const env = addMod(p, 'contour', 'Rise', { time: 88, clock: 1 })
+  const output = route(p, env, source, 'level', 88, 'velocity', { curve: 43, viaAmount: 77 })
+  const s = new Session(p)
+  const before = note(s.p)
+  const product = s.edit('Add depth', (patch) => multiplyVia(patch, s.byId.get(output.id)))
+  assert.deepEqual(note(s.p), before)
+  const macro = s.p.mods.find((m) => m.kind === 'macro')
+  assert.equal(macro.value, 100)
+  assert.deepEqual(sourceRange(s, product), [0, 1])
+  assert.deepEqual(reach(s, s.byId.get(output.id)), [7, 95])
+  s.undo()
+  assert.deepEqual(s.p, p)
+  s.undo(true)
+  s.update(s.byId.get(macro.id), 'value', 50)
+  assert.notDeepEqual(note(s.p), before)
+  assert.deepEqual(sourceRange(s, s.byId.get(product.id)), [0, 0.5])
+  assert.equal(reach(s, s.byId.get(output.id))[1], 7 + 88 * (1 - 0.5 * 0.77))
+})
+
+test('Combining a shape as Via respects delayed parts, clock changes and borrowed parts', () => {
+  const { p, part, source } = strike()
+  const shape = addMod(p, 'env', 'Fall', { a: 40, d: 120, s: 17, clock: 1 })
+  const link = route(p, 'velocity', source, 'level', 81, shape)
+  const direct = copy(p)
+  multiplyVia(p, link)
+  multiplyVia(p, link)
+  const expected = note(direct)
+  assert.deepEqual(note(p), expected)
+  const read = play(p)
+  for (let i = 0; i < 8; i++) read()
+  const level = () => read().controls[source.id][fields.osc.indexOf('level')]
+  const delayed = level()
+  read(shape, 'clock', 0)
+  assert.ok(level() > delayed + 20)
+  shape.clock = direct.mods[0].clock = 0
+  assert.deepEqual(note(p), note(direct))
+
+  const next = strike()
+  pasteResponse(next.p, copyResponse(p, link), next.source, 'level')
+  assert.deepEqual(note(next.p), note(p))
+  const kit = build('Borrow', 'Drum')
+  const pad = addPad(kit, 'Edge', 48)
+  const drum = paste(kit, copyParts(p, [part]), pad.id)
+  assert.equal(kit.mods.length, p.mods.length)
+  assert.equal(kit.links.length, p.links.length)
+  const other = build('Back')
+  other.echo.on = 0
+  paste(other, copyParts(validate(kit), [drum]))
+  assert.deepEqual(note(other), note(p))
+})
+
+test('Shared inputs remain bounded through a full bank of part-clock combinations', () => {
+  const { p, source } = strike()
+  let last = addMod(p, 'env', 'Local', { clock: 1 })
+  const direct = copy(p)
+  route(direct, last, direct.parts[0].sources[0], 'level', 80)
+  while (p.mods.length < limits.modulators) {
+    const next = addMod(p, 'combine')
+    for (const key of ['left', 'right']) route(p, last, next, key, 50)
+    last = next
+  }
+  const l = route(p, last, source, 'level', 80)
+  const s = new Session(p)
+  assert.deepEqual(reach(s, s.byId.get(l.id)), [7, 87])
+  assert.deepEqual(note(s.p), note(direct))
+})

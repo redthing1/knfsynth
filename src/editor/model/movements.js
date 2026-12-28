@@ -1,4 +1,4 @@
-import { envelopes, colors } from '../../knf/patch/catalog.js'
+import { motionTargets, colors } from '../../knf/patch/catalog.js'
 import { copy, lookup, uid, unique } from './patch.js'
 
 // a movement and its depth source are both dependencies. keep the
@@ -23,7 +23,7 @@ function upstream(p, roots) {
 }
 
 function blockedSources(p, target) {
-  if (!envelopes.includes(target?.kind)) return new Set()
+  if (!motionTargets.includes(target?.kind)) return new Set()
   return connected(p.links, [target.id], false)
 }
 

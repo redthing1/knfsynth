@@ -55,8 +55,10 @@ void motion::sample(const program& patch, render_time time, double aftertouch) n
       if (!src.per_note) {
         src.value = signal::map_value(m, 127 * pressure);
       }
+    } else if (is_motion_target(mod.kind())) {
+      src.per_note = m.on();
     } else if (m.on()) {
-      src.per_note = is_envelope(mod.kind()) || m.clock() == 1 || m.clock() == 2;
+      src.per_note = m.clock() == 1 || m.clock() == 2;
       if (!src.per_note) {
         src.phase = global_cycle(m, time);
         src.value = signal::lfo(m, src.phase);
@@ -90,6 +92,8 @@ void motion::apply(
     if (mod.kind() == module_kind::map) {
       const double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
       value = signal::map_value(m, x);
+    } else if (mod.kind() == module_kind::combine) {
+      value = plan.nodes[i].combined(controls);
     } else if (is_envelope(mod.kind())) {
       value = plan.nodes[i].envelope(controls, controls.key);
     } else if (m.clock() == 2) {
@@ -101,12 +105,14 @@ void motion::apply(
   }
 }
 
-void motion::apply(modulation_frame& tail) const noexcept {
+void motion::apply(modulation_frame& tail, const modulation_plan& plan) const noexcept {
   // keep the final strike values, while performance and clocks remain live.
   tail.input(ids::pressure) = pressure;
-  for (unsigned i = 0; i < count; ++i) {
+  for (const unsigned i : plan.order) {
     if (!sampled[i].per_note) {
       tail.custom(i) = sampled[i].value;
+    } else if (plan.nodes[i].spec().kind() == module_kind::combine) {
+      tail.custom(i) = plan.nodes[i].combined(tail);
     }
   }
 }

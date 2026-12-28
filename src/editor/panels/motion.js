@@ -12,6 +12,7 @@ import { pair, knob, number, choice, power, source } from '../workspace/controls
 import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
+import { combination } from './combine.js'
 import { repeatPreview } from './repeat.js'
 
 function sources() {
@@ -69,6 +70,8 @@ function modPanel(m, large = false) {
   section.dataset.module = m.id
   if (m.kind === 'repeat') {
     section.append(repeatPreview(m))
+  } else if (m.kind === 'combine') {
+    section.append(combination(m))
   } else if (m.kind === 'map') {
     const keys = live(span('map-keys'), (n) => {
       n.textContent = m.input ? '' : midi(m.start) + ' → ' + midi(m.end)

@@ -84,6 +84,13 @@ const filterPorts = {
   key: percent('Track')
 }
 const filterEngines = ['filter', 'ladder']
+const operations = {
+  add: 'Add',
+  multiply: 'Multiply',
+  subtract: 'Subtract',
+  lower: 'Lower',
+  higher: 'Higher'
+}
 const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop' }
 const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
@@ -385,6 +392,12 @@ const defs = {
     warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
     ratio: tuningRatio,
     ...stackControls
+  },
+  combine: {
+    on: toggle,
+    operation: choice('Operation', Object.values(operations)),
+    left: { ...percent('A'), hint: 'Offset before combining' },
+    right: { ...percent('B'), hint: 'Offset before combining' }
   }
 }
 const labels = {
@@ -410,6 +423,7 @@ const labels = {
   contour: 'Contour',
   lfo: 'LFO',
   map: 'Map',
+  combine: 'Combine',
   echo: 'Delay',
   main: 'Output',
   macro: 'Macro',
@@ -419,7 +433,9 @@ const labels = {
   transport: 'Loop'
 }
 const envelopes = ['env', 'contour']
-const modulators = [...envelopes, 'lfo', 'map', 'macro', 'repeat']
+const modulators = [...envelopes, 'lfo', 'map', 'combine', 'macro', 'repeat']
+const motionTargets = [...envelopes, 'combine']
+const bipolarSources = ['lfo', 'combine']
 const names = ['Velocity', 'Key', 'Random', 'Pressure']
 const fixed = names.map((name, i) => ({
   id: name.toLowerCase(),
@@ -553,6 +569,9 @@ export {
   colors,
   synths,
   modulators,
+  motionTargets,
+  bipolarSources,
+  operations,
   envelopes,
   effects,
   effectsFor,

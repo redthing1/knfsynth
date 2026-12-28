@@ -4,7 +4,8 @@ import {
   effects,
   effectsFor,
   mixers,
-  envelopes,
+  motionTargets,
+  bipolarSources,
   fixed,
   routeScale,
   routeDepth
@@ -35,9 +36,9 @@ const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
 const partTypes = new Set([...synths, ...effectsFor(true), 'parallel', 'lane', 'amp'])
 const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'echo', 'main'])
-const targetTypes = new Set([...audioTypes, ...envelopes])
+const targetTypes = new Set([...audioTypes, ...motionTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
-const bipolar = (m) => m?.kind === 'lfo' || m?.id === 'random'
+const bipolar = (m) => bipolarSources.includes(m?.kind) || m?.id === 'random'
 const address = (obj, key) => obj.id + '.' + key
 const field = (obj, key, overrides) => overrides?.[address(obj, key)] ?? obj[key]
 const read = (p, obj, key, scope) => field(obj, key, scope && p.local[scope])
