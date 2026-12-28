@@ -96,8 +96,8 @@ test('Edge plots include the resampler phase, and the Clip tap moves attenuation
 })
 
 test('Swapping filter engines preserves shared cutoff gestures and parks exclusive changes', () => {
-  const p = library.get('sweep').open().patch,
-    m = p.parts[0].fx[0],
+  const { patch: p, other } = library.get('sweep').open()
+  const m = p.parts[0].fx[0],
     id = m.id
   const before = copy(incoming(p, id, 'cut'))
   m.trim = -3
@@ -107,7 +107,7 @@ test('Swapping filter engines preserves shared cutoff gestures and parks exclusi
   replace(p, m, 'ladder')
   a.equal(m.key, 92)
   a.equal(m.mix, 54)
-  a.equal(m.trim, 2.84)
+  a.equal(m.trim, other.parts[0].fx[0].trim)
   a.equal(incoming(p, id, 'push')[0].from, 'pressure')
   a.deepEqual(incoming(p, id, 'cut'), before)
   m.cut = 500

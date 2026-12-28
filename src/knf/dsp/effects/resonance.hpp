@@ -24,6 +24,20 @@ struct filter_audio {
       run(std::array{left, right});
     }
   }
+
+  void process(auto& sides, cutoff_motion pitch, auto&& tune, auto&& step) const noexcept {
+    visit([&](auto channels) {
+      for (unsigned i = 0; i < left.size(); ++i) {
+        if (pitch.connected()) {
+          tune(pitch.tune(pitch.next()));
+        }
+        for (unsigned ch = 0; ch < channels.size(); ++ch) {
+          auto& x = channels[ch][i];
+          x = float(step(sides[ch], x));
+        }
+      }
+    });
+  }
 };
 
 // peak inverse power gain minus unity. no logarithms in the signal path.

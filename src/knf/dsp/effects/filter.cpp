@@ -1,23 +1,14 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/block.hpp"
-#include "knf/dsp/effects/ladder.hpp"
 #include "knf/dsp/effects/transistor_return.hpp"
 #include "knf/dsp/signal.hpp"
 
 namespace knf::dsp {
 namespace {
 
-double warp(double normalized) noexcept {
-  return std::tan(signal::pi * std::min(normalized, frequency_limit));
-}
-
 double damping_for(const control_values& settings) noexcept {
   const double resonance = settings.q() * .01;
   return 1 / (.51 + 12 * (resonance * resonance));
-}
-
-double feedback_for(const control_values& settings) noexcept {
-  return 3.86 * std::pow(settings.q() * .01, 1.55);
 }
 
 constexpr double formant_ratio = 1.76;
@@ -50,22 +41,6 @@ struct state_variable_stage {
   }
 };
 
-void run_registers(
-    filter_registers& state, filter_audio audio, cutoff_motion pitch, auto&& tune, auto&& step
-) noexcept {
-  audio.visit([&](auto channels) {
-    for (unsigned i = 0; i < audio.left.size(); ++i) {
-      if (pitch.connected()) {
-        tune(pitch.tune(pitch.next()));
-      }
-      for (unsigned ch = 0; ch < channels.size(); ++ch) {
-        auto& x = channels[ch][i];
-        x = float(step(state.sides[ch], x));
-      }
-    }
-  });
-}
-
 void run_svf(
     filter_registers& state,
     const control_values& settings,
@@ -79,14 +54,14 @@ void run_svf(
   const double trim = signal::gain(settings.trim());
   const double mix = settings.mix() * .01;
 
-  state_variable_stage first(warp(pitch.base), damping);
+  state_variable_stage first(prewarp(pitch.base), damping);
   auto second =
-      type == 5 ? state_variable_stage(warp(pitch.base * formant_ratio), damping) : first;
+      type == 5 ? state_variable_stage(prewarp(pitch.base * formant_ratio), damping) : first;
 
   const auto tune = [&](double at) {
-    first = {warp(at), damping};
+    first = {prewarp(at), damping};
     if (type == 5) {
-      second = {warp(at * formant_ratio), damping};
+      second = {prewarp(at * formant_ratio), damping};
     }
   };
   const auto step = [&](filter_registers::channel& side, double input) {
@@ -116,71 +91,13 @@ void run_svf(
 
     return input + mix * (trim * filtered - input);
   };
-  run_registers(state, audio, pitch, tune, step);
-}
-
-// solve the instantaneous feedback with a bounded number of newton steps.
-double saturate(double input, double feedback, double drive, double& peak) noexcept {
-  double value = input / (1 + feedback);
-  for (int i = 0; i < 3; ++i) {
-    const double x = drive * value;
-    const double gain = 1 / std::sqrt(1 + x * x);
-    const double error = input - value * (1 + feedback * gain);
-    const double slope = 1 + feedback * gain * gain * gain;
-    value += error / slope;
-  }
-
-  const double x = drive * value;
-  peak = std::max(peak, x * x);
-  return value / std::sqrt(1 + x * x);
-}
-
-void run_ladder(
-    filter_registers& state,
-    double& peak,
-    const control_values& settings,
-    cutoff_motion pitch,
-    filter_audio audio
-) noexcept {
-  const double feedback = feedback_for(settings);
-  double h, loop_gain;
-  const auto tune = [&](double at) {
-    const double g = warp(at);
-    h = g / (1 + g);
-    loop_gain = feedback * h * h * h * h;
-  };
-  tune(pitch.base);
-
-  const double trim = ladder_gain(settings, feedback);
-  const double drive = ladder_drive(settings);
-  const unsigned tap = ladder_tap(settings);
-  const double mix = settings.mix() * .01;
-
-  const auto step = [&](filter_registers::channel& side, double input) {
-    auto& [a, b, c, d] = side;
-    const double history = (1 - h) * (d + h * (c + h * (b + h * a)));
-    const double driven = saturate(input - feedback * history, loop_gain, drive, peak);
-
-    const double p1 = a + h * (driven - a);
-    const double p2 = b + h * (p1 - b);
-    const double p3 = c + h * (p2 - c);
-    const double p4 = d + h * (p3 - d);
-
-    a = 2 * p1 - a;
-    b = 2 * p2 - b;
-    c = 2 * p3 - c;
-    d = 2 * p4 - d;
-
-    const double wet = tap == 1 ? p2 : tap == 2 ? p3 : p4;
-    return input + mix * (trim * wet - input);
-  };
-  run_registers(state, audio, pitch, tune, step);
+  audio.process(state.sides, pitch, tune, step);
 }
 
 using complex = std::complex<double>;
 
 complex svf_response(const control_values& settings, double normalized, double at) noexcept {
-  const double r = warp(normalized) / warp(at);
+  const double r = prewarp(normalized) / prewarp(at);
   const double damping = damping_for(settings);
   const auto lowpass = [damping](double w) { return 1. / complex{1 - w * w, w * damping}; };
   const auto bandpass = [&](double w) {
@@ -197,17 +114,10 @@ complex svf_response(const control_values& settings, double normalized, double a
   case 4:
     return low * low;
   case 5:
-    return formants(bandpass(r), bandpass(warp(normalized) / warp(at * formant_ratio)));
+    return formants(bandpass(r), bandpass(prewarp(normalized) / prewarp(at * formant_ratio)));
   default:
     return low;
   }
-}
-
-complex ladder_response(const control_values& settings, double normalized, double at) noexcept {
-  const double feedback = feedback_for(settings);
-  const double ratio = warp(normalized) / warp(at);
-  return ladder_gain(settings, feedback) *
-         ladder_transfer(ratio, feedback, ladder_tap(settings));
 }
 
 template <class Model> Model& select(auto& circuit) noexcept {
@@ -282,7 +192,7 @@ void filter_state::run(
   } else if (settings.kind() == module_kind::edge) {
     select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else {
-    run_ladder(select<filter_registers>(circuit), peaks.input, settings, frequency, audio);
+    select<ladder_state>(circuit).run(settings, frequency, audio, peaks.input);
   }
 }
 

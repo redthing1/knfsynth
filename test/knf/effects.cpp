@@ -22,7 +22,7 @@ void check_complex_gain(control_values m) {
   constexpr float impulse = 1e-6f;
   wave[0] = impulse;
   state.run(m, 60, rate, {wave});
-  for (double frequency : {113., 2200., 9733., 21239.}) {
+  for (double frequency : {113., 2200., 5911., 9733., 21239.}) {
     std::complex<double> measured{};
     const auto step = std::polar(1., -signal::tau * frequency / rate);
     std::complex<double> phase = 1.;
@@ -103,11 +103,11 @@ void check_sweep() {
   }
 }
 
-void check_folded_energy(control_values m, double frequency = 10541) {
+void check_folded_energy(control_values m, double frequency = 10541, double cutoff = 16500) {
   constexpr double rate = 48000;
   // the third harmonic and above lie outside the audible band. bound
   // their folded energy relative to the fundamental at maximum drive.
-  m[param::cut] = 16500;
+  m[param::cut] = cutoff;
   m[param::push] = 36;
   m[param::q] = 73;
   const double step = signal::tau * frequency / rate;
@@ -125,6 +125,19 @@ void check_folded_energy(control_values m, double frequency = 10541) {
     power += wave[i] * wave[i];
   }
   CHECK(power > 1 && residual < 1e-4 * power);
+}
+
+void check_ladder() {
+  auto m = defaults(module_kind::ladder);
+  // the fifth harmonic folds back into this passband at high drive.
+  check_folded_energy(m, 10541, 9600);
+
+  // a few samples of extra delay here would cancel a parallel dry lane.
+  m[param::cut] = 16500;
+  m[param::q] = 60;
+  check_complex_gain(m);
+  m[param::mix] = 50;
+  CHECK(std::abs(filter_response(m, 5911, 60, 48000)) > .9);
 }
 
 void check_clipped_fm(control_values m) {
@@ -586,6 +599,7 @@ void check_chorus() {
 void check_effects() {
   check_modes();
   check_sweep();
+  check_ladder();
   check_transistor();
   check_return();
   check_edge();
@@ -646,7 +660,7 @@ void check_effects() {
         block[i] = float(25 * std::sin(.17 * (j * block.size() + i)));
       }
       state.run(next, 60, rate, {block});
-      const auto& [a, b, c, d] = std::get<filter_registers>(state.circuit).sides[0];
+      const auto& [a, b, c, d] = std::get<ladder_state>(state.circuit).sides[0].poles;
       CHECK(std::isfinite(a) && std::isfinite(b));
       CHECK(std::isfinite(c) && std::isfinite(d));
       for (float x : block) {

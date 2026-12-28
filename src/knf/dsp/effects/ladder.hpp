@@ -1,6 +1,7 @@
 #pragma once
 
-#include "knf/dsp/signal.hpp"
+#include "knf/dsp/effects/resonance.hpp"
+#include "knf/patch/module.hpp"
 
 #include <complex>
 
@@ -28,5 +29,25 @@ inline std::complex<double> ladder_transfer(
   const auto output = tap == 1 ? second : tap == 2 ? second * pole : fourth;
   return output / (1. + feedback * fourth);
 }
+
+struct ladder_state {
+  struct sample {
+    double voltage{}, current{};
+  };
+
+  struct channel {
+    std::array<double, 4> poles{};
+    sample previous, older;
+  };
+
+  std::array<channel, 2> sides{};
+  double previous_drive{1};
+
+  void run(const control_values&, cutoff_motion, filter_audio, double& peak) noexcept;
+};
+
+std::complex<double> ladder_response(
+    const control_values&, double normalized, double at
+) noexcept;
 
 } // namespace knf::dsp

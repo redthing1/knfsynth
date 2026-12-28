@@ -13,6 +13,7 @@ add_library(knf STATIC
   dsp/effects/edge.cpp
   dsp/effects/effect.cpp
   dsp/effects/filter.cpp
+  dsp/effects/ladder.cpp
   dsp/effects/sweep.cpp
   dsp/effects/transistor.cpp
   dsp/effects/resonator.cpp

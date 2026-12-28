@@ -9,6 +9,10 @@ namespace knf::dsp {
 
 inline constexpr double frequency_limit = .446;
 
+inline double prewarp(double normalized) noexcept {
+  return std::tan(signal::pi * std::min(normalized, frequency_limit));
+}
+
 struct cutoff_range {
   double low{1}, high{};
 

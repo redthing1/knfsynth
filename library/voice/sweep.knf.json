@@ -82,7 +82,7 @@
                   "poles": 2,
                   "push": 10,
                   "bass": 85,
-                  "trim": 2.84,
+                  "trim": 2.83,
                   "parked": [],
                   "locals": {},
                   "outgoing": []
@@ -395,7 +395,7 @@
               "poles": 2,
               "push": 13,
               "bass": 84,
-              "trim": 2.84,
+              "trim": 2.83,
               "variants": {
                 "filter": {
                   "id": "n8",
