@@ -91,6 +91,10 @@ function compare({ name, file, audio }) {
   }
   assert.ok(peak > 0 && error < 2e-6, name + ' peak ' + peak + ' / error ' + error)
   const preset = file.sides?.[file.active] ?? file
+  if (preset.device === 'Drum') {
+    const labels = preset.pads.map((pad) => pad.key + '\t' + pad.name + '\n').join('')
+    assert.equal(read(name + '.keys').toString(), labels)
+  }
   console.log(preset.name + ' · timed events and state match · max error ' + error)
 }
 

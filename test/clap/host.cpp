@@ -183,11 +183,15 @@ int main(int argc, char** argv) {
     const auto before = save(plugin);
     if (name == "KNF Drum") {
       const auto& names = extension<clap_plugin_note_name_t>(plugin, CLAP_EXT_NOTE_NAME);
+      std::ofstream labels(name + ".keys", std::ios::binary);
+      const auto count = names.count(plugin);
       clap_note_name_t note{};
-      CHECK(names.count(plugin) == 8);
-      CHECK(names.get(plugin, 1, &note) && std::string_view(note.name) == "Snare");
-      CHECK(note.key == 38 && note.port == 0 && note.channel == -1);
-      CHECK(!names.get(plugin, names.count(plugin), &note));
+      for (uint32_t i = 0; i < count; ++i) {
+        CHECK(names.get(plugin, i, &note));
+        CHECK(note.port == 0 && note.channel == -1);
+        labels << note.key << '\t' << note.name << '\n';
+      }
+      CHECK(!names.get(plugin, count, &note));
     }
     CHECK(!restore(plugin, "{"));
     CHECK(save(plugin) == before);
