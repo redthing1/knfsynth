@@ -44,10 +44,10 @@ export function audioDrop(plot, load) {
   }
   plot.ondragleave = () => plot.classList.remove('drop-file')
   plot.ondrop = (e) => {
-    const file = e.dataTransfer.files[0]
-    if (!file) return
-    e.preventDefault()
     plot.classList.remove('drop-file')
+    const file = e.dataTransfer.files[0]
+    if (!file || editor.host.files.isPatch(file)) return
+    e.preventDefault()
     load(file)
   }
 }

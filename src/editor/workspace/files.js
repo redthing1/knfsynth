@@ -42,9 +42,9 @@ export async function save(both = false) {
   }
 }
 
-export async function openFile() {
+export async function openFile(dropped) {
   try {
-    const file = await editor.host.files.open()
+    const file = await editor.host.files.open(dropped)
     if (!file) return
     const data = editor.documents.openFile(file)
     say(editor.session.p.name + (data.other ? ' · A + B opened' : ' opened'))

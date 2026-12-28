@@ -1,7 +1,9 @@
 import { waveRate, waveFile } from './wave.js'
 import { limits } from '../knf/patch/catalog.js'
 
-const patchTypes = '.json,.knf'
+const patchTypes = ['.json', '.knf']
+const choosePatches = (multiple) => choose(patchTypes.join(','), multiple)
+const isPatch = (file) => patchTypes.some((type) => file.name.toLowerCase().endsWith(type))
 
 async function choose(accept, multiple = false) {
   const input = document.createElement('input')
@@ -29,13 +31,13 @@ async function readPatch(file) {
   return JSON.parse(await file.text())
 }
 
-async function open() {
-  const [file] = await choose(patchTypes)
+async function open(dropped) {
+  const file = dropped ?? (await choosePatches())[0]
   return file ? readPatch(file) : null
 }
 
 async function patches() {
-  const files = await choose(patchTypes, true)
+  const files = await choosePatches(true)
   return files.map((file) => ({ name: file.name, read: () => readPatch(file) }))
 }
 
@@ -52,6 +54,7 @@ const name = (title) => 'KNF ' + title.replace(/[^a-z0-9 -]/gi, '_').slice(0, 21
 function fileAccess(write = download) {
   return {
     open,
+    isPatch,
     patches,
     recording,
     async wavetable(dropped) {

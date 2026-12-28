@@ -86,6 +86,10 @@ test('read one file at a time and keep same-name revisions distinct', async (t) 
   selection = null
   assert.deepEqual(await host.patches(), [])
   assert.equal(await host.open(), null)
+  assert.ok(host.isPatch(saved) && host.isPatch({ name: 'Twin.KNF' }))
+  assert.equal(host.isPatch({ name: 'Twin.wav' }), false)
+  assert.deepEqual(await host.open(saved), first)
+  await assert.rejects(host.open(oversized), /exceeds/)
   assert.equal(attached.size, 0)
 })
 

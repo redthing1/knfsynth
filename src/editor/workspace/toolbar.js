@@ -42,7 +42,7 @@ function patchActions() {
     { ...cmd('Browse sounds…', () => browse('open')), hint: '/' },
     cmd('Save patch…', () => save()),
     cmd('Save A + B…', () => save(true)),
-    cmd('Open patch…', openFile, 'folder'),
+    cmd('Open patch…', () => openFile(), 'folder'),
     ...(editor.host.recent ? [cmd('Recent edits…', recentEdits)] : []),
     ...(editor.host.device
       ? []

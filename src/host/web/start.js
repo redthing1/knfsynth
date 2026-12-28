@@ -1,5 +1,6 @@
 import { start as open } from '../../editor/workspace/app.js'
 import { editor } from '../../editor/workspace/context.js'
+import { openFile } from '../../editor/workspace/files.js'
 import { say } from '../../editor/workspace/messages.js'
 import { stop } from '../../editor/panels/play.js'
 import { installLibrary } from '../../editor/model/library.js'
@@ -75,6 +76,18 @@ export async function start(bank, processor, compiler) {
     navigation: locationState
   })
   window.addEventListener('pagehide', stop)
+  window.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  })
+  window.addEventListener('drop', (e) => {
+    const file = e.dataTransfer.files[0]
+    if (!file || e.defaultPrevented) return
+    e.preventDefault()
+    if (editor.host.files.isPatch(file)) openFile(file)
+    else say('Drop a KNF patch')
+  })
   if (document.querySelector('link[rel="manifest"]')) {
     try {
       await navigator.serviceWorker?.register('./offline.js')
