@@ -260,7 +260,7 @@ void instrument::begin_interval() noexcept {
   control_end = now + trigger_rules(available);
 }
 
-bool instrument::play_voice(voice& v, render_time time) noexcept {
+bool instrument::play_voice(voice& v, render_time time, const sounding_parts& newer) noexcept {
   if (v.fade.ended(time.first)) {
     return false;
   }
@@ -282,7 +282,9 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
       continue;
     }
 
-    const auto state = render_path.render(layer, input, time, mix.listening(), part_buffer);
+    auto listen = mix.listening();
+    listen.measure = !newer[i];
+    const auto state = render_path.render(layer, input, time, listen, part_buffer);
     if (state == activity::sounding) {
       mix.sum(layer.data, part_buffer, v.fade, time);
     }
@@ -344,9 +346,14 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     if (notes.size() || have_tail) {
       controllers.sample(*loaded, time, pressure);
     }
+    // render newest first. only measure the sounding voice that the
+    // editor follows for each part, including the two sides of a key split.
+    sounding_parts measured;
     for (unsigned n = notes.size(); n > 0; --n) {
       auto& note = notes[n - 1];
-      if (!play_voice(note, time)) {
+      if (play_voice(note, time, measured)) {
+        measured |= note.active;
+      } else {
         if (latest == &note) {
           tail = note.controls;
           have_tail = true;

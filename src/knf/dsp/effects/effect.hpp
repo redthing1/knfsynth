@@ -3,6 +3,7 @@
 #include "knf/dsp/channels.hpp"
 #include "knf/patch/module.hpp"
 
+#include <algorithm>
 #include <complex>
 #include <optional>
 
@@ -56,11 +57,21 @@ struct resonator_state {
   void run(module_view model, double key, double rate, std::span<float> audio) noexcept;
 };
 
+struct return_peaks {
+  double input{}, output{};
+
+  void include(double incoming, double outgoing) noexcept {
+    input = std::max(input, incoming);
+    output = std::max(output, outgoing);
+  }
+};
+
 struct return_gain {
+  return_peaks peaks;
   double weight = -1;
 
   void combine(
-      const control_values&, double rate, std::span<float>, std::span<const float>
+      const control_values&, double rate, std::span<float>, std::span<const float>, bool measure
   ) noexcept;
 };
 
@@ -95,8 +106,10 @@ public:
       double key,
       double rate,
       std::span<float> audio,
-      std::span<const float> other = {}
+      std::span<const float> other = {},
+      bool measure = true
   ) noexcept;
+  return_peaks take_return(unsigned channel) noexcept;
   double take_peak(unsigned channel) noexcept;
   double ringing_decay(unsigned channel) const noexcept;
 };

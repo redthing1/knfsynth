@@ -91,6 +91,7 @@ function monitor(nodeIds, announce) {
       steps = {},
       accents = {},
       timing = {},
+      levels = {},
       controls = {}
     const groups = [null, cursor, loss, x, locks, steps, accents]
     for (let i = at + 15; i < at + size; i += 3) {
@@ -103,7 +104,9 @@ function monitor(nodeIds, announce) {
         timing[key] = { age: value }
       } else if (type === 7) timing[key].gate = value < 0 ? null : value
       else if (type === 8) timing[key].pitch = value
-      else if (type >= 10) (controls[key] ??= [])[type - 10] = value
+      else if (type === 10) levels[key] = { input: value }
+      else if (type === 11) levels[key].output = value
+      else if (type >= 12) (controls[key] ??= [])[type - 12] = value
       else groups[type][key] = value
     }
     const result = {
@@ -115,6 +118,7 @@ function monitor(nodeIds, announce) {
       accents,
       cursor,
       loss,
+      levels,
       step,
       count,
       peak,

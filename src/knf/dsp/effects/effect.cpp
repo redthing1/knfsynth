@@ -39,7 +39,8 @@ void return_gain::combine(
     const control_values& settings,
     double rate,
     std::span<float> audio,
-    std::span<const float> input
+    std::span<const float> input,
+    bool measure
 ) noexcept {
   const bool add = settings.kind() == module_kind::lane;
   const double target = .01 * (add ? settings.level() : settings.mix());
@@ -53,16 +54,31 @@ void return_gain::combine(
     for (; i < audio.size() && weight != target; ++i) {
       weight = std::clamp(target, weight - step, weight + step);
       const double source = add ? input[i] : double(input[i]) - audio[i];
+      if (add && measure) {
+        const double level = std::abs(source);
+        peaks.include(level, level * weight);
+      }
       audio[i] = float(audio[i] + weight * source);
     }
   }
-  if (weight == 0) {
-    return;
-  }
   if (add) {
-    for (; i < audio.size(); ++i) {
-      audio[i] = float(audio[i] + weight * input[i]);
+    if (measure) {
+      // after the ramp, one peak describes both sides of the fader.
+      float peak = 0;
+      for (const auto sample : input.subspan(i)) {
+        peak = std::max(peak, std::abs(sample));
+      }
+      peaks.include(peak, peak * weight);
+    } else {
+      peaks = {};
     }
+    if (weight != 0) {
+      for (; i < audio.size(); ++i) {
+        audio[i] = float(audio[i] + weight * input[i]);
+      }
+    }
+  } else if (weight == 0) {
+    return;
   } else if (weight == 1) {
     std::copy(input.begin() + i, input.end(), audio.begin() + i);
   } else {
@@ -99,7 +115,8 @@ void effect_channels::process(
     double key,
     double rate,
     std::span<float> audio,
-    std::span<const float> other
+    std::span<const float> other,
+    bool measure
 ) noexcept {
   engines.visit(
       channel,
@@ -114,8 +131,12 @@ void effect_channels::process(
           drive(shaper.low, model.values, rate, audio);
         }
       },
-      [&](return_gain& blend) { blend.combine(model.values, rate, audio, other); }
+      [&](return_gain& blend) { blend.combine(model.values, rate, audio, other, measure); }
   );
+}
+
+return_peaks effect_channels::take_return(unsigned channel) noexcept {
+  return std::exchange(engines.get<return_gain>(channel).peaks, {});
 }
 
 double effect_channels::take_peak(unsigned channel) noexcept {

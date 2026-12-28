@@ -12,6 +12,7 @@ struct monitor {
   node_id probe{};
   bool upper{};
   node_id solo{};
+  bool measure = true;
 };
 
 template <unsigned Channels> class insert_renderer {
@@ -76,7 +77,13 @@ private:
           source = {(*input)[ch]->data(), io.frames};
         }
         node.processor.process(
-            io.offset + ch, model, io.pitch, io.rate, {audio[ch]->data(), io.frames}, source
+            io.offset + ch,
+            model,
+            io.pitch,
+            io.rate,
+            {audio[ch]->data(), io.frames},
+            source,
+            listen.measure
         );
       }
     }
@@ -120,15 +127,18 @@ private:
 
         // the tap precedes the fader. a new path can be heard and adjusted
         // while it is still silent in the mix.
-        for (unsigned ch = 0; ch < Channels; ++ch) {
-          std::copy_n(audio[ch]->begin(), io.frames, branch[ch]->begin());
+        const signal& path = effects.empty() ? audio : branch;
+        if (!effects.empty()) {
+          for (unsigned ch = 0; ch < Channels; ++ch) {
+            std::copy_n(audio[ch]->begin(), io.frames, branch[ch]->begin());
+          }
+          play(effects, branch, work + 1);
         }
-        play(effects, branch, work + 1);
         if (listen.probe == settings.id) {
-          capture(branch);
+          capture(path);
         }
         if (on) {
-          run(lane, wet, &branch);
+          run(lane, wet, &path);
         }
       }
       run(node, audio, &wet);

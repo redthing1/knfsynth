@@ -1,5 +1,6 @@
 import { menu } from '../fabric/controls.js'
-import { div, row, span, short } from '../fabric/elements.js'
+import { $, div, row, span, short } from '../fabric/elements.js'
+import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
 import { editor, part, val } from '../workspace/context.js'
 import { rename } from '../workspace/commands.js'
@@ -7,11 +8,29 @@ import { fader, number, power } from '../workspace/controls.js'
 import { series, shortcut } from '../workspace/flow.js'
 import { insertButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
-import { live } from '../workspace/live.js'
+import { live, motion } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
 
+function meters(lane) {
+  const before = span('before')
+  const after = span('after')
+  const bar = span('path-meter', before, after)
+  const scale = (peak) => 'scaleX(' + (peak ? clamp(1 + Math.log10(peak) / 3) : 0) + ')'
+  return motion(bar, (info) => {
+    const peaks = info.levels?.[lane.id]
+    before.style.transform = scale(peaks?.input)
+    after.style.transform = scale(peaks?.output)
+  })
+}
+
 function strip(node, key) {
-  return row('return-level', fader(node, key, { horizontal: true, length: 92 }), number(node, key))
+  const control = fader(node, key, { horizontal: true, length: 92 })
+  if (node.kind === 'lane') {
+    const rail = $('.kf-rail', control)
+    rail.append(meters(node))
+    rail.parentNode.title += ' · Signal before and after level'
+  }
+  return row('return-level', control, number(node, key))
 }
 
 function path(lane) {

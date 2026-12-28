@@ -54,16 +54,23 @@ function field(m, k, node, wrap = true) {
     }
     if (assignments.length) {
       const cap = $('.kf-dial', node)
-      if (cap) {
+      const rail = $('.kf-rail', node)
+      if (cap || rail) {
+        // observe the visible surface. a hidden marker cannot observe its
+        // own first intersection when the first note arrives.
+        const surface = cap || rail
         const marker = tint(span('travel'), get(assignments[0].from))
-        motion(marker, (msg, n) => {
-          const value = msg.controls?.[m.id]?.[fields[m.kind].indexOf(k)]
-          n.hidden = value == null
-          if (!n.hidden)
-            n.style.transform = 'rotate(' + dialAngle(node.parameter.fraction(value)) + 'deg)'
-        })
         marker.hidden = true
-        cap.append(marker)
+        surface.append(marker)
+        const port = fields[m.kind].indexOf(k)
+        motion(surface, (msg) => {
+          const value = msg.controls?.[m.id]?.[port]
+          marker.hidden = value == null
+          if (marker.hidden) return
+          const position = node.parameter.fraction(value)
+          if (cap) marker.style.transform = 'rotate(' + dialAngle(position) + 'deg)'
+          else marker.style.setProperty('--position', position * 100 + '%')
+        })
       }
     } else b.append(span('mark-add', '+'))
     box.append(b)

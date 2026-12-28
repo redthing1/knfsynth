@@ -7,6 +7,17 @@ namespace {
 
 void measure(meter_sink& sink, insert& node, unsigned channel, bool stereo) noexcept {
   const auto& spec = node.controls.spec();
+  if (spec.kind() == module_kind::lane) {
+    auto peaks = node.processor.take_return(channel);
+    if (stereo) {
+      const auto other = node.processor.take_return(channel + 1);
+      peaks.include(other.input, other.output);
+    }
+    if (peaks.input > 0) {
+      sink.levels(spec.id, peaks.input, peaks.output);
+    }
+    return;
+  }
   if (spec.kind() != module_kind::ladder) {
     return;
   }

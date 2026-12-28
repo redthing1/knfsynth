@@ -8,8 +8,8 @@ using strike_record = std::array<double, 11>;
 using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
 
 class monitor : public player::note_listener, private player::meter_sink {
-  // each part reports age, gate, pitch and a duration captured before the last edit.
-  static constexpr auto max_values = limits::parts * (4 + 2 * limits::chain) + limits::bus +
+  // each part can report timing, playback cursors and both sides of each return.
+  static constexpr auto max_values = limits::parts * (4 + 3 * limits::chain) + 2 * limits::bus +
                                      player::input_count + 3 * limits::modulators +
                                      limits::routes;
   static constexpr unsigned header = 15;
@@ -27,6 +27,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void active(node_id, double age, double gate, double pitch, bool newest) noexcept override;
   void resolved(node_id, unsigned port, double value) noexcept override;
   void cursor(node_id, double) noexcept override;
+  void levels(node_id, double input, double output) noexcept override;
   void loss(node_id, double) noexcept override;
 
 public:

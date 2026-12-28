@@ -47,7 +47,7 @@ function play(patch, probe, band = '') {
     const right = new Float32Array(frames)
     for (let i = 0; i < frames; i += 128)
       audio.render(samples.subarray(i, i + 128), right.subarray(i, i + 128))
-    return { samples, right, post }
+    return { samples, right, post, info: audio.info }
   }
 }
 
@@ -98,6 +98,25 @@ for (const shared of [false, true]) {
     chain.flatten(patch, stage, [first])
     insert(direct, shared ? null : direct.parts[0], 'drive', { drive: 24, mix: 100 })
     assert.deepEqual(play(patch)().samples, play(direct)().samples)
+  })
+
+  test('the mixer reads the signal on both sides of the return fader ' + where, () => {
+    const { patch, part } = strike()
+    part.amp.pan = 56
+    const group = insert(patch, shared ? null : part, 'parallel')
+    const [a, b] = group.lanes
+    a.level = 33
+    const disabled = chain.addPath(patch, group)
+    disabled.on = 0
+    const render = play(patch)
+    const { info } = render(512)
+    const { levels } = info()
+    assert.ok(levels[a.id].input > 0.01)
+    assert.equal(levels[a.id].input, levels[b.id].input)
+    assert.equal(levels[a.id].output, levels[a.id].input * 0.33)
+    assert.equal(levels[b.id].output, 0)
+    assert.equal(levels[disabled.id], undefined)
+    assert.deepEqual(info().levels, {})
   })
 
   test('changing the plan ' + where + ' keeps the excitation and ringing history', () => {
@@ -199,4 +218,28 @@ test('moving a processor to the bus takes the chosen stroke, including parked co
   validate(patch)
   assert.equal(filter.cut, 5900)
   assert.equal(patch.links.find((l) => l.id === sweep.id).amount, 11)
+})
+
+test('each keyboard zone meters its latest sounding note across a split', () => {
+  const { patch, part: low } = strike()
+  low.keyHigh = 59
+  const high = addPart(patch, 'osc', 'Top')
+  high.keyLow = 60
+  const bass = insert(patch, low, 'parallel').lanes[0]
+  const treble = insert(patch, high, 'parallel').lanes[0]
+  const player = engine(48000)
+  player.message({ type: 'program', patch: validate(patch), restart: true })
+  for (const key of [49, 53, 66, 73]) player.message({ type: 'on', key, id: 'k' + key, v: 98 })
+  const play = () => {
+    player.render(new Float32Array(128), new Float32Array(128))
+    const { levels } = player.info()
+    return Object.keys(levels)
+      .filter((id) => levels[id].output > 0)
+      .sort()
+  }
+  assert.deepEqual(play(), [bass.id, treble.id].sort())
+  player.message({ type: 'off', id: 'k53', cut: true })
+  player.message({ type: 'off', id: 'k73', cut: true })
+  for (let i = 0; i < 4; ++i) play()
+  assert.deepEqual(play(), [bass.id, treble.id].sort())
 })

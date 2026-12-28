@@ -247,6 +247,21 @@
 .knf.assigning .setting[data-drop] {
   background: var(--knf-hit);
 }
+.kf-rail .travel {
+  position: absolute;
+  height: 2px;
+  bottom: calc(var(--position) - 1px);
+  left: -2px;
+  right: -2px;
+  background: var(--ink);
+}
+.horizontal .kf-rail .travel {
+  width: 2px;
+  height: auto;
+  left: calc(var(--position) - 1px);
+  top: -2px;
+  bottom: -2px;
+}
 .kf-dial .travel {
   position: absolute;
   inset: -3px;

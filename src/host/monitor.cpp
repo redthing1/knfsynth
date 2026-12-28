@@ -86,11 +86,16 @@ void monitor::active(node_id id, double age, double gate, double pitch, bool new
 }
 
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {
-  record(10 + port, id, value);
+  record(12 + port, id, value);
 }
 
 void monitor::cursor(node_id id, double value) noexcept {
   record(1, id, value);
+}
+
+void monitor::levels(node_id id, double input, double output) noexcept {
+  record(10, id, input);
+  record(11, id, output);
 }
 
 void monitor::loss(node_id id, double value) noexcept {

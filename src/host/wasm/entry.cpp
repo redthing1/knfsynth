@@ -18,10 +18,18 @@ struct transfer {
   unsigned length{};
 };
 
+// create the monitor with the player. a static monitor with a vtable
+// would embed its entire empty frame buffer in the wasm data section.
+struct playback {
+  double rate;
+  host::monitor meters;
+  player::instrument synth;
+
+  explicit playback(double rate) : rate(rate), synth(rate, &meters) {}
+};
+
 transfer pending;
-host::monitor meters;
-std::unique_ptr<player::instrument> engine;
-double rate{};
+std::unique_ptr<playback> audio;
 
 std::vector<double> input;
 std::vector<player::phase_copy> phases;
@@ -29,8 +37,7 @@ std::array<float, 128> left, right;
 } // namespace
 
 void initialize(double sample_rate) KNF_EXPORT(initialize) {
-  rate = sample_rate;
-  engine = std::make_unique<player::instrument>(rate, &meters);
+  audio = std::make_unique<playback>(sample_rate);
 }
 
 void forget_recording(const char* key, unsigned size) KNF_EXPORT(forget_recording) {
@@ -100,15 +107,17 @@ const char* install(const char* data, unsigned size, bool restart, node_id solo)
   for (unsigned i = 0; i < input.size(); i += 2) {
     phases.push_back({node_id(input[i]), node_id(input[i + 1])});
   }
-  engine->install(std::move(next.sound), restart, phases);
-  engine->solo(solo);
+  audio->synth.install(std::move(next.sound), restart, phases);
+  audio->synth.solo(solo);
   return nullptr;
 }
 
 bool edit(node_id id, unsigned port, unsigned scope, bool inherit, double value) KNF_EXPORT(
     edit
 ) {
-  return engine->set({id, port, stroke(scope), inherit ? std::nullopt : std::optional(value)});
+  return audio->synth.set(
+      {id, port, stroke(scope), inherit ? std::nullopt : std::optional(value)}
+  );
 }
 
 const char* replace_phrase(const char* data, unsigned size) KNF_EXPORT(phrase) {
@@ -116,7 +125,7 @@ const char* replace_phrase(const char* data, unsigned size) KNF_EXPORT(phrase) {
   if (auto* error = document::read_phrase({data, size}, grid)) {
     return error;
   }
-  return engine->exchange_phrase(grid) ? nullptr : "Invalid phrase";
+  return audio->synth.exchange_phrase(grid) ? nullptr : "Invalid phrase";
 }
 
 bool holds(node_id id) KNF_EXPORT(holds) {
@@ -131,12 +140,12 @@ bool holds(node_id id) KNF_EXPORT(holds) {
     }
     values[i / 2] = {node_id(key), input[i + 1]};
   }
-  return engine->exchange_holds(id, values);
+  return audio->synth.exchange_holds(id, values);
 }
 
 bool draw(node_id id, unsigned scope, const char* data, unsigned size) KNF_EXPORT(draw) {
   return document::reshape(
-      *engine,
+      audio->synth,
       id,
       stroke(scope),
       size ? std::string_view(data, size) : std::string_view{},
@@ -147,46 +156,46 @@ bool draw(node_id id, unsigned scope, const char* data, unsigned size) KNF_EXPOR
 const double* note_on(
     node_id id, int key, int velocity, node_id pad, bool alt, node_id preview, int channel
 ) KNF_EXPORT(on) {
-  engine->note_on({id, key, velocity, pad, alt, preview, channel});
-  return meters.take_hits();
+  audio->synth.note_on({id, key, velocity, pad, alt, preview, channel});
+  return audio->meters.take_hits();
 }
 
 void note_off(node_id id, bool cut) KNF_EXPORT(off) {
-  engine->note_off(id, cut);
+  audio->synth.note_off(id, cut);
 }
 
 void pressure(double value) KNF_EXPORT(pressure) {
-  engine->aftertouch(value);
+  audio->synth.aftertouch(value);
 }
 
 void bend(double value) KNF_EXPORT(bend) {
-  engine->pitch_bend(value);
+  audio->synth.pitch_bend(value);
 }
 
 void solo(node_id id) KNF_EXPORT(solo) {
-  engine->solo(id);
+  audio->synth.solo(id);
 }
 
 void listen(node_id id, bool upper) KNF_EXPORT(listen) {
-  engine->listen(id, upper);
+  audio->synth.listen(id, upper);
 }
 
 void sync_clock(
     double beat, double bpm, double increment, bool playing, double seconds
 ) KNF_EXPORT(sync_clock) {
-  engine->sync({beat, bpm, increment, playing, seconds});
+  audio->synth.sync({beat, bpm, increment, playing, seconds});
 }
 
 void loop(bool enable) KNF_EXPORT(loop) {
-  engine->loop(enable);
+  audio->synth.loop(enable);
 }
 
 void panic() KNF_EXPORT(panic) {
-  engine->panic();
+  audio->synth.panic();
 }
 
 const double* status(node_id pad) KNF_EXPORT(status) {
-  return meters.read(*engine, pad, rate);
+  return audio->meters.read(audio->synth, pad, audio->rate);
 }
 
 float* output_left() KNF_EXPORT(left) {
@@ -202,6 +211,6 @@ const double* render(unsigned count) KNF_EXPORT(render) {
     return nullptr;
   }
 
-  engine->render({left.data(), count}, {right.data(), count});
-  return meters.take_hits();
+  audio->synth.render({left.data(), count}, {right.data(), count});
+  return audio->meters.take_hits();
 }

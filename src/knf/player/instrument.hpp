@@ -3,6 +3,8 @@
 #include "knf/player/gates.hpp"
 #include "knf/player/mixer.hpp"
 
+#include <bitset>
+
 namespace knf::player {
 
 struct phase_copy {
@@ -24,6 +26,7 @@ struct meter_sink {
   virtual void active(node_id, double age, double gate, double pitch, bool newest) noexcept = 0;
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
+  virtual void levels(node_id, double input, double output) noexcept = 0;
   virtual void loss(node_id, double) noexcept = 0;
   virtual ~meter_sink() = default;
 };
@@ -69,7 +72,8 @@ class instrument {
   double pitch(const voice&, double time) const noexcept;
   void begin_interval() noexcept;
   shared_controls shared() noexcept;
-  bool play_voice(voice&, render_time) noexcept;
+  using sounding_parts = std::bitset<limits::parts>;
+  bool play_voice(voice&, render_time, const sounding_parts&) noexcept;
   void reschedule() noexcept;
   void transfer(program& next, std::span<const phase_copy>) noexcept;
 
