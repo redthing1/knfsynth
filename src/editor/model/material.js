@@ -223,6 +223,7 @@ export const media = {
   active,
   recordings,
   inspect,
+  sides,
   pack,
   snapshot,
   comparison,

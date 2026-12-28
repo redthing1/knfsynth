@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { defaultPresets, library } = require('./setup.cjs')
-const { initialSound } = require('../../src/editor/model/library.js')
+const { describe, initialSound } = require('../../src/editor/model/library.js')
 const { media } = require('../../src/editor/model/material.js')
 const {
   collection,
@@ -23,6 +23,22 @@ test('The offline library is the packaged form of the editable documents', () =>
   for (const [device, key] of Object.entries(defaultPresets)) {
     assert.equal(library.get(key).device, device)
   }
+})
+
+test('factory search needs no player document and both sides match after opening', (t) => {
+  const reads = t.mock.method(media, 'open')
+  const entries = collection(new Map(), null, 'Voice')
+  assert.ok(matching(entries, { query: 'carrier' }).length)
+  assert.equal(reads.mock.callCount(), 0)
+  for (const entry of library.values()) {
+    const expected = describe(entry.open())
+    assert.deepEqual(entry.ingredients, expected.ingredients, entry.key)
+    assert.deepEqual(entry.keywords, expected.keywords, entry.key)
+  }
+  const count = reads.mock.callCount()
+  assert.ok(count > 0)
+  for (const entry of library.values()) entry.open()
+  assert.equal(reads.mock.callCount(), count)
 })
 
 test('initialising the current instrument leaves the other side and the original recoverable', () => {
@@ -64,6 +80,10 @@ test('search includes both sides, sources, playing rules and stroke names', () =
   const drum = collection(new Map(), null, 'Drum')
   const [pair] = matching(voice, { query: '  Stutter  CHORDS   ' })
   assert.equal(pair.key, 'ripple')
+  assert.ok(matching(voice, { query: 'Linear FM' }).some((e) => e.key === 'knuckle'))
+  assert.ok(matching(voice, { query: 'Filter FM' }).some((e) => e.key === 'spar'))
+  assert.ok(matching(voice, { query: 'Hard sync' }).some((e) => e.key === 'kestrel'))
+  assert.equal(suggestedSide(library.get('keel'), 'PM'), 1)
   assert.equal(suggestedSide(pair, 'stutter'), 1)
   assert.equal(suggestedSide(pair, 'glass'), 0)
   assert.equal(suggestedSide(pair, 'ripple period'), undefined)

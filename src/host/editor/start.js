@@ -10,8 +10,12 @@ import { devices } from './devices.js'
 export { engine } from '../wasm/module.js'
 export let receive
 
-export function start(bank) {
+export async function start(bank) {
+  // the typeface is embedded. finish loading it before WebKit lays out every
+  // control, otherwise the fallback metrics force a second layout.
+  const fonts = Array.from(document.fonts, (face) => face.load())
   installLibrary(bank)
+  await Promise.allSettled(fonts)
   const bridge = window.webkit.messageHandlers.knf
   const send = (packet) => bridge.postMessage(packet)
   const host = client({ editor, dismissPreview, refresh }, send)

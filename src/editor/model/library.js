@@ -1,4 +1,4 @@
-import { labels } from '../../knf/patch/catalog.js'
+import { audioLinks, labels } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { media } from './material.js'
 import { sourceTree } from './oscillators.js'
@@ -34,6 +34,7 @@ function ingredients(p) {
   function effects(fx, owner) {
     for (const m of chainNodes(fx)) {
       module(m)
+      if (m.driver) words.add('Filter FM')
       if (!chain.movable(m)) continue
       const { id, name, kind } = m
       const path = fx.includes(m) ? [] : chain.path(p, m).map((step) => step.lane.name)
@@ -48,6 +49,11 @@ function ingredients(p) {
     for (const { source, target, depth, size } of sourceTree(part)) {
       module(source)
       const { id, name, kind, link } = source
+      if (target) {
+        const mode = audioLinks[link]
+        words.add(mode.name)
+        words.add(mode.short)
+      }
       sources.push({ id, name, kind, owner, link, to: target?.name, size, depth })
     }
     effects(part.fx, owner)
@@ -120,8 +126,9 @@ function installLibrary({ entries, defaults, recordings, defaultRecording: sampl
   library.clear()
 
   for (const { key, file, device, title, category, options } of entries) {
-    const sound = media.open(file)
-    // factory and user files share the same document. each session edits a private copy.
+    // index the packaged documents in place. only open a sound early
+    // when it contributes recordings to the shared sample picker.
+    let sound = file.recordings ? media.open(file) : null
     library.set(key, {
       bank: 'Factory',
       ...options,
@@ -130,8 +137,11 @@ function installLibrary({ entries, defaults, recordings, defaultRecording: sampl
       category,
       device,
       favorite: key,
-      ...describe(sound),
-      open: () => copy(sound)
+      ...describe(sound ?? media.sides(file)),
+      open() {
+        sound ??= media.open(file)
+        return copy(sound)
+      }
     })
   }
 

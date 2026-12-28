@@ -44,8 +44,7 @@ async function check() {
     .replace('@knf-library@', () => read('web/generated/library.js').toString())
   assert(html === expected, 'Embedded page differs from the packaged editor')
 
-  // drive startup up to the first host request. the editor must open the entire
-  // factory bank before asking for the current project, even without web audio.
+  // a missing font should still leave a functioning editor after fallback.
   const packets = []
   class Element {
     addEventListener() {}
@@ -66,6 +65,15 @@ async function check() {
       observe() {}
     },
     document: {
+      fonts: [
+        {
+          async load() {
+            await Promise.resolve()
+            packets.push('font fallback')
+            throw Error('Font unavailable')
+          }
+        }
+      ],
       querySelector: () => new Element(),
       createElement: () => new Element(),
       addEventListener() {}
@@ -76,8 +84,8 @@ async function check() {
     }
   })
   for (const [, text] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))
-    vm.runInContext(text, frame)
-  assert.deepEqual(packets, ['preferences', 'ready'])
+    await vm.runInContext(text, frame)
+  assert.deepEqual(packets, ['font fallback', 'preferences', 'ready'])
   assert.equal(typeof frame.KNF.receive, 'function')
 }
 

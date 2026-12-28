@@ -14,10 +14,18 @@ export function instance() {
   return api
 }
 
+function decode(base64) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(base64)
+
+  const data = atob(base64)
+  const bytes = new Uint8Array(data.length)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = data.charCodeAt(i)
+  return bytes
+}
+
 // the editor uses two isolated memories. only the compiled module is passed to playback.
 export function engine(base64) {
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
-  compiled = new WebAssembly.Module(bytes)
+  compiled = new WebAssembly.Module(decode(base64))
   math = plots(instance())
   documents = reader(instance())
 }
