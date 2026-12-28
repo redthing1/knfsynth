@@ -21,6 +21,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | Sound | Edit |
 | --- | --- |
 | [Sateen](web/index.html#sateen/desk) | Click **Swell** above the keys, then **2 editors**. Hold a chord and turn Swell. **Bloom** brings in chorus on A. On [B](web/index.html#sateen/desk/b) it spreads five voices before the filter. Click **Unison** and drag a dot sideways for stereo or vertically for pitch. |
+| [Oriel](web/index.html#oriel/desk) | Play a soft chord, then a loud one. Click **Edit 6** under the wave. Hold the headphones beside **Frame** or click to listen as you step through the thumbnails. Drag to draw, **Shift** for a line or **Alt** to rotate. |
 | [Kiln](web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |
 | [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Click **1/8.** beside Loop to change the rhythm, then drag **Travel** off the grid. Switch to [B](web/index.html#ripple/desk/b) for Stutter. |
