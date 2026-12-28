@@ -5,6 +5,7 @@ import { monoSamples } from '../../model/material.js'
 import { openAudio } from '../../workspace/audio_file.js'
 import { nearestFrame } from '../../../knf/patch/frames.js'
 import {
+  frameAt,
   readPeriod,
   fitCycle,
   addFrame,
@@ -18,6 +19,7 @@ import {
 } from '../../model/wavetable.js'
 import { editor, clipboard, val, cycleSelection } from '../../workspace/context.js'
 import { followSelection } from '../../workspace/listening.js'
+import { read } from '../../workspace/readout.js'
 import { refresh } from '../../workspace/live.js'
 import { say } from '../../workspace/messages.js'
 
@@ -33,6 +35,10 @@ function remember(m, row, i) {
 }
 
 export function select(m, i, row = currentRow(m)) {
+  if (i !== current(m) || row !== currentRow(m)) {
+    const { frames } = grid(m).rows[row]
+    read('Frame ' + (i + 1) + ' / ' + frames.length, +(frames[i].at * 100).toFixed(2) + '%')
+  }
   const changed = row !== currentRow(m)
   remember(m, row, i)
   if (changed) editor.redraw.editors()
@@ -51,6 +57,22 @@ export function setPosition(m) {
   s.update(m, 'seek', 100 * target.frames[i].at)
   if (grid(m).rows.length > 1) s.update(m, 'row', 100 * target.at)
   s.finish()
+}
+
+export function replaceRows(m, rows, index = 0, name = 'Load wavetable') {
+  const s = editor.session
+  const { row, i } = frameAt({ rows }, index)
+  s.edit(
+    name,
+    () => {
+      s.reshape(m, (table) => {
+        table.rows = rows
+      })
+      s.update(m, 'seek', rows[row].frames[i].at * 100)
+      s.update(m, 'row', rows[row].at * 100)
+    },
+    { select: () => remember(m, row, i) }
+  )
 }
 
 export function addRow(m) {

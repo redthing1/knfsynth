@@ -564,3 +564,25 @@ test('Folding a split belongs to the workspace and survives a comparison save', 
   a.deepEqual([...restored.v.collapsed], [split.id])
   a.deepEqual(s.p, restored.s.p)
 })
+
+test('the table editor restores a selected frame beyond the short gesture limit', () => {
+  const s = new Session(library.get('estuary').open().patch)
+  const v = state(s)
+  const node = s.group[0].sources[0]
+  const frame = node.cycles.rows[0].frames[0]
+  s.reshape(node, (data) => {
+    data.rows = [
+      {
+        at: 0,
+        frames: Array.from({ length: 256 }, (_, i) => ({ at: i / 255, samples: frame.samples }))
+      }
+    ]
+  })
+  v.drawingId = v.focus = node.id
+  const key = s.frameKey(node, 'cycle')
+  v.frames[key] = 204
+  const saved = comparison(s, capture(s, v, 'Desk'))
+  const { v: next } = read(saved)
+  a.equal(next.drawingId, node.id)
+  a.equal(next.frames[key], 204)
+})

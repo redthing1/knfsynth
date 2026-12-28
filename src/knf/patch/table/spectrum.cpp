@@ -74,7 +74,7 @@ namespace knf {
 using namespace table;
 
 bool wavetable::accepts(unsigned samples) noexcept {
-  return samples >= limits::cycle_samples && samples <= limits::table_samples &&
+  return samples >= limits::table_min_samples && samples <= limits::table_samples &&
          std::has_single_bit(samples);
 }
 

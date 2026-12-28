@@ -40,7 +40,7 @@ void legacy_cycles() {
 }
 
 void high_partials() {
-  for (unsigned n : {256u, 512u, 1024u, 2048u}) {
+  for (unsigned n : {64u, 128u, 256u, 512u, 1024u, 2048u}) {
     CHECK(wavetable::accepts(n));
     CHECK(!wavetable::accepts(n - 1));
   }

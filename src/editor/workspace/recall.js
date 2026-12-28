@@ -139,7 +139,7 @@ function apply(s, v, r) {
       /^(?:field|cycle)[01](?:n\d+[AB])?$/.test(suffix) &&
       Number.isInteger(x) &&
       x >= 0 &&
-      x < patchLimits.frames
+      x < (suffix.startsWith('cycle') ? patchLimits.tableFrames : patchLimits.frames)
     )
       v.frames[key] = x
     else if (

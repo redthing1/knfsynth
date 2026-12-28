@@ -33,7 +33,7 @@ wavetable::preparation::preparation(
 
   const unsigned size = unsigned(changes.front().input->samples.size());
   result.levels = table::bands(size);
-  units = size / limits::cycle_samples;
+  units = std::max(1u, size / limits::cycle_samples);
   result.frames.reserve(changes.size());
   result.paths.reserve(input.size());
   jobs.reserve(changes.size());

@@ -42,6 +42,12 @@ Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click
 
 In **Wavetable → Edit**, use the headphones to hear one frame. **+ Frame** captures the current position on that row. **+ Row** copies the row. The white ring selects a frame to draw, the blue crosshair sets where to play. **Set position** puts playback on the selected frame. Under **Unison**, drag the left plot to place voices in pitch and stereo, the right plot to spread them over the waves.
 
+For a whole table, open [Estuary](../web/index.html#estuary/desk), click **Edit** on Wavetable and choose **WAV…**. Choose the cycle length and row count, then click **Replace table**.
+
+Drag on the grid and release to edit the nearest wave. The green strip shows higher harmonics near the top. Drag across it to listen, or Shift-drag to select without moving playback. Use the arrow keys on a thumbnail and press Enter to play that frame. Dropping a WAV on the strip opens the table importer. Dropping it on the pencil drawing replaces one cycle.
+
+Choose 64–2048 samples per cycle in powers of two. The importer reads up to 256 frames at once. **Two rows** keeps stereo channels separate, with left below right. **Add rows** keeps the existing waves and spaces all rows evenly when there is room at the same resolution. Saved patches include the samples.
+
 In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring** change what you draw. Use the headphones beside its number to hear it alone. Alt-click the value to enter a frequency in Hz or a duration in ms. With a key held, the value refers to that note. Otherwise it refers to middle C. A shared bus has no key tracking.
 
 ## Shape a strike

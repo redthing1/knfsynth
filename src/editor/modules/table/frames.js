@@ -1,5 +1,5 @@
-import { div, row, span, short, mark, pressed } from '../../fabric/elements.js'
-import { canvas, curve } from '../../fabric/plot.js'
+import { div, row, span, short, mark, pressed, icon } from '../../fabric/elements.js'
+import { canvas } from '../../fabric/plot.js'
 import { openCommands, onContext } from '../../fabric/menu.js'
 import {
   grid,
@@ -14,22 +14,24 @@ import {
   insertion
 } from './actions.js'
 import { scanMap, rowPanel, blendControl } from './scan.js'
-import { moveFrame, cycleScale, rowSpace } from '../../model/wavetable.js'
+import { moveFrame, rowSpace } from '../../model/wavetable.js'
+import { overview } from './overview.js'
+import { loadTable } from './load.js'
+import { audioDrop } from '../../workspace/audio_file.js'
 import { editor, val, signal } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { into } from '../../workspace/scroll.js'
 import { openDrawing } from '../../workspace/navigation.js'
 
-export function cyclePath(samples, scale = cycleScale(samples)) {
-  const n = samples.length
-  return curve(n, (t) => 0.5 - (0.46 * samples[Math.round(t * n) % n]) / scale)
-}
-
+import { cycleTrace } from './spectrum.js'
 const percent = (x) => +(x * 100).toFixed(2) + '%'
 const point = (el, t) => (el.style.left = t * 100 + '%')
 
+const dense = (m) => frameData(m).length > 9
+
 function positionRail(m, compact) {
+  if (dense(m)) return overview(m, compact)
   const s = editor.session
   const start = span('scan-base')
   const now = span('scan-live')
@@ -94,44 +96,67 @@ export function tableLink(m) {
   )
 }
 
-function thumbnail(m, i, list) {
+function windowStart(at, count, size) {
+  return Math.max(0, Math.min(count - size, at - Math.floor(size / 2)))
+}
+
+function thumbnail(m, index, list) {
   const plot = canvas('', 'cycle-thumb')
-  const draw = plot.trace()
+  const draw = cycleTrace(plot)
   const label = span('cycle-percent')
   const button = short(
-    'Edit frame ' + (i + 1),
-    [span('cycle-index', i + 1), plot, label],
-    () => select(m, i),
+    'Edit frame ' + (index() + 1),
+    [span('cycle-index'), plot, label],
+    () => select(m, index()),
     'frame-tab'
   )
   onContext(button, (_, point) => {
+    const i = index()
     select(m, i)
     return openCommands(button, 'Frame ' + (i + 1), frameActions(m), point)
   })
-  let previous
   return live(button, (el) => {
+    const i = index()
+    if (el.dataset.frame != i) {
+      el.dataset.frame = i
+      el.firstChild.textContent = i + 1
+      mark(el, 'Edit frame ' + (i + 1))
+    }
     const { at, samples } = frameData(m)[i]
     const selected = i === current(m)
-    if (selected && el.getAttribute('aria-pressed') !== 'true') into(el, list)
+    if (dense(m)) {
+      const count = frameData(m).length
+      const within = (size) => {
+        const start = windowStart(current(m), count, size)
+        return i >= start && i < start + size
+      }
+      const show = selected ? 1 : within(3) ? 3 : within(5) ? 5 : 7
+      if (el.dataset.min != show) el.dataset.min = show
+    } else if (selected && el.getAttribute('aria-pressed') !== 'true') into(el, list)
     pressed(el, selected)
     el.tabIndex = selected ? 0 : -1
     const title = percent(at)
     if (label.textContent !== title) label.textContent = title
-    if (samples !== previous || selected) draw(cyclePath(samples))
-    previous = samples
+    draw(samples)
   })
 }
 
 export function filmstrip(m) {
   const list = div('cycle-list')
-  const cells = frameData(m).map((_, i) => thumbnail(m, i, list))
+  const count = frameData(m).length
+  const long = dense(m)
+  const size = long ? 7 : count
+  const start = () => (long ? windowStart(current(m), count, size) : 0)
+  const cells = Array.from({ length: size }, (_, i) => thumbnail(m, () => start() + i, list))
   list.append(...cells)
   list.addEventListener('keydown', (e) => {
     const i = current(m)
-    const last = cells.length - 1
+    const last = count - 1
     const next = {
       ArrowLeft: Math.max(0, i - 1),
       ArrowRight: Math.min(last, i + 1),
+      PageUp: Math.max(0, i - size),
+      PageDown: Math.min(last, i + size),
       Home: 0,
       End: last
     }[e.key]
@@ -142,7 +167,7 @@ export function filmstrip(m) {
     if (next == null) return
     e.preventDefault()
     select(m, next)
-    cells[next].focus()
+    cells[next - start()].focus()
   })
   const plus = short('Add frame at Position', '+ Frame', () => add(m))
   live(plus, (el) => {
@@ -154,6 +179,22 @@ export function filmstrip(m) {
   live(addLine, (el) => {
     el.disabled = rowSpace(grid(m), currentRow(m)) < 0
   })
-  const strip = div('cycle-selector', list, positionRail(m, false))
-  return row('table-navigator', rowPanel(m), strip, div('table-add', plus, addLine))
+  const file = short('Load WAV as wavetable', 'WAV…', () => loadTable(m))
+  const nav = positionRail(m, false)
+  const step = (name, glyph, delta) =>
+    live(
+      icon(name, glyph, () => select(m, current(m) + delta)),
+      (el) => {
+        el.disabled = current(m) + delta < 0 || current(m) + delta >= count
+      }
+    )
+  const strip = long
+    ? div(
+        'cycle-selector many',
+        nav,
+        row('cycle-zoom', step('Previous frame', 'prev', -1), list, step('Next frame', 'next', 1))
+      )
+    : div('cycle-selector', list, nav)
+  audioDrop(strip, (file) => loadTable(m, file))
+  return row('table-navigator', rowPanel(m), strip, div('table-add', file, plus, addLine))
 }

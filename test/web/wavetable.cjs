@@ -436,9 +436,12 @@ test('a spectral frame can exceed unity without a level jump, and bad tables fai
 })
 
 test('a longer cycle keeps its pitch and resolution through drawing, blending and transfer', () => {
-  for (const n of [256, 512, 1024, 2048]) {
+  for (const n of [64, 128, 256, 512, 1024, 2048]) {
     const a = cycle('Sine', n)
     assert.equal(a.length, n)
+    const bins = math.cycleSpectrum(a)
+    assert.equal(bins.length, n)
+    assert.ok(Math.abs(bins[3] + 0.5) < 1e-6)
     assert.ok(difference(a, fitCycle(cycle('Sine'), n)) < 3e-6)
     assert.ok(difference(a, normalize(a.map((x) => x * 0.5 + 0.1))) < 3e-6)
     assert.deepEqual(readPeriod(Float32Array.from(a), 0, 100, n), a)

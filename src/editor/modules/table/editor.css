@@ -239,7 +239,7 @@
     margin-top: 1px;
   }
 }
-@container editors (max-width:640px) {
+@container editors (max-width:640px) or (max-height:286px) {
   .cycle-work {
     grid-template-columns: minmax(212px, 1.8fr) minmax(111px, 1fr);
     grid-template-rows: 29px minmax(52px, 1fr) 74px;

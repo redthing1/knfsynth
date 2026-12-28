@@ -5,7 +5,8 @@ import { div, span, row, cmd, short, pressed, icon } from '../../fabric/elements
 import { canvas } from '../../fabric/plot.js'
 import { symbol } from '../../fabric/symbols.js'
 import { clamp } from '../../model/patch.js'
-import { moveFrame } from '../../model/wavetable.js'
+import { frameCount } from '../../../knf/patch/cycles.js'
+import { moveFrame, frameAt } from '../../model/wavetable.js'
 import { val, signal, editor } from '../../workspace/context.js'
 import { drag, segments } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
@@ -52,6 +53,60 @@ export function blendControl(m, compact = false) {
   return live(list, (n) => n.parameter.set(modes.indexOf(grid(m).blend), true))
 }
 
+function frameAnchors(m, plot, compact) {
+  const table = grid(m)
+  const many =
+    frameCount(table) > 32 || table.rows.length > 5 || table.rows.some((r) => r.frames.length > 14)
+  const guides = plot.trace('row-guides')
+  const dots = many
+    ? null
+    : table.rows.map(({ frames }, r) =>
+        frames.map((_, i) => {
+          const dot = compact
+            ? span('scan-anchor')
+            : short(
+                'Edit row ' + (r + 1) + ' frame ' + (i + 1),
+                '',
+                () => select(m, i, r),
+                'scan-anchor'
+              )
+          plot.append(dot)
+          return dot
+        })
+      )
+  const points = many && plot.trace('scan-matrix')
+  const ring = many && !compact && plot.handle('', 'scan-selection')
+  const rail = ring && plot.trace('scan-selection-row')
+  const paint = () => {
+    const { rows } = grid(m)
+    const selected = currentRow(m)
+    const y = (r) => (rows.length > 1 ? 1 - r.at : 0.5)
+    guides(rows.length > 9 ? '' : rows.map((r) => 'M0 ' + 100 * y(r) + 'H360').join(''))
+    if (points) {
+      points(
+        rows
+          .map((r) => r.frames.map((p) => 'M' + 360 * p.at + ' ' + 100 * y(r) + 'h.1').join(''))
+          .join('')
+      )
+      if (ring) {
+        const row = rows[selected]
+        ring(row.frames[current(m)].at, y(row))
+        rail('M0 ' + 100 * y(row) + 'H360')
+      }
+      return
+    }
+    for (const [r, row] of rows.entries()) {
+      for (const [i, frame] of row.frames.entries()) {
+        const anchor = dots[r][i]
+        anchor.style.left = frame.at * 100 + '%'
+        anchor.style.top = y(row) * 100 + '%'
+        if (!compact) pressed(anchor, selected === r && i === current(m))
+      }
+    }
+  }
+  return { paint, follow: many && !compact }
+}
+
 // the frame we are drawing can sit anywhere. the playhead shows the
 // actual interpolated sound and can move without changing the selection.
 export function scanMap(m, view = 'frames') {
@@ -62,27 +117,12 @@ export function scanMap(m, view = 'frames') {
     ? 'Drag to spread the voices across waves'
     : 'Drag to play across waves and between rows'
   const plot = canvas(hint, 'scan-map')
-  const guides = plot.trace('row-guides')
+  const anchors = frameAnchors(m, plot, compact)
   const path = plot.trace('scan-guides')
   const playhead = plot.handle('', 'scan-centre')
   const voices = []
   const spreadLine = spread && plot.trace('spread-guide')
   let playing
-  const dots = grid(m).rows.map(({ frames }, r) =>
-    frames.map((_, i) => {
-      const b = compact
-        ? span('scan-anchor')
-        : short(
-            'Edit row ' + (r + 1) + ' frame ' + (i + 1),
-            '',
-            () => select(m, i, r),
-            'scan-anchor'
-          )
-      plot.append(b)
-      return b
-    })
-  )
-
   const paint = (controls) => {
     const x = signal(m, 'seek', controls),
       y = multi ? signal(m, 'row', controls) : 50
@@ -113,31 +153,31 @@ export function scanMap(m, view = 'frames') {
   }
 
   live(plot, () => {
-    const { rows } = grid(m)
-    const selected = currentRow(m)
-    guides(rows.map((r) => 'M0 ' + (multi ? 100 * (1 - r.at) : 50) + 'H360').join(''))
-    for (const [r, row] of rows.entries()) {
-      for (const [i, frame] of row.frames.entries()) {
-        const anchor = dots[r][i]
-        anchor.style.left = frame.at * 100 + '%'
-        anchor.style.top = (multi ? (1 - row.at) * 100 : 50) + '%'
-        if (!compact) pressed(anchor, selected === r && i === current(m))
-      }
-    }
+    anchors.paint()
     paint()
   })
   activePlot(plot, m, (info) => paint(info?.controls))
   if (spread) return spreadGesture(m, plot, multi, () => playing)
+  if (anchors.follow) plot.title += ' · release to edit the nearest wave · Shift to select only'
   drag(
     plot,
     'Scan wavetable',
-    (p) => !p.ev.target.closest('button'),
-    (p) => {
-      const x = p.x * 100,
-        y = (1 - p.y) * 100
-      editor.session.update(m, 'seek', x)
-      editor.session.update(m, 'row', y)
-      read('Position ' + x.toFixed(1) + '%', 'Row ' + y.toFixed(1) + '%')
+    (p) => !p.ev.target.closest('button') && { editOnly: anchors.follow && p.ev.shiftKey },
+    (p, gesture) => {
+      if (anchors.follow) gesture.point = frameAt(grid(m), null, p.x, 1 - p.y)
+      if (!gesture.editOnly) {
+        editor.session.update(m, 'seek', 100 * p.x)
+        editor.session.update(m, 'row', 100 * (1 - p.y))
+      }
+      if (gesture.point) read('Row ' + (gesture.point.row + 1), 'Frame ' + (gesture.point.i + 1))
+      else
+        read(
+          'Position ' + (p.x * 100).toFixed(1) + '%',
+          'Row ' + ((1 - p.y) * 100).toFixed(1) + '%'
+        )
+    },
+    (cancel, { point }) => {
+      if (!cancel && point) select(m, point.i, point.row)
     }
   )
   return plot

@@ -15,7 +15,9 @@ constexpr unsigned phases = 3;
 constexpr unsigned top = resolution / 2;
 
 static_assert(std::has_single_bit(resolution));
-static_assert(std::has_single_bit(limits::cycle_samples) && limits::cycle_samples >= 16);
+static_assert(
+    std::has_single_bit(limits::table_min_samples) && limits::table_min_samples >= 16
+);
 
 constexpr unsigned level_count(unsigned size) {
   return 2 * (std::bit_width(size) - 2);
@@ -24,10 +26,10 @@ constexpr unsigned level_count(unsigned size) {
 // the two bandwidths per octave use the same period. every group of
 // three samples has one sample from each of three shifted transforms.
 constexpr auto layouts = [] {
-  constexpr unsigned sizes = std::bit_width(resolution / limits::cycle_samples);
+  constexpr unsigned sizes = std::bit_width(resolution / limits::table_min_samples);
   using layout = std::array<wavetable::band, level_count(resolution)>;
   std::array<layout, sizes> result{};
-  unsigned samples = limits::cycle_samples;
+  unsigned samples = limits::table_min_samples;
   for (auto& layout : result) {
     unsigned offset = guard;
     unsigned count = 0;
@@ -126,7 +128,7 @@ const cycle_kernel::bank reconstruction = [] {
 }();
 
 std::span<const wavetable::band> bands(unsigned size) noexcept {
-  const unsigned index = std::bit_width(size / limits::cycle_samples) - 1;
+  const unsigned index = std::bit_width(size / limits::table_min_samples) - 1;
   return std::span(layouts[index]).first(level_count(size));
 }
 

@@ -207,6 +207,12 @@ export function plots(api) {
   return {
     waveform,
     blendCycle,
+    cycleSpectrum(samples) {
+      writeCycle(0, { at: 0, samples })
+      const ptr = api.wave_spectrum()
+      bind()
+      return new Float32Array(buffer, ptr, samples.length)
+    },
     period(samples, size = limits.cycleSamples) {
       const ptr = api.period_input(samples.length)
       bind()

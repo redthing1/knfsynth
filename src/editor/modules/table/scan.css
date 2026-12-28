@@ -167,7 +167,7 @@
   --knf-number-width: 48px;
   gap: 10px;
 }
-@container editors (max-width:640px) {
+@container editors (max-width:640px) or (max-height:286px) {
   .knf .cycle-result .blend-list {
     display: none;
   }
@@ -201,4 +201,25 @@
     min-width: 136px;
     padding-inline: 4px;
   }
+}
+
+.knf .scan-map path.scan-matrix {
+  stroke: var(--knf-quiet);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.knf .scan-map .scan-selection {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid var(--knf-ink);
+  box-shadow: 0 0 0 1px var(--knf-well);
+  pointer-events: none;
+}
+.knf .scan-map path.scan-selection-row {
+  stroke: var(--knf-muted);
+  stroke-width: 1;
+  opacity: 0.62;
 }

@@ -241,7 +241,8 @@ class Session {
       result = fn(this.p)
       edits = phases || swapped ? null : changes(before, this.p)
       // reject an invalid graph before it reaches undo or the audio host.
-      if (!edits || edits.some((e) => e.key === 'asset')) validate(this.p, this.other)
+      if (!edits || edits.some((e) => e.key === 'asset' || e.key === 'cycles'))
+        validate(this.p, this.other)
     } catch (e) {
       this.finish(true)
       throw e

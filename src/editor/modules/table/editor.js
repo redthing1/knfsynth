@@ -10,7 +10,8 @@ import { audioDrop } from '../../workspace/audio_file.js'
 import { tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
-import { cyclePath, filmstrip } from './frames.js'
+import { cycleTrace } from './spectrum.js'
+import { filmstrip } from './frames.js'
 import {
   grid,
   currentRow,
@@ -35,9 +36,9 @@ function pencil(m) {
     'cycle-pencil bipolar'
   )
   let scale = cycleScale(frame(m).samples)
-  const previous = plot.trace('cycle-guide')
-  const next = plot.trace('cycle-guide')
-  const draw = plot.trace()
+  const previous = cycleTrace(plot, 'cycle-guide')
+  const next = cycleTrace(plot, 'cycle-guide')
+  const draw = cycleTrace(plot)
   const cursor = plot.handle('', 'cycle-cursor')
   cursor(-1, 0)
   const point = (p) => ({
@@ -81,9 +82,9 @@ function pencil(m) {
       i = current(m)
     if (!plot.hasAttribute('data-active')) scale = cycleScale(data[i].samples)
     plot.text(scale > 1.001 ? '±' + scale.toFixed(2) : '')
-    previous(i ? cyclePath(data[i - 1].samples) : '')
-    next(data[i + 1] ? cyclePath(data[i + 1].samples) : '')
-    draw(cyclePath(data[i].samples, scale))
+    previous(data[i - 1]?.samples)
+    next(data[i + 1]?.samples)
+    draw(data[i].samples, scale)
   })
 }
 
@@ -91,7 +92,8 @@ function tools(m) {
   const index = span(
     'frame-number',
     span('frame-word', 'Frame '),
-    live(span(), (n) => (n.textContent = current(m) + 1))
+    live(span(), (n) => (n.textContent = current(m) + 1)),
+    frameData(m).length > 9 && span('frame-total', ' / ' + frameData(m).length)
   )
   const location = drawingNumber(
     m,

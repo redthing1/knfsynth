@@ -1,3 +1,4 @@
+import { waveRate, waveFile } from './wave.js'
 import { limits } from '../knf/patch/catalog.js'
 
 const patchTypes = '.json,.knf'
@@ -53,13 +54,20 @@ function fileAccess(write = download) {
     open,
     patches,
     recording,
+    async wavetable(dropped) {
+      const file = await audioFile(dropped, '.wav,audio/wav')
+      return file && waveFile(file.bytes, file.title)
+    },
     save(data, title) {
       const encoder = new TextEncoder()
-      let text = JSON.stringify(data, null, 2)
-      if (encoder.encode(text).length > limits.fileBytes) {
-        text = JSON.stringify(data)
-        if (encoder.encode(text).length > limits.fileBytes)
-          throw Error('Patch too large · use shorter takes')
+      // indent small patches. in long tables the indentation alone can
+      // exceed the size of all the numbers in the document.
+      const compact = JSON.stringify(data)
+      if (encoder.encode(compact).length > limits.fileBytes) throw Error('Patch too large')
+      let text = compact
+      if (compact.length < 128 * 1024) {
+        const readable = JSON.stringify(data, null, 2)
+        if (encoder.encode(readable).length <= limits.fileBytes) text = readable
       }
       return write(name(title) + '.knf.json', text, 'application/json')
     },
@@ -69,31 +77,18 @@ function fileAccess(write = download) {
   }
 }
 
-// a resampled single-cycle wav can have an extra partial sample at the
-// seam. request the source rate and leave the actual decoding to the host.
-function waveRate(bytes) {
-  const view = new DataView(bytes)
-  const tag = (i) => String.fromCharCode(...new Uint8Array(bytes, i, 4))
-  if (bytes.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return
-
-  for (let i = 12; i + 8 <= bytes.byteLength; ) {
-    const n = view.getUint32(i + 4, true)
-    if (i + 8 + n > bytes.byteLength) return
-    if (tag(i) === 'fmt ' && n >= 16) {
-      const rate = view.getUint32(i + 12, true)
-      if (rate >= limits.minRate && rate <= limits.maxRate) return rate
-      return
-    }
-    i += 8 + n + (n % 2)
-  }
-}
-
-async function recording(dropped) {
-  const file = dropped ?? (await choose('audio/*,.wav,.aif,.aiff,.flac'))[0]
+async function audioFile(dropped, accept) {
+  const file = dropped ?? (await choose(accept))[0]
   if (!file) return null
   if (file.size > 16_000_000) throw Error('Choose audio under 16 MB')
 
-  const bytes = await file.arrayBuffer()
+  return { bytes: await file.arrayBuffer(), title: file.name.replace(/\.[^.]+$/, '') }
+}
+
+async function recording(dropped) {
+  const file = await audioFile(dropped, 'audio/*,.wav,.aif,.aiff,.flac')
+  if (!file) return null
+  const { bytes, title } = file
   const rate = waveRate(bytes) ?? 48000
   let decoder
   try {
@@ -103,7 +98,7 @@ async function recording(dropped) {
     decoder = new OfflineAudioContext(1, 1, 48000)
   }
   const data = await decoder.decodeAudioData(bytes)
-  return { data, title: file.name.replace(/\.[^.]+$/, '') }
+  return { data, title }
 }
 
 export { fileAccess }
