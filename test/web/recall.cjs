@@ -6,6 +6,7 @@ const { bank } = require('../../src/editor/model/bank.js')
 const { replace, addMod } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
 const { copy, read: patchRead } = require('../../src/editor/model/patch.js')
+const { groups } = require('../../src/editor/model/groups.js')
 const { patternFit } = require('../../src/editor/model/pattern_fit.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { recall } = require('../../src/editor/workspace/recall.js')
@@ -125,6 +126,32 @@ test('Keep oscillator detail selection and both independently edited sides of a 
   a.equal(q.val(q.byId.get(m.id), 'partials').offsets[73], 65)
   q.compare(0)
   a.equal(q.val(q.byId.get(m.id), 'partials').offsets[73], 0)
+})
+
+test('a saved send reopens its own row in the mixer on the current stroke', () => {
+  const s = new Session(library.get('kit').open().patch)
+  s.select(s.p.pads.at(-1).id, 'B')
+  const b = s.group[0]
+  const lane = s.edit('Add hall', (p) => groups.add(p, [], 'Hall'))
+  const m = s.edit('Send to hall', (p) => groups.send(p, b, lane))
+  s.update(m, 'level', 62)
+  const stage = groups.mixer(s.p)
+  const v = state(s)
+  v.focus = m.id
+  v.slots = [stage.id]
+  v.aux = 'Routes'
+  v.follow = { to: m.id, key: 'level' }
+  const { s: restored, v: opened } = read(comparison(s, capture(s, v, 'Desk')))
+  a.equal(opened.focus, m.id)
+  a.deepEqual(opened.slots, [stage.id])
+  a.deepEqual(opened.follow, v.follow)
+  a.equal(opened.part, 'bus')
+  a.equal(restored.laneFor(opened.focus).id, lane.id)
+  a.equal(restored.panelId(opened.focus), stage.id)
+  a.equal(restored.val(restored.byId.get(m.id), 'level'), 62)
+  a.equal(restored.local, b.pad + 'B')
+  restored.select(b.pad, 'A')
+  a.equal(restored.val(restored.byId.get(m.id), 'level'), 25)
 })
 
 test('Every patch opens the same device panels, independent of its factory origin', () => {

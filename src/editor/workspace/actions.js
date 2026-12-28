@@ -25,7 +25,7 @@ import { copyParts, localParts, forStroke } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { scoped, changeOrder, rename } from './commands.js'
 import { chain } from '../model/chain.js'
-import { outputAction } from './groups.js'
+import { outputAction, sendAction } from './groups.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard, val } from './context.js'
@@ -74,6 +74,7 @@ function partActions(b) {
   return [
     soloAction(b),
     outputAction([b]),
+    sendAction([b]),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', b)
@@ -171,6 +172,7 @@ function moduleActions(m) {
     keep,
     cmd('Rename', () => rename(m))
   ]
+  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]))
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor

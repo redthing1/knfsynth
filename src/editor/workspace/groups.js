@@ -1,26 +1,12 @@
-import {
-  button,
-  cmd,
-  div,
-  el,
-  gap,
-  head,
-  pressed,
-  row,
-  short,
-  span,
-  textButton
-} from '../fabric/elements.js'
+import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
-import { unique } from '../model/patch.js'
-import { editor, get } from './context.js'
-import { dialog, say } from './messages.js'
+import { insert, remove } from '../model/compose.js'
+import { editor, get, partName, part, strokeLabel, val } from './context.js'
+import { editGroup } from './group_picker.js'
+import { say } from './messages.js'
 import { open } from './navigation.js'
-
-function partName(b) {
-  return b.pad ? get(b.pad).name + ' · ' + b.name : b.name
-}
+import { listen } from './listening.js'
 
 function shortName(b) {
   if (!b.pad) return b.name
@@ -35,115 +21,20 @@ function sourceName(list) {
   return names.length === 1 || summary.length <= 20 ? summary : names[0] + ' +' + (list.length - 1)
 }
 
-function editGroup(lane = null, selection = []) {
-  const s = editor.session
-  const p = s.p
-  const chosen = new Set(lane ? groups.members(p, lane) : selection)
-  const existing = groups.lanes(p).filter((a) => a !== lane)
-  const title = lane ? 'Edit group' : 'New group'
-  const name = el('input', '')
-  name.setAttribute('aria-label', 'Group name')
-  name.maxLength = 22
-  name.spellcheck = false
-  name.value = lane?.name || unique(existing, 'Group ' + (existing.length + 1))
-
-  const list = div('group-members')
-  const submit = textButton(lane ? 'Apply' : 'Create')
-  submit.type = 'submit'
-  const count = span('straight')
-  const rows = []
-  const update = () => {
-    for (const { part, toggle, current, hint } of rows) {
-      const included = chosen.has(part)
-      pressed(toggle, included)
-      const before = current?.name || 'Direct'
-      const next = included ? name.value.trim() : lane && current === lane ? 'Direct' : before
-      hint.textContent = next && next !== before ? before + ' → ' + next : before
-    }
-    count.textContent = chosen.size + (chosen.size === 1 ? ' part' : ' parts')
-    submit.disabled = (!lane && !chosen.size) || !name.value.trim()
-  }
-  for (const b of p.parts) {
-    const toggle = button('Route ' + partName(b), {
-      style: 'flat group-member',
-      icon: 'check',
-      text: '',
-      action: () => {
-        if (chosen.has(b)) chosen.delete(b)
-        else chosen.add(b)
-        update()
-      }
-    })
-    const current = groups.destination(p, b)
-    const hint = span('straight')
-    toggle.append(span('member-name', partName(b)), gap(), hint)
-    list.append(toggle)
-    rows.push({ part: b, current, toggle, hint })
-  }
-  name.addEventListener('input', update)
-  update()
-  const cancel = textButton('Cancel', () => panel.close(), 'flat')
-  const selectAll =
-    p.parts.length > 5 &&
-    textButton(
-      'All',
-      () => {
-        for (const b of p.parts) chosen.add(b)
-        update()
-      },
-      'flat'
-    )
-  const clear =
-    p.parts.length > 5 &&
-    textButton(
-      'None',
-      () => {
-        chosen.clear()
-        update()
-      },
-      'flat'
-    )
-  const form = el(
-    'form',
-    'group-picker',
-    head('', title, name),
-    list,
-    row('group-footer', count, selectAll, clear, gap(), cancel, submit)
-  )
-  const panel = dialog(title, form)
-  name.select()
-  form.onsubmit = (e) => {
-    e.preventDefault()
-    if (submit.disabled) return
-    panel.close()
-    const label = unique(existing, name.value.trim())
-    try {
-      const updated = s.edit(title, (p) => {
-        if (!lane) return groups.add(p, [...chosen], label)
-        lane.name = label
-        groups.setMembers(p, lane, [...chosen])
-        return lane
-      })
-      open(updated.id)
-    } catch (error) {
-      say(error.message)
-    }
-  }
-}
-
 function outputAction(parts) {
   const s = editor.session
   const targets = new Set(parts.map((b) => groups.destination(s.p, b)))
   const current = targets.size > 1 ? 'Mixed' : [...targets][0]?.name || 'Direct'
-  return cmd('Output · ' + current, (anchor) => {
+  const scope = s.local ? ' · both strokes' : ''
+  return cmd('Output · ' + current + scope, (anchor) => {
     const items = [undefined, ...groups.lanes(s.p)].map((lane) => {
       const target = lane?.name || 'Direct'
       const same = targets.size === 1 && targets.has(lane)
       return cmd(
-        target,
+        lane && parts.some((b) => groups.feed(b, lane)) ? target + ' · replace send' : target,
         () => {
           if (!same) s.edit('Route to ' + target, (p) => groups.assign(p, parts, lane))
-          if (lane) open(lane.fx[0]?.id || lane.id)
+          if (lane) open(lane.id)
         },
         same ? 'check' : ''
       )
@@ -153,15 +44,109 @@ function outputAction(parts) {
   })
 }
 
+function sendTo(parts, lane, room = false) {
+  const s = editor.session
+  try {
+    const send = s.edit(room ? 'Add Room send' : 'Send to ' + lane.name, (p) => {
+      if (room) {
+        lane = groups.add(p, [], 'Space')
+        insert(p, lane, 'room', { mix: 100 })
+      }
+      let first
+      for (const b of parts) {
+        if (b.output === lane.id) continue
+        let wire = groups.feed(b, lane)
+        if (!wire) wire = s.localize(groups.send(p, b, lane), b.pad)
+        first ??= wire
+      }
+      return first
+    })
+    open(send.id)
+  } catch (error) {
+    say(error.message)
+  }
+}
+
+function sendAction(parts) {
+  const { session: s } = editor
+  const p = s.p
+  const local = s.local && parts.some((b) => s.applies(b))
+  const suffix = local ? ' · ' + strokeLabel(s) : ''
+  return cmd('Send to…' + suffix, (anchor) => {
+    const items = []
+    for (const lane of groups.lanes(p)) {
+      const available = parts.filter((b) => b.output !== lane.id)
+      if (!available.length) continue
+      const current = available.every((b) => groups.feed(b, lane))
+      items.push(
+        cmd(
+          lane.name,
+          () => {
+            if (current) open(groups.feed(available[0], lane).id)
+            else sendTo(available, lane)
+          },
+          current ? 'check' : ''
+        )
+      )
+    }
+    if (groups.canAdd(p, 1)) items.push(cmd('New Room', () => sendTo(parts, null, true)))
+    if (groups.canAdd(p))
+      items.push(
+        cmd(local ? 'New group… · both strokes' : 'New group…', () => editGroup(null, [], parts))
+      )
+    if (items.length) openCommands(anchor, 'Send to', items)
+    else say('No free groups')
+  })
+}
+
+function removeSend(m) {
+  editor.session.edit('Remove send', (p) => remove(p, m))
+}
+
+function sendActions(m) {
+  const s = editor.session
+  const b = part(m.id)
+  const lane = get(m.to)
+  const mute = val(m, 'on')
+  const scope = s.scopeFor(m) ? ' · ' + strokeLabel(s) : ''
+  const both = b.pad ? ' · both strokes' : ''
+  const other = groups.available(s.p, b)
+  const items = [
+    cmd(s.monitor === m.id ? 'Stop listening' : 'Listen · ' + b.name + ' → ' + lane.name, () =>
+      listen(m.id)
+    ),
+    cmd((mute ? 'Mute' : 'Enable') + ' send' + scope, () => s.update(m, 'on', mute ? 0 : 1)),
+    cmd('Open ' + partName(b), () => open(b.amp.id)),
+    cmd('Open ' + lane.name, () => open(m.id))
+  ]
+  if (other.length)
+    items.push(
+      cmd('Move send to…' + both, (anchor) => {
+        const choices = other.map((to) =>
+          cmd(to.name, () => {
+            s.edit('Move send', (p) => groups.move(p, b, m, to))
+            open(m.id)
+          })
+        )
+        openCommands(anchor, 'Move send to', choices)
+      })
+    )
+  items.push(cmd('Remove send' + both, () => removeSend(m)))
+  return items
+}
+
 function groupInput(lane) {
   const members = groups.members(editor.session.p, lane)
+  const sent = groups.senders(editor.session.p, lane)
   const edit = short(
     'Inputs to ' + lane.name,
-    sourceName(members),
+    members.length ? sourceName(members) : sent.length ? 'Sends' : 'No input',
     () => editGroup(lane),
-    'group-input'
+    members.length ? 'group-input' : 'group-input sends-only'
   )
-  edit.title = members.map(partName).join(' + ') || 'Choose parts'
+  edit.title =
+    [...members.map(partName), ...sent.map((b) => partName(b) + ' (send)')].join(' + ') ||
+    'Choose parts'
   return edit
 }
 
@@ -182,4 +167,4 @@ function directInputs() {
   )
 }
 
-export { editGroup, outputAction, groupInput, directInputs }
+export { outputAction, sendAction, sendActions, groupInput, directInputs }

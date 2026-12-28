@@ -52,8 +52,8 @@ function openGroup(title, paths) {
   v.together = { title, previous, paths: [...paths], ids, fields }
   v.drawingId = null
   v.scroll.Together = 0
-  if (!ids.includes(v.focus)) v.focus = ids[0]
-  v.part = part(v.focus)?.id || 'bus'
+  if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
+  v.part = part(editor.session.panelId(v.focus))?.id || 'bus'
   toggleMap(false)
   editor.redraw.editors()
 }
@@ -112,20 +112,13 @@ function openPart(b) {
   } else open(s.editorFor(b))
 }
 
-function open(id, detail = false) {
+function open(target, detail = false) {
   toggleMap(false)
+  const { session: s, view: v } = editor
+  const id = s.panelId(target)
   const m = get(id)
   if (!m) return
-  const s = editor.session,
-    v = editor.view,
-    b = part(id)
-  if (m.kind === 'lane') {
-    const parent = s.panelId(id)
-    open(parent)
-    const row = $('#editors [data-lane="' + id + '"]')
-    if (row) row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    return
-  }
+  const b = part(id)
   if (m.kind === 'macro' || m.kind === 'input') {
     follow({ from: id })
     return
@@ -143,14 +136,15 @@ function open(id, detail = false) {
     reveal(id)
     return
   }
-  if (b && s.pad !== b.pad) selectPad(b.pad, '')
+  const source = part(target)
+  if (source && s.pad !== source.pad) selectPad(source.pad, '')
   if (v.drawingId) {
     if (shapes[m.kind]?.editor && !detail) return openDrawing(m)
     v.drawingId = null
   }
   if (v.together) {
     if (v.together.ids.includes(id)) {
-      v.focus = id
+      v.focus = target
       v.part = b?.id || 'bus'
       if (!$('.together')) editor.redraw.editors()
       selected()
@@ -159,7 +153,7 @@ function open(id, detail = false) {
     }
     v.together = null
   }
-  v.focus = id
+  v.focus = target
   v.part = b?.id || 'bus'
   const here = $('#editors [data-module="' + id + '"]')
   if (here?.getClientRects().length && (!detail || v.detail.has(id) || editor.layout === 'Desk')) {

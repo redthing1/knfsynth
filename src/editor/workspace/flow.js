@@ -91,10 +91,25 @@ function dry(b, focus) {
     const link = short(
       b.name + ' → ' + target,
       target,
-      () => open(lane?.fx[0]?.id || lane?.id || mixer.id),
+      () => open(lane?.id || mixer.id),
       'node-button output-link'
     )
     items.push(row('flow-step', arrow(), link))
+    const sends = (b.sends || []).map((m) => {
+      const lane = get(m.to)
+      const send = short(
+        b.name + ' · Send to ' + lane.name,
+        lane.name,
+        () => open(m.id),
+        'node-button send-link'
+      )
+      send.dataset.feed = m.id
+      return live(send, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
+    })
+    if (sends.length)
+      items.push(
+        row('flow-line to-send', span('feed-name', sends.length === 1 ? 'Send' : 'Sends'), sends)
+      )
   }
   return items
 }
@@ -121,26 +136,36 @@ function sharedFlow() {
 }
 
 function focusPath(b, id) {
-  const p = editor.session.p
-  const place = chain.locate(p, get(id))
-  if (!place?.through.length) {
+  const target = get(id)
+  const send = target.kind === 'feed' ? target : null
+  const place = chain.locate(editor.session.p, editor.session.laneFor(id) || target)
+  const through = place?.lane ? [...place.through, place] : place?.through
+  if (!through?.length) {
     const nodes = b ? dry(b, get(id)) : outputs()
     return { strip: row('desk-chain', nodes), owner: b }
   }
 
-  const parent = place.through.at(-1)
-  const crumbs = place.through.flatMap(({ stage, lane }) => [
+  const parent = through.at(-1)
+  const crumbs = through.flatMap(({ stage, lane }) => [
     shortcut(stage, b),
     span('connector', '/'),
     short('Go to ' + lane.name, lane.name, () => open(lane.id), 'flat path-crumb'),
     arrow()
   ])
-  const strip = row('desk-chain', crumbs, series(place.fx, b))
+  if (send) {
+    const from = part(id)
+    crumbs.unshift(
+      short('Open ' + from.name, from.name, () => open(from.amp.id), 'node-button send-link'),
+      arrow()
+    )
+  }
+  if (!parent.lane.fx.length) crumbs.pop()
+  const strip = row('desk-chain', crumbs, series(parent.lane.fx, b))
   return { strip, owner: parent.lane }
 }
 
 function workingChain(id) {
-  const m = get(id)
+  const m = get(editor.session.panelId(id))
   if (!chain.isInsert(m)) {
     const b = part(id)
     if (!b?.sources.includes(m)) return []
@@ -148,7 +173,8 @@ function workingChain(id) {
   }
   const { fx, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
-  const near = [fx[index - 1], m, fx[index + 1]].filter(Boolean)
+  const active = editor.session.laneFor(id)
+  const near = active ? [m, ...active.fx] : [fx[index - 1], m, fx[index + 1]].filter(Boolean)
   if (lane) near.unshift(lane.stage)
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.

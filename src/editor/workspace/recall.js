@@ -80,11 +80,11 @@ function apply(s, v, r) {
     s.select(r.pad, ['A', 'B'].includes(r.stroke) ? r.stroke : '')
   const editors = new Set(
     [...s.group.flatMap(constituents), ...chainNodes(p.bus), p.echo, p.main]
-      .filter((m) => m.kind !== 'lane')
+      .filter((m) => m.kind !== 'lane' && m.kind !== 'feed')
       .map((n) => n.id)
   )
-  const focus = (x) => (editors.has(x) ? x : s.group[0].sources[0].id)
-  const part = (id) => s.owners.get(id)?.id || 'bus'
+  const focus = (x) => (editors.has(s.panelId(x)) ? x : s.group[0].sources[0].id)
+  const part = (id) => s.owners.get(s.panelId(id))?.id || 'bus'
   const ids = (a) => Array.from(new Set(array(a).filter((id) => editors.has(id))))
   v.focus = focus(r.focus)
   v.part = part(v.focus)
@@ -110,7 +110,7 @@ function apply(s, v, r) {
   else if (
     (editors.has(f?.to) ||
       motionTargets.includes(s.byId.get(f?.to)?.kind) ||
-      s.byId.get(f?.to)?.kind === 'lane') &&
+      ['lane', 'feed'].includes(s.byId.get(f?.to)?.kind)) &&
     typeof f.key === 'string' &&
     defs[s.byId.get(f.to).kind][f.key]?.span
   )

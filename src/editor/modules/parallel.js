@@ -1,11 +1,12 @@
 import { menu } from '../fabric/controls.js'
 import { $, div, row, span, short } from '../fabric/elements.js'
+import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
-import { editor, part, val } from '../workspace/context.js'
-import { groupInput, directInputs } from '../workspace/groups.js'
+import { editor, part, val, partName } from '../workspace/context.js'
+import { groupInput, directInputs, sendActions } from '../workspace/groups.js'
 import { rename } from '../workspace/commands.js'
-import { fader, number, power } from '../workspace/controls.js'
+import { level, power } from '../workspace/controls.js'
 import { series, shortcut } from '../workspace/flow.js'
 import { insertButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
@@ -25,13 +26,29 @@ function meters(lane) {
 }
 
 function strip(node, key) {
-  const control = fader(node, key, { horizontal: true, length: 92 })
+  const control = level(node, key, 'return-level')
   if (node.kind === 'lane') {
     const rail = $('.kf-rail', control)
     rail.append(meters(node))
     rail.parentNode.title += ' · Signal before and after level'
   }
-  return row('return-level', control, number(node, key))
+  return control
+}
+
+function sendRow(b, lane) {
+  const m = groups.feed(b, lane)
+  const label = partName(b)
+  const line = row(
+    'feed-strip',
+    span('feed-power', power(m)),
+    span('straight', 'Send'),
+    short('Open ' + label, label, () => open(b.amp.id), 'node-button feed-from'),
+    tap(m),
+    strip(m, 'level'),
+    menu(b.name + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')
+  )
+  line.dataset.feed = m.id
+  return live(line, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
 }
 
 function path(lane, grouped) {
@@ -50,7 +67,14 @@ function path(lane, grouped) {
     menu(lane.name + ' options', () => laneActions(lane), '', 'plain')
   )
   n.dataset.lane = lane.id
-  return live(n, (node) => node.classList.toggle('bypassed', !val(lane, 'on')))
+  live(n, (node) => node.classList.toggle('bypassed', !val(lane, 'on')))
+  if (!grouped) return n
+  const senders = groups.senders(editor.session.p, lane)
+  return div(
+    'group-row',
+    n,
+    senders.map((b) => sendRow(b, lane))
+  )
 }
 
 function connection(place, input) {

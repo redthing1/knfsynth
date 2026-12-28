@@ -106,10 +106,14 @@ class Session {
     const b = this.byId.get(this.state.lastPart.get(this.pad))
     return b?.kind === 'part' && b.pad === this.pad ? b : this.group[0]
   }
-  panelId(id) {
+  laneFor(id) {
     const node = this.byId.get(id)
-    if (node?.kind === 'feed') return this.panelId(node.to)
-    return node?.kind === 'lane' ? chain.locate(this.p, node).stage.id : id
+    if (node?.kind === 'feed') return this.byId.get(node.to)
+    return node?.kind === 'lane' ? node : null
+  }
+  panelId(id) {
+    const lane = this.laneFor(id)
+    return lane ? chain.locate(this.p, lane).stage.id : id
   }
   editorFor(b = this.recentPart) {
     const id = this.state.editors.get(b?.id || 'bus')

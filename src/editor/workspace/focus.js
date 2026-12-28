@@ -3,7 +3,7 @@ import { chain } from '../model/chain.js'
 import { audioTypes } from '../model/patch.js'
 import { part, editor, get } from './context.js'
 import { trackSurface } from './resize.js'
-import { into, editorRegion } from './scroll.js'
+import { into, editorRegion, showEditor } from './scroll.js'
 
 function toggleMap(value) {
   const work = $('#work')
@@ -16,7 +16,8 @@ function toggleMap(value) {
   }
 }
 
-function visibleEditor(id) {
+function visibleEditor(target) {
+  const id = editor.session.panelId(target)
   const b = part(id)
   return $('#editors').dataset.layout === 'Time' && b && !$('#editors [data-module="' + id + '"]')
     ? b.amp.id
@@ -26,20 +27,26 @@ function visibleEditor(id) {
 function selected() {
   const { view: v, session: s } = editor
   if (!v) return
-  const focus = get(v.focus)
+  // a send or lane owns focus inside its mixer. keep that exact row
+  // visible when the number of desk columns changes.
+  const id = s.panelId(v.focus)
+  const focus = get(id)
   const audio = audioTypes.has(focus?.kind)
-  v.part = audio ? part(v.focus)?.id || 'bus' : ''
-  if (audio) s.rememberEditor(v.focus)
-  const shown = visibleEditor(v.focus)
+  v.part = audio ? part(id)?.id || 'bus' : ''
+  if (audio) s.rememberEditor(id)
+  const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
-  for (const row of $$('.return-strip')) {
-    const current = through.some(({ lane }) => lane.id === row.dataset.lane)
+  for (const row of $$('.return-strip[data-lane],.feed-strip')) {
+    const current =
+      row.dataset.feed === v.focus ||
+      row.dataset.lane === v.focus ||
+      through.some(({ lane }) => lane.id === row.dataset.lane)
     row.classList.toggle('current', current)
     if (current) into(row, row.closest('.returns'))
   }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {
-    pressed(n, n.dataset.jump === v.focus)
+    pressed(n, n.dataset.jump === id)
     n.classList.toggle('pinned', v.kept.includes(n.dataset.jump))
     n.classList.toggle(
       'upstream',
@@ -52,7 +59,7 @@ function selected() {
     n.classList.toggle('current', current)
     $('.part-name', n).setAttribute('aria-current', current)
   }
-  into($('#context [data-jump="' + v.focus + '"]'), $('#context .desk-chain'))
+  into($('#context [data-jump="' + id + '"]'), $('#context .desk-chain'))
   trackSurface()
 }
 
@@ -63,7 +70,7 @@ function revealPart() {
 function reveal(id, overview = false) {
   const n = $('[data-module="' + visibleEditor(id) + '"]')
   const region = n?.closest('.motions') || editorRegion(n)
-  if (!overview || region !== $('#editors')) into(n, region)
+  if (!overview || region !== $('#editors')) showEditor(n, region)
   if (editor.layout === 'Ranges') showZone(editor.view.part)
   if (n && n.closest('#editors') && !editor.view.drawingId)
     editor.view.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop

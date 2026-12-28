@@ -29,7 +29,7 @@ import { insertButton } from './insert_actions.js'
 import { partActions, partMenu, addSound, moduleActions } from './actions.js'
 import { deskSlots, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor } from './context.js'
-import { number, fader, power, segments } from './controls.js'
+import { level, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
 import { listen, tap as viewTap, monitorLabel, solo } from './listening.js'
@@ -70,11 +70,7 @@ function groupCard(b) {
     menu(b.name + ' options', () => partActions(b), '', 'plain')
   )
   const lane = partTarget(panel('map-entry', h), b)
-  const gain = row(
-    'part-fader',
-    fader(b.amp, 'level', { horizontal: true, length: 116 }),
-    number(b.amp, 'level')
-  )
+  const gain = level(b.amp, 'level', 'part-fader')
   lane.append(flow(b), gain)
   live(lane, (n) =>
     n.classList.toggle('muted', !val(b, 'on') || (!!s.solo && s.solo !== b.id && s.solo !== b.pad))
@@ -197,7 +193,8 @@ function desk() {
     }
 
     const { cols, rows } = deskSpace(board.parentNode)
-    const owner = part(view.focus)
+    const focus = session.panelId(view.focus)
+    const owner = part(focus)
     const order = [
       ...workingChain(view.focus),
       ...devices(owner),
@@ -205,7 +202,7 @@ function desk() {
       ...session.group.flatMap(devices)
     ]
     const next = deskSlots(
-      view,
+      { focus, kept: view.kept, slots: view.slots },
       order.map((m) => m.id),
       cols * rows
     )
@@ -284,9 +281,9 @@ function context() {
   if (layout === 'Ranges') region.append(gap(), rangeToolbar())
   if (layout === 'Time') region.append(gap(), timeToolbar())
   else if (layout === 'Desk') {
-    const b = part(v.focus)
+    const b = part(s.panelId(v.focus))
     const { strip, owner } = focusPath(b, v.focus)
-    region.append(span('desk-owner', b?.name || 'Shared'), strip, gap(), addButtons(b, owner))
+    region.append(span('desk-owner', b?.name || 'Shared'), strip, addButtons(b, owner))
     // selection scrolls the strip synchronously, including keyboard jumps.
     paintControls(strip)
     if (v.kept.length)
@@ -353,8 +350,8 @@ function workspace() {
   const restore = rememberPaths()
   const ok = new Set([...s.group.flatMap(devices), ...devices()].map((x) => x.id))
   together.refreshGroup()
-  if (!v.together && !ok.has(v.focus)) v.focus = s.editorFor()
-  v.part = part(v.focus)?.id || 'bus'
+  if (!v.together && !ok.has(s.panelId(v.focus))) v.focus = s.editorFor()
+  v.part = part(s.panelId(v.focus))?.id || 'bus'
   v.kept = v.kept.filter((id) => ok.has(id))
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null

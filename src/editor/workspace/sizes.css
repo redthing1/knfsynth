@@ -32,9 +32,6 @@
   min-width: 28px;
   flex: 0 1 auto;
 }
-#map .part-fader > .setting:last-child {
-  flex: none;
-}
 #lower .kit-strip .kf-btn.mix-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -385,8 +382,7 @@
     --max-lower: max(140px, min(54vh, 100dvh - 424px));
   }
   #context .scopes {
-    width: 100%;
-    justify-content: center;
+    max-width: 100%;
   }
   #context .scopes + .desk-owner {
     border: 0;

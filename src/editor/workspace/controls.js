@@ -80,6 +80,16 @@ const knob = (m, k, caption, attrs = {}) =>
   )
 const number = (m, k, attrs = {}) => field(m, k, controlNumber(param(m, k), attrs))
 const fader = (m, k, attrs = {}) => field(m, k, controlFader(param(m, k), attrs))
+// the thumb and readout share an assignment and stroke override.
+function level(m, k, style) {
+  const p = param(m, k)
+  const thumb = controlFader(p, { horizontal: true })
+  const box = field(m, k, thumb)
+  thumb.after(field(m, k, controlNumber(p), false))
+  box.classList.add('level', style)
+  return box
+}
+
 function choice(m, k, attrs = {}) {
   const node = attrs.group ? group(param(m, k), attrs) : select(param(m, k), attrs)
   return field(m, k, node, editor.session.applies(m))
@@ -206,6 +216,7 @@ export {
   knob,
   number,
   fader,
+  level,
   choice,
   toggle,
   power,

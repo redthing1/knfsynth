@@ -66,13 +66,14 @@ function tapName(m, band) {
   if (band === 'high') return 'High harmonics'
   if (band === 'frame') return 'Selected frame'
   if (band === 'group') return 'Partial group'
+  if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'amp') return 'Echo input'
   if (m.kind === 'echo') return 'Echo return'
   return m.name
 }
 
 function tap(m, band = '') {
-  const name = tapName(m, band)
+  const name = m.kind === 'feed' ? part(m.id).name + ' → ' + get(m.to).name : tapName(m, band)
   const el = icon(
     'Listen to ' + name + ' alone',
     'headphones',

@@ -45,7 +45,7 @@ function refreshGroup() {
     a = v.together
   if (!a) return
   const current = groupTargets(a.paths)
-  if (!current.ids.includes(v.focus)) {
+  if (!current.ids.includes(editor.session.panelId(v.focus))) {
     v.together = null
     return
   }

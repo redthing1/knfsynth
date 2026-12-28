@@ -39,13 +39,15 @@
   right: -5px;
   border-right-width: 1px;
 }
-.return-strip:first-child::before,
-.return-strip:first-child::after {
+.returns > .return-strip:first-child::before,
+.returns > .return-strip:first-child::after,
+.group-row:first-child > .return-strip::after {
   top: 50%;
   background-position: top;
 }
-.return-strip:last-child::before,
-.return-strip:last-child::after {
+.returns > .return-strip:last-child::before,
+.returns > .return-strip:last-child::after,
+.group-row:last-child > .return-strip::after {
   bottom: 50%;
   background-position: bottom;
 }
@@ -93,7 +95,7 @@
 .return-level .kf-range:not(.related) {
   opacity: 0.68;
 }
-.return-level .setting:has(.kf-range.related) .kf-range:not(.related) {
+.return-level:has(.kf-range.related) .kf-range:not(.related) {
   opacity: 0.18;
 }
 .knf .path-meter {
@@ -118,16 +120,6 @@
 .knf .return-level {
   gap: 8px;
   flex: 0 0 clamp(110px, 32cqw, 180px);
-}
-.return-level > .setting:first-child {
-  flex: 1;
-  min-width: 0;
-}
-.knf .return-level .kf-fader.horizontal {
-  width: 100%;
-}
-.return-level > .setting:first-child :is(.mod-mark, .restore, .exception-tag) {
-  display: none;
 }
 .knf .return-level .kf-number {
   --knf-number-width: 46px;
@@ -233,7 +225,83 @@
   white-space: nowrap;
   max-width: 100%;
 }
+.knf .desk-chain .to-send {
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--knf-divider);
+}
+.knf .group-input.sends-only,
+.knf .node-button.send-link {
+  color: var(--knf-gold);
+  font-size: var(--knf-compact);
+}
+.knf .feed-strip {
+  margin: 0 5px 0 24px;
+  padding: 3px 6px;
+  gap: 3px;
+  min-height: 28px;
+  border-radius: var(--knf-corner);
+  background: var(--knf-row);
+}
+.knf .feed-strip:hover,
+.knf .feed-strip.current {
+  background: var(--knf-current);
+}
+.knf .feed-strip .feed-power {
+  display: flex;
+  align-items: center;
+  flex: 0 0 35px;
+  justify-content: flex-start;
+}
+.knf .feed-strip .feed-from {
+  display: block;
+  margin-right: auto;
+  flex: 0 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.feed-strip.bypassed > :not(:first-child, :last-child, .monitor) {
+  opacity: 0.5;
+}
+.feed-strip .straight {
+  font-size: 10px;
+  color: var(--knf-gold);
+}
+.group-row:only-child .return-strip::after {
+  display: none;
+}
+.group-row:not(:last-child) .feed-strip {
+  position: relative;
+}
+.group-row:not(:last-child) .feed-strip::after {
+  content: '';
+  position: absolute;
+  inset: 0 -5px 0 auto;
+  border-right: 1px solid color-mix(in srgb, var(--knf-subtle) 54%, transparent);
+}
+.knf .group-row .path-name {
+  flex-basis: 56px;
+}
+.knf .group-row .return-level {
+  flex-basis: clamp(96px, 30cqw, 180px);
+}
+@container (380px <= width < 430px) {
+  .knf .group-row .path-name {
+    flex-basis: 43px;
+  }
+}
+@container (width < 380px) {
+  .knf .feed-strip {
+    margin-left: 5px;
+  }
+  .knf .feed-strip .return-level {
+    flex-basis: clamp(84px, 36cqw, 128px);
+  }
+}
 .knf .group-input {
+  display: block;
+  line-height: 18px;
   background: var(--knf-row);
   height: 18px;
 }
@@ -255,7 +323,7 @@
   align-items: stretch;
   padding: 0;
   gap: 0;
-  width: min(378px, 91vw);
+  width: min(444px, 92vw);
 }
 .knf .group-picker .kf-head {
   height: 38px;
@@ -272,22 +340,23 @@
   padding: 4px;
 }
 .knf .group-member {
-  display: flex;
-  justify-content: flex-start;
-  width: 100%;
-  height: 26px;
-  gap: 6px;
-  text-align: left;
-  padding: 0 8px;
+  min-height: 28px;
+  gap: 5px;
+  padding: 2px 5px;
+  font-size: var(--knf-compact);
 }
-.knf .group-member[aria-pressed='false'] .kf-icon {
-  color: transparent;
-  border: 1px solid var(--knf-rotor);
-  border-radius: var(--knf-bevel);
-}
-.knf .group-member[aria-pressed='true'] {
+.knf .group-member:hover {
   background: var(--knf-current);
+}
+.knf .group-member .kf-btn {
+  min-width: 56px;
+}
+.knf .group-member .kf-btn[aria-pressed='true'] {
   color: var(--knf-green);
+  background: var(--knf-row);
+}
+.knf .group-member .kf-btn:last-child[aria-pressed='true'] {
+  color: var(--knf-gold);
 }
 .group-member .member-name,
 .group-member .straight {
@@ -296,7 +365,8 @@
   text-overflow: ellipsis;
 }
 .group-member .straight {
-  max-width: 48%;
+  max-width: 34%;
+  margin-right: 5px;
 }
 .knf .group-footer {
   padding: 7px 10px;

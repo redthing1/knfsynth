@@ -10,9 +10,19 @@ function into(n, region) {
   else if (a.right > b.right) region.scrollLeft += a.right - b.right + 2
 }
 
+// a compact host can show less than one editor. when jumping into a
+// mixer preserve its active row, even if the title scrolls out of view.
+function showEditor(node, region) {
+  if (!node || !region) return
+  const row =
+    node.offsetHeight > region.clientHeight &&
+    node.querySelector('.return-strip.current,.feed-strip.current')
+  into(row || node, region)
+}
+
 function editorRegion(node) {
   const row = node?.closest('.focus-row')
   return row && getComputedStyle(row).overflowY === 'auto' ? row : $('#editors')
 }
 
-export { into, editorRegion }
+export { into, editorRegion, showEditor }

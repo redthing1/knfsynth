@@ -202,6 +202,13 @@
   min-width: 0;
   position: relative;
 }
+.knf .setting.level .kf-fader.horizontal {
+  flex: 1;
+  min-width: 0;
+}
+.knf .setting.level .kf-number {
+  flex: none;
+}
 .setting:has(.kf-edit[data-active]) {
   z-index: 5;
 }
@@ -626,7 +633,6 @@
   --knf-number-width: 49px;
   --knf-button: 18px;
 }
-.knf .part-fader > .setting:first-child :is(.restore, .exception-tag),
 .knf .link-output > .setting:has(.kf-knob) :is(.restore, .exception-tag) {
   display: none;
 }

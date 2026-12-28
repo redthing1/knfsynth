@@ -39,6 +39,10 @@ export const tempo = () => editor.audio?.info?.hostBpm || editor.session.p.seq.b
 const val = (m, k) => editor.session.val(m, k)
 const param = (m, k) => editor.session.param(m, k)
 
+export function partName(b) {
+  return b.pad ? get(b.pad).name + ' · ' + b.name : b.name
+}
+
 function strokeLabel(s, scope = s.scope) {
   if (!scope) return 'Shared'
   if (scope === 'both') return 'both strokes'

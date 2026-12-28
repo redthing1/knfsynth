@@ -138,7 +138,10 @@ function choose(c, matches) {
 function card(c, bar) {
   const { m, key, d, path } = c
   const source = m.kind === 'route' ? get(m.from) : null
-  const label = source ? source.name : m.kind === 'macro' ? 'Value' : d.name
+  const label =
+    m.kind === 'feed'
+      ? '→ ' + get(m.to).name
+      : source?.name || (m.kind === 'macro' ? 'Value' : d.name)
   const tile = panel('strip-card', bar, knob(m, key, label), number(m, key))
   tile.dataset.path = path
   if (source) tint(tile, source)
@@ -151,7 +154,12 @@ function workingCard(c, group) {
   const cap = title(s.p, m, key)
   const duplicate = owner && constituents(owner).filter((n) => n.kind === m.kind).length > 1
   const target = m.kind === 'route' ? get(m.to) : m
-  const label = duplicate || m.kind === 'lane' || m.lanes ? m.name : owner?.name || target.name
+  const label =
+    m.kind === 'feed'
+      ? owner.name
+      : duplicate || m.kind === 'lane' || m.lanes
+        ? m.name
+        : owner?.name || target.name
   const go = short('Go to ' + cap, label, () => show(c), 'flat origin')
   const active = stripState().chosen.includes(path)
   const match = S.matching(s, c)
@@ -186,7 +194,12 @@ function captureCard({ point, c }) {
 
   const { m, key } = c
   const cap = title(s.p, m, key)
-  const go = short('Go to ' + cap, m.name, () => show(c), 'flat origin')
+  const go = short(
+    'Go to ' + cap,
+    m.kind === 'feed' ? c.owner.name : m.name,
+    () => show(c),
+    'flat origin'
+  )
   const value = s.param(m, key).format(point.start)
   const reset = short(
     'Return ' + cap + ' to ' + value,

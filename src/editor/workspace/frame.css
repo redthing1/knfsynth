@@ -252,17 +252,8 @@ body {
   width: 100%;
   padding: 0 3px;
 }
-.part-fader > .setting:first-child {
-  flex: 1;
-}
-.part-fader .kf-fader.horizontal {
-  width: 100%;
-}
 .part-fader .kf-number {
   --knf-number-width: 57px;
-}
-.part-fader .mod-mark {
-  display: none;
 }
 .quick-flow {
   display: flex;
@@ -438,6 +429,9 @@ body {
 .time-toolbar,
 .builders {
   gap: 4px;
+}
+#context .builders {
+  margin-left: auto;
 }
 #context .desk-chain {
   gap: 3px;

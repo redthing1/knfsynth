@@ -10,7 +10,7 @@ import { removePad } from '../model/compose.js'
 import { unique, partOf, clamp } from '../model/patch.js'
 import { copyPad } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
-import { outputAction } from '../workspace/groups.js'
+import { outputAction, sendAction } from '../workspace/groups.js'
 import { choosePad, createPad } from '../workspace/build.js'
 import { editor, clipboard } from '../workspace/context.js'
 import { pair as viewPair, power, knob, choice, number, drag } from '../workspace/controls.js'
@@ -88,9 +88,11 @@ function padActions(d) {
         for (const e of p.seq.events) if (e.pad === d.id) e.key = k
       })
     })
+  const parts = s.p.parts.filter((b) => b.pad === d.id)
   const list = [
     soloAction(d),
-    outputAction(s.p.parts.filter((b) => b.pad === d.id)),
+    outputAction(parts),
+    sendAction(parts),
     ...(editor.host.device ? [] : [cmd('Play ' + d.name + ' in Voice', () => playAs(d))]),
     cmd('Rename ' + d.name, () => rename('name', 'Pad name')),
     cmd('Stroke 1 · ' + d.main, () => rename('main', 'First stroke')),

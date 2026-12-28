@@ -196,7 +196,8 @@ function listen() {
     (e) => {
       if (e.button !== 0 || e.ctrlKey) return
       if (e.target.closest('[data-solo],[data-tap],[data-keep],[data-insert]')) return
-      const id = e.target.closest('[data-module]')?.dataset.module
+      const row = e.target.closest('[data-module],[data-feed],[data-lane]')?.dataset
+      const id = row?.feed || row?.lane || row?.module
       if (id && (audioTypes.has(get(id)?.kind) || editor.view.together?.ids.includes(id)))
         highlight(id)
     },

@@ -14,7 +14,7 @@ To scale a response twice, click its **×** menu and choose **Multiply by…**. 
 
 To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
 
-To process several parts together, choose **+ FX → Group parts…** under Shared. Parts on **Direct** skip the groups. Every part reaches the inserts after Groups. The Echo send is independent.
+To share an effect, choose **+ FX → Group parts…** under Shared. **Output** moves a part into the group. **Send** adds a copy with its own level. Right-click a part or pad and choose **Send to… → New Room** for a fully wet return. Echo has a separate send on Amp.
 
 Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click **Edit**, right-click a frame and paste. You can also drop a single-cycle WAV on the drawing. The entire cut or file becomes one period.
 

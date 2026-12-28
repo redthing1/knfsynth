@@ -1,7 +1,7 @@
 import { div, $, mark } from '../fabric/elements.js'
 import { clamp } from '../model/patch.js'
 import { refresh } from './live.js'
-import { editorRegion, into } from './scroll.js'
+import { editorRegion, into, showEditor } from './scroll.js'
 
 // Keep control sizes independent of the host surfaces. More room can reveal
 // extra editors, but resizing never reloads a patch or touches audio state.
@@ -135,7 +135,11 @@ function resizeSurface(selected) {
   const observe = new ResizeObserver(() => {
     const board = $('.board', editors)
     const saved = anchor
-    if (board?.fit) board.fit()
+    if (board?.fit) {
+      board.fit()
+      selected()
+      refresh()
+    }
     const editing = $('.mod-mark[aria-expanded="true"]', editors)
     if (editing) {
       into(editing, editorRegion(editing))
@@ -143,12 +147,10 @@ function resizeSurface(selected) {
       const node = saved,
         area = editorRegion(node),
         active = document.activeElement
-      into(node.offsetHeight > area.clientHeight && node.contains(active) ? active : node, area)
+      if (node.offsetHeight > area.clientHeight && node.contains(active)) into(active, area)
+      else showEditor(node, area)
     }
-    if (board) {
-      selected()
-      refresh()
-    } else track()
+    track()
   })
   observe.observe(editors)
 }
