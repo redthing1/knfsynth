@@ -95,10 +95,10 @@ void show_layer(
   for (auto& source : layer.sources) {
     describe(source.controls);
     const auto& m = source.controls.spec();
-    if (m.kind() == module_kind::table && m.values(note.scope).clock() != 3) {
+    if (m.kind() == module_kind::table && m.values(note.scope).on()) {
       const auto head = source.voices.head(note.slot);
-      if (head.x >= 0 && m.values(note.scope).on()) {
-        sink.scan(m.id, head.x * 100, head.y * 100, head.returning);
+      if (head.x >= 0) {
+        sink.table(m.id, head, m.values(note.scope).clock() != 3);
       }
     }
     const auto cursor = source.voices.cursor(note.slot);

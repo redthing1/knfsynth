@@ -31,7 +31,7 @@ import { insertButton } from './insert_actions.js'
 import { addSound } from './source_picker.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, deskSpace, sizeBoard } from './board.js'
-import { get, part, val, editor } from './context.js'
+import { get, part, val, editor, harmonicSelection } from './context.js'
 import { level, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
@@ -392,8 +392,12 @@ function workspace() {
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null
   // a different stroke or undo can change both the selection and its audio outlet.
-  if (s.band === 'frame' || s.band === 'contact') {
-    if (s.monitor !== v.drawingId) listen('')
+  if (s.band === 'frame' || s.band === 'contact' || s.band === 'harmonics') {
+    if (
+      s.monitor !== v.drawingId ||
+      (s.band === 'harmonics' && harmonicSelection(get(s.monitor)).v.mode === 'Wave')
+    )
+      listen('')
     else followSelection(get(s.monitor), s.band)
   }
   context()

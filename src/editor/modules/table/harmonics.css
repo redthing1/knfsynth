@@ -1,0 +1,127 @@
+.knf .cycle-tools .kf-group {
+  grid-template-columns: auto auto;
+}
+.knf .cycle-tools .segment,
+.knf .harmonic-tools .segment {
+  padding-inline: 6px;
+}
+.knf .harmonic-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  --knf-button: 19px;
+  --knf-number-width: 68px;
+}
+.knf .harmonic-tools {
+  flex: none;
+  padding-bottom: 7px;
+  gap: 6px;
+}
+.knf .harmonic-read {
+  font-variant-numeric: tabular-nums;
+  gap: 5px;
+}
+.harmonic-number {
+  min-width: 31px;
+  text-align: right;
+}
+.knf .harmonic-editor .kf-btn.key {
+  font-size: var(--knf-compact);
+  gap: 3px;
+  padding-inline: 5px;
+}
+.knf .harmonic-editor .key .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.harmonic-editor .plot.harmonic-bars {
+  min-height: 62px;
+  background-color: var(--knf-well);
+}
+.harmonic-shade {
+  fill: var(--knf-well);
+}
+.knf .bank-axis.harmonic-strip {
+  display: grid;
+  gap: 0;
+  cursor: ew-resize;
+}
+.harmonic-strip .bar-tick {
+  color: var(--knf-muted);
+}
+.harmonic-strip .bar-tick.chosen {
+  color: var(--knf-ink);
+  background: var(--knf-key);
+}
+.knf .harmonic-navigation {
+  padding-top: 6px;
+  flex: none;
+  gap: 7px;
+}
+.harmonic-navigation .plot.harmonic-map {
+  background: var(--knf-well);
+  min-height: 19px;
+  cursor: ew-resize;
+}
+.knf .harmonic-navigation .key {
+  min-width: 65px;
+  font-variant-numeric: tabular-nums;
+}
+.plot.harmonic-map path.peaks {
+  stroke: var(--knf-muted);
+  stroke-width: 1.75;
+}
+.harmonic-map rect {
+  fill: var(--knf-ink);
+  fill-opacity: 0.12;
+  stroke: var(--knf-ink);
+  vector-effect: non-scaling-stroke;
+}
+@container cycle (max-width:421px) {
+  .knf .cycle-edit .cycle-tools .segment,
+  .knf .harmonic-tools .segment {
+    padding-inline: 3px;
+  }
+  .knf .harmonic-tools {
+    gap: 4px;
+  }
+  .knf .harmonic-editor {
+    padding-inline: 6px;
+  }
+  .knf .harmonic-read {
+    gap: 2px;
+  }
+  .harmonic-number {
+    min-width: 18px;
+  }
+}
+@container editors (max-height:313px) {
+  .knf .harmonic-editor {
+    padding-block: 4px;
+  }
+  .knf .harmonic-tools {
+    padding-bottom: 4px;
+  }
+  .knf .harmonic-navigation {
+    padding-top: 3px;
+  }
+  .knf .harmonic-editor .plot.harmonic-bars {
+    min-height: 40px;
+  }
+}
+@container editors (width <= 640px) and (width > 331px) and (height < 320px) {
+  .knf .spectral {
+    grid-template-rows: 29px minmax(122px, 1fr) 74px;
+    grid-template-columns: minmax(212px, 1fr) minmax(111px, 24%);
+  }
+  .knf .spectral .cycle-result .set-target span,
+  .knf .spectral .cycle-result .wave-blend .kf-icon {
+    display: none;
+  }
+}
+@container cycle (max-width:350px) {
+  .knf .harmonic-tools {
+    flex-wrap: wrap;
+  }
+}

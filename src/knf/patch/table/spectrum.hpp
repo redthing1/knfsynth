@@ -10,6 +10,7 @@ struct bin {
 
 using coefficients = std::vector<bin>;
 coefficients spectrum_of(const wavetable::cycle&);
+wavetable::cycle synthesize(std::span<const bin> harmonics);
 std::span<const wavetable::band> bands(unsigned resolution) noexcept;
 void transform(std::span<bin>, bool inverse) noexcept;
 unsigned storage_size(unsigned resolution) noexcept;

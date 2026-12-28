@@ -21,8 +21,14 @@ struct harmonic_state {
   void update(const control_values&, const harmonic_frames&, unsigned count) noexcept;
 };
 
+struct table_passband {
+  float hz{}, gain{};
+  unsigned full{}, upper{};
+};
+
 struct table_position {
   double x{-1}, y{}, from{};
+  table_passband pass{};
 };
 
 struct member_shift {

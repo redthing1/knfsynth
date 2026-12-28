@@ -211,6 +211,19 @@ void instrument::listen(node_id id, unsigned outlet) noexcept {
   mix.listen(id, outlet, !now);
 }
 
+bool instrument::listen_cycle(node_id id, drawing_data& wave) noexcept {
+  if (!loaded) {
+    return false;
+  }
+  const auto found = loaded->index.find(id);
+  auto* source = found == loaded->index.end() ? nullptr : found->second.generator;
+  if (!source || !source->voices.isolate(wave)) {
+    return false;
+  }
+  listen(id, dsp::source_voices::selected_cycle);
+  return true;
+}
+
 bool instrument::set(const edit& change) noexcept {
   if (!loaded) {
     return false;

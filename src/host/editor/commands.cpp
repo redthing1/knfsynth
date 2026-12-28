@@ -109,7 +109,11 @@ void commands::apply(
   } else if (auto* loop = std::get_if<preview>(&command)) {
     synth.loop(loop->play);
   } else if (auto* probe = std::get_if<listen>(&command)) {
-    synth.listen(probe->id, probe->outlet);
+    if (std::holds_alternative<std::monostate>(probe->cycle)) {
+      synth.listen(probe->id, probe->outlet);
+    } else {
+      synth.listen_cycle(probe->id, probe->cycle);
+    }
   } else if (auto* part = std::get_if<solo>(&command)) {
     synth.solo(part->id);
   } else if (auto* amount = std::get_if<expression>(&command)) {

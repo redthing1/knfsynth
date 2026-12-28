@@ -34,6 +34,7 @@ struct preview {
 struct listen {
   node_id id;
   unsigned outlet;
+  drawing_data cycle{};
 };
 
 struct solo {

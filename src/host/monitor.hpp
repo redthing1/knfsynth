@@ -9,7 +9,7 @@ using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<
 
 class monitor : public player::note_listener, private player::meter_sink {
   // each part can report timing, playback cursors and both sides of each return.
-  static constexpr auto max_values = limits::parts * (5 + 5 * limits::chain) + 2 * limits::bus +
+  static constexpr auto max_values = limits::parts * (5 + 7 * limits::chain) + 2 * limits::bus +
                                      player::input_count + 1 + 3 * limits::modulators +
                                      limits::routes;
   static constexpr unsigned header = 16;
@@ -27,7 +27,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void active(node_id, player::part_meter) noexcept override;
   void resolved(node_id, unsigned port, double value) noexcept override;
   void decay(node_id, double age, double selected) noexcept override;
-  void scan(node_id, double x, double y, double returning) noexcept override;
+  void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
   void cursor(node_id, double) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
   void loss(node_id, double input, double cells) noexcept override;

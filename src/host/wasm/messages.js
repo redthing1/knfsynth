@@ -58,7 +58,7 @@ function encodeTo(send, prepare) {
         provide(m.patch, fresh)
       }
     }
-    const data = message(m)
+    let data = message(m)
     if (!data) return
     if (data.type === 'program') {
       const { body, batches } = program(data.patch, data.restart)
@@ -70,13 +70,22 @@ function encodeTo(send, prepare) {
       delete data.patch
     }
     if (data.type === 'phrase') data.data = bytes(data.data)
+    // the headphones use the same worker and bounded transfers as edits.
+    if (data.type === 'listen' && data.cycle) {
+      const probe = { kind: 'table', target: data.id, local: 0, drawing: data.cycle, listen: true }
+      data = { type: 'panel', changes: [probe] }
+    }
     if (data.type === 'panel')
       for (const c of data.changes) {
         if (prepare && c.kind === 'table' && c.drawing) {
           // consecutive points in a drag may replace a job still waiting to
           // start. a key, a parameter edit or a graph change ends that run.
           const single = data.changes.length === 1
-          const same = single && previous?.target === c.target && previous.local === c.local
+          const same =
+            single &&
+            previous?.target === c.target &&
+            previous.local === c.local &&
+            previous.listen === c.listen
           const pending = same ? previous.drawing : undefined
           c.drawing = prepare(tableSource(c.drawing), pending)
           if (single) queued = c

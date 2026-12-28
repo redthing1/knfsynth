@@ -93,6 +93,7 @@ function monitor(nodeIds, announce) {
     const parts = [],
       cursor = {},
       scan = {},
+      passband = {},
       decay = {},
       loss = {},
       cells = {},
@@ -125,6 +126,10 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort) scan[key] = { seek: value }
       else if (type === scanPort + 1) scan[key].row = value
       else if (type === scanPort + 2) scan[key].home = value
+      else if (type === scanPort + 3) passband[key] = { hz: value }
+      else if (type === scanPort + 4) passband[key].full = value
+      else if (type === scanPort + 5) passband[key].upper = value
+      else if (type === scanPort + 6) passband[key].gain = value
       else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
@@ -139,6 +144,7 @@ function monitor(nodeIds, announce) {
       accents,
       cursor,
       scan,
+      passband,
       decay,
       loss,
       cells,

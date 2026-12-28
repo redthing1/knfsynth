@@ -156,6 +156,14 @@ function apply(s, v, r) {
     )
       v.frames[key] = x
     else if (
+      /^spectrum[01](?:n\d+[AB])?$/.test(suffix) &&
+      ['Wave', 'Level', 'Phase'].includes(x?.mode) &&
+      Number.isInteger(x.i) &&
+      x.i > 0 &&
+      x.i < patchLimits.tableSamples / 2
+    )
+      v.frames[key] = { mode: x.mode, i: x.i }
+    else if (
       (suffix === 'partial' || /^partial[01](?:n\d+[AB])?$/.test(suffix)) &&
       bank.modes.includes(x?.mode) &&
       Number.isInteger(x.i) &&

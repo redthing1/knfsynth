@@ -25,6 +25,7 @@ std::array<wavetable::point, 4> cycles;
 std::array<wavetable::row, 2> rows;
 table_mode blend;
 std::vector<float> period_samples;
+table::coefficients bins;
 dsp::harmonic_state harmonics;
 contour_shape line;
 control_values movement;
@@ -460,9 +461,22 @@ float* wave_cycle(unsigned index, double at, unsigned size) KNF_EXPORT(wave_cycl
 
 const table::bin* wave_spectrum() KNF_EXPORT(wave_spectrum) {
   static_assert(sizeof(table::bin) == 2 * sizeof(float));
-  static table::coefficients bins;
   bins = table::spectrum_of(cycles.front().samples);
   return bins.data();
+}
+
+table::bin* wave_coefficients(unsigned size) KNF_EXPORT(wave_coefficients) {
+  if (!wavetable::accepts(size)) {
+    return nullptr;
+  }
+  bins.resize(size / 2);
+  return bins.data();
+}
+
+const float* wave_synthesize() KNF_EXPORT(wave_synthesize) {
+  auto& samples = cycles.front().samples;
+  samples = table::synthesize(bins);
+  return samples.data();
 }
 
 bool wave_row(

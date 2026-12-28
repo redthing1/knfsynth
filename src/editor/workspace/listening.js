@@ -6,9 +6,11 @@ import {
   editor,
   modeSelection,
   cycleSelection,
+  harmonicSelection,
   contactSelection,
   val
 } from './context.js'
+import { isolate } from '../model/harmonics.js'
 import { contact } from '../model/contact.js'
 import { refresh, live } from './live.js'
 
@@ -29,7 +31,12 @@ function monitor(id, band = '') {
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'mode') index = modeSelection(get(id)).i
   if (s.band === 'contact') index = contactSelection(get(id)).i
-  editor.audio.listen(id, s.band, index)
+  let cycle
+  if (s.band === 'harmonics') {
+    const { v, samples, aligned } = harmonicSelection(get(id))
+    cycle = isolate(samples, v.i, v.last, aligned)
+  }
+  editor.audio.listen(id, s.band, index, cycle)
   monitorLabel()
   refresh()
 }
@@ -77,6 +84,7 @@ function tapName(m, band) {
   if (band === 'input') return m.name + ' input'
   if (band === 'high') return 'High harmonics'
   if (band === 'frame') return 'Selected frame'
+  if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'mode') return 'Selected resonance'
   if (band === 'contact') return 'Selected contact'
   if (band === 'group') return 'Partial group'
@@ -123,6 +131,10 @@ function monitorLabel() {
       return (
         (val(m, 'cycles').rows.length > 1 ? 'Row ' + (row + 1) + ' · ' : '') + 'Frame ' + (i + 1)
       )
+    }
+    if (s.band === 'harmonics') {
+      const { v } = harmonicSelection(m)
+      return v.i === v.last ? 'Harmonic ' + v.i : 'Harmonics ' + v.i + '–' + v.last
     }
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
     if (s.band === 'contact') {

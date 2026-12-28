@@ -150,6 +150,10 @@ public:
     blend = band == levels.data() || band[-1].harmonics >= waves.bandwidth()
                 ? 0
                 : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
+    // the editor can show the same taper even when warp changes the safe range.
+    cursor.pass.upper = band->harmonics;
+    cursor.pass.full = blend ? band[-1].harmonics : band->harmonics;
+    cursor.pass.gain = float(1 - blend);
   }
 
   // one X/Y move applies to both copies and both bandwidths. keep it

@@ -32,7 +32,7 @@ struct meter_sink {
   virtual void active(node_id, part_meter) noexcept = 0;
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void decay(node_id, double age, double selected) noexcept = 0;
-  virtual void scan(node_id, double x, double y, double returning) noexcept = 0;
+  virtual void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
   virtual void loss(node_id, double input, double cells) noexcept = 0;
@@ -123,6 +123,7 @@ public:
   void reset() noexcept;
   void solo(node_id) noexcept;
   void listen(node_id, unsigned outlet = 0) noexcept;
+  bool listen_cycle(node_id, drawing_data&) noexcept;
 
   void render(std::span<float> left, std::span<float> right) noexcept;
   snapshot inspect(node_id pad = 0) const noexcept;

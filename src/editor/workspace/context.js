@@ -107,6 +107,18 @@ export function cycleSelection(m) {
   return frameAt(val(m, 'cycles'), index, val(m, 'seek') * 0.01, val(m, 'row') * 0.01)
 }
 
+export function harmonicSelection(m) {
+  const key = editor.session.frameKey(m, 'spectrum')
+  const v = (editor.view.frames[key] ||= { mode: 'Wave', i: 1 })
+  const { row, i } = cycleSelection(m)
+  const grid = val(m, 'cycles')
+  const { samples } = grid.rows[row].frames[i]
+  const total = samples.length / 2 - 1
+  v.i = Math.min(v.i, total)
+  v.last = Math.min(total, Math.max(v.i, v.last ?? v.i))
+  return { v, total, samples, aligned: grid.blend === 'aligned' }
+}
+
 function frame(m) {
   return editor.view.frames[m.id] || 0
 }

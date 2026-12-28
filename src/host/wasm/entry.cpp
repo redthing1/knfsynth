@@ -177,6 +177,10 @@ bool draw(node_id id, unsigned scope, unsigned index) KNF_EXPORT(draw) {
          audio->synth.replace_drawing(id, stroke(scope), edits.entries[index]);
 }
 
+bool listen_cycle(node_id id, unsigned index) KNF_EXPORT(listen_cycle) {
+  return index < edits.entries.size() && audio->synth.listen_cycle(id, edits.entries[index]);
+}
+
 void end_edits() KNF_EXPORT(end_edits) {
   edits.work.clear();
   edits.entries.clear();

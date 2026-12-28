@@ -3,14 +3,15 @@ import { div, span, row, head, panel, gap, icon, short } from '../../fabric/elem
 import { canvas } from '../../fabric/plot.js'
 import { openCommands, onContext } from '../../fabric/menu.js'
 import { clamp } from '../../model/patch.js'
-import { shapes, cycle, line, moveFrame, smooth, cycleScale } from '../../model/wavetable.js'
+import { line, moveFrame, smooth, cycleScale } from '../../model/wavetable.js'
 import { editor, val } from '../../workspace/context.js'
-import { drag, knob, pair } from '../../workspace/controls.js'
+import { drag, knob, pair, segments } from '../../workspace/controls.js'
 import { audioDrop } from '../../workspace/audio_file.js'
 import { tap } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
 import { cycleTrace } from './spectrum.js'
+import { harmonics, harmonicView } from './harmonics.js'
 import { filmstrip } from './frames.js'
 import {
   grid,
@@ -18,6 +19,7 @@ import {
   frameData,
   current,
   select,
+  replacements,
   frameActions,
   loadCycle,
   transform,
@@ -88,7 +90,17 @@ function pencil(m) {
   })
 }
 
-function tools(m) {
+function tools(m, v) {
+  const shape = v.mode === 'Wave'
+  const mode = segments(
+    'Frame editor',
+    ['Wave', 'Harmonics'],
+    shape ? 'Wave' : 'Harmonics',
+    (name) => {
+      v.mode = name === 'Wave' ? 'Wave' : 'Level'
+      editor.redraw.editors()
+    }
+  )
   const index = span(
     'frame-number',
     span('frame-word', 'Frame '),
@@ -101,14 +113,9 @@ function tools(m) {
     () => frame(m).at * 100,
     (frames, value) => moveFrame(frameData(m, frames), current(m), value * 0.01)
   )
-  const choices = Object.keys(shapes).map((name) =>
-    icon(
-      'Replace with ' + name,
-      name.toLowerCase(),
-      () => transform(m, (a) => cycle(name, a.length)),
-      'key'
-    )
-  )
+  const choices =
+    shape &&
+    replacements(m).map(({ name, icon: glyph, action }) => icon(name, glyph, action, 'key'))
   const clear = icon('Remove frame', 'minus', () => remove(m))
   clear.disabled = frameData(m).length === 1
   return head(
@@ -116,9 +123,11 @@ function tools(m) {
     index,
     location,
     tap(m, 'frame'),
+    mode,
     gap(),
-    row('cycle-shapes', choices),
-    short('Smooth selected frame', 'Smooth', () => transform(m, smooth), 'key cycle-smooth'),
+    shape && row('cycle-shapes', choices),
+    shape &&
+      short('Smooth selected frame', 'Smooth', () => transform(m, smooth), 'key cycle-smooth'),
     clear,
     menu('Frame actions', () => frameActions(m), '', 'plain')
   )
@@ -167,11 +176,17 @@ function playback(m) {
 
 export function tableEditor(m) {
   select(m, current(m))
-  const edit = panel('cycle-edit', tools(m), div('cycle-window', pencil(m)))
+  const view = harmonicView(m)
+  const shape = view.v.mode === 'Wave'
+  const edit = panel(
+    'cycle-edit',
+    tools(m, view.v),
+    shape ? div('cycle-window', pencil(m)) : harmonics(m, view)
+  )
   const page = div(
     'cycle-editor',
     panel('cycle-top', filmstrip(m)),
-    div('cycle-work', edit, playback(m))
+    div(shape ? 'cycle-work' : 'cycle-work spectral', edit, playback(m))
   )
   page.dataset.module = m.id
   return page

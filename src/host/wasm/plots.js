@@ -213,6 +213,16 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, ptr, samples.length)
     },
+    cycleFromSpectrum(bins) {
+      const size = bins.length
+      const ptr = api.wave_coefficients(size)
+      bind()
+      if (!ptr) throw Error('Invalid spectrum size')
+      new Float32Array(buffer, ptr, size).set(bins)
+      const wave = api.wave_synthesize()
+      bind()
+      return new Float32Array(buffer, wave, size)
+    },
     period(samples, size = limits.cycleSamples) {
       const ptr = api.period_input(samples.length)
       bind()

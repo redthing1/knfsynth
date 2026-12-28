@@ -122,7 +122,7 @@ function playback(port, { update, error }) {
     }
     pending.clear()
     post({ type: 'program', patch: p, solo, restart, phases, revision: ++rev })
-    if (replace) post(listen)
+    if (replace || (listen.cycle && !restart)) post(listen)
     if (restart) restore()
   }
   function queue(change) {
@@ -163,8 +163,9 @@ function playback(port, { update, error }) {
       active.solo = id
       post({ type: 'solo', id })
     },
-    listen(id, band = '', index = 0) {
+    listen(id, band = '', index = 0, cycle) {
       listen = { type: 'listen', id, band, index }
+      if (cycle) listen.cycle = cycle
       post(listen)
     },
     stop() {

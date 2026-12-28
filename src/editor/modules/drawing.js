@@ -7,23 +7,31 @@ import { live } from '../workspace/live.js'
 
 // follow the selected item without creating a stroke override. a drag
 // commits as one edit even when it crosses many intermediate values.
-export function drawingNumber(m, spec, read, write) {
+export function drawingNumber(m, spec, read, write, capture) {
   const s = editor.session
   const p = new Parameter({ ...spec, initial: read() })
-  let held = false
+  let held = false,
+    original
   p.onValue((_, external) => {
     if (external || s !== editor.session || get(m.id) !== m) return
     if (p.editing && !held) {
       held = true
       s.begin(p.name)
     }
-    s.reshape(m, (drawing) => write(drawing, p.value))
+    if (capture && !original) original = capture()
+    s.reshape(m, (drawing) => write(drawing, p.value, original, held))
+    if (!held) original = undefined
   })
   const end = p.end.bind(p)
   p.end = (cancel) => {
     end(cancel)
-    if (held && s === editor.session) s.finish(cancel)
+    if (held && s === editor.session) {
+      if (!cancel && original?.deferred)
+        s.reshape(m, (drawing) => write(drawing, p.value, original, false))
+      s.finish(cancel)
+    }
     held = false
+    original = undefined
   }
   return live(number(p), () => {
     if (!p.editing) p.set(read(), true)
@@ -65,9 +73,15 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
         inspect(a.i)
         return
       }
+      const preview = q.ev.type !== 'pointerup'
+      if (tool.adjust) {
+        a.write = true
+        tool.adjust(q, preview)
+        return
+      }
       const i = a.fine ? a.start : index(q.x)
       const h = height(q)
-      if (a.write && a.i === i && !a.fine && h === a.h) return
+      if (a.write && a.i === i && !a.fine && h === a.h && (preview || !tool.deferred)) return
       a.write = true
       select(i)
       editor.session.reshape(m, (drawing) => {
@@ -79,6 +93,7 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
               : tool.value(fraction)
           tool.set(drawing, j, value)
         }
+        tool.finish?.(drawing, preview)
       })
       a.i = i
       a.h = h

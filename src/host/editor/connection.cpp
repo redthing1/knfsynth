@@ -277,7 +277,20 @@ result connection::receive(std::string_view packet) {
   } else if (type == "solo") {
     message = solo{number(data, "id")};
   } else if (type == "listen") {
-    message = listen{number(data, "id"), number(data, "outlet")};
+    listen probe{number(data, "id"), number(data, "outlet")};
+    if (const auto wave = get(data, "cycle")) {
+      reader decoder;
+      auto prep = cycles(decoder, wave, nullptr);
+      if (decoder.error) {
+        return result::invalid;
+      }
+      probe.cycle = make_drawing(std::move(prep).complete());
+      if (!valid_drawing(module_kind::table, probe.cycle) ||
+          drawing_as<wavetable>(probe.cycle).size() != 1) {
+        return result::invalid;
+      }
+    }
+    message = std::move(probe);
   } else if (type == "bend") {
     message = expression{expression::bend, yyjson_get_num(get(data, "value"))};
   } else if (type == "pressure") {

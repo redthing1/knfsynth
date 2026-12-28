@@ -5,6 +5,8 @@ import { monoSamples } from '../../model/material.js'
 import { openAudio } from '../../workspace/audio_file.js'
 import { nearestFrame } from '../../../knf/patch/frames.js'
 import {
+  cycle,
+  shapes,
   frameAt,
   readPeriod,
   fitCycle,
@@ -154,6 +156,16 @@ export function loadCycle(m, file) {
   })
 }
 
+export function replacements(m) {
+  return Object.keys(shapes).map((name) =>
+    cmd(
+      'Replace with ' + name,
+      () => transform(m, (a) => cycle(name, a.length)),
+      name.toLowerCase()
+    )
+  )
+}
+
 export function frameActions(m) {
   const i = current(m)
   const frames = frameData(m)
@@ -176,6 +188,7 @@ export function frameActions(m) {
   const copyAt = insertAt(frames, frames[i].at)
   if (copyAt >= 0 && room(m)) commands.push(cmd('Duplicate frame', () => add(m, copyAt, samples)))
   commands.push(
+    ...replacements(m),
     cmd('Invert', () => transform(m, (a) => a.map((x) => -x))),
     cmd('Reverse', () => transform(m, (a) => a.map((_, i) => a[(a.length - i) % a.length]))),
     cmd('Smooth', () => transform(m, smooth)),

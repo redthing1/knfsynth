@@ -59,6 +59,7 @@ function commands() {
       case 'focus':
         return { type: m.type, pad: id(m.pad) }
       case 'listen':
+        if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
         return {
           type: m.type,
           id: id(m.id),

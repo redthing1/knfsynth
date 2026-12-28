@@ -73,6 +73,7 @@ function notify(type, object) {
     if (
       s.monitor &&
       (!get(s.monitor) ||
+        ((s.band === 'frame' || s.band === 'harmonics') && get(s.monitor).kind !== 'table') ||
         (s.band === 'mode' && get(s.monitor).kind !== 'body') ||
         (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
         (s.band === 'high' && get(s.monitor).kind !== 'wave') ||

@@ -67,6 +67,29 @@ coefficients spectrum_of(const wavetable::cycle& input) {
   return spectrum;
 }
 
+wavetable::cycle synthesize(std::span<const bin> harmonics) {
+  const auto size = unsigned(2 * harmonics.size());
+  if (!wavetable::accepts(size)) {
+    return {};
+  }
+
+  // brushes supply only the change to the audible harmonics. leave DC
+  // and Nyquist in the source wave, including on imported recordings.
+  coefficients work(size);
+  for (unsigned h = 1; h < harmonics.size(); ++h) {
+    const auto [x, y] = harmonics[h];
+    work[h] = {x, y};
+    work[size - h] = {x, -y};
+  }
+  transform(work, true);
+
+  wavetable::cycle time(size);
+  for (unsigned i = 0; i < size; ++i) {
+    time[i] = work[i].real;
+  }
+  return time;
+}
+
 } // namespace knf::table
 
 namespace knf {

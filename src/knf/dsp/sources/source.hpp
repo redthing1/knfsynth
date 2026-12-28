@@ -124,10 +124,13 @@ class source_voices {
       stroke previous{};
       double amount{};
       table_position preview{};
+      double fading{};
+      bool isolated{};
       table_path path{};
     };
 
     std::array<drawing_data, 3> history;
+    drawing_data isolated, former;
     std::array<transition, limits::voices> notes;
 
     void replace(const module_spec&, stroke, drawing_data&) noexcept;
@@ -156,6 +159,8 @@ class source_voices {
   std::array<output_state, limits::voices> outputs;
 
 public:
+  static constexpr unsigned selected_cycle = limits::table_frames + 1;
+  bool isolate(drawing_data&) noexcept;
   void prepare(module_kind);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;
   void reset(unsigned slot, phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
@@ -182,11 +187,12 @@ public:
 
   struct table_meter {
     double x, y, returning;
+    table_passband pass;
   };
 
   table_meter head(unsigned slot) const noexcept {
     const auto position = engines.get<oscillator_bank>(slot).position();
-    return {position.x, position.y, edits->notes[slot].path.returning()};
+    return {position.x, position.y, edits->notes[slot].path.returning(), position.pass};
   }
 
   double cursor(unsigned slot) const noexcept {

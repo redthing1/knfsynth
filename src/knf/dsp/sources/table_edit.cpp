@@ -5,6 +5,22 @@
 
 namespace knf::dsp {
 
+bool source_voices::isolate(drawing_data& wave) noexcept {
+  const auto* prepared = std::get_if<drawing_ptr<wavetable>>(&wave);
+  if (!edits || !prepared || !prepared->get() || prepared->get()->size() != 1) {
+    return false;
+  }
+
+  // keep both ends of a short transition. the host reclaims the outgoing
+  // drawing after the audio thread has finished with it.
+  edits->former.swap(edits->isolated);
+  edits->isolated.swap(wave);
+  for (auto& note : edits->notes) {
+    note.fading = note.isolated ? 1 : 0;
+  }
+  return true;
+}
+
 void source_voices::table_edit::replace(
     const module_spec& model, stroke scope, drawing_data& retired
 ) noexcept {
@@ -117,7 +133,10 @@ void source_voices::table_edit::render(
   if (outlet) {
     // listen from the live phase and stereo layout. only the copy ignores
     // position modulation. switching frames glides over one control interval.
-    const auto& waves = drawing_as<wavetable>(model.drawing);
+    note.isolated =
+        outlet == selected_cycle && std::holds_alternative<drawing_ptr<wavetable>>(isolated);
+    const auto& drawing = note.isolated ? isolated : model.drawing;
+    const auto& waves = drawing_as<wavetable>(drawing);
     const unsigned frame = std::min(outlet, waves.size()) - 1;
     auto locked = bank;
     auto controls = model.values;
@@ -128,7 +147,11 @@ void source_voices::table_edit::render(
 
     auto fade = note.amount;
     source_output detail;
-    render_table(locked, {controls, model.drawing}, time, input, older, fade, detail);
+    if (note.isolated) {
+      render_table(locked, {controls, drawing}, time, input, former, note.fading, detail);
+    } else {
+      render_table(locked, {controls, drawing}, time, input, older, fade, detail);
+    }
     note.preview = locked.position();
     std::copy_n(detail.audio.begin(), time.frames, out.detail.begin());
     if (detail.stereo) {
@@ -136,6 +159,7 @@ void source_voices::table_edit::render(
     }
   } else {
     note.preview = {};
+    note.isolated = false;
   }
   if (model.values.clock() == 3) {
     note.path = {};

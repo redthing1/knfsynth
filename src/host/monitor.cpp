@@ -95,13 +95,21 @@ void monitor::decay(node_id id, double age, double selected) noexcept {
   record(14, id, selected);
 }
 
-void monitor::scan(node_id id, double x, double y, double returning) noexcept {
+void monitor::table(
+    node_id id, const dsp::source_voices::table_meter& head, bool moving
+) noexcept {
   // leave the resolved controls intact. the moving playhead can be far
   // from either endpoint, especially under modulation.
   constexpr auto first = 16 + limits::ports;
-  record(first, id, x);
-  record(first + 1, id, y);
-  record(first + 2, id, returning);
+  if (moving) {
+    record(first, id, head.x * 100);
+    record(first + 1, id, head.y * 100);
+    record(first + 2, id, head.returning);
+  }
+  record(first + 3, id, head.pass.hz);
+  record(first + 4, id, head.pass.full);
+  record(first + 5, id, head.pass.upper);
+  record(first + 6, id, head.pass.gain);
 }
 
 void monitor::cursor(node_id id, double value) noexcept {
