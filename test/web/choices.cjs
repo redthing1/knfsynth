@@ -207,6 +207,37 @@ test('a silent branch is audible before its fader without touching the running m
   assert.deepEqual(s.p, prior)
 })
 
+test('audition follows the innermost silent return through a bypassed mixer', () => {
+  const s = sound('init')
+  const main = insertChoice(s, s.group[0], 'parallel').commit()
+  const outer = main.lanes[0]
+  const split = insertChoice(s, outer, 'parallel').commit()
+  const inner = split.lanes[0]
+  const trial = () => insertChoice(s, inner, 'ladder').hear()
+  assert.equal(trial().monitor, undefined)
+  const wet = play(trial().patch, inner)(4096).samples
+  const dry = play(s.p, inner)(4096).samples
+  assert.ok(difference(wet, dry) > 0.001)
+
+  main.on = 0
+  assert.equal(trial().monitor, outer.id)
+  for (const [control, key] of [
+    [inner, 'on'],
+    [inner, 'level'],
+    [split, 'on'],
+    [split, 'mix']
+  ]) {
+    const saved = control[key]
+    control[key] = 0
+    const prior = copy(s.p)
+    const { patch, monitor } = trial()
+    assert.equal(monitor, inner.id)
+    assert.deepEqual(s.p, prior)
+    assert.deepEqual(play(patch, inner)(4096).samples, wet)
+    control[key] = saved
+  }
+})
+
 test('a group previews a pad feeding the insert, including a send through a nested path', () => {
   const s = sound('kit')
   const arm = s.p.parts.find((b) => b.pad !== s.pad)

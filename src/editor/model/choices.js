@@ -8,13 +8,16 @@ import { canFeed, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
 import { pasteInsert, pasteSource } from './transfer.js'
 
-// choose the note at the input of the edited path. a new parallel path
-// starts at zero, so listen before that fader until it joins the sum.
+// listen before the nearest muted return. this keeps the rest of the
+// audible path intact, including any processors that follow the edit.
 function destination(s, target) {
   if (!target || (target.kind !== 'lane' && !chain.isInsert(target))) return {}
   const path = chain.path(s.p, target)
   const group = path.find((step) => step.stage.kind === 'groups')?.lane
-  const before = path.findLast(({ lane }) => !s.val(lane, 'level'))?.lane
+  const before = path.findLast(
+    ({ lane, stage }) =>
+      !s.val(lane, 'on') || !s.val(lane, 'level') || !s.val(stage, 'on') || !s.val(stage, 'mix')
+  )?.lane
   return { group, before }
 }
 
