@@ -80,6 +80,9 @@
     "retroChirp": { "category": "Breakbeats", "pad": "n172", "dock": "Pattern", "velocity": 112 },
     "footfall": { "category": "Breakbeats", "pad": "n5", "dock": "Pattern", "velocity": 112 },
     "pip": { "category": "Breakbeats", "pad": "n60", "dock": "Pattern", "velocity": 112 },
+    "canopy": { "category": "Jungle", "pad": "n11", "dock": "Pattern", "velocity": 112 },
+    "wiretap": { "category": "Jungle", "pad": "n10", "dock": "Pattern", "velocity": 112 },
+    "kingfisher": { "category": "Jungle", "pad": "n12", "dock": "Pattern", "velocity": 112 },
     "palm": { "category": "Hand drums", "dock": "Strip", "zoom": 125, "velocity": 110 },
     "squeeze": {
       "category": "Hand drums",
