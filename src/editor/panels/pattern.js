@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { patternLengths } from '../../knf/patch/catalog.js'
+import { limits, patternLengths } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import {
   span,
@@ -18,8 +18,8 @@ import { onContext, openCommands } from '../fabric/menu.js'
 import { midi, fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import { addEvent } from '../model/compose.js'
-import { clamp } from '../model/patch.js'
+import { addEvent, doublePattern } from '../model/compose.js'
+import { clamp, copy } from '../model/patch.js'
 import { atStrike } from '../model/pattern_fit.js'
 import { get, tint, editor, tempo } from '../workspace/context.js'
 import { pair, drag } from '../workspace/controls.js'
@@ -27,6 +27,7 @@ import { live, motion, refresh, timed } from '../workspace/live.js'
 import { navigateSteps } from './steps.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
+import { say } from '../workspace/messages.js'
 import { browse } from '../library/browser.js'
 import { padTarget, poke, strokeTabs, tempoControl } from './play.js'
 
@@ -63,23 +64,25 @@ function chooseSource(m) {
 function sequenceHeader() {
   const { session: s } = editor,
     seq = s.p.seq
-  const length = menu(
-    'Length of pattern',
-    patternLengths.map((n) =>
-      cmd(n + ' steps', () =>
-        s.arrange('Pattern length', ({ seq }) => {
-          seq.steps = n
-          seq.events = seq.events.filter((e) => e.step < n)
-        })
-      )
-    ),
-    seq.steps + ' steps'
+  const lengths = patternLengths.map((n) =>
+    cmd(n + ' steps', () =>
+      s.arrange('Pattern length', ({ seq }) => {
+        seq.steps = n
+        seq.events = seq.events.filter((e) => e.step < n)
+      })
+    )
   )
+  const twice = seq.steps * 2
+  if (patternLengths.includes(twice) && seq.events.length && seq.events.length * 2 <= limits.events)
+    lengths.push({
+      ...cmd('Duplicate to ' + twice + ' steps', () => s.arrange('Duplicate pattern', doublePattern)),
+      separate: true
+    })
   return head(
     'pattern-head',
     tempoControl(true),
     pair(seq, 'swing', 'Swing'),
-    length,
+    menu('Length of pattern', lengths, seq.steps + ' steps'),
     gap(),
     short('Try sounds with this pattern', span('', 'Try', span('try-more', ' sounds'), '…'), () =>
       browse('try')
@@ -90,7 +93,7 @@ function sequenceHeader() {
   )
 }
 
-function add(step, pad, alt = false, key = null) {
+function add(step, { pad, key, alt = false, from } = {}) {
   const { session: s, view: v } = editor
   const pitch = key ?? pad?.key ?? v.note
   const found = s.p.seq.events.find(
@@ -100,14 +103,21 @@ function add(step, pad, alt = false, key = null) {
     pick(found)
     return
   }
+  if (s.p.seq.events.length >= limits.events) return say('Pattern full')
   if (pad && s.pad !== pad.id) selectPad(pad.id)
-  s.arrange('Add strike', (p) => {
+  s.arrange(from ? 'Paste step' : 'Add strike', (p) => {
     const e = addEvent(p, step, {
       key: pitch,
-      v: alt ? 61 : 101,
+      v: from?.v ?? (alt ? 61 : 101),
       pad: pad?.id || '',
-      alt: pad ? alt : false
+      alt: pad ? (from?.alt ?? alt) : false
     })
+    if (from) {
+      e.hold = from.hold
+      e.offset = from.offset
+      for (const [id, value] of Object.entries(from.holds))
+        if (get(id)?.kind === 'lfo') e.holds[id] = value
+    }
     v.event = e.id
   })
 }
@@ -154,7 +164,7 @@ function cells(seq, key, pad) {
       name + ' · ' + (i + 1) + stroke,
       '',
       (e) => {
-        if (!ev) add(i, pad, e.shiftKey || (pad && s.pad === pad.id && s.scope === 'B'), key)
+        if (!ev) add(i, { pad, key, alt: e.shiftKey || (s.pad === pad?.id && s.scope === 'B') })
         else if (pad && e.shiftKey) changeHit('Alternate stroke', ev, (hit) => (hit.alt = !hit.alt))
         else if (e.shiftKey || v.event === ev.id) remove(ev)
         else pick(ev)
@@ -386,10 +396,13 @@ function showPattern() {
       const pad = get(cell.dataset.slot)
       const key = pad?.key ?? Number(cell.dataset.pitch)
       const name = pad?.name ?? midi(key)
-      return openCommands(cell, name, [
-        cmd('Add ' + (pad?.main ?? name), () => add(step, pad, false, key)),
-        cmd('Add ' + (pad?.alt ?? 'soft ' + name), () => add(step, pad, true, key))
-      ], point)
+      const options = [
+        cmd('Add ' + (pad?.main ?? name), () => add(step, { pad, key })),
+        cmd('Add ' + (pad?.alt ?? 'soft ' + name), () => add(step, { pad, key, alt: true }))
+      ]
+      if (v.copiedStep)
+        options.push(cmd('Paste', () => add(step, { pad, key, from: v.copiedStep })))
+      return openCommands(cell, name, options, point)
     }
     const hit = get(cell.dataset.event)
     const pad = get(hit.pad)
@@ -407,7 +420,13 @@ function showPattern() {
           changeHit('Alternate stroke', hit, (e) => (e.alt = !e.alt))
         )
       )
-    options.push(cmd(deleteName(hit), () => remove(hit), 'trash'))
+    options.push(
+      cmd('Copy', () => {
+        v.copiedStep = copy(hit)
+        say('Step copied')
+      }),
+      cmd(deleteName(hit), () => remove(hit), 'trash')
+    )
     return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
   const timeline = div('sequence', table, lane(seq, e))

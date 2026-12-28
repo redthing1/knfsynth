@@ -14,6 +14,7 @@ import { chain, insert } from './chain.js'
 import { groups } from './groups.js'
 import {
   uid,
+  copy,
   incoming,
   lookup,
   unique,
@@ -109,6 +110,13 @@ function addEvent(p, step, values = {}) {
   const e = create('event', uid(p), 'Strike', { step, pad: '', alt: false, holds: {}, ...values })
   p.seq.events.push(e)
   return e
+}
+
+function doublePattern(p) {
+  const { seq } = p
+  const second = seq.events.map((e) => ({ ...copy(e), id: uid(p), step: e.step + seq.steps }))
+  seq.events.push(...second)
+  seq.steps *= 2
 }
 
 function addPad(p, name, key, main = 'Centre', alt = 'Ghost', choke = '') {
@@ -211,6 +219,7 @@ export {
   addSource,
   addPad,
   addEvent,
+  doublePattern,
   insert,
   route,
   multiplyVia,
