@@ -1,28 +1,33 @@
 # Play and edit
 
-Use a MIDI keyboard in the app or plug-in, or play with the letter keys. **Space** toggles the pattern. **?** shows shortcuts.
+Play the onscreen keys or pads, use the letter keys or connect a MIDI keyboard to the app or plug-in. **Space** toggles the pattern. **?** shows shortcuts.
 
 ## Choose a sound
 
-Press **/** and type a name, pad or ingredient. Click a result or use **↑ ↓** to audition. **Enter** opens the selection. **Esc** returns to your sound. **[** and **]** step through presets.
+Tap the patch name or press **/** to search. Use **↑ ↓** to preview sounds, **Enter** to open one or **Esc** to go back. **[** and **]** step through presets.
 
-**Try pattern** plays another sound with your notes. **Borrow parts** brings selected layers into your patch. Right-click the patch name to initialise the current side.
+**Try pattern** plays your notes with another sound. **Borrow parts** copies selected layers into your patch.
 
 ## Shape a sound
 
-**Rack** shows the signal path. **Desk** keeps selected modules together. **Time** aligns attacks and **Ranges** sets the keys and velocities that play each part.
+Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to align attacks and **Ranges** to set key and velocity zones.
 
-- Hold the headphones beside a module to hear it in isolation.
-- Drag a modulation source onto a control. Click the mark beside the control to change the depth.
-- Drag an envelope handle sideways to change time. Move the middle handle vertically for sustain. Hold **Shift** for precision.
-- In Drum, choose a pad and a stroke. Edit both strokes together or select one to give it its own settings.
+- On touchscreens, hold a dial to type a value or reset it. Slide sideways, then drag up or down for finer control.
+- Hold the headphones beside a module to hear it alone.
+- Drag a modulation source onto a control. Select the mark beside it to adjust the depth.
+- Drag envelope handles sideways to change timing. Drag the middle handle vertically for sustain.
+- In Drum, select a pad and edit its two strokes together or separately.
 
-## Route the signal
+## Route effects
 
-Use **+ FX** beside a source to process it before the amp. In a chain, **Series** adds the next processor. **Split here** creates parallel paths at that point. **+ Branch** adds a path to the existing split. A processor after **Join** hears the sum.
+Use **+ FX** to process a source before the amp. **Series** adds the next effect. **Split here** starts parallel paths and **+ Branch** adds another. **Join** mixes the paths back together.
 
-Use **Shared** for effects that hear all playing notes together.
+Use **Shared** to process all playing notes together.
 
 ## Keep a version
 
-The arrow between **A** and **B** copies the current side over the other. Switch sides to compare. Use the folder menu to save one side or both in a `.knf.json` file. In the browser, add saved files to **Personal** for the current window.
+Switch between **A** and **B** to compare. The arrow copies the current side over the other.
+
+The browser autosaves the last eight sounds you edit on this device. Open **Recent edits** in the folder menu to return to one.
+
+Choose **Save patch** or **Save A + B** to keep a `.knf.json` file.
