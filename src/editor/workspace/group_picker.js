@@ -1,3 +1,4 @@
+import { inputPorts } from './ports.js'
 import { div, el, gap, head, row, short, span, textButton } from '../fabric/elements.js'
 import { groups } from '../model/groups.js'
 import { unique } from '../model/patch.js'
@@ -10,7 +11,7 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
   const p = s.p
   const owner = lane ? groups.parent(p, lane) : part || p
   const sources = owner !== p
-  const candidates = groups.ports(owner)
+  const candidates = inputPorts(owner)
   const chosen = new Set(
     candidates.filter((port) =>
       lane ? port.output === lane.id : !port.band && selection.includes(port.node)

@@ -1,4 +1,5 @@
-import { portName, separated } from '../model/outlets.js'
+import { openPort, portName } from './ports.js'
+import { separated } from '../model/outlets.js'
 import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { groups } from '../model/groups.js'
@@ -30,7 +31,7 @@ function shortcut(m, b, band = false, describe = false) {
   const to = get(m.to)
   const label = separated(m) ? portName(m, band) : compactName(m)
   const name = (b?.name || 'Output') + ' · ' + portName(m, band)
-  const key = short(name, label, () => open(m.id), 'node-button')
+  const key = short(name, label, () => openPort(m, band), 'node-button')
   key.dataset.jump = m.id
   if (to) key.title += ' → ' + to.name
   if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name

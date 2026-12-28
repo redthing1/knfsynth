@@ -1,4 +1,5 @@
-import { separated, portName, restName } from '../model/outlets.js'
+import { portName } from '../workspace/ports.js'
+import { separated, restName } from '../model/outlets.js'
 import {
   shapes as patchShapes,
   synths,

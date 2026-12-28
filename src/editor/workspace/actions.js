@@ -1,4 +1,5 @@
-import { bandName, portName, separated } from '../model/outlets.js'
+import { portName } from './ports.js'
+import { bandName, separated } from '../model/outlets.js'
 import {
   modulators,
   synths,

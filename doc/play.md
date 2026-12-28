@@ -50,7 +50,7 @@ Try **Harmonics** in [Swivel](../web/index.html#swivel/desk). Drag across number
 
 Click one number to start over. Drag across bars to draw levels or phases. Shift-drag changes one bar slowly. Green marks octaves. While a note plays, dim bars fall outside the centre voice’s bandwidth. Drag the bottom strip to reach higher harmonics. **Zero phase** keeps the edited phases in the wave and ignores them on playback.
 
-To follow those harmonics through the moving sound, click **+ Group**. The gold numbers mark the playback group. Hold its headphones, then click **+ FX** there to treat just that range. Click **H 6–9** on the oscillator to return. Select a different range and click **Set group** to keep the same effects. Clearing a group keeps its path available.
+To follow those harmonics through the moving sound, click **+ Group**. The gold numbers mark the playback group. Hold its headphones, then click **+ FX** there to treat just that range. Click **H 6–9** on the oscillator or in the signal path to return. Select a different range and click **Set group** to keep the same effects. Clearing a group keeps its path available.
 
 On [Swivel B](../web/index.html#swivel/desk/b), turn up **Wire**. Harmonics 2–6 excite a string tuned to the third harmonic. Set Wire to zero to hear the original chord. Switch **Gesture** to **Tails** to adjust the scan return, string decay and note release together.
 

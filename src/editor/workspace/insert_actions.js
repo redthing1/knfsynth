@@ -1,3 +1,4 @@
+import { inputPorts, openPort } from './ports.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
@@ -133,12 +134,12 @@ function laneActions(lane) {
   if (stage.kind === 'groups') {
     list.push(cmd('Edit inputs…', () => editGroup(lane)))
     const owner = groups.parent(s.p, lane)
-    for (const { node: part, name } of groups
-      .ports(owner)
-      .filter((port) => port.output === lane.id))
+    for (const { node: part, name, band } of inputPorts(owner).filter(
+      (port) => port.output === lane.id
+    ))
       list.push(
         cmd('Open ' + (part.pad ? get(part.pad).name + ' · ' : '') + name, () =>
-          open(owner.sources ? part.id : s.editorFor(part))
+          owner.sources ? openPort(part, band) : open(s.editorFor(part))
         )
       )
     list.push(

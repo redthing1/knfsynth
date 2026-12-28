@@ -1,4 +1,4 @@
-import { separated, bandName, portName, connectBand, reunite } from './outlets.js'
+import { separated, bandName, connectBand, reunite } from './outlets.js'
 import { labels, limits } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { clean } from './cleanup.js'
@@ -15,15 +15,6 @@ const members = (p, lane) => children(p).filter((b) => (b.output || '') === (lan
 const bandTarget = (b, m) => lanes(b).find((l) => l.id === m.bandOutput)
 const bandMembers = (b, lane) =>
   (b.sources || []).filter((m) => separated(m) && m.bandOutput === (lane?.id || ''))
-
-// each row in the path picker describes one independently assignable output.
-function ports(owner) {
-  return children(owner).flatMap((m) => {
-    const main = { node: m, name: portName(m), output: m.output }
-    if (!separated(m)) return [main]
-    return [main, { node: m, name: portName(m, true), band: true, output: m.bandOutput }]
-  })
-}
 
 function assignBand(b, m, lane) {
   check(b, [m], lane)
@@ -140,7 +131,6 @@ export const groups = {
   mixer,
   lanes,
   destination,
-  ports,
   bandMembers,
   bandTarget,
   assignBand,

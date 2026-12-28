@@ -75,15 +75,13 @@
   border-radius: var(--knf-corner);
 }
 
-.knf .path-name {
-  flex: 0 1 68px;
-  min-width: 44px;
+.knf .return-strip .path-name {
+  display: block;
+  text-align: left;
+  flex: 0 1 clamp(64px, 15.5cqw, 96px);
+  min-width: 42px;
   padding-inline: 2px;
-  font-size: 11px;
-  justify-content: flex-start;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
+  font-size: var(--knf-compact);
 }
 .knf .path-chain {
   flex: 1;
@@ -91,7 +89,7 @@
   flex-wrap: wrap;
   gap: 3px;
 }
-.knf .add-insert {
+.knf .kf-btn.add-insert {
   height: 18px;
   font-size: 10.6px;
   font-weight: 650;
@@ -172,9 +170,6 @@
   }
   .knf .return-strip .return-level {
     flex-basis: clamp(104px, 24cqw, 160px);
-  }
-  .knf .return-strip .path-name {
-    flex-basis: 60px;
   }
 }
 .return-strip.into-split::after,
@@ -495,16 +490,8 @@
   font-size: 10px;
   color: var(--knf-gold);
 }
-.knf .group-row > .return-strip > .path-name {
-  flex-basis: 56px;
-}
 .knf .group-row > .return-strip > .return-level {
-  flex-basis: clamp(88px, 24cqw, 145px);
-}
-@container (380px <= width < 430px) {
-  .knf .group-row > .return-strip > .path-name {
-    flex-basis: 43px;
-  }
+  flex-basis: clamp(88px, 21cqw, 144px);
 }
 @container (width < 380px) {
   .knf .feed-strip {

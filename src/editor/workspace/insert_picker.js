@@ -1,10 +1,11 @@
+import { inputPorts, portName } from './ports.js'
 import { effectsFor } from '../../knf/patch/catalog.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
-import { bandName, portName } from '../model/outlets.js'
+import { bandName } from '../model/outlets.js'
 import { editor, tableGroupName } from './context.js'
 import { endAudition } from './audition.js'
 import { scoped } from './commands.js'
@@ -39,7 +40,7 @@ function neighbours({ owner, index, band }, part) {
     const { stage } = chain.locate(p, owner)
     if (stage.kind === 'parallel') left = splitInput(p, stage)
     else {
-      const ports = groups.ports(part || p).filter((port) => port.output === owner.id)
+      const ports = inputPorts(part || p).filter((port) => port.output === owner.id)
       left = ports.length === 1 ? ports[0].name : owner.name
     }
   }

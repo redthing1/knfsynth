@@ -109,9 +109,9 @@ export function cycleSelection(m) {
   return frameAt(val(m, 'cycles'), index, val(m, 'seek') * 0.01, val(m, 'row') * 0.01)
 }
 
-export function tableGroupName(m) {
+export function tableGroupName(m, compact = false) {
   const band = val(m, 'cycles').group
-  return band ? 'Group ' + harmonicRange(...band) : 'Group off'
+  return band ? (compact ? 'H ' : 'Group ') + harmonicRange(...band) : 'Group off'
 }
 
 export function harmonicSelection(m) {

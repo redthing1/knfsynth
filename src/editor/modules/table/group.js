@@ -1,14 +1,13 @@
 import { cmd, gap, icon, row, short, span } from '../../fabric/elements.js'
 import { harmonicRange } from '../../model/harmonics.js'
 import { separated } from '../../model/outlets.js'
-import { editor, harmonicSelection } from '../../workspace/context.js'
+import { editor, tableGroupName } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
 import { bandEffect } from '../../workspace/insert_actions.js'
 import { tap, listen } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
-import { openDrawing } from '../../workspace/navigation.js'
+import { openPort } from '../../workspace/ports.js'
 import { grid } from './actions.js'
-import { revealBand } from './harmonic_range.js'
 
 const same = (v, group) => group && v.i === group[0] && v.last === group[1]
 
@@ -43,26 +42,23 @@ export function groupButton(m, v) {
   })
 }
 
-function locate(m) {
-  const { v } = harmonicSelection(m)
-  const group = grid(m).group
-  if (group) revealBand(v, group)
-  if (v.mode === 'Wave') v.mode = 'Level'
-  openDrawing(m)
-}
-
 export function groupLink(m) {
   const group = grid(m).group
   if (!group && !separated(m)) return
-  const label = group ? 'H ' + harmonicRange(...group) : 'Group off'
-  return short('Edit harmonic group', label, () => locate(m), 'key table-group-link')
+  const label = tableGroupName(m, true)
+  return short('Edit harmonic group', label, () => openPort(m, true), 'key table-group-link')
 }
 
 export function groupOutput(m) {
   const group = grid(m).group
   if (!group && !separated(m)) return
   const target = group
-    ? short('Select playback group', harmonicRange(...group), () => locate(m), 'flat group-range')
+    ? short(
+        'Select playback group',
+        harmonicRange(...group),
+        () => openPort(m, true),
+        'flat group-range'
+      )
     : span('group-empty', 'Off')
   const clear = icon('Clear harmonic group', 'close', () => assign(m), 'plain')
   if (separated(m)) clear.title += ' · Keep output path'

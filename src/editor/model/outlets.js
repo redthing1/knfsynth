@@ -10,10 +10,6 @@ export const restName = (m) => bands[m.kind]?.[0]
 export const bandName = (m) => bands[m.kind]?.[1]
 export const separated = (m) => m.bandOutput != null
 
-export function portName(m, band = false) {
-  return separated(m) || band ? m.name + ' · ' + bands[m.kind][+band] : m.name
-}
-
 export function reunite(m) {
   if (m.bandOutput === (m.output || '')) delete m.bandOutput
 }

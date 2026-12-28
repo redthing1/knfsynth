@@ -1,6 +1,7 @@
+import { inputPorts, openPort, portName } from './ports.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
-import { bandName, portName, separated } from '../model/outlets.js'
+import { bandName, separated } from '../model/outlets.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
@@ -140,7 +141,7 @@ function sendActions(m) {
 
 function groupInput(lane) {
   const owner = groups.parent(editor.session.p, lane)
-  const members = groups.ports(owner).filter((port) => port.output === lane.id)
+  const members = inputPorts(owner).filter((port) => port.output === lane.id)
   if (!owner.sources) for (const port of members) port.name = shortName(port.node)
   const sent = groups.senders(owner, lane)
   const edit = short(
@@ -162,16 +163,16 @@ function groupInput(lane) {
 }
 
 function directInputs(owner = editor.session.p) {
-  const parts = groups.ports(owner).filter((port) => !port.output)
+  const parts = inputPorts(owner).filter((port) => !port.output)
   if (!parts.length) return null
   return row(
     'return-strip direct-parts',
     span('straight', 'Direct'),
-    parts.map(({ node: b, name }) =>
+    parts.map(({ node: b, name, band }) =>
       short(
         'Open ' + (owner.sources ? name : partName(b)),
         owner.sources ? name : shortName(b),
-        () => open(owner.sources ? b.id : editor.session.editorFor(b)),
+        () => (owner.sources ? openPort(b, band) : open(editor.session.editorFor(b))),
         'node-button'
       )
     )
