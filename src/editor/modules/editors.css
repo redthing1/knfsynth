@@ -526,6 +526,20 @@
   stroke-width: 1.5;
   stroke-linecap: butt;
 }
+.plot .sounding {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  width: 6px;
+  height: 6px;
+  background: var(--knf-lit);
+  box-shadow: 0 0 0 1px var(--knf-well);
+  border-radius: 50%;
+}
+.plot .sounding-release {
+  stroke: var(--knf-signal);
+  stroke-width: 1.75;
+}
 .plot .locator {
   position: absolute;
   height: 100%;

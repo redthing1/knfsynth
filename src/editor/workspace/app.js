@@ -32,7 +32,7 @@ import { reveal, toggleMap, selected } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
 import { listen as viewListen, setSolo } from './listening.js'
-import { refresh, animate } from './live.js'
+import { refresh, animate, advanceCursors } from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
@@ -142,30 +142,42 @@ function update(info) {
     return
   }
   lastHit = info
+  scheduleFrame()
+}
+
+function scheduleFrame() {
   if (ticking) return
   ticking = true
-  requestAnimationFrame(() => {
+  requestAnimationFrame((time) => {
     ticking = false
-    const m = lastHit
-    const level = $('#meter')
-    if (level) {
-      level.style.width = clamp(1 + (20 * Math.log10(m.peak || 0.00001)) / 54) * 100 + '%'
-      level.classList.toggle('over', m.peak > 0.72)
+    if (lastHit) {
+      const info = lastHit
+      lastHit = null
+      paintMeters(info, time)
     }
-    if (m.step !== previousStep || !m.playing) {
-      if (previousStep !== m.step) {
-        for (const n of $$('.playing')) n.classList.remove('playing')
-        for (const n of $$('[data-step="' + m.step + '"]')) n.classList.add('playing')
-      }
-      previousStep = m.step
-    }
-    if (m.preview) return
-    const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
-    if (idle && editor.sleeping && m.hostBpm === hostBpm) return
-    hostBpm = m.hostBpm
-    editor.sleeping = idle
-    animate(m)
+    if (advanceCursors(time)) scheduleFrame()
   })
+}
+
+function paintMeters(m, time) {
+  const level = $('#meter')
+  if (level) {
+    level.style.width = clamp(1 + (20 * Math.log10(m.peak || 0.00001)) / 54) * 100 + '%'
+    level.classList.toggle('over', m.peak > 0.72)
+  }
+  if (m.step !== previousStep || !m.playing) {
+    if (previousStep !== m.step) {
+      for (const n of $$('.playing')) n.classList.remove('playing')
+      for (const n of $$('[data-step="' + m.step + '"]')) n.classList.add('playing')
+    }
+    previousStep = m.step
+  }
+  if (m.preview) return
+  const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
+  if (idle && editor.sleeping && m.hostBpm === hostBpm) return
+  hostBpm = m.hostBpm
+  editor.sleeping = idle
+  animate(m, time)
 }
 
 function listen() {

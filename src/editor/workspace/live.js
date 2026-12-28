@@ -1,3 +1,4 @@
+import { Playhead } from '../model/playhead.js'
 import { $$ } from '../fabric/elements.js'
 import { editor, part, tempo } from './context.js'
 
@@ -61,7 +62,31 @@ export function timed(n, paint) {
   })
 }
 
-function animate(info) {
+const playhead = new Playhead()
+let latest
+
+export function cursor(node, paint) {
+  node.cursor = paint
+  watch(node)
+}
+
+export function advanceCursors(time) {
+  if (!latest) return false
+  const elapsed = playhead.elapsed(time)
+  let active = false
+  for (const n of visible) {
+    if (!n.cursor || !n.isConnected) continue
+    n.cursor(latest, elapsed)
+    active = true
+  }
+  if (active && playhead.running && elapsed < 50) return true
+  latest = null
+  return false
+}
+
+function animate(info, time) {
+  playhead.hear(info.seconds, time, !!info.count)
+  latest = info
   for (const n of visible) if (n.tick && n.isConnected) n.tick(info)
 }
 

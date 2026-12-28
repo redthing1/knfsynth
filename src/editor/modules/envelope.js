@@ -2,10 +2,11 @@ import { math } from '../../host/wasm/module.js'
 import { $, div, row } from '../fabric/elements.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { paths, clamp } from '../model/patch.js'
+import { envelopePosition, releasePosition as release } from '../model/playhead.js'
 import { partClock } from '../model/timing.js'
-import { val, param, signal, part as viewPart, editor } from '../workspace/context.js'
+import { val, param, signal, part as viewPart, editor, tempo } from '../workspace/context.js'
 import { choice, drag, pair, slides } from '../workspace/controls.js'
-import { live, motion, triggerAge } from '../workspace/live.js'
+import { live, motion, cursor, triggerAge } from '../workspace/live.js'
 
 function duration(m) {
   const field = pair(m, 'duration')
@@ -35,37 +36,46 @@ function destinations(m) {
 
 // one envelope can start at several different times. the compact contour
 // and the time view follow the same sounding parts.
-function track(plot, m, position, resolve) {
+function track(plot, m, position, resolve, createHead) {
   const amp = m.kind === 'amp'
   const owner = amp ? viewPart(m.id) : null
   const receivers = amp ? null : destinations(m)
   const heads = []
-  const show = (i, age, gate, info, beats = info.beats) => {
-    heads[i] ??= plot.handle('Time', 'locator')
-    heads[i](position(age, gate, info, beats), 0)
-  }
-  motion(plot, (info) => {
-    resolve?.(triggerAge(info, owner) >= 0 ? info.controls : null)
+  if (resolve) motion(plot, (info) => resolve(triggerAge(info, owner) >= 0 ? info.controls : null))
+
+  cursor(plot, (info, elapsed) => {
     let count = 0
-    if (info?.count) {
+    const show = (age, gate, beats, shift) => {
+      if (age < 0) return
+      const index = count++
+      heads[index] ??= createHead ? createHead() : plot.handle('Time', 'locator')
+      const value = position(
+        Math.max(0, age + shift),
+        gate,
+        info,
+        beats + (shift * tempo()) / 60000
+      )
+      heads[index](value, 0)
+    }
+    if (info.count) {
       if (amp) {
         const age = triggerAge(info, owner)
-        if (age >= 0) show(count++, age, info.timing[owner.id].gate, info)
+        if (age >= 0) show(age, info.timing[owner.id].gate, info.beats, elapsed)
       } else if (!m.clock || !receivers.size) {
-        show(count++, info.age, info.gate, info)
+        show(info.age, info.gate, info.beats, elapsed)
       } else {
         for (const part of receivers) {
           if (!part) {
-            show(count++, info.age, info.gate, info)
+            show(info.age, info.gate, info.beats, elapsed)
             continue
           }
           const age = triggerAge(info, part)
           if (age < 0) continue
           const onset = signal(part.amp, 'wait', info.controls)
-          const gate = info.timing[part.id].gate
+          const time = info.timing[part.id]
           const duration = signal(part.amp, 'duration', info.controls)
-          const local = partClock(age, gate, onset, duration)
-          show(count++, local.age, local.gate, info, info.timing[part.id].beats)
+          const local = partClock(age, time.gate, onset, duration)
+          show(local.age, local.gate, time.beats, (elapsed * 100) / duration)
         }
       }
     }
@@ -75,20 +85,47 @@ function track(plot, m, position, resolve) {
 
 const top = 0.075,
   bottom = 0.925
-const release = ({ a, d }) => Math.max(a + d + 0.04, 0.68)
 const matches = (x, y) =>
   x === y || (x.a === y.a && x.d === y.d && x.s === y.s && x.r === y.r && x.b === y.b)
 
-function trace(settings) {
-  const { a, d, s, r, b } = settings
-  const start = release(settings)
+function graph(shape, gate, draw) {
+  const { a, d, s, r, b } = shape
   const env = { a, d, s: ((bottom - s) / (bottom - top)) * 100, r, curve: b }
-  return math.traceEnvelope(env, (sample) => {
-    const level = (x) => bottom - (bottom - top) * sample(x, start)
+  return math.traceEnvelope(env, (sample) => draw((x) => bottom - (bottom - top) * sample(x, gate)))
+}
+
+function trace(settings) {
+  const { a, d, r } = settings
+  const start = release(settings)
+  return graph(settings, start, (level) => {
     const decay = curve(64, level, a, a + d)
     const rel = curve(48, level, start, start + r)
     return 'M0 92.5 ' + decay.replace('M', 'L') + rel.replace('M', 'L') + 'L360 92.5'
   })
+}
+
+// keep the editable shape stationary. show where each note actually
+// released, including keys lifted before the attack reaches its peak.
+function follower(plot, shape) {
+  const head = plot.handle('Level', 'sounding')
+  const tail = plot.trace('sounding-release')
+  let previous
+  return (point) => {
+    if (!point || point === -1) {
+      previous = null
+      head(-1, 0)
+      tail('')
+      return
+    }
+    const current = shape()
+    const { x, gate } = point
+    graph(current, gate ?? 2, (level) => {
+      head(x, level(x))
+      if (previous?.shape === current && previous.gate === gate) return
+      tail(gate == null ? '' : curve(48, level, gate, gate + current.r))
+      previous = { gate, shape: current }
+    })
+  }
 }
 
 function contour(m) {
@@ -156,19 +193,24 @@ function contour(m) {
       const near = pts
         .map(([x, y, k]) => [Math.hypot((x - q.x) * q.w, (y - q.y) * q.h), k])
         .sort((a, b) => a[0] - b[0])[0]
+      const hit = near[0] < 15 ? pts.find((p) => p[2] === near[1]) : null
       return {
         ...data,
         pivot,
+        offsetX: hit ? hit[0] - q.x : 0,
+        offsetY: hit ? hit[1] - q.y : 0,
         key:
           near[0] < 15 ? near[1] : q.x < a ? 'a' : q.x > pivot ? 'r' : q.x > a + d ? 's' : 'curve'
       }
     },
     (q, start) => {
       const set = (k, x) => editor.session.update(m, k, param(m, k).at(x))
-      if (start.key === 'a') set('a', (q.x - 0.025) / 0.24)
-      if (start.key === 'd') set('d', (q.x - start.a - 0.085) / 0.28)
-      if (start.key === 's' || start.key === 'd') set('s', (0.925 - q.y) / 0.85)
-      if (start.key === 'r') set('r', (q.x - start.pivot - 0.055) / 0.22)
+      const x = q.x + start.offsetX
+      const y = q.y + start.offsetY
+      if (start.key === 'a') set('a', (x - 0.025) / 0.24)
+      if (start.key === 'd') set('d', (x - start.a - 0.085) / 0.28)
+      if (start.key === 's' || start.key === 'd') set('s', (0.925 - y) / 0.85)
+      if (start.key === 'r') set('r', (x - start.pivot - 0.055) / 0.22)
       if (start.key === 'curve') editor.session.update(m, 'curve', start.b - q.dy * 210)
     }
   )
@@ -177,25 +219,21 @@ function contour(m) {
     g,
     m,
     (age, gate, info) => {
-      const { a, d, r } = current
-      const start = release(current)
       const local = partClock(
         age,
         gate,
         signal(m, 'wait', info.controls),
         m.kind === 'amp' ? signal(m, 'duration', info.controls) : 100
       )
-      const t = local.age
-      if (t < 0) return -1
-      if (local.gate != null && t > local.gate) {
-        const progress = (t - local.gate) / signal(m, 'r', info.controls)
-        return progress > 1 ? -1 : start + r * progress
+      const times = {
+        a: signal(m, 'a', info.controls),
+        d: signal(m, 'd', info.controls),
+        r: signal(m, 'r', info.controls)
       }
-      const attack = signal(m, 'a', info.controls)
-      if (t < attack) return (a * t) / attack
-      return a + d * clamp((t - attack) / signal(m, 'd', info.controls))
+      return envelopePosition(local.age, local.gate, times, current)
     },
-    play
+    play,
+    () => follower(g, () => current)
   )
   return g
 }
