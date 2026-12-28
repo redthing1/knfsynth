@@ -342,6 +342,23 @@
   background-color: var(--knf-pressed);
 }
 
+@media (pointer: coarse) {
+  .sound-browser {
+    --knf-button: 34px;
+  }
+  .knf .sound-browser .kf-head {
+    height: 43px;
+  }
+  .knf .sound-browser .library-list .kf-btn.flat,
+  .knf .sound-browser .result :is(.favourite, .session-mark) {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  .knf .sound-browser .result :is(.favourite, .session-mark),
+  .knf .sound-find .kf-btn {
+    width: var(--knf-button);
+  }
+}
 @media (max-width: 841px) {
   .library-body {
     grid-template-columns: 124px 24% minmax(0, 1fr);
@@ -393,5 +410,14 @@
   }
   .knf .library-tools > .kf-btn {
     max-width: 70px;
+  }
+}
+@media (max-width: 540px) {
+  .library-body {
+    grid-template-columns: 36% minmax(0, 1fr);
+    grid-template-rows: 55% minmax(0, 1fr);
+  }
+  .library-content {
+    grid-column: 1 / -1;
   }
 }

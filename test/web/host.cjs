@@ -362,6 +362,9 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
       createAnalyser() {
         return { connect() {}, disconnect() {} }
       }
+      async resume() {
+        this.state = 'running'
+      }
       async close() {
         this.state = 'closed'
       }
@@ -384,6 +387,8 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
   }
   const audio = host({ update() {}, error: assert.fail }, '', surface)
   audio.program(library.get('init').open().patch)
+  surface.pointerup()
+  assert.equal(contexts.length, 0)
   const before = audio.hit({ id: 'before', key: 62, v: 82 })
   surface.pagehide()
   const after = audio.hit({ id: 'after', key: 69, v: 108 })
@@ -394,6 +399,9 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
 
   assert.equal(contexts[0].state, 'closed')
   assert.equal(contexts[0].node, undefined)
+  assert.equal(audio.running, true)
+  contexts[1].state = 'interrupted'
+  surface.pointerup()
   assert.equal(audio.running, true)
   assert.equal(packets.filter((p) => p.type === 'program').length, 1)
   assert.deepEqual(

@@ -19,7 +19,7 @@ function settings(event) {
     swatch.dataset.theme = codes[i]
     item.prepend(swatch)
   }
-  const help = button('Keyboard shortcuts', {
+  const help = button('Shortcuts', {
     style: 'menu-item',
     text: 'Shortcuts',
     action: () => {
@@ -39,6 +39,12 @@ function shortcuts() {
   const kit = editor.session.kit
   const playing = kit ? pads : keys
   const rows = [
+    ...(matchMedia('(pointer: coarse)').matches
+      ? [
+          ['Hold a dial', 'Enter a value or reset'],
+          ['Slide sideways', 'Drag up or down for finer control']
+        ]
+      : []),
     [kit ? 'Pads' : 'Notes', playing.toUpperCase().split('').join(' ')],
     ['Shift', kit ? 'Alternate stroke' : 'Soft note'],
     ...(kit ? [] : [['Z · X', 'Octave down · up']]),
@@ -57,7 +63,7 @@ function shortcuts() {
   const list = el('dl', '')
   for (const [key, action] of rows) list.append(el('dt', '', key), el('dd', '', action))
   const d = dialog(
-    'Keyboard shortcuts',
+    'Shortcuts',
     panel(
       'shortcuts',
       head(

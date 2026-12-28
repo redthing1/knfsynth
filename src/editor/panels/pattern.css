@@ -26,6 +26,7 @@
 
 /* the notes and their performance share one time axis, even with a scrollbar. */
 .sequence {
+  --cell: 13px;
   --label: 77px;
   --marks: 46px;
   display: flex;
@@ -37,12 +38,17 @@
   scroll-padding: 0 7px var(--marks) var(--label);
 }
 .knf .sequence > * {
-  min-width: calc(var(--label) + var(--steps) * 13px);
+  min-width: calc(var(--label) + var(--steps) * var(--cell));
+}
+@media (pointer: coarse) {
+  .sequence {
+    --cell: 32px;
+  }
 }
 .pattern-grid {
   display: grid;
   flex: 1 0 auto;
-  grid-auto-rows: minmax(13px, 1fr);
+  grid-auto-rows: minmax(var(--cell), 1fr);
   gap: 2px;
 }
 .knf .lane-name {

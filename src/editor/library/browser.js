@@ -237,5 +237,6 @@ export function browse(initial, receiver) {
     e.preventDefault()
   }
   mount(initial)
-  sounds.search()
+  if (matchMedia('(pointer: coarse)').matches) sounds.focus()
+  else sounds.search()
 }

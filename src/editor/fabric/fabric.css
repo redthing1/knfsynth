@@ -633,7 +633,24 @@
   user-select: text;
 }
 @media (pointer: coarse) {
+  .knf .kf-steps.stacked {
+    display: none;
+  }
+  .knf .kf-edit {
+    -webkit-touch-callout: none;
+  }
+  .knf .kf-popup .menu-item,
+  .knf .kf-popup .kf-option .icon,
+  .knf .kf-popup form .kf-btn {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .knf .kf-popup .kf-option .icon,
+  .knf .kf-popup form .kf-btn {
+    min-width: 40px;
+  }
   .knf .kf-popup input {
     font-size: 16px;
+    min-height: 38px;
   }
 }

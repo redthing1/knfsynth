@@ -809,3 +809,154 @@
     min-height: 506px;
   }
 }
+
+/* Make room for fingers without scaling the editor or its plots. */
+@media (pointer: coarse) {
+  #instrument {
+    min-height: 0;
+  }
+  #top,
+  #play,
+  #sources,
+  #context {
+    --knf-button: 32px;
+  }
+  #top {
+    height: 46px;
+  }
+  #top .kf-btn.icon {
+    width: 36px;
+  }
+  #top .kf-row .kf-btn {
+    min-height: 36px;
+  }
+  #top .kf-group .segment {
+    min-width: 36px;
+  }
+  #sources {
+    height: 40px;
+  }
+  #sources .source {
+    height: var(--knf-button);
+    touch-action: pan-x;
+  }
+  .knf .rack-bar,
+  .knf .module-title {
+    --knf-button: 28px;
+    min-height: 34px;
+  }
+  .knf .rack-bar .kf-btn {
+    min-height: 28px;
+  }
+  .knf :is(.rack-bar, .module-title) .kf-btn:is(.icon, .plain, .zoom) {
+    min-width: 26px;
+  }
+  .rack-strip > .module {
+    height: 194px;
+  }
+  .rack-strip:has(> .large) > .module {
+    height: 225px;
+  }
+  #play {
+    height: 104px;
+  }
+  #play .transport {
+    justify-content: center;
+  }
+  #play .play-loop {
+    height: 44px;
+  }
+  .oct-buttons {
+    width: 100%;
+  }
+  .octave .kf-fader {
+    min-height: 29px;
+  }
+  #play:has(.trigger-bank) {
+    height: 116px;
+  }
+  #play .trigger-bank {
+    gap: 4px;
+  }
+  #play .hit-pair {
+    min-width: 56px;
+  }
+  #play .pad-key {
+    height: 42px;
+    font-size: 12px;
+    touch-action: pan-x;
+  }
+  @container playing (width < 1260px) {
+    #play .keyboard {
+      --whites: min(22, var(--available));
+    }
+    #play .keyboard .note:nth-child(n + 38) {
+      display: none;
+    }
+  }
+  @container playing (width < 995px) {
+    #play .keyboard {
+      --whites: min(15, var(--available));
+    }
+    .keyboard .note:nth-child(n + 26) {
+      display: none;
+    }
+  }
+  @container playing (width < 680px) {
+    #play .keyboard {
+      --whites: min(10, var(--available));
+    }
+    .keyboard .note:nth-child(n + 18) {
+      display: none;
+    }
+  }
+  @container playing (width < 465px) {
+    #play .keyboard {
+      --whites: min(8, var(--available));
+    }
+    .keyboard .note:nth-child(n + 14) {
+      display: none;
+    }
+  }
+}
+@media (pointer: coarse) and (max-width: 952px) {
+  #top {
+    height: 81px;
+    grid-template-rows: 40px 40px;
+  }
+}
+@media (pointer: coarse) and (max-width: 660px) {
+  #top {
+    height: 116px;
+    grid-template-rows: 38px 38px 38px;
+  }
+  #top .kf-row {
+    height: auto;
+  }
+  #top .kf-btn.icon {
+    width: 30px;
+  }
+  #top .library .kf-btn.icon:not(.file) {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  #sources {
+    height: 75px;
+    grid-template-rows: 32px 32px;
+  }
+  #sources .source-palette {
+    height: 32px;
+  }
+  #play {
+    height: 146px;
+    grid-template-rows: 44px 100px;
+  }
+  #play:has(.trigger-bank) {
+    height: 162px;
+    grid-template-rows: 44px 116px;
+  }
+  #play .play-loop {
+    height: 38px;
+  }
+}

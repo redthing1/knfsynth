@@ -103,14 +103,18 @@ function host(callbacks, processor, surface = window, script) {
     controls.attach(workletPort(node.port, controls.receive, player.tables))
   }
 
-  function wake() {
-    if (!current) current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
-    const player = current
-    if (player.context.state !== 'running') {
+  function resume(player) {
+    if (player && player.context.state !== 'running') {
       player.context.resume().catch((e) => {
         if (current === player) callbacks.error(e.message)
       })
     }
+  }
+
+  function wake() {
+    if (!current) current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
+    const player = current
+    resume(player)
     player.ready ??= setup(player).catch((error) => {
       if (current !== player) return
       close()
@@ -140,6 +144,8 @@ function host(callbacks, processor, surface = window, script) {
     },
     callbacks
   )
+  // A finger sounds the note on contact. WebKit may grant audio only on release.
+  surface.addEventListener('pointerup', () => resume(current))
   surface.addEventListener('pagehide', close)
   return controls
 }

@@ -57,7 +57,18 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
     if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
-    const amount = rail ? (horizontal ? dx : -dy) : dx * 0.4 - dy
+    let amount = rail ? (horizontal ? dx : -dy) : dx * 0.4 - dy
+    if (drag.touch) {
+      // A finger can rest on a dial without nudging it. Move out to
+      // either side for finer vertical travel, without a modifier key.
+      if (drag.hold) {
+        if (Math.hypot(dx, dy) < 5) return
+        clearTimeout(drag.hold)
+        drag.hold = null
+      }
+      const distance = Math.abs(e.clientX - drag.origin)
+      amount = -dy * (1 - 0.9 * clamp((distance - 24) / 80))
+    }
     drag.f = clamp(drag.f + (amount / drag.travel) * (e.shiftKey ? 0.1 : 1))
     drag.x = e.clientX
     drag.y = e.clientY
@@ -72,6 +83,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   function finish(cancel) {
     if (!drag) return
     const { id } = drag
+    clearTimeout(drag.hold)
     drag = null
     el.removeAttribute('data-active')
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
@@ -89,6 +101,14 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
     el.setPointerCapture(e.pointerId)
     window.addEventListener('keydown', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
+    if (!rail && e.pointerType === 'touch') {
+      drag.touch = true
+      drag.origin = e.clientX
+      drag.hold = setTimeout(() => {
+        el.cancel()
+        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      }, 450)
+    }
     if (rail) {
       const box = rail.getBoundingClientRect()
       drag.travel = horizontal ? box.width : box.height
@@ -138,7 +158,7 @@ function entry(el) {
   const initial = p.format()
   input.value = initial
   input.autocomplete = 'off'
-  input.inputMode = p.notes ? 'text' : 'decimal'
+  input.inputMode = p.notes || p.min < 0 ? 'text' : 'decimal'
   input.spellcheck = false
   label.append(input)
   const apply = button('Set', { icon: 'check' })
