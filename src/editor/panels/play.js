@@ -44,12 +44,12 @@ function followPitch(key) {
   })
 }
 
-function down(id, key, v, { pad, alt = false, preview = '', channel = 0 } = {}) {
+function down(id, key, v, { pad, alt = false, channel = 0 } = {}) {
   if (!editor.session.kit && key !== editor.view.note) followPitch(key)
   // a raw MIDI key can be outside the kit. let the player resolve the pad,
   // velocity split and sounding pitch, then light the articulation it played.
   pressedKeys.set(id, '')
-  editor.audio.hit({ key, v, id, pad: pad?.id || '', alt, preview, channel })
+  editor.audio.hit({ key, v, id, pad: pad?.id || '', alt, channel })
   if (!editor.session.kit) firing({ id, key })
 }
 
@@ -65,7 +65,7 @@ function up(id, cut) {
 function poke(key, e = {}) {
   const name = 'aud' + ++serial
   const pad = editor.session.p.pads.find((d) => d.id === e.pad)
-  down(name, key, e.v || 100, { pad, alt: !!e.alt, preview: e.id })
+  down(name, key, e.v || 100, { pad, alt: !!e.alt })
   setTimeout(() => up(name), editor.session.kit ? 172 : 420)
 }
 
@@ -162,7 +162,7 @@ export function strokeTabs(pad, selected, choose, shared = false) {
   const labels = { '': 'Shared', A: pad.main, B: pad.alt }
   const tabs = segments(
     shared ? 'Edit stroke' : 'Stroke',
-    options.map((key) => labels[key]),
+    options.map((key) => ({ name: labels[key], text: span('stroke-name', labels[key]) })),
     labels[selected],
     (_, i) => choose(options[i])
   )

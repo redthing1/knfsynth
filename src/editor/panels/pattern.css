@@ -157,6 +157,27 @@
   stroke-width: 1.5;
   stroke: color-mix(in srgb, var(--knf-subtle) 50%, transparent);
 }
+.plot .gate-length {
+  stroke: var(--knf-signal);
+  stroke-width: 2;
+}
+.gate-end {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 14px;
+  height: 16px;
+  cursor: ew-resize;
+}
+.gate-end:before {
+  content: '';
+  position: absolute;
+  inset: 1px 5px 4px;
+  border-radius: 1px;
+  background: var(--knf-signal);
+}
+.gate-end:hover:before {
+  background: var(--knf-ink);
+}
 .strike-value {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -209,6 +230,20 @@
 }
 .note-edit .setting-line {
   gap: 14px;
+}
+.note-edit .setting-line .kf-group {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.note-edit .kf-group .kf-btn.segment {
+  min-width: 0;
+  padding-inline: 3px;
+}
+.note-edit .stroke-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .note-edit .pair {
   flex: 1;

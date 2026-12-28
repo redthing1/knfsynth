@@ -130,6 +130,13 @@ function pick(e) {
   else showPattern()
 }
 
+// one audition key, independent of held keys and released by the player's step clock.
+function audition({ id: preview, key, v, pad, alt }) {
+  const id = 'step-audition'
+  editor.audio.off(id)
+  editor.audio.hit({ id, preview, key, v, pad, alt })
+}
+
 function drums(seq, table) {
   const { session: s, view: v } = editor
   for (const pad of s.p.pads) {
@@ -233,18 +240,17 @@ function inspect(e) {
       move,
       icon('Move later', 'next', () => step(1)),
       gap(),
-      short('Audition strike', pad?.name || midi(e.key), () => poke(e.key, e)),
+      short('Audition strike', pad?.name || midi(e.key), () => audition(e)),
       gap(),
       icon('Delete strike', 'close', () => remove(e))
     )
   )
-  if (pad)
-    group.append(
-      strokeTabs(pad, e.alt ? 'B' : 'A', (stroke) =>
+  const note = pad
+    ? strokeTabs(pad, e.alt ? 'B' : 'A', (stroke) =>
         changeHit('Articulation', e, (hit) => (hit.alt = stroke === 'B'))
       )
-    )
-  else group.append(row('setting-line', pair(e, 'key', 'MIDI', true), pair(e, 'hold', 'Gate')))
+    : pair(e, 'key', 'MIDI', true)
+  group.append(row('setting-line', note, pair(e, 'hold')))
   group.append(row('setting-line', pair(e, 'v', 'Vel'), pair(e, 'offset', 'Shift')))
   const m = laneSource()
   if (m) {
@@ -272,6 +278,25 @@ function inspect(e) {
   return group
 }
 
+function gateBar(g, steps, x) {
+  const line = g.trace('gate-length')
+  const end = g.handle('Gate', 'gate-end')
+  end.element.title = 'Drag to change the gate · Shift for fine control'
+  return (hit) => {
+    if (!hit) {
+      line('')
+      end(-1, 0)
+      return
+    }
+    // a key can stay down across the end of the pattern.
+    const left = x(hit) % 1
+    const right = left + hit.hold / steps
+    const wrap = right > 1 ? 'M0 92H' + Math.min(1, right - 1) * 360 : ''
+    line('M' + left * 360 + ' 92H' + Math.min(1, right) * 360 + wrap)
+    end(right > 1 ? right % 1 : right, 0.92)
+  }
+}
+
 function lane(seq, selected) {
   const { session: s, view: v } = editor,
     m = laneSource(),
@@ -290,11 +315,13 @@ function lane(seq, selected) {
   const x = (e) => (math.clockTime(seq, e) / scale() + 0.5) / steps
   const y = (e) => (m ? 0.5 - 0.397 * sampled(m, e) : 0.9 - (0.8 * e.v) / 127)
   const line = g.trace('performance-curve')
+  const gate = gateBar(g, steps, x)
   const marks = events.map((e) => [e, g.trace('stem'), g.handle(e.id, 'strike-value')])
   const cursor = g.handle('Playhead', 'locator')
   cursor(-1, 0)
   motion(g, (i) => cursor(i.playing ? (i.seq / scale() + 0.5) / steps : -1, 0))
   live(g, () => {
+    gate(get(v.event))
     if (m) {
       const cycles = (steps * scale()) / math.duration(s.p, m)
       line(
@@ -318,14 +345,23 @@ function lane(seq, selected) {
   })
   drag(
     g,
-    m ? 'Shape one strike' : 'Change velocity',
+    'Edit strike',
     (q) => {
+      if (q.ev.target.classList.contains('gate-end')) {
+        const owner = get(v.event)
+        return { owner, gate: owner.hold }
+      }
       const hit = events.map((e) => [Math.abs(q.x - x(e)) * q.w, e]).sort((a, b) => a[0] - b[0])[0]
       if (!hit || hit[0] > Math.max(16, (q.w / steps) * 0.6)) return false
       v.event = hit[1].id
       return { owner: hit[1], start: y(hit[1]) }
     },
-    (q, { owner: e, start }) => {
+    (q, { owner: e, start, gate }) => {
+      if (gate != null) {
+        const length = gate + q.dx * steps * (q.ev.shiftKey ? 0.1 : 1)
+        s.update(e, 'hold', q.dx ? Math.round(length * 100) / 100 : gate)
+        return
+      }
       if (Math.abs(q.dy * q.h) < 1) return
       const pos = q.ev.shiftKey ? start + q.dy * 0.15 : q.y
       if (m) {
