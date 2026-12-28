@@ -74,6 +74,12 @@
       "category": "Pluck",
       "first": 60
     },
+    "shuttle": {
+      "category": "Pluck",
+      "first": 36,
+      "dock": "Repeat",
+      "hold": 220
+    },
     "kit": {
       "category": "Kit",
       "pad": "n8"

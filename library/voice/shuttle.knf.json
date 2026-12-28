@@ -1,0 +1,766 @@
+{
+  "version": 1,
+  "name": "Shuttle",
+  "device": "Voice",
+  "serial": 38,
+  "parts": [
+    {
+      "id": "n1",
+      "kind": "part",
+      "name": "Bar",
+      "on": 1,
+      "velLow": 1,
+      "velHigh": 127,
+      "keyLow": 0,
+      "keyHigh": 127,
+      "fade": 0,
+      "sources": [
+        {
+          "id": "n3",
+          "kind": "osc",
+          "name": "Wood",
+          "on": 1,
+          "pitch": 0,
+          "cents": 0,
+          "phase": 4,
+          "width": 6,
+          "level": 87,
+          "link": 0,
+          "depth": 24,
+          "shape": 0,
+          "skew": 50,
+          "sub": 0,
+          "ratio": 1,
+          "to": ""
+        },
+        {
+          "id": "n21",
+          "kind": "osc",
+          "name": "Mallet",
+          "on": 1,
+          "pitch": 0,
+          "cents": 0,
+          "phase": 0,
+          "width": 8,
+          "level": 0,
+          "link": 0,
+          "depth": 1.5,
+          "shape": 0,
+          "skew": 50,
+          "sub": 0,
+          "ratio": 3.01,
+          "to": "n3"
+        }
+      ],
+      "fx": [],
+      "pad": "",
+      "amp": {
+        "id": "n2",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 2.7,
+        "d": 249,
+        "s": 2,
+        "r": 170,
+        "curve": -33,
+        "wait": 0,
+        "level": -1.2,
+        "pan": -4,
+        "send": 13,
+        "gate": 0,
+        "length": 0,
+        "duration": 100
+      },
+      "keyFade": 0,
+      "rule": "n20"
+    },
+    {
+      "id": "n6",
+      "kind": "part",
+      "name": "Side stick",
+      "on": 1,
+      "velLow": 1,
+      "velHigh": 127,
+      "keyLow": 0,
+      "keyHigh": 127,
+      "fade": 0,
+      "keyFade": 0,
+      "sources": [
+        {
+          "id": "n7",
+          "kind": "noise",
+          "name": "Dowel",
+          "on": 1,
+          "level": 92,
+          "tone": 2830,
+          "grain": 0,
+          "color": 0,
+          "seed": 53,
+          "to": ""
+        }
+      ],
+      "fx": [
+        {
+          "id": "n8",
+          "kind": "body",
+          "name": "Hoop",
+          "on": 1,
+          "mode": 0,
+          "tune": 222,
+          "key": 100,
+          "decay": 97,
+          "damp": 25,
+          "stretch": 0,
+          "position": 39,
+          "mix": 64,
+          "modes": [0.52, 0.83, 1, 0.95, 0.72, 0.67, 0.61, 0.5]
+        }
+      ],
+      "pad": "",
+      "amp": {
+        "id": "n9",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 0.1,
+        "d": 14,
+        "s": 0,
+        "r": 37,
+        "curve": -29,
+        "wait": 0,
+        "level": -21,
+        "pan": 34,
+        "send": 0,
+        "gate": 0,
+        "length": 120,
+        "duration": 100
+      },
+      "rule": "n20"
+    }
+  ],
+  "pads": [],
+  "mods": [
+    {
+      "id": "n15",
+      "kind": "macro",
+      "name": "Brass",
+      "value": 42,
+      "color": "blue"
+    },
+    {
+      "id": "n16",
+      "kind": "macro",
+      "name": "Knock",
+      "value": 60,
+      "color": "pink"
+    },
+    {
+      "id": "n13",
+      "kind": "macro",
+      "name": "Ring",
+      "value": 48,
+      "color": "gold"
+    },
+    {
+      "id": "n17",
+      "kind": "macro",
+      "name": "Throw",
+      "value": 52,
+      "color": "lime"
+    },
+    {
+      "id": "n14",
+      "kind": "env",
+      "name": "Tap",
+      "on": 1,
+      "a": 0.2,
+      "d": 30,
+      "s": 0,
+      "r": 20,
+      "curve": -42,
+      "wait": 0,
+      "color": "red",
+      "clock": 1
+    },
+    {
+      "id": "n18",
+      "kind": "env",
+      "name": "Strike",
+      "on": 1,
+      "a": 0.27,
+      "d": 78,
+      "s": 0,
+      "r": 60,
+      "curve": -49,
+      "wait": 0,
+      "clock": 1,
+      "color": "violet"
+    },
+    {
+      "id": "n19",
+      "kind": "lfo",
+      "name": "Lean",
+      "on": 1,
+      "rate": 0.47,
+      "phase": 22,
+      "type": 0,
+      "clock": 4,
+      "division": 4,
+      "bend": 0,
+      "color": "green"
+    },
+    {
+      "id": "n20",
+      "kind": "repeat",
+      "name": "Shuttle",
+      "on": 1,
+      "clock": 0,
+      "order": 1,
+      "division": 2,
+      "advance": 1,
+      "swing": 7,
+      "length": 16,
+      "accentLength": 0,
+      "velocity": 0,
+      "grid": [
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 64,
+          "accent": 87
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 57,
+          "accent": 49
+        },
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 91,
+          "accent": 106
+        },
+        {
+          "action": "tie",
+          "pitch": 0,
+          "gate": 67,
+          "accent": 58
+        },
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 53,
+          "accent": 78
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 51,
+          "accent": 97
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 51,
+          "accent": 60
+        },
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 39,
+          "accent": 111
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 64,
+          "accent": 76
+        },
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 71,
+          "accent": 99
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 45,
+          "accent": 63
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 50,
+          "accent": 74
+        },
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 53,
+          "accent": 96
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 63,
+          "accent": 64
+        },
+        {
+          "action": "hit",
+          "pitch": 12,
+          "gate": 78,
+          "accent": 89
+        },
+        {
+          "action": "rest",
+          "pitch": 0,
+          "gate": 47,
+          "accent": 61
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        },
+        {
+          "action": "hit",
+          "pitch": 0,
+          "gate": 70,
+          "accent": 100
+        }
+      ],
+      "color": "red"
+    }
+  ],
+  "links": [
+    {
+      "id": "n10",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n14",
+      "to": "n7",
+      "key": "tone",
+      "amount": 32,
+      "via": "velocity",
+      "follow": 0
+    },
+    {
+      "id": "n11",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "random",
+      "to": "n8",
+      "key": "position",
+      "amount": 10,
+      "via": "",
+      "follow": 0
+    },
+    {
+      "id": "n12",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n13",
+      "to": "n8",
+      "key": "decay",
+      "amount": 52,
+      "via": ""
+    },
+    {
+      "id": "n22",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n18",
+      "to": "n21",
+      "key": "depth",
+      "amount": 24,
+      "via": "velocity"
+    },
+    {
+      "id": "n23",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n15",
+      "to": "n21",
+      "key": "depth",
+      "amount": 12,
+      "via": ""
+    },
+    {
+      "id": "n24",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n19",
+      "to": "n2",
+      "key": "pan",
+      "amount": 49,
+      "via": ""
+    },
+    {
+      "id": "n25",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n13",
+      "to": "n2",
+      "key": "d",
+      "amount": 379,
+      "via": ""
+    },
+    {
+      "id": "n26",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n13",
+      "to": "n2",
+      "key": "r",
+      "amount": 113,
+      "via": ""
+    },
+    {
+      "id": "n27",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n17",
+      "to": "n2",
+      "key": "send",
+      "amount": 72,
+      "via": ""
+    },
+    {
+      "id": "n28",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n16",
+      "to": "n9",
+      "key": "level",
+      "amount": 25,
+      "via": ""
+    },
+    {
+      "id": "n29",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "velocity",
+      "to": "n9",
+      "key": "level",
+      "amount": 8,
+      "via": ""
+    },
+    {
+      "id": "n30",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n17",
+      "to": "n9",
+      "key": "send",
+      "amount": 34,
+      "via": ""
+    }
+  ],
+  "local": {},
+  "echo": {
+    "id": "echo",
+    "kind": "echo",
+    "name": "Echo",
+    "on": 1,
+    "time": 356,
+    "feedback": 32,
+    "tone": 5600,
+    "width": 96,
+    "level": -4,
+    "spread": 96
+  },
+  "main": {
+    "id": "main",
+    "kind": "main",
+    "name": "Output",
+    "level": -6.8,
+    "stereo": 100,
+    "tune": 0,
+    "mode": 0,
+    "glide": 65,
+    "voices": 16,
+    "velocity": 20,
+    "floor": 4,
+    "restrike": 0
+  },
+  "bus": [],
+  "seq": {
+    "id": "loop",
+    "kind": "transport",
+    "name": "Loop",
+    "bpm": 106,
+    "swing": 0,
+    "events": [
+      {
+        "id": "n31",
+        "kind": "event",
+        "name": "Strike",
+        "v": 82,
+        "key": 45,
+        "hold": 16,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n32",
+        "kind": "event",
+        "name": "Strike",
+        "v": 92,
+        "key": 49,
+        "hold": 16,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n33",
+        "kind": "event",
+        "name": "Strike",
+        "v": 88,
+        "key": 54,
+        "hold": 16,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n34",
+        "kind": "event",
+        "name": "Strike",
+        "v": 94,
+        "key": 56,
+        "hold": 16,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n35",
+        "kind": "event",
+        "name": "Strike",
+        "v": 82,
+        "key": 45,
+        "hold": 16,
+        "offset": 0,
+        "step": 16,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n36",
+        "kind": "event",
+        "name": "Strike",
+        "v": 92,
+        "key": 49,
+        "hold": 16,
+        "offset": 0,
+        "step": 16,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n37",
+        "kind": "event",
+        "name": "Strike",
+        "v": 88,
+        "key": 51,
+        "hold": 16,
+        "offset": 0,
+        "step": 16,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n38",
+        "kind": "event",
+        "name": "Strike",
+        "v": 94,
+        "key": 54,
+        "hold": 16,
+        "offset": 0,
+        "step": 16,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      }
+    ],
+    "steps": 32
+  },
+  "automation": ["n15", "n16", "n13", "n17"],
+  "views": [
+    {
+      "name": "Fingers",
+      "pad": "",
+      "fields": [
+        "n15.value",
+        "n16.value",
+        "n13.value",
+        "n17.value",
+        "n21.ratio",
+        "n18.d",
+        "n2.d",
+        "n9.level",
+        "echo.time",
+        "echo.feedback"
+      ]
+    }
+  ]
+}
