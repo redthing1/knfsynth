@@ -1,6 +1,22 @@
 import { blendIndex, frameCount, gridOf } from '../../knf/patch/cycles.js'
 import { limits } from '../../knf/patch/catalog.js'
 
+// history freezes whole periods. the same samples can then be sent
+// again after a knot move or undo without another numeric conversion.
+const converted = new WeakMap()
+function writePeriod(dest, offset, period) {
+  const previous = converted.get(period)
+  if (previous) {
+    dest.set(previous, offset)
+    return
+  }
+  for (let i = 0; i < period.length; i++) {
+    if (typeof period[i] !== 'number') throw Error('Invalid wavetable sample')
+    dest[offset + i] = period[i]
+  }
+  if (Object.isFrozen(period)) converted.set(period, dest.slice(offset, offset + period.length))
+}
+
 // a drawing may be changed in place before its turn on the worker.
 // freeze only its native input precision, including the double knots.
 function tableSource(value) {
@@ -28,12 +44,7 @@ function tableSource(value) {
         throw Error('Invalid wavetable cycle')
       positions[i * 2] = row.at
       positions[i * 2 + 1] = frame.at
-      const offset = i++ * length
-      for (let j = 0; j < length; ++j) {
-        const value = frame.samples[j]
-        if (typeof value !== 'number') throw Error('Invalid wavetable sample')
-        samples[offset + j] = value
-      }
+      writePeriod(samples, i++ * length, frame.samples)
     }
   }
   return { buffer, count, length, mode: blendIndex(blend) }

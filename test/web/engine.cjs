@@ -604,7 +604,8 @@ test('Changing drawn material on an alternate stroke never changes the main stro
       if (kind === 'contact') for (const tap of points) tap.level = 0
       if (kind === 'wave') for (const f of points) f.fill(0)
       if (kind === 'table') {
-        for (const row of points.rows) for (const frame of row.frames) frame.samples.fill(0)
+        for (const row of points.rows)
+          for (const frame of row.frames) frame.samples = frame.samples.map(() => 0)
       }
       if (kind === 'body') points.levels.fill(0)
       if (kind === 'bank') points.points[0].levels.fill(0)

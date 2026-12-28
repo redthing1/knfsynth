@@ -7,6 +7,7 @@ import { validate } from './material.js'
 import { chain } from './chain.js'
 import {
   copy,
+  snapshot,
   address,
   spec,
   read,
@@ -64,7 +65,7 @@ class Session {
   }
   side(p) {
     return {
-      p: copy(p),
+      p: snapshot(p),
       past: [],
       future: [],
       editors: new Map(),
@@ -158,7 +159,9 @@ class Session {
   touch(name, owner) {
     if (this.pending) return
     this.pending =
-      owner?.kind === 'event' ? { name, pattern: copy(phrase(this.p)) } : { name, p: copy(this.p) }
+      owner?.kind === 'event'
+        ? { name, pattern: copy(phrase(this.p)) }
+        : { name, p: snapshot(this.p) }
   }
   finish(cancel = false) {
     const old = this.pending
@@ -287,7 +290,7 @@ class Session {
   }
   useSound(patch) {
     if (this.pending || patch.device !== this.p.device) throw Error('Cannot replace this sound')
-    const next = this.side(validate(patch, this.other))
+    const next = this.side(copy(validate(patch, this.other)))
     const sound = this.exchange(next)
     this.record({ name: 'Use ' + patch.name, sound })
     this.refresh({ replace: { from: sound.selection } })
@@ -321,7 +324,7 @@ class Session {
   }
   reset() {
     this.edit('Reset patch', () => {
-      this.state.p = copy(this.initial[this.active])
+      this.state.p = snapshot(this.initial[this.active])
     })
   }
   compare(n) {
@@ -375,7 +378,7 @@ class Session {
     this.touch(name)
     const field = scope ? (this.p.local[scope] ||= {}) : m
     const k = scope ? id : key
-    if (!field[k]) field[k] = copy(m[key])
+    if (!field[k]) field[k] = snapshot(m[key])
     fn(field[k])
     if (!this.pending.atomic) this.notify('shape', { node: m, key, value: field[k], scope })
     if (!old) this.finish()

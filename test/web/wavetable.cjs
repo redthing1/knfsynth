@@ -6,6 +6,7 @@ const { play, difference } = require('./support/stereo.cjs')
 const { addPart, addSource, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
 const {
   cycle,
   readPeriod,
@@ -489,4 +490,35 @@ test('the centre trace uses the same four neighbours as the playing voice across
     assert.ok(scale > 0)
     assert.ok(b.every((v, i) => i < 10 || Math.abs(v - expected[i] * scale) < 1e-5))
   }
+})
+
+test('history shares unchanged periods, keeping the other side and the source editable', () => {
+  const { p, m } = table()
+  const [source] = m.cycles.rows[0].frames
+  const session = new Session(p)
+  const frame = (state, i = 0) => state.parts[0].sources[0].cycles.rows[0].frames[i]
+  const current = session.byId.get(m.id)
+  const original = frame(session.p).samples
+  assert.ok(Object.isFrozen(original))
+  assert.notEqual(source.samples, original)
+  assert.ok(!Object.isFrozen(source.samples))
+  session.begin('Move')
+  session.update(current, 'seek', 38)
+  session.finish()
+  const last = () => session.state.past.at(-1).p
+  assert.equal(frame(last()).samples, original)
+  session.reshape(current, ({ rows }) => {
+    const wave = rows[0].frames[0]
+    wave.samples = wave.samples.slice()
+    line(wave.samples, { index: 3, value: -0.89 }, { index: 9, value: 0.62 })
+  })
+  const after = frame(session.p).samples
+  assert.equal(frame(last(), 1).samples, frame(session.p, 1).samples)
+  assert.equal(frame(last()).samples, original)
+  assert.notDeepEqual(after, original)
+  session.undo()
+  assert.equal(frame(session.p).samples, original)
+  session.undo(true)
+  assert.equal(frame(session.p).samples, after)
+  assert.deepEqual(frame(session.other).samples, original)
 })

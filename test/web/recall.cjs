@@ -519,7 +519,11 @@ test('Wavetable keeps its open editor, selected frame and alternate stroke drawi
   const table = s.byId.get(m.id)
   v.drawingId = v.focus = table.id
   v.frames[s.frameKey(table, 'cycle')] = 2
-  s.reshape(table, (grid) => (grid.rows[0].frames[2].samples[8] = -0.939))
+  s.reshape(table, (grid) => {
+    const frame = grid.rows[0].frames[2]
+    frame.samples = frame.samples.slice()
+    frame.samples[8] = -0.939
+  })
 
   const { s: reopened, v: view } = read(comparison(s, capture(s, v, 'Desk')))
   const restored = reopened.byId.get(table.id)

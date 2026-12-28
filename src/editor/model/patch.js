@@ -96,15 +96,17 @@ function title(p, m, k) {
     .join(' · ')
 }
 
-// Patch data is a tree of plain records and arrays. Copy dense numeric rows
-// directly so starting a gesture never formats thousands of decimal strings.
-function copy(value) {
+// history owns the timing and order of the frames. an edit replaces
+// one period, so unchanged sample buffers can safely outlive the gesture.
+const copy = (value) => clone(value, false)
+export const snapshot = (value) => clone(value, true)
+function clone(value, share) {
   if (!value || typeof value !== 'object') return value
 
   if (Array.isArray(value)) {
     const row = value.slice()
     for (let i = 0; i < row.length; i++) {
-      if (typeof row[i] === 'object') row[i] = copy(row[i])
+      if (typeof row[i] === 'object') row[i] = clone(row[i], share)
     }
     return row
   }
@@ -112,7 +114,8 @@ function copy(value) {
   const result = { ...value }
   for (const key of Object.keys(value)) {
     if (value[key] === undefined) delete result[key]
-    else if (typeof value[key] === 'object') result[key] = copy(value[key])
+    else if (share && key === 'samples' && Array.isArray(value[key])) Object.freeze(value[key])
+    else if (typeof value[key] === 'object') result[key] = clone(value[key], share)
   }
   return result
 }
