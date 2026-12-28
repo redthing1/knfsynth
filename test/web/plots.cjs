@@ -7,7 +7,7 @@ const { addEvent, addMod, addSource } = require('../../src/editor/model/compose.
 const { create } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { envelopeTimes, scaledTime, partClock } = require('../../src/editor/model/timing.js')
-const { defs, limits } = require('../../src/knf/patch/catalog.js')
+const { defs, limits, waveStops } = require('../../src/knf/patch/catalog.js')
 
 test('repeated meter frames leave an unchanged path and legend untouched', (t) => {
   const legend = {}
@@ -83,7 +83,8 @@ test('plot queries stay independent of a sounding instrument', () => {
   for (const kind of ['osc', 'pulse', 'noise']) {
     const m = create(kind, 'n1')
     const choices = kind === 'osc' ? 'shape' : kind === 'noise' ? 'color' : null
-    const count = choices ? defs[kind][choices].options.length : 1
+    const count =
+      kind === 'osc' ? waveStops.length : kind === 'noise' ? defs.noise.color.options.length : 1
     for (let i = 0; i < count; i++) {
       if (choices) m[choices] = i
       const wave = math.waveform(m, 48000)
@@ -92,7 +93,7 @@ test('plot queries stay independent of a sounding instrument', () => {
       plots.add(wave.join(','))
     }
   }
-  assert.equal(plots.size, defs.osc.shape.options.length + defs.noise.color.options.length + 1)
+  assert.equal(plots.size, waveStops.length + defs.noise.color.options.length + 1)
   assert.deepEqual(render(players[1]), expected)
 })
 

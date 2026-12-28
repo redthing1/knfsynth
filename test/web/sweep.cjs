@@ -45,7 +45,7 @@ test('Swapping filter engines preserves shared cutoff gestures and parks exclusi
   replace(p, m, 'ladder')
   a.equal(m.key, 92)
   a.equal(m.mix, 54)
-  a.equal(m.trim, 2.81)
+  a.equal(m.trim, 2.84)
   a.equal(incoming(p, id, 'push')[0].from, 'pressure')
   a.deepEqual(incoming(p, id, 'cut'), before)
   m.cut = 500

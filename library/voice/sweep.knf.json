@@ -82,7 +82,7 @@
                   "poles": 2,
                   "push": 13,
                   "bass": 84,
-                  "trim": 2.81,
+                  "trim": 2.84,
                   "parked": [
                     {
                       "id": "n12",
@@ -362,7 +362,7 @@
               "poles": 2,
               "push": 13,
               "bass": 84,
-              "trim": 2.81,
+              "trim": 2.84,
               "variants": {
                 "filter": {
                   "id": "n8",
