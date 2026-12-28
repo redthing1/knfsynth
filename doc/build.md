@@ -12,6 +12,12 @@ cmake --workflow --preset desktop
 
 It builds both instruments, their editor and the standalone app, then runs the tests. The first build fetches the pinned archives. Open `build/desktop/bin/KNF.app` on a Mac or run `build/desktop/bin/KNF` on Linux. Multi-configuration generators add a Release subdirectory inside bin. Try a patch here before installing the plug-in.
 
+Between C++ edits, rebuild only the app and plug-in. Adjust the worker count to your machine. Set `CMAKE_BUILD_PARALLEL_LEVEL` to use the same count in the full workflow.
+
+```sh
+cmake --build --preset desktop --parallel 4 --target knf_app knf_clap
+```
+
 With REAPER closed, install the plug-in for the current user. Choose your platform’s command.
 
 ```sh
