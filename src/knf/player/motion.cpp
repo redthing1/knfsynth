@@ -56,7 +56,7 @@ void motion::sample(const program& patch, render_time time, double aftertouch) n
         src.value = signal::map_value(m, 127 * pressure);
       }
     } else if (m.on()) {
-      src.per_note = mod.kind() == module_kind::env || m.clock() == 1 || m.clock() == 2;
+      src.per_note = is_envelope(mod.kind()) || m.clock() == 1 || m.clock() == 2;
       if (!src.per_note) {
         src.phase = global_cycle(m, time);
         src.value = signal::lfo(m, src.phase);
@@ -69,7 +69,6 @@ void motion::apply(
     voice& v, const program& patch, render_time time, double pitch
 ) const noexcept {
   const double age = (time.midpoint() - v.start) / time.rate;
-  const double gate = (v.playing.gate - v.start) / time.rate;
 
   auto& controls = v.controls;
   controls.key = {age * 1000, 1000. * (v.playing.gate - v.start) / time.rate};
@@ -90,8 +89,8 @@ void motion::apply(
     if (mod.kind() == module_kind::map) {
       const double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
       value = signal::map_value(m, x);
-    } else if (mod.kind() == module_kind::env) {
-      value = signal::envelope(m, gate * 1000)(age * 1000);
+    } else if (is_envelope(mod.kind())) {
+      value = controls.key.sample(mod);
     } else if (m.clock() == 2) {
       value = capture(v, i, mod);
     } else {

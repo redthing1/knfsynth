@@ -72,6 +72,8 @@ const filterPorts = {
   key: percent('Track')
 }
 const filterEngines = ['filter', 'ladder']
+const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop' }
+const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
 const repeatShift = 24
 const repeatStarts = { press: 'Press', beat: 'Beat', join: 'Join' }
@@ -225,7 +227,14 @@ const defs = {
     ...env,
     s: range('Sustain', 0),
     wait: ms('Delay', 0, 1000),
-    clock: choice('Start', ['Key', 'Part'])
+    clock: envelopeStart
+  },
+  contour: {
+    on: toggle,
+    clock: envelopeStart,
+    mode: choice('Cycle', Object.values(contourModes), 1),
+    time: number('Travel', 1200, 1, 30000, 'ms', 0, { digits: 1, log: true }),
+    r: number('Release', 320, 1, 15000, 'ms', 0, { digits: 1, log: true })
   },
   lfo: {
     on: toggle,
@@ -309,6 +318,7 @@ const labels = {
   drive: 'Drive',
   amp: 'Amplitude',
   env: 'Envelope',
+  contour: 'Contour',
   lfo: 'LFO',
   map: 'Map',
   echo: 'Delay',
@@ -319,7 +329,8 @@ const labels = {
   route: 'Modulation',
   transport: 'Loop'
 }
-const modulators = ['env', 'lfo', 'map', 'macro', 'repeat']
+const envelopes = ['env', 'contour']
+const modulators = [...envelopes, 'lfo', 'map', 'macro', 'repeat']
 const names = ['Velocity', 'Key', 'Random', 'Pressure']
 const fixed = names.map((name, i) => ({
   id: name.toLowerCase(),
@@ -386,6 +397,7 @@ const oscillators = ['osc', 'wave', 'pulse']
 // A drawing is one editable value. The arrays are large enough that it
 // matters whether a stroke inherits the current drawing or owns a copy.
 const shapes = {
+  contour: { key: 'line', name: 'Contour' },
   repeat: { key: 'grid', name: 'Steps' },
   wave: { key: 'frames', name: 'Harmonic frames' },
   bank: { key: 'partials', name: 'Partial bank' },
@@ -421,6 +433,7 @@ export {
   bandEdges,
   optionalPorts,
   patternLengths,
+  contourModes,
   repeatRates,
   repeatStarts,
   repeatOrder,
@@ -435,6 +448,7 @@ export {
   colors,
   synths,
   modulators,
+  envelopes,
   effects,
   filterEngines,
   carries,

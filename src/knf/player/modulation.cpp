@@ -1,4 +1,5 @@
 #include "knf/player/modulation.hpp"
+#include "knf/dsp/contour.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
@@ -23,11 +24,10 @@ unsigned slot(node_id id, std::span<const module_spec> mods) noexcept {
 }
 
 double sample(const module_spec* source, double value, const envelope_time* part) noexcept {
-  if (!part || !source || source->kind() != module_kind::env || !source->base.clock()) {
-    return value;
+  if (part && source && is_envelope(source->kind()) && source->base.clock()) {
+    return source->base.on() ? part->sample(*source) : 0;
   }
-  const auto& env = source->base;
-  return env.on() ? signal::envelope(env, part->gate)(part->age) : 0;
+  return value;
 }
 
 part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
@@ -43,6 +43,14 @@ part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
   return {amp, gate, local};
 }
 } // namespace
+
+double envelope_time::sample(const module_spec& shape) const noexcept {
+  if (shape.kind() == module_kind::contour) {
+    const auto& line = drawing_as<contour_shape>(shape.drawing);
+    return signal::contour(shape.base, line, age, gate);
+  }
+  return signal::envelope(shape.base, gate)(age);
+}
 
 bool target::connect(const route& link, std::span<const module_spec> mods) {
   const auto parameters = ports(module->kind());

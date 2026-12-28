@@ -1,5 +1,6 @@
 #include "host/wasm/export.hpp"
 #include "host/wasm/waveform.hpp"
+#include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/sources/source.hpp"
@@ -16,6 +17,8 @@ std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
 dsp::harmonic_state harmonics;
+contour_shape line;
+control_values movement;
 
 control_values read(module_kind kind) noexcept {
   control_values values(kind);
@@ -77,6 +80,35 @@ double gate_length(
 double envelope(double t, double gate) KNF_EXPORT(envelope) {
   const auto m = read(module_kind::env);
   return signal::envelope(m, gate)(t);
+}
+
+double contour_position(double travel, double start, unsigned mode) KNF_EXPORT(
+    contour_position
+) {
+  return signal::contour_position(travel, start, contour_mode(mode));
+}
+
+void contour_start(unsigned loop) KNF_EXPORT(contour_start) {
+  movement = read(module_kind::contour);
+  line.loop = loop;
+  line.held.clear();
+  line.release.clear();
+}
+
+void contour_point(bool release, double at, double level, double bend) KNF_EXPORT(
+    contour_point
+) {
+  auto& points = release ? line.release : line.held;
+  if (points.size() < limits::frames) {
+    points.push_back({at, level, bend});
+  }
+}
+
+double contour_level(double time, double gate) KNF_EXPORT(contour_level) {
+  if (line.held.size() < 2 || line.loop >= line.held.size() - 1 || line.release.empty()) {
+    return 0;
+  }
+  return signal::contour(movement, line, time, gate);
 }
 
 double lfo(double phase) KNF_EXPORT(lfo) {

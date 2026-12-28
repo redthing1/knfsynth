@@ -8,11 +8,13 @@ const {
   colors,
   optionalPorts,
   patternLengths,
+  contourModes,
   repeatRates,
   repeatStarts,
   repeatOrder,
   synths,
   modulators,
+  envelopes,
   effects,
   limits,
   nodeIds,
@@ -81,6 +83,7 @@ ${Object.entries(limits)
 
 enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 
+enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };
 
@@ -173,6 +176,7 @@ constexpr const port_info* port(module_kind k, std::string_view key) noexcept {
   return nullptr;
 }
 
+constexpr bool is_envelope(module_kind k) noexcept { return ${kindTest(envelopes)}; }
 constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulators)}; }
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }

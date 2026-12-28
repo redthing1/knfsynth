@@ -42,6 +42,25 @@ repeat_grid rhythm(reader& r, value data) {
   return grid;
 }
 
+contour_shape contour(reader& r, value data) {
+  constexpr auto reason = "Invalid contour";
+  contour_shape shape;
+  shape.loop = r.integer(get(data, "loop"), limits::frames - 1, reason);
+  auto read = [&](const char* key, auto& points) {
+    r.list(get(data, key), limits::frames, reason, [&](value item) {
+      auto& point = points.emplace_back();
+      point.at = r.number(get(item, "at"), reason);
+      point.level = r.number(get(item, "level"), reason);
+      if (auto bend = get(item, "bend")) {
+        point.bend = r.number(bend, reason);
+      }
+    });
+  };
+  read("held", shape.held);
+  read("release", shape.release);
+  return shape;
+}
+
 partial_bank partials(reader& r, value data) {
   constexpr auto reason = "Invalid partial bank";
   partial_bank bank;
@@ -75,6 +94,8 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   }
 
   switch (kind) {
+  case module_kind::contour:
+    return make_drawing(contour(r, data));
   case module_kind::repeat:
     return make_drawing(rhythm(r, data));
   case module_kind::wave: {

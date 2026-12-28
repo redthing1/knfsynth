@@ -36,6 +36,19 @@ function create(kind, id, name, values = {}) {
         )
       }))
     }
+  if (kind === 'contour')
+    extra = {
+      line: {
+        held: [
+          { at: 0, level: 0 },
+          { at: 0.16, level: 1, bend: 24 },
+          { at: 0.46, level: 0.35, bend: 18 },
+          { at: 1, level: 0.77, bend: -16 }
+        ],
+        loop: 2,
+        release: [{ at: 1, level: 0, bend: 24 }]
+      }
+    }
   if (kind === 'repeat')
     extra = {
       grid: Array.from({ length: limits.repeatSteps }, repeat.initial)

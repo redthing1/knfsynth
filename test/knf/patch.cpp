@@ -176,6 +176,42 @@ void check_shared_modulation() {
   CHECK(output.read(current, chord).values.level() == -8);
 }
 
+void check_contour() {
+  module_spec movement(module_kind::contour, 1);
+  movement.base[param::time] = 100;
+  movement.base[param::r] = 40;
+
+  contour_shape shape{{{0, 0}, {.25, 1}, {.5, .25}, {1, .75}}, {{.5, .375}, {1, .875}}, 1};
+  CHECK(movement.set_drawing(stroke::shared, make_drawing(shape)));
+
+  const auto at = [&](double age, double gate = 1000.) {
+    return envelope_time{age, gate}.sample(movement);
+  };
+  CHECK(at(-1) == 0);
+  CHECK(at(25) == 1);
+  CHECK(at(100) == .75);
+  CHECK(at(150) == .25);
+  CHECK(at(175) == 1);
+  CHECK(std::abs(at(200) - .25) < 1e-12);
+
+  movement.base[param::mode] = double(contour_mode::loop);
+  CHECK(at(100) == 1);
+  CHECK(at(125) == .25);
+  CHECK(at(175) == 1);
+  for (double gate : {0., 8., 26., 51., 100., 173., 366.}) {
+    CHECK(at(gate) == at(gate, gate));
+    CHECK(std::abs(at(gate) - at(gate + 1e-8, gate)) < 1e-8);
+    CHECK(at(gate + 20, gate) == .375);
+    CHECK(at(gate + 40, gate) == .875);
+  }
+
+  movement.base[param::mode] = double(contour_mode::hold);
+  CHECK(at(200) == .75);
+  shape.loop = 3;
+  CHECK(!movement.set_drawing(stroke::shared, make_drawing(shape)));
+  CHECK(at(200) == .75);
+}
+
 void check_part_time() {
   std::array mods{module_spec(module_kind::env, 4)};
   auto& env = mods.front().base;
@@ -275,6 +311,7 @@ void check_patch() {
   check_recordings();
   check_modulation();
   check_shared_modulation();
+  check_contour();
   check_part_time();
   check_preparation();
 }

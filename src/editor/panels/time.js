@@ -1,4 +1,6 @@
 import { math } from '../../host/wasm/module.js'
+import { envelopes, labels } from '../../knf/patch/catalog.js'
+import { contourControls } from '../modules/contour.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, short, cmd } from '../fabric/elements.js'
 import { fmt, ms } from '../fabric/parameter.js'
@@ -166,8 +168,27 @@ function track(m, b) {
   return n
 }
 
+function contourTime(m) {
+  const plot = canvas('Edit ' + m.name + ' in Motion', 'time-graph')
+  const area = plot.trace('shade')
+  const line = plot.trace()
+  const release = plot.trace('gate-line')
+  live(plot, () => {
+    const { zoom, hold } = editor.view
+    const path = math.traceContour(m, (sample) =>
+      curve(600, (x) => 0.91 - 0.82 * sample(x * zoom, hold))
+    )
+    line(path)
+    area(fill(path))
+    release(hold < zoom ? 'M' + (hold / zoom) * 360 + ' 0v100' : '')
+  })
+  envelope.track(plot, m, (age) => age / editor.view.zoom)
+  plot.onclick = () => open(m.id)
+  return plot
+}
+
 function timeRow(m, b) {
-  const mod = m.kind === 'env'
+  const mod = envelopes.includes(m.kind)
   const name = mod
     ? source(m)
     : short(
@@ -182,17 +203,22 @@ function timeRow(m, b) {
   const title = mod
     ? div('timeline-name time-env', row('', power(m), name), envelope.start(m))
     : div('timeline-name time-amp', row('', power(b), name, gap(), solo(b)), envelope.duration(m))
-  const fields = row(
-    'time-values',
-    ...['wait', 'a', 'd', 's', 'r'].map((k) =>
-      div(
-        'time-value',
-        span('', k === 'wait' ? 'Start' : k.toUpperCase()),
-        number(m, k, { format: (v) => (k === 's' ? fmtP(v) : v < 100 ? fmt(v) + ' ms' : ms(v)) })
+  const contour = m.kind === 'contour'
+  const fields = contour
+    ? div('time-values', contourControls(m))
+    : row(
+        'time-values',
+        ...['wait', 'a', 'd', 's', 'r'].map((k) =>
+          div(
+            'time-value',
+            span('', k === 'wait' ? 'Start' : k.toUpperCase()),
+            number(m, k, {
+              format: (v) => (k === 's' ? fmtP(v) : v < 100 ? fmt(v) + ' ms' : ms(v))
+            })
+          )
+        )
       )
-    )
-  )
-  const r = panel('time-row', title, track(m, b), fields)
+  const r = panel('time-row', title, contour ? contourTime(m) : track(m, b), fields)
   r.dataset.module = m.id
   if (mod) tint(r, m)
   return r
@@ -247,7 +273,7 @@ function timeline() {
   if (up.length) block.append(head('time-sub', 'On release'), ...up.flatMap(rows))
   if (editor.view.showMod) {
     const envs = s.p.mods.filter((m) => {
-      if (m.kind !== 'env') return false
+      if (!envelopes.includes(m.kind)) return false
       const uses = paths(s.p, m.id)
       return !uses.length || uses.some((l) => !part(l.to)?.pad || part(l.to).pad === s.pad)
     })
@@ -256,10 +282,12 @@ function timeline() {
   const add = row(
     'time-sub',
     menu('Add parallel part', partMenu, '+ Part'),
-    short('Add a modulation envelope', '+ Envelope', () => {
-      editor.view.showMod = true
-      addMod('env')
-    })
+    envelopes.map((kind) =>
+      short('Add a modulation ' + labels[kind].toLowerCase(), '+ ' + labels[kind], () => {
+        editor.view.showMod = true
+        addMod(kind)
+      })
+    )
   )
   block.append(add)
   return block

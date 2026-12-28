@@ -13,7 +13,14 @@ module_kind kind_of(value item) {
 
 namespace {
 const char* reason(module_kind k) {
-  return k == module_kind::field ? "Invalid noise field" : "Invalid module settings";
+  switch (k) {
+  case module_kind::field:
+    return "Invalid noise field";
+  case module_kind::contour:
+    return "Invalid contour";
+  default:
+    return "Invalid module settings";
+  }
 }
 } // namespace
 

@@ -1,8 +1,9 @@
-import { fixed, modulators, labels } from '../../knf/patch/catalog.js'
+import { fixed, modulators, labels, envelopes } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { paths } from '../model/patch.js'
+import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
 import { modActions, addMod } from '../workspace/actions.js'
@@ -29,7 +30,7 @@ function modHead(m) {
     'motion-header',
     source(m),
     gap(),
-    m.kind === 'env' ? envelope.start(m) : null,
+    envelopes.includes(m.kind) ? envelope.start(m) : null,
     n,
     power(m),
     menu(m.name + ' actions', () => modActions(m), '', 'plain')
@@ -58,6 +59,9 @@ function modPanel(m) {
         div('mini-fields', pair(m, 'start'), pair(m, 'end'), pair(m, 'curve'))
       )
     )
+  } else if (m.kind === 'contour') {
+    section.classList.add('contour-panel')
+    section.append(contourEditor(m))
   } else if (m.kind === 'env') {
     const pairs = row('env-slides', slides(m))
     section.append(

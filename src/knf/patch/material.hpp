@@ -36,6 +36,16 @@ struct recording {
 template <typename T> using material_ptr = std::shared_ptr<const T>;
 using recording_ptr = material_ptr<recording>;
 
+struct contour_shape {
+  struct point {
+    double at{}, level{}, bend{};
+  };
+
+  // the release starts at the level reached when the player lets go.
+  std::vector<point> held, release;
+  unsigned loop{};
+};
+
 struct noise_field {
   static constexpr const auto& edges = catalog::band_edges;
 
@@ -64,6 +74,7 @@ using drawing_data = std::variant<
     std::monostate,
     material_ptr<harmonic_frames>,
     material_ptr<repeat_grid>,
+    material_ptr<contour_shape>,
     material_ptr<mode_levels>,
     recording_ptr,
     material_ptr<noise_field>,

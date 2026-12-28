@@ -27,6 +27,19 @@ bool ordered(const auto& points) noexcept {
   return true;
 }
 
+bool valid(const contour_shape& shape) noexcept {
+  const auto complete = [](const auto& points) {
+    return ordered(points) && points.back().at == 1 &&
+           std::ranges::all_of(points, [](const auto& point) {
+             return point.level >= 0 && point.level <= 1 && point.bend >= -100 &&
+                    point.bend <= 100;
+           });
+  };
+
+  return shape.held.size() >= 2 && shape.loop < shape.held.size() - 1 && complete(shape.held) &&
+         shape.held.front().at == 0 && complete(shape.release) && shape.release.front().at > 0;
+}
+
 bool valid(const partial_bank& bank) noexcept {
   const auto count = bank.group.size();
   if (!count || count > partial_bank::capacity || bank.offsets.size() != count) {
@@ -69,6 +82,10 @@ template <typename T> const T* find(const drawing_data& data) noexcept {
 
 bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
   switch (kind) {
+  case module_kind::contour: {
+    const auto* shape = find<contour_shape>(data);
+    return shape && valid(*shape);
+  }
   case module_kind::repeat: {
     const auto* grid = find<repeat_grid>(data);
     return grid && std::all_of(grid->begin(), grid->end(), [](const repeat_step& item) {

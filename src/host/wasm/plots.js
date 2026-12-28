@@ -49,6 +49,15 @@ export function plots(api) {
     return new Float32Array(buffer, ptr, waveSamples)
   }
 
+  function traceContour(m, plot) {
+    set('contour', m)
+    api.contour_start(m.line.loop)
+    for (const p of m.line.held) api.contour_point(false, p.at, p.level, p.bend ?? 0)
+    for (const p of m.line.release) api.contour_point(true, p.at, p.level, p.bend ?? 0)
+    bind()
+    return plot(api.contour_level)
+  }
+
   function levels(m) {
     set('wave', m)
     drawing(m)
@@ -96,6 +105,8 @@ export function plots(api) {
     protect: api.protect,
     stepTime: api.step_time,
     modeLevel: api.mode_level,
+    contourPosition: api.contour_position,
+    traceContour,
     clockTime: (seq, e) => api.onset(seq.bpm, seq.swing, e.step, e.offset),
 
     cutoff(m, key, rate) {

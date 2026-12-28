@@ -37,6 +37,7 @@ endif()
 add_library(knf STATIC
   src/knf/patch/material.cpp
   src/knf/patch/module.cpp
+  src/knf/dsp/contour.cpp
   src/knf/dsp/signal.cpp
   src/knf/dsp/effects/delay.cpp
   src/knf/dsp/effects/effect.cpp

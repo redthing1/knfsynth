@@ -8,6 +8,8 @@ constexpr unsigned input_count = std::size(ids::inputs);
 
 struct envelope_time {
   double age{}, gate{};
+
+  double sample(const module_spec& shape) const noexcept;
 };
 
 struct part_trigger {
