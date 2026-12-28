@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
+const { route } = require('../../src/editor/model/compose.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
@@ -318,4 +319,31 @@ test('audition a processor on the partial group and keep the new path in a singl
   assert.deepEqual(s.p, start)
   s.undo(true)
   assert.deepEqual(s.p, proposed)
+})
+
+test('A new oscillator can recover modulation, audio and pitch connections from a sleeping one', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const target = part.sources[0]
+  const driver = sourceChoice(s, part, 'table', target, 1).commit()
+  driver.follows = target.id
+  driver.depth = 78
+  const touch = route(s.p, 'pressure', driver, 'depth', 21)
+  exchangeChoice(s, target, 'noise').commit()
+  assert.equal(driver.to, '')
+  assert.equal(driver.follows, undefined)
+  exchangeChoice(s, target, 'wave').commit()
+  assert.equal(driver.to, target.id)
+  assert.equal(driver.follows, target.id)
+
+  for (const model of ['noise', 'osc', 'table', 'take', 'pulse'])
+    exchangeChoice(s, driver, model).commit()
+  assert.equal(driver.to, target.id)
+  assert.equal(driver.follows, target.id)
+  assert.equal(driver.depth, 78)
+  assert.deepEqual(
+    s.p.links.filter((l) => l.to === driver.id),
+    [touch]
+  )
+  assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
 })

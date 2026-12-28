@@ -15,24 +15,60 @@ export function exchangePlan(p, part, m, kind) {
   return { carriesKey, disconnect, parked, inputs, output, followers }
 }
 
+function moveLocals(from, to, slot, controls, routes) {
+  for (const [scope, fields] of Object.entries(from)) {
+    for (const [field, value] of Object.entries(fields)) {
+      const [id, key] = field.split('.')
+      if (id === slot ? controls(key) : routes.has(id)) {
+        const stroke = (to[scope] ||= {})
+        stroke[field] = value
+        delete fields[field]
+      }
+    }
+    if (!Object.keys(fields).length) delete from[scope]
+  }
+}
+
 function park(p, m, { carriesKey, parked, inputs, followers }) {
   const { variants, output, ...saved } = m
   const routes = new Set(parked.map((link) => link.id))
   if (routes.size) p.links = p.links.filter((link) => !routes.has(link.id))
 
   const locals = {}
-  for (const [scope, fields] of Object.entries(p.local)) {
-    for (const [field, value] of Object.entries(fields)) {
-      const [id, key] = field.split('.')
-      if ((id === m.id && !carriesKey(key)) || routes.has(id)) {
-        const stroke = (locals[scope] ||= {})
-        stroke[field] = value
-        delete fields[field]
-      }
-    }
-  }
+  moveLocals(p.local, locals, m.id, (key) => !carriesKey(key), routes)
   if (followers.length) saved.followers = followers.map((o) => o.id)
   return { ...saved, parked, locals, outgoing: inputs.map((o) => o.id) }
+}
+
+// a shared control sleeps with the last engine that used it. collect it
+// even if we return through a different engine. dormant models are complete
+// documents, so leave their unused ports at the catalog default.
+function takeControls(target, saved, live) {
+  const shared = (key) => carries(saved.kind, target.kind, key)
+  for (const [key, port] of Object.entries(defs[saved.kind])) {
+    if (!shared(key)) continue
+    if (live || saved[key] !== port.initial) target[key] = saved[key]
+    saved[key] = port.initial
+  }
+
+  const routes = new Set()
+  saved.parked = saved.parked.filter((link) => {
+    if (!shared(link.key)) return true
+    target.parked.push(link)
+    routes.add(link.id)
+    return false
+  })
+  moveLocals(saved.locals, target.locals, saved.id, shared, routes)
+
+  if (!canDrive(target) || !canDrive(saved)) return
+  if (live || saved.to) target.to = saved.to
+  if (live || saved.follows) target.follows = saved.follows
+  target.outgoing.push(...saved.outgoing)
+  if (saved.followers) (target.followers ||= []).push(...saved.followers)
+  saved.to = ''
+  saved.outgoing = []
+  delete saved.followers
+  delete saved.follows
 }
 
 function restore(p, group, stored) {
@@ -65,16 +101,15 @@ export function replace(p, m, kind) {
 
   const plan = exchangePlan(p, part, m, kind)
   const variants = m.variants || {}
-  const stored = variants[kind]
-  variants[m.kind] = park(p, m, plan)
+  const target = variants[kind] || { kind, id: m.id, parked: [], locals: {}, outgoing: [] }
+  if (!variants[kind] && kind === 'take' && part?.pad) target.track = 0
   delete variants[kind]
 
-  const settings = stored
-    ? restore(p, group, stored)
-    : kind === 'take' && part?.pad
-      ? { track: 0 }
-      : {}
-  const { name = labels[kind], ...values } = settings
+  const saved = park(p, m, plan)
+  for (const other of Object.values(variants)) takeControls(target, other, false)
+  takeControls(target, saved, true)
+  variants[m.kind] = saved
+  const { name = labels[kind], ...values } = restore(p, group, target)
   const next = create(
     kind,
     m.id,
@@ -84,12 +119,7 @@ export function replace(p, m, kind) {
     ),
     values
   )
-  for (const key of Object.keys(defs[kind])) if (plan.carriesKey(key)) next[key] = m[key]
-  if (canDrive(next) && canDrive(m)) {
-    next.to = m.to
-    if (m.follows) next.follows = m.follows
-    else delete next.follows
-  }
+  if (!next.follows) delete next.follows
   if (m.output) next.output = m.output
 
   // keep references to the edited module valid through the exchange.
