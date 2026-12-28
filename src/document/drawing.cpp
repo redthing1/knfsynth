@@ -63,17 +63,19 @@ contour_shape contour(reader& r, value data) {
 
 wavetable cycles(reader& r, value data, const drawing_data* previous) {
   constexpr auto reason = "Invalid wavetable cycle";
-  std::vector<wavetable::cycle> waves;
+  std::vector<wavetable::point> waves;
   r.list(data, limits::frames, reason, [&](value item) {
-    if (!r.check(yyjson_arr_size(item) == limits::cycle_samples, reason)) {
+    const auto samples = get(item, "samples");
+    if (!r.check(yyjson_arr_size(samples) == limits::cycle_samples, reason)) {
       return;
     }
     auto& wave = waves.emplace_back();
+    wave.at = r.number(get(item, "at"), reason);
     unsigned i = 0;
-    r.list(item, limits::cycle_samples, reason, [&](value n) {
+    r.list(samples, limits::cycle_samples, reason, [&](value n) {
       const double level = r.number(n, reason);
       if (r.check(std::abs(level) <= 1, reason)) {
-        wave[i++] = float(level);
+        wave.samples[i++] = float(level);
       }
     });
   });

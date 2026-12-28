@@ -6,7 +6,14 @@ const { play, difference } = require('./support/stereo.cjs')
 const { addPart, addSource, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { cycle } = require('../../src/editor/model/wavetable.js')
+const {
+  cycle,
+  spaced,
+  insertAt,
+  addFrame,
+  moveFrame,
+  line
+} = require('../../src/editor/model/wavetable.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { limits } = require('../../src/knf/patch/catalog.js')
 
@@ -22,7 +29,7 @@ const wave = (m, seek) => math.waveform({ ...m, seek }, 48000).slice()
 test('a table preserves phase and relative amplitude between adjacent cycles', () => {
   const { m } = table()
   const sine = cycle('Sine')
-  m.cycles = [sine, sine.map((v) => 0.25 - 0.5 * v), cycle('Saw')]
+  m.cycles = spaced([sine, sine.map((v) => 0.25 - 0.5 * v), cycle('Saw')])
   const a = wave(m, 0)
   const b = wave(m, 50)
   const c = wave(m, 100)
@@ -45,18 +52,45 @@ test('a table preserves phase and relative amplitude between adjacent cycles', (
       b.map((v, i) => (v + c[i]) / 2)
     ) < 1e-6
   )
-  m.cycles = [sine]
+  m.cycles = spaced([sine])
   assert.deepEqual(wave(m, 99), a)
+})
+
+test('adding an in-between frame preserves the sweep and moving it only changes its neighbourhood', () => {
+  const { p, m } = table()
+  Object.assign(m, { warp: 41, stereo: 77, unison: 4, width: 23 })
+  const before = Array.from({ length: 101 }, (_, i) => wave(m, i))
+  const at = insertAt(m.cycles, 0.46)
+  const i = addFrame(m.cycles, at)
+  assert.equal(i, 2)
+  assert.equal(m.cycles[i].at, 0.46)
+  for (const [x, original] of before.entries()) assert.ok(difference(wave(m, x), original) < 1e-6)
+  moveFrame(m.cycles, i, 0.6)
+  assert.ok(difference(wave(m, 46), before[46]) > 0.01)
+  for (const x of [0, 17, 33, 67, 81, 100]) assert.deepEqual(wave(m, x), before[x])
+  moveFrame(m.cycles, i, 0)
+  assert.ok(m.cycles[i].at > m.cycles[i - 1].at)
+  validate(p)
+  m.cycles[i].at = m.cycles[i - 1].at
+  assert.throws(() => validate(p))
+})
+
+test('a quick stroke fills skipped samples and both ends meet at one value', () => {
+  const samples = cycle('Sine')
+  const n = samples.length
+  line(samples, { index: n, value: 1 }, { index: n - 4, value: -1 })
+  assert.deepEqual(samples.slice(-4), [-1, -0.5, 0, 0.5])
+  assert.equal(samples[0], 1)
 })
 
 test('the top of a bent cycle stays in band and an asymmetric wave stays centred', () => {
   const { m } = table()
   const n = math.waveSamples - 1
   const tau = 2 * Math.PI
-  m.cycles = [
+  m.cycles = spaced([
     cycle('Square'),
     cycle('Sine').map((_, i) => Math.cos((tau * i) / limits.cycleSamples))
-  ]
+  ])
   for (const warp of [-100, 0, 100]) {
     for (const bin of [17, 43, 65, 91, 157]) {
       const key = 69 + 12 * Math.log2((48000 * bin) / (n * 440))
@@ -86,7 +120,7 @@ test('redrawing under held keys preserves phase and sends new notes straight to 
   const reference = play(copy(p))
   const { post } = run(1303)
   reference(1303)
-  m.cycles[0].fill(0)
+  m.cycles[0].samples.fill(0)
   post({ type: 'panel', changes: [{ id: m.id, key: 'cycles', value: m.cycles, scope: '' }] })
   post({ type: 'on', id: 'fresh', key: 58, v: 98 })
   const dry = reference(201)
@@ -128,7 +162,7 @@ test('reject malformed cycles in active and parked engines', () => {
     Array(limits.frames + 1).fill(cycle('Saw'))
   ]) {
     const { p, m } = table()
-    m.cycles = cycles
+    m.cycles = spaced(cycles)
     assert.throws(() => validate(p))
     replace(p, m, 'osc')
     assert.throws(() => validate(p))

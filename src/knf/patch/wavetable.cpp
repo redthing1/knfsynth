@@ -119,28 +119,45 @@ wavetable::frame::frame(const cycle& input) : original(input), data(storage) {
   }
 }
 
-wavetable::wavetable(std::span<const cycle> input, const wavetable* previous) {
+wavetable::wavetable(std::span<const point> input, const wavetable* previous) {
   if (input.empty() || input.size() > limits::frames) {
     return;
   }
-  for (const auto& wave : input) {
-    if (!std::ranges::all_of(wave, [](float v) { return v >= -1 && v <= 1; })) {
+  double last = -1;
+  for (const auto& [at, wave] : input) {
+    if (!(at >= 0 && at > last && at <= 1) ||
+        !std::ranges::all_of(wave, [](float v) { return v >= -1 && v <= 1; })) {
       return;
     }
+    last = at;
   }
 
   frames.reserve(input.size());
-  for (const auto& wave : input) {
+  for (const auto& [at, wave] : input) {
     if (previous) {
       const auto& old = previous->frames;
-      const auto same = std::ranges::find(old, wave, &frame::original);
+      const auto same =
+          std::ranges::find_if(old, [&](const key& k) { return k.wave->original == wave; });
       if (same != old.end()) {
-        frames.push_back(*same);
+        frames.push_back({at, same->wave});
         continue;
       }
     }
-    frames.push_back(std::make_shared<const frame>(wave));
+    frames.push_back({at, std::make_shared<const frame>(wave)});
   }
+}
+
+wavetable::interval wavetable::at(double position) const noexcept {
+  const auto right = std::ranges::upper_bound(frames, position, {}, &key::at);
+  if (right == frames.begin()) {
+    return {right->wave->data.data(), nullptr, 0, right->at};
+  }
+  const auto& left = right[-1];
+  const auto* wave = left.wave->data.data();
+  if (right == frames.end()) {
+    return {wave, nullptr, left.at, 1};
+  }
+  return {wave, right->wave->data.data(), left.at, right->at};
 }
 
 } // namespace knf

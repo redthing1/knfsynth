@@ -16,7 +16,7 @@ std::array<double, limits::ports> input;
 std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
-std::array<wavetable::cycle, limits::frames> cycles;
+std::array<wavetable::point, limits::frames> cycles;
 dsp::harmonic_state harmonics;
 contour_shape line;
 control_values movement;
@@ -274,8 +274,12 @@ unsigned wave_size() KNF_EXPORT(wave_size) {
   return wave.samples.size();
 }
 
-float* wave_cycle(unsigned index) KNF_EXPORT(wave_cycle) {
-  return index < cycles.size() ? cycles[index].data() : nullptr;
+float* wave_cycle(unsigned index, double at) KNF_EXPORT(wave_cycle) {
+  if (index >= cycles.size()) {
+    return nullptr;
+  }
+  cycles[index].at = at;
+  return cycles[index].samples.data();
 }
 
 bool wave_input(unsigned index, unsigned target, unsigned kind, unsigned rows) KNF_EXPORT(

@@ -461,7 +461,8 @@ test('A stroke owns only the drawing it touches. Drawings can be parked, pasted 
     const m = () => s.byId.get(id)
     const first = clone(m()[key])
     const alter = (points, v) => {
-      if (kind === 'wave' || kind === 'table') points[0][0] = v
+      if (kind === 'wave') points[0][0] = v
+      else if (kind === 'table') points[0].samples[0] = v
       else if (kind === 'field') points[1].bands[2] = v
       else if (kind === 'bank') points.points[0].levels[2] = v
       else if (kind === 'take')

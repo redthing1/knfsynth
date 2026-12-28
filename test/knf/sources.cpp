@@ -145,15 +145,18 @@ void check_sources() {
   data->audio[43] = .3f;
   data->audio[164] = .8f;
 
-  std::array<wavetable::cycle, 2> waves{};
-  for (unsigned i = 0; i < waves[0].size(); ++i) {
-    waves[0][i] = i < waves[0].size() / 2 ? .5f : -.5f;
+  std::array<wavetable::point, 2> waves{};
+  waves[1].at = 1;
+  for (unsigned i = 0; i < waves[0].samples.size(); ++i) {
+    waves[0].samples[i] = i < waves[0].samples.size() / 2 ? .5f : -.5f;
   }
   const wavetable original(waves);
-  waves[1][30] = 1;
+  waves[1].samples[30] = 1;
   const wavetable edited(waves, &original);
   CHECK(edited.size() == 2 && original.size() == 2);
-  CHECK(edited[0] == original[0] && edited[1] != original[1]);
+  CHECK(
+      edited.at(0).first == original.at(0).first && edited.at(1).first != original.at(1).first
+  );
 
   exercise(module_kind::osc, {});
   exercise(module_kind::table, make_drawing(edited));

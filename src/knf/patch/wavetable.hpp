@@ -15,6 +15,17 @@ class wavetable {
 public:
   using cycle = std::array<float, limits::cycle_samples>;
 
+  struct point {
+    double at{};
+    cycle samples;
+  };
+
+  struct interval {
+    const float* first;
+    const float* second;
+    double start, end;
+  };
+
   struct band {
     unsigned harmonics;
     unsigned length;
@@ -23,15 +34,13 @@ public:
 
   static std::span<const band> bands() noexcept;
 
-  explicit wavetable(std::span<const cycle>, const wavetable* previous = nullptr);
+  explicit wavetable(std::span<const point>, const wavetable* previous = nullptr);
 
   unsigned size() const noexcept {
     return unsigned(frames.size());
   }
 
-  const float* operator[](unsigned index) const noexcept {
-    return frames[index]->data.data();
-  }
+  interval at(double position) const noexcept;
 
 private:
   struct frame {
@@ -41,7 +50,12 @@ private:
     explicit frame(const cycle&);
   };
 
-  std::vector<std::shared_ptr<const frame>> frames;
+  struct key {
+    double at;
+    std::shared_ptr<const frame> wave;
+  };
+
+  std::vector<key> frames;
 };
 
 } // namespace knf

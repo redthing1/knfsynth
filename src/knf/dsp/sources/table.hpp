@@ -11,6 +11,7 @@ class table_scan {
   const wavetable::band* band;
   double blend;
   ramp position, warp;
+  wavetable::interval segment;
 
   // symmetric pairs of the eight-point lagrange interpolant. the centre
   // lies halfway between samples zero and one.
@@ -56,6 +57,7 @@ public:
       bend = amount;
     }
     position = slice.ramp_to(cursor, seek);
+    segment = waves.at(position.start);
     warp = slice.ramp_to(bend, amount);
 
     // cross into the next narrower band before its predecessor aliases.
@@ -75,7 +77,7 @@ public:
     blend = band == levels.data() ? 0 : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
   }
 
-  double operator()(double phase, unsigned i) const noexcept {
+  double operator()(double phase, unsigned i) noexcept {
     const double distortion = warp(i);
     double weight = 1;
     if (distortion) {
@@ -85,11 +87,16 @@ public:
       phase += distortion * signal::sine(phase) / signal::tau;
     }
 
-    const double x = signal::unit(position(i)) * (waves.size() - 1);
-    const auto current = unsigned(x);
-    const double a = read(phase, waves[current]);
-    const double mix = x - current;
-    return weight * (mix ? a + mix * (read(phase, waves[current + 1]) - a) : a);
+    const double x = signal::unit(position(i));
+    if (x < segment.start || x > segment.end) {
+      segment = waves.at(x);
+    }
+    const double a = read(phase, segment.first);
+    if (!segment.second || x == segment.start) {
+      return weight * a;
+    }
+    const double mix = (x - segment.start) / (segment.end - segment.start);
+    return weight * (a + mix * (read(phase, segment.second) - a));
   }
 };
 

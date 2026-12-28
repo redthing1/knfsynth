@@ -19,12 +19,13 @@ int main() {
   auto replacement = make_drawing(std::move(bank));
 
   auto& table = layer.sources.emplace_back(module_spec(module_kind::table, 70)).module;
-  std::array<wavetable::cycle, 2> cycles{};
-  cycles.front().front() = 1;
+  std::array<wavetable::point, 2> cycles{};
+  cycles.back().at = 1;
+  cycles.front().samples.front() = 1;
   table.drawing = make_drawing(wavetable(cycles));
   std::array<drawing_data, 32> revisions;
   for (unsigned i = 0; i < revisions.size(); ++i) {
-    cycles.back()[i] = .75f;
+    cycles.back().samples[i] = .75f;
     revisions[i] = make_drawing(wavetable(cycles));
   }
 

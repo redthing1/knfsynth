@@ -36,9 +36,9 @@ export function plots(api) {
     if (m.kind !== 'table') return 0
     if (m.cycles.length > limits.frames) throw Error('Too many wavetable frames')
     for (let i = 0; i < m.cycles.length; i++) {
-      const wave = m.cycles[i]
+      const { at, samples: wave } = m.cycles[i]
       if (wave.length !== limits.cycleSamples) throw Error('Invalid wavetable cycle')
-      new Float32Array(buffer, api.wave_cycle(i), wave.length).set(wave)
+      new Float32Array(buffer, api.wave_cycle(i, at), wave.length).set(wave)
     }
     return m.cycles.length
   }
