@@ -148,19 +148,27 @@ function card(c, bar) {
   return tile
 }
 
-function workingCard(c, group) {
+// compare layers by part, or follow one layer down to its modules.
+function origins(fields) {
+  const owners = new Set(fields.map((c) => c.owner).filter(Boolean))
+  return (c, cap) => {
+    const { m, owner } = c
+    const target = m.kind === 'route' ? get(m.to) : m
+    let label = target.name
+    if (m.kind === 'feed') label = owner.name
+    else if (owner && owners.size > 1 && !target.lanes && target.kind !== 'lane') {
+      const other = constituents(owner).some((n) => n !== target && n.kind === target.kind)
+      if (!other) label = owner.name
+    }
+    return short('Go to ' + cap, label, () => show(c), 'flat origin')
+  }
+}
+
+function workingCard(c, group, origin) {
   const { session: s } = editor
-  const { m, key, path, owner } = c
+  const { m, key, path } = c
   const cap = title(s.p, m, key)
-  const duplicate = owner && constituents(owner).filter((n) => n.kind === m.kind).length > 1
-  const target = m.kind === 'route' ? get(m.to) : m
-  const label =
-    m.kind === 'feed'
-      ? owner.name
-      : duplicate || m.kind === 'lane' || m.lanes
-        ? m.name
-        : owner?.name || target.name
-  const go = short('Go to ' + cap, label, () => show(c), 'flat origin')
+  const go = origin(c, cap)
   const active = stripState().chosen.includes(path)
   const match = S.matching(s, c)
   const mark = match.some((x) => group.has(x.path) && x.path !== path)
@@ -182,7 +190,7 @@ function workingCard(c, group) {
   return tile
 }
 
-function captureCard({ point, c }) {
+function captureCard({ point, c }, origin) {
   const { session: s } = editor
   if (!c)
     return panel(
@@ -194,12 +202,7 @@ function captureCard({ point, c }) {
 
   const { m, key } = c
   const cap = title(s.p, m, key)
-  const go = short(
-    'Go to ' + cap,
-    m.kind === 'feed' ? c.owner.name : m.name,
-    () => show(c),
-    'flat origin'
-  )
+  const go = origin(c, cap)
   const value = s.param(m, key).format(point.start)
   const reset = short(
     'Return ' + cap + ' to ' + value,
@@ -325,14 +328,16 @@ function strip() {
   if (w.record) {
     const fields = w.record.points.map((point) => ({ point, c: S.captured(editor.session, point) }))
     tray.append(captureBar(w, fields, add))
-    rail.append(...fields.map(captureCard))
+    const origin = origins(fields.map((f) => f.c).filter(Boolean))
+    rail.append(...fields.map((f) => captureCard(f, origin)))
   } else {
     const fields = stripItems()
     const group = new Set(fields.map((c) => c.path))
     tray.append(workingBar(fields, add))
     const trim = groupTrim(group)
     if (trim) tray.append(trim)
-    rail.append(...fields.map((c) => workingCard(c, group)))
+    const origin = origins(fields)
+    rail.append(...fields.map((c) => workingCard(c, group, origin)))
   }
   if (!rail.childElementCount)
     rail.append(span('quiet', 'Point at a control and press Q to keep it here.'))
