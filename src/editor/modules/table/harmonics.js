@@ -286,7 +286,7 @@ export function harmonics(m, { v, count, total }) {
     )
   }
   const plot = canvas(
-    'Drag to draw · Shift to fine tune one bar · Drag numbers below to select a group',
+    'Drag to draw · Shift for one bar',
     'bank-bars harmonic-bars' + (axis === angle ? ' bipolar' : '')
   )
   const playing = columns(plot, m, v, count, axis)

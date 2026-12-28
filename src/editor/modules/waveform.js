@@ -20,12 +20,12 @@ export function waveSettings(node, info) {
 export function waveform(m) {
   const rows = m.kind === 'table' && val(m, 'cycles').rows.length > 1
   const [x, y, hint] = {
-    osc: ['shape', 'skew', 'Drag across to blend waves · up or down to warp'],
+    osc: ['shape', 'skew', 'Wave ↔ · Warp ↕'],
     table: rows
-      ? ['seek', 'row', 'Drag to play across waves and between rows']
-      : ['seek', 'warp', 'Drag to scan · move up or down to warp'],
-    pulse: ['density', 'bend', 'Drag for pulse density and sweep'],
-    noise: ['tone', 'grain', 'Drag for colour and grain']
+      ? ['seek', 'row', 'Wave ↔ · Row ↕']
+      : ['seek', 'warp', 'Position ↔ · Warp ↕'],
+    pulse: ['density', 'bend', 'Density ↔ · Sweep ↕'],
+    noise: ['tone', 'grain', 'Colour ↔ · Grain ↕']
   }[m.kind]
   const g = canvas(hint, 'waveform')
   const owner = part(m.id)
@@ -76,7 +76,7 @@ export function waveform(m) {
   )
 
   if (coupled) {
-    g.title += ' · preview from note start' + (reference ? ' · dashed before inputs' : '')
+    if (reference) g.title += ' · Dashed before inputs'
     const dry = pitchReferences(owner, [m])
     const tuning = pitchReferences(owner, [m, ...inputs])
     function paint(info) {

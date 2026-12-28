@@ -114,8 +114,8 @@ export function scanMap(m, view = 'frames') {
   const spread = view === 'unison'
   const multi = grid(m).rows.length > 1
   const hint = spread
-    ? 'Drag to spread the voices across waves'
-    : 'Drag to play across waves and between rows'
+    ? 'Spread voices across waves'
+    : 'Wave ↔ · Row ↕'
   const plot = canvas(hint, 'scan-map')
   const anchors = frameAnchors(m, plot, compact)
   const path = plot.trace('scan-guides')
@@ -159,7 +159,7 @@ export function scanMap(m, view = 'frames') {
   })
   activePlot(plot, m, paint)
   if (spread) return spreadGesture(m, plot, multi, () => playing)
-  if (anchors.follow) plot.title += ' · release to edit the nearest wave · Shift to select only'
+  if (anchors.follow) plot.title += ' · Shift to select'
   drag(
     plot,
     'Scan wavetable',

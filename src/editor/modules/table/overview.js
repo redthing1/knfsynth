@@ -19,7 +19,7 @@ export function overview(m, compact = false) {
     div('wave-strip', map.strip, selected, position, motion),
     compact
       ? 'Scan wavetable'
-      : 'Higher harmonics above · drag to play · Shift to select without moving playback'
+      : 'Drag to play · Shift to select'
   )
   live(plot, () => {
     const frames = frameData(m)

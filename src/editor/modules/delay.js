@@ -17,7 +17,7 @@ function repeats(seconds, feedback, side) {
 }
 
 export function delayPlot(m) {
-  const g = canvas('Drag to set echo time and feedback · left above, right below', 'echo')
+  const g = canvas('Time ↔ · Feedback ↕', 'echo')
   const grid = g.trace('gate-line')
   const left = g.trace('delay-line')
   const right = g.trace('delay-line dim')

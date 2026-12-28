@@ -26,7 +26,7 @@ function height(pitch, range) {
 
 function image(m) {
   const plot = canvas(
-    'Drag across for stereo · Drag up or down for detune, inner dots for spacing · ticks show phase',
+    'Stereo ↔ · Detune ↕ · Inner dots set spacing',
     'unison'
   )
   const axis = plot.trace('gate-line')

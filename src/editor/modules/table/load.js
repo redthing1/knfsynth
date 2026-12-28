@@ -42,7 +42,7 @@ function preview(cut) {
   const cursor = span('scan-base')
   const across = mark(
     div('wave-strip', map.strip, cursor),
-    'Drag to choose the starting frame · higher harmonics above'
+    'Drag to set the first frame'
   )
   let waves,
     index = 0

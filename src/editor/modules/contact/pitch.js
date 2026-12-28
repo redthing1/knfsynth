@@ -30,7 +30,7 @@ function frame(p) {
 
 export function pitchGraph(m) {
   const plot = canvas(
-    'Drag left for initial bend · right for landing pitch and glide time',
+    'Start bend · End pitch and glide',
     'contact-pitch'
   )
   const band = plot.trace('contact-width')

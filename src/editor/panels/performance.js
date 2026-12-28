@@ -224,7 +224,7 @@ function playerControl(plot, output, key) {
 }
 
 function velocityPanel(output) {
-  const plot = canvas('Drag for the effect of velocity on volume', 'touch')
+  const plot = canvas('Velocity response', 'touch')
   const path = plot.trace()
   const position = (v) => 0.92 - 0.82 * math.touch(v, output.velocity, output.floor)
   live(plot, () => path(curve(130, position)))
@@ -251,7 +251,7 @@ function transition(output, key) {
   const poly = key === 'restrike'
   const limit = defs.main[key].max
   const title = poly
-    ? 'Drag to fade the previous note on the same key · zero lets it ring'
+    ? 'Fade repeated notes · 0 lets them ring'
     : 'Drag for glide time between overlapping keys'
   const plot = canvas(title, key)
   if (poly) plot.trace('base-line')('M72 96L75 16H360')

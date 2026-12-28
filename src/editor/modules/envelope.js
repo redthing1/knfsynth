@@ -12,7 +12,7 @@ import { live, motion, cursor, triggerAge } from '../workspace/live.js'
 
 function duration(m) {
   const field = pair(m, 'duration')
-  const help = 'Next strike · stretch the envelope, hold and one-shot motion after onset'
+  const help = 'Stretch the next hit after onset'
   field.title = help
   $('[data-control]', field).title = help
   return field
@@ -21,8 +21,7 @@ function duration(m) {
 function start(m) {
   const field = choice(m, 'clock', { arrows: false })
   field.classList.add('envelope-start')
-  field.title =
-    'Start at key press or with each destination part · onset, hold and duration follow the key'
+  field.title = 'Start with the key or the part'
   return field
 }
 
@@ -150,10 +149,7 @@ function editShape(g, m, shape) {
 }
 
 function contour(m) {
-  const g = canvas(
-    'Drag the handles or bend the decay curve · Shift for fine adjustment',
-    'envelope'
-  )
+  const g = canvas('Drag a point or bend the decay', 'envelope')
 
   const base = g.trace('base-line'),
     area = g.trace('shade'),

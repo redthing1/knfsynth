@@ -108,7 +108,7 @@ function lane(m, i, axis) {
   })
 
   const g = canvas(
-    'Drag for start and gain · drag the end for tail · Alt-drag the peak for rise · Shift for fine edits',
+    'Drag the tip for length · Alt-drag for rise',
     'contact-envelope'
   )
   const area = g.trace('shade'),

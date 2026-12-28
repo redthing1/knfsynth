@@ -24,7 +24,7 @@ function fall(start, duration) {
 
 export function room(m) {
   const plot = canvas(
-    'First reflections · drag for pre-delay and size. Tail · drag for decay and brightness.',
+    'Drag reflections for size or tail for decay',
     'room'
   )
   const shade = plot.trace('shade')

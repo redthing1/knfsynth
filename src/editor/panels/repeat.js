@@ -170,7 +170,7 @@ function settings(m) {
     n.inert = m.order === repeatOrder.chord || m.order === repeatOrder.last
   })
   const start = field('clock')
-  start.title = 'Press starts at step 1 · Beat waits for the grid · Join plays the nearest step now'
+  start.title = 'Start on press, on beat or in sync'
   return div(
     'repeat-setup',
     start,
@@ -223,7 +223,7 @@ function actionLane(m, count, width) {
       const state = m.grid[i].action
       n.dataset.action = state
       pressed(n, state !== 'rest')
-      n.title = 'Step ' + (i + 1) + ' · ' + state + ' · swipe to paint · Shift for ties'
+      n.title = 'Step ' + (i + 1) + ' · ' + state + ' · Shift to tie'
       n.setAttribute('aria-label', 'Step ' + (i + 1) + ' · ' + state)
     })
   })
@@ -276,7 +276,7 @@ function accentLane(m, count, width) {
     return live(column, (n) => {
       const value = m.grid[i].accent
       param.set(value, true)
-      n.title = 'Accent ' + (i + 1) + ' · ' + value + ' · drag to draw'
+      n.title = 'Accent ' + (i + 1) + ' · ' + value
       n.style.setProperty('--level', value / 127)
     })
   })
@@ -321,7 +321,7 @@ function output(m, count, width) {
 // incoming MIDI is free of the step grid. list recent arrivals, newest first.
 function arrivals(m) {
   const lane = div('repeat-input')
-  lane.title = 'Incoming MIDI · latest first · note and velocity'
+  lane.title = 'MIDI notes · newest first'
   let last
   const paint = () => {
     const incoming = pass(m)?.incoming

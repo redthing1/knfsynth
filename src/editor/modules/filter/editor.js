@@ -94,8 +94,7 @@ function models(m, preview) {
   const mode = group(engine)
   for (const [i, btn] of $$('[role=radio]', mode).entries()) {
     if (i === current) continue
-    btn.title =
-      'Preview response · click to exchange ' + (editor.session.kit ? 'both strokes' : 'filter')
+    if (editor.session.kit) btn.title = 'Change both strokes'
     for (const event of ['pointerenter', 'focus'])
       btn.addEventListener(event, () => preview(filterEngines[i]))
     for (const event of ['pointerleave', 'blur']) btn.addEventListener(event, () => preview(null))
@@ -113,9 +112,9 @@ function exchanged(m, kind) {
 }
 
 export function filterBody(m, big) {
-  const g = canvas('Drag horizontally for cutoff, vertically for resonance', 'filter')
+  const g = canvas('Cutoff ↔ · Resonance ↕', 'filter')
   const travel = m.driver && g.trace('fm-range')
-  if (travel) g.title += ' · Band shows the played FM range'
+  if (travel) g.title += ' · FM range shaded'
   const pitch = ringing(g)
   const base = g.trace('base-line')
   const area = g.trace('shade')
@@ -127,7 +126,6 @@ export function filterBody(m, big) {
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
   if (targets.length) tint(g, get(targets[0].from))
-  if (m.kind !== 'filter') g.title += ' · small-signal curve'
   let other, saved
   function paint(controls, key = soundingPitch(part(m.id))) {
     const rate = editor.audio?.sampleRate || 48000

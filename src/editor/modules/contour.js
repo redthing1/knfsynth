@@ -83,7 +83,7 @@ function loopMarker(plot, m) {
     anchor.setAttribute('aria-valuemax', m.line.held.length - 1)
     anchor.setAttribute('aria-valuenow', m.line.loop + 1)
     anchor.setAttribute('aria-valuetext', loopText(m))
-    anchor.title = 'Loop start ' + loopText(m) + ' · Right-click for length'
+    anchor.title = 'Loop start ' + loopText(m)
   }
 }
 
@@ -212,7 +212,7 @@ function controls(m) {
 
 function contourEditor(m) {
   const plot = canvas(
-    'Drag to shape · Shift for fine edits · double-click to add or remove · right-click for values',
+    'Double-click to add or remove a point',
     'contour'
   )
   paint(plot, m)

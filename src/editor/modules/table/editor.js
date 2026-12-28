@@ -34,7 +34,7 @@ const frame = (m) => frameData(m)[current(m)]
 
 function pencil(m) {
   const plot = canvas(
-    'Draw a cycle · Shift for a line · Alt to rotate · Drop one cycle',
+    'Shift for a line · Alt to rotate',
     'cycle-pencil bipolar'
   )
   let scale = cycleScale(frame(m).samples)

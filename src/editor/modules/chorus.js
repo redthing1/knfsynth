@@ -7,7 +7,7 @@ import { drag } from '../workspace/controls.js'
 import { live, activePlot } from '../workspace/live.js'
 
 export function chorus(m) {
-  const plot = canvas('Drag across for delay, up for depth · Left and right taps', 'chorus')
+  const plot = canvas('Delay ↔ · Depth ↕', 'chorus')
   const channels = ['L', 'R'].map((name, ch) => {
     const side = ch ? 'right' : 'left'
     plot.append(span('ear ' + side, name))

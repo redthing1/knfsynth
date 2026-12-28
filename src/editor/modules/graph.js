@@ -20,7 +20,7 @@ import { formant } from './formant.js'
 
 function harmonics(m) {
   const count = limits.harmonics
-  const g = canvas('Draw partials in the chosen frame. Split sets the first high harmonic.', 'bars')
+  const g = canvas('Draw tone levels from low to high', 'bars')
   const bars = Array.from({ length: count }, (_, i) => {
     const x = (360 * (i + 0.1)) / count,
       width = (360 * 0.8) / count
@@ -106,7 +106,7 @@ function lfo(m) {
 }
 
 function mapping(m) {
-  const g = canvas('Drag the ends or bend the line · Shift-drag to move the range', 'mapping')
+  const g = canvas('Shift-drag to move the range', 'mapping')
   const grid = g.trace('gate-line')
   const line = g.trace()
   const start = g.handle('Start'),

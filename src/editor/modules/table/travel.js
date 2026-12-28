@@ -86,7 +86,7 @@ function gesture(m, plot, fields) {
 
 function map(m, fields) {
   const other = fields === main ? band : main
-  const name = 'Drag between waves to scan · drag either end to move it · Shift snaps to waves'
+  const name = 'Drag to scan · Shift to snap'
   const legend = multi(m)
     ? 'Brighter cells have stronger upper harmonics'
     : 'Higher harmonics above'

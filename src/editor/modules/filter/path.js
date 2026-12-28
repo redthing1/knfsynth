@@ -56,7 +56,7 @@ function closest(controls, current, { x, y, w, h }) {
 
 function graph(path) {
   const plot = canvas(
-    'Combined small-signal response · dashed line shows selected filter · drag a number for cutoff and resonance',
+    'Drag a number to adjust that filter',
     'filter-result'
   )
   plot.trace('gate-line')('M0 40H360')

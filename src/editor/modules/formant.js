@@ -108,7 +108,7 @@ function edit(g, m) {
 
 export function formant(m) {
   const g = canvas(
-    'Move the centre or drag a square for width · dashed at C4 · bars before audio inputs',
+    'Drag the centre or resize at the edges',
     'formant-band'
   )
   const owner = part(m.id)

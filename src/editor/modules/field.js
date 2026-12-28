@@ -82,7 +82,7 @@ function remove(m) {
 // moving a finger over the map should leave the spectral drawing intact.
 // keep frame editing on the tabs along the top in manual mode.
 function scrubArea(map, m) {
-  const strip = mark(div('field-scrub'), 'Drag to scan · Shift for fine movement')
+  const strip = mark(div('field-scrub'), 'Drag to scan')
   const cursor = span('locator')
   strip.append(cursor)
   map.append(strip)
@@ -125,7 +125,7 @@ function relief(map, m) {
 
 function timeMap(m) {
   const map = canvas(
-    (manual(m) ? 'Position' : 'Time') + ' → · high frequencies at the top. Drag a frame marker.',
+    (manual(m) ? 'Position' : 'Time') + ' → · Pitch ↑',
     'field-time'
   )
   const id = 'field' + serial++ + '-'
@@ -208,7 +208,7 @@ function timeMap(m) {
 }
 
 function spectrum(m) {
-  const field = canvas('Draw the selected frame. Low frequencies on the left.', 'field-spectrum')
+  const field = canvas('Draw from bass to treble', 'field-spectrum')
   const n = bandEdges.length - 1
   const columns = Array.from({ length: n }, (_, i) => {
     const bar = svg('rect', { x: ((i + 0.1) * 360) / n, width: (0.8 * 360) / n, class: 'column' })
@@ -253,7 +253,7 @@ function controls(m) {
     span('frame-time'),
     (n) => (n.textContent = stamp(m, frames(m)[selected(m)].at))
   )
-  if (!manual(m)) label.title = 'Time from the start at the base Travel setting'
+  if (!manual(m)) label.title = 'Time at base speed'
   return row('field-transport', sub, label, plus)
 }
 

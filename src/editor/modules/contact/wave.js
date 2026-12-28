@@ -9,7 +9,7 @@ import { index, points } from './state.js'
 // the entire drawing stays in view while the ruler moves above it.
 export function overview(m, axis) {
   const g = canvas(
-    'Strike before performance controls · drag to zoom or pan · double-click to fit',
+    'Drag to zoom or pan · Double-click to fit',
     'recording contact-wave'
   )
   const wave = g.trace('take-wave')

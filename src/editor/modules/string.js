@@ -18,7 +18,7 @@ const at = (value) => left + (width * value) / 50
 
 function pickLine(m) {
   const g = canvas(
-    'Pick position · drag from bridge to centre · Shift for exact placement',
+    'Drag to move the pick',
     'pick-line'
   )
   const now = g.handle('Pick', 'node pin')
@@ -67,7 +67,7 @@ function column(g, i) {
 
 function spectrum(m) {
   const g = canvas(
-    'Pickup response · bright after ' + ms(age) + ' · drag right for Ring, down for Damp',
+    'Ring ↔ · Damp ↕',
     'string-modes'
   )
   const bars = Array.from({ length: count }, (_, i) => column(g, i))

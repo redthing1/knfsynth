@@ -48,7 +48,7 @@ function slide(node, start, move) {
 export function numberStrip(v, count, inspect, group) {
   const strip = mark(
     div('bank-axis harmonic-strip'),
-    'Drag the numbers to select a group · Drag the selected bars together'
+    'Drag numbers to group bars'
   )
   strip.style.gridTemplateColumns = 'repeat(' + count + ',1fr)'
   const ticks = Array.from({ length: count }, () => span('bar-tick'))

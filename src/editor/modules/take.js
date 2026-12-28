@@ -36,7 +36,7 @@ function outline(frame) {
 
 function waveform(m) {
   const plot = canvas(
-    'Drag Start or End. Cross to reverse. Drag between them to move the cut. Drop a recording to replace it.',
+    'Drag the cut · Cross the ends to reverse',
     'recording'
   )
   const wave = plot.trace('take-wave'),

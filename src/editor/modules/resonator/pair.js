@@ -102,7 +102,7 @@ export function bodyPair(m) {
   const a = surface(m, 'A', 'mode')
   const b = surface(m, 'B', 'partner')
   const plot = canvas(
-    'Drag to tune B · Shift for fine tuning · right-click to match a resonance',
+    'Drag to tune B · Right-click to match',
     'body-pair'
   )
   const first = profile(plot, 'A', 0)

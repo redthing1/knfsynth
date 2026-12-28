@@ -159,7 +159,7 @@ export function resonator(m) {
   const v = modeSelection(m)
   const data = () => val(m, 'modes')
   const plot = canvas(
-    'Click a mode to select. Drag across modes to draw. Shift drags one value.',
+    'Drag to draw · Shift for one mode',
     'mode-bars'
   )
   const legend = indicator()
