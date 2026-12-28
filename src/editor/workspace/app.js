@@ -364,7 +364,11 @@ export const start = (host) => {
   editor.host = host
   editor.preferences = preferences(
     host.preferences,
-    (theme) => $('#instrument').setAttribute('data-theme', theme),
+    (theme) => {
+      const instrument = $('#instrument')
+      instrument.setAttribute('data-theme', theme)
+      host.themeChanged?.(instrument)
+    },
     () => say('Preferences apply to this window only')
   )
   editor.audio = host.audio({ update, error: say })

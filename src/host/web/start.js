@@ -15,6 +15,8 @@ export async function start(bank, processor, compiler) {
   const edits = autosave(editor, store, say)
   const locationState = {
     replace(key, layout, side) {
+      const patch = editor.session.p
+      document.title = patch.name + ' · KNF ' + patch.device
       const suffix = side === undefined ? '' : side ? '/b' : '/a'
       const url = '#' + key + '/' + layout.toLowerCase() + suffix
       const draft = edits.current()
@@ -53,8 +55,19 @@ export async function start(bank, processor, compiler) {
     recent: edits.recent,
     files: fileAccess(),
     preferences: browserPreferences(window),
+    themeChanged(instrument) {
+      document.querySelector('meta[name="theme-color"]').content =
+        getComputedStyle(instrument).backgroundColor
+    },
     midi: navigator.requestMIDIAccess ? midiInput : null,
     navigation: locationState
   })
   window.addEventListener('pagehide', stop)
+  if (document.querySelector('link[rel="manifest"]')) {
+    try {
+      await navigator.serviceWorker?.register('./offline.js')
+    } catch {
+      // Private windows and embedded pages can deny offline storage.
+    }
+  }
 }

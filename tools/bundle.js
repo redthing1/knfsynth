@@ -1,5 +1,6 @@
 import { page } from './page.js'
 import { write } from './output.js'
+import { webPages } from './site.js'
 
 async function bundle(source) {
   const { outputs, metafile } = await Bun.build({
@@ -35,5 +36,7 @@ export function native() {
 if (import.meta.main) {
   const [, , output, assets] = process.argv
   const { script } = await (assets ? browser() : native())
-  write(output, page(script, assets))
+  const html = page(script, assets)
+  if (assets) webPages(html, output, assets)
+  else write(output, html)
 }

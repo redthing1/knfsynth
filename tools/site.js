@@ -1,0 +1,40 @@
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import { write } from './output.js'
+
+const site = join(import.meta.dir, '../src/host/web/site')
+
+// The downloadable file needs no neighbours. Only the installed site links
+// to the manifest, touch icon and preview for messaging apps.
+export function webPages(html, output, assets) {
+  const app = JSON.parse(readFileSync(join(site, 'manifest.webmanifest'), 'utf8'))
+  const icon = app.icons[0].src
+  const png = readFileSync(join(site, icon)).toString('base64')
+  const title = Bun.escapeHTML(app.name)
+  const description = Bun.escapeHTML(app.description)
+  const base = process.env.KNF_SITE_URL
+  const url = base ? `\n    <meta property="og:url" content="${Bun.escapeHTML(base)}" />` : ''
+  const preview = base ? new URL('preview.png', base).href : 'preview.png'
+  const tags = `
+    <meta name="description" content="${description}" />
+    <meta name="theme-color" content="${app.theme_color}" />
+    <meta name="apple-mobile-web-app-title" content="${app.short_name}" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />`
+  const links = `
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="${icon}" />
+    <meta property="og:type" content="website" />${url}
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${Bun.escapeHTML(preview)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Slow glass patch in KNF Voice" />
+    <meta name="twitter:card" content="summary_large_image" />`
+  const favicon = `
+    <link rel="icon" type="image/png" href="data:image/png;base64,${png}" />`
+  const head = (extra) => html.replace('</title>', () => '</title>' + tags + extra + favicon)
+  write(output, head(''))
+  write(join(assets, 'index.html'), head(links))
+}

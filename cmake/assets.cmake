@@ -35,13 +35,17 @@ list(APPEND editor tools/bundle.js tools/page.js tools/output.js)
 
 if(KNF_WEB_ONLY)
   set(page "${PROJECT_BINARY_DIR}/index.html")
-  add_custom_command(OUTPUT "${page}"
+  set(site "${PROJECT_SOURCE_DIR}/src/host/web/site")
+  set(hosted "${KNF_GENERATED}/index.html")
+  add_custom_command(OUTPUT "${page}" "${hosted}"
     COMMAND ${run} "${tools}/bundle.js" "${page}" "${KNF_GENERATED}"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-    DEPENDS ${editor} "${engine}" "${bank}"
+    DEPENDS ${editor} "${engine}" "${bank}" tools/site.js
+            "${site}/manifest.webmanifest" "${site}/icon-192.png"
     VERBATIM)
-  add_custom_target(knf_browser ALL DEPENDS "${page}")
-  install(FILES "${page}" DESTINATION . COMPONENT browser)
+  add_custom_target(knf_browser ALL DEPENDS "${page}" "${hosted}")
+  install(FILES "${hosted}" DESTINATION . COMPONENT browser)
+  install(DIRECTORY "${site}/" DESTINATION . COMPONENT browser)
 else()
   set(page "${KNF_GENERATED}/editor.html")
   add_custom_command(OUTPUT "${page}"
