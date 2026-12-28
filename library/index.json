@@ -70,6 +70,7 @@
     "rain": { "title": "Rain", "category": "Textures", "zoom": 4000, "hold": 3000 },
     "crosswind": { "title": "Crosswind", "category": "Textures", "first": 36, "hold": 330 },
     "kit": { "category": "Kits", "pad": "n8" },
+    "rebound": { "category": "Kits", "pad": "n6", "dock": "Strip", "zoom": 250, "velocity": 112 },
     "offcut": { "category": "Kits", "pad": "n9", "dock": "Strip", "zoom": 250, "velocity": 110 },
     "latch": { "category": "Kits", "dock": "Strip", "zoom": 250, "velocity": 110 },
     "hold": { "category": "Kits", "dock": "Pattern", "velocity": 108 },
