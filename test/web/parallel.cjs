@@ -71,7 +71,7 @@ test('editing the dry path keeps the same hit through bypass and a filter change
   }
 })
 
-test('Sweep and a four-step filter keep their attack when joined under cutoff FM', () => {
+test('Sweep keeps its attack alongside Edge or Transistor under cutoff FM', () => {
   for (const kind of ['edge', 'transistor']) {
     const { patch, part, pad } = strike(true)
     patch.main.level = -30

@@ -5,7 +5,7 @@
 namespace knf::dsp {
 
 struct sweep_state {
-  using sampler = oversampler_2x;
+  using sampler = oversampler_4x;
 
   struct channel {
     sampler oversample;

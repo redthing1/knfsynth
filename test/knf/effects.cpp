@@ -78,6 +78,16 @@ void check_sweep() {
   m[param::band] = 100;
   CHECK(std::abs(filter_response(m, 2200, 60, rate)) > 10);
 
+  // raising the corner should preserve the peak and the width of
+  // the original sweep. check the upper skirt as well as the null.
+  m[param::cut] = 17500;
+  const double peak = std::abs(filter_response(m, 17500, 60, rate));
+  const double skirt = std::abs(filter_response(m, 17850, 60, rate));
+  CHECK(peak > 16 && peak < 16.3);
+  CHECK(skirt > .76 * peak && skirt < .79 * peak);
+  m[param::band] = 0;
+  CHECK(std::abs(filter_response(m, 17500, 60, rate)) < 1e-4);
+
   m[param::morph] = 39;
   m[param::band] = 65;
   check_complex_gain(m);
@@ -141,11 +151,12 @@ void check_ladder() {
 }
 
 void check_clipped_fm(control_values m) {
-  // the 14th sideband hits the fourth image when the driver pushes
-  // beyond cutoff's upper stop. its fold at bin 361 lands near 8.5 kHz.
+  // driving cutoff through the upper stop puts the 7th and 14th
+  // sidebands near the second and fourth images. both fold into earshot.
   constexpr unsigned n = 2048;
   constexpr unsigned carrier = 173, driver = 547;
-  constexpr unsigned alias = 4 * n - (carrier + 14 * driver);
+  constexpr unsigned lower = 2 * n - (carrier + 7 * driver);
+  constexpr unsigned upper = 4 * n - (carrier + 14 * driver);
   m[param::cut] = 9000;
   m[param::push] = 22;
   m[param::q] = 60;
@@ -161,13 +172,17 @@ void check_clipped_fm(control_values m) {
   filter_state filter;
   filter.run(m, 60, 48000, {audio}, true, modulation);
   double energy = 0;
-  std::complex<double> folded{};
-  for (unsigned i = 0; i < n; ++i) {
-    const double x = audio[n + i];
+  for (double x : std::span(audio).last(n)) {
     energy += x * x;
-    folded += x * std::polar(1., signal::tau * alias * i / n);
   }
-  CHECK(energy > 1 && 2 * std::norm(folded) < 1e-6 * n * energy);
+  CHECK(energy > 1);
+  for (unsigned bin : {lower, upper}) {
+    std::complex<double> folded{};
+    for (unsigned i = 0; i < n; ++i) {
+      folded += double(audio[n + i]) * std::polar(1., signal::tau * bin * i / n);
+    }
+    CHECK(2 * std::norm(folded) < 1e-6 * n * energy);
+  }
 }
 
 void check_transistor() {
@@ -599,6 +614,7 @@ void check_chorus() {
 void check_effects() {
   check_modes();
   check_sweep();
+  check_clipped_fm(defaults(module_kind::sweep));
   check_ladder();
   check_transistor();
   check_return();
