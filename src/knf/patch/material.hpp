@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/patch/catalog.hpp"
+#include "knf/patch/wavetable.hpp"
 
 #include <array>
 #include <cstdint>
@@ -96,7 +97,8 @@ using drawing_data = std::variant<
     drawing_ptr<mode_levels>,
     recording_ptr,
     drawing_ptr<noise_field>,
-    drawing_ptr<partial_bank>>;
+    drawing_ptr<partial_bank>,
+    drawing_ptr<wavetable>>;
 
 template <typename T> drawing_data make_drawing(T value) {
   return checked_shape<T>(std::move(value));

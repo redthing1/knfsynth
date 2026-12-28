@@ -1,6 +1,7 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
+#include "knf/dsp/sources/table.hpp"
 
 namespace knf::dsp {
 namespace {
@@ -202,7 +203,7 @@ void oscillator_state::render(
 ) noexcept {
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
-  const double ratio = kind == module_kind::osc ? m.ratio() : 1;
+  const double ratio = kind == module_kind::osc || kind == module_kind::table ? m.ratio() : 1;
   const double frequency = slice.hz * ratio * std::exp2((m.pitch() + m.cents() * .01) / 12);
   const double step = std::clamp(frequency / slice.rate, 0., .466);
   const double spread = m.width() * .01;
@@ -224,6 +225,18 @@ void oscillator_state::render(
     out.wrap[i] = advance(step, 0.);
     return sample(offset, 1.);
   };
+
+  if (kind == module_kind::table) {
+    const table_scan scan(model, slice, spread ? side_rate : step, position, warp);
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const auto sample = tick(i);
+      if (!clock_only) {
+        const auto detuned = [&](double p) { return scan(fraction(p), i); };
+        out.audio[i] = sample.mix(scan(sample.main, i), spread, detuned);
+      }
+    }
+    return;
+  }
 
   if (clock_only) {
     // the centre can rejoin on the next edit. preserve its sub cycle and

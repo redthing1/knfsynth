@@ -64,7 +64,9 @@ bool renderer::generate(
   for (unsigned i = 0; i < sources.size(); ++i) {
     auto& node = sources[i];
     const auto model = node.controls.read(current, note.scope, note.controls, &local);
-    node.voices.render(note.slot, model, slice, node.receives ? &links[i] : nullptr, buffer);
+    node.voices.render(
+        note.slot, model, slice, node.receives ? &links[i] : nullptr, buffer, note.scope
+    );
     if (buffer.stereo && !audio.stereo) {
       audio.right.duplicate(audio.left, slice.frames, capture);
       audio.stereo = true;

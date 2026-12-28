@@ -84,7 +84,7 @@ void commands::apply(
   if (auto* trial = std::get_if<audition>(&command)) {
     output.audition(trial->graph, trial->scope);
   } else if (auto* curve = std::get_if<shape>(&command)) {
-    synth.exchange_drawing(curve->target, curve->local, curve->data);
+    synth.replace_drawing(curve->target, curve->local, curve->data);
   } else if (auto* step = std::get_if<holds>(&command)) {
     synth.exchange_holds(step->target, step->values);
   } else if (auto* grid = std::get_if<std::unique_ptr<phrase>>(&command)) {

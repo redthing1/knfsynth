@@ -1,0 +1,136 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { engine, math } = require('./setup.cjs')
+const { play, difference } = require('./support/stereo.cjs')
+const { addPart, addSource, replace } = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { cycle } = require('../../src/editor/model/wavetable.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { limits } = require('../../src/knf/patch/catalog.js')
+
+function table() {
+  const p = build('Scan')
+  p.echo.on = 0
+  const b = addPart(p, 'table', 'Reed', '', { width: 0 }, { a: 0.1, d: 1, s: 100 })
+  return { p, b, m: b.sources[0] }
+}
+
+const wave = (m, seek) => math.waveform({ ...m, seek }, 48000).slice()
+
+test('a table preserves phase and relative amplitude between adjacent cycles', () => {
+  const { m } = table()
+  const sine = cycle('Sine')
+  m.cycles = [sine, sine.map((v) => 0.25 - 0.5 * v), cycle('Saw')]
+  const a = wave(m, 0)
+  const b = wave(m, 50)
+  const c = wave(m, 100)
+  assert.ok(Math.abs(a[128] - 1) < 1e-5)
+  assert.ok(
+    difference(
+      b,
+      a.map((v) => -v / 2)
+    ) < 1e-6
+  )
+  assert.ok(
+    difference(
+      wave(m, 25),
+      a.map((v) => v / 4)
+    ) < 1e-6
+  )
+  assert.ok(
+    difference(
+      wave(m, 75),
+      b.map((v, i) => (v + c[i]) / 2)
+    ) < 1e-6
+  )
+  m.cycles = [sine]
+  assert.deepEqual(wave(m, 99), a)
+})
+
+test('the top of a bent cycle stays in band and an asymmetric wave stays centred', () => {
+  const { m } = table()
+  const n = math.waveSamples - 1
+  const tau = 2 * Math.PI
+  m.cycles = [
+    cycle('Square'),
+    cycle('Sine').map((_, i) => Math.cos((tau * i) / limits.cycleSamples))
+  ]
+  for (const warp of [-100, 0, 100]) {
+    for (const bin of [17, 43, 65, 91, 157]) {
+      const key = 69 + 12 * Math.log2((48000 * bin) / (n * 440))
+      const x = math.waveform({ ...m, warp, seek: 37 }, 48000, [], key).slice(0, n)
+      const energy = x.reduce((s, v) => s + v * v, 0) / n
+      assert.ok(energy > 0.02)
+      // only integer multiples below nyquist should carry energy.
+      let harmonics = 0
+      for (let k = bin; k < n / 2; k += bin) {
+        let real = 0,
+          imaginary = 0
+        for (let i = 0; i < n; i++) {
+          real += x[i] * Math.cos((tau * i * k) / n)
+          imaginary += x[i] * Math.sin((tau * i * k) / n)
+        }
+        harmonics += (2 * (real * real + imaginary * imaginary)) / (n * n)
+      }
+      assert.ok(energy - harmonics < 1e-8)
+    }
+  }
+})
+
+test('redrawing under held keys preserves phase and sends new notes straight to the edit', () => {
+  const { p, m } = table()
+  Object.assign(m, { unison: 3, stereo: 90, warp: 42 })
+  const run = play(p)
+  const reference = play(copy(p))
+  const { post } = run(1303)
+  reference(1303)
+  m.cycles[0].fill(0)
+  post({ type: 'panel', changes: [{ id: m.id, key: 'cycles', value: m.cycles, scope: '' }] })
+  post({ type: 'on', id: 'fresh', key: 58, v: 98 })
+  const dry = reference(201)
+  const after = run(201)
+  for (const key of ['samples', 'right']) {
+    const expected = dry[key].map((x, i) => x * Math.max(0, 1 - i / 96))
+    assert.ok(difference(after[key], expected) < 1e-7)
+  }
+})
+
+test('a wavetable can drive or receive every oscillator connection in the live trace', () => {
+  const { p, b, m } = table()
+  const input = addSource(p, b, 'table', { seek: 58, warp: -51, ratio: 1.4, depth: 72 }, m)
+  Object.assign(m, { seek: 89, warp: 37, ratio: 1.6 })
+  const rate = 44100
+  const key = 60
+  for (const link of [0, 1, 2, 3]) {
+    input.link = link
+    const expected = math.waveform(m, rate, [input], key).slice()
+    assert.notDeepEqual(expected, math.waveform(m, rate, [], key))
+    const player = engine(rate)
+    player.message({ type: 'program', patch: p })
+    player.message({ type: 'listen', id: m.id })
+    player.message({ type: 'on', id: 'held', key, v: 127 })
+    const x = new Float32Array(expected.length)
+    player.render(x, new Float32Array(x.length))
+    const level = Math.max(...x.slice(10)) / Math.max(...expected.slice(10))
+    assert.ok(level > 0)
+    assert.ok(x.every((v, i) => i < 10 || Math.abs(v - level * expected[i]) < 1e-6))
+  }
+})
+
+test('reject malformed cycles in active and parked engines', () => {
+  for (const cycles of [
+    [],
+    [[]],
+    [[1, 2]],
+    [cycle('Sine').fill(-1.1)],
+    Array(limits.frames + 1).fill(cycle('Saw'))
+  ]) {
+    const { p, m } = table()
+    m.cycles = cycles
+    assert.throws(() => validate(p))
+    replace(p, m, 'osc')
+    assert.throws(() => validate(p))
+  }
+})

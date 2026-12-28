@@ -85,6 +85,10 @@ bool valid(const mode_levels& weights) noexcept {
   return within(weights, 0, 1);
 }
 
+bool valid(const wavetable& table) noexcept {
+  return table.size() > 0;
+}
+
 bool valid(const harmonic_frames& frames) noexcept {
   return within(frames[0], 0, 1) && within(frames[1], 0, 1);
 }
@@ -108,6 +112,7 @@ template class checked_shape<noise_field>;
 template class checked_shape<repeat_grid>;
 template class checked_shape<mode_levels>;
 template class checked_shape<harmonic_frames>;
+template class checked_shape<wavetable>;
 
 bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
   switch (kind) {
@@ -117,6 +122,8 @@ bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
     return find<repeat_grid>(data);
   case module_kind::body:
     return find<mode_levels>(data);
+  case module_kind::table:
+    return find<wavetable>(data);
   case module_kind::wave:
     return find<harmonic_frames>(data);
   case module_kind::bank:

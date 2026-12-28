@@ -1,7 +1,7 @@
 import { shapes } from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
-const tables = new Map(['bank', 'field'].map((kind) => [shapes[kind].key, kind]))
+const tables = new Map(['bank', 'field', 'table'].map((kind) => [shapes[kind].key, kind]))
 const batchBudget = 256 * 1024
 
 function programEncoder() {
@@ -17,7 +17,9 @@ function programEncoder() {
       // sparse banks are short on the wire but every level and phase still
       // needs decoding. budget at least six characters per number.
       const pairs = kind === 'bank' ? (value.points?.length ?? 0) * (value.offsets?.length ?? 0) : 0
-      const cost = Math.max(data.length, 12 * pairs)
+      // a cycle expands into several bandwidths before the first note.
+      const cycles = kind === 'table' ? value.length : 0
+      const cost = Math.max(data.length, 12 * pairs, (batchBudget / 16) * cycles)
       if (drawings.length && size + cost > batchBudget) {
         batches.push('[' + drawings.join(',') + ']')
         drawings.length = 0
@@ -38,7 +40,7 @@ function programEncoder() {
       // Mutable editor objects can be changed in place or replaced by undo.
       // Compare the actual data. Small drawings can travel inline.
       const data = JSON.stringify(value)
-      if (data.length < 4096) return value
+      if (kind !== 'table' && data.length < 4096) return value
       const identity = kind + data
       if (!current.has(identity)) {
         const old = restart ? undefined : previous.get(identity)

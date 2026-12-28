@@ -46,7 +46,12 @@ void source_input::add(
 }
 
 void source_voices::prepare(module_kind kind) {
+  edits.reset();
   switch (kind) {
+  case module_kind::table:
+    engines.prepare<oscillator_bank>(limits::voices);
+    edits = std::make_unique<table_edit>();
+    break;
   case module_kind::wave:
     engines.prepare<harmonic_voice>(limits::voices);
     break;
@@ -68,7 +73,18 @@ void source_voices::prepare(module_kind kind) {
   }
 }
 
+void source_voices::replace_drawing(
+    const module_spec& model, stroke scope, drawing_data& retired
+) noexcept {
+  if (edits) {
+    edits->replace(model, scope, retired);
+  }
+}
+
 void source_voices::reset(unsigned slot) noexcept {
+  if (edits) {
+    edits->notes[slot] = {};
+  }
   engines.reset(slot);
   outputs[slot] = {};
 }
@@ -76,6 +92,9 @@ void source_voices::reset(unsigned slot) noexcept {
 void source_voices::inherit(unsigned slot, const source_voices& previous) noexcept {
   engines.inherit(slot, previous.engines);
   outputs[slot] = previous.outputs[slot];
+  if (edits) {
+    edits->notes[slot] = {previous.edits->notes[slot].playing};
+  }
 }
 
 // a split starts in phase with its parent, with independent controls and gain.
@@ -96,7 +115,8 @@ void source_voices::render(
     module_view model,
     const render_slice& slice,
     const source_input* input,
-    source_output& out
+    source_output& out,
+    stroke scope
 ) noexcept {
   out.stereo = false;
   const auto& m = model.values;
@@ -110,7 +130,13 @@ void source_voices::render(
   auto& cursor = outputs[slot].cursor;
   engines.visit(
       slot,
-      [&](oscillator_bank& plain) { plain.render(model, nullptr, slice, input, out); },
+      [&](oscillator_bank& bank) {
+        if (edits) {
+          edits->render(slot, scope, bank, model, slice, input, out);
+        } else {
+          bank.render(model, nullptr, slice, input, out);
+        }
+      },
       [&](harmonic_voice& wave) {
         wave.oscillator.render(model, &wave.harmonics, slice, input, out);
       },

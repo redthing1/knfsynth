@@ -92,6 +92,29 @@ class source_voices {
     double level{-1}, cursor{-1};
   };
 
+  struct table_edit {
+    struct transition {
+      std::optional<stroke> playing;
+      stroke previous{};
+      double amount{};
+    };
+
+    std::array<drawing_data, 3> history;
+    std::array<transition, limits::voices> notes;
+
+    void replace(const module_spec&, stroke, drawing_data&) noexcept;
+    void render(
+        unsigned,
+        stroke,
+        oscillator_bank&,
+        module_view,
+        const render_slice&,
+        const source_input*,
+        source_output&
+    ) noexcept;
+  };
+
+  std::unique_ptr<table_edit> edits;
   channels<
       oscillator_bank,
       harmonic_voice,
@@ -104,12 +127,18 @@ class source_voices {
 
 public:
   void prepare(module_kind);
+  void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;
   void reset(unsigned slot) noexcept;
   void inherit(unsigned slot, const source_voices& previous) noexcept;
   void split(unsigned slot, const source_voices& previous, module_kind) noexcept;
 
   void render(
-      unsigned slot, module_view, const render_slice&, const source_input*, source_output&
+      unsigned slot,
+      module_view,
+      const render_slice&,
+      const source_input*,
+      source_output&,
+      stroke scope = stroke::shared
   ) noexcept;
   void mix(
       unsigned slot,

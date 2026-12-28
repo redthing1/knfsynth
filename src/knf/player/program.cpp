@@ -270,12 +270,19 @@ edit_result program::set(const edit& change) noexcept {
   return edit_result::applied;
 }
 
-bool program::exchange_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
+bool program::replace_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
   const auto found = index.find(id);
   if (found == index.end()) {
     return false;
   }
-  return found->second.module->exchange_drawing(scope, data);
+  auto& node = found->second;
+  if (!node.module->exchange_drawing(scope, data)) {
+    return false;
+  }
+  if (node.generator) {
+    node.generator->voices.replace_drawing(*node.module, scope, data);
+  }
+  return true;
 }
 
 } // namespace knf::player

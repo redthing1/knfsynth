@@ -31,19 +31,30 @@ export function plots(api) {
     frames[1].set(m.frames[1])
   }
 
+  function waveData(m) {
+    if (m.kind === 'wave') drawing(m)
+    if (m.kind !== 'table') return 0
+    if (m.cycles.length > limits.frames) throw Error('Too many wavetable frames')
+    for (let i = 0; i < m.cycles.length; i++) {
+      const wave = m.cycles[i]
+      if (wave.length !== limits.cycleSamples) throw Error('Invalid wavetable cycle')
+      new Float32Array(buffer, api.wave_cycle(i), wave.length).set(wave)
+    }
+    return m.cycles.length
+  }
+
   function waveform(m, rate, inputs = [], key = null, duration = defs.amp.duration.initial) {
     for (let i = 0; i < inputs.length; i++) {
       const source = inputs[i]
       const target = source.to === m.id ? 0 : inputs.findIndex((n) => n.id === source.to) + 1
       if (!target && source.to !== m.id) throw Error('Missing oscillator destination')
-      if (source.kind === 'wave') drawing(source)
-      const ok = api.wave_input(i, target, set(source.kind, source))
+      const ok = api.wave_input(i, target, set(source.kind, source), waveData(source))
       bind()
       if (!ok) throw Error('Invalid oscillator input')
     }
     const pitch = key ?? (inputs.length ? 60 : null)
     const hz = pitch == null ? 0 : api.hz(pitch)
-    const ptr = api.waveform(set(m.kind, m), rate, inputs.length, hz, duration)
+    const ptr = api.waveform(set(m.kind, m), rate, inputs.length, hz, duration, waveData(m))
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
     return new Float32Array(buffer, ptr, waveSamples)

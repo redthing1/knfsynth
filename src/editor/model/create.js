@@ -1,6 +1,7 @@
 import { defs, labels, synths, mixers, limits, bandEdges } from '../../knf/patch/catalog.js'
 import { defaultRecording } from './library.js'
 import { repeat } from './repeat.js'
+import { initialCycles } from './wavetable.js'
 
 export function partials(n = 24) {
   const levels = Array.from({ length: n }, (_, i) => 0.5 / (1 + i))
@@ -24,6 +25,7 @@ function create(kind, id, name, values = {}) {
         )
       )
     }
+  if (kind === 'table') extra = { cycles: initialCycles() }
   if (kind === 'bank') extra = { partials: partials() }
   if (kind === 'take') extra = { asset: { id: defaultRecording } }
   if (kind === 'field')

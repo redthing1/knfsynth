@@ -37,6 +37,7 @@ endif()
 add_library(knf STATIC
   src/knf/patch/material.cpp
   src/knf/patch/module.cpp
+  src/knf/patch/wavetable.cpp
   src/knf/dsp/contour.cpp
   src/knf/dsp/signal.cpp
   src/knf/dsp/effects/chorus.cpp
@@ -46,6 +47,7 @@ add_library(knf STATIC
   src/knf/dsp/effects/resonator.cpp
   src/knf/dsp/effects/room.cpp
   src/knf/dsp/sources/source.cpp
+  src/knf/dsp/sources/table_edit.cpp
   src/knf/dsp/sources/oscillator.cpp
   src/knf/dsp/sources/unison.cpp
   src/knf/dsp/sources/noise.cpp

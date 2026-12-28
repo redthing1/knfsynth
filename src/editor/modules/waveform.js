@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { fields } from '../../knf/patch/catalog.js'
+import { fields, shapes } from '../../knf/patch/catalog.js'
 import { fmt, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
@@ -10,7 +10,8 @@ import { live, activePlot as active } from '../workspace/live.js'
 function model(node, controls) {
   const settings = { kind: node.kind, id: node.id, to: node.to }
   for (const key of fields[node.kind]) settings[key] = signal(node, key, controls)
-  if (node.kind === 'wave') settings.frames = val(node, 'frames')
+  const drawing = shapes[node.kind]?.key
+  if (drawing) settings[drawing] = val(node, drawing)
   return settings
 }
 
@@ -24,23 +25,20 @@ function upstream(m, nodes) {
 }
 
 export function waveform(m) {
-  const osc = m.kind === 'osc',
-    pulse = m.kind === 'pulse',
-    k = osc ? 'skew' : pulse ? 'density' : 'tone'
-  const g = canvas(
-    osc
-      ? 'Drag to change warp'
-      : pulse
-        ? 'Drag for pulse density and sweep'
-        : 'Drag for colour and grain',
-    'waveform'
-  )
+  const [x, y, hint] = {
+    osc: ['skew', null, 'Drag to change warp'],
+    table: ['seek', 'warp', 'Drag to scan · move up or down to warp'],
+    pulse: ['density', 'bend', 'Drag for pulse density and sweep'],
+    noise: ['tone', 'grain', 'Drag for colour and grain']
+  }[m.kind]
+  const g = canvas(hint, 'waveform')
   const owner = part(m.id)
   const inputs = upstream(m, owner.sources)
   const coupled = m.to || inputs.length
   const reference = inputs.length ? g.trace('base-line') : null
   const trace = g.trace()
-  const gain = pulse ? 0.27 : osc ? 0.36 : 0.33
+  const pulse = m.kind === 'pulse'
+  const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
 
   function path(settings, rate, inputs, key, controls) {
     const duration = signal(owner.amp, 'duration', controls)
@@ -52,10 +50,10 @@ export function waveform(m) {
   drag(
     g,
     'Shape ' + m.name,
-    () => true,
-    (q) => {
-      editor.session.update(m, k, param(m, k).at(q.x))
-      if (!osc) editor.session.update(m, pulse ? 'bend' : 'grain', 100 * (1 - q.y))
+    () => (y ? val(m, y) : null),
+    (q, initial) => {
+      editor.session.update(m, x, param(m, x).at(q.x))
+      if (y) editor.session.update(m, y, y === 'warp' ? initial - 200 * q.dy : 100 * (1 - q.y))
     }
   )
 

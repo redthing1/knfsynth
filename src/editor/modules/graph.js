@@ -288,6 +288,7 @@ function chart(m) {
     bank: bankOverview,
     take: recording,
     osc: waveform,
+    table: waveform,
     noise: waveform,
     pulse: waveform,
     filter,

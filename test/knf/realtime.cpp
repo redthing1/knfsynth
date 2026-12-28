@@ -18,6 +18,16 @@ int main() {
   bank.points.front().levels.front() = .4;
   auto replacement = make_drawing(std::move(bank));
 
+  auto& table = layer.sources.emplace_back(module_spec(module_kind::table, 70)).module;
+  std::array<wavetable::cycle, 2> cycles{};
+  cycles.front().front() = 1;
+  table.drawing = make_drawing(wavetable(cycles));
+  std::array<drawing_data, 32> revisions;
+  for (unsigned i = 0; i < revisions.size(); ++i) {
+    cycles.back()[i] = .75f;
+    revisions[i] = make_drawing(wavetable(cycles));
+  }
+
   for (auto* chain : {&layer.inserts, &patch.inserts}) {
     const node_id base = chain == &layer.inserts ? 100 : 200;
     auto& mix = chain->emplace_back(module_spec{module_kind::parallel, base});
@@ -98,8 +108,9 @@ int main() {
   for (unsigned i = 0; i < 32; ++i) {
     player.note_on({100 + i, 36 + int(i), 110});
     player.aftertouch(i / 32.);
-    CHECK(player.exchange_drawing(8, stroke::shared, steps));
-    CHECK(player.exchange_drawing(7, stroke::shared, replacement));
+    CHECK(player.replace_drawing(8, stroke::shared, steps));
+    CHECK(player.replace_drawing(7, stroke::shared, replacement));
+    CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));
     CHECK(
         drawing_as<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
     );

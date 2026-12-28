@@ -98,7 +98,8 @@ public:
   // exchange leaves the previous storage with the caller for off-thread disposal.
   bool exchange_phrase(phrase&) noexcept;
   bool exchange_holds(node_id, std::vector<step::hold>&) noexcept;
-  bool exchange_drawing(node_id, stroke, drawing_data&) noexcept;
+  // hand back the material safe to retire. a short transition may still own the last drawing.
+  bool replace_drawing(node_id, stroke, drawing_data&) noexcept;
 
   void note_on(note) noexcept;
   void note_off(node_id id = 0, bool cut = false) noexcept;

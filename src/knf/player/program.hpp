@@ -158,7 +158,7 @@ public:
   const step* find_step(node_id) const noexcept;
   edit_result set(const edit&) noexcept;
   bool exchange_holds(node_id, std::vector<step::hold>&) noexcept;
-  bool exchange_drawing(node_id, stroke, drawing_data&) noexcept;
+  bool replace_drawing(node_id, stroke, drawing_data&) noexcept;
 };
 
 } // namespace knf::player

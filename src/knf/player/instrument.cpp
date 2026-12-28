@@ -234,8 +234,8 @@ bool instrument::exchange_holds(node_id id, std::vector<step::hold>& values) noe
   return loaded && loaded->exchange_holds(id, values);
 }
 
-bool instrument::exchange_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
-  return loaded && loaded->exchange_drawing(id, scope, data);
+bool instrument::replace_drawing(node_id id, stroke scope, drawing_data& data) noexcept {
+  return loaded && loaded->replace_drawing(id, scope, data);
 }
 
 double instrument::pitch(const voice& note, double time) const noexcept {

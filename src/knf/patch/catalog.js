@@ -48,6 +48,7 @@ const stackControls = {
   scatter: { ...range('Scatter', 56), hint: 'Spread the starting phases of the voices' },
   stereo: { ...range('Stereo', 72), hint: 'Spread the voices across the stereo field' }
 }
+const tuningRatio = ratio('Ratio', 1, 0.125, 12)
 const oscillator = {
   on: toggle,
   pitch,
@@ -159,7 +160,7 @@ const defs = {
     shape: choice('Wave', ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold'], 2),
     skew: range('Warp', 50),
     sub: range('Sub'),
-    ratio: ratio('Ratio', 1, 0.125, 12),
+    ratio: tuningRatio,
     ...stackControls
   },
   wave: {
@@ -377,13 +378,21 @@ const defs = {
     width: range('Width', 94),
     mix: range('Mix', 22)
   },
-  groups: mixControls
+  groups: mixControls,
+  table: {
+    ...oscillator,
+    seek: scan.seek,
+    warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
+    ratio: tuningRatio,
+    ...stackControls
+  }
 }
 const labels = {
   bank: 'Partials',
   take: 'Sample',
   osc: 'Oscillator',
   wave: 'Harmonics',
+  table: 'Wavetable',
   noise: 'Noise',
   field: 'Noise field',
   pulse: 'Pulse train',
@@ -458,6 +467,7 @@ const limits = {
   maxRate: 192000,
   ports: Math.max(...Object.values(fields).map((f) => f.length)),
   harmonics: defs.wave.split.max,
+  cycleSamples: 256,
   unison: defs.osc.unison.max,
   modes: 8,
   parts: 64,
@@ -479,13 +489,14 @@ const inputs = fixed.map((m) => m.id)
 const nodeIds = Object.fromEntries(
   [...inputs, 'main', 'echo', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
 )
-const oscillators = ['osc', 'wave', 'pulse']
+const oscillators = ['osc', 'table', 'wave', 'pulse']
 // A drawing is one editable value. The arrays are large enough that it
 // matters whether a stroke inherits the current drawing or owns a copy.
 const shapes = {
   contour: { key: 'line', name: 'Contour' },
   repeat: { key: 'grid', name: 'Steps' },
   wave: { key: 'frames', name: 'Harmonic frames' },
+  table: { key: 'cycles', name: 'Wavetable' },
   bank: { key: 'partials', name: 'Partial bank' },
   take: { key: 'asset', name: 'Recording' },
   field: { key: 'points', name: 'Noise field' },

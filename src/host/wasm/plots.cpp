@@ -16,6 +16,7 @@ std::array<double, limits::ports> input;
 std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
+std::array<wavetable::cycle, limits::frames> cycles;
 dsp::harmonic_state harmonics;
 contour_shape line;
 control_values movement;
@@ -27,6 +28,23 @@ control_values read(module_kind kind) noexcept {
     values[port.field] = input[i++];
   }
   return values;
+}
+
+module_spec oscillator(module_kind kind, unsigned slot, unsigned count) {
+  module_spec node(kind);
+  node.base = read(kind);
+  if (kind == module_kind::wave) {
+    node.drawing = make_drawing(frames);
+  }
+  if (kind == module_kind::table && count <= cycles.size()) {
+    // the moving trace usually changes controls on a static set of cycles.
+    static std::array<drawing_data, limits::chain> previous;
+    auto& cache = previous[slot];
+    const auto* old = std::get_if<drawing_ptr<wavetable>>(&cache);
+    cache = make_drawing(wavetable({cycles.data(), count}, old ? old->get() : nullptr));
+    node.drawing = cache;
+  }
+  return node;
 }
 
 } // namespace
@@ -256,20 +274,27 @@ unsigned wave_size() KNF_EXPORT(wave_size) {
   return wave.samples.size();
 }
 
-bool wave_input(unsigned index, unsigned target, unsigned kind) KNF_EXPORT(wave_input) {
-  if (kind >= unsigned(module_kind::count) || target >= limits::chain) {
+float* wave_cycle(unsigned index) KNF_EXPORT(wave_cycle) {
+  return index < cycles.size() ? cycles[index].data() : nullptr;
+}
+
+bool wave_input(unsigned index, unsigned target, unsigned kind, unsigned rows) KNF_EXPORT(
+    wave_input
+) {
+  if (kind >= unsigned(module_kind::count) || target >= limits::chain ||
+      index >= limits::chain - 1) {
     return false;
   }
-  return wave.input(index, target, read(module_kind(kind)), frames);
+  return wave.input(index, target, oscillator(module_kind(kind), index + 1, rows));
 }
 
 const float* trace(
-    unsigned kind, double rate, unsigned count, double hz, double duration
+    unsigned kind, double rate, unsigned count, double hz, double duration, unsigned rows
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
-  return wave.render(read(module_kind(kind)), count, rate, hz, duration * .01);
+  return wave.render(oscillator(module_kind(kind), 0, rows), count, rate, hz, duration * .01);
 }
 
 } // namespace knf::host::plots

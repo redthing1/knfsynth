@@ -61,6 +61,27 @@ contour_shape contour(reader& r, value data) {
   return shape;
 }
 
+wavetable cycles(reader& r, value data, const drawing_data* previous) {
+  constexpr auto reason = "Invalid wavetable cycle";
+  std::vector<wavetable::cycle> waves;
+  r.list(data, limits::frames, reason, [&](value item) {
+    if (!r.check(yyjson_arr_size(item) == limits::cycle_samples, reason)) {
+      return;
+    }
+    auto& wave = waves.emplace_back();
+    unsigned i = 0;
+    r.list(item, limits::cycle_samples, reason, [&](value n) {
+      const double level = r.number(n, reason);
+      if (r.check(std::abs(level) <= 1, reason)) {
+        wave[i++] = float(level);
+      }
+    });
+  });
+
+  const auto* old = std::get_if<drawing_ptr<wavetable>>(previous);
+  return wavetable(waves, old ? old->get() : nullptr);
+}
+
 partial_bank partials(reader& r, value data) {
   constexpr auto reason = "Invalid partial bank";
   partial_bank bank;
@@ -84,7 +105,9 @@ partial_bank partials(reader& r, value data) {
 
 } // namespace
 
-drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
+drawing_data drawing(
+    reader& r, module_kind kind, value data, assets& media, const drawing_data* previous
+) {
   if (!media.drawings.empty()) {
     if (const auto ref = get(data, "ref")) {
       const auto index =
@@ -98,6 +121,8 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
     return make_drawing(contour(r, data));
   case module_kind::repeat:
     return make_drawing(rhythm(r, data));
+  case module_kind::table:
+    return make_drawing(cycles(r, data, previous));
   case module_kind::wave: {
     harmonic_frames frames{};
     constexpr auto reason = "Invalid harmonics";
@@ -201,13 +226,13 @@ bool reshape(
 
   if (data.empty()) {
     drawing_data empty;
-    return engine.exchange_drawing(id, scope, empty);
+    return engine.replace_drawing(id, scope, empty);
   }
 
   detail::json input(data);
   detail::reader decoder;
   detail::assets files{media, {}};
-  auto shape = detail::drawing(decoder, spec->kind(), input.root(), files);
-  return !decoder.error && engine.exchange_drawing(id, scope, shape);
+  auto shape = detail::drawing(decoder, spec->kind(), input.root(), files, &spec->shape(scope));
+  return !decoder.error && engine.replace_drawing(id, scope, shape);
 }
 } // namespace knf::document

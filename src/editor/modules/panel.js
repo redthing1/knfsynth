@@ -222,9 +222,10 @@ function filterControls(m, big) {
 function lines(m, big) {
   switch (m.kind) {
     case 'osc':
+    case 'table':
       return big
         ? [
-            shapes(m),
+            ...(m.kind === 'osc' ? [shapes(m)] : []),
             pair(m, 'pitch', 'Tune', true),
             pair(m, 'ratio', null),
             pair(m, 'cents', 'Fine')
@@ -280,9 +281,12 @@ function dials(m, big) {
     case 'amp':
       return ['wait', 'level', 'pan', 'send']
     case 'osc':
+    case 'table': {
+      const shape = m.kind === 'osc' ? ['skew', 'sub'] : ['seek', 'warp']
       return big
-        ? ['skew', 'sub', 'phase', 'width', ...output]
-        : ['skew', 'sub', m.to ? ['level', 'Direct'] : 'width', [gain, lvl]]
+        ? [...shape, 'phase', 'width', ...output]
+        : [...shape, m.to ? ['level', 'Direct'] : 'width', [gain, lvl]]
+    }
     case 'wave':
       return big
         ? ['morph', 'tilt', 'odd', 'low', 'top', 'high', ...output]
