@@ -2,6 +2,8 @@
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <limits>
 #include <numeric>
 
 namespace knf::player {
@@ -18,6 +20,18 @@ void voice_fade::begin(frame now, double rate, double ms) noexcept {
 
   start = now;
   duration = length;
+}
+
+unsigned voice::variation_step(const control_values& m) const noexcept {
+  const unsigned length = unsigned(m.slots());
+  switch (variation_order(m.order())) {
+  case variation_order::held:
+    return held_slot % length;
+  case variation_order::key:
+    return unsigned(playing.trigger.key) % length;
+  default:
+    return turn % length;
+  }
 }
 
 double voice::pitch(double time, double rate) const noexcept {
@@ -50,6 +64,23 @@ void voices::reset() noexcept {
   lead = nullptr;
 }
 
+void voices::rekey_pads(std::span<const pad> before, std::span<const pad> after) noexcept {
+  // a live remap should keep each hand on the same beat, including when keys swap.
+  if (before.empty()) {
+    return;
+  }
+  const auto old = pad_turns;
+  pad_turns = {};
+  for (const auto& current : after) {
+    const auto prior = std::ranges::find(before, current.settings.id, [](const auto& item) {
+      return item.settings.id;
+    });
+    if (prior != before.end()) {
+      pad_turns[current.key] = old[prior->key];
+    }
+  }
+}
+
 void voices::retire(unsigned position) noexcept {
   const auto slot = order[position];
   if (lead == &pool[slot]) {
@@ -63,8 +94,7 @@ void voices::retire(unsigned position) noexcept {
 voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
   while (count >= capacity) {
     unsigned first = 0;
-    while (first < count && (*this)[first].playing.gate > now &&
-           (*this)[first].fade.start > now) {
+    while (first < count && (*this)[first].held(now)) {
       ++first;
     }
     if (first == count && generated) {
@@ -237,19 +267,25 @@ voice_start voices::start(
   }
 
   const bool restrike = !trigger.pad && !output.mode() && output.restrike() > 0;
-  if (grouped || restrike) {
-    for (unsigned i = 0; i + 1 < count; ++i) {
-      auto& v = (*this)[i];
-      const bool same_rule = v.playing.rule == hit.key.rule;
-      const auto& prior = v.playing.trigger;
-      if (restrike && same_rule && !prior.pad && prior.key == trigger.key) {
-        v.fade.begin(now, rate, output.restrike());
-      }
-      // a repeat on the same pad must leave its sustained parent alone.
-      if (grouped && v.drum && hit.drum->cuts(*v.drum) &&
-          (!generated || prior.pad != trigger.pad || same_rule)) {
-        v.fade.begin(now, rate);
-      }
+
+  // only held gates occupy positions. a long tail keeps its own offset without
+  // displacing the next chord. audio slots can be stolen or retired independently.
+  static_assert(limits::voices < std::numeric_limits<unsigned>::digits);
+  unsigned held_slots = 0;
+  for (unsigned i = 0; i + 1 < count; ++i) {
+    auto& v = (*this)[i];
+    const bool same_rule = v.playing.rule == hit.key.rule;
+    const auto& prior = v.playing.trigger;
+    if (restrike && same_rule && !prior.pad && prior.key == trigger.key) {
+      v.fade.begin(now, rate, output.restrike());
+    }
+    // a repeat on the same pad must leave its sustained parent alone.
+    if (grouped && v.drum && hit.drum->cuts(*v.drum) &&
+        (!generated || prior.pad != trigger.pad || same_rule)) {
+      v.fade.begin(now, rate);
+    }
+    if (prior.pad == trigger.pad && v.held(now)) {
+      held_slots |= 1u << v.held_slot;
     }
   }
 
@@ -258,6 +294,8 @@ voice_start voices::start(
   next.event = hit.event;
   next.phase = hit.phase;
   next.drum = hit.drum;
+  next.held_slot = std::countr_one(held_slots);
+  next.turn = hit.drum ? pad_turns[hit.drum->key]++ : serial;
   next.strike_index = ++serial;
   next.controls.input(ids::random) = signal::dice(next.strike_index) * 2 - 1;
   if (trigger.pad) {

@@ -29,6 +29,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void decay(node_id, double age, double selected) noexcept override;
   void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
   void cursor(node_id, double) noexcept override;
+  void variation(node_id, unsigned step, unsigned held) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
   void loss(node_id, double input, double cells) noexcept override;
 

@@ -66,6 +66,16 @@ Choose 64–2048 samples per cycle in powers of two. The importer reads up to 25
 
 In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring** change what you draw. Use the headphones beside its number to hear it alone. Alt-click the value to enter a frequency in Hz or a duration in ms. With a key held, the value refers to that note. Otherwise it refers to middle C. A shared bus has no key tracking.
 
+## Vary individual notes
+
+Choose **+ Mod → Variation**. Drag its name onto **Fine**, **Pan** or a filter cutoff. Drag across the bars to draw offsets. Shift-drag to adjust one, Alt-click for a number. Click the arrow count beside the name to change assignment depths.
+
+- **Cycle** takes the next step on each attack. Each drum pad counts its own strikes.
+- **Held** uses the first open place in the chord. Release a key to free that place. Earlier notes keep their offsets as they fade.
+- **Key** repeats the row across the keyboard. Set **Steps** to 12 for a value per pitch class.
+
+**Shape** fills, reverses or rotates the row. The bright bars show held notes, the white edge marks the most recent voice. For a fresh value at every attack, drag **Random** instead.
+
 ## Shape a strike
 
 Open [Palm](../web/index.html#palm/desk). Play **A** and **Shift+A** for Palm and Heel. **S** and **Shift+S** play Slap and Slide. Choose **Edit 4 contacts** and select **Tap**. Click the headphones beside its name to hear it alone. Move Tap left to play earlier or down to soften it. Select **Rub** and drag its end bar for a longer tail.

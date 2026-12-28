@@ -14,7 +14,8 @@ import {
   icon,
   cmd
 } from '../fabric/elements.js'
-import { valueShortcut, valueMenu } from '../fabric/input.js'
+import { columnAt, drawSteps } from './draw_steps.js'
+import { valueMenu } from '../fabric/input.js'
 import { onContext, openMenu } from '../fabric/menu.js'
 import { midi, fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
@@ -195,8 +196,6 @@ function cells(lane, count, width, make) {
   }
 }
 
-const columnAt = (x, width) => Math.min(width - 1, Math.floor(x * width))
-
 function actionLane(m, count, width) {
   const lane = div('repeat-actions')
   const next = (i, tie) =>
@@ -281,30 +280,18 @@ function accentLane(m, count, width) {
       n.style.setProperty('--level', value / 127)
     })
   })
-  const slot = (x) => columnAt(x, width)
   const level = (y) => Math.max(1, Math.round((1 - y) * 127))
-  return drag(
+  return drawSteps(
     lane,
     'Draw accents',
-    ({ x, y, ev }) => {
-      const index = slot(x)
-      if (valueShortcut(ev, controls[index])) return false
-      return { index, value: level(y) }
-    },
-    ({ x, y }, a) => {
-      const at = slot(x),
-        value = level(y)
-      if (at === a.index && m.grid[at % count].accent === value) return
+    () => width,
+    controls,
+    level,
+    (changes) => {
+      if (changes.every(([i, v]) => m.grid[i % count].accent === v)) return
       editor.session.reshape(m, (grid) => {
-        const distance = Math.abs(at - a.index)
-        for (let i = 1; i < distance; i++) {
-          const index = (a.index + i * Math.sign(at - a.index)) % count
-          grid[index].accent = Math.round(a.value + ((value - a.value) * i) / distance)
-        }
-        grid[at % count].accent = value
+        for (const [i, value] of changes) grid[i % count].accent = value
       })
-      a.index = at
-      a.value = value
     }
   )
 }

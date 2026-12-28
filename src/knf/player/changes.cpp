@@ -194,6 +194,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
   };
 
   transfer_rules(next);
+  notes.rekey_pads(loaded->sound.pads, next.sound.pads);
 
   control_values current;
   const auto chord = shared();

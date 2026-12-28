@@ -14,6 +14,7 @@ import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
 import { combination } from './combine.js'
 import { repeatPreview } from './repeat.js'
+import { variation } from './variation.js'
 
 function sources() {
   return [...fixed, ...editor.session.p.mods]
@@ -70,6 +71,8 @@ function modPanel(m, large = false) {
   section.dataset.module = m.id
   if (m.kind === 'repeat') {
     section.append(repeatPreview(m))
+  } else if (m.kind === 'variation') {
+    section.append(variation(m))
   } else if (m.kind === 'combine') {
     section.append(combination(m))
   } else if (m.kind === 'map') {

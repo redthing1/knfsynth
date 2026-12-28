@@ -58,7 +58,7 @@ void motion::sample(
         const double level = m.input() == 2 ? live.pressure : live.wheel;
         src.value = signal::map_value(m, 127 * level);
       }
-    } else if (is_motion_target(mod.kind())) {
+    } else if (mod.kind() == module_kind::variation || is_motion_target(mod.kind())) {
       src.per_note = m.on();
     } else if (m.on()) {
       src.per_note = m.clock() == 1 || m.clock() == 2;
@@ -98,6 +98,8 @@ void motion::apply(
     if (mod.kind() == module_kind::map) {
       const double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
       value = signal::map_value(m, x);
+    } else if (mod.kind() == module_kind::variation) {
+      value = .01 * m[variation_cells[v.variation_step(m)]];
     } else if (mod.kind() == module_kind::combine) {
       value = plan.nodes[i].combined(controls);
     } else if (is_envelope(mod.kind())) {

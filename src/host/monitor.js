@@ -100,6 +100,7 @@ function monitor(nodeIds, announce) {
       x = {},
       locks = {},
       steps = {},
+      heldSteps = {},
       accents = {},
       timing = {},
       levels = {},
@@ -130,6 +131,7 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort + 4) passband[key].full = value
       else if (type === scanPort + 5) passband[key].upper = value
       else if (type === scanPort + 6) passband[key].gain = value
+      else if (type === scanPort + 7) heldSteps[key] = value
       else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
@@ -141,6 +143,7 @@ function monitor(nodeIds, announce) {
       timing,
       controls,
       steps,
+      heldSteps,
       accents,
       cursor,
       scan,

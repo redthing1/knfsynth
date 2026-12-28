@@ -152,6 +152,17 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       for (const auto& movement : loaded->movements.nodes) {
         const auto settings = movement.read(scratch, stroke::shared, status.current->controls);
         report(sink, movement, settings.values);
+        const auto& m = settings.values;
+        if (m.kind() == module_kind::variation && m.on()) {
+          unsigned held = 0;
+          for (unsigned i = 0; i < notes.size(); ++i) {
+            const auto& v = notes[i];
+            if ((!pad || v.playing.trigger.pad == pad) && v.held(now)) {
+              held |= 1u << v.variation_step(m);
+            }
+          }
+          sink.variation(movement.spec().id, status.current->variation_step(m), held);
+        }
       }
     }
     report_shared(loaded->output);

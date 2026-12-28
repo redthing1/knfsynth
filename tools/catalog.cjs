@@ -29,6 +29,8 @@ const {
   fixed,
   oscillators,
   phaseModes,
+  variationModes,
+  variationCells,
   tableModes,
   audioLinks,
   filterEngines,
@@ -101,6 +103,7 @@ enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class table_mode : unsigned { ${Object.keys(tableModes).join(', ')} };
 enum class phase_mode : unsigned { ${Object.keys(phaseModes).join(', ')} };
+enum class variation_order : unsigned { ${Object.keys(variationModes).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };
 
 namespace oscillator_input {
@@ -112,6 +115,7 @@ ${audioLinks
 } // namespace oscillator_input
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
+inline constexpr param variation_cells[] = {${variationCells.map((key) => 'param::' + snake(key)).join(', ')}};
 
 struct contact_point {
 ${Object.entries(contactPoint)

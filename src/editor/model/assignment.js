@@ -1,4 +1,11 @@
-import { audioLinks, canDrive, defs, stackControls, tableTravel } from '../../knf/patch/catalog.js'
+import {
+  audioLinks,
+  canDrive,
+  defs,
+  stackControls,
+  tableTravel,
+  variationCells
+} from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { bipolar } from './patch.js'
 
@@ -33,6 +40,10 @@ export function sourceRange(s, m, cache = new Map()) {
   if (!m) return [1, 1]
   if (m.on === 0) return [0, 0]
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
+  if (m.kind === 'variation') {
+    const offsets = variationCells.slice(0, m.slots).map((key) => m[key] * 0.01)
+    return [Math.min(...offsets), Math.max(...offsets)]
+  }
   if (m.kind !== 'combine') return [bipolar(m) ? -1 : 0, 1]
 
   if (!cache.has(m)) {

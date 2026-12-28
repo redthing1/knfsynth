@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { engine, library, math, renderNote } = require('./setup.cjs')
+const { library, math, renderNote } = require('./setup.cjs')
 const {
   addPart,
   addSource,
@@ -18,24 +18,8 @@ const { validate, media } = require('../../src/editor/model/material.js')
 const { copy, partTypes } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { shapes, fields } = require('../../src/knf/patch/catalog.js')
-const host = (p, sr = 48000) => {
-  const events = []
-  const a = engine(sr, (m) => events.push(m)),
-    post = (m) => a.message(m)
-  const change = (m, key, value, scope = '') =>
-    post({ type: 'panel', changes: [{ id: m.id, key, value, scope }] })
-  const on = (key = 48, id = 'a', v = 110, other = {}) => post({ type: 'on', key, v, id, ...other })
-  const off = (id = 'a') => post({ type: 'off', id })
-  const run = (ms) => {
-    const n = Math.round((sr * ms) / 1000)
-    const l = new Float32Array(n),
-      r = new Float32Array(n)
-    for (let i = 0; i < n; i += 128) a.render(l.subarray(i, i + 128), r.subarray(i, i + 128))
-    return l
-  }
-  post({ type: 'program', patch: copy(p), restart: true })
-  return { run, post, on, off, info: a.info, change, events, sr }
-}
+const { host } = require('./support/host.cjs')
+
 const energy = (x) => x.reduce((s, v) => s + v * v, 0) / x.length
 const error = (x, y) => energy(x.map((v, i) => v - y[i]))
 const play = (p, ms = 200) => {

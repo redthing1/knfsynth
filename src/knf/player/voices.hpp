@@ -33,6 +33,7 @@ struct voice_fade {
 
 struct voice {
   unsigned slot{}, strike_index{};
+  unsigned turn{}, held_slot{};
   key_state playing;
   const pad* drum{};
   stroke scope{};
@@ -47,6 +48,11 @@ struct voice {
   std::bitset<limits::parts> active;
   const step* event{};
 
+  bool held(frame now) const noexcept {
+    return playing.gate > now && fade.start > now;
+  }
+
+  unsigned variation_step(const control_values&) const noexcept;
   double pitch(double time, double rate) const noexcept;
   void retarget(key_state, double from, frame time, double glide) noexcept;
 };
@@ -80,6 +86,7 @@ class voices {
   unsigned keys{};
   voice* lead{};
   unsigned serial{};
+  std::array<unsigned, 128> pad_turns{};
 
   void remember(const key_state&, frame) noexcept;
   bool resolve_choke_tie(const pad&, frame now) noexcept;
@@ -116,8 +123,11 @@ public:
   void retire(unsigned position) noexcept;
   void reset() noexcept;
 
-  void reset_random() noexcept {
+  void rekey_pads(std::span<const pad> before, std::span<const pad> after) noexcept;
+
+  void reset_sequence() noexcept {
     serial = 0;
+    pad_turns = {};
   }
 };
 

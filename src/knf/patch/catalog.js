@@ -86,6 +86,9 @@ const tableModes = {
   spectral: 'Spectral',
   aligned: 'Zero phase'
 }
+const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
+const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
+
 const phaseModes = { reset: 'Reset', random: 'Random', flow: 'Flow' }
 const oscillator = {
   on: toggle,
@@ -467,6 +470,17 @@ const defs = {
     end: number('End', 84, 0, 127, '', 0, { step: 1 }),
     curve: percent('Bend')
   },
+  variation: {
+    on: toggle,
+    order: choice('By', Object.values(variationModes)),
+    slots: number('Steps', 2, 2, variationCells.length, '', 0, { step: 1 }),
+    ...Object.fromEntries(
+      variationCells.map((key, i) => [
+        key,
+        number('Offset ' + (i + 1), i % 2 ? 100 : -100, -100, 100, '%', 0, { digits: 1 })
+      ])
+    )
+  },
   macro: { value: range('Value', 50) },
   route: {
     on: toggle,
@@ -597,6 +611,7 @@ const labels = {
   contour: 'Contour',
   lfo: 'LFO',
   map: 'Map',
+  variation: 'Variation',
   combine: 'Combine',
   echo: 'Delay',
   main: 'Output',
@@ -607,9 +622,9 @@ const labels = {
   transport: 'Loop'
 }
 const envelopes = ['env', 'contour']
-const modulators = [...envelopes, 'lfo', 'map', 'combine', 'macro', 'repeat']
+const modulators = [...envelopes, 'lfo', 'map', 'variation', 'combine', 'macro', 'repeat']
 const motionTargets = [...envelopes, 'combine']
-const bipolarSources = ['lfo', 'combine']
+const bipolarSources = ['lfo', 'variation', 'combine']
 const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel']
 const fixed = names.map((name, i) => ({
   id: name.toLowerCase(),
@@ -760,6 +775,8 @@ export {
   oscillators,
   waveStops,
   phaseModes,
+  variationModes,
+  variationCells,
   tableModes,
   tableTravel,
   stackControls,

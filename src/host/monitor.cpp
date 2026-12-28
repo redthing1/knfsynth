@@ -4,6 +4,10 @@
 #include <algorithm>
 
 namespace knf::host {
+namespace {
+constexpr unsigned scan_port = 16 + limits::ports;
+constexpr unsigned held_port = scan_port + 7;
+} // namespace
 
 void monitor::append(strike_record record) noexcept {
   if (count == limits::events) {
@@ -100,7 +104,7 @@ void monitor::table(
 ) noexcept {
   // leave the resolved controls intact. the moving playhead can be far
   // from either endpoint, especially under modulation.
-  constexpr auto first = 16 + limits::ports;
+  constexpr auto first = scan_port;
   if (moving) {
     record(first, id, head.x * 100);
     record(first + 1, id, head.y * 100);
@@ -114,6 +118,11 @@ void monitor::table(
 
 void monitor::cursor(node_id id, double value) noexcept {
   record(1, id, value);
+}
+
+void monitor::variation(node_id id, unsigned step, unsigned held) noexcept {
+  record(5, id, step);
+  record(held_port, id, held);
 }
 
 void monitor::levels(node_id id, double input, double output) noexcept {

@@ -165,7 +165,7 @@ void instrument::loop(bool play) noexcept {
 
   control_end = now;
   clock.rewind(play);
-  notes.reset_random();
+  notes.reset_sequence();
 }
 
 void instrument::panic() noexcept {
@@ -191,7 +191,7 @@ void instrument::reset() noexcept {
   now = control_start = control_end = 0;
   live = {};
   project = {};
-  notes.reset_random();
+  notes.reset_sequence();
   if (loaded) {
     for (auto& layer : loaded->paths) {
       for (auto& slot : layer.timing) {
