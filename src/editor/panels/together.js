@@ -28,7 +28,7 @@ function button(title, paths) {
       name,
       label,
       () => {
-        if (same() && !editor.view.bankId) {
+        if (same() && !editor.view.drawingId) {
           back()
           return
         }
@@ -36,7 +36,7 @@ function button(title, paths) {
       },
       'key together-button'
     ),
-    (n) => pressed(n, same() && !editor.view.bankId)
+    (n) => pressed(n, same() && !editor.view.drawingId)
   )
 }
 
@@ -57,7 +57,7 @@ function back() {
   if (!v.together) return
   const { focus, part, width, height } = v.together.previous
   v.together = null
-  v.bankId = null
+  v.drawingId = null
   v.focus = focus
   v.part = part
   editor.redraw.editors()

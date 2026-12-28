@@ -15,7 +15,7 @@ import { part, val, param, tint, editor, tempo } from '../workspace/context.js'
 import { pair, number, power, source, drag } from '../workspace/controls.js'
 import { solo, tap } from '../workspace/listening.js'
 import { live, timed } from '../workspace/live.js'
-import { openBank, open, setView } from '../workspace/navigation.js'
+import { openDrawing, open, setView } from '../workspace/navigation.js'
 import { read as viewRead } from '../workspace/readout.js'
 
 const ranges = [60, 125, 250, 500, 1000, 2000, 4000, 8000]
@@ -229,7 +229,7 @@ function fieldRow(m, b) {
     'Edit the bands in ' + b.name,
     m.name,
     () => {
-      if (m.kind === 'bank') return openBank(m)
+      if (m.kind === 'bank') return openDrawing(m)
       setView('Desk')
       open(m.id)
     },

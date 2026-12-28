@@ -34,7 +34,7 @@ import { swapEditor, workspace, sidebar, context } from './layout.js'
 import { listen as viewListen, setSolo } from './listening.js'
 import { refresh, animate } from './live.js'
 import { say } from './messages.js'
-import { open, highlight, setView } from './navigation.js'
+import { closeDrawing, open, highlight, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
 import { showParam } from './readout.js'
 import { recall } from './recall.js'
@@ -252,6 +252,7 @@ function listen() {
     if (k === 'escape') {
       if (!$('[data-active]')) {
         if (routeDetail.escape()) return
+        if (editor.view.drawingId) return closeDrawing()
         viewListen('')
         stop()
       }

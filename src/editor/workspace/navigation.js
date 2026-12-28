@@ -1,4 +1,4 @@
-import { defs, modulators } from '../../knf/patch/catalog.js'
+import { defs, modulators, shapes } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { targetTypes } from '../model/patch.js'
@@ -8,10 +8,10 @@ import { listen } from './listening.js'
 import { refresh } from './live.js'
 
 function setView(view) {
-  if (view === editor.layout && !editor.view.bankId && !editor.view.together) return
-  if (!editor.view.bankId && !editor.view.together)
+  if (view === editor.layout && !editor.view.drawingId && !editor.view.together) return
+  if (!editor.view.drawingId && !editor.view.together)
     editor.view.scroll[editor.layout] = $('#editors').scrollTop
-  editor.view.bankId = null
+  editor.view.drawingId = null
   editor.view.together = null
   editor.layout = view
   editor.redraw.toolbar()
@@ -42,7 +42,7 @@ function openGroup(title, paths) {
   if (!ids.length) return
   const { view: v } = editor
   const editors = $('#editors')
-  if (!v.together && !v.bankId) v.scroll[editor.layout] = editors.scrollTop
+  if (!v.together && !v.drawingId) v.scroll[editor.layout] = editors.scrollTop
   const previous = v.together?.previous || {
     focus: v.focus,
     part: v.part,
@@ -50,7 +50,7 @@ function openGroup(title, paths) {
     height: editors.clientHeight
   }
   v.together = { title, previous, paths: [...paths], ids, fields }
-  v.bankId = null
+  v.drawingId = null
   v.scroll.Together = 0
   if (!ids.includes(v.focus)) v.focus = ids[0]
   v.part = part(v.focus)?.id || 'bus'
@@ -58,19 +58,19 @@ function openGroup(title, paths) {
   editor.redraw.editors()
 }
 
-function openBank(m) {
+function openDrawing(m) {
   const v = editor.view
-  if (!v.bankId) v.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
-  if (v.bankId !== m.id) v.scroll.Partials = 0
-  v.focus = v.bankId = m.id
+  if (!v.drawingId) v.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
+  if (v.drawingId !== m.id) v.scroll.Drawing = 0
+  v.focus = v.drawingId = m.id
   v.part = part(m.id).id
   toggleMap(false)
   editor.redraw.editors()
 }
 
-function closeBank() {
+function closeDrawing() {
   if (editor.view.together) {
-    editor.view.bankId = null
+    editor.view.drawingId = null
     editor.redraw.editors()
     return
   }
@@ -104,7 +104,7 @@ function openPart(b) {
   // A part already has a lane in Time. An explicit module jump may
   // leave the timeline, but a click on the surrounding row stays here.
   const { session: s, view: v, layout } = editor
-  if (b && layout === 'Time' && !v.bankId && !v.together) {
+  if (b && layout === 'Time' && !v.drawingId && !v.together) {
     toggleMap(false)
     v.focus = s.editorFor(b)
     selected()
@@ -144,9 +144,9 @@ function open(id, detail = false) {
     return
   }
   if (b && s.pad !== b.pad) selectPad(b.pad, '')
-  if (v.bankId) {
-    if (m.kind === 'bank' && !detail) return openBank(m)
-    v.bankId = null
+  if (v.drawingId) {
+    if (shapes[m.kind]?.editor && !detail) return openDrawing(m)
+    v.drawingId = null
   }
   if (v.together) {
     if (v.together.ids.includes(id)) {
@@ -206,7 +206,7 @@ function selectPad(pad, scope = '') {
     listen('')
     v.focus = s.editorFor()
     v.together = null
-    if (v.bankId) v.bankId = get(v.focus)?.kind === 'bank' ? v.focus : null
+    if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
     v.kept = []
     v.slots = []
     if (get(v.event)?.pad !== pad) v.event = s.p.seq.events.find((e) => e.pad === pad)?.id
@@ -221,7 +221,7 @@ function pin(id) {
   const v = editor.view
   if (v.kept.includes(id)) v.kept.splice(v.kept.indexOf(id), 1)
   else v.kept.push(id)
-  if (editor.layout === 'Desk' && !v.together && !v.bankId) {
+  if (editor.layout === 'Desk' && !v.together && !v.drawingId) {
     editor.redraw.context()
     $('#editors .board')?.fit()
     refresh()
@@ -244,10 +244,10 @@ function selectStroke(scope) {
 
 export {
   setView,
-  openBank,
+  openDrawing,
   groupTargets,
   openGroup,
-  closeBank,
+  closeDrawing,
   follow,
   dockPosition,
   setDock,

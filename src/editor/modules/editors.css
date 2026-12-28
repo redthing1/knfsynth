@@ -907,3 +907,19 @@
   transform: translateX(-50%);
   background: var(--knf-curve);
 }
+
+.drawing-name {
+  color: var(--knf-muted);
+  max-width: 130px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#editors[data-layout='Drawing'] {
+  background: var(--knf-case);
+}
+@media (max-width: 640px) {
+  #context:has(.drawing-name) .scopes {
+    order: 2;
+  }
+}

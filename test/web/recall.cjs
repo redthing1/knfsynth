@@ -113,13 +113,13 @@ test('Keep oscillator detail selection and both independently edited sides of a 
   const d = s.p.pads[1]
   s.select(d.id, 'B')
   const m = s.group[0].sources[0]
-  v.bankId = v.focus = m.id
+  v.drawingId = v.focus = m.id
   v.frames[m.id + '.partial'] = { mode: 'Tune', i: 73, left: 289 }
   v.frames[m.id + '.field1' + s.local] = 4
   s.reshape(m, (x) => (x.offsets[73] = 65))
   const { s: q, v: w } = read(comparison(s, capture(s, v, 'Desk')))
   a.equal(q.local, d.id + 'B')
-  a.equal(w.bankId, m.id)
+  a.equal(w.drawingId, m.id)
   a.deepEqual(w.frames[q.frameKey(q.byId.get(m.id), 'partial')], { mode: 'Tune', i: 73, left: 0 })
   a.equal(w.frames[m.id + '.field1' + q.local], 4)
   a.equal(q.val(q.byId.get(m.id), 'partials').offsets[73], 65)
@@ -214,7 +214,7 @@ test('A reopened partial curve keeps its harmonic, frame and view', () => {
   const s = new Session(library.get('glaze').open().patch)
   const v = state(s)
   const m = s.p.parts[1].sources[0]
-  v.bankId = v.focus = m.id
+  v.drawingId = v.focus = m.id
   v.frames[s.frameKey(m, 'partial')] = { mode: 'Curves', i: 1, left: 0 }
   s.compare(1)
   v.frames[s.frameKey(m, 'partial')] = { mode: 'Tune', i: 0, left: 0 }
@@ -222,7 +222,7 @@ test('A reopened partial curve keeps its harmonic, frame and view', () => {
   a.equal(v.frames[s.frameKey(m, 'partial')].i, 1)
   v.frames[m.id + '.field0'] = 4
   const reopened = read(comparison(s, capture(s, v, 'Desk')))
-  a.equal(reopened.v.bankId, m.id)
+  a.equal(reopened.v.drawingId, m.id)
   a.deepEqual(reopened.v.frames, v.frames)
 })
 

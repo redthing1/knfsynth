@@ -29,7 +29,7 @@ import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
-import { openBank, follow, open, pin } from './navigation.js'
+import { openDrawing, follow, open, pin } from './navigation.js'
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
@@ -160,11 +160,9 @@ function moduleActions(m) {
     cmd('Rename', () => rename(m))
   ]
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
-  if (m.kind === 'bank')
-    list.push(
-      cmd('Edit partials', () => openBank(m)),
-      cmd('Listen · partial group', () => listen(m.id, 'group'))
-    )
+  const drawing = shapes[m.kind]?.editor
+  if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
+  if (m.kind === 'bank') list.push(cmd('Listen · partial group', () => listen(m.id, 'group')))
   if (synths.includes(m.kind)) {
     const options = patchBranch.available(s.p, b, m)
     if (options.split) list.push(cmd('Split highs into a new source', () => branch(m, true)))

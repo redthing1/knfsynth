@@ -28,16 +28,6 @@
 .knf .bank-link .kf-btn.key {
   font-size: 10.8px;
 }
-.bank-name {
-  color: var(--knf-muted);
-  max-width: 130px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-#editors[data-layout='Partials'] {
-  background: var(--knf-case);
-}
 .bank-editor {
   display: flex;
   flex-direction: column;
@@ -335,10 +325,5 @@
   }
   .knf .bank-sound .pair {
     gap: 3px;
-  }
-}
-@media (max-width: 640px) {
-  #context:has(.bank-name) .scopes {
-    order: 2;
   }
 }

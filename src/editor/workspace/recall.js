@@ -1,5 +1,6 @@
 import {
   canDrive,
+  shapes,
   envelopes,
   modulators,
   defs,
@@ -29,7 +30,7 @@ const limits = {
 }
 
 function capture(s, v, layout) {
-  const { focus, kept, slots, detail, collapsed, bankId, together, frames, event, lockMod } = v
+  const { focus, kept, slots, detail, collapsed, drawingId, together, frames, event, lockMod } = v
   const { aux, follow, fold } = v.returnTo || v
   const strips = Array.from(v.strips || [], ([scope, { paths }]) => ({ scope, paths }))
   const group = together && {
@@ -56,7 +57,7 @@ function capture(s, v, layout) {
     collapsed: [...collapsed],
     strips,
     group,
-    bankId,
+    drawingId,
     frames: selection,
     follow,
     event,
@@ -141,7 +142,8 @@ function apply(s, v, r) {
       v.frames[activeKey] = { mode: x.mode, i: x.i, left: 0 }
     }
   }
-  if (r.bankId === v.focus && s.byId.get(v.focus).kind === 'bank') v.bankId = v.focus
+  if ((r.drawingId ?? r.bankId) === v.focus && shapes[s.byId.get(v.focus)?.kind]?.editor)
+    v.drawingId = v.focus
   if (r.group && typeof r.group.title === 'string') {
     const id = focus(r.group.back)
     if (

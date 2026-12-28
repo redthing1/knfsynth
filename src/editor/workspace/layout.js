@@ -33,10 +33,12 @@ import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
 import { tap as viewTap, monitorLabel, solo } from './listening.js'
 import { live, paintControls, refresh } from './live.js'
-import { closeBank, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
+import { closeDrawing, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
 import { read } from './readout.js'
 import { resizeRail } from './resize.js'
 import { into } from './scroll.js'
+
+const drawingEditors = { bank: bankEditor }
 
 const padMark = (b, id) => {
   b.dataset.pad = id
@@ -252,13 +254,13 @@ function context() {
   const { session: s, view: v, layout } = editor
   const region = $('#context')
   region.replaceChildren()
-  if (v.bankId) {
-    const m = get(v.bankId)
+  if (v.drawingId) {
+    const m = get(v.drawingId)
     region.hidden = false
     const name = v.together ? 'Editors' : layout
-    region.append(short('Back to ' + name, '‹ ' + name, closeBank))
+    region.append(short('Back to ' + name, '‹ ' + name, closeDrawing))
     if (s.kit) region.append(scopes())
-    region.append(span('desk-owner', part(m.id).name), power(m), span('bank-name', m.name))
+    region.append(span('desk-owner', part(m.id).name), power(m), span('drawing-name', m.name))
     drawingLink(region, m)
     region.append(
       viewTap(m),
@@ -311,7 +313,7 @@ function rememberPaths() {
 
 function swapEditor(id) {
   const { view: v, layout } = editor
-  if (v.bankId || v.together || (layout !== 'Desk' && layout !== 'Rack')) return false
+  if (v.drawingId || v.together || (layout !== 'Desk' && layout !== 'Rack')) return false
   const card = (key) => $('#editors .module[data-module="' + key + '"]')
   if (!card(id)) return false
   const restore = rememberPaths()
@@ -353,12 +355,13 @@ function workspace() {
   if (!v.together && !ok.has(v.focus)) v.focus = s.editorFor()
   v.part = part(v.focus)?.id || 'bus'
   v.kept = v.kept.filter((id) => ok.has(id))
-  if (v.bankId !== v.focus || get(v.focus)?.kind !== 'bank') v.bankId = null
+  const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
+  if (!draw) v.drawingId = null
   context()
-  if (v.bankId) {
-    surface.dataset.layout = 'Partials'
-    surface.replaceChildren(bankEditor(get(v.bankId)))
-    surface.scrollTop = v.scroll.Partials ?? 0
+  if (draw) {
+    surface.dataset.layout = 'Drawing'
+    surface.replaceChildren(draw(get(v.drawingId)))
+    surface.scrollTop = v.scroll.Drawing ?? 0
     selected()
     refresh()
     return

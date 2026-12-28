@@ -25,7 +25,7 @@ import { pair, choice, knob, segments, drag } from '../workspace/controls.js'
 import { listen, tap } from '../workspace/listening.js'
 import { activePlot, live, refresh } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
-import { open, openBank } from '../workspace/navigation.js'
+import { open, openDrawing } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { into } from '../workspace/scroll.js'
 import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from './field.js'
@@ -314,7 +314,7 @@ function group(m) {
       const id = s.edit('Split partial group', (p) => bank.extract(p, b, m, phases).id, {
         phases
       })
-      editor.view.bankId = null
+      editor.view.drawingId = null
       open(id, true)
     } catch (e) {
       say(e.message)
@@ -485,7 +485,7 @@ function bankEditor(m) {
 
 function bankLink(m) {
   const n = data(m).group.length
-  const button = short('Edit partials', 'Edit ' + n + ' partials', () => openBank(m))
+  const button = short('Edit partials', 'Edit ' + n + ' partials', () => openDrawing(m))
   if (data(m).points.length > 1) {
     live(button, (el) => {
       const label = 'Partial ' + number(index(m)) + ' / ' + n
@@ -521,7 +521,7 @@ function overview(m) {
     if (cursor) cursor((index(m) + 0.5) / size, 0)
   })
   if (!moving) {
-    spectrum.onclick = () => openBank(m)
+    spectrum.onclick = () => openDrawing(m)
     return spectrum
   }
   activePlot(spectrum, m, (i) => render(i?.cursor?.[m.id] ?? start()))
@@ -529,7 +529,7 @@ function overview(m) {
     const box = spectrum.getBoundingClientRect()
     choose(m, clamp(Math.floor((size * (e.clientX - box.left)) / box.width), 0, size - 1))
   }
-  spectrum.ondblclick = () => openBank(m)
+  spectrum.ondblclick = () => openDrawing(m)
   return row('partial-overview', spectrum, levelCurve(m))
 }
 
