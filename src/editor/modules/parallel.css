@@ -33,6 +33,7 @@
   flex-direction: column;
 }
 .branch-row {
+  container-type: inline-size;
   flex: none;
   --rail: color-mix(in srgb, var(--knf-subtle) 61%, transparent);
   position: relative;
@@ -98,10 +99,52 @@
   font-weight: 650;
   padding-inline: 5px;
 }
-.knf .path-chain .add-insert {
-  margin-left: 2px;
+.knf .path-chain .flow-step {
+  gap: 0;
+  min-width: 0;
 }
-.knf :is(.signal-end, .path-chain) .add-insert:not(:hover, [aria-expanded='true']) {
+.knf .path-fold {
+  flex: 0 0 17px;
+  min-width: 0;
+  padding: 0;
+  color: var(--knf-muted);
+}
+.knf .path-fold .kf-icon {
+  width: 12px;
+}
+.knf .path-chain .flow-step:has(.path-fold) .node-button {
+  max-width: calc(100% - 33px);
+}
+.knf .path-chain .add-insert.path-gap {
+  flex: none;
+  padding: 0;
+  min-width: 16px;
+  width: 16px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--knf-muted);
+  background: none;
+  box-shadow: none;
+}
+.knf .path-chain .add-insert.path-gap:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--knf-hover);
+  color: var(--knf-ink);
+}
+.knf .path-chain .add-insert.path-gap:is(:hover, :focus-visible, [aria-expanded='true'])::before {
+  content: '+';
+}
+.knf .path-chain .add-insert.path-gap::before {
+  content: '›';
+}
+.knf .path-chain .flow-step .node-button {
+  max-width: calc(100% - 16px);
+}
+.knf .node-button:has(.path-count) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.knf :is(.signal-end, .path-chain) .add-insert:not(.path-gap, :hover, [aria-expanded='true']) {
   color: var(--knf-muted);
   background: var(--knf-grid);
   box-shadow: none;
@@ -183,7 +226,7 @@
 }
 .knf .return-level {
   gap: 8px;
-  flex: 0 0 clamp(110px, 32cqw, 180px);
+  flex: 0 0 clamp(88px, 25cqw, 148px);
 }
 .knf .return-level .kf-number {
   --knf-number-width: 46px;
@@ -250,6 +293,24 @@
   .knf .returns {
     padding-inline: 3px;
   }
+}
+@container (width < 310px) {
+  .knf .nested-split {
+    margin-left: 0;
+    margin-right: 0;
+    border-left: 0;
+  }
+  .knf .returns.nested-paths {
+    padding-inline: 0;
+  }
+  .knf .nested-split .branch-row {
+    padding-inline: 3px;
+  }
+  .knf .nested-split .signal-end {
+    padding-inline: 4px;
+  }
+}
+@container (width < 430px) {
   .knf .return-strip {
     flex-wrap: wrap;
     padding-block: 4px;
@@ -260,10 +321,10 @@
   .knf .return-strip .path-chain {
     flex: 1 0 100%;
     order: 2;
-    padding-left: 25px;
+    padding-left: 26px;
   }
   .knf .return-strip .return-level {
-    flex-basis: clamp(84px, 36cqw, 128px);
+    flex-basis: clamp(84px, 36cqw, 144px);
   }
   .knf .return-mix {
     gap: 3px;
@@ -390,14 +451,14 @@
   font-size: 10px;
   color: var(--knf-gold);
 }
-.knf .group-row .path-name {
+.knf .group-row > .return-strip > .path-name {
   flex-basis: 56px;
 }
-.knf .group-row .return-level {
-  flex-basis: clamp(96px, 30cqw, 180px);
+.knf .group-row > .return-strip > .return-level {
+  flex-basis: clamp(88px, 24cqw, 145px);
 }
 @container (380px <= width < 430px) {
-  .knf .group-row .path-name {
+  .knf .group-row > .return-strip > .path-name {
     flex-basis: 43px;
   }
 }

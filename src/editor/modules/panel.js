@@ -138,7 +138,7 @@ function cap(m, big) {
       () => open(lane.id),
       'flat parent path-parent'
     )
-    if (b && stage.kind === 'groups' && lane.fx[0] === m) {
+    if (b && stage.kind === 'groups' && lane.fx[0] === m && !chain.isMixer(m)) {
       n.insertBefore(groupInput(lane), label)
       n.insertBefore(span('connector', '›'), label)
     } else n.insertBefore(back, label)

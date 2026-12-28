@@ -1,7 +1,7 @@
 import { menu } from '../fabric/controls.js'
-import { $, div, gap, row, span, short } from '../fabric/elements.js'
-import { labels, defs } from '../../knf/patch/catalog.js'
+import { $, div, gap, icon, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { labels, defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
@@ -52,10 +52,36 @@ function sendRow(b, lane) {
   return live(line, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
 }
 
+function foldButton(m, lane, child) {
+  const { collapsed } = editor.view
+  const toggle = () => {
+    if (collapsed.has(m.id)) {
+      collapsed.delete(m.id)
+      open(m.id)
+    } else {
+      collapsed.add(m.id)
+      open(lane.id)
+    }
+  }
+  const key = icon('Show branches', 'down', toggle, 'flat path-fold')
+  function sync() {
+    const folded = collapsed.has(m.id)
+    if (child.hidden === folded && key.hasAttribute('aria-expanded')) return
+    child.hidden = folded
+    key.setAttribute('aria-expanded', String(!folded))
+    key.title = (folded ? 'Expand ' : 'Fold ') + m.name + ' on ' + lane.name
+    key.setAttribute('aria-label', key.title)
+    key.replaceChildren(symbol(folded ? 'right' : 'down'))
+  }
+  child.syncFold = sync
+  sync()
+  return live(key, sync)
+}
+
 function processor(m, b) {
   const n = shortcut(m, b)
-  const detail = span('processor-type')
   if (!chain.isMixer(m)) {
+    const detail = span('processor-type')
     live(detail, () => {
       const key = m.kind === 'body' ? 'mode' : 'type'
       const mode = defs[m.kind][key]?.options?.[val(m, key)] || labels[m.kind]
@@ -73,11 +99,28 @@ function branch(lane, stage, nest) {
   const processors = row('path-chain')
   if (grouped) processors.append(groupInput(lane))
   if (!lane.fx.length && !grouped) processors.append(span('straight', 'Dry'))
-  for (const m of lane.fx) {
-    if (processors.childNodes.length) processors.append(span('connector', '›'))
-    processors.append(processor(m, b))
+  const inside = []
+  for (const [index, m] of lane.fx.entries()) {
+    const gap = insertButton(lane, {
+      index,
+      name: 'Insert before ' + m.name + ' on ' + lane.name,
+      destination: lane.name + ' · Before ' + m.name,
+      text: '›'
+    })
+    gap.classList.add('path-gap')
+    gap.replaceChildren()
+    const step = row('flow-step', gap, processor(m, b))
+    if (nest && chain.isMixer(m)) {
+      const child = nest(m)
+      step.append(foldButton(m, lane, child))
+      inside.push(child)
+    }
+    processors.append(step)
   }
-  processors.append(insertButton(lane))
+  const last = lane.fx.at(-1)
+  processors.append(
+    insertButton(lane, { destination: last ? lane.name + ' · After ' + last.name : lane.name })
+  )
   const name = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
   const line = row(
     'return-strip',
@@ -92,7 +135,6 @@ function branch(lane, stage, nest) {
   live(line, (n) => n.classList.toggle('bypassed', !val(lane, 'on')))
   const sends =
     grouped && !b ? groups.senders(editor.session.p, lane).map((b) => sendRow(b, lane)) : []
-  const inside = nest ? lane.fx.filter(chain.isMixer).map(nest) : []
   return div(grouped ? 'branch-row group-row' : 'branch-row', line, sends, inside)
 }
 
@@ -107,7 +149,7 @@ function connection(place, input) {
     const lane = parent.lane
     return short(
       'Back to ' + parent.stage.name + ' · ' + lane.name,
-      lane.name,
+      input ? lane.name : lane.name + ' level',
       () => open(lane.id),
       'node-button'
     )
@@ -126,7 +168,11 @@ function endpoint(stage, place, input) {
     name: sourceJoin
       ? 'Insert after ' + parent.amp.name
       : (input ? 'Insert before ' : 'Insert after ') + stage.name,
-    destination: sourceJoin ? 'After ' + parent.amp.name : where
+    destination: sourceJoin
+      ? 'After ' + parent.amp.name
+      : parent?.kind === 'lane'
+        ? parent.name + ' · ' + where
+        : where
   })
   const { part: b } = place
   const connected = connection(place, input)

@@ -548,3 +548,15 @@ test('a comparison keeps the selected ring and axis without storing a solo', () 
   a.deepEqual(view.frames[body.id + '.mode'], { mode: 'Ring', i: 6 })
   a.ok(!reopened.monitor)
 })
+
+test('Folding a split belongs to the workspace and survives a comparison save', () => {
+  const s = new Session(library.get('ferro').open().patch)
+  const v = state(s)
+  const part = s.p.parts[0]
+  const split = part.fx[0].lanes[0].fx[0]
+  v.collapsed.add(split.id)
+  v.collapsed.add(part.sources[0].id)
+  const restored = read(comparison(s, capture(s, v, 'Desk')))
+  a.deepEqual([...restored.v.collapsed], [split.id])
+  a.deepEqual(s.p, restored.s.p)
+})

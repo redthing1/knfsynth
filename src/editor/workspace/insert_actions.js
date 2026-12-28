@@ -90,7 +90,7 @@ function addPathButton(stage) {
   if (stage.kind === 'groups') {
     const b = part(stage.id)
     return limit(
-      short(b ? 'Group sources' : 'New output group', b ? '+ Path' : '+ Group', () =>
+      short(b ? 'Group sources' : 'New output group', b ? '+ Source path' : '+ Group', () =>
         editGroup(null, [], [], b)
       ),
       freeSlots(b)

@@ -95,7 +95,9 @@ function apply(s, v, r) {
   const stacks = (list) => new Set(ids(list).filter((id) => canDrive(s.byId.get(id))))
   v.stacks = stacks(r.stacks)
   v.collapsed = new Set(
-    array(r.collapsed).filter((id) => id === 'bus' || s.byId.get(id)?.kind === 'part')
+    array(r.collapsed).filter(
+      (id) => id === 'bus' || ['part', 'parallel'].includes(s.byId.get(id)?.kind)
+    )
   )
   if (panels(s).includes(r.aux)) v.aux = r.aux
   if (s.byId.get(r.rule)?.kind === 'repeat') v.rule = r.rule

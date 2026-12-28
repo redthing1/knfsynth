@@ -24,6 +24,20 @@ function visibleEditor(target) {
     : id
 }
 
+function revealRoute(through, focus) {
+  const { view, layout } = editor
+  if (layout !== 'Desk' || !focus || !view.collapsed.size) return
+  let changed = false
+  for (const m of [...through.map((x) => x.stage), focus]) {
+    if (m.kind !== 'parallel' || !view.collapsed.delete(m.id)) continue
+    $('.nested-split[data-module="' + m.id + '"]')?.syncFold()
+    changed = true
+  }
+  // a press can start a drag. give the control a chance to capture
+  // before the mixer takes back a second row on the desk.
+  if (changed) requestAnimationFrame(() => $('#editors .board')?.fit())
+}
+
 function selected() {
   const { view: v, session: s } = editor
   if (!v) return
@@ -36,6 +50,7 @@ function selected() {
   if (audio) s.rememberEditor(id)
   const shown = visibleEditor(id)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
+  revealRoute(through, focus)
   for (const row of $$('.return-strip[data-lane],.feed-strip')) {
     const current =
       row.dataset.feed === v.focus ||

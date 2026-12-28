@@ -19,7 +19,14 @@ function devices(b) {
   return b ? [...b.sources, ...fx] : [...fx, p.echo, p.main]
 }
 
-function shortcut(m, b, band = false) {
+function routeNames(stage) {
+  const names = stage.lanes.map((lane) => lane.name)
+  if (names.some((n) => /^Branch [0-9]+$/.test(n))) return ''
+  const all = names.join(' + ')
+  return all.length <= 28 ? all : names[0] + ' +' + (names.length - 1)
+}
+
+function shortcut(m, b, band = false, describe = false) {
   const to = get(m.to)
   const label = separated(m) ? portName(m, band) : compactName(m)
   const name = (b?.name || 'Output') + ' · ' + portName(m, band)
@@ -30,7 +37,10 @@ function shortcut(m, b, band = false) {
   if (m.kind === 'amp') key.title += ' · envelope before inserts, level and send after'
   if (chain.movable(m)) key.dataset.insert = m.id
   if (chain.isMixer(m)) {
-    key.append(span('path-count', symbol('parallel'), m.lanes.length))
+    const branches = describe && m.kind === 'parallel' && routeNames(m)
+    if (branches) {
+      key.replaceChildren(span('path-count', symbol('parallel')), span('branch-list', branches))
+    } else key.append(span('path-count', symbol('parallel'), m.lanes.length))
     key.title += ' · ' + m.lanes.map((lane) => lane.name).join(' + ')
   }
   if (m.on != null) live(key, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -49,10 +59,10 @@ function outputLevel(b) {
   )
 }
 
-function join(stage, named = false) {
+function join(stage) {
   const button = short(
     'Rejoin ' + stage.name + ' · open mixer',
-    named ? stage.name : 'Join',
+    '',
     () => open(stage.id),
     'flat join'
   )
@@ -70,19 +80,15 @@ function laneLink(lane) {
 
 // expand only the branch under the player's hand. each return belongs
 // immediately before the next processor in its parent chain.
-function series(list, b, continued = false, path = [], named = path.length > 1) {
+function series(list, b, continued = false, path = []) {
   const [edge, ...inner] = path
   return list.flatMap((m, i) => {
-    const node = continued || i ? linked(m, b) : shortcut(m, b)
-    if (edge?.stage !== m) return node
+    const current = edge?.stage === m
+    const button = shortcut(m, b, false, !current)
+    const node = continued || i ? row('flow-step', arrow(), button) : button
+    if (!current) return node
     const { lane } = edge
-    return [
-      node,
-      span('connector', '/'),
-      laneLink(lane),
-      ...series(lane.fx, b, true, inner, named),
-      join(m, named)
-    ]
+    return [node, laneLink(lane), ...series(lane.fx, b, true, inner), join(m)]
   })
 }
 
@@ -146,6 +152,13 @@ function dry(b, focus, branches = []) {
   const chain = signalChain(b)
   if (!groupsIn) return [...voices(b, focus), ...series(chain, b, true, branches)]
 
+  // the rail names the sources once. the desk follows their separate outputs.
+  if (!focus) {
+    const summary = shortcut(groupsIn, b)
+    summary.replaceChildren(span('path-count', symbol('parallel')), 'Paths')
+    return [...voices(b), row('flow-step', arrow(), summary), ...series(chain.slice(1), b, true)]
+  }
+
   const items = []
   const [first, ...inner] = branches
   const inside = first?.stage === groupsIn
@@ -156,13 +169,15 @@ function dry(b, focus, branches = []) {
     if (items.length) items.push(span('connector', '+'))
     if (members.length || bands.length) items.push(...voices(b, focus, members, bands), arrow())
     items.push(laneLink(lane))
-    if (lane === active) items.push(...series(lane.fx, b, true, inner))
+    if (lane === active || groupsIn.lanes.length === 1)
+      items.push(...series(lane.fx, b, true, lane === active ? inner : []))
   }
   const direct = groups.members(b),
     kept = groups.bandMembers(b)
   if (direct.length || kept.length)
     items.push(span('connector', '+'), ...voices(b, focus, direct, kept))
-  items.push(join(groupsIn, true), ...series(chain.slice(1), b, true, inside ? [] : branches))
+  if (direct.length || kept.length || groupsIn.lanes.length > 1) items.push(join(groupsIn))
+  items.push(...series(chain.slice(1), b, true, inside ? [] : branches))
   return items
 }
 

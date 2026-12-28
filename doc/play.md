@@ -58,6 +58,8 @@ Open [Kiln](../web/index.html#kiln/desk). Felt plays through Amp and splits thre
 
 Use **+ FX** on a branch to work on that branch alone. **Split** puts an effect before the branches, **Join** puts it just after they meet, and **+ FX · End** appends to the chain. Hold the headphones in the picker to compare effects in place.
 
+Click the arrow before a processor to insert there. On a nested split, click the triangle beside its branch count to fold it. Jumping to an effect inside opens its branch.
+
 On a **source**, choose **+ FX** beside its output. The new path starts before Amp. Extra sources go straight to Amp until you assign them. Click the green input name to include more sources, or use the output button to move one to another path. A source can still drive another oscillator through **Modulate**. Effects on its audible output leave that connection alone.
 
 Open [Ferro](../web/index.html#ferro/desk). Its four contacts are the same as Palm’s. **Reed** rings the Transistor filter at the played pitch. **Bar** sends the same strike to a bell resonator. Set **Tine** to zero on Strip to hear Reed on its own, then turn it back up and play harder. Hold a key and raise **Pressure** to sustain the note.

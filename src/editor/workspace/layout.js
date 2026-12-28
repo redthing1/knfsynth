@@ -223,7 +223,10 @@ function desk() {
       !!graph &&
       (graph.lanes.length > 3 ||
         (graph.kind === 'groups' && (!part(graph.id) || graph.lanes.length > 2)) ||
-        graph.lanes.some((lane) => lane.fx.length > 2 || lane.fx.some(chain.isMixer)))
+        graph.lanes.some(
+          (lane) =>
+            lane.fx.length > 2 || lane.fx.some((m) => chain.isMixer(m) && !view.collapsed.has(m.id))
+        ))
     board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
     const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]
     const next = deskSlots(
