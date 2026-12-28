@@ -32,7 +32,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
 | [Latch](web/index.html#latch/desk) | **Strainer** balances Skin and Wires. On [B](web/index.html#latch/desk/b), press Space and turn the **Space** macro. Click **Loft** on Rattle to find Room. Click **Snare + Open** to change which parts feed it. |
 | [Squeeze](web/index.html#squeeze/desk) | Play **A** and **S**. In **Heel**, turn the dark **Palm** dial to change that stroke’s bend. On [B](web/index.html#squeeze/desk/b), click **Weight** to see both bends. Drag the velocity thresholds in **Force**. |
-| [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. |
+| [Offcut](web/index.html#offcut/ranges) | Play **62** and **63** to compare Ghost and Centre. Move **MIDI Ghost ≤** to shift the split. On [B](web/index.html#offcut/desk/b), turn **Walls** and click **Mesh** on the strip to hear its room send. |
 | [Ghosts](web/index.html#ghosts/time) | Set Drag answer’s **Duration** to 200% to stretch the second strike. Move **Start** to change the gap. Hold **J** for a roll. |
 | [Heel toe](web/index.html#heelToe/desk) | Strike Sub, then Cut. Reverse the order. Right-click Cut to try both directions in the Bass choke group. |
 | [Init voice](web/index.html#init/desk) | Choose **+ Part → Borrow parts → Relay**. Select Wire and Contact. Hold **Hear** to try them. **Add** keeps their shared rhythm. |
