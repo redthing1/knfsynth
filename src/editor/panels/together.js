@@ -1,3 +1,5 @@
+import { envelopes } from '../../knf/patch/catalog.js'
+import { sourceEditor } from './motion.js'
 import { span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
 import { fullEditor } from '../modules/panel.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
@@ -38,12 +40,12 @@ function button(title, paths) {
   )
 }
 
-function refreshGroup(allowed) {
+function refreshGroup() {
   const { view: v } = editor,
     a = v.together
   if (!a) return
   const current = groupTargets(a.paths)
-  if (!current.ids.length || !allowed.has(v.focus) || !current.ids.includes(v.focus)) {
+  if (!current.ids.includes(v.focus)) {
     v.together = null
     return
   }
@@ -68,7 +70,9 @@ function header(region) {
   const group = editor.view.together
   const strip = row('desk-chain')
   for (const id of group.ids) {
-    const name = (part(id)?.name || 'Shared') + ' · ' + get(id).name
+    const m = get(id)
+    const owner = envelopes.includes(m.kind) ? 'Motion' : part(id)?.name || 'Shared'
+    const name = owner + ' · ' + m.name
     const b = short('Show ' + name, name, () => open(id), 'node-button')
     b.dataset.jump = id
     strip.append(b)
@@ -84,7 +88,8 @@ function board() {
   const group = editor.view.together
   const n = div('board together')
   for (const id of group.ids) {
-    n.append(fullEditor(get(id)))
+    const m = get(id)
+    n.append(envelopes.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m))
   }
   for (const setting of $$('[data-knob]', n)) {
     if (group.fields.has(setting.dataset.knob)) setting.classList.add('gathered')

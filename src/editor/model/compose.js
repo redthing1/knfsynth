@@ -3,6 +3,7 @@ import {
   defs,
   synths,
   effectsFor,
+  envelopes,
   colors,
   fixed,
   canDrive,
@@ -10,6 +11,7 @@ import {
   shapes,
   carries
 } from '../../knf/patch/catalog.js'
+import { blockedSources, collect, install, remap } from './movements.js'
 import { create } from './create.js'
 import { chain, insert } from './chain.js'
 import {
@@ -71,6 +73,9 @@ function route(p, src, target, key, amount, via = '', details = {}) {
     throw Error('This value has no modulation input')
   const canSend = (id) => p.mods.some((m) => m.id === id) || fixed.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
+  const blocked = blockedSources(p, node)
+  if (blocked.has(from) || blocked.has(via.id || via))
+    throw Error('That would feed a movement back into itself')
   const found = p.links.find((l) => l.from === from && l.to === to && l.key === key)
   if (found) return found
   const l = create('route', uid(p), 'Route', {
@@ -277,7 +282,10 @@ function removePad(p, d) {
 function copyResponse(p, l, scope = '') {
   const span = spec(p, lookup(p, l.to), l.key).span
   const read = (k) => patchRead(p, l, k, scope)
+  const { mods, links } = collect(p, [l.from, l.via])
   return copy({
+    inputs: mods.filter((m) => m.id !== l.from && m.id !== l.via),
+    links,
     source: lookup(p, l.from),
     via: lookup(p, l.via) || null,
     amount: read('amount') / span,
@@ -292,28 +300,26 @@ function responseValues(p, data, target, key) {
   return {
     amount: data.amount * spec(p, target, key).span,
     scale: data.scale,
-    follow: partOf(p, target.id) ? 0 : (data.follow ?? 0),
+    follow: partOf(p, target.id) || envelopes.includes(target.kind) ? 0 : (data.follow ?? 0),
     viaAmount: data.viaAmount,
     curve: data.curve
   }
 }
 
 function pasteResponse(p, data, target, key) {
-  const fresh = new Map()
-  function take(m) {
-    if (!m) return ''
-    if (m.kind === 'input') return m.id
-    if (!fresh.has(m.id)) {
-      const q = copy(m)
-      q.id = uid(p)
-      q.name = unique(p.mods, q.name)
-      p.mods.push(q)
-      fresh.set(m.id, q.id)
-    }
-    return fresh.get(m.id)
+  const ids = new Map()
+  const roots = [data.source]
+  if (data.via && data.via.id !== data.source.id) roots.push(data.via)
+  const mods = copy([...data.inputs, ...roots.filter((m) => m.kind !== 'input')])
+  install(p, mods, ids)
+  const links = copy(data.links)
+  remap(links, ids)
+  for (const link of links) {
+    link.id = uid(p)
+    p.links.push(link)
   }
-  const from = take(data.source),
-    via = take(data.via)
+  const from = ids.get(data.source.id) || data.source.id
+  const via = ids.get(data.via?.id) || data.via?.id || ''
   const values = responseValues(p, data, target, key)
   const link = route(p, from, target, key, values.amount, via)
   return Object.assign(link, values, { via })

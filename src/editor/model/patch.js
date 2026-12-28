@@ -1,4 +1,13 @@
-import { defs, synths, effects, fixed, routeScale, routeDepth } from '../../knf/patch/catalog.js'
+import {
+  defs,
+  synths,
+  effects,
+  effectsFor,
+  envelopes,
+  fixed,
+  routeScale,
+  routeDepth
+} from '../../knf/patch/catalog.js'
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const uid = (p) => 'n' + ++p.serial
@@ -23,8 +32,10 @@ const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
-const targetTypes = new Set([...synths, ...effects, 'parallel', 'lane', 'amp', 'echo', 'main'])
-const destinations = (p) => [...p.parts.flatMap(constituents), ...chainNodes(p.bus), p.echo, p.main]
+const partTypes = new Set([...synths, ...effectsFor(true), 'parallel', 'lane', 'amp'])
+const audioTypes = new Set([...partTypes, ...effects, 'echo', 'main'])
+const targetTypes = new Set([...audioTypes, ...envelopes])
+const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
 const bipolar = (m) => m?.kind === 'lfo' || m?.id === 'random'
 const address = (obj, key) => obj.id + '.' + key
 const field = (obj, key, overrides) => overrides?.[address(obj, key)] ?? obj[key]
@@ -126,6 +137,8 @@ export {
   partOf,
   paths,
   incoming,
+  partTypes,
+  audioTypes,
   targetTypes,
   destinations,
   bipolar,

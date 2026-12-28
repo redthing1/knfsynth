@@ -723,7 +723,7 @@
 }
 
 @container editors (height <= 444px) {
-  .knf .module.large > .module-title {
+  .knf .module.large > :is(.module-title, .motion-header) {
     height: 25px;
   }
   .module.large .module-content {

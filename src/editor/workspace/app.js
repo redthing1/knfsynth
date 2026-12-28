@@ -1,7 +1,7 @@
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
 import { contextMenus } from './context_menu.js'
-import { clamp, spec, targetTypes } from '../model/patch.js'
+import { clamp, spec, audioTypes } from '../model/patch.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { traceAssignments } from './assignments.js'
@@ -195,7 +195,8 @@ function listen() {
       if (e.button !== 0 || e.ctrlKey) return
       if (e.target.closest('[data-solo],[data-tap],[data-keep],[data-insert]')) return
       const id = e.target.closest('[data-module]')?.dataset.module
-      if (id && targetTypes.has(get(id)?.kind)) highlight(id)
+      if (id && (audioTypes.has(get(id)?.kind) || editor.view.together?.ids.includes(id)))
+        highlight(id)
     },
     true
   )
@@ -208,7 +209,7 @@ function listen() {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX))
         return
       const lane = e.target.closest(
-        '.source-palette,.desk-chain,.trigger-bank,.strip-rail,.motions,.kit-mixer,.repeat-targets,.repeat-scroll'
+        '.source-palette,.desk-chain,.trigger-bank,.strip-rail,.motion-outputs,.motions,.kit-mixer,.repeat-targets,.repeat-scroll'
       )
       if (!lane || lane.scrollWidth <= lane.clientWidth) return
       lane.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 18 : 1)

@@ -347,10 +347,10 @@ function workspace() {
     old = surface.scrollTop
   const restore = rememberPaths()
   const ok = new Set([...s.group.flatMap(devices), ...devices()].map((x) => x.id))
-  if (!ok.has(v.focus)) v.focus = s.editorFor()
+  together.refreshGroup()
+  if (!v.together && !ok.has(v.focus)) v.focus = s.editorFor()
   v.part = part(v.focus)?.id || 'bus'
   v.kept = v.kept.filter((id) => ok.has(id))
-  together.refreshGroup(ok)
   if (v.bankId !== v.focus || get(v.focus)?.kind !== 'bank') v.bankId = null
   context()
   if (v.bankId) {

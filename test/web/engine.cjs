@@ -15,7 +15,7 @@ const {
 } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { validate, media } = require('../../src/editor/model/material.js')
-const { copy, targetTypes } = require('../../src/editor/model/patch.js')
+const { copy, partTypes } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { shapes, fields } = require('../../src/knf/patch/catalog.js')
 const host = (p, sr = 48000) => {
@@ -550,7 +550,7 @@ test('Releasing a key before a zero-sustain decay ends still permits the full re
 
 test('Changing drawn material on an alternate stroke never changes the main stroke', () => {
   for (const kind of Object.keys(shapes)) {
-    if (!targetTypes.has(kind)) continue
+    if (!partTypes.has(kind)) continue
     const p = library.get('emptyKit').open().patch,
       b = p.parts[0]
     const node = kind === 'body' ? insert(p, b, kind) : addSource(p, b, kind)

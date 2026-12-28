@@ -94,28 +94,24 @@ function track(m, b) {
     line = n.trace(),
     gateLine = n.trace('gate-line')
   const handles = ['delay', 'a', 'd', 'r'].map((k) => [k, n.handle(k, 'node ' + k)])
-  const path = (points) => {
-    // Include the exact onset, peak and gate even for subpixel attacks.
-    const { wait, a, d, gate, r } = points,
-      axis = editor.view.zoom
-    const times = [0, wait, wait + a, wait + a + d, gate, gate + r, axis]
-      .filter((t) => t <= axis)
-      .sort((a, b) => a - b)
-    let dstr = ''
-    for (let i = 1; i < times.length; i++) {
-      const t0 = times[i - 1],
-        t1 = times[i]
-      if (t0 === t1) continue
-      const seg = curve(
-        88,
-        (x) => 0.91 - 0.82 * math.envelope(points, x * axis, gate),
-        t0 / axis,
-        t1 / axis
-      )
-      dstr += dstr ? seg.replace('M', 'L') : seg
-    }
-    return dstr
-  }
+  const path = (points) =>
+    math.traceEnvelope(points, (sample) => {
+      // Include the exact onset, peak and gate even for subpixel attacks.
+      const { wait, a, d, gate, r } = points,
+        axis = editor.view.zoom
+      const times = [0, wait, wait + a, wait + a + d, gate, gate + r, axis]
+        .filter((t) => t <= axis)
+        .sort((a, b) => a - b)
+      let dstr = ''
+      for (let i = 1; i < times.length; i++) {
+        const t0 = times[i - 1],
+          t1 = times[i]
+        if (t0 === t1) continue
+        const seg = curve(88, (x) => 0.91 - 0.82 * sample(x * axis, gate), t0 / axis, t1 / axis)
+        dstr += dstr ? seg.replace('M', 'L') : seg
+      }
+      return dstr
+    })
   live(n, () => {
     const settings = events(m, s.scopeFor(m)),
       points = pointing(m),

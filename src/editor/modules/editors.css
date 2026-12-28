@@ -20,7 +20,7 @@
   gap: 3px;
   height: 25px;
 }
-.knf .module.current > .module-title {
+.knf .module.current > :is(.module-title, .motion-header) {
   background: linear-gradient(var(--knf-current), var(--knf-panel));
 }
 .knf .module-title .parent {
@@ -543,10 +543,10 @@
 .knf .module.large .parameters {
   max-height: 125px;
 }
-.module.large.amp .parameters {
+.module.large:is(.amp, .env) .parameters {
   min-width: 106px;
 }
-.knf .module.amp .module-content {
+.knf .module:is(.amp, .env) .module-content {
   gap: 12px;
 }
 .knf .module.large .adsr {

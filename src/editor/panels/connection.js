@@ -1,11 +1,12 @@
 import { math } from '../../host/wasm/module.js'
 import { openCommands } from '../fabric/menu.js'
-import { colors, defs, labels, modulators } from '../../knf/patch/catalog.js'
+import { defs, labels, modulators, envelopes } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
-import { copyResponse as patchCopyResponse, uid, remove } from '../model/compose.js'
-import { copy, unique, paths, bipolar } from '../model/patch.js'
+import { copyResponse as patchCopyResponse, remove } from '../model/compose.js'
+import { blockedSources, separate } from '../model/movements.js'
+import { paths, bipolar } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import {
   get,
@@ -37,11 +38,7 @@ function pasteResponse(f, select) {
 
 function independent(l) {
   editor.session.edit('Separate ' + get(l.from).name, (p) => {
-    const m = copy(get(l.from))
-    m.id = uid(p)
-    m.name = unique(p.mods, m.name)
-    m.color = colors[p.mods.length % colors.length]
-    p.mods.push(m)
+    const m = separate(p, get(l.from))
     if (editor.view.follow.from === l.from) editor.view.follow = { from: m.id }
     l.from = m.id
   })
@@ -80,8 +77,13 @@ function newSources({ to, key }, select) {
     )
 }
 
+function available(to) {
+  const blocked = blockedSources(editor.session.p, get(to))
+  return sources().filter((m) => !blocked.has(m.id))
+}
+
 function sourceChoices(target, select) {
-  const existing = sources().map((m) =>
+  const existing = available(target.to).map((m) =>
     cmd(m.name, () => select(connect(m.id, target.to, target.key)))
   )
   const create = cmd('New source…', (anchor) =>
@@ -91,7 +93,7 @@ function sourceChoices(target, select) {
 }
 
 function quickSources(target, select) {
-  const buttons = sources().map((m) => {
+  const buttons = available(target.to).map((m) => {
     const choose = () => select(connect(m.id, target.to, target.key))
     const button = short('Connect ' + m.name, m.name, choose, 'key')
     button.prepend(marker(color(m)))
@@ -142,7 +144,7 @@ function viaChoices(l, visit) {
   const choices = scoped(
     [
       cmd('No scaling', () => choose('')),
-      ...sources().map((src) => cmd(src.name, () => choose(src.id)))
+      ...available(l.to).map((src) => cmd(src.name, () => choose(src.id)))
     ],
     false
   )
@@ -186,7 +188,7 @@ function routeControls(l, visit) {
     viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
     scale: choice(l, 'scale', { arrows: false }),
     curve: plotRoute(l),
-    follow: !part(l.to) && sharedFollow(l),
+    follow: !part(l.to) && !envelopes.includes(get(l.to).kind) && sharedFollow(l),
     options: menu('Connection options', () => actions(l), '', 'plain')
   }
 }

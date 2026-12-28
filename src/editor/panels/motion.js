@@ -2,13 +2,13 @@ import { fixed, modulators, labels, envelopes } from '../../knf/patch/catalog.js
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
-import { paths } from '../model/patch.js'
+import { paths, title } from '../model/patch.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
 import { modActions, addMod } from '../workspace/actions.js'
-import { tint, editor } from '../workspace/context.js'
-import { pair, slides, knob, number, choice, power, source } from '../workspace/controls.js'
+import { tint, editor, get, part } from '../workspace/context.js'
+import { pair, knob, number, choice, power, source } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
@@ -39,7 +39,30 @@ function modHead(m) {
   )
 }
 
-function modPanel(m) {
+function outputs(m) {
+  const s = editor.session
+  const rail = row('motion-outputs')
+  for (const link of paths(s.p, m.id)) {
+    const owner = part(link.to)
+    if (owner && owner.pad !== s.pad) continue
+    const via = link.from !== m.id
+    const label = title(s.p, get(link.to), link.key)
+    const name = (via ? '× ' + get(link.from).name + ' → ' : '→ ') + label
+    const button = short(
+      'Show assignment · ' + name,
+      name,
+      () => follow({ from: m.id }, link.id),
+      'flat output-link'
+    )
+    const amount = knob(link, via ? 'viaAmount' : 'amount', '', { accent: 'var(--ink)' })
+    const output = row('motion-output', amount, button)
+    live(output, (n) => n.classList.toggle('muted', !s.val(link, 'on')))
+    rail.append(output)
+  }
+  return rail.childElementCount ? row('rotaries', rail) : null
+}
+
+function modPanel(m, large = false) {
   const h = modHead(m),
     section = panel('motion-panel inset', h)
   tint(section, m)
@@ -65,14 +88,7 @@ function modPanel(m) {
     section.classList.add('contour-panel')
     section.append(contourEditor(m))
   } else if (m.kind === 'env') {
-    const pairs = row('env-slides', slides(m))
-    section.append(
-      row(
-        'mod-mid',
-        div('display', chart(m), row('extras', pair(m, 'wait', 'Delay'), pair(m, 'curve', 'Bend'))),
-        pairs
-      )
-    )
+    section.append(envelope.controls(m, large))
   } else {
     const choices = row(
       'extras lfo-mode',
@@ -93,6 +109,11 @@ function modPanel(m) {
         div('mini-fields', tempo, pair(m, 'phase'), pair(m, 'bend'))
       )
     )
+  }
+  if (large) {
+    section.classList.add('module', 'large', m.kind)
+    const links = outputs(m)
+    if (links) section.append(links)
   }
   return section
 }
@@ -136,8 +157,8 @@ function quickAdd() {
   )
 }
 
-function sourceEditor(m) {
-  return m.kind === 'macro' ? macros([m]) : modPanel(m)
+function sourceEditor(m, large = false) {
+  return m.kind === 'macro' ? macros([m]) : modPanel(m, large)
 }
 
 export { sources, sourceEditor, motions }

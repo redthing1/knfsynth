@@ -1,10 +1,14 @@
+import { blockedSources } from '../model/movements.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
 
 function modulationDrop(source, target) {
   const element = target?.closest('[data-target]')
-  if (element) return { element, commit: () => editor.redraw.routes(element, source.id) }
+  if (!element) return
+  const [to] = element.dataset.target.split('.')
+  if (blockedSources(editor.session.p, get(to)).has(source.id)) return
+  return { element, commit: () => editor.redraw.routes(element, source.id) }
 }
 
 export function dragNode(start) {

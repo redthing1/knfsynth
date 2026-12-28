@@ -50,6 +50,7 @@ export function details(data) {
   )
   const targets = new Map()
   for (const part of parts) for (const m of constituents(part)) targets.set(m.id, [part, m])
+  for (const m of mods) targets.set(m.id, [null, m])
   for (const m of [...mods, ...fixed]) {
     const destinations = []
     const repeated = parts.filter((b) => b.rule === m.id)
@@ -59,7 +60,7 @@ export function details(data) {
       const [part, node] = targets.get(link.to)
       const field = defs[node.kind][link.key].name
       const prefix = link.via === m.id ? 'Scale ' : ''
-      destinations.push(prefix + part.name + ' / ' + node.name + ' / ' + field)
+      destinations.push(prefix + [part?.name, node.name, field].filter(Boolean).join(' / '))
     }
     if (m.kind !== 'input' || destinations.length)
       add(m.name, destinations.length ? destinations : ['Parked'], m)

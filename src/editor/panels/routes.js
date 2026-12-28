@@ -3,6 +3,7 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, $, short, cmd, icon } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
+import { upstream } from '../model/movements.js'
 import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
 import { get, part, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
@@ -52,12 +53,15 @@ function connectFrom(from, to, key) {
 
 function destinations(from) {
   const { session: s } = editor
-  return patchDestinations(s.p).map((m) =>
-    cmd(patchTitle(s.p, m), (anchor) => {
-      const choices = connectFrom(from, m)
-      openCommands(anchor, 'Destination on ' + m.name, choices)
-    })
-  )
+  const blocked = upstream(s.p, [from])
+  return patchDestinations(s.p)
+    .filter((m) => !blocked.has(m.id))
+    .map((m) =>
+      cmd(patchTitle(s.p, m), (anchor) => {
+        const choices = connectFrom(from, m)
+        openCommands(anchor, 'Destination on ' + m.name, choices)
+      })
+    )
 }
 
 function linkRow(l) {
@@ -80,7 +84,7 @@ function linkRow(l) {
     'key destination'
   )
   const parts = routeControls(l, (from) => follow({ from }, l.id, editor.view.routeBack))
-  if (!b) go.title += ' · shared'
+  if (!b) go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
   const r = tint(
     row(
       'link-row',

@@ -1,5 +1,6 @@
 import { pressed, $, $$ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
+import { audioTypes } from '../model/patch.js'
 import { part, editor, get } from './context.js'
 import { trackSurface } from './resize.js'
 import { into, editorRegion } from './scroll.js'
@@ -25,10 +26,11 @@ function visibleEditor(id) {
 function selected() {
   const { view: v, session: s } = editor
   if (!v) return
-  v.part = part(v.focus)?.id || 'bus'
-  s.rememberEditor(v.focus)
-  const shown = visibleEditor(v.focus)
   const focus = get(v.focus)
+  const audio = audioTypes.has(focus?.kind)
+  v.part = audio ? part(v.focus)?.id || 'bus' : ''
+  if (audio) s.rememberEditor(v.focus)
+  const shown = visibleEditor(v.focus)
   const through = focus && chain.isInsert(focus) ? chain.locate(s.p, focus).through : []
   for (const row of $$('.return-strip')) {
     const current = through.some(({ lane }) => lane.id === row.dataset.lane)

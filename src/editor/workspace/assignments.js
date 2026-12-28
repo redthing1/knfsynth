@@ -84,7 +84,8 @@ export function traceAssignments(root) {
     const { source, control, target: path } = spot.dataset
     const [id, key] = (path || control || '').split('.')
     const m = get(id)
-    const from = source || (m && modulators.includes(m.kind) && id)
+    const from =
+      source || (!spot.closest('[data-target]') && m && modulators.includes(m.kind) && id)
     const related = editor.session.p.links.filter((link) =>
       from
         ? link.from === from || link.via === from

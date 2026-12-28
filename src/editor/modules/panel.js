@@ -30,15 +30,7 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { switchType, moduleActions } from '../workspace/actions.js'
 import { frame, part, val, param, editor } from '../workspace/context.js'
-import {
-  knob,
-  number,
-  choice,
-  power,
-  segments,
-  pair,
-  slides as keys
-} from '../workspace/controls.js'
+import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import { selectStroke, highlight, open, zoomModule, pin, setView } from '../workspace/navigation.js'
@@ -268,8 +260,6 @@ function lines(m, big) {
     case 'filter':
     case 'ladder':
       return filterControls(m, big)
-    case 'amp':
-      return big ? [pair(m, 'length', 'Hold'), envelope.duration(m), pair(m, 'curve', 'Bend')] : []
     case 'chorus':
       return [pair(m, 'time'), pair(m, 'cut'), pair(m, 'feedback', 'Regen')]
     case 'echo':
@@ -327,6 +317,20 @@ function dials(m, big) {
   }
 }
 
+function moduleBody(m, big) {
+  if (m.kind === 'amp') return envelope.controls(m, big)
+  const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
+    columns = lines(m, big)
+  if (m.kind === 'bank') graphBlock.append(bankLink(m))
+  if (m.kind === 'take') graphBlock.append(takeChooser(m))
+  if (m.kind === 'osc' && !big) graphBlock.append(shapes(m))
+  const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
+  if (columns.length) mid.append(div('parameters', ...columns))
+  if (big && ['wave', 'pulse'].includes(m.kind))
+    graphBlock.append(row('fine-controls', pair(m, 'phase'), pair(m, 'width')))
+  return mid
+}
+
 function modulePanel(m, big = false) {
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
@@ -338,16 +342,7 @@ function modulePanel(m, big = false) {
     card.append(...parallelPanel(m))
     return card
   }
-  const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
-    columns = lines(m, big)
-  if (m.kind === 'bank') graphBlock.append(bankLink(m))
-  if (m.kind === 'take') graphBlock.append(takeChooser(m))
-  if (m.kind === 'osc' && !big) graphBlock.append(shapes(m))
-  const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
-  if (m.kind === 'amp') mid.append(row('adsr', keys(m)))
-  if (columns.length) mid.append(div('parameters', ...columns))
-  if (big && ['wave', 'pulse'].includes(m.kind))
-    graphBlock.append(row('fine-controls', pair(m, 'phase'), pair(m, 'width')))
+  const mid = moduleBody(m, big)
   const bottom = row(
     'rotaries',
     dials(m, big).map((item) => {

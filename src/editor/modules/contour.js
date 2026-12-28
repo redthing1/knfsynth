@@ -6,7 +6,7 @@ import { fmt, ms } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { contour } from '../model/contour.js'
 import { clamp } from '../model/patch.js'
-import { editor } from '../workspace/context.js'
+import { editor, signal } from '../workspace/context.js'
 import { choice, drag, pair } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { ask } from '../workspace/messages.js'
@@ -128,13 +128,20 @@ function paint(plot, m) {
     line(d)
     shade(fill(d))
   })
-  envelope.track(plot, m, (age, gate) => {
+  envelope.track(plot, m, (age, gate, info) => {
     if (age < 0) return -1
     if (gate != null && age > gate) {
-      const progress = (age - gate) / m.r
+      const progress = (age - gate) / signal(m, 'r', info.controls)
       return progress > 1 ? -1 : split + (1 - split) * progress
     }
-    return split * math.contourPosition(age / m.time, m.line.held[m.line.loop].at, m.mode)
+    return (
+      split *
+      math.contourPosition(
+        age / signal(m, 'time', info.controls),
+        m.line.held[m.line.loop].at,
+        m.mode
+      )
+    )
   })
 }
 

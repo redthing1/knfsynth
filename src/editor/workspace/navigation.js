@@ -135,7 +135,7 @@ function open(id, detail = false) {
     setDock('Repeat')
     return
   }
-  if (modulators.includes(m.kind)) {
+  if (modulators.includes(m.kind) && !v.together?.ids.includes(id)) {
     v.aux = 'Motion'
     v.firstMod = id
     v.fold = false

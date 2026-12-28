@@ -142,9 +142,9 @@ export function plots(api) {
       set('lfo', m)
       return api.lfo(phase)
     },
-    envelope(m, t, gate = Infinity) {
+    traceEnvelope(m, plot) {
       set('env', m)
-      return api.envelope(t, gate)
+      return plot(api.envelope)
     },
     mapValue(m, x) {
       set('map', m)

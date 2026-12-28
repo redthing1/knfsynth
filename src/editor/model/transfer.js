@@ -1,4 +1,5 @@
 import { defs } from '../../knf/patch/catalog.js'
+import { collect, install, remap } from './movements.js'
 import { choke } from './choke.js'
 import { addPad, uid } from './compose.js'
 import { copy, unique, constituents, flattenStroke } from './patch.js'
@@ -36,7 +37,8 @@ function copyParts(p, parts, scope = 'both') {
     }
   }
 
-  const data = { parts, strokes, links, mods: p.mods.filter((m) => uses.has(m.id)) }
+  const network = collect(p, uses)
+  const data = { parts, strokes, links: [...links, ...network.links], mods: network.mods }
   if (scope !== 'both') return forStroke(data, scope)
 
   // a shared copy can outlive its source patch. keep the names only when
@@ -50,7 +52,11 @@ function copyParts(p, parts, scope = 'both') {
 
 function paste(p, bundle, pad = '', share = false) {
   if (!pad && bundle.strokeNames) throw Error('Choose a stroke')
-  const { parts, links, mods, strokes } = copy(bundle)
+  const { parts, links: inputs, mods, strokes } = copy(bundle)
+  // a linked duplicate still points to the original movements. copying
+  // their incoming assignments would double their effect.
+  const shared = share ? new Set(p.mods.map((m) => m.id)) : null
+  const links = shared ? inputs.filter((link) => !shared.has(link.to)) : inputs
   const ids = new Map(),
     saved = variants(parts),
     connections = [...links, ...saved.flatMap((v) => v.parked)]
@@ -77,19 +83,8 @@ function paste(p, bundle, pad = '', share = false) {
   }
   for (const s of [...parts.flatMap((b) => b.sources), ...saved])
     if (s.to) s.to = ids.get(s.to) || ''
-  for (const m of mods) {
-    if (share && p.mods.some((t) => t.id === m.id)) continue
-    renew(m)
-    // a printed return belongs to its host track. a new rule plays the steps.
-    if (m.kind === 'repeat') m.channel = 0
-    m.name = unique(p.mods, m.name)
-    p.mods.push(m)
-  }
-  for (const l of connections) {
-    l.from = ids.get(l.from) || l.from
-    l.via = ids.get(l.via) || l.via
-    l.to = ids.get(l.to)
-  }
+  install(p, mods, ids, share)
+  remap(connections, ids)
   p.links.push(...links)
   for (const part of parts) {
     part.name = unique(

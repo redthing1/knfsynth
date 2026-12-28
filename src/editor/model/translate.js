@@ -1,6 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { limits, defs } from '../../knf/patch/catalog.js'
 import { addEvent, clean, addPad } from './compose.js'
+import { upstream } from './movements.js'
 import { validate } from './material.js'
 import { copy, clamp, incoming, flattenStroke, modules } from './patch.js'
 
@@ -59,10 +60,20 @@ function asVoice(source, pad, alt) {
   if (p.views) p.views = p.views.filter((v) => v.pad === d.id).map((v) => ({ ...v, pad: '' }))
   audition(p, d.note)
   clean(p)
-  const used = new Set([...p.links, ...parked].flatMap((l) => [l.from, l.via]))
+  const roots = new Set(p.mods.map((m) => m.id))
+  const used = new Set(
+    [...p.links.filter((l) => !roots.has(l.to)), ...parked].flatMap((l) => [l.from, l.via])
+  )
   for (const part of p.parts) if (part.rule) used.add(part.rule)
-  for (const view of p.views || []) for (const k of view.fields) used.add(k.split('.')[0])
-  p.mods = p.mods.filter((m) => used.has(m.id))
+  for (const view of p.views || []) {
+    for (const path of view.fields) {
+      const id = path.split('.')[0]
+      const link = p.links.find((l) => l.id === id)
+      used.add(link ? link.to : id)
+    }
+  }
+  const needed = upstream(p, used)
+  p.mods = p.mods.filter((m) => needed.has(m.id))
   clean(p)
   return { patch: validate(p), limited }
 }

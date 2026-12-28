@@ -23,7 +23,7 @@ const {
   spec,
   incoming,
   read,
-  targetTypes,
+  partTypes,
   constituents
 } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -400,7 +400,7 @@ test('Bad imports fail before entering the editor or render thread', () => {
 
 test('A stroke owns only the drawing it touches. Drawings can be parked, pasted and rejoined', () => {
   for (const [kind, { key }] of Object.entries(shapes)) {
-    if (!targetTypes.has(kind)) continue
+    if (!partTypes.has(kind)) continue
     const patch = library.get('emptyKit').open().patch,
       b = patch.parts[0]
     const id = (kind === 'body' ? insert(patch, b, kind) : addSource(patch, b, kind)).id

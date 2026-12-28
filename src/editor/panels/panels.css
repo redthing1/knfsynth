@@ -1054,3 +1054,28 @@
 .knf .strip-buttons:has(.together-button) {
   gap: 7px;
 }
+
+.together .motion-panel {
+  min-width: 0;
+}
+.knf .motion-outputs {
+  max-width: 100%;
+  padding: 4px 8px;
+  gap: 12px;
+  overflow-x: auto;
+  justify-content: safe center;
+}
+.motion-output {
+  flex: none;
+  gap: 1px;
+}
+.motion-output.muted {
+  opacity: 0.5;
+}
+.knf .output-link {
+  max-width: 202px;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
