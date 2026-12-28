@@ -52,6 +52,8 @@ On a **source**, choose **+ FX** beside its output. The new path starts before A
 
 In [Forty two](../web/index.html#fortytwo/desk), choose **Edit 42 partials**. The green bars form a group. Use **+ FX** next to its headphones to process just that group. The remaining partials stay on the original path. **To source** gives the group its own oscillator. On **Harmonics**, open **High** to route the upper band.
 
+Open [Sedge](../web/index.html#sedge/desk). Hold a low key and move **Pressure**. Raise **Wheel** and strike it again. Choose **Edit 24 partials → Ring** and listen to the group alone. The Reed strip keeps its band and tuning controls together.
+
 In **Partials**, turn on **Band** to narrow the group. Move the peak across the harmonics, pull either edge for width and drag vertically for group gain. At **Track** 0% the peak stays at one frequency. At 100% it moves with the note. **Root** sets the key they agree on.
 
 Choose **Ring** and draw how long each harmonic takes to fall 60 dB. Drag to the top for **Hold**. Right-click a bar to copy its time to the group. Here a vertical drag on the peak scales **Length**. The white marks show the new times. The small spectrum below follows the playing note.

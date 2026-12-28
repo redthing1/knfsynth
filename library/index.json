@@ -34,6 +34,7 @@
       "category": "Bass",
       "first": 36
     },
+    "sedge": { "category": "Lead", "first": 48, "dock": "Strip", "hold": 1150 },
     "kestrel": {
       "category": "Lead",
       "first": 60,
