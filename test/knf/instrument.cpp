@@ -633,6 +633,37 @@ void amp_branches() {
   CHECK(!program::prepare(data));
 }
 
+void amp_tap() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts[0];
+  layer.sources[0].module.base[param::pan] = -31;
+  layer.amp.base[param::wait] = .5;
+  layer.amp.base[param::r] = 1;
+  layer.inserts.emplace_back(module_spec{module_kind::drive, 4});
+  layer.pre_amp = 1;
+
+  const auto play = [&](node_id id, unsigned outlet = 0) {
+    instrument player(48000);
+    player.install(program::prepare(data));
+    player.listen(id, outlet);
+    std::array<block, 3> sound;
+    player.note_on({11, 60, 100});
+    sound[0].render(player);
+    player.note_off(11);
+    sound[1].render(player);
+    sound[2].render(player);
+    return sound;
+  };
+
+  const auto reference = play(0);
+  auto& filter = layer.inserts.emplace_back(module_spec{module_kind::sweep, 5}).module;
+  filter.base[param::q] = 100;
+  const auto tap = play(layer.amp.id);
+  CHECK(tap == reference && !tap.front().silent());
+  CHECK(tap.back().silent() && !play(0).back().silent());
+  CHECK(play(layer.amp.id, 1).front().silent());
+}
+
 void moving_tail() {
   auto data = fixture::simple_patch();
   auto& answer = data.parts.emplace_back();
@@ -755,6 +786,7 @@ void check_instrument() {
   silent_motion();
   amp_position();
   amp_branches();
+  amp_tap();
   moving_tail();
   ringing_decay(module_kind::body);
   ringing_decay(module_kind::string);

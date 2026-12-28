@@ -255,6 +255,7 @@ activity renderer::render(
                         : block.run(mono, chain, listen, read);
   };
 
+  const bool listen_amp = listen.probe == layer.data.amp.id;
   bool capture = false;
   if (first_age <= end) {
     const auto skip =
@@ -296,6 +297,14 @@ activity renderer::render(
     capture = raw || processed;
     // raw source audition precedes its level control. paths already carry that gain.
     audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));
+    if (listen_amp && !listen.outlet) {
+      // the amp tap follows the delayed onset and stops before any effect tails.
+      std::copy_n(audio.left.dry.begin(), time.frames, audio.left.tap.begin());
+      if (audio.stereo) {
+        std::copy_n(audio.right.dry.begin(), time.frames, audio.right.tap.begin());
+      }
+      capture = true;
+    }
   }
 
   capture |= process(position::after_amp, time.frames);
@@ -306,7 +315,7 @@ activity renderer::render(
       signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
   audio.pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
   audio.send_gain = amp.send() * .01;
-  if (listen.probe == layer.data.amp.id) {
+  if (listen_amp && listen.outlet == 1) {
     audio.capture = part_audio::probe::send;
   }
   return activity::sounding;

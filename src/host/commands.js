@@ -69,7 +69,7 @@ function commands() {
           id: id(m.id),
           outlet: ['frame', 'mode', 'contact'].includes(m.band)
             ? 1 + (m.index ?? 0)
-            : Number(m.band === 'high' || m.band === 'group' || m.band === 'input')
+            : Number(['high', 'group', 'input', 'send'].includes(m.band))
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }

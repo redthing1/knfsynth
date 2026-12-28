@@ -92,7 +92,7 @@ function tapName(m, band) {
   if (band === 'contact') return 'Selected contact'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
-  if (m.kind === 'amp') return 'Echo input'
+  if (m.kind === 'amp') return band === 'send' ? 'Echo input' : m.name + ' output'
   if (m.kind === 'echo') return 'Echo return'
   return m.name
 }
