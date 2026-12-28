@@ -2,6 +2,7 @@
 #include "knf/patch/catalog.hpp"
 #include "knf/patch/material.hpp"
 
+#include <bitset>
 #include <optional>
 
 namespace knf {
@@ -22,11 +23,9 @@ enum class stroke { shared, main, alternate };
 // shared values remain editable after an exception. A local change owns only
 // its port (or drawing), so clearing it rejoins the current shared value.
 class module_spec {
-  static_assert(limits::ports <= 32, "each override must fit the stroke mask");
-
   struct local_settings {
     control_values values;
-    std::uint32_t mask{};
+    std::bitset<limits::ports> mask;
     drawing_data drawing;
   };
 

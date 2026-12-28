@@ -74,11 +74,10 @@ bool module_spec::set(unsigned index, stroke scope, std::optional<double> value)
   }
 
   const auto field = port.field;
-  const auto bit = 1u << index;
 
   if (scope != stroke::shared) {
     auto& local = strokes[unsigned(scope) - 1];
-    local.mask = value ? local.mask | bit : local.mask & ~bit;
+    local.mask[index] = value.has_value();
     local.values[field] = value.value_or(base[field]);
     return true;
   }
@@ -89,7 +88,7 @@ bool module_spec::set(unsigned index, stroke scope, std::optional<double> value)
 
   base[field] = *value;
   for (auto& local : strokes) {
-    if (!(local.mask & bit)) {
+    if (!local.mask[index]) {
       local.values[field] = *value;
     }
   }
