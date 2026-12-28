@@ -14,7 +14,7 @@ import {
   spectrumOf
 } from '../../model/harmonics.js'
 import { clamp } from '../../model/patch.js'
-import { editor, harmonicSelection } from '../../workspace/context.js'
+import { editor, harmonicSelection, sounding } from '../../workspace/context.js'
 import { tap, followSelection } from '../../workspace/listening.js'
 import { segments } from '../../workspace/controls.js'
 import { live, refresh, activePlot } from '../../workspace/live.js'
@@ -95,6 +95,33 @@ function value(m, v, axis) {
   return row('harmonic-read', label, numeric(false), numeric(true))
 }
 
+// keep the drawn heights editable. only their brightness follows the
+// two gains applied to each frame before Warp.
+function harmonicMask(plot, m, v) {
+  const sets = [svg('g'), svg('g')]
+  plot.svg.append(...sets)
+  let odd, offset
+  function paint(info) {
+    const amount = sounding(m, 'odd', info)
+    if (amount === odd && offset === v.left) return
+    odd = amount
+    offset = v.left
+    const first = offset & 1 ? odd : -odd
+    sets[0].setAttribute('opacity', 1 + 0.008 * Math.min(0, first))
+    sets[1].setAttribute('opacity', 1 - 0.008 * Math.max(0, first))
+  }
+  activePlot(plot, m, paint)
+  return {
+    append: (i, rect) => sets[i & 1].append(rect),
+    update: () => paint(),
+    describe(h) {
+      const loss = h & 1 ? -odd : odd
+      if (!(loss > 0)) return ''
+      return loss >= 100 ? ' · muted before Warp' : ' · ' + fmt(100 - loss) + '% before Warp'
+    }
+  }
+}
+
 function passband(plot, m, v, count) {
   const tint = () => {
     const cover = svg('rect', { class: 'harmonic-shade', y: 0, width: 0, height: 100 })
@@ -142,13 +169,14 @@ function columns(plot, m, v, count, axis) {
   const phase = axis === angle
   const band = svg('rect', { class: 'partial-focus', height: 100, y: 0 })
   plot.svg.append(band)
+  const mask = harmonicMask(plot, m, v)
   const bars = Array.from({ length: count }, (_, i) => {
     const rect = svg('rect', {
       class: 'column',
       x: ((i + 0.12) * 360) / count,
       width: (360 * 0.76) / count
     })
-    plot.svg.append(rect)
+    mask.append(i, rect)
     return rect
   })
   const playing = passband(plot, m, v, count)
@@ -169,6 +197,7 @@ function columns(plot, m, v, count, axis) {
       aligned = zero
       followSelection(m, 'harmonics')
     }
+    mask.update()
     playing.update()
     const start = clamp(v.i - v.left, 0, count)
     const end = clamp(v.last + 1 - v.left, 0, count)
@@ -189,7 +218,7 @@ function columns(plot, m, v, count, axis) {
       if (phase) bar.style.opacity = 0.2 + 0.8 * amplitude.position(levelAt(s, h))
     }
   })
-  return playing
+  return { describe: (h) => playing.describe(h) + mask.describe(h) }
 }
 
 function actions(plot, m, v, count) {

@@ -251,7 +251,7 @@ function toneDials(m, big) {
       const shape =
         m.kind === 'osc'
           ? ['shape', 'skew', 'sub']
-          : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'warp']
+          : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
       return big ? [...shape, 'phase'] : shape
     }
     case 'formant':

@@ -160,6 +160,7 @@ function playback(m) {
     'rotaries',
     knob(m, 'seek'),
     multi && knob(m, 'row'),
+    knob(m, 'odd'),
     knob(m, 'warp'),
     knob(m, 'phase'),
     knob(m, m.to ? 'depth' : 'level')
