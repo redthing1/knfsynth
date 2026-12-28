@@ -120,8 +120,17 @@ activity renderer::render(
 ) noexcept {
   const auto& [note, pitch, velocity] = input;
   const auto* pad = note.drum;
+  auto& timing = layer.timing[note.slot];
   const auto [settings, gate, local] = layer.trigger(amplitude, note);
-  layer.duration[note.slot] = settings.duration();
+  timing.duration = settings.duration();
+
+  // wait for the actual key-up. a scheduled key may still change and
+  // a routed onset or hold can expose a release even after key-up.
+  if (timing.attack == onset::pending && gate <= settings.wait() &&
+      note.playing.gate <= time.now && !layer.amp.moves_gate()) {
+    timing.attack = onset::missed;
+  }
+
   const double duration = settings.duration() * .01;
   const auto& amp = timed_envelope(settings, duration, amplitude);
   const auto origin = amp.gate() ? note.playing.gate : note.start;
@@ -134,6 +143,10 @@ activity renderer::render(
   const double end = envelope_end(amp, gate);
   if (first_age > end && first_age > end + tail_ms(layer, note)) {
     return activity::ended;
+  }
+
+  if (timing.attack == onset::missed) {
+    return activity::controls;
   }
 
   const auto& part = layer.data.settings.values(note.scope);
@@ -168,6 +181,7 @@ activity renderer::render(
     audio.apply_envelope(amp, time, skip, age, gate, capture);
   }
 
+  timing.attack = onset::started;
   for (auto& effect : layer.inserts) {
     const auto model = effect.controls.read(current, note.scope, note.controls, &local);
     effect.processor.process(

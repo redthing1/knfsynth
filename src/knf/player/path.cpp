@@ -75,7 +75,7 @@ bool program::build_path(part& layer) {
 }
 
 void path::reset(unsigned voice) noexcept {
-  duration[voice] = 0;
+  timing[voice] = {};
   for (auto& node : sources) {
     node.voices.reset(voice);
   }
@@ -85,7 +85,7 @@ void path::reset(unsigned voice) noexcept {
 }
 
 part_trigger path::trigger(control_values& current, const voice& note) const noexcept {
-  return amp.trigger(current, note.scope, note.controls, duration[note.slot]);
+  return amp.trigger(current, note.scope, note.controls, timing[note.slot].duration);
 }
 
 } // namespace knf::player

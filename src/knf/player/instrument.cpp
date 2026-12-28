@@ -1,6 +1,7 @@
 #include "knf/player/instrument.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace knf::player {
@@ -267,6 +268,7 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
   const auto id = v.playing.trigger.pad;
   const note_input input{v, key, velocity};
   bool alive = false;
+  bool control_tail = false;
   v.active.reset();
   for (unsigned i = 0; i < loaded->paths.size(); ++i) {
     auto& layer = loaded->paths[i];
@@ -278,10 +280,20 @@ bool instrument::play_voice(voice& v, render_time time) noexcept {
     if (state == activity::sounding) {
       mix.sum(layer.data, part_buffer, v.fade, time);
     }
-    alive |= state != activity::ended;
+    alive |= state == activity::sounding || state == activity::waiting;
+    control_tail |= state == activity::controls;
     v.active[i] = state == activity::sounding;
   }
-  return alive;
+
+  if (alive || !control_tail || latest != &v) {
+    return alive;
+  }
+
+  // an inaudible key can still modulate a shared effect through a last-note route.
+  return controllers.drives_last(loaded->output) || controllers.drives_last(loaded->echo) ||
+         std::ranges::any_of(loaded->bus, [this](const insert& effect) {
+           return controllers.drives_last(effect.controls);
+         });
 }
 
 shared_controls instrument::shared() noexcept {

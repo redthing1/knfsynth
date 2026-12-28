@@ -1,6 +1,8 @@
 #include "knf/player/modulation.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <algorithm>
+
 namespace knf::player {
 namespace {
 
@@ -116,6 +118,12 @@ double target::connection::amount(stroke scope, input in) const noexcept {
 bool target::group::timing() const noexcept {
   return port->field == param::wait || port->field == param::length ||
          port->field == param::duration;
+}
+
+bool target::moves_gate() const noexcept {
+  return std::ranges::any_of(groups, [](const auto& group) {
+    return group.timing() && group.port->field != param::duration;
+  });
 }
 
 void target::group::apply(control_values& values, stroke scope, input in) const noexcept {

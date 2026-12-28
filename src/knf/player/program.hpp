@@ -29,12 +29,18 @@ struct insert {
   explicit insert(const module_spec& spec) : controls(spec) {}
 };
 
+enum class onset { pending, started, missed };
+
+struct part_timing {
+  double duration{};
+  onset attack{};
+};
+
 struct path {
   const part& data;
   repeat_rule* rule{};
   target amp;
-  // zero until the first control block of each strike.
-  std::array<double, limits::voices> duration{};
+  std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
   std::vector<insert> inserts;
 

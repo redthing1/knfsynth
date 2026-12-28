@@ -6,10 +6,10 @@
 namespace knf::player {
 namespace {
 
-void transfer_insert(insert& to, insert* from, unsigned channel, auto previous) noexcept {
+bool transfer_insert(insert& to, insert* from, unsigned channel, auto previous) noexcept {
   if (!from || from->processor.size() != to.processor.size()) {
     to.processor.reset(channel);
-    return;
+    return false;
   }
 
   const auto old = from->controls.spec().kind();
@@ -20,7 +20,9 @@ void transfer_insert(insert& to, insert* from, unsigned channel, auto previous) 
     to.processor.change_filter(channel, from->processor, previous(*from));
   } else {
     to.processor.reset(channel);
+    return false;
   }
+  return true;
 }
 
 // state is indexed for playback. resolve identities once when the graph changes.
@@ -151,11 +153,11 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
   for (auto& path : next.paths) {
     const auto pad = path.data.pad;
-    const auto* timing = previous(path.data.amp.id, &path);
-    if (timing && timing->module->kind() == module_kind::amp) {
-      path.duration = timing->owner->duration;
+    const auto* amp = previous(path.data.amp.id, &path);
+    if (amp && amp->module->kind() == module_kind::amp) {
+      path.timing = amp->owner->timing;
     } else {
-      path.duration.fill(0);
+      path.timing.fill({});
     }
 
     for (auto& source : path.sources) {
@@ -191,11 +193,15 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];
         if (note.playing.trigger.pad == pad) {
-          transfer_insert(effect, prior, note.slot, [&](insert& from) {
+          const bool inherited = transfer_insert(effect, prior, note.slot, [&](insert& from) {
             control_values amplitude;
             const auto trigger = old->owner->trigger(amplitude, note);
             return from.controls.read(current, note.scope, note.controls, &trigger.local);
           });
+          // moving a ringing insert can give an untouched part an audible tail.
+          if (inherited && old->owner->timing[note.slot].attack == onset::started) {
+            path.timing[note.slot].attack = onset::started;
+          }
         }
       }
     }

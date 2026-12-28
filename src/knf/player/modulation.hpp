@@ -76,6 +76,7 @@ public:
     return *module;
   }
 
+  bool moves_gate() const noexcept;
   bool connect(const route&, std::span<const module_spec> modulators);
 
   // the view borrows either the patch or the caller's scratch values. independent
@@ -96,6 +97,18 @@ public:
   part_trigger trigger(
       control_values&, stroke, const modulation_frame&, double duration = 0
   ) const noexcept;
+
+  bool follows_last(auto&& moving) const noexcept {
+    for (const auto& group : groups) {
+      for (const auto& link : group.incoming) {
+        const auto& settings = link.route->base;
+        if (settings.on() && !settings.follow() && (moving(link.from) || moving(link.via))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   void visit(const control_values& values, auto&& emit) const noexcept {
     const auto fields = ports(module->kind());

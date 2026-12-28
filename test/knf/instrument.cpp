@@ -434,6 +434,136 @@ void playing_mode_edits() {
   }
 }
 
+void delayed_attacks() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts[0];
+  layer.amp.base[param::wait] = 16;
+  layer.amp.base[param::r] = 1800;
+  auto& body = layer.inserts.emplace_back(module_kind::body, 4);
+  body.drawing = make_drawing(mode_levels{1, .6, .3});
+  body.base[param::decay] = 1200;
+
+  instrument player(8000);
+  block audio;
+  const auto tap = [&] {
+    player.install(program::prepare(data));
+    player.note_on({11, 60, 90});
+    audio.render(player);
+    CHECK(audio.silent() && player.inspect().count == 1);
+    player.note_off(11);
+    audio.render(player);
+  };
+
+  // the first sample of the attack coincides with key-up. neither the
+  // release nor the resonator has ever received a nonzero sample.
+  tap();
+  CHECK(audio.silent() && player.inspect().count == 0);
+
+  layer.amp.base[param::length] = 35;
+  tap();
+  CHECK(!audio.silent());
+
+  layer.amp.base[param::length] = 0;
+  layer.amp.base[param::gate] = 1;
+  tap();
+  CHECK(audio.silent() && player.inspect().count == 1);
+  audio.render(player);
+  CHECK(!audio.silent());
+
+  // a known future key-up must leave time to edit the onset.
+  layer.amp.base[param::gate] = 0;
+  layer.amp.base[param::wait] = 154;
+  pattern sequence;
+  auto& event = sequence.grid.notes.emplace_back();
+  event.settings.id = 7;
+  player.install(program::prepare(data, sequence));
+  player.loop(true);
+  audio.render(player);
+  const auto wait = fixture::parameter(module_kind::amp, "wait");
+  CHECK(player.set({layer.amp.id, wait, stroke::shared, 0}));
+  audio.render(player);
+  CHECK(!audio.silent());
+  player.loop(false);
+
+  // a moving onset can still expose the release.
+  layer.amp.base[param::wait] = 16;
+  auto& link = data.routes.emplace_back();
+  link.settings.id = 5;
+  link.from = ids::pressure;
+  link.to = layer.amp.id;
+  link.port = wait;
+  link.settings.base[param::amount] = -16;
+  tap();
+  player.aftertouch(1);
+  audio.render(player);
+  CHECK(!audio.silent());
+}
+
+void silent_motion() {
+  auto data = fixture::simple_patch();
+  data.parts[0].amp.base[param::wait] = 32;
+  data.modulators.emplace_back(module_kind::env, 4);
+  auto& link = data.routes.emplace_back();
+  link.settings.id = 5;
+  link.from = ids::velocity;
+  link.via = 4;
+  link.to = ids::main;
+  link.port = fixture::parameter(module_kind::main, "level");
+  link.settings.base[param::amount] = -24;
+
+  instrument player(8000);
+  player.install(program::prepare(data));
+  block audio;
+  player.note_on({11, 60, 90});
+  audio.render(player);
+  player.note_off(11);
+  audio.render(player);
+  audio.render(player);
+  const auto* key = player.inspect().current;
+  CHECK(audio.silent() && key && key->active.none());
+
+  // peak only follows sounding voices. there is no reason to keep this clock.
+  const auto follow = fixture::parameter(module_kind::route, "follow");
+  CHECK(player.set({5, follow, stroke::shared, 2}));
+  audio.render(player);
+  CHECK(player.inspect().count == 0);
+}
+
+void moving_tail() {
+  auto data = fixture::simple_patch();
+  auto& answer = data.parts.emplace_back();
+  answer.settings.id = 5;
+  answer.amp.id = 6;
+  answer.amp.base[param::wait] = 32;
+  answer.sources.push_back({module_spec(module_kind::osc, 7)});
+
+  auto& hit = data.parts[0];
+  auto& body = hit.inserts.emplace_back(module_kind::body, 4);
+  body.drawing = make_drawing(mode_levels{1, .6, .3});
+
+  instrument player(8000);
+  player.install(program::prepare(data));
+  block audio;
+  player.note_on({11, 60, 90});
+  audio.render(player);
+  player.note_off(11);
+  audio.render(player);
+  CHECK(!audio.silent());
+  const auto wait = fixture::parameter(module_kind::amp, "wait");
+  CHECK(player.set({answer.amp.id, wait, stroke::shared, 0}));
+  audio.render(player);
+  const auto* missed = player.inspect().current;
+  CHECK(missed && !missed->active[1]);
+
+  // the answer missed its attack, but a moved processor still has history.
+  hit.inserts.swap(answer.inserts);
+  hit.settings.base[param::on] = 0;
+  player.install(program::prepare(data), false);
+  audio.render(player);
+  const auto* moved = player.inspect().current;
+  CHECK(moved && moved->active[1] && !audio.silent());
+}
+
 void ringing_decay() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts[0];
@@ -495,5 +625,8 @@ void check_instrument() {
   midi_performance();
   playing_mode_edits();
   pad_keys();
+  delayed_attacks();
+  silent_motion();
+  moving_tail();
   ringing_decay();
 }
