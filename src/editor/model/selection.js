@@ -84,6 +84,7 @@ function restoreSelection(p, bundle, pad, share = false) {
   for (const v of saved) {
     v.id = ids.get(v.id)
     v.outgoing = v.outgoing.map((id) => ids.get(id)).filter(Boolean)
+    if (v.followers) v.followers = v.followers.map((id) => ids.get(id)).filter(Boolean)
     const old = v.locals
     v.locals = {}
     for (const [scope, fields] of Object.entries(old)) restore(v.locals, scope.slice(-1), fields)
@@ -91,6 +92,10 @@ function restoreSelection(p, bundle, pad, share = false) {
   const sources = data.sources || (data.parts || []).flatMap((b) => b.sources)
   for (const s of [...sources, ...saved]) {
     if (s.to) s.to = ids.get(s.to) || ''
+    if (s.follows) {
+      if (ids.has(s.follows)) s.follows = ids.get(s.follows)
+      else if (!share) delete s.follows
+    }
     if (s.output) {
       if (ids.has(s.output)) s.output = ids.get(s.output)
       else delete s.output

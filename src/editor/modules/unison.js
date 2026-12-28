@@ -190,7 +190,7 @@ export function unison(m) {
       if (!stack) {
         stack = body(m)
         tone.after(stack)
-        stackDials = ['detune', 'spacing', 'wander', 'stereo'].map((k) => knob(m, k))
+        stackDials = ['detune', 'spacing', 'wander', 'stereo', 'width'].map((k) => knob(m, k))
         strip.prepend(...stackDials)
       }
     } else state.delete(m.id)
@@ -208,7 +208,7 @@ export function unison(m) {
     strip = dials
     toneDials = controls
     card.showField = (key) => {
-      if (Object.hasOwn(stackControls, key)) tab.parameter.set(1)
+      if (key === 'width' || Object.hasOwn(stackControls, key)) tab.parameter.set(1)
       else if (!shared(key)) tab.parameter.set(0)
     }
     if (state.has(m.id)) show(true)

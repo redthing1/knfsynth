@@ -87,7 +87,7 @@ test('plot queries stay independent of a sounding instrument', () => {
       kind === 'osc' ? waveStops.length : kind === 'noise' ? defs.noise.color.options.length : 1
     for (let i = 0; i < count; i++) {
       if (choices) m[choices] = i
-      const wave = math.waveform(m, 48000)
+      const wave = math.waveform(m, 48000).samples
       assert.ok(wave.every(Number.isFinite))
       assert.ok(wave.some((x) => Math.abs(x) > 0.01))
       plots.add(wave.join(','))
@@ -114,8 +114,8 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
   const key = 47
   const rate = 44100
   const preview = () =>
-    math.waveform(carrier, rate, [driver, drawing, spikes], key, layer.amp.duration).slice()
-  const naked = math.waveform(carrier, rate, [], key).slice()
+    math.waveform(carrier, rate, [driver, drawing, spikes], key, layer.amp.duration).samples.slice()
+  const naked = math.waveform(carrier, rate, [], key).samples.slice()
   const peak = (buffer) => Math.max(...buffer.map(Math.abs))
 
   for (let mode = 0; mode < defs.osc.link.options.length; mode++) {
@@ -147,7 +147,7 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
 
 test('the inspector handles a full chain and recovers from an invalid connection', () => {
   const carrier = create('pulse', 'n1')
-  const preview = () => math.waveform(carrier, 48000).slice()
+  const preview = () => math.waveform(carrier, 48000).samples.slice()
   const before = preview()
   const chain = []
   let dest = carrier
@@ -158,13 +158,13 @@ test('the inspector handles a full chain and recovers from an invalid connection
     dest = source
   }
   const spectrum = math.levels(dest).slice()
-  const full = math.waveform(carrier, 48000, chain).slice()
+  const full = math.waveform(carrier, 48000, chain).samples.slice()
   assert.ok(full.every(Number.isFinite))
-  assert.deepEqual(math.waveform(carrier, 48000, chain.toReversed()), full)
+  assert.deepEqual(math.waveform(carrier, 48000, chain.toReversed()).samples, full)
   assert.deepEqual(math.levels(dest), spectrum)
 
   chain[0].to = dest.id
-  assert.throws(() => math.waveform(carrier, 48000, chain))
+  assert.throws(() => math.waveform(carrier, 48000, chain).samples)
   assert.deepEqual(preview(), before)
 })
 

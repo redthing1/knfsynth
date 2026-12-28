@@ -5,14 +5,31 @@ import { scaledUnit } from '../fabric/parameter.js'
 const inputsOf = (b, m) => b.sources.filter((src) => src.to === m.id)
 const next = (b, m) => m.to && b.sources.find((o) => o.id === m.to)
 
-function canFeed(b, src, target) {
-  if (!canDrive(target) || !canDrive(src)) return false
-  const seen = new Set([src.id])
-  for (let m = target; m; m = next(b, m)) {
-    if (seen.has(m.id)) return false
-    seen.add(m.id)
+// a pitch reference can go against the audio direction. each relation
+// needs its own evaluation order, and only a loop in that relation is invalid.
+function canConnect(part, source, target, key) {
+  if (!canDrive(source) || !canDrive(target)) return false
+  const seen = new Set([source.id])
+  let node = target
+  while (node) {
+    if (seen.has(node.id)) return false
+    seen.add(node.id)
+    node = node[key] && part.sources.find((m) => m.id === node[key])
   }
   return true
+}
+
+const canFeed = (part, source, target) => canConnect(part, source, target, 'to')
+export const canFollow = (part, source, target) => canConnect(part, source, target, 'follows')
+
+export function pitchReferences(part, playing) {
+  const needed = new Set(playing)
+  for (const m of needed) {
+    if (!m.follows) continue
+    const parent = part.sources.find((other) => other.id === m.follows)
+    if (parent) needed.add(parent)
+  }
+  return [...needed].slice(playing.length)
 }
 
 // each operator has one receiver. list the inputs beside their carrier in

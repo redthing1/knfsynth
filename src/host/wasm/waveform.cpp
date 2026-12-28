@@ -15,7 +15,7 @@ struct channel {
 
 } // namespace
 
-bool waveform::input(unsigned index, unsigned target, module_spec source) {
+bool waveform::input(unsigned index, node_id target, node_id follows, module_spec source) {
   if (!index) {
     sources.clear();
   }
@@ -24,14 +24,19 @@ bool waveform::input(unsigned index, unsigned target, module_spec source) {
     return false;
   }
 
-  // zero is the carrier on the wire. reserve id zero for an unconnected output.
+  // id 1 is the carrier, zero is a pitch reference with no sound in the trace.
   source.id = index + 2;
-  sources.emplace_back(std::move(source), target + 1);
+  sources.emplace_back(std::move(source), target, 0, follows);
   return true;
 }
 
 const float* waveform::render(
-    module_spec carrier, unsigned count, double rate, double hz, double duration
+    module_spec carrier,
+    node_id follows,
+    unsigned count,
+    double rate,
+    double hz,
+    double duration
 ) {
   if (!count) {
     sources.clear();
@@ -46,8 +51,10 @@ const float* waveform::render(
   }
   carrier.id = 1;
   auto& output = sources.emplace_back(std::move(carrier));
-  const auto order = player::wire_sources(sources);
-  if (order.empty() || order.back().node != &output) {
+  output.follows = follows;
+  const auto plan = player::wire_sources(sources);
+  const auto& order = plan.audio;
+  if (order.empty()) {
     return nullptr;
   }
 
@@ -62,13 +69,27 @@ const float* waveform::render(
     }
   }
 
+  std::array<player::source_parameters, limits::chain> settings;
+  for (unsigned i = 0; i < order.size(); ++i) {
+    const auto& model = order[i].node->module;
+    settings[i].model.emplace(model.base, model.drawing);
+    settings[i].reference = hz;
+  }
+  player::tune_sources(plan.pitch, settings);
+  frequency = 0;
+  if (is_oscillator(kind)) {
+    const auto source = std::ranges::find(order, &output, &player::wired_source::node);
+    const auto& target = settings[source - order.begin()];
+    frequency = dsp::tuned_hz(target.model->values, target.reference);
+  }
+
   std::vector<channel> channels(order.size());
   dsp::noise_source noise;
   dsp::source_output buffer;
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
-    const dsp::render_slice slice{rate, hz, age, frames, 0, dsp::quantum - frames, duration};
+    dsp::render_slice slice{rate, hz, age, frames, 0, dsp::quantum - frames, duration};
     for (unsigned i = 0; i < order.size(); ++i) {
       if (order[i].receives) {
         channels[i].modulation.clear(frames);
@@ -76,14 +97,18 @@ const float* waveform::render(
     }
     for (unsigned i = 0; i < order.size(); ++i) {
       const auto& [node, feeds, receives] = order[i];
+      if (node != &output && feeds < 0) {
+        continue;
+      }
       const auto& m = node->module.base;
+      slice.hz = settings[i].reference;
       auto& state = channels[i];
       if (m.kind() == module_kind::noise) {
         noise.render(m, slice, buffer.audio);
       } else {
         auto* spectrum = m.kind() == module_kind::wave ? &state.harmonics : nullptr;
         const auto* input = receives ? &state.modulation : nullptr;
-        state.oscillator.render({m, node->module.drawing}, spectrum, slice, input, buffer);
+        state.oscillator.render(*settings[i].model, spectrum, slice, input, buffer);
       }
       if (feeds >= 0) {
         channels[feeds].modulation.add(buffer, m, slice);

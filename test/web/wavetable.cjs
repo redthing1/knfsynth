@@ -25,7 +25,7 @@ function table() {
   return { p, b, m: b.sources[0] }
 }
 
-const wave = (m, seek) => math.waveform({ ...m, seek }, 48000).slice()
+const wave = (m, seek) => math.waveform({ ...m, seek }, 48000).samples.slice()
 
 test('a table preserves phase and relative amplitude between adjacent cycles', () => {
   const { m } = table()
@@ -95,7 +95,7 @@ test('the top of a bent cycle stays in band and an asymmetric wave stays centred
   for (const warp of [-100, 0, 100]) {
     for (const bin of [17, 43, 65, 91, 157]) {
       const key = 69 + 12 * Math.log2((48000 * bin) / (n * 440))
-      const x = math.waveform({ ...m, warp, seek: 37 }, 48000, [], key).slice(0, n)
+      const x = math.waveform({ ...m, warp, seek: 37 }, 48000, [], key).samples.slice(0, n)
       const energy = x.reduce((s, v) => s + v * v, 0) / n
       assert.ok(energy > 0.02)
       // only integer multiples below nyquist should carry energy.
@@ -140,8 +140,8 @@ test('a wavetable can drive or receive every oscillator connection in the live t
   const key = 60
   for (const link of [0, 1, 2, 3]) {
     input.link = link
-    const expected = math.waveform(m, rate, [input], key).slice()
-    assert.notDeepEqual(expected, math.waveform(m, rate, [], key))
+    const expected = math.waveform(m, rate, [input], key).samples.slice()
+    assert.notDeepEqual(expected, math.waveform(m, rate, [], key).samples)
     const player = engine(rate)
     player.message({ type: 'program', patch: p })
     player.message({ type: 'listen', id: m.id })

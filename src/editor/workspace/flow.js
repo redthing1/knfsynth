@@ -6,7 +6,7 @@ import { chainNodes, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { oscillatorPath, inputsOf } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
-import { editor, get, part, partName, val } from './context.js'
+import { compactName, editor, get, part, partName, val } from './context.js'
 import { groupInput } from './groups.js'
 import { live } from './live.js'
 import { browseChain } from './scroll.js'
@@ -20,11 +20,12 @@ function devices(b) {
 
 function shortcut(m, b) {
   const to = get(m.to)
-  const label = m.name === 'Oscillator' ? 'Osc' : m.name === 'Pulse train' ? 'Pulse' : m.name
+  const label = compactName(m)
   const name = (b?.name || 'Output') + ' · ' + m.name
   const key = short(name, label, () => open(m.id), 'node-button')
   key.dataset.jump = m.id
   if (to) key.title += ' → ' + to.name
+  if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name
   if (m.kind === 'amp') key.title += ' · envelope before inserts, level and send after'
   if (chain.movable(m)) key.dataset.insert = m.id
   if (chain.isMixer(m)) {

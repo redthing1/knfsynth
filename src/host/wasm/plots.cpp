@@ -313,23 +313,35 @@ float* wave_cycle(unsigned index, double at) KNF_EXPORT(wave_cycle) {
   return cycles[index].samples.data();
 }
 
-bool wave_input(unsigned index, unsigned target, unsigned kind, unsigned rows) KNF_EXPORT(
-    wave_input
-) {
-  if (kind >= unsigned(module_kind::count) || target >= limits::chain ||
+bool wave_input(
+    unsigned index, node_id target, node_id follows, unsigned kind, unsigned rows
+) KNF_EXPORT(wave_input) {
+  if (kind >= unsigned(module_kind::count) || target > limits::chain ||
       index >= limits::chain - 1) {
     return false;
   }
-  return wave.input(index, target, oscillator(module_kind(kind), index + 1, rows));
+  return wave.input(index, target, follows, oscillator(module_kind(kind), index + 1, rows));
+}
+
+double wave_pitch() KNF_EXPORT(wave_pitch) {
+  return wave.frequency;
 }
 
 const float* trace(
-    unsigned kind, double rate, unsigned count, double hz, double duration, unsigned rows
+    unsigned kind,
+    node_id follows,
+    double rate,
+    unsigned count,
+    double hz,
+    double duration,
+    unsigned rows
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
-  return wave.render(oscillator(module_kind(kind), 0, rows), count, rate, hz, duration * .01);
+  return wave.render(
+      oscillator(module_kind(kind), 0, rows), follows, count, rate, hz, duration * .01
+  );
 }
 
 } // namespace knf::host::plots

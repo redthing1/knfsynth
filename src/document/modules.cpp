@@ -184,6 +184,15 @@ void side::variants(
     };
     const auto to = reference(get(data, "to"), true);
     check(!to || sibling(to), "Invalid saved audio path");
+    const auto follows = reference(get(data, "follows"), true);
+    check(!follows || sibling(follows), "Invalid saved pitch reference");
+    if (const auto followers = get(data, "followers")) {
+      std::set<node_id> tracking;
+      list(followers, limits::chain, reason, [&](value dest) {
+        const auto input = id(string(dest));
+        check(sibling(input) && tracking.insert(input).second, "Invalid saved pitch reference");
+      });
+    }
     std::set<node_id> senders;
     list(get(data, "outgoing"), limits::chain, reason, [&](value dest) {
       const auto input = id(string(dest));

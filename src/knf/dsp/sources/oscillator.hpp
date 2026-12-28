@@ -10,6 +10,8 @@ struct classic_voice;
 struct source_input;
 struct source_output;
 
+double tuned_hz(const control_values&, double reference) noexcept;
+
 struct harmonic_state {
   harmonic_frames shape{};
   std::array<double, limits::harmonics> base{}, delta{}, levels{};

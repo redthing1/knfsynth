@@ -12,6 +12,7 @@ import { openMenu, openCommands } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
 import { remove, addMod as patchAddMod, publish } from '../model/compose.js'
 import { media } from '../model/material.js'
+import { lowerVoice } from '../modules/tuning.js'
 import { sourceChoice } from '../model/choices.js'
 import { readPeriod } from '../model/wavetable.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
@@ -150,10 +151,14 @@ function moduleActions(m) {
     if (options.split) list.push(cmd('Split highs into a new source', () => branch(m, true)))
     if (options.move) {
       const caution = options.nonlinear.length ? ' · separate ' + options.nonlinear.join(', ') : ''
-      list.push(cmd('Give ' + m.name + ' its own part' + caution, () => branch(m, false)))
+      const name = options.linked
+        ? 'Move ' + m.name + ' and linked sources to a part'
+        : 'Give ' + m.name + ' its own part'
+      list.push(cmd(name + caution, () => branch(m, false)))
     }
     if (canDrive(m) && ms.length < limits.chain)
       list.push(
+        lowerVoice(m),
         ...audioLinks.map(({ name }, i) =>
           cmd('Add ' + name + ' input', () =>
             open(sourceChoice(s, b, 'osc', m, i).commit().id, true)

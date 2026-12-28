@@ -1,0 +1,164 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { math, renderNote } = require('./setup.cjs')
+const { play, difference } = require('./support/stereo.cjs')
+const { build } = require('../../src/editor/model/create.js')
+const { Session } = require('../../src/editor/model/session.js')
+const {
+  addPart,
+  addPad,
+  addSource,
+  remove,
+  replace,
+  route
+} = require('../../src/editor/model/compose.js')
+const { copySource, pasteSource, copyParts, paste } = require('../../src/editor/model/transfer.js')
+const { exchangePlan } = require('../../src/editor/model/exchange.js')
+const { branch } = require('../../src/editor/model/branch.js')
+const { subChoice, tuningChoice } = require('../../src/editor/model/choices.js')
+const { canFollow } = require('../../src/editor/model/oscillators.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { validate } = require('../../src/editor/model/material.js')
+
+function voice() {
+  const p = build('Companions')
+  p.echo.on = 0
+  addPart(p, 'osc', 'Pair', '', { pitch: 7, width: 0, ratio: 1.25 }, { a: 0.1, s: 100 })
+  const s = new Session(p)
+  const b = s.p.parts[0]
+  const top = b.sources[0]
+  const low = subChoice(s, b, top).commit()
+  return { s, p: s.p, b, top, low }
+}
+
+test('the lower voice follows tuning and modulation independently of the sounding stack', () => {
+  const { p, b, top, low } = voice()
+  assert.equal(low.pitch, -12)
+  assert.equal(low.follows, top.id)
+  Object.assign(top, { level: 0, unison: 8, detune: 22, wander: 5 })
+  const moving = route(p, 'velocity', top, 'pitch', 6)
+  const held = play(p)(8400)
+  top.on = 0
+  assert.deepEqual(play(p)(8400).samples, held.samples)
+
+  delete low.follows
+  Object.assign(low, { pitch: top.pitch - 12, ratio: top.ratio })
+  moving.to = low.id
+  assert.deepEqual(play(p)(8400).samples, held.samples)
+  assert.deepEqual(held.samples, held.right)
+  assert.equal(b.sources.length, 2)
+})
+
+test('pitch and audio can run in opposite directions but neither graph admits a cycle', () => {
+  const { s, p, b, top, low } = voice()
+  const high = addSource(p, b, 'osc', { follows: low.id, pitch: 12, level: 0 })
+  assert.equal(canFollow(b, top, high), false)
+  assert.throws(() => tuningChoice(s, top, high))
+  low.to = top.id
+  low.depth = 21
+  low.level = 0
+
+  const linked = play(p)()
+  delete low.follows
+  low.pitch += top.pitch
+  low.ratio = top.ratio
+  assert.deepEqual(play(p)().samples, linked.samples)
+  low.follows = top.id
+  top.follows = high.id
+  assert.throws(() => validate(p))
+  delete top.follows
+  high.follows = 'n3999'
+  assert.throws(() => validate(p))
+  high.follows = addPart(p, 'osc').sources[0].id
+  assert.throws(() => validate(p))
+})
+
+test('the scope and the player agree on chained tuning even with silent references', () => {
+  const { p, b, top, low } = voice()
+  const mid = addSource(p, b, 'osc', { follows: top.id, ratio: 2, on: 0 })
+  low.follows = mid.id
+  low.ratio = 0.75
+  top.level = 0
+  const plot = math.waveform(low, 48000, [mid, top], 48)
+  const expected = 440 * 2 ** ((48 + 7 - 69) / 12) * 1.25 * 0.75
+  assert.ok(Math.abs(plot.hz - expected) < 1e-6)
+  const { samples } = play(p, low)(plot.samples.length)
+  const start = 12
+  const peak = (a) => Math.max(...a.subarray(start).map(Math.abs))
+  const gain = peak(samples) / peak(plot.samples)
+  assert.ok(gain > 0)
+  assert.ok(samples.every((x, i) => i < start || Math.abs(x - plot.samples[i] * gain) < 1e-6))
+})
+
+test('a tuning reference travels with a borrowed source and does not double its sound', () => {
+  const { p, b, top, low } = voice()
+  route(p, 'velocity', top, 'cents', 17)
+  route(p, 'velocity', top, 'level', 10)
+  const group = copySource(p, b, low)
+  const other = build('Borrowed')
+  const layer = addPart(other, 'osc', 'Pair', '', { level: 0 }, { a: 0.1, s: 100 })
+  other.echo.on = 0
+  const { node, sources } = pasteSource(other, group, layer)
+  const ref = sources.find((m) => m.id === node.follows)
+  assert.equal(ref.level, 0)
+  assert.ok(ref.name.startsWith(top.name))
+  top.level = 0
+  for (const link of p.links) if (link.key === 'level') link.on = 0
+  assert.deepEqual(play(other)().samples, play(p)().samples)
+})
+
+test('exchanging engines keeps pitch links where possible and parks the rest', () => {
+  const { p, b, top, low } = voice()
+  replace(p, low, 'table')
+  assert.equal(low.follows, top.id)
+  assert.ok(exchangePlan(p, b, low, 'take').disconnect)
+  replace(p, low, 'take')
+  assert.equal(low.follows, undefined)
+  replace(p, low, 'table')
+  assert.equal(low.follows, top.id)
+  replace(p, top, 'noise')
+  assert.equal(low.follows, undefined)
+  validate(p)
+  const duplicate = paste(p, copyParts(p, [b]))
+  const [copyTop, copyLow] = duplicate.sources
+  replace(p, copyTop, 'osc')
+  assert.equal(copyLow.follows, copyTop.id)
+  assert.equal(low.follows, undefined)
+  replace(p, top, 'osc')
+  assert.equal(low.follows, top.id)
+  remove(p, top)
+  assert.equal(low.follows, undefined)
+  validate(p)
+})
+
+test('separating a tuned pair preserves the link while splitting harmonics shares the reference', () => {
+  const { p, b, top, low } = voice()
+  replace(p, low, 'wave')
+  const moved = addSource(p, b, 'osc')
+  const upper = branch.split(p, b, low)
+  assert.equal(upper.follows, top.id)
+  const part = branch.separate(p, b, low)
+  assert.deepEqual(b.sources, [moved])
+  assert.deepEqual(part.sources, [top, low, upper])
+  validate(p)
+})
+
+test('a sub audition on one pad stroke is the same edit as committing it and undoing works', () => {
+  const p = build('Hit', 'Drum')
+  const pad = addPad(p, 'Head', 43)
+  addPart(p, 'pulse', 'Stick', pad.id)
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const b = s.p.parts[0]
+  const sub = subChoice(s, b, b.sources[0])
+  const before = copy(p)
+  const hit = (patch, alt) => renderNote(patch, { pad: pad.id, keys: [48], frames: 3400, alt })
+  const trial = sub.hear().patch
+  assert.deepEqual(hit(p, false), hit(trial, false))
+  assert.ok(difference(hit(p, true), hit(trial, true)) > 0.001)
+  sub.commit()
+  assert.deepEqual(s.p, trial)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})

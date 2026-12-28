@@ -16,6 +16,10 @@ In **Pattern**, use the arrows to move between cells. **Home** and **End** jump 
 
 Open [Init voice](../web/index.html#init/desk). Hold a chord. Drag the waveform sideways to blend waves and vertically to warp them. Click a wave below the plot for its exact shape. Try **Pulse** and turn **Warp** to narrow it. **Start** resets the phase on each note, picks a random phase, or lets each voice resume where it stopped (**Flow**).
 
+Click **+ Sub** for an independent sine one octave down. Change **Tune** on the first oscillator. Listen to the lower one with its headphones. The name beside its tuning sets which oscillator it follows. Choose **Played note** there to detach it. On any oscillator, the **Tune** menu can add another sub.
+
+**Divide** mixes a lower sine into each voice, including the signal it sends to another oscillator. Under **Unison**, **Double** blends a slightly sharper copy into each voice.
+
 Open [Sweep](../web/index.html#sweep/desk). Under the filter graph, choose **Sweep**. Click **Mid**, then **Notch** or **Band**. Turn **Morph** through that middle sound from low-pass to high-pass. **Centre** blends the two midpoints. Drag the plot for cutoff and resonance. Above 90% resonance a short attack can start a ringing tone. Raise **Input** to compress it. The line shows the response at low levels. The meter under Input shows how hard the filter is working.
 
 Switch between **SVF**, **Ladder** and **Sweep**. Cutoff, resonance, tracking, mix and their assignments follow you. Each model remembers its own shape, input and trim.

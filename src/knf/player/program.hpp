@@ -5,6 +5,7 @@
 #include "knf/patch/pattern.hpp"
 #include "knf/player/modulation.hpp"
 #include "knf/player/repeat.hpp"
+#include "knf/player/wiring.hpp"
 
 #include <algorithm>
 #include <array>
@@ -95,6 +96,7 @@ struct path {
   target amp;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
+  std::vector<pitch_link> tuning;
   unsigned inputs{};
   std::vector<insert> inserts;
 

@@ -129,15 +129,16 @@ bool program::build_path(part& layer) {
     return false;
   }
 
-  const auto order = wire_sources(layer.sources);
-  if (order.empty()) {
+  auto plan = wire_sources(layer.sources);
+  if (plan.audio.empty()) {
     return false;
   }
 
   const auto groups = group_lanes(layer.inserts);
   result.inputs = groups.empty() ? 0 : 1 + unsigned(groups.size());
-  result.sources.reserve(order.size());
-  for (const auto& [node, feeds, receives] : order) {
+  result.tuning = std::move(plan.pitch);
+  result.sources.reserve(plan.audio.size());
+  for (const auto& [node, feeds, receives] : plan.audio) {
     auto& source = result.sources.emplace_back(node->module);
     source.feeds = feeds;
     source.receives = receives;

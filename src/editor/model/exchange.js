@@ -11,10 +11,11 @@ export function exchangePlan(p, part, m, kind) {
   const disconnect = canDrive(m) && !canDrive({ kind })
   const inputs = disconnect ? part.sources.filter((o) => o.to === m.id) : []
   const output = disconnect && m.to ? part.sources.find((o) => o.id === m.to) : null
-  return { carriesKey, parked, inputs, output }
+  const followers = disconnect ? part.sources.filter((o) => o.follows === m.id) : []
+  return { carriesKey, disconnect, parked, inputs, output, followers }
 }
 
-function park(p, m, { carriesKey, parked, inputs }) {
+function park(p, m, { carriesKey, parked, inputs, followers }) {
   const { variants, output, ...saved } = m
   const routes = new Set(parked.map((link) => link.id))
   if (routes.size) p.links = p.links.filter((link) => !routes.has(link.id))
@@ -30,11 +31,12 @@ function park(p, m, { carriesKey, parked, inputs }) {
       }
     }
   }
+  if (followers.length) saved.followers = followers.map((o) => o.id)
   return { ...saved, parked, locals, outgoing: inputs.map((o) => o.id) }
 }
 
 function restore(p, group, stored) {
-  const { parked = [], locals = {}, outgoing = [], ...settings } = stored
+  const { parked = [], locals = {}, outgoing = [], followers = [], ...settings } = stored
   for (const link of parked) if (!p.links.some((l) => l.id === link.id)) p.links.push(link)
   for (const [scope, fields] of Object.entries(locals))
     Object.assign((p.local[scope] ||= {}), fields)
@@ -42,6 +44,10 @@ function restore(p, group, stored) {
   for (const id of outgoing) {
     const op = group.find((o) => o.id === id)
     if (op && !op.to) op.to = settings.id
+  }
+  for (const id of followers) {
+    const op = group.find((o) => o.id === id)
+    if (op && !op.follows) op.follows = settings.id
   }
   return settings
 }
@@ -79,7 +85,11 @@ export function replace(p, m, kind) {
     values
   )
   for (const key of Object.keys(defs[kind])) if (plan.carriesKey(key)) next[key] = m[key]
-  if (canDrive(next) && canDrive(m)) next.to = m.to
+  if (canDrive(next) && canDrive(m)) {
+    next.to = m.to
+    if (m.follows) next.follows = m.follows
+    else delete next.follows
+  }
   if (m.output) next.output = m.output
 
   // keep references to the edited module valid through the exchange.

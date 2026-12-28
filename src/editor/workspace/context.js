@@ -63,6 +63,10 @@ export function soundingPitch(b, info) {
   return info?.timing?.[b.id]?.pitch ?? 60 + val(b.amp, 'pitch')
 }
 
+export function compactName(m) {
+  return m.name.replace(/^Oscillator(?= |$)/, 'Osc').replace(/^Pulse train(?= |$)/, 'Pulse')
+}
+
 export function partName(b) {
   return b.pad ? get(b.pad).name + ' · ' + b.name : b.name
 }

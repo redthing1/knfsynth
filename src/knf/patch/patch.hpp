@@ -8,8 +8,9 @@ namespace knf {
 
 struct generator {
   module_spec module;
-  node_id target{}; // audio-rate input to a second source on this path
-  node_id output{}; // the audible signal can take a different path before the amp
+  node_id target{};  // audio-rate input to a second source on this path
+  node_id output{};  // the audible signal can take a different path before the amp
+  node_id follows{}; // zero tunes from the played note
 };
 
 // a mixer holds paths. each path holds its own insert chain.

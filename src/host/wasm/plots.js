@@ -45,20 +45,39 @@ export function plots(api) {
   }
 
   function waveform(m, rate, inputs = [], key = null, duration = defs.amp.duration.initial) {
+    function ref(id) {
+      if (!id) return 0
+      if (id === m.id) return 1
+      const index = inputs.findIndex((n) => n.id === id)
+      if (index < 0) throw Error('Missing oscillator connection')
+      return index + 2
+    }
     for (let i = 0; i < inputs.length; i++) {
       const source = inputs[i]
-      const target = source.to === m.id ? 0 : inputs.findIndex((n) => n.id === source.to) + 1
-      if (!target && source.to !== m.id) throw Error('Missing oscillator destination')
-      const ok = api.wave_input(i, target, set(source.kind, source), waveData(source))
+      const ok = api.wave_input(
+        i,
+        ref(source.to),
+        ref(source.follows),
+        set(source.kind, source),
+        waveData(source)
+      )
       bind()
       if (!ok) throw Error('Invalid oscillator input')
     }
     const pitch = key ?? (inputs.length ? 60 : null)
     const hz = pitch == null ? 0 : api.hz(pitch)
-    const ptr = api.waveform(set(m.kind, m), rate, inputs.length, hz, duration, waveData(m))
+    const ptr = api.waveform(
+      set(m.kind, m),
+      ref(m.follows),
+      rate,
+      inputs.length,
+      hz,
+      duration,
+      waveData(m)
+    )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
-    return new Float32Array(buffer, ptr, waveSamples)
+    return { samples: new Float32Array(buffer, ptr, waveSamples), hz: api.wave_pitch() }
   }
 
   function traceContour(m, plot, scale = 1) {

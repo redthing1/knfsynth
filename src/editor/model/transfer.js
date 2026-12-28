@@ -2,7 +2,7 @@ import { audioLinks, canDrive, defs, limits } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { choke } from './choke.js'
 import { addPad } from './compose.js'
-import { inputTree } from './oscillators.js'
+import { inputTree, pitchReferences } from './oscillators.js'
 import { address, copy, unique, chainNodes } from './patch.js'
 import { capture, restoreSelection } from './selection.js'
 
@@ -16,7 +16,16 @@ function copySource(p, part, node, scope = 'both') {
   const sources = inputTree(part, node)
   const root = sources.indexOf(node)
   if (root < 0) throw Error('Choose a source in this part')
-  return capture(p, { sources, root }, part.pad, scope)
+  // a borrowed oscillator needs its tuning references, including the
+  // movements that bend them. don't also bring their sound into this mix.
+  const refs = pitchReferences(part, sources)
+  const data = capture(p, { sources: [...sources, ...refs], root }, part.pad, scope)
+  if (refs.length) {
+    const tuning = data.sources.slice(sources.length)
+    for (const m of tuning) m.to = ''
+    quietDirect(data, tuning)
+  }
+  return data
 }
 
 function copyInsert(p, processor, scope = 'both') {
@@ -79,7 +88,7 @@ function quietDirect(p, sources) {
   const direct = p.links.filter((l) => ids.has(l.to) && l.key === 'level')
   for (const m of sources) m.level = 0
   for (const link of direct) link.on = 0
-  for (const fields of Object.values(p.local)) {
+  for (const fields of Object.values(p.local || p.strokes)) {
     for (const m of sources) delete fields[address(m, 'level')]
     for (const l of direct) delete fields[address(l, 'on')]
   }

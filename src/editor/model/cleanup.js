@@ -1,5 +1,5 @@
 import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
-import { canFeed } from './oscillators.js'
+import { canFeed, canFollow } from './oscillators.js'
 import { groupMixer, modules, partOf, setLanes, spec } from './patch.js'
 
 // prune outputs first. their removal may retire modulation targets,
@@ -27,8 +27,11 @@ export function clean(p) {
     const sources = new Map(b.sources.map((m) => [m.id, m]))
     for (const m of b.sources) {
       if (m.to && !canFeed(b, m, sources.get(m.to))) m.to = ''
+      if (m.follows && !canFollow(b, m, sources.get(m.follows))) delete m.follows
       for (const v of Object.values(m.variants || {})) {
         if (v.to && !sources.has(v.to)) v.to = ''
+        if (v.follows && !sources.has(v.follows)) delete v.follows
+        if (v.followers) v.followers = v.followers.filter((id) => sources.has(id))
         v.outgoing = v.outgoing.filter((id) => sources.has(id))
       }
     }

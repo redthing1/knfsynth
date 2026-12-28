@@ -537,7 +537,7 @@
               "kind": "osc",
               "name": "Rasp",
               "on": 1,
-              "pitch": 12,
+              "pitch": 0,
               "cents": 0,
               "phase": 35,
               "restart": 0,
@@ -554,7 +554,8 @@
               "scatter": 56,
               "stereo": 72,
               "to": "",
-              "output": "n30"
+              "output": "n30",
+              "follows": "n4"
             },
             {
               "id": "n35",
@@ -572,12 +573,13 @@
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 1.5,
+              "ratio": 0.75,
               "unison": 1,
               "detune": 9,
               "scatter": 56,
               "stereo": 72,
-              "to": "n4"
+              "to": "n4",
+              "follows": "n4"
             }
           ],
           "fx": [

@@ -44,6 +44,7 @@ import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
 import { sourceOutputs, groupInput } from '../workspace/groups.js'
 import { insertButton } from '../workspace/insert_actions.js'
+import { tuning, companion } from './tuning.js'
 import { unison } from './unison.js'
 import { takeChooser } from './take.js'
 
@@ -178,14 +179,12 @@ function lines(m, big) {
     case 'osc':
     case 'table':
       return big
-        ? [pair(m, 'pitch', 'Tune', true), pair(m, 'ratio', null), pair(m, 'cents', 'Fine')]
-        : [pair(m, 'pitch', 'Tune', true), pair(m, 'ratio')]
+        ? [tuning(m), pair(m, 'ratio', null), pair(m, 'cents', 'Fine')]
+        : [tuning(m), pair(m, 'ratio')]
     case 'wave':
-      return [
-        frameSwitch(m),
-        row('split-row', tap(m, 'high'), pair(m, 'split', 'Split', big)),
-        ...(big ? [pair(m, 'pitch', 'Tune', true), pair(m, 'cents')] : [])
-      ]
+      return big
+        ? [tuning(m), pair(m, 'cents'), pair(m, 'phase')]
+        : [frameSwitch(m), row('split-row', tap(m, 'high'), pair(m, 'split'))]
     case 'bank':
       return big
         ? [
@@ -206,7 +205,7 @@ function lines(m, big) {
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'pulse':
-      return [pair(m, 'pitch', 'Tune', true), pair(m, 'motion'), ...(big ? [pair(m, 'cents')] : [])]
+      return big ? [tuning(m), pair(m, 'cents'), pair(m, 'phase')] : [tuning(m), pair(m, 'motion')]
     case 'room':
       return [pair(m, 'time', 'Pre'), pair(m, 'cut'), pair(m, 'width')]
     case 'chorus':
@@ -230,12 +229,8 @@ function dials(m, big) {
     case 'table': {
       const shape = m.kind === 'osc' ? ['shape', 'skew', 'sub'] : ['seek', 'warp']
       return big
-        ? [...shape, 'phase', 'width', ...output]
-        : [
-            ...shape,
-            ...(m.to ? [['level', 'Direct']] : m.kind === 'table' ? ['width'] : []),
-            [gain, lvl]
-          ]
+        ? [...shape, 'phase', ...output]
+        : [...shape, ...(m.to ? [['level', 'Direct']] : []), [gain, lvl]]
     }
     case 'wave':
       return big
@@ -285,15 +280,18 @@ function moduleBody(m, big) {
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m))
-  if (m.kind === 'osc') graphBlock.append(shapes(m))
+  if (m.kind === 'osc') graphBlock.append(row('cycles', shapes(m), companion(m)))
   if (big && canDrive(m)) {
     const mode = choice(m, 'restart', { arrows: false })
     columns.push(row('pair phase-start', span('pair-name', 'Start'), gap(), mode))
   }
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
   if (columns.length) mid.append(div('parameters', ...columns))
-  if (big && ['wave', 'pulse'].includes(m.kind))
-    graphBlock.append(row('fine-controls', pair(m, 'phase'), pair(m, 'width')))
+  if (big && m.kind === 'wave')
+    graphBlock.append(
+      row('split-edit', frameSwitch(m), tap(m, 'high'), number(m, 'split', { arrows: true }))
+    )
+  if (big && m.kind === 'pulse') graphBlock.append(pair(m, 'motion'))
   return mid
 }
 

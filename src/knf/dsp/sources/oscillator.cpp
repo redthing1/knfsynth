@@ -147,6 +147,12 @@ void harmonic_state::update(
   scale = .92 / std::sqrt(std::max(1., power));
 }
 
+double tuned_hz(const control_values& m, double reference) noexcept {
+  const auto kind = m.kind();
+  const double ratio = kind == module_kind::osc || kind == module_kind::table ? m.ratio() : 1;
+  return reference * ratio * std::exp2((m.pitch() + m.cents() * .01) / 12);
+}
+
 void oscillator_state::render(
     module_view model,
     harmonic_state* wave,
@@ -158,8 +164,7 @@ void oscillator_state::render(
 ) noexcept {
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
-  const double ratio = kind == module_kind::osc || kind == module_kind::table ? m.ratio() : 1;
-  const double frequency = slice.hz * ratio * std::exp2((m.pitch() + m.cents() * .01) / 12);
+  const double frequency = tuned_hz(m, slice.hz);
   const double step = std::clamp(frequency / slice.rate, 0., .466);
   const double spread = m.width() * .01;
   const double side_rate = step * (1 + spread * .0148);

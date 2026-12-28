@@ -205,7 +205,10 @@ const defs = {
     ...oscillator,
     shape: waveShape,
     skew: range('Warp', 50),
-    sub: range('Sub'),
+    sub: {
+      ...range('Divide'),
+      hint: 'Blend a half-speed sine into each voice before it modulates another oscillator'
+    },
     ratio: tuningRatio,
     ...stackControls
   },

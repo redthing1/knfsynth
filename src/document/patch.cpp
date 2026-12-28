@@ -115,7 +115,8 @@ void side::layers(value data, patch& sound) {
       layer.sources.push_back(
           {module(src, layer.pad),
            reference(get(src, "to"), true),
-           reference(get(src, "output"), true)}
+           reference(get(src, "output"), true),
+           reference(get(src, "follows"), true)}
       );
       if (!error) {
         slots.at(layer.sources.back().module.id).part = layer.settings.id;

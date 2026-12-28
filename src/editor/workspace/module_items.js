@@ -4,7 +4,7 @@ import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { exchangeChoice, insertChoice, pasteChoice, pasteSourceChoice } from '../model/choices.js'
 import { chain } from '../model/chain.js'
-import { inputTree } from '../model/oscillators.js'
+import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { title } from '../model/patch.js'
@@ -75,7 +75,8 @@ export function copyModule(node, owner) {
   const s = editor.session
   const fx = chain.movable(node)
   const scope = s.scopeFor(node) ? s.scope : 'both'
-  const count = fx ? '' : inputs(inputTree(owner, node).length - 1)
+  const tree = fx ? [] : inputTree(owner, node)
+  const count = fx ? '' : inputs(tree.length - 1 + pitchReferences(owner, tree).length)
   const suffix = owner?.pad ? ' · ' + strokeLabel(s, scope) : ''
   return cmd('Copy ' + node.name + count + suffix, () => {
     if (fx) clipboard.processor = copyInsert(s.p, node, scope)
@@ -131,7 +132,7 @@ export function pasteSources(part, target, mode) {
   )
 }
 
-function changes(m, { parked, inputs, output }) {
+function changes(m, { parked, inputs, output, followers, disconnect }) {
   const held = parked.map((route) => title(editor.session.p, route))
   const link = (source) =>
     source.name +
@@ -141,6 +142,9 @@ function changes(m, { parked, inputs, output }) {
     editor.session.byId.get(source.to).name
   for (const source of inputs) held.push(link(source))
   if (output) held.push(link(m))
+  if (disconnect && m.follows)
+    held.push(m.name + ' follows ' + editor.session.byId.get(m.follows).name)
+  for (const node of followers) held.push(node.name + ' follows ' + m.name)
   const count = held.length
   const hint = count ? 'Parks ' + count + (count === 1 ? ' link' : ' links') : ''
   const help = count ? ['Saved with ' + labels[m.kind], ...held].join('\n') : ''

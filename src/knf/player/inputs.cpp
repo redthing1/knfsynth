@@ -48,15 +48,23 @@ bool renderer::generate(
   }
   auto& sources = layer.sources;
   for (unsigned i = 0; i < sources.size(); ++i) {
+    const auto& control = sources[i].controls;
+    settings[i].model.emplace(control.read(adjustments[i], note.scope, note.controls, &local));
+    settings[i].reference = slice.hz;
     if (sources[i].receives) {
       links[i].clear(slice.frames);
     }
   }
 
+  if (!layer.tuning.empty()) {
+    tune_sources(layer.tuning, settings);
+  }
+
   bool capture = false;
   for (unsigned i = 0; i < sources.size(); ++i) {
     auto& node = sources[i];
-    const auto model = node.controls.read(current, note.scope, note.controls, &local);
+    const auto& model = *settings[i].model;
+    slice.hz = settings[i].reference;
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
     const auto outlet = tapped ? listen.outlet : 0;
     const auto* input = node.receives ? &links[i] : nullptr;

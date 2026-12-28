@@ -10,9 +10,12 @@ class waveform {
 
 public:
   std::array<float, 513> samples;
+  double frequency{};
 
-  bool input(unsigned index, unsigned target, module_spec);
-  const float* render(module_spec, unsigned count, double rate, double hz, double duration);
+  bool input(unsigned index, node_id target, node_id follows, module_spec);
+  const float* render(
+      module_spec, node_id follows, unsigned count, double rate, double hz, double duration
+  );
 };
 
 } // namespace knf::host::plots

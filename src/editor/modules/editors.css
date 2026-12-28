@@ -635,31 +635,24 @@
 .knf .split-row .kf-number {
   --knf-number-width: 34px;
 }
-.knf .module.large .split-row .kf-number {
-  --knf-number-width: 62px;
+.knf .split-edit {
+  width: 100%;
+  gap: 5px;
 }
-.knf .fine-controls {
-  justify-content: center;
-  gap: 13px;
-  margin-top: 2px;
+.knf .split-edit .kf-group {
+  flex: 1;
+  --knf-button: 18px;
 }
-.knf .fine-controls .kf-number {
-  --knf-number-width: 49px;
+.knf .split-edit .segment {
+  min-width: 0;
+  padding-inline: 3px;
+}
+.knf .split-edit .kf-number {
+  --knf-number-width: 38px;
   --knf-button: 18px;
 }
 .knf .link-output > .setting:has(.kf-knob) :is(.restore, .exception-tag) {
   display: none;
-}
-@container (width < 390px) {
-  .knf .module.large .split-row .kf-number {
-    --knf-number-width: 35px;
-  }
-  .knf .fine-controls {
-    gap: 4px;
-  }
-  .knf .fine-controls .kf-number {
-    --knf-number-width: 40px;
-  }
 }
 @container (width < 257px) {
   .knf .module-title .kf-btn.icon.monitor {
@@ -1025,4 +1018,48 @@
   .knf .source-tools .kf-btn {
     padding-inline: 3px;
   }
+}
+
+.knf .tuning {
+  justify-content: space-between;
+}
+.knf .tuning .pitch-source {
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  gap: 2px;
+  height: 18px;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.knf .tuning .pitch-source > span,
+.knf .cycles .companion > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.knf .tuning .pitch-source.following {
+  color: var(--knf-curve);
+}
+.knf .tuning .pitch-source .kf-icon,
+.knf .cycles .companion .kf-icon {
+  width: 9px;
+  height: 10px;
+}
+.knf .cycles {
+  width: 100%;
+  gap: 4px;
+}
+.knf .cycles .shapes {
+  flex: 1;
+  min-width: 0;
+}
+.knf .cycles .companion {
+  --knf-button: 18px;
+  font-size: var(--knf-compact);
+  padding-inline: 4px;
+  max-width: 34%;
+  gap: 2px;
+  overflow: hidden;
+  white-space: nowrap;
 }

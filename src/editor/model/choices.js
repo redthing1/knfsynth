@@ -3,8 +3,8 @@ import { chain, insert } from './chain.js'
 import { addSource } from './compose.js'
 import { groups } from './groups.js'
 import { replace, exchangePlan } from './exchange.js'
-import { copy, lookup, partEnabled, read, write } from './patch.js'
-import { canFeed, inputSettings } from './oscillators.js'
+import { copy, lookup, partEnabled, read, unique, write } from './patch.js'
+import { canFeed, canFollow, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
 import { pasteInsert, pasteSource } from './transfer.js'
 
@@ -72,6 +72,33 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
   return addingSource(s, part, target, 'Add ' + labels[kind], (p, owner, receiver) => {
     const node = addSource(p, owner, kind, settings, receiver)
     return { node, sources: [node] }
+  })
+}
+
+export function subChoice(s, part, parent) {
+  return addingSource(s, part, parent, 'Add sub oscillator', (p, owner, reference) => {
+    const name = unique(owner.sources, 'Sub')
+    const node = addSource(p, owner, 'osc', {
+      name,
+      follows: reference.id,
+      pitch: -12,
+      shape: 0,
+      width: 0,
+      level: 40
+    })
+    return { node, sources: [node] }
+  })
+}
+
+export function tuningChoice(s, source, reference) {
+  const part = s.owners.get(source.id)
+  if (reference && (!part.sources.includes(reference) || !canFollow(part, source, reference)))
+    throw Error('Choose an independent pitch in this part')
+
+  return choice(s, part, 'Tune ' + source.name, (p, owner) => {
+    const node = owner.sources.find((m) => m.id === source.id)
+    if (reference) node.follows = reference.id
+    else delete node.follows
   })
 }
 

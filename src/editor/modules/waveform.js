@@ -1,28 +1,20 @@
 import { math } from '../../host/wasm/module.js'
 import { fields, shapes } from '../../knf/patch/catalog.js'
-import { fmt, midi } from '../fabric/parameter.js'
+import { fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
+import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { val, param, signal, part, editor, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 
 function model(node, controls) {
-  const settings = { kind: node.kind, id: node.id, to: node.to }
+  const settings = { kind: node.kind, id: node.id, to: node.to, follows: node.follows }
   for (const key of fields[node.kind]) settings[key] = signal(node, key, controls)
   const drawing = shapes[node.kind]?.key
   if (drawing) settings[drawing] = val(node, drawing)
   return settings
-}
-
-function upstream(m, nodes) {
-  const needed = new Set([m.id])
-  // new members of the set are visited too. keep patch order for summing.
-  for (const id of needed) {
-    for (const node of nodes) if (node.to === id) needed.add(node.id)
-  }
-  return nodes.filter((node) => node !== m && needed.has(node.id))
 }
 
 export function waveform(m) {
@@ -34,8 +26,9 @@ export function waveform(m) {
   }[m.kind]
   const g = canvas(hint, 'waveform')
   const owner = part(m.id)
-  const inputs = upstream(m, owner.sources)
-  const coupled = m.to || inputs.length
+  const inputs = inputTree(owner, m).filter((node) => node !== m)
+  const coupled =
+    m.to || inputs.length || m.follows || owner.sources.some((s) => s.follows === m.id)
   const reference = inputs.length ? g.trace('base-line') : null
   const trace = g.trace()
   const pulse = m.kind === 'pulse'
@@ -43,7 +36,11 @@ export function waveform(m) {
 
   function path(settings, rate, inputs, key, controls) {
     const duration = signal(owner.amp, 'duration', controls)
-    const samples = math.waveform(settings, rate, inputs, key, duration)
+    const { samples, hz } = math.waveform(settings, rate, inputs, key, duration)
+    if (key != null) {
+      const span = ((samples.length - 1) * 1000) / rate
+      g.text(fmt(hz) + ' Hz · ' + fmt(span) + ' ms')
+    }
     const n = samples.length - 1
     return curve(n, (t) => clamp(0.5 - gain * samples[Math.round(t * n)], 0.014, 0.986))
   }
@@ -71,15 +68,17 @@ export function waveform(m) {
 
   if (coupled) {
     g.title += ' · preview from note start' + (reference ? ' · dashed before inputs' : '')
+    const dry = pitchReferences(owner, [m])
+    const tuning = pitchReferences(owner, [m, ...inputs])
     function paint(info) {
       const rate = editor.audio?.sampleRate || 48000
       const key = soundingPitch(owner, info)
       const target = model(m, info?.controls)
-      if (reference) reference(path(target, rate, [], key, info?.controls))
+      const pitch = (node) => ({ ...model(node, info?.controls), to: '' })
+      if (reference) reference(path(target, rate, dry.map(pitch), key, info?.controls))
       const sources = inputs.map((source) => model(source, info?.controls))
+      sources.push(...tuning.map(pitch))
       trace(path(target, rate, sources, key, info?.controls))
-      const span = ((math.waveSamples - 1) * 1000) / rate
-      g.text(midi(clamp(Math.round(key), 0, 127)) + ' · ' + fmt(span) + ' ms')
     }
     let playing = false
     live(g, () => {
