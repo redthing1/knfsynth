@@ -1,5 +1,7 @@
 import { number } from '../fabric/controls.js'
 import { Parameter } from '../fabric/parameter.js'
+import { clamp } from '../model/patch.js'
+import { drag } from '../workspace/controls.js'
 import { editor, get } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
 
@@ -26,4 +28,61 @@ export function drawingNumber(m, spec, read, write) {
   return live(number(p), () => {
     if (!p.editing) p.set(read(), true)
   })
+}
+
+// give a few cents around unison as much space as a much larger detuning.
+export function tuningScale(range) {
+  return {
+    min: -range,
+    max: range,
+    unit: 'ct',
+    home: 0,
+    digits: 2,
+    position: (v) => 0.5 + Math.sign(v) * Math.sqrt(Math.abs(v) / range) * 0.5,
+    value: (h) => range * Math.sign(h - 0.5) * (2 * h - 1) ** 2
+  }
+}
+
+// a tap selects. a stroke interpolates across missed columns, or locks
+// to one column for fine changes. a mask starts painting on contact.
+export function drawBars(m, plot, { label, count, select, inspect, brush }) {
+  const index = (x) => clamp(Math.floor(count * x), 0, count - 1)
+  const height = (q) => clamp((0.98 - q.y) / 0.96)
+  plot.addEventListener('pointermove', (e) => {
+    if (!e.buttons) inspect(index(e.offsetX / plot.clientWidth))
+  })
+  drag(
+    plot,
+    label,
+    (q) => {
+      const i = index(q.x)
+      select(i)
+      return { i, start: i, h: height(q), tool: brush(i), write: false, fine: q.ev.shiftKey }
+    },
+    (q, a) => {
+      const tool = a.tool
+      if (!tool.mask && !a.write && Math.hypot(q.dx * q.w, q.dy * q.h) < 2) {
+        inspect(a.i)
+        return
+      }
+      const i = a.fine ? a.start : index(q.x)
+      const h = height(q)
+      if (a.write && a.i === i && !a.fine && h === a.h) return
+      a.write = true
+      select(i)
+      editor.session.reshape(m, (drawing) => {
+        for (let j = Math.min(i, a.i); j <= Math.max(i, a.i); j++) {
+          const fraction = i === a.i ? h : a.h + ((h - a.h) * (j - a.i)) / (i - a.i)
+          const value =
+            a.fine && !tool.mask
+              ? clamp(tool.initial - q.dy * 0.1 * (tool.max - tool.min), tool.min, tool.max)
+              : tool.value(fraction)
+          tool.set(drawing, j, value)
+        }
+      })
+      a.i = i
+      a.h = h
+      inspect(i)
+    }
+  )
 }

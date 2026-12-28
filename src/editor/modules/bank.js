@@ -18,11 +18,11 @@ import { Parameter, fmt } from '../fabric/parameter.js'
 import { canvas, svg, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { bank } from '../model/bank.js'
-import { drawingNumber } from './drawing.js'
+import { drawBars, drawingNumber, tuningScale } from './drawing.js'
 import { beatMenu } from './beats.js'
 import { clamp } from '../model/patch.js'
 import { val, part, editor } from '../workspace/context.js'
-import { pair, choice, knob, segments, drag } from '../workspace/controls.js'
+import { pair, choice, knob, segments } from '../workspace/controls.js'
 import { listen, tap } from '../workspace/listening.js'
 import { activePlot, live, refresh } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
@@ -94,15 +94,9 @@ const values = {
     value: (h) => 360 * (h - 0.5)
   },
   Tune: {
-    min: -1200,
-    max: 1200,
-    unit: 'ct',
-    home: 0,
-    digits: 2,
+    ...tuningScale(1200),
     get: (m, i) => data(m).offsets[i],
-    set: (x, f, i, v) => (x.offsets[i] = v),
-    position: (v) => 0.5 + Math.sign(v) * Math.sqrt(Math.abs(v) / 1200) * 0.5,
-    value: (h) => 1200 * Math.sign(h - 0.5) * (2 * h - 1) ** 2
+    set: (x, f, i, v) => (x.offsets[i] = v)
   }
 }
 
@@ -139,8 +133,7 @@ function navigator(m) {
 }
 
 function barGraph(m) {
-  const s = editor.session,
-    v = state(m),
+  const v = state(m),
     n = data(m).group.length
   const plot = canvas(
     'Click to select. Drag across bars to draw. Shift drags one value.',
@@ -201,57 +194,25 @@ function barGraph(m) {
       gain + '  ·  ' + fmt(f.phases[i] * 360) + '°  ·  ' + fmt(t) + ' ct'
     )
   }
-  plot.addEventListener('pointermove', (e) => {
-    if (!e.buttons) hover(iAt(clamp(e.offsetX / plot.clientWidth)))
-  })
-  drag(
-    plot,
-    'Draw partials',
-    (q) => {
-      const i = iAt(q.x),
-        field = values[v.mode]
-      choose(m, i)
+  drawBars(m, plot, {
+    label: 'Draw partials',
+    count: n,
+    select: (i) => choose(m, i),
+    inspect: hover,
+    brush(i) {
+      const field = values[v.mode]
+      if (!field) {
+        const target = 1 - data(m).group[i]
+        return { mask: true, value: () => target, set: (x, j, value) => (x.group[j] = value) }
+      }
+      const frame = fieldIndex(m)
       return {
-        i,
-        start: i,
-        h: clamp((0.98 - q.y) / 0.96),
-        field,
-        write: false,
-        target: 1 - data(m).group[i],
-        initial: field?.get(m, i),
-        fine: q.ev.shiftKey
+        ...field,
+        initial: field.get(m, i),
+        set: (x, j, value) => field.set(x, x.points[frame], j, value)
       }
-    },
-    (q, a) => {
-      if (a.field && !a.write && Math.hypot(q.dx * q.w, q.dy * q.h) < 2) {
-        hover(a.i)
-        return
-      }
-      const i = a.fine ? a.start : iAt(q.x),
-        h = clamp((0.98 - q.y) / 0.96)
-      if (a.write && a.i === i && (!a.field || h === a.h)) return
-      a.write = true
-      choose(m, i)
-      s.reshape(m, (x) => {
-        const f = x.points[fieldIndex(m)]
-        for (let j = Math.min(i, a.i); j <= Math.max(i, a.i); j++) {
-          if (!a.field) {
-            x.group[j] = a.target
-            continue
-          }
-          const fraction = i === a.i ? h : a.h + ((h - a.h) * (j - a.i)) / (i - a.i)
-          const t = a.field
-          const value = a.fine
-            ? clamp(a.initial - q.dy * 0.1 * (t.max - t.min), t.min, t.max)
-            : t.value(fraction)
-          t.set(x, f, j, value)
-        }
-      })
-      a.i = i
-      a.h = h
-      hover(i)
     }
-  )
+  })
   const content = div('bank-content', plot, axis)
   content.style.minWidth = n * 7 + 'px'
   const area = div('bank-scroll', content)
