@@ -15,6 +15,7 @@ import {
 import { blockedSources, collect, install, remap } from './movements.js'
 import { create } from './create.js'
 import { chain, insert } from './chain.js'
+import { groups } from './groups.js'
 import {
   uid,
   chainNodes,
@@ -129,6 +130,7 @@ function clean(p) {
   const known = new Map(modules(p).map((m) => [m.id, m]))
   const src = new Set([...p.mods, ...fixed].map((m) => m.id))
   for (const b of p.parts) {
+    if (b.output && !groups.destination(p, b)) delete b.output
     if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
     const sources = new Map(b.sources.map((m) => [m.id, m]))
     for (const m of b.sources) {
@@ -185,6 +187,11 @@ function clean(p) {
 }
 
 function remove(p, m) {
+  if (groups.lanes(p).includes(m)) {
+    groups.remove(p, m)
+    clean(p)
+    return true
+  }
   const b = partOf(p, m.id)
   const list = chain.isInsert(m)
     ? chain.locate(p, m)?.fx

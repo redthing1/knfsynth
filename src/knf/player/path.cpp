@@ -20,18 +20,22 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   const auto visit = [&](const auto& self, insert_chain& chain, bool lanes) -> bool {
     for (auto& stage : chain) {
       const auto kind = stage.module.kind();
-      const bool parallel = kind == module_kind::parallel;
-      const bool allowed = lanes ? kind == module_kind::lane : parallel || is_effect(kind);
+      const bool mixer = is_mixer(kind);
+      const bool allowed = lanes ? kind == module_kind::lane : mixer || is_effect(kind);
       if (count == limit || !allowed || (owner && stereo_only(kind))) {
         return false;
       }
-      if ((parallel && stage.children.size() < 2) ||
+      // only the start of the shared chain still has distinct part sums.
+      if (kind == module_kind::groups && (owner || count != 0 || stage.children.empty())) {
+        return false;
+      }
+      if ((kind == module_kind::parallel && stage.children.size() < 2) ||
           (is_effect(kind) && !stage.children.empty())) {
         return false;
       }
 
       const auto first = count++;
-      if (!stage.children.empty() && !self(self, stage.children, parallel)) {
+      if (!stage.children.empty() && !self(self, stage.children, mixer)) {
         return false;
       }
       order[first] = {&stage.module, count - first};
@@ -78,6 +82,16 @@ bool program::build_path(part& layer) {
   };
 
   auto& result = paths.emplace_back(layer);
+  if (layer.output) {
+    const auto groups = sound.groups();
+    const auto group = std::ranges::find(groups, layer.output, [](const auto& lane) {
+      return lane.module.id;
+    });
+    if (group == groups.end()) {
+      return false;
+    }
+    result.destination = 1 + unsigned(group - groups.begin());
+  }
   if (layer.rule) {
     // all rules are in place before the first path takes a reference.
     const auto rule =

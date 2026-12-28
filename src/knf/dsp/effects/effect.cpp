@@ -97,7 +97,7 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<room>(count);
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
-  } else if (kind == module_kind::parallel || kind == module_kind::lane) {
+  } else if (is_mixer(kind) || kind == module_kind::lane) {
     states.prepare<pair<return_gain>>(count);
   } else {
     states.prepare<pair<drive_state>>(count);

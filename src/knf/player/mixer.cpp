@@ -6,9 +6,12 @@
 
 namespace knf::player {
 
-void stereo_mix::clear(unsigned frames) noexcept {
+void stereo_mix::clear(unsigned frames, unsigned count) noexcept {
   dry.clear(frames);
   send.clear(frames);
+  for (unsigned i = 0; i < count; ++i) {
+    inputs[i].clear(frames);
+  }
 }
 
 void mixer::reset(std::span<insert> bus) noexcept {
@@ -57,10 +60,12 @@ void mixer::listen(node_id id, bool upper, bool immediate) noexcept {
   }
 }
 
-void mixer::begin(unsigned frames) noexcept {
-  full.clear(frames);
+void mixer::begin(unsigned frames, unsigned groups) noexcept {
+  // slot zero of a group mixer carries every unassigned part.
+  input_count = groups ? groups + 1 : 0;
+  full.clear(frames, input_count);
   if (selected) {
-    isolated.clear(frames);
+    isolated.clear(frames, input_count);
   }
   if (audition.probe || probe_gain > 0) {
     tap.clear(frames);
@@ -68,11 +73,12 @@ void mixer::begin(unsigned frames) noexcept {
 }
 
 void mixer::sum(
-    const part& layer, const part_audio& audio, const voice_fade& fade, render_time time
+    const path& layer, const part_audio& audio, const voice_fade& fade, render_time time
 ) noexcept {
   const double left = signal::sine((100 - audio.pan) * .00125);
   const double right = signal::sine((100 + audio.pan) * .00125);
-  const bool include = selected && (selected == layer.pad || selected == layer.settings.id);
+  const bool include =
+      selected && (selected == layer.data.pad || selected == layer.data.settings.id);
 
   audio.with_layout([&]<bool stereo>() {
     const auto width = 1 - std::abs(audio.pan) * .01;
@@ -97,6 +103,9 @@ void mixer::sum(
       );
       full.dry.add(i, dry);
       full.send.add(i, wet);
+      if (input_count) {
+        full.inputs[layer.destination].add(i, dry);
+      }
       return std::pair{dry, wet};
     };
 
@@ -114,6 +123,9 @@ void mixer::sum(
       if (include) {
         isolated.dry.add(i, dry);
         isolated.send.add(i, wet);
+        if (input_count) {
+          isolated.inputs[layer.destination].add(i, dry);
+        }
       }
       if (audio.capture == part_audio::probe::tap) {
         tap.add(i, position(audio.left.tap[i] * gain, other.tap[i] * gain));
@@ -131,17 +143,28 @@ void mixer::process_bus(
     double bpm,
     unsigned frames
 ) noexcept {
-  auto process = [&](dsp::stereo& audio, unsigned slot, const monitor& listen) {
+  auto process = [&](stereo_mix& mix, unsigned slot, const monitor& listen) {
+    std::array<insert_renderer<2>::signal, limits::bus> inputs;
+    for (unsigned i = 0; i < input_count; ++i) {
+      inputs[i] = {&mix.inputs[i].left, &mix.inputs[i].right};
+    }
     const insert_renderer<2>::block block{
-        {&audio.left, &audio.right}, {&tap.left, &tap.right}, slot, frames, rate, 60
+        {&mix.dry.left, &mix.dry.right},
+        {&tap.left, &tap.right},
+        slot,
+        frames,
+        rate,
+        60,
+        stroke::shared,
+        {inputs.data(), input_count}
     };
     inserts.process(bus, block, listen, [&](const target& node) {
       return node.read(current, controls);
     });
   };
-  process(full.dry, 0, audition.solo ? monitor{} : audition);
+  process(full, 0, audition.solo ? monitor{} : audition);
   if (selected) {
-    process(isolated.dry, 1, audition.solo ? audition : monitor{});
+    process(isolated, 1, audition.solo ? audition : monitor{});
   }
 
   const auto& echo = delay.read(current, controls).values;

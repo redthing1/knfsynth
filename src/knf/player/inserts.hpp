@@ -18,14 +18,15 @@ struct monitor {
 };
 
 template <unsigned Channels> class insert_renderer {
+public:
   using signal = std::array<dsp::sample_block*, Channels>;
 
-public:
   struct block {
     signal audio, tap;
     unsigned slot, frames;
     double rate, pitch;
     stroke scope = stroke::shared;
+    std::span<const signal> inputs{};
   };
 
   bool process(
@@ -37,13 +38,13 @@ public:
   }
 
 private:
-  // all siblings reuse one buffer. each depth needs at least one sum
-  // and two returns in the prepared chain.
+  // each split needs a mixer and two paths. the optional first group
+  // mixer can start with just one named path beside the direct sum.
   struct split {
     std::array<dsp::sample_block, Channels> branch, sum;
   };
 
-  static constexpr auto depth_limit = std::max(limits::chain, limits::bus) / 3;
+  static constexpr auto depth_limit = (std::max(limits::chain, limits::bus) + 1) / 3;
   std::array<split, depth_limit> scratch;
 
   struct stage {
@@ -159,14 +160,21 @@ private:
 
     void mix(insert& node, std::span<insert> paths, const signal& audio, split* work) noexcept {
       signal wet, branch;
+      const bool grouped = node.controls.spec().kind() == module_kind::groups;
       for (unsigned ch = 0; ch < Channels; ++ch) {
         wet[ch] = &work->sum[ch];
         branch[ch] = &work->branch[ch];
-        std::fill_n(wet[ch]->begin(), io.frames, 0.f);
+        if (grouped) {
+          std::copy_n(io.inputs[0][ch]->begin(), io.frames, wet[ch]->begin());
+        } else {
+          std::fill_n(wet[ch]->begin(), io.frames, 0.f);
+        }
       }
 
+      unsigned index = 0;
       while (!paths.empty()) {
         auto [lane, effects] = next(paths);
+        const auto& source = grouped ? io.inputs[++index] : audio;
         const auto& settings = lane.controls.spec();
         if (!active(lane, effects)) {
           continue;
@@ -174,10 +182,10 @@ private:
 
         // the tap precedes the fader. a new path can be heard and adjusted
         // while it is still silent in the mix.
-        const signal& path = effects.empty() ? audio : branch;
+        const signal& path = effects.empty() ? source : branch;
         if (!effects.empty()) {
           for (unsigned ch = 0; ch < Channels; ++ch) {
-            std::copy_n(audio[ch]->begin(), io.frames, branch[ch]->begin());
+            std::copy_n(source[ch]->begin(), io.frames, branch[ch]->begin());
           }
           play(effects, branch, work + 1);
         }

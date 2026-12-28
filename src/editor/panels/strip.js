@@ -151,8 +151,7 @@ function workingCard(c, group) {
   const cap = title(s.p, m, key)
   const duplicate = owner && constituents(owner).filter((n) => n.kind === m.kind).length > 1
   const target = m.kind === 'route' ? get(m.to) : m
-  const label =
-    duplicate || m.kind === 'lane' || m.kind === 'parallel' ? m.name : owner?.name || target.name
+  const label = duplicate || m.kind === 'lane' || m.lanes ? m.name : owner?.name || target.name
   const go = short('Go to ' + cap, label, () => show(c), 'flat origin')
   const active = stripState().chosen.includes(path)
   const match = S.matching(s, c)

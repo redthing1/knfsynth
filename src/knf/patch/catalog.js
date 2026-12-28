@@ -134,6 +134,9 @@ function division(name, rates) {
 const stepCount = (name, initial, min = 1) =>
   number(name, initial, min, repeatSteps, '', 0, { step: 1 })
 const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
+const mixers = ['parallel', 'groups']
+const mixControls = { on: toggle, mix: range('Mix', 100) }
+
 const defs = {
   part: {
     on: toggle,
@@ -348,10 +351,7 @@ const defs = {
     hold: number('Length', 0.8, 0.08, 32, 'steps', 0, { digits: 2 }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
   },
-  parallel: {
-    on: toggle,
-    mix: range('Mix', 100)
-  },
+  parallel: mixControls,
   lane: {
     on: toggle,
     level: range('Level', 100)
@@ -376,7 +376,8 @@ const defs = {
     cut: hz('Low cut', 125, 20, 2400),
     width: range('Width', 94),
     mix: range('Mix', 22)
-  }
+  },
+  groups: mixControls
 }
 const labels = {
   bank: 'Partials',
@@ -393,6 +394,7 @@ const labels = {
   chorus: 'Chorus',
   room: 'Room',
   parallel: 'Parallel',
+  groups: 'Groups',
   lane: 'Path',
   amp: 'Amplitude',
   env: 'Envelope',
@@ -543,6 +545,7 @@ export {
   envelopes,
   effects,
   effectsFor,
+  mixers,
   stereoEffects,
   filterEngines,
   carries,

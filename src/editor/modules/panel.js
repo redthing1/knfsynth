@@ -124,7 +124,7 @@ function cap(m, big, stack) {
       )
     : button(title, () => highlight(m.id), 'flat node-title')
   if (type) label.append(symbol('down'))
-  if (chain.isInsert(m)) label.dataset.insert = m.id
+  if (chain.movable(m)) label.dataset.insert = m.id
   if (title !== patchLabels[m.kind])
     label.title = title + ' · ' + patchLabels[m.kind] + ' · choose engine'
   const n = head('module-title', power(m), label)
@@ -164,7 +164,7 @@ function cap(m, big, stack) {
   if (m.kind === 'ladder') n.append(choice(m, 'poles', { arrows: false }))
   if (['filter', 'body', 'drive', 'chorus'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
-  if (m.kind === 'parallel') n.append(addPathButton(m))
+  if (chain.isMixer(m)) n.append(addPathButton(m))
   n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
@@ -343,7 +343,7 @@ function modulePanel(m, big = false) {
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
-  if (m.kind === 'parallel') {
+  if (chain.isMixer(m)) {
     card.append(...parallelPanel(m))
     return card
   }

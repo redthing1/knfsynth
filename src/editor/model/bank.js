@@ -3,7 +3,7 @@ import { limits } from '../../knf/patch/catalog.js'
 import { framesAt } from '../../knf/patch/frames.js'
 import { clean } from './compose.js'
 import { copy, unique, address } from './patch.js'
-import { paste, copyParts } from './transfer.js'
+import { paste, localParts } from './transfer.js'
 
 // One patch value owns the spectrum and the selection to which its two
 // group controls apply. A new source can take over that selection later.
@@ -87,7 +87,7 @@ const canSplit = (x) => x.group.includes(0) && x.group.includes(1)
 function extract(p, b, m, phases = {}) {
   if (!canSplit(m.partials) || b.sources.length >= limits.chain)
     throw Error('Select some of the partials in Shared')
-  const q = paste(p, copyParts(p, [{ ...b, sources: [m], fx: [] }]), b.pad, true)
+  const q = paste(p, localParts(p, [{ ...b, sources: [m], fx: [] }]), b.pad, true)
   p.parts.pop()
   const n = q.sources[0]
   phases[n.id] = m.id

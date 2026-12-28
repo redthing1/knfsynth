@@ -45,7 +45,7 @@ function move(a, m, by) {
 function changeOrder(a, m) {
   const i = a.indexOf(m),
     items = []
-  if (i > 0) items.push(cmd('Move earlier', () => move(a, m, -1)))
+  if (i > 0 && a[i - 1].kind !== 'groups') items.push(cmd('Move earlier', () => move(a, m, -1)))
   if (i < a.length - 1) items.push(cmd('Move later', () => move(a, m, 1)))
   return items
 }

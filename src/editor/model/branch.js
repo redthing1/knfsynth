@@ -1,7 +1,7 @@
 import { limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
 import { address, unique } from './patch.js'
-import { copyParts, paste } from './transfer.js'
+import { localParts, paste } from './transfer.js'
 
 // Open up one partial range using ordinary source and part controls. After
 // either action the result can be built by hand, copied, changed or undone.
@@ -39,7 +39,7 @@ function setBase(p, m, k, value) {
 function split(p, b, m, phaseOrigins = {}) {
   if (!available(p, b, m).split) throw Error('Choose a harmonic carrier with room for its inputs')
   const original = subtree(b, m)
-  const copy = copyParts(p, [{ ...b, sources: original, fx: [] }])
+  const copy = localParts(p, [{ ...b, sources: original, fx: [] }])
   const { sources } = paste(p, copy, b.pad, true)
   // Only the sources will be kept. The original downstream path remains
   // the one place where all of their signals can interact.
@@ -69,7 +69,7 @@ function split(p, b, m, phaseOrigins = {}) {
 function separate(p, b, m) {
   if (!available(p, b, m).move) throw Error('Keep at least one source on the original path')
   const nodes = subtree(b, m)
-  const branch = paste(p, copyParts(p, [{ ...b, sources: [] }]), b.pad, true)
+  const branch = paste(p, localParts(p, [{ ...b, sources: [] }]), b.pad, true)
   branch.name = unique(
     p.parts.filter((t) => t !== branch && t.pad === b.pad),
     m.name

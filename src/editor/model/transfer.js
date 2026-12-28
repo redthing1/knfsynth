@@ -15,7 +15,7 @@ function forStroke({ parts, links, mods, strokes }, scope) {
   return data
 }
 
-function copyParts(p, parts, scope = 'both') {
+function localParts(p, parts, scope = 'both') {
   const pad = parts[0]?.pad
   if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
 
@@ -48,6 +48,14 @@ function copyParts(p, parts, scope = 'both') {
     data.strokeNames = [d.main, d.alt]
   }
   return copy(data)
+}
+
+// a destination belongs to this mixer. a matching id in another patch
+// could be an entirely different group.
+function copyParts(p, parts, scope = 'both') {
+  const data = localParts(p, parts, scope)
+  for (const b of data.parts) delete b.output
+  return data
 }
 
 function paste(p, bundle, pad = '', share = false) {
@@ -99,9 +107,10 @@ function paste(p, bundle, pad = '', share = false) {
   return parts[0]
 }
 
-function copyPad(p, d) {
+function copyPad(p, d, { local = false } = {}) {
+  const capture = local ? localParts : copyParts
   return {
-    ...copyParts(
+    ...capture(
       p,
       p.parts.filter((b) => b.pad === d.id)
     ),
@@ -127,4 +136,4 @@ function pastePad(p, data, share = false) {
   return pad
 }
 
-export { forStroke, copyParts, paste, copyPad, pastePad, nextKey }
+export { forStroke, localParts, copyParts, paste, copyPad, pastePad, nextKey }

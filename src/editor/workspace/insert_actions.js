@@ -3,9 +3,11 @@ import { menu } from '../fabric/controls.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
-import { insert, clean } from '../model/compose.js'
+import { groups } from '../model/groups.js'
+import { insert, clean, remove } from '../model/compose.js'
 import { chainNodes } from '../model/patch.js'
 import { captureBalance } from './strip.js'
+import { editGroup } from './groups.js'
 import { changeOrder, rename, scoped } from './commands.js'
 import { editor, get, part, strokeLabel } from './context.js'
 import { listen } from './listening.js'
@@ -53,6 +55,7 @@ function addFx(owner, parent, room) {
       edit('Add ' + labels[kind], (p) => s.localize(insert(p, owner, kind), parent?.pad))
     )
   )
+  if (!owner && groups.canAdd(s.p)) options.push(cmd('Group parts…', () => editGroup()))
   return parent ? scoped(options) : options
 }
 
@@ -61,6 +64,11 @@ function newPath(stage) {
 }
 
 function addPathButton(stage) {
+  if (stage.kind === 'groups')
+    return limit(
+      short('New output group', '+ Group', () => editGroup()),
+      freeSlots(null)
+    )
   const button = short('Add path to ' + stage.name, '+ Path', () => newPath(stage))
   button.dataset.newLane = stage.id
   return limit(button, freeSlots(part(stage.id)))
@@ -79,7 +87,7 @@ function moveInsert(node, target, at) {
 function destinations(node, place) {
   const list = []
   for (const m of chainNodes(place.root)) {
-    if (m.kind !== 'parallel') continue
+    if (!chain.isMixer(m)) continue
     for (const lane of m.lanes) {
       if (lane.fx === place.fx || chain.contains(node, lane.fx)) continue
       list.push(cmd(m.name + ' · ' + lane.name, () => moveInsert(node, lane.fx)))
@@ -89,7 +97,9 @@ function destinations(node, place) {
   if (outside) {
     const { stage, fx, index } = outside
     list.unshift(
-      cmd('Before ' + stage.name, () => moveInsert(node, fx, index)),
+      ...(stage.kind === 'groups'
+        ? []
+        : [cmd('Before ' + stage.name, () => moveInsert(node, fx, index))]),
       cmd('After ' + stage.name, () => moveInsert(node, fx, index + 1))
     )
   }
@@ -111,9 +121,27 @@ function laneActions(lane) {
   const list = [
     cmd(s.monitor === lane.id ? 'Stop listening' : 'Listen · ' + lane.name, () => listen(lane.id)),
     cmd('Rename', () => rename(lane)),
-    ...changeOrder(stage.lanes, lane),
-    cmd('Keep only ' + lane.name + ' in series', () => flatten(stage, [lane]))
+    ...changeOrder(stage.lanes, lane)
   ]
+  if (stage.kind === 'groups') {
+    list.push(cmd('Edit inputs…', () => editGroup(lane)))
+    for (const part of groups.members(s.p, lane))
+      list.push(
+        cmd('Open ' + (part.pad ? get(part.pad).name + ' · ' : '') + part.name, () =>
+          open(s.editorFor(part))
+        )
+      )
+    list.push(
+      cmd('Remove ' + lane.name + ' · route to Direct', () =>
+        edit('Remove ' + lane.name, (p) => {
+          remove(p, lane)
+          return groups.mixer(p) || p.bus[0] || p.main
+        })
+      )
+    )
+    return list
+  }
+  list.push(cmd('Keep only ' + lane.name + ' in series', () => flatten(stage, [lane])))
   if (stage.lanes.length > 2)
     list.push(
       cmd('Remove ' + lane.name, () =>
@@ -130,6 +158,11 @@ function laneActions(lane) {
 function insertActions(node) {
   const s = editor.session
   const place = chain.locate(s.p, node)
+  if (node.kind === 'groups') {
+    const list = [cmd('Capture balance as macro', () => captureBalance(node))]
+    if (groups.canAdd(s.p)) list.unshift(cmd('New group…', () => editGroup()))
+    return list
+  }
   const list = changeOrder(place.fx, node)
   const moves = destinations(node, place)
   if (moves.length)
@@ -212,6 +245,7 @@ function insertDrop(node, target, pointer) {
     label = node.name + ' → ' + (owner?.name || 'Shared')
   }
 
+  if (fx[0]?.kind === 'groups' && !index) return
   if (!fits(targetPart) || chain.contains(node, fx)) return
   if (source?.pad && s.local && !targetPart) label += ' · ' + strokeLabel(s)
   const from = fx.indexOf(node)

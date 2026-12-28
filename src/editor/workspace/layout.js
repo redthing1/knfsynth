@@ -322,7 +322,7 @@ function swapEditor(id) {
   const b = part(id)
   const affected = b?.sources.includes(m)
     ? b.sources
-    : [m, ...devices(b).filter((item) => item.kind === 'parallel')]
+    : [m, ...devices(b).filter((item) => item.lanes)]
   for (const node of affected) {
     const big = layout === 'Desk' || v.detail.has(node.id)
     card(node.id)?.replaceWith(modulePanel(node, big))

@@ -3,6 +3,7 @@ import { $, div, row, span, short } from '../fabric/elements.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
 import { editor, part, val } from '../workspace/context.js'
+import { groupInput, directInputs } from '../workspace/groups.js'
 import { rename } from '../workspace/commands.js'
 import { fader, number, power } from '../workspace/controls.js'
 import { series, shortcut } from '../workspace/flow.js'
@@ -33,9 +34,11 @@ function strip(node, key) {
   return row('return-level', control, number(node, key))
 }
 
-function path(lane) {
-  const processors = lane.fx.length ? series(lane.fx, part(lane.id)) : span('straight', 'Dry')
-  const steps = row('path-chain', processors)
+function path(lane, grouped) {
+  const processors = lane.fx.length
+    ? series(lane.fx, part(lane.id), grouped)
+    : !grouped && span('straight', 'Dry')
+  const steps = row('path-chain', grouped && groupInput(lane), processors)
   const n = row(
     'return-strip',
     power(lane),
@@ -57,6 +60,13 @@ function connection(place, input) {
 
   const parent = through.at(-1)
   if (parent) {
+    if (input && parent.stage.kind === 'groups')
+      return short(
+        'Back to ' + parent.lane.name,
+        parent.lane.name,
+        () => open(parent.lane.id),
+        'node-button'
+      )
     if (input) return connection({ ...parent, part: b, through: through.slice(0, -1) }, true)
     return short(
       'Back to ' + parent.stage.name + ' · ' + parent.lane.name,
@@ -72,9 +82,15 @@ function connection(place, input) {
 
 function parallelPanel(stage) {
   const place = chain.locate(editor.session.p, stage)
-  const paths = div('returns', stage.lanes.map(path))
+  const grouped = stage.kind === 'groups'
+  const paths = div(
+    'returns',
+    stage.lanes.map((lane) => path(lane, grouped)),
+    grouped && directInputs()
+  )
   paths.dataset.paths = stage.id
   const endpoint = (input) => {
+    if (input && grouped) return span('straight', 'All parts')
     const node = connection(place, input)
     node.dataset.join = stage.id
     node.dataset.side = input ? 'before' : 'after'

@@ -1,5 +1,6 @@
 import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
 import { chainNodes } from '../model/patch.js'
 import { hasDirect } from '../model/assignment.js'
@@ -23,8 +24,8 @@ function shortcut(m, b) {
   key.dataset.jump = m.id
   if (to) key.title += ' → ' + to.name
   if (m.kind === 'amp') key.title += ' · envelope before inserts, level and send after'
-  if (chain.isInsert(m)) key.dataset.insert = m.id
-  if (m.kind === 'parallel') {
+  if (chain.movable(m)) key.dataset.insert = m.id
+  if (chain.isMixer(m)) {
     key.append(span('path-count', symbol('parallel'), m.lanes.length))
     key.title += ' · ' + m.lanes.map((lane) => lane.name).join(' + ')
   }
@@ -82,7 +83,20 @@ function dry(b, focus) {
       })
     )
   }
-  return [...items, ...series([b.amp, ...b.fx], b, true)]
+  items.push(...series([b.amp, ...b.fx], b, true))
+  const mixer = groups.mixer(editor.session.p)
+  if (mixer) {
+    const lane = groups.destination(editor.session.p, b)
+    const target = lane?.name || 'Direct'
+    const link = short(
+      b.name + ' → ' + target,
+      target,
+      () => open(lane?.fx[0]?.id || lane?.id || mixer.id),
+      'node-button output-link'
+    )
+    items.push(row('flow-step', arrow(), link))
+  }
+  return items
 }
 
 function flow(b) {
@@ -99,7 +113,7 @@ function outputs() {
   const { bus, echo, main } = editor.session.p
   const line = (name, list) =>
     row('flow-line', span('feed-name', name), series([...list, main], null, true))
-  return [line('Dry', bus), line('Send', [echo])]
+  return [line(groups.mixer(editor.session.p) ? 'Parts' : 'Dry', bus), line('Send', [echo])]
 }
 
 function sharedFlow() {
@@ -139,7 +153,7 @@ function workingChain(id) {
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
   const heads = near.flatMap((node) =>
-    node.kind === 'parallel' ? node.lanes.map((l) => l.fx[0]).filter(Boolean) : []
+    chain.isMixer(node) ? node.lanes.map((l) => l.fx[0]).filter(Boolean) : []
   )
   return [...near, ...heads]
 }

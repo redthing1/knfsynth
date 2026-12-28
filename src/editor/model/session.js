@@ -120,7 +120,9 @@ class Session {
       return (split || b.sources[0]).id
     }
     const { bus, echo, main } = this.p
-    return id === main.id || chainNodes(bus).some((m) => m.id === id) ? id : echo.id
+    if (id === main.id || id === echo.id || chainNodes(bus).some((m) => m.id === id))
+      return this.panelId(id)
+    return bus[0]?.id || echo.id
   }
   index() {
     this.byId = new Map(all(this.p).map((m) => [m.id, m]))

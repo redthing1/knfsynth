@@ -1,4 +1,4 @@
-.rack-strip > .module.parallel {
+.rack-strip > .module:is(.parallel, .groups) {
   flex-basis: 364px;
 }
 .returns {
@@ -199,7 +199,7 @@
   font-size: 11px;
   padding-inline: 1px;
 }
-.knf .parallel.bypassed .returns {
+.knf :is(.parallel, .groups).bypassed .returns {
   opacity: 0.5;
 }
 .knf [data-insert] {
@@ -217,4 +217,88 @@
 }
 .knf.routing [data-drop='into'] {
   background: color-mix(in srgb, var(--knf-gold) 18%, var(--knf-panel));
+}
+
+.groups .return-strip::before {
+  display: none;
+}
+.knf .group-input,
+.knf .node-button.output-link {
+  padding-inline: 4px;
+  color: var(--knf-green);
+  font-size: var(--knf-compact);
+  font-weight: 620;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.knf .group-input {
+  background: var(--knf-row);
+  height: 18px;
+}
+.knf .direct-parts {
+  min-height: 28px;
+  padding: 5px 10px;
+  gap: 4px;
+  flex-wrap: wrap;
+  background: var(--knf-row);
+  margin-block: 0 3px;
+  border-radius: var(--knf-corner);
+}
+.direct-parts .straight {
+  padding-right: 6px;
+}
+.knf .float form.group-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+  width: min(378px, 91vw);
+}
+.knf .group-picker .kf-head {
+  height: 38px;
+  gap: 10px;
+}
+.knf .group-picker input {
+  flex: 1;
+  min-width: 0;
+}
+.group-members {
+  overflow-y: auto;
+  max-height: min(50vh, 354px);
+  background: var(--knf-case);
+  padding: 4px;
+}
+.knf .group-member {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  height: 26px;
+  gap: 6px;
+  text-align: left;
+  padding: 0 8px;
+}
+.knf .group-member[aria-pressed='false'] .kf-icon {
+  color: transparent;
+  border: 1px solid var(--knf-rotor);
+  border-radius: var(--knf-bevel);
+}
+.knf .group-member[aria-pressed='true'] {
+  background: var(--knf-current);
+  color: var(--knf-green);
+}
+.group-member .member-name,
+.group-member .straight {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-member .straight {
+  max-width: 48%;
+}
+.knf .group-footer {
+  padding: 7px 10px;
+  gap: 6px;
 }

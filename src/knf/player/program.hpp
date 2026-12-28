@@ -55,6 +55,7 @@ struct part_timing {
 struct path {
   const part& data;
   repeat_rule* rule{};
+  unsigned destination{};
   target amp;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;

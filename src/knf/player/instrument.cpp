@@ -286,7 +286,7 @@ bool instrument::play_voice(voice& v, render_time time, const sounding_parts& ne
     listen.measure = !newer[i];
     const auto state = render_path.render(layer, input, time, listen, part_buffer);
     if (state == activity::sounding) {
-      mix.sum(layer.data, part_buffer, v.fade, time);
+      mix.sum(layer, part_buffer, v.fade, time);
     }
     alive |= state == activity::sounding || state == activity::waiting;
     control_tail |= state == activity::controls;
@@ -347,7 +347,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     );
     time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
-    mix.begin(frames);
+    mix.begin(frames, unsigned(loaded->sound.groups().size()));
     if (notes.size() || have_tail) {
       controllers.sample(*loaded, time, pressure);
     }

@@ -1,4 +1,4 @@
-import { effects, labels, stereoEffects } from '../../knf/patch/catalog.js'
+import { effects, labels, mixers, stereoEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { chainNodes, flattenStroke, partOf, uid, unique } from './patch.js'
 
@@ -7,7 +7,7 @@ import { chainNodes, flattenStroke, partOf, uid, unique } from './patch.js'
 function find(fx, target, through = []) {
   for (const [index, stage] of fx.entries()) {
     if (stage === target) return { fx, index, stage, through }
-    if (stage.kind !== 'parallel') continue
+    if (!mixers.includes(stage.kind)) continue
     for (const lane of stage.lanes) {
       const step = { fx, index, stage, lane }
       if (lane === target) return { ...step, through }
@@ -34,6 +34,7 @@ function addPath(p, stage, name = '', level = 0) {
 
 function insert(p, owner, kind, options = {}, at) {
   const fx = owner?.fx || p.bus
+  if (kind === 'groups') throw Error('Choose the parts to group first')
   const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
   if (root !== p.bus && stereoEffects.includes(kind))
     throw Error(labels[kind] + ' needs the shared stereo output')
@@ -47,6 +48,7 @@ function insert(p, owner, kind, options = {}, at) {
 }
 
 function split(p, node) {
+  if (node.kind === 'groups') throw Error('Groups receive parts before shared effects')
   const { fx, index, through, part } = locate(p, node)
   const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
   stage.lanes[0].fx.push(...fx.splice(index + 1, 1))
@@ -61,6 +63,8 @@ function stereoOnly(node) {
 // the identities, processors, parked models and assignments of its paths.
 function move(p, node, target, at = target.length, scope = '') {
   const { fx, index, part } = locate(p, node)
+  if (node.kind === 'groups' || (!at && target[0]?.kind === 'groups'))
+    throw Error('Groups receive parts before shared effects')
   if (node.kind === 'lane' || contains(node, target)) throw Error('Cannot move a path into itself')
   const shared = target === p.bus || p.bus.some((m) => contains(m, target))
   if (!shared && !part && stereoOnly(node))
@@ -79,7 +83,7 @@ function move(p, node, target, at = target.length, scope = '') {
 
 function contains(node, target) {
   return (
-    node.kind === 'parallel' &&
+    mixers.includes(node.kind) &&
     node.lanes.some(
       (lane) => lane.fx === target || lane.fx.some((stage) => contains(stage, target))
     )
@@ -87,13 +91,27 @@ function contains(node, target) {
 }
 
 function flatten(p, stage, keep = stage.lanes) {
+  if (stage.kind !== 'parallel') throw Error('Only parallel paths can be put in series')
   const { fx, index } = locate(p, stage)
   const processors = keep.flatMap((lane) => lane.fx)
   fx.splice(index, 1, ...processors)
   return processors
 }
 
-const isInsert = (node) => node.kind === 'parallel' || effects.includes(node.kind)
+const isMixer = (node) => mixers.includes(node.kind)
+const isInsert = (node) => isMixer(node) || effects.includes(node.kind)
+const movable = (node) => isInsert(node) && node.kind !== 'groups'
 
-export const chain = { locate, addPath, split, move, contains, flatten, isInsert, stereoOnly }
+export const chain = {
+  locate,
+  addPath,
+  split,
+  move,
+  contains,
+  flatten,
+  isInsert,
+  isMixer,
+  movable,
+  stereoOnly
+}
 export { insert }

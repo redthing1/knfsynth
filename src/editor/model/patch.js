@@ -3,6 +3,7 @@ import {
   synths,
   effects,
   effectsFor,
+  mixers,
   envelopes,
   fixed,
   routeScale,
@@ -12,9 +13,9 @@ import {
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const uid = (p) => 'n' + ++p.serial
 function chainNodes(fx) {
-  if (!fx.some((m) => m.kind === 'parallel')) return fx
+  if (!fx.some((m) => mixers.includes(m.kind))) return fx
   return fx.flatMap((m) => {
-    if (m.kind !== 'parallel') return m
+    if (!mixers.includes(m.kind)) return m
     return [m, ...m.lanes.flatMap((lane) => [lane, ...chainNodes(lane.fx)])]
   })
 }
@@ -33,7 +34,7 @@ const partOf = (p, id) =>
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
 const partTypes = new Set([...synths, ...effectsFor(true), 'parallel', 'lane', 'amp'])
-const audioTypes = new Set([...partTypes, ...effects, 'echo', 'main'])
+const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'echo', 'main'])
 const targetTypes = new Set([...audioTypes, ...envelopes])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
 const bipolar = (m) => m?.kind === 'lfo' || m?.id === 'random'

@@ -7,11 +7,12 @@ namespace knf::player {
 
 struct stereo_mix {
   dsp::stereo dry, send, wet;
+  std::array<dsp::stereo, limits::bus> inputs;
   dsp::delay echo;
 
   explicit stereo_mix(double rate) : echo(rate) {}
 
-  void clear(unsigned frames) noexcept;
+  void clear(unsigned frames, unsigned count) noexcept;
 };
 
 // solo runs a second copy of the shared effects only. the original mix keeps
@@ -21,6 +22,7 @@ class mixer {
   stereo_mix full, isolated;
   dsp::stereo tap;
   control_values current;
+  unsigned input_count{};
   insert_renderer<2> inserts;
 
   node_id selected{};
@@ -45,9 +47,9 @@ public:
     return audition;
   }
 
-  void begin(unsigned frames) noexcept;
+  void begin(unsigned frames, unsigned groups) noexcept;
 
-  void sum(const part&, const part_audio&, const voice_fade&, render_time) noexcept;
+  void sum(const path&, const part_audio&, const voice_fade&, render_time) noexcept;
 
   void finish(
       std::span<insert>,

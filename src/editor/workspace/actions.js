@@ -19,10 +19,11 @@ import {
 } from '../model/compose.js'
 import { partEnabled, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
-import { copyParts, forStroke } from '../model/transfer.js'
+import { copyParts, localParts, forStroke } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { scoped, changeOrder, rename } from './commands.js'
 import { chain } from '../model/chain.js'
+import { outputAction } from './groups.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard } from './context.js'
@@ -70,14 +71,15 @@ function removePart(b) {
 function partActions(b) {
   return [
     soloAction(b),
+    outputAction([b]),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', null, b)
     ),
     copyAction(b),
-    cmd('Duplicate · independent', () => addPart(null, copyParts(editor.session.p, [b]))),
+    cmd('Duplicate · independent', () => addPart(null, localParts(editor.session.p, [b]))),
     cmd('Duplicate · share modulation', () =>
-      addPart(null, copyParts(editor.session.p, [b]), true)
+      addPart(null, localParts(editor.session.p, [b]), true)
     ),
     ...(!editor.session.kit ? changeOrder(editor.session.p.parts, b) : []),
     ...(editor.session.group.length > 1 ? [cmd('Remove part', () => removePart(b))] : [])

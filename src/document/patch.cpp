@@ -74,8 +74,8 @@ void side::inserts(value data, insert_chain& chain, unsigned limit, node_id pad)
       auto& stage = output.emplace_back(module(item, pad));
       const auto paths = get(item, "lanes");
       const auto fx = get(item, "fx");
-      if (stage.module.kind() == module_kind::parallel) {
-        if (check(!fx && yyjson_arr_size(paths) >= 2, "Expected parallel paths")) {
+      if (is_mixer(stage.module.kind())) {
+        if (check(!fx, "Expected mixer paths")) {
           self(self, paths, stage.children);
         }
       } else if (stage.module.kind() == module_kind::lane) {
@@ -100,6 +100,7 @@ void side::layers(value data, patch& sound) {
     auto& layer = sound.parts.emplace_back();
     layer.pad = pad_id(get(row, "pad"));
     layer.rule = reference(get(row, "rule"), true);
+    layer.output = reference(get(row, "output"), true);
     if (layer.pad) {
       used.insert(layer.pad);
     }

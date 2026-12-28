@@ -1,4 +1,4 @@
-import { defs, labels, synths, limits, bandEdges } from '../../knf/patch/catalog.js'
+import { defs, labels, synths, mixers, limits, bandEdges } from '../../knf/patch/catalog.js'
 import { defaultRecording } from './library.js'
 import { repeat } from './repeat.js'
 
@@ -55,7 +55,7 @@ function create(kind, id, name, values = {}) {
     }
   if (kind === 'body') extra = { modes: [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23] }
   if (kind === 'part') extra = { sources: [], fx: [], pad: '' }
-  if (kind === 'parallel') extra = { lanes: [] }
+  if (mixers.includes(kind)) extra = { lanes: [] }
   if (kind === 'lane') extra = { fx: [] }
   if (synths.includes(kind)) extra.to = ''
   return { id, kind, name: name || labels[kind], ...defaults(kind), ...extra, ...values }

@@ -11,7 +11,7 @@ struct generator {
   node_id target{}; // audio-rate input to a second source on this path
 };
 
-// a parallel stage holds paths. each path holds its own insert chain.
+// a mixer holds paths. each path holds its own insert chain.
 struct insert_stage {
   module_spec module;
   std::vector<insert_stage> children;
@@ -26,6 +26,7 @@ struct part {
   module_spec amp{module_kind::amp};
   node_id pad{};
   node_id rule{};
+  node_id output{}; // zero goes straight to the common inserts
   std::vector<generator> sources;
   insert_chain inserts;
 };
@@ -58,5 +59,12 @@ struct patch {
   insert_chain inserts;
   module_spec echo{module_kind::echo, ids::echo};
   module_spec output{module_kind::main, ids::main};
+
+  std::span<const insert_stage> groups() const noexcept {
+    if (!inserts.empty() && inserts.front().module.kind() == module_kind::groups) {
+      return inserts.front().children;
+    }
+    return {};
+  }
 };
 } // namespace knf
