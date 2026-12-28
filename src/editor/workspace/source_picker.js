@@ -10,6 +10,7 @@ import { select } from '../fabric/controls.js'
 import { cmd, div, row, short, span } from '../fabric/elements.js'
 import { optionList, popup } from '../fabric/menu.js'
 import { Parameter } from '../fabric/parameter.js'
+import { browse } from '../library/browser.js'
 import { feedChoice, sourceChoice } from '../model/choices.js'
 import { inputUnits } from '../model/oscillators.js'
 import { endAudition } from './audition.js'
@@ -90,7 +91,14 @@ function chooseSource(anchor, part) {
         )
       )
     )
-    entries(list, 'Source', [...pasteSources(part, drive ? target : null, index - 1), ...options])
+    const borrow = cmd('Borrow source…', () =>
+      browse('source', { part, target: drive ? target.selected() : null, mode: index - 1 })
+    )
+    entries(list, 'Source', [
+      ...pasteSources(part, drive ? target : null, index - 1),
+      ...options,
+      borrow
+    ])
   }
   show(0)
   showPicker(anchor, 'Add source to ' + part.name, header, list)

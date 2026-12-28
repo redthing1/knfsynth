@@ -1,6 +1,7 @@
 import { labels } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { media } from './material.js'
+import { sourceTree } from './oscillators.js'
 import { copy, chainNodes } from './patch.js'
 
 export const library = new Map()
@@ -17,6 +18,7 @@ function ingredients(p) {
     words.add(pad.alt)
   }
   const inserts = []
+  const sources = []
   function module(m) {
     words.add(m.name)
     words.add(labels[m.kind] ?? m.kind)
@@ -33,18 +35,24 @@ function ingredients(p) {
   }
   for (const part of p.parts) {
     words.add(part.name)
-    part.sources.forEach(module)
+
     const pad = p.pads.find((d) => d.id === part.pad)
-    effects(part.fx, [pad?.name, part.name].filter(Boolean))
+    const owner = { part: part.name, pad: pad?.name, main: pad?.main, alt: pad?.alt }
+    for (const { source, target, depth, size } of sourceTree(part)) {
+      module(source)
+      const { id, name, kind, link } = source
+      sources.push({ id, name, kind, owner, link, to: target?.name, size, depth })
+    }
+    effects(part.fx, owner)
   }
   p.mods.forEach(module)
-  effects(p.bus, [])
-  return { keywords: [...words].join(' ').toLowerCase(), inserts }
+  effects(p.bus, {})
+  return { keywords: [...words].join(' ').toLowerCase(), name: p.name, sources, inserts }
 }
 
 export function describe({ patch, other }) {
   const sides = [patch, other].filter(Boolean).map(ingredients)
-  return { keywords: sides.map((s) => s.keywords), inserts: sides.map((s) => s.inserts) }
+  return { keywords: sides.map((s) => s.keywords), ingredients: sides }
 }
 
 function addFile(filename, file) {

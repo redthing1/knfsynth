@@ -27,7 +27,7 @@ export function path(p, b, pad, stroke = 'both') {
 }
 
 export function details(data) {
-  const { mods, parts = [], processor, links, strokes } = data
+  const { mods, parts = [], processor, sources, links, strokes } = data
   const elements = []
   function add(name, names, m) {
     if (!names.length) return
@@ -44,12 +44,24 @@ export function details(data) {
       'Parts',
       parts.map((b) => b.name)
     )
-  if (parts.length)
+  const recorded = sources ? [{ sources }] : parts
+  if (recorded.length)
     add(
       'Samples',
-      media.recordings({ parts, local: strokes }).map((r) => r.name)
+      media.recordings({ parts: recorded, local: strokes }).map((r) => r.name)
     )
   const targets = new Map()
+  if (sources) {
+    for (const m of sources) {
+      targets.set(m.id, [null, m])
+      const inputs = sources.filter((input) => input.to === m.id)
+      if (inputs.length)
+        add(
+          m.name,
+          inputs.map((input) => input.name + ' ' + audioLinks[input.link].short)
+        )
+    }
+  }
   if (processor) {
     for (const m of chainNodes([processor])) targets.set(m.id, [null, m])
     for (const lane of processor.lanes || [])

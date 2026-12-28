@@ -10,6 +10,8 @@ Use the folder beside the browser’s star to add your own files to **Personal**
 
 Open [Lilt](../web/index.html#lilt/desk). Start the pattern. Choose **+ Source → FM**. Hold the headphones beside **Wavetable** to try it. Click the name to add it. Click **FM → Wire** on Wavetable to compare modulation modes or choose another receiver. **Mix only** removes the connection and keeps the direct level.
 
+To borrow a complete oscillator chain, choose **+ Source → FM → Borrow source…**. Search for **Opaline**. **Stem** includes Edge and Lip. Select **Edge** to take just that input. Hold **Hear** to check the new connection. Adding a mixed chain as an input starts with its direct levels at zero. Its level assignments are available to switch back on.
+
 For a different engine, click the name on the module. A count beside an alternative tells you how many connections it would put aside. Switch back to restore them.
 
 Hover a source to see its reach. The moving tick shows the current value. Click the source to see all its assignments. **Esc** brings you back. Drag a source to another control, or click the mark under a control and choose **+ New**.

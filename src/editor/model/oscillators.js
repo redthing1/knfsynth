@@ -15,12 +15,25 @@ function canFeed(b, src, target) {
   return true
 }
 
-export function inputTree(b, m) {
-  // each operator has one audio destination, so an entire input path
-  // can move with its carrier. keep the original display order.
-  const keep = new Set([m])
-  for (const node of keep) for (const source of inputsOf(b, node)) keep.add(source)
-  return b.sources.filter((source) => keep.has(source))
+// each operator has one receiver. list the inputs beside their carrier in
+// the browser, even if the player originally added them in another order.
+export function sourceTree(part, root) {
+  const rows = []
+  function visit(source, target, depth) {
+    const index = rows.length
+    const row = { source, target, depth }
+    rows.push(row)
+    for (const input of inputsOf(part, source)) visit(input, source, depth + 1)
+    row.size = rows.length - index
+  }
+  if (root) visit(root, null, 0)
+  else for (const node of part.sources) if (!node.to) visit(node, null, 0)
+  return rows
+}
+
+export function inputTree(part, root) {
+  const keep = new Set(sourceTree(part, root).map((row) => row.source))
+  return part.sources.filter((source) => keep.has(source))
 }
 
 export function inputUnits(index) {

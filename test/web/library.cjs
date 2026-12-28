@@ -8,8 +8,9 @@ const { media } = require('../../src/editor/model/material.js')
 const {
   collection,
   matching,
-  processorSources,
-  suggestedProcessor,
+  effectCandidates,
+  sourceCandidates,
+  suggestedModule,
   suggestedSide,
   suggestedHit
 } = require('../../src/editor/library/collection.js')
@@ -61,8 +62,8 @@ test('borrow a processor by its name, engine, path or receiving group without op
   const { patch } = library.get('init').open()
   const entries = collection(new Map(), null, null)
   for (const e of entries) e.open = () => assert.fail('opened a patch to filter its effects')
-  const part = processorSources(entries, patch, patch.parts[0])
-  const bus = processorSources(entries, patch, null)
+  const part = effectCandidates(entries, patch, patch.parts[0])
+  const bus = effectCandidates(entries, patch, null)
   assert.deepEqual(matching(part, { query: 'Chorus' }), [])
   const [chorus] = matching(bus, { query: 'Chorus' })
   assert.equal(chorus.key, 'sateen')
@@ -74,13 +75,47 @@ test('borrow a processor by its name, engine, path or receiving group without op
 
   const query = 'Kiln Rim Drive'
   const [entry] = matching(part, { query })
-  const rows = entry.inserts[0]
-  const selected = rows[suggestedProcessor(rows, query)]
+  const rows = entry.rows[0]
+  const selected = rows[suggestedModule(rows, query)]
   assert.equal(selected.name, 'Fire')
   assert.equal(selected.depth, 1)
-  assert.equal(entry.inserts[1].find((fx) => fx.id === selected.id).depth, 0)
-  assert.equal(suggestedProcessor(rows, 'kiln', 3), 3)
+  assert.equal(entry.rows[1].find((fx) => fx.id === selected.id).depth, 0)
+  assert.equal(suggestedModule(rows, 'kiln', 3), 3)
   assert.equal(suggestedSide({ keywords: ['', 'Room'] }, ''), 1)
+})
+
+test('the browser groups inputs with their carrier and filters on the whole branch', () => {
+  const patch = library.get('opaline').open().patch
+  const part = patch.parts[0]
+  part.sources.reverse()
+  const slot = { key: 'file-1', s: new Session(patch) }
+  const entries = collection(new Map([[slot.key, slot]]), slot.s, null)
+  const target = library.get('init').open().patch.parts[0]
+  const driver = target.sources[0]
+  const mix = sourceCandidates(entries, target)
+  const fm = sourceCandidates(entries, target, driver)
+
+  assert.equal(matching(mix, { query: 'Cross stick Sample' })[0].key, 'hold')
+  assert.deepEqual(matching(fm, { query: 'Cross stick Sample' }), [])
+  const [ghost] = matching(mix, { query: 'Latch Ghost' })
+  assert.equal(ghost.rows[0][suggestedModule(ghost.rows[0], 'latch ghost')].name, 'Stick noise')
+  const rows = fm.find((e) => e.current).rows[0]
+  assert.deepEqual(
+    rows.map((row) => [row.name, row.depth]),
+    [
+      ['Stem', 0],
+      ['Lip', 1],
+      ['Edge', 1]
+    ]
+  )
+
+  const { limits } = require('../../src/knf/patch/catalog.js')
+  const crowded = { sources: Array(limits.chain - 1).fill(driver) }
+  const fit = sourceCandidates(entries, crowded, driver).find((e) => e.current)
+  assert.deepEqual(
+    fit.rows[0].map((row) => row.name),
+    ['Lip', 'Edge']
+  )
 })
 
 test('narrowing a large bank by favourite, category and name never opens patches', () => {

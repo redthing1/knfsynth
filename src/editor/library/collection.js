@@ -1,4 +1,4 @@
-import { labels } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, labels, limits } from '../../knf/patch/catalog.js'
 import { chain } from '../model/chain.js'
 import { library, describe } from '../model/library.js'
 
@@ -67,40 +67,66 @@ export function collection(slots, current, device) {
   return entries
 }
 
+function originName(owner) {
+  return [owner.pad, owner.part].filter(Boolean).join(' · ') || 'Shared'
+}
+
 function processorRow({ id, name, kind, owner, path }) {
-  const source = owner.join(' · ') || 'Shared'
+  const source = originName(owner)
   const origin = [source, ...path].join(' › ')
   const detail = name === labels[kind] ? origin : labels[kind] + ' · ' + origin
-  return { id, name, detail, depth: path.length }
+  return { id, name, detail, owner, depth: path.length }
+}
+
+function sourceRow({ id, name, kind, owner, to, link, depth }) {
+  const mode = to ? audioLinks[link].short + ' → ' + to : ''
+  const parts = [name !== labels[kind] && labels[kind], mode, originName(owner)]
+  const detail = parts.filter(Boolean).join(' · ')
+  return { id, name, detail, owner, depth }
 }
 
 // filter the index before opening a patch. a personal file can carry several
-// megabytes of recordings that have no bearing on which effects will fit.
-export function processorSources(entries, patch, part) {
-  const room = chain.freeSlots(patch, part)
+// megabytes of recordings that have no bearing on which modules will fit.
+function candidates(entries, eligible) {
   return entries.flatMap((entry) => {
-    const inserts = entry.inserts.map((side) =>
-      side.filter((fx) => chain.accepts(part, room, fx)).map(processorRow)
+    const rows = entry.ingredients.map(eligible)
+    if (!rows.some((side) => side.length)) return []
+    const keywords = rows.map((side, i) =>
+      side.length
+        ? [
+            entry.ingredients[i].name,
+            ...side.flatMap((m) => [m.name, m.detail, m.owner.main, m.owner.alt])
+          ]
+            .join(' ')
+            .toLowerCase()
+        : ''
     )
-    if (!inserts.some((side) => side.length)) return []
-    const keywords = inserts.map((side) =>
-      side
-        .flatMap((m) => [m.name, m.detail])
-        .join(' ')
-        .toLowerCase()
-    )
-    return [{ ...entry, inserts, keywords }]
+    return [{ ...entry, rows, keywords }]
   })
+}
+
+export function effectCandidates(entries, patch, part) {
+  const room = chain.freeSlots(patch, part)
+  return candidates(entries, ({ inserts }) =>
+    inserts.filter((fx) => chain.accepts(part, room, fx)).map(processorRow)
+  )
+}
+
+export function sourceCandidates(entries, part, target) {
+  const room = limits.chain - part.sources.length
+  return candidates(entries, ({ sources }) =>
+    sources.filter((src) => src.size <= room && (!target || canDrive(src))).map(sourceRow)
+  )
 }
 
 const words = (query) => query.toLowerCase().split(/\s+/).filter(Boolean)
 
-export function suggestedProcessor(rows, query, fallback = 0) {
+export function suggestedModule(rows, query, fallback = 0) {
   const terms = words(query)
   let best = 0
   let index = fallback
-  for (const [i, { name, detail }] of rows.entries()) {
-    const text = (name + ' ' + detail).toLowerCase()
+  for (const [i, { name, detail, owner }] of rows.entries()) {
+    const text = [name, detail, owner.main, owner.alt].join(' ').toLowerCase()
     const score = terms.filter((term) => text.includes(term)).length
     if (score > best) {
       best = score
@@ -120,6 +146,14 @@ export function suggestedSide(entry, query) {
   }
 }
 
+export function suggestedStroke(owner, query) {
+  if (!owner?.main) return null
+  const terms = new Set(words(query))
+  const named = (name) => words(name).every((term) => terms.has(term))
+  if (named(owner.alt) === named(owner.main)) return null
+  return named(owner.alt) ? 'B' : 'A'
+}
+
 // a word like "open" can be a stroke on every pad. only move the pad
 // selection when its name or a unique stroke gives an unambiguous match.
 export function suggestedHit(pads, query, fallback) {
@@ -128,8 +162,7 @@ export function suggestedHit(pads, query, fallback) {
   const names = pads.filter((d) => named(d.name))
   const matches = names.length ? names : pads.filter((d) => named(d.main) || named(d.alt))
   const pad = matches.length === 1 ? matches[0] : fallback
-  const stroke = named(pad.alt) === named(pad.main) ? null : named(pad.alt) ? 'B' : 'A'
-  return { pad, stroke }
+  return { pad, stroke: suggestedStroke(pad, query) }
 }
 
 export function matching(

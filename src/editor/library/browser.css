@@ -302,7 +302,7 @@
 }
 
 @media (max-width: 630px) {
-  .knf .sound-browser:not([data-intent='fx']) .library-target,
+  .knf .sound-browser:not([data-intent='module']) .library-target,
   .sound-browser .result .kf-btn:not(.personal-file) .library-detail {
     display: none;
   }
