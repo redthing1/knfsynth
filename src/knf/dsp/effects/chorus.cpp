@@ -13,13 +13,6 @@ constexpr unsigned capacity =
 constexpr unsigned mask = capacity - 1;
 static_assert(port(module_kind::chorus, "time")->minimum * .001 * minimum_rate >= 2);
 
-void smooth(double& value, double target, double amount) noexcept {
-  value += amount * (target - value);
-  if (std::abs(target - value) < 1e-10) {
-    value = target;
-  }
-}
-
 } // namespace
 
 chorus_settings::chorus_settings(const control_values& m, double sample_rate) noexcept
@@ -36,6 +29,7 @@ chorus_settings::chorus_settings(const control_values& m, double sample_rate) no
 void chorus_settings::approach(
     const chorus_settings& target, double travel, double blend
 ) noexcept {
+  using signal::smooth;
   smooth(sweep.time, target.sweep.time, travel);
   smooth(sweep.depth, target.sweep.depth, travel);
   smooth(sweep.spread, target.sweep.spread, travel);

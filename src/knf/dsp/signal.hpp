@@ -17,6 +17,13 @@ inline double unit(double x) noexcept {
   return std::clamp(x, 0., 1.);
 }
 
+inline void smooth(double& value, double target, double amount) noexcept {
+  value += amount * (target - value);
+  if (std::abs(target - value) < 1e-10) {
+    value = target;
+  }
+}
+
 inline double fraction(double x) noexcept {
   return x - std::floor(x);
 }

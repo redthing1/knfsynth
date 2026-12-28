@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/room.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -101,7 +102,8 @@ class effect {
       pair<filter_channel>,
       pair<resonator_state>,
       pair<return_gain>,
-      chorus>
+      chorus,
+      room>
       states;
 
 public:

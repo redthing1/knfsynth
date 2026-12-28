@@ -260,6 +260,8 @@ function lines(m, big) {
     case 'filter':
     case 'ladder':
       return filterControls(m, big)
+    case 'room':
+      return [pair(m, 'time', 'Pre'), pair(m, 'cut'), pair(m, 'width')]
     case 'chorus':
       return [pair(m, 'time'), pair(m, 'cut'), pair(m, 'feedback', 'Regen')]
     case 'echo':
@@ -310,6 +312,8 @@ function dials(m, big) {
         : ['tune', 'decay', 'damp', 'mix']
     case 'drive':
       return ['drive', 'tone', 'trim', 'mix']
+    case 'room':
+      return ['size', 'decay', 'damp', 'mix']
     case 'chorus':
       return ['rate', 'depth', 'spread', 'mix']
     case 'echo':

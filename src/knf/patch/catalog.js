@@ -366,6 +366,16 @@ const defs = {
     feedback: number('Feedback', 0, -75, 75, '%', 100, { digits: 1 }),
     cut: hz('Low cut', 135, 20, 2400),
     mix: range('Mix', 32)
+  },
+  room: {
+    on: toggle,
+    time: ms('Pre-delay', 8, 150),
+    size: range('Size', 44),
+    decay: time('Decay', 980, 12000, 90),
+    damp: { ...range('Damp', 42), hint: 'Shorten the decay of high frequencies' },
+    cut: hz('Low cut', 125, 20, 2400),
+    width: range('Width', 94),
+    mix: range('Mix', 22)
   }
 }
 const labels = {
@@ -381,6 +391,7 @@ const labels = {
   body: 'Resonator',
   drive: 'Drive',
   chorus: 'Chorus',
+  room: 'Room',
   parallel: 'Parallel',
   lane: 'Path',
   amp: 'Amplitude',
@@ -480,7 +491,7 @@ const shapes = {
 }
 const synths = [...oscillators, 'noise', 'field', 'take', 'bank']
 const voiceEffects = [...filterEngines, 'body', 'drive']
-const stereoEffects = ['chorus']
+const stereoEffects = ['chorus', 'room']
 const effects = [...voiceEffects, ...stereoEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)
 // Reusing a definition object declares a common parameter. Identical

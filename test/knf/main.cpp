@@ -4,6 +4,7 @@
 using namespace knf;
 
 void check_effects();
+void check_room();
 void check_sources();
 void check_unison();
 void check_patch();
@@ -13,6 +14,7 @@ void check_instrument();
 
 int main() {
   check_effects();
+  check_room();
   check_sources();
   check_unison();
   check_patch();

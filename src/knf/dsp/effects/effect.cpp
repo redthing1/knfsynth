@@ -93,6 +93,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<pair<filter_channel>>(count);
   } else if (kind == module_kind::chorus) {
     states.prepare<chorus>(count);
+  } else if (kind == module_kind::room) {
+    states.prepare<room>(count);
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
   } else if (kind == module_kind::parallel || kind == module_kind::lane) {
@@ -142,7 +144,7 @@ void effect::process(
           sides[ch].combine(m, rate, block.samples(ch), source, block.measure);
         }
       },
-      [&](chorus& stack) { stack.run(m, rate, block.samples(0), block.samples(1)); }
+      [&](auto& stereo) { stereo.run(m, rate, block.samples(0), block.samples(1)); }
   );
 }
 

@@ -828,6 +828,19 @@
   stroke: var(--side);
   stroke-width: 2.6px;
 }
+.plot.room .reflections {
+  stroke: var(--ink);
+  stroke-width: 1px;
+  opacity: 0.52;
+}
+.plot.room .legend {
+  top: 0;
+  bottom: auto;
+  left: auto;
+  right: 1px;
+  color: var(--knf-blue);
+  pointer-events: none;
+}
 .plot.chorus .legend {
   left: auto;
   right: 0;

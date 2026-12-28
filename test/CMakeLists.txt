@@ -30,6 +30,7 @@ endif()
 add_executable(knf_test
   knf/main.cpp
   knf/effects.cpp
+  knf/room.cpp
   knf/sources.cpp
   knf/unison.cpp
   knf/patch.cpp

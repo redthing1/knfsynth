@@ -85,6 +85,16 @@ export function plots(api) {
     return { limit: values[at + 1], taps }
   }
 
+  function room(m, rate = 48000) {
+    set('room', m)
+    const at = api.room(rate) / 8
+    return {
+      decay: values[at + 1],
+      treble: values[at + 2],
+      arrivals: values.slice(at + 3, at + 3 + values[at])
+    }
+  }
+
   function echo(m, bpm = 0) {
     set('echo', m)
     const at = api.echo(bpm) / 8
@@ -110,6 +120,7 @@ export function plots(api) {
     transfer,
     echo,
     chorus,
+    room,
     spectrum,
     hz: api.hz,
     db: api.gain,

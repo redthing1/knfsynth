@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { play, difference } = require('./support/stereo.cjs')
-const { engine, renderNote } = require('./setup.cjs')
+const { engine, renderNote, math } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { reach } = require('../../src/editor/model/assignment.js')
 const { chain } = require('../../src/editor/model/chain.js')
@@ -400,5 +400,34 @@ test('headphones can reach a path inside a disabled mixer', () => {
   group.on = lane.on = 0
   for (const target of [lane, effect]) {
     assert.deepEqual(play(patch, target)().samples, expected)
+  }
+})
+
+test('room reflections follow the editor and keep their tail through a live split', () => {
+  const { patch, part } = strike()
+  part.amp.pan = -100
+  const dry = play(patch)(2000)
+  const room = insert(patch, null, 'room', { mix: 0, width: 100 })
+  assert.deepEqual(play(patch)(2000).samples, dry.samples)
+
+  room.mix = 100
+  const { arrivals, decay, treble } = math.room(room)
+  assert.ok(treble < decay)
+  assert.equal(math.room({ ...room, damp: 0 }).treble, decay)
+  const original = play(copy(patch))
+  const edited = play(patch)
+  const { samples, right, post } = edited(3813)
+  const first = (a) => a.findIndex((x) => x !== 0)
+  assert.equal(first(samples) - first(dry.samples), Math.round(arrivals[0] * 48))
+  assert.equal(first(dry.right), -1)
+  assert.ok(first(right) > first(samples))
+  assert.deepEqual(samples, original(3813).samples)
+  chain.split(patch, room)
+  post({ type: 'program', patch })
+  const expected = original(3773)
+  const tail = edited(3773)
+  for (const side of ['samples', 'right']) {
+    assert.ok(tail[side].some((x) => Math.abs(x) > 1e-4))
+    assert.deepEqual(tail[side], expected[side])
   }
 })

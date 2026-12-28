@@ -21,6 +21,7 @@ import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './bank.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
+import { room } from './room.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
 
@@ -297,6 +298,7 @@ function chart(m) {
     lfo,
     map: mapping,
     chorus,
+    room,
     echo: delayPlot
   }[m.kind](m)
 }
