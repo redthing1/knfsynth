@@ -1,3 +1,4 @@
+import { field } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
@@ -110,7 +111,8 @@ export function cycleSelection(m) {
 }
 
 export function tableGroupName(m, compact = false) {
-  const band = val(m, 'cycles').group
+  const cycles = m.locals ? field(m, 'cycles', m.locals[editor.session.local]) : val(m, 'cycles')
+  const band = cycles.group
   return band ? (compact ? 'H ' : 'Group ') + harmonicRange(...band) : 'Group off'
 }
 

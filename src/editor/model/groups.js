@@ -16,6 +16,15 @@ const bandTarget = (b, m) => lanes(b).find((l) => l.id === m.bandOutput)
 const bandMembers = (b, lane) =>
   (b.sources || []).filter((m) => separated(m) && m.bandOutput === (lane?.id || ''))
 
+// a saved engine owns its second outlet until that engine is restored.
+function savedBands(owner, lane) {
+  const outputs = []
+  for (const node of owner.sources || [])
+    for (const saved of Object.values(node.variants || {}))
+      if (saved.bandOutput === lane.id) outputs.push({ node, saved })
+  return outputs
+}
+
 function assignBand(b, m, lane) {
   check(b, [m], lane)
   connectBand(m, lane)
@@ -132,6 +141,7 @@ export const groups = {
   lanes,
   destination,
   bandMembers,
+  savedBands,
   bandTarget,
   assignBand,
   addBand,

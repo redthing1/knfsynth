@@ -124,7 +124,10 @@ test('a stroke with no group sends everything to the main path, even after an en
   m.cycles.group = [1, 127]
   replace(p, m, 'osc')
   validate(p)
+  assert.deepEqual(groups.bandMembers(b, lane), [])
+  assert.deepEqual(groups.savedBands(b, lane), [{ node: m, saved: m.variants.table }])
   replace(p, m, 'table')
+  assert.deepEqual(groups.savedBands(b, lane), [])
   validate(p)
   assert.equal(m.bandOutput, lane.id)
   assert.deepEqual(m.cycles.group, [1, 127])

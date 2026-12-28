@@ -10,6 +10,9 @@ import { hasLevel } from '../model/assignment.js'
 import { live } from './live.js'
 import { insert, remove } from '../model/compose.js'
 import { editor, get, partName, part, strokeLabel, val } from './context.js'
+import { exchangeChoice } from '../model/choices.js'
+import { scoped } from './commands.js'
+import { audibleItem, moduleMenu } from './module_items.js'
 import { editGroup } from './group_picker.js'
 import { say } from './messages.js'
 import { open } from './navigation.js'
@@ -142,11 +145,34 @@ function sendActions(m) {
   return items
 }
 
+function savedInput(lane, sources) {
+  const options = () => {
+    const restore = sources.map(({ node, saved }) => {
+      const name = 'Restore ' + portName(saved, true)
+      return audibleItem(name, () => exchangeChoice(editor.session, node, saved.kind))
+    })
+    return [...scoped(restore, false), cmd('Choose inputs…', () => editGroup(lane))]
+  }
+  const button = moduleMenu(
+    'Inputs to ' + lane.name,
+    options,
+    'No input',
+    'group-input saved-input',
+    'clock'
+  )
+  button.title = sources.map(({ saved }) => 'Restore ' + portName(saved, true)).join('\n')
+  return button
+}
+
 function groupInput(lane) {
   const owner = groups.parent(editor.session.p, lane)
   const members = inputPorts(owner).filter((port) => port.output === lane.id)
   if (!owner.sources) for (const port of members) port.name = shortName(port.node)
   const sent = groups.senders(owner, lane)
+  if (owner.sources && !members.length) {
+    const saved = groups.savedBands(owner, lane)
+    if (saved.length) return savedInput(lane, saved)
+  }
   const edit = short(
     'Inputs to ' + lane.name,
     members.length
