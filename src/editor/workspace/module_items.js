@@ -1,27 +1,65 @@
 import { audioLinks, labels } from '../../knf/patch/catalog.js'
-import { exchangeChoice } from '../model/choices.js'
+import { menu } from '../fabric/controls.js'
+import { cmd, row, span } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
+import { exchangeChoice, insertChoice } from '../model/choices.js'
 import { title } from '../model/patch.js'
 import { audition, endAudition } from './audition.js'
 import { editor, val } from './context.js'
 import { say } from './messages.js'
+import { open } from './navigation.js'
+
+export function moduleMenu(name, build, ...style) {
+  const items = () => {
+    const options = build()
+    const first = options[0]
+    if (first?.before) {
+      first.heading = row(
+        'module-listen',
+        span('', first.before.name + ' · Before level'),
+        symbol('headphones')
+      )
+    }
+    return options
+  }
+  const button = menu(name, items, ...style)
+  button.setAttribute('aria-haspopup', 'dialog')
+  return button
+}
 
 const report = (error) => say(error.message)
 
+function accept(make, accepted) {
+  endAudition()
+  try {
+    const result = make().commit()
+    accepted?.(result)
+  } catch (error) {
+    report(error)
+  }
+}
+
 export function audibleItem(name, make, accepted) {
   const trial = audition(() => make().hear(), report, 'Hear ' + name)
-  return {
-    name,
-    tool: trial.button,
-    action() {
-      endAudition()
-      try {
-        const result = make().commit()
-        accepted?.(result)
-      } catch (error) {
-        report(error)
-      }
-    }
+  return { name, tool: trial.button, action: () => accept(make, accepted) }
+}
+
+function moduleItem(name, choice, accepted) {
+  const item = audibleItem(name, () => choice, accepted)
+  if (choice.before) {
+    item.before = choice.before
+    item.tool.title = 'Hear ' + name + ' · ' + choice.before.name + ' before level'
+    item.tool.setAttribute('aria-description', item.tool.title)
   }
+  return item
+}
+
+export function insertItem(target, kind) {
+  const name = labels[kind]
+  const choice = insertChoice(editor.session, target, kind)
+  const show = (node) => open(node.id)
+  if (kind === 'parallel') return cmd(name, () => accept(() => choice, show))
+  return moduleItem(name, choice, show)
 }
 
 function changes(m, { parked, inputs, output }) {
@@ -42,7 +80,7 @@ function changes(m, { parked, inputs, output }) {
 
 export function exchangeItem(m, kind) {
   const choice = exchangeChoice(editor.session, m, kind)
-  const item = audibleItem(labels[kind], () => choice)
+  const item = moduleItem(labels[kind], choice)
   const icon = kind === m.kind ? 'check' : m.variants?.[kind] ? 'clock' : ''
   return { ...item, icon, ...changes(m, choice) }
 }

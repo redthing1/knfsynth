@@ -611,6 +611,13 @@ body {
   overflow: auto;
 }
 
+.module-listen {
+  justify-content: space-between;
+  padding: 2px 7px 4px 11px;
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+  border-bottom: 1px solid var(--knf-grid);
+}
 .source-picker .add-as {
   gap: 5px;
   padding: 2px 3px 5px;

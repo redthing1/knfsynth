@@ -28,7 +28,7 @@ import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
-import { exchangeItem, switchType } from '../workspace/module_items.js'
+import { moduleMenu, exchangeItem, switchType } from '../workspace/module_items.js'
 import { frame, part, val, param, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
@@ -110,7 +110,7 @@ function cap(m, big, stack) {
   const type = synths.includes(m.kind) ? synths : effects.includes(m.kind) ? effects : null
   const options = () => type.map((kind) => exchangeItem(m, kind))
   const label = type
-    ? menu(
+    ? moduleMenu(
         'Exchange ' + title,
         () => (b ? scoped(options(), false) : options()),
         title,

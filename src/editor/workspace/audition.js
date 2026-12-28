@@ -84,7 +84,7 @@ function audition(prepare, report, label) {
       dialog = button.closest('dialog')
       dialog?.addEventListener('close', stop)
       pressed(button, true)
-      audio.audition(patch)
+      audio.audition(patch, { monitor: candidate.monitor })
       if (!editor.playing || !patch.seq.events.some((e) => e.pad === (pad?.id || ''))) {
         const alt = pad && scope ? scope === 'B' : !!event.shiftKey
         note = true

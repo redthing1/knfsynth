@@ -40,7 +40,7 @@ export function transport(close, accept) {
     original.disabled = !candidate
     pressed(original, comparing)
     accept.disabled = !allowed || comparing
-    if (started) audio.audition(comparing ? null : candidate, true)
+    if (started) audio.audition(comparing ? null : candidate, { whole: true })
   }
 
   function select(next, canAccept, autoplay) {

@@ -462,7 +462,7 @@ test('accepting a trial switches directly to the new document on the playing clo
   const b = library.get('linden').open().patch
   const patch = patternFit(a, b).build().patch
   audio.program(a)
-  audio.audition(patch, true)
+  audio.audition(patch, { whole: true })
   audio.program(patch, '', { replace: true })
   const graphs = messages.filter((m) => m.type === 'program')
   assert.deepEqual(

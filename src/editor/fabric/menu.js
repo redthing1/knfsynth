@@ -41,7 +41,8 @@ function optionList(name, options, selected, choose) {
   const marked = options.some((o) => o.icon)
   list.setAttribute('role', paired ? 'group' : commands ? 'menu' : 'listbox')
   list.setAttribute('aria-label', name)
-  const items = options.map(({ name, icon, hint, help }, i) => {
+  const items = options.map(({ name, icon, hint, help, heading }, i) => {
+    if (heading) list.append(heading)
     const b = button(name, {
       text: name,
       icon,

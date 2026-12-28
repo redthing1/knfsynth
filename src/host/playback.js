@@ -69,10 +69,10 @@ function playback(port, { update, error }) {
   }
   // an audition is a temporary graph over the same keys and transport.
   // the document and its listening controls still belong to the editor.
-  function audition(p, whole = false) {
+  function audition(p, { whole = false, monitor = '' } = {}) {
     if (!active || (!trial && !p)) return
     flush()
-    trial = p && { patch: p, whole }
+    trial = p && { patch: p, whole, monitor }
     if (deliver) publishTrial()
   }
   function publishTrial() {
@@ -85,7 +85,7 @@ function playback(port, { update, error }) {
       solo: p ? '' : active.solo,
       revision: ++rev
     })
-    post(p ? { type: 'listen', id: '', band: '' } : listen)
+    post(p ? { type: 'listen', id: trial.monitor, band: '' } : listen)
   }
   function program(
     p,

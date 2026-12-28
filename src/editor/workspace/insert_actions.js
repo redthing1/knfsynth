@@ -1,10 +1,9 @@
-import { effectsFor, labels, limits } from '../../knf/patch/catalog.js'
-import { menu } from '../fabric/controls.js'
+import { effectsFor, limits } from '../../knf/patch/catalog.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
-import { insert, clean, remove } from '../model/compose.js'
+import { clean, remove } from '../model/compose.js'
 import { chainNodes } from '../model/patch.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
@@ -12,6 +11,7 @@ import { changeOrder, rename, scoped } from './commands.js'
 import { editor, get, part, strokeLabel } from './context.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
+import { moduleMenu, insertItem } from './module_items.js'
 import { open } from './navigation.js'
 
 function edit(name, change) {
@@ -41,20 +41,16 @@ function insertButton(owner, { compact = false, name } = {}) {
   const room = freeSlots(b)
   const build = () => addFx(owner, b, room)
   const button = compact
-    ? menu(label, build, '', 'key add-insert', 'plus')
-    : menu(label, build, '+ FX')
+    ? moduleMenu(label, build, '', 'key add-insert', 'plus')
+    : moduleMenu(label, build, '+ FX')
   return limit(button, room)
 }
 
 function addFx(owner, parent, room) {
   const s = editor.session
   const effects = effectsFor(parent)
-  const models = room >= 3 ? [...effects, 'parallel'] : effects
-  const options = models.map((kind) =>
-    cmd(labels[kind], () =>
-      edit('Add ' + labels[kind], (p) => s.localize(insert(p, owner, kind), parent?.pad))
-    )
-  )
+  const options = effects.map((kind) => insertItem(owner, kind))
+  if (room >= 3) options.push(insertItem(owner, 'parallel'))
   if (!owner && groups.canAdd(s.p)) options.push(cmd('Group parts…', () => editGroup()))
   return parent ? scoped(options) : options
 }

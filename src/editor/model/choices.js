@@ -1,25 +1,53 @@
 import { labels } from '../../knf/patch/catalog.js'
+import { chain, insert } from './chain.js'
 import { addSource } from './compose.js'
+import { groups } from './groups.js'
 import { replace, exchangePlan } from './exchange.js'
-import { copy, lookup } from './patch.js'
+import { copy, lookup, partEnabled, read } from './patch.js'
 import { inputSettings } from './oscillators.js'
 import { validate } from './material.js'
 
+// choose the note at the input of the edited path. a new parallel path
+// starts at zero, so listen before that fader until it joins the sum.
+function destination(s, target) {
+  if (!target || (target.kind !== 'lane' && !chain.isInsert(target))) return {}
+  const { through, stage, lane } = chain.locate(s.p, target)
+  const path = lane ? [...through, { stage, lane }] : through
+  const group = path.find((step) => step.stage.kind === 'groups')?.lane
+  const before = path.findLast(({ lane }) => !s.val(lane, 'level'))?.lane
+  return { group, before }
+}
+
+function inputs(s, patch, group) {
+  if (!group) return patch.parts
+  const routed = patch.parts.filter((b) => b.output === group.id || groups.feed(b, group))
+  const active = routed.filter((b) => {
+    const scope = s.scope && b.pad + s.scope
+    if (!partEnabled(b, patch.local[scope])) return false
+    if (b.output === group.id) return true
+    const send = groups.feed(b, group)
+    return read(patch, send, 'on', scope) && read(patch, send, 'level', scope)
+  })
+  return active.length ? active : routed
+}
+
 // the candidate and the committed edit go through the same patch operation.
 // only listening needs a copy. the live session owns undo, ids and local scope.
-function preview(session, owner, apply) {
+function preview(session, owner, apply, { group, before } = {}) {
   const patch = copy(session.p)
   const part = owner && patch.parts.find((b) => b.id === owner.id)
   apply(patch, part)
-  const padId = part?.pad || session.pad
+  const sources = part ? [part] : inputs(session, patch, group)
+  const padId = (sources.find((b) => b.pad === session.pad) || sources[0])?.pad ?? session.pad
   const pad = patch.pads.find((d) => d.id === padId)
-  const parts = part ? [part] : patch.parts.filter((b) => b.pad === padId)
-  return { patch: validate(patch), pad, parts, scope: session.scope }
+  const parts = sources.filter((b) => b.pad === padId)
+  return { patch: validate(patch), pad, parts, scope: session.scope, monitor: before?.id }
 }
 
-function choice(session, owner, name, apply) {
+function choice(session, owner, name, apply, path) {
   return {
-    hear: () => preview(session, owner, apply),
+    before: path?.before,
+    hear: () => preview(session, owner, apply, path),
     commit() {
       return session.edit(name, (p) => apply(p, owner))
     }
@@ -36,11 +64,23 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
   })
 }
 
+export function insertChoice(s, target, kind) {
+  const owner = s.owners.get(target?.id)
+  const apply = (p) => {
+    const at = target && lookup(p, target.id)
+    const node = insert(p, at, kind)
+    return s.localize(node, owner?.pad, p)
+  }
+  return choice(s, owner, 'Add ' + labels[kind], apply, destination(s, target))
+}
+
 export function exchangeChoice(s, m, kind) {
+  const path = destination(s, m)
   const owner = s.owners.get(m.id)
   return {
     ...exchangePlan(s.p, owner, m, kind),
-    hear: () => preview(s, owner, (p) => replace(p, lookup(p, m.id), kind)),
+    before: path.before,
+    hear: () => preview(s, owner, (p) => replace(p, lookup(p, m.id), kind), path),
     commit: () => s.swapModule(m, kind)
   }
 }

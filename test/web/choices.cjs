@@ -5,7 +5,9 @@ const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { sourceChoice, exchangeChoice } = require('../../src/editor/model/choices.js')
+const { play, difference } = require('./support/stereo.cjs')
+const { groups } = require('../../src/editor/model/groups.js')
+const { sourceChoice, exchangeChoice, insertChoice } = require('../../src/editor/model/choices.js')
 const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 
@@ -167,4 +169,73 @@ test('audition borrows the project or held keys and can start a note during a re
   const started = tick()
   assert.equal(started.count, 2)
   assert.equal(started.key, 52)
+})
+
+test('a silent branch is audible before its fader without touching the running mix', async () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const branch = insertChoice(s, part, 'parallel').commit().lanes[1]
+  const subpath = insertChoice(s, branch, 'parallel').commit().lanes[0]
+  const prior = copy(s.p)
+  const filter = insertChoice(s, subpath, 'ladder')
+  const { patch, monitor } = filter.hear()
+  assert.equal(monitor, branch.id)
+  assert.deepEqual(s.p, prior)
+  assert.deepEqual(play(patch)().samples, play(prior)().samples)
+
+  const player = engine(48000)
+  const audio = playback({ started: true }, {})
+  audio.attach(player.message)
+  audio.program(s.p, '', { restart: true })
+  audio.listen(part.id)
+  audio.audition(patch, { monitor })
+  await audio.hit({ key: 48, v: 109, id: 'hit' })
+  const samples = new Float32Array(4096)
+  player.render(samples, new Float32Array(samples.length))
+  const expected = play(patch, branch)(samples.length).samples
+  assert.ok(expected.some((x) => Math.abs(x) > 0.001))
+  assert.ok(difference(samples, expected) < 1e-5)
+  assert.ok(difference(samples, play(prior)(samples.length).samples) > 0.001)
+
+  audio.audition(null)
+  const node = filter.commit()
+  assert.deepEqual(s.p, patch)
+  assert.equal(subpath.fx.at(-1), node)
+  assert.equal(branch.level, 0)
+  assert.equal(exchangeChoice(s, node, 'body').hear().monitor, branch.id)
+  s.undo()
+  assert.deepEqual(s.p, prior)
+})
+
+test('a group previews a pad feeding the insert, including a send through a nested path', () => {
+  const s = sound('kit')
+  const arm = s.p.parts.find((b) => b.pad !== s.pad)
+  const output = groups.add(s.p, [], 'Air', [arm])
+  const branch = insertChoice(s, output, 'parallel').commit().lanes[0]
+  const load = insertChoice(s, branch, 'chorus')
+  const { patch, pad, parts, monitor } = load.hear()
+  assert.notEqual(pad.id, s.pad)
+  assert.equal(pad.id, arm.pad)
+  assert.deepEqual(
+    parts.map((b) => b.id),
+    [arm.id]
+  )
+  assert.equal(monitor, undefined)
+  const chorus = load.commit()
+  assert.deepEqual(s.p, patch)
+  assert.equal(exchangeChoice(s, chorus, 'room').hear().pad.id, arm.pad)
+})
+
+test('inserting on one drum stroke affects only its sound and matches the audition', () => {
+  const s = sound('kit')
+  const arm = s.p.parts.find((b) => b.name === 'Wires')
+  s.select(arm.pad, 'B')
+  const play = (p, alt) => renderNote(p, { keys: [s.padData.key], pad: arm.pad, alt, frames: 4800 })
+  const resonator = insertChoice(s, arm, 'body')
+  const { patch, scope } = resonator.hear()
+  assert.equal(scope, 'B')
+  assert.deepEqual(play(patch, false), play(s.p, false))
+  assert.notDeepEqual(play(patch, true), play(s.p, true))
+  resonator.commit()
+  assert.deepEqual(patch, s.p)
 })

@@ -307,7 +307,7 @@ test('a whole-sound audition keeps host lanes bound to the current sound', () =>
   const other = lookup(candidate, candidate.automation[0])
   assert.equal(original.id, other.id)
   const previous = other.value
-  audio.audition(candidate, true)
+  audio.audition(candidate, { whole: true })
   assert.equal(packets[0].whole, true)
   host.receive({ rate: 48000, values: [[Number(original.id.slice(1)), 'value', 84]] })
   assert.equal(original.value, 84)
