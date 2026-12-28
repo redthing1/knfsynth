@@ -181,8 +181,7 @@ void source_voices::render(
         cursor = hand.render(m, drawing_as<contact_pattern>(shape), slice, out, outlet);
       },
       [&](partial_source& bank) {
-        out.monitor_detail = outlet != 0;
-        cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out);
+        cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out, outlet);
       },
       [&](sample_source& sample) {
         cursor = sample.render(m, drawing_as<recording>(shape), slice, out.audio);

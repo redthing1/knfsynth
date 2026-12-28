@@ -11,7 +11,7 @@ namespace knf::dsp {
 // modulation uses the centre signal. a source can also supply a
 // difference signal for the two channels entering a part's processors.
 //
-// detail is the secondary output. a temporary frame preview must not
+// detail is the secondary output. a temporary preview must not
 // replace that output or change the signal sent to linked oscillators.
 struct source_output {
   sample_block audio, detail, side, detail_side;
@@ -109,7 +109,11 @@ struct partial_source {
   std::array<component, partial_bank::capacity> components{};
   double age{}, selected_age{};
   double render(
-      const control_values&, const partial_bank&, const render_slice&, source_output&
+      const control_values&,
+      const partial_bank&,
+      const render_slice&,
+      source_output&,
+      unsigned outlet
   ) noexcept;
 };
 

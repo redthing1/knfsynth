@@ -9,17 +9,7 @@ import { read } from '../../workspace/readout.js'
 import { drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
 import { regionPlot } from './region.js'
-import {
-  measure,
-  data,
-  state,
-  frame,
-  index,
-  choose,
-  height,
-  number,
-  values
-} from './state.js'
+import { measure, data, state, frame, index, choose, height, number, values } from './state.js'
 
 function actions(m, plot, iAt) {
   onContext(plot, (_, point) => {
@@ -155,7 +145,7 @@ export function barGraph(m) {
     }
     scale(ticks)
   }
-  const region = val(m, 'window') && regionPlot(m, follow)
+  const region = val(m, 'window') ? regionPlot(m, follow) : null
   if (!region && v.mode === 'Ring') {
     live(axis, () => follow(measure(m)))
     activePlot(axis, m, (info) => follow(measure(m, info)))

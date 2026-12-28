@@ -398,7 +398,7 @@ function workspace() {
   if (!draw) v.drawingId = null
   // a different stroke or undo can change both the selection and its audio outlet.
   const spectral = s.band === 'harmonics' || s.band === 'tableGroup'
-  if (s.band === 'frame' || s.band === 'contact' || spectral) {
+  if (['frame', 'contact', 'partial'].includes(s.band) || spectral) {
     if (
       s.monitor !== v.drawingId ||
       (spectral && harmonicSelection(get(s.monitor)).v.mode === 'Wave')

@@ -90,6 +90,7 @@ struct harmonic {
   coefficient first, last;
   double ring;
   ramp selection;
+  bool preview;
 
   bool start(
       partial& tone,
@@ -168,6 +169,13 @@ public:
     // both clocks advance even when this end of a moving split is silent.
     phase = signal::fraction(start + step * length);
     if (h.start(pair[count], length, step, start, time, level, selected)) {
+      if (h.preview) {
+        // A moving group boundary can give one partial two audible components.
+        auto tone = pair[count];
+        for (unsigned i = first; i < first + length; ++i) {
+          output.preview[i] += tone.next();
+        }
+      }
       ++count;
       if (count == pair.size()) {
         run(std::span(pair));
@@ -192,8 +200,14 @@ double partial_source::render(
     const control_values& m,
     const partial_bank& bank,
     const render_slice& slice,
-    source_output& out
+    source_output& out,
+    unsigned outlet
 ) noexcept {
+  out.monitor_detail = outlet == 1;
+  out.monitor_preview = outlet > 1;
+  if (out.monitor_preview) {
+    std::fill_n(out.preview.begin(), slice.frames, 0);
+  }
   const partial_region region(m, slice.hz);
   const auto count = bank.group.size();
   std::array<component_step, partial_bank::capacity> steps;
@@ -238,7 +252,7 @@ double partial_source::render(
       const auto& [step, weight] = steps[i];
       const auto end = moving ? right[i] : left[i];
       const double decay = bank.rings.empty() ? 0 : bank.rings[i];
-      const harmonic wave{left[i], end, decay, {weight(start), weight.step}};
+      const harmonic wave{left[i], end, decay, {weight(start), weight.step}, outlet == i + 2};
       sum.add(wave, step, phase.plain, plain, 1, false);
       sum.add(wave, step * region.transpose, phase.selected, selected, region.strength, true);
     }

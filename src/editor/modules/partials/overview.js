@@ -26,9 +26,9 @@ function add(wave, level, phase, cycles) {
   }
 }
 
-function solo(m) {
+function solo(m, band) {
   const s = editor.session
-  return s.monitor === m.id && s.band === 'group'
+  return s.monitor === m.id && s.band === band
 }
 
 // Phase is easier to judge in a waveform. Reconstruct just the selected
@@ -41,8 +41,10 @@ function preview(m) {
     const wave = new Float64Array(1025)
     let peak = 1e-8
     const { ratios, weights, gain, transpose } = measure(m)
-    const selected = solo(m)
+    const selected = solo(m, 'group')
+    const single = solo(m, 'partial') ? index(m) : -1
     for (let i = 0; i < ratios.length; i++) {
+      if (single >= 0 && single !== i) continue
       if (!selected) add(wave, f.levels[i] * (1 - weights[i]), f.phases[i], ratios[i])
       add(wave, f.levels[i] * weights[i] * gain, f.phases[i], ratios[i] * transpose)
     }
@@ -108,7 +110,7 @@ function spectrumPlot(m, detail = false) {
   function render(info, age = 0, selected = 0) {
     const t = info?.cursor?.[m.id] ?? start()
     const { weights, gain } = measure(m, info)
-    const only = solo(m)
+    const only = solo(m, 'group')
     const { points, rings } = data(m)
     math.spectrum(points, t, values)
     let dry = '',

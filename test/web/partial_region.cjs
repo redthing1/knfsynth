@@ -28,6 +28,19 @@ function experiment(n = 32, over = {}) {
 const rms = (w) => Math.sqrt(w.reduce((s, x) => s + x * x, 0) / w.length)
 const db = (a, b) => 20 * Math.log10(a / b)
 
+test('Listening to one partial includes both sides of a group edge', () => {
+  const { p, m, x } = experiment(12, { centre: 6, radius: 4, tune: -5, gain: 2 })
+  const index = 3
+  const isolated = play(p, m, 'partial', index)(4096).samples
+  const levels = x.points[0].levels
+  const level = levels[index]
+  levels.fill(0)
+  levels[index] = level
+  const single = play(p, m)(4096).samples
+  assert.ok(rms(single) > 0)
+  assert.ok(error(single, isolated) < 1e-6)
+})
+
 test('Fixed bands follow actual frequency. Key tracking follows the same harmonic', () => {
   const { m, x } = experiment(16, { centre: 8, radius: 1, tracking: 0, gain: -48 })
   const peak = (key) => Array.from(math.partials(m, key).weights).findIndex((v) => v > 0.999) + 1

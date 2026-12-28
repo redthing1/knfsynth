@@ -10,6 +10,7 @@ import {
   harmonicSelection,
   tableGroupName,
   contactSelection,
+  partialSelection,
   val,
   sendName
 } from './context.js'
@@ -34,6 +35,7 @@ function monitor(id, band = '') {
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'mode') index = modeSelection(get(id)).i
   if (s.band === 'contact') index = contactSelection(get(id)).i
+  if (s.band === 'partial') index = partialSelection(get(id)).i
   let cycle
   if (s.band === 'harmonics') {
     const { v, samples, aligned } = harmonicSelection(get(id))
@@ -93,6 +95,7 @@ function tapName(m, band) {
   if (band === 'mode') return 'Selected resonance'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
   if (band === 'contact') return 'Selected contact'
+  if (band === 'partial') return 'Selected partial'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'amp') return m.name + ' output'
@@ -142,15 +145,15 @@ function monitorLabel() {
       return (v.i === v.last ? 'Harmonic ' : 'Harmonics ') + harmonicRange(v.i, v.last)
     }
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
+    if (s.band === 'partial') return 'Partial ' + (partialSelection(m).i + 1)
     if (s.band === 'contact') {
       const i = contactSelection(m).i
       return contact.name(val(m, 'contacts')[i], i)
     }
     return tapName(m, s.band)
   }
-  const name = m
-    ? [part(m.id)?.name, labelFor(m)].filter(Boolean).join(' · ')
-    : 'Solo · ' + solo.name
+  const owner = m && m.id !== editor.view.drawingId && part(m.id)
+  const name = m ? [owner?.name, labelFor(m)].filter(Boolean).join(' · ') : 'Solo · ' + solo.name
   const label =
     m && solo
       ? 'Return to solo · ' + solo.name

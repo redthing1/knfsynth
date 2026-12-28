@@ -2,12 +2,12 @@
 const { engine } = require('../setup.cjs')
 const { validate } = require('../../../src/editor/model/material.js')
 
-function play(patch, probe, band = '') {
+function play(patch, probe, band = '', index = 0) {
   validate(patch)
   const audio = engine(48000)
   const post = audio.message
   post({ type: 'program', patch, restart: true })
-  if (probe) post({ type: 'listen', id: probe.id, band })
+  if (probe) post({ type: 'listen', id: probe.id, band, index })
   post({ type: 'on', key: 48, v: 109, id: 'hit' })
   return (frames = 18000) => {
     const samples = new Float32Array(frames)

@@ -83,7 +83,7 @@ function notify(type, object) {
         (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
         (s.band === 'wet' && !stereoEffects.includes(get(s.monitor).kind)) ||
         (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
-        (s.band === 'group' && get(s.monitor).kind !== 'bank'))
+        (['group', 'partial'].includes(s.band) && get(s.monitor).kind !== 'bank'))
     )
       viewListen('')
     // settle pins and module selections before the host takes its snapshot.

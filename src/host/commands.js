@@ -64,6 +64,8 @@ function commands() {
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
         if (m.band === 'tableGroup')
           return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 2 }
+        if (m.band === 'partial')
+          return { type: m.type, id: id(m.id), outlet: 2 + m.index }
         return {
           type: m.type,
           id: id(m.id),

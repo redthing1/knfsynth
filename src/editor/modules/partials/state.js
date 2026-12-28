@@ -1,43 +1,23 @@
 import { math } from '../../../host/wasm/module.js'
 import { fields, limits } from '../../../knf/patch/catalog.js'
 import { ms } from '../../fabric/parameter.js'
-import { bank } from '../../model/bank.js'
 import { clamp } from '../../model/patch.js'
-import { val, editor, part, signal, soundingPitch } from '../../workspace/context.js'
+import { val, part, partialSelection, signal, soundingPitch } from '../../workspace/context.js'
+import { followSelection } from '../../workspace/listening.js'
 import { refresh } from '../../workspace/live.js'
 import { tuningScale } from '../drawing.js'
 import { fieldIndex } from '../field.js'
 
 const data = (m) => val(m, 'partials')
-const opening = new WeakMap()
-function initial(m) {
-  const drawing = data(m)
-  if (!opening.has(drawing)) opening.set(drawing, bank.strongest(drawing))
-  return opening.get(drawing)
-}
-
-const selection = (m) => editor.session.frameKey(m, 'partial')
-const state = (m) => {
-  const key = selection(m)
-  const moving = data(m).points.length > 1
-  const v = (editor.view.frames[key] ||= {
-    mode: 'Level',
-    i: initial(m),
-    left: 0
-  })
-  if (!moving && v.mode === 'Curves') v.mode = 'Level'
-  return v
-}
-
+const state = (m) => partialSelection(m, true)
 const frame = (m) => data(m).points[fieldIndex(m)]
-// painting an overview must not create a saved editor selection.
-const index = (m, editing = false) => {
-  const i = editing ? state(m).i : (editor.view.frames[selection(m)]?.i ?? initial(m))
-  return Math.min(i, data(m).group.length - 1)
-}
+const index = (m, editing) => partialSelection(m, editing).i
 
 const choose = (m, i) => {
-  state(m).i = i
+  const v = state(m)
+  if (v.i === i) return
+  v.i = i
+  followSelection(m, 'partial')
   refresh()
 }
 

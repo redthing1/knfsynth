@@ -4,6 +4,7 @@ import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
 import { axes } from '../model/resonator.js'
+import { bank } from '../model/bank.js'
 import { recall } from './recall.js'
 
 // one workspace per window. selecting a document also selects its view and undo history.
@@ -109,6 +110,22 @@ export function contactSelection(m) {
   const selected = (editor.view.frames[id] ||= { i: 0 })
   selected.i = Math.min(selected.i, val(m, 'contacts').length - 1)
   return selected
+}
+
+// Looking at the rack shouldn't save an editor selection.
+const initialPartial = new WeakMap()
+export function partialSelection(m, editing = false) {
+  const key = editor.session.frameKey(m, 'partial')
+  const drawing = val(m, 'partials')
+  let v = editor.view.frames[key]
+  if (!v) {
+    if (!initialPartial.has(drawing)) initialPartial.set(drawing, bank.strongest(drawing))
+    v = { mode: 'Level', i: initialPartial.get(drawing), left: 0 }
+    if (editing) editor.view.frames[key] = v
+  }
+  v.i = Math.min(v.i, drawing.group.length - 1)
+  if (drawing.points.length === 1 && v.mode === 'Curves') v.mode = 'Level'
+  return v
 }
 
 export function cycleSelection(m) {

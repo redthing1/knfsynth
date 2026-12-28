@@ -18,6 +18,7 @@ import { clamp } from '../../model/patch.js'
 import { editor, val } from '../../workspace/context.js'
 import { pair, choice, knob, segments } from '../../workspace/controls.js'
 import { live, refresh } from '../../workspace/live.js'
+import { tap } from '../../workspace/listening.js'
 import { say, ask } from '../../workspace/messages.js'
 import { into } from '../../workspace/scroll.js'
 import { beatMenu } from '../beats.js'
@@ -142,11 +143,11 @@ export function bankEditor(m) {
   )
   const inspect = row(
     'bank-inspect',
-    row('pair partial-index', span('pair-name', 'Partial'), navigator(m)),
+    row('pair partial-index', span('pair-name', 'Partial'), navigator(m), tap(m, 'partial')),
     ...Object.keys(values).map((k) => readout(m, k)),
     enabled
   )
-  const band = val(m, 'window')
+  const band = !!val(m, 'window')
   const chart = panel(
     'bank-top',
     header,
