@@ -109,9 +109,7 @@ function tap(m, band = stereoEffects.includes(m.kind) ? 'wet' : '') {
     },
     'icon monitor'
   )
-  if (band === 'wet') el.title += ' · Effect only, before Mix and bypass'
-  if (m.kind === 'lane') el.title += ' · Before level'
-  el.title += ' · Hold to audition, click to keep'
+  el.title = name + (m.kind === 'lane' ? ' · Pre-fader' : '') + ' · Hold to listen'
   el.addEventListener('pointerdown', (e) => pressTap(e, m.id, band))
   el.dataset.tap = m.id
   el.dataset.band = band

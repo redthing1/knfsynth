@@ -132,7 +132,7 @@ export function oscillatorUse(s, m, key) {
   const voices = s.val(m, 'unison')
   if (key !== 'unison' && voices === 1) return { idle: true, label: 'One voice' }
   if (key === 'spacing' && voices < 4)
-    return { idle: true, label: 'Add an inner pair with four or more voices' }
+    return { idle: true, label: 'Needs 4+ voices' }
   const clock = mode?.id === 'sync'
   if (mode && (clock || key === 'stereo')) {
     const audible = hasLevel(s, m)

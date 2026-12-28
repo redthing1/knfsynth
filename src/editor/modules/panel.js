@@ -136,9 +136,8 @@ function cap(m, big, pages, homePath) {
     : button(title, () => highlight(m.id), 'flat node-title')
   if (type) label.append(symbol('down'))
   if (chain.reorderable(m)) label.dataset.insert = m.id
-  if (m.kind === 'amp') label.title = 'Drag along the main path to move the envelope'
-  else if (title !== patchLabels[m.kind])
-    label.title = title + ' · ' + patchLabels[m.kind] + ' · choose engine'
+  if (m.kind === 'amp') label.title = 'Drag to move envelope'
+  else if (title !== patchLabels[m.kind]) label.title = patchLabels[m.kind]
   const n = head('module-title', power(m), label)
   if (homePath) {
     const { stage, lane } = homePath

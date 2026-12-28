@@ -49,8 +49,7 @@ function audition(prepare, report, label) {
     label ? 'icon hear' : 'key hear',
     label ? symbol('headphones') : [symbol('right'), 'Hear']
   )
-  const hint = s.kit && !s.scope ? ' · Shift for the other stroke' : ''
-  button.title = (label ? label + ' · ' : '') + 'Hold to listen in this patch' + hint
+  button.title = (label || 'Hold to listen') + (s.kit && !s.scope ? ' · Shift for alternate' : '')
   let release,
     dialog,
     key,

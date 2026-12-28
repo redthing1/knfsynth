@@ -290,7 +290,7 @@ function workingBar(fields, add) {
   recall.append(symbol('down'))
   recall.disabled = !views().length
   const arm = short(
-    'Capture the current positions. Then move controls on this strip and save a macro.',
+    'Move controls to record a macro',
     'Start macro',
     () => captureMacro(fields)
   )
@@ -343,7 +343,7 @@ function strip() {
     rail.append(...fields.map((c) => workingCard(c, group, origin)))
   }
   if (!rail.childElementCount)
-    rail.append(span('quiet', 'Point at a control and press Q to keep it here.'))
+    rail.append(span('quiet', 'Hover a control and press Q'))
   tray.append(rail)
   requestAnimationFrame(() => {
     if (rail.isConnected) {

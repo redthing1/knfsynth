@@ -23,8 +23,8 @@ function field(m, k, node, wrap = true) {
     name = title(s.p, m, k)
   node.dataset.control = a
   node.setAttribute('aria-label', name)
-  const hint = d.hint ? name + ' · ' + d.hint : name
-  node.title = hint
+  const hint = d.hint || (node.textContent === d.name ? '' : d.name)
+  if (hint) node.title = hint
   if (
     canDrive(m) &&
     (k === 'depth' || Object.hasOwn(stackControls, k) || (m.kind === 'table' && scanControl(k)))
@@ -32,7 +32,7 @@ function field(m, k, node, wrap = true) {
     live(node, (n) => {
       const use = oscillatorUse(s, m, k)
       n.classList.toggle('unwired', !!use?.idle)
-      const title = use ? hint + ' · ' + use.label : hint
+      const title = use?.label || hint
       if (n.title !== title) n.title = title
     })
   }
@@ -41,12 +41,12 @@ function field(m, k, node, wrap = true) {
   box.dataset.knob = a
   if (d.span && targetTypes.has(m.kind)) {
     box.dataset.target = a
-    box.append(assignmentMark(m, k, node, name))
+    box.append(assignmentMark(m, k, node, d.name))
   }
   if (s.applies(m)) {
     if (s.local) {
       const l = icon(
-        'Return ' + name + ' to shared value',
+        'Restore shared ' + d.name,
         'links',
         () => s.clearLocal(m, k),
         'restore'
@@ -56,14 +56,14 @@ function field(m, k, node, wrap = true) {
         const own = s.has(m, k)
         l.hidden = !own
         n.classList.toggle('exception', own)
-        if (own) l.title = 'Share again · ' + param(m, k).format(m[k])
+        if (own) l.title = 'Restore ' + param(m, k).format(m[k])
       })
     } else {
       const stroke = ['A', 'B'].filter((x) => s.has(m, k, s.pad + x))
       if (stroke.length) {
         const hit = s.padData
         const badge = short(
-          stroke.map((x) => (x === 'A' ? hit.main : hit.alt)).join(' & ') + ' has a separate value',
+          stroke.map((x) => (x === 'A' ? hit.main : hit.alt)).join(' & ') + ' override',
           stroke.map((x) => (x === 'A' ? hit.main : hit.alt)[0]).join(''),
           () => selectPad(s.pad, stroke[0]),
           'exception-tag'
@@ -133,7 +133,7 @@ function source(m, style = 'source', name = m.name, activate) {
   const label = span('source-name', name.slice(0, name.length - suffix.length))
   const b = tint(
     short(
-      m.name + ' · click for assignments, drag to a control',
+      m.name + ' · Drag to assign',
       label,
       activate ?? (() => follow({ from: m.id })),
       style

@@ -21,7 +21,7 @@ function read(name, value, scope) {
       ? pad.name + (grouped ? choke.suffix(pad) : ' · ' + parts)
       : parts + '  ·  ' + routes + (routes === 1 ? ' route' : ' routes')
     const label = span('patch-caption', caption)
-    label.title = grouped ? caption + ' · ' + parts : caption
+    if (grouped) label.title = parts
     n.replaceChildren(label)
   } else {
     n.replaceChildren(

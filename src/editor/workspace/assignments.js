@@ -34,10 +34,10 @@ function movement(m, key, node, links) {
   })
 }
 
-export function assignmentMark(m, key, node, name) {
+export function assignmentMark(m, key, node, control) {
   const links = incoming(editor.session.p, m.id, key)
   const button = short(
-    'Modulate ' + name + ' · hold V to peek',
+    'Modulate ' + node.getAttribute('aria-label'),
     '',
     (e) => editor.redraw.routes(e.currentTarget),
     'mod-mark'
@@ -45,6 +45,7 @@ export function assignmentMark(m, key, node, name) {
   button.setAttribute('aria-haspopup', 'dialog')
   button.setAttribute('aria-expanded', 'false')
   if (!links.length) {
+    button.title = 'Modulate ' + control
     button.append(span('mark-add', '+'))
     return button
   }
@@ -58,7 +59,7 @@ export function assignmentMark(m, key, node, name) {
     const via = get(link.via)
     labels.push(via ? from.name + ' × ' + via.name : from.name)
   }
-  button.title = labels.join(' · ') + ' → ' + name
+  button.title = labels.join(' · ') + ' → ' + control
   movement(m, key, node, links)
   return button
 }

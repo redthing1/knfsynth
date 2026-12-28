@@ -9,7 +9,7 @@ import { afterSources } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { live } from './live.js'
 import { sendAction, sendLink } from './sends.js'
-import { editor, get, partName, part, sendName } from './context.js'
+import { editor, get, partName, part } from './context.js'
 import { exchangeChoice } from '../model/choices.js'
 import { scoped } from './commands.js'
 import { audibleItem, moduleMenu } from './module_items.js'
@@ -92,11 +92,7 @@ function groupInput(lane) {
     () => editGroup(lane),
     members.length ? 'group-input' : 'group-input sends-only'
   )
-  edit.title =
-    [
-      ...members.map((port) => (owner.sources ? port.name : partName(port.node))),
-      ...sent.map((send) => sendName(send) + ' (send)')
-    ].join(' + ') || (owner.sources ? 'Choose sources' : 'Choose parts')
+  if (!members.length && !sent.length) edit.title = owner.sources ? 'Choose sources' : 'Choose parts'
   return edit
 }
 

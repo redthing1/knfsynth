@@ -43,22 +43,22 @@ const stackControls = {
   unison: number('Voices', 1, 1, 16, '', 0, { step: 1 }),
   detune: number('Detune', 9, 0, 100, 'ct', 100, {
     digits: 1,
-    hint: 'Maximum shift above and below centre pitch'
+    hint: 'Pitch spread per side'
   }),
-  scatter: { ...range('Scatter', 56), hint: 'Spread the starting phases of the voices' },
-  stereo: { ...range('Stereo', 72), hint: 'Spread the voices across the stereo field' },
+  scatter: { ...range('Scatter', 56), hint: 'Vary starting phase' },
+  stereo: { ...range('Stereo', 72), hint: 'Stereo width' },
   spacing: {
     ...percent('Spacing'),
-    hint: 'Pull inner voices toward the centre or push them toward the outside pair'
+    hint: 'Spread the inner voices'
   },
   wander: number('Wander', 0, 0, 30, 'ct', 30, {
     digits: 2,
-    hint: 'Let each voice drift independently around its tuning'
+    hint: 'Pitch drift per voice'
   }),
   wanderRate: number('Rate', 0.72, 0.04, 8, 'Hz', 4, {
     digits: 2,
     log: true,
-    hint: 'How often each voice heads for a new pitch'
+    hint: 'Drift speed'
   })
 }
 const tuningRatio = ratio('Ratio', 1, 0.125, 12)
@@ -92,10 +92,7 @@ const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
 const phaseModes = { reset: 'Reset', random: 'Random', flow: 'Flow' }
 const sourceLevel = (initial) => ({
   level: range('Level', initial),
-  pan: {
-    ...percent('Pan'),
-    hint: 'Place this source before processing. Audio connections keep the centre signal.'
-  }
+  pan: percent('Pan')
 })
 const oscillator = {
   on: toggle,
@@ -104,9 +101,9 @@ const oscillator = {
   phase: range('Phase'),
   restart: {
     ...choice('Phase start', Object.values(phaseModes)),
-    hint: 'Start at Phase, pick a new phase per note, or resume this voice'
+    hint: 'Flow continues from the last note'
   },
-  width: { ...range('Double', 8), hint: 'Blend in a second tone, up to 25 cents sharp' },
+  width: { ...range('Double', 8), hint: 'Second tone up to 25 cents sharp' },
   ...sourceLevel(80),
   link: choice(
     'Audio input',
@@ -130,22 +127,22 @@ const scan = {
 }
 const tableTravel = {
   clock: { ...scan.clock, initial: 3 },
-  reverse: { ...flag('Reverse', 0), hint: 'Play the path backwards with its modulation' },
+  reverse: flag('Reverse', 0),
   sync,
   time: time('Travel', 1200, 30000, 20),
-  end: { ...range('End', 100), hint: 'Last position in the scan' },
-  endRow: { ...range('End row'), hint: 'Last row in the scan' },
-  curve: { ...percent('Bend'), hint: 'Positive values reach the destination earlier' },
+  end: range('End', 100),
+  endRow: range('End row'),
+  curve: { ...percent('Bend'), hint: 'Positive reaches the end sooner' },
   fade: number('Return', 8, 0, 50, '%', 50, {
     digits: 1,
-    hint: 'Share of a loop spent fading back to its first sound'
+    hint: 'Loop crossfade'
   })
 }
 const tableCoordinates = {
-  seek: { ...scan.seek, hint: 'Position along the waves in each row' },
-  row: { ...range('Row'), hint: 'Fade between rows of waves' },
-  spreadX: { ...percent('Spread X'), hint: 'Send each voice to a different position in the row' },
-  spreadY: { ...percent('Spread Y'), hint: 'Send each voice to a different row' }
+  seek: scan.seek,
+  row: { ...range('Row'), hint: 'Blend rows' },
+  spreadX: { ...percent('Spread X'), hint: 'Spread voices across waves' },
+  spreadY: { ...percent('Spread Y'), hint: 'Spread voices across rows' }
 }
 // both heads read the same drawing. keep one set of units, ranges and scan modes.
 const pathControls = { ...tableCoordinates, ...tableTravel }
@@ -175,14 +172,14 @@ const geometries = ['String', 'Plate', 'Drum', 'Bell']
 const bridgeControls = {
   coupling: number('Couple', 0, 0, 18, 'Hz', 18, {
     digits: 2,
-    hint: 'Separation of two matched modes at full level · 4 Hz transfers energy in 125 ms'
+    hint: 'Coupling · 4 Hz transfers in 125 ms'
   }),
   partner: choice('Body B', ['Same', ...geometries]),
   interval: number('Interval', 0, -24, 24, 'st', 24, { digits: 2 }),
   ringB: time('Ring B', 1400, 6500),
-  felt: { ...range('Felt'), hint: 'Damp the second body while it rings' },
-  aim: { ...range('Hit B'), hint: 'Steer incoming energy between the bodies' },
-  pickup: { ...range('Hear B'), hint: 'Listen to their current motion' }
+  felt: { ...range('Felt'), hint: 'Damp body B' },
+  aim: { ...range('Hit B'), hint: 'Strike balance' },
+  pickup: { ...range('Hear B'), hint: 'Output balance' }
 }
 
 const filterPorts = {
@@ -191,7 +188,7 @@ const filterPorts = {
   fm: number('Filter FM', 0, -48, 48, 'st', 48, {
     digits: 2,
     noteOnly: true,
-    hint: 'Cutoff shift at full source amplitude, before its level and pan'
+    hint: 'Cutoff shift at full input'
   }),
   q: range('Reso', 20),
   mix: range('Mix', 100),
@@ -281,16 +278,16 @@ const bandControls = {
   radius: number('Radius', 5, 0.25, partialLimit, '', 24, {
     digits: 2,
     log: true,
-    hint: 'Harmonics from the centre to either edge'
+    hint: 'Half-width in harmonics'
   }),
   tracking: {
     ...range('Track', 100),
-    hint: '0% stays at a fixed frequency · 100% follows the note'
+    hint: '0% fixed · 100% follows pitch'
   },
   life: number('Length', 1, 0.0625, 16, '×', 4, {
     digits: 3,
     log: true,
-    hint: 'Scale the ring times inside the group'
+    hint: 'Group decay time'
   })
 }
 
@@ -325,7 +322,7 @@ const defs = {
     note: number('Pitch', 48, 12, 108, '', 0, { step: 1 }),
     cutAt: number('Full cut at', 1, 1, 127, '', 0, {
       step: 1,
-      hint: 'Softer hits in this choke group damp the ring. At 1 every hit cuts.'
+      hint: 'Softer hits damp instead of cutting'
     })
   },
   osc: {
@@ -334,7 +331,7 @@ const defs = {
     skew: range('Warp', 50),
     sub: {
       ...range('Divide'),
-      hint: 'Blend a half-speed sine into each voice before it modulates another oscillator'
+      hint: 'Mix in a sine one octave down'
     },
     ratio: tuningRatio,
     ...stackControls
@@ -376,15 +373,15 @@ const defs = {
     stretch: number('Stretch', 1, 0.25, 4, '×', 2, {
       digits: 3,
       log: true,
-      hint: 'Move the taps and stretch their tails without changing pitch'
+      hint: 'Stretch time, keep pitch'
     }),
     touch: {
       ...percent('Touch'),
-      hint: 'Soften or sharpen the attack, especially its upper bands'
+      hint: 'Soften or sharpen the attack'
     },
     seed: number('Seed', 0, 0, 999, '', 0, {
       step: 1,
-      hint: 'Change the noise in every band together'
+      hint: 'Reseed all bands'
     }),
     ...sourceLevel(55)
   },
@@ -399,7 +396,7 @@ const defs = {
     seed: number('Seed', 17, 1, 999, '', 0, { step: 1 }),
     ridges: {
       ...range('Ridges'),
-      hint: 'Catch on the same spots as you move back and forth. Seed changes the surface.'
+      hint: 'Repeat the texture on each pass'
     }
   },
   bank: {
@@ -435,25 +432,25 @@ const defs = {
   ladder: { ...ladderPorts, trim: filterTrim() },
   sweep: {
     ...filterPorts,
-    morph: { ...range('Morph'), hint: 'Low pass through the centre to high pass' },
-    band: { ...range('Centre'), hint: 'At the midpoint, blend from notch to band pass' },
+    morph: { ...range('Morph'), hint: 'Low pass to high pass' },
+    band: { ...range('Centre'), hint: 'Centre mix · notch to band pass' },
     push: filterDrive(8),
     trim: filterTrim()
   },
   transistor: {
     ...ladderPorts,
     trim: filterTrim(),
-    cells: { ...range('Cells', 75), hint: 'Bend the four stages harder as the signal rises' },
+    cells: { ...range('Cells', 75), hint: 'Drive per stage' },
     feedback: {
       ...percent('Return'),
-      hint: 'Left reinforces cutoff · right adds a peak two octaves below'
+      hint: 'Peak at cutoff or two octaves below'
     }
   },
   edge: {
     ...filterPorts,
     type: choice('Filter', ['Low pass', 'High pass']),
     push: filterDrive(10),
-    clip: { ...range('Clip', 70), hint: 'Move from the raw filter output to its clipped return' },
+    clip: { ...range('Clip', 70), hint: 'Blend in clipping' },
     trim: filterTrim()
   },
   drive: {
@@ -467,11 +464,11 @@ const defs = {
   string: {
     on: toggle,
     ...resonatorPitch,
-    decay: { ...time('Ring', 1400, 10000, 40), hint: 'Time for the fundamental to fall 60 dB' },
-    damp: { ...range('Damp', 38), hint: 'Shorten the upper partials while the low note rings' },
+    decay: { ...time('Ring', 1400, 10000, 40), hint: 'Time to fade 60 dB' },
+    damp: { ...range('Damp', 38), hint: 'Fade high tones faster' },
     position: number('Pick', 21, 2, 50, '%', 48, {
       digits: 1,
-      hint: 'Position along the string · 50% is the centre'
+      hint: '50% is the centre'
     }),
     mix: range('Mix', 100)
   },
@@ -497,7 +494,7 @@ const defs = {
     duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 }),
     pitch: number('Pitch', 0, -48, 48, 'st', 48, {
       digits: 2,
-      hint: 'Transpose all sources and key tracking in this part'
+      hint: 'Transpose part'
     })
   },
   env: {
@@ -594,7 +591,7 @@ const defs = {
     key: number('Key', 48, 12, 108, '', 0, { step: 1 }),
     hold: number('Gate', 0.8, 0.08, 32, 'steps', 0, {
       digits: 2,
-      hint: 'Key length · a fixed Amp Hold keeps its own duration'
+      hint: 'Amp Hold overrides note length'
     }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
   },
@@ -619,7 +616,7 @@ const defs = {
     time: ms('Pre-delay', 8, 150),
     size: range('Size', 44),
     decay: time('Decay', 980, 12000, 90),
-    damp: { ...range('Damp', 42), hint: 'Shorten the decay of high frequencies' },
+    damp: { ...range('Damp', 42), hint: 'Fade highs faster' },
     cut: hz('Low cut', 125, 20, 2400),
     width: range('Width', 94),
     mix: range('Mix', 22)
@@ -628,11 +625,11 @@ const defs = {
   table: {
     ...oscillator,
     ...tableCoordinates,
-    warp: { ...percent('Warp'), hint: 'Bend the phase inside each cycle' },
+    warp: { ...percent('Warp'), hint: 'Bend phase' },
     ratio: tuningRatio,
     ...stackControls,
     ...tableTravel,
-    odd: { ...percent('Odd'), hint: 'Left keeps even harmonics, right keeps odd before Warp' },
+    odd: { ...percent('Odd'), hint: 'Even to odd harmonics' },
     ...groupControls
   },
   combine: {
@@ -657,11 +654,11 @@ const defs = {
     bandwidth: number('Width', 2, 0.08, 32, '×', 16, {
       digits: 2,
       log: true,
-      hint: 'Width at half amplitude, in harmonics at middle C'
+      hint: 'Width in harmonics at middle C'
     }),
     tracking: { ...bandControls.tracking, name: 'Centre tracking' },
     widthTrack: { ...bandControls.tracking, name: 'Width tracking' },
-    core: { ...range('Core', 30), hint: 'Blend the fundamental back into the band' },
+    core: { ...range('Core', 30), hint: 'Mix in the fundamental' },
     ...stackControls
   }
 }

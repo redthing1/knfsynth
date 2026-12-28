@@ -58,9 +58,7 @@ function updateStripTab() {
   if (!tab) return
   const recording = !!stripState().record
   tab.toggleAttribute('data-capture', recording)
-  tab.title = recording
-    ? 'Macro · Q to add or remove a control'
-    : 'Kept controls · ' + stripItems().length + ' · Q to keep a control'
+  tab.title = recording ? 'Add to macro (Q)' : 'Keep a control (Q)'
 }
 
 function setKept(paths, scroll = 0) {

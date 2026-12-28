@@ -75,7 +75,7 @@ function renderTop() {
   preset.append(symbol('down'))
   preset.id = 'patch'
   preset.setAttribute('aria-keyshortcuts', '/')
-  preset.title = 'Browse sounds · / · Right-click to initialise or save'
+  preset.title = 'Browse sounds (/)'
   onContext(preset, (_, point) => openCommands(preset, s.p.name, patchActions(), point))
   const file = menu('Save, open or reset', patchActions, '', 'icon file', 'folder')
   const undo = id(
@@ -91,7 +91,7 @@ function renderTop() {
   )
   for (const [i, btn] of $$('button', compare).entries()) btn.title = s.bank[i].p.name
   const cp = short(
-    'Copy current sound to the other side and edit it',
+    'Copy and switch sides',
     s.active ? 'B → A' : 'A → B',
     () => changeHistory(() => s.duplicate()),
     'flat copy-side'

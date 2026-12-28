@@ -40,7 +40,7 @@ function separator(rail) {
     prop = rail ? '--parts-size' : '--lower-size'
   const handle = mark(
     div('resize-edge ' + (rail ? 'resize-rail' : 'resize-dock')),
-    (rail ? 'Parts width' : 'Lower panel height') + ' · drag to resize, double-click to reset'
+    rail ? 'Resize parts list' : 'Resize lower panel'
   )
   handle.setAttribute('role', 'separator')
   handle.setAttribute('aria-controls', area.slice(1))

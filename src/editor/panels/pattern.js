@@ -82,12 +82,12 @@ function sequenceHeader(timeline) {
     'pattern-head',
     tempoControl(true),
     pair(seq, 'swing', 'Swing'),
-    menu('Length of pattern', lengths, seq.steps + ' steps'),
+    menu('Pattern length', lengths, seq.steps + ' steps'),
     overview(timeline, seq.steps),
     short('Try sounds with this pattern', span('', 'Try', span('try-more', ' sounds'), '…'), () =>
       browse('try')
     ),
-    short('Clear all events · undo to restore', 'Clear', () =>
+    short('Clear pattern', 'Clear', () =>
       s.arrange('Clear performance', ({ seq }) => (seq.events = []))
     )
   )
@@ -181,6 +181,7 @@ function cells(seq, key, pad) {
     if (pad) b.dataset.slot = pad.id
     else b.dataset.pitch = key
     if (ev) styleHit(b, ev)
+    else b.removeAttribute('title')
     steps.append(pressed(b, !!ev))
   }
   return steps
@@ -275,8 +276,8 @@ function inspect(e) {
       pressed(n, e.holds[m.id] != null)
       n.title =
         e.holds[m.id] == null
-          ? 'Hold this strike at its current value'
-          : 'Follow the movement again'
+          ? 'Hold value'
+          : 'Follow curve'
     })
     hold.dataset.lock = m.id
     group.append(row('hold-line', span('lock-name', m.name), value, hold))
@@ -290,7 +291,7 @@ function inspect(e) {
 function gateBar(g, steps, x) {
   const line = g.trace('gate-length')
   const end = g.handle('Gate', 'gate-end')
-  end.element.title = 'Drag to change the gate · Shift for fine control'
+  end.element.title = 'Drag for note length'
   return (hit) => {
     if (!hit) {
       line('')
@@ -314,9 +315,7 @@ function lane(seq, selected) {
     pad = selected?.pad || s.pad
   const events = seq.events.filter((e) => (s.kit ? e.pad === pad : e.key === key))
   const g = canvas(
-    m
-      ? 'Drag a point to hold a value on one strike. Free follows the curve again.'
-      : 'Drag the height of a strike for its velocity.',
+    m ? 'Drag to set a value per hit' : 'Drag to set velocity',
     'performance-lane'
   )
   if (m) tint(g, m)

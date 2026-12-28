@@ -32,20 +32,19 @@ function routeNames(stage) {
 function shortcut(m, b, band = false, describe = false) {
   const to = get(m.to)
   const label = separated(m) ? portName(m, band) : compactName(m)
-  const name = (b?.name || 'Output') + ' · ' + portName(m, band)
+  const name = (b ? b.name + ' · ' : '') + portName(m, band)
   const key = short(name, label, () => openPort(m, band), 'node-button')
   key.dataset.jump = m.id
   if (to) key.title += ' → ' + to.name
   if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name
-  if (m.kind === 'amp')
-    key.title += ' · drag to move the envelope · level and sends stay at the end'
+  if (m.kind === 'amp') key.title = 'Drag to move envelope'
   if (chain.reorderable(m)) key.dataset.insert = m.id
   if (chain.isMixer(m)) {
     const branches = describe && routeNames(m)
     if (branches) {
       key.replaceChildren(span('path-count', symbol('parallel')), span('branch-list', branches))
     } else key.append(span('path-count', symbol('parallel'), m.lanes.length))
-    key.title += ' · ' + m.lanes.map((lane) => lane.name).join(' + ')
+    key.title = routeNames(m) || name
   }
   if (m.on != null) live(key, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
   return key
