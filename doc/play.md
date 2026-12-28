@@ -18,6 +18,8 @@ To scale a response twice, click its **×** menu and choose **Multiply by…**. 
 
 Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click **Edit**, right-click a frame and paste. You can also drop a single-cycle WAV on the drawing. The entire cut or file becomes one period.
 
+In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring** change what you draw. Use the headphones beside its number to hear it alone. Alt-click the value to enter a frequency in Hz or a duration in ms. With a key held, the value refers to that note. Otherwise it refers to middle C. A shared bus has no key tracking.
+
 ## Follow the signal
 
 Use the headphones in **+ FX** to compare processors in place. A new parallel path starts at zero. The picker then lets you hear that path before its fader. Turn it up to include it in the mix.
@@ -32,6 +34,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 
 | Sound | Edit |
 | --- | --- |
+| [Porcelain](../web/index.html#porcelain/desk) | Two rings beat against each other. Stop playback and set **Shell → Tune → #2** to `262 Hz`. Play middle C and undo to compare. Switch to [B](../web/index.html#porcelain/desk/b) and raise **Pressure** to bow the same shell. |
 | [Sateen](../web/index.html#sateen/desk) | Click **Swell** above the keys, then **2 editors**. Hold a chord and turn Swell. **Bloom** brings in chorus on A. On [B](../web/index.html#sateen/desk/b) it spreads five voices before the filter. Click **Unison** and drag a dot sideways for stereo or vertically for pitch. |
 | [Oriel](../web/index.html#oriel/desk) | Play a chord. Click **Touch** and turn **Reach** down to soften the attack. Click **Edit 6** and use the headphones beside **Frame** to hear each cycle. Drag to draw, **Shift** for a line or **Alt** to rotate. |
 | [Kiln](../web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](../web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |

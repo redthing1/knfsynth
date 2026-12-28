@@ -95,6 +95,13 @@
     "bronze": {
       "category": "Struck body"
     },
+    "porcelain": {
+      "category": "Struck body",
+      "first": 48,
+      "dock": "Strip",
+      "zoom": 100,
+      "hold": 1100
+    },
     "kiln": {
       "category": "Struck body",
       "first": 48,
