@@ -390,7 +390,12 @@ class Session {
     const patch = copy(this.p)
     const pad = bundle.pad ? pastePad(patch, bundle) : patch.pads.find((d) => d.id === this.pad)
     if (!bundle.pad) this.placeParts(patch, bundle)
-    return { patch: validate(patch), pad }
+    return {
+      patch: validate(patch),
+      pad,
+      parts: patch.parts.slice(this.p.parts.length),
+      scope: bundle.pad ? '' : this.scope
+    }
   }
 
   // wiring is shared across strokes. changing the mode of an existing

@@ -1,7 +1,7 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp, partEnabled, read } from '../model/patch.js'
-import { editor } from '../workspace/context.js'
+import { editor } from './context.js'
 
 let current
 const endAudition = () => current?.()
@@ -16,7 +16,7 @@ function ownAudition(stop) {
 function previewNote(patch, pad, parts, alt) {
   const key = pad?.key ?? editor.view.note
   const v = pad ? (alt ? 62 : 112) : alt ? 52 : editor.view.rangeVel
-  const note = { id: 'borrow', key, v, pad: pad?.id || '', alt }
+  const note = { id: 'audition', key, v, pad: pad?.id || '', alt }
   const scope = pad ? pad.id + (alt ? 'B' : 'A') : ''
 
   // keep the played pitch before matching touch. both coordinates must
@@ -39,18 +39,18 @@ function previewNote(patch, pad, parts, alt) {
 
 // a tap plays one note. hold to play longer or to hear the current loop
 // through the candidate patch. the audition owns only its own key.
-function audition(selection, report) {
+function audition(prepare, report, label) {
   const { session: s, audio } = editor
   const button = viewButton(
-    'Hear',
+    label || 'Hear',
     (e) => {
       if (!e.detail) start(e)
     },
-    'key hear',
-    [symbol('right'), 'Hear']
+    label ? 'icon hear' : 'key hear',
+    label ? symbol('headphones') : [symbol('right'), 'Hear']
   )
   const hint = s.kit && !s.scope ? ' · Shift for the other stroke' : ''
-  button.title = 'Hold to listen in this patch' + hint
+  button.title = (label ? label + ' · ' : '') + 'Hold to listen in this patch' + hint
   let release,
     sounding = false,
     note = false,
@@ -65,26 +65,26 @@ function audition(selection, report) {
     window.removeEventListener('blur', stop)
     release()
     pressed(button, false)
-    if (note) audio.off('borrow', true)
+    if (note) audio.off('audition', true)
     note = false
     if (editor.session === s) audio.audition(null)
   }
 
   function start(event) {
-    const bundle = selection()
-    if (!bundle || button.disabled || editor.session !== s) return
+    if (button.disabled || editor.session !== s) return
     try {
-      const { patch, pad } = s.audition(bundle)
+      const candidate = prepare()
+      if (!candidate) return
+      const { patch, pad, parts, scope } = candidate
       release = ownAudition(stop)
       sounding = true
       window.addEventListener('blur', stop)
       pressed(button, true)
       audio.audition(patch)
       if (pad || !editor.playing || !patch.seq.events.length) {
-        const alt = pad && !bundle.pad && s.scope ? s.scope === 'B' : !!event.shiftKey
-        const added = patch.parts.slice(s.p.parts.length)
+        const alt = pad && scope ? scope === 'B' : !!event.shiftKey
         note = true
-        audio.hit(previewNote(patch, pad, added, alt))
+        audio.hit(previewNote(patch, pad, parts, alt))
       }
       pressedAt = event.timeStamp
       if (event.type === 'click') timeout = setTimeout(stop, 1000)

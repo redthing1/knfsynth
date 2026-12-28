@@ -4,7 +4,7 @@ import { midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { choke } from '../model/choke.js'
 import { copyPad, copyParts, nextKey } from '../model/transfer.js'
-import { audition } from './audition.js'
+import { audition } from '../workspace/audition.js'
 import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
 import { addPart, createPad } from '../workspace/build.js'
@@ -28,7 +28,7 @@ export function borrow(wholePad, close) {
   const selected = new Set()
   let patch, pad, data, stroke
   let choices = []
-  const hear = audition(() => data, report)
+  const hear = audition(() => data && s.audition(data), report)
 
   function report(error) {
     mapping.textContent = error.message

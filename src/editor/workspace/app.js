@@ -24,7 +24,7 @@ import {
   input
 } from '../panels/play.js'
 import { keep } from './strip.js'
-import { endAudition } from '../library/audition.js'
+import { endAudition } from './audition.js'
 import { get, param, editor } from './context.js'
 import { createDocuments } from './documents.js'
 import { save } from './files.js'

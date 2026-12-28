@@ -8,7 +8,7 @@ const { Session } = require('../../src/editor/model/session.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { copyPad, copyParts } = require('../../src/editor/model/transfer.js')
-const { audition, ownAudition } = require('../../src/editor/library/audition.js')
+const { audition, ownAudition } = require('../../src/editor/workspace/audition.js')
 
 // exercise the same button handlers as the browser, without mounting the workspace.
 const element = () => ({
@@ -39,12 +39,12 @@ function hear(s, data, shiftKey = false) {
     hit: (note) => events.push(note),
     off: (id, cut) => events.push([id, cut])
   }
-  const trial = audition(() => data, assert.fail)
+  const trial = audition(() => data && s.audition(data), assert.fail)
   press(trial, shiftKey)
   trial.stop()
   const [candidate, note, ...end] = events
   assert.deepEqual(candidate, s.audition(data).patch)
-  assert.deepEqual(end, [['borrow', true], null])
+  assert.deepEqual(end, [['audition', true], null])
   assert.deepEqual(s.p, s.initial[0])
   assert.equal(s.state.past.length, 0)
   return note
@@ -97,7 +97,7 @@ test('a rejected pad leaves the listening position, focus and undo stack alone',
   try {
     let error
     const trial = audition(
-      () => data,
+      () => s.audition(data),
       (e) => (error = e)
     )
     press(trial)

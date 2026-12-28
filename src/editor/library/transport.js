@@ -2,7 +2,7 @@ import { mark, pressed, short, textButton } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { setLoop } from '../panels/play.js'
 import { editor } from '../workspace/context.js'
-import { ownAudition } from './audition.js'
+import { ownAudition } from '../workspace/audition.js'
 
 // a preview borrows the transport. cancel restores the initial playing
 // state, while accepting hands the playing clock to the new sound.
