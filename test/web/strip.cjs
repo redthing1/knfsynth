@@ -155,3 +155,49 @@ test('A Ghost gesture keeps its inherited base and leaves Centre unmodified', ()
   assert.deepEqual(s.group[1].amp, before.parts.find((b) => b.id === m.id || b.amp.id === m.id).amp)
   validate(s.p)
 })
+
+test('a balance gesture keeps every path editable and respects local drum levels', () => {
+  const s = new Session(library.get('latch').open().patch)
+  const group = s.group[0].fx[0]
+  const [skin, wires] = group.lanes
+  const levels = group.lanes.map((m) => address(m, 'level'))
+  s.select(s.pad, 'B')
+  s.update(wires, 'level', 34)
+  s.select(s.pad)
+  const start = clone(s.p)
+  const take = S.capture(s, S.collect(s, [...levels, address(group, 'mix')]))
+  s.update(skin, 'level', 22)
+  s.update(wires, 'level', 65)
+  s.update(group.lanes[2], 'level', 12)
+  const edited = clone(s.p)
+  const knob = S.makeMacro(s, take, 'Colour')
+  const links = paths(s.p, knob.id)
+  assert.deepEqual(
+    links.map((l) => l.to),
+    group.lanes.map((m) => m.id)
+  )
+  assert.deepEqual(s.p.links.slice(0, start.links.length), start.links)
+  assert.deepEqual(group, start.parts[0].fx[0])
+
+  const strike = (p, alt) =>
+    renderNote(validate(p), { pad: s.pad, keys: [s.padData.key], alt, velocity: 91, frames: 15600 })
+  for (const [value, p] of [
+    [0, start],
+    [100, edited]
+  ]) {
+    knob.value = value
+    for (const alt of [false, true]) assert.ok(error(strike(s.p, alt), strike(p, alt)) < 1e-7)
+  }
+  s.select(s.pad, 'B')
+  assert.deepEqual(
+    links.map((l) => s.val(l, 'on')),
+    [1, 0, 1]
+  )
+  s.select(s.pad, 'A')
+  assert.deepEqual(
+    links.map((l) => s.val(l, 'on')),
+    [1, 1, 1]
+  )
+  s.undo()
+  assert.deepEqual(s.p, edited)
+})

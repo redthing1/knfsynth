@@ -165,7 +165,15 @@ function makeMacro(s, gesture, name) {
         if (inherited && base === m[key]) delete data[path]
         else data[path] = base
       } else m[key] = base
-      s.localize(route(p, macro, m, key, amount, '', { scale }), owner?.pad)
+      const link = s.localize(route(p, macro, m, key, amount, '', { scale }), owner?.pad)
+      // a shared edit never moved a stroke with its own base. preserve
+      // that same exception at both ends of the new macro.
+      if (!scope && owner?.pad) {
+        for (const stroke of ['A', 'B']) {
+          const local = p.local[owner.pad + stroke]
+          if (local?.[path] != null) local[address(link, 'on')] = 0
+        }
+      }
     }
     return macro
   })
