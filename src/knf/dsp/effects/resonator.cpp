@@ -30,9 +30,8 @@ resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noex
   return {pitch * ratio, ring * shape.lengths[i], level};
 }
 
-double resonator_state::excite(double sample) noexcept {
+double resonator_state::excite(double sample, mode_values& output) noexcept {
   // advance independent modes together, then sum them in their original order.
-  mode_values output;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const double next_x = x[i] * real[i] - y[i] * imaginary[i] + input[i] * sample;
     const double next_y = y[i] * real[i] + x[i] * imaginary[i];
@@ -78,15 +77,26 @@ void resonator_state::retune(
 }
 
 void resonator_state::run(
-    module_view model, double key, double rate, std::span<float> audio
+    module_view model,
+    double key,
+    double rate,
+    std::span<float> audio,
+    unsigned outlet,
+    std::span<float> monitor
 ) noexcept {
   const auto& settings = model.values;
   retune({settings, key}, drawing_as<mode_shape>(model.drawing), rate);
 
   const double mix = settings.mix() * .01;
-  for (auto& sample : audio) {
-    const double wet = excite(sample);
+  const bool isolate = outlet && outlet <= limits::modes && monitor.size() >= audio.size();
+  for (unsigned i = 0; i < audio.size(); ++i) {
+    mode_values modes;
+    auto& sample = audio[i];
+    const double wet = excite(sample, modes);
     sample = float(sample + mix * (signal::saturation(wet * .91) - sample));
+    if (isolate) {
+      monitor[i] = float(signal::saturation(modes[outlet - 1] * .91));
+    }
   }
 }
 

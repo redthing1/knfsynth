@@ -105,9 +105,12 @@ private:
     }
 
     void run(
-        insert& node, const signal& audio, std::span<dsp::sample_block* const> input = {}
+        insert& node,
+        const signal& audio,
+        std::span<dsp::sample_block* const> input = {},
+        dsp::effect_probe probe = {}
     ) noexcept {
-      const dsp::effect_block block{audio, input, io.frames, listen.measure};
+      const dsp::effect_block block{audio, input, io.frames, listen.measure, probe};
       const auto model = read(node.controls);
       const double target = model.values.on();
       auto& gain = node.switches[io.slot].gain;
@@ -142,18 +145,29 @@ private:
       while (!steps.empty()) {
         auto [node, paths] = next(steps);
         const auto& spec = node.controls.spec();
-        const bool before = !paths.empty() && listen.outlet;
-        if (before && listen.probe == spec.id) {
+        const bool here = listen.probe == spec.id;
+        const bool before = here && !paths.empty() && listen.outlet;
+        if (before) {
           capture(audio);
+        }
+        dsp::effect_probe probe;
+        if (here && spec.kind() == module_kind::body && listen.outlet &&
+            listen.outlet <= limits::modes) {
+          // a bypassed resonator has no individual rings to hear.
+          for (auto* channel : io.tap) {
+            std::fill_n(channel->begin(), io.frames, 0.f);
+          }
+          probe = {listen.outlet, io.tap};
+          tapped = true;
         }
         if (active(node, paths)) {
           if (paths.empty()) {
-            run(node, audio);
+            run(node, audio, {}, probe);
           } else {
             mix(node, paths, audio, work);
           }
         }
-        if (!before && listen.probe == spec.id) {
+        if (here && !before && !probe.outlet) {
           capture(audio);
         }
       }

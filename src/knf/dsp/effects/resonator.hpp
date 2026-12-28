@@ -23,7 +23,14 @@ struct resonator_tuning {
 struct resonator_state {
   double tail_ms{};
 
-  void run(module_view model, double key, double rate, std::span<float> audio) noexcept;
+  void run(
+      module_view model,
+      double key,
+      double rate,
+      std::span<float> audio,
+      unsigned outlet = 0,
+      std::span<float> monitor = {}
+  ) noexcept;
 
 private:
   mode_values real{}, imaginary{}, input{};
@@ -32,7 +39,7 @@ private:
   mode_shape shape;
   double sample_rate{};
 
-  double excite(double sample) noexcept;
+  double excite(double sample, mode_values& output) noexcept;
   void retune(const resonator_tuning&, const mode_shape&, double rate) noexcept;
 };
 

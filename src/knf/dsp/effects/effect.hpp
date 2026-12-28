@@ -63,10 +63,20 @@ struct return_gain {
 
 // one slot per note or mix. stereo processors can read both channels at
 // once. independent processors share the settings but keep separate tails.
+struct effect_probe {
+  unsigned outlet{};
+  std::span<sample_block* const> tap{};
+
+  std::span<float> channel(unsigned i, unsigned frames) const noexcept {
+    return outlet ? std::span<float>(tap[i]->data(), frames) : std::span<float>{};
+  }
+};
+
 struct effect_block {
   std::span<sample_block* const> audio, source;
   unsigned frames;
   bool measure;
+  effect_probe probe{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};

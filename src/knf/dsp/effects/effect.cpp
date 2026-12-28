@@ -133,7 +133,12 @@ void effect::process(
         each(sides, [&](auto& filter, auto audio) { filter.process(model, key, rate, audio); });
       },
       [&](pair<resonator_state>& sides) {
-        each(sides, [&](auto& body, auto audio) { body.run(model, key, rate, audio); });
+        const auto& probe = block.probe;
+        for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
+          sides[ch].run(
+              model, key, rate, block.samples(ch), probe.outlet, probe.channel(ch, block.frames)
+          );
+        }
       },
       [&](pair<drive_state>& sides) {
         each(sides, [&](auto& shaper, auto audio) { drive(shaper.low, m, rate, audio); });
