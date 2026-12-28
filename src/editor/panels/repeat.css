@@ -221,9 +221,29 @@
   background: color-mix(in srgb, var(--knf-fill) 25%, transparent);
   z-index: -1;
 }
-.repeat-tracks .repeat-value[data-action='rest'],
-.repeat-pitch .repeat-value[data-action='tie'] {
-  opacity: 0.35;
+.knf .repeat-gate .kf-number {
+  cursor: ew-resize;
+}
+.repeat-value:not([data-mode='edit']) .kf-number {
+  visibility: hidden;
+}
+.repeat-gate [data-mode='hold']::before {
+  right: 0;
+  width: auto;
+}
+.repeat-gate [data-mode='hold']::after {
+  content: '—';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--knf-muted);
+}
+.repeat-value[data-mode='silent'] {
+  background: transparent;
+}
+.repeat-gate [data-mode='silent']::before {
+  display: none;
 }
 .repeat-tracks .repeat-value.current,
 .accent-bar.current {

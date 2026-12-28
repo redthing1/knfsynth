@@ -27,6 +27,28 @@ function split() {
   return { p, rule, core, wire }
 }
 
+test('only the end of a tied note sets its gate, including a tie over the wrap', () => {
+  const { p, rule } = split()
+  const gates = () => Array.from({ length: rule.length }, (_, i) => repeat.gate(rule, i))
+  assert.deepEqual(gates(), ['edit', 'edit', 'silent', 'silent'])
+
+  rule.grid[0].action = 'tie'
+  rule.grid[0].gate = 40
+  rule.grid[3].action = 'hit'
+  rule.grid[3].gate = 11
+  assert.deepEqual(gates(), ['edit', 'edit', 'silent', 'hold'])
+  const { message, run, ends } = performance(p)
+  message({ type: 'on', id: 'key', key: 48, v: 104 })
+  run(27000)
+  assert.deepEqual(
+    ends.map((event) => event.frame),
+    [10200, 26400]
+  )
+
+  for (const step of rule.grid) step.action = 'tie'
+  assert.deepEqual(gates(), Array(4).fill('silent'))
+})
+
 function performance(p) {
   const notes = []
   const ends = []

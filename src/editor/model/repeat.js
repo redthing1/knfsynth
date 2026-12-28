@@ -45,6 +45,18 @@ function assign(part, rule) {
   else delete part.rule
 }
 
+// a tie uses the previous note, even across the wrap. only the
+// final step of a held note contributes its gate.
+function gate(rule, index) {
+  const { grid, length } = rule
+  for (let n = 0; n < length; n++) {
+    const step = grid[(index - n + length) % length]
+    if (step.action === 'rest') break
+    if (step.action === 'hit') return grid[(index + 1) % length].action === 'tie' ? 'hold' : 'edit'
+  }
+  return 'silent'
+}
+
 function hits(rule) {
   return rule.grid.slice(0, rule.length).map((row) => row.action === 'hit')
 }
@@ -115,4 +127,4 @@ function imprint(rule, take) {
   })
 }
 
-export const repeat = { initial, cell, assign, hear, capture, imprint }
+export const repeat = { initial, cell, assign, gate, hear, capture, imprint }

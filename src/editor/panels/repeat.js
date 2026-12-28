@@ -246,16 +246,24 @@ function actionLane(m, count, width) {
 
 function values(m, count, width, key) {
   const lane = div('repeat-values repeat-' + key)
-  const format = (v) => (key === 'gate' ? v + '%' : (v > 0 ? '+' : '') + fmt(v))
+  const gate = key === 'gate'
+  const format = (v) => (gate ? v + '%' : (v > 0 ? '+' : '') + fmt(v))
   const controls = Array.from({ length: count }, (_, i) => repeat.cell(editor.session, m, i, key))
   cells(lane, count, width, (i) => {
     const control = controls[i]
-    const field = div('repeat-value', controlNumber(control, { format }))
+    const value = controlNumber(control, { format, horizontal: gate })
+    const field = div('repeat-value', value)
     return live(field, (n) => {
       const step = m.grid[i]
+      const state = gate ? repeat.gate(m, i) : step.action === 'hit' ? 'edit' : 'silent'
       control.set(step[key], true)
-      n.dataset.action = step.action
-      if (key === 'gate') n.style.setProperty('--gate', step.gate + '%')
+      n.dataset.mode = state
+      value.inert = state !== 'edit'
+      if (gate) n.style.setProperty('--gate', step.gate + '%')
+      if (state === 'hold') n.title = 'Held through the next step'
+      else if (state === 'silent')
+        n.title = step.action === 'rest' ? 'Rest' : gate ? 'No note to tie' : 'Keep previous pitch'
+      else n.title = gate ? 'Drag the gate end' : control.name
     })
   })
   return lane

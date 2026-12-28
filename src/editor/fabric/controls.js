@@ -82,11 +82,11 @@ function steps(param, { stacked = false, disabled = false } = {}) {
   )
 }
 
-function number(param, { arrows = false, format, disabled = false } = {}) {
+function number(param, { arrows = false, format, horizontal = false, disabled = false } = {}) {
   const view = bind(param, 'kf-number', (view, p) => {
     view.textContent = format ? format(p.value) : p.format()
   })
-  editable(view, { disabled })
+  editable(view, { disabled, horizontal, rail: horizontal ? view : null })
   return arrows ? row('', view, steps(param, { stacked: true, disabled })) : view
 }
 
