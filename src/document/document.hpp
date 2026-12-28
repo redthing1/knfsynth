@@ -25,6 +25,11 @@ struct macro_slot {
 
 using assignments = std::array<macro_slot, limits::macro_slots>;
 
+struct pad_name {
+  int key;
+  std::string name;
+};
+
 // the host keeps the original bytes for recall. the player takes just the selected
 // graph and retains its material independently of the input and the reader.
 struct result {
@@ -34,6 +39,7 @@ struct result {
   unsigned sides{};
   assignments macros{};
   bool drum{};
+  std::vector<pad_name> pads{};
 };
 
 result open(

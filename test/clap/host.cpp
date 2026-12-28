@@ -181,6 +181,14 @@ int main(int argc, char** argv) {
         nullptr
     ));
     const auto before = save(plugin);
+    if (name == "KNF Drum") {
+      const auto& names = extension<clap_plugin_note_name_t>(plugin, CLAP_EXT_NOTE_NAME);
+      clap_note_name_t note{};
+      CHECK(names.count(plugin) == 8);
+      CHECK(names.get(plugin, 1, &note) && std::string_view(note.name) == "Snare");
+      CHECK(note.key == 38 && note.port == 0 && note.channel == -1);
+      CHECK(!names.get(plugin, names.count(plugin), &note));
+    }
     CHECK(!restore(plugin, "{"));
     CHECK(save(plugin) == before);
     play(plugin, name);

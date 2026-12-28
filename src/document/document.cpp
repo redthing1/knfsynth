@@ -62,7 +62,7 @@ result read_file(
     if (active) {
       out.drum = string(get(patch, "device")) == "Drum";
     }
-    auto sound = graph.read(patch, play && active, active ? &out.macros : nullptr);
+    auto sound = graph.read(patch, play && active, active ? &out : nullptr);
     if (graph.error) {
       return {{}, graph.error};
     }

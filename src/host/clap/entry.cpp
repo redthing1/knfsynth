@@ -90,7 +90,27 @@ void CLAP_ABI reset(const clap_plugin_t* self) noexcept {
   get(self).session.begin_block().reset();
 }
 
-const void* CLAP_ABI extension(const clap_plugin_t*, const char* name) noexcept {
+uint32_t CLAP_ABI pad_count(const clap_plugin_t* self) noexcept {
+  return uint32_t(get(self).session.current().pads.size());
+}
+
+bool CLAP_ABI
+pad_info(const clap_plugin_t* self, uint32_t index, clap_note_name_t* out) noexcept {
+  const auto& pads = get(self).session.current().pads;
+  if (!out || index >= pads.size()) {
+    return false;
+  }
+  const auto& pad = pads[index];
+  *out = {};
+  pad.name.copy(out->name, sizeof(out->name) - 1);
+  out->key = int16_t(pad.key);
+  out->channel = -1;
+  return true;
+}
+
+const clap_plugin_note_name_t note_names{pad_count, pad_info};
+
+const void* CLAP_ABI extension(const clap_plugin_t* self, const char* name) noexcept {
   if (!name) {
     return nullptr;
   }
@@ -110,6 +130,9 @@ const void* CLAP_ABI extension(const clap_plugin_t*, const char* name) noexcept 
   }
   if (id == CLAP_EXT_NOTE_PORTS) {
     return &note_ports;
+  }
+  if (id == CLAP_EXT_NOTE_NAME && get(self).kind == device::drum) {
+    return &note_names;
   }
   if (id == CLAP_EXT_PARAMS) {
     return &parameters;

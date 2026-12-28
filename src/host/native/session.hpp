@@ -71,6 +71,7 @@ class sound {
 public:
   static constexpr unsigned control_count = std::size(outputs) + limits::macro_slots;
   std::array<parameter, control_count> parameters;
+  const std::vector<document::pad_name> pads;
 
   version identity() const noexcept {
     return stamp;

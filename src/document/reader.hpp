@@ -76,7 +76,7 @@ public:
   explicit side(assets& media) : media(media) {}
 
   void notes(value, phrase&);
-  std::unique_ptr<player::program> read(value, bool playing, assignments* = nullptr);
+  std::unique_ptr<player::program> read(value, bool playing, result* = nullptr);
 };
 
 const char* read_phrase(value, phrase&);

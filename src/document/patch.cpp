@@ -258,7 +258,7 @@ void side::views(value data) {
   });
 }
 
-std::unique_ptr<player::program> side::read(value data, bool playing, assignments* published) {
+std::unique_ptr<player::program> side::read(value data, bool playing, result* published) {
   const auto device = string(get(data, "device"));
   const auto version = integer(get(data, "version"), 1, "Invalid instrument file");
   if (!check(
@@ -275,7 +275,7 @@ std::unique_ptr<player::program> side::read(value data, bool playing, assignment
   pattern preview;
   layers(data, sound);
   modulations(data, sound);
-  automation(data, published);
+  automation(data, published ? &published->macros : nullptr);
   auto seq = get(data, "seq");
   preview.clock = module(seq);
   notes(seq, preview.grid);
@@ -295,6 +295,11 @@ std::unique_ptr<player::program> side::read(value data, bool playing, assignment
   if (!playing) {
     check(player::program::validate(std::move(sound), std::move(preview)), reason);
     return {};
+  }
+  if (published && !error) {
+    for (const auto& pad : sound.pads) {
+      published->pads.push_back({pad.key, std::string(slots.at(pad.settings.id).name)});
+    }
   }
   auto ready = player::program::prepare(std::move(sound), std::move(preview));
   check(bool(ready), reason);

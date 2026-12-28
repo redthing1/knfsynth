@@ -31,7 +31,8 @@ sound::sound(
     const wave_sources& sources
 )
     : samples(std::move(media)), kind(decoded.drum ? device::drum : device::voice),
-      linked(reuse), file(std::move(bytes)), waves(sources), graph(std::move(decoded.sound)) {
+      linked(reuse), file(std::move(bytes)), waves(sources), graph(std::move(decoded.sound)),
+      pads(std::move(decoded.pads)) {
   unsigned index = 0;
   for (const auto& [id, key] : outputs) {
     bind(parameters[index++], id, ids::main, module_kind::main, key);
