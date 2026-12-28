@@ -236,7 +236,7 @@ function desk() {
     const selected = get(focus)
     const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)
     const graph = mixer && get(panelRoot(mixer.id))
-    const wide = cols >= 2 && graph && tallMixer(graph)
+    const wide = cols >= 2 && !!graph && tallMixer(graph)
     board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
     const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]
     const slots = deskSlots(
