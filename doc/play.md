@@ -64,6 +64,8 @@ On a **source**, choose **+ FX** beside its output. The new path starts before A
 
 Open [Ferro](../web/index.html#ferro/desk). Its four contacts are the same as Palm’s. **Reed** rings the Transistor filter at the played pitch. **Bar** sends the same strike to a bell resonator. Set **Tine** to zero on Strip to hear Reed on its own, then turn it back up and play harder. Hold a key and raise **Pressure** to sustain the note.
 
+Try the same hand on a string in [Thrum](../web/index.html#thrum/desk). Click **1/2** or **1/3** on the line under String, then play again. The bars show the pickup response. Their bright portions show what remains after 100 ms of free ringing. Drag right across the bars for longer **Ring** or down for more **Damp**. Hover over a bar to read its frequency and decay.
+
 In [Forty two](../web/index.html#fortytwo/desk), choose **Edit 42 partials**. The green bars form a group. Use **+ FX** next to its headphones to process just that group. The remaining partials stay on the original path. **To source** gives the group its own oscillator. On **Harmonics**, open **High** to route the upper band.
 
 Open [Sedge](../web/index.html#sedge/desk). Hold a low key and move **Pressure**. Raise **Wheel** and strike it again. Choose **Edit 24 partials → Ring** and listen to the group alone. The Reed strip keeps its band and tuning controls together.
