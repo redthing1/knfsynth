@@ -236,6 +236,63 @@ test('capture one roll with the triggering pad and pitches relative to the tuned
   )
 })
 
+test('rotating the notes moves a tie and its release without shifting a shorter accent cycle', () => {
+  const { p, rule } = split()
+  rule.grid[2].action = 'tie'
+  rule.grid[2].gate = 32
+  rule.grid[3].action = 'rest'
+  rule.grid[4].pitch = 18
+  const s = new Session(p)
+  const m = s.byId.get(rule.id)
+  const notes = repeat.lane(m, 'notes')
+  const accents = repeat.lane(m, 'accents')
+  const move = (lane, n) => s.reshape(m, (grid) => repeat.rotate(grid, lane, n))
+  s.begin('Rotate')
+  move(notes, 9)
+  move(notes, -6)
+  s.finish()
+  assert.deepEqual(
+    m.grid.slice(0, 4).map((x) => x.action),
+    ['hit', 'tie', 'rest', 'hit']
+  )
+  assert.equal(m.grid[0].pitch, 7)
+  assert.equal(m.grid[1].gate, 32)
+  assert.equal(m.grid[1].accent, 49)
+  assert.equal(m.grid[4].pitch, 18)
+  move(accents, -1)
+  assert.equal(m.grid[0].accent, 49)
+  assert.equal(m.grid[0].pitch, 7)
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p, p)
+})
+
+test('duplicate follows the note length until the accents have their own loop', () => {
+  const { rule } = split()
+  rule.accentLength = 0
+  repeat.doubleLane(rule, 'notes')
+  assert.equal(rule.length, 8)
+  assert.equal(rule.accentLength, 0)
+  assert.deepEqual(rule.grid.slice(4, 8), rule.grid.slice(0, 4))
+  rule.grid[5].accent = 71
+  assert.equal(rule.grid[1].accent, 49)
+
+  rule.accentLength = 3
+  repeat.doubleLane(rule, 'accents')
+  assert.equal(rule.length, 8)
+  assert.equal(rule.accentLength, 6)
+  assert.equal(rule.grid[4].accent, 49)
+  assert.equal(rule.grid[4].pitch, 0)
+  repeat.doubleLane(rule, 'notes')
+  assert.equal(rule.length, 16)
+  assert.equal(rule.accentLength, 6)
+  assert.equal(rule.grid[9].pitch, 7)
+  assert.equal(rule.grid[9].accent, 100)
+  repeat.doubleLane(rule, 'notes')
+  repeat.doubleLane(rule, 'notes')
+  assert.equal(rule.length, limits.repeatSteps)
+})
+
 test('drawing cells use normal value entry, rollback and one undo per gesture', () => {
   const { p, rule } = split()
   const s = new Session(p)

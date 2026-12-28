@@ -127,9 +127,22 @@
 .repeat-labels .kf-row {
   justify-content: space-between;
 }
+.knf .kf-btn.repeat-lane {
+  color: var(--knf-muted);
+  padding: 0;
+  gap: 2px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.repeat-lane .kf-icon {
+  width: 8px;
+}
+.knf .kf-btn.repeat-lane:is(:hover, [data-active]) {
+  color: var(--knf-ink);
+}
 .repeat-scroll {
   display: grid;
-  --labels: 101px;
+  --labels: 109px;
   grid-template-columns: var(--labels) 1fr;
   scroll-padding-left: var(--labels);
   container-type: inline-size;
@@ -335,7 +348,7 @@
   border-top: 2px solid currentColor;
   background: color-mix(in srgb, currentColor 38%, transparent);
 }
-.repeat-preview span[data-action='rest']:after {
+.repeat-preview span[data-mode='silent']:after {
   display: none;
 }
 .repeat-preview span.current {

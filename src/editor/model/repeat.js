@@ -45,6 +45,37 @@ function assign(part, rule) {
   else delete part.rule
 }
 
+const accents = (rule) => rule.accentLength || rule.length
+
+// '=' follows the note cycle. once accents have their own length,
+// moving or extending the notes must leave their downbeat alone.
+function lane(rule, track) {
+  if (track === 'accents') return { count: accents(rule), fields: ['accent'] }
+
+  const fields = ['action', 'pitch', 'gate']
+  if (!rule.accentLength) fields.push('accent')
+  return { count: rule.length, fields }
+}
+
+function rotate(grid, { count, fields }, steps) {
+  const offset = ((steps % count) + count) % count
+  const source = grid.slice(0, count)
+  for (const key of fields) {
+    const values = source.map((row) => row[key])
+    for (let i = 0; i < count; i++) grid[(i + offset) % count][key] = values[i]
+  }
+}
+
+function doubleLane(rule, track) {
+  const { count, fields } = lane(rule, track)
+  if (count * 2 > limits.repeatSteps) return
+  for (let i = 0; i < count; i++) {
+    for (const key of fields) rule.grid[i + count][key] = rule.grid[i][key]
+  }
+  if (track === 'accents') rule.accentLength = count * 2
+  else rule.length = count * 2
+}
+
 // a tie uses the previous note, even across the wrap. only the
 // final step of a held note contributes its gate.
 function gate(rule, index) {
@@ -132,4 +163,16 @@ function imprint(rule, take) {
   })
 }
 
-export const repeat = { initial, cell, assign, gate, hear, capture, imprint }
+export const repeat = {
+  initial,
+  cell,
+  assign,
+  accents,
+  lane,
+  rotate,
+  doubleLane,
+  gate,
+  hear,
+  capture,
+  imprint
+}

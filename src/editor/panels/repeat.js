@@ -16,7 +16,7 @@ import {
 } from '../fabric/elements.js'
 import { columnAt, drawSteps } from './draw_steps.js'
 import { valueMenu } from '../fabric/input.js'
-import { onContext, openMenu } from '../fabric/menu.js'
+import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { repeat } from '../model/repeat.js'
@@ -24,11 +24,11 @@ import { addMod, modActions } from '../workspace/actions.js'
 import { get, tint, color, editor } from '../workspace/context.js'
 import { power, choice, number, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
+import { laneLabel, startHere } from './repeat_lanes.js'
 import { played, arrivals } from './repeat_output.js'
 import { open as viewOpen } from '../workspace/navigation.js'
 import { repeatMidi } from './repeat_midi.js'
 
-const accents = (m) => m.accentLength || m.length
 const rules = () => editor.session.p.mods.filter((m) => m.kind === 'repeat')
 const open = (m) => viewOpen(m.id)
 
@@ -51,10 +51,11 @@ function repeatPreview(m) {
   live(chart, () => {
     bars.forEach((bar, i) => {
       bar.hidden = i >= m.length
-      const note = m.grid[i]
-      bar.dataset.action = note.action
-      bar.style.setProperty('--level', m.grid[i % accents(m)].accent / 127)
-      bar.style.setProperty('--gate', note.gate + '%')
+      if (bar.hidden) return
+      const gate = repeat.gate(m, i)
+      bar.dataset.mode = gate
+      bar.style.setProperty('--level', m.grid[i % repeat.accents(m)].accent / 127)
+      bar.style.setProperty('--gate', gate === 'hold' ? '100%' : m.grid[i].gate + '%')
     })
   })
   motion(chart, (info) =>
@@ -173,14 +174,11 @@ function actionLane(m, count, width) {
     })
     onContext(b, (_, point) => {
       const actions = ['hit', 'rest', 'tie']
-      return openMenu(
-        b,
-        'Step ' + (i + 1),
-        ['Hit', 'Rest', 'Tie to previous'].map((name) => ({ name })),
-        actions.indexOf(m.grid[i].action),
-        (j) => set(i, actions[j]),
-        point
-      )
+      const choices = ['Hit', 'Rest', 'Tie to previous'].map((name, j) => ({
+        ...cmd(name, () => set(i, actions[j])),
+        current: m.grid[i].action === actions[j]
+      }))
+      return openCommands(b, 'Step ' + (i + 1), [...choices, ...startHere(m, 'notes', i)], point)
     })
     return live(b, (n) => {
       const state = m.grid[i].action
@@ -243,7 +241,7 @@ function accentLane(m, count, width) {
     const number = controlNumber(param)
     controls.push(number)
     const column = div('accent-bar', span('accent-fill'), number)
-    onContext(column, (_, point) => valueMenu(number, [], point))
+    onContext(column, (_, point) => valueMenu(number, startHere(m, 'accents', i), point))
     return live(column, (n) => {
       const value = m.grid[i].accent
       param.set(value, true)
@@ -273,7 +271,7 @@ function tracks(m, output) {
     notes,
     levels
   const rebuild = () => {
-    const a = accents(m)
+    const a = repeat.accents(m)
     if (notes === m.length && levels === a) return
     notes = m.length
     levels = a
@@ -307,13 +305,13 @@ function tracks(m, output) {
 function labels(m, output) {
   const length = number(m, 'length')
   const cycle = number(m, 'accentLength', { format: (v) => v || '=' })
-  cycle.title = 'Accent steps · = follows Notes'
+  cycle.title = 'Accent steps · = length and rotation follow Notes'
   return div(
     'repeat-labels',
-    row('', span('', 'Notes'), length),
+    row('', laneLabel(m, 'notes'), length),
     span('', 'Pitch'),
     span('', 'Gate'),
-    row('', span('', 'Accents'), cycle),
+    row('', laneLabel(m, 'accents'), cycle),
     output
   )
 }
