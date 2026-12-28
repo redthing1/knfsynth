@@ -12,6 +12,7 @@ import { audition, endAudition } from './audition.js'
 import { clipboard, editor, strokeLabel, val } from './context.js'
 import { say } from './messages.js'
 import { open } from './navigation.js'
+import { portName } from './ports.js'
 
 export function moduleMenu(name, build, ...style) {
   const items = () => {
@@ -132,7 +133,7 @@ export function pasteSources(part, target, mode) {
   )
 }
 
-function changes(m, { parked, inputs, output, followers, disconnect }) {
+function changes(m, { parked, inputs, output, followers, disconnect, band, driver }) {
   const held = parked.map((route) => title(editor.session.p, route))
   const link = (source) =>
     source.name +
@@ -145,17 +146,45 @@ function changes(m, { parked, inputs, output, followers, disconnect }) {
   if (disconnect && m.follows)
     held.push(m.name + ' follows ' + editor.session.byId.get(m.follows).name)
   for (const node of followers) held.push(node.name + ' follows ' + m.name)
+  if (driver) held.push(driver.name + ' · FM → ' + m.name)
+  if (band)
+    held.push(portName(m, true) + ' → ' + (editor.session.byId.get(m.bandOutput)?.name || 'Direct'))
   const count = held.length
-  const hint = count ? 'Parks ' + count + (count === 1 ? ' link' : ' links') : ''
+  const hint = count ? linkCount(count) : ''
   const help = count ? ['Saved with ' + labels[m.kind], ...held].join('\n') : ''
   return { hint, help }
 }
 
-export function exchangeItem(m, kind) {
-  const choice = exchangeChoice(editor.session, m, kind)
-  const item = moduleItem(labels[kind], choice)
-  const icon = m.variants?.[kind] ? 'clock' : ''
-  return { ...item, current: kind === m.kind, icon, ...changes(m, choice) }
+const linkCount = (count) => count + (count === 1 ? ' link' : ' links')
+
+export function exchangeItems(m, types) {
+  const options = types.map((kind) => {
+    const choice = exchangeChoice(editor.session, m, kind)
+    const item = moduleItem(labels[kind], choice)
+    const detail = changes(m, choice)
+    return { ...item, current: kind === m.kind, ...detail }
+  })
+
+  // a model-specific assignment often stays behind on every exchange.
+  // label it once beside its owner. keep exceptions beside each alternative.
+  const others = options.filter((o) => !o.current)
+  if (others[0]?.hint && others.every((o) => o.help === others[0].help)) {
+    const current = options.find((o) => o.current)
+    current.hint = others[0].hint + ' saved here'
+    current.help = others[0].help
+    for (const o of others) o.hint = ''
+  }
+  for (const [i, item] of options.entries()) {
+    const saved = m.variants?.[types[i]]
+    if (item.hint && !item.current) item.hint = 'Parks ' + item.hint
+    if (!saved) continue
+    item.icon = 'clock'
+    const band = editor.session.byId.get(saved.bandOutput)
+    if (band) item.hint = '→ ' + band.name
+    else if (saved.parked.length && !item.hint)
+      item.hint = 'Restores ' + linkCount(saved.parked.length)
+  }
+  return options
 }
 
 export function switchType(m, kind) {
@@ -164,5 +193,5 @@ export function switchType(m, kind) {
   const choice = exchangeChoice(editor.session, m, kind)
   const { hint } = changes(m, choice)
   choice.commit()
-  if (hint) say(hint + ' with ' + previous)
+  if (hint) say(previous + ' keeps ' + hint)
 }

@@ -5,6 +5,7 @@ const { library, renderNote } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { addPad, addPart, addSource, insert, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
+const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { isolate } = require('../../src/editor/model/harmonics.js')
 const { validate } = require('../../src/editor/model/material.js')
@@ -122,6 +123,8 @@ test('a stroke with no group sends everything to the main path, even after an en
   lane.on = 0
   p.local[pad.id + 'B'] = { [m.id + '.cycles']: copy(m.cycles) }
   m.cycles.group = [1, 127]
+  assert.equal(exchangePlan(p, b, m, 'osc').band, true)
+  assert.equal(exchangePlan(p, b, m, 'table').band, false)
   replace(p, m, 'osc')
   validate(p)
   assert.deepEqual(groups.bandMembers(b, lane), [])

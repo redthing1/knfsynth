@@ -1,4 +1,5 @@
 import { canDrive, carries, defs, effectsFor, labels, synths } from '../../knf/patch/catalog.js'
+import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
 import { create } from './create.js'
 import { chainNodes, incoming, partOf, unique } from './patch.js'
@@ -12,7 +13,9 @@ export function exchangePlan(p, part, m, kind) {
   const inputs = disconnect ? part.sources.filter((o) => o.to === m.id) : []
   const output = disconnect && m.to ? part.sources.find((o) => o.id === m.to) : null
   const followers = disconnect ? part.sources.filter((o) => o.follows === m.id) : []
-  return { carriesKey, disconnect, parked, inputs, output, followers }
+  const band = kind !== m.kind && separated(m)
+  const driver = m.driver && !carriesKey('fm') ? part?.sources.find((o) => o.id === m.driver) : null
+  return { carriesKey, disconnect, parked, inputs, output, followers, band, driver }
 }
 
 function moveLocals(from, to, slot, controls, routes) {
