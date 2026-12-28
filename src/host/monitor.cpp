@@ -1,5 +1,6 @@
 #include "host/monitor.hpp"
 #include "knf/dsp/effects/resonance.hpp"
+#include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
@@ -9,6 +10,7 @@ namespace {
 constexpr unsigned scan_port = 16 + limits::ports;
 constexpr unsigned held_port = scan_port + 7;
 constexpr unsigned cutoff_port = held_port + 1;
+constexpr unsigned ringing_port = cutoff_port + 2;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -130,6 +132,18 @@ void monitor::variation(node_id id, unsigned step, unsigned held) noexcept {
 void monitor::levels(node_id id, double input, double output) noexcept {
   record(10, id, input);
   record(11, id, output);
+}
+
+void monitor::ringing(node_id id, const dsp::modal_energy& energy) noexcept {
+  if (end + per_insert > data.size()) {
+    return;
+  }
+  data[end++] = ringing_port;
+  data[end++] = id;
+  for (const auto* side : {&energy.a, &energy.b}) {
+    std::copy(side->begin(), side->end(), data.begin() + end);
+    end += side->size();
+  }
 }
 
 void monitor::filter(node_id id, const dsp::filter_peaks& peak) noexcept {

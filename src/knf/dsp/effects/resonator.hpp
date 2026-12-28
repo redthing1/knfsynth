@@ -23,9 +23,15 @@ struct resonator_tuning {
   resonance mode(const mode_shape&, unsigned index) const noexcept;
 };
 
+struct modal_energy {
+  mode_values a{}, b{};
+};
+
 struct resonator_state {
   static constexpr unsigned listen_a = limits::modes + 1, listen_b = listen_a + 1;
   double tail_ms{};
+
+  void measure(modal_energy&) const noexcept;
 
   void run(
       module_view model,

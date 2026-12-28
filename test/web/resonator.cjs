@@ -2,6 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { limits } = require('../../src/knf/patch/catalog.js')
 const { math, engine } = require('./setup.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
@@ -28,6 +29,17 @@ test('each ring follows the key, stretch and damping with independent tuning and
   const damped = math.resonances(m)
   assert.equal(damped[0].decay, 360)
   assert.ok(damped[2].decay < changed[2].decay)
+})
+
+test('a second geometry can line up with the third partial of the first', () => {
+  const m = create('body', 'n1', 'Plate', { mode: 0, tune: 220, partner: 2, ringB: 1730 })
+  m.interval = 12 * Math.log2(3 / 1.44)
+  for (const key of [36, 60, 79]) {
+    const top = math.resonances(m, key)
+    const other = math.resonances(m, key, true)
+    assert.ok(Math.abs(top[2].frequency - other[1].frequency) < 1e-8)
+    assert.equal(other[0].decay, 1730)
+  }
 })
 
 test('absolute entry keeps the pitch and decay heard when the editor opened', () => {
@@ -104,3 +116,43 @@ for (const shared of [false, true]) {
     }
   )
 }
+
+test('two body taps and the mode meters follow stored energy independently of pickup', () => {
+  const p = build('Tines')
+  const part = addPart(p, 'noise', 'Strike', '', { level: 25 }, { a: 1, s: 55 })
+  const body = insert(p, part, 'body', {
+    coupling: 4,
+    tune: 330,
+    decay: 1200,
+    ringB: 1200,
+    mix: 100
+  })
+  body.modes.levels.fill(0, 1)
+  const dry = hammer(p, body)
+  const a = hammer(p, body, limits.modes)
+  const b = hammer(p, body, limits.modes + 1)
+  assert.deepEqual(a.probe, dry.probe)
+  assert.ok(difference(a.probe[0], b.probe[0]) > 0.001)
+  assert.deepEqual(a.resumed, b.resumed)
+  body.pickup = 100
+  assert.deepEqual(hammer(p, body).probe, b.probe)
+
+  const dsp = engine(48000)
+  dsp.message({ type: 'program', patch: p, restart: true })
+  dsp.message({ type: 'on', id: 'strike', key: 60, v: 100 })
+  dsp.render(new Float32Array(720), new Float32Array(720))
+  const info = dsp.info()
+  const power = info.ringing[body.id]
+  assert.equal(power.length, 2 * limits.modes)
+  assert.ok(power[0] > power[limits.modes])
+  assert.ok(power[limits.modes] > 0)
+  for (let i = 1; i < limits.modes; i++) {
+    assert.equal(power[i], 0)
+    assert.equal(power[limits.modes + i], 0)
+  }
+  assert.ok(info.timing[part.id])
+  const previous = Array.from(power)
+  dsp.render(new Float32Array(2048), new Float32Array(2048))
+  assert.notDeepEqual(Array.from(dsp.info().ringing[body.id]), previous)
+  assert.deepEqual(Array.from(power), previous)
+})

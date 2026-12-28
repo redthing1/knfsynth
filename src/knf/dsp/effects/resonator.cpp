@@ -121,6 +121,21 @@ void resonator_state::retune(
   }
 }
 
+void resonator_state::measure(modal_energy& peaks) const noexcept {
+  // measure stored motion at display rate. each side keeps its own
+  // energy even when the pickup is listening only to the other one.
+  const auto include = [](mode_values& out, const modal_motion& motion) {
+    const auto& [x, y] = motion;
+    for (unsigned i = 0; i < limits::modes; ++i) {
+      out[i] = std::max(out[i], x[i] * x[i] + y[i] * y[i]);
+    }
+  };
+  include(peaks.a, a.motion);
+  if (current.second) {
+    include(peaks.b, b.motion);
+  }
+}
+
 void resonator_state::run(
     module_view model,
     double key,

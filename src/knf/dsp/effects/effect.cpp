@@ -208,6 +208,14 @@ filter_peaks effect::take_filter(unsigned slot) noexcept {
   return std::exchange(states.get<filter_slot>(slot).current.peaks, {});
 }
 
+modal_energy effect::ringing(unsigned slot) const noexcept {
+  modal_energy energy;
+  for (const auto& channel : states.get<pair<resonator_state>>(slot)) {
+    channel.measure(energy);
+  }
+  return energy;
+}
+
 double effect::chorus_phase(unsigned slot) const noexcept {
   return states.get<chorus>(slot).position();
 }

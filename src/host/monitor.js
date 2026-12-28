@@ -105,12 +105,19 @@ function monitor(nodeIds, announce) {
       accents = {},
       timing = {},
       levels = {},
+      ringing = {},
       controls = {}
     const groups = [null, cursor, loss, x, locks, steps, accents]
-    for (let i = at + header; i < at + size; i += 3) {
-      const type = numbers[i],
-        key = name(numbers[i + 1])
-      const value = numbers[i + 2]
+    for (let i = at + header; i < at + size; ) {
+      const type = numbers[i++],
+        key = name(numbers[i++])
+      if (type === scanPort + 10) {
+        const end = i + 2 * limits.modes
+        ringing[key] = numbers.slice(i, end)
+        i = end
+        continue
+      }
+      const value = numbers[i++]
       // a held split can still sound without belonging to the latest attack.
       if (type === 0 || type === 9) {
         if (type === 0) parts.push(key)
@@ -156,6 +163,7 @@ function monitor(nodeIds, announce) {
       loss,
       cells,
       levels,
+      ringing,
       step,
       count,
       peak,

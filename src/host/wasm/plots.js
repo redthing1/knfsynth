@@ -137,13 +137,13 @@ export function plots(api) {
     return new Float64Array(buffer, api.levels(), limits.harmonics)
   }
 
-  function resonances(m, key = 60) {
+  function resonances(m, key = 60, partner = false) {
     set('body', m)
     const { levels, cents, lengths } = m.modes
     modes[0].set(levels)
     modes[1].set(cents)
     modes[2].set(lengths)
-    return modeList(api.resonances(key), limits.modes)
+    return modeList(api.resonances(key, partner), limits.modes)
   }
 
   function modeList(pointer, length) {

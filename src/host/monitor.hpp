@@ -8,13 +8,16 @@ using strike_record = std::array<double, 11>;
 using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
 
 class monitor : public player::note_listener, private player::meter_sink {
-  // a part can have independent chains of sources and inserts. a moving
-  // table with wander uses eight values and a driven filter uses four.
-  static constexpr auto max_values = limits::parts * (5 + (8 + 4) * limits::chain) +
-                                     2 * limits::bus + player::input_count + 1 +
-                                     3 * limits::modulators + limits::routes;
+  // each source and insert chain can fill independently. a moving table
+  // uses eight records. a resonator sends one header and two mode arrays.
   static constexpr unsigned header = 16;
-  std::array<double, header + 3 * max_values> data{};
+  static constexpr auto records = limits::parts * (5 + 8 * limits::chain) +
+                                  player::input_count + 1 + 3 * limits::modulators +
+                                  limits::routes;
+  static constexpr auto inserts = limits::parts * limits::chain + limits::bus;
+  static constexpr auto per_insert = 2 + 2 * limits::modes;
+  static_assert(per_insert >= 4 * 3); // four records for a driven filter
+  std::array<double, header + 3 * records + per_insert * inserts> data{};
   strike_packet hits{};
   unsigned end{}, count{};
 
@@ -33,6 +36,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
   void filter(node_id, const dsp::filter_peaks&) noexcept override;
+  void ringing(node_id, const dsp::modal_energy&) noexcept override;
 
 public:
   const double* read(player::instrument&, node_id pad, double rate) noexcept;

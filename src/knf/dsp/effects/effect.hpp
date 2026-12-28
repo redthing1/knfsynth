@@ -13,6 +13,7 @@ double saturate(int type, double x) noexcept;
 struct filter_peaks;
 struct filter_slot;
 struct resonator_state;
+struct modal_energy;
 class chorus;
 class room;
 class string_state;
@@ -93,6 +94,7 @@ public:
   ) noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;
+  modal_energy ringing(unsigned slot) const noexcept;
   double ringing_decay(unsigned slot, module_kind kind) const noexcept;
   double chorus_phase(unsigned slot) const noexcept;
 };

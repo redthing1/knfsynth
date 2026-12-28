@@ -326,8 +326,12 @@ double* mode_input(unsigned axis) KNF_EXPORT(mode_input) {
   }
 }
 
-const double* resonances(double key) KNF_EXPORT(resonances) {
-  const dsp::resonator_tuning tuning(read(module_kind::body), key);
+const double* resonances(double key, bool partner) KNF_EXPORT(resonances) {
+  const auto& m = read(module_kind::body);
+  dsp::resonator_tuning tuning(m, key);
+  if (partner) {
+    tuning = tuning.companion(m);
+  }
   static std::array<double, 3 * limits::modes> view;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const auto mode = tuning.mode(modes, i);

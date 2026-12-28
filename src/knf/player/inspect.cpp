@@ -1,4 +1,5 @@
 #include "knf/dsp/effects/resonance.hpp"
+#include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/instrument.hpp"
 
 #include <cmath>
@@ -10,6 +11,10 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
   const auto& spec = node.controls.spec();
   if (spec.kind() == module_kind::chorus) {
     sink.cursor(spec.id, node.processor.chorus_phase(slot));
+    return;
+  }
+  if (spec.kind() == module_kind::body) {
+    sink.ringing(spec.id, node.processor.ringing(slot));
     return;
   }
   const bool lane = spec.kind() == module_kind::lane;
