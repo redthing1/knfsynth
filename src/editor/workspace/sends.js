@@ -4,22 +4,18 @@ import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { remove } from '../model/compose.js'
 import { groups } from '../model/groups.js'
-import { outletName, bandName, restName } from '../model/outlets.js'
-import { editor, get, partName, part, strokeLabel, val, sendName } from './context.js'
+import { editor, get, partName, part, strokeLabel, val, sendName, sourceName } from './context.js'
 import { number } from './controls.js'
 import { editGroup } from './group_picker.js'
 import { listen } from './listening.js'
-import { sendPorts } from './ports.js'
+import { openPort, sendPorts } from './ports.js'
 import { live } from './live.js'
 import { say } from './messages.js'
 import { open } from './navigation.js'
 
-function sourceName(send) {
-  return send.from ? outletName(get(send.from), send.outlet) : ''
-}
-
 export function openSender(send) {
-  open(send.from || part(send.id).amp.id)
+  if (send.from) openPort(get(send.from), send.outlet === 'band')
+  else open(part(send.id).amp.id)
 }
 
 function connect(parts, origin, lane, kind) {
@@ -156,11 +152,8 @@ export function sendLink(m, back = false) {
     'node-button send-link'
   )
   link.dataset.feed = m.id
-  const source = m.from && get(m.from)
-  const single = source && part(m.id).sources.length === 1
-  const title =
-    single && m.outlet ? (m.outlet === 'band' ? bandName(source) : restName(source)) : sourceName(m)
-  const label = !back && span('send-origin', title || 'Send')
+  const single = m.from && part(m.id).sources.length === 1
+  const label = !back && span('send-origin', sourceName(m, single) || 'Send')
   if (label) label.title = name
   const line = row('inline-send', label, link, number(m, 'level'))
   return live(line, () => link.classList.toggle('bypassed', !val(m, 'on')))

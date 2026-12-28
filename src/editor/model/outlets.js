@@ -8,10 +8,11 @@ const bands = {
 
 export const restName = (m) => bands[m.kind]?.[0]
 export const bandName = (m) => bands[m.kind]?.[1]
-export function outletName(m, outlet) {
+export function outletName(m, outlet, { band, brief } = {}) {
   if (!outlet) return m.name
-  const range = outlet === 'band' ? bandName(m) : restName(m)
-  return m.name + ' · ' + (range || 'No band')
+  const range = outlet === 'band' ? band || bandName(m) : restName(m)
+  const name = range || 'No band'
+  return brief ? name : m.name + ' · ' + name
 }
 
 export const separated = (m) => m.bandOutput != null

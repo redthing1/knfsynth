@@ -73,8 +73,18 @@ export function compactName(m) {
   return m.name.replace(/^Oscillator(?= |$)/, 'Osc').replace(/^Pulse train(?= |$)/, 'Pulse')
 }
 
+// routing is shared across strokes. the harmonics feeding a path can differ.
+export function outputName(m, outlet, brief = false) {
+  const band = outlet === 'band' && m.kind === 'table' && tableGroupName(m, true)
+  return outletName(m, outlet, { band, brief })
+}
+
+export function sourceName(send, brief = false) {
+  return send.from ? outputName(get(send.from), send.outlet, brief) : ''
+}
+
 export function sendName(send) {
-  const source = send.from && outletName(get(send.from), send.outlet)
+  const source = sourceName(send)
   return [partName(part(send.id)), source].filter(Boolean).join(' · ')
 }
 
