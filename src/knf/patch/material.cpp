@@ -73,44 +73,56 @@ bool valid(const noise_field& field) noexcept {
   return true;
 }
 
+bool valid(const repeat_grid& grid) noexcept {
+  return std::ranges::all_of(grid, [](const repeat_step& item) {
+    constexpr int shift = limits::repeat_shift;
+    return item.pitch >= -shift && item.pitch <= shift && item.gate >= 1 && item.gate <= 100 &&
+           item.accent >= 1 && item.accent <= 127 && item.action <= articulation::tie;
+  });
+}
+
+bool valid(const mode_levels& weights) noexcept {
+  return within(weights, 0, 1);
+}
+
+bool valid(const harmonic_frames& frames) noexcept {
+  return within(frames[0], 0, 1) && within(frames[1], 0, 1);
+}
+
 template <typename T> const T* find(const drawing_data& data) noexcept {
-  const auto* source = std::get_if<material_ptr<T>>(&data);
+  const auto* source = std::get_if<drawing_ptr<T>>(&data);
   return source ? source->get() : nullptr;
 }
 
 } // namespace
 
+template <typename T> checked_shape<T>::checked_shape(T&& shape) {
+  if (valid(shape)) {
+    value = std::make_shared<const T>(std::move(shape));
+  }
+}
+
+template class checked_shape<contour_shape>;
+template class checked_shape<partial_bank>;
+template class checked_shape<noise_field>;
+template class checked_shape<repeat_grid>;
+template class checked_shape<mode_levels>;
+template class checked_shape<harmonic_frames>;
+
 bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
   switch (kind) {
-  case module_kind::contour: {
-    const auto* shape = find<contour_shape>(data);
-    return shape && valid(*shape);
-  }
-  case module_kind::repeat: {
-    const auto* grid = find<repeat_grid>(data);
-    return grid && std::all_of(grid->begin(), grid->end(), [](const repeat_step& item) {
-             constexpr int shift = limits::repeat_shift;
-             return item.pitch >= -shift && item.pitch <= shift && item.gate >= 1 &&
-                    item.gate <= 100 && item.accent >= 1 && item.accent <= 127 &&
-                    item.action <= articulation::tie;
-           });
-  }
-  case module_kind::body: {
-    const auto* weights = find<mode_levels>(data);
-    return weights && within(*weights, 0, 1);
-  }
-  case module_kind::wave: {
-    const auto* frames = find<harmonic_frames>(data);
-    return frames && within((*frames)[0], 0, 1) && within((*frames)[1], 0, 1);
-  }
-  case module_kind::bank: {
-    const auto* bank = find<partial_bank>(data);
-    return bank && valid(*bank);
-  }
-  case module_kind::field: {
-    const auto* field = find<noise_field>(data);
-    return field && valid(*field);
-  }
+  case module_kind::contour:
+    return find<contour_shape>(data);
+  case module_kind::repeat:
+    return find<repeat_grid>(data);
+  case module_kind::body:
+    return find<mode_levels>(data);
+  case module_kind::wave:
+    return find<harmonic_frames>(data);
+  case module_kind::bank:
+    return find<partial_bank>(data);
+  case module_kind::field:
+    return find<noise_field>(data);
   case module_kind::take: {
     const auto* sample = find<recording>(data);
     return sample && std::isfinite(sample->rate) && sample->rate > 0;

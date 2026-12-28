@@ -29,7 +29,7 @@ bool waveform::input(
   auto& node = sources.emplace_back(module_spec(values.kind(), index + 2), target + 1);
   node.module.base = values;
   if (values.kind() == module_kind::wave) {
-    node.module.drawing = make_drawing(drawing);
+    return node.module.set_drawing(stroke::shared, make_drawing(drawing));
   }
   return true;
 }

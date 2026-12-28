@@ -56,14 +56,37 @@ void check_layers() {
   CHECK(&drawing_as<harmonic_frames>(replacement) == &shared);
   CHECK(drawing_as<harmonic_frames>(wave.shape(stroke::alternate)) == alternate);
   CHECK(shared == drawing);
+}
 
-  partial_bank invalid;
-  invalid.group = {0, 1};
-  invalid.offsets = {0, 0};
-  invalid.points.push_back({0, {1}, {0, 0}});
-  CHECK(!valid_drawing(module_kind::bank, make_drawing(invalid)));
-  invalid.points[0].levels.push_back(.4);
-  CHECK(valid_drawing(module_kind::bank, make_drawing(invalid)));
+void check_bank_strokes() {
+  module_spec bank(module_kind::bank, 1);
+  bank.enable_strokes();
+  partial_bank shape;
+  shape.group = {0, 1};
+  shape.offsets = {0, 0};
+  shape.points.push_back({0, {1}, {0, 0}});
+  CHECK(!bank.set_drawing(stroke::shared, make_drawing(shape)));
+
+  shape.points[0].levels.push_back(.4);
+  CHECK(bank.set_drawing(stroke::shared, make_drawing(shape)));
+  shape.points[0].levels[1] = .8;
+  const auto alternate = make_drawing(shape);
+  CHECK(bank.set_drawing(stroke::alternate, alternate));
+
+  // a rejected drawing must never mean "inherit the shared stroke".
+  shape.points[0].phases[1] = .6;
+  auto invalid = make_drawing(shape);
+  CHECK(!bank.exchange_drawing(stroke::alternate, invalid));
+  CHECK(
+      &drawing_as<partial_bank>(bank.shape(stroke::alternate)) ==
+      &drawing_as<partial_bank>(alternate)
+  );
+
+  auto replacement = bank.shape(stroke::shared);
+  auto next = std::move(replacement);
+  CHECK(!bank.exchange_drawing(stroke::alternate, replacement));
+  CHECK(bank.exchange_drawing(stroke::alternate, next));
+  CHECK(&drawing_as<partial_bank>(next) == &drawing_as<partial_bank>(alternate));
 }
 
 void check_recordings() {
@@ -308,6 +331,7 @@ void check_preparation() {
 void check_patch() {
   check_catalog();
   check_layers();
+  check_bank_strokes();
   check_recordings();
   check_modulation();
   check_shared_modulation();

@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -70,22 +71,39 @@ struct partial_bank {
   std::vector<std::uint8_t> group;
 };
 
+// check drawings before sharing. the immutable handle can
+// then move between programs and strokes without walking the data again.
+template <typename T> class checked_shape {
+  material_ptr<T> value;
+
+public:
+  explicit checked_shape(T&&);
+
+  const T* get() const noexcept {
+    return value.get();
+  }
+};
+
+template <typename T>
+using drawing_ptr =
+    std::conditional_t<std::is_same_v<T, recording>, recording_ptr, checked_shape<T>>;
+
 using drawing_data = std::variant<
     std::monostate,
-    material_ptr<harmonic_frames>,
-    material_ptr<repeat_grid>,
-    material_ptr<contour_shape>,
-    material_ptr<mode_levels>,
+    drawing_ptr<harmonic_frames>,
+    drawing_ptr<repeat_grid>,
+    drawing_ptr<contour_shape>,
+    drawing_ptr<mode_levels>,
     recording_ptr,
-    material_ptr<noise_field>,
-    material_ptr<partial_bank>>;
+    drawing_ptr<noise_field>,
+    drawing_ptr<partial_bank>>;
 
 template <typename T> drawing_data make_drawing(T value) {
-  return std::make_shared<const T>(std::move(value));
+  return checked_shape<T>(std::move(value));
 }
 
 template <typename T> const T& drawing_as(const drawing_data& drawing) noexcept {
-  return *std::get<material_ptr<T>>(drawing);
+  return *std::get<drawing_ptr<T>>(drawing).get();
 }
 
 bool valid_drawing(module_kind, const drawing_data&) noexcept;
