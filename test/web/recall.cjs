@@ -281,6 +281,49 @@ function workspace() {
   return ui
 }
 
+test('autosave keeps edited sounds together with their recordings and leaves presets alone', async () => {
+  const { autosave } = require('../../src/host/web/edits.js')
+  const files = new Map()
+  const store = {
+    read: (id) => files.get(id),
+    async write(id, data) {
+      files.set(id, structuredClone(data))
+    }
+  }
+  const ui = workspace()
+  const edits = autosave(ui, store, a.fail)
+  ui.documents.go('hold', 'desk')
+  edits.commit()
+  await Promise.resolve()
+  a.equal(files.size, 0)
+
+  const name = ui.session.p.name
+  ui.session.duplicate()
+  ui.session.edit('Rename', (p) => (p.name = 'Side B'))
+  edits.commit()
+  const id = edits.current()
+  await Promise.resolve()
+  a.ok(files.get(id).recordings.length)
+  ui.documents.load('relay')
+  a.equal(edits.current(), undefined)
+  await edits.restore(id)
+  a.ok(ui.session.hasHistory)
+
+  const next = workspace()
+  const reopened = autosave(next, store, a.fail)
+  await reopened.restore(id)
+  a.equal(next.session.active, 1)
+  a.equal(next.session.p.name, 'Side B')
+  a.equal(next.session.other.name, name)
+  a.equal(next.layout, 'Desk')
+  next.session.edit('Rename', (p) => (p.name = 'Second pass'))
+  reopened.commit()
+  await Promise.resolve()
+  a.equal(files.size, 1)
+  a.equal(files.get(id).sides[1].name, 'Second pass')
+  a.equal(library.get('hold').open().patch.name, name)
+})
+
 test('Pattern follows the current pad even if that pad has no events', () => {
   const ui = workspace()
   ui.documents.load('latch')

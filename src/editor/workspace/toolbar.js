@@ -24,6 +24,16 @@ export function changeHistory(action) {
   }
 }
 
+async function recentEdits(anchor) {
+  try {
+    const items = await editor.host.recent()
+    if (items.length) openCommands(anchor, 'Recent edits', items)
+    else say('No edits saved on this device yet')
+  } catch {
+    say('Could not load recent edits')
+  }
+}
+
 function patchActions() {
   const s = editor.session
   const initial = initialSound(s.p.device)
@@ -33,6 +43,7 @@ function patchActions() {
     cmd('Save patch…', () => save()),
     cmd('Save A + B…', () => save(true)),
     cmd('Open patch…', openFile, 'folder'),
+    ...(editor.host.recent ? [cmd('Recent edits…', recentEdits)] : []),
     ...(editor.host.device
       ? []
       : [
