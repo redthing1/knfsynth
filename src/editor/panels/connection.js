@@ -1,13 +1,12 @@
-import { math } from '../../host/wasm/module.js'
 import { openCommands } from '../fabric/menu.js'
 import { defs, labels, modulators, motionTargets } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { copyResponse as patchCopyResponse, multiplyVia, remove } from '../model/compose.js'
-import { sourceRange } from '../model/assignment.js'
+import { transfer } from '../model/assignment.js'
 import { blockedSources, separate } from '../model/movements.js'
-import { paths, bipolar } from '../model/patch.js'
+import { paths } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import {
   get,
@@ -113,20 +112,12 @@ function plotRoute(m) {
   const g = canvas('Drag the response curve' + hint, 'route-curve')
   const faint = via && g.trace('base-line')
   const trace = g.trace()
-  const bi = bipolar(get(m.from))
   live(g, () => {
-    const map = {
-      scale: val(m, 'scale'),
-      curve: val(m, 'curve'),
-      via: m.via,
-      viaAmount: val(m, 'viaAmount')
-    }
-    const [minimum, maximum] = sourceRange(editor.session, via)
-    const signed = minimum < 0 || bi !== (map.scale === 1)
+    const { minimum, maximum, signed, bipolar, at } = transfer(editor.session, m)
     const line = (level) =>
       curve(75, (t) => {
-        const x = math.response(map, bi ? 2 * t - 1 : t, level, bi)
-        return signed ? 0.5 - x * 0.42 : 0.92 - x * 0.84
+        const x = at(signed ? 2 * t - 1 : t, level)
+        return bipolar ? 0.5 - x * 0.42 : 0.92 - x * 0.84
       })
     trace(line(maximum))
     if (via) faint(minimum === maximum ? '' : line(minimum))
@@ -191,7 +182,7 @@ function routeOptions(l) {
   return menu('Connection options', () => routeActions(l), '', 'plain')
 }
 
-function responseControls(l, visit) {
+function responseControls(l, visit, plot = plotRoute) {
   const via = get(l.via)
   const multiplier = menu(
     'Scale this connection with another source',
@@ -203,7 +194,7 @@ function responseControls(l, visit) {
     multiplier,
     viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
     scale: choice(l, 'scale', { arrows: false }),
-    curve: plotRoute(l),
+    curve: plot(l),
     follow: !part(l.to) && !motionTargets.includes(get(l.to).kind) && sharedFollow(l)
   }
 }

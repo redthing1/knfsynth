@@ -60,6 +60,26 @@ export function sourceRange(s, m, cache = new Map()) {
   return cache.get(m)
 }
 
+export function transfer(s, link, cache) {
+  const signed = bipolar(s.byId.get(link.from))
+  const [minimum, maximum] = sourceRange(s, s.byId.get(link.via), cache)
+  const values = {
+    scale: s.val(link, 'scale'),
+    curve: s.val(link, 'curve'),
+    via: link.via,
+    viaAmount: s.val(link, 'viaAmount')
+  }
+  const full = link.via && { ...values, viaAmount: 100 }
+  return {
+    minimum,
+    maximum,
+    signed,
+    bipolar: minimum < 0 || signed !== (values.scale === 1),
+    at: (x, via) => math.response(values, x, via, signed),
+    atFull: (x, via) => math.response(full, x, via, signed)
+  }
+}
+
 function amounts(s, link, cache, moving = false) {
   const source = s.byId.get(link.from)
   if (!s.val(link, 'on') || source.on === 0) return
@@ -68,19 +88,15 @@ function amounts(s, link, cache, moving = false) {
   // inside a combined expression the same macro has a known setting.
   const full = moving && source.kind === 'macro'
   const range = full ? [0, 1] : sourceRange(s, source, cache)
-  const via = sourceRange(s, s.byId.get(link.via), cache)
+  const { minimum, maximum, at } = transfer(s, link, cache)
   const amount = s.val(link, 'amount')
-  const values = {
-    scale: s.val(link, 'scale'),
-    curve: s.val(link, 'curve'),
-    via: link.via,
-    viaAmount: s.val(link, 'viaAmount')
-  }
-  return corners(
-    range,
-    via,
-    (x, depth) => amount * math.response(values, x, depth, bipolar(source))
-  )
+  return corners(range, [minimum, maximum], (x, depth) => amount * at(x, depth))
+}
+
+// filter frequencies travel in semitones. the same interval is used when
+// capturing a gesture and when editing one in the destination's units.
+export function interval(d, base, value) {
+  return d.logPitch ? 12 * Math.log2(value / base) : value - base
 }
 
 export function reach(s, link) {
@@ -131,8 +147,7 @@ export function oscillatorUse(s, m, key) {
   }
   const voices = s.val(m, 'unison')
   if (key !== 'unison' && voices === 1) return { idle: true, label: 'One voice' }
-  if (key === 'spacing' && voices < 4)
-    return { idle: true, label: 'Needs 4+ voices' }
+  if (key === 'spacing' && voices < 4) return { idle: true, label: 'Needs 4+ voices' }
   const clock = mode?.id === 'sync'
   if (mode && (clock || key === 'stereo')) {
     const audible = hasLevel(s, m)

@@ -1,6 +1,6 @@
 import { filterEngines, carries, limits, groupPath } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
-import { available } from './assignment.js'
+import { available, interval } from './assignment.js'
 import { addMod, route } from './compose.js'
 import { address, title, spec, targetTypes, clamp, unique } from './patch.js'
 
@@ -138,9 +138,7 @@ function changes(s, gesture) {
     const { m, key, d } = c
     const target = s.val(m, key)
     if (Math.abs(target - saved.start) < 1e-10) continue
-    // Frequency modulation amounts are in semitones, even though the
-    // underlying dials, patch values and direct edits are in Hertz.
-    let amount = d.logPitch ? 12 * Math.log2(target / saved.start) : target - saved.start
+    let amount = interval(d, saved.start, target)
     let base = saved.start,
       scale = 0
     if (Math.abs(amount) > d.span + 1e-8) {

@@ -3,6 +3,7 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, $, short, cmd, icon } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
+import { hasMotion } from '../model/route_motion.js'
 import { available } from '../model/assignment.js'
 import { upstream } from '../model/movements.js'
 import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
@@ -117,6 +118,13 @@ function fullRow(l, go) {
   )
 }
 
+function routeModes(source, count) {
+  if (!source || !count) return []
+  const motion = hasMotion(source)
+  if (count === 1) return motion ? ['Travel', 'Curve'] : []
+  return motion ? ['Depths', 'Travel', 'Curves'] : ['Depths', 'Curves']
+}
+
 function routeTable() {
   let f = editor.view.follow
   if (
@@ -139,19 +147,18 @@ function routeTable() {
     )
   const links = assignments()
   const bySource = f.from && links.length
-  const single = bySource && links.length === 1
-  const columns = bySource && (single || !f.curves) && depths(get(f.from), links)
+  const source = f.from && get(f.from)
+  const modes = routeModes(source, links.length)
+  const mode = modes.includes(f.mode) ? f.mode : modes[0]
+  const columns = bySource && mode !== 'Curves' && depths(source, links, mode === 'Travel')
   top.append(span('where', title))
   if (columns?.factor) top.append(columns.factor)
   if (links.length) top.append(span('route-count', String(links.length)))
   top.append(gap())
-  if (bySource && !single) {
+  if (modes.length) {
     top.append(
-      segments(
-        'Edit assignments',
-        ['Depths', 'Curves'],
-        f.curves ? 'Curves' : 'Depths',
-        (_, index) => follow({ from: f.from, curves: index === 1 }, editor.view.route, back)
+      segments('Edit assignments', modes, mode, (mode) =>
+        follow({ from: f.from, mode }, editor.view.route, back)
       )
     )
   }
@@ -205,7 +212,6 @@ function routeTable() {
       )
   }
   const out = panel('connections inset', top, list)
-  const source = f.from && get(f.from)
   if (modulators.includes(source?.kind)) {
     return div('route-focus', sourceEditor(source), out)
   }

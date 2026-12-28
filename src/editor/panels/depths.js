@@ -1,3 +1,4 @@
+import { motionPlot } from './route_motion.js'
 import { div, row, span } from '../fabric/elements.js'
 import { spec } from '../model/patch.js'
 import { compactName, editor, get, part, tint } from '../workspace/context.js'
@@ -11,14 +12,18 @@ function partner(link, id) {
   return link.from === id ? link.via : link.from
 }
 
-function response(link, scale) {
+function response(link, scale, source) {
   const {
     scale: mode,
     curve,
     follow: tracking,
     multiplier,
     viaLevel
-  } = responseControls(link, (from) => follow({ from }, link.id, editor.view.routeBack))
+  } = responseControls(
+    link,
+    (from) => follow({ from }, link.id, editor.view.routeBack),
+    source ? (link) => motionPlot(link, source) : undefined
+  )
   curve.visibleOnly = true
   return div(
     'depth-response',
@@ -27,7 +32,7 @@ function response(link, scale) {
   )
 }
 
-function depths(m, links) {
+function depths(m, links, travel) {
   const other = partner(links[0], m.id)
   const shared = other && links.every((l) => partner(l, m.id) === other) && get(other)
   const owners = new Set(links.map((l) => part(l.to)).filter(Boolean))
@@ -48,6 +53,10 @@ function depths(m, links) {
     const multiply = !shared && get(partner(link, m.id))
     const role = scale ? 'Via' : 'Depth'
     const label = multiply ? role + ' × ' + multiply.name : role
+    const header = row('depth-target', power(link), go, routeOptions(link))
+    if (travel && links.length > 1) {
+      return div('depth-column travel-column', header, motionPlot(link, m))
+    }
     const depth = (name) =>
       dialValue(link, 'amount', name, { accent: 'var(--ink)' }, signedDepth(link))
     const base = scale ? depth('Depth') : dialValue(target, link.key, 'Base')
@@ -56,12 +65,8 @@ function depths(m, links) {
       : depth(label)
     return div(
       'depth-column',
-      div(
-        'depth-main',
-        row('depth-target', power(link), go, routeOptions(link)),
-        row('depth-pair', base, amount)
-      ),
-      links.length <= 3 && response(link, scale)
+      div('depth-main', header, row('depth-pair', base, amount)),
+      links.length <= 3 && response(link, scale, travel && m)
     )
   }
 
