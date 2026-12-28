@@ -80,7 +80,10 @@ body {
   align-items: stretch;
   flex: none;
   height: 39px;
-  background: linear-gradient(var(--knf-well), var(--knf-canvas));
+  background: linear-gradient(
+    var(--knf-well),
+    color-mix(in srgb, var(--knf-well), var(--knf-canvas) calc(100% * var(--knf-depth)))
+  );
   border-radius: 3px;
   gap: 1px;
 }
