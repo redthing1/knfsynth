@@ -49,7 +49,6 @@ export function borrow(wholePad, close) {
   }
 
   function summary() {
-    hear.stop()
     for (const [i, b] of Array.from(items.children).entries()) {
       const part = choices[i]
       pressed(b, selected.has(part))
@@ -77,6 +76,7 @@ export function borrow(wholePad, close) {
         : ''
     mapping.title = mapping.textContent
     picked.replaceChildren(...(data ? details(data) : []))
+    hear.refresh()
   }
 
   function draw() {
@@ -184,6 +184,7 @@ export function borrow(wholePad, close) {
     accept: add,
     select,
     suggest,
+    hear: wholePad ? hear : null,
     dispose: hear.stop,
     enter: () => items.querySelector('[tabindex="0"]')?.focus()
   }

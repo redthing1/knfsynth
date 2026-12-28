@@ -53,6 +53,7 @@ function audition(prepare, report, label) {
   button.title = (label ? label + ' · ' : '') + 'Hold to listen in this patch' + hint
   let release,
     dialog,
+    key,
     sounding = false,
     note = false,
     timeout,
@@ -63,13 +64,31 @@ function audition(prepare, report, label) {
     clearTimeout(timeout)
     timeout = undefined
     sounding = false
+    key = undefined
+    window.removeEventListener('keyup', releaseKey, true)
     window.removeEventListener('blur', stop)
     dialog?.removeEventListener('close', stop)
     release()
     pressed(button, false)
+    endNote()
+    if (editor.session === s) audio.audition(null)
+  }
+
+  function endNote() {
     if (note) audio.off('audition', true)
     note = false
-    if (editor.session === s) audio.audition(null)
+  }
+
+  // moving between rows with space held replaces just the candidate.
+  // restoring the original between them would publish two programs per step.
+  function sound(candidate, shiftKey) {
+    endNote()
+    const { patch, pad, parts, scope, monitor } = candidate
+    audio.audition(patch, { monitor })
+    if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
+    const alt = pad && scope ? scope === 'B' : shiftKey
+    note = true
+    audio.hit(previewNote(patch, pad, parts, alt))
   }
 
   function start(event) {
@@ -77,26 +96,56 @@ function audition(prepare, report, label) {
     try {
       const candidate = prepare()
       if (!candidate) return
-      const { patch, pad, parts, scope } = candidate
       release = ownAudition(stop)
       sounding = true
       window.addEventListener('blur', stop)
       dialog = button.closest('dialog')
       dialog?.addEventListener('close', stop)
       pressed(button, true)
-      audio.audition(patch, { monitor: candidate.monitor })
-      if (!editor.playing || !patch.seq.events.some((e) => e.pad === (pad?.id || ''))) {
-        const alt = pad && scope ? scope === 'B' : !!event.shiftKey
-        note = true
-        audio.hit(previewNote(patch, pad, parts, alt))
-      }
+      sound(candidate, !!event.shiftKey)
       pressedAt = event.timeStamp
+      if (event.type === 'keydown') {
+        key = event
+        window.addEventListener('keyup', releaseKey, true)
+      }
       if (event.type === 'click') timeout = setTimeout(stop, 1000)
     } catch (error) {
       stop()
       report(error)
     }
   }
+
+  function refresh() {
+    if (!key || button.disabled || editor.session !== s) return stop()
+    try {
+      const candidate = prepare()
+      if (candidate) sound(candidate, !!key.shiftKey)
+      else stop()
+    } catch (error) {
+      stop()
+      report(error)
+    }
+  }
+
+  function end(e) {
+    if (e.timeStamp - pressedAt < 240) timeout = setTimeout(stop, 1000)
+    else stop()
+  }
+
+  function releaseKey(e) {
+    if (!key || e.key !== key.key) return
+    window.removeEventListener('keyup', releaseKey, true)
+    key = undefined
+    end(e)
+  }
+
+  function hold(e) {
+    if (e.key !== ' ' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+    e.preventDefault()
+    if (!e.repeat) start(e)
+  }
+
+  button.onkeydown = hold
   button.onpointerdown = (e) => {
     if (!e.isPrimary || e.button !== 0) return
     button.setPointerCapture(e.pointerId)
@@ -104,14 +153,13 @@ function audition(prepare, report, label) {
   }
   button.onpointerup = (e) => {
     if (!e.isPrimary || e.button !== 0 || !sounding) return
-    if (e.timeStamp - pressedAt < 240) timeout = setTimeout(stop, 1000)
-    else stop()
+    end(e)
   }
   button.onpointercancel = stop
   button.onlostpointercapture = () => {
     if (!timeout) stop()
   }
-  return { button, stop }
+  return { button, stop, hold, refresh }
 }
 
 export { audition, ownAudition, endAudition }

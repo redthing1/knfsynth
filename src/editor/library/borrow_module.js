@@ -92,7 +92,6 @@ export function borrowModule(target, close) {
   }
 
   function stage(data) {
-    hear.stop()
     choice = data && target.choose(data)
     hear.button.disabled = add.disabled = !choice
     const info = []
@@ -103,6 +102,7 @@ export function borrowModule(target, close) {
     mapping.classList.remove('error')
     mapping.textContent = mapping.title = info.join(' · ')
     picked.replaceChildren(...(data ? details(data) : []))
+    hear.refresh()
   }
 
   function pick(index) {
@@ -162,6 +162,7 @@ export function borrowModule(target, close) {
     accept: add,
     select,
     suggest,
+    hear,
     dispose: hear.stop,
     enter: () => items.children[selected]?.focus()
   }

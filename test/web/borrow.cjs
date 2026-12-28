@@ -118,3 +118,34 @@ test('a rejected pad leaves the listening position, focus and undo stack alone',
   assert.equal(s.monitor, before.focus)
   assert.deepEqual(v, before)
 })
+
+test('a held audition changes candidates directly and lets go when the key leaves the list', () => {
+  const s = new Session(patch('lilt'))
+  const events = []
+  const taps = []
+  editor.current = { s, v: { note: 57, rangeVel: 96 } }
+  editor.audio = {
+    audition: (p) => events.push(p?.name || 'original'),
+    hit: (note) => taps.push(note.key),
+    off: (id) => taps.push(id)
+  }
+  let candidate = patch('flume')
+  const hear = audition(() => ({ patch: candidate, parts: candidate.parts }), assert.fail)
+  const space = (repeat = false) =>
+    hear.hold({ key: ' ', type: 'keydown', timeStamp: -1000, repeat, preventDefault() {} })
+  space()
+  space(true)
+  candidate = patch('opaline')
+  hear.refresh()
+  window.dispatchEvent(Object.assign(new Event('keyup'), { key: 'ArrowDown' }))
+  assert.deepEqual(events, ['Flume', 'Opaline'])
+  window.dispatchEvent(Object.assign(new Event('keyup'), { key: ' ' }))
+  assert.deepEqual(events, ['Flume', 'Opaline', 'original'])
+  assert.deepEqual(taps, [57, 'audition', 57, 'audition'])
+  assert.equal(s.state.past.length, 0)
+
+  space()
+  window.dispatchEvent(new Event('blur'))
+  hear.refresh()
+  assert.deepEqual(events.slice(3), ['Opaline', 'original'])
+})

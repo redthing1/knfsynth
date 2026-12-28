@@ -172,6 +172,11 @@ export function browse(initial, receiver) {
     content.dataset.intent = into ? 'module' : mode
     body.replaceChildren(bar, ...pane.body)
     footer.replaceChildren(pane.status, gap(), ...pane.secondary, cancel, pane.accept)
+    if (pane.hear) {
+      const hear = pane.hear.button
+      hear.title += ' · Space + ↑ ↓ in the list'
+      hear.setAttribute('aria-keyshortcuts', 'Space')
+    }
     const previous = choice
     sounds.show(into || mode === 'parts' ? null : patch.device)
     if (choice === previous) update()
@@ -183,6 +188,8 @@ export function browse(initial, receiver) {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) pane.accept.click()
     else if (e.key === 'ArrowLeft' && e.target.closest('.library-content .library-list'))
       sounds.focus()
+    else if (pane.hear && e.target.closest('[data-sound], .library-content .library-list'))
+      return pane.hear.hold(e)
     else if (e.key === ' ' && pane.toggle && sounds.results.contains(e.target)) pane.toggle()
     else return
     e.preventDefault()

@@ -6,6 +6,8 @@ Click the patch name to browse. **Open** takes the whole instrument, **Try patte
 
 Use the folder beside the browser’s star to add your own files to **Personal**. Borrow between Voice and Drum. Save edits before closing. Personal and Session last for the current window.
 
+When borrowing a source, effect or pad, press **Enter** after searching. Hold **Space** and use **↑ ↓** to listen through the list. **←** returns to the sounds. Press **Ctrl/⌘ + Enter** to add the selection.
+
 ## Change the sound
 
 Open [Lilt](../web/index.html#lilt/desk). Start the pattern. Choose **+ Source → FM**. Hold the headphones beside **Wavetable** to try it. Click the name to add it. Click **FM → Wire** on Wavetable to compare modulation modes or choose another receiver. **Mix only** removes the connection and keeps the direct level.
