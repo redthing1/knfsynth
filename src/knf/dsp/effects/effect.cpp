@@ -88,80 +88,90 @@ void return_gain::combine(
   }
 }
 
-void effect_channels::prepare(module_kind kind, unsigned count) {
+void effect::prepare(module_kind kind, unsigned count) {
   if (is_filter(kind)) {
-    engines.prepare<filter_channel>(count);
+    states.prepare<pair<filter_channel>>(count);
   } else if (kind == module_kind::chorus) {
-    engines.prepare<chorus_channel>(count);
+    states.prepare<chorus>(count);
   } else if (kind == module_kind::body) {
-    engines.prepare<resonator_state>(count);
+    states.prepare<pair<resonator_state>>(count);
   } else if (kind == module_kind::parallel || kind == module_kind::lane) {
-    engines.prepare<return_gain>(count);
+    states.prepare<pair<return_gain>>(count);
   } else {
-    engines.prepare<drive_state>(count);
+    states.prepare<pair<drive_state>>(count);
   }
 }
 
-void effect_channels::widen(unsigned first) noexcept {
-  // only the part path calls this. shared delays always have two channels.
-  engines.visit(first, [&](const auto& state) {
-    using model = std::remove_cvref_t<decltype(state)>;
-    if constexpr (std::is_nothrow_copy_assignable_v<model>) {
-      engines.get<model>(first + 1) = state;
+void effect::widen(unsigned slot) noexcept {
+  states.visit(slot, []<typename T>(pair<T>& sides) { sides[1] = sides[0]; }, [](auto&) {});
+}
+
+void effect::change_filter(unsigned slot, const effect& prior, module_view previous) noexcept {
+  auto& next = states.get<pair<filter_channel>>(slot);
+  const auto& old = prior.states.get<pair<filter_channel>>(slot);
+  for (unsigned ch = 0; ch < next.size(); ++ch) {
+    next[ch].current = {};
+    next[ch].fading = filter_change{old[ch].current, previous.values};
+  }
+}
+
+void effect::process(
+    unsigned slot, module_view model, double key, double rate, const effect_block& block
+) noexcept {
+  const auto& m = model.values;
+  const auto each = [&](auto& sides, auto run) {
+    for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
+      run(sides[ch], block.samples(ch));
     }
-  });
-}
+  };
 
-void effect_channels::change_filter(
-    unsigned channel, const effect_channels& prior, module_view previous
-) noexcept {
-  auto& next = engines.get<filter_channel>(channel);
-  const auto& old = prior.engines.get<filter_channel>(channel);
-  next.current = {};
-  next.fading = filter_change{old.current, previous.values};
-}
-
-void effect_channels::process(
-    unsigned channel,
-    module_view model,
-    double key,
-    double rate,
-    std::span<float> audio,
-    std::span<const float> other,
-    bool measure
-) noexcept {
-  engines.visit(
-      channel,
-      [&](filter_channel& filter) { filter.process(model, key, rate, audio); },
-      [&](resonator_state& body) {
-        if (model.values.on()) {
-          body.run(model, key, rate, audio);
+  states.visit(
+      slot,
+      [&](pair<filter_channel>& sides) {
+        each(sides, [&](auto& filter, auto audio) { filter.process(model, key, rate, audio); });
+      },
+      [&](pair<resonator_state>& sides) {
+        if (m.on()) {
+          each(sides, [&](auto& body, auto audio) { body.run(model, key, rate, audio); });
         }
       },
-      [&](chorus_channel& chorus) { chorus.run(model.values, channel % 2 != 0, rate, audio); },
-      [&](drive_state& shaper) {
-        if (model.values.on()) {
-          drive(shaper.low, model.values, rate, audio);
+      [&](pair<drive_state>& sides) {
+        if (m.on()) {
+          each(sides, [&](auto& shaper, auto audio) { drive(shaper.low, m, rate, audio); });
         }
       },
-      [&](return_gain& blend) { blend.combine(model.values, rate, audio, other, measure); }
+      [&](pair<return_gain>& sides) {
+        for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
+          std::span<const float> source{block.source[ch]->data(), block.frames};
+          sides[ch].combine(m, rate, block.samples(ch), source, block.measure);
+        }
+      },
+      [&](chorus& stack) { stack.run(m, rate, block.samples(0), block.samples(1)); }
   );
 }
 
-return_peaks effect_channels::take_return(unsigned channel) noexcept {
-  return std::exchange(engines.get<return_gain>(channel).peaks, {});
+return_peaks effect::take_return(unsigned slot) noexcept {
+  return_peaks mix;
+  for (auto& gain : states.get<pair<return_gain>>(slot)) {
+    const auto peaks = std::exchange(gain.peaks, {});
+    mix.include(peaks.input, peaks.output);
+  }
+  return mix;
 }
 
-double effect_channels::take_peak(unsigned channel) noexcept {
-  return std::exchange(engines.get<filter_channel>(channel).current.peak, 0.);
+double effect::take_peak(unsigned slot) noexcept {
+  auto& sides = states.get<pair<filter_channel>>(slot);
+  return std::max(
+      std::exchange(sides[0].current.peak, 0.), std::exchange(sides[1].current.peak, 0.)
+  );
 }
 
-double effect_channels::chorus_phase(unsigned channel) const noexcept {
-  return engines.get<chorus_channel>(channel).position();
+double effect::chorus_phase(unsigned slot) const noexcept {
+  return states.get<chorus>(slot).position();
 }
 
-double effect_channels::ringing_decay(unsigned channel) const noexcept {
-  return engines.get<resonator_state>(channel).current.decay;
+double effect::ringing_decay(unsigned slot) const noexcept {
+  return states.get<pair<resonator_state>>(slot)[0].current.decay;
 }
 
 } // namespace knf::dsp

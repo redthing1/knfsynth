@@ -21,7 +21,7 @@ template <unsigned Channels> class insert_renderer {
 public:
   struct block {
     signal audio, tap;
-    unsigned offset, frames;
+    unsigned slot, frames;
     double rate, pitch;
     stroke scope = stroke::shared;
   };
@@ -69,23 +69,11 @@ private:
       tapped = true;
     }
 
-    void run(insert& node, const signal& audio, const signal* input = nullptr) noexcept {
-      const auto model = read(node.controls);
-      for (unsigned ch = 0; ch < Channels; ++ch) {
-        std::span<const float> source;
-        if (input) {
-          source = {(*input)[ch]->data(), io.frames};
-        }
-        node.processor.process(
-            io.offset + ch,
-            model,
-            io.pitch,
-            io.rate,
-            {audio[ch]->data(), io.frames},
-            source,
-            listen.measure
-        );
-      }
+    void run(
+        insert& node, const signal& audio, std::span<dsp::sample_block* const> input = {}
+    ) noexcept {
+      const dsp::effect_block block{audio, input, io.frames, listen.measure};
+      node.processor.process(io.slot, read(node.controls), io.pitch, io.rate, block);
     }
 
     void play(std::span<insert> steps, const signal& audio, split* work) noexcept {
@@ -138,10 +126,10 @@ private:
           capture(path);
         }
         if (on) {
-          run(lane, wet, &path);
+          run(lane, wet, path);
         }
       }
-      run(node, audio, &wet);
+      run(node, audio, wet);
     }
   };
 };

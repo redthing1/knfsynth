@@ -6,20 +6,20 @@
 namespace knf::player {
 namespace {
 
-bool transfer_insert(insert& to, insert* from, unsigned channel, auto previous) noexcept {
+bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noexcept {
   if (!from || from->processor.size() != to.processor.size()) {
-    to.processor.reset(channel);
+    to.processor.reset(slot);
     return false;
   }
 
   const auto old = from->controls.spec().kind();
   const auto next = to.controls.spec().kind();
   if (old == next) {
-    to.processor.inherit(channel, from->processor);
+    to.processor.inherit(slot, from->processor);
   } else if (is_filter(old) && is_filter(next)) {
-    to.processor.change_filter(channel, from->processor, previous(*from));
+    to.processor.change_filter(slot, from->processor, previous(*from));
   } else {
-    to.processor.reset(channel);
+    to.processor.reset(slot);
     return false;
   }
   return true;
@@ -211,14 +211,10 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
             const auto trigger = old->owner->trigger(amplitude, note);
             return from.controls.read(current, note.scope, note.controls, &trigger.local);
           };
-          const auto first = path::channel(note.slot);
-          const bool inherited = transfer_insert(effect, prior, first, settings);
-          if (path.timing[note.slot].stereo) {
-            if (inherited && old->owner->timing[note.slot].stereo) {
-              transfer_insert(effect, prior, first + 1, settings);
-            } else {
-              effect.processor.widen(first);
-            }
+          const bool inherited = transfer_insert(effect, prior, note.slot, settings);
+          if (inherited && path.timing[note.slot].stereo &&
+              !old->owner->timing[note.slot].stereo) {
+            effect.processor.widen(note.slot);
           }
           // moving a ringing insert can give an untouched part an audible tail.
           if (inherited && old->owner->timing[note.slot].attack == onset::started) {

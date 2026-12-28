@@ -27,7 +27,7 @@ double tail_ms(const path& path, const voice& note) noexcept {
       const auto& model = spec.values(note.scope);
       if (model.on()) {
         // decay can be modulated separately for every note. use the tuning that is ringing.
-        const auto decay = effect.processor.ringing_decay(path::channel(note.slot));
+        const auto decay = effect.processor.ringing_decay(note.slot);
         length = std::max(length, decay > 0 ? decay : model.decay());
       }
     }
@@ -206,7 +206,6 @@ activity renderer::render(
   }
 
   timing.attack = onset::started;
-  const auto channel = path::channel(note.slot);
   const auto read = [&](const target& node) {
     return node.read(current, note.scope, note.controls, &local);
   };
@@ -214,14 +213,14 @@ activity renderer::render(
     // a note stays stereo while its two filter and resonance tails can differ.
     if (!timing.stereo) {
       for (auto& effect : layer.inserts) {
-        effect.processor.widen(channel);
+        effect.processor.widen(note.slot);
       }
       timing.stereo = true;
     }
     const insert_renderer<2>::block block{
         {&audio.left.dry, &audio.right.dry},
         {&audio.left.tap, &audio.right.tap},
-        channel,
+        note.slot,
         time.frames,
         time.rate,
         pitch,
@@ -230,7 +229,13 @@ activity renderer::render(
     capture |= stereo.process(layer.inserts, block, listen, read);
   } else {
     const insert_renderer<1>::block block{
-        {&audio.left.dry}, {&audio.left.tap}, channel, time.frames, time.rate, pitch, note.scope
+        {&audio.left.dry},
+        {&audio.left.tap},
+        note.slot,
+        time.frames,
+        time.rate,
+        pitch,
+        note.scope
     };
     capture |= mono.process(layer.inserts, block, listen, read);
   }

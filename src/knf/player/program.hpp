@@ -24,7 +24,7 @@ struct voice;
 
 struct insert {
   target controls;
-  dsp::effect_channels processor;
+  dsp::effect processor;
   unsigned extent;
 
   insert(const module_spec& spec, unsigned extent) : controls(spec), extent(extent) {}
@@ -50,10 +50,6 @@ struct path {
 
   node_id input() const noexcept {
     return rule && rule->settings.base.on() ? rule->settings.id : 0;
-  }
-
-  static constexpr unsigned channel(unsigned voice) noexcept {
-    return 2 * voice;
   }
 
   void reset(unsigned voice) noexcept;

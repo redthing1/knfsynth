@@ -15,8 +15,8 @@ void mixer::reset(std::span<insert> bus) noexcept {
   full.echo.reset();
   isolated.echo.reset();
   for (auto& effect : bus) {
-    for (unsigned ch = 0; ch < effect.processor.size(); ++ch) {
-      effect.processor.reset(ch);
+    for (unsigned slot = 0; slot < effect.processor.size(); ++slot) {
+      effect.processor.reset(slot);
     }
   }
 
@@ -36,8 +36,7 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
     selected = id;
     isolated.echo.reset();
     for (auto& effect : bus) {
-      effect.processor.reset(2);
-      effect.processor.reset(3);
+      effect.processor.reset(1);
     }
   }
 
@@ -132,9 +131,9 @@ void mixer::process_bus(
     double bpm,
     unsigned frames
 ) noexcept {
-  auto process = [&](dsp::stereo& audio, unsigned offset, const monitor& listen) {
+  auto process = [&](dsp::stereo& audio, unsigned slot, const monitor& listen) {
     const insert_renderer<2>::block block{
-        {&audio.left, &audio.right}, {&tap.left, &tap.right}, offset, frames, rate, 60
+        {&audio.left, &audio.right}, {&tap.left, &tap.right}, slot, frames, rate, 60
     };
     inserts.process(bus, block, listen, [&](const target& node) {
       return node.read(current, controls);
@@ -142,7 +141,7 @@ void mixer::process_bus(
   };
   process(full.dry, 0, audition.solo ? monitor{} : audition);
   if (selected) {
-    process(isolated.dry, 2, audition.solo ? audition : monitor{});
+    process(isolated.dry, 1, audition.solo ? audition : monitor{});
   }
 
   const auto& echo = delay.read(current, controls).values;

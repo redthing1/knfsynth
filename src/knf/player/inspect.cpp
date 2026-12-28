@@ -5,12 +5,10 @@
 namespace knf::player {
 namespace {
 
-void measure(
-    meter_sink& sink, insert& node, unsigned channel, unsigned width, bool shared = false
-) noexcept {
+void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false) noexcept {
   const auto& spec = node.controls.spec();
   if (spec.kind() == module_kind::chorus) {
-    sink.cursor(spec.id, node.processor.chorus_phase(channel));
+    sink.cursor(spec.id, node.processor.chorus_phase(slot));
     return;
   }
   const bool lane = spec.kind() == module_kind::lane;
@@ -20,12 +18,12 @@ void measure(
 
   // drain both stereo histories. a solo switch should never bring back
   // peaks collected while that mix was inaudible.
-  const unsigned start = shared ? 0 : channel;
-  const unsigned end = shared ? node.processor.size() : channel + width;
+  const unsigned start = shared ? 0 : slot;
+  const unsigned end = shared ? node.processor.size() : slot + 1;
   dsp::return_peaks peaks;
   double loss = 0;
   for (unsigned i = start; i < end; ++i) {
-    const bool heard = i >= channel && i < channel + width;
+    const bool heard = i == slot;
     if (lane) {
       const auto side = node.processor.take_return(i);
       if (heard) {
@@ -85,7 +83,7 @@ void show_layer(
   };
   for (auto& effect : layer.inserts) {
     describe(effect.controls);
-    measure(sink, effect, path::channel(note.slot), layer.timing[note.slot].stereo ? 2 : 1);
+    measure(sink, effect, note.slot);
   }
 
   for (auto& source : layer.sources) {
@@ -143,7 +141,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
     report_shared(loaded->echo);
     for (auto& effect : loaded->bus) {
       report_shared(effect.controls);
-      measure(sink, effect, mix.listening().solo ? 2 : 0, 2, true);
+      measure(sink, effect, mix.listening().solo ? 1 : 0, true);
     }
 
     // the newest note can miss a key split or play only the repeated attack.

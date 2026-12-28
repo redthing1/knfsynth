@@ -35,11 +35,11 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
       source.voices.prepare(source.controls.spec().kind());
     }
     for (auto& effect : layer.inserts) {
-      effect.processor.prepare(effect.controls.spec().kind(), path::channel(limits::voices));
+      effect.processor.prepare(effect.controls.spec().kind(), limits::voices);
     }
   }
   for (auto& effect : result->bus) {
-    effect.processor.prepare(effect.controls.spec().kind(), 4);
+    effect.processor.prepare(effect.controls.spec().kind(), 2);
   }
   return result;
 }

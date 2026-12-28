@@ -44,19 +44,25 @@ struct chorus_settings {
   void approach(const chorus_settings&, double travel, double blend) noexcept;
 };
 
-class chorus_channel {
-  std::unique_ptr<float[]> history;
+class chorus {
+  struct line {
+    std::unique_ptr<float[]> history;
+    double low{};
+    line();
+  };
+
+  line left, right;
   unsigned head{}, filled{};
-  double low{}, phase{};
+  double phase{};
   chorus_settings current;
 
-  double tap(double samples) const noexcept;
+  double tap(const line&, double samples) const noexcept;
+  void process(line&, float& sample, bool right, double ms) const noexcept;
 
 public:
-  chorus_channel();
   void reset() noexcept;
   void run(
-      const control_values&, bool right, double sample_rate, std::span<float> audio
+      const control_values&, double sample_rate, std::span<float> l, std::span<float> r
   ) noexcept;
 
   double position() const noexcept {

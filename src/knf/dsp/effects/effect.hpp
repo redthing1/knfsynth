@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/patch/module.hpp"
@@ -76,46 +77,58 @@ struct return_gain {
   ) noexcept;
 };
 
-class effect_channels {
+// one slot per note or mix. stereo processors can read both channels at
+// once. independent processors share the settings but keep separate tails.
+struct effect_block {
+  std::span<sample_block* const> audio, source;
+  unsigned frames;
+  bool measure;
+
+  std::span<float> samples(unsigned channel) const noexcept {
+    return {audio[channel]->data(), frames};
+  }
+};
+
+class effect {
   struct drive_state {
     double low{};
   };
 
-  channels<drive_state, filter_channel, resonator_state, return_gain, chorus_channel> engines;
+  template <typename Model> using pair = std::array<Model, 2>;
+
+  channels<
+      pair<drive_state>,
+      pair<filter_channel>,
+      pair<resonator_state>,
+      pair<return_gain>,
+      chorus>
+      states;
 
 public:
   void prepare(module_kind, unsigned count);
 
   unsigned size() const noexcept {
-    return engines.size();
+    return states.size();
   }
 
-  void reset(unsigned channel) noexcept {
-    engines.reset(channel);
+  void reset(unsigned slot) noexcept {
+    states.reset(slot);
   }
 
-  void widen(unsigned first) noexcept;
+  void widen(unsigned slot) noexcept;
 
-  void inherit(unsigned channel, effect_channels& prior) noexcept {
-    engines.inherit(channel, prior.engines);
+  void inherit(unsigned slot, effect& prior) noexcept {
+    states.inherit(slot, prior.states);
   }
 
-  void change_filter(
-      unsigned channel, const effect_channels& prior, module_view previous
-  ) noexcept;
+  void change_filter(unsigned slot, const effect& prior, module_view previous) noexcept;
   void process(
-      unsigned channel,
-      module_view,
-      double key,
-      double rate,
-      std::span<float> audio,
-      std::span<const float> other = {},
-      bool measure = true
+      unsigned slot, module_view, double key, double rate, const effect_block&
   ) noexcept;
-  return_peaks take_return(unsigned channel) noexcept;
-  double take_peak(unsigned channel) noexcept;
-  double ringing_decay(unsigned channel) const noexcept;
-  double chorus_phase(unsigned channel) const noexcept;
+  return_peaks take_return(unsigned slot) noexcept;
+  double take_peak(unsigned slot) noexcept;
+  double ringing_decay(unsigned slot) const noexcept;
+  double chorus_phase(unsigned slot) const noexcept;
 };
 
 } // namespace knf::dsp
