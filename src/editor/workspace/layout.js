@@ -29,7 +29,7 @@ import { partActions, partMenu, addSound, moduleActions } from './actions.js'
 import { deskSlots, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor } from './context.js'
 import { number, fader, power, segments } from './controls.js'
-import { devices, flow, sharedFlow, focusPath, neighbours } from './flow.js'
+import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
 import { tap as viewTap, monitorLabel, solo } from './listening.js'
 import { live, refresh } from './live.js'
@@ -196,7 +196,7 @@ function desk() {
     const { cols, rows } = deskSpace(board.parentNode)
     const owner = part(view.focus)
     const order = [
-      ...neighbours(view.focus),
+      ...workingChain(view.focus),
       ...devices(owner),
       ...devices(),
       ...session.group.flatMap(devices)
@@ -315,7 +315,7 @@ function swapEditor(id) {
   const restore = rememberPaths()
 
   // a different oscillator can change the available FM and sync connections
-  // on its neighbours. inserts only change their own controls.
+  // on its workingChain. inserts only change their own controls.
   const m = get(id)
   const b = part(id)
   const affected = b?.sources.includes(m)

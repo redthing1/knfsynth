@@ -95,15 +95,19 @@ function focusPath(b, id) {
   return { strip, owner: parent.lane }
 }
 
-function neighbours(id) {
+function workingChain(id) {
   const m = get(id)
   if (!chain.isInsert(m)) return []
   const { fx, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
-  const near = [fx[index - 1], fx[index + 1]]
-  if (m.kind === 'parallel') near.unshift(...m.lanes.map((l) => l.fx[0]))
+  const near = [fx[index - 1], m, fx[index + 1]].filter(Boolean)
   if (lane) near.unshift(lane.stage)
-  return near.filter(Boolean)
+  // show the boundaries and then one processor from each return. a
+  // long first path should not take every free slot on the desk.
+  const heads = near.flatMap((node) =>
+    node.kind === 'parallel' ? node.lanes.map((l) => l.fx[0]).filter(Boolean) : []
+  )
+  return [...near, ...heads]
 }
 
-export { devices, shortcut, series, flow, sharedFlow, focusPath, neighbours }
+export { devices, shortcut, series, flow, sharedFlow, focusPath, workingChain }
