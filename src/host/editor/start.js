@@ -16,7 +16,8 @@ export async function start(bank) {
   const fonts = Array.from(document.fonts, (face) => face.load())
   installLibrary(bank)
   await Promise.allSettled(fonts)
-  const bridge = window.webkit.messageHandlers.knf
+  const webview = window.chrome?.webview
+  const bridge = webview ?? window.webkit.messageHandlers.knf
   const send = (packet) => bridge.postMessage(packet)
   const host = client({ editor, dismissPreview, refresh }, send)
 
@@ -46,6 +47,7 @@ export async function start(bank) {
       say(error.message)
     }
   }
+  webview?.addEventListener('message', (event) => receive(event.data))
   host.files = fileAccess((name, data) => {
     // both web views carry text packets. keep binary conversion at this boundary.
     const payload =

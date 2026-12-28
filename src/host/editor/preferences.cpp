@@ -1,11 +1,16 @@
 #include "host/editor/preferences.hpp"
 
 #include <cstdlib>
-#include <fcntl.h>
 #include <fstream>
 #include <map>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <fcntl.h>
 #include <sys/file.h>
 #include <unistd.h>
+#endif
 
 namespace knf::host::editor {
 namespace {
@@ -58,6 +63,11 @@ bool read(const std::filesystem::path& path, entries& values) {
 
 preferences user_preferences() {
   using std::filesystem::path;
+#ifdef _WIN32
+  if (auto* local = _wgetenv(L"LOCALAPPDATA"); local && *local) {
+    return {path(local) / "KNF"};
+  }
+#else
   const auto* home = std::getenv("HOME");
 #if defined(__APPLE__)
   if (home && *home) {
@@ -71,6 +81,7 @@ preferences user_preferences() {
   if (home && *home) {
     return {path(home) / ".config/knf"};
   }
+#endif
 #endif
   return {};
 }
@@ -103,6 +114,29 @@ bool preferences::change(std::string_view entry) const try {
   // latest values under a short lock, then publish the whole file at once.
   std::filesystem::create_directories(directory);
 
+#ifdef _WIN32
+  struct lock {
+    HANDLE handle;
+
+    ~lock() {
+      if (handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(handle);
+      }
+    }
+  } guard{CreateFileW(
+      (directory / "preferences.lock").c_str(),
+      GENERIC_WRITE,
+      0,
+      nullptr,
+      OPEN_ALWAYS,
+      FILE_FLAG_DELETE_ON_CLOSE,
+      nullptr
+  )};
+
+  if (guard.handle == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+#else
   struct lock {
     int fd;
 
@@ -116,6 +150,7 @@ bool preferences::change(std::string_view entry) const try {
   if (guard.fd < 0 || ::flock(guard.fd, LOCK_EX | LOCK_NB)) {
     return false;
   }
+#endif
 
   entries values;
   if (!read(directory / file, values) || !set_entry(values, entry)) {

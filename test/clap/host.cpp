@@ -138,6 +138,16 @@ int main(int argc, char** argv) {
     auto* plugin = factory->create_plugin(factory, &host, d->id);
     CHECK(plugin && plugin->init(plugin));
     ports(plugin);
+#ifdef KNF_EDITOR
+    const auto& gui = extension<clap_plugin_gui_t>(plugin, CLAP_EXT_GUI);
+    const char* api{};
+    bool floating{};
+    CHECK(gui.get_preferred_api(plugin, &api, &floating));
+    CHECK(!floating && gui.is_api_supported(plugin, api, false));
+#ifdef _WIN32
+    CHECK(std::string_view(api) == CLAP_WINDOW_API_WIN32);
+#endif
+#endif
     instances[i] = plugin;
   }
 

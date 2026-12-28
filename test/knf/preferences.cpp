@@ -2,13 +2,22 @@
 #include "check.hpp"
 
 #include <fstream>
+#ifdef _WIN32
+#include <process.h>
+#else
 #include <unistd.h>
+#endif
 
 using knf::host::editor::preferences;
 
 int main() {
-  const auto path = std::filesystem::temp_directory_path() /
-                    ("knf-preferences-" + std::to_string(::getpid()));
+#ifdef _WIN32
+  const auto pid = ::_getpid();
+#else
+  const auto pid = ::getpid();
+#endif
+  const auto path =
+      std::filesystem::temp_directory_path() / ("knf-preferences-" + std::to_string(pid));
   CHECK(!std::filesystem::exists(path));
 
   const preferences first{path}, second{path};

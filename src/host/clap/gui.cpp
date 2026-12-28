@@ -17,6 +17,8 @@ void wake(instance& plugin) noexcept {
 namespace {
 #ifdef __APPLE__
 constexpr auto window_api = CLAP_WINDOW_API_COCOA;
+#elif defined(_WIN32)
+constexpr auto window_api = CLAP_WINDOW_API_WIN32;
 #else
 constexpr auto window_api = CLAP_WINDOW_API_X11;
 #endif
@@ -150,6 +152,8 @@ bool CLAP_ABI parent(const clap_plugin_t* self, const clap_window_t* target) noe
   }
 #ifdef __APPLE__
   return window->parent(reinterpret_cast<uintptr_t>(target->cocoa));
+#elif defined(_WIN32)
+  return window->parent(reinterpret_cast<uintptr_t>(target->win32));
 #else
   return window->parent(target->x11);
 #endif

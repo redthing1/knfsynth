@@ -22,6 +22,11 @@ class application {
 public:
   bool open(const std::filesystem::path& file = {});
   bool attach(uintptr_t parent);
+
+  void resize(editor::extent size) {
+    window->resize(size);
+  }
+
   void check() noexcept;
 };
 } // namespace knf::host::standalone

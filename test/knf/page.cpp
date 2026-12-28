@@ -3,6 +3,10 @@
 #include "host/native/library.hpp"
 
 #include <iostream>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 int main(int argc, char** argv) {
   const auto page = knf::host::editor::page();
@@ -15,6 +19,9 @@ int main(int argc, char** argv) {
   CHECK(page.find(bank) == page.rfind(bank));
 
   if (argc == 2 && std::string_view(argv[1]) == "--print") {
+#ifdef _WIN32
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     std::cout << page;
     CHECK(std::cout.good());
   }

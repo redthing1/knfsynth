@@ -31,10 +31,19 @@ endif()
 # CMake needs a separate compiler configuration for the WebAssembly target.
 set(wasm_dir "${PROJECT_BINARY_DIR}/wasm")
 set(knf_wasm_file "${wasm_dir}/bin/knf_web.wasm")
+if(CMAKE_GENERATOR MATCHES "Visual Studio")
+  # The IDE generator always uses a Windows toolset, even for the WASI sub-build.
+  find_program(knf_ninja ninja REQUIRED
+    HINTS "${CMAKE_GENERATOR_INSTANCE}/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja")
+  set(wasm_generator CMAKE_GENERATOR Ninja)
+  set(wasm_make "-DCMAKE_MAKE_PROGRAM=${knf_ninja}")
+endif()
 ExternalProject_Add(knf_wasm
   SOURCE_DIR "${PROJECT_SOURCE_DIR}"
   BINARY_DIR "${wasm_dir}"
+  ${wasm_generator}
   CMAKE_ARGS
+    ${wasm_make}
     "-DCMAKE_TOOLCHAIN_FILE=${wasi_sdk}/share/cmake/wasi-sdk-p1.cmake"
     "-DKNF_GENERATED=${KNF_GENERATED}"
     "-DFETCHCONTENT_SOURCE_DIR_YYJSON=${FETCHCONTENT_SOURCE_DIR_YYJSON}"

@@ -41,8 +41,15 @@ async function check() {
     .replace('@knf-library@', () => read('library.js').toString())
   assert(html === expected, 'Embedded page differs from the packaged editor')
 
+  await start(html, false)
+  await start(html, true)
+}
+
+async function start(html, windows) {
   // a missing font should still leave a functioning editor after fallback.
   const packets = []
+  const bridge = { postMessage: (data) => packets.push(data) }
+  if (windows) bridge.addEventListener = (name, fn) => (bridge[name] = fn)
   class Element {
     addEventListener() {}
     setAttribute() {}
@@ -77,13 +84,14 @@ async function check() {
     },
     window: {
       addEventListener() {},
-      webkit: { messageHandlers: { knf: { postMessage: (data) => packets.push(data) } } }
+      ...(windows ? { chrome: { webview: bridge } } : { webkit: { messageHandlers: { knf: bridge } } })
     }
   })
   for (const [, text] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))
     await vm.runInContext(text, frame)
   assert.deepEqual(packets, ['font fallback', 'preferences', 'ready'])
   assert.equal(typeof frame.KNF.receive, 'function')
+  if (windows) bridge.message({ data: { preferences: {} } })
 }
 
 check()

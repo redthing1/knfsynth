@@ -36,6 +36,10 @@ if(APPLE)
   target_link_libraries(knf_devices PRIVATE
     "-framework CoreAudio" "-framework CoreFoundation" "-framework CoreServices"
     "-framework CoreMIDI" "-framework AudioToolbox")
+elseif(WIN32)
+  target_compile_definitions(knf_devices PUBLIC MA_ENABLE_WASAPI)
+  target_compile_definitions(knf_devices PRIVATE RTMIDI_API_WINMM)
+  target_link_libraries(knf_devices PRIVATE winmm ole32)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
