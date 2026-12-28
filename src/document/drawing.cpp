@@ -137,9 +137,15 @@ drawing_data drawing(
     return make_drawing(frames);
   }
   case module_kind::body: {
-    mode_levels levels{};
-    numbers(r, data, levels, "Invalid modes");
-    return make_drawing(levels);
+    mode_shape shape;
+    if (yyjson_is_arr(data)) {
+      numbers(r, data, shape.levels, "Invalid modes");
+    } else {
+      numbers(r, get(data, "levels"), shape.levels, "Invalid mode levels");
+      numbers(r, get(data, "cents"), shape.cents, "Invalid mode tuning");
+      numbers(r, get(data, "lengths"), shape.lengths, "Invalid mode lengths");
+    }
+    return make_drawing(shape);
   }
   case module_kind::field: {
     noise_field field;

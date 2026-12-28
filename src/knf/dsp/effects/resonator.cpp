@@ -1,5 +1,8 @@
-#include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
+
+#include <algorithm>
+#include <cmath>
 
 namespace knf::dsp {
 namespace {
@@ -13,14 +16,23 @@ constexpr double ratios[][limits::modes]{
 
 } // namespace
 
-double mode_level(double weight, unsigned index, double position) noexcept {
-  const double strike = signal::sine(.005 * (index + 1) * (1 + position * .98));
-  return weight * (.12 + .88 * std::abs(strike));
+resonator_tuning::resonator_tuning(const control_values& m, double key) noexcept
+    : pitch(m.tune() * std::exp2((key - 60) * m.key() / 1200)), geometry(m.mode()),
+      stretch(m.stretch()), damping(m.damp()), decay(m.decay()), position(m.position()) {}
+
+resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noexcept {
+  const double base = ratios[int(geometry)][i] * (1 + stretch * .00012 * i * i);
+  const double offset = shape.cents[i];
+  const double ratio = offset == 0 ? base : base * std::exp2(offset / 1200);
+  const double ring = decay / (1 + i * i * .0045 * damping);
+  const double strike = signal::sine(.005 * (i + 1) * (1 + position * .98));
+  const double level = shape.levels[i] * (.12 + .88 * std::abs(strike));
+  return {pitch * ratio, ring * shape.lengths[i], level};
 }
 
 double resonator_state::excite(double sample) noexcept {
   // advance independent modes together, then sum them in their original order.
-  mode_levels output;
+  mode_values output;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const double next_x = x[i] * real[i] - y[i] * imaginary[i] + input[i] * sample;
     const double next_y = y[i] * real[i] + x[i] * imaginary[i];
@@ -40,28 +52,28 @@ double resonator_state::excite(double sample) noexcept {
   return wet;
 }
 
-void resonator_state::retune(const tuning& target, double rate) noexcept {
-  if (target == current) {
+void resonator_state::retune(
+    const resonator_tuning& target, const mode_shape& drawing, double rate
+) noexcept {
+  if (target == current && drawing == shape && sample_rate == rate) {
     return;
   }
   current = target;
-
-  const auto& geometry = ratios[int(target.geometry)];
+  shape = drawing;
+  sample_rate = rate;
 
   const double normalization = .123 * std::sqrt(48000 / rate);
-
+  tail_ms = 0;
   for (unsigned i = 0; i < limits::modes; ++i) {
-    const double ratio = geometry[i] * (1 + target.stretch * .00012 * i * i);
-    const double frequency = target.pitch * ratio / rate;
-    const double ring = target.decay / (1 + i * i * .0045 * target.damping);
-    const double radius = std::exp(-6.907755 / (.001 * rate * ring));
-
-    const double level = mode_level(target.weights[i], i, target.position);
+    const auto mode = current.mode(shape, i);
+    const double frequency = mode.frequency / rate;
+    const double radius = std::exp(-6.907755 / (.001 * rate * mode.decay));
     const double rolloff = signal::unit((.49 - frequency) * 16);
 
     real[i] = radius * signal::sine(frequency + .25);
     imaginary[i] = radius * signal::sine(frequency);
-    input[i] = level * rolloff * normalization;
+    input[i] = mode.level * rolloff * normalization;
+    tail_ms = std::max(tail_ms, mode.decay);
   }
 }
 
@@ -69,17 +81,7 @@ void resonator_state::run(
     module_view model, double key, double rate, std::span<float> audio
 ) noexcept {
   const auto& settings = model.values;
-  const double pitch = settings.tune() * std::exp2((key - 60) * settings.key() / 1200);
-  const tuning target{
-      pitch,
-      settings.mode(),
-      settings.stretch(),
-      settings.damp(),
-      settings.decay(),
-      settings.position(),
-      drawing_as<mode_levels>(model.drawing)
-  };
-  retune(target, rate);
+  retune({settings, key}, drawing_as<mode_shape>(model.drawing), rate);
 
   const double mix = settings.mix() * .01;
   for (auto& sample : audio) {

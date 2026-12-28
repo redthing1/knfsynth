@@ -243,7 +243,7 @@ void return_from_audition() {
   auto original = fixture::simple_patch();
   auto& inserts = original.parts.front().inserts;
   inserts.emplace_back(module_spec{module_kind::body, 4});
-  inserts.back().module.drawing = make_drawing(mode_levels{1., .5, .25});
+  inserts.back().module.drawing = make_drawing(mode_shape{{1., .5, .25}});
   original.inserts.emplace_back(module_spec{module_kind::drive, 5});
 
   auto candidate = fixture::simple_patch();
@@ -447,7 +447,7 @@ void delayed_attacks() {
   layer.amp.base[param::wait] = 16;
   layer.amp.base[param::r] = 1800;
   auto& body = layer.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
-  body.drawing = make_drawing(mode_levels{1, .6, .3});
+  body.drawing = make_drawing(mode_shape{{1, .6, .3}});
   body.base[param::decay] = 1200;
 
   instrument player(8000);
@@ -546,7 +546,7 @@ void moving_tail() {
 
   auto& hit = data.parts[0];
   auto& body = hit.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
-  body.drawing = make_drawing(mode_levels{1, .6, .3});
+  body.drawing = make_drawing(mode_shape{{1, .6, .3}});
 
   instrument player(8000);
   player.install(program::prepare(data));
@@ -578,7 +578,7 @@ void ringing_decay() {
   layer.amp.base[param::a] = .5;
   layer.amp.base[param::d] = 10;
   auto& body = layer.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
-  body.drawing = make_drawing(mode_levels{1, .8, .6, .4, .2, .1, .04, .02});
+  body.drawing = make_drawing(mode_shape{{1, .8, .6, .4, .2, .1, .04, .02}});
   body.base[param::decay] = 70;
   auto& link = data.routes.emplace_back();
   link.settings.id = 5;
@@ -596,6 +596,23 @@ void ringing_decay() {
   }
   CHECK(player.inspect().count == 1 && !audio.silent());
   for (unsigned i = 0; i < 300; ++i) {
+    audio.render(player);
+  }
+  CHECK(player.inspect().count == 0);
+
+  data.routes.clear();
+  mode_shape modes;
+  modes.levels[1] = 1;
+  modes.lengths[1] = 4;
+  body.base[param::damp] = 0;
+  body.drawing = make_drawing(modes);
+  player.install(program::prepare(data));
+  player.note_on({12, 60, 100});
+  for (unsigned i = 0; i < 60; ++i) {
+    audio.render(player);
+  }
+  CHECK(player.inspect().count == 1 && !audio.silent());
+  for (unsigned i = 0; i < 90; ++i) {
     audio.render(player);
   }
   CHECK(player.inspect().count == 0);

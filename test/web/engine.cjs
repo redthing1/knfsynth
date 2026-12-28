@@ -313,7 +313,10 @@ test('Heel toe lets Cut stop Sub across MIDI channels and leaves Cut free to rin
   assert.ok(energy(tail(cut)) > 1e-7)
   assert.deepEqual(tail(cut, sub), tail(cut))
 
-  for (const [first, second] of [[sub, cut], [cut, sub]]) {
+  for (const [first, second] of [
+    [sub, cut],
+    [cut, sub]
+  ]) {
     const a = host(p)
     a.post({ type: 'solo', id: sub.id })
     a.on(first.key, 'first')
@@ -387,8 +390,14 @@ test('Simultaneous repeats capture both gates even when only the sender sounds',
 
     const hits = a.events.filter((e) => e.type === 'generated')
     const ends = a.events.filter((e) => e.type === 'ended')
-    assert.deepEqual(hits.map((e) => e.pad), order.map((d) => d.id))
-    assert.deepEqual(ends.map((e) => e.gate), hits.map((e) => e.gate))
+    assert.deepEqual(
+      hits.map((e) => e.pad),
+      order.map((d) => d.id)
+    )
+    assert.deepEqual(
+      ends.map((e) => e.gate),
+      hits.map((e) => e.gate)
+    )
   }
 })
 
@@ -594,7 +603,7 @@ test('Changing drawn material on an alternate stroke never changes the main stro
       if (kind === 'field') for (const f of points) f.bands.fill(0)
       if (kind === 'wave') for (const f of points) f.fill(0)
       if (kind === 'table') for (const f of points) f.samples.fill(0)
-      if (kind === 'body') points.fill(0)
+      if (kind === 'body') points.levels.fill(0)
       if (kind === 'bank') points.points[0].levels.fill(0)
       if (kind === 'take') points.id = 'deep'
     })

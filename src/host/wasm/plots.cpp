@@ -16,6 +16,7 @@ std::array<double, limits::ports> input;
 std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
+mode_shape modes;
 std::array<wavetable::point, limits::frames> cycles;
 std::vector<float> period_samples;
 dsp::harmonic_state harmonics;
@@ -236,8 +237,29 @@ double drive(int type, double value) KNF_EXPORT(drive) {
   return dsp::saturate(type, value);
 }
 
-double mode(double weight, unsigned index, double position) KNF_EXPORT(mode_level) {
-  return dsp::mode_level(weight, index, position);
+double* mode_input(unsigned axis) KNF_EXPORT(mode_input) {
+  switch (axis) {
+  case 0:
+    return modes.levels.data();
+  case 1:
+    return modes.cents.data();
+  case 2:
+    return modes.lengths.data();
+  default:
+    return nullptr;
+  }
+}
+
+const double* resonances(double key) KNF_EXPORT(resonances) {
+  const dsp::resonator_tuning tuning(read(module_kind::body), key);
+  static std::array<double, 3 * limits::modes> view;
+  for (unsigned i = 0; i < limits::modes; ++i) {
+    const auto mode = tuning.mode(modes, i);
+    view[3 * i] = mode.frequency;
+    view[3 * i + 1] = mode.decay;
+    view[3 * i + 2] = mode.level;
+  }
+  return view.data();
 }
 
 double* frame(unsigned index) KNF_EXPORT(frame) {

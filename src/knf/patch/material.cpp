@@ -81,8 +81,10 @@ bool valid(const repeat_grid& grid) noexcept {
   });
 }
 
-bool valid(const mode_levels& weights) noexcept {
-  return within(weights, 0, 1);
+bool valid(const mode_shape& shape) noexcept {
+  constexpr double cents = limits::mode_cents;
+  return within(shape.levels, 0, 1) && within(shape.cents, -cents, cents) &&
+         within(shape.lengths, 1. / limits::mode_shorten, limits::mode_lengthen);
 }
 
 bool valid(const wavetable& table) noexcept {
@@ -110,7 +112,7 @@ template class checked_shape<contour_shape>;
 template class checked_shape<partial_bank>;
 template class checked_shape<noise_field>;
 template class checked_shape<repeat_grid>;
-template class checked_shape<mode_levels>;
+template class checked_shape<mode_shape>;
 template class checked_shape<harmonic_frames>;
 template class checked_shape<wavetable>;
 
@@ -121,7 +123,7 @@ bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
   case module_kind::repeat:
     return find<repeat_grid>(data);
   case module_kind::body:
-    return find<mode_levels>(data);
+    return find<mode_shape>(data);
   case module_kind::table:
     return find<wavetable>(data);
   case module_kind::wave:

@@ -169,7 +169,7 @@ double effect::chorus_phase(unsigned slot) const noexcept {
 }
 
 double effect::ringing_decay(unsigned slot) const noexcept {
-  return states.get<pair<resonator_state>>(slot)[0].current.decay;
+  return states.get<pair<resonator_state>>(slot)[0].tail_ms;
 }
 
 } // namespace knf::dsp

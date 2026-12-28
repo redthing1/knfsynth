@@ -1,5 +1,6 @@
 import { defs, labels, synths, mixers, limits, bandEdges } from '../../knf/patch/catalog.js'
 import { defaultRecording } from './library.js'
+import { modeShape } from './resonator.js'
 import { repeat } from './repeat.js'
 import { initialCycles } from './wavetable.js'
 
@@ -55,7 +56,7 @@ function create(kind, id, name, values = {}) {
     extra = {
       grid: Array.from({ length: limits.repeatSteps }, repeat.initial)
     }
-  if (kind === 'body') extra = { modes: [1, 0.82, 0.63, 0.56, 0.47, 0.39, 0.3, 0.23] }
+  if (kind === 'body') extra = { modes: modeShape() }
   if (kind === 'part') extra = { sources: [], fx: [], pad: '' }
   if (mixers.includes(kind)) extra = { lanes: [] }
   if (kind === 'lane') extra = { fx: [] }

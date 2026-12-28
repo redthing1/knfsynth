@@ -5,7 +5,7 @@ import { limits, fields as patchFields, defs, kinds } from '../../knf/patch/cata
 // has a different instance of this module and never sees these settings.
 export function plots(api) {
   const waveSamples = api.wave_size()
-  let buffer, parameters, values, frames
+  let buffer, parameters, values, frames, modes
 
   // a first large coupled waveform can grow the private wasm memory.
   function bind() {
@@ -13,6 +13,7 @@ export function plots(api) {
     buffer = api.memory.buffer
     parameters = new Float64Array(buffer, api.parameters(), limits.ports)
     values = new Float64Array(buffer)
+    modes = [0, 1, 2].map((i) => new Float64Array(buffer, api.mode_input(i), limits.modes))
     frames = [0, 1].map((i) => new Float64Array(buffer, api.frame(i), limits.harmonics))
   }
   bind()
@@ -73,6 +74,19 @@ export function plots(api) {
     set('wave', m)
     drawing(m)
     return new Float64Array(buffer, api.levels(), limits.harmonics)
+  }
+
+  function resonances(m, key = 60) {
+    set('body', m)
+    const { levels, cents, lengths } = m.modes
+    modes[0].set(levels)
+    modes[1].set(cents)
+    modes[2].set(lengths)
+    const start = api.resonances(key) / 8
+    return Array.from({ length: limits.modes }, (_, i) => {
+      const j = start + i * 3
+      return { frequency: values[j], decay: values[j + 1], level: values[j + 2] }
+    })
   }
 
   function transfer(m, freq, key = 60, rate = 48000) {
@@ -151,7 +165,7 @@ export function plots(api) {
       api.gate_length(length, release, held, onset, duration),
     protect: api.protect,
     stepTime: api.step_time,
-    modeLevel: api.mode_level,
+    resonances,
     contourPosition: api.contour_position,
     traceContour,
     unison(m) {

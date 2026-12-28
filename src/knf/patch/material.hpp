@@ -13,7 +13,19 @@
 #include <vector>
 
 namespace knf {
-using mode_levels = std::array<double, limits::modes>;
+using mode_values = std::array<double, limits::modes>;
+
+struct mode_shape {
+  mode_values levels{}, cents{};
+  mode_values lengths = [] {
+    mode_values values;
+    values.fill(1.);
+    return values;
+  }();
+
+  bool operator==(const mode_shape&) const = default;
+};
+
 using harmonic_frames = std::array<std::array<double, limits::harmonics>, 2>;
 
 enum class articulation : std::uint8_t { hit, rest, tie };
@@ -94,7 +106,7 @@ using drawing_data = std::variant<
     drawing_ptr<harmonic_frames>,
     drawing_ptr<repeat_grid>,
     drawing_ptr<contour_shape>,
-    drawing_ptr<mode_levels>,
+    drawing_ptr<mode_shape>,
     recording_ptr,
     drawing_ptr<noise_field>,
     drawing_ptr<partial_bank>,

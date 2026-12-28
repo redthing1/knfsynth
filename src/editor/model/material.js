@@ -1,5 +1,6 @@
 import { documents } from '../../host/wasm/module.js'
 import { limits, optionalPorts, defs } from '../../knf/patch/catalog.js'
+import { modeShape } from './resonator.js'
 import { clamp, unique, copy, all } from './patch.js'
 
 // Undo, comparisons and the DSP exchange small stable sample IDs. A saved
@@ -170,6 +171,13 @@ function fillDefaults(p) {
     const variants = Object.values(m.variants || {})
     const parked = variants.flatMap((v) => v.parked || [])
     for (const model of [m, ...variants, ...parked]) {
+      if (model.kind === 'body') {
+        if (Array.isArray(model.modes)) model.modes = modeShape(model.modes)
+        const id = model.id + '.modes'
+        for (const stroke of Object.values(model.locals || p.local)) {
+          if (Array.isArray(stroke[id])) stroke[id] = modeShape(stroke[id])
+        }
+      }
       for (const key of optionalPorts[model.kind] || []) {
         if (!Object.hasOwn(model, key)) model[key] = defs[model.kind][key].initial
       }

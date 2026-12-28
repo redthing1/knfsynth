@@ -467,7 +467,8 @@ test('A stroke owns only the drawing it touches. Drawings can be parked, pasted 
       else if (kind === 'bank') points.points[0].levels[2] = v
       else if (kind === 'take')
         points.id = v > 1 ? '' : v < 0.2 ? 'shell' : v < 0.3 ? 'edge' : 'deep'
-      else points[0] = v
+      else if (kind === 'body') points.levels[0] = v
+      else throw Error('No test drawing for ' + kind)
     }
     s.select(s.pad, 'B')
     s.begin('Draw')
@@ -574,4 +575,37 @@ test('Older files keep Last when restoring a parked route', () => {
   a.equal(lookup(q, l.id).follow, 0)
   a.ok(q.links.every((r) => r.follow === 0))
   roundtrip(q)
+})
+
+test('level-only resonators open with their original shared, alternate and parked drawings', () => {
+  const p = library.get('emptyKit').open().patch
+  const part = p.parts[0]
+  const scope = part.pad + 'B'
+  const live = insert(p, part, 'body')
+  const saved = insert(p, part, 'body')
+  for (const node of [live, saved]) {
+    node.modes = node.modes.levels
+    p.local[scope] ||= {}
+    p.local[scope][node.id + '.modes'] = node.modes.toReversed()
+  }
+  replace(p, saved, 'filter')
+  const opened = media.open(media.pack(p)).patch
+  const [body, parked] = opened.parts[0].fx
+  replace(opened, parked, 'body')
+  for (const node of [body, parked]) {
+    a.deepEqual(node.modes.levels, live.modes)
+    const alt = read(opened, node, 'modes', scope)
+    a.deepEqual(alt.levels, live.modes.toReversed())
+    a.ok(node.modes.cents.every((n) => n === 0))
+    a.ok(alt.lengths.every((n) => n === 1))
+  }
+  const alt = read(opened, body, 'modes', scope)
+  alt.cents[4] = -317
+  alt.lengths[4] = 2.5
+  a.deepEqual(media.open(media.pack(opened)).patch, opened)
+  alt.cents[4] = 1201
+  a.throws(() => validate(opened))
+  alt.cents[4] = 0
+  alt.lengths[4] = 0
+  a.throws(() => validate(opened))
 })

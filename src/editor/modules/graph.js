@@ -129,14 +129,14 @@ function bars(m) {
     const settings = { [key]: material }
     for (const k of harmonic ? ['morph', 'tilt', 'odd', 'top', 'low'] : ['position'])
       settings[k] = signal(m, k, controls)
-    const levels = harmonic ? math.levels(settings) : material
+    const levels = harmonic ? math.levels(settings) : math.resonances(settings)
     for (let i = 0; i < count; i++) {
       const { seg, dot } = bars[i]
       const level = harmonic
         ? levels[i] * (i >= split ? settings.top : settings.low) * 0.01
-        : math.modeLevel(levels[i], i, settings.position)
+        : levels[i].level
       if (!controls) {
-        const v = harmonic ? material[frame === 1 ? 1 : 0][i] : material[i]
+        const v = harmonic ? material[frame === 1 ? 1 : 0][i] : material.levels[i]
         const h = 2 + Math.sqrt(v) * 91
         seg.setAttribute('height', h)
         seg.setAttribute('y', 97 - h)
@@ -169,7 +169,7 @@ function bars(m) {
       }
       const y = clamp((0.95 - q.y) / 0.91) ** 2
       editor.session.reshape(m, (data) => {
-        const a = harmonic ? data[viewFrame(m)] : data
+        const a = harmonic ? data[viewFrame(m)] : data.levels
         for (let j = state.i < 0 ? i : state.i; j !== i; j += Math.sign(i - state.i))
           a[j] = clamp(state.y + ((y - state.y) * (j - state.i)) / (i - state.i))
         a[i] = y

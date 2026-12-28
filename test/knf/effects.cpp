@@ -6,6 +6,41 @@ using namespace knf;
 using namespace knf::dsp;
 
 namespace {
+void check_modes() {
+  auto body = defaults(module_kind::body);
+  body[param::mix] = 100;
+  body[param::tune] = 375;
+  body[param::damp] = 0;
+  body[param::decay] = 64;
+  mode_shape profile;
+  profile.levels[1] = 1;
+  profile.cents[1] = -1200;
+  profile.lengths[1] = 2;
+
+  const resonator_tuning tuning(body, 60);
+  const auto ring = tuning.mode(profile, 1);
+  CHECK(ring.frequency == 375 && ring.decay == 128);
+  CHECK(tuning.mode(profile, 2).frequency == 1125);
+  CHECK(tuning.mode(profile, 2).decay == 64);
+
+  // a single 375 Hz ring has a 128-sample period. compare the same peak
+  // after one nominal decay time, well below the nonlinear energy limit.
+  resonator_state state;
+  const auto drawing = make_drawing(profile);
+  std::array<float, 128> wave{};
+  wave[0] = .01f;
+  state.run({body, drawing}, 60, 48000, wave);
+  CHECK(state.tail_ms == 128);
+  CHECK(wave[32] > .0001f && wave[96] < -.0001f);
+  CHECK(std::abs(wave[64]) < 1e-7f);
+  const auto peak = wave[32];
+  for (unsigned i = 0; i < 48; ++i) {
+    wave.fill(0);
+    state.run({body, drawing}, 60, 48000, wave);
+  }
+  CHECK(std::abs(wave[32] / peak - .001) < .00001);
+}
+
 void check_chorus() {
   auto m = defaults(module_kind::chorus);
   m[param::mix] = 100;
@@ -52,6 +87,7 @@ void check_chorus() {
 } // namespace
 
 void check_effects() {
+  check_modes();
   check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;
@@ -113,7 +149,7 @@ void check_effects() {
   }
 
   resonator_state z;
-  const auto shape = make_drawing(mode_levels{1, .82, .63, .56, .47, .39, .3, .23});
+  const auto shape = make_drawing(mode_shape{{1, .82, .63, .56, .47, .39, .3, .23}});
   const auto body = defaults(module_kind::body);
   block.fill(0);
   block.front() = .1f;
