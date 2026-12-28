@@ -4,7 +4,6 @@ import { limits } from '../../knf/patch/catalog.js'
 import { framesAt, nearestFrame } from '../../knf/patch/frames.js'
 import { clamp } from './patch.js'
 
-const length = limits.cycleSamples
 const gap = 0.001
 
 const shapes = {
@@ -15,10 +14,11 @@ const shapes = {
 }
 
 const level = (value) => +clamp(value, -1, 1).toFixed(6)
-const cycle = (name) => Array.from({ length }, (_, i) => level(shapes[name](i / length)))
+const cycle = (name, length = limits.cycleSamples) =>
+  Array.from({ length }, (_, i) => level(shapes[name](i / length)))
 const spaced = (waves) =>
   waves.map((samples, i) => ({ at: i / Math.max(1, waves.length - 1), samples }))
-const initialCycles = () => gridOf(spaced(Object.keys(shapes).map(cycle)))
+const initialCycles = () => gridOf(spaced(Object.keys(shapes).map((name) => cycle(name))))
 
 export function cycleScale(samples) {
   let peak = 1
@@ -61,7 +61,7 @@ export function frameAt(grid, index, x, y) {
 
 export function rowSpace(grid, row) {
   const { rows } = grid
-  if (frameCount(grid) + rows[row].frames.length > limits.frames) return -1
+  if (frameCount(grid) + rows[row].frames.length > limits.tableFrames) return -1
   if (rows.length === 1) return rows[0].at <= 0.5 ? 1 : 0
   return insertAt(rows, rows[row].at)
 }
@@ -85,7 +85,7 @@ function blend(frames, at, mode = 'linear') {
 // if the cursor already lands on a frame, split the following interval.
 // at the right edge prefer the gap just before it.
 function insertAt(frames, cursor) {
-  if (frames.length >= limits.frames) return -1
+  if (frames.length >= limits.tableFrames) return -1
   const i = nearestFrame(frames, cursor)
   const here = frames[i].at
   if (Math.abs(here - cursor) >= gap) return cursor
@@ -97,7 +97,7 @@ function insertAt(frames, cursor) {
 }
 
 function addFrame(frames, at, samples = blend(frames, at)) {
-  if (at < 0 || at > 1 || frames.length >= limits.frames || frames.some((p) => p.at === at))
+  if (at < 0 || at > 1 || frames.length >= limits.tableFrames || frames.some((p) => p.at === at))
     throw Error('No room for a frame')
   const frame = { at, samples: samples.slice() }
   frames.push(frame)
@@ -116,30 +116,38 @@ function line(samples, a, b, scale = 1) {
   const end = Math.max(a.index, b.index)
   for (let i = start; i <= end; i++) {
     const t = start === end ? 1 : (i - a.index) / (b.index - a.index)
-    samples[i % length] = scale * level(a.value + t * (b.value - a.value))
+    samples[i % samples.length] = scale * level(a.value + t * (b.value - a.value))
   }
   if (scale > 1) limitEnergy(samples)
 }
 
 // include both boundaries as in sample playback. never reverse the original.
-export function readPeriod(samples, start = 0, end = 100) {
+export function readPeriod(samples, start = 0, end = 100, size = limits.cycleSamples) {
   const point = (percent) => Math.round(((samples.length - 1) * percent) / 100)
   const a = point(start)
   const b = point(end)
   const cut = samples.subarray(Math.min(a, b), Math.max(a, b) + 1)
-  const wave = math.period(a <= b ? cut : cut.slice().reverse())
+  const wave = math.period(a <= b ? cut : cut.slice().reverse(), size)
   const peak = Math.max(1, ...wave.map(Math.abs))
   if (!Number.isFinite(peak)) throw Error('Invalid audio samples')
   return Array.from(wave, (x) => level(x / peak))
 }
 
+export function fitCycle(samples, size) {
+  if (samples.length === size) return samples.slice()
+  const result = Array.from(math.period(samples, size))
+  limitEnergy(result)
+  return result
+}
+
 function normalize(samples) {
-  const mean = samples.reduce((x, y) => x + y, 0) / length
+  const mean = samples.reduce((x, y) => x + y, 0) / samples.length
   const peak = samples.reduce((x, y) => Math.max(x, Math.abs(y - mean)), 0)
   return samples.map((v) => (peak < 1e-7 ? 0 : level((v - mean) / peak)))
 }
 
 function smooth(samples) {
+  const { length } = samples
   const value = (i) => samples[(i + length) % length]
   return samples.map((v, i) => (value(i - 1) + 2 * v + value(i + 1)) * 0.25)
 }

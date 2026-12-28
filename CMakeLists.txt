@@ -38,6 +38,7 @@ add_library(knf STATIC
   src/knf/patch/material.cpp
   src/knf/patch/module.cpp
   src/knf/patch/table/interpolation.cpp
+  src/knf/patch/table/reconstruction.cpp
   src/knf/patch/table/spectrum.cpp
   src/knf/patch/wavetable.cpp
   src/knf/dsp/contour.cpp
@@ -108,6 +109,10 @@ knf_warnings(knf_document)
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   # independent samples and resonator modes can use simd without reassociating sums.
   set_property(SOURCE
+    src/knf/patch/wavetable.cpp
+    src/knf/patch/table/interpolation.cpp
+    src/knf/patch/table/reconstruction.cpp
+    src/knf/patch/table/spectrum.cpp
     src/knf/dsp/sources/oscillator.cpp
     src/knf/dsp/sources/sync.cpp
     src/knf/dsp/sources/sync_kernel.cpp

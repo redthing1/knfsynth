@@ -2,8 +2,8 @@
 
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
-#include "knf/patch/cycle_kernel.hpp"
 #include "knf/patch/material.hpp"
+#include "knf/patch/table/reconstruction.hpp"
 
 namespace knf::dsp {
 
@@ -58,6 +58,15 @@ class table_scan {
     const float x = float(1 - 2 * mix);
     const auto* start = curve.data.data() + offset;
     auto value = cycle_window::load(start);
+    if (!curve.tail.empty()) {
+      const auto* compressed = curve.tail.data() + offset;
+      auto upper = cycle_window::unpack(compressed);
+      const float factor = x * wavetable::residual::ratio;
+      for (unsigned j = curve.stride; j < curve.tail.size(); j += curve.stride) {
+        upper = cycle_window::unpack(compressed + j).add(upper, factor);
+      }
+      value = value.add(upper, x * curve.scale);
+    }
     for (unsigned j = curve.stride; j < curve.data.size(); j += curve.stride) {
       value = cycle_window::load(start + j).add(value, x);
     }
@@ -72,10 +81,10 @@ class table_scan {
   double sample(const wavetable::band& level, double phase, const point& p) const noexcept {
     const double x = phase * level.length;
     const auto i = unsigned(x);
-    const auto offset = level.offset + (i & (level.length - 1)) - (wavetable::guard - 1);
+    const auto offset = level.offset + (i < level.length ? i : 0) - (wavetable::guard - 1);
     const auto first = read(lower, offset, p.a);
     const auto samples = p.y ? first.mix(read(upper, offset, p.b), float(p.y)) : first;
-    return cycle_kernel(x - i)(samples);
+    return cycle_kernel(x - i, table::reconstruction)(samples);
   }
 
 public:
@@ -128,7 +137,7 @@ public:
     const double sidebands =
         std::min(1., 120 * modulation) + 2.5 * std::sqrt(modulation / (1 + .12 * modulation));
     const double harmonics = (allowed - sidebands) / (1 + depth);
-    const auto levels = wavetable::bands();
+    const auto levels = waves.bands();
     band = &levels.back();
     while (band != levels.data() && band->harmonics > harmonics) {
       --band;

@@ -28,6 +28,23 @@ public:
     return v;
   }
 
+  static cycle_window unpack(const std::int16_t* samples) noexcept {
+    cycle_window v;
+#if defined(__clang__) || defined(__GNUC__)
+    using packed = std::int16_t __attribute__((vector_size(8)));
+    for (unsigned i = 0; i < 2; ++i) {
+      packed values;
+      std::memcpy(&values, samples + 4 * i, sizeof(values));
+      v.data[i] = __builtin_convertvector(values, group);
+    }
+#else
+    for (unsigned i = 0; i < 8; ++i) {
+      v.data[i] = float(samples[i]);
+    }
+#endif
+    return v;
+  }
+
   cycle_window mix(const cycle_window& to, float amount) const noexcept {
     cycle_window result;
     for (unsigned i = 0; i < 2 * half; ++i) {
@@ -57,12 +74,16 @@ public:
 // a fractional delay of t reads between samples 3 and 4. prepare
 // the eight lagrange weights once and share them between both frames.
 class cycle_kernel {
+public:
   static constexpr unsigned steps = 512;
   static constexpr int radius = wavetable::guard;
   static constexpr int size = 2 * radius;
   using taps = std::array<float, size>;
+  using bank = std::array<taps, steps + 1>;
+
+private:
   inline static const auto kernels = [] {
-    std::array<taps, steps + 1> result{};
+    bank result{};
     for (unsigned row = 0; row <= steps; ++row) {
       const double x = radius - 1 + double(row) / steps;
       for (int i = 0; i < size; ++i) {
@@ -81,7 +102,7 @@ class cycle_kernel {
   cycle_window weights;
 
 public:
-  explicit cycle_kernel(double t) noexcept {
+  explicit cycle_kernel(double t, const bank& kernels = cycle_kernel::kernels) noexcept {
     const double x = t * steps;
     const auto k = unsigned(x);
     const auto a = cycle_window::load(kernels[k].data());
@@ -94,11 +115,10 @@ public:
 
   // the reverse operation places a sample at a fractional index. the grid
   // wraps so that both sides of the seam receive their share.
-  template <std::size_t N>
-  void deposit(std::array<double, N>& grid, unsigned index, double sample) const noexcept {
+  void deposit(std::span<double> grid, unsigned index, double sample) const noexcept {
     const auto values = std::bit_cast<taps>(weights);
     for (unsigned i = 0; i < values.size(); ++i) {
-      grid[(N + index + i - (radius - 1)) % N] += sample * values[i];
+      grid[(grid.size() + index + i - (radius - 1)) % grid.size()] += sample * values[i];
     }
   }
 };

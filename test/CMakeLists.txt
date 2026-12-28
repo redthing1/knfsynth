@@ -34,6 +34,7 @@ add_executable(knf_test
   knf/string.cpp
   knf/contact.cpp
   knf/sources.cpp
+  knf/wavetable.cpp
   knf/unison.cpp
   knf/patch.cpp
   knf/playing.cpp

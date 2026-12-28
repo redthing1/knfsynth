@@ -1,6 +1,7 @@
 #include "knf/patch/table/spectrum.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace knf {
@@ -16,15 +17,35 @@ bool bounded(const wavetable::cycle& samples) noexcept {
   return energy <= samples.size() * 1.00001;
 }
 
+bool same(const wavetable::cycle& a, const wavetable::cycle& b) noexcept {
+  if (a.empty() || a.size() != b.size() || a.front() != b.front()) {
+    return false;
+  }
+  // an exact comparison of the stored bits vectorizes on both native and wasm.
+  std::uint32_t difference = 0;
+  for (unsigned i = 0; i < a.size(); ++i) {
+    difference |= std::bit_cast<std::uint32_t>(a[i]) ^ std::bit_cast<std::uint32_t>(b[i]);
+  }
+  return difference == 0;
+}
+
 bool ordered(double value, double previous) noexcept {
   return value >= 0 && value <= 1 && value > previous;
 }
 
 unsigned count_frames(std::span<const wavetable::row> input) noexcept {
+  if (input.empty() || input.front().points.empty()) {
+    return 0;
+  }
+  const auto samples = input.front().points.front().samples.size();
+  if (samples > limits::table_samples || !wavetable::accepts(unsigned(samples))) {
+    return 0;
+  }
   double y = -1;
   std::size_t count = 0;
   for (const auto& r : input) {
-    if (r.points.empty() || !ordered(r.at, y) || r.points.size() > limits::frames - count) {
+    if (r.points.empty() || !ordered(r.at, y) ||
+        r.points.size() > limits::table_frames - count) {
       return 0;
     }
     y = r.at;
@@ -32,7 +53,7 @@ unsigned count_frames(std::span<const wavetable::row> input) noexcept {
 
     double x = -1;
     for (const auto& [at, wave] : r.points) {
-      if (!ordered(at, x) || !bounded(wave)) {
+      if (!ordered(at, x) || wave.size() != samples) {
         return 0;
       }
       x = at;
@@ -58,16 +79,23 @@ wavetable::preparation::preparation(
     return;
   }
 
+  const unsigned size = unsigned(input.front().points.front().samples.size());
+  result.levels = table::bands(size);
+  units = size / limits::cycle_samples;
   result.frames.reserve(count);
   result.paths.reserve(input.size());
   if (!previous) {
     jobs.reserve(count);
   }
 
-  const auto reuse = [&](const cycle& wave) -> std::shared_ptr<const frame> {
+  const auto reuse = [&](const cycle& wave, unsigned index) -> std::shared_ptr<const frame> {
     if (previous && (previous->kind == mode::aligned) == (m == mode::aligned)) {
-      for (const auto& old : previous->frames) {
-        if (old.wave->original == wave) {
+      const auto& frames = previous->frames;
+      if (index < frames.size() && same(frames[index].wave->original, wave)) {
+        return frames[index].wave;
+      }
+      for (const auto& old : frames) {
+        if (same(old.wave->original, wave)) {
           return old.wave;
         }
       }
@@ -96,7 +124,13 @@ wavetable::preparation::preparation(
     const unsigned start = result.size();
     for (const auto& [at, wave] : r.points) {
       const unsigned index = result.size();
-      frames.push_back({at, reuse(wave), {}});
+      auto prior = reuse(wave, index);
+      if (!prior && !bounded(wave)) {
+        result = wavetable(m);
+        jobs.clear();
+        return;
+      }
+      frames.push_back({at, std::move(prior), {}});
       bool connect = m == mode::spectral && index > start;
       if (connect) {
         auto& from = frames[index - 1];
@@ -120,10 +154,11 @@ void wavetable::preparation::advance() {
   if (done()) {
     return;
   }
-  const auto& job = jobs[next++];
+  auto& job = jobs[next++];
   auto& target = result.frames[job.index];
-  if (job.samples) {
-    target.wave = std::make_shared<const frame>(*job.samples, result.kind == mode::aligned);
+  if (!job.samples.empty()) {
+    target.wave =
+        std::make_shared<const frame>(std::move(job.samples), result.kind == mode::aligned);
   }
   if (job.connect) {
     auto& from = result.frames[job.index - 1];
@@ -153,7 +188,7 @@ bool wavetable::matches(std::span<const row> input, mode m) const noexcept {
     }
     for (unsigned j = start; j < end; ++j) {
       const auto& source = r.points[j - start];
-      if (source.at != frames[j].at || source.samples != frames[j].wave->original) {
+      if (source.at != frames[j].at || !same(source.samples, frames[j].wave->original)) {
         return false;
       }
     }

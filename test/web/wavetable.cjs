@@ -9,6 +9,8 @@ const { copy } = require('../../src/editor/model/patch.js')
 const {
   cycle,
   readPeriod,
+  normalize,
+  fitCycle,
   spaced,
   blend,
   duplicateRow,
@@ -186,8 +188,10 @@ test('reject malformed cycles in active and parked engines', () => {
     [],
     [[]],
     [[1, 2]],
+    [Array(480).fill(0)],
+    [cycle('Saw'), cycle('Saw', 512)],
     [cycle('Sine').fill(-1.1)],
-    Array(limits.frames + 1).fill(cycle('Saw'))
+    Array(limits.tableFrames + 1).fill(cycle('Saw'))
   ]) {
     const { p, m } = table()
     m.cycles = spaced(cycles)
@@ -421,11 +425,68 @@ test('a spectral frame can exceed unity without a level jump, and bad tables fai
     { blend: 'step', rows: [{ at: 0.9, frames: [] }] },
     {
       blend: 'linear',
-      rows: [...rows, { at: 1, frames: spaced(Array(limits.frames).fill(sine)) }]
+      rows: [...rows, { at: 1, frames: spaced(Array(limits.tableFrames).fill(sine)) }]
     },
     { blend: 'aligned', rows: [{ at: 1, frames: spaced([sine.map(() => 1.1)]) }] }
   ]) {
     m.cycles = cycles
     assert.throws(() => validate(p))
+  }
+})
+
+test('a longer cycle keeps its pitch and resolution through drawing, blending and transfer', () => {
+  for (const n of [256, 512, 1024, 2048]) {
+    const a = cycle('Sine', n)
+    assert.equal(a.length, n)
+    assert.ok(difference(a, fitCycle(cycle('Sine'), n)) < 3e-6)
+    assert.ok(difference(a, normalize(a.map((x) => x * 0.5 + 0.1))) < 3e-6)
+    assert.deepEqual(readPeriod(Float32Array.from(a), 0, 100, n), a)
+    const b = cycle('Triangle', n)
+    for (const mode of ['linear', 'spectral', 'aligned', 'step']) {
+      const out = blend(spaced([a, b]), 0.33, mode)
+      assert.equal(out.length, n)
+      assert.ok(smooth(out).every(Number.isFinite))
+    }
+    line(a, { index: n - 1, value: 1 }, { index: n, value: -1 })
+    assert.equal(a[n - 1], 1)
+    assert.equal(a[0], -1)
+    if (n > limits.cycleSamples)
+      assert.equal(a[limits.cycleSamples - 1], cycle('Sine', n)[limits.cycleSamples - 1])
+  }
+})
+
+test('the centre trace uses the same four neighbours as the playing voice across uneven rows', () => {
+  const { m, p } = table()
+  const n = limits.tableSamples
+  const rows = [0, 0.22, 0.57, 1].map((at, r) => ({
+    at,
+    frames: Array.from({ length: 5 + r }, (_, i) => ({
+      at: i / (4 + r),
+      samples: Array.from(
+        { length: n },
+        (_, j) => 0.76 * Math.sin(2 * Math.PI * (((i + 2) * j) / n + 0.123 * r))
+      )
+    }))
+  }))
+  const b = new Float32Array(128)
+  const rate = 48000
+  Object.assign(m, { seek: 52, row: 33, phase: 0, width: 0, cycles: { blend: 'spectral', rows } })
+  validate(p)
+  for (const [seek, row] of [
+    [0, 0],
+    [52, 33],
+    [25, 22],
+    [100, 100]
+  ]) {
+    Object.assign(m, { seek, row })
+    const expected = math.waveform(m, rate, [], 60).samples.slice()
+    const player = engine(rate)
+    player.message({ type: 'program', patch: p })
+    player.message({ type: 'listen', id: m.id })
+    player.message({ type: 'on', key: 60, id: 'probe', v: 127 })
+    player.render(b, new Float32Array(b.length))
+    const scale = Math.max(...b.slice(10)) / Math.max(...expected.slice(10, b.length))
+    assert.ok(scale > 0)
+    assert.ok(b.every((v, i) => i < 10 || Math.abs(v - expected[i] * scale) < 1e-5))
   }
 })

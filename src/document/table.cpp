@@ -7,21 +7,24 @@ wavetable::preparation cycles(reader& r, value data, const drawing_data* previou
   constexpr auto reason = "Invalid wavetable cycle";
   std::vector<wavetable::point> frames;
   std::vector<wavetable::row> rows;
-  frames.reserve(limits::frames);
+  frames.reserve(limits::table_frames);
 
   const auto read_row = [&](double at, value points) {
     const auto start = frames.size();
-    r.list(points, limits::frames - unsigned(start), reason, [&](value item) {
+    r.list(points, limits::table_frames - unsigned(start), reason, [&](value item) {
       const auto samples = get(item, "samples");
-      if (!r.check(yyjson_arr_size(samples) == limits::cycle_samples, reason)) {
+      const auto count = yyjson_arr_size(samples);
+      if (!r.check(
+              count <= limits::table_samples && wavetable::accepts(unsigned(count)), reason
+          )) {
         return;
       }
-      auto& frame = frames.emplace_back();
-      frame.at = r.number(get(item, "at"), reason);
+      auto& frame =
+          frames.emplace_back(r.number(get(item, "at"), reason), wavetable::cycle(count));
       unsigned i = 0;
-      r.list(samples, limits::cycle_samples, reason, [&](value n) {
+      r.list(samples, unsigned(count), reason, [&](value n) {
         const double level = r.number(n, reason);
-        if (r.check(level * level <= limits::cycle_samples * 1.00001, reason)) {
+        if (r.check(level * level <= double(count) * 1.00001, reason)) {
           frame.samples[i++] = float(level);
         }
       });
@@ -37,7 +40,7 @@ wavetable::preparation cycles(reader& r, value data, const drawing_data* previou
     const auto* found = std::ranges::find(catalog::table_modes, name);
     if (r.check(found != std::end(catalog::table_modes), "Invalid wave blend")) {
       mode = table_mode(found - catalog::table_modes);
-      r.list(get(data, "rows"), limits::frames, reason, [&](value row) {
+      r.list(get(data, "rows"), limits::table_frames, reason, [&](value row) {
         read_row(r.number(get(row, "at"), reason), get(row, "frames"));
       });
     }

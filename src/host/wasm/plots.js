@@ -47,23 +47,32 @@ export function plots(api) {
   }
 
   function writeCycle(i, { at, samples }) {
-    const offset = api.wave_cycle(i, at)
-    if (!offset || samples.length !== limits.cycleSamples) throw Error('Invalid wavetable cycle')
-    new Float32Array(buffer, offset, limits.cycleSamples).set(samples)
+    const offset = api.wave_cycle(i, at, samples.length)
+    if (!offset) throw Error('Invalid wavetable cycle')
+    bind()
+    new Float32Array(buffer, offset, samples.length).set(samples)
+  }
+
+  // a waveform shows the centre oscillator at fixed controls. keep the
+  // original knot positions so the player chooses the same interpolation.
+  function neighbours(points, percent) {
+    const [a, b, mix] = framesAt(points, (percent || 0) * 0.01)
+    return mix === 0 ? [a] : mix === 1 ? [b] : [a, b]
   }
 
   function waveData(m) {
     if (m.kind === 'wave') drawing(m)
     if (m.kind !== 'table') return 0
     const { blend, rows } = gridOf(m.cycles)
+    const range = neighbours(rows, m.row)
     const mode = blendIndex(blend)
     let start = 0
-    for (let i = 0; i < rows.length; i++) {
-      const { at, frames } = rows[i]
-      if (!api.wave_row(i, at, start, frames.length, mode)) throw Error('Invalid wavetable row')
+    for (const [i, row] of range.entries()) {
+      const frames = neighbours(row.frames, m.seek)
+      if (!api.wave_row(i, row.at, start, frames.length, mode)) throw Error('Invalid wavetable row')
       for (const frame of frames) writeCycle(start++, frame)
     }
-    return rows.length
+    return range.length
   }
 
   function blendCycle(a, b, t, blend) {
@@ -71,7 +80,8 @@ export function plots(api) {
     writeCycle(1, b)
     const ptr = api.blend_cycle(blendIndex(blend), t)
     if (!ptr) throw Error('Invalid wave blend')
-    return Array.from(new Float32Array(buffer, ptr, limits.cycleSamples))
+    bind()
+    return Array.from(new Float32Array(buffer, ptr, a.samples.length))
   }
 
   function waveform(m, rate, inputs = [], key = null, duration = defs.amp.duration.initial) {
@@ -197,13 +207,16 @@ export function plots(api) {
   return {
     waveform,
     blendCycle,
-    period(samples) {
+    period(samples, size = limits.cycleSamples) {
       const ptr = api.period_input(samples.length)
       bind()
       if (!ptr)
         throw Error('Choose a cut between 3 samples and ' + limits.recordingSeconds + ' seconds')
       new Float32Array(buffer, ptr, samples.length).set(samples)
-      return new Float32Array(buffer, api.sampled_cycle(), limits.cycleSamples)
+      const wave = api.sampled_cycle(size)
+      bind()
+      if (!wave) throw Error('Invalid wavetable cycle')
+      return new Float32Array(buffer, wave, size)
     },
     waveSamples,
     levels,

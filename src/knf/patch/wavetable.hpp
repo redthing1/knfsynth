@@ -3,8 +3,8 @@
 #include "knf/patch/catalog.hpp"
 
 #include <array>
+#include <cstdint>
 #include <memory>
-#include <optional>
 #include <span>
 #include <vector>
 
@@ -13,11 +13,16 @@ namespace knf {
 class wavetable {
 public:
   class preparation;
-  using cycle = std::array<float, limits::cycle_samples>;
+  using cycle = std::vector<float>;
   static constexpr unsigned guard = 4;
 
   struct residual {
+    // higher powers decay rapidly. only the tail uses scaled 16-bit storage.
+    static constexpr unsigned keep = 3;
+    static constexpr float ratio = 1.f / 3;
     std::vector<float> data;
+    std::vector<std::int16_t> tail;
+    float scale{};
     unsigned stride{};
   };
 
@@ -25,7 +30,7 @@ public:
 
   struct point {
     double at{};
-    cycle samples;
+    cycle samples = cycle(limits::cycle_samples);
   };
 
   struct row {
@@ -55,9 +60,15 @@ public:
     unsigned offset;
   };
 
-  static std::span<const band> bands() noexcept;
-  static cycle materialize(const cycle& a, const cycle& b, mode, double t) noexcept;
-  static cycle from_period(std::span<const float> samples) noexcept;
+  std::span<const band> bands() const noexcept {
+    return levels;
+  }
+
+  static bool accepts(unsigned samples) noexcept;
+  static cycle materialize(const cycle& a, const cycle& b, mode, double t);
+  static cycle from_period(
+      std::span<const float> samples, unsigned size = limits::cycle_samples
+  );
 
   explicit wavetable(std::span<const point>, const wavetable* previous = nullptr);
   wavetable(std::span<const row>, mode, const wavetable* previous = nullptr);
@@ -96,7 +107,7 @@ private:
     unsigned highest{};
     std::vector<float> data;
 
-    frame(const cycle&, bool aligned);
+    frame(cycle, bool aligned);
   };
 
   struct key {
@@ -112,6 +123,7 @@ private:
 
   mode kind{mode::linear};
   unsigned highest{};
+  std::span<const band> levels;
   std::vector<key> frames;
   std::vector<path> paths;
 };
@@ -122,12 +134,12 @@ class wavetable::preparation {
   struct job {
     unsigned index;
     bool connect;
-    std::optional<cycle> samples;
+    cycle samples;
   };
 
   wavetable result;
   std::vector<job> jobs;
-  unsigned next{};
+  unsigned next{}, units{};
 
 public:
   preparation(std::span<const row>, mode, const wavetable* previous = nullptr);
@@ -137,7 +149,7 @@ public:
   }
 
   unsigned cost() const noexcept {
-    return done() ? 0 : (jobs[next].connect ? 8 : 1);
+    return done() ? 0 : units * (jobs[next].connect ? 8 : 1);
   }
 
   void advance();

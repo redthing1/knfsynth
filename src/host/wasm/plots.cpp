@@ -19,8 +19,9 @@ std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
 mode_shape modes;
-std::array<wavetable::point, limits::frames> cycles;
-std::array<wavetable::row, limits::frames> rows;
+// a static trace needs at most two neighbouring cycles on each of two rows.
+std::array<wavetable::point, 4> cycles;
+std::array<wavetable::row, 2> rows;
 table_mode blend;
 std::vector<float> period_samples;
 dsp::harmonic_state harmonics;
@@ -68,7 +69,7 @@ module_spec oscillator(module_kind kind, node_id id, unsigned count) {
   if (kind == module_kind::wave) {
     node.drawing = make_drawing(frames);
   }
-  if (kind == module_kind::table && count <= cycles.size()) {
+  if (kind == module_kind::table && count <= rows.size()) {
     node.drawing = table_for(id, {rows.data(), count});
   }
   return node;
@@ -442,16 +443,17 @@ float* period_input(unsigned count) KNF_EXPORT(period_input) {
   return period_samples.data();
 }
 
-const float* sampled_cycle() KNF_EXPORT(sampled_cycle) {
-  cycles.front().samples = wavetable::from_period(period_samples);
+const float* sampled_cycle(unsigned size) KNF_EXPORT(sampled_cycle) {
+  cycles.front().samples = wavetable::from_period(period_samples, size);
   return cycles.front().samples.data();
 }
 
-float* wave_cycle(unsigned index, double at) KNF_EXPORT(wave_cycle) {
-  if (index >= cycles.size()) {
+float* wave_cycle(unsigned index, double at, unsigned size) KNF_EXPORT(wave_cycle) {
+  if (index >= cycles.size() || !wavetable::accepts(size)) {
     return nullptr;
   }
   cycles[index].at = at;
+  cycles[index].samples.resize(size);
   return cycles[index].samples.data();
 }
 
@@ -468,7 +470,8 @@ bool wave_row(
 }
 
 const float* blend_cycle(unsigned mode, double t) KNF_EXPORT(blend_cycle) {
-  if (mode >= std::size(catalog::table_modes) || !(t >= 0 && t <= 1)) {
+  if (mode >= std::size(catalog::table_modes) || !(t >= 0 && t <= 1) ||
+      cycles.front().samples.size() != cycles[1].samples.size()) {
     return nullptr;
   }
   auto& first = cycles.front().samples;

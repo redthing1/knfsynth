@@ -4,17 +4,16 @@
 
 namespace knf::table {
 
-inline constexpr auto resolution = limits::cycle_samples;
-
 struct bin {
   float real, imag;
 };
 
-using coefficients = std::array<bin, resolution>;
-coefficients spectrum_of(const wavetable::cycle&) noexcept;
+using coefficients = std::vector<bin>;
+coefficients spectrum_of(const wavetable::cycle&);
+std::span<const wavetable::band> bands(unsigned resolution) noexcept;
 void transform(std::span<bin>, bool inverse) noexcept;
-unsigned storage_size() noexcept;
-void bake(const coefficients&, std::span<float>) noexcept;
+unsigned storage_size(unsigned resolution) noexcept;
+void bake(std::span<const bin>, std::span<float>) noexcept;
 
 // an interpolation arc belongs to the ordered pair of waves, independent of
 // the frame positions, playback pitch and all the voices sharing the table.

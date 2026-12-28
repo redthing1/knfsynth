@@ -16,28 +16,52 @@ struct node {
   std::array<double, terms> powers;
 };
 
-// interpolate at the interior chebyshev-lobatto nodes. the endpoints already
-// come from the original waves, so store only (1 - x²) times a short polynomial.
+// in this basis the kth correction is sin(theta) sin((k+1) theta),
+// bounded by one and zero at both original keys. a short sine transform
+// gives the coefficients at the same interior chebyshev nodes.
 const auto nodes = [] {
   std::array<node, terms> grid{};
   for (unsigned i = 0; i < terms; ++i) {
-    grid[i].x = std::cos((i + 1) * std::numbers::pi / (terms + 1));
-  }
-  for (auto& [x, p] : grid) {
-    p[0] = 1 / (1 - x * x);
-    for (const auto& other : grid) {
-      const double z = other.x;
-      if (x == z) {
-        continue;
-      }
-      for (unsigned j = terms - 1; j > 0; --j) {
-        p[j] = (p[j - 1] - z * p[j]) / (x - z);
-      }
-      p[0] *= -z / (x - z);
+    const double angle = (i + 1) * std::numbers::pi / (terms + 1);
+    grid[i].x = std::cos(angle);
+    for (unsigned j = 0; j < terms; ++j) {
+      grid[i].powers[j] = 2 * std::sin((j + 1) * angle) / ((terms + 1) * std::sin(angle));
     }
   }
   return grid;
 }();
+
+// after truncation convert the remaining second-kind chebyshev polynomials
+// to ordinary powers. horner evaluation stays a single multiply and add.
+constexpr auto monomials = [] {
+  std::array<std::array<int, terms>, terms> p{};
+  p[0][0] = 1;
+  p[1][1] = 2;
+  for (unsigned n = 2; n < terms; ++n) {
+    for (unsigned j = 0; j <= n; ++j) {
+      p[n][j] = (j ? 2 * p[n - 1][j - 1] : 0) - p[n - 2][j];
+    }
+  }
+  return p;
+}();
+
+void to_monomials(unsigned count, unsigned positive, coefficients& data) noexcept {
+  for (unsigned i = 0; i < count; ++i) {
+    auto* output = data.data() + i * positive;
+    for (unsigned h = 1; h < positive; ++h) {
+      output[h].real *= monomials[i][i];
+      output[h].imag *= monomials[i][i];
+    }
+    for (unsigned j = i + 2; j < count; j += 2) {
+      const auto* input = data.data() + j * positive;
+      const float scale = float(monomials[j][i]);
+      for (unsigned h = 1; h < positive; ++h) {
+        output[h].real += input[h].real * scale;
+        output[h].imag += input[h].imag * scale;
+      }
+    }
+  }
+}
 
 double turn(harmonic a, harmonic b) noexcept {
   const auto arc = std::conj(a) * b;
@@ -90,12 +114,57 @@ struct partial_arc {
 
 std::array<harmonic, terms> correction(harmonic a, harmonic b) noexcept {
   std::array<harmonic, terms> result{};
+  constexpr auto silence = partial_arc::floor * partial_arc::floor;
+  if (std::min(std::norm(a), std::norm(b)) <= silence || a == b) {
+    return result;
+  }
   const partial_arc arc{a, b};
   for (const auto& [x, powers] : nodes) {
     const double t = .5 * (1 - x);
     const auto extra = arc(t) - (a + t * (b - a));
     for (unsigned j = 0; j < terms; ++j) {
       result[j] += extra * powers[j];
+    }
+  }
+  return result;
+}
+
+std::shared_ptr<const wavetable::residual> prepare_planes(
+    unsigned count, const coefficients& spectra, unsigned positive
+) {
+  const unsigned storage = storage_size(2 * positive);
+  auto result = std::make_shared<wavetable::residual>();
+  const auto kept = std::min(count, wavetable::residual::keep);
+  result->data.resize(storage * kept);
+  result->stride = storage;
+  const auto bake_term = [&](std::span<float> data, unsigned term) {
+    bake(std::span(spectra).subspan(term * positive, positive), data);
+  };
+  for (unsigned i = 0; i < kept; ++i) {
+    bake_term(std::span(result->data).subspan(i * storage, storage), kept - 1 - i);
+  }
+  // reverse the polynomial for horner evaluation. scaling successive
+  // high terms by a common ratio leaves just one gain to undo at playback.
+  const unsigned compressed = count - kept;
+  if (compressed) {
+    std::vector<float> work(storage * compressed);
+    float peak = 1.e-12f;
+    float factor = 1;
+    for (unsigned j = kept; j < count; ++j) {
+      auto term = std::span(work).subspan((count - j - 1) * storage, storage);
+      bake_term(term, j);
+      for (auto& v : term) {
+        v *= factor;
+        peak = std::max(peak, std::abs(v));
+      }
+      factor /= wavetable::residual::ratio;
+    }
+    result->scale = peak / 32766.f;
+    result->tail.resize(work.size());
+    const float multiplier = 1.f / result->scale;
+    for (unsigned i = 0; i < work.size(); ++i) {
+      const float v = work[i] * multiplier;
+      result->tail[i] = std::int16_t(v + std::copysign(.5f, v));
     }
   }
   return result;
@@ -108,13 +177,15 @@ std::shared_ptr<const wavetable::residual> make_curve(
 ) {
   const auto a = spectrum_of(first);
   const auto b = spectrum_of(second);
-  std::array<coefficients, terms> spectra{};
+  const auto resolution = unsigned(first.size());
+  const auto positive = resolution / 2;
+  coefficients spectra(positive * terms);
   std::array<double, terms> energy{};
   for (unsigned h = 1; h < resolution / 2; ++h) {
     const auto curve = correction({a[h].real, a[h].imag}, {b[h].real, b[h].imag});
     for (unsigned i = 0; i < terms; ++i) {
       energy[i] += 2 * std::norm(curve[i]);
-      spectra[i][h] = {float(curve[i].real()), float(curve[i].imag())};
+      spectra[i * positive + h] = {float(curve[i].real()), float(curve[i].imag())};
     }
   }
   // the omitted planes are each weighted by at most one. their combined
@@ -133,30 +204,26 @@ std::shared_ptr<const wavetable::residual> make_curve(
     return {};
   }
 
-  const unsigned storage = storage_size();
-  auto result = std::make_shared<wavetable::residual>();
-  result->data.resize(storage * count);
-  result->stride = storage;
-  for (unsigned i = 0; i < count; ++i) {
-    bake(spectra[count - 1 - i], std::span(result->data).subspan(i * storage, storage));
-  }
-  return result;
+  to_monomials(count, positive, spectra);
+  return prepare_planes(count, spectra, positive);
 }
 } // namespace knf::table
 
 namespace knf {
 
-wavetable::cycle wavetable::materialize(
-    const cycle& a, const cycle& b, mode kind, double t
-) noexcept {
+wavetable::cycle wavetable::materialize(const cycle& a, const cycle& b, mode kind, double t) {
   using namespace table;
+  const auto resolution = unsigned(a.size());
+  if (!accepts(resolution) || b.size() != a.size()) {
+    return {};
+  }
   if (kind == mode::step) {
     return t > .5 ? b : a;
   }
   if (t <= 0 || t >= 1) {
     return t <= 0 ? a : b;
   }
-  cycle result;
+  cycle result(resolution);
   if (kind == mode::linear) {
     for (unsigned i = 0; i < resolution; ++i) {
       result[i] = float(a[i] + t * (double(b[i]) - a[i]));
@@ -166,7 +233,7 @@ wavetable::cycle wavetable::materialize(
 
   const auto first = spectrum_of(a);
   const auto last = spectrum_of(b);
-  coefficients work{};
+  coefficients work(resolution);
   for (unsigned h = 1; h < resolution / 2; ++h) {
     const partial_arc arc{{first[h].real, first[h].imag}, {last[h].real, last[h].imag}};
     const auto value = kind == mode::spectral

@@ -1,4 +1,3 @@
-import { limits } from '../../../knf/patch/catalog.js'
 import { menu } from '../../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../../fabric/elements.js'
 import { canvas } from '../../fabric/plot.js'
@@ -29,7 +28,6 @@ import { tuning } from '../tuning.js'
 import { waveform } from '../waveform.js'
 
 const frame = (m) => frameData(m)[current(m)]
-const length = limits.cycleSamples
 
 function pencil(m) {
   const plot = canvas(
@@ -43,7 +41,7 @@ function pencil(m) {
   const cursor = plot.handle('', 'cycle-cursor')
   cursor(-1, 0)
   const point = (p) => ({
-    index: Math.round(p.x * length),
+    index: Math.round(p.x * frame(m).samples.length),
     value: clamp((0.5 - p.y) / 0.46, -1, 1)
   })
   drag(
@@ -62,12 +60,13 @@ function pencil(m) {
       editor.session.reshape(m, (frames) => {
         const f = frameData(m, frames)[stroke.index]
         if (stroke.rotate) {
+          const { length } = stroke.original
           const offset = Math.round(p.dx * length)
           f.samples = stroke.original.map(
             (_, i) => stroke.original[(((i - offset) % length) + length) % length]
           )
         } else {
-          if (stroke.shift) f.samples = stroke.original.slice()
+          f.samples = (stroke.shift ? stroke.original : f.samples).slice()
           line(f.samples, stroke.last, dest, scale)
           if (!stroke.shift) stroke.last = dest
         }
@@ -101,7 +100,12 @@ function tools(m) {
     (frames, value) => moveFrame(frameData(m, frames), current(m), value * 0.01)
   )
   const choices = Object.keys(shapes).map((name) =>
-    icon('Replace with ' + name, name.toLowerCase(), () => transform(m, () => cycle(name)), 'key')
+    icon(
+      'Replace with ' + name,
+      name.toLowerCase(),
+      () => transform(m, (a) => cycle(name, a.length)),
+      'key'
+    )
   )
   const clear = icon('Remove frame', 'minus', () => remove(m))
   clear.disabled = frameData(m).length === 1

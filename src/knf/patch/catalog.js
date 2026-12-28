@@ -638,6 +638,8 @@ const limits = {
   ports: Math.max(...Object.values(fields).map((f) => f.length)),
   harmonics: defs.wave.split.max,
   cycleSamples: 256,
+  tableSamples: 2048,
+  tableFrames: 256,
   contacts: 16,
   unison: defs.osc.unison.max,
   modes: 8,

@@ -6,6 +6,7 @@ import { openAudio } from '../../workspace/audio_file.js'
 import { nearestFrame } from '../../../knf/patch/frames.js'
 import {
   readPeriod,
+  fitCycle,
   addFrame,
   insertAt,
   spaced,
@@ -78,7 +79,7 @@ export function removeRow(m) {
   )
 }
 
-const room = (m) => frameCount(grid(m)) < limits.frames
+const room = (m) => frameCount(grid(m)) < limits.tableFrames
 
 export const insertion = (m) => (room(m) ? insertAt(frameData(m), position(m)) : -1)
 export function add(m, at = insertion(m), samples) {
@@ -126,7 +127,7 @@ export function loadCycle(m, file) {
       frame.samples.some((v, i) => v !== original[i])
     )
       throw Error('Frame changed · choose the file again')
-    const samples = readPeriod(monoSamples(data))
+    const samples = readPeriod(monoSamples(data), 0, 100, original.length)
     transform(m, () => samples)
   })
 }
@@ -142,7 +143,13 @@ export function frameActions(m) {
     })
   ]
   if (clipboard.cycle)
-    commands.push(cmd('Paste frame', () => transform(m, () => clipboard.cycle.slice())))
+    commands.push(
+      cmd(
+        'Paste frame' +
+          (samples.length === clipboard.cycle.length ? '' : ' · fit to ' + samples.length),
+        () => transform(m, (dest) => fitCycle(clipboard.cycle, dest.length))
+      )
+    )
   commands.push(cmd('Load single cycle…', () => loadCycle(m), 'folder'))
   const copyAt = insertAt(frames, frames[i].at)
   if (copyAt >= 0 && room(m)) commands.push(cmd('Duplicate frame', () => add(m, copyAt, samples)))
