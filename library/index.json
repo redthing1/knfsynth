@@ -11,6 +11,7 @@
     "undertow": { "category": "Bass", "first": 24 },
     "updraft": { "category": "Bass", "first": 36 },
     "sedge": { "category": "Leads", "first": 48, "dock": "Strip", "hold": 1150 },
+    "murmur": { "category": "Leads", "first": 48, "dock": "Strip", "hold": 1110 },
     "kestrel": { "category": "Leads", "first": 60, "dock": "Strip", "hold": 780 },
     "flume": { "category": "Leads", "first": 60, "dock": "Motion", "hold": 890 },
     "sweep": { "category": "Leads" },
