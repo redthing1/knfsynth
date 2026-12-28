@@ -64,7 +64,7 @@ void envelope_slices() {
 void fragmented_performance() {
   auto data = fixture::simple_patch();
   data.parts[0].sources[0].module = module_spec(module_kind::pulse, 3);
-  data.parts[0].inserts.emplace_back(module_kind::filter, 4);
+  data.parts[0].inserts.emplace_back(module_spec{module_kind::filter, 4});
   data.modulators.emplace_back(module_kind::lfo, 5);
   data.modulators.back().base[param::rate] = 6;
   auto& sweep = data.routes.emplace_back();
@@ -171,9 +171,9 @@ void restart_after_idle() {
 void live_changes() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts.front();
-  layer.inserts.emplace_back(module_kind::filter, 4);
+  layer.inserts.emplace_back(module_spec{module_kind::filter, 4});
   layer.amp.base[param::send] = 63;
-  data.inserts.emplace_back(module_kind::drive, 5);
+  data.inserts.emplace_back(module_spec{module_kind::drive, 5});
   data.echo.base[param::time] = 8;
 
   instrument edited(48000), reference(48000);
@@ -211,7 +211,7 @@ void live_changes() {
   }
   CHECK(a == b);
 
-  layer.inserts.front() = module_spec(module_kind::ladder, 4);
+  layer.inserts.front().module = module_spec(module_kind::ladder, 4);
   edited.install(program::prepare(data), false);
   a.render(edited);
   b.render(reference);
@@ -235,9 +235,9 @@ void live_changes() {
 void return_from_audition() {
   auto original = fixture::simple_patch();
   auto& inserts = original.parts.front().inserts;
-  inserts.emplace_back(module_kind::body, 4);
-  inserts.back().drawing = make_drawing(mode_levels{1., .5, .25});
-  original.inserts.emplace_back(module_kind::drive, 5);
+  inserts.emplace_back(module_spec{module_kind::body, 4});
+  inserts.back().module.drawing = make_drawing(mode_levels{1., .5, .25});
+  original.inserts.emplace_back(module_spec{module_kind::drive, 5});
 
   auto candidate = fixture::simple_patch();
   candidate.parts.front().sources.front().module = module_spec(module_kind::noise, 6);
@@ -439,7 +439,7 @@ void delayed_attacks() {
   auto& layer = data.parts[0];
   layer.amp.base[param::wait] = 16;
   layer.amp.base[param::r] = 1800;
-  auto& body = layer.inserts.emplace_back(module_kind::body, 4);
+  auto& body = layer.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
   body.drawing = make_drawing(mode_levels{1, .6, .3});
   body.base[param::decay] = 1200;
 
@@ -538,7 +538,7 @@ void moving_tail() {
   answer.sources.push_back({module_spec(module_kind::osc, 7)});
 
   auto& hit = data.parts[0];
-  auto& body = hit.inserts.emplace_back(module_kind::body, 4);
+  auto& body = hit.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
   body.drawing = make_drawing(mode_levels{1, .6, .3});
 
   instrument player(8000);
@@ -570,7 +570,7 @@ void ringing_decay() {
   layer.amp.base[param::s] = 0;
   layer.amp.base[param::a] = .5;
   layer.amp.base[param::d] = 10;
-  auto& body = layer.inserts.emplace_back(module_kind::body, 4);
+  auto& body = layer.inserts.emplace_back(module_spec{module_kind::body, 4}).module;
   body.drawing = make_drawing(mode_levels{1, .8, .6, .4, .2, .1, .04, .02});
   body.base[param::decay] = 70;
   auto& link = data.routes.emplace_back();

@@ -58,8 +58,8 @@ bool program::add(module_spec& spec, target* destination) {
 
 bool program::build() {
   if (sound.parts.empty() || sound.parts.size() > limits::parts ||
-      sound.pads.size() > limits::pads || sound.inserts.size() > limits::bus ||
-      sound.modulators.size() > limits::modulators || sound.routes.size() > limits::routes) {
+      sound.pads.size() > limits::pads || sound.modulators.size() > limits::modulators ||
+      sound.routes.size() > limits::routes) {
     return false;
   }
 
@@ -99,16 +99,8 @@ bool program::build() {
     }
   }
 
-  bus.reserve(sound.inserts.size());
-  for (auto& model : sound.inserts) {
-    if (!is_effect(model.kind())) {
-      return false;
-    }
-    auto& effect = bus.emplace_back(model);
-    if (!add(model, &effect.controls)) {
-      return false;
-    }
-    index.at(model.id).processor = &effect;
+  if (!build_chain(sound.inserts)) {
+    return false;
   }
 
   auto& clock = sequence.clock;

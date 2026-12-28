@@ -1,11 +1,11 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { choke } from './choke.js'
 import { addPad, uid } from './compose.js'
-import { copy, unique, constituents } from './patch.js'
+import { copy, unique, constituents, chainNodes } from './patch.js'
 
 const contents = (parts) => parts.flatMap((b) => [b, ...constituents(b)])
 const variants = (parts, bus = []) =>
-  [...contents(parts), ...bus].flatMap((m) => Object.values(m.variants || {}))
+  [...contents(parts), ...chainNodes(bus)].flatMap((m) => Object.values(m.variants || {}))
 
 function applyStroke(nodes, fields) {
   if (!fields) return

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "knf/player/program.hpp"
+#include "knf/player/inserts.hpp"
 #include "knf/player/voices.hpp"
 
 namespace knf::player {
@@ -45,12 +45,6 @@ public:
 
 enum class activity { ended, controls, waiting, sounding };
 
-struct monitor {
-  node_id probe{};
-  bool upper{};
-  node_id solo{};
-};
-
 struct note_input {
   const voice& note;
   double pitch, velocity;
@@ -73,6 +67,7 @@ class renderer {
   std::array<dsp::source_input, limits::chain> links;
   dsp::source_output buffer;
   control_values amplitude, current;
+  insert_renderer<1> inserts;
 
   bool generate(
       path&, const voice&, const envelope_time&, const monitor&, dsp::render_slice, part_audio&

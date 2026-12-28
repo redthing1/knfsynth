@@ -1,11 +1,19 @@
 import { defs, synths, effects, fixed, routeScale, routeDepth } from '../../knf/patch/catalog.js'
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
-const constituents = (p) => [...p.sources, ...p.fx, p.amp]
+const uid = (p) => 'n' + ++p.serial
+function chainNodes(fx) {
+  if (!fx.some((m) => m.kind === 'parallel')) return fx
+  return fx.flatMap((m) => {
+    if (m.kind !== 'parallel') return m
+    return [m, ...m.lanes.flatMap((lane) => [lane, ...chainNodes(lane.fx)])]
+  })
+}
+const constituents = (p) => [...p.sources, ...chainNodes(p.fx), p.amp]
 const modules = (p) => [
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
   ...p.mods,
-  ...p.bus,
+  ...chainNodes(p.bus),
   p.echo,
   p.main
 ]
@@ -15,8 +23,8 @@ const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
-const targetTypes = new Set([...synths, ...effects, 'amp', 'echo', 'main'])
-const destinations = (p) => [...p.parts.flatMap(constituents), ...p.bus, p.echo, p.main]
+const targetTypes = new Set([...synths, ...effects, 'parallel', 'lane', 'amp', 'echo', 'main'])
+const destinations = (p) => [...p.parts.flatMap(constituents), ...chainNodes(p.bus), p.echo, p.main]
 const bipolar = (m) => m?.kind === 'lfo' || m?.id === 'random'
 const address = (obj, key) => obj.id + '.' + key
 const field = (obj, key, overrides) => overrides?.[address(obj, key)] ?? obj[key]
@@ -83,6 +91,8 @@ function unique(names, name) {
 }
 
 export {
+  uid,
+  chainNodes,
   clamp,
   all,
   modules,

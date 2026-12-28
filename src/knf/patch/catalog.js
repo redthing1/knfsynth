@@ -302,6 +302,14 @@ const defs = {
     key: number('Key', 48, 12, 108, '', 0, { step: 1 }),
     hold: number('Length', 0.8, 0.08, 32, 'steps', 0, { digits: 2 }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
+  },
+  parallel: {
+    on: toggle,
+    mix: range('Mix', 100)
+  },
+  lane: {
+    on: toggle,
+    level: range('Level', 100)
   }
 }
 const labels = {
@@ -316,6 +324,8 @@ const labels = {
   ladder: 'Ladder',
   body: 'Resonator',
   drive: 'Drive',
+  parallel: 'Parallel',
+  lane: 'Path',
   amp: 'Amplitude',
   env: 'Envelope',
   contour: 'Contour',

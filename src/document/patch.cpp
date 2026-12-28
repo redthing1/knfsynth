@@ -63,6 +63,33 @@ void side::read_pads(value data, patch& sound) {
   });
 }
 
+void side::inserts(value data, insert_chain& chain, unsigned limit, node_id pad) {
+  // count the whole tree against one chain budget, including the returns.
+  const auto read = [&](const auto& self, value rows, insert_chain& output) -> void {
+    list(rows, limit, "Invalid inserts", [&](value item) {
+      if (!check(limit > 0, "Too many inserts")) {
+        return;
+      }
+      --limit;
+      auto& stage = output.emplace_back(module(item, pad));
+      const auto paths = get(item, "lanes");
+      const auto fx = get(item, "fx");
+      if (stage.module.kind() == module_kind::parallel) {
+        if (check(!fx && yyjson_arr_size(paths) >= 2, "Expected parallel paths")) {
+          self(self, paths, stage.children);
+        }
+      } else if (stage.module.kind() == module_kind::lane) {
+        if (check(!paths, "Invalid return")) {
+          self(self, fx, stage.children);
+        }
+      } else {
+        check(!paths && !fx, "Unexpected insert paths");
+      }
+    });
+  };
+  read(read, data, chain);
+}
+
 void side::layers(value data, patch& sound) {
   read_pads(get(data, "pads"), sound);
   check((string(get(data, "device")) == "Drum") == !pads.empty(), "Invalid pads");
@@ -89,15 +116,11 @@ void side::layers(value data, patch& sound) {
         slots.at(layer.sources.back().module.id).part = layer.settings.id;
       }
     });
-    list(get(row, "fx"), limits::chain, "Invalid inserts", [&](value fx) {
-      layer.inserts.push_back(module(fx, layer.pad));
-    });
+    inserts(get(row, "fx"), layer.inserts, limits::chain, layer.pad);
   });
   check(used == pads, "Invalid pad without parts");
 
-  list(get(data, "bus"), limits::bus, "Invalid bus", [&](value fx) {
-    sound.inserts.push_back(module(fx));
-  });
+  inserts(get(data, "bus"), sound.inserts, limits::bus);
   sound.echo = module(get(data, "echo"));
   sound.output = module(get(data, "main"));
 }

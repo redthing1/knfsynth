@@ -1,0 +1,83 @@
+import { effects, labels } from '../../knf/patch/catalog.js'
+import { create } from './create.js'
+import { chainNodes, partOf, uid, unique } from './patch.js'
+
+// the tree is the only routing document. reconstruct the breadcrumb and
+// neighbouring stages at the moment an operation needs them.
+function find(fx, target, through = []) {
+  for (const [index, stage] of fx.entries()) {
+    if (stage === target) return { fx, index, stage, through }
+    if (stage.kind !== 'parallel') continue
+    for (const lane of stage.lanes) {
+      const step = { fx, index, stage, lane }
+      if (lane === target) return { ...step, through }
+      const path = find(lane.fx, target, [...through, step])
+      if (path) return path
+    }
+  }
+}
+
+function locate(p, node) {
+  const part = partOf(p, node.id)
+  const root = part?.fx || p.bus
+  const place = find(root, node)
+  if (place) return { ...place, part, root }
+}
+
+function addPath(p, stage, name = '', level = 0) {
+  const order = stage.lanes.length + 1
+  const label = unique(stage.lanes, name || 'Path ' + order)
+  const lane = create('lane', uid(p), label, { level })
+  stage.lanes.push(lane)
+  return lane
+}
+
+function insert(p, owner, kind, options = {}, at) {
+  const fx = owner?.fx || p.bus
+  const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
+  const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
+  fx.splice(at ?? fx.length, 0, node)
+  if (kind === 'parallel') {
+    addPath(p, node, '', 100)
+    addPath(p, node)
+  }
+  return node
+}
+
+function split(p, node) {
+  const { fx, index, through, part } = locate(p, node)
+  const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
+  stage.lanes[0].fx.push(...fx.splice(index + 1, 1))
+  return stage
+}
+
+// 'at' addresses a gap in the original list. moving a whole split carries
+// the identities, processors, parked models and assignments of its paths.
+function move(p, node, target, at = target.length) {
+  const { fx, index } = locate(p, node)
+  if (node.kind === 'lane' || contains(node, target)) throw Error('Cannot move a path into itself')
+  if (fx === target && index < at) at--
+  fx.splice(index, 1)
+  target.splice(at, 0, node)
+}
+
+function contains(node, target) {
+  return (
+    node.kind === 'parallel' &&
+    node.lanes.some(
+      (lane) => lane.fx === target || lane.fx.some((stage) => contains(stage, target))
+    )
+  )
+}
+
+function flatten(p, stage, keep = stage.lanes) {
+  const { fx, index } = locate(p, stage)
+  const processors = keep.flatMap((lane) => lane.fx)
+  fx.splice(index, 1, ...processors)
+  return processors
+}
+
+const isInsert = (node) => node.kind === 'parallel' || effects.includes(node.kind)
+
+export const chain = { locate, addPath, split, move, contains, flatten, isInsert }
+export { insert }

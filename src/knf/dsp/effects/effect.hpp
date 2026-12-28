@@ -56,12 +56,20 @@ struct resonator_state {
   void run(module_view model, double key, double rate, std::span<float> audio) noexcept;
 };
 
+struct return_gain {
+  double weight = -1;
+
+  void combine(
+      const control_values&, double rate, std::span<float>, std::span<const float>
+  ) noexcept;
+};
+
 class effect_channels {
   struct drive_state {
     double low{};
   };
 
-  channels<drive_state, filter_channel, resonator_state> engines;
+  channels<drive_state, filter_channel, resonator_state, return_gain> engines;
 
 public:
   void prepare(module_kind, unsigned count);
@@ -82,7 +90,12 @@ public:
       unsigned channel, const effect_channels& prior, module_view previous
   ) noexcept;
   void process(
-      unsigned channel, module_view, double key, double rate, std::span<float> audio
+      unsigned channel,
+      module_view,
+      double key,
+      double rate,
+      std::span<float> audio,
+      std::span<const float> other = {}
   ) noexcept;
   double take_peak(unsigned channel) noexcept;
   double ringing_decay(unsigned channel) const noexcept;

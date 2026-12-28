@@ -1,0 +1,172 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { engine, renderNote } = require('./setup.cjs')
+const { chain } = require('../../src/editor/model/chain.js')
+const { build } = require('../../src/editor/model/create.js')
+const {
+  insert,
+  addPad,
+  addPart,
+  route,
+  addMod,
+  replace,
+  clean
+} = require('../../src/editor/model/compose.js')
+const { changes } = require('../../src/editor/model/changes.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { copyPad, pastePad } = require('../../src/editor/model/transfer.js')
+const { limits } = require('../../src/knf/patch/catalog.js')
+
+function strike(drum = false) {
+  const patch = build('Contact', drum ? 'Drum' : 'Voice')
+  const pad = drum ? addPad(patch, 'Wood', 43) : null
+  const part = addPart(
+    patch,
+    'noise',
+    'Stick',
+    pad?.id,
+    { seed: 14, level: 74 },
+    { a: 0.25, d: 34, s: 0, r: 40 }
+  )
+  patch.echo.on = 0
+  patch.main.level = -16
+  return { patch, part, pad }
+}
+
+function play(patch, probe, band = '') {
+  validate(patch)
+  const audio = engine(48000)
+  const post = audio.message
+  post({ type: 'program', patch, restart: true })
+  if (probe) post({ type: 'listen', id: probe.id, band })
+  post({ type: 'on', key: 48, v: 109, id: 'hit' })
+  return (frames = 18000) => {
+    const samples = new Float32Array(frames)
+    const right = new Float32Array(frames)
+    for (let i = 0; i < frames; i += 128)
+      audio.render(samples.subarray(i, i + 128), right.subarray(i, i + 128))
+    return { samples, right, post }
+  }
+}
+
+function difference(a, b) {
+  let peak = 0
+  for (const [i, sample] of a.entries()) peak = Math.max(peak, Math.abs(sample - b[i]))
+  return peak
+}
+
+for (const shared of [false, true]) {
+  const where = shared ? 'at the output' : 'on a part'
+  test('one strike through three paths ' + where + ', then one common drive', () => {
+    const { patch, part } = strike()
+    part.amp.pan = 39
+    const target = shared ? null : part
+    const noise = play(patch)()
+    const body = insert(patch, target, 'body', { mode: 2, tune: 212, mix: 100, decay: 516 })
+    const direct = copy(patch)
+    const ring = play(patch)()
+    const stage = chain.split(patch, body)
+    const [first, second] = stage.lanes
+    const third = chain.addPath(patch, stage)
+    const high = insert(patch, second, 'filter', { type: 2, cut: 2500, q: 50 })
+    assert.deepEqual(play(patch)().samples, ring.samples)
+    assert.deepEqual(play(patch, third)().samples, noise.samples)
+    assert.deepEqual(play(patch, stage, 'input')().samples, noise.samples)
+    assert.deepEqual(play(patch, first)().samples, ring.samples)
+    const edge = play(patch, second)()
+    assert.deepEqual(edge.samples, play(patch, high)().samples)
+    assert.ok(difference(edge.samples, ring.samples) > 1e-3)
+    first.level = 54
+    second.level = 35
+    third.level = 11
+    const sum = play(patch)()
+    for (const ch of ['samples', 'right']) {
+      const expected = noise[ch].map((x, i) => 0.11 * x + 0.54 * ring[ch][i] + 0.35 * edge[ch][i])
+      assert.ok(difference(expected, sum[ch]) < 2e-7)
+    }
+
+    const drive = insert(patch, target, 'drive', { drive: 24, mix: 100 })
+    const after = play(patch)().samples
+    assert.deepEqual(play(patch, stage)().samples, sum.samples)
+    chain.move(patch, drive, second.fx)
+    assert.ok(difference(after, play(patch)().samples) > 1e-3)
+    chain.move(patch, drive, chain.locate(patch, stage).fx)
+    assert.deepEqual(play(patch)().samples, after)
+
+    chain.flatten(patch, stage, [first])
+    insert(direct, shared ? null : direct.parts[0], 'drive', { drive: 24, mix: 100 })
+    assert.deepEqual(play(patch)().samples, play(direct)().samples)
+  })
+
+  test('changing the plan ' + where + ' keeps the excitation and ringing history', () => {
+    const { patch, part } = strike()
+    const body = insert(patch, shared ? null : part, 'body', { mix: 100, decay: 530 })
+    const original = play(copy(patch)),
+      edited = play(patch)
+    assert.deepEqual(edited(5000).samples, original(5000).samples)
+    const { post } = edited(0)
+    const split = chain.split(patch, body)
+    const nested = chain.split(patch, body)
+    insert(patch, chain.addPath(patch, nested), 'filter')
+    post({ type: 'program', patch })
+    const tail = edited(5021).samples
+    assert.ok(tail.some((x) => Math.abs(x) > 1e-5))
+    assert.deepEqual(tail, original(5021).samples)
+    assert.throws(() => chain.move(patch, split, nested.lanes[1].fx), /itself/)
+  })
+}
+
+test('a nested return is a normal modulation target and retains both strokes when borrowed', () => {
+  const { patch, part, pad } = strike(true)
+  const group = insert(patch, part, 'parallel')
+  const filter = insert(patch, group.lanes[1], 'filter')
+  const nested = chain.split(patch, filter)
+  const lane = nested.lanes[0]
+  const macro = addMod(patch, 'macro', 'Wind', { value: 60 })
+  route(patch, macro, group.lanes[1], 'level', 70)
+  route(patch, 'velocity', nested, 'mix', -26)
+  route(patch, macro, filter, 'cut', 12)
+  const saved = copy(patch)
+  lane.level = 40
+  assert.deepEqual(changes(saved, patch), [{ id: lane.id, key: 'level', value: 40, scope: '' }])
+  lane.name = 'Wire'
+  assert.equal(changes(saved, patch).length, 1)
+  patch.local[pad.id + 'B'] = { [lane.id + '.level']: 90, [filter.id + '.cut']: 6200 }
+  const render = (pad, alt) =>
+    renderNote(validate(patch), { keys: [pad.key], pad: pad.id, alt, frames: 4800 })
+  const a = render(pad, false),
+    b = render(pad, true)
+  assert.ok(difference(a, b) > 1e-4)
+
+  replace(patch, filter, 'body')
+  const clone = pastePad(patch, copyPad(patch, pad))
+  const other = patch.parts[1].fx[0].lanes[1].fx[0].lanes[0]
+  assert.notEqual(other.id, lane.id)
+  replace(patch, other.fx[0], 'filter')
+  assert.deepEqual(render(clone, false), a)
+  assert.deepEqual(render(clone, true), b)
+  chain.flatten(patch, group, [group.lanes[0]])
+  clean(patch)
+  assert.equal(patch.local[pad.id + 'B'], undefined)
+  assert.deepEqual(render(clone, true), b)
+})
+
+test('the whole routing tree shares one budget', () => {
+  const { patch, part } = strike()
+  const group = insert(patch, part, 'parallel')
+  const [first, last] = group.lanes
+  const bad = copy(patch)
+  bad.parts[0].fx[0].lanes.pop()
+  assert.throws(() => validate(bad))
+  group.lanes.reverse()
+  assert.equal(changes(bad, patch), null)
+  first.fx.push(last)
+  assert.throws(() => validate(patch))
+  first.fx.pop()
+  for (let i = 3; i < limits.chain; i++) chain.addPath(patch, group)
+  validate(patch)
+  chain.addPath(patch, group)
+  assert.throws(() => validate(patch))
+})

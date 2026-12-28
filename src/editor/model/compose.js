@@ -11,7 +11,10 @@ import {
   carries
 } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
+import { chain, insert } from './chain.js'
 import {
+  uid,
+  chainNodes,
   lookup,
   unique,
   partOf,
@@ -23,7 +26,6 @@ import {
 } from './patch.js'
 
 // Structure edits act on plain patch data. Views reference IDs only.
-const uid = (p) => 'n' + ++p.serial
 function addMod(p, kind = 'env', name, options = {}) {
   const m = create(kind, uid(p), unique(p.mods, name || labels[kind]), {
     color: colors[p.mods.length % colors.length],
@@ -58,13 +60,6 @@ function addSource(p, b, kind = 'osc', options = {}, to) {
     m.level = 0
   }
   b.sources.push(m)
-  return m
-}
-
-function insert(p, b, kind, options = {}, at) {
-  const fx = b ? b.fx : p.bus
-  const m = create(kind, uid(p), unique(fx, labels[kind]), options)
-  fx.splice(at ?? fx.length, 0, m)
   return m
 }
 
@@ -196,9 +191,9 @@ function clean(p) {
 
 function remove(p, m) {
   const b = partOf(p, m.id)
-  const list = [p.parts, p.bus, p.mods, p.links, p.seq.events, b?.sources, b?.fx].find((a) =>
-    a?.includes(m)
-  )
+  const list = chain.isInsert(m)
+    ? chain.locate(p, m)?.fx
+    : [p.parts, p.mods, p.links, p.seq.events, b?.sources].find((a) => a?.includes(m))
   if (
     !list ||
     (list === b?.sources && list.length < 2) ||
@@ -213,7 +208,11 @@ function remove(p, m) {
 function replace(p, m, kind) {
   const b = partOf(p, m.id)
   if (kind === m.kind) return
-  const group = synths.includes(kind) ? b?.sources : effects.includes(kind) ? b?.fx || p.bus : null
+  const group = synths.includes(kind)
+    ? b?.sources
+    : effects.includes(kind) && effects.includes(m.kind)
+      ? chainNodes(b?.fx || p.bus)
+      : null
   if (!group?.includes(m)) throw Error('Cannot exchange these modules')
   // Park incompatible settings and assignments under the stable module id.
   const variants = m.variants || {}

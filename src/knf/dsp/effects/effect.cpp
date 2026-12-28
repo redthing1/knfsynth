@@ -35,11 +35,50 @@ void drive(
 
 } // namespace
 
+void return_gain::combine(
+    const control_values& settings,
+    double rate,
+    std::span<float> audio,
+    std::span<const float> input
+) noexcept {
+  const bool add = settings.kind() == module_kind::lane;
+  const double target = .01 * (add ? settings.level() : settings.mix());
+  // start a new note at its own level. slew live changes over at most 2 ms.
+  if (weight < 0) {
+    weight = target;
+  }
+  std::size_t i = 0;
+  if (weight != target) {
+    const double step = 500. / rate;
+    for (; i < audio.size() && weight != target; ++i) {
+      weight = std::clamp(target, weight - step, weight + step);
+      const double source = add ? input[i] : double(input[i]) - audio[i];
+      audio[i] = float(audio[i] + weight * source);
+    }
+  }
+  if (weight == 0) {
+    return;
+  }
+  if (add) {
+    for (; i < audio.size(); ++i) {
+      audio[i] = float(audio[i] + weight * input[i]);
+    }
+  } else if (weight == 1) {
+    std::copy(input.begin() + i, input.end(), audio.begin() + i);
+  } else {
+    for (; i < audio.size(); ++i) {
+      audio[i] = float(audio[i] + weight * (double(input[i]) - audio[i]));
+    }
+  }
+}
+
 void effect_channels::prepare(module_kind kind, unsigned count) {
   if (is_filter(kind)) {
     engines.prepare<filter_channel>(count);
   } else if (kind == module_kind::body) {
     engines.prepare<resonator_state>(count);
+  } else if (kind == module_kind::parallel || kind == module_kind::lane) {
+    engines.prepare<return_gain>(count);
   } else {
     engines.prepare<drive_state>(count);
   }
@@ -55,7 +94,12 @@ void effect_channels::change_filter(
 }
 
 void effect_channels::process(
-    unsigned channel, module_view model, double key, double rate, std::span<float> audio
+    unsigned channel,
+    module_view model,
+    double key,
+    double rate,
+    std::span<float> audio,
+    std::span<const float> other
 ) noexcept {
   engines.visit(
       channel,
@@ -69,7 +113,8 @@ void effect_channels::process(
         if (model.values.on()) {
           drive(shaper.low, model.values, rate, audio);
         }
-      }
+      },
+      [&](return_gain& blend) { blend.combine(model.values, rate, audio, other); }
   );
 }
 

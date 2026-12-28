@@ -21,6 +21,7 @@ class mixer {
   stereo_mix full, isolated;
   dsp::stereo tap;
   control_values current;
+  insert_renderer<2> inserts;
 
   node_id selected{};
   double solo_gain{}, probe_gain{}, volume{};

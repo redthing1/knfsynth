@@ -182,16 +182,12 @@ activity renderer::render(
   }
 
   timing.attack = onset::started;
-  for (auto& effect : layer.inserts) {
-    const auto model = effect.controls.read(current, note.scope, note.controls, &local);
-    effect.processor.process(
-        note.slot, model, pitch, time.rate, {audio.dry.data(), time.frames}
-    );
-    if (listen.probe == effect.controls.spec().id) {
-      std::copy_n(audio.dry.begin(), time.frames, audio.tap.begin());
-      capture = true;
-    }
-  }
+  const insert_renderer<1>::block block{
+      {&audio.dry}, {&audio.tap}, note.slot, time.frames, time.rate, pitch, note.scope
+  };
+  capture |= inserts.process(layer.inserts, block, listen, [&](const target& node) {
+    return node.read(current, note.scope, note.controls, &local);
+  });
 
   audio.level =
       signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;

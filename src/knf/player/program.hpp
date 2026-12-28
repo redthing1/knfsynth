@@ -25,8 +25,9 @@ struct voice;
 struct insert {
   target controls;
   dsp::effect_channels processor;
+  unsigned extent;
 
-  explicit insert(const module_spec& spec) : controls(spec) {}
+  insert(const module_spec& spec, unsigned extent) : controls(spec), extent(extent) {}
 };
 
 enum class onset { pending, started, missed };
@@ -96,6 +97,7 @@ class program {
   bool add(module_spec&, target* destination = nullptr);
   bool build();
   bool build_path(part&);
+  bool build_chain(insert_chain&, path* owner = nullptr);
   bool build_routes();
   bool valid_phrase(const phrase&) const noexcept;
   bool valid_holds(std::span<const step::hold>) const noexcept;

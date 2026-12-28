@@ -2,6 +2,8 @@
 
 #include "knf/patch/module.hpp"
 
+#include <utility>
+
 namespace knf {
 
 struct generator {
@@ -9,13 +11,23 @@ struct generator {
   node_id target{}; // audio-rate input to a second source on this path
 };
 
+// a parallel stage holds paths. each path holds its own insert chain.
+struct insert_stage {
+  module_spec module;
+  std::vector<insert_stage> children;
+
+  explicit insert_stage(module_spec spec) : module(std::move(spec)) {}
+};
+
+using insert_chain = std::vector<insert_stage>;
+
 struct part {
   module_spec settings{module_kind::part};
   module_spec amp{module_kind::amp};
   node_id pad{};
   node_id rule{};
   std::vector<generator> sources;
-  std::vector<module_spec> inserts;
+  insert_chain inserts;
 };
 
 enum class choke_mode { both, send, receive };
@@ -43,7 +55,7 @@ struct patch {
   std::vector<pad> pads;
   std::vector<module_spec> modulators;
   std::vector<route> routes;
-  std::vector<module_spec> inserts;
+  insert_chain inserts;
   module_spec echo{module_kind::echo, ids::echo};
   module_spec output{module_kind::main, ids::main};
 };

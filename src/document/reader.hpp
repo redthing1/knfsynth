@@ -60,6 +60,7 @@ class side : public reader {
   void connection(value, route&, module_kind);
 
   void read_pads(value, patch&);
+  void inserts(value, insert_chain&, unsigned limit, node_id pad = 0);
   void layers(value, patch&);
   void modulations(value, patch&);
   void automation(value, assignments*);

@@ -59,7 +59,11 @@ function commands() {
       case 'focus':
         return { type: m.type, pad: id(m.pad) }
       case 'listen':
-        return { type: m.type, id: id(m.id), upper: m.band === 'high' || m.band === 'group' }
+        return {
+          type: m.type,
+          id: id(m.id),
+          upper: m.band === 'high' || m.band === 'group' || m.band === 'input'
+        }
       case 'solo':
         return { type: m.type, id: id(m.id) }
       case 'on': {

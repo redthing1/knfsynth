@@ -518,7 +518,7 @@ void live_clock() {
   // half a step elapsed at 120. a slow second half adds 6000 frames.
   player.sync({.125, 60, 0, true});
   audio(player, 2000);
-  sound.parts[0].inserts.emplace_back(module_kind::filter, 15);
+  sound.parts[0].inserts.emplace_back(module_spec{module_kind::filter, 15});
   player.install(program::prepare(sound, performance()), false);
   audio(player, 4100);
   CHECK(events.hits.size() == 2 && events.hits.back().time == 9000);

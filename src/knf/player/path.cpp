@@ -6,10 +6,64 @@
 
 namespace knf::player {
 
+bool program::build_chain(insert_chain& stages, path* owner) {
+  // lay out a subtree in playing order. its extent lets the player skip it
+  // or pass it to a branch without following names, allocating or sorting.
+  struct location {
+    module_spec* module;
+    unsigned extent;
+  };
+
+  std::array<location, std::max(limits::chain, limits::bus)> order;
+  const auto limit = owner ? limits::chain : limits::bus;
+  unsigned count = 0;
+  const auto visit = [&](const auto& self, insert_chain& chain, bool lanes) -> bool {
+    for (auto& stage : chain) {
+      const auto kind = stage.module.kind();
+      const bool parallel = kind == module_kind::parallel;
+      const bool allowed = lanes ? kind == module_kind::lane : parallel || is_effect(kind);
+      if (count == limit || !allowed) {
+        return false;
+      }
+      if ((parallel && stage.children.size() < 2) ||
+          (is_effect(kind) && !stage.children.empty())) {
+        return false;
+      }
+
+      const auto first = count++;
+      if (!stage.children.empty() && !self(self, stage.children, parallel)) {
+        return false;
+      }
+      order[first] = {&stage.module, count - first};
+    }
+    return true;
+  };
+  if (!visit(visit, stages, false)) {
+    return false;
+  }
+
+  // keep node addresses stable for edits and state transfer.
+  auto& plan = owner ? owner->inserts : bus;
+  plan.reserve(count);
+  for (unsigned i = 0; i < count; ++i) {
+    auto& model = *order[i].module;
+    if (owner && owner->data.pad) {
+      model.enable_strokes();
+    }
+    auto& effect = plan.emplace_back(model, order[i].extent);
+    if (!add(model, &effect.controls)) {
+      return false;
+    }
+    auto& entry = index.at(model.id);
+    entry.processor = &effect;
+    entry.owner = owner;
+  }
+  return true;
+}
+
 bool program::build_path(part& layer) {
   if (layer.settings.kind() != module_kind::part || layer.amp.kind() != module_kind::amp ||
-      layer.sources.empty() || layer.sources.size() > limits::chain ||
-      layer.inserts.size() > limits::chain) {
+      layer.sources.empty() || layer.sources.size() > limits::chain) {
     return false;
   }
   if (sound.pads.empty() ? layer.pad != 0 : !find_pad(layer.pad)) {
@@ -58,20 +112,7 @@ bool program::build_path(part& layer) {
     entry.owner = &result;
   }
 
-  result.inserts.reserve(layer.inserts.size());
-  for (auto& model : layer.inserts) {
-    if (!is_effect(model.kind())) {
-      return false;
-    }
-    auto& effect = result.inserts.emplace_back(model);
-    if (!bind(model, &effect.controls)) {
-      return false;
-    }
-    auto& entry = index.at(model.id);
-    entry.processor = &effect;
-    entry.owner = &result;
-  }
-  return true;
+  return build_chain(layer.inserts, &result);
 }
 
 void path::reset(unsigned voice) noexcept {

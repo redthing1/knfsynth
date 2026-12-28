@@ -107,25 +107,17 @@ void mixer::sum(
 void mixer::process_bus(
     std::span<insert> bus, const shared_controls& controls, const target& delay, unsigned frames
 ) noexcept {
-  const auto& listening = audition.solo ? isolated : full;
-  auto capture = [&](const dsp::stereo& audio) {
-    std::copy_n(audio.left.begin(), frames, tap.left.begin());
-    std::copy_n(audio.right.begin(), frames, tap.right.begin());
-  };
-
-  for (auto& effect : bus) {
-    const auto model = effect.controls.read(current, controls);
-    auto process = [&](dsp::stereo& block, unsigned offset) {
-      effect.processor.process(offset, model, 60, rate, {block.left.data(), frames});
-      effect.processor.process(offset + 1, model, 60, rate, {block.right.data(), frames});
+  auto process = [&](dsp::stereo& audio, unsigned offset, const monitor& listen) {
+    const insert_renderer<2>::block block{
+        {&audio.left, &audio.right}, {&tap.left, &tap.right}, offset, frames, rate, 60
     };
-    process(full.dry, 0);
-    if (selected) {
-      process(isolated.dry, 2);
-    }
-    if (audition.probe == effect.controls.spec().id) {
-      capture(listening.dry);
-    }
+    inserts.process(bus, block, listen, [&](const target& node) {
+      return node.read(current, controls);
+    });
+  };
+  process(full.dry, 0, audition.solo ? monitor{} : audition);
+  if (selected) {
+    process(isolated.dry, 2, audition.solo ? audition : monitor{});
   }
 
   const auto& echo = delay.read(current, controls).values;
@@ -134,7 +126,9 @@ void mixer::process_bus(
     isolated.echo.process(echo, rate, frames, isolated.send, isolated.wet);
   }
   if (audition.probe == ids::echo) {
-    capture(listening.wet);
+    const auto& wet = audition.solo ? isolated.wet : full.wet;
+    std::copy_n(wet.left.begin(), frames, tap.left.begin());
+    std::copy_n(wet.right.begin(), frames, tap.right.begin());
   }
 }
 

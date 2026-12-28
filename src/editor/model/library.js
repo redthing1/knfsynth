@@ -1,6 +1,6 @@
 import { labels } from '../../knf/patch/catalog.js'
 import { media } from './material.js'
-import { copy } from './patch.js'
+import { copy, chainNodes } from './patch.js'
 
 export const library = new Map()
 export let defaultPresets, defaultRecording
@@ -22,10 +22,10 @@ function ingredients(p) {
   for (const part of p.parts) {
     words.add(part.name)
     part.sources.forEach(module)
-    part.fx.forEach(module)
+    chainNodes(part.fx).forEach(module)
   }
   p.mods.forEach(module)
-  p.bus.forEach(module)
+  chainNodes(p.bus).forEach(module)
   return [...words].join(' ').toLowerCase()
 }
 

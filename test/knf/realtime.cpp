@@ -9,14 +9,24 @@ int main() {
 
   auto patch = fixture::simple_patch();
   auto& layer = patch.parts[0];
-  layer.inserts.emplace_back(module_kind::filter, 4);
+  layer.inserts.emplace_back(module_spec{module_kind::filter, 4});
   layer.sources.push_back({module_spec(module_kind::osc, 5), 3});
-  patch.inserts.emplace_back(module_kind::drive, 6);
+  patch.inserts.emplace_back(module_spec{module_kind::drive, 6});
   layer.sources.push_back({module_spec(module_kind::bank, 7)});
   partial_bank bank{{{0, {1, .25}, {0, 0}}}, {0, 0}, {0, 1}};
   CHECK(layer.sources.back().module.set_drawing(stroke::shared, make_drawing(bank)));
   bank.points.front().levels.front() = .4;
   auto replacement = make_drawing(std::move(bank));
+
+  for (auto* chain : {&layer.inserts, &patch.inserts}) {
+    const node_id base = chain == &layer.inserts ? 100 : 200;
+    auto& mix = chain->emplace_back(module_spec{module_kind::parallel, base});
+    for (node_id id = base + 1; id <= base + 3; ++id) {
+      auto& path = mix.children.emplace_back(module_spec{module_kind::lane, id});
+      path.module.base[param::level] = 25;
+      path.children.emplace_back(module_spec{module_kind::filter, id + 10});
+    }
+  }
 
   auto& rule = patch.modulators.emplace_back(module_kind::repeat, 8);
   rule.drawing = make_drawing(repeat_grid{});
@@ -48,13 +58,14 @@ int main() {
 
   instrument player(48000);
   player.install(program::prepare(patch, pattern));
-  layer.inserts[0] = module_spec(module_kind::ladder, 4);
+  layer.inserts[0].module = module_spec(module_kind::ladder, 4);
   auto swap = program::prepare(patch, pattern);
   CHECK(swap);
 
   std::array<float, 137> left, right;
   const auto level = fixture::parameter(module_kind::osc, "level");
   const auto swing = fixture::parameter(module_kind::transport, "swing");
+  const auto gain = fixture::parameter(module_kind::lane, "level");
 
   in_audio_callback = true;
   player.loop(true);
@@ -69,6 +80,7 @@ int main() {
     CHECK(player.exchange_phrase(other));
     CHECK(player.exchange_holds(10, values));
     CHECK(player.set({3, level, stroke::shared, double(i)}));
+    CHECK(player.set({101, gain, stroke::shared, double(i)}));
     CHECK(player.set({ids::loop, swing, stroke::shared, double(i)}));
     player.render(left, right);
     player.inspect();
