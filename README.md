@@ -12,6 +12,8 @@ Hover a source to see its reach. The moving tick shows the current value. Click 
 
 To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
 
+In the mixer menu choose **Capture balance as macro**. Move any faders. Point at another control and press **Q** to include it before moving it. Click **Save** and name the macro. Its two ends recall the original and edited settings.
+
 ## Try it
 
 | Sound | Edit |

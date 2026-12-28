@@ -1,113 +1,51 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { menu, knob as controlKnob, number as controlNumber } from '../fabric/controls.js'
-import {
-  div,
-  row,
-  head,
-  panel,
-  span,
-  gap,
-  pressed,
-  $,
-  icon,
-  short,
-  cmd
-} from '../fabric/elements.js'
+import { div, head, panel, span, gap, pressed, icon, short, cmd } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { address, title, constituents } from '../model/patch.js'
-import { strip as patchStrip } from '../model/strip.js'
+import { strip as S } from '../model/strip.js'
 import { get, tint, editor } from '../workspace/context.js'
 import { knob, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
 import { open, setView, follow, setDock } from '../workspace/navigation.js'
 import { read, scopeMark } from '../workspace/readout.js'
+import {
+  stripState,
+  stripPaths,
+  stripItems,
+  setKept,
+  keep,
+  stripAction,
+  captureMacro,
+  saveMacro,
+  refreshStrip
+} from '../workspace/strip.js'
 import { together } from './together.js'
-
-// A strip holds references. It has no DSP and it owns no parameter values.
-const S = patchStrip
-function state() {
-  const { session: s, view: v } = editor
-  const byScope = (v.strips ||= new Map())
-  const id = s.active + '-' + s.pad + '-' + s.scope
-  if (!byScope.has(id)) {
-    const first = s.p.views?.find((view) => view.pad === s.pad)
-    byScope.set(id, { paths: first?.fields.slice() || [], chosen: [], scroll: 0 })
-  }
-  return byScope.get(id)
-}
-
-function items() {
-  return S.collect(editor.session, state().paths)
-}
-
-function redraw() {
-  if (editor.view.aux === 'Strip') return editor.redraw.dock()
-  updateStripTab()
-}
-
-function updateStripTab() {
-  const tab = $('#sources [aria-label="Strip"]')
-  if (tab) tab.title = 'Kept controls · ' + items().length + ' · Q to keep a control'
-}
-
-function write(paths, scroll = 0) {
-  const w = state()
-  w.paths = [...new Set(paths)]
-  w.chosen = w.chosen.filter((x) => w.paths.includes(x))
-  w.record = null
-  w.scroll = scroll
-  redraw()
-}
-
-function keep(path) {
-  const c = path && S.control(editor.session, path)
-  if (!c) {
-    say('Point at a numeric control and press Q')
-    return
-  }
-  const w = state(),
-    present = w.paths.includes(path)
-  write(
-    present ? w.paths.filter((id) => id !== path) : [...w.paths, path],
-    present ? w.scroll : 100000
-  )
-  if (editor.view.aux !== 'Strip')
-    say(c.m.name + ' · ' + c.d.name + (present ? ' removed' : ' kept on Strip'))
-}
-
-function stripAction(path) {
-  if (!S.control(editor.session, path)) return
-  const present = state().paths.includes(path)
-  return {
-    name: present ? 'Remove from Strip' : 'Keep on Strip',
-    hint: 'Q',
-    action: () => keep(path)
-  }
-}
 
 function keepButton(m, k) {
   const path = address(m, k)
-  if (!S.control(editor.session, path)) return null
-  const b = short('Keep control on Strip · Q', 'Keep', () => {
-    keep(path)
+  const item = stripAction(path)
+  if (!item) return null
+  const b = short(item.name + ' · Q', stripState().record ? 'Macro' : 'Keep', () => {
+    item.action()
     editor.redraw.dock()
   })
-  return pressed(b, state().paths.includes(path))
+  return pressed(b, stripPaths().includes(path))
 }
 
 function addMenu() {
   const m = get(editor.view.focus)
   if (!m) return []
-  const fields = Object.entries(defs[m.kind])
-    .map(([k]) => S.control(editor.session, address(m, k)))
-    .filter(Boolean)
-  const w = state()
-  return fields.map((c) =>
-    cmd((w.paths.includes(c.path) ? 'Remove ' : '') + c.m.name + ' · ' + c.d.name, () =>
-      keep(c.path)
+  const current = stripPaths()
+  return Object.keys(defs[m.kind])
+    .map((k) => S.control(editor.session, address(m, k)))
+    .filter((c) => c && (!stripState().record || S.eligible(c)))
+    .map((c) =>
+      cmd((current.includes(c.path) ? 'Remove ' : '') + c.m.name + ' · ' + c.d.name, () =>
+        keep(c.path)
+      )
     )
-  )
 }
 
 function show(c) {
@@ -123,16 +61,16 @@ function show(c) {
 }
 
 function recall(view) {
-  state().chosen = []
-  write(view.fields)
+  stripState().chosen = []
+  setKept(view.fields)
 }
 
 function views() {
   const { session: s } = editor,
-    w = state()
+    w = stripState()
   const saved = s.p.views?.filter((v) => v.pad === s.pad) || []
   const a = saved.map((v) => cmd(v.name, () => recall(v)))
-  if (items().length) {
+  if (stripItems().length) {
     a.push(
       cmd('Store strip…', () =>
         ask('Strip name', '', (name) => {
@@ -145,7 +83,7 @@ function views() {
         })
       )
     )
-    a.push(cmd('Clear strip', () => write([])))
+    a.push(cmd('Clear strip', () => setKept([])))
   }
   const match = saved.find((v) => v.fields.join() === w.paths.join())
   if (match)
@@ -158,14 +96,14 @@ function views() {
 }
 
 function gather(c, link) {
-  const w = state(),
+  const w = stripState(),
     matches = S.matching(editor.session, c).map((c) => c.path)
   if (link) w.chosen = matches
-  write([...w.paths, ...matches])
+  setKept([...w.paths, ...matches])
 }
 
 function actions(c) {
-  const w = state()
+  const w = stripState()
   const a = [cmd('Open ' + c.m.name, () => show(c))]
   const group = S.matching(editor.session, c)
   if (group.length > 1) {
@@ -179,7 +117,7 @@ function actions(c) {
     const paths = w.paths.slice()
     paths.splice(i, 1)
     paths.splice(j, 0, c.path)
-    write(paths, w.scroll)
+    setKept(paths, w.scroll)
   }
   const i = w.paths.indexOf(c.path)
   if (i) a.push(cmd('Move left', () => move(i, i - 1)))
@@ -189,27 +127,35 @@ function actions(c) {
 }
 
 function choose(c, matches) {
-  const w = state()
+  const w = stripState()
   if (!matches.some((d) => w.chosen.includes(d.path))) w.chosen = []
   const pos = w.chosen.indexOf(c.path)
   if (pos < 0) w.chosen.push(c.path)
   else w.chosen.splice(pos, 1)
-  redraw()
+  refreshStrip()
 }
 
-function card(c, group) {
-  const { session: s } = editor,
-    w = state(),
-    { m, key, path, owner, d } = c
+function card(c, bar) {
+  const { m, key, d, path } = c
   const source = m.kind === 'route' ? get(m.from) : null
-  const target = source ? get(m.to) : m
+  const label = source ? source.name : m.kind === 'macro' ? 'Value' : d.name
+  const tile = panel('strip-card', bar, knob(m, key, label), number(m, key))
+  tile.dataset.path = path
+  if (source) tint(tile, source)
+  return tile
+}
+
+function workingCard(c, group) {
+  const { session: s } = editor
+  const { m, key, path, owner } = c
   const cap = title(s.p, m, key)
-  const origin = owner ? owner.name : source ? target.name : m.name
+  const duplicate = owner && constituents(owner).filter((n) => n.kind === m.kind).length > 1
+  const target = m.kind === 'route' ? get(m.to) : m
   const label =
-    owner && constituents(owner).filter((n) => n.kind === m.kind).length > 1 ? m.name : origin
+    duplicate || m.kind === 'lane' || m.kind === 'parallel' ? m.name : owner?.name || target.name
   const go = short('Go to ' + cap, label, () => show(c), 'flat origin')
+  const active = stripState().chosen.includes(path)
   const match = S.matching(s, c)
-  const active = w.chosen.includes(path)
   const mark = match.some((x) => group.has(x.path) && x.path !== path)
     ? pressed(
         icon('Trim ' + cap + ' together', 'links', () => choose(c, match), 'icon trim-mark'),
@@ -224,28 +170,43 @@ function card(c, group) {
     mark,
     menu(cap + ' on Strip', () => actions(c), '', 'plain')
   )
-  const card = panel(
-    'strip-card',
-    bar,
-    knob(m, key, source ? source.name : m.kind === 'macro' ? 'Value' : d.name),
-    number(m, key)
+  const tile = card(c, bar)
+  tile.classList.toggle('linked', active)
+  return tile
+}
+
+function captureCard({ point, c }) {
+  const { session: s } = editor
+  if (!c)
+    return panel(
+      'strip-card',
+      head('motion-header', point.name),
+      span('quiet', 'Unavailable'),
+      gap()
+    )
+
+  const { m, key } = c
+  const cap = title(s.p, m, key)
+  const go = short('Go to ' + cap, m.name, () => show(c), 'flat origin')
+  const value = s.param(m, key).format(point.start)
+  const reset = short(
+    'Return ' + cap + ' to ' + value,
+    value,
+    () => s.update(m, key, point.start),
+    'flat start-value'
   )
-  card.dataset.path = path
-  if (source) tint(card, source)
-  card.classList.toggle('linked', active)
-  live(card, (n) => {
-    const point = w.record?.points.find((x) => x.path === path)
-    n.classList.toggle('uncaptured', !!w.record && !point)
-    n.classList.toggle('changed', !!point && Math.abs(point.start - s.val(m, key)) > 1e-10)
-  })
-  return card
+  reset.prepend(symbol('reset'))
+  const tile = card(c, head('motion-header', go, gap(), reset))
+  return live(tile, (n) =>
+    n.classList.toggle('changed', Math.abs(point.start - s.val(m, key)) > 1e-10)
+  )
 }
 
 function trimBlock(fields) {
-  const w = state()
+  const w = stripState()
   const exit = icon('End group edit', 'close', () => {
     w.chosen = []
-    redraw()
+    refreshStrip()
   })
   const h = head('motion-header', 'Trim × ' + fields.length, gap(), exit)
   if (fields.length < 2)
@@ -263,104 +224,116 @@ function trimBlock(fields) {
   )
 }
 
-function macroButtons(fields) {
-  const { session: s } = editor,
-    w = state()
-  if (!w.record) {
-    const arm = short(
-      'Capture the current positions. Then move controls on this strip and save a macro.',
-      'Start macro',
+function saveButton(w, fields) {
+  const missing = fields.filter((f) => !f.c)
+  if (missing.length) {
+    const names = missing.map((f) => f.point.name).join(', ')
+    return short(
+      'Skip unavailable controls · ' + names,
+      'Skip ' + missing.length + ' missing',
       () => {
-        try {
-          w.record = S.capture(s, fields)
-          redraw()
-        } catch (e) {
-          say(e.message)
-        }
+        w.record.points = fields.filter((f) => f.c).map((f) => f.point)
+        refreshStrip()
       }
     )
-    arm.disabled = !fields.some(S.eligible)
-    return arm
   }
-  const done = live(
-    short('Create a macro from the changes', 'Save macro', () => {
-      try {
-        if (!S.changes(s, w.record).length) {
-          say('Move a captured control first')
-          return
-        }
-        ask('Macro name', '', (name) => {
-          try {
-            const m = S.makeMacro(s, w.record, name)
-            w.record = null
-            follow({ from: m.id })
-          } catch (e) {
-            say(e.message)
-          }
-        })
-      } catch (e) {
-        say(e.message)
-      }
-    }),
-    (n) => {
-      try {
-        n.textContent = 'Save × ' + S.changes(s, w.record).length
-      } catch {
-        n.textContent = 'Check'
-      }
+  const done = short('Create a macro from the changes', 'Save macro', () => saveMacro(w))
+  return live(done, (n) => {
+    try {
+      const count = S.changes(editor.session, w.record).length
+      n.disabled = !count
+      n.textContent = count ? 'Save × ' + count : 'Move controls'
+    } catch {
+      n.disabled = false
+      n.textContent = 'Check'
     }
-  )
-  const cancel = icon('End capture and keep the edits', 'close', () => {
-    w.record = null
-    redraw()
   })
-  return row('macro-buttons', done, cancel)
 }
 
-function strip() {
-  const { session: s } = editor,
-    w = state(),
-    fields = items()
-  const paths = new Set(fields.map((c) => c.path))
-  const selected = S.collect(
-    s,
-    w.chosen.filter((path) => paths.has(path))
+function captureBar(w, fields, add) {
+  const cancel = icon('End capture and keep the edits', 'close', () => {
+    w.record = null
+    refreshStrip()
+  })
+  return panel(
+    'strip-actions',
+    head('motion-header', 'Macro', gap(), cancel),
+    div('strip-buttons', add, saveButton(w, fields))
   )
-  const match = selected.length ? new Set(S.matching(s, selected[0]).map((c) => c.path)) : null
-  const chosen = selected.filter((c) => match.has(c.path))
+}
+
+function workingBar(fields, add) {
+  const { session: s } = editor,
+    w = stripState()
   const saved = s.p.views?.find(
     (view) => view.pad === s.pad && view.fields.join() === w.paths.join()
   )
   const recall = menu('Recall or store a strip', views, saved?.name || 'Kept', 'flat strip-name')
   recall.append(symbol('down'))
   recall.disabled = !views().length
-  const add = menu('Pick a control on the selected module', addMenu, '+ Control')
+  const arm = short(
+    'Capture the current positions. Then move controls on this strip and save a macro.',
+    'Start macro',
+    () => captureMacro(fields)
+  )
+  arm.disabled = !fields.some(S.eligible)
   const editors = together.button(
     saved?.name || 'Strip',
     fields.map((c) => (c.m.kind === 'route' ? c.m.to + '.' + c.m.key : c.path))
   )
-  const bar = panel(
+  return panel(
     'strip-actions',
     head(
       'motion-header',
       recall,
       gap(),
-      icon('Clear strip', 'close', () => write([]))
+      icon('Clear strip', 'close', () => setKept([]))
     ),
-    div('strip-buttons', editors, add, macroButtons(fields))
+    div('strip-buttons', editors, add, arm)
   )
-  const rail = div('strip-rail', ...fields.map((c) => card(c, paths)))
-  if (!fields.length) rail.append(span('quiet', 'Point at a control and press Q to keep it here.'))
-  const tray = div('strip', bar, chosen.length ? trimBlock(chosen) : null, rail)
+}
+
+function groupTrim(group) {
+  const s = editor.session
+  const selected = S.collect(
+    s,
+    stripState().chosen.filter((path) => group.has(path))
+  )
+  if (!selected.length) return null
+  const match = new Set(S.matching(s, selected[0]).map((c) => c.path))
+  return trimBlock(selected.filter((c) => match.has(c.path)))
+}
+
+function strip() {
+  const w = stripState(),
+    current = w.record || w
+  const add = menu('Pick a control on the selected module', addMenu, '+ Control')
+  const rail = div('strip-rail')
+  const tray = div('strip')
+  if (w.record) {
+    const fields = w.record.points.map((point) => ({ point, c: S.captured(editor.session, point) }))
+    tray.append(captureBar(w, fields, add))
+    rail.append(...fields.map(captureCard))
+  } else {
+    const fields = stripItems()
+    const group = new Set(fields.map((c) => c.path))
+    tray.append(workingBar(fields, add))
+    const trim = groupTrim(group)
+    if (trim) tray.append(trim)
+    rail.append(...fields.map((c) => workingCard(c, group)))
+  }
+  if (!rail.childElementCount)
+    rail.append(span('quiet', 'Point at a control and press Q to keep it here.'))
+  tray.append(rail)
   requestAnimationFrame(() => {
     if (rail.isConnected) {
-      rail.scrollLeft = w.scroll
+      rail.scrollLeft = current.scroll === Infinity ? rail.scrollWidth : current.scroll || 0
       rail.onscroll = () => {
-        w.scroll = rail.scrollLeft
+        current.scroll = rail.scrollLeft
       }
     }
   })
   return tray
 }
 
-export { strip, stripAction, keep, keepButton, updateStripTab, redraw as refreshStrip }
+export { strip, keepButton }

@@ -12,7 +12,8 @@ import { showPattern } from './pattern.js'
 import { sources, motions } from './motion.js'
 import { mixer, playingControls } from './performance.js'
 import { repeatEditor } from './repeat.js'
-import { updateStripTab, strip } from './strip.js'
+import { updateStripTab } from '../workspace/strip.js'
+import { strip } from './strip.js'
 import { routeTable, locateRoute } from './routes.js'
 
 function peek(on) {
@@ -102,7 +103,7 @@ function lower() {
         { passive: true }
       )
     }
-    const scroll = $('.motions,.strip-rail', area)
+    const scroll = $('.motions', area)
     if (scroll) {
       scroll.scrollLeft = v.scroll[n] || 0
       scroll.onscroll = () => {

@@ -112,10 +112,16 @@ function capture(s, items) {
     points: valid.map(({ path, key, m }) => ({
       path,
       kind: m.kind,
+      name: m.name,
       start: s.val(m, key),
       inherited: !s.has(m, key)
     }))
   }
+}
+
+function captured(s, point) {
+  const c = control(s, point.path)
+  if (c && c.m.kind === point.kind && eligible(c)) return c
 }
 
 function changes(s, gesture) {
@@ -123,8 +129,8 @@ function changes(s, gesture) {
     throw Error('Return to the original stroke and comparison side')
   const list = []
   for (const saved of gesture.points) {
-    const c = control(s, saved.path)
-    if (!c || c.m.kind !== saved.kind) throw Error('A captured control is no longer available')
+    const c = captured(s, saved)
+    if (!c) throw Error(saved.name + ' is no longer available')
     const { m, key, d } = c
     const target = s.val(m, key)
     if (Math.abs(target - saved.start) < 1e-10) continue
@@ -199,6 +205,7 @@ export const strip = {
   matching,
   trim,
   capture,
+  captured,
   changes,
   makeMacro,
   store

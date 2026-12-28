@@ -201,3 +201,37 @@ test('a balance gesture keeps every path editable and respects local drum levels
   s.undo()
   assert.deepEqual(s.p, edited)
 })
+
+test('a missing processor cannot redirect an unfinished gesture to another control', () => {
+  const s = new Session(library.get('kiln').open().patch)
+  const stage = s.p.parts[0].fx[0]
+  const base = stage.lanes[0],
+    click = stage.lanes[2]
+  const edge = click.fx[0]
+  const fields = S.collect(s, [
+    address(base, 'level'),
+    address(click, 'level'),
+    address(edge, 'cut')
+  ])
+  const gesture = S.capture(s, fields)
+  s.update(base, 'level', 32)
+  s.update(edge, 'cut', 6900)
+  s.edit('Remove click', (p) => remove(p, edge))
+  const saved = clone(s.p)
+  assert.throws(() => S.makeMacro(s, gesture, 'Open'), /Edge is no longer available/)
+  assert.deepEqual(saved, s.p)
+  assert.equal(S.captured(s, gesture.points[2]), undefined)
+  s.undo()
+  assert.deepEqual(
+    S.changes(s, gesture).map((c) => c.m.name),
+    ['Base', 'Edge']
+  )
+  s.undo(true)
+  gesture.points = gesture.points.filter((point) => S.captured(s, point))
+  const macro = S.makeMacro(s, gesture, 'Open')
+  assert.deepEqual(
+    paths(s.p, macro.id).map((l) => l.amount),
+    [-55]
+  )
+  validate(s.p)
+})

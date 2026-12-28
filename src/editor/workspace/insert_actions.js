@@ -5,6 +5,7 @@ import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { insert, clean } from '../model/compose.js'
 import { chainNodes } from '../model/patch.js'
+import { captureBalance } from './strip.js'
 import { changeOrder, rename, scoped } from './commands.js'
 import { editor, get, part, strokeLabel } from './context.js'
 import { listen } from './listening.js'
@@ -141,6 +142,7 @@ function insertActions(node) {
     )
   if (node.kind === 'parallel') {
     if (room) list.push(cmd('Add path', () => newPath(node)))
+    list.push(cmd('Capture balance as macro', () => captureBalance(node)))
     list.push(cmd('Put all paths in series', () => flatten(node)))
   }
 
