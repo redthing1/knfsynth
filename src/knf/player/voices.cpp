@@ -258,7 +258,8 @@ voice_start voices::start(
   next.event = hit.event;
   next.phase = hit.phase;
   next.drum = hit.drum;
-  next.controls.input(ids::random) = signal::dice(++serial) * 2 - 1;
+  next.strike_index = ++serial;
+  next.controls.input(ids::random) = signal::dice(next.strike_index) * 2 - 1;
   if (trigger.pad) {
     next.scope = trigger.alternate ? stroke::alternate : stroke::main;
   }

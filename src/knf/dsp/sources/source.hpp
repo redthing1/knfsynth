@@ -89,6 +89,10 @@ class source_voices {
   struct harmonic_voice {
     oscillator_bank oscillator;
     harmonic_state harmonics;
+
+    void reset(phase_mode mode, unsigned seed) noexcept {
+      oscillator.reset(mode, seed);
+    }
   };
 
   struct output_state {
@@ -132,7 +136,7 @@ class source_voices {
 public:
   void prepare(module_kind);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;
-  void reset(unsigned slot) noexcept;
+  void reset(unsigned slot, phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
   void inherit(unsigned slot, const source_voices& previous) noexcept;
   void split(unsigned slot, const source_voices& previous, module_kind) noexcept;
 

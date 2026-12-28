@@ -77,7 +77,7 @@ struct path {
     return rule && rule->settings.base.on() ? rule->settings.id : 0;
   }
 
-  void reset(unsigned voice) noexcept;
+  void start(const voice&) noexcept;
   part_trigger trigger(
       control_values&, const voice&, const render_time* time = nullptr
   ) const noexcept;

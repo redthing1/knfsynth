@@ -62,7 +62,7 @@ void instrument::initialize(voice* fresh) noexcept {
   latest = fresh;
   for (auto& layer : loaded->paths) {
     if (layer.data.pad == fresh->playing.trigger.pad) {
-      layer.reset(fresh->slot);
+      layer.start(*fresh);
     }
   }
 }
@@ -186,6 +186,13 @@ void instrument::reset() noexcept {
   pressure = bend = 0;
   project = {};
   notes.reset_random();
+  if (loaded) {
+    for (auto& layer : loaded->paths) {
+      for (auto& slot : layer.timing) {
+        slot.attack = onset::pending;
+      }
+    }
+  }
 }
 
 void instrument::solo(node_id id) noexcept {

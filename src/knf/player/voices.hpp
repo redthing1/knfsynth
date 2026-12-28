@@ -32,7 +32,7 @@ struct voice_fade {
 };
 
 struct voice {
-  unsigned slot{};
+  unsigned slot{}, strike_index{};
   key_state playing;
   const pad* drum{};
   stroke scope{};

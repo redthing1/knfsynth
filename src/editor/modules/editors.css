@@ -379,6 +379,9 @@
     flex-shrink: 1;
   }
 }
+.knf .module.large .phase-start .kf-select {
+  --knf-select-width: 62px;
+}
 @container (width < 322px) {
   .parent:not(.path-parent) {
     display: none !important;

@@ -321,6 +321,10 @@ function moduleBody(m, big) {
   if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m))
   if (m.kind === 'osc') graphBlock.append(shapes(m))
+  if (big && canDrive(m)) {
+    const mode = choice(m, 'restart', { arrows: false })
+    columns.push(row('pair phase-start', span('pair-name', 'Start'), gap(), mode))
+  }
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
   if (columns.length) mid.append(div('parameters', ...columns))
   if (big && ['wave', 'pulse'].includes(m.kind))

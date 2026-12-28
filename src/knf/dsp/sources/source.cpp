@@ -81,11 +81,11 @@ void source_voices::replace_drawing(
   }
 }
 
-void source_voices::reset(unsigned slot) noexcept {
+void source_voices::reset(unsigned slot, phase_mode mode, unsigned seed) noexcept {
   if (edits) {
     edits->notes[slot] = {};
   }
-  engines.reset(slot);
+  engines.reset(slot, mode, seed);
   outputs[slot] = {};
 }
 

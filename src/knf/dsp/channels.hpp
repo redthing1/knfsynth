@@ -38,10 +38,10 @@ public:
     std::visit([&](auto& items) { apply(items[index]); }, storage);
   }
 
-  void reset(unsigned index) noexcept {
-    visit(index, [](auto& model) {
-      if constexpr (requires { model.reset(); }) {
-        model.reset();
+  void reset(unsigned index, auto... options) noexcept {
+    visit(index, [&](auto& model) {
+      if constexpr (requires { model.reset(options...); }) {
+        model.reset(options...);
       } else {
         model = {};
       }

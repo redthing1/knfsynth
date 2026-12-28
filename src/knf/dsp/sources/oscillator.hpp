@@ -61,10 +61,10 @@ class oscillator_bank {
 
   // slot zero supplies the sync clock even when only pairs are audible.
   std::array<member, 1 + 2 * (limits::unison / 2)> members{};
-  unsigned active{};
+  unsigned active{}, resumed{};
 
 public:
-  void reset() noexcept;
+  void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
   void seek(double position) noexcept;
 
   double position() const noexcept {

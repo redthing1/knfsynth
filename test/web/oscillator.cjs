@@ -36,3 +36,27 @@ test('A sweep uses the same continuous shape as a saved wave and warp gesture', 
   route(s.p, control, reed, 'skew', 46)
   assert.equal(difference(play(s.p)().samples, reference), 0)
 })
+
+test('A new note can reset, vary or resume a stack, independently of the host note id', () => {
+  function attacks(restart, id, unison) {
+    const { p, src } = layer({ restart, unison, shape: 0, phase: 6 })
+    const playNote = play(p, src)
+    const { samples, post } = playNote(2035)
+    post({ type: 'off', id: 'hit' })
+    playNote(20487)
+    post({ type: 'on', key: 48, v: 109, id })
+    return [samples, playNote(2035).samples]
+  }
+  for (const unison of [1, 4, 7]) {
+    const [first, again] = attacks(0, 'new', unison)
+    assert.equal(difference(first, again), 0)
+    const [fresh, next] = attacks(1, 'other', unison)
+    assert.ok(difference(first, fresh) > 0.01)
+    assert.ok(difference(fresh, next) > 0.01)
+    assert.equal(difference(next, attacks(1, 'hit', unison)[1]), 0)
+    const [start, held] = attacks(2, 'new', unison)
+    assert.equal(difference(first, start), 0)
+    assert.ok(difference(start, held) > 0.01)
+    assert.ok(difference(next, held) > 0.01)
+  }
+})

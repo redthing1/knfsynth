@@ -67,11 +67,16 @@ const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.lengt
     return Number(value.replace(',', '.'))
   }
 })
+const phaseModes = { reset: 'Reset', random: 'Random', flow: 'Flow' }
 const oscillator = {
   on: toggle,
   pitch,
   cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
   phase: range('Phase'),
+  restart: {
+    ...choice('Phase start', Object.values(phaseModes)),
+    hint: 'Start at Phase, pick a new phase per note, or resume this voice'
+  },
   width: { ...range('Double', 8), hint: 'Blend in a second tone, up to 25 cents sharp' },
   level: range('Level', 80),
   link: choice(
@@ -486,9 +491,10 @@ const optionalPorts = {
   contour: ['sync'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
-  osc: Object.keys(stackControls),
-  pulse: Object.keys(stackControls),
-  wave: ['low', ...Object.keys(stackControls)],
+  osc: ['restart', ...Object.keys(stackControls)],
+  pulse: ['restart', ...Object.keys(stackControls)],
+  wave: ['restart', 'low', ...Object.keys(stackControls)],
+  table: ['restart'],
   filter: ['trim'],
   field: ['sync'],
   bank: ['sync'],
@@ -592,6 +598,7 @@ export {
   limits,
   oscillators,
   waveStops,
+  phaseModes,
   stackControls,
   audioLinks,
   routeScale,

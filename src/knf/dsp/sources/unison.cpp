@@ -56,9 +56,24 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   return {detune * distance * direction, scatter * phase, stereo * distance * pan};
 }
 
-void oscillator_bank::reset() noexcept {
+void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
+  // a resumed voice keeps the beating between the oscillators. wave,
+  // level and scan ramps always start from the new note's settings.
+  resumed = mode == phase_mode::flow ? active : 0;
   active = 0;
-  members.front() = {};
+  for (unsigned i = 0; i < resumed; ++i) {
+    auto& o = members[i].oscillator;
+    o = {.phase = o.phase, .side = o.side, .sub = o.sub};
+  }
+  if (!resumed) {
+    members.front() = {};
+    if (mode == phase_mode::random) {
+      auto& o = members.front().oscillator;
+      o.phase = signal::dice(seed);
+      o.side = signal::fraction(o.phase + .13);
+      o.sub = o.phase * .5;
+    }
+  }
 }
 
 void oscillator_bank::seek(double position) noexcept {
@@ -78,6 +93,7 @@ void oscillator_bank::render(
   auto& centre = members.front();
   if (m.unison() == 1 && active <= 1) {
     active = 1;
+    resumed = 0;
     centre.level = 1;
     centre.oscillator.render(model, wave, slice, input, out);
     out.stereo = false;
@@ -92,8 +108,14 @@ void oscillator_bank::render(
   // new members start from the same played phase as the centre. a change
   // of count fades voices in and out over the current control interval.
   for (unsigned i = std::max(1u, active); i < end; ++i) {
-    members[i] = {centre.oscillator, 0, 0, layout.placement(i).phase};
+    auto& voice = members[i];
+    if (i >= resumed) {
+      voice.oscillator = centre.oscillator;
+    }
+    voice.level = voice.balance = 0;
+    voice.offset = layout.placement(i).phase;
   }
+  resumed = 0;
 
   const double anchor = layout.first() ? 0 : layout.gain;
   if (fresh) {

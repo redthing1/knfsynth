@@ -28,6 +28,7 @@ const {
   nodeIds,
   fixed,
   oscillators,
+  phaseModes,
   audioLinks,
   filterEngines,
   kinds,
@@ -94,6 +95,7 @@ enum class module_kind : std::uint8_t { ${kinds.join(', ')}, count };
 enum class operation : unsigned { ${Object.keys(operations).join(', ')} };
 enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
+enum class phase_mode : unsigned { ${Object.keys(phaseModes).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };
 
 namespace oscillator_input {

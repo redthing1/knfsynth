@@ -14,6 +14,8 @@ In **Pattern**, use the arrows to move between cells. **Home** and **End** jump 
 
 ## Change the sound
 
+Open [Init voice](../web/index.html#init/desk). Hold a chord. Drag the waveform sideways to blend waves and vertically to warp them. Click a wave below the plot for its exact shape. Try **Pulse** and turn **Warp** to narrow it. **Start** resets the phase on each note, picks a random phase, or lets each voice resume where it stopped (**Flow**).
+
 Open [Lilt](../web/index.html#lilt/desk). Start the pattern. Choose **+ Source → FM**. Hold the headphones beside **Wavetable** to try it. Click the name to add it. Click **FM → Wire** on Wavetable to compare modulation modes or choose another receiver. **Mix only** removes the connection and keeps the direct level.
 
 To borrow a complete oscillator chain, choose **+ Source → FM → Borrow source…**. Search for **Opaline**. **Stem** includes Edge and Lip. Select **Edge** to take just that input. Hold **Hear** to check the new connection. Adding a mixed chain as an input starts with its direct levels at zero. Its level assignments are available to switch back on.

@@ -139,13 +139,22 @@ bool program::build_path(part& layer) {
   return build_chain(layer.inserts, &result);
 }
 
-void path::reset(unsigned voice) noexcept {
-  timing[voice] = {};
+void path::start(const voice& note) noexcept {
+  auto& time = timing[note.slot];
+  const bool played = time.attack == onset::started;
+  time = {};
   for (auto& node : sources) {
-    node.voices.reset(voice);
+    const auto& spec = node.controls.spec();
+    const auto& m = spec.values(note.scope);
+    auto mode = is_oscillator(m.kind()) ? phase_mode(unsigned(m.restart())) : phase_mode::reset;
+    if (!played && mode == phase_mode::flow) {
+      mode = phase_mode::reset;
+    }
+    const unsigned seed = spec.id * 0x9e3779b1u + note.strike_index;
+    node.voices.reset(note.slot, mode, seed);
   }
   for (auto& effect : inserts) {
-    effect.reset(voice);
+    effect.reset(note.slot);
   }
 }
 
