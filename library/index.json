@@ -91,6 +91,13 @@
       "zoom": 250,
       "velocity": 110
     },
+    "squeeze": {
+      "category": "Hand drums",
+      "pad": "n5",
+      "dock": "Strip",
+      "zoom": 500,
+      "velocity": 106
+    },
     "tabletop": {
       "category": "Hand drums",
       "pad": "n7",
