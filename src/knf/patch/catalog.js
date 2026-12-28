@@ -720,7 +720,7 @@ fields.route.push('amount')
 const bandEdges = [
   0, 320, 480, 640, 960, 1280, 1840, 2480, 3280, 4240, 5360, 6560, 8000, 9680, 11680, 13920, 16560
 ]
-const patternLengths = [8, 16, 32]
+const patternLengths = [8, 12, 16, 24, 32, 48, 64, 96, 128]
 
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const optionalPorts = {

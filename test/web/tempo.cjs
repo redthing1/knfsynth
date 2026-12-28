@@ -6,8 +6,9 @@ const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { contour } = require('../../src/editor/model/contour.js')
 const { timeChoices, scaledTime, beatUnits } = require('../../src/editor/model/timing.js')
-const { addPart, addSource, route, addMod, addPad } = require('../../src/editor/model/compose.js')
-const { defs } = require('../../src/knf/patch/catalog.js')
+const { addPart, addSource, route, addMod, addPad, addEvent } = require('../../src/editor/model/compose.js')
+const { media } = require('../../src/editor/model/material.js')
+const { defs, patternLengths } = require('../../src/knf/patch/catalog.js')
 
 const rate = 48000
 function playback(patch) {
@@ -186,6 +187,24 @@ test('a held spectrum and noise field integrate the same beats through a ramp an
   sound.run(rate / 3)
   check(0.9, 0.25 + 1 / 3)
   assert.equal(sound.info().hostBpm, 90)
+})
+
+test('the last strike of a long loop survives a save and sounds just before wrap', () => {
+  const p = build('Last step')
+  addPart(p)
+  const steps = patternLengths.at(-1)
+  Object.assign(p.seq, { steps, bpm: 120, swing: 0 })
+  addEvent(p, steps - 1)
+  const sound = playback(media.open(media.pack(p)).patch)
+  sound.loop(true)
+  const step = rate / 8
+  sound.run((steps - 1) * step)
+  assert.equal(sound.info().count, 0)
+  sound.run(64)
+  assert.equal(sound.info().count, 1)
+  assert.equal(sound.info().step, steps - 1)
+  sound.run(step)
+  assert.equal(sound.info().step, 0)
 })
 
 test('a stopped host sets the tempo for both live notes and the preview', () => {
