@@ -1,5 +1,6 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { menu, knob as controlKnob, number as controlNumber } from '../fabric/controls.js'
+import { onContext, openCommands } from '../fabric/menu.js'
 import { div, head, panel, span, gap, pressed, icon, short, cmd } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { address, title, constituents } from '../model/patch.js'
@@ -177,14 +178,16 @@ function workingCard(c, group, origin) {
         active
       )
     : null
+  const name = cap + ' on Strip'
   const bar = head(
     'motion-header',
     go,
     gap(),
     scopeMark(m),
     mark,
-    menu(cap + ' on Strip', () => actions(c), '', 'plain')
+    menu(name, () => actions(c), '', 'plain')
   )
+  onContext(bar, (_, point) => openCommands(go, name, actions(c), point))
   const tile = card(c, bar)
   tile.classList.toggle('linked', active)
   return tile

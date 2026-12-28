@@ -22,13 +22,13 @@ import { addEvent } from '../model/compose.js'
 import { clamp } from '../model/patch.js'
 import { atStrike } from '../model/pattern_fit.js'
 import { get, tint, editor } from '../workspace/context.js'
-import { pair, segments, drag } from '../workspace/controls.js'
+import { pair, drag } from '../workspace/controls.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { navigateSteps } from './steps.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { browse } from '../library/browser.js'
-import { poke } from './play.js'
+import { padTarget, poke, strokeTabs } from './play.js'
 
 const movements = () => atStrike(editor.session.p)
 const free = (m, e) =>
@@ -134,8 +134,7 @@ function drums(seq, table) {
   const { session: s, view: v } = editor
   for (const pad of s.p.pads) {
     const name = short('Edit ' + pad.name, pad.name, () => selectPad(pad.id, ''), 'lane-name')
-    name.dataset.pad = pad.id
-    const r = row('beat-lane', pressed(name, s.pad === pad.id))
+    const r = row('beat-lane', pressed(padTarget(name, pad), s.pad === pad.id))
     const hits = div('steps')
     const padNotes = seq.events.filter((e) => e.pad === pad.id)
     for (let i = 0; i < seq.steps; i++) {
@@ -241,8 +240,8 @@ function inspect(e) {
   )
   if (pad)
     group.append(
-      segments('Stroke', [pad.main, pad.alt], e.alt ? pad.alt : pad.main, (_, i) =>
-        changeHit('Articulation', e, (hit) => (hit.alt = !!i))
+      strokeTabs(pad, e.alt ? 'B' : 'A', (stroke) =>
+        changeHit('Articulation', e, (hit) => (hit.alt = stroke === 'B'))
       )
     )
   else group.append(row('setting-line', pair(e, 'key', 'MIDI', true), pair(e, 'hold', 'Gate')))
@@ -355,8 +354,16 @@ function showPattern() {
   if (s.kit) drums(seq, table)
   else notes(seq, table)
   onContext(table, (target, point) => {
-    const cell = target.closest('[data-event]')
+    const cell = target.closest('[data-event], [data-slot]')
     if (!cell) return
+    if (!cell.dataset.event) {
+      const pad = get(cell.dataset.slot)
+      const step = Number(cell.dataset.step)
+      return openCommands(cell, pad.name, [
+        cmd('Add ' + pad.main, () => add(step, pad)),
+        cmd('Add ' + pad.alt, () => add(step, pad, true))
+      ], point)
+    }
     const hit = get(cell.dataset.event)
     const pad = get(hit.pad)
     const options = [cmd('Edit ' + (pad ? pad.name : midi(hit.key)), () => pick(hit))]

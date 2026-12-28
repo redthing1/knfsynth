@@ -1,5 +1,5 @@
 import { button } from './elements.js'
-import { openCommands, popup } from './menu.js'
+import { holdMenu, openCommands, popup } from './menu.js'
 
 const clamp = (x) => Math.min(1, Math.max(0, x))
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
@@ -104,10 +104,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
     if (!rail && e.pointerType === 'touch') {
       drag.touch = true
       drag.origin = e.clientX
-      drag.hold = setTimeout(() => {
-        el.cancel()
-        el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
-      }, 450)
+      drag.hold = holdMenu(el, el.cancel)
     }
     if (rail) {
       const box = rail.getBoundingClientRect()
@@ -146,8 +143,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   return el
 }
 
-function entry(el) {
-  const p = el.parameter
+function entry(el, p = el.parameter) {
   const form = document.createElement('form')
   const input = document.createElement('input')
   const label = document.createElement('label')
@@ -186,16 +182,17 @@ function entry(el) {
   }
 }
 
-function valueMenu(node, more = [], point, label = 'Enter value') {
-  const p = node.parameter
+function valueMenu(node, more = [], point, plotted) {
+  const p = plotted ?? node.parameter
   if (!enabled(node) || p.editing) return
+  const label = plotted ? p.name : 'Enter value'
   return openCommands(
     node,
     p.name,
     [
       ...(p.options || node.classList.contains('kf-flag')
         ? []
-        : [{ name: label + '…', hint: p.format(), action: () => entry(node) }]),
+        : [{ name: label + '…', hint: p.format(), action: () => entry(node, p) }]),
       { name: 'Reset', hint: p.format(p.home), action: () => p.reset() },
       ...more
     ],

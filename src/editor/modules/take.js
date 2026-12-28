@@ -6,7 +6,7 @@ import { symbol } from '../fabric/symbols.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { val, part, editor } from '../workspace/context.js'
-import { drag } from '../workspace/controls.js'
+import { drag, plotField } from '../workspace/controls.js'
 import { live, motion, triggerAge } from '../workspace/live.js'
 import { audioDrop, openAudio } from '../workspace/audio_file.js'
 import { say } from '../workspace/messages.js'
@@ -69,23 +69,24 @@ function waveform(m) {
     const t = triggerAge(info, part(m.id))
     now(t < 0 ? -1 : (info.cursor?.[m.id] ?? -1), 0)
   })
+  function locate(q) {
+    const a = val(m, 'start'),
+      b = val(m, 'end')
+    const x = q.x * 100,
+      da = Math.abs(x - a),
+      db = Math.abs(x - b)
+    const inner = Math.min(da, db) * q.w > 1100 && (a - x) * (b - x) < 0
+    const key = Math.abs(da - db) < 0.1 ? (q.y > 0.5 ? 'end' : 'start') : da < db ? 'start' : 'end'
+    return { a, b, inner, key }
+  }
+  plotField(plot, m, (q) => {
+    const edge = locate(q)
+    return edge.inner ? null : edge.key
+  })
   drag(
     plot,
     'Sample boundaries',
-    (q) => {
-      const a = val(m, 'start'),
-        b = val(m, 'end')
-      const x = q.x * 100,
-        da = Math.abs(x - a),
-        db = Math.abs(x - b)
-      const inner = Math.min(da, db) * q.w > 1100 && (a - x) * (b - x) < 0
-      return {
-        a,
-        b,
-        inner,
-        key: Math.abs(da - db) < 0.1 ? (q.y > 0.5 ? 'end' : 'start') : da < db ? 'start' : 'end'
-      }
-    },
+    locate,
     (q, { a, b, inner, key }) => {
       const d = q.dx * 100 * (q.ev.shiftKey ? 0.1 : 1)
       if (!inner) editor.session.update(m, key, (key === 'start' ? a : b) + d)

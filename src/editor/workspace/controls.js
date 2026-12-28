@@ -9,7 +9,6 @@ import {
   toggle as controlToggle
 } from '../fabric/controls.js'
 import {
-  $,
   span,
   marker as controlMarker,
   mark,
@@ -176,7 +175,7 @@ export function plotField(plot, m, locate) {
   plot.fieldAt = (point) => {
     const { left, top, width: w, height: h } = plot.getBoundingClientRect()
     const key = locate({ x: (point.x - left) / w, y: (point.y - top) / h, w, h })
-    return $('[data-control="' + m.id + '.' + key + '"]', plot.closest('[data-module]'))
+    if (key) return param(m, key)
   }
 }
 

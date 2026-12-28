@@ -13,7 +13,15 @@ import { browse } from '../library/browser.js'
 import { outputAction, sendAction } from '../workspace/groups.js'
 import { choosePad, createPad } from '../workspace/build.js'
 import { editor, clipboard } from '../workspace/context.js'
-import { pair as viewPair, power, knob, choice, number, drag } from '../workspace/controls.js'
+import {
+  pair as viewPair,
+  power,
+  knob,
+  choice,
+  number,
+  drag,
+  plotField
+} from '../workspace/controls.js'
 import { playAs } from '../workspace/files.js'
 import { solo, soloAction } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
@@ -51,25 +59,42 @@ function chokeActions(d) {
   return [choose, direction]
 }
 
+function renameStroke(d, field) {
+  ask('Stroke name', d[field], (text) => {
+    if (text === 'Shared' || text === d[field === 'alt' ? 'main' : 'alt']) {
+      say('Choose distinct stroke names')
+      return
+    }
+    editor.session.edit('Rename stroke', () => (d[field] = text))
+  })
+}
+
+export function hasOverrides(key) {
+  return Object.keys(editor.session.p.local[key] || {}).length > 0
+}
+
+export function restoreStroke(key) {
+  editor.session.edit('Restore shared settings', (p) => delete p.local[key])
+}
+
+export function strokeActions(d, scope) {
+  const field = scope === 'B' ? 'alt' : 'main'
+  const key = d.id + scope
+  const list = []
+  if (editor.session.local !== key)
+    list.push(cmd('Edit ' + d[field], () => selectPad(d.id, scope)))
+  list.push(cmd('Rename ' + d[field] + '…', () => renameStroke(d, field)))
+  if (hasOverrides(key)) list.push(cmd('Restore shared values', () => restoreStroke(key)))
+  return list
+}
+
 function padActions(d) {
   const s = editor.session
-  const rename = (field, label) =>
-    ask(label, d[field], (text) => {
-      if (field !== 'name' && (text === 'Shared' || text === d[field === 'alt' ? 'main' : 'alt'])) {
-        say('Choose distinct stroke names')
-        return
-      }
-      s.edit(
-        'Rename ' + label,
-        (p) =>
-          (d[field] =
-            field === 'name'
-              ? unique(
-                  p.pads.filter((t) => t !== d),
-                  text
-                )
-              : text)
-      )
+  const rename = () =>
+    ask('Pad name', d.name, (text) => {
+      s.edit('Rename pad', (p) => {
+        d.name = unique(p.pads.filter((t) => t !== d), text)
+      })
     })
   const trigger = () =>
     ask('MIDI trigger · 12–108', d.key.toString(), (text) => {
@@ -94,9 +119,9 @@ function padActions(d) {
     outputAction(parts),
     sendAction(parts),
     ...(editor.host.device ? [] : [cmd('Play ' + d.name + ' in Voice', () => playAs(d))]),
-    cmd('Rename ' + d.name, () => rename('name', 'Pad name')),
-    cmd('Stroke 1 · ' + d.main, () => rename('main', 'First stroke')),
-    cmd('Stroke 2 · ' + d.alt, () => rename('alt', 'Second stroke')),
+    cmd('Rename ' + d.name + '…', rename),
+    cmd('Stroke 1 · ' + d.main, () => renameStroke(d, 'main')),
+    cmd('Stroke 2 · ' + d.alt, () => renameStroke(d, 'alt')),
     cmd('MIDI trigger · ' + midi(d.key) + ' (' + d.key + ')', trigger),
     ...chokeActions(d),
     cmd('Copy pad', () => {
@@ -161,6 +186,11 @@ function mixer() {
   return n
 }
 
+function playerControl(plot, output, key) {
+  plotField(plot, output, () => key)
+  return row('player-content', plot, knob(output, key))
+}
+
 function velocityPanel(output) {
   const plot = canvas('Drag for the effect of velocity on volume', 'touch')
   const path = plot.trace()
@@ -181,7 +211,7 @@ function velocityPanel(output) {
   return panel(
     'player-block',
     head('motion-header', 'Velocity → Level', gap(), viewPair(output, 'floor', 'Floor')),
-    row('player-content', plot, knob(output, 'velocity'))
+    playerControl(plot, output, 'velocity')
   )
 }
 
@@ -211,7 +241,7 @@ function transition(output, key) {
     () => true,
     (q) => editor.session.update(output, key, limit * clamp((q.x - 0.2) / 0.75) ** 2)
   )
-  const controls = row('player-content', plot, knob(output, key))
+  const controls = playerControl(plot, output, key)
   return live(controls, (n) => {
     n.hidden = poly !== (output.mode === 0)
   })

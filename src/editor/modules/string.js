@@ -5,7 +5,7 @@ import { freq, ms } from '../fabric/parameter.js'
 import { canvas, svg } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { editor, part, signal, soundingPitch, val } from '../workspace/context.js'
-import { drag } from '../workspace/controls.js'
+import { drag, plotField } from '../workspace/controls.js'
 import { activePlot, live } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
 
@@ -43,6 +43,7 @@ function pickLine(m) {
     const pos = snap && !q.ev.shiftKey ? 100 / snap : (50 * (q.x - left)) / width
     editor.session.update(m, 'position', pos)
   }
+  plotField(g, m, () => 'position')
   drag(g, 'Pick position', set, set)
   return g
 }

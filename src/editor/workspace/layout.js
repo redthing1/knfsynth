@@ -19,8 +19,8 @@ import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'
-import { newPad, padActions } from '../panels/performance.js'
-import { strike } from '../panels/play.js'
+import { hasOverrides, newPad, padActions, restoreStroke } from '../panels/performance.js'
+import { padTarget, strike, strokeTabs } from '../panels/play.js'
 import { rangeBadge, rangeToolbar, rangeView } from '../panels/ranges.js'
 import { ruleButton } from '../panels/repeat.js'
 import { refreshStrip } from './strip.js'
@@ -32,7 +32,7 @@ import { addSound } from './source_picker.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor, harmonicSelection } from './context.js'
-import { level, power, segments } from './controls.js'
+import { level, power } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
 import { listen, tap as viewTap, monitorLabel, solo, followSelection } from './listening.js'
@@ -43,11 +43,6 @@ import { resizeRail } from './resize.js'
 import { into } from './scroll.js'
 
 const drawingEditors = { bank: bankEditor, table: tableEditor, contact: contactEditor }
-
-const padMark = (b, id) => {
-  b.dataset.pad = id
-  return b
-}
 
 function partTarget(lane, b) {
   lane.dataset.part = b?.id || 'bus'
@@ -89,7 +84,7 @@ function padList() {
     b.tabIndex = 0
     pressed(b, s.pad === d.id)
     const tap = icon('Strike ' + d.name, 'right', (e) => strike(d, e.shiftKey), 'key pad-hit')
-    list.append(padMark(row('pad', tap, b), d.id))
+    list.append(padTarget(row('pad', tap, b), d))
   })
   return panel(
     'pad-bank inset',
@@ -107,7 +102,7 @@ function sidebar() {
   const region = div('map-parts', s.group.map(groupCard))
   const bar = head(
     'group-label',
-    s.kit ? s.padData.name : 'Parts',
+    s.kit ? padTarget(span('pad-name', s.padData.name), s.padData) : 'Parts',
     s.kit && menu('Pad settings', () => padActions(s.padData), '', 'plain'),
     gap(),
     menu('Add parallel part', partMenu, '+ Part', 'key')
@@ -258,11 +253,8 @@ function desk() {
 
 function scopes() {
   const s = editor.session,
-    pad = s.padData,
-    labels = ['Shared', pad.main, pad.alt]
-  const scope = segments('Edit stroke', labels, labels[['', 'A', 'B'].indexOf(s.scope)], (_, i) =>
-    selectStroke(['', 'A', 'B'][i])
-  )
+    pad = s.padData
+  const scope = strokeTabs(pad, s.scope, selectStroke, true)
   const play = icon(
     'Hear ' + (s.scope === 'B' ? pad.alt : pad.main),
     'right',
@@ -272,14 +264,12 @@ function scopes() {
   let reset = null
   if (s.scope)
     reset = live(
-      icon('Restore all shared settings on this stroke', 'links', () =>
-        s.edit('Restore shared settings', (p) => delete p.local[s.local])
-      ),
+      icon('Restore shared values', 'links', () => restoreStroke(s.local)),
       (n) => {
-        n.disabled = !Object.keys(s.p.local[s.local] || {}).length
+        n.disabled = !hasOverrides(s.local)
       }
     )
-  return row('scopes', span('pad-name', pad.name), scope, play, reset)
+  return row('scopes', padTarget(span('pad-name', pad.name), pad), scope, play, reset)
 }
 
 function context() {
@@ -317,7 +307,9 @@ function context() {
   else if (layout === 'Desk') {
     const b = part(s.panelId(v.focus))
     const strip = focusPath(b, v.focus)
-    region.append(span('desk-owner', b?.name || 'Shared'), strip, addButtons(b))
+    const owner = span('desk-owner', b?.name || 'Shared')
+    if (b) owner.dataset.part = b.id
+    region.append(owner, strip, addButtons(b))
     // selection scrolls the strip synchronously, including keyboard jumps.
     paintControls(strip)
     if (v.kept.length)

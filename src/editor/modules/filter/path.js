@@ -1,7 +1,7 @@
 import { fields } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
 import { canvas, fill } from '../../fabric/plot.js'
-import { $, div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
+import { div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { filterPath, responseOf } from '../../model/filter_path.js'
 import { chain } from '../../model/chain.js'
@@ -126,8 +126,7 @@ function graph(path) {
       w: box.width,
       h: box.height
     }
-    const { m } = closest(controls, current, point)
-    return $('[data-control="' + m.id + '.cut"]', plot.closest('.board'))
+    return closest(controls, current, point).cut
   }
   return plot
 }

@@ -134,4 +134,33 @@ function onContext(node, show) {
   })
 }
 
-export { popup, optionList, openMenu, openCommands, onContext }
+function holdMenu(target, prepare) {
+  return setTimeout(() => {
+    if (!target.isConnected) return
+    prepare?.()
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+  }, 450)
+}
+
+function holdForMenu(root, selector) {
+  let start, timer
+  const cancel = () => {
+    clearTimeout(timer)
+    start = null
+  }
+  root.addEventListener('pointerdown', (e) => {
+    cancel()
+    if (e.pointerType !== 'touch' || !e.isPrimary) return
+    const target = e.target.closest(selector)
+    if (!target || target.closest('dialog')) return
+    start = e
+    timer = holdMenu(target)
+  })
+  root.addEventListener('pointermove', (e) => {
+    if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= 5) cancel()
+  })
+  for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur'])
+    window.addEventListener(type, cancel, true)
+}
+
+export { popup, optionList, openMenu, openCommands, onContext, holdMenu, holdForMenu }

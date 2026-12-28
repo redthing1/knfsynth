@@ -5,7 +5,7 @@ import { fmt } from '../fabric/parameter.js'
 import { svg, canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
 import { frame as viewFrame, val, signal, editor } from '../workspace/context.js'
-import { drag } from '../workspace/controls.js'
+import { drag, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './partials/overview.js'
@@ -138,11 +138,13 @@ function mapping(m) {
     const x = i && [i.pitch, i.velocity, i.x.pressure * 127, i.x.wheel * 127][m.input]
     cursor(x == null ? -1 : where(x), 0)
   })
+  const field = ({ y }) => (y < 0.3 ? 'end' : y > 0.7 ? 'start' : 'curve')
+  plotField(g, m, field)
   drag(
     g,
     'Map response',
     (q) => {
-      const key = q.ev.shiftKey ? 'move' : q.y < 0.3 ? 'end' : q.y > 0.7 ? 'start' : 'curve'
+      const key = q.ev.shiftKey ? 'move' : field(q)
       return { key, start: m.start, end: m.end, curve: m.curve }
     },
     (q, v) => {

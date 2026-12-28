@@ -5,7 +5,7 @@ import { symbol } from '../fabric/symbols.js'
 import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
 import { editor } from '../workspace/context.js'
-import { number, knob } from '../workspace/controls.js'
+import { number, knob, segments } from '../workspace/controls.js'
 import { say } from '../workspace/messages.js'
 import { setDock } from '../workspace/navigation.js'
 
@@ -151,6 +151,29 @@ function piano() {
   return playable(kb, keydown)
 }
 
+export function padTarget(node, pad, stroke) {
+  node.dataset.pad = pad.id
+  if (stroke) node.dataset.stroke = stroke
+  return node
+}
+
+export function strokeTabs(pad, selected, choose, shared = false) {
+  const options = shared ? ['', 'A', 'B'] : ['A', 'B']
+  const labels = { '': 'Shared', A: pad.main, B: pad.alt }
+  const tabs = segments(
+    shared ? 'Edit stroke' : 'Stroke',
+    options.map((key) => labels[key]),
+    labels[selected],
+    (_, i) => choose(options[i])
+  )
+  options.forEach((key, i) => {
+    const button = tabs.children[i]
+    if (key) padTarget(button, pad, key)
+    if (shared) button.title = key ? 'Edit ' + labels[key] + ' only' : 'Edit both strokes'
+  })
+  return tabs
+}
+
 function triggerStrip() {
   const s = editor.session
   return row(
@@ -166,18 +189,15 @@ function triggerStrip() {
           },
           'key pad-key'
         )
-        key.dataset.pad = d.id
+        padTarget(key, d, alt ? 'B' : 'A')
         key.title += choke.suffix(d)
-        key.dataset.trigger = d.id + (alt ? 'B' : 'A')
+        key.dataset.trigger = d.id + key.dataset.stroke
         return playable(key, (e) =>
           pressFinger(e.pointerId, d.key, padVelocity(d, alt), { pad: d, alt })
         )
       })
-      return div(
-        'hit-pair',
-        row('pad-title', span('', pads[i]?.toUpperCase() || ''), span('', d.name)),
-        ...pair
-      )
+      const title = row('pad-title', span('', pads[i]?.toUpperCase() || ''), span('', d.name))
+      return div('hit-pair', padTarget(title, d), ...pair)
     })
   )
 }

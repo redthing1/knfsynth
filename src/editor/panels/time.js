@@ -199,6 +199,7 @@ function timeRow(m, b) {
         },
         'flat'
       )
+  if (!mod) name.dataset.part = b.id
   const title = mod
     ? div('timeline-name time-env', row('', power(m), name), envelope.start(m))
     : div('timeline-name time-amp', row('', power(b), name, gap(), solo(b)), envelope.duration(m))
