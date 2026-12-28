@@ -7,43 +7,67 @@
 namespace knf::dsp {
 namespace {
 
-double normalise(unsigned count, double cents, double scatter) noexcept {
+constexpr double spacing_steps = 50;
+
+// each voice eases between a different pair of pitches. staggering the
+// turns keeps a chord from slowing down and changing direction in unison.
+double drift(unsigned slot, double position) noexcept {
+  const double time = position + signal::fraction(slot * .3819660112501051);
+  const auto i = std::uint32_t(time) + 0x9e3779b1u * slot;
+  const double t = signal::fraction(time);
+  const double blend = t * t * (3 - 2 * t);
+  const double a = signal::dice(i), b = signal::dice(i + 1);
+  return 2 * (a + blend * (b - a)) - 1;
+}
+
+double normalise(unsigned count, double cents, double scatter, double wander) noexcept {
   // identical copies add in amplitude. separated oscillators add closer
   // to power. ease between the two so closing detune never boosts a note.
   const double spacing = cents * .5;
   const double spread = scatter * 6;
-  const double overlap = 1 / (1 + spacing * spacing + spread * spread);
+  const double overlap =
+      1 / (1 + spacing * spacing + spread * spread + wander * wander * .0625);
   return 1 / std::sqrt(count * (1 + (count - 1) * overlap));
 }
 
-void scale(sample_block& out, unsigned frames, ramp level) noexcept {
-  for (unsigned i = 0; i < frames; ++i) {
-    out[i] *= level(i);
-  }
-}
+// sum before rounding. when the whole stack converges, even sixteen
+// coincident voices must give back the original centre sample.
+struct sum {
+  std::array<double, quantum> values{};
 
-void mix(sample_block& out, const sample_block& in, unsigned frames, ramp level) noexcept {
-  if (!level.step) {
-    for (unsigned i = 0; i < frames; ++i) {
-      out[i] += in[i] * level.start;
+  void add(const sample_block& in, unsigned frames, ramp level) noexcept {
+    if (!level.step) {
+      for (unsigned i = 0; i < frames; ++i) {
+        values[i] += in[i] * level.start;
+      }
+      return;
     }
-    return;
+    for (unsigned i = 0; i < frames; ++i) {
+      values[i] += in[i] * level(i);
+    }
   }
-  for (unsigned i = 0; i < frames; ++i) {
-    out[i] += in[i] * level(i);
+
+  void finish(sample_block& out, unsigned n) const noexcept {
+    std::copy_n(values.begin(), n, out.begin());
   }
-}
+};
 
 } // namespace
 
-unison_layout::unison_layout(const control_values& m) noexcept
+unison_layout::unison_layout(const control_values& m, double cursor) noexcept
     : count(unsigned(std::clamp(m.unison(), 1., double(limits::unison)))),
-      gain(normalise(count, m.detune(), m.scatter() * .01)), detune(m.detune()),
-      scatter(m.scatter() * .01), stereo(m.stereo() * .01) {}
+      gain(normalise(count, m.detune(), m.scatter() * .01, m.wander())), detune(m.detune()),
+      scatter(m.scatter() * .01), stereo(m.stereo() * .01),
+      spacing(m.spacing() ? std::exp2(-m.spacing() / spacing_steps) : 1),
+      wander(cursor < 0 ? 0 : m.wander()), position_in_walk(cursor) {}
 
 unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
-  if (!slot || slot >= end()) {
+  if (slot >= end()) {
     return {};
+  }
+  const double offset = wander ? wander * drift(slot, position_in_walk) : 0;
+  if (!slot) {
+    return {offset, 0, 0};
   }
 
   // pairs grow out from the centre. alternate their handedness so a
@@ -53,13 +77,27 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   const double distance = double(pair * 2 - first()) / (count - 1);
   const double pan = pair % 2 ? direction : -direction;
   const double phase = signal::fraction(slot * .6180339887498949) - .5;
-  return {detune * distance * direction, scatter * phase, stereo * distance * pan};
+  // the outside pair sets the pitch range. spacing only moves inner
+  // pitches, leaving pan, phase and the pitch of the centre independent.
+  const double tuning = signal::bend(distance, spacing);
+  return {detune * tuning * direction + offset, scatter * phase, stereo * distance * pan};
+}
+
+double unison_layout::spacing_for(double distance, double tuning) noexcept {
+  if (distance <= 0 || distance >= 1) {
+    return 0;
+  }
+  const double y = std::clamp(tuning, 1e-6, 1 - 1e-6);
+  return spacing_steps * std::log2(y * (1 - distance) / (distance * (1 - y)));
 }
 
 void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   // a resumed voice keeps the beating between the oscillators. wave,
   // level and scan ramps always start from the new note's settings.
   resumed = mode == phase_mode::flow ? active : 0;
+  if (!resumed) {
+    walk = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
+  }
   active = 0;
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
@@ -91,16 +129,27 @@ void oscillator_bank::render(
 ) noexcept {
   const auto& m = model.values;
   auto& centre = members.front();
+  const double cursor = walk;
+  auto base = slice;
+  if (m.wander()) {
+    base.hz *= std::exp2(m.wander() * drift(0, cursor) / 1200.);
+    // a host may deliver one control period in many pieces. all pieces
+    // see the same pitch, even during a change of rate.
+    if (!slice.remaining) {
+      walk += (slice.frames + slice.elapsed) * m.wander_rate() / slice.rate;
+    }
+  }
+
   if (m.unison() == 1 && active <= 1) {
     active = 1;
     resumed = 0;
     centre.level = 1;
-    centre.oscillator.render(model, wave, slice, input, out);
+    centre.oscillator.render(model, wave, base, input, out);
     out.stereo = false;
     return;
   }
 
-  const unison_layout layout(m);
+  const unison_layout layout(m, cursor);
   const unsigned end = std::max(active, layout.end());
   const bool fresh = !active;
   out.stereo = false;
@@ -122,17 +171,13 @@ void oscillator_bank::render(
     centre.level = anchor;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;
-  centre.oscillator.render(model, wave, slice, input, out, {}, clock_only);
-  if (clock_only) {
-    std::fill_n(out.audio.begin(), slice.frames, 0);
-    if (wave) {
-      std::fill_n(out.detail.begin(), slice.frames, 0);
-    }
-  } else {
+  centre.oscillator.render(model, wave, base, input, out, {}, clock_only);
+  sum audio, detail, difference, detail_difference;
+  if (!clock_only) {
     const auto level = slice.ramp_to(centre.level, anchor);
-    scale(out.audio, slice.frames, level);
+    audio.add(out.audio, slice.frames, level);
     if (wave) {
-      scale(out.detail, slice.frames, level);
+      detail.add(out.detail, slice.frames, level);
     }
   }
 
@@ -152,23 +197,28 @@ void oscillator_bank::render(
     shifted.hz *= std::exp2(pos.cents / 1200.);
     member.oscillator.render(model, wave, shifted, input, voice, phase);
 
-    mix(out.audio, voice.audio, slice.frames, mid);
+    audio.add(voice.audio, slice.frames, mid);
     if (wave) {
-      mix(out.detail, voice.detail, slice.frames, mid);
+      detail.add(voice.detail, slice.frames, mid);
     }
     if (!side.start && !side.step) {
       continue;
     }
-    if (!out.stereo) {
-      std::fill_n(out.side.begin(), slice.frames, 0);
-      if (wave) {
-        std::fill_n(out.detail_side.begin(), slice.frames, 0);
-      }
-      out.stereo = true;
-    }
-    mix(out.side, voice.audio, slice.frames, side);
+    out.stereo = true;
+    difference.add(voice.audio, slice.frames, side);
     if (wave) {
-      mix(out.detail_side, voice.detail, slice.frames, side);
+      detail_difference.add(voice.detail, slice.frames, side);
+    }
+  }
+
+  audio.finish(out.audio, slice.frames);
+  if (wave) {
+    detail.finish(out.detail, slice.frames);
+  }
+  if (out.stereo) {
+    difference.finish(out.side, slice.frames);
+    if (wave) {
+      detail_difference.finish(out.detail_side, slice.frames);
     }
   }
   active = slice.remaining ? end : layout.end();

@@ -40,13 +40,26 @@ const audioLinks = [
   { id: 'ring', name: 'Ring mod', short: 'Ring' }
 ]
 const stackControls = {
-  unison: number('Voices', 1, 1, 9, '', 0, { step: 1 }),
+  unison: number('Voices', 1, 1, 16, '', 0, { step: 1 }),
   detune: number('Detune', 9, 0, 100, 'ct', 100, {
     digits: 1,
     hint: 'Maximum shift above and below centre pitch'
   }),
   scatter: { ...range('Scatter', 56), hint: 'Spread the starting phases of the voices' },
-  stereo: { ...range('Stereo', 72), hint: 'Spread the voices across the stereo field' }
+  stereo: { ...range('Stereo', 72), hint: 'Spread the voices across the stereo field' },
+  spacing: {
+    ...percent('Spacing'),
+    hint: 'Pull inner voices toward the centre or push them toward the outside pair'
+  },
+  wander: number('Wander', 0, 0, 30, 'ct', 30, {
+    digits: 2,
+    hint: 'Let each voice drift independently around its tuning'
+  }),
+  wanderRate: number('Rate', 0.72, 0.04, 8, 'Hz', 4, {
+    digits: 2,
+    log: true,
+    hint: 'How often each voice heads for a new pitch'
+  })
 }
 const tuningRatio = ratio('Ratio', 1, 0.125, 12)
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
@@ -509,7 +522,7 @@ const optionalPorts = {
   osc: ['restart', ...Object.keys(stackControls)],
   pulse: ['restart', ...Object.keys(stackControls)],
   wave: ['restart', 'low', ...Object.keys(stackControls)],
-  table: ['restart'],
+  table: ['restart', 'spacing', 'wander', 'wanderRate'],
   filter: ['trim'],
   field: ['sync'],
   bank: ['sync'],

@@ -1,31 +1,41 @@
 import { math } from '../../host/wasm/module.js'
 import { stackControls } from '../../knf/patch/catalog.js'
-import { div, row, span, short, pressed } from '../fabric/elements.js'
+import { div, row, span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
-import { clamp, incoming } from '../model/patch.js'
+import { clamp } from '../model/patch.js'
 import { editor, signal, val } from '../workspace/context.js'
-import { pair, number, drag } from '../workspace/controls.js'
-import { live, activePlot, refresh } from '../workspace/live.js'
+import { pair, knob, drag, segments } from '../workspace/controls.js'
+import { live, activePlot, cursor, refresh } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
 
-const pitchScale = Math.log1p(stackControls.detune.max / 2)
+const resolution = 0.25
+const pitchScale = Math.log1p(stackControls.detune.max / resolution)
 const xRadius = 0.43,
   yRadius = 0.38
 const fields = Object.keys(stackControls)
-const height = (cents) => (Math.sign(cents) * Math.log1p(Math.abs(cents) / 2)) / pitchScale
-const cents = (y) => 2 * Math.expm1(clamp(y) * pitchScale)
+const extent = (cents) => Math.log1p(cents / resolution) / pitchScale
+const cents = (y) => resolution * Math.expm1(clamp(y) * pitchScale)
+
+// the outside pair has more travel at close tunings. keep the scale linear
+// between those two voices so equal spacing also looks equal.
+function height(pitch, range) {
+  const limit = Math.max(Math.abs(pitch), range)
+  return limit ? (pitch / limit) * extent(limit) : 0
+}
 
 function image(m) {
   const plot = canvas(
-    'Drag out for stereo width, up or down for detune · ticks show phase',
+    'Drag across for stereo · Drag up or down for detune, inner dots for spacing · ticks show phase',
     'unison'
   )
   const axis = plot.trace('gate-line')
   axis('M180 0V100M0 50H360')
   plot.append(span('ear left', 'L'), span('ear right', 'R'))
-  const markers = []
+  const markers = [],
+    pitches = []
   let positions = []
   let previous
+  const stems = plot.trace('wanders')
   const paint = (info) => {
     const settings = { kind: m.kind }
     for (const key of fields) settings[key] = signal(m, key, info?.controls)
@@ -33,25 +43,52 @@ function image(m) {
     previous = settings
     const voices = math.unison(settings)
     positions = voices
+    plot.classList.toggle('crowded', voices.length > 9)
     plot.text(voices.length === 1 ? '' : '±' + +settings.detune.toFixed(1) + ' ct')
     for (const [i, voice] of voices.entries()) {
       if (!markers[i]) {
         const dot = span('placement')
         dot.setAttribute('aria-hidden', 'true')
+        const pitch = span('drifting')
+        pitch.hidden = true
         markers.push(dot)
-        plot.append(dot)
+        pitches.push(pitch)
+        plot.append(dot, pitch)
       }
       const dot = markers[i]
       dot.hidden = false
       dot.style.left = (0.5 + voice.pan * xRadius) * 100 + '%'
-      dot.style.top = (0.5 - height(voice.cents) * yRadius) * 100 + '%'
+      dot.style.top = (0.5 - height(voice.cents, settings.detune) * yRadius) * 100 + '%'
       dot.style.transform = 'translate(-50%,-50%) rotate(' + voice.phase + 'turn)'
     }
-    for (let i = voices.length; i < markers.length; ++i) markers[i].hidden = true
+    for (let i = voices.length; i < markers.length; ++i) {
+      markers[i].hidden = pitches[i].hidden = true
+    }
   }
   live(plot, () => paint())
-  if (incoming(editor.session.p, m.id).some((l) => Object.hasOwn(stackControls, l.key)))
-    activePlot(plot, m, paint)
+  activePlot(plot, m, paint)
+  cursor(plot, (info, elapsed) => {
+    if (!previous) return
+    const at = info?.cursor?.[m.id]
+    if (at == null || !previous.wander) {
+      for (const pitch of pitches) pitch.hidden = true
+      stems('')
+      return
+    }
+    const voices = math.unison(previous, at + elapsed * previous.wanderRate * 0.001)
+    let lines = ''
+    for (const [i, v] of voices.entries()) {
+      const pitch = pitches[i]
+      pitch.hidden = false
+      pitch.style.left = markers[i].style.left
+      const y = (0.5 - height(v.cents, previous.detune) * yRadius) * 100
+      pitch.style.top = y + '%'
+      const x = (0.5 + v.pan * xRadius) * 360
+      const start = (0.5 - height(positions[i].cents, previous.detune) * yRadius) * 100
+      lines += 'M' + x + ' ' + start + 'V' + y
+    }
+    stems(lines)
+  })
 
   gesture(plot, m, () => ({ positions, settings: previous }))
   return plot
@@ -75,7 +112,7 @@ function gesture(plot, m, drawing) {
         distance = 11
       for (const [i, v] of positions.entries()) {
         const x = 0.5 + v.pan * xRadius,
-          y = 0.5 - height(v.cents) * yRadius
+          y = 0.5 - height(v.cents, settings.detune) * yRadius
         const d = Math.hypot((p.x - x) * p.w, (p.y - y) * p.h)
         if (d < distance) {
           nearest = i
@@ -84,30 +121,35 @@ function gesture(plot, m, drawing) {
       }
       const offset = {
         detune: val(m, 'detune') - settings.detune,
-        stereo: val(m, 'stereo') - settings.stereo
+        stereo: val(m, 'stereo') - settings.stereo,
+        spacing: val(m, 'spacing') - settings.spacing
       }
       if (nearest < 0) return { offset }
       const voice = positions[nearest]
-      const size = math.unison({ kind: m.kind, unison: positions.length, detune: 1, stereo: 100 })[
-        nearest
-      ]
-      return { voice, size, offset }
+      const size = math.unison({ ...settings, detune: 1, stereo: 100 })[nearest]
+      const inner = Math.abs(size.pan) < 1 && size.pan !== 0 && settings.detune > 0
+      return { voice, size, offset, inner, range: settings.detune }
     },
-    (q, { voice, size, offset }) => {
+    (q, { voice, size, offset, inner, range }) => {
       if (voice && !q.dx && !q.dy) return
       if (val(m, 'unison') === 1) editor.session.update(m, 'unison', 3)
-      const dx = q.dx / xRadius,
-        dy = -q.dy / yRadius
+      const scale = q.ev.shiftKey ? 0.1 : 1
+      const dx = (q.dx * scale) / xRadius,
+        dy = (-q.dy * scale) / yRadius
       const x = size?.pan ? (voice.pan + dx) / size.pan : (q.x - 0.5) / xRadius
-      const y = size?.cents ? height(voice.cents) + dy : (0.5 - q.y) / yRadius
+      const y = size?.cents ? height(voice.cents, range) + dy : (0.5 - q.y) / yRadius
       const width = quantize('stereo', Math.abs(x) * 100 + offset.stereo)
-      const tune = quantize(
-        'detune',
-        cents(Math.abs(y)) / Math.abs(size?.cents || 1) + offset.detune
+      const key = inner ? 'spacing' : 'detune'
+      const pitch = inner
+        ? math.unisonSpacing(Math.abs(size.pan), (y * Math.sign(size.cents)) / extent(range))
+        : cents(Math.abs(y)) / Math.abs(size?.cents || 1)
+      const tune = quantize(key, pitch + offset[key])
+      if (q.dx || !voice) editor.session.update(m, 'stereo', width)
+      if (q.dy || !voice) editor.session.update(m, key, tune)
+      read(
+        m.name + ' · Unison',
+        (inner ? 'Spacing ' + tune + '%' : '±' + tune + ' ct') + ' · ' + width + '%'
       )
-      editor.session.update(m, 'stereo', width)
-      editor.session.update(m, 'detune', tune)
-      read(m.name + ' · Unison', '±' + tune + ' ct · ' + width + '%')
     }
   )
 }
@@ -116,62 +158,60 @@ function body(m) {
   return row(
     'module-content stack-content',
     div('display', image(m)),
-    div('parameters', pair(m, 'detune'), pair(m, 'scatter'), pair(m, 'stereo'))
+    div('parameters', pair(m, 'unison', 'Voices', true), pair(m, 'scatter'), pair(m, 'wanderRate'))
   )
 }
 
-// the oscillator stays in place. leave level, tone and routing in reach
-// while comparing its spread with the underlying wave.
+// keep the level and the connection in place while editing the voices.
+// deep links from a macro or a modulation route open the right controls.
 export function unison(m) {
   const state = (editor.view.together || editor.view).stacks
-  const count = span('stack-count')
-  const toggle = short(
-    'Unison · ' + m.name,
-    [span('stack-name', 'Unison'), count],
-    () => switchTo(!state.has(m.id)),
-    'key stack-tab'
+  const pages = [
+    { name: 'Tone · ' + m.name, text: 'Tone' },
+    { name: 'Unison · ' + m.name, text: 'Unison' }
+  ]
+  const tab = segments('Edit ' + m.name, pages, pages[Number(state.has(m.id))].name, (_, i) =>
+    show(i === 1)
   )
-  const voices = number(m, 'unison', { arrows: true, format: (n) => '×' + n })
-  const tab = row('stack-head', toggle, voices)
-  let stack, main
-  function update() {
+  tab.classList.add('tone-pages')
+  const count = span('stack-count')
+  tab.lastChild.append(count)
+  live(tab, () => {
     const n = val(m, 'unison')
-    const on = state.has(m.id)
-    count.hidden = on
-    voices.hidden = !on
     count.textContent = '×' + n
-    tab.classList.toggle('stacked', n > 1)
-    toggle.title =
-      m.name +
-      ' · ' +
-      n +
-      (n === 1 ? ' voice' : ' voices') +
-      ' · ' +
-      (on ? 'Return to source' : 'Edit unison')
-    pressed(toggle, on)
-  }
-  live(tab, update)
-  function switchTo(on) {
+    tab.lastChild.title = m.name + ' · ' + n + (n === 1 ? ' voice' : ' voices')
+  })
+
+  const shared = (key) => key === 'level' || key === 'depth'
+  let tone, stack, strip, toneDials, stackDials
+  function show(on) {
     if (on) {
       state.add(m.id)
       if (!stack) {
         stack = body(m)
-        main.after(stack)
+        tone.after(stack)
+        stackDials = ['detune', 'spacing', 'wander', 'stereo'].map((k) => knob(m, k))
+        strip.prepend(...stackDials)
       }
     } else state.delete(m.id)
-    main.hidden = on
-    if (stack) stack.hidden = !on
-    update()
+    tone.hidden = on
+    for (const n of toneDials) n.hidden = on
+    if (stack) {
+      stack.hidden = !on
+      for (const n of stackDials) n.hidden = !on
+    }
     refresh()
   }
-  function mount(card, content) {
-    main = content
+
+  function mount(card, content, dials, controls) {
+    tone = content
+    strip = dials
+    toneDials = controls
     card.showField = (key) => {
-      if (Object.hasOwn(stackControls, key)) switchTo(true)
-      else if (main.querySelector('[data-knob="' + m.id + '.' + key + '"]')) switchTo(false)
+      if (Object.hasOwn(stackControls, key)) tab.parameter.set(1)
+      else if (!shared(key)) tab.parameter.set(0)
     }
-    if (state.has(m.id)) switchTo(true)
-    else update()
+    if (state.has(m.id)) show(true)
   }
-  return { tab, mount }
+  return { tab, mount, shared }
 }

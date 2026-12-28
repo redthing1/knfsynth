@@ -92,7 +92,16 @@ export function oscillatorUse(s, m, key) {
   if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
   if (mode && key === 'level') return { label: 'Direct to amp' }
   if (!Object.hasOwn(stackControls, key)) return
-  if (key !== 'unison' && s.val(m, 'unison') === 1) return { idle: true, label: 'One voice' }
+  if (key === 'wander') return
+  if (key === 'wanderRate') {
+    if (!s.val(m, 'wander') && !s.targets.has(m.id + '.wander'))
+      return { idle: true, label: 'Wander is off' }
+    return
+  }
+  const voices = s.val(m, 'unison')
+  if (key !== 'unison' && voices === 1) return { idle: true, label: 'One voice' }
+  if (key === 'spacing' && voices < 4)
+    return { idle: true, label: 'Add an inner pair with four or more voices' }
   const clock = mode?.id === 'sync'
   if (mode && (clock || key === 'stereo')) {
     const audible = hasLevel(s, m)

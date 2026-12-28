@@ -139,10 +139,12 @@ void source_voices::render(
         } else {
           bank.render(model, nullptr, slice, input, out);
         }
+        cursor = m.wander() ? bank.wander_cursor() : -1;
       },
       [&](harmonic_voice& wave) {
         out.monitor_detail = outlet != 0;
         wave.oscillator.render(model, &wave.harmonics, slice, input, out);
+        cursor = m.wander() ? wave.oscillator.wander_cursor() : -1;
       },
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },
       [&](field_source& field) {

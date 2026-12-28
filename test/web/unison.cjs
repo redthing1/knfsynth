@@ -50,6 +50,56 @@ test('Unison places centred pairs in cents and alternates their stereo sides', (
   }
 })
 
+test('A drag on an inner pair changes spacing without moving the edges, pan or phase', () => {
+  for (const n of [4, 5, 12, 16]) {
+    const { src } = setup('osc', n)
+    Object.assign(src, { detune: 28, stereo: 100 })
+    const linear = math.unison(src)
+    for (const spacing of [-100, -33, 0, 57, 100]) {
+      const result = math.unison({ ...src, spacing })
+      for (const [i, v] of result.entries()) {
+        assert.equal(v.phase, linear[i].phase)
+        assert.equal(v.pan, linear[i].pan)
+        if (!v.pan || Math.abs(v.pan) === 1) {
+          assert.equal(v.cents, linear[i].cents)
+        } else {
+          const drag = math.unisonSpacing(Math.abs(v.pan), Math.abs(v.cents) / src.detune)
+          assert.ok(Math.abs(drag - spacing) < 1e-9)
+        }
+      }
+    }
+  }
+})
+
+test('Wander is independent on each voice, repeatable and immune to host block boundaries', () => {
+  for (const kind of oscillators) {
+    for (const n of [1, 16]) {
+      const { p, src } = setup(kind, n)
+      const reference = play(p)(9600)
+      Object.assign(src, { wander: 7, wanderRate: 1.35, spacing: -64 })
+      const drift = play(p)(9600)
+      const clock = drift.info().cursor[src.id]
+      assert.ok(Number.isFinite(clock))
+      const base = math.unison(src)
+      const voices = math.unison(src, clock)
+      const offsets = voices.map((v, i) => v.cents - base[i].cents)
+      assert.ok(offsets.every((v) => Math.abs(v) <= 7))
+      assert.equal(new Set(offsets).size, n)
+      assert.ok(difference(drift.samples, reference.samples) > 0.001)
+      const render = play(p)
+      let at = 0
+      for (const frames of [1, 63, 89, 2303, 7144]) {
+        const next = render(frames)
+        for (const ch of ['samples', 'right']) {
+          const error = difference(next[ch], drift[ch].subarray(at, at + frames))
+          assert.ok(error < 1e-6, kind + ' ×' + n + ' · ' + error)
+        }
+        at += frames
+      }
+    }
+  }
+})
+
 test('All oscillator models keep the centre while opening into stereo, including isolated bands', () => {
   for (const kind of oscillators) {
     const { p, b, src } = setup(kind)

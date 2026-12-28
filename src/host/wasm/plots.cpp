@@ -181,11 +181,11 @@ const double* transfer(unsigned kind, double freq, double key, double rate) KNF_
   return result.data();
 }
 
-const double* unison(unsigned kind) KNF_EXPORT(unison) {
+const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
   if (kind >= unsigned(module_kind::count) || !is_oscillator(module_kind(kind))) {
     return nullptr;
   }
-  const dsp::unison_layout layout(read(module_kind(kind)));
+  const dsp::unison_layout layout(read(module_kind(kind)), cursor);
   static std::array<double, 1 + 3 * limits::unison> view;
   view[0] = layout.count;
   unsigned next = 1;
@@ -196,6 +196,10 @@ const double* unison(unsigned kind) KNF_EXPORT(unison) {
     view[next++] = pos.pan;
   }
   return view.data();
+}
+
+double unison_spacing(double distance, double tuning) KNF_EXPORT(unison_spacing) {
+  return dsp::unison_layout::spacing_for(distance, tuning);
 }
 
 const double* chorus(double phase) KNF_EXPORT(chorus) {

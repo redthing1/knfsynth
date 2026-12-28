@@ -38,8 +38,9 @@ struct unison_layout {
     double cents, phase, pan;
   };
 
-  explicit unison_layout(const control_values& m) noexcept;
+  explicit unison_layout(const control_values& m, double cursor = -1) noexcept;
   position placement(unsigned slot) const noexcept;
+  static double spacing_for(double distance, double tuning) noexcept;
 
   unsigned first() const noexcept {
     return 1 - count % 2;
@@ -50,7 +51,7 @@ struct unison_layout {
   }
 
   unsigned count;
-  double gain, detune, scatter, stereo;
+  double gain, detune, scatter, stereo, spacing, wander, position_in_walk;
 };
 
 class oscillator_bank {
@@ -62,10 +63,15 @@ class oscillator_bank {
   // slot zero supplies the sync clock even when only pairs are audible.
   std::array<member, 1 + 2 * (limits::unison / 2)> members{};
   unsigned active{}, resumed{};
+  double walk{};
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
   void seek(double position) noexcept;
+
+  double wander_cursor() const noexcept {
+    return walk;
+  }
 
   double position() const noexcept {
     return members.front().oscillator.position;

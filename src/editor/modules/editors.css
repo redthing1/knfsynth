@@ -872,27 +872,49 @@
   right: 0;
 }
 
-.knf .source-tools .stack-tab {
-  padding-inline: 5px;
-  gap: 4px;
+.knf .tone-pages {
+  grid-template-columns: auto auto;
   flex: none;
-  color: var(--knf-muted);
-  font-size: 10.5px;
 }
-.knf .stacked .stack-count,
-.knf .stack-head.stacked .kf-number {
-  color: var(--knf-ink);
+.knf .tone-pages .segment {
+  gap: 3px;
+  padding-inline: 4px;
 }
 .stack-count {
   font-variant-numeric: tabular-nums;
 }
-.knf .stack-head {
-  gap: 2px;
-  flex: none;
+.knf .parameters .kf-number:has(+ .kf-steps) {
+  width: calc(var(--knf-number-width) - 12px);
 }
-.knf .stack-head .kf-number {
-  --knf-number-width: 25px;
-  --knf-button: 18px;
+.plot.unison .wanders {
+  stroke: var(--knf-gold);
+  opacity: 0.68;
+  vector-effect: non-scaling-stroke;
+}
+.plot.unison.crowded .placement {
+  width: 9px;
+  height: 9px;
+  border-width: 1px;
+}
+@container (width < 355px) {
+  .plot.unison.crowded .placement {
+    width: 7px;
+    height: 7px;
+  }
+  .plot.unison.crowded .placement:before {
+    height: 3px;
+    width: 1px;
+  }
+}
+.plot.unison .drifting {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: var(--knf-gold);
+  height: 5px;
+  width: 5px;
+  transform: translate(-50%, -50%);
+  z-index: 1;
 }
 .plot.unison .legend {
   left: 50%;

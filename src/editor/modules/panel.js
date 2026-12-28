@@ -340,13 +340,17 @@ function modulePanel(m, big = false, tree = false) {
   if (synths.includes(m.kind)) card.append(sourceTools(m, stack))
   const mid = moduleBody(m, big)
   const controls = []
+  const tone = []
   for (const item of dials(m, big)) {
     const [key, caption] = typeof item === 'string' ? [item] : item
-    if (available(editor.session, m, key)) controls.push(knob(m, key, caption))
+    if (!available(editor.session, m, key)) continue
+    const control = knob(m, key, caption)
+    controls.push(control)
+    if (stack && !stack.shared(key)) tone.push(control)
   }
   const bottom = row('rotaries', controls)
   card.append(mid, bottom)
-  if (stack) stack.mount(card, mid)
+  if (stack) stack.mount(card, mid, bottom, tone)
   return card
 }
 

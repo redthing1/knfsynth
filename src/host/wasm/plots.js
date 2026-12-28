@@ -168,14 +168,15 @@ export function plots(api) {
     resonances,
     contourPosition: api.contour_position,
     traceContour,
-    unison(m) {
-      const at = api.unison(set(m.kind, m)) / 8
+    unison(m, cursor = -1) {
+      const at = api.unison(set(m.kind, m), cursor) / 8
       if (!at) throw Error('Unknown oscillator')
       return Array.from({ length: values[at] }, (_, i) => {
         const start = at + 1 + i * 3
         return { cents: values[start], phase: values[start + 1], pan: values[start + 2] }
       })
     },
+    unisonSpacing: api.unison_spacing,
     clockTime: (seq, e) => api.onset(seq.bpm, seq.swing, e.step, e.offset),
 
     cutoff(m, key, rate) {
