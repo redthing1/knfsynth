@@ -12,8 +12,9 @@ inline constexpr double filter_exchange_seconds = .006;
 
 inline bool needs_alignment(const control_values& m) noexcept {
   const auto kind = m.kind();
-  return (kind == module_kind::transistor || kind == module_kind::edge) && m.on() &&
-         m.mix() > 0;
+  return (kind == module_kind::transistor || kind == module_kind::edge ||
+          kind == module_kind::sweep) &&
+         m.on() && m.mix() > 0;
 }
 
 // a fixed delay can line up one frequency while cancelling another.

@@ -36,7 +36,7 @@ function bass() {
 }
 
 const render = (p, node, outlet) => play(p, node, outlet)(3600)
-test('one stack goes into the resonant filter, the other stays clean through a delayed amp', () => {
+test('a filtered stack and its dry sibling line up through a delayed amp', () => {
   const { p, b, low, upper } = bass()
   const dry = render(p)
   upper.on = 0
@@ -48,12 +48,18 @@ test('one stack goes into the resonant filter, the other stays clean through a d
   const before = render(p, mix, 'input')
   const full = render(p)
   const top = render(p, path)
+  // silence the source while keeping the converter in the join.
+  upper.on = 0
+  const aligned = render(p)
+  upper.on = 1
+  const energy = (samples) => samples.reduce((sum, x) => sum + x * x, 0)
+  assert.ok(Math.abs(energy(aligned.samples) / energy(bottom.samples) - 1) < 0.01)
   assert.ok(difference(top.samples, top.right) > 1e-4)
   assert.ok(difference(full.samples, dry.samples) > 1e-4)
   for (const key of ['samples', 'right']) {
     // grouping rounds each partial sum once before the final float addition.
     assert.ok(difference(before[key], dry[key]) < 1e-8)
-    const sum = top[key].map((x, i) => x + bottom[key][i])
+    const sum = top[key].map((x, i) => x + aligned[key][i])
     assert.ok(difference(sum, full[key]) < 1e-7)
   }
   path.on = 0

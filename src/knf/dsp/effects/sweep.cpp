@@ -95,7 +95,8 @@ void sweep_state::run(
     cutoff_motion pitch,
     filter_audio audio,
     double& peak,
-    double idle_rate
+    double rate,
+    bool gated
 ) noexcept {
   const shape mix(m, pitch.base);
   loop filter(mix, m.push());
@@ -115,7 +116,8 @@ void sweep_state::run(
     return oversample(*this, input, pitch, balance, step);
   };
 
-  resonate(*this, audio, pitch, {mix.trim, m.mix() * .01, 0}, idle_rate, process);
+  const filter_mix balance{mix.trim, m.mix() * .01, signal::switch_step(rate)};
+  resonate(*this, audio, pitch, balance, gated ? 0 : rate, process);
   peak = std::max(peak, filter.peak * filter.peak - 1);
 }
 

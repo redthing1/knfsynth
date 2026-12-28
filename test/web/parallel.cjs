@@ -11,6 +11,7 @@ const { build } = require('../../src/editor/model/create.js')
 const {
   insert,
   addPad,
+  addSource,
   addPart,
   route,
   addMod,
@@ -67,6 +68,34 @@ test('editing the dry path keeps the same hit through bypass and a filter change
     left(message)
     right(message)
     compare(199)
+  }
+})
+
+test('Sweep and a four-step filter keep their attack when joined under cutoff FM', () => {
+  for (const kind of ['edge', 'transistor']) {
+    const { patch, part, pad } = strike(true)
+    patch.main.level = -30
+    part.amp.wait = 3.7
+    const driver = addSource(patch, part, 'osc', { pitch: 31, level: 0, restart: 0 })
+    const [a, b] = insert(patch, part, 'parallel').lanes
+    const controls = { driver: driver.id, cut: 11700, q: 61, push: 17, fm: 19 }
+    insert(patch, a, 'sweep', controls)
+    insert(patch, b, kind, controls)
+    const hit = () => renderNote(patch, { keys: [43], pad: pad.id, frames: 2903 })
+    const both = hit()
+    b.on = 0
+    const first = hit()
+    a.on = 0
+    b.on = 1
+    const second = hit()
+    assert.ok(first.some((x) => Math.abs(x) > 1e-4))
+    assert.ok(second.some((x) => Math.abs(x) > 1e-4))
+    assert.ok(
+      difference(
+        both,
+        first.map((x, i) => x + second[i])
+      ) < 1e-7
+    )
   }
 })
 

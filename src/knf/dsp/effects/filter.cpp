@@ -191,7 +191,7 @@ void filter_state::run(
   if (settings.kind() == module_kind::filter) {
     run_svf(select<filter_registers>(circuit), settings, frequency, audio);
   } else if (settings.kind() == module_kind::sweep) {
-    select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, gated ? 0 : rate);
+    select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, rate, gated);
   } else if (settings.kind() == module_kind::transistor) {
     select<transistor_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::edge) {

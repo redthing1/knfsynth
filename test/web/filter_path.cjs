@@ -61,7 +61,8 @@ test('A dry return, nested filters, levels, wet mix and bypass match the audio p
 test('a bright parallel blend keeps the circuit phase without a converter notch', () => {
   for (const [kind, hz] of [
     ['transistor', 6100],
-    ['edge', 6624]
+    ['edge', 6624],
+    ['sweep', 11488]
   ]) {
     const p = build('Open')
     const b = addPart(p)

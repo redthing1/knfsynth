@@ -4,6 +4,7 @@
 
 #include <array>
 #include <complex>
+#include <type_traits>
 
 namespace knf::dsp {
 
@@ -65,41 +66,6 @@ std::complex<double> halfband_response(
   const double other = frequency - std::copysign(1., frequency);
   return .25 / step * (base * base * inner(.5 * frequency) - image * image * inner(.5 * other));
 }
-
-class oversampler_2x {
-  // relative phase fitted for the passband up to .445 of the host rate.
-  static constexpr std::array taps{
-      .113731233425643, .373455774804628, .646202196588545, .883324917086534
-  };
-
-public:
-  static constexpr unsigned factor = 2;
-  using point = double;
-  using window = std::array<point, factor>;
-
-  using side_input = halfband_leg<taps>;
-
-private:
-  halfband_leg<taps> input, output;
-
-public:
-  window up(double x) noexcept {
-    return input.up(x);
-  }
-
-  double down(const std::array<double, factor>& y) noexcept {
-    return output.down(y[0], y[1]);
-  }
-
-  static std::complex<double> response(double frequency, auto&& inner) noexcept {
-    return halfband_response(taps, frequency, inner);
-  }
-
-  void clear_tiny_values() noexcept {
-    input.clear_tiny_values();
-    output.clear_tiny_values();
-  }
-};
 
 // a harmonic just above nyquist can still fold through the halfband
 // transition. this elliptic low-pass covers that final sliver, with
@@ -164,13 +130,13 @@ struct converter_blend {
   }
 };
 
-// centre the input difference on the sample entering a nonlinear stage.
-// account for that same delay when plotting a wet/dry mix.
-class oversampler_4x {
-public:
-  static constexpr unsigned factor = 4;
+// both rates use the same converter. the circuit runs between the
+// two halfbands or after the second, on its own clock.
+template <unsigned steps> class oversampler {
+  static_assert(steps == 2 || steps == 4);
+  using pair = std::array<double, 2>;
+  using quad = std::array<double, 4>;
 
-private:
   // minimise the half-sample phase error up to .456 and .24 of each input rate.
   static constexpr std::array outer_taps{
       .0647659185227983,
@@ -182,77 +148,91 @@ private:
   };
   static constexpr std::array inner_taps{.1349477896431418, .5796901410893522};
 
-  struct stages {
-    halfband_leg<outer_taps> outer;
-    halfband_leg<inner_taps> inner;
+  using outer_leg = halfband_leg<outer_taps>;
+  using inner_leg = halfband_leg<inner_taps>;
 
-    std::array<double, factor> up(double x) noexcept {
-      const auto [a, b] = outer.up(x);
-      const auto [u, v] = inner.up(a);
-      const auto [w, z] = inner.up(b);
-      return {u, v, w, z};
+  // keep six samples instead of four overlapping triples.
+  struct neighbourhood {
+    std::array<double, 6> values;
+
+    signal::sample_curve operator[](unsigned i) const noexcept {
+      return signal::sample_curve::through(values[i], values[i + 1], values[i + 2]);
     }
 
-    void clear_tiny_values() noexcept {
-      outer.clear_tiny_values();
-      inner.clear_tiny_values();
-    }
-  };
-
-public:
-  using point = signal::sample_curve;
-
-  // keep six samples instead of four overlapping triples. a filter
-  // that needs only the slope pays nothing for the second difference.
-  struct window {
-    std::array<double, factor + 2> values;
-
-    point operator[](unsigned i) const noexcept {
-      return point::through(values[i], values[i + 1], values[i + 2]);
+    quad centres() const noexcept {
+      return {values[1], values[2], values[3], values[4]};
     }
   };
 
-  // the centre sample is one substep behind. interpolate audio and
-  // cutoff on the same clock, including the neighbouring differences.
-  class side_input {
-    stages input;
+  struct input_path {
+    outer_leg outer;
+    inner_leg inner;
     double prior{}, centre{};
 
-  public:
-    window up(double x) noexcept {
-      const auto [u, v, w, next] = input.up(x);
-      const window result{{prior, centre, u, v, w, next}};
+    // the centre lags one substep so both neighbours are available.
+    neighbourhood expand(const pair& x) noexcept {
+      const auto [u, v] = inner.up(x[0]);
+      const auto [w, next] = inner.up(x[1]);
+      const neighbourhood result{{prior, centre, u, v, w, next}};
       prior = w;
       centre = next;
       return result;
     }
 
+    neighbourhood up(double x) noexcept {
+      return expand(outer.up(x));
+    }
+
     void clear_tiny_values() noexcept {
-      input.clear_tiny_values();
+      outer.clear_tiny_values();
+      inner.clear_tiny_values();
       clear_tiny(prior);
       clear_tiny(centre);
     }
   };
 
-private:
-  side_input input;
-  stages output;
+  input_path input;
+  outer_leg outer;
+  inner_leg inner;
   nyquist_guard guard;
   converter_blend blend;
 
-public:
-  window up(double x) noexcept {
-    return input.up(x);
+  double down(const quad& y) noexcept {
+    const double a = inner.down(y[0], y[1]);
+    const double b = inner.down(y[2], y[3]);
+    return guard.process(outer.down(a, b));
   }
 
-  double down(const std::array<double, factor>& y) noexcept {
-    const double a = output.inner.down(y[0], y[1]);
-    const double b = output.inner.down(y[2], y[3]);
-    return guard.process(output.outer.down(a, b));
+  double down(const pair& y) noexcept {
+    // the two-step circuit has already run. keep its output in phase
+    // with a four-step neighbour without two extra nonlinear solves.
+    return down(input.expand(y).centres());
+  }
+
+public:
+  static constexpr unsigned factor = steps;
+  using point = std::conditional_t<steps == 2, double, signal::sample_curve>;
+  using window = std::conditional_t<steps == 2, pair, neighbourhood>;
+  using side_input = std::conditional_t<steps == 2, outer_leg, input_path>;
+
+  window up(double x) noexcept {
+    if constexpr (steps == 2) {
+      return input.outer.up(x);
+    } else {
+      return input.up(x);
+    }
+  }
+
+  static double dry(double x) noexcept {
+    return x;
+  }
+
+  static double dry(signal::sample_curve x) noexcept {
+    return x.value;
   }
 
   double finish(
-      double raw, const std::array<double, factor>& wet, bool active, double step
+      double raw, const std::array<double, steps>& wet, bool active, double step
   ) noexcept {
     const double filtered = down(wet);
     const double amount = blend.approach(active, step);
@@ -261,8 +241,7 @@ public:
 
   // the same traversal around unity for an independently processed path.
   double through(double x) noexcept {
-    const auto source = up(x);
-    return down({source[0].value, source[1].value, source[2].value, source[3].value});
+    return down(input.up(x).centres());
   }
 
   static std::complex<double> reference(double frequency) noexcept {
@@ -270,7 +249,10 @@ public:
   }
 
   static std::complex<double> response(double frequency, auto&& run) noexcept {
-    const auto core = [&](double f) { return std::polar(1., -signal::tau * f) * run(f); };
+    // evaluate the circuit on its own clock in each image band.
+    const auto core = [&](double f) {
+      return std::polar(1., -signal::tau * f) * run(f * (4 / steps));
+    };
     const auto middle = [&](double f) { return halfband_response(inner_taps, f, core); };
     return nyquist_guard::response(frequency) *
            halfband_response(outer_taps, frequency, middle);
@@ -278,9 +260,13 @@ public:
 
   void clear_tiny_values() noexcept {
     input.clear_tiny_values();
-    output.clear_tiny_values();
+    inner.clear_tiny_values();
+    outer.clear_tiny_values();
     guard.clear_tiny_values();
   }
 };
+
+using oversampler_2x = oversampler<2>;
+using oversampler_4x = oversampler<4>;
 
 } // namespace knf::dsp

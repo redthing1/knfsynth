@@ -7,7 +7,6 @@
 #include <limits>
 #include <optional>
 #include <span>
-#include <type_traits>
 
 namespace knf::dsp {
 
@@ -193,23 +192,15 @@ std::array<double, n> oversample(
     const auto result = step(points, at);
     for (unsigned ch = 0; ch < n; ++ch) {
       // mix at the circuit input's phase, before decimation.
-      if constexpr (std::is_same_v<sampler, oversampler_4x>) {
-        wet[ch][phase] =
-            (mix.amount * mix.gain) * result[ch] + (1 - mix.amount) * points[ch].value;
-      } else {
-        wet[ch][phase] = result[ch];
-      }
+      const double dry = sampler::dry(points[ch]);
+      wet[ch][phase] = mix.amount * mix.gain * result[ch] + (1 - mix.amount) * dry;
     }
   }
 
   std::array<double, n> out;
   for (unsigned ch = 0; ch < n; ++ch) {
     auto& converter = filter.sides[ch].oversample;
-    if constexpr (std::is_same_v<sampler, oversampler_4x>) {
-      out[ch] = converter.finish(input[ch], wet[ch], mix.amount > 0, mix.step);
-    } else {
-      out[ch] = input[ch] + mix.amount * (mix.gain * converter.down(wet[ch]) - input[ch]);
-    }
+    out[ch] = converter.finish(input[ch], wet[ch], mix.amount > 0, mix.step);
   }
   return out;
 }

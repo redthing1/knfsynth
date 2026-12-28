@@ -26,7 +26,8 @@ struct sweep_state {
       cutoff_motion pitch,
       filter_audio audio,
       double& peak,
-      double idle_rate = 0
+      double rate,
+      bool gated
   ) noexcept;
 };
 
