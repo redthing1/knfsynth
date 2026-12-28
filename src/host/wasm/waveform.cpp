@@ -9,6 +9,7 @@ namespace {
 
 struct channel {
   dsp::oscillator_bank oscillator;
+  dsp::table_heads heads;
   dsp::harmonic_state harmonics;
   dsp::source_input modulation;
 };
@@ -106,9 +107,15 @@ const float* waveform::render(
       if (m.kind() == module_kind::noise) {
         noise.render(m, slice, buffer.audio);
       } else {
-        auto* spectrum = m.kind() == module_kind::wave ? &state.harmonics : nullptr;
+        const auto model = *settings[i].model;
         const auto* input = receives ? &state.modulation : nullptr;
-        state.oscillator.render(*settings[i].model, spectrum, slice, input, buffer);
+        if (m.kind() == module_kind::table) {
+          const dsp::table_reader reader(slice, input);
+          reader.render(state.heads, state.oscillator, model, buffer);
+        } else {
+          auto* spectrum = m.kind() == module_kind::wave ? &state.harmonics : nullptr;
+          state.oscillator.render(model, spectrum, slice, input, buffer);
+        }
       }
       if (feeds >= 0) {
         channels[feeds].modulation.add(buffer, m, slice);

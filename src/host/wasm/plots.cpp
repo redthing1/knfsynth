@@ -27,10 +27,12 @@ std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
 mode_shape modes;
-// a static trace needs at most two neighbouring cycles on each of two rows.
-std::array<wavetable::point, 4> cycles;
-std::array<wavetable::row, 2> rows;
+// each unison member can sample two positions, each between two rows
+// and two frames. shared neighbours only travel across the bridge once.
+std::array<wavetable::point, 8 * limits::unison> cycles;
+std::array<wavetable::row, 4 * limits::unison> rows;
 table_mode blend;
+table_group selected;
 std::vector<float> period_samples;
 table::coefficients bins;
 dsp::harmonic_state harmonics;
@@ -66,8 +68,8 @@ drawing_data table_for(node_id id, std::span<const wavetable::row> input) {
   auto& current = recent.front().drawing;
   const auto* saved = std::get_if<drawing_ptr<wavetable>>(&current);
   const auto* previous = saved ? saved->get() : nullptr;
-  if (!previous || !previous->matches(input, blend)) {
-    current = make_drawing(wavetable(input, blend, previous));
+  if (!previous || !previous->matches(input, blend, selected)) {
+    current = make_drawing(wavetable(input, blend, previous, selected));
   }
   return current;
 }
@@ -80,6 +82,12 @@ module_spec oscillator(module_kind kind, node_id id, unsigned count) {
   }
   if (kind == module_kind::table && count <= rows.size()) {
     node.drawing = table_for(id, {rows.data(), count});
+    // the editor passes the positions of the sounding voice. freeze the
+    // two heads while drawing a single cycle through the same player.
+    node.base[param::clock] = 3;
+    if (selected.first) {
+      node.base[param::group_clock] = 3;
+    }
   }
   return node;
 }
@@ -556,13 +564,20 @@ const float* wave_synthesize() KNF_EXPORT(wave_synthesize) {
 }
 
 bool wave_row(
-    unsigned index, double at, unsigned start, unsigned length, unsigned mode
+    unsigned index,
+    double at,
+    unsigned start,
+    unsigned length,
+    unsigned mode,
+    unsigned first,
+    unsigned last
 ) KNF_EXPORT(wave_row) {
   if (index >= rows.size() || start >= cycles.size() || length > cycles.size() - start ||
       mode >= std::size(catalog::table_modes)) {
     return false;
   }
   blend = table_mode(mode);
+  selected = {first, last};
   rows[index] = {at, std::span(cycles).subspan(start, length)};
   return true;
 }

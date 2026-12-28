@@ -9,9 +9,9 @@ using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<
 
 class monitor : public player::note_listener, private player::meter_sink {
   // each source and insert chain can fill independently. a moving table
-  // uses eight records. a resonator sends one header and two mode arrays.
+  // uses up to eleven records. a resonator sends one header and two mode arrays.
   static constexpr unsigned header = 16;
-  static constexpr auto records = limits::parts * (5 + 8 * limits::chain) +
+  static constexpr auto records = limits::parts * (5 + 11 * limits::chain) +
                                   player::input_count + 1 + 3 * limits::modulators +
                                   limits::routes;
   static constexpr auto inserts = limits::parts * limits::chain + limits::bus;

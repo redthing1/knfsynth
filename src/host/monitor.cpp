@@ -11,6 +11,7 @@ constexpr unsigned scan_port = 16 + limits::ports;
 constexpr unsigned held_port = scan_port + 7;
 constexpr unsigned cutoff_port = held_port + 1;
 constexpr unsigned ringing_port = cutoff_port + 2;
+constexpr unsigned group_port = ringing_port + 1;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -118,6 +119,11 @@ void monitor::table(
   record(first + 4, id, head.pass.full);
   record(first + 5, id, head.pass.upper);
   record(first + 6, id, head.pass.gain);
+  if (head.group_x >= 0) {
+    record(group_port, id, head.group_x * 100);
+    record(group_port + 1, id, head.group_y * 100);
+    record(group_port + 2, id, head.group_returning);
+  }
 }
 
 void monitor::cursor(node_id id, double value) noexcept {

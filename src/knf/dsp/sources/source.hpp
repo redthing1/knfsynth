@@ -194,11 +194,22 @@ public:
   struct table_meter {
     double x, y, returning;
     table_passband pass;
+    double group_x, group_y, group_returning;
   };
 
   table_meter head(unsigned slot) const noexcept {
     const auto position = engines.get<oscillator_bank>(slot).position();
-    return {position.x, position.y, edits->notes[slot].heads.main.returning(), position.pass};
+    const auto& heads = edits->notes[slot].heads;
+    const auto& group = heads.group.positions.front();
+    return {
+        position.x,
+        position.y,
+        heads.main.returning(),
+        position.pass,
+        group.x,
+        group.y,
+        heads.group.path.returning()
+    };
   }
 
   double cursor(unsigned slot) const noexcept {

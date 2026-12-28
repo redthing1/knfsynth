@@ -104,7 +104,7 @@ function map(m) {
   })
   activePlot(plot, m, (info) => {
     const scan = info?.scan?.[m.id]
-    if (!scan) {
+    if (scan?.seek == null) {
       active('')
       if (info) head(...point(m, start, info.controls))
       else head(-1, 0)

@@ -5,6 +5,7 @@ import {
   limits,
   fields as patchFields,
   defs,
+  followScan,
   kinds,
   contactPoint
 } from '../../knf/patch/catalog.js'
@@ -53,8 +54,22 @@ export function plots(api) {
     new Float32Array(buffer, offset, samples.length).set(samples)
   }
 
-  // a waveform shows the centre oscillator at fixed controls. keep the
-  // original knot positions so the player chooses the same interpolation.
+  function unison(m, cursor = -1) {
+    const at = api.unison(set(m.kind, m), cursor) / 8
+    if (!at) throw Error('Unknown oscillator')
+    return Array.from({ length: values[at] }, (_, i) => {
+      const start = at + 1 + i * 4
+      return {
+        cents: values[start],
+        phase: values[start + 1],
+        pan: values[start + 2],
+        lane: values[start + 3]
+      }
+    })
+  }
+
+  // keep the original knots so every head sees the same interpolation
+  // as the playing voice, including members spread over different rows.
   function neighbours(points, percent) {
     const [a, b, mix] = framesAt(points, (percent || 0) * 0.01)
     return mix === 0 ? [a] : mix === 1 ? [b] : [a, b]
@@ -63,16 +78,40 @@ export function plots(api) {
   function waveData(m) {
     if (m.kind === 'wave') drawing(m)
     if (m.kind !== 'table') return 0
-    const { blend, rows } = gridOf(m.cycles)
-    const range = neighbours(rows, m.row)
+    const { blend, rows, group } = gridOf(m.cycles)
+    const separate = group && m.groupClock != null && m.groupClock !== followScan
+    const [first, last] = separate ? group : [0, 0]
     const mode = blendIndex(blend)
-    let start = 0
-    for (const [i, row] of range.entries()) {
-      const frames = neighbours(row.frames, m.seek)
-      if (!api.wave_row(i, row.at, start, frames.length, mode)) throw Error('Invalid wavetable row')
-      for (const frame of frames) writeCycle(start++, frame)
+    const visible = new Map()
+    function include(x, y) {
+      for (const row of neighbours(rows, y)) {
+        if (!visible.has(row)) visible.set(row, new Set())
+        const frames = visible.get(row)
+        for (const frame of neighbours(row.frames, x)) frames.add(frame)
+      }
     }
-    return range.length
+    const spread = m.spreadX || m.spreadY || (separate && (m.groupSpreadX || m.groupSpreadY))
+    if (m.unison > 1 && spread) {
+      for (const { lane } of unison(m)) {
+        include(m.seek + lane * m.spreadX, m.row + lane * m.spreadY)
+        if (separate)
+          include(m.groupSeek + lane * m.groupSpreadX, m.groupRow + lane * m.groupSpreadY)
+      }
+    } else {
+      include(m.seek, m.row)
+      if (separate) include(m.groupSeek, m.groupRow)
+    }
+
+    let start = 0
+    let index = 0
+    for (const row of rows) {
+      const frames = visible.get(row)
+      if (!frames) continue
+      if (!api.wave_row(index++, row.at, start, frames.size, mode, first, last))
+        throw Error('Invalid wavetable row')
+      for (const frame of row.frames) if (frames.has(frame)) writeCycle(start++, frame)
+    }
+    return index
   }
 
   function blendCycle(a, b, t, blend) {
@@ -285,19 +324,7 @@ export function plots(api) {
         levels: values.slice(at + 7, at + 7 + values[at + 6])
       }
     },
-    unison(m, cursor = -1) {
-      const at = api.unison(set(m.kind, m), cursor) / 8
-      if (!at) throw Error('Unknown oscillator')
-      return Array.from({ length: values[at] }, (_, i) => {
-        const start = at + 1 + i * 4
-        return {
-          cents: values[start],
-          phase: values[start + 1],
-          pan: values[start + 2],
-          lane: values[start + 3]
-        }
-      })
-    },
+    unison,
     unisonSpacing: api.unison_spacing,
     clockTime: (seq, e) => api.onset(seq.bpm, seq.swing, e.step, e.offset),
 

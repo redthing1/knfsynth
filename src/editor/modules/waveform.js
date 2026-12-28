@@ -107,7 +107,7 @@ export function waveform(m) {
       const snap = g.trace('motion-line')
       active(g, m, (i) => {
         const stretched = signal(owner.amp, 'duration', i?.controls) !== val(owner.amp, 'duration')
-        const scan = table && val(m, 'clock') !== 3
+        const scan = table && (val(m, 'clock') !== 3 || i?.scan?.[m.id]?.groupSeek != null)
         snap(i && (moving || stretched || scan) ? shape(i) : '')
       })
     }

@@ -603,7 +603,7 @@ test('a longer cycle keeps its pitch and resolution through drawing, blending an
   }
 })
 
-test('the centre trace uses the same four neighbours as the playing voice across uneven rows', () => {
+test('the waveform reads both positions for each unison member across uneven rows', () => {
   const { m, p } = table()
   const n = limits.tableSamples
   const rows = [0, 0.22, 0.57, 1].map((at, r) => ({
@@ -619,14 +619,20 @@ test('the centre trace uses the same four neighbours as the playing voice across
   const b = new Float32Array(128)
   const rate = 48000
   Object.assign(m, { seek: 52, row: 33, phase: 0, width: 0, cycles: { blend: 'spectral', rows } })
-  validate(p)
-  for (const [seek, row] of [
-    [0, 0],
-    [52, 33],
-    [25, 22],
-    [100, 100]
+  const stack = { unison: 5, spreadX: 48, spreadY: 33, stereo: 0 }
+  const separate = { groupClock: 3, groupSeek: 92, groupRow: 89 }
+  for (const settings of [
+    { seek: 0, row: 0 },
+    { seek: 52, row: 33 },
+    { seek: 25, row: 22 },
+    { seek: 100, row: 100 },
+    { seek: 11, row: 7, ...separate },
+    { ...stack, groupSpreadX: 65, groupSpreadY: 51 },
+    { groupSeek: 12, groupRow: 8 }
   ]) {
-    Object.assign(m, { seek, row })
+    Object.assign(m, settings)
+    if (m.groupClock === 3) m.cycles.group = [3, 5]
+    validate(p)
     const expected = math.waveform(m, rate, [], 60).samples.slice()
     const player = engine(rate)
     player.message({ type: 'program', patch: p })

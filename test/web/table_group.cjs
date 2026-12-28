@@ -110,6 +110,34 @@ test('the selected harmonics can travel independently without a second oscillato
   }
 })
 
+test('the group reports its own playhead when the rest stays still', () => {
+  const { p, m } = sweep()
+  p.links = []
+  Object.assign(m, {
+    clock: 3,
+    groupClock: 1,
+    groupTime: 100,
+    groupSeek: 10,
+    groupEnd: 60,
+    groupRow: 70,
+    groupEndRow: 20,
+    groupFade: 20
+  })
+  m.cycles.group = [3, 7]
+
+  const live = play(p)
+  const { post, info } = live(1920)
+  const half = info().scan[m.id]
+  assert.equal(half.seek, undefined)
+  assert.ok(Math.abs(half.groupSeek - 35) < 0.001)
+  assert.ok(Math.abs(half.groupRow - 45) < 0.001)
+  live(2368)
+  assert.ok(info().scan[m.id].groupHome > 0.3)
+  post({ type: 'panel', changes: [{ id: m.id, key: 'groupClock', value: followScan }] })
+  live(256)
+  assert.equal(info().scan[m.id], undefined)
+})
+
 test('detaching a group during a loop return and rejoining it preserve the held chord', () => {
   const { p, m } = sweep()
   p.links = []
