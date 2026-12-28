@@ -85,14 +85,23 @@ const knob = (m, k, caption, attrs = {}) =>
   )
 const number = (m, k, attrs = {}) => field(m, k, controlNumber(param(m, k), attrs))
 const fader = (m, k, attrs = {}) => field(m, k, controlFader(param(m, k), attrs))
-// the thumb and readout share an assignment and stroke override.
-function level(m, k, style) {
-  const p = param(m, k)
-  const thumb = controlFader(p, { horizontal: true })
-  const box = field(m, k, thumb)
-  thumb.after(field(m, k, controlNumber(p), false))
-  box.classList.add('level', style)
+// a secondary readout shares the assignment and stroke override.
+function readout(box, m, k, format) {
+  const display = controlNumber(param(m, k), { format })
+  box.firstChild.after(field(m, k, display, false))
   return box
+}
+
+function level(m, k, style) {
+  const box = fader(m, k, { horizontal: true })
+  box.classList.add('level', style)
+  return readout(box, m, k)
+}
+
+function dialValue(m, k, caption, options, format) {
+  const box = knob(m, k, caption, options)
+  box.classList.add('dial-value')
+  return readout(box, m, k, format)
 }
 
 function choice(m, k, attrs = {}) {
@@ -221,6 +230,7 @@ export {
   knob,
   number,
   fader,
+  dialValue,
   level,
   choice,
   toggle,

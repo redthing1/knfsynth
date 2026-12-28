@@ -7,11 +7,12 @@ import { available } from '../model/assignment.js'
 import { upstream } from '../model/movements.js'
 import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
 import { get, part, val, tint, editor, clipboard } from '../workspace/context.js'
-import { power } from '../workspace/controls.js'
+import { power, segments } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
-import { openField, follow } from '../workspace/navigation.js'
+import { openField, openGroup, follow } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
+import { depths } from './depths.js'
 import { sources, sourceEditor } from './motion.js'
 import { keepButton } from './strip.js'
 import { together } from './together.js'
@@ -67,18 +68,22 @@ function destinations(from) {
     )
 }
 
-function linkRow(l) {
+function linkRow(l, columns) {
   const s = editor.session
   const target = get(l.to)
   const b = part(l.to)
   const pad = s.p.pads.find((d) => d.id === b?.pad)
   const name = [pad?.name, patchTitle(s.p, target, l.key)].filter(Boolean).join(' · ')
   const active = available(s, target, l.key)
+  const label = columns ? columns.caption(l, target) : name
   const go = short(
     'Reveal ' + name + (active ? '' : ' · tracking resumes on a part'),
-    active ? name : 'Part only · ' + name,
+    active ? label : 'Part only · ' + label,
     () => {
-      openField(l.to, l.key)
+      // a modulation destination normally opens in this same dock.
+      // give it a full editor above so the source remains in reach.
+      if (columns && modulators.includes(target.kind)) openGroup(name, [l.to + '.' + l.key])
+      else openField(l.to, l.key)
       const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
       if (box) {
         into(box, $('#editors'))
@@ -87,35 +92,29 @@ function linkRow(l) {
     },
     'key destination'
   )
-  const parts = routeControls(l, (from) => follow({ from }, l.id, editor.view.routeBack))
   if (!b) go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
-  const r = tint(
-    row(
-      'link-row',
-      row(
-        'link-input',
-        power(l),
-        parts.input,
-        parts.multiplier,
-        parts.viaLevel || span('via-space'),
-        parts.scale,
-        parts.curve
-      ),
-      row(
-        'link-output',
-        parts.amount,
-        parts.depth,
-        symbol('right'),
-        go,
-        parts.follow,
-        parts.options
-      )
-    ),
-    get(l.from)
-  )
+  const r = columns ? columns.column(l, target, go) : fullRow(l, go)
+  tint(r, get(l.from))
   r.dataset.route = l.id
   live(r, (n) => n.classList.toggle('muted', !active || !val(l, 'on')))
   return r
+}
+
+function fullRow(l, go) {
+  const parts = routeControls(l, (from) => follow({ from }, l.id, editor.view.routeBack))
+  return row(
+    'link-row',
+    row(
+      'link-input',
+      power(l),
+      parts.input,
+      parts.multiplier,
+      parts.viaLevel || span('via-space'),
+      parts.scale,
+      parts.curve
+    ),
+    row('link-output', parts.amount, parts.depth, symbol('right'), go, parts.follow, parts.options)
+  )
 }
 
 function routeTable() {
@@ -138,7 +137,24 @@ function routeTable() {
       short('Show all connections', 'All', () => follow()),
       symbol('right')
     )
-  top.append(span('where', title), gap())
+  const links = assignments()
+  const bySource = f.from && links.length
+  const single = bySource && links.length === 1
+  const columns = bySource && (single || !f.curves) && depths(get(f.from), links)
+  top.append(span('where', title))
+  if (columns?.factor) top.append(columns.factor)
+  if (links.length) top.append(span('route-count', String(links.length)))
+  top.append(gap())
+  if (bySource && !single) {
+    top.append(
+      segments(
+        'Edit assignments',
+        ['Depths', 'Curves'],
+        f.curves ? 'Curves' : 'Depths',
+        (_, index) => follow({ from: f.from, curves: index === 1 }, editor.view.route, back)
+      )
+    )
+  }
   if (f.to) {
     const keep = keepButton(get(f.to), f.key)
     if (keep) top.append(keep)
@@ -167,7 +183,6 @@ function routeTable() {
   }
   list.addEventListener('pointerdown', select)
   list.addEventListener('focusin', select)
-  const links = assignments()
   if (f.from) {
     const editors = together.button(
       title,
@@ -175,7 +190,8 @@ function routeTable() {
     )
     if (editors) top.insertBefore(editors, top.lastChild)
   }
-  for (const l of links) list.append(linkRow(l))
+  if (columns) list.classList.add('depths')
+  for (const l of links) list.append(linkRow(l, columns))
   if (!links.length) {
     if (f.to) list.append(quickSources(f, showLink))
     else
@@ -188,8 +204,6 @@ function routeTable() {
         )
       )
   }
-  if (links.length)
-    top.insertBefore(span('route-count', String(links.length)), top.querySelector('.kf-slot'))
   const out = panel('connections inset', top, list)
   const source = f.from && get(f.from)
   if (modulators.includes(source?.kind)) {

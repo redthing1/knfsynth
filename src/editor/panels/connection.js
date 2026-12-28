@@ -182,31 +182,50 @@ function sharedFollow(l) {
   return row('shared-follow', span('kf-caption', defs.route.follow.name), field)
 }
 
-function routeControls(l, visit) {
-  const src = get(l.from)
+function signedDepth(l) {
+  const level = param(l, 'amount')
+  return (value) => (value > 0 ? '+' : '') + level.format(value)
+}
+
+function routeOptions(l) {
+  return menu('Connection options', () => actions(l), '', 'plain')
+}
+
+function responseControls(l, visit) {
   const via = get(l.via)
-  const input = source(src, 'source', src.name, () => visit(src.id))
   const multiplier = menu(
     'Scale this connection with another source',
     () => viaChoices(l, visit),
     via ? '× ' + via.name : '× Via',
     'key via'
   )
-  const level = param(l, 'amount')
-  const depth = number(l, 'amount', {
-    format: (value) => (value > 0 ? '+' : '') + level.format(value)
-  })
   return {
-    input,
     multiplier,
-    depth,
-    amount: knob(l, 'amount', '', { accent: 'var(--ink)' }),
     viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
     scale: choice(l, 'scale', { arrows: false }),
     curve: plotRoute(l),
-    follow: !part(l.to) && !motionTargets.includes(get(l.to).kind) && sharedFollow(l),
-    options: menu('Connection options', () => actions(l), '', 'plain')
+    follow: !part(l.to) && !motionTargets.includes(get(l.to).kind) && sharedFollow(l)
   }
 }
 
-export { connect, pasteResponse, sourceChoices, quickSources, routeControls }
+function routeControls(l, visit) {
+  const src = get(l.from)
+  return {
+    ...responseControls(l, visit),
+    input: source(src, 'source', src.name, () => visit(src.id)),
+    depth: number(l, 'amount', { format: signedDepth(l) }),
+    amount: knob(l, 'amount', '', { accent: 'var(--ink)' }),
+    options: routeOptions(l)
+  }
+}
+
+export {
+  connect,
+  pasteResponse,
+  sourceChoices,
+  quickSources,
+  responseControls,
+  routeControls,
+  routeOptions,
+  signedDepth
+}

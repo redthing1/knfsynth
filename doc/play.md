@@ -46,7 +46,7 @@ For a different engine, click the name on the module. A count beside an alternat
 
 Hover a source to see its reach. The moving tick shows the current value. Click the source to see all its assignments. **Esc** brings you back. Drag a source to another control, or click the mark under a control and choose **+ New**.
 
-To scale a response twice, click its **×** menu and choose **Multiply by…**. Or add **Combine** from **+ Mod**. Click either input to edit the sources feeding it.
+For multiple destinations, choose **Curves** to edit how they respond. To scale a response twice, click its **×** menu and choose **Multiply by…**. Or add **Combine** from **+ Mod**. Click either input to edit the sources feeding it.
 
 Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click **Edit**, right-click a frame and paste. You can also drop a single-cycle WAV on the drawing. The entire cut or file becomes one period.
 
@@ -75,6 +75,8 @@ In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring**
 ## Vary individual notes
 
 Play [Inlay](../web/index.html#inlay/desk). Two voices hold. The moving note keeps the second place in **Fingers**. Pull the second bar down, switch **Held** to **Cycle**, then turn **Lean** down to hear the chord without those differences.
+
+Click **Fingers**. Under **Amp · Attack**, turn **Base** to soften every key. Turn **Depth** below zero to make positive bars attack faster. Click **Lean** beside the × to set how much it scales each depth. Click **Bloom · Attack** to edit that envelope above the assignments. **Esc** returns to the previous lower panel.
 
 Choose **+ Mod → Variation**. Drag its name onto **Fine**, **Pan** or a filter cutoff. Drag across the bars to draw offsets. Shift-drag to adjust one, Alt-click for a number. Click the arrow count beside the name to change assignment depths.
 

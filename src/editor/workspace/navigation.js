@@ -83,7 +83,24 @@ function dockPosition() {
   return { aux, fold, raised, follow, route, routeBack, linkScroll }
 }
 
-function follow(f = {}, route = '', back = null) {
+function returnDock() {
+  const { view: v, session } = editor
+  if (v.returnTo) return null
+  if (v.aux === 'Routes') return v.routeBack
+
+  // follow a chain of assignments and return to the original instrument in one step.
+  const previous = dockPosition()
+  return {
+    title: previous.aux,
+    side: session.active,
+    restore() {
+      Object.assign(editor.view, previous)
+      editor.redraw.dock()
+    }
+  }
+}
+
+function follow(f = {}, route = '', back = returnDock()) {
   editor.view.routeBack = back
   editor.view.route = route
   editor.view.linkScroll = 0

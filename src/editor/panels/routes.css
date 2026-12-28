@@ -15,7 +15,7 @@
   min-height: 38px;
   border-bottom: 1px solid var(--knf-hover);
 }
-.link-row.selected {
+:is(.link-row, .depth-column).selected {
   background: color-mix(in srgb, var(--ink) 12%, var(--knf-panel));
 }
 #lower.tall .link-row {
@@ -280,4 +280,135 @@
 }
 .knf .mod-mark[aria-expanded='true'] {
   background: var(--knf-pressed);
+}
+
+.depth-factor {
+  gap: 4px;
+  min-width: 0;
+}
+.depth-factor .source-name,
+.knf .depth-target .destination,
+.knf .dial-value .kf-caption {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.depths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-auto-rows: minmax(112px, auto);
+  align-content: start;
+  scrollbar-gutter: stable;
+}
+.depth-column {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  container-type: inline-size;
+  gap: 10px;
+  padding: 5px;
+  border-right: 1px solid var(--knf-edge);
+  border-bottom: 1px solid var(--knf-edge);
+}
+.depth-main {
+  flex: 1;
+  max-width: 268px;
+  min-width: 138px;
+}
+.depth-target {
+  gap: 3px;
+}
+.knf .depth-target .kf-btn.destination {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 4px;
+}
+.depth-pair {
+  margin-top: 6px;
+  justify-content: center;
+  gap: 6px;
+}
+.depth-response {
+  display: none;
+  min-width: 0;
+  flex: 1;
+}
+.depth-options {
+  gap: 5px;
+  --knf-select-width: 72px;
+}
+.knf .depth-options .via {
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.depth-response .route-curve {
+  flex: 1;
+  height: 96px;
+}
+.depth-column:only-child .depth-response {
+  display: flex;
+}
+@container (width >= 390px) {
+  .depth-main:has(+ .depth-response) {
+    flex: 0 0 clamp(144px, 40cqw, 200px);
+  }
+  .depth-response {
+    display: flex;
+    gap: 9px;
+    align-items: center;
+  }
+  .depth-options {
+    flex-direction: column;
+  }
+}
+@container (width < 390px) {
+  .depth-column:only-child .depth-main {
+    flex: 0 0 142px;
+  }
+  .depth-response {
+    flex-direction: column;
+    gap: 5px;
+    height: 96px;
+  }
+  .depth-options {
+    --knf-select-width: 64px;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .depth-response .route-curve {
+    width: 100%;
+    min-height: 38px;
+  }
+}
+.setting.dial-value {
+  flex-direction: column;
+  gap: 2px;
+  --knf-width: 66px;
+  --knf-number-width: var(--knf-width);
+}
+.knf .dial-value .kf-caption {
+  width: 100%;
+}
+.depth-column.muted :is(.depth-pair, .depth-response, .destination) {
+  opacity: 0.53;
+}
+@container (width < 510px) {
+  .knf .link-header .depth-factor .source {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .route-focus .link-header .route-count,
+  .route-focus .link-header:has(.depth-factor) .where,
+  .route-focus .link-header .depth-factor > span {
+    display: none;
+  }
+  .route-focus .link-header:has(.depth-factor) .kf-btn.source::before {
+    content: '×';
+  }
+  .knf .route-focus .link-header {
+    gap: 3px;
+    padding-inline: 4px;
+  }
 }
