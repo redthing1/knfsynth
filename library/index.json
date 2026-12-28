@@ -6,6 +6,7 @@
     "purl": { "category": "Bass", "first": 24, "dock": "Strip", "hold": 510 },
     "keel": { "category": "Bass", "first": 24, "dock": "Strip", "hold": 478 },
     "spar": { "category": "Bass", "first": 36, "dock": "Strip", "hold": 760 },
+    "ballast": { "category": "Bass", "first": 36, "dock": "Strip", "hold": 762 },
     "pincer": { "category": "Bass", "first": 36, "dock": "Strip", "hold": 702 },
     "relay": { "category": "Bass", "first": 36, "dock": "Repeat" },
     "undertow": { "category": "Bass", "first": 24 },
