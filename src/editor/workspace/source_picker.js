@@ -11,8 +11,8 @@ import { div, row, short, span } from '../fabric/elements.js'
 import { optionList, popup } from '../fabric/menu.js'
 import { Parameter } from '../fabric/parameter.js'
 import { sourceChoice } from '../model/choices.js'
-import { audition, endAudition } from './audition.js'
-import { say } from './messages.js'
+import { endAudition } from './audition.js'
+import { audibleItem } from './module_items.js'
 import { scoped } from './commands.js'
 import { editor } from './context.js'
 import { segments } from './controls.js'
@@ -61,7 +61,6 @@ function chooseSource(anchor, part) {
   }
   picker.append(list)
 
-  const report = (e) => say(e.message)
   function show(index) {
     endAudition()
     const drive = index > 0
@@ -70,27 +69,22 @@ function chooseSource(anchor, part) {
     const choice = (i) =>
       sourceChoice(s, part, kinds[i], drive ? target.selected() : null, index - 1)
     const options = scoped(
-      kinds.map((kind, i) => {
-        const name = labels[kind]
-        const trial = audition(() => choice(i).hear(), report, 'Hear ' + name)
-        return { name, tool: trial.button }
-      })
+      kinds.map((kind, i) =>
+        audibleItem(
+          labels[kind],
+          () => choice(i),
+          (source) => open(source.id, true)
+        )
+      )
     )
     const entries = optionList('Source', options, null, (i) => {
-      endAudition()
       dialog.close()
-      try {
-        const source = choice(i).commit()
-        open(source.id, true)
-      } catch (error) {
-        report(error)
-      }
+      options[i].action()
     })
     list.replaceChildren(entries)
   }
   show(0)
   const dialog = popup(anchor, 'Add source to ' + part.name, picker)
-  dialog.addEventListener('close', endAudition, { once: true })
   list.querySelector('[tabindex="0"]').focus()
 }
 

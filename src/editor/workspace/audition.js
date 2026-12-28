@@ -52,6 +52,7 @@ function audition(prepare, report, label) {
   const hint = s.kit && !s.scope ? ' · Shift for the other stroke' : ''
   button.title = (label ? label + ' · ' : '') + 'Hold to listen in this patch' + hint
   let release,
+    dialog,
     sounding = false,
     note = false,
     timeout,
@@ -63,6 +64,7 @@ function audition(prepare, report, label) {
     timeout = undefined
     sounding = false
     window.removeEventListener('blur', stop)
+    dialog?.removeEventListener('close', stop)
     release()
     pressed(button, false)
     if (note) audio.off('audition', true)
@@ -79,6 +81,8 @@ function audition(prepare, report, label) {
       release = ownAudition(stop)
       sounding = true
       window.addEventListener('blur', stop)
+      dialog = button.closest('dialog')
+      dialog?.addEventListener('close', stop)
       pressed(button, true)
       audio.audition(patch)
       if (pad || !editor.playing || !patch.seq.events.length) {

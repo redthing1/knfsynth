@@ -585,6 +585,9 @@
   min-width: 125px;
   width: 100%;
 }
+.knf .kf-popup .kf-option {
+  min-width: min(236px, 80vw);
+}
 .knf .kf-popup .kf-option .menu-item {
   flex: 1;
   min-width: 0;

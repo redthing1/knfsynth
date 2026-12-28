@@ -5,7 +5,7 @@ const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { sourceChoice } = require('../../src/editor/model/choices.js')
+const { sourceChoice, exchangeChoice } = require('../../src/editor/model/choices.js')
 const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 
@@ -80,4 +80,55 @@ test('a source audition can change during a held note without resetting it or it
   audio.off('held', true)
   block()
   assert.deepEqual(s.p, s.initial[0])
+})
+
+test('one exchange reports only the connections that it would park', () => {
+  const s = sound('lilt')
+  const part = s.group[0]
+  const wire = part.sources[0]
+  const driver = sourceChoice(s, part, 'table', wire, 1).commit()
+  const before = copy(s.p)
+  const change = exchangeChoice(s, wire, 'noise')
+  assert.equal(change.parked.length, 2)
+  assert.deepEqual(change.inputs, [driver])
+  assert.equal(exchangeChoice(s, driver, 'noise').output, wire)
+  const candidate = change.hear().patch
+  assert.deepEqual(s.p, before)
+  change.commit()
+  assert.equal(driver.to, '')
+  assert.deepEqual(candidate, s.p)
+
+  const back = exchangeChoice(s, wire, 'osc')
+  assert.deepEqual(back.parked, [])
+  const trial = back.hear().patch
+  back.commit()
+  assert.deepEqual(s.p, trial)
+  assert.equal(driver.to, wire.id)
+  assert.equal(wire.name, 'Wire')
+  assert.equal(s.p.links.length, before.links.length)
+  assert.equal(exchangeChoice(s, wire, 'table').parked.length, 1)
+  s.undo()
+  assert.deepEqual(s.p, candidate)
+})
+
+test('previews and commits keep shared effects on the bus and cutoff motion on a filter', () => {
+  const s = sound('lilt')
+  const part = s.group[0]
+  const filter = part.fx[0]
+  const cutoff = s.p.links.filter((l) => l.to === filter.id)
+  const svf = exchangeChoice(s, filter, 'filter')
+  assert.deepEqual(svf.parked, [])
+  const heard = svf.hear()
+  svf.commit()
+  assert.deepEqual(s.p, heard.patch)
+  assert.deepEqual(
+    s.p.links.filter((l) => l.to === filter.id),
+    cutoff
+  )
+  const swap = exchangeChoice(s, s.p.bus[0], 'chorus')
+  const bus = swap.hear()
+  assert.equal(bus.parts[0].id, part.id)
+  swap.commit()
+  assert.deepEqual(s.p, bus.patch)
+  assert.equal(s.p.bus[0].kind, 'chorus')
 })

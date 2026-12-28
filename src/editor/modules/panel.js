@@ -18,7 +18,6 @@ import {
   $,
   icon,
   short,
-  cmd,
   textButton as button
 } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
@@ -28,7 +27,8 @@ import { parallelPanel } from './parallel.js'
 import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
-import { switchType, moduleActions } from '../workspace/actions.js'
+import { moduleActions } from '../workspace/actions.js'
+import { exchangeItem, switchType } from '../workspace/module_items.js'
 import { frame, part, val, param, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
@@ -108,14 +108,7 @@ function cap(m, big, stack) {
     title = m.name
   const effects = effectsFor(b)
   const type = synths.includes(m.kind) ? synths : effects.includes(m.kind) ? effects : null
-  const options = () =>
-    type.map((k) =>
-      cmd(
-        patchLabels[k],
-        () => switchType(m, k),
-        m.kind === k ? 'check' : m.variants?.[k] ? 'clock' : ''
-      )
-    )
+  const options = () => type.map((kind) => exchangeItem(m, kind))
   const label = type
     ? menu(
         'Exchange ' + title,

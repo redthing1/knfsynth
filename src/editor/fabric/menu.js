@@ -38,16 +38,22 @@ function optionList(name, options, selected, choose) {
   const commands = selected == null
   const list = document.createElement('div')
   const paired = options.some((o) => o.tool)
+  const marked = options.some((o) => o.icon)
   list.setAttribute('role', paired ? 'group' : commands ? 'menu' : 'listbox')
   list.setAttribute('aria-label', name)
-  const items = options.map(({ name, icon, hint }, i) => {
+  const items = options.map(({ name, icon, hint, help }, i) => {
     const b = button(name, {
       text: name,
       icon,
       style: 'menu-item',
       action: () => choose(i)
     })
+    if (marked && !icon) b.prepend(span('kf-icon'))
     if (hint) b.append(span('kf-hint', hint))
+    if (help) {
+      b.title = help
+      b.setAttribute('aria-description', help)
+    }
     b.tabIndex = i === (selected ?? 0) ? 0 : -1
     if (!paired) b.setAttribute('role', commands ? 'menuitem' : 'option')
     if (!commands) b.setAttribute('aria-selected', i === selected)

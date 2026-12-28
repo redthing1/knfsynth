@@ -24,8 +24,8 @@ function playback(port, { update, error }) {
     if (trial?.whole && m.type !== 'tick') return
     if (m.type === 'tick') {
       if (m.revision !== rev) return
-      // a whole replacement can reuse module IDs for different roles.
-      if (trial?.whole) m.preview = true
+      // an audition can reuse an id with a different engine and control layout.
+      if (trial) m.preview = true
       latest = m
       if (m.count || m.peak > 0.0001) port.readScope?.(scope)
     }

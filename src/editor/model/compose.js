@@ -1,16 +1,12 @@
 import { clean } from './cleanup.js'
 import {
   labels,
-  defs,
-  synths,
-  effectsFor,
   motionTargets,
   operations,
   colors,
   fixed,
   canDrive,
-  limits,
-  carries
+  limits
 } from '../../knf/patch/catalog.js'
 import { blockedSources, copyMovement, pasteMovement } from './movements.js'
 import { create } from './create.js'
@@ -19,7 +15,6 @@ import { groups } from './groups.js'
 import {
   uid,
   incoming,
-  chainNodes,
   lookup,
   unique,
   partOf,
@@ -161,65 +156,6 @@ function remove(p, m) {
   return true
 }
 
-function replace(p, m, kind) {
-  const b = partOf(p, m.id)
-  if (kind === m.kind) return
-  const group = synths.includes(kind)
-    ? b?.sources
-    : effectsFor(b).includes(kind) && effectsFor(b).includes(m.kind)
-      ? chainNodes(b?.fx || p.bus)
-      : null
-  if (!group?.includes(m)) throw Error('Cannot exchange these modules')
-  // Park incompatible settings and assignments under the stable module id.
-  const variants = m.variants || {}
-  const { variants: skip, ...saved } = m
-  const stored = variants[kind],
-    next = create(
-      kind,
-      m.id,
-      unique(
-        group.filter((x) => x !== m),
-        labels[kind]
-      ),
-      stored || (kind === 'take' && b?.pad ? { track: 0 } : {})
-    )
-  const common = (key) => carries(m.kind, kind, key)
-  for (const key of Object.keys(defs[kind])) if (common(key)) next[key] = m[key]
-  // Audio links to noise have no meaning. Restore both directions if the
-  // old engine returns and nobody has reconnected the source since.
-  if (canDrive(next) && canDrive(m)) next.to = m.to
-  const parked = p.links.filter((l) => l.to === m.id && !common(l.key))
-  if (parked.length) p.links = p.links.filter((l) => !parked.includes(l))
-  const outgoing = !canDrive(next) ? group.filter((o) => o.to === m.id).map((o) => o.id) : []
-  const locals = {}
-  for (const [scope, fields] of Object.entries(p.local)) {
-    for (const [field, v] of Object.entries(fields)) {
-      const [id, k] = field.split('.')
-      if ((id === m.id && !common(k)) || parked.some((l) => l.id === id)) {
-        ;(locals[scope] ||= {})[field] = v
-        delete fields[field]
-      }
-    }
-  }
-  variants[m.kind] = { ...saved, parked, locals, outgoing }
-  if (stored) {
-    for (const l of stored.parked || []) if (!p.links.some((x) => x.id === l.id)) p.links.push(l)
-    for (const [scope, fields] of Object.entries(stored.locals || {}))
-      Object.assign((p.local[scope] ||= {}), fields)
-    for (const id of stored.outgoing || []) {
-      const op = group.find((t) => t.id === id)
-      if (op && !op.to) op.to = m.id
-    }
-    delete next.parked
-    delete next.locals
-    delete next.outgoing
-    delete variants[kind]
-  }
-  Object.keys(m).forEach((k) => delete m[k])
-  Object.assign(m, next, { variants })
-  clean(p)
-}
-
 function removePad(p, d) {
   if (p.pads.length <= 1 || !p.pads.includes(d)) return false
   p.pads.splice(p.pads.indexOf(d), 1)
@@ -260,6 +196,8 @@ function pasteResponse(p, data, target, key) {
   return Object.assign(link, values, { via })
 }
 
+export { replace } from './exchange.js'
+
 export {
   uid,
   addMod,
@@ -273,7 +211,6 @@ export {
   publish,
   remove,
   clean,
-  replace,
   removePad,
   copyResponse,
   responseValues,

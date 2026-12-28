@@ -12,6 +12,9 @@ const { audition, ownAudition } = require('../../src/editor/workspace/audition.j
 
 // exercise the same button handlers as the browser, without mounting the workspace.
 const element = () => ({
+  closest() {
+    return null
+  },
   append() {},
   setAttribute() {},
   addEventListener() {},

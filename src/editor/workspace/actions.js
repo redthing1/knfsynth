@@ -85,14 +85,6 @@ function partActions(b) {
   ]
 }
 
-function switchType(m, type) {
-  if (m.kind === type) return
-  editor.session.swapModule(m, type)
-  const n = Object.values(m.variants || {}).reduce((a, x) => a + (x.parked || []).length, 0)
-  if (n)
-    say(n + ' incompatible ' + (n === 1 ? 'route' : 'routes') + ' kept with the previous engine')
-}
-
 function branch(m, split) {
   const b = part(m.id),
     s = editor.session,
@@ -230,4 +222,4 @@ function modActions(m) {
   ]
 }
 
-export { partMenu, partActions, switchType, moduleActions, addMod, modMenu, modActions, branch }
+export { partMenu, partActions, moduleActions, addMod, modMenu, modActions, branch }
