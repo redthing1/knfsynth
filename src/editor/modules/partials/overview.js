@@ -34,10 +34,7 @@ function solo(m) {
 // Phase is easier to judge in a waveform. Reconstruct just the selected
 // frame over one nominal period before filters and amplitude shaping.
 function preview(m) {
-  const g = canvas(
-    'One nominal cycle of the selected frame, including detuning and group controls. Peak normalized.',
-    'bipolar bank-cycle'
-  )
+  const g = canvas('Combined waveform', 'bipolar bank-cycle')
   const draw = g.trace()
   return live(g, () => {
     const f = frame(m)
@@ -97,9 +94,9 @@ function ringMeter(m, node, render) {
 function spectrumPlot(m, detail = false) {
   const moving = detail || data(m).points.length > 1
   const title = detail
-    ? 'Click to select a partial · green shows the group'
+    ? 'Each bar is one tone · Green marks the group'
     : moving
-      ? 'Choose a partial · double-click for detail'
+      ? 'Select a tone · Double-click to edit'
       : 'Edit partials'
   const spectrum = canvas(title, 'bars')
   const marker = moving && spectrum.handle('Partial', 'partial-line')

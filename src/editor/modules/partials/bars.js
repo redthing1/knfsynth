@@ -16,7 +16,6 @@ import {
   frame,
   index,
   choose,
-  level,
   height,
   number,
   values
@@ -56,10 +55,7 @@ function actions(m, plot, iAt) {
 export function barGraph(m) {
   const v = state(m),
     n = data(m).group.length
-  const plot = canvas(
-    'Click to select. Drag across bars to draw. Shift drags one value.',
-    'bank-bars'
-  )
+  const plot = canvas('Drag to draw · Shift for one bar', 'bank-bars')
   const axis = div('bank-axis')
   axis.style.gridTemplateColumns = 'repeat(' + n + ',1fr)'
   const band = svg('rect', { width: 360 / n, height: 100, y: 0, class: 'partial-focus' })
@@ -110,19 +106,11 @@ export function barGraph(m) {
     axis.children[index(m)].classList.add('current')
   })
   const hover = (i) => {
-    const f = frame(m),
-      t = data(m).offsets[i]
-    const gain = f.levels[i] ? fmt(level(f.levels[i])) + ' dB' : 'Off'
-    read(
-      'Partial ' + number(i),
-      gain +
-        '  ·  ' +
-        fmt(f.phases[i] * 360) +
-        '°  ·  ' +
-        fmt(t) +
-        ' ct · ' +
-        values.Ring.format(values.Ring.get(m, i))
-    )
+    const field = values[v.mode]
+    if (!field) return read('Partial ' + number(i), data(m).group[i] ? 'In group' : 'Outside group')
+    const value = field.get(m, i)
+    const text = field.format ? field.format(value) : fmt(value) + ' ' + field.unit
+    read('Partial ' + number(i), v.mode === 'Level' && !frame(m).levels[i] ? 'Off' : text)
   }
   drawBars(m, plot, {
     label: 'Draw partials',

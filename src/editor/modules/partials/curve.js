@@ -61,9 +61,7 @@ function trace(points, partial, phase, y) {
 function partialCurve(m, field, index, scale) {
   const phase = field === 'Phase'
   const plot = canvas(
-    'Drag vertically for ' +
-      field.toLowerCase() +
-      ' · Shift for fine control · double-click to add a frame',
+    field + ' · Double-click to add a frame',
     'partial-curve ' + (phase ? 'bipolar' : 'magnitude')
   )
   const data = () => val(m, 'partials')

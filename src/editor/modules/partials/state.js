@@ -21,7 +21,7 @@ const state = (m) => {
   const key = selection(m)
   const moving = data(m).points.length > 1
   const v = (editor.view.frames[key] ||= {
-    mode: moving ? 'Curves' : 'Group',
+    mode: 'Level',
     i: initial(m),
     left: 0
   })
@@ -110,4 +110,4 @@ const values = {
   Ring: ring
 }
 
-export { data, state, frame, index, choose, level, height, number, values }
+export { data, state, frame, index, choose, height, number, values }

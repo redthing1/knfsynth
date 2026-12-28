@@ -132,7 +132,7 @@ export function bankEditor(m) {
   )
   const header = head('bank-toolbar', modes, count(m), gap(), group(m))
   const enabled = live(
-    short('Move this partial in or out of the group', 'In group', () =>
+    short('Toggle group membership', 'In group', () =>
       editor.session.reshape(m, (x) => {
         const i = index(m)
         x.group[i] = 1 - x.group[i]

@@ -37,7 +37,7 @@ export function group(m) {
     span('group-size')
   )
   select.append(symbol('down'))
-  const split = short('Split partial group into a new source', 'To source', () => {
+  const split = short('Move group to a new source', 'To source', () => {
     try {
       const phases = {}
       if (s.monitor) listen('')
@@ -52,9 +52,9 @@ export function group(m) {
   })
   live(split, (n) => {
     const why = s.local
-      ? 'Switch to Shared to split the source'
+      ? 'Switch to Shared first'
       : !bank.canSplit(data(m))
-        ? 'Select some of the partials'
+        ? 'Select part of the bank'
         : b.sources.length >= limits.chain
           ? 'Source limit reached'
           : ''

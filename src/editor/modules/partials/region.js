@@ -63,7 +63,7 @@ export function regionControls(m) {
 export function regionPlot(m, show) {
   const n = data(m).group.length
   const plot = canvas(
-    'Drag to move the band. Pull an edge for width. Up and down adjusts gain or ring length.',
+    'Drag the band or resize at the edges',
     'partial-region'
   )
   const base = plot.trace('base-line')
