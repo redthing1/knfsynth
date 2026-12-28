@@ -174,7 +174,8 @@ private:
       unsigned index = 0;
       while (!paths.empty()) {
         auto [lane, effects] = next(paths);
-        const auto& source = grouped ? io.inputs[++index] : audio;
+        ++index;
+        const auto& source = grouped ? io.inputs[index] : audio;
         const auto& settings = lane.controls.spec();
         if (!active(lane, effects)) {
           continue;

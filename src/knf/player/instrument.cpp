@@ -286,7 +286,7 @@ bool instrument::play_voice(voice& v, render_time time, const sounding_parts& ne
     listen.measure = !newer[i];
     const auto state = render_path.render(layer, input, time, listen, part_buffer);
     if (state == activity::sounding) {
-      mix.sum(layer, part_buffer, v.fade, time);
+      mix.sum(layer, part_buffer, v, time);
     }
     alive |= state == activity::sounding || state == activity::waiting;
     control_tail |= state == activity::controls;

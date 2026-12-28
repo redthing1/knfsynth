@@ -71,6 +71,44 @@ struct controller_order {
   }
 };
 
+struct group_order {
+  std::array<unsigned, limits::bus> outputs{};
+
+  group_order(const patch& old, const patch& next) noexcept {
+    // follow groups by identity even when reordered during a switch.
+    const auto before = old.groups();
+    const auto after = next.groups();
+    for (unsigned i = 0; i < before.size(); ++i) {
+      for (unsigned j = 0; j < after.size(); ++j) {
+        if (before[i].module.id == after[j].module.id) {
+          outputs[i + 1] = j + 1;
+          break;
+        }
+      }
+    }
+  }
+
+  void apply(path& to, const path& from) const noexcept {
+    to.timing = from.timing;
+    const auto prior = outputs[from.destination];
+    for (auto& slot : to.timing) {
+      if (slot.attack != onset::started) {
+        continue;
+      }
+      auto& fade = slot.routing;
+      fade.previous = outputs[fade.previous];
+      if (fade.previous == prior) {
+        fade.weight = 0;
+      }
+      if (prior != to.destination) {
+        // a quick undo reverses a fade at the level it has reached.
+        const double weight = fade.previous == to.destination ? 1 - fade.weight : 1;
+        fade = {prior, weight};
+      }
+    }
+  }
+};
+
 } // namespace
 
 void instrument::transfer_rules(program& next) noexcept {
@@ -153,11 +191,12 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
   }
 
+  const group_order groups(loaded->sound, next.sound);
   for (auto& path : next.paths) {
     const auto pad = path.data.pad;
     const auto* amp = previous(path.data.amp.id, &path);
     if (amp && amp->module->kind() == module_kind::amp) {
-      path.timing = amp->owner->timing;
+      groups.apply(path, *amp->owner);
     } else {
       path.timing.fill({});
     }

@@ -46,7 +46,13 @@ struct insert {
 
 enum class onset { pending, started, missed };
 
+struct output_fade {
+  unsigned previous{};
+  double weight{};
+};
+
 struct part_timing {
+  output_fade routing;
   double duration{};
   onset attack{};
   bool stereo{};

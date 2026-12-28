@@ -98,6 +98,52 @@ test('group inputs follow identity through reorder, migration, level changes and
   assert.ok(p.parts.every((part) => !part.output))
 })
 
+test('reassigning a held note eases into a group and undo follows the current balance', () => {
+  const p = build('Move')
+  const a = addPart(
+    p,
+    'osc',
+    'Sine',
+    '',
+    { shape: 0, width: 0, pitch: -12 },
+    { a: 1, d: 1, s: 100 }
+  )
+  p.echo.on = 0
+  const quiet = groups.add(p, [], 'Quiet')
+  quiet.level = 0
+  groups.add(p, [], 'Spare')
+
+  const run = play(p)
+  const reference = play(copy(p))
+  const { post } = run(1303)
+  reference(1303)
+  const update = () => post({ type: 'program', patch: p })
+  const check = (frames, gain) => {
+    const actual = run(frames)
+    const dry = reference(frames)
+    for (const key of ['samples', 'right']) {
+      const expected = dry[key].map((v, i) => v * gain(i))
+      assert.ok(difference(actual[key], expected) < 1e-7)
+    }
+  }
+
+  groups.assign(p, [a], quiet)
+  update()
+  const fade = 192 // 4 ms at 48 kHz
+  check(37, (i) => 1 - i / fade)
+  groups.lanes(p).reverse()
+  update()
+  check(29, (i) => 1 - (37 + i) / fade)
+  groups.assign(p, [a], null)
+  update()
+  check(127, (i) => Math.min(1, 1 - (66 - i) / fade))
+
+  groups.assign(p, [a], quiet)
+  update()
+  post({ type: 'on', key: 63, v: 91, id: 'fresh' })
+  check(420, (i) => Math.max(0, 1 - i / fade))
+})
+
 test('a local duplicate keeps its group and borrowing into another instrument ignores coincident ids', () => {
   const { p, a, b } = chord()
   const shared = groups.add(p, [a, b], 'Body')

@@ -73,8 +73,30 @@ void mixer::begin(unsigned frames, unsigned groups) noexcept {
 }
 
 void mixer::sum(
-    const path& layer, const part_audio& audio, const voice_fade& fade, render_time time
+    path& layer, const part_audio& audio, const voice& note, render_time time
 ) noexcept {
+  const auto& fade = note.fade;
+  auto& routing = layer.timing[note.slot].routing;
+  const double step = 1 / (rate * .004);
+
+  const bool settled = input_count && !routing.weight;
+  const auto add =
+      [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry, dsp::sample_pair wet) {
+        mix.dry.add(i, dry);
+        mix.send.add(i, wet);
+        if (settled) {
+          mix.inputs[layer.destination].add(i, dry);
+        }
+      };
+
+  // leave the old return processing its own decay. route only the fraction
+  // of this held note that has yet to move to the new group.
+  const auto redirect = [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry) {
+    const double from = std::max(0., routing.weight - i * step);
+    mix.inputs[routing.previous].add(i, {dry.left * from, dry.right * from});
+    mix.inputs[layer.destination].add(i, {dry.left * (1 - from), dry.right * (1 - from)});
+  };
+
   const double left = signal::sine((100 - audio.pan) * .00125);
   const double right = signal::sine((100 + audio.pan) * .00125);
   const bool include =
@@ -101,16 +123,13 @@ void mixer::sum(
           a * audio.send_gain + audio.left.send[i] * gain,
           b * audio.send_gain + other.send[i] * gain
       );
-      full.dry.add(i, dry);
-      full.send.add(i, wet);
-      if (input_count) {
-        full.inputs[layer.destination].add(i, dry);
-      }
+      add(full, i, dry, wet);
       return std::pair{dry, wet};
     };
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-    if (fade.start == indefinite && !include && audio.capture == part_audio::probe::none) {
+    if (fade.start == indefinite && !include && !routing.weight &&
+        audio.capture == part_audio::probe::none) {
       for (unsigned i = 0; i < time.frames; ++i) {
         accumulate(i, audio.level);
       }
@@ -121,10 +140,12 @@ void mixer::sum(
       const double gain = audio.level * fade.level(time.now + i);
       const auto [dry, wet] = accumulate(i, gain);
       if (include) {
-        isolated.dry.add(i, dry);
-        isolated.send.add(i, wet);
-        if (input_count) {
-          isolated.inputs[layer.destination].add(i, dry);
+        add(isolated, i, dry, wet);
+      }
+      if (routing.weight) {
+        redirect(full, i, dry);
+        if (include) {
+          redirect(isolated, i, dry);
         }
       }
       if (audio.capture == part_audio::probe::tap) {
@@ -134,6 +155,9 @@ void mixer::sum(
       }
     }
   });
+  if (routing.weight) {
+    routing.weight = std::max(0., routing.weight - time.frames * step);
+  }
 }
 
 void mixer::process_bus(
