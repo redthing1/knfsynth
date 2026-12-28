@@ -14,6 +14,12 @@ int main() {
   patch.inserts.emplace_back(module_spec{module_kind::drive, 6});
   layer.inserts.emplace_back(module_spec{module_kind::string, 310});
   patch.inserts.emplace_back(module_spec{module_kind::string, 311});
+
+  auto& pair = layer.inserts.emplace_back(module_spec{module_kind::body, 312}).module;
+  pair.base[param::coupling] = 6;
+  mode_shape shape;
+  shape.levels.fill(.6);
+  pair.drawing = make_drawing(shape);
   layer.sources.push_back({module_spec(module_kind::formant, 317)});
   layer.sources.push_back({module_spec(module_kind::bank, 7)});
   partial_bank bank{{{0, {1, .25}, {0, 0}}}, {0, 0}, {0, 1}};
@@ -110,12 +116,14 @@ int main() {
   const auto centre = fixture::parameter(module_kind::formant, "centre");
   const auto swing = fixture::parameter(module_kind::transport, "swing");
   const auto gain = fixture::parameter(module_kind::lane, "level");
+  const auto felt = fixture::parameter(module_kind::body, "felt");
 
   in_audio_callback = true;
   player.loop(true);
   for (unsigned i = 0; i < 32; ++i) {
     player.note_on({100 + i, 36 + int(i), 110});
     player.aftertouch(i / 32.);
+    CHECK(player.set({312, felt, stroke::shared, double(3 * i)}));
     CHECK(player.set({317, centre, stroke::shared, 1. + i}));
     CHECK(player.replace_drawing(8, stroke::shared, steps));
     CHECK(player.replace_drawing(7, stroke::shared, replacement));

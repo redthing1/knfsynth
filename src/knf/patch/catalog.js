@@ -147,6 +147,20 @@ const resonatorPitch = {
   key: { ...range('Track', 100), noteOnly: true }
 }
 
+const geometries = ['String', 'Plate', 'Drum', 'Bell']
+const bridgeControls = {
+  coupling: number('Couple', 0, 0, 18, 'Hz', 18, {
+    digits: 2,
+    hint: 'Separation of two matched modes at full level · 4 Hz transfers energy in 125 ms'
+  }),
+  partner: choice('Body B', ['Same', ...geometries]),
+  interval: number('Interval', 0, -24, 24, 'st', 24, { digits: 2 }),
+  ringB: time('Ring B', 1400, 6500),
+  felt: { ...range('Felt'), hint: 'Damp the second body while it rings' },
+  aim: { ...range('Hit B'), hint: 'Steer incoming energy between the bodies' },
+  pickup: { ...range('Hear B'), hint: 'Listen to their current motion' }
+}
+
 const filterPorts = {
   on: toggle,
   cut: hz('Cutoff', 2200),
@@ -428,13 +442,14 @@ const defs = {
   },
   body: {
     on: toggle,
-    mode: choice('Geometry', ['String', 'Plate', 'Drum', 'Bell']),
+    mode: choice('Geometry', geometries),
     ...resonatorPitch,
     decay: time('Ring', 600, 6500),
     damp: range('Damp', 42),
     stretch: percent('Stretch'),
     position: range('Strike', 30),
-    mix: range('Mix', 88)
+    mix: range('Mix', 88),
+    ...bridgeControls
   },
   amp: {
     on: toggle,
@@ -696,6 +711,7 @@ const optionalPorts = {
     'spreadY',
     ...Object.keys(tableTravel)
   ],
+  body: Object.keys(bridgeControls),
   filter: ['trim'],
   field: ['sync'],
   bank: ['sync', ...Object.keys(bandControls)],

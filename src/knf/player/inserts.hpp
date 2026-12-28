@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/program.hpp"
 
 #include <algorithm>
@@ -157,7 +158,7 @@ private:
         }
         dsp::effect_probe probe;
         if (here && spec.kind() == module_kind::body && listen.outlet &&
-            listen.outlet <= limits::modes) {
+            listen.outlet <= dsp::resonator_state::listen_b) {
           // a bypassed resonator has no individual rings to hear.
           for (auto* channel : io.tap) {
             std::fill_n(channel->begin(), io.frames, 0.f);

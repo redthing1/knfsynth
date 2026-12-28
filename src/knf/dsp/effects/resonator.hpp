@@ -1,7 +1,9 @@
 #pragma once
 
+#include "knf/dsp/effects/modal_bridge.hpp"
 #include "knf/patch/module.hpp"
 
+#include <optional>
 #include <span>
 
 namespace knf::dsp {
@@ -17,10 +19,12 @@ struct resonator_tuning {
   resonator_tuning(const control_values&, double key) noexcept;
 
   bool operator==(const resonator_tuning&) const = default;
+  resonator_tuning companion(const control_values&) const noexcept;
   resonance mode(const mode_shape&, unsigned index) const noexcept;
 };
 
 struct resonator_state {
+  static constexpr unsigned listen_a = limits::modes + 1, listen_b = listen_a + 1;
   double tail_ms{};
 
   void run(
@@ -33,14 +37,36 @@ struct resonator_state {
   ) noexcept;
 
 private:
-  mode_values real{}, imaginary{}, input{};
-  mode_values x{}, y{};
-  resonator_tuning current;
-  mode_shape shape;
-  double sample_rate{}, loss{};
+  struct body {
+    mode_values real{}, imaginary{}, input{};
+    modal_motion motion;
+    modal_joint joint;
 
-  double excite(double sample, mode_values& output) noexcept;
-  void retune(const resonator_tuning&, const mode_shape&, double rate) noexcept;
+    double tune(
+        const resonator_tuning&,
+        const mode_shape&,
+        double rate,
+        bool calibrated,
+        double felt = 0
+    ) noexcept;
+    double advance(double sample, mode_values& output, double loss) noexcept;
+  };
+
+  struct settings {
+    resonator_tuning first;
+    std::optional<resonator_tuning> second{};
+    double coupling{}, felt{};
+
+    bool operator==(const settings&) const = default;
+  };
+
+  body a, b;
+  modal_bridge bridge;
+  settings current{};
+  mode_shape shape;
+  double sample_rate{}, loss{}, aim{-1}, pickup{-1};
+
+  void retune(const settings&, const mode_shape&, double rate) noexcept;
 };
 
 } // namespace knf::dsp

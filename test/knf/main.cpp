@@ -6,6 +6,7 @@ using namespace knf;
 void check_effects();
 void check_room();
 void check_string();
+void check_bridge();
 void check_contact();
 void check_sources();
 void check_formant();
@@ -20,6 +21,7 @@ int main() {
   check_effects();
   check_room();
   check_string();
+  check_bridge();
   check_contact();
   check_sources();
   check_formant();

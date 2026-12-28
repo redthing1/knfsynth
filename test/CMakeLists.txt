@@ -29,6 +29,7 @@ add_executable(knf_test
   knf/effects.cpp
   knf/room.cpp
   knf/string.cpp
+  knf/bridge.cpp
   knf/contact.cpp
   knf/sources.cpp
   knf/formant.cpp

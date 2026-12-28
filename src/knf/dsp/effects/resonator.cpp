@@ -20,6 +20,16 @@ resonator_tuning::resonator_tuning(const control_values& m, double key) noexcept
     : pitch(m.tune() * std::exp2((key - 60) * m.key() / 1200)), geometry(m.mode()),
       stretch(m.stretch()), damping(m.damp()), decay(m.decay()), position(m.position()) {}
 
+resonator_tuning resonator_tuning::companion(const control_values& m) const noexcept {
+  auto other = *this;
+  if (m.partner()) {
+    other.geometry = m.partner() - 1;
+  }
+  other.pitch *= std::exp2(m.interval() / 12.);
+  other.decay = m.ring_b();
+  return other;
+}
+
 resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noexcept {
   const double base = ratios[int(geometry)][i] * (1 + stretch * .00012 * i * i);
   const double offset = shape.cents[i];
@@ -30,7 +40,10 @@ resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noex
   return {pitch * ratio, ring * shape.lengths[i], level};
 }
 
-double resonator_state::excite(double sample, mode_values& output) noexcept {
+double resonator_state::body::advance(
+    double sample, mode_values& output, double loss
+) noexcept {
+  auto& [x, y] = motion;
   // advance independent modes together, then sum them in their original order.
   for (unsigned i = 0; i < limits::modes; ++i) {
     const double next_x = x[i] * real[i] - y[i] * imaginary[i] + input[i] * sample;
@@ -51,8 +64,45 @@ double resonator_state::excite(double sample, mode_values& output) noexcept {
   return wet;
 }
 
+double resonator_state::body::tune(
+    const resonator_tuning& tuning,
+    const mode_shape& drawing,
+    double rate,
+    bool calibrated,
+    double felt
+) noexcept {
+  // felt drains existing motion. moving the striker only changes the next input.
+  const double extra = 480 * felt * felt * felt;
+  const double normalization = .123 * (signal::reference_rate / rate);
+  joint = {};
+  double longest = 0;
+  for (unsigned i = 0; i < limits::modes; ++i) {
+    const auto mode = tuning.mode(drawing, i);
+    const double frequency = mode.frequency / rate;
+    const double rolloff = signal::unit((.49 - frequency) * 16);
+    const double exponent = -6.907755 / (.001 * rate * mode.decay);
+    if (calibrated) {
+      // a tiny radial interpolation error shortens long energy exchanges.
+      // settle modes that slide beyond the playable band before they fold.
+      const double angle = signal::tau * std::min(.49, frequency);
+      const double settle = 3000 * (1 - rolloff);
+      const double radius = std::exp(exponent - (extra + settle) / rate);
+      real[i] = radius * std::cos(angle);
+      imaginary[i] = radius * std::sin(angle);
+      joint.add(i, drawing.levels[i] * rolloff, mode.frequency);
+    } else {
+      const double radius = std::exp(exponent - extra / rate);
+      real[i] = radius * signal::sine(frequency + .25);
+      imaginary[i] = radius * signal::sine(frequency);
+    }
+    input[i] = mode.level * rolloff * normalization;
+    longest = std::max(longest, mode.decay);
+  }
+  return longest;
+}
+
 void resonator_state::retune(
-    const resonator_tuning& target, const mode_shape& drawing, double rate
+    const settings& target, const mode_shape& drawing, double rate
 ) noexcept {
   if (target == current && drawing == shape && sample_rate == rate) {
     return;
@@ -60,22 +110,14 @@ void resonator_state::retune(
   current = target;
   shape = drawing;
   sample_rate = rate;
+  loss = .00018 * (signal::reference_rate / rate);
 
-  // excitation and nonlinear loss both accumulate over time.
-  const double step = signal::reference_rate / rate;
-  const double normalization = .123 * step;
-  loss = .00018 * step;
-  tail_ms = 0;
-  for (unsigned i = 0; i < limits::modes; ++i) {
-    const auto mode = current.mode(shape, i);
-    const double frequency = mode.frequency / rate;
-    const double radius = std::exp(-6.907755 / (.001 * rate * mode.decay));
-    const double rolloff = signal::unit((.49 - frequency) * 16);
-
-    real[i] = radius * signal::sine(frequency + .25);
-    imaginary[i] = radius * signal::sine(frequency);
-    input[i] = mode.level * rolloff * normalization;
-    tail_ms = std::max(tail_ms, mode.decay);
+  // keep the same tuning when disconnecting while B is still ringing.
+  tail_ms = a.tune(current.first, shape, rate, current.second.has_value());
+  if (current.second) {
+    const double tail = b.tune(*current.second, shape, rate, true, current.felt);
+    tail_ms = std::max(tail_ms, tail);
+    bridge.connect(a.joint, b.joint, current.coupling, rate);
   }
 }
 
@@ -87,18 +129,51 @@ void resonator_state::run(
     unsigned outlet,
     std::span<float> monitor
 ) noexcept {
-  const auto& settings = model.values;
-  retune({settings, key}, drawing_as<mode_shape>(model.drawing), rate);
+  const auto& m = model.values;
+  const bool paired = current.second || m.coupling() || m.aim();
+  settings target{{m, key}};
+  if (paired) {
+    target.second = target.first.companion(m);
+    target.coupling = m.coupling();
+    target.felt = m.felt() * .01;
+  }
+  retune(target, drawing_as<mode_shape>(model.drawing), rate);
 
-  const double mix = settings.mix() * .01;
-  const bool isolate = outlet && outlet <= limits::modes && monitor.size() >= audio.size();
+  const double mix = m.mix() * .01;
+  const double strike = m.aim() * .01;
+  const double balance = m.pickup() * .01;
+  if (pickup < 0) {
+    aim = strike;
+    pickup = balance;
+  }
+  const double step = 500 / rate;
+  const bool isolate = outlet && outlet <= listen_b && monitor.size() >= audio.size();
+  const auto read = [](double x) { return signal::saturation(x * .91); };
   for (unsigned i = 0; i < audio.size(); ++i) {
     mode_values modes;
     auto& sample = audio[i];
-    const double wet = excite(sample, modes);
-    sample = float(sample + mix * (signal::saturation(wet * .91) - sample));
+    if (aim != strike) {
+      aim = std::clamp(strike, aim - step, aim + step);
+    }
+    const double to_b = aim * sample;
+    const double primary = a.advance(sample - to_b, modes, loss);
+    double response = 0;
+    if (paired) {
+      mode_values other;
+      response = b.advance(to_b, other, loss);
+      bridge.exchange(a.joint, a.motion, b.joint, b.motion);
+    }
+
+    if (pickup != balance) {
+      pickup = std::clamp(balance, pickup - step, pickup + step);
+    }
+    const double wet = primary + pickup * (response - primary);
+    sample = float(sample + mix * (read(wet) - sample));
     if (isolate) {
-      monitor[i] = float(signal::saturation(modes[outlet - 1] * .91));
+      const auto tap = outlet == listen_a   ? primary
+                       : outlet == listen_b ? response
+                                            : modes[outlet - 1];
+      monitor[i] = float(read(tap));
     }
   }
 }
