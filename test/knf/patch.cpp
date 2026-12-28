@@ -208,7 +208,7 @@ void check_contour() {
   CHECK(movement.set_drawing(stroke::shared, make_drawing(shape)));
 
   const auto at = [&](double age, double gate = 1000.) {
-    return envelope_time{age, gate}.sample(movement);
+    return envelope_time{age, gate}.sample({movement.base, movement.drawing});
   };
   CHECK(at(-1) == 0);
   CHECK(at(25) == 1);
@@ -238,7 +238,7 @@ void check_contour() {
 void check_part_time() {
   std::array mods{module_spec(module_kind::env, 4)};
   auto& env = mods.front().base;
-  env[param::a] = 8;
+  env[param::a] = 2;
   env[param::clock] = 1;
   module_spec amp(module_kind::amp, 1);
   amp.base[param::wait] = 20;
@@ -258,9 +258,17 @@ void check_part_time() {
   pan.settings.base[param::amount] = 100;
   level.settings.base[param::amount] = 8;
   onset.settings.base[param::amount] = 16;
-  CHECK(dest.connect(level, mods));
-  CHECK(dest.connect(pan, mods));
-  CHECK(dest.connect(onset, mods));
+  route accent;
+  accent.from = ids::velocity;
+  accent.to = mods.front().id;
+  accent.port = fixture::parameter(module_kind::env, "a");
+  accent.settings.base[param::amount] = 6;
+  modulation_plan plan(mods);
+  CHECK(plan.nodes.front().connect(accent, plan.nodes));
+  CHECK(plan.schedule());
+  CHECK(dest.connect(level, plan.nodes));
+  CHECK(dest.connect(pan, plan.nodes));
+  CHECK(dest.connect(onset, plan.nodes));
 
   modulation_frame frame;
   frame.input(ids::velocity) = 1;

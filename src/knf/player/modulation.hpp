@@ -9,7 +9,7 @@ constexpr unsigned input_count = std::size(ids::inputs);
 struct envelope_time {
   double age{}, gate{};
 
-  double sample(const module_spec& shape) const noexcept;
+  double sample(module_view shape) const noexcept;
 };
 
 struct part_trigger {
@@ -42,6 +42,8 @@ struct shared_controls {
 // every connection stores offsets into a note's frame. the graph is unchanged
 // when the user adjusts depth, edits a curve or switches articulation.
 class target {
+  friend struct modulation_plan;
+
   struct input {
     const modulation_frame* note;
     const envelope_time* part{};
@@ -50,8 +52,8 @@ class target {
 
   struct connection {
     const module_spec* route;
-    const module_spec* source;
-    const module_spec* via_source;
+    const target* source;
+    const target* via_source;
     unsigned from, via;
     bool bipolar;
 
@@ -79,7 +81,8 @@ public:
   }
 
   bool moves_gate() const noexcept;
-  bool connect(const route&, std::span<const module_spec> modulators);
+  bool connect(const route&, std::span<const target> modulators);
+  double envelope(const modulation_frame&, envelope_time) const noexcept;
 
   // the view borrows either the patch or the caller's scratch values. independent
   // reads of one target never share writable state.
@@ -118,6 +121,16 @@ public:
       emit(module->id, unsigned(group.port - fields.data()), values[group.port->field]);
     }
   }
+};
+
+// indices stay in patch order for MIDI, meter and voice state. only the
+// evaluation order changes when a movement feeds another movement.
+struct modulation_plan {
+  std::vector<target> nodes;
+  std::vector<unsigned> order;
+
+  explicit modulation_plan(std::span<const module_spec> mods);
+  bool schedule();
 };
 
 } // namespace knf::player

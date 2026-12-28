@@ -130,6 +130,12 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
         report(sink, controls, controls.read(scratch, global).values);
       }
     };
+    if (status.current) {
+      for (const auto& movement : loaded->movements.nodes) {
+        const auto settings = movement.read(scratch, stroke::shared, status.current->controls);
+        report(sink, movement, settings.values);
+      }
+    }
     report_shared(loaded->output);
     report_shared(loaded->echo);
     for (auto& effect : loaded->bus) {

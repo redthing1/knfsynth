@@ -9,25 +9,30 @@ namespace {
 
 constexpr unsigned absent = input_count + limits::modulators;
 
-unsigned slot(node_id id, std::span<const module_spec> mods) noexcept {
+unsigned slot(node_id id, std::span<const target> mods) noexcept {
   for (unsigned i = 0; i < input_count; ++i) {
     if (ids::inputs[i] == id) {
       return i;
     }
   }
   for (unsigned i = 0; i < mods.size(); ++i) {
-    if (mods[i].id == id) {
+    if (mods[i].spec().id == id) {
       return input_count + i;
     }
   }
   return absent;
 }
 
-double sample(const module_spec* source, double value, const envelope_time* part) noexcept {
-  if (part && source && is_envelope(source->kind()) && source->base.clock()) {
-    return source->base.on() ? part->sample(*source) : 0;
+double sample(
+    const target* source,
+    const modulation_frame& frame,
+    unsigned slot,
+    const envelope_time* part
+) noexcept {
+  if (part && source && is_envelope(source->spec().kind()) && source->spec().base.clock()) {
+    return source->envelope(frame, *part);
   }
-  return value;
+  return frame.values[slot];
 }
 
 part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
@@ -44,15 +49,28 @@ part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
 }
 } // namespace
 
-double envelope_time::sample(const module_spec& shape) const noexcept {
+double envelope_time::sample(module_view shape) const noexcept {
   if (shape.kind() == module_kind::contour) {
     const auto& line = drawing_as<contour_shape>(shape.drawing);
-    return signal::contour(shape.base, line, age, gate);
+    return signal::contour(shape.values, line, age, gate);
   }
-  return signal::envelope(shape.base, gate)(age);
+  return signal::envelope(shape.values, gate)(age);
 }
 
-bool target::connect(const route& link, std::span<const module_spec> mods) {
+double target::envelope(const modulation_frame& frame, envelope_time time) const noexcept {
+  if (!module->base.on()) {
+    return 0;
+  }
+  if (groups.empty()) {
+    return time.sample({module->base, module->drawing});
+  }
+  // settings are resolved on the key clock. the same movement may
+  // then be sampled at several delayed or stretched part times.
+  control_values current;
+  return time.sample(read(current, stroke::shared, frame));
+}
+
+bool target::connect(const route& link, std::span<const target> mods) {
   const auto parameters = ports(module->kind());
   if (link.to != module->id || link.port >= parameters.size()) {
     return false;
@@ -84,7 +102,7 @@ bool target::connect(const route& link, std::span<const module_spec> mods) {
 
   const auto* source = from < input_count ? nullptr : &mods[from - input_count];
   const bool bipolar =
-      link.from == ids::random || (source && source->kind() == module_kind::lfo);
+      link.from == ids::random || (source && source->spec().kind() == module_kind::lfo);
   const auto* via_source =
       via < input_count || via == absent ? nullptr : &mods[via - input_count];
   group->incoming.push_back({&link.settings, source, via_source, from, via, bipolar});
@@ -94,13 +112,13 @@ bool target::connect(const route& link, std::span<const module_spec> mods) {
 double target::connection::amount(stroke scope, input in) const noexcept {
   const auto& settings = route->values(scope);
   if (!settings.on() ||
-      (source && source->kind() != module_kind::macro && !source->base.on())) {
+      (source && source->spec().kind() != module_kind::macro && !source->spec().base.on())) {
     return 0;
   }
 
   auto depth = [&](const modulation_frame& frame) {
-    const double value = sample(source, frame.values[from], in.part);
-    const double scale = via == absent ? 1 : sample(via_source, frame.values[via], in.part);
+    const double value = sample(source, frame, from, in.part);
+    const double scale = via == absent ? 1 : sample(via_source, frame, via, in.part);
     return settings.amount() * signal::response(settings, value, scale, bipolar);
   };
 
@@ -184,6 +202,49 @@ module_view target::evaluate(control_values& adjusted, stroke scope, input in) c
     group.apply(adjusted, scope, in);
   }
   return {adjusted, drawing};
+}
+
+modulation_plan::modulation_plan(std::span<const module_spec> mods) {
+  nodes.reserve(mods.size());
+  for (const auto& mod : mods) {
+    nodes.emplace_back(mod);
+  }
+}
+
+bool modulation_plan::schedule() {
+  enum class visit { fresh, visiting, ready };
+  if (nodes.size() > limits::modulators) {
+    return false;
+  }
+  std::array<visit, limits::modulators> state{};
+  order.clear();
+  order.reserve(nodes.size());
+
+  const auto add = [&](const auto& self, unsigned i) -> bool {
+    if (state[i] != visit::fresh) {
+      return state[i] == visit::ready;
+    }
+    state[i] = visit::visiting;
+    // even disabled assignments must be safe to enable on the audio thread.
+    for (const auto& group : nodes[i].groups) {
+      for (const auto& link : group.incoming) {
+        for (const unsigned source : {link.from, link.via}) {
+          if (source >= input_count && source != absent && !self(self, source - input_count)) {
+            return false;
+          }
+        }
+      }
+    }
+    state[i] = visit::ready;
+    order.push_back(i);
+    return true;
+  };
+  for (unsigned i = 0; i < nodes.size(); ++i) {
+    if (!add(add, i)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 } // namespace knf::player

@@ -75,7 +75,8 @@ void motion::apply(
   controls.input(ids::key) = signal::unit((pitch - 24) / 72);
   controls.input(ids::pressure) = pressure;
 
-  for (unsigned i = 0; i < count; ++i) {
+  const auto& plan = patch.modulation();
+  for (const unsigned i : plan.order) {
     auto& value = controls.custom(i);
     const auto& src = sampled[i];
     if (!src.per_note) {
@@ -90,7 +91,7 @@ void motion::apply(
       const double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
       value = signal::map_value(m, x);
     } else if (is_envelope(mod.kind())) {
-      value = controls.key.sample(mod);
+      value = plan.nodes[i].envelope(controls, controls.key);
     } else if (m.clock() == 2) {
       value = capture(v, i, mod);
     } else {

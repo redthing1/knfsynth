@@ -49,6 +49,24 @@ int main() {
   duck.settings.base[param::follow] = 2;
   duck.settings.base[param::amount] = -16;
 
+  // the attack reads a later macro and feeds a parallel path on each note.
+  auto& motion = patch.modulators.emplace_back(module_kind::env, 40);
+  motion.base[param::clock] = 1;
+  patch.modulators.emplace_back(module_kind::macro, 41);
+  auto& swell = patch.routes.emplace_back();
+  swell.settings.id = 42;
+  swell.from = 41;
+  swell.to = 40;
+  swell.port = fixture::parameter(module_kind::env, "a");
+  swell.settings.base[param::amount] = 150;
+
+  auto& raise = patch.routes.emplace_back();
+  raise.settings.id = 43;
+  raise.from = 40;
+  raise.to = 101;
+  raise.port = fixture::parameter(module_kind::lane, "level");
+  raise.settings.base[param::amount] = 35;
+
   pattern pattern;
   for (unsigned i = 0; i < 16; ++i) {
     auto& step = pattern.grid.notes.emplace_back();

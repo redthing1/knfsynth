@@ -258,8 +258,11 @@ std::unique_ptr<player::program> side::read(value data, bool playing, assignment
   notes(seq, preview.grid);
   views(get(data, "views"));
   // parked slots may reference later sources or modulators.
-  for (const auto& [identity, alternatives] : saved) {
-    variants(identity, alternatives, sound.modulators);
+  if (!saved.empty()) {
+    const player::modulation_plan movements(sound.modulators);
+    for (const auto& [identity, alternatives] : saved) {
+      variants(identity, alternatives, movements.nodes);
+    }
   }
   if (!check(local.empty(), "Invalid stroke control")) {
     return {};

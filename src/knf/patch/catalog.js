@@ -24,8 +24,8 @@ const choice = (name, options, initial = 0) => ({
 const flag = (name, initial = 1) => number(name, initial, 0, 1, '', 0, { step: 1 })
 const ms = (name, initial, max = 4000) =>
   number(name, initial, 0, max, 'ms', Math.min(max, 2000), { digits: 1 })
-const time = (name, initial, max = 6000) =>
-  number(name, initial, 0.1, max, 'ms', 2000, { digits: 1, log: true })
+const time = (name, initial, max = 6000, min = 0.1) =>
+  number(name, initial, min, max, 'ms', 2000, { digits: 1, log: true })
 const hz = (name, initial, min = 20, max = 20000) =>
   number(name, initial, min, max, 'Hz', 72, { log: true, logPitch: true, digits: 1 })
 const ratio = (name, initial, min, max) =>
@@ -233,8 +233,8 @@ const defs = {
     on: toggle,
     clock: envelopeStart,
     mode: choice('Cycle', Object.values(contourModes), 1),
-    time: number('Travel', 1200, 1, 30000, 'ms', 0, { digits: 1, log: true }),
-    r: number('Release', 320, 1, 15000, 'ms', 0, { digits: 1, log: true })
+    time: time('Travel', 1200, 30000, 1),
+    r: time('Release', 320, 15000, 1)
   },
   lfo: {
     on: toggle,

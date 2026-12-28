@@ -87,6 +87,7 @@ class program {
 
   patch sound;
   pattern sequence;
+  modulation_plan movements;
   std::map<node_id, entry> index;
   std::vector<path> paths;
   std::vector<repeat_rule> repeats;
@@ -120,6 +121,10 @@ public:
 
   std::span<const path> parts() const noexcept {
     return paths;
+  }
+
+  const modulation_plan& modulation() const noexcept {
+    return movements;
   }
 
   std::span<const repeat_rule> rules() const noexcept {

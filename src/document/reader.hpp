@@ -56,7 +56,7 @@ class side : public reader {
   void apply(module_spec&, node_id, overrides&);
   void settings(value, module_spec&, node_id, overrides&);
   module_spec module(value, node_id pad = 0);
-  void variants(node_id, value, std::span<const module_spec>);
+  void variants(node_id, value, std::span<const player::target>);
   void connection(value, route&, module_kind);
 
   void read_pads(value, patch&);

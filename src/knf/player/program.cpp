@@ -14,8 +14,8 @@ auto find_event(auto& grid, node_id id) noexcept {
 } // namespace
 
 program::program(patch&& data, pattern&& audition)
-    : sound(std::move(data)), sequence(std::move(audition)), echo(sound.echo),
-      output(sound.output) {}
+    : sound(std::move(data)), sequence(std::move(audition)), movements(sound.modulators),
+      echo(sound.echo), output(sound.output) {}
 
 bool program::validate(patch data, pattern audition) {
   program draft(std::move(data), std::move(audition));
@@ -81,9 +81,11 @@ bool program::build() {
     keys[pad.key] = true;
   }
 
-  for (auto& mod : sound.modulators) {
+  for (unsigned i = 0; i < sound.modulators.size(); ++i) {
+    auto& mod = sound.modulators[i];
     const auto kind = mod.kind();
-    if (!is_modulator(kind) || !add(mod)) {
+    auto* target = is_envelope(kind) ? &movements.nodes[i] : nullptr;
+    if (!is_modulator(kind) || !add(mod, target)) {
       return false;
     }
     if (kind == module_kind::repeat) {
@@ -119,7 +121,7 @@ bool program::build_routes() {
       return false;
     }
     auto* target = found->second.destination;
-    if (!target || !target->connect(link, sound.modulators)) {
+    if (!target || !target->connect(link, movements.nodes)) {
       return false;
     }
 
@@ -129,7 +131,7 @@ bool program::build_routes() {
     const auto& port = ports(target->spec().kind())[link.port];
     index.at(link.settings.id).depth_limit = port.span;
   }
-  return true;
+  return movements.schedule();
 }
 
 bool program::valid_phrase(const phrase& grid) const noexcept {
