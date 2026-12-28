@@ -21,6 +21,19 @@ void crossfade(
   }
 }
 
+void blend_return(
+    const render_slice& time,
+    source_output& out,
+    const source_output& start,
+    ramp home,
+    table_output mode
+) noexcept {
+  for (unsigned i = 0; i < time.frames; ++i) {
+    const double mix = signal::unit(home(i));
+    crossfade(out, start, i, signal::smoothstep(mix), mode);
+  }
+}
+
 void replace_group(
     source_output& out, const source_output& next, unsigned frames, ramp amount
 ) noexcept {
@@ -72,23 +85,38 @@ void table_reader::frame(
     module_view model,
     source_output& out,
     table_output read,
-    double travel
+    double travel,
+    const table_group_scan* other
 ) const noexcept {
+  const auto render = [&] {
+    bank.render(model, nullptr, time, input, out, travel, read, other);
+    if (other) {
+      other->out.stereo = out.stereo;
+    }
+  };
   if (!older) {
-    bank.render(model, nullptr, time, input, out, travel, read);
-    return;
+    return render();
   }
 
   // both drawings see the same modulation and phase. advance the real
   // voice once and pass the blended result to any downstream oscillator.
   auto prior = bank;
   const module_view before{model.values, *older};
-  source_output previous;
-  prior.render(before, nullptr, time, input, previous, travel, read);
-  bank.render(model, nullptr, time, input, out, travel, read);
+  source_output previous, moved;
+  if (other) {
+    auto positions = other->positions;
+    const table_group_scan group{other->controls, other->step, positions, moved};
+    prior.render(before, nullptr, time, input, previous, travel, read, &group);
+  } else {
+    prior.render(before, nullptr, time, input, previous, travel, read);
+  }
+  render();
 
   for (unsigned i = 0; i < time.frames && fade(i) > 0; ++i) {
     crossfade(out, previous, i, fade(i), read);
+    if (other) {
+      crossfade(other->out, moved, i, fade(i), table_output::group);
+    }
   }
 }
 
@@ -97,26 +125,45 @@ void table_reader::move(
     module_view model,
     source_output& out,
     table_step step,
-    table_output read
+    table_output read,
+    const table_group_scan* group
 ) const noexcept {
-  if (!returning(step)) {
-    frame(bank, model, out, read, step.travel);
+  const bool main_return = returning(step);
+  const bool group_return = group && returning(group->step);
+  if (!main_return && !group_return) {
+    return frame(bank, model, out, read, step.travel, group);
+  }
+
+  // both ends share the played phase. each path keeps its new position
+  // only when its own return closes.
+  auto home = bank;
+  home.seek(table_position{});
+  frame(bank, model, out, read, step.travel, group);
+
+  source_output head;
+  if (!main_return) {
+    frame(home, {group->controls, model.drawing}, head, table_output::group);
+    blend_return(time, group->out, head, group->step.home, table_output::group);
+    if (group->step.closing) {
+      home.remember(group->positions);
+    }
     return;
   }
 
-  // during the return read both ends at identical oscillator phases.
-  // the next pass inherits the starting waves, including unison offsets.
-  auto home = bank;
-  home.seek(table_position{});
-  source_output head;
-  frame(home, model, head, read);
-  frame(bank, model, out, read, step.travel);
-
-  for (unsigned i = 0; i < time.frames; ++i) {
-    const double mix = signal::unit(step.home(i));
-    const double weight = signal::smoothstep(mix);
-    crossfade(out, head, i, weight, read);
+  if (group_return) {
+    oscillator_bank::heads positions{};
+    source_output moved;
+    const table_group_scan next{group->controls, {}, positions, moved};
+    frame(home, model, head, read, 0, &next);
+    blend_return(time, group->out, moved, group->step.home, table_output::group);
+    if (group->step.closing) {
+      group->positions = positions;
+    }
+  } else {
+    frame(home, model, head, read);
   }
+
+  blend_return(time, out, head, step.home, read);
   if (step.closing) {
     bank = home;
   }
@@ -160,21 +207,9 @@ void table_reader::render(
 
   const auto main = advance(time, heads.main, primary);
   const auto group = advance(time, other.path, controls);
-  const module_view voice{primary, model.drawing};
   source_output moved;
-  if (older || returning(main) || returning(group)) {
-    // during a drawing edit or loop return the two paths can need
-    // different crossfades and inherit different ending positions.
-    auto reader = bank;
-    reader.seek(other.positions);
-    move(reader, {controls, model.drawing}, moved, group, table_output::group);
-    reader.remember(other.positions);
-    move(bank, voice, out, main, table_output::split);
-  } else {
-    const table_group_scan next{controls, group.travel, other.positions, moved};
-    bank.render(voice, nullptr, time, input, out, main.travel, table_output::split, &next);
-  }
-
+  const table_group_scan next{controls, group, other.positions, moved};
+  move(bank, {primary, model.drawing}, out, main, table_output::split, &next);
   replace_group(out, moved, time.frames, time.ramp_to(other.level, independent ? 1 : 0));
   if (!other.level) {
     other = {.level = 0};

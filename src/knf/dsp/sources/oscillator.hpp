@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/slice.hpp"
 #include "knf/dsp/sources/sync.hpp"
 #include "knf/patch/module.hpp"
@@ -163,7 +164,7 @@ public:
 // one additional position per member, using the same clocks and unison mix.
 struct table_group_scan {
   const control_values& controls;
-  double travel;
+  table_step step;
   oscillator_bank::heads& positions;
   source_output& out;
 };

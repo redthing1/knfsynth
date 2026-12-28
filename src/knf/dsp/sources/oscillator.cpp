@@ -246,7 +246,9 @@ void oscillator_state::render(
 
     if (group) {
       auto& cursor = group->positions[shift.slot];
-      const member_shift offset{shift.phase, shift.lane, group->travel, table_output::group};
+      const member_shift offset{
+          shift.phase, shift.lane, group->step.travel, table_output::group
+      };
       table_scan::scratch extra;
       table_scan next(
           {group->controls, drawing},

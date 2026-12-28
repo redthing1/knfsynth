@@ -24,7 +24,12 @@ class table_reader {
   ramp fade{};
 
   void move(
-      oscillator_bank&, module_view, source_output&, table_step, table_output
+      oscillator_bank&,
+      module_view,
+      source_output&,
+      table_step,
+      table_output,
+      const table_group_scan* = nullptr
   ) const noexcept;
 
 public:
@@ -38,7 +43,8 @@ public:
       module_view,
       source_output&,
       table_output = table_output::all,
-      double travel = 0
+      double travel = 0,
+      const table_group_scan* = nullptr
   ) const noexcept;
 
   void render(
