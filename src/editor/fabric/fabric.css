@@ -557,7 +557,7 @@
   width: 19px;
   height: 12px;
 }
-.knf .kf-btn:not(:disabled):hover,
+.knf .kf-btn:not(:disabled, [aria-checked='true']):hover,
 .knf .kf-number:not([aria-disabled='true']):hover {
   color: var(--knf-focus);
 }
