@@ -74,6 +74,49 @@ void exercise(module_kind kind, const drawing_data& drawing) {
   CHECK(std::isfinite(total) && total > 0);
 }
 
+void check_oscillator_spectrum() {
+  // choose a pitch that visits the whole cycle before repeating. only
+  // four harmonics fit below nyquist and any other bin is an alias.
+  constexpr unsigned size = 2048;
+  constexpr unsigned cycles = 211;
+  constexpr double frequency = 48000. * cycles / size;
+  auto m = defaults(module_kind::osc);
+  m[param::width] = 0;
+  source_output output{};
+  const drawing_data empty;
+
+  for (unsigned shape = 0; shape < 5; ++shape) {
+    m[param::shape] = shape;
+    for (double skew : {0., 30., 50., 100.}) {
+      m[param::skew] = skew;
+      oscillator_state osc;
+      double mean = 0, power = 0;
+      std::array<double, 4> real{}, imag{};
+      for (unsigned i = 0; i < size; ++i) {
+        if (i % quantum == 0) {
+          osc.render({m, empty}, nullptr, {48000., frequency, 0, quantum}, nullptr, output);
+        }
+        const double sample = output.audio[i % quantum];
+        mean += sample;
+        power += sample * sample;
+        for (unsigned n = 0; n < real.size(); ++n) {
+          const double phase = signal::tau * (n + 1) * i * cycles / size;
+          real[n] += sample * std::cos(phase);
+          imag[n] += sample * std::sin(phase);
+        }
+      }
+
+      double wanted = 0;
+      for (unsigned n = 0; n < real.size(); ++n) {
+        wanted += 2 * (real[n] * real[n] + imag[n] * imag[n]) / size;
+      }
+      CHECK(power > 1);
+      CHECK(std::abs(mean / size) < 1e-5);
+      CHECK(power - wanted < power * 1e-6);
+    }
+  }
+}
+
 void check_noise_grains() {
   noise_source block, individual;
   auto settings = defaults(module_kind::noise);
@@ -170,6 +213,7 @@ void check_harmonic_blocks() {
 } // namespace
 
 void check_sources() {
+  check_oscillator_spectrum();
   check_noise_grains();
   check_noise_clock();
   check_cycle_interpolation();

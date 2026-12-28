@@ -1,4 +1,5 @@
 #include "knf/dsp/signal.hpp"
+#include "knf/dsp/sources/curved.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table.hpp"
@@ -8,40 +9,38 @@ namespace {
 using signal::fraction;
 using signal::sine;
 
-double blep(double phase, double step) noexcept {
-  if (phase < step) {
-    const double u = phase / step;
-    return u + u - u * u - 1;
-  }
-  if (phase > 1 - step) {
-    const double u = (phase - 1) / step;
-    return u * u + u + u + 1;
-  }
-  return 0;
-}
+const curved_wave<false> bent_sine;
+const curved_wave<true> folded;
 
-void classic(const control_values& m, auto render) noexcept {
-  const double skew = .035 + .0093 * m.skew();
-  const auto shape = [skew](double phase) {
-    return phase < skew ? .5 * phase / skew : 1 - .5 * (1 - phase) / (1 - skew);
-  };
-
-  switch (int(m.shape())) {
+// keep the cycle centred as the edges move. a dc term here detunes a
+// downstream fm carrier and changes the bias in a driven filter.
+void classic(int shape, ramp skew, auto render) noexcept {
+  switch (shape) {
   case 0:
-    return render([&](double p, double) { return sine(shape(p)); });
-  case 1:
-    return render([&](double p, double) { return 1 - 4 * std::abs(shape(p) - .5); });
+    return render([&](double p, double step, unsigned i) {
+      return bent_sine(p, step, skew(i));
+    });
   case 3:
-    return render([&](double p, double step) {
-      const double square = p < skew ? 1 : -1;
-      return square + blep(p, step) - blep(fraction(p - skew), step);
+    return render([&](double p, double step, unsigned i) {
+      const double w = skew(i);
+      const double square = (p < w ? 2. : 0.) - 2 * w;
+      return square + edges.periodic(p, step, 2) +
+             edges.periodic(fraction(p - w), std::abs(step - skew.step), -2);
     });
   case 4:
-    return render([&](double p, double) {
-      return sine(p + .235 * m.skew() * .01 * sine(3 * p));
-    });
+    return render([&](double p, double step, unsigned i) { return folded(p, step, skew(i)); });
   default:
-    return render([&](double p, double step) { return 2 * shape(p) - 1 - blep(p, step); });
+    return render([&](double p, double step, unsigned i) {
+      const double w = skew(i);
+      const bool triangle = shape == 1;
+      const double bend = triangle ? 1 : .5 - w;
+      const double jump = triangle ? 0 : -2;
+      const double slope = 2 * bend / (w * (1 - w));
+      const double ramp = triangle ? 0 : 2 * p - 1;
+      const double peak = p < w ? 2 * p / w - 1 : 2 * (1 - p) / (1 - w) - 1;
+      return ramp + bend * peak + edges.periodic(p, step, jump, slope) +
+             edges.periodic(fraction(p - w), std::abs(step - skew.step), 0, -slope);
+    });
   }
 }
 
@@ -238,6 +237,15 @@ void oscillator_state::render(
     return;
   }
 
+  ramp bend;
+  if (kind == module_kind::osc) {
+    const double target = .5 + .0093 * (m.skew() - 50);
+    if (skew < 0) {
+      skew = target;
+    }
+    bend = slice.ramp_to(skew, target);
+  }
+
   if (clock_only) {
     // the centre can rejoin on the next edit. preserve its sub cycle and
     // the pulse density ramp, but skip all waveform and spectrum evaluation.
@@ -274,16 +282,17 @@ void oscillator_state::render(
     return;
   }
 
-  classic(m, [&](auto shape) {
-    auto tone = [&](double p, unsigned) {
-      double value = shape(p, step);
+  classic(int(m.shape()), bend, [&](auto shape) {
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const auto sample = tick(i);
+      double value = shape(sample.main, step, i);
       if (m.sub() > 0) {
         value += (sine(sub) * 1.18 - value * .36) * m.sub() * .01;
       }
       sub = fraction(sub + step * .5);
-      return value;
-    };
-    render(tone, [&](double p) { return shape(fraction(p), side_rate); });
+      out.audio[i] =
+          sample.mix(value, spread, [&](double p) { return shape(fraction(p), side_rate, i); });
+    }
   });
 }
 } // namespace knf::dsp

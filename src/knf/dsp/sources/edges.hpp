@@ -1,0 +1,70 @@
+#pragma once
+
+#include "knf/dsp/signal.hpp"
+
+namespace knf::dsp {
+
+// residuals of a unit step and a unit change of slope. the same short
+// low-pass kernel handles both, without delaying the voice or its inputs.
+class edge_table {
+  struct point {
+    double jump{}, slope{};
+  };
+
+  static constexpr unsigned density = 128;
+  static constexpr unsigned radius = 14;
+  static constexpr unsigned count = radius * density;
+  std::array<point, count + 1> curve{};
+
+  static double impulse(unsigned i) noexcept {
+    constexpr double bandwidth = .82;
+    if (!i) {
+      return bandwidth;
+    }
+    const double a = signal::pi * i / density;
+    const double window = .42 + .5 * std::cos(a / radius) + .08 * std::cos(2 * a / radius);
+    return window * std::sin(bandwidth * a) / a;
+  }
+
+public:
+  edge_table() noexcept {
+    double next = impulse(count);
+    for (unsigned i = count; i > 0; --i) {
+      const double value = impulse(i - 1);
+      curve[i - 1].jump = curve[i].jump - .5 * (value + next) / density;
+      next = value;
+    }
+
+    const double scale = -.5 / curve[0].jump;
+    for (unsigned i = count; i > 0; --i) {
+      curve[i - 1].jump *= scale;
+      curve[i - 1].slope = curve[i].slope - .5 * (curve[i - 1].jump + curve[i].jump) / density;
+    }
+  }
+
+  double periodic(double phase, double rate, double jump, double slope = 0) const noexcept {
+    const double reach = rate * radius;
+    const auto at = [&](double distance, double amplitude) {
+      const double t = distance * (density / rate);
+      const auto i = std::min(unsigned(t), count - 1);
+      const auto a = curve[i], b = curve[i + 1];
+      const double u = t - i;
+      return amplitude * (a.jump + u * (b.jump - a.jump)) +
+             slope * rate * (a.slope + u * (b.slope - a.slope));
+    };
+
+    // at high pitches the support spans adjacent periods.
+    double sum = 0;
+    for (double p = phase; p < reach; ++p) {
+      sum += at(p, jump);
+    }
+    for (double p = 1 - phase; p < reach; ++p) {
+      sum += at(p, -jump);
+    }
+    return sum;
+  }
+};
+
+inline const edge_table edges;
+
+} // namespace knf::dsp
