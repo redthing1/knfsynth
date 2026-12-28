@@ -1,5 +1,5 @@
 import { defs, labels, synths, mixers, limits, bandEdges } from '../../knf/patch/catalog.js'
-import { defaultRecording } from './library.js'
+import { media } from './material.js'
 import { modeShape } from './resonator.js'
 import { repeat } from './repeat.js'
 import { initialCycles } from './wavetable.js'
@@ -28,7 +28,7 @@ function create(kind, id, name, values = {}) {
     }
   if (kind === 'table') extra = { cycles: initialCycles() }
   if (kind === 'bank') extra = { partials: partials() }
-  if (kind === 'take') extra = { asset: { id: defaultRecording } }
+  if (kind === 'take') extra = { asset: { id: media.defaultRecording } }
   if (kind === 'field')
     extra = {
       points: [0, 0.27, 1].map((at, j) => ({

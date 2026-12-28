@@ -4,30 +4,40 @@ import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
 import { dialog, say } from '../workspace/messages.js'
 import { borrow } from './borrow.js'
-import { suggestedSide } from './collection.js'
+import { borrowFX } from './borrow_fx.js'
+import { processorSources, suggestedSide } from './collection.js'
 import { picker } from './picker.js'
 import { openSound } from './open.js'
 import { trySound } from './try_sound.js'
 
-export function browse(initial) {
+export function browse(initial, receiver) {
   const { session, documents, preferences } = editor
   if ([...session.state.takes.values()].some((t) => t.recording))
     return say('Finish MIDI capture first')
-  const modes = { open: 'Open', try: 'Try pattern', parts: 'Borrow parts', pad: 'Borrow pad' }
+  const fx = initial === 'fx'
+  function sources() {
+    const entries = documents.sources(null)
+    return fx ? processorSources(entries, session.p, session.owners.get(receiver?.id)) : entries
+  }
+  const modes = fx
+    ? { fx: 'Borrow FX' }
+    : { open: 'Open', try: 'Try pattern', parts: 'Borrow parts', pad: 'Borrow pad' }
   if (!session.kit) delete modes.pad
   if (!session.p.seq.events.length) delete modes.try
   if (!Object.hasOwn(modes, initial)) return say('Add notes in Pattern first')
 
   let pane, choice
-  const tabs = segments('Sound browser', Object.values(modes), modes[initial], (_, i) =>
-    mount(Object.keys(modes)[i])
-  )
+  const tabs = fx
+    ? span('library-title', modes.fx)
+    : segments('Sound browser', Object.values(modes), modes[initial], (_, i) =>
+        mount(Object.keys(modes)[i])
+      )
   let reading, offered
   const add = icon('Add files to Personal…', 'folder', pickFiles)
   const message = span('library-name')
   const report = textButton('Show Personal', showFiles, 'key library-report', message)
   const sounds = picker(
-    documents.sources(null),
+    sources(),
     preferences,
     choose,
     () => pane.enter(),
@@ -82,14 +92,14 @@ export function browse(initial) {
   }
 
   function summarize({ entries, added, errors }) {
-    if (added) sounds.refresh(documents.sources(null))
+    if (added) sounds.refresh(sources())
     offered = entries.find((e) => e.device === session.p.device) || entries[0]
     const summary = [reading.signal.aborted ? 'Stopped' : 'Personal']
     if (added) summary.push(added + ' added')
     if (entries.length > added) summary.push(entries.length - added + ' existing')
     if (errors.length) summary.push(errors.length + ' skipped')
     message.textContent = summary.join(' · ')
-    const action = offered?.device === session.p.device ? 'Show Personal' : 'Borrow parts'
+    const action = fx || offered?.device === session.p.device ? 'Show Personal' : 'Borrow parts'
     mark(report, [offered ? action : 'Dismiss', message.textContent, ...errors].join('\n'))
   }
 
@@ -98,7 +108,8 @@ export function browse(initial) {
     report.hidden = true
     target.hidden = false
     if (!offered) return
-    if (offered.device !== session.p.device) tabs.parameter.set(Object.keys(modes).indexOf('parts'))
+    if (!fx && offered.device !== session.p.device)
+      tabs.parameter.set(Object.keys(modes).indexOf('parts'))
     sounds.personal(offered.key)
   }
 
@@ -114,7 +125,7 @@ export function browse(initial) {
     title.title = patch.name
     bar.replaceChildren(title, gap())
     if (pane.tools) bar.append(pane.tools)
-    if (file.other)
+    if (file.other && (!fx || choice.entry.inserts.every((side) => side.length)))
       bar.append(
         segments('Source side', ['A', 'B'], side ? 'B' : 'A', (_, i) => {
           choice.side = i
@@ -150,7 +161,10 @@ export function browse(initial) {
     target.hidden = !!reading
     const patch = session.p
     target.textContent = mode === 'parts' && session.kit ? session.padData.name : patch.name
-    if (mode === 'try') {
+    if (mode === 'fx') {
+      pane = borrowFX(receiver, close)
+      target.textContent = target.title = pane.destination
+    } else if (mode === 'try') {
       pane = trySound(close)
       target.textContent += ' · ' + patch.seq.steps + ' steps · ' + patch.seq.bpm + ' bpm'
     } else if (mode === 'open') pane = openSound(close)
@@ -159,7 +173,7 @@ export function browse(initial) {
     body.replaceChildren(bar, ...pane.body)
     footer.replaceChildren(pane.status, gap(), ...pane.secondary, cancel, pane.accept)
     const previous = choice
-    sounds.show(mode === 'parts' ? null : patch.device)
+    sounds.show(fx || mode === 'parts' ? null : patch.device)
     if (choice === previous) update()
   }
 

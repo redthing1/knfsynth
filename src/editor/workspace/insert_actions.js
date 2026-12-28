@@ -1,6 +1,7 @@
 import { effectsFor } from '../../knf/patch/catalog.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
+import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
@@ -82,7 +83,11 @@ function addFx(owner, parent, room) {
   const options = effects.map((kind) => insertItem(owner, kind))
   if (room >= 3) options.push(insertItem(owner, 'parallel'))
   if (!owner && groups.canAdd(s.p)) options.push(cmd('Group parts…', () => editGroup()))
-  return [...pasteOptions(owner, parent), ...(parent ? scoped(options) : options)]
+  return [
+    ...pasteOptions(owner, parent),
+    ...(parent ? scoped(options) : options),
+    cmd('Borrow FX…', () => browse('fx', owner))
+  ]
 }
 
 function newPath(stage) {

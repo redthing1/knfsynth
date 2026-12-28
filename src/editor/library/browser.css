@@ -123,6 +123,11 @@
 .library-list .flat:not([aria-pressed='true']) .kf-icon {
   visibility: hidden;
 }
+.library-list .library-name {
+  margin-left: var(--nest, 0);
+  flex-shrink: 0;
+  max-width: 47%;
+}
 .library-detail,
 .library-title,
 .library-map,
@@ -297,7 +302,7 @@
 }
 
 @media (max-width: 630px) {
-  .knf .sound-browser .library-target,
+  .knf .sound-browser:not([data-intent='fx']) .library-target,
   .sound-browser .result .kf-btn:not(.personal-file) .library-detail {
     display: none;
   }

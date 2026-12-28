@@ -19,6 +19,11 @@ function register(list) {
   }
 }
 
+function selectDefault(id) {
+  if (!rows.has(id)) throw Error('Missing default sample')
+  media.defaultRecording = id
+}
+
 function free(ids) {
   let id
   do id = 'user' + ++count
@@ -210,6 +215,7 @@ export const media = {
   rows,
   frames,
   register,
+  selectDefault,
   fromBuffer,
   active,
   recordings,

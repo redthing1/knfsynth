@@ -1,9 +1,10 @@
 import { labels } from '../../knf/patch/catalog.js'
+import { chain } from './chain.js'
 import { media } from './material.js'
 import { copy, chainNodes } from './patch.js'
 
 export const library = new Map()
-export let defaultPresets, defaultRecording
+export let defaultPresets
 
 // only the selected result needs an editable document. searching never
 // copies audio, constructs a Session or asks the player for a preview.
@@ -15,22 +16,35 @@ function ingredients(p) {
     words.add(pad.main)
     words.add(pad.alt)
   }
+  const inserts = []
   function module(m) {
     words.add(m.name)
     words.add(labels[m.kind] ?? m.kind)
   }
+
+  function effects(fx, owner) {
+    for (const m of chainNodes(fx)) {
+      module(m)
+      if (!chain.movable(m)) continue
+      const { id, name, kind } = m
+      const path = fx.includes(m) ? [] : chain.path(p, m).map((step) => step.lane.name)
+      inserts.push({ id, name, kind, owner, path, ...chain.requirements(m) })
+    }
+  }
   for (const part of p.parts) {
     words.add(part.name)
     part.sources.forEach(module)
-    chainNodes(part.fx).forEach(module)
+    const pad = p.pads.find((d) => d.id === part.pad)
+    effects(part.fx, [pad?.name, part.name].filter(Boolean))
   }
   p.mods.forEach(module)
-  chainNodes(p.bus).forEach(module)
-  return [...words].join(' ').toLowerCase()
+  effects(p.bus, [])
+  return { keywords: [...words].join(' ').toLowerCase(), inserts }
 }
 
 export function describe({ patch, other }) {
-  return [patch, other].filter(Boolean).map(ingredients)
+  const sides = [patch, other].filter(Boolean).map(ingredients)
+  return { keywords: sides.map((s) => s.keywords), inserts: sides.map((s) => s.inserts) }
 }
 
 function addFile(filename, file) {
@@ -54,7 +68,7 @@ function addFile(filename, file) {
     category: device,
     detail: 'Personal',
     pad: info.view?.pad,
-    keywords: describe(info),
+    ...describe(info),
     sameFile: (candidate) => candidate === source,
     open() {
       sound ??= media.open(JSON.parse(source))
@@ -101,14 +115,14 @@ function installLibrary({ entries, defaults, recordings, defaultRecording: sampl
       category,
       device,
       favorite: key,
-      keywords: describe(sound),
+      ...describe(sound),
       open: () => copy(sound)
     })
   }
 
-  if (!media.rows.has(sample)) throw Error('Missing default sample')
+  // the default can be embedded in one of the patches.
+  media.selectDefault(sample)
   defaultPresets = defaults
-  defaultRecording = sample
 }
 
 export { installLibrary }

@@ -1,3 +1,5 @@
+import { labels } from '../../knf/patch/catalog.js'
+import { chain } from '../model/chain.js'
 import { library, describe } from '../model/library.js'
 
 function contents(s) {
@@ -16,7 +18,7 @@ function sessionItem({ key, s }, current, category) {
     category,
     current: s === current,
     pad: s.pad,
-    keywords: describe(contents(s)),
+    ...describe(contents(s)),
     open: () => contents(s)
   }
 }
@@ -65,11 +67,53 @@ export function collection(slots, current, device) {
   return entries
 }
 
+function processorRow({ id, name, kind, owner, path }) {
+  const source = owner.join(' · ') || 'Shared'
+  const origin = [source, ...path].join(' › ')
+  const detail = name === labels[kind] ? origin : labels[kind] + ' · ' + origin
+  return { id, name, detail, depth: path.length }
+}
+
+// filter the index before opening a patch. a personal file can carry several
+// megabytes of recordings that have no bearing on which effects will fit.
+export function processorSources(entries, patch, part) {
+  const room = chain.freeSlots(patch, part)
+  return entries.flatMap((entry) => {
+    const inserts = entry.inserts.map((side) =>
+      side.filter((fx) => chain.accepts(part, room, fx)).map(processorRow)
+    )
+    if (!inserts.some((side) => side.length)) return []
+    const keywords = inserts.map((side) =>
+      side
+        .flatMap((m) => [m.name, m.detail])
+        .join(' ')
+        .toLowerCase()
+    )
+    return [{ ...entry, inserts, keywords }]
+  })
+}
+
 const words = (query) => query.toLowerCase().split(/\s+/).filter(Boolean)
+
+export function suggestedProcessor(rows, query, fallback = 0) {
+  const terms = words(query)
+  let best = 0
+  let index = fallback
+  for (const [i, { name, detail }] of rows.entries()) {
+    const text = (name + ' ' + detail).toLowerCase()
+    const score = terms.filter((term) => text.includes(term)).length
+    if (score > best) {
+      best = score
+      index = i
+    }
+  }
+  return index
+}
 
 export function suggestedSide(entry, query) {
   const [a, b] = entry.keywords
-  if (!b) return
+  if (b == null) return
+  if (!a || !b) return a ? 0 : 1
   // a title or ingredient unique to one side should land on that side.
   for (const term of words(query)) {
     if (a.includes(term) !== b.includes(term)) return a.includes(term) ? 0 : 1

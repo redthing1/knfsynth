@@ -34,13 +34,21 @@ function freeSlots(p, part) {
   return (part ? limits.chain : limits.bus) - chainNodes(part?.fx || p.bus).length
 }
 
+function requirements(node) {
+  const nodes = chainNodes([node])
+  return { size: nodes.length, stereo: nodes.some((m) => stereoEffects.includes(m.kind)) }
+}
+
+function accepts(part, room, { size, stereo }) {
+  return size <= room && !(part && stereo)
+}
+
 // a move inside the same chain uses its existing slots. creating a path
 // under the pointer takes one more even when the processor stays put.
 function fits(p, target, node, move) {
-  if (target && !move?.from && stereoOnly(node)) return false
-  const same = move && target?.id === move.from?.id
-  const size = same ? 0 : chainNodes([node]).length
-  return size + (move?.extra || 0) <= freeSlots(p, target)
+  const room = freeSlots(p, target) - (move?.extra || 0)
+  if (move && target?.id === move.from?.id) return room >= 0
+  return accepts(target, room, requirements(node))
 }
 
 function addPath(p, stage, name = '', level = 0) {
@@ -75,7 +83,7 @@ function split(p, node) {
 }
 
 function stereoOnly(node) {
-  return chainNodes([node]).some((m) => stereoEffects.includes(m.kind))
+  return requirements(node).stereo
 }
 
 // 'at' addresses a gap in the original list. moving a whole split carries
@@ -125,6 +133,8 @@ export const chain = {
   locate,
   path,
   freeSlots,
+  accepts,
+  requirements,
   fits,
   addPath,
   split,

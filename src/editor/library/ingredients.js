@@ -1,7 +1,7 @@
 import { audioLinks, fixed, defs } from '../../knf/patch/catalog.js'
 import { span, marker } from '../fabric/elements.js'
 import { media } from '../model/material.js'
-import { constituents, partEnabled, read } from '../model/patch.js'
+import { chainNodes, constituents, partEnabled, read } from '../model/patch.js'
 import { color } from '../workspace/context.js'
 
 export function path(p, b, pad, stroke = 'both') {
@@ -27,7 +27,7 @@ export function path(p, b, pad, stroke = 'both') {
 }
 
 export function details(data) {
-  const { mods, parts, links, strokes } = data
+  const { mods, parts = [], processor, links, strokes } = data
   const elements = []
   function add(name, names, m) {
     if (!names.length) return
@@ -44,11 +44,17 @@ export function details(data) {
       'Parts',
       parts.map((b) => b.name)
     )
-  add(
-    'Samples',
-    media.recordings({ parts, local: strokes }).map((r) => r.name)
-  )
+  if (parts.length)
+    add(
+      'Samples',
+      media.recordings({ parts, local: strokes }).map((r) => r.name)
+    )
   const targets = new Map()
+  if (processor) {
+    for (const m of chainNodes([processor])) targets.set(m.id, [null, m])
+    for (const lane of processor.lanes || [])
+      add(lane.name, lane.fx.length ? lane.fx.map((m) => m.name) : ['Dry'])
+  }
   for (const part of parts) for (const m of constituents(part)) targets.set(m.id, [part, m])
   for (const m of mods) targets.set(m.id, [null, m])
   for (const m of [...mods, ...fixed]) {

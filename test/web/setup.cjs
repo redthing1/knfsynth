@@ -18,12 +18,11 @@ function engine(rate, announce) {
 }
 
 const { math, documents, wasmModule } = wasm
-const { library, defaultPresets, defaultRecording } = factory
+const { library, defaultPresets } = factory
 module.exports = {
   engine,
   library,
   defaultPresets,
-  defaultRecording,
   math,
   documents,
   wasmModule,

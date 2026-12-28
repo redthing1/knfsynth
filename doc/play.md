@@ -28,6 +28,8 @@ Use the headphones in **+ FX** to compare processors in place. A new parallel pa
 
 To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
 
+To reuse a processor or a split, choose **+ FX → Borrow FX**. Search for **Kiln**. **Shell** brings all three paths with their modulation. **Fire** brings just the drive and its controls. Hold **Hear** to listen in the receiving patch. You can also right-click a processor and copy it, then paste from **+ FX**.
+
 To share an effect, choose **+ FX → Group parts…** under Shared. **Output** moves a part into the group. **Send** adds a copy with its own level. Right-click a part or pad and choose **Send to… → New Room** for a fully wet return. Echo has a separate send on Amp.
 
 In the mixer menu choose **Capture balance as macro**. Move any faders. Point at another control and press **Q** to include it before moving it. Click **Save** and name the macro. Its two ends recall the original and edited settings.

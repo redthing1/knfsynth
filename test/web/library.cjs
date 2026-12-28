@@ -8,6 +8,8 @@ const { media } = require('../../src/editor/model/material.js')
 const {
   collection,
   matching,
+  processorSources,
+  suggestedProcessor,
   suggestedSide,
   suggestedHit
 } = require('../../src/editor/library/collection.js')
@@ -53,6 +55,32 @@ test('search includes both sides, sources, playing rules and stroke names', () =
   )
   assert.equal(matching(drum, { query: 'Snare Ghost Tight' })[0].key, 'kit')
   assert.deepEqual(matching(voice, { query: 'Snare Ghost Tight' }), [])
+})
+
+test('borrow a processor by its name, engine, path or receiving group without opening files', () => {
+  const { patch } = library.get('init').open()
+  const entries = collection(new Map(), null, null)
+  for (const e of entries) e.open = () => assert.fail('opened a patch to filter its effects')
+  const part = processorSources(entries, patch, patch.parts[0])
+  const bus = processorSources(entries, patch, null)
+  assert.deepEqual(matching(part, { query: 'Chorus' }), [])
+  const [chorus] = matching(bus, { query: 'Chorus' })
+  assert.equal(chorus.key, 'sateen')
+  assert.equal(suggestedSide(chorus, 'Chorus'), 0)
+  const [loft] = matching(bus, { query: 'Loft Room' })
+  assert.equal(loft.key, 'latch')
+  assert.equal(suggestedSide(loft, ''), undefined)
+  assert.equal(suggestedSide(loft, 'Loft Room'), 1)
+
+  const query = 'Kiln Rim Drive'
+  const [entry] = matching(part, { query })
+  const rows = entry.inserts[0]
+  const selected = rows[suggestedProcessor(rows, query)]
+  assert.equal(selected.name, 'Fire')
+  assert.equal(selected.depth, 1)
+  assert.equal(entry.inserts[1].find((fx) => fx.id === selected.id).depth, 0)
+  assert.equal(suggestedProcessor(rows, 'kiln', 3), 3)
+  assert.equal(suggestedSide({ keywords: ['', 'Room'] }, ''), 1)
 })
 
 test('narrowing a large bank by favourite, category and name never opens patches', () => {
