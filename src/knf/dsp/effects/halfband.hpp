@@ -75,6 +75,7 @@ class oversampler_2x {
 public:
   static constexpr unsigned factor = 2;
   using point = double;
+  using window = std::array<point, factor>;
 
   using side_input = halfband_leg<taps>;
 
@@ -82,7 +83,7 @@ private:
   halfband_leg<taps> input, output;
 
 public:
-  std::array<double, factor> up(double x) noexcept {
+  window up(double x) noexcept {
     return input.up(x);
   }
 
@@ -189,6 +190,16 @@ private:
 public:
   using point = signal::sample_curve;
 
+  // keep six samples instead of four overlapping triples. a filter
+  // that needs only the slope pays nothing for the second difference.
+  struct window {
+    std::array<double, factor + 2> values;
+
+    point operator[](unsigned i) const noexcept {
+      return point::through(values[i], values[i + 1], values[i + 2]);
+    }
+  };
+
   // the centre sample is one substep behind. interpolate audio and
   // cutoff on the same clock, including the neighbouring differences.
   class side_input {
@@ -196,14 +207,11 @@ public:
     double prior{}, centre{};
 
   public:
-    std::array<point, factor> up(double x) noexcept {
-      const auto values = input.up(x);
-      std::array<point, factor> result;
-      for (unsigned i = 0; i < values.size(); ++i) {
-        result[i] = point::through(prior, centre, values[i]);
-        prior = centre;
-        centre = values[i];
-      }
+    window up(double x) noexcept {
+      const auto [u, v, w, next] = input.up(x);
+      const window result{{prior, centre, u, v, w, next}};
+      prior = w;
+      centre = next;
       return result;
     }
 
@@ -220,7 +228,7 @@ private:
   nyquist_guard guard;
 
 public:
-  std::array<point, factor> up(double x) noexcept {
+  window up(double x) noexcept {
     return input.up(x);
   }
 

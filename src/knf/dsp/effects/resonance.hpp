@@ -150,15 +150,15 @@ std::array<double, n> oversample(
 ) noexcept {
   using sampler = typename Filter::sampler;
   using point = typename sampler::point;
+  using window = typename sampler::window;
   constexpr unsigned factor = sampler::factor;
-  std::array<std::array<point, factor>, n> source;
+  std::array<window, n> source;
   for (unsigned ch = 0; ch < n; ++ch) {
     source[ch] = filter.sides[ch].oversample.up(input[ch]);
   }
 
   const bool moving = pitch.connected();
-  const auto movement =
-      moving ? filter.modulator.up(pitch.next()) : std::array<point, factor>{};
+  const auto movement = moving ? filter.modulator.up(pitch.next()) : window{};
 
   std::array<std::array<double, factor>, n> wet;
   for (unsigned phase = 0; phase < factor; ++phase) {
