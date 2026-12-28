@@ -18,24 +18,44 @@ double integration_gain(double cutoff, double feedback, double cells) noexcept {
   return g * (1 + depth * extra / (19 + 8 * extra + warp));
 }
 
-struct conductance {
-  double numerator, denominator;
+double root(double x) noexcept {
+  return std::sqrt(x);
+}
+
+double peak(double x, double y) noexcept {
+  return std::max(x, y);
+}
+
+#if defined(__clang__) || defined(__GNUC__)
+using pair_value = double __attribute__((vector_size(16)));
+
+pair_value root(pair_value x) noexcept {
+  return pair_value{std::sqrt(x[0]), std::sqrt(x[1])};
+}
+
+double peak(double x, pair_value y) noexcept {
+  return std::max(x, std::max(y[0], y[1]));
+}
+#endif
+
+template <typename Value> struct conductance {
+  Value numerator, denominator;
 };
 
 // average the differential pair over a local ramp with triangular weights.
 // the second primitive is x * sqrt(x*x + 2.25) / 2. its divided difference
 // below stays accurate even at zero level and zero slope.
-conductance pair_gain(double x, double slope) noexcept {
-  const double left = x - slope;
-  const double right = x + slope;
-  const double a = std::sqrt(2.25 + left * left);
-  const double b = std::sqrt(2.25 + x * x);
-  const double c = std::sqrt(2.25 + right * right);
-  const double product = (a + b) * (b + c);
+template <typename Value> conductance<Value> pair_gain(Value x, Value slope) noexcept {
+  const Value left = x - slope;
+  const Value right = x + slope;
+  const Value a = root(2.25 + left * left);
+  const Value b = root(2.25 + x * x);
+  const Value c = root(2.25 + right * right);
+  const Value product = (a + b) * (b + c);
   return {3 * product + slope * slope - 4 * x * x, (a + c) * product};
 }
 
-using stages = std::array<double, 4>;
+template <typename Value> using stages = std::array<Value, 4>;
 
 struct ladder {
   double feedback, drive, g, slope_scale, cells;
@@ -59,15 +79,16 @@ struct ladder {
     second = 36 + 6 * g;
   }
 
-  double step(stages& state, double input, double slope) noexcept {
+  template <typename Value>
+  Value step(stages<Value>& state, Value input, Value slope) noexcept {
     // one tangent per cell at its stored voltage. the [3/2] Padé current
     // s*(1+t)/(1+6t) keeps a positive slope even under extreme drive.
-    stages offset, gain;
+    stages<Value> offset, gain;
     for (unsigned i = 0; i < 4; ++i) {
-      const double s = state[i];
-      const double t = scale * s * s;
-      cell_peak = std::max(cell_peak, t);
-      const double inverse = 1 / (1 + g + t * (first + second * t));
+      const Value s = state[i];
+      const Value t = scale * s * s;
+      cell_peak = peak(cell_peak, t);
+      const Value inverse = 1 / (1 + g + t * (first + second * t));
       offset[i] = s * (1 + t) * (1 + 6 * t) * inverse;
       gain[i] = g * (1 + t * (6 * t - 3)) * inverse;
     }
@@ -81,18 +102,18 @@ struct ladder {
 
     // use the fourth capacitor current to estimate the slope of the
     // feedback signal. this matters near a strongly resonating cutoff.
-    const double delta = input - feedback * offset[3];
-    const double gradient = slope - slope_scale * (offset[2] - offset[3]);
+    const Value delta = input - feedback * offset[3];
+    const Value gradient = slope - slope_scale * (offset[2] - offset[3]);
     const auto [numerator, denominator] = pair_gain(drive * delta, drive * gradient);
-    const double source = delta * numerator / (denominator + feedback * gain[3] * numerator);
-    loss = std::max(loss, denominator / numerator);
+    const Value source = delta * numerator / (denominator + feedback * gain[3] * numerator);
+    loss = peak(loss, denominator / numerator);
 
-    stages current;
+    stages<Value> current;
     for (unsigned i = 0; i < 4; ++i) {
       current[i] = offset[i] + gain[i] * source;
     }
 
-    double previous = source;
+    Value previous = source;
     for (unsigned i = 0; i < 4; ++i) {
       state[i] += 2 * g * (previous - current[i]);
       previous = current[i];
@@ -101,37 +122,66 @@ struct ladder {
   }
 };
 
+using point = oversampler_4x::point;
+
+template <std::size_t n>
+std::array<double, n> solve(
+    ladder& filter, auto& sides, const std::array<point, n>& input
+) noexcept {
+  std::array<double, n> out;
+  for (unsigned ch = 0; ch < n; ++ch) {
+    const auto [x, slope] = input[ch];
+    out[ch] = filter.step(sides[ch].circuit.state, x, slope);
+  }
+  return out;
+}
+
+#if defined(__clang__) || defined(__GNUC__)
+// the two feedback solves are independent. pack matching capacitors
+// for the same arithmetic at full precision in both channels.
+std::array<double, 2> solve(
+    ladder& filter, auto& sides, const std::array<point, 2>& input
+) noexcept {
+  auto& left = sides[0].circuit.state;
+  auto& right = sides[1].circuit.state;
+  stages<pair_value> state;
+  for (unsigned i = 0; i < state.size(); ++i) {
+    state[i] = pair_value{left[i], right[i]};
+  }
+
+  const pair_value x{input[0].value, input[1].value};
+  const pair_value slope{input[0].slope, input[1].slope};
+  const auto y = filter.step(state, x, slope);
+  for (unsigned i = 0; i < state.size(); ++i) {
+    left[i] = state[i][0];
+    right[i] = state[i][1];
+  }
+  return {y[0], y[1]};
+}
+#endif
+
 } // namespace
 
 void transistor_state::run(
     const control_values& m,
     cutoff_motion pitch,
-    std::span<float> audio,
+    filter_audio audio,
     filter_peaks& peaks,
     double idle_rate
 ) noexcept {
   ladder filter(m, pitch.base);
-  const auto process = [&](double input) {
-    const auto step = [&](double x, double slope) {
-      return filter.step(circuit.state, x, slope);
-    };
-    if (!pitch.connected()) {
-      return oversample.process(input, step);
+  const auto step = [&](const auto& points, std::optional<double> at) {
+    if (at) {
+      filter.tune(*at);
     }
-    const auto movement = modulator.up(pitch.next());
-    unsigned i = 0;
-    return oversample.process(input, [&](double x, double slope) {
-      filter.tune(pitch.tune(movement[i++]));
-      return step(x, slope);
-    });
+    return solve(filter, sides, points);
   };
+  const auto process = [&](const auto& input) { return oversample(*this, input, pitch, step); };
 
   const double gain = ladder_gain(m, filter.feedback);
-  circuit.run(audio, gain, m.mix() * .01, idle_rate, process, [this] { *this = {}; });
+  resonate(*this, audio, pitch, gain, m.mix() * .01, idle_rate, process);
   const double cells = (1 + 6 * filter.cell_peak) / (1 + filter.cell_peak);
   peaks.include({filter.loss * filter.loss - 1, cells * cells - 1});
-  oversample.clear_tiny_values();
-  modulator.clear_tiny_values();
 }
 
 std::complex<double> transistor_response(

@@ -4,28 +4,39 @@
 
 namespace knf::dsp {
 
-class edge_state {
+struct edge_state {
+  using sampler = oversampler_4x;
+
   struct controls {
     double g{}, feedback{}, drive{}, high{}, clip{};
-
     bool operator==(const controls&) const = default;
     void approach(const controls&, double amount) noexcept;
   };
 
-  controls current;
-  oversampler_4x oversample;
-  oversampler_4x::side_input modulator;
-  nyquist_guard output;
-  resonant_filter<2> circuit;
-  double previous{}, older{};
+  struct channel {
+    controls current;
+    sampler oversample;
+    nyquist_guard output;
+    resonant_filter<2> circuit;
+    double previous{}, older{};
 
-  double process(double input, filter_peaks& peaks, cutoff_motion&, double target) noexcept;
+    double step(sampler::point, double g, double& peak) noexcept;
 
-public:
+    void clear_tiny_values() noexcept {
+      oversample.clear_tiny_values();
+      output.clear_tiny_values();
+      clear_tiny(previous);
+      clear_tiny(older);
+    }
+  };
+
+  std::array<channel, 2> sides{};
+  sampler::side_input modulator;
+
   void run(
       const control_values&,
       cutoff_motion pitch,
-      std::span<float> audio,
+      filter_audio audio,
       filter_peaks& peaks,
       double rate,
       bool gated

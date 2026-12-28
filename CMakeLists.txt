@@ -121,6 +121,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     src/knf/dsp/sources/sync_kernel.cpp
     src/knf/dsp/sources/unison.cpp
     src/knf/dsp/effects/resonator.cpp
+    src/knf/dsp/effects/transistor.cpp
     APPEND PROPERTY COMPILE_OPTIONS -msimd128)
 
   add_executable(knf_web

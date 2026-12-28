@@ -18,7 +18,7 @@ void check_complex_gain(control_values m) {
   std::array<float, 8192> wave{};
   constexpr float impulse = 1e-6f;
   wave[0] = impulse;
-  state.run(m, 60, rate, wave);
+  state.run(m, 60, rate, {wave});
   for (double frequency : {113., 2200., 9733., 21239.}) {
     std::complex<double> measured{};
     const auto step = std::polar(1., -signal::tau * frequency / rate);
@@ -45,7 +45,7 @@ void check_filter_ringing(control_values m) {
   m[param::mix] = 100;
   m[param::trim] = 0;
   wave[0] = .1f;
-  state.run(m, 72, rate, wave);
+  state.run(m, 72, rate, {wave});
   const auto peak = *std::max_element(wave.end() - 1024, wave.end());
   CHECK(peak > .1f && peak < .5f);
   for (unsigned i = 7100; i < 8000; ++i) {
@@ -57,7 +57,7 @@ void check_filter_ringing(control_values m) {
   filter_state shared;
   wave.fill(0);
   wave[0] = .1f;
-  shared.run(m, 72, rate, wave, false);
+  shared.run(m, 72, rate, {wave}, false);
   CHECK(shared.peaks.input > 0 && *std::max_element(wave.begin(), wave.begin() + 1800) > .1f);
   CHECK(std::all_of(wave.begin() + 4096, wave.end(), [](float x) { return x == 0; }));
 }
@@ -94,7 +94,7 @@ void check_sweep() {
   for (unsigned i = 0; i < wave.size(); ++i) {
     wave[i] = float(std::sin(step * i));
   }
-  state.run(m, 60, rate, wave);
+  state.run(m, 60, rate, {wave});
   for (unsigned i = 4096; i < wave.size(); ++i) {
     CHECK(std::abs(wave[i] - 2 * std::cos(step) * wave[i - 1] + wave[i - 2]) < .001);
   }
@@ -113,7 +113,7 @@ void check_folded_energy(control_values m, double frequency = 10541) {
     wave[i] = float(.85 * std::sin(step * i));
   }
   filter_state state;
-  state.run(m, 60, rate, wave);
+  state.run(m, 60, rate, {wave});
   double residual = 0;
   double power = 0;
   for (unsigned i = 4096; i < wave.size(); ++i) {
@@ -160,7 +160,7 @@ void check_edge() {
     filter_state state;
     std::array<float, 4096> wave{};
     wave[0] = .1f;
-    state.run(upper, 60, rate, wave);
+    state.run(upper, 60, rate, {wave});
     CHECK(*std::max_element(wave.end() - 64, wave.end()) > .1f);
     for (unsigned i = 2048; i < wave.size(); ++i) {
       CHECK(std::abs(wave[i] - wave[i - 3]) < .001);
@@ -186,7 +186,7 @@ void check_edge() {
       wave[i] = float(.7 * std::sin(i * step));
     }
     m[param::clip] = clip;
-    state.run(m, 60, rate, wave);
+    state.run(m, 60, rate, {wave});
     std::complex<double> base{}, harmonic{};
     for (unsigned i = wave.size() / 2; i < wave.size(); ++i) {
       base += double(wave[i]) * std::polar(1., step * i);
@@ -219,9 +219,9 @@ void check_edge_motion() {
         block[i] = float(12 * signal::sine(i * .127));
       }
       auto other = block;
-      whole.run(m, key, rate, block);
-      split.run(m, key, rate, std::span(other).first(17));
-      split.run(m, key, rate, std::span(other).subspan(17));
+      whole.run(m, key, rate, {block});
+      split.run(m, key, rate, {std::span(other).first(17)});
+      split.run(m, key, rate, {std::span(other).subspan(17)});
       CHECK(block == other);
       CHECK(std::ranges::all_of(block, [](float x) {
         return std::isfinite(x) && std::abs(x) < 24;
@@ -249,8 +249,8 @@ void check_filter_fm(module_kind kind) {
         audio[i] = float(.11 * signal::sine((i + n * quantum) * 997. / 48000));
       }
       other = audio;
-      driven.run(m, 60, 48000, audio, true, driver);
-      reference.run(manual, 60, 48000, other);
+      driven.run(m, 60, 48000, {audio}, true, driver);
+      reference.run(manual, 60, 48000, {other});
       if (amount == 0 || n >= 144) {
         for (unsigned i = 0; i < quantum; ++i) {
           CHECK(std::abs(audio[i] - other[i]) < 2e-5);
@@ -262,24 +262,119 @@ void check_filter_fm(module_kind kind) {
   // high resonance, abrupt depth changes and irregular host buffers.
   m[param::q] = 100;
   for (double rate : {8000., 48000., 192000.}) {
-    filter_state full, split;
+    filter_state full, split, right_only;
     for (unsigned n = 0; n < 120; ++n) {
-      sample_block audio, driver;
+      sample_block audio, right, driver;
       m[param::fm] = n % 5 ? -48 : 48;
       m[param::cut] = n % 2 ? 16000 : 440;
       for (unsigned i = 0; i < quantum; ++i) {
         audio[i] = float(.36 * signal::sine((i + n * quantum) * .031));
+        right[i] = float(.68 * signal::sine((i + n * quantum) * .017));
         driver[i] = float(2 * signal::sine((i + n * quantum) * .221));
       }
       auto other = audio;
-      full.run(m, 60, rate, audio, true, driver);
+      auto separate = right;
+      full.run(m, 60, rate, {audio, right}, true, driver);
+      right_only.run(m, 60, rate, {separate}, true, driver);
+      CHECK(separate == right);
       const unsigned at = n % 63 + 1;
-      split.run(m, 60, rate, std::span(other).first(at), true, std::span(driver).first(at));
-      split.run(m, 60, rate, std::span(other).subspan(at), true, std::span(driver).subspan(at));
+      split.run(m, 60, rate, {std::span(other).first(at)}, true, std::span(driver).first(at));
+      split.run(
+          m, 60, rate, {std::span(other).subspan(at)}, true, std::span(driver).subspan(at)
+      );
       for (unsigned i = 0; i < quantum; ++i) {
+        CHECK(std::isfinite(right[i]) && std::abs(right[i]) < 20);
         CHECK(std::isfinite(audio[i]) && std::abs(audio[i]) < 20);
         CHECK(std::abs(other[i] - audio[i]) < 1e-6);
       }
+    }
+  }
+}
+
+void check_filter_wake(module_kind kind) {
+  constexpr double rate = 8000;
+  constexpr unsigned wake = 13;
+  auto m = defaults(kind);
+  m[param::cut] = 220;
+  m[param::q] = 75;
+  m[param::fm] = -24;
+
+  // let the right channel sleep while the left keeps ringing.
+  filter_state pair, solo;
+  sample_block left{}, right{}, driver{};
+  for (unsigned n = 0; n < 10; ++n) {
+    left.fill(.07f);
+    right.fill(0);
+    if (!n) {
+      right.front() = .3f;
+    }
+    auto other = right;
+    pair.run(m, 60, rate, {left, right}, false, driver);
+    solo.run(m, 60, rate, {other}, false, driver);
+  }
+  CHECK(right.back() == 0);
+
+  // the new excitation must see the current knob settings immediately
+  // and read the matching driver frame, even partway through the block.
+  m[param::cut] = 1800;
+  right.fill(0);
+  for (unsigned i = wake; i < quantum; ++i) {
+    right[i] = .3f;
+    driver[i] = float(signal::sine(.29 * (i - wake) + .17));
+  }
+  auto other = right;
+  auto reference = right;
+  pair.run(m, 60, rate, {left, right}, false, driver);
+  solo.run(m, 60, rate, {other}, false, driver);
+
+  filter_state fresh;
+  fresh.run(
+      m, 60, rate, {std::span(reference).subspan(wake)}, false, std::span(driver).subspan(wake)
+  );
+  CHECK(right == reference);
+  CHECK(other == reference);
+}
+
+void check_filter_widen() {
+  // widen while a previous model is fading. both histories should
+  // continue exactly as if the note had started on two channels.
+  const auto first = defaults(module_kind::transistor);
+  const auto next = defaults(module_kind::edge);
+  const drawing_data drawing{};
+  effect mono, pair;
+  mono.prepare(first.kind(), 1);
+  pair.prepare(first.kind(), 1);
+  for (unsigned n = 0; n < 9; ++n) {
+    if (n == 2) {
+      for (auto* stage : {&mono, &pair}) {
+        auto old = std::move(*stage);
+        *stage = {};
+        stage->prepare(next.kind(), 1);
+        stage->change_filter(0, old, {first, drawing});
+      }
+    }
+    if (n == 3) {
+      mono.widen(0);
+    }
+    auto run = [&](effect& stage, bool wide) {
+      stereo audio;
+      for (unsigned i = 0; i < quantum; ++i) {
+        const auto input = float(.17 * signal::sine((n * quantum + i) * .037));
+        audio.left[i] = input;
+        audio.right[i] = n < 3 ? input : -input;
+      }
+      std::array channels{&audio.left, &audio.right};
+      const auto active = std::span(channels).first(wide ? 2 : 1);
+      stage.process(
+          0, {n < 2 ? first : next, drawing}, 60, 48000, {active, {}, quantum, false}
+      );
+      return audio;
+    };
+    const auto expected = run(pair, true);
+    const auto actual = run(mono, n >= 3);
+    CHECK(expected.left == actual.left);
+    if (n >= 3) {
+      CHECK(expected.right == actual.right);
     }
   }
 }
@@ -388,6 +483,10 @@ void check_effects() {
         module_kind::edge}) {
     check_filter_fm(kind);
   }
+  for (auto kind : {module_kind::transistor, module_kind::edge, module_kind::sweep}) {
+    check_filter_wake(kind);
+  }
+  check_filter_widen();
   check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;
@@ -400,7 +499,7 @@ void check_effects() {
   std::array<float, 64> block{};
   filter_state filter;
   block.front() = 1;
-  filter.run(original, 60, sample_rate, block);
+  filter.run(original, 60, sample_rate, {block});
 
   filter_change swap{filter, original};
   filter_state ladder;
@@ -408,10 +507,10 @@ void check_effects() {
     block.fill(.317f);
     auto before = block;
     auto old = block;
-    filter.run(original, 60, sample_rate, old);
-    ladder.run(next, 60, sample_rate, block);
+    filter.run(original, 60, sample_rate, {old});
+    ladder.run(next, 60, sample_rate, {block});
     const auto fresh = block;
-    swap.apply(before, block, 60, sample_rate);
+    swap.apply({before}, {block}, 60, sample_rate);
     if (!step) {
       CHECK(old[0] == block[0]);
     }
@@ -431,8 +530,8 @@ void check_effects() {
       for (unsigned i = 0; i < block.size(); ++i) {
         block[i] = float(25 * std::sin(.17 * (j * block.size() + i)));
       }
-      state.run(next, 60, rate, block);
-      const auto& [a, b, c, d] = std::get<filter_registers>(state.circuit);
+      state.run(next, 60, rate, {block});
+      const auto& [a, b, c, d] = std::get<filter_registers>(state.circuit).sides[0];
       CHECK(std::isfinite(a) && std::isfinite(b));
       CHECK(std::isfinite(c) && std::isfinite(d));
       for (float x : block) {
@@ -444,7 +543,7 @@ void check_effects() {
     next[param::q] = 60;
     for (unsigned i = 0; i < rate; i += block.size()) {
       block.fill(0);
-      state.run(next, 64, rate, block);
+      state.run(next, 64, rate, {block});
     }
     CHECK(std::abs(block.back()) < .00001);
   }

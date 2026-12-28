@@ -4,16 +4,25 @@
 
 namespace knf::dsp {
 
-class transistor_state {
-  oversampler_4x oversample;
-  oversampler_4x::side_input modulator;
-  resonant_filter<4> circuit;
+struct transistor_state {
+  using sampler = oversampler_4x;
 
-public:
+  struct channel {
+    sampler oversample;
+    resonant_filter<4> circuit;
+
+    void clear_tiny_values() noexcept {
+      oversample.clear_tiny_values();
+    }
+  };
+
+  std::array<channel, 2> sides{};
+  sampler::side_input modulator;
+
   void run(
       const control_values&,
       cutoff_motion pitch,
-      std::span<float> audio,
+      filter_audio audio,
       filter_peaks& peaks,
       double idle_rate = 0
   ) noexcept;

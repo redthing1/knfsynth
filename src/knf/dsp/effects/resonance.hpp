@@ -3,11 +3,28 @@
 #include "knf/dsp/effects/cutoff.hpp"
 #include "knf/dsp/effects/halfband.hpp"
 
+#include <array>
+#include <limits>
+#include <optional>
 #include <span>
 
 namespace knf::dsp {
 
 inline constexpr double resonance_tail_ms = 64;
+
+// a voice can widen while a filter rings. both sides share the control
+// clock, but the two signal histories stay independent.
+struct filter_audio {
+  std::span<float> left, right{};
+
+  void visit(auto&& run) const noexcept {
+    if (right.empty()) {
+      run(std::array{left});
+    } else {
+      run(std::array{left, right});
+    }
+  }
+};
 
 // peak inverse power gain minus unity. no logarithms in the signal path.
 struct filter_peaks {
@@ -25,6 +42,12 @@ template <std::size_t N> struct resonant_filter {
   std::array<double, N> state{};
   unsigned quiet{};
 
+  static constexpr auto asleep = std::numeric_limits<unsigned>::max();
+
+  bool sleeping() const noexcept {
+    return quiet == asleep;
+  }
+
   double energy() const noexcept {
     double result = 0;
     for (double x : state) {
@@ -33,50 +56,125 @@ template <std::size_t N> struct resonant_filter {
     return result;
   }
 
-  // a note can ring until its amp closes. on a shared bus, pass the
-  // sample rate to release the oscillator after the last input dies away.
-  void run(
-      std::span<float> audio,
-      double gain,
-      double mix,
-      double idle_rate,
-      auto&& process,
-      auto&& reset
-  ) noexcept {
-    const auto hold = unsigned(idle_rate * .04);
-    const auto stop = unsigned(idle_rate * resonance_tail_ms * .001);
-
-    for (auto& sample : audio) {
-      const double input = sample;
-      quiet = stop && std::abs(input) < 1e-7 ? quiet + 1 : 0;
-      if (stop && quiet >= stop) {
-        if (quiet == stop) {
-          reset();
-        }
-        quiet = stop;
-        sample = float((1 - mix) * input);
-        continue;
-      }
-
-      const double before = quiet > hold ? energy() : 0;
-      const double output = process(input);
-      sample = float(input + mix * (gain * output - input));
-
-      if (quiet > hold) {
-        // remove energy from the actual loop. a new note partway through
-        // the release must never uncover a still-running oscillator.
-        const double after = energy();
-        const double limit = after > before ? std::sqrt(before / after) : 1;
-        const double release = limit * (1 - 660 / idle_rate);
-        for (double& x : state) {
-          x *= release;
-        }
-      }
-    }
+  // remove energy from the loop itself, so it cannot reappear on a new note.
+  void release(double before, double idle_rate) noexcept {
+    const double after = energy();
+    const double limit = after > before ? std::sqrt(before / after) : 1;
+    const double release = limit * (1 - 660 / idle_rate);
     for (double& x : state) {
-      clear_tiny(x);
+      x *= release;
     }
   }
 };
+
+// an excited side can ring while its neighbour is already silent. limit
+// the energy of each tail separately, even as they share cutoff motion.
+template <class Filter>
+void resonate(
+    Filter& filter,
+    filter_audio audio,
+    cutoff_motion& pitch,
+    double gain,
+    double mix,
+    double idle_rate,
+    auto&& process
+) noexcept {
+  // the note's amp will end the sound when idle_rate is zero.
+  const auto hold = unsigned(idle_rate * .04);
+  const auto stop = unsigned(idle_rate * resonance_tail_ms * .001);
+
+  audio.visit([&]<std::size_t n>(const std::array<std::span<float>, n>& lanes) {
+    using frame = std::array<double, n>;
+    for (unsigned i = 0; i < audio.left.size(); ++i) {
+      frame input{}, energy{};
+      bool awake = false;
+      for (unsigned ch = 0; ch < n; ++ch) {
+        auto& side = filter.sides[ch];
+        auto& circuit = side.circuit;
+        const double value = lanes[ch][i];
+        if (!stop || std::abs(value) >= 1e-7) {
+          circuit.quiet = 0;
+        } else if (!circuit.sleeping() && ++circuit.quiet >= stop) {
+          side = {};
+          circuit.quiet = circuit.asleep;
+        }
+        if (circuit.sleeping()) {
+          lanes[ch][i] = float((1 - mix) * value);
+          continue;
+        }
+        awake = true;
+        input[ch] = value;
+        if (circuit.quiet > hold) {
+          energy[ch] = circuit.energy();
+        }
+      }
+      if (!awake) {
+        // the driver follows the note clock, even if the resonator
+        // wakes partway through a block after a long silence.
+        if (pitch.connected()) {
+          filter.modulator.up(pitch.next());
+        }
+        continue;
+      }
+      const auto wet = process(input);
+      for (unsigned ch = 0; ch < n; ++ch) {
+        auto& circuit = filter.sides[ch].circuit;
+        if (circuit.sleeping()) {
+          continue;
+        }
+        lanes[ch][i] = float(input[ch] + mix * (gain * wet[ch] - input[ch]));
+        if (circuit.quiet > hold) {
+          circuit.release(energy[ch], idle_rate);
+        }
+      }
+    }
+    for (unsigned ch = 0; ch < n; ++ch) {
+      for (double& value : filter.sides[ch].circuit.state) {
+        clear_tiny(value);
+      }
+      filter.sides[ch].clear_tiny_values();
+    }
+  });
+  filter.modulator.clear_tiny_values();
+}
+
+// interpolate driver voltage before converting to pitch. tune each
+// substep once, then solve both circuits at that same frequency.
+template <typename Filter, std::size_t n>
+std::array<double, n> oversample(
+    Filter& filter, const std::array<double, n>& input, cutoff_motion& pitch, auto&& step
+) noexcept {
+  using sampler = typename Filter::sampler;
+  using point = typename sampler::point;
+  constexpr unsigned factor = sampler::factor;
+  std::array<std::array<point, factor>, n> source;
+  for (unsigned ch = 0; ch < n; ++ch) {
+    source[ch] = filter.sides[ch].oversample.up(input[ch]);
+  }
+
+  const bool moving = pitch.connected();
+  const auto movement =
+      moving ? filter.modulator.up(pitch.next()) : std::array<double, factor>{};
+
+  std::array<std::array<double, factor>, n> wet;
+  for (unsigned phase = 0; phase < factor; ++phase) {
+    std::array<point, n> points;
+    for (unsigned ch = 0; ch < n; ++ch) {
+      points[ch] = source[ch][phase];
+    }
+    const std::optional<double> at =
+        moving ? std::optional{pitch.tune(movement[phase])} : std::nullopt;
+    const auto result = step(points, at);
+    for (unsigned ch = 0; ch < n; ++ch) {
+      wet[ch][phase] = result[ch];
+    }
+  }
+
+  std::array<double, n> out;
+  for (unsigned ch = 0; ch < n; ++ch) {
+    out[ch] = filter.sides[ch].oversample.down(wet[ch]);
+  }
+  return out;
+}
 
 } // namespace knf::dsp

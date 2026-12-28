@@ -4,17 +4,27 @@
 
 namespace knf::dsp {
 
-class sweep_state {
-  halfband<4> oversample;
-  halfband_leg<4> modulator;
-  resonant_filter<2> circuit;
-  double power{};
+struct sweep_state {
+  using sampler = oversampler_2x;
 
-public:
+  struct channel {
+    sampler oversample;
+    resonant_filter<2> circuit;
+    double power{};
+
+    void clear_tiny_values() noexcept {
+      oversample.clear_tiny_values();
+      clear_tiny(power);
+    }
+  };
+
+  std::array<channel, 2> sides{};
+  sampler::side_input modulator;
+
   void run(
       const control_values&,
       cutoff_motion pitch,
-      std::span<float> audio,
+      filter_audio audio,
       double& peak,
       double idle_rate = 0
   ) noexcept;

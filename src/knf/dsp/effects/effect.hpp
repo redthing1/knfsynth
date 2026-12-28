@@ -26,7 +26,11 @@ std::complex<double> filter_response(
 ) noexcept;
 
 struct filter_registers {
-  double a{}, b{}, c{}, d{};
+  struct channel {
+    double a{}, b{}, c{}, d{};
+  };
+
+  std::array<channel, 2> sides{};
 };
 
 struct filter_state {
@@ -34,11 +38,13 @@ struct filter_state {
   filter_peaks peaks;
   std::optional<double> depth;
 
+  void widen() noexcept;
+
   void run(
       const control_values&,
       double key,
       double rate,
-      std::span<float> audio,
+      filter_audio audio,
       bool gated = true,
       std::span<const float> driver = {}
   ) noexcept;
@@ -51,15 +57,15 @@ struct filter_change {
   unsigned elapsed{};
 
   bool apply(
-      std::span<float> before,
-      std::span<float> after,
+      filter_audio before,
+      filter_audio after,
       double key,
       double rate,
       std::span<const float> driver = {}
   ) noexcept;
 };
 
-struct filter_channel {
+struct filter_slot {
   filter_state current;
   std::optional<filter_change> fading;
 
@@ -67,7 +73,7 @@ struct filter_channel {
       module_view,
       double key,
       double rate,
-      std::span<float> audio,
+      filter_audio audio,
       bool before_amp,
       std::span<const float> driver
   ) noexcept;
@@ -124,7 +130,7 @@ class effect {
 
   channels<
       pair<drive_state>,
-      pair<filter_channel>,
+      filter_slot,
       pair<resonator_state>,
       pair<return_gain>,
       string_state,

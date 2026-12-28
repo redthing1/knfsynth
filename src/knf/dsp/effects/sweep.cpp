@@ -6,12 +6,6 @@ namespace {
 
 using complex = std::complex<double>;
 
-// two allpass paths approximate half a sample of relative delay.
-// coefficients fitted for the passband up to .445 of the host rate.
-constexpr std::array taps{
-    .113731233425643, .373455774804628, .646202196588545, .883324917086534
-};
-
 struct shape {
   double g, damping, trim;
   double low, band, high;
@@ -99,36 +93,33 @@ struct loop {
 void sweep_state::run(
     const control_values& m,
     cutoff_motion pitch,
-    std::span<float> audio,
+    filter_audio audio,
     double& peak,
     double idle_rate
 ) noexcept {
   const shape mix(m, pitch.base);
   loop filter(mix, m.push());
-  auto& [band, low] = circuit.state;
-  const auto process = [&](double x) {
-    const auto step = [&](double y) { return filter.step(y, band, low, power); };
-    if (!pitch.connected()) {
-      return oversample.process(taps, x, step);
-    }
-    const auto movement = modulator.up(taps, pitch.next());
-    unsigned i = 0;
-    return oversample.process(taps, x, [&](double y) {
-      filter.tune(std::tan(signal::pi * .5 * pitch.tune(movement[i++])));
-      return step(y);
-    });
-  };
+  const auto step =
+      [&]<std::size_t n>(const std::array<double, n>& points, std::optional<double> at) {
+        if (at) {
+          filter.tune(std::tan(signal::pi * .5 * *at));
+        }
+        std::array<double, n> out;
+        for (unsigned ch = 0; ch < n; ++ch) {
+          auto& [band, low] = sides[ch].circuit.state;
+          out[ch] = filter.step(points[ch], band, low, sides[ch].power);
+        }
+        return out;
+      };
+  const auto process = [&](const auto& input) { return oversample(*this, input, pitch, step); };
 
-  circuit.run(audio, mix.trim, m.mix() * .01, idle_rate, process, [this] { *this = {}; });
+  resonate(*this, audio, pitch, mix.trim, m.mix() * .01, idle_rate, process);
   peak = std::max(peak, filter.peak * filter.peak - 1);
-  oversample.clear_tiny_values();
-  modulator.clear_tiny_values();
-  clear_tiny(power);
 }
 
 complex sweep_response(const control_values& m, double frequency, double cutoff) noexcept {
   const shape mix(m, cutoff);
-  return mix.trim * halfband_response(taps, frequency, [&](double f) {
+  return mix.trim * oversampler_2x::response(frequency, [&](double f) {
            return mix.response(std::tan(signal::pi * f), mix.g);
          });
 }

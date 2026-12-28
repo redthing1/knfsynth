@@ -90,7 +90,7 @@ void return_gain::combine(
 
 void effect::prepare(module_kind kind, unsigned count) {
   if (is_filter(kind)) {
-    states.prepare<pair<filter_channel>>(count);
+    states.prepare<filter_slot>(count);
   } else if (kind == module_kind::chorus) {
     states.prepare<chorus>(count);
   } else if (kind == module_kind::room) {
@@ -107,16 +107,24 @@ void effect::prepare(module_kind kind, unsigned count) {
 }
 
 void effect::widen(unsigned slot) noexcept {
-  states.visit(slot, []<typename T>(pair<T>& sides) { sides[1] = sides[0]; }, [](auto&) {});
+  states.visit(
+      slot,
+      []<typename T>(pair<T>& sides) { sides[1] = sides[0]; },
+      [](filter_slot& filter) {
+        filter.current.widen();
+        if (filter.fading) {
+          filter.fading->old.widen();
+        }
+      },
+      [](auto&) {}
+  );
 }
 
 void effect::change_filter(unsigned slot, const effect& prior, module_view previous) noexcept {
-  auto& next = states.get<pair<filter_channel>>(slot);
-  const auto& old = prior.states.get<pair<filter_channel>>(slot);
-  for (unsigned ch = 0; ch < next.size(); ++ch) {
-    next[ch].current = {};
-    next[ch].fading = filter_change{old[ch].current, previous.values};
-  }
+  auto& next = states.get<filter_slot>(slot);
+  const auto& old = prior.states.get<filter_slot>(slot);
+  next.current = {};
+  next.fading = filter_change{old.current, previous.values};
 }
 
 void effect::process(
@@ -131,10 +139,11 @@ void effect::process(
 
   states.visit(
       slot,
-      [&](pair<filter_channel>& sides) {
-        each(sides, [&](auto& filter, auto audio) {
-          filter.process(model, key, rate, audio, block.before_amp, block.driver);
-        });
+      [&](filter_slot& filter) {
+        const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
+        filter.process(
+            model, key, rate, {block.samples(0), right}, block.before_amp, block.driver
+        );
       },
       [&](pair<resonator_state>& sides) {
         const auto& probe = block.probe;
@@ -171,11 +180,7 @@ return_peaks effect::take_return(unsigned slot) noexcept {
 }
 
 filter_peaks effect::take_filter(unsigned slot) noexcept {
-  filter_peaks result;
-  for (auto& side : states.get<pair<filter_channel>>(slot)) {
-    result.include(std::exchange(side.current.peaks, {}));
-  }
-  return result;
+  return std::exchange(states.get<filter_slot>(slot).current.peaks, {});
 }
 
 double effect::chorus_phase(unsigned slot) const noexcept {

@@ -17,12 +17,11 @@ inline void clear_tiny(double& value) noexcept {
 
 // the two allpass arms differ by half a sample. the modulator follows
 // the same arms as the signal whose filter it controls.
-template <std::size_t N> class halfband_leg {
-  using memory = std::array<double, N>;
-  memory state{};
+template <const auto& taps> class halfband_leg {
+  std::array<double, taps.size()> state{};
 
-  double phase(const memory& taps, unsigned side, double input) noexcept {
-    for (unsigned i = side; i < N; i += 2) {
+  double phase(unsigned side, double input) noexcept {
+    for (unsigned i = side; i < taps.size(); i += 2) {
       const double output = state[i] + taps[i] * input;
       state[i] = input - taps[i] * output;
       input = output;
@@ -31,35 +30,18 @@ template <std::size_t N> class halfband_leg {
   }
 
 public:
-  std::array<double, 2> up(const memory& taps, double input) noexcept {
-    return {phase(taps, 0, input), phase(taps, 1, input)};
+  std::array<double, 2> up(double input) noexcept {
+    return {phase(0, input), phase(1, input)};
   }
 
-  double down(const memory& taps, double first, double second) noexcept {
-    return .5 * (phase(taps, 1, first) + phase(taps, 0, second));
+  double down(double first, double second) noexcept {
+    return .5 * (phase(1, first) + phase(0, second));
   }
 
   void clear_tiny_values() noexcept {
     for (auto& x : state) {
       clear_tiny(x);
     }
-  }
-};
-
-template <std::size_t N> class halfband {
-  halfband_leg<N> input, output;
-
-public:
-  double process(const std::array<double, N>& taps, double x, auto&& run) noexcept {
-    const auto [a, b] = input.up(taps, x);
-    const double first = run(a);
-    const double second = run(b);
-    return output.down(taps, first, second);
-  }
-
-  void clear_tiny_values() noexcept {
-    input.clear_tiny_values();
-    output.clear_tiny_values();
   }
 };
 
@@ -85,9 +67,47 @@ std::complex<double> halfband_response(
   return .25 / step * (base * base * inner(.5 * frequency) - image * image * inner(.5 * other));
 }
 
+class oversampler_2x {
+  // relative phase fitted for the passband up to .445 of the host rate.
+  static constexpr std::array taps{
+      .113731233425643, .373455774804628, .646202196588545, .883324917086534
+  };
+
+public:
+  static constexpr unsigned factor = 2;
+  using point = double;
+
+  using side_input = halfband_leg<taps>;
+
+private:
+  halfband_leg<taps> input, output;
+
+public:
+  std::array<double, factor> up(double x) noexcept {
+    return input.up(x);
+  }
+
+  double down(const std::array<double, factor>& y) noexcept {
+    return output.down(y[0], y[1]);
+  }
+
+  static std::complex<double> response(double frequency, auto&& inner) noexcept {
+    return halfband_response(taps, frequency, inner);
+  }
+
+  void clear_tiny_values() noexcept {
+    input.clear_tiny_values();
+    output.clear_tiny_values();
+  }
+};
+
 // centre the input difference on the sample entering a nonlinear stage.
 // account for that same delay when plotting a wet/dry mix.
 class oversampler_4x {
+public:
+  static constexpr unsigned factor = 4;
+
+private:
   // minimise the half-sample phase error up to .456 and .24 of each input rate.
   static constexpr std::array outer_taps{
       .0647659185227983,
@@ -99,42 +119,63 @@ class oversampler_4x {
   };
   static constexpr std::array inner_taps{.1349477896431418, .5796901410893522};
 
-  halfband<6> outer;
-  halfband<2> inner;
-  double prior{}, centre{};
+  struct stages {
+    halfband_leg<outer_taps> outer;
+    halfband_leg<inner_taps> inner;
 
-public:
-  // the audio path computes a centred difference using one extra sample.
-  class side_input {
-    halfband_leg<6> outer;
-    halfband_leg<2> inner;
-    double centre{};
-
-  public:
-    std::array<double, 4> up(double x) noexcept {
-      const auto [a, b] = outer.up(outer_taps, x);
-      const auto [u, v] = inner.up(inner_taps, a);
-      const auto [w, next] = inner.up(inner_taps, b);
-      return {std::exchange(centre, next), u, v, w};
+    std::array<double, factor> up(double x) noexcept {
+      const auto [a, b] = outer.up(x);
+      const auto [u, v] = inner.up(a);
+      const auto [w, z] = inner.up(b);
+      return {u, v, w, z};
     }
 
     void clear_tiny_values() noexcept {
       outer.clear_tiny_values();
       inner.clear_tiny_values();
+    }
+  };
+
+  stages input, output;
+  double prior{}, centre{};
+
+public:
+  // the audio path centres its slope on a sample one substep behind.
+  class side_input {
+    stages input;
+    double centre{};
+
+  public:
+    std::array<double, factor> up(double x) noexcept {
+      const auto [u, v, w, next] = input.up(x);
+      return {std::exchange(centre, next), u, v, w};
+    }
+
+    void clear_tiny_values() noexcept {
+      input.clear_tiny_values();
       clear_tiny(centre);
     }
   };
 
-  double process(double input, auto&& run) noexcept {
-    const auto step = [&](double next) {
-      const double result = run(centre, .5 * (next - prior));
+  struct point {
+    double value, slope;
+  };
+
+  std::array<point, factor> up(double x) noexcept {
+    const auto values = input.up(x);
+    std::array<point, factor> result;
+    for (unsigned i = 0; i < values.size(); ++i) {
+      result[i] = {centre, .5 * (values[i] - prior)};
       prior = centre;
-      centre = next;
-      return result;
-    };
-    return outer.process(outer_taps, input, [&](double x) {
-      return inner.process(inner_taps, x, step);
-    });
+      centre = values[i];
+    }
+    return result;
+  }
+
+  double down(const std::array<double, factor>& y) noexcept {
+    const double a = output.inner.down(y[0], y[1]);
+    const double b = output.inner.down(y[2], y[3]);
+    return output.outer.down(a, b);
   }
 
   static std::complex<double> response(double frequency, auto&& run) noexcept {
@@ -144,8 +185,8 @@ public:
   }
 
   void clear_tiny_values() noexcept {
-    outer.clear_tiny_values();
-    inner.clear_tiny_values();
+    input.clear_tiny_values();
+    output.clear_tiny_values();
     clear_tiny(prior);
     clear_tiny(centre);
   }

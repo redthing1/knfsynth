@@ -49,11 +49,27 @@ struct state_variable_stage {
   }
 };
 
+void run_registers(
+    filter_registers& state, filter_audio audio, cutoff_motion pitch, auto&& tune, auto&& step
+) noexcept {
+  audio.visit([&](auto channels) {
+    for (unsigned i = 0; i < audio.left.size(); ++i) {
+      if (pitch.connected()) {
+        tune(pitch.tune(pitch.next()));
+      }
+      for (unsigned ch = 0; ch < channels.size(); ++ch) {
+        auto& x = channels[ch][i];
+        x = float(step(state.sides[ch], x));
+      }
+    }
+  });
+}
+
 void run_svf(
     filter_registers& state,
     const control_values& settings,
     cutoff_motion pitch,
-    std::span<float> audio
+    filter_audio audio
 ) noexcept {
   const double damping = damping_for(settings);
   const double normalization = std::sqrt(damping);
@@ -66,16 +82,14 @@ void run_svf(
   auto second =
       type == 5 ? state_variable_stage(warp(pitch.base * formant_ratio), damping) : first;
 
-  for (auto& sample : audio) {
-    if (pitch.connected()) {
-      const double at = pitch.tune(pitch.next());
-      first = {warp(at), damping};
-      if (type == 5) {
-        second = {warp(at * formant_ratio), damping};
-      }
+  const auto tune = [&](double at) {
+    first = {warp(at), damping};
+    if (type == 5) {
+      second = {warp(at * formant_ratio), damping};
     }
-    const double input = sample;
-    const auto [band, low] = first.advance(input, state.a, state.b);
+  };
+  const auto step = [&](filter_registers::channel& side, double input) {
+    const auto [band, low] = first.advance(input, side.a, side.b);
     const double high = input - damping * band - low;
 
     double filtered = low;
@@ -90,17 +104,18 @@ void run_svf(
       filtered = low + high;
       break;
     case 4:
-      filtered = first.advance(low, state.c, state.d).low;
+      filtered = first.advance(low, side.c, side.d).low;
       break;
     case 5: {
-      const double upper_band = second.advance(input, state.c, state.d).band;
+      const double upper_band = second.advance(input, side.c, side.d).band;
       filtered = normalization * formants(band, upper_band);
       break;
     }
     }
 
-    sample = float(input + mix * (trim * filtered - input));
-  }
+    return input + mix * (trim * filtered - input);
+  };
+  run_registers(state, audio, pitch, tune, step);
 }
 
 // solve the instantaneous feedback with a bounded number of newton steps.
@@ -124,7 +139,7 @@ void run_ladder(
     double& peak,
     const control_values& settings,
     cutoff_motion pitch,
-    std::span<float> audio
+    filter_audio audio
 ) noexcept {
   const double feedback = feedback_for(settings);
   double h, loop_gain;
@@ -140,12 +155,8 @@ void run_ladder(
   const unsigned tap = ladder_tap(settings);
   const double mix = settings.mix() * .01;
 
-  auto& [a, b, c, d] = state;
-  for (auto& sample : audio) {
-    if (pitch.connected()) {
-      tune(pitch.tune(pitch.next()));
-    }
-    const double input = sample;
+  const auto step = [&](filter_registers::channel& side, double input) {
+    auto& [a, b, c, d] = side;
     const double history = (1 - h) * (d + h * (c + h * (b + h * a)));
     const double driven = saturate(input - feedback * history, loop_gain, drive, peak);
 
@@ -160,8 +171,9 @@ void run_ladder(
     d = 2 * p4 - d;
 
     const double wet = tap == 1 ? p2 : tap == 2 ? p3 : p4;
-    sample = float(input + mix * (trim * wet - input));
-  }
+    return input + mix * (trim * wet - input);
+  };
+  run_registers(state, audio, pitch, tune, step);
 }
 
 using complex = std::complex<double>;
@@ -235,11 +247,15 @@ std::complex<double> filter_response(
   return 1. + m.mix() * .01 * (wet - 1.);
 }
 
+void filter_state::widen() noexcept {
+  std::visit([](auto& stage) { stage.sides[1] = stage.sides[0]; }, circuit);
+}
+
 void filter_state::run(
     const control_values& settings,
     double key,
     double rate,
-    std::span<float> audio,
+    filter_audio audio,
     bool gated,
     std::span<const float> driver
 ) noexcept {
@@ -259,8 +275,8 @@ void filter_state::run(
 }
 
 bool filter_change::apply(
-    std::span<float> before,
-    std::span<float> after,
+    filter_audio before,
+    filter_audio after,
     double key,
     double rate,
     std::span<const float> driver
@@ -270,30 +286,39 @@ bool filter_change::apply(
   }
 
   const double duration = rate * .006;
-  for (unsigned i = 0; i < before.size(); ++i) {
-    const double amount = signal::unit(elapsed++ / duration);
-    const double previous = before[i];
-    after[i] = float(previous + (after[i] - previous) * amount);
-  }
+  const auto blend = [&](std::span<float> a, std::span<float> b) {
+    for (unsigned i = 0; i < a.size(); ++i) {
+      const double amount = signal::unit((elapsed + i) / duration);
+      const double previous = a[i];
+      b[i] = float(previous + (b[i] - previous) * amount);
+    }
+  };
+  blend(before.left, after.left);
+  blend(before.right, after.right);
+  elapsed += unsigned(before.left.size());
   return elapsed >= duration;
 }
 
-void filter_channel::process(
+void filter_slot::process(
     module_view model,
     double key,
     double rate,
-    std::span<float> audio,
+    filter_audio audio,
     bool before_amp,
     std::span<const float> driver
 ) noexcept {
-  sample_block previous;
+  sample_block left, right;
+  filter_audio before;
   if (fading) {
-    std::copy(audio.begin(), audio.end(), previous.begin());
+    const auto copy = [](sample_block& block, std::span<float> source) {
+      std::copy(source.begin(), source.end(), block.begin());
+      return std::span(block).first(source.size());
+    };
+    before = {copy(left, audio.left), copy(right, audio.right)};
   }
 
   current.run(model.values, key, rate, audio, before_amp, driver);
-
-  if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate, driver)) {
+  if (fading && fading->apply(before, audio, key, rate, driver)) {
     fading.reset();
   }
 }
