@@ -15,7 +15,7 @@ double sample(const drawing_data& drawing, double x, double y, double phase, dou
   table_position position{};
   double bend{};
   table_scan scan({values, drawing}, {48000, step * 48000, 0, 64}, step, {}, position, bend);
-  return scan(phase, scan.at(0));
+  return scan.render(0, phase).full;
 }
 
 void legacy_cycles() {
@@ -105,16 +105,23 @@ void harmonic_group() {
       for (double step : {.0003, .019, .037, .055, .073, .09}) {
         table_position cursor{};
         double bend{};
-        table_scan scan({values, both}, {48000, step * 48000, 0, 64}, step, {}, cursor, bend);
-        const auto group = scan.group();
+        table_scan scan(
+            {values, both}, {48000, step * 48000, 0, 64}, step, {.group = true}, cursor, bend
+        );
         for (unsigned i = 0; i < 64; ++i) {
           const double phase = (i + .2) / 64;
-          const auto [full, selected] = scan.split(phase, scan.at(i), group);
+          const auto [full, selected] = scan.render(i, phase);
           CHECK(full == sample(plain, .37, 0, phase, step));
           CHECK(std::abs(selected - sample(only, .37, 0, phase, step)) < 1e-5);
           if (cursor.pass.upper < range.first) {
             CHECK(selected == 0);
           }
+
+          const double side = phase * 1.013 - .38;
+          const auto other = scan.render(i, signal::fraction(side));
+          const auto pair = scan.render(i, phase, side, .74);
+          CHECK(pair.full == full + .37 * (other.full - full));
+          CHECK(pair.selected == selected + .37 * (other.selected - selected));
         }
       }
     }

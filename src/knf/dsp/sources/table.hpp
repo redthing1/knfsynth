@@ -5,9 +5,17 @@
 #include "knf/patch/material.hpp"
 #include "knf/patch/table/reconstruction.hpp"
 
+#include <array>
+#include <cstddef>
+#include <optional>
+
 namespace knf::dsp {
 
 class table_scan {
+  struct selection {
+    double wide{}, narrow{}, below{}, upper{};
+  };
+
   const wavetable& waves;
   const wavetable::band* band;
   double blend;
@@ -15,6 +23,7 @@ class table_scan {
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
+  std::optional<selection> active_group;
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
     if (waves.interpolation() != table_mode::step) {
@@ -40,16 +49,22 @@ class table_scan {
     return span.mix(x);
   }
 
-  template <bool selected>
-  static cycle_window read(
-      const wavetable::interval& span, unsigned offset, double mix
+  // use the same interval, polynomial and crossfades for both phases.
+  // their windows stay independent up to the final width mix.
+  template <bool selected, std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  // keeping both windows in registers avoids a stack round trip for each row.
+  [[gnu::always_inline]]
+#endif
+  static cycle_windows<n> read(
+      const wavetable::interval& span, const std::array<unsigned, n>& offset, double mix
   ) noexcept {
-    const auto a = cycle_window::load(span.first + offset);
+    const auto a = cycle_windows<n>::load(span.first, offset);
     if (!mix) {
       return a;
     }
 
-    const auto b = cycle_window::load(span.second + offset);
+    const auto b = cycle_windows<n>::load(span.second, offset);
     const auto base = a.mix(b, float(mix));
     if (!span.correction) {
       return base;
@@ -57,19 +72,19 @@ class table_scan {
 
     const auto& curve = *span.correction;
     const float x = float(1 - 2 * mix);
-    const auto* start = curve.data.data() + offset;
-    auto value = cycle_window::load(start);
+    const auto* start = curve.data.data();
+    auto value = cycle_windows<n>::load(start, offset);
     if (!curve.tail.empty()) {
-      const auto* compressed = curve.tail.data() + offset;
-      auto upper = cycle_window::unpack(compressed);
+      const auto* compressed = curve.tail.data();
+      auto upper = cycle_windows<n>::unpack(compressed, offset);
       const float factor = x * wavetable::residual::ratio;
       for (unsigned j = curve.stride; j < curve.tail.size(); j += curve.stride) {
-        upper = cycle_window::unpack(compressed + j).add(upper, factor);
+        upper = cycle_windows<n>::unpack(compressed + j, offset).add(upper, factor);
       }
       value = value.add(upper, x * (selected ? curve.group_scale : curve.scale));
     }
     for (unsigned j = curve.stride; j < curve.data.size(); j += curve.stride) {
-      value = cycle_window::load(start + j).add(value, x);
+      value = cycle_windows<n>::load(start + j, offset).add(value, x);
     }
     return base.add(value, 1 - x * x);
   }
@@ -79,15 +94,30 @@ class table_scan {
     double warp;
   };
 
-  template <bool selected = false>
-  double sample(const wavetable::band& level, double phase, const point& p) const noexcept {
-    const double x = phase * level.length;
-    const auto i = unsigned(x);
-    const auto offset = level.offset + (i < level.length ? i : 0) - (wavetable::guard - 1);
-    const auto first = read<selected>(lower, offset, p.a);
-    const auto samples =
-        p.y ? first.mix(read<selected>(upper, offset, p.b), float(p.y)) : first;
-    return cycle_kernel(x - i, table::reconstruction)(samples);
+  template <bool selected = false, std::size_t n>
+  std::array<double, n> sample(
+      const wavetable::band& level, std::array<double, n> phase, const point& p
+  ) const noexcept {
+    std::array<unsigned, n> offset;
+    std::array<double, n> location;
+    for (unsigned i = 0; i < n; ++i) {
+      location[i] = phase[i] * level.length;
+      const auto index = unsigned(location[i]);
+      const auto wrapped = index < level.length ? index : 0;
+      offset[i] = level.offset + wrapped - (wavetable::guard - 1);
+    }
+
+    auto samples = read<selected>(lower, offset, p.a);
+    if (p.y) {
+      samples = samples.mix(read<selected>(upper, offset, p.b), float(p.y));
+    }
+
+    std::array<double, n> result;
+    for (unsigned i = 0; i < n; ++i) {
+      const cycle_kernel kernel(location[i], table::reconstruction);
+      result[i] = kernel(samples, i);
+    }
+    return result;
   }
 
 public:
@@ -157,10 +187,25 @@ public:
     cursor.pass.upper = band->harmonics;
     cursor.pass.full = blend ? band[-1].harmonics : band->harmonics;
     cursor.pass.gain = float(1 - blend);
+
+    if (shift.group) {
+      active_group = group();
+    }
   }
 
-  // one X/Y move applies to both copies and both bandwidths. keep it
-  // separate from the two independent phase reads.
+  struct outputs {
+    double full, selected;
+  };
+
+  outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
+    const auto where = at(frame);
+    if (spread > 0) {
+      return play(std::array{main, signal::fraction(side)}, where, spread);
+    }
+    return play(std::array{main}, where, 0.);
+  }
+
+private:
   point at(unsigned i) noexcept {
     double x = signal::unit(position(i));
     if (waves.interpolation() == table_mode::step) {
@@ -176,7 +221,6 @@ public:
     return {a, b, t, warp(i)};
   }
 
-private:
   static double distort(double& phase, double distortion) noexcept {
     double weight = 1;
     if (distortion) {
@@ -189,29 +233,6 @@ private:
 
     return weight;
   }
-
-  struct readings {
-    double value, wide, narrow;
-  };
-
-  readings bands(double phase, const point& where) const noexcept {
-    const double wide = sample(*band, phase, where);
-    if (!blend) {
-      return {wide, wide, 0};
-    }
-    const double narrow = sample(band[-1], phase, where);
-    return {wide + blend * (narrow - wide), wide, narrow};
-  }
-
-public:
-  double operator()(double phase, const point& where) const noexcept {
-    const double weight = distort(phase, where.warp);
-    return weight * bands(phase, where).value;
-  }
-
-  struct selection {
-    double wide{}, narrow{}, below{}, upper{};
-  };
 
   selection group() const noexcept {
     const auto selected = waves.storage().group;
@@ -238,23 +259,51 @@ public:
     return result;
   }
 
-  struct outputs {
-    double full, selected;
-  };
+  template <std::size_t n>
+  outputs play(std::array<double, n> phase, const point& where, double spread) const noexcept {
+    std::array<double, n> weight;
+    for (unsigned i = 0; i < n; ++i) {
+      weight[i] = distort(phase[i], where.warp);
+    }
 
-  outputs split(double phase, const point& where, const selection& group) const noexcept {
-    const double weight = distort(phase, where.warp);
-    const auto [value, wide, narrow] = bands(phase, where);
+    const auto wide = sample(*band, phase, where);
+    auto full = wide;
+    std::array<double, n> narrow{};
+    if (blend) {
+      narrow = sample(band[-1], phase, where);
+      for (unsigned i = 0; i < n; ++i) {
+        full[i] += blend * (narrow[i] - wide[i]);
+      }
+    }
 
+    const auto combine = [&](const std::array<double, n>& audio) {
+      const double main = weight[0] * audio[0];
+      if constexpr (n == 1) {
+        return main;
+      } else {
+        return main + spread * .5 * (weight[1] * audio[1] - main);
+      }
+    };
+    if (!active_group) {
+      return {combine(full), 0};
+    }
+
+    std::array<double, n> detail;
+    for (unsigned i = 0; i < n; ++i) {
+      detail[i] = active_group->wide * wide[i] + active_group->narrow * narrow[i];
+    }
+    const auto include = [&](double gain, const wavetable::band& level) {
+      if (gain) {
+        const auto extra = sample<true>(level, phase, where);
+        for (unsigned i = 0; i < n; ++i) {
+          detail[i] += gain * extra[i];
+        }
+      }
+    };
     const auto& layout = waves.storage();
-    double selected = group.wide * wide + group.narrow * narrow;
-    if (group.below) {
-      selected += group.below * sample<true>(layout.below, phase, where);
-    }
-    if (group.upper) {
-      selected += group.upper * sample<true>(layout.selected, phase, where);
-    }
-    return {weight * value, weight * selected};
+    include(active_group->below, layout.below);
+    include(active_group->upper, layout.selected);
+    return {combine(full), combine(detail)};
   }
 };
 

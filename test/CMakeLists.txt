@@ -42,6 +42,7 @@ add_executable(knf_test
   knf/instrument.cpp
 )
 target_link_libraries(knf_test PRIVATE knf)
+knf_warnings(knf_test)
 add_test(NAME engine COMMAND knf_test)
 
 add_executable(knf_realtime knf/realtime.cpp knf/audio_guard.cpp)

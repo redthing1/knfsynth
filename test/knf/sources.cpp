@@ -26,7 +26,7 @@ void check_cycle_interpolation() {
   }
   for (unsigned i = 0; i < 4096; ++i) {
     const double t = i / 4096.;
-    const auto value = cycle_kernel(t)(cycle_window::load(samples.data()));
+    const auto value = cycle_kernel(t)(cycle_windows<1>::load(samples.data()));
     CHECK(std::abs(value - std::sin(rate * (3 + t))) < 1e-6);
   }
 }
@@ -387,7 +387,7 @@ void check_sources() {
   noise.frames[1].at = 1;
   noise.frames[1].bands.fill(.9);
 
-  partial_bank bank{{{0, {1, .2}, {0, -.08}}, {1, {.7, .9}, {.3, .4}}}, {0, 9}, {0, 1}};
+  partial_bank bank{{{0, {1, .2}, {0, -.08}}, {1, {.7, .9}, {.3, .4}}}, {0, 9}, {0, 1}, {}};
   auto data = std::make_shared<recording>();
   data->id = 1;
   data->rate = 48000;

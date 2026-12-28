@@ -2,14 +2,18 @@
 
 #include "knf/patch/wavetable.hpp"
 
+#include <array>
 #include <bit>
+#include <cstddef>
 #include <cstring>
 
 namespace knf {
 
 // a window is exactly the eight samples used by one fractional read.
 // keep them together through all the blends so the horizontal sum runs once.
-class cycle_window {
+template <std::size_t n> class cycle_windows {
+  template <std::size_t> friend class cycle_windows;
+
 #if defined(__clang__) || defined(__GNUC__)
   using group = float __attribute__((vector_size(16)));
 #else
@@ -18,53 +22,61 @@ class cycle_window {
 
   static constexpr unsigned lanes = sizeof(group) / sizeof(float);
   static constexpr unsigned half = wavetable::guard / lanes;
+  static constexpr unsigned stride = 2 * half;
   static_assert(wavetable::guard == 4);
-  group data[2 * half];
+
+  using offsets = std::array<unsigned, n>;
+  group data[stride * n];
 
 public:
-  static cycle_window load(const float* samples) noexcept {
-    cycle_window v;
-    std::memcpy(v.data, samples, sizeof(v.data));
+  static cycle_windows load(const float* samples, const offsets& at = {}) noexcept {
+    cycle_windows v;
+    for (unsigned k = 0; k < n; ++k) {
+      std::memcpy(v.data + k * stride, samples + at[k], stride * sizeof(group));
+    }
     return v;
   }
 
-  static cycle_window unpack(const std::int16_t* samples) noexcept {
-    cycle_window v;
+  static cycle_windows unpack(const std::int16_t* samples, const offsets& at) noexcept {
+    cycle_windows v;
+    for (unsigned k = 0; k < n; ++k) {
 #if defined(__clang__) || defined(__GNUC__)
-    using packed = std::int16_t __attribute__((vector_size(8)));
-    for (unsigned i = 0; i < 2; ++i) {
-      packed values;
-      std::memcpy(&values, samples + 4 * i, sizeof(values));
-      v.data[i] = __builtin_convertvector(values, group);
-    }
+      using packed = std::int16_t __attribute__((vector_size(8)));
+      for (unsigned i = 0; i < 2; ++i) {
+        packed values;
+        std::memcpy(&values, samples + at[k] + 4 * i, sizeof(values));
+        v.data[k * stride + i] = __builtin_convertvector(values, group);
+      }
 #else
-    for (unsigned i = 0; i < 8; ++i) {
-      v.data[i] = float(samples[i]);
-    }
+      for (unsigned i = 0; i < 8; ++i) {
+        v.data[k * stride + i] = float(samples[at[k] + i]);
+      }
 #endif
+    }
     return v;
   }
 
-  cycle_window mix(const cycle_window& to, float amount) const noexcept {
-    cycle_window result;
-    for (unsigned i = 0; i < 2 * half; ++i) {
+  cycle_windows mix(const cycle_windows& to, float amount) const noexcept {
+    cycle_windows result;
+    for (unsigned i = 0; i < n * stride; ++i) {
       result.data[i] = data[i] + amount * (to.data[i] - data[i]);
     }
     return result;
   }
 
-  cycle_window add(const cycle_window& extra, float amount) const noexcept {
-    cycle_window result;
-    for (unsigned i = 0; i < 2 * half; ++i) {
+  cycle_windows add(const cycle_windows& extra, float amount) const noexcept {
+    cycle_windows result;
+    for (unsigned i = 0; i < n * stride; ++i) {
       result.data[i] = data[i] + amount * extra.data[i];
     }
     return result;
   }
 
-  double dot(const cycle_window& samples) const noexcept {
+  double dot(const cycle_windows<1>& kernel, unsigned k) const noexcept {
+    const auto* samples = data + k * stride;
     group halves[half];
     for (unsigned i = 0; i < half; ++i) {
-      halves[i] = data[i] * samples.data[i] + data[half + i] * samples.data[half + i];
+      halves[i] = kernel.data[i] * samples[i] + kernel.data[half + i] * samples[half + i];
     }
     const auto pair = std::bit_cast<std::array<float, 4>>(halves);
     return double(pair[0] + pair[2]) + (pair[1] + pair[3]);
@@ -99,18 +111,22 @@ private:
     return result;
   }();
 
-  cycle_window weights;
+  cycle_windows<1> weights;
 
 public:
-  explicit cycle_kernel(double t, const bank& kernels = cycle_kernel::kernels) noexcept {
-    const double x = t * steps;
-    const auto k = unsigned(x);
-    const auto a = cycle_window::load(kernels[k].data());
-    weights = a.mix(cycle_window::load(kernels[k + 1].data()), float(x - k));
+  // take the fractional part on the power-of-two subgrid. the caller
+  // can supply a whole sample position without rounding it twice.
+  explicit cycle_kernel(double position, const bank& kernels = cycle_kernel::kernels) noexcept {
+    const double x = position * steps;
+    const auto index = unsigned(x);
+    const auto k = index % steps;
+    const auto a = cycle_windows<1>::load(kernels[k].data());
+    weights = a.mix(cycle_windows<1>::load(kernels[k + 1].data()), float(x - index));
   }
 
-  double operator()(const cycle_window& samples) const noexcept {
-    return weights.dot(samples);
+  template <std::size_t n>
+  double operator()(const cycle_windows<n>& samples, unsigned k = 0) const noexcept {
+    return samples.dot(weights, k);
   }
 
   // the reverse operation places a sample at a fractional index. the grid
