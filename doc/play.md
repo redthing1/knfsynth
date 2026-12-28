@@ -40,6 +40,10 @@ Open [Kiln](../web/index.html#kiln/desk). Felt plays through Amp and splits thre
 
 Use **+ FX** on a branch to work on that branch alone. **Split** puts an effect before the branches, **Join** puts it just after they meet, and **+ FX · End** appends to the chain. Hold the headphones in the picker to compare effects in place.
 
+On a **source**, choose **+ FX** beside its output. The new path starts before Amp. Extra sources go straight to Amp until you assign them. Click the green input name to include more sources, or use the output button to move one to another path. A source can still drive another oscillator through **Modulate**. Effects on its audible output leave that connection alone.
+
+Use **+ FX** on the **part** to process the whole note after Amp. A filter before Amp closes with the key. A resonator after Amp can ring past the end of a short hit.
+
 **+ FX → Parallel** starts two equal branches. **+ Branch** adds another at 25%. Choose **Parallel** inside a branch for another split. To wrap an existing effect, right-click it and choose **Put in parallel**. Its new dry branch starts at zero so you can blend it in.
 
 To reuse a processor or a split, choose **+ FX → Borrow FX**. Search for **Kiln**. **Shell** brings all three paths with their modulation. **Fire** brings just the drive and its controls. Hold **Hear** to listen in the receiving patch. You can also right-click a processor and copy it, then paste from **+ FX**.

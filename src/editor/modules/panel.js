@@ -42,6 +42,8 @@ import { chart } from './graph.js'
 import { filterBody } from './filter.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
+import { sourceOutputs, groupInput } from '../workspace/groups.js'
+import { insertButton } from '../workspace/insert_actions.js'
 import { unison } from './unison.js'
 import { takeChooser } from './take.js'
 
@@ -97,7 +99,7 @@ function drawingLink(n, m) {
   }
 }
 
-function cap(m, big, stack) {
+function cap(m, big) {
   const b = part(m.id),
     title = m.name
   const effects = effectsFor(b)
@@ -125,7 +127,10 @@ function cap(m, big, stack) {
       () => open(lane.id),
       'flat parent path-parent'
     )
-    n.insertBefore(back, label)
+    if (b && stage.kind === 'groups' && lane.fx[0] === m) {
+      n.insertBefore(groupInput(lane), label)
+      n.insertBefore(span('connector', '›'), label)
+    } else n.insertBefore(back, label)
   } else if ((editor.layout === 'Desk' || editor.view.together) && b) {
     const home = short(
       'See ' + b.name + ' in Rack',
@@ -140,15 +145,8 @@ function cap(m, big, stack) {
   }
   n.append(gap())
   drawingLink(n, m)
-  if (stack) n.append(stack.tab)
-  if (synths.includes(m.kind)) {
-    const sel = routing(m)
-    if (sel) n.append(sel)
-  }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
-  const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
-  if (scan || m.kind === 'take') n.append(choice(m, 'clock', { arrows: false }))
-  if (m.kind === 'echo' || (scan && scanDials(m).includes('time'))) n.append(beatMenu(m))
+  if (m.kind === 'echo') n.append(beatMenu(m))
   if (['body', 'drive', 'chorus'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
   if (!chain.isMixer(m)) n.append(tap(m))
@@ -299,11 +297,32 @@ function moduleBody(m, big) {
   return mid
 }
 
+function sourceTools(m, stack) {
+  const b = part(m.id)
+  const { current, output, options } = sourceOutputs(m, b)
+  const tools = row('source-tools')
+  if (stack) tools.append(stack.tab)
+  const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
+  if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
+  if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
+  const links = routing(m)
+  if (links) tools.append(links)
+  const target = menu('Output of ' + m.name, options, output, 'key source-out')
+  target.append(symbol('down'))
+  const scope = current || m
+  const ins = insertButton(scope, {
+    name: 'Process ' + scope.name + ' before amp',
+    destination: scope.name + ' → ' + b.amp.name
+  })
+  tools.append(gap(), span('connector', '→'), target, ins)
+  return tools
+}
+
 function modulePanel(m, big = false, tree = false) {
   const stack = canDrive(m) && unison(m)
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
-    cap(m, big, stack)
+    cap(m, big)
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -318,6 +337,7 @@ function modulePanel(m, big = false, tree = false) {
     card.append(...parallelPanel(m, nest))
     return card
   }
+  if (synths.includes(m.kind)) card.append(sourceTools(m, stack))
   const mid = moduleBody(m, big)
   const controls = []
   for (const item of dials(m, big)) {

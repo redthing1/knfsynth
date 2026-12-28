@@ -44,7 +44,9 @@ struct filter_channel {
   filter_state current;
   std::optional<filter_change> fading;
 
-  void process(module_view, double key, double rate, std::span<float> audio) noexcept;
+  void process(
+      module_view, double key, double rate, std::span<float> audio, bool before_amp
+  ) noexcept;
 };
 
 struct return_peaks {
@@ -81,6 +83,7 @@ struct effect_block {
   unsigned frames;
   bool measure;
   effect_probe probe{};
+  bool before_amp{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};

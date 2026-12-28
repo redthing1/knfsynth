@@ -247,14 +247,14 @@ bool filter_change::apply(
 }
 
 void filter_channel::process(
-    module_view model, double key, double rate, std::span<float> audio
+    module_view model, double key, double rate, std::span<float> audio, bool before_amp
 ) noexcept {
   sample_block previous;
   if (fading) {
     std::copy(audio.begin(), audio.end(), previous.begin());
   }
 
-  current.run(model.values, key, rate, audio, false);
+  current.run(model.values, key, rate, audio, before_amp);
 
   if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate)) {
     fading.reset();

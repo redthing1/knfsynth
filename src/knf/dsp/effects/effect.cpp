@@ -130,7 +130,9 @@ void effect::process(
   states.visit(
       slot,
       [&](pair<filter_channel>& sides) {
-        each(sides, [&](auto& filter, auto audio) { filter.process(model, key, rate, audio); });
+        each(sides, [&](auto& filter, auto audio) {
+          filter.process(model, key, rate, audio, block.before_amp);
+        });
       },
       [&](pair<resonator_state>& sides) {
         const auto& probe = block.probe;

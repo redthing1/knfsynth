@@ -1,6 +1,7 @@
 import { audioLinks } from '../../knf/patch/catalog.js'
 import { div, row, span, pressed, textButton } from '../fabric/elements.js'
 import { pasteChoice, pasteSourceChoice } from '../model/choices.js'
+import { chain } from '../model/chain.js'
 import { lookup, partOf } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
@@ -45,8 +46,7 @@ export function moduleTarget(intent, receiver) {
       list: 'Effects',
       button: 'Add FX',
       destination: name,
-      entries: (entries) =>
-        effectCandidates(entries, s.p, part, owner?.kind === 'parallel' ? 1 : 0),
+      entries: (entries) => effectCandidates(entries, s.p, part, chain.extraSlots(owner, part)),
       capture: copyInsert,
       choose: (data) => pasteChoice(s, owner, data, index)
     }

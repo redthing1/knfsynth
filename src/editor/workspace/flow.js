@@ -2,7 +2,7 @@ import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
-import { chainNodes } from '../model/patch.js'
+import { chainNodes, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { oscillatorPath, inputsOf } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
@@ -14,8 +14,8 @@ import { open, openField } from './navigation.js'
 
 function devices(b) {
   const p = editor.session.p
-  const fx = chainNodes(b?.fx || p.bus).filter((m) => m.kind !== 'lane')
-  return b ? [...b.sources, b.amp, ...fx] : [...fx, p.echo, p.main]
+  const fx = chainNodes(b ? signalChain(b) : p.bus).filter((m) => m.kind !== 'lane')
+  return b ? [...b.sources, ...fx] : [...fx, p.echo, p.main]
 }
 
 function shortcut(m, b) {
@@ -50,7 +50,7 @@ function outputLevel(b) {
 function join(stage, named = false) {
   const button = short(
     'Rejoin ' + stage.name + ' · open mixer',
-    named ? stage.name : 'Mix',
+    named ? stage.name : 'Join',
     () => open(stage.id),
     'flat join'
   )
@@ -94,11 +94,11 @@ function feedPath(b, steps) {
   return line
 }
 
-function dry(b, focus, branches = []) {
+function voices(b, focus, members = b.sources) {
   const path = oscillatorPath(b, focus)
   const end = path.at(-1)?.node
   const items = []
-  for (const m of b.sources) {
+  for (const m of members) {
     if (m.to) continue
     if (m === end) {
       if (items.length) items.push(span('connector', '+'))
@@ -107,12 +107,12 @@ function dry(b, focus, branches = []) {
   }
 
   // a connected oscillator may also contribute directly to the sum.
-  for (const m of b.sources.filter((m) => m.to)) {
+  for (const m of members.filter((m) => m.to)) {
     const add =
       focus && path.some((step) => step.node === m)
         ? row(
             'flow-step',
-            span('connector', '+'),
+            items.length && span('connector', '+'),
             short(
               b.name + ' · ' + m.name + ' · Direct',
               m.name + ' · Direct',
@@ -120,14 +120,39 @@ function dry(b, focus, branches = []) {
               'node-button'
             )
           )
-        : linked(m, b, '+')
+        : items.length
+          ? linked(m, b, '+')
+          : shortcut(m, b)
     items.push(
       live(add, (n) => {
         n.hidden = !hasLevel(editor.session, m)
       })
     )
   }
-  items.push(...series([b.amp, ...b.fx], b, true, branches))
+  return items
+}
+
+// show the actual input of each path. summing every oscillator on the
+// left would imply a signal enters a filter that it never touches.
+function dry(b, focus, branches = []) {
+  const groupsIn = groups.mixer(b)
+  const chain = signalChain(b)
+  if (!groupsIn) return [...voices(b, focus), ...series(chain, b, true, branches)]
+
+  const items = []
+  const [first, ...inner] = branches
+  const inside = first?.stage === groupsIn
+  const active = inside ? first.lane : groups.destination(b, focus || {})
+  for (const lane of groupsIn.lanes) {
+    const members = groups.members(b, lane)
+    if (items.length) items.push(span('connector', '+'))
+    if (members.length) items.push(...voices(b, focus, members), arrow())
+    items.push(laneLink(lane))
+    if (lane === active) items.push(...series(lane.fx, b, true, inner))
+  }
+  const direct = groups.members(b)
+  if (direct.length) items.push(span('connector', '+'), ...voices(b, focus, direct))
+  items.push(join(groupsIn, true), ...series(chain.slice(1), b, true, inside ? [] : branches))
   return items
 }
 
@@ -235,13 +260,18 @@ function workingChain(id) {
   if (!chain.isInsert(m)) {
     const b = part(id)
     if (!b?.sources.includes(m)) return []
-    return [...inputsOf(b, m), m, get(m.to)].filter(Boolean)
+    const lane = groups.destination(b, m)
+    const route = lane ? [groups.mixer(b), ...lane.fx] : []
+    return [...inputsOf(b, m), m, get(m.to), ...route].filter(Boolean)
   }
   const { fx, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
   const active = editor.session.laneFor(id)
   const near = active ? [m, ...active.fx] : [fx[index - 1], m, fx[index + 1]].filter(Boolean)
-  if (lane) near.unshift(lane.stage)
+  if (lane) {
+    near.unshift(lane.stage)
+    if (lane.stage.kind === 'groups' && part(id)) near.push(...groups.members(part(id), lane.lane))
+  }
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
   const heads = near.flatMap((node) =>

@@ -34,6 +34,11 @@ function freeSlots(p, part) {
   return (part ? limits.chain : limits.bus) - chainNodes(part?.fx || p.bus).length
 }
 
+function extraSlots(owner, part) {
+  if (part?.sources.includes(owner)) return part.fx[0]?.kind === 'groups' ? 1 : 2
+  return Number(owner?.kind === 'parallel')
+}
+
 function requirements(node) {
   const nodes = chainNodes([node])
   return { size: nodes.length, stereo: nodes.some((m) => stereoEffects.includes(m.kind)) }
@@ -69,7 +74,8 @@ function branch(p, stage) {
 
 function insert(p, owner, kind, options = {}, at) {
   const fx = owner?.fx || p.bus
-  if (kind === 'groups') throw Error('Choose the parts to group first')
+  if (kind === 'groups') throw Error('Choose the inputs to group first')
+  if (at === 0 && fx[0]?.kind === 'groups') throw Error('Groups must come first')
   const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
   if (root !== p.bus && stereoEffects.includes(kind))
     throw Error(labels[kind] + ' needs the shared stereo output')
@@ -83,7 +89,7 @@ function insert(p, owner, kind, options = {}, at) {
 }
 
 function split(p, node) {
-  if (node.kind === 'groups') throw Error('Groups receive parts before shared effects')
+  if (node.kind === 'groups') throw Error('Groups must come first')
   const { fx, index, through, part } = locate(p, node)
   const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
   // wrapping an existing processor must leave its sound alone.
@@ -102,7 +108,7 @@ function stereoOnly(node) {
 function move(p, node, target, at = target.length, scope = '') {
   const { fx, index, part } = locate(p, node)
   if (node.kind === 'groups' || (!at && target[0]?.kind === 'groups'))
-    throw Error('Groups receive parts before shared effects')
+    throw Error('Groups must come first')
   if (node.kind === 'lane' || contains(node, target)) throw Error('Cannot move a path into itself')
   const shared = target === p.bus || p.bus.some((m) => contains(m, target))
   if (!shared && !part && stereoOnly(node))
@@ -144,6 +150,7 @@ export const chain = {
   locate,
   path,
   freeSlots,
+  extraSlots,
   accepts,
   requirements,
   fits,

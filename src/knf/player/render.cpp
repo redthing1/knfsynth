@@ -19,10 +19,10 @@ const control_values& timed_envelope(
   return scratch;
 }
 
-double tail_ms(const path& path, const voice& note) noexcept {
+double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
   double length = 18;
   double release = 0;
-  for (const auto& effect : path.inserts) {
+  for (const auto& effect : chain) {
     const auto& spec = effect.controls.spec();
     if (spec.kind() == module_kind::sweep && spec.values(note.scope).on()) {
       // a self-oscillating filter can excite the next one until it settles.
@@ -67,7 +67,7 @@ void route_outputs(
 
   // a new strike starts at its intended balance. held notes slew from
   // the actual level reached, including through a move followed by undo.
-  audio.slew = 1 / (.004 * time.rate);
+  audio.slew = route_slew(time.rate);
   for (unsigned i = 0; i < layer.outputs; ++i) {
     auto& previous = timing.levels[i];
     const double from = timing.attack == onset::started ? previous : levels[i];
@@ -85,6 +85,41 @@ void route_outputs(
   }
 }
 
+struct note_inserts {
+  part_audio& audio;
+  const voice& note;
+  double rate, pitch;
+  unsigned frames;
+  std::span<dsp::stereo> lanes;
+
+  template <unsigned channels>
+  bool run(
+      insert_renderer<channels>& engine,
+      std::span<insert> chain,
+      const monitor& listen,
+      auto read
+  ) const noexcept {
+    using processor = insert_renderer<channels>;
+    typename processor::block block{
+        {&audio.left.dry}, {&audio.left.tap}, note.slot, frames, rate, pitch, note.scope
+    };
+    if constexpr (channels == 2) {
+      block.audio[1] = &audio.right.dry;
+      block.tap[1] = &audio.right.tap;
+    }
+    std::array<typename processor::signal, limits::chain> feeds;
+    for (unsigned i = 0; i < lanes.size(); ++i) {
+      feeds[i][0] = &lanes[i].left;
+      if constexpr (channels == 2) {
+        feeds[i][1] = &lanes[i].right;
+      }
+    }
+    block.inputs = std::span(feeds).first(lanes.size());
+    block.before_amp = !lanes.empty();
+    return engine.process(chain, block, listen, read);
+  }
+};
+
 double envelope_end(const control_values& amp, double gate) noexcept {
   const double decay = amp.wait() + amp.a() + amp.d();
   if (!amp.s() && decay <= gate) {
@@ -95,67 +130,23 @@ double envelope_end(const control_values& amp, double gate) noexcept {
 
 } // namespace
 
-bool renderer::generate(
-    path& layer,
-    const voice& note,
-    const part_clock& local,
-    const monitor& listen,
-    dsp::render_slice slice,
-    part_audio& audio
-) noexcept {
-  auto& sources = layer.sources;
-  for (unsigned i = 0; i < sources.size(); ++i) {
-    if (sources[i].receives) {
-      links[i].clear(slice.frames);
-    }
-  }
-
-  bool capture = false;
-  for (unsigned i = 0; i < sources.size(); ++i) {
-    auto& node = sources[i];
-    const auto model = node.controls.read(current, note.scope, note.controls, &local);
-    const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
-    const auto outlet = tapped ? listen.outlet : 0;
-    const auto* input = node.receives ? &links[i] : nullptr;
-    node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet);
-    if (buffer.stereo && !audio.stereo) {
-      audio.right.duplicate(audio.left, slice.frames, capture);
-      audio.stereo = true;
-    }
-    auto* right = audio.stereo ? &audio.right : nullptr;
-    node.voices.mix(note.slot, model, slice, buffer, audio.left, right);
-    if (node.feeds >= 0) {
-      links[node.feeds].add(buffer, model.values, slice);
-    }
-
-    if (tapped) {
-      audio.left.listen(buffer, slice.frames, 1);
-      if (right) {
-        right->listen(buffer, slice.frames, -1);
-      }
-      capture = true;
-    }
-  }
-  return capture;
-}
-
 void part_audio::apply_envelope(
     const control_values& amp,
     const render_time& time,
     unsigned skip,
     double age,
     double gate,
-    bool tapped
+    double tap_gain
 ) noexcept {
   const signal::envelope env(amp, gate);
   const double last = age + (time.frames - 1) * 1000. / time.rate;
 
   // shift backwards so a delayed onset consumes no samples before its first frame.
-  const auto apply = [skip, tapped](dsp::source_mix& channel, unsigned i, double level) {
+  const auto apply = [skip, tap_gain](dsp::source_mix& channel, unsigned i, double level) {
     channel.dry[i] = float(channel.dry[i - skip] * level);
     channel.send[i] = float(channel.send[i - skip] * level);
-    if (tapped) {
-      channel.tap[i] = float(channel.tap[i - skip] * level * .72);
+    if (tap_gain > 0) {
+      channel.tap[i] = float(channel.tap[i - skip] * level * tap_gain);
     }
   };
   with_layout([&]<bool wide>() {
@@ -214,7 +205,7 @@ activity renderer::render(
   const double first_age = 1000. * (time.first - origin) / time.rate;
   const double age = 1000. * (time.now - origin) / time.rate;
   const double end = envelope_end(amp, gate);
-  if (first_age > end && first_age > end + tail_ms(layer, note)) {
+  if (first_age > end && first_age > end + tail_ms(layer.inserts_after_amp(), note)) {
     return activity::ended;
   }
 
@@ -235,6 +226,21 @@ activity renderer::render(
   if (audio.stereo) {
     audio.right.clear(time.frames);
   }
+  const auto read = [&](const target& node) {
+    return node.read(current, note.scope, note.controls, &local);
+  };
+
+  const auto process = [&](std::span<insert> chain, unsigned frames, unsigned inputs = 0) {
+    if (chain.empty()) {
+      return false;
+    }
+    const note_inserts block{
+        audio, note, time.rate, pitch, frames, std::span(lanes).first(inputs)
+    };
+    return audio.stereo ? block.run(stereo, chain, listen, read)
+                        : block.run(mono, chain, listen, read);
+  };
+
   bool capture = false;
   if (first_age <= end) {
     const auto skip =
@@ -254,44 +260,21 @@ activity renderer::render(
         duration,
         time.bpm
     };
-    capture = generate(layer, note, local, listen, source_time, audio);
-    audio.apply_envelope(amp, time, skip, age, gate, capture);
-  }
-
-  const auto read = [&](const target& node) {
-    return node.read(current, note.scope, note.controls, &local);
-  };
-  if (audio.stereo) {
-    // a note stays stereo while its two filter and resonance tails can differ.
-    if (!timing.stereo) {
+    const bool raw = generate(layer, note, local, listen, time.now + skip, source_time, audio);
+    if (audio.stereo && !timing.stereo) {
+      // once widened the note stays stereo while the two tails can differ.
       for (auto& effect : layer.inserts) {
         effect.processor.widen(note.slot);
       }
       timing.stereo = true;
     }
-    const insert_renderer<2>::block block{
-        {&audio.left.dry, &audio.right.dry},
-        {&audio.left.tap, &audio.right.tap},
-        note.slot,
-        time.frames,
-        time.rate,
-        pitch,
-        note.scope
-    };
-    capture |= stereo.process(layer.inserts, block, listen, read);
-  } else {
-    const insert_renderer<1>::block block{
-        {&audio.left.dry},
-        {&audio.left.tap},
-        note.slot,
-        time.frames,
-        time.rate,
-        pitch,
-        note.scope
-    };
-    capture |= mono.process(layer.inserts, block, listen, read);
+    const bool processed = process(layer.source_mixer(), source_time.frames, layer.inputs);
+    capture = raw || processed;
+    // raw source audition precedes its level control. paths already carry that gain.
+    audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));
   }
 
+  capture |= process(layer.inserts_after_amp(), time.frames);
   audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
   route_outputs(audio, layer, timing, time, listen.probe, read);
   timing.attack = onset::started;

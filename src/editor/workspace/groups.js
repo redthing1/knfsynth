@@ -136,8 +136,9 @@ function sendActions(m) {
 }
 
 function groupInput(lane) {
-  const members = groups.members(editor.session.p, lane)
-  const sent = groups.senders(editor.session.p, lane)
+  const owner = groups.parent(editor.session.p, lane)
+  const members = groups.members(owner, lane)
+  const sent = groups.senders(owner, lane)
   const edit = short(
     'Inputs to ' + lane.name,
     members.length
@@ -149,26 +150,43 @@ function groupInput(lane) {
     members.length ? 'group-input' : 'group-input sends-only'
   )
   edit.title =
-    [...members.map(partName), ...sent.map((b) => partName(b) + ' (send)')].join(' + ') ||
-    'Choose parts'
+    [
+      ...members.map((m) => (owner.sources ? m.name : partName(m))),
+      ...sent.map((b) => partName(b) + ' (send)')
+    ].join(' + ') || (owner.sources ? 'Choose sources' : 'Choose parts')
   return edit
 }
 
-function directInputs() {
-  const parts = groups.members(editor.session.p)
+function directInputs(owner = editor.session.p) {
+  const parts = groups.members(owner)
   if (!parts.length) return null
   return row(
     'return-strip direct-parts',
     span('straight', 'Direct'),
     parts.map((b) =>
       short(
-        'Open ' + partName(b),
+        'Open ' + (owner.sources ? b.name : partName(b)),
         shortName(b),
-        () => open(editor.session.editorFor(b)),
+        () => open(owner.sources ? b.id : editor.session.editorFor(b)),
         'node-button'
       )
     )
   )
+}
+
+export function sourceOutputs(m, b) {
+  const current = groups.destination(b, m)
+  const output = current?.name || b.amp.name
+  const route = (lane) => {
+    editor.session.edit('Route ' + m.name, () => groups.assign(b, [m], lane))
+  }
+  const options = [undefined, ...groups.lanes(b)].map((lane) => ({
+    ...cmd(lane?.name || 'Direct to ' + b.amp.name, () => route(lane)),
+    current: lane === current
+  }))
+  if (current) options.unshift(cmd('Open ' + current.name, () => open(current.id)))
+  if (groups.canAdd(b)) options.push(cmd('New path…', () => editGroup(null, [m], [], b)))
+  return { current, output, options }
 }
 
 export { outputAction, sendAction, sendActions, groupInput, directInputs }

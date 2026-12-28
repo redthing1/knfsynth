@@ -221,7 +221,7 @@ function desk() {
       cols >= 2 &&
       !!graph &&
       (graph.lanes.length > 3 ||
-        graph.kind === 'groups' ||
+        (graph.kind === 'groups' && (!part(graph.id) || graph.lanes.length > 2)) ||
         graph.lanes.some((lane) => lane.fx.length > 2 || lane.fx.some(chain.isMixer)))
     board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
     const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]

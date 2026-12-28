@@ -189,7 +189,8 @@ void source_voices::mix(
     const render_slice& slice,
     const source_output& out,
     source_mix& left,
-    source_mix* right
+    source_mix* right,
+    stereo* lane
 ) noexcept {
   const auto& m = model.values;
   if (!m.on()) {
@@ -203,27 +204,34 @@ void source_voices::mix(
   }
   const auto volume = slice.ramp_to(level, gain);
 
-  auto add =
-      [&](const sample_block& centre, const sample_block& side, auto member, ramp scale) {
-        auto& a = left.*member;
-        if (!right) {
-          for (unsigned i = 0; i < slice.frames; ++i) {
-            a[i] += centre[i] * scale(i);
-          }
-          return;
-        }
+  auto add = [&](const sample_block& centre,
+                 const sample_block& side,
+                 sample_block& a,
+                 sample_block* b,
+                 ramp scale) {
+    if (!b) {
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        a[i] += centre[i] * scale(i);
+      }
+      return;
+    }
 
-        auto& b = right->*member;
-        for (unsigned i = 0; i < slice.frames; ++i) {
-          const double weight = scale(i);
-          const double offset = out.stereo ? side[i] : 0;
-          a[i] += (centre[i] + offset) * weight;
-          b[i] += (centre[i] - offset) * weight;
-        }
-      };
-  add(out.audio, out.side, &source_mix::dry, volume);
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const double weight = scale(i);
+      const double offset = out.stereo ? side[i] : 0;
+      a[i] += (centre[i] + offset) * weight;
+      (*b)[i] += (centre[i] - offset) * weight;
+    }
+  };
+  auto& first = lane ? lane->left : left.dry;
+  auto* second = right ? (lane ? &lane->right : &right->dry) : nullptr;
+  add(out.audio, out.side, first, second, volume);
   if (model.kind() == module_kind::wave && m.high() > 0) {
-    add(out.detail, out.detail_side, &source_mix::send, {gain * m.high() * .01, 0});
+    add(out.detail,
+        out.detail_side,
+        left.send,
+        right ? &right->send : nullptr,
+        {gain * m.high() * .01, 0});
   }
 }
 } // namespace knf::dsp

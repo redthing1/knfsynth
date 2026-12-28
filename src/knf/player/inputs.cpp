@@ -1,0 +1,112 @@
+#include "knf/player/render.hpp"
+
+namespace knf::player {
+namespace {
+
+void distribute(
+    std::span<dsp::stereo> inputs,
+    const dsp::stereo& signal,
+    const source_route& route,
+    frame now,
+    const dsp::render_slice& slice,
+    const part_audio& audio
+) noexcept {
+  audio.with_layout([&]<bool wide>() {
+    for (unsigned path = 0; path < inputs.size(); ++path) {
+      if (path != route.target && !route.from[path]) {
+        continue;
+      }
+      auto& lane = inputs[path];
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        const double gain = route.weight(path, route.progress(now + i, slice.rate));
+        lane.left[i] += float(signal.left[i] * gain);
+        if constexpr (wide) {
+          lane.right[i] += float(signal.right[i] * gain);
+        }
+      }
+    }
+  });
+}
+
+} // namespace
+
+bool renderer::generate(
+    path& layer,
+    const voice& note,
+    const part_clock& local,
+    const monitor& listen,
+    frame now,
+    dsp::render_slice slice,
+    part_audio& audio
+) noexcept {
+  auto inputs = std::span(lanes).first(layer.inputs);
+  for (auto& lane : inputs) {
+    std::fill_n(lane.left.begin(), slice.frames, 0);
+    if (audio.stereo) {
+      std::fill_n(lane.right.begin(), slice.frames, 0);
+    }
+  }
+  auto& sources = layer.sources;
+  for (unsigned i = 0; i < sources.size(); ++i) {
+    if (sources[i].receives) {
+      links[i].clear(slice.frames);
+    }
+  }
+
+  bool capture = false;
+  for (unsigned i = 0; i < sources.size(); ++i) {
+    auto& node = sources[i];
+    const auto model = node.controls.read(current, note.scope, note.controls, &local);
+    const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
+    const auto outlet = tapped ? listen.outlet : 0;
+    const auto* input = node.receives ? &links[i] : nullptr;
+    node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet);
+    if (buffer.stereo && !audio.stereo) {
+      audio.right.duplicate(audio.left, slice.frames, capture);
+      for (auto& lane : inputs) {
+        std::copy_n(lane.left.begin(), slice.frames, lane.right.begin());
+      }
+      audio.stereo = true;
+    }
+    auto* right = audio.stereo ? &audio.right : nullptr;
+    const auto& route = node.output;
+    if (!inputs.empty() && route.moving(note.start, now, slice.rate)) {
+      dsp::stereo moving;
+      moving.clear(slice.frames);
+      node.voices.mix(note.slot, model, slice, buffer, audio.left, right, &moving);
+      distribute(inputs, moving, route, now, slice, audio);
+    } else {
+      auto* lane = inputs.empty() ? nullptr : &inputs[route.target];
+      node.voices.mix(note.slot, model, slice, buffer, audio.left, right, lane);
+    }
+
+    if (node.feeds >= 0) {
+      links[node.feeds].add(buffer, model.values, slice);
+    }
+
+    if (tapped) {
+      audio.left.listen(buffer, slice.frames, 1);
+      if (right) {
+        right->listen(buffer, slice.frames, -1);
+      }
+      capture = true;
+    }
+  }
+
+  // the dry side of the mixer receives every source exactly once.
+  if (!inputs.empty()) {
+    audio.with_layout([&]<bool wide>() {
+      for (const auto& lane : inputs) {
+        for (unsigned i = 0; i < slice.frames; ++i) {
+          audio.left.dry[i] += lane.left[i];
+          if constexpr (wide) {
+            audio.right.dry[i] += lane.right[i];
+          }
+        }
+      }
+    });
+  }
+  return capture;
+}
+
+} // namespace knf::player

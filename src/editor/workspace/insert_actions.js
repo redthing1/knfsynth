@@ -1,4 +1,4 @@
-import { effectsFor } from '../../knf/patch/catalog.js'
+import { effectsFor, synths } from '../../knf/patch/catalog.js'
 import { cmd, short, row } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { browse } from '../library/browser.js'
@@ -39,8 +39,9 @@ function limit(button, room) {
 function insertButton(owner, { name, index, destination, text } = {}) {
   const branch = owner?.kind === 'parallel'
   const lane = owner?.kind === 'lane'
-  const parent = branch || lane ? part(owner.id) : owner
-  const room = freeSlots(parent) - Number(branch)
+  const source = synths.includes(owner?.kind)
+  const parent = branch || lane || source ? part(owner.id) : owner
+  const room = freeSlots(parent) - chain.extraSlots(owner, parent)
   const label =
     name ||
     (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
@@ -68,6 +69,8 @@ function addFx(target, parent, room) {
   const s = editor.session
   const options = room > 0 ? effectsFor(parent).map((kind) => insertItem(owner, kind, index)) : []
   if (room >= 3) options.push(insertItem(owner, 'parallel', index))
+  if (owner?.kind === 'part' && index == null && groups.canAdd(owner))
+    options.push(cmd('Group sources…', () => editGroup(null, [], [], owner)))
   if (!owner && index == null && groups.canAdd(s.p))
     options.push(cmd('Group parts…', () => editGroup()))
   return [
@@ -84,11 +87,15 @@ function newPath(stage) {
 }
 
 function addPathButton(stage) {
-  if (stage.kind === 'groups')
+  if (stage.kind === 'groups') {
+    const b = part(stage.id)
     return limit(
-      short('New output group', '+ Group', () => editGroup()),
-      freeSlots(null)
+      short(b ? 'Group sources' : 'New output group', b ? '+ Path' : '+ Group', () =>
+        editGroup(null, [], [], b)
+      ),
+      freeSlots(b)
     )
+  }
   return insertButton(stage)
 }
 
@@ -118,7 +125,10 @@ function destinations(node, place) {
       ...(stage.kind === 'groups'
         ? []
         : [cmd('Before ' + stage.name, () => moveInsert(node, fx, index))]),
-      cmd('After ' + stage.name, () => moveInsert(node, fx, index + 1))
+      cmd(
+        'After ' + (stage.kind === 'groups' && place.part ? place.part.amp.name : stage.name),
+        () => moveInsert(node, fx, index + 1)
+      )
     )
   }
   return list
@@ -143,17 +153,18 @@ function laneActions(lane) {
   ]
   if (stage.kind === 'groups') {
     list.push(cmd('Edit inputs…', () => editGroup(lane)))
-    for (const part of groups.members(s.p, lane))
+    const owner = groups.parent(s.p, lane)
+    for (const part of groups.members(owner, lane))
       list.push(
         cmd('Open ' + (part.pad ? get(part.pad).name + ' · ' : '') + part.name, () =>
-          open(s.editorFor(part))
+          open(owner.sources ? part.id : s.editorFor(part))
         )
       )
     list.push(
       cmd('Remove ' + lane.name + ' · route to Direct', () =>
         edit('Remove ' + lane.name, (p) => {
           remove(p, lane)
-          return groups.mixer(p) || p.bus[0] || p.main
+          return groups.mixer(owner) || owner.amp || p.bus[0] || p.main
         })
       )
     )
@@ -178,7 +189,10 @@ function insertActions(node) {
   const place = chain.locate(s.p, node)
   if (node.kind === 'groups') {
     const list = [cmd('Capture balance as macro', () => captureBalance(node))]
-    if (groups.canAdd(s.p)) list.unshift(cmd('New group…', () => editGroup()))
+    if (groups.canAdd(place.part || s.p))
+      list.unshift(
+        cmd(place.part ? 'Group sources…' : 'New group…', () => editGroup(null, [], [], place.part))
+      )
     return list
   }
   const list = [copyModule(node, place.part), ...changeOrder(place.fx, node)]

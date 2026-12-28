@@ -2,21 +2,24 @@ import { labels, limits } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { clean } from './cleanup.js'
 import { create } from './create.js'
-import { chainNodes, groupMixer as mixer, uid, unique } from './patch.js'
+import { chainNodes, groupMixer as mixer, uid, unique, partOf } from './patch.js'
 
-// a part has one main output. a send taps the same signal without
-// moving it. derive both lists from the parts when looking upstream.
+// a mixer groups either sources before one amp or parts on the shared
+// bus. only the latter can receive sends.
+const parent = (p, lane) => partOf(p, lane.id) || p
+const children = (owner) => owner.sources || owner.parts
 const lanes = (p) => mixer(p)?.lanes || []
 const destination = (p, b) => lanes(p).find((lane) => lane.id === b.output)
-const members = (p, lane) => p.parts.filter((b) => (b.output || '') === (lane?.id || ''))
+const members = (p, lane) => children(p).filter((b) => (b.output || '') === (lane?.id || ''))
 const feed = (b, lane) => b.sends?.find((m) => m.to === lane.id)
-const senders = (p, lane) => p.parts.filter((b) => feed(b, lane))
+const senders = (p, lane) => (p.parts || []).filter((b) => feed(b, lane))
 const canAdd = (p, effects = 0) =>
-  chainNodes(p.bus).length + (mixer(p) ? 1 : 2) + effects <= limits.bus
+  chainNodes(p.fx || p.bus).length + (mixer(p) ? 1 : 2) + effects <=
+  (p.fx ? limits.chain : limits.bus)
 
 function check(p, parts, lane) {
   if (lane && !lanes(p).includes(lane)) throw Error('Unknown output group')
-  if (parts.some((b) => !p.parts.includes(b))) throw Error('Unknown part')
+  if (parts.some((b) => !children(p).includes(b))) throw Error('Unknown group input')
 }
 
 function output(b, lane) {
@@ -52,40 +55,49 @@ function move(p, b, m, lane) {
 }
 
 function setMembers(p, lane, parts, copies = senders(p, lane)) {
-  check(p, [...parts, ...copies], lane)
+  const owner = parent(p, lane)
+  check(owner, [...parts, ...copies], lane)
+  if (owner !== p && copies.length) throw Error('Only parts have sends')
   const main = new Set(parts)
   const aux = new Set(copies)
-  for (const b of p.parts) {
+  for (const b of children(owner)) {
     if (main.has(b)) output(b, lane)
     else if (b.output === lane.id) output(b, null)
+    if (owner !== p) continue
     if (!main.has(b) && aux.has(b)) send(p, b, lane)
     else if (feed(b, lane)) b.sends = b.sends.filter((m) => m.to !== lane.id)
   }
   clean(p)
 }
 
-function add(p, parts, name, copies = []) {
-  if (!canAdd(p)) throw Error('No free shared inserts')
-  if (!mixer(p)) {
-    const title = unique(chainNodes(p.bus), labels.groups)
-    p.bus.unshift(create('groups', uid(p), title))
+function add(p, parts, name, copies = [], owner = p) {
+  if (!canAdd(owner)) throw Error('No free inserts')
+  check(owner, [...parts, ...copies])
+  const fx = owner.fx || owner.bus
+  if (!mixer(owner)) {
+    const title = unique(chainNodes(fx), owner === p ? labels.groups : 'Sources')
+    fx.unshift(create('groups', uid(p), title))
   }
-  const stage = mixer(p)
-  const lane = chain.addPath(p, stage, name || 'Group ' + (stage.lanes.length + 1), 100)
+  const stage = mixer(owner)
+  const prefix = owner === p ? 'Group ' : 'Path '
+  const lane = chain.addPath(p, stage, name || prefix + (stage.lanes.length + 1), 100)
   setMembers(p, lane, parts, copies)
   return lane
 }
 
 function remove(p, lane) {
-  const rows = lanes(p)
+  const owner = parent(p, lane)
+  const rows = lanes(owner)
   const index = rows.indexOf(lane)
   if (index < 0) throw Error('Unknown output group')
   rows.splice(index, 1)
-  if (!rows.length) p.bus.shift()
+  if (!rows.length) (owner.fx || p.bus).shift()
   clean(p)
 }
 
 export const groups = {
+  parent,
+  children,
   mixer,
   lanes,
   destination,
@@ -98,6 +110,7 @@ export const groups = {
   assign,
   send,
   add,
+  addSources: (p, part, sources, name) => add(p, sources, name, [], part),
   setMembers,
   remove
 }

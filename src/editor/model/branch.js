@@ -1,6 +1,6 @@
 import { limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
-import { address, unique } from './patch.js'
+import { address, unique, groupMixer } from './patch.js'
 import { inputTree } from './oscillators.js'
 import { copySource, restoreSources, localParts, paste } from './transfer.js'
 
@@ -25,6 +25,7 @@ function split(p, b, m, phaseOrigins = {}) {
   const bundle = copySource(p, b, m)
   const { sources, root } = restoreSources(p, bundle, b, true)
   const upper = sources[root]
+  if (m.output) upper.output = m.output
   const names = b.sources.slice()
   for (const [i, n] of sources.entries()) {
     phaseOrigins[n.id] = bundle.sources[i].id
@@ -58,6 +59,14 @@ function separate(p, b, m) {
   )
   b.sources = b.sources.filter((node) => !nodes.includes(node))
   branch.sources = nodes
+  // the copied mixer has fresh identities. keep each audible output on its path.
+  const inputs = groupMixer(b)?.lanes
+  if (inputs) {
+    const lanes = groupMixer(branch).lanes
+    for (const source of nodes) {
+      if (source.output) source.output = lanes[inputs.findIndex((l) => l.id === source.output)].id
+    }
+  }
   p.parts.pop()
   p.parts.splice(p.parts.indexOf(b) + 1, 0, branch)
   if (p.links.length > limits.routes) throw Error('Too many assignments to duplicate these inserts')

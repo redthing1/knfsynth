@@ -90,7 +90,8 @@ function branch(lane, stage, nest) {
   )
   line.dataset.lane = lane.id
   live(line, (n) => n.classList.toggle('bypassed', !val(lane, 'on')))
-  const sends = grouped ? groups.senders(editor.session.p, lane).map((b) => sendRow(b, lane)) : []
+  const sends =
+    grouped && !b ? groups.senders(editor.session.p, lane).map((b) => sendRow(b, lane)) : []
   const inside = nest ? lane.fx.filter(chain.isMixer).map(nest) : []
   return div(grouped ? 'branch-row group-row' : 'branch-row', line, sends, inside)
 }
@@ -98,6 +99,8 @@ function branch(lane, stage, nest) {
 function connection(place, input) {
   const { fx, index, through, part: b } = place
   const adjacent = fx[index + (input ? -1 : 1)]
+  if (b && !through.length && (place.stage.kind === 'groups' || adjacent?.kind === 'groups'))
+    return shortcut(b.amp, b)
   if (adjacent) return shortcut(adjacent, b)
   const parent = through.at(-1)
   if (parent) {
@@ -117,10 +120,13 @@ function endpoint(stage, place, input) {
   const before = place.index
   const parent = place.through.at(-1)?.lane || place.part
   const where = (input ? 'Before ' : 'After ') + stage.name
+  const sourceJoin = stage.kind === 'groups' && parent
   const add = insertButton(parent, {
     index: before + Number(!input),
-    name: (input ? 'Insert before ' : 'Insert after ') + stage.name,
-    destination: where
+    name: sourceJoin
+      ? 'Insert after ' + parent.amp.name
+      : (input ? 'Insert before ' : 'Insert after ') + stage.name,
+    destination: sourceJoin ? 'After ' + parent.amp.name : where
   })
   const { part: b } = place
   const connected = connection(place, input)
@@ -133,7 +139,9 @@ function endpoint(stage, place, input) {
     span('signal-label', symbol('merge'), input ? 'Split' : 'Join'),
     ...(input
       ? [...feed, connected, arrow(), add, gap(), tap(stage, 'input')]
-      : [add, arrow(), connected])
+      : sourceJoin
+        ? [connected, arrow(), add]
+        : [add, arrow(), connected])
   )
   link.dataset.join = stage.id
   link.dataset.side = input ? 'before' : 'after'
@@ -146,7 +154,7 @@ function parallelPanel(stage, nest) {
   const paths = div(
     'returns',
     stage.lanes.map((lane) => branch(lane, stage, nest)),
-    grouped && directInputs()
+    grouped && directInputs(place.part)
   )
   if (nest && place.through.length) paths.classList.add('nested-paths')
   else paths.dataset.paths = stage.id
@@ -154,7 +162,7 @@ function parallelPanel(stage, nest) {
     ? row(
         'signal-end split-in',
         span('signal-label', 'Input'),
-        span('straight', 'All parts'),
+        span('straight', place.part ? 'All sources' : 'All parts'),
         gap(),
         tap(stage, 'input')
       )

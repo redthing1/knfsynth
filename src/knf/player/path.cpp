@@ -25,8 +25,8 @@ bool program::build_chain(insert_chain& stages, path* owner) {
       if (count == limit || !allowed || (owner && stereo_only(kind))) {
         return false;
       }
-      // only the start of the shared chain still has distinct part sums.
-      if (kind == module_kind::groups && (owner || count != 0 || stage.children.empty())) {
+      // only the first stage can address individual sources or parts.
+      if (kind == module_kind::groups && (count != 0 || stage.children.empty())) {
         return false;
       }
       if ((kind == module_kind::parallel && stage.children.size() < 2) ||
@@ -60,18 +60,27 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   return true;
 }
 
+namespace {
+
+// input zero always carries the direct sum.
+unsigned input_for(std::span<const insert_stage> groups, node_id id) noexcept {
+  if (!id) {
+    return 0;
+  }
+  const auto group =
+      std::ranges::find(groups, id, [](const auto& lane) { return lane.module.id; });
+  return group == groups.end() ? 0 : 1 + unsigned(group - groups.begin());
+}
+
+} // namespace
+
 bool program::build_outputs(part& layer, path& result) {
   const auto groups = sound.groups();
   if (groups.size() >= limits::bus || layer.sends.size() > groups.size()) {
     return false;
   }
-  const auto destination = [&](node_id id) -> unsigned {
-    const auto group =
-        std::ranges::find(groups, id, [](const auto& lane) { return lane.module.id; });
-    return group == groups.end() ? 0 : 1 + unsigned(group - groups.begin());
-  };
   result.outputs = sound.group_inputs();
-  result.destination = destination(layer.output);
+  result.destination = input_for(groups, layer.output);
   if (layer.output && !result.destination) {
     return false;
   }
@@ -80,7 +89,7 @@ bool program::build_outputs(part& layer, path& result) {
   used.set(result.destination);
   result.sends.reserve(layer.sends.size());
   for (auto& send : layer.sends) {
-    const auto slot = destination(send.to);
+    const auto slot = input_for(groups, send.to);
     if (!slot || used[slot] || send.settings.kind() != module_kind::feed) {
       return false;
     }
@@ -125,11 +134,17 @@ bool program::build_path(part& layer) {
     return false;
   }
 
+  const auto groups = group_lanes(layer.inserts);
+  result.inputs = groups.empty() ? 0 : 1 + unsigned(groups.size());
   result.sources.reserve(order.size());
   for (const auto& [node, feeds, receives] : order) {
     auto& source = result.sources.emplace_back(node->module);
     source.feeds = feeds;
     source.receives = receives;
+    source.output.target = input_for(groups, node->output);
+    if (node->output && !source.output.target) {
+      return false;
+    }
     if (!add(node->module, &source.controls, &result)) {
       return false;
     }

@@ -28,6 +28,7 @@ public:
     double rate, pitch;
     stroke scope = stroke::shared;
     std::span<const signal> inputs{};
+    bool before_amp{};
   };
 
   bool process(
@@ -110,7 +111,9 @@ private:
         std::span<dsp::sample_block* const> input = {},
         dsp::effect_probe probe = {}
     ) noexcept {
-      const dsp::effect_block block{audio, input, io.frames, listen.measure, probe};
+      const dsp::effect_block block{
+          audio, input, io.frames, listen.measure, probe, io.before_amp
+      };
       const auto model = read(node.controls);
       const double target = model.values.on();
       auto& gain = node.switches[io.slot].gain;

@@ -40,7 +40,7 @@
 #lower .link-header {
   white-space: nowrap;
 }
-.knf .module-title .feed {
+.knf .source-tools .feed {
   max-width: 142px;
 }
 .motions,
@@ -167,7 +167,7 @@
   .knf .module.large .adsr {
     --knf-fader-width: 20px;
   }
-  .knf .module-title .feed {
+  .knf .source-tools .feed {
     max-width: 109px;
   }
 }
@@ -175,7 +175,7 @@
   .knf .module-title .node-title {
     font-size: 11px;
   }
-  .knf .module-title .feed {
+  .knf .source-tools .feed {
     max-width: 98px;
   }
   .knf .module-title {

@@ -15,7 +15,7 @@ export function exchangePlan(p, part, m, kind) {
 }
 
 function park(p, m, { carriesKey, parked, inputs }) {
-  const { variants, ...saved } = m
+  const { variants, output, ...saved } = m
   const routes = new Set(parked.map((link) => link.id))
   if (routes.size) p.links = p.links.filter((link) => !routes.has(link.id))
 
@@ -80,6 +80,7 @@ export function replace(p, m, kind) {
   )
   for (const key of Object.keys(defs[kind])) if (plan.carriesKey(key)) next[key] = m[key]
   if (canDrive(next) && canDrive(m)) next.to = m.to
+  if (m.output) next.output = m.output
 
   // keep references to the edited module valid through the exchange.
   for (const k of Object.keys(m)) delete m[k]

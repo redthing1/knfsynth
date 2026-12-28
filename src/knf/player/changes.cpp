@@ -72,12 +72,12 @@ struct controller_order {
 };
 
 struct group_order {
-  std::array<unsigned, limits::bus> outputs{};
+  std::array<unsigned, std::max(limits::bus, limits::chain)> outputs{};
 
-  group_order(const patch& old, const patch& next) noexcept {
+  group_order(
+      std::span<const insert_stage> before, std::span<const insert_stage> after
+  ) noexcept {
     // follow groups by identity even when reordered during a switch.
-    const auto before = old.groups();
-    const auto after = next.groups();
     for (unsigned i = 0; i < before.size(); ++i) {
       for (unsigned j = 0; j < after.size(); ++j) {
         if (before[i].module.id == after[j].module.id) {
@@ -86,6 +86,19 @@ struct group_order {
         }
       }
     }
+  }
+
+  void follow(
+      source_route& to, const source_route& from, unsigned count, frame now, double rate
+  ) const noexcept {
+    to.from.fill(0);
+    // a reorder or an unrelated edit must not restart a fade mid-note.
+    const bool continuing = outputs[from.target] == to.target;
+    const auto position = continuing ? 0 : from.progress(now, rate);
+    for (unsigned i = 0; i < std::max(1u, count); ++i) {
+      to.from[outputs[i]] += from.weight(i, position);
+    }
+    to.start = continuing ? from.start : now;
   }
 
   void apply(path& to, const path& from) const noexcept {
@@ -194,7 +207,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
   }
 
-  const group_order groups(loaded->sound, next.sound);
+  const group_order groups(loaded->sound.groups(), next.sound.groups());
   for (auto& path : next.paths) {
     const auto pad = path.data.pad;
     const auto* amp = previous(path.data.amp.id, &path);
@@ -204,6 +217,11 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       path.timing.fill({});
     }
 
+    const auto* prior = amp ? amp->owner : nullptr;
+    const auto before =
+        prior ? group_lanes(prior->data.inserts) : std::span<const insert_stage>{};
+    const group_order inputs(before, group_lanes(path.data.inserts));
+
     for (auto& source : path.sources) {
       const auto& spec = source.controls.spec();
       const auto clone = std::find_if(phases.begin(), phases.end(), [&](const auto& item) {
@@ -212,6 +230,10 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       const bool twin = clone != phases.end();
       auto* old = previous(twin ? clone->from : spec.id, &path);
       const auto* from = old && old->module->kind() == spec.kind() ? old->generator : nullptr;
+      source.output.start = indefinite;
+      if (path.inputs && prior && old && old->owner == prior && old->generator) {
+        inputs.follow(source.output, old->generator->output, prior->inputs, now, rate);
+      }
 
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];

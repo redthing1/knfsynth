@@ -89,7 +89,13 @@ function restoreSelection(p, bundle, pad, share = false) {
     for (const [scope, fields] of Object.entries(old)) restore(v.locals, scope.slice(-1), fields)
   }
   const sources = data.sources || (data.parts || []).flatMap((b) => b.sources)
-  for (const s of [...sources, ...saved]) if (s.to) s.to = ids.get(s.to) || ''
+  for (const s of [...sources, ...saved]) {
+    if (s.to) s.to = ids.get(s.to) || ''
+    if (s.output) {
+      if (ids.has(s.output)) s.output = ids.get(s.output)
+      else delete s.output
+    }
+  }
   install(p, mods, ids, share)
   for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule
   remap(connections, ids)

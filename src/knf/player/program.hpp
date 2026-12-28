@@ -6,16 +6,42 @@
 #include "knf/player/modulation.hpp"
 #include "knf/player/repeat.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <map>
 #include <memory>
 
 namespace knf::player {
 
+constexpr double route_slew(double rate) noexcept {
+  return 1. / (.004 * rate);
+}
+
+// all held notes hear the same path change. a fresh strike starts at the destination.
+struct source_route {
+  unsigned target{};
+  frame start{indefinite};
+  std::array<double, limits::chain> from{};
+
+  double progress(frame now, double rate) const noexcept {
+    return start == indefinite ? 1 : std::clamp((now - start) * route_slew(rate), 0., 1.);
+  }
+
+  bool moving(frame strike, frame now, double rate) const noexcept {
+    return strike < start && start <= now && progress(now, rate) < 1;
+  }
+
+  double weight(unsigned index, double position) const noexcept {
+    return std::lerp(from[index], double(index == target), position);
+  }
+};
+
 struct source {
   target controls;
   int feeds = -1;
   bool receives = false;
+  source_route output;
   dsp::source_voices voices;
 
   explicit source(const module_spec& spec) : controls(spec) {}
@@ -69,12 +95,21 @@ struct path {
   target amp;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
+  unsigned inputs{};
   std::vector<insert> inserts;
 
   explicit path(const part& p) : data(p), amp(p.amp) {}
 
   node_id input() const noexcept {
     return rule && rule->settings.base.on() ? rule->settings.id : 0;
+  }
+
+  std::span<insert> source_mixer() noexcept {
+    return std::span(inserts).first(inputs ? inserts.front().extent : 0);
+  }
+
+  std::span<insert> inserts_after_amp() noexcept {
+    return std::span(inserts).subspan(source_mixer().size());
   }
 
   void start(const voice&) noexcept;

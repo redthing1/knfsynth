@@ -8,6 +8,10 @@ function outputs(p) {
   const valid = new Set(groupMixer(p)?.lanes.map((m) => m.id))
   for (const b of p.parts) {
     if (b.output && !valid.has(b.output)) delete b.output
+    const inputs = groupMixer(b)?.lanes
+    for (const source of b.sources) {
+      if (source.output && !inputs?.some((lane) => lane.id === source.output)) delete source.output
+    }
     if (!b.sends) continue
     b.sends = b.sends.filter((m) => valid.has(m.to) && m.to !== b.output)
     if (!b.sends.length) delete b.sends

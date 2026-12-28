@@ -9,7 +9,7 @@
   isolation: isolate;
 }
 .rack-strip > .module {
-  height: 164px;
+  height: 181px;
 }
 .rack-strip:has(> .large) > .module {
   height: 212px;
@@ -73,7 +73,7 @@
 .knf .kf-head .drawing {
   color: var(--knf-gold);
 }
-.knf .module-title .feed {
+.knf .source-tools .feed {
   font-size: 10.7px;
   min-width: 0;
   max-width: 104px;
@@ -872,7 +872,7 @@
   right: 0;
 }
 
-.knf .module-title .stack-tab {
+.knf .source-tools .stack-tab {
   padding-inline: 5px;
   gap: 4px;
   flex: none;
@@ -947,5 +947,60 @@
 @media (max-width: 640px) {
   #context:has(.drawing-name) .scopes {
     order: 2;
+  }
+}
+
+.knf .source-tools {
+  flex: none;
+  --knf-button: 18px;
+  min-width: 0;
+  gap: 3px;
+  padding: 4px 10px 1px;
+}
+.knf .source-tools .kf-select {
+  --knf-select-width: 73px;
+}
+.knf .source-tools .kf-btn {
+  padding-inline: 5px;
+  font-size: var(--knf-compact);
+  min-width: 0;
+}
+.knf .source-tools .feed,
+.knf .source-tools .source-out {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 132px;
+}
+.knf .source-tools .source-out {
+  max-width: 96px;
+  gap: 3px;
+}
+.knf .source-tools .add-insert {
+  flex: none;
+}
+.knf .module.large .source-tools {
+  padding-inline: 18px;
+}
+.knf .module.large .source-tools ~ .module-content {
+  padding-block: 4px 1px;
+}
+.knf .source-tools ~ .module-content .parameters {
+  gap: 3px;
+}
+.knf .source-tools ~ .rotaries {
+  padding-block: 5px 10px;
+  min-height: 71px;
+}
+.knf .module:not(.large) .source-tools ~ .rotaries {
+  padding-block: 2px 6px;
+  min-height: 62px;
+}
+@container (width < 401px) {
+  .knf .module.large .source-tools {
+    padding-inline: 9px;
+  }
+  .knf .source-tools .kf-btn {
+    padding-inline: 3px;
   }
 }

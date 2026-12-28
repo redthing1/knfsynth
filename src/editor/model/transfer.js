@@ -97,6 +97,7 @@ function pasteInsert(p, bundle, target, index) {
     neighbours.push(node)
   }
   const fx = target?.fx || p.bus
+  if (index === 0 && fx[0]?.kind === 'groups') throw Error('Groups must come first')
   fx.splice(index ?? fx.length, 0, processor)
   return processor
 }

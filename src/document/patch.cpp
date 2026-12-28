@@ -112,7 +112,11 @@ void side::layers(value data, patch& sound) {
     }
 
     list(get(row, "sources"), limits::chain, "Invalid sources", [&](value src) {
-      layer.sources.push_back({module(src, layer.pad), reference(get(src, "to"), true)});
+      layer.sources.push_back(
+          {module(src, layer.pad),
+           reference(get(src, "to"), true),
+           reference(get(src, "output"), true)}
+      );
       if (!error) {
         slots.at(layer.sources.back().module.id).part = layer.settings.id;
       }

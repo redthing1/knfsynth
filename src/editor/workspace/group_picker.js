@@ -5,18 +5,28 @@ import { editor, partName } from './context.js'
 import { dialog, say } from './messages.js'
 import { open } from './navigation.js'
 
-export function editGroup(lane = null, selection = [], copies = []) {
+export function editGroup(lane = null, selection = [], copies = [], part = null) {
   const s = editor.session
   const p = s.p
-  const chosen = new Set(lane ? groups.members(p, lane) : selection)
-  const sending = new Set(lane ? groups.senders(p, lane) : copies)
-  const existing = groups.lanes(p).filter((a) => a !== lane)
-  const title = lane ? 'Edit group' : 'New group'
+  const owner = lane ? groups.parent(p, lane) : part || p
+  const sources = owner !== p
+  const candidates = groups.children(owner)
+  const chosen = new Set(lane ? groups.members(owner, lane) : selection)
+  const sending = new Set(lane ? groups.senders(owner, lane) : copies)
+  const existing = groups.lanes(owner).filter((a) => a !== lane)
+  const title = sources
+    ? lane
+      ? 'Edit source inputs'
+      : 'Group sources'
+    : lane
+      ? 'Edit group'
+      : 'New group'
   const name = el('input', '')
   name.setAttribute('aria-label', 'Group name')
   name.maxLength = 22
   name.spellcheck = false
-  name.value = lane?.name || unique(existing, 'Group ' + (existing.length + 1))
+  name.value =
+    lane?.name || unique(existing, (sources ? 'Path ' : 'Group ') + (existing.length + 1))
 
   const list = div('group-members')
   const submit = textButton(lane ? 'Apply' : 'Create')
@@ -28,29 +38,31 @@ export function editGroup(lane = null, selection = [], copies = []) {
       const output = chosen.has(part)
       const copy = sending.has(part)
       route.setAttribute('aria-pressed', output)
-      send.setAttribute('aria-pressed', copy)
+      send?.setAttribute('aria-pressed', copy)
       const before = current?.name || 'Direct'
       const next = output ? name.value.trim() : lane && current === lane ? 'Direct' : before
       hint.textContent = next && next !== before ? before + ' → ' + next : before
     }
     const total = chosen.size + sending.size
-    count.textContent = total + (total === 1 ? ' part' : ' parts')
+    count.textContent = total + (sources ? ' source' : ' part') + (total === 1 ? '' : 's')
     submit.disabled = (!lane && !total) || !name.value.trim()
   }
 
-  for (const part of p.parts) {
-    const label = partName(part)
+  for (const part of candidates) {
+    const label = sources ? part.name : partName(part)
     const toggle = (selected, other) => {
       other.delete(part)
       if (selected.has(part)) selected.delete(part)
       else selected.add(part)
       update()
     }
-    const route = short('Route ' + label, 'Output', () => toggle(chosen, sending))
-    const send = short('Send ' + label, 'Send', () => toggle(sending, chosen))
+    const route = short('Route ' + label, sources ? 'Include' : 'Output', () =>
+      toggle(chosen, sending)
+    )
+    const send = sources ? null : short('Send ' + label, 'Send', () => toggle(sending, chosen))
     route.title = 'Move the main output here'
-    send.title = 'Send a copy and keep the main output'
-    const current = groups.destination(p, part)
+    if (send) send.title = 'Send a copy and keep the main output'
+    const current = groups.destination(owner, part)
     const hint = span('straight')
     const labelText = span('member-name', label)
     labelText.title = label
@@ -61,18 +73,18 @@ export function editGroup(lane = null, selection = [], copies = []) {
   update()
   const cancel = textButton('Cancel', () => panel.close(), 'flat')
   const selectAll =
-    p.parts.length > 5 &&
+    candidates.length > 5 &&
     textButton(
-      'All outputs',
+      sources ? 'All sources' : 'All outputs',
       () => {
         sending.clear()
-        for (const b of p.parts) chosen.add(b)
+        for (const b of candidates) chosen.add(b)
         update()
       },
       'flat'
     )
   const clear =
-    p.parts.length > 5 &&
+    candidates.length > 5 &&
     textButton(
       'None',
       () => {
@@ -98,7 +110,7 @@ export function editGroup(lane = null, selection = [], copies = []) {
     const label = unique(existing, name.value.trim())
     try {
       const updated = s.edit(title, (p) => {
-        if (!lane) return groups.add(p, [...chosen], label, [...sending])
+        if (!lane) return groups.add(p, [...chosen], label, [...sending], owner)
         lane.name = label
         groups.setMembers(p, lane, [...chosen], [...sending])
         return lane

@@ -60,7 +60,7 @@ function routing(m) {
       parts.push('← ' + audioLinks[val(src, 'link')].short + ' ' + src.name)
     } else if (inputs.length) parts.push('← ' + inputs.length)
     if (m.to) parts.push(audioLinks[val(m, 'link')].short + ' → ' + get(m.to).name)
-    const label = parts.join(' · ') || 'Mix'
+    const label = parts.join(' · ') || 'Modulate'
     if (n.textContent !== label || n.title === 'Oscillator routing') {
       n.textContent = label
       n.title = 'Audio routing · ' + label

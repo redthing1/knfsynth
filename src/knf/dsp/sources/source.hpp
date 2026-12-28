@@ -155,7 +155,8 @@ public:
       const render_slice&,
       const source_output&,
       source_mix& left,
-      source_mix* right
+      source_mix* right,
+      stereo* lane = nullptr
   ) noexcept;
 
   double cursor(unsigned slot) const noexcept {

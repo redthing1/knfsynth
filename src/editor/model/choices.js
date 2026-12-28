@@ -117,6 +117,11 @@ function processorChoice(s, target, action, make) {
       const lane = s.localize(chain.branch(p, at), owner?.pad, p)
       return make(p, lane)
     }
+    if (owner?.sources.includes(target)) {
+      const b = lookup(p, owner.id)
+      const path = groups.addSources(p, b, [at])
+      return s.localize(make(p, path), b.pad, p)
+    }
     const node = make(p, at)
     return s.localize(node, owner?.pad, p)
   }

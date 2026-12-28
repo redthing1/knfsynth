@@ -9,6 +9,7 @@ namespace knf {
 struct generator {
   module_spec module;
   node_id target{}; // audio-rate input to a second source on this path
+  node_id output{}; // the audible signal can take a different path before the amp
 };
 
 // a mixer holds paths. each path holds its own insert chain.
@@ -20,6 +21,13 @@ struct insert_stage {
 };
 
 using insert_chain = std::vector<insert_stage>;
+
+inline std::span<const insert_stage> group_lanes(const insert_chain& chain) noexcept {
+  if (!chain.empty() && chain.front().module.kind() == module_kind::groups) {
+    return chain.front().children;
+  }
+  return {};
+}
 
 struct group_send {
   module_spec settings;
@@ -73,10 +81,7 @@ struct patch {
   }
 
   std::span<const insert_stage> groups() const noexcept {
-    if (!inserts.empty() && inserts.front().module.kind() == module_kind::groups) {
-      return inserts.front().children;
-    }
-    return {};
+    return group_lanes(inserts);
   }
 };
 } // namespace knf

@@ -326,13 +326,17 @@
   max-width: 100%;
 }
 
-.knf .desk-chain .join {
+.knf .module-title .group-input {
+  max-width: 35%;
+  min-width: 30px;
+}
+.knf :is(.quick-flow, .desk-chain) .join {
   padding-inline: 2px;
   font-size: var(--knf-compact);
   color: var(--knf-muted);
   gap: 3px;
 }
-.knf .desk-chain .join .kf-icon {
+.knf :is(.quick-flow, .desk-chain) .join .kf-icon {
   width: 14px;
   height: 14px;
 }

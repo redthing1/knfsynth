@@ -60,6 +60,7 @@ add_library(knf STATIC
   src/knf/player/keyboard.cpp
   src/knf/player/mixer.cpp
   src/knf/player/motion.cpp
+  src/knf/player/inputs.cpp
   src/knf/player/render.cpp
   src/knf/player/rules.cpp
   src/knf/player/modulation.cpp

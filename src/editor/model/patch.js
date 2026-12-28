@@ -20,7 +20,16 @@ function chainNodes(fx) {
     return [m, ...m.lanes.flatMap((lane) => [lane, ...chainNodes(lane.fx)])]
   })
 }
-const groupMixer = (p) => (p.bus[0]?.kind === 'groups' ? p.bus[0] : null)
+function groupMixer(owner) {
+  const first = (owner.fx || owner.bus)[0]
+  return first?.kind === 'groups' ? first : null
+}
+
+// individual source paths always meet before the envelope.
+function signalChain(b) {
+  const first = groupMixer(b)
+  return first ? [first, b.amp, ...b.fx.slice(1)] : [b.amp, ...b.fx]
+}
 const constituents = (p) => [...p.sources, ...chainNodes(p.fx), p.amp, ...(p.sends || [])]
 const modules = (p) => [
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
@@ -35,7 +44,7 @@ const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
-const partTypes = new Set([...synths, ...effectsFor(true), 'parallel', 'lane', 'amp', 'feed'])
+const partTypes = new Set([...synths, ...effectsFor(true), ...mixers, 'lane', 'amp', 'feed'])
 const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'echo', 'main'])
 const targetTypes = new Set([...audioTypes, ...motionTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
@@ -151,6 +160,7 @@ export {
   uid,
   chainNodes,
   groupMixer,
+  signalChain,
   setLanes,
   clamp,
   all,
