@@ -2,16 +2,9 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
-#include "knf/patch/module.hpp"
+#include "knf/dsp/sources/oscillator.hpp"
 
 namespace knf::dsp {
-
-struct render_slice {
-  double rate, hz, age_ms;
-  unsigned frames;
-  unsigned elapsed{}, remaining{};
-  double duration{1.};
-};
 
 // modulation uses the centre signal. a source can also supply a
 // difference signal for the two channels entering a part's processors.
@@ -32,15 +25,6 @@ struct source_input {
   sample_block phase, frequency, ring, sync;
   void clear(unsigned n) noexcept;
   void add(const source_output&, const control_values&, const render_slice&) noexcept;
-};
-
-struct harmonic_state {
-  harmonic_frames shape{};
-  std::array<double, limits::harmonics> base{}, delta{}, levels{};
-  double tilt{}, odd{}, morph{-1}, scale{};
-  unsigned roll{};
-
-  void update(const control_values&, const harmonic_frames&, unsigned count) noexcept;
 };
 
 struct noise_random {
@@ -98,18 +82,9 @@ struct partial_source {
   ) noexcept;
 };
 
-struct oscillator_state {
-  double phase{}, side{.13}, sub{}, density{};
-
-  bool advance(double cycles, double sync) noexcept;
-  void render(
-      module_view, harmonic_state*, const render_slice&, const source_input*, source_output&
-  ) noexcept;
-};
-
 class source_voices {
   struct harmonic_voice {
-    oscillator_state oscillator;
+    oscillator_bank oscillator;
     harmonic_state harmonics;
   };
 
@@ -118,7 +93,7 @@ class source_voices {
   };
 
   channels<
-      oscillator_state,
+      oscillator_bank,
       harmonic_voice,
       noise_source,
       field_source,

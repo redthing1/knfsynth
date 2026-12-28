@@ -86,6 +86,7 @@ int main() {
 
   std::array<float, 137> left, right;
   const auto level = fixture::parameter(module_kind::osc, "level");
+  const auto count = fixture::parameter(module_kind::osc, "unison");
   const auto swing = fixture::parameter(module_kind::transport, "swing");
   const auto gain = fixture::parameter(module_kind::lane, "level");
 
@@ -102,6 +103,7 @@ int main() {
     CHECK(player.exchange_phrase(other));
     CHECK(player.exchange_holds(10, values));
     CHECK(player.set({3, level, stroke::shared, double(i)}));
+    CHECK(player.set({3, count, stroke::shared, 1. + (i % limits::unison)}));
     CHECK(player.set({101, gain, stroke::shared, double(i)}));
     CHECK(player.set({ids::loop, swing, stroke::shared, double(i)}));
     player.render(left, right);

@@ -64,6 +64,19 @@ struct pulse_shape {
   }
 };
 
+ramp density_ramp(
+    const control_values& m, const render_slice& slice, double& current
+) noexcept {
+  const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
+  const double motion = m.motion() * slice.duration;
+  const double drift = m.drift() * .004 * std::max(0., 1 - age / motion);
+  const double target = std::clamp(m.density() * (1 + drift), 1., 24.);
+  if (!current) {
+    current = target;
+  }
+  return slice.ramp_to(current, target);
+}
+
 struct phase_sample {
   double main, side, ring;
 
@@ -183,7 +196,9 @@ void oscillator_state::render(
     harmonic_state* wave,
     const render_slice& slice,
     const source_input* input,
-    source_output& out
+    source_output& out,
+    ramp shift,
+    bool clock_only
 ) noexcept {
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
@@ -192,9 +207,10 @@ void oscillator_state::render(
   const double step = std::clamp(frequency / slice.rate, 0., .466);
   const double spread = m.width() * .01;
   const double side_rate = step * (1 + spread * .0148);
-  const double offset = m.phase() * .01;
+  const double origin = m.phase() * .01 + shift.start;
 
   auto tick = [&](unsigned i) {
+    const double offset = origin + i * shift.step;
     const auto sample = [main = phase, detuned = side](double shift, double ring) {
       return phase_sample{fraction(main + shift), detuned + shift, ring};
     };
@@ -208,6 +224,21 @@ void oscillator_state::render(
     out.wrap[i] = advance(step, 0.);
     return sample(offset, 1.);
   };
+
+  if (clock_only) {
+    // the centre can rejoin on the next edit. preserve its sub cycle and
+    // the pulse density ramp, but skip all waveform and spectrum evaluation.
+    if (kind == module_kind::pulse) {
+      density_ramp(m, slice, density);
+    }
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      tick(i);
+      if (kind == module_kind::osc) {
+        sub = fraction(sub + step * .5);
+      }
+    }
+    return;
+  }
 
   if (wave) {
     const auto count = step > 0 ? unsigned(std::min(double(limits::harmonics), .46 / step))
@@ -225,15 +256,8 @@ void oscillator_state::render(
 
   if (kind == module_kind::pulse) {
     const pulse_shape pulse(m);
-    const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
-    const double motion = m.motion() * slice.duration;
-    const double drift = m.drift() * .004 * std::max(0., 1 - age / motion);
-    const double target = std::clamp(m.density() * (1 + drift), 1., 24.);
-    const double start = density ? density : target;
-    const double slope = (target - start) / (slice.frames + slice.remaining);
-    density = slice.remaining ? start + slope * slice.frames : target;
-
-    render([&](double p, unsigned i) { return pulse(p, start + i * slope); }, sine);
+    const auto motion = density_ramp(m, slice, density);
+    render([&](double p, unsigned i) { return pulse(p, motion(i)); }, sine);
     return;
   }
 

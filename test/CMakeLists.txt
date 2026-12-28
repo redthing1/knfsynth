@@ -31,6 +31,7 @@ add_executable(knf_test
   knf/main.cpp
   knf/effects.cpp
   knf/sources.cpp
+  knf/unison.cpp
   knf/patch.cpp
   knf/playing.cpp
   knf/repeat.cpp

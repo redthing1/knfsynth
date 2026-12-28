@@ -39,12 +39,21 @@ const audioLinks = [
   { id: 'sync', name: 'Hard sync', short: 'Sync' },
   { id: 'ring', name: 'Ring mod', short: 'Ring' }
 ]
+const stackControls = {
+  unison: number('Voices', 1, 1, 9, '', 0, { step: 1 }),
+  detune: number('Detune', 9, 0, 100, 'ct', 100, {
+    digits: 1,
+    hint: 'Maximum shift above and below centre pitch'
+  }),
+  scatter: { ...range('Scatter', 56), hint: 'Spread the starting phases of the voices' },
+  stereo: { ...range('Stereo', 72), hint: 'Spread the voices across the stereo field' }
+}
 const oscillator = {
   on: toggle,
   pitch,
   cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
   phase: range('Phase'),
-  width: range('Spread', 8),
+  width: { ...range('Double', 8), hint: 'Blend in a second tone, up to 25 cents sharp' },
   level: range('Level', 80),
   link: choice(
     'Audio input',
@@ -115,7 +124,8 @@ const defs = {
     shape: choice('Wave', ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold'], 2),
     skew: range('Warp', 50),
     sub: range('Sub'),
-    ratio: ratio('Ratio', 1, 0.125, 12)
+    ratio: ratio('Ratio', 1, 0.125, 12),
+    ...stackControls
   },
   wave: {
     ...oscillator,
@@ -125,7 +135,8 @@ const defs = {
     split: number('Split', 9, 2, 24, '', 0, { step: 1 }),
     high: range('Hi send'),
     top: range('Highs', 100),
-    low: range('Lows', 100)
+    low: range('Lows', 100),
+    ...stackControls
   },
   take: {
     on: toggle,
@@ -178,7 +189,8 @@ const defs = {
     core: range('Core', 62),
     detail: range('Detail', 0),
     drift: percent('Fall', 10),
-    motion: time('Motion', 85, 1800)
+    motion: time('Motion', 85, 1800),
+    ...stackControls
   },
   filter: {
     ...filterPorts,
@@ -378,7 +390,9 @@ const optionalPorts = {
   env: ['clock'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
-  wave: ['low'],
+  osc: Object.keys(stackControls),
+  pulse: Object.keys(stackControls),
+  wave: ['low', ...Object.keys(stackControls)],
   filter: ['trim']
 }
 
@@ -395,6 +409,7 @@ const limits = {
   maxRate: 192000,
   ports: Math.max(...Object.values(fields).map((f) => f.length)),
   harmonics: defs.wave.split.max,
+  unison: defs.osc.unison.max,
   modes: 8,
   parts: 64,
   pads: 32,
@@ -465,6 +480,7 @@ export {
   repeatOrder,
   limits,
   oscillators,
+  stackControls,
   audioLinks,
   routeScale,
   routeDepth,

@@ -63,7 +63,7 @@ void source_voices::prepare(module_kind kind) {
     engines.prepare<sample_source>(limits::voices);
     break;
   default:
-    engines.prepare<oscillator_state>(limits::voices);
+    engines.prepare<oscillator_bank>(limits::voices);
     break;
   }
 }
@@ -110,7 +110,7 @@ void source_voices::render(
   auto& cursor = outputs[slot].cursor;
   engines.visit(
       slot,
-      [&](oscillator_state& plain) { plain.render(model, nullptr, slice, input, out); },
+      [&](oscillator_bank& plain) { plain.render(model, nullptr, slice, input, out); },
       [&](harmonic_voice& wave) {
         wave.oscillator.render(model, &wave.harmonics, slice, input, out);
       },
@@ -169,34 +169,32 @@ void source_voices::mix(
 
   auto& level = outputs[slot].level;
   const double gain = m.level() * .01;
-  const double start = level < 0 ? gain : level;
-  const double step = (gain - start) / (slice.frames + slice.remaining);
-  level = slice.remaining ? start + step * slice.frames : gain;
+  if (level < 0) {
+    level = gain;
+  }
+  const auto volume = slice.ramp_to(level, gain);
 
-  auto add = [&](const sample_block& centre,
-                 const sample_block& side,
-                 auto member,
-                 double base,
-                 double slope) {
-    auto& a = left.*member;
-    if (!right) {
-      for (unsigned i = 0; i < slice.frames; ++i) {
-        a[i] += centre[i] * (base + i * slope);
-      }
-      return;
-    }
+  auto add =
+      [&](const sample_block& centre, const sample_block& side, auto member, ramp scale) {
+        auto& a = left.*member;
+        if (!right) {
+          for (unsigned i = 0; i < slice.frames; ++i) {
+            a[i] += centre[i] * scale(i);
+          }
+          return;
+        }
 
-    auto& b = right->*member;
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      const double weight = base + i * slope;
-      const double offset = out.stereo ? side[i] : 0;
-      a[i] += (centre[i] + offset) * weight;
-      b[i] += (centre[i] - offset) * weight;
-    }
-  };
-  add(out.audio, out.side, &source_mix::dry, start, step);
+        auto& b = right->*member;
+        for (unsigned i = 0; i < slice.frames; ++i) {
+          const double weight = scale(i);
+          const double offset = out.stereo ? side[i] : 0;
+          a[i] += (centre[i] + offset) * weight;
+          b[i] += (centre[i] - offset) * weight;
+        }
+      };
+  add(out.audio, out.side, &source_mix::dry, volume);
   if (model.kind() == module_kind::wave && m.high() > 0) {
-    add(out.upper, out.upper_side, &source_mix::send, gain * m.high() * .01, 0);
+    add(out.upper, out.upper_side, &source_mix::send, {gain * m.high() * .01, 0});
   }
 }
 } // namespace knf::dsp

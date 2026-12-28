@@ -8,7 +8,7 @@ namespace knf::host::plots {
 namespace {
 
 struct channel {
-  dsp::oscillator_state oscillator;
+  dsp::oscillator_bank oscillator;
   dsp::harmonic_state harmonics;
   dsp::source_input modulation;
 };

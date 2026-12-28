@@ -1,0 +1,170 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { math, renderNote, library } = require('./setup.cjs')
+const { play, difference } = require('./support/stereo.cjs')
+const { chain } = require('../../src/editor/model/chain.js')
+const {
+  addPart,
+  addPad,
+  addSource,
+  addMod,
+  insert,
+  route,
+  replace
+} = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { validate, media } = require('../../src/editor/model/material.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { limits, oscillators, stackControls } = require('../../src/knf/patch/catalog.js')
+
+function setup(kind = 'osc', n = 5) {
+  const p = build('Stack')
+  p.echo.on = 0
+  const b = addPart(
+    p,
+    kind,
+    'Choir',
+    '',
+    { unison: n, width: 0, level: 67 },
+    { a: 1, s: 100, r: 300 }
+  )
+  return { p, b, src: b.sources[0] }
+}
+
+test('Unison places centred pairs in cents and alternates their stereo sides', () => {
+  const { src } = setup()
+  for (let n = 1; n <= limits.unison; ++n) {
+    const voices = math.unison({ ...src, unison: n, detune: 22, stereo: 94, scatter: 80 })
+    assert.equal(voices.length, n)
+    const pitches = voices.map((v) => v.cents).sort((a, b) => a - b)
+    for (const [i, v] of pitches.entries()) {
+      const cents = n === 1 ? 0 : -22 + (44 * i) / (n - 1)
+      assert.ok(Math.abs(v - cents) < 1e-9)
+    }
+    assert.equal(voices.filter((v) => v.pan === 0).length, n % 2)
+    assert.ok(Math.abs(voices.reduce((sum, v) => sum + v.pan, 0)) < 1e-9)
+    assert.ok(voices.every((v) => Math.abs(v.phase) <= 0.4))
+    if (n >= 4) assert.ok(voices.some((v) => v.cents < 0 && v.pan > 0))
+  }
+})
+
+test('All oscillator models keep the centre while opening into stereo, including isolated bands', () => {
+  for (const kind of oscillators) {
+    const { p, b, src } = setup(kind)
+    if (kind === 'wave') {
+      for (const frame of src.frames) frame[11] = 0.8
+    }
+    const wide = play(p)()
+    assert.ok(difference(wide.samples, wide.right) > 0.005, kind)
+    const solo = play(p)
+    const lead = solo(800)
+    lead.post({ type: 'solo', id: b.id })
+    const listen = solo(3400)
+    assert.deepEqual(listen.samples, wide.samples.subarray(800, 4200))
+    assert.deepEqual(listen.right, wide.right.subarray(800, 4200))
+    for (const band of kind === 'wave' ? ['', 'high'] : ['']) {
+      const probe = play(p, src, band)()
+      assert.ok(difference(probe.samples, probe.right) > 0.004, kind + band)
+    }
+    src.stereo = 0
+    const mono = play(p)()
+    assert.deepEqual(mono.samples, mono.right)
+    assert.ok(difference(wide.samples, mono.samples) > 0.001)
+    src.stereo = 100
+    b.amp.pan = -100
+    const left = play(p)()
+    assert.ok(left.right.every((x) => x === 0))
+    src.stereo = 0
+    assert.ok(difference(left.samples, play(p)().samples) < 1e-6)
+  }
+})
+
+test('The width of a silent operator never changes the sound it drives', () => {
+  for (const link of [0, 1, 2, 3]) {
+    const { p, b, src } = setup('osc', 1)
+    const op = addSource(
+      p,
+      b,
+      'osc',
+      { unison: 4, ratio: 2.3, stereo: 0, level: 0, depth: 85, link },
+      src
+    )
+    const a = play(p)()
+    op.stereo = 100
+    const wide = play(p)()
+    assert.deepEqual(wide.samples, a.samples)
+    assert.deepEqual(wide.right, a.right)
+    if (link === 2) {
+      op.unison = 1
+      assert.deepEqual(play(p)().samples, a.samples)
+    }
+  }
+})
+
+test('Splitting a ringing stereo insert keeps both channel histories. Pan and solo follow the part', () => {
+  const { p, b } = setup()
+  const body = insert(p, b, 'body', { mix: 100, decay: 520 })
+  const reference = play(copy(p)),
+    edited = play(p)
+  reference(3441)
+  const { post } = edited(3441)
+  const stage = chain.split(p, body)
+  insert(p, chain.addPath(p, stage), 'ladder')
+  post({ type: 'program', patch: p })
+  const next = edited(5801),
+    original = reference(5801)
+  assert.ok(difference(original.samples, original.right) > 0.0001)
+  assert.deepEqual(next.samples, original.samples)
+  assert.deepEqual(next.right, original.right)
+})
+
+test('A held note can gain a second filter channel without a reset or stale state', () => {
+  const { p, b, src } = setup('osc', 1)
+  Object.assign(src, { detune: 0, scatter: 0 })
+  insert(p, b, 'ladder', { q: 69 })
+  const render = play(p)
+  const { post } = render(2541)
+  const change = (key, value) =>
+    post({ type: 'panel', changes: [{ id: src.id, key, value, scope: '' }] })
+  change('unison', 4)
+  const unison = render(2440)
+  assert.ok(difference(unison.samples, unison.right) < 1e-6)
+  change('detune', 14)
+  const spread = render(5001)
+  assert.ok(difference(spread.samples, spread.right) > 0.0002)
+  change('unison', 1)
+  render(1500)
+  const single = render(2210)
+  assert.ok(difference(single.samples, single.right) < 1e-6)
+})
+
+test('A local stack and its assignments travel with a drum stroke and through engine changes', () => {
+  const p = build('Pairs', 'Drum')
+  const d = addPad(p, 'Snare', 43)
+  const b = addPart(p, 'osc', 'Wires', d.id)
+  const src = b.sources[0]
+  const size = addMod(p, 'macro', 'Size', { value: 100 })
+  route(p, size, src, 'detune', 9)
+  const s = new Session(p)
+  s.select(d.id, 'B')
+  s.update(src, 'unison', 5)
+  s.update(src, 'stereo', 91)
+  const take = (patch, alt) => renderNote(patch, { frames: 8900, keys: [43], pad: d.id, alt })
+  const start = take(s.p, false)
+  assert.notDeepEqual(start, take(s.p, true))
+  replace(s.p, s.byId.get(src.id), 'wave')
+  const opened = media.open(validate(s.p)).patch
+  assert.equal(opened.local[d.id + 'B'][src.id + '.unison'], 5)
+  assert.equal(opened.local[d.id + 'B'][src.id + '.stereo'], 91)
+  assert.equal(opened.links[0].key, 'detune')
+})
+
+test('Patches saved before unison receive the defaults without a change in sound', () => {
+  const p = library.get('sateen').open().patch
+  const saved = copy(p)
+  for (const key in stackControls) delete saved.parts[0].sources[0][key]
+  const opened = media.open(saved).patch
+  assert.deepEqual(opened, p)
+})
