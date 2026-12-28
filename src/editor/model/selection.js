@@ -1,3 +1,4 @@
+import { mapOutputs } from './outlets.js'
 import { collect, install, remap } from './movements.js'
 import { chainNodes, constituents, copy, flattenStroke, uid } from './patch.js'
 
@@ -96,10 +97,7 @@ function restoreSelection(p, bundle, pad, share = false) {
       if (ids.has(s.follows)) s.follows = ids.get(s.follows)
       else if (!share) delete s.follows
     }
-    if (s.output) {
-      if (ids.has(s.output)) s.output = ids.get(s.output)
-      else delete s.output
-    }
+    mapOutputs(s, ids)
   }
   install(p, mods, ids, share)
   for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule

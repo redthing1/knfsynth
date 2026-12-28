@@ -15,6 +15,8 @@ const {
 } = require('../../src/editor/model/compose.js')
 const { copyParts, copySource, paste, pasteSource } = require('../../src/editor/model/transfer.js')
 const { validate } = require('../../src/editor/model/material.js')
+const { bank } = require('../../src/editor/model/bank.js')
+const { branch } = require('../../src/editor/model/branch.js')
 const { copy } = require('../../src/editor/model/patch.js')
 
 function bass() {
@@ -183,4 +185,127 @@ test('one pitch gesture transposes the stack, its filter and the clean oscillato
   assert.ok(difference(moved, reference) > 0.001)
   bend.amount = 0
   assert.equal(playAt(p, 43)[1], 43)
+})
+
+function divided(kind) {
+  const p = build('Split')
+  p.echo.on = 0
+  p.main.level = -18
+  const b = addPart(
+    p,
+    kind,
+    'Pipe',
+    '',
+    kind === 'wave'
+      ? { unison: 5, detune: 15, stereo: 85, low: 76, top: 91, split: 6, width: 10 }
+      : { tune: 1.3, gain: 6 },
+    { a: 1, s: 100 }
+  )
+  const m = b.sources[0]
+  route(p, 'velocity', m, 'level', -13)
+  return { p, b, m }
+}
+
+test('a harmonic outlet rejoins at unity and hears only its own insert', () => {
+  for (const kind of ['wave', 'bank']) {
+    const { p, b, m } = divided(kind)
+    const whole = render(p)
+    const upper = groups.addBand(p, b, m, 'Air')
+    const bare = render(p)
+    const isolated = render(p, upper)
+    upper.on = 0
+    const body = render(p)
+    upper.on = 1
+    const colour = insert(p, upper, 'filter', { cut: 545, q: 0 })
+    const wet = render(p)
+    const filtered = render(p, upper)
+    assert.deepEqual(groups.bandMembers(b, upper), [m])
+    for (const key of ['samples', 'right']) {
+      assert.ok(difference(bare[key], whole[key]) < 1e-7)
+      assert.ok(difference(whole[key], body[key]) > 1e-3)
+      assert.ok(difference(whole[key], isolated[key]) > 1e-3)
+      assert.ok(difference(wet[key], whole[key]) > 1e-3)
+      assert.ok(
+        difference(
+          wet[key],
+          body[key].map((v, i) => v + filtered[key][i])
+        ) < 1e-7
+      )
+    }
+    colour.on = 0
+    assert.deepEqual(render(p).samples, bare.samples)
+    const lower = groups.addSources(p, b, [m], 'Body')
+    lower.on = 0
+    assert.deepEqual(render(p).samples, isolated.samples)
+    lower.on = 1
+    const before = render(p)
+    const second = kind === 'bank' ? bank.extract(p, b, m) : branch.split(p, b, m)
+    assert.equal(m.output, lower.id)
+    assert.equal(m.bandOutput, undefined)
+    assert.equal(second.output, upper.id)
+    assert.equal(second.bandOutput, undefined)
+    assert.ok(difference(before.samples, render(p).samples) < 1e-7)
+  }
+})
+test('band paths survive exchanging, remapping and routing just the remainder', () => {
+  const { p, b, m } = divided('bank')
+  const top = groups.addBand(p, b, m, 'Top')
+  const lower = groups.addSources(p, b, [m], 'Body')
+  replace(p, m, 'osc')
+  assert.equal(m.bandOutput, undefined)
+  validate(p)
+  replace(p, m, 'bank')
+  assert.equal(m.bandOutput, top.id)
+  const clone = paste(p, copyParts(p, [b]))
+  const dup = clone.sources[0]
+  assert.equal(dup.bandOutput, groups.lanes(clone)[0].id)
+  assert.equal(dup.output, groups.lanes(clone)[1].id)
+  const bad = copy(p)
+  bad.parts[1].sources[0].bandOutput = top.id
+  assert.throws(() => validate(bad))
+  const simple = pasteSource(p, copySource(p, b, m), b).node
+  assert.equal(simple.bandOutput, undefined)
+  groups.assignBand(b, m, null)
+  assert.equal(m.bandOutput, '')
+  assert.deepEqual(groups.bandMembers(b), [m])
+  groups.assignBand(b, m, top)
+  groups.remove(p, top)
+  assert.equal(m.output, lower.id)
+  assert.equal(m.bandOutput, '')
+  groups.remove(p, lower)
+  assert.equal(m.bandOutput, undefined)
+  validate(p)
+})
+
+test('a key pressed between two outlet moves only follows the second fade', () => {
+  const { p, b, m } = divided('bank')
+  b.amp.a = 0.1
+  // make the remainder the only audible signal
+  m.partials.group.fill(0)
+  const off = groups.addSources(p, b, [], 'Off')
+  const air = groups.addBand(p, b, m, 'Air')
+  off.level = 0
+
+  const keyed = play(p)
+  const { post } = keyed(3701)
+  groups.assign(b, [m], off)
+  post({ type: 'program', patch: p })
+  keyed(27)
+  post({ type: 'on', key: 62, v: 109, id: 'second' })
+  keyed(26)
+  groups.assignBand(b, m, null)
+  post({ type: 'program', patch: p })
+  const after = keyed(192)
+  const dry = copy(p)
+  groups.assign(dry.parts[0], dry.parts[0].sources, null)
+  const control = play(dry)
+  control(3701 + 53)
+  const expected = control(192)
+  assert.equal(air.level, 100)
+  assert.ok(
+    difference(
+      after.samples,
+      expected.samples.map((v, i) => v * Math.max(0, 1 - (i + 53) / 192))
+    ) < 1e-7
+  )
 })

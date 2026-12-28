@@ -290,12 +290,32 @@ test('A fresh split stays at unity. Branch and join additions are audible in the
   assert.equal(split.lanes[2].fx[0], voice)
   assert.ok(split.lanes[2].level > 0)
   assert.ok(difference(dry, play(s.p)(2600).samples) > 1e-4)
-  const after = insertChoice(s, part, 'ladder', 1).commit()
-  const before = insertChoice(s, part, 'filter', 0).commit()
+  const after = insertChoice(s, part, 'ladder', { index: 1 }).commit()
+  const before = insertChoice(s, part, 'filter', { index: 0 }).commit()
   assert.deepEqual(part.fx, [before, split, after, tail])
   s.undo()
   assert.deepEqual(
     s.group[0].fx.map((m) => m.id),
     [split.id, after.id, tail.id]
   )
+})
+
+test('audition a processor on the partial group and keep the new path in a single edit', () => {
+  const s = sound('fortyTwo')
+  const start = copy(s.p)
+  const m = s.group[0].sources[0]
+  const choice = insertChoice(s, m, 'drive', { band: true })
+  const proposed = choice.hear().patch
+  assert.deepEqual(s.p, start)
+  const drive = choice.commit()
+  assert.deepEqual(s.p, proposed)
+  const b = s.p.parts[0]
+  const path = groups.bandTarget(b, m)
+  assert.deepEqual(path.fx, [drive])
+  assert.equal(groups.destination(b, m), undefined)
+  assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+  s.undo()
+  assert.deepEqual(s.p, start)
+  s.undo(true)
+  assert.deepEqual(s.p, proposed)
 })

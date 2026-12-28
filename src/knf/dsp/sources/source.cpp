@@ -206,10 +206,9 @@ void source_voices::mix(
     module_view model,
     const render_slice& slice,
     const source_output& out,
-    source_mix& left,
-    source_mix* right,
-    stereo* lane
+    source_destinations destinations
 ) noexcept {
+  auto [left, right, lane, band] = destinations;
   const auto& m = model.values;
   if (!m.on()) {
     return;
@@ -243,7 +242,24 @@ void source_voices::mix(
   };
   auto& first = lane ? lane->left : left.dry;
   auto* second = right ? (lane ? &lane->right : &right->dry) : nullptr;
-  add(out.audio, out.side, first, second, volume);
+  if (!band) {
+    add(out.audio, out.side, first, second, volume);
+  } else {
+    // each component has already played once. take the selected contribution
+    // away before mixing other sources, leaving the modulation signal intact.
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const double g = volume(i);
+      const double selected = out.detail[i], rest = double(out.audio[i]) - selected;
+      const double width = out.stereo ? out.detail_side[i] : 0;
+      const double side = out.stereo ? double(out.side[i]) - width : 0;
+      first[i] += (rest + side) * g;
+      band->left[i] += (selected + width) * g;
+      if (second) {
+        (*second)[i] += (rest - side) * g;
+        band->right[i] += (selected - width) * g;
+      }
+    }
+  }
   if (model.kind() == module_kind::wave && m.high() > 0) {
     add(out.detail,
         out.detail_side,

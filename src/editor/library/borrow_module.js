@@ -38,7 +38,7 @@ export function moduleTarget(intent, receiver) {
     }
   }
   if (intent === 'fx') {
-    const { owner, index, name } = receiver
+    const { owner, name } = receiver
     const part = s.owners.get(owner?.id)
     return {
       part,
@@ -48,7 +48,7 @@ export function moduleTarget(intent, receiver) {
       destination: name,
       entries: (entries) => effectCandidates(entries, s.p, part, chain.extraSlots(owner, part)),
       capture: copyInsert,
-      choose: (data) => pasteChoice(s, owner, data, index)
+      choose: (data) => pasteChoice(s, owner, data, receiver)
     }
   }
 }

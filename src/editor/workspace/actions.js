@@ -1,3 +1,4 @@
+import { bandName, portName, separated } from '../model/outlets.js'
 import {
   modulators,
   synths,
@@ -23,7 +24,7 @@ import { copyParts, localParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { scoped, changeOrder, rename } from './commands.js'
 import { chain } from '../model/chain.js'
-import { outputAction, sendAction, sourceOutputs } from './groups.js'
+import { outputAction, sendAction, sourceOutputs, bandOutputs } from './groups.js'
 import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
@@ -142,11 +143,19 @@ function moduleActions(m) {
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)
     list.push(
-      cmd('Output · ' + dest.output, (anchor) =>
+      cmd((separated(m) ? portName(m) : 'Output') + ' · ' + dest.output, (anchor) =>
         openCommands(anchor, 'Route ' + m.name, dest.options)
       ),
       copyModule(m, b)
     )
+    if (bandName(m)) {
+      const band = bandOutputs(m, b)
+      list.push(
+        cmd(band.title + ' → ' + band.output, (anchor) =>
+          openCommands(anchor, portName(m, true), band.options)
+        )
+      )
+    }
     const options = patchBranch.available(s.p, b, m)
     if (options.split) list.push(cmd('Split highs into a new source', () => branch(m, true)))
     if (options.move) {

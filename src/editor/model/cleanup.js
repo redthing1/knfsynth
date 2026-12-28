@@ -1,3 +1,4 @@
+import { reunite } from './outlets.js'
 import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
 import { canFeed, canFollow } from './oscillators.js'
 import { groupMixer, modules, partOf, setLanes, spec } from './patch.js'
@@ -8,9 +9,13 @@ function outputs(p) {
   const valid = new Set(groupMixer(p)?.lanes.map((m) => m.id))
   for (const b of p.parts) {
     if (b.output && !valid.has(b.output)) delete b.output
-    const inputs = groupMixer(b)?.lanes
+    const inputs = new Set(groupMixer(b)?.lanes.map((l) => l.id))
     for (const source of b.sources) {
-      if (source.output && !inputs?.some((lane) => lane.id === source.output)) delete source.output
+      if (source.output && !inputs.has(source.output)) delete source.output
+      if (source.bandOutput && !inputs.has(source.bandOutput)) source.bandOutput = ''
+      reunite(source)
+      for (const v of Object.values(source.variants || {}))
+        if (v.bandOutput && !inputs.has(v.bandOutput)) delete v.bandOutput
     }
     if (!b.sends) continue
     b.sends = b.sends.filter((m) => valid.has(m.to) && m.to !== b.output)

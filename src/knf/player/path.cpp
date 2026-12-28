@@ -146,6 +146,13 @@ bool program::build_path(part& layer) {
     if (node->output && !source.output.target) {
       return false;
     }
+    const auto kind = node->module.kind();
+    source.can_split = kind == module_kind::bank || kind == module_kind::wave;
+    const auto band = node->band_output.value_or(node->output);
+    source.band.target = input_for(groups, band);
+    if ((node->band_output && !source.can_split) || (band && !source.band.target)) {
+      return false;
+    }
     if (!add(node->module, &source.controls, &result)) {
       return false;
     }

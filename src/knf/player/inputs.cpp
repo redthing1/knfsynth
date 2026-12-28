@@ -77,15 +77,39 @@ bool renderer::generate(
       audio.stereo = true;
     }
     auto* right = audio.stereo ? &audio.right : nullptr;
-    const auto& route = node.output;
-    if (!inputs.empty() && route.moving(note.start, now, slice.rate)) {
-      dsp::stereo moving;
-      moving.clear(slice.frames);
-      node.voices.mix(note.slot, model, slice, buffer, audio.left, right, &moving);
-      distribute(inputs, moving, route, now, slice, audio);
+    dsp::source_destinations to{audio.left, right};
+    if (inputs.empty()) {
+      node.voices.mix(note.slot, model, slice, buffer, to);
     } else {
-      auto* lane = inputs.empty() ? nullptr : &inputs[route.target];
-      node.voices.mix(note.slot, model, slice, buffer, audio.left, right, lane);
+      const auto& main = node.output;
+      const auto& band = node.band;
+      const bool move_main = main.moving(note.start, now, slice.rate);
+      const bool move_band = node.can_split && band.moving(note.start, now, slice.rate);
+      const bool split =
+          node.can_split && (main.target != band.target || move_main || move_band);
+
+      // a note can have started between two routing edits. only the
+      // outlets that have actually moved since its attack need a fade.
+      dsp::stereo rest, selected;
+      const auto place = [&](const source_route& route, bool moving, dsp::stereo& temp) {
+        if (!moving) {
+          return &inputs[route.target];
+        }
+        temp.clear(slice.frames);
+        return &temp;
+      };
+      to.lane = place(main, move_main, rest);
+      if (split) {
+        to.band = place(band, move_band, selected);
+      }
+      node.voices.mix(note.slot, model, slice, buffer, to);
+
+      if (move_main) {
+        distribute(inputs, rest, main, now, slice, audio);
+      }
+      if (move_band) {
+        distribute(inputs, selected, band, now, slice, audio);
+      }
     }
 
     if (node.feeds >= 0) {

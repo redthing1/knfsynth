@@ -428,7 +428,7 @@ void check_sources() {
   const module_view modulator{m, empty};
   op.render(0, modulator, slice, nullptr, from);
   source_mix bus{};
-  op.mix(0, modulator, slice, from, bus, nullptr);
+  op.mix(0, modulator, slice, from, {bus});
   CHECK(power(bus.dry) == 0);
 
   // a stereo contribution can enter after a mono one. keep both sends
@@ -450,7 +450,7 @@ void check_sources() {
   stereo.detail_side.fill(-.25f);
   source_voices stack;
   stack.prepare(module_kind::wave);
-  stack.mix(0, {wave, empty}, slice, stereo, bus, &second);
+  stack.mix(0, {wave, empty}, slice, stereo, {bus, &second});
   stereo.monitor_detail = true;
   bus.listen(stereo, quantum, 1);
   second.listen(stereo, quantum, -1);

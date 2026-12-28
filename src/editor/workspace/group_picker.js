@@ -10,9 +10,14 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
   const p = s.p
   const owner = lane ? groups.parent(p, lane) : part || p
   const sources = owner !== p
-  const candidates = groups.children(owner)
-  const chosen = new Set(lane ? groups.members(owner, lane) : selection)
-  const sending = new Set(lane ? groups.senders(owner, lane) : copies)
+  const candidates = groups.ports(owner)
+  const chosen = new Set(
+    candidates.filter((port) =>
+      lane ? port.output === lane.id : !port.band && selection.includes(port.node)
+    )
+  )
+  const sent = lane ? groups.senders(owner, lane) : copies
+  const sending = new Set(candidates.filter((port) => sent.includes(port.node)))
   const existing = groups.lanes(owner).filter((a) => a !== lane)
   const title = sources
     ? lane
@@ -34,9 +39,9 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
   const count = span('straight')
   const rows = []
   const update = () => {
-    for (const { part, route, send, current, hint } of rows) {
-      const output = chosen.has(part)
-      const copy = sending.has(part)
+    for (const { port, route, send, current, hint } of rows) {
+      const output = chosen.has(port)
+      const copy = sending.has(port)
       route.setAttribute('aria-pressed', output)
       send?.setAttribute('aria-pressed', copy)
       const before = current?.name || 'Direct'
@@ -44,16 +49,16 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
       hint.textContent = next && next !== before ? before + ' → ' + next : before
     }
     const total = chosen.size + sending.size
-    count.textContent = total + (sources ? ' source' : ' part') + (total === 1 ? '' : 's')
+    count.textContent = total + (sources ? ' input' : ' part') + (total === 1 ? '' : 's')
     submit.disabled = (!lane && !total) || !name.value.trim()
   }
 
-  for (const part of candidates) {
-    const label = sources ? part.name : partName(part)
+  for (const port of candidates) {
+    const label = sources ? port.name : partName(port.node)
     const toggle = (selected, other) => {
-      other.delete(part)
-      if (selected.has(part)) selected.delete(part)
-      else selected.add(part)
+      other.delete(port)
+      if (selected.has(port)) selected.delete(port)
+      else selected.add(port)
       update()
     }
     const route = short('Route ' + label, sources ? 'Include' : 'Output', () =>
@@ -62,12 +67,12 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
     const send = sources ? null : short('Send ' + label, 'Send', () => toggle(sending, chosen))
     route.title = 'Move the main output here'
     if (send) send.title = 'Send a copy and keep the main output'
-    const current = groups.destination(owner, part)
+    const current = groups.destination(owner, port)
     const hint = span('straight')
     const labelText = span('member-name', label)
     labelText.title = label
     list.append(row('group-member', labelText, gap(), hint, route, send))
-    rows.push({ part, current, route, send, hint })
+    rows.push({ port, current, route, send, hint })
   }
   name.addEventListener('input', update)
   update()
@@ -109,10 +114,13 @@ export function editGroup(lane = null, selection = [], copies = [], part = null)
     panel.close()
     const label = unique(existing, name.value.trim())
     try {
+      const inputs = [...chosen].filter((c) => !c.band).map((c) => c.node)
+      const bands = [...chosen].filter((c) => c.band).map((c) => c.node)
+      const sends = [...sending].map((c) => c.node)
       const updated = s.edit(title, (p) => {
-        if (!lane) return groups.add(p, [...chosen], label, [...sending], owner)
+        if (!lane) return groups.add(p, inputs, label, sends, owner, bands)
         lane.name = label
-        groups.setMembers(p, lane, [...chosen], [...sending])
+        groups.setMembers(p, lane, inputs, sends, bands)
         return lane
       })
       open(updated.id)

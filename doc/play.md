@@ -48,6 +48,8 @@ Use **+ FX** on a branch to work on that branch alone. **Split** puts an effect 
 
 On a **source**, choose **+ FX** beside its output. The new path starts before Amp. Extra sources go straight to Amp until you assign them. Click the green input name to include more sources, or use the output button to move one to another path. A source can still drive another oscillator through **Modulate**. Effects on its audible output leave that connection alone.
 
+In [Forty two](../web/index.html#fortytwo/desk), choose **Edit 42 partials**. The green bars form a group. Use **+ FX** next to its headphones to process just that group. The remaining partials stay on the original path. **To source** gives the group its own oscillator. On **Harmonics**, open **High** to route the upper band.
+
 Use **+ FX** on the **part** to process the whole note after Amp. A filter before Amp closes with the key. A resonator after Amp can ring past the end of a short hit.
 
 **+ FX → Parallel** starts two equal branches. **+ Branch** adds another at 25%. Choose **Parallel** inside a branch for another split. To wrap an existing effect, right-click it and choose **Put in parallel**. Its new dry branch starts at zero so you can blend it in.

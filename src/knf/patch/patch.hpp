@@ -2,6 +2,7 @@
 
 #include "knf/patch/module.hpp"
 
+#include <optional>
 #include <utility>
 
 namespace knf {
@@ -11,6 +12,7 @@ struct generator {
   node_id target{};  // audio-rate input to a second source on this path
   node_id output{};  // the audible signal can take a different path before the amp
   node_id follows{}; // zero tunes from the played note
+  std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
 };
 
 // a mixer holds paths. each path holds its own insert chain.

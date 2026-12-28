@@ -1,3 +1,6 @@
+import { menu } from '../fabric/controls.js'
+import { symbol } from '../fabric/symbols.js'
+import { bandName, portName, separated } from '../model/outlets.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
@@ -16,7 +19,7 @@ function shortName(b) {
 
 function sourceName(list) {
   if (!list.length) return 'No input'
-  const names = list.map(shortName)
+  const names = list.map((port) => port.name)
   const summary = names.join(' + ')
   return names.length === 1 || summary.length <= 20 ? summary : names[0] + ' +' + (list.length - 1)
 }
@@ -137,7 +140,8 @@ function sendActions(m) {
 
 function groupInput(lane) {
   const owner = groups.parent(editor.session.p, lane)
-  const members = groups.members(owner, lane)
+  const members = groups.ports(owner).filter((port) => port.output === lane.id)
+  if (!owner.sources) for (const port of members) port.name = shortName(port.node)
   const sent = groups.senders(owner, lane)
   const edit = short(
     'Inputs to ' + lane.name,
@@ -151,22 +155,22 @@ function groupInput(lane) {
   )
   edit.title =
     [
-      ...members.map((m) => (owner.sources ? m.name : partName(m))),
+      ...members.map((port) => (owner.sources ? port.name : partName(port.node))),
       ...sent.map((b) => partName(b) + ' (send)')
     ].join(' + ') || (owner.sources ? 'Choose sources' : 'Choose parts')
   return edit
 }
 
 function directInputs(owner = editor.session.p) {
-  const parts = groups.members(owner)
+  const parts = groups.ports(owner).filter((port) => !port.output)
   if (!parts.length) return null
   return row(
     'return-strip direct-parts',
     span('straight', 'Direct'),
-    parts.map((b) =>
+    parts.map(({ node: b, name }) =>
       short(
-        'Open ' + (owner.sources ? b.name : partName(b)),
-        shortName(b),
+        'Open ' + (owner.sources ? name : partName(b)),
+        owner.sources ? name : shortName(b),
         () => open(owner.sources ? b.id : editor.session.editorFor(b)),
         'node-button'
       )
@@ -187,6 +191,46 @@ export function sourceOutputs(m, b) {
   if (current) options.unshift(cmd('Open ' + current.name, () => open(current.id)))
   if (groups.canAdd(b)) options.push(cmd('New path…', () => editGroup(null, [m], [], b)))
   return { current, output, options }
+}
+
+export function bandOutputs(m, b = part(m.id)) {
+  const s = editor.session
+  const primary = groups.destination(b, m)
+  const isolated = separated(m)
+  const current = isolated ? groups.bandTarget(b, m) : primary
+  const title = bandName(m)
+  const output = current?.name || b.amp.name
+  const options = []
+  const route = (lane) => s.edit('Route ' + title, () => groups.assignBand(b, m, lane))
+  if (current && isolated) options.push(cmd('Open ' + current.name, () => open(current.id)))
+  if (groups.canAdd(b))
+    options.push(
+      cmd('New path for ' + title, () => {
+        const path = s.edit('Route ' + title, (p) => groups.addBand(p, b, m))
+        if (s.monitor === m.id) listen('')
+        open(path.id)
+      })
+    )
+  for (const lane of [undefined, ...groups.lanes(b)]) {
+    const target = lane?.name || b.amp.name
+    const label = lane === primary ? 'Together → ' + target : lane?.name || 'Direct to ' + target
+    options.push({ ...cmd(label, () => route(lane)), current: lane === current })
+  }
+  return { title, output, options }
+}
+
+export function bandRoute(m, compact = false) {
+  const { title, output, options } = bandOutputs(m)
+  const label = title + ' → ' + output
+  const btn = menu(
+    portName(m, true) + ' output',
+    options,
+    compact && !separated(m) ? title : label,
+    'key band-route'
+  )
+  btn.append(symbol('down'))
+  btn.title = label
+  return btn
 }
 
 export { outputAction, sendAction, sendActions, groupInput, directInputs }

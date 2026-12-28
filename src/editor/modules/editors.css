@@ -635,6 +635,21 @@
 .knf .split-row .kf-number {
   --knf-number-width: 34px;
 }
+.knf .kf-btn.band-route {
+  --knf-button: 18px;
+  min-width: 0;
+  max-width: 146px;
+  gap: 3px;
+  font-size: var(--knf-compact);
+  overflow: hidden;
+  white-space: nowrap;
+  padding-inline: 5px;
+}
+.knf .band-route .kf-icon {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
 .knf .split-edit {
   width: 100%;
   gap: 5px;

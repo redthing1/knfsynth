@@ -1,3 +1,4 @@
+import { divideOutputs, mapOutputs } from './outlets.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
 import { address, unique, groupMixer } from './patch.js'
@@ -45,7 +46,7 @@ function split(p, b, m, phaseOrigins = {}) {
   const bundle = capture(p, { sources: tree, root: tree.indexOf(m) }, b.pad, 'both')
   const { sources, root } = restoreSources(p, bundle, b, true)
   const upper = sources[root]
-  if (m.output) upper.output = m.output
+  divideOutputs(m, upper)
   const names = b.sources.slice()
   for (const [i, n] of sources.entries()) {
     phaseOrigins[n.id] = bundle.sources[i].id
@@ -83,8 +84,10 @@ function separate(p, b, m) {
   const inputs = groupMixer(b)?.lanes
   if (inputs) {
     const lanes = groupMixer(branch).lanes
+    const ids = new Map(inputs.map((l, i) => [l.id, lanes[i].id]))
     for (const source of nodes) {
-      if (source.output) source.output = lanes[inputs.findIndex((l) => l.id === source.output)].id
+      mapOutputs(source, ids)
+      for (const v of Object.values(source.variants || {})) mapOutputs(v, ids)
     }
   }
   p.parts.pop()

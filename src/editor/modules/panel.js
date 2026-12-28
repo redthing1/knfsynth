@@ -1,3 +1,4 @@
+import { separated, portName, restName } from '../model/outlets.js'
 import {
   shapes as patchShapes,
   synths,
@@ -42,7 +43,7 @@ import { chart } from './graph.js'
 import { filterBody } from './filter.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
-import { sourceOutputs, groupInput } from '../workspace/groups.js'
+import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
 import { insertButton } from '../workspace/insert_actions.js'
 import { tuning, companion } from './tuning.js'
 import { unison } from './unison.js'
@@ -290,9 +291,16 @@ function moduleBody(m, big) {
   }
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
   if (columns.length) mid.append(div('parameters', ...columns))
+  if (!big && m.kind === 'wave') graphBlock.append(bandRoute(m, true))
   if (big && m.kind === 'wave')
     graphBlock.append(
-      row('split-edit', frameSwitch(m), tap(m, 'high'), number(m, 'split', { arrows: true }))
+      row(
+        'split-edit',
+        frameSwitch(m),
+        tap(m, 'high'),
+        number(m, 'split', { arrows: true }),
+        bandRoute(m, true)
+      )
     )
   if (big && m.kind === 'pulse') graphBlock.append(pair(m, 'motion'))
   return mid
@@ -308,12 +316,13 @@ function sourceTools(m, stack) {
   if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
   const links = routing(m)
   if (links) tools.append(links)
-  const target = menu('Output of ' + m.name, options, output, 'key source-out')
+  const label = separated(m) ? restName(m) + ' → ' + output : output
+  const target = menu('Output of ' + portName(m), options, label, 'key source-out')
   target.append(symbol('down'))
   const scope = current || m
   const ins = insertButton(scope, {
-    name: 'Process ' + scope.name + ' before amp',
-    destination: scope.name + ' → ' + b.amp.name
+    name: 'Process ' + portName(scope) + ' before amp',
+    destination: portName(scope) + ' → ' + b.amp.name
   })
   tools.append(gap(), span('connector', '→'), target, ins)
   return tools

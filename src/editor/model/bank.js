@@ -1,3 +1,4 @@
+import { divideOutputs } from './outlets.js'
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { framesAt } from '../../knf/patch/frames.js'
@@ -91,6 +92,7 @@ function extract(p, b, m, phases = {}) {
   p.parts.pop()
   const n = q.sources[0]
   phases[n.id] = m.id
+  divideOutputs(m, n)
   n.name = unique(b.sources, 'Group')
   b.sources.splice(b.sources.indexOf(m) + 1, 0, n)
   function silence(data, included) {

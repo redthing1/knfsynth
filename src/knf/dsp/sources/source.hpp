@@ -27,6 +27,13 @@ struct source_mix {
   void listen(const source_output&, unsigned frames, int side) noexcept;
 };
 
+struct source_destinations {
+  source_mix& left;
+  source_mix* right{};
+  stereo* lane{};
+  stereo* band{};
+};
+
 struct source_input {
   sample_block phase, frequency, ring, sync;
 
@@ -161,13 +168,7 @@ public:
       unsigned outlet = 0
   ) noexcept;
   void mix(
-      unsigned slot,
-      module_view,
-      const render_slice&,
-      const source_output&,
-      source_mix& left,
-      source_mix* right,
-      stereo* lane = nullptr
+      unsigned slot, module_view, const render_slice&, const source_output&, source_destinations
   ) noexcept;
 
   double cursor(unsigned slot) const noexcept {

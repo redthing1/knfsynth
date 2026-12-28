@@ -36,7 +36,7 @@ function limit(button, room) {
   return button
 }
 
-function insertButton(owner, { name, index, destination, text } = {}) {
+function insertButton(owner, { name, index, destination, text, band } = {}) {
   const branch = owner?.kind === 'parallel'
   const lane = owner?.kind === 'lane'
   const source = synths.includes(owner?.kind)
@@ -50,7 +50,7 @@ function insertButton(owner, { name, index, destination, text } = {}) {
     destination ||
     (branch ? owner.name + ' · New branch at ' + chain.branchLevel + '%' : lane ? owner.name : '')
   const build = () => {
-    const options = addFx({ owner, index, name: caption }, parent, room)
+    const options = addFx({ owner, index, name: caption, band }, parent, room)
     if (branch) options.unshift(cmd('Dry branch', () => newPath(owner)))
     if (caption && options.length) options[0].heading = row('module-listen', caption)
     return options
@@ -67,14 +67,14 @@ function insertButton(owner, { name, index, destination, text } = {}) {
 function addFx(target, parent, room) {
   const { owner, index } = target
   const s = editor.session
-  const options = room > 0 ? effectsFor(parent).map((kind) => insertItem(owner, kind, index)) : []
-  if (room >= 3) options.push(insertItem(owner, 'parallel', index))
+  const options = room > 0 ? effectsFor(parent).map((kind) => insertItem(target, kind)) : []
+  if (room >= 3) options.push(insertItem(target, 'parallel'))
   if (owner?.kind === 'part' && index == null && groups.canAdd(owner))
     options.push(cmd('Group sources…', () => editGroup(null, [], [], owner)))
   if (!owner && index == null && groups.canAdd(s.p))
     options.push(cmd('Group parts…', () => editGroup()))
   return [
-    ...pasteEffects(owner, parent, index, room),
+    ...pasteEffects(target, parent, room),
     ...(parent ? scoped(options) : options),
     ...(room > 0 ? [cmd('Borrow FX…', () => browse('fx', target))] : [])
   ]
@@ -154,9 +154,11 @@ function laneActions(lane) {
   if (stage.kind === 'groups') {
     list.push(cmd('Edit inputs…', () => editGroup(lane)))
     const owner = groups.parent(s.p, lane)
-    for (const part of groups.members(owner, lane))
+    for (const { node: part, name } of groups
+      .ports(owner)
+      .filter((port) => port.output === lane.id))
       list.push(
-        cmd('Open ' + (part.pad ? get(part.pad).name + ' · ' : '') + part.name, () =>
+        cmd('Open ' + (part.pad ? get(part.pad).name + ' · ' : '') + name, () =>
           open(owner.sources ? part.id : s.editorFor(part))
         )
       )

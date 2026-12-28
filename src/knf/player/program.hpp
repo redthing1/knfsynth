@@ -42,7 +42,8 @@ struct source {
   target controls;
   int feeds = -1;
   bool receives = false;
-  source_route output;
+  source_route output, band;
+  bool can_split{};
   dsp::source_voices voices;
 
   explicit source(const module_spec& spec) : controls(spec) {}

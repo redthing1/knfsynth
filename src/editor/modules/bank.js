@@ -1,3 +1,6 @@
+import { insertButton } from '../workspace/insert_actions.js'
+import { groups } from '../model/groups.js'
+import { bandRoute } from '../workspace/groups.js'
 import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { menu, number as controlNumber } from '../fabric/controls.js'
@@ -232,6 +235,12 @@ function barGraph(m) {
 function group(m) {
   const s = editor.session,
     b = part(m.id)
+  const lane = groups.bandTarget(b, m)
+  const fx = insertButton(lane || m, {
+    band: !lane,
+    name: 'Process partial group before amp',
+    destination: (lane?.name || 'Group') + ' → ' + b.amp.name
+  })
   const select = menu(
     'Choose partial group',
     () => {
@@ -252,7 +261,7 @@ function group(m) {
     'Select'
   )
   select.append(symbol('down'))
-  const split = short('Split partial group into a new source', 'Split', () => {
+  const split = short('Split partial group into a new source', 'To source', () => {
     try {
       const phases = {}
       if (s.monitor) listen('')
@@ -280,7 +289,7 @@ function group(m) {
     span('group-size'),
     (el) => (el.textContent = data(m).group.reduce((x, y) => x + y) + ' / ' + data(m).group.length)
   )
-  return row('bank-group', span('group-label', 'Group'), size, select, tap(m, 'group'), split)
+  return row('bank-group', size, select, tap(m, 'group'), bandRoute(m), fx, split)
 }
 
 function count(m) {
@@ -437,7 +446,7 @@ function bankLink(m) {
       if (el.textContent !== label) el.textContent = label
     })
   }
-  return row('bank-link', button, tap(m, 'group'))
+  return row('bank-link', button, tap(m, 'group'), bandRoute(m, true))
 }
 
 function overview(m) {

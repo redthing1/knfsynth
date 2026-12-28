@@ -136,33 +136,33 @@ export function feedChoice(s, source, target, mode) {
   return wire
 }
 
-function processorChoice(s, target, action, make) {
+function processorChoice(s, target, action, { index, band }, make) {
   const owner = s.owners.get(target?.id)
   const apply = (p) => {
     const at = target && lookup(p, target.id)
     if (at?.kind === 'parallel') {
       const lane = s.localize(chain.branch(p, at), owner?.pad, p)
-      return make(p, lane)
+      return make(p, lane, index)
     }
     if (owner?.sources.includes(target)) {
       const b = lookup(p, owner.id)
-      const path = groups.addSources(p, b, [at])
-      return s.localize(make(p, path), b.pad, p)
+      const path = band ? groups.addBand(p, b, at) : groups.addSources(p, b, [at])
+      return s.localize(make(p, path, index), b.pad, p)
     }
-    const node = make(p, at)
+    const node = make(p, at, index)
     return s.localize(node, owner?.pad, p)
   }
   return choice(s, owner, action, apply, destination(s, target))
 }
 
-export function insertChoice(s, target, kind, index) {
-  return processorChoice(s, target, 'Add ' + labels[kind], (p, at) =>
+export function insertChoice(s, target, kind, place = {}) {
+  return processorChoice(s, target, 'Add ' + labels[kind], place, (p, at, index) =>
     insert(p, at, kind, {}, index)
   )
 }
 
-export function pasteChoice(s, target, bundle, index) {
-  return processorChoice(s, target, 'Paste ' + bundle.processor.name, (p, at) =>
+export function pasteChoice(s, target, bundle, place = {}) {
+  return processorChoice(s, target, 'Paste ' + bundle.processor.name, place, (p, at, index) =>
     pasteInsert(p, bundle, at, index)
   )
 }

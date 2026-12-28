@@ -230,9 +230,14 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       const bool twin = clone != phases.end();
       auto* old = previous(twin ? clone->from : spec.id, &path);
       const auto* from = old && old->module->kind() == spec.kind() ? old->generator : nullptr;
-      source.output.start = indefinite;
+      source.output.start = source.band.start = indefinite;
       if (path.inputs && prior && old && old->owner == prior && old->generator) {
         inputs.follow(source.output, old->generator->output, prior->inputs, now, rate);
+        if (source.can_split) {
+          const auto& band =
+              old->generator->can_split ? old->generator->band : old->generator->output;
+          inputs.follow(source.band, band, prior->inputs, now, rate);
+        }
       }
 
       for (unsigned i = 0; i < notes.size(); ++i) {

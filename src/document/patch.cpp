@@ -118,6 +118,9 @@ void side::layers(value data, patch& sound) {
            reference(get(src, "output"), true),
            reference(get(src, "follows"), true)}
       );
+      if (const auto band = get(src, "bandOutput")) {
+        layer.sources.back().band_output = reference(band, true);
+      }
       if (!error) {
         slots.at(layer.sources.back().module.id).part = layer.settings.id;
       }

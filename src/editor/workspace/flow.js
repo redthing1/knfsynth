@@ -1,3 +1,4 @@
+import { portName, separated } from '../model/outlets.js'
 import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { groups } from '../model/groups.js'
@@ -18,10 +19,10 @@ function devices(b) {
   return b ? [...b.sources, ...fx] : [...fx, p.echo, p.main]
 }
 
-function shortcut(m, b) {
+function shortcut(m, b, band = false) {
   const to = get(m.to)
-  const label = compactName(m)
-  const name = (b?.name || 'Output') + ' · ' + m.name
+  const label = separated(m) ? portName(m, band) : compactName(m)
+  const name = (b?.name || 'Output') + ' · ' + portName(m, band)
   const key = short(name, label, () => open(m.id), 'node-button')
   key.dataset.jump = m.id
   if (to) key.title += ' → ' + to.name
@@ -95,7 +96,7 @@ function feedPath(b, steps) {
   return line
 }
 
-function voices(b, focus, members = b.sources) {
+function voices(b, focus, members = b.sources, bands = []) {
   const path = oscillatorPath(b, focus)
   const end = path.at(-1)?.node
   const items = []
@@ -105,6 +106,11 @@ function voices(b, focus, members = b.sources) {
       if (items.length) items.push(span('connector', '+'))
       items.push(...feedPath(b, path))
     } else items.push(items.length ? linked(m, b, '+') : shortcut(m, b))
+  }
+
+  for (const m of bands) {
+    if (items.length) items.push(span('connector', '+'))
+    items.push(shortcut(m, b, true))
   }
 
   // a connected oscillator may also contribute directly to the sum.
@@ -145,14 +151,17 @@ function dry(b, focus, branches = []) {
   const inside = first?.stage === groupsIn
   const active = inside ? first.lane : groups.destination(b, focus || {})
   for (const lane of groupsIn.lanes) {
-    const members = groups.members(b, lane)
+    const members = groups.members(b, lane),
+      bands = groups.bandMembers(b, lane)
     if (items.length) items.push(span('connector', '+'))
-    if (members.length) items.push(...voices(b, focus, members), arrow())
+    if (members.length || bands.length) items.push(...voices(b, focus, members, bands), arrow())
     items.push(laneLink(lane))
     if (lane === active) items.push(...series(lane.fx, b, true, inner))
   }
-  const direct = groups.members(b)
-  if (direct.length) items.push(span('connector', '+'), ...voices(b, focus, direct))
+  const direct = groups.members(b),
+    kept = groups.bandMembers(b)
+  if (direct.length || kept.length)
+    items.push(span('connector', '+'), ...voices(b, focus, direct, kept))
   items.push(join(groupsIn, true), ...series(chain.slice(1), b, true, inside ? [] : branches))
   return items
 }
@@ -262,7 +271,8 @@ function workingChain(id) {
     const b = part(id)
     if (!b?.sources.includes(m)) return []
     const lane = groups.destination(b, m)
-    const route = lane ? [groups.mixer(b), ...lane.fx] : []
+    const band = groups.bandTarget(b, m)
+    const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
     return [...inputsOf(b, m), m, get(m.to), ...route].filter(Boolean)
   }
   const { fx, index, through } = chain.locate(editor.session.p, m)
@@ -271,7 +281,8 @@ function workingChain(id) {
   const near = active ? [m, ...active.fx] : [fx[index - 1], m, fx[index + 1]].filter(Boolean)
   if (lane) {
     near.unshift(lane.stage)
-    if (lane.stage.kind === 'groups' && part(id)) near.push(...groups.members(part(id), lane.lane))
+    if (lane.stage.kind === 'groups' && part(id))
+      near.push(...groups.members(part(id), lane.lane), ...groups.bandMembers(part(id), lane.lane))
   }
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.

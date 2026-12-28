@@ -58,9 +58,9 @@ function moduleItem(name, choice, accepted) {
   return item
 }
 
-export function insertItem(target, kind, index) {
+export function insertItem(place, kind) {
   const name = labels[kind]
-  const choice = insertChoice(editor.session, target, kind, index)
+  const choice = insertChoice(editor.session, place.owner, kind, place)
   const show = (node) => open(node.id)
   if (kind === 'parallel')
     return { ...cmd(name, () => accept(() => choice, show)), hint: '2 branches · 50/50' }
@@ -111,11 +111,11 @@ function pasteOptions(part, bundle, build) {
   )
 }
 
-export function pasteEffects(owner, part, index, room) {
+export function pasteEffects(place, part, room) {
   const bundle = clipboard.processor
   if (!bundle || !chain.accepts(part, room, chain.requirements(bundle.processor))) return []
   return pasteOptions(part, bundle, (name, data) =>
-    moduleItem(name, pasteChoice(editor.session, owner, data, index), (node) => open(node.id))
+    moduleItem(name, pasteChoice(editor.session, place.owner, data, place), (node) => open(node.id))
   )
 }
 
