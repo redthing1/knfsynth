@@ -181,7 +181,7 @@ std::array<double, n> oversample(
   const bool moving = pitch.connected();
   const auto movement = moving ? filter.modulator.up(pitch.next()) : window{};
 
-  std::array<std::array<double, factor>, n> wet;
+  std::array<typename sampler::frame, n> wet;
   for (unsigned phase = 0; phase < factor; ++phase) {
     std::array<point, n> points;
     for (unsigned ch = 0; ch < n; ++ch) {
@@ -192,7 +192,7 @@ std::array<double, n> oversample(
     const auto result = step(points, at);
     for (unsigned ch = 0; ch < n; ++ch) {
       // mix at the circuit input's phase, before decimation.
-      const double dry = sampler::dry(points[ch]);
+      const double dry = points[ch].value;
       wet[ch][phase] = mix.amount * mix.gain * result[ch] + (1 - mix.amount) * dry;
     }
   }
