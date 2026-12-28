@@ -47,6 +47,10 @@ double contour(
   if (held_ms < 0) {
     return 0;
   }
+  // both clocks stop at key up, including when the host tempo changes.
+  if (m.lift()) {
+    release_ms = 0;
+  }
   if (release_ms >= m.r()) {
     return shape.release.back().level;
   }

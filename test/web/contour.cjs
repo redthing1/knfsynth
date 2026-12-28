@@ -5,7 +5,7 @@ const { math, renderNote, engine } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route } = require('../../src/editor/model/compose.js')
 const { contour } = require('../../src/editor/model/contour.js')
-const { validate } = require('../../src/editor/model/material.js')
+const { media, validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
@@ -34,6 +34,27 @@ test('a held passage can bend both ways and the exit starts at the current level
       assert.equal(level(mod.time, Infinity), end.level)
     })
   }
+})
+
+test('freeze keeps the point reached on lift, even halfway back through a loop', () => {
+  const { patch, mod } = strike()
+  const drawing = copy(mod.line)
+  mod.lift = 1
+  for (const mode of [0, 1, 2]) {
+    mod.mode = mode
+    math.traceContour(mod, (level) => {
+      for (const gate of [6, 28, 61, 102]) {
+        const held = level(gate, Infinity)
+        assert.equal(level(gate + 2, gate), held)
+        assert.equal(level(gate + 1000, gate), held)
+      }
+    })
+  }
+  const saved = media.open(patch).patch.mods[0]
+  assert.equal(saved.lift, 1)
+  assert.deepEqual(saved.line, drawing)
+  delete mod.lift
+  assert.equal(media.open(patch).patch.mods[0].lift, 0)
 })
 
 test('a contour follows part time through a delayed onset and a key-up trigger', () => {

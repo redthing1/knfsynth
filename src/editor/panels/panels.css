@@ -221,28 +221,28 @@
 .time-values:has(.contour-fields) {
   container-type: inline-size;
 }
-@container (width < 270px) {
-  .knf .contour-fields .pair-name {
-    font-size: 10px;
-  }
-  .knf .contour-fields .kf-select {
-    --knf-select-width: 56px;
-  }
-  .knf .contour-fields .kf-number {
-    --knf-number-width: 46px;
-  }
+.contour-fields .pair {
+  gap: 2px;
 }
 .contour-fields .kf-select {
   --knf-select-width: 65px;
 }
-.contour-fields .pair {
-  gap: 2px;
-}
-.contour-fields .pair-name {
-  font-size: 10.5px;
-}
 .contour-fields .kf-number {
   --knf-number-width: 54px;
+}
+@container (width < 316px) {
+  .knf .contour-fields .kf-select {
+    --knf-select-width: min(54px, 20cqw - 4px);
+  }
+  .knf .contour-fields .pair:last-child .kf-select {
+    --knf-select-width: min(58px, 20cqw + 2px);
+  }
+  .knf .contour-fields .kf-btn.select {
+    padding-inline: 2px;
+  }
+  .knf .contour-fields .kf-number {
+    --knf-number-width: min(50px, 20cqw - 3px);
+  }
 }
 .plot .contour-grid {
   stroke: var(--ink);

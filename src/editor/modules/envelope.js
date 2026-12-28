@@ -50,12 +50,8 @@ function track(plot, m, position, resolve, createHead) {
       if (age < 0) return
       const index = count++
       heads[index] ??= createHead ? createHead() : plot.handle('Time', 'locator')
-      const value = position(
-        Math.max(0, age + shift),
-        gate,
-        info,
-        beats + (shift * tempo()) / 60000
-      )
+      const held = gate == null ? shift : Math.min(shift, Math.max(0, gate - age))
+      const value = position(Math.max(0, age + shift), gate, info, beats + (held * tempo()) / 60000)
       heads[index](value, 0)
     }
     if (info.count) {

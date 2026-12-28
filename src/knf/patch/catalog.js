@@ -510,7 +510,11 @@ const defs = {
     mode: choice('Cycle', Object.values(contourModes), 1),
     time: time('Travel', 1200, 30000, 1),
     r: time('Release', 320, 15000, 1),
-    sync
+    sync,
+    lift: {
+      ...choice('On lift', ['Release', 'Freeze'], 0),
+      hint: 'Play the release or hold the value reached at key up'
+    }
   },
   lfo: {
     on: toggle,
@@ -729,7 +733,7 @@ const optionalPorts = {
   main: ['floor', 'restrike'],
   amp: ['duration', 'pitch'],
   env: ['clock'],
-  contour: ['sync'],
+  contour: ['sync', 'lift'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
   osc: ['restart', ...Object.keys(stackControls)],

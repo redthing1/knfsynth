@@ -7,7 +7,7 @@ import { contour } from '../model/contour.js'
 import { clamp } from '../model/patch.js'
 import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
-import { choice, drag, pair, number } from '../workspace/controls.js'
+import { choice, drag, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { beatMenu } from './beats.js'
 import { stamp, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
@@ -16,27 +16,28 @@ import { envelope } from './envelope.js'
 
 // keep a short release editable even when travel lasts many seconds.
 // time view shows both parts of the shape on the actual clock.
-const split = 0.69
+const heldWidth = (m) => (m.lift ? 1 : 0.69)
 const y = (level) => 0.91 - 0.82 * level
-const sections = ['held', 'release']
-const width = (section) => (section === 'held' ? split : 1 - split)
-const x = (p) => (p.section === 'held' ? 0 : split) + p.at * width(p.section)
+const sections = (m) => (m.lift ? ['held'] : ['held', 'release'])
+const width = (m, section) => (section === 'held' ? heldWidth(m) : 1 - heldWidth(m))
+const x = (m, p) => (p.section === 'held' ? 0 : heldWidth(m)) + p.at * width(m, p.section)
 const duration = (m, section) => (section === 'held' ? m.time : m.r)
 
 function hit(m, q) {
   let distance = 10,
     node
-  for (const section of sections) {
+  for (const section of sections(m)) {
     for (const i of m.line[section].keys()) {
       const p = contour.point(m, section, i)
-      const d = Math.hypot((x(p) - q.x) * q.w, (y(p.level) - q.y) * q.h)
+      const d = Math.hypot((x(m, p) - q.x) * q.w, (y(p.level) - q.y) * q.h)
       if (d > distance) continue
       distance = d
       node = p
     }
   }
 
-  const section = q.x <= split ? 'held' : 'release'
+  const split = heldWidth(m)
+  const section = m.lift || q.x <= split ? 'held' : 'release'
   const at = section === 'held' ? q.x / split : (q.x - split) / (1 - split)
   const level = clamp((0.91 - q.y) / 0.82)
   return { node, section, at, level, segment: contour.segment(m, section, at) }
@@ -48,7 +49,7 @@ function locate(plot, m, position) {
   const y = clamp((position.y - box.top) / box.height)
   const hitPoint = hit(m, { x, y, w: box.width, h: box.height })
   if (!position.shiftKey && hitPoint.section === 'held')
-    hitPoint.at = contour.snap(m, hitPoint.at, box.width * split)
+    hitPoint.at = contour.snap(m, hitPoint.at, box.width * heldWidth(m))
   return hitPoint
 }
 
@@ -79,7 +80,7 @@ function loopMarker(plot, m) {
   return (start) => {
     spanLine.hidden = !m.mode
     spanLine.style.left = start * 100 + '%'
-    spanLine.style.width = (split - start) * 100 + '%'
+    spanLine.style.width = (heldWidth(m) - start) * 100 + '%'
     anchor.setAttribute('aria-valuemax', m.line.held.length - 1)
     anchor.setAttribute('aria-valuenow', m.line.loop + 1)
     anchor.setAttribute('aria-valuetext', loopText(m))
@@ -91,7 +92,7 @@ function guides(m) {
   const step = contour.grid(m)
   if (!step) return ''
   let path = ''
-  for (let n = 1; n * step < 1 - 1e-8; n++) path += 'M' + n * step * split * 360 + ' 0v100'
+  for (let n = 1; n * step < 1 - 1e-8; n++) path += 'M' + n * step * heldWidth(m) * 360 + ' 0v100'
   return path
 }
 
@@ -104,26 +105,27 @@ function paint(plot, m) {
   const line = plot.trace()
   const handles = []
   live(plot, () => {
+    const split = heldWidth(m)
     const start = m.line.held[m.line.loop].at * split * 360
     marker(start / 360)
     grid(guides(m))
     tint(m.mode ? `M${start} 0H${split * 360}V100H${start}Z` : '')
-    divide(`M${split * 360} 0V100`)
+    divide(m.lift ? '' : `M${split * 360} 0V100`)
     const d = math.traceContour(m, (sample) => {
       let path = '',
         last = 0,
         count = 0
-      for (const section of sections) {
+      for (const section of sections(m)) {
         for (const i of m.line[section].keys()) {
           const p = contour.point(m, section, i)
-          const end = x(p)
+          const end = x(m, p)
           const place = (handles[count++] ??= plot.handle())
           place(end, y(p.level))
           if (!end) continue
 
           const t0 = section === 'held' ? 0 : m.time
           const t1 = t0 + p.at * duration(m, section)
-          const dt = ((end - last) * duration(m, section)) / width(section)
+          const dt = ((end - last) * duration(m, section)) / width(m, section)
           const piece = curve(36, (_, u) => y(sample(t1 - (1 - u) * dt, m.time)), last, end)
           path += path ? piece.replace('M', 'L') : piece
           last = end
@@ -137,14 +139,16 @@ function paint(plot, m) {
   })
   envelope.track(plot, m, (age, gate, info, beats) => {
     if (age < 0) return -1
-    if (gate != null && age > gate) {
+    const split = heldWidth(m)
+    if (!m.lift && gate != null && age > gate) {
       const progress = (age - gate) / signal(m, 'r', info.controls)
       return progress > 1 ? -1 : split + (1 - split) * progress
     }
+    const held = gate == null ? age : Math.min(age, gate)
     return (
       split *
       math.contourPosition(
-        (m.sync ? beats * quarter : age) / signal(m, 'time', info.controls),
+        (m.sync ? beats * quarter : held) / signal(m, 'time', info.controls),
         m.line.held[m.line.loop].at,
         m.mode
       )
@@ -160,12 +164,12 @@ function gestures(plot, m) {
     m.name,
     (q) => (q.ev.target.closest('.loop-anchor') ? { loop: true } : hit(m, q)),
     (q, { loop, node, segment }) => {
-      if (loop) return setLoop(m, contour.nearestLoop(m.line, q.x / split))
+      if (loop) return setLoop(m, contour.nearestLoop(m.line, q.x / heldWidth(m)))
       const scale = q.ev.shiftKey ? 0.1 : 1
       if (node) {
-        let at = node.at + (q.dx * scale) / width(node.section)
+        let at = node.at + (q.dx * scale) / width(m, node.section)
         if (node.section === 'held' && !q.ev.shiftKey && Math.abs(q.dx * q.w) > 1)
-          at = contour.snap(m, at, q.w * split)
+          at = contour.snap(m, at, q.w * heldWidth(m))
         at = clamp(at, node.min, node.max)
         const level = clamp(node.level - (q.dy * scale) / 0.82)
         const current = contour.point(m, node.section, node.index)
@@ -207,14 +211,15 @@ function gestures(plot, m) {
 
 function controls(m) {
   const travel = row('pair', beatMenu(m, 'Travel'), number(m, 'time'))
-  return row('contour-fields', choice(m, 'mode', { arrows: false }), travel, pair(m, 'r'))
+  const release = live(number(m, 'r'), (n) => {
+    n.hidden = !!m.lift
+  })
+  const lift = row('pair', choice(m, 'lift', { arrows: false }), release)
+  return row('contour-fields', choice(m, 'mode', { arrows: false }), travel, lift)
 }
 
 function contourEditor(m) {
-  const plot = canvas(
-    'Double-click to add or remove a point',
-    'contour'
-  )
+  const plot = canvas('Double-click to add or remove a point', 'contour')
   paint(plot, m)
   gestures(plot, m)
   return div('contour-body', plot, controls(m))
