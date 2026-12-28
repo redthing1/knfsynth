@@ -1,6 +1,5 @@
 {
-  "name": "KNF Voice & Drum",
-  "short_name": "KNF",
+  "name": "KNF",
   "description": "Play a modular synthesizer and drum machine in your browser. Shape sounds, layer samples and sequence patterns.",
   "start_url": "./",
   "display": "standalone",

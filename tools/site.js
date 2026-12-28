@@ -18,7 +18,8 @@ export function webPages(html, output, assets) {
   const tags = `
     <meta name="description" content="${description}" />
     <meta name="theme-color" content="${app.theme_color}" />
-    <meta name="apple-mobile-web-app-title" content="${app.short_name}" />
+    <meta name="apple-mobile-web-app-title" content="${title}" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />`
   const links = `

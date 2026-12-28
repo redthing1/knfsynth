@@ -15,8 +15,6 @@ export async function start(bank, processor, compiler) {
   const edits = autosave(editor, store, say)
   const locationState = {
     replace(key, layout, side) {
-      const patch = editor.session.p
-      document.title = patch.name + ' · KNF ' + patch.device
       const suffix = side === undefined ? '' : side ? '/b' : '/a'
       const url = '#' + key + '/' + layout.toLowerCase() + suffix
       const draft = edits.current()
@@ -56,8 +54,22 @@ export async function start(bank, processor, compiler) {
     files: fileAccess(),
     preferences: browserPreferences(window),
     themeChanged(instrument) {
-      document.querySelector('meta[name="theme-color"]').content =
-        getComputedStyle(instrument).backgroundColor
+      const color = getComputedStyle(instrument).backgroundColor
+      document.querySelector('meta[name="theme-color"]').content = color
+      document.documentElement.style.backgroundColor = color
+    },
+    fullscreen() {
+      if (!document.fullscreenEnabled) return
+      const active = document.fullscreenElement
+      return {
+        name: active ? 'Exit full screen' : 'Full screen',
+        action: () => {
+          const change = active
+            ? document.exitFullscreen()
+            : document.documentElement.requestFullscreen()
+          change.catch(() => say('Full screen unavailable'))
+        }
+      }
     },
     midi: navigator.requestMIDIAccess ? midiInput : null,
     navigation: locationState

@@ -19,16 +19,18 @@ function settings(event) {
     swatch.dataset.theme = codes[i]
     item.prepend(swatch)
   }
-  const help = button('Shortcuts', {
-    style: 'menu-item',
-    text: 'Shortcuts',
-    action: () => {
-      menu.close()
-      shortcuts()
-    }
-  })
+  const item = (name, action) =>
+    button(name, {
+      style: 'menu-item',
+      action: () => {
+        menu.close()
+        action()
+      }
+    })
+  const help = item('Shortcuts', shortcuts)
   help.append(gap(), span('', '?'))
-  const content = div('settings', choose, help)
+  const fullscreen = editor.host.fullscreen?.()
+  const content = div('settings', choose, fullscreen && item(fullscreen.name, fullscreen.action), help)
   if (audio.sampleRate) {
     content.append(div('rate', audio.mode, gap(), audio.sampleRate / 1000 + ' kHz'))
   }
