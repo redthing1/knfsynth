@@ -44,6 +44,17 @@ const address = (obj, key) => obj.id + '.' + key
 const field = (obj, key, overrides) => overrides?.[address(obj, key)] ?? obj[key]
 const read = (p, obj, key, scope) => field(obj, key, scope && p.local[scope])
 
+function write(p, obj, key, value, scope) {
+  if (!scope) {
+    obj[key] = value
+    return
+  }
+  const id = address(obj, key)
+  const locals = (p.local[scope] ||= {})
+  if (value === obj[key]) delete locals[id]
+  else locals[id] = value
+}
+
 function partEnabled(b, overrides) {
   const on = (m) => field(m, 'on', overrides)
   return !!(on(b) && on(b.amp) && b.sources.some(on))
@@ -156,6 +167,7 @@ export {
   bipolar,
   address,
   read,
+  write,
   partEnabled,
   spec,
   title,

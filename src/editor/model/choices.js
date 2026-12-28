@@ -1,10 +1,10 @@
-import { labels } from '../../knf/patch/catalog.js'
+import { audioLinks, labels } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
 import { addSource } from './compose.js'
 import { groups } from './groups.js'
 import { replace, exchangePlan } from './exchange.js'
-import { copy, lookup, partEnabled, read } from './patch.js'
-import { inputSettings } from './oscillators.js'
+import { copy, lookup, partEnabled, read, write } from './patch.js'
+import { canFeed, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
 
 // choose the note at the input of the edited path. a new parallel path
@@ -62,6 +62,33 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
     const next = addSource(p, owner, kind, settings, receiver)
     return s.localize(next, owner.pad, p)
   })
+}
+
+// wiring belongs to the part. each stroke may play the same connection
+// differently, so an existing wire needs only a parameter change.
+export function feedChoice(s, source, target, mode) {
+  const part = s.owners.get(source.id)
+  if (
+    !part?.sources.includes(source) ||
+    (target && (!part.sources.includes(target) || !canFeed(part, source, target)))
+  )
+    throw Error('Choose another oscillator in the same part')
+  if (mode != null && !audioLinks[mode]) throw Error('Choose an input type')
+
+  const to = target?.id || ''
+  const scope = s.scopeFor(source)
+  const name = target ? 'Connect oscillator' : 'Disconnect oscillator'
+  const wire = choice(s, part, name, (p, owner) => {
+    const m = owner.sources.find((node) => node.id === source.id)
+    m.to = to
+    if (mode != null && read(p, m, 'link', scope) !== mode) write(p, m, 'link', mode, scope)
+  })
+  if (source.to === to) {
+    wire.commit = () => {
+      if (mode != null) s.update(source, 'link', mode)
+    }
+  }
+  return wire
 }
 
 export function insertChoice(s, target, kind) {

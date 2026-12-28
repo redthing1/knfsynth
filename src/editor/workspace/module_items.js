@@ -81,8 +81,8 @@ function changes(m, { parked, inputs, output }) {
 export function exchangeItem(m, kind) {
   const choice = exchangeChoice(editor.session, m, kind)
   const item = moduleItem(labels[kind], choice)
-  const icon = kind === m.kind ? 'check' : m.variants?.[kind] ? 'clock' : ''
-  return { ...item, icon, ...changes(m, choice) }
+  const icon = m.variants?.[kind] ? 'clock' : ''
+  return { ...item, current: kind === m.kind, icon, ...changes(m, choice) }
 }
 
 export function switchType(m, kind) {

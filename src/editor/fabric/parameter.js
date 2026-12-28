@@ -81,8 +81,7 @@ class Parameter {
     return Number(v.toFixed(this.digits)) + (this.unit ? ' ' + this.unit : '')
   }
 
-  secondary(v = this.value) {
-    const other = this.alternate?.()
+  secondary(v = this.value, other = this.alternate?.()) {
     if (!other) return ''
     return Number((v * other.factor).toPrecision(4)) + ' ' + other.unit
   }

@@ -1,5 +1,4 @@
-import { canFeed } from './oscillators.js'
-import { fields, shapes, audioLinks, labels } from '../../knf/patch/catalog.js'
+import { fields, shapes, labels } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
@@ -11,11 +10,13 @@ import {
   address,
   spec,
   read,
+  write,
   all,
   chainNodes,
   constituents,
   title as patchTitle
 } from './patch.js'
+import { inputUnits } from './oscillators.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
@@ -398,23 +399,6 @@ class Session {
     }
   }
 
-  // wiring is shared across strokes. changing the mode of an existing
-  // connection is an ordinary value edit that can belong to one stroke.
-  feed(source, target, mode) {
-    const part = this.owners.get(source.id)
-    if (target && (!part?.sources.includes(target) || !canFeed(part, source, target)))
-      throw Error('Choose another oscillator in the same part')
-    const to = target?.id || ''
-    if (to === source.to) {
-      if (mode != null) this.update(source, 'link', mode)
-      return
-    }
-    this.edit(target ? 'Connect oscillator' : 'Disconnect oscillator', () => {
-      source.to = to
-      if (mode != null) this.update(source, 'link', mode)
-    })
-  }
-
   connection(from, to, key) {
     // imported patches can have several responses on the same pair of ports.
     const links = this.targets.get(to + '.' + key)?.filter((l) => l.from === from)
@@ -496,10 +480,7 @@ class Session {
   depthUnits(m, key) {
     if (m.kind === 'route' && key === 'amount') return this.depthUnits(this.byId.get(m.to), m.key)
     if (key !== 'depth' || !m.to) return
-    return () => {
-      const mode = audioLinks[this.val(m, 'link')]
-      if (mode.range) return { unit: mode.unit, factor: mode.range / 100 }
-    }
+    return () => inputUnits(this.val(m, 'link'))
   }
   param(m, k) {
     const id = address(m, k)
@@ -524,12 +505,7 @@ class Session {
       if (external || this.params.get(id) !== p) return
       this.touch(patchTitle(this.p, m, k), m)
       if (m.kind === 'event' && k === 'key' && !m.pad) this.pending.tuned = m.id
-      const patch = this.p
-      if (scope) {
-        const locals = (patch.local[scope] ||= {})
-        if (p.value === m[k]) delete locals[id]
-        else locals[id] = p.value
-      } else m[k] = p.value
+      write(this.p, m, k, p.value, scope)
       if (!this.pending.atomic) this.notify('value', p)
     })
     p.settle = () => {

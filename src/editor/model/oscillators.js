@@ -13,6 +13,11 @@ function canFeed(b, src, target) {
   return true
 }
 
+export function inputUnits(index) {
+  const mode = audioLinks[index]
+  return mode.range ? { unit: mode.unit, factor: mode.range / 100 } : null
+}
+
 // new drivers follow the played key at a clean octave, without doubling.
 // the sync master runs below the key to leave room between resets.
 function inputSettings(kind, mode) {

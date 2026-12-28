@@ -7,14 +7,15 @@ import {
   synths
 } from '../../knf/patch/catalog.js'
 import { select } from '../fabric/controls.js'
-import { div, row, short, span } from '../fabric/elements.js'
+import { cmd, div, row, short, span } from '../fabric/elements.js'
 import { optionList, popup } from '../fabric/menu.js'
 import { Parameter } from '../fabric/parameter.js'
-import { sourceChoice } from '../model/choices.js'
+import { feedChoice, sourceChoice } from '../model/choices.js'
+import { inputUnits } from '../model/oscillators.js'
 import { endAudition } from './audition.js'
 import { audibleItem } from './module_items.js'
 import { scoped } from './commands.js'
-import { editor } from './context.js'
+import { editor, strokeLabel } from './context.js'
 import { segments } from './controls.js'
 import { open } from './navigation.js'
 
@@ -23,7 +24,7 @@ const roles = [
   ...audioLinks.map(({ name, short }) => ({ name, text: short }))
 ]
 
-function destination(targets, focus) {
+function destination(targets, focus, change = endAudition) {
   const chosen = targets.find((m) => m.id === focus) || targets.find((m) => !m.to) || targets[0]
   const visible = span('source-target')
   const amp = span('mix-amp', 'Amp')
@@ -34,7 +35,7 @@ function destination(targets, focus) {
           name: 'Input to',
           options: targets.map((m) => m.name),
           initial: index,
-          change: endAudition
+          change
         })
       : null
   const selector = choices ? select(choices, { arrows: false }) : span('mix-receiver', chosen.name)
@@ -49,17 +50,29 @@ function destination(targets, focus) {
   }
 }
 
+function entries(list, name, options) {
+  const items = optionList(name, options, null, (i) => {
+    list.closest('dialog').close()
+    options[i].action()
+  })
+  list.replaceChildren(items)
+}
+
+function showPicker(anchor, name, header, list) {
+  popup(anchor, name, div('source-picker', header, list))
+  list.querySelector('[tabindex="0"]').focus()
+}
+
 function chooseSource(anchor, part) {
   const s = editor.session
   const targets = part.sources.filter(canDrive)
-  const picker = div('source-picker')
+  let header
   const list = div('')
   const target = targets.length ? destination(targets, editor.view.focus) : null
   if (target) {
     const type = segments('Add as', roles, 'Mix', (_, i) => show(i))
-    picker.append(row('add-as', type, span('connector', '→'), target.visible))
+    header = row('add-as', type, span('connector', '→'), target.visible)
   }
-  picker.append(list)
 
   function show(index) {
     endAudition()
@@ -77,24 +90,74 @@ function chooseSource(anchor, part) {
         )
       )
     )
-    const entries = optionList('Source', options, null, (i) => {
-      dialog.close()
-      options[i].action()
-    })
-    list.replaceChildren(entries)
+    entries(list, 'Source', options)
   }
   show(0)
-  const dialog = popup(anchor, 'Add source to ' + part.name, picker)
-  list.querySelector('[tabindex="0"]').focus()
+  showPicker(anchor, 'Add source to ' + part.name, header, list)
+}
+
+function pickerButton(label, text, open, style) {
+  const button = short(label, text, () => open(button), style)
+  button.setAttribute('aria-haspopup', 'dialog')
+  button.setAttribute('aria-expanded', 'false')
+  return button
 }
 
 export function addSound(part) {
-  const button = short('Add source to ' + part.name, '+ Source', () => chooseSource(button, part))
-  button.setAttribute('aria-haspopup', 'dialog')
-  button.setAttribute('aria-expanded', 'false')
+  const button = pickerButton('Add source to ' + part.name, '+ Source', (anchor) =>
+    chooseSource(anchor, part)
+  )
   if (part.sources.length >= limits.chain) {
     button.disabled = true
     button.title = 'No free sources'
   }
   return button
+}
+
+function chooseRoute(anchor, source, targets, related) {
+  const s = editor.session
+  const target = destination(targets, source.to, show)
+  target.connect(true)
+  const heading = row(
+    'add-as routing-head',
+    span('from', source.name),
+    span('connector', '→'),
+    target.visible
+  )
+  const detail =
+    s.local && row('route-scope', 'Target · both strokes', span('', 'Mode · ' + strokeLabel(s)))
+  const list = div('')
+
+  function show() {
+    endAudition()
+    const to = target.selected()
+    const current = source.to === to.id
+    const depth = s.param(source, 'depth')
+    const options = audioLinks.map((mode, i) => {
+      const item = audibleItem(mode.name, () => feedChoice(s, source, to, i))
+      item.current = current && s.val(source, 'link') === i
+      item.hint = depth.secondary(depth.value, inputUnits(i)) || depth.format()
+      return item
+    })
+    const direct = audibleItem('Mix only', () => feedChoice(s, source, null))
+    direct.hint = 'Direct ' + s.param(source, 'level').format()
+    direct.current = !source.to
+    options.push(direct)
+    if (current && s.local && s.has(source, 'link')) {
+      const shared = audioLinks[source.link].name
+      options.push(cmd('Use shared ' + shared, () => s.clearLocal(source, 'link')))
+    }
+    entries(list, 'Oscillator routing', [...options, ...related()])
+  }
+  show()
+  showPicker(anchor, 'Route ' + source.name, [heading, detail], list)
+}
+
+export function routingButton(source, targets, related) {
+  return pickerButton(
+    'Oscillator routing',
+    'Mix',
+    (anchor) => chooseRoute(anchor, source, targets, related),
+    'key feed'
+  )
 }

@@ -642,3 +642,22 @@ body {
   border-top: 4px solid currentColor;
   border-inline: 3px solid transparent;
 }
+
+.knf .routing-head .from {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 7px;
+  font-weight: var(--knf-weight);
+  white-space: nowrap;
+}
+.knf .routing-head .source-target {
+  --knf-select-width: 110px;
+}
+.route-scope {
+  justify-content: space-between;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  padding: 4px 6px;
+}
