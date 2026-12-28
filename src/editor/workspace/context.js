@@ -57,6 +57,12 @@ export const tempo = () => editor.audio?.info?.hostBpm || editor.session.p.seq.b
 const val = (m, k) => editor.session.val(m, k)
 const param = (m, k) => editor.session.param(m, k)
 
+// the meter includes part tuning and the played key. show middle C at rest.
+export function soundingPitch(b, info) {
+  if (!b) return 60
+  return info?.timing?.[b.id]?.pitch ?? 60 + val(b.amp, 'pitch')
+}
+
 export function partName(b) {
   return b.pad ? get(b.pad).name + ' · ' + b.name : b.name
 }

@@ -181,7 +181,7 @@ activity renderer::render(
     const monitor& listen,
     part_audio& audio
 ) noexcept {
-  const auto& [note, pitch, velocity] = input;
+  const auto& [note, key, velocity] = input;
   const auto* pad = note.drum;
   auto& timing = layer.timing[note.slot];
   const auto [settings, gate, local] = layer.trigger(amplitude, note, &time);
@@ -197,6 +197,7 @@ activity renderer::render(
 
   const double duration = settings.duration() * .01;
   const auto& amp = timed_envelope(settings, duration, amplitude);
+  const auto pitch = key + amp.pitch();
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   if (origin == indefinite) {
     return activity::waiting;

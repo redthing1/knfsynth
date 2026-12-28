@@ -6,7 +6,7 @@ import { freq } from '../fabric/parameter.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
 import { replace } from '../model/compose.js'
 import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
-import { val, param, signal, part, tint, get, editor } from '../workspace/context.js'
+import { val, param, signal, part, tint, get, editor, soundingPitch } from '../workspace/context.js'
 import { choice, pair, segments, drag } from '../workspace/controls.js'
 import { live, motion, activePlot } from '../workspace/live.js'
 import { switchType } from '../workspace/module_items.js'
@@ -93,7 +93,7 @@ export function filterBody(m, big) {
   if (targets.length) tint(g, get(targets[0].from))
   if (m.kind !== 'filter') g.title += ' · small-signal curve'
   let other, saved
-  function paint(controls, key = 60) {
+  function paint(controls, key = soundingPitch(part(m.id))) {
     const rate = editor.audio?.sampleRate || 48000
     const model = { kind: m.kind }
     for (const k of fields[m.kind]) {
@@ -121,8 +121,7 @@ export function filterBody(m, big) {
   )
   live(g, () => paint(null))
   activePlot(g, m, (info) => {
-    if (targets.length || val(m, 'key'))
-      paint(info?.controls, info?.timing?.[part(m.id)?.id]?.pitch ?? 60)
+    if (targets.length || val(m, 'key')) paint(info?.controls, soundingPitch(part(m.id), info))
   })
 
   const display = div('display', g)

@@ -225,7 +225,7 @@ function dials(m, big) {
     lvl = m.to ? 'Depth' : 'Level'
   switch (m.kind) {
     case 'amp':
-      return ['wait', 'level', 'pan', 'send']
+      return ['wait', 'pitch', 'level', 'pan', 'send']
     case 'osc':
     case 'table': {
       const shape = m.kind === 'osc' ? ['shape', 'skew', 'sub'] : ['seek', 'warp']

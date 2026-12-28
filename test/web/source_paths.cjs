@@ -156,3 +156,31 @@ test('routings on a held oscillator fade while fresh notes start on the selected
   post({ type: 'on', key: 71, v: 93, id: 'fresh' })
   check(530, (i) => Math.max(0, 1 - i / 192))
 })
+
+test('one pitch gesture transposes the stack, its filter and the clean oscillator together', () => {
+  const { p, b, upper } = bass()
+  const path = groups.addSources(p, b, [upper], 'Top')
+  insert(p, path, 'sweep', { cut: 693, key: 100, q: 55 })
+  insert(p, b, 'filter', { cut: 2400, key: 78, q: 46 })
+  const raised = copy(p)
+  raised.parts[0].amp.pitch = 12
+  const { engine } = require('./setup.cjs')
+  function playAt(patch, key) {
+    const player = engine(48000)
+    player.message({ type: 'program', patch: validate(patch), restart: true })
+    player.message({ type: 'on', key, v: 90, id: 'a' })
+    const left = new Float32Array(8551)
+    player.render(left, new Float32Array(left.length))
+    return [left, player.info().timing[b.id].pitch]
+  }
+  const [reference, referencePitch] = playAt(p, 55)
+  const [octave, pitch] = playAt(raised, 43)
+  assert.deepEqual(octave, reference)
+  assert.equal(referencePitch, pitch)
+  const bend = route(p, 'velocity', b.amp, 'pitch', 12)
+  const [moved, bent] = playAt(p, 43)
+  assert.ok(bent > 43 && bent < 55)
+  assert.ok(difference(moved, reference) > 0.001)
+  bend.amount = 0
+  assert.equal(playAt(p, 43)[1], 43)
+})

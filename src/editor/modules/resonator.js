@@ -7,7 +7,15 @@ import { freq, ms, Parameter } from '../fabric/parameter.js'
 import { canvas, svg } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { axes, modeUnits } from '../model/resonator.js'
-import { editor, modeSelection, rememberMode, part, signal, val } from '../workspace/context.js'
+import {
+  editor,
+  modeSelection,
+  rememberMode,
+  part,
+  signal,
+  val,
+  soundingPitch
+} from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
 import { tap, followSelection } from '../workspace/listening.js'
 import { activePlot, live, refresh } from '../workspace/live.js'
@@ -51,7 +59,7 @@ const values = {
 function measure(m, info) {
   const model = { modes: val(m, 'modes') }
   for (const k of fields.body) model[k] = signal(m, k, info?.controls)
-  const key = info?.timing?.[part(m.id)?.id]?.pitch ?? 60
+  const key = soundingPitch(part(m.id), info)
   return { rows: math.resonances(model, key), decay: model.decay }
 }
 

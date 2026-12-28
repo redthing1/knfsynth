@@ -308,7 +308,11 @@ const defs = {
     send: { ...range('Echo', 0), hint: 'Send to Echo independently of the main output' },
     gate: choice('Trigger', ['Key down', 'Key up']),
     length: ms('Hold', 0, 1800),
-    duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 })
+    duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 }),
+    pitch: number('Pitch', 0, -48, 48, 'st', 48, {
+      digits: 2,
+      hint: 'Transpose all sources and key tracking in this part'
+    })
   },
   env: {
     on: toggle,
@@ -497,7 +501,7 @@ const optionalPorts = {
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
   pad: ['altMax'],
   main: ['floor', 'restrike'],
-  amp: ['duration'],
+  amp: ['duration', 'pitch'],
   env: ['clock'],
   contour: ['sync'],
   route: ['follow'],

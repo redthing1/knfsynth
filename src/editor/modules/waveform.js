@@ -3,7 +3,7 @@ import { fields, shapes } from '../../knf/patch/catalog.js'
 import { fmt, midi } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
-import { val, param, signal, part, editor } from '../workspace/context.js'
+import { val, param, signal, part, editor, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
@@ -73,7 +73,7 @@ export function waveform(m) {
     g.title += ' · preview from note start' + (reference ? ' · dashed before inputs' : '')
     function paint(info) {
       const rate = editor.audio?.sampleRate || 48000
-      const key = info?.timing?.[owner.id]?.pitch ?? 60
+      const key = soundingPitch(owner, info)
       const target = model(m, info?.controls)
       if (reference) reference(path(target, rate, [], key, info?.controls))
       const sources = inputs.map((source) => model(source, info?.controls))
