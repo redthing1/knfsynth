@@ -585,6 +585,13 @@
   min-width: 125px;
   width: 100%;
 }
+.knf .kf-popup .kf-option .menu-item {
+  flex: 1;
+  min-width: 0;
+}
+.knf .kf-popup .kf-option .icon {
+  width: 28px;
+}
 .knf .kf-hint {
   margin-left: auto;
   padding-left: 18px;

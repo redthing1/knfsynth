@@ -26,7 +26,8 @@ import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
 import { rename } from './commands.js'
 import { insertButton } from './insert_actions.js'
-import { partActions, partMenu, addSound, moduleActions } from './actions.js'
+import { addSound } from './source_picker.js'
+import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor } from './context.js'
 import { level, power, segments } from './controls.js'
@@ -132,7 +133,7 @@ function sidebar() {
 
 function addButtons(b, owner = b) {
   const actions = row('builders')
-  if (b) actions.append(menu('Add source to ' + b.name, () => addSound(b), '+ Source', 'key'))
+  if (b) actions.append(addSound(b))
   actions.append(insertButton(owner))
   return actions
 }

@@ -610,3 +610,28 @@ body {
   max-height: 62px;
   overflow: auto;
 }
+
+.source-picker .add-as {
+  gap: 5px;
+  padding: 2px 3px 5px;
+  border-bottom: 1px solid var(--knf-grid);
+}
+.knf .source-picker .segment {
+  min-width: 33px;
+  padding-inline: 4px;
+}
+.source-target {
+  --knf-select-width: 98px;
+  width: var(--knf-select-width);
+  font-weight: var(--knf-weight);
+  text-align: center;
+  color: var(--knf-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.knf .source-target .select:after {
+  content: '';
+  border-top: 4px solid currentColor;
+  border-inline: 3px solid transparent;
+}

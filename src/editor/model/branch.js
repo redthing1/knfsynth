@@ -24,8 +24,8 @@ function available(p, b, m) {
   if (!b?.sources.includes(m) || m.to) return {}
   const count = subtree(b, m).length
   return {
-    split: m.kind === 'wave' && b.sources.length + count <= 32,
-    move: b.sources.length > count && p.parts.length < 64,
+    split: m.kind === 'wave' && b.sources.length + count <= limits.chain,
+    move: b.sources.length > count && p.parts.length < limits.parts,
     nonlinear: b.fx.filter((o) => o.kind !== 'filter').map((o) => o.name)
   }
 }

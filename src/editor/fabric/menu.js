@@ -1,4 +1,4 @@
-import { button, span } from './elements.js'
+import { button, row, span } from './elements.js'
 
 // native top-layer dialogs escape panel clipping and inherit the window theme.
 function popup(anchor, title, child, point) {
@@ -34,40 +34,77 @@ function popup(anchor, title, child, point) {
   return dialog
 }
 
-function openMenu(anchor, name, options, selected, choose, point) {
-  if (!options.length) return
+function optionList(name, options, selected, choose) {
   const commands = selected == null
   const list = document.createElement('div')
-  list.setAttribute('role', commands ? 'menu' : 'listbox')
+  const paired = options.some((o) => o.tool)
+  list.setAttribute('role', paired ? 'group' : commands ? 'menu' : 'listbox')
   list.setAttribute('aria-label', name)
   const items = options.map(({ name, icon, hint }, i) => {
     const b = button(name, {
       text: name,
       icon,
       style: 'menu-item',
-      action: () => {
-        dialog.close()
-        choose(i)
-      }
+      action: () => choose(i)
     })
     if (hint) b.append(span('kf-hint', hint))
     b.tabIndex = i === (selected ?? 0) ? 0 : -1
-    b.setAttribute('role', commands ? 'menuitem' : 'option')
+    if (!paired) b.setAttribute('role', commands ? 'menuitem' : 'option')
     if (!commands) b.setAttribute('aria-selected', i === selected)
-    list.append(b)
+    const tool = options[i].tool
+    if (tool) tool.tabIndex = b.tabIndex
+    list.append(tool ? row('kf-option', b, tool) : b)
     return b
   })
-  const dialog = popup(anchor, name, list, point)
-  items[selected ?? 0].focus()
+
+  const position = (target) =>
+    items.findIndex((item, i) => item === target || options[i].tool === target)
+  let prefix = '',
+    stroke = 0
+  list.addEventListener('focusin', (e) => {
+    const index = position(e.target)
+    if (index < 0) return
+    for (const [i, item] of items.entries()) {
+      item.tabIndex = i === index ? 0 : -1
+      if (options[i].tool) options[i].tool.tabIndex = item.tabIndex
+    }
+  })
   list.addEventListener('keydown', (e) => {
-    const delta = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key]
-    const index = items.indexOf(document.activeElement)
-    if (delta) items[(index + delta + items.length) % items.length].focus()
-    else if (e.key === 'Home') items[0].focus()
-    else if (e.key === 'End') items.at(-1).focus()
-    else return
+    const index = position(e.target)
+    if (index < 0) return
+    const horizontal = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    const delta = horizontal || { ArrowUp: -1, ArrowDown: 1 }[e.key]
+    const tool = e.target !== items[index]
+    const go = (i) => ((tool && options[i].tool) || items[i]).focus()
+    if (horizontal && paired) (horizontal > 0 ? options[index].tool : items[index])?.focus()
+    else if (delta) go((index + delta + items.length) % items.length)
+    else if (e.key === 'Home') go(0)
+    else if (e.key === 'End') go(items.length - 1)
+    else if (e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey && e.key.trim()) {
+      const now = performance.now()
+      prefix = (now - stroke < 700 ? prefix : '') + e.key.toLowerCase()
+      stroke = now
+      const find = (text) => options.findIndex((o) => o.name.toLowerCase().startsWith(text))
+      let match = find(prefix)
+      if (match < 0) {
+        prefix = e.key.toLowerCase()
+        match = find(prefix)
+      }
+      if (match >= 0) go(match)
+    } else return
     e.preventDefault()
   })
+  return list
+}
+
+function openMenu(anchor, name, options, selected, choose, point) {
+  if (!options.length) return
+  const list = optionList(name, options, selected, (i) => {
+    dialog.close()
+    choose(i)
+  })
+  const dialog = popup(anchor, name, list, point)
+  list.querySelector('.menu-item[tabindex="0"]').focus()
   return dialog
 }
 
@@ -88,4 +125,4 @@ function onContext(node, show) {
   })
 }
 
-export { popup, openMenu, openCommands, onContext }
+export { popup, optionList, openMenu, openCommands, onContext }

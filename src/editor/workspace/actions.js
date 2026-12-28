@@ -10,13 +10,9 @@ import {
 import { cmd } from '../fabric/elements.js'
 import { openMenu } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
-import {
-  remove,
-  addSource as patchAddSource,
-  addMod as patchAddMod,
-  publish
-} from '../model/compose.js'
+import { remove, addMod as patchAddMod, publish } from '../model/compose.js'
 import { media } from '../model/material.js'
+import { sourceChoice } from '../model/choices.js'
 import { readPeriod } from '../model/wavetable.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { partEnabled } from '../model/patch.js'
@@ -89,36 +85,6 @@ function partActions(b) {
   ]
 }
 
-function addSource(b, kind, target, mode = 0) {
-  const sync = audioLinks[mode].id === 'sync'
-  const a = editor.session.edit('Add source', (p) =>
-    editor.session.localize(
-      patchAddSource(
-        p,
-        b,
-        kind,
-        target ? { link: mode, ratio: sync ? 0.5 : 2, shape: 0, ...(sync && { depth: 100 }) } : {},
-        target
-      ),
-      b.pad
-    )
-  )
-  open(a.id, true)
-}
-
-function addSound(b) {
-  return scoped([
-    ...synths.map((k) => cmd(labels[k] + ' · mix in', () => addSource(b, k))),
-    ...b.sources
-      .filter(canDrive)
-      .flatMap((m) =>
-        audioLinks.map((mode, i) =>
-          cmd(mode.short + ' → ' + m.name, () => addSource(b, 'osc', m, i))
-        )
-      )
-  ])
-}
-
 function switchType(m, type) {
   if (m.kind === type) return
   editor.session.swapModule(m, type)
@@ -185,10 +151,12 @@ function moduleActions(m) {
       const caution = options.nonlinear.length ? ' · separate ' + options.nonlinear.join(', ') : ''
       list.push(cmd('Give ' + m.name + ' its own part' + caution, () => branch(m, false)))
     }
-    if (canDrive(m))
+    if (canDrive(m) && ms.length < limits.chain)
       list.push(
         ...audioLinks.map(({ name }, i) =>
-          cmd('Add ' + name + ' input', () => addSource(b, 'osc', m, i))
+          cmd('Add ' + name + ' input', () =>
+            open(sourceChoice(s, b, 'osc', m, i).commit().id, true)
+          )
         )
       )
     list.push(...changeOrder(ms, m))
@@ -262,15 +230,4 @@ function modActions(m) {
   ]
 }
 
-export {
-  partMenu,
-  partActions,
-  addSound,
-  addSource,
-  switchType,
-  moduleActions,
-  addMod,
-  modMenu,
-  modActions,
-  branch
-}
+export { partMenu, partActions, switchType, moduleActions, addMod, modMenu, modActions, branch }

@@ -1,4 +1,4 @@
-import { canDrive } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, defs, oscillators } from '../../knf/patch/catalog.js'
 
 const inputsOf = (b, m) => b.sources.filter((src) => src.to === m.id)
 const next = (b, m) => m.to && b.sources.find((o) => o.id === m.to)
@@ -11,6 +11,19 @@ function canFeed(b, src, target) {
     seen.add(m.id)
   }
   return true
+}
+
+// new drivers follow the played key at a clean octave, without doubling.
+// the sync master runs below the key to leave room between resets.
+function inputSettings(kind, mode) {
+  const role = audioLinks[mode]?.id
+  if (!oscillators.includes(kind) || !role) throw Error('Choose an oscillator and input type')
+  const sync = role === 'sync'
+  const tuning = defs[kind].ratio ? { ratio: sync ? 0.5 : 2 } : { pitch: sync ? -12 : 12 }
+  const settings = { ...tuning, link: mode, width: 0 }
+  if (kind === 'osc') settings.shape = 0
+  if (sync) settings.depth = 100
+  return settings
 }
 
 // a source has one outgoing link, but may receive several inputs. trace
@@ -31,4 +44,4 @@ function oscillatorPath(b, focus) {
   return steps
 }
 
-export { canFeed, inputsOf, oscillatorPath }
+export { canFeed, inputsOf, oscillatorPath, inputSettings }
