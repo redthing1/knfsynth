@@ -68,6 +68,8 @@ In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring**
 
 ## Vary individual notes
 
+Play [Inlay](../web/index.html#inlay/desk). Two voices hold. The moving note keeps the second place in **Fingers**. Pull the second bar down, switch **Held** to **Cycle**, then turn **Lean** down to hear the chord without those differences.
+
 Choose **+ Mod → Variation**. Drag its name onto **Fine**, **Pan** or a filter cutoff. Drag across the bars to draw offsets. Shift-drag to adjust one, Alt-click for a number. Click the arrow count beside the name to change assignment depths.
 
 - **Cycle** takes the next step on each attack. Each drum pad counts its own strikes.

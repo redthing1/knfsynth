@@ -70,6 +70,7 @@
       "hold": 3000
     },
     "estuary": { "category": "Chords", "first": 48, "dock": "Strip", "hold": 1440 },
+    "inlay": { "category": "Chords", "first": 48, "dock": "Motion", "hold": 1460 },
     "swivel": { "category": "Chords", "first": 48, "dock": "Strip", "hold": 1330 },
     "oriel": {
       "category": "Chords",
