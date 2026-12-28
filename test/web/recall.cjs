@@ -280,6 +280,25 @@ function workspace() {
   return ui
 }
 
+test('Pattern follows the current pad even if that pad has no events', () => {
+  const ui = workspace()
+  ui.documents.load('latch')
+  const s = ui.session
+  const snare = s.p.pads[0].id
+  const kick = s.p.pads[1].id
+  const beat = s.p.seq.events.find((hit) => hit.pad === kick)
+  s.select(snare)
+  a.equal(s.eventFor(beat.id).pad, snare)
+  s.select(kick, 'B')
+  a.equal(s.eventFor(beat.id), beat)
+  s.arrange('Clear kick', ({ seq }) => {
+    seq.events = seq.events.filter((hit) => hit.pad !== kick)
+  })
+  a.equal(s.eventFor(beat.id), undefined)
+  s.undo()
+  a.equal(s.eventFor(beat.id).id, beat.id)
+})
+
 test('making space for an editor in a short window keeps the saved dock preference', () => {
   const ui = workspace()
   ui.documents.load('lilt')

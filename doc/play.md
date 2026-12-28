@@ -10,6 +10,8 @@ When borrowing a source, effect or pad, press **Enter** after searching. Hold **
 
 In a short window the lower panel folds to make room for one editor. Click a tab to open it and click again to go back. Drag the divider to resize either panel.
 
+In **Pattern**, use the arrows to move between cells. **Home** and **End** jump to the first and last steps. Press **Enter** to click a cell. In Drum, right-click a hit and choose **Edit … sound** to work on its stroke.
+
 ## Change the sound
 
 Open [Lilt](../web/index.html#lilt/desk). Start the pattern. Choose **+ Source → FM**. Hold the headphones beside **Wavetable** to try it. Click the name to add it. Click **FM → Wire** on Wavetable to compare modulation modes or choose another receiver. **Mix only** removes the connection and keeps the direct level.

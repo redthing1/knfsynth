@@ -441,16 +441,6 @@
   .knf .strip-card {
     width: 99px;
   }
-  .pattern-head {
-    gap: 6px;
-    overflow: auto;
-  }
-  .knf .pattern-head .kf-number {
-    --knf-number-width: 48px;
-  }
-  .knf .pattern-head > .pair {
-    flex: none;
-  }
   #play {
     display: grid;
     height: 109px;
@@ -547,9 +537,6 @@
   }
   .knf .master-info .kf-btn.flat {
     padding: 0 3px;
-  }
-  #lower[data-panel='Pattern'] {
-    --rest: 188px;
   }
 }
 @media (max-width: 460px) {

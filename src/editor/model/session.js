@@ -107,6 +107,11 @@ class Session {
     const b = this.byId.get(this.state.lastPart.get(this.pad))
     return b?.kind === 'part' && b.pad === this.pad ? b : this.group[0]
   }
+  eventFor(id) {
+    const hit = this.byId.get(id)
+    if (hit?.kind === 'event' && hit.pad === this.pad) return hit
+    return this.p.seq.events.find((e) => e.pad === this.pad)
+  }
   laneFor(id) {
     const node = this.byId.get(id)
     if (node?.kind === 'feed') return this.byId.get(node.to)

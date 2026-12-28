@@ -203,7 +203,7 @@ function selectPad(pad, scope = '') {
     if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
     v.kept = []
     v.slots = []
-    if (get(v.event)?.pad !== pad) v.event = s.p.seq.events.find((e) => e.pad === pad)?.id
+    v.event = s.eventFor(v.event)?.id
     v.routeBack = null
     if (v.aux === 'Routes') v.follow = {}
   }

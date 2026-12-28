@@ -1,0 +1,311 @@
+.pattern {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#lower[data-panel='Pattern'] {
+  --rest: max(210px, var(--drawer));
+}
+#lower .sequence:has(.beat-lane:only-child) .lane-controls {
+  height: min(52%, 98px);
+}
+#lower .sequence:has(.beat-lane:only-child) .pattern-grid {
+  grid-auto-rows: 1fr;
+}
+#lower.tall[data-panel='Pattern'] {
+  --rest: clamp(242px, 42vh, 438px);
+}
+.pattern-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 231px;
+  gap: 11px;
+  flex: 1;
+  min-height: 0;
+  padding: 5px 10px 6px 6px;
+}
+
+/* the notes and their performance share one time axis, even with a scrollbar. */
+.sequence {
+  --label: 77px;
+  --marks: 46px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  position: relative;
+  isolation: isolate;
+  padding-right: 7px;
+  scroll-padding: 0 7px var(--marks) var(--label);
+}
+.knf .sequence > * {
+  min-width: calc(var(--label) + var(--steps) * 13px);
+}
+.pattern-grid {
+  display: grid;
+  flex: 1 0 auto;
+  grid-auto-rows: minmax(13px, 1fr);
+  gap: 2px;
+}
+.knf .lane-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--label);
+  justify-content: flex-start;
+  padding-left: 7px;
+  font-size: 11px;
+  height: 100%;
+  min-height: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: var(--knf-panel);
+  border-radius: 0;
+}
+.knf .lane-name[aria-pressed='true'] {
+  color: var(--knf-pointer);
+  background: var(--knf-key);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(var(--steps), minmax(11px, 1fr));
+  height: 100%;
+  flex: 1;
+}
+.knf .cell {
+  margin-inline: 1px;
+  height: 100%;
+  background-color: var(--knf-hover);
+  flex: 1;
+  border-radius: 1px;
+}
+.knf .cell:nth-child(4n + 1) {
+  background-color: var(--knf-edge);
+}
+.knf .cell[data-event] {
+  background-color: color-mix(
+    in srgb,
+    var(--knf-label),
+    var(--knf-row) calc(78% - var(--vel) * 75%)
+  );
+}
+.knf .cell[data-event].alt {
+  background-color: color-mix(
+    in srgb,
+    var(--knf-signal),
+    var(--knf-row) calc(65% - var(--vel) * 65%)
+  );
+}
+.knf .cell:hover {
+  background: var(--knf-hit);
+}
+.knf .cell.playing {
+  box-shadow: inset 0 -3px var(--knf-blue);
+}
+.knf .cell.picked:before {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: var(--knf-case);
+  border-radius: 50%;
+}
+
+.lane-controls {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  background: var(--knf-panel);
+  height: var(--marks);
+  padding-top: 3px;
+  flex: none;
+}
+.lane-controls .lane-side {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  width: var(--label);
+  height: 100%;
+  background: var(--knf-panel);
+}
+.knf .lane-controls .lane-picker {
+  width: calc(var(--label) - 5px);
+  font-size: 10.6px;
+  padding: 0 2px;
+  gap: 2px;
+}
+.knf .lane-picker .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.lane-controls .performance-lane {
+  height: 100%;
+  --grid-x: calc(100% / var(--steps));
+  background-color: var(--knf-tray);
+}
+.plot .performance-curve {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  opacity: 0.8;
+}
+.plot .stem {
+  stroke-width: 1.5;
+  stroke: color-mix(in srgb, var(--knf-subtle) 50%, transparent);
+}
+.strike-value {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  height: 7px;
+  width: 7px;
+  background: var(--knf-label);
+  border: 1px solid var(--knf-tray);
+}
+.strike-value.picked {
+  box-shadow: 0 0 0 1px var(--knf-label);
+}
+.strike-value.frozen {
+  background: var(--knf-gold);
+  border-radius: 1px;
+  width: 8px;
+  height: 8px;
+}
+.knf .cell.is-held {
+  box-shadow: inset 0 3px var(--knf-gold);
+}
+.knf .cell.is-held.playing {
+  box-shadow:
+    inset 0 3px var(--knf-gold),
+    inset 0 -3px var(--knf-blue);
+}
+.knf .hold-line [data-lock] {
+  min-width: 51px;
+}
+.knf .hold-line [data-lock][aria-pressed='true'] {
+  color: var(--knf-gold);
+}
+.hold-line .hold-value {
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-muted);
+}
+
+.pattern-head {
+  gap: 12px;
+}
+.pattern-head .kf-number {
+  --knf-number-width: 59px;
+}
+.note-edit,
+.empty-inspect {
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  gap: 8px;
+}
+.note-edit .setting-line {
+  gap: 14px;
+}
+.note-edit .pair {
+  flex: 1;
+  gap: 0;
+  --knf-number-width: 66px;
+}
+.note-edit .pair:last-child {
+  --knf-number-width: 76px;
+}
+.note-edit .pair .kf-row {
+  --knf-number-width: 54px;
+}
+.event-title .step-number {
+  width: 18px;
+  text-align: center;
+}
+.setting-line,
+.hold-line {
+  justify-content: space-between;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  #lower[data-panel='Pattern'] {
+    --rest: 188px;
+  }
+  .pattern-head {
+    gap: 5px;
+    overflow-x: auto;
+  }
+  .knf .pattern-head .kf-number {
+    --knf-number-width: 48px;
+  }
+  .knf .pattern-head > .pair {
+    flex: none;
+  }
+
+  .pattern-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 4px;
+    padding: 3px 6px 4px;
+  }
+  .sequence {
+    --marks: 36px;
+  }
+  .note-edit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 208px;
+    grid-template-rows: 21px 21px;
+    gap: 2px 6px;
+  }
+  .note-edit > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .note-edit .setting-line {
+    gap: 6px;
+  }
+  .note-edit .pair {
+    --knf-number-width: 56px;
+  }
+  .note-edit .pair:last-child {
+    --knf-number-width: 67px;
+  }
+  .note-edit > .kf-btn.key {
+    min-width: 0;
+  }
+  .knf .event-title .kf-btn.key,
+  .hold-line .lock-name {
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .empty-inspect {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .empty-inspect .quiet {
+    padding: 2px;
+  }
+}
+
+@media (max-width: 435px) {
+  .pattern-head > .pair:first-child .pair-name {
+    display: none;
+  }
+  .knf .pattern-head > .kf-btn.key {
+    padding-inline: 5px;
+  }
+  .pattern-head {
+    gap: 3px;
+  }
+}
+@media (max-width: 360px) {
+  .pattern-head .try-more {
+    display: none;
+  }
+  .note-edit {
+    grid-template-columns: minmax(0, 1fr) 196px;
+  }
+  .knf .event-title .kf-btn.key {
+    padding-inline: 4px;
+  }
+}

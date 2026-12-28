@@ -484,8 +484,7 @@
   padding: 5px 8px;
   gap: 5px;
 }
-.connections,
-.pattern {
+.connections {
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -495,111 +494,6 @@
   color: var(--knf-quiet);
   font-weight: 545;
   padding: 12px;
-}
-.pattern-body {
-  display: grid;
-  grid-template-columns: minmax(calc(77px + var(--steps) * 13px), 1fr) 231px;
-  gap: 11px;
-  flex: 1;
-  overflow: auto;
-  padding: 5px 10px 6px 6px;
-}
-.pattern-grid {
-  display: grid;
-  grid-auto-rows: minmax(17px, 1fr);
-  gap: 2px;
-  overflow: auto;
-}
-.knf .lane-name {
-  width: 77px;
-  justify-content: flex-start;
-  padding-left: 7px;
-  font-size: 11px;
-  height: 100%;
-}
-.knf .lane-name[aria-pressed='true'] {
-  color: var(--knf-pointer);
-  background: var(--knf-key);
-}
-.steps {
-  display: grid;
-  gap: 2px;
-  grid-template-columns: repeat(var(--steps), minmax(11px, 1fr));
-  height: 100%;
-  flex: 1;
-}
-.knf .cell {
-  height: 100%;
-  background-color: var(--knf-hover);
-  flex: 1;
-  border-radius: 1px;
-}
-.knf .cell:nth-child(4n + 1) {
-  background-color: var(--knf-edge);
-}
-.knf .cell[data-event] {
-  background-color: color-mix(
-    in srgb,
-    var(--knf-label),
-    var(--knf-row) calc(78% - var(--vel) * 75%)
-  );
-}
-.knf .cell[data-event].alt {
-  background-color: color-mix(
-    in srgb,
-    var(--knf-signal),
-    var(--knf-row) calc(65% - var(--vel) * 65%)
-  );
-}
-.knf .cell:hover {
-  background: var(--knf-hit);
-}
-.knf .cell.playing {
-  box-shadow: inset 0 -3px var(--knf-blue);
-}
-.knf .cell.picked:before {
-  content: '';
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  background: var(--knf-case);
-  border-radius: 50%;
-}
-.pattern-head {
-  gap: 12px;
-}
-.pattern-head .kf-number {
-  --knf-number-width: 59px;
-}
-.note-edit,
-.empty-inspect {
-  display: flex;
-  flex-direction: column;
-  align-self: center;
-  gap: 8px;
-}
-.note-edit .setting-line {
-  gap: 14px;
-}
-.note-edit .pair {
-  flex: 1;
-  gap: 0;
-  --knf-number-width: 66px;
-}
-.note-edit .pair:last-child {
-  --knf-number-width: 76px;
-}
-.note-edit .pair .kf-row {
-  --knf-number-width: 54px;
-}
-.event-title .step-number {
-  width: 18px;
-  text-align: center;
-}
-.setting-line,
-.hold-line {
-  justify-content: space-between;
-  gap: 4px;
 }
 #play {
   display: flex;
@@ -798,102 +692,11 @@
   padding-inline: 8px;
 }
 
-.sequence {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.sequence .pattern-grid {
-  flex: 1;
-  grid-auto-rows: minmax(13px, 1fr);
-}
-.sequence .lane-name {
-  white-space: nowrap;
-  overflow: hidden;
-  min-height: 12px;
-}
-.lane-controls {
-  height: 46px;
-  flex: none;
-}
-.knf .lane-controls .lane-picker {
-  margin-right: 5px;
-  width: 72px;
-  font-size: 10.6px;
-  padding: 0 2px;
-  gap: 2px;
-}
-.knf .lane-picker .kf-icon {
-  width: 10px;
-  height: 10px;
-}
-.lane-controls .performance-lane {
-  height: 100%;
-  --grid-x: calc(100% / var(--steps));
-  background-color: var(--knf-tray);
-}
-.plot .performance-curve {
-  stroke: var(--ink);
-  stroke-width: 1.4;
-  opacity: 0.8;
-}
-.plot .stem {
-  stroke-width: 1.5;
-  stroke: color-mix(in srgb, var(--knf-subtle) 50%, transparent);
-}
-.strike-value {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  height: 7px;
-  width: 7px;
-  background: var(--knf-label);
-  border: 1px solid var(--knf-tray);
-}
-.strike-value.picked {
-  box-shadow: 0 0 0 1px var(--knf-label);
-}
-.strike-value.frozen {
-  background: var(--knf-gold);
-  border-radius: 1px;
-  width: 8px;
-  height: 8px;
-}
-.knf .cell.is-held {
-  box-shadow: inset 0 3px var(--knf-gold);
-}
-.knf .cell.is-held.playing {
-  box-shadow:
-    inset 0 3px var(--knf-gold),
-    inset 0 -3px var(--knf-blue);
-}
-.knf .hold-line [data-lock] {
-  min-width: 51px;
-}
-.knf .hold-line [data-lock][aria-pressed='true'] {
-  color: var(--knf-gold);
-}
-.hold-line .hold-value {
-  font-variant-numeric: tabular-nums;
-  color: var(--knf-muted);
-}
 #play .out-strip > .setting > .mod-mark {
   top: calc(100% - 2px);
   height: 9px;
 }
 
-#lower[data-panel='Pattern'] {
-  --rest: max(210px, var(--drawer));
-}
-#lower .sequence:has(.beat-lane:only-child) .lane-controls {
-  height: min(52%, 98px);
-}
-#lower .sequence:has(.beat-lane:only-child) .pattern-grid {
-  grid-auto-rows: 1fr;
-}
-#lower .pattern-grid .beat-lane {
-  min-width: calc(77px + var(--steps) * 13px);
-}
 .knf .player-block,
 .knf .kit-strip {
   display: flex;
@@ -983,9 +786,7 @@
 #lower.tall {
   --rest: clamp(212px, 38vh, 388px);
 }
-#lower.tall[data-panel='Pattern'] {
-  --rest: clamp(242px, 42vh, 438px);
-}
+
 #meter.over {
   background: var(--knf-clip);
 }

@@ -24,6 +24,7 @@ import { atStrike } from '../model/pattern_fit.js'
 import { get, tint, editor } from '../workspace/context.js'
 import { pair, segments, drag } from '../workspace/controls.js'
 import { live, motion, refresh } from '../workspace/live.js'
+import { navigateSteps } from './steps.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { browse } from '../library/browser.js'
@@ -77,7 +78,9 @@ function sequenceHeader() {
     pair(seq, 'swing', 'Swing'),
     length,
     gap(),
-    short('Try sounds with this pattern', 'Try sounds…', () => browse('try')),
+    short('Try sounds with this pattern', span('', 'Try', span('try-more', ' sounds'), '…'), () =>
+      browse('try')
+    ),
     short('Clear all events · undo to restore', 'Clear', () =>
       s.arrange('Clear performance', ({ seq }) => (seq.events = []))
     )
@@ -94,6 +97,7 @@ function add(step, pad, alt = false, key = null) {
     pick(found)
     return
   }
+  if (pad && s.pad !== pad.id) selectPad(pad.id)
   s.arrange('Add strike', (p) => {
     const e = addEvent(p, step, {
       key: pitch,
@@ -334,22 +338,20 @@ function lane(seq, selected) {
     },
     () => showPattern()
   )
-  return row('lane-controls', chooseSource(m), g)
+  return row('lane-controls', row('lane-side', chooseSource(m)), g)
 }
 
 function showPattern() {
   if (editor.view.aux !== 'Pattern') return
   const area = $('#lower')
-  const focus = document.activeElement?.closest('.pattern-grid .cell')?.dataset
+  const previous = $('.pattern-grid .picked', area)?.dataset
+  const focus = document.activeElement
+  const move = focus?.closest('.event-title') && focus.getAttribute('aria-label')
   const { session: s, view: v } = editor,
     seq = s.p.seq
   const table = div('pattern-grid')
-  const e =
-    seq.events.find((n) => n.id === v.event) ||
-    seq.events.find((n) => n.pad === s.pad) ||
-    seq.events[0]
+  const e = s.eventFor(v.event)
   v.event = e?.id
-  table.style.setProperty('--steps', seq.steps)
   if (s.kit) drums(seq, table)
   else notes(seq, table)
   onContext(table, (target, point) => {
@@ -360,6 +362,13 @@ function showPattern() {
     const options = [cmd('Edit ' + (pad ? pad.name : midi(hit.key)), () => pick(hit))]
     if (pad)
       options.push(
+        cmd('Edit ' + (hit.alt ? pad.alt : pad.main) + ' sound', () => {
+          v.event = hit.id
+          if (editor.compactDock) editor.folded = true
+          const scope = hit.alt ? 'B' : 'A'
+          if (s.pad === pad.id && s.scope === scope) editor.redraw.dock()
+          else selectPad(pad.id, scope)
+        }),
         cmd('Use ' + (hit.alt ? pad.main : pad.alt), () =>
           changeHit('Alternate stroke', hit, (e) => (e.alt = !e.alt))
         )
@@ -367,21 +376,17 @@ function showPattern() {
     options.push(cmd('Remove strike', () => remove(hit)))
     return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
-  const group = div('pattern-body', div('sequence', table, lane(seq, e)), inspect(e))
+  const timeline = div('sequence', table, lane(seq, e))
+  const group = div('pattern-body', timeline, inspect(e))
   group.style.setProperty('--steps', seq.steps)
   area.replaceChildren(panel('pattern inset', sequenceHeader(), group))
   if (!editor.folded) {
-    table.scrollTop = v.noteScroll || 0
-    table.onscroll = () => {
-      v.noteScroll = table.scrollTop
+    if (v.patternScroll) timeline.scrollTo(v.patternScroll)
+    timeline.onscroll = () => {
+      v.patternScroll = { left: timeline.scrollLeft, top: timeline.scrollTop }
     }
-    if (focus) {
-      const column = '[data-step="' + focus.step + '"]'
-      const line = focus.slot
-        ? '[data-slot="' + focus.slot + '"]'
-        : '[data-pitch="' + focus.pitch + '"]'
-      table.querySelector(line + column)?.focus({ preventScroll: true })
-    }
+    navigateSteps(table, focus, previous)
+    if (move) $('.event-title [aria-label="' + move + '"]', group)?.focus({ preventScroll: true })
   }
   refresh()
 }
