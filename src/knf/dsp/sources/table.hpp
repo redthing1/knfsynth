@@ -6,6 +6,54 @@
 
 namespace knf::dsp {
 
+// a fractional delay of t reads between samples 3 and 4. prepare
+// the eight lagrange weights once and share them between both frames.
+class cycle_kernel {
+  static constexpr unsigned steps = 512;
+  static constexpr int radius = wavetable::guard;
+  static constexpr int size = 2 * radius;
+  using taps = std::array<float, size>;
+  inline static const auto kernels = [] {
+    std::array<taps, steps + 1> result{};
+    for (unsigned row = 0; row <= steps; ++row) {
+      const double x = radius - 1 + double(row) / steps;
+      for (int i = 0; i < size; ++i) {
+        double weight = 1;
+        for (int j = 0; j < size; ++j) {
+          if (i != j) {
+            weight *= (x - j) / (i - j);
+          }
+        }
+        result[row][i] = float(weight);
+      }
+    }
+    return result;
+  }();
+
+  taps weights;
+
+public:
+  explicit cycle_kernel(double t) noexcept {
+    const double x = t * steps;
+    const auto k = unsigned(x);
+    const float mix = float(x - k);
+    for (unsigned i = 0; i < weights.size(); ++i) {
+      const float a = kernels[k][i];
+      weights[i] = a + (kernels[k + 1][i] - a) * mix;
+    }
+  }
+
+  double operator()(const float* samples) const noexcept {
+    // independent pairs vectorize without changing summation order.
+    static_assert(radius == 4);
+    std::array<float, radius> pair;
+    for (unsigned i = 0; i < pair.size(); ++i) {
+      pair[i] = weights[i] * samples[i] + weights[i + radius] * samples[i + radius];
+    }
+    return double(pair[0] + pair[2]) + (pair[1] + pair[3]);
+  }
+};
+
 class table_scan {
   const wavetable& waves;
   const wavetable::band* band;
@@ -13,31 +61,15 @@ class table_scan {
   ramp position, warp;
   wavetable::interval segment;
 
-  // symmetric pairs of the eight-point lagrange interpolant. the centre
-  // lies halfway between samples zero and one.
-  static double interpolate(const float* samples, double t) noexcept {
-    const double x = t - .5;
-    const double square = x * x;
-    const double a = square - .25;
-    const double b = square - 2.25;
-    const double c = square - 6.25;
-    const double d = square - 12.25;
-    const auto pair = [&](int i) {
-      const double low = samples[-i], high = samples[1 + i];
-      return (i + .5) * (low + high) + x * (high - low);
-    };
-    return c * d * (a * pair(1) / 240 - b * pair(0) / 144) +
-           a * b * (c * pair(3) / 5040 - d * pair(2) / 720);
-  }
-
-  double read(double phase, const float* frame) const noexcept {
+  double read(double phase, double mix) const noexcept {
     const auto sample = [&](const wavetable::band& level) {
       const double x = phase * level.length;
       const auto i = unsigned(x);
-      const auto* at = frame + level.offset + (i & (level.length - 1));
-      return interpolate(at, x - i);
+      const auto offset = level.offset + (i & (level.length - 1)) - (wavetable::guard - 1);
+      const cycle_kernel filter(x - i);
+      const double a = filter(segment.first + offset);
+      return mix ? a + mix * (filter(segment.second + offset) - a) : a;
     };
-
     const double a = sample(*band);
     return blend ? a + blend * (sample(band[-1]) - a) : a;
   }
@@ -83,20 +115,17 @@ public:
     if (distortion) {
       // weight by the rate of phase travel so an asymmetric cycle
       // still has zero mean after the bend.
-      weight = 1 + distortion * signal::sine(phase + .25);
-      phase += distortion * signal::sine(phase) / signal::tau;
+      const auto [sine, cosine] = signal::sine.quadrature(phase);
+      weight = 1 + distortion * cosine;
+      phase += distortion * sine * (1. / signal::tau);
     }
 
     const double x = signal::unit(position(i));
     if (x < segment.start || x > segment.end) {
       segment = waves.at(x);
     }
-    const double a = read(phase, segment.first);
-    if (!segment.second || x == segment.start) {
-      return weight * a;
-    }
-    const double mix = (x - segment.start) / (segment.end - segment.start);
-    return weight * (a + mix * (read(phase, segment.second) - a));
+    const double mix = segment.second ? (x - segment.start) / (segment.end - segment.start) : 0;
+    return weight * read(phase, mix);
   }
 };
 

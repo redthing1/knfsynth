@@ -14,6 +14,7 @@ namespace knf {
 class wavetable {
 public:
   using cycle = std::array<float, limits::cycle_samples>;
+  static constexpr unsigned guard = 4;
 
   struct point {
     double at{};

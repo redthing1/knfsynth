@@ -1,5 +1,6 @@
 #include "check.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/table.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -13,6 +14,20 @@ double power(const sample_block& b) {
     p += x * x;
   }
   return p;
+}
+
+void check_cycle_interpolation() {
+  // sweep every fractional offset, including the last interval before wrap.
+  constexpr double rate = signal::tau / 16;
+  std::array<float, 8> samples;
+  for (unsigned i = 0; i < samples.size(); ++i) {
+    samples[i] = float(std::sin(rate * i));
+  }
+  for (unsigned i = 0; i < 4096; ++i) {
+    const double t = i / 4096.;
+    const auto value = cycle_kernel(t)(samples.data());
+    CHECK(std::abs(value - std::sin(rate * (3 + t))) < 1e-6);
+  }
 }
 
 void exercise(module_kind kind, const drawing_data& drawing) {
@@ -125,6 +140,7 @@ void check_harmonic_blocks() {
 
 void check_sources() {
   check_noise_grains();
+  check_cycle_interpolation();
   check_harmonic_blocks();
 
   harmonic_frames h{};

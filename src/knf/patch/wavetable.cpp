@@ -11,7 +11,7 @@ namespace {
 constexpr unsigned resolution = limits::cycle_samples;
 static_assert(std::has_single_bit(resolution) && resolution >= 16);
 
-constexpr unsigned guard = 4;
+constexpr auto guard = wavetable::guard;
 
 // use two bandwidths per octave above the first two harmonics. each
 // period has guard samples on either side for interpolation.

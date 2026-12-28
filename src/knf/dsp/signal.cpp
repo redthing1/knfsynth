@@ -3,8 +3,8 @@
 namespace knf::signal {
 
 sine_table::sine_table() noexcept {
-  for (unsigned i = 0; i <= 4096; ++i) {
-    samples[i] = static_cast<float>(std::sin(tau * i / 4096));
+  for (unsigned i = 0; i <= period; ++i) {
+    samples[i] = static_cast<float>(std::sin(tau * i / period));
   }
 }
 

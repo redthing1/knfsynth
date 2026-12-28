@@ -52,17 +52,30 @@ inline double touch(double velocity, double curve, double floor_percent) noexcep
 
 // finish the table before audio starts.
 struct sine_table {
-  std::array<float, 4097> samples{};
+  static constexpr unsigned period = 4096;
+  std::array<float, period + 1> samples{};
   sine_table() noexcept;
 
+  double sample(unsigned i, double t) const noexcept {
+    const double a = samples[i];
+    return a + t * (samples[i + 1] - a);
+  }
+
   double operator()(double cycles) const noexcept {
-    const double p = fraction(cycles) * 4096;
-    if (!(p >= 0 && p < 4096)) {
+    const double p = fraction(cycles) * period;
+    if (!(p >= 0 && p < period)) {
       return 0; // tiny negative cycles can round up to 1
     }
-    const auto i = static_cast<unsigned>(p);
-    const double a = samples[i];
-    return a + (p - i) * (samples[i + 1] - a);
+    const auto i = unsigned(p);
+    return sample(i, p - i);
+  }
+
+  // a wrapped phase has one fractional index for both sine and cosine.
+  std::array<double, 2> quadrature(double phase) const noexcept {
+    const double p = phase * period;
+    const auto i = unsigned(p);
+    const double t = p - i;
+    return {sample(i % period, t), sample((i + period / 4) % period, t)};
   }
 };
 
