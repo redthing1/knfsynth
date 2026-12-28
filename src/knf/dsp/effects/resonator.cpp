@@ -39,7 +39,7 @@ double resonator_state::excite(double sample, mode_values& output) noexcept {
 
     // limit energy during sustained excitation without shortening quiet tails.
     const double energy = next_x * next_x + next_y * next_y;
-    const double scale = 1 / (1 + energy * .00018);
+    const double scale = 1 / (1 + energy * loss);
     x[i] = next_x * scale;
     y[i] = next_y * scale;
   }
@@ -61,7 +61,10 @@ void resonator_state::retune(
   shape = drawing;
   sample_rate = rate;
 
-  const double normalization = .123 * std::sqrt(48000 / rate);
+  // excitation and nonlinear loss both accumulate over time.
+  const double step = signal::reference_rate / rate;
+  const double normalization = .123 * step;
+  loss = .00018 * step;
   tail_ms = 0;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const auto mode = current.mode(shape, i);

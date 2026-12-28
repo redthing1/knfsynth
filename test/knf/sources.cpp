@@ -93,6 +93,36 @@ void check_noise_grains() {
   }
 }
 
+void check_noise_clock() {
+  auto settings = defaults(module_kind::noise);
+  sample_block audio{};
+  const auto ten_ms = [&](double rate) {
+    noise_source voice;
+    unsigned frames = unsigned(rate / 100);
+    while (frames) {
+      const unsigned n = std::min(quantum, frames);
+      voice.render(settings, {rate, 440, 0, n}, audio);
+      frames -= n;
+    }
+    return voice;
+  };
+
+  for (double grain : {0., 56.}) {
+    settings[param::grain] = grain;
+    for (unsigned color = 0; color < 4; ++color) {
+      settings[param::color] = color;
+      const auto reference = ten_ms(48000);
+      for (double rate : {8000., 44100., 96000., 384000.}) {
+        const auto voice = ten_ms(rate);
+        CHECK(voice.random.bits == reference.random.bits);
+        CHECK(voice.held == reference.held);
+        CHECK(voice.ticks / rate == reference.ticks / 48000);
+        CHECK(std::isfinite(voice.last));
+      }
+    }
+  }
+}
+
 void check_harmonic_blocks() {
   harmonic_frames levels{};
   for (unsigned i = 0; i < limits::harmonics; ++i) {
@@ -141,6 +171,7 @@ void check_harmonic_blocks() {
 
 void check_sources() {
   check_noise_grains();
+  check_noise_clock();
   check_cycle_interpolation();
   check_harmonic_blocks();
 

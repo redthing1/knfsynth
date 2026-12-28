@@ -37,7 +37,7 @@ struct noise_random {
 
 struct noise_source {
   noise_random random;
-  int counter{};
+  double ticks{};
   double pink1{}, pink2{}, pink3{};
   double phase{}, side{.13}, sub{}, held{}, last{};
 

@@ -2,6 +2,8 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <algorithm>
+
 using namespace knf;
 using namespace knf::dsp;
 
@@ -39,6 +41,16 @@ void check_modes() {
     state.run({body, drawing}, 60, 48000, wave);
   }
   CHECK(std::abs(wave[32] / peak - .001) < .00001);
+
+  // the same half-millisecond contact on both devices should ring equally.
+  const auto strike = [&](unsigned rate) {
+    resonator_state shell;
+    std::array<float, 256> buffer{};
+    std::fill_n(buffer.begin(), rate / 2000, .25f);
+    shell.run({body, drawing}, 60, rate, buffer);
+    return *std::max_element(buffer.begin(), buffer.end());
+  };
+  CHECK(std::abs(strike(96000) / strike(48000) - 1) < .005);
 }
 
 void check_chorus() {

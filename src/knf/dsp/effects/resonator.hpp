@@ -37,7 +37,7 @@ private:
   mode_values x{}, y{};
   resonator_tuning current;
   mode_shape shape;
-  double sample_rate{};
+  double sample_rate{}, loss{};
 
   double excite(double sample, mode_values& output) noexcept;
   void retune(const resonator_tuning&, const mode_shape&, double rate) noexcept;

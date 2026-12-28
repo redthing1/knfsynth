@@ -12,6 +12,7 @@ namespace knf::signal {
 
 inline constexpr double pi = std::numbers::pi;
 inline constexpr double tau = 2 * pi;
+inline constexpr double reference_rate = 48000.;
 
 inline double unit(double x) noexcept {
   return std::clamp(x, 0., 1.);

@@ -16,16 +16,34 @@ void noise_source::render(
     random.bits = random.seed * 196613 + 77;
   }
 
-  const int step = 1 + int(std::round(m.grain() * m.grain() * .002));
+  const double step = 1 + std::round(m.grain() * m.grain() * .002);
+  // count both periods in the same ticks. integral device rates meet at
+  // exact boundaries, even when one sample straddles several grains.
+  const double grain_ticks = step * slice.rate;
+  constexpr double sample_ticks = signal::reference_rate;
   const double tone = 1 - std::exp(-signal::tau * m.tone() / slice.rate);
 
   auto play = [&](auto color) {
+    auto next = [&] {
+      held = color(random.next());
+      ticks += grain_ticks;
+    };
     for (unsigned i = 0; i < slice.frames; ++i) {
-      if (--counter < 1) {
-        held = color(random.next());
-        counter = step;
+      if (ticks == 0) {
+        next();
       }
-      last += (held - last) * tone;
+      double sample = held;
+      if (ticks < sample_ticks) {
+        double area = held * ticks;
+        do {
+          const double overlap = std::min(sample_ticks - ticks, grain_ticks);
+          next();
+          area += held * overlap;
+        } while (ticks < sample_ticks);
+        sample = area / sample_ticks;
+      }
+      ticks -= sample_ticks;
+      last += (sample - last) * tone;
       out[i] = float(last);
     }
   };
@@ -42,9 +60,9 @@ void noise_source::render(
     return play([](double white) { return std::abs(white) > .82 ? white * 1.43 : 0; });
   case 3:
     return play([&](double white) {
-      phase = signal::fraction(phase + step * 5147 / slice.rate);
-      side = signal::fraction(side + step * 7843 / slice.rate);
-      sub = signal::fraction(sub + step * 3163 / slice.rate);
+      phase = signal::fraction(phase + step * 5147 / signal::reference_rate);
+      side = signal::fraction(side + step * 7843 / signal::reference_rate);
+      sub = signal::fraction(sub + step * 3163 / signal::reference_rate);
       return .67 * white + .25 * (phase > .5 ? 1 : -1) * (side > .5 ? 1 : -1) +
              .22 * (sub > .5 ? 1 : -1);
     });
