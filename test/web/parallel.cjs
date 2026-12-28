@@ -138,6 +138,7 @@ for (const shared of [false, true]) {
     const group = insert(patch, shared ? null : part, 'parallel')
     const [a, b] = group.lanes
     a.level = 33
+    b.level = 0
     const disabled = chain.addPath(patch, group)
     disabled.on = 0
     const render = play(patch)
@@ -257,8 +258,9 @@ test('each keyboard zone meters its latest sounding note across a split', () => 
   low.keyHigh = 59
   const high = addPart(patch, 'osc', 'Top')
   high.keyLow = 60
-  const bass = insert(patch, low, 'parallel').lanes[0]
-  const treble = insert(patch, high, 'parallel').lanes[0]
+  const zones = [low, high]
+    .flatMap((part) => insert(patch, part, 'parallel').lanes.map((lane) => lane.id))
+    .sort()
   const player = engine(48000)
   player.message({ type: 'program', patch: validate(patch), restart: true })
   for (const key of [49, 53, 66, 73]) player.message({ type: 'on', key, id: 'k' + key, v: 98 })
@@ -269,17 +271,18 @@ test('each keyboard zone meters its latest sounding note across a split', () => 
       .filter((id) => levels[id].output > 0)
       .sort()
   }
-  assert.deepEqual(play(), [bass.id, treble.id].sort())
+  assert.deepEqual(play(), zones)
   player.message({ type: 'off', id: 'k53', cut: true })
   player.message({ type: 'off', id: 'k73', cut: true })
   for (let i = 0; i < 4; ++i) play()
-  assert.deepEqual(play(), [bass.id, treble.id].sort())
+  assert.deepEqual(play(), zones)
 })
 
 test('assignment spans use the same depth, scale and tuning as the player', () => {
   const { patch, part, pad } = strike(true)
   const group = insert(patch, part, 'parallel')
   const level = group.lanes[1]
+  level.level = 0
   const filter = insert(patch, level, 'filter', { cut: 1100 })
   const source = addMod(patch, 'env')
   const depth = addMod(patch, 'macro', 'Depth', { value: 50 })

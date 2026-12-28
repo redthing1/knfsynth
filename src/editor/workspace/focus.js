@@ -42,7 +42,7 @@ function selected() {
       row.dataset.lane === v.focus ||
       through.some(({ lane }) => lane.id === row.dataset.lane)
     row.classList.toggle('current', current)
-    if (current) into(row, row.closest('.returns'))
+    if (current) into(row, row.closest('[data-paths]'))
   }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {

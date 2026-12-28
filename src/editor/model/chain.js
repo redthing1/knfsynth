@@ -53,10 +53,18 @@ function fits(p, target, node, move) {
 
 function addPath(p, stage, name = '', level = 0) {
   const order = stage.lanes.length + 1
-  const label = unique(chainNodes(locate(p, stage).root), name || 'Path ' + order)
+  const label = unique(chainNodes(locate(p, stage).root), name || 'Branch ' + order)
   const lane = create('lane', uid(p), label, { level })
   stage.lanes.push(lane)
   return lane
+}
+
+const branchLevel = 25
+
+// adding a new return should be audible without rewriting the other levels
+// or their modulation. a new pair of dry branches sums to unity.
+function branch(p, stage) {
+  return addPath(p, stage, '', branchLevel)
 }
 
 function insert(p, owner, kind, options = {}, at) {
@@ -68,8 +76,8 @@ function insert(p, owner, kind, options = {}, at) {
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
   fx.splice(at ?? fx.length, 0, node)
   if (kind === 'parallel') {
-    addPath(p, node, '', 100)
-    addPath(p, node)
+    addPath(p, node, '', 50)
+    addPath(p, node, '', 50)
   }
   return node
 }
@@ -78,6 +86,9 @@ function split(p, node) {
   if (node.kind === 'groups') throw Error('Groups receive parts before shared effects')
   const { fx, index, through, part } = locate(p, node)
   const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
+  // wrapping an existing processor must leave its sound alone.
+  stage.lanes[0].level = 100
+  stage.lanes[1].level = 0
   stage.lanes[0].fx.push(...fx.splice(index + 1, 1))
   return stage
 }
@@ -137,6 +148,8 @@ export const chain = {
   requirements,
   fits,
   addPath,
+  branch,
+  branchLevel,
   split,
   move,
   contains,

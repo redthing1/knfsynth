@@ -221,14 +221,13 @@ function focusPath(b, id) {
   const target = get(id)
   const s = editor.session
   const path = chain.path(s.p, s.laneFor(id) || target)
-  const owner = path.at(-1)?.lane || b
   const strip = row('desk-items')
   if (b) {
     strip.append(...dry(b, target, path))
     if (b.fx.length) strip.append(arrow(), outputLevel(b))
     strip.append(destination(b, true), sends(b, true))
   } else strip.append(...outputs(path, target.kind === 'feed' ? target : null))
-  return { strip: browseChain(strip), owner }
+  return browseChain(strip)
 }
 
 function workingChain(id) {

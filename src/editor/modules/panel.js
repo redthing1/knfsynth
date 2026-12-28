@@ -23,7 +23,6 @@ import {
 } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import { addPathButton } from '../workspace/insert_actions.js'
 import { parallelPanel } from './parallel.js'
 import { available } from '../model/assignment.js'
 import { chain } from '../model/chain.js'
@@ -153,8 +152,7 @@ function cap(m, big, stack) {
   if (m.kind === 'ladder') n.append(choice(m, 'poles', { arrows: false }))
   if (['filter', 'body', 'drive', 'chorus'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
-  if (chain.isMixer(m)) n.append(addPathButton(m))
-  n.append(tap(m))
+  if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
       big ? 'Compact ' + m.name : 'Expand ' + m.name,
@@ -332,7 +330,7 @@ function moduleBody(m, big) {
   return mid
 }
 
-function modulePanel(m, big = false) {
+function modulePanel(m, big = false, tree = false) {
   const stack = canDrive(m) && unison(m)
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
@@ -341,7 +339,14 @@ function modulePanel(m, big = false) {
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
   if (chain.isMixer(m)) {
-    card.append(...parallelPanel(m))
+    const nest = tree
+      ? (node) => {
+          const child = modulePanel(node, true, true)
+          child.classList.add('nested-split')
+          return child
+        }
+      : null
+    card.append(...parallelPanel(m, nest))
     return card
   }
   const mid = moduleBody(m, big)
@@ -381,8 +386,8 @@ function busPanel() {
   return card
 }
 
-function fullEditor(m) {
-  return m.kind === 'main' ? busPanel() : modulePanel(m, true)
+function fullEditor(m, tree = false) {
+  return m.kind === 'main' ? busPanel() : modulePanel(m, true, tree)
 }
 
 export { modulePanel, fullEditor, busPanel, drawingLink }

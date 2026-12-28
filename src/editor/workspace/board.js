@@ -1,6 +1,6 @@
-function deskSlots({ focus, kept, slots }, candidates, visible) {
+function deskSlots({ focus, kept, slots }, candidates, visible, extra = 0) {
   // pins can scroll. always make room to bring in one more editor.
-  const limit = Math.max(4, visible, kept.length + 1)
+  const limit = Math.max(Math.max(4, visible) - extra, kept.length + 1)
   const order = [...new Set([...kept, ...candidates, focus])]
   const wanted = new Set([focus])
   for (const id of order) {

@@ -32,11 +32,11 @@ In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring**
 
 ## Follow the signal
 
-On Desk the top row follows the selected path. In [Kiln](../web/index.html#kiln/desk), click **Lip** inside Rim. Drag **Fire** onto **Mix** in the top row to distort the whole sum. Click **Lip** again, then drag **Fire** back onto **Rim**. Each merge symbol marks a return.
+Open [Kiln](../web/index.html#kiln/desk). Felt plays through Amp and splits three ways. Choose **Lip** on Rim, then drag **Fire** to the **Join** row. All three branches now go through Fire. Drag it back onto Rim. Hold a branch’s headphones to listen before its fader. The meter shows the input in grey and the return in green.
 
-Use the headphones in **+ FX** to compare processors in place. A new parallel path starts at zero. The picker then lets you hear that path before its fader. Turn it up to include it in the mix.
+Use **+ FX** on a branch to work on that branch alone. **Split** puts an effect before the branches, **Join** puts it just after they meet, and **+ FX · End** appends to the chain. Hold the headphones in the picker to compare effects in place.
 
-To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
+**+ FX → Parallel** starts two equal branches. **+ Branch** adds another at 25%. Choose **Parallel** inside a branch for another split. To wrap an existing effect, right-click it and choose **Put in parallel**. Its new dry branch starts at zero so you can blend it in.
 
 To reuse a processor or a split, choose **+ FX → Borrow FX**. Search for **Kiln**. **Shell** brings all three paths with their modulation. **Fire** brings just the drive and its controls. Hold **Hear** to listen in the receiving patch. You can also right-click a processor and copy it, then paste from **+ FX**.
 

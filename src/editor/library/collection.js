@@ -105,8 +105,8 @@ function candidates(entries, eligible) {
   })
 }
 
-export function effectCandidates(entries, patch, part) {
-  const room = chain.freeSlots(patch, part)
+export function effectCandidates(entries, patch, part, reserved = 0) {
+  const room = chain.freeSlots(patch, part) - reserved
   return candidates(entries, ({ inserts }) =>
     inserts.filter((fx) => chain.accepts(part, room, fx)).map(processorRow)
   )

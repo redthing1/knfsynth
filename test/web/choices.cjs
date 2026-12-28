@@ -175,6 +175,7 @@ test('a silent branch is audible before its fader without touching the running m
   const s = sound('init')
   const part = s.group[0]
   const branch = insertChoice(s, part, 'parallel').commit().lanes[1]
+  branch.level = 0
   const subpath = insertChoice(s, branch, 'parallel').commit().lanes[0]
   const prior = copy(s.p)
   const filter = insertChoice(s, subpath, 'ladder')
@@ -269,4 +270,32 @@ test('inserting on one drum stroke affects only its sound and matches the auditi
   assert.notDeepEqual(play(patch, true), play(s.p, true))
   resonator.commit()
   assert.deepEqual(patch, s.p)
+})
+
+test('A fresh split stays at unity. Branch and join additions are audible in their exact position', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const dry = play(s.p)(2600).samples
+  const split = insertChoice(s, part, 'parallel').commit()
+  assert.deepEqual(
+    split.lanes.map((l) => l.level),
+    [50, 50]
+  )
+  assert.equal(difference(play(s.p)(2600).samples, dry), 0)
+  const tail = insertChoice(s, part, 'drive').commit()
+  const branch = insertChoice(s, split, 'filter')
+  const trial = branch.hear()
+  const voice = branch.commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(split.lanes[2].fx[0], voice)
+  assert.ok(split.lanes[2].level > 0)
+  assert.ok(difference(dry, play(s.p)(2600).samples) > 1e-4)
+  const after = insertChoice(s, part, 'ladder', 1).commit()
+  const before = insertChoice(s, part, 'filter', 0).commit()
+  assert.deepEqual(part.fx, [before, split, after, tail])
+  s.undo()
+  assert.deepEqual(
+    s.group[0].fx.map((m) => m.id),
+    [split.id, after.id, tail.id]
+  )
 })

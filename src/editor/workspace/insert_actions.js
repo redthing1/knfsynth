@@ -1,5 +1,5 @@
 import { effectsFor } from '../../knf/patch/catalog.js'
-import { cmd, short } from '../fabric/elements.js'
+import { cmd, short, row } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
@@ -36,33 +36,51 @@ function limit(button, room) {
   return button
 }
 
-function insertButton(owner, { compact = false, name } = {}) {
-  const label = name || 'Insert into ' + (owner?.name || 'shared output')
-  const b = owner?.kind === 'lane' ? part(owner.id) : owner
-  const room = freeSlots(b)
-  const build = () => addFx(owner, b, room)
-  const button = compact
-    ? moduleMenu(label, build, '', 'key add-insert', 'plus')
-    : moduleMenu(label, build, owner?.kind === 'lane' ? '+ FX · ' + owner.name : '+ FX')
-  if (!compact && owner?.kind === 'lane') button.classList.add('lane-insert')
-  return limit(button, room)
+function insertButton(owner, { name, index, destination, text } = {}) {
+  const branch = owner?.kind === 'parallel'
+  const lane = owner?.kind === 'lane'
+  const parent = branch || lane ? part(owner.id) : owner
+  const room = freeSlots(parent) - Number(branch)
+  const label =
+    name ||
+    (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
+  const captionText = text || (branch ? '+ Branch' : '+ FX')
+  const caption =
+    destination ||
+    (branch ? owner.name + ' · New branch at ' + chain.branchLevel + '%' : lane ? owner.name : '')
+  const build = () => {
+    const options = addFx({ owner, index, name: caption }, parent, room)
+    if (branch) options.unshift(cmd('Dry branch', () => newPath(owner)))
+    if (caption && options.length) options[0].heading = row('module-listen', caption)
+    return options
+  }
+  const button = moduleMenu(label, build, captionText, 'key add-insert')
+  if (branch) button.dataset.newLane = owner.id
+  if (index != null) {
+    button.dataset.insertGap = index
+    button.dataset.owner = owner?.id || ''
+  }
+  return limit(button, room + Number(branch))
 }
 
-function addFx(owner, parent, room) {
+function addFx(target, parent, room) {
+  const { owner, index } = target
   const s = editor.session
-  const effects = effectsFor(parent)
-  const options = effects.map((kind) => insertItem(owner, kind))
-  if (room >= 3) options.push(insertItem(owner, 'parallel'))
-  if (!owner && groups.canAdd(s.p)) options.push(cmd('Group parts…', () => editGroup()))
+  const options = room > 0 ? effectsFor(parent).map((kind) => insertItem(owner, kind, index)) : []
+  if (room >= 3) options.push(insertItem(owner, 'parallel', index))
+  if (!owner && index == null && groups.canAdd(s.p))
+    options.push(cmd('Group parts…', () => editGroup()))
   return [
-    ...pasteEffects(owner, parent),
+    ...pasteEffects(owner, parent, index, room),
     ...(parent ? scoped(options) : options),
-    cmd('Borrow FX…', () => browse('fx', owner))
+    ...(room > 0 ? [cmd('Borrow FX…', () => browse('fx', target))] : [])
   ]
 }
 
 function newPath(stage) {
-  edit('Add parallel path', (p) => chain.addPath(p, stage))
+  edit('Add dry branch', (p) =>
+    editor.session.localize(chain.branch(p, stage), part(stage.id)?.pad, p)
+  )
 }
 
 function addPathButton(stage) {
@@ -71,9 +89,7 @@ function addPathButton(stage) {
       short('New output group', '+ Group', () => editGroup()),
       freeSlots(null)
     )
-  const button = short('Add path to ' + stage.name, '+ Path', () => newPath(stage))
-  button.dataset.newLane = stage.id
-  return limit(button, freeSlots(part(stage.id)))
+  return insertButton(stage)
 }
 
 function move(p, node, target, at) {
@@ -177,7 +193,7 @@ function insertActions(node) {
       )
     )
   if (node.kind === 'parallel') {
-    if (room) list.push(cmd('Add path', () => newPath(node)))
+    if (room) list.push(cmd('Add dry branch · ' + chain.branchLevel + '%', () => newPath(node)))
     list.push(cmd('Capture balance as macro', () => captureBalance(node)))
     list.push(cmd('Put all paths in series', () => flatten(node)))
   }
@@ -192,7 +208,9 @@ function insertActions(node) {
 }
 
 function insertDrop(node, target, pointer) {
-  const spot = target?.closest('[data-insert],[data-lane],[data-new-lane],[data-join],[data-part]')
+  const spot = target?.closest(
+    '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part]'
+  )
   if (!spot) return
   if (spot.disabled) return
   const keys = spot.dataset
@@ -216,14 +234,20 @@ function insertDrop(node, target, pointer) {
         (source?.pad && s.local && !part(stage.id) ? ' · ' + strokeLabel(s) : ''),
       commit: () =>
         edit('Move to new path', (patch) => {
-          const lane = chain.addPath(patch, stage)
+          const lane = chain.branch(patch, stage)
           return move(patch, node, lane.fx)
         })
     }
   }
 
   let fx, index, side, label, targetPart
-  if (keys.insert || keys.join) {
+  if (keys.insertGap != null) {
+    const owner = get(keys.owner)
+    targetPart = owner && part(owner.id)
+    fx = owner?.fx || p.bus
+    index = +keys.insertGap
+    label = node.name + ' · ' + spot.title
+  } else if (keys.insert || keys.join) {
     const anchor = get(keys.join || keys.insert)
     if (!anchor || node === anchor) return
     const here = chain.locate(p, anchor)

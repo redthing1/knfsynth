@@ -43,6 +43,11 @@ export function browseChain(content) {
 // mixer preserve its active row, even if the title scrolls out of view.
 function showEditor(node, region) {
   if (!node || !region) return
+  const tree = node.closest('[data-paths]')
+  if (tree) {
+    into(node.querySelector('.return-strip.current') || node, tree)
+    node = tree.closest('.module')
+  }
   const row =
     node.offsetHeight > region.clientHeight &&
     node.querySelector('.return-strip.current,.feed-strip.current')

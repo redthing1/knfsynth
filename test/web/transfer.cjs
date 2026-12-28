@@ -114,6 +114,7 @@ test('a stereo processor belongs on the bus and an output assignment stays with 
   assert.deepEqual(s.p, before)
   const stage = s.edit('Split', (p) => insert(p, null, 'parallel'))
   const path = stage.lanes[1]
+  path.level = 0
   const choice = pasteChoice(s, path, room)
   const preview = choice.hear()
   assert.equal(preview.monitor, path.id)

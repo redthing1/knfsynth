@@ -37,16 +37,18 @@ export function moduleTarget(intent, receiver) {
     }
   }
   if (intent === 'fx') {
-    const part = s.owners.get(receiver?.id)
+    const { owner, index, name } = receiver
+    const part = s.owners.get(owner?.id)
     return {
       part,
       title: 'Borrow FX',
       list: 'Effects',
       button: 'Add FX',
-      destination: receiver?.kind === 'lane' && receiver.name,
-      entries: (entries) => effectCandidates(entries, s.p, part),
+      destination: name,
+      entries: (entries) =>
+        effectCandidates(entries, s.p, part, owner?.kind === 'parallel' ? 1 : 0),
       capture: copyInsert,
-      choose: (data) => pasteChoice(s, receiver, data)
+      choose: (data) => pasteChoice(s, owner, data, index)
     }
   }
 }

@@ -1,3 +1,4 @@
+import { chain } from '../model/chain.js'
 import { menu } from '../fabric/controls.js'
 import {
   div,
@@ -131,10 +132,15 @@ function sidebar() {
   }
 }
 
-function addButtons(b, owner = b) {
+function addButtons(b) {
   const actions = row('builders')
   if (b) actions.append(addSound(b))
-  actions.append(insertButton(owner))
+  const split = (b?.fx || editor.session.p.bus).some(chain.isMixer)
+  const end = b?.name || 'Shared'
+  const settings = split
+    ? { name: 'Add effect at end of ' + end, destination: end + ' · End', text: '+ FX · End' }
+    : {}
+  actions.append(insertButton(b, settings))
   return actions
 }
 
@@ -175,6 +181,15 @@ function rackRow(b) {
   return block
 }
 
+// a split belongs to the branch containing it. on Desk one routing
+// panel owns that whole tree, including any pinned nested mixers.
+function panelRoot(id) {
+  const m = get(id)
+  if (!m || !chain.isMixer(m)) return id
+  const { through } = chain.locate(editor.session.p, m)
+  return through[0]?.stage.id || id
+}
+
 function desk() {
   const { view, session } = editor
   const board = div('board')
@@ -194,31 +209,42 @@ function desk() {
     }
 
     const { cols, rows } = deskSpace(board.parentNode)
-    const focus = session.panelId(view.focus)
+    const focus = panelRoot(session.panelId(view.focus))
     const owner = part(focus)
-    const order = [
-      ...workingChain(view.focus),
-      ...devices(owner),
-      ...devices(),
-      ...session.group.flatMap(devices)
-    ]
+    const near = workingChain(view.focus)
+    const order = [...near, ...devices(owner), ...devices(), ...session.group.flatMap(devices)]
+    const candidates = order.map((m) => panelRoot(m.id))
+    const selected = get(focus)
+    const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)
+    const graph = mixer && get(panelRoot(mixer.id))
+    const wide =
+      cols >= 2 &&
+      !!graph &&
+      (graph.lanes.length > 3 ||
+        graph.kind === 'groups' ||
+        graph.lanes.some((lane) => lane.fx.length > 2 || lane.fx.some(chain.isMixer)))
+    board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
+    const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]
     const next = deskSlots(
-      { focus, kept: view.kept, slots: view.slots },
-      order.map((m) => m.id),
-      cols * rows
+      { focus, kept, slots: view.slots },
+      candidates,
+      cols * rows,
+      wide ? 1 : 0
     )
 
     const mounted = new Map([...board.children].map((node) => [node.dataset.module, node]))
     for (const [id, node] of mounted) if (!next.includes(id)) node.remove()
     next.forEach((id, i) => {
-      const node = mounted.get(id) ?? fullEditor(get(id))
+      const node = mounted.get(id) ?? fullEditor(get(id), true)
+      node.classList.toggle('tall-split', wide && id === graph.id)
       const here = board.children[i]
       if (here !== node) board.insertBefore(node, here ?? null)
     })
 
     view.slots = next
-    const count = Math.min(cols, Math.ceil(next.length / 2))
-    sizeBoard(board, count, next.length)
+    const cells = next.length + Number(wide)
+    const count = Math.min(cols, Math.ceil(cells / 2))
+    sizeBoard(board, count, cells)
   }
   return board
 }
@@ -283,8 +309,8 @@ function context() {
   if (layout === 'Time') region.append(gap(), timeToolbar())
   else if (layout === 'Desk') {
     const b = part(s.panelId(v.focus))
-    const { strip, owner } = focusPath(b, v.focus)
-    region.append(span('desk-owner', b?.name || 'Shared'), strip, addButtons(b, owner))
+    const strip = focusPath(b, v.focus)
+    region.append(span('desk-owner', b?.name || 'Shared'), strip, addButtons(b))
     // selection scrolls the strip synchronously, including keyboard jumps.
     paintControls(strip)
     if (v.kept.length)
@@ -326,7 +352,12 @@ function swapEditor(id) {
     : [m, ...devices(b).filter((item) => item.lanes)]
   for (const node of affected) {
     const big = layout === 'Desk' || v.detail.has(node.id)
-    card(node.id)?.replaceWith(modulePanel(node, big))
+    if (layout === 'Desk' && panelRoot(node.id) !== node.id) continue
+    const previous = card(node.id)
+    if (!previous) continue
+    const next = modulePanel(node, big, layout === 'Desk')
+    if (previous.classList.contains('tall-split')) next.classList.add('tall-split')
+    previous.replaceWith(next)
   }
 
   if (b) {
