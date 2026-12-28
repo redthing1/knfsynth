@@ -32,6 +32,30 @@ test('adding movement at a destination creates one undoable, stroke-specific ass
   assert.deepEqual(s.p, after)
 })
 
+test('new depth follows a short stroke and accepts pitch movement in cents', () => {
+  const s = new Session(library.get('emptyKit').open().patch)
+  s.select(s.pad, 'B')
+  const amp = s.group[0].amp
+  s.update(amp, 'd', 0.42)
+  const timing = s.addModulation('macro', amp.id, 'd')
+  const amount = s.param(timing, 'amount')
+  assert.equal(amount.value, 0.21)
+  assert.equal(amount.format(), '0.21 ms')
+  amount.nudge(1, true)
+  assert.ok(amount.value > 0.21 && amount.value < 0.23)
+  s.select(s.pad, 'A')
+  assert.notEqual(s.val(amp, 'd'), 0.42)
+
+  const v = new Session(library.get('bronze').open().patch)
+  const ring = v.group[0].fx[0]
+  const { link } = v.connect('pressure', ring.id, 'tune')
+  const pitch = v.param(link, 'amount')
+  assert.equal(pitch.parse('10.5 ct'), 0.105)
+  assert.equal(pitch.parse('-1 st'), -1)
+  assert.equal(pitch.secondary(0.105), '10.5 ct')
+  assert.equal(pitch.format(0.105), '0.105 st')
+})
+
 test('connecting the other stroke enables its own power and keeps the first response', () => {
   const s = new Session(library.get('emptyKit').open().patch)
   const connect = () => s.connect('velocity', s.group[0].amp.id, 'level')

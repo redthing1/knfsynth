@@ -12,6 +12,7 @@ class Parameter {
   #start
   #formatter
   #parser
+  #center
 
   constructor({
     name,
@@ -21,6 +22,7 @@ class Parameter {
     initial = min,
     home = initial,
     log = false,
+    centerScale,
     unit = '',
     alternate,
     digits,
@@ -47,6 +49,14 @@ class Parameter {
     ) {
       throw new RangeError('Invalid control range for ' + name)
     }
+    // a symmetric log scale gives fine travel through zero and still
+    // reaches the extremes in one drag. only the control position bends.
+    if (centerScale !== undefined) {
+      if (!Number.isFinite(centerScale) || centerScale <= 0 || min !== -max || log || step)
+        throw new RangeError('Invalid center scale for ' + name)
+      this.#center = { scale: centerScale, extent: Math.asinh(max / centerScale) }
+    }
+
     const precision = digits ?? (step && Number.isInteger(step) ? 0 : 2)
     if (!Number.isInteger(precision) || precision < 0 || precision > 100)
       throw new RangeError('Invalid display precision for ' + name)
@@ -70,11 +80,19 @@ class Parameter {
   fraction(v = this.value) {
     const { min, max } = this
     const n = clip(v, min, max)
+    if (this.#center) {
+      const { scale, extent } = this.#center
+      return 0.5 + (0.5 * Math.asinh(n / scale)) / extent
+    }
     return this.log ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
   }
 
   at(fraction) {
     const t = clip(fraction, 0, 1)
+    if (this.#center) {
+      const { scale, extent } = this.#center
+      return this.clamp(scale * Math.sinh((2 * t - 1) * extent))
+    }
     const { min, max } = this
     return this.clamp(this.log ? min * (max / min) ** t : min + (max - min) * t)
   }
@@ -82,7 +100,9 @@ class Parameter {
   format(v = this.value) {
     if (this.#formatter) return this.#formatter(v)
     if (this.options) return this.options[v].name
-    return Number(v.toFixed(this.digits)) + (this.unit ? ' ' + this.unit : '')
+    const small = !this.step && Math.abs(v) < 1
+    const digits = small ? Math.max(this.digits, this.#center ? 3 : 2) : this.digits
+    return Number(v.toFixed(digits)) + (this.unit ? ' ' + this.unit : '')
   }
 
   secondary(v = this.value, other = this.alternate?.()) {

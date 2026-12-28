@@ -7,6 +7,8 @@ test('linear, bipolar and logarithmic controls round-trip native values', () => 
   for (const config of [
     { min: 0, max: 1 },
     { min: -24, max: 24 },
+    { min: -2000, max: 2000, centerScale: 0.5 },
+    { min: -72, max: 72, centerScale: 0.25 },
     { min: 20, max: 20000, log: true }
   ]) {
     const p = new Parameter({ name: 'Frequency', ...config })
@@ -17,6 +19,38 @@ test('linear, bipolar and logarithmic controls round-trip native values', () => 
     assert.equal(p.fraction(-10e5), 0)
     assert.equal(p.fraction(10e5), 1)
   }
+})
+
+test('small signed depths stay readable and editable on a full-range dial', () => {
+  const depth = new Parameter({
+    name: 'Depth',
+    min: -2000,
+    max: 2000,
+    centerScale: 0.5,
+    digits: 1,
+    unit: 'ms'
+  })
+  assert.equal(depth.at(0.5), 0)
+  assert.equal(depth.fraction(0), 0.5)
+  assert.equal(depth.at(1), 2000)
+  assert.equal(depth.at(0), -2000)
+  assert.equal(depth.format(-0.19), '-0.19 ms')
+  const n = depth.at(0.5 + 0.1 / 128)
+  assert.ok(n > 0 && n < 0.01)
+  assert.notEqual(depth.format(n), depth.format(0))
+  depth.set(-0.19)
+  depth.nudge(-1, true)
+  assert.ok(depth.value > -0.21 && depth.value < -0.19)
+  assert.equal(depth.format(184.23), '184.2 ms')
+  const strike = new Parameter({
+    name: 'Decay',
+    min: 0.1,
+    max: 6000,
+    log: true,
+    digits: 1,
+    unit: 'ms'
+  })
+  assert.equal(strike.format(0.42), '0.42 ms')
 })
 
 test('a whole drag is one change, while observers see each value', () => {
@@ -98,6 +132,8 @@ test('invalid ranges and non-finite edits cannot corrupt the value', () => {
     { log: true },
     { min: 2, max: 2 },
     { step: -1 },
+    { min: -1, centerScale: 0 },
+    { min: -2, centerScale: 1 },
     { options: [] },
     { digits: -2 }
   ]) {

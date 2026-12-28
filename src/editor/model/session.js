@@ -1,5 +1,5 @@
 import { fields, shapes, labels } from '../../knf/patch/catalog.js'
-import { Parameter } from '../fabric/parameter.js'
+import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
@@ -405,6 +405,17 @@ class Session {
     return links?.find((l) => this.val(l, 'on')) || links?.[0]
   }
 
+  newConnection(source, to, key) {
+    const link = route(this.p, source, to, key)
+    const target = this.byId.get(to)
+    const field = spec(this.p, target, key)
+    // a sub-millisecond strike should still sound like a strike when
+    // adding movement. use the current stroke's time as the reference.
+    if (field.log && field.unit === 'ms')
+      link.amount = Math.min(link.amount, this.val(target, key) * 0.5)
+    return this.localize(link, this.owners.get(to)?.pad)
+  }
+
   connect(from, to, key) {
     const existing = this.connection(from, to, key)
     if (existing) {
@@ -415,17 +426,14 @@ class Session {
 
     const source = this.byId.get(from)
     if (!source) throw Error('Unknown modulation source')
-    const link = this.edit('Connect ' + source.name, (p) =>
-      this.localize(route(p, from, to, key), this.owners.get(to)?.pad)
-    )
+    const link = this.edit('Connect ' + source.name, () => this.newConnection(from, to, key))
     return { link, state: 'added' }
   }
 
   addModulation(kind, to, key) {
     return this.edit('Connect ' + labels[kind], (p) => {
       const source = addMod(p, kind)
-      const link = route(p, source, to, key)
-      return this.localize(link, this.owners.get(to)?.pad)
+      return this.newConnection(source, to, key)
     })
   }
 
@@ -475,10 +483,12 @@ class Session {
     p?.set(value, true)
     return true
   }
-  // the same percentage also has a physical range when an oscillator
-  // drives phase or frequency. the current stroke can change that mode.
-  depthUnits(m, key) {
-    if (m.kind === 'route' && key === 'amount') return this.depthUnits(this.byId.get(m.to), m.key)
+  depthUnits(m, key, unit) {
+    if (m.kind === 'route' && key === 'amount') {
+      if (unit === 'st') return () => scaledUnit('ct', 100)
+      return this.depthUnits(this.byId.get(m.to), m.key)
+    }
+    // the current stroke can change the oscillator's input mode.
     if (key !== 'depth' || !m.to) return
     return () => inputUnits(this.val(m, 'link'))
   }
@@ -491,7 +501,7 @@ class Session {
     const p = new Parameter({
       ...def,
       ...beatSettings(this, m, k),
-      alternate: this.depthUnits(m, k),
+      alternate: this.depthUnits(m, k, def.unit),
       initial: read(this.p, m, k, scope),
       home: def.initial,
       change: () => {

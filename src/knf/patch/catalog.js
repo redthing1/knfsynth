@@ -547,10 +547,14 @@ function carries(a, b, key) {
 const canDrive = (m) => oscillators.includes(m?.kind)
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
-const routeDepth = (t) =>
-  number('Depth', 0, -t.span, t.span, t.logPitch ? 'st' : t.unit, 0, {
+function routeDepth(t) {
+  const unit = t.logPitch ? 'st' : t.unit
+  const centerScale = unit === 'st' ? 0.25 : unit === 'ms' && t.span >= 100 ? 0.5 : undefined
+  return number('Depth', 0, -t.span, t.span, unit, 0, {
+    centerScale,
     digits: t.span > 100 ? 1 : 2
   })
+}
 
 export {
   nodeIds,
