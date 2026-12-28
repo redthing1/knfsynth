@@ -39,6 +39,12 @@
       "dock": "Strip",
       "hold": 780
     },
+    "flume": {
+      "category": "Lead",
+      "first": 60,
+      "dock": "Motion",
+      "hold": 890
+    },
     "crosswind": {
       "title": "Crosswind",
       "category": "Sweep",
