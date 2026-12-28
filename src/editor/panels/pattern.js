@@ -29,7 +29,7 @@ import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { say } from '../workspace/messages.js'
 import { browse } from '../library/browser.js'
-import { padTarget, poke, strokeTabs, tempoControl } from './play.js'
+import { padTarget, poke, strike, strokeTabs, tempoControl } from './play.js'
 
 const movements = () => atStrike(editor.session.p)
 const free = (m, e) => {
@@ -152,8 +152,12 @@ function audition({ id: preview, key, v, pad, alt }) {
   editor.audio.hit({ id, preview, key, v, pad, alt })
 }
 
+function alternate(pad, e) {
+  const s = editor.session
+  return e.shiftKey || (s.pad === pad?.id && s.scope === 'B')
+}
+
 function cells(seq, key, pad) {
-  const { session: s, view: v } = editor
   const steps = div('steps')
   const events = new Map()
   for (const e of seq.events)
@@ -166,9 +170,9 @@ function cells(seq, key, pad) {
       name + ' · ' + (i + 1) + stroke,
       '',
       (e) => {
-        if (!ev) add(i, { pad, key, alt: e.shiftKey || (s.pad === pad?.id && s.scope === 'B') })
+        if (!ev) add(i, { pad, key, alt: alternate(pad, e) })
         else if (pad && e.shiftKey) changeHit('Alternate stroke', ev, (hit) => (hit.alt = !hit.alt))
-        else if (e.shiftKey || v.event === ev.id) remove(ev)
+        else if (e.shiftKey || editor.view.event === ev.id) remove(ev)
         else pick(ev)
       },
       'cell'
@@ -185,7 +189,11 @@ function cells(seq, key, pad) {
 function drums(seq, table) {
   const s = editor.session
   for (const pad of s.p.pads) {
-    const name = short('Edit ' + pad.name, pad.name, () => selectPad(pad.id, ''), 'lane-name')
+    const hear = (e) => {
+      if (s.pad !== pad.id) selectPad(pad.id)
+      strike(pad, alternate(pad, e))
+    }
+    const name = short('Play ' + pad.name, pad.name, hear, 'lane-name')
     const label = pressed(padTarget(name, pad), s.pad === pad.id)
     table.append(row('beat-lane', label, cells(seq, pad.key, pad)))
   }
