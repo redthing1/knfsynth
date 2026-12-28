@@ -345,7 +345,6 @@ const defs = {
     tilt: percent('Tilt'),
     odd: percent('Odd'),
     split: number('Split', 9, 2, 24, '', 0, { step: 1 }),
-    high: range('Hi send'),
     top: range('Highs', 100),
     low: range('Lows', 100),
     ...stackControls
@@ -493,7 +492,6 @@ const defs = {
     wait: ms('Onset', 0, 500),
     level: db('Level', -5),
     pan: percent('Pan'),
-    send: { ...range('Echo', 0), hint: 'Send to Echo independently of the main output' },
     gate: choice('Trigger', ['Key down', 'Key up']),
     length: ms('Hold', 0, 1800),
     duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 }),
@@ -554,12 +552,13 @@ const defs = {
   },
   echo: {
     on: toggle,
-    time: time('Delay', 325, echoLimit),
+    time: time('Time', 325, echoLimit),
     sync,
     feedback: range('Feedback', 34),
     tone: hz('Tone', 3600, 180, 17500),
     width: range('Stereo', 72),
-    level: db('Return', -7),
+    level: db('Wet level'),
+    mix: range('Mix', 20),
     spread: percent('Offset', 26)
   },
   main: {
@@ -787,7 +786,7 @@ const limits = {
   parts: 64,
   pads: 32,
   chain: 32,
-  bus: 20,
+  bus: 24,
   modulators: 96,
   macroSlots: 8,
   heldKeys: 256,
@@ -802,7 +801,7 @@ const limits = {
 // saved files use names. the renderer reserves ids above the editor's serial range.
 const inputs = fixed.map((m) => m.id)
 const nodeIds = Object.fromEntries(
-  [...inputs, 'main', 'echo', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
+  [...inputs, 'main', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
 )
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // A drawing is one editable value. The arrays are large enough that it
@@ -821,7 +820,7 @@ const shapes = {
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive']
-const stereoEffects = ['chorus', 'room']
+const stereoEffects = ['chorus', 'echo', 'room']
 const effects = [...voiceEffects, ...stereoEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)
 // Reusing a definition object declares a common parameter. Identical

@@ -25,7 +25,8 @@ import { copyParts, localParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
 import { scoped, changeOrder, rename } from './commands.js'
 import { chain } from '../model/chain.js'
-import { outputAction, sendAction, sourceOutputs, bandOutputs } from './groups.js'
+import { sendAction } from './sends.js'
+import { outputAction, sourceOutputs, bandOutputs } from './groups.js'
 import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
@@ -135,7 +136,7 @@ function moduleActions(m) {
     return cmd(label, () => listen(m.id, band))
   }
   const list = [listenTo(), keep, cmd('Rename', () => rename(m))]
-  if (m.kind === 'amp') list.push(listenTo('send'), outputAction([b]), sendAction([b]))
+  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]))
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
@@ -147,6 +148,7 @@ function moduleActions(m) {
       cmd((separated(m) ? portName(m) : 'Output') + ' · ' + dest.output, (anchor) =>
         openCommands(anchor, 'Route ' + m.name, dest.options)
       ),
+      sendAction([b], { from: m.id }),
       copyModule(m, b)
     )
     if (bandName(m)) {
@@ -183,7 +185,7 @@ function moduleActions(m) {
     list.push(...routes)
   }
   if (b) list.push({ ...copyAction(b, 'Copy ' + b.name + ' part'), separate: true })
-  if (!['echo', 'amp'].includes(m.kind) && (!ms?.includes(m) || ms.length > 1))
+  if (m.kind !== 'amp' && (!ms?.includes(m) || ms.length > 1))
     list.push(cmd('Remove ' + m.name, () => s.edit('Remove ' + m.name, (p) => remove(p, m))))
   return list
 }

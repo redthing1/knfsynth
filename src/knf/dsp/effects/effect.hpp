@@ -15,6 +15,7 @@ struct filter_slot;
 struct resonator_state;
 struct modal_energy;
 class chorus;
+class delay;
 class room;
 class string_state;
 
@@ -54,6 +55,7 @@ struct effect_block {
   effect_probe probe{};
   bool before_amp{};
   std::span<const float> driver{};
+  double bpm{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};
@@ -74,6 +76,7 @@ class effect {
       pair<return_gain>,
       string_state,
       chorus,
+      delay,
       room>
       states;
 

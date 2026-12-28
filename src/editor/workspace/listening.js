@@ -9,7 +9,8 @@ import {
   harmonicSelection,
   tableGroupName,
   contactSelection,
-  val
+  val,
+  sendName
 } from './context.js'
 import { harmonicRange, isolate } from '../model/harmonics.js'
 import { contact } from '../model/contact.js'
@@ -92,13 +93,12 @@ function tapName(m, band) {
   if (band === 'contact') return 'Selected contact'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
-  if (m.kind === 'amp') return band === 'send' ? 'Echo input' : m.name + ' output'
-  if (m.kind === 'echo') return 'Echo return'
+  if (m.kind === 'amp') return m.name + ' output'
   return m.name
 }
 
 function tap(m, band = '') {
-  const name = m.kind === 'feed' ? part(m.id).name + ' → ' + get(m.to).name : tapName(m, band)
+  const name = m.kind === 'feed' ? sendName(m) + ' → ' + get(m.to).name : tapName(m, band)
   const el = icon(
     'Listen to ' + name + ' alone',
     'headphones',

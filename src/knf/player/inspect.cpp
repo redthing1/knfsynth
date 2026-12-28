@@ -90,6 +90,9 @@ void show_layer(
   const auto describe = [&](const target& control) {
     report(sink, control, control.read(current, note.scope, note.controls, &local).values);
   };
+  for (const auto& copy : layer.copies) {
+    describe(copy.controls);
+  }
   for (const auto& send : layer.sends) {
     describe(send.controls);
   }
@@ -172,7 +175,6 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       }
     }
     report_shared(loaded->output);
-    report_shared(loaded->echo);
     for (auto& effect : loaded->bus) {
       report_shared(effect.controls);
       measure(sink, effect, mix.listening().solo ? 1 : 0, true);

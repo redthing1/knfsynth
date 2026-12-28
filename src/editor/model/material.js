@@ -114,8 +114,7 @@ function attach(data) {
 }
 
 function checked(file) {
-  documents.check(file)
-  return file
+  return documents.check(file)
 }
 
 function sides(data) {
@@ -197,8 +196,8 @@ function fillDefaults(p) {
   }
 }
 
-function open(file) {
-  const decoded = documents.open(file)
+function open(input) {
+  const { file, frames: decoded } = documents.open(input)
   const { recordings = [], ...body } = file
   const data = copy(body)
   const patches = data.sides || [data]

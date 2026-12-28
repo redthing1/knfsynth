@@ -236,9 +236,9 @@ test('Linden changes which echo ducks without changing the dry strings', () => {
   const hit = { keys: [61, 68, 75], velocity: 90, gate: 6250, frames: 48000 }
   const first = renderNote(send, hit)
   const second = renderNote(ret, hit)
-  const arrival = Math.floor(send.echo.time * 48)
+  const arrival = Math.floor(send.bus.at(-1).lanes[0].fx[0].time * 48)
   assert.deepEqual(first.subarray(0, arrival), second.subarray(0, arrival))
-  send.echo.on = ret.echo.on = 0
+  send.bus.at(-1).on = ret.bus.at(-1).on = 0
   const dry = renderNote(send, hit)
   assert.deepEqual(dry, renderNote(ret, hit))
 

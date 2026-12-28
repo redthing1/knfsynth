@@ -35,20 +35,23 @@ test('One short attack can sustain a note on the source side of Amp', () => {
   assert.deepEqual(p, dry)
 })
 
-test('Listening to Amp follows its position with an independent Echo tap', () => {
+test('Listening to Amp follows its position while a send follows the whole chain', () => {
   const p = build('Tap')
   const b = addPart(p)
-  const at = (band) => play(p, b.amp, band)(3072).samples
+  const lane = groups.addReturn(p, 'Tail', [b])
+  const feed = groups.feed(b, lane)
+  feed.level = 0
+  const at = (target = b.amp) => play(p, target)(3072).samples
   const dry = at()
   const filter = insert(p, b, 'sweep', { cut: 210 })
   assert.deepEqual(at(), dry)
   assert.ok(dry.some((v) => v !== 0))
-  assert.ok(at('send').every((v) => v === 0))
+  assert.ok(at(feed).every((v) => v === 0))
 
   chain.move(p, filter, b.fx, 0)
   assert.notDeepEqual(at(), dry)
-  b.amp.send = 100
-  assert.deepEqual(at('send'), at())
+  feed.level = 100
+  assert.deepEqual(at(feed), at())
 })
 
 test('A whole split moves as one stage, including modulation, with source groups first', () => {

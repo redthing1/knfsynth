@@ -11,7 +11,8 @@ import { removePad } from '../model/compose.js'
 import { address, unique, partOf, clamp } from '../model/patch.js'
 import { copyPad } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
-import { outputAction, sendAction } from '../workspace/groups.js'
+import { sendAction } from '../workspace/sends.js'
+import { outputAction } from '../workspace/groups.js'
 import { choosePad, createPad } from '../workspace/build.js'
 import { editor, clipboard } from '../workspace/context.js'
 import {
@@ -110,8 +111,7 @@ export function strokeActions(d, scope) {
   const field = scope === 'B' ? 'alt' : 'main'
   const key = d.id + scope
   const list = []
-  if (editor.session.local !== key)
-    list.push(cmd('Edit ' + d[field], () => selectPad(d.id, scope)))
+  if (editor.session.local !== key) list.push(cmd('Edit ' + d[field], () => selectPad(d.id, scope)))
   list.push(cmd('Rename ' + d[field] + '…', () => renameStroke(d, field)))
   if (hasOverrides(key)) list.push(cmd('Restore shared values', () => restoreStroke(key)))
   return list
@@ -122,7 +122,10 @@ function padActions(d) {
   const rename = () =>
     ask('Pad name', d.name, (text) => {
       s.edit('Rename pad', (p) => {
-        d.name = unique(p.pads.filter((t) => t !== d), text)
+        d.name = unique(
+          p.pads.filter((t) => t !== d),
+          text
+        )
       })
     })
   const trigger = () =>

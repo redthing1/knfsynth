@@ -1,3 +1,4 @@
+import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
 import { menu } from '../fabric/controls.js'
 import {
@@ -29,6 +30,7 @@ import { together } from '../panels/together.js'
 import { rename } from './commands.js'
 import { insertButton } from './insert_actions.js'
 import { addSound } from './source_picker.js'
+import { sendButton } from './sends.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor, harmonicSelection } from './context.js'
@@ -135,6 +137,7 @@ function addButtons(b) {
   const end = b?.name || 'Shared'
   const settings = split ? { name: 'Add effect at end of ' + end, text: '+ FX · End' } : {}
   actions.append(insertButton(b, settings))
+  if (b) actions.append(sendButton(b))
   return actions
 }
 
@@ -187,6 +190,24 @@ function panelRoot(id) {
   return through[0]?.stage.id || id
 }
 
+function tallMixer(graph) {
+  if (
+    graph.lanes.some(
+      (lane) =>
+        lane.fx.length > 2 ||
+        lane.fx.some((fx) => chain.isMixer(fx) && !editor.view.collapsed.has(fx.id))
+    )
+  )
+    return true
+  if (graph.kind !== 'groups') return graph.lanes.length > 3
+
+  const owner = part(graph.id) || editor.session.p
+  let rows = graph.lanes.length
+  if (graph === groups.mixer(owner) && groups.members(owner).length) rows++
+  for (const lane of graph.lanes) rows += groups.connections(owner, lane).length
+  return rows > 3
+}
+
 function desk() {
   const { view, session } = editor
   const board = div('board')
@@ -215,15 +236,7 @@ function desk() {
     const selected = get(focus)
     const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)
     const graph = mixer && get(panelRoot(mixer.id))
-    const wide =
-      cols >= 2 &&
-      !!graph &&
-      (graph.lanes.length > 3 ||
-        (graph.kind === 'groups' && (!part(graph.id) || graph.lanes.length > 2)) ||
-        graph.lanes.some(
-          (lane) =>
-            lane.fx.length > 2 || lane.fx.some((m) => chain.isMixer(m) && !view.collapsed.has(m.id))
-        ))
+    const wide = cols >= 2 && graph && tallMixer(graph)
     board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
     const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]
     const slots = deskSlots(

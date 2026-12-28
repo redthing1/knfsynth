@@ -143,7 +143,6 @@ test('two imported parts share one independent rule and leave the host performan
   assert.deepEqual(s.p.seq, target.seq)
   assert.deepEqual(s.p.automation, target.automation)
   assert.deepEqual(s.p.bus, target.bus)
-  assert.deepEqual(s.p.echo, target.echo)
   assert.equal(s.p.mods.length, target.mods.length + bundle.mods.length)
   assert.equal(s.p.links.length, target.links.length + bundle.links.length)
 
@@ -197,7 +196,10 @@ test('a damper belongs to the receiving pad across strokes, copies and compariso
   s.duplicate()
   s.param(s.padData, 'cutAt').reset()
   const file = media.comparison(s, {})
-  assert.deepEqual(file.sides.map((p) => p.pads[3].cutAt), [91, 1])
+  assert.deepEqual(
+    file.sides.map((p) => p.pads[3].cutAt),
+    [91, 1]
+  )
   media.open(file)
 })
 

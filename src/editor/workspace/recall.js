@@ -72,7 +72,7 @@ function capture(s, v, layout) {
 
 const array = (a) => (Array.isArray(a) ? a : [])
 const paths = (a) =>
-  array(a).filter((x) => typeof x === 'string' && /^(n[1-9]\d*|echo|main)\.[a-zA-Z]+$/.test(x))
+  array(a).filter((x) => typeof x === 'string' && /^(n[1-9]\d*|main)\.[a-zA-Z]+$/.test(x))
 // Treat display preferences as hints. Unknown controls or a stale
 // selection must never prevent two valid patches from opening.
 function apply(s, v, r) {
@@ -81,7 +81,7 @@ function apply(s, v, r) {
   if (s.kit && p.pads.some((d) => d.id === r.pad))
     s.select(r.pad, ['A', 'B'].includes(r.stroke) ? r.stroke : '')
   const editors = new Set(
-    [...s.group.flatMap(constituents), ...chainNodes(p.bus), p.echo, p.main]
+    [...s.group.flatMap(constituents), ...chainNodes(p.bus), p.main]
       .filter((m) => m.kind !== 'lane' && m.kind !== 'feed')
       .map((n) => n.id)
   )

@@ -42,8 +42,8 @@ double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
 
 void route_outputs(
     part_audio& audio,
-    const path& layer,
-    part_timing& timing,
+    path& layer,
+    unsigned voice,
     const render_time& time,
     node_id probe,
     auto read
@@ -53,6 +53,29 @@ void route_outputs(
     return;
   }
 
+  const auto level = [&](const auto& wire) {
+    const auto& settings = read(wire.controls).values;
+    return settings.on() ? settings.level() * .01 : 0.;
+  };
+
+  auto& timing = layer.timing[voice];
+  audio.slew = route_slew(time.rate);
+  const auto move = [&](unsigned slot, double& previous, double amount) {
+    const double from = timing.attack == onset::started ? previous : amount;
+    const group_level send{slot, from, amount};
+    previous = send.gain(audio.slew * time.frames);
+    return send;
+  };
+
+  audio.monitor_send.reset();
+  for (unsigned i = 0; i < layer.copies.size(); ++i) {
+    auto& copy = layer.copies[i];
+    audio.sends[i] = move(copy.destination, copy.levels[voice], level(copy));
+    if (copy.controls.spec().id == probe) {
+      audio.monitor_send = i;
+    }
+  }
+
   std::array<double, limits::bus> levels{};
   levels[layer.destination] = 1;
   unsigned tapped = 0;
@@ -60,28 +83,18 @@ void route_outputs(
     if (send.controls.spec().id == probe) {
       tapped = send.destination;
     }
-    const auto& settings = read(send.controls).values;
-    if (settings.on()) {
-      levels[send.destination] = settings.level() * .01;
-    }
+    levels[send.destination] = level(send);
   }
 
-  // a new strike starts at its intended balance. held notes slew from
-  // the actual level reached, including through a move followed by undo.
-  audio.slew = route_slew(time.rate);
   for (unsigned i = 0; i < layer.outputs; ++i) {
     auto& previous = timing.levels[i];
-    const double from = timing.attack == onset::started ? previous : levels[i];
-    if (from || levels[i]) {
-      const group_level output{i, from, levels[i]};
+    if (previous || levels[i]) {
+      const auto output = move(i, previous, levels[i]);
       audio.outputs[audio.count++] = output;
       if (tapped && tapped == i) {
         audio.capture = part_audio::probe::group;
         audio.tapped = output;
       }
-      previous = output.gain(audio.slew * time.frames);
-    } else {
-      previous = 0;
     }
   }
 }
@@ -150,7 +163,6 @@ void part_audio::apply_envelope(
   // shift backwards so a delayed onset consumes no samples before its first frame.
   const auto apply = [skip, tap_gain](dsp::source_mix& channel, unsigned i, double level) {
     channel.dry[i] = float(channel.dry[i - skip] * level);
-    channel.send[i] = float(channel.send[i - skip] * level);
     if (tap_gain > 0) {
       channel.tap[i] = float(channel.tap[i - skip] * level * tap_gain);
     }
@@ -160,6 +172,12 @@ void part_audio::apply_envelope(
       for (unsigned end = time.frames; end > skip; --end) {
         const unsigned i = end - 1;
         const double level = curve(age + i * 1000. / time.rate);
+        for (auto& band : copies()) {
+          band.left[i] = float(band.left[i - skip] * level);
+          if constexpr (wide) {
+            band.right[i] = float(band.right[i - skip] * level);
+          }
+        }
         apply(left, i, level);
         if constexpr (wide) {
           apply(right, i, level);
@@ -173,6 +191,9 @@ void part_audio::apply_envelope(
       channel.clear(skip);
       std::fill_n(channel.tap.begin(), skip, 0);
     };
+    for (auto& band : copies()) {
+      band.clear(skip);
+    }
     silence(left);
     if (stereo) {
       silence(right);
@@ -232,6 +253,10 @@ activity renderer::render(
 
   audio.stereo = timing.stereo;
   audio.left.clear(time.frames);
+  audio.copy_count = unsigned(layer.copies.size());
+  for (auto& copy : audio.copies()) {
+    copy.clear(time.frames);
+  }
   if (audio.stereo) {
     audio.right.clear(time.frames);
   }
@@ -309,15 +334,11 @@ activity renderer::render(
 
   capture |= process(position::after_amp, time.frames);
   audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
-  route_outputs(audio, layer, timing, time, listen.probe, read);
+  route_outputs(audio, layer, note.slot, time, listen.probe, read);
   timing.attack = onset::started;
   audio.level =
       signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
   audio.pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
-  audio.send_gain = amp.send() * .01;
-  if (listen_amp && listen.outlet == 1) {
-    audio.capture = part_audio::probe::send;
-  }
   return activity::sounding;
 }
 } // namespace knf::player

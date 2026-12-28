@@ -31,6 +31,7 @@ public:
     std::span<const signal> inputs{};
     bool before_amp{};
     std::span<const dsp::sample_block> taps{};
+    double bpm{};
   };
 
   bool process(
@@ -114,6 +115,7 @@ private:
         dsp::effect_probe probe = {}
     ) noexcept {
       dsp::effect_block block{audio, input, io.frames, listen.measure, probe, io.before_amp};
+      block.bpm = io.bpm;
       if (node.driver && !io.taps.empty()) {
         block.driver = std::span(io.taps[*node.driver]).first(io.frames);
       }

@@ -3,6 +3,9 @@
 #include "knf/dsp/block.hpp"
 #include "knf/patch/module.hpp"
 
+#include <memory>
+#include <span>
+
 namespace knf::dsp {
 
 struct delay_taps {
@@ -14,24 +17,22 @@ struct delay_taps {
 class delay {
   struct tap {
     double samples{}, level{};
-    std::vector<float> history;
+    std::unique_ptr<float[]> history;
 
-    void follow(double target, double tone, unsigned head, unsigned filled) noexcept;
+    tap();
+
+    void follow(
+        double target, double tone, unsigned head, unsigned filled, unsigned size
+    ) noexcept;
   };
 
   tap left, right;
   unsigned head{}, filled{};
 
 public:
-  explicit delay(double sample_rate);
   void reset() noexcept;
-  void process(
-      const control_values&,
-      double rate,
-      double bpm,
-      unsigned frames,
-      const stereo& send,
-      stereo& wet
+  void run(
+      const control_values&, double rate, double bpm, std::span<float> l, std::span<float> r
   ) noexcept;
 };
 

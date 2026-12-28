@@ -26,7 +26,6 @@ function chord() {
   const b = addPart(p, 'osc', 'Air', '', { shape: 1, pitch: 5 }, { s: 80, pan: 23 })
   const low = addPart(p, 'osc', 'Bass', '', { shape: 2, pitch: -12 }, { s: 90, pan: 36 })
   p.main.level = -24
-  p.echo.on = 0
   return { p, a, b, low }
 }
 
@@ -116,7 +115,6 @@ test('reassigning a held note eases into a group and undo follows the current ba
     { shape: 0, width: 0, pitch: -12 },
     { a: 1, d: 1, s: 100 }
   )
-  p.echo.on = 0
   const quiet = groups.add(p, [], 'Quiet')
   quiet.level = 0
   groups.add(p, [], 'Spare')
@@ -332,7 +330,6 @@ test('a send and its modulation can belong to just one drum stroke', () => {
   const p = build('Throw', 'Drum')
   const pad = addPad(p, 'Snare', 38)
   const b = addPart(p, 'noise', 'Wire', pad.id, { seed: 8 })
-  p.echo.on = 0
   p.main.level = -18
   const play = (alt) => strike(p, { keys: [38], pad: pad.id, alt, frames })
   const hit = play(false)

@@ -23,13 +23,17 @@ function destination(s, target) {
 
 function inputs(s, patch, group) {
   if (!group) return patch.parts
-  const routed = patch.parts.filter((b) => b.output === group.id || groups.feed(b, group))
+  const routed = patch.parts.filter(
+    (b) => b.output === group.id || b.sends?.some((m) => m.to === group.id)
+  )
   const active = routed.filter((b) => {
     const scope = s.scope && b.pad + s.scope
     if (!partEnabled(b, patch.local[scope])) return false
     if (b.output === group.id) return true
-    const send = groups.feed(b, group)
-    return read(patch, send, 'on', scope) && read(patch, send, 'level', scope)
+    return b.sends.some(
+      (send) =>
+        send.to === group.id && read(patch, send, 'on', scope) && read(patch, send, 'level', scope)
+    )
   })
   return active.length ? active : routed
 }

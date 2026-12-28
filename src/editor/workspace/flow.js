@@ -11,6 +11,7 @@ import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
 import { groupInput } from './groups.js'
+import { sendLink } from './sends.js'
 import { live } from './live.js'
 import { browseChain } from './scroll.js'
 import { open, openField } from './navigation.js'
@@ -18,7 +19,7 @@ import { open, openField } from './navigation.js'
 function devices(b) {
   const p = editor.session.p
   const fx = chainNodes(b ? signalChain(b) : p.bus).filter((m) => m.kind !== 'lane')
-  return b ? [...b.sources, ...fx] : [...fx, p.echo, p.main]
+  return b ? [...b.sources, ...fx] : [...fx, p.main]
 }
 
 function routeNames(stage) {
@@ -40,7 +41,7 @@ function shortcut(m, b, band = false, describe = false) {
     key.title += ' · drag to move the envelope · level and sends stay at the end'
   if (chain.reorderable(m)) key.dataset.insert = m.id
   if (chain.isMixer(m)) {
-    const branches = describe && m.kind === 'parallel' && routeNames(m)
+    const branches = describe && routeNames(m)
     if (branches) {
       key.replaceChildren(span('path-count', symbol('parallel')), span('branch-list', branches))
     } else key.append(span('path-count', symbol('parallel'), m.lanes.length))
@@ -55,7 +56,7 @@ const linked = (m, b, link = '›') => row('flow-step', span('connector', link),
 
 function outputLevel(b) {
   return short(
-    'Open ' + b.name + ' level and send',
+    'Open ' + b.name + ' level',
     'Level',
     () => openField(b.amp.id, 'level'),
     'node-button'
@@ -88,7 +89,12 @@ function series(list, b, continued = false, path = []) {
   return list.flatMap((m, i) => {
     const current = edge?.stage === m
     const button = shortcut(m, b, false, !current)
-    const node = continued || i ? row('flow-step', arrow(), button) : button
+    const copy =
+      m.kind === 'groups' &&
+      !b &&
+      !m.lanes.some((lane) => groups.members(editor.session.p, lane).length)
+    const node =
+      continued || i ? row('flow-step', copy ? span('connector', '+') : arrow(), button) : button
     if (!current) return node
     const { lane } = edge
     return [node, laneLink(lane), ...series(lane.fx, b, true, inner), join(m)]
@@ -214,31 +220,9 @@ function destination(b, expanded) {
   return row('flow-line to-shared', span('feed-name', 'Shared'), nodes)
 }
 
-function sends(b, expanded) {
-  const inputs = (b.sends || []).map((m) => {
-    const lane = get(m.to)
-    const send = short(
-      b.name + ' · Send to ' + lane.name,
-      lane.name,
-      () => open(m.id),
-      'node-button send-link'
-    )
-    send.dataset.feed = m.id
-    return live(send, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
-  })
-  const line = row('flow-line to-send', span('feed-name', 'Send'), inputs)
-  if (!expanded) return inputs.length ? line : null
-
-  const echo = shortcut(editor.session.p.echo)
-  echo.classList.add('send-link')
-  line.append(echo)
-  return live(line, (n) => {
-    const s = editor.session
-    echo.hidden =
-      !hasLevel(s, b.amp, 'send') &&
-      !b.sources.some((m) => m.kind === 'wave' && hasLevel(s, m, 'high'))
-    n.hidden = !inputs.length && echo.hidden
-  })
+function sends(b) {
+  if (!b.sends?.length) return []
+  return b.sends.map((send) => row('flow-line to-send', sendLink(send)))
 }
 
 function flow(b) {
@@ -252,29 +236,32 @@ function flow(b) {
     const source = get(fx.driver)
     lane.append(row('audio-edge', shortcut(source, b), filterLink(source, fx), shortcut(fx, b)))
   }
-  lane.append(div('quick-flow dry-flow', dry(b), destination(b, false), sends(b, false)))
+  lane.append(div('quick-flow dry-flow', dry(b), destination(b, false), sends(b)))
   return lane
 }
 
 function outputs(path = [], send) {
-  const { bus, echo, main } = editor.session.p
-  const name = groups.mixer(editor.session.p) ? 'Parts' : 'Dry'
-  let input = span('feed-name', name)
-  if (send) {
-    const from = part(send.id)
-    input = short(
-      'Open ' + partName(from),
-      from.name + ' · Send',
-      () => open(from.amp.id),
-      'node-button send-link'
+  const { bus, main } = editor.session.p
+  const stages = [...bus, main]
+  const first = path[0]
+  if (first?.stage.kind !== 'groups')
+    return [row('flow-line', span('feed-name', 'Parts'), series(stages, null, true, path))]
+
+  // a sent copy skips everything before its own return.
+  const { lane, stage } = first
+  const input = send ? sendLink(send, true) : groupInput(lane)
+  const rest = stages.slice(stages.indexOf(stage) + 1)
+  return [
+    row(
+      'flow-line',
+      input,
+      arrow(),
+      laneLink(lane),
+      series(lane.fx, null, true, path.slice(1)),
+      join(stage),
+      series(rest, null, true)
     )
-    input.dataset.feed = send.id
-    live(input, (n) => n.classList.toggle('bypassed', !val(send, 'on')))
-  } else if (path[0]?.stage.kind === 'groups') input = groupInput(path[0].lane)
-  const primary = row('flow-line', input, series([...bus, main], null, true, path))
-  if (path.length) return [primary]
-  const aux = row('flow-line', span('feed-name', 'Send'), series([echo, main], null, true))
-  return [primary, aux]
+  ]
 }
 
 function sharedFlow() {
@@ -297,7 +284,7 @@ function focusPath(b, id) {
     }
     strip.append(...dry(b, target, path))
     if (b.fx.length) strip.append(arrow(), outputLevel(b))
-    strip.append(destination(b, true), sends(b, true))
+    strip.append(destination(b, true), ...sends(b))
   } else strip.append(...outputs(path, target.kind === 'feed' ? target : null))
   return browseChain(strip)
 }
@@ -322,6 +309,16 @@ function workingChain(id) {
     if (lane.stage.kind === 'groups' && part(id))
       near.push(...groups.members(part(id), lane.lane), ...groups.bandMembers(part(id), lane.lane))
   }
+  const connection = active || (lane?.stage.kind === 'groups' && lane.lane)
+  if (connection && !part(connection.id)) {
+    const s = editor.session
+    const wires = groups.connections(s.p, connection)
+    const from = get(id).kind === 'feed' ? get(id) : wires.length === 1 ? wires[0] : null
+    if (from) near.unshift(get(from.from) || part(from.id).amp)
+    const position = s.p.bus.indexOf(lane?.stage || m)
+    near.push(s.p.bus[position + 1] || s.p.main)
+  }
+
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
   if (m.driver) near.unshift(get(m.driver))

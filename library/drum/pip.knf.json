@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Pip",
   "device": "Drum",
-  "serial": 181,
+  "serial": 189,
   "parts": [
     {
       "id": "n6",
@@ -44,7 +44,6 @@
         "wait": 0,
         "level": -4,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 496
       }
@@ -89,7 +88,6 @@
         "wait": 0,
         "level": -7,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 247
       }
@@ -140,7 +138,6 @@
         "wait": 0,
         "level": -6,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 91
       }
@@ -203,7 +200,6 @@
         "wait": 0,
         "level": -6,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 261
       }
@@ -265,10 +261,19 @@
         "wait": 0,
         "level": -5,
         "pan": 0,
-        "send": 6,
         "gate": 0,
         "length": 249
-      }
+      },
+      "sends": [
+        {
+          "id": "n185",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 6,
+          "to": "n183"
+        }
+      ]
     },
     {
       "id": "n33",
@@ -316,7 +321,6 @@
         "wait": 0,
         "level": -4,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 109
       }
@@ -378,7 +382,6 @@
         "wait": 0,
         "level": -12,
         "pan": -16,
-        "send": 0,
         "gate": 0,
         "length": 150
       }
@@ -429,7 +432,6 @@
         "wait": 4,
         "level": -16,
         "pan": -8,
-        "send": 0,
         "gate": 0,
         "length": 108
       }
@@ -491,10 +493,19 @@
         "wait": 0,
         "level": -13,
         "pan": 17,
-        "send": 7,
         "gate": 0,
         "length": 399
-      }
+      },
+      "sends": [
+        {
+          "id": "n186",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 7,
+          "to": "n183"
+        }
+      ]
     },
     {
       "id": "n51",
@@ -542,7 +553,6 @@
         "wait": 0,
         "level": -16,
         "pan": 4,
-        "send": 0,
         "gate": 0,
         "length": 239.70000000000002
       }
@@ -587,10 +597,19 @@
         "wait": 0,
         "level": -9,
         "pan": -21,
-        "send": 15,
         "gate": 0,
         "length": 194
-      }
+      },
+      "sends": [
+        {
+          "id": "n187",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 15,
+          "to": "n183"
+        }
+      ]
     },
     {
       "id": "n66",
@@ -638,7 +657,6 @@
         "wait": 0,
         "level": -7,
         "pan": -9,
-        "send": 0,
         "gate": 0,
         "length": 112
       }
@@ -689,7 +707,6 @@
         "wait": 0,
         "level": 1,
         "pan": -38,
-        "send": 0,
         "gate": 0,
         "length": 88
       }
@@ -740,7 +757,6 @@
         "wait": 10,
         "level": 1,
         "pan": 31,
-        "send": 0,
         "gate": 0,
         "length": 88
       }
@@ -791,10 +807,19 @@
         "wait": 22,
         "level": -1,
         "pan": 0,
-        "send": 12,
         "gate": 0,
         "length": 273
-      }
+      },
+      "sends": [
+        {
+          "id": "n188",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 12,
+          "to": "n183"
+        }
+      ]
     },
     {
       "id": "n86",
@@ -866,7 +891,6 @@
         "wait": 0,
         "level": -3,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 547
       }
@@ -929,10 +953,19 @@
         "wait": 0,
         "level": -14,
         "pan": 19,
-        "send": 12,
         "gate": 0,
         "length": 385
-      }
+      },
+      "sends": [
+        {
+          "id": "n189",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 12,
+          "to": "n183"
+        }
+      ]
     },
     {
       "id": "n99",
@@ -980,7 +1013,6 @@
         "wait": 0,
         "level": -11,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 105
       }
@@ -1429,18 +1461,6 @@
       "n100.level": -16
     }
   },
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 250,
-    "feedback": 17,
-    "tone": 5100,
-    "width": 72,
-    "level": -12,
-    "spread": 31
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -1475,6 +1495,37 @@
       "tone": 6900,
       "mix": 40,
       "trim": -2
+    },
+    {
+      "id": "n182",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n183",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n184",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 250,
+              "feedback": 17,
+              "tone": 5100,
+              "width": 72,
+              "level": -12,
+              "spread": 31,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
     }
   ],
   "seq": {
@@ -2490,7 +2541,7 @@
     {
       "name": "Sweep",
       "pad": "n60",
-      "fields": ["n62.pitch", "n65.amount", "n64.d", "n62.d", "n67.level", "n62.send"]
+      "fields": ["n62.pitch", "n65.amount", "n64.d", "n62.d", "n67.level", "n187.level"]
     },
     {
       "name": "Reed",

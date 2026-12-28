@@ -1,4 +1,5 @@
 'use strict'
+const { insert } = require('../../src/editor/model/chain.js')
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { engine, math } = require('./setup.cjs')
@@ -26,7 +27,6 @@ const { limits } = require('../../src/knf/patch/catalog.js')
 
 function table() {
   const p = build('Scan')
-  p.echo.on = 0
   const b = addPart(p, 'table', 'Reed', '', { width: 0 }, { a: 0.1, d: 1, s: 100 })
   return { p, b, m: b.sources[0] }
 }
@@ -257,8 +257,7 @@ test('an isolated frame follows live phase and warp while the patch and its ster
   Object.assign(m, { seek: 5, warp: -32, width: 19, unison: 5, stereo: 78, scatter: 54 })
   const driver = addSource(p, b, 'osc', 'Driver')
   Object.assign(driver, { to: m.id, depth: 12, level: 0, ratio: 2 })
-  p.echo.on = 1
-  b.amp.send = 27
+  insert(p, null, 'echo', { mix: 27 })
   const live = play(p)
   const untouched = play(p)
   const locked = copy(p)

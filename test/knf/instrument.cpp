@@ -46,22 +46,23 @@ void envelope_slices() {
     const signal::envelope reference(amp, gate);
     for (double age : {0., 300., gate - .25, gate, gate + .125}) {
       part_audio audio{};
+      audio.copy_count = 1;
       audio.left.dry.fill(1);
-      audio.left.send.fill(-.5f);
+      audio.copied[0].left.fill(-.5f);
       audio.left.tap.fill(1);
       audio.stereo = true;
       audio.right.dry.fill(-.25f);
-      audio.right.send.fill(.5f);
+      audio.copied[0].right.fill(.5f);
       audio.right.tap.fill(-1);
       audio.apply_envelope(amp, time, age == 0 ? 4 : 0, age, gate, .72);
 
       for (unsigned i = 0; i < time.frames; ++i) {
         const double level = reference(age + i * .125);
         CHECK(audio.left.dry[i] == float(level));
-        CHECK(audio.left.send[i] == float(-.5 * level));
+        CHECK(audio.copied[0].left[i] == float(-.5 * level));
         CHECK(audio.left.tap[i] == float(.72 * level));
         CHECK(audio.right.dry[i] == float(-.25 * level));
-        CHECK(audio.right.send[i] == float(.5 * level));
+        CHECK(audio.copied[0].right[i] == float(.5 * level));
         CHECK(audio.right.tap[i] == float(-.72 * level));
       }
     }
@@ -179,9 +180,8 @@ void live_changes() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts.front();
   layer.inserts.emplace_back(module_spec{module_kind::filter, 4});
-  layer.amp.base[param::send] = 63;
   data.inserts.emplace_back(module_spec{module_kind::drive, 5});
-  data.echo.base[param::time] = 8;
+  data.inserts.emplace_back(module_spec{module_kind::echo, 15}).module.base[param::time] = 8;
 
   instrument edited(48000), reference(48000);
   block a, b;
@@ -275,8 +275,7 @@ void return_from_audition() {
 
 void live_phrase() {
   auto data = fixture::simple_patch();
-  data.parts[0].amp.base[param::send] = 63;
-  data.echo.base[param::time] = 8;
+  data.inserts.emplace_back(module_spec{module_kind::echo, 15}).module.base[param::time] = 8;
   data.modulators.emplace_back(module_kind::lfo, 4).base[param::clock] = 2;
 
   pattern start;

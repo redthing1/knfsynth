@@ -1,5 +1,6 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
@@ -118,6 +119,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<filter_slot>(count);
   } else if (kind == module_kind::chorus) {
     states.prepare<chorus>(count);
+  } else if (kind == module_kind::echo) {
+    states.prepare<delay>(count);
   } else if (kind == module_kind::room) {
     states.prepare<room>(count);
   } else if (kind == module_kind::string) {
@@ -191,6 +194,7 @@ void effect::process(
           sides[ch].combine(m, rate, block.samples(ch), source, block.measure);
         }
       },
+      [&](delay& line) { line.run(m, rate, block.bpm, block.samples(0), block.samples(1)); },
       [&](auto& stereo) { stereo.run(m, rate, block.samples(0), block.samples(1)); }
   );
 }

@@ -21,7 +21,6 @@ const { groups } = require('../../src/editor/model/groups.js')
 
 function start(kind = 'transistor', before = false) {
   const p = build('Sidebands')
-  p.echo.on = 0
   const part = addPart(
     p,
     'osc',

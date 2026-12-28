@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Ferro",
   "device": "Voice",
-  "serial": 47,
+  "serial": 51,
   "parts": [
     {
       "id": "n1",
@@ -187,12 +187,21 @@
         "wait": 0,
         "level": -2.6,
         "pan": 0,
-        "send": 14,
         "gate": 0,
         "length": 0,
         "duration": 100,
         "pitch": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n51",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 14,
+          "to": "n49"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -476,19 +485,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 322,
-    "sync": 0,
-    "feedback": 22,
-    "tone": 2328,
-    "width": 75,
-    "level": -8,
-    "spread": 26
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -516,6 +512,38 @@
       "cut": 203,
       "width": 95,
       "mix": 19
+    },
+    {
+      "id": "n48",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n49",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n50",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 322,
+              "sync": 0,
+              "feedback": 22,
+              "tone": 2328,
+              "width": 75,
+              "level": -8,
+              "spread": 26,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
     }
   ],
   "seq": {

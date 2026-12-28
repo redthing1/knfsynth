@@ -5,6 +5,7 @@
 #include <set>
 
 namespace knf::document::detail {
+std::string convert_returns(value root);
 module_kind kind_of(value item);
 bool asset_name(value id);
 

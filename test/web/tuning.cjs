@@ -23,7 +23,6 @@ const { validate } = require('../../src/editor/model/material.js')
 
 function voice() {
   const p = build('Companions')
-  p.echo.on = 0
   addPart(p, 'osc', 'Pair', '', { pitch: 7, width: 0, ratio: 1.25 }, { a: 0.1, s: 100 })
   const s = new Session(p)
   const b = s.p.parts[0]
@@ -98,7 +97,6 @@ test('a tuning reference travels with a borrowed source and does not double its 
   const group = copySource(p, b, low)
   const other = build('Borrowed')
   const layer = addPart(other, 'osc', 'Pair', '', { level: 0 }, { a: 0.1, s: 100 })
-  other.echo.on = 0
   const { node, sources } = pasteSource(other, group, layer)
   const ref = sources.find((m) => m.id === node.follows)
   assert.equal(ref.level, 0)

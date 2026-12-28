@@ -5,8 +5,9 @@ import { labels, defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
-import { editor, part, val, partName } from '../workspace/context.js'
-import { groupInput, directInputs, sendActions } from '../workspace/groups.js'
+import { editor, part, val, sendName } from '../workspace/context.js'
+import { sendActions, openSender } from '../workspace/sends.js'
+import { groupInput, directInputs } from '../workspace/groups.js'
 import { level, power } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, addPathButton, laneActions } from '../workspace/insert_actions.js'
@@ -36,17 +37,16 @@ function strip(node, key) {
   return control
 }
 
-function sendRow(b, lane) {
-  const m = groups.feed(b, lane)
-  const label = partName(b)
+function sendRow(m, lane) {
+  const label = sendName(m)
   const line = row(
     'feed-strip',
     span('feed-power', power(m)),
     span('straight', 'Send'),
-    short('Open ' + label, label, () => open(b.amp.id), 'node-button feed-from'),
+    short('Open ' + label, label, () => openSender(m), 'node-button feed-from'),
     tap(m),
     strip(m, 'level'),
-    menu(b.name + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')
+    menu(label + ' → ' + lane.name + ' options', () => sendActions(m), '', 'plain')
   )
   line.dataset.feed = m.id
   return live(line, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -126,7 +126,7 @@ function branch(lane, stage, tools) {
   line.dataset.lane = lane.id
   const path = div(grouped ? 'branch-row group-row' : 'branch-row', line)
   const sends =
-    grouped && !b ? groups.senders(editor.session.p, lane).map((b) => sendRow(b, lane)) : []
+    grouped && !b ? groups.connections(editor.session.p, lane).map((m) => sendRow(m, lane)) : []
   path.append(...sends)
 
   let current = line
@@ -219,7 +219,7 @@ function endpoint(stage, place, input) {
     span(
       'signal-label',
       symbol('merge'),
-      input ? (stage.kind === 'groups' ? 'From' : 'Split') : 'Join'
+      input ? (stage.kind === 'groups' ? 'Main' : 'Split') : 'Join'
     ),
     ...(input ? [connected, arrow(), add, gap(), tap(stage, 'input')] : [add, arrow(), connected])
   )

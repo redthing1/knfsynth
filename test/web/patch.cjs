@@ -561,7 +561,7 @@ test('Retuning a chord swaps the final occupied key only and leaves no hidden ev
 
 test('Chord following survives copying between shared targets and remains local to the route', () => {
   const p = library.get('bass').open().patch
-  const l = addRoute(p, 'velocity', p.echo, 'level', -12)
+  const l = addRoute(p, 'velocity', p.bus.at(-1).lanes[0].fx[0], 'level', -12)
   l.follow = 2
   const copy = copyResponse(p, l)
   const shared = pasteResponse(p, copy, p.main, 'level')

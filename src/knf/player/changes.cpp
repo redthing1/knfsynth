@@ -96,6 +96,18 @@ struct group_order {
 
   void apply(path& to, const path& from) const noexcept {
     to.timing = from.timing;
+    for (auto& send : to.copies) {
+      const auto previous =
+          std::ranges::find(from.copies, send.controls.spec().id, [](const auto& item) {
+            return item.controls.spec().id;
+          });
+      if (previous != from.copies.end()) {
+        send.levels = previous->levels;
+      } else {
+        send.levels.fill(0.);
+      }
+    }
+
     for (auto& slot : to.timing) {
       if (slot.attack != onset::started) {
         continue;

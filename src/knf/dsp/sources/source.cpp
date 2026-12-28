@@ -192,12 +192,10 @@ void source_voices::render(
 
 void source_mix::clear(unsigned frames) noexcept {
   std::fill_n(dry.begin(), frames, 0);
-  std::fill_n(send.begin(), frames, 0);
 }
 
 void source_mix::duplicate(const source_mix& other, unsigned frames, bool tapped) noexcept {
   std::copy_n(other.dry.begin(), frames, dry.begin());
-  std::copy_n(other.send.begin(), frames, send.begin());
   if (tapped) {
     std::copy_n(other.tap.begin(), frames, tap.begin());
   }
@@ -224,7 +222,7 @@ void source_voices::mix(
     const source_output& out,
     source_destinations destinations
 ) noexcept {
-  auto [left, right, lane, band] = destinations;
+  auto [left, right, lane, band, copies, buffers] = destinations;
   const auto& m = model.values;
   if (!m.on()) {
     return;
@@ -286,12 +284,19 @@ void source_voices::mix(
       }
     }
   }
-  if (model.kind() == module_kind::wave && m.high() > 0) {
-    add(out.detail,
-        out.detail_side,
-        left.send,
-        right ? &right->send : nullptr,
-        {gain * m.high() * .01, 0});
+  // sends tap the same level and pan ramps as the audible outlet.
+  // each destination is a private copy until the envelope has played.
+  for (const auto& copy : copies) {
+    auto& to = buffers[copy.target];
+    auto* r = right ? &to.right : nullptr;
+    if (copy.port != source_port::band) {
+      add(out.audio, out.side, to.left, r, volume);
+    }
+    if (copy.port != source_port::full) {
+      const ramp scale =
+          copy.port == source_port::band ? volume : ramp{-volume.start, -volume.step};
+      add(out.detail, out.detail_side, to.left, r, scale);
+    }
   }
 }
 } // namespace knf::dsp

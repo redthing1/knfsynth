@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Slow glass",
   "device": "Voice",
-  "serial": 40,
+  "serial": 46,
   "automation": ["n1", "n2", "n3", "n4"],
   "parts": [
     {
@@ -32,7 +32,6 @@
           "tilt": 3,
           "odd": 0,
           "split": 9,
-          "high": 28,
           "top": 100,
           "low": 100,
           "frames": [
@@ -70,10 +69,21 @@
         "wait": 0,
         "level": -8,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n44",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 28,
+          "to": "n42",
+          "from": "n10",
+          "outlet": "band"
+        }
+      ]
     },
     {
       "id": "n18",
@@ -151,10 +161,19 @@
         "wait": 0,
         "level": -14,
         "pan": -18,
-        "send": 21,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n45",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 21,
+          "to": "n42"
+        }
+      ]
     },
     {
       "id": "n27",
@@ -211,10 +230,19 @@
         "wait": 0,
         "level": -16,
         "pan": 0,
-        "send": 33,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n46",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 33,
+          "to": "n42"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -311,8 +339,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "velocity",
-      "to": "n10",
-      "key": "high",
+      "to": "n44",
+      "key": "level",
       "amount": 72,
       "via": ""
     },
@@ -367,7 +395,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n4",
-      "to": "echo",
+      "to": "n43",
       "key": "level",
       "amount": 12,
       "via": ""
@@ -458,18 +486,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 489,
-    "feedback": 51,
-    "tone": 7200,
-    "width": 72,
-    "level": -8,
-    "spread": 32
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -482,7 +498,39 @@
     "voices": 16,
     "velocity": 0
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n41",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n42",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n43",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 489,
+              "feedback": 51,
+              "tone": 7200,
+              "width": 72,
+              "level": -8,
+              "spread": 32,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",

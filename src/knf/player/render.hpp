@@ -48,16 +48,24 @@ struct group_level {
 };
 
 struct part_audio {
-  enum class probe { none, tap, send, group };
+  enum class probe { none, tap, group };
 
   dsp::source_mix left, right;
+  std::array<dsp::stereo, limits::bus> copied;
+  std::array<group_level, limits::bus> sends;
+  unsigned copy_count{};
+  std::optional<unsigned> monitor_send;
   bool stereo = false;
-  double level, pan, send_gain;
+  double level, pan;
   std::array<group_level, limits::bus> outputs;
   unsigned count{};
   double slew{};
   probe capture;
   group_level tapped;
+
+  auto copies() noexcept {
+    return std::span(copied).first(copy_count);
+  }
 
   // keep the choice of channel layout outside the sample loops.
   void with_layout(auto run) const noexcept {

@@ -8,11 +8,16 @@ result read_file(
     bool play,
     recordings* collected,
     const recordings* previous = nullptr,
-    editor_drawings tables = {}
+    editor_drawings tables = {},
+    std::string* converted = nullptr
 ) {
   using namespace detail;
   constexpr auto invalid = "Invalid instrument file";
   json file(bytes);
+  auto current = convert_returns(file.root());
+  if (!current.empty()) {
+    file = json(current);
+  }
   const auto root = file.root();
   if (!yyjson_is_obj(root)) {
     return {{}, invalid};
@@ -76,6 +81,9 @@ result read_file(
   if (collected) {
     *collected = std::move(loaded);
   }
+  if (converted) {
+    *converted = std::move(current);
+  }
   return out;
 }
 
@@ -91,8 +99,8 @@ result snapshot(
   return read_file(bytes, play, nullptr, &media, tables);
 }
 
-const char* validate(std::string_view bytes, recordings* collected) {
-  return read_file(bytes, false, collected).error;
+const char* validate(std::string_view bytes, recordings* collected, std::string* converted) {
+  return read_file(bytes, false, collected, nullptr, {}, converted).error;
 }
 
 result prepare(std::string_view bytes, const recordings& available, drawing_cache& cache) {

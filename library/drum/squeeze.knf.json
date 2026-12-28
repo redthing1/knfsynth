@@ -6,7 +6,7 @@
       "version": 1,
       "name": "Squeeze",
       "device": "Drum",
-      "serial": 74,
+      "serial": 79,
       "parts": [
         {
           "id": "n7",
@@ -92,7 +92,6 @@
             "wait": 0,
             "level": -2.2,
             "pan": 0,
-            "send": 0,
             "gate": 0,
             "length": 219,
             "duration": 100
@@ -166,11 +165,20 @@
             "wait": 0,
             "level": -6.3,
             "pan": 0,
-            "send": 18,
             "gate": 0,
             "length": 90,
             "duration": 100
-          }
+          },
+          "sends": [
+            {
+              "id": "n78",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 18,
+              "to": "n76"
+            }
+          ]
         },
         {
           "id": "n34",
@@ -251,11 +259,20 @@
             "wait": 0,
             "level": -1.7,
             "pan": 0,
-            "send": 24,
             "gate": 0,
             "length": 40,
             "duration": 100
-          }
+          },
+          "sends": [
+            {
+              "id": "n79",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 24,
+              "to": "n76"
+            }
+          ]
         }
       ],
       "pads": [
@@ -728,19 +745,6 @@
           "n39.cut": 615
         }
       },
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 1,
-        "time": 157,
-        "feedback": 12,
-        "tone": 3600,
-        "width": 79,
-        "level": -12,
-        "spread": 33,
-        "sync": 0
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -755,7 +759,40 @@
         "velocity": 0,
         "floor": 11.5
       },
-      "bus": [],
+      "bus": [
+        {
+          "id": "n75",
+          "kind": "groups",
+          "name": "Returns",
+          "on": 1,
+          "lanes": [
+            {
+              "id": "n76",
+              "kind": "lane",
+              "name": "Echo",
+              "on": 1,
+              "fx": [
+                {
+                  "id": "n77",
+                  "kind": "echo",
+                  "name": "Delay",
+                  "on": 1,
+                  "time": 157,
+                  "feedback": 12,
+                  "tone": 3600,
+                  "width": 79,
+                  "level": -12,
+                  "spread": 33,
+                  "sync": 0,
+                  "mix": 100
+                }
+              ],
+              "level": 100
+            }
+          ],
+          "mix": 100
+        }
+      ],
       "seq": {
         "id": "loop",
         "kind": "transport",
@@ -1140,7 +1177,7 @@
       "version": 1,
       "name": "Squeeze · Weight",
       "device": "Drum",
-      "serial": 78,
+      "serial": 83,
       "parts": [
         {
           "id": "n7",
@@ -1226,7 +1263,6 @@
             "wait": 0,
             "level": -2.2,
             "pan": 0,
-            "send": 0,
             "gate": 0,
             "length": 219,
             "duration": 100
@@ -1300,11 +1336,20 @@
             "wait": 0,
             "level": -6.3,
             "pan": 0,
-            "send": 18,
             "gate": 0,
             "length": 90,
             "duration": 100
-          }
+          },
+          "sends": [
+            {
+              "id": "n82",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 18,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n34",
@@ -1385,11 +1430,20 @@
             "wait": 0,
             "level": -1.7,
             "pan": 0,
-            "send": 24,
             "gate": 0,
             "length": 40,
             "duration": 100
-          }
+          },
+          "sends": [
+            {
+              "id": "n83",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 24,
+              "to": "n80"
+            }
+          ]
         }
       ],
       "pads": [
@@ -1913,19 +1967,6 @@
           "n39.cut": 615
         }
       },
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 1,
-        "time": 157,
-        "feedback": 12,
-        "tone": 3600,
-        "width": 79,
-        "level": -12,
-        "spread": 33,
-        "sync": 0
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -1940,7 +1981,40 @@
         "velocity": 0,
         "floor": 11.5
       },
-      "bus": [],
+      "bus": [
+        {
+          "id": "n79",
+          "kind": "groups",
+          "name": "Returns",
+          "on": 1,
+          "lanes": [
+            {
+              "id": "n80",
+              "kind": "lane",
+              "name": "Echo",
+              "on": 1,
+              "fx": [
+                {
+                  "id": "n81",
+                  "kind": "echo",
+                  "name": "Delay",
+                  "on": 1,
+                  "time": 157,
+                  "feedback": 12,
+                  "tone": 3600,
+                  "width": 79,
+                  "level": -12,
+                  "spread": 33,
+                  "sync": 0,
+                  "mix": 100
+                }
+              ],
+              "level": 100
+            }
+          ],
+          "mix": 100
+        }
+      ],
       "seq": {
         "id": "loop",
         "kind": "transport",

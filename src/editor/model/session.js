@@ -133,10 +133,9 @@ class Session {
       const split = b.sources.length === 1 && b.fx.find((m) => m.kind === 'parallel')
       return (split || b.sources[0]).id
     }
-    const { bus, echo, main } = this.p
-    if (id === main.id || id === echo.id || chainNodes(bus).some((m) => m.id === id))
-      return this.panelId(id)
-    return bus[0]?.id || echo.id
+    const { bus, main } = this.p
+    if (id === main.id || chainNodes(bus).some((m) => m.id === id)) return this.panelId(id)
+    return bus[0]?.id || main.id
   }
   index() {
     this.byId = new Map(all(this.p).map((m) => [m.id, m]))

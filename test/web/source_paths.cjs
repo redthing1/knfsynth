@@ -21,7 +21,6 @@ const { copy } = require('../../src/editor/model/patch.js')
 
 function bass() {
   const p = build('Bend')
-  p.echo.on = 0
   p.main.level = -26
   const b = addPart(
     p,
@@ -189,7 +188,6 @@ test('one pitch gesture transposes the stack, its filter and the clean oscillato
 
 function divided(kind) {
   const p = build('Split')
-  p.echo.on = 0
   p.main.level = -18
   const b = addPart(
     p,

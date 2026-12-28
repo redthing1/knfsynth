@@ -1,6 +1,6 @@
 import { separated, bandName, connectBand, reunite } from './outlets.js'
 import { labels, limits } from '../../knf/patch/catalog.js'
-import { chain } from './chain.js'
+import { chain, insert } from './chain.js'
 import { clean } from './cleanup.js'
 import { create } from './create.js'
 import { chainNodes, groupMixer as mixer, sendTargets, uid, unique, partOf } from './patch.js'
@@ -36,7 +36,10 @@ function addBand(p, b, m, name) {
   return add(p, [], name, { owner: b, bands: [m] })
 }
 
-const feed = (b, lane) => b.sends?.find((m) => m.to === lane.id)
+const feed = (b, lane, { from, outlet } = {}) =>
+  b.sends?.find((m) => m.to === lane.id && m.from === from && m.outlet === outlet)
+const connections = (p, lane) =>
+  (p.parts || []).flatMap((b) => (b.sends || []).filter((m) => m.to === lane.id))
 const senders = (p, lane) => (p.parts || []).filter((b) => feed(b, lane))
 const canAdd = (p, effects = 0, stage = mixer(p)) =>
   chainNodes(p.fx || p.bus).length + (stage ? 1 : 2) + effects <= (p.fx ? limits.chain : limits.bus)
@@ -66,20 +69,25 @@ function assign(p, parts, lane) {
 
 function send(p, b, lane, settings = {}) {
   check(p, [b], lane)
-  if (!lane || b.output === lane.id) throw Error('Choose a different group for the send')
-  const existing = feed(b, lane)
+  if (!lane || (!settings.from && b.output === lane.id))
+    throw Error('Choose a different group for the send')
+  if (settings.from && !b.sources.some((m) => m.id === settings.from))
+    throw Error('Choose a source in this part')
+  const existing = feed(b, lane, settings)
   if (existing) return existing
+  if (b.sends?.length >= limits.bus) throw Error('No free sends on ' + b.name)
   const m = create('feed', uid(p), labels.feed, { ...settings, to: lane.id })
   b.sends ??= []
   b.sends.push(m)
   return m
 }
 
-const available = (p, b) => targets(p).filter((lane) => lane.id !== b.output && !feed(b, lane))
+const available = (p, b, source = {}) =>
+  targets(p).filter((lane) => (source.from || lane.id !== b.output) && !feed(b, lane, source))
 
 function move(p, b, m, lane) {
   check(p, [b], lane)
-  if (!b.sends?.includes(m) || !available(p, b).includes(lane))
+  if (!b.sends?.includes(m) || !available(p, b, m).includes(lane))
     throw Error('Choose an unused output group')
   m.to = lane.id
 }
@@ -107,8 +115,16 @@ function setMembers(
       continue
     }
     if (!main.has(b) && aux.has(b)) send(p, b, lane)
-    else if (feed(b, lane)) b.sends = b.sends.filter((m) => m.to !== lane.id)
+    else if (feed(b, lane)) b.sends = b.sends.filter((m) => m.from || m.to !== lane.id)
   }
+  clean(p)
+}
+
+function setTaps(p, lane, selected) {
+  const keep = new Set(selected.map(({ part, input }) => feed(part, lane, input)))
+  for (const b of p.parts)
+    if (b.sends) b.sends = b.sends.filter((m) => !m.from || m.to !== lane.id || keep.has(m))
+  for (const { part, input } of selected) send(p, part, lane, input)
   clean(p)
 }
 
@@ -132,6 +148,12 @@ function add(p, parts, name, options = {}) {
 function returnStage(p) {
   const last = p.bus.at(-1)
   return last?.kind === 'groups' ? last : null
+}
+
+function addReturn(p, name, copies = [], effect) {
+  const lane = add(p, [], name, { copies, end: true })
+  if (effect) insert(p, lane, effect, { mix: 100 })
+  return lane
 }
 
 function remove(p, lane) {
@@ -158,15 +180,17 @@ export const groups = {
   members,
   feed,
   senders,
+  connections,
   available,
   move,
   canAdd,
   returnStage,
-  addReturn: (p, name, copies = []) => add(p, [], name, { copies, end: true }),
+  addReturn,
   assign,
   send,
   add,
   addSources: (p, part, sources, name) => add(p, sources, name, { owner: part }),
   setMembers,
+  setTaps,
   remove
 }

@@ -50,7 +50,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 340
       }
@@ -101,7 +100,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 340
       }
@@ -152,7 +150,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 340
       }
@@ -203,7 +200,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 340
       }
@@ -254,7 +250,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 340
       }
@@ -305,7 +300,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 155
       }
@@ -356,7 +350,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 155
       }
@@ -436,18 +429,6 @@
       "n21.pitch": 2,
       "n24.pitch": 2
     }
-  },
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 0,
-    "time": 325,
-    "feedback": 34,
-    "tone": 3600,
-    "width": 72,
-    "level": -7,
-    "spread": 26
   },
   "main": {
     "id": "main",

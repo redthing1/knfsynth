@@ -34,7 +34,6 @@ function strike(drum = false) {
     { seed: 14, level: 74 },
     { a: 0.25, d: 34, s: 0, r: 40 }
   )
-  patch.echo.on = 0
   patch.main.level = -16
   return { patch, part, pad }
 }

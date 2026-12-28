@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Flume",
   "device": "Voice",
-  "serial": 39,
+  "serial": 43,
   "parts": [
     {
       "id": "n5",
@@ -113,11 +113,20 @@
         "wait": 0,
         "level": -5.1,
         "pan": 0,
-        "send": 4,
         "gate": 0,
         "length": 0,
         "duration": 100
-      }
+      },
+      "sends": [
+        {
+          "id": "n43",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 4,
+          "to": "n41"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -374,25 +383,13 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n4",
-      "to": "n6",
-      "key": "send",
+      "to": "n43",
+      "key": "level",
       "amount": 52,
       "via": ""
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 434,
-    "feedback": 29,
-    "tone": 3160,
-    "width": 84,
-    "level": -6.8,
-    "spread": 9
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -407,7 +404,39 @@
     "velocity": -10,
     "floor": 11.5
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n40",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n41",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n42",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 434,
+              "feedback": 29,
+              "tone": 3160,
+              "width": 84,
+              "level": -6.8,
+              "spread": 9,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",

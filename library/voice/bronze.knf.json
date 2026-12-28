@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Bronze keys",
   "device": "Voice",
-  "serial": 30,
+  "serial": 34,
   "automation": ["n1", "n2", "n3", "n4"],
   "parts": [
     {
@@ -60,10 +60,19 @@
         "wait": 0,
         "level": -3,
         "pan": 0,
-        "send": 8,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n34",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 8,
+          "to": "n32"
+        }
+      ]
     },
     {
       "id": "n17",
@@ -110,7 +119,6 @@
         "wait": 0,
         "level": -9,
         "pan": -9,
-        "send": 0,
         "gate": 0,
         "length": 0
       }
@@ -167,7 +175,6 @@
         "wait": 0,
         "level": -12,
         "pan": 21,
-        "send": 0,
         "gate": 1,
         "length": 155
       }
@@ -310,8 +317,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n4",
-      "to": "n8",
-      "key": "send",
+      "to": "n34",
+      "key": "level",
       "amount": 79,
       "via": ""
     },
@@ -345,18 +352,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 202,
-    "feedback": 27,
-    "tone": 3600,
-    "width": 72,
-    "level": -6,
-    "spread": 43
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -369,7 +364,39 @@
     "voices": 16,
     "velocity": 0
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n31",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n32",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n33",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 202,
+              "feedback": 27,
+              "tone": 3600,
+              "width": 72,
+              "level": -6,
+              "spread": 43,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",

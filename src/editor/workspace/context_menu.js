@@ -7,7 +7,7 @@ import { routeActions } from '../panels/connection.js'
 import { padActions, strokeActions } from '../panels/performance.js'
 import { stripAction } from './strip.js'
 import { modActions, partActions, moduleActions } from './actions.js'
-import { sendActions } from './groups.js'
+import { sendActions } from './sends.js'
 import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { follow } from './navigation.js'
@@ -69,10 +69,13 @@ const selector = subjects.map((key) => '[data-' + key + ']').join(',')
 
 export function contextMenus(root) {
   // Leave the playing surface free for sustained hits.
-  holdForMenu(root, `
+  holdForMenu(
+    root,
+    `
     .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
     .pad-select, .mix-name, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
-  `)
+  `
+  )
   onContext(root, (target, point) => {
     if (!editor.session || editor.session.pending || target.closest('dialog')) return
     const plot = point && target.closest('.plot')

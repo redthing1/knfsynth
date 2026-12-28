@@ -30,7 +30,6 @@ function filter(m, key, sr, input) {
     const effect = insert(patch, layer, m.kind)
     Object.assign(effect, m, { id: effect.id })
   }
-  patch.echo.on = 0
   patch.main.level = -36
 
   const player = engine(sr)

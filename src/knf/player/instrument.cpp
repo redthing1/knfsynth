@@ -354,7 +354,7 @@ bool instrument::play_voice(
   }
 
   // an inaudible key can still modulate a shared effect through a last-note route.
-  return controllers.drives_last(loaded->output) || controllers.drives_last(loaded->echo) ||
+  return controllers.drives_last(loaded->output) ||
          std::ranges::any_of(loaded->bus, [this](const insert& effect) {
            return controllers.drives_last(effect.controls);
          });
@@ -425,13 +425,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     }
 
     mix.finish(
-        loaded->bus,
-        shared(),
-        loaded->echo,
-        loaded->output,
-        time.bpm,
-        left.first(frames),
-        right.first(frames)
+        loaded->bus, shared(), loaded->output, time.bpm, left.first(frames), right.first(frames)
     );
 
     if (!loaded->repeats.empty()) {

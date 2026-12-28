@@ -158,7 +158,7 @@ void check_modulation() {
 }
 
 void check_shared_modulation() {
-  module_spec echo(module_kind::echo, ids::echo);
+  module_spec echo(module_kind::echo, 4);
   echo.base[param::level] = -12;
   control_values current;
   target output(echo);

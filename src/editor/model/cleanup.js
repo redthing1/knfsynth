@@ -15,11 +15,16 @@ function outputs(p) {
       if (source.output && !inputs.has(source.output)) delete source.output
       if (source.bandOutput && !inputs.has(source.bandOutput)) source.bandOutput = ''
       reunite(source)
-      for (const v of Object.values(source.variants || {}))
+      for (const v of Object.values(source.variants || {})) {
         if (v.bandOutput && !inputs.has(v.bandOutput)) delete v.bandOutput
+      }
     }
     if (!b.sends) continue
-    b.sends = b.sends.filter((m) => valid.has(m.to) && m.to !== b.output)
+    b.sends = b.sends.filter(
+      (m) =>
+        valid.has(m.to) &&
+        (m.from ? b.sources.some((source) => source.id === m.from) : m.to !== b.output)
+    )
     if (!b.sends.length) delete b.sends
   }
 }

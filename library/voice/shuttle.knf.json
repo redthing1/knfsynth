@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Shuttle",
   "device": "Voice",
-  "serial": 38,
+  "serial": 43,
   "parts": [
     {
       "id": "n1",
@@ -67,13 +67,22 @@
         "wait": 0,
         "level": -1.2,
         "pan": -4,
-        "send": 13,
         "gate": 0,
         "length": 0,
         "duration": 100
       },
       "keyFade": 0,
-      "rule": "n20"
+      "rule": "n20",
+      "sends": [
+        {
+          "id": "n42",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 13,
+          "to": "n40"
+        }
+      ]
     },
     {
       "id": "n6",
@@ -131,12 +140,21 @@
         "wait": 0,
         "level": -21,
         "pan": 34,
-        "send": 0,
         "gate": 0,
         "length": 120,
         "duration": 100
       },
-      "rule": "n20"
+      "rule": "n20",
+      "sends": [
+        {
+          "id": "n43",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 0,
+          "to": "n40"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -551,8 +569,8 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n17",
-      "to": "n2",
-      "key": "send",
+      "to": "n42",
+      "key": "level",
       "amount": 72,
       "via": ""
     },
@@ -596,25 +614,13 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n17",
-      "to": "n9",
-      "key": "send",
+      "to": "n43",
+      "key": "level",
       "amount": 34,
       "via": ""
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 356,
-    "feedback": 32,
-    "tone": 5600,
-    "width": 96,
-    "level": -4,
-    "spread": 96
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -629,7 +635,39 @@
     "floor": 4,
     "restrike": 0
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n39",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n40",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n41",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 356,
+              "feedback": 32,
+              "tone": 5600,
+              "width": 96,
+              "level": -4,
+              "spread": 96,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",
@@ -758,8 +796,8 @@
         "n18.d",
         "n2.d",
         "n9.level",
-        "echo.time",
-        "echo.feedback"
+        "n41.time",
+        "n41.feedback"
       ]
     }
   ]

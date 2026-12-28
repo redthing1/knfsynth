@@ -1,16 +1,12 @@
 #pragma once
 
-#include "knf/dsp/effects/delay.hpp"
 #include "knf/player/render.hpp"
 
 namespace knf::player {
 
 struct stereo_mix {
-  dsp::stereo dry, send, wet;
+  dsp::stereo dry;
   std::array<dsp::stereo, limits::bus> inputs;
-  dsp::delay echo;
-
-  explicit stereo_mix(double rate) : echo(rate) {}
 
   void clear(unsigned frames, unsigned count) noexcept;
 };
@@ -31,13 +27,13 @@ class mixer {
   monitor audition;
 
   void process_bus(
-      std::span<insert>, const shared_controls&, const target& echo, double bpm, unsigned frames
+      std::span<insert>, const shared_controls&, double bpm, unsigned frames
   ) noexcept;
 
 public:
   double peak{};
 
-  explicit mixer(double rate) : rate(rate), full(rate), isolated(rate) {}
+  explicit mixer(double rate) : rate(rate) {}
 
   void reset(std::span<insert>) noexcept;
   void solo(node_id, std::span<insert>) noexcept;
@@ -54,7 +50,6 @@ public:
   void finish(
       std::span<insert>,
       const shared_controls&,
-      const target& echo,
       const target& output,
       double bpm,
       std::span<float> left,

@@ -11,6 +11,8 @@ import {
   routeDepth
 } from '../../knf/patch/catalog.js'
 
+import { outletName } from './outlets.js'
+
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const uid = (p) => 'n' + ++p.serial
 function chainNodes(fx) {
@@ -44,7 +46,6 @@ const modules = (p) => [
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
   ...p.mods,
   ...chainNodes(p.bus),
-  p.echo,
   p.main
 ]
 const all = (p) => [...modules(p), ...p.links, ...p.pads, ...fixed, p.seq, ...p.seq.events]
@@ -54,7 +55,7 @@ const partOf = (p, id) =>
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
 const partTypes = new Set([...synths, ...effectsFor(true), ...mixers, 'lane', 'amp', 'feed'])
-const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'echo', 'main'])
+const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'main'])
 const targetTypes = new Set([...audioTypes, ...motionTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
 const bipolar = (m) => bipolarSources.includes(m?.kind) || m?.id === 'random'
@@ -99,8 +100,9 @@ function title(p, m, k) {
   }
   const b = partOf(p, m.id),
     cap = spec(p, m, k)?.name
+  const input = m.kind === 'feed' && m.from ? outletName(lookup(p, m.from), m.outlet) : ''
   const name = m.kind === 'feed' ? lookup(p, m.to)?.name : m.name
-  return [b && m !== b ? b.name : '', m.kind === 'macro' && cap ? '' : name, cap]
+  return [b && m !== b ? b.name : '', input, m.kind === 'macro' && cap ? '' : name, cap]
     .filter(Boolean)
     .join(' · ')
 }

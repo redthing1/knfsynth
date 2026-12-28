@@ -25,6 +25,10 @@ export function reader(api) {
   function check(data, mode = 0) {
     write(encoder.encode(JSON.stringify(data)))
     verify(api.check(mode))
+    const updated = api.converted_file()
+    if (!updated) return data
+    const bytes = new Uint8Array(api.memory.buffer)
+    return JSON.parse(decoder.decode(bytes.subarray(updated, bytes.indexOf(0, updated))))
   }
 
   function checkEdit(patch, files) {
@@ -73,7 +77,7 @@ export function reader(api) {
   }
 
   function read(data, samplesOnly) {
-    check(data, samplesOnly ? 2 : 1)
+    const file = check(data, samplesOnly ? 2 : 1)
     const frames = new Map()
     try {
       for (const row of samplesOnly ? data : (data.recordings ?? [])) {
@@ -86,7 +90,7 @@ export function reader(api) {
     } finally {
       api.release_samples()
     }
-    return frames
+    return samplesOnly ? frames : { file, frames }
   }
 
   return {

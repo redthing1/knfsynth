@@ -12,7 +12,6 @@ const { play, difference } = require('./support/stereo.cjs')
 
 function experiment(n = 32, over = {}) {
   const p = build('Window')
-  p.echo.on = 0
   p.main.level = -24
   const x = partials(n)
   x.group.fill(1)

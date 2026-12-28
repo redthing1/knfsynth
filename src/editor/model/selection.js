@@ -2,8 +2,8 @@ import { mapOutputs } from './outlets.js'
 import { collect, install, remap } from './movements.js'
 import { chainNodes, constituents, copy, flattenStroke, uid } from './patch.js'
 
-function contents({ parts, processor, sources, drivers }) {
-  if (sources) return sources
+function contents({ parts, processor, sources, drivers, sends = [] }) {
+  if (sources) return [...sources, ...sends]
   if (processor) return [...chainNodes([processor]), ...(drivers || [])]
   return parts.flatMap((b) => [b, ...constituents(b)])
 }
@@ -105,6 +105,7 @@ function restoreSelection(p, bundle, pad, share = false) {
     }
     mapOutputs(s, ids)
   }
+  for (const m of nodes) if (m.kind === 'feed' && m.from) m.from = ids.get(m.from)
   install(p, mods, ids, share)
   for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule
   remap(connections, ids)

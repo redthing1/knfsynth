@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Twelve parts",
   "device": "Voice",
-  "serial": 112,
+  "serial": 127,
   "automation": ["n1", "n2", "n3", "n4"],
   "parts": [
     {
@@ -32,7 +32,6 @@
           "tilt": 3,
           "odd": 0,
           "split": 9,
-          "high": 28,
           "top": 100,
           "low": 100,
           "frames": [
@@ -70,10 +69,21 @@
         "wait": 0,
         "level": -8,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n116",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 28,
+          "to": "n114",
+          "from": "n10",
+          "outlet": "band"
+        }
+      ]
     },
     {
       "id": "n18",
@@ -151,10 +161,19 @@
         "wait": 0,
         "level": -14,
         "pan": -18,
-        "send": 21,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n117",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 21,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n27",
@@ -211,10 +230,19 @@
         "wait": 0,
         "level": -16,
         "pan": 0,
-        "send": 33,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n118",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 33,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n41",
@@ -243,7 +271,6 @@
           "tilt": 3,
           "odd": 0,
           "split": 9,
-          "high": 28,
           "top": 100,
           "low": 100,
           "frames": [
@@ -281,10 +308,21 @@
         "wait": 0,
         "level": -21,
         "pan": -60,
-        "send": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n119",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 28,
+          "to": "n114",
+          "from": "n42",
+          "outlet": "band"
+        }
+      ]
     },
     {
       "id": "n50",
@@ -362,10 +400,19 @@
         "wait": 27,
         "level": -27,
         "pan": -45,
-        "send": 21,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n120",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 21,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n59",
@@ -422,10 +469,19 @@
         "wait": 54,
         "level": -29,
         "pan": -30,
-        "send": 33,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n121",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 33,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n65",
@@ -454,7 +510,6 @@
           "tilt": 3,
           "odd": 0,
           "split": 9,
-          "high": 28,
           "top": 100,
           "low": 100,
           "frames": [
@@ -492,10 +547,21 @@
         "wait": 81,
         "level": -21,
         "pan": -15,
-        "send": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n122",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 28,
+          "to": "n114",
+          "from": "n66",
+          "outlet": "band"
+        }
+      ]
     },
     {
       "id": "n74",
@@ -573,10 +639,19 @@
         "wait": 108,
         "level": -27,
         "pan": 0,
-        "send": 21,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n123",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 21,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n83",
@@ -633,10 +708,19 @@
         "wait": 135,
         "level": -29,
         "pan": 15,
-        "send": 33,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n124",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 33,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n89",
@@ -665,7 +749,6 @@
           "tilt": 3,
           "odd": 0,
           "split": 9,
-          "high": 28,
           "top": 100,
           "low": 100,
           "frames": [
@@ -703,10 +786,21 @@
         "wait": 162,
         "level": -21,
         "pan": 30,
-        "send": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n125",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 28,
+          "to": "n114",
+          "from": "n90",
+          "outlet": "band"
+        }
+      ]
     },
     {
       "id": "n98",
@@ -784,10 +878,19 @@
         "wait": 189,
         "level": -27,
         "pan": 45,
-        "send": 21,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n126",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 21,
+          "to": "n114"
+        }
+      ]
     },
     {
       "id": "n107",
@@ -844,10 +947,19 @@
         "wait": 216,
         "level": -29,
         "pan": 60,
-        "send": 33,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n127",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 33,
+          "to": "n114"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -944,8 +1056,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "velocity",
-      "to": "n10",
-      "key": "high",
+      "to": "n116",
+      "key": "level",
       "amount": 72,
       "via": ""
     },
@@ -1000,7 +1112,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n4",
-      "to": "echo",
+      "to": "n115",
       "key": "level",
       "amount": 12,
       "via": ""
@@ -1112,8 +1224,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "velocity",
-      "to": "n42",
-      "key": "high",
+      "to": "n119",
+      "key": "level",
       "amount": 72,
       "via": ""
     },
@@ -1266,8 +1378,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "velocity",
-      "to": "n66",
-      "key": "high",
+      "to": "n122",
+      "key": "level",
       "amount": 72,
       "via": ""
     },
@@ -1420,8 +1532,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "velocity",
-      "to": "n90",
-      "key": "high",
+      "to": "n125",
+      "key": "level",
       "amount": 72,
       "via": ""
     },
@@ -1553,18 +1665,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 489,
-    "feedback": 51,
-    "tone": 7200,
-    "width": 72,
-    "level": -8,
-    "spread": 32
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -1577,7 +1677,39 @@
     "voices": 16,
     "velocity": 0
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n113",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n114",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n115",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 489,
+              "feedback": 51,
+              "tone": 7200,
+              "width": 72,
+              "level": -8,
+              "spread": 32,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",

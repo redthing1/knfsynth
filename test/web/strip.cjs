@@ -138,15 +138,18 @@ test('A Ghost gesture keeps its inherited base and leaves Centre unmodified', ()
   const s = new Session(library.get('kit').open().patch)
   const snare = s.p.pads.find((p) => p.name === 'Snare')
   s.select(snare.id, 'B')
-  const m = s.group[1].amp,
-    fields = S.collect(s, [address(m, 'wait'), address(m, 'send')])
+  const {
+    amp: m,
+    sends: [send]
+  } = s.group[1]
+  const fields = S.collect(s, [address(m, 'wait'), address(send, 'level')])
   const gesture = S.capture(s, fields)
   const before = clone(s.p)
   s.update(m, 'wait', 1)
-  s.update(m, 'send', 73)
+  s.update(send, 'level', 73)
   const macro = S.makeMacro(s, gesture, 'Skim')
   const links = paths(s.p, macro.id)
-  assert.equal(s.has(m, 'send'), false)
+  assert.equal(s.has(send, 'level'), false)
   assert.equal(s.val(m, 'wait'), 23)
   assert.equal(links.length, 2)
   assert.ok(links.every((l) => s.val(l, 'on') && !l.on))

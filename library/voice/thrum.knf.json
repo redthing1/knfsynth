@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Thrum",
   "device": "Voice",
-  "serial": 35,
+  "serial": 39,
   "parts": [
     {
       "id": "n1",
@@ -108,12 +108,21 @@
         "wait": 0,
         "level": 2,
         "pan": 0,
-        "send": 16,
         "gate": 0,
         "length": 0,
         "duration": 100,
         "pitch": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n39",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 16,
+          "to": "n37"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -300,19 +309,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 492,
-    "sync": 0,
-    "feedback": 22,
-    "tone": 2660,
-    "width": 90,
-    "level": -7,
-    "spread": 26
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -340,6 +336,38 @@
       "cut": 185,
       "width": 93,
       "mix": 21
+    },
+    {
+      "id": "n36",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n37",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n38",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 492,
+              "sync": 0,
+              "feedback": 22,
+              "tone": 2660,
+              "width": 90,
+              "level": -7,
+              "spread": 26,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
     }
   ],
   "seq": {

@@ -23,7 +23,6 @@ const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 
 function sound() {
   const p = build('Rise')
-  p.echo.on = 0
   const part = addPart(
     p,
     'osc',
@@ -120,7 +119,6 @@ test('A borrowed part or copied response carries each upstream controller once',
   const unused = addMod(p, 'env', 'Unused')
   route(p, 'pressure', unused, 'r', 52)
   const borrowed = build('Borrow')
-  borrowed.echo.on = 0
   const data = copyParts(p, [part])
   paste(borrowed, data)
   assert.deepEqual(

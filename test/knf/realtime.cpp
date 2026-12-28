@@ -64,11 +64,12 @@ int main() {
   grid[1].pitch = 12;
   auto steps = make_drawing(grid);
 
+  auto& echoes = patch.inserts.emplace_back(module_spec{module_kind::echo, 302}).module;
   auto& duck = patch.routes.emplace_back();
   duck.settings.id = 9;
   duck.from = ids::velocity;
-  duck.to = patch.echo.id;
-  duck.port = fixture::parameter(patch.echo.kind(), "level");
+  duck.to = echoes.id;
+  duck.port = fixture::parameter(echoes.kind(), "level");
   duck.settings.base[param::follow] = 2;
   duck.settings.base[param::amount] = -16;
 

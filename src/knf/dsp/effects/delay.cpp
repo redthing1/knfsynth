@@ -12,11 +12,14 @@ delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
   feedback = m.feedback() * .0095;
 }
 
-delay::delay(double rate) {
-  const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
-  left.history.resize(length);
-  right.history.resize(length);
-}
+// prepare before the device rate is known. only the active span will be
+// touched and the read heads never visit unwritten history.
+delay::tap::tap()
+    : history(
+          std::make_unique_for_overwrite<float[]>(
+              std::size_t(maximum_rate * .001 * catalog::echo_limit_ms)
+          )
+      ) {}
 
 void delay::reset() noexcept {
   // ignore expired history instead of clearing two seconds of audio on a solo click.
@@ -25,9 +28,10 @@ void delay::reset() noexcept {
   left.level = right.level = 0;
 }
 
-void delay::tap::follow(double target, double tone, unsigned head, unsigned filled) noexcept {
+void delay::tap::follow(
+    double target, double tone, unsigned head, unsigned filled, unsigned size
+) noexcept {
   samples += std::clamp((target - samples) * .0007, -.6, .6);
-  const auto size = unsigned(history.size());
   double position = head + size - samples;
   if (position >= size) {
     position -= size;
@@ -41,39 +45,38 @@ void delay::tap::follow(double target, double tone, unsigned head, unsigned fill
   level += tone * (value - level);
 }
 
-void delay::process(
+void delay::run(
     const control_values& model,
     double rate,
     double bpm,
-    unsigned frames,
-    const stereo& send,
-    stereo& wet
+    std::span<float> first,
+    std::span<float> second
 ) noexcept {
   const auto [l, r, feedback] = delay_taps(model, bpm);
   const double left_samples = std::max(1., l * rate);
   const double right_samples = std::max(1., r * rate);
   const double width = model.width() * .01;
   const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
-  const double gain = model.on() ? signal::gain(model.level()) : 0;
+  const double blend = model.mix() * .0025;
+  const double wet = signal::sine(blend) * signal::gain(model.level());
+  const double dry = signal::sine(.25 - blend);
 
   if (!left.samples) {
     left.samples = left_samples;
     right.samples = right_samples;
   }
 
-  const auto length = unsigned(left.history.size());
-  for (unsigned i = 0; i < frames; ++i) {
-    left.follow(left_samples, tone, head, filled);
-    right.follow(right_samples, tone, head, filled);
+  const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
+  for (unsigned i = 0; i < first.size(); ++i) {
+    left.follow(left_samples, tone, head, filled, length);
+    right.follow(right_samples, tone, head, filled, length);
 
     const double x = left.level;
     const double y = right.level;
-    left.history[head] =
-        model.on() ? float(send.left[i] + feedback * (x + width * (y - x))) : 0;
-    right.history[head] =
-        model.on() ? float(send.right[i] + feedback * (y + width * (x - y))) : 0;
-    wet.left[i] = float(x * gain);
-    wet.right[i] = float(y * gain);
+    left.history[head] = float(first[i] + feedback * (x + width * (y - x)));
+    right.history[head] = float(second[i] + feedback * (y + width * (x - y)));
+    first[i] = float(first[i] * dry + x * wet);
+    second[i] = float(second[i] * dry + y * wet);
 
     filled = std::min(filled + 1, length);
     if (++head == length) {

@@ -542,12 +542,15 @@ void check_sources() {
   // and the isolated high band independently audible.
   source_mix second{};
   bus.dry.fill(.125f);
-  bus.send.fill(-.125f);
+  dsp::stereo sent{};
+  const std::array copies{source_copy{source_port::band, 0}};
+  const std::span buffers(&sent, 1);
+  sent.left.fill(-.125f);
+  sent.right.fill(-.125f);
   bus.tap.fill(.3f);
   second.duplicate(bus, quantum, true);
   CHECK(second.tap == bus.tap);
   auto wave = defaults(module_kind::wave);
-  wave[param::high] = 50;
   wave[param::level] = 100;
   source_output stereo{};
   stereo.stereo = true;
@@ -557,13 +560,13 @@ void check_sources() {
   stereo.detail_side.fill(-.25f);
   source_voices stack;
   stack.prepare(module_kind::wave);
-  stack.mix(0, {wave, empty}, slice, stereo, {bus, &second});
+  stack.mix(0, {wave, empty}, slice, stereo, {bus, &second, nullptr, nullptr, copies, buffers});
   stereo.monitor_detail = true;
   bus.listen(stereo, quantum, 1);
   second.listen(stereo, quantum, -1);
   for (unsigned i = 0; i < quantum; ++i) {
     CHECK(bus.dry[i] == .75f && second.dry[i] == .5f);
-    CHECK(bus.send[i] == -.125f && second.send[i] == .125f);
+    CHECK(sent.left[i] == -.125f && sent.right[i] == .375f);
     CHECK(bus.tap[i] == 0 && second.tap[i] == .5f);
   }
 
@@ -574,11 +577,12 @@ void check_sources() {
   dsp::stereo low{}, high{};
   bus.clear(quantum);
   second.clear(quantum);
-  stack.mix(0, {wave, empty}, slice, stereo, {bus, &second, &low, &high});
+  sent.clear(quantum);
+  stack.mix(0, {wave, empty}, slice, stereo, {bus, &second, &low, &high, copies, buffers});
   for (unsigned i = 0; i < quantum; ++i) {
-    CHECK(low.right[i] == 0 && high.right[i] == 0 && second.send[i] == 0);
+    CHECK(low.right[i] == 0 && high.right[i] == 0 && sent.right[i] == 0);
     CHECK(std::abs(low.left[i] - std::sqrt(.125)) < 1e-6);
-    CHECK(high.left[i] == low.left[i] && bus.send[i] == low.left[i] * .5f);
+    CHECK(high.left[i] == low.left[i] && sent.left[i] == low.left[i]);
     CHECK(stereo.audio[i] == .5f && stereo.detail[i] == .25f);
   }
 

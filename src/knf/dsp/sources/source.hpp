@@ -23,11 +23,16 @@ struct source_output {
 };
 
 struct source_mix {
-  sample_block dry, send, tap;
+  sample_block dry, tap;
 
   void clear(unsigned frames) noexcept;
   void duplicate(const source_mix&, unsigned frames, bool tapped) noexcept;
   void listen(const source_output&, unsigned frames, int side) noexcept;
+};
+
+struct source_copy {
+  source_port port;
+  unsigned target;
 };
 
 struct source_destinations {
@@ -35,6 +40,8 @@ struct source_destinations {
   source_mix* right{};
   stereo* lane{};
   stereo* band{};
+  std::span<const source_copy> copies{};
+  std::span<stereo> buffers{};
 };
 
 struct source_input {

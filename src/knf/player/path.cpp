@@ -3,6 +3,8 @@
 #include "knf/player/wiring.hpp"
 
 #include <algorithm>
+#include <set>
+#include <tuple>
 
 namespace knf::player {
 
@@ -119,7 +121,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
 }
 
 bool program::build_outputs(part& layer, path& result) {
-  if (inputs.count() > limits::bus || layer.sends.size() > inputs.lanes.size()) {
+  if (inputs.count() > limits::bus || layer.sends.size() > limits::bus) {
     return false;
   }
   result.outputs = inputs.count();
@@ -128,17 +130,43 @@ bool program::build_outputs(part& layer, path& result) {
     return false;
   }
 
-  std::bitset<limits::bus> used;
-  used.set(result.destination);
-  result.sends.reserve(layer.sends.size());
+  const auto count =
+      std::ranges::count_if(layer.sends, [](const auto& send) { return send.from != 0; });
+  result.copies.reserve(count);
+  result.sends.reserve(layer.sends.size() - count);
+  std::set<std::tuple<node_id, source_port, unsigned>> used;
+  used.emplace(0, source_port::full, result.destination);
+
   for (auto& send : layer.sends) {
     const auto slot = inputs.slot(send.to);
-    if (!slot || used[slot] || send.settings.kind() != module_kind::feed) {
+    if (!slot || send.settings.kind() != module_kind::feed ||
+        !used.emplace(send.from, send.outlet, slot).second) {
       return false;
     }
-    used.set(slot);
-    auto& wire = result.sends.emplace_back(target(send.settings), slot);
-    if (!add(send.settings, &wire.controls, &result)) {
+
+    target* control{};
+    if (!send.from) {
+      if (send.outlet != source_port::full) {
+        return false;
+      }
+      control = &result.sends.emplace_back(target(send.settings), slot).controls;
+    } else {
+      auto source = std::ranges::find(result.sources, send.from, [](const auto& node) {
+        return node.controls.spec().id;
+      });
+      if (source == result.sources.end()) {
+        return false;
+      }
+      // an exchanged engine can temporarily lack the selected outlet.
+      // keep the send editable and silent until it comes back.
+      const bool split = send.outlet != source_port::full;
+      if (!split || source->can_split) {
+        source->copies.push_back({send.outlet, unsigned(result.copies.size())});
+        source->copy_band |= split;
+      }
+      control = &result.copies.emplace_back(target(send.settings), slot).controls;
+    }
+    if (!add(send.settings, control, &result)) {
       return false;
     }
   }
@@ -155,9 +183,6 @@ bool program::build_path(part& layer) {
   }
 
   auto& result = paths.emplace_back(layer);
-  if (!build_outputs(layer, result)) {
-    return false;
-  }
 
   if (layer.rule) {
     // all rules are in place before the first path takes a reference.
@@ -201,7 +226,7 @@ bool program::build_path(part& layer) {
     index.at(node->module.id).generator = &source;
   }
 
-  return build_chain(layer.inserts, &result);
+  return build_outputs(layer, result) && build_chain(layer.inserts, &result);
 }
 
 void path::start(const voice& note) noexcept {

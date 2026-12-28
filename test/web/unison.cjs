@@ -21,7 +21,6 @@ const { limits, oscillators, stackControls } = require('../../src/knf/patch/cata
 
 function setup(kind = 'osc', n = 5) {
   const p = build('Stack')
-  p.echo.on = 0
   const b = addPart(
     p,
     kind,

@@ -119,6 +119,7 @@ test('Changing the upper-band split moves the echo input without changing dry ha
   p.parts = p.parts.slice(0, 1)
   patchClean(p)
   const m = p.parts[0].sources[0]
+  const delay = p.bus.at(-1).lanes[0].fx[0]
   m.width = 23
   function variant(split, listen, ms = 420) {
     m.split = split
@@ -129,9 +130,9 @@ test('Changing the upper-band split moves the echo input without changing dry ha
   }
   assert.ok(error(variant(6), variant(15)) < 1e-14)
   assert.ok(error(variant(6, m.id), variant(15, m.id)) > 1e-6)
-  assert.ok(error(variant(6, p.echo.id, 840), variant(15, p.echo.id, 840)) > 1e-7)
-  assert.equal(energy(variant(6, p.echo.id, 420)), 0)
-  p.echo.on = 0
+  assert.ok(error(variant(6, delay.id, 840), variant(15, delay.id, 840)) > 1e-7)
+  assert.equal(energy(variant(6, delay.id, 420)), 0)
+  p.bus.at(-1).on = 0
   assert.ok(error(variant(6, null, 900), variant(15, null, 900)) < 1e-14)
 })
 
@@ -259,7 +260,7 @@ test('A choke cuts the open-hat tail, changing the trigger key leaves the drum t
   const p = library.get('kit').open().patch,
     open = p.pads[3],
     closed = p.pads[2]
-  p.echo.on = 0
+  p.bus.at(-1).on = 0
   const a = host(p)
   a.post({ type: 'solo', id: open.id })
   a.on(46, 'a', 118, { pad: open.id })
@@ -283,7 +284,6 @@ test('Heel toe lets Cut stop Sub across MIDI channels and leaves Cut free to rin
   const sub = p.pads.find((d) => d.name === 'Sub')
   const cut = p.pads.find((d) => d.name === 'Cut')
   p.bus = []
-  p.echo.on = 0
   function tail(first, next) {
     const a = host(p)
     a.post({ type: 'solo', id: first.id })
@@ -318,7 +318,6 @@ test('A second hand can damp a released drum, even after a live threshold edit',
   const hit = addPart(p, 'contact', 'Strike', head.id, {}, { length: 22, r: 10 })
   insert(p, hit, 'body', { tune: 520, key: 0, decay: 1250, mix: 100 })
   addPart(p, 'contact', 'Press', heel.id)
-  p.echo.on = 0
 
   function tail(velocity) {
     const a = host(p)
@@ -340,7 +339,6 @@ test('A second hand can damp a released drum, even after a live threshold edit',
 test('A live edit can renumber choke groups without retargeting the open hat', () => {
   const p = library.get('kit').open().patch
   const [kick, , shut, open] = p.pads
-  p.echo.on = 0
   const a = host(p)
   a.post({ type: 'solo', id: open.id })
   a.on(open.key)
@@ -360,7 +358,7 @@ test('A repeated hat chokes on its attack. Printed MIDI uses only the reserved c
   const [shut, open] = p.pads.slice(2)
   shut.chokeMode = 'send'
   open.chokeMode = 'receive'
-  p.echo.on = 0
+  p.bus.at(-1).on = 0
   p.seq.bpm = 120
   const rule = addMod(p, 'repeat', 'Hat', { length: 2, channel: 2 })
   rule.grid[0].action = 'rest'
@@ -444,7 +442,6 @@ test('audition uses the edited step gate, including a stroke that sounds on key-
   for (const device of ['Voice', 'Drum']) {
     const p = build('Touch', device)
     const pad = device === 'Drum' ? addPad(p, 'Brush', 42).id : ''
-    p.echo.on = 0
     p.seq.bpm = 113
     const part = addPart(p, 'osc', 'Tone', pad, { shape: 0 }, { s: 100, length: 0, r: 12 })
     const e = addEvent(p, 0, { key: 42, v: 83, pad, alt: !!pad })
@@ -497,7 +494,6 @@ test('Stopping a pattern releases its notes and preserves a held key, including 
   for (const mode of [0, 1, 2]) {
     const p = library.get('init').open().patch
     p.main.mode = mode
-    p.echo.on = 0
     p.seq.events = []
     p.parts[0].amp.r = 30
     addEvent(p, 0, { key: 61, hold: 8, v: 106 })
@@ -720,7 +716,6 @@ test('The same velocity curve and floor drive the graph, a key and a pad', () =>
     const p = build('Dynamics', device)
     const pad = device === 'Drum' ? addPad(p, 'Kick', 36).id : ''
     addPart(p, 'osc', 'Body', pad, { shape: 0, width: 0 })
-    p.echo.on = 0
     const rms = (velocity) =>
       Math.sqrt(energy(renderNote(p, { frames: 4096, keys: [36], pad, velocity })))
     const full = rms(127)
@@ -897,8 +892,8 @@ test('Metered values follow each part, including a change of clock on a shared e
 test('Shared targets can follow the last, newest held or strongest sounding note per route', () => {
   const p = build('Chord')
   const layer = addPart(p, 'osc', 'Lead', '', {}, { s: 100, r: 100 })
-  p.echo.level = -12
-  const depth = route(p, 'velocity', p.echo, 'level', -12)
+  const delay = insert(p, null, 'echo', { level: -12 })
+  const depth = route(p, 'velocity', delay, 'level', -12)
   route(p, 'velocity', layer.amp, 'pan', 100)
 
   const sound = host(p)
@@ -906,7 +901,7 @@ test('Shared targets can follow the last, newest held or strongest sounding note
     sound.run(4)
     const { controls } = sound.info()
     const value = (m, key) => controls[m.id]?.[fields[m.kind].indexOf(key)]
-    assert.ok(Math.abs(value(p.echo, 'level') - level) < 1e-5, value(p.echo, 'level') + ' dB')
+    assert.ok(Math.abs(value(delay, 'level') - level) < 1e-5, value(delay, 'level') + ' dB')
     if (pan !== undefined) assert.ok(Math.abs(value(layer.amp, 'pan') - pan) < 1e-5)
   }
   sound.on(48, 'bass', 63)
@@ -932,10 +927,10 @@ test('Shared targets can follow the last, newest held or strongest sounding note
 
 test('A ringing echo responds to a macro after the last key has finished', () => {
   const p = build('After')
-  addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 30, s: 0, send: 100 })
-  Object.assign(p.echo, { time: 130, spread: 0, feedback: 0, level: 0 })
+  addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 30, s: 0 })
+  const delay = insert(p, null, 'echo', { mix: 100, time: 130, spread: 0, feedback: 0, level: 0 })
   const level = addMod(p, 'macro', 'Duck', { value: 0 })
-  route(p, level, p.echo, 'level', -20)
+  route(p, level, delay, 'level', -20)
 
   function play(hushed) {
     const sound = host(p)
@@ -952,17 +947,18 @@ test('A ringing echo responds to a macro after the last key has finished', () =>
 
 test('A tail follows the same captured controller after a structural edit', () => {
   const p = build('Held')
-  addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 35, s: 0, send: 100 })
+  addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 35, s: 0 })
   const key = addMod(p, 'lfo', 'Strike', { clock: 2, phase: 25 })
   addMod(p, 'macro', 'Extra', { value: 0 })
-  route(p, key, p.echo, 'level', -12)
+  const delay = insert(p, null, 'echo')
+  route(p, key, delay, 'level', -12)
 
   const sound = host(p)
   sound.on()
   sound.run(60)
-  const echo = () => sound.info().controls.echo[fields.echo.indexOf('level')]
+  const echo = () => sound.info().controls[delay.id][fields.echo.indexOf('level')]
   const old = echo()
-  assert.ok(Math.abs(old - p.echo.level) > 6)
+  assert.ok(Math.abs(old - delay.level) > 6)
   p.mods.reverse()
   sound.post({ type: 'program', patch: p, restart: false })
   sound.run(4)
@@ -972,15 +968,16 @@ test('A tail follows the same captured controller after a structural edit', () =
 test('A ringing return keeps moving with a global LFO and stops with a keyed LFO', () => {
   function variation(clock) {
     const p = build('Orbit')
-    addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 25, s: 0, send: 100 })
+    addPart(p, 'osc', 'Tap', '', {}, { a: 1, d: 25, s: 0 })
     const phase = addMod(p, 'lfo', 'Sway', { clock, rate: 2 })
-    route(p, phase, p.echo, 'level', -6)
+    const delay = insert(p, null, 'echo')
+    route(p, phase, delay, 'level', -6)
     const sound = host(p)
     sound.on()
     const value = () => {
       sound.run(125)
       assert.equal(sound.info().count, 0)
-      return sound.info().controls.echo[fields.echo.indexOf('level')]
+      return sound.info().controls[delay.id][fields.echo.indexOf('level')]
     }
     return Math.abs(value() - value())
   }

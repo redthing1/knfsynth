@@ -29,6 +29,8 @@ using insert_chain = std::vector<insert_stage>;
 struct group_send {
   module_spec settings;
   node_id to;
+  node_id from{}; // zero takes the whole part after its inserts
+  source_port outlet{source_port::full};
 };
 
 struct part {
@@ -69,7 +71,6 @@ struct patch {
   std::vector<module_spec> modulators;
   std::vector<route> routes;
   insert_chain inserts;
-  module_spec echo{module_kind::echo, ids::echo};
   module_spec output{module_kind::main, ids::main};
 };
 } // namespace knf

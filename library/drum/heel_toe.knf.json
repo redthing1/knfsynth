@@ -50,7 +50,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 330
       }
@@ -102,7 +101,6 @@
         "wait": 0,
         "level": -5.5,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 72
       }
@@ -153,7 +151,6 @@
         "wait": 0,
         "level": -2,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 210
       }
@@ -205,7 +202,6 @@
         "wait": 0,
         "level": -4.5,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 72
       }
@@ -256,7 +252,6 @@
         "wait": 0,
         "level": -2,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 270
       }
@@ -308,7 +303,6 @@
         "wait": 0,
         "level": 0,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 72
       }
@@ -359,7 +353,6 @@
         "wait": 0,
         "level": -1,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 755
       }
@@ -411,7 +404,6 @@
         "wait": 0,
         "level": -8,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 72
       }
@@ -462,7 +454,6 @@
         "wait": 0,
         "level": -1,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 153
       }
@@ -514,7 +505,6 @@
         "wait": 0,
         "level": -4,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 72
       }
@@ -1136,18 +1126,6 @@
       "n88.level": -8,
       "n86.amount": 11
     }
-  },
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 0,
-    "time": 325,
-    "feedback": 34,
-    "tone": 3600,
-    "width": 72,
-    "level": -7,
-    "spread": 26
   },
   "main": {
     "id": "main",

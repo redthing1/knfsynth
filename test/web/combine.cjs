@@ -21,7 +21,6 @@ const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 
 function strike() {
   const p = build('Strike')
-  p.echo.on = 0
   const part = addPart(p, 'osc', 'Strike', '', { shape: 0, level: 7 }, { wait: 13, duration: 145 })
   return { p, part, source: part.sources[0] }
 }
@@ -137,7 +136,6 @@ test('Combining a shape as Via respects delayed parts, clock changes and borrowe
   assert.equal(kit.mods.length, p.mods.length)
   assert.equal(kit.links.length, p.links.length)
   const other = build('Back')
-  other.echo.on = 0
   paste(other, copyParts(validate(kit), [drum]))
   assert.deepEqual(note(other), note(p))
 })

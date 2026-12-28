@@ -9,7 +9,6 @@ const { media } = require('../../src/editor/model/material.js')
 
 function layer(options) {
   const p = build('Motion')
-  p.echo.on = 0
   const b = addPart(p, 'osc', 'Reed', '', { width: 0, ...options })
   return { p, src: b.sources[0] }
 }

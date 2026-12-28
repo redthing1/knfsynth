@@ -45,6 +45,8 @@ struct source {
   bool receives = false;
   source_route output, band;
   bool can_split{};
+  std::vector<dsp::source_copy> copies;
+  bool copy_band{};
   std::optional<unsigned> tap;
   dsp::source_voices voices;
 
@@ -99,6 +101,12 @@ struct feed {
   unsigned destination;
 };
 
+struct source_send {
+  target controls;
+  unsigned destination;
+  std::array<double, limits::voices> levels{};
+};
+
 struct part_timing {
   // index zero is the direct signal, also the initial mix without groups.
   std::array<double, limits::bus> levels{1.};
@@ -115,6 +123,7 @@ struct path {
   unsigned destination{};
   unsigned outputs{};
   std::vector<feed> sends;
+  std::vector<source_send> copies;
   target amp;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
@@ -186,7 +195,7 @@ class program {
   std::vector<repeat_rule> repeats;
   input_layout inputs;
   std::vector<insert> bus;
-  target echo, output;
+  target output;
 
   program(patch&&, pattern&&);
   bool add(module_spec&, target* destination = nullptr, const path* owner = nullptr);

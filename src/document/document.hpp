@@ -63,7 +63,9 @@ std::string update(
     std::size_t reserved = 0
 );
 
-const char* validate(std::string_view file, recordings* collected = nullptr);
+const char* validate(
+    std::string_view file, recordings* collected = nullptr, std::string* converted = nullptr
+);
 const char* collect(std::string_view list, recordings&);
 
 // a live editor has already collected its samples. edits name the same nodes,

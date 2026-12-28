@@ -55,7 +55,13 @@ import { responseButton } from './filter/path.js'
 import { filterTargets } from './filter/input.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
-import { sourceOutputs, groupInput, bandRoute, bandOutputs } from '../workspace/groups.js'
+import {
+  sourceOutputs,
+  groupInput,
+  returnInput,
+  bandRoute,
+  bandOutputs
+} from '../workspace/groups.js'
 import { insertButton, bandEffect } from '../workspace/insert_actions.js'
 import { tuning, companion } from './tuning.js'
 import { modulePages } from './pages.js'
@@ -114,7 +120,7 @@ function drawingLink(n, m) {
   }
 }
 
-function cap(m, big, pages) {
+function cap(m, big, pages, homePath) {
   const b = part(m.id),
     title = m.name
   const effects = effectsFor(b)
@@ -134,7 +140,6 @@ function cap(m, big, pages) {
   else if (title !== patchLabels[m.kind])
     label.title = title + ' · ' + patchLabels[m.kind] + ' · choose engine'
   const n = head('module-title', power(m), label)
-  const homePath = chain.isInsert(m) && chain.locate(editor.session.p, m).through.at(-1)
   if (homePath) {
     const { stage, lane } = homePath
     const back = short(
@@ -238,7 +243,7 @@ function lines(m, big) {
     case 'chorus':
       return [pair(m, 'time'), pair(m, 'cut'), pair(m, 'feedback', 'Regen')]
     case 'echo':
-      return [pair(m, 'spread', 'Offset'), pair(m, 'level', 'Return')]
+      return [pair(m, 'spread', 'Offset'), pair(m, 'level', 'Wet')]
     default:
       return []
   }
@@ -257,7 +262,7 @@ function toneDials(m, big) {
     case 'formant':
       return big ? ['centre', 'bandwidth', 'core', 'phase'] : ['centre', 'bandwidth', 'core']
     case 'wave':
-      return big ? ['morph', 'tilt', 'odd', 'low', 'top', 'high'] : ['morph', 'tilt', 'high']
+      return big ? ['morph', 'tilt', 'odd', 'low', 'top'] : ['morph', 'tilt', 'odd']
     case 'bank': {
       const scan = scanDials(m, big)
       if (big) scan.push('stretch')
@@ -287,7 +292,7 @@ function dials(m, big) {
   }
   switch (m.kind) {
     case 'amp':
-      return ['wait', 'pitch', 'level', 'pan', 'send']
+      return ['wait', 'pitch', 'level', 'pan']
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
     case 'edge':
@@ -315,7 +320,7 @@ function dials(m, big) {
     case 'chorus':
       return ['rate', 'depth', 'spread', 'mix']
     case 'echo':
-      return ['time', 'feedback', 'tone', 'width']
+      return ['time', 'feedback', 'tone', 'width', 'mix']
   }
 }
 
@@ -394,9 +399,10 @@ function sourceTools(m, pages) {
 
 function modulePanel(m, big = false, tree = false) {
   const pages = modulePages(m)
+  const homePath = chain.isInsert(m) ? chain.locate(editor.session.p, m).through.at(-1) : null
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
-    cap(m, big, pages)
+    cap(m, big, pages, homePath)
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -405,6 +411,8 @@ function modulePanel(m, big = false, tree = false) {
     return card
   }
   if (synths.includes(m.kind)) card.append(sourceTools(m, pages))
+  if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))
+    card.append(returnInput(homePath.lane))
   const mid = moduleBody(m, big)
   const controls = []
   const tone = []

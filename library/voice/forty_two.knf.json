@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Forty two",
   "device": "Voice",
-  "serial": 16,
+  "serial": 20,
   "parts": [
     {
       "id": "n1",
@@ -103,12 +103,21 @@
         "wait": 0,
         "level": -3,
         "pan": 0,
-        "send": 18,
         "gate": 0,
         "length": 0,
         "duration": 100,
         "pitch": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n20",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 18,
+          "to": "n18"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -198,19 +207,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 234,
-    "sync": 0,
-    "feedback": 22,
-    "tone": 3300,
-    "width": 76,
-    "level": -6,
-    "spread": 18
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -225,7 +221,40 @@
     "velocity": 0,
     "floor": 11.5
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n17",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n18",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n19",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 234,
+              "sync": 0,
+              "feedback": 22,
+              "tone": 3300,
+              "width": 76,
+              "level": -6,
+              "spread": 18,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",

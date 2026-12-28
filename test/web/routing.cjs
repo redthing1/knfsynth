@@ -1,4 +1,5 @@
 'use strict'
+const { insert } = require('../../src/editor/model/chain.js')
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -108,7 +109,8 @@ test('reconnecting a muted local route rejoins shared power without resetting it
 
 test('a shared return stays shared and reconnecting only sends the power change', () => {
   const p = library.get('emptyKit').open().patch
-  const link = route(p, 'velocity', p.echo, 'level', -6, '', { on: 0, follow: 2 })
+  const delay = insert(p, null, 'echo')
+  const link = route(p, 'velocity', delay, 'level', -6, '', { on: 0, follow: 2 })
   const messages = []
   const s = new Session(p, (type, change) => {
     if (type === 'structure') messages.push(change.edits)

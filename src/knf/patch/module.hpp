@@ -18,6 +18,8 @@ struct module_view {
   }
 };
 
+enum class source_port { full, band, rest };
+
 enum class stroke { shared, main, alternate };
 
 // shared values remain editable after an exception. A local change owns only

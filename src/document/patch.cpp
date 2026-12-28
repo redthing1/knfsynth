@@ -137,14 +137,23 @@ void side::layers(value data, patch& sound) {
     }
     if (auto sends = get(row, "sends")) {
       list(sends, limits::bus, "Invalid group sends", [&](value item) {
-        layer.sends.push_back({module(item, layer.pad), reference(get(item, "to"))});
+        const auto from = reference(get(item, "from"), true);
+        auto port = source_port::full;
+        if (auto outlet = get(item, "outlet")) {
+          const auto name = string(outlet);
+          check(from && (name == "band" || name == "rest"), "Invalid send outlet");
+          port = name == "band" ? source_port::band : source_port::rest;
+        }
+        layer.sends.push_back(
+            {module(item, layer.pad), reference(get(item, "to")), from, port}
+        );
       });
     }
   });
   check(used == pads, "Invalid pad without parts");
 
   inserts(get(data, "bus"), sound.inserts, limits::bus);
-  sound.echo = module(get(data, "echo"));
+  check(!get(data, "echo"), "Invalid delay routing");
   sound.output = module(get(data, "main"));
 }
 
@@ -251,7 +260,7 @@ void side::views(value data) {
         return;
       }
       const auto target = path.substr(0, dot);
-      if (target != "main" && target != "echo") {
+      if (target != "main") {
         id(target);
       }
     });

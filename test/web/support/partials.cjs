@@ -8,7 +8,6 @@ function render(m, frequency, samples, block = 128, rate = 48000) {
   const part = addPart(patch, 'bank', 'Bank', '', {}, { a: 0.1, d: 0.1, s: 100 })
   const source = part.sources[0]
   Object.assign(source, m, { id: source.id })
-  patch.echo.on = 0
 
   const player = engine(rate)
   player.message({ type: 'program', patch, restart: true })

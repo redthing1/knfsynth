@@ -6,7 +6,7 @@
       "version": 1,
       "name": "Kiln",
       "device": "Voice",
-      "serial": 45,
+      "serial": 49,
       "parts": [
         {
           "id": "n5",
@@ -138,11 +138,20 @@
             "wait": 0,
             "level": -1,
             "pan": 0,
-            "send": 32,
             "gate": 0,
             "length": 0,
             "duration": 100
-          }
+          },
+          "sends": [
+            {
+              "id": "n49",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 32,
+              "to": "n47"
+            }
+          ]
         }
       ],
       "pads": [],
@@ -305,19 +314,6 @@
         }
       ],
       "local": {},
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 1,
-        "time": 375,
-        "sync": 1,
-        "feedback": 27,
-        "tone": 3850,
-        "width": 85,
-        "level": -7.5,
-        "spread": 7
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -332,7 +328,40 @@
         "velocity": 8,
         "floor": 11.5
       },
-      "bus": [],
+      "bus": [
+        {
+          "id": "n46",
+          "kind": "groups",
+          "name": "Returns",
+          "on": 1,
+          "lanes": [
+            {
+              "id": "n47",
+              "kind": "lane",
+              "name": "Echo",
+              "on": 1,
+              "fx": [
+                {
+                  "id": "n48",
+                  "kind": "echo",
+                  "name": "Delay",
+                  "on": 1,
+                  "time": 375,
+                  "sync": 1,
+                  "feedback": 27,
+                  "tone": 3850,
+                  "width": 85,
+                  "level": -7.5,
+                  "spread": 7,
+                  "mix": 100
+                }
+              ],
+              "level": 100
+            }
+          ],
+          "mix": 100
+        }
+      ],
       "seq": {
         "id": "loop",
         "kind": "transport",
@@ -625,7 +654,7 @@
       "version": 1,
       "name": "Kiln · Fired",
       "device": "Voice",
-      "serial": 45,
+      "serial": 49,
       "parts": [
         {
           "id": "n5",
@@ -757,11 +786,20 @@
             "wait": 0,
             "level": -3.5,
             "pan": 0,
-            "send": 32,
             "gate": 0,
             "length": 0,
             "duration": 100
-          }
+          },
+          "sends": [
+            {
+              "id": "n49",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 32,
+              "to": "n47"
+            }
+          ]
         }
       ],
       "pads": [],
@@ -924,19 +962,6 @@
         }
       ],
       "local": {},
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 1,
-        "time": 375,
-        "sync": 1,
-        "feedback": 27,
-        "tone": 3850,
-        "width": 85,
-        "level": -7.5,
-        "spread": 7
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -951,7 +976,40 @@
         "velocity": 8,
         "floor": 11.5
       },
-      "bus": [],
+      "bus": [
+        {
+          "id": "n46",
+          "kind": "groups",
+          "name": "Returns",
+          "on": 1,
+          "lanes": [
+            {
+              "id": "n47",
+              "kind": "lane",
+              "name": "Echo",
+              "on": 1,
+              "fx": [
+                {
+                  "id": "n48",
+                  "kind": "echo",
+                  "name": "Delay",
+                  "on": 1,
+                  "time": 375,
+                  "sync": 1,
+                  "feedback": 27,
+                  "tone": 3850,
+                  "width": 85,
+                  "level": -7.5,
+                  "spread": 7,
+                  "mix": 100
+                }
+              ],
+              "level": 100
+            }
+          ],
+          "mix": 100
+        }
+      ],
       "seq": {
         "id": "loop",
         "kind": "transport",

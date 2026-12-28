@@ -73,7 +73,6 @@
             "wait": 0,
             "level": -6.4,
             "pan": 0,
-            "send": 0,
             "gate": 0,
             "length": 0,
             "duration": 100
@@ -312,18 +311,6 @@
         }
       ],
       "local": {},
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 0,
-        "time": 325,
-        "feedback": 34,
-        "tone": 3600,
-        "width": 72,
-        "level": -7,
-        "spread": 26
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -671,7 +658,6 @@
             "wait": 0,
             "level": -6.4,
             "pan": 0,
-            "send": 0,
             "gate": 0,
             "length": 0,
             "duration": 100
@@ -895,18 +881,6 @@
         }
       ],
       "local": {},
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 0,
-        "time": 325,
-        "feedback": 34,
-        "tone": 3600,
-        "width": 72,
-        "level": -7,
-        "spread": 26
-      },
       "main": {
         "id": "main",
         "kind": "main",

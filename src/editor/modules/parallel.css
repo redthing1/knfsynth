@@ -457,6 +457,48 @@
   color: var(--knf-gold);
   font-size: var(--knf-compact);
 }
+.knf .return-input {
+  --knf-button: 17px;
+  flex: none;
+  gap: 5px;
+  padding: 3px 9px;
+}
+.knf .return-input > .kf-btn {
+  font-size: var(--knf-compact);
+  padding-inline: 4px;
+}
+.knf .return-input .send-link {
+  max-width: none;
+}
+.knf .inline-send {
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+  --knf-button: 17px;
+}
+.knf .inline-send .kf-number {
+  --knf-number-width: 43px;
+}
+.knf .inline-send .send-link {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.knf .send-origin {
+  flex: 0 1 auto;
+  min-width: 28px;
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .quick-flow .inline-send .setting {
+  margin-left: auto;
+  flex: none;
+}
+.knf .group-row .return-strip .path-name {
+  flex-basis: clamp(76px, 18cqw, 108px);
+}
 .knf .feed-strip {
   margin: 0 5px 0 24px;
   padding: 3px 6px;
@@ -568,6 +610,21 @@
 }
 .knf .group-member .kf-btn:last-child[aria-pressed='true'] {
   color: var(--knf-gold);
+}
+.knf .send-ports {
+  margin: 1px 0 3px 12px;
+  padding-left: 7px;
+  border-left: 1px solid var(--knf-divider);
+  background: var(--knf-row);
+}
+.knf .group-member .kf-btn.flat .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .group-member .kf-btn.flat {
+  flex: none;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
 }
 .group-member .member-name,
 .group-member .straight {

@@ -5,6 +5,7 @@ add_library(knf_document STATIC
   modules.cpp
   patch.cpp
   recordings.cpp
+  returns.cpp
   table.cpp
   update.cpp
 )

@@ -6,7 +6,7 @@
       "version": 1,
       "name": "Glaze · Bell",
       "device": "Voice",
-      "serial": 78,
+      "serial": 85,
       "parts": [
         {
           "id": "n8",
@@ -80,10 +80,19 @@
             "wait": 0,
             "level": -3,
             "pan": -4,
-            "send": 0,
             "gate": 0,
             "length": 0
-          }
+          },
+          "sends": [
+            {
+              "id": "n82",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n17",
@@ -167,10 +176,19 @@
             "wait": 0,
             "level": -4,
             "pan": -8,
-            "send": 0,
             "gate": 0,
             "length": 0
-          }
+          },
+          "sends": [
+            {
+              "id": "n83",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n26",
@@ -229,10 +247,19 @@
             "wait": 0,
             "level": -26.2,
             "pan": 66,
-            "send": 0,
             "gate": 0,
             "length": 0
-          }
+          },
+          "sends": [
+            {
+              "id": "n84",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n35",
@@ -320,10 +347,19 @@
             "wait": 0,
             "level": -43,
             "pan": 18,
-            "send": 0,
             "gate": 0,
             "length": 0
-          }
+          },
+          "sends": [
+            {
+              "id": "n85",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n45",
@@ -378,7 +414,6 @@
             "wait": 0,
             "level": -25,
             "pan": -24,
-            "send": 0,
             "gate": 0,
             "length": 0
           }
@@ -536,8 +571,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n9",
-          "key": "send",
+          "to": "n82",
+          "key": "level",
           "amount": 46,
           "via": ""
         },
@@ -620,8 +655,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n18",
-          "key": "send",
+          "to": "n83",
+          "key": "level",
           "amount": 46,
           "via": ""
         },
@@ -704,8 +739,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n27",
-          "key": "send",
+          "to": "n84",
+          "key": "level",
           "amount": 58,
           "via": ""
         },
@@ -788,8 +823,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n36",
-          "key": "send",
+          "to": "n85",
+          "key": "level",
           "amount": 84,
           "via": ""
         },
@@ -823,18 +858,6 @@
         }
       ],
       "local": {},
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 1,
-        "time": 382,
-        "feedback": 27,
-        "tone": 3800,
-        "width": 83,
-        "level": -8.5,
-        "spread": 25
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -849,7 +872,39 @@
         "velocity": 0,
         "floor": 0
       },
-      "bus": [],
+      "bus": [
+        {
+          "id": "n79",
+          "kind": "groups",
+          "name": "Returns",
+          "on": 1,
+          "lanes": [
+            {
+              "id": "n80",
+              "kind": "lane",
+              "name": "Echo",
+              "on": 1,
+              "fx": [
+                {
+                  "id": "n81",
+                  "kind": "echo",
+                  "name": "Delay",
+                  "on": 1,
+                  "time": 382,
+                  "feedback": 27,
+                  "tone": 3800,
+                  "width": 83,
+                  "level": -8.5,
+                  "spread": 25,
+                  "mix": 100
+                }
+              ],
+              "level": 100
+            }
+          ],
+          "mix": 100
+        }
+      ],
       "seq": {
         "id": "loop",
         "kind": "transport",
@@ -1077,7 +1132,7 @@
       "version": 1,
       "name": "Glaze · Scatter",
       "device": "Voice",
-      "serial": 78,
+      "serial": 85,
       "parts": [
         {
           "id": "n8",
@@ -1151,10 +1206,19 @@
             "wait": 0,
             "level": -3,
             "pan": -4,
-            "send": 0,
             "gate": 0,
             "length": 0
-          }
+          },
+          "sends": [
+            {
+              "id": "n82",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n17",
@@ -1238,10 +1302,19 @@
             "wait": 0,
             "level": -4,
             "pan": -8,
-            "send": 0,
             "gate": 0,
             "length": 0
-          }
+          },
+          "sends": [
+            {
+              "id": "n83",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n26",
@@ -1300,11 +1373,20 @@
             "wait": 0,
             "level": -21.2,
             "pan": 52,
-            "send": 0,
             "gate": 0,
             "length": 0
           },
-          "rule": "n58"
+          "rule": "n58",
+          "sends": [
+            {
+              "id": "n84",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n35",
@@ -1392,11 +1474,20 @@
             "wait": 0,
             "level": -42,
             "pan": -33,
-            "send": 0,
             "gate": 0,
             "length": 0
           },
-          "rule": "n58"
+          "rule": "n58",
+          "sends": [
+            {
+              "id": "n85",
+              "kind": "feed",
+              "name": "Send",
+              "on": 1,
+              "level": 0,
+              "to": "n80"
+            }
+          ]
         },
         {
           "id": "n45",
@@ -1451,7 +1542,6 @@
             "wait": 0,
             "level": -25,
             "pan": -24,
-            "send": 0,
             "gate": 0,
             "length": 0
           }
@@ -1820,8 +1910,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n9",
-          "key": "send",
+          "to": "n82",
+          "key": "level",
           "amount": 46,
           "via": ""
         },
@@ -1904,8 +1994,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n18",
-          "key": "send",
+          "to": "n83",
+          "key": "level",
           "amount": 46,
           "via": ""
         },
@@ -1988,8 +2078,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n27",
-          "key": "send",
+          "to": "n84",
+          "key": "level",
           "amount": 58,
           "via": ""
         },
@@ -2072,8 +2162,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n4",
-          "to": "n36",
-          "key": "send",
+          "to": "n85",
+          "key": "level",
           "amount": 84,
           "via": ""
         },
@@ -2114,8 +2204,8 @@
           "scale": 0,
           "viaAmount": 100,
           "from": "n58",
-          "to": "n27",
-          "key": "send",
+          "to": "n84",
+          "key": "level",
           "amount": 36,
           "via": ""
         },
@@ -2177,18 +2267,6 @@
         }
       ],
       "local": {},
-      "echo": {
-        "id": "echo",
-        "kind": "echo",
-        "name": "Echo",
-        "on": 1,
-        "time": 383,
-        "feedback": 39,
-        "tone": 3720,
-        "width": 91,
-        "level": -8.5,
-        "spread": -22
-      },
       "main": {
         "id": "main",
         "kind": "main",
@@ -2203,7 +2281,39 @@
         "velocity": 0,
         "floor": 0
       },
-      "bus": [],
+      "bus": [
+        {
+          "id": "n79",
+          "kind": "groups",
+          "name": "Returns",
+          "on": 1,
+          "lanes": [
+            {
+              "id": "n80",
+              "kind": "lane",
+              "name": "Echo",
+              "on": 1,
+              "fx": [
+                {
+                  "id": "n81",
+                  "kind": "echo",
+                  "name": "Delay",
+                  "on": 1,
+                  "time": 383,
+                  "feedback": 39,
+                  "tone": 3720,
+                  "width": 91,
+                  "level": -8.5,
+                  "spread": -22,
+                  "mix": 100
+                }
+              ],
+              "level": 100
+            }
+          ],
+          "mix": 100
+        }
+      ],
       "seq": {
         "id": "loop",
         "kind": "transport",
@@ -2421,8 +2531,8 @@
             "n4.value",
             "n27.level",
             "n36.pan",
-            "echo.time",
-            "echo.feedback"
+            "n81.time",
+            "n81.feedback"
           ]
         }
       ]

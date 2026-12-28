@@ -74,17 +74,24 @@ bool renderer::generate(
     const bool move_band =
         !inputs.empty() && node.can_split && band.moving(note.start, now, slice.rate);
     const bool split = node.can_split && (main.target != band.target || move_main || move_band);
-    node.voices.render(note.slot, model, slice, input, buffer, note.scope, outlet, split);
+    node.voices.render(
+        note.slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
+    );
     const bool pan = model.values.on() && model.values.pan() != 0;
     if ((buffer.stereo || pan) && !audio.stereo) {
       audio.right.duplicate(audio.left, slice.frames, capture);
       for (auto& lane : inputs) {
         std::copy_n(lane.left.begin(), slice.frames, lane.right.begin());
       }
+      for (auto& bus : audio.copies()) {
+        std::copy_n(bus.left.begin(), slice.frames, bus.right.begin());
+      }
       audio.stereo = true;
     }
     auto* right = audio.stereo ? &audio.right : nullptr;
     dsp::source_destinations to{audio.left, right};
+    to.copies = node.copies;
+    to.buffers = audio.copies();
     if (inputs.empty()) {
       node.voices.mix(note.slot, model, slice, buffer, to);
     } else {

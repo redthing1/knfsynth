@@ -1,3 +1,4 @@
+import { outletName } from '../model/outlets.js'
 import { field } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
@@ -69,6 +70,11 @@ export function soundingPitch(b, info) {
 export function compactName(m) {
   if (m.kind === 'parallel' && /^Parallel( \d+)?$/.test(m.name)) return 'Split'
   return m.name.replace(/^Oscillator(?= |$)/, 'Osc').replace(/^Pulse train(?= |$)/, 'Pulse')
+}
+
+export function sendName(send) {
+  const source = send.from && outletName(get(send.from), send.outlet)
+  return [partName(part(send.id)), source].filter(Boolean).join(' · ')
 }
 
 export function partName(b) {

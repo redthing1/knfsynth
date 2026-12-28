@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Kestrel",
   "device": "Voice",
-  "serial": 27,
+  "serial": 31,
   "automation": ["n1", "n2", "n3"],
   "parts": [
     {
@@ -94,10 +94,19 @@
         "wait": 0,
         "level": -5.5,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n31",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 0,
+          "to": "n29"
+        }
+      ]
     }
   ],
   "pads": [],
@@ -267,8 +276,8 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n3",
-      "to": "n7",
-      "key": "send",
+      "to": "n31",
+      "key": "level",
       "amount": 75,
       "via": ""
     },
@@ -304,18 +313,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 288,
-    "feedback": 31,
-    "tone": 2920,
-    "width": 88,
-    "level": -6.5,
-    "spread": 83
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -330,7 +327,39 @@
     "velocity": 24,
     "floor": 6
   },
-  "bus": [],
+  "bus": [
+    {
+      "id": "n28",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n29",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n30",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 288,
+              "feedback": 31,
+              "tone": 2920,
+              "width": 88,
+              "level": -6.5,
+              "spread": 83,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
+    }
+  ],
   "seq": {
     "id": "loop",
     "kind": "transport",

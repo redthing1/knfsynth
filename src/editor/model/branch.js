@@ -43,10 +43,16 @@ function setBase(p, m, k, value) {
 function split(p, b, m, phaseOrigins = {}) {
   if (!available(p, b, m).split) throw Error('Choose a harmonic carrier with room for its inputs')
   const tree = inputTree(b, m)
-  const bundle = capture(p, { sources: tree, root: tree.indexOf(m) }, b.pad, 'both')
-  const { sources, root } = restoreSources(p, bundle, b, true)
+  const sends = b.sends?.filter((s) => s.from === m.id && !s.outlet) || []
+  const bundle = capture(p, { sources: tree, root: tree.indexOf(m), sends }, b.pad, 'both')
+  const { sources, root, sends: copies } = restoreSources(p, bundle, b, true)
   const upper = sources[root]
   divideOutputs(m, upper)
+  // copy full-range sends onto both halves. a band send follows its
+  // original frequencies with its own assignments and stroke settings.
+  for (const send of b.sends || [])
+    if (send.from === m.id && send.outlet === 'band') send.from = upper.id
+  if (copies.length) b.sends.push(...copies)
   const names = b.sources.slice()
   for (const [i, n] of sources.entries()) {
     phaseOrigins[n.id] = bundle.sources[i].id
@@ -56,15 +62,12 @@ function split(p, b, m, phaseOrigins = {}) {
   }
   b.sources.splice(b.sources.indexOf(m) + 1, 0, ...sources)
   setBase(p, upper, 'low', 0)
-  for (const k of ['top', 'high']) {
-    // Move, rather than duplicate, the existing upper-band assignments.
-    // Their stable IDs keep per-stroke settings and exposed amounts valid.
-    p.links = p.links.filter((l) => l.to !== upper.id || l.key !== k)
-    for (const l of p.links) if (l.to === m.id && l.key === k) l.to = upper.id
-    for (const v of p.views || [])
-      v.fields = v.fields.map((path) => (path === address(m, k) ? address(upper, k) : path))
-    setBase(p, m, k, 0)
-  }
+  // keep the original modulation IDs when the upper level moves.
+  p.links = p.links.filter((l) => l.to !== upper.id || l.key !== 'top')
+  for (const l of p.links) if (l.to === m.id && l.key === 'top') l.to = upper.id
+  for (const v of p.views || [])
+    v.fields = v.fields.map((path) => (path === address(m, 'top') ? address(upper, 'top') : path))
+  setBase(p, m, 'top', 0)
   clean(p)
   if (p.links.length > limits.routes) throw Error('Too many assignments to duplicate this source')
   return upper
@@ -73,7 +76,14 @@ function split(p, b, m, phaseOrigins = {}) {
 function separate(p, b, m) {
   if (!available(p, b, m).move) throw Error('Keep at least one source on the original path')
   const nodes = connected(b, m)
-  const branch = paste(p, localParts(p, [{ ...b, sources: [] }]), b.pad, true)
+  const settings = { ...b, sources: [] }
+  if (b.sends) settings.sends = b.sends.filter((s) => !s.from)
+  const branch = paste(p, localParts(p, [settings]), b.pad, true)
+  const moving = b.sends?.filter((s) => nodes.some((n) => n.id === s.from))
+  if (moving?.length) {
+    b.sends = b.sends.filter((s) => !moving.includes(s))
+    branch.sends.push(...moving)
+  }
   branch.name = unique(
     p.parts.filter((t) => t !== branch && t.pad === b.pad),
     m.name

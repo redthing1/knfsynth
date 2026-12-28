@@ -18,17 +18,19 @@ test('The two sources sum to the original. Separating the upper range keeps the 
   const p = library.get('glass').open().patch,
     b = p.parts[0],
     m = b.sources[0]
-  const hiSend = incoming(p, m.id, 'high')[0]
+  const hiSend = b.sends.find((s) => s.from === m.id && s.outlet === 'band')
+  const assignment = incoming(p, hiSend.id, 'level')[0]
   const initial = render(p)
   const shape = branch.split(p, b, m)
   assert.equal(shape.low, 0)
   assert.equal(m.top, 0)
-  assert.equal(hiSend.to, shape.id)
-  assert.equal(hiSend, incoming(p, shape.id, 'high')[0])
+  assert.equal(hiSend.from, shape.id)
+  assert.equal(assignment, incoming(p, hiSend.id, 'level')[0])
   assert.ok(rms(initial, render(validate(p))) < 1e-7)
   const high = separate(p, b, shape)
   assert.equal(p.parts[1], high)
   assert.equal(high.sources[0], shape)
+  assert.ok(high.sends.includes(hiSend))
   assert.ok(rms(initial, render(validate(p))) < 1e-7)
   const ring = incoming(p, shape.id, 'morph')[0].from
   assert.equal(ring, incoming(p, m.id, 'morph')[0].from)
@@ -90,7 +92,7 @@ test('Adding the second oscillator during held notes preserves oscillator phase 
 test('Moving a source is reversible. Its stale shape and power never bleed into the other stroke', () => {
   const s = new Session(library.get('emptyKit').open().patch),
     b = s.group[0]
-  const m = addSource(s.p, b, 'wave', { top: 77, high: 11 })
+  const m = addSource(s.p, b, 'wave', { top: 77 })
   s.refresh()
   s.select(s.pad, 'B')
   s.update(m, 'top', 47)

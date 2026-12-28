@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Low wire",
   "device": "Voice",
-  "serial": 39,
+  "serial": 44,
   "automation": ["n1", "n2", "n3", "n4"],
   "parts": [
     {
@@ -81,7 +81,6 @@
         "wait": 0,
         "level": -4,
         "pan": 0,
-        "send": 0,
         "gate": 0,
         "length": 0
       }
@@ -113,7 +112,6 @@
           "tilt": -18,
           "odd": 0,
           "split": 8,
-          "high": 11,
           "top": 100,
           "low": 100,
           "frames": [
@@ -151,10 +149,29 @@
         "wait": 0,
         "level": -12,
         "pan": 14,
-        "send": 10,
         "gate": 0,
         "length": 0
-      }
+      },
+      "sends": [
+        {
+          "id": "n43",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 10,
+          "to": "n41"
+        },
+        {
+          "id": "n44",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 11,
+          "to": "n41",
+          "from": "n21",
+          "outlet": "band"
+        }
+      ]
     },
     {
       "id": "n27",
@@ -208,7 +225,6 @@
         "wait": 0,
         "level": -13,
         "pan": -13,
-        "send": 0,
         "gate": 0,
         "length": 0
       }
@@ -420,8 +436,8 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n4",
-      "to": "n20",
-      "key": "send",
+      "to": "n43",
+      "key": "level",
       "amount": 75,
       "via": ""
     },
@@ -455,18 +471,6 @@
     }
   ],
   "local": {},
-  "echo": {
-    "id": "echo",
-    "kind": "echo",
-    "name": "Echo",
-    "on": 1,
-    "time": 304,
-    "feedback": 26,
-    "tone": 3600,
-    "width": 72,
-    "level": -8,
-    "spread": 26
-  },
   "main": {
     "id": "main",
     "kind": "main",
@@ -490,6 +494,37 @@
       "tone": 6200,
       "mix": 49,
       "trim": -2
+    },
+    {
+      "id": "n40",
+      "kind": "groups",
+      "name": "Returns",
+      "on": 1,
+      "lanes": [
+        {
+          "id": "n41",
+          "kind": "lane",
+          "name": "Echo",
+          "on": 1,
+          "fx": [
+            {
+              "id": "n42",
+              "kind": "echo",
+              "name": "Delay",
+              "on": 1,
+              "time": 304,
+              "feedback": 26,
+              "tone": 3600,
+              "width": 72,
+              "level": -8,
+              "spread": 26,
+              "mix": 100
+            }
+          ],
+          "level": 100
+        }
+      ],
+      "mix": 100
     }
   ],
   "seq": {

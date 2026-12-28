@@ -6,6 +6,7 @@ namespace {
 using namespace knf;
 std::vector<char> bytes;
 document::recordings decoded;
+std::string converted;
 std::vector<drawing_data> tables;
 } // namespace
 
@@ -22,10 +23,15 @@ char* reserve_bytes(unsigned count) KNF_EXPORT(bytes) {
 const char* check(unsigned mode) KNF_EXPORT(check) {
   const std::string_view data(bytes.data(), bytes.size());
   decoded.clear();
+  converted.clear();
   if (mode == 2) {
     return document::collect(data, decoded);
   }
-  return document::validate(data, mode == 1 ? &decoded : nullptr);
+  return document::validate(data, mode == 1 ? &decoded : nullptr, &converted);
+}
+
+const char* converted_file() KNF_EXPORT(converted_file) {
+  return converted.empty() ? nullptr : converted.c_str();
 }
 
 // an editor gesture can only refer to immutable rows already accepted on

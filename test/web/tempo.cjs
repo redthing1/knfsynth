@@ -1,4 +1,5 @@
 'use strict'
+const { insert } = require('../../src/editor/model/chain.js')
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, math } = require('./setup.cjs')
@@ -6,7 +7,14 @@ const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { contour } = require('../../src/editor/model/contour.js')
 const { timeChoices, scaledTime, beatUnits } = require('../../src/editor/model/timing.js')
-const { addPart, addSource, route, addMod, addPad, addEvent } = require('../../src/editor/model/compose.js')
+const {
+  addPart,
+  addSource,
+  route,
+  addMod,
+  addPad,
+  addEvent
+} = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
 const { defs, patternLengths } = require('../../src/knf/patch/catalog.js')
 
@@ -242,19 +250,20 @@ test('a macro stretches a synced one-shot before part duration. loops keep the p
 
 test('the echo ruler predicts both arrivals, even at the end of delay memory', () => {
   const p = build('Taps')
-  addPart(p, 'osc', 'Strike', '', {}, { a: 1, d: 30, s: 0, send: 100 })
+  addPart(p, 'osc', 'Strike', '', {}, { a: 1, d: 30, s: 0 })
+  const delay = insert(p, null, 'echo', { mix: 100 })
   for (const [bpm, time, sync, spread, l, r] of [
     [90, 375, 1, 100, 0.5, 0.8],
     [90, 375, 0, 0, 0.375, 0.375],
     [60, 750, 1, 100, 1.5, 2],
     [32, 1000, 1, -100, 2, 1.5]
   ]) {
-    Object.assign(p.echo, { time, sync, spread, level: 0, feedback: 0 })
+    Object.assign(delay, { time, sync, spread, level: 0, feedback: 0 })
     const sound = playback(p)
     sound.sync(bpm)
     sound.play()
     const audio = sound.run(Math.round((Math.max(l, r) + 0.06) * rate))
-    const plot = math.echo(p.echo, bpm)
+    const plot = math.echo(delay, bpm)
     for (const [side, delay] of [l, r].entries()) {
       const at = Math.round(delay * rate)
       assert.ok(Math.abs(plot[side] - delay) < 1e-10)

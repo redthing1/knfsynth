@@ -77,7 +77,6 @@ function build(name, device = 'Voice') {
     mods: [],
     links: [],
     local: {},
-    echo: create('echo', 'echo', 'Echo'),
     main: create('main', 'main', 'Output'),
     bus: [],
     seq: create('transport', 'loop', 'Loop', { events: [], steps: 16 })
