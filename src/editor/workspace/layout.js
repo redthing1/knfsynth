@@ -1,4 +1,3 @@
-import { filterEngines } from '../../knf/patch/catalog.js'
 import { chain } from '../model/chain.js'
 import { menu } from '../fabric/controls.js'
 import {
@@ -144,6 +143,10 @@ function addButtons(b) {
   return actions
 }
 
+function rackPanel(m) {
+  return m.kind === 'main' ? busPanel() : modulePanel(m, editor.view.detail.has(m.id))
+}
+
 function rackRow(b) {
   const id = b?.id || 'bus',
     v = editor.view,
@@ -175,8 +178,7 @@ function rackRow(b) {
   if (folded) return block
   const modules = devices(b)
   const strip = div('rack-strip')
-  for (const m of modules)
-    strip.append(m.kind === 'main' ? busPanel() : modulePanel(m, v.detail.has(m.id)))
+  for (const m of modules) strip.append(rackPanel(m))
   block.append(strip)
   return block
 }
@@ -348,19 +350,15 @@ function swapEditor(id) {
   if (!card(id)) return false
   const restore = rememberPaths()
 
-  // exchanging a source changes the available FM and sync links.
-  // exchanging an insert can extend or interrupt the neighbouring response.
-  const m = get(id)
+  // a swap can change ports, driver names and response plots throughout
+  // one part. rebuild that path and leave the other parts mounted.
   const b = part(id)
-  const affected = b?.sources.includes(m)
-    ? b.sources
-    : devices(b).filter((item) => item === m || item.lanes || filterEngines.includes(item.kind))
-  for (const node of affected) {
-    const big = layout === 'Desk' || v.detail.has(node.id)
-    if (layout === 'Desk' && panelRoot(node.id) !== node.id) continue
+  const desk = layout === 'Desk'
+  for (const node of devices(b)) {
+    if (desk && panelRoot(node.id) !== node.id) continue
     const previous = card(node.id)
     if (!previous) continue
-    const next = modulePanel(node, big, layout === 'Desk')
+    const next = desk ? fullEditor(node, true) : rackPanel(node)
     if (previous.classList.contains('tall-split')) next.classList.add('tall-split')
     previous.replaceWith(next)
   }
@@ -374,7 +372,7 @@ function swapEditor(id) {
 
   read()
   if (editor.session.monitor === id) monitorLabel()
-  if (v.aux === 'Routes' || v.aux === 'Pattern') lower()
+  if (['Routes', 'Pattern', 'Motion', 'Repeat'].includes(v.aux)) lower()
   else refreshStrip()
   refresh()
   return true
