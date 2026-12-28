@@ -291,8 +291,8 @@ test('A fresh split stays at unity. Branch and join additions are audible in the
   assert.equal(split.lanes[2].fx[0], voice)
   assert.ok(split.lanes[2].level > 0)
   assert.ok(difference(dry, play(s.p)(2600).samples) > 1e-4)
-  const after = insertChoice(s, part, 'ladder', { index: 1 }).commit()
-  const before = insertChoice(s, part, 'filter', { index: 0 }).commit()
+  const after = insertChoice(s, part, 'ladder', { index: 2 }).commit()
+  const before = insertChoice(s, part, 'filter', { index: 1 }).commit()
   assert.deepEqual(part.fx, [before, split, after, tail])
   s.undo()
   assert.deepEqual(

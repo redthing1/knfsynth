@@ -59,7 +59,7 @@ test('Only contiguous filters with a common input have one response', () => {
   const { patch: p, other } = library.get('pincer').open()
   const b = p.parts[0]
   const [hp, lp] = b.fx
-  insert(p, b, 'drive', {}, 1)
+  insert(p, b, 'drive', {}, 2)
   assert.equal(filterPath(p, lp), undefined)
   const end = insert(p, b, 'filter')
   assert.deepEqual(filterPath(p, lp).stages, [lp, end])

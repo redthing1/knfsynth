@@ -1,15 +1,45 @@
 import { effects, labels, limits, mixers, stereoEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
-import { chainNodes, flattenStroke, partOf, uid, unique } from './patch.js'
+import { chainNodes, flattenStroke, partOf, signalChain, uid, unique } from './patch.js'
 
-// the tree is the only routing document. reconstruct the breadcrumb and
-// neighbouring stages at the moment an operation needs them.
-function find(fx, target, through = []) {
-  for (const [index, stage] of fx.entries()) {
-    if (stage === target) return { fx, index, stage, through }
+// indices always address the audible order. only the root of a part
+// stores the envelope separately, so it stays out of insert budgets.
+function orderOf(p, fx) {
+  const part = p.parts.find((b) => b.fx === fx)
+  return part ? signalChain(part) : fx
+}
+
+function editOrder(p, fx, change) {
+  const part = p.parts.find((b) => b.fx === fx)
+  if (!part) return change(fx)
+  const order = signalChain(part)
+  const result = change(order)
+
+  const at = order.indexOf(part.amp)
+  const groups = Number(order[0]?.kind === 'groups')
+  if (at < groups) throw Error('Keep Amp after source paths')
+  order.splice(at, 1)
+  fx.splice(0, fx.length, ...order)
+  if (at === groups) delete part.preAmp
+  else part.preAmp = at - groups
+  return result
+}
+
+function put(p, fx, node, at) {
+  if (at === 0 && fx[0]?.kind === 'groups') throw Error('Groups must come first')
+  editOrder(p, fx, (order) => order.splice(at ?? order.length, 0, node))
+}
+
+function erase(p, fx, at, count = 1) {
+  return editOrder(p, fx, (order) => order.splice(at, count))
+}
+
+function find(fx, target, through = [], order = fx) {
+  for (const [index, stage] of order.entries()) {
+    if (stage === target) return { fx, order, index, stage, through }
     if (!mixers.includes(stage.kind)) continue
     for (const lane of stage.lanes) {
-      const step = { fx, index, stage, lane }
+      const step = { fx, order, index, stage, lane }
       if (lane === target) return { ...step, through }
       const path = find(lane.fx, target, [...through, step])
       if (path) return path
@@ -20,7 +50,7 @@ function find(fx, target, through = []) {
 function locate(p, node) {
   const part = partOf(p, node.id)
   const root = part?.fx || p.bus
-  const place = find(root, node)
+  const place = find(root, node, [], part ? signalChain(part) : root)
   if (place) return { ...place, part, root }
 }
 
@@ -99,12 +129,11 @@ function branch(p, stage) {
 function insert(p, owner, kind, options = {}, at) {
   const fx = owner?.fx || p.bus
   if (kind === 'groups') throw Error('Choose the inputs to group first')
-  if (at === 0 && fx[0]?.kind === 'groups') throw Error('Groups must come first')
   const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
   if (root !== p.bus && stereoEffects.includes(kind))
     throw Error(labels[kind] + ' needs the shared stereo output')
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
-  fx.splice(at ?? fx.length, 0, node)
+  put(p, fx, node, at)
   if (kind === 'parallel') {
     addPath(p, node, '', equalLevel(2))
     addPath(p, node, '', equalLevel(2))
@@ -114,14 +143,19 @@ function insert(p, owner, kind, options = {}, at) {
 
 function split(p, node, count = 1) {
   if (node.kind === 'groups') throw Error('Groups must come first')
-  const { fx, index, through, part } = locate(p, node)
-  if (count < 1 || index + count > fx.length) throw Error('Choose adjacent processors')
+  const { fx, order, index, through, part } = locate(p, node)
+  if (
+    count < 1 ||
+    index + count > order.length ||
+    order.slice(index, index + count).includes(part?.amp)
+  )
+    throw Error('Choose adjacent processors on one side of Amp')
   if (freeSlots(p, part) < 1 + Math.max(2, count)) throw Error('No free inserts')
 
   // a single wrapped processor keeps the sound. spreading a series
   // across the same input starts each return at an equal share.
   const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
-  const items = fx.splice(index + 1, count)
+  const items = erase(p, fx, index + 1, count)
   for (const [i, item] of items.entries()) {
     const lane = stage.lanes[i] ?? addPath(p, stage)
     lane.level = equalLevel(count)
@@ -139,7 +173,7 @@ function parallelAt(p, { owner, index }) {
     if (stage.kind === 'parallel') return stage
   }
   if (owner && !owner.fx) return
-  const list = owner?.fx || p.bus
+  const list = orderOf(p, owner?.fx || p.bus)
   const at = index ?? list.length
   const left = list[at - 1],
     right = list[at]
@@ -154,9 +188,10 @@ function stereoOnly(node) {
 
 // 'at' addresses a gap in the original list. moving a whole split carries
 // the identities, processors, parked models and assignments of its paths.
-function move(p, node, target, at = target.length, scope = '') {
+function move(p, node, target, at, scope = '') {
   const { fx, index, part } = locate(p, node)
-  if (node.kind === 'groups' || (!at && target[0]?.kind === 'groups'))
+  if (node.kind === 'amp' && fx !== target) throw Error('Keep Amp on the main path of this part')
+  if (node.kind === 'groups' || (at === 0 && target[0]?.kind === 'groups'))
     throw Error('Groups must come first')
   if (node.kind === 'lane' || contains(node, target)) throw Error('Cannot move a path into itself')
   const shared = target === p.bus || p.bus.some((m) => contains(m, target))
@@ -176,9 +211,16 @@ function move(p, node, target, at = target.length, scope = '') {
     flattenStroke([...nodes, ...links], scope, p.local[scope])
   }
 
-  if (fx === target && index < at) at--
-  fx.splice(index, 1)
-  target.splice(at, 0, node)
+  if (fx === target) {
+    editOrder(p, fx, (order) => {
+      const gap = at ?? order.length
+      order.splice(index, 1)
+      order.splice(gap - Number(index < gap), 0, node)
+    })
+  } else {
+    erase(p, fx, index)
+    put(p, target, node, at)
+  }
 }
 
 function contains(node, target) {
@@ -194,7 +236,7 @@ function flatten(p, stage, keep = stage.lanes) {
   if (stage.kind !== 'parallel') throw Error('Only parallel paths can be put in series')
   const { fx, index } = locate(p, stage)
   const processors = keep.flatMap((lane) => lane.fx)
-  fx.splice(index, 1, ...processors)
+  editOrder(p, fx, (order) => order.splice(index, 1, ...processors))
   return processors
 }
 
@@ -203,6 +245,9 @@ const isInsert = (node) => isMixer(node) || effects.includes(node.kind)
 const movable = (node) => isInsert(node) && node.kind !== 'groups'
 
 export const chain = {
+  orderOf,
+  put,
+  erase,
   locate,
   path,
   freeSlots,
@@ -224,6 +269,7 @@ export const chain = {
   isInsert,
   isMixer,
   movable,
+  reorderable: (node) => node.kind === 'amp' || movable(node),
   stereoOnly
 }
 export { insert }

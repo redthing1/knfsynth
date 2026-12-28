@@ -504,8 +504,8 @@ test('put a run of processors on equal returns and retain their modulation and n
     [25, 25, 25, 25]
   )
   assert.equal(patch.links[0], link)
-  assert.equal(chain.parallelAt(patch, { owner: part, index: 1 }), stage)
   assert.equal(chain.parallelAt(patch, { owner: part, index: 2 }), stage)
+  assert.equal(chain.parallelAt(patch, { owner: part, index: 3 }), stage)
   assert.equal(chain.parallelAt(patch, { owner: part }), undefined)
   validate(patch)
   chain.flatten(patch, stage)
@@ -521,7 +521,7 @@ test('another return stays next to the current branch rather than splitting its 
   assert.equal(chain.parallelAt(patch, { owner: inner.lanes[0] }), inner)
   assert.equal(chain.parallelAt(patch, { owner: part.sources[0] }), undefined)
   insert(patch, part, 'parallel')
-  assert.equal(chain.parallelAt(patch, { owner: part, index: 1 }), undefined)
+  assert.equal(chain.parallelAt(patch, { owner: part, index: 2 }), undefined)
   const prior = copy(patch)
   assert.throws(() => chain.split(patch, outer, 3), /adjacent/)
   assert.deepEqual(patch, prior)

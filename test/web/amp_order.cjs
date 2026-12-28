@@ -1,0 +1,140 @@
+'use strict'
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { library } = require('./setup.cjs')
+const { play } = require('./support/stereo.cjs')
+const { chain, insert } = require('../../src/editor/model/chain.js')
+const { groups } = require('../../src/editor/model/groups.js')
+const { filterPath } = require('../../src/editor/model/filter_path.js')
+const { media, validate } = require('../../src/editor/model/material.js')
+const { copy, signalChain } = require('../../src/editor/model/patch.js')
+const { build } = require('../../src/editor/model/create.js')
+const { addPart, remove, route } = require('../../src/editor/model/compose.js')
+const { insertChoice, pasteChoice } = require('../../src/editor/model/choices.js')
+const { copyInsert, copyParts, paste } = require('../../src/editor/model/transfer.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { changes } = require('../../src/editor/model/changes.js')
+
+test('One short attack can sustain a note on the source side of Amp', () => {
+  const p = build('Knock')
+  const b = addPart(p, 'contact', 'Tap', '', {}, { wait: 2, a: 1, s: 100, r: 20 })
+  const f = insert(p, b, 'transistor', { q: 47, cut: 1040, feedback: 98 })
+  const late = () =>
+    play(p)(24000)
+      .samples.slice(-2400)
+      .some((v) => Math.abs(v) > 0.001)
+  assert.equal(late(), false)
+  const dry = copy(p)
+  chain.move(p, f, b.fx, 0)
+  assert.equal(late(), true)
+  assert.deepEqual(signalChain(b), [f, b.amp])
+  assert.equal(b.preAmp, 1)
+  assert.equal(changes(dry, p), null)
+  assert.deepEqual(media.open(media.pack(p)).patch, p)
+  chain.move(p, b.amp, b.fx, 0)
+  assert.deepEqual(p, dry)
+})
+
+test('Listening to Amp follows its position with an independent Echo tap', () => {
+  const p = build('Tap')
+  const b = addPart(p)
+  const at = (band) => play(p, b.amp, band)(3072).samples
+  const dry = at()
+  const filter = insert(p, b, 'sweep', { cut: 210 })
+  assert.deepEqual(at(), dry)
+  assert.ok(dry.some((v) => v !== 0))
+  assert.ok(at('send').every((v) => v === 0))
+
+  chain.move(p, filter, b.fx, 0)
+  assert.notDeepEqual(at(), dry)
+  b.amp.send = 100
+  assert.deepEqual(at('send'), at())
+})
+
+test('A whole split moves as one stage, including modulation, with source groups first', () => {
+  const p = build('Layers')
+  const b = addPart(p)
+  const [source] = b.sources
+  const [a, c, d] = ['sweep', 'transistor', 'drive'].map((k) => insert(p, b, k))
+  const link = route(p, 'wheel', c, 'cut', 16)
+  const lane = groups.add(p, [source], 'Top', [], b)
+  const [inputs] = b.fx
+  const stage = chain.split(p, a, 2)
+  chain.move(p, b.amp, b.fx, 3)
+  assert.deepEqual(signalChain(b), [inputs, stage, b.amp, d])
+  assert.equal(b.preAmp, 1)
+  assert.equal(chain.parallelAt(p, { owner: b, index: 3 }), undefined)
+  assert.equal(chain.parallelAt(p, { owner: b, index: 2 }), stage)
+  assert.equal(p.links[0], link)
+  const moved = copy(p)
+  assert.throws(() => chain.move(p, b.amp, lane.fx))
+  assert.throws(() => chain.move(p, b.amp, b.fx, 0))
+  assert.throws(() => chain.move(p, b.amp, p.bus))
+  assert.throws(() => chain.split(p, stage, 2))
+  assert.deepEqual(p, moved)
+  chain.flatten(p, stage)
+  assert.equal(b.preAmp, 2)
+  assert.deepEqual(signalChain(b), [inputs, a, c, b.amp, d])
+  chain.move(p, c, lane.fx)
+  assert.equal(b.preAmp, 1)
+  chain.move(p, c, b.fx, 2)
+  assert.equal(b.preAmp, 2)
+  assert.equal(remove(p, a), true)
+  assert.equal(b.preAmp, 1)
+  groups.remove(p, lane)
+  assert.deepEqual(signalChain(b), [c, b.amp, d])
+  chain.move(p, c, p.bus)
+  assert.deepEqual(signalChain(b), [b.amp, d])
+  assert.equal(b.preAmp, undefined)
+  validate(p)
+})
+
+test('A moving envelope separates two filter responses', () => {
+  const { patch: p } = library.get('pincer').open()
+  const b = p.parts[0]
+  const [hp, lp] = b.fx
+  chain.move(p, b.amp, b.fx, 2)
+  assert.equal(filterPath(p, hp), undefined)
+  assert.equal(filterPath(p, lp), undefined)
+  chain.move(p, lp, b.fx, 1)
+  assert.deepEqual(filterPath(p, hp).stages, [hp, lp])
+})
+
+test('Edit, preview and borrow use the same gap, counted from the input', () => {
+  const s = new Session(library.get('init').open().patch)
+  const b = s.group[0]
+  const first = insertChoice(s, b, 'sweep', { index: 0 })
+  const preview = first.hear()
+  const m = first.commit()
+  assert.deepEqual(s.p, preview.patch)
+  assert.deepEqual(signalChain(b), [m, b.amp])
+
+  const choice = pasteChoice(s, b, copyInsert(s.p, m), { index: 1, parallel: true })
+  const next = choice.hear()
+  choice.commit()
+  assert.deepEqual(s.p, next.patch)
+  assert.equal(b.preAmp, 2)
+  const other = build('Borrow')
+  paste(other, copyParts(s.p, [b]))
+  assert.equal(other.parts[0].preAmp, 2)
+  validate(other)
+  s.undo()
+  assert.deepEqual(s.p, preview.patch)
+  s.undo(true)
+  assert.deepEqual(s.p, next.patch)
+})
+
+test('Reject invalid positions even when a nested branch would have enough processors', () => {
+  const p = build('Unordered')
+  const b = addPart(p)
+  const split = insert(p, b, 'parallel')
+  insert(p, split.lanes[0], 'drive')
+  for (const n of [2, -1, 0.5, '1', null]) {
+    b.preAmp = n
+    assert.throws(() => validate(p))
+  }
+  b.preAmp = 1
+  validate(p)
+  split.preAmp = 0
+  assert.throws(() => validate(p))
+})

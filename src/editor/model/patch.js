@@ -25,11 +25,14 @@ function groupMixer(owner) {
   return first?.kind === 'groups' ? first : null
 }
 
-// individual source paths always meet before the envelope.
+// a split counts as one stage. individual source paths always meet
+// before the envelope, independent of where it sits in the series.
 function signalChain(b) {
-  const first = groupMixer(b)
-  return first ? [first, b.amp, ...b.fx.slice(1)] : [b.amp, ...b.fx]
+  const line = b.fx.slice()
+  line.splice((b.preAmp ?? 0) + (groupMixer(b) ? 1 : 0), 0, b.amp)
+  return line
 }
+const afterSources = (b) => signalChain(b).find((m) => m.kind !== 'groups')
 const constituents = (p) => [...p.sources, ...chainNodes(p.fx), p.amp, ...(p.sends || [])]
 const modules = (p) => [
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
@@ -164,6 +167,7 @@ export {
   chainNodes,
   groupMixer,
   signalChain,
+  afterSources,
   setLanes,
   clamp,
   all,

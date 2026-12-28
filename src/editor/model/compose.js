@@ -141,9 +141,16 @@ function remove(p, m) {
     return true
   }
   const b = partOf(p, m.id)
-  const list = chain.isInsert(m)
-    ? chain.locate(p, m)?.fx
-    : [p.parts, p.mods, p.links, p.seq.events, b?.sources, b?.sends].find((a) => a?.includes(m))
+  if (chain.isInsert(m)) {
+    const place = chain.locate(p, m)
+    if (!place) return false
+    chain.erase(p, place.fx, place.index)
+    clean(p)
+    return true
+  }
+  const list = [p.parts, p.mods, p.links, p.seq.events, b?.sources, b?.sends].find((a) =>
+    a?.includes(m)
+  )
   if (
     !list ||
     (list === b?.sources && list.length < 2) ||

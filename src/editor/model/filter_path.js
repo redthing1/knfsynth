@@ -15,18 +15,18 @@ export function filterPath(patch, anchor) {
   if (!anchor || !hasResponse(anchor)) return
   const place = chain.locate(patch, anchor)
   if (!place) return
-  let { fx, index } = place
+  let { order, index } = place
   for (const step of place.through.slice().reverse()) {
     if (!hasResponse(step.stage)) break
-    fx = step.fx
+    order = step.order
     index = step.index
   }
   let start = index,
     end = index + 1
-  while (start > 0 && hasResponse(fx[start - 1])) start--
-  while (end < fx.length && hasResponse(fx[end])) end++
+  while (start > 0 && hasResponse(order[start - 1])) start--
+  while (end < order.length && hasResponse(order[end])) end++
 
-  const stages = fx.slice(start, end)
+  const stages = order.slice(start, end)
   const nodes = chainNodes(stages)
   const filters = nodes.filter(isFilter)
   const splits = nodes.filter((m) => m.kind === 'parallel')
