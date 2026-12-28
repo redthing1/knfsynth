@@ -16,7 +16,6 @@ import {
   panel,
   gap,
   $$,
-  $,
   icon,
   short,
   textButton as button
@@ -29,7 +28,7 @@ import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
-import { moduleMenu, exchangeItem, switchType } from '../workspace/module_items.js'
+import { moduleMenu, exchangeItem } from '../workspace/module_items.js'
 import { frame, part, val, param, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
@@ -40,6 +39,7 @@ import { tableLink } from './cycle_strip.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
+import { filterBody } from './filter.js'
 import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
 import { unison } from './unison.js'
@@ -149,8 +149,7 @@ function cap(m, big, stack) {
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
   if (scan || m.kind === 'take') n.append(choice(m, 'clock', { arrows: false }))
   if (m.kind === 'echo' || (scan && scanDials(m).includes('time'))) n.append(beatMenu(m))
-  if (m.kind === 'ladder') n.append(choice(m, 'poles', { arrows: false }))
-  if (['filter', 'body', 'drive', 'chorus'].includes(m.kind))
+  if (['body', 'drive', 'chorus'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
@@ -174,36 +173,6 @@ function pinButton(m) {
   const keep = icon('Keep ' + m.name + ' on Desk', 'pin', () => pin(m.id), 'icon pin')
   keep.dataset.keep = m.id
   return keep
-}
-
-function filterControls(m, big) {
-  const ladder = m.kind === 'ladder'
-  const fields = ladder ? [pair(m, 'push'), pair(m, 'bass')] : []
-  if (ladder) {
-    const label = $('.pair-name', fields[0])
-    label.title = 'Peak attenuation in the ladder · 0–24 dB'
-    label.classList.add('pre-gain')
-    const meter = span('saturation')
-    label.append(meter)
-    motion(label, (info) => {
-      meter.style.width = clamp((info.loss?.[m.id] || 0) / 24) * 100 + '%'
-    })
-  }
-  if (!big) return fields
-  const mode = segments('Filter engine', ['SVF', 'Ladder'], ladder ? 'Ladder' : 'SVF', (_, i) =>
-    switchType(m, filterEngines[i])
-  )
-  const btn = $$('[role=radio]', mode)[ladder ? 0 : 1]
-  btn.title = 'Preview response · click to exchange both strokes'
-  if (!editor.session.kit) btn.title = 'Preview response · click to exchange filter'
-  for (const event of ['pointerenter', 'pointerleave', 'focus', 'blur'])
-    btn.addEventListener(event, () => {
-      mode
-        .closest('.module')
-        ?.querySelector('.plot')
-        ?.compare?.(['pointerenter', 'focus'].includes(event))
-    })
-  return [mode, pair(m, 'trim'), ...fields]
 }
 
 function lines(m, big) {
@@ -240,9 +209,6 @@ function lines(m, big) {
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'pulse':
       return [pair(m, 'pitch', 'Tune', true), pair(m, 'motion'), ...(big ? [pair(m, 'cents')] : [])]
-    case 'filter':
-    case 'ladder':
-      return filterControls(m, big)
     case 'room':
       return [pair(m, 'time', 'Pre'), pair(m, 'cut'), pair(m, 'width')]
     case 'chorus':
@@ -293,6 +259,8 @@ function dials(m, big) {
       return big
         ? ['density', 'bend', 'bite', 'core', 'detail', 'drift', ...output]
         : ['density', 'bend', 'bite', [gain, lvl]]
+    case 'sweep':
+      return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
     case 'filter':
     case 'ladder':
       return ['cut', 'q', 'key', 'mix']
@@ -313,6 +281,7 @@ function dials(m, big) {
 
 function moduleBody(m, big) {
   if (m.kind === 'amp') return envelope.controls(m, big)
+  if (filterEngines.includes(m.kind)) return filterBody(m, big)
   const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
     columns = lines(m, big)
   if (m.kind === 'bank') graphBlock.append(bankLink(m))

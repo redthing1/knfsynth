@@ -809,13 +809,19 @@
   width: 0;
   transition: width 55ms linear;
 }
-.module.large:is(.filter, .ladder) .parameters {
-  height: 88px;
-  align-self: center;
-  justify-content: flex-start;
+.knf .filter-editor .kf-group {
+  width: 100%;
+  flex: none;
+  --knf-button: 18px;
 }
-.module.large:is(.filter, .ladder) .parameters .kf-group .segment {
-  flex: 1;
+.knf .filter-editor .kf-group .segment {
+  min-width: 0;
+  padding: 0 2px;
+  width: auto;
+}
+.knf .filter-editor .parameters .shapes {
+  gap: 1px;
+  padding: 1px;
 }
 .plot .group-level {
   stroke: var(--knf-green);

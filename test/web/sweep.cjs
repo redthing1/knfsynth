@@ -96,3 +96,60 @@ test('Two controls named Type or Trim do not accidentally share a stroke or rout
   a.equal(read(p, lookup(p, route.id), 'amount', scope), -6)
   validate(p)
 })
+
+test('Moving the centre through a notch and band-pass agrees with measured audio', () => {
+  for (const [morph, band] of [
+    [0, 100],
+    [50, 0],
+    [50, 100],
+    [67, 41],
+    [100, 0]
+  ]) {
+    const m = create('sweep', 'n1', 'Sweep', {
+      cut: 1312,
+      q: 68,
+      push: 16,
+      morph,
+      band,
+      mix: 62,
+      trim: -5
+    })
+    for (const f of [248, 1312, 13072]) {
+      const v = measure(m, f)
+      a.ok(v.error < 0.00002, [morph, band, f, v.error].join(' '))
+    }
+  }
+})
+
+test('A three-way filter exchange retains shared motion and independent staging', () => {
+  const p = library.get('sweep').open().patch
+  const m = p.parts[0].fx[0]
+  const cut = copy(incoming(p, m.id, 'cut'))
+  replace(p, m, 'sweep')
+  m.push = 31
+  m.morph = 36
+  m.band = 59
+  m.trim = -7
+  const morph = addRoute(p, 'velocity', m, 'morph', 28)
+  addRoute(p, 'key', m, 'push', -6)
+  replace(p, m, 'ladder')
+  a.equal(m.push, 13)
+  a.deepEqual(
+    incoming(p, m.id, 'push').map((r) => r.from),
+    ['pressure']
+  )
+  m.cut = 704
+  m.q = 71
+  replace(p, m, 'filter')
+  const q = validate(copy(p))
+  const fx = q.parts[0].fx[0]
+  replace(q, fx, 'sweep')
+  a.deepEqual([fx.cut, fx.q, fx.morph, fx.band, fx.push, fx.trim], [704, 71, 36, 59, 31, -7])
+  a.deepEqual(incoming(q, fx.id, 'cut'), cut)
+  a.deepEqual(
+    incoming(q, fx.id, 'push').map((r) => r.from),
+    ['key']
+  )
+  a.equal(incoming(q, fx.id, 'morph')[0].id, morph.id)
+  validate(q)
+})

@@ -12,7 +12,7 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     return;
   }
   const bool lane = spec.kind() == module_kind::lane;
-  if (!lane && spec.kind() != module_kind::ladder) {
+  if (!lane && spec.kind() != module_kind::ladder && spec.kind() != module_kind::sweep) {
     return;
   }
 

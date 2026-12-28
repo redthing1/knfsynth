@@ -158,8 +158,11 @@ function group(
   param,
   { style = 'segments', options = param.options, columns = options.length, disabled = false } = {}
 ) {
+  // continuous controls can have named stops anywhere across their range.
+  const intervals = options.length - 1
+  const select = (index) => param.set(param.options ? index : param.at(index / intervals))
   const buttons = options.map(({ name, icon, text, color }, i) => {
-    const b = button(name, { icon, text, style: 'segment', disabled, action: () => param.set(i) })
+    const b = button(name, { icon, text, style: 'segment', disabled, action: () => select(i) })
     if (color) b.style.setProperty('--kf-source', color)
     b.setAttribute('role', 'radio')
     b.addEventListener('keydown', (e) => {
@@ -167,8 +170,9 @@ function group(
       if (!delta) return
       const n = buttons.length
       const step = Math.abs(delta) === n ? Math.sign(delta) : delta
-      param.set((i + n + step) % n)
-      buttons[param.value].focus()
+      const next = (i + n + step) % n
+      select(next)
+      buttons[next].focus()
       e.preventDefault()
     })
     return b
@@ -177,10 +181,11 @@ function group(
     param,
     'kf-group ' + style,
     (view, p) => {
+      const position = p.options ? p.value : intervals * p.fraction()
       buttons.forEach((b, i) => {
-        b.tabIndex = i === Math.round(p.value) ? 0 : -1
-        if (!p.options) b.style.setProperty('--kf-weight', Math.max(0, 1 - Math.abs(p.value - i)))
-        b.setAttribute('aria-checked', i === p.value)
+        b.tabIndex = i === Math.round(position) ? 0 : -1
+        if (!p.options) b.style.setProperty('--kf-weight', Math.max(0, 1 - Math.abs(position - i)))
+        b.setAttribute('aria-checked', i === position)
       })
     },
     ...buttons

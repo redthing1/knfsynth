@@ -21,9 +21,13 @@ const control_values& timed_envelope(
 
 double tail_ms(const path& path, const voice& note) noexcept {
   double length = 18;
+  double release = 0;
   for (const auto& effect : path.inserts) {
     const auto& spec = effect.controls.spec();
-    if (spec.kind() == module_kind::body) {
+    if (spec.kind() == module_kind::sweep && spec.values(note.scope).on()) {
+      // a self-oscillating filter can excite the next one until it settles.
+      release += dsp::sweep_state::tail_ms;
+    } else if (spec.kind() == module_kind::body) {
       const auto& model = spec.values(note.scope);
       if (model.on()) {
         // decay can be modulated separately for every note. use the tuning that is ringing.
@@ -32,7 +36,7 @@ double tail_ms(const path& path, const voice& note) noexcept {
       }
     }
   }
-  return length;
+  return length + release;
 }
 
 void route_outputs(

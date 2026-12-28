@@ -1,0 +1,138 @@
+import { math } from '../../host/wasm/module.js'
+import { filterEngines, fields, labels, carries } from '../../knf/patch/catalog.js'
+import { group } from '../fabric/controls.js'
+import { div, row, span, $, $$ } from '../fabric/elements.js'
+import { freq } from '../fabric/parameter.js'
+import { canvas, curve, fill } from '../fabric/plot.js'
+import { replace } from '../model/compose.js'
+import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
+import { val, param, signal, part, tint, get, editor } from '../workspace/context.js'
+import { choice, pair, segments, drag } from '../workspace/controls.js'
+import { live, motion, activePlot } from '../workspace/live.js'
+import { switchType } from '../workspace/module_items.js'
+
+function input(m) {
+  const control = pair(m, 'push')
+  const label = $('.pair-name', control)
+  label.title = 'Peak attenuation in the filter · 0–24 dB'
+  label.classList.add('pre-gain')
+  const meter = span('saturation')
+  label.append(meter)
+  motion(label, (info) => {
+    meter.style.width = clamp((info.loss?.[m.id] || 0) / 24) * 100 + '%'
+  })
+  return control
+}
+
+function stops(m, key, names) {
+  return group(param(m, key), { style: 'shapes', options: names.map((name) => ({ name })) })
+}
+
+function controls(m, big) {
+  const select = (key) => choice(m, key, { arrows: false })
+  const common = big ? [pair(m, 'trim')] : []
+  if (m.kind === 'filter') return [select('type'), ...common]
+  if (m.kind === 'ladder') return [select('poles'), input(m), pair(m, 'bass'), ...common]
+  return [
+    stops(m, 'morph', ['Low', 'Mid', 'High']),
+    stops(m, 'band', ['Notch', 'Band']),
+    input(m),
+    ...common
+  ]
+}
+
+const names = filterEngines.map((kind) => (kind === 'filter' ? 'SVF' : labels[kind]))
+
+function models(m, preview) {
+  const current = filterEngines.indexOf(m.kind)
+  const mode = segments('Filter engine', names, names[current], (_, i) =>
+    switchType(m, filterEngines[i])
+  )
+  for (const [i, btn] of $$('[role=radio]', mode).entries()) {
+    if (i === current) continue
+    btn.title =
+      'Preview response · click to exchange ' + (editor.session.kit ? 'both strokes' : 'filter')
+    for (const event of ['pointerenter', 'focus'])
+      btn.addEventListener(event, () => preview(filterEngines[i]))
+    for (const event of ['pointerleave', 'blur']) btn.addEventListener(event, () => preview(null))
+  }
+  return mode
+}
+
+function exchanged(m, kind) {
+  const p = copy(editor.session.p)
+  const next = lookup(p, m.id)
+  replace(p, next, kind)
+  const other = { kind }
+  for (const k of fields[kind]) other[k] = read(p, next, k, editor.session.scopeFor(m))
+  return other
+}
+
+function response(model, key, rate, cut) {
+  const at = cut.fraction(math.cutoff(model, key, rate))
+  const height = (t) => {
+    const [re, im] = math.transfer(model, cut.min * (cut.max / cut.min) ** t, key, rate)
+    return clamp(0.4 - 0.31 * Math.log10(Math.max(0.001, Math.hypot(re, im))), 0.06, 0.94)
+  }
+  // sample the exact cutoff, even when a narrow notch lies between pixels.
+  const left = curve(Math.max(1, Math.round(at * 148)), height, 0, at)
+  const right = curve(Math.max(1, Math.round((1 - at) * 148)), height, at, 1)
+  return left + 'L' + right.slice(1)
+}
+
+export function filterBody(m, big) {
+  const g = canvas('Drag horizontally for cutoff, vertically for resonance', 'filter')
+  const base = g.trace('base-line')
+  const area = g.trace('shade')
+  const line = g.trace()
+  const point = g.handle()
+  const ghost = g.trace('other-filter')
+  const cut = param(m, 'cut')
+  const resonance = param(m, 'q')
+  const targets = incoming(editor.session.p, m.id)
+  if (targets.length) tint(g, get(targets[0].from))
+  if (m.kind !== 'filter') g.title += ' · small-signal curve'
+  let other, saved
+  function paint(controls, key = 60) {
+    const rate = editor.audio?.sampleRate || 48000
+    const model = { kind: m.kind }
+    for (const k of fields[m.kind]) {
+      model[k] = k === 'on' ? 1 : signal(m, k, controls)
+      if (other && carries(m.kind, other.kind, k)) other[k] = model[k]
+    }
+    const path = response(model, key, rate, cut)
+    if (other) ghost(response(other, key, rate, cut))
+    if (!controls) saved = path
+    base(controls ? saved : '')
+    line(path)
+    area(fill(path))
+    point(cut.fraction(), 0.91 - 0.82 * resonance.fraction())
+    const ringing = m.kind === 'sweep' && model.q > 90
+    g.text(freq(math.cutoff(model, key, rate)) + (ringing ? ' · Ring' : ''))
+  }
+  drag(
+    g,
+    'Shape filter',
+    () => true,
+    (q) => {
+      editor.session.update(m, 'cut', cut.at(q.x))
+      editor.session.update(m, 'q', resonance.at((0.91 - q.y) / 0.82))
+    }
+  )
+  live(g, () => paint(null))
+  activePlot(g, m, (info) => {
+    if (targets.length || val(m, 'key'))
+      paint(info?.controls, info?.timing?.[part(m.id)?.id]?.pitch ?? 60)
+  })
+
+  const display = div('display', g)
+  if (big)
+    display.append(
+      models(m, (kind) => {
+        other = kind && exchanged(m, kind)
+        if (!other) ghost('')
+        else paint(null)
+      })
+    )
+  return row('module-content filter-editor', display, div('parameters', ...controls(m, big)))
+}

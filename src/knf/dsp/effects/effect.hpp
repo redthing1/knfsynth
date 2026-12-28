@@ -5,6 +5,7 @@
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
+#include "knf/dsp/effects/sweep.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -23,8 +24,11 @@ std::complex<double> filter_response(
 struct filter_state {
   double a{}, b{}, c{}, d{};
   double peak{};
+  sweep_state sweep;
 
-  void run(const control_values&, double key, double rate, std::span<float> audio) noexcept;
+  void run(
+      const control_values&, double key, double rate, std::span<float> audio, bool gated = true
+  ) noexcept;
 };
 
 // at most one previous filter can survive a model change.

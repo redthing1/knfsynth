@@ -745,9 +745,6 @@
   .knf .module.large .adsr .kf-rail {
     height: 62px;
   }
-  .module.large:is(.filter, .ladder) .parameters {
-    height: 81px;
-  }
 }
 @container editors (width >= 1670px) and (width < 1896px) {
   .rack {

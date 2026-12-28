@@ -106,7 +106,10 @@ const filterPorts = {
   mix: range('Mix', 100),
   key: { ...percent('Track'), noteOnly: true }
 }
-const filterEngines = ['filter', 'ladder']
+// gain staging belongs to a model, including its pressure and velocity routes.
+const filterDrive = (initial) => db('Input', initial, 0, 36)
+const filterTrim = () => ({ ...db('Trim', 0, -24), digits: 2 })
+const filterEngines = ['filter', 'ladder', 'sweep']
 const operations = {
   add: 'Add',
   multiply: 'Multiply',
@@ -261,14 +264,21 @@ const defs = {
   filter: {
     ...filterPorts,
     type: choice('Filter', ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']),
-    trim: { ...db('Trim', 0, -24), digits: 2 }
+    trim: filterTrim()
   },
   ladder: {
     ...filterPorts,
     poles: choice('Output', ['12 dB', '18 dB', '24 dB'], 2),
-    push: db('Input', 10, 0, 36),
+    push: filterDrive(10),
     bass: range('Bass', 85),
-    trim: { ...db('Trim', 0, -24), digits: 2 }
+    trim: filterTrim()
+  },
+  sweep: {
+    ...filterPorts,
+    morph: { ...range('Morph'), hint: 'Low pass through the centre to high pass' },
+    band: { ...range('Centre'), hint: 'At the midpoint, blend from notch to band pass' },
+    push: filterDrive(8),
+    trim: filterTrim()
   },
   drive: {
     on: toggle,
@@ -439,6 +449,7 @@ const labels = {
   pulse: 'Pulse train',
   filter: 'Filter',
   ladder: 'Ladder',
+  sweep: 'Sweep',
   body: 'Resonator',
   drive: 'Drive',
   chorus: 'Chorus',

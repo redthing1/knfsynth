@@ -1,20 +1,10 @@
 import { math } from '../../host/wasm/module.js'
-import { defs, limits } from '../../knf/patch/catalog.js'
+import { limits } from '../../knf/patch/catalog.js'
 
-import { freq, fmt } from '../fabric/parameter.js'
-import { svg, canvas, curve, fill } from '../fabric/plot.js'
-import { replace } from '../model/compose.js'
-import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
-import {
-  frame as viewFrame,
-  val,
-  param,
-  signal,
-  part,
-  tint,
-  get,
-  editor
-} from '../workspace/context.js'
+import { fmt } from '../fabric/parameter.js'
+import { svg, canvas, curve } from '../fabric/plot.js'
+import { clamp, incoming } from '../model/patch.js'
+import { frame as viewFrame, val, signal, editor } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
@@ -25,84 +15,6 @@ import { resonator } from './resonator.js'
 import { room } from './room.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
-
-const mpos = (m, k) => param(m, k).fraction()
-function filter(m) {
-  const g = canvas('Drag horizontally for cutoff, vertically for resonance', 'filter')
-  const base = g.trace('base-line'),
-    area = g.trace('shade'),
-    line = g.trace(),
-    point = g.handle()
-  const cut = param(m, 'cut'),
-    spec = editor.session.p
-  const ghost = g.trace('other-filter'),
-    ladder = m.kind === 'ladder'
-  if (ladder) g.title += ' · small-signal curve'
-  let other = null
-  g.compare = (on) => {
-    if (!on) {
-      other = null
-      ghost('')
-      return
-    }
-    const p = copy(spec),
-      next = lookup(p, m.id)
-    replace(p, next, ladder ? 'filter' : 'ladder')
-    other = { ...next }
-    for (const k of Object.keys(defs[next.kind]))
-      other[k] = read(p, next, k, editor.session.scopeFor(m))
-    paint(null)
-  }
-  const targeted = incoming(spec, m.id)
-  if (targeted.length) tint(g, get(targeted[0].from))
-  function paint(controls, key = 60) {
-    const rate = editor.audio?.sampleRate || 48000
-    const ports = {
-      cut: signal(m, 'cut', controls),
-      q: signal(m, 'q', controls),
-      on: 1,
-      mix: signal(m, 'mix', controls),
-      key: signal(m, 'key', controls)
-    }
-    const model = { kind: m.kind, ...ports, trim: signal(m, 'trim', controls) }
-    if (ladder) {
-      model.poles = val(m, 'poles')
-      model.bass = signal(m, 'bass', controls)
-    } else model.type = val(m, 'type')
-    const f = math.cutoff(model, key, rate)
-    const response = (state) =>
-      curve(148, (t) => {
-        const [re, im] = math.transfer(state, 20 * 1000 ** t, key, rate)
-        return clamp(0.4 - 0.31 * Math.log10(Math.max(0.001, Math.hypot(re, im))), 0.06, 0.94)
-      })
-    const path = response(model)
-    if (other) ghost(response({ ...other, ...ports }))
-    if (controls) base(g.saved)
-    else {
-      g.saved = path
-      base('')
-    }
-    line(path)
-    area(fill(path))
-    point(cut.fraction(), 0.91 - 0.82 * mpos(m, 'q'))
-    g.text(freq(f))
-  }
-  drag(
-    g,
-    'Shape filter',
-    () => true,
-    (q) => {
-      editor.session.update(m, 'cut', cut.at(q.x))
-      editor.session.update(m, 'q', (100 * (0.91 - q.y)) / 0.82)
-    }
-  )
-  live(g, () => paint(null))
-  active(g, m, (i) => {
-    if (targeted.length || val(m, 'key'))
-      paint(i?.controls, i?.timing?.[part(m.id)?.id]?.pitch ?? 60)
-  })
-  return g
-}
 
 function harmonics(m) {
   const count = limits.harmonics
@@ -279,8 +191,6 @@ function chart(m) {
     table: waveform,
     noise: waveform,
     pulse: waveform,
-    filter,
-    ladder: filter,
     wave: harmonics,
     body: resonator,
     drive: transfer,

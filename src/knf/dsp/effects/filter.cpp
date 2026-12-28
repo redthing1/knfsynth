@@ -132,7 +132,7 @@ void run_ladder(
   const double drive = .35 * signal::gain(settings.push());
   const double mix = settings.mix() * .01;
 
-  auto& [a, b, c, d, peak] = state;
+  auto& [a, b, c, d, peak, sweep] = state;
   for (auto& sample : audio) {
     const double input = sample;
     const double history = (1 - h) * (d + h * (c + h * (b + h * a)));
@@ -205,18 +205,26 @@ std::complex<double> filter_response(
     return 1.;
   }
   const double at = cutoff(m, key, rate) / rate;
-  const auto wet = m.kind() == module_kind::ladder
-                       ? ladder_response(m, frequency / rate, at)
-                       : signal::gain(m.trim()) * svf_response(m, frequency / rate, at);
+  const double x = frequency / rate;
+  std::complex<double> wet;
+  if (m.kind() == module_kind::sweep) {
+    wet = sweep_response(m, x, at);
+  } else if (m.kind() == module_kind::ladder) {
+    wet = ladder_response(m, x, at);
+  } else {
+    wet = signal::gain(m.trim()) * svf_response(m, x, at);
+  }
   return 1. + m.mix() * .01 * (wet - 1.);
 }
 
 void filter_state::run(
-    const control_values& settings, double key, double rate, std::span<float> audio
+    const control_values& settings, double key, double rate, std::span<float> audio, bool gated
 ) noexcept {
   const double frequency = cutoff(settings, key, rate) / rate;
   if (settings.kind() == module_kind::filter) {
     run_svf(*this, settings, frequency, audio);
+  } else if (settings.kind() == module_kind::sweep) {
+    sweep.run(settings, frequency, audio, peak, gated ? 0 : rate);
   } else {
     run_ladder(*this, settings, frequency, audio);
   }
@@ -246,7 +254,7 @@ void filter_channel::process(
     std::copy(audio.begin(), audio.end(), previous.begin());
   }
 
-  current.run(model.values, key, rate, audio);
+  current.run(model.values, key, rate, audio, false);
 
   if (fading && fading->apply({previous.data(), audio.size()}, audio, key, rate)) {
     fading.reset();

@@ -8,6 +8,86 @@ using namespace knf;
 using namespace knf::dsp;
 
 namespace {
+void check_sweep() {
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::sweep);
+  m[param::cut] = 2200;
+  m[param::q] = 80;
+  m[param::morph] = 50;
+  m[param::band] = 0;
+  m[param::mix] = 100;
+  m[param::trim] = 0;
+  CHECK(std::abs(filter_response(m, 2200, 60, rate)) < 1e-4);
+  m[param::band] = 100;
+  CHECK(std::abs(filter_response(m, 2200, 60, rate)) > 10);
+
+  // check the complex gain including the phase of the parallel dry path.
+  m[param::morph] = 39;
+  m[param::band] = 65;
+  m[param::mix] = 57;
+  m[param::trim] = -3;
+  filter_state state;
+  std::array<float, 8192> wave{};
+  constexpr float impulse = 1e-6f;
+  wave[0] = impulse;
+  state.run(m, 60, rate, wave);
+  for (double frequency : {113., 2200., 9733., 21239.}) {
+    std::complex<double> measured{};
+    const auto step = std::polar(1., -signal::tau * frequency / rate);
+    std::complex<double> phase = 1.;
+    for (auto sample : wave) {
+      measured += double(sample) * phase;
+      phase *= step;
+    }
+    const auto expected = filter_response(m, frequency, 60, rate);
+    CHECK(std::abs(measured / double(impulse) - expected) < 2e-5);
+  }
+
+  // a short impulse starts the oscillator. tracking one octave up makes
+  // the full cycle 48 samples. compare opposite and equal phases.
+  m[param::morph] = 0;
+  m[param::cut] = 500;
+  m[param::key] = 100;
+  m[param::q] = 100;
+  m[param::push] = 8;
+  m[param::mix] = 100;
+  m[param::trim] = 0;
+  state = {};
+  wave.fill(0);
+  wave[0] = .1f;
+  state.run(m, 72, rate, wave);
+  const auto peak = *std::max_element(wave.end() - 1024, wave.end());
+  CHECK(peak > .1f && peak < .5f);
+  for (unsigned i = 7100; i < 8000; ++i) {
+    CHECK(std::abs(wave[i] - wave[i + 48]) < .002f);
+    CHECK(std::abs(wave[i] + wave[i + 24]) < .002f);
+  }
+
+  // the same filter on a shared bus must return to digital silence.
+  sweep_state shared;
+  wave.fill(0);
+  wave[0] = .1f;
+  double gain = 0;
+  shared.run(m, 1000 / rate, wave, gain, rate);
+  CHECK(gain > 0 && *std::max_element(wave.begin(), wave.begin() + 1800) > .1f);
+  CHECK(std::all_of(wave.begin() + 4096, wave.end(), [](float x) { return x == 0; }));
+
+  // at 15 kHz no higher harmonic fits below nyquist. a large departure
+  // from the sine recurrence means the resonance has folded back.
+  m[param::cut] = 15000;
+  m[param::q] = 80;
+  m[param::push] = 0;
+  constexpr double step = signal::tau * 15000 / rate;
+  for (unsigned i = 0; i < wave.size(); ++i) {
+    wave[i] = float(std::sin(step * i));
+  }
+  state = {};
+  state.run(m, 60, rate, wave);
+  for (unsigned i = 4096; i < wave.size(); ++i) {
+    CHECK(std::abs(wave[i] - 2 * std::cos(step) * wave[i - 1] + wave[i - 2]) < .001);
+  }
+}
+
 void check_modes() {
   auto body = defaults(module_kind::body);
   body[param::mix] = 100;
@@ -100,6 +180,7 @@ void check_chorus() {
 
 void check_effects() {
   check_modes();
+  check_sweep();
   check_chorus();
   for (int i = -20000; i <= 20000; ++i) {
     const double value = double(i) / 10000;
