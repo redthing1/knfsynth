@@ -10,7 +10,7 @@
 @container editors (height < 282px) {
   .board:has(> .tall-split) {
     --split-row: max(var(--one-editor), var(--desk-height));
-    grid-auto-rows: var(--split-row);
+    grid-auto-rows: minmax(min-content, var(--split-row));
   }
 }
 .board > .tall-split {

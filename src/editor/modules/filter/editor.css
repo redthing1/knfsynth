@@ -124,7 +124,7 @@
 @container editors (width >= 715px) and (height >= 396px) {
   .board:has(.combined-response) {
     height: max-content;
-    grid-auto-rows: clamp(var(--one-editor), (100cqh - var(--knf-gap)) * 0.5, 388px);
+    grid-auto-rows: minmax(min-content, clamp(var(--one-editor), (100cqh - var(--knf-gap)) * 0.5, 388px));
   }
   .board > .module.combined-response,
   .board > .combined-response:not(.series) + .parallel {

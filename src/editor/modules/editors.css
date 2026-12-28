@@ -9,10 +9,10 @@
   isolation: isolate;
 }
 .rack-strip > .module {
-  height: 181px;
+  min-height: 181px;
 }
 .rack-strip:has(> .large) > .module {
-  height: 212px;
+  min-height: 212px;
 }
 .knf .module-title,
 .knf .motion-header {
@@ -74,8 +74,8 @@
   color: var(--knf-gold);
 }
 .knf .source-tools .feed {
+  display: block;
   font-size: 10.7px;
-  min-width: 0;
   max-width: 104px;
   height: 18px;
   overflow: hidden;
@@ -100,6 +100,9 @@
   align-items: stretch;
   position: relative;
   justify-content: center;
+}
+.module > .module-content {
+  min-height: 68px;
 }
 .module .display,
 .motion-panel .display {
@@ -192,6 +195,20 @@
 }
 .rotaries .kf-knob {
   width: min(var(--knf-width), 100%);
+}
+/* Leave room for both the face and the caption, even on a narrow rack. */
+.module > .rotaries {
+  flex-wrap: wrap;
+  gap: 10px 3px;
+}
+.module > .rotaries > .setting {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: max-content;
+  max-width: var(--knf-width);
+}
+.module > .rotaries .kf-knob {
+  width: 100%;
 }
 .knf .rotaries .kf-caption {
   line-height: 16px;
@@ -331,6 +348,7 @@
   margin-left: 1px;
 }
 .module.large .module-content {
+  min-height: 90px;
   padding: 10px 20px 2px;
   gap: 17px;
 }
@@ -374,9 +392,6 @@
   }
   .knf .module.large .parameters .kf-select {
     --knf-select-width: 94px;
-  }
-  .rotaries > .setting {
-    flex-shrink: 1;
   }
 }
 .knf .module.large .phase-start .kf-select {
@@ -975,6 +990,7 @@
 }
 .knf .source-tools .feed,
 .knf .source-tools .source-out {
+  min-width: 28px;
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
@@ -996,10 +1012,7 @@
 .knf .source-tools ~ .module-content .parameters {
   gap: 3px;
 }
-.knf .source-tools ~ .rotaries::before {
-  content: '';
-  margin-right: auto;
-}
+.knf .source-tools ~ .rotaries > :nth-child(1 of :not([hidden])),
 .knf .source-tools ~ .rotaries > .setting[data-knob$='.pan'] {
   margin-left: auto;
 }
@@ -1013,11 +1026,29 @@
   min-height: 62px;
 }
 @container (width < 401px) {
-  .knf .module.large .source-tools {
-    padding-inline: 9px;
+  .knf .module .source-tools {
+    padding-inline: 6px;
   }
   .knf .source-tools .kf-btn {
     padding-inline: 3px;
+  }
+}
+@container (width < 292px) {
+  .knf .source-tools {
+    gap: 2px;
+  }
+  .source-tools .connector,
+  .source-tools .source-out .kf-icon {
+    display: none;
+  }
+}
+@container (width < 376px) {
+  .module > .rotaries:has(> :nth-child(7 of :not([hidden]))) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, var(--knf-width)));
+  }
+  .module > .rotaries > .setting[data-knob$='.pan'] {
+    grid-column: -3;
   }
 }
 

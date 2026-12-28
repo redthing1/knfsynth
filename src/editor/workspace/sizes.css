@@ -61,7 +61,7 @@
 }
 @container editors (height < 282px) {
   .board {
-    grid-auto-rows: max(var(--one-editor), 100%);
+    grid-auto-rows: minmax(min-content, 100%);
   }
 }
 @container editors (width < 960px) and (width >= 480px) {
@@ -131,30 +131,6 @@
 @container editors (width < 368px) {
   .timeline .time-value {
     flex-direction: column;
-  }
-  .knf .module.large .rotaries:has(> :nth-child(8)) {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 11px;
-  }
-  .board:has(.rotaries > :nth-child(8)) {
-    --one-editor: 272px;
-  }
-  .rack-strip > .large:has(.rotaries > :nth-child(8)) {
-    height: 270px;
-  }
-}
-@container editors (width < 330px) {
-  .knf .module.large .rotaries:has(> :nth-child(7)) {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 11px;
-  }
-  .board:has(.rotaries > :nth-child(7)) {
-    --one-editor: 274px;
-  }
-  .rack-strip > .large:has(.rotaries > :nth-child(7)) {
-    height: 274px;
   }
 }
 @container (width < 346px) {
@@ -852,10 +828,10 @@
     min-width: 26px;
   }
   .rack-strip > .module {
-    height: 194px;
+    min-height: 194px;
   }
   .rack-strip:has(> .large) > .module {
-    height: 225px;
+    min-height: 225px;
   }
   #play {
     height: 104px;

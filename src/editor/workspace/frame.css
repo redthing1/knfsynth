@@ -476,9 +476,12 @@ body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--knf-gap);
   --one-editor: 195px;
-  grid-auto-rows: minmax(var(--one-editor), 1fr);
+  grid-auto-rows: minmax(min-content, 1fr);
   height: 100%;
   align-content: start;
+}
+.board > .module {
+  min-height: var(--one-editor);
 }
 .rack {
   display: flex;
