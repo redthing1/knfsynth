@@ -459,7 +459,6 @@ function carries(a, b, key) {
   return false
 }
 const canDrive = (m) => oscillators.includes(m?.kind)
-const unwired = (m, key) => key === 'depth' && canDrive(m) && !m.to
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
 const routeDepth = (t) =>
@@ -497,6 +496,5 @@ export {
   filterEngines,
   carries,
   canDrive,
-  unwired,
   fixed
 }

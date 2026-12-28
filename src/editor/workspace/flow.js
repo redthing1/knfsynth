@@ -1,11 +1,13 @@
 import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { chain } from '../model/chain.js'
-import { chainNodes, incoming } from '../model/patch.js'
-import { edge } from '../modules/operators.js'
-import { editor, get, val } from './context.js'
+import { chainNodes } from '../model/patch.js'
+import { hasDirect } from '../model/assignment.js'
+import { oscillatorPath, inputsOf } from '../model/oscillators.js'
+import { edge, junction } from '../modules/operators.js'
+import { editor, get, part, val } from './context.js'
 import { live } from './live.js'
-import { open } from './navigation.js'
+import { open, openField } from './navigation.js'
 
 function devices(b) {
   const p = editor.session.p
@@ -37,18 +39,46 @@ function series(list, b, continued = false) {
   return list.map((m, i) => (continued || i ? linked(m, b) : shortcut(m, b)))
 }
 
-function dry(b) {
-  const mix = b.sources.filter((m) => !m.to)
-  const items = mix.map((m, i) => (i ? linked(m, b, '+') : shortcut(m, b)))
+function feedPath(b, steps) {
+  const line = []
+  for (const [i, { node, inputs }] of steps.entries()) {
+    if (i) line.push(edge(steps[i - 1].node, node))
+    line.push(shortcut(node, b))
+    if (inputs.length > 1) line.push(junction(node, inputs))
+  }
+  return line
+}
 
-  // audio inputs can still feed the sum directly. show that contribution
-  // where it enters the mix, even when a modulator controls the amount.
+function dry(b, focus) {
+  const path = oscillatorPath(b, focus)
+  const end = path.at(-1)?.node
+  const items = []
+  for (const m of b.sources) {
+    if (m.to) continue
+    if (m === end) {
+      if (items.length) items.push(span('connector', '+'))
+      items.push(...feedPath(b, path))
+    } else items.push(items.length ? linked(m, b, '+') : shortcut(m, b))
+  }
+
+  // a connected oscillator may also contribute directly to the sum.
   for (const m of b.sources.filter((m) => m.to)) {
-    const modulated = incoming(editor.session.p, m.id, 'level').length > 0
-    const add = linked(m, b, '+')
+    const add =
+      focus && path.some((step) => step.node === m)
+        ? row(
+            'flow-step',
+            span('connector', '+'),
+            short(
+              b.name + ' · ' + m.name + ' · Direct',
+              m.name + ' · Direct',
+              () => openField(m.id, 'level'),
+              'node-button'
+            )
+          )
+        : linked(m, b, '+')
     items.push(
       live(add, (n) => {
-        n.hidden = !(modulated || val(m, 'level') > 0)
+        n.hidden = !hasDirect(editor.session, m)
       })
     )
   }
@@ -80,7 +110,7 @@ function focusPath(b, id) {
   const p = editor.session.p
   const place = chain.locate(p, get(id))
   if (!place?.through.length) {
-    const nodes = b ? dry(b) : outputs()
+    const nodes = b ? dry(b, get(id)) : outputs()
     return { strip: row('desk-chain', nodes), owner: b }
   }
 
@@ -97,7 +127,11 @@ function focusPath(b, id) {
 
 function workingChain(id) {
   const m = get(id)
-  if (!chain.isInsert(m)) return []
+  if (!chain.isInsert(m)) {
+    const b = part(id)
+    if (!b?.sources.includes(m)) return []
+    return [...inputsOf(b, m), m, get(m.to)].filter(Boolean)
+  }
   const { fx, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
   const near = [fx[index - 1], m, fx[index + 1]].filter(Boolean)

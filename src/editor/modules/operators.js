@@ -1,7 +1,7 @@
 import { audioLinks, canDrive } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, short } from '../fabric/elements.js'
-import { canFeed } from '../model/compose.js'
+import { canFeed, inputsOf } from '../model/oscillators.js'
 import { scoped } from '../workspace/commands.js'
 import { editor, get, part, val, param } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
@@ -11,7 +11,7 @@ function pair(from, to) {
   const { together, focus } = editor.view
   if (together?.ids.length === 2 && together.ids.includes(from.id) && together.ids.includes(to.id))
     return open(focus === from.id ? to.id : from.id)
-  openGroup('Oscillators', [to.id + '.pitch', from.id + '.depth'])
+  openGroup('Oscillators', [from.id + '.depth', to.id + '.pitch'])
 }
 
 function edge(from, to, receiver = false) {
@@ -24,6 +24,19 @@ function edge(from, to, receiver = false) {
     n.textContent = label
     n.title = name + ' · ' + mode.name
   })
+}
+
+function junction(to, inputs) {
+  const label = inputs.length + ' inputs'
+  const choices = () => [
+    cmd('Edit together', () =>
+      openGroup(to.name + ' inputs', [...inputs.map((m) => m.id + '.depth'), to.id + '.pitch'])
+    ),
+    ...inputs.map((m) =>
+      cmd(m.name + ' · ' + audioLinks[val(m, 'link')].short + ' → ' + to.name, () => open(m.id))
+    )
+  ]
+  return menu(label + ' to ' + to.name, choices, label, 'key feed')
 }
 
 function options(m, inputs, targets) {
@@ -61,7 +74,7 @@ function options(m, inputs, targets) {
 function routing(m) {
   if (!canDrive(m)) return null
   const b = part(m.id)
-  const inputs = b.sources.filter((src) => src.to === m.id)
+  const inputs = inputsOf(b, m)
   const targets = b.sources.filter((to) => canFeed(b, m, to))
   if (!inputs.length && !targets.length) return null
   if (!targets.length && inputs.length === 1) return edge(inputs[0], m, true)
@@ -81,4 +94,4 @@ function routing(m) {
   })
 }
 
-export { edge, routing }
+export { edge, junction, routing }

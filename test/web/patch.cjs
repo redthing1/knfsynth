@@ -1,10 +1,11 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
+const { hasDirect, oscillatorUse } = require('../../src/editor/model/assignment.js')
+const { canFeed, oscillatorPath } = require('../../src/editor/model/oscillators.js')
 const { library } = require('./setup.cjs')
 const {
   addSource,
-  canFeed,
   route: addRoute,
   replace,
   remove,
@@ -187,6 +188,58 @@ test('Operator order is independent of signal order and cannot create cycles', (
   roundtrip(p)
   x.to = z.id
   a.throws(() => roundtrip(p), /routing/)
+})
+
+test('Trace any oscillator to its mix point and stop at an ambiguous input', () => {
+  const p = library.get('init').open().patch,
+    b = p.parts[0],
+    carrier = b.sources[0]
+  const middle = addSource(p, b, 'pulse', {}, carrier)
+  const source = addSource(p, b, 'wave', {}, middle)
+  const tail = addSource(p, b, 'osc', {}, source)
+  const order = (focus) => oscillatorPath(b, focus).map((x) => x.node)
+  for (const m of b.sources) a.deepEqual(order(m), [tail, source, middle, carrier])
+  const extra = addSource(p, b, 'osc', {}, middle)
+  a.deepEqual(order(carrier), [middle, carrier])
+  a.deepEqual(order(source), [tail, source, middle, carrier])
+  a.deepEqual(order(extra), [extra, middle, carrier])
+  a.deepEqual(oscillatorPath(b, carrier)[0].inputs, [source, extra])
+  a.deepEqual(order(b.amp), [])
+})
+
+test('The direct contribution follows the range of a modulation', () => {
+  const p = library.get('init').open().patch,
+    b = p.parts[0]
+  const m = addSource(p, b, 'osc', { unison: 3 }, b.sources[0])
+  const link = addRoute(p, 'velocity', m, 'level', -47)
+  const s = new Session(p)
+  const op = s.byId.get(m.id)
+  const gain = s.byId.get(link.id)
+  a.equal(hasDirect(s, op), false)
+  a.equal(oscillatorUse(s, op, 'stereo').idle, true)
+  a.equal(oscillatorUse(s, op, 'detune'), undefined)
+  s.update(gain, 'scale', 1)
+  a.equal(hasDirect(s, op), true)
+  a.equal(oscillatorUse(s, op, 'stereo').idle, false)
+  s.update(gain, 'on', 0)
+  s.update(op, 'link', 2)
+  a.equal(oscillatorUse(s, op, 'detune').idle, true)
+  s.update(op, 'level', 47)
+  a.equal(oscillatorUse(s, op, 'detune').idle, false)
+})
+
+test('A Drum stroke can take the operator into the mix on its own', () => {
+  const s = new Session(library.get('kit').open().patch)
+  const b = shell(s.p)
+  const op = b.sources.find((o) => o.to)
+  s.select(b.pad, 'A')
+  s.update(op, 'level', 0)
+  a.equal(hasDirect(s, op), false)
+  s.select(b.pad, 'B')
+  s.update(op, 'level', 18)
+  a.equal(hasDirect(s, op), true)
+  s.select(b.pad, 'A')
+  a.equal(hasDirect(s, op), false)
 })
 
 test('Changing and saving an engine parks its modulation, audio input and local values', () => {

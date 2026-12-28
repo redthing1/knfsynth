@@ -1,4 +1,4 @@
-import { unwired } from '../../knf/patch/catalog.js'
+import { oscillatorUse } from '../model/assignment.js'
 import { span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { choke } from '../model/choke.js'
@@ -61,13 +61,13 @@ function showParam(p) {
   const raw = title(s.p, m, p.key)
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
-  const desc = unwired(target, key) ? 'No target · ' + raw : raw
+  const role = oscillatorUse(editor.session, target, key)
   const factor = scaledTime(s, m, p.key)
   const value =
     factor !== 1 && p.value
       ? p.format() + ' → ' + ms(p.value * factor)
       : [p.format(), p.secondary()].filter(Boolean).join(' · ')
-  read(desc, value, editScope(m))
+  read(raw, [value, role?.label].filter(Boolean).join(' · '), editScope(m))
 }
 
 export { read, showParam, scopeMark }

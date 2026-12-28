@@ -1,3 +1,4 @@
+import { canFeed } from './oscillators.js'
 import {
   labels,
   defs,
@@ -101,17 +102,6 @@ function addPad(p, name, key, main = 'Centre', alt = 'Ghost', choke = '') {
   p.pads.push(pad)
   return pad
 }
-// Every oscillator can feed one later oscillator AND keep its dry level.
-function canFeed(b, src, target) {
-  if (!canDrive(target) || !canDrive(src)) return false
-  const seen = new Set([src.id])
-  for (let m = target; m; m = b.sources.find((o) => o.id === m.to)) {
-    if (seen.has(m.id)) return false
-    seen.add(m.id)
-  }
-  return true
-}
-
 function setLanes(p, lanes) {
   while (lanes.length && !lanes.at(-1)) lanes.pop()
   if (lanes.length) p.automation = lanes
@@ -334,7 +324,6 @@ export {
   addEvent,
   insert,
   route,
-  canFeed,
   publish,
   remove,
   clean,

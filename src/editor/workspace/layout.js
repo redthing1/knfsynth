@@ -32,7 +32,7 @@ import { number, fader, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
 import { tap as viewTap, monitorLabel, solo } from './listening.js'
-import { live, refresh } from './live.js'
+import { live, paintControls, refresh } from './live.js'
 import { closeBank, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
 import { read } from './readout.js'
 import { resizeRail } from './resize.js'
@@ -284,6 +284,8 @@ function context() {
     const b = part(v.focus)
     const { strip, owner } = focusPath(b, v.focus)
     region.append(span('desk-owner', b?.name || 'Shared'), strip, gap(), addButtons(b, owner))
+    // selection scrolls the strip synchronously, including keyboard jumps.
+    paintControls(strip)
     if (v.kept.length)
       region.append(
         short('Release all kept editors', 'Unpin', () => {

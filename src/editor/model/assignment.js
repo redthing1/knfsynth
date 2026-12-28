@@ -1,3 +1,4 @@
+import { audioLinks, canDrive, stackControls } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { bipolar } from './patch.js'
 
@@ -32,4 +33,28 @@ export function reach(s, link) {
     low,
     high
   )
+}
+
+export function hasDirect(s, m) {
+  if (s.val(m, 'level') > 0) return true
+  const links = s.targets.get(m.id + '.level')
+  return !!links?.some((l) => reach(s, l)?.[1] > 0)
+}
+
+export function oscillatorUse(s, m, key) {
+  if (!canDrive(m)) return
+  if (key === 'depth' && !m.to) return { idle: true, label: 'No target' }
+  const mode = m.to && audioLinks[s.val(m, 'link')]
+  if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
+  if (mode && key === 'level') return { label: 'Direct to amp' }
+  if (!Object.hasOwn(stackControls, key)) return
+  if (key !== 'unison' && s.val(m, 'unison') === 1) return { idle: true, label: 'One voice' }
+  const clock = mode?.id === 'sync'
+  if (mode && (clock || key === 'stereo')) {
+    const audible = hasDirect(s, m)
+    return {
+      idle: !audible,
+      label: audible ? 'Direct only' : clock ? 'Sync uses centre pitch' : 'Direct is off'
+    }
+  }
 }

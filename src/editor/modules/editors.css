@@ -68,7 +68,8 @@
   flex-shrink: 1;
   padding: 0 5px;
 }
-.knf .setting.unwired .kf-knob {
+.knf .setting .unwired:is(.kf-knob, .kf-number),
+.knf .pair:has(.unwired) .pair-name {
   opacity: 0.55;
 }
 .knf .module-title .kf-number {

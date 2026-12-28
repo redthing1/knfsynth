@@ -2,7 +2,6 @@ import {
   shapes as patchShapes,
   synths,
   effectsFor,
-  unwired,
   labels as patchLabels,
   filterEngines,
   canDrive
@@ -350,13 +349,8 @@ function modulePanel(m, big = false) {
   const bottom = row(
     'rotaries',
     dials(m, big).map((item) => {
-      let [key, caption] = typeof item === 'string' ? [item] : item
-      const dial = knob(m, key, caption)
-      if (unwired(m, key)) {
-        dial.classList.add('unwired')
-        $('[data-control]', dial).title += ' · choose an oscillator to hear this input'
-      }
-      return dial
+      const [key, caption] = typeof item === 'string' ? [item] : item
+      return knob(m, key, caption)
     })
   )
   card.append(mid, bottom)

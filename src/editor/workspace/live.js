@@ -49,6 +49,18 @@ function motion(n, paint) {
 function animate(info) {
   for (const n of visible) if (n.tick && n.isConnected) n.tick(info)
 }
+
+function paintControls(root) {
+  for (const n of $$('[data-reactive]', root)) {
+    if (n.classList.contains('plot') || n.visibleOnly) {
+      if (watching.has(n) && !visible.has(n) && n.painted) continue
+      watch(n)
+      n.painted = true
+    }
+    n.reactive()
+  }
+}
+
 let rendering = 0
 function refresh() {
   if (rendering) return
@@ -60,14 +72,7 @@ function refresh() {
         watching.delete(n)
         visible.delete(n)
       }
-    for (const n of $$('[data-reactive]')) {
-      if (n.classList.contains('plot') || n.visibleOnly) {
-        if (watching.has(n) && !visible.has(n) && n.painted) continue
-        watch(n)
-        n.painted = true
-      }
-      n.reactive()
-    }
+    paintControls()
   })
 }
 
@@ -82,4 +87,4 @@ const active = (node, module, paint) => {
   })
 }
 
-export { triggerAge, live, motion, refresh, animate, active as activePlot }
+export { paintControls, triggerAge, live, motion, refresh, animate, active as activePlot }

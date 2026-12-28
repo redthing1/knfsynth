@@ -1,7 +1,8 @@
+import { canFeed } from './oscillators.js'
 import { fields, shapes, audioLinks, labels } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { changes, same, samePhrase } from './changes.js'
-import { addMod, canFeed, replace, route, responseValues, pasteResponse } from './compose.js'
+import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
 import { validate } from './material.js'
 import { chain } from './chain.js'
 import {
