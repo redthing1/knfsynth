@@ -349,6 +349,7 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
   const contexts = [],
     packets = []
   const surface = {
+    navigator: { audioSession: { type: 'auto' } },
     addEventListener(event, action) {
       this[event] = action
     },
@@ -389,8 +390,11 @@ test('a restored page keeps the patch and cannot inherit a late worklet or note'
   audio.program(library.get('init').open().patch)
   surface.pointerup()
   assert.equal(contexts.length, 0)
+  assert.equal(surface.navigator.audioSession.type, 'auto')
   const before = audio.hit({ id: 'before', key: 62, v: 82 })
+  assert.equal(surface.navigator.audioSession.type, 'playback')
   surface.pagehide()
+  delete surface.navigator.audioSession
   const after = audio.hit({ id: 'after', key: 69, v: 108 })
   contexts[1].load.resolve()
   await after

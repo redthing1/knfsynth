@@ -112,7 +112,12 @@ function host(callbacks, processor, surface = window, script) {
   }
 
   function wake() {
-    if (!current) current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
+    if (!current) {
+      // iOS silences ambient Web Audio with the ringer.
+      const session = surface.navigator?.audioSession
+      if (session) session.type = 'playback'
+      current = { context: new surface.AudioContext({ latencyHint: 'interactive' }) }
+    }
     const player = current
     resume(player)
     player.ready ??= setup(player).catch((error) => {
