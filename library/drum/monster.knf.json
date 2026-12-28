@@ -3706,7 +3706,7 @@
     {
       "name": "Bubble",
       "pad": "n12",
-      "fields": ["n192.pitch", "n192.a", "n192.d", "n194.level", "n195.d", "n198.division"]
+      "fields": ["n192.pitch", "n192.a", "n192.d", "n194.level", "n195.d", "n197.cut"]
     }
   ]
 }
