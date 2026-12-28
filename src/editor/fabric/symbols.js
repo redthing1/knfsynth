@@ -12,6 +12,7 @@ const paths = {
   plus: 'M8.5 3h3v5.5H17v3h-5.5V17h-3v-5.5H3v-3h5.5Z',
   minus: 'M3 8.5h14v3H3Z',
   close: 'M5 3l5 5 5-5 2 2-5 5 5 5-2 2-5-5-5 5-2-2 5-5-5-5Z',
+  trash: 'M2.5 5h15M7 5V2h6v3M4.5 5l1 13h9l1-13M8.5 8.5v6m3-6v6',
   folder: 'M2 4h6l2 2h8v1H2Zm0 4h16v9H2Z',
   audio: 'M0 10h3l2-5 3 10L11 3l3 11 2-5h4v2h-3l-3.4 7-2.5-9-2.7 9L5 10l-.7 2H0Z',
   trig: 'M1 16L6 4l4 7h5l4 5Z',
@@ -59,6 +60,7 @@ const waves = {
   bend: 'M1 2q1 8 18 8'
 }
 const outlines = new Set([
+  'trash',
   'parallel',
   'merge',
   'headphones',

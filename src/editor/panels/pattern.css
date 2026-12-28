@@ -45,6 +45,11 @@
     --cell: 32px;
   }
 }
+@media (pointer: coarse) and (min-width: 641px) {
+  .note-edit {
+    --knf-button: 32px;
+  }
+}
 .pattern-grid {
   display: grid;
   flex: 1 0 auto;
@@ -100,8 +105,10 @@
     var(--knf-row) calc(65% - var(--vel) * 65%)
   );
 }
-.knf .cell:hover {
-  background: var(--knf-hit);
+@media (hover: hover) {
+  .knf .cell:hover {
+    background: var(--knf-hit);
+  }
 }
 .knf .cell.playing {
   box-shadow: inset 0 -3px var(--knf-blue);

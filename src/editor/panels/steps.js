@@ -34,7 +34,7 @@ function refocus(table, focus) {
 }
 
 // the grid is one tab stop. moving the cursor needn't change the strike being edited.
-export function navigateSteps(table, focus, previous) {
+export function navigateSteps(table, focus, previous, remove) {
   const picked = $('.picked', table)
   const current = refocus(table, focus)
   let anchor = current || picked || $('.cell', table)
@@ -46,6 +46,11 @@ export function navigateSteps(table, focus, previous) {
   }
   table.onkeydown = (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      e.preventDefault()
+      if (!e.repeat && e.target.dataset.event) remove(e.target.dataset.event)
+      return
+    }
     const next = adjacent(e.target, e.key)
     if (next === undefined) return
     e.preventDefault()

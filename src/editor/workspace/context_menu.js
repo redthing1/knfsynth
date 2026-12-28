@@ -71,7 +71,7 @@ export function contextMenus(root) {
   // Leave the playing surface free for sustained hits.
   holdForMenu(root, `
     .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
-    .pad-select, .mix-name, [data-pad]:not(.pad,.key), [data-slot], [data-event], .strip-card .origin
+    .pad-select, .mix-name, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
   `)
   onContext(root, (target, point) => {
     if (!editor.session || editor.session.pending || target.closest('dialog')) return

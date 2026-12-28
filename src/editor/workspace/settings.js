@@ -44,6 +44,7 @@ function shortcuts() {
     ...(matchMedia('(pointer: coarse)').matches
       ? [
           ['Hold a dial', 'Enter a value or reset'],
+          ['Selected step', 'Tap to delete · hold for options'],
           ['Slide sideways', 'Drag up or down for finer control']
         ]
       : []),

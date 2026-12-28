@@ -121,8 +121,10 @@ function changeHit(name, hit, edit) {
   )
 }
 
+const deleteName = (e) => (e.pad ? 'Delete hit' : 'Delete note')
+
 function remove(e) {
-  editor.session.arrange('Remove strike', ({ seq }) => {
+  editor.session.arrange(deleteName(e), ({ seq }) => {
     seq.events = seq.events.filter((hit) => hit.id !== e.id)
   })
 }
@@ -140,33 +142,40 @@ function audition({ id: preview, key, v, pad, alt }) {
   editor.audio.hit({ id, preview, key, v, pad, alt })
 }
 
-function drums(seq, table) {
+function cells(seq, key, pad) {
   const { session: s, view: v } = editor
+  const steps = div('steps')
+  const events = seq.events.filter((e) => (pad ? e.pad === pad.id : e.key === key))
+  const name = pad?.name ?? midi(key)
+  for (let i = 0; i < seq.steps; i++) {
+    const ev = events.find((e) => e.step === i)
+    const stroke = ev && pad ? ' · ' + (ev.alt ? pad.alt : pad.main) + ' ' + ev.v : ''
+    const b = short(
+      name + ' · ' + (i + 1) + stroke,
+      '',
+      (e) => {
+        if (!ev) add(i, pad, e.shiftKey || (pad && s.pad === pad.id && s.scope === 'B'), key)
+        else if (pad && e.shiftKey) changeHit('Alternate stroke', ev, (hit) => (hit.alt = !hit.alt))
+        else if (e.shiftKey || v.event === ev.id) remove(ev)
+        else pick(ev)
+      },
+      'cell'
+    )
+    b.dataset.step = i
+    if (pad) b.dataset.slot = pad.id
+    else b.dataset.pitch = key
+    if (ev) styleHit(b, ev)
+    steps.append(pressed(b, !!ev))
+  }
+  return steps
+}
+
+function drums(seq, table) {
+  const s = editor.session
   for (const pad of s.p.pads) {
     const name = short('Edit ' + pad.name, pad.name, () => selectPad(pad.id, ''), 'lane-name')
-    const r = row('beat-lane', pressed(padTarget(name, pad), s.pad === pad.id))
-    const hits = div('steps')
-    const padNotes = seq.events.filter((e) => e.pad === pad.id)
-    for (let i = 0; i < seq.steps; i++) {
-      const ev = padNotes.find((e) => e.step === i)
-      const b = short(
-        pad.name + ' · ' + (i + 1) + (ev ? ' · ' + (ev.alt ? pad.alt : pad.main) + ' ' + ev.v : ''),
-        '',
-        (e) => {
-          if (!ev) add(i, pad, e.shiftKey || (s.pad === pad.id && s.scope === 'B'))
-          else if (e.shiftKey) changeHit('Alternate stroke', ev, (hit) => (hit.alt = !hit.alt))
-          else if (v.event === ev.id) remove(ev)
-          else pick(ev)
-        },
-        'cell'
-      )
-      b.dataset.step = i
-      b.dataset.slot = pad.id
-      if (ev) styleHit(b, ev)
-      hits.append(b)
-    }
-    r.append(hits)
-    table.append(r)
+    const label = pressed(padTarget(name, pad), s.pad === pad.id)
+    table.append(row('beat-lane', label, cells(seq, pad.key, pad)))
   }
 }
 
@@ -181,33 +190,10 @@ function styleHit(b, e) {
 }
 
 function notes(seq, table) {
-  const { session: s, view: v } = editor
-  const pitches = new Set([v.note, ...seq.events.map((e) => e.key)])
+  const pitches = new Set([editor.view.note, ...seq.events.map((e) => e.key)])
   for (const key of [...pitches].sort((a, b) => b - a)) {
-    const lane = row(
-      'beat-lane',
-      short('Play ' + midi(key), midi(key), () => poke(key), 'lane-name')
-    )
-    const steps = div('steps')
-    for (let i = 0; i < seq.steps; i++) {
-      const ev = seq.events.find((e) => e.step === i && e.key === key)
-      const b = short(
-        midi(key) + ' · ' + (i + 1),
-        '',
-        (e) => {
-          if (!ev) add(i, null, e.shiftKey, key)
-          else if (e.shiftKey) remove(ev)
-          else pick(ev)
-        },
-        'cell'
-      )
-      b.dataset.step = i
-      b.dataset.pitch = key
-      if (ev) styleHit(b, ev)
-      steps.append(b)
-    }
-    lane.append(steps)
-    table.append(lane)
+    const name = short('Play ' + midi(key), midi(key), () => poke(key), 'lane-name')
+    table.append(row('beat-lane', name, cells(seq, key)))
   }
 }
 
@@ -245,7 +231,7 @@ function inspect(e) {
       gap(),
       short('Audition strike', pad?.name || midi(e.key), () => audition(e)),
       gap(),
-      icon('Delete strike', 'close', () => remove(e))
+      icon(deleteName(e), 'trash', () => remove(e))
     )
   )
   const note = pad
@@ -393,14 +379,16 @@ function showPattern() {
   if (s.kit) drums(seq, table)
   else notes(seq, table)
   onContext(table, (target, point) => {
-    const cell = target.closest('[data-event], [data-slot]')
+    const cell = target.closest('.cell')
     if (!cell) return
     if (!cell.dataset.event) {
-      const pad = get(cell.dataset.slot)
       const step = Number(cell.dataset.step)
-      return openCommands(cell, pad.name, [
-        cmd('Add ' + pad.main, () => add(step, pad)),
-        cmd('Add ' + pad.alt, () => add(step, pad, true))
+      const pad = get(cell.dataset.slot)
+      const key = pad?.key ?? Number(cell.dataset.pitch)
+      const name = pad?.name ?? midi(key)
+      return openCommands(cell, name, [
+        cmd('Add ' + (pad?.main ?? name), () => add(step, pad, false, key)),
+        cmd('Add ' + (pad?.alt ?? 'soft ' + name), () => add(step, pad, true, key))
       ], point)
     }
     const hit = get(cell.dataset.event)
@@ -419,7 +407,7 @@ function showPattern() {
           changeHit('Alternate stroke', hit, (e) => (e.alt = !e.alt))
         )
       )
-    options.push(cmd('Remove strike', () => remove(hit)))
+    options.push(cmd(deleteName(hit), () => remove(hit), 'trash'))
     return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
   const timeline = div('sequence', table, lane(seq, e))
@@ -431,7 +419,7 @@ function showPattern() {
     timeline.onscroll = () => {
       v.patternScroll = { left: timeline.scrollLeft, top: timeline.scrollTop }
     }
-    navigateSteps(table, focus, previous)
+    navigateSteps(table, focus, previous, (id) => remove(get(id)))
     if (move) $('.event-title [aria-label="' + move + '"]', group)?.focus({ preventScroll: true })
   }
   refresh()
