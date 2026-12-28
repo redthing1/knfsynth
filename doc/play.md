@@ -22,6 +22,8 @@ Click **+ Sub** for an independent sine one octave down. Change **Tune** on the 
 
 **Divide** mixes a lower sine into each voice, including the signal it sends to another oscillator. Under **Unison**, **Double** blends a slightly sharper copy into each voice.
 
+Open [Pincer](../web/index.html#pincer/desk) and press **Play**. Turn **Snap** down and move **Pinch**. A closes a high-pass and a low-pass around the note. B gives them the same input and adds the results. **Clamp** brings in the clipped sound. Bring Snap back up and play harder for a faster attack. In **Strip** change **Gesture** to **Filters**, then click **2 editors** to work on both curves.
+
 Open [Sweep](../web/index.html#sweep/desk). Under the filter graph, choose **Sweep**. Click **Mid**, then **Notch** or **Band**. Turn **Morph** through that middle sound from low-pass to high-pass. **Centre** blends the two midpoints. Drag the plot for cutoff and resonance. Above 90% resonance a short attack can start a ringing tone. Raise **Input** to compress it. The line shows the response at low levels. The meter under Input shows how hard the filter is working.
 
 Switch between **SVF**, **Ladder**, **Sweep**, **Transistor** and **Edge** while the notes repeat. Cutoff, resonance, tracking, mix and their assignments follow you. Each filter remembers its own **Trim**.

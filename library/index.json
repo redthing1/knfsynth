@@ -21,6 +21,7 @@
       "hold": 510
     },
     "keel": { "category": "Bass", "first": 24, "dock": "Strip", "hold": 478 },
+    "pincer": { "category": "Bass", "first": 36, "dock": "Strip", "hold": 702 },
     "relay": {
       "category": "Bass",
       "first": 36,
