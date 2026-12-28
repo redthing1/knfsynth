@@ -28,15 +28,19 @@ export function envelopePosition(age, gate, times, shape) {
     if (t < a) return shape.a * (t / a)
     if (t < a + d) return shape.a + shape.d * ((t - a) / d)
     const x = shape.a + shape.d
-    const sustain = t - a - d
-    return x + ((releasePosition(shape) - x) * sustain) / (sustain + 280)
+    const hold = Math.min(1, (t - a - d) / 180)
+    return x + (releasePosition(shape) - x) * hold * (2 - hold)
   }
 
   if (age < 0) return null
   if (gate == null || age < gate) return { x: held(age) }
   if (age >= gate + r) return null
+  // a short note leaves the outline at its actual level. the dot still
+  // travels to the release handle, while the level uses the played duration.
   const start = held(gate)
-  return { x: start + shape.r * ((age - gate) / r), gate: start }
+  const end = releasePosition(shape) + shape.r
+  const fraction = (age - gate) / r
+  return { x: start + (end - start) * fraction, sample: start + shape.r * fraction, gate: start }
 }
 
 export const releasePosition = ({ a, d }) => Math.max(a + d + 0.04, 0.68)

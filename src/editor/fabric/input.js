@@ -164,7 +164,7 @@ function entry(el) {
   }
 }
 
-function valueMenu(node, more = [], point) {
+function valueMenu(node, more = [], point, label = 'Enter value') {
   const p = node.parameter
   if (!enabled(node) || p.editing) return
   return openCommands(
@@ -173,7 +173,7 @@ function valueMenu(node, more = [], point) {
     [
       ...(p.options || node.classList.contains('kf-flag')
         ? []
-        : [{ name: 'Enter value…', hint: p.format(), action: () => entry(node) }]),
+        : [{ name: label + '…', hint: p.format(), action: () => entry(node) }]),
       { name: 'Reset', hint: p.format(p.home), action: () => p.reset() },
       ...more
     ],

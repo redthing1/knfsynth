@@ -20,6 +20,8 @@ In **Pattern**, use the arrows to move between cells. **Home** and **End** jump 
 
 ## Change the sound
 
+On an envelope, drag attack or release horizontally. The middle handle changes decay horizontally and sustain vertically. Drag the falling segment to bend it. Hold **Shift** for fine movement or right-click a handle to enter a value. Lift a key early and the dot leaves the outline at the played level.
+
 Open [Init voice](../web/index.html#init/desk). Hold a chord. Drag the waveform sideways to blend waves and vertically to warp them. Click a wave below the plot for its exact shape. Try **Pulse** and turn **Warp** to narrow it. **Start** resets the phase on each note, picks a random phase, or lets each voice resume where it stopped (**Flow**).
 
 Click **+ Sub** for an independent sine one octave down. Change **Tune** on the first oscillator. Listen to the lower one with its headphones. The name beside its tuning sets which oscillator it follows. Choose **Played note** there to detach it. On any oscillator, the **Tune** menu can add another sub.

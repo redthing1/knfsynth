@@ -1,7 +1,8 @@
 import { math } from '../../host/wasm/module.js'
 import { $, div, row } from '../fabric/elements.js'
 import { canvas, curve, fill } from '../fabric/plot.js'
-import { paths, clamp } from '../model/patch.js'
+import { bottom, top, envelopeShape, stageAt, envelopeDrag } from '../model/envelope_shape.js'
+import { paths } from '../model/patch.js'
 import { envelopePosition, releasePosition as release } from '../model/playhead.js'
 import { partClock } from '../model/timing.js'
 import { val, param, signal, part as viewPart, editor, tempo } from '../workspace/context.js'
@@ -83,8 +84,6 @@ function track(plot, m, position, resolve, createHead) {
   })
 }
 
-const top = 0.075,
-  bottom = 0.925
 const matches = (x, y) =>
   x === y || (x.a === y.a && x.d === y.d && x.s === y.s && x.r === y.r && x.b === y.b)
 
@@ -104,33 +103,54 @@ function trace(settings) {
   })
 }
 
-// keep the editable shape stationary. show where each note actually
-// released, including keys lifted before the attack reaches its peak.
 function follower(plot, shape) {
   const head = plot.handle('Level', 'sounding')
-  const tail = plot.trace('sounding-release')
-  let previous
   return (point) => {
-    if (!point || point === -1) {
-      previous = null
-      head(-1, 0)
-      tail('')
-      return
-    }
-    const current = shape()
-    const { x, gate } = point
-    graph(current, gate ?? 2, (level) => {
-      head(x, level(x))
-      if (previous?.shape === current && previous.gate === gate) return
-      tail(gate == null ? '' : curve(48, level, gate, gate + current.r))
-      previous = { gate, shape: current }
-    })
+    if (!point || point === -1) return head(-1, 0)
+    graph(shape(), point.gate ?? 2, (level) => head(point.x, level(point.sample ?? point.x)))
   }
+}
+
+function editShape(g, m, shape) {
+  function show(key) {
+    const p = param(m, key)
+    const caption =
+      key === 'd' ? 'D ' + p.format() + ' · S ' + param(m, 's').format() : p.name + ' ' + p.format()
+    g.text(caption)
+  }
+
+  g.fieldAt = (point) => {
+    const { left, top, width: w, height: h } = g.getBoundingClientRect()
+    const key = stageAt(shape(), { x: (point.x - left) / w, y: (point.y - top) / h, w, h })
+    return $('[data-control="' + m.id + '.' + key + '"]', g.closest('[data-module]'))
+  }
+
+  drag(
+    g,
+    'Shape envelope',
+    (q) => {
+      const key = stageAt(shape(), q)
+      const start = new Map()
+      show(key)
+      $('.legend', g).classList.toggle('right', q.x < 0.5)
+      const move = (name, amount) => {
+        const p = param(m, name)
+        if (!start.has(name)) start.set(name, p.fraction())
+        editor.session.update(m, name, p.at(start.get(name) + amount))
+      }
+      const adjust = envelopeDrag(key, q.w, q.h)
+      return (point) => {
+        adjust(point.dx * q.w, point.dy * q.h, point.ev.shiftKey, move)
+        show(key)
+      }
+    },
+    (q, adjust) => adjust(q)
+  )
 }
 
 function contour(m) {
   const g = canvas(
-    'Drag the attack, decay, sustain or release. Drag the curve to bend it.',
+    'Drag the handles or bend the decay curve · Shift for fine adjustment',
     'envelope'
   )
 
@@ -142,13 +162,7 @@ function contour(m) {
     hr = g.handle('R')
   const shape = (controls) => {
     const point = (k) => param(m, k).fraction(signal(m, k, controls))
-    return {
-      a: 0.025 + 0.24 * point('a'),
-      d: 0.085 + 0.28 * point('d'),
-      s: 0.925 - 0.85 * point('s'),
-      r: 0.055 + 0.22 * point('r'),
-      b: signal(m, 'curve', controls)
-    }
+    return envelopeShape(point, signal(m, 'curve', controls))
   }
 
   // the handles stay on the editable shape. only the solid curve follows
@@ -178,42 +192,7 @@ function contour(m) {
     base(shifted ? original : '')
     draw(shifted ? trace(next) : original)
   }
-  drag(
-    g,
-    'Shape envelope',
-    (q) => {
-      const data = shape(),
-        { a, d, s, r } = data
-      const pivot = release(data)
-      const pts = [
-        [a, 0.075, 'a'],
-        [a + d, s, 'd'],
-        [pivot + r, 0.925, 'r']
-      ]
-      const near = pts
-        .map(([x, y, k]) => [Math.hypot((x - q.x) * q.w, (y - q.y) * q.h), k])
-        .sort((a, b) => a[0] - b[0])[0]
-      const hit = near[0] < 15 ? pts.find((p) => p[2] === near[1]) : null
-      return {
-        ...data,
-        pivot,
-        offsetX: hit ? hit[0] - q.x : 0,
-        offsetY: hit ? hit[1] - q.y : 0,
-        key:
-          near[0] < 15 ? near[1] : q.x < a ? 'a' : q.x > pivot ? 'r' : q.x > a + d ? 's' : 'curve'
-      }
-    },
-    (q, start) => {
-      const set = (k, x) => editor.session.update(m, k, param(m, k).at(x))
-      const x = q.x + start.offsetX
-      const y = q.y + start.offsetY
-      if (start.key === 'a') set('a', (x - 0.025) / 0.24)
-      if (start.key === 'd') set('d', (x - start.a - 0.085) / 0.28)
-      if (start.key === 's' || start.key === 'd') set('s', (0.925 - y) / 0.85)
-      if (start.key === 'r') set('r', (x - start.pivot - 0.055) / 0.22)
-      if (start.key === 'curve') editor.session.update(m, 'curve', start.b - q.dy * 210)
-    }
-  )
+  editShape(g, m, () => saved)
 
   track(
     g,

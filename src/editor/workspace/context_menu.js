@@ -59,13 +59,15 @@ const selector = subjects.map((key) => '[data-' + key + ']').join(',')
 export function contextMenus(root) {
   onContext(root, (target, point) => {
     if (!editor.session || editor.session.pending || target.closest('dialog')) return
+    const plotted = point && target.closest('.plot')?.fieldAt?.(point)
     const control =
+      plotted ??
       target.closest('[data-control]') ??
       target.closest('.setting')?.querySelector('[data-control]')
     const field = target.closest('.kf-edit') ?? control?.closest('knf-bind')
     if (field?.parameter && !control?.disabled) {
       const extra = parameterActions(control?.dataset.control, field.parameter)
-      return valueMenu(field, extra, point)
+      return valueMenu(field, extra, point, plotted && field.parameter.name)
     }
 
     const route = get(target.closest('[data-route]')?.dataset.route)
