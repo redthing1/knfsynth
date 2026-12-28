@@ -21,7 +21,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | [Sateen](web/index.html#sateen/desk) | Click **Swell** above the keys, then **2 editors**. Hold a chord and turn Swell. **Bloom** brings in chorus on A. On [B](web/index.html#sateen/desk/b) it spreads five voices before the filter. Click **Unison** and drag a dot sideways for stereo or vertically for pitch. |
 | [Kiln](web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |
 | [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
-| [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
+| [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Click **1/8.** beside Loop to change the rhythm, then drag **Travel** off the grid. Switch to [B](web/index.html#ripple/desk/b) for Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
 | [Latch](web/index.html#latch/desk) | Play Snare. **Strainer** balances Skin and Wires. **Snap** opens Crack for the first 26 ms. Select **Ghost** and tap ▶ to hear the hit without it. |
 | [Squeeze](web/index.html#squeeze/desk) | Play **A** and **S**. In **Heel**, turn the dark **Palm** dial to change that stroke’s bend. Click **Palm** above Travel to edit the shared curve. |

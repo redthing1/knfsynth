@@ -26,6 +26,7 @@
               "name": "Glass",
               "on": 1,
               "time": 375,
+              "sync": 1,
               "seek": 25,
               "clock": 1,
               "pitch": 0,
