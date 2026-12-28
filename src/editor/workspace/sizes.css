@@ -40,9 +40,6 @@
 #lower .link-header {
   white-space: nowrap;
 }
-.knf .source-tools .feed {
-  max-width: 142px;
-}
 .motions,
 .strip-rail,
 .trigger-bank,
@@ -143,16 +140,10 @@
   .knf .module.large .adsr {
     --knf-fader-width: 20px;
   }
-  .knf .source-tools .feed {
-    max-width: 109px;
-  }
 }
 @container (width < 287px) {
   .knf .module-title .node-title {
     font-size: 11px;
-  }
-  .knf .source-tools .feed {
-    max-width: 98px;
   }
   .knf .module-title {
     gap: 2px;

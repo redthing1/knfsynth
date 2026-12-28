@@ -329,7 +329,11 @@ function moduleBody(m, big) {
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
   if (m.kind === 'take') graphBlock.append(takeChooser(m))
-  if (m.kind === 'osc') graphBlock.append(row('cycles', shapes(m), companion(m)))
+  if (m.kind === 'osc') {
+    const sub = companion(m)
+    graphBlock.append(row('cycles', shapes(m), big && sub))
+    if (!big && sub) columns.push(sub)
+  }
   if (big && canDrive(m)) {
     const mode = choice(m, 'restart', { arrows: false })
     columns.push(row('pair phase-start', span('pair-name', 'Start'), gap(), mode))

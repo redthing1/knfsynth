@@ -16,6 +16,7 @@ function badge(button, m, id) {
     button.append(count)
     live(button, () => {
       const n = val(m, 'unison')
+      count.classList.toggle('single', n === 1)
       count.textContent = '×' + n
       button.title = m.name + ' · ' + n + (n === 1 ? ' voice' : ' voices')
     })

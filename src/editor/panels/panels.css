@@ -286,12 +286,29 @@
   font-size: 10px;
   white-space: nowrap;
 }
+.motion-envelope {
+  display: grid;
+  flex: 1;
+  padding: 7px 10px;
+  gap: 4px 9px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.motion-envelope .extras {
+  grid-column: 1/-1;
+}
+.motion-envelope .extras .kf-number {
+  --knf-number-width: 49px;
+}
+.motion-envelope .pair {
+  gap: 6px;
+}
 .env-slides {
   align-self: center;
   --knf-fader-width: 25px;
 }
 .knf .env-slides .kf-rail {
-  height: clamp(44px, calc(var(--drawer) - 79px), 72px);
+  height: clamp(42px, calc(var(--drawer) - 90px), 72px);
 }
 .knf .mini-fields {
   gap: 5px;

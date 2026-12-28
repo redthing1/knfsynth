@@ -227,8 +227,7 @@ function controls(m, large) {
   const timing = amp ? [pair(m, 'length', 'Hold'), duration(m)] : [pair(m, 'wait', 'Delay')]
   const bend = pair(m, 'curve', 'Bend')
   if (large) return row('module-content', graph, faders, div('parameters', ...timing, bend))
-  graph.append(row('extras', ...timing, bend))
-  return row('mod-mid', graph, faders)
+  return div('motion-envelope', graph, faders, row('extras', ...timing, bend))
 }
 
 export const envelope = { start, track, controls, duration }

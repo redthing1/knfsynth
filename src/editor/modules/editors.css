@@ -76,12 +76,8 @@
 .knf .source-tools .feed {
   display: block;
   font-size: 10.7px;
-  max-width: 104px;
   height: 18px;
-  overflow: hidden;
-  text-overflow: ellipsis;
   flex-shrink: 1;
-  padding: 0 5px;
 }
 .knf .setting .unwired:is(.kf-knob, .kf-number),
 .knf .pair:has(.unwired) .pair-name {
@@ -184,9 +180,9 @@
   flex-wrap: nowrap;
   justify-content: center;
   position: relative;
-  min-height: 70px;
+  min-height: 66px;
   align-items: center;
-  padding: 4px 3px 10px;
+  padding: 3px 3px 9px;
   z-index: 2;
 }
 .rotaries > .setting {
@@ -522,6 +518,18 @@
   color: var(--knf-muted);
   text-shadow: 0 1px 2px var(--knf-canvas);
 }
+.plot.waveform:has(.legend) {
+  margin-bottom: 14px;
+}
+.plot.waveform .legend {
+  top: 100%;
+  bottom: auto;
+  white-space: nowrap;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
 .plot .column {
   fill: var(--knf-subtle);
   opacity: 0.92;
@@ -693,13 +701,9 @@
 .knf .link-output > .setting:has(.kf-knob) :is(.restore, .exception-tag) {
   display: none;
 }
-@container (width < 257px) {
-  .knf .module-title .kf-btn.icon.monitor {
-    display: none;
-  }
-  .knf .module-title {
-    padding-inline: 4px;
-    gap: 2px;
+@container (width < 280px) {
+  .module > .rotaries {
+    --knf-diameter: 32px;
   }
 }
 .knf .kf-row.fields {
@@ -994,7 +998,7 @@
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
-  max-width: 132px;
+  max-width: clamp(98px, 33cqi, 142px);
 }
 .knf .source-tools .source-out {
   max-width: 96px;
@@ -1023,12 +1027,10 @@
 }
 .knf .source-tools ~ .rotaries {
   padding-inline: clamp(2px, 7cqi - 20px, 18px);
+}
+.knf .module.large .source-tools ~ .rotaries {
   padding-block: 5px 10px;
   min-height: 71px;
-}
-.knf .module:not(.large) .source-tools ~ .rotaries {
-  padding-block: 2px 6px;
-  min-height: 62px;
 }
 @container (width < 401px) {
   .knf .module .source-tools {
@@ -1038,9 +1040,15 @@
     padding-inline: 3px;
   }
 }
-@container (width < 292px) {
+@container (width < 322px) {
   .knf .source-tools {
     gap: 2px;
+  }
+  .knf .source-tools .stack-count.single {
+    display: none;
+  }
+  .knf .source-tools :is(.feed, .module-pages .segment, .source-out, .add-insert) {
+    padding-inline: 2px;
   }
   .source-tools .connector,
   .source-tools .source-out .kf-icon {
@@ -1070,7 +1078,7 @@
   overflow: hidden;
 }
 .knf .tuning .pitch-source > span,
-.knf .cycles .companion > span {
+.knf .companion > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1079,7 +1087,7 @@
   color: var(--knf-curve);
 }
 .knf .tuning .pitch-source .kf-icon,
-.knf .cycles .companion .kf-icon {
+.knf .companion .kf-icon {
   width: 9px;
   height: 10px;
 }
@@ -1091,9 +1099,12 @@
   flex: 1;
   min-width: 0;
 }
-.knf .cycles .companion {
+.knf .companion {
   --knf-button: 18px;
   font-size: var(--knf-compact);
+  min-width: 0;
+}
+.knf .cycles .companion {
   padding-inline: 4px;
   max-width: 34%;
   gap: 2px;

@@ -9,6 +9,9 @@
   gap: 4px;
   flex: none;
 }
+.knf .mode-controls .kf-group {
+  grid-template-columns: repeat(var(--kf-cols), max-content);
+}
 .knf .mode-controls .segment {
   min-width: 30px;
   padding-inline: 5px;
@@ -66,13 +69,26 @@
   }
   .knf .mode-controls .segment {
     min-width: 24px;
-    padding-inline: 2px;
+    padding-inline: 4px;
   }
   .knf .mode-controls .mode-number {
     --knf-number-width: 22px;
   }
 }
 
+@container (width < 314px) {
+  .knf .mode-controls {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto;
+    column-gap: 4px;
+  }
+  .knf .mode-controls .kf-group {
+    grid-row: 1;
+    grid-column: 1/-1;
+    width: 100%;
+    grid-template-columns: repeat(var(--kf-cols), 1fr);
+  }
+}
 .knf .coupled {
   --knf-button: 17px;
   --knf-select-width: 84px;
