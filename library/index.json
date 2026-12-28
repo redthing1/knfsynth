@@ -128,6 +128,7 @@
       "dock": "Repeat",
       "hold": 220
     },
+    "palm": { "category": "Hand", "dock": "Strip", "zoom": 125, "velocity": 110 },
     "kit": {
       "category": "Kit",
       "pad": "n8"

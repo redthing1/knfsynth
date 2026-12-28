@@ -44,6 +44,14 @@ In **Wavetable → Edit**, use the headphones to hear one frame. **+ Frame** cap
 
 In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring** change what you draw. Use the headphones beside its number to hear it alone. Alt-click the value to enter a frequency in Hz or a duration in ms. With a key held, the value refers to that note. Otherwise it refers to middle C. A shared bus has no key tracking.
 
+## Shape a strike
+
+Open [Palm](../web/index.html#palm/desk). Play **A** and **Shift+A** for Palm and Heel. **S** and **Shift+S** play Slap and Slide. Choose **Edit 4 contacts** and select **Tap**. Click the headphones beside its name to hear it alone. Move Tap left to play earlier or down to soften it. Select **Rub** and drag its end bar for a longer tail.
+
+Drag across the bottom waveform to zoom in. Drag again to pan. Double-click to fit. Right-click a lane to add a tap or a band of noise there. In the pitch graph, drag the left point for the initial bend and the right point for the landing pitch and glide time.
+
+Return to **Desk**. Click **Drum** on Head and try **Plate**. You can borrow Contact as a source in Voice too.
+
 ## Follow the signal
 
 Open [Kiln](../web/index.html#kiln/desk). Felt plays through Amp and splits three ways. Choose **Lip** on Rim, then drag **Fire** to the **Join** row. All three branches now go through Fire. Drag it back onto Rim. Hold a branch’s headphones to listen before its fader. The meter shows the input in grey and the return in green.
