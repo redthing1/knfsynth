@@ -14,7 +14,7 @@ self.addEventListener('fetch', (event) => {
   url.search = url.hash = ''
   if (url.href !== home && url.href !== home + 'index.html') return
 
-  const page = fetch(request)
+  const page = fetch(request, { cache: 'no-cache' })
   event.waitUntil(
     page
       .then((response) => {
