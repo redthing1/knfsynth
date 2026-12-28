@@ -2,7 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { readFileSync } = require('node:fs')
+const { pack } = require('../../tools/library.js')
 const { defaultPresets, library } = require('./setup.cjs')
 const { describe, initialSound } = require('../../src/editor/model/library.js')
 const { media } = require('../../src/editor/model/material.js')
@@ -19,7 +20,9 @@ const {
 const { Session } = require('../../src/editor/model/session.js')
 
 test('The offline library is the packaged form of the editable documents', () => {
-  execFileSync(process.execPath, [path.resolve(__dirname, '../../tools/library.cjs'), '--check'])
+  const script = readFileSync(path.join(process.env.KNF_GENERATED, 'library.js'), 'utf8')
+  const data = JSON.parse(script.slice('KNF.start('.length, script.lastIndexOf(')')))
+  assert.deepEqual(data, pack())
   for (const [device, key] of Object.entries(defaultPresets)) {
     assert.equal(library.get(key).device, device)
   }

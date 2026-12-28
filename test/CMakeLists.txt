@@ -1,15 +1,15 @@
-if(TARGET knf-assets)
+if(KNF_WEB_ONLY OR KNF_HAS_EDITOR)
+  function(knf_script name)
+    add_test(NAME ${name} COMMAND "${BUN_EXECUTABLE}" --no-install ${ARGN}
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "KNF_GENERATED=${KNF_GENERATED}")
+  endfunction()
+
   file(GLOB web_tests CONFIGURE_DEPENDS "web/*.cjs")
-  add_test(NAME web COMMAND "${NODE_EXECUTABLE}" --test ${web_tests})
-  add_test(NAME catalog COMMAND "${NODE_EXECUTABLE}"
-    "${PROJECT_SOURCE_DIR}/tools/catalog.cjs" --check)
-  add_test(NAME presets COMMAND "${NODE_EXECUTABLE}"
-    "${PROJECT_SOURCE_DIR}/tools/library.cjs" --check)
-  add_test(NAME browser-package COMMAND "${NODE_EXECUTABLE}"
-    "${PROJECT_SOURCE_DIR}/tools/bundle.cjs" "${esbuild_SOURCE_DIR}" --check)
+  knf_script(web test --parallel=4 --timeout=60000 ${web_tests})
 endif()
 
-if(CMAKE_CROSSCOMPILING)
+if(KNF_WEB_ONLY)
   return()
 endif()
 
@@ -21,10 +21,7 @@ if(TARGET knf_view)
   add_executable(knf_page_test knf/page.cpp)
   target_link_libraries(knf_page_test PRIVATE knf_view)
   add_test(NAME page COMMAND knf_page_test)
-  if(TARGET knf-assets)
-    add_test(NAME native-package COMMAND "${NODE_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/package.cjs" "${esbuild_SOURCE_DIR}" "$<TARGET_FILE:knf_page_test>")
-  endif()
+  knf_script(native-package test/package.cjs "$<TARGET_FILE:knf_page_test>")
 endif()
 
 add_executable(knf_test
@@ -68,12 +65,11 @@ add_executable(knf_session_test knf/session.cpp)
 target_link_libraries(knf_session_test PRIVATE knf_library Threads::Threads)
 add_test(NAME session COMMAND knf_session_test)
 
-if(TARGET knf-assets)
+if(KNF_HAS_EDITOR)
   add_executable(knf_document_test knf/document.cpp)
   target_link_libraries(knf_document_test PRIVATE knf_document)
-  add_test(NAME document
-    COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/recall.cjs"
-            "$<TARGET_FILE:knf_document_test>" "$<TARGET_FILE:knf_session_test>")
+  knf_script(document test/recall.cjs
+    "$<TARGET_FILE:knf_document_test>" "$<TARGET_FILE:knf_session_test>")
 endif()
 
 if(TARGET knf_clap)
@@ -97,9 +93,8 @@ if(TARGET knf_clap)
   add_test(NAME plugin
     COMMAND knf_clap_test "$<TARGET_FILE:knf_clap>" WORKING_DIRECTORY "${trial}")
 
-  if(TARGET knf-assets)
-    add_test(NAME plugin-web
-      COMMAND "${NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/clap/recall.cjs"
-              "$<TARGET_FILE:knf_clap_test>" "$<TARGET_FILE:knf_clap>")
+  if(KNF_HAS_EDITOR)
+    knf_script(plugin-web test/clap/recall.cjs
+      "$<TARGET_FILE:knf_clap_test>" "$<TARGET_FILE:knf_clap>")
   endif()
 endif()

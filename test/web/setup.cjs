@@ -8,9 +8,9 @@ const { encodeTo } = require('../../src/host/wasm/messages.js')
 const { nodeIds } = require('../../src/knf/patch/catalog.js')
 const factory = require('../../src/editor/model/library.js')
 
-const web = resolve(__dirname, '../../web/generated')
+const web = process.env.KNF_GENERATED
 runInNewContext(readFileSync(resolve(web, 'engine.js'), 'utf8'), { KNF: { engine: wasm.engine } })
-factory.installLibrary(require('../../tools/library.cjs').pack())
+factory.installLibrary(require('../../tools/library.js').pack())
 
 function engine(rate, announce) {
   const player = runtime(wasm.wasmModule(), rate, nodeIds, announce)

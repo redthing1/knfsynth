@@ -1,7 +1,7 @@
 add_library(knf_view STATIC page.cpp view.cpp preferences.cpp)
-knf_embed(knf_view editor generated/editor.html.in)
-knf_embed(knf_view engine web/generated/engine.js)
-knf_embed(knf_view font src/editor/fabric/type/inter-variable.ttf)
+add_dependencies(knf_view knf_editor_assets)
+knf_embed(knf_view editor "${KNF_GENERATED}/editor.html")
+knf_embed(knf_view engine "${KNF_GENERATED}/engine.js")
 target_link_libraries(knf_view PUBLIC knf_library)
 knf_warnings(knf_view)
 

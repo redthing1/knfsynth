@@ -1,7 +1,4 @@
 include(FetchContent)
-if(POLICY CMP0135)
-  cmake_policy(SET CMP0135 NEW)
-endif()
 
 # compile just the JSON library. upstream build scripts and optional tools stay unused.
 FetchContent_Declare(yyjson

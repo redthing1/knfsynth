@@ -1,7 +1,4 @@
 include(FetchContent)
-if(POLICY CMP0135)
-  cmake_policy(SET CMP0135 NEW)
-endif()
 
 # only the standalone host needs device access. compile the two translation
 # units directly to keep upstream tools, examples and build scripts out.

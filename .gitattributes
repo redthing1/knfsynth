@@ -1,9 +1,7 @@
 * text=auto
 *.md text eol=lf
 *.html text eol=lf
-*.png binary
+*.ttf binary
 *.js text eol=lf
 *.css text eol=lf
 *.cjs text eol=lf
-web/generated/* -diff linguist-generated
-generated/** text eol=lf -diff linguist-generated

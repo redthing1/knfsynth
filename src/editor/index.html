@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>KNF Voice &amp; Drum</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="stylesheet" href="fabric/fabric.css" />
+    <link rel="stylesheet" href="workspace/frame.css" />
+    <link rel="stylesheet" href="library/browser.css" />
+    <link rel="stylesheet" href="modules/editors.css" />
+    <link rel="stylesheet" href="modules/filter/editor.css" />
+    <link rel="stylesheet" href="modules/parallel.css" />
+    <link rel="stylesheet" href="panels/panels.css" />
+    <link rel="stylesheet" href="panels/pattern.css" />
+    <link rel="stylesheet" href="panels/routes.css" />
+    <link rel="stylesheet" href="panels/repeat.css" />
+    <link rel="stylesheet" href="panels/variation.css" />
+    <link rel="stylesheet" href="workspace/sizes.css" />
+    <link rel="stylesheet" href="panels/ranges.css" />
+    <link rel="stylesheet" href="modules/contact/editor.css" />
+    <link rel="stylesheet" href="modules/partials/editor.css" />
+    <link rel="stylesheet" href="modules/resonator.css" />
+    <link rel="stylesheet" href="modules/table/editor.css" />
+    <link rel="stylesheet" href="modules/table/scan.css" />
+    <link rel="stylesheet" href="modules/table/harmonics.css" />
+    <link rel="stylesheet" href="modules/table/files.css" />
+  </head>
+  <body>
+    <main class="knf" id="instrument">
+      <header id="top"></header>
+      <section id="work">
+        <aside id="map" aria-label="Parts and routing"></aside>
+        <div id="central">
+          <div id="context"></div>
+          <div id="editors" aria-label="Editors"></div>
+        </div>
+      </section>
+      <aside id="dock" aria-label="Modulation and performance">
+        <div id="sources"></div>
+        <div id="lower"></div>
+      </aside>
+      <footer id="play"></footer>
+      <span id="notice" role="status" hidden></span>
+      <div id="drag" hidden></div>
+    </main>
+    <noscript>Enable JavaScript to play KNF.</noscript>
+    <script>@knf-editor@</script>
+    <script>@knf-engine@</script>
+    <script>@knf-library@</script>
+  </body>
+</html>

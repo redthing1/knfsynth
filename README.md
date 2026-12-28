@@ -5,6 +5,6 @@ KNF is a modular synthesizer for keys and drums. Combine wavetable, additive and
 **KNF Voice** gives each note its own signal path, with audio-rate modulation and parallel effects.
 **KNF Drum** puts a complete modular synth behind every pad, with independent control over each stroke.
 
-Available as a [standalone app and CLAP plug-in](doc/build.md) or [offline in the browser](web/index.html).
+Available as a [standalone app and CLAP plug-in](doc/build.md) or [offline in the browser](doc/build.md#browser).
 
 [Playing and editing](doc/play.md)

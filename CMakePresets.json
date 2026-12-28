@@ -21,12 +21,12 @@
       "name": "web",
       "inherits": "release",
       "displayName": "WebAssembly player and factory library",
-      "toolchainFile": "$env{WASI_SDK_PATH}/share/cmake/wasi-sdk-p1.cmake"
+      "cacheVariables": { "KNF_WEB_ONLY": true }
     }
   ],
   "buildPresets": [
     { "name": "desktop", "configurePreset": "desktop", "configuration": "Release" },
-    { "name": "web", "configurePreset": "web", "targets": ["knf-package"] }
+    { "name": "web", "configurePreset": "web" }
   ],
   "testPresets": [
     {

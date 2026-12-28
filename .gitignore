@@ -1,13 +1,14 @@
 .DS_Store
 Thumbs.db
+CMakeUserPresets.json
 /build/
 /build-*/
+/cmake-build-*/
 /out/
-CMakeUserPresets.json
+/generated/
 node_modules/
 
-*.RPP*
-*.rpp*
+*.[Rr][Pp][Pp]*
 *.reapeaks
 *.wav
 *.flac
