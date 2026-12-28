@@ -64,9 +64,29 @@ struct beat_span {
     return step * 1e-6;
   }
 
-  double elapsed(unsigned frames) const noexcept;
+  double elapsed(double frames) const noexcept;
   bool due(double remaining) const noexcept;
   unsigned before(double remaining, unsigned frames) const noexcept;
+};
+
+struct render_time {
+  double rate;
+  frame now;
+  unsigned frames;
+  frame first, until;
+  double beat{}, song_seconds{}, bpm{};
+  beat_span pulse{};
+
+  double midpoint() const noexcept {
+    return first + (until - first) * .5;
+  }
+};
+
+// distance since a note or part began, stopping at its own gate.
+// project locators can wrap independently of a held note.
+struct held_beats {
+  double elapsed{}, sampled{};
+  void advance(const render_time&, double age_ms, double gate_ms, double stretch = 1.) noexcept;
 };
 
 class project_clock {

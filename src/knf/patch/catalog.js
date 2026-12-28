@@ -289,7 +289,8 @@ const defs = {
     clock: envelopeStart,
     mode: choice('Cycle', Object.values(contourModes), 1),
     time: time('Travel', 1200, 30000, 1),
-    r: time('Release', 320, 15000, 1)
+    r: time('Release', 320, 15000, 1),
+    sync
   },
   lfo: {
     on: toggle,
@@ -464,6 +465,7 @@ const optionalPorts = {
   main: ['floor', 'restrike'],
   amp: ['duration'],
   env: ['clock'],
+  contour: ['sync'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
   osc: Object.keys(stackControls),

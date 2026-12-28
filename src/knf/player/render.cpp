@@ -39,7 +39,7 @@ void route_outputs(
     part_audio& audio,
     const path& layer,
     part_timing& timing,
-    render_time time,
+    const render_time& time,
     node_id probe,
     auto read
 ) noexcept {
@@ -137,7 +137,7 @@ bool renderer::generate(
 
 void part_audio::apply_envelope(
     const control_values& amp,
-    render_time time,
+    const render_time& time,
     unsigned skip,
     double age,
     double gate,
@@ -182,14 +182,15 @@ void part_audio::apply_envelope(
 activity renderer::render(
     path& layer,
     const note_input& input,
-    render_time time,
+    const render_time& time,
     const monitor& listen,
     part_audio& audio
 ) noexcept {
   const auto& [note, pitch, velocity] = input;
   const auto* pad = note.drum;
   auto& timing = layer.timing[note.slot];
-  const auto [settings, gate, local] = layer.trigger(amplitude, note);
+  const auto [settings, gate, local] = layer.trigger(amplitude, note, &time);
+  timing.beats = local.beats;
   timing.duration = settings.duration();
 
   // wait for the actual key-up. a scheduled key may still change and

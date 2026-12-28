@@ -42,28 +42,28 @@ double read(points path, double initial, double final, double t) noexcept {
 } // namespace
 
 double contour(
-    const control_values& m, const contour_shape& shape, double age_ms, double gate_ms
+    const control_values& m, const contour_shape& shape, double held_ms, double release_ms
 ) noexcept {
-  if (age_ms < 0) {
+  if (held_ms < 0) {
     return 0;
   }
-  if (age_ms >= gate_ms + m.r()) {
+  if (release_ms >= m.r()) {
     return shape.release.back().level;
   }
 
   const auto mode = contour_mode(unsigned(m.mode()));
   const auto& loop = shape.held[shape.loop];
-  const double travel = std::min(age_ms, gate_ms) / m.time();
+  const double travel = held_ms / m.time();
   const double at = contour_position(travel, loop.at, mode);
 
   // a forward loop shares its last height with the loop entrance.
   const double last = mode == contour_mode::loop ? loop.level : shape.held.back().level;
   const double level = read(points(shape.held).subspan(1), shape.held.front().level, last, at);
-  if (age_ms <= gate_ms) {
+  if (release_ms <= 0) {
     return level;
   }
 
-  const double release = (age_ms - gate_ms) / m.r();
+  const double release = release_ms / m.r();
   return read(shape.release, level, shape.release.back().level, release);
 }
 } // namespace knf::signal

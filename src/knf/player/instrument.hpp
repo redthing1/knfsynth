@@ -23,8 +23,13 @@ struct snapshot {
   double host_bpm;
 };
 
+struct part_meter {
+  double age, gate, pitch, beats;
+  bool newest;
+};
+
 struct meter_sink {
-  virtual void active(node_id, double age, double gate, double pitch, bool newest) noexcept = 0;
+  virtual void active(node_id, part_meter) noexcept = 0;
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
@@ -74,7 +79,7 @@ class instrument {
   void begin_interval() noexcept;
   shared_controls shared() noexcept;
   using sounding_parts = std::bitset<limits::parts>;
-  bool play_voice(voice&, render_time, const sounding_parts&) noexcept;
+  bool play_voice(voice&, const render_time&, const sounding_parts&) noexcept;
   void reschedule() noexcept;
   void transfer(program& next, std::span<const phase_copy>) noexcept;
 

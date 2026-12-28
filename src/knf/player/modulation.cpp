@@ -29,7 +29,12 @@ double read_source(
   return part && source ? source->sample(frame, slot, *part) : frame.values[slot];
 }
 
-part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
+part_trigger begin_part(
+    const control_values& amp,
+    const envelope_time& key,
+    held_beats beats,
+    const render_time* time
+) noexcept {
   const double start = amp.gate() ? key.gate : 0;
   const double duration = amp.duration() * .01;
   const double gate =
@@ -39,6 +44,14 @@ part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
     local.age /= duration;
     local.gate /= duration;
   }
+  if (local.age == key.age && local.gate == key.gate && duration == 1.) {
+    local.beats = key.beats;
+  } else {
+    local.beats = beats;
+    if (time) {
+      local.beats.advance(*time, local.age, local.gate, duration);
+    }
+  }
   return {amp, gate, part_clock(local)};
 }
 } // namespace
@@ -46,7 +59,10 @@ part_trigger begin_part(const control_values& amp, envelope_time key) noexcept {
 double envelope_time::sample(module_view shape) const noexcept {
   if (shape.kind() == module_kind::contour) {
     const auto& line = drawing_as<contour_shape>(shape.drawing);
-    return signal::contour(shape.values, line, age, gate);
+    const double held = shape.values.sync() && age >= 0
+                            ? beats.sampled * (60000. / catalog::reference_bpm)
+                            : std::min(age, gate);
+    return signal::contour(shape.values, line, held, age - gate);
   }
   return signal::envelope(shape.values, gate)(age);
 }
@@ -180,11 +196,16 @@ void target::group::apply(control_values& values, stroke scope, input in) const 
 }
 
 part_trigger target::trigger(
-    control_values& adjusted, stroke scope, const modulation_frame& frame, double duration
+    control_values& adjusted,
+    stroke scope,
+    const modulation_frame& frame,
+    double duration,
+    held_beats beats,
+    const render_time* time
 ) const noexcept {
   const auto& base = module->values(scope);
   if (groups.empty() && (!duration || duration == base.duration())) {
-    return begin_part(base, frame.key);
+    return begin_part(base, frame.key, beats, time);
   }
 
   // only key time can define the part's clock. a held note keeps its original
@@ -198,7 +219,7 @@ part_trigger target::trigger(
       group.apply(adjusted, scope, {&frame});
     }
   }
-  const auto trigger = begin_part(adjusted, frame.key);
+  const auto trigger = begin_part(adjusted, frame.key, beats, time);
   for (const auto& group : groups) {
     if (!group.timing()) {
       group.apply(adjusted, scope, {&frame, &trigger.local});

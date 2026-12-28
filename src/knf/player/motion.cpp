@@ -15,7 +15,7 @@ double at_strike(const voice& v, const module_spec& mod) noexcept {
   return signal::lfo(mod.base, v.phase * mod.base.rate());
 }
 
-double global_cycle(const control_values& m, render_time time) noexcept {
+double global_cycle(const control_values& m, const render_time& time) noexcept {
   switch (int(m.clock())) {
   case 3:
     return time.beat / tempo::period_beats(m);
@@ -37,7 +37,7 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 
 } // namespace
 
-void motion::sample(const program& patch, render_time time, double aftertouch) noexcept {
+void motion::sample(const program& patch, const render_time& time, double aftertouch) noexcept {
   pressure = aftertouch;
   count = 0;
   auto rules = patch.rules();
@@ -68,12 +68,15 @@ void motion::sample(const program& patch, render_time time, double aftertouch) n
 }
 
 void motion::apply(
-    voice& v, const program& patch, render_time time, double pitch
+    voice& v, const program& patch, const render_time& time, double pitch
 ) const noexcept {
   const double age = (time.midpoint() - v.start) / time.rate;
 
   auto& controls = v.controls;
-  controls.key = {age * 1000, 1000. * (v.playing.gate - v.start) / time.rate};
+  auto& clock = controls.key;
+  clock.age = age * 1000;
+  clock.gate = 1000. * (v.playing.gate - v.start) / time.rate;
+  clock.beats.advance(time, clock.age, clock.gate);
   controls.input(ids::key) = signal::unit((pitch - 24) / 72);
   controls.input(ids::pressure) = pressure;
 

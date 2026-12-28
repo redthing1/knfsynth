@@ -55,6 +55,7 @@ struct part_timing {
   // index zero is the direct signal, also the initial mix without groups.
   std::array<double, limits::bus> levels{1.};
   double duration{};
+  held_beats beats{};
   onset attack{};
   bool stereo{};
 };
@@ -77,7 +78,9 @@ struct path {
   }
 
   void reset(unsigned voice) noexcept;
-  part_trigger trigger(control_values&, const voice&) const noexcept;
+  part_trigger trigger(
+      control_values&, const voice&, const render_time* time = nullptr
+  ) const noexcept;
 };
 
 struct edit {

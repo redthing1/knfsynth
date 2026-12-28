@@ -72,7 +72,7 @@ void mixer::begin(unsigned frames, unsigned inputs) noexcept {
 }
 
 void mixer::sum(
-    path& layer, const part_audio& audio, const voice& note, render_time time
+    path& layer, const part_audio& audio, const voice& note, const render_time& time
 ) noexcept {
   const auto& fade = note.fade;
   const auto add =

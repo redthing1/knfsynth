@@ -127,11 +127,11 @@ void contour_point(bool release, double at, double level, double bend) KNF_EXPOR
   }
 }
 
-double contour_level(double time, double gate) KNF_EXPORT(contour_level) {
+double contour_level(double held, double release) KNF_EXPORT(contour_level) {
   if (line.held.size() < 2 || line.loop >= line.held.size() - 1 || line.release.empty()) {
     return 0;
   }
-  return signal::contour(movement, line, time, gate);
+  return signal::contour(movement, line, held, release);
 }
 
 double lfo(double phase) KNF_EXPORT(lfo) {

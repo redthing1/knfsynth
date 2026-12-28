@@ -28,7 +28,7 @@ export function partClock(age, gate, onset, duration) {
   }
 }
 
-const quarter = 60000 / referenceBpm
+export const quarter = 60000 / referenceBpm
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
 
 export function noteName(time) {
@@ -47,7 +47,7 @@ function parseBeats(text) {
   return raw ? Number(raw) * quarter : NaN
 }
 
-const beatUnits = {
+export const beatUnits = {
   unit: 'beats',
   format(value) {
     const name = noteName(Math.abs(value))

@@ -260,7 +260,9 @@ void instrument::begin_interval() noexcept {
   control_end = now + trigger_rules(available);
 }
 
-bool instrument::play_voice(voice& v, render_time time, const sounding_parts& newer) noexcept {
+bool instrument::play_voice(
+    voice& v, const render_time& time, const sounding_parts& newer
+) noexcept {
   if (v.fade.ended(time.first)) {
     return false;
   }
@@ -337,8 +339,9 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     const double middle = time.midpoint();
     const double local =
         (clock.running ? clock.position - (now - control_start) : middle) / rate;
+    time.pulse = beats();
     time.beat = project.has_beats(clock.running)
-                    ? project.beat_at(middle, rate)
+                    ? time.pulse.first + time.pulse.elapsed(middle - now)
                     : local * loaded->sequence.clock.base.bpm() / 60;
     // the mean tempo gives the exact distance along a linear ramp, including
     // intervals split by a MIDI event or the end of a host buffer.

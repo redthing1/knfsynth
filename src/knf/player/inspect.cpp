@@ -63,7 +63,9 @@ void show_layer(
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
   const bool held = !amp.gate() && !amp.length() && note.playing.gate > now;
-  sink.active(layer.data.settings.id, age, held ? -1 : gate, pitch, newest);
+  sink.active(
+      layer.data.settings.id, {age, held ? -1 : gate, pitch, local.beats.elapsed, newest}
+  );
 
   // use the part's own onset and gate for both the sound and the display.
   constexpr unsigned duration =

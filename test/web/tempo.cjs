@@ -4,7 +4,8 @@ const test = require('node:test')
 const { engine, math } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { timeChoices, scaledTime } = require('../../src/editor/model/timing.js')
+const { contour } = require('../../src/editor/model/contour.js')
+const { timeChoices, scaledTime, beatUnits } = require('../../src/editor/model/timing.js')
 const { addPart, addSource, route, addMod, addPad } = require('../../src/editor/model/compose.js')
 const { defs } = require('../../src/knf/patch/catalog.js')
 
@@ -13,6 +14,7 @@ function playback(patch) {
   const { message, render, info } = engine(rate)
   message({ type: 'program', patch, restart: true })
   return {
+    message,
     info,
     sync: (bpm, increment = 0, playing = true) =>
       message({ type: 'transport', bpm, increment, playing }),
@@ -26,6 +28,138 @@ function playback(patch) {
     }
   }
 }
+
+function swell() {
+  const p = build('Undulation')
+  const lift = addMod(p, 'contour', 'Rise', { sync: 1, mode: 0, time: 500, r: 320 })
+  lift.line = {
+    held: [
+      { at: 0, level: 0 },
+      { at: 1, level: 1 }
+    ],
+    loop: 0,
+    release: [{ at: 1, level: 0 }]
+  }
+  const part = addPart(p, 'osc', 'Pipe', '', { shape: 0 }, { s: 100, r: 900 })
+  route(p, lift, part.sources[0], 'pitch', 12)
+  return { p, lift, part }
+}
+
+function close(a, b) {
+  assert.ok(Math.abs(a - b) < 1e-9, String(a) + ' vs ' + b)
+}
+
+test('a drawn rise integrates tempo, ignores song seeks and leaves its exit in milliseconds', () => {
+  const { p, lift } = swell()
+  const sound = playback(p)
+  sound.sync(72, 48 / 11999)
+  sound.play()
+  sound.run(121)
+  sound.run(12000 - 121)
+  close(sound.info().beats, 0.4)
+  // the last 64-sample control interval is centred on sample 12000.
+  close(sound.info().x[lift.id], 0.4)
+  sound.message({ type: 'transport', bpm: 90, beat: -2, playing: true })
+  sound.run(9600)
+  close(sound.info().beats, 0.7)
+  close(sound.info().x[lift.id], 0.7)
+  sound.message({ type: 'off', id: 'a' })
+  sound.sync(154)
+  sound.run(3840 + 32)
+  close(sound.info().beats, 0.7)
+  close(sound.info().x[lift.id], 0.7 * (1 - 3872 / 48 / 320))
+})
+
+test('one contour keeps the beat of each delayed, stretched or key-up layer', () => {
+  const { p, lift, part } = swell()
+  lift.clock = 1
+  const add = (name, amp) => {
+    const b = addPart(p, 'osc', name, '', { shape: 0 }, { s: 100, r: 900, ...amp })
+    route(p, lift, b.sources[0], 'pitch', 12)
+    return b
+  }
+  const wait = add('Answer', { wait: 40.25, duration: 150, length: 200 })
+  const release = add('Return', { wait: 16, gate: 1, length: 500 })
+  const sound = playback(p)
+  sound.sync(120)
+  sound.play()
+  sound.run(777)
+  sound.run(6480 - 777)
+  sound.sync(60)
+  sound.run(5520)
+  const check = (b, beat, at = beat) => {
+    const { timing, controls } = sound.info()
+    close(timing[b.id].beats, beat)
+    close(controls[b.sources[0].id][1], at * 12)
+  }
+  check(part, 0.385)
+  check(wait, ((135 - 40.25) * 2 + 115) / 1500)
+  sound.message({ type: 'off', id: 'a' })
+  sound.sync(90)
+  sound.run(4800 + 32)
+  check(release, (100 + 32 / 48 - 16) * 0.0015)
+  const held = ((135 - 40.25) * 2 + 115 + (340.25 - 250) * 1.5) / 1500
+  check(wait, held, held * (1 - (100 + 32 / 48 - 90.25) / (1.5 * 320)))
+})
+
+test('a note grid guides close edits without quantizing the rest of the drawing', () => {
+  const { lift } = swell()
+  const note = (name) => beatUnits.parse(name)
+  lift.time = note('1/1')
+  assert.equal(contour.grid(lift), 1 / 16)
+  assert.equal(contour.snap(lift, 0.26, 208), 0.25)
+  assert.equal(contour.snap(lift, 0.27, 208), 0.27)
+  lift.time = note('1/1T')
+  close(contour.grid(lift), 1 / 8)
+  lift.time = note('1/2.')
+  assert.equal(contour.grid(lift), 1 / 12)
+  lift.sync = 0
+  assert.equal(contour.grid(lift), 0)
+  assert.equal(contour.snap(lift, 0.26, 208), 0.26)
+})
+
+test('retiming a complete loop preserves its entry, direction and all earlier times', () => {
+  for (const mode of [1, 2]) {
+    const { lift } = swell()
+    lift.mode = mode
+    lift.time = beatUnits.parse('1/1')
+    lift.line.held.splice(
+      1,
+      0,
+      { at: 0.125, level: 1 },
+      { at: 0.25, level: 0.5 },
+      { at: 0.625, level: 0 }
+    )
+    lift.line.loop = 2
+    const desired = beatUnits.parse('1/8.')
+    const { time, points } = contour.retime(lift, desired)
+    const held = points.map((at, i) => ({ ...lift.line.held[i], at }))
+    const next = { ...lift, time, line: { ...lift.line, held } }
+    close(contour.loopLength(next), desired)
+    close(contour.loopStart(next), 500)
+    close(next.time, 500 + desired / (mode === 1 ? 2 : 1))
+    close(held[1].at * time, 250)
+    close(held[3].at * time, (500 + time) / 2)
+    assert.equal(held.at(-1).at, 1)
+    assert.equal(contour.retime(lift, 0), undefined)
+    assert.equal(contour.retime(lift, 90000), undefined)
+  }
+})
+
+test('the timeline scales travel with tempo and keeps the exit in milliseconds', () => {
+  const { p, lift } = swell()
+  const scale = scaledTime(new Session(p), lift, 'time', 60)
+  math.traceContour(
+    lift,
+    (level) => {
+      close(level(250, 750), 0.25)
+      close(level(750, 750), 0.75)
+      close(level(910, 750), 0.375)
+      close(level(1070, 750), 0)
+    },
+    scale
+  )
+})
 
 test('a held spectrum and noise field integrate the same beats through a ramp and a jump', () => {
   const p = build('Swell')

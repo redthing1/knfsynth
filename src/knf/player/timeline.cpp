@@ -13,8 +13,32 @@ double tempo::period(const control_values& lfo) const noexcept {
   return lfo.clock() == 3 ? 60 * period_beats(lfo) / bpm : 1 / lfo.rate();
 }
 
-double beat_span::elapsed(unsigned frames) const noexcept {
-  return frames * (step + .5 * (double(frames) - 1) * change);
+double beat_span::elapsed(double frames) const noexcept {
+  return frames * (step + .5 * (frames - 1) * change);
+}
+
+void held_beats::advance(
+    const render_time& time, double age_ms, double gate_ms, double stretch
+) noexcept {
+  const double samples_per_ms = time.rate * .001 * stretch;
+  const double middle = time.midpoint() - time.now;
+  const double onset = middle - age_ms * samples_per_ms;
+  const double gate = onset + gate_ms * samples_per_ms;
+  const double first = std::max(0., onset);
+  const auto distance = [&](double end) {
+    const double last = std::min(end, gate);
+    if (last <= first) {
+      return 0.;
+    }
+    return (time.pulse.elapsed(last) - time.pulse.elapsed(first)) / stretch;
+  };
+
+  // the host can request several pieces of one control interval. take
+  // one reading but only consume the samples actually rendered.
+  if (time.now == time.first) {
+    sampled = elapsed + distance(middle);
+  }
+  elapsed += distance(time.frames);
 }
 
 bool beat_span::due(double remaining) const noexcept {

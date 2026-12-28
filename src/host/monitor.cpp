@@ -79,14 +79,15 @@ void monitor::record(unsigned type, node_id id, double value) noexcept {
   data[end++] = value;
 }
 
-void monitor::active(node_id id, double age, double gate, double pitch, bool newest) noexcept {
-  record(newest ? 0 : 9, id, age);
-  record(7, id, gate);
-  record(8, id, pitch);
+void monitor::active(node_id id, player::part_meter value) noexcept {
+  record(value.newest ? 0 : 9, id, value.age);
+  record(7, id, value.gate);
+  record(8, id, value.pitch);
+  record(12, id, value.beats);
 }
 
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {
-  record(12 + port, id, value);
+  record(13 + port, id, value);
 }
 
 void monitor::cursor(node_id id, double value) noexcept {
@@ -135,6 +136,7 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
     data[13] = v->phase;
     data[14] = status.pitch;
 
+    record(12, 0, v->controls.key.beats.elapsed);
     const auto& values = v->controls.values;
     for (unsigned i = 0; i < player::input_count; ++i) {
       record(3, ids::inputs[i], values[i]);

@@ -1,5 +1,6 @@
-import { contourModes, limits } from '../../knf/patch/catalog.js'
+import { contourModes, defs, limits } from '../../knf/patch/catalog.js'
 import { clamp } from './patch.js'
+import { noteName, quarter } from './timing.js'
 
 const modes = Object.keys(contourModes)
 const gap = 1e-5
@@ -62,4 +63,57 @@ function nearestLoop(line, at) {
   return nearest
 }
 
-export const contour = { point, move, insert, remove, segment, nearestLoop }
+const passes = (m) => (modes[m.mode] === 'bounce' ? 2 : 1)
+const loopStart = (m) => m.line.held[m.line.loop].at * m.time
+const loopLength = (m) => (m.time - loopStart(m)) * passes(m)
+
+// travel stretches the whole gesture. changing just the repeating
+// section leaves every point through the loop entrance in place.
+function retime(m, length) {
+  const start = loopStart(m)
+  const width = length / passes(m)
+  const time = start + width
+  const { min, max } = defs.contour.time
+  if (!(length > 0 && time >= min && time <= max)) return
+
+  const ratio = width / (m.time - start)
+  const held = m.line.held
+  const points = held.map(({ at }, i) => {
+    if (i === held.length - 1) return 1
+    const before = at * m.time
+    return (i <= m.line.loop ? before : start + ratio * (before - start)) / time
+  })
+  if (points.every((at, i) => i === 0 || at > points[i - 1])) return { points, time }
+}
+
+// a triplet length divides into thirds. keep enough room to drag
+// between the guides even when a whole phrase spans the drawing.
+function grid(m) {
+  if (!m.sync || !(m.time > 0)) return 0
+  const beats = m.time / quarter
+  let step = noteName(m.time)?.endsWith('T') ? 1 / 3 : 1 / 4
+  while (beats / step > 16) step *= 2
+  while (beats / step < 4) step /= 2
+  return step / beats
+}
+
+function snap(m, at, pixels) {
+  const step = grid(m)
+  if (!step) return at
+  const nearest = Math.round(at / step) * step
+  return Math.abs(at - nearest) * pixels <= 3 ? nearest : at
+}
+
+export const contour = {
+  point,
+  move,
+  insert,
+  remove,
+  segment,
+  nearestLoop,
+  loopStart,
+  loopLength,
+  retime,
+  grid,
+  snap
+}

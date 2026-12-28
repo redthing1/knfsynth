@@ -5,18 +5,6 @@
 
 namespace knf::player {
 
-struct render_time {
-  double rate;
-  frame now;
-  unsigned frames;
-  frame first, until;
-  double beat{}, song_seconds{}, bpm{};
-
-  double midpoint() const noexcept {
-    return first + (until - first) * .5;
-  }
-};
-
 // one reading of channel controls and transport clocks serves the entire chord.
 class motion {
   struct reading {
@@ -29,8 +17,8 @@ class motion {
   double pressure{};
 
 public:
-  void sample(const program&, render_time, double pressure) noexcept;
-  void apply(voice&, const program&, render_time, double pitch) const noexcept;
+  void sample(const program&, const render_time&, double pressure) noexcept;
+  void apply(voice&, const program&, const render_time&, double pitch) const noexcept;
   void apply(modulation_frame& tail, const modulation_plan&) const noexcept;
 
   bool drives_last(const target& destination) const noexcept {
@@ -81,7 +69,12 @@ struct part_audio {
   }
 
   void apply_envelope(
-      const control_values&, render_time, unsigned skip, double age, double gate, bool tapped
+      const control_values&,
+      const render_time&,
+      unsigned skip,
+      double age,
+      double gate,
+      bool tapped
   ) noexcept;
 };
 
@@ -98,7 +91,9 @@ class renderer {
   ) noexcept;
 
 public:
-  activity render(path&, const note_input&, render_time, const monitor&, part_audio&) noexcept;
+  activity render(
+      path&, const note_input&, const render_time&, const monitor&, part_audio&
+  ) noexcept;
 };
 
 } // namespace knf::player

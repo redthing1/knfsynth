@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/patch/patch.hpp"
+#include "knf/player/timeline.hpp"
 #include <bitset>
 
 namespace knf::player {
@@ -9,6 +10,7 @@ constexpr unsigned input_count = std::size(ids::inputs);
 
 struct envelope_time {
   double age{}, gate{};
+  held_beats beats{};
 
   double sample(module_view shape) const noexcept;
 };
@@ -113,7 +115,12 @@ public:
   }
 
   part_trigger trigger(
-      control_values&, stroke, const modulation_frame&, double duration = 0
+      control_values&,
+      stroke,
+      const modulation_frame&,
+      double duration = 0,
+      held_beats beats = {},
+      const render_time* time = nullptr
   ) const noexcept;
 
   bool follows_last(auto&& moving) const noexcept {

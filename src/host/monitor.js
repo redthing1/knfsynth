@@ -85,6 +85,7 @@ function monitor(nodeIds, announce) {
       pitch,
       hostBpm
     ] = at ? numbers.subarray(at, at + header) : numbers
+    let beats = 0
     const parts = [],
       cursor = {},
       loss = {},
@@ -108,12 +109,16 @@ function monitor(nodeIds, announce) {
       else if (type === 8) timing[key].pitch = value
       else if (type === 10) levels[key] = { input: value }
       else if (type === 11) levels[key].output = value
-      else if (type >= 12) (controls[key] ??= [])[type - 12] = value
+      else if (type === 12) {
+        if (key) timing[key].beats = value
+        else beats = value
+      } else if (type >= 13) (controls[key] ??= [])[type - 13] = value
       else groups[type][key] = value
     }
     const result = {
       type: 'tick',
       hostBpm,
+      beats,
       parts,
       timing,
       controls,

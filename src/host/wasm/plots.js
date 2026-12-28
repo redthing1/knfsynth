@@ -60,13 +60,13 @@ export function plots(api) {
     return new Float32Array(buffer, ptr, waveSamples)
   }
 
-  function traceContour(m, plot) {
+  function traceContour(m, plot, scale = 1) {
     set('contour', m)
     api.contour_start(m.line.loop)
     for (const p of m.line.held) api.contour_point(false, p.at, p.level, p.bend ?? 0)
     for (const p of m.line.release) api.contour_point(true, p.at, p.level, p.bend ?? 0)
     bind()
-    return plot(api.contour_level)
+    return plot((age, gate) => api.contour_level(Math.min(age, gate) / scale, age - gate))
   }
 
   function levels(m) {

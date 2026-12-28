@@ -49,7 +49,7 @@ public:
 
   void begin(unsigned frames, unsigned inputs) noexcept;
 
-  void sum(path&, const part_audio&, const voice&, render_time) noexcept;
+  void sum(path&, const part_audio&, const voice&, const render_time&) noexcept;
 
   void finish(
       std::span<insert>,

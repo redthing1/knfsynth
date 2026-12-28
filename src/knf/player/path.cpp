@@ -149,8 +149,11 @@ void path::reset(unsigned voice) noexcept {
   }
 }
 
-part_trigger path::trigger(control_values& current, const voice& note) const noexcept {
-  return amp.trigger(current, note.scope, note.controls, timing[note.slot].duration);
+part_trigger path::trigger(
+    control_values& current, const voice& note, const render_time* time
+) const noexcept {
+  const auto& clock = timing[note.slot];
+  return amp.trigger(current, note.scope, note.controls, clock.duration, clock.beats, time);
 }
 
 } // namespace knf::player
