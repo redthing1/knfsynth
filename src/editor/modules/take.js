@@ -5,9 +5,10 @@ import { canvas } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
-import { val, get, part, editor } from '../workspace/context.js'
+import { val, part, editor } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 import { live, motion, triggerAge } from '../workspace/live.js'
+import { audioDrop, openAudio } from '../workspace/audio_file.js'
 import { say } from '../workspace/messages.js'
 
 const { frames, rows } = media
@@ -21,19 +22,8 @@ function change(m, id) {
     say('Sample · ' + e.message)
   }
 }
-async function read(m, file) {
-  const { session: s } = editor,
-    scope = s.local
-  try {
-    const clip = await editor.host.files.recording(file)
-    if (!clip) return
-    if (editor.session !== s || s.local !== scope || get(m.id) !== m || m.kind !== 'take') {
-      throw Error('Target changed · reselect the sample')
-    }
-    change(m, media.fromBuffer(clip.data, clip.title))
-  } catch (e) {
-    say('Sample · ' + e.message)
-  }
+function read(m, file) {
+  return openAudio(m, file, ({ data, title }) => change(m, media.fromBuffer(data, title)))
 }
 
 const outlines = new WeakMap()
@@ -121,18 +111,7 @@ function waveform(m) {
       }
     }
   )
-  plot.ondragover = (e) => {
-    if (e.dataTransfer.types.includes('Files')) {
-      e.preventDefault()
-      plot.classList.add('drop-file')
-    }
-  }
-  plot.ondragleave = () => plot.classList.remove('drop-file')
-  plot.ondrop = (e) => {
-    e.preventDefault()
-    plot.classList.remove('drop-file')
-    read(m, e.dataTransfer.files[0])
-  }
+  audioDrop(plot, (file) => read(m, file))
   return plot
 }
 

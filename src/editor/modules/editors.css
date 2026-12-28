@@ -739,7 +739,7 @@
   padding: 1px 3px;
   background: color-mix(in srgb, var(--knf-case) 60%, transparent);
 }
-.recording.drop-file {
+.plot.drop-file {
   background: var(--knf-grid);
 }
 .take-picker {

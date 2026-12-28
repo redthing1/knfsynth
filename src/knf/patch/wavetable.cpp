@@ -1,4 +1,5 @@
 #include "knf/patch/wavetable.hpp"
+#include "knf/patch/cycle_kernel.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -40,10 +41,13 @@ struct bin {
   float real, imag;
 };
 
+constexpr unsigned grid_size = 8 * resolution;
+static_assert(grid_size >= longest);
+
 const auto roots = [] {
-  std::array<bin, longest / 2> result{};
+  std::array<bin, grid_size / 2> result{};
   for (unsigned i = 0; i < result.size(); ++i) {
-    const double phase = 2 * std::numbers::pi * i / longest;
+    const double phase = 2 * std::numbers::pi * i / grid_size;
     result[i] = {float(std::cos(phase)), float(std::sin(phase))};
   }
   return result;
@@ -66,7 +70,7 @@ void transform(std::span<bin> data, bool inverse) noexcept {
 
   for (unsigned width = 2; width <= n; width *= 2) {
     const unsigned half = width / 2;
-    const unsigned stride = longest / width;
+    const unsigned stride = grid_size / width;
     for (unsigned base = 0; base < n; base += width) {
       for (unsigned j = 0; j < half; ++j) {
         const auto [c, s] = roots[j * stride];
@@ -86,6 +90,50 @@ void transform(std::span<bin> data, bool inverse) noexcept {
 
 std::span<const wavetable::band> wavetable::bands() noexcept {
   return layout;
+}
+
+wavetable::cycle wavetable::from_period(std::span<const float> samples) noexcept {
+  cycle result{};
+  if (samples.empty()) {
+    return result;
+  }
+  if (samples.size() == resolution) {
+    std::ranges::copy(samples, result.begin());
+    return result;
+  }
+
+  // place the cut on a fine periodic grid. a long recording still costs
+  // one pass over its samples and two fixed-size transforms.
+  std::array<double, grid_size> grid{};
+  const double step = double(grid_size) / samples.size();
+  for (unsigned i = 0; i < samples.size(); ++i) {
+    const double x = step * i;
+    const auto j = unsigned(x);
+    cycle_kernel(x - j).deposit(grid, j, samples[i]);
+  }
+  std::array<bin, grid_size> spectrum;
+  for (unsigned i = 0; i < grid.size(); ++i) {
+    spectrum[i] = {float(grid[i] / samples.size()), 0};
+  }
+  transform(spectrum, false);
+
+  // omit frequencies above either bandwidth. the last bin of an even,
+  // shorter input is real and splits evenly between the two output bins.
+  std::array<bin, resolution> work{};
+  work[0] = spectrum[0];
+  for (unsigned h = 1; h < resolution / 2 && h * 2 <= samples.size(); ++h) {
+    auto value = spectrum[h];
+    if (h * 2 == samples.size()) {
+      value = {value.real * .5f, 0};
+    }
+    work[h] = value;
+    work[resolution - h] = {value.real, -value.imag};
+  }
+  transform(work, true);
+  for (unsigned i = 0; i < result.size(); ++i) {
+    result[i] = work[i].real;
+  }
+  return result;
 }
 
 wavetable::frame::frame(const cycle& input) : original(input), data(storage) {

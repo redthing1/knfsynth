@@ -7,6 +7,7 @@ import { clamp } from '../model/patch.js'
 import { shapes, cycle, line, moveFrame, smooth } from '../model/wavetable.js'
 import { editor, val } from '../workspace/context.js'
 import { drag, knob, pair } from '../workspace/controls.js'
+import { audioDrop } from '../workspace/audio_file.js'
 import { tap } from '../workspace/listening.js'
 import { live } from '../workspace/live.js'
 import { drawingNumber } from './drawing.js'
@@ -16,6 +17,7 @@ import {
   current,
   select,
   frameActions,
+  loadCycle,
   transform,
   remove,
   setPosition
@@ -27,7 +29,7 @@ const length = limits.cycleSamples
 
 function pencil(m) {
   const plot = canvas(
-    'Draw a cycle · Shift for a straight line · Alt to rotate',
+    'Draw a cycle · Shift for a line · Alt to rotate · Drop one cycle',
     'cycle-pencil bipolar'
   )
   const previous = plot.trace('cycle-guide')
@@ -68,6 +70,7 @@ function pencil(m) {
     },
     () => cursor(-1, 0)
   )
+  audioDrop(plot, (file) => loadCycle(m, file))
   onContext(plot, (_, point) => openCommands(plot, 'Frame', frameActions(m), point))
   return live(plot, () => {
     const data = frameData(m),

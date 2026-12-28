@@ -17,6 +17,8 @@ import {
   addMod as patchAddMod,
   publish
 } from '../model/compose.js'
+import { media } from '../model/material.js'
+import { readPeriod } from '../model/wavetable.js'
 import { partEnabled, copy } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { copyParts, localParts, forStroke } from '../model/transfer.js'
@@ -26,7 +28,7 @@ import { chain } from '../model/chain.js'
 import { outputAction } from './groups.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
-import { get, part, editor, strokeLabel, clipboard } from './context.js'
+import { get, part, editor, strokeLabel, clipboard, val } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { openDrawing, follow, open, pin } from './navigation.js'
@@ -146,6 +148,16 @@ function branch(m, split) {
   }
 }
 
+function copyCut(m) {
+  try {
+    const frame = media.frames.get(val(m, 'asset').id)
+    clipboard.cycle = readPeriod(frame.samples, val(m, 'start'), val(m, 'end'))
+    say('Copied cut · paste in a wavetable')
+  } catch (e) {
+    say(e.message)
+  }
+}
+
 function moduleActions(m) {
   const s = editor.session,
     b = part(m.id),
@@ -160,6 +172,7 @@ function moduleActions(m) {
     cmd('Rename', () => rename(m))
   ]
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
+  if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (m.kind === 'bank') list.push(cmd('Listen · partial group', () => listen(m.id, 'group')))

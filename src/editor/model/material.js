@@ -25,16 +25,26 @@ function free(ids) {
   return id
 }
 
-function fromBuffer(buffer, title) {
-  if (buffer.duration > maxSeconds) throw Error('Choose an attack up to ' + maxSeconds + ' seconds')
+export function monoSamples(buffer) {
+  if (buffer.duration > maxSeconds) throw Error('Choose audio up to ' + maxSeconds + ' seconds')
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
     buffer.getChannelData(i)
   )
-  const bytes = new Uint8Array(buffer.length * 3)
+  if (channels.length === 1) return channels[0]
+  const result = new Float32Array(buffer.length)
   for (let i = 0; i < buffer.length; i++) {
     let x = 0
-    for (const a of channels) x += a[i]
-    const f = Math.round(clamp((x * 8388608) / channels.length, -8388608, 8388607))
+    for (const channel of channels) x += channel[i]
+    result[i] = x / channels.length
+  }
+  return result
+}
+
+function fromBuffer(buffer, title) {
+  const mono = monoSamples(buffer)
+  const bytes = new Uint8Array(buffer.length * 3)
+  for (let i = 0; i < buffer.length; i++) {
+    const f = Math.round(clamp(mono[i] * 8388608, -8388608, 8388607))
     bytes[i * 3] = f
     bytes[i * 3 + 1] = f >> 8
     bytes[i * 3 + 2] = f >> 16

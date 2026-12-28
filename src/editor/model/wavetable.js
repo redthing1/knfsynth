@@ -1,3 +1,4 @@
+import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { framesAt, nearestFrame } from '../../knf/patch/frames.js'
 import { clamp } from './patch.js'
@@ -59,6 +60,18 @@ function line(samples, a, b) {
     const t = start === end ? 1 : (i - a.index) / (b.index - a.index)
     samples[i % length] = level(a.value + t * (b.value - a.value))
   }
+}
+
+// include both boundaries as in sample playback. never reverse the original.
+export function readPeriod(samples, start = 0, end = 100) {
+  const point = (percent) => Math.round(((samples.length - 1) * percent) / 100)
+  const a = point(start)
+  const b = point(end)
+  const cut = samples.subarray(Math.min(a, b), Math.max(a, b) + 1)
+  const wave = math.period(a <= b ? cut : cut.slice().reverse())
+  const peak = Math.max(1, ...wave.map(Math.abs))
+  if (!Number.isFinite(peak)) throw Error('Invalid audio samples')
+  return Array.from(wave, (x) => level(x / peak))
 }
 
 function normalize(samples) {

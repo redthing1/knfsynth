@@ -17,6 +17,7 @@ std::array<double, 3> result;
 waveform wave;
 harmonic_frames frames;
 std::array<wavetable::point, limits::frames> cycles;
+std::vector<float> period_samples;
 dsp::harmonic_state harmonics;
 contour_shape line;
 control_values movement;
@@ -272,6 +273,19 @@ const double* interpolate(
 
 unsigned wave_size() KNF_EXPORT(wave_size) {
   return wave.samples.size();
+}
+
+float* period_input(unsigned count) KNF_EXPORT(period_input) {
+  if (count < 3 || count > limits::max_rate * limits::recording_seconds) {
+    return nullptr;
+  }
+  period_samples.resize(count);
+  return period_samples.data();
+}
+
+const float* sampled_cycle() KNF_EXPORT(sampled_cycle) {
+  cycles.front().samples = wavetable::from_period(period_samples);
+  return cycles.front().samples.data();
 }
 
 float* wave_cycle(unsigned index, double at) KNF_EXPORT(wave_cycle) {

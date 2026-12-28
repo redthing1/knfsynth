@@ -1,7 +1,9 @@
 import { cmd } from '../fabric/elements.js'
+import { monoSamples } from '../model/material.js'
+import { openAudio } from '../workspace/audio_file.js'
 import { clamp } from '../model/patch.js'
 import { nearestFrame } from '../../knf/patch/frames.js'
-import { addFrame, insertAt, spaced, normalize, smooth } from '../model/wavetable.js'
+import { readPeriod, addFrame, insertAt, spaced, normalize, smooth } from '../model/wavetable.js'
 import { editor, clipboard, val } from '../workspace/context.js'
 import { followFrame } from '../workspace/listening.js'
 import { refresh } from '../workspace/live.js'
@@ -57,6 +59,22 @@ export function transform(m, fn) {
   })
 }
 
+export function loadCycle(m, file) {
+  const index = current(m)
+  const frame = frameData(m)[index]
+  const original = frame.samples.slice()
+  return openAudio(m, file, ({ data }) => {
+    if (
+      current(m) !== index ||
+      frameData(m)[index] !== frame ||
+      frame.samples.some((v, i) => v !== original[i])
+    )
+      throw Error('Frame changed · choose the file again')
+    const samples = readPeriod(monoSamples(data))
+    transform(m, () => samples)
+  })
+}
+
 export function frameActions(m) {
   const i = current(m)
   const frames = frameData(m)
@@ -69,6 +87,7 @@ export function frameActions(m) {
   ]
   if (clipboard.cycle)
     commands.push(cmd('Paste frame', () => transform(m, () => clipboard.cycle.slice())))
+  commands.push(cmd('Load single cycle…', () => loadCycle(m), 'folder'))
   const copyAt = insertAt(frames, frames[i].at)
   if (copyAt >= 0) commands.push(cmd('Duplicate frame', () => add(m, copyAt, samples)))
   commands.push(

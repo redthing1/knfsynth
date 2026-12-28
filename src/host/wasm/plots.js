@@ -126,6 +126,14 @@ export function plots(api) {
 
   return {
     waveform,
+    period(samples) {
+      const ptr = api.period_input(samples.length)
+      bind()
+      if (!ptr)
+        throw Error('Choose a cut between 3 samples and ' + limits.recordingSeconds + ' seconds')
+      new Float32Array(buffer, ptr, samples.length).set(samples)
+      return new Float32Array(buffer, api.sampled_cycle(), limits.cycleSamples)
+    },
     waveSamples,
     levels,
     transfer,

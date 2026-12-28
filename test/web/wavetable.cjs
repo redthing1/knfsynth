@@ -8,6 +8,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const {
   cycle,
+  readPeriod,
   spaced,
   insertAt,
   addFrame,
@@ -209,4 +210,40 @@ test('an isolated frame follows live phase and warp while the patch and its ster
   const withoutTap = untouched(9000)
   assert.deepEqual(back.samples, withoutTap.samples)
   assert.deepEqual(back.right, withoutTap.right)
+})
+
+test('capture one period at an arbitrary length and reject frequencies above the frame bandwidth', () => {
+  const tone = (n, h) =>
+    Float32Array.from(
+      { length: n },
+      (_, i) => 0.04 + 0.83 * Math.cos((h * i * 2 * Math.PI) / n + 0.65)
+    )
+  const target = tone(limits.cycleSamples, 5)
+  for (const n of [11, 57, 174, 256, 257, 1835, 2048, 65536, 184653]) {
+    assert.ok(difference(readPeriod(tone(n, 5)), target) < 3e-6)
+  }
+  const rejected = readPeriod(tone(4096, 191))
+  assert.ok(rejected.every((value) => Math.abs(value - 0.04) < 2e-6))
+  const alternating = readPeriod(new Float32Array([1, -1, 1, -1]))
+  assert.ok(
+    alternating.every(
+      (x, i) => Math.abs(x - Math.cos((4 * Math.PI * i) / alternating.length)) < 2e-6
+    )
+  )
+})
+
+test('taking a reversed cut includes its boundaries and leaves the shared recording alone', () => {
+  const data = Float32Array.from({ length: 513 }, (_, i) => (i % 31) / 32)
+  const original = data.slice()
+  const left = 85
+  const right = 318
+  const start = (left / 512) * 100,
+    end = (right / 512) * 100
+  const cut = data.slice(left, right + 1)
+  assert.deepEqual(readPeriod(data, start, end), readPeriod(cut))
+  assert.deepEqual(readPeriod(data, end, start), readPeriod(cut.reverse()))
+  assert.deepEqual(data, original)
+  assert.throws(() => readPeriod(data, start, start), /3 samples/)
+  data[200] = NaN
+  assert.throws(() => readPeriod(data, start, end), /Invalid audio/)
 })

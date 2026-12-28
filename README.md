@@ -14,6 +14,8 @@ To split a signal, right-click an effect and choose **Put in parallel**. Use **+
 
 To process several parts together, choose **+ FX → Group parts…** under Shared. Parts on **Direct** skip the groups. Every part reaches the inserts after Groups. The Echo send is independent.
 
+Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click **Edit**, right-click a frame and paste. You can also drop a single-cycle WAV on the drawing. The entire cut or file becomes one period.
+
 In the mixer menu choose **Capture balance as macro**. Move any faders. Point at another control and press **Q** to include it before moving it. Click **Save** and name the macro. Its two ends recall the original and edited settings.
 
 ## Try it

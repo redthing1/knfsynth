@@ -34,6 +34,7 @@ public:
   };
 
   static std::span<const band> bands() noexcept;
+  static cycle from_period(std::span<const float> samples) noexcept;
 
   explicit wavetable(std::span<const point>, const wavetable* previous = nullptr);
 

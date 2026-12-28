@@ -1,6 +1,7 @@
 #include "check.hpp"
+#include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/source.hpp"
-#include "knf/dsp/sources/table.hpp"
+#include "knf/patch/cycle_kernel.hpp"
 #include <algorithm>
 #include <cmath>
 

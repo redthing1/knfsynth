@@ -69,13 +69,40 @@ function fileAccess(write = download) {
   }
 }
 
+// a resampled single-cycle wav can have an extra partial sample at the
+// seam. request the source rate and leave the actual decoding to the host.
+function waveRate(bytes) {
+  const view = new DataView(bytes)
+  const tag = (i) => String.fromCharCode(...new Uint8Array(bytes, i, 4))
+  if (bytes.byteLength < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return
+
+  for (let i = 12; i + 8 <= bytes.byteLength; ) {
+    const n = view.getUint32(i + 4, true)
+    if (i + 8 + n > bytes.byteLength) return
+    if (tag(i) === 'fmt ' && n >= 16) {
+      const rate = view.getUint32(i + 12, true)
+      if (rate >= limits.minRate && rate <= limits.maxRate) return rate
+      return
+    }
+    i += 8 + n + (n % 2)
+  }
+}
+
 async function recording(dropped) {
   const file = dropped ?? (await choose('audio/*,.wav,.aif,.aiff,.flac'))[0]
   if (!file) return null
-  if (file.size > 16_000_000) throw Error('Choose an attack under 16 MB')
+  if (file.size > 16_000_000) throw Error('Choose audio under 16 MB')
 
-  const decoder = new OfflineAudioContext(1, 1, 48000)
-  const data = await decoder.decodeAudioData(await file.arrayBuffer())
+  const bytes = await file.arrayBuffer()
+  const rate = waveRate(bytes) ?? 48000
+  let decoder
+  try {
+    decoder = new OfflineAudioContext(1, 1, rate)
+  } catch (error) {
+    if (error.name !== 'NotSupportedError' || rate === 48000) throw error
+    decoder = new OfflineAudioContext(1, 1, 48000)
+  }
+  const data = await decoder.decodeAudioData(bytes)
   return { data, title: file.name.replace(/\.[^.]+$/, '') }
 }
 
