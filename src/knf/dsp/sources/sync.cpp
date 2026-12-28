@@ -149,7 +149,7 @@ void oscillator_state::render_synced(
       add_tone(low, bass.before, bass.after, bass_rate, 0, 1);
     }
     for (unsigned k = 0; k < delta.size(); ++k) {
-      delta[k] = voice.mix(delta[k], [&] { return low[k]; }, [&] { return other[k]; });
+      delta[k] = voice.mix(delta[k], low[k], other[k]);
     }
     sync.insert(remaining, delta);
   }

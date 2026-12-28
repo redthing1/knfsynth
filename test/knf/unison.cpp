@@ -1,4 +1,5 @@
 #include "check.hpp"
+#include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 #include <cmath>
@@ -7,6 +8,23 @@ using namespace knf;
 using namespace knf::dsp;
 
 namespace {
+
+void paired_cycles() {
+  // audio-rate FM and sync can put the two phases on opposite sides
+  // of the transition to a bandlimited cycle.
+  const classic_wave wave({0, 4. / (quantum - 1)}, {.035, .93 / (quantum - 1)});
+  for (double rate : {0., .008, .019, .047, .113, .5}) {
+    for (double side : {.002, .017, .024, .18, .466}) {
+      for (unsigned i = 0; i < quantum; ++i) {
+        const double first = signal::fraction(.17 * i);
+        const double second = signal::fraction(.13 - .24 * i);
+        const auto pair = wave(std::array{first, second}, std::array{rate, side}, i);
+        CHECK(pair[0] == wave(first, rate, i));
+        CHECK(pair[1] == wave(second, side, i));
+      }
+    }
+  }
+}
 
 void coincident() {
   const render_slice slice{48000, 547, 0, quantum};
@@ -86,6 +104,7 @@ void centre_clock(module_kind kind) {
 } // namespace
 
 void check_unison() {
+  paired_cycles();
   coincident();
   for (auto kind : {module_kind::osc, module_kind::wave, module_kind::pulse}) {
     centre_clock(kind);

@@ -3,6 +3,9 @@
 #include "knf/dsp/sources/curved.hpp"
 #include "knf/dsp/sources/slice.hpp"
 
+#include <array>
+#include <cstddef>
+
 namespace knf::dsp {
 
 class classic_wave {
@@ -27,34 +30,59 @@ class classic_wave {
 
   // a dc term here would detune a downstream fm carrier and change
   // the bias of a driven filter as the edges move.
-  double tone(unsigned stop, double p, double step, double w) const noexcept {
-    switch (stop) {
-    case 0:
-      return bent_sine(p, step, w);
-    case 4:
-      return folded(p, step, w);
-    case 3: {
-      const double square = (p < w ? 2. : 0.) - 2 * w;
-      return square + edges.periodic(p, step, 2) +
-             edges.periodic(signal::fraction(p - w), std::abs(step - warp.step), -2);
+  template <std::size_t n>
+  std::array<double, n> tone(
+      unsigned stop,
+      const std::array<double, n>& phase,
+      const std::array<double, n>& step,
+      double w
+  ) const noexcept {
+    if (stop == 0) {
+      return bent_sine(phase, step, w);
     }
-    default: {
-      const bool triangle = stop == 1;
-      const double bend = triangle ? 1 : .5 - w;
-      const double jump = triangle ? 0 : -2;
-      const double slope = 2 * bend / (w * (1 - w));
+    if (stop == 4) {
+      return folded(phase, step, w);
+    }
+
+    std::array<double, n> value;
+    if (stop == 3) {
+      for (unsigned i = 0; i < n; ++i) {
+        const double p = phase[i];
+        const double square = (p < w ? 2. : 0.) - 2 * w;
+        value[i] = square + edges.periodic(p, step[i], 2) +
+                   edges.periodic(signal::fraction(p - w), std::abs(step[i] - warp.step), -2);
+      }
+      return value;
+    }
+
+    const bool triangle = stop == 1;
+    const double bend = triangle ? 1 : .5 - w;
+    const double jump = triangle ? 0 : -2;
+    const double slope = 2 * bend / (w * (1 - w));
+    for (unsigned i = 0; i < n; ++i) {
+      const double p = phase[i];
       const double saw = triangle ? 0 : 2 * p - 1;
+      if (!bend) {
+        value[i] = saw + edges.periodic(p, step[i], jump);
+        continue;
+      }
       const double peak = p < w ? 2 * p / w - 1 : 2 * (1 - p) / (1 - w) - 1;
-      return saw + bend * peak + edges.periodic(p, step, jump, slope) +
-             edges.periodic(signal::fraction(p - w), std::abs(step - warp.step), 0, -slope);
+      value[i] =
+          saw + bend * peak + edges.periodic(p, step[i], jump, slope) +
+          edges.periodic(signal::fraction(p - w), std::abs(step[i] - warp.step), 0, -slope);
     }
-    }
+    return value;
   }
 
 public:
   classic_wave(ramp shape, ramp warp) noexcept : shape(shape), warp(warp) {}
 
-  double operator()(double phase, double step, unsigned i) const noexcept {
+  // shape and skew move together for the two phases. each still has
+  // its own edge correction and harmonic limit.
+  template <std::size_t n>
+  std::array<double, n> operator()(
+      const std::array<double, n>& phase, const std::array<double, n>& step, unsigned i
+  ) const noexcept {
     const double position = std::clamp(shape(i), 0., 4.);
     const auto lower = unsigned(position);
     const double blend = position - lower;
@@ -64,11 +92,22 @@ public:
     }
 
     const double turn = rotation(lower, w);
-    const double first = signal::fraction(phase + turn * blend);
-    const double second = signal::fraction(phase + turn * (blend - 1));
-    const double a = tone(lower, first, step, w);
-    const double b = tone(lower + 1, second, step, w);
-    return a + (b - a) * blend;
+    std::array<double, n> first, second;
+    for (unsigned k = 0; k < n; ++k) {
+      first[k] = signal::fraction(phase[k] + turn * blend);
+      second[k] = signal::fraction(phase[k] + turn * (blend - 1));
+    }
+
+    auto a = tone(lower, first, step, w);
+    const auto b = tone(lower + 1, second, step, w);
+    for (unsigned k = 0; k < n; ++k) {
+      a[k] += (b[k] - a[k]) * blend;
+    }
+    return a;
+  }
+
+  double operator()(double phase, double step, unsigned i) const noexcept {
+    return (*this)(std::array{phase}, std::array{step}, i)[0];
   }
 };
 
@@ -77,12 +116,12 @@ struct classic_voice {
   classic_wave wave;
   double step, side_rate, spread, sub;
 
-  double mix(double main, const auto& low, const auto& side) const noexcept {
+  double mix(double main, double low, double side) const noexcept {
     if (sub > 0) {
-      main += (low() * 1.18 - main * .36) * sub * .01;
+      main += (low * 1.18 - main * .36) * sub * .01;
     }
     if (spread > 0) {
-      main += spread * .5 * (side() - main);
+      main += spread * .5 * (side - main);
     }
     return main;
   }
@@ -90,11 +129,13 @@ struct classic_voice {
   double sample(
       double phase, double side, double bass, double rate, unsigned i
   ) const noexcept {
-    return mix(
-        wave(phase, rate, i),
-        [&] { return signal::sine(bass); },
-        [&] { return wave(signal::fraction(side), side_rate, i); }
-    );
+    const double low = sub > 0 ? signal::sine(bass) : 0;
+    if (spread > 0) {
+      const auto [main, detuned] =
+          wave(std::array{phase, signal::fraction(side)}, std::array{rate, side_rate}, i);
+      return mix(main, low, detuned);
+    }
+    return mix(wave(phase, rate, i), low, 0);
   }
 };
 
