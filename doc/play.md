@@ -36,6 +36,8 @@ To scale a response twice, click its **×** menu and choose **Multiply by…**. 
 
 Right-click **Sample** and choose **Copy cut as frame**. In **Wavetable**, click **Edit**, right-click a frame and paste. You can also drop a single-cycle WAV on the drawing. The entire cut or file becomes one period.
 
+In **Wavetable → Edit**, use the headphones to hear one frame. **+ Frame** captures the current position on that row. **+ Row** copies the row. The white ring selects a frame to draw, the blue crosshair sets where to play. **Set position** puts playback on the selected frame. Under **Unison**, drag the left plot to place voices in pitch and stereo, the right plot to spread them over the waves.
+
 In **Resonator**, click a bar to select a ring. **Level**, **Tune** and **Ring** change what you draw. Use the headphones beside its number to hear it alone. Alt-click the value to enter a frequency in Hz or a duration in ms. With a key held, the value refers to that note. Otherwise it refers to middle C. A shared bus has no key tracking.
 
 ## Follow the signal
@@ -63,6 +65,7 @@ In the mixer menu choose **Capture balance as macro**. Move any faders. Point at
 | [Porcelain](../web/index.html#porcelain/desk) | Two rings beat against each other. Stop playback and set **Shell → Tune → #2** to `262 Hz`. Play middle C and undo to compare. Switch to [B](../web/index.html#porcelain/desk/b) and raise **Pressure** to bow the same shell. |
 | [Keel](../web/index.html#keel/desk) | The first two Strip controls set the speed and depth of the fall. On Amp, **Pitch** bends the entire part. Hold the headphones beside **Bite** to isolate the filtered upper stack. [B](../web/index.html#keel/desk/b) adds a phase input and a separate **Grain** path. |
 | [Sateen](../web/index.html#sateen/desk) | Click **Swell** above the keys, then **2 editors**. Hold a chord and turn Swell. **Bloom** brings in chorus on A. On [B](../web/index.html#sateen/desk/b) it spreads five voices before the filter. Open **Unison**. Drag sideways for stereo, up or down on an outer dot for detune, or on an inner dot for spacing. Raise **Wander** to hear individual voices drift. Gold marks show their pitch. |
+| [Estuary](../web/index.html#estuary/desk) | Start the pattern. Turn **Reach** down to shorten the bow stroke. Raise **Light** to hear the brighter row. In **Edit 2 rows**, drag the crosshair and compare **Step**, **Crossfade**, **Spectral** and **Zero phase**. |
 | [Oriel](../web/index.html#oriel/desk) | Play a chord. Click **Touch** and turn **Reach** down to soften the attack. Click **Edit 6** and use the headphones beside **Frame** to hear each cycle. Drag to draw, **Shift** for a line or **Alt** to rotate. |
 | [Kiln](../web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](../web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |
 | [Opaline · Tide](../web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |

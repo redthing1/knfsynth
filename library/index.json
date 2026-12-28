@@ -67,6 +67,7 @@
       "zoom": 4000,
       "hold": 3000
     },
+    "estuary": { "category": "Chords", "first": 48, "dock": "Strip", "hold": 1440 },
     "oriel": {
       "category": "Chords",
       "first": 48,
