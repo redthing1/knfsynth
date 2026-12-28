@@ -63,6 +63,42 @@ void render_table(
   }
 }
 
+void render_path(
+    oscillator_bank& bank,
+    module_view model,
+    const render_slice& time,
+    const source_input* input,
+    const drawing_data& older,
+    double& amount,
+    source_output& out,
+    table_step step
+) noexcept {
+  if (!step.home.start && !step.home.step) {
+    render_table(bank, model, time, input, older, amount, out, step.travel);
+    return;
+  }
+
+  // during the return read both ends at identical oscillator phases.
+  // the next pass inherits the starting waves, including unison offsets.
+  auto home = bank;
+  home.seek({});
+  auto head_amount = amount;
+  source_output head;
+  render_table(home, model, time, input, older, head_amount, head);
+  render_table(bank, model, time, input, older, amount, out, step.travel);
+
+  for (unsigned i = 0; i < time.frames; ++i) {
+    const double mix = signal::unit(step.home(i));
+    const double weight = signal::smoothstep(mix);
+    out.audio[i] += weight * (head.audio[i] - out.audio[i]);
+    if (out.stereo) {
+      out.side[i] += weight * (head.side[i] - out.side[i]);
+    }
+  }
+  if (step.closing) {
+    bank = home;
+  }
+}
 } // namespace
 
 void source_voices::table_edit::render(
@@ -108,30 +144,14 @@ void source_voices::table_edit::render(
   }
 
   const auto step = note.path.advance(time, model.values);
-  if (!step.home.start && !step.home.step) {
-    render_table(bank, model, time, input, older, note.amount, out, step.travel);
-    return;
-  }
-
-  // during the return read both ends at identical oscillator phases.
-  // the next pass inherits the starting waves, including unison offsets.
-  auto home = bank;
-  home.seek({});
-  auto amount = note.amount;
-  source_output head;
-  render_table(home, model, time, input, older, amount, head);
-  render_table(bank, model, time, input, older, note.amount, out, step.travel);
-
-  for (unsigned i = 0; i < time.frames; ++i) {
-    const double mix = signal::unit(step.home(i));
-    const double weight = mix * mix * (3 - 2 * mix);
-    out.audio[i] += weight * (head.audio[i] - out.audio[i]);
-    if (out.stereo) {
-      out.side[i] += weight * (head.side[i] - out.side[i]);
-    }
-  }
-  if (step.closing) {
-    bank = home;
+  if (model.values.reverse()) {
+    // swap after modulation so the same gesture still controls each end.
+    auto m = model.values;
+    std::swap(m[param::seek], m[param::end]);
+    std::swap(m[param::row], m[param::end_row]);
+    render_path(bank, {m, model.drawing}, time, input, older, note.amount, out, step);
+  } else {
+    render_path(bank, model, time, input, older, note.amount, out, step);
   }
 }
 

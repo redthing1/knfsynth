@@ -4,8 +4,8 @@ import { div, row, span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { editor, signal, val } from '../workspace/context.js'
-import { pair, knob, drag, segments } from '../workspace/controls.js'
-import { live, activePlot, cursor, refresh } from '../workspace/live.js'
+import { pair, drag } from '../workspace/controls.js'
+import { live, activePlot, cursor } from '../workspace/live.js'
 import { scanMap } from './table/scan.js'
 import { read } from '../workspace/readout.js'
 
@@ -155,7 +155,7 @@ function gesture(plot, m, drawing) {
   )
 }
 
-function body(m) {
+export function unison(m) {
   const display = div('display')
   if (m.kind === 'table') {
     display.append(div('voice-positions', image(m), scanMap(m, 'unison')))
@@ -167,59 +167,4 @@ function body(m) {
     display,
     div('parameters', pair(m, 'unison', 'Voices', true), pair(m, 'scatter'), pair(m, 'wanderRate'))
   )
-}
-
-// keep the level and the connection in place while editing the voices.
-// deep links from a macro or a modulation route open the right controls.
-export function unison(m) {
-  const state = (editor.view.together || editor.view).stacks
-  const pages = [
-    { name: 'Tone · ' + m.name, text: 'Tone' },
-    { name: 'Unison · ' + m.name, text: 'Unison' }
-  ]
-  const tab = segments('Edit ' + m.name, pages, pages[Number(state.has(m.id))].name, (_, i) =>
-    show(i === 1)
-  )
-  tab.classList.add('tone-pages')
-  const count = span('stack-count')
-  tab.lastChild.append(count)
-  live(tab, () => {
-    const n = val(m, 'unison')
-    count.textContent = '×' + n
-    tab.lastChild.title = m.name + ' · ' + n + (n === 1 ? ' voice' : ' voices')
-  })
-
-  const shared = (key) => key === 'level' || key === 'depth'
-  let tone, stack, strip, toneDials, stackDials
-  function show(on) {
-    if (on) {
-      state.add(m.id)
-      if (!stack) {
-        stack = body(m)
-        tone.after(stack)
-        stackDials = ['detune', 'spacing', 'wander', 'stereo', 'width'].map((k) => knob(m, k))
-        strip.prepend(...stackDials)
-      }
-    } else state.delete(m.id)
-    tone.hidden = on
-    for (const n of toneDials) n.hidden = on
-    if (stack) {
-      stack.hidden = !on
-      for (const n of stackDials) n.hidden = !on
-    }
-    refresh()
-  }
-
-  function mount(card, content, dials, controls) {
-    tone = content
-    strip = dials
-    toneDials = controls
-    card.showField = (key) => {
-      if (['width', 'spreadX', 'spreadY'].includes(key) || Object.hasOwn(stackControls, key))
-        tab.parameter.set(1)
-      else if (!shared(key)) tab.parameter.set(0)
-    }
-    if (state.has(m.id)) show(true)
-  }
-  return { tab, mount, shared }
 }

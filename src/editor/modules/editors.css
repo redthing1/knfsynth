@@ -892,7 +892,7 @@
 }
 
 .knf .tone-pages {
-  grid-template-columns: auto auto;
+  grid-template-columns: repeat(var(--kf-cols), auto);
   flex: none;
 }
 .knf .tone-pages .segment {

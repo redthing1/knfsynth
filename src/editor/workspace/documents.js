@@ -19,7 +19,7 @@ function view(s, preset, pitch) {
     frames: {},
     collapsed: new Set(),
     detail: new Set(),
-    stacks: new Set(),
+    pages: new Map(),
     zoom: preset.zoom ?? (s.kit ? 500 : 1000),
     hold: preset.hold ?? (s.kit ? 250 : 500),
     showMod: true,

@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, defs, stackControls } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, defs, stackControls, tableTravel } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { bipolar } from './patch.js'
 
@@ -91,6 +91,11 @@ export function oscillatorUse(s, m, key) {
   const mode = m.to && audioLinks[s.val(m, 'link')]
   if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
   if (mode && key === 'level') return { label: 'Direct to amp' }
+  if (m.kind === 'table' && Object.hasOwn(tableTravel, key)) {
+    if (key === 'clock' || key === 'reverse') return
+    if (s.val(m, 'clock') === 3) return { idle: true, label: 'Scan is manual' }
+    if (key === 'fade' && s.val(m, 'clock') !== 1) return { idle: true, label: 'Loop only' }
+  }
   if (!Object.hasOwn(stackControls, key)) return
   if (key === 'wander') return
   if (key === 'wanderRate') {

@@ -27,6 +27,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void active(node_id, player::part_meter) noexcept override;
   void resolved(node_id, unsigned port, double value) noexcept override;
   void decay(node_id, double age, double selected) noexcept override;
+  void scan(node_id, double x, double y, double returning) noexcept override;
   void cursor(node_id, double) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
   void loss(node_id, double input, double cells) noexcept override;

@@ -82,6 +82,10 @@ function signal(m, k, controls) {
   return controls?.[m.id]?.[fields[m.kind].indexOf(k)] ?? val(m, k)
 }
 
+export function sounding(m, k, info) {
+  return info?.scan?.[m.id]?.[k] ?? signal(m, k, info?.controls)
+}
+
 // keep the selected ring when comparing the two strokes.
 export function modeSelection(m) {
   return editor.view.frames[m.id + '.mode'] || { mode: axes[0], i: 0 }

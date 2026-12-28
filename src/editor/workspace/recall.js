@@ -37,7 +37,7 @@ function capture(s, v, layout) {
   const group = together && {
     title: together.title,
     paths: together.paths,
-    ...(together.stacks ? { stacks: [...together.stacks] } : {}),
+    ...(together.pages ? { pages: [...together.pages] } : {}),
     back: together.previous.focus
   }
   const options = {}
@@ -54,7 +54,7 @@ function capture(s, v, layout) {
     kept,
     slots,
     detail: [...detail],
-    ...(v.stacks?.size ? { stacks: [...v.stacks] } : {}),
+    ...(v.pages?.size ? { pages: [...v.pages] } : {}),
     collapsed: [...collapsed],
     strips,
     group,
@@ -92,8 +92,21 @@ function apply(s, v, r) {
   v.kept = ids(r.kept)
   v.slots = ids(r.slots)
   v.detail = new Set(ids(r.detail))
-  const stacks = (list) => new Set(ids(list).filter((id) => canDrive(s.byId.get(id))))
-  v.stacks = stacks(r.stacks)
+  function pages(view) {
+    // older comparisons only remembered the unison tab.
+    const entries = view.pages ?? ids(view.stacks).map((id) => [id, 'unison'])
+    const selected = new Map()
+    for (const entry of array(entries)) {
+      if (!Array.isArray(entry)) continue
+      const [id, tab] = entry
+      if (!editors.has(id)) continue
+      const m = s.byId.get(id)
+      if ((tab === 'unison' && canDrive(m)) || (tab === 'scan' && m?.kind === 'table'))
+        selected.set(id, tab)
+    }
+    return selected
+  }
+  v.pages = pages(r)
   v.collapsed = new Set(
     array(r.collapsed).filter(
       (id) => id === 'bus' || ['part', 'parallel'].includes(s.byId.get(id)?.kind)
@@ -164,7 +177,7 @@ function apply(s, v, r) {
       v.focus = r.focus
     v.together = {
       title: r.group.title.slice(0, 100),
-      ...(Array.isArray(r.group.stacks) ? { stacks: stacks(r.group.stacks) } : {}),
+      ...(r.group.pages || r.group.stacks ? { pages: pages(r.group) } : {}),
       paths: paths(r.group.paths),
       previous: { focus: id, part: part(id) }
     }

@@ -1,6 +1,6 @@
 import { div, span, mark } from '../../fabric/elements.js'
 import { nearestFrame } from '../../../knf/patch/frames.js'
-import { val, editor, signal } from '../../workspace/context.js'
+import { val, editor, sounding } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
@@ -28,7 +28,7 @@ export function overview(m, compact = false) {
     place(position, val(m, 'seek') * 0.01)
   })
   activePlot(plot, m, (info) => {
-    const at = signal(m, 'seek', info?.controls)
+    const at = sounding(m, 'seek', info)
     motion.hidden = Math.abs(at - val(m, 'seek')) < 0.01
     if (!motion.hidden) place(motion, 0.01 * at)
   })

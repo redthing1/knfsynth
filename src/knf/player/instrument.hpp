@@ -32,6 +32,7 @@ struct meter_sink {
   virtual void active(node_id, part_meter) noexcept = 0;
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void decay(node_id, double age, double selected) noexcept = 0;
+  virtual void scan(node_id, double x, double y, double returning) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
   virtual void loss(node_id, double input, double cells) noexcept = 0;

@@ -4,14 +4,14 @@ import { fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
 import { inputTree, pitchReferences } from '../model/oscillators.js'
-import { val, param, signal, part, editor, soundingPitch } from '../workspace/context.js'
+import { val, param, signal, part, editor, sounding, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 
-function model(node, controls) {
+function model(node, info) {
   const settings = { kind: node.kind, id: node.id, to: node.to, follows: node.follows }
-  for (const key of fields[node.kind]) settings[key] = signal(node, key, controls)
+  for (const key of fields[node.kind]) settings[key] = sounding(node, key, info)
   const drawing = shapes[node.kind]?.key
   if (drawing) settings[drawing] = val(node, drawing)
   return settings
@@ -82,8 +82,8 @@ export function waveform(m) {
     function paint(info) {
       const rate = editor.audio?.sampleRate || 48000
       const key = soundingPitch(owner, info)
-      const target = model(m, info?.controls)
-      const pitch = (node) => ({ ...model(node, info?.controls), to: '' })
+      const target = model(m, info)
+      const pitch = (node) => ({ ...model(node, info), to: '' })
       if (reference) reference(path(target, rate, dry.map(pitch), key, info?.controls))
       const sources = inputs.map((source) => model(source, info?.controls))
       sources.push(...tuning.map(pitch))
@@ -99,14 +99,16 @@ export function waveform(m) {
     })
   } else {
     const moving = incoming(editor.session.p, m.id).length
-    const shape = (controls) =>
-      path(model(m, controls), editor.audio?.sampleRate || 48000, [], null, controls)
+    const shape = (info) =>
+      path(model(m, info), editor.audio?.sampleRate || 48000, [], null, info?.controls)
     live(g, () => trace(shape()))
-    if (moving || pulse) {
+    const table = m.kind === 'table'
+    if (moving || pulse || table) {
       const snap = g.trace('motion-line')
       active(g, m, (i) => {
         const stretched = signal(owner.amp, 'duration', i?.controls) !== val(owner.amp, 'duration')
-        snap(i && (moving || stretched) ? shape(i.controls) : '')
+        const scan = table && val(m, 'clock') !== 3
+        snap(i && (moving || stretched || scan) ? shape(i) : '')
       })
     }
   }

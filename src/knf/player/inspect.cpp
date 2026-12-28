@@ -98,11 +98,7 @@ void show_layer(
     if (m.kind() == module_kind::table && m.values(note.scope).clock() != 3) {
       const auto head = source.voices.head(note.slot);
       if (head.x >= 0 && m.values(note.scope).on()) {
-        constexpr auto fields = ports(module_kind::table).data();
-        constexpr auto x = port(module_kind::table, "seek") - fields;
-        constexpr auto y = port(module_kind::table, "row") - fields;
-        sink.resolved(m.id, x, head.x * 100);
-        sink.resolved(m.id, y, head.y * 100);
+        sink.scan(m.id, head.x * 100, head.y * 100, head.returning);
       }
     }
     const auto cursor = source.voices.cursor(note.slot);

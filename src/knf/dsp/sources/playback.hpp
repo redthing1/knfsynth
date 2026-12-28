@@ -24,6 +24,8 @@ class table_path {
   double travel{}, mix{}, target{};
 
 public:
+  double returning() const noexcept;
+
   table_step advance(const render_slice&, const control_values&) noexcept;
 };
 

@@ -87,8 +87,8 @@ function header(region) {
 
 function board() {
   const group = editor.view.together
-  const initial = !group.stacks
-  group.stacks ??= new Set()
+  const initial = !group.pages
+  group.pages ??= new Map()
   const n = div('board together')
   for (const id of group.ids) {
     const m = get(id)

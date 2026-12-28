@@ -85,3 +85,66 @@ export function cycleTrace(plot, style) {
     trace(curve(n, (x) => 0.5 - (0.46 * samples[Math.round(n * x) % n]) / amplitude))
   }
 }
+
+// a dark cell is close to a sine. scale by the wave itself so two
+// versions of the same sound at different levels have the same shade.
+function brightness(samples) {
+  const bins = math.cycleSpectrum(samples)
+  let total = 0,
+    upper = 0
+  for (let i = 2; i < bins.length; i += 2) {
+    const energy = bins[i] ** 2 + bins[i + 1] ** 2
+    upper += energy * (1 - 2 / i)
+    total += energy
+  }
+  return total ? Math.sqrt(upper / total) : 0
+}
+
+function regions(points, paint) {
+  let start = 0
+  for (const [i, p] of points.entries()) {
+    const end = i + 1 < points.length ? (p.at + points[i + 1].at) * 0.5 : 1
+    paint(p, start, end)
+    start = end
+  }
+}
+
+export function travelField(plot, multi) {
+  if (!multi) {
+    const map = spectrum()
+    plot.prepend(map.strip)
+    return (rows) => map.paint(rows[0].frames)
+  }
+
+  const tones = new WeakMap()
+  const shades = Array.from({ length: 16 }, (_, i) => {
+    const path = plot.trace('travel-cell')
+    path.element.style.fillOpacity = (i / 32).toString()
+    return path
+  })
+  let last
+  return (rows) => {
+    if (rows === last) return
+    last = rows
+    const paths = shades.map(() => '')
+    regions(rows, (row, bottom, top) => {
+      regions(row.frames, ({ samples }, left, right) => {
+        if (!tones.has(samples)) tones.set(samples, brightness(samples))
+        const shade = Math.round((shades.length - 1) * tones.get(samples))
+        paths[shade] +=
+          'M' +
+          360 * left +
+          ' ' +
+          (1 - top) * 100 +
+          'H' +
+          360 * right +
+          'V' +
+          (1 - bottom) * 100 +
+          'H' +
+          360 * left +
+          'Z'
+      })
+    })
+    shades.forEach((draw, i) => draw(paths[i]))
+  }
+}

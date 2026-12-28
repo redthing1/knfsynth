@@ -157,7 +157,7 @@ public:
   point at(unsigned i) noexcept {
     double x = signal::unit(position(i));
     if (waves.interpolation() == table_mode::step) {
-      x = x * x * (3 - 2 * x);
+      x = signal::smoothstep(x);
     }
     const double y = signal::unit(height(i));
     if (y < rows.start || y > rows.end) {

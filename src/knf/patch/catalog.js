@@ -120,6 +120,7 @@ const scan = {
 }
 const tableTravel = {
   clock: { ...scan.clock, initial: 3 },
+  reverse: { ...flag('Reverse', 0), hint: 'Play the path backwards with its modulation' },
   sync,
   time: time('Travel', 1200, 30000, 20),
   end: { ...range('End', 100), hint: 'Last position in the scan' },

@@ -180,8 +180,13 @@ public:
     return {bank.age, bank.selected_age};
   }
 
-  table_position head(unsigned slot) const noexcept {
-    return engines.get<oscillator_bank>(slot).position();
+  struct table_meter {
+    double x, y, returning;
+  };
+
+  table_meter head(unsigned slot) const noexcept {
+    const auto position = engines.get<oscillator_bank>(slot).position();
+    return {position.x, position.y, edits->notes[slot].path.returning()};
   }
 
   double cursor(unsigned slot) const noexcept {

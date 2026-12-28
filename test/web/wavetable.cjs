@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { engine, math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
-const { addPart, addSource, replace } = require('../../src/editor/model/compose.js')
+const { addPart, addSource, addMod, route, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -22,7 +22,7 @@ const {
   line
 } = require('../../src/editor/model/wavetable.js')
 const { validate } = require('../../src/editor/model/material.js')
-const { fields, limits } = require('../../src/knf/patch/catalog.js')
+const { limits } = require('../../src/knf/patch/catalog.js')
 
 function table() {
   const p = build('Scan')
@@ -408,8 +408,8 @@ test('a held note can cross rows in either direction, bend time and follow the s
   const { p, b, m } = table()
   Object.assign(m, { clock: 0, seek: 90, row: 10, end: 10, endRow: 90, time: 100 })
   const locate = (ms) => {
-    const head = play(p)(ms * 48).info().controls[m.id]
-    return ['seek', 'row'].map((k) => +head[fields.table.indexOf(k)].toFixed(5))
+    const head = play(p)(ms * 48).info().scan[m.id]
+    return ['seek', 'row'].map((k) => +head[k].toFixed(5))
   }
   assert.deepEqual(locate(25), [70, 30])
   assert.deepEqual(locate(180), [10, 90])
@@ -424,6 +424,39 @@ test('a held note can cross rows in either direction, bend time and follow the s
   p.seq.bpm = 60
   assert.deepEqual(locate(150), [30, 70])
   assert.deepEqual(locate(350), [70, 30])
+})
+
+test('reverse swaps the sounding endpoints while the macro and frame audition stay in place', () => {
+  const { p, m } = table()
+  m.cycles = {
+    blend: 'spectral',
+    rows: [
+      { at: 0, frames: spaced([cycle('Sine'), cycle('Saw')]) },
+      { at: 1, frames: spaced([cycle('Triangle'), cycle('Square')]) }
+    ]
+  }
+  Object.assign(m, { clock: 0, reverse: 1, seek: 4, row: 11, end: 44, endRow: 27, time: 100 })
+  const reach = addMod(p, 'macro', 'Reach', { value: 79 })
+  route(p, reach, m, 'end', 54)
+  route(p, reach, m, 'endRow', 60)
+  const backwards = play(p)(5600)
+  const still = play(p)(1200).info().scan[m.id]
+  assert.ok(Math.abs(still.seek - (86.66 * 0.75 + 4 * 0.25)) < 1e-5)
+  assert.ok(Math.abs(still.row - (74.4 * 0.75 + 11 * 0.25)) < 1e-5)
+  assert.equal(backwards.info().scan[m.id].seek, 4)
+  const audible = copy(p)
+  audible.links = []
+  Object.assign(audible.parts[0].sources[0], {
+    reverse: 0,
+    seek: 86.66,
+    row: 74.4,
+    end: 4,
+    endRow: 11
+  })
+  const literal = play(audible)(5600)
+  assert.ok(difference(backwards.samples, literal.samples) < 1e-6)
+  const preview = (p) => play(p, m, 'frame')(5600).samples
+  assert.deepEqual(preview(p), preview(audible))
 })
 
 test('a loop returns directly to its first wave, skipping the middle on the way home', () => {

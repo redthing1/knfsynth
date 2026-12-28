@@ -1,4 +1,4 @@
-import { canDrive, stackControls } from '../../knf/patch/catalog.js'
+import { canDrive, stackControls, tableTravel } from '../../knf/patch/catalog.js'
 import { oscillatorUse } from '../model/assignment.js'
 import {
   knob as controlKnob,
@@ -25,7 +25,12 @@ function field(m, k, node, wrap = true) {
   node.setAttribute('aria-label', name)
   const hint = d.hint ? name + ' · ' + d.hint : name
   node.title = hint
-  if (canDrive(m) && (k === 'depth' || Object.hasOwn(stackControls, k))) {
+  if (
+    canDrive(m) &&
+    (k === 'depth' ||
+      Object.hasOwn(stackControls, k) ||
+      (m.kind === 'table' && Object.hasOwn(tableTravel, k)))
+  ) {
     live(node, (n) => {
       const use = oscillatorUse(s, m, k)
       n.classList.toggle('unwired', !!use?.idle)

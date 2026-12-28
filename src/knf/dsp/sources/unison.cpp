@@ -15,7 +15,7 @@ double drift(unsigned slot, double position) noexcept {
   const double time = position + signal::fraction(slot * .3819660112501051);
   const auto i = std::uint32_t(time) + 0x9e3779b1u * slot;
   const double t = signal::fraction(time);
-  const double blend = t * t * (3 - 2 * t);
+  const double blend = signal::smoothstep(t);
   const double a = signal::dice(i), b = signal::dice(i + 1);
   return 2 * (a + blend * (b - a)) - 1;
 }

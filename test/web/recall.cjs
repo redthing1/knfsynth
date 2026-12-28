@@ -488,24 +488,43 @@ test('A comparison reopens unison and a linked envelope editor at the control be
   const part = s.p.parts[0]
   const src = part.sources[0]
   const env = s.p.mods.find((m) => m.kind === 'env')
-  v.stacks = new Set([src.id, part.amp.id, 'n5000'])
+  v.pages = new Map([
+    [src.id, 'unison'],
+    [part.amp.id, 'unison'],
+    ['n5000', 'scan']
+  ])
   v.focus = env.id
   v.aux = 'Routes'
   v.follow = { to: env.id, key: 'a' }
   v.together = {
     title: 'Swell',
-    stacks: new Set(),
+    pages: new Map(),
     paths: [env.id + '.a', part.amp.id + '.a'],
     previous: { focus: src.id }
   }
   const next = read(comparison(s, capture(s, v, 'Desk'))).v
-  a.deepEqual([...next.stacks], [src.id])
-  a.deepEqual([...next.together.stacks], [])
+  a.deepEqual([...next.pages], [[src.id, 'unison']])
+  a.deepEqual([...next.together.pages], [])
   a.equal(next.focus, env.id)
   a.equal(next.aux, 'Routes')
   a.deepEqual(next.together.paths, v.together.paths)
   a.equal(next.together.previous.focus, src.id)
   a.deepEqual(next.follow, v.follow)
+})
+
+test('an oscillator page follows its engine and older comparisons still open on Unison', () => {
+  const s = new Session(library.get('estuary').open().patch)
+  const v = state(s)
+  const id = s.p.parts[0].sources[0].id
+  v.pages = new Map([[id, 'scan']])
+  const view = capture(s, v, 'Desk')
+  const page = () => read(comparison(s, view)).v.pages.get(id)
+  a.equal(page(), 'scan')
+  delete view.pages
+  view.stacks = [id]
+  a.equal(page(), 'unison')
+  view.pages = ['scan', null, [id, 'other']]
+  a.equal(page(), undefined)
 })
 
 test('Wavetable keeps its open editor, selected frame and alternate stroke drawing in a comparison', () => {

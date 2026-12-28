@@ -8,10 +8,6 @@
 namespace knf::dsp {
 namespace {
 
-double smooth(double x) noexcept {
-  return x * x * (3 - 2 * x);
-}
-
 struct phasor {
   double x, y;
 };
@@ -110,7 +106,7 @@ double contact_shape::envelope(double elapsed_ms) const noexcept {
   }
   if (elapsed_ms < rise) {
     const double u = elapsed_ms / rise;
-    return smooth(u + touch * u * (1 - u));
+    return signal::smoothstep(u + touch * u * (1 - u));
   }
 
   // finite support, flat at both ends, with most of the energy near the peak.
@@ -129,7 +125,8 @@ double contact_shape::gain(double elapsed_ms) const noexcept {
   if (!margin) {
     return window;
   }
-  return window * smooth(std::clamp((edge - frequency(elapsed_ms)) / margin, 0., 1.));
+  return window *
+         signal::smoothstep(std::clamp((edge - frequency(elapsed_ms)) / margin, 0., 1.));
 }
 
 double contact_shape::cycles(double elapsed_ms) const noexcept {

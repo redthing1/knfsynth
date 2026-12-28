@@ -18,6 +18,10 @@ inline double unit(double x) noexcept {
   return std::clamp(x, 0., 1.);
 }
 
+inline double smoothstep(double x) noexcept {
+  return x * x * (3 - 2 * x);
+}
+
 inline void smooth(double& value, double target, double amount) noexcept {
   value += amount * (target - value);
   if (std::abs(target - value) < 1e-10) {

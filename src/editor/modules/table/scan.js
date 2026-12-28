@@ -7,7 +7,7 @@ import { symbol } from '../../fabric/symbols.js'
 import { clamp } from '../../model/patch.js'
 import { frameCount } from '../../../knf/patch/cycles.js'
 import { moveFrame, frameAt } from '../../model/wavetable.js'
-import { val, signal, editor } from '../../workspace/context.js'
+import { val, signal, editor, sounding } from '../../workspace/context.js'
 import { drag, segments } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
@@ -53,7 +53,7 @@ export function blendControl(m, compact = false) {
   return live(list, (n) => n.parameter.set(modes.indexOf(grid(m).blend), true))
 }
 
-function frameAnchors(m, plot, compact) {
+export function frameAnchors(m, plot, compact) {
   const table = grid(m)
   const many =
     frameCount(table) > 32 || table.rows.length > 5 || table.rows.some((r) => r.frames.length > 14)
@@ -123,9 +123,10 @@ export function scanMap(m, view = 'frames') {
   const voices = []
   const spreadLine = spread && plot.trace('spread-guide')
   let playing
-  const paint = (controls) => {
-    const x = signal(m, 'seek', controls),
-      y = multi ? signal(m, 'row', controls) : 50
+  const paint = (info) => {
+    const controls = info?.controls
+    const x = sounding(m, 'seek', info),
+      y = multi ? sounding(m, 'row', info) : 50
     const dx = signal(m, 'spreadX', controls),
       dy = multi ? signal(m, 'spreadY', controls) : 0
     playhead(x * 0.01, 1 - y * 0.01)
@@ -156,7 +157,7 @@ export function scanMap(m, view = 'frames') {
     anchors.paint()
     paint()
   })
-  activePlot(plot, m, (info) => paint(info?.controls))
+  activePlot(plot, m, paint)
   if (spread) return spreadGesture(m, plot, multi, () => playing)
   if (anchors.follow) plot.title += ' · release to edit the nearest wave · Shift to select only'
   drag(

@@ -1,3 +1,7 @@
+import { limits } from '../knf/patch/catalog.js'
+
+const scanPort = 16 + limits.ports
+
 function monitor(nodeIds, announce) {
   const names = new Map(Object.entries(nodeIds).map(([k, id]) => [id, k]))
   const name = (id) => (id ? (names.get(id) ?? 'n' + id) : '')
@@ -88,6 +92,7 @@ function monitor(nodeIds, announce) {
     let beats = 0
     const parts = [],
       cursor = {},
+      scan = {},
       decay = {},
       loss = {},
       cells = {},
@@ -117,6 +122,9 @@ function monitor(nodeIds, announce) {
       } else if (type === 13) decay[key] = { age: value }
       else if (type === 14) decay[key].selected = value
       else if (type === 15) cells[key] = value
+      else if (type === scanPort) scan[key] = { seek: value }
+      else if (type === scanPort + 1) scan[key].row = value
+      else if (type === scanPort + 2) scan[key].home = value
       else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
@@ -130,6 +138,7 @@ function monitor(nodeIds, announce) {
       steps,
       accents,
       cursor,
+      scan,
       decay,
       loss,
       cells,

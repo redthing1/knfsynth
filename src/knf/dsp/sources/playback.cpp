@@ -30,6 +30,10 @@ void playback_cursor::advance(double distance) noexcept {
   position = next;
 }
 
+double table_path::returning() const noexcept {
+  return signal::smoothstep(mix);
+}
+
 table_step table_path::advance(const render_slice& slice, const control_values& m) noexcept {
   const bool first = clock.expected < 0;
   if (first) {

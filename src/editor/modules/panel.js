@@ -55,7 +55,7 @@ import { routing } from './operators.js'
 import { sourceOutputs, groupInput, bandRoute } from '../workspace/groups.js'
 import { insertButton } from '../workspace/insert_actions.js'
 import { tuning, companion } from './tuning.js'
-import { unison } from './unison.js'
+import { oscillatorPages } from './oscillator.js'
 import { takeChooser } from './take.js'
 
 const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
@@ -328,11 +328,11 @@ function moduleBody(m, big) {
   return mid
 }
 
-function sourceTools(m, stack) {
+function sourceTools(m, pages) {
   const b = part(m.id)
   const { current, output, options } = sourceOutputs(m, b)
   const tools = row('source-tools')
-  if (stack) tools.append(stack.tab)
+  if (pages) tools.append(pages.tab)
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
   if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
   if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
@@ -351,7 +351,7 @@ function sourceTools(m, stack) {
 }
 
 function modulePanel(m, big = false, tree = false) {
-  const stack = canDrive(m) && unison(m)
+  const pages = canDrive(m) && oscillatorPages(m)
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
     cap(m, big)
@@ -369,7 +369,7 @@ function modulePanel(m, big = false, tree = false) {
     card.append(...parallelPanel(m, nest))
     return card
   }
-  if (synths.includes(m.kind)) card.append(sourceTools(m, stack))
+  if (synths.includes(m.kind)) card.append(sourceTools(m, pages))
   const mid = moduleBody(m, big)
   const controls = []
   const tone = []
@@ -378,7 +378,7 @@ function modulePanel(m, big = false, tree = false) {
     if (!available(editor.session, m, key)) continue
     const control = knob(m, key, caption)
     controls.push(control)
-    if (stack && !stack.shared(key)) tone.push(control)
+    if (pages && !pages.shared(key)) tone.push(control)
   }
   const bottom = row('rotaries', controls)
   card.append(mid, bottom)
@@ -386,7 +386,7 @@ function modulePanel(m, big = false, tree = false) {
     card.showField = (key) => {
       if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)
     }
-  if (stack) stack.mount(card, mid, bottom, tone)
+  if (pages) pages.mount(card, mid, bottom, tone)
   return card
 }
 

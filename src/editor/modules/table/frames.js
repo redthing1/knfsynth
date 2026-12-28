@@ -18,7 +18,7 @@ import { moveFrame, rowSpace } from '../../model/wavetable.js'
 import { overview } from './overview.js'
 import { loadTable } from './load.js'
 import { audioDrop } from '../../workspace/audio_file.js'
-import { editor, val, signal } from '../../workspace/context.js'
+import { editor, val, sounding } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { into } from '../../workspace/scroll.js'
@@ -76,7 +76,7 @@ function positionRail(m, compact) {
   )
   live(bar, () => point(start, val(m, 'seek') * 0.01))
   activePlot(bar, m, (info) => {
-    const x = signal(m, 'seek', info?.controls)
+    const x = sounding(m, 'seek', info)
     now.hidden = Math.abs(x - val(m, 'seek')) < 0.01
     if (!now.hidden) point(now, x * 0.01)
   })

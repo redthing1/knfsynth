@@ -95,6 +95,15 @@ void monitor::decay(node_id id, double age, double selected) noexcept {
   record(14, id, selected);
 }
 
+void monitor::scan(node_id id, double x, double y, double returning) noexcept {
+  // leave the resolved controls intact. the moving playhead can be far
+  // from either endpoint, especially under modulation.
+  constexpr auto first = 16 + limits::ports;
+  record(first, id, x);
+  record(first + 1, id, y);
+  record(first + 2, id, returning);
+}
+
 void monitor::cursor(node_id id, double value) noexcept {
   record(1, id, value);
 }

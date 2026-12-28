@@ -223,3 +223,127 @@
   stroke-width: 1;
   opacity: 0.62;
 }
+
+.knf .scan-status:empty {
+  display: none;
+}
+.knf .scan-status {
+  color: var(--knf-gold);
+}
+.knf .travel-content .kf-group {
+  width: 100%;
+  --knf-button: 18px;
+}
+.knf .travel-content .segment {
+  font-size: var(--knf-compact);
+  min-width: 0;
+  padding-inline: 3px;
+}
+.knf .travel-content .plot.travel-map {
+  align-self: stretch;
+  width: auto;
+  margin: 5px 5px 6px;
+}
+.knf .scan-map path.travel-active {
+  stroke: var(--knf-blue);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 3;
+}
+.knf .scan-map path.travel-line {
+  stroke: var(--knf-ink);
+  stroke-width: 1.25;
+}
+.knf .travel-map.manual :is(.travel-line, .travel-end, .travel-mark) {
+  opacity: 0.55;
+}
+.knf .travel-map.manual .travel-line {
+  stroke-dasharray: 3 4;
+}
+.knf .travel-map :is(.travel-start, .travel-end, .travel-mark) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  background: var(--knf-gold);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--knf-well);
+  z-index: 1;
+  cursor: grab;
+}
+.knf .travel-map .travel-end {
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 1px;
+  background: var(--knf-green);
+}
+.knf .travel-map .travel-mark {
+  width: 3px;
+  height: 3px;
+  background: var(--knf-ink);
+  z-index: 0;
+  pointer-events: none;
+  box-shadow: none;
+}
+.knf .travel-map .scan-centre {
+  width: 7px;
+  height: 7px;
+}
+.knf .travel-content .parameters {
+  width: auto;
+  min-width: 100px;
+}
+.knf .travel-labels {
+  justify-content: end;
+  color: var(--knf-muted);
+  gap: 4px;
+  font-size: var(--knf-compact);
+  line-height: 12px;
+}
+.knf .travel-labels span {
+  width: 48px;
+  text-align: center;
+}
+.knf .travel-map .wave-bands {
+  position: absolute;
+  inset: 0;
+  opacity: 0.6;
+}
+.knf .travel-map path.travel-cell {
+  stroke: none;
+  fill: var(--knf-signal);
+}
+.knf .travel-ends {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.knf .travel-ends.reversed {
+  flex-direction: column-reverse;
+}
+.knf .travel-pair .pair-name {
+  flex: 1;
+  min-width: 31px;
+  color: var(--knf-gold);
+}
+.knf .travel-ends:not(.reversed) .travel-pair + .travel-pair .pair-name,
+.knf .travel-ends.reversed .travel-pair:first-child .pair-name {
+  color: var(--knf-green);
+}
+.knf .travel-pair,
+.knf .travel-units {
+  gap: 4px;
+  justify-content: space-between;
+  --knf-button: 18px;
+}
+.knf .travel-content .parameters .kf-number {
+  --knf-number-width: 48px;
+}
+.knf .travel-units .key {
+  padding-inline: 4px;
+  font-size: var(--knf-compact);
+}
+.knf .travel-units .kf-select {
+  --knf-select-width: 58px;
+}
+.knf .module.large .travel-units .kf-select {
+  --knf-select-width: 58px;
+}
