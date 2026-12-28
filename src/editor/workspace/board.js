@@ -18,6 +18,17 @@ function deskSlots({ focus, kept, slots }, candidates, visible, extra = 0) {
   return next.map((id) => id ?? remaining[index++])
 }
 
+// proximity decides which panels fit. arrange the open chain in signal
+// order without displacing pins or editors belonging to other parts.
+function placeChain(slots, signal, pinned) {
+  const visible = new Set(slots)
+  for (const id of pinned) visible.delete(id)
+  const order = [...new Set(signal)].filter((id) => visible.has(id))
+  const moving = new Set(order)
+  let i = 0
+  return slots.map((id) => (moving.has(id) ? order[i++] : id))
+}
+
 // keep the two halves of a sound together when there is still space.
 function deskOrder(nodes) {
   const byInput = new Map()
@@ -49,4 +60,4 @@ function sizeBoard(n, cols, count) {
   n.style.maxHeight = Math.ceil(count / Math.max(1, cols)) * 390 + 'px'
 }
 
-export { deskSlots, deskOrder, deskSpace, sizeBoard }
+export { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard }

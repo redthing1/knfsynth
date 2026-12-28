@@ -1,7 +1,7 @@
 'use strict'
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { deskSlots, deskOrder } = require('../../src/editor/workspace/board.js')
+const { deskSlots, placeChain, deskOrder } = require('../../src/editor/workspace/board.js')
 
 const chain = ['tone', 'grain', 'filter', 'amp', 'echo', 'main']
 
@@ -21,6 +21,15 @@ test('Desk starts in signal order and reserves space for a selection off the end
   assert.deepEqual(view.slots, chain.slice(0, 4))
   view.focus = 'main'
   assert.deepEqual(deskSlots(view, chain, 4), ['tone', 'grain', 'filter', 'main'])
+})
+
+test('An insert goes in signal order while pins and unrelated parts keep their seats', () => {
+  const slots = ['osc', 'amp', 'echo', 'filter', 'other']
+  const signal = ['osc', 'filter', 'amp', 'echo', 'main']
+  assert.deepEqual(placeChain(slots, signal, []), ['osc', 'filter', 'amp', 'echo', 'other'])
+  assert.deepEqual(placeChain(slots, signal, ['echo']), ['osc', 'filter', 'echo', 'amp', 'other'])
+  const folded = ['osc', 'split', 'split', 'amp', 'filter', 'echo']
+  assert.deepEqual(placeChain(slots, folded, []), ['osc', 'amp', 'filter', 'echo', 'other'])
 })
 
 test('a wide Desk can shrink past the previous focus and pinned positions', () => {

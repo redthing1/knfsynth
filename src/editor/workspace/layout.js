@@ -31,7 +31,7 @@ import { rename } from './commands.js'
 import { insertButton } from './insert_actions.js'
 import { addSound } from './source_picker.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
-import { deskSlots, deskOrder, deskSpace, sizeBoard } from './board.js'
+import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
 import { get, part, val, editor, harmonicSelection } from './context.js'
 import { level, power, segments } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
@@ -212,13 +212,9 @@ function desk() {
     const focus = panelRoot(session.panelId(view.focus))
     const owner = part(focus)
     const near = workingChain(view.focus)
-    const order = [
-      ...near,
-      ...deskOrder(devices(owner)),
-      ...devices(),
-      ...session.group.flatMap(devices)
-    ]
-    const candidates = order.map((m) => panelRoot(m.id))
+    const panels = (nodes) => nodes.map((m) => panelRoot(m.id))
+    const signal = panels([...(owner ? deskOrder(devices(owner)) : []), ...devices()])
+    const candidates = [...panels(near), ...signal, ...panels(session.group.flatMap(devices))]
     const selected = get(focus)
     const mixer = chain.isMixer(selected) ? selected : near.find(chain.isMixer)
     const graph = mixer && get(panelRoot(mixer.id))
@@ -233,13 +229,14 @@ function desk() {
         ))
     board.style.setProperty('--desk-height', board.parentNode.clientHeight + 'px')
     const kept = [...new Set([...(graph ? [graph.id] : []), ...view.kept.map(panelRoot)])]
-    const next = deskSlots(
+    const slots = deskSlots(
       { focus, kept, slots: view.slots },
       candidates,
       cols * rows,
       wide ? 1 : 0
     )
 
+    const next = placeChain(slots, signal, view.kept.map(panelRoot))
     const mounted = new Map([...board.children].map((node) => [node.dataset.module, node]))
     for (const [id, node] of mounted) if (!next.includes(id)) node.remove()
     next.forEach((id, i) => {
