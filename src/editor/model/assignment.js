@@ -1,6 +1,12 @@
-import { audioLinks, canDrive, stackControls } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, defs, stackControls } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { bipolar } from './patch.js'
+
+// moving a chain to the stereo bus preserves settings for the return trip.
+// the bus receives a mix and has no played note for key tracking.
+export function available(s, m, key) {
+  return !defs[m.kind]?.[key]?.noteOnly || s.owners.has(m.id)
+}
 
 // each operation is monotone in one input while the other is fixed.
 // testing the four corners bounds the result, even across negative depths.
@@ -65,7 +71,7 @@ function amounts(s, link, cache, moving = false) {
 
 export function reach(s, link) {
   const target = s.byId.get(link.to)
-  if (s.val(target, 'on') === 0) return
+  if (!available(s, target, link.key) || s.val(target, 'on') === 0) return
   const change = amounts(s, link, new Map(), true)
   if (!change) return
   const base = s.val(target, link.key)

@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const { play, difference } = require('./support/stereo.cjs')
 const { engine, renderNote, math } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
-const { reach } = require('../../src/editor/model/assignment.js')
+const { available, reach } = require('../../src/editor/model/assignment.js')
+const { strip } = require('../../src/editor/model/strip.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
 const {
@@ -37,6 +38,33 @@ function strike(drum = false) {
   patch.main.level = -16
   return { patch, part, pad }
 }
+
+test('tracking sleeps on the bus and returns with its links even inside a moved split', () => {
+  const { patch, part } = strike()
+  const stage = insert(patch, part, 'parallel')
+  const follow = addMod(patch, 'macro', 'Play')
+  const effects = ['body', 'filter', 'ladder'].map((kind) => {
+    const fx = insert(patch, stage.lanes[0], kind, { key: 53 })
+    const link = route(patch, follow, fx, 'key', 35)
+    return { fx, link }
+  })
+  function check(onPart) {
+    const s = new Session(patch, () => {})
+    for (const { fx, link } of effects) {
+      assert.equal(available(s, fx, 'key'), onPart)
+      assert.equal(available(s, fx, 'mix'), true)
+      assert.equal(!!strip.control(s, fx.id + '.key'), onPart)
+      assert.equal(!!reach(s, link), onPart)
+      assert.equal(s.byId.get(fx.id).key, 53)
+      assert.equal(s.byId.get(link.id).amount, 35)
+    }
+  }
+  check(true)
+  chain.move(patch, stage, patch.bus)
+  check(false)
+  chain.move(patch, stage, part.fx)
+  check(true)
+})
 
 for (const shared of [false, true]) {
   const where = shared ? 'at the output' : 'on a part'

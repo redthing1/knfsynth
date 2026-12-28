@@ -24,6 +24,7 @@ import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { addPathButton } from '../workspace/insert_actions.js'
 import { parallelPanel } from './parallel.js'
+import { available } from '../model/assignment.js'
 import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
@@ -347,13 +348,12 @@ function modulePanel(m, big = false) {
     return card
   }
   const mid = moduleBody(m, big)
-  const bottom = row(
-    'rotaries',
-    dials(m, big).map((item) => {
-      const [key, caption] = typeof item === 'string' ? [item] : item
-      return knob(m, key, caption)
-    })
-  )
+  const controls = []
+  for (const item of dials(m, big)) {
+    const [key, caption] = typeof item === 'string' ? [item] : item
+    if (available(editor.session, m, key)) controls.push(knob(m, key, caption))
+  }
+  const bottom = row('rotaries', controls)
   card.append(mid, bottom)
   if (stack) stack.mount(card, mid)
   return card

@@ -81,7 +81,7 @@ const filterPorts = {
   cut: hz('Cutoff', 2200),
   q: range('Reso', 20),
   mix: range('Mix', 100),
-  key: percent('Track')
+  key: { ...percent('Track'), noteOnly: true }
 }
 const filterEngines = ['filter', 'ladder']
 const operations = {
@@ -259,7 +259,7 @@ const defs = {
     on: toggle,
     mode: choice('Geometry', ['String', 'Plate', 'Drum', 'Bell']),
     tune: hz('Pitch', 220, 35, 2400),
-    key: range('Track', 100),
+    key: { ...range('Track', 100), noteOnly: true },
     decay: time('Ring', 600, 6500),
     damp: range('Damp', 42),
     stretch: percent('Stretch'),

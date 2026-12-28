@@ -3,6 +3,7 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, $, short, cmd, icon } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
+import { available } from '../model/assignment.js'
 import { upstream } from '../model/movements.js'
 import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
 import { get, part, val, tint, editor, clipboard } from '../workspace/context.js'
@@ -46,8 +47,10 @@ function showLink(link, { created } = {}) {
   locateRoute($('#lower .link-list'), link.id)
 }
 
-function connectFrom(from, to, key) {
-  const items = Object.entries(defs[to.kind]).filter(([, def]) => def.span)
+function connectFrom(from, to) {
+  const items = Object.entries(defs[to.kind]).filter(
+    ([key, def]) => def.span && available(editor.session, to, key)
+  )
   return items.map(([k, def]) => cmd(def.name, () => showLink(connect(from, to.id, k))))
 }
 
@@ -70,9 +73,10 @@ function linkRow(l) {
   const b = part(l.to)
   const pad = s.p.pads.find((d) => d.id === b?.pad)
   const name = [pad?.name, patchTitle(s.p, target, l.key)].filter(Boolean).join(' · ')
+  const active = available(s, target, l.key)
   const go = short(
-    'Reveal ' + name,
-    name,
+    'Reveal ' + name + (active ? '' : ' · tracking resumes on a part'),
+    active ? name : 'Part only · ' + name,
     () => {
       openField(l.to, l.key)
       const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
@@ -110,7 +114,7 @@ function linkRow(l) {
     get(l.from)
   )
   r.dataset.route = l.id
-  live(r, (n) => n.classList.toggle('muted', !val(l, 'on')))
+  live(r, (n) => n.classList.toggle('muted', !active || !val(l, 'on')))
   return r
 }
 

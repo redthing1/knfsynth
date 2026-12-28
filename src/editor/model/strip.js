@@ -1,5 +1,6 @@
 import { filterEngines, carries, limits } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
+import { available } from './assignment.js'
 import { addMod, route } from './compose.js'
 import { address, title, spec, targetTypes, clamp, unique } from './patch.js'
 
@@ -10,6 +11,7 @@ function control(s, path) {
   const m = s.byId.get(id)
   if (
     !m ||
+    !available(s, m, key) ||
     ['transport', 'event', 'input'].includes(m.kind) ||
     path !== address(m, key) ||
     key === 'on' ||
