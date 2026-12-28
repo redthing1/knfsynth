@@ -1,6 +1,6 @@
 {
   "name": "KNF",
-  "description": "Play a modular synthesizer and drum machine in your browser. Shape sounds, layer samples and sequence patterns.",
+  "description": "A flexible modular synthesizer and drum machine for sound design and wave shaping.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#121315",
