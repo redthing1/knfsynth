@@ -4,7 +4,7 @@
   flex-direction: column;
 }
 #lower[data-panel='Pattern'] {
-  --rest: max(210px, var(--drawer));
+  --rest: max(228px, var(--drawer));
 }
 #lower .sequence:has(.beat-lane:only-child) .lane-controls {
   height: min(52%, 98px);
@@ -27,6 +27,7 @@
 /* the notes and their performance share one time axis, even with a scrollbar. */
 .sequence {
   --cell: 13px;
+  --ruler: 16px;
   --label: 77px;
   --marks: 46px;
   display: flex;
@@ -35,12 +36,21 @@
   position: relative;
   isolation: isolate;
   padding-right: 7px;
-  scroll-padding: 0 7px var(--marks) var(--label);
+  scroll-padding: var(--ruler) 7px var(--marks) var(--label);
 }
 .knf .sequence > * {
-  min-width: calc(var(--label) + var(--steps) * var(--cell));
+  min-width: calc(var(--label) + var(--steps) * max(18px, var(--cell)));
 }
 @media (pointer: coarse) {
+  #lower[data-panel='Pattern'] {
+    --rest: clamp(228px, 35vh, 380px);
+  }
+  .pattern {
+    --knf-head: 34px;
+  }
+  .pattern-head {
+    --knf-button: 28px;
+  }
   .sequence {
     --cell: 32px;
   }
@@ -49,12 +59,45 @@
   .note-edit {
     --knf-button: 32px;
   }
+  .performance-lane .gate-end {
+    width: 24px;
+    height: 24px;
+    z-index: 1;
+  }
+  .performance-lane .gate-end::before {
+    inset-inline: 10px;
+  }
 }
 .pattern-grid {
   display: grid;
   flex: 1 0 auto;
   grid-auto-rows: minmax(var(--cell), 1fr);
   gap: 2px;
+}
+.step-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: 0 0 var(--ruler);
+  background: var(--knf-well);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-quiet);
+  text-align: center;
+}
+.step-ruler .steps {
+  align-items: center;
+}
+.step-ruler .steps > :nth-child(4n + 1) {
+  color: var(--knf-ink);
+}
+.ruler-name {
+  position: sticky;
+  left: 0;
+  width: var(--label);
+  text-align: left;
+  padding-left: 7px;
+  background: inherit;
 }
 .knf .lane-name {
   position: sticky;
@@ -106,8 +149,12 @@
   );
 }
 @media (hover: hover) {
-  .knf .cell:hover {
+  .knf .cell:not([data-event]):hover {
     background: var(--knf-hit);
+  }
+  .knf .cell[data-event]:hover {
+    outline: 1px solid var(--knf-focus);
+    outline-offset: -1px;
   }
 }
 .knf .cell.playing {
@@ -120,6 +167,12 @@
   height: 5px;
   background: var(--knf-case);
   border-radius: 50%;
+}
+@media (pointer: coarse) {
+  .knf .cell.picked:before {
+    width: 8px;
+    height: 8px;
+  }
 }
 
 .lane-controls {
@@ -152,6 +205,7 @@
 }
 .lane-controls .performance-lane {
   height: 100%;
+  overflow: clip;
   --grid-x: calc(100% / var(--steps));
   background-color: var(--knf-tray);
 }
@@ -170,7 +224,7 @@
 }
 .gate-end {
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -80%);
   width: 14px;
   height: 16px;
   cursor: ew-resize;
@@ -178,7 +232,8 @@
 .gate-end:before {
   content: '';
   position: absolute;
-  inset: 1px 5px 4px;
+  inset: auto 5px 2px;
+  height: 10px;
   border-radius: 1px;
   background: var(--knf-signal);
 }
@@ -228,6 +283,63 @@
 .pattern-head .kf-number {
   --knf-number-width: 59px;
 }
+.step-map {
+  position: relative;
+  height: var(--knf-button);
+  border-radius: var(--knf-bevel);
+  background: var(--knf-key);
+  overflow: hidden;
+}
+.step-map svg,
+.step-map input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.step-map svg {
+  top: 12%;
+  height: 76%;
+  stroke: var(--knf-off);
+  stroke-width: 0.6;
+}
+.step-map input {
+  appearance: none;
+  margin: 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  --shade: color-mix(in srgb, var(--knf-signal) 12%, transparent);
+}
+.step-map input:active {
+  cursor: grabbing;
+}
+.step-map:focus-within {
+  box-shadow: 0 0 0 1px var(--knf-focus);
+}
+.step-map input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--window);
+  height: var(--knf-button);
+  background: var(--shade);
+  border: 1px solid var(--knf-signal);
+  border-radius: var(--knf-bevel);
+}
+.step-map input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--window);
+  height: var(--knf-button);
+  background: var(--shade);
+  border: 1px solid var(--knf-signal);
+  border-radius: var(--knf-bevel);
+}
+.step-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--knf-ink);
+}
 .note-edit,
 .empty-inspect {
   display: flex;
@@ -275,7 +387,7 @@
 
 @media (max-width: 640px) {
   #lower[data-panel='Pattern'] {
-    --rest: 188px;
+    --rest: 210px;
   }
   .pattern-head {
     gap: 5px;
@@ -335,6 +447,23 @@
   }
 }
 
+@media (max-width: 540px) {
+  #lower[data-panel='Pattern']:not(.tall):has(.step-map:not([hidden])) {
+    --rest: 240px;
+  }
+  .knf .pattern-head:has(.step-map:not([hidden])) {
+    display: grid;
+    grid-template-columns: auto auto auto 1fr auto;
+    grid-template-rows: var(--knf-head) var(--knf-button);
+    height: auto;
+    gap: 0 5px;
+    padding-bottom: 3px;
+  }
+  .pattern-head > .kf-slot {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 435px) {
   .pattern-head > .pair:first-child .pair-name {
     display: none;
@@ -346,12 +475,14 @@
     gap: 3px;
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 380px) {
   .pattern-head .try-more {
     display: none;
   }
+}
+@media (max-width: 360px) {
   .note-edit {
-    grid-template-columns: minmax(0, 1fr) 196px;
+    grid-template-columns: minmax(0, 1fr) 188px;
   }
   .knf .event-title .kf-btn.key {
     padding-inline: 4px;

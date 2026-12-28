@@ -24,7 +24,7 @@ import { atStrike } from '../model/pattern_fit.js'
 import { get, tint, editor, tempo } from '../workspace/context.js'
 import { pair, drag } from '../workspace/controls.js'
 import { live, motion, refresh, timed } from '../workspace/live.js'
-import { navigateSteps } from './steps.js'
+import { navigateSteps, overview, ruler } from './steps.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { say } from '../workspace/messages.js'
@@ -61,7 +61,7 @@ function chooseSource(m) {
   return b
 }
 
-function sequenceHeader() {
+function sequenceHeader(timeline) {
   const { session: s } = editor,
     seq = s.p.seq
   const lengths = patternLengths.map((n) =>
@@ -83,7 +83,7 @@ function sequenceHeader() {
     tempoControl(true),
     pair(seq, 'swing', 'Swing'),
     menu('Length of pattern', lengths, seq.steps + ' steps'),
-    gap(),
+    overview(timeline, seq.steps),
     short('Try sounds with this pattern', span('', 'Try', span('try-more', ' sounds'), '…'), () =>
       browse('try')
     ),
@@ -155,10 +155,12 @@ function audition({ id: preview, key, v, pad, alt }) {
 function cells(seq, key, pad) {
   const { session: s, view: v } = editor
   const steps = div('steps')
-  const events = seq.events.filter((e) => (pad ? e.pad === pad.id : e.key === key))
+  const events = new Map()
+  for (const e of seq.events)
+    if (pad ? e.pad === pad.id : e.key === key) events.set(e.step, e)
   const name = pad?.name ?? midi(key)
   for (let i = 0; i < seq.steps; i++) {
-    const ev = events.find((e) => e.step === i)
+    const ev = events.get(i)
     const stroke = ev && pad ? ' · ' + (ev.alt ? pad.alt : pad.main) + ' ' + ev.v : ''
     const b = short(
       name + ' · ' + (i + 1) + stroke,
@@ -429,10 +431,10 @@ function showPattern() {
     )
     return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
-  const timeline = div('sequence', table, lane(seq, e))
+  const timeline = div('sequence', ruler(seq.steps), table, lane(seq, e))
   const group = div('pattern-body', timeline, inspect(e))
   group.style.setProperty('--steps', seq.steps)
-  area.replaceChildren(panel('pattern inset', sequenceHeader(), group))
+  area.replaceChildren(panel('pattern inset', sequenceHeader(timeline), group))
   if (!editor.folded) {
     if (v.patternScroll) timeline.scrollTo(v.patternScroll)
     timeline.onscroll = () => {
