@@ -60,6 +60,8 @@ Use **+ FX** on a branch to work on that branch alone. **Split** puts an effect 
 
 On a **source**, choose **+ FX** beside its output. The new path starts before Amp. Extra sources go straight to Amp until you assign them. Click the green input name to include more sources, or use the output button to move one to another path. A source can still drive another oscillator through **Modulate**. Effects on its audible output leave that connection alone.
 
+Open [Ferro](../web/index.html#ferro/desk). Its four contacts are the same as Palm’s. **Reed** rings the Transistor filter at the played pitch. **Bar** sends the same strike to a bell resonator. Set **Tine** to zero on Strip to hear Reed on its own, then turn it back up and play harder. Hold a key and raise **Pressure** to sustain the note.
+
 In [Forty two](../web/index.html#fortytwo/desk), choose **Edit 42 partials**. The green bars form a group. Use **+ FX** next to its headphones to process just that group. The remaining partials stay on the original path. **To source** gives the group its own oscillator. On **Harmonics**, open **High** to route the upper band.
 
 Open [Sedge](../web/index.html#sedge/desk). Hold a low key and move **Pressure**. Raise **Wheel** and strike it again. Choose **Edit 24 partials → Ring** and listen to the group alone. The Reed strip keeps its band and tuning controls together.
