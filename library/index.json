@@ -54,6 +54,12 @@
       "zoom": 4000,
       "hold": 3000
     },
+    "sateen": {
+      "category": "Chords",
+      "first": 48,
+      "dock": "Motion",
+      "hold": 1600
+    },
     "ripple": {
       "title": "Ripple",
       "category": "Chords",
