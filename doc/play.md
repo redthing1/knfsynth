@@ -52,6 +52,8 @@ Click one number to start over. Drag across bars to draw levels or phases. Shift
 
 To follow those harmonics through the moving sound, click **+ Group**. The gold numbers mark the playback group. Hold its headphones, then click **+ FX** there to treat just that range. Click **H 6–9** on the oscillator to return. Select a different range and click **Set group** to keep the same effects. Clearing a group keeps its path available.
 
+On [Swivel B](../web/index.html#swivel/desk/b), turn up **Wire**. Harmonics 2–6 excite a string tuned to the third harmonic. Set Wire to zero to hear the original chord. Switch **Gesture** to **Tails** to adjust the scan return, string decay and note release together.
+
 Open [Swivel](../web/index.html#swivel/desk) and choose **Scan** next to Unison. Hold a note. Draw between two places in the grid, or drag either end. Shift snaps to waves. The marks on the line are equally spaced in time. Turn **Bend** to bunch them up. The dashed line shows the path after modulation. Change **Open** and **Reach** to move it.
 
 **Once** stays at the last sound. **Bounce** plays back through the same waves. **Loop** blends directly back to the first sound during the fraction set by **Return**. **Reverse** keeps each end’s modulation. Use the button beside it for beats or milliseconds. Choose **Manual** to play Position and Row directly.

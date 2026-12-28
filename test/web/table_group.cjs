@@ -131,3 +131,16 @@ test('a stroke with no group sends everything to the main path, even after an en
   assert.deepEqual(hit(true), whole)
   assert.ok(hit(false).every((v) => v === 0))
 })
+
+test('Wire plays the same moving chord dry, leaving only its chosen harmonics to ring', () => {
+  const { patch, other } = library.get('swivel').open()
+  const dry = play(patch)()
+  const wire = play(other)()
+
+  other.mods.find((m) => m.name === 'Wire').value = 0
+  const returned = play(other)()
+  for (const channel of ['samples', 'right']) {
+    assert.ok(difference(dry[channel], wire[channel]) > 0.01)
+    assert.ok(difference(dry[channel], returned[channel]) < 1e-6)
+  }
+})
