@@ -50,6 +50,10 @@ On a **source**, choose **+ FX** beside its output. The new path starts before A
 
 In [Forty two](../web/index.html#fortytwo/desk), choose **Edit 42 partials**. The green bars form a group. Use **+ FX** next to its headphones to process just that group. The remaining partials stay on the original path. **To source** gives the group its own oscillator. On **Harmonics**, open **High** to route the upper band.
 
+In **Partials**, turn on **Band** to narrow the group. Move the peak across the harmonics, pull either edge for width and drag vertically for group gain. At **Track** 0% the peak stays at one frequency. At 100% it moves with the note. **Root** sets the key they agree on.
+
+Choose **Ring** and draw how long each harmonic takes to fall 60 dB. Drag to the top for **Hold**. Right-click a bar to copy its time to the group. Here a vertical drag on the peak scales **Length**. The white marks show the new times. The small spectrum below follows the playing note.
+
 Use **+ FX** on the **part** to process the whole note after Amp. A filter before Amp closes with the key. A resonator after Amp can ring past the end of a short hit.
 
 **+ FX → Parallel** starts two equal branches. **+ Branch** adds another at 25%. Choose **Parallel** inside a branch for another split. To wrap an existing effect, right-click it and choose **Put in parallel**. Its new dry branch starts at zero so you can blend it in.

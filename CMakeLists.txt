@@ -57,6 +57,7 @@ add_library(knf STATIC
   src/knf/dsp/sources/unison.cpp
   src/knf/dsp/sources/noise.cpp
   src/knf/dsp/sources/playback.cpp
+  src/knf/dsp/sources/partials.cpp
   src/knf/player/changes.cpp
   src/knf/player/inspect.cpp
   src/knf/player/gates.cpp

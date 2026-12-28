@@ -88,6 +88,7 @@ function monitor(nodeIds, announce) {
     let beats = 0
     const parts = [],
       cursor = {},
+      decay = {},
       loss = {},
       x = {},
       locks = {},
@@ -112,7 +113,9 @@ function monitor(nodeIds, announce) {
       else if (type === 12) {
         if (key) timing[key].beats = value
         else beats = value
-      } else if (type >= 13) (controls[key] ??= [])[type - 13] = value
+      } else if (type === 13) decay[key] = { age: value }
+      else if (type === 14) decay[key].selected = value
+      else if (type >= 15) (controls[key] ??= [])[type - 15] = value
       else groups[type][key] = value
     }
     const result = {
@@ -125,6 +128,7 @@ function monitor(nodeIds, announce) {
       steps,
       accents,
       cursor,
+      decay,
       loss,
       levels,
       step,

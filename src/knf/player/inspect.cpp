@@ -98,6 +98,11 @@ void show_layer(
     const auto cursor = source.voices.cursor(note.slot);
     if (cursor >= 0 && m.values(note.scope).on()) {
       sink.cursor(m.id, cursor);
+      if (m.kind() == module_kind::bank &&
+          !drawing_as<partial_bank>(m.shape(note.scope)).rings.empty()) {
+        const auto [age_ms, selected] = source.voices.ring_times(note.slot);
+        sink.decay(m.id, age_ms, selected);
+      }
     }
   }
 }

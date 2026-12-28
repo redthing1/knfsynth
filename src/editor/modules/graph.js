@@ -8,7 +8,7 @@ import { frame as viewFrame, val, signal, editor } from '../workspace/context.js
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
-import { bankOverview } from './bank.js'
+import { bankOverview } from './partials/overview.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
 import { resonator } from './resonator.js'

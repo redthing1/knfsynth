@@ -97,7 +97,11 @@ function notify(type, object) {
     scope = s.scopeFor(m)
   editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
   showParam(ctl)
-  if (k === 'clock' && (m.kind === 'bank' || m.kind === 'field')) workspace()
+  if (
+    (k === 'clock' && (m.kind === 'bank' || m.kind === 'field')) ||
+    (m.kind === 'bank' && k === 'window')
+  )
+    workspace()
   refresh()
 }
 

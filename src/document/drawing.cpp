@@ -71,6 +71,11 @@ partial_bank partials(reader& r, value data) {
     bank.group.push_back(std::uint8_t(r.integer(n, 1, reason)));
   });
 
+  if (const auto rings = get(data, "rings")) {
+    bank.rings.resize(bank.offsets.size());
+    numbers(r, rings, bank.rings, reason);
+  }
+
   r.list(get(data, "points"), limits::frames, reason, [&](value point) {
     auto& frame = bank.points.emplace_back();
     frame.at = r.number(get(point, "at"), reason);

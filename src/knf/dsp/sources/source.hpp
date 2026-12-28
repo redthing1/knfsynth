@@ -96,7 +96,14 @@ struct sample_source {
 
 struct partial_source {
   playback_cursor play;
-  std::array<double, partial_bank::capacity> cycles{};
+
+  struct component {
+    double plain{}, selected{};
+    double weight{-1};
+  };
+
+  std::array<component, partial_bank::capacity> components{};
+  double age{}, selected_age{};
   double render(
       const control_values&, const partial_bank&, const render_slice&, source_output&
   ) noexcept;
@@ -121,7 +128,7 @@ class source_voices {
       std::optional<stroke> playing;
       stroke previous{};
       double amount{};
-      table_position preview;
+      table_position preview{};
     };
 
     std::array<drawing_data, 3> history;
@@ -170,6 +177,11 @@ public:
   void mix(
       unsigned slot, module_view, const render_slice&, const source_output&, source_destinations
   ) noexcept;
+
+  std::array<double, 2> ring_times(unsigned slot) const noexcept {
+    const auto& bank = engines.get<partial_source>(slot);
+    return {bank.age, bank.selected_age};
+  }
 
   double cursor(unsigned slot) const noexcept {
     return outputs[slot].cursor;

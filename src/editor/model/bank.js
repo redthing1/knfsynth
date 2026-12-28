@@ -6,8 +6,6 @@ import { clean } from './compose.js'
 import { copy, unique, address } from './patch.js'
 import { paste, localParts } from './transfer.js'
 
-// One patch value owns the spectrum and the selection to which its two
-// group controls apply. A new source can take over that selection later.
 // a new view starts at the largest drawn peak across the whole gesture.
 // equal peaks keep the lower partial and an empty drawing opens at one.
 function strongest({ points }) {
@@ -41,6 +39,7 @@ function resize(x, n) {
   }
   size(offsets)
   size(group)
+  if (x.rings) size(x.rings)
   for (const f of x.points) {
     size(f.levels)
     size(f.phases, -0.25)
@@ -92,7 +91,13 @@ function extract(p, b, m, phases = {}) {
   p.parts.pop()
   const n = q.sources[0]
   phases[n.id] = m.id
-  divideOutputs(m, n)
+  // a soft edge leaves part of each member on the dry path.
+  const band = m.window || Object.values(p.local).some((map) => map[address(m, 'window')])
+  if (band) {
+    if (m.output) n.output = m.output
+    if (m.bandOutput != null) n.bandOutput = m.bandOutput
+    delete m.bandOutput
+  } else divideOutputs(m, n)
   n.name = unique(b.sources, 'Group')
   b.sources.splice(b.sources.indexOf(m) + 1, 0, n)
   function silence(data, included) {
@@ -112,7 +117,7 @@ function extract(p, b, m, phases = {}) {
   return n
 }
 
-const modes = ['Level', 'Phase', 'Tune', 'Group', 'Curves']
+const modes = ['Level', 'Phase', 'Tune', 'Ring', 'Group', 'Curves']
 export const bank = { modes, strongest, resize, insert, mask, canSplit, extract }
 
 export { fieldBands }

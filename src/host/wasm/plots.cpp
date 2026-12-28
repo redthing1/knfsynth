@@ -3,6 +3,7 @@
 #include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/player/timeline.hpp"
@@ -300,8 +301,38 @@ const double* levels() KNF_EXPORT(levels) {
   return harmonics.levels.data();
 }
 
-double ratio(unsigned index, double offset, bool selected) KNF_EXPORT(partial_ratio) {
-  return dsp::partial_ratio(read(module_kind::bank), index, offset, selected);
+double* offsets() KNF_EXPORT(partial_offsets) {
+  static std::array<double, limits::partials> pitch;
+  return pitch.data();
+}
+
+double retention(double age, double ring) KNF_EXPORT(partial_retention) {
+  return dsp::retention(age, ring);
+}
+
+double taper(double position) KNF_EXPORT(partial_taper) {
+  return dsp::partial_region::taper(position);
+}
+
+// draw the same pre-shift frequency window that divides the audio.
+const double* overtones(double key, unsigned count) KNF_EXPORT(overtones) {
+  static std::array<double, 6 + 2 * limits::partials> values;
+  if (count > limits::partials) {
+    return nullptr;
+  }
+  const dsp::partial_region region(read(module_kind::bank), signal::hz(key));
+  values[0] = region.fundamental;
+  values[1] = region.transpose;
+  values[2] = region.strength;
+  values[3] = region.centre;
+  values[4] = region.radius;
+  values[5] = region.scale;
+  for (unsigned i = 0; i < count; ++i) {
+    const double harmonic = region.harmonic(i, offsets()[i]);
+    values[6 + i] = harmonic;
+    values[6 + count + i] = region.weight(harmonic);
+  }
+  return values.data();
 }
 
 const double* interpolate(

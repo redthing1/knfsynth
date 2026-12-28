@@ -87,7 +87,12 @@ void monitor::active(node_id id, player::part_meter value) noexcept {
 }
 
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {
-  record(13 + port, id, value);
+  record(15 + port, id, value);
+}
+
+void monitor::decay(node_id id, double age, double selected) noexcept {
+  record(13, id, age);
+  record(14, id, selected);
 }
 
 void monitor::cursor(node_id id, double value) noexcept {

@@ -26,10 +26,14 @@ test('Group is independent of the frame. Moving a member out recovers that parti
   assert.equal(x.group.filter(Boolean).length, 29)
   const original = copy(x)
   m.tune = 12
-  assert.equal(math.bankPitch(m, 16), 34)
+  const pitch = (i) => {
+    const { ratios, weights, transpose } = math.partials(m)
+    return ratios[i] * (weights[i] ? transpose : 1)
+  }
+  assert.equal(pitch(16), 34)
   x.group[16] = 0
-  assert.equal(math.bankPitch(m, 16), 17)
-  assert.equal(math.bankPitch(m, 17), 36)
+  assert.equal(pitch(16), 17)
+  assert.equal(pitch(17), 36)
   for (const key of [
     'None',
     'All',

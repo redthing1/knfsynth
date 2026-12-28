@@ -228,9 +228,22 @@ export function plots(api) {
       set('filter', m)
       return api.cutoff(key, rate)
     },
-    bankPitch(m, i) {
+    partialTaper: api.partial_taper,
+    retention: api.partial_retention,
+    partials(m, key = 60) {
+      bind()
       set('bank', m)
-      return api.partial_ratio(i, m.partials.offsets[i], m.partials.group[i])
+      const { offsets, group } = m.partials
+      const n = offsets.length
+      new Float64Array(buffer, api.partial_offsets(), limits.partials).set(offsets)
+      const pos = api.overtones(key, n)
+      if (!pos) throw Error('Invalid partial count')
+      const view = new Float64Array(buffer, pos, 6 + 2 * n)
+      const [fundamental, transpose, gain, centre, radius, scale] = view
+      const ratios = view.slice(6, 6 + n)
+      const weights = view.slice(6 + n)
+      for (let i = 0; i < n; i++) if (!group[i]) weights[i] = 0
+      return { fundamental, transpose, gain, centre, radius, scale, ratios, weights }
     },
     duration(p, m) {
       set('lfo', m)

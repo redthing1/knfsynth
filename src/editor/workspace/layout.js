@@ -14,7 +14,7 @@ import {
   short
 } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { bankEditor } from '../modules/bank.js'
+import { bankEditor } from '../modules/partials/editor.js'
 import { tableEditor } from '../modules/table/editor.js'
 import { busPanel, modulePanel, fullEditor, drawingLink } from '../modules/panel.js'
 import { lower } from '../panels/modulation.js'

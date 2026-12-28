@@ -50,6 +50,13 @@ bool valid(const partial_bank& bank) noexcept {
     return false;
   }
 
+  if (!bank.rings.empty()) {
+    if (bank.rings.size() != count || !std::ranges::all_of(bank.rings, [](double t) {
+          return t == 0 || (t >= 1 && t <= limits::partial_ring);
+        })) {
+      return false;
+    }
+  }
   for (const auto& point : bank.points) {
     if (point.levels.size() != count || point.phases.size() != count) {
       return false;

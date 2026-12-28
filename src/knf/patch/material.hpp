@@ -82,6 +82,8 @@ struct partial_bank {
   std::vector<point> points;
   std::vector<double> offsets;
   std::vector<std::uint8_t> group;
+  // time to fall 60 dB, in ms. zero (or an absent array) sustains.
+  std::vector<double> rings;
 };
 
 // check drawings before sharing. the immutable handle can

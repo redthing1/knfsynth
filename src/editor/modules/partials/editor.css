@@ -56,7 +56,7 @@
 }
 .bank-group .group-size {
   font-size: 11px;
-  min-width: 44px;
+  min-width: 35px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   color: var(--knf-ink);
@@ -246,6 +246,66 @@
   width: var(--knf-width);
   flex: none;
 }
+.knf .bank-group [aria-pressed='true'].key {
+  color: var(--knf-green);
+}
+.knf .bank-base .group-dials .held {
+  opacity: 0.52;
+}
+.knf .region-controls {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin: 5px 9px 0;
+  --knf-number-width: 55px;
+  --knf-button: 18px;
+}
+.knf .region-controls .pair {
+  gap: 4px;
+}
+.knf .region-frequency {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 72px;
+  color: var(--knf-green);
+}
+.knf .bank-scroll:has(.partial-region) {
+  min-height: 154px;
+}
+.plot.partial-region {
+  flex: 0 0 52px;
+  --ink: var(--knf-green);
+  --grid-x: 0;
+  --grid-y: 0;
+  border-bottom: 1px solid var(--knf-grid);
+}
+.plot.partial-region .node.edge {
+  border-radius: 1px;
+}
+.plot.partial-region .shade {
+  opacity: 0.15;
+}
+.plot.bank-bars .column.held {
+  fill-opacity: 0.22;
+}
+
+.plot.bank-bars .ring-scaled {
+  stroke: var(--knf-ink);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.bank-time .plot.bars {
+  cursor: pointer;
+}
+
+@container editors (height < 425px) {
+  .knf .bank-scroll:has(.partial-region) {
+    min-height: 126px;
+  }
+  .knf .plot.partial-region {
+    flex-basis: 40px;
+  }
+}
 @container editors (height < 390px) {
   .knf .bank-top {
     min-height: 171px;
@@ -295,6 +355,16 @@
   }
   .knf .bank-sound {
     gap: 2px;
+  }
+}
+@container editors (width < 488px) {
+  .knf .region-controls {
+    gap: 5px 10px;
+  }
+  .knf .bank-group {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
   }
 }
 @container editors (width < 366px) {

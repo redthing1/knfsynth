@@ -34,8 +34,16 @@ import { frame, part, val, param, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
-import { selectStroke, highlight, open, zoomModule, pin, setView } from '../workspace/navigation.js'
-import { bankLink } from './bank.js'
+import {
+  selectStroke,
+  highlight,
+  open,
+  openDrawing,
+  zoomModule,
+  pin,
+  setView
+} from '../workspace/navigation.js'
+import { bankLink } from './partials/overview.js'
 import { tableLink } from './table/frames.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
@@ -360,6 +368,10 @@ function modulePanel(m, big = false, tree = false) {
   }
   const bottom = row('rotaries', controls)
   card.append(mid, bottom)
+  if (m.kind === 'bank')
+    card.showField = (key) => {
+      if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)
+    }
   if (stack) stack.mount(card, mid, bottom, tone)
   return card
 }

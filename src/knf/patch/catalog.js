@@ -190,6 +190,30 @@ const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
 const mixers = ['parallel', 'groups']
 const mixControls = { on: toggle, mix: range('Mix', 100) }
 
+const partialLimit = 128
+const bandControls = {
+  window: choice('Region', ['Group', 'Band']),
+  centre: number('Centre', 8, 1, partialLimit, '', 24, {
+    digits: 2,
+    log: true,
+    hint: 'Centre harmonic at the root key'
+  }),
+  radius: number('Radius', 5, 0.25, partialLimit, '', 24, {
+    digits: 2,
+    log: true,
+    hint: 'Harmonics from the centre to either edge'
+  }),
+  tracking: {
+    ...range('Track', 100),
+    hint: '0% stays at a fixed frequency · 100% follows the note'
+  },
+  life: number('Length', 1, 0.0625, 16, '×', 4, {
+    digits: 3,
+    log: true,
+    hint: 'Scale the ring times inside the group'
+  })
+}
+
 const defs = {
   part: {
     on: toggle,
@@ -262,6 +286,7 @@ const defs = {
   bank: {
     on: toggle,
     ...scan,
+    ...bandControls,
     time: { ...scan.time, initial: 500 },
     pitch,
     cents: oscillator.cents,
@@ -537,7 +562,7 @@ const optionalPorts = {
   table: ['restart', 'spacing', 'wander', 'wanderRate', 'row', 'spreadX', 'spreadY'],
   filter: ['trim'],
   field: ['sync'],
-  bank: ['sync'],
+  bank: ['sync', ...Object.keys(bandControls)],
   echo: ['sync']
 }
 
@@ -569,7 +594,8 @@ const limits = {
   heldKeys: 256,
   routes: 512,
   events: 512,
-  partials: 128,
+  partials: partialLimit,
+  partialRing: 16000,
   frames: 32,
   voices: defs.main.voices.max
 }
