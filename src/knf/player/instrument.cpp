@@ -36,11 +36,16 @@ void instrument::fire(note key, const step* event) noexcept {
     return;
   }
 
-  const auto* preview = key.preview ? loaded->find_step(key.preview) : nullptr;
+  // an editor audition uses the step's clock and gate. its key still
+  // belongs to the editor, so stopping the loop leaves it alone.
+  const auto* source = key.preview ? loaded->find_step(key.preview) : event;
+  if (key.preview && !source) {
+    return;
+  }
   const double phase =
-      preview ? start_seconds(pattern, *preview) : (event ? clock.position : now) / rate;
-  const frame end = event ? now + duration(pattern, *event, rate) : indefinite;
-  const strike hit{{key, end, bool(event)}, preview ? preview : event, pad, phase};
+      key.preview ? start_seconds(pattern, *source) : (event ? clock.position : now) / rate;
+  const frame end = source ? now + duration(pattern, *source, rate) : indefinite;
+  const strike hit{{key, end, bool(event)}, source, pad, phase};
 
   if (key.channel && receive(key)) {
     return;
@@ -50,7 +55,7 @@ void instrument::fire(note key, const step* event) noexcept {
     control_end = now;
   }
   initialize(notes.press(hit, sound.output.base, now, rate, audible));
-  if (events && (event || pad)) {
+  if (events && (source || pad)) {
     events->struck(key, 0);
   }
 }
@@ -82,8 +87,8 @@ void instrument::note_on(note key, bool when_idle) noexcept {
     }
   }
 
-  // a host key can arrive exactly on a pattern release, before the next render.
-  if (clock.running && now == control_end) {
+  // a host key can arrive exactly on a scheduled release, before the next render.
+  if (now == control_end) {
     expire_inputs();
   }
   fire(key, nullptr);

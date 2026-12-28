@@ -412,17 +412,42 @@ test('A held sample travels with an event. A fresh strike takes the new value', 
   assert.equal(c.info().x[scan.id], 0.721)
 })
 
+test('audition uses the edited step gate, including a stroke that sounds on key-up', () => {
+  for (const device of ['Voice', 'Drum']) {
+    const p = build('Touch', device)
+    const pad = device === 'Drum' ? addPad(p, 'Brush', 42).id : ''
+    p.echo.on = 0
+    p.seq.bpm = 113
+    const part = addPart(p, 'osc', 'Tone', pad, { shape: 0 }, { s: 100, length: 0, r: 12 })
+    const e = addEvent(p, 0, { key: 42, v: 83, pad, alt: !!pad })
+    if (pad) p.local[pad + 'B'] = { [part.amp.id + '.gate']: 1, [part.amp.id + '.length']: 52 }
+
+    const loop = host(p)
+    const solo = host(p)
+    for (const a of [loop, solo]) a.change(e, 'hold', 3.7)
+    loop.post({ type: 'loop', play: true })
+    solo.on(e.key, 'preview', e.v, { pad, alt: e.alt, preview: e.id })
+
+    // the gate ends around 491 ms. both attacks and the final release must match.
+    const sound = solo.run(700)
+    assert.equal(error(sound, loop.run(700)), 0)
+    assert.ok(energy(sound.subarray(450 * 48, 540 * 48)) > 1e-5)
+    assert.equal(energy(sound.subarray(620 * 48)), 0)
+  }
+})
+
 test('an input touching a pattern gate starts fresh with or without a Repeat', () => {
   const p = library.get('init').open().patch
   p.main.mode = 2
   p.seq.bpm = 120
   p.seq.events = []
-  addEvent(p, 0, { key: 48, hold: 1, v: 100 })
+  const e = addEvent(p, 0, { key: 48, hold: 1, v: 100 })
 
   // one step is exactly 6000 frames. only the early finger overlaps it.
-  function press(frame) {
+  function press(frame, preview = false) {
     const a = host(p)
-    a.post({ type: 'loop', play: true })
+    if (preview) a.on(e.key, 'preview', e.v, { preview: e.id })
+    else a.post({ type: 'loop', play: true })
     a.run(frame / 48)
     a.on(60)
     a.run(1)
@@ -435,6 +460,7 @@ test('an input touching a pattern gate starts fresh with or without a Repeat', (
     const fresh = press(6000)
     assert.equal(fresh.age, 1)
     assert.equal(fresh.pitch, 60)
+    assert.equal(press(6000, true).age, 1)
     assert.equal(press(6001).age, 1)
   }
 })

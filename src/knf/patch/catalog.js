@@ -565,7 +565,10 @@ const defs = {
   event: {
     v: number('Velocity', 100, 1, 127, '', 0, { step: 1 }),
     key: number('Key', 48, 12, 108, '', 0, { step: 1 }),
-    hold: number('Length', 0.8, 0.08, 32, 'steps', 0, { digits: 2 }),
+    hold: number('Gate', 0.8, 0.08, 32, 'steps', 0, {
+      digits: 2,
+      hint: 'Key length · a fixed Amp Hold keeps its own duration'
+    }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
   },
   parallel: mixControls,
