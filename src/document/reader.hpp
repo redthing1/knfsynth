@@ -15,12 +15,16 @@ struct assets {
   std::set<text> referenced;
   std::span<const drawing_data> drawings{};
   const table_cache* previous{};
+  cycle_rows cycles{};
 
   recording_ptr resolve(reader&, value);
 };
 
 drawing_data drawing(reader&, module_kind, value, assets&);
-wavetable::preparation cycles(reader&, value, const drawing_data* previous);
+wavetable::cycle read_cycle(reader&, value);
+wavetable::preparation cycles(
+    reader&, value, const drawing_data* previous, cycle_rows sources = {}
+);
 const char* read_tables(value, assets&, drawing_cache&);
 
 struct setting {

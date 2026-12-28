@@ -1,6 +1,7 @@
 import { media } from '../../editor/model/material.js'
 import { recall } from '../../editor/workspace/recall.js'
 import { commands, nodeNumber } from '../commands.js'
+import { waves } from './waves.js'
 import { monitor } from '../monitor.js'
 import { playback } from '../playback.js'
 import { nodeIds } from '../../knf/patch/catalog.js'
@@ -10,6 +11,7 @@ import { nodeIds } from '../../knf/patch/catalog.js'
 function client(ui, send) {
   const port = { mode: 'Native', sampleRate: 0, running: false, started: true }
   const encode = commands()
+  const tables = waves()
   let audio, meters, revision, published, host, samples, waiting, follow
   let loading, pending, savedView
   let save = false
@@ -50,7 +52,7 @@ function client(ui, send) {
 
   function post(message) {
     if (waiting) waiting.stale = true
-    send(JSON.stringify(message))
+    send(tables.encode(message))
   }
 
   function prepare(cmd, file) {
@@ -139,6 +141,7 @@ function client(ui, send) {
 
   function open(data) {
     const loaded = media.open(data.file)
+    tables.open(data.file, data.waveCount)
     const same = data.file.recordings?.every((row) => {
       const existing = media.rows.get(row.id)
       return existing?.pcm === row.pcm && existing.rate === row.rate && existing.name === row.name

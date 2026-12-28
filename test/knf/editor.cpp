@@ -160,6 +160,89 @@ void live_table() {
   project.deactivate();
 }
 
+void borrowed_cycles() {
+  using editor::result;
+  session project(device::voice);
+  editor::connection window(project);
+  const auto original = preset_file("estuary");
+  CHECK(project.load(original));
+  CHECK(project.activate(48000));
+  window.receive("ready");
+  const auto opened = window.display(48000);
+
+  auto& live = project.begin_block();
+  const auto& parts = live.player().current()->settings().parts;
+  const auto target = parts.front().sources.front().module.id;
+
+  auto file = original;
+  unsigned total = 0;
+  constexpr std::string_view key = R"("samples":)";
+  for (auto i = file.find(key); i != file.npos; i = file.find(key, i + 1)) {
+    const auto first = i + key.size();
+    file.replace(first, file.find(']', first) - first + 1, std::to_string(++total));
+  }
+  CHECK(total > 1 && opened.find(R"("waveCount":)" + std::to_string(total)) != opened.npos);
+  CHECK(knf::document::validate(file));
+
+  const auto save = [&](const std::string& patch) {
+    return window.receive(R"({"type":"remember","waves":[],"file":)" + patch + "}");
+  };
+  CHECK(save(file) == result::changed);
+  auto edited = file;
+  edited.replace(file.find(key) + key.size(), 1, "81");
+  CHECK(save(edited) == result::invalid);
+
+  std::string cycle = "[0.123456789012345";
+  for (unsigned i = 1; i < 256; ++i) {
+    cycle += ",0";
+  }
+  cycle += "]";
+  const auto panel = [&](unsigned id) {
+    return window.receive(
+        R"({"type":"panel","waves":[[)" + std::to_string(id) + "," + cycle +
+        R"(]],"changes":[{"kind":"table","target":)" + std::to_string(target) +
+        R"(,"drawing":[{"at":0,"samples":81}]}]})"
+    );
+  };
+  CHECK(panel(1) == result::invalid);
+  CHECK(panel(81) == result::sent);
+  CHECK(panel(82) == result::invalid);
+  gestures host;
+  in_audio_callback = true;
+  window.consume(live, host);
+  in_audio_callback = false;
+
+  // an audition borrows the old table while the live stroke is pending.
+  CHECK(
+      window.receive(R"({"type":"audition","reuse":true,"waves":[],"file":)" + file + "}") ==
+      result::sent
+  );
+  CHECK(window.receive(R"({"type":"audition"})") == result::sent);
+  window.consume(live, host);
+  CHECK(save(edited) == result::changed);
+  CHECK(save(file) == result::invalid);
+
+  const auto pair =
+      R"({"format":"KNF A/B","version":1,"active":1,"sides":[)" + edited + "," + edited + "]}";
+  CHECK(
+      window.receive(R"({"type":"program","reuse":true,"waves":[],"file":)" + pair + "}") ==
+      result::loaded
+  );
+  project.begin_block();
+  project.deactivate();
+  CHECK(project.activate(44100));
+  project.remember_view(R"({"layout":"Rack"})");
+  CHECK(project.begin_block().set(1, -12.25));
+  const auto bytes = project.current().save();
+  CHECK(!knf::document::validate(bytes));
+  CHECK(bytes.find(R"("layout":"Rack")") != bytes.npos);
+  CHECK(bytes.find(cycle) != bytes.npos && bytes.rfind(cycle) != bytes.find(cycle));
+  CHECK(project.load(bytes));
+  CHECK(project.current().save() == bytes);
+  CHECK(project.current().find(1)->read() == -12.25);
+  project.deactivate();
+}
+
 void automation_while_editing() {
   session project(device::voice);
   const auto original = preset_file("undertow");
@@ -803,4 +886,5 @@ int main() {
   queued_splits();
   live_material();
   live_table();
+  borrowed_cycles();
 }

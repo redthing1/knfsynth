@@ -88,7 +88,9 @@ drawing_data side::material(const module_spec& spec, stroke scope, value data) {
       previous = &found->second;
     }
   }
-  return std::make_shared<const wavetable::preparation>(cycles(*this, data, previous));
+  return std::make_shared<const wavetable::preparation>(
+      cycles(*this, data, previous, media.cycles)
+  );
 }
 
 void side::apply(module_spec& spec, node_id pad, overrides& edits) {

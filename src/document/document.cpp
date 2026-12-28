@@ -34,6 +34,7 @@ result read_file(
   assets media{previous ? *previous : loaded, {}};
   media.previous = tables.previous;
   media.drawings = tables.supplied;
+  media.cycles = tables.cycles;
   const bool pair = string(get(root, "format")) == "KNF A/B";
   out.sides = pair ? 2 : 1;
   const auto sides = get(root, "sides");
@@ -80,8 +81,8 @@ result read_file(
 
 } // namespace
 
-result open(std::string_view bytes, recordings* collected) {
-  return read_file(bytes, true, collected);
+result open(std::string_view bytes, recordings* collected, editor_drawings tables) {
+  return read_file(bytes, true, collected, nullptr, tables);
 }
 
 result snapshot(

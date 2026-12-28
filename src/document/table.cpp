@@ -3,8 +3,27 @@
 
 namespace knf::document::detail {
 
-wavetable::preparation cycles(reader& r, value data, const drawing_data* previous) {
-  constexpr auto reason = "Invalid wavetable cycle";
+constexpr auto reason = "Invalid wavetable cycle";
+
+wavetable::cycle read_cycle(reader& r, value samples) {
+  const auto count = yyjson_arr_size(samples);
+  if (!r.check(count <= limits::table_samples && wavetable::accepts(unsigned(count)), reason)) {
+    return {};
+  }
+  wavetable::cycle wave(count);
+  unsigned i = 0;
+  r.list(samples, unsigned(count), reason, [&](value n) {
+    const double level = r.number(n, reason);
+    if (r.check(level * level <= double(count) * 1.00001, reason)) {
+      wave[i++] = float(level);
+    }
+  });
+  return wave;
+}
+
+wavetable::preparation cycles(
+    reader& r, value data, const drawing_data* previous, cycle_rows sources
+) {
   std::vector<wavetable::point> frames;
   std::vector<wavetable::row> rows;
   frames.reserve(limits::table_frames);
@@ -13,21 +32,17 @@ wavetable::preparation cycles(reader& r, value data, const drawing_data* previou
     const auto start = frames.size();
     r.list(points, limits::table_frames - unsigned(start), reason, [&](value item) {
       const auto samples = get(item, "samples");
-      const auto count = yyjson_arr_size(samples);
-      if (!r.check(
-              count <= limits::table_samples && wavetable::accepts(unsigned(count)), reason
-          )) {
+      const double position = r.number(get(item, "at"), reason);
+      if (sources.empty()) {
+        frames.emplace_back(position, read_cycle(r, samples));
         return;
       }
-      auto& frame =
-          frames.emplace_back(r.number(get(item, "at"), reason), wavetable::cycle(count));
-      unsigned i = 0;
-      r.list(samples, unsigned(count), reason, [&](value n) {
-        const double level = r.number(n, reason);
-        if (r.check(level * level <= double(count) * 1.00001, reason)) {
-          frame.samples[i++] = float(level);
-        }
-      });
+      const auto index = yyjson_get_uint(samples);
+      if (r.check(
+              yyjson_is_uint(samples) && index < sources.size() && sources[index], reason
+          )) {
+        frames.emplace_back(position, *sources[index]);
+      }
     });
     rows.push_back({at, std::span(frames).subspan(start)});
   };

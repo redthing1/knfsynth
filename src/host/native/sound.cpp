@@ -24,10 +24,14 @@ void sound::bind(
 }
 
 sound::sound(
-    std::string bytes, document::result decoded, std::shared_ptr<sample_set> media, bool reuse
+    std::string bytes,
+    document::result decoded,
+    std::shared_ptr<sample_set> media,
+    bool reuse,
+    const wave_sources& sources
 )
     : samples(std::move(media)), kind(decoded.drum ? device::drum : device::voice),
-      linked(reuse), file(std::move(bytes)), graph(std::move(decoded.sound)) {
+      linked(reuse), file(std::move(bytes)), waves(sources), graph(std::move(decoded.sound)) {
   unsigned index = 0;
   for (const auto& [id, key] : outputs) {
     bind(parameters[index++], id, ids::main, module_kind::main, key);
@@ -58,7 +62,10 @@ bool sound::matches(const document::result& other) const noexcept {
   return true;
 }
 
-bool sound::can_link(std::string_view body) {
+bool sound::can_link(std::string_view body, std::size_t reserved) {
+  if (body.size() + reserved > limits::file_bytes) {
+    return false;
+  }
   if (samples->audio.empty()) {
     return true;
   }
@@ -67,23 +74,26 @@ bool sound::can_link(std::string_view body) {
   if (samples->rows.empty()) {
     samples->rows = document::recording_rows(file);
   }
-  return !samples->rows.empty() &&
-         body.size() + samples->rows.size() + std::string_view(R"(,"recordings":)").size() <=
-             limits::file_bytes;
+  constexpr std::string_view key = R"(,"recordings":)";
+  const auto linked_size = body.size() + reserved + key.size() + samples->rows.size();
+  return !samples->rows.empty() && linked_size <= limits::file_bytes;
 }
 
 std::unique_ptr<sound> sound::open(
     std::optional<device> fixed,
     std::string bytes,
+    const wave_sources& waves,
     sound* previous,
     const document::table_cache* tables
 ) {
-  if (previous && !previous->can_link(bytes)) {
+  if (bytes.size() + waves.reserved() > limits::file_bytes ||
+      (previous && !previous->can_link(bytes, waves.reserved()))) {
     return {};
   }
   auto media = previous ? previous->samples : std::make_shared<sample_set>();
-  auto decoded = previous ? document::snapshot(bytes, media->audio, true, {.previous = tables})
-                          : document::open(bytes, &media->audio);
+  const document::editor_drawings drawings{.previous = tables, .cycles = waves.cycles()};
+  auto decoded = previous ? document::snapshot(bytes, media->audio, true, drawings)
+                          : document::open(bytes, &media->audio, drawings);
   if (decoded.error || !decoded.sound) {
     return {};
   }
@@ -91,9 +101,9 @@ std::unique_ptr<sound> sound::open(
   if (fixed && *fixed != instrument) {
     return {};
   }
-  return std::unique_ptr<sound>(
-      new sound(std::move(bytes), std::move(decoded), std::move(media), previous != nullptr)
-  );
+  return std::unique_ptr<sound>(new sound(
+      std::move(bytes), std::move(decoded), std::move(media), previous != nullptr, waves
+  ));
 }
 
 std::string sound::save() const {
@@ -103,9 +113,8 @@ std::string sound::save() const {
       edits.push_back(p.current());
     }
   }
-  return document::update(
-      file, edits, linked ? std::string_view(samples->rows) : std::string_view{}, editor_view
-  );
+  const auto rows = linked ? std::string_view(samples->rows) : std::string_view{};
+  return waves.restore(document::update(file, edits, rows, editor_view, waves.reserved()));
 }
 
 const parameter* sound::find(unsigned id) const noexcept {

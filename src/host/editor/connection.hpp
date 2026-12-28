@@ -11,6 +11,7 @@ class connection {
   session& project;
   commands input;
   feedback meters;
+  wave_sources saved, draft;
   bool attached{}, visible{true}, clear_preview{};
   uint64_t opened{};
   unsigned revision{};

@@ -53,7 +53,7 @@ std::optional<revision_options> read_revision(value data, const sound& previous)
   return options;
 }
 
-std::optional<action> change(value item, session& project) {
+std::optional<action> change(value item, session& project, document::cycle_rows rows) {
   const auto id = number(item, "target");
   const auto scope = number(item, "local");
   if (!id || scope > 2) {
@@ -90,7 +90,8 @@ std::optional<action> change(value item, session& project) {
       const document::recordings empty;
       assets media{empty, {}};
       auto* old = kind == module_kind::table ? project.last_table(id, stroke(scope)) : nullptr;
-      payload = old ? make_drawing(cycles(decoder, data, old).complete())
+      payload = kind == module_kind::table
+                    ? make_drawing(cycles(decoder, data, old, rows).complete())
                     : drawing(decoder, kind, data, media);
       if (decoder.error || !valid_drawing(kind, payload)) {
         return {};
@@ -158,6 +159,10 @@ result connection::receive(std::string_view packet) {
   json incoming(packet);
   auto data = incoming.root();
   const auto type = string(get(data, "type"));
+  auto waves = wave_sources::receive(data, saved, draft);
+  if (!waves) {
+    return result::invalid;
+  }
   // wait for the editor's first refresh after showing it again. events from
   // the previous visit can still be queued in the browser process.
   const bool preview_enabled = visible && !clear_preview;
@@ -171,7 +176,7 @@ result connection::receive(std::string_view packet) {
     }
 
     const auto scope = flag(data, "whole") ? audition_scope::sound : audition_scope::parts;
-    auto graph = project.prepare_audition(encode(file), flag(data, "reuse"), scope);
+    auto graph = project.prepare_audition(encode(file), flag(data, "reuse"), scope, *waves);
     if (!graph) {
       return result::invalid;
     }
@@ -185,11 +190,13 @@ result connection::receive(std::string_view packet) {
 
     auto bytes = encode(get(data, "file"));
     const bool ok = flag(data, "restart")
-                        ? project.load(std::move(bytes))
-                        : project.revise(std::move(bytes), std::move(*options));
+                        ? project.load(std::move(bytes), *waves)
+                        : project.revise(std::move(bytes), std::move(*options), *waves);
     if (!ok) {
       return result::invalid;
     }
+    saved = std::move(*waves);
+    draft = {};
     opened = project.current().identity().preset;
     revision = number(data, "revision");
     if (preview_enabled) {
@@ -206,9 +213,11 @@ result connection::receive(std::string_view packet) {
     return result::ignored;
   }
   if (type == "remember") {
-    if (!project.remember(encode(get(data, "file")))) {
+    if (!project.remember(encode(get(data, "file")), *waves)) {
       return result::invalid;
     }
+    saved = std::move(*waves);
+    draft = {};
     return result::changed;
   }
   if (type == "phrase") {
@@ -225,10 +234,13 @@ result connection::receive(std::string_view packet) {
     }
     auto iter = yyjson_arr_iter_with(changes);
     while (auto* item = yyjson_arr_iter_next(&iter)) {
-      auto update = change(item, project);
+      auto update = change(item, project, waves->cycles());
       if (!update || !send(std::move(*update))) {
         return result::invalid;
       }
+    }
+    if (!waves->cycles().empty()) {
+      draft = std::move(*waves);
     }
     if (!preview_enabled) {
       send(signal::finish);
@@ -302,6 +314,8 @@ void connection::detach() noexcept {
     meters.watch(false);
     send(signal::close);
     attached = false;
+    draft = {};
+    saved = {};
     clear_preview = false;
   }
 }

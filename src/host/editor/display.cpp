@@ -42,6 +42,11 @@ std::string connection::display(double rate) {
     } else {
       opened = stamp.preset;
     }
+    saved = wave_sources::opened(bytes);
+    draft = {};
+    if (!saved.cycles().empty()) {
+      yyjson_mut_obj_add_uint(doc, out, "waveCount", saved.cycles().size());
+    }
     revision = 0;
     yyjson_mut_obj_add_bool(doc, out, "switchable", project.switchable());
     yyjson_mut_obj_add_val(doc, out, "file", yyjson_mut_rawn(doc, bytes.data(), bytes.size()));

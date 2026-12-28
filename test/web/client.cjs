@@ -377,3 +377,93 @@ test('an unrelated graph edit keeps live lanes, a deliberate edit takes its own 
   s.useSound(library.get('relay').open().patch)
   assert.equal(published().follow, undefined)
 })
+
+test('native table edits send one period and keep A/B independent', async () => {
+  const { U, host, audio, packets } = studio()
+  const file = media.pack(library.get('estuary').open().patch)
+  const source = (p) => p.parts[0].sources[0]
+  const frames = (p) => source(p).cycles.rows[0].frames
+  const waveCount = source(file).cycles.rows.reduce((n, r) => n + r.frames.length, 0)
+  host.receive({ file, waveCount, rate: 48000, replacement: 4, values: [] })
+
+  const s = U.s
+  s.param(s.p.main, 'level').set(-11)
+  await Promise.resolve()
+  assert.deepEqual(packets.at(-1).waves, [])
+  const original = frames(s.p)[0].samples
+  const painted = original.slice()
+  painted[9] = 0.123456789012345
+  s.edit('Paint', () => {
+    frames(s.p)[0].samples = Object.freeze(painted)
+  })
+  await Promise.resolve()
+  const panel = packets.find((m) => m.type === 'panel' && m.waves)
+  const moved = panel.changes[0].drawing.rows[0].frames[0].samples
+  assert.deepEqual(panel.waves, [[moved, painted]])
+  const snapshot = packets.at(-1)
+  assert.deepEqual(snapshot.waves, [])
+  const [a, b] = snapshot.file.sides
+  assert.equal(frames(a)[0].samples, moved)
+  assert.notEqual(frames(b)[0].samples, moved)
+  assert.equal(frames(a)[1].samples, frames(b)[1].samples)
+  assert.deepEqual(frames(file)[0].samples, original)
+
+  const audition = copy(s.p)
+  frames(audition)[0].samples[9] = -0.22
+  audio.audition(audition)
+  audio.audition(null)
+  assert.equal(packets.find((p) => p.type === 'audition').waves.length, 1)
+  s.compare(1)
+  await Promise.resolve()
+  const current = packets.filter((p) => p.type === 'program').at(-1)
+  assert.deepEqual(current.waves, [])
+  assert.equal(frames(current.file.sides[0])[0].samples, moved)
+  s.compare(0)
+  s.undo()
+  await Promise.resolve()
+  assert.deepEqual(frames(s.p)[0].samples, original)
+  assert.deepEqual(packets.at(-1).waves, [])
+})
+
+test('native strokes keep parked cycles independent of recordings', async () => {
+  const { s, packets, audio } = studio('hold')
+  const part = s.p.parts[0]
+  s.swapModule(part.sources[0], 'table')
+  await Promise.resolve()
+  const source = part.sources[0]
+  const key = source.id + '.cycles'
+  const scope = part.pad + 'B'
+  const frames = copy(source.cycles.rows[0].frames)
+  const packet = () => packets.filter((p) => p.file).at(-1)
+  const shared = packet().file.sides[0].parts[0].sources[0].cycles.rows[0].frames
+  assert.equal(packet().waves.length, frames.length)
+  assert.equal(packet().reuse, true)
+
+  const draw = async (level) => {
+    frames[1].samples[1] = level
+    audio.value(source, 'cycles', frames, scope)
+    await Promise.resolve()
+    const sent = packets.at(-1)
+    assert.equal(sent.changes[0].local, 2)
+    assert.equal(sent.changes[0].drawing[0].samples, shared[0].samples)
+    const id = sent.changes[0].drawing[1].samples
+    assert.deepEqual(sent.waves, [[id, frames[1].samples]])
+    return id
+  }
+  const first = await draw(0.14)
+  const last = await draw(-0.24)
+  assert.notEqual(first, last)
+  s.edit('Paint stroke', (p) => {
+    p.local[scope] = { [key]: frames }
+  })
+  await Promise.resolve()
+  assert.deepEqual(packet().waves, [])
+  assert.equal(packet().file.sides[0].local[scope][key][1].samples, last)
+
+  s.swapModule(part.sources[0], 'take')
+  await Promise.resolve()
+  const parked = packet().file.sides[0].parts[0].sources[0].variants.table
+  assert.equal(parked.locals[scope][key][1].samples, last)
+  assert.deepEqual(packet().waves, [])
+  assert.equal(packet().file.recordings, undefined)
+})

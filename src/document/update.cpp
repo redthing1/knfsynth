@@ -86,7 +86,8 @@ std::string update(
     std::string_view bytes,
     std::span<const player::edit> edits,
     std::string_view rows,
-    std::string_view view
+    std::string_view view,
+    std::size_t reserved
 ) {
   if (edits.empty() && rows.empty() && view.empty()) {
     return std::string(bytes);
@@ -108,7 +109,7 @@ std::string update(
     result = with_view(file.root(), view);
   }
   // optional navigation must never crowd audio data out of a large project.
-  const auto extra = rows.empty() ? 0 : rows.size() + recording_key.size();
+  const auto extra = reserved + (rows.empty() ? 0 : rows.size() + recording_key.size());
   if (result.empty() || result.size() + extra > limits::file_bytes) {
     result = encode(file.root());
   }
@@ -121,7 +122,7 @@ std::string update(
     result.append(rows);
     result.push_back('}');
   }
-  if (result.size() > limits::file_bytes) {
+  if (result.size() + reserved > limits::file_bytes) {
     return {};
   }
   return result;

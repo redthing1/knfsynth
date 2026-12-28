@@ -10,9 +10,12 @@ using recordings = std::map<std::string, recording_ptr, std::less<>>;
 
 using table_cache = std::map<std::pair<node_id, stroke>, drawing_data>;
 
+using cycle_rows = std::span<const wavetable::cycle* const>;
+
 struct editor_drawings {
   const table_cache* previous{};
   std::span<const drawing_data> supplied{};
+  cycle_rows cycles{};
 };
 
 struct macro_slot {
@@ -33,7 +36,9 @@ struct result {
   bool drum{};
 };
 
-result open(std::string_view file, recordings* collected = nullptr);
+result open(
+    std::string_view file, recordings* collected = nullptr, editor_drawings tables = {}
+);
 
 // editor snapshots may borrow the current document's immutable recordings.
 // only full documents cross file and project boundaries.
@@ -48,7 +53,8 @@ std::string update(
     std::string_view file,
     std::span<const player::edit> edits,
     std::string_view rows = {},
-    std::string_view view = {}
+    std::string_view view = {},
+    std::size_t reserved = 0
 );
 
 const char* validate(std::string_view file, recordings* collected = nullptr);

@@ -35,16 +35,16 @@ std::vector<phase_copy> compose_splits(
 }
 } // namespace
 
-bool session::load(std::string file) {
-  return offer(sound::open(fixed, std::move(file)), true);
+bool session::load(std::string file, const wave_sources& waves) {
+  return offer(sound::open(fixed, std::move(file), waves), true);
 }
 
-bool session::revise(std::string file, revision_options options) {
+bool session::revise(std::string file, revision_options options, const wave_sources& waves) {
   if (!selected) {
     return false;
   }
   auto next = sound::open(
-      selected->kind, std::move(file), options.reuse ? selected.get() : nullptr, &tables
+      selected->kind, std::move(file), waves, options.reuse ? selected.get() : nullptr, &tables
   );
   if (!next) {
     return false;
@@ -126,13 +126,14 @@ bool session::offer(std::unique_ptr<sound> next, bool restart) {
 }
 
 std::unique_ptr<player::program> session::prepare_audition(
-    std::string_view file, bool reuse, audition_scope scope
+    std::string_view file, bool reuse, audition_scope scope, const wave_sources& waves
 ) const {
-  if (!selected) {
+  if (!selected || file.size() + waves.reserved() > limits::file_bytes) {
     return {};
   }
-  auto next =
-      reuse ? document::snapshot(file, selected->samples->audio, true) : document::open(file);
+  const document::editor_drawings drawings{.previous = &tables, .cycles = waves.cycles()};
+  auto next = reuse ? document::snapshot(file, selected->samples->audio, true, drawings)
+                    : document::open(file, nullptr, drawings);
   const bool compatible =
       scope == audition_scope::sound ? selected->same_device(next) : selected->matches(next);
   if (!compatible) {
@@ -147,20 +148,23 @@ void session::remember_view(std::string state) {
   }
 }
 
-bool session::remember(std::string file) {
+bool session::remember(std::string file, const wave_sources& waves) {
   // a completed value gesture already reached the player. only the saved
   // document changes. leave the graph and all voice memory alone.
-  if (!selected || !selected->can_link(file)) {
+  if (!selected || !selected->can_link(file, waves.reserved())) {
     return false;
   }
   if (!output.synth) {
-    return revise(std::move(file), {.reuse = true});
+    return revise(std::move(file), {.reuse = true}, waves);
   }
-  const auto info = document::snapshot(file, selected->samples->audio, false);
+  const auto info = document::snapshot(
+      file, selected->samples->audio, false, {.previous = &tables, .cycles = waves.cycles()}
+  );
   if (!selected->matches(info)) {
     return false;
   }
   selected->file = std::move(file);
+  selected->waves = waves;
   selected->editor_view.clear();
   selected->linked = true;
   return true;
@@ -186,12 +190,13 @@ bool session::activate(double rate, player::note_listener* listener) {
     return false;
   }
   if (!selected->graph) {
+    const document::editor_drawings drawings{
+        .previous = &tables, .cycles = selected->waves.cycles()
+    };
     auto decoded =
         selected->linked
-            ? document::snapshot(
-                  selected->file, selected->samples->audio, true, {.previous = &tables}
-              )
-            : document::open(selected->file, &selected->samples->audio);
+            ? document::snapshot(selected->file, selected->samples->audio, true, drawings)
+            : document::open(selected->file, &selected->samples->audio, drawings);
     selected->graph = std::move(decoded.sound);
     if (!selected->graph) {
       return false;

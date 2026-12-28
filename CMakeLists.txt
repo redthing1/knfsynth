@@ -156,6 +156,7 @@ else()
     src/host/native/performance.cpp
     src/host/native/session.cpp
     src/host/native/sound.cpp
+    src/host/native/waves.cpp
   )
   target_link_libraries(knf_native PUBLIC knf_document PRIVATE knf_json)
   knf_warnings(knf_native)

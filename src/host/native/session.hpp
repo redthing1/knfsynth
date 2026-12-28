@@ -1,5 +1,5 @@
 #pragma once
-#include "document/document.hpp"
+#include "host/native/waves.hpp"
 #include "knf/player/keyboard.hpp"
 
 #include <atomic>
@@ -56,14 +56,15 @@ class sound {
   const device kind;
   bool linked{};
   std::string file;
+  wave_sources waves;
   std::string editor_view;
   std::unique_ptr<player::program> graph;
   std::vector<player::phase_copy> phases;
   version stamp{};
 
   void bind(parameter&, unsigned id, node_id, module_kind, std::string_view key);
-  sound(std::string, document::result, std::shared_ptr<sample_set>, bool);
-  bool can_link(std::string_view body);
+  sound(std::string, document::result, std::shared_ptr<sample_set>, bool, const wave_sources&);
+  bool can_link(std::string_view body, std::size_t reserved);
   bool same_device(const document::result&) const noexcept;
   bool matches(const document::result&) const noexcept;
 
@@ -78,6 +79,7 @@ public:
   static std::unique_ptr<sound> open(
       std::optional<device>,
       std::string,
+      const wave_sources& waves = {},
       sound* previous = nullptr,
       const document::table_cache* tables = nullptr
   );
@@ -149,13 +151,13 @@ public:
   session(const session&) = delete;
   session& operator=(const session&) = delete;
 
-  bool load(std::string file);
-  bool revise(std::string file, revision_options options = {});
-  bool remember(std::string file);
+  bool load(std::string file, const wave_sources& waves = {});
+  bool revise(std::string file, revision_options options = {}, const wave_sources& waves = {});
+  bool remember(std::string file, const wave_sources& waves = {});
   drawing_data* last_table(node_id, stroke) noexcept;
   void remember_view(std::string state);
   std::unique_ptr<player::program> prepare_audition(
-      std::string_view file, bool reuse, audition_scope scope
+      std::string_view file, bool reuse, audition_scope scope, const wave_sources& waves = {}
   ) const;
   parameter::binding publish(const player::edit&) noexcept;
   bool activate(double sample_rate, player::note_listener* listener = nullptr);
