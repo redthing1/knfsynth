@@ -1,3 +1,4 @@
+import { defs, referenceBpm, noteLengths } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 
 // hold and the envelope run in part time. onset and an external key-up stay on the ruler.
@@ -27,14 +28,77 @@ export function partClock(age, gate, onset, duration) {
   }
 }
 
-export function scaledTime(session, m, key) {
+const quarter = 60000 / referenceBpm
+const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
+
+export function noteName(time) {
+  return steps.find((step) => Math.abs(step.time - time) < 1e-7)?.name
+}
+
+function parseBeats(text) {
+  const raw = text
+    .trim()
+    .replace('−', '-')
+    .replace(',', '.')
+    .replace(/\s*(beats?|b)$/i, '')
+  const name = raw.replace(/^[-+]/, '').toUpperCase()
+  if (Object.hasOwn(noteLengths, name))
+    return (raw[0] === '-' ? -1 : 1) * noteLengths[name] * quarter
+  return raw ? Number(raw) * quarter : NaN
+}
+
+const beatUnits = {
+  unit: 'beats',
+  format(value) {
+    const name = noteName(Math.abs(value))
+    if (name) return (value < 0 ? '−' : '') + name
+    return Number((value / quarter).toPrecision(4)) + ' b'
+  },
+  parse: parseBeats
+}
+
+export function beatSettings(s, m, key) {
+  if (m.kind === 'route' && key === 'amount') return beatSettings(s, s.byId.get(m.to), m.key)
+  if (key === 'time' && defs[m.kind].sync && s.val(m, 'sync')) return beatUnits
+}
+
+// switching units keeps the base duration. picking a note sets
+// the same continuous control to an exact beat length, in one edit.
+export function timeChoices(s, m, bpm) {
+  const synced = !!s.val(m, 'sync')
+  const time = s.val(m, 'time')
+  const scale = referenceBpm / bpm
+  const { min, max } = defs[m.kind].time
+  const clip = (v) => Math.max(min, Math.min(max, v))
+  const free = synced ? time * scale : time
+  const beats = synced ? time : time / scale
+  const choices = [
+    { name: 'Milliseconds', time: clip(free), sync: 0 },
+    { name: 'Beats', time: clip(beats), sync: 1 },
+    ...steps.filter((step) => step.time <= max).map((step) => ({ ...step, sync: 1 }))
+  ]
+  const current = synced ? (noteName(time) ?? 'Beats') : 'Milliseconds'
+  const selected = choices.findIndex((c) => c.name === current)
+  const apply = (i) => {
+    if (i === selected) return
+    const next = choices[i]
+    s.edit(m.name + ' · ' + next.name, () => {
+      s.update(m, 'sync', next.sync)
+      s.update(m, 'time', next.time)
+    })
+  }
+  return { choices, selected, apply }
+}
+
+export function scaledTime(session, m, key, bpm = session.p.seq.bpm) {
+  const scale = beatSettings(session, m, key) ? referenceBpm / bpm : 1
   if (m.kind === 'amp' && ['a', 'd', 'r', 'length'].includes(key)) {
     return session.val(m, 'duration') / 100
   }
   const sweep =
     (m.kind === 'bank' || m.kind === 'field') && key === 'time' && !session.val(m, 'clock')
   if (sweep || (m.kind === 'pulse' && key === 'motion')) {
-    return session.val(session.owners.get(m.id).amp, 'duration') / 100
+    return (scale * session.val(session.owners.get(m.id).amp, 'duration')) / 100
   }
-  return 1
+  return scale
 }

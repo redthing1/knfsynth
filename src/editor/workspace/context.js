@@ -35,6 +35,7 @@ const tint = (n, m) => {
 
 const get = (id) => editor.session.byId.get(id)
 const part = (id) => editor.session.owners.get(id)
+export const tempo = () => editor.audio?.info?.hostBpm || editor.session.p.seq.bpm
 const val = (m, k) => editor.session.val(m, k)
 const param = (m, k) => editor.session.param(m, k)
 

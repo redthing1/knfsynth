@@ -10,10 +10,11 @@ import { envelopeTimes, scaledTime } from '../model/timing.js'
 import { envelope } from '../modules/envelope.js'
 import { fieldTime, fieldControls } from '../modules/field.js'
 import { partMenu, addMod } from '../workspace/actions.js'
-import { part, val, param, tint, editor } from '../workspace/context.js'
+import { beatMenu } from '../modules/beats.js'
+import { part, val, param, tint, editor, tempo } from '../workspace/context.js'
 import { pair, number, power, source, drag } from '../workspace/controls.js'
 import { solo, tap } from '../workspace/listening.js'
-import { live } from '../workspace/live.js'
+import { live, timed } from '../workspace/live.js'
 import { openBank, open, setView } from '../workspace/navigation.js'
 import { read as viewRead } from '../workspace/readout.js'
 
@@ -234,11 +235,11 @@ function fieldRow(m, b) {
     },
     'flat'
   )
-  const title = row('timeline-name', power(m), name, gap(), tap(m))
+  const title = row('timeline-name', power(m), name, gap(), beatMenu(m), tap(m))
   const map = fieldTime(m)
-  const area = live(div('field-clip', map), (n) => {
+  const area = timed(div('field-clip', map), (n) => {
     const scale = 100 / editor.view.zoom,
-      width = val(m, 'time') * scaledTime(editor.session, m, 'time') * scale
+      width = val(m, 'time') * scaledTime(editor.session, m, 'time', tempo()) * scale
     const wait = val(b.amp, 'wait') * scale,
       start = val(m, 'seek') * 0.01
     n.style.clipPath = 'inset(0 0 0 ' + wait + '%)'

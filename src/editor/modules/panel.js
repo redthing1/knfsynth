@@ -38,6 +38,7 @@ import { bankLink } from './bank.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
+import { beatMenu } from './beats.js'
 import { routing } from './operators.js'
 import { unison } from './unison.js'
 import { takeChooser } from './take.js'
@@ -157,12 +158,9 @@ function cap(m, big, stack) {
     if (sel) n.append(sel)
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
-  if (
-    m.kind === 'field' ||
-    m.kind === 'take' ||
-    (m.kind === 'bank' && val(m, 'partials').points.length > 1)
-  )
-    n.append(choice(m, 'clock', { arrows: false }))
+  const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
+  if (scan || m.kind === 'take') n.append(choice(m, 'clock', { arrows: false }))
+  if (m.kind === 'echo' || (scan && scanDials(m).includes('time'))) n.append(beatMenu(m))
   if (m.kind === 'ladder') n.append(choice(m, 'poles', { arrows: false }))
   if (['filter', 'body', 'drive', 'chorus'].includes(m.kind))
     n.append(choice(m, m.kind === 'body' ? 'mode' : 'type', { arrows: false }))

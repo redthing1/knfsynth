@@ -12,7 +12,8 @@ function control(s, path) {
     !m ||
     ['transport', 'event', 'input'].includes(m.kind) ||
     path !== address(m, key) ||
-    key === 'on'
+    key === 'on' ||
+    key === 'sync'
   )
     return
   const d = spec(s.p, m, key)

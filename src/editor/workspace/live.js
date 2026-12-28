@@ -1,5 +1,5 @@
 import { $$ } from '../fabric/elements.js'
-import { editor, part } from './context.js'
+import { editor, part, tempo } from './context.js'
 
 function triggerAge(info, b) {
   if (!info?.count) return -1
@@ -44,6 +44,17 @@ function motion(n, paint) {
   n.tick = (msg) => paint(msg, n)
   watch(n)
   return n
+}
+
+export function timed(n, paint) {
+  let bpm
+  live(n, () => {
+    bpm = tempo()
+    paint(n)
+  })
+  return motion(n, () => {
+    if (bpm !== tempo()) n.reactive()
+  })
 }
 
 function animate(info) {

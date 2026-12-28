@@ -3,7 +3,9 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { engine, math } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
-const { addPart, addSource, route, addMod } = require('../../src/editor/model/compose.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { timeChoices, scaledTime } = require('../../src/editor/model/timing.js')
+const { addPart, addSource, route, addMod, addPad } = require('../../src/editor/model/compose.js')
 const { defs } = require('../../src/knf/patch/catalog.js')
 
 const rate = 48000
@@ -124,4 +126,70 @@ test('beat LFO reads dotted and triplet periods without renumbering old patches'
     lfo.division = division
     assert.ok(Math.abs(math.duration(p, lfo) - (beats * 60) / 90) < 1e-10)
   }
+})
+
+test('changing time units, undo and signed travel modulation all use the chosen clock', () => {
+  const patch = build('Curve')
+  const layer = addPart(patch, 'bank', 'Ring', '', { time: 250 })
+  route(patch, 'pressure', layer.sources[0], 'time', -125)
+  const changes = []
+  const s = new Session(patch, (type, details) => {
+    if (type === 'structure') changes.push(details.edits)
+  })
+  const ring = () => s.p.parts[0].sources[0]
+  const choose = (name, bpm) => {
+    const { choices, apply } = timeChoices(s, ring(), bpm)
+    apply(choices.findIndex((c) => c.name === name))
+  }
+  assert.equal(s.param(ring(), 'time').format(), '250 ms')
+  choose('Beats', 90)
+  assert.equal(changes.length, 1)
+  assert.deepEqual(changes[0].map((c) => c.key).sort(), ['sync', 'time'])
+  assert.equal(s.param(ring(), 'time').format(), '1/16.')
+  assert.ok(Math.abs(scaledTime(s, ring(), 'time', 90) * ring().time - 250) < 1e-9)
+  assert.equal(s.param(s.p.links[0], 'amount').format(), '−1/16')
+  assert.ok(Math.abs(s.param(s.p.links[0], 'amount').parse('−1/8t') + 500 / 3) < 1e-9)
+  const duration = s.param(ring(), 'time')
+  assert.equal(duration.parse('1/8.'), 375)
+  assert.equal(duration.parse('0,7 beats'), 350)
+  assert.ok(Number.isNaN(duration.parse('1/0')))
+  choose('1/8.', 90)
+  choose('Milliseconds', 100)
+  assert.equal(s.param(ring(), 'time').format(), '450 ms')
+  s.undo()
+  assert.equal(s.param(ring(), 'time').format(), '1/8.')
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p, patch)
+})
+
+test('a beat division can belong to a single stroke, with no change to its partner', () => {
+  const patch = build('Hits', 'Drum')
+  const pad = addPad(patch, 'Knock', 42)
+  addPart(patch, 'field', 'Tail', pad.id, { time: 70 })
+  const s = new Session(patch)
+  s.select(pad.id, 'B')
+  const air = s.group[0].sources[0]
+  const { choices, apply } = timeChoices(s, air, 100)
+  apply(choices.findIndex((c) => c.name === '1/8T'))
+  assert.equal(s.param(air, 'time').format(), '1/8T')
+  assert.equal(s.val(air, 'sync'), 1)
+  s.select(pad.id, 'A')
+  assert.equal(s.param(air, 'time').format(), '70 ms')
+  assert.equal(s.val(air, 'sync'), 0)
+  s.undo()
+  assert.deepEqual(s.p.local, {})
+})
+
+test('the menu and arrow keys step by length while saved divisions keep their values', () => {
+  const patch = build('Sweep')
+  addPart(patch)
+  addMod(patch, 'lfo', 'Beat', { clock: 3, division: 2 })
+  const s = new Session(patch)
+  const param = s.param(s.p.mods[0], 'division')
+  assert.equal(param.format(), '1/4')
+  param.nudge(-1)
+  assert.equal(param.format(), '1/8.')
+  param.nudge(1)
+  assert.equal(param.value, 2)
 })

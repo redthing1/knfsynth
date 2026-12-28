@@ -44,6 +44,7 @@ import { changeHistory, historyButtons, renderTop } from './toolbar.js'
 const views = recall.layouts
 
 let previousStep = -1,
+  hostBpm,
   ticking = false,
   lastHit
 
@@ -159,7 +160,8 @@ function update(info) {
     }
     if (m.preview) return
     const idle = !m.count && m.peak < 0.00001 && !Object.keys(m.steps).length
-    if (idle && editor.sleeping) return
+    if (idle && editor.sleeping && m.hostBpm === hostBpm) return
+    hostBpm = m.hostBpm
     editor.sleeping = idle
     animate(m)
   })

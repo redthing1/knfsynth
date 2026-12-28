@@ -1,0 +1,37 @@
+import { referenceBpm, echoLimit } from '../../knf/patch/catalog.js'
+import { span, button } from '../fabric/elements.js'
+import { openMenu } from '../fabric/menu.js'
+import { ms } from '../fabric/parameter.js'
+import { noteName, timeChoices } from '../model/timing.js'
+import { editor, val, tempo } from '../workspace/context.js'
+import { field } from '../workspace/controls.js'
+import { live } from '../workspace/live.js'
+
+export function beatMenu(m) {
+  const s = editor.session
+  const name = m.name + ' · Beat sync'
+  const menu = button(name, { style: 'select' })
+  menu.setAttribute('aria-haspopup', 'listbox')
+  menu.setAttribute('aria-expanded', 'false')
+  menu.addEventListener('click', () => {
+    const bpm = tempo()
+    const { choices, selected, apply } = timeChoices(s, m, bpm)
+    const entries = choices.map(({ name, sync, time }) => {
+      const duration = sync ? (time * referenceBpm) / bpm : time
+      const limited = m.kind === 'echo' && duration > echoLimit
+      return { name, hint: limited ? ms(echoLimit) + ' max' : ms(duration) }
+    })
+    openMenu(menu, name, entries, selected, apply)
+  })
+  const view = span('kf-select beat-menu', menu)
+  const control = field(m, 'sync', view, s.applies(m))
+  return live(control, () => {
+    const sync = !!val(m, 'sync')
+    const label = sync ? noteName(val(m, 'time')) || 'Beat' : 'ms'
+    menu.classList.toggle('synced', sync)
+    if (menu.textContent !== label) {
+      menu.textContent = label
+      menu.setAttribute('aria-label', name + ', ' + label)
+    }
+  })
+}

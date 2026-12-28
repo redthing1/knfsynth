@@ -18,6 +18,7 @@ import { Parameter, fmt } from '../fabric/parameter.js'
 import { canvas, svg, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { bank } from '../model/bank.js'
+import { beatMenu } from './beats.js'
 import { clamp } from '../model/patch.js'
 import { val, part, get, editor } from '../workspace/context.js'
 import { pair, choice, knob, segments, drag } from '../workspace/controls.js'
@@ -464,7 +465,11 @@ function bankEditor(m) {
     n > 1
       ? div(
           'bank-scan',
-          choice(m, 'clock', { arrows: false }),
+          row(
+            'scan-clock',
+            choice(m, 'clock', { arrows: false }),
+            controls.includes('time') && beatMenu(m)
+          ),
           row('rotaries', ...controls.map((k) => knob(m, k)))
         )
       : null

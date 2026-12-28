@@ -50,6 +50,21 @@
   --knf-select-width: 76px;
   --knf-button: 18px;
 }
+.knf .kf-select.beat-menu {
+  --knf-select-width: 48px;
+  --knf-button: 18px;
+}
+.knf .beat-menu .select {
+  padding-inline: 2px;
+}
+.knf .beat-menu .select.synced {
+  color: var(--knf-ink);
+  background: var(--knf-pressed);
+}
+.knf .scan-clock .kf-select:not(.beat-menu),
+.knf .module:is(.bank, .field) .module-title .kf-select:not(.beat-menu) {
+  --knf-select-width: 58px;
+}
 .knf .module-title .pin .kf-icon {
   height: 13px;
   width: 13px;

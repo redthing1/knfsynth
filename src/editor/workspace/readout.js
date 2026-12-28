@@ -2,9 +2,9 @@ import { oscillatorUse } from '../model/assignment.js'
 import { span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { choke } from '../model/choke.js'
-import { scaledTime } from '../model/timing.js'
+import { scaledTime, beatSettings } from '../model/timing.js'
 import { title } from '../model/patch.js'
-import { get, editor, strokeLabel } from './context.js'
+import { get, editor, strokeLabel, tempo } from './context.js'
 
 function read(name, value, scope) {
   const n = $('#value')
@@ -58,13 +58,14 @@ function showParam(p) {
   const s = editor.session,
     m = p.node
   if (!m) return
+  if (p.key === 'sync') p = s.param(m, 'time')
   const raw = title(s.p, m, p.key)
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
   const role = oscillatorUse(editor.session, target, key)
-  const factor = scaledTime(s, m, p.key)
+  const factor = scaledTime(s, m, p.key, tempo())
   const value =
-    factor !== 1 && p.value
+    (factor !== 1 || beatSettings(s, m, p.key)) && p.value
       ? p.format() + ' → ' + ms(p.value * factor)
       : [p.format(), p.secondary()].filter(Boolean).join(' · ')
   read(raw, [value, role?.label].filter(Boolean).join(' · '), editScope(m))

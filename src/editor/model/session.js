@@ -1,6 +1,7 @@
 import { canFeed } from './oscillators.js'
 import { fields, shapes, audioLinks, labels } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
+import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
 import { validate } from './material.js'
@@ -496,6 +497,7 @@ class Session {
     const scope = this.scopeFor(m)
     const p = new Parameter({
       ...def,
+      ...beatSettings(this, m, k),
       alternate: this.depthUnits(m, k),
       initial: read(this.p, m, k, scope),
       home: def.initial,

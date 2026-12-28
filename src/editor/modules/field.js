@@ -5,9 +5,9 @@ import { canvas, svg } from '../fabric/plot.js'
 import { bank, fieldBands } from '../model/bank.js'
 import { clamp } from '../model/patch.js'
 import { scaledTime } from '../model/timing.js'
-import { val, editor } from '../workspace/context.js'
+import { val, editor, tempo } from '../workspace/context.js'
 import { pair, drag } from '../workspace/controls.js'
-import { activePlot, live, refresh } from '../workspace/live.js'
+import { activePlot, live, refresh, timed } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 
@@ -17,7 +17,9 @@ const frames = (m) => (m.kind === 'bank' ? val(m, 'partials').points : val(m, 'p
 // physical duration until the user chooses a playback clock again.
 const manual = (m) => val(m, 'clock') === 3
 const stamp = (m, at) =>
-  manual(m) ? fmt(at * 100) + ' %' : ms(at * val(m, 'time') * scaledTime(editor.session, m, 'time'))
+  manual(m)
+    ? fmt(at * 100) + ' %'
+    : ms(at * val(m, 'time') * scaledTime(editor.session, m, 'time', tempo()))
 function scanDials(m, big = true) {
   if (frames(m).length < 2) return []
   if (manual(m)) return ['seek']
@@ -203,7 +205,7 @@ function controls(m) {
   const plus = icon('Insert an interpolated frame', 'plus', () => add(m))
   plus.disabled = frames(m).length >= limits.frames
   sub.disabled = frames(m).length <= minimum(m)
-  const label = live(
+  const label = timed(
     span('frame-time'),
     (n) => (n.textContent = stamp(m, frames(m)[selected(m)].at))
   )

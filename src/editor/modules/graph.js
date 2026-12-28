@@ -1,7 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, limits } from '../../knf/patch/catalog.js'
 
-import { freq, ms, fmt } from '../fabric/parameter.js'
+import { freq, fmt } from '../fabric/parameter.js'
 import { svg, canvas, curve, fill } from '../fabric/plot.js'
 import { replace } from '../model/compose.js'
 import { clamp, incoming, copy, lookup, read } from '../model/patch.js'
@@ -19,6 +19,7 @@ import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './bank.js'
+import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
 import { recording } from './take.js'
 import { waveform } from './waveform.js'
@@ -276,33 +277,6 @@ function transfer(m) {
     (q) => {
       editor.session.update(m, 'drive', q.x * 36)
       editor.session.update(m, 'mix', 100 * (1 - q.y))
-    }
-  )
-  return g
-}
-
-function delayPlot(m) {
-  const g = canvas('Drag to set echo time and feedback', 'echo')
-  const trace = g.trace('delay-line'),
-    other = g.trace('delay-line dim')
-  const make = (seconds, f, y) =>
-    Array.from({ length: 12 }, (_, i) => {
-      const x = seconds * 180 * (i + 1)
-      return 'M' + x + ' 50v' + y * 45 * f ** i
-    }).join('')
-  live(g, () => {
-    const [left, right, feedback] = math.echo(m)
-    trace(make(left, feedback, -1))
-    other(make(right, feedback, 1))
-    g.text(ms(m.time))
-  })
-  drag(
-    g,
-    'Delay and feedback',
-    () => true,
-    (q) => {
-      editor.session.update(m, 'time', q.x * 2000)
-      editor.session.update(m, 'feedback', 100 * (1 - q.y))
     }
   )
   return g
