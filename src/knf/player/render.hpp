@@ -24,7 +24,7 @@ public:
   bool drives_last(const target& destination) const noexcept {
     return destination.follows_last([this](unsigned slot) {
       if (slot < input_count) {
-        return ids::inputs[slot] == ids::key;
+        return ids::inputs[slot] == ids::key || ids::inputs[slot] == ids::damp;
       }
       return slot < input_count + count && sampled[slot - input_count].per_note;
     });

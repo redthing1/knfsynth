@@ -69,6 +69,10 @@ inline double touch(double velocity, double curve, double floor_percent) noexcep
   return minimum + (1 - minimum) * bend(velocity, factor(curve));
 }
 
+inline double retained_gain(double velocity, double full_cut) noexcept {
+  return velocity >= full_cut ? 0 : smoothstep(1 - velocity / full_cut);
+}
+
 // finish the table before audio starts.
 struct sine_table {
   static constexpr unsigned period = 4096;

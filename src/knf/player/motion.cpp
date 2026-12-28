@@ -81,6 +81,7 @@ void motion::apply(
   clock.gate = 1000. * (v.playing.gate - v.start) / time.rate;
   clock.beats.advance(time, clock.age, clock.gate);
   controls.input(ids::key) = signal::unit((pitch - 24) / 72);
+  controls.input(ids::damp) = v.fade.damping(time.first);
   live.apply(controls);
 
   const auto& plan = patch.modulation();

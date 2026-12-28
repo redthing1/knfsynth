@@ -336,6 +336,38 @@ test('A second hand can damp a released drum, even after a live threshold edit',
   assert.equal(tail(96), 0)
 })
 
+test('A damping gesture bends the ringing body, including while listening to that pad alone', () => {
+  const p = build('Grip', 'Drum')
+  const receiver = addPad(p, 'Skin', 48, 'Hand', 'Tip', 'Hand')
+  const grip = addPad(p, 'Grip', 50, 'Stop', 'Press', 'Hand')
+  Object.assign(receiver, { chokeMode: 'receive', cutAt: 96, cutTime: 80 })
+  grip.chokeMode = 'send'
+  const b = addPart(p, 'contact', 'Head', receiver.id, {}, { length: 12, r: 8 })
+  const body = insert(p, b, 'body', { key: 0, tune: 300, decay: 1800, mix: 100 })
+  route(p, 'damp', body, 'tune', 12)
+  addPart(p, 'contact', 'Hand', grip.id)
+
+  const a = host(p)
+  a.post({ type: 'solo', id: receiver.id })
+  const pitch = () => a.info().controls[body.id][fields.body.indexOf('tune')]
+  a.on(48, 'strike')
+  a.run(120)
+  a.off('strike')
+  a.on(50, 'first', 48)
+  a.run(40)
+  assert.ok(pitch() > 345 && pitch() < 365)
+  a.run(52)
+  const half = math.damping(48, receiver.cutAt)
+  assert.equal(half, 0.5)
+  assert.ok(Math.abs(pitch() - 300 * 2 ** half) < 0.001)
+  a.change(receiver, 'cutTime', 16)
+  a.on(50, 'second', 48)
+  a.run(22)
+  assert.ok(Math.abs(pitch() - 300 * 2 ** 0.75) < 0.001)
+  a.on(50, 'stop', 96)
+  assert.equal(energy(a.run(60).slice(1400)), 0)
+})
+
 test('A live edit can renumber choke groups without retargeting the open hat', () => {
   const p = library.get('kit').open().patch
   const [kick, , shut, open] = p.pads

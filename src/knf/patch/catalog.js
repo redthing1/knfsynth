@@ -304,6 +304,16 @@ const contactPoint = {
   sweep: { ...time('Glide', 4, 400, 0.08), digits: 2 },
   seed: number('Grain', 1, 1, 65535, '', 0, { step: 1 })
 }
+
+const restrike = number('Re-strike', 0, 0, 500, 'ms', 0, {
+  digits: 1,
+  hint: 'Same pitch only · 0 lets it ring'
+})
+const cutAt = number('Full cut at', 1, 1, 127, '', 0, {
+  step: 1,
+  hint: 'Softer hits damp the ringing note'
+})
+
 const defs = {
   part: {
     on: toggle,
@@ -320,9 +330,11 @@ const defs = {
     level: number('Level', 0, -48, 12, 'dB', 0, { digits: 1 }),
     pan: number('Pan', 0, -100, 100, '%', 0, { digits: 1 }),
     note: number('Pitch', 48, 12, 108, '', 0, { step: 1 }),
-    cutAt: number('Full cut at', 1, 1, 127, '', 0, {
-      step: 1,
-      hint: 'Softer hits damp instead of cutting'
+    cutAt,
+    restrike,
+    cutTime: number('Damping', 8, 0.1, 500, 'ms', 0, {
+      digits: 1,
+      hint: 'Time to damp a ringing hit'
     })
   },
   osc: {
@@ -568,10 +580,11 @@ const defs = {
     tune: number('Transpose', 0, -24, 24, 'st', 0, { step: 1 }),
     mode: choice('Playing', ['Poly', 'Mono', 'Legato']),
     glide: number('Glide', 65, 0, 1600, 'ms', 0, { digits: 1 }),
-    restrike: number('Re-strike', 0, 0, 500, 'ms', 0, { digits: 1 }),
+    restrike,
     voices: number('Voices', 16, 1, 24, '', 0, { step: 1 }),
     velocity: number('Touch', 0, -100, 100, '%', 0, { digits: 1 }),
-    floor: number('Floor', 11.5, 0, 100, '%', 0, { digits: 1 })
+    floor: number('Floor', 11.5, 0, 100, '%', 0, { digits: 1 }),
+    cutAt
   },
   transport: {
     bpm: number('Tempo', 112, 45, 200, 'bpm', 0, { step: 1 }),
@@ -710,12 +723,12 @@ const envelopes = ['env', 'contour']
 const modulators = [...envelopes, 'lfo', 'map', 'variation', 'combine', 'macro', 'repeat']
 const motionTargets = [...envelopes, 'combine']
 const bipolarSources = ['lfo', 'variation', 'combine']
-const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel']
+const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel', 'Damp']
 const fixed = names.map((name, i) => ({
   id: name.toLowerCase(),
   kind: 'input',
   name,
-  color: ['gold', 'lime', 'pink', 'blue', 'violet'][i]
+  color: ['gold', 'lime', 'pink', 'blue', 'violet', 'green'][i]
 }))
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
@@ -729,8 +742,8 @@ const patternLengths = [8, 12, 16, 24, 32, 48, 64, 96, 128]
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const optionalPorts = {
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
-  pad: ['altMax', 'cutAt'],
-  main: ['floor', 'restrike'],
+  pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
+  main: ['floor', 'restrike', 'cutAt'],
   amp: ['duration', 'pitch'],
   env: ['clock'],
   contour: ['sync', 'lift'],

@@ -9,19 +9,20 @@
 namespace knf::player {
 
 namespace {
-double choke_gain(const pad& receiver, int velocity) noexcept {
-  const double cut = receiver.settings.base.cut_at();
-  return velocity >= cut ? 0 : signal::smoothstep(1 - velocity / cut);
+double choke_gain(const control_values& receiver, int velocity) noexcept {
+  return signal::retained_gain(velocity, receiver.cut_at());
 }
 } // namespace
 
-void voice_fade::begin(frame now, double rate, double ms, double retained) noexcept {
+void voice_fade::begin(frame now, double rate, std::optional<touch> hit) noexcept {
+  const auto [ms, retained] = hit.value_or(touch{8, 0});
   const double length = rate * (ms * .001);
   if (target == 0 && now - start + length >= duration) {
     return;
   }
 
   // fresh touches combine even inside an unfinished ramp. never lift a fading tail.
+  stopping = stopping || !hit;
   initial = level(now);
   target *= retained;
   start = now;
@@ -241,11 +242,13 @@ double voices::resolve_choke_tie(const strike& hit, frame now, bool can_layer) n
       continue;
     }
     if (cuts_incoming) {
-      gain *= choke_gain(incoming, prior.playing.trigger.velocity);
+      gain *= choke_gain(incoming.settings.base, prior.playing.trigger.velocity);
       if (!can_layer || gain == 0) {
         return 0;
       }
-    } else if (!can_layer || choke_gain(*prior.drum, hit.key.trigger.velocity) == 0) {
+    } else if (
+        !can_layer || choke_gain(prior.drum->settings.base, hit.key.trigger.velocity) == 0
+    ) {
       retire(i - 1);
     }
   }
@@ -281,7 +284,9 @@ voice_start voices::start(
     return {};
   }
 
-  const bool restrike = !trigger.pad && !output.mode() && output.restrike() > 0;
+  const auto& surface = hit.drum ? hit.drum->settings.base : output;
+  const bool polyphonic = !trigger.pad && !output.mode();
+  const bool restrike = (polyphonic || (hit.drum && !grouped)) && surface.restrike() > 0;
 
   // only held gates occupy positions. a long tail keeps its own offset without
   // displacing the next chord. audio slots can be stolen or retired independently.
@@ -291,19 +296,23 @@ voice_start voices::start(
     auto& v = (*this)[i];
     const bool same_rule = v.playing.rule == hit.key.rule;
     const auto& prior = v.playing.trigger;
-    if (restrike && same_rule && !prior.pad && prior.key == trigger.key) {
-      v.fade.begin(now, rate, output.restrike());
-    }
+
     // a repeat on the same pad must leave its sustained parent alone.
-    if (grouped && v.drum && hit.drum->cuts(*v.drum) &&
-        (!generated || prior.pad != trigger.pad || same_rule)) {
-      const double retained = choke_gain(*v.drum, trigger.velocity);
+    const bool repeated =
+        restrike && same_rule && prior.pad == trigger.pad && prior.key == trigger.key;
+    const bool choked = grouped && v.drum && hit.drum->cuts(*v.drum) &&
+                        (!generated || prior.pad != trigger.pad || same_rule);
+    if (repeated || choked) {
+      const auto& receiver = repeated ? surface : v.drum->settings.base;
+      const double ms = repeated ? receiver.restrike() : receiver.cut_time();
+      const double retained = choke_gain(receiver, trigger.velocity);
       if (v.start == now && retained > 0) {
         v.fade.target *= retained;
       } else {
-        v.fade.begin(now, rate, voice_fade::cut_ms, retained);
+        v.fade.begin(now, rate, voice_fade::touch{ms, retained});
       }
     }
+
     if (prior.pad == trigger.pad && v.held(now)) {
       held_slots |= 1u << v.held_slot;
     }

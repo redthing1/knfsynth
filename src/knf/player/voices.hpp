@@ -4,6 +4,7 @@
 #include "knf/player/timeline.hpp"
 
 #include <bitset>
+#include <optional>
 
 namespace knf::player {
 
@@ -16,11 +17,21 @@ struct key_state {
 };
 
 struct voice_fade {
-  static constexpr double cut_ms = 8;
   frame start{indefinite};
   double duration{}, initial{1}, target{1};
 
-  void begin(frame now, double rate, double ms = cut_ms, double retained = 0) noexcept;
+  bool stopping{};
+
+  struct touch {
+    double ms, retained;
+  };
+
+  void begin(frame now, double rate, std::optional<touch> hit = {}) noexcept;
+
+  // a forced stop must not act like another strike.
+  double damping(frame now) const noexcept {
+    return 1 - (stopping ? initial : level(now));
+  }
 
   bool settled(frame now) const noexcept {
     return start == indefinite || now - start >= duration;

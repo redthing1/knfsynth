@@ -1,6 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { limits, defs } from '../../knf/patch/catalog.js'
 import { addEvent, clean, addPad } from './compose.js'
+import { choke } from './choke.js'
 import { upstream } from './movements.js'
 import { validate } from './material.js'
 import { copy, clamp, incoming, flattenStroke, modules } from './patch.js'
@@ -15,6 +16,20 @@ function audition(p, root, pad = '') {
   addEvent(p, 4, { key: pad ? root : other, pad, alt: !!pad, v: 108, hold: 2 })
 }
 
+// keep the player's timing and velocity controls on saved strips across the change.
+function moveTouch(view, pad, toKeys) {
+  const main = ['main.restrike', 'main.cutAt']
+  const local = [pad.id + '.' + choke.time(pad), pad.id + '.cutAt']
+  const [from, to] = toKeys ? [local, main] : [main, local]
+
+  const paths = view.fields.map((path) => {
+    const slot = from.indexOf(path)
+    return slot < 0 ? path : to[slot]
+  })
+  view.pad = toKeys ? '' : pad.id
+  view.fields = [...new Set(paths)]
+}
+
 function asVoice(source, pad, alt) {
   const p = copy(source)
   const d = p.pads.find((d) => d.id === pad)
@@ -27,6 +42,10 @@ function asVoice(source, pad, alt) {
   const parked = flattenStroke([...modules(p), ...p.links], scope, p.local[scope])
   p.local = {}
   p.main.mode = 0
+  // only a group that cuts its own members has a keyboard equivalent.
+  p.main.restrike = d.restrike
+  if (d.choke) p.main.restrike = choke.mode(d).id === 'both' ? d.cutTime : 0
+  p.main.cutAt = d.cutAt
   let limited = false
   for (const b of p.parts) {
     b.pad = ''
@@ -57,7 +76,10 @@ function asVoice(source, pad, alt) {
       }
     }
   }
-  if (p.views) p.views = p.views.filter((v) => v.pad === d.id).map((v) => ({ ...v, pad: '' }))
+  if (p.views) {
+    p.views = p.views.filter((v) => v.pad === d.id)
+    for (const view of p.views) moveTouch(view, d, true)
+  }
   audition(p, d.note)
   clean(p)
   const roots = new Set(p.mods.map((m) => m.id))
@@ -85,6 +107,8 @@ function asDrum(source, key) {
   p.device = 'Drum'
   const d = addPad(p, p.name, key, 'Hit', 'Alt')
   d.altMax = 0
+  d.restrike = p.main.mode ? 0 : p.main.restrike
+  d.cutAt = p.main.cutAt
   for (const b of p.parts) {
     b.pad = d.id
     const weight = math.zone(b, key, null)
@@ -93,7 +117,7 @@ function asDrum(source, key) {
       b.amp.level = Math.max(defs.amp.level.min, b.amp.level + 20 * Math.log10(weight))
   }
   if (!p.parts.some((b) => b.on)) throw Error('Play a note inside one of the key ranges first')
-  for (const view of p.views || []) view.pad = d.id
+  for (const view of p.views || []) moveTouch(view, d, false)
   p.name = (p.name + ' · Pad').slice(0, limits.name)
   audition(p, key, d.id)
   return validate(p)

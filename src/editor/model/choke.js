@@ -8,6 +8,24 @@ function mode(pad) {
   return modes.find((item) => item.id === (pad.chokeMode ?? 'both'))
 }
 
+function receives(pad) {
+  return !pad.choke || mode(pad).id !== 'send'
+}
+
+function senders(pads, pad) {
+  if (!pad.choke) return [pad]
+  return pads.filter((p) => p.choke === pad.choke && mode(p).id !== 'receive')
+}
+
+function receiver(pads, pad) {
+  if (!pad || receives(pad)) return pad
+  return pads.find((p) => p.choke === pad.choke && receives(p))
+}
+
+function time(pad) {
+  return pad.choke ? 'cutTime' : 'restrike'
+}
+
 function suffix(pad) {
   if (!pad.choke) return ''
   const current = mode(pad)
@@ -20,4 +38,4 @@ function set(pad, group, direction = pad.chokeMode) {
   else delete pad.chokeMode
 }
 
-export const choke = { modes, mode, suffix, set }
+export const choke = { modes, mode, suffix, set, receives, senders, receiver, time }

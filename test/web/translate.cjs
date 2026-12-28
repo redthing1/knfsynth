@@ -5,6 +5,7 @@ const { library, engine: makePlayer } = require('./setup.cjs')
 const { addMod, route, replace, addPart } = require('../../src/editor/model/compose.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { copy: clone } = require('../../src/editor/model/patch.js')
+const { build } = require('../../src/editor/model/create.js')
 const { translate } = require('../../src/editor/model/translate.js')
 const { asVoice, asDrum } = translate
 
@@ -60,6 +61,43 @@ test('Each pad and stroke keeps its sound at velocity boundaries', () => {
       }
     assert.deepEqual(p, before)
   }
+})
+
+test('a soft re-strike keeps its timing through a pad and back to keys', () => {
+  const p = build('Bells')
+  addPart(p, 'osc', 'Bell', '', { shape: 0 }, { d: 650, s: 78 })
+  p.main.restrike = 64
+  p.main.cutAt = 104
+  p.views = [{ name: 'Touch', pad: '', fields: ['main.restrike', 'main.cutAt'] }]
+  const kit = asDrum(p, 60)
+  const pad = kit.pads[0]
+  const keys = asVoice(kit, pad.id, false).patch
+  assert.deepEqual(kit.views[0].fields, [pad.id + '.restrike', pad.id + '.cutAt'])
+  assert.deepEqual(keys.views, p.views)
+  assert.equal(keys.main.restrike, 64)
+  assert.equal(keys.main.cutAt, 104)
+
+  function pair(patch, v) {
+    const player = makePlayer(48000)
+    player.message({ type: 'program', patch, restart: true })
+    const note = (id, velocity) => player.message({ type: 'on', key: 60, v: velocity, id })
+    const out = [new Float32Array(8192), new Float32Array(8192)]
+    note('ring', 107)
+    player.render(out[0].subarray(0, 1024), out[1].subarray(0, 1024))
+    note('touch', v)
+    player.render(out[0].subarray(1024), out[1].subarray(1024))
+    return out
+  }
+  for (const hit of [52, 104]) {
+    const start = pair(p, hit)
+    compare(start, pair(kit, hit), 'on pad')
+    compare(start, pair(keys, hit), 'back on keys')
+  }
+  pad.choke = 'Bell'
+  pad.cutTime = 31
+  assert.equal(asVoice(kit, pad.id, false).patch.main.restrike, 31)
+  pad.chokeMode = 'receive'
+  assert.equal(asVoice(kit, pad.id, false).patch.main.restrike, 0)
 })
 
 test('A recording follows new keys, with its original speed at the pad’s sounding note', () => {

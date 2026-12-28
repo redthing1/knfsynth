@@ -313,6 +313,7 @@ export function plots(api) {
     db: api.gain,
     sin: api.sine,
     frac: api.frac,
+    damping: (v, fullCut) => api.damping(v, fullCut),
     touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
     drive: api.drive,
     gate: (length, release, held, onset, duration = defs.amp.duration.initial) =>
