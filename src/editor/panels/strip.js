@@ -21,7 +21,7 @@ import { knob, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
 import { open, setView, follow, setDock } from '../workspace/navigation.js'
-import { read } from '../workspace/readout.js'
+import { read, scopeMark } from '../workspace/readout.js'
 import { together } from './together.js'
 
 // A strip holds references. It has no DSP and it owns no parameter values.
@@ -203,7 +203,7 @@ function card(c, group) {
     { m, key, path, owner, d } = c
   const source = m.kind === 'route' ? get(m.from) : null
   const target = source ? get(m.to) : m
-  const cap = source ? source.name + ' → ' + title(s.p, target, m.key) : title(s.p, m, key)
+  const cap = title(s.p, m, key)
   const origin = owner ? owner.name : source ? target.name : m.name
   const label =
     owner && constituents(owner).filter((n) => n.kind === m.kind).length > 1 ? m.name : origin
@@ -220,6 +220,7 @@ function card(c, group) {
     'motion-header',
     go,
     gap(),
+    scopeMark(m),
     mark,
     menu(cap + ' on Strip', () => actions(c), '', 'plain')
   )

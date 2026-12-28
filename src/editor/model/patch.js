@@ -40,6 +40,12 @@ function spec(p, m, k) {
 }
 
 function title(p, m, k) {
+  if (m.kind === 'route') {
+    const source = lookup(p, m.from)
+    const destination = title(p, lookup(p, m.to), m.key)
+    const control = k && k !== 'amount' ? ' · ' + spec(p, m, k).name : ''
+    return source.name + ' → ' + destination + control
+  }
   const b = partOf(p, m.id),
     cap = spec(p, m, k)?.name
   return [b && m !== b ? b.name : '', m.kind === 'macro' && cap ? '' : m.name, cap]

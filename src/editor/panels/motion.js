@@ -11,6 +11,7 @@ import { tint, editor } from '../workspace/context.js'
 import { pair, slides, knob, number, choice, power, source } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
+import { scopeMark } from '../workspace/readout.js'
 import { repeatPreview } from './repeat.js'
 
 function sources() {
@@ -29,6 +30,7 @@ function modHead(m) {
   return head(
     'motion-header',
     source(m),
+    scopeMark(m),
     gap(),
     envelopes.includes(m.kind) ? envelope.start(m) : null,
     n,
@@ -101,6 +103,7 @@ function macros(ms) {
     head(
       'motion-header',
       'Macros',
+      scopeMark(ms[0]),
       gap(),
       icon('Add a macro', 'plus', () => addMod('macro'))
     )

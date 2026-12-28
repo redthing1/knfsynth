@@ -30,14 +30,34 @@ function read(name, value, scope) {
   }
 }
 
+// the scope selector belongs to the pad. motion sources and the mix
+// stay shared even when a route into that pad changes for one stroke.
+function editScope(m) {
+  const s = editor.session
+  if (!s.local) return ''
+  if (s.scopeFor(m)) return strokeLabel(s)
+  if (m.kind === 'pad') return m.name
+  if (m.kind === 'event' || m.kind === 'transport') return 'Pattern'
+  return 'Kit'
+}
+
+function scopeMark(m) {
+  const scope = editScope(m)
+  if (!scope) return
+  const mark = span('control-scope', scope)
+  mark.title = editor.session.applies(m)
+    ? 'Edits apply to ' + scope + ' only'
+    : m.kind === 'pad'
+      ? 'Both strokes'
+      : 'Shared across the kit'
+  return mark
+}
+
 function showParam(p) {
   const s = editor.session,
     m = p.node
   if (!m) return
-  const raw =
-    m.kind === 'route'
-      ? get(m.from).name + ' → ' + title(s.p, get(m.to), m.key)
-      : title(s.p, m, p.key)
+  const raw = title(s.p, m, p.key)
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
   const desc = key === 'depth' && !target.to ? 'No target · ' + raw : raw
@@ -46,8 +66,7 @@ function showParam(p) {
     factor !== 1 && p.value
       ? p.format() + ' → ' + ms(p.value * factor)
       : [p.format(), p.secondary()].filter(Boolean).join(' · ')
-  const stroke = s.has(m, p.key) ? strokeLabel(s) : 'Shared'
-  read(desc, value, s.scopeFor(m) ? stroke : '')
+  read(desc, value, editScope(m))
 }
 
-export { read, showParam }
+export { read, showParam, scopeMark }
