@@ -64,6 +64,13 @@
     "bronze": {
       "category": "Struck body"
     },
+    "kiln": {
+      "category": "Struck body",
+      "first": 48,
+      "dock": "Strip",
+      "zoom": 125,
+      "hold": 360
+    },
     "glaze": {
       "title": "Glaze",
       "category": "Bell",

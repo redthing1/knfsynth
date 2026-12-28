@@ -10,10 +10,13 @@ Use the folder beside the browser’s star to add your own files to **Personal**
 
 Click the mark under a control to edit its modulation or choose **+ New**. Click a source to see everything it moves. **Esc** brings you back. Drag a source to another control to connect it.
 
+To split a signal, right-click an effect and choose **Put in parallel**. Use **+** inside a path to insert a processor or **+ Path** to add another return. Drag a processor onto a row or either side of the mixer. Hold the headphones to hear a path before its fader. The thin line below the fader shows the input in grey and the return in green.
+
 ## Try it
 
 | Sound | Edit |
 | --- | --- |
+| [Kiln](web/index.html#kiln/desk) | Start the loop. On A, **Fire** folds only Rim. Switch to [B](web/index.html#kiln/desk/b) to hear it after the three paths rejoin. Try **Glass** and **Heat**. |
 | [Opaline · Tide](web/index.html#opaline/desk/b) | Hold a chord. Click **Tide** above Travel. Drag the loop marker and release a note early. Switch to **A** for the original scan. |
 | [Ripple](web/index.html#ripple/desk) | Turn **Stagger** down until the keys pulse together. Switch to [B](web/index.html#ripple/desk/b) to hear Stutter. |
 | [Relay](web/index.html#relay/desk) | Hold **A + G**. Wire and Contact repeat over a sustained bass. Change an accent. |
