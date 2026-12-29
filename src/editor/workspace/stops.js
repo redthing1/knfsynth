@@ -3,6 +3,7 @@ import { clamp } from '../model/patch.js'
 import { param, signal } from './context.js'
 import { drag, field } from './controls.js'
 import { activePlot } from './live.js'
+import { inspectSettings } from './model_comparison.js'
 import { showParam } from './readout.js'
 
 // a tap lands on the named stop. after a deliberate move the centres
@@ -19,16 +20,24 @@ export function sweepStops(node, m, label, count, set) {
   )
 }
 
-export function namedStops(m, key, options) {
+export function namedStops(m, key, options, preview) {
   const control = param(m, key)
   const stops = options.map((item) => (typeof item === 'string' ? { name: item } : item))
-  const strip = group(control, { style: 'shapes', options: stops })
+  const at = (i) => control.at(i / (stops.length - 1))
+  const inspect = inspectSettings(
+    m,
+    key,
+    preview,
+    stops.map((_, i) => at(i))
+  )
+  const strip = group(control, { style: 'shapes', options: stops, inspect })
   field(m, key, strip, false)
   strip.title = (strip.title || control.name) + ' · Drag between shapes'
   strip.dataset.target = strip.dataset.control
   strip.fieldAt = () => control
+  if (preview) strip.addEventListener('pointerdown', () => preview())
   sweepStops(strip, m, control.name, stops.length, (i) => {
-    control.set(control.at(i / (stops.length - 1)))
+    control.set(at(i))
     showParam(control)
   })
   activePlot(strip, m, (info) => {

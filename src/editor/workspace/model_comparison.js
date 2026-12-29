@@ -1,4 +1,4 @@
-import { holdChoice, neighbour } from '../fabric/choice_hold.js'
+import { compareChoice, holdChoice, neighbour } from '../fabric/choice_hold.js'
 import { exchangeChoice, listenSetting } from '../model/choices.js'
 import { auditionVoice, ownAudition } from './audition.js'
 import { editor } from './context.js'
@@ -10,15 +10,16 @@ export function inspectModels(m, kinds, preview) {
   return inspectCandidates(kinds, prepare, preview, tip)
 }
 
-export function inspectSettings(m, key, preview) {
-  const indices = editor.session.param(m, key).options.map((_, i) => i)
+export function inspectSettings(m, key, preview, stops) {
+  const values = stops ?? editor.session.param(m, key).options.map((_, i) => i)
   const prepare = (value) => listenSetting(editor.session, m, key, value)
-  return inspectCandidates(indices, prepare, preview)
+  // dragging between stops already owns the press. keep M for listening.
+  return inspectCandidates(values, prepare, preview, '', stops ? compareChoice : holdChoice)
 }
 
 // one audition owns the keys for the whole slide. moving between
 // buttons never publishes the original graph between candidates.
-export function inspectCandidates(kinds, prepare, preview, tip = '') {
+export function inspectCandidates(kinds, prepare, preview, tip = '', bind = holdChoice) {
   function begin(stop, press) {
     const { session, audio } = editor
     const voice = auditionVoice(audio)
@@ -49,7 +50,7 @@ export function inspectCandidates(kinds, prepare, preview, tip = '') {
   }
   const group = { begin, preview }
   return (button, i, item) => {
-    holdChoice(button, kinds[i], group, item?.tool)
+    bind(button, kinds[i], group, item?.tool)
     if (item?.trial)
       item.trial.follow = (node) => {
         const other = neighbour(button, node)
@@ -60,6 +61,7 @@ export function inspectCandidates(kinds, prepare, preview, tip = '') {
             candidate: () => prepare(other.modelChoice.kind)
           }
       }
-    button.title = [button.title, tip, 'Hold or M to compare'].filter(Boolean).join(' · ')
+    const hint = bind === holdChoice ? 'Hold or M to compare' : 'M to compare'
+    button.title = [button.title, tip, hint].filter(Boolean).join(' · ')
   }
 }

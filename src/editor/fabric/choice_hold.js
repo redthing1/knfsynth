@@ -40,6 +40,8 @@ function compare(first, press) {
   window.addEventListener('blur', stop, { signal: events.signal })
 
   if (press.type === 'keydown') {
+    // choosing while listening hands the pointer back to the editor.
+    window.addEventListener('pointerdown', stop, options)
     window.addEventListener(
       'keyup',
       (e) => {
@@ -93,16 +95,31 @@ export function compareHovered(e) {
   if (!e.repeat) compare(button, e)
 }
 
-export function holdChoice(button, kind, group, tool) {
+export function compareChoice(button, kind, group, tool) {
   button.dataset.modelChoice = kind
   button.modelChoice = { kind, group, tool }
   const { preview } = group
   if (preview) {
-    for (const event of ['pointerenter', 'focus'])
-      button.addEventListener(event, () => preview(kind))
-    for (const event of ['pointerleave', 'blur']) button.addEventListener(event, () => preview())
+    // releasing pointer capture can send a fresh enter at the end of a drag.
+    // wait for a real move before drawing another alternative.
+    let hovering = false
+    button.addEventListener('pointermove', (event) => {
+      if (hovering || event.buttons || event.pointerType === 'touch') return
+      hovering = true
+      preview(kind)
+    })
+    button.addEventListener('focus', () => preview(kind))
+    button.addEventListener('pointerleave', () => {
+      hovering = false
+      preview()
+    })
+    button.addEventListener('blur', () => preview())
     button.closest('dialog')?.addEventListener('close', () => preview(), { once: true })
   }
+}
+
+export function holdChoice(button, kind, group, tool) {
+  compareChoice(button, kind, group, tool)
   let skip = false
   button.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary) return
