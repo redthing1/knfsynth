@@ -229,7 +229,7 @@
 .cycle-tune .tune-trims {
   width: min(100%, 116px);
 }
-.cycle-tune .pair:nth-child(2) .pair-name {
+.cycle-tune:not(.warp-fields) .pair:nth-child(2) .pair-name {
   display: none;
 }
 .cycle-result .rotaries {

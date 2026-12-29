@@ -19,6 +19,7 @@
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/source_peak.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
+#include "knf/dsp/sources/table.hpp"
 #include "knf/patch/table/spectrum.hpp"
 #include "knf/player/timeline.hpp"
 #include <algorithm>
@@ -279,6 +280,39 @@ double tuned(unsigned kind, double reference) KNF_EXPORT(tuned) {
     return reference;
   }
   return dsp::tuned_hz(read(module_kind(kind)), reference);
+}
+
+const float* warped_cycle(
+    node_id id, unsigned row_count, double hz, double rate, unsigned count
+) KNF_EXPORT(warped_cycle) {
+  if (!row_count || row_count > rows.size() || count < 2 ||
+      count > (wave.buffer.size() - 1) / 2 ||
+      !(hz > 0 && rate >= dsp::minimum_rate && rate <= dsp::maximum_rate)) {
+    return nullptr;
+  }
+
+  // inspect the centre voice at its playing pitch, before stacking or audio inputs.
+  auto node = oscillator(module_kind::table, id, row_count);
+  auto& m = node.base;
+  const dsp::oscillator_rates clock(m, hz, rate);
+  const dsp::render_slice slice{rate, hz, 0, 1};
+  const auto draw = [&](float* out) {
+    dsp::table_bands pass({m, node.drawing}, clock.side_rate);
+    dsp::table_position cursor;
+    dsp::table_scan scan(m, slice, pass, {}, cursor);
+    for (unsigned i = 0; i < count - 1; ++i) {
+      const double phase = double(i) / (count - 1);
+      out[i] = float(scan.render(0, phase).full);
+    }
+    out[count - 1] = out[0];
+    return float(pass.warp.amount / dsp::table_warp::per_percent);
+  };
+
+  auto* out = wave.buffer.data();
+  out[2 * count] = draw(out);
+  m[param::warp] = 0;
+  draw(out + count);
+  return out;
 }
 
 float* peak_grid() KNF_EXPORT(peak_grid) {

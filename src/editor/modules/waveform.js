@@ -2,16 +2,16 @@ import { math } from '../../host/wasm/module.js'
 import { fields, shapes } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { fmt } from '../fabric/parameter.js'
-import { canvas, curve } from '../fabric/plot.js'
-import { clamp, incoming } from '../model/patch.js'
+import { canvas } from '../fabric/plot.js'
+import { incoming } from '../model/patch.js'
 import { notes } from '../model/notes.js'
 import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { val, param, signal, part, editor, sounding, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
-import { sourceTrace } from './source_trace.js'
-import { sourceSpectrum } from './source_spectrum.js'
+import { sourceTrace, fit, waveLine } from './source_trace.js'
+import { sourceScope } from './source_scope.js'
 
 export function waveSettings(node, info) {
   const settings = { kind: node.kind, id: node.id, to: node.to, follows: node.follows }
@@ -19,22 +19,6 @@ export function waveSettings(node, info) {
   const drawing = shapes[node.kind]?.key
   if (drawing) settings[drawing] = val(node, drawing)
   return settings
-}
-
-function waveLine(samples, span, gain) {
-  const intervals = Math.min(samples.length, math.waveSamples) - 1
-  return curve(intervals, (t) => {
-    const at = t * span
-    const i = Math.min(Math.floor(at), samples.length - 2)
-    const value = samples[i] + (at - i) * (samples[i + 1] - samples[i])
-    return clamp(0.5 - gain * value, 0.014, 0.986)
-  })
-}
-
-function fit(gain, samples) {
-  let peak = 0
-  for (const value of samples) peak = Math.max(peak, Math.abs(value))
-  return Math.min(gain, 0.48 / (peak || 1))
 }
 
 export function bindPulseComparison(card) {
@@ -75,7 +59,7 @@ export function waveform(m) {
   const before = m.kind === 'noise' ? null : g.trace('base-line')
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
-  const spectrum = m.kind === 'noise' ? null : sourceSpectrum(g, m, trace, before)
+  const scope = m.kind === 'noise' ? null : sourceScope(g, m, trace, before)
   const dry = pitchReferences(owner, [m])
   const tuning = pitchReferences(owner, [m, ...inputs])
   if (inputs.length) g.title += ' · Dashed before inputs'
@@ -84,7 +68,7 @@ export function waveform(m) {
     g,
     'Shape ' + m.name,
     (point) => {
-      if (spectrum?.editing()) return spectrum.begin(point)
+      if (scope?.editing()) return scope.begin(point)
       const { w, h } = point
       const a = param(m, x),
         b = param(m, y)
@@ -103,6 +87,10 @@ export function waveform(m) {
   function frame(info) {
     const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
     const tone = waveSettings(m, info)
+    const rate = editor.audio?.sampleRate || 48000
+    const key = soundingPitch(owner, info)
+    if (scope?.warping()) return { tone, inputs: dry.map(pitch), rate, key }
+
     const nodes = inputs.map((node) => waveSettings(node, info))
     nodes.push(...tuning.map(pitch))
 
@@ -115,16 +103,16 @@ export function waveform(m) {
       tone,
       inputs: nodes,
       dry: reference,
-      rate: editor.audio?.sampleRate || 48000,
-      key: soundingPitch(owner, info),
+      rate,
+      key,
       duration: signal(owner.amp, 'duration', info?.controls)
     }
   }
 
   function pitchLabel(info) {
-    if (!spectrum) return
+    if (!scope) return
     const hz = math.tuned(waveSettings(m, info), math.hz(soundingPitch(owner, info)))
-    spectrum.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
+    scope.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
   }
 
   function project({ tone, rate, inputs, key, duration, scale }) {
@@ -149,16 +137,16 @@ export function waveform(m) {
     const wave = layer === motion ? liveWave(f, edited) : main(f, edited)
     layer(wave.path)
     if (coupled)
-      spectrum.caption(fmt(wave.hz) + ' Hz', ' · ' + fmt((wave.span * 1000) / f.rate) + ' ms')
+      scope.caption(fmt(wave.hz) + ' Hz', ' · ' + fmt((wave.span * 1000) / f.rate) + ' ms')
 
     if (layer === motion || !before) return
     before(f.dry ? reference({ ...f, ...f.dry, scale: wave.scale }, edited).path : '')
   }
 
   function update(info, meter) {
-    if (spectrum?.enabled()) {
+    if (scope?.enabled()) {
       motion?.('')
-      spectrum.paint(frame(info), !meter)
+      scope.paint(frame(info), !meter)
       return
     }
     if (!coupled) pitchLabel(info)
@@ -173,10 +161,10 @@ export function waveform(m) {
 
   let playing = false
   live(g, () => update(playing ? editor.audio.info : null, false))
-  if (coupled || animated || spectrum)
+  if (coupled || animated || scope)
     active(g, m, (info) => {
       playing = !!info
       update(info, true)
     })
-  return spectrum ? [g, spectrum.footer] : g
+  return scope ? [g, scope.footer] : g
 }

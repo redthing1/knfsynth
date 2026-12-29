@@ -1,12 +1,7 @@
-import { peakControls } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
-import { icon, pressed, row, short, span, mark } from '../fabric/elements.js'
 import { fmt, freq } from '../fabric/parameter.js'
-import { incoming } from '../model/patch.js'
-import { editor, val } from '../workspace/context.js'
-import { refresh } from '../workspace/live.js'
 import { sourceTrace } from './source_trace.js'
-import { level, nearest, peakEditor, position } from './peak.js'
+import { level, nearest, position } from './peak.js'
 
 const guides =
   [0, -20, -40].map((db) => 'M0 ' + 100 * level(db) + 'H360').join('') +
@@ -40,40 +35,28 @@ function spectrum({ tone, rate, inputs, key, duration }) {
   return bars(math.sourceSpectrum(tone, rate, inputs, key, duration))
 }
 
-export function sourceSpectrum(plot, source, trace, before) {
-  const id = source.id + '.peaks'
-  const state = editor.view.frames
-  const enabled = () => !!state[id]
+export function sourceSpectrum(plot, trace, before, button, caption) {
   const measure = sourceTrace(spectrum)
   const reference = sourceTrace(spectrum)
   const grid = plot.trace('peak-grid')
   plot.svg.prepend(grid.element)
   const focus = plot.trace('peak-focus')
-  const label = span('source-reading')
-  const value = span('reading-value')
-  const detail = span('reading-detail')
-  label.append(value, detail)
-  const button = icon('Spectrum · ' + source.name, 'tone', () => setMode(!enabled()))
-  const editing = () => state[id] === 'edit'
-  const edit = short('Edit peak · ' + source.name, 'Peak', () => setMode(editing() ? true : 'edit'))
-  const footer = row('wave-caption', label, edit, button)
-  const linked = incoming(editor.session.p, source.id, 'peakGain').length > 0
-  let data, cursor, centre, band, ordinary, hint
+  let data, cursor, centre, band
 
-  function caption(text, extra = '') {
-    const hide = !enabled() && !linked && !val(source, 'peakGain')
-    if (edit.hidden !== hide) edit.hidden = hide
-    if (value.textContent === text && detail.textContent === extra) return
-    value.textContent = text
-    detail.textContent = extra
-    label.title = text + extra
-    button.setAttribute('aria-description', label.title)
+  function show(on, editor) {
+    data = cursor = null
+    band = editor
+    focus('')
+    grid(on ? guides : '')
+    plot.classList.toggle('source-spectrum', on)
+    plot.classList.toggle('peak-open', !!band)
+    button.title = button.getAttribute('aria-label') + (on ? ' · ← → peaks' : '')
   }
 
   function select() {
-    const at = editing() && cursor == null ? position(centre) : cursor
+    const at = band && cursor == null ? position(centre) : cursor
     const point = nearest(data, at)
-    if (editing() && cursor == null && (!point || Math.abs(point.x - at) > 0.012)) {
+    if (band && cursor == null && (!point || Math.abs(point.x - at) > 0.012)) {
       focus('')
       return caption(fmt(centre, 2) + '×  ' + freq(centre * data.hz))
     }
@@ -87,7 +70,7 @@ export function sourceSpectrum(plot, source, trace, before) {
     data = measure(frame, edited)
     trace(data.path)
     let dry = frame.dry
-    if (editing()) {
+    if (band) {
       const { tone, inputs, rate } = frame
       dry = tone.peakGain ? { tone: { ...tone, peakGain: 0 }, inputs } : null
       centre = tone.peakRatio
@@ -96,45 +79,13 @@ export function sourceSpectrum(plot, source, trace, before) {
     if (!dry) before('')
     else {
       const ref = reference({ ...frame, ...dry }, edited)
-      if (editing())
+      if (band)
         ref.ticks ??= ref.points
           .map((p) => 'M' + (360 * p.x - 2.5).toFixed(2) + ' ' + p.y.toFixed(2) + 'h5')
           .join('')
-      before(editing() ? ref.ticks : ref.path)
+      before(band ? ref.ticks : ref.path)
     }
     select()
-  }
-
-  function display() {
-    pressed(button, enabled())
-    pressed(edit, editing())
-    plot.classList.toggle('source-spectrum', enabled())
-    grid(enabled() ? guides : '')
-    button.title = button.getAttribute('aria-label') + (enabled() ? ' · ← → peaks' : '')
-    plot.classList.toggle('peak-open', editing())
-    mark(plot, editing() ? 'Harmonic ↔ · Gain ↕ · Shift for fine' : hint)
-    if (editing() && !band) band = peakEditor(plot, source, ordinary, editing)
-    band?.show()
-  }
-
-  function setMode(mode) {
-    if (mode === state[id]) return
-    if (mode) state[id] = mode
-    else delete state[id]
-    data = cursor = null
-    focus('')
-    display()
-    refresh()
-  }
-
-  plot.attachFields = (body, fields) => {
-    ordinary = fields
-    hint = plot.title
-    body.showField = (key) => {
-      if (Object.hasOwn(peakControls, key)) setMode('edit')
-      else if (editing() && ordinary.querySelector('[data-control$=".' + key + '"]')) setMode(true)
-    }
-    display()
   }
 
   plot.addEventListener('pointermove', (event) => {
@@ -152,7 +103,7 @@ export function sourceSpectrum(plot, source, trace, before) {
   button.addEventListener('keydown', (event) => {
     if (!data?.main || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
-    const x = cursor ?? (editing() ? position(centre) : data.main.x)
+    const x = cursor ?? (band ? position(centre) : data.main.x)
     const next =
       event.key === 'ArrowRight'
         ? data.points.find((p) => p.x > x)
@@ -160,5 +111,5 @@ export function sourceSpectrum(plot, source, trace, before) {
     if (next) cursor = next.x
     select()
   })
-  return { footer, enabled, paint, caption, editing, begin: (point) => band.begin(data, point) }
+  return { show, paint, begin: (point) => band.begin(data, point) }
 }

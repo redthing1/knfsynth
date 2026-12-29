@@ -232,6 +232,31 @@ test('a moving bend stays periodic and leaves the original cycle editable', () =
   assert.deepEqual(sine, cycle('Sine'))
 })
 
+test('Warp shows the cycle on each side of the bend at the current pitch', () => {
+  const { m } = table()
+  Object.assign(m, {
+    cycles: spaced([cycle('Square'), cycle('Sine')]),
+    seek: 33,
+    odd: -12,
+    warp: -80,
+    warpBends: 4.5,
+    warpFocus: 28
+  })
+  const rate = 48000
+  const dry = wave({ ...m, warp: 0 }, m.seek)
+  const wet = wave(m, m.seek)
+  const view = math.warpCycle(m, rate / (math.waveSamples - 1), rate)
+  assert.deepEqual(view.before, dry)
+  assert.deepEqual(view.after, wet)
+  assert.equal(view.depth, m.warp)
+
+  const mid = math.warpCycle(m, 1000, rate)
+  assert.ok(mid.depth > m.warp && mid.depth < 0)
+  const high = math.warpCycle(m, 2000, rate)
+  assert.equal(Math.abs(high.depth), 0)
+  assert.deepEqual(high.after, high.before)
+})
+
 test('redrawing under held keys preserves phase and sends new notes straight to the edit', () => {
   const { p, m } = table()
   Object.assign(m, { unison: 3, stereo: 90, warp: 42 })

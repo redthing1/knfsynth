@@ -6,6 +6,7 @@
 namespace knf::dsp {
 
 struct table_warp {
+  static constexpr double per_percent = .0098;
   double amount{}, bends{1}, focus{};
 
   bool operator==(const table_warp&) const = default;
@@ -61,7 +62,7 @@ inline warp_limit limit_warp(const control_values& m, double step) noexcept {
   const double low = (.16 - step) / .12;
   const double high = (room - 1 - 2.5 * spacing) / (2 * spacing + 2);
   const double headroom = signal::unit(std::min(low, high));
-  const double requested = m.warp() * .0098 * headroom * headroom;
+  const double requested = m.warp() * table_warp::per_percent * headroom * headroom;
   const double depth = std::abs(requested);
 
   // reserve a full pair of sidebands as the bend opens. fade it in only

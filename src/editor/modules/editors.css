@@ -592,6 +592,12 @@
   stroke: var(--knf-signal);
   stroke-width: 1.4;
 }
+.plot .warp-guide {
+  stroke: var(--knf-signal);
+  stroke-width: 1;
+  opacity: 0.45;
+}
+.plot .warp-point,
 .plot.source-spectrum .peak-point {
   background: var(--knf-signal);
 }

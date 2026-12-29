@@ -3,7 +3,7 @@ import { div } from '../fabric/elements.js'
 import { plotPoint } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { param } from '../workspace/context.js'
-import { pair, plotField } from '../workspace/controls.js'
+import { pair } from '../workspace/controls.js'
 import { read } from '../workspace/readout.js'
 
 // keep the low harmonics in the same columns across octaves. the upper
@@ -33,12 +33,11 @@ function response(tone, pitch) {
   return ratios.map((r, i) => plotPoint(position(r), level(curve[i]), i === 0)).join('')
 }
 
-export function peakEditor(plot, source, ordinary, editing) {
+export function peakEditor(plot, source, ordinary) {
   const curve = plot.trace('peak-response')
   const handle = plot.handle('Peak', 'node peak-point')
   handle.element.hidden = true
   let last
-  plotField(plot, source, () => (editing() ? 'peakGain' : null))
   const fields = div(
     ordinary.className + ' peak-fields',
     pair(source, 'peakRatio', 'Harm.'),
@@ -47,9 +46,7 @@ export function peakEditor(plot, source, ordinary, editing) {
   )
   ordinary.after(fields)
 
-  function show() {
-    const on = editing()
-    ordinary.hidden = on
+  function show(on) {
     fields.hidden = !on
     if (!on) {
       last = null

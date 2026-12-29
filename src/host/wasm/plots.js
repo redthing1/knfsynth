@@ -300,6 +300,19 @@ export function plots(api) {
       if (!api.peak_curve(set(m.kind, m), pitch, ratios.length)) throw Error('Invalid source peak')
       return grid
     },
+    warpCycle(m, hz, rate) {
+      const rows = waveData({ ...m, unison: 1, groupClock: followScan })
+      set('table', m)
+      const ptr = api.warped_cycle(nodeNumber(m.id), rows, hz, rate, waveSamples)
+      bind()
+      if (!ptr) throw Error('Invalid phase warp')
+      const data = new Float32Array(buffer, ptr, 2 * waveSamples + 1)
+      return {
+        after: data.subarray(0, waveSamples),
+        before: data.subarray(waveSamples, 2 * waveSamples),
+        depth: data[2 * waveSamples]
+      }
+    },
     waveform: sourcePlot,
     sourceSpectrum(m, rate, inputs = [], key = 60, duration) {
       return sourcePlot(m, rate, inputs, key, duration, 0, true)
