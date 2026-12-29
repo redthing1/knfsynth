@@ -79,6 +79,7 @@
     "rain": { "title": "Rain", "category": "Textures", "style": "Noise wash", "zoom": 4000, "hold": 3000 },
     "crosswind": { "title": "Crosswind", "category": "Textures", "style": "Noise sweep", "first": 36, "hold": 330 },
     "cruise": { "category": "Kits", "style": "Synthwave" },
+    "metro": { "category": "Kits", "style": "Electronic" },
     "pocket": { "category": "Kits", "style": "Funk kit" },
     "slip": { "category": "Breakbeats", "style": "Garage" },
     "rush": { "category": "Breakbeats", "style": "Jungle" },
