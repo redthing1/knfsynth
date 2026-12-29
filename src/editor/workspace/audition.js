@@ -50,26 +50,37 @@ function audition(prepare, report, label) {
     label ? symbol('headphones') : [symbol('right'), 'Hear']
   )
   button.title = (label || 'Hold to listen') + (s.kit && !s.scope ? ' · Shift for alternate' : '')
+  const trial = { button, stop, hold, refresh, play: () => start(), leave, held: () => key }
   let release,
     dialog,
     key,
+    previous,
     sounding = false,
     note = false,
     timeout,
     pressedAt
 
-  function stop() {
-    if (!sounding) return
+  // handing a running loop to another button keeps the patch sounding
+  // until its replacement arrives.
+  function leave() {
     clearTimeout(timeout)
     timeout = undefined
     sounding = false
     key = undefined
+    previous = undefined
+    pressedAt = undefined
     window.removeEventListener('keyup', releaseKey, true)
     window.removeEventListener('blur', stop)
     dialog?.removeEventListener('close', stop)
     release()
     pressed(button, false)
     endNote()
+    if (trial.loop?.current === trial) trial.loop.select()
+  }
+
+  function stop() {
+    if (!sounding) return
+    leave()
     if (editor.session === s) audio.audition(null)
   }
 
@@ -92,23 +103,35 @@ function audition(prepare, report, label) {
 
   function start(event) {
     if (button.disabled || editor.session !== s) return
+    const active = trial.loop?.current
+    // a path change can rebuild the list while space is still down.
+    const press = event || active?.held()
     try {
-      const candidate = prepare()
-      if (!candidate) return
-      release = ownAudition(stop)
-      sounding = true
-      window.addEventListener('blur', stop)
-      dialog = button.closest('dialog')
-      dialog?.addEventListener('close', stop)
-      pressed(button, true)
-      sound(candidate, !!event.shiftKey)
-      pressedAt = event.timeStamp
-      if (event.type === 'keydown') {
-        key = event
+      if (active !== trial) {
+        const candidate = prepare()
+        if (!candidate) {
+          if (!event) active?.stop()
+          return
+        }
+        active?.leave()
+        release = ownAudition(stop)
+        sounding = true
+        window.addEventListener('blur', stop)
+        dialog = button.closest('dialog')
+        dialog?.addEventListener('close', stop)
+        pressed(button, true)
+        sound(candidate, !!press?.shiftKey)
+        if (!note) trial.loop?.select(trial)
+      }
+      previous = event && active
+      pressedAt = press?.timeStamp
+      if (press?.type === 'keydown') {
+        key = press
         window.addEventListener('keyup', releaseKey, true)
       }
-      if (event.type === 'click') timeout = setTimeout(stop, 1000)
+      if (!press || press.type === 'click') end()
     } catch (error) {
+      if (!event) active?.stop()
       stop()
       report(error)
     }
@@ -127,8 +150,21 @@ function audition(prepare, report, label) {
   }
 
   function end(e) {
-    if (e.timeStamp - pressedAt < 240) timeout = setTimeout(stop, 1000)
-    else stop()
+    const inside =
+      !trial.loop ||
+      e?.type !== 'pointerup' ||
+      button.contains(document.elementFromPoint(e.clientX, e.clientY))
+    const tap = !e || (inside && e.timeStamp - pressedAt < 240)
+    const old = previous
+    previous = undefined
+    pressedAt = undefined
+
+    // a tap toggles the loop. a hold compares against the last selection.
+    if (tap) {
+      if (old === trial) stop()
+      else if (!trial.loop || note) timeout = setTimeout(stop, 1000)
+    } else if (!old) stop()
+    else if (old !== trial) old.play()
   }
 
   function releaseKey(e) {
@@ -156,9 +192,9 @@ function audition(prepare, report, label) {
   }
   button.onpointercancel = stop
   button.onlostpointercapture = () => {
-    if (!timeout) stop()
+    if (!timeout && (pressedAt != null || trial.loop?.current !== trial)) stop()
   }
-  return { button, stop, hold, refresh }
+  return trial
 }
 
 export { audition, ownAudition, endAudition }

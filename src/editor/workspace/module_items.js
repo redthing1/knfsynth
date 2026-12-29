@@ -46,7 +46,7 @@ function accept(make, accepted) {
 
 export function audibleItem(name, make, accepted) {
   const trial = audition(() => make().hear(), report, 'Hear ' + name)
-  return { name, tool: trial.button, action: () => accept(make, accepted) }
+  return { name, trial, tool: trial.button, action: () => accept(make, accepted) }
 }
 
 function moduleItem(name, choice, accepted) {
@@ -65,7 +65,7 @@ export function insertItem(place, kind) {
   const show = (node) => open(node.id)
   if (kind === 'parallel')
     return { ...cmd('Two dry branches', () => accept(() => choice, show)), hint: '50 / 50' }
-  return moduleItem(name, choice, show)
+  return { ...moduleItem(name, choice, show), effect: kind }
 }
 
 function inputs(n) {
@@ -115,9 +115,11 @@ function pasteOptions(part, bundle, build) {
 export function pasteEffects(place, part, room) {
   const bundle = clipboard.processor
   if (!bundle || !chain.accepts(part, room, chain.requirements(bundle.processor))) return []
-  return pasteOptions(part, bundle, (name, data) =>
+  const items = pasteOptions(part, bundle, (name, data) =>
     moduleItem(name, pasteChoice(editor.session, place.owner, data, place), (node) => open(node.id))
   )
+  // stroke names need not be unique. retain the chosen copy when moving it.
+  return items.map((item, i) => ({ ...item, effect: 'paste-' + i }))
 }
 
 export function pasteSources(part, target, mode) {

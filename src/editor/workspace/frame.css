@@ -799,12 +799,18 @@ body {
   min-height: 42px;
 }
 .module-picker .fx-slot {
-  display: inline-flex;
+  display: block;
   flex: none;
-  align-items: center;
-  gap: 4px;
+  max-width: 78px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: var(--knf-weight);
   color: var(--knf-ink);
+}
+.module-picker .fx-slot.listening,
+.knf .module-picker:has(.fx-header) .kf-option:has(.hear[aria-pressed='true']) > .kf-btn {
+  color: var(--knf-signal);
 }
 .module-picker .fx-fork {
   flex: none;

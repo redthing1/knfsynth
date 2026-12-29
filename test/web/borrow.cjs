@@ -6,6 +6,7 @@ const { limits } = require('../../src/knf/patch/catalog.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { addPart } = require('../../src/editor/model/compose.js')
+const { insertChoice } = require('../../src/editor/model/choices.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { copyPad, copyParts } = require('../../src/editor/model/transfer.js')
 const { audition, ownAudition } = require('../../src/editor/workspace/audition.js')
@@ -148,4 +149,53 @@ test('a held audition changes candidates directly and lets go when the key leave
   window.dispatchEvent(new Event('blur'))
   hear.refresh()
   assert.deepEqual(events.slice(3), ['Opaline', 'original'])
+})
+
+test('a running insert follows the gap and a momentary comparison returns to it', (t) => {
+  const s = new Session(patch('kiln'))
+  const mallet = s.p.parts[0]
+  const [base, rim] = mallet.fx[0].lanes
+  const sounds = []
+  editor.current = { s, v: {} }
+  editor.audio = { audition: (p) => sounds.push(p) }
+  editor.playing = true
+  t.after(() => {
+    window.dispatchEvent(new Event('blur'))
+    editor.playing = false
+  })
+
+  const loop = {
+    select(trial) {
+      this.current = trial
+    }
+  }
+  const choice = (owner) => insertChoice(s, owner, 'sweep')
+  function effect(owner) {
+    const trial = audition(choice(owner).hear, assert.fail)
+    trial.loop = loop
+    return trial
+  }
+  function pressFor(trial, ms) {
+    trial.button.onpointerdown({ isPrimary: true, button: 0, timeStamp: 0 })
+    trial.button.onpointerup({ isPrimary: true, button: 0, timeStamp: ms })
+    trial.button.onlostpointercapture()
+  }
+
+  const join = effect(mallet)
+  pressFor(effect(rim), 60)
+  join.play()
+  pressFor(effect(base), 400)
+  assert.equal(loop.current, join)
+  pressFor(join, 60)
+  assert.equal(loop.current, undefined)
+  const expected = [rim, mallet, base, mallet].map((owner) => choice(owner).hear().patch)
+  assert.deepEqual(sounds, [...expected, null])
+
+  join.hold({ key: ' ', type: 'keydown', timeStamp: -1000, preventDefault() {} })
+  effect(rim).play()
+  window.dispatchEvent(Object.assign(new Event('keyup'), { key: ' ' }))
+  assert.equal(loop.current, undefined)
+  assert.deepEqual(sounds.slice(5), [expected[1], expected[0], null])
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(s.p, s.initial[0])
 })

@@ -61,10 +61,9 @@ function neighbour(name) {
   return text
 }
 
-function route(target, [from, to], position) {
+function route(target, [from, to], position, node) {
   const sibling = target.owner?.kind === 'parallel' && target.owner
   const split = target.parallel || sibling
-  const node = span('fx-slot', 'FX')
   const amount = sibling ? chain.branchLevel : chain.equalLevel(2)
   const other = sibling ? sibling.lanes.length + ' branches' : 'Dry ' + amount + '%'
   const middle = split
@@ -135,7 +134,7 @@ function pathItem(p, path, active, choose) {
   const left = order[(index ?? order.length) - 1]
   let hint = order.length ? 'Before ' + order[0].name : 'Dry'
   if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
-  return { ...cmd(name, () => choose(path)), hint, current: path === active }
+  return { ...cmd(name, () => choose(path)), hint, current: owner === active }
 }
 
 // the preview, audition and eventual insertion all point at this gap.
@@ -143,7 +142,8 @@ export function chooseFx(anchor, place, part, room, newPath) {
   const p = editor.session.p
   const paths = chain.insertPaths(p, part, place)
   let active = paths.find(({ owner }) => owner === place.owner)
-  const destinations = () => paths.map((path) => pathItem(p, path, active, switchPath))
+  let nav, selected
+  const destinations = () => paths.map((path) => pathItem(p, path, selected.place.owner, switchPath))
   const label = span('fx-owner')
   let location = label
   if (paths.length > 1) {
@@ -154,37 +154,53 @@ export function chooseFx(anchor, place, part, room, newPath) {
   const preview = div('')
   const header = div('fx-header', top, preview)
   const list = div('')
-  let nav, selected
+  const slot = span('fx-slot', 'FX')
+  let options = []
+  const loop = {
+    select(trial) {
+      this.current = trial
+      const item = trial && options.find((o) => o.trial === trial)
+      slot.textContent = item?.name || 'FX'
+      slot.title = item?.name || ''
+      slot.classList.toggle('listening', !!item)
+    }
+  }
 
   function switchPath(path) {
-    if (active === path) return
+    if (selected.place.owner === path.owner) return
     active = path
     selected = undefined
     position(active.index)
   }
 
-  function show({ place, room, label: kind }) {
-    endAudition()
-    selected = kind
+  function show(choice) {
+    const playing = loop.current && options.find((o) => o.trial === loop.current)
+    selected = choice
+    const { place, room } = choice
     const { owner, parallel } = place
     const name = owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
-    const slot = newBranch ? 'Branch ' + (owner.lanes.length + 1) : parallel ? 'Dry + FX' : 'FX'
-    const description = [ends[0], slot, ends[1]].join(' › ')
+    const type = newBranch ? 'Branch ' + (owner.lanes.length + 1) : parallel ? 'Dry + FX' : 'FX'
+    const description = [ends[0], type, ends[1]].join(' › ')
     const target = { ...place, name: name + ' · ' + description }
-    const options = effects(target, part, room, newPath)
+    options = effects(target, part, room, newPath)
 
-    const suffix = newBranch && paths.length === 1 ? ' · ' + slot : ''
-    label.textContent = (active.owner?.name || 'Shared') + suffix
+    if (newBranch) label.textContent = paths.length === 1 ? name + ' · ' + type : type
+    else label.textContent = name
     location.title = target.name
-    preview.replaceChildren(route(target, ends, !newBranch && nav))
+    preview.replaceChildren(route(target, ends, !newBranch && nav, slot))
     const before = options.find((o) => o.before)?.before
     if (before)
       preview.append(
         row('module-listen', span('', before.name + ' · Before level'), symbol('headphones'))
       )
+    for (const item of options) if (item.trial) item.trial.loop = loop
     entries(list, 'Effect', options)
+
+    const next = playing && options.find((o) => o.effect === playing.effect)
+    if (next?.trial) next.trial.play()
+    else endAudition()
   }
 
   function position(index, direction) {
@@ -194,7 +210,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
     active.index = index === order.length ? undefined : index
     const gap = { ...place, owner: active.owner, index: active.index }
     const choices = placements(gap, room)
-    const choice = choices.find((c) => c.label === selected) || choices[0]
+    const choice = choices.find((c) => c.label === selected?.label) || choices[0]
     top.replaceChildren(location)
     if (choices.length > 1)
       top.append(
