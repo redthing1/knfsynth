@@ -2,12 +2,35 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, engine, math } = require('./setup.cjs')
+const { sourceTrace } = require('../../src/editor/modules/source_trace.js')
 const { canvas } = require('../../src/editor/fabric/plot.js')
 const { addEvent, addMod, addSource } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { envelopeTimes, scaledTime, partClock } = require('../../src/editor/model/timing.js')
 const { defs, limits, waveStops } = require('../../src/knf/patch/catalog.js')
+
+test('held oscillator plots reuse their drawing until the sound or reference gain changes', () => {
+  let renders = 0
+  const read = sourceTrace(() => ++renders)
+  const cycles = { rows: [] }
+  const frame = (amount = 4) => ({
+    rate: 48000,
+    key: 60,
+    duration: 100,
+    scale: 0.3,
+    tone: { kind: 'osc', shape: 12 },
+    inputs: [{ kind: 'table', cycles, amount }]
+  })
+  assert.equal(read(frame(), true), 1)
+  assert.equal(read(frame()), 1)
+  assert.equal(read(frame(5)), 2)
+  assert.equal(read({ ...frame(5), key: 61 }), 3)
+  assert.equal(read({ ...frame(5), key: 61, scale: 0.25 }), 4)
+  cycles.rows.push([])
+  assert.equal(read({ ...frame(5), key: 61, scale: 0.25 }, true), 5)
+  assert.equal(read({ ...frame(5), key: 61, scale: 0.25 }), 5)
+})
 
 test('repeated meter frames leave an unchanged path and legend untouched', (t) => {
   const legend = {}

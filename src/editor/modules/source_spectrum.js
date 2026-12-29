@@ -5,6 +5,7 @@ import { fmt, freq } from '../fabric/parameter.js'
 import { incoming } from '../model/patch.js'
 import { editor, val } from '../workspace/context.js'
 import { refresh } from '../workspace/live.js'
+import { sourceTrace } from './source_trace.js'
 import { level, nearest, peakEditor, position } from './peak.js'
 
 const guides =
@@ -35,36 +36,16 @@ function bars({ peaks, hz }) {
   return { hz, points, main, path: points.map(stem).join('') }
 }
 
-// the meter can report an identical held note many times. keep the plotted
-// points, since the next Wasm query already owns the sample buffer.
-function reader() {
-  let last, result
-  return (frame, edited, { tone, inputs } = frame) => {
-    const { rate, key, duration } = frame
-    const nodes = [tone, ...inputs]
-    if (
-      !last ||
-      // the drawing editors mutate their grid in place during a stroke.
-      (edited && nodes.some((n) => n.cycles || n.frames)) ||
-      last.rate !== rate ||
-      last.key !== key ||
-      last.duration !== duration ||
-      last.nodes.length !== nodes.length ||
-      nodes.some((n, i) => Object.keys(n).some((k) => n[k] !== last.nodes[i][k]))
-    ) {
-      result = bars(math.sourceSpectrum(tone, rate, inputs, key, duration))
-      last = { rate, key, duration, nodes }
-    }
-    return result
-  }
+function spectrum({ tone, rate, inputs, key, duration }) {
+  return bars(math.sourceSpectrum(tone, rate, inputs, key, duration))
 }
 
 export function sourceSpectrum(plot, source, trace, before) {
   const id = source.id + '.peaks'
   const state = editor.view.frames
   const enabled = () => !!state[id]
-  const measure = reader()
-  const reference = reader()
+  const measure = sourceTrace(spectrum)
+  const reference = sourceTrace(spectrum)
   const grid = plot.trace('peak-grid')
   plot.svg.prepend(grid.element)
   const focus = plot.trace('peak-focus')
@@ -80,7 +61,8 @@ export function sourceSpectrum(plot, source, trace, before) {
   let data, cursor, centre, band, ordinary, hint
 
   function caption(text, extra = '') {
-    edit.hidden = !enabled() && !linked && !val(source, 'peakGain')
+    const hide = !enabled() && !linked && !val(source, 'peakGain')
+    if (edit.hidden !== hide) edit.hidden = hide
     if (value.textContent === text && detail.textContent === extra) return
     value.textContent = text
     detail.textContent = extra
@@ -113,14 +95,12 @@ export function sourceSpectrum(plot, source, trace, before) {
     }
     if (!dry) before('')
     else {
-      const ref = reference(frame, edited, dry)
-      before(
-        editing()
-          ? ref.points
-              .map((p) => 'M' + (360 * p.x - 2.5).toFixed(2) + ' ' + p.y.toFixed(2) + 'h5')
-              .join('')
-          : ref.path
-      )
+      const ref = reference({ ...frame, ...dry }, edited)
+      if (editing())
+        ref.ticks ??= ref.points
+          .map((p) => 'M' + (360 * p.x - 2.5).toFixed(2) + ' ' + p.y.toFixed(2) + 'h5')
+          .join('')
+      before(editing() ? ref.ticks : ref.path)
     }
     select()
   }

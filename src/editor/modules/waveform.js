@@ -10,6 +10,7 @@ import { val, param, signal, part, editor, sounding, soundingPitch } from '../wo
 import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
+import { sourceTrace } from './source_trace.js'
 import { sourceSpectrum } from './source_spectrum.js'
 
 export function waveSettings(node, info) {
@@ -20,8 +21,6 @@ export function waveSettings(node, info) {
   return settings
 }
 
-// the next render reuses the same Wasm buffer, so finish reading this
-// trace before requesting its reference.
 function waveLine(samples, span, gain) {
   const intervals = Math.min(samples.length, math.waveSamples) - 1
   return curve(intervals, (t) => {
@@ -128,29 +127,32 @@ export function waveform(m) {
     spectrum.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
   }
 
+  function project({ tone, rate, inputs, key, duration, scale }) {
+    const { samples, span, hz } = math.waveform(tone, rate, inputs, key, duration, 2)
+    scale ??= table || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
+    return { path: waveLine(samples, span, scale), hz, span, scale }
+  }
+  const main = sourceTrace(project)
+  const reference = sourceTrace(project)
+  const liveWave = motion && sourceTrace(project)
+
   // a second line shows motion on a lone source. on coupled sources
   // compare the same note with and without its audio input instead.
-  function draw(info, layer) {
+  function draw(info, layer, edited) {
     if (layer === motion) {
       const scan = table && (val(m, 'clock') !== 3 || info?.scan?.[m.id]?.groupSeek != null)
       const duration = signal(owner.amp, 'duration', info?.controls)
       if (!info || (!moving && !scan && duration === val(owner.amp, 'duration'))) return layer('')
     }
     const f = frame(info)
-    const { tone, rate, key, duration } = f
-    const sample = (source) =>
-      math.waveform(source.tone, rate, source.inputs, coupled ? key : null, duration, 2)
-    const main = sample(f)
+    if (!coupled) f.key = null
+    const wave = layer === motion ? liveWave(f, edited) : main(f, edited)
+    layer(wave.path)
     if (coupled)
-      spectrum.caption(fmt(main.hz) + ' Hz', ' · ' + fmt((main.span * 1000) / rate) + ' ms')
-    const scale = table || tone.pulseMix || tone.peakGain ? fit(gain, main.samples) : gain
-    layer(waveLine(main.samples, main.span, scale))
+      spectrum.caption(fmt(wave.hz) + ' Hz', ' · ' + fmt((wave.span * 1000) / f.rate) + ' ms')
 
     if (layer === motion || !before) return
-    if (f.dry) {
-      const ref = sample(f.dry)
-      before(waveLine(ref.samples, ref.span, scale))
-    } else before('')
+    before(f.dry ? reference({ ...f, ...f.dry, scale: wave.scale }, edited).path : '')
   }
 
   function update(info, meter) {
@@ -161,11 +163,11 @@ export function waveform(m) {
     }
     if (!coupled) pitchLabel(info)
     if (motion && !g.comparePulse) {
-      if (!meter) draw(null, trace)
-      draw(info, motion)
+      if (!meter) draw(null, trace, true)
+      draw(info, motion, !meter)
     } else if (!meter || coupled || animated) {
       motion?.('')
-      draw(info, trace)
+      draw(info, trace, !meter)
     }
   }
 
