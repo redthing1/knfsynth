@@ -21,6 +21,7 @@ import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { title } from '../model/patch.js'
+import { inspectModels } from './model_comparison.js'
 import { acceptChoice, audibleItem } from './audition.js'
 import { clipboard, editor, strokeLabel, val } from './context.js'
 import { say } from './messages.js'
@@ -164,11 +165,12 @@ function changes(m, { parked, wires, followers, disconnect, band, driver }) {
 const linkCount = (count) => count + (count === 1 ? ' link' : ' links')
 
 export function exchangeItems(m, types) {
+  const inspect=inspectModels(m,types)
   const options = types.map((kind) => {
     const choice = exchangeChoice(editor.session, m, kind)
     const item = moduleItem(labels[kind], choice)
     const detail = changes(m, choice)
-    return { ...item, current: kind === m.kind, ...detail }
+    return { ...item, inspect, current: kind === m.kind, ...detail }
   })
 
   // a model-specific assignment often stays behind on every exchange.

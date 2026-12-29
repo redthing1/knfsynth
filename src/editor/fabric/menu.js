@@ -73,6 +73,7 @@ function optionList(name, options, selected, choose, { columns = 1, focus, visit
     b.tabIndex = i === (focus ?? selected ?? 0) ? 0 : -1
     if (!paired) b.setAttribute('role', commands ? 'menuitem' : 'option')
     if (!commands) b.setAttribute('aria-selected', i === selected)
+    options[i].inspect?.(b, i, options[i])
     const tool = options[i].tool
     if (tool) tool.tabIndex = b.tabIndex
     const entry = tool ? row('kf-option', b, tool) : b

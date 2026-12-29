@@ -4,7 +4,7 @@ import { vowelFields, vowelHandles } from './vowel.js'
 import { filterInput } from './input.js'
 import { filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
-import { div, row, span, $, $$ } from '../../fabric/elements.js'
+import { div, row, span, $ } from '../../fabric/elements.js'
 import { Parameter, freq } from '../../fabric/parameter.js'
 import { canvas, fill } from '../../fabric/plot.js'
 import { replace } from '../../model/compose.js'
@@ -22,6 +22,7 @@ import {
 import { choice, pair, drag, plotField } from '../../workspace/controls.js'
 import { live, motion, activePlot } from '../../workspace/live.js'
 import { namedStops } from '../../workspace/stops.js'
+import { inspectModels } from '../../workspace/model_comparison.js'
 import { switchType } from '../../workspace/module_items.js'
 
 function attenuation(m, label, key, description, range = 24) {
@@ -107,18 +108,14 @@ function models(m, preview) {
     initial: current,
     change: (p) => switchType(m, filterEngines[p.value])
   })
-  const compare = (i) => preview(i == null || i === current ? null : filterEngines[i])
-  const mode = group(engine, { preview: compare })
-  if (editor.session.kit) {
-    for (const btn of $$('[role=radio]', mode)) btn.title = 'Change both strokes'
-  }
-  return [mode, select(engine, { preview: compare })]
+  const inspect = inspectModels(m, filterEngines, preview)
+  return [group(engine, { inspect }), select(engine, { inspect })]
 }
 
-function exchanged(m, kind) {
-  const p = copy(editor.session.p)
+function exchanged(m, kind, candidate) {
+  const p = candidate || copy(editor.session.p)
   const next = lookup(p, m.id)
-  replace(p, next, kind)
+  if (!candidate) replace(p, next, kind)
   const other = { kind }
   for (const k of fields[kind]) other[k] = read(p, next, k, editor.session.scopeFor(m))
   return other
@@ -199,10 +196,24 @@ export function filterBody(m, big) {
   if (big || input) {
     const types =
       big &&
-      models(m, (kind) => {
-        other = kind && exchanged(m, kind)
-        if (!other) ghost('')
-        else paint(null)
+      models(m, (kind, patch, info) => {
+        if (!kind || kind === m.kind) {
+          other = null
+          ghost('')
+          return
+        }
+        if (!info || other?.kind !== kind) other = exchanged(m, kind, patch)
+        if (!info) return paint(null)
+        // the trial reuses the same module id, with its own port order.
+        const played = info.controls?.[m.id]
+        const model = { ...other }
+        if (played)
+          fields[kind].forEach((k, i) => {
+            model[k] = played[i] ?? model[k]
+          })
+        const rate = editor.audio?.sampleRate || 48000
+        const pitch = soundingPitch(part(m.id), info)
+        ghost(response(model, pitch, rate, cut, null, info.cutoff?.[m.id]).path)
       })
     display.append(row('filter-tools', types && div('filter-engines', types), input))
   }

@@ -99,16 +99,7 @@ function number(param, { arrows = false, format, horizontal = false, disabled = 
   return arrows ? row('', view, steps(param, { stacked: true, disabled })) : view
 }
 
-function compareOnFocus(button, index, preview) {
-  for (const event of ['pointerenter', 'focus']) {
-    button.addEventListener(event, () => preview(index))
-  }
-  for (const event of ['pointerleave', 'blur']) {
-    button.addEventListener(event, () => preview(null))
-  }
-}
-
-function select(param, { arrows = true, icon, disabled = false, preview } = {}) {
+function select(param, { arrows = true, icon, disabled = false, inspect } = {}) {
   const value = span('kf-selection')
   const b = button(param.name, { text: ' ', style: 'select', disabled })
   b.replaceChildren(...(icon ? [glyph(icon)] : []), value)
@@ -119,11 +110,10 @@ function select(param, { arrows = true, icon, disabled = false, preview } = {}) 
     const dialog = openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
       param.set(param.order[i])
     )
-    if (preview && dialog) {
+    if (inspect && dialog) {
       dialog.querySelectorAll('[role=option]').forEach((item, i) => {
-        compareOnFocus(item, param.order[i], preview)
+        inspect(item, param.order[i])
       })
-      dialog.addEventListener('close', () => preview(null))
     }
   })
   b.addEventListener('keydown', (e) => {
@@ -200,7 +190,7 @@ function group(
     options = param.options,
     columns = options.length,
     disabled = false,
-    preview
+    inspect
   } = {}
 ) {
   // continuous controls can have named stops anywhere across their range.
@@ -208,7 +198,7 @@ function group(
   const select = (index) => param.set(param.options ? index : param.at(index / intervals))
   const buttons = options.map(({ name, icon, text, color }, i) => {
     const b = button(name, { icon, text, style: 'segment', disabled, action: () => select(i) })
-    if (preview) compareOnFocus(b, i, preview)
+    inspect?.(b, i)
     if (color) b.style.setProperty('--kf-source', color)
     b.setAttribute('role', 'radio')
     b.addEventListener('keydown', (e) => {

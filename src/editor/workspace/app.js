@@ -1,3 +1,4 @@
+import { compareHovered } from '../fabric/choice_hold.js'
 import { installControls } from '../fabric/controls.js'
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
@@ -200,6 +201,13 @@ function paintMeters(m, time) {
 function listen() {
   resizeSurface(selected)
   contextMenus($('#instrument'))
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (!editor.session?.pending) compareHovered(e)
+    },
+    true
+  )
   traceAssignments($('#instrument'))
   $('#editors').addEventListener(
     'scroll',
