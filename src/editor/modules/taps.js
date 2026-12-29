@@ -109,10 +109,20 @@ export function taps(m) {
     y: y(p[axis])
   }))
 
+  // Rack navigation measures this card before its first paint.
+  function showFields() {
+    for (const p of points) {
+      p.solo.hidden = p !== current
+      for (const field of p.fields) field.hidden = p !== current
+    }
+  }
+  showFields()
+
   function select(p, field = axis) {
     current = p
     axis = field
     state[id] = { index: p.index, axis }
+    showFields()
     followMonitor(m, outlets, outlets[p.index])
     refresh()
   }
@@ -219,7 +229,6 @@ export function taps(m) {
       const chosen = current === p
       const visible = chosen || used(p)
       if (visible) shown.push(p)
-      for (const f of [p.solo, ...p.fields]) f.hidden = !chosen
       if (chosen) p.axes.forEach((b, i) => pressed(b, fields[i] === axis))
       p.number.hidden = tuning
       p.pitch.hidden = !tuning
