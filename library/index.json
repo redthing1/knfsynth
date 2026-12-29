@@ -39,6 +39,7 @@
     "rill": { "category": "Keys & chords", "style": "Chord pulse", "first": 48, "dock": "Strip", "hold": 1740 },
     "swivel": { "category": "Keys & chords", "style": "Vocal pad", "first": 48, "dock": "Strip", "hold": 1330 },
     "oriel": { "category": "Keys & chords", "style": "Reed keys", "first": 48, "dock": "Motion", "hold": 1350 },
+    "twine": { "category": "Keys & chords", "style": "Pulse strings", "first": 48, "dock": "Strip", "hold": 1820 },
     "sateen": { "category": "Keys & chords", "style": "String pad", "first": 48, "dock": "Motion", "hold": 1600 },
     "lilt": {
       "category": "Keys & chords",
