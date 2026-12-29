@@ -139,7 +139,9 @@ test('a sync clock opens two turns at its tuned rate and leaves the receiver alo
   assert.equal(soft.window[0], 0)
   assert.notDeepEqual(soft.samples, original)
   assert.ok(Math.abs(soft.window[Math.round(soft.span / 4)] - 1) < 0.001)
-  assert.equal(math.sourceSpectrum(tone, 48000, input, 69, 100, clock.id).hz, 220)
+  const spectrum = math.sourceSpectrum(tone, 48000, input, 69, 100, clock.id)
+  assert.equal(spectrum.hz, 220)
+  assert.equal(spectrum.pitch, first.hz)
 
   // a clock can follow a third source and be driven in turn. the guide
   // follows actual crossings, including fractional movement under fm.

@@ -1,8 +1,15 @@
-import { bandName, outletName } from '../model/outlets.js'
-import { field, motionSource } from '../model/patch.js'
+import { bandName, outletName, separated } from '../model/outlets.js'
+import { field, incoming, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
-import { contactLaunch, fields, grainRead, shapes } from '../../knf/patch/catalog.js'
+import {
+  contactLaunch,
+  fields,
+  grainRead,
+  hasPeakBand,
+  peakControls,
+  shapes
+} from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
@@ -202,6 +209,27 @@ export function cycleSelection(m) {
 function tableGroup(m) {
   const cycles = m.locals ? field(m, 'cycles', m.locals[editor.session.local]) : val(m, 'cycles')
   return cycles.group
+}
+
+export function peakInUse(m) {
+  const s = editor.session
+  if (separated(m) || part(m.id)?.sends?.some((send) => send.from === m.id && send.outlet))
+    return true
+  if (s.monitor === m.id && (s.band === 'band' || s.band === 'rest')) return true
+  return Object.keys(peakControls).some(
+    (key) => val(m, key) !== peakControls[key].initial || incoming(s.p, m.id, key).length
+  )
+}
+
+export function offerBand(m) {
+  if (!hasPeakBand(m.kind)) return hasBand(m)
+  // keep an untouched oscillator a single item in the send picker.
+  const id = m.id + '.scope'
+  return (
+    editor.view.frames[id] === 'peak' ||
+    editor.view.together?.scopes?.[id] === 'peak' ||
+    peakInUse(m)
+  )
 }
 
 export function hasBand(m) {

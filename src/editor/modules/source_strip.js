@@ -8,6 +8,7 @@ import { contactTargets, editor, part, tableGroupName, val } from '../workspace/
 import { choice } from '../workspace/controls.js'
 import { sourceOutputs, bandOutputs } from '../workspace/groups.js'
 import { insertButton, bandEffect } from '../workspace/insert_actions.js'
+import { tap } from '../workspace/listening.js'
 import { live } from '../workspace/live.js'
 import { portName } from '../workspace/ports.js'
 import { launchControl } from './contact/grains.js'
@@ -34,6 +35,13 @@ function outputMenu(name, options, label) {
   target.append(symbol('down'))
   target.title = name + ' · ' + label
   return target
+}
+
+export function peakOutput(m) {
+  const { title, output, options } = bandOutputs(m)
+  const route = outputMenu(portName(m, true) + ' output', options, separated(m) ? output : title)
+  route.title = title + ' → ' + output
+  return row('peak-output', tap(m, 'band'), route, bandEffect(m, title))
 }
 
 export function sourceStrip(m, pages) {

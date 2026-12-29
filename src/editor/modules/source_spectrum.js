@@ -8,7 +8,7 @@ const guides =
   [1, 2, 4, 8, 16, 32].map((r) => 'M' + (360 * position(r)).toFixed(2) + ' 0V100').join('')
 const stem = (p) => 'M' + (360 * p.x).toFixed(2) + ' 99V' + p.y.toFixed(2)
 
-function bars({ peaks, hz }) {
+function bars({ peaks, hz, pitch }) {
   const points = []
   let main
   for (let i = 0; i < peaks.length; i += 2) {
@@ -28,7 +28,7 @@ function bars({ peaks, hz }) {
     points.push(point)
     if (!main || main.db < db) main = point
   }
-  return { hz, points, main, path: points.map(stem).join('') }
+  return { hz, pitch, scale: pitch / hz, points, main, path: points.map(stem).join('') }
 }
 
 function spectrum({ tone, rate, inputs, key, duration, clock }) {
@@ -44,7 +44,8 @@ export function sourceSpectrum(plot, trace, before, button, caption) {
   let data, cursor, centre, band
 
   function show(on, editor) {
-    data = cursor = null
+    if (!on) data = null
+    cursor = null
     band = editor
     focus('')
     grid(on ? guides : '')
@@ -73,8 +74,8 @@ export function sourceSpectrum(plot, trace, before, button, caption) {
     if (band) {
       const { tone, inputs, rate } = frame
       dry = tone.peakGain ? { tone: { ...tone, peakGain: 0 }, inputs } : null
-      centre = tone.peakRatio
-      band.paint(tone, data.hz / rate)
+      centre = tone.peakRatio * data.scale
+      band.paint(tone, data.pitch / rate, data.scale)
     }
     if (!dry) before('')
     else {
@@ -111,5 +112,5 @@ export function sourceSpectrum(plot, trace, before, button, caption) {
     if (next) cursor = next.x
     select()
   })
-  return { show, paint, begin: (point) => band.begin(data, point) }
+  return { show, paint, begin: (point, opening) => band.begin(data, point, opening) }
 }

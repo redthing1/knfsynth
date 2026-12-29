@@ -1,7 +1,8 @@
+import { hasPeakBand } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
 import { separated } from '../model/outlets.js'
 import { revealBand } from '../modules/table/harmonic_range.js'
-import { editor, harmonicSelection, hasBand, outputName, part, val } from './context.js'
+import { editor, harmonicSelection, hasBand, offerBand, outputName, part, val } from './context.js'
 import { open, openDrawing, openField, selectPad } from './navigation.js'
 
 export function portName(m, band = false) {
@@ -21,7 +22,7 @@ export function inputPorts(owner) {
 export function sendPorts(b) {
   return b.sources.flatMap((m) => {
     const ports = [{ from: m.id }]
-    if (hasBand(m)) {
+    if (offerBand(m)) {
       for (const outlet of ['band', 'rest']) ports.push({ from: m.id, outlet })
     }
 
@@ -42,6 +43,7 @@ export function sendInputs(b) {
 }
 
 export function openPort(m, band = false) {
+  if (hasPeakBand(m.kind) && (band || separated(m))) return openField(m.id, 'peakRatio')
   if (m.kind === 'table' && (band || separated(m)) && hasBand(m)) {
     return openField(m.id, band ? 'groupClock' : 'clock')
   }

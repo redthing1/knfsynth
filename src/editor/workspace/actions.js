@@ -34,7 +34,7 @@ import { modTargets, targetName } from './driver.js'
 import { addPart } from './build.js'
 import { keepWave } from './cycle_picker.js'
 import { fromCut, fromTable, useIn } from './capture.js'
-import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js'
+import { get, part, editor, strokeLabel, clipboard, offerBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
@@ -171,7 +171,7 @@ function moduleActions(m) {
     ...(taps ?? []).map(listenTo),
     listenTo(''),
     ...(match ? [match] : []),
-    ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),
+    ...(offerBand(m) ? [listenTo('rest'), listenTo('band')] : []),
     { ...keep, separate: !!taps },
     cmd('Rename', () => rename(m))
   ]

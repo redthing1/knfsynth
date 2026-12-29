@@ -824,6 +824,36 @@
     display: none;
   }
 }
+.plot.source-spectrum .peak-pass {
+  stroke: none;
+  fill: var(--knf-signal);
+  opacity: 0.16;
+}
+.knf .peak-output {
+  gap: 2px;
+}
+.knf .peak-output .kf-btn {
+  --knf-button: 18px;
+  padding-inline: 2px;
+  font-size: var(--knf-compact);
+}
+.knf .peak-output .source-out {
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  padding-inline: 2px;
+}
+.knf .peak-output .source-out .kf-icon {
+  width: 9px;
+}
+@container (width < 401px) {
+  .knf .peak-output .kf-btn.add-insert {
+    padding-inline: 2px;
+  }
+}
+.knf .peak-output :is(.monitor, .add-insert, .kf-icon) {
+  flex: none;
+}
 .plot.source-spectrum .peak-response {
   stroke: var(--knf-signal);
   stroke-width: 1.4;
@@ -1573,7 +1603,7 @@
   max-width: 96px;
   gap: 3px;
 }
-.knf .source-tools .destination {
+.knf :is(.source-tools, .peak-output) .destination {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

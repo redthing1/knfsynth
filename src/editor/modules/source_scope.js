@@ -2,7 +2,7 @@ import { peakControls, pullControls, warpControls } from '../../knf/patch/catalo
 import { icon, mark, pressed, row, short, span } from '../fabric/elements.js'
 import { scopeMode } from '../model/pages.js'
 import { incoming } from '../model/patch.js'
-import { editor, val } from '../workspace/context.js'
+import { editor, peakInUse, val } from '../workspace/context.js'
 import { plotField } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { peakEditor } from './peak.js'
@@ -55,7 +55,7 @@ export function sourceScope(plot, source, trace, before, clock) {
     peak,
     spectrum
   )
-  const linked = incoming(editor.session.p, source.id, 'peakGain').length > 0
+  const linked = peakInUse(source)
   const partials = sourceSpectrum(plot, trace, before, spectrum, caption)
   let band, bend, ordinary, hint
 
@@ -88,7 +88,7 @@ export function sourceScope(plot, source, trace, before, clock) {
 
     pressed(peak, peaking())
     pressed(spectrum, bars())
-    mark(plot, bend ? bend.hint : peaking() ? 'Harmonic ↔ · Gain ↕ · Shift for fine' : hint)
+    mark(plot, bend ? bend.hint : bars() ? 'Harmonic ↔ · Gain ↕ · Shift for fine' : hint)
   }
 
   function setMode(next) {
@@ -99,7 +99,7 @@ export function sourceScope(plot, source, trace, before, clock) {
     refresh()
   }
 
-  plotField(plot, source, (point) => (peaking() ? 'peakGain' : bend?.field(point)))
+  plotField(plot, source, (point) => (bars() ? 'peakGain' : bend?.field(point)))
   plot.attachFields = (body, fields) => {
     ordinary = fields
     hint = plot.title
@@ -117,10 +117,15 @@ export function sourceScope(plot, source, trace, before, clock) {
     caption,
     enabled: mode,
     warping,
-    editing: () => peaking() || warping(),
-    begin: (point) => (bend || partials).begin(point),
+    editing: () => bars() || warping(),
+    begin(point) {
+      if (bend) return bend.begin(point)
+      const opening = !peaking()
+      if (opening) setMode('peak')
+      return partials.begin(point, opening)
+    },
     paint: (frame, edited) => {
-      if (clock && mode() === 'spectrum') frame.clock = clock.from
+      if (clock && bars()) frame.clock = clock.from
       const graph = bend || partials
       graph.paint(frame, edited)
     }

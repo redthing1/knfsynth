@@ -240,7 +240,8 @@ export function plots(api) {
     if (view === waveView.spectrum) {
       const count = new Float32Array(buffer, ptr, 1)[0]
       const peaks = new Float32Array(buffer, ptr + 4, 2 * count)
-      return { peaks, hz: clock ? api.wave_clock_hz() : api.wave_pitch() }
+      const pitch = api.wave_pitch()
+      return { peaks, hz: clock ? api.wave_clock_hz() : pitch, pitch }
     }
     if (clock) {
       const span = api.wave_clock_span()
