@@ -95,14 +95,44 @@
 .knf .imprint .freeze-tone {
   min-width: 55px;
 }
-.tone-reading {
-  font-size: var(--knf-compact);
-  color: var(--knf-label);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.knf .tone-controls {
+  width: 100%;
+  gap: 5px;
+  --knf-button: 20px;
 }
-@container (width < 330px) {
-  .tone-reading {
-    display: none;
+.knf .tone-controls .detector-input {
+  width: auto;
+  flex: 1 1 122px;
+  min-width: 0;
+}
+.tone-controls:has(.tone-morph:not([hidden])) .key-label {
+  display: none;
+}
+.knf .tone-morph {
+  gap: 5px;
+  flex: 1 1 164px;
+  min-width: 0;
+}
+.tone-morph > .setting,
+.tone-morph > .kf-fader {
+  flex: 1;
+  min-width: 0;
+  --knf-rail-size: 100%;
+}
+.knf .tone-morph .kf-btn {
+  padding-inline: 5px;
+  flex: none;
+  color: var(--knf-muted);
+}
+@media (pointer: coarse) {
+  .knf .tone-controls {
+    --knf-button: 28px;
   }
+  .knf .tone-controls .detector-input {
+    --knf-button: inherit;
+  }
+}
+.knf .tone-morph .kf-btn[aria-pressed='true'] {
+  color: var(--ink);
+  background-color: var(--knf-grid);
 }

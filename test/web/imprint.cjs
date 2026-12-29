@@ -10,7 +10,12 @@ const { Session } = require('../../src/editor/model/session.js')
 const { media } = require('../../src/editor/model/material.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { freezeImprint, drawImprint, imprintAt } = require('../../src/editor/model/imprint.js')
-const { imprintChoice, copyImprint, pasteChoice } = require('../../src/editor/model/choices.js')
+const {
+  imprintChoice,
+  copyImprint,
+  pasteChoice,
+  drawingChoices
+} = require('../../src/editor/model/choices.js')
 const { copyInsert, pasteInsert } = require('../../src/editor/model/transfer.js')
 
 function pair() {
@@ -161,6 +166,64 @@ test('One drawing stroke captures the live shape, fills skipped bands and undoes
   assert.equal(s.state.past.length, 1)
   s.undo()
   assert.deepEqual(s.p, before)
+})
+
+test('drawing, replacing and freezing the second tone preserve the first and its routes', () => {
+  const { p, fx } = pair()
+  Object.assign(fx, { motion: 0, morph: 100, band13: 3, toBand13: -4 })
+  route(p, 'wheel', fx, 'morph', -100)
+  const s = new Session(p)
+  const m = s.byId.get(fx.id)
+  s.begin('Paint')
+  drawImprint(s, m)(12, -10)
+  s.finish()
+  assert.equal(m.band13, 3)
+  assert.equal(m.toBand13, -10)
+
+  const captured = imprintBands.map(() => 5)
+  const replace = imprintChoice(s, captured, m)
+  const trial = replace.hear()
+  replace.commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(m.band13, 3)
+  assert.equal(m.toBand13, 5)
+
+  m.motion = 50
+  m.morph = 75
+  const before = copy(m)
+  freezeImprint(
+    s,
+    m,
+    imprintBands.map(() => -8)
+  )
+  assert.equal(m.motion, 0)
+  assert.equal(m.morph, 100)
+  assert.equal(m.toBand13, -1.75)
+  assert.equal(m.band13, 3)
+  assert.deepEqual(s.p.links, p.links)
+  s.undo()
+  assert.deepEqual(s.byId.get(fx.id), before)
+})
+
+test('copying the effect carries two drawings, pasting just the tone takes their blend', () => {
+  const { p, fx } = pair()
+  const s = new Session(p)
+  const from = imprintBands.map(() => 0)
+  const pairSettings = { to: imprintBands.map(() => -12), morph: 25 }
+  const copied = copyImprint(from, pairSettings)
+  const trial = imprintChoice(s, from, null, pairSettings).hear()
+  const pasted = pasteChoice(s, null, copied).commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(pasted.morph, 25)
+  assert.equal(pasted.toBand1, -12)
+  const target = s.byId.get(fx.id)
+  Object.assign(target, { morph: 100, band1: 8, shift: 4 })
+  const [item] = drawingChoices(s, target, copied)
+  item.choice.commit()
+  assert.equal(target.band1, 8)
+  assert.equal(target.toBand1, -3)
+  assert.equal(target.morph, 100)
+  assert.equal(target.shift, 4)
 })
 
 test('A take reads the same colour as the live detector at the selected time', () => {

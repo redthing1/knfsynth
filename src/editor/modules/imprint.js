@@ -1,11 +1,11 @@
 import { defs, imprintBands } from '../../knf/patch/catalog.js'
-import { div, gap, mark, row, short, span } from '../fabric/elements.js'
+import { div, mark, pressed, row, short } from '../fabric/elements.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { resetGesture } from '../fabric/input.js'
-import { drawImprint, freezeImprint } from '../model/imprint.js'
+import { drawImprint, freezeImprint, imprintEnd } from '../model/imprint.js'
 import { clamp } from '../model/patch.js'
 import { editor, param, val } from '../workspace/context.js'
-import { drag, plotField } from '../workspace/controls.js'
+import { drag, fader, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
 import { detector } from './dynamics.js'
@@ -41,10 +41,23 @@ export function toneDisplay(title) {
   return { plot, draw }
 }
 
+export function toneMorph(p, slider) {
+  const from = short('Tone 1', 'Tone 1', () => p.set(0), 'flat')
+  const to = short('Tone 2', 'Tone 2', () => p.set(100), 'flat')
+  const view = row('tone-morph', from, slider, to)
+  view.select = () => {
+    const end = imprintEnd(p.value)
+    pressed(from, end === 'key')
+    pressed(to, end === 'to')
+  }
+  return view
+}
+
 export function imprint(m) {
   const { plot, draw } = toneDisplay('Draw tone')
-  const reading = span('tone-reading')
   const s = editor.session
+  const blend = toneMorph(param(m, 'morph'), fader(m, 'morph', { horizontal: true }))
+  const keyAt = (i) => imprintBands[i][imprintEnd(val(m, 'morph'))]
   let source, output
   const freeze = short(
     'Freeze tone',
@@ -56,37 +69,48 @@ export function imprint(m) {
     'key freeze-tone'
   )
 
+  const input = detector(m)
+  const controls = row('tone-controls', input, blend, freeze)
   function paint() {
+    const active = val(m, 'motion') === 100 && source
+    const end = imprintEnd(val(m, 'morph'))
+    draw((i) => (active ? active[i] : val(m, imprintBands[i][end])), output)
+  }
+  live(plot, () => {
     const follow = val(m, 'motion')
+    input.hidden = !follow
+    blend.hidden = follow === 100
+    if (!blend.hidden) blend.select()
     const caption = follow ? 'Freeze' : 'Resume'
     if (freeze.textContent !== caption) {
       freeze.textContent = caption
       mark(freeze, follow ? 'Freeze tone' : 'Resume following')
     }
     freeze.disabled = !!follow && !source
-    draw((i, key) => (follow === 100 && source ? source[i] : val(m, key)), output)
-  }
-  live(plot, paint)
+    paint()
+  })
   motion(plot, (info) => {
     const result = info.imprint?.[m.id]
     if (!result || info.preview) return
-    if (result.level > 0.001) source = result.source
+    if (result.level > 0.001) {
+      if (!source) freeze.disabled = false
+      source = result.source
+    }
     output = result.output
     paint()
   })
   function inspect(i) {
-    const { key } = imprintBands[i]
-    const p = param(m, key)
+    const p = param(m, keyAt(i))
     const db = val(m, 'motion') === 100 && source ? source[i] : p.value
-    reading.textContent = p.name + ' · ' + db.toFixed(1) + ' dB'
+    plot.text(Math.round(imprintBands[i].hz) + ' Hz · ' + db.toFixed(1) + ' dB')
   }
   plot.addEventListener('pointermove', (e) => {
     if (e.buttons) return
     const { left, width } = plot.getBoundingClientRect()
     inspect(index((e.clientX - left) / width))
   })
-  plot.addEventListener('pointerleave', () => (reading.textContent = ''))
-  plotField(plot, m, ({ x }) => imprintBands[index(x)].key)
+  plot.addEventListener('pointerleave', () => plot.text(''))
+  plotField(plot, m, ({ x }) => keyAt(index(x)))
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
   drag(
     plot,
@@ -94,16 +118,15 @@ export function imprint(m) {
     (start) => ({ start }),
     (q, state) => {
       const i = index(q.x)
-      inspect(i)
       if (!state.draw) {
         if (Math.hypot(q.dx * q.w, q.dy * q.h) < 3) return
         state.draw = drawImprint(s, m, source)
         state.draw(index(state.start.x), max - state.start.y * (max - min))
       }
       state.draw(i, max - q.y * (max - min))
-      showParam(param(m, imprintBands[i].key))
+      inspect(i)
+      showParam(param(m, keyAt(i)))
     }
   )
-  const input = detector(m, gap(), reading, freeze)
-  return row('module-content', div('display', plot, input))
+  return row('module-content', div('display', plot, controls))
 }

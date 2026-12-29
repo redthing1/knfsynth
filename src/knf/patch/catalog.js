@@ -970,8 +970,8 @@ const defs = {
           detents: [0]
         })
         return [
-          [key, point('From')],
-          [to, point('To')]
+          [key, point('Tone 1')],
+          [to, point('Tone 2')]
         ]
       })
     )

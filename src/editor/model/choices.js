@@ -18,7 +18,7 @@ import { build } from './create.js'
 import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
 import { addMod, addSource } from './compose.js'
 import { groups } from './groups.js'
-import { heldImprint } from './imprint.js'
+import { heldImprint, heldTone } from './imprint.js'
 import { driverId, setDriver, setTap } from './mod_path.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
@@ -448,8 +448,8 @@ function processorChoice(
   return choice(s, owner, action, apply, destination(s, target))
 }
 
-export function imprintChoice(s, source, target) {
-  const settings = heldImprint(source)
+export function imprintChoice(s, source, target, pair) {
+  const settings = heldImprint(source, pair ?? target)
   return choice(
     s,
     null,
@@ -460,9 +460,9 @@ export function imprintChoice(s, source, target) {
   )
 }
 
-export function copyImprint(source) {
+export function copyImprint(source, pair) {
   const p = build('Imprint')
-  return copyInsert(p, insert(p, null, 'imprint', heldImprint(source)))
+  return copyInsert(p, insert(p, null, 'imprint', heldImprint(source, pair)))
 }
 
 // Borrow the drawing from a copied effect. The receiving instrument owns
@@ -504,7 +504,7 @@ const drawings = {
   echo: { name: 'taps', keys: tapKeys },
   trails: { name: 'steps', keys: trailBands.map((b) => b.key) },
   eq: { name: 'curve', keys: eqBands.flatMap((b) => [b.shape, b.freq, b.gain, b.width]) },
-  imprint: { name: 'tone', keys: imprintBands.map((b) => b.key) }
+  imprint: { name: 'tone', keys: ['morph', ...imprintBands.flatMap((b) => [b.key, b.to])] }
 }
 
 export function drawingChoice(s, target, name, values) {
@@ -538,8 +538,10 @@ export function drawingChoices(s, target, bundle) {
     if (i && !split) break
     if (source.kind === 'imprint' && source.motion === 100) continue
     const name = 'Paste ' + shape.name + (split ? ' · ' + bundle.strokeNames[i] : '')
-    const values = Object.fromEntries(shape.keys.map((k) => [k, source[k]]))
-    if (source.kind === 'imprint') values.motion = 0
+    const values =
+      source.kind === 'imprint'
+        ? heldImprint(heldTone(source), target)
+        : Object.fromEntries(shape.keys.map((k) => [k, source[k]]))
     const item = drawingChoice(s, target, name, values)
     if (!item.current) items.push(item)
   }
