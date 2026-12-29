@@ -248,8 +248,12 @@ void side::variants(node_id identity, value alternatives, const player::modulati
     if (const auto driver = reference(get(data, "driver"), true)) {
       check(is_filter(kind) && source_in_part(driver), "Invalid saved filter input");
     }
-    const auto to = reference(get(data, "to"), true);
-    check(!to || sibling(to), "Invalid saved audio path");
+    const auto outgoing = get(data, "outgoing");
+    check(
+        !get(data, "to") && !get(data, "link") &&
+            (!outgoing || (yyjson_is_arr(outgoing) && !yyjson_arr_size(outgoing))),
+        "Invalid saved audio path"
+    );
     const auto follows = reference(get(data, "follows"), true);
     check(!follows || sibling(follows), "Invalid saved pitch reference");
     if (const auto followers = get(data, "followers")) {
@@ -259,11 +263,6 @@ void side::variants(node_id identity, value alternatives, const player::modulati
         check(sibling(input) && tracking.insert(input).second, "Invalid saved pitch reference");
       });
     }
-    std::set<node_id> senders;
-    list(get(data, "outgoing"), limits::chain, reason, [&](value dest) {
-      const auto input = id(string(dest));
-      check(sibling(input) && senders.insert(input).second, "Invalid saved audio path");
-    });
 
     list(get(data, "parked"), limits::routes, "Invalid saved assignment", [&](value item) {
       const auto serial = id(string(get(item, "id")));

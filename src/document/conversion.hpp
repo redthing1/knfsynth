@@ -67,6 +67,7 @@ struct conversion {
   }
 
   bool returns(item patch, item view, unsigned side, bool active);
+  bool wires(item patch, item view, unsigned side, bool active);
 };
 
 } // namespace knf::document::detail

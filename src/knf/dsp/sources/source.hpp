@@ -58,7 +58,12 @@ struct source_input {
   bool synced{};
 
   void clear(unsigned n) noexcept;
-  void add(const source_output&, const control_values&, const render_slice&) noexcept;
+  void add(
+      const source_output&,
+      const control_values& driver,
+      const control_values& wire,
+      const render_slice&
+  ) noexcept;
 };
 
 struct noise_source {

@@ -197,14 +197,15 @@ void check_pulse_spectrum() {
   const auto spectrum = [&](unsigned periods, bool reverse = false) {
     // a constant negative driver reverses the carrier at the same speed.
     auto driver = defaults(module_kind::osc);
-    driver[param::link] = unsigned(oscillator_input::mode::indexed);
-    driver[param::depth] = 200. / oscillator_input::indexed_range;
+    auto wire = defaults(module_kind::wire);
+    wire[param::link] = unsigned(oscillator_input::mode::indexed);
+    wire[param::depth] = 200. / oscillator_input::indexed_range;
     source_output constant{};
     constant.audio.fill(-1);
     source_input input{};
     const render_slice t{48000, 48000. * periods / size, 0, quantum};
     input.clear(quantum);
-    input.add(constant, driver, t);
+    input.add(constant, driver, wire, t);
 
     source_voices voice;
     voice.prepare(m.kind());
@@ -238,8 +239,9 @@ void check_hard_sync() {
   constexpr double pitch = rate * periods / size;
 
   auto master = defaults(module_kind::osc);
-  master[param::link] = unsigned(oscillator_input::mode::sync);
-  master[param::depth] = 100;
+  auto wire = defaults(module_kind::wire);
+  wire[param::link] = unsigned(oscillator_input::mode::sync);
+  wire[param::depth] = 100;
   auto carrier = defaults(module_kind::osc);
   carrier[param::shape] = 2;
   carrier[param::ratio] = 2.37;
@@ -265,7 +267,7 @@ void check_hard_sync() {
       const render_slice slice{rate, pitch, 0, n};
       clock.render({master, {}}, slice, reverse ? &fm : nullptr, source);
       input.clear(n);
-      input.add(source, master, slice);
+      input.add(source, master, wire, slice);
       if (reverse) {
         input.frequency.fill(float(-4 * pitch / rate));
       }
@@ -327,7 +329,7 @@ void check_hard_sync() {
 
   // a partial pull at an exact integer ratio must leave the natural
   // wrap in place so another oscillator can follow this clock.
-  master[param::depth] = 50;
+  wire[param::depth] = 50;
   carrier[param::ratio] = 2;
   carrier[param::width] = 0;
   carrier[param::sub] = 0;
@@ -336,7 +338,7 @@ void check_hard_sync() {
 
   // at this ratio the pulse never crosses its falling edge before the
   // next reset. even a constant segment must not leave a standing voltage.
-  master[param::depth] = 100;
+  wire[param::depth] = 100;
   carrier[param::shape] = 3;
   carrier[param::phase] = 18;
   carrier[param::skew] = 100;
@@ -420,7 +422,7 @@ void check_hard_sync() {
   for (unsigned step = 0; step < 16; ++step) {
     clock.render({master, {}}, slice, nullptr, source);
     input.clear(slice.frames);
-    input.add(source, master, slice);
+    input.add(source, master, wire, slice);
     preview.render(0, {carrier, drawing}, slice, &input, from, stroke::shared, 2);
     solo.render(0, {second, drawing}, slice, &input, to);
     CHECK(from.monitor == source_tap::preview);
@@ -632,6 +634,7 @@ void check_driven_edges() {
   carrier[param::sub] = 0;
   carrier[param::skew] = 50;
   auto driver = defaults(module_kind::osc);
+  auto wire = defaults(module_kind::wire);
   driver[param::ratio] = 3;
   driver[param::sub] = driver[param::width] = driver[param::shape] = 0;
 
@@ -661,7 +664,7 @@ void check_driven_edges() {
           const render_slice t{rate, rate * turns / size, 0, n, elapsed, quantum - elapsed - n};
           source.render({driver, {}}, t, nullptr, raw);
           input.clear(n);
-          input.add(raw, driver, t);
+          input.add(raw, driver, wire, t);
           if (sweep) {
             settings[param::pulse_mix] = (start / quantum) % 2 ? -100 : 100;
           }
@@ -694,13 +697,13 @@ void check_driven_edges() {
   };
 
   for (auto link : {mode::indexed, mode::phase}) {
-    driver[param::link] = unsigned(link);
+    wire[param::link] = unsigned(link);
     const double scale =
         100. / (link == mode::indexed ? oscillator_input::indexed_range
                                       : oscillator_input::phase_range * signal::tau);
 
     // preserve the table's pitched sidebands between 9 and 18 khz.
-    driver[param::depth] = 2 * scale;
+    wire[param::depth] = 2 * scale;
     const auto from_table = render({table, wave}, quantum, cycles);
     CHECK(alias_power(from_table, cycles, .005) < .003);
     CHECK(from_table == render({table, wave}, 11, cycles));
@@ -709,10 +712,10 @@ void check_driven_edges() {
       carrier[param::shape] = shape;
       carrier[param::width] = 0;
 
-      driver[param::depth] = .1 * scale;
+      wire[param::depth] = .1 * scale;
       CHECK(alias_power(render({carrier, {}}, quantum, cycles), cycles) < 2e-6);
 
-      driver[param::depth] = 2 * scale;
+      wire[param::depth] = 2 * scale;
       const auto samples = render({carrier, {}}, quantum, cycles);
       CHECK(alias_power(samples, cycles) < .001);
 
@@ -968,11 +971,12 @@ void check_sources() {
     CHECK(stereo.audio[i] == .5f && stereo.detail[i] == .25f);
   }
 
+  auto wire = defaults(module_kind::wire);
   std::array<sample_block, 4> shapes{};
   for (unsigned i = 0; i < shapes.size(); ++i) {
     modulation.clear(quantum);
-    m[param::link] = i;
-    modulation.add(from, m, slice);
+    wire[param::link] = i;
+    modulation.add(from, m, wire, slice);
     source_voices carrier;
     carrier.prepare(module_kind::osc);
     carrier.render(0, {defaults(module_kind::osc), {}}, slice, &modulation, to);

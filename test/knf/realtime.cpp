@@ -10,7 +10,9 @@ int main() {
   auto patch = fixture::simple_patch();
   auto& layer = patch.parts[0];
   layer.inserts.emplace_back(module_spec{module_kind::filter, 4});
-  layer.sources.push_back({module_spec(module_kind::osc, 5), 3});
+  layer.sources.push_back({module_spec(module_kind::osc, 5)});
+  layer.wires.push_back({module_spec(module_kind::wire, 320), 5, 3});
+  layer.wires.push_back({module_spec(module_kind::wire, 321), 5, 317});
   patch.inserts.emplace_back(module_spec{module_kind::drive, 6});
   layer.inserts.emplace_back(module_spec{module_kind::string, 310});
   patch.inserts.emplace_back(module_spec{module_kind::string, 311});

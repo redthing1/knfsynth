@@ -203,16 +203,15 @@ bool program::build_path(part& layer) {
     return false;
   }
 
-  auto plan = wire_sources(layer.sources);
+  auto plan = wire_sources(layer.sources, layer.wires);
   if (plan.audio.empty()) {
     return false;
   }
 
   result.tuning = std::move(plan.pitch);
   result.sources.reserve(plan.audio.size());
-  for (const auto& [node, feeds, receives] : plan.audio) {
+  for (const auto& [node, outputs, receives] : plan.audio) {
     auto& source = result.sources.emplace_back(node->module);
-    source.feeds = feeds;
     source.receives = receives;
     source.output.target = result.inputs.slot(node->output);
     if (node->output && !source.output.target) {
@@ -228,6 +227,14 @@ bool program::build_path(part& layer) {
       return false;
     }
     index.at(node->module.id).generator = &source;
+
+    source.outputs.reserve(outputs.size());
+    for (const auto& wire : outputs) {
+      auto& output = source.outputs.emplace_back(target(*wire.settings), wire.to);
+      if (!add(*wire.settings, &output.controls, &result)) {
+        return false;
+      }
+    }
   }
 
   return build_outputs(layer, result) && build_chain(layer.inserts, &result);

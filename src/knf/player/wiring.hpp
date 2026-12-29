@@ -5,9 +5,14 @@
 namespace knf::player {
 
 // the player and the waveform inspector use the same dependency order.
+struct wired_input {
+  module_spec* settings{};
+  std::optional<unsigned> to;
+};
+
 struct wired_source {
   generator* node{};
-  int feeds{-1};
+  std::vector<wired_input> outputs;
   bool receives{};
 };
 
@@ -22,7 +27,7 @@ struct source_plan {
   std::vector<pitch_link> pitch;
 };
 
-source_plan wire_sources(std::span<generator>);
+source_plan wire_sources(std::span<generator>, std::span<audio_wire>);
 
 struct source_parameters {
   std::optional<module_view> model;

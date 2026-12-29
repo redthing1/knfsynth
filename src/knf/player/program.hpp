@@ -44,9 +44,14 @@ struct source_route {
 
 struct voice;
 
+struct oscillator_output {
+  target controls;
+  std::optional<unsigned> to;
+};
+
 struct source {
   target controls;
-  int feeds = -1;
+  std::vector<oscillator_output> outputs;
   bool receives = false;
   source_route output, band;
   bool can_split{};

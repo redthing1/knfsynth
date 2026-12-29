@@ -14,15 +14,18 @@ void source_input::clear(unsigned n) noexcept {
 }
 
 void source_input::add(
-    const source_output& source, const control_values& m, const render_slice& slice
+    const source_output& source,
+    const control_values& driver,
+    const control_values& wire,
+    const render_slice& slice
 ) noexcept {
-  const double depth = m.depth() * .01;
-  if (!m.on() || !depth) {
+  const double depth = wire.depth() * .01;
+  if (!driver.on() || !wire.on() || !depth) {
     return;
   }
 
   using oscillator_input::mode;
-  const auto link = mode(unsigned(m.link()));
+  const auto link = mode(unsigned(wire.link()));
   switch (link) {
   case mode::phase:
     for (unsigned i = 0; i < slice.frames; ++i) {
@@ -35,7 +38,7 @@ void source_input::add(
     // contains several detuned members or is itself modulated.
     const double cycles =
         link == mode::indexed
-            ? depth * oscillator_input::indexed_range * oscillator_rates(m, slice).step
+            ? depth * oscillator_input::indexed_range * oscillator_rates(driver, slice).step
             : depth * oscillator_input::frequency_range / slice.rate;
     for (unsigned i = 0; i < slice.frames; ++i) {
       frequency[i] += source.audio[i] * cycles;

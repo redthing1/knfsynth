@@ -8,13 +8,15 @@ namespace knf::host::plots {
 // one editor query owns its sources and returns a borrowed, pre-fader trace.
 class waveform {
   std::vector<generator> sources;
+  std::vector<audio_wire> wires;
   source_peaks peaks;
 
 public:
   std::array<float, 4097> buffer;
   double frequency{};
 
-  bool input(unsigned index, node_id target, node_id follows, module_spec);
+  bool input(unsigned index, node_id follows, module_spec);
+  bool connect(node_id from, node_id to, control_values);
   const float* render(
       module_spec,
       node_id follows,

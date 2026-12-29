@@ -15,10 +15,10 @@ bool letters(text key) {
   });
 }
 
-bool parked_output(value item) {
+bool parked(value item, auto accepts) {
   auto iter = yyjson_obj_iter_with(get(item, "variants"));
   while (auto key = yyjson_obj_iter_next(&iter)) {
-    if (has_motion_output(kind_of(yyjson_obj_iter_get_val(key)))) {
+    if (accepts(kind_of(yyjson_obj_iter_get_val(key)))) {
       return true;
     }
   }
@@ -84,7 +84,7 @@ void side::inserts(value data, patch& sound, part* owner) {
       --limit;
       auto& stage = output.emplace_back(member(item, owner));
       stage.driver = reference(get(item, "driver"), true);
-      stage.parked_output = !owner && parked_output(item);
+      stage.parked_output = !owner && parked(item, has_motion_output);
       if (auto source = get(item, "listen")) {
         sound.listeners.push_back({stage.module.id, reference(source)});
       }
@@ -134,16 +134,27 @@ void side::layers(value data, patch& sound) {
     }
 
     list(get(row, "sources"), limits::chain, "Invalid sources", [&](value src) {
-      layer.sources.push_back(
-          {member(src, &layer),
-           reference(get(src, "to"), true),
-           reference(get(src, "output"), true),
-           reference(get(src, "follows"), true)}
+      check(
+          !get(src, "to") && !get(src, "link") && !get(src, "depth"),
+          "Invalid oscillator output"
       );
+      auto& source = layer.sources.emplace_back(member(src, &layer));
+      source.output = reference(get(src, "output"), true);
+      source.follows = reference(get(src, "follows"), true);
+      source.parked_oscillator = parked(src, is_oscillator);
       if (const auto band = get(src, "bandOutput")) {
-        layer.sources.back().band_output = reference(band, true);
+        source.band_output = reference(band, true);
       }
     });
+    if (auto wires = get(row, "wires")) {
+      list(wires, limits::routes, "Invalid oscillator connections", [&](value item) {
+        layer.wires.push_back(
+            {member(item, &layer),
+             reference(get(item, "from")),
+             reference(get(item, "to"), true)}
+        );
+      });
+    }
     inserts(get(row, "fx"), sound, &layer);
     if (const auto before = get(row, "preAmp")) {
       layer.pre_amp = integer(before, limits::chain, "Invalid amp position");
@@ -249,6 +260,16 @@ void side::automation(value data, assignments* out) {
         const auto end = slots.find(reference(get(node.data, "to")));
         if (end != slots.end()) {
           label = end->second.name();
+        }
+      }
+      if (node.kind == module_kind::wire) {
+        const auto from = slots.find(reference(get(node.data, "from")));
+        const auto to = slots.find(reference(get(node.data, "to"), true));
+        if (from != slots.end()) {
+          label = from->second.name();
+          if (to != slots.end()) {
+            label = join({label, " → ", to->second.name()});
+          }
         }
       }
       auto owner = node.part ? slots.at(node.part).name() : std::string{};
@@ -366,7 +387,8 @@ std::unique_ptr<player::program> side::read(value data, bool playing, result* pu
   if (!saved.empty()) {
     player::modulation_plan movements(sound.modulators);
     for (const auto& [id, slot] : slots) {
-      if (has_motion_output(slot.kind) || (!slot.part && parked_output(slot.data))) {
+      if (has_motion_output(slot.kind) ||
+          (!slot.part && parked(slot.data, has_motion_output))) {
         movements.outputs.push_back({id, 0});
       }
     }

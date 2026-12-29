@@ -67,6 +67,29 @@ void published_controls() {
   CHECK(document::update(file, {&invalid, 1}).empty());
 }
 
+// a host can send automation before the editor has opened an earlier sound.
+void oscillator_automation() {
+  auto file = fixture::preset_file("init");
+  file.insert(1, R"("automation":["n3.depth","n3.ratio"],)");
+  const auto osc = file.find(R"("kind":"osc")");
+  CHECK(osc != file.npos);
+  file.insert(osc, R"("link":1,"depth":24,"to":"",)");
+
+  const auto before = document::open(file);
+  CHECK(!before.error);
+  const auto& depth = before.automation[0];
+  CHECK(depth.kind == module_kind::wire && depth.id != 3);
+  CHECK(before.automation[1].id == 3);
+  CHECK(before.sound->find(depth.id)->base.depth() == 24);
+  const std::array edits{slot_edit(depth, 49), slot_edit(before.automation[1], 2)};
+  const auto saved = document::update(file, edits);
+  const auto after = document::open(saved);
+  CHECK(!after.error && after.automation[0].id == depth.id);
+  CHECK(after.sound->find(depth.id)->base.depth() == 49);
+  CHECK(after.sound->find(3)->base.ratio() == 2);
+  CHECK(document::update(saved, edits) == saved);
+}
+
 void published_paths() {
   // a return nested under a mixer and a send owned by one part.
   const auto mix = published("relay", R"("n51.feedback","n52.level")");
@@ -273,6 +296,7 @@ int main(int argc, char** argv) {
   if (argc == 1) {
     published_controls();
     published_paths();
+    oscillator_automation();
     factory();
     return 0;
   }

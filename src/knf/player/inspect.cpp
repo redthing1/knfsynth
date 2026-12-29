@@ -118,6 +118,11 @@ void show_layer(
   std::array<dsp::oscillator_clock, limits::chain> clocks{};
   for (unsigned i = 0; i < layer.sources.size(); ++i) {
     auto& source = layer.sources[i];
+    for (const auto& output : source.outputs) {
+      if (output.to) {
+        describe(output.controls);
+      }
+    }
     const auto& values = describe(source.controls);
     const auto& m = source.controls.spec();
     if (!m.values(note.scope).on()) {

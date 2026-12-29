@@ -16,9 +16,10 @@ struct channel {
 
 } // namespace
 
-bool waveform::input(unsigned index, node_id target, node_id follows, module_spec source) {
+bool waveform::input(unsigned index, node_id follows, module_spec source) {
   if (!index) {
     sources.clear();
+    wires.clear();
   }
   if (index != sources.size() || index + 1 >= limits::chain || !is_oscillator(source.kind()) ||
       !valid_drawing(source.kind(), source.drawing)) {
@@ -27,8 +28,21 @@ bool waveform::input(unsigned index, node_id target, node_id follows, module_spe
 
   // id 1 is the carrier, zero is a pitch reference with no sound in the trace.
   source.id = index + 2;
-  sources.emplace_back(std::move(source), target, 0, follows);
+  sources.emplace_back(std::move(source), 0, follows);
   return true;
+}
+
+bool waveform::connect(node_id from, node_id to, control_values values) {
+  if (wires.size() >= limits::routes || !to || from < 2 || from > sources.size() + 1) {
+    return false;
+  }
+
+  auto& wire = wires.emplace_back();
+  wire.settings.id = limits::chain + node_id(wires.size());
+  wire.from = from;
+  wire.to = to;
+  wire.settings.base = values;
+  return wire.settings.valid();
 }
 
 const float* waveform::render(
@@ -43,6 +57,7 @@ const float* waveform::render(
 ) {
   if (!count) {
     sources.clear();
+    wires.clear();
   }
   const auto kind = carrier.kind();
   if (sources.size() != count || count >= limits::chain || rate <= 0) {
@@ -55,7 +70,7 @@ const float* waveform::render(
   carrier.id = 1;
   auto& output = sources.emplace_back(std::move(carrier));
   output.follows = follows;
-  const auto plan = player::wire_sources(sources);
+  const auto plan = player::wire_sources(sources, wires);
   const auto& order = plan.audio;
   if (order.empty()) {
     return nullptr;
@@ -107,8 +122,8 @@ const float* waveform::render(
       }
     }
     for (unsigned i = 0; i < order.size(); ++i) {
-      const auto& [node, feeds, receives] = order[i];
-      if (node != &output && feeds < 0) {
+      const auto& [node, outputs, receives] = order[i];
+      if (node != &output && outputs.empty()) {
         continue;
       }
       const auto& m = node->module.base;
@@ -129,8 +144,8 @@ const float* waveform::render(
           );
         }
       }
-      if (feeds >= 0) {
-        channels[feeds].modulation.add(block, m, slice);
+      for (const auto& wire : outputs) {
+        channels[*wire.to].modulation.add(block, m, wire.settings->base, slice);
       }
     }
     std::copy_n(block.audio.begin(), frames, samples.begin() + start);

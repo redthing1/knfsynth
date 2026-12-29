@@ -788,13 +788,16 @@ const float* blend_cycle(unsigned mode, double t) KNF_EXPORT(blend_cycle) {
 }
 
 bool wave_input(
-    unsigned index, node_id target, node_id follows, unsigned kind, unsigned rows, node_id id
+    unsigned index, node_id follows, unsigned kind, unsigned rows, node_id id
 ) KNF_EXPORT(wave_input) {
-  if (kind >= unsigned(module_kind::count) || target > limits::chain ||
-      index >= limits::chain - 1) {
+  if (kind >= unsigned(module_kind::count) || index >= limits::chain - 1) {
     return false;
   }
-  return wave.input(index, target, follows, oscillator(module_kind(kind), id, rows));
+  return wave.input(index, follows, oscillator(module_kind(kind), id, rows));
+}
+
+bool wave_link(node_id from, node_id to) KNF_EXPORT(wave_link) {
+  return wave.connect(from, to, read(module_kind::wire));
 }
 
 double wave_pitch() KNF_EXPORT(wave_pitch) {

@@ -306,16 +306,26 @@ void check_part_time() {
 void check_preparation() {
   auto sound = fixture::simple_patch();
   auto& sources = sound.parts[0].sources;
-  sources.push_back({module_spec(module_kind::pulse, 4), 3});
-  sources.push_back({module_spec(module_kind::osc, 5), 4});
+  sources.push_back({module_spec(module_kind::pulse, 4)});
+  sources.push_back({module_spec(module_kind::osc, 5)});
+  auto& wires = sound.parts[0].wires;
+  wires.push_back({module_spec(module_kind::wire, 6), 4, 3});
+  wires.push_back({module_spec(module_kind::wire, 7), 5, 4});
+  wires.push_back({module_spec(module_kind::wire, 8), 5, 3});
 
   auto patch = program::prepare(sound);
   CHECK(patch);
   const auto& order = patch->parts()[0].sources;
   CHECK(order.size() == 3);
-  CHECK(order[0].controls.spec().id == 5 && order[0].feeds == 1);
-  CHECK(order[1].controls.spec().id == 4 && order[1].feeds == 2 && order[1].receives);
-  CHECK(order[2].controls.spec().id == 3 && order[2].feeds < 0 && order[2].receives);
+  CHECK(order[0].controls.spec().id == 5 && order[0].outputs.size() == 2);
+  CHECK(order[0].outputs[0].to == 1 && order[0].outputs[1].to == 2);
+  CHECK(order[1].controls.spec().id == 4 && order[1].receives);
+  CHECK(order[1].outputs.size() == 1 && order[1].outputs.front().to == 2);
+  const auto depth = fixture::parameter(module_kind::wire, "depth");
+  CHECK(patch->set({8, depth, stroke::shared, 38}) == edit_result::applied);
+  CHECK(order[0].outputs[1].controls.spec().base.depth() == 38);
+  CHECK(order[0].outputs[0].controls.spec().base.depth() == 24);
+  CHECK(order[2].controls.spec().id == 3 && order[2].outputs.empty() && order[2].receives);
   CHECK(patch->settings().parts[0].sources[0].module.id == 3);
 
   const auto level = fixture::parameter(module_kind::osc, "level");
@@ -324,11 +334,13 @@ void check_preparation() {
   CHECK(patch->set({3, level, stroke::alternate, 16}) == edit_result::rejected);
   CHECK(patch->set({3, level, stroke::shared, 101}) == edit_result::rejected);
 
-  sources[0].target = 5;
+  wires.back().to = 4;
   CHECK(!program::prepare(sound));
-  sources[0].target = 999;
+  wires.back().to = 999;
   CHECK(!program::prepare(sound));
-  sources[0].target = 0;
+  wires.back() = {module_spec(module_kind::wire, 8), 3, 5};
+  CHECK(!program::prepare(sound));
+  wires.pop_back();
   sources[1].module.id = 1;
   CHECK(!program::prepare(sound));
   CHECK(!program::prepare({}));

@@ -175,12 +175,7 @@ const oscillator = {
     hint: 'Phase at the start of a note'
   },
   width: { ...range('Double', 8), hint: 'Second tone up to 25 cents sharp' },
-  ...sourceLevel(80),
-  link: choice(
-    'Audio input',
-    audioLinks.map((mode) => mode.name)
-  ),
-  depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 }
+  ...sourceLevel(80)
 }
 const env = {
   a: time('Attack', 2),
@@ -919,7 +914,15 @@ const defs = {
     mix: range('Mix', 100),
     trim: db('Trim', 0, -12, 18)
   },
-  diode: { ...ladderPorts, trim: filterTrim(), cells: ladderCells }
+  diode: { ...ladderPorts, trim: filterTrim(), cells: ladderCells },
+  wire: {
+    on: toggle,
+    link: choice(
+      'Audio input',
+      audioLinks.map((mode) => mode.name)
+    ),
+    depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 }
+  }
 }
 const labels = {
   bank: 'Partials',
@@ -952,6 +955,7 @@ const labels = {
   parallel: 'Parallel',
   groups: 'Groups',
   feed: 'Send',
+  wire: 'Connection',
   lane: 'Path',
   amp: 'Amplitude',
   env: 'Envelope',

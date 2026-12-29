@@ -28,9 +28,7 @@ std::string conversion::next() {
 }
 
 void conversion::rename(item entry, text id, text tail) {
-  std::string name(id.size() + tail.size(), 0);
-  const auto end = std::copy(id.begin(), id.end(), name.begin());
-  std::copy(tail.begin(), tail.end(), end);
+  const auto name = join({id, tail});
   // replacement strings must outlive both side conversions.
   const auto copy = yyjson_mut_strncpy(doc, name.data(), name.size());
   valid &= copy && yyjson_mut_set_strn(entry, yyjson_mut_get_str(copy), name.size());
@@ -89,10 +87,30 @@ void conversion::restore(item patch, item model, std::initializer_list<text> key
   }
 }
 
+namespace {
+
+bool previous_layout(value patch) {
+  if (get(patch, "echo")) {
+    return true;
+  }
+  auto parts = yyjson_arr_iter_with(get(patch, "parts"));
+  while (auto part = yyjson_arr_iter_next(&parts)) {
+    auto sources = yyjson_arr_iter_with(get(part, "sources"));
+    while (auto source = yyjson_arr_iter_next(&sources)) {
+      if (get(source, "to") || get(source, "link")) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+} // namespace
+
 std::string convert_layout(value root) {
   const auto sides = get(root, "sides");
-  if (!get(root, "echo") && !get(yyjson_arr_get(sides, 0), "echo") &&
-      !get(yyjson_arr_get(sides, 1), "echo")) {
+  if (!(sides ? (previous_layout(yyjson_arr_get(sides, 0)) ||
+                 previous_layout(yyjson_arr_get(sides, 1)))
+              : previous_layout(root))) {
     return {};
   }
   if (sides && (yyjson_arr_size(sides) != 2 || get(root, "echo") ||
@@ -109,16 +127,19 @@ std::string convert_layout(value root) {
 
   for (unsigned i = 0; i < (sides ? 2u : 1u); ++i) {
     const auto patch = sides ? yyjson_mut_arr_get(field(body, "sides"), i) : body;
-    if (!field(patch, "echo")) {
-      continue;
-    }
-    const auto count = yyjson_mut_get_num(field(patch, "serial"));
+    const auto view = field(body, "view");
     const bool active = !sides || i == yyjson_mut_get_num(field(body, "active"));
+    const auto count = yyjson_mut_get_num(field(patch, "serial"));
     if (yyjson_mut_get_num(field(patch, "version")) != 1 || count < 1 ||
-        count > limits::serial || std::trunc(count) != count ||
-        !conversion{doc.get(), unsigned(count)}.returns(
-            patch, field(body, "view"), i, active
-        )) {
+        count > limits::serial || std::trunc(count) != count) {
+      return {};
+    }
+    conversion file{doc.get(), unsigned(count)};
+    if (field(patch, "echo") && !file.returns(patch, view, i, active)) {
+      return {};
+    }
+    file.serial = unsigned(yyjson_mut_get_num(field(patch, "serial")));
+    if (!file.wires(patch, view, i, active)) {
       return {};
     }
   }

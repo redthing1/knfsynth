@@ -2,6 +2,7 @@
 #include "knf/dsp/sources/oscillator.hpp"
 
 #include <algorithm>
+#include <bitset>
 
 namespace knf::player {
 
@@ -45,47 +46,77 @@ bool connect_pitch(source_plan& plan) {
 
 } // namespace
 
-source_plan wire_sources(std::span<generator> sources) {
-  if (sources.size() > limits::chain) {
+source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wires) {
+  if (sources.size() > limits::chain || wires.size() > limits::routes) {
     return {};
   }
+  for (const auto& s : sources) {
+    if (!is_source(s.module.kind())) {
+      return {};
+    }
+  }
+
+  const auto index = [&](node_id id) {
+    const auto it = std::ranges::find(sources, id, [](const auto& s) { return s.module.id; });
+    return unsigned(it - sources.begin());
+  };
+  const auto available = [&](unsigned i) {
+    return i < sources.size() &&
+           (is_oscillator(sources[i].module.kind()) || sources[i].parked_oscillator);
+  };
+
+  // include dormant edges in the cycle check. restoring a parked
+  // oscillator or unmuting a wire must never create a feedback loop.
+  using mask = std::bitset<limits::chain>;
+  std::array<mask, limits::chain> inputs{};
+  for (const auto& wire : wires) {
+    const auto from = index(wire.from);
+    if (wire.settings.kind() != module_kind::wire || !available(from)) {
+      return {};
+    }
+    if (wire.to) {
+      const auto to = index(wire.to);
+      if (!available(to) || inputs[to][from]) {
+        return {};
+      }
+      inputs[to][from] = true;
+    }
+  }
+
+  // take the first ready source to preserve summation order on existing sounds.
   source_plan plan;
   auto& order = plan.audio;
   order.reserve(sources.size());
-  for (auto& node : sources) {
-    if (!is_source(node.module.kind()) || (node.target && !is_oscillator(node.module.kind()))) {
+  mask ready;
+  std::array<unsigned, limits::chain> position{};
+  while (order.size() < sources.size()) {
+    unsigned i = 0;
+    while (i < sources.size() && (ready[i] || (inputs[i] & ~ready).any())) {
+      ++i;
+    }
+    if (i == sources.size()) {
       return {};
     }
-    order.push_back({&node});
+
+    ready[i] = true;
+    position[i] = unsigned(order.size());
+    order.push_back({&sources[i], {}});
   }
 
-  // use the first ready source to preserve the editor's mixing order.
-  for (auto first = order.begin(); first != order.end(); ++first) {
-    const auto ready = std::find_if(first, order.end(), [&](const auto& item) {
-      return std::none_of(first, order.end(), [&](const auto& other) {
-        return other.node->target == item.node->module.id;
-      });
-    });
-    if (ready == order.end()) {
-      return {};
+  for (auto& wire : wires) {
+    auto& from = order[position[index(wire.from)]];
+    auto& out = from.outputs.emplace_back();
+    out.settings = &wire.settings;
+    if (wire.to) {
+      const auto to = position[index(wire.to)];
+      if (is_oscillator(from.node->module.kind()) &&
+          is_oscillator(order[to].node->module.kind())) {
+        out.to = to;
+        order[to].receives = true;
+      }
     }
-    std::rotate(first, ready, ready + 1);
   }
 
-  for (auto it = order.begin(); it != order.end(); ++it) {
-    const auto target = it->node->target;
-    if (!target) {
-      continue;
-    }
-    const auto dest = std::find_if(it + 1, order.end(), [&](const auto& other) {
-      return other.node->module.id == target;
-    });
-    if (dest == order.end() || !is_oscillator(dest->node->module.kind())) {
-      return {};
-    }
-    it->feeds = int(dest - order.begin());
-    dest->receives = true;
-  }
   if (!connect_pitch(plan)) {
     return {};
   }

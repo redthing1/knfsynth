@@ -4,8 +4,10 @@
 
 #include <yyjson.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
 #include <utility>
 
 namespace knf::document::detail {
@@ -43,6 +45,21 @@ inline value get(value obj, text key) {
 
 inline text string(value item) {
   return yyjson_is_str(item) ? text(yyjson_get_str(item), yyjson_get_len(item)) : text{};
+}
+
+// build once at the final size. growing a string can pull stdio into the worklet.
+inline std::string join(std::initializer_list<text> pieces) {
+  std::size_t length{};
+  for (auto s : pieces) {
+    length += s.size();
+  }
+
+  std::string result(length, 0);
+  auto cursor = result.begin();
+  for (auto s : pieces) {
+    cursor = std::copy(s.begin(), s.end(), cursor);
+  }
+  return result;
 }
 
 inline bool named(value item) {

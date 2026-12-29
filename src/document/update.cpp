@@ -95,6 +95,12 @@ std::string update(
     return std::string(bytes);
   }
   detail::json file(bytes);
+  // incoming edits use the current identities, including controls that
+  // moved off an oscillator. keep the original bytes for an untouched save.
+  const auto converted = detail::convert_layout(file.root());
+  if (!converted.empty()) {
+    file = detail::json(converted);
+  }
   const auto active = active_side(file.root());
   bool changed = false;
   if (!edits.empty() && !detail::side::edit(active, edits, changed)) {

@@ -120,8 +120,12 @@ bool renderer::generate(
     if (node.tap) {
       std::copy_n(buffer.audio.begin(), slice.frames, taps[*node.tap].begin());
     }
-    if (node.feeds >= 0) {
-      links[node.feeds].add(buffer, model.values, slice);
+    for (const auto& output : node.outputs) {
+      if (output.to) {
+        control_values scratch;
+        const auto link = output.controls.read(scratch, note.scope, note.controls, &local);
+        links[*output.to].add(buffer, model.values, link.values, slice);
+      }
     }
 
     if (tapped) {

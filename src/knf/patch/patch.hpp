@@ -9,10 +9,15 @@ namespace knf {
 
 struct generator {
   module_spec module;
-  node_id target{};  // audio-rate input to a second source on this path
   node_id output{};  // the audible signal can take a different path before the amp
   node_id follows{}; // zero tunes from the played note
   std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
+  bool parked_oscillator{};
+};
+
+struct audio_wire {
+  module_spec settings{module_kind::wire};
+  node_id from{}, to{};
 };
 
 // a mixer holds paths. each path holds its own insert chain.
@@ -41,6 +46,7 @@ struct part {
   node_id rule{};
   node_id output{}; // zero goes straight to the common inserts
   std::vector<generator> sources;
+  std::vector<audio_wire> wires;
   std::vector<group_send> sends;
   insert_chain inserts;
   unsigned pre_amp{}; // top-level inserts before the envelope, excluding source groups

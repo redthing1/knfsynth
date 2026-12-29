@@ -134,18 +134,20 @@ export function plots(api) {
     periods = 0,
     spectrum = false
   ) {
+    // the trace includes upstream sources, pitch references and the
+    // connections between them. only sources occupy a rendering slot.
+    const sources = inputs.filter((node) => node.kind !== 'wire')
     function ref(id) {
       if (!id) return 0
       if (id === m.id) return 1
-      const index = inputs.findIndex((n) => n.id === id)
+      const index = sources.findIndex((n) => n.id === id)
       if (index < 0) throw Error('Missing oscillator connection')
       return index + 2
     }
-    for (let i = 0; i < inputs.length; i++) {
-      const source = inputs[i]
+    for (let i = 0; i < sources.length; i++) {
+      const source = sources[i]
       const ok = api.wave_input(
         i,
-        ref(source.to),
         ref(source.follows),
         set(source.kind, source),
         waveData(source),
@@ -154,7 +156,14 @@ export function plots(api) {
       bind()
       if (!ok) throw Error('Invalid oscillator input')
     }
-    const pitch = key ?? (inputs.length ? 60 : null)
+    for (const wire of inputs) {
+      if (wire.kind !== 'wire') continue
+      set('wire', wire)
+      const ok = api.wave_link(ref(wire.from), ref(wire.to))
+      bind()
+      if (!ok) throw Error('Invalid oscillator connection')
+    }
+    const pitch = key ?? (sources.length ? 60 : null)
     const hz = pitch == null ? 0 : api.hz(pitch)
     // keep the true sample rate. two windows with different FM units
     // can look alike at one key and diverge as the player moves.
@@ -164,7 +173,7 @@ export function plots(api) {
       set(m.kind, m),
       ref(m.follows),
       rate,
-      inputs.length,
+      sources.length,
       hz,
       duration,
       waveData(m),
