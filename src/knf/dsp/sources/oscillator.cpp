@@ -64,6 +64,23 @@ struct phase_clock {
   double step, side_rate;
   sync_jump* events{};
 
+  void reset(
+      unsigned i, double& main, double& side, double* sub, double rate, double turn
+  ) const noexcept {
+    // width adds a second clock. a reset pulls both towards their note
+    // origins, even when the detuned voice is temporarily inaudible.
+    const double depth = input->sync[i], remaining = input->remaining[i];
+    const phase_reset primary(main, rate, depth, remaining);
+    const phase_reset pair(side, side_rate, depth, remaining, .13);
+    const auto bass = sub ? phase_reset(*sub, step * .5, depth, remaining) : phase_reset{};
+    if (events) {
+      // the phase control and scatter continue across each crossing.
+      const double at = turn + (1 - remaining) * offset.step;
+      events[i] = {primary, pair, bass, at, rate + offset.step, side_rate + offset.step};
+    }
+    wrap[i] = primary.wrap;
+  }
+
   phase_sample tick(
       unsigned i, double& main, double& side, bool report, double* sub = nullptr
   ) const noexcept {
@@ -73,19 +90,8 @@ struct phase_clock {
     const phase_sample sample{fraction(main + turn), side + turn, ring};
     const double rate = input ? step + input->frequency[i] : step;
 
-    // width adds a second clock. a reset pulls both towards their note
-    // origins, even when the detuned voice is temporarily inaudible.
-    if (input && input->sync[i] > 0) {
-      const double depth = input->sync[i], remaining = input->remaining[i];
-      const phase_reset reset(main, rate, depth, remaining);
-      const phase_reset pair(side, side_rate, depth, remaining, .13);
-      const auto bass = sub ? phase_reset(*sub, step * .5, depth, remaining) : phase_reset{};
-      if (events) {
-        // the phase control and scatter continue across each crossing.
-        const double at = turn + (1 - remaining) * offset.step;
-        events[i] = {reset, pair, bass, at, rate + offset.step, side_rate + offset.step};
-      }
-      wrap[i] = reset.wrap;
+    if (input && input->sync[i] > 0) [[unlikely]] {
+      reset(i, main, side, sub, rate, turn);
     } else {
       side = fraction(side + side_rate);
       if (sub) {
