@@ -160,6 +160,24 @@ export function inputTree(part, root, dormant = false) {
   return part.sources.filter((m) => keep.has(m))
 }
 
+// both the live scope and a captured cycle need the same upstream voices.
+// a pitch reference participates in tuning without feeding the oscillator.
+export function oscillatorInputs(part, root) {
+  const graph = audioGraph(part)
+  const sources = upstream(graph, root)
+  const playing = part.sources.filter((m) => sources.has(m))
+  const inputs = playing.filter((m) => m !== root)
+  const links = graph.edges.filter(({ to }) => sources.has(to)).map(({ wire }) => wire)
+  const pairs = pitchPairs(part)
+  const follows = pairs.some(([a, b]) => a === root.id || b === root.id)
+  return {
+    coupled: !!(inputs.length || follows || graph.outputs(root).length),
+    driven: inputs.length > 0,
+    dry: references(part, [root], pairs),
+    inputs: [...inputs, ...references(part, playing, pairs), ...links]
+  }
+}
+
 export function inputUnits(index) {
   const mode = audioLinks[index]
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null

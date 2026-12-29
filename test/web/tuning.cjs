@@ -20,7 +20,7 @@ const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { companionChoice, tuningChoice } = require('../../src/editor/model/choices.js')
 const { keyIntervals } = require('../../src/editor/model/intervals.js')
-const { addWire, canFollow } = require('../../src/editor/model/oscillators.js')
+const { addWire, canFollow, oscillatorInputs } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 
@@ -238,6 +238,20 @@ test('a tuning reference travels with a borrowed source and does not double its 
   top.level = 0
   for (const link of p.links) if (link.key === 'level') link.on = 0
   assert.deepEqual(play(other)().samples, play(p)().samples)
+})
+
+test('a carrier sees its input chain and just the pitch references it needs', () => {
+  const { p, b, top, low } = voice()
+  const driver = addSource(p, b, 'pulse', { follows: low.id })
+  const carrier = addSource(p, b, 'table', { follows: top.id })
+  const other = addSource(p, b, 'formant')
+  const wire = addWire(p, b, driver, carrier)
+  addWire(p, b, driver, other)
+  addWire(p, b, carrier, other)
+  const path = oscillatorInputs(b, carrier)
+  assert.deepEqual(path.dry, [top])
+  assert.deepEqual(new Set(path.inputs), new Set([driver, top, low, wire]))
+  assert.deepEqual(oscillatorInputs(b, top), { coupled: true, driven: false, dry: [], inputs: [] })
 })
 
 test('exchanging engines keeps pitch links where possible and parks the rest', () => {

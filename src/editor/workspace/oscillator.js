@@ -1,0 +1,25 @@
+import { oscillatorInputs } from '../model/oscillators.js'
+import { editor, signal, soundingPitch, waveSettings } from './context.js'
+
+export function oscillatorView(owner, m) {
+  const { coupled, driven, dry, inputs } = oscillatorInputs(owner, m)
+
+  function read(nodes, info) {
+    return nodes.map((node) => {
+      const input = waveSettings(node, info)
+      if (node.modFx?.length) input.modFx = node.modFx.map((fx) => waveSettings(fx, info))
+      return input
+    })
+  }
+
+  function frame(info, raw = false) {
+    return {
+      tone: waveSettings(m, info),
+      inputs: read(raw ? dry : inputs, info),
+      rate: editor.audio?.sampleRate || 48000,
+      key: soundingPitch(owner, info),
+      duration: signal(owner.amp, 'duration', info?.controls)
+    }
+  }
+  return { coupled, driven, frame, before: (info) => read(dry, info) }
+}

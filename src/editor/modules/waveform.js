@@ -4,7 +4,7 @@ import { fmt } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { incoming } from '../model/patch.js'
 import { notes } from '../model/notes.js'
-import { audioGraph, inputTree, pitchReferences } from '../model/oscillators.js'
+import { oscillatorView } from '../workspace/oscillator.js'
 import {
   val,
   param,
@@ -86,16 +86,8 @@ export function wireDisplay(m, wire, inline = false) {
 
 function drawSource(g, m, editing, wire, cycles = 2) {
   const owner = part(m.id)
-  const graph = audioGraph(owner)
-  const upstream = inputTree(owner, m)
-  const inputs = upstream.filter((node) => node !== m)
-  const wires = graph.edges.filter(({ to }) => upstream.includes(to)).map(({ wire }) => wire)
-  const coupled =
-    graph.outputs(m).length ||
-    inputs.length ||
-    m.follows ||
-    owner.sources.some((s) => s.follows === m.id)
-
+  const view = oscillatorView(owner, m)
+  const { coupled, driven } = view
   const pulse = m.kind === 'pulse'
   const table = m.kind === 'table'
   const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
@@ -105,39 +97,18 @@ function drawSource(g, m, editing, wire, cycles = 2) {
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
   const scope = editing && m.kind !== 'noise' ? sourceScope(g, m, trace, before) : null
-  const dry = pitchReferences(owner, [m])
-  const network = [...inputs, ...pitchReferences(owner, upstream), ...wires]
-  if (inputs.length && !wire) g.title += ' · Dashed before inputs'
+  if (driven && !wire) g.title += ' · Dashed before inputs'
 
   function frame(info) {
-    const state = (node) => {
-      const input = waveSettings(node, info)
-      if (node.modFx?.length) input.modFx = node.modFx.map((fx) => waveSettings(fx, info))
-      return input
-    }
-    const tone = waveSettings(m, info)
-    const rate = editor.audio?.sampleRate || 48000
-    const key = soundingPitch(owner, info)
-    if (scope?.warping()) return { tone, inputs: dry.map(state), rate, key }
-
-    const nodes = network.map(state)
-
+    if (scope?.warping()) return view.frame(info, true)
+    const f = view.frame(info)
     // compare Pulse at the same gain, with all other inputs still playing.
-    let reference
     if (wire) {
-      const without = nodes.map((node) => (node.id === wire.id ? { ...node, on: 0 } : node))
-      reference = { tone, inputs: without }
-    } else if (g.compare && tone[g.compare])
-      reference = { tone: { ...tone, [g.compare]: 0 }, inputs: nodes }
-    else if (inputs.length) reference = { tone, inputs: dry.map(state) }
-    return {
-      tone,
-      inputs: nodes,
-      dry: reference,
-      rate,
-      key,
-      duration: signal(owner.amp, 'duration', info?.controls)
-    }
+      const inputs = f.inputs.map((node) => (node.id === wire.id ? { ...node, on: 0 } : node))
+      f.dry = { inputs }
+    } else if (g.compare && f.tone[g.compare]) f.dry = { tone: { ...f.tone, [g.compare]: 0 } }
+    else if (driven) f.dry = { inputs: view.before(info) }
+    return f
   }
 
   function pitchLabel(info) {
