@@ -1,6 +1,9 @@
 {
   "defaults": { "Voice": "sunroom", "Drum": "pocket" },
   "presets": {
+    "sunroom": { "category": "Keys & chords", "style": "Warm keys" },
+    "luma": { "category": "Keys & chords", "style": "FM keys" },
+    "finch": { "category": "Plucks & bells", "style": "Plucked string" },
     "bass": { "category": "Bass", "style": "FM bass", "first": 36 },
     "knuckle": { "category": "Bass", "style": "Plucked bass", "first": 36, "dock": "Strip", "hold": 420 },
     "purl": { "category": "Bass", "style": "String bass", "first": 24, "dock": "Strip", "hold": 510 },
@@ -17,8 +20,6 @@
     "flume": { "category": "Leads", "style": "Flute", "first": 60, "dock": "Motion", "hold": 890 },
     "sweep": { "category": "Leads", "style": "Filter sweep" },
     "turn": { "title": "Turn", "category": "Leads", "style": "Pulse lead", "first": 36 },
-    "sunroom": { "category": "Keys & chords", "style": "Warm keys" },
-    "luma": { "category": "Keys & chords", "style": "FM keys" },
     "glass": { "category": "Keys & chords", "style": "Glass pad" },
     "opaline": {
       "category": "Keys & chords",
@@ -50,7 +51,6 @@
       "hold": 1550
     },
     "crowded": { "category": "Keys & chords", "style": "Layered pad" },
-    "finch": { "category": "Plucks & bells", "style": "Plucked string" },
     "bronze": { "category": "Plucks & bells", "style": "Mallets" },
     "thrum": { "category": "Plucks & bells", "style": "String pluck", "first": 48, "dock": "Strip", "hold": 920 },
     "ferro": { "category": "Plucks & bells", "style": "Tines", "first": 48, "dock": "Strip", "hold": 1050 },
@@ -79,6 +79,8 @@
     "rain": { "title": "Rain", "category": "Textures", "style": "Noise wash", "zoom": 4000, "hold": 3000 },
     "crosswind": { "title": "Crosswind", "category": "Textures", "style": "Noise sweep", "first": 36, "hold": 330 },
     "pocket": { "category": "Kits", "style": "Funk kit" },
+    "slip": { "category": "Breakbeats", "style": "Garage" },
+    "rush": { "category": "Breakbeats", "style": "Jungle" },
     "kit": { "category": "Kits", "style": "Studio kit", "pad": "n8" },
     "rebound": { "category": "Kits", "style": "Rimshots", "pad": "n6", "dock": "Strip", "zoom": 250, "velocity": 112 },
     "offcut": { "category": "Kits", "style": "Percussion", "pad": "n9", "dock": "Strip", "zoom": 250, "velocity": 110 },
@@ -104,7 +106,6 @@
     "ghosts": { "category": "Kits", "style": "Hits", "pad": "n42", "zoom": 125, "dock": "Motion" },
     "heelToe": { "category": "Kits", "style": "Hits", "dock": "Pattern" },
     "taps": { "title": "Taps", "category": "Kits", "style": "Hits", "zoom": 125 },
-    "slip": { "category": "Breakbeats", "style": "Garage" },
     "hydro": { "category": "Breakbeats", "style": "Big Beat", "pad": "n17", "dock": "Pattern", "velocity": 112 },
     "monster": { "category": "Breakbeats", "style": "Funk", "pad": "n5", "dock": "Pattern", "velocity": 112 },
     "retroChirp": { "category": "Breakbeats", "style": "Jungle", "pad": "n172", "dock": "Pattern", "velocity": 112 },
@@ -113,7 +114,6 @@
     "sidecar": { "category": "Breakbeats", "style": "Funk", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "pinball": { "category": "Breakbeats", "style": "Electro", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "badPenny": { "category": "Breakbeats", "style": "Hip Hop", "pad": "n12", "dock": "Pattern", "velocity": 112 },
-    "rush": { "category": "Breakbeats", "style": "Jungle" },
     "canopy": { "category": "Breakbeats", "style": "Jungle", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "wiretap": { "category": "Breakbeats", "style": "Jungle", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "kingfisher": { "category": "Breakbeats", "style": "Jungle", "pad": "n12", "dock": "Pattern", "velocity": 112 },
