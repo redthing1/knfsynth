@@ -275,7 +275,9 @@ const operations = {
   lower: 'Lower',
   higher: 'Higher'
 }
-const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop' }
+const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop', scan: 'Scan' }
+const scanMode = Object.keys(contourModes).indexOf('scan')
+const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
 const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
 const repeatShift = 24
@@ -629,7 +631,8 @@ const defs = {
     lift: {
       ...choice('On lift', ['Release', 'Freeze'], 0),
       hint: 'Play the release or hold the value reached at key up'
-    }
+    },
+    seek: { ...scan.seek, hint: 'Read the curve from an input instead of the clock' }
   },
   lfo: {
     on: toggle,
@@ -955,7 +958,7 @@ const optionalPorts = {
   main: ['floor', 'restrike', 'cutAt'],
   amp: ['duration', 'pitch', ...envelopeBends],
   env: ['clock', ...envelopeBends],
-  contour: ['sync', 'lift'],
+  contour: ['sync', 'lift', 'seek'],
   follower: ['type', 'window'],
   room: ['bloom', 'motion'],
   take: ['seek', 'size', 'speed', 'density', 'spray', 'spread'],
@@ -1107,6 +1110,8 @@ export {
   contactPoint,
   optionalPorts,
   contourModes,
+  scanMode,
+  scansContour,
   referenceBpm,
   echoLimit,
   echoOffset,

@@ -1,4 +1,4 @@
-import { contourModes, defs, limits } from '../../knf/patch/catalog.js'
+import { contourModes, defs, limits, scansContour } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { clamp } from './patch.js'
 import { noteName, quarter } from './timing.js'
@@ -64,6 +64,7 @@ function nearestLoop(line, at) {
   return nearest
 }
 
+const loops = (m) => modes[m.mode] === 'loop' || modes[m.mode] === 'bounce'
 const passes = (m) => (modes[m.mode] === 'bounce' ? 2 : 1)
 const loopStart = (m) => m.line.held[m.line.loop].at * m.time
 const loopLength = (m) => (m.time - loopStart(m)) * passes(m)
@@ -90,7 +91,7 @@ function retime(m, length) {
 // a triplet length divides into thirds. keep enough room to drag
 // between the guides even when a whole phrase spans the drawing.
 function grid(m) {
-  if (!m.sync || !(m.time > 0)) return 0
+  if (scansContour(m) || !m.sync || !(m.time > 0)) return 0
   const beats = m.time / quarter
   let step = noteName(m.time)?.endsWith('T') ? 1 / 3 : 1 / 4
   while (beats / step > 16) step *= 2
@@ -107,8 +108,9 @@ function snap(m, at, pixels) {
 
 // keep a short release editable even for a long travel. the time view
 // shows both sections on the actual clock.
-const heldWidth = (m) => (m.lift ? 1 : 0.69)
-const sections = (m) => (m.lift ? ['held'] : ['held', 'release'])
+const releases = (m) => !m.lift && !scansContour(m)
+const heldWidth = (m) => (releases(m) ? 0.69 : 1)
+const sections = (m) => (releases(m) ? ['held', 'release'] : ['held'])
 const width = (m, section) => (section === 'held' ? heldWidth(m) : 1 - heldWidth(m))
 const x = (m, p) => (p.section === 'held' ? 0 : heldWidth(m)) + p.at * width(m, p.section)
 
@@ -139,6 +141,8 @@ function trace(m, visit) {
 }
 
 export const contour = {
+  loops,
+  releases,
   heldWidth,
   sections,
   width,

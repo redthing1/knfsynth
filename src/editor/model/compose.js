@@ -2,6 +2,7 @@ import { clean } from './cleanup.js'
 import {
   labels,
   motionTargets,
+  scanMode,
   operations,
   colors,
   canDrive,
@@ -16,6 +17,9 @@ import {
   uid,
   copy,
   incoming,
+  bipolar,
+  motionSource,
+  write,
   signals,
   lookup,
   unique,
@@ -81,17 +85,56 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   if (found) return found
   // a blank operand should pass its first input at full strength.
   const base = patchRead(p, node, key, scope)
-  const direct = node.kind === 'combine' && !base && !incoming(p, to, key).length
+  const position = node.kind === 'contour' && key === 'seek'
+  const direct = (node.kind === 'combine' || position) && !base && !incoming(p, to, key).length
+  const centre = direct && position && bipolar(lookup(p, from))
   const l = create('route', uid(p), 'Route', {
     from,
     to,
     key,
     amount: amount ?? (direct ? field.span : initialDepth(field, base)),
     via: via.id || via,
+    scale: centre ? 1 : 0,
     ...details
   })
   p.links.push(l)
   return l
+}
+
+// insert a straight line before one connection. the destination owns its
+// depth, bend, via source, automation address and both stroke settings.
+function drawResponse(p, link) {
+  const input = motionSource(lookup(p, link.from))
+  const signed = bipolar(input)
+  const reverse = signed && link.scale === 2
+  const shape = addMod(p, 'contour', input.name + ' curve', {
+    mode: scanMode,
+    seek: signed ? 50 : 0
+  })
+  shape.line.held = [
+    { at: 0, level: reverse ? 1 : 0 },
+    { at: 1, level: reverse ? 0 : 1 }
+  ]
+  shape.line.loop = 0
+  route(p, input, shape, 'seek', signed ? 50 : 100)
+  link.from = shape.id
+  if (signed) {
+    // centre the signed input on the drawing. an inverted stroke can
+    // still run in the opposite direction from the shared sound.
+    const convert = (scope) => {
+      const scale = patchRead(p, link, 'scale', scope)
+      const amount = patchRead(p, link, 'amount', scope)
+      if (scale === 1) return { scope, scale: reverse ? 2 : 0, amount }
+      const opposite = (scale === 2) !== reverse
+      return { scope, scale: 1, amount: opposite ? -amount : amount }
+    }
+    const settings = ['', ...Object.keys(p.local)].map(convert)
+    for (const { scope, scale, amount } of settings) {
+      write(p, link, 'scale', scale, scope)
+      write(p, link, 'amount', amount, scope)
+    }
+  }
+  return shape
 }
 
 function multiplyVia(p, link, factor) {
@@ -208,6 +251,7 @@ export {
   insert,
   route,
   multiplyVia,
+  drawResponse,
   remove,
   clean,
   removePad,

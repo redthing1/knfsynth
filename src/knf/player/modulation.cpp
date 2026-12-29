@@ -89,24 +89,38 @@ double target::envelope(const modulation_frame& frame, envelope_time time) const
   return time.sample(read(current, stroke::shared, frame));
 }
 
-double target::combined(const modulation_frame& frame, const part_clock* part) const noexcept {
+bool target::transforms_input() const noexcept {
+  return module->kind() == module_kind::combine ||
+         (module->kind() == module_kind::contour &&
+          contour_mode(unsigned(module->base.mode())) == contour_mode::scan);
+}
+
+double target::transform(const modulation_frame& frame, const part_clock* part) const noexcept {
   if (!module->base.on()) {
     return 0;
   }
   control_values current;
-  return signal::combine(read(current, stroke::shared, frame, part).values);
+  const auto source = read(current, stroke::shared, frame, part);
+  if (source.kind() == module_kind::combine) {
+    return signal::combine(source.values);
+  }
+  return signal::contour_level(
+      drawing_as<contour_shape>(source.drawing), source.values.seek() * .01, contour_mode::scan
+  );
 }
 
 double target::sample(
     const modulation_frame& frame, unsigned slot, const part_clock& part
 ) const noexcept {
-  const bool local = is_envelope(module->kind()) && module->base.clock();
-  if (!local && !uses_part_clock) {
+  const bool transform_input = transforms_input();
+  const bool local =
+      transform_input ? uses_part_clock : is_envelope(module->kind()) && module->base.clock();
+  if (!local) {
     return frame.values[slot];
   }
   const unsigned i = slot - input_count;
   if (!part.ready[i]) {
-    part.values[i] = local ? envelope(frame, part) : combined(frame, &part);
+    part.values[i] = transform_input ? transform(frame, &part) : envelope(frame, part);
     part.ready.set(i);
   }
   return part.values[i];
@@ -279,9 +293,10 @@ bool modulation_plan::schedule() {
           if (!self(self, dependency)) {
             return false;
           }
-          // an envelope can change its clock while playing. keep its
-          // timing controls on key time and propagate the output clock.
-          if (nodes[i].spec().kind() == module_kind::combine) {
+          // a contour can switch between a timed envelope and a transfer
+          // curve while playing. only the latter follows its input clock.
+          const auto kind = nodes[i].spec().kind();
+          if (kind == module_kind::combine || kind == module_kind::contour) {
             const auto& parent = nodes[dependency];
             nodes[i].uses_part_clock |=
                 is_envelope(parent.spec().kind()) || parent.uses_part_clock;

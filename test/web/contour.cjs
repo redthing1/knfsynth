@@ -3,11 +3,19 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { math, renderNote, engine } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
-const { addPart, addMod, route } = require('../../src/editor/model/compose.js')
+const { fields, scanMode } = require('../../src/knf/patch/catalog.js')
+const { sourceRange } = require('../../src/editor/model/assignment.js')
+const {
+  addPart,
+  addPad,
+  addMod,
+  route,
+  drawResponse
+} = require('../../src/editor/model/compose.js')
 const { contour } = require('../../src/editor/model/contour.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { copy } = require('../../src/editor/model/patch.js')
+const { copy, write } = require('../../src/editor/model/patch.js')
 const { copyParts, paste } = require('../../src/editor/model/transfer.js')
 
 function strike() {
@@ -138,4 +146,70 @@ test('malformed shapes cannot replace a working sound', () => {
     change(mod.line)
     assert.throws(() => validate(patch), /Invalid contour/)
   }
+})
+
+test('an inserted curve follows a delayed part without changing its sound or its depth control', () => {
+  const { patch, part, mod } = strike()
+  part.amp.wait = 27
+  part.amp.duration = 135
+  const output = patch.links[0]
+  Object.assign(output, { curve: 28, via: 'velocity', viaAmount: 70 })
+  const s = new Session(patch)
+  const play = () =>
+    renderNote(validate(s.p), { frames: 9408, gate: 3520, keys: [52, 55], velocity: 109 })
+  const dry = play()
+  const curve = s.edit('Draw response', (p) => drawResponse(p, s.byId.get(output.id)))
+  assert.equal(curve.mode, scanMode)
+  assert.deepEqual(play(), dry)
+  assert.throws(() => route(s.p, curve, mod, 'time', 12), /back into itself/)
+  s.undo()
+  assert.deepEqual(s.p, patch)
+  s.undo(true)
+  assert.deepEqual(play(), dry)
+})
+
+test('a signed input keeps both stroke polarities and their independent gains', () => {
+  const p = build('Rim', 'Drum')
+  const pad = addPad(p, 'Rim', 42)
+  const part = addPart(p, 'osc', 'Body', pad.id)
+  const driver = addMod(p, 'lfo', 'Fall', { rate: 14 })
+  const output = route(p, driver, part.amp, 'pitch', 4, 'velocity', { scale: 2, curve: 45 })
+  write(p, output, 'scale', 1, pad.id + 'B')
+  write(p, output, 'amount', 7, pad.id + 'B')
+  const play = () =>
+    [false, true].map((alt) =>
+      renderNote(validate(p), { keys: [42], frames: 4096, pad: pad.id, alt })
+    )
+  const initial = play()
+  assert.notDeepEqual(...initial)
+  drawResponse(p, output)
+  assert.equal(output.amount, 4)
+  assert.deepEqual(play(), initial)
+})
+
+test('scan follows key pressure in either direction without advancing on its own', () => {
+  const { patch, mod } = strike()
+  const curve = drawResponse(patch, route(patch, 'pressure', mod, 'time', 30))
+  curve.line.held[1].level = 0
+  contour.insert(curve.line, 'held', 0.5, 1)
+  curve.sync = 1
+  assert.deepEqual(contour.sections(curve), ['held'])
+  assert.equal(contour.grid(curve), 0)
+  assert.deepEqual(sourceRange(new Session(patch), curve), [0, 1])
+  const live = engine(48000)
+  live.message({ type: 'program', patch: validate(patch), restart: true })
+  live.message({ type: 'on', id: 'tone', key: 63, v: 110 })
+  const check = (input, expected) => {
+    live.message({ type: 'keyPressure', id: 'tone', value: input })
+    live.render(new Float32Array(512), new Float32Array(512))
+    const { x, controls } = live.info()
+    assert.equal(controls[curve.id][fields.contour.indexOf('seek')], input * 100)
+    assert.equal(x[curve.id], expected)
+    assert.equal(controls[mod.id][fields.contour.indexOf('time')], mod.time + 30 * expected)
+  }
+  check(0, 0)
+  check(0.5, 1)
+  check(1, 0)
+  check(0.75, 0.5)
+  check(0.75, 0.5)
 })

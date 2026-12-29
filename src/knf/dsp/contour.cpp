@@ -7,7 +7,7 @@ double contour_position(double travel, double start, contour_mode mode) noexcept
   if (travel <= 1) {
     return travel;
   }
-  if (mode == contour_mode::hold) {
+  if (mode == contour_mode::hold || mode == contour_mode::scan) {
     return 1;
   }
 
@@ -41,6 +41,14 @@ double read(points path, double initial, double final, double t) noexcept {
 }
 } // namespace
 
+double contour_level(const contour_shape& shape, double at, contour_mode mode) noexcept {
+  // a forward loop shares its last height with the loop entrance.
+  const auto end = mode == contour_mode::loop ? shape.loop : shape.held.size() - 1;
+  return read(
+      points(shape.held).subspan(1), shape.held.front().level, shape.held[end].level, at
+  );
+}
+
 double contour(
     const control_values& m, const contour_shape& shape, double held_ms, double release_ms
 ) noexcept {
@@ -56,13 +64,8 @@ double contour(
   }
 
   const auto mode = contour_mode(unsigned(m.mode()));
-  const auto& loop = shape.held[shape.loop];
-  const double travel = held_ms / m.time();
-  const double at = contour_position(travel, loop.at, mode);
-
-  // a forward loop shares its last height with the loop entrance.
-  const double last = mode == contour_mode::loop ? loop.level : shape.held.back().level;
-  const double level = read(points(shape.held).subspan(1), shape.held.front().level, last, at);
+  const double at = contour_position(held_ms / m.time(), shape.held[shape.loop].at, mode);
+  const double level = contour_level(shape, at, mode);
   if (release_ms <= 0) {
     return level;
   }

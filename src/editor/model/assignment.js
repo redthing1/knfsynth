@@ -1,6 +1,7 @@
 import {
   audioLinks,
   canDrive,
+  scansContour,
   defs,
   stackControls,
   tableTravel,
@@ -46,6 +47,19 @@ export function sourceRange(s, m, cache = new Map()) {
   if (m.kind === 'variation') {
     const offsets = variationCells.slice(0, m.slots).map((key) => m[key] * 0.01)
     return [Math.min(...offsets), Math.max(...offsets)]
+  }
+  if (scansContour(m)) {
+    if (!cache.has(m)) {
+      const [lo, hi] = inputRange(s, m, 'seek', cache).map((x) => x * 0.01)
+      const range = math.traceContour(m, (sample) => {
+        // each segment is monotone, so include only its ends and the input limits.
+        const levels = [sample(lo * m.time, Infinity), sample(hi * m.time, Infinity)]
+        for (const p of m.line.held) if (p.at > lo && p.at < hi) levels.push(p.level)
+        return [Math.min(...levels), Math.max(...levels)]
+      })
+      cache.set(m, range)
+    }
+    return cache.get(m)
   }
   if (m.kind !== 'combine') return [bipolar(m) ? -1 : 0, 1]
 

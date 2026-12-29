@@ -128,7 +128,8 @@ public:
   bool moves_gate() const noexcept;
   bool connect(const route&, const modulation_plan&);
   double envelope(const modulation_frame&, envelope_time) const noexcept;
-  double combined(const modulation_frame&, const part_clock* = nullptr) const noexcept;
+  bool transforms_input() const noexcept;
+  double transform(const modulation_frame&, const part_clock* = nullptr) const noexcept;
   double sample(const modulation_frame&, unsigned slot, const part_clock&) const noexcept;
 
   // the view borrows either the patch or the caller's scratch values. independent

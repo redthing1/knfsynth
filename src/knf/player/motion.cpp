@@ -102,8 +102,8 @@ void motion::apply(
       value = signal::map_value(m, x);
     } else if (mod.kind() == module_kind::variation) {
       value = .01 * m[variation_cells[v.variation_step(m)]];
-    } else if (mod.kind() == module_kind::combine) {
-      value = plan.nodes[i].combined(controls);
+    } else if (plan.nodes[i].transforms_input()) {
+      value = plan.nodes[i].transform(controls);
     } else if (is_envelope(mod.kind())) {
       value = plan.nodes[i].envelope(controls, controls.key);
     } else if (m.clock() == 2) {
@@ -125,8 +125,8 @@ void motion::apply(
       if (!sampled[i].macro || !tail.held[i]) {
         tail.custom(i) = sampled[i].value;
       }
-    } else if (plan.nodes[i].spec().kind() == module_kind::combine) {
-      tail.custom(i) = plan.nodes[i].combined(tail);
+    } else if (plan.nodes[i].transforms_input()) {
+      tail.custom(i) = plan.nodes[i].transform(tail);
     }
   }
 }
