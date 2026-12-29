@@ -250,8 +250,17 @@ void effect::process(
       slot,
       [&](filter_slot& filter) {
         const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
-        const filter_audio audio{block.samples(0), right, block.sweeps};
+        wet_meter levels;
+        const filter_audio audio{
+            block.samples(0), right, block.sweeps, block.measure ? &levels : nullptr
+        };
         filter.process(model, key, rate, audio, block.before_amp, block.driver);
+        if (block.measure) {
+          // undo this block's trim, preserving resonance and bass compensation.
+          filter.levels.include(levels, signal::gain(m.trim()));
+        } else {
+          filter.levels = {};
+        }
       },
       [&](pair<resonator_state>& sides) {
         const auto& probe = block.probe;
@@ -281,12 +290,7 @@ void effect::process(
       },
       [&](pair<drive_state>& sides) {
         each(sides, [&](auto& shaper, auto audio) {
-          if (block.measure) {
-            shaper.measure(audio);
-          } else {
-            shaper.range = {};
-          }
-          shaper.run(m, rate, audio);
+          shaper.run(m, rate, audio, block.measure);
         });
       },
       [&]<class Input>(return_path<Input>& path) {
@@ -357,8 +361,9 @@ return_peaks effect::take_return(unsigned slot) noexcept {
   return mix;
 }
 
-filter_peaks effect::take_filter(unsigned slot) noexcept {
-  return std::exchange(states.get<filter_slot>(slot).current.peaks, {});
+filter_meter effect::take_filter(unsigned slot) noexcept {
+  auto& filter = states.get<filter_slot>(slot);
+  return {std::exchange(filter.current.peaks, {}), std::exchange(filter.levels, {})};
 }
 
 modal_energy effect::ringing(unsigned slot) const noexcept {

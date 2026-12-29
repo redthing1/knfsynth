@@ -14,6 +14,7 @@ const ports = [
   'accent',
   'beats',
   'levels',
+  'balance',
   'decay',
   'scan',
   'band',
@@ -144,6 +145,7 @@ function monitor(nodeIds, announce) {
       accents = {},
       timing = {},
       levels = {},
+      balance = {},
       compression = {},
       lift = {},
       imprint = {},
@@ -225,6 +227,7 @@ function monitor(nodeIds, announce) {
         if (damping) range.damping = damping
         cutoff[key] = range
       } else if (type === report.excursion) excursion[key] = { low: value, high: numbers[i++] }
+      else if (type === report.balance) balance[key] = { dryEnergy: value, wetEnergy: numbers[i++] }
       else if (type === report.compression)
         compression[key] = {
           detector: value,
@@ -274,6 +277,7 @@ function monitor(nodeIds, announce) {
       loss,
       cells,
       levels,
+      balance,
       compression,
       lift,
       imprint,

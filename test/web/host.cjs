@@ -305,11 +305,16 @@ test('a busy editor can miss meters without missing strikes or holding up the pl
   assert.equal(pending.length, 1)
   port.onmessage({ data: pending.shift() })
   assert.equal(heard.at(-1).count, 2)
-  // a second read sees the same controls with both peak meters drained.
+  // a second read sees the same controls with all meters drained.
   const last = heard.at(-1)
   assert.ok(last.peak > 0)
   assert.ok(last.excursion[fx.id].low < 0 && last.excursion[fx.id].high > 0)
-  assert.deepEqual({ ...last, peak: 0, excursion: {} }, structuredClone(node.player.info()))
+  const { dryEnergy, wetEnergy } = last.balance[fx.id]
+  assert.ok(dryEnergy > 0 && wetEnergy > 0)
+  assert.deepEqual(
+    { ...last, peak: 0, excursion: {}, balance: {} },
+    structuredClone(node.player.info())
+  )
 })
 
 test('the sample transfer returns its buffer after the last block and reuses just the required range', () => {

@@ -1,5 +1,5 @@
 #include "knf/dsp/effects/drive.hpp"
-#include "knf/dsp/effects/resonance.hpp"
+#include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/player/instrument.hpp"
@@ -47,6 +47,7 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     }
   } else if (spec.kind() == module_kind::drive) {
     const auto range = read(&dsp::effect::take_drive);
+    sink.balance(spec.id, range.levels.dry, range.levels.wet);
     if (range.low < 0 || range.high > 0) {
       sink.excursion(spec.id, range.low, range.high);
     }
@@ -59,7 +60,9 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
   } else if (spec.kind() == module_kind::imprint) {
     sink.imprint(spec.id, node.processor.tone(slot));
   } else if (is_filter(spec.kind())) {
-    sink.filter(spec.id, read(&dsp::effect::take_filter));
+    const auto [peaks, levels] = read(&dsp::effect::take_filter);
+    sink.balance(spec.id, levels.dry, levels.wet);
+    sink.filter(spec.id, peaks);
   }
 }
 

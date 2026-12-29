@@ -42,7 +42,10 @@ void svf_state::run(
   const int type = int(settings.type());
   const double trim = signal::gain(settings.trim());
   const double mix = settings.mix() * .01;
-  const auto blend = [trim, mix](double input, double filtered) {
+  const auto blend = [trim, mix, levels = audio.levels](double input, double filtered) {
+    if (levels) {
+      levels->sample(input, trim * filtered);
+    }
     return input + mix * (trim * filtered - input);
   };
 

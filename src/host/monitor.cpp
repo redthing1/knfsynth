@@ -155,6 +155,12 @@ void monitor::excursion(node_id id, double low, double high) noexcept {
   record(report::excursion, id, low, high);
 }
 
+void monitor::balance(node_id id, double dry_energy, double wet_energy) noexcept {
+  if (dry_energy > 0 || wet_energy > 0) {
+    record(report::balance, id, dry_energy, wet_energy);
+  }
+}
+
 void monitor::levels(node_id id, double input, double output) noexcept {
   record(report::levels, id, input, output);
 }

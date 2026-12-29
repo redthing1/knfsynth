@@ -149,6 +149,9 @@ void ladder_state::run(
     d = 2 * p4 - d;
 
     const double wet = output.buffered(p2, p3, p4);
+    if (audio.levels) {
+      audio.levels->sample(input, gain * wet);
+    }
     return input + mix * (gain * wet - input);
   };
   audio.process(sides, pitch, tune, step, moving);

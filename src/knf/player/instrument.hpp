@@ -43,6 +43,7 @@ struct meter_sink {
   virtual void variation(node_id, unsigned step, unsigned held) noexcept = 0;
   virtual void excursion(node_id, double low, double high) noexcept = 0;
   virtual void levels(node_id, double input, double output) noexcept = 0;
+  virtual void balance(node_id, double dry_energy, double wet_energy) noexcept = 0;
   virtual void compression(node_id, const dsp::compression_meter&) noexcept = 0;
   virtual void lift(node_id, const dsp::lift_meter&) noexcept = 0;
   virtual void imprint(node_id, const dsp::imprint_meter&) noexcept = 0;

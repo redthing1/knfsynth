@@ -2,6 +2,7 @@
 
 #include "knf/dsp/effects/cutoff.hpp"
 #include "knf/dsp/effects/halfband.hpp"
+#include "knf/dsp/effects/wet_meter.hpp"
 
 #include <array>
 #include <limits>
@@ -17,6 +18,7 @@ inline constexpr double resonance_tail_ms = 64;
 struct filter_audio {
   std::span<float> left, right{};
   cutoff_sweeps* sweeps{};
+  wet_meter* levels{};
 
   void visit(auto&& run) const noexcept {
     if (right.empty()) {
@@ -96,6 +98,7 @@ template <std::size_t N> struct resonant_filter {
 
 struct filter_mix {
   double gain, amount, step;
+  wet_meter* levels{};
 };
 
 // an excited side can ring while its neighbour is already silent. limit
@@ -109,6 +112,7 @@ void resonate(
     double idle_rate,
     auto&& process
 ) noexcept {
+  mix.levels = audio.levels;
   // the note's amp will end the sound when idle_rate is zero.
   const auto hold = unsigned(idle_rate * .04);
   const auto stop = unsigned(idle_rate * resonance_tail_ms * .001);
@@ -212,6 +216,9 @@ std::array<double, n> oversample(
     for (unsigned ch = 0; ch < n; ++ch) {
       // mix at the circuit input's phase, before decimation.
       const double dry = points[ch].value;
+      if (mix.levels) {
+        mix.levels->sample(dry, mix.gain * result[ch]);
+      }
       wet[ch][phase] = mix.amount * mix.gain * result[ch] + (1 - mix.amount) * dry;
     }
   }

@@ -17,6 +17,7 @@ class branch_input;
 class divider;
 struct input_range;
 struct filter_peaks;
+struct filter_meter;
 struct filter_slot;
 class cutoff_sweeps;
 struct resonator_state;
@@ -137,7 +138,7 @@ public:
   return_peaks take_return(unsigned slot) noexcept;
   divider& split(unsigned slot) noexcept;
   branch_input& branch(unsigned slot) noexcept;
-  filter_peaks take_filter(unsigned slot) noexcept;
+  filter_meter take_filter(unsigned slot) noexcept;
   modal_energy ringing(unsigned slot) const noexcept;
   double ringing_decay(unsigned slot, module_kind kind) const noexcept;
   double chorus_phase(unsigned slot) const noexcept;

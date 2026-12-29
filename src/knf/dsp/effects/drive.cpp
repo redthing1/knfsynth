@@ -147,13 +147,18 @@ void drive_transfer(
   });
 }
 
-void drive_state::measure(std::span<const float> input) noexcept {
-  for (const float value : input) {
-    range.include({value, value});
+void drive_state::run(
+    const control_values& m, double rate, std::span<float> audio, bool measure
+) noexcept {
+  if (measure) {
+    for (const float value : audio) {
+      range.low = std::min(range.low, value);
+      range.high = std::max(range.high, value);
+    }
+  } else {
+    range = {};
   }
-}
 
-void drive_state::run(const control_values& m, double rate, std::span<float> audio) noexcept {
   if (!m.mix() && converter.dry()) {
     return;
   }
@@ -180,6 +185,9 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
     filters.upper = std::tan(signal::pi * std::min(5000 / rate, .45));
   }
 
+  wet_meter levels;
+  auto tone = low;
+
   // one tone history per phase keeps the original host rate pole.
   // mixing before decimation gives both paths the same phase shift.
   curve.with_shaper(harmonics, [&](auto wet) {
@@ -196,14 +204,19 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
       const auto points = converter.up(x);
       oversampler_4x::frame frame;
       for (unsigned i = 0; i < frame.size(); ++i) {
-        low[i] += coefficient * (wet(points[i]) - low[i]);
-        frame[i] = curve.blend(points[i].value, low[i]);
+        tone[i] += coefficient * (wet(points[i]) - tone[i]);
+        frame[i] = curve.blend(points[i].value, tone[i]);
+      }
+      if (measure) {
+        for (unsigned i = 0; i < frame.size(); ++i) {
+          levels.sample(points[i].value, tone[i]);
+        }
       }
       const auto y = converter.finish(x, frame, curve.mix > 0, step);
       sample = float(colour ? filters.apply(y, after, 1 / tilt) : y);
       if (!curve.mix && converter.dry()) {
         converter.retire();
-        low = {};
+        tone = {};
         harmonics = {};
         before = after = {};
         tilt = 0;
@@ -212,6 +225,10 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
     }
   });
 
+  low = tone;
+  if (measure) {
+    range.levels.include(levels);
+  }
   converter.clear_tiny_values();
   for (auto& value : low) {
     clear_tiny(value);

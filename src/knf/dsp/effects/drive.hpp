@@ -2,6 +2,7 @@
 
 #include "knf/dsp/effects/chebyshev.hpp"
 #include "knf/dsp/effects/halfband.hpp"
+#include "knf/dsp/effects/wet_meter.hpp"
 
 #include <limits>
 #include <span>
@@ -16,9 +17,12 @@ struct input_range {
   float low{std::numeric_limits<float>::max()};
   float high{std::numeric_limits<float>::lowest()};
 
+  wet_meter levels;
+
   void include(input_range other) noexcept {
     low = std::min(low, other.low);
     high = std::max(high, other.high);
+    levels.include(other.levels);
   }
 };
 
@@ -35,8 +39,7 @@ struct drive_state {
   double tilt{};
   chebyshev harmonics;
 
-  void measure(std::span<const float>) noexcept;
-  void run(const control_values&, double rate, std::span<float>) noexcept;
+  void run(const control_values&, double rate, std::span<float>, bool measure = false) noexcept;
 };
 
 } // namespace knf::dsp

@@ -55,6 +55,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
+  void balance(node_id, double dry_energy, double wet_energy) noexcept override;
   void compression(node_id, const dsp::compression_meter&) noexcept override;
   void lift(node_id, const dsp::lift_meter&) noexcept override;
   void imprint(node_id, const dsp::imprint_meter&) noexcept override;

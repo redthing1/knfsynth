@@ -74,8 +74,14 @@ struct filter_change {
   ) noexcept;
 };
 
+struct filter_meter {
+  filter_peaks peaks;
+  wet_meter levels;
+};
+
 struct filter_slot {
   filter_state current;
+  wet_meter levels;
   std::optional<filter_change> fading;
 
   void process(
