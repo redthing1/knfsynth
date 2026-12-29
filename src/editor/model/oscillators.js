@@ -2,7 +2,7 @@ import { audioLinks, canDrive, limits, oscillators } from '../../knf/patch/catal
 
 import { scaledUnit } from '../fabric/parameter.js'
 import { create } from './create.js'
-import { uid } from './patch.js'
+import { modulationNodes, uid } from './patch.js'
 
 export const wiresFrom = (part, m) => (part.wires || []).filter((wire) => wire.from === m.id)
 export const wiresAt = (part, m) =>
@@ -140,8 +140,14 @@ export function sourceTree(part, root) {
     if (seen.has(source)) return
     seen.add(source)
     const inputs = [...upstream(stored, source)]
-    const size = inputs.length + sourceReferences(part, inputs).length
-    rows.push({ source, target, depth, size })
+    const nodes = [...inputs, ...sourceReferences(part, inputs)]
+    rows.push({
+      source,
+      target,
+      depth,
+      size: nodes.length,
+      insertCount: modulationNodes(nodes).length
+    })
     for (const input of graph.inputs(source)) visit(input, source, depth + 1)
   }
   if (root) visit(root, null, 0)

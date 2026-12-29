@@ -5,6 +5,7 @@ import {
   effectsFor,
   feedbackPaths,
   labels,
+  modEffects,
   synths
 } from '../../knf/patch/catalog.js'
 import { audioGraph } from './oscillators.js'
@@ -12,7 +13,7 @@ import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
 import { chain } from './chain.js'
 import { create } from './create.js'
-import { chainNodes, incoming, partOf, unique } from './patch.js'
+import { incoming, insertNodes, partOf, unique } from './patch.js'
 
 // the chooser and the actual edit ask the same question. a compatible
 // control keeps its assignments. everything else stays with that model.
@@ -44,7 +45,7 @@ function moveLocals(from, to, slot, controls, routes) {
 }
 
 function park(p, m, { carriesKey, parked, followers }) {
-  const { variants, output, ...saved } = m
+  const { variants, output, modFx, ...saved } = m
   const routes = new Set(parked.map((link) => link.id))
   if (routes.size) p.links = p.links.filter((link) => !routes.has(link.id))
 
@@ -101,11 +102,11 @@ function restore(p, group, stored) {
 export function replace(p, m, kind) {
   if (kind === m.kind) return
   const part = partOf(p, m.id)
-  const effects = effectsFor(part)
+  const effects = chain.modSource(part, m) ? modEffects : effectsFor(part)
   const group = synths.includes(kind)
     ? part?.sources
     : effects.includes(kind) && effects.includes(m.kind)
-      ? chainNodes(part?.fx || p.bus)
+      ? insertNodes(part || p)
       : null
   if (!group?.includes(m)) throw Error('Cannot exchange these modules')
 
@@ -140,6 +141,7 @@ export function replace(p, m, kind) {
   )
   if (!next.follows) delete next.follows
   if (m.output) next.output = m.output
+  if (m.modFx) next.modFx = m.modFx
 
   // keep references to the edited module valid through the exchange.
   for (const k of Object.keys(m)) delete m[k]

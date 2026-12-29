@@ -13,6 +13,7 @@ function outputs(p) {
     if (b.output && !main.has(b.output)) delete b.output
     const inputs = new Set(groupMixer(b)?.lanes.map((l) => l.id))
     for (const source of b.sources) {
+      if (source.modFx?.length === 0) delete source.modFx
       if (source.output && !inputs.has(source.output)) delete source.output
       if (source.bandOutput && !inputs.has(source.bandOutput)) source.bandOutput = ''
       reunite(source)

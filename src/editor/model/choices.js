@@ -5,6 +5,7 @@ import {
   effectsFor,
   grainRead,
   labels,
+  modEffects,
   variationModes,
   eqBands,
   imprintBands,
@@ -257,6 +258,7 @@ export function companionChoice(s, part, parent, mode) {
 // filters and still supply a pitch reference or another oscillator's input.
 export function filterInputChoice(s, filter, source) {
   const part = s.owners.get(filter.id)
+  if (chain.modSource(part, filter)) throw Error('Filter FM needs the main signal path')
   const make = source === 'new'
   if (!part || !Object.hasOwn(filter, 'fm') || (source && !make && !part.sources.includes(source)))
     throw Error('Choose a source and filter in the same part')
@@ -384,10 +386,20 @@ export function feedChoice(s, source, target, mode, selected) {
   return result
 }
 
-function processorChoice(s, target, action, { index, band, parallel, division }, make) {
+function insertTarget(p, owner, source) {
+  if (source && !owner?.sources?.includes(source)) throw Error('Choose a source in this part')
+  const target = source || owner
+  if (!target) return
+  const node = lookup(p, target.id)
+  if (!node) throw Error('Choose an insert path')
+  return node
+}
+
+function processorChoice(s, target, action, { index, band, parallel, division, source }, make) {
   const owner = s.owners.get(target?.id)
   const apply = (p) => {
-    let at = target && lookup(p, target.id)
+    if (source && (parallel || band)) throw Error('Keep the modulation path in series')
+    let at = insertTarget(p, target, source)
     if (at?.kind === 'parallel') {
       const lane = s.localize(chain.branch(p, at), owner?.pad, p)
       return make(p, lane, index)
@@ -539,8 +551,9 @@ export function drawingChoices(s, target, bundle) {
   return items
 }
 
-export function insertOptions(part, slots) {
+export function insertOptions(part, slots, source) {
   if (slots <= 0) return []
+  if (source) return [...modEffects]
   const options = [...effectsFor(part)]
   if (!part) {
     for (const [after, sound] of [
@@ -571,8 +584,9 @@ export function pasteChoice(s, target, bundle, place = {}, action = 'Paste') {
 export function moveChoice(s, node, path) {
   const owner = s.owners.get(path.owner?.id)
   const apply = (p) => {
-    const fx = path.owner ? lookup(p, path.owner.id).fx : p.bus
-    return chain.move(p, lookup(p, node.id), fx, path.index, s.local)
+    const target = insertTarget(p, path.owner, path.source)
+    const to = path.source ? target : target?.fx || p.bus
+    return chain.move(p, lookup(p, node.id), to, path.index, s.local)
   }
   return choice(s, owner, 'Move ' + node.name, apply, destination(s, path.owner))
 }

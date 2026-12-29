@@ -14,7 +14,15 @@ import { contact } from './contact.js'
 import { addPad } from './compose.js'
 import { create } from './create.js'
 import { addWire, inputTree, sourceReferences, wiresFrom } from './oscillators.js'
-import { address, copy, incoming, unique, chainNodes } from './patch.js'
+import {
+  address,
+  chainNodes,
+  copy,
+  incoming,
+  insertNodes,
+  modulationNodes,
+  unique
+} from './patch.js'
 import { mainKey } from './scans.js'
 import { capture, internalWires, restoreSelection } from './selection.js'
 
@@ -41,7 +49,9 @@ function copySource(p, part, node, scope = 'both') {
   // movements. don't also bring their direct sound into this mix.
   const refs = sourceReferences(part, sources)
   const driver =
-    outputs.some((w) => w.to) || (node.kind === 'contact' && contact.receivers(part, node).length > 0)
+    outputs.some((w) => w.to) ||
+    chain.modTargets(p, part, node).length > 0 ||
+    (node.kind === 'contact' && contact.receivers(part, node).length > 0)
   const selection = { sources: [...sources, ...refs], root, wires, driver }
   const data = capture(p, selection, part.pad, scope)
   if (refs.length) quietDirect(data, data.sources.slice(sources.length))
@@ -51,16 +61,11 @@ function copySource(p, part, node, scope = 'both') {
 function copyInsert(p, processor, scope = 'both') {
   if (!chain.movable(processor)) throw Error('Choose an effect or a parallel chain')
   const { part } = chain.locate(p, processor)
-  const ids = chain.drivers(chainNodes([processor]))
-  if (!ids.size) return capture(p, { processor }, part?.pad || '', scope)
+  const { playing, drivers } = chain.driverInputs(part, processor)
+  if (!drivers) return capture(p, { processor }, part?.pad || '', scope)
 
   // take one copy of each driver and its dependencies. only its pre-fader
   // signal belongs to this effect, even when the original was also audible.
-  const sources = new Set()
-  for (const m of part.sources)
-    if (ids.has(m.id)) for (const item of inputTree(part, m, true)) sources.add(item)
-  const playing = [...sources]
-  const drivers = [...playing, ...sourceReferences(part, playing)]
   const wires = internalWires(part, playing)
   const bundle = capture(p, { processor, drivers, wires }, part.pad, scope)
   quietDirect(bundle, bundle.drivers)
@@ -79,13 +84,22 @@ function copyParts(p, parts, scope = 'both') {
   return captureParts(p, dry, scope, false)
 }
 
+function nameInserts(owner, nodes) {
+  if (!nodes.length) return
+  const neighbours = insertNodes(owner).slice()
+  for (const node of nodes) {
+    node.name = unique(neighbours, node.name)
+    neighbours.push(node)
+  }
+}
+
 function restoreSources(p, bundle, part, share = false) {
   const inputs = bundle.sources || bundle.drivers
-  if (part.sources.length + inputs.length > limits.chain)
-    throw Error('Not enough room for these sources')
+  if (!chain.fitsSources(part, inputs)) throw Error('Not enough room for these sources')
   if ((part.wires?.length || 0) + (bundle.wires?.length || 0) > limits.routes)
     throw Error('No free connections')
   const data = restoreSelection(p, bundle, part.pad, share)
+  nameInserts(part, modulationNodes(data.sources || data.drivers))
   if (data.wires?.length) (part.wires ||= []).push(...data.wires)
   return data
 }
@@ -162,12 +176,11 @@ function quietDirect(p, sources) {
   }
 }
 
-function pasteInsert(p, bundle, target, index) {
-  const part = target && target.kind !== 'part' ? chain.locate(p, target).part : target
-  if (part && chain.stereoOnly(bundle.processor))
-    throw Error(bundle.processor.name + ' needs the shared stereo output')
-
+function pasteInsert(p, bundle, owner, index) {
+  const { part, target } = chain.destination(p, owner, bundle.processor)
   if (bundle.drivers && !part) throw Error('Filter FM needs a part')
+  if (chain.requirements(bundle.processor, bundle.drivers).size > chain.freeSlots(p, part))
+    throw Error('No free inserts')
   const { processor, drivers } = bundle.drivers
     ? restoreSources(p, bundle, part)
     : restoreSelection(p, bundle, part?.pad)
@@ -175,12 +188,8 @@ function pasteInsert(p, bundle, target, index) {
     m.name = unique(part.sources, m.name)
     part.sources.push(m)
   }
-  const neighbours = chainNodes(part?.fx || p.bus).slice()
-  for (const node of chainNodes([processor])) {
-    node.name = unique(neighbours, node.name)
-    neighbours.push(node)
-  }
-  chain.put(p, target?.fx || p.bus, processor, index)
+  nameInserts(part || p, chainNodes([processor]))
+  chain.put(p, target, processor, index)
   return processor
 }
 

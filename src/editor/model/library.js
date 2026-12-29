@@ -38,14 +38,16 @@ function ingredients(p) {
     words.add(labels[m.kind] ?? m.kind)
   }
 
-  function effects(fx, owner) {
+  function effects(fx, owner, part, source) {
     for (const m of chainNodes(fx)) {
       module(m)
       if (m.driver) words.add('Filter FM')
       if (!chain.movable(m)) continue
       const { id, name, kind } = m
-      const path = fx.includes(m) ? [] : chain.path(p, m).map((step) => step.lane.name)
-      inserts.push({ id, name, kind, owner, path, ...chain.requirements(m) })
+      const path = source ? [source.name + ' · Mod'] : []
+      if (!fx.includes(m)) for (const step of chain.path(p, m)) path.push(step.lane.name)
+      const { drivers } = chain.driverInputs(part, m)
+      inserts.push({ id, name, kind, owner, path, ...chain.requirements(m, drivers) })
     }
   }
   for (const part of p.parts) {
@@ -59,15 +61,16 @@ function ingredients(p) {
       words.add(mode.name)
       words.add(mode.short)
     }
-    for (const { source, depth, size } of sourceTree(part)) {
+    for (const { source, depth, size, insertCount } of sourceTree(part)) {
       module(source)
       const { id, name, kind } = source
       const outputs = graph.edges
         .filter(({ from }) => from === source)
         .map(({ wire, to }) => ({ link: wire.link, to: to.name }))
-      sources.push({ id, name, kind, owner, outputs, size, depth })
+      sources.push({ id, name, kind, owner, outputs, size, insertCount, depth })
+      if (source.modFx?.length) effects(source.modFx, owner, part, source)
     }
-    effects(part.fx, owner)
+    effects(part.fx, owner, part)
   }
   p.mods.forEach(module)
   effects(p.bus, {})

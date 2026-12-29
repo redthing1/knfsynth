@@ -24,6 +24,7 @@ import {
   variationCells
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
+import { chain } from './chain.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
 import { wiresFrom } from './oscillators.js'
 import { stackOrder } from './stack.js'
@@ -65,6 +66,7 @@ export function requires(s, m, key) {
   }
   if (m.kind === 'filter' && Object.hasOwn(vowelControls, key) && s.val(m, 'type') !== vowelType)
     return 'Vowel'
+  if (key === 'fm' && chain.modSource(s.owners.get(m.id), m)) return 'Main path'
   if (m.kind === 'table' && isGroupControl(key) && !s.val(m, 'cycles').group) return 'Group'
   if (defs[m.kind]?.[key]?.noteOnly && !s.owners.has(m.id)) return 'Part'
 }

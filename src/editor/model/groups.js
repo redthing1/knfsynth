@@ -49,8 +49,7 @@ const feed = (b, lane, { from, outlet } = {}) =>
 const connections = (p, lane) =>
   (p.parts || []).flatMap((b) => (b.sends || []).filter((m) => m.to === lane.id))
 const senders = (p, lane) => (p.parts || []).filter((b) => feed(b, lane))
-const canAdd = (p, effects = 0, stage = mixer(p)) =>
-  chainNodes(p.fx || p.bus).length + (stage ? 1 : 2) + effects <= (p.fx ? limits.chain : limits.bus)
+const canAdd = (p, effects = 0, stage = mixer(p)) => chain.freeSlots(p) >= (stage ? 1 : 2) + effects
 
 const targets = (p) => (p.sources ? lanes(p) : sendTargets(p))
 const later = (p, lane) => !p.sources && !lanes(p).includes(lane)

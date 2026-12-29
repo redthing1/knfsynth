@@ -1,9 +1,59 @@
-import { effects, feedbackPaths, labels, limits, mixers, sharedEffects } from '../../knf/patch/catalog.js'
+import {
+  audioLinks,
+  effects,
+  feedbackPaths,
+  labels,
+  limits,
+  mixers,
+  modEffects,
+  sharedEffects
+} from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { clean } from './cleanup.js'
+import { audioGraph, inputTree, sourceReferences } from './oscillators.js'
 import {
-  chainNodes, flattenStroke, parkedOutput, partOf, pathsOf, read, signalChain, uid, unique, write
+  chainNodes,
+  flattenStroke,
+  insertNodes,
+  modulationNodes,
+  parkedOutput,
+  partOf,
+  pathsOf,
+  read,
+  signalChain,
+  uid,
+  unique,
+  write
 } from './patch.js'
+
+function modSource(part, node) {
+  return part?.sources.find((source) => source.modFx?.includes(node))
+}
+
+// a reset follows the raw clock. all other wires and filter inputs hear the
+// same processed outlet, even when the driver's direct level is zero.
+function modOutputs(p, part, scope) {
+  const outputs = new Map()
+  function connect(id, target) {
+    if (!outputs.has(id)) outputs.set(id, [])
+    outputs.get(id).push(target)
+  }
+  for (const { wire } of audioGraph(part).edges) {
+    if (!audioLinks[read(p, wire, 'link', scope)].clock) connect(wire.from, wire)
+  }
+  for (const fx of chainNodes(part.fx)) if (fx.driver) connect(fx.driver, fx)
+  return outputs
+}
+
+const modTargets = (p, part, source, scope = '') => modOutputs(p, part, scope).get(source.id) || []
+
+// reading a gap, including a new destination in a menu, never creates a path.
+function stagesAt(p, { owner, source }) {
+  if (source) return source.modFx || []
+  return owner ? owner.fx || [] : p.bus
+}
+
+const orderAt = (p, path) => orderOf(p, stagesAt(p, path))
 
 // indices always address the audible order. only the root of a part
 // stores the envelope separately, so it stays out of insert budgets.
@@ -28,7 +78,8 @@ function editOrder(p, fx, change) {
   return result
 }
 
-function put(p, fx, node, at) {
+function put(p, target, node, at) {
+  const fx = Array.isArray(target) ? target : (target.modFx ||= [])
   if (at === 0 && fx[0]?.kind === 'groups') throw Error('Groups must come first')
   editOrder(p, fx, (order) => order.splice(at ?? order.length, 0, node))
 }
@@ -51,9 +102,10 @@ function find(fx, target, through = [], order = fx) {
 
 function locate(p, node) {
   const part = partOf(p, node.id)
-  const root = part?.fx || p.bus
-  const place = find(root, node, [], part ? signalChain(part) : root)
-  if (place) return { ...place, part, root }
+  const source = modSource(part, node)
+  const root = source?.modFx || part?.fx || p.bus
+  const place = find(root, node, [], orderOf(p, root))
+  if (place) return { ...place, part, source, root }
 }
 
 function path(p, node) {
@@ -65,6 +117,7 @@ function path(p, node) {
 function branchGap(p, node) {
   if (node.kind === 'lane') return { owner: node }
   const place = locate(p, node)
+  if (place?.source) return { owner: place.part, source: place.source, index: place.index + 1 }
   const lane = place?.through.at(-1)?.lane
   if (lane) return { owner: lane, index: place.index + 1 }
 }
@@ -73,7 +126,8 @@ function branchGap(p, node) {
 function insertPaths(p, part, place) {
   const root = part?.fx || p.bus
   const target = place.owner
-  if ((target && !target.fx) || !root.some((m) => pathsOf(m).length)) return [{ ...place }]
+  if (place.source || (target && !target.fx) || !root.some((m) => pathsOf(m).length))
+    return [{ ...place }]
 
   const nested = target && target !== part
   const through = nested ? path(p, target) : []
@@ -87,22 +141,38 @@ function insertPaths(p, part, place) {
     const fx = owner?.fx || p.bus
     const index = owner === target ? place.index : joins.get(fx)
     paths.push({ owner, stage, parent, index })
-    for (const m of fx)
-      for (const lane of pathsOf(m)) visit(lane, m, stage ? owner : undefined)
+    for (const m of fx) for (const lane of pathsOf(m)) visit(lane, m, stage ? owner : undefined)
   }
   visit(nested ? part : target)
   return paths
 }
 
-function movePaths(p, node, place = locate(p, node)) {
-  const owner = place.through.at(-1)?.lane || place.part
-  return insertPaths(p, place.part, { owner }).filter(
-    (path) => path.owner !== owner && !contains(node, path.owner?.fx || p.bus)
+function movePaths(p, node, place = locate(p, node), scope = '') {
+  const { part, source } = place
+  const owner = place.through.at(-1)?.lane || part
+  const paths = insertPaths(p, part, { owner }).filter(
+    (path) => (source || path.owner !== owner) && !contains(node, stagesAt(p, path))
   )
+  if (part && modCompatible(node)) {
+    const outputs = modOutputs(p, part, scope)
+    for (const m of part.sources) {
+      if (m !== source && (m.modFx?.length || outputs.has(m.id)))
+        paths.push({ owner: part, source: m })
+    }
+  }
+  return paths
 }
 
 function freeSlots(p, part) {
-  return (part ? limits.chain : limits.bus) - chainNodes(part?.fx || p.bus).length
+  const owner = part || p
+  return (owner.sources ? limits.chain : limits.bus) - insertNodes(owner).length
+}
+
+function fitsSources(part, sources) {
+  return (
+    sources.length + part.sources.length <= limits.chain &&
+    modulationNodes(sources).length <= freeSlots(part)
+  )
 }
 
 const splitSlots = 3
@@ -127,24 +197,48 @@ function drivers(nodes) {
   return ids
 }
 
-function requirements(node) {
+// a borrowed filter brings a single copy of its drivers and their input chains.
+function driverInputs(part, node) {
+  const ids = drivers(chainNodes([node]))
+  if (!ids.size) return {}
+  const sources = new Set()
+  for (const m of part.sources)
+    if (ids.has(m.id)) for (const input of inputTree(part, m, true)) sources.add(input)
+  const playing = [...sources]
+  return { playing, drivers: [...playing, ...sourceReferences(part, playing)] }
+}
+
+function modCompatible(node) {
+  return [node, ...Object.values(node.variants || {})].every(
+    (fx) => modEffects.includes(fx.kind) && !fx.driver && !fx.listen && !fx.lanes && !fx.fx
+  )
+}
+
+function checkModulation(node) {
+  if (!modCompatible(node)) throw Error('Choose a mono effect without filter FM')
+}
+
+function requirements(node, inputs = []) {
   const nodes = chainNodes([node])
   const driven = drivers(nodes).size
   return {
-    size: nodes.length,
+    size: nodes.length + modulationNodes(inputs).length,
     stereo: nodes.some((m) => sharedEffects.includes(m.kind) || parkedOutput(m)),
-    ...(driven ? { driven: true } : {})
+    mod: modCompatible(node),
+    ...(driven ? { driven: true, sources: inputs.length } : {})
   }
 }
 
-function accepts(part, room, { size, stereo, driven }) {
-  return size <= room && !(part ? stereo : driven)
+function accepts(part, room, { size, stereo, driven, mod, sources = 0 }, source) {
+  if (size > room || (source && !mod)) return false
+  return part ? !stereo && part.sources.length + sources <= limits.chain : !driven && !source
 }
 
 // a move inside the same chain uses its existing slots. creating a path
 // under the pointer takes one more even when the processor stays put.
 function fits(p, target, node, move) {
   const room = freeSlots(p, target) - (move?.extra || 0)
+  if (move?.source && (!target?.sources.includes(move.source) || !modCompatible(node))) return false
   if (move && target?.id === move.from?.id) return room >= 0
   const needs = requirements(node)
   return !(move && needs.driven) && accepts(target, room, needs)
@@ -190,14 +284,22 @@ function branch(p, stage) {
   return addPath(p, stage, '', branchLevel)
 }
 
+function destination(p, owner, node) {
+  const part = owner && partOf(p, owner.id)
+  if (part?.sources.includes(owner)) {
+    checkModulation(node)
+    return { part, target: owner }
+  }
+  if (owner && !owner.fx) throw Error('Choose an insert path')
+  if (part && stereoOnly(node)) throw Error(node.name + ' needs the shared stereo output')
+  return { part, target: owner?.fx || p.bus }
+}
+
 function insert(p, owner, kind, options = {}, at) {
-  const fx = owner?.fx || p.bus
   if (kind === 'groups') throw Error('Choose the inputs to group first')
-  const root = owner && owner.kind !== 'part' ? locate(p, owner).root : fx
-  if (root !== p.bus && sharedEffects.includes(kind))
-    throw Error(labels[kind] + ' needs the shared stereo output')
-  const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
-  put(p, fx, node, at)
+  const { part, target } = destination(p, owner, { kind, name: labels[kind], ...options })
+  const node = create(kind, uid(p), unique(insertNodes(part || p), labels[kind]), options)
+  put(p, target, node, at)
   if (kind === 'parallel') {
     const level = node.type ? 100 : equalLevel(2)
     addPath(p, node, '', level).input = 1
@@ -208,7 +310,8 @@ function insert(p, owner, kind, options = {}, at) {
 
 function split(p, node, count = 1) {
   if (node.kind === 'groups') throw Error('Groups must come first')
-  const { fx, order, index, through, part } = locate(p, node)
+  const { fx, order, index, through, part, source } = locate(p, node)
+  if (source) throw Error('Keep the modulation path in series')
   if (
     count < 1 ||
     index + count > order.length ||
@@ -244,7 +347,8 @@ function isolate(p, node, { type, input }, scope = '') {
 
 // adding alongside a lane belongs to its current split. a gap next to a
 // split in a straight chain can also feed that split directly.
-function parallelAt(p, { owner, index }) {
+function parallelAt(p, { owner, index, source }) {
+  if (source) return
   if (owner?.kind === 'lane') {
     const { stage } = locate(p, owner)
     if (stage.kind === 'parallel') return stage
@@ -265,8 +369,12 @@ function stereoOnly(node) {
 
 // 'at' addresses a gap in the original list. moving a whole split carries
 // the identities, processors, parked models and assignments of its paths.
-function move(p, node, target, at, scope = '') {
+function move(p, node, to, at, scope = '') {
   const { fx, index, part } = locate(p, node)
+  const list = Array.isArray(to)
+  if (!list && !p.parts.some((b) => b.sources.includes(to))) throw Error('Choose an insert path')
+  if (!list || p.parts.some((b) => b.sources.some((m) => m.modFx === to))) checkModulation(node)
+  const target = list ? to : to.modFx || []
   if (node.kind === 'amp' && fx !== target) throw Error('Keep Amp on the main path of this part')
   if (node.kind === 'groups' || (at === 0 && target[0]?.kind === 'groups'))
     throw Error('Groups must come first')
@@ -296,7 +404,7 @@ function move(p, node, target, at, scope = '') {
     })
   } else {
     erase(p, fx, index)
-    put(p, target, node, at)
+    put(p, to, node, at)
   }
   clean(p)
   return node
@@ -321,7 +429,12 @@ const isInsert = (node) => isMixer(node) || effects.includes(node.kind)
 const movable = (node) => isInsert(node) && node.kind !== 'groups'
 
 export const chain = {
+  modTargets,
+  modSource,
+  stagesAt,
+  orderAt,
   orderOf,
+  destination,
   put,
   erase,
   locate,
@@ -331,7 +444,8 @@ export const chain = {
   extraSlots,
   accepts,
   requirements,
-  drivers,
+  driverInputs,
+  fitsSources,
   fits,
   addPath,
   branch,

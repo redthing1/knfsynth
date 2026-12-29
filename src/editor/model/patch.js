@@ -37,6 +37,19 @@ function chainNodes(fx) {
   }
   return nodes
 }
+
+// a source's modulation path owns regular inserts but never joins the amp path.
+export function modulationNodes(sources) {
+  const nodes = []
+  for (const source of sources) if (source.modFx) nodes.push(...source.modFx)
+  return nodes
+}
+
+export function insertNodes(owner) {
+  if (!owner.sources) return chainNodes(owner.bus)
+  return [...modulationNodes(owner.sources), ...chainNodes(owner.fx || [])]
+}
+
 function groupMixer(owner) {
   const first = (owner.fx || owner.bus)[0]
   return first?.kind === 'groups' ? first : null
@@ -59,7 +72,7 @@ const afterSources = (b) => signalChain(b).find((m) => m.kind !== 'groups')
 const constituents = (p) => [
   ...p.sources,
   ...(p.wires || []),
-  ...chainNodes(p.fx),
+  ...insertNodes(p),
   p.amp,
   ...(p.sends || [])
 ]

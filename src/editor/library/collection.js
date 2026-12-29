@@ -105,17 +105,20 @@ function candidates(entries, eligible) {
   })
 }
 
-export function effectCandidates(entries, patch, part, reserved = 0) {
+export function effectCandidates(entries, patch, part, reserved = 0, source) {
   const room = chain.freeSlots(patch, part) - reserved
   return candidates(entries, ({ inserts }) =>
-    inserts.filter((fx) => chain.accepts(part, room, fx)).map(processorRow)
+    inserts.filter((fx) => chain.accepts(part, room, fx, source)).map(processorRow)
   )
 }
 
 export function sourceCandidates(entries, part, target) {
   const room = limits.chain - part.sources.length
+  const slots = chain.freeSlots(part)
   return candidates(entries, ({ sources }) =>
-    sources.filter((src) => src.size <= room && (!target || canDrive(src))).map(sourceRow)
+    sources
+      .filter((src) => src.size <= room && src.insertCount <= slots && (!target || canDrive(src)))
+      .map(sourceRow)
   )
 }
 

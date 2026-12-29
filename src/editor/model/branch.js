@@ -1,6 +1,7 @@
 import { divideOutputs, mapOutputs } from './outlets.js'
 import { filterEngines, limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
+import { chain } from './chain.js'
 import { address, chainNodes, unique, groupMixer } from './patch.js'
 import { inputTree, outputsOf, sourcePairs } from './oscillators.js'
 import { restoreSources, localParts, paste } from './transfer.js'
@@ -23,12 +24,12 @@ function connected(b, root) {
 
 function available(p, b, m) {
   if (!b?.sources.includes(m) || outputsOf(b, m).length) return {}
-  const count = inputTree(b, m, true).length
+  const tree = inputTree(b, m, true)
   const linked = connected(b, m).length
   return {
-    split: m.kind === 'wave' && b.sources.length + count <= limits.chain,
+    split: m.kind === 'wave' && chain.fitsSources(b, tree),
     move: b.sources.length > linked && p.parts.length < limits.parts,
-    linked: linked > count,
+    linked: linked > tree.length,
     nonlinear: b.fx.filter((o) => o.kind !== 'filter').map((o) => o.name)
   }
 }
@@ -56,6 +57,8 @@ function split(p, b, m, phaseOrigins = {}) {
   const names = b.sources.slice()
   for (const [i, n] of sources.entries()) {
     phaseOrigins[n.id] = bundle.sources[i].id
+    for (const [j, fx] of (n.modFx || []).entries())
+      if (filterEngines.includes(fx.kind)) phaseOrigins[fx.id] = bundle.sources[i].modFx[j].id
     n.name = unique(names, n === upper ? 'High' : n.name)
     names.push(n)
     if (n !== upper) setBase(p, n, 'level', 0)

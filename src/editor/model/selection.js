@@ -1,10 +1,11 @@
 import { mapOutputs } from './outlets.js'
 import { collect, localInputs, install, remap } from './movements.js'
-import { chainNodes, constituents, copy, flattenStroke, uid } from './patch.js'
+import { chainNodes, constituents, copy, flattenStroke, modulationNodes, uid } from './patch.js'
 
 function contents({ parts, processor, sources, drivers = [], wires = [], sends = [] }) {
-  if (sources) return [...sources, ...wires, ...sends]
-  if (processor) return [...chainNodes([processor]), ...drivers, ...wires]
+  if (sources) return [...sources, ...modulationNodes(sources), ...wires, ...sends]
+  if (processor)
+    return [...chainNodes([processor]), ...drivers, ...modulationNodes(drivers), ...wires]
   return parts.flatMap((b) => [b, ...constituents(b)])
 }
 const variants = (nodes) => nodes.flatMap((m) => Object.values(m.variants || {}))
