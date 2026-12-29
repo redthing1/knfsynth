@@ -107,8 +107,10 @@ function recording({ samples, rate, title }, gain = 1) {
 
 // Replacing material leaves the player's pitch, timing and connections intact.
 // The geometry is part of the drawing because each tuning is relative to it.
+const fromRecording = (take) => ({ asset: recording(take) })
 const material = {
-  take: (take) => ({ asset: recording(take) }),
+  take: fromRecording,
+  convolve: fromRecording,
   bank: (take) => ({ partials: extractBank(take).partials }),
   table: (take) => ({ cycles: extractTable(take).cycles }),
   field: (take) => ({ points: extractField(take).points }),
@@ -142,13 +144,34 @@ export function takePart(s, take, clock = 0) {
   return addPart(s.p, 'take', name, s.pad, src, amp)
 }
 
+export function convolveTake(s, take) {
+  const { min, max } = defs.convolve.time
+  const time = clamp((1000 * take.samples.length) / take.rate, min, max)
+  return s.edit('Add Convolver', (p) =>
+    insert(p, null, 'convolve', { ...fromRecording(take), time })
+  )
+}
+
+export function impulseRange({ samples, rate }, { start, time, reverse }) {
+  const last = samples.length - 1
+  const left = Math.round(last * start * 0.01)
+  const right = Math.min(last, left + Math.max(1, Math.round(time * 0.001 * rate)) - 1)
+  const a = (100 * left) / Math.max(1, last),
+    b = (100 * right) / Math.max(1, last)
+  return { a: reverse ? b : a, b: reverse ? a : b, ms: (1000 * (right - left + 1)) / rate }
+}
+
 export function selectedCut(s, m) {
-  const { samples, rate } = media.frames.get(s.val(m, 'asset').id)
-  const root = s.val(m, 'root')
+  const frame = media.frames.get(s.val(m, 'asset').id)
+  const { samples, rate } = frame
+  if (m.kind === 'convolve') {
+    const { a, b } = impulseRange(frame, m)
+    return { samples: sampleCut(samples, a, b), rate, title: m.name }
+  }
   return {
     samples: sampleCut(samples, s.val(m, 'start'), s.val(m, 'end')),
     rate,
-    root,
+    root: s.val(m, 'root'),
     title: m.name
   }
 }

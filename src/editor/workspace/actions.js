@@ -162,7 +162,7 @@ function moduleActions(m) {
   if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), ...listenerActions(b))
   const replace = useIn(m)
   if (replace) list.push(replace)
-  if (m.kind === 'take') list.push(fromCut(m))
+  if (shapes[m.kind]?.key === 'asset') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (m.kind === 'table') list.push(fromTable(m))

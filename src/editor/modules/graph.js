@@ -13,6 +13,7 @@ import { transfer } from './drive.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
 import { diffuser } from './diffuser.js'
+import { convolve } from './convolve.js'
 import { shifter } from './shifter.js'
 import { phaser } from './phaser.js'
 import { transpose } from './transpose.js'
@@ -187,6 +188,7 @@ function chart(m) {
     map: mapping,
     chorus,
     diffuser,
+    convolve,
     phaser,
     shifter,
     transpose,

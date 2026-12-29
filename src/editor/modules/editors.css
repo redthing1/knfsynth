@@ -1067,9 +1067,25 @@
   }
 }
 
-.knf .take .recording {
+.knf :is(.take, .convolve) .recording {
   cursor: ew-resize;
   min-height: 26px;
+}
+.recording .ir-fade {
+  stroke: var(--knf-gold);
+  stroke-width: 1.7;
+}
+.recording.cut-left .legend {
+  left: auto;
+  right: 0;
+}
+.knf .convolve .take-picker :is(.kf-flag, .icon) {
+  width: 24px;
+  height: 20px;
+}
+.knf .convolve .take-picker .icon[aria-pressed='true'] {
+  color: var(--knf-signal);
+  background-color: var(--knf-grid);
 }
 .recording .take-wave {
   stroke: none;

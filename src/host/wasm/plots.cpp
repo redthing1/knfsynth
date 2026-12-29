@@ -3,6 +3,7 @@
 #include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/compressor.hpp"
+#include "knf/dsp/effects/convolver.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/diffuser.hpp"
 #include "knf/dsp/effects/divider.hpp"
@@ -346,6 +347,34 @@ const double* phaser_grid(double rate) KNF_EXPORT(phaser_grid) {
     grid[i] = bank.crossing(i);
   }
   return grid.data();
+}
+
+const float* convolver_curve(double rate, unsigned count, double input_rate) KNF_EXPORT(
+    convolver_curve
+) {
+  if (count > wave.buffer.size() / 3 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
+    return nullptr;
+  }
+  const auto m = read(module_kind::convolve);
+  const dsp::stereo_levels mix(m.mix(), signal::gain(m.trim()));
+  static std::array<float, dsp::convolver::capacity> h;
+  const auto size = dsp::convolver::response(m, cut, input_rate, rate, h);
+  // Evaluate the actual finite response at the plot's log-spaced
+  // frequencies. Keep phase for parallel paths and the dry/wet sum.
+  auto* out = wave.buffer.data() + count;
+  for (unsigned i = 0; i < count; ++i) {
+    const double angle = 2 * signal::pi * wave.buffer[i] / rate;
+    const double c = std::cos(angle);
+    double a = 0, b = 0;
+    for (unsigned j = size; j > 0; --j) {
+      const double x = h[j - 1] + 2 * c * a - b;
+      b = a;
+      a = x;
+    }
+    out[2 * i] = float(mix.dry + mix.wet * (a - c * b));
+    out[2 * i + 1] = float(-mix.wet * std::sin(angle) * b);
+  }
+  return out;
 }
 
 const float* phaser_curve(double rate, unsigned count) KNF_EXPORT(phaser_curve) {

@@ -327,6 +327,8 @@ function dials(m, big) {
       return ['cut', 'spread', 'q', 'notches', 'mix']
     case 'diffuser':
       return ['time', 'density', 'balance', 'mix']
+    case 'convolve':
+      return ['start', 'time', 'pitch', 'fade', 'mix']
     case 'transpose':
       return ['tune', 'time', 'blur', 'mix']
     case 'echo':
@@ -430,7 +432,14 @@ function busPanel() {
   const p = editor.session.p
   const card = panel(
     'module final inset',
-    head('module-title', 'Output', gap(), captureButton(), number(p.main, 'tune'), pinButton(p.main))
+    head(
+      'module-title',
+      'Output',
+      gap(),
+      captureButton(),
+      number(p.main, 'tune'),
+      pinButton(p.main)
+    )
   )
   card.dataset.module = p.main.id
   const plot = canvas('Live output waveform', 'bipolar scope')

@@ -7,6 +7,7 @@ import {
   cutTake,
   takeRange,
   takePart,
+  convolveTake,
   tablePart,
   partialPart,
   bankPart,
@@ -27,6 +28,7 @@ import { get, editor, clipboard, cycleSelection, val, waveSettings } from './con
 import { motion } from './live.js'
 import { monitorName } from './listening.js'
 import { say } from './messages.js'
+import { open } from './navigation.js'
 
 let recording, ready, latestKey
 
@@ -129,6 +131,8 @@ function takeCommands(take, from) {
   const focus = get(editor.view.focus)
   if (from || focus?.kind !== 'contour') items.push(contour('Contour', take))
   if (from || focus?.kind !== 'imprint') items.push(imprint('Imprint', take))
+  if (from || focus?.kind !== 'convolve')
+    items.push(apply('Add Convolver', take, () => open(convolveTake(editor.session, take).id)))
   if (from) {
     items.push(
       apply('Copy cut as frame', take, () => {
