@@ -6,7 +6,7 @@ import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { editor, signal } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
-import { live, activePlot } from '../workspace/live.js'
+import { live, motion } from '../workspace/live.js'
 
 // A logarithmic clock keeps the first few milliseconds editable
 // beside a long tail. The two curves fall from 0 to −60 dB.
@@ -42,20 +42,23 @@ export function room(m) {
   const bars = plot.trace('reflections')
   const bright = plot.trace('motion-line')
   const low = plot.trace()
+  const lock = plot.trace('frozen-loop')
   const early = plot.handle('Pre-delay', 'node delay')
   const swell = plot.handle('Bloom')
   const late = plot.handle('Decay')
   const model = {}
-  let rate, first, peak, end
+  let rate, first, peak, end, held
   function paint(info) {
     const hz = editor.audio?.sampleRate || 48000
-    let changed = hz !== rate
+    const frozen = !!(info || editor.audio?.info)?.frozen?.[m.id]
+    let changed = hz !== rate || frozen !== held
     for (const key of ['size', 'time', 'bloom', 'decay', 'damp']) {
       const value = signal(m, key, info?.controls)
       if (value !== model[key]) changed = true
       model[key] = value
     }
     if (!changed) return
+    held = frozen
     rate = hz
     const { arrivals, decay, treble, rise } = math.room(model, rate)
     first = arrivals[0]
@@ -75,10 +78,11 @@ export function room(m) {
     early(x(first), 0.9)
     swell(x(peak), 0.1)
     late(x(end), 0.9)
-    plot.text('Treble ' + ms(treble))
+    lock(held ? 'M' + point(peak) + ' 10H360' : '')
+    plot.text(held ? '' : 'Treble ' + ms(treble))
   }
   live(plot, () => paint(null))
-  activePlot(plot, m, paint)
+  motion(plot, paint)
 
   const front = (q) => q.x < (x(peak) + x(end)) / 2
   const across = (q) => (!front(q) ? 'decay' : q.y < 0.5 ? 'bloom' : 'time')

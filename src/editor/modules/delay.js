@@ -4,7 +4,7 @@ import { plotAxis } from '../fabric/adjustment.js'
 import { resetGesture } from '../fabric/input.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
-import { signal, tempo } from '../workspace/context.js'
+import { editor, signal, tempo } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 
@@ -23,10 +23,11 @@ function repeats(arrivals, side) {
 // Recalculate arrivals only when a control or the host tempo changes.
 export function delayRuler(m, draw) {
   const taps = {}
-  let lastBpm
+  let lastBpm, held
   return (info, force = false) => {
     const bpm = tempo()
-    let changed = force || lastBpm !== bpm
+    const frames = (info || editor.audio?.info)?.frozen?.[m.id]
+    let changed = force || lastBpm !== bpm || held?.[0] !== frames?.[0] || held?.[1] !== frames?.[1]
     for (const key of timing) {
       const value = signal(m, key, info?.controls)
       if (value !== taps[key]) changed = true
@@ -34,7 +35,12 @@ export function delayRuler(m, draw) {
     }
     if (!changed) return
     lastBpm = bpm
-    draw(taps, bpm)
+    held = frames
+    draw(
+      taps,
+      bpm,
+      held?.map((n) => n / editor.audio.sampleRate)
+    )
   }
 }
 
@@ -43,10 +49,11 @@ export function delayPlot(m) {
   const grid = g.trace('gate-line')
   const left = g.trace('delay-line')
   const right = g.trace('delay-line motion-line')
+  const lock = g.trace('frozen-loop')
   const time = g.handle('Time', 'node delay')
   const offset = g.handle('Offset', 'node delay offset')
   let first, second
-  const paint = delayRuler(m, (taps, bpm) => {
+  const paint = delayRuler(m, (taps, bpm, held) => {
     const [l, r, , arrivals] = math.echo(taps, bpm)
     const beats = taps.sync ? Math.min(32, Math.floor((echoLimit * bpm) / 60000)) : 0
     grid(Array.from({ length: beats }, (_, i) => 'M' + x(((i + 1) * 60) / bpm) + ' 0V100').join(''))
@@ -56,9 +63,11 @@ export function delayPlot(m) {
     second = (1000 * r) / echoLimit
     time(first, 0.07)
     offset(second, 0.93)
-    const labels = [ms(l * 1000)]
-    if (ms(r * 1000) !== labels[0]) labels.push(ms(r * 1000))
-    g.text(labels.join(' / ') + (Math.max(l, r) * 1000 >= echoLimit ? ' max' : ''))
+    lock(held ? 'M' + x(held[0]) + ' 5V50M' + x(held[1]) + ' 50V95' : '')
+    const times = held || [l, r]
+    const labels = [...new Set(times.map((t) => ms(t * 1000)))]
+    const limit = !held && Math.max(l, r) * 1000 >= echoLimit
+    g.text((held ? 'Held ' : '') + labels.join(' / ') + (limit ? ' max' : ''))
   })
   live(g, () => paint(null))
   motion(g, (info) => paint(info))

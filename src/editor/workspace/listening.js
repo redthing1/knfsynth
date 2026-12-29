@@ -1,6 +1,7 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
 import { canDrive, effectTaps } from '../../knf/patch/catalog.js'
 import { symbol } from '../fabric/symbols.js'
+import { pressLatch } from '../fabric/input.js'
 import {
   get,
   part,
@@ -91,32 +92,20 @@ export function followMonitor(m, choices, next) {
 }
 
 function pressTap(e, id, band) {
-  if (e.button !== 0 || e.ctrlKey || !e.isPrimary) return
-  endTap?.()
-  const { session: s } = editor,
-    old = s.monitor,
-    oldBand = s.band,
-    button = e.currentTarget
-  const chosen = id === old && band === oldBand
-  const controller = new AbortController()
-  const options = { capture: true, signal: controller.signal }
-  endTap = (event) => {
-    if (event?.pointerId != null && event.pointerId !== e.pointerId) return
-    controller.abort()
-    endTap = null
-    if (editor.session !== s) return
-    const click =
-      event?.type === 'pointerup' &&
-      event.timeStamp - e.timeStamp < 240 &&
-      button.contains(document.elementFromPoint(event.clientX, event.clientY))
-    if (!click) monitor(old, oldBand)
-    else if (chosen) monitor('')
-  }
-  for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, endTap, options)
-  window.addEventListener('blur', endTap, { signal: controller.signal })
-  button.addEventListener('lostpointercapture', endTap, options)
-  button.setPointerCapture(e.pointerId)
-  monitor(id, band)
+  if (!e.isPrimary) return
+  pressLatch(e, (cancel) => {
+    endTap?.()
+    const s = editor.session
+    const { monitor: old, band: oldBand } = s
+    endTap = cancel
+    monitor(id, band)
+    return (latched) => {
+      endTap = null
+      if (editor.session !== s) return
+      if (!latched) monitor(old, oldBand)
+      else if (id === old && band === oldBand) monitor('')
+    }
+  })
 }
 
 function tapName(m, band) {

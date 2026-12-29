@@ -6,6 +6,28 @@ const dragThreshold = 5
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
 const enabled = (el) => el.getAttribute('aria-disabled') !== 'true'
 
+// Start on contact. A quick tap latches, a hold or cancellation releases.
+export function pressLatch(e, start) {
+  if (e.button !== 0 || e.ctrlKey) return
+  const button = e.currentTarget
+  const controller = new AbortController()
+  const options = { capture: true, signal: controller.signal }
+  function end(event) {
+    if (event?.pointerId != null && event.pointerId !== e.pointerId) return
+    controller.abort()
+    finish(
+      event?.type === 'pointerup' &&
+        event.timeStamp - e.timeStamp < 240 &&
+        button.contains(document.elementFromPoint(event.clientX, event.clientY))
+    )
+  }
+  for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, end, options)
+  window.addEventListener('blur', end, { signal: controller.signal })
+  button.addEventListener('lostpointercapture', end, options)
+  button.setPointerCapture(e.pointerId)
+  const finish = start(end)
+}
+
 // A browser can keep :focus-visible on a second click, or omit it when a
 // dialog hands focus back. Track the last input across those handoffs. Only
 // Fabric controls get a marker and the browser still owns focus and Tab.

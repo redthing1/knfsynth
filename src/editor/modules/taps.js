@@ -15,6 +15,7 @@ import { live, motion, refresh } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
+import { freeze } from './feedback.js'
 
 const outlets = effectTaps.echo.slice(-delayTaps.length)
 const x = (at) => 0.05 + 0.009 * at
@@ -132,7 +133,8 @@ export function taps(m) {
     position,
     gap(),
     remove,
-    add
+    add,
+    freeze(m)
   )
   const body = row(
     'module-content tap-editor',
@@ -147,8 +149,8 @@ export function taps(m) {
     if (p) select(p)
   }
 
-  const paint = delayRuler(m, (values, bpm) => {
-    times = math.echo({ ...values, feedback: 0 }, bpm)
+  const paint = delayRuler(m, (values, bpm, held) => {
+    times = held || math.echo({ ...values, feedback: 0 }, bpm)
     const text = duration(current.at ? values[current.keys.at] : 100)
     if (stamp.textContent !== text) stamp.textContent = text
     for (const p of shown) {
