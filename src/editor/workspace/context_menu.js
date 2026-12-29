@@ -102,7 +102,7 @@ export function contextMenus(root) {
       )
     }
 
-    const { node: m, stroke } = subjectAt(target)
+    const { owner, node: m, stroke } = subjectAt(target)
     if (!m) return
     const actions = actionsFor(m, stroke)
     return openCommands(target.closest('button') ?? owner, m.name, actions, point)

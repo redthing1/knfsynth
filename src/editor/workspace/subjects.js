@@ -23,5 +23,5 @@ export function subjectAt(target) {
   const owner = target.closest(selector)
   if (!owner) return {}
   const key = subjects.find((k) => Object.hasOwn(owner.dataset, k))
-  return { node: get(owner.dataset[key]), stroke: owner.dataset.stroke }
+  return { owner, node: get(owner.dataset[key]), stroke: owner.dataset.stroke }
 }
