@@ -858,6 +858,7 @@ void amp_tap() {
   const auto tap = play(layer.amp.id);
   CHECK(tap == reference && !tap.front().silent());
   CHECK(tap.back().silent() && !play(0).back().silent());
+  CHECK(play(layer.amp.id, limits::input_tap) == tap);
   CHECK(play(layer.amp.id, 1).front().silent());
 }
 
