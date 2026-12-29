@@ -150,6 +150,7 @@ function apply(s, v, r) {
     const [id, suffix] = key.split('.')
     if (!editors.has(id)) continue
     if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
+    else if (suffix === 'peaks' && x === true) v.frames[key] = x
     else if (
       suffix === 'mode' &&
       axes.includes(x?.mode) &&

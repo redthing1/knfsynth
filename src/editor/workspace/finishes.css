@@ -148,11 +148,11 @@
   background: var(--kf-glass);
   padding: 1px 3px;
 }
-.knf[data-theme^='finish-'] .plot.waveform .legend {
+.knf[data-theme^='finish-'] .wave-caption .source-reading {
   color: var(--knf-index);
   text-shadow: none;
 }
-.knf[data-theme='finish-copper'] .plot.waveform .legend {
+.knf[data-theme='finish-copper'] .wave-caption .source-reading {
   color: var(--knf-label);
 }
 .knf[data-theme='finish-champagne'] .plot:is(.waveform, .scope) {

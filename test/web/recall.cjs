@@ -603,7 +603,9 @@ test('an oscillator page follows its engine and older comparisons still open on 
   const v = state(s)
   const id = s.p.parts[0].sources[0].id
   v.pages = new Map([[id, 'scan']])
+  v.frames[id + '.peaks'] = true
   const view = capture(s, v, 'Desk')
+  a.equal(read(comparison(s, view)).v.frames[id + '.peaks'], true)
   const page = () => read(comparison(s, view)).v.pages.get(id)
   a.equal(page(), 'scan')
   delete view.pages

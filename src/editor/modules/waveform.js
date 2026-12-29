@@ -4,11 +4,13 @@ import { plotAxis } from '../fabric/adjustment.js'
 import { fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
+import { notes } from '../model/notes.js'
 import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { val, param, signal, part, editor, sounding, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
+import { sourceSpectrum } from './source_spectrum.js'
 
 export function waveSettings(node, info) {
   const settings = { kind: node.kind, id: node.id, to: node.to, follows: node.follows }
@@ -75,6 +77,7 @@ export function waveform(m) {
   const before = inputs.length || classic ? g.trace('base-line') : null
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
+  const spectrum = m.kind === 'noise' ? null : sourceSpectrum(g, m, trace, before)
   const dry = pitchReferences(owner, [m])
   const tuning = pitchReferences(owner, [m, ...inputs])
   if (inputs.length) g.title += ' · Dashed before inputs'
@@ -97,55 +100,79 @@ export function waveform(m) {
     (point, move) => move(point)
   )
 
-  // A second trace shows motion on a lone source. For coupled sources,
+  function frame(info) {
+    const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
+    const tone = waveSettings(m, info)
+    const nodes = inputs.map((node) => waveSettings(node, info))
+    nodes.push(...tuning.map(pitch))
+
+    // compare Pulse at the same gain, with all other inputs still playing.
+    let reference
+    if (g.comparePulse && tone.pulseMix)
+      reference = { tone: { ...tone, pulseMix: 0 }, inputs: nodes }
+    else if (inputs.length) reference = { tone, inputs: dry.map(pitch) }
+    return {
+      tone,
+      inputs: nodes,
+      dry: reference,
+      rate: editor.audio?.sampleRate || 48000,
+      key: soundingPitch(owner, info),
+      duration: signal(owner.amp, 'duration', info?.controls)
+    }
+  }
+
+  function pitchLabel(info) {
+    if (!spectrum) return
+    const hz = math.tuned(waveSettings(m, info), math.hz(soundingPitch(owner, info)))
+    spectrum.caption(fmt(hz) + ' Hz · ' + notes.format(hz))
+  }
+
+  // a second line shows motion on a lone source. on coupled sources
   // compare the same note with and without its audio input instead.
   function draw(info, layer) {
-    const duration = signal(owner.amp, 'duration', info?.controls)
     if (layer === motion) {
       const scan = table && (val(m, 'clock') !== 3 || info?.scan?.[m.id]?.groupSeek != null)
+      const duration = signal(owner.amp, 'duration', info?.controls)
       if (!info || (!moving && !scan && duration === val(owner.amp, 'duration'))) return layer('')
     }
-
-    const rate = editor.audio?.sampleRate || 48000
-    const key = coupled ? soundingPitch(owner, info) : null
-    const tone = waveSettings(m, info)
-    const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
-    const sources = inputs.map((node) => waveSettings(node, info))
-    sources.push(...tuning.map(pitch))
-    const sample = (settings, nodes = sources) =>
-      math.waveform(settings, rate, nodes, key, duration, 2)
-    const main = sample(tone)
-    if (key != null) g.text(fmt(main.hz) + ' Hz · ' + fmt((main.span * 1000) / rate) + ' ms')
+    const f = frame(info)
+    const { tone, rate, key, duration } = f
+    const sample = (source) =>
+      math.waveform(source.tone, rate, source.inputs, coupled ? key : null, duration, 2)
+    const main = sample(f)
+    if (coupled) spectrum.caption(fmt(main.hz) + ' Hz · ' + fmt((main.span * 1000) / rate) + ' ms')
     const scale = table || tone.pulseMix ? fit(gain, main.samples) : gain
     layer(waveLine(main.samples, main.span, scale))
 
     if (layer === motion || !before) return
-    // compare the pulse at the same gain, with all other inputs still playing.
-    if (g.comparePulse && tone.pulseMix) {
-      const ref = sample({ ...tone, pulseMix: 0 })
-      before(waveLine(ref.samples, ref.span, scale))
-    } else if (inputs.length) {
-      const ref = sample(tone, dry.map(pitch))
+    if (f.dry) {
+      const ref = sample(f.dry)
       before(waveLine(ref.samples, ref.span, scale))
     } else before('')
   }
 
-  let playing = false
-  const overlay = () => motion && !g.comparePulse
-  live(g, () => {
-    const info = playing ? editor.audio.info : null
-    if (overlay()) {
-      draw(null, trace)
+  function update(info, meter) {
+    if (spectrum?.enabled()) {
+      motion?.('')
+      spectrum.paint(frame(info), !meter)
+      return
+    }
+    if (!coupled) pitchLabel(info)
+    if (motion && !g.comparePulse) {
+      if (!meter) draw(null, trace)
       draw(info, motion)
-    } else {
+    } else if (!meter || coupled || animated) {
       motion?.('')
       draw(info, trace)
     }
-  })
-  if (coupled || animated)
+  }
+
+  let playing = false
+  live(g, () => update(playing ? editor.audio.info : null, false))
+  if (coupled || animated || spectrum)
     active(g, m, (info) => {
       playing = !!info
-      draw(info, overlay() ? motion : trace)
+      update(info, true)
     })
-  return g
+  return spectrum ? [g, spectrum.footer] : g
 }
