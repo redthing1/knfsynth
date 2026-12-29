@@ -772,6 +772,15 @@ body {
 .module-picker:has(.fx-header) .menu-item {
   scroll-margin-top: 94px;
 }
+.knf .kf-popup:has(.fx-header + * .kf-columns) {
+  max-height: 80vh;
+}
+.knf .module-picker .kf-columns .kf-option {
+  min-width: 196px;
+}
+.module-picker:has(.kf-columns) .fx-header {
+  width: 100%;
+}
 .module-picker .fx-header {
   position: sticky;
   top: -3px;

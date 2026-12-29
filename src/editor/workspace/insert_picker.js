@@ -274,7 +274,8 @@ export function chooseFx(anchor, place, part, room, newPath) {
         row('module-listen', span('', before.name + ' · Before level'), symbol('headphones'))
       )
     for (const item of options) if (item.trial) item.trial.loop = loop
-    entries(list, 'Effect', options)
+    const columns = innerWidth >= 600 && options.length > 11 ? 2 : 1
+    entries(list, 'Effect', options, { columns })
 
     const next = playing && options.find((o) => o.effect === playing.effect)
     if (next?.trial) next.trial.play()

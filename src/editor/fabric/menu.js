@@ -90,10 +90,15 @@ function optionList(name, options, selected, choose, { columns = 1, focus } = {}
     const delta = horizontal || { ArrowUp: -1, ArrowDown: 1 }[e.key]
     const tool = e.target !== items[index]
     const go = (i) => ((tool && options[i].tool) || items[i]).focus()
-    if (horizontal && paired) (horizontal > 0 ? options[index].tool : items[index])?.focus()
+    if (horizontal > 0 && !tool && options[index].tool) options[index].tool.focus()
+    else if (horizontal < 0 && tool) items[index].focus()
     else if (horizontal && columns > 1) {
       const column = (Math.floor(index / rows) + horizontal + columns) % columns
-      go(Math.min(items.length - 1, column * rows + (index % rows)))
+      const next = Math.min(items.length - 1, column * rows + (index % rows))
+      const target = (horizontal < 0 && options[next].tool) || items[next]
+      target.focus()
+    } else if (horizontal && paired) {
+      return
     } else if (delta) go((index + delta + items.length) % items.length)
     else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(items.length - 1)
