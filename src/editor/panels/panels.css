@@ -683,7 +683,7 @@
 }
 .knf .note.lit {
   background: var(--knf-note-on);
-  color: color-mix(in srgb, var(--knf-case) 76%, var(--knf-green));
+  color: var(--knf-canvas);
 }
 .trigger-bank {
   flex: 1;

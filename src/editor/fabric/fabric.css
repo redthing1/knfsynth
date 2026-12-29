@@ -505,7 +505,7 @@
   width: 100%;
   height: 8px;
   box-shadow: none;
-  color: var(--knf-pressed);
+  color: var(--knf-off);
 }
 .knf .kf-steps.stacked .step .kf-icon {
   width: 10px;

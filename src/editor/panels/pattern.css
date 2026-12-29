@@ -170,7 +170,8 @@
   position: absolute;
   width: 5px;
   height: 5px;
-  background: var(--knf-case);
+  background: var(--knf-canvas);
+  box-shadow: 0 0 0 1px var(--knf-ink);
   border-radius: 50%;
 }
 @media (pointer: coarse) {

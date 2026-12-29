@@ -76,7 +76,7 @@
 .knf .source-out.unwired,
 .knf .setting .unwired:is(.kf-knob, .kf-number),
 .knf .pair:has(.unwired) .pair-name {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 .knf .module-title .kf-number {
   --knf-number-width: 54px;
