@@ -53,6 +53,8 @@ std::complex<double> filter_response(
     wet = diode_response(m, x, at);
   } else if (m.kind() == module_kind::edge) {
     wet = edge_response(m, x, at);
+  } else if (m.kind() == module_kind::junction) {
+    wet = junction_response(m, x, played.damping ? played.high : at, played.damping);
   } else if (m.kind() == module_kind::rise) {
     wet = rise_response(m, x, played.damping ? played.high : at, played.damping);
   } else if (m.kind() == module_kind::ladder) {
@@ -80,8 +82,10 @@ void filter_state::run(
     std::span<const float> driver
 ) noexcept {
   const double base = cutoff(settings, key, rate) / rate;
-  // rise measures the corner inside the circuit, after the input has moved it.
-  auto* range = settings.kind() == module_kind::rise ? nullptr : &peaks.range;
+  // these circuits measure the corner after the input has moved it.
+  const bool measured =
+      settings.kind() == module_kind::rise || settings.kind() == module_kind::junction;
+  auto* range = measured ? nullptr : &peaks.range;
   cutoff_motion frequency(base, rate, settings.fm(), tuning, driver, range);
   if (settings.kind() == module_kind::filter) {
     select<svf_state>(circuit).run(settings, frequency, audio, rate);
@@ -93,6 +97,8 @@ void filter_state::run(
     select<diode_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::edge) {
     select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+  } else if (settings.kind() == module_kind::junction) {
+    select<junction_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::rise) {
     select<rise_state>(circuit).run(settings, frequency, audio, peaks.range, rate, gated);
   } else {

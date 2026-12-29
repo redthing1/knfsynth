@@ -161,6 +161,22 @@
                   "parked": [],
                   "locals": {}
                 },
+                "junction": {
+                  "id": "n8",
+                  "kind": "junction",
+                  "name": "Junction",
+                  "on": 1,
+                  "cut": 2200,
+                  "fm": 0,
+                  "q": 20,
+                  "mix": 100,
+                  "key": 0,
+                  "morph": 0,
+                  "push": 10,
+                  "trim": 3.03,
+                  "parked": [],
+                  "locals": {}
+                },
                 "rise": {
                   "id": "n8",
                   "kind": "rise",
@@ -491,6 +507,22 @@
                   "push": 10,
                   "clip": 70,
                   "trim": 2.42,
+                  "parked": [],
+                  "locals": {}
+                },
+                "junction": {
+                  "id": "n8",
+                  "kind": "junction",
+                  "name": "Junction",
+                  "on": 1,
+                  "cut": 2200,
+                  "fm": 0,
+                  "q": 20,
+                  "mix": 100,
+                  "key": 0,
+                  "morph": 0,
+                  "push": 10,
+                  "trim": 3.03,
                   "parked": [],
                   "locals": {}
                 },

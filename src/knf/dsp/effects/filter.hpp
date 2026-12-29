@@ -2,6 +2,7 @@
 
 #include "knf/dsp/effects/diode.hpp"
 #include "knf/dsp/effects/edge.hpp"
+#include "knf/dsp/effects/junction.hpp"
 #include "knf/dsp/effects/ladder.hpp"
 #include "knf/dsp/effects/rise.hpp"
 #include "knf/dsp/effects/svf.hpp"
@@ -37,6 +38,7 @@ struct filter_state {
       transistor_state,
       diode_state,
       edge_state,
+      junction_state,
       rise_state>
       circuit;
   filter_peaks peaks;

@@ -321,7 +321,7 @@ void check_rise() {
   check_folded_energy(m, 19000, 19000, 100);
 }
 
-void check_ladder_drive(control_values m) {
+void check_ring_drive(control_values m) {
   m[param::cut] = 1000;
   m[param::q] = 100;
   m[param::push] = 15;
@@ -353,6 +353,61 @@ void check_ladder_drive(control_values m) {
     quiet.run(m, 60, 48000, {std::span(note).subspan(i * 512, 512)});
   }
   CHECK(std::ranges::all_of(note, [](float x) { return std::abs(x) < .001f; }));
+}
+
+void check_junction() {
+  auto m = defaults(module_kind::junction);
+  check_filter_ringing(m);
+  check_ring_drive(m);
+  check_clipped_fm(m);
+  for (double position : {0., 25., 50., 75., 100.}) {
+    m[param::morph] = position;
+    check_complex_gain(m);
+    check_folded_energy(m);
+  }
+
+  // moving the injection point leaves the existing ring in phase.
+  // the next hit enters by a different path.
+  constexpr double rate = 48000;
+  m[param::morph] = 0;
+  m[param::cut] = 1000;
+  m[param::q] = 100;
+  filter_state low;
+  std::array<float, 4096> note{};
+  note.front() = .1f;
+  low.run(m, 60, rate, {note});
+  auto high = low;
+  std::array<float, 512> a{};
+  a[256] = .5f;
+  auto b = a;
+  low.run(m, 60, rate, {a});
+  m[param::morph] = 100;
+  high.run(m, 60, rate, {b});
+  CHECK(std::equal(a.begin(), a.begin() + 256, b.begin()));
+  float difference = 0;
+  for (unsigned i = 256; i < a.size(); ++i) {
+    difference = std::max(difference, std::abs(a[i] - b[i]));
+  }
+  CHECK(difference > .1f);
+
+  // a sustained input loads the poles even while the driver holds the
+  // cutoff one octave up. the played trace should predict the dc level.
+  m[param::morph] = 0;
+  m[param::fm] = 12;
+  m[param::q] = 60;
+  filter_state held;
+  sample_block audio, driver;
+  driver.fill(1);
+  for (unsigned i = 0; i < 24; ++i) {
+    audio.fill(.7f);
+    held.peaks = {};
+    held.run(m, 60, rate, {audio}, true, driver);
+  }
+  const auto range = held.peaks.range;
+  CHECK(range.low * rate > 1000 && range.high * rate < 1900);
+  CHECK(held.peaks.input > 0 && held.peaks.cells > 0);
+  const auto level = std::abs(filter_response(m, 0, 60, rate, range));
+  CHECK(std::abs(level * .7 - audio.back()) < 1e-4);
 }
 
 enum class filter_move { cutoff, vowel, resonance };
@@ -390,11 +445,13 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
     }
     if (move == filter_move::resonance) {
       m[param::q] = 55 + 42 * sweep;
-      if (kind == module_kind::sweep) {
+      if (kind == module_kind::sweep || kind == module_kind::junction) {
         m[param::cut] = 320;
         m[param::push] = 18 + 16 * sweep;
         m[param::morph] = 50 + 49 * sweep;
-        m[param::band] = 50 + 45 * sweep;
+        if (kind == module_kind::sweep) {
+          m[param::band] = 50 + 45 * sweep;
+        }
       } else if (kind == module_kind::rise) {
         m[param::cut] = 320;
         m[param::lift] = 12 + 12 * sweep;
@@ -421,7 +478,7 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
 
 void check_driven_ladder(module_kind kind) {
   auto m = defaults(kind);
-  check_ladder_drive(m);
+  check_ring_drive(m);
   m[param::cut] = 2200;
   m[param::q] = 80;
   for (unsigned tap = 0; tap < 3; ++tap) {
@@ -726,6 +783,9 @@ void check_filter_fm(module_kind kind) {
         m[param::feedback] = n % 3 ? -100 : 100;
       } else if (kind == module_kind::edge) {
         m[param::load] = n % 3 ? 100 : 0;
+      } else if (kind == module_kind::junction) {
+        m[param::morph] = n % 3 ? 100 : 0;
+        m[param::push] = n % 5 ? 36 : 0;
       }
       m[param::cut] = n % 2 ? 16000 : 440;
       for (unsigned i = 0; i < quantum; ++i) {
@@ -994,6 +1054,7 @@ void check_effects() {
   check_edge_clip();
   check_edge_load();
   check_edge_motion();
+  check_junction();
   check_rise();
   check_filter_glide(module_kind::filter, filter_move::vowel);
   for (auto kind :
@@ -1001,6 +1062,7 @@ void check_effects() {
         module_kind::transistor,
         module_kind::diode,
         module_kind::sweep,
+        module_kind::junction,
         module_kind::rise}) {
     check_filter_glide(kind, filter_move::resonance);
   }
@@ -1010,6 +1072,7 @@ void check_effects() {
         module_kind::transistor,
         module_kind::diode,
         module_kind::sweep,
+        module_kind::junction,
         module_kind::edge,
         module_kind::rise}) {
     check_filter_glide(kind);
@@ -1020,6 +1083,7 @@ void check_effects() {
         module_kind::diode,
         module_kind::edge,
         module_kind::sweep,
+        module_kind::junction,
         module_kind::rise}) {
     check_filter_wake(kind);
   }

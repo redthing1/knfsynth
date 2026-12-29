@@ -298,7 +298,7 @@ const ladderPorts = {
   bass: range('Bass', 85)
 }
 const ladderCells = { ...range('Cells', 75), hint: 'Drive per stage' }
-const ringingFilters = ['sweep', 'transistor', 'diode', 'edge']
+const ringingFilters = ['sweep', 'transistor', 'diode', 'edge', 'junction']
 const resonanceOnset = 90
 const filterEngines = ['filter', 'ladder', ...ringingFilters, 'rise']
 const operations = {
@@ -1042,6 +1042,12 @@ const defs = {
     density: { ...range('Density', 78), hint: 'Separate hits to a soft cluster' },
     balance: { ...percent('Shape'), detents: [0], hint: 'Attack (−) · Swell (+)' },
     mix: range('Mix', 36)
+  },
+  junction: {
+    ...filterPorts,
+    morph: { ...range('Morph'), detents: [50], hint: 'Input · low, band or high' },
+    push: filterDrive(10),
+    trim: filterTrim()
   }
 }
 const labels = {
@@ -1061,6 +1067,7 @@ const labels = {
   transistor: 'Transistor',
   diode: 'Diode',
   edge: 'Edge',
+  junction: 'Junction',
   rise: 'Rise',
   body: 'Resonator',
   string: 'String',

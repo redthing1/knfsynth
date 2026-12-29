@@ -20,6 +20,7 @@ add_library(knf STATIC
   dsp/effects/edge.cpp
   dsp/effects/effect.cpp
   dsp/effects/filter.cpp
+  dsp/effects/junction.cpp
   dsp/effects/ladder.cpp
   dsp/effects/lift.cpp
   dsp/effects/phaser.cpp
