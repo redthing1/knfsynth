@@ -149,6 +149,10 @@ body {
   min-width: 0;
   overflow: hidden;
 }
+#top .preset span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 #top .preset .kf-icon,
 .node-title .kf-icon,
 .fold .kf-icon {

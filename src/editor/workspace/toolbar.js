@@ -70,12 +70,12 @@ function renderTop() {
   const device = editor.host.device
     ? span('device-name', s.p.device)
     : segments('Instrument', ['Voice', 'Drum'], s.p.device, select)
-  const preset = short('Browse sounds', s.p.name, () => browse('open'), 'preset')
+  const preset = short('Browse sounds', span('', s.p.name), () => browse('open'), 'preset')
   preset.setAttribute('aria-haspopup', 'dialog')
   preset.append(symbol('down'))
   preset.id = 'patch'
   preset.setAttribute('aria-keyshortcuts', '/')
-  preset.title = 'Browse sounds (/)'
+  preset.title = s.p.name + ' · Browse sounds (/)'
   onContext(preset, (_, point) => openCommands(preset, s.p.name, patchActions(), point))
   const file = menu('Save, open or reset', patchActions, '', 'icon file', 'folder')
   const undo = id(
