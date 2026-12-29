@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/cutoff.hpp"
 #include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/program.hpp"
@@ -43,7 +44,7 @@ public:
   result process(
       std::span<insert> chain, const block& io, const monitor& listen, auto read
   ) noexcept {
-    pass<decltype(read)> render{io, listen, read, chain.data(), scratch.data()};
+    pass<decltype(read)> render{io, listen, read, chain.data(), scratch.data(), sweeps};
     const unsigned depth = render.play(chain, io.audio);
     return {render.tapped, depth};
   }
@@ -65,6 +66,7 @@ private:
 
   static constexpr unsigned dry_row = std::max(limits::chain, limits::bus);
   std::array<row, dry_row + 1> scratch;
+  dsp::cutoff_sweeps sweeps;
 
   template <class Read> struct pass {
     const block& io;
@@ -72,6 +74,7 @@ private:
     Read& read;
     const insert* first;
     row* rows;
+    dsp::cutoff_sweeps& sweeps;
     bool tapped{};
     unsigned offset{};
 
@@ -91,7 +94,9 @@ private:
           auto slice = parent.io;
           slice.frames = frames;
           slice.tap = tap.channels();
-          pass nested{slice, parent.listen, parent.read, parent.first, parent.rows};
+          pass nested{
+              slice, parent.listen, parent.read, parent.first, parent.rows, parent.sweeps
+          };
           nested.offset = parent.offset + start;
           nested.play(chain, {&audio.left, &audio.right});
           if (nested.tapped) {
@@ -158,6 +163,7 @@ private:
       dsp::effect_block block{audio, input, io.frames, listen.measure, probe, io.before_amp};
       block.bpm = io.bpm;
       block.feedback = loop;
+      block.sweeps = &sweeps;
       if (node.sidechain) {
         block.sidechain = &node.sidechain->audio;
         block.sidechain_offset = offset;

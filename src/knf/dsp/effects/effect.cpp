@@ -233,9 +233,8 @@ void effect::process(
       slot,
       [&](filter_slot& filter) {
         const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
-        filter.process(
-            model, key, rate, {block.samples(0), right}, block.before_amp, block.driver
-        );
+        const filter_audio audio{block.samples(0), right, block.sweeps};
+        filter.process(model, key, rate, audio, block.before_amp, block.driver);
       },
       [&](pair<resonator_state>& sides) {
         const auto& probe = block.probe;

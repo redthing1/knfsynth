@@ -119,12 +119,19 @@ void svf_state::run(
       return blend(input, filtered);
     };
 
-    // with fixed resonance and no driver, the cutoff ramp already
-    // calls back only on samples where the frequency changed.
     if (pitch.connected() || width.moving()) {
       audio.process(sides, pitch, tune, step, width.moving());
+    } else if (
+        const auto path = pitch.prewarped(audio.sweeps, audio.left.size()); !path.empty()
+    ) {
+      audio.apply(sides, [&](unsigned i) { first = {path[i], damping}; }, step);
     } else {
-      audio.process(sides, pitch, sweep, step);
+      const auto advance = [&](unsigned) {
+        if (pitch.advance()) {
+          sweep(pitch.base);
+        }
+      };
+      audio.apply(sides, advance, step);
     }
   }
 

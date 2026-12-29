@@ -37,6 +37,34 @@ void check_complex_gain(control_values m) {
   }
 }
 
+void check_shared_cutoff() {
+  cutoff_sweeps sweeps;
+  std::array<filter_state, 6> shared, independent;
+  auto m = defaults(module_kind::filter);
+  const auto render = [&](unsigned frames, double hz, bool diverge = false) {
+    for (unsigned i = 0; i < shared.size(); ++i) {
+      m[param::type] = i % 5;
+      m[param::q] = 7 + 11 * i;
+      m[param::cut] = (i % 2 ? hz : hz * .5) + (diverge && i == 5 ? 200 : 0);
+
+      sample_block signal{}, reference{};
+      signal[0] = reference[0] = float(i + 1) * .125f;
+      shared[i].run(m, 60, 48000, {std::span(signal).first(frames), {}, &sweeps});
+      independent[i].run(m, 60, 48000, {std::span(reference).first(frames)});
+      CHECK(signal == reference);
+    }
+  };
+
+  // voices can reach the same target from different points on an unfinished ramp.
+  render(64, 320);
+  render(17, 4100);
+  render(13, 4100, true);
+  render(9, 700);
+  render(55, 700);
+  render(64, 8500);
+  render(64, 8500);
+}
+
 void check_filter_ringing(control_values m) {
   constexpr double rate = 48000;
   filter_state state;
@@ -1042,6 +1070,7 @@ void check_effects() {
   check_drive_tilt();
 
   check_modes();
+  check_shared_cutoff();
   check_sweep();
   check_clipped_fm(defaults(module_kind::sweep));
   check_ladder();

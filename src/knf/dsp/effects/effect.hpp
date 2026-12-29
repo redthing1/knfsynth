@@ -16,6 +16,7 @@ class divider;
 struct input_range;
 struct filter_peaks;
 struct filter_slot;
+class cutoff_sweeps;
 struct resonator_state;
 struct modal_energy;
 class chorus;
@@ -66,6 +67,7 @@ struct effect_block {
   const dsp::stereo* sidechain{};
   unsigned sidechain_offset{};
   feedback_path* feedback{};
+  cutoff_sweeps* sweeps{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};

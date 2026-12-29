@@ -3,8 +3,10 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <array>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace knf::dsp {
 
@@ -43,6 +45,8 @@ template <ramp_scale scale> class filter_ramp {
   }
 
 public:
+  bool operator==(const filter_ramp&) const noexcept = default;
+
   void set(double next, double rate) noexcept {
     if (initialized && target == next) {
       return;
@@ -84,6 +88,59 @@ public:
       }
     }
     return value;
+  }
+};
+
+// two alternating sweeps can recur across a stack of parts. only the
+// prewarped frequencies are shared, never the resonance or filter history.
+class cutoff_sweeps {
+  using motion = filter_ramp<ramp_scale::pitch>;
+
+  struct row {
+    motion start, end;
+    std::array<double, quantum> values{};
+    std::size_t count{};
+    bool shared{};
+
+    std::span<const double> read(motion& pitch, std::size_t frames) noexcept {
+      // a partial host block must leave each ramp at its own next sample.
+      if (count != frames) {
+        for (std::size_t i = 0; i < frames; ++i) {
+          values[i] = prewarp(pitch.next());
+        }
+        count = frames;
+        end = pitch;
+      } else {
+        pitch = end;
+      }
+      return std::span(values).first(frames);
+    }
+  };
+
+  std::array<row, 2> recent;
+  unsigned next{};
+
+public:
+  std::span<const double> prepare(motion& pitch, std::size_t frames) noexcept {
+    if (!pitch.moving() || !frames || frames > quantum) {
+      return {};
+    }
+    for (auto& path : recent) {
+      if (path.start == pitch) {
+        path.shared = true;
+        return path.read(pitch, frames);
+      }
+    }
+
+    // skip the work on a miss unless recent paths had multiple readers.
+    auto& path = recent[next];
+    next = (next + 1) % recent.size();
+    path.start = pitch;
+    path.count = 0;
+    if (std::exchange(path.shared, false)) {
+      return path.read(pitch, frames);
+    }
+    return {};
   }
 };
 
@@ -140,6 +197,13 @@ public:
 
   bool connected() const noexcept {
     return !input.empty();
+  }
+
+  std::span<const double> prewarped(cutoff_sweeps* sweeps, std::size_t frames) noexcept {
+    if (!sweeps || connected()) {
+      return {};
+    }
+    return sweeps->prepare(knob, frames);
   }
 
   double next() noexcept {

@@ -16,6 +16,7 @@ inline constexpr double resonance_tail_ms = 64;
 // clock, but the two signal histories stay independent.
 struct filter_audio {
   std::span<float> left, right{};
+  cutoff_sweeps* sweeps{};
 
   void visit(auto&& run) const noexcept {
     if (right.empty()) {
@@ -25,23 +26,30 @@ struct filter_audio {
     }
   }
 
-  void process(
-      auto& sides, cutoff_motion pitch, auto&& tune, auto&& step, bool moving = false
-  ) const noexcept {
+  void apply(auto& sides, auto&& advance, auto&& step) const noexcept {
     visit([&](auto channels) {
       for (unsigned i = 0; i < left.size(); ++i) {
-        const bool moved = pitch.advance();
-        if (pitch.connected()) {
-          tune(pitch.tune(pitch.next()));
-        } else if (moved || moving) {
-          tune(pitch.base);
-        }
+        advance(i);
         for (unsigned ch = 0; ch < channels.size(); ++ch) {
           auto& x = channels[ch][i];
           x = float(step(sides[ch], x));
         }
       }
     });
+  }
+
+  void process(
+      auto& sides, cutoff_motion pitch, auto&& tune, auto&& step, bool moving = false
+  ) const noexcept {
+    const auto advance = [&](unsigned) {
+      const bool moved = pitch.advance();
+      if (pitch.connected()) {
+        tune(pitch.tune(pitch.next()));
+      } else if (moved || moving) {
+        tune(pitch.base);
+      }
+    };
+    apply(sides, advance, step);
   }
 };
 
