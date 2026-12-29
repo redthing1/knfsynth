@@ -1,6 +1,6 @@
 #pragma once
 
-#include "knf/dsp/effects/stereo.hpp"
+#include "knf/dsp/effects/feedback.hpp"
 #include "knf/patch/module.hpp"
 
 #include <memory>
@@ -30,11 +30,7 @@ class delay {
 
   tap left, right;
   unsigned head{}, filled{};
-  double reserve{}, limit{1};
-
-  double protect(
-      sample_pair dry, sample_pair before, sample_pair after, double release
-  ) noexcept;
+  feedback_guard guard;
 
 public:
   void reset() noexcept;

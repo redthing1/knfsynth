@@ -1,6 +1,6 @@
 #pragma once
 
-#include "knf/dsp/effects/stereo.hpp"
+#include "knf/dsp/effects/feedback.hpp"
 #include "knf/patch/catalog.hpp"
 
 #include <array>
@@ -28,7 +28,13 @@ public:
   room(room&&) noexcept;
   room& operator=(room&&) noexcept;
   void reset() noexcept;
-  void run(const control_values&, double sample_rate, stereo_block) noexcept;
+  void run(
+      const control_values&,
+      double rate,
+      stereo_block,
+      feedback_path* path = nullptr,
+      unsigned outlet = 0
+  ) noexcept;
 };
 
 } // namespace knf::dsp

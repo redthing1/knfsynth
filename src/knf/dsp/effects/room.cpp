@@ -31,6 +31,10 @@ template <unsigned Channels, unsigned Length> struct history {
   void write(unsigned tick, unsigned ch, double x) noexcept {
     frames[tick & (Length - 1)][ch] = std::abs(x) < 1e-30 ? 0.f : float(x);
   }
+
+  void add(unsigned tick, unsigned ch, double x) noexcept {
+    write(tick, ch, frames[tick & (Length - 1)][ch] + x);
+  }
 };
 
 struct placement {
@@ -135,6 +139,7 @@ struct room::storage {
   history<2, capacity(max_lead)> pre;
   history<count, capacity(std::ranges::max(scatter_ms))> diffuser;
   history<count, capacity(longest_path)> feedback;
+  feedback_guard guard;
 
   struct {
     unsigned tick{}, filled{};
@@ -165,7 +170,7 @@ struct room::storage {
     return x;
   }
 
-  pair reflect(pair x, double damp) noexcept {
+  pair reflect(pair x, double damp, sample_pair* tail) noexcept {
     auto& [tick, filled, bass, tone, layout, gains] = state;
     field echoes, returning;
     for (unsigned i = 0; i < count; ++i) {
@@ -179,6 +184,14 @@ struct room::storage {
     }
 
     scatter(returning);
+    if (tail) {
+      // Two orthogonal, unit-length directions in the eight-line return.
+      // The six remaining directions keep the body of the room intact.
+      *tail = {
+          .5 * (returning[0] - returning[3] + returning[4] - returning[7]),
+          .5 * (returning[1] + returning[2] - returning[5] - returning[6])
+      };
+    }
     for (unsigned i = 0; i < count; ++i) {
       feedback.write(tick, i, returning[(i + 3) % count] + gains.send[i] * x[i % 2]);
     }
@@ -188,6 +201,19 @@ struct room::storage {
         echoes[0] - echoes[3] + echoes[4] - echoes[7],
         echoes[1] + echoes[2] - echoes[5] - echoes[6]
     };
+  }
+
+  sample_pair replace(unsigned tick, sample_pair before, sample_pair after) noexcept {
+    const auto send = guard.process({}, before, after);
+    const double l = .5 * (send.left - before.left);
+    const double r = .5 * (send.right - before.right);
+    const field difference{l, r, r, -l, l, -r, -r, -l};
+    // Apply the transpose of the projection, with the same permutation
+    // as reflect(). No reader can have reached this write yet.
+    for (unsigned i = 0; i < count; ++i) {
+      feedback.add(tick, i, difference[(i + 3) % count]);
+    }
+    return send;
   }
 };
 
@@ -200,9 +226,16 @@ room& room::operator=(room&&) noexcept = default;
 void room::reset() noexcept {
   // all rings share the validity clock. no need to touch old samples.
   data->state = {};
+  data->guard = {};
 }
 
-void room::run(const control_values& m, double rate, stereo_block audio) noexcept {
+void room::run(
+    const control_values& m,
+    double rate,
+    stereo_block audio,
+    feedback_path* path,
+    unsigned outlet
+) noexcept {
   const room_response space(m, rate);
   const placement target{space.lead, space.flight};
   const levels desired(m, space, rate);
@@ -223,7 +256,7 @@ void room::run(const control_values& m, double rate, stereo_block audio) noexcep
     taps[i] = unsigned(std::round(scatter_ms[i] * rate * .001));
   }
 
-  for (unsigned i = 0; i < audio.left.size(); ++i) {
+  const auto render = [&](unsigned i, sample_pair* tail) {
     // crossfade delay taps so a resize doesn't pitch-bend a held note.
     if (resizing) {
       state.layout.advance(target, 1 / (rate * .012));
@@ -232,10 +265,49 @@ void room::run(const control_values& m, double rate, stereo_block audio) noexcep
       gain.approach(desired, speed);
     }
     const auto input = data->enter({audio.left[i], audio.right[i]}, taps);
-    const auto [l, r] = data->reflect(input, damp);
+    const auto [l, r] = data->reflect(input, damp, tail);
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);
+  };
+  const bool listen = outlet == feedback_path::outlet && !audio.tap[0].empty();
+  if (!path && !listen) {
+    for (unsigned i = 0; i < audio.left.size(); ++i) {
+      render(i, nullptr);
+    }
+  } else {
+    data->guard.tune(rate);
+    stereo send;
+    std::array<sample_pair, quantum> returns;
+    for (unsigned start = 0; start < audio.left.size();) {
+      const unsigned shortest = std::min(
+          {space.flight.front(),
+           state.layout.to.flight.front(),
+           state.layout.progress < 1 ? state.layout.from.flight.front() : quantum}
+      );
+      const unsigned frames =
+          std::min({quantum, shortest, unsigned(audio.left.size()) - start});
+      const unsigned tick = state.tick;
+      for (unsigned i = 0; i < frames; ++i) {
+        render(start + i, &returns[i]);
+        send.left[i] = float(returns[i].left);
+        send.right[i] = float(returns[i].right);
+      }
+      if (path) {
+        path->process(send, start, frames);
+      }
+      for (unsigned i = 0; i < frames; ++i) {
+        auto value = returns[i];
+        if (path) {
+          value = data->replace(tick + i, value, {send.left[i], send.right[i]});
+        }
+        if (listen) {
+          audio.tap[0][start + i] = float(value.left);
+          audio.tap[1][start + i] = float(value.right);
+        }
+      }
+      start += frames;
+    }
   }
 
   const auto silence = [](auto& samples) {

@@ -764,33 +764,33 @@
   height: 13px;
   width: 13px;
 }
-.knf .repeat-path {
+.knf .feedback-path {
   --knf-button: 20px;
   flex: none;
   gap: 4px;
   width: 100%;
 }
-.knf .repeat-path .kf-btn.icon.monitor {
+.knf .feedback-path .kf-btn.icon.monitor {
   width: auto;
   gap: 3px;
   font-size: 10.5px;
 }
-.knf .repeat-fx {
+.knf .feedback-fx {
   flex: 1;
   gap: 3px;
   overflow-x: auto;
   scrollbar-width: none;
 }
-.knf .repeat-fx .node-button {
+.knf .feedback-fx .node-button {
   flex-shrink: 0;
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.knf .repeat-path .add-insert {
+.knf .feedback-path .add-insert {
   padding-inline: 6px;
   font-size: 11px;
 }
-.rack-strip > .module.echo {
+.rack-strip > .module:is(.echo, .room) {
   flex-basis: 342px;
 }
 .parameters .split-row {

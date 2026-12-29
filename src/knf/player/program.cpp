@@ -20,7 +20,7 @@ unsigned prepare_chain(std::span<insert> chain, unsigned count) {
     auto [node, paths] = next_stage(chain);
     const auto kind = node.controls.spec().kind();
     node.processor.prepare(kind, count);
-    if (kind == module_kind::echo) {
+    if (has_feedback_path(kind)) {
       // The feedback path has its own clock. It never delays the dry path.
       prepare_chain(paths, count);
       continue;

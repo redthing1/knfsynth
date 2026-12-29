@@ -33,8 +33,7 @@ void delay::reset() noexcept {
   left.samples = right.samples = 0;
   left.next = right.next = left.blend = right.blend = 0;
   left.level = right.level = 0;
-  reserve = 0;
-  limit = 1;
+  guard = {};
 }
 
 double delay::tap::distance(double target) const noexcept {
@@ -82,28 +81,6 @@ double delay::tap::follow(
   return level;
 }
 
-double delay::protect(
-    sample_pair dry, sample_pair before, sample_pair after, double release
-) noexcept {
-  // A resonant filter or a hot Drive can add gain on every trip. Keep
-  // a small allowance from the fresh input for peaks displaced by phase
-  // or stereo processing. The loop itself can only spend what it took in.
-  const auto power = [](sample_pair x) { return x.left * x.left + x.right * x.right; };
-  reserve *= 1 - .025 * release;
-  reserve += power(before) + .125 * power(dry);
-  const double demand = power(after);
-  signal::smooth(limit, 1, release);
-  const double peak = std::max(std::abs(after.left), std::abs(after.right));
-  if (peak * limit > 3) {
-    limit = 3 / peak;
-  }
-  if (demand * limit * limit > reserve) {
-    limit = std::sqrt(reserve / demand);
-  }
-  reserve = std::max(0., reserve - demand * limit * limit);
-  return limit;
-}
-
 void delay::run(
     const control_values& model,
     double rate,
@@ -119,7 +96,9 @@ void delay::run(
   const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
   const double level = signal::gain(model.level());
   const stereo_levels gain(model.mix(), level);
-  const double release = signal::response_step(rate, 120);
+  if (path) {
+    guard.tune(rate);
+  }
 
   if (!left.samples) {
     left.samples = left_samples;
@@ -135,14 +114,11 @@ void delay::run(
   };
   const auto write = [&](unsigned i, sample_pair delayed, sample_pair send) {
     const sample_pair incoming{audio.left[i], audio.right[i]};
-    const double protection = path ? protect(incoming, delayed, send, release) : 1;
-    auto [a, b] = taps.send(send);
-    a *= protection;
-    b *= protection;
+    const auto [a, b] = taps.send(path ? guard.process(incoming, delayed, send) : send);
     left.history[head] = float(incoming.left + a);
     right.history[head] = float(incoming.right + b);
     audio.mix(i, delayed, gain, level);
-    if (outlet == 2 && !audio.tap[0].empty()) {
+    if (outlet == feedback_path::outlet && !audio.tap[0].empty()) {
       audio.tap[0][i] = float(a);
       audio.tap[1][i] = float(b);
     }

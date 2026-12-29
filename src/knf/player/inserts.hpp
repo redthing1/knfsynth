@@ -232,7 +232,7 @@ private:
         if (active(node, paths, preview)) {
           if (paths.empty()) {
             depth += run(node, audio, {}, probe);
-          } else if (spec.kind() == module_kind::echo) {
+          } else if (has_feedback_path(spec.kind())) {
             feedback loop(*this, paths, rows[&node - first]);
             run(node, audio, {}, probe, {}, &loop);
           } else {

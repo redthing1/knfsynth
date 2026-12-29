@@ -26,6 +26,7 @@ import {
   mixers,
   stereoEffects,
   effectTaps,
+  feedbackPaths,
   sharedEffects,
   limits,
   nodeIds,
@@ -255,6 +256,7 @@ constexpr bool is_ringing_filter(module_kind k) noexcept { return ${kindTest(rin
 constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngines)}; }
 constexpr bool shared_only(module_kind k) noexcept { return ${kindTest(sharedEffects)}; }
 constexpr bool stereo_effect(module_kind k) noexcept { return ${kindTest(stereoEffects)}; }
+constexpr bool has_feedback_path(module_kind k) noexcept { return ${kindTest(Object.keys(feedbackPaths))}; }
 constexpr bool effect_tap(module_kind k, unsigned outlet) noexcept {
   if (!outlet) return false;
 ${extraTaps.join('\n')}

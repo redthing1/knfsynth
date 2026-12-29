@@ -1,8 +1,10 @@
 #include "knf/dsp/effects/room.hpp"
 #include "check.hpp"
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/pitch_shift.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <complex>
 #include <vector>
 
 using namespace knf;
@@ -58,6 +60,47 @@ void check_decay() {
   CHECK(response(processor, m, rate, false).energy(0) == 0);
 }
 
+void check_tail() {
+  constexpr unsigned rate = 48000;
+
+  struct octave final : feedback_path {
+    pitch_shift pitch;
+    control_values m = defaults(module_kind::transpose);
+
+    void process(stereo& x, unsigned, unsigned frames) noexcept override {
+      pitch.run(m, rate, {std::span(x.left).first(frames), std::span(x.right).first(frames)});
+    }
+  } tail;
+
+  tail.m[param::mix] = 75;
+  auto m = defaults(module_kind::room);
+  m[param::size] = 88;
+  m[param::decay] = 8400;
+  m[param::damp] = 35;
+  m[param::cut] = 100;
+  m[param::mix] = 100;
+  room space;
+  std::vector<float> left(rate * 5), right(left.size());
+  for (unsigned i = 0; i < rate; ++i) {
+    left[i] = right[i] = float(.2 * std::sin(signal::tau * i * 220 / rate));
+  }
+  space.run(m, rate, {left, right}, &tail);
+  // The pitch must be present after release. Several seconds later
+  // the tail must still be falling, even at subsonic frequencies.
+  std::complex<double> first{}, second{};
+  double early = 0, late = 0;
+  for (unsigned i = 0; i < rate; ++i) {
+    const double a = left[rate + i];
+    const double b = left[4 * rate + i];
+    first += a * std::polar(1., signal::tau * i * 440 / rate);
+    second += a * std::polar(1., signal::tau * i * 880 / rate);
+    early += a * a;
+    late += b * b;
+  }
+  CHECK((std::abs(first) + std::abs(second)) / rate > .001);
+  CHECK(late < early * .001);
+}
+
 void check_resize() {
   room processor;
   for (double rate : {minimum_rate, 44100., 96000., maximum_rate}) {
@@ -93,4 +136,5 @@ void check_resize() {
 void check_room() {
   check_decay();
   check_resize();
+  check_tail();
 }

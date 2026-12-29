@@ -1,4 +1,4 @@
-import { audioLinks, defs } from '../../knf/patch/catalog.js'
+import { audioLinks, defs, feedbackPaths } from '../../knf/patch/catalog.js'
 import { span, marker } from '../fabric/elements.js'
 import { groups } from '../model/groups.js'
 import { bandName } from '../model/outlets.js'
@@ -95,7 +95,7 @@ export function details(data) {
   }
   if (processor) {
     for (const m of chainNodes([processor])) targets.set(m.id, [null, m])
-    if (processor.fx?.length) add('Repeats', processor.fx.map((m) => m.name))
+    if (processor.fx?.length) add(feedbackPaths[processor.kind], processor.fx.map((m) => m.name))
     for (const lane of processor.lanes || [])
       add(lane.name, lane.fx.length ? lane.fx.map((m) => m.name) : ['Dry'])
   }

@@ -2,7 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
-#include "knf/dsp/effects/stereo.hpp"
+#include "knf/dsp/effects/feedback.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>

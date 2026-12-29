@@ -2,6 +2,7 @@ import {
   shapes as patchShapes,
   synths,
   effectsFor,
+  feedbackPaths,
   labels as patchLabels,
   filterEngines,
   waveStops,
@@ -49,7 +50,7 @@ import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { compressor } from './compressor.js'
-import { repeatPath } from './delay.js'
+import { feedbackPath } from './feedback.js'
 import { lift } from './lift.js'
 import { filterBody } from './filter/editor.js'
 import { responseButton } from './filter/path.js'
@@ -138,7 +139,7 @@ function cap(m, big, pages, homePath) {
   if (homePath) {
     const { stage, lane } = homePath
     const back = short(
-      'Back to ' + stage.name + (stage === lane ? ' · Repeats' : ' · ' + lane.name),
+      'Back to ' + stage.name + ' · ' + (feedbackPaths[stage.kind] || lane.name),
       stage === lane ? '↻ ' + lane.name : lane.name,
       () => open(lane.id),
       'flat parent path-parent'
@@ -321,7 +322,7 @@ function moduleBody(m, big) {
   if (m.kind === 'contact') return contactBody(m, big)
   const graphBlock = m.kind === 'field' ? null : div('display', chart(m)),
     columns = lines(m, big)
-  if (m.kind === 'echo') graphBlock.append(repeatPath(m))
+  if (feedbackPaths[m.kind]) graphBlock.append(feedbackPath(m))
   if (big && m.kind === 'formant') graphBlock.append(tracking(m))
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))

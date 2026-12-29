@@ -1,4 +1,4 @@
-import { effects, labels, limits, mixers, sharedEffects } from '../../knf/patch/catalog.js'
+import { effects, feedbackPaths, labels, limits, mixers, sharedEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { clean } from './cleanup.js'
 import {
@@ -78,7 +78,7 @@ function insertPaths(p, part, place) {
   const nested = target && target !== part
   const through = nested ? path(p, target) : []
   const joins = new Map(through.map(({ fx, index }) => [fx, index + 1]))
-  if (target?.kind === 'echo') {
+  if (feedbackPaths[target?.kind]) {
     const { fx, index } = locate(p, target)
     joins.set(fx, index + 1)
   }

@@ -3,6 +3,7 @@ import {
   synths,
   effects,
   effectsFor,
+  feedbackPaths,
   mixers,
   labels,
   modulators,
@@ -18,10 +19,10 @@ import { outletName } from './outlets.js'
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const uid = (p) => 'n' + ++p.serial
-// A mixer owns named returns. Delay owns one path directly, without
-// another gain stage between Feedback and the next repeat.
+// Mixers own named returns. A feedback path belongs to its processor
+// directly, without an extra fader inside the loop.
 export function pathsOf(stage) {
-  if (stage.kind === 'echo' && stage.fx) return [stage]
+  if (feedbackPaths[stage.kind] && stage.fx) return [stage]
   return mixers.includes(stage.kind) ? stage.lanes : []
 }
 function chainNodes(fx) {

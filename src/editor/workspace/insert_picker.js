@@ -1,5 +1,5 @@
 import { portName } from './ports.js'
-import { effectsFor } from '../../knf/patch/catalog.js'
+import { effectsFor, feedbackPaths } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { $, button, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -45,7 +45,7 @@ function neighbours({ owner, index, band }, part, moving) {
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
   let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)
-  if (owner?.kind === 'echo') return [input ? left : owner.name, order[gap]?.name || 'Feedback']
+  if (feedbackPaths[owner?.kind]) return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
     if (stage.kind === 'parallel') left = splitInput(p, stage, moving)
@@ -132,7 +132,7 @@ function gapControls(order, index, move) {
 }
 
 function pathNames({ owner, parent, stage }) {
-  const name = stage && stage === owner ? 'Repeats' : owner?.name || 'Shared'
+  const name = stage && stage === owner ? feedbackPaths[owner.kind] : owner?.name || 'Shared'
   return [parent?.name, stage?.name, name].filter(Boolean)
 }
 
@@ -255,7 +255,8 @@ export function chooseFx(anchor, place, part, room, newPath) {
     selected = choice
     const { place, room } = choice
     const { owner, parallel } = place
-    const name = owner?.kind === 'echo' ? owner.name + ' › Repeats' : owner?.name || 'Shared'
+    const loop = feedbackPaths[owner?.kind]
+    const name = loop ? owner.name + ' › ' + loop : owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
     const type = newBranch ? 'Branch ' + (owner.lanes.length + 1) : parallel ? 'Dry + FX' : 'FX'

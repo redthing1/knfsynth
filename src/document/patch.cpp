@@ -96,7 +96,7 @@ void side::inserts(value data, patch& sound, part* owner) {
         }
       } else if (
           stage.module.kind() == module_kind::lane ||
-          (stage.module.kind() == module_kind::echo && fx)
+          (has_feedback_path(stage.module.kind()) && fx)
       ) {
         if (check(!paths, "Invalid return")) {
           self(self, fx, stage.children);

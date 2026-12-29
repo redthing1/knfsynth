@@ -1,4 +1,4 @@
-import { canDrive, carries, defs, effectsFor, labels, synths } from '../../knf/patch/catalog.js'
+import { canDrive, carries, defs, effectsFor, feedbackPaths, labels, synths } from '../../knf/patch/catalog.js'
 import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
 import { chain } from './chain.js'
@@ -108,14 +108,17 @@ export function replace(p, m, kind) {
   if (!group?.includes(m)) throw Error('Cannot exchange these modules')
 
   const plan = exchangePlan(p, part, m, kind)
-  // Without the delay, the same processors follow the replacement once.
-  // Keep their identities, automation and connections in the live chain.
-  if (m.kind === 'echo' && m.fx?.length) {
-    const { fx, index } = chain.locate(p, m)
-    fx.splice(index + 1, 0, ...m.fx.splice(0))
-  }
   const variants = m.variants || {}
   const target = variants[kind] || { kind, id: m.id, parked: [], locals: {}, outgoing: [] }
+  // Outside a feedback loop the same processors follow the replacement once.
+  // Keep their identities, automation and connections in the live chain.
+  if (feedbackPaths[m.kind] && m.fx?.length) {
+    if (feedbackPaths[kind]) target.fx = m.fx.splice(0)
+    else {
+      const { fx, index } = chain.locate(p, m)
+      fx.splice(index + 1, 0, ...m.fx.splice(0))
+    }
+  }
   if (!variants[kind] && kind === 'take' && part?.pad) target.track = 0
   delete variants[kind]
 

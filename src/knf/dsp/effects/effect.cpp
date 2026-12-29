@@ -198,6 +198,9 @@ void effect::process(
       [&](delay& line) {
         line.run(m, rate, block.bpm, block.stereo(), block.feedback, block.probe.outlet);
       },
+      [&](room& space) {
+        space.run(m, rate, block.stereo(), block.feedback, block.probe.outlet);
+      },
       [&](auto& stereo) { stereo.run(m, rate, block.stereo()); }
   );
 }

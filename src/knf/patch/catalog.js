@@ -1046,13 +1046,15 @@ const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz')
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'shifter']
+const feedbackPaths = { echo: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
 const effectTaps = {
   compressor: ['wet', 'detector'],
   lift: ['wet', 'low', 'mid', 'high'],
   chorus: ['wet'],
-  echo: ['wet', 'repeats'],
-  room: ['wet'],
+  ...Object.fromEntries(
+    Object.entries(feedbackPaths).map(([kind, name]) => [kind, ['wet', name.toLowerCase()]])
+  ),
   shifter: ['wet'],
   transpose: ['wet']
 }
@@ -1134,6 +1136,7 @@ export {
   mixers,
   stereoEffects,
   effectTaps,
+  feedbackPaths,
   sharedEffects,
   filterEngines,
   ratioStops,
