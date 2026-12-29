@@ -219,7 +219,19 @@ export function plots(api) {
     return filterCurve(m, [freq], key, rate)
   }
 
+  function eqCurve(m, frequencies, rate = 48000, selected = 0) {
+    bind()
+    set('eq', m)
+    const n = frequencies.length
+    if (n * 3 > waveLimit) throw Error('Too many EQ frequencies')
+    new Float32Array(buffer, api.plot_grid(), n).set(frequencies)
+    const at = api.eq_curve(rate, n, selected)
+    if (!at) throw Error('Invalid EQ preview')
+    return new Float32Array(buffer, at, 2 * n).slice()
+  }
+
   function filterStage(m, frequencies, key, rate, played) {
+    if (m.kind === 'eq') return { curve: eqCurve(m, frequencies, rate), depth: 0 }
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)
     let depth = 0
@@ -296,7 +308,7 @@ export function plots(api) {
   return {
     peakCurve(m, pitch, ratios) {
       if (ratios.length > waveLimit) throw Error('Too many peak frequencies')
-      const grid = new Float32Array(buffer, api.peak_grid(), ratios.length)
+      const grid = new Float32Array(buffer, api.plot_grid(), ratios.length)
       grid.set(ratios)
       if (!api.peak_curve(set(m.kind, m), pitch, ratios.length)) throw Error('Invalid source peak')
       return grid
@@ -352,6 +364,7 @@ export function plots(api) {
     filterCurve,
     riseLimit: (hz, lift, rate) => api.rise_limit(hz / rate, lift) * rate,
     filterStage,
+    eqCurve,
     filterReference,
     echo,
     shifts(m) {

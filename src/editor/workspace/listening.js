@@ -59,9 +59,12 @@ function listen(id, band = '') {
 // switching scan ranges should follow a latched listen, but leave a
 // momentary comparison, whole source or unrelated solo alone.
 export function followBand(m, group) {
+  followMonitor(m, ['band', 'rest'], group ? 'band' : 'rest')
+}
+
+export function followMonitor(m, choices, next) {
   const { monitor, band } = editor.session
-  if (endTap || monitor !== m.id || (band !== 'band' && band !== 'rest')) return
-  const next = group ? 'band' : 'rest'
+  if (endTap || monitor !== m.id || !choices.includes(band)) return
   if (band !== next) listen(m.id, next)
 }
 

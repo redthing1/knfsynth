@@ -34,10 +34,10 @@ export function responseTick(grid, values, x) {
   return 'M' + (360 * x).toFixed(2) + ' ' + (100 * y - 2.5).toFixed(2) + 'v5'
 }
 
-export function responseLine(grid, values) {
+export function responseLine(grid, values, height = responseHeight) {
   let path = ''
   for (const [i, x] of grid.x.entries()) {
-    const y = responseHeight(gainAt(values, i))
+    const y = height(gainAt(values, i))
     path += (i ? 'L' : 'M') + (360 * x).toFixed(2) + ' ' + (100 * y).toFixed(2)
   }
   return grid.x.at(-1) < 1 ? path + 'V102' : path
@@ -84,7 +84,7 @@ export function filterDrag({ m, cut, q }, start) {
   }
 }
 
-export function probe(plot, handle) {
+export function probe(plot, handle, height = responseHeight) {
   const mark = plot.trace('reading')
   const value = span('probe-gain')
   plot.append(value)
@@ -103,7 +103,7 @@ export function probe(plot, handle) {
     while (i + 1 < grid.x.length && Math.abs(grid.x[i + 1] - x) <= Math.abs(grid.x[i] - x)) i++
     const gain = gainAt(levels, i)
     const u = (360 * grid.x[i]).toFixed(2),
-      v = (100 * responseHeight(gain)).toFixed(2)
+      v = (100 * height(gain)).toFixed(2)
     mark('M' + u + ' 0V100M' + (+u - 3) + ' ' + v + 'h6')
     value.textContent =
       freq(grid.hz[i]) + ' · ' + (gain ? (20 * Math.log10(gain)).toFixed(1) : '−∞') + ' dB'

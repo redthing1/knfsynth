@@ -511,6 +511,38 @@
 .plot .node.delay {
   border-radius: 1px;
 }
+.plot.eq-curve {
+  --grid-x: 10%;
+}
+.plot.eq-curve .shade {
+  opacity: 0.18;
+}
+.plot.eq-curve .node.played {
+  background: var(--knf-blue);
+}
+.plot.eq-curve .filter-point {
+  padding: 0;
+  pointer-events: auto;
+  cursor: grab;
+}
+.eq-band {
+  width: 100%;
+  gap: 5px;
+}
+.eq-band .kf-select {
+  --knf-select-width: 82px;
+}
+.eq-reading {
+  margin-left: auto;
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-label);
+}
+@container (width < 308px) {
+  .eq-band .monitor span {
+    display: none;
+  }
+}
 .plot.echo .node.offset {
   background: var(--knf-blue);
 }
@@ -776,7 +808,7 @@
   gap: 4px;
   width: 100%;
 }
-.knf .feedback-path .kf-btn.icon.monitor {
+.knf :is(.eq-band, .feedback-path) .kf-btn.icon.monitor {
   width: auto;
   gap: 3px;
   font-size: 10.5px;

@@ -17,6 +17,7 @@ struct resonator_state;
 struct modal_energy;
 class chorus;
 class compressor;
+class equalizer;
 struct compression_meter;
 struct lift_meter;
 class lift;
@@ -85,6 +86,7 @@ class effect {
 
   channels<
       pair<drive_state>,
+      pair<equalizer>,
       filter_slot,
       pair<resonator_state>,
       pair<return_gain>,

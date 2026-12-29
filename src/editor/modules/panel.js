@@ -52,6 +52,7 @@ import { chart } from './graph.js'
 import { compressor } from './compressor.js'
 import { feedbackPath } from './feedback.js'
 import { lift } from './lift.js'
+import { mountEQ } from './eq.js'
 import { filterBody } from './filter/editor.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
@@ -372,6 +373,7 @@ function modulePanel(m, big = false, tree = false) {
   if (source) card.append(source.tools)
   if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))
     card.append(returnInput(homePath.lane))
+  if (m.kind === 'eq') return mountEQ(m, card)
   const mid = moduleBody(m, big)
   const controls = []
   const tone = []

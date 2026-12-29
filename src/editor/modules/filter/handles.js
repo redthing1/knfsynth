@@ -44,15 +44,16 @@ function handleOffsets(points, w, h, previous = []) {
   })
 }
 
-export function filterHandles(plot, controls) {
+function filterPosition({ cut, q }) {
+  return { x: cut.fraction(), y: 0.91 - 0.82 * q.fraction() }
+}
+
+export function filterHandles(plot, controls, positionOf = filterPosition) {
   const pins = plot.trace('filter-pins')
   let offsets
 
   function position() {
-    const points = controls.map(({ cut, q }) => ({
-      x: cut.fraction(),
-      y: 0.91 - 0.82 * q.fraction()
-    }))
+    const points = controls.map(positionOf)
     // keep the grabbed number under the pointer, even when it crosses another.
     if (!offsets || !plot.hasAttribute('data-active'))
       offsets = handleOffsets(points, plot.clientWidth, plot.clientHeight, offsets)

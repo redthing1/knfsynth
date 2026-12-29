@@ -6,6 +6,7 @@
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
+#include "knf/dsp/effects/eq.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/resonator.hpp"
@@ -316,8 +317,32 @@ const float* warped_cycle(
   return out;
 }
 
-float* peak_grid() KNF_EXPORT(peak_grid) {
+float* plot_grid() KNF_EXPORT(plot_grid) {
   return wave.buffer.data();
+}
+
+const float* eq_curve(double rate, unsigned count, unsigned selected) KNF_EXPORT(eq_curve) {
+  std::array<dsp::eq_band, std::size(eq_bands)> bands;
+  if (count > wave.buffer.size() / 3 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
+    return nullptr;
+  }
+  const auto m = read(module_kind::eq);
+  for (unsigned i = 0; i < bands.size(); ++i) {
+    bands[i] = dsp::eq_band(m, eq_bands[i], rate);
+  }
+  auto* out = wave.buffer.data() + count;
+  for (unsigned i = 0; i < count; ++i) {
+    const double t = std::tan(signal::pi * std::min(.49999, wave.buffer[i] / rate));
+    std::complex<double> z{1, 0};
+    for (unsigned j = 0; j < bands.size(); ++j) {
+      if (selected == 0 || selected == j + 1) {
+        z *= bands[j].response(t);
+      }
+    }
+    out[2 * i] = float(z.real());
+    out[2 * i + 1] = float(z.imag());
+  }
+  return out;
 }
 
 bool peak_curve(unsigned kind, double pitch, unsigned count) KNF_EXPORT(peak_curve) {

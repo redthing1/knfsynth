@@ -37,6 +37,8 @@ import {
   variationModes,
   keyRoles,
   variationCells,
+  eqBands,
+  eqShapes,
   tableModes,
   groupPath,
   followScan,
@@ -129,6 +131,13 @@ ${audioLinks
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 inline constexpr param variation_cells[] = {${variationCells.map((key) => 'param::' + snake(key)).join(', ')}};
+enum class eq_shape { ${Object.keys(eqShapes).join(', ')} };
+struct eq_controls { param shape, freq, gain, width; };
+inline constexpr eq_controls eq_bands[] = {
+${eqBands.map(({ shape, freq, gain, width }) =>
+  '  {' + [shape, freq, gain, width].map((key) => 'param::' + snake(key)).join(', ') + '},'
+).join('\n')}
+};
 
 inline constexpr unsigned follow_scan = ${followScan};
 struct scan_key { param main, group; };

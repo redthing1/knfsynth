@@ -27,9 +27,9 @@ function canvas(title, cls = '') {
     return Object.assign(draw, { element: path })
   }
   plot.handle = (label, style = 'node') => {
-    const point = span(style)
+    const point = typeof style === 'string' ? span(style) : style
     plot.append(point)
-    point.setAttribute('aria-hidden', 'true')
+    if (typeof style === 'string') point.setAttribute('aria-hidden', 'true')
     if (label) point.dataset.name = label
     const move = (x, y) => {
       point.style.left = x * 100 + '%'

@@ -122,6 +122,19 @@ const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
 const chordNotes = { all: 'All notes', lowest: 'Lowest', inner: 'Inner', highest: 'Highest' }
 const keyRoles = Object.fromEntries(Object.keys(chordNotes).map((key, i) => [key, i]))
 const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
+const eqShapes = { bell: 'Bell', low: 'Low shelf', high: 'High shelf' }
+const eqBands = [
+  ['low', 120],
+  ['bell', 1000],
+  ['high', 6000]
+].map(([type, base], i) => ({
+  type,
+  base,
+  shape: 'shape' + (i + 1),
+  freq: 'freq' + (i + 1),
+  gain: 'gain' + (i + 1),
+  width: 'width' + (i + 1)
+}))
 
 const phaseModes = {
   reset: { name: 'Reset', hint: 'Same start' },
@@ -731,6 +744,31 @@ const defs = {
     on: toggle,
     level: range('Level', 100)
   },
+  eq: {
+    on: toggle,
+    ...Object.assign(
+      {},
+      ...eqBands.map((b, i) => {
+        const band = 'Band ' + (i + 1) + ' '
+        return {
+          [b.shape]: choice(
+            band + 'shape',
+            Object.values(eqShapes),
+            Object.keys(eqShapes).indexOf(b.type)
+          ),
+          [b.freq]: hz(band + 'frequency', b.base),
+          [b.gain]: { ...db(band + 'gain', 0, -18, 18), detents: [0] },
+          [b.width]: number(band + 'width', b.type === 'bell' ? 1 : 0.5, 0.08, 4, 'oct', 4, {
+            digits: 2,
+            log: true,
+            detents: [0.5, 1, 2],
+            excursion: () => 0.5
+          })
+        }
+      })
+    ),
+    depth: { ...percent('Amount', 100), detents: [0] }
+  },
   lift: {
     on: toggle,
     mix: range('Depth', 45),
@@ -905,6 +943,7 @@ const labels = {
   string: 'String',
   drive: 'Drive',
   compressor: 'Compressor',
+  eq: 'EQ',
   lift: 'Lift',
   shifter: 'Frequency Shifter',
   transpose: 'Pitch Shifter',
@@ -1088,10 +1127,10 @@ const shapes = {
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz')
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
-const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'shifter']
+const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'shifter']
 const feedbackPaths = { echo: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
-const effectTaps = {
+const stereoTaps = {
   compressor: ['wet', 'detector'],
   lift: ['wet', 'low', 'mid', 'high'],
   chorus: ['wet'],
@@ -1101,7 +1140,11 @@ const effectTaps = {
   shifter: ['wet'],
   transpose: ['wet']
 }
-const stereoEffects = Object.keys(effectTaps)
+const stereoEffects = Object.keys(stereoTaps)
+const effectTaps = {
+  ...stereoTaps,
+  eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
+}
 const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))
 const effects = [...voiceEffects, ...sharedEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)
@@ -1154,6 +1197,8 @@ export {
   variationModes,
   keyRoles,
   variationCells,
+  eqBands,
+  eqShapes,
   tableModes,
   tableTravel,
   groupPath,

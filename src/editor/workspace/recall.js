@@ -1,4 +1,10 @@
-import { shapes, motionTargets, defs, limits as patchLimits } from '../../knf/patch/catalog.js'
+import {
+  shapes,
+  motionTargets,
+  defs,
+  eqBands,
+  limits as patchLimits
+} from '../../knf/patch/catalog.js'
 import { canHold } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
@@ -103,7 +109,8 @@ function apply(s, v, r) {
       const m = s.byId.get(id)
       if (!m || (!editors.has(id) && m.kind !== 'env')) continue
       const bend = (m.kind === 'amp' || m.kind === 'env') && Object.hasOwn(bendFields, tab)
-      if (bend || pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
+      const band = m.kind === 'eq' && eqBands.some((b) => b.freq === tab)
+      if (bend || band || pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
     }
     return selected
   }
