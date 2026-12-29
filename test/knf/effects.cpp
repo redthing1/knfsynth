@@ -462,7 +462,7 @@ void check_return() {
   m[param::q] = 0;
   const auto pitch = [&] { return filter_pitches(m, 60, 48000); };
   m[param::feedback] = 90;
-  CHECK(pitch().lower == 300);
+  CHECK(pitch().second == 300);
   CHECK(pitch().ring == 0);
   m[param::feedback] = 91;
   CHECK(pitch().ring == 300);

@@ -256,6 +256,19 @@ const bridgeControls = {
   pickup: { ...range('Hear B'), hint: 'Output balance' }
 }
 
+const svfShapes = ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']
+export const vowelType = svfShapes.indexOf('Vowel')
+export const vowelControls = {
+  ratio: number('F2:F1', 1.76, 1 / 8, 12, '×', 72, {
+    log: true,
+    logPitch: true,
+    digits: 2,
+    stops: ratioStops,
+    hint: 'Second formant relative to cutoff'
+  }),
+  balance: { ...percent('Balance'), hint: 'First formant (−) to second (+)' }
+}
+
 const filterPorts = {
   on: toggle,
   cut: hz('Cutoff', 2200),
@@ -552,8 +565,9 @@ const defs = {
   },
   filter: {
     ...filterPorts,
-    type: choice('Filter', ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']),
-    trim: filterTrim()
+    type: choice('Filter', svfShapes),
+    trim: filterTrim(),
+    ...vowelControls
   },
   ladder: { ...ladderPorts, trim: filterTrim() },
   sweep: {
@@ -1097,7 +1111,7 @@ const optionalPorts = {
   string: ['stiffness'],
   drive: ['tilt'],
   body: Object.keys(bridgeControls),
-  filter: ['trim'],
+  filter: ['trim', ...Object.keys(vowelControls)],
   edge: ['load'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],

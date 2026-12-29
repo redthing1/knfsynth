@@ -50,6 +50,7 @@ import {
   filterEngines,
   ringingFilters,
   resonanceOnset,
+  vowelType,
   kinds,
   fields as ports,
   contactPoint,
@@ -190,6 +191,7 @@ ${Object.entries(contactPoint)
   )
   .join(',\n')}
 };
+inline constexpr int vowel_type = ${vowelType};
 inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};

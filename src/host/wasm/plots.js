@@ -454,7 +454,7 @@ export function plots(api) {
     filterPitches(m, key = 60, rate = 48000) {
       const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
       if (!start) throw Error('Invalid filter')
-      return { cutoff: values[start], lower: values[start + 1], ring: values[start + 2] }
+      return { cutoff: values[start], second: values[start + 1], ring: values[start + 2] }
     },
     contact(m, point, key = 60, duration = 100, rate = 48000) {
       bind()

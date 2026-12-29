@@ -9,9 +9,9 @@ import { math } from '../../../host/wasm/module.js'
 export function frequencyGrid(cut, tunings, rate, count) {
   const limit = cut.fraction(rate * 0.49999)
   const x = Array.from({ length: count + 1 }, (_, i) => (limit * i) / count)
-  for (const { cutoff, lower } of tunings) {
+  for (const { cutoff, second } of tunings) {
     x.push(cut.fraction(cutoff))
-    if (lower >= cut.min) x.push(cut.fraction(lower))
+    if (second >= cut.min && second <= cut.max) x.push(cut.fraction(second))
   }
   x.sort((a, b) => a - b)
   const hz = x.map((t) => cut.min * (cut.max / cut.min) ** t)
@@ -93,7 +93,7 @@ export function probe(plot, handle, height = responseHeight) {
     if (over) {
       value.hidden = false
       value.classList.toggle('left', x > 0.6)
-      value.textContent = handle.text()
+      value.textContent = handle.text(over)
       return mark('')
     }
     const hidden = x == null || !grid || x > grid.x.at(-1)

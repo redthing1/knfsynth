@@ -233,7 +233,7 @@ const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     return nullptr;
   }
   const auto tuning = dsp::filter_pitches(read(module_kind(kind)), key, rate);
-  result = {tuning.cutoff, tuning.lower, tuning.ring};
+  result = {tuning.cutoff, tuning.second, tuning.ring};
   return result.data();
 }
 

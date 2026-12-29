@@ -31,9 +31,9 @@ test('Small-signal plots agree with measured amplitude and phase at all taps', (
 })
 test('Return moves the ringing pitch with tracking and can silence the upper mode', () => {
   const m = create('transistor', 'n1', 'Keys', { cut: 440, q: 60, key: 100, feedback: 96 })
-  a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, lower: 220, ring: 220 })
+  a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, second: 220, ring: 220 })
   m.feedback = -96
-  a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, lower: 0, ring: 880 })
+  a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, second: 0, ring: 880 })
   m.q = 100
   m.feedback = 25
   a.equal(math.filterPitches(m).ring, 0)

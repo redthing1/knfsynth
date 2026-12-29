@@ -13,11 +13,31 @@ double damping_for(const control_values& settings) noexcept {
   return 1 / (.51 + 12 * (resonance * resonance));
 }
 
-constexpr double formant_ratio = 1.76;
-
-template <typename Sample> Sample formants(Sample first, Sample second) noexcept {
-  return .85 * first + .65 * second;
+double second_formant(const control_values& m, double at) noexcept {
+  return std::min(frequency_limit, at * m.ratio());
 }
+
+struct vowel_mix {
+  double first{.85}, second{.65};
+
+  explicit vowel_mix(double balance) noexcept {
+    if (!balance) {
+      return;
+    }
+
+    // keep the original centre and the summed power of two separated bands.
+    const double power = first * first + second * second;
+    first *= 1 - .01 * balance;
+    second *= 1 + .01 * balance;
+    const double gain = std::sqrt(power / (first * first + second * second));
+    first *= gain;
+    second *= gain;
+  }
+
+  template <typename Sample> Sample operator()(Sample a, Sample b) const noexcept {
+    return first * a + second * b;
+  }
+};
 
 void run_svf(
     filter_registers& state,
@@ -32,14 +52,17 @@ void run_svf(
   const double trim = signal::gain(settings.trim());
   const double mix = settings.mix() * .01;
 
+  const bool vowel = type == catalog::vowel_type;
+  const vowel_mix formants(vowel ? settings.balance() : 0);
   state_variable_stage first(prewarp(pitch.base), damping);
   auto second =
-      type == 5 ? state_variable_stage(prewarp(pitch.base * formant_ratio), damping) : first;
+      vowel ? state_variable_stage(prewarp(second_formant(settings, pitch.base)), damping)
+            : first;
 
   const auto tune = [&](double at) {
     first = {prewarp(at), damping};
-    if (type == 5) {
-      second = {prewarp(at * formant_ratio), damping};
+    if (vowel) {
+      second = {prewarp(second_formant(settings, at)), damping};
     }
   };
   const auto step = [&](filter_registers::channel& side, double input) {
@@ -60,9 +83,9 @@ void run_svf(
     case 4:
       filtered = first.advance(low, side.c, side.d).low;
       break;
-    case 5: {
-      const double upper_band = second.advance(input, side.c, side.d).band;
-      filtered = normalization * formants(band, upper_band);
+    case catalog::vowel_type: {
+      const double other = second.advance(input, side.c, side.d).band;
+      filtered = normalization * formants(band, other);
       break;
     }
     }
@@ -91,8 +114,10 @@ complex svf_response(const control_values& settings, double normalized, double a
     return (1 - r * r) * low;
   case 4:
     return low * low;
-  case 5:
-    return formants(bandpass(r), bandpass(prewarp(normalized) / prewarp(at * formant_ratio)));
+  case catalog::vowel_type: {
+    const double other = prewarp(normalized) / prewarp(second_formant(settings, at));
+    return vowel_mix(settings.balance())(bandpass(r), bandpass(other));
+  }
   default:
     return low;
   }
@@ -114,6 +139,9 @@ double cutoff(const control_values& settings, double key, double rate) noexcept 
 
 filter_tuning filter_pitches(const control_values& m, double key, double rate) noexcept {
   const double hz = cutoff(m, key, rate);
+  if (m.kind() == module_kind::filter && m.type() == catalog::vowel_type) {
+    return {hz, rate * second_formant(m, hz / rate)};
+  }
   if (m.kind() == module_kind::transistor) {
     const transistor_return path(m);
     const double lower = m.feedback() > 0 ? hz * path.ratio : 0;

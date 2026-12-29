@@ -18,7 +18,7 @@ double cutoff(const control_values&, double key, double rate) noexcept;
 
 struct filter_tuning {
   double cutoff;
-  double lower{};
+  double second{};
   double ring{};
 };
 
