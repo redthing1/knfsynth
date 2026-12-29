@@ -109,6 +109,10 @@ const sourceLevel = (initial) => ({
   level: range('Level', initial),
   pan: percent('Pan')
 })
+const ratioStops = [
+  1 / 8, 1 / 6, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2,
+  2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+]
 const oscillator = {
   on: toggle,
   pitch,
@@ -117,10 +121,7 @@ const oscillator = {
     log: true,
     depthScale: 0.01,
     excursion: (ratio) => ratio / 100,
-    stops: [
-      1 / 8, 1 / 6, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2,
-      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
-    ],
+    stops: ratioStops,
     hint: 'Frequency ratio · 3:2 or 1.5'
   }),
   cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
@@ -974,6 +975,7 @@ export {
   mixers,
   stereoEffects,
   filterEngines,
+  ratioStops,
   ringingFilters,
   resonanceOnset,
   carries,

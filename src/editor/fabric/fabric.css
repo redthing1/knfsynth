@@ -628,6 +628,16 @@
   min-width: 125px;
   width: 100%;
 }
+.knf .kf-popup .kf-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--rows), auto);
+  column-gap: 4px;
+}
+.knf .kf-columns .menu-item {
+  min-width: 78px;
+  font-variant-numeric: tabular-nums;
+}
 .knf .kf-popup .menu-divider {
   display: block;
   margin: 2px 5px;

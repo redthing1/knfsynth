@@ -1,8 +1,9 @@
 import { modulators } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
-import { holdForMenu, onContext, openCommands, openMenu } from '../fabric/menu.js'
+import { holdForMenu, onContext, openCommands } from '../fabric/menu.js'
 import { address, incoming, spec, targetTypes } from '../model/patch.js'
+import { intervalAction } from '../modules/tuning.js'
 import { routeActions } from '../panels/connection.js'
 import { padActions, strokeActions } from '../panels/performance.js'
 import { stripAction } from './strip.js'
@@ -27,14 +28,8 @@ function parameterActions(p) {
       action: () => follow({ to: id, key })
     })
   }
-  if (key === 'ratio')
-    actions.push(
-      cmd('Intervals…', (anchor) => {
-        const ratios = p.positions()
-        const items = ratios.map((ratio) => ({ name: p.format(ratio) }))
-        openMenu(anchor, 'Frequency ratio', items, ratios.indexOf(p.value), (i) => p.set(ratios[i]))
-      })
-    )
+  const tuning = intervalAction(p)
+  if (tuning) actions.push(tuning)
   if (m.kind === 'macro') actions.push(...movementActions(m))
   const keep = stripAction(address(m, key))
   if (keep) actions.push(keep)

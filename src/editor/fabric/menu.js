@@ -34,9 +34,14 @@ function popup(anchor, title, child, point) {
   return dialog
 }
 
-function optionList(name, options, selected, choose) {
+function optionList(name, options, selected, choose, { columns = 1, focus } = {}) {
   const commands = selected == null
   const list = document.createElement('div')
+  const rows = Math.ceil(options.length / columns)
+  if (columns > 1) {
+    list.className = 'kf-columns'
+    list.style.setProperty('--rows', rows)
+  }
   const paired = options.some((o) => o.tool)
   const marked = options.some((o) => o.icon || o.current != null)
   list.setAttribute('role', paired ? 'group' : commands ? 'menu' : 'listbox')
@@ -57,7 +62,7 @@ function optionList(name, options, selected, choose) {
       b.title = help
       b.setAttribute('aria-description', help)
     }
-    b.tabIndex = i === (selected ?? 0) ? 0 : -1
+    b.tabIndex = i === (focus ?? selected ?? 0) ? 0 : -1
     if (!paired) b.setAttribute('role', commands ? 'menuitem' : 'option')
     if (!commands) b.setAttribute('aria-selected', i === selected)
     const tool = options[i].tool
@@ -86,7 +91,10 @@ function optionList(name, options, selected, choose) {
     const tool = e.target !== items[index]
     const go = (i) => ((tool && options[i].tool) || items[i]).focus()
     if (horizontal && paired) (horizontal > 0 ? options[index].tool : items[index])?.focus()
-    else if (delta) go((index + delta + items.length) % items.length)
+    else if (horizontal && columns > 1) {
+      const column = (Math.floor(index / rows) + horizontal + columns) % columns
+      go(Math.min(items.length - 1, column * rows + (index % rows)))
+    } else if (delta) go((index + delta + items.length) % items.length)
     else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(items.length - 1)
     else if (e.key.length === 1 && !e.altKey && !e.ctrlKey && !e.metaKey && e.key.trim()) {
@@ -106,21 +114,27 @@ function optionList(name, options, selected, choose) {
   return list
 }
 
-function openMenu(anchor, name, options, selected, choose, point) {
+function openMenu(anchor, name, options, selected, choose, layout = {}) {
   if (!options.length) return
-  const list = optionList(name, options, selected, (i) => {
-    dialog.close()
-    choose(i)
-  })
+  const list = optionList(
+    name,
+    options,
+    selected,
+    (i) => {
+      dialog.close()
+      choose(i)
+    },
+    layout
+  )
   // showModal can focus the first item and move the list's tab stop.
   const initial = list.querySelector('.menu-item[tabindex="0"]')
-  const dialog = popup(anchor, name, list, point)
+  const dialog = popup(anchor, name, list, layout.point)
   initial?.focus()
   return dialog
 }
 
 function openCommands(anchor, name, items, point) {
-  return openMenu(anchor, name, items, null, (i) => items[i].action(anchor), point)
+  return openMenu(anchor, name, items, null, (i) => items[i].action(anchor), { point })
 }
 
 function onContext(node, show) {

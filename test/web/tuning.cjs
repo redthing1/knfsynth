@@ -10,6 +10,7 @@ const {
   addPart,
   addPad,
   addSource,
+  insert,
   remove,
   replace,
   route
@@ -18,6 +19,7 @@ const { copySource, pasteSource, copyParts, paste } = require('../../src/editor/
 const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { subChoice, tuningChoice } = require('../../src/editor/model/choices.js')
+const { keyIntervals } = require('../../src/editor/model/intervals.js')
 const { canFollow } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { media, validate } = require('../../src/editor/model/material.js')
@@ -261,4 +263,49 @@ test('a frequency ratio, its gesture and its reference travel through every osci
     assert.deepEqual(play(p)().samples, reference)
     validate(p)
   }
+})
+
+test('tracking an interval sets the pitch that actually rings and undoes both changes together', () => {
+  const p = build('Whistle')
+  const b = addPart(p)
+  const strike = insert(p, b, 'edge', { q: 97, type: 1, cut: 180, key: 25 })
+  const lower = insert(p, b, 'transistor', { feedback: 98 })
+  const off = insert(p, undefined, 'edge')
+  const s = new Session(p)
+  assert.equal(keyIntervals(s, off, 'cut'), undefined)
+  assert.equal(keyIntervals(s, strike, 'q'), undefined)
+  for (const [m, ratio] of [
+    [strike, 6],
+    [lower, 1.5]
+  ]) {
+    const target = keyIntervals(s, m, 'cut')
+    assert.equal(target.name, 'Ring')
+    target.set(ratio)
+    assert.equal(m.key, 100)
+    const next = keyIntervals(s, m, 'key')
+    assert.equal(next.ratios[next.selected], ratio)
+    for (const key of [38, 60, 72]) {
+      const { ring } = math.filterPitches(m, key, 48000)
+      assert.ok(Math.abs(ring / math.hz(key) - ratio) < 1e-7)
+    }
+  }
+  s.undo()
+  s.undo()
+  const original = s.byId.get(strike.id)
+  assert.deepEqual([original.cut, original.key], [180, 25])
+})
+
+test('tracking a resonator from one stroke keeps the other tuning intact', () => {
+  const p = build('Bent wire', 'Drum')
+  const pad = addPad(p, 'Wire', 42)
+  const part = addPart(p, 'contact', 'Hit', pad.id)
+  const wire = insert(p, part, 'string', { tune: 470, key: 21 })
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  keyIntervals(s, wire, 'tune').set(3)
+  assert.ok(Math.abs(s.val(wire, 'tune') / math.hz(60) - 3) < 1e-8)
+  assert.equal(s.val(wire, 'key'), 100)
+  assert.deepEqual([wire.tune, wire.key], [470, 21])
+  s.undo()
+  assert.equal(s.val(s.byId.get(wire.id), 'key'), 21)
 })

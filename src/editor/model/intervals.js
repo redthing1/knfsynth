@@ -1,0 +1,56 @@
+import { defs, fields, filterEngines, ratioStops } from '../../knf/patch/catalog.js'
+import { math } from '../../host/wasm/module.js'
+
+// recover a small whole-number ratio when a saved value still matches it.
+// arbitrary detuning stays a decimal, even when it is close to an interval.
+export const ratioEntry = {
+  format(value) {
+    for (let bottom = 1; bottom <= 16; bottom++) {
+      const top = Math.round(value * bottom)
+      if (Math.abs(value - top / bottom) < 1e-10) return top + ':' + bottom
+    }
+    return String(Number(value.toPrecision(5)))
+  },
+  parse(text) {
+    const raw = text.trim().replace(',', '.')
+    const pair = raw.match(/^(\d+)\s*[:/]\s*(\d+)$/)
+    if (pair) return Number(pair[2]) ? Number(pair[1]) / Number(pair[2]) : NaN
+    return raw ? Number(raw) : NaN
+  }
+}
+
+// the cutoff is a reference at middle C. a resonating return can
+// sound below that frequency. ask the same model the plot uses.
+function pitchAtKey(s, m, field) {
+  const hz = math.hz(60)
+  if (field === 'tune') return { hz, name: 'Pitch' }
+
+  const settings = { kind: m.kind }
+  for (const k of fields[m.kind]) settings[k] = s.val(m, k)
+  const { cutoff, ring } = math.filterPitches(settings)
+  if (!ring) return { hz, name: 'Cutoff' }
+  return { hz: hz * (cutoff / ring), name: 'Ring' }
+}
+
+export function keyIntervals(s, m, key) {
+  if (!['key', 'cut', 'tune'].includes(key) || !s.owners.has(m.id)) return
+  const field = filterEngines.includes(m.kind) ? 'cut' : 'tune'
+  const spec = defs[m.kind]?.[field]
+  if (!spec?.logPitch || (key !== field && key !== 'key')) return
+
+  const { hz, name } = pitchAtKey(s, m, field)
+  const ratios = ratioStops.filter((r) => hz * r >= spec.min && hz * r <= spec.max)
+  const current = s.val(m, 'key') === 100 ? s.val(m, field) / hz : NaN
+  const selected = ratios.findIndex((r) => Math.abs(r - current) < 1e-9)
+  return {
+    name,
+    ratios,
+    selected,
+    set(ratio) {
+      s.begin('Tune ' + m.name + ' to key')
+      s.update(m, field, hz * ratio)
+      s.update(m, 'key', 100)
+      s.finish()
+    }
+  }
+}

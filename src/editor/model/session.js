@@ -20,7 +20,8 @@ import {
   constituents,
   title as patchTitle
 } from './patch.js'
-import { inputUnits, ratioEntry } from './oscillators.js'
+import { inputUnits } from './oscillators.js'
+import { ratioEntry } from './intervals.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 

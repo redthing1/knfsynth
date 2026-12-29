@@ -1,14 +1,49 @@
 import { limits } from '../../knf/patch/catalog.js'
+import { math } from '../../host/wasm/module.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
-import { onContext, openCommands } from '../fabric/menu.js'
+import { onContext, openCommands, openMenu } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
+import { keyIntervals, ratioEntry } from '../model/intervals.js'
+import { notes } from '../model/notes.js'
 import { canFollow } from '../model/oscillators.js'
 import { subChoice, tuningChoice } from '../model/choices.js'
-import { compactName, editor, get, part } from '../workspace/context.js'
+import { compactName, editor, get, part, soundingPitch } from '../workspace/context.js'
 import { number } from '../workspace/controls.js'
 import { audibleItem } from '../workspace/audition.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { openGroup } from '../workspace/navigation.js'
+
+export function intervalAction(p) {
+  const { key, node } = p
+  if (key === 'ratio') {
+    return cmd('Intervals…', (anchor) => {
+      const ratios = p.positions()
+      const items = ratios.map((ratio) => ({ name: p.format(ratio) }))
+      openMenu(anchor, 'Frequency ratio', items, ratios.indexOf(p.value), (i) => p.set(ratios[i]), {
+        columns: 2
+      })
+    })
+  }
+
+  const tuning = keyIntervals(editor.session, node, key)
+  if (!tuning) return
+  const { name, ratios, selected, set } = tuning
+  const title = 'Tune ' + name.toLowerCase() + ' to key'
+  return {
+    name: title + '…',
+    hint: selected < 0 ? 'Track 100%' : ratioEntry.format(ratios[selected]),
+    action(anchor) {
+      const pitch = soundingPitch(part(node.id), editor.audio?.info)
+      const reference = math.hz(pitch)
+      const items = ratios.map((r) => ({
+        name: ratioEntry.format(r),
+        hint: notes.format(reference * r)
+      }))
+      const focus = selected < 0 ? ratios.indexOf(1) : selected
+      openMenu(anchor, title, items, selected, (i) => set(ratios[i]), { columns: 2, focus })
+    }
+  }
+}
 
 function together(nodes) {
   openGroup(

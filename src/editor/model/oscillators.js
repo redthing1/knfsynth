@@ -53,24 +53,6 @@ export function inputTree(part, root) {
   return part.sources.filter((source) => keep.has(source))
 }
 
-// recover a small whole-number ratio when a saved value still matches it.
-// arbitrary detuning stays a decimal, even when it is close to an interval.
-export const ratioEntry = {
-  format(value) {
-    for (let bottom = 1; bottom <= 16; bottom++) {
-      const top = Math.round(value * bottom)
-      if (Math.abs(value - top / bottom) < 1e-10) return top + ':' + bottom
-    }
-    return String(Number(value.toPrecision(5)))
-  },
-  parse(text) {
-    const raw = text.trim().replace(',', '.')
-    const pair = raw.match(/^(\d+)\s*[:/]\s*(\d+)$/)
-    if (pair) return Number(pair[2]) ? Number(pair[1]) / Number(pair[2]) : NaN
-    return raw ? Number(raw) : NaN
-  }
-}
-
 export function inputUnits(index) {
   const mode = audioLinks[index]
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null
