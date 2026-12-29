@@ -5,6 +5,7 @@ import {
   motionProcessors,
   motionTargets,
   scanMode,
+  triggersContour,
   operations,
   colors,
   canDrive,
@@ -78,8 +79,11 @@ export function routeStart(p, node, key, scope) {
   const input =
     (node.kind === 'contour' && key === 'seek') ||
     (motionProcessors.includes(node.kind) && (key === 'level' || key === 'trigger'))
-  // A blank operand should pass its first input at full strength.
-  const direct = (node.kind === 'combine' || input) && !base && !incoming(p, node.id, key).length
+  // Every trigger should be able to cross the threshold on its own.
+  // Other operands start at full strength only for their first input.
+  const trigger = key === 'trigger' || (key === 'seek' && triggersContour(node))
+  const direct =
+    (node.kind === 'combine' || input) && !base && (trigger || !incoming(p, node.id, key).length)
   return { amount: direct ? field.span : initialDepth(field, base), centre: direct && input }
 }
 
@@ -111,23 +115,28 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
 
 // Insert a processor before one connection. The destination owns its
 // depth, bend, via source, automation address and both stroke settings.
-function processResponse(p, link, kind = 'contour') {
+function processResponse(p, link, kind = 'contour', curve) {
   const input = motionSource(lookup(p, link.from))
   const signed = bipolar(input)
   const reverse = signed && link.scale === 2
   const drawing = kind === 'contour'
   const key = drawing ? 'seek' : 'level'
-  const name = drawing ? input.name + ' curve' : labels[kind]
+  const name = curve?.name ?? (drawing ? input.name + ' curve' : labels[kind])
   const shape = addMod(p, kind, name, { [key]: signed ? 50 : 0 })
-  if (drawing) {
+  if (curve) {
+    // Carry the phrase, leaving its original player and assignments behind.
+    const { time, sync, threshold, gap, line } = curve
+    const mode = triggersContour(curve) ? curve.mode : scanMode
+    Object.assign(shape, { mode, time, sync, threshold, gap, line: copy(line) })
+  } else if (drawing) {
     shape.mode = scanMode
     shape.line.held = [
-      { at: 0, level: reverse ? 1 : 0 },
-      { at: 1, level: reverse ? 0 : 1 }
+      { at: 0, level: 0 },
+      { at: 1, level: 1 }
     ]
     shape.line.loop = 0
   }
-  route(p, input, shape, key, signed ? (reverse && !drawing ? -50 : 50) : 100)
+  route(p, input, shape, key, signed ? (reverse ? -50 : 50) : 100)
   link.from = shape.id
   if (signed) {
     // Centre the signed input. An inverted stroke can

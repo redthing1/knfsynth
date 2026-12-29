@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const { math, renderNote, engine } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
-const { fields, scanMode } = require('../../src/knf/patch/catalog.js')
+const { fields, scanMode, triggerMode } = require('../../src/knf/patch/catalog.js')
 const { sourceRange } = require('../../src/editor/model/assignment.js')
 const {
   addPart,
@@ -166,6 +166,32 @@ test('an inserted curve follows a delayed part without changing its sound or its
   assert.deepEqual(s.p, patch)
   s.undo(true)
   assert.deepEqual(play(), dry)
+})
+
+test('a borrowed trigger keeps its rhythm but follows the new player alone', () => {
+  const { mod } = strike()
+  Object.assign(mod, { mode: triggerMode, sync: 1, time: 625, threshold: 70, gap: 85, seek: 35 })
+  const patch = build('Reed')
+  const reed = addPart(patch)
+  const pitch = route(patch, 'pressure', reed.amp, 'pitch', -2, 'velocity', { curve: 6 })
+  const output = copy(pitch)
+  const burst = processResponse(patch, pitch, 'contour', mod)
+  assert.equal(patch.mods.length, 1)
+  assert.deepEqual(pitch, { ...output, from: burst.id })
+  assert.equal(patch.links[1].from, 'pressure')
+  assert.equal(burst.seek, 0)
+  for (const key of ['mode', 'time', 'sync', 'threshold', 'gap', 'line'])
+    assert.deepEqual(burst[key], mod[key])
+  assert.equal(route(patch, 'wheel', burst, 'seek').amount, 100)
+  burst.line.held[1].level = 0.3
+  assert.equal(mod.line.held[1].level, 1)
+  const env = addMod(patch, 'lfo')
+  const out = route(patch, env, reed.amp, 'level', 4, '', { scale: 2 })
+  const scan = processResponse(patch, out, 'contour', { ...mod, mode: 0 })
+  assert.equal(scan.mode, scanMode)
+  assert.equal(scan.seek, 50)
+  assert.equal(patch.links.at(-1).amount, -50)
+  validate(patch)
 })
 
 test('a signed input keeps both stroke polarities and their independent gains', () => {

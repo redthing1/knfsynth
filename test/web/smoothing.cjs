@@ -93,6 +93,7 @@ test('The trigger must fall clear of its threshold before it can catch another v
   const { p, on } = tone()
   const m = on('hold', 'wheel', { clock: 1, threshold: 50 })
   route(p, 'pressure', m, 'trigger')
+  assert.equal(route(p, addMod(p, 'macro', 'Catch', { value: 0 }), m, 'trigger').amount, 100)
   const run = play(p)
   const { post } = run(64)
   function step(trigger, wheel, expected) {
