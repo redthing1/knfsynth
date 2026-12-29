@@ -647,7 +647,11 @@ test('effect paths follow the selected processor and surface immediately after e
   add(inner, 'drive')
 
   const gap = chain.branchGap(s.p, first)
-  const paths = chain.insertPaths(s.p, part, gap)
+  const { paths, splits } = chain.insertPaths(s.p, part, gap)
+  assert.deepEqual(splits, [
+    { owner: split, parent: undefined },
+    { owner: nested, parent: outer }
+  ])
   const on = (owner) => paths.find((path) => path.owner === owner)
   assert.equal(gap.owner, inner)
   assert.equal(on(inner).index, 1)
@@ -660,6 +664,32 @@ test('effect paths follow the selected processor and surface immediately after e
   const filter = choice.commit()
   assert.deepEqual(part.fx, [split, filter, tail])
   assert.deepEqual(s.p, preview.patch)
+})
+
+test('audition a new branch on another split without disturbing the original gap', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const split = insertChoice(s, part, 'parallel').commit()
+  const lane = split.lanes[1]
+  const nested = insertChoice(s, lane, 'parallel').commit()
+  const tail = insertChoice(s, lane, 'edge').commit()
+  s.monitor = lane.id
+
+  const { splits } = chain.insertPaths(s.p, part, { owner: split })
+  const target = splits.find(({ owner }) => owner === nested)
+  const trial = insertChoice(s, target.owner, 'drive', target)
+  const before = copy(s.p)
+  const preview = trial.hear()
+  assert.equal(preview.monitor, lane.id)
+  assert.deepEqual(s.p, before)
+
+  const drive = trial.commit()
+  assert.deepEqual(s.p, preview.patch)
+  assert.equal(split.lanes.length, 2)
+  assert.deepEqual(lane.fx, [nested, tail])
+  assert.deepEqual(nested.lanes[2].fx, [drive])
+  s.undo()
+  assert.deepEqual(s.p, before)
 })
 
 test('the proposed branch name accounts for returns in other splits', () => {

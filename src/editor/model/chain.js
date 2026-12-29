@@ -120,9 +120,9 @@ function branchGap(p, node) {
 // leaving a branch lands just after its join, even with more processing downstream.
 function insertPaths(p, part, place) {
   const root = part?.fx || p.bus
-  const target = place.owner
+  const target = place.owner?.kind === 'parallel' ? part : place.owner
   if (place.source || (target && !target.fx) || !root.some((m) => pathsOf(m).length))
-    return [{ ...place }]
+    return { paths: [{ ...place }], splits: [] }
 
   const nested = target && target !== part
   const through = nested ? path(p, target) : []
@@ -132,20 +132,26 @@ function insertPaths(p, part, place) {
     joins.set(fx, index + 1)
   }
   const paths = []
+  const splits = []
   function visit(owner, stage, parent) {
     const fx = owner?.fx || p.bus
     const index = owner === target ? place.index : joins.get(fx)
     paths.push({ owner, stage, parent, index })
-    for (const m of fx) for (const lane of pathsOf(m)) visit(lane, m, stage ? owner : undefined)
+    const container = stage ? owner : undefined
+    for (const m of fx) {
+      if (m.kind === 'parallel') splits.push({ owner: m, parent: container })
+      for (const lane of pathsOf(m)) visit(lane, m, container)
+    }
   }
   visit(nested ? part : target)
-  return paths
+  return { paths, splits }
 }
 
 function movePaths(p, node, place = locate(p, node), scope = '') {
   const { part } = place
   const owner = place.through.at(-1)?.lane || part
-  const paths = insertPaths(p, part, { owner }).filter((path) => !contains(node, stagesAt(p, path)))
+  const { paths: locations } = insertPaths(p, part, { owner })
+  const paths = locations.filter((path) => !contains(node, stagesAt(p, path)))
   if (part && modCompatible(node)) {
     const outputs = modOutputs(p, part, scope)
     for (const m of part.sources) {

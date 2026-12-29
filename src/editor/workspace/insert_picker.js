@@ -27,17 +27,21 @@ function origin(part) {
   return sources.length === 1 ? portName(sources[0]) : 'Sources'
 }
 
+function outputName(node) {
+  return node && chain.isMixer(node) ? node.name + ' join' : node?.name
+}
+
 function splitInput(p, stage, moving) {
   const { order, index, through, part } = chain.locate(p, stage)
   const prior = moving && order[index - 1] === moving ? order[index - 2] : order[index - 1]
-  return prior?.name || through.at(-1)?.lane.name || origin(part)
+  return outputName(prior) || through.at(-1)?.lane.name || origin(part)
 }
 
 // name the two sides of the gap as the player hears them.
 function neighbours(place, part, moving) {
   const { owner, index, band, source, pin } = place
   const p = editor.session.p
-  if (owner?.kind === 'parallel') return [splitInput(p, owner), owner.name + ' join']
+  if (owner?.kind === 'parallel') return [splitInput(p, owner), outputName(owner)]
   if (part?.sources.includes(owner)) {
     const group = owner.kind === 'table' && band ? tableGroupName(owner) : bandName(owner)
     return [band ? group : portName(owner), afterSources(part).name]
@@ -49,7 +53,7 @@ function neighbours(place, part, moving) {
     return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source, pin)]
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
-  let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)
+  let left = outputName(input) || origin(part)
   if (feedbackPaths[owner?.kind]) return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
@@ -165,18 +169,21 @@ function gapControls(order, index, move) {
 
 function pathNames({ owner, parent, stage, source }) {
   if (source) return [source.name, 'Mod FX']
-  const name = stage && stage === owner ? feedbackPaths[owner.kind] : owner?.name || 'Shared'
-  return [parent?.name, stage?.name, name].filter(Boolean)
+  const feedback = feedbackPaths[owner?.kind]
+  if (feedback) return [parent?.name, owner.name, feedback].filter(Boolean)
+  return [parent?.name, stage?.name, owner?.name || 'Shared'].filter(Boolean)
 }
 
 function pathItem(p, path, active, choose) {
   const { owner, index } = path
   const name = pathNames(path).join(' › ')
+  const item = { ...cmd(name, () => choose(path)), current: owner === active }
+  if (owner?.kind === 'parallel') return { ...item, hint: owner.lanes.length + ' branches' }
   const order = chain.orderAt(p, path)
   const left = order[(index ?? order.length) - 1]
   let hint = order.length ? 'Before ' + order[0].name : 'Dry'
   if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
-  return { ...cmd(name, () => choose(path)), hint, current: owner === active }
+  return { ...item, hint }
 }
 
 // each destination remembers its own gap while comparing positions.
@@ -247,17 +254,11 @@ export function chooseMove(anchor, node, paths) {
 // the preview, audition and eventual insertion all point at this gap.
 export function chooseFx(anchor, place, part, room, newPath) {
   const p = editor.session.p
-  const paths = chain.insertPaths(p, part, place)
-  let active = paths.find(({ owner }) => owner === place.owner)
+  const { paths, splits } = chain.insertPaths(p, part, place)
+  let active = paths.find(({ owner }) => owner === place.owner) || place
   let nav, selected, division
-  const destinations = () =>
-    paths.map((path) => pathItem(p, path, selected.place.owner, switchPath))
-  const label = span('fx-owner')
-  let location = label
-  if (paths.length > 1) {
-    location = menu('Choose effect path', destinations, label, 'key fx-path')
-    location.append(symbol('down'))
-  }
+  const series = picker('Choose effect path', paths)
+  const branch = picker('Choose split', splits)
   const top = row('add-as')
   const stroke =
     part?.pad && editor.session.local ? span('fx-stroke', strokeLabel(editor.session)) : null
@@ -270,10 +271,23 @@ export function chooseFx(anchor, place, part, room, newPath) {
     slot.classList.toggle('listening', playing)
   })
 
+  function picker(name, choices) {
+    const label = span('fx-owner')
+    if (choices.length < 2) return { label, key: label }
+    const items = () => choices.map((path) => pathItem(p, path, selected.place.owner, switchPath))
+    const key = menu(name, items, label, 'key fx-path')
+    key.append(symbol('down'))
+    return { label, key }
+  }
+
   function switchPath(path) {
     if (selected.place.owner === path.owner) return
+    // a branch belongs to a split. leave the serial gap intact for comparison.
+    if (path.owner?.kind === 'parallel') {
+      selected.place = path
+      return show(selected)
+    }
     active = path
-    selected = undefined
     position(active.index)
   }
 
@@ -281,14 +295,10 @@ export function chooseFx(anchor, place, part, room, newPath) {
     selected = choice
     const { place, room } = choice
     const { owner, parallel } = place
-    const feedback = feedbackPaths[owner?.kind]
-    const name = place.source
-      ? pathNames(place).join(' › ')
-      : feedback
-        ? owner.name + ' › ' + feedback
-        : owner?.name || 'Shared'
-    const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
+    const path = newBranch ? splits.find((path) => path.owner === owner) : active
+    const name = pathNames(path).join(' › ')
+    const ends = neighbours(place, part)
     const split = division ? division.name + ' → FX' : 'Dry + FX'
     const type = newBranch ? chain.branchName(p, owner) : parallel ? split : 'FX'
     const description = [ends[0], type, ends[1]].join(' › ')
@@ -296,9 +306,10 @@ export function chooseFx(anchor, place, part, room, newPath) {
     if (parallel) target.division = division
     const options = effects(target, part, room, newPath)
 
-    if (newBranch) label.textContent = paths.length === 1 ? name + ' · ' + type : type
-    else label.textContent = name
-    location.title = target.name
+    const { key, label } = newBranch ? branch : series
+    if (top.firstChild !== key) top.firstChild.replaceWith(key)
+    label.textContent = newBranch ? name + ' › ' + type : name
+    key.title = target.name
     preview.replaceChildren(
       route(target, ends, !newBranch && nav, slot, (next) => {
         division = next
@@ -321,7 +332,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const gap = { ...place, owner: active.owner, index: active.index }
     const choices = placements(gap, room)
     const choice = choices.find((c) => c.label === selected?.label) || choices[0]
-    top.replaceChildren(location)
+    top.replaceChildren(series.key)
     if (stroke) top.append(stroke)
     if (choices.length > 1)
       top.append(
