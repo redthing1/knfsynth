@@ -8,6 +8,7 @@ const {
   takePart,
   fieldPart,
   tablePart,
+  partialPart,
   bodyPart,
   replaceMaterial,
   selectedCut
@@ -89,6 +90,86 @@ test('A held pitch yields one tunable frame, including a quiet or missing fundam
   const [wave] = frames
   assert.ok(level(wave.samples, 1) < 0.001)
   assert.ok(Math.abs(level(wave.samples, 2) / level(wave.samples, 3) - 2) < 0.01)
+})
+
+test('A struck harmonic pair becomes one drawing with two independent ring times', () => {
+  for (const [rate, hz] of [
+    [44100, 110],
+    [48000, 222],
+    [96000, 440]
+  ]) {
+    const samples = tone(
+      rate,
+      (t) => 0.48 * Math.exp(-4 * t) * sine(hz, t) + 0.32 * Math.exp(-18 * t) * sine(2 * hz, t)
+    )
+    const s = new Session(library.get('init').open().patch)
+    const part = partialPart(s, { samples, rate, root: 57 })
+    const m = part.sources[0]
+    const { points, rings, group } = m.partials
+    assert.equal(points.length, 1)
+    assert.deepEqual(group, [0, 1])
+    assert.ok(Math.abs(rings[0] - Math.log(1000) * 250) < 30)
+    assert.ok(Math.abs(rings[1] - (Math.log(1000) * 1000) / 18) < 12)
+    assert.ok(Math.abs(math.hz(57 + m.pitch + m.cents / 100) / hz - 1) < 0.001)
+
+    s.p.parts = [part]
+    const file = media.pack(s.p)
+    assert.equal(file.recordings, undefined)
+    const render = (p) => renderNote(p, { keys: [57], frames: 9600 })
+    const original = render(s.p)
+    assert.ok(original.some((x) => Math.abs(x) > 0.02))
+    assert.deepEqual(render(media.open(file).patch), original)
+    m.life = 2
+    assert.notDeepEqual(render(s.p), original)
+  }
+})
+
+test('A partial bank keeps the attack separate from a moving overtone', () => {
+  const s = new Session(library.get('metro').open().patch)
+  s.select(s.pad, 'B')
+  const take = {
+    rate: 48000,
+    root: 57,
+    samples: tone(
+      48000,
+      (t) => 0.28 * sine(220, t) + 0.26 * (1 - 3 * t) * sine(440, t) + 0.42 * t * sine(880, t)
+    )
+  }
+  const b = s.edit('Layer', () => s.localize(partialPart(s, take), s.pad))
+  const m = b.sources[0]
+  const { points } = m.partials
+  assert.equal(points.length, 2)
+  assert.equal(points[0].levels.length, 4)
+  assert.ok(points[0].levels[1] > 10 * points[1].levels[1])
+  assert.ok(points[1].levels[3] > 10 * points[0].levels[3])
+  assert.ok(m.time > 250 && m.time < 334)
+  assert.equal(s.val(b, 'on'), 1)
+
+  const pure = { ...take, samples: tone(48000, (t) => 0.3 * sine(440, t)) }
+  replaceMaterial(s, m, pure)
+  assert.equal(s.val(m, 'partials').group.length, 1)
+  assert.equal(s.val(m, 'time'), m.time)
+  assert.equal(s.val(m, 'pitch'), m.pitch)
+  s.select(s.pad, 'A')
+  assert.equal(s.val(b, 'on'), 0)
+  assert.equal(s.val(m, 'partials').group.length, 4)
+})
+
+test('Separate body from upper partials by strength even when the fundamental is missing', () => {
+  const s = new Session(library.get('init').open().patch)
+  const rate = 48000
+  const samples = tone(rate, (t) => 0.32 * sine(440, t) + 0.2 * sine(660, t))
+  const source = takePart(s, cutTake({ samples, rate }, 'Reed', 57)).sources[0]
+  source.name = 'Reed'
+  const b = partialPart(s, selectedCut(s, source))
+  const m = b.sources[0]
+  assert.equal(b.name, 'Reed')
+  assert.equal(m.partials.points.length, 1)
+  assert.deepEqual(m.partials.group, [0, 0, 1])
+  const { levels } = m.partials.points[0]
+  assert.equal(levels[0], 0)
+  assert.ok(Math.abs(levels[1] / levels[2] - 1.6) < 0.01)
+  assert.equal(m.partials.rings, undefined)
 })
 
 test('The sample cut sets frame order and travel. An extracted oscillator can stand alone.', () => {

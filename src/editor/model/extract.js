@@ -106,7 +106,13 @@ function cycle(input, at, length) {
   if (!(power > 1e-9)) return
   const rms = Math.sqrt(power / wave.length)
   const gain = Math.min(0.96 / peak, 0.4 / rms)
-  return { at: centre, rms, samples: Array.from(wave, (v) => +((v - dc) * gain).toFixed(6)) }
+  return {
+    at: centre,
+    rms,
+    gain,
+    length,
+    samples: Array.from(wave, (v) => +((v - dc) * gain).toFixed(6))
+  }
 }
 
 // Rotate the whole cycle to agree with its neighbour. Relative harmonic
@@ -143,7 +149,7 @@ function align(a, b) {
   return Array.from(math.cycleFromSpectrum(bins), (v) => +v.toFixed(6))
 }
 
-export function extractTable({ samples, rate }) {
+export function pitchedCycles({ samples, rate }) {
   const periods = []
   const count = clamp(Math.ceil(samples.length / (0.025 * rate)), 1, 40)
   for (let i = 0; i < count; i++) {
@@ -173,13 +179,16 @@ export function extractTable({ samples, rate }) {
     clear[i].samples = align(clear[i - 1].samples, clear[i].samples)
   const first = clear[0].at
   const span = clear.at(-1).at - first
-  const frames = simplify(clear, 'samples', { limit: 8, error: 0.035, single: true }).map(
-    ({ at, samples }) => ({
-      at: span ? (at - first) / span : 0,
-      samples
-    })
+  for (const frame of clear) frame.at = span ? (frame.at - first) / span : 0
+  return { frames: clear, time: (1000 * span) / rate, hz: rate / base }
+}
+
+export function extractTable(take) {
+  const { frames: cycles, time } = pitchedCycles(take)
+  const frames = simplify(cycles, 'samples', { limit: 8, error: 0.035, single: true }).map(
+    ({ at, samples }) => ({ at, samples })
   )
   const { min, max } = defs.table.time
-  const travel = frames.length > 1 ? { clock: 0, time: clamp((1000 * span) / rate, min, max) } : {}
+  const travel = frames.length > 1 ? { clock: 0, time: clamp(time, min, max) } : {}
   return { cycles: gridOf(frames), ...travel }
 }

@@ -5,6 +5,7 @@ import { media } from './material.js'
 import { addPart, insert } from './compose.js'
 import { contact } from './contact.js'
 import { extractTable } from './extract.js'
+import { extractBank } from './overtones.js'
 import { extractBody } from './ringing.js'
 import { extractField } from './texture.js'
 import { sampleCut } from './wavetable.js'
@@ -62,6 +63,7 @@ function recording({ samples, rate, title }) {
 // The geometry is part of the drawing because each tuning is relative to it.
 const material = {
   take: (take) => ({ asset: recording(take) }),
+  bank: (take) => ({ partials: extractBank(take).partials }),
   table: (take) => ({ cycles: extractTable(take).cycles }),
   field: (take) => ({ points: extractField(take).points }),
   body: (take) => {
@@ -94,7 +96,12 @@ export function takePart(s, take, clock = 0) {
 export function selectedCut(s, m) {
   const { samples, rate } = media.frames.get(s.val(m, 'asset').id)
   const root = s.val(m, 'root')
-  return { samples: sampleCut(samples, s.val(m, 'start'), s.val(m, 'end')), rate, root }
+  return {
+    samples: sampleCut(samples, s.val(m, 'start'), s.val(m, 'end')),
+    rate,
+    root,
+    title: m.name
+  }
 }
 
 export function tablePart(s, take) {
@@ -113,6 +120,14 @@ export function cyclePart(s, { samples, transpose, level, pan }) {
   const cycles = gridOf([{ at: 0, samples }])
   const tone = { cycles, pitch, cents, ratio, width: 0, level, pan }
   return addPart(s.p, 'table', 'Wavetable', s.pad, tone)
+}
+
+export function partialPart(s, take) {
+  const source = extractBank(take)
+  const amp = { a: 1, s: 100, r: 42 }
+  if (s.kit)
+    amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * take.samples.length) / take.rate))
+  return addPart(s.p, 'bank', take.title || 'Overtones', s.pad, source, amp)
 }
 
 export function fieldPart(s, take) {

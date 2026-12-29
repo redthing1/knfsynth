@@ -7,6 +7,7 @@ import {
   cutTake,
   takePart,
   tablePart,
+  partialPart,
   cyclePart,
   bodyPart,
   fieldPart,
@@ -82,6 +83,7 @@ function useTake(anchor, from) {
   const add = (name, create) => apply('Add ' + name, take, () => newPart((s) => create(s, take)))
   const items = [
     add('Wavetable', tablePart),
+    add('Partials', partialPart),
     add('Resonator', bodyPart),
     add('Noise field', fieldPart)
   ]
