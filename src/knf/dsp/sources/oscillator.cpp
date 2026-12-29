@@ -193,24 +193,55 @@ void oscillator_state::render(
     const auto scan = [&]<bool modulated>(const phase_clock& playing) {
       // keep both clocks local through the scan, including resets.
       double first = phase, second = side;
-#if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
-      [[clang::always_inline]]
-#endif
-      for (unsigned i = 0; i < slice.frames; ++i) {
-        const auto sample = playing.tick(i, first, second, report);
-        if (clock_only) {
-          continue;
-        }
-        double weight = sample.ring;
-        if (modulated && projector) {
-          samples[i] = sample;
-          weight *= projector->direct(i);
-        }
-        const auto frame =
-            weight ? voice.read(i, sample.main, sample.side) : table_scan::outputs{};
+      const auto write = [&](unsigned i, table_scan::outputs frame, double weight = 1.) {
         out.audio[i] = float(frame.full * weight);
         if (split) {
           out.detail[i] = float(frame.selected * weight);
+        }
+      };
+
+      if (!modulated && !clock_only && voice.can_stream()) {
+        const auto path = voice.plan();
+        const auto stream = [&]<std::size_t n>() {
+          // finish both clocks before the row reads. this keeps the warp
+          // arithmetic out of the interpolation loop.
+          std::array<table_warp::projection, quantum> projected;
+          for (unsigned i = 0; i < slice.frames; ++i) {
+            phase_sample sample{};
+#if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
+            [[clang::always_inline]]
+#endif
+            sample = playing.tick(i, first, second, report);
+            projected[i] = path.project<n>(i, sample.main, sample.side);
+          }
+
+          for (unsigned i = 0; i < slice.frames; ++i) {
+            write(i, path.read<n>(i, projected[i], n == 2 ? spread : 0.));
+          }
+        };
+
+        if (spread > 0) {
+          stream.template operator()<2>();
+        } else {
+          stream.template operator()<1>();
+        }
+      } else {
+#if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
+        [[clang::always_inline]]
+#endif
+        for (unsigned i = 0; i < slice.frames; ++i) {
+          const auto sample = playing.tick(i, first, second, report);
+          if (clock_only) {
+            continue;
+          }
+          double weight = sample.ring;
+          if (modulated && projector) {
+            samples[i] = sample;
+            weight *= projector->direct(i);
+          }
+          const auto frame =
+              weight ? voice.read(i, sample.main, sample.side) : table_scan::outputs{};
+          write(i, frame, weight);
         }
       }
       phase = first;

@@ -334,38 +334,77 @@ public:
     return shares_band(*heads.group) && warp == heads.group->warp;
   }
 
-  template <std::size_t n>
+  struct stream_plan {
+    table_scan& scan;
+    table_workspace::period full, original, moved;
+    wavetable::band band, selected;
+    warp_motion motion;
+
+    template <std::size_t n>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
-  // let the scan and the phase clock keep their values in registers.
-  [[gnu::always_inline]]
+    [[gnu::always_inline]]
 #endif
-  outputs stream(
-      const table_scan* group, unsigned frame, double main, double side, double spread
-  ) noexcept {
-    const auto p = warp(frame).project<n>(main, side);
-    const auto whole = !group || single_period()
-                           ? read_period<n>(frame, p, spread)
-                           : evaluate<n, lookup::full>(frame, p, spread).full;
-    if (!group) {
-      return {whole, 0};
+    table_warp::projection project(unsigned i, double main, double side) const noexcept {
+      return motion(i).project<n>(main, n == 2 ? signal::fraction(side) : 0.);
     }
 
-    // both rows share phase and interpolation weights. mix each position
-    // separately so the split and the original keep the same rounding.
-    const auto phase = phases<n>(p);
-    const auto [offset, location] = addresses<n>(waves.storage().selected, phase, 1);
-    const auto first = cycle_windows<n>::load(detail().at(frame), offset);
-    const auto next = cycle_windows<n>::load(group->detail().at(frame), offset);
+    template <std::size_t n>
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+    // keep the row descriptors in the calling loop.
+    [[gnu::always_inline]]
+#endif
+    outputs read(
+        unsigned frame, const table_warp::projection& p, double spread
+    ) const noexcept {
+      const auto whole =
+          full.data ? mix(p, spread, scan.sample<true>(band, phases<n>(p), {}, full.at(frame)))
+                    : scan.evaluate<n, lookup::full>(frame, p, spread).full;
+      if (!original.data) {
+        return {whole, 0};
+      }
 
-    std::array<double, n> before, after;
-    for (unsigned i = 0; i < n; ++i) {
-      const cycle_kernel kernel(location[i], table::reconstruction);
-      const auto pair = kernel(first, next, i);
-      before[i] = pair[0];
-      after[i] = pair[1];
+      // both rows share phase and interpolation weights. mix each position
+      // separately so the split and the original keep the same rounding.
+      const auto phase = phases<n>(p);
+      const auto [offset, location] = addresses<n>(selected, phase, 1);
+      const auto first = cycle_windows<n>::load(original.at(frame), offset);
+      const auto next = cycle_windows<n>::load(moved.at(frame), offset);
+
+      std::array<double, n> before, after;
+      for (unsigned i = 0; i < n; ++i) {
+        const cycle_kernel kernel(location[i], table::reconstruction);
+        const auto pair = kernel(first, next, i);
+        before[i] = pair[0];
+        after[i] = pair[1];
+      }
+      const auto selected_value = mix(p, spread, after);
+      return {whole - mix(p, spread, before) + selected_value, selected_value};
     }
-    const auto moved = mix(p, spread, after);
-    return {whole - mix(p, spread, before) + moved, moved};
+
+    outputs sample(unsigned frame, double main, double side, double spread) const noexcept {
+      if (spread > 0) {
+        return read<2>(frame, project<2>(frame, main, side), spread);
+      }
+      return read<1>(frame, project<1>(frame, main, side), 0.);
+    }
+  };
+
+  stream_plan plan(const table_scan* group) noexcept {
+    auto full = single_period() ? direct : table_workspace::period{};
+    const auto& band = *pitch.nominal.band;
+    // shared rows start at their guard. locate it once in a held drawing too.
+    if (full.data && !full.stride) {
+      full.data += band.offset - origin - wavetable::guard;
+    }
+    return {
+        *this,
+        full,
+        group ? detail() : table_workspace::period{},
+        group ? group->detail() : table_workspace::period{},
+        band,
+        waves.storage().selected,
+        warp
+    };
   }
 
   outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
@@ -585,19 +624,6 @@ private:
     return direct.data && !sweep && !pitch.nominal.blend;
   }
 
-  template <std::size_t n>
-#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
-  // keep both projected clocks and their gains in the caller.
-  [[gnu::always_inline]]
-#endif
-  double read_period(
-      unsigned frame, const table_warp::projection& p, double spread
-  ) const noexcept {
-    const auto* row = direct.stride ? direct.at(frame) : nullptr;
-    const auto values = sample<true>(*pitch.nominal.band, phases<n>(p), {}, row);
-    return mix(p, spread, values);
-  }
-
   // a shared row holds one period. a held drawing carries its own
   // selected period after the main bands, including the leading guard.
   table_workspace::period detail() const noexcept {
@@ -629,7 +655,7 @@ private:
       const table_bands::pass* limited = nullptr
   ) noexcept {
     if (!limited && output == table_output::all && single_period()) {
-      return {read_period<n>(frame, p, spread), 0};
+      return plan(nullptr).read<n>(frame, p, spread);
     }
     // a cached single row has no narrower bands. a fixed scan includes them all.
     if (prepared() && !(limited && direct.stride)) {

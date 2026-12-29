@@ -186,12 +186,15 @@ public:
       }
       return value;
     }
-    if (spread > 0) {
-      return current.primary->stream<2>(
-          current.heads.group, i, main, signal::fraction(side), spread
-      );
-    }
-    return current.primary->stream<1>(current.heads.group, i, main, 0, spread);
+    return plan().sample(i, main, side, spread);
+  }
+
+  bool can_stream() const noexcept {
+    return continuous;
+  }
+
+  table_scan::stream_plan plan() noexcept {
+    return current.primary->plan(current.heads.group);
   }
 
   template <bool split>

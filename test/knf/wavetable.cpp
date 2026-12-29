@@ -398,8 +398,9 @@ void projected_rows(const drawing_data& drawing, control_values m) {
       group.hold(second, frame, sync_jump::probe_reads, true);
       auto* companion = split ? &group : nullptr;
       CHECK(shared.can_stream({companion}));
+      const auto stream = shared.plan(companion);
       for (double phase : {.03, .67}) {
-        const auto result = shared.stream<2>(companion, frame, phase, .51, .7);
+        const auto result = stream.sample(frame, phase, .51, .7);
         const auto original = main.render(frame, phase, .51, .7);
         const double detail = split ? moved.render(frame, phase, .51, .7).selected : 0;
         CHECK(result.full == original.full + detail);
@@ -489,9 +490,7 @@ void stacked_scan() {
             CHECK(pair.main.selected == main.selected);
             CHECK(pair.moved == group.render(i, phase, side, width).selected);
             if (stream) {
-              const auto joined =
-                  width ? shared.stream<2>(&group, i, phase, signal::fraction(side), width)
-                        : shared.stream<1>(&group, i, phase, 0, 0);
+              const auto joined = shared.plan(&group).sample(i, phase, side, width);
               CHECK(joined.full == main.full + pair.moved);
               CHECK(joined.selected == pair.moved);
             }
