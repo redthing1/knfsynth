@@ -143,6 +143,45 @@
   --knf-pink: #ed709c;
 }
 
+.knf[data-theme='flower'],
+.knf [data-theme='flower'] {
+  --knf-case: #110e13;
+  --knf-panel: #2d242b;
+  --knf-well: #211a21;
+  --knf-bar: #271e25;
+  --knf-key: #47343f;
+  --knf-pressed: #764653;
+  --knf-segment: #f3b3a8;
+  --knf-selected: #321c26;
+  --knf-ink: #fff3e9;
+  --knf-muted: #e5c9c3;
+  --knf-off: #c6a6b1;
+  --knf-cap: #f7b7aa;
+  --knf-rotor: #745161;
+  --knf-index: #351a21;
+  --knf-track: #533d4b;
+  --knf-arc: #ffd4a0;
+  --knf-rail: #4c3540;
+  --knf-fill: #c89090;
+  --knf-thumb: #ffce9c;
+  --knf-focus: #fff9eb;
+  --knf-pointer: #ffead4;
+  --knf-signal: #ffbf70;
+  --knf-warning: #ffe285;
+  --knf-clip: #ff806e;
+  --knf-blue: #79b9ee;
+  --knf-red: #ff8066;
+  --knf-green: #59c8a6;
+  --knf-lime: #a4ce62;
+  --knf-gold: #f4b94d;
+  --knf-violet: #bc9dff;
+  --knf-pink: #fa86b4;
+  --knf-white-key: #583a3e;
+  --knf-black-key: #efcdc2;
+  --knf-ivory: linear-gradient(#987f82, #edd8ce 18%, #e2d0c7 94%, #b59891);
+  --knf-ebony: linear-gradient(#20191e, #30242c 85%, #523945 90%, #251c22 96%);
+}
+
 .knf[data-theme='light'],
 .knf [data-theme='light'] {
   --knf-scheme: light;

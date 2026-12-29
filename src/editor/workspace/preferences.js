@@ -1,6 +1,7 @@
 export const themes = {
   graphite: 'Graphite',
   plum: 'Deep plum',
+  flower: 'Flower Gold',
   light: 'Light'
 }
 

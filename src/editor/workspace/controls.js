@@ -113,7 +113,7 @@ function toggle(m, k, opts = {}) {
 }
 
 const power = (m) => toggle(m, 'on', { style: 'icon', icon: 'power' })
-function segments(name, items, current, fn) {
+function segments(name, items, current, fn, options) {
   const p = new Parameter({
     name,
     options: items,
@@ -123,7 +123,7 @@ function segments(name, items, current, fn) {
     ),
     change: (q) => fn(items[q.value].name || items[q.value], q.value)
   })
-  return group(p)
+  return group(p, options)
 }
 
 function source(m, style = 'source', name = m.name, activate) {

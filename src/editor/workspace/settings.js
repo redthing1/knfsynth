@@ -11,9 +11,15 @@ function settings(event) {
   const anchor = event.currentTarget
   const { preferences, audio } = editor
   const codes = Object.keys(themes)
-  const choose = segments('Theme', Object.values(themes), themes[preferences.theme], (_, i) => {
-    preferences.theme = codes[i]
-  })
+  const choose = segments(
+    'Theme',
+    Object.values(themes),
+    themes[preferences.theme],
+    (_, i) => {
+      preferences.theme = codes[i]
+    },
+    { columns: 2 }
+  )
   for (const [i, item] of $$('button', choose).entries()) {
     const swatch = span('swatch')
     swatch.dataset.theme = codes[i]
