@@ -984,6 +984,30 @@
 .strip.learning .kf-knob {
   --knf-width: 126px;
 }
+.knf .strip .macro-points {
+  gap: 2px;
+}
+.strip .macro-points .key {
+  flex: 1;
+}
+.strip .kf-knob:has(.macro-trail:not([hidden])) .kf-dial {
+  align-self: flex-end;
+}
+.knf .strip .plot.macro-trail {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  top: 4px;
+  height: calc(var(--kf-size) - 8px);
+  width: calc(100% - var(--kf-size) - 6px);
+  min-height: 0;
+  color: var(--knf-muted);
+}
+.macro-trail .stops {
+  stroke: var(--knf-green);
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+}
 .knf .strip .start-value {
   padding: 0 2px;
   color: var(--knf-muted);

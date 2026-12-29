@@ -19,9 +19,9 @@ import {
   keep,
   stripAction,
   captureMacro,
-  saveMacro,
   refreshStrip
 } from '../workspace/strip.js'
+import { pathButtons, tracePath } from './macro_path.js'
 import { together } from './together.js'
 
 function keepButton(m, k) {
@@ -199,7 +199,8 @@ function workingCard(c, group, origin) {
   return tile
 }
 
-function captureCard({ point, c }, origin) {
+function captureCard(field, origin, marked) {
+  const { point, c } = field
   const { session: s } = editor
   if (!c)
     return panel(
@@ -222,6 +223,10 @@ function captureCard({ point, c }, origin) {
   reset.prepend(symbol('reset'))
   const remove = icon('Exclude ' + cap + ' from macro', 'close', () => keep(c.path))
   const tile = card(c, head('motion-header', go, gap(), reset, remove))
+  if (marked) {
+    tracePath(tile, field)
+    return tile
+  }
   return live(tile, (n) =>
     n.classList.toggle('changed', Math.abs(point.start - s.val(m, key)) > 1e-10)
   )
@@ -249,7 +254,7 @@ function trimBlock(fields) {
   )
 }
 
-function saveButton(w, fields) {
+function captureButtons(w, fields) {
   const missing = fields.filter((f) => !f.c)
   if (missing.length) {
     const names = missing.map((f) => f.point.name).join(', ')
@@ -262,17 +267,7 @@ function saveButton(w, fields) {
       }
     )
   }
-  const done = short('Create a macro from the changes', 'Save macro', () => saveMacro(w))
-  return live(done, (n) => {
-    try {
-      const count = S.changes(editor.session, w.record).length
-      n.disabled = !count
-      n.textContent = count ? 'Save × ' + count : 'Move controls'
-    } catch {
-      n.disabled = false
-      n.textContent = 'Check'
-    }
-  })
+  return pathButtons(w, fields)
 }
 
 function captureBar(w, fields, add) {
@@ -280,10 +275,11 @@ function captureBar(w, fields, add) {
     w.record = null
     refreshStrip()
   })
+  const count = w.record.stops.length
   return panel(
     'strip-actions',
-    head('motion-header', 'Learning', gap(), cancel),
-    div('strip-buttons', add, saveButton(w, fields))
+    head('motion-header', count ? count + ' marked' : 'Learning', gap(), cancel),
+    div('strip-buttons', add, captureButtons(w, fields))
   )
 }
 
@@ -335,7 +331,7 @@ function strip() {
     const fields = w.record.points.map((point) => ({ point, c: S.captured(editor.session, point) }))
     tray.append(captureBar(w, fields, add))
     const origin = origins(fields.map((f) => f.c).filter(Boolean))
-    rail.append(...fields.map((f) => captureCard(f, origin)))
+    rail.append(...fields.map((f) => captureCard(f, origin, w.record.stops.length)))
   } else {
     const fields = stripItems()
     const group = new Set(fields.map((c) => c.path))
