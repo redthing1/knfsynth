@@ -5,6 +5,8 @@
     "luma": { "category": "Keys & chords", "style": "FM keys" },
     "finch": { "category": "Plucks & bells", "style": "Plucked string" },
     "bass": { "category": "Bass", "style": "FM bass", "first": 36 },
+    "oilSlick": { "category": "Bass", "style": "Rubber bass", "first": 24, "dock": "Strip", "hold": 460 },
+    "feral": { "category": "Bass", "style": "Growl", "first": 24, "dock": "Strip", "hold": 875 },
     "knuckle": { "category": "Bass", "style": "Plucked bass", "first": 36, "dock": "Strip", "hold": 420 },
     "purl": { "category": "Bass", "style": "String bass", "first": 24, "dock": "Strip", "hold": 510 },
     "keel": { "category": "Bass", "style": "Falling bass", "first": 24, "dock": "Strip", "hold": 478 },
