@@ -190,6 +190,13 @@ void monitor::lift(node_id id, const dsp::lift_meter& meter) noexcept {
   }
 }
 
+void monitor::trails(node_id id, const dsp::trail_meter& meter) noexcept {
+  if (begin(report::trails, id, meter.peaks.size())) {
+    std::copy(meter.peaks.begin(), meter.peaks.end(), data.begin() + end);
+    end += meter.peaks.size();
+  }
+}
+
 void monitor::imprint(node_id id, const dsp::imprint_meter& meter) noexcept {
   if (begin(report::imprint, id, 1 + 2 * meter.source.size())) {
     data[end++] = meter.level;

@@ -16,7 +16,6 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     if (const auto held = node.processor.held_loop(slot, spec.kind())) {
       sink.frozen(spec.id, *held);
     }
-    return;
   }
   if (spec.kind() == module_kind::chorus) {
     sink.cursor(spec.id, node.processor.chorus_phase(slot));
@@ -55,6 +54,8 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     sink.compression(spec.id, read(&dsp::effect::take_compression));
   } else if (spec.kind() == module_kind::lift) {
     sink.lift(spec.id, read(&dsp::effect::take_lift));
+  } else if (spec.kind() == module_kind::trails) {
+    sink.trails(spec.id, read(&dsp::effect::take_trails));
   } else if (spec.kind() == module_kind::imprint) {
     sink.imprint(spec.id, node.processor.tone(slot));
   } else if (is_filter(spec.kind())) {

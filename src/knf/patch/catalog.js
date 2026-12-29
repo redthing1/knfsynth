@@ -1349,9 +1349,10 @@ export const menuTaps = {
   phaser: ['wet'],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
 }
-// The selected delay tap has its own headphones in the drawing.
+// Individual taps and bands are heard directly in the drawing.
 const effectTaps = {
   ...menuTaps,
+  trails: [...menuTaps.trails, ...trailBands.map(({ name }) => name.toLowerCase())],
   echo: [...menuTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())]
 }
 const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))

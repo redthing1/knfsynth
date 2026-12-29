@@ -29,6 +29,7 @@ class equalizer;
 class phaser;
 struct compression_meter;
 struct lift_meter;
+struct trail_meter;
 class lift;
 class delay;
 class trails;
@@ -129,6 +130,7 @@ public:
   compression_meter take_compression(unsigned slot) noexcept;
   const imprint_meter& tone(unsigned slot) const noexcept;
   lift_meter take_lift(unsigned slot) noexcept;
+  trail_meter take_trails(unsigned slot) noexcept;
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   divider& input(unsigned slot) noexcept;

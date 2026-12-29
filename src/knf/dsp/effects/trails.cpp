@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/trails.hpp"
 
 #include <bit>
+#include <utility>
 
 namespace knf::dsp {
 namespace {
@@ -22,6 +23,8 @@ constexpr unsigned scales(double rate) noexcept {
 struct bank {
   // One ring of length 8 * stride per stage, laid out consecutively.
   std::array<sample_pair, 8 * (1 << scales(maximum_rate))> history;
+  static constexpr unsigned top_stride = 1u << (scales(maximum_rate) - trail_grid::bands + 1);
+  std::array<sample_pair, 8 * top_stride> full;
   unsigned tick{}, valid{};
 
   sample_pair divide(sample_pair& input, unsigned stride) noexcept {
@@ -149,23 +152,50 @@ struct trails::storage {
   std::array<destination, trail_grid::bands> destinations{};
   feedback_guard guard;
   feedback_hold hold;
+  trail_meter meter;
   unsigned length{};
 
-  void send(sample_pair x, const trail_grid& map, double fade) noexcept {
+  sample_pair analyse(
+      sample_pair x, const trail_grid& map, double fade, unsigned outlet
+  ) noexcept {
     unsigned lag = 0;
+    sample_pair heard{};
+    const auto post = [&](unsigned band, sample_pair value) {
+      auto& peak = meter.peaks[band];
+      peak = std::max({peak, std::abs(value.left), std::abs(value.right)});
+      if (outlet == feedback_path::outlet + 1 + band) {
+        heard = value;
+      }
+      if (hold.position < 1) {
+        destinations[band].post(output, lag, value);
+      }
+    };
+    const unsigned index = split.tick & (split.full.size() - 1);
+    split.full[index] = x;
     for (unsigned s = map.octaves, stride = 1; s; --s, stride *= 2) {
       lag += 3 * stride;
-      const auto detail = split.divide(x, stride);
+      auto detail = split.divide(x, stride);
+      if (s >= map.bands) {
+        continue;
+      }
+      // At higher rates combine the extra octaves at a common centre,
+      // so a solo of the top band still hears a single high-pass.
+      if (s == map.bands - 1 && map.octaves >= map.bands) {
+        const auto all = lag <= split.valid
+                             ? split.full[(index - lag) & (split.full.size() - 1)]
+                             : sample_pair{};
+        detail = {all.left - x.left, all.right - x.right};
+      }
       // Give each band credit for the time it spent in the filters.
-      const auto band = std::min(s, trail_grid::bands - 1);
-      destinations[band].post(output, lag, detail);
+      post(s, detail);
     }
-    destinations[0].post(output, lag, x);
+    post(0, x);
     ++split.tick;
     split.valid = std::min(split.valid + 1, unsigned(split.history.size()));
     for (auto& dest : destinations) {
       dest.advance(fade);
     }
+    return heard;
   }
 };
 
@@ -181,6 +211,11 @@ void trails::reset() noexcept {
   data->destinations = {};
   data->guard = {};
   data->hold = {};
+  data->meter = {};
+}
+
+trail_meter trails::take_meter() noexcept {
+  return std::exchange(data->meter, {});
 }
 
 void trails::freeze(bool down) noexcept {
@@ -242,25 +277,32 @@ void trails::run(
       const auto wet = out.read(0);
       const auto repeats =
           path ? data->guard.process(input, wet, {send.left[j], send.right[j]}) : wet;
+      const bool reading_loop = data->hold.position == 1;
       const double held = data->hold.advance(transition);
       if (held > 0) {
         out.add(data->length, {held * wet.left, held * wet.right});
       }
-      if (held < 1) {
-        data->send(
-            {(1 - held) * (input.left + feedback * repeats.left),
-             (1 - held) * (input.right + feedback * repeats.right)},
-            grid,
-            fade
-        );
-      } else {
+      // While held, listen to the bands in the captured loop. Do not
+      // put these analysis samples back on the timeline on release.
+      if (reading_loop != (held == 1)) {
         data->split.valid = 0;
       }
+      const sample_pair playing{
+          (1 - held) * (input.left + feedback * repeats.left),
+          (1 - held) * (input.right + feedback * repeats.right)
+      };
+      auto heard = data->analyse(held == 1 ? wet : playing, grid, fade, outlet);
       ++out.now;
       audio.mix(i, wet, gain);
-      if (outlet == feedback_path::outlet && !audio.tap[0].empty()) {
-        audio.tap[0][i] = float(held * wet.left + (1 - held) * feedback * repeats.left);
-        audio.tap[1][i] = float(held * wet.right + (1 - held) * feedback * repeats.right);
+      if (outlet >= feedback_path::outlet && !audio.tap[0].empty()) {
+        if (outlet == feedback_path::outlet) {
+          heard = {
+              held * wet.left + (1 - held) * feedback * repeats.left,
+              held * wet.right + (1 - held) * feedback * repeats.right
+          };
+        }
+        audio.tap[0][i] = float(heard.left);
+        audio.tap[1][i] = float(heard.right);
       }
     }
     start += count;

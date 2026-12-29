@@ -32,6 +32,10 @@ struct lift_meter {
   double dry_energy{}, wet_energy{};
 };
 
+struct trail_meter {
+  std::array<double, std::size(catalog::trail_bands)> peaks{};
+};
+
 using imprint_curve = std::array<double, std::size(imprint_bands)>;
 
 struct imprint_meter {

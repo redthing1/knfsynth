@@ -55,6 +55,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void compression(node_id, const dsp::compression_meter&) noexcept override;
   void lift(node_id, const dsp::lift_meter&) noexcept override;
   void imprint(node_id, const dsp::imprint_meter&) noexcept override;
+  void trails(node_id, const dsp::trail_meter&) noexcept override;
   void filter(node_id, const dsp::filter_peaks&) noexcept override;
   void ringing(node_id, const dsp::modal_energy&) noexcept override;
 

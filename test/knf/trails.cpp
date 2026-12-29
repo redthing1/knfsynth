@@ -126,7 +126,17 @@ void freeze() {
   CHECK(length == 19200);
   buffer loop(3 * length);
   loop.r[6000] = 1;
-  processor.run(grid(1, 125), 48000, 132, loop.block());
+  buffer top(3 * length);
+  processor.run(
+      grid(1, 125),
+      48000,
+      132,
+      {loop.l, loop.r, {top.l, top.r}},
+      nullptr,
+      feedback_path::outlet + trail_grid::bands
+  );
+  CHECK(top.l[4700 + 3] == .5f);
+  CHECK(top.r[6000 + 3] == 0);
   for (unsigned i = 0; i < loop.l.size(); ++i) {
     CHECK(std::abs(loop.l[i] - (i % length == 4700 ? 1 : 0)) < 1e-6);
     CHECK(std::abs(loop.r[i]) < 1e-6);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/dynamics.hpp"
 #include "knf/dsp/effects/feedback.hpp"
 #include "knf/patch/module.hpp"
 
@@ -28,6 +29,7 @@ public:
   trails(trails&&) noexcept;
   trails& operator=(trails&&) noexcept;
   void reset() noexcept;
+  trail_meter take_meter() noexcept;
   void freeze(bool down) noexcept;
   bool frozen() const noexcept;
   unsigned loop_frames() const noexcept;

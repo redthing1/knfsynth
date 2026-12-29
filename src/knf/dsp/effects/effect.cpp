@@ -328,6 +328,10 @@ const imprint_meter& effect::tone(unsigned slot) const noexcept {
   return states.get<imprint>(slot).meter;
 }
 
+trail_meter effect::take_trails(unsigned slot) noexcept {
+  return states.get<trails>(slot).take_meter();
+}
+
 double effect::control_output(unsigned slot) const noexcept {
   return states.get<compressor>(slot).reduction();
 }
