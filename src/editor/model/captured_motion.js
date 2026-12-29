@@ -5,12 +5,17 @@ import { clamp } from './patch.js'
 
 export const motionNames = [...defs.follower.type.options, 'Pitch']
 
-function amplitude({ samples, rate }, type) {
+function envelope({ samples, rate }, type, stride) {
   // A short release keeps the rest between taps. Use the instrument's
   // actual detector and reserve headroom until we've seen the loudest hit.
-  const stride = Math.max(1, Math.ceil(samples.length / 2400), Math.floor(rate * 0.001))
   const levels = math.followCut(samples, rate, { type, sense: 0, a: 1.5, r: 36, window: 8 }, stride)
-  const peak = Math.max(...levels)
+  return { levels, peak: Math.max(...levels) }
+}
+
+function amplitude(take, type) {
+  const { samples, rate } = take
+  const stride = Math.max(1, Math.ceil(samples.length / 2400), Math.floor(rate * 0.001))
+  const { levels, peak } = envelope(take, type, stride)
   if (peak < 1e-6) throw Error('Choose a cut with sound')
   // Bridge the zero crossings of a bass note without softening its entrance.
   const hold = Math.ceil((rate * 0.009) / stride)
@@ -21,6 +26,47 @@ function amplitude({ samples, rate }, type) {
     points.push({ at: (i + 1) / levels.length, level: value / peak })
   }
   return { points }
+}
+
+// A hat can start while a much louder kick is ringing. Listen to the
+// high end separately, but keep it quiet when the whole cut is dark.
+export function recordedHits(take) {
+  const { samples, rate } = take
+  const stride = Math.max(1, Math.round(rate / 1000))
+  const step = (1000 * stride) / rate
+  const all = envelope(take, 1, stride)
+  if (all.peak < 1e-6) throw Error('Choose a cut with sound')
+  const high = new Float32Array(samples.length)
+  const lag = Math.max(1, Math.round(rate / 48000))
+  for (let i = lag; i < high.length; ++i) high[i] = (samples[i] - samples[i - lag]) * 0.5
+  const top = envelope({ samples: high, rate }, 1, stride)
+  const rise = new Float32Array(all.levels.length)
+  function add({ levels }, gain) {
+    // Compare with a full bass cycle so the next crest isn't a new note.
+    for (let i = 0; i < levels.length; i++) {
+      let prior = 0
+      for (let j = Math.max(0, i - 35); j < i - 4; j++) prior = Math.max(prior, levels[j])
+      rise[i] += gain * Math.max(0, levels[i] - prior)
+    }
+  }
+  add(all, 1)
+  add(top, (0.6 * all.peak) / Math.max(0.14 * all.peak, top.peak))
+
+  const peak = Math.max(...rise)
+  const hits = []
+  for (let i = 0; i < rise.length; i++) {
+    if (rise[i] < peak * 0.08 || rise[i] < Math.max(...rise.subarray(Math.max(0, i - 16), i + 17)))
+      continue
+    let start = i
+    while (start && i - start < 6 && rise[start - 1] > rise[i] * 0.16) start--
+    const at = start * step
+    const level = Math.sqrt(rise[i] / peak)
+    // A clap's loudest burst can come well after its first one.
+    const last = hits.at(-1)
+    if (last && at - last.at < 44) last.level = Math.max(last.level, level)
+    else hits.push({ at, level })
+  }
+  return { hits, time: (1000 * samples.length) / rate }
 }
 
 function median(a, b, c) {

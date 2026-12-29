@@ -2,12 +2,35 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { library } = require('./setup.cjs')
-const { motionTrace, motionContour } = require('../../src/editor/model/captured_motion.js')
+const {
+  motionTrace,
+  motionContour,
+  recordedHits
+} = require('../../src/editor/model/captured_motion.js')
 const { contourChoice } = require('../../src/editor/model/choices.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { limits } = require('../../src/knf/patch/catalog.js')
+
+test('A bass sustain is one hit, a clap starts before its loudest burst', () => {
+  for (const rate of [22050, 44100, 96000]) {
+    const samples = new Float32Array(rate)
+    assert.throws(() => recordedHits({ samples, rate }), /sound/)
+    for (let i = 0; i < rate; i++) samples[i] = 0.22 * Math.sin((2 * Math.PI * 55 * i) / rate)
+    const attack = () => recordedHits({ samples, rate }).hits
+    assert.equal(attack().length, 1)
+    const tick = (ms, v) => (samples[Math.round((ms * rate) / 1000)] += v)
+    tick(215, 0.35)
+    tick(240, 0.69)
+    tick(649, 0.32)
+    const hits = attack()
+    assert.equal(hits.length, 3)
+    assert.ok(Math.abs(hits[1].at - 215) < 2)
+    assert.ok(Math.abs(hits[2].at - 649) < 2)
+    assert.ok(hits[1].level > hits[2].level)
+  }
+})
 
 function wave(rate, secs, freq, fn, amplitude = (t) => 1) {
   let p = 0
