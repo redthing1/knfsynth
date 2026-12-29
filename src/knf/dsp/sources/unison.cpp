@@ -236,7 +236,8 @@ std::span<const phase_motion> oscillator_bank::modulation_history::measure(
         shift,
         change < 1e-12 ? 0 : change,
         peak < 1e-12 ? 0 : peak,
-        std::abs(mean) < 1e-12 ? 0 : mean
+        std::abs(mean) < 1e-12 ? 0 : mean,
+        before
     };
     motion[i] = last;
     moving |= shift != 0 || last.change != 0 || last.mean != 0;
@@ -289,6 +290,7 @@ void oscillator_bank::render(
     return motion.measure(input, std::span(speeds).first(slice.frames));
   };
 
+  projected_cycle projected(slice.frames + slice.remaining);
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
     const bool initial = classic.shape < 0;
@@ -304,7 +306,14 @@ void oscillator_bank::render(
         follow(classic.pulse_mix, m.pulse_mix() * .01),
         follow(classic.duty, m.duty() * .01)
     };
-    cycle.emplace(controls, slice.frames, modulation());
+
+    // sync already supplies a fractional path and its own reconstruction.
+    const auto speed = modulation();
+    const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
+    const double pitch =
+        !path.empty() && controls.sine_only() ? oscillator_rates(m, base).side_rate : 0.;
+    projected.prepare(classic.projection, path, pitch);
+    cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
 
   // the pulse contour moves once for the whole stack, including a silent centre.
@@ -338,6 +347,9 @@ void oscillator_bank::render(
       fresh ? launch_ticks.data() : nullptr
   };
   const auto finish = [&] {
+    if (projected.active()) {
+      projected.finish(classic.projection, out, slice.frames, *input);
+    }
     if (events.input || sync.audio.active()) {
       sync.render(events, slice, out, detail_output, fresh);
     }

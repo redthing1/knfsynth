@@ -1,0 +1,109 @@
+#pragma once
+
+#include "knf/dsp/block.hpp"
+#include "knf/dsp/sources/slice.hpp"
+
+#include <algorithm>
+#include <array>
+#include <span>
+
+namespace knf::dsp {
+
+struct cycle_bend;
+struct source_input;
+struct source_output;
+struct phase_motion;
+
+// the two corners of a piecewise-linear cycle. the slope change at
+// the second corner is the negative of the change at reset.
+struct cycle_edges {
+  double width, reset, split, slope;
+};
+
+struct phase_projection {
+  static constexpr unsigned radius = 8;
+  static constexpr unsigned taps = 2 * radius;
+  using line = std::array<double, taps>;
+
+  line audio{}, side{};
+  double last{}, prior{}, power{}, product{}, total{};
+  unsigned fill{};
+};
+
+// a curved phase may cross the same edge more than once inside a single
+// sample. project one interval at a time, then filter the whole stack once.
+class projected_cycle {
+  static constexpr unsigned divisions = 4;
+
+  struct moment {
+    double area, tilt;
+
+    void add(moment point, double gain) noexcept {
+      area += gain * point.area;
+      tilt += gain * point.tilt;
+    }
+  };
+
+  using interval = std::array<moment, divisions>;
+
+  struct frame {
+    std::array<double, divisions + 1> points;
+    std::array<double, divisions> bends;
+    double mix;
+    bool active;
+    interval audio, side;
+
+    void trace(phase_projection&, double increment, double sine_pitch) noexcept;
+  };
+
+  std::array<frame, quantum> frames;
+  bool enabled{};
+  unsigned horizon;
+
+  static const std::array<interval, phase_projection::taps> filter;
+  static auto kernel() noexcept;
+  struct arc;
+
+public:
+  explicit projected_cycle(unsigned known) noexcept : horizon(known) {}
+
+  // the projected interval lies ahead of the clock. read the same point
+  // on each control ramp, stopping at its last known target.
+  double control(ramp value, unsigned i) const noexcept {
+    if (!value.step) {
+      return value.start;
+    }
+    const double lead =
+        frames[i].mix * std::min(double(horizon - i), phase_projection::radius - .5);
+    return value(i) + lead * value.step;
+  }
+
+  struct voice {
+    projected_cycle* cycle;
+    ramp level, pan;
+    double gain;
+
+    double linear(
+        unsigned i, double phase, double rate, double weight, cycle_edges
+    ) const noexcept;
+    double curved(
+        unsigned i, double p, double rate, double weight, const cycle_bend& bend, bool fold
+    ) const noexcept;
+
+  private:
+    double add(
+        unsigned i, double p, double rate, double weight, const auto& integrate
+    ) const noexcept;
+  };
+
+  void prepare(phase_projection&, std::span<const phase_motion>, double sine_pitch) noexcept;
+  void finish(
+      phase_projection&, source_output&, unsigned n, const source_input&
+  ) const noexcept;
+
+  bool active() const noexcept {
+    return enabled;
+  }
+};
+
+} // namespace knf::dsp

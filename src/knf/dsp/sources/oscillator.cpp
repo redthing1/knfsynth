@@ -96,7 +96,8 @@ void classic_run(
     const oscillator_voice<classic_wave>& voice,
     oscillator_state& state,
     const phase_clock& clock,
-    std::span<float> out
+    std::span<float> out,
+    const member_shift& shift
 ) noexcept {
   std::array<double, quantum> main, side, bass;
   double first = state.phase, second = state.side, sub = state.sub;
@@ -116,9 +117,11 @@ void classic_run(
   state.side = second;
   state.sub = sub;
 
-  voice.wave.render(std::span(main).first(out.size()), voice.step);
+  voice.wave.render(std::span(main).first(out.size()), voice.step, shift, voice.mix(1, 0, 0));
   if (voice.spread) {
-    voice.wave.render(std::span(side).first(out.size()), voice.side_rate);
+    voice.wave.render(
+        std::span(side).first(out.size()), voice.side_rate, shift, voice.mix(0, 0, 1)
+    );
   }
 
   for (unsigned i = 0; i < out.size(); ++i) {
@@ -358,9 +361,9 @@ void oscillator_state::render(
     }
     const auto audio = std::span(out.audio).first(slice.frames);
     if (report) {
-      return classic_run<true>(voice, *this, clock, audio);
+      return classic_run<true>(voice, *this, clock, audio, shift);
     }
-    return classic_run<false>(voice, *this, clock, audio);
+    return classic_run<false>(voice, *this, clock, audio, shift);
   }
 
   if (clock_only) {

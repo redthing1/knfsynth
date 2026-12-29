@@ -648,29 +648,34 @@ void check_driven_edges() {
   table[param::phase] = 17;
   table[param::width] = 0;
 
-  const auto render = [&](module_view model, unsigned block) {
-    oscillator_bank source, voice;
-    source_input input;
-    source_output raw{}, out{};
-    std::array<float, size> samples;
-    for (unsigned start = 0; start < 2 * size;) {
-      const unsigned elapsed = start % quantum;
-      const unsigned n = std::min(block, quantum - elapsed);
-      const render_slice t{rate, pitch, 0, n, elapsed, quantum - elapsed - n};
-      source.render({driver, {}}, t, nullptr, raw);
-      input.clear(n);
-      input.add(raw, driver, t);
-      voice.render(model, t, &input, out);
-      std::copy_n(out.audio.begin(), n, samples.begin() + start % size);
-      start += n;
-    }
-    return samples;
-  };
+  const auto render =
+      [&](module_view model, unsigned block, unsigned turns, bool sweep = false) {
+        auto settings = model.values;
+        oscillator_bank source, voice;
+        source_input input;
+        source_output raw{}, out{};
+        std::array<float, size> samples;
+        for (unsigned start = 0; start < 2 * size;) {
+          const unsigned elapsed = start % quantum;
+          const unsigned n = std::min(block, quantum - elapsed);
+          const render_slice t{rate, rate * turns / size, 0, n, elapsed, quantum - elapsed - n};
+          source.render({driver, {}}, t, nullptr, raw);
+          input.clear(n);
+          input.add(raw, driver, t);
+          if (sweep) {
+            settings[param::pulse_mix] = (start / quantum) % 2 ? -100 : 100;
+          }
+          voice.render({settings, model.drawing}, t, &input, out);
+          std::copy_n(out.audio.begin(), n, samples.begin() + start % size);
+          start += n;
+        }
+        return samples;
+      };
 
-  const auto alias_power = [&](const auto& samples, double brightness = 0.) {
+  const auto alias_power = [&](const auto& data, unsigned turns, double top = 0.) {
     std::array<fft::bin, size> bins;
     for (unsigned i = 0; i < size; ++i) {
-      bins[i] = {samples[i] / size, 0};
+      bins[i] = {data[i] / size, 0};
     }
     fft::forward(bins);
 
@@ -678,13 +683,13 @@ void check_driven_edges() {
     for (unsigned i = 1; i <= size * 3 / 8; ++i) {
       const auto [x, y] = bins[i];
       const double power = x * x + y * y;
-      (i % cycles ? folded : harmonic) += power;
-      if (!(i % cycles) && i > size * 3 / 16) {
+      (i % turns ? folded : harmonic) += power;
+      if (!(i % turns) && i > size * 3 / 16) {
         treble += power;
       }
     }
     CHECK(harmonic > .1);
-    CHECK(treble >= brightness);
+    CHECK(treble >= top);
     return folded / harmonic;
   };
 
@@ -696,24 +701,24 @@ void check_driven_edges() {
 
     // preserve the table's pitched sidebands between 9 and 18 khz.
     driver[param::depth] = 2 * scale;
-    const auto from_table = render({table, wave}, quantum);
-    CHECK(alias_power(from_table, .005) < .003);
-    CHECK(from_table == render({table, wave}, 11));
+    const auto from_table = render({table, wave}, quantum, cycles);
+    CHECK(alias_power(from_table, cycles, .005) < .003);
+    CHECK(from_table == render({table, wave}, 11, cycles));
 
     for (unsigned shape : {2u, 3u}) {
       carrier[param::shape] = shape;
       carrier[param::width] = 0;
 
       driver[param::depth] = .1 * scale;
-      CHECK(alias_power(render({carrier, {}}, quantum)) < 2e-6);
+      CHECK(alias_power(render({carrier, {}}, quantum, cycles), cycles) < 2e-6);
 
       driver[param::depth] = 2 * scale;
-      const auto samples = render({carrier, {}}, quantum);
-      CHECK(alias_power(samples) < .001);
+      const auto samples = render({carrier, {}}, quantum, cycles);
+      CHECK(alias_power(samples, cycles) < .001);
 
       carrier[param::width] = 100;
-      const auto pair = render({carrier, {}}, quantum);
-      CHECK(pair == render({carrier, {}}, 11));
+      const auto pair = render({carrier, {}}, quantum, cycles);
+      CHECK(pair == render({carrier, {}}, 11, cycles));
 
       // isolate the second clock at its own pitch and starting phase.
       const oscillator_rates rates(carrier, pitch, rate);
@@ -721,12 +726,44 @@ void check_driven_edges() {
       carrier[param::width] = 0;
       carrier[param::phase] += 13;
       carrier[param::ratio] = rates.side_rate / rates.step;
-      const auto other = render({carrier, {}}, quantum);
+      const auto other = render({carrier, {}}, quantum, cycles);
       carrier = saved;
       for (unsigned i = 0; i < size; ++i) {
         CHECK(std::abs(pair[i] - .5 * (samples[i] + other[i])) < 2e-6);
       }
     }
+
+    // near c8 the operator can reverse twice within a correction window.
+    // retain the upper partials as well as rejecting inharmonic folds.
+    constexpr unsigned upper = 173;
+    carrier[param::width] = 0;
+    carrier[param::duty] = 28;
+    for (unsigned shape : {0u, 1u, 2u, 3u, 4u}) {
+      carrier[param::shape] = shape;
+      carrier[param::pulse_mix] = shape == 2 ? 85 : 0;
+      const auto high = render({carrier, {}}, quantum, upper);
+      CHECK(alias_power(high, upper, .035) < 1.e-5);
+      CHECK(high == render({carrier, {}}, 7, upper));
+    }
+
+    // a rapid bipolar ramp must meet the played clock. the low-pass
+    // reconstruction can round its corners without moving the ramp.
+    carrier[param::shape] = 2;
+    const auto dry = render({carrier, {}}, quantum, upper);
+    carrier[param::pulse_mix] = 100;
+    const auto full = render({carrier, {}}, quantum, upper);
+    const auto sweep = render({carrier, {}}, quantum, upper, true);
+    CHECK(sweep == render({carrier, {}}, 7, upper, true));
+    carrier[param::pulse_mix] = 0;
+
+    double error = 0;
+    for (unsigned i = 0; i < size; ++i) {
+      const double level = 2. * (i % quantum) / quantum - 1;
+      const double depth = (i / quantum) % 2 ? -level : level;
+      const double residual = sweep[i] - (dry[i] + depth * (full[i] - dry[i]));
+      error += residual * residual;
+    }
+    CHECK(error / size < .001);
   }
 }
 

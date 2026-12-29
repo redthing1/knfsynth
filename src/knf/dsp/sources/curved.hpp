@@ -17,6 +17,10 @@ struct cycle_bend {
   double triangle_slope, saw_slope;
 
   static cycle_bend at(double w) noexcept {
+    // a split warp ramp can miss the pure sine stop by a few ulps.
+    if (std::abs(w - .5) < 1e-12) {
+      w = .5;
+    }
     const double product = w * (1 - w);
     return {
         w,
@@ -38,6 +42,7 @@ struct cycle_bend {
 template <bool fold> class curved_wave {
   using table = curve_table<fold>;
 
+public:
   static double cycle(double p, const cycle_bend& bend, const auto& sinusoid) noexcept {
     if constexpr (fold) {
       return sinusoid(p + (.235 / .93) * (bend.width - .035) * sinusoid(3 * p));
@@ -46,6 +51,7 @@ template <bool fold> class curved_wave {
     return sinusoid(p < bend.width ? t : 1 - t) - bend.dc;
   }
 
+private:
   // shared across voices. construction is independent of the startup
   // order of the shared sine table.
   inline static const table limited{[](double p, double w) {

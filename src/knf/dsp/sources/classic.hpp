@@ -12,6 +12,11 @@ namespace knf::dsp {
 
 struct classic_ramps {
   ramp shape{}, warp{.5}, pulse_mix{}, duty{.5};
+
+  bool sine_only() const noexcept {
+    return !shape.start && !shape.step && warp.start == .5 && !warp.step && !pulse_mix.start &&
+           !pulse_mix.step;
+  }
 };
 
 class classic_wave {
@@ -33,6 +38,10 @@ class classic_wave {
   struct point {
     unsigned lower, end;
     double mix, first, second;
+
+    double level(unsigned stop) const noexcept {
+      return stop == lower ? 1 - mix : mix;
+    }
   };
 
   std::array<point, quantum> points;
@@ -40,6 +49,17 @@ class classic_wave {
   ramp warp, pulse_mix, duty;
   bool adding;
   std::span<const phase_motion> modulation;
+  projected_cycle* projector;
+
+  double read(ramp value, unsigned i) const noexcept {
+    return projector ? projector->control(value, i) : value(i);
+  }
+
+  struct run_context {
+    double step;
+    unsigned start;
+    const projected_cycle::voice* output{};
+  };
 
   struct sweep {
     double shift, amount;
@@ -74,14 +94,43 @@ class classic_wave {
   // the bias of a driven filter as the edges move.
   template <unsigned stop, bool extra, bool local, bool modulated = false, std::size_t n>
   void apply(
-      std::span<double, n> phase, double rate, unsigned start, const pulse_layer* layer
+      std::span<double, n> phase, const run_context& context, const pulse_layer* layer
   ) const noexcept {
+    const auto [rate, start, output] = context;
     if constexpr (stop == 0 || stop == 4) {
       return curved_wave<stop == 4>::template render<local>(phase, rate, bends.data() + start);
     }
 
     const double moving = rate - (extra ? duty.step : warp.step);
     for (unsigned i = 0; i < phase.size(); ++i) {
+      const auto& bend = bends[start + i];
+      const double p = extra ? layer->clock[i] : phase[i];
+      const double w = extra ? read(duty, start + i) : bend.width;
+      const double rise = extra ? layer->rise : 0;
+      const cycle_edges corners = [&] {
+        if constexpr (stop == 3) {
+          // a positive layer opposes the pulse stop, reinforcing a rising saw.
+          const double amount = extra ? read(pulse_mix, start + i) : -2.;
+          return cycle_edges{w, -rise - amount, amount, 0};
+        } else if constexpr (stop == 1) {
+          return cycle_edges{w, 0, 0, bend.triangle_slope};
+        } else {
+          return cycle_edges{w, -2, 0, bend.saw_slope};
+        }
+      }();
+
+      double direct = 1;
+      if constexpr (modulated && n == std::dynamic_extent) {
+        if (output) {
+          const double gain = extra ? 1. : points[start + i].level(stop);
+          direct = output->linear(start + i, p, rate, gain, corners);
+          if (!direct) {
+            phase[i] = 0;
+            continue;
+          }
+        }
+      }
+
       const auto edge = modulated ? movement(rate, modulation[start + i]) : sweep{};
       const auto correct = [&](double pos, double nominal, double jump, double slope = 0) {
         if constexpr (!modulated) {
@@ -92,87 +141,93 @@ class classic_wave {
         return swept_edge(pos, nominal + edge.shift, edge.amount, jump, slope);
       };
 
-      const auto& bend = bends[start + i];
-      const double p = extra ? layer->clock[i] : phase[i];
-      const double w = extra ? duty(start + i) : bend.width;
       const double split = signal::fraction(p - w);
-
       if constexpr (stop == 3) {
-        // the original pulse stop jumps up by two at reset. a positive
-        // layer has the opposite polarity, reinforcing a rising saw.
-        const double amount = extra ? pulse_mix(start + i) : -2.;
-        const double rise = extra ? layer->rise : 0;
-        const double value = rise * (p - .5) + amount * (w - double(p < w));
-        phase[i] = value + correct(p, rate, -rise - amount) + correct(split, moving, amount);
+        const double value = rise * (p - .5) + corners.split * (w - double(p < w));
+        phase[i] = direct * (value + correct(p, rate, corners.reset) +
+                             correct(split, moving, corners.split));
       } else {
         constexpr bool triangle = stop == 1;
         const double saw = triangle ? 0 : 2 * p - 1;
         const double amount = triangle ? 1 : .5 - w;
-        const double jump = triangle ? 0 : -2;
         if (!amount) {
-          phase[i] = saw + correct(p, rate, jump);
+          phase[i] = direct * (saw + correct(p, rate, corners.reset));
           continue;
         }
 
-        const double slope = triangle ? bend.triangle_slope : bend.saw_slope;
         const double peak = bend.position(p, 2) - 1;
-        phase[i] = saw + amount * peak + correct(p, rate, jump, slope) +
-                   correct(split, moving, 0, -slope);
+        phase[i] =
+            direct * (saw + amount * peak + correct(p, rate, corners.reset, corners.slope) +
+                      correct(split, moving, 0, -corners.slope));
       }
     }
   }
 
   template <unsigned stop, bool extra = false, std::size_t n>
   void render_stop(
-      std::span<double, n> phase,
-      double step,
-      unsigned start,
-      const pulse_layer* layer = nullptr
+      std::span<double, n> phase, const run_context& context, const pulse_layer* layer = nullptr
   ) const noexcept {
+    const auto [step, start, output] = context;
     const bool sine = stop == 0 && bends[start].width == .5 && !warp.step;
-    if (!modulation.empty() && !sine) {
+    if (!modulation.empty() && (!sine || output)) {
       if constexpr (stop == 0 || stop == 4) {
         for (unsigned i = 0; i < phase.size(); ++i) {
+          double direct = 1;
+          if constexpr (n == std::dynamic_extent) {
+            if (output) {
+              const double gain = points[start + i].level(stop);
+              direct =
+                  output->curved(start + i, phase[i], step, gain, bends[start + i], stop == 4);
+              if (!direct) {
+                phase[i] = 0;
+                continue;
+              }
+            }
+          }
           // widen the curved wave's taper as the edge bandwidth opens.
           const auto [shift, amount] = movement(step, modulation[start + i]);
           const double width = 1 - (1 - edge_bandwidth) * amount;
           const double rate = std::min(.5, std::abs(step + shift) * width);
-          apply<stop, extra, false>(std::span<double, 1>(&phase[i], 1), rate, start + i, layer);
+          apply<stop, extra, false>(
+              std::span<double, 1>(&phase[i], 1), {rate, start + i}, layer
+          );
+          phase[i] *= direct;
         }
         return;
       } else {
-        return apply<stop, extra, false, true>(phase, step, start, layer);
+        return apply<stop, extra, false, true>(phase, context, layer);
       }
     }
     if constexpr (n == std::dynamic_extent) {
       const auto motion = extra ? duty.step : warp.step;
       if (edges.local(step) && edges.local(std::abs(step - motion))) {
-        return apply<stop, extra, true>(phase, step, start, layer);
+        return apply<stop, extra, true>(phase, context, layer);
       }
     }
-    apply<stop, extra, false>(phase, step, start, layer);
+    apply<stop, extra, false>(phase, context, layer);
   }
 
   template <std::size_t n>
   void tone(
-      unsigned stop, std::span<double, n> phase, double step, unsigned start
+      unsigned stop, std::span<double, n> phase, const run_context& context
   ) const noexcept {
     switch (stop) {
     case 0:
-      return render_stop<0>(phase, step, start);
+      return render_stop<0>(phase, context);
     case 1:
-      return render_stop<1>(phase, step, start);
+      return render_stop<1>(phase, context);
     case 2:
-      return render_stop<2>(phase, step, start);
+      return render_stop<2>(phase, context);
     case 3:
-      return render_stop<3>(phase, step, start);
+      return render_stop<3>(phase, context);
     default:
-      return render_stop<4>(phase, step, start);
+      return render_stop<4>(phase, context);
     }
   }
 
   template <std::size_t n>
-  void morph(std::span<double, n> phase, double step, unsigned start) const noexcept {
+  void morph(std::span<double, n> phase, const run_context& context) const noexcept {
+    const auto start = context.start;
     const auto& shape = points[start];
     std::array<double, n == std::dynamic_extent ? quantum : n> upper;
     for (unsigned i = 0; i < phase.size(); ++i) {
@@ -181,8 +236,8 @@ class classic_wave {
       phase[i] = signal::fraction(phase[i] + p.first);
     }
 
-    tone(shape.lower, phase, step, start);
-    tone(shape.lower + 1, std::span<double, n>(upper.data(), phase.size()), step, start);
+    tone(shape.lower, phase, context);
+    tone(shape.lower + 1, std::span<double, n>(upper.data(), phase.size()), context);
 
     for (unsigned i = 0; i < phase.size(); ++i) {
       phase[i] += (upper[i] - phase[i]) * points[start + i].mix;
@@ -190,13 +245,14 @@ class classic_wave {
   }
 
   template <std::size_t n>
-  void run(std::span<double, n> phase, double step, unsigned start) const noexcept {
+  void run(std::span<double, n> phase, const run_context& context) const noexcept {
+    const auto start = context.start;
     const auto& shape = points[start];
     const auto primary = [&] {
       if (shape.mix) {
-        morph(phase, step, start);
+        morph(phase, context);
       } else {
-        tone(shape.lower, phase, step, start);
+        tone(shape.lower, phase, context);
       }
     };
 
@@ -208,13 +264,13 @@ class classic_wave {
     const bool saw = shape.lower == 2 && !shape.mix && warp.start == .5 && !warp.step;
     const pulse_layer overlay{phase, saw ? 2. : 0.};
     if (saw) {
-      return render_stop<3, true>(phase, step, start, &overlay);
+      return render_stop<3, true>(phase, context, &overlay);
     }
 
     // morphing may rotate both stops. read the pulse first.
     std::array<double, n == std::dynamic_extent ? quantum : n> pulse;
     const std::span<double, n> layer(pulse.data(), phase.size());
-    render_stop<3, true>(layer, step, start, &overlay);
+    render_stop<3, true>(layer, context, &overlay);
 
     primary();
     for (unsigned i = 0; i < phase.size(); ++i) {
@@ -224,20 +280,23 @@ class classic_wave {
 
 public:
   explicit classic_wave(
-      classic_ramps controls, unsigned n = quantum, std::span<const phase_motion> shifts = {}
+      classic_ramps controls,
+      unsigned n = quantum,
+      std::span<const phase_motion> shifts = {},
+      projected_cycle* bus = nullptr
   ) noexcept
       : warp(controls.warp), pulse_mix(controls.pulse_mix), duty(controls.duty),
-        adding(pulse_mix.start || pulse_mix.step), modulation(shifts) {
+        adding(pulse_mix.start || pulse_mix.step), modulation(shifts), projector(bus) {
     const auto shape = controls.shape;
 
     // every unison member sees the same control ramps. remember where
     // each stop or blend ends so we can evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {
       const unsigned i = end - 1;
-      const double position = std::clamp(shape(i), 0., 4.);
+      const double position = std::clamp(read(shape, i), 0., 4.);
       const auto lower = unsigned(position);
       const double mix = position - lower;
-      const double w = warp(i);
+      const double w = read(warp, i);
       const double turn = rotation(lower, w);
 
       bends[i] = cycle_bend::at(w);
@@ -256,18 +315,22 @@ public:
     }
   }
 
-  void render(std::span<double> phase, double step) const noexcept {
+  void render(
+      std::span<double> phase, double step, const member_shift& shift = {}, double gain = 1
+  ) const noexcept {
+    projected_cycle::voice send{projector, shift.level, shift.pan, gain};
+    const auto* output = projector ? &send : nullptr;
     unsigned start = 0;
     while (start < phase.size()) {
       const unsigned end = std::min(points[start].end, unsigned(phase.size()));
-      run(phase.subspan(start, end - start), step, start);
+      run(phase.subspan(start, end - start), {step, start, output});
       start = end;
     }
   }
 
   // fractional sync samples the same point at several phases around a reset.
   double operator()(double phase, double step, unsigned i) const noexcept {
-    run(std::span<double, 1>(&phase, 1), step, i);
+    run(std::span<double, 1>(&phase, 1), {step, i});
     return phase;
   }
 

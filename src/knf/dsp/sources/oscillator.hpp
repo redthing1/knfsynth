@@ -3,6 +3,7 @@
 #include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/slice.hpp"
 #include "knf/dsp/sources/sync.hpp"
+#include "knf/dsp/sources/trajectory.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -60,7 +61,7 @@ struct pulse_spectrum {
 };
 
 struct phase_motion {
-  double shift, change, peak, mean;
+  double shift, change, peak, mean, increment;
 };
 
 // the peak bounds the cache for every member. the instantaneous shift
@@ -78,6 +79,7 @@ struct table_motion {
 
 struct classic_state {
   double shape{-1}, warp{}, pulse_mix{}, duty{};
+  phase_projection projection;
 };
 
 struct pulse_state {

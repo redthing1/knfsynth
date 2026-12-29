@@ -30,6 +30,7 @@ add_library(knf STATIC
   dsp/sources/oscillator.cpp
   dsp/sources/sync.cpp
   dsp/sources/sync_kernel.cpp
+  dsp/sources/trajectory.cpp
   dsp/sources/unison.cpp
   dsp/sources/contact.cpp
   dsp/sources/noise.cpp
@@ -77,6 +78,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     dsp/sources/oscillator.cpp
     dsp/sources/sync.cpp
     dsp/sources/sync_kernel.cpp
+    dsp/sources/trajectory.cpp
     dsp/sources/unison.cpp
     dsp/effects/resonator.cpp
     dsp/effects/transistor.cpp
