@@ -321,6 +321,8 @@ function dials(m, big) {
       return ['shift', 'spread', 'feedback', 'mix']
     case 'phaser':
       return ['cut', 'spread', 'q', 'notches', 'mix']
+    case 'diffuser':
+      return ['time', 'density', 'balance', 'mix']
     case 'transpose':
       return ['tune', 'time', 'blur', 'mix']
     case 'echo':

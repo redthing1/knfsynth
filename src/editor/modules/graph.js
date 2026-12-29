@@ -12,6 +12,7 @@ import { bankOverview } from './partials/overview.js'
 import { transfer } from './drive.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
+import { diffuser } from './diffuser.js'
 import { shifter } from './shifter.js'
 import { phaser } from './phaser.js'
 import { transpose } from './transpose.js'
@@ -185,6 +186,7 @@ function chart(m) {
     lfo,
     map: mapping,
     chorus,
+    diffuser,
     phaser,
     shifter,
     transpose,

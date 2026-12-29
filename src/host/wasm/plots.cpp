@@ -4,6 +4,7 @@
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/diffuser.hpp"
 #include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
@@ -453,6 +454,35 @@ const double* chorus(double phase) KNF_EXPORT(chorus) {
     }
   }
   return view.data();
+}
+
+// Bin the energy of a centred impulse in the wet signal. The two sides
+// often have different attack shapes, particularly at low density.
+const float* diffusion(double rate, unsigned bins) KNF_EXPORT(diffusion) {
+  if (!bins || bins > wave.buffer.size() / 2 || rate < dsp::minimum_rate ||
+      rate > dsp::maximum_rate) {
+    return nullptr;
+  }
+  static dsp::diffuser cluster;
+  cluster.reset();
+  auto m = read(module_kind::diffuser);
+  m[param::mix] = 100;
+  const unsigned count = cluster.length(m, rate) + 1;
+  std::fill_n(wave.buffer.begin(), 2 * bins, 0.f);
+  dsp::stereo pulse;
+  for (unsigned i = 0; i < count; i += dsp::quantum) {
+    pulse.clear(dsp::quantum);
+    if (!i) {
+      pulse.left[0] = pulse.right[0] = 1;
+    }
+    cluster.run(m, rate, {pulse.left, pulse.right});
+    for (unsigned k = 0; k < std::min(dsp::quantum, count - i); ++k) {
+      const auto j = ((i + k) * (bins - 1) + (count - 1) / 2) / (count - 1);
+      wave.buffer[j] += pulse.left[k] * pulse.left[k];
+      wave.buffer[j + bins] += pulse.right[k] * pulse.right[k];
+    }
+  }
+  return wave.buffer.data();
 }
 
 const double* room(double rate) KNF_EXPORT(room) {

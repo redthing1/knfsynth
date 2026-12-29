@@ -457,6 +457,13 @@ export function plots(api) {
     },
     filterReference,
     echo,
+    diffusion(m, bins, rate = 48000) {
+      set('diffuser', m)
+      const at = api.diffusion(rate, bins)
+      if (!at) throw Error('Invalid diffusion preview')
+      bind()
+      return new Float32Array(buffer, at, 2 * bins).slice()
+    },
     shifts(m) {
       set('shifter', m)
       const at = api.shifts() / 8

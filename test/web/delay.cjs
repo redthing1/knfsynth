@@ -40,6 +40,26 @@ test('the stereo ruler follows both paths through cross-feedback', () => {
   assert.deepEqual(arrivals(50).get(460), [0.38, 0.38])
 })
 
+test('Diffuser draws the actual stereo burst including the last sample at Length', () => {
+  const p = build('Pulse')
+  const samples = new Float32Array(2400)
+  samples[128] = 0.1
+  const id = media.fromSamples(samples, 48000, 'Click')
+  addPart(p, 'take', 'Pulse', '', { asset: { id }, track: 0, fade: 0 }, { a: 0.1, s: 100 })
+  const m = insert(p, null, 'diffuser', { time: 20, density: 67, balance: 19, mix: 0 })
+  const pulse = play(p, m)(1500).samples[128]
+  const { samples: left, right } = play(p, m, 'wet')(1500)
+  const power = math.diffusion(m, 961)
+  assert.ok(pulse > 0)
+  for (const [i, ch] of [left, right].entries()) {
+    for (let j = 0; j <= 960; ++j) {
+      const energy = (ch[j + 128] / pulse) ** 2
+      assert.ok(Math.abs(energy - power[961 * i + j]) < 1e-6)
+    }
+    assert.ok(ch.subarray(128 + 961).every((sample) => sample === 0))
+  }
+})
+
 test('each tap hears the same trip without changing what feeds the next one', () => {
   const { p, delay } = sound(40)
   insert(p, delay, 'drive', { drive: 14 })
@@ -183,12 +203,14 @@ test('sub-block feedback, sidechain and monitor positions survive arbitrary host
   const { p, delay } = sound(0.3)
   Object.assign(delay, { tapAt7: 2, tapLevel7: 31 })
   const second = insert(p, delay, 'echo', { time: 0.7, spread: 32 })
+  const cloud = insert(p, delay, 'diffuser', { time: 15 })
   const comp = insert(p, second, 'compressor', { listen: p.parts[0].id, threshold: -36 })
   insert(p, second, 'drive', { drive: 20 })
   for (const [probe, band] of [
     [undefined],
     [delay, 'wet'],
     [delay, 'tap 7'],
+    [cloud, 'wet'],
     [comp, 'detector'],
     [second, 'repeats']
   ]) {
