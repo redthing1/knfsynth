@@ -1,10 +1,20 @@
-# KNF
+# <img src="src/host/web/site/icon.svg" width="36" height="36" align="center" alt=""> KNF
 
-KNF is a modular synthesizer for keys and drums. Combine wavetable, additive and FM synthesis with sampling and physical modeling in a single patch.
+A modular synthesizer for keys and drums. Crafted for flexible sound design!
 
-**KNF Voice** gives each note its own signal path, with audio-rate modulation and parallel effects.
-**KNF Drum** puts a complete modular synth behind every pad, with independent control over each stroke.
+[Try now!](https://redthing1.github.io/knfsynth/) · [Guide](doc/play.md) · [Build](doc/build.md)
 
-Available as a [standalone app and CLAP plug-in](doc/build.md) or [offline in the browser](doc/build.md#browser).
+![KNF Voice playing Parallax in Flower Gold, with Current, Flint and Chime in the Rack and Motion open below](doc/parallax.png)
 
-[Playing and editing](doc/play.md)
+## Instruments
+
+- **Voice**: modular, composable signal routing for each note, with infinite modulation
+- **Drum**: synthesis for each pad, with independent controls for each stroke
+
+## Engine
+
+Everything is modular and composable, with stackable signals, serial/parallel routes, everything modulatable, and plenty of dsp modules.
+
+- Wavetable, additive and FM synthesis, sampling and physical modeling
+- Filters, saturation, resonators and spatial effects
+- Envelopes, LFOs, macros and modulation between parts
