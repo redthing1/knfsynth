@@ -248,7 +248,7 @@ const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
     return nullptr;
   }
   const dsp::unison_layout layout(read(module_kind(kind)), cursor);
-  static std::array<double, 1 + 4 * limits::unison> view;
+  static std::array<double, 1 + 5 * limits::unison> view;
   view[0] = layout.count;
   unsigned next = 1;
   for (unsigned slot = layout.first(); slot < layout.end(); ++slot) {
@@ -257,6 +257,7 @@ const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
     view[next++] = pos.phase;
     view[next++] = pos.pan;
     view[next++] = pos.lane;
+    view[next++] = pos.weight;
   }
   return view.data();
 }

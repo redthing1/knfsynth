@@ -130,7 +130,7 @@ struct oscillator_state {
 
 struct unison_layout {
   struct position {
-    double cents, phase, pan, lane;
+    double cents, phase, pan, lane, weight;
   };
 
   explicit unison_layout(const control_values& m, double cursor = -1) noexcept;
@@ -146,6 +146,7 @@ struct unison_layout {
   }
 
   unsigned count;
+  std::array<double, 1 + limits::unison / 2> weights{};
   double gain, detune, scatter, stereo, spacing, wander, position_in_walk;
 };
 

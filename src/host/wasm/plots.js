@@ -59,12 +59,13 @@ export function plots(api) {
     const at = api.unison(set(m.kind, m), cursor) / 8
     if (!at) throw Error('Unknown oscillator')
     return Array.from({ length: values[at] }, (_, i) => {
-      const start = at + 1 + i * 4
+      const start = at + 1 + i * 5
       return {
         cents: values[start],
         phase: values[start + 1],
         pan: values[start + 2],
-        lane: values[start + 3]
+        lane: values[start + 3],
+        weight: values[start + 4]
       }
     })
   }

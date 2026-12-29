@@ -4,7 +4,7 @@ import { div, row, span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { editor, signal, val } from '../workspace/context.js'
-import { pair, drag } from '../workspace/controls.js'
+import { pair, drag, fader } from '../workspace/controls.js'
 import { live, activePlot, cursor } from '../workspace/live.js'
 import { scanMap } from './table/scan.js'
 import { read } from '../workspace/readout.js'
@@ -25,10 +25,7 @@ function height(pitch, range) {
 }
 
 function image(m) {
-  const plot = canvas(
-    'Stereo ↔ · Detune ↕ · Inner dots set spacing',
-    'unison'
-  )
+  const plot = canvas('Stereo ↔ · Detune ↕ · Inner dots set spacing', 'unison')
   const axis = plot.trace('gate-line')
   axis('M180 0V100M0 50H360')
   plot.append(span('ear left', 'L'), span('ear right', 'R'))
@@ -58,6 +55,8 @@ function image(m) {
       }
       const dot = markers[i]
       dot.hidden = false
+      dot.style.setProperty('--voice-weight', voice.weight)
+      pitches[i].style.setProperty('--voice-weight', voice.weight)
       dot.style.left = (0.5 + voice.pan * xRadius) * 100 + '%'
       dot.style.top = (0.5 - height(voice.cents, settings.detune) * yRadius) * 100 + '%'
       dot.style.transform = 'translate(-50%,-50%) rotate(' + voice.phase + 'turn)'
@@ -80,7 +79,8 @@ function image(m) {
     let lines = ''
     for (const [i, v] of voices.entries()) {
       const pitch = pitches[i]
-      pitch.hidden = false
+      pitch.hidden = !v.weight
+      if (pitch.hidden) continue
       pitch.style.left = markers[i].style.left
       const y = (0.5 - height(v.cents, previous.detune) * yRadius) * 100
       pitch.style.top = y + '%'
@@ -160,11 +160,13 @@ export function unison(m) {
   if (m.kind === 'table') {
     display.append(div('voice-positions', image(m), scanMap(m, 'unison')))
     const multi = val(m, 'cycles').rows.length > 1
-    display.append(row('spread-pairs', pair(m, 'spreadX'), multi && pair(m, 'spreadY')))
+    const spread = (axis) => pair(m, 'spread' + axis, [span('spread-label', 'Spread '), axis])
+    display.append(row('spread-pairs', spread('X'), multi && spread('Y')))
   } else display.append(image(m))
   return row(
     'module-content stack-content',
     display,
+    div('voice-weight', span('', 'Outer'), fader(m, 'weight', { caption: '' }), span('', 'Inner')),
     div('parameters', pair(m, 'unison', 'Voices', true), pair(m, 'scatter'), pair(m, 'wanderRate'))
   )
 }

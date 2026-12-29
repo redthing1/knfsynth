@@ -24,14 +24,12 @@ double drift(unsigned slot, double position) noexcept {
   return 2 * (a + blend * (b - a)) - 1;
 }
 
-double normalise(unsigned count, double cents, double scatter, double wander) noexcept {
+double overlap(double cents, double scatter, double wander) noexcept {
   // identical copies add in amplitude. separated oscillators add closer
   // to power. ease between the two so closing detune never boosts a note.
   const double spacing = cents * .5;
   const double spread = scatter * 6;
-  const double overlap =
-      1 / (1 + spacing * spacing + spread * spread + wander * wander * .0625);
-  return 1 / std::sqrt(count * (1 + (count - 1) * overlap));
+  return 1 / (1 + spacing * spacing + spread * spread + wander * wander * .0625);
 }
 
 // sum before rounding. when the whole stack converges, even sixteen
@@ -80,11 +78,35 @@ struct stereo_sum {
 } // namespace
 
 unison_layout::unison_layout(const control_values& m, double cursor) noexcept
-    : count(unsigned(std::clamp(m.unison(), 1., double(limits::unison)))),
-      gain(normalise(count, m.detune(), m.scatter() * .01, m.wander())), detune(m.detune()),
+    : count(unsigned(std::clamp(m.unison(), 1., double(limits::unison)))), detune(m.detune()),
       scatter(m.scatter() * .01), stereo(m.stereo() * .01),
       spacing(m.spacing() ? std::exp2(-m.spacing() / spacing_steps) : 1),
-      wander(cursor < 0 ? 0 : m.wander()), position_in_walk(cursor) {}
+      wander(cursor < 0 ? 0 : m.wander()), position_in_walk(cursor) {
+  const double shared = overlap(detune, scatter, m.wander());
+  const double bias = m.weight() * .01;
+  if (!bias || count < 3) {
+    std::fill(weights.begin() + first(), weights.end(), 1.);
+    gain = 1 / std::sqrt(count * (1 + (count - 1) * shared));
+    return;
+  }
+
+  // the innermost group is a single oscillator or a symmetric pair.
+  // weight by position in the stack, independently of tuning and pan.
+  const unsigned last = count / 2;
+  const double amount = std::abs(bias);
+  const double falloff = 2 * amount / (last - first());
+  const double base = 1 - amount;
+  double sum = 0, power = 0;
+  for (unsigned pair = first(); pair <= last; ++pair) {
+    const unsigned steps = bias < 0 ? pair - first() : last - pair;
+    const double level = steps ? base / (base + falloff * steps) : 1;
+    weights[pair] = level;
+    const double voices = pair ? 2 : 1;
+    sum += voices * level;
+    power += voices * level * level;
+  }
+  gain = 1 / std::sqrt(power + shared * (sum * sum - power));
+}
 
 unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   if (slot >= end()) {
@@ -92,7 +114,7 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   }
   const double offset = wander ? wander * drift(slot, position_in_walk) : 0;
   if (!slot) {
-    return {offset, 0, 0, 0};
+    return {offset, 0, 0, 0, weights[0]};
   }
 
   // pairs grow out from the centre. alternate their handedness so a
@@ -109,7 +131,8 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
       detune * tuning * direction + offset,
       scatter * phase,
       stereo * distance * pan,
-      direction * distance
+      direction * distance,
+      weights[pair]
   };
 }
 
@@ -254,7 +277,7 @@ void oscillator_bank::render(
   }
   resumed = 0;
 
-  const double anchor = layout.first() ? 0 : layout.gain;
+  const double anchor = layout.gain * layout.weights[0];
   if (fresh) {
     centre.level = anchor;
   }
@@ -283,24 +306,31 @@ void oscillator_bank::render(
   for (unsigned slot = 1; slot < end; ++slot) {
     auto& member = members[slot];
     const auto pos = layout.placement(slot);
-    const double weight = slot < layout.end() ? layout.gain : 0;
+    const double weight = layout.gain * pos.weight;
     if (fresh) {
       member.level = weight;
       member.balance = pos.pan * weight;
     }
     const auto level = slice.ramp_to(member.level, weight);
     const auto balance = slice.ramp_to(member.balance, pos.pan * weight);
-    const auto phase = slice.ramp_to(member.offset, weight ? pos.phase : member.offset);
+    const auto phase =
+        slice.ramp_to(member.offset, slot < layout.end() ? pos.phase : member.offset);
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
+
+    // keep silent pitches moving so a held note can open up again in phase.
+    const bool silent = !level.start && !level.step;
     member.oscillator.render(
         source,
         shifted,
         voice,
         {phase, pos.lane, travel, read, slot, level, balance},
-        member_mode::pair
+        silent ? member_mode::clock : member_mode::pair
     );
 
+    if (silent) {
+      continue;
+    }
     add(voice, level, balance);
     if (balance.start || balance.step) {
       out.stereo = true;

@@ -70,6 +70,62 @@ test('A drag on an inner pair changes spacing without moving the edges, pan or p
   }
 })
 
+test('Weight selects the centre or nearest pair and leaves tuning and pan alone', () => {
+  const { src } = setup()
+  for (let n = 1; n <= limits.unison; n++) {
+    const stack = (weight) => math.unison({ ...src, unison: n, weight })
+    const even = stack(0)
+    assert.ok(even.every((voice) => voice.weight === 1))
+    for (const amount of [-100, -40, 53, 100]) {
+      const voices = stack(amount)
+      for (const [i, voice] of voices.entries()) {
+        const { weight, ...placement } = voice
+        assert.deepEqual({ ...placement, weight: 1 }, even[i])
+        assert.ok(weight >= 0 && weight <= 1)
+      }
+      if (Math.abs(amount) === 100) {
+        const heard = voices.filter((v) => v.weight)
+        const expected = amount < 0 ? voices.slice(0, n % 2 ? 1 : 2) : voices.slice(-2)
+        assert.deepEqual(heard, expected)
+      }
+    }
+  }
+})
+
+test('a held stack returns in phase after both inner and outer voices have been silent', () => {
+  const tail = (a, b) => difference(a.subarray(-1024), b.subarray(-1024))
+  for (const kind of oscillators) {
+    const { p, src } = setup(kind, 7)
+    const edge = addMod(p, 'macro', 'Edge', { value: 0 })
+    route(p, edge, src, 'weight', 100)
+    const reference = play(p, src)
+    src.weight = 100
+    const sides = play(p, src)
+    src.weight = 0
+
+    const held = play(p, src)
+    const { post } = held(1537)
+    const set = (m, key, value) => post({ type: 'panel', changes: [{ id: m.id, key, value }] })
+    set(src, 'weight', -100)
+    const inner = held(4096)
+    assert.equal(tail(inner.samples, inner.right), 0)
+
+    set(src, 'weight', 0)
+    set(edge, 'value', 100)
+    const outer = held(3271)
+    sides(1537 + 4096)
+    const isolated = sides(3271)
+    assert.ok(tail(outer.samples, isolated.samples) < 1e-6, kind)
+    assert.ok(tail(outer.samples, outer.right) > 1e-4, kind)
+
+    set(edge, 'value', 0)
+    reference(1537 + 4096 + 3271)
+    const normal = reference(8192)
+    const back = held(8192)
+    for (const ch of ['samples', 'right']) assert.ok(tail(back[ch], normal[ch]) < 1e-6, kind)
+  }
+})
+
 test('Wander is independent on each voice, repeatable and immune to host block boundaries', () => {
   for (const kind of oscillators) {
     for (const n of [1, 16]) {

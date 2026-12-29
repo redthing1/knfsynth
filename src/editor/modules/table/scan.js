@@ -113,9 +113,7 @@ export function scanMap(m, view = 'frames') {
   const compact = view !== 'frames'
   const spread = view === 'unison'
   const multi = grid(m).rows.length > 1
-  const hint = spread
-    ? 'Spread voices across waves'
-    : 'Wave ↔ · Row ↕'
+  const hint = spread ? 'Spread voices across waves' : 'Wave ↔ · Row ↕'
   const plot = canvas(hint, 'scan-map')
   const anchors = frameAnchors(m, plot, compact)
   const path = plot.trace('scan-guides')
@@ -137,9 +135,10 @@ export function scanMap(m, view = 'frames') {
     if ((dx || dy) && signal(m, 'unison', controls) > 1) {
       const settings = { kind: m.kind }
       for (const key of Object.keys(stackControls)) settings[key] = signal(m, key, controls)
-      for (const { lane } of math.unison(settings)) {
+      for (const { lane, weight } of math.unison(settings)) {
         if (!lane) continue
         const point = (voices[count] ??= plot.handle('', 'scan-voice'))
+        point.element.style.setProperty('--voice-weight', weight)
         const [left, top] = place(lane)
         point(left, top)
         if (spread) playing.lanes.push({ lane, left, top })

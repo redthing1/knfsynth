@@ -58,7 +58,8 @@ const stackControls = {
     digits: 2,
     log: true,
     hint: 'Drift speed'
-  })
+  }),
+  weight: { ...percent('Weight'), hint: 'Balance inner and outer voices' }
 }
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
 const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.length - 1, {
@@ -756,11 +757,13 @@ const optionalPorts = {
   osc: ['restart', ...Object.keys(stackControls)],
   pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
+  formant: ['weight'],
   table: [
     'restart',
     'spacing',
     'wander',
     'wanderRate',
+    'weight',
     'row',
     'spreadX',
     'spreadY',

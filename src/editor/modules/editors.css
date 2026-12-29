@@ -908,6 +908,48 @@
 .knf .parameters .kf-number:has(+ .kf-steps) {
   width: calc(var(--knf-number-width) - 12px);
 }
+.voice-weight {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  line-height: 1;
+}
+.voice-weight:has(.unwired) {
+  opacity: 0.55;
+}
+.voice-weight .setting {
+  flex: 1;
+}
+.voice-weight .kf-fader {
+  height: 100%;
+  --knf-rail-size: 100%;
+}
+.voice-weight .kf-fader::before {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 1px;
+  background: var(--knf-quiet);
+}
+.knf .voice-weight .kf-rail::before {
+  top: min(50%, 100% - var(--kf-pos));
+  bottom: min(50%, var(--kf-pos));
+}
+.plot.unison :is(.placement, .drifting),
+.scan-map .scan-voice {
+  opacity: calc(0.21 + 0.79 * var(--voice-weight));
+}
+@container (width < 444px) {
+  .spread-pairs:has(.pair + .pair) .spread-label {
+    display: none;
+  }
+  .module:not(.large) .voice-positions .unison :is(.ear, .legend) {
+    display: none;
+  }
+}
 .plot.unison .wanders {
   stroke: var(--knf-gold);
   opacity: 0.68;

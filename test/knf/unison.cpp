@@ -47,17 +47,20 @@ void coincident() {
   m[param::scatter] = 0;
   m[param::stereo] = 100;
 
-  source_output one{};
-  oscillator_bank simple;
-  simple.render({m, {}}, slice, nullptr, one);
   for (unsigned n = 2; n <= limits::unison; ++n) {
-    m[param::unison] = n;
-    oscillator_bank bank;
-    source_output many{};
-    bank.render({m, {}}, slice, nullptr, many);
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      CHECK(std::abs(many.audio[i] - one.audio[i]) < 2e-7);
-      CHECK(std::abs(many.side[i]) < 2e-7);
+    // sweep a held stack through both extremes and back to even.
+    oscillator_bank simple, bank;
+    for (const double bias : {0., -72., -100., 58., 100., 0.}) {
+      m[param::weight] = bias;
+      source_output one{}, many{};
+      m[param::unison] = 1;
+      simple.render({m, {}}, slice, nullptr, one);
+      m[param::unison] = n;
+      bank.render({m, {}}, slice, nullptr, many);
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        CHECK(std::abs(many.audio[i] - one.audio[i]) < 2e-7);
+        CHECK(std::abs(many.side[i]) < 2e-7);
+      }
     }
   }
 }
