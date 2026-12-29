@@ -27,7 +27,7 @@ function trackRoom(plot, m, draw) {
     const hz = editor.audio?.sampleRate || 48000
     const frozen = !!(info || editor.audio?.info)?.frozen?.[m.id]
     let changed = hz !== rate || frozen !== held
-    for (const key of ['size', 'time', 'bloom', 'decay', 'damp', 'position', 'distance']) {
+    for (const key of ['size', 'time', 'bloom', 'decay', 'damp', 'position', 'distance', 'balance']) {
       const value = signal(m, key, info?.controls)
       if (value !== model[key]) changed = true
       model[key] = value
