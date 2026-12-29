@@ -562,6 +562,89 @@ void check_noise_clock() {
   }
 }
 
+void check_driven_edges() {
+  // a 3:1 driver at index two reverses the carrier twice per driver
+  // cycle. its sidebands still belong to the played harmonic series.
+  constexpr unsigned size = 2048, cycles = 33;
+  constexpr double rate = 48000, pitch = rate * cycles / size;
+  using mode = oscillator_input::mode;
+  auto carrier = defaults(module_kind::osc);
+  carrier[param::phase] = 17;
+  carrier[param::sub] = 0;
+  carrier[param::skew] = 50;
+  auto driver = defaults(module_kind::osc);
+  driver[param::ratio] = 3;
+  driver[param::sub] = driver[param::width] = driver[param::shape] = 0;
+  const auto render = [&](unsigned block) {
+    oscillator_bank source, voice;
+    source_input input;
+    source_output raw{}, out{};
+    std::array<float, size> samples;
+    for (unsigned start = 0; start < 2 * size;) {
+      const unsigned elapsed = start % quantum;
+      const unsigned n = std::min(block, quantum - elapsed);
+      const render_slice t{rate, pitch, 0, n, elapsed, quantum - elapsed - n};
+      source.render({driver, {}}, t, nullptr, raw);
+      input.clear(n);
+      input.add(raw, driver, t);
+      voice.render({carrier, {}}, t, &input, out);
+      std::copy_n(out.audio.begin(), n, samples.begin() + start % size);
+      start += n;
+    }
+    return samples;
+  };
+
+  const auto alias_power = [&](const auto& samples) {
+    std::array<fft::bin, size> bins;
+    for (unsigned i = 0; i < size; ++i) {
+      bins[i] = {samples[i] / size, 0};
+    }
+    fft::forward(bins);
+
+    double harmonic = 0, folded = 0;
+    for (unsigned i = 1; i <= size * 3 / 8; ++i) {
+      const auto [x, y] = bins[i];
+      (i % cycles ? folded : harmonic) += x * x + y * y;
+    }
+    CHECK(harmonic > .1);
+    return folded / harmonic;
+  };
+
+  for (auto link : {mode::indexed, mode::phase}) {
+    driver[param::link] = unsigned(link);
+    const double scale =
+        100. / (link == mode::indexed ? oscillator_input::indexed_range
+                                      : oscillator_input::phase_range * signal::tau);
+    for (unsigned shape : {2u, 3u}) {
+      carrier[param::shape] = shape;
+      carrier[param::width] = 0;
+
+      driver[param::depth] = .1 * scale;
+      CHECK(alias_power(render(quantum)) < 2e-6);
+
+      driver[param::depth] = 2 * scale;
+      const auto samples = render(quantum);
+      CHECK(alias_power(samples) < .001);
+
+      carrier[param::width] = 100;
+      const auto pair = render(quantum);
+      CHECK(pair == render(11));
+
+      // isolate the second clock at its own pitch and starting phase.
+      const oscillator_rates rates(carrier, pitch, rate);
+      const auto saved = carrier;
+      carrier[param::width] = 0;
+      carrier[param::phase] += 13;
+      carrier[param::ratio] = rates.side_rate / rates.step;
+      const auto other = render(quantum);
+      carrier = saved;
+      for (unsigned i = 0; i < size; ++i) {
+        CHECK(std::abs(pair[i] - .5 * (samples[i] + other[i])) < 2e-6);
+      }
+    }
+  }
+}
+
 void check_double_fm() {
   auto m = defaults(module_kind::osc);
   m[param::width] = 100;
@@ -645,6 +728,7 @@ void check_sources() {
   check_stepped_table();
   check_hard_sync();
   check_pulse_spectrum();
+  check_driven_edges();
   check_double_fm();
   check_noise_grains();
   check_noise_clock();

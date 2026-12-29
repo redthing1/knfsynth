@@ -6,18 +6,20 @@ namespace knf::dsp {
 
 // residuals of a unit step and a unit change of slope. the same short
 // low-pass kernel handles both, without delaying the voice or its inputs.
-class edge_table {
+template <unsigned support> class edge_table {
+public:
+  static constexpr unsigned radius = support;
+
+private:
   struct point {
     double jump{}, slope{};
   };
 
   static constexpr unsigned density = 128;
-  static constexpr unsigned radius = 14;
   static constexpr unsigned count = radius * density;
   std::array<point, count + 1> curve{};
 
-  static double impulse(unsigned i) noexcept {
-    constexpr double bandwidth = .82;
+  static double impulse(unsigned i, double bandwidth) noexcept {
     if (!i) {
       return bandwidth;
     }
@@ -27,10 +29,10 @@ class edge_table {
   }
 
 public:
-  edge_table() noexcept {
-    double next = impulse(count);
+  explicit edge_table(double bandwidth) noexcept {
+    double next = impulse(count, bandwidth);
     for (unsigned i = count; i > 0; --i) {
-      const double value = impulse(i - 1);
+      const double value = impulse(i - 1, bandwidth);
       curve[i - 1].jump = curve[i].jump - .5 * (value + next) / density;
       next = value;
     }
@@ -83,6 +85,27 @@ public:
   }
 };
 
-inline const edge_table edges;
+inline constexpr double edge_bandwidth = .82;
+inline const edge_table<14> edges(edge_bandwidth);
+
+// the long tails assume steady pitch. a shorter residual follows rapid
+// changes in speed with less ringing at the expense of a broader shoulder.
+inline const edge_table<4> swept_edges(1.);
+
+inline double swept_edge(
+    double phase, double speed, double amount, double jump, double slope
+) noexcept {
+  const double rate = std::min(.5, std::abs(speed));
+  if (!amount) {
+    return edges.periodic<false>(phase, rate, jump, slope);
+  }
+  const double fast = swept_edges.periodic<false>(phase, rate, jump, slope);
+  if (amount >= 1) {
+    return fast;
+  }
+
+  const double steady = edges.periodic<false>(phase, rate, jump, slope);
+  return steady + amount * (fast - steady);
+}
 
 } // namespace knf::dsp

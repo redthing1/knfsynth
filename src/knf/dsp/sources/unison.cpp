@@ -154,6 +154,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   active = 0;
   sync = {};
   contour = {};
+  motion = {};
   skew = shape = -1;
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
@@ -188,6 +189,52 @@ void oscillator_bank::remember(heads& positions) const noexcept {
   }
 }
 
+std::span<const phase_motion> oscillator_bank::modulation_history::measure(
+    const source_input* input, std::span<phase_motion> motion
+) noexcept {
+  if (!input) {
+    valid = false;
+    return {};
+  }
+  if (!valid) {
+    phase = input->phase[0];
+    frequency = input->frequency[0];
+    slope = 0;
+    last = {.mean = frequency};
+    valid = true;
+  }
+
+  bool moving = false;
+  for (unsigned i = 0; i < motion.size(); ++i) {
+    // fm advances the following interval. extrapolate only the phase offset,
+    // then centre the bandwidth estimate on the current waveform sample.
+    const double offset = input->phase[i], fm = input->frequency[i];
+    const double delta = offset - phase;
+    const double before = frequency + delta;
+    const double after = fm + 2 * delta - slope;
+
+    const double shift = .5 * (before + after);
+    // follow changes over a steady edge's support. hold the excursion
+    // longer so passing through zero won't reopen the bandwidth twice a cycle.
+    const double change = std::max(std::abs(after - before), .9375 * last.change);
+    const double peak = std::max(std::abs(shift), (255. / 256) * last.peak);
+    const double mean = last.mean + (shift - last.mean) / 64;
+    last = {
+        shift,
+        change < 1e-12 ? 0 : change,
+        peak < 1e-12 ? 0 : peak,
+        std::abs(mean) < 1e-12 ? 0 : mean
+    };
+    motion[i] = last;
+    moving |= shift != 0 || last.change != 0 || last.mean != 0;
+
+    phase = offset;
+    frequency = fm;
+    slope = delta;
+  }
+  return moving ? motion : std::span<const phase_motion>{};
+}
+
 void oscillator_bank::render(
     module_view model,
     const render_slice& slice,
@@ -212,6 +259,11 @@ void oscillator_bank::render(
     }
   }
 
+  std::array<phase_motion, quantum> speeds;
+  const auto modulation = [&] {
+    return motion.measure(input, std::span(speeds).first(slice.frames));
+  };
+
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
     const double target = .5 + .0093 * (m.skew() - 50);
@@ -221,14 +273,14 @@ void oscillator_bank::render(
     }
     const auto bend = slice.ramp_to(skew, target);
     const auto position = slice.ramp_to(shape, m.shape());
-    cycle.emplace(position, bend, slice.frames);
+    cycle.emplace(position, bend, slice.frames, modulation());
   }
 
   // the pulse contour moves once for the whole stack, including a silent centre.
   std::optional<pulse_wave> pulse;
   if (m.kind() == module_kind::pulse) {
     assert(pulses);
-    pulse.emplace(m, slice, contour, *pulses, input);
+    pulse.emplace(m, slice, contour, *pulses, modulation());
   }
 
   const bool fresh = !active;

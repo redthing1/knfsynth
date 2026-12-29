@@ -2,7 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/sources/curved.hpp"
-#include "knf/dsp/sources/slice.hpp"
+#include "knf/dsp/sources/oscillator.hpp"
 
 #include <array>
 #include <cstddef>
@@ -34,17 +34,51 @@ class classic_wave {
   std::array<point, quantum> points;
   std::array<cycle_bend, quantum> bends;
   double skew_step;
+  std::span<const phase_motion> modulation;
+
+  struct sweep {
+    double shift, amount;
+  };
+
+  static sweep movement(double step, const phase_motion& motion) noexcept {
+    // shallow fm needs a steady taper. as the phase begins to reverse,
+    // use the local velocity for bandwidth alone. never change the phase.
+    const double scale = 1 / std::max(step, .0001);
+    const double excursion = motion.peak * scale;
+    if (excursion <= .25) {
+      return {motion.mean, 0};
+    }
+
+    const double change = swept_edges.radius * motion.change * scale;
+    if (excursion >= 1) {
+      return {motion.shift, signal::smoothstep(signal::unit(change))};
+    }
+
+    const double depth = signal::smoothstep((excursion - .25) / .75);
+    const double shift = motion.mean + depth * (motion.shift - motion.mean);
+    return {shift, signal::smoothstep(signal::unit(change * depth))};
+  }
 
   // a dc term here would detune a downstream fm carrier and change
   // the bias of a driven filter as the edges move.
-  template <unsigned stop, bool local, std::size_t n>
-  void apply(std::span<double, n> phase, double step, unsigned start) const noexcept {
+  template <unsigned stop, bool local, bool modulated = false, std::size_t n>
+  void apply(std::span<double, n> phase, double rate, unsigned start) const noexcept {
     if constexpr (stop == 0 || stop == 4) {
-      return curved_wave<stop == 4>::template render<local>(phase, step, bends.data() + start);
+      return curved_wave<stop == 4>::template render<local>(phase, rate, bends.data() + start);
     }
 
-    const double moving = std::abs(step - skew_step);
+    const double moving = rate - skew_step;
     for (unsigned i = 0; i < phase.size(); ++i) {
+      const auto edge = modulated ? movement(rate, modulation[start + i]) : sweep{};
+      const auto correct = [&](double pos, double nominal, double jump, double slope = 0) {
+        if constexpr (!modulated) {
+          return edges.periodic<local>(pos, std::abs(nominal), jump, slope);
+        }
+
+        // use relative velocity for the moving edge, including backwards travel.
+        return swept_edge(pos, nominal + edge.shift, edge.amount, jump, slope);
+      };
+
       const auto& bend = bends[start + i];
       const double p = phase[i];
       const double w = bend.width;
@@ -52,28 +86,42 @@ class classic_wave {
 
       if constexpr (stop == 3) {
         const double square = (p < w ? 2. : 0.) - 2 * w;
-        phase[i] = square + edges.periodic<local>(p, step, 2) +
-                   edges.periodic<local>(split, moving, -2);
+        phase[i] = square + correct(p, rate, 2) + correct(split, moving, -2);
       } else {
         constexpr bool triangle = stop == 1;
         const double saw = triangle ? 0 : 2 * p - 1;
         const double amount = triangle ? 1 : .5 - w;
         const double jump = triangle ? 0 : -2;
         if (!amount) {
-          phase[i] = saw + edges.periodic<local>(p, step, jump);
+          phase[i] = saw + correct(p, rate, jump);
           continue;
         }
 
         const double slope = triangle ? bend.triangle_slope : bend.saw_slope;
         const double peak = bend.position(p, 2) - 1;
-        phase[i] = saw + amount * peak + edges.periodic<local>(p, step, jump, slope) +
-                   edges.periodic<local>(split, moving, 0, -slope);
+        phase[i] = saw + amount * peak + correct(p, rate, jump, slope) +
+                   correct(split, moving, 0, -slope);
       }
     }
   }
 
   template <unsigned stop, std::size_t n>
   void render_stop(std::span<double, n> phase, double step, unsigned start) const noexcept {
+    const bool sine = stop == 0 && bends[start].width == .5 && !skew_step;
+    if (!modulation.empty() && !sine) {
+      if constexpr (stop == 0 || stop == 4) {
+        for (unsigned i = 0; i < phase.size(); ++i) {
+          // widen the curved wave's taper as the edge bandwidth opens.
+          const auto [shift, amount] = movement(step, modulation[start + i]);
+          const double width = 1 - (1 - edge_bandwidth) * amount;
+          const double rate = std::min(.5, std::abs(step + shift) * width);
+          apply<stop, false>(std::span<double, 1>(&phase[i], 1), rate, start + i);
+        }
+        return;
+      } else {
+        return apply<stop, false, true>(phase, step, start);
+      }
+    }
     if constexpr (n == std::dynamic_extent) {
       if (edges.local(step) && edges.local(std::abs(step - skew_step))) {
         return apply<stop, true>(phase, step, start);
@@ -123,7 +171,10 @@ class classic_wave {
   }
 
 public:
-  classic_wave(ramp shape, ramp warp, unsigned n = quantum) noexcept : skew_step(warp.step) {
+  classic_wave(
+      ramp shape, ramp warp, unsigned n = quantum, std::span<const phase_motion> shifts = {}
+  ) noexcept
+      : skew_step(warp.step), modulation(shifts) {
     // every unison member sees the same two control ramps. remember where
     // each stop or blend ends so we can evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {

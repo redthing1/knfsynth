@@ -306,8 +306,9 @@ void oscillator_state::render(
   }
 
   const auto play = [&](const auto& voice) {
+    // classic already measures both clocks, including through a reset.
     const auto bandwidth = [&](unsigned i) {
-      return active ? std::min(.5, std::abs(step + input->frequency[i])) : step;
+      return active && !classic ? std::min(.5, std::abs(step + input->frequency[i])) : step;
     };
     for (unsigned i = 0; i < slice.frames; ++i) {
       const double bass = sub;

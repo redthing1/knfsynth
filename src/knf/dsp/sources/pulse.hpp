@@ -1,7 +1,7 @@
 #pragma once
 
 #include "knf/dsp/signal.hpp"
-#include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/oscillator.hpp"
 #include "knf/math/fft.hpp"
 
 #include <array>
@@ -27,7 +27,7 @@ private:
   pulse_spectrum& spectrum;
   pulse_spectrum::motion motion;
   ramp position;
-  std::array<double, quantum> modulation{};
+  std::span<const phase_motion> modulation;
   double core, bite, scale, slope, peak, correction;
 
   struct halves {
@@ -103,6 +103,10 @@ private:
     double rate, mix;
     unsigned count, full;
   };
+
+  double bandwidth(double step, unsigned i) const noexcept {
+    return std::abs(step + (i < modulation.size() ? modulation[i].shift : 0.));
+  }
 
   band limit(double rate) const noexcept {
     // the first part of the sweep moves fastest. use the direct cycle
@@ -185,24 +189,10 @@ public:
       const render_slice& slice,
       pulse_state& state,
       pulse_spectrum& memory,
-      const source_input* input
+      std::span<const phase_motion> shifts
   ) noexcept
       : spectrum(memory), motion{.55 + .043 * m.bend(), .01 * m.detail(), 0, 0},
-        core(m.core() * .01), bite(m.bite() * .013) {
-    // bandwidth follows phase modulation as well as signed FM. keep
-    // the previous offset across host blocks, independent of the clock.
-    if (input) {
-      double previous = state.current ? state.phase : input->phase[0];
-      for (unsigned i = 0; i < slice.frames; ++i) {
-        const double phase = input->phase[i];
-        modulation[i] = input->frequency[i] + (phase - previous);
-        previous = phase;
-      }
-      state.phase = previous;
-    } else {
-      state.phase = 0;
-    }
-
+        modulation(shifts), core(m.core() * .01), bite(m.bite() * .013) {
     const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
     const double fall =
         m.drift() * .004 * std::max(0., 1 - age / (m.motion() * slice.duration));
@@ -240,7 +230,7 @@ public:
     unsigned count = 0, full = capacity / 2;
     band b{};
     for (unsigned i = 0; i < width; ++i) {
-      const double speed = std::abs(step + modulation[start + i]);
+      const double speed = bandwidth(step, start + i);
       if (speed != b.rate) {
         b = limit(speed);
       }
@@ -271,7 +261,7 @@ public:
       const sync_jump& jump, unsigned i, double step, double spread
   ) const noexcept {
     const auto& [main, side, bass, offset, rate, side_rate] = jump;
-    const auto pitch = limit(std::abs(step + modulation[i]));
+    const auto pitch = limit(bandwidth(step, i));
     const double t = position(i);
     const double pair = .5 * spread;
     const double level = bite * (1 - pair);

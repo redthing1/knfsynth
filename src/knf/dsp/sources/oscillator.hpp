@@ -6,6 +6,7 @@
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
+#include <span>
 
 namespace knf::dsp {
 
@@ -57,8 +58,12 @@ struct pulse_spectrum {
   std::array<harmonic, capacity / 2> harmonics;
 };
 
+struct phase_motion {
+  double shift, change, peak, mean;
+};
+
 struct pulse_state {
-  double current{}, from{}, to{}, phase{};
+  double current{}, from{}, to{};
   unsigned first{};
 };
 
@@ -163,6 +168,16 @@ class oscillator_bank {
   unsigned active{}, resumed{};
   double walk{}, skew{-1}, shape{-1};
   pulse_state contour{};
+
+  struct modulation_history {
+    double phase{}, slope{}, frequency{};
+    phase_motion last{};
+    bool valid{};
+
+    std::span<const phase_motion> measure(
+        const source_input*, std::span<phase_motion>
+    ) noexcept;
+  } motion;
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
