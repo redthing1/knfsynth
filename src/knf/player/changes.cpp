@@ -166,6 +166,7 @@ struct group_order {
 
   void apply(path& to, const path& from) const noexcept {
     to.timing = from.timing;
+    to.amp.inherit_duration(from.amp);
     for (auto& state : to.movements) {
       const auto prior = std::ranges::find(from.movements, state.id, &part_memory::id);
       if (prior != from.movements.end()) {

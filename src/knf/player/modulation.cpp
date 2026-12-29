@@ -3,6 +3,7 @@
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
+#include <limits>
 
 namespace knf::player {
 
@@ -38,6 +39,19 @@ double target::origin::read(
 }
 
 namespace {
+constexpr double unmeasured = std::numeric_limits<double>::quiet_NaN();
+
+// apply visits every link in prepared order, including disabled ones.
+struct duration_capture final : modulation_sink {
+  double* next;
+
+  explicit duration_capture(std::span<double> row) noexcept : next(row.data()) {}
+
+  void contribution(node_id, double amount) noexcept override {
+    *next++ = amount;
+  }
+};
+
 part_trigger begin_part(
     const control_values& amp, const envelope_time& key, held_beats beats, part_state state
 ) noexcept {
@@ -208,6 +222,61 @@ double target::connection::amount(stroke scope, input in) const noexcept {
   return strongest;
 }
 
+std::span<double> target::group::row(unsigned slot) const noexcept {
+  const auto width = incoming.size();
+  return std::span(held).subspan(slot * width, width);
+}
+
+void target::group::recall(modulation_sink& sink, unsigned slot) const noexcept {
+  const auto amounts = row(slot);
+  for (unsigned i = 0; i < amounts.size(); ++i) {
+    if (std::isfinite(amounts[i])) {
+      sink.contribution(incoming[i].route->id, amounts[i]);
+    }
+  }
+}
+
+const target::group* target::duration_group() const noexcept {
+  const auto it = std::ranges::find_if(groups, [](const auto& group) {
+    return group.port->field == param::duration;
+  });
+  return it == groups.end() ? nullptr : &*it;
+}
+
+void target::prepare_duration(unsigned slots) {
+  if (auto* group = duration_group()) {
+    group->held.assign(slots * group->incoming.size(), unmeasured);
+  }
+}
+
+void target::inherit_duration(const target& previous) noexcept {
+  const auto* to = duration_group();
+  if (!to) {
+    return;
+  }
+
+  // a new route did not shape an old strike. keep that distinct from a measured zero.
+  std::ranges::fill(to->held, unmeasured);
+  const auto* from = previous.duration_group();
+  if (!from) {
+    return;
+  }
+  const auto slots = std::min(
+      to->held.size() / to->incoming.size(), from->held.size() / from->incoming.size()
+  );
+  const auto id = [](const connection& link) { return link.route->id; };
+  for (unsigned i = 0; i < to->incoming.size(); ++i) {
+    const auto source = std::ranges::find(from->incoming, id(to->incoming[i]), id);
+    if (source == from->incoming.end()) {
+      continue;
+    }
+    const auto j = source - from->incoming.begin();
+    for (unsigned slot = 0; slot < slots; ++slot) {
+      to->row(slot)[i] = from->row(slot)[j];
+    }
+  }
+}
+
 bool target::group::timing() const noexcept {
   return port->field == param::wait || port->field == param::length ||
          port->field == param::duration;
@@ -256,8 +325,20 @@ part_trigger target::trigger(
     adjusted[param::duration] = duration;
   }
   for (const auto& group : groups) {
-    if (group.timing() && !(duration && group.port->field == param::duration)) {
+    if (!group.timing()) {
+      continue;
+    }
+    if (group.port->field != param::duration) {
       group.apply(adjusted, scope, {&frame}, sink);
+    } else if (duration) {
+      if (sink && !group.held.empty()) {
+        group.recall(*sink, state.voice);
+      }
+    } else if (!sink && state.time && !group.held.empty()) {
+      duration_capture capture(group.row(state.voice));
+      group.apply(adjusted, scope, {&frame}, &capture);
+    } else {
+      group.apply(adjusted, scope, {&frame}, nullptr);
     }
   }
   const auto trigger = begin_part(adjusted, frame.key, beats, state);

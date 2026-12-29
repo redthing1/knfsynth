@@ -95,6 +95,7 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   // a saved comparison must validate both graphs. only the side we will hear
   // needs per-voice state and mix buffers.
   for (auto& layer : result->paths) {
+    layer.amp.prepare_duration(unsigned(layer.timing.size()));
     for (auto& source : layer.sources) {
       source.voices.prepare(source.controls.spec().kind(), result->scans.get());
       prepare_chain(source.mod_fx, limits::voices);

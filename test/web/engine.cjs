@@ -960,7 +960,10 @@ test('One macro stretches pitch and spectral scans together on the next strike',
   sound.run(200)
   const second = sound.info()
   // changing the macro must not attribute its new value to an old strike.
-  for (const link of durations) assert.equal(first.contributions[link.id], undefined)
+  for (const link of durations) {
+    assert.equal(first.contributions[link.id], 0)
+    assert.equal(second.contributions[link.id], 100)
+  }
   for (const b of patch.parts) {
     const id = b.sources[0].id
     assert.equal(first.controls[b.amp.id][fields.amp.indexOf('duration')], 100)
@@ -971,6 +974,39 @@ test('One macro stretches pitch and spectral scans together on the next strike',
       assert.ok(Math.abs(first.controls[id][port] - second.controls[id][port]) < 0.04)
     }
   }
+})
+
+test('Duration carries strike amounts by route across an edit before the part starts', () => {
+  const p = build('Offset')
+  const part = addPart(p, 'osc', 'Answer', '', {}, { wait: 12 })
+  const size = addMod(p, 'macro', 'Size', { value: 50 })
+  const stretch = route(p, size, part.amp, 'duration', 100, 'wheel')
+  const shorten = route(p, 'velocity', part.amp, 'duration', -40)
+  const sound = host(p)
+  sound.post({ type: 'wheel', value: 0.5 })
+  sound.on(48, 'first', 127)
+  sound.run(4)
+
+  size.value = 100
+  shorten.on = 0
+  p.links.reverse()
+  const added = route(p, 'pressure', part.amp, 'duration', -20)
+  sound.post({ type: 'program', patch: p, restart: false })
+  sound.post({ type: 'wheel', value: 1 })
+  sound.post({ type: 'pressure', value: 0.5 })
+  sound.run(20)
+
+  const duration = fields.amp.indexOf('duration')
+  const first = sound.info()
+  assert.equal(first.controls[part.amp.id][duration], 85)
+  assert.deepEqual(first.contributions, { [stretch.id]: 25, [shorten.id]: -40 })
+  assert.deepEqual(sound.info().contributions, first.contributions)
+
+  sound.on(55, 'second', 127)
+  sound.run(20)
+  const second = sound.info()
+  assert.equal(second.controls[part.amp.id][duration], 190)
+  assert.deepEqual(second.contributions, { [stretch.id]: 100, [shorten.id]: 0, [added.id]: -10 })
 })
 
 test('A pending part keeps its captured duration through edits. Loops keep their rate', () => {

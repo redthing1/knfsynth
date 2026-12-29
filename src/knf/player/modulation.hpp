@@ -148,6 +148,10 @@ class target {
   struct group {
     const port_info* port;
     std::vector<connection> incoming;
+    mutable std::vector<double> held{};
+
+    std::span<double> row(unsigned slot) const noexcept;
+    void recall(modulation_sink&, unsigned slot) const noexcept;
 
     void apply(control_values&, stroke, input, modulation_sink*) const noexcept;
     bool timing() const noexcept;
@@ -159,6 +163,7 @@ class target {
   std::vector<group> groups;
 
   module_view evaluate(control_values&, stroke, input, modulation_sink*) const noexcept;
+  const group* duration_group() const noexcept;
 
 public:
   explicit target(const module_spec& spec) : module(&spec) {}
@@ -167,6 +172,8 @@ public:
     return *module;
   }
 
+  void prepare_duration(unsigned slots);
+  void inherit_duration(const target&) noexcept;
   bool moves_gate() const noexcept;
   bool connect(const route&, const modulation_plan&);
   double envelope(const modulation_frame&, envelope_time) const noexcept;
