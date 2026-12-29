@@ -15,10 +15,7 @@ double compressor::detector::sample(double x, double cut, double average) noexce
   } else {
     low = 0;
   }
-  power += average * (x * x - power);
-  if (power < 1e-20) {
-    power = 0;
-  }
+  update(x, average);
   return x;
 }
 

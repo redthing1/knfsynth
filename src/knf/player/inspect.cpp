@@ -46,6 +46,8 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     }
   } else if (spec.kind() == module_kind::compressor) {
     sink.compression(spec.id, read(&dsp::effect::take_compression));
+  } else if (spec.kind() == module_kind::lift) {
+    sink.lift(spec.id, read(&dsp::effect::take_lift));
   } else if (is_filter(spec.kind())) {
     sink.filter(spec.id, read(&dsp::effect::take_filter));
   }

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
-#include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/program.hpp"
 
@@ -183,11 +182,7 @@ private:
         if (before) {
           capture(audio);
         }
-        const bool preview =
-            here &&
-            ((listen.outlet == dsp::stereo_block::wet_outlet && stereo_effect(spec.kind())) ||
-             (listen.outlet == dsp::compressor::detector_outlet &&
-              spec.kind() == module_kind::compressor));
+        const bool preview = here && effect_tap(spec.kind(), listen.outlet);
         const bool ring = here && spec.kind() == module_kind::body && listen.outlet &&
                           listen.outlet <= dsp::resonator_state::listen_b;
         if (ring) {

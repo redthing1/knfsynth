@@ -1,7 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, motionOutputs } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
-import { div, row, short, span } from '../fabric/elements.js'
+import { div, row, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp, motionSource } from '../model/patch.js'
@@ -10,6 +10,7 @@ import { drag, listenInput, pair, plotField, source } from '../workspace/control
 import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
+import { levelMatch } from './dynamics.js'
 
 const low = defs.compressor.threshold.min - 6
 const high = 12
@@ -84,30 +85,19 @@ function history(m, match) {
   const key = g.trace('detector-fill')
   const area = g.trace('shade')
   const reduction = g.trace()
-  const seconds = 2
-  const recent = []
-  let trim
-  match.disabled = true
-  match.onclick = () => param(m, 'trim').set(trim)
+  const { recent, seconds } = match
   motion(g, (info) => {
     const now = info.seconds
-    if (recent.at(-1)?.time === now) return
-    if (recent.at(-1)?.time > now) recent.length = 0
-    while (recent.length && recent[0].time < now - seconds) recent.shift()
     const sample = info.compression?.[m.id]
-    if (sample) recent.push({ ...sample, time: now })
+    if (!match.update(now, sample)) return
 
     const start = recent.length ? 1 - (now - recent[0].time) / seconds : 1
     let envelope = 'M0 100' + plotPoint(start, 1, false)
     let line = 'M0 5' + plotPoint(start, 0.05, false)
-    let dry = 0
-    let wet = 0
     for (const p of recent) {
       const x = 1 - (now - p.time) / seconds
       envelope += plotPoint(x, 1 - 0.68 * clamp(Math.sqrt(p.detector)), false)
       line += plotPoint(x, 0.05 + 0.9 * clamp(p.reduction / 18), false)
-      dry += p.dryEnergy
-      wet += p.wetEnergy
     }
     key(fill(envelope))
     reduction(line)
@@ -115,18 +105,12 @@ function history(m, match) {
     const db = sample?.reduction || 0
     const text = (db < 0.05 ? '0' : '−' + db.toFixed(1)) + ' dB'
     if (text !== reading.textContent) reading.textContent = text
-
-    // Match the wet signal once. Leave an ordinary Trim edit in the patch.
-    if (sample?.dryEnergy > 1e-7 && wet > 1e-7) {
-      trim = Math.round(100 * Math.log10(dry / wet)) / 10
-      match.disabled = false
-    }
   })
   return div('reduction-meter', g, output)
 }
 
 export function compressor(m) {
-  const match = short('Set Trim to match input level', 'Match', null, 'flat')
+  const match = levelMatch(m)
   const plots = row('compression-plots', transfer(m), history(m, match))
   const input = row(
     'compression-input',
@@ -134,7 +118,7 @@ export function compressor(m) {
     listenInput(m),
     tap(m, 'detector'),
     pair(m, 'cut'),
-    match
+    match.button
   )
   return row('module-content', div('display', plots, input))
 }

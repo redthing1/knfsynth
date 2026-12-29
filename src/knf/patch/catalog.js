@@ -714,6 +714,20 @@ const defs = {
     on: toggle,
     level: range('Level', 100)
   },
+  lift: {
+    on: toggle,
+    mix: range('Depth', 45),
+    speed: number('Time', 1, 0.1, 5, '×', 3, { digits: 2, log: true, detents: [1] }),
+    up: number('Up', 100, 0, 150, '%', 100, { digits: 1, hint: 'Lift quiet detail' }),
+    down: { ...range('Down', 100), hint: 'Reduce peaks' },
+    threshold: db('Target', -24, -48, -9),
+    trim: db('Trim', 0, -18, 12),
+    bass: hz('Low split', 160, 50, 740),
+    treble: hz('High split', 2800, 1100, 12000),
+    low: db('Low', 0, -12, 12),
+    mid: db('Mid', 0, -12, 12),
+    high: db('High', 0, -12, 12)
+  },
   shifter: {
     on: toggle,
     shift: number('Shift', 4, -900, 900, 'Hz', 900, {
@@ -849,6 +863,7 @@ const labels = {
   string: 'String',
   drive: 'Drive',
   compressor: 'Compressor',
+  lift: 'Lift',
   shifter: 'Frequency Shifter',
   chorus: 'Chorus',
   room: 'Room',
@@ -1016,8 +1031,17 @@ const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz')
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'shifter']
-const sharedEffects = ['compressor', 'chorus', 'echo', 'room']
-const stereoEffects = [...sharedEffects, 'shifter']
+// The order within each effect is also the monitor outlet number, starting at 1.
+const effectTaps = {
+  compressor: ['wet', 'detector'],
+  lift: ['wet', 'low', 'mid', 'high'],
+  chorus: ['wet'],
+  echo: ['wet'],
+  room: ['wet'],
+  shifter: ['wet']
+}
+const stereoEffects = Object.keys(effectTaps)
+const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))
 const effects = [...voiceEffects, ...sharedEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)
 // Reusing a definition object declares a common parameter. Identical
@@ -1092,6 +1116,7 @@ export {
   effectsFor,
   mixers,
   stereoEffects,
+  effectTaps,
   sharedEffects,
   filterEngines,
   ratioStops,

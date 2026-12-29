@@ -3,7 +3,7 @@ import { bandName, separated } from '../model/outlets.js'
 import {
   modulators,
   synths,
-  stereoEffects,
+  effectTaps,
   labels,
   canDrive,
   audioLinks,
@@ -159,8 +159,7 @@ function moduleActions(m) {
     return cmd(label, () => listen(m.id, band))
   }
   const list = []
-  if (stereoEffects.includes(m.kind)) list.push(listenTo('wet'))
-  if (m.kind === 'compressor') list.push(listenTo('detector'))
+  for (const band of effectTaps[m.kind] ?? []) list.push(listenTo(band))
   list.push(
     listenTo(),
     ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),

@@ -108,6 +108,7 @@ function monitor(nodeIds, announce) {
       timing = {},
       levels = {},
       compression = {},
+      lift = {},
       excursion = {},
       ringing = {},
       controls = {}
@@ -173,6 +174,12 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort + 18) {
         grains[key] = numbers.slice(i, i + value * 2)
         i += value * 2
+      } else if (type === scanPort + 19) {
+        lift[key] = {
+          gain: [value, numbers[i++], numbers[i++]],
+          dryEnergy: numbers[i++],
+          wetEnergy: numbers[i++]
+        }
       } else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
@@ -197,6 +204,7 @@ function monitor(nodeIds, announce) {
       cells,
       levels,
       compression,
+      lift,
       excursion,
       ringing,
       step,

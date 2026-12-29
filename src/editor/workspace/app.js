@@ -1,4 +1,4 @@
-import { stereoEffects } from '../../knf/patch/catalog.js'
+import { effectTaps } from '../../knf/patch/catalog.js'
 import { installControls } from '../fabric/controls.js'
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
@@ -80,8 +80,8 @@ function notify(type, object) {
         ((s.band === 'frame' || s.band === 'harmonics') && get(s.monitor).kind !== 'table') ||
         (['mode', 'bodyA', 'bodyB'].includes(s.band) && get(s.monitor).kind !== 'body') ||
         (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
-        (s.band === 'wet' && !stereoEffects.includes(get(s.monitor).kind)) ||
-        (s.band === 'detector' && get(s.monitor).kind !== 'compressor') ||
+        (Object.values(effectTaps).some((taps) => taps.includes(s.band)) &&
+          !effectTaps[get(s.monitor).kind]?.includes(s.band)) ||
         (s.band === 'partial' && get(s.monitor).kind !== 'bank') ||
         (['band', 'rest'].includes(s.band) && !hasBand(get(s.monitor))))
     )

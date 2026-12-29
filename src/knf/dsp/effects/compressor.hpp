@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/dynamics.hpp"
 #include "knf/dsp/effects/stereo.hpp"
 
 namespace knf::dsp {
@@ -12,18 +13,13 @@ struct compression_curve {
 
   // Positive attenuation in dB. The handles and the detector use the same knee.
   double reduction(double db) const noexcept {
-    const double x = db - threshold;
-    return slope * (x <= -3 ? 0 : x >= 3 ? x : (x + 3) * (x + 3) / 12);
+    return slope * soft_knee(db - threshold);
   }
 };
 
-struct compression_meter {
-  double detector{}, reduction{}, dry_energy{}, wet_energy{};
-};
-
 class compressor {
-  struct detector {
-    double low{}, power{};
+  struct detector : rms_detector {
+    double low{};
     double sample(double x, double cut, double average) noexcept;
   };
 

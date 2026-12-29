@@ -1,5 +1,5 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
-import { stereoEffects } from '../../knf/patch/catalog.js'
+import { effectTaps } from '../../knf/patch/catalog.js'
 import { symbol } from '../fabric/symbols.js'
 import {
   get,
@@ -95,8 +95,7 @@ function pressTap(e, id, band) {
 }
 
 function tapName(m, band) {
-  if (band === 'detector') return m.name + ' · detector'
-  if (band === 'wet') return m.name + ' · wet'
+  if (effectTaps[m.kind]?.includes(band)) return m.name + ' · ' + band
   if (band === 'input') return m.name + ' input'
   if (band === 'band' || band === 'rest') return outputName(m, band)
   if (band === 'frame') return 'Selected frame'
@@ -110,7 +109,7 @@ function tapName(m, band) {
   return m.name
 }
 
-function tap(m, band = stereoEffects.includes(m.kind) ? 'wet' : '') {
+function tap(m, band = effectTaps[m.kind]?.[0] ?? '') {
   const name = m.kind === 'feed' ? sendName(m) + ' → ' + get(m.to).name : tapName(m, band)
   const el = icon(
     'Listen to ' + name + ' alone',

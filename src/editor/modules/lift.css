@@ -1,0 +1,58 @@
+.rack-strip > .module.lift {
+  flex-basis: 340px;
+}
+.knf .lift :is(.band-levels, .band-splits) {
+  width: 100%;
+  flex: none;
+  justify-content: space-around;
+  --knf-button: 19px;
+  --knf-number-width: 48px;
+  gap: 2px;
+}
+.knf .lift .band-level {
+  gap: 1px;
+}
+.knf .band-level .kf-btn.icon.monitor {
+  width: auto;
+  gap: 3px;
+  padding-inline: 3px;
+  font-size: 10.5px;
+}
+.knf .lift .band-splits {
+  justify-content: space-evenly;
+  --knf-number-width: 66px;
+}
+.lift-plot {
+  --grid-x: 100%;
+  min-height: 54px;
+}
+.lift-plot .raise,
+.lift-plot .cut {
+  fill: var(--ink);
+  stroke: var(--ink);
+  fill-opacity: .24;
+}
+.lift-plot .cut {
+  stroke: var(--knf-blue);
+  fill: var(--knf-blue);
+}
+.lift-plot .dividers {
+  stroke: var(--knf-muted);
+  stroke-width: 1;
+}
+.lift-plot .node.divider {
+  width: 5px;
+  height: 15px;
+  background: var(--knf-label);
+  border-radius: 2px;
+}
+.lift-plot .node.balance {
+  width: 19px;
+  height: 5px;
+  border-radius: 2px;
+}
+@container (width < 310px) {
+  .band-level .monitor .kf-icon {
+    display: none;
+  }
+}

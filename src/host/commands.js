@@ -1,6 +1,6 @@
 import { all } from '../editor/model/patch.js'
 import { contact } from '../editor/model/contact.js'
-import { nodeIds, fields, shapes, limits } from '../knf/patch/catalog.js'
+import { nodeIds, fields, shapes, limits, effectTaps } from '../knf/patch/catalog.js'
 
 const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [kind, info.key]))
 
@@ -61,7 +61,12 @@ function commands() {
         return { type: m.type, pad: id(m.pad) }
       case 'listen':
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
-        if (m.band === 'detector') return { type: m.type, id: id(m.id), outlet: 2 }
+        if (effectTaps[types.get(m.id)])
+          return {
+            type: m.type,
+            id: id(m.id),
+            outlet: 1 + effectTaps[types.get(m.id)].indexOf(m.band)
+          }
         if (m.band === 'bodyA' || m.band === 'bodyB')
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
         if (m.band === 'band' || m.band === 'rest')
@@ -80,7 +85,7 @@ function commands() {
           id: id(m.id),
           outlet: ['frame', 'mode'].includes(m.band)
             ? 1 + (m.index ?? 0)
-            : Number(['input', 'wet'].includes(m.band))
+            : Number(m.band === 'input')
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }

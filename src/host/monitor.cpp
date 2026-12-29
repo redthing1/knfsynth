@@ -17,6 +17,7 @@ constexpr unsigned excursion_port = group_port + 3;
 constexpr unsigned damping_port = excursion_port + 2;
 constexpr unsigned compression_port = damping_port + 1;
 constexpr unsigned grains_port = compression_port + 1;
+constexpr unsigned lift_port = grains_port + 1;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -195,6 +196,16 @@ void monitor::compression(node_id id, const dsp::compression_meter& meter) noexc
   if (begin(compression_port, id, 4)) {
     data[end++] = meter.detector;
     data[end++] = meter.reduction;
+    data[end++] = meter.dry_energy;
+    data[end++] = meter.wet_energy;
+  }
+}
+
+void monitor::lift(node_id id, const dsp::lift_meter& meter) noexcept {
+  if (begin(lift_port, id, 5)) {
+    for (double gain : meter.gain) {
+      data[end++] = gain;
+    }
     data[end++] = meter.dry_energy;
     data[end++] = meter.wet_energy;
   }

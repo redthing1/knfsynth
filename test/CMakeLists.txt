@@ -28,6 +28,7 @@ add_executable(knf_test
   knf/main.cpp
   knf/effects.cpp
   knf/compressor.cpp
+  knf/lift.cpp
   knf/follower.cpp
   knf/room.cpp
   knf/shifter.cpp

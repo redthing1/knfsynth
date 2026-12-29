@@ -18,6 +18,8 @@ struct modal_energy;
 class chorus;
 class compressor;
 struct compression_meter;
+struct lift_meter;
+class lift;
 class delay;
 class room;
 class shifter;
@@ -86,6 +88,7 @@ class effect {
       string_state,
       chorus,
       compressor,
+      lift,
       delay,
       shifter,
       room>
@@ -108,6 +111,7 @@ public:
   ) noexcept;
   input_range take_drive(unsigned slot) noexcept;
   compression_meter take_compression(unsigned slot) noexcept;
+  lift_meter take_lift(unsigned slot) noexcept;
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;

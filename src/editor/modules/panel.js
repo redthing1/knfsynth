@@ -49,6 +49,7 @@ import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { compressor } from './compressor.js'
+import { lift } from './lift.js'
 import { filterBody } from './filter/editor.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
@@ -296,6 +297,8 @@ function dials(m, big) {
       return ['drive', 'tilt', 'tone', 'trim', 'mix']
     case 'compressor':
       return ['threshold', 'ratio', 'a', 'r', 'mix', 'trim']
+    case 'lift':
+      return ['mix', 'speed', 'up', 'down', 'threshold', 'trim']
     case 'room':
       return ['size', 'decay', 'damp', 'mix']
     case 'chorus':
@@ -309,6 +312,7 @@ function dials(m, big) {
 
 function moduleBody(m, big) {
   if (m.kind === 'compressor') return compressor(m)
+  if (m.kind === 'lift') return lift(m)
   if (m.kind === 'amp') return envelope.controls(m, big)
   if (filterEngines.includes(m.kind)) return filterBody(m, big)
   if (m.kind === 'contact') return contactBody(m, big)
