@@ -157,8 +157,9 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
     resumed = mode == phase_mode::resume ? active : 0;
     next_frame = -1;
   }
+  walk.first = quantum;
   if (!resumed) {
-    walk = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
+    walk.position = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
   }
   active = 0;
   launch_first = launch_count = 0;
@@ -247,6 +248,21 @@ std::span<const phase_motion> oscillator_bank::modulation_history::measure(
   return moving ? motion : std::span<const phase_motion>{};
 }
 
+double oscillator_bank::drift_clock::advance(const render_slice& slice, double speed) noexcept {
+  const double increment = speed / slice.rate;
+  if (slice.elapsed <= first || increment != step) {
+    first = slice.elapsed;
+    start = position;
+    step = increment;
+  }
+
+  // sample the midpoint once for the whole interval. only commit the time
+  // already rendered, since another gate can end the interval at any sample.
+  const unsigned played = slice.elapsed - first + slice.frames;
+  position = start + played * step;
+  return start + .5 * (played + slice.remaining) * step;
+}
+
 void oscillator_bank::render(
     module_view model,
     const render_slice& slice,
@@ -260,15 +276,12 @@ void oscillator_bank::render(
   const double travel = table.step.travel;
   const auto& m = model.values;
   auto& centre = members.front();
-  const double cursor = walk;
   auto base = slice;
+  const double cursor = m.wander() ? walk.advance(slice, m.wander_rate()) : -1;
   if (m.wander()) {
     base.hz *= std::exp2(m.wander() * drift(0, cursor) / 1200.);
-    // a host may deliver one control period in many pieces. all pieces
-    // see the same pitch, even during a change of rate.
-    if (!slice.remaining) {
-      walk += (slice.frames + slice.elapsed) * m.wander_rate() / slice.rate;
-    }
+  } else {
+    walk.first = quantum;
   }
 
   std::array<phase_motion, quantum> speeds;

@@ -191,7 +191,14 @@ class oscillator_bank {
   std::array<std::uint8_t, slots> launch_ticks{};
   std::uint8_t launch_first{}, launch_count{};
   std::int64_t next_frame{-1};
-  double walk{};
+
+  struct drift_clock {
+    double position{}, start{}, step{};
+    unsigned first{quantum};
+
+    double advance(const render_slice&, double speed) noexcept;
+  } walk;
+
   classic_state classic{};
   pulse_state contour{};
 
@@ -229,7 +236,7 @@ public:
   }
 
   double wander_cursor() const noexcept {
-    return walk;
+    return walk.position;
   }
 
   table_position position() const noexcept {

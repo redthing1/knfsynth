@@ -71,6 +71,32 @@ void launch_phases() {
   CHECK(bank.launch().empty());
 }
 
+void wander_time() {
+  oscillator_bank one, split;
+  source_output a{}, b{};
+  auto m = defaults(module_kind::osc);
+  m[param::wander] = 8;
+  m[param::wander_rate] = 2.5;
+  one.reset(phase_mode::free, 71);
+  split.reset(phase_mode::free, 71);
+  const auto initial = one.wander_cursor();
+
+  one.render({m, {}}, {48000, 440, 0, 64}, nullptr, a);
+  split.render({m, {}}, {48000, 440, 0, 17, 0, 47}, nullptr, b);
+  CHECK(std::equal(b.audio.begin(), b.audio.begin() + 17, a.audio.begin()));
+  split.render({m, {}}, {48000, 440, 0, 47, 17, 0}, nullptr, b);
+  CHECK(std::equal(b.audio.begin(), b.audio.begin() + 47, a.audio.begin() + 17));
+  CHECK(split.wander_cursor() == one.wander_cursor());
+
+  // an unrelated gate ends the interval early and the next interval starts
+  // at another speed. the oscillator has still played the first 19 samples.
+  split.render({m, {}}, {48000, 440, 0, 19, 0, 45}, nullptr, b);
+  m[param::wander_rate] = 1.75;
+  split.render({m, {}}, {48000, 440, 0, 41}, nullptr, b);
+  const double distance = (83 * 2.5 + 41 * 1.75) / 48000.;
+  CHECK(std::abs(split.wander_cursor() - initial - distance) < 2.e-11);
+}
+
 void coincident() {
   const render_slice slice{48000, 547, 0, quantum};
   auto m = defaults(module_kind::osc);
@@ -157,6 +183,7 @@ void centre_clock(module_kind kind) {
 void check_unison() {
   paired_cycles();
   launch_phases();
+  wander_time();
   coincident();
   for (auto kind :
        {module_kind::osc, module_kind::wave, module_kind::pulse, module_kind::formant}) {
