@@ -5,6 +5,35 @@ import { part, editor, get } from './context.js'
 import { trackSurface } from './resize.js'
 import { into, editorRegion, showEditor } from './scroll.js'
 
+// The patch is already the undo key. Keep the view alongside it only
+// while that history entry exists, with no module or DOM references.
+const bookmarks = new WeakMap()
+
+export function markFocus(patch, returnFrom) {
+  const { session: s, view: v } = editor
+  if (!patch || !v.focus || v.together) return
+  bookmarks.set(patch, {
+    focus: v.focus,
+    pad: s.pad,
+    drawing: v.drawingId,
+    scroll: v.drawingId ? $('#editors').scrollTop : 0,
+    returnFrom
+  })
+}
+
+export function restoreFocus(previous) {
+  const { session: s, view: v } = editor
+  const mark = bookmarks.get(s.p)
+  if (!mark || mark.pad !== s.pad || v.together || !get(mark.focus)) return
+  // Follow a disappearing editor back to its origin. Redo can take us
+  // forward again, unless the player has moved on to a different module.
+  if (get(v.focus) && mark.returnFrom !== v.focus) return
+  markFocus(previous, mark.focus)
+  v.focus = mark.focus
+  v.drawingId = mark.drawing
+  if (mark.drawing) v.scroll.Drawing = mark.scroll
+}
+
 function toggleMap(value) {
   const work = $('#work')
   const open = value ?? !work.classList.contains('show-map')

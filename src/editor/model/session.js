@@ -344,7 +344,7 @@ class Session {
     this.state.p = snap.p
     // redo creates the copy again, at the original's current position.
     const phases = redo ? snap.phases : undefined
-    this.refresh({ edits: changes(before, this.p), follow: snap.follow, phases })
+    this.refresh({ edits: changes(before, this.p), follow: snap.follow, phases, previous: before })
   }
   reset() {
     this.edit('Reset patch', () => {

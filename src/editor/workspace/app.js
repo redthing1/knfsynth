@@ -31,7 +31,7 @@ import { get, param, editor, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
 import { save, openFile } from './files.js'
 import { browse } from '../library/browser.js'
-import { reveal, toggleMap, selected } from './focus.js'
+import { reveal, toggleMap, selected, markFocus, restoreFocus } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
 import {
@@ -63,6 +63,7 @@ function notify(type, object) {
   if (type === 'history' || type === 'structure' || type === 'settle')
     editor.audio.commit?.(object?.follow)
   if (type === 'history') {
+    markFocus(object.before)
     learnMacro(object.before)
     historyButtons()
     if (object.tuned) showPattern()
@@ -79,6 +80,7 @@ function notify(type, object) {
       routeDetail.close()
       editor.documents.reframe(object.replace)
     }
+    if (object.previous) restoreFocus(object.previous)
     validateMonitor()
     // settle pins and module selections before the host takes its snapshot.
     if (!object.swapped || !swapEditor(object.swapped)) draw()
