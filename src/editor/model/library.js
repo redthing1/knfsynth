@@ -2,7 +2,7 @@ import { audioLinks, labels } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { media } from './material.js'
 import { meterOf, signature } from './meter.js'
-import { sourceTree } from './oscillators.js'
+import { sourceTree, audioGraph } from './oscillators.js'
 import { copy, chainNodes } from './patch.js'
 
 export const library = new Map()
@@ -53,15 +53,19 @@ function ingredients(p) {
 
     const pad = p.pads.find((d) => d.id === part.pad)
     const owner = { part: part.name, pad: pad?.name, main: pad?.main, alt: pad?.alt }
-    for (const { source, target, depth, size } of sourceTree(part)) {
+    const graph = audioGraph(part)
+    for (const { wire } of graph.edges) {
+      const mode = audioLinks[wire.link]
+      words.add(mode.name)
+      words.add(mode.short)
+    }
+    for (const { source, depth, size } of sourceTree(part)) {
       module(source)
-      const { id, name, kind, link } = source
-      if (target) {
-        const mode = audioLinks[link]
-        words.add(mode.name)
-        words.add(mode.short)
-      }
-      sources.push({ id, name, kind, owner, link, to: target?.name, size, depth })
+      const { id, name, kind } = source
+      const outputs = graph.edges
+        .filter(({ from }) => from === source)
+        .map(({ wire, to }) => ({ link: wire.link, to: to.name }))
+      sources.push({ id, name, kind, owner, outputs, size, depth })
     }
     effects(part.fx, owner)
   }

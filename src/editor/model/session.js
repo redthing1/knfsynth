@@ -43,7 +43,11 @@ function writePhrase(seq, { steps, meter, events }) {
   return seq
 }
 
-const withPhrase = (p, next) => ({ ...p, serial: next.serial, seq: writePhrase({ ...p.seq }, next) })
+const withPhrase = (p, next) => ({
+  ...p,
+  serial: next.serial,
+  seq: writePhrase({ ...p.seq }, next)
+})
 
 // An undo should only rewind automation targets that this edit actually moved.
 // Decide that once, while both sides of the edit still have their original values.
@@ -133,6 +137,8 @@ class Session {
     return node?.kind === 'lane' ? node : null
   }
   panelId(id) {
+    const node = this.byId.get(id)
+    if (node?.kind === 'wire') return node.from
     const lane = this.laneFor(id)
     return lane ? chain.locate(this.p, lane).stage.id : id
   }
@@ -525,7 +531,7 @@ class Session {
       return this.alternateUnits(this.byId.get(m.to), m.key)
     }
     // the current stroke can change the oscillator's input mode.
-    if (key !== 'depth' || !m.to) return
+    if (key !== 'depth' || m.kind !== 'wire') return
     return () => inputUnits(this.val(m, 'link'))
   }
   param(m, k) {

@@ -9,6 +9,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { isolate } = require('../../src/editor/model/harmonics.js')
+const { addWire } = require('../../src/editor/model/oscillators.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { copyScan } = require('../../src/editor/model/scans.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -272,11 +273,12 @@ test('assigning and moving the group under a held key preserves its phase and sc
 test('the complete oscillator keeps driving linked tuning, FM, sync and ring modulation', () => {
   const { p, b, m } = sweep()
   const carrier = addSource(p, b, 'osc', { follows: m.id, ratio: 1.5 })
-  Object.assign(m, { to: carrier.id, depth: 73, unison: 4, pitch: 7 })
+  const wire = addWire(p, b, m, carrier, { depth: 73 })
+  Object.assign(m, { unison: 4, pitch: 7 })
   const lane = groups.addBand(p, b, m, 'Muted')
   lane.on = 0
   for (const link of [0, 1, 2, 3]) {
-    m.link = link
+    wire.link = link
     delete m.cycles.group
     const plain = play(p, carrier)(8013)
     m.cycles.group = [1, 9]

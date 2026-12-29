@@ -56,7 +56,13 @@ function signalChain(b) {
   return line
 }
 const afterSources = (b) => signalChain(b).find((m) => m.kind !== 'groups')
-const constituents = (p) => [...p.sources, ...chainNodes(p.fx), p.amp, ...(p.sends || [])]
+const constituents = (p) => [
+  ...p.sources,
+  ...(p.wires || []),
+  ...chainNodes(p.fx),
+  p.amp,
+  ...(p.sends || [])
+]
 const modules = (p) => [
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
   ...p.mods,
@@ -91,7 +97,15 @@ const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
-const partTypes = new Set([...synths, ...effectsFor(true), ...mixers, 'lane', 'amp', 'feed'])
+const partTypes = new Set([
+  ...synths,
+  ...effectsFor(true),
+  ...mixers,
+  'lane',
+  'amp',
+  'feed',
+  'wire'
+])
 const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'main'])
 const targetTypes = new Set([...audioTypes, ...motionTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
@@ -128,6 +142,10 @@ function spec(p, m, k) {
   return m.kind === 'macro' && k === 'value' ? { ...d, name: m.name } : d
 }
 
+export function wireName(from, to) {
+  return from.name + ' → ' + (to?.name || 'Unpatched')
+}
+
 function title(p, m, k) {
   if (m.kind === 'route') {
     const source = motionSource(lookup(p, m.from))
@@ -138,7 +156,12 @@ function title(p, m, k) {
   const b = partOf(p, m.id),
     cap = spec(p, m, k)?.name
   const input = m.kind === 'feed' && m.from ? outletName(lookup(p, m.from), m.outlet) : ''
-  const name = m.kind === 'feed' ? lookup(p, m.to)?.name : m.name
+  const name =
+    m.kind === 'wire'
+      ? wireName(lookup(p, m.from), lookup(p, m.to))
+      : m.kind === 'feed'
+        ? lookup(p, m.to)?.name
+        : m.name
   return [
     b && m !== b && name !== b.name ? b.name : '',
     input,

@@ -4,6 +4,7 @@ const a = require('node:assert/strict')
 const { hasLevel, oscillatorUse } = require('../../src/editor/model/assignment.js')
 const {
   canFeed,
+  audioGraph,
   oscillatorPath,
   oscillatorLines
 } = require('../../src/editor/model/oscillators.js')
@@ -190,7 +191,7 @@ test('Operator order is independent of signal order and cannot create cycles', (
   a.equal(canFeed(b, z, x), true)
   b.sources.reverse()
   roundtrip(p)
-  x.to = z.id
+  b.wires[0].to = z.id
   a.throws(() => roundtrip(p), /routing/)
 })
 
@@ -216,8 +217,14 @@ test('Trace any oscillator to its mix point and stop at an ambiguous input', () 
   a.deepEqual(order(extra), [extra, middle, carrier])
   a.deepEqual(oscillatorPath(b, carrier)[0].inputs, [source, extra])
   a.deepEqual(order(b.amp), [])
-  a.deepEqual(oscillatorLines(b, tail).branches, [extra])
-  a.deepEqual(oscillatorLines(b, extra).branches, [source, tail])
+  a.deepEqual(
+    oscillatorLines(b, tail).branches.map((e) => e.from),
+    [extra]
+  )
+  a.deepEqual(
+    oscillatorLines(b, extra).branches.map((e) => e.from),
+    [source, tail]
+  )
   a.deepEqual(
     oscillatorLines(b, b.amp)
       .byOutput.get(carrier)
@@ -257,7 +264,7 @@ test('The direct contribution follows the range of a modulation', () => {
   a.equal(hasLevel(s, op), true)
   a.equal(oscillatorUse(s, op, 'stereo').idle, false)
   s.update(gain, 'on', 0)
-  s.update(op, 'link', 2)
+  s.update(s.byId.get(b.wires[0].id), 'link', 2)
   a.equal(oscillatorUse(s, op, 'detune').idle, true)
   s.update(op, 'level', 47)
   a.equal(oscillatorUse(s, op, 'detune').idle, false)
@@ -266,7 +273,7 @@ test('The direct contribution follows the range of a modulation', () => {
 test('A Drum stroke can take the operator into the mix on its own', () => {
   const s = new Session(library.get('kit').open().patch)
   const b = shell(s.p)
-  const op = b.sources.find((o) => o.to)
+  const op = s.byId.get(b.wires[0].from)
   s.select(b.pad, 'A')
   s.update(op, 'level', 0)
   a.equal(hasLevel(s, op), false)
@@ -287,11 +294,12 @@ test('Changing and saving an engine parks its modulation, audio input and local 
   p.local[b.pad + 'B'][l.id + '.amount'] = -50
   p.local[b.pad + 'B'][id + '.skew'] = 81
   replace(p, m, 'noise')
-  a.equal(b.sources[1].to, '')
+  a.deepEqual(audioGraph(b).edges, [])
+  a.equal(b.wires[0].to, id)
   a.ok(!lookup(p, l.id))
   p = roundtrip(p)
   replace(p, lookup(p, id), 'osc')
-  a.equal(shell(p).sources[1].to, id)
+  a.equal(audioGraph(shell(p)).edges[0].to.id, id)
   a.equal(p.local[b.pad + 'B'][id + '.skew'], 81)
   a.equal(p.local[b.pad + 'B'][l.id + '.amount'], -50)
   a.equal(lookup(p, l.id).from, from.id)
@@ -311,10 +319,6 @@ test('A parked engine uses the same modulation sources and depth limits as the l
     (v) => (v.parked.find((l) => l.id === route.id).from = part.id),
     (v) => (v.parked.find((l) => l.id === route.id).via = 'loop'),
     (v) => (v.parked.find((l) => l.id === route.id).amount = 10000),
-    (v) => (v.outgoing = [wires(p).sources[0].id]),
-    (v) => (v.outgoing = [osc.id]),
-    (v) => v.outgoing.push(...v.outgoing),
-    (v) => (v.to = part.amp.id),
     (v) => (v.follows = part.amp.id),
     (v) => (v.followers = [part.amp.id])
   ]) {
@@ -322,8 +326,16 @@ test('A parked engine uses the same modulation sources and depth limits as the l
     change(shell(file).sources[0].variants.osc)
     a.throws(() => media.open(file), /Invalid/)
   }
+  for (const target of [wires(p).sources[0].id, part.sources[1].id, part.amp.id]) {
+    const file = clone(p)
+    shell(file).wires[0].to = target
+    a.throws(() => media.open(file), /Invalid/)
+  }
+  const duplicate = clone(p)
+  shell(duplicate).wires.push({ ...part.wires[0], id: 'n999' })
+  a.throws(() => media.open(duplicate), /Invalid/)
   remove(p, part.sources[1])
-  a.deepEqual(osc.variants.osc.outgoing, [])
+  a.equal(part.wires?.length || 0, 0)
   roundtrip(p)
 })
 
@@ -334,11 +346,11 @@ test('An independent part keeps internal wiring. Shared modulation stays shared 
   const data = copyParts(p, [b], 'shared')
   const q = paste(p, data, '', true)
   a.equal(n, p.mods.length)
-  a.equal(q.sources[1].to, q.sources[0].id)
-  a.notEqual(q.sources[1].to, b.sources[0].id)
+  a.equal(q.wires[0].to, q.sources[0].id)
+  a.notEqual(q.wires[0].to, b.sources[0].id)
   const independent = paste(p, data)
   a.ok(p.mods.length > n)
-  const input = (o) => incoming(p, o.sources[1].id, 'depth')[0].from
+  const input = (o) => incoming(p, o.wires[0].id, 'depth')[0].from
   a.equal(input(q), input(b))
   a.notEqual(input(independent), input(b))
   roundtrip(p)
@@ -372,7 +384,7 @@ test('Copies keep the other engine, its local controls and its operator chain on
   a.equal(lookup(q, out.via).name, 'Edge')
   a.equal(read(q, out, 'amount', d.id + 'B'), -43)
   a.equal(read(q, fresh, 'skew', d.id + 'B'), 71)
-  a.equal(copy.sources[1].to, fresh.id)
+  a.equal(copy.wires[0].to, fresh.id)
   a.equal(m.kind, 'noise')
   const common = paste(p, copyParts(p, [b]), b.pad, true)
   replace(p, common.sources[0], 'osc')
@@ -380,7 +392,7 @@ test('Copies keep the other engine, its local controls and its operator chain on
   a.equal(shared.via, via.id)
   a.notEqual(shared.id, r.id)
   a.equal(read(p, shared, 'amount', scope), -43)
-  a.equal(common.sources[1].to, common.sources[0].id)
+  a.equal(common.wires[0].to, common.sources[0].id)
   const plain = paste(p, copyParts(p, [b], 'shared'), b.pad)
   replace(p, plain.sources[0], 'osc')
   a.equal(p.local[scope][plain.sources[0].id + '.skew'], undefined)
@@ -479,7 +491,7 @@ test('Bad imports fail before entering the editor or render thread', () => {
     (p) => (p.links[2].amount = Infinity),
     (p) => (p.seq.events[0].holds = { broken: 1 }),
     (p) => (p.seq.events[0].step = -1),
-    (p) => (p.parts[0].sources[0].to = p.parts[0].sources[1].id),
+    (p) => (p.parts[0].wires[0].to = p.parts[0].sources[1].id),
     (p) => (p.local = { noSuchStroke: {} })
   ]) {
     const p = library.get('bass').open().patch

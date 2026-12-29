@@ -5,7 +5,14 @@ import { addSource } from './compose.js'
 import { groups } from './groups.js'
 import { replace, exchangePlan } from './exchange.js'
 import { copy, lookup, partEnabled, read, unique, write } from './patch.js'
-import { canFeed, canFollow, inputSettings } from './oscillators.js'
+import {
+  addWire,
+  canFeed,
+  canFollow,
+  inputSettings,
+  wireBetween,
+  wiresFrom
+} from './oscillators.js'
 import { validate } from './material.js'
 import { addTone, copyInsert, pasteInsert, pasteSource } from './transfer.js'
 
@@ -78,9 +85,26 @@ function addingSource(s, part, target, title, make) {
 }
 
 export function sourceChoice(s, part, kind, target = null, mode = 0) {
-  const settings = target ? inputSettings(kind, mode) : {}
-  return addingSource(s, part, target, 'Add ' + labels[kind], (p, owner, receiver) => {
-    const node = addSource(p, owner, kind, settings, receiver)
+  if (target) return extensionChoice(s, part, target, kind, true, mode)
+  return addingSource(s, part, null, 'Add ' + labels[kind], (p, owner) => {
+    const node = addSource(p, owner, kind)
+    return { node, sources: [node] }
+  })
+}
+
+// adding an input starts it silent at the mixer. adding a receiver leaves
+// the existing oscillator's direct level alone. moving an end keeps its controls.
+export function extensionChoice(s, part, pivot, kind, input, mode, selected) {
+  const settings = inputSettings(kind, mode)
+  return addingSource(s, part, pivot, 'Add ' + labels[kind], (p, owner, fixed) => {
+    const receiver = audioLinks[mode].id === 'sync' ? { ratio: 1.5 } : {}
+    const node = addSource(p, owner, kind, input ? { ...settings.source, level: 0 } : receiver)
+    const [from, to] = input ? [node, fixed] : [fixed, node]
+    if (selected) {
+      const wire = owner.wires.find((w) => w.id === selected.id)
+      wire.from = from.id
+      wire.to = to.id
+    } else addWire(p, owner, from, to, settings.wire)
     return { node, sources: [node] }
   })
 }
@@ -159,29 +183,47 @@ export function pasteSourceChoice(s, part, bundle, target, mode) {
 
 // wiring belongs to the part. each stroke may play the same connection
 // differently, so an existing wire needs only a parameter change.
-export function feedChoice(s, source, target, mode) {
+export function feedChoice(s, source, target, mode, selected) {
   const part = s.owners.get(source.id)
   if (
     !part?.sources.includes(source) ||
     (target && (!part.sources.includes(target) || !canFeed(part, source, target)))
   )
-    throw Error('Choose another oscillator in the same part')
+    throw Error('Choose an independent oscillator in this part')
   if (mode != null && !audioLinks[mode]) throw Error('Choose an input type')
+
+  const outputs = wiresFrom(part, source)
+  const existing = target && wireBetween(part, source, target)
+  const free = target ? outputs.find((w) => !w.to) : outputs.length === 1 && outputs[0]
+  const wire = selected || existing || free
+  if ((wire && !part.wires?.includes(wire)) || (!target && !wire))
+    throw Error('Choose a connection')
+  if (existing && existing !== wire) throw Error('Already connected')
 
   const to = target?.id || ''
   const scope = s.scopeFor(source)
-  const name = target ? 'Connect oscillator' : 'Disconnect oscillator'
-  const wire = choice(s, part, name, (p, owner) => {
-    const m = owner.sources.find((node) => node.id === source.id)
-    m.to = to
-    if (mode != null && read(p, m, 'link', scope) !== mode) write(p, m, 'link', mode, scope)
+  const action = target ? 'Connect oscillator' : 'Disconnect oscillator'
+  const result = choice(s, part, action, (p, owner) => {
+    if (!wire) {
+      const from = owner.sources.find((m) => m.id === source.id)
+      const receiver = owner.sources.find((m) => m.id === to)
+      const options = inputSettings(source.kind, mode ?? 0).wire
+      return s.localize(addWire(p, owner, from, receiver, options), owner.pad, p)
+    }
+    const current = owner.wires.find((w) => w.id === wire.id)
+    current.from = source.id
+    current.to = to
+    if (mode != null && read(p, current, 'link', scope) !== mode)
+      write(p, current, 'link', mode, scope)
+    return current
   })
-  if (source.to === to) {
-    wire.commit = () => {
-      if (mode != null) s.update(source, 'link', mode)
+  if (wire?.from === source.id && wire.to === to) {
+    result.commit = () => {
+      if (mode != null) s.update(wire, 'link', mode)
+      return wire
     }
   }
-  return wire
+  return result
 }
 
 function processorChoice(s, target, action, { index, band, parallel }, make) {

@@ -29,8 +29,16 @@ const pair = {
   also: ['mode']
 }
 const tone = { id: 'tone', label: 'Tone' }
-const stack = { pages: [tone, unison], shared: ['level', 'pan', 'depth'] }
-const table = { ...stack, pages: [...stack.pages, scan, groupScan] }
+const tuning = ['pitch', 'ratio', 'offsetHz']
+const wires = {
+  id: 'wires',
+  label: 'Links',
+  dials: tuning,
+  also: tuning
+}
+const tones = [tone, unison]
+const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
+const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
 
 export function scopeMode(source, view) {
@@ -46,7 +54,8 @@ export function pagesFor(m) {
 
 // stay on the current page when the requested dial or handle is already there.
 export function pageForField(layout, current, key) {
-  if (layout.shared.includes(key) || layout.pages[current].also?.includes(key)) return current
+  const page = layout.pages[current]
+  if (layout.shared.includes(key) || page.also?.includes(key)) return current
   return Math.max(
     0,
     layout.pages.findIndex((page) => page.owns?.(key))

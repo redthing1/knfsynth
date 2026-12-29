@@ -11,6 +11,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
+import { wiresFrom } from './oscillators.js'
 import { bipolar, motionSource } from './patch.js'
 
 // moving a chain to the stereo bus preserves settings for the return trip.
@@ -148,19 +149,23 @@ const scanControl = (m, key) =>
 
 export function tracksUsage(m, key) {
   return (
-    canDrive(m) &&
-    (key === 'depth' || key === 'duty' || Object.hasOwn(stackControls, key) || scanControl(m, key))
+    (m.kind === 'wire' && key === 'depth') ||
+    (canDrive(m) && (key === 'duty' || Object.hasOwn(stackControls, key) || scanControl(m, key)))
   )
 }
 
 export function oscillatorUse(s, m, key) {
+  if (m.kind === 'wire' && key === 'depth') {
+    if (!m.to) return { idle: true, label: 'No target' }
+    const target = s.byId.get(m.to)
+    if (!canDrive(target) || !canDrive(s.byId.get(m.from))) return { idle: true, label: 'Parked' }
+    return { label: audioLinks[s.val(m, 'link')].short + ' → ' + target.name }
+  }
   if (!canDrive(m)) return
   if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))
     return { idle: true, label: 'Pulse is at zero' }
-  if (key === 'depth' && !m.to) return { idle: true, label: 'No target' }
-  const mode = m.to && audioLinks[s.val(m, 'link')]
-  if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
-  if (mode && key === 'level') return { label: 'Direct level' }
+  const outputs = wiresFrom(s.owners.get(m.id), m).filter((w) => canDrive(s.byId.get(w.to)))
+  if (outputs.length && key === 'level') return { label: 'Direct level' }
   if (scanControl(m, key)) {
     const group = isGroupControl(key)
     const path = mainKey(key)
@@ -187,8 +192,8 @@ export function oscillatorUse(s, m, key) {
   if (key !== 'unison' && voices === 1) return { idle: true, label: 'One voice' }
   if (key === 'weight' && voices < 3) return { idle: true, label: 'Needs 3+ voices' }
   if (key === 'spacing' && voices < 4) return { idle: true, label: 'Needs 4+ voices' }
-  const clock = mode?.id === 'sync'
-  if (mode && (clock || key === 'stereo')) {
+  const clock = outputs.every((w) => audioLinks[s.val(w, 'link')].id === 'sync')
+  if (outputs.length && (clock || key === 'stereo')) {
     const audible = hasLevel(s, m)
     return {
       idle: !audible,

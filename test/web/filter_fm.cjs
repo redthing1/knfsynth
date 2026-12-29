@@ -19,6 +19,7 @@ const {
 const { chain } = require('../../src/editor/model/chain.js')
 const { validate, media } = require('../../src/editor/model/material.js')
 const { groups } = require('../../src/editor/model/groups.js')
+const { inputsOf } = require('../../src/editor/model/oscillators.js')
 
 function start(kind = 'transistor', before = false) {
   const p = build('Sidebands')
@@ -143,8 +144,10 @@ test('Borrowing a split copies a shared FM dependency once and silences the dire
   assert.equal(copies.length, 3)
   assert.ok(copies.every((node) => node.level === 0))
   assert.ok(other.links.some((l) => l.to === input && l.key === 'level' && !l.on))
-  assert.ok(copies.some((node) => node.to === input && node.kind === mod.kind))
-  assert.ok(copies.some((node) => node.id === copies.find((m) => m.id === input).follows))
+  const receiver = copies.find((node) => node.id === input)
+  const inputs = inputsOf(destination, receiver)
+  assert.ok(copies.some((node) => inputs.includes(node) && node.kind === mod.kind))
+  assert.ok(copies.some((node) => node.id === receiver.follows))
   const copy = paste(other, copyParts(p, [part]))
   assert.equal(copy.fx[0].lanes[0].fx[0].driver, copy.sources[1].id)
   validate(other)

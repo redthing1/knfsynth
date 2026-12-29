@@ -1,4 +1,5 @@
 import { clean } from './cleanup.js'
+import { addWire } from './oscillators.js'
 import {
   labels,
   motionProcessors,
@@ -52,7 +53,7 @@ function addPart(p, kind = 'osc', name = '', pad = '', src = {}, amp = {}) {
   return b
 }
 
-function addSource(p, b, kind = 'osc', options = {}, to) {
+function addSource(p, b, kind = 'osc', options = {}, to, wire) {
   if (b.sources.length >= limits.chain) throw Error('No free sources')
   if (to && (!b.sources.includes(to) || !canDrive(to) || !canDrive({ kind })))
     throw Error('Choose a receiving oscillator in the same part')
@@ -62,11 +63,11 @@ function addSource(p, b, kind = 'osc', options = {}, to) {
     unique(b.sources, labels[kind]),
     kind === 'take' && b.pad ? { track: 0, ...options } : options
   )
+  b.sources.push(m)
   if (to) {
-    m.to = to.id
+    addWire(p, b, m, to, wire)
     m.level = 0
   }
-  b.sources.push(m)
   return m
 }
 
@@ -189,7 +190,7 @@ function remove(p, m) {
     clean(p)
     return true
   }
-  const list = [p.parts, p.mods, p.links, p.seq.events, b?.sources, b?.sends].find((a) =>
+  const list = [p.parts, p.mods, p.links, p.seq.events, b?.sources, b?.sends, b?.wires].find((a) =>
     a?.includes(m)
   )
   if (

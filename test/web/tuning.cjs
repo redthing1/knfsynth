@@ -20,7 +20,7 @@ const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { branch } = require('../../src/editor/model/branch.js')
 const { companionChoice, tuningChoice } = require('../../src/editor/model/choices.js')
 const { keyIntervals } = require('../../src/editor/model/intervals.js')
-const { canFollow } = require('../../src/editor/model/oscillators.js')
+const { addWire, canFollow } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 
@@ -59,17 +59,17 @@ test('a matching sub keeps tone and its gestures without copying the stack or FM
   Object.assign(top, { sub: 20, phase: 35, restart: 1, pan: 28, width: 12 })
   Object.assign(top, { unison: 8, detune: 21, wander: 3 })
   const carrier = addSource(p, b, 'formant')
-  top.to = carrier.id
+  const wire = addWire(p, b, top, carrier)
   top.follows = carrier.id
-  addSource(p, b, 'pulse', { link: 1 }, top)
+  addSource(p, b, 'pulse', {}, top, { link: 1 })
   const via = addMod(p, 'macro', 'Touch')
   const motion = route(p, 'velocity', top, 'skew', -27, via, {
     viaAmount: 43,
     curve: -25,
     scale: 1
   })
-  for (const key of ['pitch', 'phase', 'depth', 'pan', 'sub', 'detune'])
-    route(p, 'wheel', top, key, 1)
+  for (const key of ['pitch', 'phase', 'pan', 'sub', 'detune']) route(p, 'wheel', top, key, 1)
+  route(p, 'wheel', wire, 'depth', 1)
 
   const s = new Session(p)
   const current = s.byId.get(top.id)
@@ -187,8 +187,7 @@ test('pitch and audio can run in opposite directions but neither graph admits a 
   const high = addSource(p, b, 'osc', { follows: low.id, pitch: 12, level: 0 })
   assert.equal(canFollow(b, top, high), false)
   assert.throws(() => tuningChoice(s, top, high))
-  low.to = top.id
-  low.depth = 21
+  addWire(p, b, low, top, { depth: 21 })
   low.level = 0
 
   const linked = play(p)()

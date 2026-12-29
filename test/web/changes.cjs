@@ -5,8 +5,9 @@ const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { samePhrase } = require('../../src/editor/model/changes.js')
 const { addPart, publish, remove, addEvent } = require('../../src/editor/model/compose.js')
+const { create } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
-const { copy, lookup } = require('../../src/editor/model/patch.js')
+const { copy, lookup, uid } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { colors, limits } = require('../../src/knf/patch/catalog.js')
 
@@ -113,8 +114,9 @@ test('a rejected structural edit leaves both the document and history intact', (
   assert.throws(
     () =>
       s.edit('Bad cable', (p) => {
-        const source = p.parts[0].sources[0]
-        source.to = source.id
+        const part = p.parts[0]
+        const { id } = part.sources[0]
+        part.wires = [create('wire', uid(p), '', { from: id, to: id })]
       }),
     /routing/
   )

@@ -6,6 +6,7 @@ const { sourceTrace } = require('../../src/editor/modules/source_trace.js')
 const { canvas } = require('../../src/editor/fabric/plot.js')
 const { addEvent, addMod, addSource } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
+const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { envelopeTimes, scaledTime, partClock } = require('../../src/editor/model/timing.js')
 const { defs, limits, waveStops } = require('../../src/knf/patch/catalog.js')
@@ -169,17 +170,21 @@ test('Peak follows each oscillator tuning and the plotted gain matches the playe
 
 test('a linked spectrum shows the sum and difference even when the carrier fader is closed', () => {
   const carrier = create('osc', 'n1', 'Sine', { shape: 0, width: 0, level: 0 })
-  const mod = create('osc', 'n2', 'Ring', { shape: 0, width: 0, ratio: 3, depth: 20 })
-  mod.link = defs.osc.link.options.indexOf('Ring mod')
-  mod.to = carrier.id
-  const { peaks } = math.sourceSpectrum(carrier, 48000, [mod], 69)
+  const mod = create('osc', 'n2', 'Ring', { shape: 0, width: 0, ratio: 3 })
+  const wire = create('wire', 'n3', '', {
+    from: mod.id,
+    to: carrier.id,
+    link: defs.wire.link.options.indexOf('Ring mod'),
+    depth: 20
+  })
+  const { peaks } = math.sourceSpectrum(carrier, 48000, [mod, wire], 69)
   assert.equal(peaks.length, 6)
   assert.ok(Math.abs(peaks[2] - 880) < 1)
   assert.ok(Math.abs(peaks[4] - 1760) < 1)
   for (const db of [peaks[3], peaks[5]]) assert.ok(Math.abs(db + 20) < 0.05)
 
   const boosted = { ...mod, level: 0, peakRatio: 1, peakGain: 6 }
-  const wet = math.sourceSpectrum(carrier, 48000, [boosted], 69).peaks
+  const wet = math.sourceSpectrum(carrier, 48000, [boosted, wire], 69).peaks
   for (const db of [wet[3], wet[5]]) assert.ok(Math.abs(db + 14) < 0.05)
 
   for (const kind of ['table', 'pulse']) {
@@ -211,14 +216,14 @@ test('connected waves share two key periods even when only part of a bass cycle 
 test('indexed FM follows the tuned driver while linear FM holds its deviation in Hz', () => {
   const wave = create('osc', 'n1', 'Carrier', { shape: 0, width: 32, ratio: 1.5 })
   const mod = create('osc', 'n2', 'Driver', { shape: 0, width: 0, ratio: 2 })
-  mod.to = wave.id
+  const wire = create('wire', 'n3', '', { from: mod.id, to: wave.id })
   mod.follows = wave.id
   const play = (key, link, depth) =>
-    math.waveform(wave, 48000, [{ ...mod, link, depth }], key).samples.slice()
+    math.waveform(wave, 48000, [mod, { ...wire, link, depth }], key).samples.slice()
 
   // at A2 the driver is 3 × 110 Hz. keep the same index one octave up.
-  const indexed = defs.osc.link.options.indexOf('Indexed FM')
-  const hz = defs.osc.link.options.indexOf('Linear FM')
+  const indexed = defs.wire.link.options.indexOf('Indexed FM')
+  const hz = defs.wire.link.options.indexOf('Linear FM')
   assert.deepEqual(play(45, indexed, 12.5), play(45, hz, 20))
   assert.deepEqual(play(57, indexed, 12.5), play(57, hz, 40))
   assert.notDeepEqual(play(57, indexed, 12.5), play(57, hz, 20))
@@ -229,24 +234,23 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
   const layer = patch.parts[0]
   const [carrier] = layer.sources
   Object.assign(layer.amp, { s: 100, a: 0.1, duration: 160 })
-  const driver = addSource(patch, layer, 'osc', { ratio: 1.73, shape: 0, depth: 72 }, carrier)
-  const drawing = addSource(patch, layer, 'wave', { pitch: 8, depth: 34, link: 2 }, driver)
-  const spikes = addSource(
-    patch,
-    layer,
-    'pulse',
-    { density: 5, bend: 70, pitch: -4, depth: 22, link: 1 },
-    carrier
-  )
+  const driver = addSource(patch, layer, 'osc', { ratio: 1.73, shape: 0 }, carrier, { depth: 72 })
+  const wire = wireBetween(layer, driver, carrier)
+  const drawing = addSource(patch, layer, 'wave', { pitch: 8 }, driver, { depth: 34, link: 2 })
+  const spikes = addSource(patch, layer, 'pulse', { density: 5, bend: 70, pitch: -4 }, carrier, {
+    depth: 22,
+    link: 1
+  })
   const key = 47
   const rate = 44100
+  const inputs = [driver, drawing, spikes, ...layer.wires]
   const preview = () =>
-    math.waveform(carrier, rate, [driver, drawing, spikes], key, layer.amp.duration).samples.slice()
+    math.waveform(carrier, rate, inputs, key, layer.amp.duration).samples.slice()
   const naked = math.waveform(carrier, rate, [], key).samples.slice()
   const peak = (buffer) => Math.max(...buffer.map(Math.abs))
 
-  for (let mode = 0; mode < defs.osc.link.options.length; mode++) {
-    driver.link = mode
+  for (let mode = 0; mode < defs.wire.link.options.length; mode++) {
+    wire.link = mode
     const expected = preview()
     assert.notDeepEqual(expected, naked)
     driver.level = 100
@@ -267,7 +271,7 @@ test('a coupled preview follows the same drivers, pulse drift and pitch as the p
     assert.ok(left.every((x, i) => i < begin || Math.abs(x - expected[i] * gain) < 1e-7))
   }
 
-  driver.depth = 0
+  wire.depth = 0
   spikes.on = 0
   assert.deepEqual(preview(), naked)
 })
@@ -280,8 +284,8 @@ test('the inspector handles a full chain and recovers from an invalid connection
   let dest = carrier
   for (let i = 1; i < limits.chain; i++) {
     const source = create('wave', 'n' + (i + 1))
-    source.to = dest.id
-    chain.push(source)
+    const wire = create('wire', 'n' + (limits.chain + i), '', { from: source.id, to: dest.id })
+    chain.push(wire, source)
     dest = source
   }
   const spectrum = math.levels(dest).slice()

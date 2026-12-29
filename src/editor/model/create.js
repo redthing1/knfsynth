@@ -1,4 +1,4 @@
-import { defs, labels, synths, mixers, feedbackPaths, limits, bandEdges } from '../../knf/patch/catalog.js'
+import { defs, labels, mixers, feedbackPaths, limits, bandEdges } from '../../knf/patch/catalog.js'
 import { contact } from './contact.js'
 import { media } from './material.js'
 import { modeShape } from './resonator.js'
@@ -62,7 +62,6 @@ function create(kind, id, name, values = {}) {
   if (kind === 'part') extra = { sources: [], fx: [], pad: '' }
   if (mixers.includes(kind)) extra = { lanes: [] }
   if (kind === 'lane' || feedbackPaths[kind]) extra = { fx: [] }
-  if (synths.includes(kind)) extra.to = ''
   return { id, kind, name: name || labels[kind], ...defaults(kind), ...extra, ...values }
 }
 

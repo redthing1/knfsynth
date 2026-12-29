@@ -9,6 +9,7 @@ const { addMod, addPart, copyResponse, route, uid } = require('../../src/editor/
 const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
 const { copy, read } = require('../../src/editor/model/patch.js')
+const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { Session } = require('../../src/editor/model/session.js')
 
 test('adding movement at a destination creates one undoable, stroke-specific assignment', () => {
@@ -222,7 +223,7 @@ test('a pasted envelope is independent and starts enabled only on the chosen str
 
 test('the same oscillator depth accepts a percentage or the active input units', () => {
   const s = new Session(library.get('knuckle').open().patch)
-  const op = s.group[0].sources.find((m) => m.to)
+  const op = s.group[0].wires[0]
   const link = s.p.links.find((l) => l.to === op.id && l.key === 'depth')
   const depth = s.param(op, 'depth')
   const amount = s.param(link, 'amount')
@@ -249,32 +250,33 @@ test('the same oscillator depth accepts a percentage or the active input units',
   assert.equal(depth.secondary(40), '')
   assert.equal(amount.secondary(20), '')
   assert.equal(op.depth, 0)
-  assert.equal(op.level, 0)
+  assert.equal(s.byId.get(op.from).level, 0)
 })
 
 test('auditioning and reconnecting an oscillator preserves direct level, depth and motion', () => {
   const s = new Session(library.get('knuckle').open().patch)
   const part = s.group[0]
-  const op = part.sources.find((m) => m.to)
+  const op = part.wires[0]
+  const driver = s.byId.get(op.from)
   const carrier = s.byId.get(op.to)
   const before = copy(s.p)
   assert.equal(op.depth, 0)
-  assert.equal(op.level, 0)
+  assert.equal(s.byId.get(op.from).level, 0)
 
-  feedChoice(s, op, carrier, 2).commit()
-  feedChoice(s, op, carrier, 1).commit()
+  feedChoice(s, driver, carrier, 2).commit()
+  feedChoice(s, driver, carrier, 1).commit()
   assert.deepEqual(s.p, before)
 
-  s.update(op, 'level', 13)
+  s.update(driver, 'level', 13)
   s.update(op, 'depth', 42)
   const edited = copy(s.p)
-  feedChoice(s, op, null).commit()
-  assert.equal(op.level, 13)
+  feedChoice(s, driver, null).commit()
+  assert.equal(s.byId.get(op.from).level, 13)
   assert.equal(op.depth, 42)
   const mixed = copy(s.p)
-  feedChoice(s, op, carrier, 1).commit()
+  feedChoice(s, driver, carrier, 1).commit()
   assert.deepEqual(s.p, edited)
-  assert.throws(() => feedChoice(s, carrier, op, 1).commit())
+  assert.throws(() => feedChoice(s, carrier, driver, 1).commit())
   assert.deepEqual(s.p, edited)
   s.undo()
   assert.deepEqual(s.p, mixed)
@@ -284,14 +286,15 @@ test('auditioning and reconnecting an oscillator preserves direct level, depth a
 
 test('the two sticks can use distinct oscillator modes on one connection', () => {
   const s = new Session(library.get('kit').open().patch)
-  const b = s.p.parts.find((b) => b.sources.some((m) => m.to))
-  const op = b.sources.find((m) => m.to)
+  const b = s.p.parts.find((b) => b.wires?.some((w) => w.to))
+  const op = b.wires.find((w) => w.to)
+  const driver = s.byId.get(op.from)
   const carrier = s.byId.get(op.to)
   s.select(b.pad, 'B')
   const original = copy(s.p)
   const depth = s.param(op, 'depth')
   assert.equal(depth.parse('0.445 cycles'), 50)
-  const mode = feedChoice(s, op, carrier, 1)
+  const mode = feedChoice(s, driver, carrier, 1)
   const candidate = mode.hear()
   assert.deepEqual(s.p, original)
   mode.commit()
@@ -318,16 +321,18 @@ test('repatching previews one legal wire and leaves the other inputs and direct 
   s.update(table, 'level', 9)
   const original = copy(s.p)
   const steps = s.state.past.length
-  const route = feedChoice(s, table, other, 2)
+  const move = wireBetween(part, table, wire)
+  const route = feedChoice(s, table, other, 2, move)
   const preview = route.hear().patch
   assert.deepEqual(s.p, original)
   assert.equal(s.state.past.length, steps)
   route.commit()
   assert.deepEqual(s.p, preview)
-  assert.equal(table.to, other.id)
+  assert.equal(move.to, other.id)
+  assert.equal(wireBetween(part, table, wire), undefined)
   assert.equal(table.level, 9)
-  assert.equal(table.link, 2)
-  assert.equal(pulse.to, wire.id)
+  assert.equal(move.link, 2)
+  assert.equal(wireBetween(part, pulse, wire).to, wire.id)
   assert.throws(() => feedChoice(s, other, table, 1))
   assert.throws(() => feedChoice(s, other, bank, 2))
   assert.deepEqual(s.p, preview)

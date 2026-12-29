@@ -14,6 +14,7 @@ const {
   addMod
 } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
+const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { validate, media } = require('../../src/editor/model/material.js')
 const { copy, partTypes } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -65,22 +66,24 @@ test('Every starting patch renders, keeps the clock and goes quiet on panic', ()
 test('A zero-direct operator is productive only through its connection. All four links do real work', () => {
   const p = library.get('init').open().patch,
     b = p.parts[0]
-  const y = addSource(p, b, 'osc', { ratio: 0.52, shape: 0, width: 0, depth: 84 }, b.sources[0])
+  const carrier = b.sources[0]
+  const y = addSource(p, b, 'osc', { ratio: 0.52, shape: 0, width: 0 }, carrier, { depth: 84 })
+  const wire = wireBetween(b, y, carrier)
   assert.equal(y.level, 0)
   y.on = 0
   const clean = play(p)
   const previous = [clean]
   y.on = 1
   for (let i = 0; i < 4; i++) {
-    y.link = i
+    wire.link = i
     const x = play(p)
     for (const other of previous) assert.ok(error(x, other) > 1e-6, 'audio link ' + i)
     previous.push(x)
-    y.depth = 0
+    wire.depth = 0
     assert.equal(error(clean, play(p)), 0)
-    y.depth = 84
+    wire.depth = 84
   }
-  y.to = ''
+  wire.to = ''
   assert.equal(error(clean, play(p)), 0)
   y.level = 25
   assert.ok(error(clean, play(p)) > 1e-7)
@@ -88,11 +91,12 @@ test('A zero-direct operator is productive only through its connection. All four
 
 test('Switching source order or sliding a route up the list cannot change the sound', () => {
   const p = library.get('bass').open().patch
-  const m = p.parts[0].sources[1]
-  route(p, 'velocity', m, 'depth', -80)
-  route(p, 'key', m, 'depth', 93)
+  const part = p.parts[0]
+  const wire = wireBetween(part, part.sources[1], part.sources[0])
+  route(p, 'velocity', wire, 'depth', -80)
+  route(p, 'key', wire, 'depth', 93)
   const x = play(p)
-  p.parts[0].sources.reverse()
+  part.sources.reverse()
   p.links.reverse()
   assert.ok(error(x, play(p)) < 1e-13)
 })

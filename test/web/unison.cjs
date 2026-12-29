@@ -245,13 +245,10 @@ test('Pan places one source before the effects and leaves its neighbours in plac
 test('Position and width of a silent operator never change the sound it drives', () => {
   for (const link of [0, 1, 2, 3]) {
     const { p, b, src } = setup('osc', 1)
-    const op = addSource(
-      p,
-      b,
-      'osc',
-      { unison: 4, ratio: 2.3, stereo: 0, level: 0, depth: 85, link },
-      src
-    )
+    const op = addSource(p, b, 'osc', { unison: 4, ratio: 2.3, stereo: 0, level: 0 }, src, {
+      depth: 85,
+      link
+    })
     const a = play(p)()
     op.stereo = 100
     op.pan = -100

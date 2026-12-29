@@ -135,9 +135,9 @@ test('integer tuning tolerates a wobble and Fine reaches individual seeds', () =
 test('short times and shallow depths have room for small movements without losing range', () => {
   for (const [field, start, limit] of [
     [contactPoint.at, 0, 0.1],
-    [defs.osc.depth, 1.28, 1.4],
+    [defs.wire.depth, 1.28, 1.4],
     [routeDepth(defs.osc.ratio), 0.01, 0.012],
-    [routeDepth(defs.osc.depth), 0.5, 0.7],
+    [routeDepth(defs.wire.depth), 0.5, 0.7],
     [defs.event.hold, 0.8, 0.85]
   ]) {
     const p = new Parameter({ ...field, initial: start })

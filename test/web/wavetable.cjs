@@ -6,6 +6,7 @@ const { engine, math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { addPart, addSource, addMod, route, replace } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
+const { wireBetween } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const {
@@ -277,13 +278,14 @@ test('redrawing under held keys preserves phase and sends new notes straight to 
 
 test('a wavetable can drive or receive every oscillator connection in the live trace', () => {
   const { p, b, m } = table()
-  const input = addSource(p, b, 'table', { seek: 58, warp: -51, ratio: 1.4, depth: 72 }, m)
+  const input = addSource(p, b, 'table', { seek: 58, warp: -51, ratio: 1.4 }, m, { depth: 72 })
+  const wire = wireBetween(b, input, m)
   Object.assign(m, { seek: 89, warp: 37, ratio: 1.6 })
   const rate = 44100
   const key = 60
   for (const link of [0, 1, 2, 3]) {
-    input.link = link
-    const expected = math.waveform(m, rate, [input], key).samples.slice()
+    wire.link = link
+    const expected = math.waveform(m, rate, [input, wire], key).samples.slice()
     assert.notDeepEqual(expected, math.waveform(m, rate, [], key).samples)
     const player = engine(rate)
     player.message({ type: 'program', patch: p })
@@ -318,8 +320,7 @@ test('reject malformed cycles in active and parked engines', () => {
 test('an isolated frame follows live phase and warp while the patch and its stereo returns keep playing', () => {
   const { m, p, b } = table()
   Object.assign(m, { seek: 5, warp: -32, width: 19, unison: 5, stereo: 78, scatter: 54 })
-  const driver = addSource(p, b, 'osc', 'Driver')
-  Object.assign(driver, { to: m.id, depth: 12, level: 0, ratio: 2 })
+  addSource(p, b, 'osc', { name: 'Driver', ratio: 2 }, m, { depth: 12 })
   insert(p, null, 'echo', { mix: 27 })
   const live = play(p)
   const untouched = play(p)

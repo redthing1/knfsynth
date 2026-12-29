@@ -1,56 +1,144 @@
-import { audioLinks, canDrive, oscillators } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, limits, oscillators } from '../../knf/patch/catalog.js'
 
 import { scaledUnit } from '../fabric/parameter.js'
+import { create } from './create.js'
+import { uid } from './patch.js'
 
-const inputsOf = (b, m) => b.sources.filter((src) => src.to === m.id)
-const next = (b, m) => m.to && b.sources.find((o) => o.id === m.to)
+export const wiresFrom = (part, m) => (part.wires || []).filter((wire) => wire.from === m.id)
+export const wiresAt = (part, m) =>
+  (part.wires || []).filter((w) => w.from === m.id || w.to === m.id)
+export const wireBetween = (part, from, to) =>
+  part.wires?.find((wire) => wire.from === from.id && wire.to === to.id)
 
-// a pitch reference can go against the audio direction. each relation
-// needs its own evaluation order, and only a loop in that relation is invalid.
-function canConnect(part, source, target, key) {
-  if (!canDrive(source) || !canDrive(target)) return false
-  const seen = new Set([source.id])
-  let node = target
-  while (node) {
-    if (seen.has(node.id)) return false
-    seen.add(node.id)
-    node = node[key] && part.sources.find((m) => m.id === node[key])
+// the connection keeps its identity while either end is a different type of source.
+export function audioGraph(part, dormant = false) {
+  const nodes = new Map(part.sources.map((m) => [m.id, m]))
+  const upstream = new Map(),
+    downstream = new Map()
+  const edges = []
+  for (const wire of part.wires || []) {
+    const from = nodes.get(wire.from),
+      to = nodes.get(wire.to)
+    if (!from || !to || (!dormant && (!canDrive(from) || !canDrive(to)))) continue
+    if (!upstream.has(to)) upstream.set(to, [])
+    if (!downstream.has(from)) downstream.set(from, [])
+    upstream.get(to).push(from)
+    downstream.get(from).push(to)
+    edges.push({ wire, from, to })
+  }
+  return {
+    edges,
+    inputs: (m) => upstream.get(m) || [],
+    outputs: (m) => downstream.get(m) || []
+  }
+}
+
+export const inputsOf = (b, m) => audioGraph(b).inputs(m)
+export const outputsOf = (b, m) => audioGraph(b).outputs(m)
+
+// keep the quick depth dial on its driver. at a fork put the amounts on
+// individual receivers instead, provided each has just that one connection.
+export function quickWire(b, m) {
+  if (!canDrive(m) || !b.wires?.length) return
+  const graph = audioGraph(b)
+  const outputs = graph.outputs(m)
+  if (outputs.length) return outputs.length === 1 ? wireBetween(b, m, outputs[0]) : null
+  const inputs = graph.inputs(m)
+  if (inputs.length === 1 && graph.outputs(inputs[0]).length > 1)
+    return wireBetween(b, inputs[0], m)
+}
+
+// pitch can run against the audio direction. a loop in either relation is
+// invalid, including one that would only appear on restoring an oscillator.
+export function canFeed(part, source, target) {
+  if (!canDrive(source) || !canDrive(target) || source.id === target.id) return false
+  const downstream = new Set([target.id])
+  for (const id of downstream) {
+    for (const wire of part.wires || []) {
+      if (wire.from !== id || !wire.to) continue
+      if (wire.to === source.id) return false
+      downstream.add(wire.to)
+    }
   }
   return true
 }
 
-const canFeed = (part, source, target) => canConnect(part, source, target, 'to')
-export const canFollow = (part, source, target) => canConnect(part, source, target, 'follows')
-
-export function pitchReferences(part, playing) {
-  const needed = new Set(playing)
-  for (const m of needed) {
-    if (!m.follows) continue
-    const parent = part.sources.find((other) => other.id === m.follows)
-    if (parent) needed.add(parent)
+export function canFollow(part, source, target) {
+  if (!canDrive(source) || !canDrive(target)) return false
+  const seen = new Set([source.id])
+  for (let node = target; node; node = part.sources.find((m) => m.id === node.follows)) {
+    if (seen.has(node.id)) return false
+    seen.add(node.id)
+    if (!node.follows) break
   }
-  return [...needed].slice(playing.length)
+  return true
 }
 
-// each operator has one receiver. list the inputs beside their carrier in
-// the browser, even if the player originally added them in another order.
+export function addWire(p, part, source, target, values = {}) {
+  if (
+    !part.sources.includes(source) ||
+    !part.sources.includes(target) ||
+    !canFeed(part, source, target)
+  )
+    throw Error('Choose an independent oscillator in this part')
+  if (wireBetween(part, source, target)) throw Error('Already connected')
+  if (part.wires?.length >= limits.routes) throw Error('No free connections')
+  const wire = create('wire', uid(p), '', { ...values, from: source.id, to: target.id })
+  ;(part.wires ||= []).push(wire)
+  return wire
+}
+
+// exchanging either end of a tuning link can put it to sleep.
+// a copied or moved sound should still be able to wake it up.
+export function pitchPairs(part, dormant = false) {
+  const pairs = []
+  for (const m of part.sources) {
+    if (m.follows) pairs.push([m.id, m.follows])
+    if (!dormant) continue
+    for (const saved of Object.values(m.variants || {})) {
+      if (saved.follows) pairs.push([m.id, saved.follows])
+      for (const id of saved.followers || []) pairs.push([id, m.id])
+    }
+  }
+  return pairs
+}
+
+export function pitchReferences(part, playing, dormant = false) {
+  const pairs = pitchPairs(part, dormant)
+  const needed = new Set(playing.map((m) => m.id))
+  for (const id of needed) for (const [child, parent] of pairs) if (child === id) needed.add(parent)
+  return [...needed].slice(playing.length).map((id) => part.sources.find((m) => m.id === id))
+}
+
+function upstream(graph, root) {
+  const keep = new Set([root])
+  for (const m of keep) for (const input of graph.inputs(m)) keep.add(input)
+  return keep
+}
+
+// a shared driver appears once in the browser. its complete ancestry still
+// counts towards each independent borrowing operation.
 export function sourceTree(part, root) {
-  const rows = []
+  const graph = audioGraph(part)
+  const stored = audioGraph(part, true)
+  const rows = [],
+    seen = new Set()
   function visit(source, target, depth) {
-    const index = rows.length
-    const row = { source, target, depth }
-    rows.push(row)
-    for (const input of inputsOf(part, source)) visit(input, source, depth + 1)
-    row.size = rows.length - index
+    if (seen.has(source)) return
+    seen.add(source)
+    const inputs = [...upstream(stored, source)]
+    const size = inputs.length + pitchReferences(part, inputs, true).length
+    rows.push({ source, target, depth, size })
+    for (const input of graph.inputs(source)) visit(input, source, depth + 1)
   }
   if (root) visit(root, null, 0)
-  else for (const node of part.sources) if (!node.to) visit(node, null, 0)
+  else for (const node of part.sources) if (!graph.outputs(node).length) visit(node, null, 0)
   return rows
 }
 
-export function inputTree(part, root) {
-  const keep = new Set(sourceTree(part, root).map((row) => row.source))
-  return part.sources.filter((source) => keep.has(source))
+export function inputTree(part, root, dormant = false) {
+  const keep = upstream(audioGraph(part, dormant), root)
+  return part.sources.filter((m) => keep.has(m))
 }
 
 export function inputUnits(index) {
@@ -60,50 +148,48 @@ export function inputUnits(index) {
 
 // new drivers follow the played key at a clean octave, without doubling.
 // the sync master runs below the key to leave room between resets.
-function inputSettings(kind, mode) {
+export function inputSettings(kind, mode) {
   const role = audioLinks[mode]?.id
   if (!oscillators.includes(kind) || !role) throw Error('Choose an oscillator and input type')
   const sync = role === 'sync'
-  const settings = { ratio: sync ? 0.5 : 2, link: mode, width: 0 }
-  if (kind === 'osc') settings.shape = 0
-  if (sync) settings.depth = 100
-  return settings
+  const source = { ratio: sync ? 0.5 : 2, width: 0 }
+  if (kind === 'osc') source.shape = 0
+  return { source, wire: sync ? { link: mode, depth: 100 } : { link: mode } }
 }
 
-// a source has one outgoing link, but may receive several inputs. trace
-// the unambiguous stretch in both directions and keep junctions explicit.
-function oscillatorPath(b, focus) {
+// follow a single stream through the focused oscillator. stop at a fork
+// instead of silently choosing one of its destinations.
+function trace(graph, focus) {
   if (!canDrive(focus)) return []
-  let head = focus
-  for (;;) {
-    const inputs = inputsOf(b, head)
-    if (inputs.length !== 1) break
-    head = inputs[0]
+  const steps = [{ node: focus, inputs: graph.inputs(focus) }]
+  while (steps[0].inputs.length === 1) {
+    const node = steps[0].inputs[0]
+    steps.unshift({ node, inputs: graph.inputs(node) })
+    if (graph.outputs(node).length > 1) break
   }
-  const steps = []
-  for (let m = head; m; m = next(b, m)) {
-    const inputs = inputsOf(b, m)
-    steps.push({ node: m, inputs })
+  let outputs = graph.outputs(focus)
+  while (outputs.length === 1) {
+    const node = outputs[0]
+    steps.push({ node, inputs: graph.inputs(node) })
+    outputs = graph.outputs(node)
   }
   return steps
 }
 
-// show every unambiguous chain once, in signal order. at a junction the
-// focused operator determines which of the inputs continues along the line.
+export const oscillatorPath = (b, focus) => trace(audioGraph(b), focus)
+
 export function oscillatorLines(b, focus) {
+  const graph = audioGraph(b)
   const byOutput = new Map()
   const connected = new Set()
-  const selected = oscillatorPath(b, focus)
+  const selected = trace(graph, focus)
   for (const m of b.sources) {
-    if (m.to || !inputsOf(b, m).length) continue
-    const steps = selected.at(-1)?.node === m ? selected : oscillatorPath(b, m)
+    if (graph.outputs(m).length || !graph.inputs(m).length) continue
+    const steps = selected.at(-1)?.node === m ? selected : trace(graph, m)
     byOutput.set(m, steps)
-    for (const { node } of steps) {
-      if (node.to) connected.add(node)
-    }
+    for (let i = 1; i < steps.length; i++)
+      connected.add(wireBetween(b, steps[i - 1].node, steps[i].node))
   }
-  const branches = b.sources.filter((m) => m.to && !connected.has(m))
-  return { byOutput, branches }
+  const branches = graph.edges.filter(({ wire }) => !connected.has(wire))
+  return { byOutput, branches, graph }
 }
-
-export { canFeed, inputsOf, oscillatorPath, inputSettings }

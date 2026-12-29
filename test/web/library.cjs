@@ -145,8 +145,8 @@ test('the browser groups inputs with their carrier and filters on the whole bran
     rows.map((row) => [row.name, row.depth]),
     [
       ['Stem', 0],
-      ['Lip', 1],
-      ['Edge', 1]
+      ['Edge', 1],
+      ['Lip', 1]
     ]
   )
 
@@ -155,7 +155,7 @@ test('the browser groups inputs with their carrier and filters on the whole bran
   const fit = sourceCandidates(entries, crowded, driver).find((e) => e.current)
   assert.deepEqual(
     fit.rows[0].map((row) => row.name),
-    ['Lip', 'Edge']
+    ['Edge', 'Lip']
   )
 })
 

@@ -2,12 +2,17 @@ import { mapOutputs } from './outlets.js'
 import { collect, localInputs, install, remap } from './movements.js'
 import { chainNodes, constituents, copy, flattenStroke, uid } from './patch.js'
 
-function contents({ parts, processor, sources, drivers, sends = [] }) {
-  if (sources) return [...sources, ...sends]
-  if (processor) return [...chainNodes([processor]), ...(drivers || [])]
+function contents({ parts, processor, sources, drivers = [], wires = [], sends = [] }) {
+  if (sources) return [...sources, ...wires, ...sends]
+  if (processor) return [...chainNodes([processor]), ...drivers, ...wires]
   return parts.flatMap((b) => [b, ...constituents(b)])
 }
 const variants = (nodes) => nodes.flatMap((m) => Object.values(m.variants || {}))
+
+function internalWires(part, sources) {
+  const ids = new Set(sources.map((m) => m.id))
+  return (part.wires || []).filter((w) => ids.has(w.from) && ids.has(w.to))
+}
 
 function forStroke({ sourcePad, strokeNames, pad, strokes, ...selection }, scope) {
   if (!['shared', 'A', 'B'].includes(scope)) throw Error('Choose a stroke')
@@ -77,7 +82,10 @@ function restoreSelection(p, bundle, pad, share = false) {
   }
   for (const m of nodes) renew(m)
   install(p, mods, ids, share)
-  const links = remap(inputs.filter((link) => !shared?.has(link.to)), ids)
+  const links = remap(
+    inputs.filter((link) => !shared?.has(link.to)),
+    ids
+  )
   for (const v of saved) v.parked = remap(v.parked, ids)
   const connections = [...links, ...saved.flatMap((v) => v.parked)]
   for (const m of connections) renew(m)
@@ -92,7 +100,6 @@ function restoreSelection(p, bundle, pad, share = false) {
   }
   for (const v of saved) {
     v.id = ids.get(v.id)
-    v.outgoing = v.outgoing.map((id) => ids.get(id)).filter(Boolean)
     if (v.followers) v.followers = v.followers.map((id) => ids.get(id)).filter(Boolean)
     const old = v.locals
     v.locals = {}
@@ -107,18 +114,20 @@ function restoreSelection(p, bundle, pad, share = false) {
   }
   const sources = data.sources || data.drivers || (data.parts || []).flatMap((b) => b.sources)
   for (const s of [...sources, ...saved]) {
-    if (s.to) s.to = ids.get(s.to) || ''
     if (s.follows) {
       if (ids.has(s.follows)) s.follows = ids.get(s.follows)
       else if (!share) delete s.follows
     }
     mapOutputs(s, ids)
   }
-  for (const m of nodes) if (m.kind === 'feed' && m.from) m.from = ids.get(m.from)
+  for (const m of nodes) {
+    if ((m.kind === 'feed' || m.kind === 'wire') && m.from) m.from = ids.get(m.from)
+    if (m.kind === 'wire' && m.to) m.to = ids.get(m.to)
+  }
   for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule
   p.links.push(...links)
   for (const [suffix, fields] of Object.entries(strokes)) restore(p.local, suffix, fields)
   return data
 }
 
-export { capture, forStroke, restoreSelection }
+export { capture, forStroke, internalWires, restoreSelection }

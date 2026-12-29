@@ -4,6 +4,7 @@ const test = require('node:test')
 const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
 const { route } = require('../../src/editor/model/compose.js')
+const { outputsOf, wireBetween } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
@@ -56,9 +57,10 @@ test('each offered input opens at the same tuning and survives one edit and a ro
       assert.deepEqual(s.p, restore)
       assert.equal(s.state.past.length, 0)
       const source = choice.commit()
-      assert.equal(source.to, target.id)
+      const wire = wireBetween(part, source, target)
+      assert.deepEqual(outputsOf(part, source), [target])
       assert.equal(source.level, 0)
-      assert.equal(source.link, mode)
+      assert.equal(wire.link, mode)
       assert.equal(source.pitch, 0)
       assert.equal(source.ratio, link.id === 'sync' ? 0.5 : 2)
       assert.deepEqual(trial.patch, s.p)
@@ -119,28 +121,31 @@ test('a source audition can change during a held note without resetting it or it
 test('one exchange reports only the connections that it would park', () => {
   const s = sound('lilt')
   const part = s.group[0]
-  const wire = part.sources[0]
-  const driver = sourceChoice(s, part, 'table', wire, 1).commit()
+  const carrier = part.sources[0]
+  const driver = sourceChoice(s, part, 'table', carrier, 1).commit()
+  const wire = wireBetween(part, driver, carrier)
   const before = copy(s.p)
-  const change = exchangeChoice(s, wire, 'noise')
+  const change = exchangeChoice(s, carrier, 'noise')
   assert.equal(change.parked.length, 2)
-  assert.deepEqual(change.inputs, [driver])
-  assert.equal(exchangeChoice(s, driver, 'noise').output, wire)
+  const edges = [{ wire, from: driver, to: carrier }]
+  assert.deepEqual(change.wires, edges)
+  assert.deepEqual(exchangeChoice(s, driver, 'noise').wires, edges)
   const candidate = change.hear().patch
   assert.deepEqual(s.p, before)
   change.commit()
-  assert.equal(driver.to, '')
+  assert.deepEqual(outputsOf(part, driver), [])
+  assert.equal(wireBetween(part, driver, carrier), wire)
   assert.deepEqual(candidate, s.p)
 
-  const back = exchangeChoice(s, wire, 'osc')
+  const back = exchangeChoice(s, carrier, 'osc')
   assert.deepEqual(back.parked, [])
   const trial = back.hear().patch
   back.commit()
   assert.deepEqual(s.p, trial)
-  assert.equal(driver.to, wire.id)
-  assert.equal(wire.name, 'Wire')
+  assert.deepEqual(outputsOf(part, driver), [carrier])
+  assert.equal(carrier.name, 'Wire')
   assert.equal(s.p.links.length, before.links.length)
-  assert.equal(exchangeChoice(s, wire, 'table').parked.length, 1)
+  assert.equal(exchangeChoice(s, carrier, 'table').parked.length, 1)
   s.undo()
   assert.deepEqual(s.p, candidate)
 })
@@ -403,7 +408,10 @@ test('move a processor inside a nested branch and return through either join', (
 
   const options = (node) => chain.movePaths(s.p, node)
   const path = (owner) => options(fx).find((p) => p.owner === owner)
-  assert.deepEqual(options(split).map((p) => p.owner), [part])
+  assert.deepEqual(
+    options(split).map((p) => p.owner),
+    [part]
+  )
   assert.equal(moveChoice(s, fx, path(quiet)).hear().monitor, quiet.id)
 
   const target = path(lane)
@@ -417,7 +425,10 @@ test('move a processor inside a nested branch and return through either join', (
   assert.deepEqual(lane.fx, [filter, fx, drive])
   assert.deepEqual(s.p, middle.patch)
 
-  assert.deepEqual(options(fx).map((p) => p.owner), [part, outer, quiet])
+  assert.deepEqual(
+    options(fx).map((p) => p.owner),
+    [part, outer, quiet]
+  )
   assert.equal(path(outer).index, 1)
   moveChoice(s, fx, path(part)).commit()
   assert.deepEqual(s.p, before)
@@ -491,23 +502,25 @@ test('A new oscillator can recover modulation, audio and pitch connections from 
   const part = s.group[0]
   const target = part.sources[0]
   const driver = sourceChoice(s, part, 'table', target, 1).commit()
+  const wire = wireBetween(part, driver, target)
   driver.follows = target.id
-  driver.depth = 78
-  const touch = route(s.p, 'pressure', driver, 'depth', 21)
+  wire.depth = 78
+  const touch = route(s.p, 'pressure', wire, 'depth', 21)
   exchangeChoice(s, target, 'noise').commit()
-  assert.equal(driver.to, '')
+  assert.deepEqual(outputsOf(part, driver), [])
   assert.equal(driver.follows, undefined)
   exchangeChoice(s, target, 'wave').commit()
-  assert.equal(driver.to, target.id)
+  assert.deepEqual(outputsOf(part, driver), [target])
   assert.equal(driver.follows, target.id)
 
   for (const model of ['noise', 'osc', 'table', 'take', 'pulse'])
     exchangeChoice(s, driver, model).commit()
-  assert.equal(driver.to, target.id)
+  assert.deepEqual(outputsOf(part, driver), [target])
   assert.equal(driver.follows, target.id)
-  assert.equal(driver.depth, 78)
+  assert.equal(wireBetween(part, driver, target), wire)
+  assert.equal(wire.depth, 78)
   assert.deepEqual(
-    s.p.links.filter((l) => l.to === driver.id),
+    s.p.links.filter((l) => l.to === wire.id),
     [touch]
   )
   assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)

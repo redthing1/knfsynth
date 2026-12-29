@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { renderNote, library, engine: makePlayer } = require('./setup.cjs')
 const { branch } = require('../../src/editor/model/branch.js')
 const { addSource, route, insert } = require('../../src/editor/model/compose.js')
+const { wireBetween, wiresFrom } = require('../../src/editor/model/oscillators.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { incoming, copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -44,10 +45,10 @@ test('The split follows the carrier’s inputs including operators with audible 
   const p = library.get('glass').open().patch,
     b = p.parts[0],
     m = b.sources[0]
-  const op = addSource(p, b, 'osc', { name: 'Buzz', link: 0, depth: 18, ratio: 1.3 }, m)
+  const op = addSource(p, b, 'osc', { name: 'Buzz', ratio: 1.3 }, m, { link: 0, depth: 18 })
   op.level = 15
   route(p, 'velocity', op, 'level', 13)
-  const extra = addSource(p, b, 'osc', { link: 1, ratio: 0.36, depth: 3 }, op)
+  const extra = addSource(p, b, 'osc', { ratio: 0.36 }, op, { link: 1, depth: 3 })
   insert(p, b, 'drive', { drive: 8, mix: 100 })
   assert.ok(!branch.available(p, b, op).split)
   const before = render(p),
@@ -138,8 +139,8 @@ test('a borrowed branch is local to one stroke, including its two audible paths'
   const [lip, edge, stem] = part.sources.slice(1)
   assert.equal(carrier, stem)
   assert.equal(stem.name, 'Stem')
-  assert.equal(lip.to, stem.id)
-  assert.equal(edge.to, stem.id)
+  assert.ok(wireBetween(part, lip, stem))
+  assert.ok(wireBetween(part, edge, stem))
   assert.ok(lip.level > 0)
   assert.equal(part.fx.length, before.parts[0].fx.length)
   assert.deepEqual(part.amp, before.parts[0].amp)
@@ -161,14 +162,14 @@ test('repurposing a mixed branch as FM leaves its direct assignments available b
     target = part.sources[0]
   const before = render(s.p)
   const driver = pasteSourceChoice(s, part, original, target, 1).commit()
-  assert.equal(driver.to, target.id)
-  assert.equal(driver.link, 1)
+  const wire = wireBetween(part, driver, target)
+  assert.equal(wire.link, 1)
   assert.ok(rms(before, render(s.p)) > 1e-4)
   for (const op of part.sources.slice(1)) assert.equal(op.level, 0)
   const links = incoming(s.p, part.sources.at(-1).id, 'level')
   assert.equal(links.length, 1)
   assert.equal(links[0].on, 0)
-  driver.depth = 0
+  wire.depth = 0
   assert.ok(rms(before, render(validate(s.p))) < 1e-7)
 })
 
@@ -176,12 +177,15 @@ test('an isolated operator leaves its old receiver behind and is audible through
   const p = library.get('flume').open().patch
   const b = p.parts[0],
     input = b.sources[1]
-  assert.ok(input.to)
+  const [wire] = wiresFrom(b, input)
+  assert.ok(wire.to)
   const bundle = copySource(p, b, input)
   const s = new Session(library.get('lilt').open().patch)
-  assert.equal(s.group[0].sources[0].id, input.to)
+  assert.equal(s.group[0].sources[0].id, wire.to)
   const added = pasteSourceChoice(s, s.group[0], bundle).commit()
-  assert.ok(!added.to)
+  const [free] = wiresFrom(s.group[0], added)
+  assert.equal(free.to, '')
+  assert.equal(free.depth, wire.depth)
   assert.ok(added.level > 0)
   assert.equal(bundle.sources.length, 1)
 })

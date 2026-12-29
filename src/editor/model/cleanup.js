@@ -1,6 +1,6 @@
 import { reunite } from './outlets.js'
 import { defs, shapes } from '../../knf/patch/catalog.js'
-import { canFeed, canFollow } from './oscillators.js'
+import { canFollow } from './oscillators.js'
 import { chainNodes, groupMixer, sendTargets, modules, partOf, signals, spec } from './patch.js'
 import { pruneLanes } from './automation.js'
 
@@ -19,6 +19,11 @@ function outputs(p) {
       for (const v of Object.values(source.variants || {})) {
         if (v.bandOutput && !inputs.has(v.bandOutput)) delete v.bandOutput
       }
+    }
+    if (b.wires) {
+      const sources = new Set(b.sources.map((m) => m.id))
+      b.wires = b.wires.filter((w) => sources.has(w.from) && (!w.to || sources.has(w.to)))
+      if (!b.wires.length) delete b.wires
     }
     if (!b.sends) continue
     b.sends = b.sends.filter(
@@ -44,13 +49,10 @@ export function clean(p, previousEngine) {
       for (const model of [fx, ...Object.values(fx.variants || {})])
         if (model.driver && !sources.has(model.driver)) delete model.driver
     for (const m of b.sources) {
-      if (m.to && !canFeed(b, m, sources.get(m.to))) m.to = ''
       if (m.follows && !canFollow(b, m, sources.get(m.follows))) delete m.follows
       for (const v of Object.values(m.variants || {})) {
-        if (v.to && !sources.has(v.to)) v.to = ''
         if (v.follows && !sources.has(v.follows)) delete v.follows
         if (v.followers) v.followers = v.followers.filter((id) => sources.has(id))
-        v.outgoing = v.outgoing.filter((id) => sources.has(id))
       }
     }
   }

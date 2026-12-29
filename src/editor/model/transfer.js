@@ -11,10 +11,10 @@ import { chain } from './chain.js'
 import { choke } from './choke.js'
 import { addPad } from './compose.js'
 import { create } from './create.js'
-import { inputTree, pitchReferences } from './oscillators.js'
+import { addWire, inputTree, pitchReferences, wiresFrom } from './oscillators.js'
 import { address, copy, unique, chainNodes } from './patch.js'
 import { mainKey } from './scans.js'
-import { capture, restoreSelection } from './selection.js'
+import { capture, internalWires, restoreSelection } from './selection.js'
 
 function captureParts(p, parts, scope, local) {
   const pad = parts[0]?.pad
@@ -27,18 +27,21 @@ function localParts(p, parts, scope = 'both') {
 }
 
 function copySource(p, part, node, scope = 'both') {
-  const sources = inputTree(part, node)
+  const sources = inputTree(part, node, true)
   const root = sources.indexOf(node)
   if (root < 0) throw Error('Choose a source in this part')
+  const wires = internalWires(part, sources)
+  const outputs = wiresFrom(part, node)
+  // retain one unambiguous depth gesture without importing the old receiver.
+  if (outputs.length === 1) wires.push({ ...outputs[0], to: '' })
+
   // a borrowed oscillator needs its tuning references, including the
   // movements that bend them. don't also bring their sound into this mix.
-  const refs = pitchReferences(part, sources)
-  const data = capture(p, { sources: [...sources, ...refs], root }, part.pad, scope)
-  if (refs.length) {
-    const tuning = data.sources.slice(sources.length)
-    for (const m of tuning) m.to = ''
-    quietDirect(data, tuning)
-  }
+  const refs = pitchReferences(part, sources, true)
+  const driver = outputs.some((w) => w.to)
+  const selection = { sources: [...sources, ...refs], root, wires, driver }
+  const data = capture(p, selection, part.pad, scope)
+  if (refs.length) quietDirect(data, data.sources.slice(sources.length))
   return data
 }
 
@@ -52,10 +55,11 @@ function copyInsert(p, processor, scope = 'both') {
   // signal belongs to this effect, even when the original was also audible.
   const sources = new Set()
   for (const m of part.sources)
-    if (ids.has(m.id)) for (const item of inputTree(part, m)) sources.add(item)
+    if (ids.has(m.id)) for (const item of inputTree(part, m, true)) sources.add(item)
   const playing = [...sources]
-  const drivers = [...playing, ...pitchReferences(part, playing)]
-  const bundle = capture(p, { processor, drivers }, part.pad, scope)
+  const drivers = [...playing, ...pitchReferences(part, playing, true)]
+  const wires = internalWires(part, playing)
+  const bundle = capture(p, { processor, drivers, wires }, part.pad, scope)
   quietDirect(bundle, bundle.drivers)
   return bundle
 }
@@ -73,9 +77,14 @@ function copyParts(p, parts, scope = 'both') {
 }
 
 function restoreSources(p, bundle, part, share = false) {
-  if (part.sources.length + bundle.sources.length > limits.chain)
+  const inputs = bundle.sources || bundle.drivers
+  if (part.sources.length + inputs.length > limits.chain)
     throw Error('Not enough room for these sources')
-  return restoreSelection(p, bundle, part.pad, share)
+  if ((part.wires?.length || 0) + (bundle.wires?.length || 0) > limits.routes)
+    throw Error('No free connections')
+  const data = restoreSelection(p, bundle, part.pad, share)
+  if (data.wires?.length) (part.wires ||= []).push(...data.wires)
+  return data
 }
 
 const independent = new Set([
@@ -115,20 +124,23 @@ function pasteSource(p, bundle, part, target, mode) {
   )
     throw Error('Choose a receiving oscillator in the same part')
 
-  const { sources, root } = restoreSources(p, bundle, part)
+  const { sources, root, wires } = restoreSources(p, bundle, part)
   const node = sources[root]
-  if (target) {
-    node.to = target.id
-    node.link = mode
-    for (const fields of Object.values(p.local)) delete fields[address(node, 'link')]
-    if (!original.to) quietDirect(p, sources)
-  } else if (original.to && !node.level) node.level = defs[node.kind].level.initial
-
   for (const m of sources) {
     m.name = unique(part.sources, m.name)
     part.sources.push(m)
   }
-  return { node, sources }
+  if (target) {
+    const wire = wires.find((w) => w.from === node.id && !w.to)
+    if (wire) {
+      wire.to = target.id
+      wire.link = mode
+      for (const fields of Object.values(p.local)) delete fields[address(wire, 'link')]
+    } else wires.push(addWire(p, part, node, target, { link: mode }))
+    if (!bundle.driver) quietDirect(p, sources)
+  } else if (bundle.driver && !node.level) node.level = defs[node.kind].level.initial
+
+  return { node, sources, wires }
 }
 
 // turning a mixed branch into an input should never double it through the amp.
@@ -150,9 +162,9 @@ function pasteInsert(p, bundle, target, index) {
     throw Error(bundle.processor.name + ' needs the shared stereo output')
 
   if (bundle.drivers && !part) throw Error('Filter FM needs a part')
-  if (bundle.drivers && part.sources.length + bundle.drivers.length > limits.chain)
-    throw Error('Not enough room for filter inputs')
-  const { processor, drivers } = restoreSelection(p, bundle, part?.pad)
+  const { processor, drivers } = bundle.drivers
+    ? restoreSources(p, bundle, part)
+    : restoreSelection(p, bundle, part?.pad)
   for (const m of drivers || []) {
     m.name = unique(part.sources, m.name)
     part.sources.push(m)
