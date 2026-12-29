@@ -5,6 +5,7 @@ const { engine, math, renderNote } = require('./setup.cjs')
 const { audioLinks, fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const {
+  addMod,
   addPad,
   addPart,
   addSource,
@@ -18,6 +19,7 @@ const { copy, incoming } = require('../../src/editor/model/patch.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { available } = require('../../src/editor/model/assignment.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { rate, size, spectrum } = require('./support/overlap.cjs')
 
 test('one oscillator drives two pitches and only the left input responds to pressure', () => {
   const p = build('Split')
@@ -177,4 +179,22 @@ test('a window can be modulated and assigned, and sleeps on other input types', 
   assert.deepEqual(fm, hear())
   connection.link = 2
   assert.deepEqual(soft, hear())
+})
+
+test('ring depth follows the LFO without copying its sidebands at the control rate', () => {
+  const p = build('Motion')
+  const part = addPart(p, 'osc', 'Tone', '', { shape: 0, ratio: 2 }, { a: 0.1, d: 0.1, s: 100 })
+  const driver = addSource(p, part, 'osc', { shape: 0, level: 0 })
+  const link = addWire(p, part, driver, part.sources[0], { link: 3, depth: 50 })
+  const lfo = addMod(p, 'lfo', 'Depth', { rate: 14, clock: 1 })
+  route(p, lfo, link, 'depth', 49)
+
+  const audio = renderNote(p, { rate, frames: 48000, keys: [69] })
+  const bins = spectrum(audio, 1700)
+  const at = (hz) => bins[Math.round((hz * size) / rate)]
+  const carrier = 880
+  const side = at(carrier + 14)
+  const image = at(carrier + rate / 64 - 14)
+  assert.ok(side > -40)
+  assert.ok(image < side - 75)
 })

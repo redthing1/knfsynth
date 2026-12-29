@@ -4,6 +4,7 @@
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/random.hpp"
 #include "knf/dsp/sources/contact.hpp"
+#include "knf/dsp/sources/input.hpp"
 #include "knf/dsp/sources/orbit.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/table_reader.hpp"
@@ -15,17 +16,6 @@
 namespace knf::dsp {
 
 enum class source_tap { full, detail, preview };
-
-// the centre clock runs before phase offsets and unison. its track lives
-// until every receiver in this slice has consumed it.
-struct sync_clock {
-  sample_block phase, step;
-
-  double window(unsigned i, double time, double amount) const noexcept {
-    const double position = phase[i] + time * step[i];
-    return 1 - amount * signal::sine(position + .25);
-  }
-};
 
 // modulation uses the centre signal. a source can also supply a
 // difference signal for the two channels entering a part's processors.
@@ -68,32 +58,6 @@ struct source_destinations {
   stereo* band{};
   std::span<const source_copy> copies{};
   std::span<stereo> buffers{};
-};
-
-struct source_input {
-  sample_block phase, frequency, ring, sync;
-
-  // fraction of each sample left after its reset. a link stays active
-  // between resets, even in a block with no events.
-  std::array<double, quantum> remaining;
-
-  struct window {
-    const sync_clock* clock;
-    double amount;
-  };
-
-  std::array<window, limits::chain> windows;
-  unsigned window_count{};
-  bool synced{};
-  std::span<const trigger_event> events{};
-
-  void clear(unsigned n) noexcept;
-  void add(
-      const source_output&,
-      const control_values& driver,
-      const control_values& wire,
-      const render_slice&
-  ) noexcept;
 };
 
 struct noise_source {

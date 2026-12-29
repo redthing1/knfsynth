@@ -237,7 +237,7 @@ const float* waveform::render(
             if (input.window_count > previous) {
               const auto& [track, amount] = input.windows[previous];
               for (unsigned j = 0; j < frames; ++j) {
-                window[start + j] = float(track->window(j, 0, amount) / (1 + amount));
+                window[start + j] = float(track->window(j, 0, amount(j)) / (1 + amount(j)));
               }
             }
           }

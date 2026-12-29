@@ -190,19 +190,14 @@ void shape_cycle(
 
   // compensate a cosine window's rms once. overlapping clocks can narrow
   // the opening further without multiplying the boost.
-  double peak = 0, gain = 1;
-  for (const auto& [clock, amount] : windows) {
-    peak = std::max(peak, amount);
-    gain /= 1 + amount;
-  }
-  gain *= (1 + peak) / std::sqrt(1 + .5 * peak * peak);
-
   const auto envelope = [&](unsigned i, double time) {
-    double scale = gain;
+    double peak = 0, scale = 1;
     for (const auto& [clock, amount] : windows) {
-      scale *= clock->window(i, time, amount);
+      const double depth = signal::unit(amount(i + time));
+      peak = std::max(peak, depth);
+      scale *= clock->window(i, time, depth) / (1 + depth);
     }
-    return scale;
+    return scale * (1 + peak) / std::sqrt(1 + .5 * peak * peak);
   };
 
   for (unsigned i = 0; i < frames; ++i) {

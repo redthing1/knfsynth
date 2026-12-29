@@ -241,6 +241,32 @@ void check_pulse_spectrum() {
   }
 }
 
+void check_wire_motion() {
+  constexpr render_slice block{48000, 440, 0, quantum};
+  wire_motion::control whole, split;
+  double previous = .2;
+  double slope = 0;
+
+  for (double depth : {.2, 1., 0., .25, .9, 0., 0., 0.}) {
+    const auto curve = whole.move(depth, block);
+    CHECK(std::abs(curve.start - previous) < 1e-12);
+    CHECK(std::abs(curve.slope - slope) < 1e-12);
+
+    for (unsigned offset = 0; offset < quantum; offset += 7) {
+      const auto length = std::min(7u, quantum - offset);
+      const render_slice slice{48000, 440, 0, length, offset, quantum - offset - length};
+      const auto part = split.move(depth, slice);
+      for (unsigned i = 0; i < length; ++i) {
+        CHECK(curve(offset + i) >= 0 && curve(offset + i) <= 1);
+        CHECK(std::abs(part(i + .5) - curve(offset + i + .5)) < 1e-12);
+      }
+    }
+    previous = curve(quantum);
+    slope = curve.slope + 2 * quantum * curve.bend;
+  }
+  CHECK(split.move(0, block).silent());
+}
+
 void check_hard_sync() {
   constexpr unsigned size = 2048;
   constexpr double rate = 48000;
@@ -1237,6 +1263,7 @@ void check_sources() {
   check_partial_pan();
   check_curved_taper();
   check_stepped_table();
+  check_wire_motion();
   check_hard_sync();
   check_pulse_spectrum();
   check_driven_edges();

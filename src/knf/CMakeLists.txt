@@ -39,6 +39,7 @@ add_library(knf STATIC
   dsp/effects/room.cpp
   dsp/effects/shifter.cpp
   dsp/effects/pitch_shift.cpp
+  dsp/sources/input.cpp
   dsp/sources/source.cpp
   dsp/sources/source_peak.cpp
   dsp/sources/table_edit.cpp

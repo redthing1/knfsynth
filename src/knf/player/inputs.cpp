@@ -159,9 +159,9 @@ bool renderer::generate(
         std::copy_n(buffer.audio.begin(), slice.frames, taps[*stop.filter].begin());
       }
       for (const auto index : stop.wires) {
-        const auto& output = node.outputs[index];
+        auto& output = node.outputs[index];
         const auto link = read(output.controls);
-        links[*output.to].add(buffer, model.values, link.values, slice);
+        links[*output.to].add(buffer, model.values, link.values, slice, &output.motion[slot]);
       }
     };
 

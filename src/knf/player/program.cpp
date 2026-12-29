@@ -110,6 +110,9 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
       if (is_oscillator(kind)) {
         listeners = std::max(listeners, count);
       }
+      for (auto& wire : source.outputs) {
+        wire.motion.resize(count);
+      }
       source.voices.prepare(kind, count, result->scans.get());
       prepare_chain(source.mod_fx, count);
     }

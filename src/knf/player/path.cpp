@@ -296,6 +296,9 @@ void source::start(part_voice member, bool played) noexcept {
     mode = phase_mode::reset;
   }
   const auto seed = spec.id * 0x9e3779b1u + note.seed() + member.index() * 0x85ebca6bu;
+  for (auto& wire : outputs) {
+    wire.motion[slot] = {};
+  }
   voices.reset(slot, mode, seed);
 }
 

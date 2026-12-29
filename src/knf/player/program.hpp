@@ -60,6 +60,7 @@ struct insert;
 struct oscillator_output {
   target controls;
   std::optional<unsigned> to;
+  std::vector<dsp::wire_motion> motion;
 };
 
 struct source {
