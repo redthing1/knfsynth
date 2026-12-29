@@ -7,6 +7,7 @@ import {
   shapes,
   feedbackPaths,
   stackTunes,
+  tapKeys,
   canDrive
 } from '../../knf/patch/catalog.js'
 import { modeShape } from './resonator.js'
@@ -140,14 +141,14 @@ function sides(data) {
 // indexing validates both sides without adding their takes to the editor.
 const inspect = (file) => sides(checked(file))
 
-// a single oscillator should not write sixteen unused intervals to a
-// sound file. stroke overrides are separate, including an explicit zero.
+// Omit unused intervals and delay taps. Stroke overrides are separate,
+// including an explicit zero.
 function portable(data) {
   const file = copy(data)
   for (const patch of file.sides || [file]) {
     for (const m of models(patch)) {
-      if (!canDrive(m)) continue
-      for (const key of stackTunes) if (m[key] === defs[m.kind][key].initial) delete m[key]
+      const keys = m.kind === 'echo' ? tapKeys : canDrive(m) ? stackTunes : []
+      for (const key of keys) if (m[key] === defs[m.kind][key].initial) delete m[key]
     }
   }
   return file

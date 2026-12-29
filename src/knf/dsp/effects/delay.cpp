@@ -11,6 +11,26 @@ delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
   right = .001 * std::min(ms * (1 + m.spread() * catalog::echo_offset), catalog::echo_limit_ms);
   feedback = m.feedback() * .0095;
   width = m.width() * .01;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto& tap = catalog::echo_taps[i];
+    positions[i] = i == end ? 1 : .01 * m[tap.at];
+    const double level = .01 * m[tap.level];
+    if (level) {
+      const auto pan = signal::panorama::source(m[tap.pan]);
+      levels[i] = {level * pan.left, level * pan.right, .5 * (1 - pan.width)};
+    }
+  }
+}
+
+sample_pair delay_taps::output::pan(sample_pair x) const noexcept {
+  const double side = cross * (x.right - x.left);
+  return {left * (x.left + side), right * (x.right - side)};
+}
+
+void delay_taps::output::approach(output target, double amount) noexcept {
+  signal::smooth(left, target.left, amount);
+  signal::smooth(right, target.right, amount);
+  signal::smooth(cross, target.cross, amount);
 }
 
 sample_pair delay_taps::send(sample_pair x) const noexcept {
@@ -20,7 +40,7 @@ sample_pair delay_taps::send(sample_pair x) const noexcept {
 
 // prepare before the device rate is known. only the active span will be
 // touched and the read heads never visit unwritten history.
-delay::tap::tap()
+delay::line::line()
     : history(
           std::make_unique_for_overwrite<float[]>(
               std::size_t(maximum_rate * .001 * catalog::echo_limit_ms)
@@ -30,17 +50,16 @@ delay::tap::tap()
 void delay::reset() noexcept {
   // ignore expired history instead of clearing two seconds of audio on a solo click.
   head = filled = 0;
-  left.samples = right.samples = 0;
-  left.next = right.next = left.blend = right.blend = 0;
-  left.level = right.level = 0;
+  left.heads = right.heads = {};
+  levels = {};
   guard = {};
 }
 
-double delay::tap::distance(double target) const noexcept {
+double delay::cursor::distance(double target) const noexcept {
   return std::min({target, samples, next ? next : samples});
 }
 
-double delay::tap::read(
+double delay::line::read(
     double delay, unsigned head, unsigned filled, unsigned size
 ) const noexcept {
   double position = head + size - delay;
@@ -55,9 +74,19 @@ double delay::tap::read(
   return a + (position - first) * (b - a);
 }
 
-double delay::tap::follow(
-    double target, double step, double tone, unsigned head, unsigned filled, unsigned size
+double delay::line::follow(
+    unsigned tap,
+    double target,
+    double step,
+    double tone,
+    unsigned head,
+    unsigned filled,
+    unsigned size
 ) noexcept {
+  auto& [samples, next, blend, increment, level] = heads[tap];
+  if (!samples) {
+    samples = target;
+  }
   if (!next) {
     if (step > 0 && target != samples) {
       next = target;
@@ -100,27 +129,55 @@ void delay::run(
     guard.tune(rate);
   }
 
-  if (!left.samples) {
-    left.samples = left_samples;
-    right.samples = right_samples;
+  constexpr auto end = delay_taps::end;
+  if (!filled) {
+    levels = taps.levels;
+    left.heads[end].samples = left_samples;
+    right.heads[end].samples = right_samples;
+  }
+  const double fade = signal::response_step(rate, 3);
+  std::array<unsigned, end> active;
+  unsigned count = 0;
+  for (unsigned i = 0; i < end; ++i) {
+    if (levels[i].audible() || taps.levels[i].audible()) {
+      active[count++] = i;
+    } else {
+      left.heads[i] = right.heads[i] = {};
+    }
   }
 
   const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
-  const auto read = [&](unsigned index) {
+  const auto read = [&](unsigned index, unsigned i = delay_taps::end) {
+    const double at = taps.positions[i];
     return sample_pair{
-        left.follow(left_samples, step, tone, index, filled, length),
-        right.follow(right_samples, step, tone, index, filled, length)
+        left.follow(i, std::max(1., left_samples * at), step, tone, index, filled, length),
+        right.follow(i, std::max(1., right_samples * at), step, tone, index, filled, length)
     };
   };
   const auto write = [&](unsigned i, sample_pair delayed, sample_pair send) {
     const sample_pair incoming{audio.left[i], audio.right[i]};
     const auto [a, b] = taps.send(path ? guard.process(incoming, delayed, send) : send);
+    // Read early taps here, after all earlier writes. Even a one-sample tap
+    // can use a long feedback block because it never drives that path.
+    constexpr auto first = feedback_path::outlet + 1;
+    levels[end].approach(taps.levels[end], fade);
+    auto wet = levels[end].pan(delayed);
+    sample_pair solo = outlet == first + end ? wet : sample_pair{};
+    for (auto j : std::span(active).first(count)) {
+      levels[j].approach(taps.levels[j], fade);
+      const auto value = levels[j].pan(read(head, j));
+      wet.left += value.left;
+      wet.right += value.right;
+      if (outlet == first + j) {
+        solo = value;
+      }
+    }
     left.history[head] = float(incoming.left + a);
     right.history[head] = float(incoming.right + b);
-    audio.mix(i, delayed, gain, level);
-    if (outlet == feedback_path::outlet && !audio.tap[0].empty()) {
-      audio.tap[0][i] = float(a);
-      audio.tap[1][i] = float(b);
+    audio.mix(i, wet, gain, level);
+    if (outlet >= feedback_path::outlet && !audio.tap[0].empty()) {
+      audio.tap[0][i] = float(outlet == feedback_path::outlet ? a : solo.left * level);
+      audio.tap[1][i] = float(outlet == feedback_path::outlet ? b : solo.right * level);
     }
     filled = std::min(filled + 1, length);
     if (++head == length) {
@@ -140,7 +197,9 @@ void delay::run(
   stereo send;
   std::array<sample_pair, quantum> delayed;
   for (unsigned start = 0; start < audio.left.size();) {
-    const auto distance = std::min(left.distance(left_samples), right.distance(right_samples));
+    const auto distance = std::min(
+        left.heads[end].distance(left_samples), right.heads[end].distance(right_samples)
+    );
     const auto frames =
         std::min({quantum, unsigned(distance), unsigned(audio.left.size()) - start});
     for (unsigned i = 0; i < frames; ++i) {

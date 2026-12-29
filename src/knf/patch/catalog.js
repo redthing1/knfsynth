@@ -315,6 +315,30 @@ const repeatOrder = Object.fromEntries(Object.keys(repeatKeys).map((key, i) => [
 const referenceBpm = 120
 const echoLimit = 2000
 const echoOffset = 0.006
+// The last head sets the length of one trip. Earlier heads can cross
+// without moving another tap's controls, modulation or monitor.
+export const delayTaps = [1 / 2, 1 / 4, 3 / 4, 1 / 8, 3 / 8, 5 / 8, 7 / 8, 1].map(
+  (position, i) => ({
+    name: position === 1 ? 'End' : 'Tap ' + (i + 1),
+    at: position === 1 ? null : 'tapAt' + (i + 1),
+    level: 'tapLevel' + (i + 1),
+    pan: 'tapPan' + (i + 1),
+    position
+  })
+)
+const tapControls = {}
+for (const { name, at, level, pan, position } of delayTaps) {
+  if (at)
+    tapControls[at] = {
+      ...number(name + ' time', position * 100, 0, 100, '%', 50, { digits: 2 }),
+      detents: [1 / 8, 1 / 6, 1 / 4, 1 / 3, 3 / 8, 1 / 2, 5 / 8, 2 / 3, 3 / 4, 5 / 6, 7 / 8].map(
+        (t) => t * 100
+      )
+    }
+  tapControls[level] = range(name + ' level', at ? 0 : 100)
+  tapControls[pan] = percent(name + ' pan')
+}
+export const tapKeys = Object.keys(tapControls)
 const noteLengths = {
   '1/32': 1 / 8,
   '1/16T': 1 / 6,
@@ -717,7 +741,8 @@ const defs = {
       ...percent('Offset', 26),
       detents: [1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2].map((r) => (r - 1) / echoOffset),
       hint: 'Right delay relative to left'
-    }
+    },
+    ...tapControls
   },
   main: {
     level: db('Volume', -6, -54, 3),
@@ -1116,7 +1141,7 @@ const optionalPorts = {
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls)],
-  echo: ['sync', 'type']
+  echo: ['sync', 'type', ...tapKeys]
 }
 
 for (const [kind, fields] of Object.entries(defs)) {
@@ -1204,6 +1229,7 @@ const stereoEffects = Object.keys(stereoTaps)
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
 const effectTaps = {
   ...stereoTaps,
+  echo: [...stereoTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
 }
 const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))

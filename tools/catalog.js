@@ -11,6 +11,7 @@ import {
   referenceBpm,
   echoLimit,
   echoOffset,
+  delayTaps,
   lfoRates,
   repeatRates,
   repeatStarts,
@@ -196,6 +197,12 @@ inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};
 inline constexpr double echo_offset = ${echoOffset};
+struct echo_point { param at, level, pan; };
+inline constexpr echo_point echo_taps[] = {
+${delayTaps.map(({ at, level, pan }) =>
+  '  {' + [at, level, pan].map((key) => 'param::' + snake(key || 'count')).join(', ') + '},'
+).join('\n')}
+};
 inline constexpr double lfo_beats[] = {${Object.values(lfoRates).join(', ')}};
 inline constexpr double repeat_beats[] = {${Object.values(repeatRates).join(', ')}};
 struct fixed_node { std::string_view name; node_id id; };

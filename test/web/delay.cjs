@@ -7,7 +7,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { addPart, insert, route, replace } = require('../../src/editor/model/compose.js')
 const { copyInsert, pasteInsert } = require('../../src/editor/model/transfer.js')
-const { validate } = require('../../src/editor/model/material.js')
+const { validate, media } = require('../../src/editor/model/material.js')
 const { incoming, copy } = require('../../src/editor/model/patch.js')
 
 function sound(time) {
@@ -37,6 +37,58 @@ test('the stereo ruler follows both paths through cross-feedback', () => {
   assert.deepEqual(arrivals(50).get(460), [0.38, 0.38])
 })
 
+test('each tap hears the same trip without changing what feeds the next one', () => {
+  const { p, delay } = sound(40)
+  insert(p, delay, 'drive', { drive: 14 })
+  const original = play(p)(5600)
+  const repeats = play(p, delay, 'repeats')(5600)
+  Object.assign(delay, {
+    tapAt1: 25,
+    tapLevel1: 50,
+    tapPan1: -100,
+    tapAt2: 75,
+    tapLevel2: 45,
+    tapPan2: 100
+  })
+  const wet = play(p)(5600)
+  const a = play(p, delay, 'tap 1')(5600)
+  const b = play(p, delay, 'tap 2')(5600)
+  const end = play(p, delay, 'end')(5600)
+  const first = (x) => x.findIndex((sample) => Math.abs(sample) > 1e-6)
+  assert.equal(first(a.right), -1)
+  assert.equal(first(b.samples), -1)
+  assert.equal(first(b.right) - first(a.samples), 960)
+  assert.equal(first(end.samples) - first(a.samples), 1440)
+  for (const ch of ['samples', 'right']) {
+    const sum = a[ch].map((v, i) => v + b[ch][i] + end[ch][i])
+    assert.ok(difference(sum, wet[ch]) < 1e-6)
+    assert.deepEqual(original[ch], end[ch])
+  }
+  delay.tapLevel8 = 0
+  assert.deepEqual(play(p, delay, 'repeats')(5600).samples, repeats.samples)
+  assert.deepEqual(play(p, delay, 'end')(5600).samples, new Float32Array(5600))
+  const [, , , taps] = math.echo(delay)
+  assert.deepEqual(
+    [0, 3, 6, 9].map((i) => Math.round(taps[i] * 1000)),
+    [10, 30, 50, 70]
+  )
+  assert.equal(taps[2], 0)
+  assert.equal(taps[4], 0)
+})
+
+test('moving a tapped rhythm keeps its positions, routes and sparse defaults on disk', () => {
+  const { p, delay } = sound(240)
+  const original = media.pack(p)
+  assert.ok(!Object.keys(original.bus[0]).some((k) => k.startsWith('tap')))
+  assert.deepEqual(media.open(original).patch.bus[0], delay)
+  Object.assign(delay, { tapAt2: 60, tapLevel2: 84, tapPan2: -64, tapLevel8: 0 })
+  route(p, 'wheel', delay, 'tapAt2', 20)
+  const saved = media.open(media.pack(p)).patch
+  assert.deepEqual(saved.bus[0], delay)
+  assert.deepEqual(saved.links, p.links)
+  assert.deepEqual(play(p)(9800).samples, play(saved)(9800).samples)
+})
+
 test('repeat processors change the second echo and leave the first alone', () => {
   const { p, delay } = sound(10)
   const plain = play(p)(3200)
@@ -54,10 +106,17 @@ test('repeat processors change the second echo and leave the first alone', () =>
 
 test('sub-block feedback, sidechain and monitor positions survive arbitrary host boundaries', () => {
   const { p, delay } = sound(0.3)
+  Object.assign(delay, { tapAt7: 2, tapLevel7: 31 })
   const second = insert(p, delay, 'echo', { time: 0.7, spread: 32 })
   const comp = insert(p, second, 'compressor', { listen: p.parts[0].id, threshold: -36 })
   insert(p, second, 'drive', { drive: 20 })
-  for (const [probe, band] of [[undefined], [delay, 'wet'], [comp, 'detector'], [second, 'repeats']]) {
+  for (const [probe, band] of [
+    [undefined],
+    [delay, 'wet'],
+    [delay, 'tap 7'],
+    [comp, 'detector'],
+    [second, 'repeats']
+  ]) {
     const whole = play(p, probe, band)(4096).samples
     const render = play(p, probe, band)
     const split = [1, 23, 47, 56, 296, 3673].flatMap((n) => [...render(n).samples])

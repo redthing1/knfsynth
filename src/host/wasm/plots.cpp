@@ -443,36 +443,61 @@ const double* room(double rate) KNF_EXPORT(room) {
 
 const double* echo(double bpm) KNF_EXPORT(echo) {
   const dsp::delay_taps taps(read(module_kind::echo), bpm);
-  // After n repeats a path has made k right trips and n - k left
-  // trips in any order. Paths with the same arrival add together.
+  // A row holds the input to one trip, grouped by the number of right
+  // turns made so far. Taps listen along that trip. Only the end recurs.
   constexpr unsigned turns = 12;
-  static std::array<double, 4 + 3 * turns*(turns + 3) / 2> view;
+  constexpr unsigned capacity = turns * (turns + 1) * dsp::delay_taps::count;
+
+  struct arrival {
+    double time;
+    dsp::sample_pair level;
+  };
+
+  static std::array<arrival, capacity> arrivals;
+  unsigned used = 0;
+  std::array<dsp::sample_pair, turns + 1> row{};
+  row[0] = {1, 1};
+  for (unsigned n = 0; n < turns; ++n) {
+    for (int k = int(n + 1); k >= 0; --k) {
+      const auto input = row[k];
+      row[k] = taps.send({input.left, k ? row[k - 1].right : 0});
+      if (!input.left && !input.right) {
+        continue;
+      }
+      const double start = (n - k) * taps.left + k * taps.right;
+      for (unsigned i = 0; i < taps.count; ++i) {
+        if (!taps.levels[i].audible()) {
+          continue;
+        }
+        const auto add = [&](double delay, dsp::sample_pair x) {
+          const double time = start + taps.positions[i] * delay;
+          if (1000 * time <= catalog::echo_limit_ms && (x.left || x.right)) {
+            arrivals[used++] = {time, taps.levels[i].pan(x)};
+          }
+        };
+        add(taps.left, {input.left, 0});
+        add(taps.right, {0, input.right});
+      }
+    }
+  }
+
+  // Add coincident reads before drawing their height.
+  std::sort(arrivals.begin(), arrivals.begin() + used, [](const auto& a, const auto& b) {
+    return a.time < b.time;
+  });
+  static std::array<double, 4 + 3 * capacity> view;
   view[0] = taps.left;
   view[1] = taps.right;
   view[2] = taps.feedback;
   unsigned end = 4;
-  std::array<dsp::sample_pair, turns + 1> row{};
-  row[0] = {1, 1};
-  for (unsigned n = 1; n <= turns; ++n) {
-    for (int k = int(n); k >= 0; --k) {
-      const double time = (n - k) * taps.left + k * taps.right;
-      const dsp::sample_pair delayed{row[k].left, k ? row[k - 1].right : 0};
-      row[k] = taps.send(delayed);
-      if (1000 * time > catalog::echo_limit_ms || (!delayed.left && !delayed.right)) {
-        continue;
-      }
-      unsigned i = 4;
-      while (i < end && std::abs(view[i] - time) > 1e-8) {
-        i += 3;
-      }
-      if (i == end) {
-        view[i] = time;
-        view[i + 1] = view[i + 2] = 0;
-        end += 3;
-      }
-      view[i + 1] += delayed.left;
-      view[i + 2] += delayed.right;
+  for (const auto& [time, level] : std::span(arrivals).first(used)) {
+    if (end == 4 || time - view[end - 3] > 1e-8) {
+      view[end] = time;
+      view[end + 1] = view[end + 2] = 0;
+      end += 3;
     }
+    view[end - 2] += level.left;
+    view[end - 1] += level.right;
   }
   view[3] = end;
   return view.data();

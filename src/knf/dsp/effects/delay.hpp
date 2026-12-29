@@ -7,28 +7,56 @@
 
 namespace knf::dsp {
 
+// Only the end of a trip feeds the next trip. The other heads listen
+// at fractions of that distance, independently in the two channels.
 struct delay_taps {
+  static constexpr unsigned count = std::size(catalog::echo_taps);
+  static constexpr unsigned end = count - 1;
+
+  struct output {
+    double left{}, right{}, cross{};
+
+    bool audible() const noexcept {
+      return left || right;
+    }
+
+    sample_pair pan(sample_pair input) const noexcept;
+    void approach(output target, double amount) noexcept;
+  };
+
   double left, right, feedback, width;
+  std::array<double, count> positions{};
+  std::array<output, count> levels{};
 
   delay_taps(const control_values&, double bpm) noexcept;
   sample_pair send(sample_pair x) const noexcept;
 };
 
 class delay {
-  struct tap {
+  struct cursor {
     double samples{}, next{}, blend{}, increment{}, level{};
-    std::unique_ptr<float[]> history;
-
-    tap();
-
     double distance(double target) const noexcept;
+  };
+
+  struct line {
+    std::unique_ptr<float[]> history;
+    std::array<cursor, delay_taps::count> heads{};
+
+    line();
     double read(double delay, unsigned head, unsigned filled, unsigned size) const noexcept;
     double follow(
-        double target, double step, double tone, unsigned head, unsigned filled, unsigned size
+        unsigned tap,
+        double target,
+        double step,
+        double tone,
+        unsigned head,
+        unsigned filled,
+        unsigned size
     ) noexcept;
   };
 
-  tap left, right;
+  line left, right;
+  std::array<delay_taps::output, delay_taps::count> levels{};
   unsigned head{}, filled{};
   feedback_guard guard;
 
