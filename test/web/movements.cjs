@@ -19,7 +19,10 @@ const {
   pasteMovement
 } = require('../../src/editor/model/movements.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { copyParts, paste } = require('../../src/editor/model/transfer.js')
+const { clean } = require('../../src/editor/model/cleanup.js')
+const { sourceRange } = require('../../src/editor/model/assignment.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { localParts, copyParts, paste } = require('../../src/editor/model/transfer.js')
 
 function sound() {
   const p = build('Rise')
@@ -172,4 +175,55 @@ test('Duplicating a source shares its inputs. A pasted source owns its complete 
     shapeInput.time = 501
     validate(q)
   }
+})
+
+test('A follower moves with its input and never attaches to an unrelated part on paste', () => {
+  const { p, part, source } = sound()
+  const strike = addPart(p, 'noise', 'Tap')
+  const motion = addMod(p, 'follower', 'Shape', { listen: strike.id })
+  route(p, motion, source, 'level', 60)
+
+  const { p: other } = sound()
+  assert.equal(addPart(other, 'osc').id, strike.id)
+  paste(other, copyParts(p, [part]))
+  const loose = other.mods[0]
+  assert.equal(loose.listen, undefined)
+  assert.deepEqual(sourceRange(null, loose), [0, 0])
+  validate(other)
+
+  paste(p, copyParts(p, [part, strike]))
+  assert.equal(p.mods.at(-1).listen, p.parts.at(-1).id)
+  paste(p, localParts(p, [part]))
+  assert.equal(p.mods.at(-1).listen, strike.id)
+  const duplicate = separate(p, motion)
+  assert.equal(duplicate.listen, strike.id)
+  assert.equal(pasteMovement(p, copyMovement(p, motion.id)).source.listen, undefined)
+  validate(p)
+
+  p.parts.splice(1, 1)
+  assert.throws(() => validate(p))
+  clean(p)
+  assert.equal(duplicate.listen, undefined)
+  assert.equal(motion.listen, undefined)
+  assert.deepEqual(sourceRange(null, p.mods[1]), [0, 1])
+  validate(p)
+})
+
+test('New followers pick up the target part and undo restores the input', () => {
+  const { p, part } = sound()
+  const lead = addPart(p, 'osc', 'Lead')
+  const updates = []
+  const s = new Session(p, (type, data) => {
+    if (type === 'structure') updates.push(data.edits)
+  })
+  const link = s.addModulation('follower', lead.amp.id, 'level')
+  const motion = s.byId.get(link.from)
+  assert.equal(motion.listen, lead.id)
+  s.edit('Change input', () => {
+    motion.listen = part.id
+  })
+  assert.equal(s.byId.get(link.from).listen, part.id)
+  assert.equal(updates.at(-1), null)
+  s.undo()
+  assert.equal(s.byId.get(link.from).listen, lead.id)
 })

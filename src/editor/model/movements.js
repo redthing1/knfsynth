@@ -35,6 +35,12 @@ function collect(p, roots) {
   }
 }
 
+// a clipboard may outlive its patch. only local duplicates can keep
+// listening to a part outside the selection.
+function localInputs(p) {
+  return new Map(p.parts.map((b) => [b.id, b.id]))
+}
+
 // paste always receives a private copy. remap an entire set once, including
 // shared inputs and parked assignments, before a destination is connected.
 function install(p, mods, ids, share = false) {
@@ -43,6 +49,10 @@ function install(p, mods, ids, share = false) {
     ids.set(m.id, uid(p))
     m.id = ids.get(m.id)
     if (m.kind === 'repeat') m.channel = 0
+    if (m.listen) {
+      if (ids.has(m.listen)) m.listen = ids.get(m.listen)
+      else delete m.listen
+    }
     m.name = unique(p.mods, m.name)
     p.mods.push(m)
   }
@@ -79,9 +89,19 @@ function separate(p, source) {
   const m = copy(source)
   const incoming = p.links.filter((l) => l.to === m.id)
   m.color = colors[p.mods.length % colors.length]
-  install(p, [m], new Map())
+  install(p, [m], localInputs(p))
   for (const link of incoming) p.links.push({ ...copy(link), id: uid(p), to: m.id })
   return m
 }
 
-export { upstream, blockedSources, collect, install, remap, copyMovement, pasteMovement, separate }
+export {
+  upstream,
+  blockedSources,
+  collect,
+  localInputs,
+  install,
+  remap,
+  copyMovement,
+  pasteMovement,
+  separate
+}

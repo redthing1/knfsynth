@@ -13,6 +13,7 @@ import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
 import { combination } from './combine.js'
+import { follower } from './follower.js'
 import { repeatPreview } from './repeat.js'
 import { variation } from './variation.js'
 
@@ -73,6 +74,8 @@ function modPanel(m, large = false) {
     section.append(repeatPreview(m))
   } else if (m.kind === 'variation') {
     section.append(variation(m))
+  } else if (m.kind === 'follower') {
+    section.append(follower(m))
   } else if (m.kind === 'combine') {
     section.append(combination(m))
   } else if (m.kind === 'map') {

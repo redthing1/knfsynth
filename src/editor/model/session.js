@@ -2,6 +2,7 @@ import { fields, shapes, labels } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
+import { repeat } from './repeat.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
@@ -441,9 +442,16 @@ class Session {
     return { link, state: 'added' }
   }
 
+  newMovement(kind, part = this.recentPart) {
+    const m = addMod(this.p, kind)
+    if (part && kind === 'follower') m.listen = part.id
+    if (part && kind === 'repeat' && !part.rule) repeat.assign(part, m)
+    return m
+  }
+
   addModulation(kind, to, key) {
-    return this.edit('Connect ' + labels[kind], (p) => {
-      const source = addMod(p, kind)
+    return this.edit('Connect ' + labels[kind], () => {
+      const source = this.newMovement(kind, this.owners.get(to))
       return this.newConnection(source, to, key)
     })
   }

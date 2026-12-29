@@ -41,7 +41,7 @@ export function inputRange(s, m, key, cache = new Map()) {
 
 export function sourceRange(s, m, cache = new Map()) {
   if (!m) return [1, 1]
-  if (m.on === 0) return [0, 0]
+  if (m.on === 0 || (m.kind === 'follower' && !m.listen)) return [0, 0]
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
   if (m.kind === 'variation') {
     const offsets = variationCells.slice(0, m.slots).map((key) => m[key] * 0.01)

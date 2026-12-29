@@ -10,6 +10,7 @@
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/string.hpp"
+#include "knf/dsp/follower.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
@@ -340,6 +341,22 @@ const double* echo(double bpm) KNF_EXPORT(echo) {
   const dsp::delay_taps taps(read(module_kind::echo), bpm);
   result = {taps.left, taps.right, taps.feedback};
   return result.data();
+}
+
+const float* follow(unsigned samples, double seconds) KNF_EXPORT(follow) {
+  if (samples < 2 || samples > wave.buffer.size() / 2 || seconds <= 0) {
+    return nullptr;
+  }
+  dsp::follower detector;
+  detector.tune(read(module_kind::follower), samples / seconds);
+
+  // one pulse on the same clock and scale as the live signal.
+  for (unsigned i = 0; i < samples; ++i) {
+    const double x = i >= samples / 16 && i < samples * 5 / 16 ? 0.3 : 0;
+    wave.buffer[i] = float(x);
+    wave.buffer[i + samples] = float(detector.step(x));
+  }
+  return wave.buffer.data();
 }
 
 const float* drive(unsigned samples) KNF_EXPORT(drive) {

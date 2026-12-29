@@ -16,10 +16,14 @@ import { address, copy, unique, chainNodes } from './patch.js'
 import { mainKey } from './scans.js'
 import { capture, restoreSelection } from './selection.js'
 
-function localParts(p, parts, scope = 'both') {
+function captureParts(p, parts, scope, local) {
   const pad = parts[0]?.pad
   if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
-  return capture(p, { parts }, pad, scope)
+  return capture(p, { parts, local }, pad, scope)
+}
+
+function localParts(p, parts, scope = 'both') {
+  return captureParts(p, parts, scope, true)
 }
 
 function copySource(p, part, node, scope = 'both') {
@@ -65,7 +69,7 @@ function copyParts(p, parts, scope = 'both') {
     delete b.sends
     return b
   })
-  return localParts(p, dry, scope)
+  return captureParts(p, dry, scope, false)
 }
 
 function restoreSources(p, bundle, part, share = false) {

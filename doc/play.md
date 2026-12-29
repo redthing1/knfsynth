@@ -15,6 +15,7 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - On touchscreens, hold a dial to type a value or reset it. Slide sideways, then drag up or down for finer control.
 - Hold the headphones beside a module to hear it alone.
 - Drag a modulation source onto a control. Select the mark beside it to adjust the depth.
+- To move one sound with another, right-click a part and choose **Follow level**. Drag **Follower** onto a control. Solo the destination to hear the effect.
 - Drag envelope handles sideways to change timing. Drag the middle handle vertically for sustain.
 - In Drum, select a pad and edit its two strokes together or separately.
 

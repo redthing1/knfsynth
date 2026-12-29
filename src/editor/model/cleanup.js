@@ -33,6 +33,9 @@ export function clean(p) {
   outputs(p)
   const known = new Map(modules(p).map((m) => [m.id, m]))
   const src = new Set([...p.mods, ...fixed].map((m) => m.id))
+  for (const m of p.mods) {
+    if (m.listen && known.get(m.listen)?.kind !== 'part') delete m.listen
+  }
   for (const b of p.parts) {
     if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
     const sources = new Map(b.sources.map((m) => [m.id, m]))

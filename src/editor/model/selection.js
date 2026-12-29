@@ -1,5 +1,5 @@
 import { mapOutputs } from './outlets.js'
-import { collect, install, remap } from './movements.js'
+import { collect, localInputs, install, remap } from './movements.js'
 import { chainNodes, constituents, copy, flattenStroke, uid } from './patch.js'
 
 function contents({ parts, processor, sources, drivers, sends = [] }) {
@@ -70,7 +70,7 @@ function restoreSelection(p, bundle, pad, share = false) {
   // their incoming assignments would double their effect.
   const shared = share ? new Set(p.mods.map((m) => m.id)) : null
   const links = shared ? inputs.filter((link) => !shared.has(link.to)) : inputs
-  const ids = new Map(),
+  const ids = bundle.local ? localInputs(p) : new Map(),
     saved = variants(nodes),
     connections = [...links, ...saved.flatMap((v) => v.parked)]
   function renew(m) {

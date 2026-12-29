@@ -13,14 +13,13 @@ import {
 import { cmd } from '../fabric/elements.js'
 import { openMenu, openCommands } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
-import { remove, addMod as patchAddMod, publish } from '../model/compose.js'
+import { remove, publish } from '../model/compose.js'
 import { media } from '../model/material.js'
 import { subOptions } from '../modules/tuning.js'
 import { sourceChoice } from '../model/choices.js'
 import { readPeriod } from '../model/wavetable.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { partEnabled } from '../model/patch.js'
-import { repeat } from '../model/repeat.js'
 import { forStroke } from '../model/selection.js'
 import { copyParts, localParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
@@ -74,11 +73,25 @@ function removePart(b) {
   editor.session.edit('Remove ' + b.name, (p) => remove(p, b))
 }
 
+function followLevel(b) {
+  const inputs = editor.session.p.mods.filter((m) => m.listen === b.id)
+  if (!inputs.length) return cmd('Follow level', () => addMod('follower', b))
+  if (inputs.length === 1) return cmd('Edit ' + inputs[0].name, () => open(inputs[0].id))
+  return cmd('Followers…', (anchor) =>
+    openCommands(
+      anchor,
+      b.name,
+      inputs.map((m) => cmd(m.name, () => open(m.id)))
+    )
+  )
+}
+
 function partActions(b) {
   return [
     soloAction(b),
     outputAction([b]),
     sendAction([b]),
+    followLevel(b),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', b)
@@ -144,7 +157,7 @@ function moduleActions(m) {
     keep,
     cmd('Rename', () => rename(m))
   )
-  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]))
+  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), followLevel(b))
   if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
@@ -206,14 +219,7 @@ function newMovement(name, create) {
 }
 
 function addMod(kind, target) {
-  return newMovement('Add ' + labels[kind], (p) => {
-    const m = patchAddMod(p, kind)
-    if (kind === 'repeat') {
-      const part = target || editor.session.recentPart
-      if (part && !part.rule) repeat.assign(part, m)
-    }
-    return m
-  })
+  return newMovement('Add ' + labels[kind], () => editor.session.newMovement(kind, target))
 }
 
 function modMenu() {

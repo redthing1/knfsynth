@@ -332,6 +332,13 @@ export function plots(api) {
     frac: api.frac,
     damping: (v, fullCut) => api.damping(v, fullCut),
     touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
+    follow(m, seconds) {
+      bind()
+      set('follower', m)
+      const n = 256
+      const pair = new Float32Array(buffer, api.follow(n, seconds), 2 * n)
+      return { input: pair.subarray(0, n), output: pair.subarray(n) }
+    },
     drive(m) {
       bind()
       set('drive', m)

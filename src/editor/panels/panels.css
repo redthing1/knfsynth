@@ -281,6 +281,22 @@
 .map-input .kf-select {
   min-width: 65px;
 }
+.knf .follow-input .kf-btn.select {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+}
+.follow-input .select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plot.follower .signal-in {
+  stroke: var(--knf-subtle);
+  fill: color-mix(in srgb, var(--knf-subtle) 20%, transparent);
+}
+.plot.follower.preview .signal-in {
+  stroke-dasharray: 3 3;
+}
 .map-keys {
   color: var(--knf-label);
   font-size: 10px;
@@ -355,6 +371,8 @@
   height: 9px;
 }
 .add-mod {
+  flex-wrap: wrap;
+  justify-content: center;
   margin: auto;
   gap: 5px;
 }
