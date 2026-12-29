@@ -238,3 +238,60 @@
     content: none;
   }
 }
+
+.knf .module .stack-content .parameters:has(.stack-mode .kf-group > :nth-child(3)) {
+  min-width: 170px;
+}
+.knf .stack-mode .kf-group:has(> :nth-child(3)) {
+  grid-template-columns: 1.15fr 0.86fr 1.1fr;
+}
+.knf .stack-content .parameters .stack-wave-field .kf-number {
+  --knf-number-width: 88px;
+}
+.knf .wave-stack .wave-selection {
+  max-width: 100%;
+  height: var(--knf-button);
+  flex: none;
+  gap: 5px;
+  line-height: 1;
+  font-size: var(--knf-compact);
+}
+.knf .wave-member {
+  color: var(--knf-muted);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .stack-waves .voice-cycle {
+  stroke-width: 1.2;
+  opacity: 0.66;
+}
+.knf .stack-waves.many .voice-cycle {
+  stroke-width: 1;
+  opacity: 0.42;
+}
+.knf .stack-waves .voice-cycle.chosen {
+  stroke: var(--knf-signal);
+  stroke-width: 1.6;
+  opacity: 1;
+}
+.knf .stack-waves .voice-dot {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  background: var(--knf-muted);
+  height: 4px;
+  width: 4px;
+  border-radius: 50%;
+}
+.knf .stack-waves.many .voice-dot {
+  height: 2px;
+  width: 3px;
+}
+.knf .stack-waves .voice-dot.chosen {
+  background: var(--knf-signal);
+  height: 6px;
+  width: 6px;
+}

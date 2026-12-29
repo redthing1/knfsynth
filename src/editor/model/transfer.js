@@ -6,7 +6,8 @@ import {
   oscillator,
   shapes,
   stackControls,
-  stackTunes
+  stackTunes,
+  waveSpread
 } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { choke } from './choke.js'
@@ -108,6 +109,7 @@ const independent = new Set([
   ...Object.keys(oscillator),
   ...Object.keys(stackControls),
   ...stackTunes,
+  ...Object.keys(waveSpread),
   'spreadX',
   'spreadY',
   'sub'

@@ -20,6 +20,7 @@
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/follower.hpp"
+#include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/orbit.hpp"
@@ -290,6 +291,41 @@ const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
     view[next++] = pos.tune;
   }
   return view.data();
+}
+
+// draw each member at the same phase and pitch, before mixing the stack.
+const float* stack_waves() KNF_EXPORT(stack_waves) {
+  constexpr unsigned samples = 3 * dsp::quantum;
+  constexpr double step = 1. / samples;
+  static_assert(2 + (4 + samples) * limits::unison <= std::size(wave.buffer));
+  const auto m = read(module_kind::osc);
+  const dsp::unison_layout layout(m);
+  const dsp::render_slice slice{48000, 48000 * step, 0, dsp::quantum};
+  dsp::classic_state state;
+  const dsp::classic_stack tones(m, slice, state, true);
+  auto* output = wave.buffer.data();
+  *output++ = float(layout.count);
+  *output++ = samples;
+  for (unsigned slot = layout.first(); slot < layout.end(); ++slot) {
+    const double lane = layout.placement(slot).lane;
+    dsp::classic_position start;
+    const auto ramps = tones.member(start, lane, true);
+    const dsp::classic_wave voice(ramps);
+    *output++ = float(slot);
+    *output++ = float(lane);
+    *output++ = float(ramps.shape.start);
+    *output++ = float(50 + (ramps.warp.start - .5) / dsp::classic_position::width_step);
+
+    for (unsigned i = 0; i < samples; i += dsp::quantum) {
+      std::array<double, dsp::quantum> phase;
+      for (unsigned j = 0; j < phase.size(); ++j) {
+        phase[j] = (i + j) * step;
+      }
+      voice.render(phase, step);
+      output = std::copy(phase.begin(), phase.end(), output);
+    }
+  }
+  return wave.buffer.data();
 }
 
 double unison_spacing(double distance, double tuning) KNF_EXPORT(unison_spacing) {

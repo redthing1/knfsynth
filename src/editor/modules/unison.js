@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { stackControls, stackTunes } from '../../knf/patch/catalog.js'
+import { stackControls, stackTunes, waveSpread } from '../../knf/patch/catalog.js'
 import { cmd, div, gap, row, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { canvas } from '../fabric/plot.js'
@@ -11,6 +11,7 @@ import { live, activePlot, cursor, refresh } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
 import { scanMap } from './table/scan.js'
 import { phaseSetting } from './tuning.js'
+import { stackWaves, waveMenu } from './stack_waves.js'
 import { stackTuning } from './stack_tuning.js'
 
 const resolution = 0.25
@@ -212,14 +213,15 @@ export function unison(m) {
     fader(m, 'weight', { caption: '' }),
     span('', 'Inner')
   )
-  const spreadControls = [phaseStart(m), phaseSetting(m), pair(m, 'scatter'), pair(m, 'wanderRate')]
   const tabs = ['Spread', 'Tune']
+  if (m.kind === 'osc') tabs.push('Waves')
   const mode = segments('Unison view', tabs, tabs[0], (_, i) => show(i))
   const voices = number(m, 'unison', { arrows: true, format: (n) => '×' + n })
-  const fields = div('parameters', row('stack-mode', mode, voices), ...spreadControls)
+  const controls = [phaseStart(m), phaseSetting(m), pair(m, 'scatter'), pair(m, 'wanderRate')]
+  const fields = div('parameters', row('stack-mode', mode, voices), ...controls)
   const body = row('module-content stack-content', spread, weight, fields)
-  let tuning
-  const tuneTab = mode.lastElementChild
+  const pages = [{ scale: spread, controls }]
+  const tuneTab = mode.children[1]
   tuneTab.title = 'Semitones · Shift for precision'
   live(tuneTab, (tab) => {
     tab.classList.toggle('tuned', !!tunedVoice(editor.session, m))
@@ -233,32 +235,47 @@ export function unison(m) {
     )
   )
 
-  function show(tune, key) {
-    state[id] = { mode: tune ? 'tune' : 'spread', i: stackSelection(m)?.i ?? 1 }
-    if (tune && !tuning) {
-      tuning = stackTuning(m)
-      weight.before(tuning.scale)
-      fields.append(...tuning.controls)
+  const shapes = Object.keys(waveSpread)
+  const hasSpan = () =>
+    shapes.some((key) => val(m, key) || editor.session.targets.has(m.id + '.' + key))
+  if (mode.children[2]) {
+    const waves = mode.children[2]
+    waveMenu(waves, m)
+    waves.title = 'Spread wave and warp across voices'
+    live(waves, (tab) => tab.classList.toggle('tuned', hasSpan()))
+  }
+
+  function show(i, key) {
+    state[id] = { mode: tabs[i].toLowerCase(), i: stackSelection(m)?.i ?? 1 }
+    if (!pages[i]) {
+      const page = i === 1 ? stackTuning(m) : stackWaves(m)
+      pages[i] = page
+      weight.before(page.scale)
+      fields.append(...page.controls)
     }
-    mode.parameter.set(tune ? 1 : 0, true)
-    for (const el of [spread, ...spreadControls]) el.hidden = !!tune
-    if (tuning) {
-      for (const el of [tuning.scale, ...tuning.controls]) el.hidden = !tune
-    }
-    if (tune) tuning.show(key)
+    mode.parameter.set(i, true)
+    pages.forEach(({ scale, controls }, index) => {
+      scale.hidden = index !== i
+      for (const control of controls) control.hidden = scale.hidden
+    })
+    pages[i].show?.(key)
     refresh()
   }
 
   body.showField = (key) => {
-    if (stackTunes.includes(key)) show(true, key)
+    if (stackTunes.includes(key)) show(1, key)
+    else if (shapes.includes(key)) show(2)
     else if (['phase', 'restart', 'scatter', 'wanderRate', 'spreadX', 'spreadY'].includes(key))
-      show(false)
+      show(0)
   }
   const view = stackSelection(m)
-  if (view?.mode === 'tune') show(true)
-  else if (!view) {
+  if (view) {
+    const i = tabs.findIndex((tab) => tab.toLowerCase() === view.mode)
+    if (i > 0) show(i)
+  } else {
     const tuned = tunedVoice(editor.session, m)
-    if (tuned) show(true, tuned)
+    if (tuned) show(1, tuned)
+    else if (mode.children[2] && hasSpan()) show(2)
   }
   return body
 }

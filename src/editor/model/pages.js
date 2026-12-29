@@ -2,6 +2,7 @@ import {
   canDrive,
   stackControls,
   stackTunes,
+  waveSpread,
   tapFields,
   tableTravel,
   bridgeControls
@@ -16,6 +17,7 @@ const unison = {
   owns: (k) =>
     ['width', 'spreadX', 'spreadY'].includes(k) ||
     Object.hasOwn(stackControls, k) ||
+    Object.hasOwn(waveSpread, k) ||
     stackTunes.includes(k)
 }
 const scan = {

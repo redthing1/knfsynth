@@ -13,6 +13,7 @@ import {
   chebyshevDrive,
   stackControls,
   stackTunes,
+  waveSpread,
   waveStops,
   tableTravel,
   grainFields,
@@ -107,17 +108,18 @@ function corners(a, b, apply) {
   return [Math.min(...values), Math.max(...values)]
 }
 
-export function inputRange(s, m, key, cache = new Map()) {
+export function inputRange(s, m, key, cache = new Map(), moving = false) {
   let low = 0,
     high = 0
   for (const link of s.targets.get(m.id + '.' + key) ?? []) {
-    const change = amounts(s, link, cache)
+    const change = amounts(s, link, cache, moving)
     if (!change) continue
     low += change[0]
     high += change[1]
   }
   // the player clamps after summing every assignment to this input.
-  return [low, high].map((amount) => math.modulate(m.kind, key, m[key], amount))
+  const base = s.val(m, key)
+  return [low, high].map((amount) => math.modulate(m.kind, key, base, amount))
 }
 
 export function sourceRange(s, m, cache = new Map()) {
@@ -234,17 +236,27 @@ export function tracksUsage(m, key) {
         key === 'charge' ||
         stackTunes.includes(key) ||
         Object.hasOwn(stackControls, key) ||
+        Object.hasOwn(waveSpread, key) ||
         scanControl(m, key)))
   )
 }
 
 function usesCharge(s, m) {
-  const shape = s.val(m, 'shape')
-  const saw = waveStops.indexOf('Saw'),
-    pulse = waveStops.indexOf('Pulse')
+  if (hasLevel(s, m, 'pulseMix')) return true
+  const saw = waveStops.indexOf('Saw')
+  const pulse = waveStops.indexOf('Pulse')
   const overlap = ([low, high]) => high > saw - 1 && low < pulse + 1
-  if (overlap([shape, shape]) || hasLevel(s, m, 'pulseMix')) return true
-  return s.targets.get(m.id + '.shape')?.some((link) => overlap(reach(s, link) ?? [shape, shape]))
+  const cache = new Map()
+  const wave = inputRange(s, m, 'shape', cache, true)
+  const unison = s.val(m, 'unison')
+  if (unison === 1 || !hasLevel(s, m, 'waveSpan')) return overlap(wave)
+
+  // an even stack has no centre. a wide span can make a saw from a sine
+  // or leave just a sine and a folded wave around a silent saw.
+  const span = inputRange(s, m, 'waveSpan', cache, true)
+  return math
+    .unison({ kind: m.kind, unison })
+    .some(({ lane }) => overlap(corners(wave, span, (base, offset) => base + offset * lane)))
 }
 
 export function controlUse(s, m, key) {
@@ -279,7 +291,7 @@ export function controlUse(s, m, key) {
     if (path === 'fade' && clock !== 1) return { idle: true, label: 'Loop only' }
   }
   const member = stackTunes.includes(key)
-  if (!member && !Object.hasOwn(stackControls, key)) return
+  if (!member && !Object.hasOwn(stackControls, key) && !Object.hasOwn(waveSpread, key)) return
   if (member && !stackOrder(s.val(m, 'unison')).includes(key))
     return { idle: true, label: 'Outside current stack' }
   if (key === 'wander') return

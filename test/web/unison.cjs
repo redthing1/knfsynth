@@ -128,6 +128,50 @@ test('A silent member keeps its played phase and follows every held key before w
   }
 })
 
+test('An oscillator can play and display a different wave on each side of its stack', () => {
+  const { p, src } = setup('osc', 2)
+  Object.assign(src, {
+    shape: 2,
+    skew: 50,
+    waveSpan: 1,
+    warpSpan: 35,
+    charge: 62,
+    stereo: 100,
+    detune: 0,
+    scatter: 0
+  })
+  const pair = math.stackWaves(src).map((v) => ({ ...v, samples: v.samples.slice() }))
+  assert.deepEqual(
+    pair.map((v) => [v.slot, v.wave, v.warp]),
+    [
+      [1, 1, 15],
+      [2, 3, 85]
+    ]
+  )
+
+  const { samples, right } = play(p, src)(2047)
+  assert.ok(difference(samples, right) > 0.01)
+  for (const voice of pair) {
+    const solo = play(p, src, 'member', voice.slot)(2047)
+    assert.ok(difference(solo.samples, voice.slot === 1 ? right : samples) < 1e-6)
+
+    const single = { ...src, unison: 1, shape: voice.wave, skew: voice.warp, phase: 0 }
+    const key = 69 + 12 * Math.log2(48000 / voice.samples.length / 440)
+    const cycle = math.waveform(single, 48000, [], key, 100, 1)
+    assert.deepEqual(voice.samples, cycle.samples.subarray(0, voice.samples.length))
+  }
+
+  const flipped = math.stackWaves({ ...src, unison: 3, waveSpan: -1, warpSpan: -35 })
+  assert.deepEqual(
+    flipped.map((v) => [v.slot, v.wave, v.warp]),
+    [
+      [0, 2, 50],
+      [1, 3, 85],
+      [2, 1, 15]
+    ]
+  )
+})
+
 test('Switching members hears the same spread as the two hard-panned table voices', () => {
   const { p, src } = setup('table', 2)
   Object.assign(src, { width: 37, seek: 50, spreadX: 87, detune: 0, scatter: 0, stereo: 100 })

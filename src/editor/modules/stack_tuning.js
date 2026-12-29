@@ -80,7 +80,7 @@ export function stackTuning(m) {
     refresh()
   }
 
-  function show(key) {
+  function show(key, entering = false) {
     const next = stackOrder(count.value)
     if (order !== next) {
       order = next
@@ -95,12 +95,13 @@ export function stackTuning(m) {
       lines.replaceChildren(...columns)
       lines.hidden = count.value === 1
       add.hidden = !lines.hidden
-      cells.get(selected)?.classList.remove('chosen')
-      selected = undefined
-    }
+    } else if (!entering) return
+
+    cells.get(selected)?.classList.remove('chosen')
+    selected = undefined
     // An explicit assignment may be parked. An ordinary selection follows audible voices.
     if (key !== undefined) select(key)
-    else if (selected === undefined && !lines.hidden) {
+    else if (!lines.hidden) {
       const { i } = stackSelection(m)
       select(inStack(count.value, i) ? (stackTunes[i - 1] ?? null) : stackTunes[0])
     }
@@ -109,5 +110,9 @@ export function stackTuning(m) {
   live(scale, () => {
     if (!scale.hidden) show()
   })
-  return { scale, controls, show }
+  return {
+    scale,
+    controls,
+    show: (key) => show(key, true)
+  }
 }

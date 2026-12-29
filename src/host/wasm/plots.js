@@ -87,6 +87,19 @@ export function plots(api) {
     })
   }
 
+  function stackWaves(m) {
+    set('osc', m)
+    const ptr = api.stack_waves()
+    bind()
+    const view = new Float32Array(buffer, ptr, 2)
+    const stride = 4 + view[1]
+    return Array.from({ length: view[0] }, (_, i) => {
+      const at = ptr + 4 * (2 + i * stride)
+      const [slot, lane, wave, warp] = new Float32Array(buffer, at, 4)
+      return { slot, lane, wave, warp, samples: new Float32Array(buffer, at + 16, view[1]) }
+    })
+  }
+
   // keep the original knots so every head sees the same interpolation
   // as the playing voice, including members spread over different rows.
   function neighbours(points, percent) {
@@ -605,6 +618,7 @@ export function plots(api) {
       }
     },
     unison,
+    stackWaves,
     unisonSpacing: api.unison_spacing,
     clockTime: (seq, e, bpm = seq.bpm) => api.onset(bpm, seq.swing, e.step, e.offset),
 
