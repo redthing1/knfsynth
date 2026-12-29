@@ -13,6 +13,7 @@ import { listen } from '../../workspace/listening.js'
 import { refresh, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { bounceContacts } from './bounce.js'
+import { clipboardItems, copySelection, pasteSelection } from './clipboard.js'
 import {
   points,
   name,
@@ -36,14 +37,15 @@ function trackMenu(m, lane, i, axis) {
       n > 1 ? cmd('Only ' + name(m, i), () => select(m, i)) : cmd('Rename…', () => rename(m)),
       cmd(n > 1 ? 'Listen to selection' : 'Listen to this contact', () => listen(m.id, 'contact'))
     ]
+    const r = $('.plot', lane).getBoundingClientRect()
+    const at = ((pos?.x - r.x) / r.width) * axis.span + axis.left
+    const time = pos?.x >= r.x && at <= contactPoint.at.max ? Math.round(at * 100) / 100 : null
+    commands.push(...clipboardItems(m, time))
     if (count < limits.contacts) {
-      const r = $('.plot', lane).getBoundingClientRect()
-      const at = ((pos?.x - r.x) / r.width) * axis.span + axis.left
-      if (at >= 0 && at <= contactPoint.at.max) {
-        const time = Math.round(at * 100) / 100
+      if (time != null) {
         commands.push(
-          cmd('Tap at ' + ms(time), () => add(m, 'tap', time)),
-          cmd('Band at ' + ms(time), () => add(m, 'band', time))
+          cmd('Tap at ' + time + ' ms', () => add(m, 'tap', time)),
+          cmd('Band at ' + time + ' ms', () => add(m, 'band', time))
         )
       }
       if (count + n <= limits.contacts) commands.push(cmd('Duplicate', () => add(m, 'copy')))
@@ -155,6 +157,7 @@ function lane(m, i, axis) {
   const guide = g.trace('contact-cursor')
   const geometry = {}
   gesture(m, g, i, axis, geometry)
+  g.addEventListener('pointerdown', () => identify.focus({ preventScroll: true }))
   const node = row('contact-lane', row('contact-label', toggle, identify), g)
   trackMenu(m, node, i, axis)
   return live(node, () => {
@@ -311,10 +314,13 @@ export function timeline(m) {
   )
   lanes.classList.toggle('single', n === 1)
   lanes.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
-      e.preventDefault()
-      select(m, index(m), 'all')
-    }
+    if (!(e.ctrlKey || e.metaKey) || editor.session.pending || e.altKey || e.repeat) return
+    const k = e.key.toLowerCase()
+    if (k === 'a') select(m, index(m), 'all')
+    else if (k === 'c') copySelection(m)
+    else if (k === 'v') pasteSelection(m)
+    else return
+    e.preventDefault()
   })
   requestAnimationFrame(() => {
     if (lanes.isConnected) lanes.children[index(m) + 1].scrollIntoView({ block: 'nearest' })

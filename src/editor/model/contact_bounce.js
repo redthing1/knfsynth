@@ -1,7 +1,7 @@
 import { contactPoint, limits } from '../../knf/patch/catalog.js'
-import { preview } from './choices.js'
 import { contact } from './contact.js'
-import { clamp, copy, lookup, write } from './patch.js'
+import { contactEdit } from './contact_edit.js'
+import { clamp } from './patch.js'
 
 export function bounceRoom(points, indices) {
   const latest = Math.max(...indices.map((i) => points[i].at))
@@ -57,7 +57,6 @@ export function moveStrike(hits, index, at, level, tighten) {
 }
 
 export function bounce(s, m, indices, hits) {
-  const scope = s.scopeFor(m)
   const original = s.val(m, 'contacts')
   const room = bounceRoom(original, indices)
   if (!room.available || hits.length > room.hits || hits.at(-1).at > room.span)
@@ -65,27 +64,14 @@ export function bounce(s, m, indices, hits) {
 
   const selection = [...indices]
   const drawing = [...original]
+  const rows = indices.map((i) => original[i])
   for (const hit of hits.slice(1)) {
     const i = selection.at(-1)
-    contact.duplicate(drawing, i, indices, hit.at, hit.level)
+    contact.insert(drawing, i, rows, hit.at, hit.level)
     for (let j = 1; j <= indices.length; j++) selection.push(i + j)
   }
   // a soft grace note should leave the full hit behind it intact.
   for (const i of indices) drawing[i] = { ...original[i], level: original[i].level * hits[0].level }
 
-  function apply(p, points = drawing) {
-    // a first edit on a local stroke must not share mutable contact rows.
-    write(p, lookup(p, m.id), 'contacts', copy(points), scope)
-  }
-  return {
-    drawing,
-    selection,
-    hear() {
-      const alone = s.monitor === m.id && s.band === 'contact'
-      const active = alone ? selection.map((i) => drawing[i]) : drawing
-      const before = s.monitor === m.id ? m : undefined
-      return preview(s, s.owners.get(m.id), (p) => apply(p, active), { before })
-    },
-    commit: (select) => s.edit('Bounce contacts', apply, { select })
-  }
+  return contactEdit(s, m, 'Bounce contacts', drawing, selection)
 }

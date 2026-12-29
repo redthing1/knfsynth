@@ -7,9 +7,9 @@ import { Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint, wavePath } from '../../fabric/plot.js'
 import { bounce, bounceRoom, moveStrike, strikes } from '../../model/contact_bounce.js'
 import { audition } from '../../workspace/audition.js'
-import { contactSelection, editor, val } from '../../workspace/context.js'
+import { editor, val } from '../../workspace/context.js'
 import { dialog, say } from '../../workspace/messages.js'
-import { name, points, selected, travel } from './state.js'
+import { applyContacts, name, points, selected, travel } from './state.js'
 
 function graph(room, status, change) {
   const plot = canvas(
@@ -238,15 +238,6 @@ export function bounceContacts(m) {
     if (s !== editor.session || s.byId.get(m.id) !== m) return panel.close()
     listen.stop()
     panel.close()
-    plan.commit(() => {
-      const indices = plan.selection
-      Object.assign(contactSelection(m), {
-        indices,
-        anchor: indices[0],
-        i: indices.at(-1),
-        zoom: 1,
-        offset: 0
-      })
-    })
+    applyContacts(m, plan)
   }
 }

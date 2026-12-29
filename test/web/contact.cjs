@@ -5,6 +5,7 @@ const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const { copyContacts, pasteContacts } = require('../../src/editor/model/contact_edit.js')
 const {
   bounce,
   bounceRoom,
@@ -280,4 +281,68 @@ test('A bounce audition leaves no edits. Accept writes one stroke and one undo s
     s.undo(true)
     assert.deepEqual(s.p, after)
   }
+})
+
+test('A sparse bounce can travel between pads without changing the other stroke', () => {
+  const { patch } = library.get('palm').open()
+  const s = new Session(patch)
+  s.select(s.pad, 'B')
+  const donor = s.group[0].sources[0]
+  const hits = strikes({ hits: 2, span: 16.5, tighten: 0, end: 65 })
+  const flam = bounce(s, donor, [0, 2], hits)
+  flam.commit()
+  const rows = copyContacts(s.val(donor, 'contacts'), flam.selection)
+  assert.ok(rows.some((p) => p.level < 0))
+  s.reshape(donor, (points) => (points[0].level = 0))
+  assert.ok(rows[0].level > 0)
+
+  s.select(s.p.pads[1].id, 'A')
+  const m = s.group[0].sources[0]
+  const before = structuredClone(s.p)
+  const incoming = pasteContacts(s, m, rows)
+  const trial = incoming.hear()
+  assert.deepEqual(s.p, before)
+  incoming.commit()
+  const edited = s.val(m, 'contacts')
+  assert.deepEqual(s.p, trial.patch)
+  assert.deepEqual(edited.slice(0, m.contacts.length), m.contacts)
+  assert.deepEqual(s.p, {
+    ...before,
+    local: { ...before.local, [s.local]: { [m.id + '.contacts']: edited } }
+  })
+  for (const [i, row] of rows.entries()) {
+    const item = edited[incoming.selection[i]]
+    assert.deepEqual(item, { ...row, name: item.name })
+    assert.notEqual(item, row)
+  }
+  assert.equal(new Set(edited.map((p) => p.name)).size, edited.length)
+  s.undo()
+  assert.deepEqual(s.p, before)
+  s.undo(true)
+  assert.deepEqual(s.p, trial.patch)
+})
+
+test('A pointed paste fits a whole gesture at the edge or leaves the target alone', () => {
+  const p = build('Edge')
+  const source = addPart(p, 'contact').sources[0]
+  source.contacts = Array.from({ length: limits.contacts - 2 }, (_, i) => contact.make([], i))
+  const s = new Session(p)
+  const m = s.byId.get(source.id)
+  const rows = [contact.make([], 22, true), contact.make([], 9)]
+  const plan = pasteContacts(s, m, rows, 499)
+  assert.equal(plan.start, 487)
+  assert.deepEqual(
+    plan.drawing.slice(-2).map((p) => p.at),
+    [500, 487]
+  )
+  assert.throws(() => pasteContacts(s, m, [...rows, contact.make()]))
+  assert.equal(s.state.past.length, 0)
+  assert.deepEqual(s.p, p)
+  plan.commit()
+  validate(s.p)
+  assert.equal(m.contacts.length, limits.contacts)
+  assert.throws(() => pasteContacts(s, m, rows))
+  assert.equal(s.state.past.length, 1)
+  s.undo()
+  assert.deepEqual(s.p, p)
 })

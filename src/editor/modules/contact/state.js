@@ -1,5 +1,6 @@
 import { math } from '../../../host/wasm/module.js'
 import { fields, limits } from '../../../knf/patch/catalog.js'
+import { $$ } from '../../fabric/elements.js'
 import { contact } from '../../model/contact.js'
 import {
   editor,
@@ -49,6 +50,16 @@ function change(m, title, action, after) {
   editor.session.edit(title, () => editor.session.reshape(m, action), {
     select: after
   })
+}
+
+export function applyContacts(m, plan) {
+  const indices = plan.selection
+  const i = indices.at(-1)
+  plan.commit(() => {
+    Object.assign(contactSelection(m), { indices, anchor: indices[0], i, zoom: 1, offset: 0 })
+  })
+  // keep the new selection ready for keyboard edits after the lanes rebuild.
+  $$('#editors .contact-name')[i]?.focus({ preventScroll: true })
 }
 
 function add(m, kind, at) {

@@ -1,0 +1,35 @@
+import { preview } from './choices.js'
+import { contact } from './contact.js'
+import { copy, lookup, write } from './patch.js'
+
+export function contactEdit(s, m, title, drawing, selection) {
+  const scope = s.scopeFor(m)
+  function apply(p, points = drawing) {
+    // a first edit on a local stroke must not share mutable contact rows.
+    write(p, lookup(p, m.id), 'contacts', copy(points), scope)
+  }
+  return {
+    drawing,
+    selection,
+    hear() {
+      const alone = s.monitor === m.id && s.band === 'contact'
+      const active = alone ? selection.map((i) => drawing[i]) : drawing
+      const before = s.monitor === m.id ? m : undefined
+      return preview(s, s.owners.get(m.id), (p) => apply(p, active), { before })
+    },
+    commit: (select) => s.edit(title, apply, { select })
+  }
+}
+
+export function copyContacts(points, indices) {
+  return indices.map((i) => ({ ...points[i] }))
+}
+
+export function pasteContacts(s, m, rows, at) {
+  // append to leave every receiving lane at its original index.
+  const drawing = [...s.val(m, 'contacts')]
+  const start = Math.min(...rows.map((p) => p.at))
+  const selection = rows.map((_, i) => drawing.length + i)
+  const shift = contact.insert(drawing, drawing.length - 1, rows, (at ?? start) - start)
+  return { ...contactEdit(s, m, 'Paste contacts', drawing, selection), start: start + shift, shift }
+}

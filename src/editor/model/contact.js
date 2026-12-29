@@ -37,20 +37,20 @@ function make(points = [], at = 0, band = false) {
 }
 
 function add(points, after, kind, position, indices = [after]) {
-  const copy = kind === 'copy'
-  const count = copy ? indices.length : 1
-  if (points.length + count > limits.contacts) throw Error('No room for another contact')
   const base = points[after]
   const at = position ?? base.at + Math.max(1, Math.min(12, base.decay * 0.4))
-  if (!copy) {
-    points.splice(after + 1, 0, make(points, at, kind === 'band'))
-    return
+  if (kind === 'copy') {
+    const rows = indices.map((i) => points[i])
+    return insert(points, after, rows, at - base.at)
   }
-  duplicate(points, after, indices, at - base.at)
+  if (points.length >= limits.contacts) throw Error('No room for another contact')
+  points.splice(after + 1, 0, make(points, at, kind === 'band'))
 }
 
-function duplicate(points, after, indices, offset, gain = 1) {
-  const originals = indices.map((i) => points[i])
+// the whole strike shifts together, even against the time limit.
+function insert(points, after, originals, offset = 0, gain = 1) {
+  const free = limits.contacts - points.length
+  if (originals.length > free) throw Error(originals.length + ' needed · ' + free + ' free')
   const offsets = originals.map((p) => p.at)
   const shift = clamp(offset, -Math.min(...offsets), contactPoint.at.max - Math.max(...offsets))
   for (const p of originals) {
@@ -59,6 +59,7 @@ function duplicate(points, after, indices, offset, gain = 1) {
     if (p.name) next.name = unique(points, p.name)
     points.splice(++after, 0, next)
   }
+  return shift
 }
 
 const total = (points) => Math.max(...points.map(end))
@@ -80,4 +81,4 @@ function move(point, mode, dt, dy) {
   return { at, level }
 }
 
-export const contact = { make, add, duplicate, end, total, extent, move, name, select, mask }
+export const contact = { make, add, insert, end, total, extent, move, name, select, mask }
