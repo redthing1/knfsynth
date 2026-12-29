@@ -1377,6 +1377,8 @@ const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'phaser
 const feedbackPaths = { echo: 'Repeats', trails: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
 const stereoTaps = {
+  shifter: ['wet'],
+  transpose: ['wet'],
   compressor: ['wet', 'detector'],
   lift: ['wet', 'low', 'mid', 'high'],
   imprint: ['wet', 'detector'],
@@ -1385,9 +1387,7 @@ const stereoTaps = {
   convolve: ['wet'],
   ...Object.fromEntries(
     Object.entries(feedbackPaths).map(([kind, name]) => [kind, ['wet', name.toLowerCase()]])
-  ),
-  shifter: ['wet'],
-  transpose: ['wet']
+  )
 }
 const stereoEffects = Object.keys(stereoTaps)
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))

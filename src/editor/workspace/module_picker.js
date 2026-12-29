@@ -15,9 +15,11 @@ export function entries(list, name, options, layout) {
     layout
   )
   list.replaceChildren(items)
+  list.fitMenu = layout?.columns > 1 ? items.fitMenu : undefined
   // A different bar or destination can grow the list below its anchor.
   const dialog = list.closest('dialog[open]')
   if (dialog) {
+    list.fitMenu?.(dialog)
     dialog.scrollTop = 0
     const { left, top } = dialog.getBoundingClientRect()
     positionPopup(dialog, left, top)
@@ -47,7 +49,7 @@ export function effectList(name, describe) {
     const next = playing && items.find((o) => o.effect === playing.effect)
     for (const item of items) if (item.trial) item.trial.loop = loop
 
-    const columns = innerWidth >= 600 && items.length > 11 ? 2 : 1
+    const columns = Math.min(3, Math.ceil(items.length / 11))
     const selected = next || items.find((o) => o.current) || items[0]
     entries(list, name, items, { columns, visit, focus: items.indexOf(selected) })
     visit(selected)
@@ -62,7 +64,9 @@ export function effectList(name, describe) {
 }
 
 export function showPicker(anchor, name, header, list) {
-  popup(anchor, name, div('module-picker', header, list))
+  const picker = div('module-picker', header, list)
+  picker.fitMenu = list.fitMenu
+  popup(anchor, name, picker)
   list.querySelector('[tabindex="0"]').focus()
 }
 

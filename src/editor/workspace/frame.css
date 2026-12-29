@@ -821,6 +821,11 @@ body {
 .knf .module-picker .kf-columns .kf-option {
   min-width: 196px;
 }
+.module-picker .fx-stroke {
+  padding-inline: 6px;
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+}
 .module-picker:has(.kf-columns) .fx-header {
   width: 100%;
 }
@@ -832,12 +837,18 @@ body {
   background: var(--knf-well);
   border-bottom: 1px solid var(--knf-grid);
 }
+@media (pointer: coarse) {
+  .module-picker .fx-header {
+    --knf-button: 36px;
+  }
+}
 .module-picker .fx-header .add-as {
   border: none;
   padding-bottom: 1px;
   justify-content: space-between;
 }
 .module-picker .fx-owner,
+.module-picker .fx-stroke,
 .module-picker .fx-neighbour {
   max-width: 95px;
   overflow: hidden;
@@ -847,8 +858,6 @@ body {
 .module-picker .fx-route {
   font-size: var(--knf-compact);
   color: var(--knf-muted);
-}
-.module-picker .fx-route {
   justify-content: center;
   gap: 6px;
   padding: 3px 5px 5px;

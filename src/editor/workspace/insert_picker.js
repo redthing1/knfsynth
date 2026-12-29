@@ -10,9 +10,8 @@ import { insertOptions, moveChoice } from '../model/choices.js'
 import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
-import { editor, sendName, tableGroupName } from './context.js'
+import { editor, sendName, strokeLabel, tableGroupName } from './context.js'
 import { listening } from './audition.js'
-import { scoped } from './commands.js'
 import { modOutput } from './driver.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
@@ -121,7 +120,7 @@ function effects(target, part, room, newPath) {
   if (adding) options.push(cmd('Dry branch', () => newPath(owner)))
   options.push(...insertOptions(part, room, target.source).map((kind) => insertItem(target, kind)))
   if (parallel) options.push(insertItem({ ...target, parallel: false }, 'parallel'))
-  const items = [...pasteEffects(target, part, room), ...(part ? scoped(options) : options)]
+  const items = [...pasteEffects(target, part, room), ...options]
   if (room > 0) items.push(cmd('Borrow FX…', () => browse('fx', target)))
   if (!target.source && !parallel && index == null) {
     if (owner?.kind === 'part' && groups.canAdd(owner))
@@ -256,6 +255,8 @@ export function chooseFx(anchor, place, part, room, newPath) {
     location.append(symbol('down'))
   }
   const top = row('add-as')
+  const stroke =
+    part?.pad && editor.session.local ? span('fx-stroke', strokeLabel(editor.session)) : null
   const preview = div('')
   const header = div('fx-header', top, preview)
   const slot = span('fx-slot', 'FX')
@@ -317,6 +318,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const choices = placements(gap, room)
     const choice = choices.find((c) => c.label === selected?.label) || choices[0]
     top.replaceChildren(location)
+    if (stroke) top.append(stroke)
     if (choices.length > 1)
       top.append(
         segments(

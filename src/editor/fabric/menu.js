@@ -85,14 +85,18 @@ function optionList(name, options, selected, choose, { columns = 1, focus, visit
     return b
   })
 
-  // Keep short menus narrow. Only split a long list if both columns
-  // fit at the current text size, including the preview buttons.
-  if (commands && columns === 1 && !options.some((o) => o.heading)) {
+  // Keep the preview buttons reachable at the current text size.
+  if (commands && !options.some((o) => o.heading)) {
     list.fitMenu = (dialog) => {
-      if (dialog.scrollHeight <= dialog.clientHeight) return
-      arrange(2)
-      if (dialog.scrollWidth > dialog.clientWidth || items.some((b) => b.scrollWidth > b.clientWidth))
-        arrange(1)
+      if (columns === 1 && dialog.scrollHeight > dialog.clientHeight) arrange(2)
+      while (columns > 1) {
+        if (
+          dialog.scrollWidth <= dialog.clientWidth &&
+          items.every((b) => b.scrollWidth <= b.clientWidth)
+        )
+          break
+        arrange(columns - 1)
+      }
     }
   }
 

@@ -65,13 +65,7 @@ export function insertItem(place, option) {
     return { ...cmd(title, () => acceptChoice(() => choice, show)), hint: pair ? '' : '50 / 50' }
   }
   const item = moduleItem(name, choice, show)
-  if (option.processor) {
-    const { fx, lanes } = option.processor
-    const describe = (stages) => stages.map((m) => labels[m.kind]).join(' + ')
-    item.hint = lanes
-      ? lanes.map((lane) => describe(lane.fx)).join(' ∥ ')
-      : describe([option.processor, ...fx])
-  }
+  if (option.processor) item.hint = labels[option.processor.kind]
   return { ...item, effect: name }
 }
 
