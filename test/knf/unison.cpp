@@ -49,12 +49,12 @@ void coincident() {
 
   source_output one{};
   oscillator_bank simple;
-  simple.render({m, {}}, nullptr, slice, nullptr, one);
+  simple.render({m, {}}, slice, nullptr, one);
   for (unsigned n = 2; n <= limits::unison; ++n) {
     m[param::unison] = n;
     oscillator_bank bank;
     source_output many{};
-    bank.render({m, {}}, nullptr, slice, nullptr, many);
+    bank.render({m, {}}, slice, nullptr, many);
     for (unsigned i = 0; i < slice.frames; ++i) {
       CHECK(std::abs(many.audio[i] - one.audio[i]) < 2e-7);
       CHECK(std::abs(many.side[i]) < 2e-7);
@@ -78,10 +78,13 @@ void centre_clock(module_kind kind) {
   }
   oscillator_bank stereo, mono, clock;
   harmonic_state h1, h2, h3;
+  pulse_spectrum pulses;
   source_output left{}, centre{}, reference{};
   const render_slice slice{44100, 1073, 0, quantum};
   const auto play = [&](auto& bank, auto& h, auto& out) {
-    bank.render({m, shape}, wave ? &h : nullptr, slice, &input, out);
+    bank.render(
+        {m, shape}, slice, &input, out, {.harmonics = wave ? &h : nullptr, .pulses = &pulses}
+    );
   };
 
   // the same strike gets wider, changes size and folds back to mono.

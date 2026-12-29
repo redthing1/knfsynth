@@ -1,6 +1,7 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/formant.hpp"
+#include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table_voice.hpp"
@@ -12,39 +13,6 @@ namespace knf::dsp {
 namespace {
 using signal::fraction;
 using signal::sine;
-
-struct pulse_shape {
-  double bend, scale, edge, detail, core;
-
-  explicit pulse_shape(const control_values& m) noexcept
-      : bend(.55 + m.bend() * .043), scale(1 - std::exp2(-bend)), edge(m.bite() * .013),
-        detail(m.detail() * .01), core(m.core() * .01) {}
-
-  double operator()(double phase, double density) const noexcept {
-    const double half = fraction(phase * 2);
-    const double polarity = phase < .5 ? 1 : -1;
-    const double swept = (1 - std::exp2(-bend * half)) / scale;
-    const double p = swept * density;
-
-    const double burst = sine(half * .5) * (.46 + .54 * (1 - half));
-    const double rough =
-        sine(2 * p + .07) * .38 + sine(3 * p - .1) * .19 + polarity * sine(p + .22) * .4;
-    return core * sine(phase) + edge * burst * (sine(p) * .88 + detail * rough);
-  }
-};
-
-ramp density_ramp(
-    const control_values& m, const render_slice& slice, double& current
-) noexcept {
-  const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
-  const double motion = m.motion() * slice.duration;
-  const double drift = m.drift() * .004 * std::max(0., 1 - age / motion);
-  const double target = std::clamp(m.density() * (1 + drift), 1., 24.);
-  if (!current) {
-    current = target;
-  }
-  return slice.ramp_to(current, target);
-}
 
 struct phase_sample {
   double main, side, ring;
@@ -290,7 +258,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes] = source;
+  const auto& [model, wave, classic, input, table, changes, pulse] = source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
@@ -372,11 +340,6 @@ void oscillator_state::render(
   }
 
   if (clock_only) {
-    // the centre can rejoin on the next edit. preserve its clock and
-    // pulse ramp, but skip all waveform and spectrum evaluation.
-    if (kind == module_kind::pulse) {
-      density_ramp(m, slice, density);
-    }
     for (unsigned i = 0; i < slice.frames; ++i) {
       tick(i);
     }
@@ -392,17 +355,24 @@ void oscillator_state::render(
     return finish([&](unsigned, const sync_jump& change) { return voice.difference(change); });
   }
 
-  const pulse_shape pulse(m);
-  const auto motion = density_ramp(m, slice, density);
-  for (unsigned i = 0; i < slice.frames; ++i) {
-    const auto sample = tick(i);
-    out.audio[i] = sample.mix(pulse(sample.main, motion(i)), spread, sine);
+  const double speed = step + shift.phase.step;
+  constexpr unsigned width = pulse_wave::width;
+  for (unsigned start = 0; start < slice.frames; start += width) {
+    const unsigned n = std::min(width, slice.frames - start);
+    std::array<phase_sample, width> samples;
+    std::array<double, width> phases{};
+    for (unsigned i = 0; i < n; ++i) {
+      samples[i] = tick(start + i);
+      phases[i] = samples[i].main;
+    }
+
+    const auto audio = pulse->read(phases, start, speed);
+    for (unsigned i = 0; i < n; ++i) {
+      out.audio[start + i] = samples[i].mix(audio[i], spread, sine);
+    }
   }
   finish([&](unsigned i, const sync_jump& change) {
-    return change.difference([&](double p, double q) {
-      const phase_sample sample{p, q, 1};
-      return std::pair{sample.mix(pulse(p, motion(i)), spread, sine), 0.};
-    });
+    return pulse->difference(change, i, speed, spread);
   });
 }
 } // namespace knf::dsp

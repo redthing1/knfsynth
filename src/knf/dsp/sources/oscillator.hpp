@@ -10,6 +10,7 @@
 namespace knf::dsp {
 
 class classic_wave;
+class pulse_wave;
 struct source_input;
 struct source_output;
 struct table_group_scan;
@@ -35,6 +36,30 @@ struct harmonic_state {
   unsigned roll{};
 
   void update(const control_values&, const harmonic_frames&, unsigned count) noexcept;
+};
+
+// one contour per source. the two ends of a density ramp share one transform.
+// pitch, gain and phase are applied later and never invalidate this spectrum.
+struct pulse_spectrum {
+  static constexpr unsigned capacity = 1024;
+
+  struct motion {
+    double bend, detail, start, end;
+
+    bool operator==(const motion&) const = default;
+  };
+
+  struct harmonic {
+    float cosine, sine, delta_cosine, delta_sine;
+  };
+
+  motion last{};
+  std::array<harmonic, capacity / 2> harmonics;
+};
+
+struct pulse_state {
+  double current{}, from{}, to{}, phase{};
+  unsigned first{};
 };
 
 struct table_passband {
@@ -65,6 +90,12 @@ struct table_frame {
   ramp fade{};
 };
 
+struct oscillator_frame {
+  harmonic_state* harmonics{};
+  pulse_spectrum* pulses{};
+  table_frame table{};
+};
+
 struct formant_state {
   double centre{}, sigma{}, peak{}, core{};
 };
@@ -77,12 +108,13 @@ struct oscillator_source {
   const source_input* input;
   table_frame table{};
   sync_events* events{};
+  const pulse_wave* pulse{};
 };
 
 enum class member_mode { centre, clock, pair };
 
 struct oscillator_state {
-  double phase{}, side{.13}, sub{}, density{};
+  double phase{}, side{.13}, sub{};
   table_position position{};
 
   formant_state formant{};
@@ -129,6 +161,7 @@ class oscillator_bank {
   sync_outputs sync{};
   unsigned active{}, resumed{};
   double walk{}, skew{-1}, shape{-1};
+  pulse_state contour{};
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
@@ -153,11 +186,10 @@ public:
 
   void render(
       module_view,
-      harmonic_state*,
       const render_slice&,
       const source_input*,
       source_output&,
-      table_frame = {}
+      oscillator_frame = {}
   ) noexcept;
 };
 

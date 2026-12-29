@@ -38,7 +38,7 @@ void table_reader::frame(
     table_output read,
     const table_group_scan* group
 ) const noexcept {
-  bank.render(model, nullptr, time, input, out, {step, read, group, older, fade});
+  bank.render(model, time, input, out, {.table = {step, read, group, older, fade}});
 }
 
 void table_reader::render(

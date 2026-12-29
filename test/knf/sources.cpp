@@ -3,6 +3,7 @@
 #include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/math/fft.hpp"
 #include "knf/patch/cycle_kernel.hpp"
 #include <algorithm>
 #include <cmath>
@@ -106,7 +107,7 @@ void check_stepped_table() {
         const render_slice t{
             48000, 130.812, (first + pos) * 1000. / 48000, n, pos, quantum - pos - n
         };
-        oscillator.render({m, drawing}, nullptr, t, nullptr, result);
+        oscillator.render({m, drawing}, t, nullptr, result);
         std::copy_n(result.audio.begin(), n, samples.begin() + first + pos);
       }
     }
@@ -124,6 +125,59 @@ void check_stepped_table() {
     jump = std::max(jump, std::abs(double(whole[i] - whole[i - 1])));
   }
   CHECK(peak > .1 && jump < .06 * peak);
+}
+
+auto swept_pulse() {
+  auto m = defaults(module_kind::pulse);
+  m[param::density] = 4.72;
+  m[param::bend] = 64;
+  m[param::detail] = 31;
+  m[param::drift] = 0;
+  m[param::bite] = 80;
+  return m;
+}
+
+void check_pulse_spectrum() {
+  // one slow cycle supplies the complex amplitudes of the original
+  // burst. the fast clock fits six of its harmonics, at the same phases.
+  constexpr unsigned size = 2048, cycles = 147;
+  auto m = swept_pulse();
+  m[param::width] = m[param::core] = 0;
+  const auto spectrum = [&](unsigned periods, bool reverse = false) {
+    // a constant negative driver reverses the carrier at the same speed.
+    auto driver = defaults(module_kind::osc);
+    driver[param::link] = unsigned(oscillator_input::mode::indexed);
+    driver[param::depth] = 200. / oscillator_input::indexed_range;
+    source_output constant{};
+    constant.audio.fill(-1);
+    source_input input{};
+    const render_slice t{48000, 48000. * periods / size, 0, quantum};
+    input.clear(quantum);
+    input.add(constant, driver, t);
+
+    source_voices voice;
+    voice.prepare(m.kind());
+    source_output out{};
+    std::array<fft::bin, size> bins;
+    for (unsigned i = 0; i < size; i += quantum) {
+      voice.render(0, {m, {}}, t, reverse ? &input : nullptr, out);
+      for (unsigned j = 0; j < quantum; ++j) {
+        bins[i + j] = {out.audio[j] / size, 0};
+      }
+    }
+    fft::forward(bins);
+    return bins;
+  };
+
+  const auto slow = spectrum(1);
+  const auto high = spectrum(cycles);
+  const auto reverse = spectrum(cycles, true);
+  CHECK(std::hypot(slow[6].real, slow[6].imag) > .04);
+  for (unsigned i = 0; i <= size / 2; ++i) {
+    const auto ref = i % cycles ? fft::bin{} : slow[i / cycles];
+    CHECK(std::hypot(high[i].real - ref.real, high[i].imag - ref.imag) < 1e-4);
+    CHECK(std::hypot(reverse[i].real - ref.real, reverse[i].imag + ref.imag) < 1e-4);
+  }
 }
 
 void check_hard_sync() {
@@ -158,7 +212,7 @@ void check_hard_sync() {
     for (unsigned i = 0; i < preroll + size; i += frames) {
       const auto n = std::min(frames, preroll + size - i);
       const render_slice slice{rate, pitch, 0, n};
-      clock.render({master, {}}, nullptr, slice, reverse ? &fm : nullptr, source);
+      clock.render({master, {}}, slice, reverse ? &fm : nullptr, source);
       input.clear(n);
       input.add(source, master, slice);
       if (reverse) {
@@ -248,6 +302,14 @@ void check_hard_sync() {
   carrier[param::width] = 100;
   check_spectrum(render(13));
 
+  carrier = swept_pulse();
+  carrier[param::ratio] = 2.37;
+  carrier[param::width] = 100;
+  const auto dense = render(quantum);
+  CHECK(dense == render(7));
+  check_spectrum(dense);
+  check_spectrum(render(17, true));
+
   harmonic_frames levels{};
   levels[0][0] = levels[1][0] = .72;
   levels[0][2] = levels[1][2] = .65;
@@ -297,7 +359,7 @@ void check_hard_sync() {
   source_output source{}, from{}, to{};
   const render_slice slice{rate, pitch, 0, 19};
   for (unsigned step = 0; step < 16; ++step) {
-    clock.render({master, {}}, nullptr, slice, nullptr, source);
+    clock.render({master, {}}, slice, nullptr, source);
     input.clear(slice.frames);
     input.add(source, master, slice);
     preview.render(0, {carrier, drawing}, slice, &input, from, stroke::shared, 2);
@@ -360,7 +422,7 @@ void check_oscillator_spectrum() {
       std::array<double, 4> real{}, imag{};
       for (unsigned i = 0; i < size; ++i) {
         if (i % quantum == 0) {
-          osc.render({m, empty}, nullptr, {48000., frequency, 0, quantum}, nullptr, output);
+          osc.render({m, empty}, {48000., frequency, 0, quantum}, nullptr, output);
         }
         const double sample = output.audio[i % quantum];
         mean += sample;
@@ -582,6 +644,7 @@ void check_sources() {
   check_curved_taper();
   check_stepped_table();
   check_hard_sync();
+  check_pulse_spectrum();
   check_double_fm();
   check_noise_grains();
   check_noise_clock();

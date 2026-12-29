@@ -64,11 +64,16 @@ void source_input::add(
 
 void source_voices::prepare(module_kind kind, table_workspace* workspace) {
   edits.reset();
+  pulses.reset();
   switch (kind) {
   case module_kind::table:
     engines.prepare<oscillator_bank>(limits::voices);
     edits = std::make_unique<table_edit>();
     edits->workspace = workspace;
+    break;
+  case module_kind::pulse:
+    engines.prepare<oscillator_bank>(limits::voices);
+    pulses = std::make_unique<pulse_spectrum>();
     break;
   case module_kind::wave:
     engines.prepare<harmonic_voice>(limits::voices);
@@ -166,13 +171,13 @@ void source_voices::render(
           out.monitor_preview = outlet && !out.monitor_detail;
           edits->render(slot, scope, outlet, split, bank, model, slice, input, out);
         } else {
-          bank.render(model, nullptr, slice, input, out);
+          bank.render(model, slice, input, out, {.pulses = pulses.get()});
         }
         cursor = m.wander() ? bank.wander_cursor() : -1;
       },
       [&](harmonic_voice& wave) {
         out.monitor_detail = outlet != 0;
-        wave.oscillator.render(model, &wave.harmonics, slice, input, out);
+        wave.oscillator.render(model, slice, input, out, {.harmonics = &wave.harmonics});
         cursor = m.wander() ? wave.oscillator.wander_cursor() : -1;
       },
       [&](noise_source& noise) { noise.render(m, slice, out.audio); },

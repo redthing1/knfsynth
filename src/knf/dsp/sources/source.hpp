@@ -162,6 +162,7 @@ class source_voices {
   };
 
   std::unique_ptr<table_edit> edits;
+  std::unique_ptr<pulse_spectrum> pulses;
   channels<
       oscillator_bank,
       harmonic_voice,

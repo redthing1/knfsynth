@@ -89,7 +89,7 @@ void moving_band() {
       for (unsigned j = 0; j < quantum; j += block) {
         const auto n = std::min(block, quantum - j);
         const render_slice slice{48000, 130 + 760 * t, 0, n, j, quantum - j - n};
-        bank.render({m, {}}, nullptr, slice, nullptr, out);
+        bank.render({m, {}}, slice, nullptr, out);
         std::copy_n(out.audio.begin(), n, result.begin() + i + j);
       }
     }

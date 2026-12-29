@@ -91,6 +91,7 @@ const float* waveform::render(
   std::vector<channel> channels(order.size());
   dsp::noise_source noise;
   dsp::source_output block;
+  dsp::pulse_spectrum pulses;
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
@@ -118,7 +119,9 @@ const float* waveform::render(
           reader.render(state.heads, state.oscillator, model, block);
         } else {
           auto* spectrum = m.kind() == module_kind::wave ? &state.harmonics : nullptr;
-          state.oscillator.render(model, spectrum, slice, input, block);
+          state.oscillator.render(
+              model, slice, input, block, {.harmonics = spectrum, .pulses = &pulses}
+          );
         }
       }
       if (feeds >= 0) {

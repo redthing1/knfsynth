@@ -1,8 +1,10 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/classic.hpp"
+#include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <optional>
 
@@ -128,6 +130,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   }
   active = 0;
   sync = {};
+  contour = {};
   skew = shape = -1;
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
@@ -164,12 +167,12 @@ void oscillator_bank::remember(heads& positions) const noexcept {
 
 void oscillator_bank::render(
     module_view model,
-    harmonic_state* wave,
     const render_slice& slice,
     const source_input* input,
     source_output& out,
-    table_frame table
+    oscillator_frame frame
 ) noexcept {
+  const auto& [wave, pulses, table] = frame;
   const auto* group = table.group;
   const auto read = table.read;
   const double travel = table.step.travel;
@@ -197,11 +200,25 @@ void oscillator_bank::render(
     const auto position = slice.ramp_to(shape, m.shape());
     cycle.emplace(position, bend, slice.frames);
   }
+
+  // the pulse contour moves once for the whole stack, including a silent centre.
+  std::optional<pulse_wave> pulse;
+  if (m.kind() == module_kind::pulse) {
+    assert(pulses);
+    pulse.emplace(m, slice, contour, *pulses, input);
+  }
+
   const bool fresh = !active;
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
   const oscillator_source source{
-      model, wave, cycle ? &*cycle : nullptr, input, table, events.input ? &events : nullptr
+      model,
+      wave,
+      cycle ? &*cycle : nullptr,
+      input,
+      table,
+      events.input ? &events : nullptr,
+      pulse ? &*pulse : nullptr
   };
   const auto finish = [&] {
     if (events.input || sync.audio.active()) {
