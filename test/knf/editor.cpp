@@ -91,7 +91,7 @@ void live_material() {
   ]}})";
   CHECK(window->receive(phrase) == editor::result::sent);
   CHECK(
-      window->receive(R"({"type":"phrase","data":{"steps":1,"events":[]}})") ==
+      window->receive(R"({"type":"phrase","data":{"steps":0,"events":[]}})") ==
       editor::result::invalid
   );
   CHECK(
@@ -102,6 +102,12 @@ void live_material() {
   CHECK(player.current() == sound && player.inspect().count == 1);
   CHECK(sound->preview().grid.steps == 8 && sound->preview().grid.notes.size() == 1);
   CHECK(sound->find_step(9876) && sound->find(9876)->base.v() == 83);
+  CHECK(
+      window->receive(R"({"type":"phrase","data":{"steps":1,"events":[]}})") ==
+      editor::result::sent
+  );
+  window->consume(perf, host);
+  CHECK(sound->preview().grid.steps == 1 && sound->preview().grid.notes.empty());
   project.deactivate();
 }
 
