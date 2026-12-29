@@ -18,6 +18,7 @@ const {
   listenAlone,
   listenSetting,
   insertOptions,
+  dryBranch,
   insertChoice,
   moveChoice
 } = require('../../src/editor/model/choices.js')
@@ -631,6 +632,35 @@ test('A fresh split stays at unity. Branch and join additions are audible in the
     s.group[0].fx.map((m) => m.id),
     [split.id, after.id, tail.id]
   )
+})
+
+test('a new path auditions and keeps its own share of the divided signal', () => {
+  const s = sound('init')
+  const split = insertChoice(s, s.group[0], 'parallel').commit()
+  chain.divide(s.p, split, 2)
+  const levels = split.lanes.map((l) => l.level)
+  const port = s.param(split.lanes[1], 'input')
+  assert.equal(port.format(), 'Body')
+  const hit = insertChoice(s, split, 'drive', { input: 1 })
+  const preview = hit.hear().patch
+  assert.equal(split.lanes.length, 2)
+  hit.commit()
+  assert.deepEqual(s.p, preview)
+  const tail = dryBranch(s, { owner: split, input: 2 })
+  const dry = tail.hear().patch
+  tail.commit()
+  assert.deepEqual(s.p, dry)
+  assert.deepEqual(
+    split.lanes.map((l) => l.input),
+    [1, 2, 1, 2]
+  )
+  assert.deepEqual(
+    split.lanes.map((l) => l.level),
+    [...levels, chain.branchLevel, chain.branchLevel]
+  )
+  assert.equal(split.lanes[3].fx.length, 0)
+  s.undo()
+  assert.deepEqual(s.p, preview)
 })
 
 test('effect paths follow the selected processor and surface immediately after each join', () => {

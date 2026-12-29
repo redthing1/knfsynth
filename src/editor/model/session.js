@@ -1,4 +1,11 @@
-import { fields, shapes, oscillator, delayTaps } from '../../knf/patch/catalog.js'
+import {
+  defs,
+  fields,
+  shapes,
+  oscillator,
+  delayTaps,
+  splitInputs
+} from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
@@ -551,9 +558,21 @@ class Session {
     if (key !== 'depth' || m.kind !== 'wire') return
     return () => inputUnits(this.val(m, 'link'))
   }
+  branchInputs(stage) {
+    if (stage.kind !== 'parallel') return []
+    const { ports, id } = splitInputs[this.val(stage, 'type')]
+    if (!ports) return []
+    const whole = defs.lane.input.options[0]
+    if (id === 'cycles') return [whole, '1 in ' + this.val(stage, 'every'), 'Rest']
+    return [whole, ...ports]
+  }
   parameterSettings(m, k) {
     const def = spec(this.p, m, k)
     if (!def) throw new Error('No control ' + address(m, k))
+    if (m.kind === 'lane' && k === 'input') {
+      const { stage } = chain.locate(this.p, m)
+      return { ...def, format: (i) => this.branchInputs(stage)[i] ?? def.options[i] }
+    }
     return {
       ...def,
       ...beatSettings(this, m, k),

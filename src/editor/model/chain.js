@@ -280,8 +280,10 @@ function divide(p, stage, type, scope = '') {
 
 // adding a new return should be audible without rewriting the other levels
 // or their modulation. a new pair of dry branches sums to unity.
-function branch(p, stage) {
-  return addPath(p, stage, '', branchLevel)
+function branch(p, stage, input = 0) {
+  const path = addPath(p, stage, '', branchLevel)
+  path.input = input
+  return path
 }
 
 function destination(p, owner, node) {

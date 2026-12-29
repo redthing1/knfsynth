@@ -420,7 +420,7 @@ function processorChoice(
   s,
   target,
   action,
-  { index, band, parallel, division, source, pin },
+  { index, band, parallel, division, input, source, pin },
   make
 ) {
   const owner = s.owners.get(target?.id)
@@ -428,7 +428,7 @@ function processorChoice(
     if (source && (parallel || band)) throw Error('Keep the modulation path in series')
     let at = insertTarget(p, target, source)
     if (at?.kind === 'parallel') {
-      const lane = s.localize(chain.branch(p, at), owner?.pad, p)
+      const lane = s.localize(chain.branch(p, at, input), owner?.pad, p)
       return make(p, lane, index)
     }
     if (owner?.sources.includes(target)) {
@@ -559,6 +559,10 @@ export function drawingChoices(s, target, bundle) {
 }
 
 export { insertOptions, sendOptions } from './effect_recipes.js'
+
+export function dryBranch(s, place) {
+  return processorChoice(s, place.owner, 'Add dry branch', place, (_, lane) => lane)
+}
 
 export function insertChoice(s, target, option, place = {}, action = 'Add') {
   const settings = option === 'parallel' && place.division ? { type: place.division.type } : {}
