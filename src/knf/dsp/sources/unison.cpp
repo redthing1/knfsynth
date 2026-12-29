@@ -165,7 +165,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   sync = {};
   contour = {};
   motion = {};
-  skew = shape = -1;
+  classic = {};
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
     o.position = {};
@@ -278,14 +278,20 @@ void oscillator_bank::render(
 
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
-    const double target = .5 + .0093 * (m.skew() - 50);
-    if (skew < 0) {
-      skew = target;
-      shape = m.shape();
-    }
-    const auto bend = slice.ramp_to(skew, target);
-    const auto position = slice.ramp_to(shape, m.shape());
-    cycle.emplace(position, bend, slice.frames, modulation());
+    const bool initial = classic.shape < 0;
+    const auto follow = [&](double& value, double target) {
+      if (initial) {
+        value = target;
+      }
+      return slice.ramp_to(value, target);
+    };
+    const classic_ramps controls{
+        follow(classic.shape, m.shape()),
+        follow(classic.warp, .5 + .0093 * (m.skew() - 50)),
+        follow(classic.pulse_mix, m.pulse_mix() * .01),
+        follow(classic.duty, m.duty() * .01)
+    };
+    cycle.emplace(controls, slice.frames, modulation());
   }
 
   // the pulse contour moves once for the whole stack, including a silent centre.

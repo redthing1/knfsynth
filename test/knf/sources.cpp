@@ -317,6 +317,14 @@ void check_hard_sync() {
   check_spectrum(stack);
   check_spectrum(render(13, true));
 
+  carrier[param::pulse_mix] = -73;
+  carrier[param::duty] = 14;
+  const auto blended = render(quantum);
+  CHECK(blended != stack);
+  CHECK(blended == render(11));
+  check_spectrum(blended);
+  carrier[param::pulse_mix] = 0;
+
   // a partial pull at an exact integer ratio must leave the natural
   // wrap in place so another oscillator can follow this clock.
   master[param::depth] = 50;
@@ -427,7 +435,7 @@ void check_curved_taper() {
   // measure a single partial through both corners of its fade. the
   // midpoint should keep its phase as well as half its amplitude.
   const auto check = [](double shape, double skew, unsigned partial) {
-    const classic_wave wave({shape, 0}, {skew, 0});
+    const classic_wave wave({{shape, 0}, {skew, 0}});
     const auto coefficient = [&](double rate) {
       constexpr unsigned size = 2048;
       double x = 0, y = 0;
@@ -725,7 +733,7 @@ void check_driven_edges() {
 void check_double_fm() {
   auto m = defaults(module_kind::osc);
   m[param::width] = 100;
-  const classic_wave wave({0, 0}, {.5, 0});
+  const classic_wave wave({});
   const module_view tone{m, {}};
   const render_slice t{48000, 375, 0, quantum};
   const oscillator_rates rates(m, t.hz, t.rate);

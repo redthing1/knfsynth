@@ -375,7 +375,15 @@ const defs = {
       ...range('Divide'),
       hint: 'Mix in a sine one octave down'
     },
-    ...stackControls
+    ...stackControls,
+    pulseMix: {
+      ...percent('Pulse'),
+      hint: 'Add or subtract a pulse on the same clock'
+    },
+    duty: number('Duty', 50, 2, 98, '%', 96, {
+      digits: 1,
+      hint: 'Width of the added pulse'
+    })
   },
   wave: {
     ...oscillator,
@@ -802,7 +810,7 @@ const optionalPorts = {
   contour: ['sync', 'lift'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
-  osc: ['restart', ...Object.keys(stackControls)],
+  osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty'],
   pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
   formant: ['weight'],

@@ -76,6 +76,10 @@ struct table_motion {
   }
 };
 
+struct classic_state {
+  double shape{-1}, warp{}, pulse_mix{}, duty{};
+};
+
 struct pulse_state {
   double current{}, from{}, to{};
   unsigned first{};
@@ -187,7 +191,8 @@ class oscillator_bank {
   std::array<std::uint8_t, slots> launch_ticks{};
   std::uint8_t launch_first{}, launch_count{};
   std::int64_t next_frame{-1};
-  double walk{}, skew{-1}, shape{-1};
+  double walk{};
+  classic_state classic{};
   pulse_state contour{};
 
   struct modulation_history {

@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { addPart, addMod, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -34,6 +35,43 @@ test('A sweep uses the same continuous shape as a saved wave and warp gesture', 
   route(s.p, control, reed, 'shape', 1)
   route(s.p, control, reed, 'skew', 46)
   assert.equal(difference(play(s.p)().samples, reference), 0)
+})
+
+test('Subtracting a half-duty pulse from a saw cancels the odd harmonics', () => {
+  const { src } = layer({ shape: 2 })
+  const trace = (values) => math.waveform({ ...src, ...values }, 48000, [], 69).samples.slice()
+  const higher = trace({ ratio: 2 })
+  const cancelled = trace({ pulseMix: -100 })
+  assert.ok(cancelled.every((v, i) => Math.abs(v - 0.5 * higher[i]) < 1e-6))
+
+  // the added pulse keeps its own duty and phase while Wave and Warp move.
+  const pulse = trace({ shape: 3, skew: 75, width: 38, unison: 5 })
+  for (const shape of [0, 1, 1.7, 2.4, 3, 4]) {
+    const base = { shape, skew: 19, width: 38, unison: 5 }
+    const plain = trace(base)
+    const mix = trace({ ...base, pulseMix: 80, duty: 73.25 })
+    assert.ok(mix.every((v, i) => Math.abs(v - plain[i] + 0.4 * pulse[i]) < 1e-6))
+  }
+})
+
+test('Older oscillators open dry and both pulse controls accept modulation', () => {
+  const { p, src } = layer({ shape: 1.8, skew: 63, sub: 41 })
+  const dry = play(p)(2048).samples
+  delete src.pulseMix
+  delete src.duty
+  const opened = media.open(p).patch
+  const wave = opened.parts[0].sources[0]
+  assert.equal(wave.pulseMix, 0)
+  assert.equal(wave.duty, 50)
+  assert.deepEqual(play(opened)(2048).samples, dry)
+
+  const move = addMod(opened, 'macro', 'Edge', { value: 100 })
+  route(opened, move, wave, 'pulseMix', -73)
+  route(opened, move, wave, 'duty', 28)
+  Object.assign(src, { pulseMix: -73, duty: 78 })
+  const mixed = play(p)(2048).samples
+  assert.ok(difference(mixed, dry) > 0.01)
+  assert.deepEqual(play(opened)(2048).samples, mixed)
 })
 
 test('A stack can reset, vary, resume or run through rests across host note ids', () => {
