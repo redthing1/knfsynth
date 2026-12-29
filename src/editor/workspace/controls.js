@@ -9,7 +9,16 @@ import {
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
-import { span, marker as controlMarker, mark, row, gap, short, icon, cmd } from '../fabric/elements.js'
+import {
+  span,
+  marker as controlMarker,
+  mark,
+  row,
+  gap,
+  short,
+  icon,
+  cmd
+} from '../fabric/elements.js'
 import { adjustable } from '../fabric/input.js'
 import { hasContext, holdMenu } from '../fabric/menu.js'
 import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
@@ -246,7 +255,8 @@ export function dragAxis(plot, m, label, across, up, bind) {
 function drag(n, label, start, move, up) {
   n.classList.add('draggable')
   n.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.ctrlKey || editor.session.pending) return
+    if (e.button !== 0 || e.ctrlKey || editor.session.pending || n.hasAttribute('data-active'))
+      return
     const { pointerId: p, clientX: x, clientY: y } = e
     const { left, top, width: w, height: h } = n.getBoundingClientRect()
     const motion = relativeMotion()
@@ -272,7 +282,8 @@ function drag(n, label, start, move, up) {
     e.preventDefault()
     n.setPointerCapture(p)
     const s = editor.session
-    s.begin(label, data?.owner)
+    // A picker can own its selection without opening a patch edit.
+    if (label) s.begin(label, data?.owner)
     n.dataset.active = ''
     // Wait for movement before painting a touch that could open the plot menu.
     let hold
@@ -297,7 +308,7 @@ function drag(n, label, start, move, up) {
     const stop = (e) => {
       if (e.pointerId === p) {
         // A double tap can finish the edit by resetting a whole plot.
-        if (e.type === 'pointerup' && s.pending) onmove(e)
+        if (e.type === 'pointerup' && (!label || s.pending)) onmove(e)
         finish(e.type !== 'pointerup')
       }
     }
@@ -312,7 +323,7 @@ function drag(n, label, start, move, up) {
       delete n.dataset.active
       if (n.hasPointerCapture(p)) n.releasePointerCapture(p)
       if (s === editor.session) {
-        s.finish(cancel)
+        if (label) s.finish(cancel)
         up?.(cancel, data)
       }
     }

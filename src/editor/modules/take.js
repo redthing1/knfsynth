@@ -8,6 +8,7 @@ import { media, sampleExtent } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { val, param, part, editor } from '../workspace/context.js'
 import { drag, pair, plotField } from '../workspace/controls.js'
+import { cutAt, cutDisplay, moveCut } from '../workspace/cut.js'
 import { live, motion, triggerAge } from '../workspace/live.js'
 import { audioDrop, openAudio } from '../workspace/audio_file.js'
 import { say } from '../workspace/messages.js'
@@ -88,11 +89,7 @@ function waveform(m) {
   const plot = scan
     ? canvas('Position ↔ · ' + param(m, size).name + ' ↕', 'recording granular')
     : canvas('Drag the cut · Cross the ends to reverse', 'recording')
-  const wave = plot.trace('take-wave'),
-    mask = plot.trace('take-mask'),
-    line = plot.trace('main-line')
-  const start = plot.handle('Start'),
-    end = plot.handle('End')
+  const { wave, draw } = cutDisplay(plot)
   const show = grains && grainDisplay(m, plot)
   let prev
   live(plot, () => {
@@ -103,12 +100,7 @@ function waveform(m) {
     }
     const a = val(m, 'start') * 0.01,
       b = val(m, 'end') * 0.01
-    start(a, 0.18)
-    end(b, 0.82)
-    const lo = Math.min(a, b) * 360,
-      hi = Math.max(a, b) * 360
-    mask('M0 0H' + lo + 'V100H0ZM360 0H' + hi + 'V100H360Z')
-    line('M' + 360 * a + ' 0V100M' + 360 * b + ' 0V100')
+    draw(a, b)
     const duration = sampleExtent(frame)
     if (show) show(a, b, duration)
     else if (!pitched) plot.text((a > b ? '← ' : '') + ms(Math.abs(a - b) * duration))
@@ -124,24 +116,21 @@ function waveform(m) {
   function locate(q) {
     const a = val(m, 'start'),
       b = val(m, 'end')
-    const x = q.x * 100,
-      da = Math.abs(x - a),
-      db = Math.abs(x - b)
-    const inner = Math.min(da, db) * q.w > 1100 && (a - x) * (b - x) < 0
-    if (scan && inner) {
+    const hit = cutAt(q, a, b)
+    if (scan && hit.inner) {
+      const x = q.x * 100
       const at = a + (b - a) * val(m, 'seek') * 0.01
       const origin = q.ev?.shiftKey || Math.abs(x - at) * q.w < 700 ? at : x
       return { a, b, key: 'seek', origin, size: param(m, size).fraction() }
     }
-    const key = Math.abs(da - db) < 0.1 ? (q.y > 0.5 ? 'end' : 'start') : da < db ? 'start' : 'end'
-    return { a, b, inner, key }
+    return hit
   }
   plotField(plot, m, (q) => {
     const edge = locate(q)
     return edge.inner ? null : edge.key
   })
   drag(plot, scan ? (grains ? 'Grains' : 'Orbit') : 'Sample boundaries', locate, (q, state) => {
-    const { a, b, inner, key } = state
+    const { a, b, key } = state
     if (key === 'seek') {
       const x = Math.abs(q.dx * q.w)
       const y = Math.abs(q.dy * q.h)
@@ -156,13 +145,7 @@ function waveform(m) {
       }
       return
     }
-    const d = q.travel('x').dx * 100
-    if (!inner) editor.session.update(m, key, (key === 'start' ? a : b) + d)
-    else {
-      const offset = clamp(d, -Math.min(a, b), 100 - Math.max(a, b))
-      editor.session.update(m, 'start', a + offset)
-      editor.session.update(m, 'end', b + offset)
-    }
+    moveCut(q, state, (k, v) => editor.session.update(m, k, v))
   })
   const display = pitched ? orbitDisplay(m, plot) : plot
   audioDrop(display, (file) => read(m, file))
