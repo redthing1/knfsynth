@@ -75,11 +75,18 @@ void instrument::initialize(voice* fresh, const step* event) noexcept {
   if (event) {
     fresh->hold(loaded->sound.modulators, event->holds);
   }
+  // Keep each input's Random stream with its parts when changing between
+  // keys and pads. The lowest ID is independent of their display order.
+  node_id first{};
   for (auto& layer : loaded->paths) {
     if (layer.origin() == fresh->playing.origin()) {
+      const auto id = layer.data.settings.id;
+      first = first ? std::min(first, id) : id;
       layer.start(*fresh);
     }
   }
+  fresh->controls.input(ids::random) =
+      signal::dice(fresh->seed() + first * 0x21f0aaadu) * 2 - 1;
 }
 
 void instrument::note_on(note key, bool when_idle) noexcept {

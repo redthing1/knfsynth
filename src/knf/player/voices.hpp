@@ -78,7 +78,7 @@ struct voice {
   std::bitset<limits::parts> active;
 
   unsigned seed() const noexcept {
-    return turn + 1 + playing.trigger.pad * 0x21f0aaadu + playing.rule * 0x735a2d97u;
+    return turn + 1 + playing.rule * 0x735a2d97u;
   }
 
   bool held(frame now) const noexcept {

@@ -345,7 +345,6 @@ voice_start voices::start(
   next.slot = std::countr_one(sounding);
   next.held_slot = std::countr_one(held_slots);
   next.turn = advance(origin);
-  next.controls.input(ids::random) = signal::dice(next.seed()) * 2 - 1;
   if (trigger.pad) {
     next.scope = trigger.alternate ? stroke::alternate : stroke::main;
   }
