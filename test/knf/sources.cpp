@@ -668,6 +668,38 @@ void check_pulse_turn() {
   }
 }
 
+void check_projected_morph() {
+  std::array<phase_motion, quantum> motion{};
+  for (unsigned i = 0; i < quantum; ++i) {
+    motion[i].increment = .1 * std::sin(signal::tau * i / quantum);
+  }
+
+  // once projection has locked, two ramps meeting at the projected
+  // interval must produce the same response there, whatever their slope.
+  const auto response = [&](double position, double slew) {
+    phase_projection state;
+    projected_cycle bus(quantum);
+    bus.prepare(state, motion, {});
+    bus.prepare(state, motion, {});
+    CHECK(!bus.direct(0));
+
+    const ramp shape{position - bus.advance(0) * slew, slew};
+    const classic_wave wave({shape}, 1, motion, &bus);
+    std::array phase{.13};
+    wave.render(phase, 1. / 512);
+
+    source_input input;
+    input.clear(quantum);
+    source_output out{};
+    bus.finish(state, out, quantum, input);
+    CHECK(power(out.audio) > 1e-6);
+    return out.audio;
+  };
+  for (double position : {.5, 2.5}) {
+    CHECK(response(position, 0) == response(position, 1. / 128));
+  }
+}
+
 void check_oscillator_spectrum(double charge) {
   // choose a pitch that visits the whole cycle before repeating. only
   // four harmonics fit below nyquist and any other bin is an alias.
@@ -1163,6 +1195,7 @@ void check_sources() {
   check_oscillator_charge();
   check_moving_morph();
   check_pulse_turn();
+  check_projected_morph();
   check_oscillator_spectrum(0);
   check_oscillator_spectrum(100);
   check_partial_seek();
