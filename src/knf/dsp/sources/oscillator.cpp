@@ -1,6 +1,7 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/formant.hpp"
+#include "knf/dsp/sources/phase_clock.hpp"
 #include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/table_voice.hpp"
@@ -12,73 +13,6 @@ namespace knf::dsp {
 namespace {
 using signal::fraction;
 using signal::sine;
-
-struct phase_clock {
-  const source_input* input;
-  std::array<double, quantum>& wrap;
-  ramp offset;
-  double step, side_rate;
-  sync_jump* events{};
-
-  void reset(
-      unsigned i,
-      double& main,
-      double& side,
-      double* sub,
-      double rate,
-      double other_rate,
-      double turn
-  ) const noexcept {
-    // width adds a second clock. a reset pulls both towards their note
-    // origins, even when the detuned voice is temporarily inaudible.
-    const double depth = input->sync[i], remaining = input->remaining[i];
-    const phase_reset primary(main, rate, depth, remaining);
-    const phase_reset pair(side, other_rate, depth, remaining, .13);
-    const auto bass = sub ? phase_reset(*sub, step * .5, depth, remaining) : phase_reset{};
-    if (events) {
-      // the phase control and scatter continue across each crossing.
-      const double at = turn + (1 - remaining) * offset.step;
-      events[i] = {primary, pair, bass, at, rate + offset.step, other_rate + offset.step};
-    }
-    wrap[i] = primary.wrap;
-  }
-
-  double phase_offset(unsigned i) const noexcept {
-    const double start = offset(i);
-    return input ? input->phase[i] + start : start;
-  }
-
-#if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
-  [[gnu::always_inline]]
-#endif
-  phase_sample tick(
-      unsigned i, double& main, double& side, bool report, double* sub = nullptr
-  ) const noexcept {
-    const double turn = phase_offset(i);
-    const double ring = input && !events ? input->ring[i] : 1.;
-    const phase_sample sample{fraction(main + turn), side + turn, ring};
-
-    // both tones follow the same linear deviation. the sub is independent.
-    const double deviation = input ? input->frequency[i] : 0.;
-    const double rate = step + deviation;
-    const double other_rate = side_rate + deviation;
-
-    if (input && input->sync[i] > 0) [[unlikely]] {
-      reset(i, main, side, sub, rate, other_rate, turn);
-    } else {
-      side = fraction(side + other_rate);
-      if (sub) {
-        *sub = fraction(*sub + step * .5);
-      }
-      if (report) {
-        wrap[i] = advance_phase(main, rate);
-      } else {
-        main = fraction(main + rate);
-      }
-    }
-    return sample;
-  }
-};
 
 // synthesize the two cycles at their own rates, then apply the original
 // sub, width and ring mix in order. the sample clocks never move in bulk.
@@ -161,22 +95,35 @@ void oscillator_state::render(
 
   std::array<sync_jump, quantum> events;
   const bool active = changes && !clock_only;
+  const bool doubled = active && input->window_count;
+  sync_midpoints middle;
   const phase_clock clock{
       input,
       out.wrap,
       {origin, shift.phase.step},
       step,
       side_rate,
-      active ? events.data() : nullptr
+      active ? events.data() : nullptr,
+      out.clock,
+      doubled ? &middle : nullptr
   };
   if (launch) {
     const double start = fraction(phase + clock.phase_offset(0));
     launch[shift.slot] = std::uint8_t(unsigned(start * 256 + .5));
   }
 
-  const auto finish = [&](const auto& difference) {
+  const auto midpoint_phase = [&](unsigned i) { return middle.phase[i]; };
+  const auto finish = [&](const auto& difference, bool split = false) {
     if (!active) {
       return;
+    }
+    if (doubled) {
+      changes->mix_midpoints(
+          std::span(middle.audio).first(slice.frames),
+          std::span(middle.detail).first(split ? slice.frames : 0),
+          shift.level,
+          shift.pan
+      );
     }
     for (unsigned n = 0; n < changes->count; ++n) {
       const auto i = changes->offsets[n];
@@ -242,6 +189,14 @@ void oscillator_state::render(
           const auto frame =
               weight ? voice.read(i, sample.main, sample.side) : table_scan::outputs{};
           write(i, frame, weight);
+          if (modulated && doubled) {
+            const auto mid = middle.phase[i];
+            const auto both = voice.read(i, mid.main, mid.side);
+            middle.audio[i] = float(both.full);
+            if (split) {
+              middle.detail[i] = float(both.selected);
+            }
+          }
         }
       }
       phase = first;
@@ -254,7 +209,7 @@ void oscillator_state::render(
       scan.template operator()<true>(clock);
     } else {
       scan.template operator()<false>(
-          phase_clock{nullptr, out.wrap, {origin}, step, side_rate}
+          phase_clock{nullptr, out.wrap, {origin}, step, side_rate, nullptr, out.clock}
       );
     }
 
@@ -268,9 +223,9 @@ void oscillator_state::render(
       }
       return;
     }
-    return finish([&](unsigned i, const sync_jump& change) {
-      return voice.difference(i, change);
-    });
+    return finish(
+        [&](unsigned i, const sync_jump& change) { return voice.difference(i, change); }, split
+    );
   }
 
   const auto play = [&](const auto& voice) {
@@ -284,10 +239,15 @@ void oscillator_state::render(
       if (!clock_only) {
         const double value = voice.sample(sample.main, sample.side, bass, bandwidth(i), i);
         out.audio[i] = float(value * sample.ring);
+        if (doubled) {
+          const auto mid = middle.phase[i];
+          middle.audio[i] =
+              float(voice.sample(mid.main, mid.side, middle.bass[i], bandwidth(i), i));
+        }
       }
     }
     finish([&](unsigned i, const sync_jump& change) {
-      return change.cycle(voice, bandwidth(i), i);
+      return change.cycle(voice, bandwidth(i), i, doubled ? .5 : 1.);
     });
   };
 
@@ -339,11 +299,25 @@ void oscillator_state::render(
       return;
     }
     voice.render(slice.frames, tick, out.audio, out.detail);
-    return finish([&](unsigned, const sync_jump& change) { return voice.difference(change); });
+    if (doubled) {
+      voice.render(slice.frames, midpoint_phase, middle.audio, middle.detail);
+    }
+    return finish(
+        [&](unsigned, const sync_jump& change) { return voice.difference(change); }, true
+    );
   }
 
   const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
   pulse->render(std::span(out.audio).first(slice.frames), tick, rates, shift.phase.step, send);
+  if (doubled) {
+    pulse->render(
+        std::span(middle.audio).first(slice.frames),
+        midpoint_phase,
+        rates,
+        shift.phase.step,
+        send
+    );
+  }
   finish([&](unsigned i, const sync_jump& change) {
     return pulse->difference(change, i, step + shift.phase.step, spread);
   });

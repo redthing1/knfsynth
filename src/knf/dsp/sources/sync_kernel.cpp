@@ -75,8 +75,14 @@ struct sync_kernel {
   using correction = std::array<sync_filter::block, count>;
   sync_filter::block fir{};
   std::array<correction, density + 1> table{};
+};
 
-  sync_kernel() noexcept {
+// the doubled path samples the same filter at half intervals. a reset
+// can fall on either side of the extra sample, giving two correction tables.
+template <unsigned factor> struct reset_bank {
+  std::array<sync_kernel, factor> phases;
+
+  reset_bank() noexcept {
     struct tone {
       stencil weights;
       complex step, residual{};
@@ -88,10 +94,13 @@ struct sync_kernel {
       basis[k] = {interpolation(f), std::polar(1., signal::pi * f / density)};
     }
 
+    const auto sample = [](double t) { return impulse(t / factor) / factor; };
     double start = 0;
-    for (unsigned j = 0; j < taps; ++j) {
+    for (unsigned slot = 0; slot < taps * factor; ++slot) {
+      auto& phase = phases[slot % factor];
+      const auto j = slot / factor;
       // each incoming sample already contributes the discrete convolution.
-      fir[j] = float(start);
+      phase.fir[j] = float(start);
       for (auto& mode : basis) {
         mode.residual -= start;
       }
@@ -102,7 +111,7 @@ struct sync_kernel {
           for (const auto& mode : basis) {
             total += (mode.residual * mode.weights[p]).real();
           }
-          table[i][p][j] = float(total);
+          phase.table[i][p][j] = float(total);
         }
         if (i == density) {
           break;
@@ -110,8 +119,8 @@ struct sync_kernel {
 
         // integrate the continuous onset over the subinterval with
         // simpson's rule. no waveform or host sample rate is baked in.
-        const double mid = impulse(j + (i + .5) / density);
-        const double end = impulse(j + (i + 1.) / density);
+        const double mid = sample(slot + (i + .5) / density);
+        const double end = sample(slot + (i + 1.) / density);
         constexpr double k = 1. / (6 * density);
         for (auto& mode : basis) {
           const auto partial = mode.step * (mode.residual + start * k) + mid * (4 * k);
@@ -123,16 +132,32 @@ struct sync_kernel {
   }
 };
 
-const sync_kernel kernel;
+const reset_bank<1> single;
+const reset_bank<2> paired;
 
 } // namespace
 
 float sync_filter::process(float sample) noexcept {
   const float result = line.front();
   for (unsigned i = 1; i < taps; ++i) {
-    line[i - 1] = line[i] + sample * kernel.fir[i];
+    line[i - 1] = line[i] + sample * single.phases[0].fir[i];
   }
   line.back() = 0;
+  return output(result, sample);
+}
+
+float sync_filter::push(float sample, float midpoint) noexcept {
+  mix = std::min(mix + 1, taps);
+  const float result = line.front();
+  const auto& [even, odd] = paired.phases;
+  for (unsigned i = 1; i < taps; ++i) {
+    line[i - 1] = line[i] + sample * even.fir[i] + midpoint * odd.fir[i - 1];
+  }
+  line.back() = midpoint * odd.fir.back();
+  return output(result, sample);
+}
+
+float sync_filter::output(float result, float sample) noexcept {
   // a reset can repeat just one side of a wave. reject that offset
   // before it drives another oscillator, even when used as an fm input.
   const double difference = result - bias;
@@ -159,8 +184,10 @@ void sync_filter::release(std::span<float> samples) noexcept {
   }
 }
 
-void sync_filter::insert(double remaining, const probes& delta) noexcept {
-  const double t = signal::unit(remaining) * density;
+void sync_filter::insert(double remaining, const probes& delta, bool doubled) noexcept {
+  const auto phase = unsigned(doubled && remaining >= .5);
+  const auto& kernel = doubled ? paired.phases[phase] : single.phases[0];
+  const double t = signal::unit(doubled ? 2 * remaining - phase : remaining) * density;
   const unsigned index = std::clamp(unsigned(t + .5), 1u, density - 1);
   const float x = float(t - index);
   const float l = .5f * x * (x - 1);

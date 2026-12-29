@@ -9,6 +9,7 @@ void source_input::clear(unsigned n) noexcept {
   std::fill_n(ring.begin(), n, 1);
 
   synced = false;
+  window_count = 0;
   events = {};
   std::fill_n(sync.begin(), n, 0);
   std::fill_n(remaining.begin(), n, 0);
@@ -48,6 +49,9 @@ void source_input::add(
   }
   case mode::sync:
     synced = true;
+    if (wire.window() && source.clock && window_count < windows.size()) {
+      windows[window_count++] = {source.clock, wire.window() * .01 * depth};
+    }
     for (unsigned i = 0; i < slice.frames; ++i) {
       if (const double at = source.wrap[i]) {
         // clock inputs in the same sample add their depths and share

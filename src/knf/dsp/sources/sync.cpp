@@ -98,7 +98,7 @@ phase_reset::phase_reset(
 
 template <typename Wave>
 sync_delta sync_jump::cycle(
-    const oscillator_voice<Wave>& voice, double bandwidth, unsigned i
+    const oscillator_voice<Wave>& voice, double bandwidth, unsigned i, double rate_scale
 ) const noexcept {
   auto delta = cycle_difference(main, offset, rate, [&](double p) {
     return voice.wave(p, bandwidth, i);
@@ -110,7 +110,7 @@ sync_delta sync_jump::cycle(
     });
   }
   if (voice.sub) {
-    sync_filter::add_tone(low, bass.before, bass.after, .5 * voice.step, 0, 1);
+    sync_filter::add_tone(low, bass.before, bass.after, .5 * voice.step * rate_scale, 0, 1);
   }
   for (unsigned k = 0; k < delta.size(); ++k) {
     delta[k] = voice.mix(delta[k], low[k], other[k]);
@@ -119,10 +119,10 @@ sync_delta sync_jump::cycle(
 }
 
 template sync_delta sync_jump::cycle(
-    const oscillator_voice<classic_wave>&, double, unsigned
+    const oscillator_voice<classic_wave>&, double, unsigned, double
 ) const noexcept;
 template sync_delta sync_jump::cycle(
-    const oscillator_voice<formant_wave>&, double, unsigned
+    const oscillator_voice<formant_wave>&, double, unsigned, double
 ) const noexcept;
 
 sync_events::sync_events(const source_input* mod, unsigned frames) noexcept
@@ -130,11 +130,18 @@ sync_events::sync_events(const source_input* mod, unsigned frames) noexcept
   if (!input) {
     return;
   }
+  if (input->window_count) {
+    for (auto* band : {&audio, &side, &detail, &detail_side}) {
+      std::fill_n(band->middle.begin(), frames, 0.f);
+    }
+  }
   // only reset samples own a correction. don't clear a full block of probes.
   for (unsigned i = 0; i < frames; ++i) {
     if (input->sync[i] > 0) {
       offsets[count] = i;
-      audio[count] = side[count] = detail[count] = detail_side[count] = {};
+      for (auto* band : {&audio, &side, &detail, &detail_side}) {
+        band->changes[count] = {};
+      }
       ++count;
     }
   }
@@ -145,8 +152,8 @@ void sync_events::add(unsigned index, const sync_delta& delta, ramp level, ramp 
   const auto at = [&](ramp value) { return value(i) + value.step * (1 - input->remaining[i]); };
   const auto mix = [&](channel& full, channel& band, double gain) {
     for (unsigned k = 0; k < delta.full.size(); ++k) {
-      full[index][k] += gain * delta.full[k];
-      band[index][k] += gain * delta.detail[k];
+      full.changes[index][k] += gain * delta.full[k];
+      band.changes[index][k] += gain * delta.detail[k];
     }
   };
   mix(audio, detail, at(level));
@@ -155,16 +162,94 @@ void sync_events::add(unsigned index, const sync_delta& delta, ramp level, ramp 
   }
 }
 
-void sync_outputs::render(
-    const sync_events& events,
-    const render_slice& slice,
-    source_output& out,
-    bool split,
-    bool fresh
+void sync_events::mix_midpoints(
+    std::span<const float> full, std::span<const float> band, ramp level, ramp pan
 ) noexcept {
+  const auto mix = [](sample_block& to, std::span<const float> from, ramp gain) {
+    for (unsigned i = 0; i < from.size(); ++i) {
+      to[i] += float(from[i] * (gain(i) + .5 * gain.step));
+    }
+  };
+  mix(audio.middle, full, level);
+  mix(detail.middle, band, level);
+  if (pan.start || pan.step) {
+    mix(side.middle, full, pan);
+    mix(detail_side.middle, band, pan);
+  }
+}
+
+namespace {
+
+// the same window must reach the sampled wave and both sides of the
+// fractional reset. scaling only the samples leaves the old edge audible.
+void shape_cycle(
+    sync_events& events, source_output& out, unsigned frames, bool split
+) noexcept {
+  const auto& input = *events.input;
+  const auto windows = std::span(input.windows).first(input.window_count);
+
+  // compensate a cosine window's rms once. overlapping clocks can narrow
+  // the opening further without multiplying the boost.
+  double peak = 0, gain = 1;
+  for (const auto& [clock, amount] : windows) {
+    peak = std::max(peak, amount);
+    gain /= 1 + amount;
+  }
+  gain *= (1 + peak) / std::sqrt(1 + .5 * peak * peak);
+
+  const auto envelope = [&](unsigned i, double time) {
+    double scale = gain;
+    for (const auto& [clock, amount] : windows) {
+      scale *= clock->window(i, time, amount);
+    }
+    return scale;
+  };
+
+  for (unsigned i = 0; i < frames; ++i) {
+    const float first = float(envelope(i, 0));
+    const float second = float(envelope(i, .5));
+    const auto apply = [&](sample_block& samples, sync_events::channel& row) {
+      samples[i] *= first;
+      row.middle[i] *= second;
+    };
+    apply(out.audio, events.audio);
+    if (out.stereo) {
+      apply(out.side, events.side);
+    }
+    if (split) {
+      apply(out.detail, events.detail);
+      if (out.stereo) {
+        apply(out.detail_side, events.detail_side);
+      }
+    }
+  }
+
+  for (unsigned n = 0; n < events.count; ++n) {
+    const auto i = events.offsets[n];
+    const double crossing = 1 - input.remaining[i];
+    for (unsigned k = 0; k < events.audio.changes[n].size(); ++k) {
+      const double time = (double(k) - sync_filter::radius) * sync_filter::spacing * .5;
+      const double scale = envelope(i, crossing + time);
+      events.audio.changes[n][k] *= scale;
+      events.side.changes[n][k] *= scale;
+      events.detail.changes[n][k] *= scale;
+      events.detail_side.changes[n][k] *= scale;
+    }
+  }
+}
+
+} // namespace
+
+void sync_outputs::render(
+    sync_events& events, const render_slice& slice, source_output& out, bool split, bool fresh
+) noexcept {
+  if (events.input && events.input->window_count) {
+    shape_cycle(events, out, slice.frames, split);
+  }
+
   const auto process = [&](sync_filter& filter,
                            sample_block& samples,
-                           const sync_events::channel& changes,
+                           const sync_events::channel& channel,
                            bool enabled) {
     if (!enabled) {
       if (filter.active()) {
@@ -185,13 +270,17 @@ void sync_outputs::render(
     unsigned position = 0;
     const auto emit = [&](unsigned end) {
       for (; position < end; ++position) {
-        samples[position] = filter.push(samples[position]) * input->ring[position];
+        auto& sample = samples[position];
+        const auto filtered = input->window_count
+                                  ? filter.push(sample, channel.middle[position])
+                                  : filter.push(sample);
+        sample = filtered * input->ring[position];
       }
     };
     for (unsigned n = 0; n < events.count; ++n) {
       const auto i = events.offsets[n];
       emit(i + 1);
-      filter.insert(input->remaining[i], changes[n]);
+      filter.insert(input->remaining[i], channel.changes[n], input->window_count != 0);
     }
     emit(slice.frames);
   };

@@ -1156,7 +1156,8 @@ const defs = {
       'Audio input',
       audioLinks.map((mode) => mode.name)
     ),
-    depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 }
+    depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 },
+    window: { ...range('Window'), hint: 'Fade the edges of each sync cycle' }
   },
   phaser: {
     on: toggle,
@@ -1308,6 +1309,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
+  wire: ['window'],
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
   main: ['floor', 'restrike', 'cutAt'],

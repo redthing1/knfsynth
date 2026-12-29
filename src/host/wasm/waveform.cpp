@@ -10,6 +10,7 @@ namespace {
 
 struct channel {
   dsp::oscillator_bank oscillator;
+  dsp::sync_clock clock;
   dsp::table_heads heads;
   dsp::harmonic_state harmonics;
   dsp::source_input modulation;
@@ -177,6 +178,7 @@ const float* waveform::render(
       const auto& m = node->module.base;
       slice.hz = settings[i].reference;
       auto& state = channels[i];
+      block.clock = outputs.empty() ? nullptr : &state.clock;
       if (m.kind() == module_kind::noise) {
         noise.render(m, slice, block.audio);
       } else {

@@ -243,9 +243,9 @@ void check_pulse_spectrum() {
 
 void check_hard_sync() {
   constexpr unsigned size = 2048;
-  constexpr unsigned periods = 65;
   constexpr double rate = 48000;
-  constexpr double pitch = rate * periods / size;
+  unsigned periods = 65;
+  const auto frequency = [&] { return rate * periods / size; };
 
   auto master = defaults(module_kind::osc);
   auto wire = defaults(module_kind::wire);
@@ -267,9 +267,12 @@ void check_hard_sync() {
     voice.prepare(carrier.kind());
     source_input fm{}, input{};
     source_output source{}, output{};
+    sync_clock track;
+    source.clock = &track;
     std::array<float, size> samples{};
     unsigned wraps = 0;
     fm.clear(quantum);
+    const double pitch = frequency();
     fm.frequency.fill(float(-2 * pitch / rate));
     for (unsigned i = 0; i < preroll + size; i += frames) {
       const auto n = std::min(frames, preroll + size - i);
@@ -316,7 +319,25 @@ void check_hard_sync() {
     CHECK(ac - harmonic < ac * 1e-7);
   };
 
-  check_spectrum(render(quantum));
+  const auto locked = render(quantum);
+  check_spectrum(locked);
+  wire[param::window] = 100;
+  const auto rounded = render(quantum);
+  check_spectrum(rounded);
+  CHECK(rounded != locked);
+  CHECK(rounded == render(17));
+
+  // the upper sideband now crosses nyquist. it must not fold down on
+  // either side of the extra sample, even with very short buffers.
+  periods = 201;
+  carrier[param::shape] = 0;
+  carrier[param::ratio] = 4.36;
+  const auto high = render(quantum);
+  CHECK(high == render(7));
+  check_spectrum(high);
+  periods = 65;
+  carrier[param::ratio] = 2.37;
+  wire[param::window] = 0;
   carrier[param::shape] = 2.5;
   carrier[param::skew] = 93;
   carrier[param::phase] = 73;
@@ -327,6 +348,9 @@ void check_hard_sync() {
   CHECK(stack == render(7));
   check_spectrum(stack);
   check_spectrum(render(13, true));
+  wire[param::window] = 74;
+  check_spectrum(render(11, true));
+  wire[param::window] = 0;
 
   carrier[param::pulse_mix] = -73;
   carrier[param::duty] = 14;
@@ -384,6 +408,9 @@ void check_hard_sync() {
   CHECK(dense == render(7));
   check_spectrum(dense);
   check_spectrum(render(17, true));
+  wire[param::window] = 86;
+  check_spectrum(render(13));
+  wire[param::window] = 0;
 
   harmonic_frames levels{};
   levels[0][0] = levels[1][0] = .72;
@@ -395,6 +422,9 @@ void check_hard_sync() {
   carrier[param::width] = 82;
   check_spectrum(render(quantum));
   check_spectrum(render(7, false, &source_output::detail));
+  wire[param::window] = 53;
+  check_spectrum(render(19, false, &source_output::detail));
+  wire[param::window] = 0;
 
   // let the selected third harmonic read a different frame. stereo,
   // the moved band and the carrier all follow the same master.
@@ -420,6 +450,10 @@ void check_hard_sync() {
   check_spectrum(moved);
   check_spectrum(render(17, false, &source_output::detail));
   check_spectrum(render(13, false, &source_output::side));
+  wire[param::window] = 100;
+  check_spectrum(render(7, false, &source_output::side));
+  check_spectrum(render(17, false, &source_output::detail));
+  wire[param::window] = 0;
 
   // a frame audition borrows the phase, never the previous sound's
   // filter history. compare against a continuously played second frame.
@@ -432,7 +466,7 @@ void check_hard_sync() {
   oscillator_bank clock;
   source_input input{};
   source_output source{}, from{}, to{};
-  const render_slice slice{rate, pitch, 0, 19};
+  const render_slice slice{rate, frequency(), 0, 19};
   for (unsigned step = 0; step < 16; ++step) {
     clock.render({master, {}}, slice, nullptr, source);
     input.clear(slice.frames);

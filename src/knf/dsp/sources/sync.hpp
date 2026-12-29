@@ -57,7 +57,8 @@ public:
   ) noexcept;
 
   float push(float sample) noexcept;
-  void insert(double remaining, const probes& change) noexcept;
+  float push(float sample, float midpoint) noexcept;
+  void insert(double remaining, const probes& change, bool doubled) noexcept;
   void release(std::span<float>) noexcept;
 
 private:
@@ -66,6 +67,7 @@ private:
   double bias{}, reject{};
 
   float process(float sample) noexcept;
+  float output(float result, float raw) noexcept;
 };
 
 struct source_input;
@@ -82,7 +84,9 @@ struct sync_jump {
   double offset, rate, side_rate;
 
   template <typename Wave>
-  sync_delta cycle(const oscillator_voice<Wave>&, double bandwidth, unsigned i) const noexcept;
+  sync_delta cycle(
+      const oscillator_voice<Wave>&, double bandwidth, unsigned i, double rate_scale
+  ) const noexcept;
 
   static constexpr unsigned probe_reads = 2 * sync_filter::probes{}.size();
 
@@ -105,7 +109,11 @@ struct sync_jump {
 // every member resets at the same instant. the discontinuity is linear,
 // so mix the changes before applying the reconstruction once per outlet.
 struct sync_events {
-  using channel = std::array<sync_filter::probes, quantum>;
+  struct channel {
+    std::array<sync_filter::probes, quantum> changes;
+    sample_block middle;
+  };
+
   channel audio, side, detail, detail_side;
   std::array<unsigned, quantum> offsets;
   unsigned count{};
@@ -113,13 +121,16 @@ struct sync_events {
 
   sync_events(const source_input*, unsigned frames) noexcept;
   void add(unsigned index, const sync_delta&, ramp level, ramp pan) noexcept;
+  void mix_midpoints(
+      std::span<const float> full, std::span<const float> band, ramp level, ramp pan
+  ) noexcept;
 };
 
 struct sync_outputs {
   sync_filter audio{}, side{}, detail{}, detail_side{};
 
   void render(
-      const sync_events&, const render_slice&, source_output&, bool split, bool fresh
+      sync_events&, const render_slice&, source_output&, bool split, bool fresh
   ) noexcept;
 };
 
