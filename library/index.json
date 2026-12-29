@@ -39,6 +39,10 @@
     "counterpoint": { "category": "Keys & chords", "style": "Chamber ensemble", "first": 48, "dock": "Strip", "hold": 2080 },
     "carbonPaper": { "category": "Keys & chords", "style": "Tape chords", "first": 48, "dock": "Strip", "hold": 1610 },
     "undergrowth": { "category": "Keys & chords", "style": "Fuzz swell", "first": 36, "dock": "Strip", "hold": 2270 },
+    "swerve": { "category": "Keys & chords", "style": "Shoegaze guitar", "first": 36, "dock": "Strip", "hold": 1450 },
+    "lacewing": { "category": "Keys & chords", "style": "Shoegaze chimes", "first": 48, "dock": "Strip", "hold": 1680 },
+    "mothChoir": { "category": "Keys & chords", "style": "Shoegaze choir", "first": 48, "dock": "Strip", "hold": 2730 },
+    "floodgate": { "category": "Keys & chords", "style": "Shoegaze tremolo", "first": 36, "dock": "Strip", "hold": 2170 },
     "opaline": {
       "category": "Keys & chords",
       "style": "Bell pad",
