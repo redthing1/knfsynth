@@ -323,9 +323,15 @@ export function plots(api) {
     return { limit: values[at + 1], taps }
   }
 
-  function room(m, rate = 48000) {
+  function room(m, rate = 48000, frequencies) {
     set('room', m)
-    let at = api.room(rate) / 8
+    let grid
+    if (frequencies) {
+      if (frequencies.length > waveLimit) throw Error('Too many room frequencies')
+      grid = new Float32Array(buffer, api.plot_grid(), frequencies.length)
+      grid.set(frequencies)
+    }
+    let at = api.room(rate, grid?.length || 0) / 8
     const read = () => values[at++]
     const n = read(),
       decay = read(),
@@ -344,7 +350,18 @@ export function plots(api) {
       left: read(),
       right: read()
     }))
-    return { decay, treble, rise, arrivals, listener, reach, source, early }
+    return {
+      decay,
+      treble,
+      rise,
+      arrivals,
+      listener,
+      reach,
+      source,
+      early,
+      bass: read(),
+      curve: grid?.slice()
+    }
   }
 
   function echo(m, bpm = 0) {

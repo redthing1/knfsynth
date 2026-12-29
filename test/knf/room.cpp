@@ -60,6 +60,50 @@ void check_decay() {
   CHECK(response(processor, m, rate, false).energy(0) == 0);
 }
 
+// Measure one octave a quarter second into a strike, past all first arrivals.
+double band(const response& pulse, double hz) {
+  double total = 0;
+  for (unsigned j = 0; j < 16; ++j) {
+    const auto step = std::polar(1., signal::pi * 2 * (1 + j / 16.) * hz / 48000);
+    std::complex<double> phase(1), left, right;
+    for (unsigned i = 0; i < 12000; ++i) {
+      const auto window = .5 - .5 * std::cos(signal::pi * 2 * i / 12000);
+      left += phase * (window * pulse.left[12000 + i]);
+      right += phase * (window * pulse.right[12000 + i]);
+      phase *= step;
+    }
+    total += std::norm(left) + std::norm(right);
+  }
+  return total;
+}
+
+void check_absorption() {
+  room processor;
+  auto m = defaults(module_kind::room);
+  m[param::cut] = 20;
+  m[param::mix] = m[param::width] = 100;
+  m[param::time] = m[param::damp] = 0;
+  m[param::decay] = 800;
+  m[param::size] = 70;
+  m[param::bass_freq] = 430;
+  const auto render = [&](double bass) {
+    m[param::bass_time] = bass;
+    processor.reset();
+    return response(processor, m, 48000);
+  };
+  const auto short_tail = render(.25);
+  const auto plain = render(1);
+  const auto long_tail = render(2.5);
+  CHECK(band(short_tail, 50) < .01 * band(plain, 50));
+  CHECK(band(long_tail, 50) > 10 * band(plain, 50));
+  CHECK(std::abs(band(long_tail, 5200) / band(short_tail, 5200) - 1) < .1);
+  m[param::damp] = 75;
+  m[param::damp_freq] = 2800;
+  const auto soft = render(1);
+  CHECK(band(soft, 5200) < .01 * band(plain, 5200));
+  CHECK(std::abs(band(soft, 50) / band(plain, 50) - 1) < .1);
+}
+
 void check_placement() {
   room processor;
   auto m = defaults(module_kind::room);
@@ -219,6 +263,9 @@ void check_resize() {
       m[param::size] = i < 100 || i % 2 ? 100 : 0;
       m[param::decay] = i % 2 ? 12000 : 90;
       m[param::damp] = i % 3 ? 0 : 100;
+      m[param::bass_time] = i % 3 ? .25 : 2.5;
+      m[param::bass_freq] = i % 5 ? 750 : 50;
+      m[param::damp_freq] = i % 2 ? 900 : 14000;
       m[param::motion] = i % 4 ? 100 : 0;
       m[param::position] = i < 100 ? 5 : (i % 3 ? -100 : 100);
       m[param::distance] = i < 100 ? 2 : (i % 4 ? 100 : 0);
@@ -241,6 +288,7 @@ void check_resize() {
 void check_room() {
   check_freeze();
   check_decay();
+  check_absorption();
   check_placement();
   check_bloom();
   check_resize();

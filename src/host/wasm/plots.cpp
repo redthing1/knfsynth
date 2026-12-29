@@ -6,7 +6,6 @@
 #include "knf/dsp/effects/convolver.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/diffuser.hpp"
-#include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
@@ -19,6 +18,7 @@
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/shifter.hpp"
 #include "knf/dsp/effects/string.hpp"
+#include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/follower.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
@@ -519,11 +519,15 @@ const float* diffusion(double rate, unsigned bins) KNF_EXPORT(diffusion) {
   return wave.buffer.data();
 }
 
-const double* room(double rate) KNF_EXPORT(room) {
+const double* room(double rate, unsigned count) KNF_EXPORT(room) {
   const dsp::room_response response(read(module_kind::room), rate);
+  for (auto& frequency :
+       std::span(wave.buffer).first(std::min<std::size_t>(count, wave.buffer.size()))) {
+    frequency = float(response.decay_at(frequency, rate));
+  }
   static std::array<
       double,
-      4 + dsp::room_response::paths + 8 + 2 * dsp::room_stage::walls +
+      5 + dsp::room_response::paths + 8 + 2 * dsp::room_stage::walls +
           3 * dsp::room_stage::surfaces>
       view;
   view[0] = response.flight.size();
@@ -550,6 +554,7 @@ const double* room(double rate) KNF_EXPORT(room) {
     view[at++] = ray.left * response.early_level;
     view[at++] = ray.right * response.early_level;
   }
+  view[at++] = response.bass;
   return view.data();
 }
 

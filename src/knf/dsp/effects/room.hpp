@@ -38,14 +38,23 @@ struct room_stage {
 struct room_response {
   static constexpr unsigned paths = 8;
   static constexpr unsigned stages = 4;
+
+  struct loss {
+    double bass, mid, high;
+    bool operator==(const loss&) const = default;
+  };
+
+  std::array<loss, paths> attenuation;
+  double bass_step, high_step;
   std::array<unsigned, paths> flight;
   std::array<stereo_levels, stages> diffusion;
   unsigned lead;
-  double decay, treble, rise{};
+  double bass, decay, treble, rise{};
   double early_level, late_level;
   room_stage stage;
 
   room_response(const control_values&, double sample_rate) noexcept;
+  double decay_at(double frequency, double sample_rate) const noexcept;
 };
 
 class room {

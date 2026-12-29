@@ -28,6 +28,21 @@ test('Bloom shifts the plotted peak continuously without moving pre-delay or dec
   }
 })
 
+test('Room shows the decay of its feedback filters at the playing rate', () => {
+  for (const rate of [44100, 96000]) {
+    const grid = [0, 280, 1700, 5600, rate / 2]
+    const m = { decay: 1000, bassTime: 0.5, damp: 50 }
+    const response = (fields) => math.room({ ...m, ...fields }, rate, grid)
+    const { bass, treble, curve } = response()
+    assert.equal(curve[0], bass)
+    assert.equal(bass, 500)
+    assert.equal(curve.at(-1), Math.fround(treble))
+    assert.ok(response({ bassFreq: 600 }).curve[1] < curve[1])
+    assert.ok(response({ dampFreq: 11000 }).curve[3] > curve[3])
+    assert.ok(response({ bassTime: 1, damp: 0 }).curve.every((x) => x === 1000))
+  }
+})
+
 test('Room placement moves six first arrivals around the dry hit, leaving the tail in place', () => {
   const { room } = space()
   const near = math.room({ ...room, distance: 10 })
@@ -62,6 +77,9 @@ test('Early listens to the wall returns even at zero mix, before bloom or pitch 
   room.position = 50
   const before = play(p, room, 'early')()
   assert.ok(difference(before.samples, before.right) > 0.005)
+  room.bassTime = 0.3
+  room.bassFreq = 500
+  room.dampFreq = 12000
   room.bloom = 70
   insert(p, room, 'transpose', { mix: 100 })
   assert.deepEqual(before.samples, play(p, room, 'early')().samples)
@@ -89,7 +107,12 @@ test('Room can isolate the walls or the diffuse field without changing either on
     assert.deepEqual(near[key], early[key])
     assert.deepEqual(monitor[key], early[key])
     assert.deepEqual(late[key], tail[key])
-    assert.ok(difference(mix[key], near[key].map((x, i) => x + late[key][i])) < 1e-6)
+    assert.ok(
+      difference(
+        mix[key],
+        near[key].map((x, i) => x + late[key][i])
+      ) < 1e-6
+    )
   }
 })
 

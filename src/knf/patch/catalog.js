@@ -961,6 +961,13 @@ const defs = {
     size: range('Size', 44),
     bloom: { ...range('Bloom'), hint: 'Spread reflections into a swell' },
     decay: time('Decay', 980, 12000, 90),
+    bassTime: number('Bass time', 1, 0.25, 2.5, '×', 1.5, {
+      log: true,
+      digits: 2,
+      detents: [0.5, 1, 1.5, 2]
+    }),
+    bassFreq: hz('Bass edge', 230, 50, 750),
+    dampFreq: hz('High edge', 2200, 900, 14000),
     damp: { ...range('Damp', 42), hint: 'Fade highs faster' },
     motion: { ...range('Motion'), hint: 'Let the reflections drift' },
     cut: hz('Low cut', 125, 20, 2400),
@@ -1222,7 +1229,7 @@ const optionalPorts = {
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every'],
   lane: ['input', 'invert'],
-  room: ['bloom', 'motion', 'position', 'distance', 'balance'],
+  room: ['bloom', 'motion', 'position', 'distance', 'balance', 'bassTime', 'bassFreq', 'dampFreq'],
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],

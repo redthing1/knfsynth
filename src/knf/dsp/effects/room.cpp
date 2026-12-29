@@ -112,16 +112,48 @@ struct geometry {
   }
 };
 
+constexpr double decay_scale = -6907.755278982137; // 60 dB in milliseconds
+
+double crossover(double frequency, double rate) noexcept {
+  const double g = std::tan(signal::pi * std::min(.47, frequency / rate));
+  return g / (1 + g);
+}
+
+struct absorption {
+  double bass{}, high{};
+
+  static double lowpass(double input, double step, double& state) noexcept {
+    const double delta = step * (input - state);
+    const double value = state + delta;
+    state += 2 * delta;
+    return value;
+  }
+
+  double apply(
+      double x, const room_response::loss& gain, double low_step, double high_step
+  ) noexcept {
+    // Two shelves in series. Normalise the first to unity at DC so
+    // changing the decay time cannot amplify its stored low frequencies.
+    const double low = lowpass(x, high_step, high);
+    const double body = gain.mid * low + gain.high * (x - low);
+    const double bottom = lowpass(body / gain.mid, low_step, bass);
+    return body + (gain.bass - gain.mid) * bottom;
+  }
+};
+
 struct levels {
   stereo_levels mix;
   std::array<stereo_levels, stages> diffusion{};
   double width{}, cut{}, motion{}, early{}, late{};
-  field low{}, high{}, send{};
+  double bass_step{}, high_step{};
+  std::array<room_response::loss, count> attenuation{};
+  field send{};
 
   levels() = default;
 
   levels(const control_values& m, const room_response& space, double rate) noexcept
-      : mix(m.mix()), diffusion(space.diffusion) {
+      : mix(m.mix()), diffusion(space.diffusion), bass_step(space.bass_step),
+        high_step(space.high_step), attenuation(space.attenuation) {
     width = .01 * m.width();
     early = space.early_level;
     late = space.late_level;
@@ -129,11 +161,8 @@ struct levels {
     motion = .01 * m.motion() * max_drift;
 
     for (unsigned i = 0; i < count; ++i) {
-      // each line loses 60 dB in the requested time, regardless of its length.
-      const double distance = -6907.755278982137 * space.flight[i] / rate;
-      low[i] = std::exp(distance / space.decay);
-      high[i] = std::exp(distance / space.treble);
-      send[i] = .5 * std::sqrt(1 - low[i] * low[i]);
+      const auto level = attenuation[i].mid;
+      send[i] = .5 * std::sqrt(1 - level * level);
     }
   }
 
@@ -146,13 +175,18 @@ struct levels {
     smooth(early, target.early, speed);
     smooth(late, target.late, speed);
     smooth(cut, target.cut, speed);
+    smooth(bass_step, target.bass_step, speed);
+    smooth(high_step, target.high_step, speed);
     smooth(motion, target.motion, speed * .025);
     for (unsigned i = 0; i < stages; ++i) {
       diffusion[i].approach(target.diffusion[i], speed);
     }
     for (unsigned i = 0; i < count; ++i) {
-      smooth(low[i], target.low[i], speed);
-      smooth(high[i], target.high[i], speed);
+      auto& a = attenuation[i];
+      const auto& b = target.attenuation[i];
+      smooth(a.bass, b.bass, speed);
+      smooth(a.mid, b.mid, speed);
+      smooth(a.high, b.high, speed);
       smooth(send[i], target.send[i], speed);
     }
   }
@@ -263,8 +297,9 @@ room_stage::room_stage(const control_values& m, double rate, unsigned lead) noex
 }
 
 room_response::room_response(const control_values& m, double rate) noexcept
-    : lead(unsigned(std::round(.001 * rate * m.time()))), decay(m.decay()),
-      treble(decay * std::exp2(-.036 * m.damp())), stage(m, rate, lead) {
+    : bass_step(crossover(m.bass_freq(), rate)), high_step(crossover(m.damp_freq(), rate)),
+      lead(unsigned(std::round(.001 * rate * m.time()))), bass(m.decay() * m.bass_time()),
+      decay(m.decay()), treble(decay * std::exp2(-.036 * m.damp())), stage(m, rate, lead) {
   // Centre is the original room. Fade either return at the output so
   // even an inaudible tail can keep ringing or be caught with Freeze.
   const double balance = .01 * m.balance();
@@ -272,6 +307,10 @@ room_response::room_response(const control_values& m, double rate) noexcept
   late_level = 1 + std::min(0., balance);
   for (unsigned i = 0; i < count; ++i) {
     flight[i] = unsigned(std::round(.001 * rate * lengths[i] * stage.length_ms));
+    const double distance = decay_scale * flight[i] / rate;
+    attenuation[i] = {
+        std::exp(distance / bass), std::exp(distance / decay), std::exp(distance / treble)
+    };
   }
   // Energy-weighted arrival of the diffused field for the editor.
   for (unsigned i = 0; i < stages; ++i) {
@@ -281,6 +320,27 @@ room_response::room_response(const control_values& m, double rate) noexcept
       rise += wet * wet * ms / count;
     }
   }
+}
+
+// Read the actual two shelves at this frequency. Average log loss over
+// the eight flight times to get the decay target of the circulating field.
+double room_response::decay_at(double frequency, double rate) const noexcept {
+  const double t = std::tan(signal::pi * frequency / rate);
+  const auto weight = [t](double step) {
+    const double w = t * (1 - step) / step;
+    return 1 / (1 + w * w);
+  };
+  const double lo = weight(bass_step), hi = weight(high_step);
+  double seconds = 0, log_gain = 0;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto& a = attenuation[i];
+    const double top = a.high / a.mid;
+    const double first = hi + (1 - hi) * top * top;
+    const double second = lo * a.bass * a.bass + (1 - lo) * a.mid * a.mid;
+    log_gain += .5 * std::log(first * second);
+    seconds += flight[i] / rate;
+  }
+  return decay_scale * seconds / log_gain;
 }
 
 struct room::storage {
@@ -295,7 +355,8 @@ struct room::storage {
   struct {
     unsigned tick{}, filled{};
     pair bass{};
-    field tone{}, phase{.13, .58, .94, .44, .21, .69, .31, .84};
+    std::array<absorption, count> tone{};
+    field phase{.13, .58, .94, .44, .21, .69, .31, .84};
     std::array<diffusion_stage, stages> spread{};
     geometry layout;
     levels gains;
@@ -357,9 +418,7 @@ struct room::storage {
     return input;
   }
 
-  pair reflect(
-      const field& x, double damp, double period, double lock, sample_pair* tail
-  ) noexcept {
+  pair reflect(const field& x, double period, double lock, sample_pair* tail) noexcept {
     auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
     field echoes, returning;
     for (unsigned i = 0; i < count; ++i) {
@@ -380,10 +439,8 @@ struct room::storage {
         sample = std::lerp(sample, feedback.read(tick, i, loop[i], filled), lock);
       }
       echoes[i] = sample;
-      const double step = damp * (sample - tone[i]);
-      const double low = tone[i] + step;
-      tone[i] += 2 * step;
-      returning[i] = gains.low[i] * low + gains.high[i] * (sample - low);
+      returning[i] =
+          tone[i].apply(sample, gains.attenuation[i], gains.bass_step, gains.high_step);
       if (lock) {
         returning[i] = std::lerp(returning[i], sample, lock);
       }
@@ -486,8 +543,6 @@ void room::run(
   const bool resizing = state.layout.progress < 1 || state.layout.to != target;
   const bool moving = gain != desired;
   const double speed = moving ? 1 - std::exp(-500. / rate) : 0;
-  const double g = std::tan(signal::pi * 2200 / rate);
-  const double damp = g / (1 + g);
   const double transition = feedback_hold::step(rate);
   std::array<unsigned, count> taps;
   for (unsigned i = 0; i < count; ++i) {
@@ -506,7 +561,7 @@ void room::run(
     const auto input =
         data->enter(frozen() ? pair{} : pair{audio.left[i], audio.right[i]}, taps);
     const auto walls = data->arrivals();
-    const auto body = data->reflect(input, damp, 1. / rate, lock, tail);
+    const auto body = data->reflect(input, 1. / rate, lock, tail);
     const double l = body[0] * gain.late + walls[0] * gain.early;
     const double r = body[1] * gain.late + walls[1] * gain.early;
     const double mid = .5 * (l + r);
@@ -563,15 +618,18 @@ void room::run(
     }
   }
 
-  const auto silence = [](auto& samples) {
-    for (auto& sample : samples) {
-      if (std::abs(sample) < 1e-30) {
-        sample = 0;
-      }
+  const auto silence = [](double& sample) {
+    if (std::abs(sample) < 1e-30) {
+      sample = 0;
     }
   };
-  silence(state.bass);
-  silence(state.tone);
+  for (auto& x : state.bass) {
+    silence(x);
+  }
+  for (auto& filter : state.tone) {
+    silence(filter.high);
+    silence(filter.bass);
+  }
 }
 
 } // namespace knf::dsp
