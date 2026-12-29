@@ -1,21 +1,10 @@
 import { math } from '../../host/wasm/module.js'
-import { div, icon, row } from '../fabric/elements.js'
+import { div, row } from '../fabric/elements.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
-import { get, partName, val } from '../workspace/context.js'
+import { val } from '../workspace/context.js'
 import { dragAxis, listenInput, pair } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
-import { openField } from '../workspace/navigation.js'
-
-function input(m) {
-  const selected = get(m.listen)
-  return row(
-    'extras follow-input',
-    listenInput(m),
-    selected &&
-      icon('Show output · ' + partName(selected), 'next', () => openField(selected.amp.id, 'level'))
-  )
-}
 
 const seconds = 1
 const y = (level) => 0.93 - clamp(level) * 0.86
@@ -92,7 +81,7 @@ export function follower(m) {
   const fields = div('mini-fields', pair(m, 'sense'), attack, width, pair(m, 'r'))
   return row(
     'mod-mid',
-    div('display', response(m), input(m)),
+    div('display', response(m), row('extras follow-input', listenInput(m))),
     live(fields, () => {
       attack.hidden = !!val(m, 'type')
       width.hidden = !attack.hidden

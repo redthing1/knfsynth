@@ -4,7 +4,9 @@ const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { editor } = require('../../src/editor/workspace/context.js')
-const { follow, returnDock } = require('../../src/editor/workspace/navigation.js')
+const { partActions, moduleActions } = require('../../src/editor/workspace/actions.js')
+const { follow, returnDock, listenerOrigin } = require('../../src/editor/workspace/navigation.js')
+const { addMod, insert, remove } = require('../../src/editor/model/compose.js')
 
 function inlay() {
   const s = new Session(library.get('inlay').open().patch)
@@ -49,4 +51,48 @@ test('revisiting a source through the palette does not build a loop of return bu
   v.routeBack.restore()
   assert.equal(v.routeBack, null)
   assert.deepEqual(opened, ['a'])
+})
+
+function sidechain() {
+  const s = new Session(library.get('init').open().patch)
+  const b = s.group[0]
+  const comp = s.edit('Compress return', (p) => {
+    const lane = insert(p, null, 'parallel').lanes[1]
+    lane.name = 'Tail'
+    return insert(p, lane, 'compressor', { listen: b.id })
+  })
+  editor.current = { s, v: { kept: [] } }
+  return { s, b, comp }
+}
+
+test('part and Amp menus find nested detectors and ignore parked ones', () => {
+  const { s, b, comp } = sidechain()
+  const options = () => [partActions(b), moduleActions(b.amp)]
+  for (const items of options()) {
+    assert.equal(items.find((m) => m.name === 'Edit Compressor').hint, 'Tail')
+    assert.ok(items.some((m) => m.name === 'Add Follower'))
+  }
+
+  s.edit('Follow', (p) => addMod(p, 'follower', 'Pulse', { listen: b.id }))
+  for (const items of options()) assert.ok(items.some((m) => m.name === 'Listeners…'))
+  s.swapModule(comp, 'drive')
+  for (const items of options()) {
+    assert.equal(items.find((m) => m.name === 'Edit Pulse').hint, 'Motion')
+    assert.ok(items.some((m) => m.name === 'Add Follower'))
+    assert.ok(!items.some((m) => m.name === 'Listeners…'))
+  }
+})
+
+test('a return follows the same detector through undo and expires on removal', () => {
+  const { s, b, comp } = sidechain()
+  editor.view.listenerBack = { from: comp.id, to: b.id, side: s.active }
+  s.edit('Rename', () => (comp.name = 'Room'))
+  assert.equal(listenerOrigin().name, 'Room')
+  s.undo()
+  const current = listenerOrigin()
+  assert.equal(current.name, 'Compressor')
+  s.edit('Remove', (p) => remove(p, current))
+  assert.equal(listenerOrigin(), undefined)
+  s.undo()
+  assert.equal(listenerOrigin(), undefined)
 })

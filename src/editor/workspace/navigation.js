@@ -8,12 +8,13 @@ import { listen } from './listening.js'
 import { refresh } from './live.js'
 import { into } from './scroll.js'
 
-function setView(view) {
+function setView(view, keepVisit = false) {
   if (view === editor.layout && !editor.view.drawingId && !editor.view.together) return
   if (!editor.view.drawingId && !editor.view.together)
     editor.view.scroll[editor.layout] = $('#editors').scrollTop
   editor.view.drawingId = null
   editor.view.together = null
+  if (view !== editor.layout && !keepVisit) editor.view.listenerBack = null
   editor.layout = view
   editor.redraw.toolbar()
   editor.redraw.editors()
@@ -88,6 +89,20 @@ function dockPosition() {
   return { aux, fold, raised, follow, route, routeBack, linkScroll }
 }
 
+function editorPosition() {
+  const { pad, scope, active } = editor.session
+  const { focus, kept, slots, event } = editor.view
+  return { pad, scope, side: active, focus, kept, slots, event }
+}
+
+function restorePad(position) {
+  const { pad, scope } = position
+  const s = editor.session
+  if ((pad === s.pad && scope === s.scope) || get(pad)?.kind !== 'pad') return false
+  selectPad(pad, scope, position)
+  return true
+}
+
 function returnDock(detail) {
   const { view: v, session } = editor
   if (!detail) {
@@ -106,19 +121,15 @@ function returnDock(detail) {
     if (!upstream || previous.follow.from !== target.to) previous.routeBack = null
   }
 
-  const { pad, scope } = session
-  const { focus, kept, slots, event } = v
+  const position = editorPosition()
   return {
     target,
     title: detail?.title ?? previous.aux,
-    side: session.active,
+    side: position.side,
     restore() {
       Object.assign(editor.view, previous)
-      const moved = pad !== session.pad || scope !== session.scope
-      if (detail && moved && get(pad)?.kind === 'pad')
-        selectPad(pad, scope, { focus, kept, slots, event })
-      else editor.redraw.dock()
-      if (detail && get(focus)) highlight(focus)
+      if (!detail || !restorePad(position)) editor.redraw.dock()
+      if (detail && get(position.focus)) highlight(position.focus)
       detail?.show()
     }
   }
@@ -152,6 +163,62 @@ function openPart(b) {
     selected()
     reveal(v.focus)
   } else open(s.editorFor(b))
+}
+
+// Follow live ids through renames and undo. Removing either end or
+// changing the detector's input ends the visit.
+function listenerOrigin() {
+  const { view: v, session: s } = editor
+  const back = v.listenerBack
+  if (!back) return
+  const from = get(back.from)
+  const to = get(back.to)
+  if (back.side === s.active && from && to && (from.listen === to.id || to.listen === from.id))
+    return from
+  v.listenerBack = null
+}
+
+function showEndpoint(m, focus) {
+  // Desk rebuilds its strip on an audio jump. A dock-only visit leaves it mounted.
+  if (editor.layout !== 'Desk' || m.kind === 'follower') editor.redraw.context()
+  if (m.kind === 'part') {
+    if (!focus) return openField(m.amp.id, 'level', false)
+    if (editor.layout === 'Time') return openPart(m)
+    return open(part(focus) === m ? focus : editor.session.editorFor(m))
+  }
+  open(m.id)
+  if (m.kind === 'follower') selected()
+}
+
+function traceListener(from, to) {
+  const { view: v, session: s, layout } = editor
+  if (listenerOrigin() === to && v.listenerBack.to === from.id) return returnListener()
+
+  const back = { ...editorPosition(), layout, from: from.id, to: to.id }
+  // Comparing another listener on the same part keeps the first one in reach.
+  if (v.listenerBack?.to === from.id) back.previous = v.listenerBack
+  if (to.kind === 'follower') back.dock = dockPosition()
+  v.listenerBack = back
+  if (from.kind === 'part' && part(v.focus) !== from) {
+    back.focus = s.editorFor(from)
+    if (back.dock) openPart(from)
+  }
+  showEndpoint(to)
+}
+
+function returnListener() {
+  const from = listenerOrigin()
+  if (!from) return
+  const v = editor.view
+  const back = v.listenerBack
+  restorePad(back)
+  v.listenerBack = back.previous
+  if (back.dock) {
+    Object.assign(v, back.dock)
+    editor.redraw.dock()
+  }
+  if (back.layout !== editor.layout) setView(back.layout)
+  showEndpoint(from, back.focus)
 }
 
 function followGroupMember(target) {
@@ -227,13 +294,13 @@ function open(target, detail = false) {
   }
   v.collapsed.delete(v.part)
   if (detail) v.detail.add(id)
-  if (editor.layout === 'Time' && m.kind !== 'amp') return setView('Desk')
+  if (editor.layout === 'Time' && m.kind !== 'amp') return setView('Desk', true)
   editor.redraw.editors()
   reveal(id)
 }
 
-function openField(id, key) {
-  open(id, true)
+function openField(id, key, detail = true) {
+  open(id, detail)
   const card = $('#editors [data-module="' + id + '"]')
   if (!card) return
   card.showField?.(key)
@@ -266,12 +333,15 @@ function selectPad(pad, scope = '', previous) {
   }
   s.select(pad, scope)
   if (changed) {
-    listen('')
+    if (!v.listenerBack) listen('')
     v.focus = previous?.focus ?? s.editorFor()
     v.together = null
     if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
-    v.kept = previous?.kept ?? []
-    v.slots = previous?.slots ?? []
+    const home = previous ?? (v.listenerBack?.pad === pad ? v.listenerBack : null)
+    // Restore the pad's pins, but honour changes to shared pins during a visit.
+    const pins = home?.kept ?? []
+    v.kept = v.listenerBack ? [...pins.filter(part), ...v.kept.filter((id) => !part(id))] : pins
+    v.slots = home?.slots ?? []
     v.event = s.eventFor(previous?.event ?? v.event)?.id
     // a source belongs to the instrument. following it across pads
     // should leave its other destinations and the way back in reach.
@@ -320,6 +390,9 @@ export {
   returnDock,
   setDock,
   openPart,
+  traceListener,
+  listenerOrigin,
+  returnListener,
   open,
   openField,
   highlight,

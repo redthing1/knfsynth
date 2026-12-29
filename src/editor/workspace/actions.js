@@ -21,7 +21,7 @@ import { readPeriod } from '../model/wavetable.js'
 import { available } from '../model/assignment.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { hostPath } from '../model/automation.js'
-import { partEnabled } from '../model/patch.js'
+import { modules, partEnabled } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyParts, localParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
@@ -36,7 +36,7 @@ import { get, part, editor, strokeLabel, clipboard, val, hasBand } from './conte
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
-import { openDrawing, follow, open, pin, setDock } from './navigation.js'
+import { openDrawing, follow, open, pin, setDock, traceListener } from './navigation.js'
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
@@ -75,15 +75,23 @@ function removePart(b) {
   editor.session.edit('Remove ' + b.name, (p) => remove(p, b))
 }
 
-function followers(b) {
-  const inputs = editor.session.p.mods.filter((m) => m.listen === b.id)
-  if (!inputs.length) return cmd('Add Follower', () => addMod('follower', b))
-  return cmd('Followers…', (anchor) =>
-    openCommands(anchor, b.name, [
-      ...inputs.map((m) => cmd(m.name, () => open(m.id))),
-      cmd('Add Follower', () => addMod('follower', b))
-    ])
-  )
+function listenerActions(b) {
+  const p = editor.session.p
+  const listeners = modules(p).filter((m) => m.listen === b.id)
+  const items = listeners.map((m) => {
+    const name = listeners.length === 1 ? 'Edit ' + m.name : m.name
+    const path = m.kind === 'follower'
+      ? 'Motion'
+      : chain.path(p, m).map(({ lane }) => lane.name).join(' › ')
+    return { ...cmd(name, () => traceListener(b, m)), hint: path || 'Shared' }
+  })
+
+  const actions = []
+  if (items.length === 1) actions.push(items[0])
+  if (items.length > 1)
+    actions.push(cmd('Listeners…', (anchor) => openCommands(anchor, b.name, items)))
+  actions.push(cmd('Add Follower', () => addMod('follower', b)))
+  return actions
 }
 
 function partActions(b) {
@@ -91,7 +99,7 @@ function partActions(b) {
     soloAction(b),
     outputAction([b]),
     sendAction([b]),
-    followers(b),
+    ...listenerActions(b),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', b)
@@ -159,7 +167,7 @@ function moduleActions(m) {
     keep,
     cmd('Rename', () => rename(m))
   )
-  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), followers(b))
+  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), ...listenerActions(b))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))

@@ -33,13 +33,21 @@ import { addSound } from './source_picker.js'
 import { sendButton } from './sends.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
-import { get, part, val, editor, harmonicSelection } from './context.js'
+import { get, part, partName, val, editor, harmonicSelection } from './context.js'
 import { level, power } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
 import { listen, tap as viewTap, monitorLabel, solo, followSelection } from './listening.js'
 import { live, paintControls, refresh } from './live.js'
-import { closeDrawing, open as viewOpen, openPart, selectPad, selectStroke } from './navigation.js'
+import {
+  closeDrawing,
+  listenerOrigin,
+  open as viewOpen,
+  openPart,
+  returnListener,
+  selectPad,
+  selectStroke
+} from './navigation.js'
 import { read } from './readout.js'
 import { resizeRail } from './resize.js'
 import { into } from './scroll.js'
@@ -299,6 +307,7 @@ function scopes() {
 function context() {
   const { session: s, view: v, layout } = editor
   const region = $('#context')
+  const origin = listenerOrigin()
   region.replaceChildren()
   if (v.drawingId) {
     const m = get(v.drawingId)
@@ -320,8 +329,13 @@ function context() {
     if (s.kit) region.append(scopes())
     return
   }
+  if (origin) {
+    const name = origin.kind === 'part' ? partName(origin) : origin.name
+    const label = span('short-name', '‹ ' + origin.name)
+    region.append(short('Back to ' + name, label, returnListener, 'key listener-back'))
+  }
   if (s.kit) region.append(scopes())
-  if (layout === 'Rack' && !s.kit) {
+  if (layout === 'Rack' && !s.kit && !origin) {
     region.hidden = true
     return
   }

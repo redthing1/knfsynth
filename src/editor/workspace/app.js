@@ -39,7 +39,7 @@ import { swapEditor, workspace, sidebar, context } from './layout.js'
 import { listen as viewListen, setSolo } from './listening.js'
 import { refresh, animate, advanceCursors } from './live.js'
 import { say } from './messages.js'
-import { closeDrawing, open, highlight, setView } from './navigation.js'
+import { closeDrawing, open, highlight, returnListener, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
 import { showParam } from './readout.js'
 import { recall } from './recall.js'
@@ -301,6 +301,7 @@ function listen() {
         if (routeDetail.escape()) return
         if (editor.view.drawingId) return closeDrawing()
         if (editor.view.together) return together.back()
+        if (editor.view.listenerBack) return returnListener()
         viewListen('')
         stop()
       }
@@ -347,6 +348,7 @@ function dismissPreview() {
   resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure, wheel })
 }
 function leaveSound() {
+  editor.view.listenerBack = null
   routeDetail.close()
   endAudition()
   for (const dialog of $$('dialog[open]')) dialog.close()

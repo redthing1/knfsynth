@@ -17,7 +17,7 @@ import { assignmentMark } from './assignments.js'
 import { editor, color, tint, param, get, partName } from './context.js'
 import { showParam } from './readout.js'
 import { live } from './live.js'
-import { follow, selectPad } from './navigation.js'
+import { follow, selectPad, traceListener } from './navigation.js'
 
 function field(m, k, node, wrap = true) {
   const s = editor.session,
@@ -155,7 +155,9 @@ export function listenInput(m) {
     }
   }
   const choices = () => [...(self ? [item()] : []), ...editor.session.p.parts.map(item)]
-  return menu(title + ' · ' + name, choices, span('', name), 'select', 'down')
+  const pick = menu(title + ' · ' + name, choices, span('', name), 'select', 'down')
+  if (!selected) return pick
+  return [pick, icon('Show output · ' + name, 'next', () => traceListener(m, selected))]
 }
 
 function pair(m, k, label, steps = false) {

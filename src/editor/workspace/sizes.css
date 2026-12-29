@@ -13,6 +13,7 @@
   min-width: 0;
 }
 #context .desk-owner,
+#context .listener-back,
 .scopes .pad-name {
   max-width: 132px;
   overflow: hidden;
