@@ -105,7 +105,7 @@ function compare(press, cancel) {
       // keep an existing multi-selection together and return a pinned
       // listen to the exact voice it had before the gesture.
       restore ??= detail.keepGroup?.()
-      if (!restore && id === old && band === oldBand) {
+      if (!restore && id === old && (band === oldBand || detail.outlets?.includes(oldBand))) {
         const original = detail.current()
         restore = () => detail.select(original)
       }

@@ -74,6 +74,7 @@ function graph(m, bands, current, select, reading) {
   })
   activePlot(plot, m, (info) => draw(info, current()))
 
+  handles.listen(m, taps, current, select)
   const closest = (q) => handles.closest(current(), q)
   plotField(plot, m, (q) => closest(q).keys.gain)
   resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))

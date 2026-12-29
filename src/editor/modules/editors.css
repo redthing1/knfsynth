@@ -983,6 +983,7 @@
 #instrument .contact-lane[data-heard] .contact-name {
   --knf-muted: var(--knf-case);
 }
+#instrument .listen-across[data-heard] .filter-point.selected,
 #instrument .contact-lane[data-heard] .contact-name,
 #instrument .bank-axis[data-heard] .chosen,
 #instrument [data-heard]:not(.monitor, .listen-across) {

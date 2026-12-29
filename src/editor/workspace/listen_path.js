@@ -22,7 +22,8 @@ const labels = [
 // immediately ready to edit without writing into the drawing.
 export function listenAcross(el, m, band, pick) {
   el.dataset.listen = m.id
-  el.dataset.band = band
+  if (Array.isArray(band)) pick = { ...pick, outlets: band }
+  else el.dataset.band = band
   el.classList.add('listen-across')
   let hover
   el.addEventListener('pointermove', ({ clientX, clientY }) => {
@@ -51,11 +52,12 @@ function pointAt(target, position) {
   if (m.kind === 'main') return { label, id: '', band: '' }
   const input = label.matches('.split-in > .signal-label')
   const output = outlet && hasBand(m) ? outlet : ''
+  const detail = label.listenAt?.(position)
   return {
     label,
     id: m.id,
-    band: input ? 'input' : band || output,
-    detail: label.listenAt?.(position)
+    band: input ? 'input' : detail?.outlets?.[detail.value] || band || output,
+    detail
   }
 }
 

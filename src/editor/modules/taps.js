@@ -241,12 +241,13 @@ export function taps(m) {
       h.hidden = !visible
       pressed(h, chosen)
       h.classList.toggle('selected', chosen)
+      h.classList.toggle('off', !chosen && !p.level.value)
       if (!visible) p.playing.element.hidden = true
       const start = plotPoint(x(p.at?.value ?? 100), y(p[axis]), true)
       p.bar(visible ? start + (axis === 'level' ? 'V94' : 'V50') : '')
       p.bar.element.classList.toggle('selected', chosen)
     }
-    handles.position()
+    handles.position(tuning ? 23 : 0)
     position.disabled = !current.at
     rhythm.disabled = !s.p.seq.events.length
     add.disabled = !free()
@@ -255,6 +256,12 @@ export function taps(m) {
   })
   motion(plot, (info) => paint(info))
 
+  handles.listen(
+    m,
+    outlets,
+    () => current,
+    (index) => select(points[index])
+  )
   const hit = (q) => {
     const point = handles.closest(current, q)
     return Math.abs(point.grip.x - q.x) * q.w < 12 ? point : null

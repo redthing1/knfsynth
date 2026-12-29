@@ -13,6 +13,33 @@ const { Session } = require('../../src/editor/model/session.js')
 const { offered } = require('../../src/editor/model/assignment.js')
 const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
 const { echoSpan } = require('../../src/editor/model/timing.js')
+const { plotHandles } = require('../../src/editor/modules/handles.js')
+
+test('nearby tap intervals have separate grips within a small display', () => {
+  const plot = {
+    clientWidth: 212,
+    clientHeight: 64,
+    trace: () => () => {},
+    hasAttribute: () => false
+  }
+  const points = [2, 3, 5, 6, 8, 10, 11, 14].map((at, i) => ({
+    x: 0.05 + (0.9 * at) / 14,
+    y: 0.5 - ([7, 12, 14, 7, 19, 14, 12, 0][i] / 48) * 0.74,
+    handle(x, y) {
+      this.at = { x, y, w: plot.clientWidth, h: plot.clientHeight }
+    }
+  }))
+  const handles = plotHandles(plot, points, (p) => p)
+  handles.position(23)
+  for (const a of points) {
+    const { x, y, w, h } = a.at
+    assert.ok(x * w >= 10 && x * w <= w - 10)
+    assert.equal(handles.closest(points[0], a.at), a)
+    for (const b of points) {
+      if (a !== b) assert.ok(Math.abs(x - b.at.x) * w >= 21 || Math.abs(y - b.at.y) * h >= 16)
+    }
+  }
+})
 
 function sound(time) {
   const p = build('Clock')
