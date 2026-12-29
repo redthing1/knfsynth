@@ -90,6 +90,10 @@ function continuous(p, travel, fine) {
 // Integrate motion in the active scale. Changing precision starts from
 // the audible value, without picking up any unused travel from a stop.
 export function adjustment(p, travel) {
+  if (p.order) {
+    const step = stepped(p, p.order)
+    return (pixels, fine) => step(pixels * speed(fine))
+  }
   const steps = p.step && (p.max - p.min) / p.step
   // Aim for three pixels per discrete step. Keep a normal sweep short,
   // even for a large seed range, and recover individual steps in Fine.

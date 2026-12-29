@@ -33,6 +33,17 @@ test('plot travel changes speed without rescaling the previous gesture', () => {
   assert.equal(move(60, 50, false, -12).dy, 23)
 })
 
+test('dragging a period follows the durations in the menu, including triplets', () => {
+  const p = new Parameter(defs.hold.division)
+  const move = adjustment(p)
+  move(-10)
+  assert.equal(p.value, p.order[p.order.indexOf(1) - 1])
+  move(10)
+  assert.equal(p.format(), '1/8')
+  move(300)
+  assert.equal(p.format(), '4/1')
+})
+
 test('a short plot can give a sweep more room without scaling its pickup', () => {
   const p = new Parameter(defs.string.stiffness)
   const move = plotAxis(p, 50, 100)
