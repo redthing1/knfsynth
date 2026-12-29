@@ -1203,7 +1203,7 @@
       "key": 36,
       "main": "Pulse",
       "alt": "Tap",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -1268,7 +1268,7 @@
       "key": 41,
       "main": "C",
       "alt": "Eb",
-      "choke": "B"
+      "choke": "Bass"
     },
     {
       "id": "n11",
@@ -2022,6 +2022,9 @@
     "name": "Loop",
     "bpm": 122,
     "swing": 2,
+    "meter": [
+      { "unit": 8, "groups": [3, 3] }
+    ],
     "events": [
       {
         "id": "n155",

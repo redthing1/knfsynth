@@ -1017,7 +1017,7 @@
       "key": 36,
       "main": "Open",
       "alt": "Mute",
-      "choke": "K"
+      "choke": "Surdo"
     },
     {
       "id": "n6",
@@ -1082,7 +1082,7 @@
       "key": 41,
       "main": "A",
       "alt": "D",
-      "choke": "B"
+      "choke": "Bass"
     },
     {
       "id": "n11",
@@ -1108,7 +1108,7 @@
       "key": 78,
       "main": "Pull",
       "alt": "Push",
-      "choke": "X"
+      "choke": "Cuica"
     }
   ],
   "mods": [

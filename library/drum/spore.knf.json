@@ -878,7 +878,7 @@
       "key": 36,
       "main": "Kick",
       "alt": "Punch",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -930,7 +930,7 @@
       "key": 41,
       "main": "Root",
       "alt": "Lift",
-      "choke": "B"
+      "choke": "Roll"
     },
     {
       "id": "n10",
@@ -943,7 +943,7 @@
       "key": 48,
       "main": "Bite",
       "alt": "Yowl",
-      "choke": "A"
+      "choke": "Acid"
     },
     {
       "id": "n11",

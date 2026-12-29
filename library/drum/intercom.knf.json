@@ -1200,7 +1200,7 @@
       "key": 36,
       "main": "Kick",
       "alt": "Skip",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -1239,7 +1239,7 @@
       "key": 42,
       "main": "Tick",
       "alt": "Open",
-      "choke": "H"
+      "choke": "Hat"
     },
     {
       "id": "n9",
@@ -1265,7 +1265,7 @@
       "key": 41,
       "main": "Sub",
       "alt": "Slide",
-      "choke": "B"
+      "choke": "Bass"
     },
     {
       "id": "n11",

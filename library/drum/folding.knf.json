@@ -1218,7 +1218,7 @@
       "key": 36,
       "main": "Round",
       "alt": "Tick",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -1231,7 +1231,7 @@
       "key": 38,
       "main": "Glass",
       "alt": "Clip",
-      "choke": "S"
+      "choke": "Snare"
     },
     {
       "id": "n7",
@@ -1244,7 +1244,7 @@
       "key": 42,
       "main": "Left",
       "alt": "Right",
-      "choke": "H"
+      "choke": "Zip"
     },
     {
       "id": "n8",
@@ -1257,7 +1257,7 @@
       "key": 44,
       "main": "Stutter",
       "alt": "Rush",
-      "choke": "G"
+      "choke": "Glitch"
     },
     {
       "id": "n9",
@@ -1283,7 +1283,7 @@
       "key": 41,
       "main": "Low",
       "alt": "High",
-      "choke": "B"
+      "choke": "Sub"
     },
     {
       "id": "n11",
@@ -1309,7 +1309,7 @@
       "key": 50,
       "main": "Wide",
       "alt": "Narrow",
-      "choke": "D"
+      "choke": "Dust"
     },
     {
       "id": "n13",
@@ -1322,7 +1322,7 @@
       "key": 56,
       "main": "Dive",
       "alt": "Curl",
-      "choke": "X"
+      "choke": "Fold"
     }
   ],
   "mods": [
@@ -2202,6 +2202,9 @@
     "name": "Loop",
     "bpm": 153,
     "swing": 0,
+    "meter": [
+      { "unit": 4, "groups": [1, 1, 1] }
+    ],
     "events": [
       {
         "id": "n113",

@@ -943,7 +943,7 @@
       "key": 36,
       "main": "Low",
       "alt": "Click",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -969,7 +969,7 @@
       "key": 42,
       "main": "Shut",
       "alt": "Open",
-      "choke": "H"
+      "choke": "Hat"
     },
     {
       "id": "n8",
@@ -1008,7 +1008,7 @@
       "key": 41,
       "main": "Low",
       "alt": "High",
-      "choke": "B"
+      "choke": "Sub"
     },
     {
       "id": "n11",
@@ -1021,7 +1021,7 @@
       "key": 48,
       "main": "Minor",
       "alt": "Sus",
-      "choke": "P"
+      "choke": "Stab"
     },
     {
       "id": "n12",

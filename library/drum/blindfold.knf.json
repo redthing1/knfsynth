@@ -1124,7 +1124,7 @@
       "key": 36,
       "main": "Step",
       "alt": "Toe",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -1189,7 +1189,7 @@
       "key": 41,
       "main": "Low",
       "alt": "High",
-      "choke": "B"
+      "choke": "Sub"
     },
     {
       "id": "n11",
@@ -1202,7 +1202,7 @@
       "key": 48,
       "main": "Dub",
       "alt": "Bubble",
-      "choke": "E"
+      "choke": "Echo"
     },
     {
       "id": "n12",

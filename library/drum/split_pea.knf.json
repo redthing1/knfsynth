@@ -1213,7 +1213,7 @@
       "key": 36,
       "main": "Boot",
       "alt": "Skip",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -1278,7 +1278,7 @@
       "key": 41,
       "main": "E",
       "alt": "G",
-      "choke": "B"
+      "choke": "Bass"
     },
     {
       "id": "n11",
@@ -1291,7 +1291,7 @@
       "key": 48,
       "main": "Short",
       "alt": "Open",
-      "choke": "C"
+      "choke": "Clav"
     },
     {
       "id": "n12",
@@ -1304,7 +1304,7 @@
       "key": 50,
       "main": "Stab",
       "alt": "Answer",
-      "choke": "D"
+      "choke": "Brass"
     }
   ],
   "mods": [
@@ -1990,6 +1990,11 @@
     "name": "Loop",
     "bpm": 124,
     "swing": 12,
+    "meter": [
+      { "unit": 4, "groups": [1, 1, 1, 1, 1] },
+      { "unit": 4, "groups": [1, 1, 1, 1, 1] },
+      { "unit": 4, "groups": [1, 1, 1, 1, 1, 1] }
+    ],
     "events": [
       {
         "id": "n163",

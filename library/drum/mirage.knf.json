@@ -1076,7 +1076,7 @@
       "key": 36,
       "main": "Sole",
       "alt": "Tip",
-      "choke": "K"
+      "choke": "Kick"
     },
     {
       "id": "n6",
@@ -1141,7 +1141,7 @@
       "key": 41,
       "main": "Root",
       "alt": "Fifth",
-      "choke": "B"
+      "choke": "Drone"
     },
     {
       "id": "n11",
@@ -1938,6 +1938,10 @@
     "name": "Loop",
     "bpm": 101,
     "swing": 6,
+    "meter": [
+      { "unit": 8, "groups": [3, 2, 2] },
+      { "unit": 8, "groups": [3, 2, 2, 2] }
+    ],
     "events": [
       {
         "id": "n108",
