@@ -625,7 +625,12 @@ export function plots(api) {
     filterPitches(m, key = 60, rate = 48000) {
       const start = api.filter_pitches(set(m.kind, m), key, rate) / 8
       if (!start) throw Error('Invalid filter')
-      return { cutoff: values[start], second: values[start + 1], ring: values[start + 2] }
+      const tuning = { cutoff: values[start], second: values[start + 1], ring: values[start + 2] }
+      if (values[start + 3]) tuning.dip = values[start + 3]
+      return tuning
+    },
+    ladderTapAt(m, hz, key = 60, rate = 48000) {
+      return api.ladder_tap_at(set(m.kind, m), key, rate, hz)
     },
     contact(m, point, key = 60, duration = 100, rate = 48000) {
       bind()

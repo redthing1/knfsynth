@@ -73,7 +73,8 @@
   stroke: var(--knf-gold);
   stroke-width: 1;
 }
-.plot .node.lift-end {
+.plot .node.lift-end,
+.plot .node.ladder-dip {
   background: var(--knf-gold);
   border-color: var(--knf-panel);
   border-radius: 1px;
@@ -126,6 +127,14 @@
 .knf .filter-editor .parameters .shapes {
   gap: 1px;
   padding: 1px;
+}
+
+.knf .filter-editor .ladder-output .segment {
+  padding: 0;
+}
+.knf .filter-editor .ladder-output .kf-icon {
+  width: 14px;
+  height: 10px;
 }
 
 .knf .module-title .response-link {

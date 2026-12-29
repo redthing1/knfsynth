@@ -15,16 +15,6 @@ double diode_clock(double cutoff) noexcept {
   return std::tan(signal::pi * cutoff * .25) / std::numbers::sqrt2;
 }
 
-// each tap sees all the junctions above it. take the mean current
-// to keep dc gain and overload headroom consistent across taps.
-template <typename Value>
-Value output(unsigned tap, Value second, Value third, Value fourth) noexcept {
-  if (tap == 1) {
-    return (second + third + fourth) / 3.;
-  }
-  return tap == 2 ? .5 * (third + fourth) : fourth;
-}
-
 template <typename Value> struct branch {
   Value offset, link, diagonal;
 };
@@ -62,11 +52,11 @@ std::array<current<Value>, 3> solve_load(
 
 struct ladder {
   driven_ladder::junctions junctions;
-  unsigned tap;
+  ladder_output output;
   double feedback, g, predictor, slope_scale;
   double ring_power{}, cell_pull{};
 
-  explicit ladder(const control_values& m) noexcept : junctions(m), tap(ladder_tap(m)) {
+  explicit ladder(const control_values& m) noexcept : junctions(m) {
     set_feedback(ladder_feedback(m, onset));
   }
 
@@ -147,7 +137,7 @@ struct ladder {
     state[1] += 2 * g * (i1 + i3 - 2 * i2);
     state[2] += 2 * g * (i2 + i4 - 2 * i3);
     state[3] += 2 * g * (i3 - i4);
-    return output(tap, i2, i3, i4);
+    return output.diode(i2, i3, i4);
   }
 };
 
@@ -175,6 +165,7 @@ void diode_state::run(
   const auto process = [&](const auto& input, filter_mix balance) {
     const auto control = motion.next(balance.gain);
     balance.gain = control.gain;
+    filter.output = {control.tap, control.loop, onset};
     if (control.loop != filter.feedback) {
       filter.set_feedback(control.loop);
       if (!pitch.connected()) {
@@ -206,7 +197,7 @@ std::complex<double> diode_response(
   const double feedback = ladder_feedback(m, onset);
   const double loop = feedback < onset ? feedback : onset - .001;
   const double g = diode_clock(cutoff);
-  const unsigned tap = ladder_tap(m);
+  const ladder_output output(m.poles(), feedback, onset);
 
   // start at the output and sum the currents demanded by each capacitor.
   // show the peak from the stable side at the pitch of the sustained note.
@@ -217,7 +208,7 @@ std::complex<double> diode_response(
            const auto second = (2. + s) * third - fourth;
            const auto first = (2. + s) * second - third;
            const auto input = .5 * ((3. + s) * first - second);
-           return output(tap, second, third, fourth) / (input + loop);
+           return output.diode(second, third, fourth) / (input + loop);
          });
 }
 

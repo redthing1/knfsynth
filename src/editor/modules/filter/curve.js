@@ -9,9 +9,18 @@ import { math } from '../../../host/wasm/module.js'
 export function frequencyGrid(cut, tunings, rate, count) {
   const limit = cut.fraction(rate * 0.49999)
   const x = Array.from({ length: count + 1 }, (_, i) => (limit * i) / count)
-  for (const { cutoff, second } of tunings) {
+  for (const { cutoff, second, dip } of tunings) {
     x.push(cut.fraction(cutoff))
     if (second >= cut.min && second <= cut.max) x.push(cut.fraction(second))
+    if (dip && dip < rate / 2 && dip <= cut.max) {
+      const centre = cut.fraction(dip)
+      x.push(centre)
+      // a deep null can move several pixels between otherwise similar curves.
+      for (const d of [0.001, 0.003]) {
+        if (centre > d) x.push(centre - d)
+        if (centre + d < limit) x.push(centre + d)
+      }
+    }
   }
   x.sort((a, b) => a - b)
   const hz = x.map((t) => cut.min * (cut.max / cut.min) ** t)

@@ -102,28 +102,39 @@ const peakControls = {
   })
 }
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
-function waveLabel(value, compact = false) {
-  const i = Math.floor(value)
-  const percent = Math.round((value - i) * 100)
-  if (percent === 0) return waveStops[i]
-  if (percent === 100) return waveStops[i + 1]
-  const blend = waveStops[i + 1] + ' ' + percent + '%'
-  return compact ? blend : waveStops[i] + ' → ' + blend
-}
+const ladderStops = ['Band', '12 dB', '18 dB', '24 dB', 'Dip']
 
-const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.length - 1, {
-  digits: 2,
-  detents: waveStops.map((_, i) => i),
-  format: waveLabel,
-  compact: (v) => waveLabel(v, true),
-  parse(text) {
-    const value = text.trim()
-    const index = waveStops.findIndex((name) => name.toLowerCase() === value.toLowerCase())
-    if (index >= 0) return index
-    if (!value) return NaN
-    return Number(value.replace(',', '.'))
+function blendStops(name, initial, names, first = 0) {
+  const span = names.length - 1
+  function label(value, compact = false) {
+    const i = Math.floor(value) - first
+    const amount = Math.round((value - first - i) * 100)
+    if (!amount) return names[i]
+    if (amount === 100) return names[i + 1]
+    const blend = names[i + 1] + ' ' + amount + '%'
+    return compact ? blend : names[i] + ' → ' + blend
   }
-})
+  return number(name, initial, first, first + span, '', span, {
+    digits: 2,
+    labels: names,
+    detents: names.map((_, i) => first + i),
+    format: label,
+    compact: (v) => label(v, true),
+    parse(text) {
+      const value = text.trim().toLowerCase().replace(',', '.')
+      if (!value) return NaN
+      const blend = /^(?:(.+) → )?(.+) (\d+(?:\.\d+)?)%$/.exec(value)
+      const stop = blend?.[2] ?? value
+      const i = names.findIndex((n) => n.toLowerCase() === stop || n === stop + ' dB')
+      if (!blend) return i < 0 ? Number(value) : first + i
+      const amount = Number(blend[3])
+      if (i <= 0 || amount > 100) return NaN
+      if (blend[1] && blend[1] !== names[i - 1].toLowerCase()) return NaN
+      return first + i - 1 + amount / 100
+    }
+  })
+}
+const waveShape = blendStops('Wave', 2, waveStops)
 
 const waveSpread = {
   waveSpan: number('Wave span', 0, -waveShape.max, waveShape.max, '', waveShape.max, {
@@ -322,7 +333,7 @@ const filterDrive = (initial) => db('Input', initial, 0, 36)
 const filterTrim = () => ({ ...db('Trim', 0, -24), digits: 2 })
 const ladderPorts = {
   ...filterPorts,
-  poles: choice('Output', ['12 dB', '18 dB', '24 dB'], 2),
+  poles: blendStops('Output', 2, ladderStops, -1),
   push: filterDrive(10),
   bass: range('Bass', 85)
 }

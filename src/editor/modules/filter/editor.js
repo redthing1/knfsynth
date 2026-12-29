@@ -1,8 +1,9 @@
 import { response, filterDrag, probe, ringing } from './curve.js'
+import { dipHandle } from './dip.js'
 import { liftHandle } from './lift.js'
 import { vowelFields, vowelHandles } from './vowel.js'
 import { filterInput } from './input.js'
-import { filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
+import { defs, filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
 import { div, row, span, $ } from '../../fabric/elements.js'
 import { Parameter, freq } from '../../fabric/parameter.js'
@@ -66,6 +67,12 @@ function circuitMeters(m) {
   )
 }
 
+const outputs = defs.ladder.poles.labels.map((name) => {
+  if (name === 'Band') return { name, icon: 'bandpass' }
+  if (name === 'Dip') return { name, icon: 'dip' }
+  return { name, text: name.split(' ')[0] }
+})
+
 function controls(m, big) {
   const single = (key) => choice(m, key, { arrows: false })
   const common = big ? [pair(m, 'trim')] : []
@@ -85,7 +92,8 @@ function controls(m, big) {
     return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), circuitMeters(m)]
   }
   if (fields[m.kind].includes('poles')) {
-    const poles = big ? choice(m, 'poles', { group: true }) : single('poles')
+    const poles = namedStops(m, 'poles', outputs)
+    poles.classList.add('ladder-output')
     const cells = fields[m.kind].includes('cells') ? [metered(m, 'cells')] : []
     const bass = big ? [] : [pair(m, 'bass')]
     return [poles, metered(m), ...cells, ...bass, ...common]
@@ -135,7 +143,9 @@ export function filterBody(m, big) {
   const cut = param(m, 'cut')
   const lift = rise && liftHandle(g, m, cut)
   const vowel = m.kind === 'filter' && vowelHandles(g, m, cut)
-  const inspect = probe(g, lift || vowel)
+  const dip = 'poles' in m && dipHandle(g, m, cut, point)
+  const secondary = lift || vowel || dip
+  const inspect = probe(g, secondary)
   const ghost = g.trace('compared-response')
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
@@ -159,22 +169,19 @@ export function filterBody(m, big) {
       point.element.hidden = true
       g.text(freq(tuning.cutoff) + ' · ' + freq(tuning.second))
     } else {
-      point(cut.fraction(), height)
+      if (!dip) point(cut.fraction(), height)
+      else if (!controls) dip.draw(model, tuning, key, rate, height)
       g.text(pitch(cut, tuning))
       if (lift) lift.draw(rate, height)
     }
   }
-  plotField(g, m, (q) => {
-    if (lift && lift.hit(q)) return 'lift'
-    return (vowel && vowel.hit(q)?.key) || 'cut'
-  })
+  plotField(g, m, (q) => (secondary && secondary.hit(q)?.key) || 'cut')
   drag(
     g,
     'Shape filter',
     (start) => {
-      if (lift && lift.hit(start)) return lift.move()
-      const peak = vowel && vowel.hit(start)
-      if (peak) return vowel.move(peak)
+      const peak = secondary && secondary.hit(start)
+      if (peak) return secondary.move(peak)
       return filterDrag({ m, cut, q: resonance }, start)
     },
     (point, move) => move(point)

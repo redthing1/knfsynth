@@ -314,6 +314,58 @@ void check_drive_tilt() {
   CHECK(level(9000, .3, 10) < .5 * level(9000, .3, -10));
 }
 
+void check_ladder_output(module_kind kind) {
+  auto m = defaults(kind);
+  m[param::cut] = 2200;
+  m[param::q] = 63;
+  for (const double position : {-1., -.5, .4, 1.5, 2.6, 3.}) {
+    m[param::poles] = position;
+    check_complex_gain(m);
+  }
+
+  // keep driving both circuits through a complete sweep. the output
+  // may change, but the stored charge must still agree on return.
+  constexpr double rate = 48000;
+  filter_state moving, fixed;
+  auto reference = m;
+  reference[param::poles] = 2;
+  m[param::push] = reference[param::push] = 18;
+  std::array<float, 1024> a{}, b{};
+  for (const double tap : {2., -1., 2.75, 2.}) {
+    m[param::poles] = tap;
+    for (unsigned i = 0; i < a.size(); ++i) {
+      a[i] = b[i] = float(.35 * std::sin(signal::tau * i * 5 / a.size()));
+    }
+    moving.run(m, 60, rate, {a});
+    fixed.run(reference, 60, rate, {b});
+    if (tap == 2.) {
+      // let the two output resamplers settle after hearing different taps.
+      CHECK(std::equal(a.begin() + 512, a.end(), b.begin() + 512));
+    } else {
+      CHECK(a != b);
+    }
+  }
+
+  // changing only the pickup must not switch taps in a single sample.
+  filter_state dc;
+  m[param::q] = 0;
+  for (unsigned i = 0; i < 8; ++i) {
+    a.fill(.1f);
+    dc.run(m, 60, rate, {a});
+  }
+  const auto start = a.back();
+  CHECK(start > .01f);
+  m[param::poles] = -1;
+  a.fill(.1f);
+  dc.run(m, 60, rate, {a});
+  float last = start;
+  for (const auto next : a) {
+    CHECK(std::abs(next - last) < .07 * start);
+    last = next;
+  }
+  CHECK(std::abs(last) < 1.e-5);
+}
+
 void check_ladder() {
   auto m = defaults(module_kind::ladder);
   // the fifth harmonic folds back into this passband at high drive.
@@ -1143,6 +1195,9 @@ void check_effects() {
   check_shared_cutoff();
   check_sweep();
   check_clipped_fm(defaults(module_kind::sweep));
+  for (const auto kind : {module_kind::ladder, module_kind::transistor, module_kind::diode}) {
+    check_ladder_output(kind);
+  }
   check_ladder();
   check_driven_ladder(module_kind::transistor);
   check_driven_ladder(module_kind::diode);

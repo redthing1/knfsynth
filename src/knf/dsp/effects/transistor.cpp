@@ -15,10 +15,9 @@ struct ladder {
   double g, slope_scale, first, second;
   double amount{}, weight{}, correction{};
   double coupling{}, headroom{}, slope_gain{};
-  unsigned tap;
+  ladder_output output;
 
   ladder(const control_values& m, double start) noexcept : path(m), junctions(m) {
-    tap = ladder_tap(m);
     move(start);
   }
 
@@ -116,7 +115,7 @@ struct ladder {
       state[4] = 2 * band - state[4];
       state[5] += 2 * g * band;
     }
-    return current[tap];
+    return output.buffered(current[1], current[2], current[3]);
   }
 };
 
@@ -147,6 +146,7 @@ void transistor_state::run(
   const auto process = [&](const auto& input, filter_mix balance) {
     const auto control = motion.next(balance.gain);
     balance.gain = control.gain;
+    filter.output = {control.tap, control.loop};
     const bool feedback_changed = filter.path.feedback != control.loop;
     const bool return_changed = return_level != target;
     if (feedback_changed) {
@@ -202,14 +202,13 @@ std::complex<double> transistor_response(
   const double amount = raw < path.onset ? raw : path.onset - .001;
   const double feedback = path.feedback - amount;
   const double scale = feedback < 4 ? 1 : 3.999 / feedback;
-  const double g = transistor_return::prewarp(cutoff, path.blend(raw));
+  const double g = path.tuning(cutoff, m.feedback());
+  const ladder_output output(m.poles(), path.feedback);
   return ladder_gain(m, path.feedback) * oversampler_4x::response(frequency, [&](double f) {
            const double ratio = std::tan(signal::pi * f) / g;
            const std::complex<double> s{0., ratio};
            const auto loop = path.damping * s / (1. + s * (path.damping + s));
-           return ladder_transfer(
-               ratio, scale * (path.feedback - amount * loop), ladder_tap(m)
-           );
+           return ladder_transfer(ratio, scale * (path.feedback - amount * loop), output);
          });
 }
 

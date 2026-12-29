@@ -59,7 +59,9 @@ const waves = {
   flat: 'M5 4h10M5 8h10',
   steps: 'M1 10V2h6v8h6V2h6V10',
   ramp: 'M1 10L19 2',
-  bend: 'M1 2q1 8 18 8'
+  bend: 'M1 2q1 8 18 8',
+  bandpass: 'M1 10C5 10 5 2 10 2S15 10 19 10',
+  dip: 'M1 2H4C9 2 8 10 10 10S12 5 15 5L19 8'
 }
 const outlines = new Set([
   'trash',

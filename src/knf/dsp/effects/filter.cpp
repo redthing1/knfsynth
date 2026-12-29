@@ -14,6 +14,30 @@ template <class Model> Model& select(auto& circuit) noexcept {
   return circuit.template emplace<Model>();
 }
 
+// map the zero of the output numerator through the same frequency warp
+// as the circuit. only the buffered Ladder runs at the host rate.
+struct dip_axis {
+  double scale, centre;
+
+  dip_axis(const control_values& m, double hz, double rate) noexcept {
+    const bool plain = m.kind() == module_kind::ladder;
+    scale = (plain ? rate : 4 * rate) / signal::pi;
+    if (m.kind() == module_kind::transistor) {
+      centre = transistor_return(m).tuning(hz / rate, m.feedback());
+    } else {
+      centre = std::tan(hz / scale);
+    }
+  }
+
+  double frequency(double tap) const noexcept {
+    return scale * std::atan(centre / (tap - 2));
+  }
+
+  double position(double hz) const noexcept {
+    return 2 + signal::unit(centre / std::tan(hz / scale));
+  }
+};
+
 } // namespace
 
 double cutoff(const control_values& settings, double key, double rate) noexcept {
@@ -21,18 +45,29 @@ double cutoff(const control_values& settings, double key, double rate) noexcept 
   return std::clamp(settings.cut() * tracking, 18., rate * frequency_limit);
 }
 
+double ladder_tap_at(const control_values& m, double key, double rate, double hz) noexcept {
+  const dip_axis axis(m, cutoff(m, key, rate), rate);
+  return axis.position(std::clamp(hz, 1., .49999 * rate));
+}
+
 filter_tuning filter_pitches(const control_values& m, double key, double rate) noexcept {
   const double hz = cutoff(m, key, rate);
   if (m.kind() == module_kind::filter && m.type() == catalog::vowel_type) {
     return {hz, rate * second_formant(m.ratio(), hz / rate)};
   }
+  double dip = 0;
+  if ((m.kind() == module_kind::ladder || m.kind() == module_kind::transistor ||
+       m.kind() == module_kind::diode) &&
+      m.poles() > 2) {
+    dip = dip_axis(m, hz, rate).frequency(m.poles());
+  }
   if (m.kind() == module_kind::transistor) {
     const transistor_return path(m);
     const double lower = m.feedback() > 0 ? hz * path.ratio : 0;
-    return {hz, lower, hz * path.ring(m.feedback())};
+    return {hz, lower, hz * path.ring(m.feedback()), dip};
   }
   const bool rings = is_ringing_filter(m.kind()) && m.q() > catalog::resonance_onset;
-  return {hz, 0, rings ? hz : 0};
+  return {hz, 0, rings ? hz : 0, dip};
 }
 
 // the trace is the small-signal response. drive compression depends on the played level.

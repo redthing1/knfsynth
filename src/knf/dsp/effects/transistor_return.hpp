@@ -64,6 +64,10 @@ struct transistor_return {
     return shift / (ratio * (level * level / (1 + phase * phase) + 2 * tilt / onset));
   }
 
+  double tuning(double cutoff, double value) const noexcept {
+    return prewarp(cutoff, blend(send(value)));
+  }
+
   static double prewarp(double cutoff, double weight) noexcept {
     const double angle = signal::pi * .25 * cutoff;
     const double g = std::tan(angle);

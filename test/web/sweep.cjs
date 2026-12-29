@@ -29,6 +29,39 @@ test('Small-signal plots agree with measured amplitude and phase at all taps', (
         a.ok(strong.error > 0.05)
       }
 })
+test('The band stays level and the dip follows the same pitch in both directions', () => {
+  for (const kind of ['ladder', 'transistor', 'diode']) {
+    const m = create(kind, 'n1', 'Tap', { cut: 1600, q: 0, poles: -1, key: 100 })
+    const at = measure(m, 1600)
+    a.ok(Math.abs(at.db) < 0.01)
+    a.ok(at.error < 1e-5)
+    a.ok(Math.hypot(...math.transfer(m, 0, 60, 48000)) < 1e-9)
+
+    m.q = 68
+    for (const rate of [32000, 48000, 96000]) {
+      for (const key of [48, 60, 72]) {
+        for (const poles of [2.4, 2.7, 3]) {
+          m.poles = poles
+          const { cutoff, dip } = math.filterPitches(m, key, rate)
+          const restored = math.ladderTapAt(m, dip, key, rate)
+          a.ok(Math.abs(restored - poles) < 1e-10)
+          a.ok(dip >= cutoff - 0.001)
+          a.ok(Math.hypot(...math.transfer(m, dip, key, rate)) < 1e-5)
+          if (key === 60 && poles === 2.7) a.ok(measure(m, dip, 1e-5, rate).db < -95)
+        }
+      }
+    }
+    if (kind === 'transistor') {
+      m.feedback = 62
+      m.poles = 2.6
+      m.cut = 8900
+      const { dip } = math.filterPitches(m)
+      a.ok(Math.abs(math.ladderTapAt(m, dip) - m.poles) < 1e-10)
+      a.ok(measure(m, dip).db < -70)
+    }
+  }
+})
+
 test('Return moves the ringing pitch with tracking and can silence the upper mode', () => {
   const m = create('transistor', 'n1', 'Keys', { cut: 440, q: 60, key: 100, feedback: 96 })
   a.deepEqual(math.filterPitches(m, 72), { cutoff: 880, second: 220, ring: 220 })
@@ -226,7 +259,8 @@ test('Shared pressure and stroke controls follow each ladder after a detour', ()
   const m = insert(p, part, 'ladder')
   const scope = part.pad + 'A'
   const pressure = addRoute(p, 'pressure', m, 'push', 12)
-  p.local[scope] = { [m.id + '.push']: 24, [pressure.id + '.amount']: 7 }
+  const sweep = addRoute(p, 'wheel', m, 'poles', 1.25)
+  p.local[scope] = { [m.id + '.push']: 24, [pressure.id + '.amount']: 7, [m.id + '.poles']: -0.4 }
   m.trim = -2
   replace(p, m, 'transistor')
   a.equal(m.trim, 0)
@@ -255,6 +289,8 @@ test('Shared pressure and stroke controls follow each ladder after a detour', ()
     if (model === 'transistor') a.equal(fx.feedback, 46)
     a.deepEqual([fx.poles, fx.push, fx.cut], [1, 21, 731])
     a.deepEqual(incoming(saved, fx.id, 'push'), [pressure])
+    a.deepEqual(incoming(saved, fx.id, 'poles'), [sweep])
+    a.equal(read(saved, fx, 'poles', scope), -0.4)
     a.equal(read(saved, fx, 'push', scope), 24)
     a.equal(read(saved, lookup(saved, pressure.id), 'amount', scope), 7)
     replace(saved, fx, 'sweep')

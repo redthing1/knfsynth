@@ -113,19 +113,20 @@ void ladder_state::run(
   const double trim = signal::gain(settings.trim());
   double gain = ladder_gain(trim, feedback, settings.bass());
   ladder_tuning tuning(pitch.base, feedback);
+  ladder_output output(settings.poles(), feedback);
   const bool moving = motion.moving();
   const auto tune = [&](double at) {
     if (moving) {
       const auto control = motion.next(trim);
       feedback = control.loop;
       gain = control.gain;
+      output = {control.tap, feedback};
     }
     tuning = {at, feedback};
   };
 
   const double drive = ladder_drive(settings);
   const double scale = 1 / drive;
-  const unsigned tap = ladder_tap(settings);
   const double mix = settings.mix() * .01;
 
   set_drive(*this, drive);
@@ -147,7 +148,7 @@ void ladder_state::run(
     c = 2 * p3 - c;
     d = 2 * p4 - d;
 
-    const double wet = tap == 1 ? p2 : tap == 2 ? p3 : p4;
+    const double wet = output.buffered(p2, p3, p4);
     return input + mix * (gain * wet - input);
   };
   audio.process(sides, pitch, tune, step, moving);
@@ -159,7 +160,7 @@ std::complex<double> ladder_response(
   const double feedback = feedback_for(settings);
   const double ratio = prewarp(normalized) / prewarp(at);
   return ladder_gain(settings, feedback) *
-         ladder_transfer(ratio, feedback, ladder_tap(settings));
+         ladder_transfer(ratio, feedback, {settings.poles(), feedback});
 }
 
 } // namespace knf::dsp

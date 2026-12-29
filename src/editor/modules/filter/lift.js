@@ -22,7 +22,7 @@ export function liftHandle(plot, m, cut) {
   }
 
   function hit({ x, y, w, h }) {
-    return Math.hypot((x - end) * w, (y - height) * h) < 10
+    if (Math.hypot((x - end) * w, (y - height) * h) < 10) return { key: 'lift' }
   }
 
   function move() {

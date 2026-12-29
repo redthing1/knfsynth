@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/ladder_output.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/patch/module.hpp"
 
@@ -25,10 +26,6 @@ inline double ladder_drive(const control_values& m) noexcept {
   return .35 * signal::gain(m.push());
 }
 
-inline unsigned ladder_tap(const control_values& m) noexcept {
-  return m.poles() == 0 ? 1 : m.poles() == 1 ? 2 : 3;
-}
-
 inline double ladder_gain(double trim, double feedback, double bass) noexcept {
   return trim * (1 + feedback * bass * .01);
 }
@@ -40,40 +37,42 @@ inline double ladder_gain(const control_values& m, double feedback) noexcept {
 // bass compensation depends on the instantaneous loop gain. a step
 // here would amplify the previous charge before the cells can respond.
 struct ladder_motion {
-  filter_ramp<ramp_scale::linear> feedback, bass;
+  filter_ramp<ramp_scale::linear> feedback, bass, output;
 
   void set(const control_values& m, double loop, double rate) noexcept {
     feedback.set(loop, rate);
     bass.set(m.bass(), rate);
+    output.set(m.poles(), rate);
   }
 
   void sleep() noexcept {
     feedback.sleep();
     bass.sleep();
+    output.sleep();
   }
 
   bool moving() const noexcept {
-    return feedback.moving() || bass.moving();
+    return feedback.moving() || bass.moving() || output.moving();
   }
 
   struct frame {
-    double loop, gain;
+    double loop, gain, tap;
   };
 
   frame next(double trim) noexcept {
     const double loop = feedback.next();
-    return {loop, ladder_gain(trim, loop, bass.next())};
+    return {loop, ladder_gain(trim, loop, bass.next()), output.next()};
   }
 };
 
 // the buffered ladders close the loop at the fourth stage, even for shallower taps.
 inline std::complex<double> ladder_transfer(
-    double ratio, auto feedback, unsigned tap
+    double ratio, auto feedback, const ladder_output& tap
 ) noexcept {
   const auto pole = 1. / std::complex<double>{1., ratio};
   const auto second = pole * pole;
   const auto fourth = second * second;
-  const auto output = tap == 1 ? second : tap == 2 ? second * pole : fourth;
+  const auto output = tap.buffered(second, second * pole, fourth);
   return output / (1. + feedback * fourth);
 }
 

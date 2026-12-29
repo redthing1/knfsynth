@@ -40,7 +40,7 @@ namespace knf::host::plots {
 namespace {
 
 std::array<double, limits::ports> input;
-std::array<double, 3> result;
+std::array<double, 4> result;
 waveform wave;
 harmonic_frames frames;
 mode_shape modes;
@@ -243,8 +243,17 @@ const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     return nullptr;
   }
   const auto tuning = dsp::filter_pitches(read(module_kind(kind)), key, rate);
-  result = {tuning.cutoff, tuning.second, tuning.ring};
+  result = {tuning.cutoff, tuning.second, tuning.ring, tuning.dip};
   return result.data();
+}
+
+double ladder_tap_at(unsigned kind, double key, double rate, double hz) KNF_EXPORT(
+    ladder_tap_at
+) {
+  if (kind >= unsigned(module_kind::count) || !is_filter(module_kind(kind))) {
+    return 0;
+  }
+  return dsp::ladder_tap_at(read(module_kind(kind)), key, rate, hz);
 }
 
 const double* transfer(
