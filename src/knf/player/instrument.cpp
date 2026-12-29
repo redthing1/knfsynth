@@ -260,7 +260,8 @@ void instrument::freeze(node_id id, bool down) noexcept {
 }
 
 void instrument::listen(node_id id, unsigned outlet) noexcept {
-  mix.listen(id, outlet, !now);
+  const auto* point = id && loaded ? loaded->find(id) : nullptr;
+  mix.listen(point, outlet, !now);
 }
 
 bool instrument::listen_cycle(node_id id, drawing_data& wave) noexcept {

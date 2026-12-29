@@ -39,6 +39,26 @@ function strike(drum = false) {
   return { patch, part, pad }
 }
 
+test('Listening across a split and its join never cuts straight to a silent return', () => {
+  const p = build('Split')
+  const b = addPart(p, 'osc', 'Tone', '', { shape: 0, width: 0 }, { a: 0.1, s: 100 })
+  const stage = insert(p, b, 'parallel', { mix: 100 })
+  for (const lane of stage.lanes) lane.level = 0
+  const listen = play(p, stage, 'input')
+  const { samples, post } = listen(1200)
+  const last = samples.at(-1)
+  assert.ok(Math.abs(last) > 0.04)
+  post({ type: 'listen', id: stage.id })
+  const joined = listen(178).samples
+  assert.equal(joined[0], last)
+  assert.equal(joined[97], 0)
+
+  post({ type: 'listen', id: stage.id, band: 'input' })
+  const back = listen(178).samples
+  assert.equal(back[0], 0)
+  assert.ok(Math.abs(back.at(-1)) > 0.04)
+})
+
 test('a stereo insert on a single mono layer has independent sides and a wet tap', () => {
   const { patch, part } = strike()
   const fx = insert(patch, part, 'shifter', { shift: 7, spread: 10, mix: 0 })

@@ -70,13 +70,15 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
   }
 }
 
-void mixer::listen(node_id id, unsigned outlet, bool immediate) noexcept {
-  pressed = id != 0;
+void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) noexcept {
+  pressed = point != nullptr;
   if (pressed || immediate) {
+    const node_id id = point ? point->id : 0;
+    // sources own the fades between unison members and complementary bands.
+    const bool change_outlet = point && !is_source(point->kind()) && audition.outlet != outlet;
     if (immediate) {
       tap_change = {};
-    } else if (probe_gain > 0 && audition.probe != id) {
-      // a source owns transitions between its own outlets.
+    } else if (probe_gain > 0 && (audition.probe != id || change_outlet)) {
       tap_change.start();
     }
     audition.probe = id;
