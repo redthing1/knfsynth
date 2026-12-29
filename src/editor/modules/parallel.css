@@ -583,9 +583,16 @@
 }
 .knf .send-origin {
   flex: 0 1 auto;
-  min-width: 28px;
+  min-width: 32px;
+  --knf-button: 18px;
+  padding: 0 4px;
+  gap: 2px;
   font-size: var(--knf-compact);
-  color: var(--knf-muted);
+}
+.knf .send-origin .kf-icon {
+  width: 9px;
+}
+.knf .send-origin span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -626,8 +633,8 @@
 .feed-strip.bypassed > :not(:first-child, :last-child, .monitor) {
   opacity: 0.5;
 }
-.feed-strip .straight {
-  font-size: 10px;
+.knf .feed-strip .send-origin {
+  flex: none;
   color: var(--knf-gold);
 }
 .knf .group-row > .return-strip > .return-level {

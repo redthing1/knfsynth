@@ -871,7 +871,8 @@ body {
   font-weight: var(--knf-weight);
   color: var(--knf-ink);
 }
-.module-picker .fx-slot.listening,
+.module-picker .fx-route .fx-path .listening,
+.module-picker .fx-route > .listening,
 .knf .module-picker .kf-option:has(.hear[aria-pressed='true']) > .kf-btn {
   color: var(--knf-signal);
 }
@@ -929,7 +930,22 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
 }
+.knf .send-picker .fx-path[aria-pressed] {
+  justify-content: center;
+  padding-inline: 4px;
+}
+.send-picker .fx-path[aria-pressed] > span {
+  max-width: 100%;
+  color: inherit;
+}
+.send-picker .send-amount .kf-icon {
+  width: 12px;
+  margin-inline: 3px;
+  color: var(--knf-signal);
+}
 .send-picker .send-amount {
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

@@ -8,7 +8,7 @@ import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
 import { editor, part, val, sendName } from '../workspace/context.js'
-import { sendActions, openSender } from '../workspace/sends.js'
+import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
 import { level, number, power } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
@@ -97,7 +97,7 @@ function sendRow(m, lane) {
   const line = row(
     'feed-strip',
     span('feed-power', power(m)),
-    span('straight', 'Send'),
+    editSendButton(m),
     short('Open ' + label, label, () => openSender(m), 'node-button feed-from'),
     tap(m),
     strip(m, 'level'),
