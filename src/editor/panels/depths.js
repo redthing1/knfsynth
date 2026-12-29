@@ -1,6 +1,6 @@
+import { spec } from '../model/patch.js'
 import { motionPlot } from './route_motion.js'
 import { div, row, span } from '../fabric/elements.js'
-import { spec } from '../model/patch.js'
 import { compactName, editor, get, part, tint } from '../workspace/context.js'
 import { dialValue, power, source } from '../workspace/controls.js'
 import { follow } from '../workspace/navigation.js'
@@ -32,21 +32,41 @@ function response(link, scale, source) {
   )
 }
 
+function captions(links) {
+  const s = editor.session
+  const owners = new Set(links.map((l) => part(l.to)))
+  const pads = new Set([...owners].map((b) => b?.pad))
+  const names = new Map()
+  const targets = new Map()
+
+  // In a kit, start with the pad. Inside a pad or a Voice sound,
+  // start with the part. Expand shared labels to distinguish the knobs.
+  for (const l of links) {
+    const m = get(l.to)
+    const b = part(l.to)
+    const pad = get(b?.pad)
+    const field = spec(s.p, m, l.key).name
+    const path = [
+      pad && (pads.size > 1 || s.pad !== pad.id) && pad.name,
+      owners.size > 1 && b?.name,
+      m.kind === 'feed' ? get(m.to).name : compactName(m)
+    ].filter((word, i, all) => word && all.indexOf(word) === i)
+    const key = path[0] + ' · ' + field
+    names.set(l, { key, path })
+    if (!targets.has(key)) targets.set(key, m.id)
+    else if (targets.get(key) !== m.id) targets.set(key, null)
+  }
+
+  return (l) => {
+    const { key, path } = names.get(l)
+    return targets.get(key) ? path[0] : path.join(' · ')
+  }
+}
+
 function depths(m, links, travel) {
   const other = partner(links[0], m.id)
   const shared = other && links.every((l) => partner(l, m.id) === other) && get(other)
-  const owners = new Set(links.map((l) => part(l.to)).filter(Boolean))
-  const pads = new Set([...owners].map((b) => b.pad))
   const factor = shared && row('depth-factor', span('', '×'), source(shared))
-
-  function caption(link, target) {
-    const owner = part(link.to)
-    const pad = pads.size > 1 && get(owner?.pad)
-    const partName = owners.size > 1 && owner && owner !== target && owner.name
-    const module = target.kind === 'feed' ? get(target.to).name : compactName(target)
-    const control = spec(editor.session.p, target, link.key).name
-    return [pad?.name, partName, module, control].filter(Boolean).join(' · ')
-  }
 
   function column(link, target, go) {
     const scale = link.from !== m.id
@@ -70,7 +90,7 @@ function depths(m, links, travel) {
     )
   }
 
-  return { caption, column, factor }
+  return { caption: captions(links), column, factor }
 }
 
 export { depths }

@@ -100,9 +100,20 @@
 .connections {
   container-type: inline-size;
 }
-.knf .link-row .destination {
-  white-space: nowrap;
+.knf .destination.kf-btn {
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+}
+.destination .route-path,
+.destination .route-field {
+  overflow: hidden;
+  white-space: pre;
   text-overflow: ellipsis;
+}
+.destination .route-field {
+  flex: none;
+  max-width: 75%;
 }
 @container (width < 1010px) {
   .knf .link-row {
@@ -287,7 +298,6 @@
   min-width: 0;
 }
 .depth-factor .source-name,
-.knf .depth-target .destination,
 .knf .dial-value .kf-caption {
   display: block;
   overflow: hidden;

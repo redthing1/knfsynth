@@ -102,7 +102,12 @@ function title(p, m, k) {
     cap = spec(p, m, k)?.name
   const input = m.kind === 'feed' && m.from ? outletName(lookup(p, m.from), m.outlet) : ''
   const name = m.kind === 'feed' ? lookup(p, m.to)?.name : m.name
-  return [b && m !== b ? b.name : '', input, m.kind === 'macro' && cap ? '' : name, cap]
+  return [
+    b && m !== b && name !== b.name ? b.name : '',
+    input,
+    m.kind === 'macro' && cap ? '' : name,
+    cap
+  ]
     .filter(Boolean)
     .join(' · ')
 }

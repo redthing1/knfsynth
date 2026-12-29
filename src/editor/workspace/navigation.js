@@ -230,8 +230,12 @@ function selectPad(pad, scope = '') {
     v.kept = []
     v.slots = []
     v.event = s.eventFor(v.event)?.id
-    v.routeBack = null
-    if (v.aux === 'Routes') v.follow = {}
+    // a source belongs to the instrument. following it across pads
+    // should leave its other destinations and the way back in reach.
+    if (!v.follow.from) {
+      v.routeBack = null
+      if (v.aux === 'Routes') v.follow = {}
+    }
   }
   editor.redraw.all()
   if (changed) reveal(v.focus)

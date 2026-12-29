@@ -57,30 +57,43 @@ function connectFrom(from, to) {
   return items.map(([k, def]) => cmd(def.name, () => showLink(connect(from, to.id, k))))
 }
 
+function targetPath(m) {
+  const pad = get(part(m.id)?.pad)
+  const path = patchTitle(editor.session.p, m)
+  return pad ? pad.name + ' · ' + path : path
+}
+
 function destinations(from) {
   const { session: s } = editor
   const blocked = upstream(s.p, [from])
-  return patchDestinations(s.p)
-    .filter((m) => !blocked.has(m.id))
-    .map((m) =>
-      cmd(patchTitle(s.p, m), (anchor) => {
-        const choices = connectFrom(from, m)
-        openCommands(anchor, 'Destination on ' + m.name, choices)
-      })
-    )
+  const nearby = [],
+    rest = []
+  for (const m of patchDestinations(s.p)) {
+    if (blocked.has(m.id)) continue
+    const fields = connectFrom(from, m)
+    if (!fields.length) continue
+    const name = targetPath(m)
+    const items = s.kit && part(m.id)?.pad === s.pad ? nearby : rest
+    items.push(cmd(name, (anchor) => openCommands(anchor, 'Destination on ' + name, fields)))
+  }
+  return [...nearby, ...rest]
 }
 
 function linkRow(l, columns) {
   const s = editor.session
   const target = get(l.to)
   const b = part(l.to)
-  const pad = s.p.pads.find((d) => d.id === b?.pad)
-  const name = [pad?.name, patchTitle(s.p, target, l.key)].filter(Boolean).join(' · ')
+  const field = spec(s.p, target, l.key).name
+  const path = targetPath(target)
+  const name = path + ' · ' + field
   const active = available(s, target, l.key)
-  const label = columns ? columns.caption(l, target) : name
+  const where = columns ? columns.caption(l) : path
   const go = short(
     'Reveal ' + name + (active ? '' : ' · tracking resumes on a part'),
-    active ? label : 'Part only · ' + label,
+    [
+      span('route-path', active ? where : 'Part only · ' + where),
+      span('route-field', ' · ' + field)
+    ],
     () => {
       // a modulation destination normally opens in this same dock.
       // give it a full editor above so the source remains in reach.
@@ -134,7 +147,7 @@ function routeTable() {
   )
     editor.view.follow = f = {}
   const title = f.to
-    ? patchTitle(editor.session.p, get(f.to), f.key)
+    ? targetPath(get(f.to)) + ' · ' + spec(editor.session.p, get(f.to), f.key).name
     : f.from
       ? get(f.from).name
       : 'All connections'
