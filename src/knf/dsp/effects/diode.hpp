@@ -9,6 +9,11 @@ struct diode_state {
 
   std::array<ladder_channel<4>, 2> sides{};
   sampler::side_input modulator;
+  ladder_glide tuning;
+
+  void sleep() noexcept {
+    tuning.sleep();
+  }
 
   void run(
       const control_values&,

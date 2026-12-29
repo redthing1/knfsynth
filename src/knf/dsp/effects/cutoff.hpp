@@ -47,15 +47,20 @@ public:
       cutoff_range* measured
   ) noexcept
       : input(driver), minimum(18 / rate), amount(semitones / 12),
-        depth(previous ? *previous : previous.emplace(amount)), range(measured),
-        base(normalized) {
+        depth(previous ? *previous : previous.emplace(amount)), range(measured) {
+    retune(normalized);
     if (input.empty()) {
       depth = 0;
-    } else {
+    }
+    slew = depth == amount ? 0 : 1 - std::exp(-4000 / rate);
+  }
+
+  void retune(double normalized) noexcept {
+    base = normalized;
+    if (connected()) {
       lower = std::log2(minimum / base);
       upper = std::log2(frequency_limit / base);
     }
-    slew = depth == amount ? 0 : 1 - std::exp(-4000 / rate);
   }
 
   bool connected() const noexcept {

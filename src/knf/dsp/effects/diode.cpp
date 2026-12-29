@@ -157,6 +157,7 @@ void diode_state::run(
     bool gated
 ) noexcept {
   ladder filter(m);
+  tuning.start(pitch.base, rate);
   filter.tune(pitch.base);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
@@ -167,6 +168,9 @@ void diode_state::run(
   };
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
+    if (tuning.advance(pitch) && !pitch.connected()) {
+      filter.tune(pitch.base);
+    }
     for (unsigned i = 0; i < input.size(); ++i) {
       level.approach(sides[i], filter.feedback > onset);
     }

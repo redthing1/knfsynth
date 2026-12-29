@@ -10,9 +10,11 @@ struct transistor_state {
   // four ladder cells and two coupling capacitors share one release.
   std::array<ladder_channel<6>, 2> sides{};
   sampler::side_input modulator;
+  ladder_glide tuning;
   std::optional<double> return_level;
 
   void sleep() noexcept {
+    tuning.sleep();
     return_level.reset();
   }
 

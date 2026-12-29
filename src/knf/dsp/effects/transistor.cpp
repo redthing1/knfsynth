@@ -138,6 +138,7 @@ void transistor_state::run(
   const double start = return_level.value_or(target);
   const double travel = start == target ? 0 : 1 - std::exp(-2000 / rate);
   ladder filter(m, start);
+  tuning.start(pitch.base, rate);
   filter.tune(pitch.base);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
@@ -148,7 +149,9 @@ void transistor_state::run(
   };
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
-    if (return_level != target) {
+    const bool retune = tuning.advance(pitch);
+    const bool moving = return_level != target;
+    if (moving) {
       if (return_level) {
         signal::smooth(*return_level, target, travel);
       } else {
@@ -160,9 +163,9 @@ void transistor_state::run(
         }
       }
       filter.move(*return_level);
-      if (!pitch.connected()) {
-        filter.tune(pitch.base);
-      }
+    }
+    if ((retune || moving) && !pitch.connected()) {
+      filter.tune(pitch.base);
     }
 
     // on the coupled mode the cells move at a quarter of the clock.
