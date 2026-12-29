@@ -71,9 +71,16 @@ void show_layer(
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
   const bool held = !amp.gate() && !amp.length() && note.playing.gate > now;
+  const auto& trigger = note.playing.trigger;
   sink.active(
       layer.data.settings.id,
-      {age, held ? -1 : gate, pitch + amp.pitch(), local.beats.elapsed, newest}
+      {age,
+       held ? -1 : gate,
+       pitch + amp.pitch(),
+       local.beats.elapsed,
+       trigger.key,
+       trigger.velocity,
+       newest}
   );
 
   // use the part's own onset and gate for both the sound and the display.

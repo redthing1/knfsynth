@@ -8,8 +8,9 @@ const { validate, media } = require('../../src/editor/model/material.js')
 const { copy, lookup, read } = require('../../src/editor/model/patch.js')
 const { ranges } = require('../../src/editor/model/ranges.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { limits } = require('../../src/knf/patch/catalog.js')
+const { limits, keyRoles } = require('../../src/knf/patch/catalog.js')
 const { compare, sound, diff } = require('./support/splits.cjs')
+const { play } = require('./support/stereo.cjs')
 const names = (s, v, k = 48) => s.group.filter((b) => math.zone(b, k, v)).map((b) => b.name)
 test('Every velocity switches exactly one component and preserves the shell', () => {
   const s = new Session(library.get('hold').open().patch)
@@ -143,6 +144,74 @@ test('The played key selects the voice before transposition, glide or pitch bend
     }
   }
 })
+test('Chord roles select all matching pitches, independent of key order', () => {
+  const p = library.get('init').open().patch
+  const play = (role, keys) => {
+    p.parts[0].keyRole = role
+    return renderNote(p, { keys, frames: 4096 })
+  }
+  const chord = [63, 74, 60, 51, 68]
+  a.deepEqual(play(keyRoles.lowest, chord), play(keyRoles.all, [51]))
+  a.deepEqual(play(keyRoles.inner, chord), play(keyRoles.all, [63, 60, 68]))
+  a.deepEqual(play(keyRoles.highest, chord), play(keyRoles.all, [74]))
+})
+
+test('Held keys change parts while released notes keep their last role', () => {
+  const p = library.get('init').open().patch
+  const [low, inner, high] = [p.parts[0], addPart(p), addPart(p)]
+  low.keyRole = keyRoles.lowest
+  inner.keyRole = keyRoles.inner
+  high.keyRole = keyRoles.highest
+  for (const b of p.parts) b.amp.r = 90
+  p.main.tune = -7
+  const dsp = engine(48000)
+  dsp.message({ type: 'program', patch: media.open(media.pack(p)).patch })
+  const press = (key) => dsp.message({ type: 'on', id: 'k' + key, key, v: 30 + key })
+  const lift = (key) => dsp.message({ type: 'off', id: 'k' + key })
+  const keys = (ms = 40) => {
+    const samples = new Float32Array(48 * ms)
+    dsp.render(samples, samples)
+    const { timing } = dsp.info()
+    for (const hit of Object.values(timing)) {
+      a.equal(hit.pitch, hit.key - 7)
+      a.equal(hit.velocity, hit.key + 30)
+    }
+    return p.parts.map((b) => timing[b.id]?.key)
+  }
+  press(60)
+  a.deepEqual(keys(), [60, undefined, 60])
+  press(48)
+  a.deepEqual(keys(), [48, undefined, 60])
+  press(69)
+  a.deepEqual(keys(), [48, 60, 69])
+  const age = dsp.info().timing[inner.id].age
+  a.equal(age, 120)
+  lift(60)
+  a.deepEqual(keys(), [48, 60, 69])
+  a.deepEqual(keys(100), [48, undefined, 69])
+  lift(69)
+  a.deepEqual(keys(150), [48, undefined, 48])
+})
+
+test('A higher key outside the zone fades the held note across block boundaries', () => {
+  const p = library.get('init').open().patch
+  Object.assign(p.parts[0], { keyRole: keyRoles.highest, keyHigh: 48 })
+  const render = (...blocks) => {
+    const read = play(p)
+    const { post } = read(921)
+    post({ type: 'on', key: 60, v: 96, id: 'high' })
+    const down = blocks.flatMap((n) => [...read(n).samples])
+    post({ type: 'off', id: 'high' })
+    const up = blocks.flatMap((n) => [...read(n).samples])
+    return { down, up }
+  }
+  const { down, up } = render(2048)
+  a.deepEqual(render(17, 437, 134, 858, 602), { down, up })
+  a.ok(down.slice(256, 512).some(Boolean))
+  a.ok(down.slice(-512).every((x) => x === 0))
+  a.ok(up.slice(-512).some(Boolean))
+})
+
 test('Audio is packed once, parked and alternate takes survive structural changes', () => {
   const s = new Session(library.get('hold').open().patch)
   const m = s.group[1].sources[0]
@@ -259,7 +328,8 @@ test('A delayed beater preserves its first samples across audio block boundaries
 test('Old files gain full ranges and their existing MIDI split without reshaping the sound', () => {
   const p = library.get('kit').open().patch
   for (const b of p.parts)
-    for (const k of ['velHigh', 'velLow', 'keyHigh', 'keyLow', 'fade', 'keyFade']) delete b[k]
+    for (const k of ['velHigh', 'velLow', 'keyHigh', 'keyLow', 'fade', 'keyFade', 'keyRole'])
+      delete b[k]
   for (const d of p.pads) delete d.altMax
   a.deepEqual(media.open(p).patch, library.get('kit').open().patch)
 })

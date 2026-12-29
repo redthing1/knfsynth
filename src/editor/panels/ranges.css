@@ -45,12 +45,22 @@
 }
 .knf .range-view .zone-row {
   display: grid;
-  grid-template-columns: clamp(127px, 15vw, 182px) minmax(0, 1fr) 178px;
+  --zone-name: clamp(127px, 15vw, 182px);
+  --zone-values: 178px;
+  grid-template-columns: var(--zone-name) minmax(0, 1fr) var(--zone-values);
   align-items: center;
   gap: 15px;
   padding: 0 9px;
   height: 48px;
   margin: 0 0 2px;
+}
+@container editors (width >= 530px) {
+  .knf .range-view .zone-row:has(.zone-role) {
+    grid-template-columns: var(--zone-name) 76px minmax(0, 1fr) var(--zone-values);
+  }
+}
+.zone-role {
+  --knf-select-width: 100%;
 }
 .knf .range-view .zone-axis {
   height: 25px;
@@ -155,7 +165,8 @@
 }
 @container editors (width < 700px) {
   .knf .range-view .zone-row {
-    grid-template-columns: 109px minmax(0, 1fr) 140px;
+    --zone-name: 109px;
+    --zone-values: 140px;
     gap: 9px;
   }
   .zone-values {
@@ -175,6 +186,12 @@
     grid-template-rows: 38px 25px;
     gap: 0 7px;
     height: 68px;
+  }
+  .zone-role {
+    grid-area: 2 / 1;
+  }
+  .zone-axis .zone-role {
+    display: none;
   }
   .knf .range-view .zone-axis {
     height: 25px;

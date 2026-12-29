@@ -4,6 +4,8 @@ import { read, clamp, address } from './patch.js'
 // Ranges apply to every part. The same constraints govern the plot, dials,
 // keyboard entry and a kept control on Strip.
 const edges = { velLow: 'velHigh', velHigh: 'velLow', keyLow: 'keyHigh', keyHigh: 'keyLow' }
+const pitched = (part) => part.keyLow > 0 || part.keyHigh < 127 || part.keyRole > 0
+
 function limits(s, b, key) {
   const d = defs.part[key],
     high = key.endsWith('High'),
@@ -145,4 +147,4 @@ function restore(p, b, k, scope) {
   if (k.endsWith('High') ? v > b[k] : v < b[k]) delete map[address(b, other)]
 }
 
-export const ranges = { bind, edges, axis, limits, restore, thresholds }
+export const ranges = { bind, edges, axis, limits, restore, thresholds, pitched }

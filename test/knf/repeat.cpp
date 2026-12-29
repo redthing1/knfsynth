@@ -608,6 +608,7 @@ void independent_inputs() {
   for (const auto mode : {phase_mode::free, phase_mode::random, phase_mode::resume}) {
     auto sound = split();
     sound.modulators.front().base[param::channel] = 3;
+    sound.parts.front().settings.base[param::key_role] = double(key_role::highest);
     auto& oscillator = sound.parts.front().sources.front().module.base;
     oscillator[param::restart] = double(mode);
     sound.parts.front().amp.base[param::r] = 4;

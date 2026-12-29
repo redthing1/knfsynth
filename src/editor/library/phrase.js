@@ -65,7 +65,11 @@ function layers(patch, visit) {
   const parts = patch.parts.map((b) => {
     const rule = patch.mods.find((m) => m.id === b.rule)
     const range = b.keyLow > defs.part.keyLow.min || b.keyHigh < defs.part.keyHigh.max
-    const detail = [rule?.name, range && midi(b.keyLow) + '–' + midi(b.keyHigh)].filter(Boolean)
+    const detail = [
+      rule?.name,
+      b.keyRole && defs.part.keyRole.options[b.keyRole],
+      range && midi(b.keyLow) + '–' + midi(b.keyHigh)
+    ].filter(Boolean)
     const path = describePath(patch, b)
     const line = div(
       'try-layer',

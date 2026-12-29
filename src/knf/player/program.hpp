@@ -151,6 +151,7 @@ struct source_send {
 struct part_timing {
   // index zero is the direct signal, also the initial mix without groups.
   std::array<double, limits::bus> levels{1.};
+  gain_ramp selection;
   double duration{};
   held_beats beats{};
   onset attack{};
@@ -160,6 +161,7 @@ struct part_timing {
 
 struct path {
   const part& data;
+  chord held;
   repeat_rule* rule{};
   part_tap* tap{};
   unsigned destination{};

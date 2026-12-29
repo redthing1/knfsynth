@@ -2,6 +2,7 @@ import { collection } from '../library/collection.js'
 import { defaultPresets, library } from '../model/library.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
+import { ranges } from '../model/ranges.js'
 import { Session } from '../model/session.js'
 import { recall } from './recall.js'
 
@@ -28,7 +29,7 @@ function view(s, preset, pitch) {
     follow: {},
     note: pitch ?? first,
     first,
-    rangeKey: !s.kit && s.group.some((part) => part.keyLow > 0 || part.keyHigh < 127),
+    rangeKey: !s.kit && s.group.some(ranges.pitched),
     rangeVel: preset.velocity ?? 96,
     scroll: Object.fromEntries(views.map((name) => [name, 0]))
   }

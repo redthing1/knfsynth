@@ -71,6 +71,10 @@ void mixer::sum(
     path& layer, const part_audio& audio, const voice& note, const render_time& time
 ) noexcept {
   const auto& fade = note.fade;
+  const auto& selection = layer.timing[note.slot].selection;
+  const auto level_at = [&](frame sample) {
+    return audio.level * fade.level(sample) * selection.level(sample);
+  };
   const auto add = [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry) {
     mix.dry.add(i, dry);
     if (audio.count == 1 && audio.outputs[0].from == 1 && audio.outputs[0].to == 1) {
@@ -116,7 +120,7 @@ void mixer::sum(
         continue;
       }
       for (unsigned i = 0; i < time.frames; ++i) {
-        const double gain = audio.level * fade.level(time.now + i) * send.gain(i * audio.slew);
+        const double gain = level_at(time.now + i) * send.gain(i * audio.slew);
         const auto value = position(copy.left[i] * gain, stereo ? copy.right[i] * gain : 0);
         full.inputs[send.slot].add(i, value);
         if (include) {
@@ -129,9 +133,9 @@ void mixer::sum(
     }
 
     // keep the ordinary stereo sum free of per-sample monitoring and fade branches.
-    if (!layer.tap && fade.settled(time.now) && !include &&
+    if (!layer.tap && fade.settled(time.now) && selection.settled(time.now) && !include &&
         audio.capture == part_audio::probe::none) {
-      const double gain = audio.level * fade.target;
+      const double gain = audio.level * fade.target * selection.target;
       for (unsigned i = 0; i < time.frames; ++i) {
         accumulate(i, gain);
       }
@@ -139,7 +143,7 @@ void mixer::sum(
     }
 
     for (unsigned i = 0; i < time.frames; ++i) {
-      const double gain = audio.level * fade.level(time.now + i);
+      const double gain = level_at(time.now + i);
       const auto dry = accumulate(i, gain);
       if (layer.tap) {
         layer.tap->audio.add(i, dry);

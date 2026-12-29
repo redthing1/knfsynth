@@ -23,10 +23,7 @@ void voice_fade::begin(frame now, double rate, std::optional<touch> hit) noexcep
 
   // fresh touches combine even inside an unfinished ramp. never lift a fading tail.
   stopping = stopping || !hit;
-  initial = level(now);
-  target *= retained;
-  start = now;
-  duration = length;
+  move(now, length, target * retained);
 }
 
 // a strike owns its values. editing the next pass can discard the whole grid.
@@ -77,6 +74,19 @@ void voice::retarget(key_state key, double from, frame time, double glide) noexc
 
 voices::voices() noexcept {
   std::iota(order.begin(), order.end(), 0u);
+}
+
+chord voices::held_chord(voice_origin origin, frame now) const noexcept {
+  chord result;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto& v = (*this)[i];
+    if (v.held(now) && v.playing.origin() == origin) {
+      const int key = v.playing.trigger.key;
+      result.low = std::min(result.low, key);
+      result.high = std::max(result.high, key);
+    }
+  }
+  return result;
 }
 
 void voices::reset() noexcept {

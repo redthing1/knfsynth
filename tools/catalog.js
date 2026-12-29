@@ -30,6 +30,7 @@ import {
   oscillators,
   phaseModes,
   variationModes,
+  keyRoles,
   variationCells,
   tableModes,
   groupPath,
@@ -107,6 +108,7 @@ enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class table_mode : unsigned { ${Object.keys(tableModes).join(', ')} };
 enum class phase_mode : unsigned { ${Object.keys(phaseModes).join(', ')} };
 enum class variation_order : unsigned { ${Object.keys(variationModes).join(', ')} };
+enum class key_role : unsigned { ${Object.keys(keyRoles).join(', ')} };
 enum class key_order : unsigned { ${Object.keys(repeatOrder).join(', ')} };
 
 namespace oscillator_input {

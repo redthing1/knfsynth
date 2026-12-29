@@ -344,6 +344,13 @@ void instrument::begin_interval() noexcept {
   control_start = now;
   const auto available = notes.available(clock.available(dsp::quantum), now);
   control_end = now + trigger_rules(available);
+
+  // Rank simultaneous attacks together, with each repeat on its own keyboard.
+  for (auto& layer : loaded->paths) {
+    if (!layer.data.pad && layer.data.settings.base.key_role()) {
+      layer.held = notes.held_chord(layer.origin(), now);
+    }
+  }
 }
 
 bool instrument::play_voice(

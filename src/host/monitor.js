@@ -124,15 +124,19 @@ function monitor(nodeIds, announce) {
       // a held split can still sound without belonging to the latest attack.
       if (type === 0 || type === 9) {
         if (type === 0) parts.push(key)
-        timing[key] = { age: value }
-      } else if (type === 7) timing[key].gate = value < 0 ? null : value
-      else if (type === 8) timing[key].pitch = value
-      else if (type === 10) levels[key] = { input: value }
+        const gate = numbers[i++]
+        timing[key] = {
+          age: value,
+          gate: gate < 0 ? null : gate,
+          pitch: numbers[i++],
+          beats: numbers[i++],
+          key: numbers[i++],
+          velocity: numbers[i++]
+        }
+      } else if (type === 10) levels[key] = { input: value }
       else if (type === 11) levels[key].output = value
-      else if (type === 12) {
-        if (key) timing[key].beats = value
-        else beats = value
-      } else if (type === 13) decay[key] = { age: value }
+      else if (type === 12) beats = value
+      else if (type === 13) decay[key] = { age: value }
       else if (type === 14) decay[key].selected = value
       else if (type === 15) cells[key] = value
       else if (type === scanPort) scan[key] = { seek: value }

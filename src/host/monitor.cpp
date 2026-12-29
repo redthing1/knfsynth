@@ -99,10 +99,14 @@ void monitor::record(unsigned type, node_id id, double value) noexcept {
 }
 
 void monitor::active(node_id id, player::part_meter value) noexcept {
-  record(value.newest ? 0 : 9, id, value.age);
-  record(7, id, value.gate);
-  record(8, id, value.pitch);
-  record(12, id, value.beats);
+  if (begin(value.newest ? 0 : 9, id, 6)) {
+    data[end++] = value.age;
+    data[end++] = value.gate;
+    data[end++] = value.pitch;
+    data[end++] = value.beats;
+    data[end++] = value.key;
+    data[end++] = value.velocity;
+  }
 }
 
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {

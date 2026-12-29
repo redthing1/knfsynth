@@ -97,6 +97,8 @@ const tableModes = {
   aligned: 'Zero phase'
 }
 const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
+const chordNotes = { all: 'All notes', lowest: 'Lowest', inner: 'Inner', highest: 'Highest' }
+const keyRoles = Object.fromEntries(Object.keys(chordNotes).map((key, i) => [key, i]))
 const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
 
 const phaseModes = {
@@ -353,7 +355,11 @@ const defs = {
     keyLow: number('Low key', 0, 0, 127, '', 0, { step: 1 }),
     keyHigh: number('High key', 127, 0, 127, '', 0, { step: 1 }),
     fade: number('Fade', 0, 0, 63, 'vel', 0, { step: 1 }),
-    keyFade: number('Key fade', 0, 0, 63, 'st', 0, { step: 1 })
+    keyFade: number('Key fade', 0, 0, 63, 'st', 0, { step: 1 }),
+    keyRole: {
+      ...choice('Chord', Object.values(chordNotes)),
+      hint: 'Follow the lowest, inner or highest notes held together. One key is both lowest and highest.'
+    }
   },
   pad: {
     on: toggle,
@@ -846,7 +852,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
-  part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
+  part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
   main: ['floor', 'restrike', 'cutAt'],
   amp: ['duration', 'pitch', ...envelopeBends],
@@ -993,6 +999,7 @@ export {
   waveStops,
   phaseModes,
   variationModes,
+  keyRoles,
   variationCells,
   tableModes,
   tableTravel,

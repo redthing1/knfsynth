@@ -28,22 +28,26 @@ struct key_state {
   }
 };
 
-struct voice_fade {
+struct chord {
+  int low{128}, high{-1};
+
+  bool includes(key_role role, int key) const noexcept {
+    switch (role) {
+    case key_role::lowest:
+      return key == low;
+    case key_role::highest:
+      return key == high;
+    case key_role::inner:
+      return low < key && key < high;
+    default:
+      return true;
+    }
+  }
+};
+
+struct gain_ramp {
   frame start{indefinite};
   double duration{}, initial{1}, target{1};
-
-  bool stopping{};
-
-  struct touch {
-    double ms, retained;
-  };
-
-  void begin(frame now, double rate, std::optional<touch> hit = {}) noexcept;
-
-  // a forced stop must not act like another strike.
-  double damping(frame now) const noexcept {
-    return 1 - (stopping ? initial : level(now));
-  }
 
   bool settled(frame now) const noexcept {
     return start == indefinite || now - start >= duration;
@@ -58,6 +62,28 @@ struct voice_fade {
 
   bool ended(frame now) const noexcept {
     return target == 0 && settled(now);
+  }
+
+  void move(frame now, double frames, double to) noexcept {
+    initial = level(now);
+    target = to;
+    start = now;
+    duration = frames;
+  }
+};
+
+struct voice_fade : gain_ramp {
+  bool stopping{};
+
+  struct touch {
+    double ms, retained;
+  };
+
+  void begin(frame now, double rate, std::optional<touch> hit = {}) noexcept;
+
+  // a forced stop must not act like another strike.
+  double damping(frame now) const noexcept {
+    return 1 - (stopping ? initial : level(now));
   }
 };
 
@@ -152,6 +178,8 @@ public:
   std::span<const key_state> inputs() const noexcept {
     return {held.data(), keys};
   }
+
+  chord held_chord(voice_origin, frame now) const noexcept;
 
   voice_start start(const strike&, const control_values&, frame now, double rate) noexcept;
   voice* press(

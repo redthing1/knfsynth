@@ -21,7 +21,7 @@ import { clamp, read } from '../model/patch.js'
 import { ranges } from '../model/ranges.js'
 import { partMenu } from '../workspace/actions.js'
 import { val, editor } from '../workspace/context.js'
-import { number, power, segments, drag } from '../workspace/controls.js'
+import { choice, number, power, segments, drag } from '../workspace/controls.js'
 import { showZone } from '../workspace/focus.js'
 import { solo } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
@@ -47,8 +47,7 @@ function domain() {
 function rangeBadge(b) {
   const btn = short('Edit ' + b.name + ' ranges', '', () => {
     editor.view.focus = editor.session.editorFor(b)
-    editor.view.rangeKey =
-      !editor.session.kit && (val(b, 'keyLow') > 0 || val(b, 'keyHigh') < 127)
+    editor.view.rangeKey = !editor.session.kit && ranges.pitched(b)
     setView('Ranges')
   })
   return live(btn, (n) => {
@@ -58,8 +57,9 @@ function rangeBadge(b) {
       d = val(b, 'keyHigh')
     const vel = a !== 1 || z !== 127 ? 'Vel ' + a + '–' + z : ''
     const key = !editor.session.kit && (c || d < 127) ? midi(c) + '–' + midi(d) : ''
-    n.hidden = !vel && !key
-    n.textContent = [vel, key].filter(Boolean).join('   ')
+    const role = !editor.session.kit && b.keyRole && defs.part.keyRole.options[b.keyRole]
+    n.hidden = !vel && !key && !role
+    n.textContent = [vel, key, role].filter(Boolean).join('   ')
   })
 }
 
@@ -123,6 +123,7 @@ function ruler(d) {
   return row(
     'zone-row zone-axis',
     a,
+    d.key && span('zone-role', defs.part.keyRole.name),
     bar,
     row('zone-values', span('', 'Low'), span('', 'High'), span('', 'Fade'))
   )
@@ -168,12 +169,12 @@ function plot(b, d) {
     )
   })
   motion(n, (msg) => {
-    const hit = d.key ? msg.key : msg.velocity
-    pos(hit != null && msg.count ? d.where(hit) : -1, 0)
-    n.classList.toggle(
-      'z-playing',
-      !!msg.parts?.includes(b.id) && (!editor.session.local || editor.session.local === msg.scope)
-    )
+    const local = editor.session.local
+    const sounding = (!local || local === msg.scope) && msg.timing?.[b.id]
+    const hit = sounding || msg
+    const value = d.key ? hit.key : hit.velocity
+    pos(value != null && msg.count ? d.where(value) : -1, 0)
+    n.classList.toggle('z-playing', !!sounding)
   })
   drag(
     n,
@@ -201,8 +202,9 @@ function plot(b, d) {
 function zoneRow(b, d) {
   const btn = short('Show ' + b.name + ' below', b.name, () => openPart(b), 'flat zone-name')
   const labels = row('zone-label', power(b), btn, gap(), solo(b))
+  const role = d.key && span('zone-role', choice(b, 'keyRole', { arrows: false }))
   const fields = row('zone-values', number(b, d.low), number(b, d.high), number(b, d.fade))
-  const line = panel('zone-row', labels, plot(b, d), fields)
+  const line = panel('zone-row', labels, role, plot(b, d), fields)
   line.dataset.zone = b.id
   return line
 }

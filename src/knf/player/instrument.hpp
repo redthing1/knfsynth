@@ -25,6 +25,7 @@ struct snapshot {
 
 struct part_meter {
   double age, gate, pitch, beats;
+  int key, velocity;
   bool newest;
 };
 

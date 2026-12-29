@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { limits, defs } from '../../knf/patch/catalog.js'
+import { limits, defs, keyRoles } from '../../knf/patch/catalog.js'
 import { addEvent, clean, addPad } from './compose.js'
 import { choke } from './choke.js'
 import { upstream } from './movements.js'
@@ -53,6 +53,7 @@ function asVoice(source, pad, alt) {
     b.keyLow = defs.part.keyLow.min
     b.keyHigh = defs.part.keyHigh.max
     b.keyFade = defs.part.keyFade.initial
+    b.keyRole = keyRoles.all
     // A kit can mute a pad in the mix. Its underlying parts are still
     // available to play at their own power settings in the new voice.
     for (const k of ['level', 'pan']) {
@@ -112,7 +113,8 @@ function asDrum(source, key) {
   d.cutAt = p.main.cutAt
   for (const b of p.parts) {
     b.pad = d.id
-    const weight = math.zone(b, key, null)
+    const weight = b.keyRole === keyRoles.inner ? 0 : math.zone(b, key, null)
+    b.keyRole = keyRoles.all
     if (!weight) b.on = 0
     else if (weight < 1)
       b.amp.level = Math.max(defs.amp.level.min, b.amp.level + 20 * Math.log10(weight))

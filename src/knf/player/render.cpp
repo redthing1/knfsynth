@@ -226,6 +226,16 @@ activity renderer::render(
   const auto& [note, key, velocity] = input;
   const auto* pad = note.drum;
   auto& timing = layer.timing[note.slot];
+  const auto& part = layer.data.settings.values(note.scope);
+  const auto& trigger = note.playing.trigger;
+  // Start in the right part, crossfade held keys and let releases keep their last role.
+  auto& selection = timing.selection;
+  if (!pad && note.held(time.now)) {
+    const bool selected = layer.held.includes(key_role(part.key_role()), trigger.key);
+    if (selected != selection.target) {
+      selection.move(time.now, note.start == time.now ? 0 : .024 * time.rate, selected);
+    }
+  }
   const auto [settings, gate, local] = layer.trigger(amplitude, note, &time);
   timing.beats = local.beats;
   timing.duration = settings.duration();
@@ -258,11 +268,9 @@ activity renderer::render(
     return activity::controls;
   }
 
-  const auto& part = layer.data.settings.values(note.scope);
-  const auto& trigger = note.playing.trigger;
   const double zone = signal::zone(part, pad ? -1 : trigger.key, trigger.velocity);
-  if (!zone || !part.on() || !amp.on() || (pad && !pad->settings.base.on()) ||
-      until <= amp.wait()) {
+  if (!zone || selection.ended(time.first) || !part.on() || !amp.on() ||
+      (pad && !pad->settings.base.on()) || until <= amp.wait()) {
     return activity::waiting;
   }
 
