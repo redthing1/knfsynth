@@ -107,7 +107,8 @@ export function adjustment(p, travel) {
   return (pixels, fine = false) => {
     if (fine !== previous) {
       const distance = fine ? Math.max(normal, 3 * steps * speed(fine)) : normal
-      stops = p.stops && !fine ? p.positions() : undefined
+      const guide = !fine && p.stops
+      stops = guide ? p.positions(guide) : undefined
       move = stops ? stepped(p, stops, travel) : continuous(p, distance, fine)
       previous = fine
     }

@@ -3,13 +3,16 @@ import { math } from '../../host/wasm/module.js'
 
 // recover a small whole-number ratio when a saved value still matches it.
 // arbitrary detuning stays a decimal, even when it is close to an interval.
+export function fraction(value, limit = 16) {
+  for (let bottom = 1; bottom <= limit; bottom++) {
+    const top = Math.round(value * bottom)
+    if (Math.abs(value - top / bottom) < 1e-10) return top + '/' + bottom
+  }
+}
+
 export const ratioEntry = {
   format(value) {
-    for (let bottom = 1; bottom <= 16; bottom++) {
-      const top = Math.round(value * bottom)
-      if (Math.abs(value - top / bottom) < 1e-10) return top + ':' + bottom
-    }
-    return String(Number(value.toPrecision(5)))
+    return fraction(value)?.replace('/', ':') ?? String(Number(value.toPrecision(5)))
   },
   parse(text) {
     if (!/[:/]/.test(text)) return
@@ -23,8 +26,7 @@ export const ratioEntry = {
 // A fraction of one trip. Bare numbers still mean percent.
 export const fractionEntry = {
   format(value) {
-    const ratio = ratioEntry.format(value / 100)
-    return ratio.includes(':') ? ratio.replace(':', '/') : Number(value.toFixed(2)) + ' %'
+    return fraction(value / 100) ?? Number(value.toFixed(2)) + ' %'
   },
   parse(text) {
     const ratio = ratioEntry.parse(text)

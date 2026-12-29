@@ -10,6 +10,14 @@ export function scaledUnit(unit, factor) {
   return { unit, from: (value) => value / factor, to: (value) => value * factor }
 }
 
+// A gesture can depend on the current meter or another control. Resolve
+// those guides when the gesture begins, keeping fixed arrays ready to use.
+function guide(control, key, source, prepare) {
+  if (typeof source === 'function')
+    Object.defineProperty(control, key, { get: () => prepare(source()) })
+  else control[key] = prepare(source)
+}
+
 class Parameter {
   #listeners = new Set()
   #current
@@ -71,9 +79,14 @@ class Parameter {
     if (!Number.isInteger(precision) || precision < 0 || precision > 100)
       throw new RangeError('Invalid display precision for ' + name)
     Object.assign(this, { name, min, max, step, log, unit, digits: precision, change, settle })
-    this.stops = stops?.filter((v) => v >= min && v <= max).map((v) => this.clamp(v))
+    if (stops)
+      guide(this, 'stops', stops, (a) =>
+        a.filter((v) => v >= min && v <= max).map((v) => this.clamp(v))
+      )
     const neutral = min >= 0 && unit === '×' ? 1 : 0
-    this.detents = (detents ?? (step ? [] : [neutral])).filter((v) => v > min && v < max)
+    guide(this, 'detents', detents ?? (step ? [] : [neutral]), (a) =>
+      a.filter((v) => v > min && v < max)
+    )
     this.initial = this.clamp(initial)
     this.home = this.clamp(home)
     this.#current = this.initial
@@ -214,9 +227,9 @@ class Parameter {
   }
 
   // A custom value is an extra stop for this gesture or menu only.
-  positions() {
-    if (this.stops.includes(this.value)) return this.stops
-    return [...this.stops, this.value].sort((a, b) => a - b)
+  positions(stops = this.stops) {
+    if (stops.includes(this.value)) return stops
+    return [...stops, this.value].sort((a, b) => a - b)
   }
 
   neighbour(direction, stops = this.stops) {

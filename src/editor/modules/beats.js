@@ -22,7 +22,7 @@ export function beatMenu(m, caption, keys = mainPath) {
       const limited = m.kind === 'echo' && duration > echoLimit
       return { name, hint: limited ? ms(echoLimit) + ' max' : ms(duration) }
     })
-    openMenu(menu, name, entries, selected, apply)
+    openMenu(menu, name, entries, selected, apply, { columns: entries.length > 10 ? 2 : 1 })
   })
   const view = span('kf-select beat-menu', menu)
   const control = field(m, keys.sync, view, s.applies(m))

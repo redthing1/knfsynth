@@ -1,4 +1,6 @@
-import { defs, referenceBpm, noteLengths } from '../../knf/patch/catalog.js'
+import { defs, referenceBpm, noteLengths, limits } from '../../knf/patch/catalog.js'
+import { fraction, ratioEntry } from './intervals.js'
+import { cycleSteps } from './meter.js'
 import { envelopeBends } from './envelope_shape.js'
 import { mainPath, pathFor } from './scans.js'
 import { math } from '../../host/wasm/module.js'
@@ -32,9 +34,24 @@ export function partClock(age, gate, onset, duration) {
 
 export const quarter = 60000 / referenceBpm
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
+const whole = 4 * quarter
 
 export function noteName(time) {
-  return steps.find((step) => Math.abs(step.time - time) < 1e-7)?.name
+  const named = steps.find((step) => Math.abs(step.time - time) < 1e-7)
+  return named?.name ?? (time > 0 ? fraction(time / whole, 2 * limits.stepsPerWhole) : undefined)
+}
+
+// Offer each bar and half-bar once. Changing the pattern suggests new
+// divisions without changing the durations stored in the instrument.
+function divisions(seq) {
+  if (!seq.meter) return steps
+  const choices = [...steps]
+  for (const bar of seq.meter) {
+    const length = (whole * cycleSteps([bar])) / limits.stepsPerWhole
+    for (const time of [length, length / 2])
+      if (!choices.some((step) => step.time === time)) choices.push({ name: noteName(time), time })
+  }
+  return choices.sort((a, b) => a.time - b.time)
 }
 
 function parseBeats(text) {
@@ -46,6 +63,8 @@ function parseBeats(text) {
   const name = raw.replace(/^[-+]/, '').toUpperCase()
   if (Object.hasOwn(noteLengths, name))
     return (raw[0] === '-' ? -1 : 1) * noteLengths[name] * quarter
+  const ratio = ratioEntry.parse(name)
+  if (ratio !== undefined) return (raw[0] === '-' ? -1 : 1) * ratio * whole
   return raw ? Number(raw) * quarter : NaN
 }
 
@@ -59,13 +78,12 @@ export const beatUnits = {
   parse: parseBeats
 }
 
-const beatTime = { ...beatUnits, stops: steps.map((step) => step.time) }
-
 export function beatSettings(s, m, key) {
   if (m.kind === 'route' && key === 'amount')
     return beatSettings(s, s.byId.get(m.to), m.key) && beatUnits
   const keys = pathFor(key)
-  if (key === keys.time && defs[m.kind][keys.sync] && s.val(m, keys.sync)) return beatTime
+  if (key === keys.time && defs[m.kind][keys.sync] && s.val(m, keys.sync))
+    return { ...beatUnits, stops: () => divisions(s.p.seq).map((step) => step.time) }
 }
 
 // switching units keeps the base duration. picking a note sets
@@ -81,10 +99,13 @@ export function timeChoices(s, m, bpm, keys = mainPath) {
   const choices = [
     { name: 'Milliseconds', time: clip(free), sync: 0 },
     { name: 'Beats', time: clip(beats), sync: 1 },
-    ...steps.filter((step) => step.time <= max).map((step) => ({ ...step, sync: 1 }))
+    ...divisions(s.p.seq)
+      .filter((step) => step.time >= min && step.time <= max)
+      .map((step) => ({ ...step, sync: 1 }))
   ]
-  const current = synced ? (noteName(time) ?? 'Beats') : 'Milliseconds'
-  const selected = choices.findIndex((c) => c.name === current)
+  const current = synced && noteName(time)
+  const match = choices.findIndex((c) => c.name === current)
+  const selected = synced ? Math.max(1, match) : 0
   const apply = (i) => {
     if (i === selected) return
     const next = choices[i]
