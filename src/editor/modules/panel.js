@@ -140,10 +140,11 @@ function cap(m, big, pages, homePath) {
     const { stage, lane } = homePath
     const back = short(
       'Back to ' + stage.name + ' · ' + (feedbackPaths[stage.kind] || lane.name),
-      stage === lane ? '↻ ' + lane.name : lane.name,
+      stage === lane ? '↻' : lane.name,
       () => open(lane.id),
       'flat parent path-parent'
     )
+    if (stage === lane) back.append(span('loop-name', lane.name))
     if (b && stage.kind === 'groups' && lane.fx[0] === m && !chain.isMixer(m)) {
       n.insertBefore(groupInput(lane), label)
       n.insertBefore(span('connector', '›'), label)

@@ -799,6 +799,18 @@
 .rack-strip > .module:is(.echo, .room) {
   flex-basis: 342px;
 }
+.rack-strip > .module:has(.module-title .path-parent):has(.module-title .kf-select) {
+  flex-basis: 320px;
+}
+@container (width < 390px) {
+  .knf .module-title .path-parent:has(.loop-name) {
+    min-width: 23px;
+    font-size: 14px;
+  }
+  .knf .module-title .loop-name {
+    display: none;
+  }
+}
 .parameters .split-row {
   gap: 4px;
 }
