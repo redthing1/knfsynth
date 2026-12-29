@@ -401,7 +401,8 @@ export const splitInputs = [
   { name: 'Copy' },
   { name: 'Bands', ports: ['Low', 'High'], control: 'cut' },
   { name: 'Attack', ports: ['Attack', 'Body'], control: 'window' },
-  { name: 'Mid/Side', ports: ['Mid', 'Side'] }
+  { name: 'Mid/Side', ports: ['Mid', 'Side'] },
+  { name: 'Cycles', ports: ['Nth', 'Rest'], control: 'every' }
 ]
 
 const partialLimit = 128
@@ -823,7 +824,8 @@ const defs = {
     ...mixControls,
     type: choice('Divide', splitInputs.map((d) => d.name)),
     cut: hz('Split', 620),
-    window: transientWindow
+    window: transientWindow,
+    every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' })
   },
   lane: {
     on: toggle,
@@ -1170,7 +1172,7 @@ const optionalPorts = {
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
   hold: ['gap'],
   follower: ['type', 'window'],
-  parallel: ['type', 'cut', 'window'],
+  parallel: ['type', 'cut', 'window', 'every'],
   lane: ['input'],
   room: ['bloom', 'motion', 'position', 'distance', 'balance'],
   take: ['seek', ...grainFields, 'orbitSpan'],

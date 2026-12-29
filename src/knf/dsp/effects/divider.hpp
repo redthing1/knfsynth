@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/cycle_gate.hpp"
 #include "knf/dsp/follower.hpp"
 
 #include <complex>
@@ -12,8 +13,9 @@ class divider {
   using buffers = std::span<sample_block* const>;
   std::array<double, 2> low{};
   follower envelope;
-  double cutoff{};
-  using weights = std::array<double, 3>;
+  cycle_gate cycles;
+  double cutoff{}, amount{};
+  using weights = std::array<double, 4>;
   weights blend{};
   bool ready{};
 

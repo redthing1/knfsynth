@@ -33,10 +33,14 @@ test('Splits rejoin at unity while moving, changing modes and switching back to 
   for (const [type, frames] of [
     [1, 314],
     [2, 23],
+    [4, 381],
     [3, 361],
+    [4, 23],
     [0, 453],
+    [4, 13],
     [3, 295],
     [2, 197],
+    [4, 371],
     [1, 123],
     [0, 170]
   ]) {
@@ -101,6 +105,36 @@ test('Mid is centred, Side cancels in mono and a third whole input hears both ch
   assert.deepEqual(orig.right, third.right)
 })
 
+test('Cycles keeps opposite channels together and changes the count at a crossing', () => {
+  const p = build('Pair')
+  // opposite phases at 220 Hz. their centre is silent throughout.
+  for (const [pan, phase] of [
+    [-100, 0],
+    [100, 50]
+  ]) {
+    addPart(p, 'osc', 'Tone', '', { shape: 0, width: 0, pitch: 9, phase }, { pan, a: 0.1, s: 100 })
+  }
+  const split = insert(p, null, 'parallel', { type: 4, every: 3 })
+  const dry = play(p, split, 'input')(1600).samples
+  const hear = play(p, split.lanes[0])
+  const first = hear(550)
+  first.post({ type: 'panel', changes: [{ id: split.id, key: 'every', value: 2 }] })
+  const next = hear(1050)
+
+  // the edit lands midway through the third cycle, which should finish intact.
+  for (let cycle = 1; cycle <= 7; cycle++) {
+    for (const phase of [0.25, 0.75]) {
+      const i = Math.round(((cycle - 1 + phase) * 48000) / 220)
+      const part = i < 550 ? first : next
+      const j = i < 550 ? i : i - 550
+      const expected = [3, 5, 7].includes(cycle) ? dry[i] : 0
+      assert.ok(Math.abs(dry[i]) > 0.01)
+      assert.ok(Math.abs(part.samples[j] - expected) < 1e-5)
+      assert.ok(Math.abs(part.right[j] + expected) < 1e-5)
+    }
+  }
+})
+
 test('Setting a split on one stroke respects custom levels and undo', () => {
   const p = build('Kit', 'Drum')
   const pad = addPad(p, 'Metal', 46)
@@ -132,7 +166,7 @@ test('Only a static division has a common scalar filter response', () => {
   const split = insert(p, null, 'parallel', { type: 1 })
   const f = insert(p, split.lanes[0], 'filter')
   assert.ok(filterPath(p, f))
-  for (const type of [2, 3]) {
+  for (const type of [2, 3, 4]) {
     chain.divide(p, split, type)
     assert.equal(filterPath(p, f), undefined)
   }
