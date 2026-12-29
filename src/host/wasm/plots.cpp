@@ -349,10 +349,10 @@ double tuned(unsigned kind, double reference) KNF_EXPORT(tuned) {
 }
 
 const float* warped_cycle(
-    node_id id, unsigned row_count, double hz, double rate, unsigned count
+    node_id id, unsigned row_count, double hz, double rate, unsigned count, bool pulling
 ) KNF_EXPORT(warped_cycle) {
   if (!row_count || row_count > rows.size() || count < 2 ||
-      count > (wave.buffer.size() - 1) / 2 ||
+      count > (wave.buffer.size() - 2) / 2 ||
       !(hz > 0 && rate >= dsp::minimum_rate && rate <= dsp::maximum_rate)) {
     return nullptr;
   }
@@ -371,12 +371,17 @@ const float* warped_cycle(
       out[i] = float(scan.render(0, phase).full);
     }
     out[count - 1] = out[0];
+    if (pulling) {
+      const double reach = dsp::table_pull::travel * pass.pull.radius;
+      return reach ? float(100 * pass.pull.shift / reach) : 0.f;
+    }
     return float(pass.warp.amount / dsp::table_warp::per_percent);
   };
 
   auto* out = wave.buffer.data();
   out[2 * count] = draw(out);
-  m[param::warp] = 0;
+  out[2 * count + 1] = float(dsp::table_pull::travel);
+  m[pulling ? param::pull : param::warp] = 0;
   draw(out + count);
   return out;
 }

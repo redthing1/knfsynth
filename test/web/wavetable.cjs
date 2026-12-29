@@ -352,6 +352,33 @@ test('moving Pull across the seam and releasing it keep the same time in short b
   }
 })
 
+test('the reference under Pull keeps the current Warp and shows the limit at pitch', () => {
+  const { m } = table()
+  Object.assign(m, {
+    cycles: spaced([cycle('Saw'), cycle('Sine')]),
+    seek: 23,
+    warp: 38,
+    warpBends: 2.5,
+    pull: 80,
+    pullPoint: 93,
+    pullSpan: 85
+  })
+  const rate = 48000
+  const a = wave({ ...m, pull: 0 }, m.seek)
+  const b = wave({ ...m, warp: 0 }, m.seek)
+  const result = wave(m, m.seek)
+  const hz = rate / (math.waveSamples - 1)
+  const view = math.warpCycle(m, hz, rate, 'pull')
+  assert.deepEqual(view.before, a)
+  assert.deepEqual(view.after, result)
+  assert.equal(view.depth, m.pull)
+  assert.deepEqual(math.warpCycle(m, hz, rate).before, b)
+  assert.ok(math.warpCycle(m, 800, rate, 'pull').depth < m.pull)
+  const high = math.warpCycle(m, 2200, rate, 'pull')
+  assert.equal(high.depth, 0)
+  assert.deepEqual(high.before, high.after)
+})
+
 test('Warp shows the cycle on each side of the bend at the current pitch', () => {
   const { m } = table()
   Object.assign(m, {

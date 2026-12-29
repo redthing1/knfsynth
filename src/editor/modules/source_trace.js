@@ -2,14 +2,15 @@ import { math } from '../../host/wasm/module.js'
 import { curve } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 
+export function waveHeight(samples, at, gain) {
+  const i = Math.min(Math.floor(at), samples.length - 2)
+  const value = samples[i] + (at - i) * (samples[i + 1] - samples[i])
+  return clamp(0.5 - gain * value, 0.014, 0.986)
+}
+
 export function waveLine(samples, span, gain) {
   const intervals = Math.min(samples.length, math.waveSamples) - 1
-  return curve(intervals, (t) => {
-    const at = t * span
-    const i = Math.min(Math.floor(at), samples.length - 2)
-    const value = samples[i] + (at - i) * (samples[i + 1] - samples[i])
-    return clamp(0.5 - gain * value, 0.014, 0.986)
-  })
+  return curve(intervals, (t) => waveHeight(samples, t * span, gain))
 }
 
 export function fit(gain, samples) {

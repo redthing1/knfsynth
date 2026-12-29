@@ -802,6 +802,9 @@
   color: var(--knf-ink);
   background: var(--knf-pressed);
 }
+.knf .wave-caption .shaped[aria-pressed='false'] {
+  color: var(--knf-signal);
+}
 .wave-caption .source-reading {
   margin-right: auto;
   color: var(--knf-muted);
@@ -812,7 +815,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@container (width < 175px) {
+@container (width < 206px) {
+  .wave-caption .wave-only,
   .wave-caption .reading-detail {
     display: none;
   }
@@ -825,6 +829,27 @@
   stroke: var(--knf-signal);
   stroke-width: 1;
   opacity: 0.45;
+}
+.plot .pull-range {
+  stroke: none;
+  fill: var(--knf-signal);
+  opacity: 0.075;
+}
+.plot .pull-edges {
+  stroke: var(--knf-signal);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+.plot .node.pull-grip {
+  width: 5px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--knf-signal);
+}
+.plot .node.pull-start {
+  border-radius: 1px;
+  border-color: var(--knf-signal);
+  background: var(--knf-panel);
 }
 .plot .warp-point,
 .plot.source-spectrum .peak-point {
