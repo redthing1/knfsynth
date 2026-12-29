@@ -17,6 +17,7 @@ import {
 // has a different instance of this module and never sees these settings.
 const contactKeys = Object.keys(contactPoint)
 export function plots(api) {
+  const waveView = { trace: 0, spectrum: 1, capture: 2 }
   const waveSamples = 513
   const waveLimit = api.wave_size() - 1
   let buffer, parameters, values, frames, modes
@@ -147,7 +148,7 @@ export function plots(api) {
     key = null,
     duration = defs.amp.duration.initial,
     periods = 0,
-    spectrum = false
+    view = waveView.trace
   ) {
     // the trace includes upstream sources, pitch references and the
     // connections between them. only sources occupy a rendering slot.
@@ -200,11 +201,15 @@ export function plots(api) {
       waveData(m),
       nodeNumber(m.id),
       length,
-      spectrum
+      view
     )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
-    if (spectrum) {
+    if (view === waveView.capture) {
+      const samples = new Float32Array(buffer, ptr, api.wave_capture_size())
+      return { samples: samples.slice(), hz: api.wave_pitch() }
+    }
+    if (view === waveView.spectrum) {
       const count = new Float32Array(buffer, ptr, 1)[0]
       const peaks = new Float32Array(buffer, ptr + 4, 2 * count)
       return { peaks, hz: api.wave_pitch() }
@@ -421,7 +426,10 @@ export function plots(api) {
     },
     waveform: sourcePlot,
     sourceSpectrum(m, rate, inputs = [], key = 60, duration) {
-      return sourcePlot(m, rate, inputs, key, duration, 0, true)
+      return sourcePlot(m, rate, inputs, key, duration, 0, waveView.spectrum)
+    },
+    captureWave({ tone, rate, inputs, key = 60, duration }) {
+      return sourcePlot(tone, rate, inputs, key, duration, 0, waveView.capture)
     },
     blendCycle,
     cycleSpectrum(samples) {
@@ -472,6 +480,17 @@ export function plots(api) {
       bind()
       if (!wave) throw Error('Invalid wavetable cycle')
       return new Float32Array(buffer, wave, size)
+    },
+    cycleError(samples, period) {
+      writeCut(samples)
+      return api.cycle_error(period)
+    },
+    cycleWindow(samples, first, period, size = limits.cycleSamples) {
+      writeCut(samples)
+      const ptr = api.cycle_window(first, period, size)
+      bind()
+      if (!ptr) throw Error('Choose a longer cycle')
+      return new Float32Array(buffer, ptr, size).slice()
     },
     followCut(samples, rate, settings, stride = 1) {
       if (!(rate > 0 && Number.isInteger(stride) && stride > 0)) throw Error('Invalid timing')

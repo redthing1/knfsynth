@@ -933,6 +933,16 @@ const float* sampled_cycle(unsigned size) KNF_EXPORT(sampled_cycle) {
   return cycles.front().samples.data();
 }
 
+double cycle_error(double period) KNF_EXPORT(cycle_error) {
+  return wavetable::cycle_error(cut, period);
+}
+
+const float* cycle_window(double first, double period, unsigned size) KNF_EXPORT(cycle_window) {
+  auto& samples = cycles.front().samples;
+  samples = wavetable::from_window(cut, first, period, size);
+  return samples.size() == size ? samples.data() : nullptr;
+}
+
 const float* sampled_motion(double rate, unsigned stride) KNF_EXPORT(sampled_motion) {
   dsp::follower detector;
   detector.tune(read(module_kind::follower), rate);
@@ -1052,6 +1062,10 @@ double wave_pitch() KNF_EXPORT(wave_pitch) {
   return wave.frequency;
 }
 
+unsigned wave_capture_size() KNF_EXPORT(wave_capture_size) {
+  return wave.captured.size();
+}
+
 const float* trace(
     unsigned kind,
     node_id follows,
@@ -1062,7 +1076,7 @@ const float* trace(
     unsigned rows,
     node_id id,
     unsigned length,
-    bool spectrum
+    unsigned view
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
@@ -1075,7 +1089,7 @@ const float* trace(
       hz,
       duration * .01,
       length,
-      spectrum
+      wave_view(view)
   );
 }
 

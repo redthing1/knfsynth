@@ -6,7 +6,7 @@ import { addPad, addPart, insert } from './compose.js'
 import { build } from './create.js'
 import { contact } from './contact.js'
 import { extractTable } from './extract.js'
-import { extractBank } from './overtones.js'
+import { cycleBank, extractBank } from './overtones.js'
 import { extractBody } from './ringing.js'
 import { extractField } from './texture.js'
 import { sampleCut } from './wavetable.js'
@@ -182,7 +182,9 @@ export function tablePart(s, take) {
 }
 
 // a new table follows the keyboard from the pitch of the captured note.
-export function cyclePart(s, { samples, transpose, level, pan }) {
+export function cyclePart(s, frame, kind = 'table') {
+  if (kind === 'bank') return bankPart(s, cycleBank(frame), frame.name)
+  const { samples, transpose, level, pan } = frame
   const whole = Math.round(transpose)
   const pitch = clamp(whole, defs.table.pitch.min, defs.table.pitch.max)
   const cents = 100 * (transpose - whole)
@@ -191,7 +193,7 @@ export function cyclePart(s, { samples, transpose, level, pan }) {
     throw Error('Play a note closer to the sample root')
   const cycles = gridOf([{ at: 0, samples }])
   const tone = { cycles, pitch, cents, ratio, width: 0, level, pan }
-  return addPart(s.p, 'table', 'Wavetable', s.pad, tone)
+  return addPart(s.p, 'table', frame.name ?? 'Wavetable', s.pad, tone)
 }
 
 export function bankPart(s, source, name = 'Partials', amp = {}) {

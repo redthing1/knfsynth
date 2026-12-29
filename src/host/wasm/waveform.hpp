@@ -5,6 +5,8 @@
 
 namespace knf::host::plots {
 
+enum class wave_view { trace, spectrum, capture };
+
 // one editor query owns its sources and returns a borrowed, pre-fader trace.
 class waveform {
   std::vector<generator> sources;
@@ -14,6 +16,7 @@ class waveform {
 
 public:
   std::array<float, 4097> buffer;
+  std::vector<float> captured;
   double frequency{};
 
   bool input(unsigned index, node_id follows, module_spec);
@@ -27,7 +30,7 @@ public:
       double hz,
       double duration,
       unsigned length,
-      bool spectrum
+      wave_view view
   );
 };
 

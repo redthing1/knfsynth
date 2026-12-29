@@ -69,7 +69,7 @@ const float* waveform::render(
     double hz,
     double duration,
     unsigned length,
-    bool spectrum
+    wave_view view
 ) {
   if (!count) {
     sources.clear();
@@ -122,8 +122,19 @@ const float* waveform::render(
 
   const auto& tone = output.module.base;
   const double width = tone.has(param::peak_width) ? tone.peak_width() : 0.;
-  const auto samples =
-      spectrum ? peaks.prepare(rate, frequency, width) : std::span(buffer).first(length);
+  auto samples = std::span(buffer).first(length);
+  if (view == wave_view::spectrum) {
+    samples = peaks.prepare(rate, frequency, width);
+  } else if (view == wave_view::capture) {
+    if (!(frequency > 0 && hz > 0)) {
+      return nullptr;
+    }
+    // allow several turns at either pitch, including a guard on both sides.
+    const double period = rate / (wires.empty() ? frequency : std::min(hz, frequency));
+    captured.resize(unsigned(std::clamp(std::ceil(24 * period), 128., 65536.)));
+    samples = captured;
+  }
+
   std::vector<channel> channels(order.size());
   for (unsigned i = 0; i < order.size(); ++i) {
     auto& chain = channels[i].mod_fx;
@@ -184,7 +195,7 @@ const float* waveform::render(
     }
     std::copy_n(block.audio.begin(), frames, samples.begin() + start);
   }
-  return spectrum ? peaks.measure(rate) : samples.data();
+  return view == wave_view::spectrum ? peaks.measure(rate) : samples.data();
 }
 
 } // namespace knf::host::plots
