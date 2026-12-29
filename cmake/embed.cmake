@@ -9,11 +9,10 @@ check_cxx_source_compiles([=[
 
 function(knf_embed target name input)
   set(output "${CMAKE_CURRENT_BINARY_DIR}/embedded/${name}.inc")
-  set(script "${PROJECT_SOURCE_DIR}/cmake/bytes.cmake")
+  set(script "${tools}/embed.js")
   add_custom_command(OUTPUT "${output}"
-    COMMAND "${CMAKE_COMMAND}" "-Dinput=${input}" "-Doutput=${output}"
-            "-Ddirect=${KNF_HAS_EMBED}" -P "${script}"
-    DEPENDS "${input}" "${script}"
+    COMMAND ${run} "${script}" "${input}" "${output}" "$<BOOL:${KNF_HAS_EMBED}>"
+    DEPENDS "${input}" "${script}" "${tools}/output.js"
     VERBATIM)
   target_sources(${target} PRIVATE "${output}")
   if(KNF_HAS_EMBED)
