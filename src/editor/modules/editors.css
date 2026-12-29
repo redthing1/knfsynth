@@ -640,6 +640,31 @@
   width: 100%;
   gap: 5px;
 }
+.knf .tap-axis {
+  width: 40px;
+  padding: 0;
+  height: 18px;
+  border-radius: var(--knf-bevel);
+  background: var(--knf-well);
+  font: inherit;
+  color: var(--knf-muted);
+}
+.knf .tap-axis[aria-pressed='true'] {
+  background: var(--knf-label);
+  color: var(--knf-panel);
+}
+.knf .module.large .tap-editor :is(.tap-axis, .kf-number) {
+  height: 23px;
+}
+.knf .plot.delay-taps.tuning .filter-point {
+  width: 21px;
+  font-size: 9.5px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.plot.delay-taps .filter-point > span {
+  display: flex;
+}
 .eq-band .kf-select {
   --knf-select-width: 82px;
 }

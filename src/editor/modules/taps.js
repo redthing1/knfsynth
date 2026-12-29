@@ -1,7 +1,7 @@
 import { math } from '../../host/wasm/module.js'
-import { delayTaps, effectTaps } from '../../knf/patch/catalog.js'
+import { delayTaps, effectTaps, tapParams } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
-import { div, el, row, span, gap, glyph, icon, pressed, short } from '../fabric/elements.js'
+import { div, el, row, span, gap, glyph, icon, mark, pressed, short } from '../fabric/elements.js'
 import { openMenu } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
@@ -9,18 +9,31 @@ import { usesTap } from '../model/assignment.js'
 import { clamp } from '../model/patch.js'
 import { tapGrid } from '../model/timing.js'
 import { editor, param } from '../workspace/context.js'
-import { choice, drag, pair, plotField } from '../workspace/controls.js'
+import { axisMotion, choice, drag, pair, plotField } from '../workspace/controls.js'
 import { tap, followMonitor } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
-import { showParam } from '../workspace/readout.js'
 import { chooseRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
 import { freeze } from './feedback.js'
 
 const outlets = effectTaps.echo.slice(-delayTaps.length)
-const x = (at) => 0.05 + 0.009 * at
-const y = (level) => 0.88 - 0.0074 * level
+const left = 0.05
+const unitX = (1 - 2 * left) / 100
+const height = 0.74
+const baseY = (1 + height) / 2
+const x = (at) => left + unitX * at
+const rows = { level: 'Level', pan: 'Pan', tune: 'Tune' }
+const fields = Object.keys(rows)
+const y = (field, value = field.value) => baseY - height * field.fraction(value)
+
+// Use the actual positions on the ruler. A triplet and a straight
+// eighth can sit much closer together than the other stops.
+function timeAt(value, stops, radius) {
+  const time = clamp(value, 0, 100)
+  const nearest = stops.reduce((a, b) => (Math.abs(b - time) < Math.abs(a - time) ? b : a))
+  return Math.abs(nearest - time) <= radius ? nearest : time
+}
 
 // New taps sit in the longest rest. On ties start at the left.
 function space(points, count) {
@@ -39,34 +52,46 @@ function space(points, count) {
   return Math.abs(tick - middle) < width / 2 ? tick : middle
 }
 
-function place(p, time, gain) {
+function place(p, time, row = 'level', value = 60) {
   p.at.set(time)
-  p.level.set(gain)
-  p.pan.set(0)
+  p.level.set(row === 'level' ? Math.max(5, value) : 60)
+  p.pan.set(row === 'pan' ? value : 0)
+  p.tune.set(row === 'tune' ? Math.round(value) : 0)
 }
 
 export function taps(m) {
   const s = editor.session
-  const plot = canvas('Tap to add · Time ↔ · Level ↕', 'delay-taps')
+  const state = editor.view.frames
+  const id = m.id + '.taps'
+  const tuned = delayTaps.some((t) => s.val(m, t.level) && s.val(m, t.tune))
+  let axis = state[id]?.axis || (tuned ? 'tune' : 'level')
+  const plot = canvas('', 'delay-taps')
+  const zero = plot.trace('base-line')
   const grid = plot.trace('gate-line')
   const points = delayTaps.map((keys, index) => {
-    const { at, level, pan, name } = keys
-    const button = el('button', 'node filter-point', at ? index + 1 : glyph('reset'))
+    const { at, name } = keys
+    const number = span('', at ? index + 1 : glyph('reset'))
+    const pitch = span('')
+    const button = el('button', 'node filter-point', number, pitch)
     button.type = 'button'
     button.setAttribute('aria-label', 'Edit ' + m.name + ' · ' + name)
     const solo = tap(m, outlets[index])
     solo.append(span('', name))
+    const axes = fields.map((key) =>
+      short('Draw ' + rows[key].toLowerCase(), rows[key], () => select(p, key), 'tap-axis')
+    )
     const p = {
+      axes,
+      number,
+      pitch,
       index,
       keys,
       solo,
       at: at && param(m, at),
-      level: param(m, level),
-      pan: param(m, pan),
+      ...Object.fromEntries(fields.map((key) => [key, param(m, keys[key])])),
       fields: [
         at ? pair(m, at, 'At') : m.fx.length && choice(m, 'tapAfter', { arrows: false }),
-        pair(m, level, 'Level'),
-        pair(m, pan, 'Pan')
+        ...fields.map((key, i) => pair(m, keys[key], axes[i]))
       ].filter(Boolean),
       bar: plot.trace('tap-level'),
       handle: plot.handle(name, button),
@@ -77,18 +102,17 @@ export function taps(m) {
   })
   const used = (p) => usesTap(s, m, p.keys)
   const free = () => points.find((p) => !used(p))
-  const state = editor.view.frames
-  const id = m.id + '.taps'
-  let current = points.find((p) => p.index === state[id] && used(p)) ?? points.find(used)
+  let current = points.find((p) => p.index === state[id]?.index && used(p)) ?? points.find(used)
   const shown = []
   const handles = plotHandles(plot, shown, (p) => ({
     x: x(p.at?.value ?? 100),
-    y: y(p.level.value)
+    y: y(p[axis])
   }))
 
-  function select(p) {
+  function select(p, field = axis) {
     current = p
-    state[id] = p.index
+    axis = field
+    state[id] = { index: p.index, axis }
     followMonitor(m, outlets, outlets[p.index])
     refresh()
   }
@@ -97,7 +121,7 @@ export function taps(m) {
     const p = free()
     if (!p) return
     s.begin('Add tap')
-    place(p, space(points.filter(used), tapGrid(s, m).count), 60)
+    place(p, space(points.filter(used), tapGrid(s, m).count))
     s.finish()
     select(p)
   })
@@ -154,8 +178,12 @@ export function taps(m) {
     )
   )
   body.showField = (key) => {
-    const p = points.find(({ keys }) => [keys.at ?? 'tapAfter', keys.level, keys.pan].includes(key))
-    if (p) select(p)
+    const p = points.find(({ keys }) => tapParams(keys).includes(key === 'tapAfter' ? null : key))
+    if (p)
+      select(
+        p,
+        fields.find((row) => p.keys[row] === key)
+      )
   }
 
   const paint = delayRuler(m, (values, bpm, held) => {
@@ -164,9 +192,9 @@ export function taps(m) {
     if (stamp.textContent !== text) stamp.textContent = text
     for (const p of shown) {
       const at = p.at ? values[p.keys.at] : 100,
-        level = values[p.keys.level]
-      p.playing(x(at), y(level))
-      p.playing.element.hidden = level === p.level.value && at === (p.at?.value ?? 100)
+        value = values[p.keys[axis]]
+      p.playing(x(at), y(p[axis], value))
+      p.playing.element.hidden = value === p[axis].value && at === (p.at?.value ?? 100)
     }
   })
 
@@ -182,18 +210,31 @@ export function taps(m) {
       )
       divisions = count
     }
+    mark(plot, 'Tap to add · Time ↔ · ' + rows[axis] + ' ↕')
+    zero(axis === 'level' ? '' : 'M0 50H360')
+    const tuning = axis === 'tune'
+    plot.classList.toggle('tuning', tuning)
     shown.length = 0
     for (const p of points) {
       const chosen = current === p
       const visible = chosen || used(p)
       if (visible) shown.push(p)
       for (const f of [p.solo, ...p.fields]) f.hidden = !chosen
+      if (chosen) p.axes.forEach((b, i) => pressed(b, fields[i] === axis))
+      p.number.hidden = tuning
+      p.pitch.hidden = !tuning
+      if (tuning && visible) {
+        const st = Math.round(p.tune.value)
+        const label = (st > 0 ? '+' : '') + st
+        if (p.pitch.textContent !== label) p.pitch.textContent = label
+      }
       const h = p.handle.element
       h.hidden = !visible
       pressed(h, chosen)
       h.classList.toggle('selected', chosen)
       if (!visible) p.playing.element.hidden = true
-      p.bar(visible ? plotPoint(x(p.at?.value ?? 100), y(p.level.value), true) + 'V94' : '')
+      const start = plotPoint(x(p.at?.value ?? 100), y(p[axis]), true)
+      p.bar(visible ? start + (axis === 'level' ? 'V94' : 'V50') : '')
       p.bar.element.classList.toggle('selected', chosen)
     }
     handles.position()
@@ -209,32 +250,41 @@ export function taps(m) {
     const point = handles.closest(current, q)
     return Math.abs(point.grip.x - q.x) * q.w < 12 ? point : null
   }
-  plotField(plot, m, (q) => hit(q)?.keys.level)
+  plotField(plot, m, (q) => hit(q)?.keys[axis])
   drag(
     plot,
     'Draw delay taps',
     (q) => {
-      let point = hit(q)
-      const adding = !point
-      point ??= free()
-      if (!point) return false
-      select(point)
-      const shift = point.at && plotAxis(point.at, q.w, 0.9 * q.w)
-      const gain = plotAxis(point.level, q.h, 0.74 * q.h)
-      let first = adding
-      return (move) => {
-        const { fine } = move.travel()
-        if (first) {
-          const at = clamp((move.x - 0.05) / 0.009, 0, 100)
-          const time = !fine && point.at.detents.find((t) => Math.abs(x(t) - move.x) * q.w < 6)
-          place(point, time || at, clamp((0.88 - move.y) / 0.0074, 5, 100))
-          first = false
+      const found = hit(q)
+      const p = found ?? free()
+      if (!p) return false
+      select(p)
+      const snap = s.val(m, 'sync') ? 100 : 6 / (q.w * unitX)
+      const move = axisMotion(m, q, p.keys.at || p.keys[axis], p.keys[axis], (key, field) => {
+        if (key !== p.keys.at) {
+          const travel = Math.max(q.h * height, axis === 'tune' ? 240 : 72)
+          const shift = plotAxis(field, q.h, travel)
+          return (d) => shift(-d.dy, d.travel('y').fine)
         }
-        if (shift) shift(move.dx, fine)
-        gain(-move.dy, fine)
-        showParam(
-          shift && Math.abs(move.dx * q.w) >= Math.abs(move.dy * q.h) ? point.at : point.level
-        )
+        const stops = field.positions([0, ...field.detents, 100])
+        let at = field.value,
+          slow = false
+        return (d) => {
+          const { stepX, fine } = d.travel('x')
+          if (slow !== fine) at = field.value
+          slow = fine
+          at = clamp(at + stepX / unitX, 0, 100)
+          field.set(fine ? at : timeAt(at, stops, snap))
+        }
+      })
+      let adding = !found
+      return (d) => {
+        if (adding) {
+          const at = timeAt((q.x - left) / unitX, p.at.detents, q.ev.shiftKey ? 0 : snap)
+          place(p, at, axis, p[axis].at((baseY - q.y) / height))
+          adding = false
+        }
+        move(d)
       }
     },
     (q, move) => move(q),
