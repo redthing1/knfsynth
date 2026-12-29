@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
+const { filterEngines } = require('../../src/knf/patch/catalog.js')
 const { library, math } = require('./setup.cjs')
 const { replace, insert, route: addRoute } = require('../../src/editor/model/compose.js')
 const { create } = require('../../src/editor/model/create.js')
@@ -47,7 +48,8 @@ test('Return moves the ringing pitch with tracking and can silence the upper mod
 })
 
 test('Sweeps are matched in aggregate without hiding level variation at new keys', () => {
-  for (const kind of ['ladder', 'transistor', 'sweep', 'edge']) {
+  for (const kind of filterEngines) {
+    if (kind === 'filter') continue
     const { tuned, fresh } = evaluate({ kind })
     a.ok(Math.abs(tuned.diff) < 0.005)
     a.ok(Math.abs(fresh.diff) < 0.2)
