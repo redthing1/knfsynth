@@ -1,0 +1,84 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { library } = require('./setup.cjs')
+const { drawingChoice } = require('../../src/editor/model/choices.js')
+const { insert, route } = require('../../src/editor/model/compose.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { copy, lookup } = require('../../src/editor/model/patch.js')
+const { tapRhythms, rhythmLevels } = require('../../src/editor/model/tap_rhythm.js')
+
+const note = (step, v, offset = 0) => ({ step, v, offset })
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
+
+test('One trip fits the written bar, including the swing of an odd-length pickup', () => {
+  const seq = {
+    bpm: 157,
+    steps: 19,
+    swing: 14,
+    meter: [
+      { groups: [3, 2, 2], unit: 16 },
+      { groups: [3, 3], unit: 8 }
+    ],
+    events: [note(0, 100), note(4, 90), note(7, 60, -20), note(10, 90), note(10, 120, 12)]
+  }
+  const [a, b] = tapRhythms({ pads: [], seq })
+  assert.deepEqual([a.meter, b.meter], ['7/16', '6/8'])
+  const first = rhythmLevels(a.phrases[0])
+  near(first.tapAt1, (100 * 4) / 7)
+  near(first.tapLevel1 / first.tapLevel8, 0.9)
+  const second = rhythmLevels(b.phrases[0])
+  near(second.tapAt1, 26)
+  near(second.tapAt2, 99.5)
+  near(second.tapLevel1, second.tapLevel2 * 2)
+  near(Math.hypot(second.tapLevel1, second.tapLevel2), 100)
+  assert.equal(second.tapLevel8, 0)
+})
+
+test('A continuous roll offers every strike, without empty choices or lost upbeats', () => {
+  const seq = {
+    bpm: 170,
+    steps: 32,
+    swing: 0,
+    meter: [{ groups: [4, 4], unit: 4 }],
+    events: Array.from({ length: 16 }, (_, i) => note(16 + i, 100))
+  }
+  const [{ phrases }] = tapRhythms({ pads: [], seq })
+  assert.deepEqual(
+    phrases.map((p) => [p.first, p.end, p.points.length]),
+    [
+      [16, 24, 8],
+      [24, 32, 8]
+    ]
+  )
+  const taps = rhythmLevels(phrases[1])
+  near(taps.tapAt1, 12.5)
+  near(taps.tapAt7, 87.5)
+  near(taps.tapLevel8, taps.tapLevel7)
+})
+
+test('Choosing Rim as a delay rhythm changes only the audible positions and levels', () => {
+  const p = library.get('metro').open().patch
+  const m = insert(p, null, 'echo', { sync: 1, time: 1000, tapPan1: -62, tapLevel7: 40 })
+  route(p, 'wheel', m, 'tapPan1', 62)
+  const s = new Session(p)
+  const before = copy(s.p)
+  const rim = tapRhythms(p)[0].phrases.find((r) => r.name === 'Rim')
+  const choose = () => drawingChoice(s, s.byId.get(m.id), 'Rim', rhythmLevels(rim))
+  const { key, choice } = choose()
+  assert.equal(key, 'tapLevel1')
+  const heard = choice.hear().patch
+  assert.deepEqual(s.p, before)
+  const applied = choice.commit()
+  assert.deepEqual(s.p, heard)
+  assert.ok(choose().current)
+  near(applied.tapAt1, 19.5)
+  near(applied.tapAt2, 57)
+  assert.equal(applied.tapLevel7, 0)
+  assert.equal(applied.tapLevel8, 0)
+  const expected = copy(before)
+  Object.assign(lookup(expected, m.id), rhythmLevels(rim))
+  assert.deepEqual(s.p, expected)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})

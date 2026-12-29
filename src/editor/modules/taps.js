@@ -13,6 +13,7 @@ import { drag, pair, plotField } from '../workspace/controls.js'
 import { tap, followMonitor } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
+import { chooseRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
 import { freeze } from './feedback.js'
@@ -107,7 +108,9 @@ export function taps(m) {
   function duration(at) {
     const a = ms(10 * at * times[0])
     const b = ms(10 * at * times[1])
-    return a === b ? a : a + ' / ' + b
+    if (a === b) return a
+    const unit = a.indexOf(' ')
+    return (b.endsWith(a.slice(unit)) ? a.slice(0, unit) : a) + ' / ' + b
   }
   const position = short(
     'Place tap',
@@ -127,11 +130,15 @@ export function taps(m) {
   position.setAttribute('aria-haspopup', 'listbox')
   position.setAttribute('aria-expanded', 'false')
   position.append(glyph('down'))
+  const rhythm = icon(rhythmTitle, 'note', () => chooseRhythm(rhythm, m))
+  rhythm.setAttribute('aria-haspopup', 'dialog')
+  rhythm.setAttribute('aria-expanded', 'false')
   const tools = row(
     'tap-tools',
     points.map((p) => p.solo),
     position,
     gap(),
+    rhythm,
     remove,
     add,
     freeze(m)
@@ -189,6 +196,7 @@ export function taps(m) {
     }
     handles.position()
     position.disabled = !current.at
+    rhythm.disabled = !s.p.seq.events.length
     add.disabled = !free()
     remove.disabled = !current.level.value
     paint(editor.audio?.info, true)

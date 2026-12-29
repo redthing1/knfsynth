@@ -596,7 +596,10 @@
 .plot.delay-taps .tap-level.selected {
   stroke: var(--knf-label);
 }
-@container (width < 356px) {
+@container (width < 450px) {
+  .tap-tools {
+    gap: 3px;
+  }
   .tap-tools .monitor span {
     display: none;
   }

@@ -322,11 +322,28 @@ const drawings = {
   imprint: { name: 'tone', keys: imprintBands.map((b) => b.key) }
 }
 
+export function drawingChoice(s, target, name, values) {
+  const scope = s.scopeFor(target)
+  const owner = s.owners.get(target.id)
+  const changes = Object.entries(values).filter(([k, value]) => s.val(target, k) !== value)
+  const apply = (p) => {
+    const m = lookup(p, target.id)
+    for (const [k, value] of changes) write(p, m, k, value, scope)
+    return m
+  }
+  const key =
+    target.kind === 'echo' ? delayTaps.find((t) => values[t.level])?.level : changes[0]?.[0]
+  return {
+    name,
+    key,
+    current: !changes.length,
+    choice: choice(s, owner, name, apply, destination(s, target))
+  }
+}
+
 export function drawingChoices(s, target, bundle) {
   const shape = drawings[target.kind]
   if (!shape || bundle?.processor?.kind !== target.kind) return []
-  const scope = s.scopeFor(target)
-  const owner = s.owners.get(target.id)
   const sources = bundle.strokeNames
     ? ['A', 'B'].map((stroke) => forStroke(bundle, stroke).processor)
     : [bundle.processor]
@@ -336,18 +353,10 @@ export function drawingChoices(s, target, bundle) {
     if (i && !split) break
     if (source.kind === 'imprint' && source.motion === 100) continue
     const name = 'Paste ' + shape.name + (split ? ' · ' + bundle.strokeNames[i] : '')
-    const values = shape.keys.map((k) => [k, source[k]])
-    if (source.kind === 'imprint') values.push(['motion', 0])
-    const changes = values.filter(([k, value]) => s.val(target, k) !== value)
-    if (!changes.length) continue
-    const apply = (p) => {
-      const m = lookup(p, target.id)
-      for (const [k, value] of changes) write(p, m, k, value, scope)
-      return m
-    }
-    const key =
-      source.kind === 'echo' ? delayTaps.find((t) => source[t.level])?.level : changes[0][0]
-    items.push({ name, key, choice: choice(s, owner, name, apply, destination(s, target)) })
+    const values = Object.fromEntries(shape.keys.map((k) => [k, source[k]]))
+    if (source.kind === 'imprint') values.motion = 0
+    const item = drawingChoice(s, target, name, values)
+    if (!item.current) items.push(item)
   }
   return items
 }

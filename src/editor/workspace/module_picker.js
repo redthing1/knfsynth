@@ -14,6 +14,13 @@ export function entries(list, name, options, layout) {
     layout
   )
   list.replaceChildren(items)
+  // A different bar or destination can grow the list below its anchor.
+  const dialog = list.closest('dialog[open]')
+  if (dialog) {
+    dialog.scrollTop = 0
+    const box = dialog.getBoundingClientRect()
+    if (box.bottom > innerHeight - 6) dialog.style.maxHeight = innerHeight - box.top - 6 + 'px'
+  }
 }
 
 export function showPicker(anchor, name, header, list) {

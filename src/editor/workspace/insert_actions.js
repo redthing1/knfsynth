@@ -14,6 +14,7 @@ import { listen } from './listening.js'
 import { say } from './messages.js'
 import { copyModule, pasteDrawing } from './module_items.js'
 import { open } from './navigation.js'
+import { chooseRhythm, rhythmTitle } from './rhythm_picker.js'
 
 function edit(name, change) {
   try {
@@ -202,6 +203,8 @@ function insertActions(node) {
   const list = orderActions(node, place)
   if (node.kind !== 'amp') {
     list.unshift(copyModule(node, place.part), ...pasteDrawing(node))
+    if (node.kind === 'echo' && s.p.seq.events.length)
+      list.push(cmd(rhythmTitle + '…', (anchor) => chooseRhythm(anchor, node)))
     const paths = chain.movePaths(s.p, node, place)
     if (paths.length) list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
   }
