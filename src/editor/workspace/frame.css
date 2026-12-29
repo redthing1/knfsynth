@@ -233,6 +233,11 @@ body {
     display: none;
   }
 }
+@container (width < 86px) {
+  .readout .patch-caption {
+    display: none;
+  }
+}
 .patch-caption,
 .control-scope {
   color: var(--knf-quiet);

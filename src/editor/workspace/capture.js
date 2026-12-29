@@ -2,7 +2,7 @@ import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
-import { cutTake, takePart } from '../model/capture.js'
+import { cutTake, takePart, tablePart, selectedCut } from '../model/capture.js'
 import { newPart } from './build.js'
 import { get, editor } from './context.js'
 import { motion } from './live.js'
@@ -14,11 +14,21 @@ export function captureKey(key) {
   if (recording) recording.key ??= key
 }
 
+export function fromCut(m) {
+  return cmd('Add Wavetable from cut', () => {
+    try {
+      newPart((s) => tablePart(s, selectedCut(s, m)))
+    } catch (e) {
+      say(e.message)
+    }
+  })
+}
+
 function useTake(anchor) {
   const take = ready
-  const add = (grains) => {
+  const add = (create) => {
     try {
-      newPart((s) => takePart(s, take, grains))
+      newPart(create)
       ready = null
       showCapture()
     } catch (e) {
@@ -26,8 +36,9 @@ function useTake(anchor) {
     }
   }
   openCommands(anchor, take.title, [
-    cmd('Add Sample', () => add(false)),
-    cmd('Add Grains', () => add(true))
+    cmd('Add Sample', () => add((s) => takePart(s, take, false))),
+    cmd('Add Grains', () => add((s) => takePart(s, take, true))),
+    cmd('Add Wavetable', () => add((s) => tablePart(s, take)))
   ])
 }
 

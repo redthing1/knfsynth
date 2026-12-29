@@ -1,9 +1,10 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { library } = require('./setup.cjs')
+const { library, math, renderNote } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
-const { cutTake, takePart } = require('../../src/editor/model/capture.js')
+const { cutTake, takePart, tablePart, selectedCut } = require('../../src/editor/model/capture.js')
+const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
 
@@ -44,4 +45,62 @@ test('Printing a drum stroke shares the recording and leaves the other stroke al
   assert.equal(s.val(b, 'on'), 1)
   s.select(s.pad, 'A')
   assert.equal(s.val(b, 'on'), 0)
+})
+
+const tone = (rate, fn) => Float32Array.from({ length: rate / 3 }, (_, i) => fn(i / rate))
+const sine = (hz, t) => Math.sin(2 * Math.PI * hz * t)
+function level(samples, harmonic) {
+  const bins = math.cycleSpectrum(samples)
+  return 2 * Math.hypot(bins[2 * harmonic], bins[2 * harmonic + 1])
+}
+
+test('A held pitch yields one tunable frame, including a quiet or missing fundamental', () => {
+  for (const [rate, hz] of [
+    [44100, 1975],
+    [48000, 55],
+    [96000, 329.63]
+  ]) {
+    const samples = tone(rate, (t) => 0.2 * sine(hz, t))
+    const { frames } = extractTable({ rate, samples }).cycles.rows[0]
+    assert.equal(frames.length, 1)
+    assert.ok(level(frames[0].samples, 1) > 0.55)
+    assert.ok(level(frames[0].samples, 2) < 0.002)
+  }
+  const rate = 48000
+  const samples = tone(rate, (t) => 0.6 * sine(440, t) + 0.3 * sine(660, t))
+  const { frames } = extractTable({ samples, rate }).cycles.rows[0]
+  assert.equal(frames.length, 1)
+  const [wave] = frames
+  assert.ok(level(wave.samples, 1) < 0.001)
+  assert.ok(Math.abs(level(wave.samples, 2) / level(wave.samples, 3) - 2) < 0.01)
+})
+
+test('The sample cut sets frame order and travel. An extracted oscillator can stand alone.', () => {
+  const rate = 48000
+  const samples = tone(rate, (t) => 0.4 * sine(260, t) + t * sine(520, t))
+  const s = new Session(library.get('init').open().patch)
+  const source = takePart(s, cutTake({ samples, rate }, 'Rise', 60), false).sources[0]
+  source.start = 95
+  source.end = 10
+  const cut = selectedCut(s, source)
+  const layer = tablePart(s, cut)
+  const table = layer.sources[0]
+  const { frames } = table.cycles.rows[0]
+  assert.ok(frames.length >= 2 && frames.length <= 8)
+  assert.equal(table.clock, 0)
+  assert.ok(table.time > 200 && table.time < 285)
+  assert.ok(level(frames[0].samples, 2) > 3 * level(frames.at(-1).samples, 2))
+  s.p.parts = [layer]
+  const file = media.pack(s.p)
+  assert.equal(file.recordings, undefined)
+  const original = renderNote(s.p, { keys: [60], frames: 15000 })
+  const copy = renderNote(media.open(file).patch, { keys: [60], frames: 15000 })
+  assert.ok(original.some((x) => Math.abs(x) > 0.01))
+  assert.deepEqual(copy, original)
+})
+
+test('A click has no stable cycle to turn into a wavetable', () => {
+  const samples = new Float32Array(12000)
+  samples[4500] = 1
+  assert.throws(() => extractTable({ samples, rate: 48000 }), /Grains/)
 })

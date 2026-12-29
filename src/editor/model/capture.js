@@ -2,6 +2,8 @@ import { defs } from '../../knf/patch/catalog.js'
 import { clamp } from './patch.js'
 import { media } from './material.js'
 import { addPart } from './compose.js'
+import { extractTable } from './extract.js'
+import { sampleCut } from './wavetable.js'
 
 // Leave the gaps between hits alone. Keep a millisecond either side
 // of the audible region so a soft entrance doesn't turn into a click.
@@ -56,4 +58,14 @@ export function takePart(s, take, grains) {
   const amp = { a: grains ? 5 : 0.1, s: 100, r: grains ? 180 : 12 }
   if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * samples.length) / rate))
   return addPart(s.p, 'take', grains ? 'Grains' : 'Sample', s.pad, src, amp)
+}
+
+export function selectedCut(s, m) {
+  const { samples, rate } = media.frames.get(s.val(m, 'asset').id)
+  return { samples: sampleCut(samples, s.val(m, 'start'), s.val(m, 'end')), rate }
+}
+
+export function tablePart(s, take) {
+  const source = extractTable(take)
+  return addPart(s.p, 'table', 'Wavetable', s.pad, { ...source, level: 42 })
 }

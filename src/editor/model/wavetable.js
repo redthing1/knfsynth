@@ -122,12 +122,16 @@ function line(samples, a, b, scale = 1) {
 }
 
 // include both boundaries as in sample playback. never reverse the original.
-export function readPeriod(samples, start = 0, end = 100, size = limits.cycleSamples) {
+export function sampleCut(samples, start, end) {
   const point = (percent) => Math.round(((samples.length - 1) * percent) / 100)
   const a = point(start)
   const b = point(end)
   const cut = samples.subarray(Math.min(a, b), Math.max(a, b) + 1)
-  const wave = math.period(a <= b ? cut : cut.slice().reverse(), size)
+  return a <= b ? cut : cut.slice().reverse()
+}
+
+export function readPeriod(samples, start = 0, end = 100, size = limits.cycleSamples) {
+  const wave = math.period(sampleCut(samples, start, end), size)
   const peak = Math.max(1, ...wave.map(Math.abs))
   if (!Number.isFinite(peak)) throw Error('Invalid audio samples')
   return Array.from(wave, (x) => level(x / peak))
