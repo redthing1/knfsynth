@@ -11,7 +11,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
 import { build } from './create.js'
-import { addSource } from './compose.js'
+import { addMod, addSource } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint } from './imprint.js'
 import { forStroke } from './selection.js'
@@ -169,6 +169,32 @@ export function modulationChoice(s, kind, to, key, amount) {
       return s.newConnection(source, to, key, p, amount)
     },
     destination(s, s.byId.get(to))
+  )
+}
+
+// Replacing an existing curve leaves its clock, duration and routes alone.
+// A new one takes its timing from the cut and can be wired in the same edit.
+export function contourChoice(s, curve, { m, key } = {}, amount, signed = false) {
+  const replacing = m && !key
+  return choice(
+    s,
+    s.owners.get(m?.id),
+    replacing ? 'Replace curve' : key ? 'Connect ' + curve.name : 'Add Contour',
+    (p) => {
+      if (replacing) {
+        const target = lookup(p, m.id)
+        target.line = copy(curve.line)
+        return target
+      }
+      const { name, ...settings } = curve
+      const mod = addMod(p, 'contour', name, copy(settings))
+      if (key) {
+        const link = s.newConnection(mod, m.id, key, p, amount)
+        if (signed) link.scale = 1
+      }
+      return mod
+    },
+    destination(s, m)
   )
 }
 

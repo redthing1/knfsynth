@@ -434,6 +434,13 @@ export function plots(api) {
       if (!wave) throw Error('Invalid wavetable cycle')
       return new Float32Array(buffer, wave, size)
     },
+    followCut(samples, rate, settings, stride = 1) {
+      if (!(rate > 0 && Number.isInteger(stride) && stride > 0)) throw Error('Invalid timing')
+      writeCut(samples)
+      set('follower', settings)
+      const ptr = api.sampled_motion(rate, stride)
+      return new Float32Array(buffer, ptr, Math.ceil(samples.length / stride)).slice()
+    },
     imprint(samples, rate, release) {
       writeCut(samples)
       const start = api.sampled_tone(rate, release) / 8

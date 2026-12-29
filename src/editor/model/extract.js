@@ -11,9 +11,12 @@ function offset(a, centre, b) {
 
 // McLeod's normalised square difference. Search a lower-rate copy for
 // strong repeats, then refine the winning delay against the actual samples.
-function period(samples, rate, at) {
-  const stride = Math.max(1, Math.round(rate / 12000))
-  const n = Math.floor(Math.min(samples.length, rate * 0.085) / stride)
+export function period(samples, rate, at, span) {
+  // The extra windows in a pitch track only need to resolve low notes.
+  // Keep the search size bounded. A single cycle read uses full resolution.
+  const resolution = span ? Math.min(12000, 240 / span) : 12000
+  const stride = Math.max(1, Math.round(rate / resolution))
+  const n = Math.floor(Math.min(samples.length, rate * (span ?? 0.085)) / stride)
   const first = clamp(at - Math.floor((n * stride) / 2), 0, samples.length - n * stride)
   const input = samples.subarray(first, first + n * stride)
   const low = new Float32Array(n)

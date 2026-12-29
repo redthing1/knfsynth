@@ -1,0 +1,149 @@
+'use strict'
+const assert = require('node:assert/strict')
+const test = require('node:test')
+const { library } = require('./setup.cjs')
+const { motionTrace, motionContour } = require('../../src/editor/model/captured_motion.js')
+const { contourChoice } = require('../../src/editor/model/choices.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { validate } = require('../../src/editor/model/material.js')
+const { limits } = require('../../src/knf/patch/catalog.js')
+
+function wave(rate, secs, freq, fn, amplitude = (t) => 1) {
+  let p = 0
+  const samples = Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => {
+    const t = i / rate
+    p += (freq * 2 ** (fn(t) / 12)) / rate
+    return (
+      (0.47 * Math.sin(2 * Math.PI * p) +
+        0.23 * Math.sin(4 * Math.PI * p) +
+        0.16 * Math.sin(6 * Math.PI * p)) *
+      amplitude(t)
+    )
+  })
+  return { samples, rate }
+}
+
+test('level keeps the body and relative accents, transient favours the edge', () => {
+  const take = wave(
+    48000,
+    0.55,
+    192,
+    () => 0,
+    (t) => (t < 0.22 ? 0.5 : t > 0.3 && t < 0.42 ? 1 : 0)
+  )
+  const level = motionTrace(take, 'Level'),
+    hit = motionTrace(take, 'Transient')
+  const peak = (tr, from, to) =>
+    Math.max(
+      ...tr.points.filter((p) => p.at * tr.time >= from && p.at * tr.time < to).map((p) => p.level)
+    )
+  for (const tr of [level, hit]) {
+    assert.equal(tr.time, 550)
+    assert.ok(peak(tr, 0, 25) > 0.45 && peak(tr, 0, 25) < 0.6)
+    assert.ok(peak(tr, 280, 296) < 0.05)
+    assert.ok(peak(tr, 300, 335) > 0.99)
+    const { held } = motionContour(tr, 8).line
+    assert.equal(held.length, 8)
+    assert.equal(held[0].at, 0)
+    assert.equal(held.at(-1).at, 1)
+    assert.ok(held.some((p) => p.level > 0.9 && p.at * tr.time < 315))
+  }
+  assert.ok(peak(level, 120, 180) > 0.46)
+  assert.ok(peak(hit, 120, 180) < 0.24)
+})
+
+test('glide keeps the played interval and resting pitch across sample rates', () => {
+  const down = (t) => 8 * Math.max(0, 1 - t / 0.22)
+  for (const [freq, rate] of [
+    [50, 44100],
+    [125, 48000],
+    [330, 96000]
+  ]) {
+    const tr = motionTrace(wave(rate, 0.4, freq, down), 'Pitch')
+    assert.ok(Math.abs(tr.home - 69 - 12 * Math.log2(freq / 440)) < 0.04)
+    assert.ok(tr.depth > 7.2 && tr.depth <= 8.01)
+    for (const p of tr.points.slice(1, -1))
+      assert.ok(Math.abs((2 * p.level - 1) * tr.depth - down(0.4 * p.at)) < 0.24)
+    const { held, release } = motionContour(tr).line
+    assert.ok(held.length <= 7)
+    assert.equal(held.at(-1).level, 0.5)
+    assert.equal(release.at(-1).level, 0.5)
+  }
+})
+
+test('pitch keeps real vibrato and interval changes without following a brief overtone', () => {
+  const oct = (length) =>
+    motionTrace(
+      wave(44100, 0.6, 200, (t) => (t >= 0.16 && t < 0.16 + length ? 12 : 0)),
+      'Pitch'
+    )
+  assert.throws(() => oct(0.017), /Steady pitch/)
+  assert.ok(Math.abs(oct(0.14).depth - 12) < 0.02)
+  const vibrato = motionTrace(
+    wave(48000, 1, 220, (t) => 0.25 * Math.sin(10 * Math.PI * t)),
+    'Pitch'
+  )
+  assert.ok(Math.abs(vibrato.depth - 0.25) < 0.01)
+  assert.ok(motionContour(vibrato).line.held.length <= limits.frames)
+})
+
+test('no invented motion from a silent cut, steady tone or noise', () => {
+  const rate = 48000
+  const take = { rate, samples: new Float32Array(rate / 3) }
+  for (const type of ['Level', 'Transient']) assert.throws(() => motionTrace(take, type), /sound/)
+  assert.throws(
+    () =>
+      motionTrace(
+        wave(rate, 0.3, 330, () => 0),
+        'Pitch'
+      ),
+    /Steady pitch/
+  )
+  let seed = 7
+  for (let i = 0; i < take.samples.length; i++)
+    take.samples[i] = (seed = (Math.imul(1664525, seed) + 1013904223) | 0) / 2147483648
+  assert.throws(() => motionTrace(take, 'Pitch'), /No clear pitch/)
+})
+
+test('a wired bend auditions and commits the same ordinary curve and route in one edit', () => {
+  const s = new Session(library.get('init').open().patch)
+  const m = s.p.parts[0].sources[0]
+  const before = copy(s.p)
+  const trace = motionTrace(
+    wave(48000, 0.48, 290, (t) => 6 * Math.max(0, 1 - t / 0.2)),
+    'Pitch'
+  )
+  const curve = motionContour(trace)
+  const choice = contourChoice(s, curve, { m, key: 'pitch' }, trace.depth, true)
+  const preview = choice.hear()
+  assert.deepEqual(s.p, before)
+  const source = choice.commit()
+  assert.deepEqual(s.p, preview.patch)
+  assert.equal(source.time, 480)
+  const link = s.p.links.at(-1)
+  assert.equal(link.from, source.id)
+  assert.equal(link.scale, 1)
+  assert.equal(link.amount, trace.depth)
+  const level = motionContour(
+    motionTrace(
+      wave(44100, 0.21, 110, () => 0),
+      'Level'
+    ),
+    4
+  )
+  const next = contourChoice(s, level, { m: source })
+  assert.deepEqual(next.hear().patch.mods.at(-1).line, level.line)
+  next.commit()
+  assert.equal(source.time, 480)
+  assert.deepEqual(source.line, level.line)
+  assert.deepEqual(s.p.links.at(-1), link)
+  validate(s.p)
+  s.undo()
+  assert.deepEqual(s.p, preview.patch)
+  s.undo()
+  assert.deepEqual(s.p, before)
+  const detached = contourChoice(s, level).commit()
+  assert.equal(detached.time, 210)
+  assert.equal(s.p.links.length, before.links.length)
+})

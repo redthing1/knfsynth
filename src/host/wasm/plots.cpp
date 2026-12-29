@@ -879,6 +879,27 @@ const float* sampled_cycle(unsigned size) KNF_EXPORT(sampled_cycle) {
   return cycles.front().samples.data();
 }
 
+const float* sampled_motion(double rate, unsigned stride) KNF_EXPORT(sampled_motion) {
+  dsp::follower detector;
+  detector.tune(read(module_kind::follower), rate);
+  // The recording has already been copied into a private analysis buffer.
+  // Keep the peak in each slice, just as a live input does between ticks.
+  unsigned n = 0, i = 0;
+  double peak = 0;
+  for (const float x : cut) {
+    peak = std::max(peak, detector.step(std::abs(x)));
+    if (++i == stride) {
+      cut[n++] = float(peak);
+      i = 0;
+      peak = 0;
+    }
+  }
+  if (i) {
+    cut[n] = float(peak);
+  }
+  return cut.data();
+}
+
 const double* sampled_tone(double rate, double release) KNF_EXPORT(sampled_tone) {
   dsp::imprint reader;
   reader.analyse(cut, rate, release);

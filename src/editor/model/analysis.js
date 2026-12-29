@@ -21,6 +21,10 @@ export function powerSpectrum(samples, window, stride, size) {
 
 function distance(key, x, a, b) {
   const t = b ? (x.at - a.at) / (b.at - a.at) : 0
+  if (typeof x[key] === 'number') {
+    const y = b ? (1 - t) * a[key] + t * b[key] : a[key]
+    return (x[key] - y) ** 2
+  }
   let energy = 0
   for (let i = 0; i < x[key].length; i++) {
     const y = b ? (1 - t) * a[key][i] + t * b[key][i] : a[key][i]
