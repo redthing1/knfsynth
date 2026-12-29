@@ -175,6 +175,30 @@ test('Shimmer auditions, edits and undoes as a Room with one processor in its ta
   assert.deepEqual(s.p, start)
 })
 
+test('Flange sweeps across a fixed head and nulls when the two heads coincide', () => {
+  const s = sound('init')
+  const find = (slots) => insertOptions(null, slots).find((o) => o.processor?.name === 'Flange')
+  assert.equal(find(4), undefined)
+  const choice = insertChoice(s, null, find(5))
+  const trial = choice.hear().patch
+  const pair = choice.commit()
+  assert.deepEqual(s.p, trial)
+  const [a, b] = pair.lanes
+  const fixed = a.fx[0]
+  const sweep = b.fx[0]
+  assert.equal(fixed.depth, 0)
+  assert.equal(sweep.time + sweep.depth, fixed.time)
+  pair.mix = 100
+  const hear = () => play(s.p)(24000).samples
+  const moving = hear()
+  Object.assign(sweep, { time: fixed.time, depth: 0 })
+  const cancelled = hear()
+  assert.ok(cancelled.every((x) => x === 0))
+  assert.ok(difference(moving, cancelled) > 0.01)
+  b.invert = 0
+  assert.ok(difference(hear(), cancelled) > 0.01)
+})
+
 test('each offered input opens at the same tuning and survives one edit and a round trip', () => {
   for (const kind of oscillators) {
     for (const [mode, link] of audioLinks.entries()) {

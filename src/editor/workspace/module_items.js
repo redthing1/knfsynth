@@ -67,8 +67,11 @@ export function insertItem(place, option) {
   }
   const item = moduleItem(name, choice, show)
   if (option.processor) {
-    const { fx, kind: parent } = option.processor
-    item.hint = [parent, ...fx.map((m) => m.kind)].map((id) => labels[id]).join(' + ')
+    const { fx, lanes } = option.processor
+    const describe = (stages) => stages.map((m) => labels[m.kind]).join(' + ')
+    item.hint = lanes
+      ? lanes.map((lane) => describe(lane.fx)).join(' ∥ ')
+      : describe([option.processor, ...fx])
   }
   return { ...item, effect: name }
 }
@@ -165,7 +168,7 @@ function changes(m, { parked, wires, followers, disconnect, band, driver }) {
 const linkCount = (count) => count + (count === 1 ? ' link' : ' links')
 
 export function exchangeItems(m, types) {
-  const inspect=inspectModels(m,types)
+  const inspect = inspectModels(m, types)
   const options = types.map((kind) => {
     const choice = exchangeChoice(editor.session, m, kind)
     const item = moduleItem(labels[kind], choice)

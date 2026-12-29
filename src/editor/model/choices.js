@@ -393,6 +393,20 @@ function shimmer() {
   return copyInsert(p, room)
 }
 
+function flange() {
+  const p = build('Flange')
+  const pair = insert(p, null, 'parallel', { name: p.name, mix: 82 })
+  const [reference, sweep] = pair.lanes
+  reference.name = 'Head 1'
+  sweep.name = 'Head 2'
+  sweep.invert = 1
+  const voice = { type: 0, rate: 0.16, spread: 0, cut: 20, mix: 100 }
+  // The moving head passes the fixed one twice each turn.
+  insert(p, reference, 'chorus', { ...voice, name: 'Fixed', time: 2.5, depth: 0 })
+  insert(p, sweep, 'chorus', { ...voice, name: 'Sweep', time: 0.5, depth: 2 })
+  return copyInsert(p, pair)
+}
+
 export function imprintChoice(s, source, target) {
   const settings = heldImprint(source)
   return choice(
@@ -494,9 +508,13 @@ export function insertOptions(part, slots) {
   if (slots <= 0) return []
   const options = [...effectsFor(part)]
   if (!part) {
-    const sound = shimmer()
-    if (chain.accepts(part, slots, chain.requirements(sound.processor)))
-      options.splice(options.indexOf(sound.processor.kind) + 1, 0, sound)
+    for (const [after, sound] of [
+      ['room', shimmer()],
+      ['chorus', flange()]
+    ]) {
+      if (chain.accepts(part, slots, chain.requirements(sound.processor)))
+        options.splice(options.indexOf(after) + 1, 0, sound)
+    }
   }
   return options
 }

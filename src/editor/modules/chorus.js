@@ -43,7 +43,9 @@ export function chorus(m) {
       rail(lines)
       taps(points)
     })
-    plot.text(+voices[0].start.toFixed(1) + '–' + +voices.at(-1).end.toFixed(1) + ' ms')
+    const min = +voices[0].start.toFixed(2)
+    const max = +voices.at(-1).end.toFixed(2)
+    plot.text((min === max ? min : min + '–' + max) + ' ms')
   }
   live(plot, () => paint(null))
   activePlot(plot, m, paint)
