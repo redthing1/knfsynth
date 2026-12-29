@@ -1,5 +1,5 @@
 import { div, short } from '../fabric/elements.js'
-import { optionList, popup } from '../fabric/menu.js'
+import { optionList, popup, positionPopup } from '../fabric/menu.js'
 import { endAudition, listening } from './audition.js'
 
 export function entries(list, name, options, layout) {
@@ -19,8 +19,8 @@ export function entries(list, name, options, layout) {
   const dialog = list.closest('dialog[open]')
   if (dialog) {
     dialog.scrollTop = 0
-    const box = dialog.getBoundingClientRect()
-    if (box.bottom > innerHeight - 6) dialog.style.maxHeight = innerHeight - box.top - 6 + 'px'
+    const { left, top } = dialog.getBoundingClientRect()
+    positionPopup(dialog, left, top)
   }
 }
 
@@ -48,12 +48,17 @@ export function effectList(name, describe) {
     for (const item of items) if (item.trial) item.trial.loop = loop
 
     const columns = innerWidth >= 600 && items.length > 11 ? 2 : 1
-    entries(list, name, items, { columns, visit })
-    visit(next || items[0])
+    const selected = next || items.find((o) => o.current) || items[0]
+    entries(list, name, items, { columns, visit, focus: items.indexOf(selected) })
+    visit(selected)
     if (next?.trial) next.trial.play()
     else endAudition()
   }
-  return { list, replace, refresh: () => loop.current?.refresh() }
+  function refresh() {
+    update()
+    loop.current?.refresh()
+  }
+  return { list, replace, refresh }
 }
 
 export function showPicker(anchor, name, header, list) {

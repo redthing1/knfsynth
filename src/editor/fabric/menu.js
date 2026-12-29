@@ -1,5 +1,10 @@
 import { button, row, span } from './elements.js'
 
+export function positionPopup(dialog, x, y) {
+  dialog.style.left = Math.max(6, Math.min(innerWidth - dialog.offsetWidth - 6, x)) + 'px'
+  dialog.style.top = Math.max(6, Math.min(innerHeight - dialog.offsetHeight - 6, y)) + 'px'
+}
+
 // native top-layer dialogs escape panel clipping and inherit the window theme.
 function popup(anchor, title, child, point) {
   const dialog = document.createElement('dialog')
@@ -30,8 +35,7 @@ function popup(anchor, title, child, point) {
   const y = point?.y ?? box.bottom + 4
   const above = point ? y - dialog.offsetHeight : box.top - dialog.offsetHeight - 4
   const top = y + dialog.offsetHeight <= innerHeight - 6 ? y : above
-  dialog.style.left = Math.max(6, Math.min(innerWidth - dialog.offsetWidth - 6, x)) + 'px'
-  dialog.style.top = Math.max(6, top) + 'px'
+  positionPopup(dialog, x, top)
   return dialog
 }
 
