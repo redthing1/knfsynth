@@ -505,9 +505,11 @@ const defs = {
     damp: { ...range('Damp', 38), hint: 'Fade high tones faster' },
     position: number('Pick', 21, 2, 50, '%', 48, {
       digits: 1,
+      detents: [8, 6, 5, 4, 3, 2].map((d) => 100 / d),
       hint: '50% is the centre'
     }),
-    mix: range('Mix', 100)
+    mix: range('Mix', 100),
+    stiffness: { ...range('Stiffness'), hint: 'Stretch upper modes' }
   },
   body: {
     on: toggle,
@@ -813,6 +815,7 @@ const optionalPorts = {
     'odd',
     ...Object.values(groupPath)
   ],
+  string: ['stiffness'],
   body: Object.keys(bridgeControls),
   filter: ['trim'],
   transistor: ['feedback'],

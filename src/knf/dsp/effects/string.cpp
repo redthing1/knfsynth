@@ -13,6 +13,16 @@ namespace {
 constexpr double attenuation_60db = 3 * std::numbers::ln10;
 constexpr double minimum_hz = port(module_kind::string, "tune")->minimum;
 constexpr unsigned loop_width = 14;
+constexpr unsigned sections = dispersion_filter::sections;
+
+double dispersion_room(const string_tuning& p) noexcept {
+  // even a flat allpass costs one sample. leave a full interpolation window.
+  return std::max(0., 1 - p.phase - (.5 * loop_width + sections) / p.period);
+}
+
+double dispersion_delay(const string_tuning& p) noexcept {
+  return p.dispersive() ? sections + p.period * p.dispersion : 0;
+}
 
 constexpr unsigned capacity(double rate) noexcept {
   return std::bit_ceil(unsigned(rate / minimum_hz) + loop_width / 2 + 1);
@@ -147,11 +157,14 @@ struct bridge {
   tap<loop_width> loop;
   tap<8> forward, backward;
   energy_limit limit;
+  dispersion_filter scatter;
   double delay, pole, input;
+  double motion_gain{1};
+  bool prime{};
 
   void set_loop(const string_tuning& p) noexcept {
     // even during a fast slide, every tap in the feedback path must be in the past.
-    delay = std::max(.5 * loop_width, p.period * (1 - p.phase));
+    delay = std::max(.5 * loop_width, p.period * (1 - p.phase) - dispersion_delay(p));
     loop.place(delay);
 
     // evaluate sin(theta + omega) as an increment of sin(theta) for long
@@ -160,6 +173,26 @@ struct bridge {
     const auto [h, k] = signal::sine.quadrature(.5 / p.period);
     pole = p.radius * s / (s + 2 * h * (k * c - h * s));
     input = (1 - pole) * p.feedback;
+
+    scatter = p.dispersive() ? dispersion_filter(p.dispersion - p.lag, p.radius, h, k)
+                             : dispersion_filter{};
+  }
+
+  double read(const history& tape, dispersion_filter::memory& state) const noexcept {
+    const double wave = loop.read(tape);
+    if (!scatter.active()) {
+      return wave;
+    }
+    if (prime) [[unlikely]] {
+      // at zero stiffness the cascade is a pure delay. recover its samples
+      // when engaging it on an already ringing string.
+      auto prior = loop;
+      for (auto& value : state) {
+        ++prior.first;
+        value = prior.read(tape);
+      }
+    }
+    return scatter.run(motion_gain * wave, state);
   }
 
   void set_pick(const string_tuning& p) noexcept {
@@ -186,10 +219,28 @@ struct bridge {
       slide(now.period, target.period, .45);
       limit = energy_limit(now.period);
     }
-    if (retune || now.phase != target.phase || now.radius != target.radius ||
+    prime = false;
+    motion_gain = 1;
+    const bool bending = now.dispersion != target.dispersion || now.lag != 0;
+    if (retune || now.phase != target.phase || bending || now.radius != target.radius ||
         now.feedback != target.feedback) {
       slide(now.phase, target.phase, .25 / now.period);
       now.phase = std::min(now.phase, .25 - .5 / now.period);
+      if (bending || now.dispersion > 0) {
+        prime = !now.dispersive();
+        const double old = now.dispersion;
+        const double room = dispersion_room(now);
+        slide(now.dispersion, target.dispersion, .2 / now.period);
+        now.dispersion = std::min(now.dispersion, room);
+
+        // centre phase changes halfway through the cascade's group delay.
+        // scale by the read speed so the moving tap doesn't pump the note.
+        const double delta = now.dispersion - old;
+        now.lag += delta;
+        signal::smooth(now.lag, 0, scatter.follow);
+        now.lag = std::max(now.lag, now.dispersion - room);
+        motion_gain = std::sqrt(1 + delta * now.period);
+      }
       signal::smooth(now.radius, target.radius, amount);
       signal::smooth(now.feedback, target.feedback, amount);
       set_loop(now);
@@ -235,7 +286,15 @@ string_tuning::string_tuning(const control_values& m, double key, double rate) n
   phase = angle / signal::tau;
   radius = std::exp(-loss);
 
-  const double amplitude = std::exp(-loss * period * (1 - phase));
+  if (m.stiffness() > 0) {
+    const double extra = dispersion_filter::extra_phase(period, m.stiffness() * .01);
+    dispersion = std::clamp(extra, 0., dispersion_room(*this));
+  }
+  double amplitude = std::exp(-loss * period * (1 - phase) + loss * dispersion_delay(*this));
+  if (dispersive()) {
+    const auto [h, k] = signal::sine.quadrature(.5 / period);
+    amplitude /= dispersion_filter(dispersion, radius, h, k).gain(radius, h);
+  }
   const double denominator = std::sin(2 * half + angle) - radius * std::sin(angle);
   feedback = std::min(1., amplitude * std::sin(2 * half) / denominator);
 }
@@ -246,7 +305,12 @@ string_partial string_tuning::partial(unsigned number, double rate) const noexce
   }
   const bridge path(*this);
   const double turns = signal::tau * number;
-  const double angle = (turns - signal::tau * phase) / path.delay;
+  double rotation = turns - signal::tau * phase;
+  if (dispersive()) {
+    const auto z = std::polar(1 / radius, -turns / period);
+    rotation += path.scatter.log_response(z).imag();
+  }
+  const double angle = rotation / path.delay;
   if (angle >= signal::pi + signal::pi / path.delay) {
     return {};
   }
@@ -261,6 +325,11 @@ string_partial string_tuning::partial(unsigned number, double rate) const noexce
     const auto low = 1. - path.pole * z;
     const auto correction = std::exp((path.delay - path.loop.first) * pole);
     auto residual = std::log(path.input * value * correction / low) - path.delay * pole;
+    auto delay = double(path.loop.first) + moment / value + path.pole * z / low;
+    if (dispersive()) {
+      residual += path.scatter.log_response(z);
+      delay += path.scatter.delay(z);
+    }
     residual.imag(residual.imag() + turns);
     if (std::norm(residual) < 1e-18) {
       if (pole.real() >= 0 || pole.imag() <= 0 || pole.imag() >= signal::pi ||
@@ -275,7 +344,6 @@ string_partial string_tuning::partial(unsigned number, double rate) const noexce
       const double decay = -attenuation_60db * 1000 / (rate * pole.real());
       return {hz, .5 * std::abs(pickup(path.forward) - pickup(path.backward)), decay};
     }
-    const auto delay = double(path.loop.first) + moment / value + path.pole * z / low;
     pole += residual / delay;
   }
   return {};
@@ -323,7 +391,7 @@ void string_state::run(
     auto& c = sides[side];
     auto* data = line.get() + side * size;
     const history tape{line.get(), data, head, filled, side ? separate : filled, size - 1};
-    const double delayed = connection.loop.read(tape);
+    const double delayed = connection.read(tape, c.scatter);
     c.low = connection.pole * c.low + connection.input * delayed;
 
     const double incident = bandlimit(input, c.band) + c.low;
@@ -357,6 +425,9 @@ void string_state::run(
     settle(side.low);
     std::for_each(side.power.begin(), side.power.end(), settle);
     std::for_each(side.band.begin(), side.band.end(), settle);
+    if (current.dispersive()) {
+      std::for_each(side.scatter.begin(), side.scatter.end(), settle);
+    }
   }
 }
 

@@ -23,6 +23,23 @@ test('String shows the position notches and actual upper-mode loss at a played n
   assert.ok(muted[1].level > 0.99)
 })
 
+test('A stiffer string stretches the ringing modes past the same pick notch', () => {
+  const string = { position: 17.3, damp: 22, decay: 1860 }
+  const modes = (stiffness) => math.stringModes({ ...string, stiffness }, 60, 48000, 8)
+  const loose = modes(0)
+  const stiff = modes(100)
+
+  assert.ok(Math.abs(stiff[0].frequency - loose[0].frequency) < 0.001)
+  assert.ok(Math.abs(stiff[0].decay - loose[0].decay) < 0.1)
+  assert.ok(stiff[7].frequency > 1.2 * loose[7].frequency)
+  assert.ok(stiff[7].decay < 0.6 * loose[7].decay)
+  assert.ok(loose[4].level > loose[5].level)
+  assert.ok(stiff[4].level < stiff[5].level)
+
+  // opening a patch saved before stiffness should also clear the preview.
+  assert.deepEqual(math.stringModes(string, 60, 48000, 8), loose)
+})
+
 test('A string and a resonator keep the same note and remember their own geometry', () => {
   const p = library.get('thrum').open().patch
   const part = p.parts[0]
