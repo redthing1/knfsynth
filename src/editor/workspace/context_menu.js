@@ -13,6 +13,7 @@ import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { names, subjectAt } from './subjects.js'
 import { follow } from './navigation.js'
+import { tapAction } from './mod_tap.js'
 import { keepWave } from './cycle_picker.js'
 import { shapeFromTake } from './capture.js'
 
@@ -32,6 +33,10 @@ function parameterActions(p) {
     })
     const shape = shapeFromTake(m, key)
     if (shape) actions.push(shape)
+  }
+  if ((m.kind === 'wire' && key === 'depth') || (m.driver && key === 'fm')) {
+    const action = tapAction(m)
+    if (action) actions.push(action)
   }
   const tuning = intervalAction(p)
   if (tuning) actions.push(tuning)

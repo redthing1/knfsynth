@@ -53,6 +53,9 @@
 .knf .audio-wire:has(.mod-slot, .add-insert) {
   --mod-slot: auto;
 }
+.knf .audio-wire .mod-slot {
+  max-width: 75px;
+}
 .knf .audio-wire:not(:only-child) {
   --wire-display: minmax(44px, 0.95fr);
   padding-block: 2px;
@@ -68,6 +71,7 @@
 .knf .audio-wire + .audio-wire {
   border-top: 1px solid var(--knf-edge);
 }
+.knf .tap-name,
 .knf .wire-node,
 .knf .wire-self,
 .knf .wire-owner {

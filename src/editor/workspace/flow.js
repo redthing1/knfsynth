@@ -7,7 +7,7 @@ import { chain } from '../model/chain.js'
 import { chainNodes, pathsOf, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { oscillatorLines, audioGraph, wireBetween } from '../model/oscillators.js'
-import { linkMode, modOutput, modTargets, receiving } from './driver.js'
+import { linkMode, modOutput, modPath, modTargets, receiving } from './driver.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
@@ -107,31 +107,29 @@ function series(list, b, continued = false, path = []) {
   })
 }
 
-function drive(b, from, to) {
-  const wire = wireBetween(b, from, to)
-  const fx = !linkMode(wire).clock && from.modFx
-  return [...(fx ? series(fx, b, true) : []), edge(from, to)]
+function drive(b, from, to, shared = null) {
+  const fx = modPath(from, wireBetween(b, from, to))
+  const steps = shared == null ? series(fx, b, true) : series(fx.slice(shared), b)
+  return [...steps, edge(from, to)]
 }
 
 function filterFeed(b, source, fx) {
   return [
     shortcut(source, b),
-    ...series(source.modFx || [], b, true),
+    ...series(modPath(source, fx), b, true),
     filterLink(source, fx),
     shortcut(fx, b)
   ]
 }
 
-function feedPath(b, steps, plus, shared = false) {
+function feedPath(b, steps, plus, shared = null) {
   const nodes = []
   for (const [i, { node, inputs }] of steps.entries()) {
-    if (!i && shared) continue
+    if (!i && shared != null) continue
     const from = steps[i - 1]?.node
     const lead = !from
       ? plus && span('connector', '+')
-      : shared && i === 1
-        ? edge(from, node)
-        : drive(b, from, node)
+      : drive(b, from, node, i === 1 ? shared : null)
     const choose = inputs.length > 1 && junction(node, inputs)
     nodes.push(row('flow-step', lead, shortcut(node, b), choose))
   }
@@ -162,8 +160,10 @@ function sourcePaths(b, outputs, lines) {
       continue
     }
     items.push(...feedPath(b, paths[0].slice(0, 1), items.length > 0))
-    const taps = paths.map((steps) => row('flow-tap', feedPath(b, steps, false, true)))
-    items.push(...series(head.modFx || [], b, true), row('flow-fan', taps))
+    const stages = paths.map((steps) => modPath(head, wireBetween(b, head, steps[1].node)))
+    const common = stages.reduce((a, b) => (a.length <= b.length ? a : b))
+    const taps = paths.map((steps) => row('flow-tap', feedPath(b, steps, false, common.length)))
+    items.push(...series(common, b, true), row('flow-fan', taps))
   }
   return items
 }
@@ -332,7 +332,7 @@ function focusPath(b, id) {
       if (fx.driver && (fx === target || fx.driver === source.id))
         strip.append(row('flow-line fm-pair', filterFeed(b, get(fx.driver), fx)))
     }
-    if (source.modFx?.length && !modTargets(source).length)
+    if (source.modFx?.length && !modTargets(source, source.modFx.at(-1)).length)
       strip.append(
         row(
           'flow-line fm-pair',
@@ -360,12 +360,12 @@ function workingChain(id) {
     const graph = audioGraph(b)
     const upstream = graph.inputs(m).flatMap((source) => {
       const wire = wireBetween(b, source, m)
-      return linkMode(wire).clock ? [source] : [source, ...(source.modFx || [])]
+      return [source, ...modPath(source, wire)]
     })
     return [...upstream, m, ...(m.modFx || []), ...graph.outputs(m), ...driven, ...route]
   }
   const { order, index, through, source } = chain.locate(editor.session.p, m)
-  if (source) return [source, m, ...modTargets(source).map(receiving), ...order]
+  if (source) return [source, m, ...modTargets(source, m).map(receiving), ...order]
   const lane = through.at(-1)
   const active = editor.session.laneFor(id)
   const near = active ? [m, ...active.fx] : [order[index - 1], m, order[index + 1]].filter(Boolean)
@@ -389,7 +389,7 @@ function workingChain(id) {
   // long first path should not take every free slot on the desk.
   if (m.driver) {
     const input = get(m.driver)
-    near.unshift(input, ...(input.modFx || []))
+    near.unshift(input, ...modPath(input, m))
   }
   const heads = near.flatMap((node) =>
     pathsOf(node)

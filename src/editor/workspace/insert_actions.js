@@ -2,6 +2,7 @@ import { groupSources, inputActions } from './groups.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
+import { setTap } from '../model/mod_path.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
 import { captureBalance } from './strip.js'
@@ -37,7 +38,7 @@ function limit(button, room) {
   return button
 }
 
-function insertButton(owner, { name, index, text, band, source } = {}) {
+function insertButton(owner, { name, index, text, band, source, pin } = {}) {
   const branch = owner?.kind === 'parallel'
   const parent = part(owner?.id)
   const room = freeSlots(parent) - chain.extraSlots(owner, parent)
@@ -45,23 +46,25 @@ function insertButton(owner, { name, index, text, band, source } = {}) {
     name ||
     (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
   const caption = text || (branch ? '+ Branch' : '+ FX')
-  const place = { owner, index, band, source }
+  const place = { owner, index, band, source, pin }
   const show = (anchor) => chooseFx(anchor, place, parent, room, newPath)
   const button = pickerButton(label, caption, show, 'key add-insert')
   if (branch) button.dataset.newLane = owner.id
   if (index != null || (!branch && !parent?.sources.includes(owner))) {
     if (source) button.dataset.modSource = source.id
+    if (pin) button.dataset.modPin = pin.id
     button.dataset.insertGap = index ?? chain.orderAt(editor.session.p, place).length
     button.dataset.owner = owner?.id || ''
   }
   return limit(button, room + Number(branch))
 }
 
-export function modInsert(source, text = '+ Mod FX', index) {
+export function modInsert(source, { text = '+ Mod FX', index, plug } = {}) {
   return insertButton(part(source.id), {
     source,
     text,
     index,
+    pin: plug?.modTap != null ? plug : null,
     name: 'Process modulation from ' + source.name
   })
 }
@@ -93,8 +96,12 @@ function addPathButton(stage) {
   return insertButton(stage)
 }
 
-function moveInsert(node, target, at) {
-  edit('Move ' + node.name, (p) => chain.move(p, node, target, at, editor.session.local))
+function moveInsert(node, target, at, pin) {
+  edit('Move ' + node.name, (p) => {
+    const moved = chain.move(p, node, target, at, editor.session.local)
+    if (pin) setTap(pin, node.id)
+    return moved
+  })
 }
 
 function flatten(stage, keep = stage.lanes) {
@@ -342,7 +349,12 @@ function insertDrop(node, target, pointer) {
   if (source?.pad && s.local && !targetPart) label += ' · ' + strokeLabel(s)
   const from = chain.orderOf(p, fx).indexOf(node)
   if (from >= 0 && (index === from || index === from + 1)) return
-  return { element: spot, label, side, commit: () => moveInsert(node, driver || fx, index) }
+  return {
+    element: spot,
+    label,
+    side,
+    commit: () => moveInsert(node, driver || fx, index, get(keys.modPin))
+  }
 }
 
 export { insertDrop, insertButton, addPathButton, laneActions, insertActions }

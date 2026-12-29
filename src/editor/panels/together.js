@@ -7,7 +7,8 @@ import { responsePanel } from '../modules/filter/path.js'
 import { menu } from '../fabric/controls.js'
 import { focusPath, shortcut, series } from '../workspace/flow.js'
 import { modInsert } from '../workspace/insert_actions.js'
-import { modTargets, targetName } from '../workspace/driver.js'
+import { hasTaps, tapLabel, tapPicker } from '../workspace/mod_tap.js'
+import { modPath, modTargets, targetName } from '../workspace/driver.js'
 import { edge } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
@@ -109,14 +110,21 @@ function inputStrip(plug, { source, target, mode }) {
   const b = part(source.id)
   const strip = row('desk-items', shortcut(source, b))
   if (!mode.clock) {
-    strip.append(...series(source.modFx || [], b, true), modInsert(source))
+    strip.append(...series(modPath(source, plug), b, true))
+    strip.append(modInsert(source, { plug }))
+    if (hasTaps(source, plug)) strip.append(tapPicker(source, plug, true))
   }
   const link = plug.kind === 'wire' ? edge(source, target) : filterLink(source, target)
   strip.append(link, shortcut(target, b))
 
   const others = !mode.clock && modTargets(source).filter((m) => m !== plug)
   if (others.length) {
-    const choices = () => others.map((m) => cmd(targetName(m), () => editInput(m.id)))
+    const choices = () =>
+      others.map((m) => {
+        const item = cmd(targetName(m), () => editInput(m.id))
+        if (hasTaps(source, m)) item.hint = tapLabel(m)
+        return item
+      })
     strip.append(menu('Also driven by ' + source.name, choices, '+' + others.length, 'key feed'))
   }
   return browseChain(strip)

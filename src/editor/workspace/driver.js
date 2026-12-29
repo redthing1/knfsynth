@@ -11,18 +11,32 @@ export function linkMode(plug) {
   return plug.kind === 'wire' ? audioLinks[val(plug, 'link')] : { short: 'FM', name: 'Filter FM' }
 }
 
-export function modTargets(source) {
+export function modPath(source, plug) {
   const s = editor.session
-  return chain.modTargets(s.p, part(source.id), source, s.local)
+  return chain.modPrefix(s.p, source, plug, s.local)
+}
+
+export function modTargets(source, stage) {
+  const s = editor.session
+  const targets = chain.modTargets(s.p, part(source.id), source, s.local)
+  return stage ? targets.filter((plug) => modPath(source, plug).includes(stage)) : targets
 }
 
 export function targetName(plug) {
   return linkMode(plug).short + ' → ' + compactName(receiving(plug))
 }
 
-export function modOutput(source) {
-  const targets = modTargets(source)
-  if (!targets.length) return 'No target'
+export function targetSummary(targets) {
+  if (!targets.length) return ''
   const rest = targets.length - 1
   return targetName(targets[0]) + (rest ? ' +' + rest : '')
+}
+
+export function modOutput(source, pin) {
+  const tail = pin && source.modFx?.[modPath(source, pin).length]
+  const targets = tail
+    ? modTargets(source, tail)
+    : modTargets(source).filter((m) => m.modTap == null)
+  if (pin) targets.unshift(pin)
+  return targetSummary(targets) || 'No target'
 }

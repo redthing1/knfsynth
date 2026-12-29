@@ -8,7 +8,8 @@ import { inputUnits, wiresAt } from '../model/oscillators.js'
 import { audibleItem } from '../workspace/audition.js'
 import { editor, compactName, get, part, val } from '../workspace/context.js'
 import { level, power } from '../workspace/controls.js'
-import { linkMode, modTargets, targetName } from '../workspace/driver.js'
+import { hasTaps, tapAction, tapPicker } from '../workspace/mod_tap.js'
+import { linkMode, modTargets } from '../workspace/driver.js'
 import { live } from '../workspace/live.js'
 import { modInsert } from '../workspace/insert_actions.js'
 import { pickerButton } from '../workspace/module_picker.js'
@@ -48,7 +49,11 @@ function type(wire, from, to) {
 function commands(wire, from, to) {
   const s = editor.session
   const list = []
-  if (canDrive(from) && canDrive(to)) list.push(cmd('Edit together', () => pair(wire)))
+  if (canDrive(from) && canDrive(to)) {
+    list.push(cmd('Edit together', () => pair(wire)))
+    const tap = tapAction(wire)
+    if (tap) list.push(tap)
+  }
   if (canDrive(to)) list.push(cmd('Change input…', (anchor) => wirePicker(anchor, to, true, wire)))
   if (canDrive(from))
     list.push(cmd('Change target…', (anchor) => wirePicker(anchor, from, false, wire)))
@@ -57,15 +62,22 @@ function commands(wire, from, to) {
   return list
 }
 
-function processing(source, target, compact = false) {
-  if (!source.modFx?.length) return modInsert(source, compact ? '+ FX' : '+ Mod FX')
+function processing(source) {
   const effects = source.modFx
+  if (!effects?.length) return modInsert(source)
   const path = effects.map(compactName).join(' › ')
-  const name = [source.name, path, targetName(target)].join(' › ')
-  const caption = compact ? effects.length + ' FX' : path
-  const button = short(name, caption, () => editInput(target.id), 'key mod-slot')
-  button.dataset.listen = effects.at(-1).id
+  const last = effects.at(-1)
+  const [target] = modTargets(source, last)
+  const show = () => (target ? editInput(target.id) : open(last.id))
+  const button = short(source.name + ' › ' + path, path, show, 'key mod-slot')
+  button.dataset.listen = last.id
   return button
+}
+
+function tap(m, wire, from, to) {
+  if (!canDrive(from) || !canDrive(to) || linkMode(wire).clock) return
+  if (hasTaps(from, wire)) return tapPicker(from, wire)
+  if (m === to) return modInsert(from, { text: '+ FX' })
 }
 
 function connection(m, wire, inline) {
@@ -85,12 +97,11 @@ function connection(m, wire, inline) {
   const name = 'Edit ' + compactName(wire)
   const options = () => commands(wire, from, to)
   const more = menu(name, options)
-  const incoming = m === to && canDrive(from) && canDrive(to) && !linkMode(wire).clock
   const strip = div(
     'audio-wire',
     power(wire),
     endpoint(from),
-    incoming && processing(from, wire, true),
+    tap(m, wire, from, to),
     type(wire, from, to),
     endpoint(to),
     inline && (canDrive(from) && canDrive(to) ? wireDisplay(to, wire, true) : span('')),
@@ -116,15 +127,13 @@ export function wires(m) {
   const target = pickerButton('Add target of ' + m.name, '+ Target', (anchor) =>
     wirePicker(anchor, m, false)
   )
-  // outgoing wires share one chain. incoming wires can each have a different one.
-  const outputs = modTargets(m)
-  const selected = outputs.find((item) => item.id === editor.view.together?.receiver) || outputs[0]
+  const processed = m.modFx?.length || modTargets(m).length
   const heading = row(
     'wire-add',
     input,
     span('connector', '→'),
     span('wire-owner', compactName(m)),
-    selected && processing(m, selected),
+    processed ? processing(m) : null,
     span('connector', '→'),
     target
   )

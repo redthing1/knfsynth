@@ -144,7 +144,7 @@ function addButtons(b, focus) {
   const split = (b?.fx || editor.session.p.bus).some(chain.isMixer)
   const gap = focus && chain.branchGap(editor.session.p, focus)
   if (gap?.source) {
-    actions.append(modInsert(gap.source, '+ Mod FX', gap.index))
+    actions.append(modInsert(gap.source, { index: gap.index }))
   } else if (gap) {
     const { owner, index } = gap
     const name = index

@@ -35,7 +35,7 @@ function splitInput(p, stage, moving) {
 }
 
 // name the two sides of the gap as the player hears them.
-function neighbours({ owner, index, band, source }, part, moving) {
+function neighbours({ owner, index, band, source, pin }, part, moving) {
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), owner.name + ' join']
   if (part?.sources.includes(owner)) {
@@ -43,9 +43,10 @@ function neighbours({ owner, index, band, source }, part, moving) {
     return [band ? group : portName(owner), afterSources(part).name]
   }
 
-  const order = chain.orderAt(p, { owner, source })
+  const order = chain.orderAt(p, { owner, source, pin })
   const gap = index ?? order.length
-  if (source) return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source)]
+  if (source)
+    return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source, pin)]
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
   let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)

@@ -4,7 +4,7 @@ import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
 import { get, part, editor, playsContacts } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
-import { linkMode, receiving } from './driver.js'
+import { linkMode, modPath, receiving } from './driver.js'
 import { listen } from './listening.js'
 import { refresh } from './live.js'
 import { into } from './scroll.js'
@@ -66,9 +66,7 @@ export function inputPair(receiver) {
   const mode = linkMode(plug)
   const pitch = Object.hasOwn(source, 'pitch') ? 'pitch' : 'level'
   const paths = [wire ? address(plug, 'depth') : address(source, pitch)]
-  if (!mode.clock) {
-    for (const fx of source.modFx || []) paths.push(address(fx, 'on'))
-  }
+  for (const fx of modPath(source, plug)) paths.push(address(fx, 'on'))
   paths.push(address(target, wire ? 'pitch' : 'fm'))
   return { title: mode.name, paths, source, target, mode }
 }
