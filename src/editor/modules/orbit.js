@@ -5,10 +5,9 @@ import { freq, ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { media, sampleExtent } from '../model/material.js'
 import { fromCycle } from '../workspace/capture.js'
-import { editor, part, val, sounding, soundingPitch } from '../workspace/context.js'
+import { editor, part, val, sounding, soundingPitch, waveSettings } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
 import { activePlot, live } from '../workspace/live.js'
-import { waveSettings } from './waveform.js'
 import { fit, sourceTrace, waveLine } from './source_trace.js'
 
 // the upper plot covers the recording. the lower one moves by one

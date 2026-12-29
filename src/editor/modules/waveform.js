@@ -1,29 +1,16 @@
 import { math } from '../../host/wasm/module.js'
-import { fields, shapes } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { fmt } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { incoming } from '../model/patch.js'
 import { notes } from '../model/notes.js'
 import { audioGraph, inputTree, pitchReferences } from '../model/oscillators.js'
-import { val, param, signal, part, editor, sounding, soundingPitch } from '../workspace/context.js'
+import { val, param, signal, part, editor, waveSettings, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag, dragAxis, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { sourceTrace, fit, waveLine } from './source_trace.js'
 import { sourceScope } from './source_scope.js'
-
-export function waveSettings(node, info) {
-  const settings = { kind: node.kind, id: node.id, follows: node.follows }
-  if (node.kind === 'wire') {
-    settings.from = node.from
-    settings.to = node.to
-  }
-  for (const key of fields[node.kind]) settings[key] = sounding(node, key, info)
-  const drawing = shapes[node.kind]?.key
-  if (drawing) settings[drawing] = val(node, drawing)
-  return settings
-}
 
 export function bindShapeComparison(card) {
   const plot = card.querySelector('.waveform')

@@ -3,11 +3,10 @@ import { row, span } from '../fabric/elements.js'
 import { freq } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { pitchReferences } from '../model/oscillators.js'
-import { editor, part, param, soundingPitch } from '../workspace/context.js'
+import { editor, part, param, soundingPitch, waveSettings } from '../workspace/context.js'
 import { drag, pair, plotField } from '../workspace/controls.js'
 import { activePlot, live } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
-import { waveSettings } from './waveform.js'
 
 // use a fixed frequency ruler. the editable window stays put as the
 // keyboard and the modulators move the sounding partials underneath.

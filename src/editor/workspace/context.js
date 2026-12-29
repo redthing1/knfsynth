@@ -2,7 +2,7 @@ import { bandName, outletName } from '../model/outlets.js'
 import { field, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
-import { fields } from '../../knf/patch/catalog.js'
+import { fields, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
@@ -121,6 +121,18 @@ function signal(m, k, controls) {
 
 export function sounding(m, k, info) {
   return info?.scan?.[m.id]?.[k] ?? signal(m, k, info?.controls)
+}
+
+export function waveSettings(node, info) {
+  const settings = { kind: node.kind, id: node.id, follows: node.follows }
+  if (node.kind === 'wire') {
+    settings.from = node.from
+    settings.to = node.to
+  }
+  for (const key of fields[node.kind]) settings[key] = sounding(node, key, info)
+  const drawing = shapes[node.kind]?.key
+  if (drawing) settings[drawing] = val(node, drawing)
+  return settings
 }
 
 export function stackSelection(m) {
