@@ -61,6 +61,7 @@ function commands() {
         return { type: m.type, pad: id(m.pad) }
       case 'listen':
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
+        if (m.band === 'input') return { type: m.type, id: id(m.id), outlet: limits.inputTap }
         if (effectTaps[types.get(m.id)])
           return {
             type: m.type,
@@ -87,9 +88,7 @@ function commands() {
         return {
           type: m.type,
           id: id(m.id),
-          outlet: ['frame', 'mode', 'stack'].includes(m.band)
-            ? 1 + (m.index ?? 0)
-            : Number(m.band === 'input')
+          outlet: ['frame', 'mode', 'stack'].includes(m.band) ? 1 + (m.index ?? 0) : 0
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }

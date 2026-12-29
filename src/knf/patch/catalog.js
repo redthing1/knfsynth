@@ -1367,6 +1367,7 @@ for (const kind of ladderKinds) optionalPorts[kind].push('bassFocus')
 
 const limits = {
   serial: 999_999_999,
+  inputTap: 0x10000, // outside module outputs and the 16 contact bits
   repeatSteps,
   repeatShift,
   fileBytes: 64_000_000,

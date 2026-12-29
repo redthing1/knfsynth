@@ -262,7 +262,7 @@ private:
         auto [node, paths] = next_stage(steps);
         const auto& spec = node.controls.spec();
         const bool here = listen.probe == spec.id;
-        const bool before = here && is_mixer(spec.kind()) && listen.outlet;
+        const bool before = here && listen.outlet == limits::input_tap;
         if (before) {
           capture(audio);
         }
@@ -338,6 +338,9 @@ private:
         if (!result.enabled) {
           continue;
         }
+        if (listen.probe == lane.controls.spec().id && listen.outlet == limits::input_tap) {
+          capture(result.channels());
+        }
         result.depth = play(effects, result.channels());
         const auto& fader = read(lane.controls).values;
         if (fader.on() && fader.level() > 0) {
@@ -377,7 +380,7 @@ private:
         const auto output = result.channels();
         const auto add = longest > result.depth ? longest - result.depth : 0;
         lane.alignment.apply(io.slot, add, output, io.frames, io.rate);
-        if (listen.probe == lane.controls.spec().id) {
+        if (listen.probe == lane.controls.spec().id && listen.outlet != limits::input_tap) {
           capture(output);
         }
         run(lane, wet, output);

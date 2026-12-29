@@ -76,6 +76,32 @@ test('Listening across a split and its join never cuts straight to a silent retu
   assert.ok(Math.abs(back.at(-1)) > 0.04)
 })
 
+test('listening in a gap hears the input even on a silent split or a processor with wet taps', () => {
+  const { patch, part } = strike()
+  const split = insert(patch, part, 'parallel')
+  const [lane] = split.lanes
+  lane.level = 0
+  const body = insert(patch, lane, 'body')
+  const drive = insert(patch, lane, 'drive', { drive: 24 })
+  const delay = insert(patch, null, 'echo', { mix: 100, time: 220, sync: 0 })
+  const hear = (node, band) => play(patch, node, band)(2048).samples
+
+  const strikeInput = hear(part.amp)
+  assert.deepEqual(hear(part.amp, 'input'), strikeInput)
+  assert.deepEqual(hear(body, 'input'), strikeInput)
+  assert.deepEqual(hear(lane, 'input'), strikeInput)
+  assert.notDeepEqual(hear(lane, 'input'), hear(lane))
+  assert.notDeepEqual(hear(body, 'input'), hear(body))
+  assert.deepEqual(hear(drive, 'input'), hear(body))
+  assert.notDeepEqual(hear(drive, 'input'), hear(drive))
+  assert.deepEqual(hear(delay, 'input'), hear(part))
+  assert.notDeepEqual(hear(delay, 'input'), hear(delay))
+
+  chain.divide(patch, split, 1)
+  assert.deepEqual(hear(lane, 'input'), hear(body, 'input'))
+  assert.notDeepEqual(hear(lane, 'input'), strikeInput)
+})
+
 test('a stereo insert on a single mono layer has independent sides and a wet tap', () => {
   const { patch, part } = strike()
   const fx = insert(patch, part, 'shifter', { shift: 7, spread: 10, mix: 0 })

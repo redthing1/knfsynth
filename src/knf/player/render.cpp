@@ -362,8 +362,8 @@ activity renderer::render(
     capture = raw || processed;
     // both the source and its modulation outlet precede level and pan.
     audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));
-    if (listen_amp && !listen.outlet) {
-      // the amp tap follows the delayed onset and stops before any effect tails.
+    if (listen_amp) {
+      // like all pre-amp taps, the input still follows the note's envelope.
       std::copy_n(audio.left.dry.begin(), time.frames, audio.left.tap.begin());
       if (audio.stereo) {
         std::copy_n(audio.right.dry.begin(), time.frames, audio.right.tap.begin());
