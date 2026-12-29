@@ -465,6 +465,11 @@
   --knf-width: 66px;
   --knf-number-width: var(--knf-width);
 }
+.depth-pair > .setting.dial-value {
+  flex: 1;
+  max-width: 108px;
+  --knf-width: 100%;
+}
 .knf .dial-value .kf-caption {
   width: 100%;
 }

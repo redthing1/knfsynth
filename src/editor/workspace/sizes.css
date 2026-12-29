@@ -156,16 +156,17 @@
 }
 @media (max-width: 1150px) {
   #top .library.kf-row {
-    flex: 0 1 225px;
+    flex: 0 1 clamp(240px, 25vw, 275px);
   }
   #top .kf-row {
     padding-inline: 4px;
+    gap: 2px;
   }
   #top .identity {
     gap: 6px;
   }
   #top .kf-group .segment {
-    padding-inline: 7px;
+    padding-inline: 6px;
   }
   #top .preset.kf-btn {
     font-size: 13px;
