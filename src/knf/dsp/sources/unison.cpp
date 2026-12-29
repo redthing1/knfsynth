@@ -1,5 +1,6 @@
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/classic.hpp"
+#include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
 
@@ -167,6 +168,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   peak = {};
   contour = {};
   motion = {};
+  projection = {};
   classic = {};
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
@@ -295,6 +297,21 @@ void oscillator_bank::render(
 
   projected_cycle projected(slice.frames + slice.remaining);
   std::optional<classic_wave> cycle;
+  const auto predict = [&](std::span<const phase_motion> speed, projection_band band) {
+    // sync already supplies a fractional path and its own reconstruction.
+    const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
+    projected.prepare(projection, path, band);
+  };
+  if (m.kind() == module_kind::formant) {
+    const auto speed = modulation();
+    projection_band band;
+    if (!speed.empty()) {
+      const oscillator_rates rates(m, base);
+      const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
+      band = {rates.side_rate, packet.top()};
+    }
+    predict(speed, band);
+  }
   if (m.kind() == module_kind::osc) {
     const bool initial = classic.shape < 0;
     const auto follow = [&](double& value, double target) {
@@ -310,12 +327,10 @@ void oscillator_bank::render(
         follow(classic.duty, m.duty() * .01)
     };
 
-    // sync already supplies a fractional path and its own reconstruction.
     const auto speed = modulation();
-    const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
     const double pitch =
-        !path.empty() && controls.sine_only() ? oscillator_rates(m, base).side_rate : 0.;
-    projected.prepare(classic.projection, path, pitch);
+        !speed.empty() && controls.sine_only() ? oscillator_rates(m, base).side_rate : 0.;
+    predict(speed, {pitch});
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
 
@@ -335,6 +350,7 @@ void oscillator_bank::render(
   const bool fresh = !active;
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
+  formant_cache packets;
   const oscillator_source source{
       model,
       wave,
@@ -347,11 +363,13 @@ void oscillator_bank::render(
           m.kind() == module_kind::table ? modulation() : std::span<const phase_motion>{}
       },
       idle_frames,
-      fresh ? launch_ticks.data() : nullptr
+      fresh ? launch_ticks.data() : nullptr,
+      projected.active() ? &projected : nullptr,
+      &packets
   };
   const auto finish = [&] {
     if (projected.active()) {
-      projected.finish(classic.projection, out, slice.frames, *input);
+      projected.finish(projection, out, slice.frames, *input);
     }
     if (events.input || sync.audio.active()) {
       sync.render(events, slice, out, detail_output, fresh);

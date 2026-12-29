@@ -72,7 +72,7 @@ void spectrum() {
 }
 
 void moving_band() {
-  auto scan = [](unsigned block) {
+  auto scan = [](unsigned block, bool pm) {
     auto m = defaults(module_kind::formant);
     m[param::tracking] = 43;
     m[param::width_track] = 0;
@@ -89,17 +89,24 @@ void moving_band() {
       for (unsigned j = 0; j < quantum; j += block) {
         const auto n = std::min(block, quantum - j);
         const render_slice slice{48000, 130 + 760 * t, 0, n, j, quantum - j - n};
-        bank.render({m, {}}, slice, nullptr, out);
+        source_input input;
+        input.clear(n);
+        for (unsigned k = 0; k < n; ++k) {
+          input.phase[k] = float(.35 * std::sin(signal::tau * 3 * (i + j + k) / quantum));
+        }
+        bank.render({m, {}}, slice, pm ? &input : nullptr, out);
         std::copy_n(out.audio.begin(), n, result.begin() + i + j);
       }
     }
     return result;
   };
-  const auto full = scan(quantum);
-  for (unsigned block : {1u, 17u}) {
-    const auto split = scan(block);
-    for (unsigned i = 0; i < full.size(); ++i) {
-      CHECK(std::abs(full[i] - split[i]) < 1.e-6);
+  for (bool pm : {false, true}) {
+    const auto full = scan(quantum, pm);
+    for (unsigned block : {1u, 17u}) {
+      const auto split = scan(block, pm);
+      for (unsigned i = 0; i < full.size(); ++i) {
+        CHECK(std::abs(full[i] - split[i]) < 1.e-6);
+      }
     }
   }
 }

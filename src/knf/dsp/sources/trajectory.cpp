@@ -22,7 +22,7 @@ struct prediction {
 // first smooth the increments for the frequency estimate. differentiating
 // a slow pm signal twice would amplify single-precision noise right where
 // the oscillator almost stops. the audible clock still uses the raw step.
-prediction fit(phase_projection& state, double step, double sine_pitch) noexcept {
+prediction fit(phase_projection& state, double step, projection_band band) noexcept {
   constexpr double memory = .75;
   const double previous = state.last - memory * state.prior;
   const double displacement = step + memory * state.last;
@@ -56,14 +56,16 @@ prediction fit(phase_projection& state, double step, double sine_pitch) noexcept
   const double miss = std::max(0., error) / (reference + 1e-8);
   constexpr double lock = 1e-5, release = 1e-3;
   const double confidence = signal::unit((release - miss) / (release - lock));
-  bool needed = .5 * radius * radius * acceleration > 1. / 32;
+  bool needed = .5 * radius * radius * acceleration * band.partials > 1. / 32;
 
-  // a sine has no sharp edges. leave it untouched if even a generous
-  // estimate of the sideband span is clear of nyquist.
-  if (needed && sine_pitch > 0) {
+  // a smooth cycle can run directly until its highest partial and
+  // sidebands reach nyquist. allow a little room for a moving band.
+  if (needed && band.step > 0) {
     const double chord = std::sqrt(2 - 2 * cosine);
     const double velocity = acceleration / std::max(chord, 1.e-12);
-    needed = sine_pitch + 4 * chord / signal::tau + 2 * velocity > .45;
+    const double speed = band.partials > 1 ? 1.1 * velocity : 2 * velocity;
+    const double high = (band.step + speed) * band.partials + 4 * chord / signal::tau;
+    needed = high > (state.fill && band.partials > 1 ? .4 : .45);
   }
   return {cosine, curvature, confidence, needed};
 }
@@ -71,9 +73,9 @@ prediction fit(phase_projection& state, double step, double sine_pitch) noexcept
 } // namespace
 
 void projected_cycle::frame::trace(
-    phase_projection& state, double step, double sine_pitch
+    phase_projection& state, double step, projection_band band
 ) noexcept {
-  auto [cosine, curvature, confidence, needed] = fit(state, step, sine_pitch);
+  auto [cosine, curvature, confidence, needed] = fit(state, step, band);
 
   // prime a full window, then crossfade within one more radius.
   // if the trajectory breaks abruptly, discard its estimate immediately.
@@ -129,7 +131,7 @@ void projected_cycle::frame::trace(
 }
 
 void projected_cycle::prepare(
-    phase_projection& state, std::span<const phase_motion> motion, double sine_pitch
+    phase_projection& state, std::span<const phase_motion> motion, projection_band band
 ) noexcept {
   if (motion.empty()) {
     if (state.power || state.fill || state.last) {
@@ -138,20 +140,14 @@ void projected_cycle::prepare(
     return;
   }
   for (unsigned i = 0; i < motion.size(); ++i) {
-    frames[i].trace(state, motion[i].increment, sine_pitch);
+    frames[i].trace(state, motion[i].increment, band);
     enabled |= frames[i].active;
   }
 }
 
 // within a quarter-sample arc the phase is a quadratic in u. integrate
 // the waveform against 1 and (2u-1) so we preserve both area and timing.
-struct projected_cycle::arc {
-  double left, right, bend;
-
-  double at(double u) const noexcept {
-    return left + u * ((right - left) + (u - 1) * bend);
-  }
-
+struct projected_cycle::arc : phase_arc {
   // both ends can be on the same side of an edge. split at the vertex
   // before testing each monotone piece for crossings.
   template <bool ordered = false>
@@ -279,38 +275,17 @@ struct projected_cycle::arc {
   }
 };
 
-double projected_cycle::voice::add(
-    unsigned i, double p, double rate, double weight, const auto& integrate
-) const noexcept {
-  auto& frame = cycle->frames[i];
-  if (!frame.active) {
-    return 1;
-  }
-
-  const double centre = cycle->control(level, i) * gain * weight;
-  const double side = cycle->control(pan, i) * gain * weight;
-  const double origin = p + rate * (radius - 1);
-  double left = origin + frame.points[0];
-  for (unsigned j = 0; j < divisions; ++j) {
-    const double right = origin + double(j + 1) / divisions * rate + frame.points[j + 1];
-    const auto point = integrate(arc{left, right, frame.bends[j]});
-    frame.audio[j].add(point, centre);
-    frame.side[j].add(point, side);
-    left = right;
-  }
-  return 1 - frame.mix;
-}
-
 double projected_cycle::voice::linear(
     unsigned i, double p, double rate, double weight, cycle_edges edges
 ) const noexcept {
-  return add(i, p, rate, weight, [&](const arc& a) { return a.linear(edges); });
+  return add(i, p, rate, weight, [&](phase_arc path) { return arc{path}.linear(edges); });
 }
 
 double projected_cycle::voice::curved(
     unsigned i, double p, double rate, double weight, const cycle_bend& shape, bool fold
 ) const noexcept {
-  return add(i, p, rate, weight, [&](const arc& a) {
+  return add(i, p, rate, weight, [&](phase_arc path) {
+    const arc a{path};
     return fold ? a.curved<true>(shape) : a.curved<false>(shape);
   });
 }

@@ -2,11 +2,13 @@
 
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
+#include "knf/dsp/sources/sampled_cycle.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <optional>
 
 namespace knf::dsp {
 
@@ -116,6 +118,7 @@ class formant_packet {
 
 public:
   double centre, sigma, level, core;
+  bool operator==(const formant_packet&) const = default;
 
   formant_packet(formant_state position, double step) noexcept
       : centre(position.centre), sigma(position.sigma), level(position.peak),
@@ -170,12 +173,46 @@ public:
     return level * amplitude + (index == 1 ? core : 0.);
   }
 
+  double top() const noexcept {
+    if (!level) {
+      return 1;
+    }
+    const double end = centre + 4 * sigma;
+    return first ? std::min(end, first + corrections - 1) : end;
+  }
+
   double read(double phase) const noexcept {
-    return level * burst(phase) + core * signal::sine(phase);
+    const double base = core * signal::sine.wrapped(phase);
+    return level ? level * burst(phase) + base : base;
   }
 
   bool fits(double step) const noexcept {
     return (centre + skirt * sigma) * step <= shoulder;
+  }
+};
+
+class formant_cache {
+public:
+  using cycle = sampled_cycle<63>;
+
+private:
+  std::optional<formant_packet> cached;
+  cycle table;
+
+public:
+  const cycle* prepare(const formant_packet& packet) noexcept {
+    if (!packet.level || packet.top() > cycle::limit) {
+      return nullptr;
+    }
+    if (!cached || *cached != packet) {
+      cached = packet;
+      table.prepare(packet.top(), [&](auto first, unsigned length) {
+        for (unsigned i = 0; i < first.size(); ++i) {
+          first[i] = float(packet.read(double(i) / length));
+        }
+      });
+    }
+    return &table;
   }
 };
 
@@ -184,12 +221,31 @@ class formant_wave {
   double top;
   ramp centre, sigma, peak, core;
   bool steady;
+  projected_cycle::voice send{};
+  const formant_cache::cycle* table{};
+  double phase_step{}, other{};
 
-  auto sample(double step, unsigned i, const auto& read) const noexcept {
-    if (steady && (step <= top || target.fits(step))) {
-      return read(target);
+  double read(
+      const formant_packet& packet, unsigned i, double phase, double step, double weight
+  ) const noexcept {
+    if (!send.cycle) {
+      return packet.read(phase);
     }
-    return read(formant_packet({centre(i), sigma(i), peak(i), core(i)}, step));
+    const auto project = [&](const auto& wave) {
+      return send.smooth(i, phase, step + phase_step, weight, packet.top(), wave);
+    };
+    const double direct = table ? project(*table) : project(packet);
+    return direct ? direct * packet.read(phase) : 0.;
+  }
+
+  auto sample(double step, unsigned i, const auto& play) const noexcept {
+    if (steady && (step <= top || target.fits(step))) {
+      return play(target);
+    }
+    const auto at = [&](ramp control) {
+      return send.cycle ? send.cycle->control(control, i) : control(i);
+    };
+    return play(formant_packet({at(centre), at(sigma), at(peak), at(core)}, step));
   }
 
 public:
@@ -211,15 +267,29 @@ public:
     steady = !centre.step && !sigma.step && !peak.step && !core.step;
   }
 
+  void project(
+      projected_cycle& cycle, formant_cache& cache, const member_shift& shift, double spread
+  ) noexcept {
+    send = {&cycle, shift.level, shift.pan, 1.};
+    table = steady ? cache.prepare(target) : nullptr;
+    phase_step = shift.phase.step;
+    other = spread * .5;
+  }
+
   double operator()(double phase, double step, unsigned i) const noexcept {
-    return sample(step, i, [&](const auto& packet) { return packet.read(phase); });
+    return sample(step, i, [&](const auto& packet) {
+      return read(packet, i, phase, step, 1.);
+    });
   }
 
   std::array<double, 2> operator()(
       std::array<double, 2> phases, std::array<double, 2> steps, unsigned i
   ) const noexcept {
     return sample(std::max(steps[0], steps[1]), i, [&](const auto& packet) {
-      return std::array{packet.read(phases[0]), packet.read(phases[1])};
+      return std::array{
+          read(packet, i, phases[0], steps[0], 1. - other),
+          read(packet, i, phases[1], steps[1], other)
+      };
     });
   }
 };

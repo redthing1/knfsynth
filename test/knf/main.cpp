@@ -17,6 +17,7 @@ void check_contact();
 void check_sources();
 void check_source_peak();
 void check_formant();
+void check_projected_cycle();
 void check_wavetable();
 void check_unison();
 void check_patch();
@@ -39,6 +40,7 @@ int main() {
   check_sources();
   check_source_peak();
   check_formant();
+  check_projected_cycle();
   check_wavetable();
   check_unison();
   check_patch();

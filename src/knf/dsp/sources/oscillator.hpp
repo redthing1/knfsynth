@@ -17,6 +17,7 @@ namespace knf::dsp {
 class classic_wave;
 class pulse_wave;
 struct source_input;
+class formant_cache;
 struct source_output;
 struct table_group_scan;
 struct table_workspace;
@@ -81,7 +82,6 @@ struct table_motion {
 
 struct classic_state {
   double shape{-1}, warp{}, pulse_mix{}, duty{};
-  phase_projection projection;
 };
 
 struct pulse_state {
@@ -141,6 +141,8 @@ struct oscillator_source {
   table_motion trace{};
   double idle_frames{};
   std::uint8_t* launch{};
+  projected_cycle* projector{};
+  formant_cache* packets{};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -210,6 +212,7 @@ class oscillator_bank {
     double advance(const render_slice&, double speed) noexcept;
   } walk;
 
+  phase_projection projection{};
   classic_state classic{};
   pulse_state contour{};
 

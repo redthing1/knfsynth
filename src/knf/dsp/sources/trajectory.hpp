@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/sources/cycle_integral.hpp"
 #include "knf/dsp/sources/slice.hpp"
 
 #include <algorithm>
@@ -20,6 +21,10 @@ struct cycle_edges {
   double width, reset, split, slope;
 };
 
+struct projection_band {
+  double step{}, partials{1};
+};
+
 struct phase_projection {
   static constexpr unsigned radius = 8;
   static constexpr unsigned taps = 2 * radius;
@@ -35,15 +40,7 @@ struct phase_projection {
 class projected_cycle {
   static constexpr unsigned divisions = 4;
 
-  struct moment {
-    double area, tilt;
-
-    void add(moment point, double gain) noexcept {
-      area += gain * point.area;
-      tilt += gain * point.tilt;
-    }
-  };
-
+  using moment = cycle_moment;
   using interval = std::array<moment, divisions>;
 
   struct frame {
@@ -53,7 +50,7 @@ class projected_cycle {
     bool active;
     interval audio, side;
 
-    void trace(phase_projection&, double increment, double sine_pitch) noexcept;
+    void trace(phase_projection&, double increment, projection_band) noexcept;
   };
 
   std::array<frame, quantum> frames;
@@ -83,6 +80,14 @@ public:
     ramp level, pan;
     double gain;
 
+    double smooth(
+        unsigned i, double phase, double rate, double weight, double upper, const auto& wave
+    ) const noexcept {
+      return add(i, phase, rate, weight, [&](phase_arc path) {
+        return path.smooth(upper, wave);
+      });
+    }
+
     double linear(
         unsigned i, double phase, double rate, double weight, cycle_edges
     ) const noexcept;
@@ -93,10 +98,28 @@ public:
   private:
     double add(
         unsigned i, double p, double rate, double weight, const auto& integrate
-    ) const noexcept;
+    ) const noexcept {
+      auto& frame = cycle->frames[i];
+      if (!frame.active) {
+        return 1;
+      }
+
+      const double centre = cycle->control(level, i) * gain * weight;
+      const double side = cycle->control(pan, i) * gain * weight;
+      const double origin = p + rate * (phase_projection::radius - 1);
+      double left = origin + frame.points[0];
+      for (unsigned j = 0; j < divisions; ++j) {
+        const double right = origin + double(j + 1) / divisions * rate + frame.points[j + 1];
+        const auto point = integrate(phase_arc{left, right, frame.bends[j]});
+        frame.audio[j].add(point, centre);
+        frame.side[j].add(point, side);
+        left = right;
+      }
+      return 1 - frame.mix;
+    }
   };
 
-  void prepare(phase_projection&, std::span<const phase_motion>, double sine_pitch) noexcept;
+  void prepare(phase_projection&, std::span<const phase_motion>, projection_band) noexcept;
   void finish(
       phase_projection&, source_output&, unsigned n, const source_input&
   ) const noexcept;

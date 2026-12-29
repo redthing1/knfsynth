@@ -267,7 +267,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes, pulse, trace, idle_frames, launch] =
+  const auto& [model, wave, classic, input, table, changes, pulse, trace, idle_frames, launch, projector, packets] =
       source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
@@ -352,7 +352,10 @@ void oscillator_state::render(
   };
 
   if (kind == module_kind::formant) {
-    const formant_wave cycle(formant, m, slice, step, side_rate);
+    formant_wave cycle(formant, m, slice, step, side_rate);
+    if (projector && !clock_only) {
+      cycle.project(*projector, *packets, shift, spread);
+    }
     return play(oscillator_voice{cycle, step, side_rate, spread, 0.});
   }
 
