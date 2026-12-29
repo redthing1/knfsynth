@@ -87,6 +87,8 @@ function trim(s, items, show = () => {}) {
     parse,
     format,
     step: d.step || 0,
+    centerScale: d.centerScale,
+    stops: octave ? d.stops?.map(Math.log2) : d.stops,
     change: () => finish(false)
   })
   const end = delta.end.bind(delta)

@@ -82,6 +82,20 @@ test('A relative trim uses the same interval, recovers after a clamp and takes o
   assert.throws(() => S.trim(s, from(s)))
 })
 
+test('a strip trim walks intervals relative to each oscillator', () => {
+  const s = new Session(library.get('luma').open().patch)
+  const sources = s.p.parts[0].sources
+  const items = S.collect(s, sources.map((m) => address(m, 'ratio')))
+  const before = items.map((c) => c.m.ratio)
+  const ctl = S.trim(s, items)
+  ctl.begin()
+  ctl.nudge(1)
+  assert.equal(ctl.format(), '× 1.25')
+  assert.deepEqual(items.map((c) => c.m.ratio), before.map((value) => value * 1.25))
+  ctl.end(true)
+  assert.deepEqual(items.map((c) => c.m.ratio), before)
+})
+
 test('Turning three edits into a macro preserves both sounds, the existing motion and the base controls', () => {
   const s = busy(),
     base = clone(s.p),

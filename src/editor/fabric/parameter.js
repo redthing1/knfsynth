@@ -73,7 +73,7 @@ class Parameter {
     Object.assign(this, { name, min, max, step, log, unit, digits: precision, change, settle })
     this.stops = stops?.filter((v) => v >= min && v <= max).map((v) => this.clamp(v))
     const neutral = min >= 0 && unit === '×' ? 1 : 0
-    this.detents = detents ?? (!step && min < neutral && max > neutral ? [neutral] : [])
+    this.detents = (detents ?? (step ? [] : [neutral])).filter((v) => v > min && v < max)
     this.initial = this.clamp(initial)
     this.home = this.clamp(home)
     this.#current = this.initial
@@ -205,7 +205,10 @@ class Parameter {
       const next = this.neighbour(direction)
       if (next != null) this.set(next)
     } else {
-      this.set(this.at(this.fraction() + direction * (fine ? 0.001 : 0.01)))
+      const next = this.at(this.fraction() + direction * (fine ? 0.001 : 0.01))
+      const marks = fine ? [] : this.detents
+      const crossed = marks.find((v) => (v - this.value) * direction > 0 && (v - next) * direction <= 0)
+      this.set(crossed ?? next)
     }
   }
 

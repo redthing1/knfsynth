@@ -42,32 +42,43 @@ function stepped(p) {
 
 function continuous(p, travel, fine) {
   const original = p.value
-  const start = p.fraction()
+  // Give each mark a few pixels of its own. Pausing at a mark then
+  // continuing the sweep should never skip the values on either side.
+  const marks = fine ? [] : p.detents
+  const pause = marks.length ? Math.min(4, (travel * 0.2) / marks.length) : 0
+  const run = travel - marks.length * pause
+  let start = run * p.fraction()
+  const slots = marks.map((value) => {
+    if (value < original) start += pause
+    if (value === original) start += pause / 2
+    return { value, at: run * p.fraction(value) }
+  })
   let position = start
-  const radius = Math.min(0.02, 2.5 / travel)
-  const marks = fine ? [] : p.detents.map((value) => ({ value, at: p.fraction(value) }))
   return (pixels) => {
-    position = clamp(position + (pixels / travel) * speed(fine))
+    position = clamp(position + pixels * speed(fine), travel)
     if (Math.abs(position - start) < 1e-12) return p.set(original)
-    for (const { value, at } of marks) {
-      if (Math.abs(position - at) > radius) continue
-      // A precise value near a mark must be free to move away from it.
-      if (Math.abs(start - at) >= radius || (start - at) * (position - at) <= 0) {
-        p.set(value)
-        return
-      }
+    let x = position
+    for (const { value, at } of slots) {
+      if (x < at) break
+      if (x <= at + pause) return p.set(value)
+      x -= pause
     }
-    p.set(p.at(position))
+    p.set(p.at(x / run))
   }
 }
 
 // Integrate motion in the active scale. Changing precision starts from
 // the audible value, without picking up any unused travel from a stop.
-export function adjustment(p, travel = 168) {
+export function adjustment(p, travel) {
+  const steps = p.step && (p.max - p.min) / p.step
+  // Aim for three pixels per discrete step. Keep a normal sweep short,
+  // even for a large seed range, and recover individual steps in Fine.
+  const normal = travel || Math.min(288, Math.max(168, 3 * steps))
   let previous, move
   return (pixels, fine = false) => {
     if (fine !== previous) {
-      move = p.stops && !fine ? stepped(p) : continuous(p, travel, fine)
+      const distance = fine ? Math.max(normal, 3 * steps * speed(fine)) : normal
+      move = p.stops && !fine ? stepped(p) : continuous(p, distance, fine)
       previous = fine
     }
     if (pixels) move(pixels)
