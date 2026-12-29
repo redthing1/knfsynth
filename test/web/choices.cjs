@@ -688,7 +688,7 @@ test('move a processor inside a nested branch and return through either join', (
   const path = (owner) => options(fx).find((p) => p.owner === owner)
   assert.deepEqual(
     options(split).map((p) => p.owner),
-    [part]
+    [part, outer]
   )
   assert.equal(moveChoice(s, fx, path(quiet)).hear().monitor, quiet.id)
 
@@ -705,13 +705,55 @@ test('move a processor inside a nested branch and return through either join', (
 
   assert.deepEqual(
     options(fx).map((p) => p.owner),
-    [part, outer, quiet]
+    [part, outer, lane, quiet]
   )
   assert.equal(path(outer).index, 1)
   moveChoice(s, fx, path(part)).commit()
   assert.deepEqual(s.p, before)
   s.undo()
   assert.deepEqual(s.p, middle.patch)
+})
+
+test('compare both sides of a split on the monitored branch without duplicating the insert', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const [lane] = insertChoice(s, part, 'parallel').commit().lanes
+  const drive = insertChoice(s, lane, 'drive').commit()
+  const filter = insertChoice(s, lane, 'filter').commit()
+  const split = insertChoice(s, lane, 'parallel').commit()
+  insertChoice(s, split.lanes[0], 'sweep').commit()
+  s.monitor = lane.id
+  const updates = []
+  s.notify = (kind) => updates.push(kind)
+  const original = copy(s.p)
+
+  const path = chain.movePaths(s.p, filter).find((p) => p.owner === lane)
+  const choice = moveChoice(s, filter, path)
+  assert.deepEqual(choice.order, [drive, split])
+  assert.equal(choice.current(), true)
+  assert.equal(choice.hear().monitor, lane.id)
+
+  path.index = 0
+  const first = choice.hear()
+  assert.deepEqual(lookup(first.patch, lane.id).fx, [filter, drive, split])
+
+  path.index = 1
+  assert.deepEqual(choice.hear().patch, original)
+  choice.commit()
+  assert.deepEqual(updates, [])
+
+  path.index = 2
+  assert.equal(choice.current(), false)
+  const last = choice.hear()
+  assert.deepEqual(lookup(last.patch, lane.id).fx, [drive, split, filter])
+  const heard = ({ patch }) => play(patch, lane)(4096).samples
+  assert.ok(difference(heard(first), heard(last)) > 1e-5)
+
+  assert.deepEqual(s.p, original)
+  assert.equal(choice.commit(), filter)
+  assert.deepEqual(s.p, last.patch)
+  s.undo()
+  assert.deepEqual(s.p, original)
 })
 
 test('parallel audition puts the return at the exact gap and commits as one edit', () => {

@@ -221,11 +221,12 @@ function insertActions(node) {
   }
   const list = orderActions(node, place)
   if (node.kind !== 'amp') {
+    const paths = chain.movePaths(s.p, node, place, s.local)
+    if (paths.length > 1 || list.length)
+      list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
     list.unshift(copyModule(node, place.part), ...pasteDrawing(node))
     if (node.kind === 'echo' && s.p.seq.events.length)
       list.push(cmd(rhythmTitle + '…', (anchor) => chooseRhythm(anchor, node)))
-    const paths = chain.movePaths(s.p, node, place, s.local)
-    if (paths.length) list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
   }
   const room = freeSlots(place.part)
   const placement = placementActions(node, place, room)

@@ -563,12 +563,28 @@ export function pasteChoice(s, target, bundle, place) {
 
 export function moveChoice(s, node, path) {
   const owner = s.owners.get(path.owner?.id)
+  const order = chain.orderAt(s.p, path)
+  const original = order.indexOf(node)
+  const current = () => original === path.index
+
+  // the picker shows gaps with the processor lifted out. a drop
+  // still addresses the original order, like dragging on the strip.
   const apply = (p) => {
+    if (current()) return
+    const gap = original >= 0 && original < path.index ? path.index + 1 : path.index
     const target = insertTarget(p, path.owner, path.source)
     const to = path.source ? target : target?.fx || p.bus
-    return chain.move(p, lookup(p, node.id), to, path.index, s.local)
+    return chain.move(p, lookup(p, node.id), to, gap, s.local)
   }
-  return choice(s, owner, 'Move ' + node.name, apply, destination(s, path.owner))
+  const edit = choice(s, owner, 'Move ' + node.name, apply, destination(s, path.owner))
+  return {
+    ...edit,
+    node,
+    path,
+    order: order.filter((m) => m !== node),
+    current,
+    commit: () => (current() ? undefined : edit.commit())
+  }
 }
 
 export function exchangeChoice(s, m, kind) {

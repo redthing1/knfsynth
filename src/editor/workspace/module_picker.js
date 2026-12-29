@@ -66,8 +66,9 @@ export function effectList(name, describe) {
 export function showPicker(anchor, name, header, list) {
   const picker = div('module-picker', header, list)
   picker.fitMenu = list.fitMenu
+  const initial = list.querySelector('[tabindex="0"]')
   popup(anchor, name, picker)
-  list.querySelector('[tabindex="0"]').focus()
+  initial.focus()
 }
 
 export function pickerButton(label, text, open, style) {

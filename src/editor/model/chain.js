@@ -143,18 +143,17 @@ function insertPaths(p, part, place) {
 }
 
 function movePaths(p, node, place = locate(p, node), scope = '') {
-  const { part, source } = place
+  const { part } = place
   const owner = place.through.at(-1)?.lane || part
-  const paths = insertPaths(p, part, { owner }).filter(
-    (path) => (source || path.owner !== owner) && !contains(node, stagesAt(p, path))
-  )
+  const paths = insertPaths(p, part, { owner }).filter((path) => !contains(node, stagesAt(p, path)))
   if (part && modCompatible(node)) {
     const outputs = modOutputs(p, part, scope)
     for (const m of part.sources) {
-      if (m !== source && (m.modFx?.length || outputs.has(m.id)))
-        paths.push({ owner: part, source: m })
+      if (m.modFx?.length || outputs.has(m.id)) paths.push({ owner: part, source: m })
     }
   }
+  const here = paths.find((path) => stagesAt(p, path) === place.fx)
+  here.index = place.index
   return paths
 }
 

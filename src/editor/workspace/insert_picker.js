@@ -34,7 +34,8 @@ function splitInput(p, stage, moving) {
 }
 
 // name the two sides of the gap as the player hears them.
-function neighbours({ owner, index, band, source, pin }, part, moving) {
+function neighbours(place, part, moving) {
+  const { owner, index, band, source, pin } = place
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), owner.name + ' join']
   if (part?.sources.includes(owner)) {
@@ -42,7 +43,7 @@ function neighbours({ owner, index, band, source, pin }, part, moving) {
     return [band ? group : portName(owner), afterSources(part).name]
   }
 
-  const order = chain.orderAt(p, { owner, source, pin })
+  const order = moving?.order || chain.orderAt(p, place)
   const gap = index ?? order.length
   if (source)
     return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source, pin)]
@@ -52,7 +53,7 @@ function neighbours({ owner, index, band, source, pin }, part, moving) {
   if (feedbackPaths[owner?.kind]) return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
-    if (stage.kind === 'parallel') left = splitInput(p, stage, moving)
+    if (stage.kind === 'parallel') left = splitInput(p, stage, moving?.node)
     else {
       const { members, sent, name } = groupSources(part || p, owner)
       left = !members.length && sent.length === 1 ? sendName(sent[0]) : name
@@ -179,10 +180,9 @@ function pathItem(p, path, active, choose) {
 }
 
 // each destination remembers its own gap while comparing positions.
-function movePosition(node, path, item) {
-  const s = editor.session
-  const part = s.owners.get(path.owner?.id)
-  const order = chain.orderAt(s.p, path)
+function movePosition(item) {
+  const { node, path, order, current } = item.choice
+  const part = editor.session.owners.get(path.owner?.id)
   const key = $('.menu-item', item.tool.parentElement)
   const names = pathNames(path)
   const title = row(
@@ -195,8 +195,11 @@ function movePosition(node, path, item) {
 
   function show(index) {
     path.index = index
-    const ends = neighbours(path, part, node)
-    key.replaceChildren(title, route(path, ends, null, slot))
+    const ends = neighbours(path, part, item.choice)
+    const line = route(path, ends, null, slot)
+    if (current()) line.append(symbol('check'))
+    key.setAttribute('aria-current', current())
+    key.replaceChildren(title, line)
     const label = [ends[0], node.name, ends[1]].join(' › ')
     key.title = item.name + ' · ' + label
     key.setAttribute('aria-description', label)
@@ -231,12 +234,13 @@ export function chooseMove(anchor, node, paths) {
   const loop = listening()
   const items = paths.map((path) => {
     const choice = moveChoice(editor.session, node, path)
-    const item = moduleItem(pathNames(path).join(' › '), choice, (m) => open(m.id))
+    const item = moduleItem(pathNames(path).join(' › '), choice, (m) => m && open(m.id))
     item.trial.loop = loop
-    return item
+    return { ...item, choice }
   })
-  entries(list, name, items)
-  items.forEach((item, i) => movePosition(node, paths[i], item))
+  const focus = items.findIndex((item) => item.choice.current())
+  entries(list, name, items, { focus })
+  items.forEach(movePosition)
   showPicker(anchor, name, null, list)
 }
 
