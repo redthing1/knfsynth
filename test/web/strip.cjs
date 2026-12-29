@@ -8,6 +8,22 @@ const { copy: clone, paths, lookup, address } = require('../../src/editor/model/
 const { Session } = require('../../src/editor/model/session.js')
 const { strip } = require('../../src/editor/model/strip.js')
 const S = strip
+
+test('a saved strip reopens numbered EQ controls without accepting malformed names', () => {
+  const p = library.get('init').open().patch
+  const fx = insert(p, null, 'eq')
+  const s = new Session(p)
+  const fields = ['gain1', 'freq2', 'width3'].map((key) => address(fx, key))
+  S.store(s, 'Tone', fields)
+  const restored = new Session(clone(s.p))
+  const view = restored.p.views.at(-1)
+  assert.deepEqual(S.collect(restored, view.fields).map((c) => c.path), fields)
+  for (const key of ['', '1', 'gain.1', 'gain/1']) {
+    view.fields[0] = address(fx, key)
+    assert.throws(() => validate(restored.p), /Invalid saved control/)
+  }
+})
+
 const busy = () => new Session(library.get('crowded').open().patch)
 const from = (s, i = 0) => S.collect(s, s.p.views[i].fields)
 const render = (p, keys = [48]) => renderNote(p, { keys, velocity: 97, frames: 33600 })

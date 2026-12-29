@@ -9,9 +9,12 @@ bool includes(const auto& list, const auto& item) {
   return std::find(std::begin(list), std::end(list), item) != std::end(list);
 }
 
-bool letters(text key) {
-  return !key.empty() && std::all_of(key.begin(), key.end(), [](char c) {
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+// A saved strip can point into a parked model. Retain its field name
+// even when the current model has no matching control.
+bool control_name(text key) {
+  const auto letter = [](char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); };
+  return !key.empty() && letter(key.front()) && std::ranges::all_of(key.substr(1), [&](char c) {
+    return letter(c) || (c >= '0' && c <= '9');
   });
 }
 
@@ -349,7 +352,7 @@ void side::views(value data) {
       const auto path = string(item);
       const auto dot = path.find('.');
       if (!check(
-              named(item) && dot != text::npos && letters(path.substr(dot + 1)),
+              named(item) && dot != text::npos && control_name(path.substr(dot + 1)),
               "Invalid saved control"
           )) {
         return;
