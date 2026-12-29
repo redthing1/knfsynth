@@ -1,4 +1,5 @@
 import { contactPoint } from '../../../knf/patch/catalog.js'
+import { available } from '../../model/assignment.js'
 import { capture } from '../../model/contact_group.js'
 import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/elements.js'
 import { menu } from '../../fabric/controls.js'
@@ -109,16 +110,18 @@ function detail(m, { receiver, picker }) {
 export function contactEditor(m) {
   const hearing = outlet(m)
   const { track, axis } = timeline(m, hearing.receiver)
+  const dials = contactDials(true).map((key) => [key, knob(m, key)])
   const controls = row(
     'rotaries',
-    ...[...contactDials(m, true), 'level'].map((key) =>
-      knob(m, key, key === 'level' && hearing.picker ? 'Direct' : undefined)
-    )
+    dials.map(([, dial]) => dial),
+    knob(m, 'level', hearing.picker ? 'Direct' : undefined)
   )
-  return div(
-    'contact-editor',
-    panel('contact-taps', track),
-    detail(m, hearing),
-    panel('contact-base', overview(m, axis), controls, pair(m, 'seed'))
-  )
+  const texture = div('contact-grain', pair(m, 'texture'), pair(m, 'seed'))
+  const base = panel('contact-base', overview(m, axis), texture, controls)
+
+  live(base, () => {
+    for (const [key, dial] of dials) dial.hidden = !available(editor.session, m, key)
+    texture.hidden = !available(editor.session, m, 'texture')
+  })
+  return div('contact-editor', panel('contact-taps', track), detail(m, hearing), base)
 }

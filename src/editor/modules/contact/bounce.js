@@ -7,9 +7,9 @@ import { Parameter } from '../../fabric/parameter.js'
 import { canvas, plotPoint, wavePath } from '../../fabric/plot.js'
 import { bounce, bounceRoom, moveStrike, strikes } from '../../model/contact_bounce.js'
 import { audition } from '../../workspace/audition.js'
-import { editor, val } from '../../workspace/context.js'
+import { editor } from '../../workspace/context.js'
 import { dialog, say } from '../../workspace/messages.js'
-import { applyContacts, name, points, selected, travel } from './state.js'
+import { applyContacts, grain, name, points, selected, travel } from './state.js'
 
 function graph(room, status, change) {
   const plot = canvas(
@@ -35,7 +35,7 @@ function graph(room, status, change) {
     dots.forEach((dot, j) => dot.element.classList.toggle('chosen', i === j))
   }
 
-  function draw(next, plan, seed) {
+  function draw(next, plan, surface) {
     hits = next
     count = plan.drawing.length
     // keep a visible waveform even when a close double is only a few samples.
@@ -62,7 +62,9 @@ function graph(room, status, change) {
       const rows = plan.selection.map((i) => plan.drawing[i])
       const start = Math.min(...rows.map((p) => p.at))
       const relative = rows.map((p) => ({ ...p, at: p.at - start }))
-      sound(wavePath(math.contactWave(relative, seed, width, 0, editor.audio.sampleRate || 48000)))
+      sound(
+        wavePath(math.contactWave(relative, surface, width, 0, editor.audio.sampleRate || 48000))
+      )
     })
   }
 
@@ -197,7 +199,7 @@ export function bounceContacts(m) {
   function draw() {
     const pattern = strikes(settings.read(), profile)
     plan = bounce(s, m, indices, pattern)
-    display.draw(pattern, plan, val(m, 'seed'))
+    display.draw(pattern, plan, grain(m))
   }
 
   function reset() {

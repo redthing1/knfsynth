@@ -20,10 +20,13 @@ phasor circle(double cycles) noexcept {
   return {c, s};
 }
 
+std::uint32_t origin(std::uint32_t seed) noexcept {
+  return seed * 2654435761u;
+}
+
 // the address is a physical noise knot. thinning the block, soloing another
 // point or changing device rate cannot change which random values we use.
-phasor knot(std::uint32_t n, std::uint32_t seed) noexcept {
-  auto x = n + seed * 2654435761u;
+phasor knot(std::uint32_t x) noexcept {
   x = (x ^ (x >> 16)) * 0x7feb352du;
   x = (x ^ (x >> 15)) * 0x846ca68bu;
   x ^= x >> 16;
@@ -33,7 +36,7 @@ phasor knot(std::uint32_t n, std::uint32_t seed) noexcept {
 // a cubic B-spline's half-power bandwidth is about .455 of the knot rate.
 // random quadrature amplitudes put this band either side of the carrier.
 struct noise_band {
-  std::uint32_t seed;
+  std::uint32_t start;
   std::uint32_t next{};
   std::array<phasor, 4> points;
 
@@ -44,10 +47,10 @@ struct noise_band {
         for (unsigned i = 0; i < 3; ++i) {
           points[i] = points[i + 1];
         }
-        points.back() = knot(k + 3, seed);
+        points.back() = knot(start + k + 3);
       } else {
         for (unsigned i = 0; i < 4; ++i) {
-          points[i] = knot(k + i, seed);
+          points[i] = knot(start + k + i);
         }
       }
       next = k + 1;
@@ -160,17 +163,23 @@ void contact_source::place(double origin, double factor) noexcept {
 // strike geometry belongs to this hit. changing a drawing or the noise
 // seed mid-roll leaves older tails intact. touch, timing and pitch stay live.
 void contact_source::strike(
-    const contact_pattern& pattern, unsigned noise_seed, double at, double step, double factor
+    const contact_pattern& pattern, const control_values& m, double at, double step
 ) noexcept {
+  // four knots in either direction let nearby strokes share some grain.
+  // only the address wraps. keep the interpolation phase nonnegative.
+  const double shift = .04 * m.texture();
+  const double whole = std::floor(shift);
+  address = origin(unsigned(m.seed()) * 68099u) + std::uint32_t(int(whole));
+  fraction = shift - whole;
+
   size = unsigned(pattern.points.size());
-  seed = noise_seed;
   offset = at;
   frames = 0;
   for (unsigned i = 0; i < size; ++i) {
     taps[i] = {pattern.points[i]};
   }
   spacing = 1;
-  place(0, factor);
+  place(0, m.spacing());
 
   // waking a source in a ringing note must not replay earlier strikes.
   for (auto& tap : std::span(taps).first(size)) {
@@ -217,7 +226,7 @@ void contact_source::render_tap(
   const double begin_ms = age(first);
   const double knot_rate = shape.width * .001 / .455;
   const double phase = state.active ? state.phase - shape.cycles(begin_ms) : 0.;
-  const double grain = state.active ? state.grain - begin_ms * knot_rate : 0.;
+  const double grain = state.active ? state.grain - begin_ms * knot_rate : fraction;
   if (!state.active) {
     state.level = shape.level;
     state.touch = shape.touch;
@@ -226,7 +235,7 @@ void contact_source::render_tap(
   span.frames -= first;
   const auto gain = span.ramp_to(state.level, shape.level);
   const auto pressure = span.ramp_to(state.touch, shape.touch);
-  noise_band band{unsigned(point.seed) + seed * 68099u, 0, {}};
+  noise_band band{origin(unsigned(point.seed)) + address, 0, {}};
 
   for (unsigned j = first; j < stop; ++j) {
     const double t = age(j);
@@ -264,7 +273,7 @@ double contact_source::render(
   const double time = controls.time;
   const double step = 1000. / (slice.rate * time);
   if (std::abs(expected - slice.age_ms) > .1) {
-    strike(pattern, unsigned(m.seed()), slice.age_ms / time, step, controls.spacing);
+    strike(pattern, m, slice.age_ms / time, step);
   } else if (controls.spacing != spacing) {
     place(position(), controls.spacing);
   }

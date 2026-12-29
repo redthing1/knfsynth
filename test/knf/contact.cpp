@@ -38,6 +38,7 @@ void check_stroke(double rate) {
   contact_source full, divided, selected;
   std::array<contact_source, 4> tapped;
   auto m = defaults(module_kind::contact);
+  m[param::texture] = -27.5;
   source_output complete, fragment;
   trigger_events whole, split;
   complete.events = &whole;
@@ -142,20 +143,24 @@ void check_spacing() {
   CHECK((starts == std::array<unsigned, 4>{0, 192, 960, 48}));
 }
 
-void check_overlapping_edits() {
+void check_overlapping_edits(double rate) {
   contact_source changing, original;
   auto m = defaults(module_kind::contact);
   source_output a, b;
   const contact_pattern silent{{{.level = 0}}};
-  for (unsigned block = 0; block < 1600; block += quantum) {
-    const render_slice slice{48000, 220, block / 48., quantum};
+  for (unsigned block = 0; block < .04 * rate; block += quantum) {
+    const render_slice slice{rate, 220, block * 1000. / rate, quantum};
     original.render(m, stroke_shape, slice, a, 0);
-    changing.render(m, block ? silent : stroke_shape, slice, b, 0);
+    auto edit = m;
+    if (block) {
+      edit[param::texture] = 23;
+    }
+    changing.render(edit, block ? silent : stroke_shape, slice, b, 0);
     CHECK(a.audio == b.audio);
   }
 
   // the next strike, including a reused voice slot, takes the new drawing.
-  changing.render(m, silent, {48000, 220, 0, quantum}, b, 0);
+  changing.render(m, silent, {rate, 220, 0, quantum}, b, 0);
   CHECK(std::ranges::all_of(b.audio, [](float value) { return value == 0; }));
 }
 
@@ -166,6 +171,6 @@ void check_contact() {
   check_spacing();
   for (double rate : {8000., 22050., 44100., 48000., 96000., 192000., 384000.}) {
     check_stroke(rate);
+    check_overlapping_edits(rate);
   }
-  check_overlapping_edits();
 }

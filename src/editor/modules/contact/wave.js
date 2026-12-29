@@ -2,9 +2,9 @@ import { math } from '../../../host/wasm/module.js'
 import { canvas, wavePath } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
 import { clamp } from '../../model/patch.js'
-import { editor, contactSelection, val } from '../../workspace/context.js'
+import { editor, contactSelection } from '../../workspace/context.js'
 import { refresh, live } from '../../workspace/live.js'
-import { points } from './state.js'
+import { grain, points } from './state.js'
 
 // the entire drawing stays in view while the ruler moves above it.
 export function overview(m, axis) {
@@ -55,14 +55,14 @@ export function overview(m, axis) {
     const s = editor.session
     const mask = s.monitor === m.id && s.band === 'contact' ? contact.mask(view.indices) : 0
     const p = points(m),
-      seed = val(m, 'seed')
+      surface = grain(m)
     const rate = editor.audio.sampleRate || 48000
     full = contact.extent(p)
-    const next = JSON.stringify([p, seed, mask, rate])
+    const next = JSON.stringify([p, surface, mask, rate])
     if (key !== next) {
       key = next
       g.classList.toggle('focus', !!mask)
-      wave(wavePath(math.contactWave(p, seed, full, mask, rate)))
+      wave(wavePath(math.contactWave(p, surface, full, mask, rate)))
     }
     const a = 360 * clamp(axis.left / full)
     const b = 360 * clamp((axis.left + axis.span) / full)

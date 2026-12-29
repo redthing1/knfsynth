@@ -33,7 +33,9 @@ class contact_source {
   };
 
   std::array<tap, limits::contacts> taps{};
-  unsigned size{}, seed{};
+  unsigned size{};
+  std::uint32_t address{};
+  double fraction{};
   double expected{-1}, offset{}, interval{}, end{}, spacing{1};
   std::uint64_t frames{};
 
@@ -42,9 +44,7 @@ class contact_source {
   }
 
   void place(double origin, double factor) noexcept;
-  void strike(
-      const contact_pattern&, unsigned noise_seed, double at, double step, double factor
-  ) noexcept;
+  void strike(const contact_pattern&, const control_values&, double at, double step) noexcept;
   void render_tap(
       unsigned row, const contact_controls&, const render_slice&, source_output&, bool listen
   ) noexcept;

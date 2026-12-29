@@ -685,10 +685,10 @@ export function plots(api) {
       const samples = values.slice(start + 8, start + 8 + 3 * (steps + 1))
       return { at, rise, decay, sweep, width, level, time, steps, samples }
     },
-    contactWave(points, seed, ms, mask = 0, rate = 48000) {
+    contactWave(points, { seed, texture }, ms, mask = 0, rate = 48000) {
       if (!points.length || points.length > limits.contacts) throw Error('Invalid contact count')
       bind()
-      set('contact', { seed })
+      set('contact', { seed, texture })
       points.forEach(writeContact)
       const samples = Math.ceil(ms * rate * 0.001)
       const ptr = api.contact_wave(points.length, mask, samples, rate)

@@ -658,7 +658,8 @@ const defs = {
       log: true,
       detents: [0.125, 0.25, 0.5, 1, 2],
       hint: 'Move starts together or apart · keep each tail'
-    })
+    }),
+    texture: { ...percent('Texture'), hint: 'Grain position · read once per strike' }
   },
   field: {
     on: toggle,
@@ -1316,7 +1317,7 @@ const optionalPorts = {
   amp: ['duration', 'pitch', 'stackDetune', 'stackPan', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
-  contact: ['spacing'],
+  contact: ['spacing', 'texture'],
   hold: ['gap'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],

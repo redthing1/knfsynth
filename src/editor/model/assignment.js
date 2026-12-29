@@ -34,6 +34,11 @@ import { bipolar, motionSource } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (m.kind === 'contact') {
+    const points = s.val(m, 'contacts')
+    if ((key === 'texture' || key === 'seed') && !points.some((p) => p.width)) return 'Noise band'
+    if (key === 'spacing' && !points.some((p) => p.at)) return 'Delayed contact'
+  }
   if (m.kind === 'wire' && key === 'window' && !audioLinks[s.val(m, 'link')].clock)
     return 'Hard sync'
   if (m.kind === 'echo' && key === 'tapAfter' && !m.fx.length) return 'Repeats FX'

@@ -286,7 +286,7 @@ function toneDials(m, big) {
     case 'noise':
       return ['tone', 'grain']
     case 'contact':
-      return contactDials(m, big)
+      return [...contactDials(big), 'texture']
     case 'field':
       return [...scanDials(m, big), 'ridges', 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
     case 'pulse':

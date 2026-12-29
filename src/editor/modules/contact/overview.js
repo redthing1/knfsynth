@@ -1,4 +1,6 @@
 import { plotAxis } from '../../fabric/adjustment.js'
+import { available } from '../../model/assignment.js'
+import { editor } from '../../workspace/context.js'
 import { contact } from '../../model/contact.js'
 import { contactOutput } from './grains.js'
 import { div, row, short, gap } from '../../fabric/elements.js'
@@ -8,15 +10,7 @@ import { clamp } from '../../model/patch.js'
 import { dragAxis, pair, plotField } from '../../workspace/controls.js'
 import { openDrawing } from '../../workspace/navigation.js'
 import { activePlot, live } from '../../workspace/live.js'
-import {
-  select,
-  points,
-  performedContacts,
-  name,
-  index,
-  listenContacts,
-  hasDelay
-} from './state.js'
+import { select, points, performedContacts, name, index, listenContacts } from './state.js'
 
 const height = (hz) => clamp(Math.log2(20000 / Math.max(20, hz)) / 10, 0.045, 0.955)
 const xy = (x, y) => (x * 360).toFixed(2) + ' ' + (y * 100).toFixed(2)
@@ -69,7 +63,7 @@ function contactTrace(g, timed) {
 }
 
 function strokes(m) {
-  const timed = hasDelay(m)
+  const timed = available(editor.session, m, 'spacing')
   const across = timed ? 'spacing' : 'stretch'
   const g = canvas(
     'Drag for ' + (timed ? 'spacing' : 'stretch') + ' and pitch · Click to edit · M to hear one',
@@ -176,6 +170,12 @@ export function contactBody(m, big) {
   const button = short('Edit contacts', n === 1 ? 'Edit contact' : 'Edit ' + n + ' contacts', () =>
     openDrawing(m)
   )
-  const bar = row('contact-link', button, contactOutput(m), big && gap(), big && pair(m, 'seed'))
+  const bar = row(
+    'contact-link',
+    button,
+    contactOutput(m),
+    big && gap(),
+    big && available(editor.session, m, 'seed') && pair(m, 'seed')
+  )
   return row('module-content', div('display', strokes(m), bar))
 }

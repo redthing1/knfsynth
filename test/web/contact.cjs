@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
-const { addPart } = require('../../src/editor/model/compose.js')
+const { addPad, addPart } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
 const { copyContacts, pasteContacts } = require('../../src/editor/model/contact_edit.js')
 const {
@@ -16,6 +16,7 @@ const { capture, shape, dragGroup } = require('../../src/editor/model/contact_gr
 const { build } = require('../../src/editor/model/create.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { host } = require('./support/host.cjs')
 const { difference, play } = require('./support/stereo.cjs')
 
 test('A contact gesture moves on one axis without rounding the other', () => {
@@ -71,7 +72,7 @@ test('The pitch curve and envelope show independent clocks under transposition a
 test('The strike preview sums the two selected outputs, including complete cancellation', () => {
   const p = contact.make([], 2, true)
   const q = { ...p, at: 4, level: -23 }
-  const render = (point, outlet = 0, seed = 4) => math.contactWave([p, point], seed, 30, outlet)
+  const render = (point, outlet = 0, seed = 4) => math.contactWave([p, point], { seed }, 30, outlet)
   const first = render(q, 1)
   const second = render(q, 2)
   assert.ok(first.some((x) => x !== 0))
@@ -85,6 +86,39 @@ test('The strike preview sums the two selected outputs, including complete cance
   )
   assert.ok(difference(first, render(q, 1, 5)) > 0.01)
   assert.ok(render({ ...p, level: -p.level }).every((x) => x === 0))
+})
+
+test('texture moves the noise continuously through the original grain and leaves taps alone', () => {
+  const points = [contact.make(), contact.make([], 0, true)]
+  const strike = (texture, mask) => math.contactWave(points, { texture }, 32, mask)
+  assert.deepEqual(strike(-27, 1), strike(34, 1))
+
+  const original = strike(0, 2)
+  assert.ok(difference(original, strike(10, 2)) > 0.01)
+  for (const boundary of [-25, 0, 25]) {
+    assert.ok(difference(strike(boundary - 0.001, 2), strike(boundary + 0.001, 2)) < 0.0001)
+  }
+})
+
+test('two hands alternate on a pad with the same pitch, timing and velocity', () => {
+  const p = build('Clap', 'Drum')
+  const pad = addPad(p, 'Hands', 48)
+  const strike = addPart(p, 'contact', 'Band', pad.id).sources[0]
+  strike.contacts = [contact.make([], 0, true), contact.make([], 4)]
+  const s = new Session(p)
+  s.addModulation('variation', strike.id, 'texture')
+  const audio = host(validate(s.p))
+
+  function hit() {
+    audio.on(48, 'note', 95, { pad: pad.id })
+    const samples = audio.run(44)
+    audio.off('note')
+    audio.run(100)
+    return samples
+  }
+  const first = hit()
+  assert.ok(difference(first, hit()) > 0.01)
+  assert.deepEqual(first, hit())
 })
 
 test('The document reader rejects malformed contact drawings', () => {
@@ -175,12 +209,12 @@ test('The selected contacts sound identical to the same drawing without the othe
   }))
   m.contacts = points
   const indices = [0, 3, limits.contacts - 1]
-  const preview = math.contactWave(points, 17, 40, contact.mask(indices))
+  const preview = math.contactWave(points, { seed: 17 }, 40, contact.mask(indices))
   const sound = play(patch, m, 'contact', indices)(2048).samples
   m.contacts = indices.map((i) => points[i])
   assert.ok(sound.some((sample) => sample !== 0))
   assert.equal(difference(sound, play(patch, m)(2048).samples), 0)
-  assert.equal(difference(preview, math.contactWave(m.contacts, 17, 40)), 0)
+  assert.equal(difference(preview, math.contactWave(m.contacts, { seed: 17 }, 40)), 0)
 })
 
 test('One group drag on an alternate stroke undoes as one local edit', () => {
@@ -281,8 +315,8 @@ test('A bounce audition leaves no edits. Accept writes one stroke and one undo s
       drawing,
       plan.selection.map((i) => plan.drawing[i])
     )
-    const heard = math.contactWave(drawing, m.seed, 130)
-    const picked = math.contactWave(plan.drawing, m.seed, 130, contact.mask(plan.selection))
+    const heard = math.contactWave(drawing, m, 130)
+    const picked = math.contactWave(plan.drawing, m, 130, contact.mask(plan.selection))
     assert.ok(heard.some((v) => v !== 0))
     assert.equal(difference(heard, picked), 0)
     assert.deepEqual(s.p, before)

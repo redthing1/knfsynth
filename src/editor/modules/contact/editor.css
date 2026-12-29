@@ -304,8 +304,13 @@
   padding-inline: 8px;
   --knf-number-width: 48px;
 }
-.knf .contact-base .pair {
-  gap: 3px;
+.knf .contact-grain {
+  display: grid;
+  gap: 7px;
+  margin-right: 4px;
+}
+.knf .contact-grain .pair {
+  gap: 6px;
 }
 .knf .contact-base .rotaries > .setting {
   flex: none;
@@ -440,8 +445,11 @@
     grid-template-rows: 46px auto;
     gap: 5px 10px;
   }
-  .knf .contact-base .pair {
+  .knf .contact-grain {
     grid-area: 1 / 2;
+  }
+  .knf .contact-base:has(.contact-grain[hidden]) .contact-wave {
+    grid-column: 1 / -1;
   }
   .knf .contact-base .rotaries {
     grid-column: 1/-1;

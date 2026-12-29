@@ -17,13 +17,14 @@ import { ask } from '../../workspace/messages.js'
 
 const points = (m) => val(m, 'contacts')
 
-export const hasDelay = (m) => points(m).some((p) => p.at > 0)
+export const grain = (m) => ({ seed: val(m, 'seed'), texture: val(m, 'texture') })
 
-export function contactDials(m, big) {
-  const pitch = big ? ['pitch', 'track'] : ['pitch']
-  const timing = hasDelay(m) ? ['spacing', 'stretch'] : ['stretch']
-  return [...pitch, ...timing, 'touch']
-}
+export const contactDials = (big) => [
+  ...(big ? ['pitch', 'track'] : ['pitch']),
+  'spacing',
+  'stretch',
+  'touch'
+]
 
 const index = (m) => contactSelection(m).i
 const selected = (m) => contactSelection(m).indices
