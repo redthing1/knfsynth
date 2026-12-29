@@ -86,7 +86,7 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
     if (node.module->kind() == module_kind::table) {
       node.module->prepare_tables();
       if (!result->scans) {
-        result->scans = std::make_unique_for_overwrite<dsp::table_workspace>();
+        result->scans = std::make_unique<dsp::table_workspace>();
       }
     }
   }

@@ -11,33 +11,48 @@ struct table_warp {
 
   bool operator==(const table_warp&) const = default;
 
-  double apply(double& phase) const noexcept {
+  struct projection {
+    double main, side, gain, side_gain;
+  };
+
+  template <std::size_t n> projection project(double main, double side) const noexcept {
+    projection result{main, side, 1, n == 2 ? 1. : 0.};
     if (!amount) {
-      return 1;
-    }
-    // the derivative compensates for time spent in each part of the wave.
-    // even a highly asymmetric drawing keeps its mean.
-    if (bends == 1 && !focus) {
-      const auto [sine, cosine] = signal::sine.quadrature(phase);
-      phase += amount * sine * (1. / signal::tau);
-      return 1 + amount * cosine;
+      return result;
     }
 
-    // interpolate two periodic maps. a fractional frequency would leave
-    // a jump at the seam. each map's slope stays positive at full depth.
-    const double base = signal::fraction(phase - focus);
+    // both phases interpolate the same two periodic maps. a fractional
+    // frequency would leave a jump at the seam.
     const double lower = std::floor(bends);
     const double mix = signal::smoothstep(bends - lower);
-    const auto [sine, cosine] = signal::sine.quadrature(lower * base);
-    double offset = sine / lower;
-    double slope = cosine;
-    if (mix) {
-      const auto [other, gradient] = signal::sine.quadrature((lower + 1) * base);
-      offset += mix * (other / (lower + 1) - offset);
-      slope += mix * (gradient - slope);
+    const bool plain = bends == 1 && !focus;
+
+    for (unsigned i = 0; i < n; ++i) {
+      auto& phase = i ? result.side : result.main;
+      auto& gain = i ? result.side_gain : result.gain;
+      if (plain) {
+        const auto [sine, cosine] = signal::sine.quadrature(phase);
+        phase += amount * sine * (1. / signal::tau);
+        gain = 1 + amount * cosine;
+        continue;
+      }
+
+      const double base = signal::fraction(phase - focus);
+      const auto [sine, cosine] = signal::sine.quadrature(lower * base);
+      double offset = sine / lower;
+      double slope = cosine;
+      if (mix) {
+        const auto [other, gradient] = signal::sine.quadrature((lower + 1) * base);
+        offset += mix * (other / (lower + 1) - offset);
+        slope += mix * (gradient - slope);
+      }
+
+      // the derivative compensates for time spent in each part of the wave.
+      // even an asymmetric drawing keeps its mean.
+      phase = signal::fraction(phase + amount * offset * (1. / signal::tau));
+      gain = 1 + amount * slope;
     }
-    phase = signal::fraction(phase + amount * offset * (1. / signal::tau));
-    return 1 + amount * slope;
+    return result;
   }
 };
 

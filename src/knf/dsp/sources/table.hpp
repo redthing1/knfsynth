@@ -26,8 +26,7 @@ class table_scan {
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
-  const float* direct{};
-  const float* periods{};
+  table_workspace::period direct, periods;
 
   wavetable::interval segment(double x, unsigned row) const noexcept {
     if (waves.interpolation() != table_mode::step) {
@@ -128,8 +127,9 @@ class table_scan {
       offset[i] = start + wrapped;
     }
 
-    auto samples = held || prepared ? cycle_windows<n>::load(held ? direct : prepared, offset)
-                                    : window<selected>(offset, p);
+    auto samples = held || prepared
+                       ? cycle_windows<n>::load(prepared ? prepared : direct.data, offset)
+                       : window<selected>(offset, p);
     const float balance = held || prepared ? 0 : float(p.odd);
     if (balance) {
       // a half turn flips odd harmonics. the half sum keeps evens, the half
@@ -208,22 +208,28 @@ public:
 
     if (storage && !position.step && !height.step) {
       prepare(*storage, slice.frames, m.width() > 0);
-    } else if (
-        storage && workspace && output != table_output::all && group.upper && !group.below &&
-        waves.interpolation() == table_mode::spectral
-    ) {
-      // without xy spread, members can share periods even as their pitches drift.
-      // the workspace still checks the exact path during live edits.
-      auto& lanes = shift.read == table_output::group ? workspace->group : workspace->primary;
+    } else if (storage && workspace && waves.interpolation() == table_mode::spectral) {
+      // with no xy spread even members of a single key can share the row.
       const unsigned slot = m.spread_x() || m.spread_y() ? shift.slot : 0;
-      share(lanes[slot], slice.frames, m.width() > 0);
+      const auto demand = taps(m.width() > 0);
+      if (output != table_output::all && group.upper && !group.below) {
+        periods = share<true>(*workspace, slot, slice.frames, demand);
+      }
+
+      // direct playback needs the entire pass ready. a second bandwidth or
+      // moving pitch limit must keep looking up its own windows.
+      const bool whole =
+          output == table_output::all || (periods.data && output != table_output::group);
+      if (whole && !sweep && !blend && band == &waves.bands().back()) {
+        direct = share<false>(*workspace, slot, slice.frames, demand);
+      }
     }
   }
 
   // after playback, each reset revisits one frame at many phases. reuse the
   // scratch period until the next reset. static and shared reads stay ready.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
-    const bool shared = periods && !sweep && isolated(pitch.nominal);
+    const bool shared = direct.stride || (periods.data && !sweep && isolated(pitch.nominal));
     if ((position.step || height.step) && !shared) {
       prepare(samples, reads, stereo, frame);
     }
@@ -293,34 +299,25 @@ private:
     return cycle_kernel::size * (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
   }
 
-  void share(table_workspace::lane& lane, unsigned frames, bool stereo) noexcept {
-    const auto& level = waves.storage().selected;
-    constexpr auto guard = wavetable::guard;
-    if (level.length + 2 * guard > table_workspace::width) {
-      return;
-    }
-
+  template <bool selected>
+  table_workspace::period share(
+      table_workspace& workspace, unsigned slot, unsigned frames, unsigned demand
+  ) const noexcept {
     const table_workspace::motion path{
-        &waves,
-        position.start,
-        position.step,
-        height.start,
-        height.step,
-        odd.start,
-        odd.step,
-        frames
+        position.start, position.step, height.start, height.step, odd.start, odd.step, frames
     };
-    periods = lane.read(path, taps(stereo), level.length, [&](float* data) {
+    const auto prepare = [&](float* data, const wavetable::band& level, unsigned width) {
       // walking a copy leaves the main bands at the beginning of their ramp.
       auto cursor = *this;
       for (unsigned i = 0; i < frames; ++i) {
         const auto p = cursor.at(i);
-        auto* start = data + guard;
-        cursor.materialize<true>({start, level.length}, level.offset, p);
+        auto* start = data + wavetable::guard;
+        cursor.materialize<selected>({start, level.length}, level.offset, p);
         finish_cycle(start, level.length, float(p.odd));
-        data += table_workspace::width;
+        data += width;
       }
-    });
+    };
+    return workspace.read<selected>(waves, output, slot, path, demand, prepare);
   }
 
   // with fixed x and y, overlapping reads repeat exactly the same blends.
@@ -328,13 +325,13 @@ private:
   void prepare(
       scratch& samples, unsigned frames, bool stereo, std::optional<unsigned> held = {}
   ) noexcept {
-    direct = nullptr;
+    direct = {};
     origin = group_origin = 0;
 
     const auto p = at(held.value_or(0));
     const bool balance_moves = !held && odd.step;
     if (!p.a && !p.y && !p.odd && !balance_moves) {
-      direct = lower.first;
+      direct = {lower.first};
       return;
     }
 
@@ -395,7 +392,7 @@ private:
         fold(layout.selected, group_origin);
       }
     }
-    direct = samples.data();
+    direct = {samples.data()};
   }
 
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
@@ -421,24 +418,14 @@ private:
     return output == table_output::group && !pass.group.wide && !pass.group.narrow;
   }
 
-  struct projection {
-    double main, side, gain, side_gain;
-  };
-
   enum class lookup { full, split, prepared };
 
   template <std::size_t n>
   readings play(
       const companions& heads, unsigned frame, double first, double second, double spread
   ) noexcept {
-    const auto project = [&](table_warp bend) {
-      double main = first, side = second;
-      const double gain = bend.apply(main);
-      const double side_gain = n == 2 ? bend.apply(side) : 0;
-      return projection{main, side, gain, side_gain};
-    };
-    const auto read = [&](table_scan& scan, const projection& p) {
-      if (scan.direct) {
+    const auto read = [&](table_scan& scan, const table_warp::projection& p) {
+      if (scan.direct.data) {
         return scan.evaluate<n, lookup::prepared>(
             frame, p.main, p.side, p.gain, p.side_gain, spread
         );
@@ -452,19 +439,19 @@ private:
     };
 
     const auto shape = warp(frame);
-    const auto time = project(shape);
+    const auto time = shape.project<n>(first, second);
     readings result{read(*this, time)};
     if (auto* group = heads.group) {
       // a fresh path can start on its own warp ramp when detached under a held key.
       const auto offset = group->warp(frame);
-      const auto moved = shape == offset ? time : project(offset);
+      const auto moved = shape == offset ? time : offset.project<n>(first, second);
       result.moved = read(*group, moved).selected;
     }
 
     if (auto* start = heads.home ? heads.home : heads.group_home) {
       // both return positions are fresh. warp may still be moving on the way out.
       const auto depth = start->warp(0);
-      const auto initial = shape == depth ? time : project(depth);
+      const auto initial = shape == depth ? time : depth.project<n>(first, second);
       if (heads.home) {
         result.home = read(*heads.home, initial);
       }
@@ -487,8 +474,8 @@ private:
       return {};
     }
 
-    const auto* row =
-        mode == lookup::split && periods ? periods + frame * table_workspace::width : nullptr;
+    const auto* ready = held && direct.stride ? direct.at(frame) : nullptr;
+    const auto* row = mode != lookup::full && periods.data ? periods.at(frame) : nullptr;
     const auto where = held || (row && selection_only) ? point{} : at(frame);
     std::array<double, n> phase{first};
     if constexpr (n == 2) {
@@ -521,7 +508,7 @@ private:
       };
       std::array<double, n> wide{}, narrow{};
       if (mode == lookup::full || needed(group.wide)) {
-        wide = sample<held>(*band, phase, where);
+        wide = sample<held>(*band, phase, where, ready);
       }
       full = wide;
       if (blend) {

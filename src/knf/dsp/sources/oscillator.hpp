@@ -116,6 +116,7 @@ struct table_frame {
   const table_group_scan* group{};
   const drawing_data* older{};
   ramp fade{};
+  table_workspace* workspace{};
 };
 
 struct oscillator_frame {
@@ -274,7 +275,6 @@ struct table_group_scan {
   table_step step;
   oscillator_bank::heads& positions;
   ramp amount;
-  table_workspace* workspace{};
 };
 
 } // namespace knf::dsp

@@ -38,7 +38,13 @@ void table_reader::frame(
     table_output read,
     const table_group_scan* group
 ) const noexcept {
-  bank.render(model, time, input, out, {.table = {step, read, group, older, fade}});
+  bank.render(
+      model,
+      time,
+      input,
+      out,
+      {.table = {step, read, group, older, fade, older ? nullptr : workspace}}
+  );
 }
 
 void table_reader::render(
@@ -80,9 +86,7 @@ void table_reader::render(
   const auto main = advance(time, heads.main, primary);
   const auto group = advance(time, other.path, controls);
   const auto amount = time.ramp_to(other.level, independent ? 1 : 0);
-  const table_group_scan next{
-      controls, group, other.positions, amount, older ? nullptr : workspace
-  };
+  const table_group_scan next{controls, group, other.positions, amount};
   frame(bank, {primary, model.drawing}, out, main, table_output::split, &next);
   if (!other.level) {
     other = {.level = 0};

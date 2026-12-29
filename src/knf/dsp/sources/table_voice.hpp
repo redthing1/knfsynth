@@ -38,7 +38,7 @@ class table_voice {
     ) noexcept {
       const auto& m = model.values;
       const auto* group = table.group;
-      auto* workspace = group ? group->workspace : nullptr;
+      auto* workspace = table.workspace;
 
       const auto& [step, spread, side] = tuning.rates;
       auto& pitch = bands.emplace(model, side);

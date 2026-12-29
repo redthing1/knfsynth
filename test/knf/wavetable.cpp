@@ -221,6 +221,33 @@ void held_surface(const drawing_data& drawing, bool moving) {
   }
 }
 
+void compare_scan(
+    table_scan& reference,
+    table_scan& shared,
+    table_scan::scratch& storage,
+    unsigned count,
+    unsigned note
+) {
+  const auto compare = [&](unsigned i, double phase) {
+    const auto single = reference.render(i, phase, .37 - phase, .7);
+    const auto chord = shared.render(i, phase, .37 - phase, .7);
+    CHECK(chord.full == single.full);
+    CHECK(chord.selected == single.selected);
+  };
+  for (unsigned i = 0; i < count; ++i) {
+    compare(i, signal::fraction(.071 * i + .13 * note));
+  }
+
+  // several resets in one sweep must each use their own coordinates,
+  // including the moving balance and any shared periods.
+  for (unsigned i : {0u, count / 2, count - 1}) {
+    shared.hold(storage, i, sync_jump::probe_reads, true);
+    for (double phase : {.03, .41, .87}) {
+      compare(i, phase);
+    }
+  }
+}
+
 void shared_scan(const drawing_data& drawing) {
   auto m = defaults(module_kind::table);
   m[param::seek] = 77;
@@ -250,30 +277,61 @@ void shared_scan(const drawing_data& drawing) {
         }
         table_scan reference(m, slice, pitch, shift, a);
         table_scan shared(m, slice, pitch, shift, b, &storage, workspace.get());
-        const auto compare = [&](unsigned i, double phase) {
-          const auto single = reference.render(i, phase, .37 - phase, .7);
-          const auto chord = shared.render(i, phase, .37 - phase, .7);
-          CHECK(chord.full == single.full);
-          CHECK(chord.selected == single.selected);
-        };
-        for (unsigned i = 0; i < count; ++i) {
-          compare(i, signal::fraction(.071 * i + .13 * note));
-        }
-
-        // several resets in one sweep must each use their own coordinates,
-        // including the moving balance and the shared selected period.
-        for (unsigned i : {0u, count / 2, count - 1}) {
-          shared.hold(storage, i, sync_jump::probe_reads, true);
-          for (double phase : {.03, .41, .87}) {
-            compare(i, phase);
-          }
-        }
+        compare_scan(reference, shared, storage, count, note);
       }
     }
     if (block == 1) {
       CHECK(workspace->primary.front().ready);
       CHECK(workspace->group.front().ready);
     }
+  }
+}
+
+void stacked_scan() {
+  std::array<wavetable::point, 4> points{};
+  for (unsigned i = 0; i < points.size(); ++i) {
+    auto& point = points[i];
+    point.at = i % 2;
+    point.samples.resize(128);
+    for (unsigned j = 0; j < point.samples.size(); ++j) {
+      point.samples[j] = float(signal::dice(128 * i + j + 1) - .5);
+    }
+  }
+  const auto grid = std::span(points);
+  const std::array rows{wavetable::row{0, grid.first(2)}, wavetable::row{1, grid.last(2)}};
+  const auto drawing = make_drawing(wavetable(rows, table_mode::spectral, nullptr, {3, 9}));
+  auto workspace = std::make_unique_for_overwrite<table_workspace>();
+
+  auto m = defaults(module_kind::table);
+  m[param::seek] = 77;
+  m[param::row] = 68;
+  m[param::spread_x] = 24;
+  m[param::odd] = -38;
+  m[param::width] = 70;
+  m[param::warp] = 47;
+  m[param::warp_bends] = 3.7;
+
+  // detaching the group repartitions the same scratch. each member keeps
+  // its own phase and warp, including resets partway through a short block.
+  for (auto read : {table_output::all, table_output::split, table_output::all}) {
+    const member_shift shift{.lane = .4, .read = read, .slot = 4};
+    for (unsigned block = 0; block < 3; ++block) {
+      const unsigned count = block == 2 ? 23 : quantum;
+      for (unsigned note = 0; note < 12; ++note) {
+        const double step = .001 + .00015 * note;
+        const render_slice slice{48000, step * 48000, 0, count};
+        table_position a{.1 + .07 * block, .26, 0, .17};
+        a.warp = {-.1 + .03 * note, 1 + .25 * note, .13 * block};
+        auto b = a;
+        table_bands pitch({m, drawing}, step);
+        table_scan::scratch storage;
+        table_scan reference(m, slice, pitch, shift, a);
+        table_scan shared(m, slice, pitch, shift, b, &storage, workspace.get());
+        compare_scan(reference, shared, storage, count, note);
+      }
+    }
+    CHECK(workspace->full[shift.slot].ready);
+    CHECK(workspace->primary[shift.slot].ready == (read == table_output::split));
   }
 }
 
@@ -380,5 +438,6 @@ void check_wavetable() {
   legacy_cycles();
   high_partials();
   harmonic_group();
+  stacked_scan();
   dense_surface();
 }
