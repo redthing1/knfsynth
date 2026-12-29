@@ -2,6 +2,26 @@ import { math } from '../../host/wasm/module.js'
 import { defs, delayTaps } from '../../knf/patch/catalog.js'
 import { cycleSteps, meterOf, signature } from './meter.js'
 
+function balance(points) {
+  const norm = Math.hypot(...points.map((p) => p.level))
+  for (const p of points) p.level = (100 * p.level) / norm
+  return points.sort((a, b) => a.at - b.at)
+}
+
+// Keep a genuine rest at the start. Only a strike right on the cut
+// belongs to End. Spend the movable taps on the clearest accents.
+export function recordedTaps({ hits, time }) {
+  const points = hits.map(({ at, level }) => ({ at: (100 * at) / time, level }))
+  const end = hits[0].at < 5 ? points.shift() : null
+  // A cut through an attack can show up at both ends of a loop.
+  if (end && points.length && time - hits.at(-1).at < 12)
+    end.level = Math.max(end.level, points.pop().level)
+  points.sort((a, b) => b.level - a.level)
+  points.splice(delayTaps.length - 1)
+  if (end) points.push({ at: 100, level: end.level })
+  return rhythmLevels({ points: balance(points) })
+}
+
 // Keep the accent of a chord, including that note's timing.
 function strikes(events) {
   const steps = new Map()
@@ -44,7 +64,6 @@ export function tapRhythms({ seq, pads }) {
   function divide(name, events, first, end, phrases) {
     if (!events.length) return
     const length = end - first
-    const norm = Math.hypot(...events.map((e) => e.v))
     // The first written note is the reference, even when it wraps to End.
     const root = events[0].key
     const points = events.map((e) => {
@@ -53,7 +72,7 @@ export function tapRhythms({ seq, pads }) {
       const time = math.clockTime(seq, e) / step - first
       const at = Math.abs(time) < 1e-8 ? 100 : 100 * ((time < 0 ? length + time : time) / length)
       const tune = pads.length || root == null ? 0 : interval(e.key, root)
-      return { at, level: (100 * e.v) / norm, tune }
+      return { at, level: e.v, tune }
     })
     // Leave every strike available, even on a continuous roll.
     if (points.filter((p) => p.at < 100).length >= delayTaps.length) {
@@ -64,7 +83,7 @@ export function tapRhythms({ seq, pads }) {
       divide(name, b, half, end, phrases)
       return
     }
-    phrases.push({ name, first, end, points: points.sort((a, b) => a.at - b.at) })
+    phrases.push({ name, first, end, points: balance(points) })
   }
 }
 
@@ -75,7 +94,7 @@ export function rhythmLevels({ points }, melody = false) {
     const tap = p.at === 100 ? delayTaps.at(-1) : delayTaps[i]
     if (tap.at) values[tap.at] = p.at
     values[tap.level] = p.level
-    values[tap.tune] = melody ? p.tune : 0
+    if (p.tune != null) values[tap.tune] = melody ? p.tune : 0
   }
   return values
 }

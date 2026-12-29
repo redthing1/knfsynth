@@ -1,4 +1,4 @@
-import { grainRead, orbitRead } from '../../knf/patch/catalog.js'
+import { delayTaps, grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
@@ -7,6 +7,7 @@ import {
   cutTake,
   takeRange,
   takePart,
+  addTapDelay,
   addConvolver,
   convolveTake,
   tablePart,
@@ -25,11 +26,11 @@ import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseContour } from './contour_picker.js'
 import { chooseCut, cutMenu } from './take_picker.js'
-import { get, editor, clipboard, cycleSelection, val, waveSettings } from './context.js'
+import { get, editor, clipboard, cycleSelection, tempo, val, waveSettings } from './context.js'
 import { motion } from './live.js'
 import { listen, monitorName } from './listening.js'
 import { say } from './messages.js'
-import { open } from './navigation.js'
+import { open, openField } from './navigation.js'
 
 let recording, ready, latestKey
 
@@ -100,6 +101,11 @@ function apply(name, range, change, create) {
   return item
 }
 
+function showTaps(m) {
+  const tap = delayTaps.find((t) => val(m, t.level))
+  openField(m.id, tap.level, false)
+}
+
 export function useIn(m, focused = false) {
   if (!ready || (!focused && !ready.take)) return
   if (m?.kind === 'contour')
@@ -110,7 +116,15 @@ export function useIn(m, focused = false) {
   if (!shape) return
   const title = focused ? 'Replace ' + shape.toLowerCase() + ' · ' + m.name : shape + ' from take'
   const s = editor.session
-  return apply(title, ready, (take) => replaceMaterial(s, m, take), materialEdit(s, m))
+  return apply(
+    title,
+    ready,
+    (take) => {
+      const target = replaceMaterial(s, m, take)
+      if (target.kind === 'echo') showTaps(target)
+    },
+    materialEdit(s, m)
+  )
 }
 
 function useTake(anchor, from) {
@@ -121,6 +135,7 @@ function useTake(anchor, from) {
 }
 
 function takeCommands(range, from) {
+  const delay = (s, take) => addTapDelay(s, take, tempo())
   const add = (name, create) =>
     apply(name, range, (take) => newPart((s) => create(s, take)), create)
   const items = [
@@ -130,7 +145,16 @@ function takeCommands(range, from) {
     add('Noise field', fieldPart),
     contour('Contour', range),
     imprint('Imprint', range),
-    apply('Convolver', range, (take) => open(convolveTake(editor.session, take).id), addConvolver)
+    apply('Convolver', range, (take) => open(convolveTake(editor.session, take).id), addConvolver),
+    apply(
+      'Delay taps',
+      range,
+      (take) => {
+        const s = editor.session
+        showTaps(s.edit('Add Delay', () => delay(s, take)))
+      },
+      delay
+    )
   ]
   if (from) {
     items.push(

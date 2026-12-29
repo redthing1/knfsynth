@@ -152,7 +152,7 @@ function audition(prepare, report, label) {
         dialog = button.closest('dialog')
         dialog?.addEventListener('close', stop)
         pressed(button, true)
-        duration = candidate.duration
+        duration = candidate.duration ?? candidate.listenMs
         voice.play(candidate, !!press?.shiftKey)
         if (!voice.note()) trial.loop?.select(trial)
       }

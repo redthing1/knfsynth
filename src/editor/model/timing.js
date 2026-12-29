@@ -43,6 +43,19 @@ export const quarter = 60000 / referenceBpm
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
 const whole = 4 * quarter
 
+// A cut made with Beat or Bar should keep following the tempo. Leave
+// hand-cut lengths in milliseconds, even close to a division.
+export function echoClock(ms, bpm) {
+  const { min, max } = defs.echo.time
+  const unit = whole / (2 * limits.stepsPerWhole)
+  const scale = bpm / referenceBpm
+  const beats = Math.round((ms * scale) / unit) * unit
+  const sync = beats > 0 && Math.abs(ms - beats / scale) < 0.5
+  let time = sync ? beats : ms
+  while (time > max || (sync && time / scale > max)) time /= 2
+  return { time: Math.max(min, time), sync: Number(sync) }
+}
+
 // Keep several repeats in sight. The overlap between adjacent zoom
 // levels stops a small change near the boundary from flipping the scale.
 export function echoSpan(ms, span = echoLimit) {

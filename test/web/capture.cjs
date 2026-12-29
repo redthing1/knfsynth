@@ -11,6 +11,7 @@ const {
   takeTrials,
   materialEdit,
   addConvolver,
+  addTapDelay,
   fieldPart,
   tablePart,
   partialPart,
@@ -23,6 +24,47 @@ const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { grainRead, orbitRead } = require('../../src/knf/patch/catalog.js')
+
+test('A cut becomes timed taps without adding a recording or changing the rest of a delay', () => {
+  const rate = 48000
+  const samples = new Float32Array(rate * 0.5)
+  for (const [i, gain] of [
+    [48, 0.8],
+    [4896, 0.32],
+    [16512, 1]
+  ])
+    samples[i] = gain
+  const take = { samples, rate }
+  for (const name of ['init', 'metro']) {
+    const s = new Session(library.get(name).open().patch)
+    const before = media.frames.size
+    const trial = takeTrials(s)
+    const add = (s, take) => addTapDelay(s, take, 120)
+    const heard = trial.hear(take, add)
+    const m = s.edit('Add Delay', () => add(s, take))
+    assert.deepEqual(s.p, heard.patch)
+    assert.equal(m.time, 500)
+    assert.equal(m.sync, 1)
+    assert.equal(m.tapAt1, 20.4)
+    assert.equal(m.tapAt2, 68.8)
+    assert.ok(m.tapLevel1 < m.tapLevel8 && m.tapLevel8 < m.tapLevel2)
+    assert.equal(m.tapLevel3, 0)
+    Object.assign(m, { tapTune1: -5, tapPan1: 32, feedback: 63, time: 300 })
+    const next = { ...take, samples: samples.slice(480) }
+    const changed = trial.hear(next, materialEdit(s, m))
+    replaceMaterial(s, m, next)
+    assert.deepEqual(s.p, changed.patch)
+    assert.equal(m.time, 300)
+    assert.equal(m.tapLevel8, 0)
+    assert.equal(m.tapTune1, -5)
+    assert.equal(m.tapPan1, 32)
+    assert.equal(m.feedback, 63)
+    trial.release()
+    assert.equal(media.frames.size, before)
+    s.undo()
+    assert.equal(s.byId.get(m.id).tapAt1, 20.4)
+  }
+})
 
 test('Audio capture trims only the outside silence and opens Grains on sound', () => {
   const rate = 48000

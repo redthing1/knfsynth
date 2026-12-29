@@ -12,6 +12,9 @@ import { cycleBank, extractBank } from './overtones.js'
 import { extractBody } from './ringing.js'
 import { extractField } from './texture.js'
 import { sampleCut } from './wavetable.js'
+import { recordedHits } from './captured_motion.js'
+import { recordedTaps } from './tap_rhythm.js'
+import { echoClock } from './timing.js'
 
 const silence = 0.00003
 
@@ -112,6 +115,7 @@ export function takeTrials(s) {
       const candidate = preview(s, null, (p) => {
         const item = create({ p, pad: s.pad, kit: s.kit }, { ...take, store })
         if (item.kind === 'part') s.localize(item, s.pad, p)
+        return item
       })
       release()
       frame = next
@@ -130,6 +134,7 @@ const fromRecording = (take) => ({ asset: recording(take) })
 const material = {
   take: fromRecording,
   convolve: fromRecording,
+  echo: (take) => recordedTaps(recordedHits(take)),
   bank: (take) => ({ partials: extractBank(take).partials }),
   table: (take) => ({ cycles: extractTable(take).cycles }),
   field: (take) => ({ points: extractField(take).points }),
@@ -139,7 +144,8 @@ const material = {
   }
 }
 
-export const takeTarget = (m) => material[m?.kind] && shapes[m.kind].name
+export const takeTarget = (m) =>
+  m?.kind === 'echo' ? 'Taps' : material[m?.kind] && shapes[m.kind].name
 
 export function materialEdit(s, m) {
   const scope = s.scopeFor(m)
@@ -153,7 +159,19 @@ export function materialEdit(s, m) {
 
 export function replaceMaterial(s, m, take) {
   const change = materialEdit(s, m)
-  s.edit('Replace ' + takeTarget(m), () => change(s, take))
+  return s.edit('Replace ' + takeTarget(m), () => change(s, take))
+}
+
+export function addTapDelay({ p }, take, bpm = p.seq.bpm) {
+  const rhythm = recordedHits(take)
+  return insert(p, null, 'echo', {
+    ...echoClock(rhythm.time, bpm),
+    ...recordedTaps(rhythm),
+    spread: 0,
+    feedback: 12,
+    mix: 42,
+    type: 1
+  })
 }
 
 export function takePart(s, take, clock = 0) {

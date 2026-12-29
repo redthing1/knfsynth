@@ -6,10 +6,29 @@ const { drawingChoice } = require('../../src/editor/model/choices.js')
 const { insert, route } = require('../../src/editor/model/compose.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
-const { tapRhythms, rhythmLevels } = require('../../src/editor/model/tap_rhythm.js')
+const { tapRhythms, rhythmLevels, recordedTaps } = require('../../src/editor/model/tap_rhythm.js')
+const { echoClock } = require('../../src/editor/model/timing.js')
 
 const note = (step, v, offset = 0) => ({ step, v, offset })
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' vs ' + b)
+
+test('Beat and odd Bar cuts follow the clock, long cuts halve and free lengths stay free', () => {
+  assert.deepEqual(echoClock(60000 / 127, 127), { time: 500, sync: 1 })
+  assert.deepEqual(echoClock(210000 / 130, 130), { time: 1750, sync: 1 })
+  assert.deepEqual(echoClock(3000, 80), { time: 1000, sync: 1 })
+  assert.deepEqual(echoClock(498, 120), { time: 498, sync: 0 })
+  assert.deepEqual(echoClock(5272, 120), { time: 1318, sync: 0 })
+})
+
+test('Strong accents keep their original places and an attack across the cut rings once', () => {
+  const hits = Array.from({ length: 10 }, (_, i) => ({ at: i * 100, level: i / 10 + 0.1 }))
+  hits.push({ at: 998, level: 1 })
+  const taps = recordedTaps({ hits, time: 1000 })
+  assert.equal(taps.tapAt1, 30)
+  assert.equal(taps.tapAt7, 90)
+  near(taps.tapLevel7, taps.tapLevel8)
+  assert.ok(taps.tapLevel1 < taps.tapLevel7)
+})
 
 test('One trip fits the written bar, including the swing of an odd-length pickup', () => {
   const seq = {

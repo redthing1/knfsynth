@@ -10,6 +10,7 @@ import {
   imprintBands,
   trailBands,
   delayTaps,
+  echoLimit,
   tapKeys
 } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
@@ -74,12 +75,15 @@ function inputs(s, patch, group) {
 export function preview(session, owner, apply, { group, before } = {}) {
   const patch = copy(session.p)
   const part = owner && patch.parts.find((b) => b.id === owner.id)
-  apply(patch, part)
+  const item = apply(patch, part)
   const sources = part ? [part] : inputs(session, patch, group)
   const padId = (sources.find((b) => b.pad === session.pad) || sources[0])?.pad ?? session.pad
   const pad = patch.pads.find((d) => d.id === padId)
   const parts = sources.filter((b) => b.pad === padId)
-  return { patch: validate(patch), pad, parts, scope: session.scope, monitor: before?.id }
+  const candidate = { patch: validate(patch), pad, parts, scope: session.scope, monitor: before?.id }
+  // A single press should reach the last tap, even on a two-second delay.
+  if (item?.kind === 'echo') candidate.listenMs = echoLimit + 350
+  return candidate
 }
 
 function choice(session, owner, name, apply, path) {

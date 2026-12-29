@@ -1,5 +1,15 @@
+.knf .kf-popup:has(.take-trim) {
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 12px);
+}
 .module-picker:has(.take-trim) {
-  width: min(416px, calc(100vw - 30px));
+  width: min(530px, calc(100vw - 24px));
+}
+.knf .take-trim + .kf-columns {
+  grid-auto-columns: minmax(0, 1fr);
+}
+.knf .module-picker .take-trim + .kf-columns .kf-option {
+  min-width: 0;
 }
 .knf .take-trim .recording {
   width: calc(100% - 16px);

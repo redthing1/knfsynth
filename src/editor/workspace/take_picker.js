@@ -145,7 +145,7 @@ export function chooseCut(anchor, range, items, target) {
     dialog.close()
     item.action(anchor)
   }
-  const list = optionList(source.title, items, null, (i) => use(items[i]), { columns: 2 })
+  const list = optionList(source.title, items, null, (i) => use(items[i]), { columns: 3 })
   const replace =
     target &&
     row(
