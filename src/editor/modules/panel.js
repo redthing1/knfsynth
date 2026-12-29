@@ -63,7 +63,7 @@ import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
 import { tuning, fineTuning, companion, phaseSetting } from './tuning.js'
 import { modulePages } from './pages.js'
 import { phaseStart } from './unison.js'
-import { bindPulseComparison } from './waveform.js'
+import { bindShapeComparison } from './waveform.js'
 import { tracking } from './formant.js'
 import { sampleDials, sampleFields, takeChooser } from './take.js'
 
@@ -247,7 +247,9 @@ function lines(m, big) {
 function toneDials(m, big) {
   switch (m.kind) {
     case 'osc':
-      return big ? ['shape', 'skew', 'pulseMix', 'duty', 'sub'] : ['shape', 'skew', 'sub']
+      return big
+        ? ['shape', 'skew', 'charge', 'pulseMix', 'duty', 'sub']
+        : ['shape', 'skew', 'charge', 'sub']
     case 'table':
       return ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
     case 'formant':
@@ -397,7 +399,7 @@ function modulePanel(m, big = false, tree = false) {
   const bottom = row('rotaries', controls)
   if (source || m.kind === 'amp') bottom.classList.add('with-mix')
   card.append(mid, bottom)
-  if (m.kind === 'osc') bindPulseComparison(card)
+  if (m.kind === 'osc') bindShapeComparison(card)
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
     card.showField = (key) => {

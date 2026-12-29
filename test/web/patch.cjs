@@ -254,6 +254,24 @@ test('Duty is active on either side of zero and under negative pulse modulation'
   }
 })
 
+test('Charge follows both the moving waveform and an added pulse', () => {
+  const p = library.get('init').open().patch
+  const osc = p.parts[0].sources[0]
+  osc.shape = 0
+  const link = addRoute(p, 'wheel', osc, 'shape', 2)
+  const s = new Session(p)
+  const node = s.byId.get(osc.id)
+  const idle = () => !!oscillatorUse(s, node, 'charge')?.idle
+  a.equal(idle(), false)
+  s.update(s.byId.get(link.id), 'on', 0)
+  for (const shape of [0, 1, 1.3, 2, 3, 3.75, 4]) {
+    s.update(node, 'shape', shape)
+    a.equal(idle(), shape <= 1 || shape === 4)
+  }
+  s.update(node, 'pulseMix', -20)
+  a.equal(idle(), false)
+})
+
 test('The direct contribution follows the range of a modulation', () => {
   const p = library.get('init').open().patch,
     b = p.parts[0]

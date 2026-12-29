@@ -25,16 +25,18 @@ export function waveSettings(node, info) {
   return settings
 }
 
-export function bindPulseComparison(card) {
+export function bindShapeComparison(card) {
   const plot = card.querySelector('.waveform')
   const update = (e) => {
-    const next = e.type === 'pointerenter' || e.type === 'focus'
-    if (next === !!plot.comparePulse) return
-    plot.comparePulse = next
+    const key = e.currentTarget.dataset.control.split('.')[1]
+    const show = e.type === 'pointerenter' || e.type === 'focus'
+    const next = show ? (key === 'duty' ? 'pulseMix' : key) : ''
+    if (next === plot.compare) return
+    plot.compare = next
     plot.reactive()
   }
   for (const control of card.querySelectorAll(
-    '[data-control$=".pulseMix"], [data-control$=".duty"]'
+    '[data-control$=".pulseMix"], [data-control$=".duty"], [data-control$=".charge"]'
   )) {
     for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur'])
       control.addEventListener(type, update)
@@ -126,8 +128,8 @@ function drawSource(g, m, editing, wire, cycles = 2) {
     if (wire) {
       const without = nodes.map((node) => (node.id === wire.id ? { ...node, on: 0 } : node))
       reference = { tone, inputs: without }
-    } else if (g.comparePulse && tone.pulseMix)
-      reference = { tone: { ...tone, pulseMix: 0 }, inputs: nodes }
+    } else if (g.compare && tone[g.compare])
+      reference = { tone: { ...tone, [g.compare]: 0 }, inputs: nodes }
     else if (inputs.length) reference = { tone, inputs: dry.map(state) }
     return {
       tone,
@@ -147,7 +149,7 @@ function drawSource(g, m, editing, wire, cycles = 2) {
 
   function project({ tone, rate, inputs, key, duration, scale }) {
     const { samples, span, hz } = math.waveform(tone, rate, inputs, key, duration, cycles)
-    scale ??= table || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
+    scale ??= table || tone.charge || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
     return { path: waveLine(samples, span, scale), hz, span, scale }
   }
   const main = sourceTrace(project)
@@ -180,7 +182,7 @@ function drawSource(g, m, editing, wire, cycles = 2) {
       return
     }
     if (!coupled) pitchLabel(info)
-    if (motion && !g.comparePulse) {
+    if (motion && !g.compare) {
       if (!meter) draw(null, trace, true)
       draw(info, motion, !meter)
     } else if (!meter || coupled || animated) {

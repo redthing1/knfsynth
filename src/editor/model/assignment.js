@@ -10,6 +10,7 @@ import {
   defs,
   stackControls,
   stackTunes,
+  waveStops,
   tableTravel,
   grainFields,
   grainRead,
@@ -206,10 +207,20 @@ export function tracksUsage(m, key) {
     (m.kind === 'wire' && key === 'depth') ||
     (canDrive(m) &&
       (key === 'duty' ||
+        key === 'charge' ||
         stackTunes.includes(key) ||
         Object.hasOwn(stackControls, key) ||
         scanControl(m, key)))
   )
+}
+
+function usesCharge(s, m) {
+  const shape = s.val(m, 'shape')
+  const saw = waveStops.indexOf('Saw'),
+    pulse = waveStops.indexOf('Pulse')
+  const overlap = ([low, high]) => high > saw - 1 && low < pulse + 1
+  if (overlap([shape, shape]) || hasLevel(s, m, 'pulseMix')) return true
+  return s.targets.get(m.id + '.shape')?.some((link) => overlap(reach(s, link) ?? [shape, shape]))
 }
 
 export function oscillatorUse(s, m, key) {
@@ -220,6 +231,8 @@ export function oscillatorUse(s, m, key) {
     return { label: audioLinks[s.val(m, 'link')].short + ' → ' + target.name }
   }
   if (!canDrive(m)) return
+  if (key === 'charge' && !usesCharge(s, m))
+    return { idle: true, label: 'Use Saw, Pulse or the added pulse' }
   if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))
     return { idle: true, label: 'Pulse is at zero' }
   const outputs = wiresFrom(s.owners.get(m.id), m).filter((w) => canDrive(s.byId.get(w.to)))
