@@ -145,19 +145,20 @@ function moduleActions(m) {
   const pinned = editor.view.kept.includes(m.id)
   const keep = cmd(pinned ? 'Unpin from Desk' : 'Pin on Desk', () => pin(m.id))
   if (m.kind === 'main') return [keep]
-  const listenTo = (band = '') => {
+  const taps = menuTaps[m.kind]
+  const listenTo = (band) => {
     const hearing = s.monitor === m.id && s.band === band
-    const label = hearing ? 'Stop listening' : 'Listen · ' + tapName(m, band)
+    const name = taps ? band || 'output' : tapName(m, band)
+    const label = hearing ? 'Stop listening' : 'Listen · ' + name
     return cmd(label, () => listen(m.id, band))
   }
-  const list = []
-  for (const band of menuTaps[m.kind] ?? []) list.push(listenTo(band))
-  list.push(
-    listenTo(),
+  const list = [
+    ...(taps ?? []).map(listenTo),
+    listenTo(''),
     ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),
-    keep,
+    { ...keep, separate: !!taps },
     cmd('Rename', () => rename(m))
-  )
+  ]
   if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), ...listenerActions(b))
   const replace = useIn(m)
   if (replace) list.push(replace)

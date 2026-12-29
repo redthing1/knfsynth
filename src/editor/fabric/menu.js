@@ -23,6 +23,7 @@ function popup(anchor, title, child, point) {
     if (e.target === dialog) dialog.close()
   })
   dialog.showModal()
+  child.fitMenu?.(dialog)
 
   const box = anchor.getBoundingClientRect()
   const x = point?.x ?? box.left
@@ -37,11 +38,14 @@ function popup(anchor, title, child, point) {
 function optionList(name, options, selected, choose, { columns = 1, focus } = {}) {
   const commands = selected == null
   const list = document.createElement('div')
-  const rows = Math.ceil(options.length / columns)
-  if (columns > 1) {
-    list.className = 'kf-columns'
+  let rows
+  function arrange(count) {
+    columns = count
+    rows = Math.ceil(options.length / count)
+    list.classList.toggle('kf-columns', count > 1)
     list.style.setProperty('--rows', rows)
   }
+  if (columns > 1) arrange(columns)
   const paired = options.some((o) => o.tool)
   const marked = options.some((o) => o.icon || o.current != null)
   list.setAttribute('role', paired ? 'group' : commands ? 'menu' : 'listbox')
@@ -70,6 +74,17 @@ function optionList(name, options, selected, choose, { columns = 1, focus } = {}
     list.append(tool ? row('kf-option', b, tool) : b)
     return b
   })
+
+  // Keep short menus narrow. Only split a long list if both columns
+  // fit at the current text size, including the preview buttons.
+  if (commands && columns === 1 && !options.some((o) => o.heading)) {
+    list.fitMenu = (dialog) => {
+      if (dialog.scrollHeight <= dialog.clientHeight) return
+      arrange(2)
+      if (dialog.scrollWidth > dialog.clientWidth || items.some((b) => b.scrollWidth > b.clientWidth))
+        arrange(1)
+    }
+  }
 
   const position = (target) =>
     items.findIndex((item, i) => item === target || options[i].tool === target)

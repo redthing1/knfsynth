@@ -86,8 +86,7 @@ export function copyModule(node, owner) {
   return cmd('Copy ' + node.name + count + suffix, () => {
     if (fx) clipboard.processor = copyInsert(s.p, node, scope)
     else clipboard.source = copySource(s.p, owner, node, scope)
-    const destination = !fx ? '+ Source' : chain.stereoOnly(node) ? 'Shared → + FX' : '+ FX'
-    say(node.name + ' copied · paste from ' + destination)
+    say(node.name + ' copied')
   })
 }
 
