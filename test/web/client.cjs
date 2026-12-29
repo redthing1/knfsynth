@@ -586,3 +586,24 @@ test('native strokes keep parked cycles independent of recordings', async () => 
   assert.deepEqual(packet().waves, [])
   assert.equal(packet().file.recordings, undefined)
 })
+
+test('scrubbing a draft wave only delivers its changed drawing to the audition', () => {
+  const { s, audio, packets } = studio('luma')
+  const next = copy(s.p)
+  const b = addPart(next, 'table')
+  audio.audition(next, { solo: b.id })
+  const moved = copy(next)
+  const source = moved.parts.at(-1).sources[0]
+  const first = source.cycles.rows[0].frames[0]
+  first.samples = first.samples.map((v) => v / 2)
+  audio.audition(moved, { solo: b.id })
+  const last = packets.at(-1)
+  assert.equal(last.file, undefined)
+  assert.equal(last.type, 'audition')
+  assert.equal(last.changes.length, 1)
+  assert.equal(last.changes[0].kind, 'table')
+  assert.deepEqual(last.changes[0].drawing, source.cycles)
+  audio.audition(null)
+  assert.equal(s.p.parts.length, moved.parts.length - 1)
+  assert.equal(s.hasHistory, false)
+})

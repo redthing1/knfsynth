@@ -112,15 +112,13 @@ std::optional<action> change(value item, session& project, document::cycle_rows 
       reader decoder;
       const document::recordings empty;
       assets media{empty, {}};
-      auto* old = kind == module_kind::table ? project.last_table(id, stroke(scope)) : nullptr;
+      const auto* old =
+          kind == module_kind::table ? project.last_table(id, stroke(scope)) : nullptr;
       payload = kind == module_kind::table
                     ? make_drawing(cycles(decoder, data, old, rows).complete())
                     : drawing(decoder, kind, data, media);
       if (decoder.error || !valid_drawing(kind, payload)) {
         return {};
-      }
-      if (old) {
-        *old = payload;
       }
     }
     return shape{id, stroke(scope), std::move(payload)};
@@ -205,11 +203,17 @@ result connection::receive(std::string_view packet) {
       edits.values.reserve(yyjson_arr_size(changes));
       auto iter = yyjson_arr_iter_with(changes);
       while (auto* item = yyjson_arr_iter_next(&iter)) {
-        auto edit = read_edit(item);
-        if (!edit || !edit->value) {
+        auto update = change(item, project, waves->cycles());
+        if (!update) {
           return result::invalid;
         }
-        edits.values.push_back(*edit);
+        if (auto* value = std::get_if<control>(&*update); value && value->edit.value) {
+          edits.values.emplace_back(value->edit);
+        } else if (auto* curve = std::get_if<shape>(&*update)) {
+          edits.values.emplace_back(std::move(*curve));
+        } else {
+          return result::invalid;
+        }
       }
       return send(std::move(edits)) ? result::sent : result::invalid;
     }

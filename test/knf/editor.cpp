@@ -34,12 +34,15 @@ struct gestures : gesture_sink {
 
 using fixture::preset_file;
 
-std::string panel(const sound& patch, double value, std::string type = "panel") {
+std::string value_change(const sound& patch, double value) {
   const auto* p = patch.find(101);
   CHECK(p && p->node);
-  return R"({"type":")" + type + R"(","changes":[{"local":0,"target":)" +
-         std::to_string(p->node) + R"(,"index":)" + std::to_string(p->port) + R"(,"value":)" +
-         std::to_string(value) + "}]}";
+  return R"({"local":0,"target":)" + std::to_string(p->node) + R"(,"index":)" +
+         std::to_string(p->port) + R"(,"value":)" + std::to_string(value) + "}";
+}
+
+std::string panel(const sound& patch, double value, std::string type = "panel") {
+  return R"({"type":")" + type + R"(","changes":[)" + value_change(patch, value) + "]}";
 }
 
 void live_material() {
@@ -104,6 +107,14 @@ void live_material() {
   project.deactivate();
 }
 
+std::string cycle(std::string_view first) {
+  auto samples = "[" + std::string(first);
+  for (unsigned i = 1; i < 256; ++i) {
+    samples += ",0";
+  }
+  return samples + "]";
+}
+
 void live_table() {
   using namespace knf;
   session project(device::voice);
@@ -125,14 +136,10 @@ void live_table() {
       drawing_as<wavetable>(loaded).at(0).first == drawing_as<wavetable>(original).at(0).first
   );
 
-  std::string rest;
-  for (unsigned i = 1; i < 256; ++i) {
-    rest += ",0";
-  }
   const auto update = [&](std::string_view phase) {
     const auto request = R"({"type":"panel","changes":[{"kind":"table","target":)" +
-                         std::to_string(id) + R"(,"drawing":[{"at":0,"samples":[1)" + rest +
-                         R"(]},{"at":1,"samples":[)" + std::string(phase) + rest + R"(]}]}]})";
+                         std::to_string(id) + R"(,"drawing":[{"at":0,"samples":)" + cycle("1") +
+                         R"(},{"at":1,"samples":)" + cycle(phase) + "}]}]}";
     CHECK(window->receive(request) == editor::result::sent);
   };
 
@@ -156,6 +163,104 @@ void live_table() {
   drawing_data recipe =
       std::make_shared<const wavetable::preparation>(rows, table_mode::linear);
   CHECK(!player.replace_drawing(id, stroke::shared, recipe));
+  project.deactivate();
+}
+
+void audition_drawings() {
+  using namespace knf;
+  using editor::result;
+  session project(device::voice);
+  auto window = std::make_unique<editor::connection>(project);
+  const auto file = preset_file("estuary");
+  CHECK(project.load(file) && project.activate(48000));
+  window->receive("ready");
+  window->display(48000);
+
+  gestures sink;
+  auto& player = project.begin_block().player();
+  const auto* original = player.current();
+  const auto id = original->settings().parts.front().sources.front().module.id;
+  const auto macro = project.current().find(101)->node;
+  const auto saved = project.current().save();
+  const auto base = *project.last_table(id, stroke::shared);
+  const auto& table = drawing_as<wavetable>(base);
+  const auto visible = [&]() -> const wavetable& {
+    return drawing_as<wavetable>(player.current()->find(id)->drawing);
+  };
+  const auto consume = [&] {
+    std::array<float, 128> left, right;
+    in_audio_callback = true;
+    window->consume(project.begin_block(), sink);
+    player.render(left, right);
+    in_audio_callback = false;
+  };
+
+  const auto adjust = [&](int level, std::string extra = "") {
+    const auto wave = R"({"kind":"table","local":0,"target":)" + std::to_string(id) +
+                      R"(,"drawing":[{"at":0,"samples":)" + cycle(std::to_string(level)) +
+                      "}]}";
+    return window->receive(
+        R"({"type":"audition","changes":[)" + value_change(project.current(), 58) + "," + wave +
+        extra + "]}"
+    );
+  };
+  const auto audition = R"({"type":"audition","file":)" + file + "}";
+  const auto cancel = R"({"type":"audition"})";
+  player.note_on({11, 55, 97});
+  CHECK(window->receive(audition) == result::sent);
+  consume();
+  const auto* candidate = player.current();
+  CHECK(candidate != original && player.inspect().count == 1);
+  const auto start = player.inspect().current->start;
+  const auto* initial = &visible();
+  CHECK(
+      adjust(1, R"(,{"target":4,"kind":"take","drawing":{"id":"asset"}})") == result::invalid
+  );
+  consume();
+  CHECK(&visible() == initial);
+
+  // exchange enough live drawings to retire a fade history while the key is held.
+  wavetable::point frame{0, wavetable::cycle(256)};
+  const std::array rows{wavetable::row{0, std::span(&frame, 1)}};
+  for (int level : {1, -1, 1}) {
+    frame.samples[0] = float(level);
+    CHECK(adjust(level) == result::sent);
+    CHECK(&drawing_as<wavetable>(*project.last_table(id, stroke::shared)) == &table);
+    consume();
+    const auto state = player.inspect();
+    CHECK(player.current() == candidate && state.count == 1 && state.current->start == start);
+    CHECK(visible().matches(rows, table_mode::linear));
+    CHECK(candidate->find(macro)->base.value() == 58);
+  }
+  CHECK(window->receive(cancel) == result::sent && adjust(0) == result::sent);
+  consume();
+  CHECK(player.current() == original && &visible() == &table);
+  CHECK(!sink.count && project.current().save() == saved);
+
+  const auto whole = R"({"type":"audition","whole":true,"file":)" + file + "}";
+  CHECK(window->receive(whole) == result::sent);
+  consume();
+  const auto* frozen = &visible();
+  CHECK(adjust(0) == result::sent);
+  consume();
+  CHECK(&visible() == frozen);
+  CHECK(window->receive(cancel) == result::sent);
+
+  // a new revision invalidates both queued messages. a fresh preview can
+  // still edit a table that has no counterpart in the replacement sound.
+  CHECK(window->receive(audition) == result::sent && adjust(0) == result::sent);
+  const auto replacement = preset_file("bass");
+  CHECK(project.revise(replacement));
+  consume();
+  CHECK(!project.last_table(id, stroke::shared));
+  const auto* next = player.current();
+  CHECK(next->settings().parts.front().sources.front().module.kind() == module_kind::osc);
+  CHECK(window->receive(audition) == result::sent && adjust(1) == result::sent);
+  consume();
+  CHECK(visible().matches(rows, table_mode::linear));
+  CHECK(window->receive(cancel) == result::sent);
+  consume();
+  CHECK(player.current() == next && project.current().save() == replacement);
   project.deactivate();
 }
 
@@ -191,14 +296,10 @@ void borrowed_cycles() {
   edited.replace(file.find(key) + key.size(), 1, "81");
   CHECK(save(edited) == result::invalid);
 
-  std::string cycle = "[0.123456789012345";
-  for (unsigned i = 1; i < 256; ++i) {
-    cycle += ",0";
-  }
-  cycle += "]";
+  const auto samples = cycle("0.123456789012345");
   const auto panel = [&](unsigned id) {
     return window.receive(
-        R"({"type":"panel","waves":[[)" + std::to_string(id) + "," + cycle +
+        R"({"type":"panel","waves":[[)" + std::to_string(id) + "," + samples +
         R"(]],"changes":[{"kind":"table","target":)" + std::to_string(target) +
         R"(,"drawing":[{"at":0,"samples":81}]}]})"
     );
@@ -235,7 +336,7 @@ void borrowed_cycles() {
   const auto bytes = project.current().save();
   CHECK(!knf::document::validate(bytes));
   CHECK(bytes.find(R"("layout":"Rack")") != bytes.npos);
-  CHECK(bytes.find(cycle) != bytes.npos && bytes.rfind(cycle) != bytes.find(cycle));
+  CHECK(bytes.find(samples) != bytes.npos && bytes.rfind(samples) != bytes.find(samples));
   CHECK(project.load(bytes));
   CHECK(project.current().save() == bytes);
   CHECK(project.current().find(1)->read() == -12.25);
@@ -1053,5 +1154,6 @@ int main() {
   queued_splits();
   live_material();
   live_table();
+  audition_drawings();
   borrowed_cycles();
 }

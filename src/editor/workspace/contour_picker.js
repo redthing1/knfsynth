@@ -73,7 +73,7 @@ export function chooseContour(anchor, take, target = {}, used) {
     if (!active?.trace) return
     curve = motionContour(active.trace, active.points?.value)
     draw(active.trace, curve.line.held)
-    hearing.refresh()
+    hearing.refresh({ sustain: true })
   }
   function select(name) {
     if (!traces.has(name)) {
@@ -91,7 +91,7 @@ export function chooseContour(anchor, take, target = {}, used) {
             change: update
           })
         const depth = key && previewDepth(s, m.id, key, trace.depth)
-        if (depth) depth.onValue(() => hearing.refresh())
+        if (depth) depth.onValue(() => hearing.refresh({ sustain: true }))
         traces.set(name, { trace, depth, points })
       } catch (e) {
         traces.set(name, { reason: e.message })

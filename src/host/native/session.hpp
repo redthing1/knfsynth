@@ -84,6 +84,10 @@ public:
     return bool(synth);
   }
 
+  bool can_adjust_audition() const noexcept {
+    return listening == audition_scope::parts;
+  }
+
   version identity() const noexcept {
     return active->identity();
   }
@@ -96,7 +100,6 @@ public:
   bool set(unsigned id, double position) noexcept;
   void play(std::span<const player::key_action>) noexcept;
   void audition(std::unique_ptr<player::program>& trial, audition_scope scope) noexcept;
-  void adjust_audition(std::span<const player::edit>) noexcept;
   void end_audition() noexcept;
   void restore_expression() noexcept;
   void reset() noexcept;

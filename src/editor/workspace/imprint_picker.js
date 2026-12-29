@@ -82,7 +82,7 @@ export function chooseTone(anchor, take, target, used) {
     cursor('M' + time.fraction() * 360 + ' 0V100')
     frame ??= requestAnimationFrame(() => {
       read()
-      if (hearing.loop.current) hearing.refresh()
+      hearing.refresh({ sustain: true })
     })
   }
   editable(view, { horizontal: true, rail: view, seek: true })

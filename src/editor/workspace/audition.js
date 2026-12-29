@@ -51,9 +51,13 @@ export function auditionVoice(audio) {
     if (note) audio.off('audition', true)
     note = false
   }
-  function play({ patch, pad, parts, scope, monitor, solo, duration }, shiftKey) {
-    release()
+  function update({ patch, monitor, solo, duration }) {
     audio.audition(patch, { monitor, solo, whole: !!duration })
+  }
+  function play(candidate, shiftKey) {
+    const { patch, pad, parts, scope, duration } = candidate
+    release()
+    update(candidate)
     if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
     const alt = pad && scope ? scope === 'B' : shiftKey
     const strike = previewNote(patch, pad, parts, alt)
@@ -64,7 +68,7 @@ export function auditionVoice(audio) {
     note = true
     audio.hit(strike)
   }
-  return { play, release, note: () => note }
+  return { play, update, release, note: () => note }
 }
 
 export function listening(select) {
@@ -166,13 +170,15 @@ function audition(prepare, report, label) {
     }
   }
 
-  function refresh() {
-    if ((!key && trial.loop?.current !== trial) || button.disabled || editor.session !== s)
-      return stop()
+  function refresh({ sustain = false } = {}) {
+    if (!sounding) return
+    const held = key || trial.loop?.current === trial
+    if ((!held && !sustain) || button.disabled || editor.session !== s) return stop()
     try {
       const candidate = prepare()
-      if (candidate) voice.play(candidate, !!key?.shiftKey)
-      else stop()
+      if (!candidate) return stop()
+      if (sustain) voice.update(candidate)
+      else voice.play(candidate, !!key?.shiftKey)
     } catch (error) {
       stop()
       report(error)

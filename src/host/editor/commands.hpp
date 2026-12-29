@@ -35,10 +35,6 @@ struct audition {
   std::unique_ptr<player::program> graph;
 };
 
-struct audition_edits {
-  std::vector<player::edit> values;
-};
-
 struct preview {
   bool play;
 };
@@ -78,6 +74,14 @@ struct shape {
   node_id target;
   stroke local;
   drawing_data data;
+
+  void apply(player::instrument& synth) noexcept {
+    synth.replace_drawing(target, local, data);
+  }
+};
+
+struct audition_edits {
+  std::vector<std::variant<player::edit, shape>> values;
 };
 
 struct holds {

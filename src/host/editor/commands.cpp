@@ -25,6 +25,14 @@ bool commands::send(session& project, action command) noexcept {
     command = signal::close;
   } else if (auto* change = std::get_if<control>(&command)) {
     change->published = project.publish(change->edit);
+  } else if (
+      auto* curve = std::get_if<shape>(&command);
+      curve && std::holds_alternative<drawing_ptr<wavetable>>(curve->data)
+  ) {
+    // only an accepted live edit advances the table used by later gestures.
+    if (auto* old = project.last_table(curve->target, curve->local)) {
+      *old = curve->data;
+    }
   }
 
   items[slot % capacity] = {project.current().identity(), std::move(command)};
@@ -85,11 +93,18 @@ void commands::apply(
   if (auto* trial = std::get_if<audition>(&command)) {
     output.audition(trial->graph, trial->scope);
   } else if (auto* edits = std::get_if<audition_edits>(&command)) {
-    if (current) {
-      output.adjust_audition(edits->values);
+    if (!current || !output.can_adjust_audition()) {
+      return;
+    }
+    for (auto& edit : edits->values) {
+      if (auto* value = std::get_if<player::edit>(&edit)) {
+        synth.set(*value);
+      } else {
+        std::get<shape>(edit).apply(synth);
+      }
     }
   } else if (auto* curve = std::get_if<shape>(&command)) {
-    synth.replace_drawing(curve->target, curve->local, curve->data);
+    curve->apply(synth);
   } else if (auto* step = std::get_if<holds>(&command)) {
     synth.exchange_holds(step->target, step->values);
   } else if (auto* grid = std::get_if<std::unique_ptr<phrase>>(&command)) {

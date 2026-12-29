@@ -234,3 +234,26 @@ test('keeping an insert goes straight from the audition to one undoable edit', (
   assert.equal(part.fx.at(-1).kind, 'sweep')
   assert.equal(s.state.past.length, 1)
 })
+
+test('a preview follows a changing drawing without another attack or release', () => {
+  const s = new Session(patch('luma'))
+  let level = 0
+  const messages = []
+  editor.current = { s, v: { note: 60, rangeVel: 92 } }
+  editor.audio = {
+    audition: (p) => messages.push(p?.main.level ?? 'original'),
+    hit: (note) => messages.push(note.key),
+    off: (id) => messages.push(id)
+  }
+  const preview = audition(() => {
+    const p = copy(s.p)
+    p.main.level = level
+    return { patch: p, parts: p.parts }
+  }, assert.fail)
+  press(preview)
+  level = -6
+  preview.refresh({ sustain: true })
+  preview.stop()
+  preview.refresh({ sustain: true })
+  assert.deepEqual(messages, [0, 60, -6, 'audition', 'original'])
+})
