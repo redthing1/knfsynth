@@ -55,7 +55,8 @@ struct filter_state {
       double rate,
       filter_audio audio,
       bool gated = true,
-      std::span<const float> driver = {}
+      std::span<const float> driver = {},
+      const filter_state* previous = nullptr
   ) noexcept;
 };
 

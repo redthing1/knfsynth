@@ -108,12 +108,14 @@ test('editing the dry path keeps the same hit through bypass and a filter change
   insert(patch, stage.lanes[0], 'filter', { on: 0 })
   left({ type: 'program', patch })
   compare(211)
-  replace(patch, wet, 'ladder')
-  replace(direct, direct.parts[0].fx[0], 'ladder')
-  direct.parts[0].fx[0].mix = 50
-  left({ type: 'program', patch })
-  right({ type: 'program', patch: direct })
-  compare(375)
+  for (const kind of ['transistor', 'filter', 'ladder']) {
+    replace(patch, wet, kind)
+    replace(direct, direct.parts[0].fx[0], kind)
+    direct.parts[0].fx[0].mix = 50
+    left({ type: 'program', patch })
+    right({ type: 'program', patch: direct })
+    compare(375)
+  }
   for (const on of [0, 1]) {
     const message = { type: 'panel', changes: [{ id: wet.id, key: 'on', value: on }] }
     left(message)

@@ -7,11 +7,33 @@
 namespace knf::dsp {
 namespace {
 
-template <class Model> Model& select(auto& circuit) noexcept {
+// a separate dry path keeps its resampling phase across a model change.
+// carry the same clock through the inline mix. the new circuit starts empty.
+void follow_converter(
+    const filter_state& previous, oversampler_4x& left, oversampler_4x& right
+) noexcept {
+  std::visit(
+      [&](const auto& old) {
+        if constexpr (requires { old.sides[0].oversample; }) {
+          left = old.sides[0].oversample;
+          right = old.sides[1].oversample;
+        }
+      },
+      previous.circuit
+  );
+}
+
+template <class Model> Model& select(auto& circuit, const filter_state* previous) noexcept {
   if (auto* existing = std::get_if<Model>(&circuit)) {
     return *existing;
   }
-  return circuit.template emplace<Model>();
+  auto& stage = circuit.template emplace<Model>();
+  if constexpr (requires { stage.sides[0].oversample; }) {
+    if (previous) {
+      follow_converter(*previous, stage.sides[0].oversample, stage.sides[1].oversample);
+    }
+  }
+  return stage;
 }
 
 // map the zero of the output numerator through the same frequency warp
@@ -113,7 +135,8 @@ void filter_state::run(
     double rate,
     filter_audio audio,
     bool gated,
-    std::span<const float> driver
+    std::span<const float> driver,
+    const filter_state* previous
 ) noexcept {
   const double base = cutoff(settings, key, rate) / rate;
   // these circuits measure the corner after the input has moved it.
@@ -122,21 +145,25 @@ void filter_state::run(
   auto* range = measured ? nullptr : &peaks.range;
   cutoff_motion frequency(base, rate, settings.fm(), tuning, driver, range);
   if (settings.kind() == module_kind::filter) {
-    select<svf_state>(circuit).run(settings, frequency, audio, rate);
+    select<svf_state>(circuit, previous).run(settings, frequency, audio, rate);
   } else if (settings.kind() == module_kind::sweep) {
-    select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, rate, gated);
+    select<sweep_state>(circuit, previous)
+        .run(settings, frequency, audio, peaks.input, rate, gated);
   } else if (settings.kind() == module_kind::transistor) {
-    select<transistor_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+    select<transistor_state>(circuit, previous)
+        .run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::diode) {
-    select<diode_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+    select<diode_state>(circuit, previous).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::edge) {
-    select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+    select<edge_state>(circuit, previous).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::junction) {
-    select<junction_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+    select<junction_state>(circuit, previous)
+        .run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::rise) {
-    select<rise_state>(circuit).run(settings, frequency, audio, peaks.range, rate, gated);
+    select<rise_state>(circuit, previous)
+        .run(settings, frequency, audio, peaks.range, rate, gated);
   } else {
-    select<ladder_state>(circuit).run(settings, frequency, audio, peaks.input, rate);
+    select<ladder_state>(circuit, previous).run(settings, frequency, audio, peaks.input, rate);
   }
 }
 
@@ -183,7 +210,11 @@ void filter_slot::process(
     before = {copy(left, audio.left), copy(right, audio.right)};
   }
 
-  current.run(model.values, key, rate, audio, before_amp, driver);
+  const bool follow = fading && !fading->elapsed && needs_alignment(fading->settings) &&
+                      needs_alignment(model.values);
+  current.run(
+      model.values, key, rate, audio, before_amp, driver, follow ? &fading->old : nullptr
+  );
   if (fading && fading->apply(before, audio, key, rate, driver)) {
     fading.reset();
   }
