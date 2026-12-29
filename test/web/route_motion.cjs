@@ -36,6 +36,19 @@ test('a shared gesture can land at a new pitch without retuning the filter', () 
   assert.equal(s.p.links[0].amount, -12)
 })
 
+test('the motion plot resolves a shallow vibrato and still has a scale at zero', () => {
+  const p = build('Vibrato')
+  const part = addPart(p)
+  const source = addMod(p, 'lfo')
+  const link = route(p, source, part.amp, 'pitch')
+  const s = new Session(p)
+  const motion = () => routeMotion(s, link, source)
+  const { low, high, span } = motion()
+  assert.ok(high - low > span / 2)
+  s.update(link, 'amount', 0)
+  assert.ok(motion().span > 0)
+})
+
 test('depth and via show the contribution of the same route from either end', () => {
   const p = build('Press')
   const part = addPart(p)

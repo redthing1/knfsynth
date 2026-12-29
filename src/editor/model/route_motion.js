@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { envelopes } from '../../knf/patch/catalog.js'
+import { envelopes, routeDepth } from '../../knf/patch/catalog.js'
 import { interval, sourceRange, transfer } from './assignment.js'
 import { contour } from './contour.js'
 import { envelopeShape, envelopeTrace } from './envelope_shape.js'
@@ -90,6 +90,7 @@ export function routeMotion(s, link, m) {
     high,
     value,
     secondary: minimum !== maximum,
-    span: control.span
+    // Give a small movement the same room it gets on the depth dial.
+    span: Math.max(high - low, routeDepth(control).centerScale)
   }
 }

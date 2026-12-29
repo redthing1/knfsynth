@@ -10,7 +10,7 @@ import { read } from '../workspace/readout.js'
 
 function scale(model) {
   const { low, high, span } = model
-  const height = Math.max(high - low, span / 12) / 0.76
+  const height = span / 0.76
   const centre = (high + low) / 2
   return { height, y: (n) => 0.5 - (n - centre) / height }
 }
