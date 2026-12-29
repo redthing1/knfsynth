@@ -42,73 +42,92 @@ void svf_state::run(
   const int type = int(settings.type());
   const double trim = signal::gain(settings.trim());
   const double mix = settings.mix() * .01;
-  const bool vowel = type == catalog::vowel_type;
+  const auto blend = [trim, mix](double input, double filtered) {
+    return input + mix * (trim * filtered - input);
+  };
 
   double damping = damping_for(settings);
   width.set(damping, rate);
-  if (vowel) {
+  double normalization = std::sqrt(damping);
+  double at = pitch.base;
+  state_variable_stage first(prewarp(at), damping);
+
+  const auto sweep = [&](double frequency) {
+    at = frequency;
+    first = {prewarp(at), damping};
+  };
+  const auto tune = [&](double frequency) {
+    const bool moving = width.moving();
+    if (!moving && at == frequency) {
+      return false;
+    }
+
+    if (moving) {
+      damping = width.next();
+      normalization = std::sqrt(damping);
+    }
+    sweep(frequency);
+    return true;
+  };
+
+  if (type == catalog::vowel_type) {
     ratio.set(settings.ratio(), rate);
     balance.set(settings.balance(), rate);
+    vowel_mix formants(settings.balance());
+    state_variable_stage second(prewarp(second_formant(settings.ratio(), at)), damping);
+
+    // the two frequency ramps share a duration. when one peak moves and
+    // the other stays put, the opposing ratios cancel throughout the sweep.
+    const auto tune_pair = [&](double frequency) {
+      if (tune(frequency) || ratio.moving()) {
+        second = {prewarp(second_formant(ratio.next(), at)), damping};
+      }
+      if (balance.moving()) {
+        formants = vowel_mix(balance.next());
+      }
+    };
+    const auto step = [&](channel& side, double input) {
+      const double a = first.advance(input, side.primary).band;
+      const double b = second.advance(input, side.other).band;
+      return blend(input, normalization * formants(a, b));
+    };
+
+    const bool moving = width.moving() || ratio.moving() || balance.moving();
+    audio.process(sides, pitch, tune_pair, step, moving);
   } else {
     ratio = {};
     balance = {};
+
+    const auto step = [&](channel& side, double input) {
+      const auto [band, low] = first.advance(input, side.primary);
+      const double high = input - damping * band - low;
+      double filtered = low;
+      switch (type) {
+      case 1:
+        filtered = band * normalization;
+        break;
+      case 2:
+        filtered = high;
+        break;
+      case 3:
+        filtered = low + high;
+        break;
+      case 4:
+        filtered = first.advance(low, side.other).low;
+        break;
+      }
+      return blend(input, filtered);
+    };
+
+    // with fixed resonance and no driver, the cutoff ramp already
+    // calls back only on samples where the frequency changed.
+    if (pitch.connected() || width.moving()) {
+      audio.process(sides, pitch, tune, step, width.moving());
+    } else {
+      audio.process(sides, pitch, sweep, step);
+    }
   }
 
-  double at = pitch.base;
-  double normalization = std::sqrt(damping);
-  vowel_mix formants(vowel ? settings.balance() : 0);
-  state_variable_stage first(prewarp(at), damping);
-  auto second =
-      vowel ? state_variable_stage(prewarp(second_formant(settings.ratio(), at)), damping)
-            : first;
-
-  // the two frequency ramps share a duration. when one peak moves and
-  // the other stays put, the opposing ratios cancel throughout the sweep.
-  const auto tune = [&](double frequency) {
-    const bool moved = at != frequency || width.moving();
-    if (moved) {
-      at = frequency;
-      damping = width.next();
-      normalization = std::sqrt(damping);
-      first = {prewarp(at), damping};
-    }
-    if (vowel && (moved || ratio.moving())) {
-      second = {prewarp(second_formant(ratio.next(), at)), damping};
-    }
-    if (balance.moving()) {
-      formants = vowel_mix(balance.next());
-    }
-  };
-
-  const auto step = [&](channel& side, double input) {
-    const auto [band, low] = first.advance(input, side.primary);
-    const double high = input - damping * band - low;
-
-    double filtered = low;
-    switch (type) {
-    case 1:
-      filtered = band * normalization;
-      break;
-    case 2:
-      filtered = high;
-      break;
-    case 3:
-      filtered = low + high;
-      break;
-    case 4:
-      filtered = first.advance(low, side.other).low;
-      break;
-    case catalog::vowel_type: {
-      const double other = second.advance(input, side.other).band;
-      filtered = normalization * formants(band, other);
-      break;
-    }
-    }
-
-    return input + mix * (trim * filtered - input);
-  };
-  const bool moving = width.moving() || ratio.moving() || balance.moving();
-  audio.process(sides, pitch, tune, step, moving);
   for (auto& side : sides) {
     side.primary.clear_tiny();
     side.other.clear_tiny();
