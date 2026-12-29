@@ -71,6 +71,7 @@
     "bronze": { "category": "Plucks & bells", "style": "Mallets" },
     "thrum": { "category": "Plucks & bells", "style": "String pluck", "first": 48, "dock": "Strip", "hold": 920 },
     "spoke": { "category": "Plucks & bells", "style": "Steel pluck", "first": 48, "dock": "Strip", "hold": 1210 },
+    "tern": { "category": "Plucks & bells", "style": "Whistle", "first": 36, "dock": "Strip", "hold": 940 },
     "ferro": { "category": "Plucks & bells", "style": "Tines", "first": 48, "dock": "Strip", "hold": 1050 },
     "porcelain": {
       "category": "Plucks & bells",
