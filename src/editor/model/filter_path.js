@@ -2,7 +2,8 @@ import { filterEngines } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { chainNodes } from './patch.js'
 
-const isFilter = (m) => filterEngines.includes(m.kind) || m.kind === 'eq'
+export const isFilter = (m) =>
+  filterEngines.includes(m.kind) || m.kind === 'eq' || m.kind === 'phaser'
 
 // a split has a single input. independent sends, different sources and
 // processors without a transfer function end a comparable run of filters.

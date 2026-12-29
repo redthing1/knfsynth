@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const a = require('node:assert/strict')
-const { hasLevel, oscillatorUse } = require('../../src/editor/model/assignment.js')
+const { hasLevel, controlUse } = require('../../src/editor/model/assignment.js')
 const {
   canFeed,
   audioGraph,
@@ -244,7 +244,7 @@ test('Duty is active on either side of zero and under negative pulse modulation'
   const link = addRoute(p, 'wheel', osc, 'pulseMix', -50)
   const s = new Session(p)
   const node = s.byId.get(osc.id)
-  const idle = () => !!oscillatorUse(s, node, 'duty')?.idle
+  const idle = () => !!controlUse(s, node, 'duty')?.idle
   a.equal(idle(), false)
   s.update(s.byId.get(link.id), 'on', 0)
   a.equal(idle(), true)
@@ -261,7 +261,7 @@ test('Charge follows both the moving waveform and an added pulse', () => {
   const link = addRoute(p, 'wheel', osc, 'shape', 2)
   const s = new Session(p)
   const node = s.byId.get(osc.id)
-  const idle = () => !!oscillatorUse(s, node, 'charge')?.idle
+  const idle = () => !!controlUse(s, node, 'charge')?.idle
   a.equal(idle(), false)
   s.update(s.byId.get(link.id), 'on', 0)
   for (const shape of [0, 1, 1.3, 2, 3, 3.75, 4]) {
@@ -281,16 +281,16 @@ test('The direct contribution follows the range of a modulation', () => {
   const op = s.byId.get(m.id)
   const gain = s.byId.get(link.id)
   a.equal(hasLevel(s, op), false)
-  a.equal(oscillatorUse(s, op, 'stereo').idle, true)
-  a.equal(oscillatorUse(s, op, 'detune'), undefined)
+  a.equal(controlUse(s, op, 'stereo').idle, true)
+  a.equal(controlUse(s, op, 'detune'), undefined)
   s.update(gain, 'scale', 1)
   a.equal(hasLevel(s, op), true)
-  a.equal(oscillatorUse(s, op, 'stereo').idle, false)
+  a.equal(controlUse(s, op, 'stereo').idle, false)
   s.update(gain, 'on', 0)
   s.update(s.byId.get(b.wires[0].id), 'link', 2)
-  a.equal(oscillatorUse(s, op, 'detune').idle, true)
+  a.equal(controlUse(s, op, 'detune').idle, true)
   s.update(op, 'level', 47)
-  a.equal(oscillatorUse(s, op, 'detune').idle, false)
+  a.equal(controlUse(s, op, 'detune').idle, false)
 })
 
 test('A Drum stroke can take the operator into the mix on its own', () => {

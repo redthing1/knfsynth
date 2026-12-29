@@ -1,4 +1,4 @@
-import { oscillatorUse, tracksUsage } from '../model/assignment.js'
+import { controlUse, tracksUsage } from '../model/assignment.js'
 import { detectorEffects } from '../../knf/patch/catalog.js'
 import {
   knob as controlKnob,
@@ -32,7 +32,7 @@ function field(m, k, node, wrap = true) {
   if (hint) node.title = hint
   if (tracksUsage(m, k)) {
     live(node, (n) => {
-      const use = oscillatorUse(s, m, k)
+      const use = controlUse(s, m, k)
       n.classList.toggle('unwired', !!use?.idle)
       const title = use?.label || hint
       if (n.title !== title) n.title = title

@@ -1,4 +1,4 @@
-import { freq } from '../../fabric/parameter.js'
+import { freq, ms } from '../../fabric/parameter.js'
 import { span } from '../../fabric/elements.js'
 import { notes } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
@@ -88,7 +88,7 @@ export function probe(plot, handle, height = responseHeight) {
   const mark = plot.trace('reading')
   const value = span('plot-reading')
   plot.append(value)
-  let grid, levels, x, over
+  let grid, levels, delays, x, over
   function paint() {
     if (over) {
       value.hidden = false
@@ -105,8 +105,9 @@ export function probe(plot, handle, height = responseHeight) {
     const u = (360 * grid.x[i]).toFixed(2),
       v = (100 * height(gain)).toFixed(2)
     mark('M' + u + ' 0V100M' + (+u - 3) + ' ' + v + 'h6')
+    const db = gain ? (20 * Math.log10(gain)).toFixed(1) : '−∞'
     value.textContent =
-      freq(grid.hz[i]) + ' · ' + (gain ? (20 * Math.log10(gain)).toFixed(1) : '−∞') + ' dB'
+      freq(grid.hz[i]) + ' · ' + db + ' dB' + (delays ? ' · ' + ms(delays[i]) : '')
     value.classList.toggle('left', x > 0.6)
   }
   plot.addEventListener('pointermove', (e) => {
@@ -125,9 +126,10 @@ export function probe(plot, handle, height = responseHeight) {
   }
   plot.addEventListener('pointerleave', hide)
   plot.addEventListener('pointerdown', hide)
-  return (points, data) => {
+  return (points, data, delay) => {
     grid = points
     levels = data
+    delays = delay
     paint()
   }
 }

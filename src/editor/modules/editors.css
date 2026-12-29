@@ -487,6 +487,12 @@
   stroke: var(--knf-blue);
   opacity: 0.8;
 }
+.plot .phase-delay {
+  fill: var(--knf-gold);
+  fill-opacity: 0.18;
+  stroke: var(--knf-gold);
+  stroke-width: 1;
+}
 .plot .delay-line {
   stroke-width: 3px;
 }

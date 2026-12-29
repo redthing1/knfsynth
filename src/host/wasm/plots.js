@@ -241,19 +241,37 @@ export function plots(api) {
     return filterCurve(m, [freq], key, rate)
   }
 
-  function eqCurve(m, frequencies, rate = 48000, selected = 0) {
+  // A chain of narrow phasers can put more turning points in one
+  // response than fit in the shared waveform buffer.
+  function responseGrid(kind, m, frequencies, rate, selected) {
     bind()
-    set('eq', m)
-    const n = frequencies.length
-    if (n * 3 > waveLimit) throw Error('Too many EQ frequencies')
-    new Float32Array(buffer, api.plot_grid(), n).set(frequencies)
-    const at = api.eq_curve(rate, n, selected)
-    if (!at) throw Error('Invalid EQ preview')
-    return new Float32Array(buffer, at, 2 * n).slice()
+    set(kind, m)
+    const curve = new Float32Array(2 * frequencies.length)
+    const delay = kind === 'phaser' ? new Float32Array(frequencies.length) : null
+    const step = Math.floor(waveLimit / (delay ? 4 : 3))
+    for (let i = 0; i < frequencies.length; i += step) {
+      const hz = step >= frequencies.length ? frequencies : frequencies.slice(i, i + step)
+      const n = hz.length
+      new Float32Array(buffer, api.plot_grid(), n).set(hz)
+      const at = delay ? api.phaser_curve(rate, n) : api.eq_curve(rate, n, selected)
+      if (!at) throw Error('Invalid filter preview')
+      curve.set(new Float32Array(buffer, at, 2 * n), 2 * i)
+      if (delay) delay.set(new Float32Array(buffer, at + 8 * n, n), i)
+    }
+    return { curve, delay }
+  }
+
+  function eqCurve(m, frequencies, rate = 48000, selected = 0) {
+    return responseGrid('eq', m, frequencies, rate, selected).curve
+  }
+
+  function phaserCurve(m, frequencies, rate = 48000) {
+    return responseGrid('phaser', m, frequencies, rate)
   }
 
   function filterStage(m, frequencies, key, rate, played) {
     if (m.kind === 'eq') return { curve: eqCurve(m, frequencies, rate), depth: 0 }
+    if (m.kind === 'phaser') return { curve: phaserCurve(m, frequencies, rate).curve, depth: 0 }
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)
     let depth = 0
@@ -430,6 +448,13 @@ export function plots(api) {
     riseLimit: (hz, lift, rate) => api.rise_limit(hz / rate, lift) * rate,
     filterStage,
     eqCurve,
+    phaserCurve,
+    phaserGrid(m, rate = 48000) {
+      bind()
+      set('phaser', m)
+      const at = api.phaser_grid(rate) / 8
+      return Array.from(values.subarray(at + 1, at + 1 + values[at]))
+    },
     filterReference,
     echo,
     shifts(m) {

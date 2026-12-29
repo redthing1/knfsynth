@@ -17,6 +17,7 @@ import { browseChain } from '../../workspace/scroll.js'
 import { frequencyGrid, responseLine, responseTick, filterDrag, probe, ringing } from './curve.js'
 import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
+import { phaserPoints } from '../phaser.js'
 
 function topology({ stages, splits }) {
   if (!splits.length) return 'Series'
@@ -137,6 +138,10 @@ function graph(path) {
           points.push(point)
           if (b === band) tunings.set(m, point)
         }
+      } else if (m.kind === 'phaser') {
+        const [centre, ...turns] = phaserPoints(model, rate)
+        tunings.set(m, centre)
+        points.push(centre, ...turns)
       } else {
         const tuning = math.filterPitches(model, pitch, rate)
         tunings.set(m, tuning)

@@ -204,6 +204,7 @@ const scanControl = (m, key) =>
 
 export function tracksUsage(m, key) {
   return (
+    (m.kind === 'phaser' && key === 'spread') ||
     (m.kind === 'wire' && key === 'depth') ||
     (canDrive(m) &&
       (key === 'duty' ||
@@ -223,7 +224,9 @@ function usesCharge(s, m) {
   return s.targets.get(m.id + '.shape')?.some((link) => overlap(reach(s, link) ?? [shape, shape]))
 }
 
-export function oscillatorUse(s, m, key) {
+export function controlUse(s, m, key) {
+  if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)
+    return { idle: true, label: 'One notch' }
   if (m.kind === 'wire' && key === 'depth') {
     if (!m.to) return { idle: true, label: 'No target' }
     const target = s.byId.get(m.to)

@@ -10,6 +10,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { measure } = require('./support/response.cjs')
+const { difference, play } = require('./support/stereo.cjs')
 
 test('overlapping filter numbers stay independently reachable through a crossing', () => {
   let dragging = false
@@ -100,6 +101,50 @@ test('The two edges in Pincer combine in series or cancel at a parallel join', (
   assert.deepEqual(path.splits, [stage])
   assert.equal(path.filters.length, 2)
   verify(path.stages, [104, 184, 1800, 5412, 7708])
+})
+
+test('A flat wet Phaser cancels the dry branch at every odd half turn', () => {
+  const p = build('Cancel')
+  const split = insert(p, addPart(p), 'parallel')
+  const m = insert(p, split.lanes[0], 'phaser', { notches: 5, q: 65, mix: 100 })
+  const path = filterPath(p, m)
+  assert.deepEqual(path.stages, [split])
+  const turns = math.phaserGrid(m)
+  assert.equal(turns.length, 9)
+  const { curve, delay } = math.phaserCurve(m, turns)
+  for (const [i, ms] of delay.entries()) {
+    assert.ok(ms > 0)
+    assert.ok(Math.abs(curve[2 * i] - (i % 2 ? 1 : -1)) < 0.00001)
+  }
+  verify(path.stages, [396, 800, 930, 2300])
+  for (const i of [0, 2, 4, 6, 8]) {
+    const notch = measure(path.stages, turns[i], 0.00001, 48000, [0, 0])
+    assert.ok(notch.db < -90, JSON.stringify(notch))
+  }
+})
+
+test('Phaser headphones keep the wet signal at zero Mix on a part or a shared return', () => {
+  for (const shared of [false, true]) {
+    const p = build('Headphones')
+    const b = addPart(p, 'osc')
+    const m = insert(p, shared ? null : b, 'phaser', { mix: 0 })
+    const dry = play(p, m)(4000).samples
+    const wet = play(p, m, 'wet')(4000).samples
+    assert.ok(difference(dry, wet) > 0.01)
+    m.mix = 100
+    assert.deepEqual(play(p, m)(4000).samples, wet)
+  }
+})
+
+test('A long combined response keeps the last EQ and Phaser readings', () => {
+  const hz = Array.from({ length: 1800 }, (_, i) => 100 + 3 * i)
+  for (const read of [math.phaserCurve, (m, hz) => ({ curve: math.eqCurve(m, hz) })]) {
+    const m = { notches: 12, gain2: 6 }
+    const full = read(m, hz)
+    const last = read(m, hz.slice(-10))
+    assert.deepEqual(full.curve.slice(-20), last.curve)
+    if (last.delay) assert.deepEqual(full.delay.slice(-10), last.delay)
+  }
 })
 
 test('A dry return, nested filters, levels, wet mix and bypass match the audio path', () => {

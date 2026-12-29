@@ -1,4 +1,4 @@
-import { oscillatorUse } from '../model/assignment.js'
+import { controlUse } from '../model/assignment.js'
 import { id, div, span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { pathFor } from '../model/scans.js'
@@ -84,7 +84,7 @@ function showParam(p) {
   if (p.key === 'on') return read(raw, val(m, 'on') ? 'On' : 'Off', editScope(m))
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
-  const role = m.kind !== 'route' || p.key === 'amount' ? oscillatorUse(s, target, key) : null
+  const role = m.kind !== 'route' || p.key === 'amount' ? controlUse(s, target, key) : null
   const factor = scaledTime(s, m, p.key, tempo())
   const timed = (factor !== 1 || beatSettings(s, m, p.key)) && p.value
   const detail = timed ? ms(p.value * factor) : p.secondary()

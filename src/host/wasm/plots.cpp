@@ -11,6 +11,7 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/imprint.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
+#include "knf/dsp/effects/phaser.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/shifter.hpp"
@@ -330,6 +331,31 @@ const float* warped_cycle(
 
 float* plot_grid() KNF_EXPORT(plot_grid) {
   return wave.buffer.data();
+}
+
+const double* phaser_grid(double rate) KNF_EXPORT(phaser_grid) {
+  static std::array<double, 2 * dsp::phaser_bank::limit> grid;
+  const dsp::phaser_bank bank(read(module_kind::phaser), rate);
+  grid[0] = 2 * bank.count - 1;
+  for (unsigned i = 1; i < 2 * bank.count; ++i) {
+    grid[i] = bank.crossing(i);
+  }
+  return grid.data();
+}
+
+const float* phaser_curve(double rate, unsigned count) KNF_EXPORT(phaser_curve) {
+  if (count > wave.buffer.size() / 4 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
+    return nullptr;
+  }
+  const dsp::phaser_bank bank(read(module_kind::phaser), rate);
+  auto* out = wave.buffer.data() + count;
+  for (unsigned i = 0; i < count; ++i) {
+    const auto [value, delay] = bank.at(wave.buffer[i]);
+    out[i * 2] = float(value.real());
+    out[i * 2 + 1] = float(value.imag());
+    out[2 * count + i] = float(delay);
+  }
+  return out;
 }
 
 const float* eq_curve(double rate, unsigned count, unsigned selected) KNF_EXPORT(eq_curve) {

@@ -26,6 +26,7 @@ import { symbol } from '../fabric/symbols.js'
 import { parallelPanel, divider } from './parallel.js'
 import { available } from '../model/assignment.js'
 import { chain } from '../model/chain.js'
+import { isFilter } from '../model/filter_path.js'
 import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
@@ -169,7 +170,7 @@ function cap(m, big, pages, homePath) {
   }
   n.append(gap())
   drawingLink(n, m)
-  if (m.kind === 'parallel' || m.kind === 'eq' || filterEngines.includes(m.kind)) {
+  if (m.kind === 'parallel' || isFilter(m)) {
     const combine = responseButton(m)
     if (combine) n.append(combine)
   }
@@ -318,6 +319,8 @@ function dials(m, big) {
       return ['rate', 'depth', 'spread', 'mix']
     case 'shifter':
       return ['shift', 'spread', 'feedback', 'mix']
+    case 'phaser':
+      return ['cut', 'spread', 'q', 'notches', 'mix']
     case 'transpose':
       return ['tune', 'time', 'blur', 'mix']
     case 'echo':
