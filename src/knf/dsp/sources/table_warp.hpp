@@ -15,7 +15,12 @@ struct table_warp {
     double main, side, gain, side_gain;
   };
 
-  template <std::size_t n> projection project(double main, double side) const noexcept {
+  template <std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  // keep the projected clocks and their gains in the caller.
+  [[gnu::always_inline]]
+#endif
+  projection project(double main, double side) const noexcept {
     projection result{main, side, 1, n == 2 ? 1. : 0.};
     if (!amount) {
       return result;
@@ -26,6 +31,10 @@ struct table_warp {
     const double lower = std::floor(bends);
     const double mix = signal::smoothstep(bends - lower);
     const bool plain = bends == 1 && !focus;
+
+    // share the phase displacement weights between both clocks.
+    const double lower_scale = amount * (1 - mix) / lower * (1. / signal::tau);
+    const double upper_scale = amount * mix / (lower + 1) * (1. / signal::tau);
 
     for (unsigned i = 0; i < n; ++i) {
       auto& phase = i ? result.side : result.main;
@@ -39,17 +48,17 @@ struct table_warp {
 
       const double base = signal::fraction(phase - focus);
       const auto [sine, cosine] = signal::sine.quadrature(lower * base);
-      double offset = sine / lower;
+      double offset = lower_scale * sine;
       double slope = cosine;
       if (mix) {
         const auto [other, gradient] = signal::sine.quadrature((lower + 1) * base);
-        offset += mix * (other / (lower + 1) - offset);
+        offset += upper_scale * other;
         slope += mix * (gradient - slope);
       }
 
       // the derivative compensates for time spent in each part of the wave.
       // even an asymmetric drawing keeps its mean.
-      phase = signal::fraction(phase + amount * offset * (1. / signal::tau));
+      phase = signal::fraction(phase + offset);
       gain = 1 + amount * slope;
     }
     return result;
