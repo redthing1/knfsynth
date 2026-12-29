@@ -27,8 +27,7 @@ export function relativeMotion() {
 
 // Give each interval equal travel, including the value we picked up. This
 // lets a drag return to a custom tuning exactly, even between two stops.
-function stepped(p) {
-  const stops = p.stops.includes(p.value) ? p.stops : [...p.stops, p.value].sort((a, b) => a - b)
+function stepped(p, stops) {
   const spacing = Math.min(12, Math.max(3, 200 / (stops.length - 1)))
   let index = stops.indexOf(p.value)
   let position = index
@@ -74,13 +73,15 @@ export function adjustment(p, travel) {
   // Aim for three pixels per discrete step. Keep a normal sweep short,
   // even for a large seed range, and recover individual steps in Fine.
   const normal = travel || Math.min(288, Math.max(168, 3 * steps))
-  let previous, move
+  let previous, move, stops
   return (pixels, fine = false) => {
     if (fine !== previous) {
       const distance = fine ? Math.max(normal, 3 * steps * speed(fine)) : normal
-      move = p.stops && !fine ? stepped(p) : continuous(p, distance, fine)
+      stops = p.stops && !fine ? p.positions() : undefined
+      move = stops ? stepped(p, stops) : continuous(p, distance, fine)
       previous = fine
     }
     if (pixels) move(pixels)
+    return stops
   }
 }

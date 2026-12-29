@@ -212,10 +212,16 @@ class Parameter {
     }
   }
 
-  neighbour(direction) {
+  // A custom value is an extra stop for this gesture or menu only.
+  positions() {
+    if (this.stops.includes(this.value)) return this.stops
+    return [...this.stops, this.value].sort((a, b) => a - b)
+  }
+
+  neighbour(direction, stops = this.stops) {
     return direction < 0
-      ? this.stops.findLast((v) => v < this.value)
-      : this.stops.find((v) => v > this.value)
+      ? stops.findLast((v) => v < this.value)
+      : stops.find((v) => v > this.value)
   }
 
   reset() {

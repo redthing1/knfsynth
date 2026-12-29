@@ -112,8 +112,10 @@ function openMenu(anchor, name, options, selected, choose, point) {
     dialog.close()
     choose(i)
   })
+  // showModal can focus the first item and move the list's tab stop.
+  const initial = list.querySelector('.menu-item[tabindex="0"]')
   const dialog = popup(anchor, name, list, point)
-  list.querySelector('.menu-item[tabindex="0"]').focus()
+  initial?.focus()
   return dialog
 }
 

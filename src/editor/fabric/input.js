@@ -99,15 +99,15 @@ function valueGuide(el, touch, horizontal) {
   }
   el.closest('dialog[open], .knf').append(guide)
   let last, precise
-  function paint(fine) {
+  function paint(fine, stops) {
     if (last === p.value && precise === fine) return
     last = p.value
     precise = fine
     cue.toggleAttribute('data-active', fine)
     value.textContent = p.format(last, fine)
     if (p.stops) {
-      const lower = p.neighbour(-1)
-      const higher = p.neighbour(1)
+      const lower = p.neighbour(-1, stops)
+      const higher = p.neighbour(1, stops)
       before.textContent = lower == null ? '' : p.format(lower)
       after.textContent = higher == null ? '' : p.format(higher)
     }
@@ -132,6 +132,11 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
       true
     )
   }
+  function adjust(delta, shift) {
+    const fine = drag.fine || shift
+    const stops = drag.move(delta, fine)
+    drag?.guide?.paint(fine, stops)
+  }
   function move(e) {
     if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x
@@ -149,13 +154,11 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
       offset = Math.sign(offset) * Math.max(0, Math.abs(offset) - dragThreshold)
     const delta = offset - drag.offset
     drag.offset = offset
-    const fine = drag.fine || e.shiftKey
-    if (!drag.guide && (delta || fine)) drag.guide = valueGuide(el, drag.touch, horizontal)
-    drag.move(delta, fine)
-    drag?.guide?.paint(fine)
+    if (!drag.guide && (delta || drag.fine)) drag.guide = valueGuide(el, drag.touch, horizontal)
+    adjust(delta, e.shiftKey)
   }
   function keyDuringDrag(e) {
-    if (e.key === 'Shift') drag.guide?.paint(drag.fine || e.shiftKey)
+    if (e.key === 'Shift') adjust(0, e.shiftKey)
     if (e.key === 'Escape') {
       el.cancel()
       e.preventDefault()

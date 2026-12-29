@@ -1,7 +1,7 @@
 import { modulators } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
-import { holdForMenu, onContext, openCommands } from '../fabric/menu.js'
+import { holdForMenu, onContext, openCommands, openMenu } from '../fabric/menu.js'
 import { address, incoming, spec, targetTypes } from '../model/patch.js'
 import { routeActions } from '../panels/connection.js'
 import { padActions, strokeActions } from '../panels/performance.js'
@@ -30,12 +30,9 @@ function parameterActions(p) {
   if (key === 'ratio')
     actions.push(
       cmd('Intervals…', (anchor) => {
-        const items = p.stops.map((ratio) => ({
-          name: p.format(ratio),
-          current: p.value === ratio,
-          action: () => p.set(ratio)
-        }))
-        openCommands(anchor, 'Frequency ratio', items)
+        const ratios = p.positions()
+        const items = ratios.map((ratio) => ({ name: p.format(ratio) }))
+        openMenu(anchor, 'Frequency ratio', items, ratios.indexOf(p.value), (i) => p.set(ratios[i]))
       })
     )
   if (m.kind === 'macro') actions.push(...movementActions(m))
