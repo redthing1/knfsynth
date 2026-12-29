@@ -14,7 +14,7 @@ namespace knf::host::editor {
 // can read the published prefix over several polls without losing a block.
 class recorder {
   struct position {
-    uint32_t generation{}, frames{};
+    uint32_t generation, frames;
   };
 
   static_assert(std::atomic<position>::is_always_lock_free);
@@ -29,7 +29,7 @@ class recorder {
   static_assert(std::atomic_ref<float>::is_always_lock_free);
 
   struct format {
-    uint32_t generation{}, rate{};
+    uint32_t generation, rate;
   };
 
   static_assert(std::atomic<format>::is_always_lock_free);
