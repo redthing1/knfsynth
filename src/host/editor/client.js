@@ -1,3 +1,4 @@
+import { library } from '../../editor/model/library.js'
 import { media } from '../../editor/model/material.js'
 import { recall } from '../../editor/workspace/recall.js'
 import { commands, nodeNumber } from '../commands.js'
@@ -5,6 +6,15 @@ import { waves } from './waves.js'
 import { monitor } from '../monitor.js'
 import { playback } from '../playback.js'
 import { nodeIds } from '../../knf/patch/catalog.js'
+
+// A factory sound opened by the host should occupy its usual place in the browser.
+function slotFor(sound) {
+  for (const entry of library.values()) {
+    if (entry.bank !== 'Factory' || entry.ingredients[0].name !== sound.patch.name) continue
+    if (JSON.stringify(entry.open()) === JSON.stringify(sound)) return entry.key
+  }
+  return 'instance'
+}
 
 // Only this adapter knows which edits the native session needs to persist.
 // The device, transport and sounding voices continue to belong to the host.
@@ -150,7 +160,7 @@ function client(ui, send) {
 
     pending = follow = undefined
     host.device = data.switchable ? undefined : loaded.patch.device
-    ui.editor.documents.load('instance', loaded)
+    ui.editor.documents.load(slotFor(loaded), loaded)
     savedView = JSON.stringify(view())
     if (data.replacement) send('opened ' + data.replacement)
   }

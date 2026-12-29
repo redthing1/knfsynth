@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { library } = require('./setup.cjs')
+const { library, defaultPresets } = require('./setup.cjs')
 const { addPart, publish } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
 const { MidiTake } = require('../../src/editor/model/midi_take.js')
@@ -18,7 +18,8 @@ function studio(key = 'undertow', switchable = false, update = () => {}) {
     layout: 'Desk',
     v: { frames: {}, detail: new Set(), collapsed: new Set() },
     refresh() {},
-    load(_, { patch, other, second }) {
+    load(slot, { patch, other, second }) {
+      this.slot = slot
       this.s = new Session(patch, notify, other, second)
       this.audio.program(this.s.p, '', { restart: true })
     }
@@ -59,6 +60,20 @@ function studio(key = 'undertow', switchable = false, update = () => {}) {
   host.receive({ rate: 44100, switchable, file: media.pack(patch), values: [] })
   return { U, s: U.s, audio: U.audio, host, packets, types: () => packets.map((p) => p.type) }
 }
+
+test('native defaults start in the factory list and edits keep their own slot', () => {
+  const { entries } = require('../../tools/library.js').pack()
+  const { host, U } = studio()
+  for (const key of Object.values(defaultPresets)) {
+    const { file } = entries.find((e) => e.key === key)
+    host.receive({ file, rate: 48000, values: [] })
+    assert.equal(U.slot, key)
+    const edit = copy(file)
+    media.sides(edit).patch.main.level -= 1
+    host.receive({ file: edit, rate: 48000, values: [] })
+    assert.equal(U.slot, 'instance')
+  }
+})
 
 test('opening the editor and moving automation from the DAW sends no edits', () => {
   const { s, host, audio, packets } = studio()
