@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
+#include "knf/dsp/sources/table_bands.hpp"
 #include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/material.hpp"
 #include "knf/patch/table/reconstruction.hpp"
@@ -15,20 +16,15 @@
 namespace knf::dsp {
 
 class table_scan {
-  struct selection {
-    double wide{}, narrow{}, below{}, upper{};
-  };
-
   const wavetable& waves;
-  const wavetable::band* band;
-  double blend;
+  table_bands& pitch;
+  const table_output output;
+  const wavetable::band* sweep;
   unsigned origin{}, group_origin{};
   ramp position, height, warp, odd;
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
-  std::optional<selection> active_group;
-  bool selection_only{};
   const float* direct{};
   const float* periods{};
 
@@ -158,16 +154,15 @@ public:
   using scratch = std::array<float, 2 * quantum * cycle_kernel::size>;
 
   table_scan(
-      module_view model,
+      const control_values& m,
       const render_slice& slice,
-      double step,
+      table_bands& pass,
       member_shift shift,
       table_position& cursor,
       scratch* storage = nullptr,
       table_workspace* workspace = nullptr
   ) noexcept
-      : waves(drawing_as<wavetable>(model.drawing)) {
-    const auto& m = model.values;
+      : waves(pass.waves), pitch(pass), output(shift.read) {
     const auto offset = [&](double value, double spread) {
       return signal::unit((value + shift.lane * spread) * .01);
     };
@@ -175,9 +170,7 @@ public:
     const double y = m.row() + (m.end_row() - m.row()) * shift.travel;
     const double seek = offset(x, m.spread_x());
     const double destination = offset(y, m.spread_y());
-    // taper the extra harmonics of phase distortion near the top octave.
-    const double headroom = signal::unit((.16 - step) / .12);
-    const double amount = m.warp() * .0098 * headroom * headroom;
+    const double amount = pitch.amount;
     const double balance = m.odd() * .005;
     const bool fresh = cursor.x < 0;
     if (fresh) {
@@ -204,39 +197,19 @@ public:
     height = slice.ramp_to(cursor.y, destination);
     locate(position.start, height.start);
     warp = slice.ramp_to(cursor.warp, amount);
+    sweep = pitch.sweep(warp.start);
     odd = slice.ramp_to(cursor.odd, balance);
 
-    // cross into the next narrower band before its predecessor aliases.
-    // base this choice on the control target, independent of host block size.
-    const double depth = std::abs(amount);
-    const double allowed = .475 / std::max(step, .0001);
-    // leave room above the last partial for the sidebands introduced by warp.
-    const double modulation = allowed * depth / (1 + depth);
-    const double sidebands =
-        std::min(1., 120 * modulation) + 2.5 * std::sqrt(modulation / (1 + .12 * modulation));
-    const double harmonics = (allowed - sidebands) / (1 + depth);
-    const auto levels = waves.bands();
-    band = &levels.back();
-    while (band != levels.data() && band->harmonics > harmonics) {
-      --band;
-    }
-    blend = band == levels.data() || band[-1].harmonics >= waves.bandwidth()
-                ? 0
-                : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
+    const auto& [band, blend, group] = pitch.nominal;
     // the editor can show the same taper even when warp changes the safe range.
     cursor.pass.upper = band->harmonics;
     cursor.pass.full = blend ? band[-1].harmonics : band->harmonics;
     cursor.pass.gain = float(1 - blend);
 
-    if (shift.read != table_output::all) {
-      active_group = group();
-      selection_only =
-          shift.read == table_output::group && !active_group->wide && !active_group->narrow;
-    }
     if (storage && !position.step && !height.step) {
       prepare(*storage, slice.frames, m.width() > 0);
     } else if (
-        storage && workspace && active_group && active_group->upper && !active_group->below &&
+        storage && workspace && output != table_output::all && group.upper && !group.below &&
         waves.interpolation() == table_mode::spectral
     ) {
       // without xy spread, members can share periods even as their pitches drift.
@@ -250,7 +223,8 @@ public:
   // after playback, each reset revisits one frame at many phases. reuse the
   // scratch period until the next reset. static and shared reads stay ready.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
-    if ((position.step || height.step) && !(periods && selection_only)) {
+    const bool shared = periods && !sweep && isolated(pitch.nominal);
+    if ((position.step || height.step) && !shared) {
       prepare(samples, reads, stereo, frame);
     }
   }
@@ -357,27 +331,35 @@ private:
     direct = nullptr;
     origin = group_origin = 0;
 
-    const unsigned first = (blend ? band[-1] : *band).offset - wavetable::guard;
+    const auto p = at(held.value_or(0));
+    const bool balance_moves = !held && odd.step;
+    if (!p.a && !p.y && !p.odd && !balance_moves) {
+      direct = lower.first;
+      return;
+    }
+
+    const auto& pass = pitch.nominal;
+
+    // include every period a pitch sweep may reach, even during sync probes.
+    const auto* band = pass.band;
+    const auto* lowest = sweep ? sweep : pass.first();
+    const bool varies = lowest != pass.first();
+    const bool group_only = !varies && isolated(pass);
+    const unsigned first = lowest->offset - wavetable::guard;
     const unsigned count =
-        selection_only ? 0 : band->offset + band->length + wavetable::guard - first;
+        group_only ? 0 : band->offset + band->length + wavetable::guard - first;
     const auto& layout = waves.storage();
-    const bool below = active_group && active_group->below;
-    const bool above = active_group && active_group->upper;
+    const bool split = output != table_output::all;
+    const bool below = split && (pass.group.below || (varies && layout.below.length));
+    const bool above = split && pass.group.upper;
     const auto length = [](const wavetable::band& level) {
       return level.length + 2 * wavetable::guard;
     };
     const unsigned extra =
         (below ? length(layout.below) : 0) + (above ? length(layout.selected) : 0);
-    const unsigned levels = (selection_only ? 0 : blend ? 2 : 1) + below + above;
+    const unsigned levels = (group_only ? 0 : lowest != band ? 2 : 1) + below + above;
     const unsigned reads = frames * taps(stereo) * levels;
     if (count + extra > samples.size() || count + extra >= reads) {
-      return;
-    }
-
-    const auto p = at(held.value_or(0));
-    const bool balance_moves = !held && odd.step;
-    if (!p.a && !p.y && !p.odd && !balance_moves) {
-      direct = lower.first;
       return;
     }
 
@@ -401,10 +383,9 @@ private:
       const auto fold = [&](const wavetable::band& level, unsigned base) {
         finish_cycle(samples.data() + (level.offset - base), level.length, float(p.odd));
       };
-      if (!selection_only) {
-        fold(*band, origin);
-        if (blend) {
-          fold(band[-1], origin);
+      if (count) {
+        for (auto* level = lowest; level <= band; ++level) {
+          fold(*level, origin);
         }
       }
       if (below) {
@@ -449,29 +430,8 @@ private:
     return weight;
   }
 
-  selection group() const noexcept {
-    const auto selected = waves.storage().group;
-    selection result;
-    if (!selected.first) {
-      return result;
-    }
-    // the moving cutoff can straddle either edge of the group. keep
-    // exactly the same two bandwidths and gains as the complete voice.
-    const auto include = [&](unsigned h, double gain, double& direct) {
-      if (h > selected.last) {
-        result.upper += gain;
-      } else if (h >= selected.first) {
-        direct = gain;
-        if (selected.first > 1) {
-          result.below -= gain;
-        }
-      }
-    };
-    include(band->harmonics, 1 - blend, result.wide);
-    if (blend) {
-      include(band[-1].harmonics, blend, result.narrow);
-    }
-    return result;
+  bool isolated(const table_bands::pass& pass) const noexcept {
+    return output == table_output::group && !pass.group.wide && !pass.group.narrow;
   }
 
   struct projection {
@@ -496,7 +456,7 @@ private:
             frame, p.main, p.side, p.gain, p.side_gain, spread
         );
       }
-      if (scan.active_group) {
+      if (scan.output != table_output::all) {
         return scan.evaluate<n, lookup::split>(
             frame, p.main, p.side, p.gain, p.side_gain, spread
         );
@@ -531,6 +491,13 @@ private:
       unsigned frame, double first, double second, double gain, double side_gain, double spread
   ) noexcept {
     constexpr bool held = mode == lookup::prepared;
+    const auto& pass = sweep ? pitch.active(frame, std::max(gain, side_gain)) : pitch.nominal;
+    const auto& [band, blend, group] = pass;
+    const bool selection_only = isolated(pass);
+    if (selection_only && !group.upper) {
+      return {};
+    }
+
     const auto* row =
         mode == lookup::split && periods ? periods + frame * table_workspace::width : nullptr;
     const auto where = held || (row && selection_only) ? point{} : at(frame);
@@ -554,33 +521,46 @@ private:
       }
     };
 
-    // the moved head needs the primary pitch bands only when they cut
-    // through the selected group. otherwise its own period is enough.
     if (mode == lookup::full || !selection_only) {
-      const auto wide = sample<held>(*band, phase, where);
+      // a fully detached group replaces the original at its own position.
+      // each scan can skip periods that cancel when the two recombine.
+      const auto needed = [&](double included) {
+        if (output == table_output::group) {
+          return included != 0;
+        }
+        return output != table_output::remainder || !included;
+      };
+      std::array<double, n> wide{}, narrow{};
+      if (mode == lookup::full || needed(group.wide)) {
+        wide = sample<held>(*band, phase, where);
+      }
       full = wide;
-      std::array<double, n> narrow{};
       if (blend) {
-        narrow = sample<held>(band[-1], phase, where);
+        if (mode == lookup::full || needed(group.narrow)) {
+          narrow = sample<held>(band[-1], phase, where);
+        }
         for (unsigned i = 0; i < n; ++i) {
           full[i] += blend * (narrow[i] - wide[i]);
         }
       }
 
-      if (mode == lookup::full || (held && !active_group)) {
+      if (mode == lookup::full || (held && output == table_output::all)) {
         return {combine(full), 0};
       }
 
       for (unsigned i = 0; i < n; ++i) {
-        detail[i] = active_group->wide * wide[i] + active_group->narrow * narrow[i];
+        detail[i] = group.wide * wide[i] + group.narrow * narrow[i];
       }
-      if (const auto gain = active_group->below) {
-        include(sample<held, true>(waves.storage().below, phase, where, row), gain);
+      if (const auto gain = group.below) {
+        include(sample<held, true>(waves.storage().below, phase, where), gain);
       }
     }
 
-    if (const auto gain = active_group->upper) {
+    if (const auto gain = group.upper) {
       include(sample<held, true>(waves.storage().selected, phase, where, row), gain);
+    }
+    if (output == table_output::remainder) {
+      return {combine(full) - combine(detail), 0};
     }
     return {combine(full), combine(detail)};
   }

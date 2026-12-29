@@ -293,7 +293,10 @@ void oscillator_bank::render(
       input,
       table,
       events.input ? &events : nullptr,
-      pulse ? &*pulse : nullptr
+      pulse ? &*pulse : nullptr,
+      table_motion{
+          m.kind() == module_kind::table ? modulation() : std::span<const phase_motion>{}
+      }
   };
   const auto finish = [&] {
     if (events.input || sync.audio.active()) {

@@ -5,8 +5,9 @@
 namespace knf::dsp {
 
 struct table_tuning {
-  double hz, step, spread;
+  oscillator_rates rates;
   bool clock_only;
+  const table_motion& modulation;
 };
 
 // the paths and any live edit share a single clock. combine their contributions
@@ -22,6 +23,7 @@ class table_voice {
 
   struct drawing {
     table_scan::scratch storage, extra, start, group_start;
+    std::optional<table_bands> bands;
     std::optional<table_scan> primary, moved, first, second;
     table_scan::companions heads;
 
@@ -34,27 +36,31 @@ class table_voice {
         table_position* cursor,
         const table_frame& table
     ) noexcept {
-      const auto& [m, shape] = model;
+      const auto& m = model.values;
       const auto* group = table.group;
       auto* workspace = group ? group->workspace : nullptr;
+
+      const auto& [step, spread, side] = tuning.rates;
+      auto& pitch = bands.emplace(model, side);
+      if (!tuning.clock_only) {
+        pitch.track(tuning.modulation, step, side);
+      }
+
+      if (group && group->amount.start == 1 && !group->amount.step) {
+        shift.read = table_output::remainder;
+      }
       primary.emplace(
-          model,
-          slice,
-          tuning.step,
-          shift,
-          position,
-          tuning.clock_only ? nullptr : &storage,
-          workspace
+          m, slice, pitch, shift, position, tuning.clock_only ? nullptr : &storage, workspace
       );
-      position.pass.hz = float(tuning.hz);
+      position.pass.hz = float(step * slice.rate);
       if (group) {
         const member_shift offset{
             shift.phase, shift.lane, group->step.travel, table_output::group, shift.slot
         };
         heads.group = &moved.emplace(
-            module_view{group->controls, shape},
+            group->controls,
             slice,
-            tuning.step,
+            pitch,
             offset,
             *cursor,
             tuning.clock_only ? nullptr : &extra,
@@ -75,9 +81,9 @@ class table_voice {
         }
         table_position initial{};
         auto& prepared = head.emplace(
-            module_view{controls, shape},
+            controls,
             slice,
-            tuning.step,
+            pitch,
             member_shift{shift.phase, shift.lane, 0, read, shift.slot},
             initial,
             tuning.clock_only ? nullptr : &buffer
@@ -140,7 +146,7 @@ public:
       table_position& position,
       const table_frame& frame
   ) noexcept
-      : table(frame), spread(tuning.spread) {
+      : table(frame), spread(tuning.rates.spread) {
     auto* cursor = table.group ? &table.group->positions[shift.slot] : nullptr;
     if (table.older) {
       auto before = position;

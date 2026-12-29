@@ -575,7 +575,21 @@ void check_driven_edges() {
   auto driver = defaults(module_kind::osc);
   driver[param::ratio] = 3;
   driver[param::sub] = driver[param::width] = driver[param::shape] = 0;
-  const auto render = [&](unsigned block) {
+
+  wavetable::point point;
+  for (unsigned i = 0; i < point.samples.size(); ++i) {
+    const double t = signal::tau * i / point.samples.size();
+    point.samples[i] = float(
+        .72 * std::sin(t) + .23 * std::sin(3 * t) + .17 * std::sin(7 * t) +
+        .115 * std::sin(11 * t) + .11 * std::sin(17 * t)
+    );
+  }
+  const auto wave = make_drawing(wavetable({&point, 1}));
+  auto table = defaults(module_kind::table);
+  table[param::phase] = 17;
+  table[param::width] = 0;
+
+  const auto render = [&](module_view model, unsigned block) {
     oscillator_bank source, voice;
     source_input input;
     source_output raw{}, out{};
@@ -587,26 +601,31 @@ void check_driven_edges() {
       source.render({driver, {}}, t, nullptr, raw);
       input.clear(n);
       input.add(raw, driver, t);
-      voice.render({carrier, {}}, t, &input, out);
+      voice.render(model, t, &input, out);
       std::copy_n(out.audio.begin(), n, samples.begin() + start % size);
       start += n;
     }
     return samples;
   };
 
-  const auto alias_power = [&](const auto& samples) {
+  const auto alias_power = [&](const auto& samples, double brightness = 0.) {
     std::array<fft::bin, size> bins;
     for (unsigned i = 0; i < size; ++i) {
       bins[i] = {samples[i] / size, 0};
     }
     fft::forward(bins);
 
-    double harmonic = 0, folded = 0;
+    double harmonic = 0, folded = 0, treble = 0;
     for (unsigned i = 1; i <= size * 3 / 8; ++i) {
       const auto [x, y] = bins[i];
-      (i % cycles ? folded : harmonic) += x * x + y * y;
+      const double power = x * x + y * y;
+      (i % cycles ? folded : harmonic) += power;
+      if (!(i % cycles) && i > size * 3 / 16) {
+        treble += power;
+      }
     }
     CHECK(harmonic > .1);
+    CHECK(treble >= brightness);
     return folded / harmonic;
   };
 
@@ -615,20 +634,27 @@ void check_driven_edges() {
     const double scale =
         100. / (link == mode::indexed ? oscillator_input::indexed_range
                                       : oscillator_input::phase_range * signal::tau);
+
+    // preserve the table's pitched sidebands between 9 and 18 khz.
+    driver[param::depth] = 2 * scale;
+    const auto from_table = render({table, wave}, quantum);
+    CHECK(alias_power(from_table, .005) < .003);
+    CHECK(from_table == render({table, wave}, 11));
+
     for (unsigned shape : {2u, 3u}) {
       carrier[param::shape] = shape;
       carrier[param::width] = 0;
 
       driver[param::depth] = .1 * scale;
-      CHECK(alias_power(render(quantum)) < 2e-6);
+      CHECK(alias_power(render({carrier, {}}, quantum)) < 2e-6);
 
       driver[param::depth] = 2 * scale;
-      const auto samples = render(quantum);
+      const auto samples = render({carrier, {}}, quantum);
       CHECK(alias_power(samples) < .001);
 
       carrier[param::width] = 100;
-      const auto pair = render(quantum);
-      CHECK(pair == render(11));
+      const auto pair = render({carrier, {}}, quantum);
+      CHECK(pair == render({carrier, {}}, 11));
 
       // isolate the second clock at its own pitch and starting phase.
       const oscillator_rates rates(carrier, pitch, rate);
@@ -636,7 +662,7 @@ void check_driven_edges() {
       carrier[param::width] = 0;
       carrier[param::phase] += 13;
       carrier[param::ratio] = rates.side_rate / rates.step;
-      const auto other = render(quantum);
+      const auto other = render({carrier, {}}, quantum);
       carrier = saved;
       for (unsigned i = 0; i < size; ++i) {
         CHECK(std::abs(pair[i] - .5 * (samples[i] + other[i])) < 2e-6);

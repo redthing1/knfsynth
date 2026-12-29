@@ -258,12 +258,13 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes, pulse] = source;
+  const auto& [model, wave, classic, input, table, changes, pulse, trace] = source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
-  const auto [step, spread, side_rate] = oscillator_rates(m, slice);
+  const oscillator_rates rates(m, slice);
+  const auto& [step, spread, side_rate] = rates;
   const double origin = m.phase() * .01 + shift.phase.start;
 
   std::array<sync_jump, quantum> events;
@@ -288,7 +289,7 @@ void oscillator_state::render(
   };
 
   if (kind == module_kind::table) {
-    const table_tuning tuning{step * slice.rate, spread ? side_rate : step, spread, clock_only};
+    const table_tuning tuning{rates, clock_only, trace};
     table_voice voice(model, slice, tuning, shift, position, table);
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);

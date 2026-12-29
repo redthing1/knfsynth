@@ -6,6 +6,7 @@
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <span>
 
 namespace knf::dsp {
@@ -62,6 +63,19 @@ struct phase_motion {
   double shift, change, peak, mean;
 };
 
+// the peak bounds the cache for every member. the instantaneous shift
+// still decides each read, independent of the length of the host block.
+struct table_motion {
+  std::span<const phase_motion> points;
+  double peak{};
+
+  explicit table_motion(std::span<const phase_motion> samples = {}) noexcept : points(samples) {
+    for (const auto& frame : points) {
+      peak = std::max(peak, std::abs(frame.shift));
+    }
+  }
+};
+
 struct pulse_state {
   double current{}, from{}, to{};
   unsigned first{};
@@ -77,7 +91,7 @@ struct table_position {
   table_passband pass{};
 };
 
-enum class table_output { all, split, group };
+enum class table_output { all, split, group, remainder };
 
 struct member_shift {
   ramp phase{};
@@ -114,6 +128,7 @@ struct oscillator_source {
   table_frame table{};
   sync_events* events{};
   const pulse_wave* pulse{};
+  table_motion trace{};
 };
 
 enum class member_mode { centre, clock, pair };

@@ -15,7 +15,8 @@ double sample(const drawing_data& drawing, double x, double y, double phase, dou
   values[param::seek] = 100 * x;
   values[param::row] = 100 * y;
   table_position position{};
-  table_scan scan({values, drawing}, {48000, step * 48000, 0, 64}, step, {}, position);
+  table_bands pitch({values, drawing}, step);
+  table_scan scan(values, {48000, step * 48000, 0, 64}, pitch, {}, position);
   return scan.render(0, phase).full;
 }
 
@@ -105,19 +106,16 @@ void harmonic_group() {
       const auto only = make(mode, range, true);
       for (double step : {.0003, .019, .037, .055, .073, .09}) {
         table_position cursor{};
+        table_bands pitch({values, both}, step);
         table_scan scan(
-            {values, both},
-            {48000, step * 48000, 0, 64},
-            step,
-            {.read = table_output::split},
-            cursor
+            values, {48000, step * 48000, 0, 64}, pitch, {.read = table_output::split}, cursor
         );
         table_position solo{};
         table_scan::scratch storage;
         table_scan group_only(
-            {values, both},
+            values,
             {48000, step * 48000, 0, 64},
-            step,
+            pitch,
             {.read = table_output::group},
             solo,
             &storage
@@ -144,7 +142,19 @@ void harmonic_group() {
   }
 }
 
-void held_surface(const drawing_data& drawing) {
+void sweep_pitch(table_bands& bands, double step) {
+  // cross both ends of the selected range in both phase directions.
+  static const auto motion = [] {
+    std::array<phase_motion, quantum> path{};
+    for (unsigned i = 0; i < quantum; ++i) {
+      path[i].shift = .16 * std::sin(.47 * i);
+    }
+    return path;
+  }();
+  bands.track(table_motion{motion}, step * .99, step);
+}
+
+void held_surface(const drawing_data& drawing, bool moving) {
   auto m = defaults(module_kind::table);
   m[param::seek] = 35.7;
   m[param::row] = 47.2;
@@ -161,14 +171,20 @@ void held_surface(const drawing_data& drawing) {
       table_position a{m.seek() * .01, m.row() * .01}, b = a;
       a.warp = b.warp = .1;
       table_scan::scratch storage;
-      table_scan direct({m, drawing}, slice, step, shift, a);
-      table_scan held({m, drawing}, slice, step, shift, b, &storage);
+      table_bands pitch({m, drawing}, step);
+      if (moving) {
+        sweep_pitch(pitch, step);
+      }
+      auto held_start = a;
+      table_scan remainder(m, slice, pitch, {.read = table_output::remainder}, held_start);
+      table_scan direct(m, slice, pitch, shift, a);
+      table_scan held(m, slice, pitch, shift, b, &storage);
 
       // a newly detached scan starts at its own position and may still
       // have a different warp ramp from the held scan.
       table_position moved{.86, .17};
       moved.warp = step < .01 ? .1 : -.2;
-      table_scan group({m, drawing}, slice, step, {.read = table_output::group}, moved);
+      table_scan group(m, slice, pitch, {.read = table_output::group}, moved);
 
       // both returning heads start with the target warp and a fixed odd/even
       // balance, even while the outgoing heads follow different ramps.
@@ -176,10 +192,10 @@ void held_surface(const drawing_data& drawing) {
       start_m[param::seek] = 62;
       table_position first{}, next{};
       table_scan::scratch prepared;
-      table_scan home({start_m, drawing}, slice, step, shift, first, &prepared);
+      table_scan home(start_m, slice, pitch, shift, first, &prepared);
       table_position independent{};
-      table_scan live({start_m, drawing}, slice, step, shift, independent);
-      table_scan other({m, drawing}, slice, step, {.read = table_output::group}, next);
+      table_scan live(start_m, slice, pitch, shift, independent);
+      table_scan other(m, slice, pitch, {.read = table_output::group}, next);
 
       for (unsigned i = 0; i < quantum; ++i) {
         const double phase = signal::fraction(.073 * i);
@@ -189,6 +205,8 @@ void held_surface(const drawing_data& drawing) {
         CHECK(sample.full == full);
         CHECK(sample.selected == selected);
         if (read == table_output::split) {
+          const auto rest = remainder.render(i, phase, side, .7);
+          CHECK(std::abs(rest.full + selected - full) < 1e-10);
           const auto both = held.together({&group, &home, &other}, i, phase, side, .7);
           CHECK(both.main.full == full);
           CHECK(both.main.selected == selected);
@@ -226,8 +244,12 @@ void shared_scan(const drawing_data& drawing) {
         a.warp = b.warp = -.1 + .03 * note;
         table_scan::scratch storage;
         const member_shift shift{.lane = note / 3. - 1, .read = read, .slot = note};
-        table_scan reference({m, drawing}, slice, step, shift, a);
-        table_scan shared({m, drawing}, slice, step, shift, b, &storage, workspace.get());
+        table_bands pitch({m, drawing}, step);
+        if (block == 2) {
+          sweep_pitch(pitch, step);
+        }
+        table_scan reference(m, slice, pitch, shift, a);
+        table_scan shared(m, slice, pitch, shift, b, &storage, workspace.get());
         const auto compare = [&](unsigned i, double phase) {
           const auto single = reference.render(i, phase, .37 - phase, .7);
           const auto chord = shared.render(i, phase, .37 - phase, .7);
@@ -332,7 +354,8 @@ void dense_surface() {
     }
   }
   CHECK(bytes < 82 * 1024 * 1024);
-  held_surface(drawing);
+  held_surface(drawing, false);
+  held_surface(drawing, true);
   shared_scan(drawing);
   detached_warp(drawing);
 
