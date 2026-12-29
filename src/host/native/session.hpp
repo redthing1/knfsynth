@@ -9,9 +9,10 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace knf::host {
-enum class audition_scope { none, parts, sound };
+enum class audition_scope { none, settings, parts, sound };
 
 struct version {
   uint64_t preset{}, revision{};
@@ -72,6 +73,7 @@ class performance {
   uint64_t generation{};
   player::channel_controls physical;
   audition_scope listening{};
+  std::vector<player::edit> original_settings;
 
   bool apply(const parameter&, double) noexcept;
   void apply_parameters() noexcept;
@@ -100,6 +102,7 @@ public:
   bool set(unsigned id, double position) noexcept;
   void play(std::span<const player::key_action>) noexcept;
   void audition(std::unique_ptr<player::program>& trial, audition_scope scope) noexcept;
+  bool compare_settings(std::vector<player::edit>& original) noexcept;
   void end_audition() noexcept;
   void restore_expression() noexcept;
   void reset() noexcept;

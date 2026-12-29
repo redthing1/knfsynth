@@ -715,6 +715,71 @@ void replacement_during_poll() {
   CHECK(window.display(48000).find(R"("file":)") == std::string::npos);
 }
 
+void compare_settings() {
+  using editor::result;
+  session project(device::voice);
+  editor::connection window(project);
+  gestures sink;
+  CHECK(project.load(preset_file("bass")) && project.activate(48000));
+  CHECK(window.receive("ready") == result::ready);
+  window.display(48000);
+
+  auto& live = project.begin_block();
+  auto& player = live.player();
+  player.note_on({12, 51, 91});
+  const auto saved = project.current().save();
+  const auto* original = player.current();
+  const auto& source = original->settings().parts.front().sources.front().module;
+  const auto level = source.base.level();
+  const auto index = port(source.kind(), "level") - ports(source.kind()).data();
+  const auto start = player.inspect().current->start;
+  const auto macro = project.current().find(101);
+
+  const auto set_level = [&](double value) {
+    return R"({"local":0,"target":)" + std::to_string(source.id) + R"(,"index":)" +
+           std::to_string(index) + R"(,"value":)" + std::to_string(value) + "}";
+  };
+  const auto hear = [&](double value) {
+    const auto& sound = project.current();
+    const auto packet = R"({"type":"audition","changes":[)" + set_level(value) + "," +
+                        value_change(sound, 3) + R"(],"restore":[)" + set_level(level) + "," +
+                        value_change(sound, macro->read()) + "]}";
+    CHECK(window.receive(packet) == result::sent);
+  };
+  const auto consume = [&] {
+    in_audio_callback = true;
+    window.consume(project.begin_block(), sink);
+    in_audio_callback = false;
+    CHECK(!sink.count && player.inspect().current->start == start);
+  };
+
+  hear(17);
+  consume();
+  CHECK(player.current() == original && source.base.level() == 17);
+  CHECK(project.current().save() == saved);
+
+  // a larger comparison borrows the unedited graph.
+  hear(23);
+  CHECK(
+      window.receive(R"({"type":"audition","file":)" + preset_file("glass") + "}") ==
+      result::sent
+  );
+  consume();
+  CHECK(player.current() != original);
+  CHECK(window.receive(R"({"type":"audition"})") == result::sent);
+  consume();
+  CHECK(player.current() == original && source.base.level() == level);
+
+  hear(39);
+  consume();
+  CHECK(source.base.level() == 39);
+  CHECK(live.set(101, 37.5));
+  window.close();
+  consume();
+  CHECK(source.base.level() == level);
+  CHECK(player.current()->find(macro->node)->base.value() == 37.5);
+}
+
 void audition() {
   using editor::result;
   session project(device::voice);
@@ -1174,5 +1239,6 @@ int main() {
   live_material();
   live_table();
   audition_drawings();
+  compare_settings();
   borrowed_cycles();
 }

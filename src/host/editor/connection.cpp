@@ -200,6 +200,21 @@ result connection::receive(std::string_view packet) {
         return result::invalid;
       }
       audition_edits edits;
+      if (auto restore = get(data, "restore")) {
+        if (!yyjson_is_arr(restore)) {
+          return result::invalid;
+        }
+        auto& original = edits.restore.emplace();
+        original.reserve(yyjson_arr_size(restore));
+        auto iter = yyjson_arr_iter_with(restore);
+        while (auto* item = yyjson_arr_iter_next(&iter)) {
+          auto edit = read_edit(item);
+          if (!edit || !edit->value) {
+            return result::invalid;
+          }
+          original.push_back(*edit);
+        }
+      }
       edits.values.reserve(yyjson_arr_size(changes));
       auto iter = yyjson_arr_iter_with(changes);
       while (auto* item = yyjson_arr_iter_next(&iter)) {
@@ -209,7 +224,7 @@ result connection::receive(std::string_view packet) {
         }
         if (auto* value = std::get_if<control>(&*update); value && value->edit.value) {
           edits.values.emplace_back(value->edit);
-        } else if (auto* curve = std::get_if<shape>(&*update)) {
+        } else if (auto* curve = std::get_if<shape>(&*update); curve && !edits.restore) {
           edits.values.emplace_back(std::move(*curve));
         } else {
           return result::invalid;

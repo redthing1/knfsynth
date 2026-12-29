@@ -102,8 +102,12 @@ function client(ui, send) {
       if (cmd.type === 'focus') loading.focus = cmd
       return
     }
-    if (cmd.type === 'panel' && input.audition)
-      return post({ type: 'audition', changes: cmd.changes })
+    if (cmd.type === 'panel' && input.audition) {
+      if (input.end) return post({ type: 'audition' })
+      const trial = { type: 'audition', changes: cmd.changes }
+      if (input.restore) trial.restore = encode({ type: 'panel', changes: input.restore }).changes
+      return post(trial)
+    }
     if (cmd.type === 'panel' && cmd.changes.some((x) => x.key === 'asset')) {
       audio.program(ui.editor.session.p, ui.editor.session.solo)
       return

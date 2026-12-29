@@ -389,16 +389,22 @@ test('scrubbing an audition sends only changed controls and keeps them out of th
   next.main.level = -14
   audio.audition(next)
   audio.audition(copy(next))
-  assert.deepEqual(types(), ['audition', 'solo', 'listen', 'audition'])
-  assert.equal(packets[3].file, undefined)
+  assert.deepEqual(types(), ['audition', 'audition'])
   assert.deepEqual(
-    packets[3].changes.map((c) => c.value),
-    [-14]
+    packets.map((p) => p.changes[0].value),
+    [-9, -14]
   )
+  for (const packet of packets) {
+    assert.equal(packet.file, undefined)
+    assert.deepEqual(
+      packet.restore.map((c) => c.value),
+      [original.main.level]
+    )
+  }
   const other = copy(next)
   addPart(other, 'noise')
   audio.audition(other)
-  assert.equal(packets[4].file.parts.length, original.parts.length + 1)
+  assert.equal(packets[2].file.parts.length, original.parts.length + 1)
   audio.audition(null)
   assert.deepEqual(s.p, original)
   assert.equal(s.hasHistory, false)

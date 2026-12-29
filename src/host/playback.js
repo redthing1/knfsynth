@@ -3,9 +3,11 @@ import { changes } from '../editor/model/changes.js'
 import { shapes } from '../knf/patch/catalog.js'
 
 const drawings = new Set(Object.values(shapes).map(({ key }) => key))
-function previewEdit({ key, value }) {
-  if (Number.isFinite(value)) return true
-  return key !== 'asset' && drawings.has(key) && value != null
+const numericEdit = ({ value }) => Number.isFinite(value)
+
+function previewEdit(edit) {
+  if (numericEdit(edit)) return true
+  return edit.key !== 'asset' && drawings.has(edit.key) && edit.value != null
 }
 
 // The editor describes gestures and notes once. Hosts supply the connection
@@ -88,34 +90,52 @@ function playback(port, { update, error }) {
     post({ type: 'panel', changes: [...pending.values()], patch: active?.p })
     pending.clear()
   }
-  // an audition is a temporary graph over the same keys and transport.
-  // the document and its listening controls still belong to the editor.
+
+  // a value comparison can run on the sounding patch. keep a way back
+  // from each candidate even if it touches a different set of controls.
+  function compare(next) {
+    if (!next) {
+      if (!trial.restore) return false
+      post({ type: 'panel', audition: true, end: true, changes: trial.restore })
+      return true
+    }
+    if (next.whole || trial?.whole || next.patch === trial?.patch) return false
+    if (trial) {
+      if (trial.solo !== next.solo || trial.monitor !== next.monitor) return false
+    } else if (
+      next.solo !== active.solo ||
+      next.monitor !== listen.id ||
+      listen.band ||
+      listen.cycle
+    )
+      return false
+
+    const edits = changes(trial?.patch ?? active.p, next.patch)
+    if (!edits?.every(previewEdit)) return false
+    if (!trial || trial.restore) {
+      if (!edits.every(numericEdit)) return false
+      const restore = changes(next.patch, active.p)
+      if (!restore?.every(numericEdit)) return false
+      next.restore = restore
+    }
+
+    if (edits.length) post({ type: 'panel', changes: edits, audition: true, restore: next.restore })
+    return true
+  }
+
   function audition(p, { whole = false, monitor = '', solo = '' } = {}) {
     if (!active || (!trial && !p)) return
     flush()
-    // keep the graph and its held notes while scrubbing a control or a
-    // drawing. new paths and recordings need another prepared program.
-    if (
-      p &&
-      trial &&
-      p !== trial.patch &&
-      !whole &&
-      !trial.whole &&
-      trial.monitor === monitor &&
-      trial.solo === solo
-    ) {
-      const edits = changes(trial.patch, p)
-      if (edits?.every(previewEdit)) {
-        trial.patch = p
-        if (edits.length) post({ type: 'panel', changes: edits, audition: true })
-        return
-      }
-    }
-    trial = p && { patch: p, whole, monitor, solo }
-    if (deliver) publishTrial()
+    const next = p && { patch: p, whole, monitor, solo }
+    const adjusted = deliver && compare(next)
+    trial = next
+    if (deliver && !adjusted) publishTrial()
   }
+
   function publishTrial() {
     const p = trial?.patch
+    // a new connection has no saved graph to adjust yet.
+    if (trial) delete trial.restore
     post({
       type: 'program',
       patch: p || active.p,

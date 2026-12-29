@@ -42,6 +42,9 @@ void performance::apply_parameters() noexcept {
 void performance::audition(
     std::unique_ptr<player::program>& trial, audition_scope scope
 ) noexcept {
+  if (listening == audition_scope::settings) {
+    end_audition();
+  }
   // the selected sound keeps its document and parameter bindings. borrow
   // the retirement slot to hold the original graph while listening.
   trial = synth->install(std::move(trial), false);
@@ -54,11 +57,28 @@ void performance::audition(
   }
 }
 
+bool performance::compare_settings(std::vector<player::edit>& original) noexcept {
+  if (listening != audition_scope::none && listening != audition_scope::settings) {
+    return false;
+  }
+  // keep the return path here even if the window closes mid-gesture. the
+  // command carries the previous storage back to the editor for disposal.
+  original_settings.swap(original);
+  listening = audition_scope::settings;
+  return true;
+}
+
 void performance::end_audition() noexcept {
   if (listening == audition_scope::none) {
     return;
   }
-  active->graph = synth->install(std::move(active->graph), false);
+  if (listening == audition_scope::settings) {
+    for (const auto& edit : original_settings) {
+      synth->set(edit);
+    }
+  } else {
+    active->graph = synth->install(std::move(active->graph), false);
+  }
   listening = audition_scope::none;
   apply_parameters();
 }

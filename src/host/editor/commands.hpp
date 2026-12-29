@@ -82,6 +82,7 @@ struct shape {
 
 struct audition_edits {
   std::vector<std::variant<player::edit, shape>> values;
+  std::optional<std::vector<player::edit>> restore;
 };
 
 struct holds {

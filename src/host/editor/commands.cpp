@@ -93,7 +93,14 @@ void commands::apply(
   if (auto* trial = std::get_if<audition>(&command)) {
     output.audition(trial->graph, trial->scope);
   } else if (auto* edits = std::get_if<audition_edits>(&command)) {
-    if (!current || !output.can_adjust_audition()) {
+    if (!current) {
+      return;
+    }
+    if (edits->restore) {
+      if (!output.compare_settings(*edits->restore)) {
+        return;
+      }
+    } else if (!output.can_adjust_audition()) {
       return;
     }
     for (auto& edit : edits->values) {

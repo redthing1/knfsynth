@@ -331,6 +331,44 @@ test('a source audition can change during a held note without resetting it or it
   assert.deepEqual(s.p, s.initial[0])
 })
 
+test('auditioning values borrows the held voice and only sends the changes needed to return', async () => {
+  const s = sound('inlay')
+  const fingers = s.p.mods.find((m) => m.kind === 'variation')
+  const player = engine(48000)
+  const audio = playback({ started: true }, {})
+  const sent = []
+  audio.attach((m) => {
+    if (m.type === 'program' || m.type === 'panel') sent.push(m)
+    player.message(m)
+  })
+  audio.program(s.p)
+  await audio.hit({ key: 52, v: 104, id: 'held' })
+  const read = () => {
+    player.render(new Float32Array(480), new Float32Array(480))
+    const info = player.info()
+    assert.equal(info.count, 1)
+    return info.x[fingers.id]
+  }
+  const original = read()
+  const age = player.info().age
+  for (const value of [50, -50]) {
+    const next = listenSetting(s, fingers, 'offset1', value)
+    audio.audition(next.patch)
+    assert.equal(read(), value / 100)
+  }
+  audio.audition(null)
+  assert.equal(read(), original)
+  assert.ok(Math.abs(player.info().age - age - 30) < 1e-6)
+  assert.deepEqual(
+    sent.map((m) => m.type),
+    ['program', 'panel', 'panel', 'panel']
+  )
+  assert.deepEqual(
+    sent.at(-1).changes.map((c) => c.value),
+    [fingers.offset1]
+  )
+})
+
 test('Comparing models follows the solo and monitor through a held note', async () => {
   const s = sound('lilt')
   const part = s.group[0]
