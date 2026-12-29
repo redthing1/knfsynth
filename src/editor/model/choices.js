@@ -497,7 +497,15 @@ export function exchangeChoice(s, m, kind) {
   return {
     ...exchangePlan(s.p, owner, m, kind),
     before: path.before,
-    hear: () => preview(s, owner, (p) => replace(p, lookup(p, m.id), kind), path),
+    hear() {
+      const trial = preview(s, owner, (p) => replace(p, lookup(p, m.id), kind), path)
+      // retain a solo or tap on this path. a monitor elsewhere could
+      // otherwise mask the exchange, especially in a kit.
+      const contains = (id) => id && (id === owner?.id || id === owner?.pad)
+      if (!owner || contains(s.solo)) trial.solo = s.solo
+      if (s.monitor === m.id || (!path.before && contains(s.monitor))) trial.monitor = s.monitor
+      return trial
+    },
     commit: () => s.swapModule(m, kind)
   }
 }

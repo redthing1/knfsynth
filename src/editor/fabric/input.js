@@ -3,6 +3,7 @@ import { adjustment, fineTouch } from './adjustment.js'
 import { holdMenu, openCommands, popup } from './menu.js'
 
 const dragThreshold = 5
+export const holdTime = 240
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
 const enabled = (el) => el.getAttribute('aria-disabled') !== 'true'
 
@@ -18,7 +19,7 @@ export function pressLatch(e, start) {
     controller.abort()
     finish(
       event?.type === 'pointerup' &&
-        event.timeStamp - e.timeStamp < 240 &&
+        event.timeStamp - e.timeStamp < holdTime &&
         button.contains(document.elementFromPoint(event.clientX, event.clientY))
     )
   }

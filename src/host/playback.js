@@ -83,12 +83,20 @@ function playback(port, { update, error }) {
   }
   // an audition is a temporary graph over the same keys and transport.
   // the document and its listening controls still belong to the editor.
-  function audition(p, { whole = false, monitor = '' } = {}) {
+  function audition(p, { whole = false, monitor = '', solo = '' } = {}) {
     if (!active || (!trial && !p)) return
     flush()
     // Scrubbing one candidate should move the controls of the playing
     // graph. A new path, drawing or whole instrument starts a new trial.
-    if (p && trial && p !== trial.patch && !whole && !trial.whole && trial.monitor === monitor) {
+    if (
+      p &&
+      trial &&
+      p !== trial.patch &&
+      !whole &&
+      !trial.whole &&
+      trial.monitor === monitor &&
+      trial.solo === solo
+    ) {
       const edits = changes(trial.patch, p)
       if (edits?.every((change) => Number.isFinite(change.value))) {
         trial.patch = p
@@ -96,7 +104,7 @@ function playback(port, { update, error }) {
         return
       }
     }
-    trial = p && { patch: p, whole, monitor }
+    trial = p && { patch: p, whole, monitor, solo }
     if (deliver) publishTrial()
   }
   function publishTrial() {
@@ -106,7 +114,7 @@ function playback(port, { update, error }) {
       patch: p || active.p,
       audition: !!p,
       whole: trial?.whole,
-      solo: p ? '' : active.solo,
+      solo: p ? trial.solo : active.solo,
       revision: ++rev
     })
     post(p ? { type: 'listen', id: trial.monitor, band: '' } : listen)

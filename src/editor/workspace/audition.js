@@ -1,4 +1,5 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
+import { holdTime } from '../fabric/input.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp, partEnabled, read } from '../model/patch.js'
 import { say } from './messages.js'
@@ -42,6 +43,30 @@ function previewNote(patch, pad, parts, alt) {
   return note
 }
 
+// an audition can borrow a loop or held keys. the optional extra
+// note always belongs to its own input, even across engine changes.
+export function auditionVoice(audio) {
+  let note = false
+  function release() {
+    if (note) audio.off('audition', true)
+    note = false
+  }
+  function play({ patch, pad, parts, scope, monitor, solo, duration }, shiftKey) {
+    release()
+    audio.audition(patch, { monitor, solo, whole: !!duration })
+    if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
+    const alt = pad && scope ? scope === 'B' : shiftKey
+    const strike = previewNote(patch, pad, parts, alt)
+    if (duration) {
+      strike.whenIdle = false
+      strike.v = 127
+    }
+    note = true
+    audio.hit(strike)
+  }
+  return { play, release, note: () => note }
+}
+
 export function listening(select) {
   return {
     select(trial) {
@@ -55,6 +80,7 @@ export function listening(select) {
 // through the candidate patch. the audition owns only its own key.
 function audition(prepare, report, label) {
   const { session: s, audio } = editor
+  const voice = auditionVoice(audio)
   const button = viewButton(
     label || 'Hear',
     (e) => {
@@ -69,8 +95,8 @@ function audition(prepare, report, label) {
     dialog,
     key,
     previous,
+    pointed,
     sounding = false,
-    note = false,
     timeout,
     duration,
     pressedAt
@@ -88,8 +114,11 @@ function audition(prepare, report, label) {
     window.removeEventListener('blur', stop)
     dialog?.removeEventListener('close', stop)
     release()
+    pointed?.button.removeAttribute('data-heard')
+    if (pointed) pressed(pointed.tool, false)
+    pointed = null
     pressed(button, false)
-    endNote()
+    voice.release()
     if (trial.loop?.current === trial) trial.loop.select()
   }
 
@@ -97,29 +126,6 @@ function audition(prepare, report, label) {
     if (!sounding) return
     leave()
     if (editor.session === s) audio.audition(null)
-  }
-
-  function endNote() {
-    if (note) audio.off('audition', true)
-    note = false
-  }
-
-  // moving between rows with space held replaces just the candidate.
-  // restoring the original between them would publish two programs per step.
-  function sound(candidate, shiftKey) {
-    endNote()
-    const { patch, pad, parts, scope, monitor } = candidate
-    duration = candidate.duration
-    audio.audition(patch, { monitor, whole: !!duration })
-    if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
-    const alt = pad && scope ? scope === 'B' : shiftKey
-    note = true
-    const strike = previewNote(patch, pad, parts, alt)
-    if (duration) {
-      strike.whenIdle = false
-      strike.v = 127
-    }
-    audio.hit(strike)
   }
 
   function start(event) {
@@ -142,8 +148,9 @@ function audition(prepare, report, label) {
         dialog = button.closest('dialog')
         dialog?.addEventListener('close', stop)
         pressed(button, true)
-        sound(candidate, !!press?.shiftKey)
-        if (!note) trial.loop?.select(trial)
+        duration = candidate.duration
+        voice.play(candidate, !!press?.shiftKey)
+        if (!voice.note()) trial.loop?.select(trial)
       }
       previous = event && active
       pressedAt = press?.timeStamp
@@ -164,7 +171,7 @@ function audition(prepare, report, label) {
       return stop()
     try {
       const candidate = prepare()
-      if (candidate) sound(candidate, !!key?.shiftKey)
+      if (candidate) voice.play(candidate, !!key?.shiftKey)
       else stop()
     } catch (error) {
       stop()
@@ -177,7 +184,7 @@ function audition(prepare, report, label) {
       !trial.loop ||
       e?.type !== 'pointerup' ||
       button.contains(document.elementFromPoint(e.clientX, e.clientY))
-    const tap = !e || (inside && e.timeStamp - pressedAt < 240)
+    const tap = !e || (inside && e.timeStamp - pressedAt < holdTime)
     const old = previous
     previous = undefined
     pressedAt = undefined
@@ -185,7 +192,7 @@ function audition(prepare, report, label) {
     // a tap toggles the loop. a hold compares against the last selection.
     if (tap) {
       if (old === trial) stop()
-      else if (!trial.loop || note) timeout = setTimeout(stop, duration ?? 1000)
+      else if (!trial.loop || voice.note()) timeout = setTimeout(stop, duration ?? 1000)
     } else if (!old) stop()
     else if (old !== trial) old.play()
   }
@@ -208,6 +215,22 @@ function audition(prepare, report, label) {
     if (!e.isPrimary || e.button !== 0) return
     button.setPointerCapture(e.pointerId)
     start(e)
+  }
+  button.onpointermove = (e) => {
+    if (!trial.follow || !sounding || !button.hasPointerCapture(e.pointerId)) return
+    const next = trial.follow(document.elementFromPoint(e.clientX, e.clientY))
+    if (!next || pointed?.button === next.button) return
+    try {
+      if (pointed || next.tool !== button) voice.play(next.candidate(), e.shiftKey)
+      pressed(pointed?.tool || button, false)
+      pointed?.button.removeAttribute('data-heard')
+      pointed = next
+      pressed(next.tool, true)
+      next.button.dataset.heard = ''
+    } catch (error) {
+      stop()
+      report(error)
+    }
   }
   button.onpointerup = (e) => {
     if (!e.isPrimary || e.button !== 0 || !sounding) return

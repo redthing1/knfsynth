@@ -246,6 +246,43 @@ test('a source audition can change during a held note without resetting it or it
   assert.deepEqual(s.p, s.initial[0])
 })
 
+test('Comparing models follows the solo and monitor through a held note', async () => {
+  const s = sound('lilt')
+  const part = s.group[0]
+  const filter = part.fx[0]
+  s.solo = part.id
+  s.monitor = filter.id
+  const player = engine(48000)
+  const audio = playback({ started: true }, {})
+  const sent = []
+  audio.attach((message) => {
+    if (message.type === 'program' || message.type === 'listen') sent.push(message)
+    player.message(message)
+  })
+  audio.program(s.p, part.id, { restart: true })
+  audio.listen(filter.id)
+  await audio.hit({ id: 'held', key: 53, v: 110 })
+  const block = () => {
+    const left = new Float32Array(768)
+    player.render(left, new Float32Array(left.length))
+    assert.ok(left.some((x) => Math.abs(x) > 1e-5))
+    return player.info()
+  }
+  const first = block()
+  for (const [i, kind] of ['transistor', 'junction', null].entries()) {
+    const candidate = kind && exchangeChoice(s, filter, kind).hear()
+    if (candidate) audio.audition(candidate.patch, candidate)
+    else audio.audition(null)
+    const tick = block()
+    assert.equal(sent.at(-2).solo, part.id)
+    assert.equal(sent.at(-1).id, filter.id)
+    assert.equal(tick.count, 1)
+    assert.ok(Math.abs(tick.age - first.age - 16 * (i + 1)) < 1e-6)
+  }
+  audio.off('held', true)
+  assert.deepEqual(s.p, s.initial[0])
+})
+
 test('one exchange reports only the connections that it would park', () => {
   const s = sound('lilt')
   const part = s.group[0]
