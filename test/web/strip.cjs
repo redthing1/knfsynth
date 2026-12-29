@@ -326,3 +326,94 @@ test('a missing processor cannot redirect an unfinished gesture to another contr
   )
   validate(s.p)
 })
+
+test('One macro follows five hand-set vowels, including the turns between its two ends', () => {
+  const { vowelAt } = require('../../src/editor/model/vowels.js')
+  const { media } = require('../../src/editor/model/material.js')
+  const s = new Session(library.get('flume').open().patch)
+  const target = [...s.byId.values()].find((m) => m.name === 'Throat' && m.kind === 'filter')
+  Object.assign(target, vowelAt(0))
+  const gesture = S.capture(s)
+  const set = (i) => {
+    const before = clone(s.p)
+    Object.assign(target, vowelAt(i))
+    S.learn(s, gesture, before)
+  }
+  for (let i = 1; i <= 4; i++) {
+    set(i)
+    S.mark(s, gesture)
+    S.mark(s, gesture)
+    assert.equal(gesture.stops.length, i)
+  }
+  const last = clone(s.p)
+  const macro = S.makeMacro(s, gesture, 'Speak')
+  const pose = S.macroTargets(s, macro)
+  assert.equal(pose.caption, 'Cutoff · F2:F1')
+  assert.match(pose.hint, /Pipe · Throat · F2:F1/)
+  const live = media.open(media.pack(s.p)).patch
+  const curves = paths(live, macro.id).map((l) => lookup(live, l.to))
+  assert.equal(curves.length, 2)
+  assert.ok(curves.every((m) => m.kind === 'contour' && m.line.held.length === 5))
+  const sound = (p) => renderNote(p, { keys: [48], velocity: 97, frames: 4096 })
+  const manual = clone(last)
+  for (const step of [0, 1, 1.5, 2, 3, 3.75, 4]) {
+    lookup(live, macro.id).value = step * 25
+    Object.assign(lookup(manual, target.id), vowelAt(step))
+    assert.ok(error(sound(live), sound(manual)) < 1e-6)
+  }
+  s.undo()
+  assert.deepEqual(s.p, last)
+})
+
+test('A marked change can return home or begin late without bending the straight controls', () => {
+  const s = new Session(library.get('init').open().patch)
+  const source = s.group[0].sources[0]
+  const take = S.capture(s)
+  const edit = (values) => {
+    const before = clone(s.p)
+    Object.assign(source, values)
+    S.learn(s, take, before)
+  }
+  const pan = source.pan
+  edit({ pan: pan + 54, pitch: 7 })
+  S.mark(s, take)
+  edit({ pan, pitch: 14, cents: 21 })
+  const plans = S.changes(s, take)
+  assert.deepEqual(
+    plans.find((x) => x.key === 'pan').line.map((x) => x.level),
+    [0, 1, 0]
+  )
+  assert.deepEqual(
+    plans.find((x) => x.key === 'cents').line.map((x) => x.level),
+    [0, 0, 1]
+  )
+  assert.equal(plans.find((x) => x.key === 'pitch').line, undefined)
+  const c = S.control(s, address(source, 'cents'))
+  S.toggle(s, take, c)
+  const macro = S.makeMacro(s, take, 'Rise')
+  const routes = paths(s.p, macro.id)
+  assert.equal(routes.length, 2)
+  assert.ok(routes.some((l) => l.key === 'pitch' && l.to === source.id))
+  assert.equal(source.cents, 21)
+})
+
+test('A bent macro on the alternate stroke leaves the main hit untouched', () => {
+  const s = new Session(library.get('kit').open().patch)
+  const pad = s.p.pads.find((d) => d.name === 'Snare')
+  s.select(pad.id, 'B')
+  const m = s.group[1].amp
+  const take = S.capture(s, S.collect(s, [address(m, 'wait')]))
+  const start = s.val(m, 'wait')
+  s.update(m, 'wait', 1)
+  S.mark(s, take)
+  s.update(m, 'wait', start)
+  const macro = S.makeMacro(s, take, 'Knock')
+  const shape = lookup(s.p, paths(s.p, macro.id)[0].to)
+  const [link] = paths(s.p, shape.id)
+  assert.equal(link.to, m.id)
+  assert.equal(s.val(link, 'on'), 1)
+  assert.equal(s.val(m, 'wait'), start)
+  s.select(pad.id, 'A')
+  assert.equal(s.val(link, 'on'), 0)
+  validate(s.p)
+})

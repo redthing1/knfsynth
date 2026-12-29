@@ -1,8 +1,9 @@
-import { filterEngines, carries, limits, groupPath } from '../../knf/patch/catalog.js'
+import { filterEngines, carries, limits, groupPath, scansContour } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
-import { available, interval } from './assignment.js'
+import { available } from './assignment.js'
+import { fitPath, macroPath } from './macro_path.js'
 import { changes as edits } from './changes.js'
-import { addMod, route } from './compose.js'
+import { addMod, processResponse, route } from './compose.js'
 import {
   address,
   lookup,
@@ -12,7 +13,6 @@ import {
   title,
   spec,
   targetTypes,
-  clamp,
   unique
 } from './patch.js'
 
@@ -43,9 +43,12 @@ function macroTargets(s, m) {
   const keys = new Set()
   const names = []
   for (const link of routes) {
-    const target = s.byId.get(link.to)
-    keys.add(target.kind === 'combine' ? target.name : spec(s.p, target, link.key).name)
-    const path = title(s.p, target, link.key)
+    const first = s.byId.get(link.to)
+    const outputs = link.key === 'seek' && scansContour(first) && paths(s.p, first.id)
+    const end = outputs?.length === 1 && outputs[0].from === link.to ? outputs[0] : link
+    const target = s.byId.get(end.to)
+    keys.add(target.kind === 'combine' ? target.name : spec(s.p, target, end.key).name)
+    const path = title(s.p, target, end.key)
     names.push(link.via === m.id ? motionSource(s.byId.get(link.from)).name + ' → ' + path : path)
   }
   const fields = [...keys].join(' · ')
@@ -154,6 +157,7 @@ function capture(s, items = []) {
     pad: s.pad,
     scope: s.scope,
     points: items.filter(eligible).map((c) => point(s, c, s.p)),
+    stops: [],
     ignored: new Set()
   }
 }
@@ -179,6 +183,7 @@ function toggle(s, gesture, c) {
   const i = gesture.points.findIndex((p) => p.path === c.path)
   if (i >= 0) {
     gesture.points.splice(i, 1)
+    for (const stop of gesture.stops) stop.delete(c.path)
     gesture.ignored.add(c.path)
   } else {
     gesture.ignored.delete(c.path)
@@ -191,45 +196,48 @@ function captured(s, point) {
   if (c && c.m.kind === point.kind && eligible(c)) return c
 }
 
-function changes(s, gesture) {
+function path(s, gesture) {
   if (s.pad !== gesture.pad || s.scope !== gesture.scope || s.active !== gesture.active)
     throw Error('Return to the original stroke and comparison side')
-  const list = []
-  for (const saved of gesture.points) {
+  const fields = gesture.points.map((saved) => {
     const c = captured(s, saved)
     if (!c) throw Error(saved.name + ' is no longer available')
-    const { m, key, d } = c
-    const target = s.val(m, key)
-    if (Math.abs(target - saved.start) < 1e-10) continue
-    let amount = interval(d, saved.start, target)
-    let base = saved.start,
-      scale = 0
-    if (Math.abs(amount) > d.span + 1e-8) {
-      amount /= 2
-      base = d.logPitch ? Math.sqrt(target * base) : (target + base) / 2
-      scale = 1
-    }
-    if (Math.abs(amount) > d.span + 1e-8 || (d.step && base % 1))
-      throw Error(title(s.p, m, key) + ' exceeds the available depth')
-    list.push({
+    return {
       ...c,
-      base,
-      amount: clamp(amount, -d.span, d.span),
-      scale,
-      inherited: saved.inherited
-    })
-  }
+      inherited: saved.inherited,
+      start: saved.start,
+      end: s.val(c.m, c.key)
+    }
+  })
+  return { fields, ...macroPath(fields, gesture.stops) }
+}
+
+function mark(s, gesture) {
+  const { fields, canMark } = path(s, gesture)
+  if (canMark) gesture.stops.push(new Map(fields.map((c) => [c.path, c.end])))
+}
+
+function changes(s, gesture, { fields, columns } = path(s, gesture)) {
+  const list = []
+  fields.forEach((c, i) => {
+    const settings = fitPath(c.d, columns[i], title(s.p, c.m, c.key))
+    if (settings) list.push({ ...c, ...settings })
+  })
   return list
 }
 
 function makeMacro(s, gesture, name) {
   const edits = changes(s, gesture)
   if (!edits.length) throw Error('Move at least one of the captured controls')
-  if (s.p.mods.length >= limits.modulators || s.p.links.length + edits.length > limits.routes)
+  const curves = edits.filter((e) => e.line).length
+  if (
+    s.p.mods.length + 1 + curves > limits.modulators ||
+    s.p.links.length + edits.length + curves > limits.routes
+  )
     throw Error('No room for those assignments')
   return s.edit('Create ' + name, (p) => {
     const macro = addMod(p, 'macro', name, { value: 100 })
-    for (const { m, key, path, base, amount, scale, owner, inherited } of edits) {
+    for (const { m, key, d, path, base, amount, scale, owner, inherited, line } of edits) {
       const scope = s.scopeFor(m)
       if (scope) {
         const data = (p.local[scope] ||= {})
@@ -237,6 +245,11 @@ function makeMacro(s, gesture, name) {
         else data[path] = base
       } else m[key] = base
       const link = s.localize(route(p, macro, m, key, amount, '', { scale }), owner?.pad)
+      if (line) {
+        const shape = processResponse(p, link)
+        shape.name = unique(p.mods, d.name)
+        shape.line.held = line
+      }
       // a shared edit never moved a stroke with its own base. preserve
       // that same exception at both ends of the new macro.
       if (!scope && owner?.pad) {
@@ -274,6 +287,8 @@ export const strip = {
   learn,
   toggle,
   captured,
+  path,
+  mark,
   changes,
   makeMacro,
   store
