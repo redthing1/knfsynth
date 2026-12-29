@@ -4,6 +4,7 @@
 using namespace knf;
 
 void check_effects();
+void check_follower();
 void check_room();
 void check_string();
 void check_bridge();
@@ -19,6 +20,7 @@ void check_instrument();
 
 int main() {
   check_effects();
+  check_follower();
   check_room();
   check_string();
   check_bridge();

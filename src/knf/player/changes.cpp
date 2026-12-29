@@ -398,6 +398,7 @@ std::unique_ptr<program> instrument::install(
   }
 
   auto previous = std::exchange(loaded, std::move(next));
+  loaded->reset_listeners(restart ? nullptr : previous.get());
   reschedule();
   if (!restart && previous && !previous->repeats.empty()) {
     resume_direct(previous.get());

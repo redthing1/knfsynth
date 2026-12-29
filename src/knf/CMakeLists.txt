@@ -36,6 +36,7 @@ add_library(knf STATIC
   dsp/sources/playback.cpp
   dsp/sources/partials.cpp
   player/changes.cpp
+  player/follower.cpp
   player/inspect.cpp
   player/gates.cpp
   player/instrument.cpp

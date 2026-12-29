@@ -27,6 +27,7 @@ endif()
 add_executable(knf_test
   knf/main.cpp
   knf/effects.cpp
+  knf/follower.cpp
   knf/room.cpp
   knf/string.cpp
   knf/bridge.cpp

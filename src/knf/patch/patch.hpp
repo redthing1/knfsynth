@@ -65,10 +65,15 @@ struct route {
   unsigned port{};
 };
 
+struct part_listener {
+  node_id follower{}, part{};
+};
+
 struct patch {
   std::vector<part> parts;
   std::vector<pad> pads;
   std::vector<module_spec> modulators;
+  std::vector<part_listener> listeners;
   std::vector<route> routes;
   insert_chain inserts;
   module_spec output{module_kind::main, ids::main};

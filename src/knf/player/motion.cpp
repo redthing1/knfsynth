@@ -52,12 +52,17 @@ void motion::sample(
       }
     } else if (mod.kind() == module_kind::variation || is_motion_target(mod.kind())) {
       src.per_note = m.on();
-    } else if (m.on()) {
+    } else if (mod.kind() == module_kind::lfo && m.on()) {
       src.per_note = m.clock() == 1 || m.clock() == 2;
       if (!src.per_note) {
         src.phase = global_cycle(m, time);
         src.value = signal::lfo(m, src.phase);
       }
+    }
+  }
+  for (const auto& part : patch.listened_parts()) {
+    for (const auto& listener : part.listeners) {
+      sampled[listener.slot].value = listener.settings.base.on() ? listener.state.value : 0;
     }
   }
 }

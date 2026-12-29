@@ -65,9 +65,12 @@ int main() {
   auto steps = make_drawing(grid);
 
   auto& echoes = patch.inserts.emplace_back(module_spec{module_kind::echo, 302}).module;
+  patch.modulators.emplace_back(module_kind::follower, 44);
+  patch.listeners.push_back({44, layer.settings.id});
   auto& duck = patch.routes.emplace_back();
   duck.settings.id = 9;
   duck.from = ids::velocity;
+  duck.via = 44;
   duck.to = echoes.id;
   duck.port = fixture::parameter(echoes.kind(), "level");
   duck.settings.base[param::follow] = 2;

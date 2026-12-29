@@ -711,6 +711,12 @@ const defs = {
     }),
     sense: { ...db('Sense', 0, -24, 24), hint: 'Raise to open on quieter notes' },
     trim: filterTrim()
+  },
+  follower: {
+    on: toggle,
+    a: time('Attack', 3, 500),
+    r: time('Release', 125, 4000, 1),
+    sense: { ...db('Sense', 6, -24, 36), hint: 'Raise to follow quieter sounds' }
   }
 }
 const labels = {
@@ -752,10 +758,11 @@ const labels = {
   repeat: 'Repeat',
   event: 'Strike',
   route: 'Modulation',
-  transport: 'Loop'
+  transport: 'Loop',
+  follower: 'Follower'
 }
 const envelopes = ['env', 'contour']
-const modulators = [...envelopes, 'lfo', 'map', 'variation', 'combine', 'macro', 'repeat']
+const modulators = [...envelopes, 'lfo', 'map', 'follower', 'variation', 'combine', 'macro', 'repeat']
 const motionTargets = [...envelopes, 'combine']
 const bipolarSources = ['lfo', 'variation', 'combine']
 const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel', 'Damp']

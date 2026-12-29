@@ -4,6 +4,7 @@
 #include "knf/player/instrument.hpp"
 
 #include <cmath>
+#include <utility>
 
 namespace knf::player {
 namespace {
@@ -174,6 +175,14 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       }
     }
     report_shared(loaded->output);
+    for (auto& input : loaded->followed) {
+      for (auto& listener : input.listeners) {
+        const bool active = listener.settings.base.on();
+        const auto in = std::exchange(listener.state.input_peak, 0.);
+        const auto out = std::exchange(listener.state.output_peak, 0.);
+        sink.levels(listener.settings.id, active ? in : 0, active ? out : 0);
+      }
+    }
     for (auto& effect : loaded->bus) {
       report_shared(effect.controls);
       measure(sink, effect, mix.listening().solo ? 1 : 0, true);

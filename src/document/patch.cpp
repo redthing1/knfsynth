@@ -160,7 +160,11 @@ void side::layers(value data, patch& sound) {
 void side::modulations(value data, patch& sound) {
   list(get(data, "mods"), limits::modulators, "Invalid modulators", [&](value item) {
     check(includes(catalog::colors, string(get(item, "color"))), "Invalid modulator");
-    sound.modulators.push_back(module(item));
+    const auto& source = sound.modulators.emplace_back(module(item));
+    if (auto part = get(item, "listen")) {
+      check(source.kind() == module_kind::follower, "Only a follower can listen to a part");
+      sound.listeners.push_back({source.id, reference(part)});
+    }
   });
 
   list(get(data, "links"), limits::routes, "Invalid assignments", [&](value item) {

@@ -190,6 +190,7 @@ void instrument::panic() noexcept {
   latest = nullptr;
   have_tail = false;
   if (loaded) {
+    loaded->reset_listeners();
     for (auto& rule : loaded->repeats) {
       end_cycle(rule);
       rule.cycle = {};
@@ -299,6 +300,9 @@ double instrument::pitch(const voice& note, double time) const noexcept {
 }
 
 void instrument::begin_interval() noexcept {
+  for (auto& input : loaded->followed) {
+    input.publish();
+  }
   expire_inputs();
   if (clock.running) {
     clock.follow(
@@ -423,6 +427,9 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
       }
     }
 
+    for (auto& input : loaded->followed) {
+      input.sample(rate, frames);
+    }
     if (!latest && have_tail) {
       controllers.apply(tail, loaded->modulation());
     }

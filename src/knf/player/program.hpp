@@ -5,6 +5,7 @@
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/table_workspace.hpp"
 #include "knf/patch/pattern.hpp"
+#include "knf/player/follower.hpp"
 #include "knf/player/modulation.hpp"
 #include "knf/player/repeat.hpp"
 #include "knf/player/wiring.hpp"
@@ -157,6 +158,7 @@ struct part_timing {
 struct path {
   const part& data;
   repeat_rule* rule{};
+  dsp::stereo* follower_tap{};
   unsigned destination{};
   unsigned outputs{};
   std::vector<feed> sends;
@@ -230,6 +232,7 @@ class program {
   std::map<node_id, entry> index;
   std::unique_ptr<dsp::table_workspace> scans;
   std::vector<path> paths;
+  std::vector<followed_part> followed;
   std::vector<repeat_rule> repeats;
   input_layout inputs;
   std::vector<insert> bus;
@@ -242,6 +245,8 @@ class program {
   bool build_outputs(part&, path&);
   bool build_chain(insert_chain&, path* owner = nullptr);
   bool build_routes();
+  bool build_listeners();
+  void reset_listeners(const program* previous = nullptr) noexcept;
   bool valid_phrase(const phrase&) const noexcept;
   bool valid_holds(std::span<const step::hold>) const noexcept;
 
@@ -271,6 +276,10 @@ public:
 
   std::span<const repeat_rule> rules() const noexcept {
     return repeats;
+  }
+
+  std::span<const followed_part> listened_parts() const noexcept {
+    return followed;
   }
 
   const module_spec* find(node_id) const noexcept;
