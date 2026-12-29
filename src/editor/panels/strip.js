@@ -148,7 +148,7 @@ function card(c, bar) {
     control.title = targets.hint
     control.setAttribute('aria-description', targets.hint)
   }
-  const tile = panel('strip-card', bar, dial, number(m, key, { format: d.compact }))
+  const tile = panel('strip-card', bar, dial, number(m, key))
   tile.dataset.path = path
   if (source) tint(tile, source)
   return tile
@@ -213,7 +213,7 @@ function captureCard(field, origin, marked) {
   const { m, key } = c
   const cap = title(s.p, m, key)
   const go = origin(c, cap)
-  const value = c.d.compact?.(point.start) ?? s.param(m, key).format(point.start)
+  const value = s.param(m, key).compact(point.start)
   const reset = short(
     'Return ' + cap + ' to ' + value,
     value,

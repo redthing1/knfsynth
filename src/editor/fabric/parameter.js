@@ -23,6 +23,7 @@ class Parameter {
   #current
   #start
   #formatter
+  #compact
   #parser
   #center
 
@@ -45,6 +46,7 @@ class Parameter {
     options,
     order,
     format,
+    compact,
     parse,
     change,
     settle
@@ -95,6 +97,7 @@ class Parameter {
     this.inputMode = notes || parse || min < 0 ? 'text' : 'decimal'
     this.notes = notes
     this.#formatter = format
+    this.#compact = compact
     this.#parser = parse
   }
 
@@ -136,12 +139,12 @@ class Parameter {
   }
 
   // Small fields only. Entry, the readout and assistive text retain precision.
-  compact() {
-    const v = this.value
-    if (this.#formatter || this.options || Math.abs(v) < 100) return this.format()
+  compact(v = this.value) {
+    if (this.#compact) return this.#compact(v)
+    if (this.#formatter || this.options || Math.abs(v) < 100) return this.format(v)
     if (this.unit === 'Hz') return freq(Number(v.toPrecision(3)))
     if (this.unit === 'ms') return ms(Number(v.toPrecision(3)))
-    return this.format()
+    return this.format(v)
   }
 
   secondary(v = this.value, other = this.alternate?.()) {
