@@ -66,7 +66,7 @@ function commands(m, take) {
   if (take.clip.length) list.push(exportItem(m, take))
   if (take.lastCycle) list.push(exportItem(m, take, take.lastCycle))
   else if (!m.channel || !m.playback)
-    list.push(cmd('Save last cycle…', () => say('Hold through one complete cycle first'), 'folder'))
+    list.push(cmd('Save last cycle…', () => say('Hold for a full cycle'), 'folder'))
 
   const route = m.channel ? 0 : take.channel
   list.push(
@@ -109,7 +109,7 @@ function repeatMidi(m, keep) {
     if (text === label.textContent) return
     source.hidden = !m.channel
     keep.hidden = !!m.channel
-    source.title = 'Compare printed notes with live steps · MIDI ' + m.channel + ' stays reserved'
+    source.title = 'Printed vs live · MIDI ' + m.channel + ' reserved'
     button.title = take.recording
       ? 'MIDI starts on the first hit · click to stop or cancel'
       : m.channel

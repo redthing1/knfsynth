@@ -54,7 +54,7 @@ export function fromTable(m, single = false) {
   const label = frame ? 'Add frame as Partials' : 'Add row as Partials'
   const item = addBank(label, () => tableBank(waveSettings(m), row, frame ? i : undefined))
   if (rows.length > 1) item.hint = 'Row ' + (row + 1)
-  if (!frame) item.help = 'Follow the main X scan before Warp and Unison'
+  if (!frame) item.help = 'X scan before Warp and Unison'
   return item
 }
 

@@ -220,7 +220,7 @@ export function unison(m) {
   const body = row('module-content stack-content', spread, weight, fields)
   let tuning
   const tuneTab = mode.lastElementChild
-  tuneTab.title = 'Semitones per voice · Shift for fine tuning'
+  tuneTab.title = 'Semitones · Shift for precision'
   live(tuneTab, (tab) => {
     tab.classList.toggle('tuned', !!tunedVoice(editor.session, m))
   })

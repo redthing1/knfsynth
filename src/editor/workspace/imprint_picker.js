@@ -48,7 +48,7 @@ export function chooseTone(anchor, take, target, used) {
     try {
       if (copy) {
         clipboard.processor = copyImprint(source)
-        say('Imprint copied · paste from Shared → + FX')
+        say('Imprint copied')
       } else {
         const fx = make().commit()
         open(fx.id)

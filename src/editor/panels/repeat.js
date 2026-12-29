@@ -338,7 +338,7 @@ function tracks(m, output) {
 function labels(m, output) {
   const length = number(m, 'length')
   const cycle = number(m, 'accentLength', { format: (v) => v || '=' })
-  cycle.title = 'Accent steps · = length and rotation follow Notes'
+  cycle.title = '= matches Notes length and rotation'
   return div(
     'repeat-labels',
     row('', laneLabel(m, 'notes'), length),

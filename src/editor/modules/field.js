@@ -56,7 +56,7 @@ function add(m, position) {
   const at = position ?? (a[i].at + (a[i + 1]?.at ?? 1)) * 0.5
   if (position != null) i = a.findLastIndex((f) => f.at < position)
   if (a.length > 1 && Math.abs(a[nearest(m, at)].at - at) < 0.003) {
-    say('Choose a wider interval for a new frame')
+    say('Leave more space for a frame')
     return
   }
   select(m, i + 1)

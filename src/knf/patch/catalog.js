@@ -53,7 +53,7 @@ const stackControls = {
     hint: 'Pitch spread per side'
   }),
   scatter: { ...range('Scatter', 56), hint: 'Vary starting phase' },
-  stereo: { ...range('Stereo', 72), hint: 'Stereo width' },
+  stereo: range('Stereo', 72),
   spacing: {
     ...percent('Spacing'),
     hint: 'Spread the inner voices'
@@ -75,16 +75,16 @@ const warpControls = {
     stops: Array.from({ length: 16 }, (_, i) => i + 1),
     hint: 'Bends per cycle'
   }),
-  warpFocus: { ...range('Focus'), hint: 'Position of the bend in the wave' }
+  warpFocus: { ...range('Focus'), hint: 'Bend position' }
 }
 const peakControls = {
   peakRatio: number('Harmonic', 3, 0.25, 64, '×', 12, {
     log: true,
     digits: 2,
     stops: [0.25, 0.5, ...Array.from({ length: 64 }, (_, i) => i + 1)],
-    hint: 'Peak frequency relative to the oscillator'
+    hint: 'Peak relative to pitch'
   }),
-  peakGain: { ...db('Peak', 0, -36, 18), hint: 'Boost or cut before the oscillator output' },
+  peakGain: { ...db('Peak', 0, -36, 18), hint: 'Gain before output' },
   peakWidth: number('Width', 0.5, 0.125, 16, '×', 4, {
     log: true,
     digits: 3,
@@ -174,14 +174,14 @@ const oscillator = {
     centerScale: 0.18,
     detents: [0],
     excursion: () => 0.5,
-    hint: 'Fixed Hz after tuning · 1 Hz gives one beat per second at unison'
+    hint: '1 Hz gives one beat/s at unison'
   }),
   phase: range('Phase'),
   restart: {
     ...choice('Phase start', Object.values(phaseModes)),
-    hint: 'Phase at the start of a note'
+    hint: 'Starting phase'
   },
-  width: { ...range('Double', 8), hint: 'Second tone up to 25 cents sharp' },
+  width: { ...range('Double', 8), hint: 'Second tone up to +25 cents' },
   ...sourceLevel(80)
 }
 const env = {
@@ -191,7 +191,7 @@ const env = {
   r: time('Release', 140, 9000),
   curve: percent('Decay bend', -35),
   attackBend: percent('Attack bend'),
-  ease: { ...range('Attack ease'), hint: 'Round the attack into an S curve' },
+  ease: { ...range('Attack ease'), hint: 'S-shaped attack' },
   releaseBend: percent('Release bend', -35)
 }
 const sync = { ...flag('Beat sync', 0), format: (v) => (v ? 'Beats' : 'ms') }
@@ -414,7 +414,7 @@ const mixControls = { on: toggle, mix: range('Mix', 100) }
 const transientWindow = time('Window', 26, 200, 2)
 const phaseBands = (spread, focus, name, count) => ({
   spread: number('Spread', spread, 0, 6, 'oct', 6, { digits: 2 }),
-  q: { ...range('Focus', focus), hint: 'Concentrate the delay near each centre' },
+  q: { ...range('Focus', focus), hint: 'Focus delay around each band' },
   notches: number(name, count, 1, 24, '', 0, { step: 1 })
 })
 export const splitInputs = [
@@ -490,7 +490,7 @@ const defs = {
     keyFade: number('Key fade', 0, 0, 63, 'st', 0, { step: 1 }),
     keyRole: {
       ...choice('Chord', Object.values(chordNotes)),
-      hint: 'Follow the lowest, inner or highest notes held together. One key is both lowest and highest.'
+      hint: 'One key is lowest and highest'
     }
   },
   pad: {
@@ -518,7 +518,7 @@ const defs = {
     ...stackControls,
     pulseMix: {
       ...percent('Pulse'),
-      hint: 'Add or subtract a pulse on the same clock'
+      hint: 'Add (+) or subtract (−) a pulse'
     },
     duty: number('Duty', 50, 2, 98, '%', 96, {
       digits: 1,
@@ -527,7 +527,7 @@ const defs = {
     ...peakControls,
     charge: {
       ...range('Charge'),
-      hint: 'Bow the saw and let the pulse top fall'
+      hint: 'Curve the saw and pulse'
     }
   },
   wave: {
@@ -572,7 +572,7 @@ const defs = {
     orbitSpan: number('Span', 4, 0.1, 100, 'ms', 24, {
       digits: 2,
       log: true,
-      hint: 'Recording time traversed in each half cycle'
+      hint: 'Sample length per half cycle'
     })
   },
   noise: {
@@ -677,7 +677,7 @@ const defs = {
     push: filterDrive(10),
     clip: { ...range('Clip', 70), hint: 'Blend in clipping' },
     trim: filterTrim(),
-    load: { ...range('Load'), hint: 'Let strong hits soften the resonance' }
+    load: { ...range('Load'), hint: 'Strong hits soften resonance' }
   },
   drive: {
     on: toggle,
@@ -688,7 +688,7 @@ const defs = {
     trim: db('Trim', -3, -24),
     tilt: number('Tilt', 0, -10, 10, 'dB', 10, {
       digits: 1,
-      hint: 'Drive the lows (−) or highs (+) harder'
+      hint: 'Drive lows (−) or highs (+)'
     }),
     ...Object.fromEntries(
       driveHarmonics.map((key, i) => [key, percent('H' + (i + 1), driveWeights[i])])
@@ -752,9 +752,9 @@ const defs = {
     sync,
     lift: {
       ...choice('On lift', ['Release', 'Freeze'], 0),
-      hint: 'Play the release or hold the value reached at key up'
+      hint: 'Release or hold at key up'
     },
-    seek: { ...range('Input'), hint: 'Scan the curve or trigger it once' },
+    seek: { ...range('Input'), hint: 'Scan or trigger the curve' },
     ...triggerControls(50)
   },
   lfo: {
@@ -954,7 +954,7 @@ const defs = {
     type: choice('Direction', ['Forward', 'Reverse']),
     tune: { ...transpose('Interval', 24), initial: 12, excursion: () => 7 },
     time: time('Window', 60, 120, 18),
-    blur: { ...range('Blur'), hint: 'Scatter the slice positions' },
+    blur: { ...range('Blur'), hint: 'Scatter slice positions' },
     mix: range('Mix', 40)
   },
   chorus: {
@@ -972,7 +972,7 @@ const defs = {
     on: toggle,
     time: ms('Pre-delay', 8, 150),
     size: range('Size', 44),
-    bloom: { ...range('Bloom'), hint: 'Spread reflections into a swell' },
+    bloom: { ...range('Bloom'), hint: 'Soften the first reflections' },
     decay: time('Decay', 980, 12000, 90),
     bassTime: number('Bass time', 1, 0.25, 2.5, '×', 1.5, {
       log: true,
@@ -982,7 +982,7 @@ const defs = {
     bassFreq: hz('Bass edge', 230, 50, 750),
     dampFreq: hz('High edge', 2200, 900, 14000),
     damp: { ...range('Damp', 42), hint: 'Fade highs faster' },
-    motion: { ...range('Motion'), hint: 'Let the reflections drift' },
+    motion: { ...range('Motion'), hint: 'Reflection drift' },
     cut: hz('Low cut', 125, 20, 2400),
     width: range('Width', 94),
     mix: range('Mix', 22),
@@ -1036,14 +1036,14 @@ const defs = {
       digits: 1,
       hint: 'Cutoff rise at high levels'
     }),
-    sense: { ...db('Sense', 0, -24, 24), hint: 'Raise to open on quieter notes' },
+    sense: { ...db('Sense', 0, -24, 24), hint: 'Turn up for soft notes' },
     trim: filterTrim()
   },
   follower: {
     on: toggle,
     a: time('Attack', 3, 500),
     r: time('Release', 125, 4000, 1),
-    sense: { ...db('Sense', 6, -24, 36), hint: 'Raise to follow quieter sounds' },
+    sense: { ...db('Sense', 6, -24, 36), hint: 'Turn up for quiet sounds' },
     type: choice('Follow', ['Level', 'Transient']),
     window: transientWindow
   },
@@ -1097,7 +1097,7 @@ const defs = {
   diffuser: {
     on: toggle,
     time: number('Length', 64, 3, 240, 'ms', 120, { digits: 1, log: true }),
-    density: { ...range('Density', 78), hint: 'Separate hits to a soft cluster' },
+    density: { ...range('Density', 78), hint: 'Distinct hits to a soft wash' },
     balance: { ...percent('Shape'), detents: [0], hint: 'Attack (−) · Swell (+)' },
     mix: range('Mix', 36)
   },
