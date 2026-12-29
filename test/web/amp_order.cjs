@@ -1,8 +1,8 @@
 'use strict'
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { library } = require('./setup.cjs')
-const { play } = require('./support/stereo.cjs')
+const { engine, library, math, renderNote } = require('./setup.cjs')
+const { play, difference } = require('./support/stereo.cjs')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { filterPath } = require('../../src/editor/model/filter_path.js')
@@ -14,6 +14,78 @@ const { insertChoice, pasteChoice } = require('../../src/editor/model/choices.js
 const { copyInsert, copyParts, paste } = require('../../src/editor/model/transfer.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { changes } = require('../../src/editor/model/changes.js')
+
+function drivenNote() {
+  const p = build('Touch')
+  const part = addPart(
+    p,
+    'osc',
+    'Key',
+    '',
+    { shape: 0, level: 64 },
+    { a: 1, d: 1, s: 100, level: -6 }
+  )
+  const drive = insert(p, part, 'drive', { drive: 16, mix: 100, trim: -2, tone: 15000 })
+  return { p, part, drive }
+}
+
+test('the two velocity gains divide the touch response in dB, including at full velocity', () => {
+  const { p, part, drive } = drivenNote()
+  const {
+    amp,
+    sources: [source]
+  } = part
+  const base = source.level
+  const play = (velocity) => renderNote(p, { frames: 4320, keys: [45], velocity })
+  for (const velocity of [32, 110, 127]) {
+    const gain = math.touch(velocity / 127, p.main.velocity, p.main.floor)
+    for (const out of [0, 50, 100]) {
+      amp.velocityOut = out
+      const actual = play(velocity)
+      const before = out === 50 ? Math.sqrt(gain) : out === 0 ? gain : 1
+      source.level = base * before
+      const expected = play(127).map((x) => (x * gain) / before)
+      source.level = base
+      assert.ok(difference(actual, expected) < 1e-6)
+    }
+  }
+
+  chain.move(p, drive, part.fx, 0)
+  const after = play(34)
+  amp.velocityOut = 0
+  assert.deepEqual(play(34), after)
+})
+
+test('a ghost note stays quiet through a live velocity move across a host boundary', () => {
+  const { p, part, drive } = drivenNote()
+  p.main.floor = 0
+  p.main.velocity = -100
+  function play(block) {
+    const live = engine(48000)
+    const send = live.message
+    send({ type: 'program', patch: p, restart: true })
+    send({ type: 'on', id: 'note', key: 45, v: 1 })
+    const left = new Float32Array(1024)
+    const right = left.slice()
+    const run = (from, to) => {
+      for (let i = from; i < to; i += block) {
+        const end = Math.min(i + block, to)
+        live.render(left.subarray(i, end), right.subarray(i, end))
+      }
+    }
+    run(0, 384)
+    send({ type: 'panel', changes: [{ id: part.amp.id, key: 'velocityOut', value: 0 }] })
+    run(384, left.length)
+    return left
+  }
+  const motion = play(128)
+  assert.ok(difference(motion, play(43)) < 1e-7)
+  assert.ok(Math.max(...motion.map(Math.abs)) < 0.0005)
+  assert.ok(difference(motion.subarray(0, 1023), motion.subarray(1)) < 0.0002)
+  drive.on = 0
+  const dry = play(43)
+  assert.ok(difference(dry, renderNote(p, { frames: 1024, keys: [45], velocity: 1 })) < 1e-7)
+})
 
 test('One short attack can sustain a note on the source side of Amp', () => {
   const p = build('Knock')

@@ -147,6 +147,10 @@ double touch(double velocity, double curve, double floor_percent) KNF_EXPORT(tou
   return signal::touch(velocity, curve, floor_percent);
 }
 
+double amp_touch(double gain, double output_percent) KNF_EXPORT(amp_touch) {
+  return signal::amp_touch(gain, output_percent);
+}
+
 double step_time(double bpm) KNF_EXPORT(step_time) {
   return player::tempo{bpm}.seconds();
 }

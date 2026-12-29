@@ -175,6 +175,27 @@ double envelope_end(const control_values& amp, double gate) noexcept {
 
 } // namespace
 
+void velocity_gain::set(double& current, double gain, const render_time& time) noexcept {
+  target = gain;
+  moving = current > 0 && current != target;
+  if (!moving) {
+    current = target;
+    return;
+  }
+
+  // move in dB so the inverse gain at the output is smooth even on a ghost note.
+  // both passes use the same samples, including when the host splits a block.
+  const auto left = time.until - time.now;
+  const double ratio = std::pow(target / current, 1. / left);
+  for (unsigned i = 0; i < time.frames; ++i) {
+    samples[i] = current;
+    current *= ratio;
+  }
+  if (time.frames == left) {
+    current = target;
+  }
+}
+
 void part_audio::apply_envelope(
     const control_values& amp,
     const render_time& time,
@@ -197,7 +218,7 @@ void part_audio::apply_envelope(
     env.segment(age, last, [&](const auto& curve) {
       for (unsigned end = time.frames; end > skip; --end) {
         const unsigned i = end - 1;
-        const double level = curve(age + i * 1000. / time.rate);
+        const double level = curve(age + i * 1000. / time.rate) * amp_touch(i);
         for (auto& band : copies()) {
           band.left[i] = float(band.left[i - skip] * level);
           if constexpr (wide) {
@@ -286,6 +307,10 @@ activity renderer::render(
       (pad && !pad->settings.base.on()) || until <= amp.wait()) {
     return activity::waiting;
   }
+
+  const auto early =
+      layer.inserts_after_amp().empty() ? 1. : signal::amp_touch(velocity, amp.velocity_out());
+  audio.amp_touch.set(timing.amp_touch, early, time);
 
   audio.stereo = timing.stereo || layer.stereo_inserts;
   audio.left.clear(time.frames);

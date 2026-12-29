@@ -797,7 +797,12 @@ const defs = {
       hint: 'Transpose part'
     },
     stackDetune: stackControls.detune,
-    stackPan: { ...range('Spread', 72), hint: 'Stereo spread per side' }
+    stackPan: { ...range('Spread', 72), hint: 'Stereo spread per side' },
+    velocityOut: {
+      ...range('Velocity → Out', 100),
+      detents: [50],
+      hint: 'Apply velocity at Amp or after the part effects'
+    }
   },
   env: {
     on: toggle,
@@ -1314,7 +1319,7 @@ const optionalPorts = {
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
   main: ['floor', 'restrike', 'cutAt'],
-  amp: ['duration', 'pitch', 'stackDetune', 'stackPan', ...envelopeBends],
+  amp: ['duration', 'pitch', 'stackDetune', 'stackPan', 'velocityOut', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
   contact: ['spacing', 'texture'],

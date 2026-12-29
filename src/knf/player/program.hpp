@@ -178,7 +178,7 @@ struct part_timing {
   // index zero is the direct signal, also the initial mix without groups.
   std::array<double, limits::bus> levels{1.};
   gain_ramp selection;
-  double duration{};
+  double amp_touch{}, duration{};
   held_beats beats{};
   onset attack{};
   bool stereo{};

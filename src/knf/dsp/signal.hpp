@@ -114,6 +114,17 @@ inline double touch(double velocity, double curve, double floor_percent) noexcep
   return minimum + (1 - minimum) * bend(velocity, factor(curve));
 }
 
+// split the velocity response in dB. the part output applies the remainder.
+inline double amp_touch(double gain, double output_percent) noexcept {
+  if (output_percent == 100 || gain <= 0) {
+    return 1;
+  }
+  if (output_percent == 0) {
+    return gain;
+  }
+  return std::pow(gain, 1 - .01 * output_percent);
+}
+
 inline double retained_gain(double velocity, double full_cut) noexcept {
   return velocity >= full_cut ? 0 : smoothstep(1 - velocity / full_cut);
 }
