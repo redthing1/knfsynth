@@ -35,7 +35,7 @@ function popup(anchor, title, child, point) {
   return dialog
 }
 
-function optionList(name, options, selected, choose, { columns = 1, focus } = {}) {
+function optionList(name, options, selected, choose, { columns = 1, focus, visit } = {}) {
   const commands = selected == null
   const list = document.createElement('div')
   let rows
@@ -71,7 +71,12 @@ function optionList(name, options, selected, choose, { columns = 1, focus } = {}
     if (!commands) b.setAttribute('aria-selected', i === selected)
     const tool = options[i].tool
     if (tool) tool.tabIndex = b.tabIndex
-    list.append(tool ? row('kf-option', b, tool) : b)
+    const entry = tool ? row('kf-option', b, tool) : b
+    if (visit) {
+      entry.addEventListener('pointerenter', () => visit(options[i]))
+      entry.addEventListener('focusin', () => visit(options[i]))
+    }
+    list.append(entry)
     return b
   })
 

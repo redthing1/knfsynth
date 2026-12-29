@@ -1,5 +1,6 @@
 import { div, short } from '../fabric/elements.js'
 import { optionList, popup } from '../fabric/menu.js'
+import { endAudition, listening } from './audition.js'
 
 export function entries(list, name, options, layout) {
   const items = optionList(
@@ -21,6 +22,38 @@ export function entries(list, name, options, layout) {
     const box = dialog.getBoundingClientRect()
     if (box.bottom > innerHeight - 6) dialog.style.maxHeight = innerHeight - box.top - 6 + 'px'
   }
+}
+
+// hovering previews the route. a latched audition keeps its place while
+// the player moves the pointer or switches to another input or branch.
+export function effectList(name, describe) {
+  const list = div('')
+  let items = []
+  let pointed
+  const loop = listening(update)
+  const active = () => loop.current && items.find((o) => o.trial === loop.current)
+
+  function update() {
+    const playing = active()
+    describe(playing || pointed, !!playing)
+  }
+  function visit(item) {
+    pointed = item
+    update()
+  }
+  function replace(options) {
+    const playing = active()
+    items = options
+    const next = playing && items.find((o) => o.effect === playing.effect)
+    for (const item of items) if (item.trial) item.trial.loop = loop
+
+    const columns = innerWidth >= 600 && items.length > 11 ? 2 : 1
+    entries(list, name, items, { columns, visit })
+    visit(next || items[0])
+    if (next?.trial) next.trial.play()
+    else endAudition()
+  }
+  return { list, replace, refresh: () => loop.current?.refresh() }
 }
 
 export function showPicker(anchor, name, header, list) {

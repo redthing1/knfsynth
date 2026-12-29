@@ -11,13 +11,13 @@ import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
 import { editor, sendName, tableGroupName } from './context.js'
-import { endAudition, listening } from './audition.js'
+import { listening } from './audition.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
 import { groupSources } from './groups.js'
 import { insertItem, moduleItem, pasteEffects } from './module_items.js'
-import { entries, showPicker } from './module_picker.js'
+import { effectList, entries, showPicker } from './module_picker.js'
 import { open } from './navigation.js'
 
 function origin(part) {
@@ -254,14 +254,11 @@ export function chooseFx(anchor, place, part, room, newPath) {
   const top = row('add-as')
   const preview = div('')
   const header = div('fx-header', top, preview)
-  const list = div('')
   const slot = span('fx-slot', 'FX')
-  let options = []
-  const loop = listening((trial) => {
-    const item = trial && options.find((o) => o.trial === trial)
-    slot.textContent = item?.name || 'FX'
-    slot.title = item?.name || ''
-    slot.classList.toggle('listening', !!item)
+  const { list, replace } = effectList('Effect', (item, playing) => {
+    slot.textContent = item?.effect ? item.name : 'FX'
+    slot.title = slot.textContent
+    slot.classList.toggle('listening', playing)
   })
 
   function switchPath(path) {
@@ -272,7 +269,6 @@ export function chooseFx(anchor, place, part, room, newPath) {
   }
 
   function show(choice) {
-    const playing = loop.current && options.find((o) => o.trial === loop.current)
     selected = choice
     const { place, room } = choice
     const { owner, parallel } = place
@@ -285,7 +281,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const description = [ends[0], type, ends[1]].join(' › ')
     const target = { ...place, name: name + ' · ' + description }
     if (parallel) target.division = division
-    options = effects(target, part, room, newPath)
+    const options = effects(target, part, room, newPath)
 
     if (newBranch) label.textContent = paths.length === 1 ? name + ' · ' + type : type
     else label.textContent = name
@@ -302,13 +298,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
       preview.append(
         row('module-listen', span('', before.name + ' · Before level'), symbol('headphones'))
       )
-    for (const item of options) if (item.trial) item.trial.loop = loop
-    const columns = innerWidth >= 600 && options.length > 11 ? 2 : 1
-    entries(list, 'Effect', options, { columns })
-
-    const next = playing && options.find((o) => o.effect === playing.effect)
-    if (next?.trial) next.trial.play()
-    else endAudition()
+    replace(options)
   }
 
   function position(index, direction) {
