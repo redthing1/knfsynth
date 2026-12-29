@@ -14,8 +14,8 @@ import { say } from './messages.js'
 import { open } from './navigation.js'
 
 export function openSender(send) {
-  if (send.from) openPort(get(send.from), send.outlet === 'band')
-  else open(part(send.id).amp.id)
+  const source = groups.origin(part(send.id), send)
+  openPort(source, send.outlet === 'band')
 }
 
 function connect(parts, origin, lane, kind) {

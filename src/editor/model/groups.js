@@ -3,7 +3,15 @@ import { labels, limits } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
 import { clean } from './cleanup.js'
 import { create } from './create.js'
-import { chainNodes, groupMixer as mixer, sendTargets, uid, unique, partOf } from './patch.js'
+import {
+  chainNodes,
+  groupMixer as mixer,
+  sendTargets,
+  uid,
+  unique,
+  partOf,
+  signalChain
+} from './patch.js'
 
 // a mixer groups either sources before one amp or parts on the shared
 // bus. only the latter can receive sends.
@@ -65,6 +73,12 @@ function assign(p, parts, lane) {
     reunite(b)
   }
   if (replacing) clean(p)
+}
+
+// a part send follows the final insert, even when the amp moves.
+// a source send leaves before the inserts and keeps the note envelope.
+function origin(b, send) {
+  return send.from ? b.sources.find((m) => m.id === send.from) : signalChain(b).at(-1)
 }
 
 function send(p, b, lane, settings = {}) {
@@ -178,6 +192,7 @@ export const groups = {
   assignBand,
   addBand,
   members,
+  origin,
   feed,
   senders,
   connections,

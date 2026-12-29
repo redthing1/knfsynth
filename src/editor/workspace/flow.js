@@ -171,7 +171,7 @@ function dry(b, lines, focus, branches = []) {
     const summary = shortcut(groupsIn, b)
     summary.replaceChildren(span('path-count', symbol('parallel')), 'Paths')
     return [
-      ...voices(b, lines),
+      ...voices(b, lines, b.sources, b.sources.filter(separated)),
       row('flow-step', arrow(), summary),
       ...series(chain.slice(1), b, true)
     ]
@@ -319,7 +319,8 @@ function workingChain(id) {
     const s = editor.session
     const wires = groups.connections(s.p, connection)
     const from = get(id).kind === 'feed' ? get(id) : wires.length === 1 ? wires[0] : null
-    if (from) near.unshift(get(from.from) || part(from.id).amp)
+    // give the return and its first effect priority over the sending stage.
+    if (from) near.splice(2, 0, groups.origin(part(from.id), from))
     const position = s.p.bus.indexOf(lane?.stage || m)
     near.push(s.p.bus[position + 1] || s.p.main)
   }

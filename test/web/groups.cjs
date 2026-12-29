@@ -33,6 +33,21 @@ const frames = 3217
 const render = (p, probe, band) => play(p, probe, band)(frames)
 const sum = (a, b) => a.map((v, i) => v + b[i])
 
+test('following a send reaches the last stage or the chosen source across a moving amp', () => {
+  const { p, a } = chord()
+  const lane = groups.addReturn(p, 'Room')
+  const out = groups.send(p, a, lane)
+  const dry = groups.send(p, a, lane, { from: a.sources[0].id })
+  assert.equal(groups.origin(a, out), a.amp)
+
+  const effect = insert(p, a, 'drive')
+  assert.equal(groups.origin(a, out), effect)
+  assert.equal(groups.origin(a, dry), a.sources[0])
+  a.preAmp = 1
+  assert.equal(groups.origin(a, out), a.amp)
+  assert.equal(groups.origin(a, dry), a.sources[0])
+})
+
 test('two parts drive one common nonlinear insert while the bass goes straight through', () => {
   const { p, a, b, low } = chord()
   const dry = render(p)
