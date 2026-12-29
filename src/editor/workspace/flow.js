@@ -4,7 +4,7 @@ import { div, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
-import { chainNodes, signalChain } from '../model/patch.js'
+import { chainNodes, pathsOf, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { oscillatorLines, inputsOf } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
@@ -96,6 +96,10 @@ function series(list, b, continued = false, path = []) {
       continued || i ? row('flow-step', copy ? span('connector', '+') : arrow(), button) : button
     if (!current) return node
     const { lane } = edge
+    if (lane === m) {
+      const back = short('Back to ' + m.name, '↻', () => open(m.id), 'flat join')
+      return [node, ...series(lane.fx, b, true, inner), back]
+    }
     return [node, laneLink(lane), ...series(lane.fx, b, true, inner), join(m)]
   })
 }
@@ -318,9 +322,7 @@ function workingChain(id) {
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
   if (m.driver) near.unshift(get(m.driver))
-  const heads = near.flatMap((node) =>
-    chain.isMixer(node) ? node.lanes.map((l) => l.fx[0]).filter(Boolean) : []
-  )
+  const heads = near.flatMap((node) => pathsOf(node).map((l) => l.fx[0]).filter(Boolean))
   return [...near, ...heads]
 }
 

@@ -20,6 +20,11 @@ unsigned prepare_chain(std::span<insert> chain, unsigned count) {
     auto [node, paths] = next_stage(chain);
     const auto kind = node.controls.spec().kind();
     node.processor.prepare(kind, count);
+    if (kind == module_kind::echo) {
+      // The feedback path has its own clock. It never delays the dry path.
+      prepare_chain(paths, count);
+      continue;
+    }
     if (!is_mixer(kind)) {
       // any filter can be exchanging places with a fourfold model.
       depth += is_filter(kind) || dsp::uses_converter(kind);

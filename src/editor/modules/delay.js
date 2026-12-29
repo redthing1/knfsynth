@@ -1,11 +1,24 @@
 import { math } from '../../host/wasm/module.js'
 import { echoLimit } from '../../knf/patch/catalog.js'
 import { ms } from '../fabric/parameter.js'
+import { row, span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { scaledTime } from '../model/timing.js'
 import { editor, signal, tempo } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
+import { insertButton } from '../workspace/insert_actions.js'
+import { shortcut } from '../workspace/flow.js'
+import { tap } from '../workspace/listening.js'
+
+export function repeatPath(m) {
+  const label = tap(m, 'repeats')
+  label.append(span('', 'Repeats'))
+  const path = row('repeat-fx')
+  for (const fx of m.fx) path.append(shortcut(fx))
+  const add = insertButton(m, { name: 'Process each repeat', text: m.fx.length ? '+' : '+ FX' })
+  return row('repeat-path', label, path, add)
+}
 
 const x = (seconds) => ((seconds * 360000) / echoLimit).toFixed(2)
 

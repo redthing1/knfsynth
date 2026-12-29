@@ -1,7 +1,9 @@
 import { effects, labels, limits, mixers, sharedEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { clean } from './cleanup.js'
-import { chainNodes, flattenStroke, parkedOutput, partOf, signalChain, uid, unique } from './patch.js'
+import {
+  chainNodes, flattenStroke, parkedOutput, partOf, pathsOf, signalChain, uid, unique
+} from './patch.js'
 
 // indices always address the audible order. only the root of a part
 // stores the envelope separately, so it stays out of insert budgets.
@@ -38,11 +40,10 @@ function erase(p, fx, at, count = 1) {
 function find(fx, target, through = [], order = fx) {
   for (const [index, stage] of order.entries()) {
     if (stage === target) return { fx, order, index, stage, through }
-    if (!mixers.includes(stage.kind)) continue
-    for (const lane of stage.lanes) {
+    for (const lane of pathsOf(stage)) {
       const step = { fx, order, index, stage, lane }
       if (lane === target) return { ...step, through }
-      const path = find(lane.fx, target, [...through, step])
+      const path = find(lane.fx || [], target, [...through, step])
       if (path) return path
     }
   }
@@ -72,21 +73,24 @@ function branchGap(p, node) {
 function insertPaths(p, part, place) {
   const root = part?.fx || p.bus
   const target = place.owner
-  if ((target && !target.fx) || !root.some(isMixer)) return [{ ...place }]
+  if ((target && !target.fx) || !root.some((m) => pathsOf(m).length)) return [{ ...place }]
 
-  const through = target?.kind === 'lane' ? path(p, target) : []
+  const nested = target && target !== part
+  const through = nested ? path(p, target) : []
   const joins = new Map(through.map(({ fx, index }) => [fx, index + 1]))
+  if (target?.kind === 'echo') {
+    const { fx, index } = locate(p, target)
+    joins.set(fx, index + 1)
+  }
   const paths = []
   function visit(owner, stage, parent) {
     const fx = owner?.fx || p.bus
     const index = owner === target ? place.index : joins.get(fx)
     paths.push({ owner, stage, parent, index })
-    for (const mixer of fx) {
-      if (!isMixer(mixer)) continue
-      for (const lane of mixer.lanes) visit(lane, mixer, stage ? owner : undefined)
-    }
+    for (const m of fx)
+      for (const lane of pathsOf(m)) visit(lane, m, stage ? owner : undefined)
   }
-  visit(target?.kind === 'lane' ? part : target)
+  visit(nested ? part : target)
   return paths
 }
 
@@ -166,7 +170,7 @@ function branch(p, stage) {
 function insert(p, owner, kind, options = {}, at) {
   const fx = owner?.fx || p.bus
   if (kind === 'groups') throw Error('Choose the inputs to group first')
-  const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
+  const root = owner && owner.kind !== 'part' ? locate(p, owner).root : fx
   if (root !== p.bus && sharedEffects.includes(kind))
     throw Error(labels[kind] + ' needs the shared stereo output')
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
@@ -263,11 +267,8 @@ function move(p, node, target, at, scope = '') {
 }
 
 function contains(node, target) {
-  return (
-    mixers.includes(node.kind) &&
-    node.lanes.some(
-      (lane) => lane.fx === target || lane.fx.some((stage) => contains(stage, target))
-    )
+  return pathsOf(node).some(
+    (lane) => lane.fx === target || lane.fx?.some((stage) => contains(stage, target))
   )
 }
 

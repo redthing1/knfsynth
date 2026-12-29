@@ -18,12 +18,23 @@ import { outletName } from './outlets.js'
 
 const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const uid = (p) => 'n' + ++p.serial
+// A mixer owns named returns. Delay owns one path directly, without
+// another gain stage between Feedback and the next repeat.
+export function pathsOf(stage) {
+  if (stage.kind === 'echo' && stage.fx) return [stage]
+  return mixers.includes(stage.kind) ? stage.lanes : []
+}
 function chainNodes(fx) {
-  if (!fx.some((m) => mixers.includes(m.kind))) return fx
-  return fx.flatMap((m) => {
-    if (!mixers.includes(m.kind)) return m
-    return [m, ...m.lanes.flatMap((lane) => [lane, ...chainNodes(lane.fx)])]
-  })
+  if (!fx.some((m) => m.lanes || m.fx?.length)) return fx
+  const nodes = []
+  for (const stage of fx) {
+    nodes.push(stage)
+    for (const lane of pathsOf(stage)) {
+      if (lane !== stage) nodes.push(lane)
+      if (lane.fx?.length) nodes.push(...chainNodes(lane.fx))
+    }
+  }
+  return nodes
 }
 function groupMixer(owner) {
   const first = (owner.fx || owner.bus)[0]

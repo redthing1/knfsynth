@@ -145,7 +145,7 @@ function quietDirect(p, sources) {
 }
 
 function pasteInsert(p, bundle, target, index) {
-  const part = target?.kind === 'lane' ? chain.locate(p, target).part : target
+  const part = target && target.kind !== 'part' ? chain.locate(p, target).part : target
   if (part && chain.stereoOnly(bundle.processor))
     throw Error(bundle.processor.name + ' needs the shared stereo output')
 

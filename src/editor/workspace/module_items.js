@@ -153,6 +153,8 @@ export function exchangeItems(m, types) {
   // a model-specific assignment often stays behind on every exchange.
   // label it once beside its owner. keep exceptions beside each alternative.
   const others = options.filter((o) => !o.current)
+  if (m.kind === 'echo' && m.fx.length)
+    options[0].heading = row('module-listen', span('', 'Repeat FX move into series'))
   if (others[0]?.hint && others.every((o) => o.help === others[0].help)) {
     const current = options.find((o) => o.current)
     current.hint = others[0].hint + ' saved here'

@@ -8,6 +8,10 @@
 
 namespace knf::dsp {
 
+struct feedback_path {
+  virtual void process(stereo& audio, unsigned offset, unsigned frames) noexcept = 0;
+};
+
 struct stereo_levels {
   double dry{}, wet{};
 

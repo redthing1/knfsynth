@@ -27,10 +27,22 @@ class delay {
 
   tap left, right;
   unsigned head{}, filled{};
+  double reserve{}, limit{1};
+
+  double protect(
+      sample_pair dry, sample_pair before, sample_pair after, double release
+  ) noexcept;
 
 public:
   void reset() noexcept;
-  void run(const control_values&, double rate, double bpm, stereo_block) noexcept;
+  void run(
+      const control_values&,
+      double rate,
+      double bpm,
+      stereo_block,
+      feedback_path* path = nullptr,
+      unsigned outlet = 0
+  ) noexcept;
 };
 
 } // namespace knf::dsp

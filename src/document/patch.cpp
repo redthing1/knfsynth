@@ -94,7 +94,10 @@ void side::inserts(value data, patch& sound, part* owner) {
         if (check(!fx, "Expected mixer paths")) {
           self(self, paths, stage.children);
         }
-      } else if (stage.module.kind() == module_kind::lane) {
+      } else if (
+          stage.module.kind() == module_kind::lane ||
+          (stage.module.kind() == module_kind::echo && fx)
+      ) {
         if (check(!paths, "Invalid return")) {
           self(self, fx, stage.children);
         }

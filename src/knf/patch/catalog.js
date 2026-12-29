@@ -1036,7 +1036,7 @@ const effectTaps = {
   compressor: ['wet', 'detector'],
   lift: ['wet', 'low', 'mid', 'high'],
   chorus: ['wet'],
-  echo: ['wet'],
+  echo: ['wet', 'repeats'],
   room: ['wet'],
   shifter: ['wet']
 }

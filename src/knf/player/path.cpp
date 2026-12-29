@@ -55,7 +55,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
         }
       }
       if ((kind == module_kind::parallel && stage.children.size() < 2) ||
-          (is_effect(kind) && !stage.children.empty())) {
+          (is_effect(kind) && kind != module_kind::echo && !stage.children.empty())) {
         return false;
       }
 

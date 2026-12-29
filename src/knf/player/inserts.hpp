@@ -72,6 +72,36 @@ private:
     const insert* first;
     row* rows;
     bool tapped{};
+    unsigned offset{};
+
+    // A short echo may have to write its next repeat before the end of
+    // the current block. Run its inserts on just the available slice.
+    struct feedback final : dsp::feedback_path {
+      pass& parent;
+      std::span<insert> chain;
+
+      row& tap;
+
+      feedback(pass& owner, std::span<insert> stages, row& storage)
+          : parent(owner), chain(stages), tap(storage) {}
+
+      void process(dsp::stereo& audio, unsigned start, unsigned frames) noexcept override {
+        if constexpr (Channels == 2) {
+          auto slice = parent.io;
+          slice.frames = frames;
+          slice.tap = tap.channels();
+          pass nested{slice, parent.listen, parent.read, parent.first, parent.rows};
+          nested.offset = parent.offset + start;
+          nested.play(chain, {&audio.left, &audio.right});
+          if (nested.tapped) {
+            for (unsigned i = 0; i < Channels; ++i) {
+              std::copy_n(slice.tap[i]->data(), frames, parent.io.tap[i]->data() + start);
+            }
+            parent.tapped = true;
+          }
+        }
+      }
+    };
 
     void copy(const signal& from, std::span<dsp::sample_block* const> to) noexcept {
       for (unsigned ch = 0; ch < Channels; ++ch) {
@@ -121,12 +151,15 @@ private:
         const signal& audio,
         std::span<dsp::sample_block* const> input = {},
         dsp::effect_probe probe = {},
-        const signal& reference = {}
+        const signal& reference = {},
+        dsp::feedback_path* loop = nullptr
     ) noexcept {
       dsp::effect_block block{audio, input, io.frames, listen.measure, probe, io.before_amp};
       block.bpm = io.bpm;
+      block.feedback = loop;
       if (node.sidechain) {
         block.sidechain = &node.sidechain->audio;
+        block.sidechain_offset = offset;
       }
       if (node.driver && !io.taps.empty()) {
         block.driver = std::span(io.taps[*node.driver]).first(io.frames);
@@ -146,7 +179,7 @@ private:
         return converted;
       }
       const bool bypassed = gain == 0 && target == 0;
-      if (bypassed && !probe.outlet) {
+      if (bypassed && !probe.outlet && !loop) {
         return converted;
       }
 
@@ -178,7 +211,7 @@ private:
         auto [node, paths] = next_stage(steps);
         const auto& spec = node.controls.spec();
         const bool here = listen.probe == spec.id;
-        const bool before = here && !paths.empty() && listen.outlet;
+        const bool before = here && is_mixer(spec.kind()) && listen.outlet;
         if (before) {
           capture(audio);
         }
@@ -199,6 +232,9 @@ private:
         if (active(node, paths, preview)) {
           if (paths.empty()) {
             depth += run(node, audio, {}, probe);
+          } else if (spec.kind() == module_kind::echo) {
+            feedback loop(*this, paths, rows[&node - first]);
+            run(node, audio, {}, probe, {}, &loop);
           } else {
             depth = mix(node, paths, audio, depth);
           }

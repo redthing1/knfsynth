@@ -30,6 +30,8 @@ For ducking, add a **Compressor** to a group and choose the kick under **Listen 
 
 In **Lift**, hold a band to hear it alone. Drag its edges sideways to set the splits or drag inside it vertically to adjust its level.
 
+Add FX under **Repeats** in **Delay** to change the sound on each trip back. The first echo stays clear.
+
 ## Keep a version
 
 Switch between **A** and **B** to compare. The arrow copies the current side over the other.

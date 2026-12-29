@@ -43,7 +43,8 @@ void compressor::run(
     double rate,
     stereo_block audio,
     const stereo* sidechain,
-    bool listen
+    bool listen,
+    unsigned offset
 ) noexcept {
   const compression_curve curve(m);
   const double cut = std::tan(signal::pi * m.cut() / rate);
@@ -60,8 +61,8 @@ void compressor::run(
 
   for (unsigned i = 0; i < audio.left.size(); ++i) {
     const double l = audio.left[i], r = audio.right[i];
-    const double a = left.sample(sidechain ? sidechain->left[i] : l, cut, average);
-    const double b = right.sample(sidechain ? sidechain->right[i] : r, cut, average);
+    const double a = left.sample(sidechain ? sidechain->left[offset + i] : l, cut, average);
+    const double b = right.sample(sidechain ? sidechain->right[offset + i] : r, cut, average);
     // Link after averaging each side. An off-centre hit controls both
     // channels and opposite polarities never cancel in the detector.
     const double power = std::max(left.power, right.power);

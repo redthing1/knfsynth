@@ -39,7 +39,8 @@ public:
       double rate,
       stereo_block,
       const stereo* sidechain = nullptr,
-      bool listen = false
+      bool listen = false,
+      unsigned offset = 0
   ) noexcept;
   compression_meter take_meter() noexcept;
 

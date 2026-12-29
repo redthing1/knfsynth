@@ -16,7 +16,8 @@ function destination(s, target) {
   const group = path.find((step) => step.stage.kind === 'groups')?.lane
   const before = path.findLast(
     ({ lane, stage }) =>
-      !s.val(lane, 'on') || !s.val(lane, 'level') || !s.val(stage, 'on') || !s.val(stage, 'mix')
+      lane !== stage &&
+      (!s.val(lane, 'on') || !s.val(lane, 'level') || !s.val(stage, 'on') || !s.val(stage, 'mix'))
   )?.lane
   return { group, before }
 }

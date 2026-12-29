@@ -63,6 +63,8 @@ struct effect_block {
   std::span<const float> driver{};
   double bpm{};
   const dsp::stereo* sidechain{};
+  unsigned sidechain_offset{};
+  feedback_path* feedback{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};

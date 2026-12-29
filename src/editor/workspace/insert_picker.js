@@ -45,6 +45,7 @@ function neighbours({ owner, index, band }, part, moving) {
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
   let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)
+  if (owner?.kind === 'echo') return [input ? left : owner.name, order[gap]?.name || 'Feedback']
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
     if (stage.kind === 'parallel') left = splitInput(p, stage, moving)
@@ -131,7 +132,8 @@ function gapControls(order, index, move) {
 }
 
 function pathNames({ owner, parent, stage }) {
-  return [parent?.name, stage?.name, owner?.name || 'Shared'].filter(Boolean)
+  const name = stage && stage === owner ? 'Repeats' : owner?.name || 'Shared'
+  return [parent?.name, stage?.name, name].filter(Boolean)
 }
 
 function pathItem(p, path, active, choose) {
@@ -253,7 +255,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
     selected = choice
     const { place, room } = choice
     const { owner, parallel } = place
-    const name = owner?.name || 'Shared'
+    const name = owner?.kind === 'echo' ? owner.name + ' › Repeats' : owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
     const type = newBranch ? 'Branch ' + (owner.lanes.length + 1) : parallel ? 'Dry + FX' : 'FX'

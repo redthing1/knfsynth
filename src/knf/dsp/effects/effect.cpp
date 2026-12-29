@@ -187,11 +187,14 @@ void effect::process(
             rate,
             block.stereo(),
             block.sidechain,
-            block.probe.outlet == compressor::detector_outlet
+            block.probe.outlet == compressor::detector_outlet,
+            block.sidechain_offset
         );
       },
       [&](lift& bands) { bands.run(m, rate, block.stereo(), block.probe.outlet); },
-      [&](delay& line) { line.run(m, rate, block.bpm, block.stereo()); },
+      [&](delay& line) {
+        line.run(m, rate, block.bpm, block.stereo(), block.feedback, block.probe.outlet);
+      },
       [&](auto& stereo) { stereo.run(m, rate, block.stereo()); }
   );
 }
