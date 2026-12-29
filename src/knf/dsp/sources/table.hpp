@@ -637,7 +637,7 @@ private:
   }
 
   template <std::size_t n, lookup mode>
-  outputs evaluate(unsigned frame, const table_warp::projection& p, double spread) noexcept {
+  outputs evaluate(unsigned frame, table_warp::projection p, double spread) noexcept {
     constexpr bool held = mode == lookup::prepared;
     const auto& pass =
         sweep ? pitch.active(frame, std::max(p.gain, p.side_gain)) : pitch.nominal;
