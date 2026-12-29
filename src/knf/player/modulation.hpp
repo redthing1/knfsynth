@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/trigger.hpp"
 #include "knf/patch/patch.hpp"
 #include "knf/player/timeline.hpp"
 #include <bitset>
@@ -28,12 +29,11 @@ struct envelope_time {
 // A movement with memory advances once per control interval. Host block
 // boundaries and the number of notes listening to it do not change its time.
 struct motion_memory {
-  frame at{-1}, fired{-1};
+  frame at{-1};
+  dsp::trigger edge;
   double value{}, marker{-1};
   unsigned clock{};
-  bool armed{true};
 
-  bool crosses(const control_values&, const render_time&) noexcept;
   double step(module_view, const render_time&, const control_values* base = nullptr) noexcept;
 };
 

@@ -5,10 +5,6 @@
 namespace knf::player {
 namespace {
 
-double trigger_input(const control_values& m) noexcept {
-  return m.kind() == module_kind::hold ? m.trigger() : m.seek();
-}
-
 double global_cycle(const control_values& m, const render_time& time) noexcept {
   switch (int(m.clock())) {
   case 3:
@@ -33,23 +29,6 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 
 } // namespace
 
-bool motion_memory::crosses(const control_values& m, const render_time& time) noexcept {
-  const double input = trigger_input(m);
-  if (input < .8 * m.threshold()) {
-    armed = true;
-  }
-  if (!armed || input < m.threshold()) {
-    return false;
-  }
-  // Consume an edge during the gap, even when it stays high past the end.
-  armed = false;
-  if (fired >= 0 && time.first - fired < m.gap() * .001 * time.rate) {
-    return false;
-  }
-  fired = time.first;
-  return true;
-}
-
 double motion_memory::step(
     module_view source, const render_time& time, const control_values* base
 ) noexcept {
@@ -65,9 +44,9 @@ double motion_memory::step(
   const auto elapsed = fresh ? time.until - time.first : time.first - at;
   at = time.first;
   if (m.kind() == module_kind::contour) {
-    if (crosses(m, time)) {
+    if (edge.crosses(m, time.first, time.rate)) {
       marker = 0;
-    } else if (fired < 0) {
+    } else if (edge.fired < 0) {
       return 0;
     } else {
       const double ms =
@@ -94,7 +73,7 @@ double motion_memory::step(
     }
     marker = beat;
   } else if (clock == 1) {
-    if (crosses(m, time)) {
+    if (edge.crosses(m, time.first, time.rate)) {
       value = input;
     }
   } else if (fresh) {
@@ -134,8 +113,8 @@ bool motion::transform(
     frame.custom(i) = state.step(input, time, &m);
     if (reads_trigger(m)) {
       auto& meter = triggers[i];
-      meter.peak = std::max(meter.peak, trigger_input(input.values) * .01);
-      meter.fired |= state.fired == time.first;
+      meter.peak = std::max(meter.peak, dsp::trigger::input(input.values) * .01);
+      meter.fired |= state.edge.fired == time.first;
     }
     if (!local[i]) {
       frame.history[i] = state;

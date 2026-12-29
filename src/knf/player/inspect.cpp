@@ -218,7 +218,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       const auto meter = std::exchange(controllers.triggers[i], {});
       if (mod.base.on()) {
         sink.levels(mod.id, meter.peak, meter.fired ? 1 : 0);
-        if (triggered_contour(mod.base) && frame && frame->history[i].fired >= 0) {
+        if (triggered_contour(mod.base) && frame && frame->history[i].edge.fired >= 0) {
           sink.cursor(mod.id, frame->history[i].marker);
         }
       }
