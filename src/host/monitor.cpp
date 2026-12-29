@@ -81,13 +81,19 @@ const double* monitor::take_hits() noexcept {
   return hits.data();
 }
 
-void monitor::record(unsigned type, node_id id, double value) noexcept {
-  if (end + 3 > data.size()) {
-    return;
+bool monitor::begin(unsigned type, node_id id, unsigned values) noexcept {
+  if (end + 2 + values > data.size()) {
+    return false;
   }
   data[end++] = type;
   data[end++] = id;
-  data[end++] = value;
+  return true;
+}
+
+void monitor::record(unsigned type, node_id id, double value) noexcept {
+  if (begin(type, id, 1)) {
+    data[end++] = value;
+  }
 }
 
 void monitor::active(node_id id, player::part_meter value) noexcept {
@@ -117,10 +123,12 @@ void monitor::table(
     record(first + 1, id, head.y * 100);
     record(first + 2, id, head.returning);
   }
-  record(first + 3, id, head.pass.hz);
-  record(first + 4, id, head.pass.full);
-  record(first + 5, id, head.pass.upper);
-  record(first + 6, id, head.pass.gain);
+  if (begin(first + 3, id, 4)) {
+    data[end++] = head.pass.hz;
+    data[end++] = head.pass.full;
+    data[end++] = head.pass.upper;
+    data[end++] = head.pass.gain;
+  }
   if (head.group_x >= 0) {
     record(group_port, id, head.group_x * 100);
     record(group_port + 1, id, head.group_y * 100);
@@ -148,11 +156,9 @@ void monitor::levels(node_id id, double input, double output) noexcept {
 }
 
 void monitor::ringing(node_id id, const dsp::modal_energy& energy) noexcept {
-  if (end + per_insert > data.size()) {
+  if (!begin(ringing_port, id, 2 * limits::modes)) {
     return;
   }
-  data[end++] = ringing_port;
-  data[end++] = id;
   for (const auto* side : {&energy.a, &energy.b}) {
     std::copy(side->begin(), side->end(), data.begin() + end);
     end += side->size();

@@ -8,19 +8,21 @@ using strike_record = std::array<double, 11>;
 using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
 
 class monitor : public player::note_listener, private player::meter_sink {
-  // each source and insert chain can fill independently. a moving table
-  // uses up to eleven records. a resonator sends one header and two mode arrays.
+  // source and insert chains can fill independently. a moving table sends
+  // seven records for its two playheads and cursor, plus one passband.
   static constexpr unsigned header = 16;
-  static constexpr auto records = limits::parts * (5 + 11 * limits::chain) +
-                                  player::input_count + 1 + 3 * limits::modulators +
-                                  limits::routes;
+  static constexpr auto records =
+      5 * limits::parts + player::input_count + 1 + 3 * limits::modulators + limits::routes;
+  static constexpr auto sources = limits::parts * limits::chain;
+  static constexpr auto per_source = 7 * 3 + 6;
   static constexpr auto inserts = limits::parts * limits::chain + limits::bus;
   static constexpr auto per_insert = 2 + 2 * limits::modes;
   static_assert(per_insert >= 4 * 3); // four records for a driven filter
-  std::array<double, header + 3 * records + per_insert * inserts> data{};
+  std::array<double, header + 3 * records + per_source * sources + per_insert * inserts> data{};
   strike_packet hits{};
   unsigned end{}, count{};
 
+  bool begin(unsigned type, node_id id, unsigned values) noexcept;
   void record(unsigned type, node_id id, double value) noexcept;
   void append(strike_record) noexcept;
   void struck(const player::note&, node_id) noexcept override;

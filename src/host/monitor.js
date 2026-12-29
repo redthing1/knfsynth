@@ -136,10 +136,8 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort) scan[key] = { seek: value }
       else if (type === scanPort + 1) scan[key].row = value
       else if (type === scanPort + 2) scan[key].home = value
-      else if (type === scanPort + 3) passband[key] = { hz: value }
-      else if (type === scanPort + 4) passband[key].full = value
-      else if (type === scanPort + 5) passband[key].upper = value
-      else if (type === scanPort + 6) passband[key].gain = value
+      else if (type === scanPort + 3)
+        passband[key] = { hz: value, full: numbers[i++], upper: numbers[i++], gain: numbers[i++] }
       else if (type === scanPort + 7) heldSteps[key] = value
       else if (type === scanPort + 8) cutoff[key] = { low: value }
       else if (type === scanPort + 9) cutoff[key].high = value
