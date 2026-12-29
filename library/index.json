@@ -18,6 +18,7 @@
     "sweep": { "category": "Leads", "style": "Filter sweep" },
     "turn": { "title": "Turn", "category": "Leads", "style": "Pulse lead", "first": 36 },
     "sunroom": { "category": "Keys & chords", "style": "Warm keys" },
+    "luma": { "category": "Keys & chords", "style": "FM keys" },
     "glass": { "category": "Keys & chords", "style": "Glass pad" },
     "opaline": {
       "category": "Keys & chords",
@@ -102,6 +103,7 @@
     "ghosts": { "category": "Kits", "style": "Hits", "pad": "n42", "zoom": 125, "dock": "Motion" },
     "heelToe": { "category": "Kits", "style": "Hits", "dock": "Pattern" },
     "taps": { "title": "Taps", "category": "Kits", "style": "Hits", "zoom": 125 },
+    "slip": { "category": "Breakbeats", "style": "Garage" },
     "hydro": { "category": "Breakbeats", "style": "Big Beat", "pad": "n17", "dock": "Pattern", "velocity": 112 },
     "monster": { "category": "Breakbeats", "style": "Funk", "pad": "n5", "dock": "Pattern", "velocity": 112 },
     "retroChirp": { "category": "Breakbeats", "style": "Jungle", "pad": "n172", "dock": "Pattern", "velocity": 112 },
