@@ -3,11 +3,27 @@ const test = require('node:test')
 const { defs, contactPoint, routeDepth } = require('../../src/knf/patch/catalog.js')
 const {
   adjustment,
+  stopMotion,
   plotAxis,
   relativeMotion,
   keyMotion
 } = require('../../src/editor/fabric/adjustment.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
+
+test('a sweep catches named positions and fine travel picks up the exact blend', () => {
+  const share = new Parameter({ ...defs.amp.velocityOut, initial: 63 })
+  const blend = stopMotion(2, 80, share)
+  assert.equal(blend(0.48, 0, false), 0.5)
+  assert.equal(blend(0.52, 0, false), 0.5)
+  assert.ok(blend(0.53, 0, false) > 0.5)
+  const fine = stopMotion(2, 80, share)
+  assert.equal(fine(0.1, 0.01, true), 0.65)
+  assert.ok(Math.abs(fine(0.2, 0.1, false) - 0.85) < 1e-12)
+  const slope = stopMotion(5, 138)
+  assert.equal(slope(0.31, 0, false), 1)
+  assert.equal(slope(0.69, 0, false), 3)
+  assert.equal(slope(1, 0, false), 4)
+})
 
 test('a finger glides between keys or changes pressure on just the key it holds', () => {
   const first = keyMotion(40, 100, 0)

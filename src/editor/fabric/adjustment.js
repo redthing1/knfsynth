@@ -117,6 +117,38 @@ export function adjustment(p, travel) {
   }
 }
 
+// the centre of each button is a named value. leave a small plateau at
+// each stop, stretching the gaps to keep every blend reachable.
+export function stopMotion(count, width, control) {
+  const last = count - 1
+  const indices = Array.from({ length: count }, (_, i) => i)
+  for (const mark of control?.detents ?? []) indices.push(control.fraction(mark) * last)
+  const stops = [...new Set(indices)].sort((a, b) => a - b)
+  const step = width / count
+  let current = control ? control.fraction() * last : undefined
+  let relative = false
+
+  return (x, delta, fine) => {
+    if (fine && current !== undefined) relative = true
+    if (relative) {
+      current = clamp(current + delta * count, last)
+      return current
+    }
+
+    const index = clamp(x * count - 0.5, last)
+    const i = Math.max(
+      1,
+      stops.findIndex((v) => v >= index)
+    )
+    const start = stops[i - 1],
+      end = stops[i]
+    const pause = Math.min((end - start) * 0.15, 2 / step)
+    const t = clamp((index - start - pause) / (end - start - 2 * pause))
+    current = start + t * (end - start)
+    return current
+  }
+}
+
 // pick up each axis independently. subtract the first two pixels so
 // crossing the threshold doesn't jump, even on a short trace.
 export function plotAxis(control, size, travel = size) {
