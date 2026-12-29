@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { register } = require('../../src/host/web/worklet.js')
 const { library, engine } = require('./setup.cjs')
-const { addPart, addEvent } = require('../../src/editor/model/compose.js')
+const { addPad, addPart, addEvent, insert } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
 const { patternFit } = require('../../src/editor/model/pattern_fit.js')
@@ -178,10 +178,13 @@ test('a busy editor can miss meters without missing strikes or holding up the pl
     }
   }
   const send = workletPort(port, (m) => heard.push(m))
-  const { patch } = library.get('kit').open()
+  const patch = build('Meter', 'Drum')
+  const pad = addPad(patch, 'Skin', 48)
+  const part = addPart(patch, 'osc', 'Body', pad.id, {}, { s: 90 })
+  const fx = insert(patch, part, 'drive')
   const out = [[new Float32Array(128), new Float32Array(128)]]
   const render = () => node.process([], out)
-  const strike = (id) => send({ type: 'on', key: patch.pads[0].key, id, v: 80 })
+  const strike = (id) => send({ type: 'on', key: pad.key, id, v: 80 })
 
   send({ type: 'program', patch, restart: true, revision: 8 })
   strike('first')
@@ -206,9 +209,11 @@ test('a busy editor can miss meters without missing strikes or holding up the pl
   assert.equal(pending.length, 1)
   port.onmessage({ data: pending.shift() })
   assert.equal(heard.at(-1).count, 2)
-  // reading the peak consumes it. a second read sees the same controls.
-  assert.ok(heard.at(-1).peak > 0)
-  assert.deepEqual({ ...heard.at(-1), peak: 0 }, structuredClone(node.player.info()))
+  // a second read sees the same controls with both peak meters drained.
+  const last = heard.at(-1)
+  assert.ok(last.peak > 0)
+  assert.ok(last.excursion[fx.id].low < 0 && last.excursion[fx.id].high > 0)
+  assert.deepEqual({ ...last, peak: 0, excursion: {} }, structuredClone(node.player.info()))
 })
 
 test('the sample transfer returns its buffer after the last block and reuses just the required range', () => {
