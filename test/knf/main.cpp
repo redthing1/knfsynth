@@ -7,6 +7,7 @@ void check_effects();
 void check_compressor();
 void check_lift();
 void check_delay();
+void check_trails();
 void check_pitch_shift();
 void check_follower();
 void check_room();
@@ -33,6 +34,7 @@ int main() {
   check_compressor();
   check_lift();
   check_delay();
+  check_trails();
   check_pitch_shift();
   check_follower();
   check_room();

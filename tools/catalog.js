@@ -12,6 +12,8 @@ import {
   echoLimit,
   echoOffset,
   delayTaps,
+  trailBands,
+  trailSteps,
   lfoRates,
   repeatRates,
   repeatStarts,
@@ -206,6 +208,8 @@ inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};
 inline constexpr double echo_offset = ${echoOffset};
+inline constexpr unsigned trail_steps = ${trailSteps};
+inline constexpr param trail_bands[] = {${trailBands.map(({ key }) => 'param::' + snake(key)).join(', ')}};
 struct echo_point { param at, level, pan; };
 inline constexpr echo_point echo_taps[] = {
 ${delayTaps.map(({ at, level, pan }) =>

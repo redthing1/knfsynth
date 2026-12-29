@@ -31,6 +31,7 @@ struct compression_meter;
 struct lift_meter;
 class lift;
 class delay;
+class trails;
 class room;
 class shifter;
 class pitch_shift;
@@ -100,6 +101,7 @@ class effect {
       imprint,
       lift,
       delay,
+      trails,
       shifter,
       pitch_shift,
       room>

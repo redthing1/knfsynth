@@ -363,6 +363,12 @@ for (const { name, at, level, pan, position } of delayTaps) {
   tapControls[pan] = percent(name + ' pan')
 }
 export const tapKeys = Object.keys(tapControls)
+export const trailSteps = 8
+export const trailBands = [0, 0, 1, 1, 3, 2, 5, 4, 6].map((step, i, all) => ({
+  key: 'arrival' + (i + 1),
+  name: i === 0 ? 'Bass' : i === all.length - 1 ? 'Air' : 'Band ' + (i + 1),
+  step
+}))
 const noteLengths = {
   '1/32': 1 / 8,
   '1/16T': 1 / 6,
@@ -870,6 +876,23 @@ const defs = {
     ),
     depth: { ...percent('Amount', 100), detents: [0] }
   },
+  trails: {
+    on: toggle,
+    time: { ...time('Step', 125, 500, 25), span: 240 },
+    sync: { ...sync, initial: 1 },
+    feedback: number('Feedback', 24, 0, 88, '%', 88, { digits: 1 }),
+    spread: { ...range('Spread', 38), hint: 'Pan alternate steps' },
+    mix: range('Mix', 36),
+    ...Object.fromEntries(
+      trailBands.map(({ key, name, step }) => [
+        key,
+        number(name, step, 0, trailSteps, '', trailSteps, {
+          step: 1,
+          format: (value) => (value ? 'Step ' + value : 'Off')
+        })
+      ])
+    )
+  },
   lift: {
     on: toggle,
     mix: range('Depth', 45),
@@ -1123,6 +1146,7 @@ const labels = {
   variation: 'Variation',
   combine: 'Combine',
   echo: 'Delay',
+  trails: 'Trails',
   main: 'Output',
   macro: 'Macro',
   repeat: 'Repeat',
@@ -1302,7 +1326,7 @@ const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'phaser', 'shifter']
-const feedbackPaths = { echo: 'Repeats', room: 'Tail' }
+const feedbackPaths = { echo: 'Repeats', trails: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
 const stereoTaps = {
   compressor: ['wet', 'detector'],

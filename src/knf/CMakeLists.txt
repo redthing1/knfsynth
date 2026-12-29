@@ -11,6 +11,7 @@ add_library(knf STATIC
   dsp/signal.cpp
   dsp/effects/chorus.cpp
   dsp/effects/diffuser.cpp
+  dsp/effects/trails.cpp
   dsp/effects/compressor.cpp
   dsp/effects/convolver.cpp
   dsp/effects/delay.cpp

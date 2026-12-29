@@ -16,6 +16,7 @@
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/shifter.hpp"
 #include "knf/dsp/effects/string.hpp"
+#include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <utility>
@@ -112,6 +113,8 @@ void effect::freeze(module_kind kind, bool down) noexcept {
   for (unsigned i = 0; i < size(); ++i) {
     if (kind == module_kind::echo) {
       states.get<delay>(i).freeze(down);
+    } else if (kind == module_kind::trails) {
+      states.get<trails>(i).freeze(down);
     } else if (kind == module_kind::room) {
       states.get<room>(i).freeze(down);
     }
@@ -125,6 +128,11 @@ std::optional<std::array<unsigned, 2>> effect::held_loop(
     const auto& line = states.get<delay>(slot);
     if (line.frozen()) {
       return line.loop_frames();
+    }
+  } else if (kind == module_kind::trails) {
+    const auto& line = states.get<trails>(slot);
+    if (line.frozen()) {
+      return std::array<unsigned, 2>{line.loop_frames(), line.loop_frames()};
     }
   } else if (kind == module_kind::room && states.get<room>(slot).frozen()) {
     return std::array<unsigned, 2>{};
@@ -157,6 +165,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<pair<phaser>>(count);
   } else if (kind == module_kind::echo) {
     states.prepare<delay>(count);
+  } else if (kind == module_kind::trails) {
+    states.prepare<trails>(count);
   } else if (kind == module_kind::room) {
     states.prepare<room>(count);
   } else if (kind == module_kind::shifter) {
@@ -285,6 +295,9 @@ void effect::process(
       [&](convolver& ir) { ir.run(model, rate, block.stereo()); },
       [&](imprint& shape) { detect(shape); },
       [&](lift& bands) { bands.run(m, rate, block.stereo(), block.probe.outlet); },
+      [&](trails& line) {
+        line.run(m, rate, block.bpm, block.stereo(), block.feedback, block.probe.outlet);
+      },
       [&](delay& line) {
         line.run(m, rate, block.bpm, block.stereo(), block.feedback, block.probe.outlet);
       },
