@@ -1,4 +1,5 @@
 #include "knf/dsp/effects/pitch_shift.hpp"
+#include "knf/dsp/sinc.hpp"
 
 #include <bit>
 
@@ -7,20 +8,9 @@ namespace {
 
 constexpr double window = port(module_kind::transpose, "time")->maximum * .001;
 constexpr double reach = .011;
-constexpr unsigned lobes = 10, resolution = 1024;
 // In reverse at +24 st the read position recedes by five samples per frame.
 constexpr unsigned capacity =
     std::bit_ceil(unsigned((5 * window + 2 * reach) * maximum_rate) + 128);
-
-const auto kernel = [] {
-  std::array<double, lobes * resolution + 1> result{1};
-  for (unsigned i = 1; i < result.size(); ++i) {
-    const double x = signal::pi * i / resolution;
-    const double w = .42 + .5 * std::cos(x / lobes) + .08 * std::cos(2 * x / lobes);
-    result[i] = w * std::sin(x) / x;
-  }
-  return result;
-}();
 
 } // namespace
 
@@ -33,14 +23,12 @@ pitch_shift::frame pitch_shift::past(unsigned age) const noexcept {
 sample_pair pitch_shift::sample(head& read) const noexcept {
   // The resampling filter widens as the head speeds up. Filtering each
   // reader separately also keeps an interval change out of the old slice.
-  const double extent = lobes / read.band;
+  const double extent = sinc::lobes / read.band;
   const unsigned first = unsigned(read.age - extent) + 1;
   const unsigned last = unsigned(read.age + extent);
   sample_pair result{};
   for (unsigned i = first; i <= last; ++i) {
-    const double x = std::abs(i - read.age) * read.band * resolution;
-    const auto j = std::min(unsigned(x), lobes * resolution - 1);
-    const double weight = kernel[j] + (x - j) * (kernel[j + 1] - kernel[j]);
+    const double weight = sinc::weight(i - read.age, read.band);
     const auto value = past(i);
     result.left += weight * value.left;
     result.right += weight * value.right;
@@ -111,7 +99,7 @@ void pitch_shift::launch(const control_values& m, double rate) noexcept {
   state.overlap = first ? hop : state.next;
   state.next = hop;
   const double age =
-      std::ceil(lobes / band) + 2 + radius + std::max(0., -step) * (state.overlap + hop);
+      std::ceil(sinc::lobes / band) + 2 + radius + std::max(0., -step) * (state.overlap + hop);
   state.fading = first ? head{age + step * hop, step, band} : state.rising;
   const double tight = first || m.blur() == 100 ? age : match(age, radius, rate);
   const double loose = age + state.random.next() * radius;
