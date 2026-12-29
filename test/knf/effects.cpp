@@ -355,7 +355,9 @@ void check_ladder_drive(control_values m) {
   CHECK(std::ranges::all_of(note, [](float x) { return std::abs(x) < .001f; }));
 }
 
-void check_cutoff_glide(module_kind kind, bool vowel = false) {
+enum class filter_move { cutoff, vowel, resonance };
+
+void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff) {
   auto m = defaults(kind);
   const bool driven = kind == module_kind::transistor || kind == module_kind::diode;
   // a 16 Hz sweep, a hot 320 Hz carrier and a bright 640 Hz driver
@@ -380,13 +382,18 @@ void check_cutoff_glide(module_kind kind, bool vowel = false) {
   filter_state filter;
   for (unsigned i = 0; i < audio.size(); i += quantum) {
     const double sweep = std::sin(signal::tau * i / period);
-    if (vowel) {
+    if (move == filter_move::vowel) {
       m[param::type] = catalog::vowel_type;
       m[param::ratio] = 3.8 * std::exp2(.91 * sweep);
       m[param::balance] = 87 * sweep;
       m[param::q] = 65 + 20 * sweep;
     }
-    m[param::cut] = driven ? 2560 * std::exp2(1.5 * sweep) : 900 * std::exp2(1.2 * sweep);
+    if (move == filter_move::resonance) {
+      m[param::q] = 55 + 42 * sweep;
+      m[param::bass] = 65 + 32 * sweep;
+    } else {
+      m[param::cut] = driven ? 2560 * std::exp2(1.5 * sweep) : 900 * std::exp2(1.2 * sweep);
+    }
     const auto input = std::span(audio).subspan(i, quantum);
     const auto fm = std::span(driver).subspan(i, driven ? quantum : 0);
     filter.run(m, 60, 48000, {input}, true, fm);
@@ -977,7 +984,10 @@ void check_effects() {
   check_edge_load();
   check_edge_motion();
   check_rise();
-  check_cutoff_glide(module_kind::filter, true);
+  check_filter_glide(module_kind::filter, filter_move::vowel);
+  for (auto kind : {module_kind::ladder, module_kind::transistor, module_kind::diode}) {
+    check_filter_glide(kind, filter_move::resonance);
+  }
   for (auto kind :
        {module_kind::filter,
         module_kind::ladder,
@@ -986,7 +996,7 @@ void check_effects() {
         module_kind::sweep,
         module_kind::edge,
         module_kind::rise}) {
-    check_cutoff_glide(kind);
+    check_filter_glide(kind);
     check_filter_fm(kind);
   }
   for (auto kind :

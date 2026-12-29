@@ -102,13 +102,27 @@ ladder_current excite(
 } // namespace
 
 void ladder_state::run(
-    const control_values& settings, cutoff_motion pitch, filter_audio audio, double& peak
+    const control_values& settings,
+    cutoff_motion pitch,
+    filter_audio audio,
+    double& peak,
+    double rate
 ) noexcept {
-  const double feedback = feedback_for(settings);
+  double feedback = feedback_for(settings);
+  motion.set(settings, feedback, rate);
+  const double trim = signal::gain(settings.trim());
+  double gain = ladder_gain(trim, feedback, settings.bass());
   ladder_tuning tuning(pitch.base, feedback);
-  const auto tune = [&](double at) { tuning = {at, feedback}; };
+  const bool moving = motion.moving();
+  const auto tune = [&](double at) {
+    if (moving) {
+      const auto control = motion.next(trim);
+      feedback = control.loop;
+      gain = control.gain;
+    }
+    tuning = {at, feedback};
+  };
 
-  const double trim = ladder_gain(settings, feedback);
   const double drive = ladder_drive(settings);
   const double scale = 1 / drive;
   const unsigned tap = ladder_tap(settings);
@@ -134,9 +148,9 @@ void ladder_state::run(
     d = 2 * p4 - d;
 
     const double wet = tap == 1 ? p2 : tap == 2 ? p3 : p4;
-    return input + mix * (trim * wet - input);
+    return input + mix * (gain * wet - input);
   };
-  audio.process(sides, pitch, tune, step);
+  audio.process(sides, pitch, tune, step, moving);
 }
 
 std::complex<double> ladder_response(

@@ -96,7 +96,7 @@ void filter_state::run(
   } else if (settings.kind() == module_kind::rise) {
     select<rise_state>(circuit).run(settings, frequency, audio, peaks.range, rate, gated);
   } else {
-    select<ladder_state>(circuit).run(settings, frequency, audio, peaks.input);
+    select<ladder_state>(circuit).run(settings, frequency, audio, peaks.input, rate);
   }
 }
 

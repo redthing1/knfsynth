@@ -66,8 +66,13 @@ struct ladder {
   double feedback, g, predictor, slope_scale;
   double ring_power{}, cell_pull{};
 
-  explicit ladder(const control_values& m) noexcept
-      : junctions(m), tap(ladder_tap(m)), feedback(ladder_feedback(m, onset)) {
+  explicit ladder(const control_values& m) noexcept : junctions(m), tap(ladder_tap(m)) {
+    set_feedback(ladder_feedback(m, onset));
+  }
+
+  void set_feedback(double value) noexcept {
+    feedback = value;
+    ring_power = 0;
     if (feedback > onset) {
       // the first junction swings √113 times as far as the last at
       // onset. estimate the resulting pitch pull from the cubic terms
@@ -157,6 +162,7 @@ void diode_state::run(
     bool gated
 ) noexcept {
   ladder filter(m);
+  motion.set(m, filter.feedback, rate);
   filter.tune(pitch.base);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
@@ -167,13 +173,22 @@ void diode_state::run(
   };
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
+    const auto control = motion.next(balance.gain);
+    balance.gain = control.gain;
+    if (control.loop != filter.feedback) {
+      filter.set_feedback(control.loop);
+      if (!pitch.connected()) {
+        filter.tune(pitch.base);
+      }
+    }
+
     for (unsigned i = 0; i < input.size(); ++i) {
       level.approach(sides[i], filter.feedback > onset);
     }
     return oversample(*this, input, pitch, balance, step);
   };
 
-  const double gain = ladder_gain(m, filter.feedback);
+  const double gain = signal::gain(m.trim());
   resonate(
       *this,
       audio,

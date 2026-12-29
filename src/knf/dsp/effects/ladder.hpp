@@ -29,9 +29,42 @@ inline unsigned ladder_tap(const control_values& m) noexcept {
   return m.poles() == 0 ? 1 : m.poles() == 1 ? 2 : 3;
 }
 
-inline double ladder_gain(const control_values& m, double feedback) noexcept {
-  return signal::gain(m.trim()) * (1 + feedback * m.bass() * .01);
+inline double ladder_gain(double trim, double feedback, double bass) noexcept {
+  return trim * (1 + feedback * bass * .01);
 }
+
+inline double ladder_gain(const control_values& m, double feedback) noexcept {
+  return ladder_gain(signal::gain(m.trim()), feedback, m.bass());
+}
+
+// bass compensation depends on the instantaneous loop gain. a step
+// here would amplify the previous charge before the cells can respond.
+struct ladder_motion {
+  filter_ramp<ramp_scale::linear> feedback, bass;
+
+  void set(const control_values& m, double loop, double rate) noexcept {
+    feedback.set(loop, rate);
+    bass.set(m.bass(), rate);
+  }
+
+  void sleep() noexcept {
+    feedback.sleep();
+    bass.sleep();
+  }
+
+  bool moving() const noexcept {
+    return feedback.moving() || bass.moving();
+  }
+
+  struct frame {
+    double loop, gain;
+  };
+
+  frame next(double trim) noexcept {
+    const double loop = feedback.next();
+    return {loop, ladder_gain(trim, loop, bass.next())};
+  }
+};
 
 // the buffered ladders close the loop at the fourth stage, even for shallower taps.
 inline std::complex<double> ladder_transfer(
@@ -56,8 +89,11 @@ struct ladder_state {
 
   std::array<channel, 2> sides{};
   double previous_drive{1};
+  ladder_motion motion;
 
-  void run(const control_values&, cutoff_motion, filter_audio, double& peak) noexcept;
+  void run(
+      const control_values&, cutoff_motion, filter_audio, double& peak, double rate
+  ) noexcept;
 };
 
 std::complex<double> ladder_response(

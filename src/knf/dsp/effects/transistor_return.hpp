@@ -17,7 +17,11 @@ struct transistor_return {
   double feedback, damping, onset;
 
   explicit transistor_return(const control_values& m) noexcept {
-    feedback = ladder_feedback(m, 4);
+    set_feedback(ladder_feedback(m, 4));
+  }
+
+  void set_feedback(double loop) noexcept {
+    feedback = loop;
 
     // at the lower pitch, choose the pole spacing to bring the return
     // into phase. its remaining real gain sets the onset of oscillation.

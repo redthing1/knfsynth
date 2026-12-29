@@ -13,26 +13,22 @@ struct ladder {
   transistor_return path;
   driven_ladder::junctions junctions;
   double g, slope_scale, first, second;
-  double amount{}, weight{}, correction{}, pull{};
+  double amount{}, weight{}, correction{};
   double coupling{}, headroom{}, slope_gain{};
   unsigned tap;
 
   ladder(const control_values& m, double start) noexcept : path(m), junctions(m) {
     tap = ladder_tap(m);
-
-    const double drive_limit = transistor_return::level * path.damping;
-    headroom = drive_limit * drive_limit;
-    if (std::max(start, m.feedback()) > catalog::resonance_onset) {
-      pull = path.pull(junctions.cells);
-    }
     move(start);
   }
 
   void move(double value) noexcept {
+    const double drive_limit = transistor_return::level * path.damping;
+    headroom = drive_limit * drive_limit;
     amount = path.send(value);
     weight = path.blend(amount);
     const double relative = value / catalog::resonance_onset;
-    correction = relative > 1 ? (relative * relative - 1) * pull : 0;
+    correction = relative > 1 ? (relative * relative - 1) * path.pull(junctions.cells) : 0;
   }
 
   void tune(double cutoff) noexcept {
@@ -138,6 +134,7 @@ void transistor_state::run(
   const double start = return_level.value_or(target);
   const double travel = start == target ? 0 : 1 - std::exp(-2000 / rate);
   ladder filter(m, start);
+  motion.set(m, filter.path.feedback, rate);
   filter.tune(pitch.base);
 
   const auto step = [&](const auto& points, std::optional<double> at) {
@@ -148,7 +145,14 @@ void transistor_state::run(
   };
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
-    if (return_level != target) {
+    const auto control = motion.next(balance.gain);
+    balance.gain = control.gain;
+    const bool feedback_changed = filter.path.feedback != control.loop;
+    const bool return_changed = return_level != target;
+    if (feedback_changed) {
+      filter.path.set_feedback(control.loop);
+    }
+    if (return_changed) {
       if (return_level) {
         signal::smooth(*return_level, target, travel);
       } else {
@@ -159,6 +163,8 @@ void transistor_state::run(
           side.circuit.state[4] = side.circuit.state[5] = 0;
         }
       }
+    }
+    if (return_changed || feedback_changed) {
       filter.move(*return_level);
       if (!pitch.connected()) {
         filter.tune(pitch.base);
@@ -174,7 +180,7 @@ void transistor_state::run(
     return oversample(*this, input, pitch, balance, step);
   };
 
-  const double gain = ladder_gain(m, filter.path.feedback);
+  const double gain = signal::gain(m.trim());
   resonate(
       *this,
       audio,
