@@ -32,7 +32,7 @@ function macroTargets(s, m) {
   const names = []
   for (const link of routes) {
     const target = s.byId.get(link.to)
-    keys.add(spec(s.p, target, link.key).name)
+    keys.add(target.kind === 'combine' ? target.name : spec(s.p, target, link.key).name)
     const path = title(s.p, target, link.key)
     names.push(link.via === m.id ? s.byId.get(link.from).name + ' → ' + path : path)
   }
