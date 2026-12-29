@@ -110,7 +110,12 @@ export function sendOptions(p) {
 
 export const effectName = (option) => option.processor?.name || labels[option]
 
+// new rooms start with a close reflection and a slower, moving tail.
+// existing rooms and recipes keep their placement, including a purely diffuse field.
+export const roomStart = { time: 4, distance: 34, bloom: 55, motion: 12, bassTime: 0.63 }
+
 export function addEffect(p, target, option, index, settings) {
+  if (option === 'room') settings = { ...roomStart, ...settings }
   return option.processor
     ? pasteInsert(p, option, target, index)
     : insert(p, target, option, settings, index)

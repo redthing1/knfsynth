@@ -200,6 +200,19 @@ test('Spring disperses the first echo and keeps the two repeat effects editable'
   assert.deepEqual(sweep, first())
 })
 
+test('Room starts with audible early reflections on an insert and a send', () => {
+  const s = sound('init')
+  const room = insertChoice(s, null, 'room').commit()
+  const wet = addWetReturn(s.p, 'room').fx[0]
+  assert.equal(wet.mix, 100)
+  for (const key of ['time', 'distance', 'bloom', 'motion', 'bassTime'])
+    assert.equal(wet[key], room[key])
+  for (const name of ['early', 'late']) {
+    const audio = play(s.p, room, name)(9000)
+    assert.ok(audio.samples.some((x) => Math.abs(x) > 0.001))
+  }
+})
+
 test('Plate fits in one slot and opens straight onto the late field of a Room', () => {
   const s = sound('init')
   const plate = insertOptions(null, 1).find((o) => o.processor?.name === 'Plate')
@@ -881,7 +894,10 @@ test('parallel audition puts the return at the exact gap and commits as one edit
 test('a split audition and a borrowed effect put only the chosen input through FX', () => {
   const s = sound('init')
   const before = copy(s.p)
-  for (const [type, input] of [[2, 1], [3, 2]]) {
+  for (const [type, input] of [
+    [2, 1],
+    [3, 2]
+  ]) {
     const place = { parallel: true, division: { type, input } }
     const option = input === 1 ? 'drive' : insertOptions(null, 8).find((m) => m.processor)
     const choice = insertChoice(s, null, option, place)
@@ -891,7 +907,10 @@ test('a split audition and a borrowed effect put only the chosen input through F
     const split = s.p.bus.at(-1)
     assert.equal(split.type, type)
     assert.deepEqual(split.lanes[input - 1].fx, [fx])
-    assert.deepEqual(split.lanes.map((l) => l.level), [100, 100])
+    assert.deepEqual(
+      split.lanes.map((l) => l.level),
+      [100, 100]
+    )
     assert.deepEqual(s.p, preview.patch)
     s.undo()
   }
@@ -906,12 +925,21 @@ test('an existing processor can hear only the body on one stroke without moving 
   const before = copy(s.p)
   const stage = s.edit('Split', (p) => chain.isolate(p, fx, { type: 2, input: 2 }, s.scopeFor(fx)))
   assert.equal(s.val(stage, 'type'), 2)
-  assert.deepEqual(stage.lanes.map((l) => s.val(l, 'input')), [2, 1])
-  assert.deepEqual(stage.lanes.map((l) => s.val(l, 'level')), [100, 100])
+  assert.deepEqual(
+    stage.lanes.map((l) => s.val(l, 'input')),
+    [2, 1]
+  )
+  assert.deepEqual(
+    stage.lanes.map((l) => s.val(l, 'level')),
+    [100, 100]
+  )
   assert.equal(s.byId.get(link.to), fx)
   s.select(wires.pad, 'A')
   assert.equal(s.val(stage, 'type'), 0)
-  assert.deepEqual(stage.lanes.map((l) => s.val(l, 'level')), [100, 0])
+  assert.deepEqual(
+    stage.lanes.map((l) => s.val(l, 'level')),
+    [100, 0]
+  )
   s.undo()
   assert.deepEqual(s.p, before)
 })
