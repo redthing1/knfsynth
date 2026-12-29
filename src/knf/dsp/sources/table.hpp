@@ -23,6 +23,7 @@ class table_scan {
   unsigned origin{}, group_origin{};
   ramp position, height, odd;
   warp_motion warp;
+  pull_motion pull;
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
@@ -196,6 +197,7 @@ public:
       cursor.x = offset(m.seek(), m.spread_x());
       cursor.y = offset(m.row(), m.spread_y());
       cursor.warp = pitch.warp;
+      cursor.pull = pitch.pull;
       cursor.odd = balance;
     }
     if (waves.interpolation() == table_mode::step) {
@@ -216,6 +218,12 @@ public:
     height = slice.ramp_to(cursor.y, destination);
     locate(position.start, height.start);
     warp.prepare(slice, cursor.warp, pitch.warp);
+    if (cursor.pull.shift || pitch.pull.shift) {
+      if (!pitch.moving.band) {
+        pitch.prepare_pull(m);
+      }
+      pull.prepare(slice, cursor.pull, pitch.pull);
+    }
     sweep = pitch.sweep(warp.amount.start);
     odd = slice.ramp_to(cursor.odd, balance);
 
@@ -254,7 +262,8 @@ public:
 
   // when no other scans or bends are active the period is all we need.
   bool plain(unsigned frame) const noexcept {
-    return direct.data && !direct.stride && !warp.amount(frame) && output == table_output::all;
+    return direct.data && !direct.stride && !warp.amount(frame) && !pull.active() &&
+           output == table_output::all;
   }
 
   double fixed(double phase) const noexcept {
@@ -308,7 +317,8 @@ public:
 
   // a new held frame can replace either period during lookahead.
   bool can_stream(const companions& heads) const noexcept {
-    if (heads.home || heads.group_home) {
+    if (heads.home || heads.group_home || pull.active() ||
+        (heads.group && heads.group->pull.active())) {
       return false;
     }
     if (!heads.group) {
@@ -451,6 +461,10 @@ private:
     // include every period a pitch sweep may reach, even during sync probes.
     const auto* band = pass.band;
     const auto* lowest = sweep ? sweep : pass.first();
+    if (pull.active()) {
+      const auto band = pull.radius.step > 0 ? pitch.at_span(pull(0)) : pitch.moving;
+      lowest = std::min(lowest, band.first());
+    }
     const bool varies = lowest != pass.first();
     const bool group_only = !varies && isolated(pass);
     const unsigned first = lowest->offset - wavetable::guard;
@@ -593,21 +607,74 @@ private:
 
   enum class lookup { full, split, prepared };
 
+  using projection = table_warp::projection;
+
+  template <std::size_t n>
+  outputs read_at(
+      unsigned frame,
+      const projection& p,
+      double spread,
+      const table_bands::pass* limited = nullptr
+  ) noexcept {
+    if (!limited && output == table_output::all && single_period()) {
+      return {read_period<n>(frame, p, spread), 0};
+    }
+    // a cached single row has no narrower bands. a fixed scan includes them all.
+    if (prepared() && !(limited && direct.stride)) {
+      return evaluate<n, lookup::prepared>(frame, p, spread, limited);
+    }
+    if (output != table_output::all) {
+      return evaluate<n, lookup::split>(frame, p, spread, limited);
+    }
+    return evaluate<n, lookup::full>(frame, p, spread, limited);
+  }
+
+  template <std::size_t n>
+  outputs read_pulled(
+      unsigned frame,
+      double first,
+      double second,
+      double spread,
+      const table_warp& shape,
+      const projection& dry,
+      table_pull clock
+  ) noexcept {
+    const auto a = clock.read(first);
+    const auto b = n == 2 ? clock.read(second) : table_pull::reading{0, 1};
+    if (a.phase == first && b.phase == second) {
+      return read_at<n>(frame, dry, spread);
+    }
+
+    auto moved = shape.project<n>(a.phase, b.phase);
+    moved.gain *= a.speed;
+    moved.side_gain *= b.speed;
+    // a span change moves the band edge on the same ramp as the clock.
+    const auto& band = pull.radius.step ? pitch.at_span(clock) : pitch.moving;
+    if (band.band == pitch.nominal.band && band.blend == pitch.nominal.blend) {
+      return read_at<n>(frame, moved, spread);
+    }
+
+    // move only the partials with room to bend. subtract their original
+    // contribution so the treble outside that band is never filtered out.
+    const auto& pass = sweep ? pitch.for_pull(frame, dry, moved, band) : band;
+    const auto after = read_at<n>(frame, moved, spread, &pass);
+    const auto before = read_at<n>(frame, dry, spread, &pass);
+    const auto original = read_at<n>(frame, dry, spread);
+    return {
+        original.full + (after.full - before.full),
+        original.selected + (after.selected - before.selected)
+    };
+  }
+
   template <std::size_t n>
   readings play(
       const companions& heads, unsigned frame, double first, double second, double spread
   ) noexcept {
-    const auto read = [&](table_scan& scan, const table_warp::projection& p) {
-      if (scan.output == table_output::all && scan.single_period()) {
-        return outputs{scan.read_period<n>(frame, p, spread), 0};
+    const auto read = [&](table_scan& scan, const table_warp& bend, const projection& p) {
+      if (scan.pull.active()) {
+        return scan.read_pulled<n>(frame, first, second, spread, bend, p, scan.pull(frame));
       }
-      if (scan.prepared()) {
-        return scan.evaluate<n, lookup::prepared>(frame, p, spread);
-      }
-      if (scan.output != table_output::all) {
-        return scan.evaluate<n, lookup::split>(frame, p, spread);
-      }
-      return scan.evaluate<n, lookup::full>(frame, p, spread);
+      return scan.read_at<n>(frame, p, spread);
     };
 
     const auto shape = warp(frame);
@@ -615,12 +682,12 @@ private:
     auto* group = heads.group;
 
     readings result;
-    result.main = read(*this, time);
+    result.main = read(*this, shape, time);
     if (group) {
       // a fresh path can start on its own warp ramp under a held key.
       const auto offset = group->warp(frame);
       const auto moved = shape == offset ? time : offset.project<n>(first, second);
-      result.moved = read(*group, moved).selected;
+      result.moved = read(*group, offset, moved).selected;
     }
 
     if (auto* start = heads.home ? heads.home : heads.group_home) {
@@ -628,27 +695,30 @@ private:
       const auto depth = start->warp(0);
       const auto initial = shape == depth ? time : depth.project<n>(first, second);
       if (heads.home) {
-        result.home = read(*heads.home, initial);
+        result.home = read(*heads.home, depth, initial);
       }
       if (heads.group_home) {
-        result.group_home = read(*heads.group_home, initial).selected;
+        result.group_home = read(*heads.group_home, depth, initial).selected;
       }
     }
     return result;
   }
 
   template <std::size_t n, lookup mode>
-  outputs evaluate(unsigned frame, table_warp::projection p, double spread) noexcept {
+  outputs evaluate(
+      unsigned frame, projection p, double spread, const table_bands::pass* limited = nullptr
+  ) noexcept {
     constexpr bool held = mode == lookup::prepared;
-    const auto& pass =
-        sweep ? pitch.active(frame, std::max(p.gain, p.side_gain)) : pitch.nominal;
+    const auto& pass = limited ? *limited
+                       : sweep ? pitch.active(frame, std::max(p.gain, p.side_gain))
+                               : pitch.nominal;
     const auto& [band, blend, group] = pass;
     const bool selection_only = mode != lookup::full && isolated(pass);
     if (selection_only && !group.upper) {
       return {};
     }
 
-    const auto* ready = direct.stride ? direct.at(frame) : nullptr;
+    const auto* ready = !limited && direct.stride ? direct.at(frame) : nullptr;
     const auto* row = mode != lookup::full && periods.data ? periods.at(frame) : nullptr;
     const bool cached = held || (ready && !blend) || (row && selection_only);
     const auto where = cached ? point{} : at(frame);

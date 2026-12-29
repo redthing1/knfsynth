@@ -87,6 +87,11 @@ const warpControls = {
   }),
   warpFocus: { ...range('Focus'), hint: 'Bend position' }
 }
+const pullControls = {
+  pullPoint: { ...range('Point', 50), hint: 'Original position in the wave' },
+  pull: { ...percent('Pull'), hint: 'Move the point earlier or later' },
+  pullSpan: number('Span', 80, 20, 100, '%', 80, { digits: 1, hint: 'Width of the moving region' })
+}
 const peakControls = {
   peakRatio: number('Harmonic', 3, 0.25, 64, '×', 12, {
     log: true,
@@ -1258,6 +1263,8 @@ for (const [i, key] of stackTunes.entries()) {
   for (const kind of oscillators) defs[kind][key] = tune
 }
 
+Object.assign(defs.table, pullControls)
+
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
 // route depth has its own range at each destination.
@@ -1319,7 +1326,8 @@ const optionalPorts = {
     ...Object.keys(tableTravel),
     'odd',
     ...Object.values(groupPath),
-    ...Object.keys(warpControls)
+    ...Object.keys(warpControls),
+    ...Object.keys(pullControls)
   ],
   string: ['stiffness'],
   drive: ['tilt', ...driveHarmonics],
@@ -1501,6 +1509,7 @@ export {
   waveSpread,
   peakControls,
   warpControls,
+  pullControls,
   touchControls,
   bridgeControls,
   audioLinks,

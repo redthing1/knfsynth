@@ -187,7 +187,7 @@ test('the top of a bent cycle stays in band and an asymmetric wave stays centred
     cycle('Square'),
     cycle('Sine').map((_, i) => Math.cos((tau * i) / limits.cycleSamples))
   ])
-  for (const [warp, warpBends, warpFocus] of [
+  for (const [warp, warpBends, warpFocus, pull = 0, pullSpan = 80] of [
     [-100, 1, 0],
     [0, 1, 0],
     [100, 1, 0],
@@ -195,12 +195,20 @@ test('the top of a bent cycle stays in band and an asymmetric wave stays centred
     [-100, 1.8, 37],
     [83, 3, 41],
     [100, 7.35, 76],
-    [-80, 16, 50]
+    [-80, 16, 50],
+    [0, 1, 0, 100, 20],
+    [0, 1, 0, -100, 80],
+    [80, 3.5, 20, 100, 100]
   ]) {
     for (const bin of [3, 9, 17, 37, 43, 65, 91, 157]) {
       const key = 69 + 12 * Math.log2((48000 * bin) / (n * 440))
       const x = math
-        .waveform({ ...m, warp, warpBends, warpFocus, seek: 37 }, 48000, [], key)
+        .waveform(
+          { ...m, warp, warpBends, warpFocus, pull, pullSpan, pullPoint: 95, seek: 37 },
+          48000,
+          [],
+          key
+        )
         .samples.slice(0, n)
       const energy = x.reduce((s, v) => s + v * v, 0) / n
       assert.ok(energy > 0.02)
@@ -245,6 +253,103 @@ test('a moving bend stays periodic and leaves the original cycle editable', () =
   for (const warpBends of [3.9999, 4.0001])
     assert.ok(difference(wave({ ...m, warpBends }, 0), moved) < 1e-5)
   assert.deepEqual(sine, cycle('Sine'))
+})
+
+test('Pull moves one landmark through the seam and leaves the rest of the cycle alone', () => {
+  const { m } = table()
+  m.cycles = spaced([cycle('Sine')])
+  const dry = wave(m, 0)
+  const n = dry.length - 1
+  for (const [point, shift] of [
+    [4, 1],
+    [4, -1],
+    [15, 1]
+  ]) {
+    m.pullPoint = (100 * point) / 16
+    m.pullSpan = 50
+    m.pull = 62.5 * shift
+    const target = ((point + shift) % 16) / 16
+    const wet = wave(m, 0)
+    assert.ok(Math.abs(wet[target * n] - dry[(point * n) / 16]) < 1e-6)
+    assert.ok(difference(dry, wet) > 0.1)
+    for (let i = 0; i <= n; ++i) {
+      const distance = ((i / n - target + 1.5) % 1) - 0.5
+      if (Math.abs(distance) >= 0.25) assert.equal(wet[i], dry[i])
+    }
+    assert.equal(wet[0], wet[n])
+  }
+})
+
+test('Pull keeps upper harmonics audible on the original clock', () => {
+  const { m } = table()
+  const key = 69 + 12 * Math.log2((48000 * 7) / ((math.waveSamples - 1) * 440))
+  const hear = (pull) => math.waveform({ ...m, pull }, 48000, [], key).samples.slice()
+  const sine = cycle('Sine')
+  m.cycles = spaced([sine])
+  assert.ok(difference(hear(100), hear(0)) > 0.1)
+  m.cycles = spaced([sine.map((_, i) => sine[(i * 17) % sine.length])])
+  const high = hear(100)
+  assert.ok(Math.max(...high) > 0.9)
+  assert.ok(difference(high, hear(0)) < 1e-6)
+})
+
+test('changing the size of a pull starts at the old spectrum', () => {
+  const { p, m } = table()
+  Object.assign(m, {
+    cycles: spaced([cycle('Square'), cycle('Saw')]),
+    seek: 33,
+    warp: 43,
+    warpBends: 3,
+    pull: 100,
+    pullPoint: 40,
+    pullSpan: 80
+  })
+  const steady = play(p)
+  const moved = play(p)
+  steady(512)
+  moved(512).post({ type: 'panel', changes: [{ id: m.id, key: 'pullSpan', value: 20 }] })
+  const a = steady(128).samples
+  const b = moved(128).samples
+  assert.equal(a[0], b[0])
+  assert.ok(difference(a, b) > 0.01)
+})
+
+test('moving Pull across the seam and releasing it keep the same time in short buffers', () => {
+  const { p, m } = table()
+  Object.assign(m, {
+    cycles: spaced([cycle('Square'), cycle('Saw')]),
+    seek: 37,
+    odd: -12,
+    warp: 38,
+    warpBends: 2.5,
+    width: 70,
+    unison: 5,
+    pullPoint: 96
+  })
+  const whole = play(p)
+  const split = play(p)
+  const a = whole(128)
+  const b = split(128)
+  for (const [pull, pullPoint, pullSpan] of [
+    [90, 96, 80],
+    [-74, 4, 32],
+    [0, 98, 100]
+  ]) {
+    const changes = Object.entries({ pull, pullPoint, pullSpan }).map(([key, value]) => ({
+      id: m.id,
+      key,
+      value
+    }))
+    for (const part of [a, b]) part.post({ type: 'panel', changes })
+    const reference = whole(128)
+    let at = 0
+    for (const size of [7, 23, 43, 55]) {
+      const heard = split(size)
+      for (const side of ['samples', 'right'])
+        assert.ok(difference(heard[side], reference[side].subarray(at, at + size)) < 1e-6)
+      at += size
+    }
+  }
 })
 
 test('Warp shows the cycle on each side of the bend at the current pitch', () => {

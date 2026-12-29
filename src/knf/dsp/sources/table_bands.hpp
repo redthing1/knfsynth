@@ -27,6 +27,7 @@ public:
 private:
   const phase_motion* motion{};
   double main_rate{}, side_rate{}, onset{}, peak{};
+  double room;
   double last_speed{};
   pass current;
 
@@ -79,16 +80,7 @@ private:
     return choose(band, band == nominal.band ? std::max(nominal.blend, blend) : blend);
   }
 
-public:
-  const wavetable& waves;
-  pass nominal;
-  table_warp warp;
-
-  table_bands(module_view model, double step) noexcept
-      : waves(drawing_as<wavetable>(model.drawing)) {
-    const auto [target, harmonics] = limit_warp(model.values, step);
-    warp = target;
-
+  pass available(double harmonics) const noexcept {
     // cross into the next narrower band before its predecessor aliases.
     const auto levels = waves.bands();
     auto* band = &levels.back();
@@ -99,15 +91,41 @@ public:
                              ? 0
                              : signal::unit(1 - 5 * (harmonics / band->harmonics - 1));
 
-    nominal = choose(band, blend);
+    return choose(band, blend);
+  }
+
+public:
+  const wavetable& waves;
+  pass nominal;
+  table_warp warp;
+  pass moving{};
+  table_pull pull{};
+
+  table_bands(module_view model, double step) noexcept
+      : waves(drawing_as<wavetable>(model.drawing)) {
+    const auto [target, harmonics] = limit_warp(model.values, step);
+    warp = target;
+    room = std::max(1., harmonics);
+    nominal = available(room);
+    if (model.values.pull()) {
+      prepare_pull(model.values);
+    }
+  }
+
+  void prepare_pull(const control_values& m) noexcept {
+    pull = table_pull::from(m, room);
+    moving = at_span(pull);
+  }
+
+  pass at_span(table_pull clock) const noexcept {
+    return available(clock.harmonics(room));
   }
 
   double highest() const noexcept {
     const double count = std::min(nominal.band->harmonics, waves.bandwidth());
-    if (!warp.amount) {
-      return count;
-    }
-    return count * (1 + std::abs(warp.amount)) + 3 * std::ceil(warp.bends);
+    const double bent =
+        !warp.amount ? count : count * (1 + std::abs(warp.amount)) + 3 * std::ceil(warp.bends);
+    return moving.band ? std::max(bent, room) : bent;
   }
 
   void track(const table_motion& path, double main, double side) noexcept {
@@ -122,9 +140,24 @@ public:
     motion = path.points.data();
   }
 
+  const pass& for_pull(
+      unsigned frame,
+      const table_warp::projection& dry,
+      const table_warp::projection& moved,
+      const pass& portion
+  ) noexcept {
+    const double weight = std::max({dry.gain, dry.side_gain, moved.gain, moved.side_gain});
+    const auto& live = active(frame, weight);
+    if (live.band < portion.band || (live.band == portion.band && live.blend > portion.blend)) {
+      return live;
+    }
+    return portion;
+  }
+
   // null when the steady pitch bands cover every read in this scan.
   const wavetable::band* sweep(double start) const noexcept {
-    const double speed = peak * (1 + std::max(std::abs(start), std::abs(warp.amount)));
+    const double speed =
+        peak * (moving.band ? 2 : 1) * (1 + std::max(std::abs(start), std::abs(warp.amount)));
     return speed > onset ? limit(.5 / speed).first() : nullptr;
   }
 

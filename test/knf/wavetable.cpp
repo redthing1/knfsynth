@@ -231,11 +231,13 @@ void sweep_pitch(table_bands& bands, double step) {
   bands.track(table_motion{motion}, step * .99, step);
 }
 
-void held_surface(const drawing_data& drawing, bool moving) {
+void held_surface(const drawing_data& drawing, bool moving, double pull) {
   auto m = defaults(module_kind::table);
   m[param::seek] = 35.7;
   m[param::row] = 47.2;
   m[param::warp] = 40;
+  m[param::pull] = pull;
+  m[param::pull_point] = 97;
   m[param::width] = 70;
 
   // the short periods fit in scratch, even with the extra group bands.
@@ -338,6 +340,7 @@ void shared_scan(const drawing_data& drawing) {
   // and phase. the last member takes a different path under the same mask.
   for (unsigned block = 0; block < 3; ++block) {
     m[param::odd] = block == 1 ? 0 : -38;
+    m[param::pull] = block ? -92 : 0;
     for (unsigned note = 0; note < 7; ++note) {
       for (auto read : {table_output::split, table_output::group}) {
         const unsigned count = block == 2 ? 23 : quantum;
@@ -532,6 +535,8 @@ void detached_warp(const drawing_data& drawing) {
     const render_slice start{48000, 441, 0, quantum};
     table_reader(start, driver(0)).render(heads, bank, {m, drawing}, out, true);
 
+    m[param::pull] = -80;
+    m[param::pull_point] = 5;
     m[param::warp] = 91;
     m[param::warp_bends] = 3.75;
     m[param::warp_focus] = 67;
@@ -600,8 +605,10 @@ void dense_surface() {
     }
   }
   CHECK(bytes < 82 * 1024 * 1024);
-  held_surface(drawing, false);
-  held_surface(drawing, true);
+  for (bool moving : {false, true}) {
+    held_surface(drawing, moving, 0);
+    held_surface(drawing, moving, 100);
+  }
   shared_scan(drawing);
   detached_warp(drawing);
 
