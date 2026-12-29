@@ -4,14 +4,11 @@
 #include "knf/dsp/sources/voice.hpp"
 
 namespace knf::dsp {
-namespace {
-
 using signal::fraction;
-using probes = sync_filter::probes;
 
 // sample the difference of two phase-shifted sinusoids about the reset.
 // the same recurrence supplies the forward and backward trajectories.
-void add_tone(
+void sync_filter::add_tone(
     probes& change, double before, double after, double step, double cosine, double sine
 ) noexcept {
   const auto [s0, c0] = signal::sine.quadrature(fraction(before));
@@ -32,6 +29,9 @@ void add_tone(
   }
 }
 
+namespace {
+using probes = sync_filter::probes;
+
 probes cycle_difference(
     const phase_reset& event, double offset, double rate, const auto& wave
 ) noexcept {
@@ -45,7 +45,7 @@ probes cycle_difference(
   // above a quarter of the sample rate the already bandlimited cycle
   // has only a fundamental. one octave lower, at most three tones fit.
   if (std::abs(rate) > .25) {
-    add_tone(change, from, to, rate, wave(0.), wave(.25));
+    sync_filter::add_tone(change, from, to, rate, wave(0.), wave(.25));
   } else if (std::abs(rate) >= .125) {
     constexpr double q = .707106781186547524;
     constexpr std::array<double, 8> cosines{1, q, 0, -q, -1, -q, 0, q};
@@ -59,7 +59,7 @@ probes cycle_difference(
         real += cycle[i] * cosines[(k * i) % 8];
         imag += cycle[i] * cosines[(k * i + 6) % 8];
       }
-      add_tone(change, from * k, to * k, rate * k, .25 * real, .25 * imag);
+      sync_filter::add_tone(change, from * k, to * k, rate * k, .25 * real, .25 * imag);
     }
   } else {
     for (unsigned i = 0; i < change.size(); ++i) {
@@ -97,68 +97,109 @@ phase_reset::phase_reset(
 }
 
 template <typename Wave>
-void oscillator_state::render_synced(
-    const oscillator_voice<Wave>& voice, sync_block block
-) noexcept {
-  const auto& [slice, input, out, offset, clock_only] = block;
-  const double bass_rate = .5 * voice.step;
-  if (clock_only && sync.active()) {
-    sync = {};
-  }
-
-  for (unsigned i = 0; i < slice.frames; ++i) {
-    const double rate = voice.step + input.frequency[i];
-    const double bandwidth = std::min(.5, std::abs(rate));
-    const double shift = offset(i) + input.phase[i];
-    if (!clock_only) {
-      const auto raw = voice.sample(fraction(phase + shift), side + shift, sub, bandwidth, i);
-      out.audio[i] = sync.push(float(raw)) * input.ring[i];
-    }
-
-    const double depth = input.sync[i];
-    if (!depth) {
-      out.wrap[i] = advance_phase(phase, rate);
-      side = fraction(side + voice.side_rate);
-      sub = fraction(sub + bass_rate);
-      continue;
-    }
-
-    const double remaining = input.remaining[i];
-    const phase_reset main(phase, rate, depth, remaining);
-    const phase_reset pair(side, voice.side_rate, depth, remaining, .13);
-    const phase_reset bass(sub, bass_rate, depth, remaining);
-    out.wrap[i] = main.wrap;
-    if (clock_only) {
-      continue;
-    }
-
-    // only the accumulator resets. the patch phase and unison offset
-    // continue across the crossing, including the current scatter ramp.
-    const double at = shift + (1 - remaining) * offset.step;
-    auto delta = cycle_difference(main, at, rate + offset.step, [&](double p) {
-      return voice.wave(p, bandwidth, i);
+sync_delta sync_jump::cycle(
+    const oscillator_voice<Wave>& voice, double bandwidth, unsigned i
+) const noexcept {
+  auto delta = cycle_difference(main, offset, rate, [&](double p) {
+    return voice.wave(p, bandwidth, i);
+  });
+  probes other{}, low{};
+  if (voice.spread) {
+    other = cycle_difference(side, offset, side_rate, [&](double p) {
+      return voice.wave(p, voice.side_rate, i);
     });
-    probes other{}, low{};
-    if (voice.spread) {
-      other = cycle_difference(pair, at, voice.side_rate + offset.step, [&](double p) {
-        return voice.wave(p, voice.side_rate, i);
-      });
+  }
+  if (voice.sub) {
+    sync_filter::add_tone(low, bass.before, bass.after, .5 * voice.step, 0, 1);
+  }
+  for (unsigned k = 0; k < delta.size(); ++k) {
+    delta[k] = voice.mix(delta[k], low[k], other[k]);
+  }
+  return {delta, {}};
+}
+
+template sync_delta sync_jump::cycle(
+    const oscillator_voice<classic_wave>&, double, unsigned
+) const noexcept;
+template sync_delta sync_jump::cycle(
+    const oscillator_voice<formant_wave>&, double, unsigned
+) const noexcept;
+
+sync_events::sync_events(const source_input* mod, unsigned frames) noexcept
+    : input(mod && mod->synced ? mod : nullptr) {
+  if (!input) {
+    return;
+  }
+  // only reset samples own a correction. don't clear a full block of probes.
+  for (unsigned i = 0; i < frames; ++i) {
+    if (input->sync[i] > 0) {
+      offsets[count] = i;
+      audio[count] = side[count] = detail[count] = detail_side[count] = {};
+      ++count;
     }
-    if (voice.sub) {
-      add_tone(low, bass.before, bass.after, bass_rate, 0, 1);
-    }
-    for (unsigned k = 0; k < delta.size(); ++k) {
-      delta[k] = voice.mix(delta[k], low[k], other[k]);
-    }
-    sync.insert(remaining, delta);
   }
 }
 
-template void oscillator_state::render_synced(
-    const oscillator_voice<classic_wave>&, sync_block
-) noexcept;
-template void oscillator_state::render_synced(
-    const oscillator_voice<formant_wave>&, sync_block
-) noexcept;
+void sync_events::add(unsigned index, const sync_delta& delta, ramp level, ramp pan) noexcept {
+  const auto i = offsets[index];
+  const auto at = [&](ramp value) { return value(i) + value.step * (1 - input->remaining[i]); };
+  const auto mix = [&](channel& full, channel& band, double gain) {
+    for (unsigned k = 0; k < delta.full.size(); ++k) {
+      full[index][k] += gain * delta.full[k];
+      band[index][k] += gain * delta.detail[k];
+    }
+  };
+  mix(audio, detail, at(level));
+  if (const auto width = at(pan)) {
+    mix(side, detail_side, width);
+  }
+}
+
+void sync_outputs::render(
+    const sync_events& events,
+    const render_slice& slice,
+    source_output& out,
+    bool split,
+    bool fresh
+) noexcept {
+  const auto process = [&](sync_filter& filter,
+                           sample_block& samples,
+                           const sync_events::channel& changes,
+                           bool enabled) {
+    if (!enabled) {
+      if (filter.active()) {
+        filter = {};
+      }
+      return;
+    }
+    const auto* input = events.input;
+    if (!input) {
+      if (filter.active()) {
+        filter.release({samples.data(), slice.frames});
+      }
+      return;
+    }
+
+    // ring modulation acts on the reconstructed output, after the reset.
+    filter.begin(slice.rate, fresh);
+    unsigned position = 0;
+    const auto emit = [&](unsigned end) {
+      for (; position < end; ++position) {
+        samples[position] = filter.push(samples[position]) * input->ring[position];
+      }
+    };
+    for (unsigned n = 0; n < events.count; ++n) {
+      const auto i = events.offsets[n];
+      emit(i + 1);
+      filter.insert(input->remaining[i], changes[n]);
+    }
+    emit(slice.frames);
+  };
+
+  process(audio, out.audio, events.audio, true);
+  process(side, out.side, events.side, out.stereo);
+  process(detail, out.detail, events.detail, split);
+  process(detail_side, out.detail_side, events.detail_side, split && out.stereo);
+}
 
 } // namespace knf::dsp

@@ -75,43 +75,6 @@ struct stereo_sum {
   }
 };
 
-struct mix {
-  stereo_sum audio, detail, band;
-
-  void add(
-      const source_output* main,
-      const source_output* moved,
-      bool split,
-      unsigned frames,
-      ramp level,
-      ramp pan
-  ) noexcept {
-    if (main) {
-      audio.add(main->audio, frames, level, pan);
-      if (split) {
-        detail.add(main->detail, frames, level, pan);
-      }
-    }
-    if (moved) {
-      band.add(moved->audio, frames, level, pan);
-    }
-  }
-
-  void finish(
-      source_output* main, source_output* moved, bool split, unsigned frames, bool stereo
-  ) const noexcept {
-    if (main) {
-      audio.finish(main->audio, main->side, frames, stereo);
-      if (split) {
-        detail.finish(main->detail, main->detail_side, frames, stereo);
-      }
-    }
-    if (moved) {
-      band.finish(moved->audio, moved->side, frames, stereo);
-    }
-  }
-};
-
 } // namespace
 
 unison_layout::unison_layout(const control_values& m, double cursor) noexcept
@@ -164,6 +127,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
     walk = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
   }
   active = 0;
+  sync = {};
   skew = shape = -1;
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
@@ -180,16 +144,15 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   }
 }
 
-void oscillator_bank::seek(table_position position) noexcept {
+void oscillator_bank::seek(const preview& audition) noexcept {
+  sync = audition.sync;
   for (unsigned i = 0; i < active; ++i) {
-    members[i].oscillator.position = position;
+    members[i].oscillator.position = audition.position;
   }
 }
 
-void oscillator_bank::seek(const heads& positions) noexcept {
-  for (unsigned i = 0; i < active; ++i) {
-    members[i].oscillator.position = positions[i];
-  }
+void oscillator_bank::remember(preview& audition) const noexcept {
+  audition = {position(), sync};
 }
 
 void oscillator_bank::remember(heads& positions) const noexcept {
@@ -206,8 +169,9 @@ void oscillator_bank::render(
     source_output& out,
     table_frame table
 ) noexcept {
-  const auto& [step, read, group, home, group_home] = table;
-  const double travel = step.travel;
+  const auto* group = table.group;
+  const auto read = table.read;
+  const double travel = table.step.travel;
   const auto& m = model.values;
   auto& centre = members.front();
   const double cursor = walk;
@@ -224,16 +188,25 @@ void oscillator_bank::render(
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
     const double target = .5 + .0093 * (m.skew() - 50);
-    const bool fresh = skew < 0;
-    if (fresh) {
+    if (skew < 0) {
       skew = target;
       shape = m.shape();
     }
     const auto bend = slice.ramp_to(skew, target);
     const auto position = slice.ramp_to(shape, m.shape());
-    cycle.emplace(position, bend, slice.frames, fresh);
+    cycle.emplace(position, bend, slice.frames);
   }
-  const oscillator_source source{model, wave, cycle ? &*cycle : nullptr, input, table};
+  const bool fresh = !active;
+  const bool detail_output = wave || read == table_output::split;
+  sync_events events(input, slice.frames);
+  const oscillator_source source{
+      model, wave, cycle ? &*cycle : nullptr, input, table, events.input ? &events : nullptr
+  };
+  const auto finish = [&] {
+    if (events.input || sync.audio.active()) {
+      sync.render(events, slice, out, detail_output, fresh);
+    }
+  };
 
   if (m.unison() == 1 && active <= 1) {
     active = 1;
@@ -241,12 +214,11 @@ void oscillator_bank::render(
     centre.level = 1;
     centre.oscillator.render(source, base, out, {.travel = travel, .read = read});
     out.stereo = false;
-    return;
+    return finish();
   }
 
   const unison_layout layout(m, cursor);
   const unsigned end = std::max(active, layout.end());
-  const bool fresh = !active;
   out.stereo = false;
 
   // new members start from the same played phase as the centre. a change
@@ -269,29 +241,24 @@ void oscillator_bank::render(
     centre.level = anchor;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;
-  const bool detail_output = wave || read == table_output::split;
+  const auto anchor_level = slice.ramp_to(centre.level, anchor);
   centre.oscillator.render(
       source,
       base,
       out,
-      {.travel = travel, .read = read},
+      {.travel = travel, .read = read, .level = anchor_level},
       clock_only ? member_mode::clock : member_mode::centre
   );
 
-  mix active_mix;
-  auto* moved = group ? &group->out : nullptr;
-  std::optional<mix> return_mix;
-  if (home || group_home) {
-    return_mix.emplace();
-  }
+  stereo_sum audio, detail;
   const auto add = [&](const source_output& voice, ramp level, ramp pan = {}) {
-    active_mix.add(&voice, moved, detail_output, slice.frames, level, pan);
-    if (return_mix) {
-      return_mix->add(home, group_home, detail_output, slice.frames, level, pan);
+    audio.add(voice.audio, slice.frames, level, pan);
+    if (detail_output) {
+      detail.add(voice.detail, slice.frames, level, pan);
     }
   };
   if (!clock_only) {
-    add(out, slice.ramp_to(centre.level, anchor));
+    add(out, anchor_level);
   }
 
   source_output voice;
@@ -309,7 +276,11 @@ void oscillator_bank::render(
     auto shifted = slice;
     shifted.hz *= std::exp2(pos.cents / 1200.);
     member.oscillator.render(
-        source, shifted, voice, {phase, pos.lane, travel, read, slot}, member_mode::pair
+        source,
+        shifted,
+        voice,
+        {phase, pos.lane, travel, read, slot, level, balance},
+        member_mode::pair
     );
 
     add(voice, level, balance);
@@ -318,11 +289,12 @@ void oscillator_bank::render(
     }
   }
 
-  active_mix.finish(&out, moved, detail_output, slice.frames, out.stereo);
-  if (return_mix) {
-    return_mix->finish(home, group_home, detail_output, slice.frames, out.stereo);
+  audio.finish(out.audio, out.side, slice.frames, out.stereo);
+  if (detail_output) {
+    detail.finish(out.detail, out.detail_side, slice.frames, out.stereo);
   }
   active = slice.remaining ? end : layout.end();
+  finish();
 }
 
 } // namespace knf::dsp

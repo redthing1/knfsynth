@@ -142,8 +142,13 @@ void check_hard_sync() {
 
   // settle the 5 Hz dc blocker before comparing a periodic window.
   constexpr unsigned preroll = 12 * size;
-  const auto render = [&](unsigned frames, bool reverse = false) {
-    oscillator_bank clock, voice;
+  drawing_data drawing;
+  const auto render = [&](unsigned frames,
+                          bool reverse = false,
+                          sample_block source_output::* channel = &source_output::audio) {
+    oscillator_bank clock;
+    source_voices voice;
+    voice.prepare(carrier.kind());
     source_input fm{}, input{};
     source_output source{}, output{};
     std::array<float, size> samples{};
@@ -159,15 +164,15 @@ void check_hard_sync() {
       if (reverse) {
         input.frequency.fill(float(-4 * pitch / rate));
       }
-      voice.render({carrier, {}}, nullptr, slice, &input, output);
+      voice.render(0, {carrier, drawing}, slice, &input, output, stroke::shared, 0, true);
       for (unsigned j = 0; j < n; ++j) {
         if (i + j >= preroll) {
-          samples[i + j - preroll] = output.audio[j];
+          samples[i + j - preroll] = (output.*channel)[j];
           wraps += output.wrap[j] > 0;
         }
       }
     }
-    const unsigned per_cycle = reverse ? 1 : unsigned(carrier.ratio());
+    const unsigned per_cycle = reverse ? 1 : unsigned(tuned_hz(carrier, 1));
     CHECK(wraps == periods * per_cycle);
     return samples;
   };
@@ -234,6 +239,75 @@ void check_hard_sync() {
   carrier[param::ratio] = 2.37;
   carrier[param::centre] = 3.4;
   check_spectrum(render(17));
+
+  // a wide carrier must lock both oscillators. isolate the pulse's core
+  // here so the burst's own overtones don't enter the reset measurement.
+  carrier = defaults(module_kind::pulse);
+  carrier[param::pitch] = 15;
+  carrier[param::bite] = 0;
+  carrier[param::width] = 100;
+  check_spectrum(render(13));
+
+  harmonic_frames levels{};
+  levels[0][0] = levels[1][0] = .72;
+  levels[0][2] = levels[1][2] = .65;
+  drawing = make_drawing(levels);
+  carrier = defaults(module_kind::wave);
+  carrier[param::pitch] = 15;
+  carrier[param::split] = 3;
+  carrier[param::width] = 82;
+  check_spectrum(render(quantum));
+  check_spectrum(render(7, false, &source_output::detail));
+
+  // let the selected third harmonic read a different frame. stereo,
+  // the moved band and the carrier all follow the same master.
+  std::array<wavetable::point, 2> points{};
+  points[1].at = 1;
+  for (unsigned i = 0; i < limits::cycle_samples; ++i) {
+    const double turn = signal::tau * i / limits::cycle_samples;
+    points[0].samples[i] = float(.72 * std::sin(turn));
+    points[1].samples[i] = float(.92 * std::sin(turn * 3));
+  }
+  drawing = make_drawing(wavetable(points, nullptr, {3, 3}));
+  carrier = defaults(module_kind::table);
+  carrier[param::clock] = 3;
+  carrier[param::group_clock] = 3;
+  carrier[param::group_seek] = 100;
+  carrier[param::scatter] = 24;
+  carrier[param::stereo] = 100;
+  carrier[param::width] = 77;
+  carrier[param::ratio] = 2.37;
+  carrier[param::unison] = 4;
+  const auto moved = render(quantum);
+  CHECK(moved == render(11));
+  check_spectrum(moved);
+  check_spectrum(render(17, false, &source_output::detail));
+  check_spectrum(render(13, false, &source_output::side));
+
+  // a frame audition borrows the phase, never the previous sound's
+  // filter history. compare against a continuously played second frame.
+  carrier[param::group_clock] = follow_scan;
+  auto second = carrier;
+  second[param::seek] = 100;
+  source_voices preview, solo;
+  preview.prepare(module_kind::table);
+  solo.prepare(module_kind::table);
+  oscillator_bank clock;
+  source_input input{};
+  source_output source{}, from{}, to{};
+  const render_slice slice{rate, pitch, 0, 19};
+  for (unsigned step = 0; step < 16; ++step) {
+    clock.render({master, {}}, nullptr, slice, nullptr, source);
+    input.clear(slice.frames);
+    input.add(source, master, slice);
+    preview.render(0, {carrier, drawing}, slice, &input, from, stroke::shared, 2);
+    solo.render(0, {second, drawing}, slice, &input, to);
+    CHECK(from.monitor_preview);
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      CHECK(from.preview[i] == to.audio[i]);
+      CHECK(from.preview_side[i] == to.side[i]);
+    }
+  }
 }
 
 void check_curved_taper() {

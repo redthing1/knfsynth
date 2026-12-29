@@ -55,12 +55,6 @@ void source_input::add(
   }
 }
 
-double source_input::advance(double& clock, double step, unsigned i) const noexcept {
-  const double rate = step + frequency[i];
-  return sync[i] > 0 ? phase_reset(clock, rate, sync[i], remaining[i]).wrap
-                     : advance_phase(clock, rate);
-}
-
 void source_voices::prepare(module_kind kind, table_workspace* workspace) {
   edits.reset();
   switch (kind) {

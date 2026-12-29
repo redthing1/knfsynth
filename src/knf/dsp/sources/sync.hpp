@@ -1,6 +1,8 @@
 #pragma once
 
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
+#include "knf/dsp/sources/slice.hpp"
 
 #include <array>
 #include <span>
@@ -24,6 +26,7 @@ inline double advance_phase(double& phase, double cycles) noexcept {
 
 struct phase_reset {
   double before, after, wrap;
+  phase_reset() = default;
   phase_reset(
       double& phase, double step, double amount, double remaining, double origin = 0
   ) noexcept;
@@ -49,6 +52,10 @@ public:
     return mix != 0;
   }
 
+  static void add_tone(
+      probes& change, double before, double after, double step, double cosine, double sine
+  ) noexcept;
+
   float push(float sample) noexcept;
   void insert(double remaining, const probes& change) noexcept;
   void release(std::span<float>) noexcept;
@@ -59,6 +66,59 @@ private:
   double bias{}, reject{};
 
   float process(float sample) noexcept;
+};
+
+struct source_input;
+struct source_output;
+
+struct sync_delta {
+  sync_filter::probes full, detail;
+};
+
+template <typename Wave> struct oscillator_voice;
+
+struct sync_jump {
+  phase_reset main, side, bass;
+  double offset, rate, side_rate;
+
+  template <typename Wave>
+  sync_delta cycle(const oscillator_voice<Wave>&, double bandwidth, unsigned i) const noexcept;
+
+  sync_delta difference(const auto& read) const noexcept {
+    sync_delta delta;
+    for (unsigned i = 0; i < delta.full.size(); ++i) {
+      const double time = (double(i) - sync_filter::radius) * sync_filter::spacing;
+      const double p = offset + rate * time;
+      const double q = offset + side_rate * time;
+      const auto [from, selected_before] =
+          read(signal::fraction(main.before + p), side.before + q);
+      const auto [to, selected_after] = read(signal::fraction(main.after + p), side.after + q);
+      delta.full[i] = to - from;
+      delta.detail[i] = selected_after - selected_before;
+    }
+    return delta;
+  }
+};
+
+// every member resets at the same instant. the discontinuity is linear,
+// so mix the changes before applying the reconstruction once per outlet.
+struct sync_events {
+  using channel = std::array<sync_filter::probes, quantum>;
+  channel audio, side, detail, detail_side;
+  std::array<unsigned, quantum> offsets;
+  unsigned count{};
+  const source_input* input{};
+
+  sync_events(const source_input*, unsigned frames) noexcept;
+  void add(unsigned index, const sync_delta&, ramp level, ramp pan) noexcept;
+};
+
+struct sync_outputs {
+  sync_filter audio{}, side{}, detail{}, detail_side{};
+
+  void render(
+      const sync_events&, const render_slice&, source_output&, bool split, bool fresh
+  ) noexcept;
 };
 
 } // namespace knf::dsp

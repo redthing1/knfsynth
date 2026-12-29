@@ -123,10 +123,7 @@ class classic_wave {
   }
 
 public:
-  const bool fresh;
-
-  classic_wave(ramp shape, ramp warp, unsigned n = quantum, bool reset = false) noexcept
-      : skew_step(warp.step), fresh(reset) {
+  classic_wave(ramp shape, ramp warp, unsigned n = quantum) noexcept : skew_step(warp.step) {
     // every unison member sees the same two control ramps. remember where
     // each stop or blend ends so we can evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {

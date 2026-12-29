@@ -81,12 +81,12 @@ void source_voices::table_edit::render(
       audition.fade_from(older, fade);
     }
     audition.frame(locked, {controls, drawing}, detail);
-    note.preview = locked.position();
+    locked.remember(note.preview);
     std::copy_n(detail.audio.begin(), time.frames, out.preview.begin());
     if (detail.stereo) {
       std::copy_n(detail.side.begin(), time.frames, out.preview_side.begin());
     }
-  } else {
+  } else if (note.preview.position.x >= 0) {
     note.preview = {};
     note.isolated = false;
   }

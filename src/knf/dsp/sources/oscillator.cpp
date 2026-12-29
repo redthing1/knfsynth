@@ -3,8 +3,10 @@
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
-#include "knf/dsp/sources/table.hpp"
+#include "knf/dsp/sources/table_voice.hpp"
 #include "knf/dsp/sources/voice.hpp"
+
+#include <utility>
 
 namespace knf::dsp {
 namespace {
@@ -60,20 +62,40 @@ struct phase_clock {
   std::array<double, quantum>& wrap;
   ramp offset;
   double step, side_rate;
+  sync_jump* events{};
 
-  phase_sample tick(unsigned i, double& main, double& side, bool report) const noexcept {
+  phase_sample tick(
+      unsigned i, double& main, double& side, bool report, double* sub = nullptr
+  ) const noexcept {
     const double start = offset(i);
     const double turn = input ? input->phase[i] + start : start;
-    const phase_sample sample{fraction(main + turn), side + turn, input ? input->ring[i] : 1.};
-    side = fraction(side + side_rate);
+    const double ring = input && !events ? input->ring[i] : 1.;
+    const phase_sample sample{fraction(main + turn), side + turn, ring};
+    const double rate = input ? step + input->frequency[i] : step;
 
-    // only the centre supplies a clock to the rest of the patch. resets
-    // still affect all members, including those with no clock output.
-    if (report || (input && input->sync[i] > 0)) {
-      wrap[i] = input ? input->advance(main, step, i) : advance_phase(main, step);
+    // width adds a second clock. a reset pulls both towards their note
+    // origins, even when the detuned voice is temporarily inaudible.
+    if (input && input->sync[i] > 0) {
+      const double depth = input->sync[i], remaining = input->remaining[i];
+      const phase_reset reset(main, rate, depth, remaining);
+      const phase_reset pair(side, side_rate, depth, remaining, .13);
+      const auto bass = sub ? phase_reset(*sub, step * .5, depth, remaining) : phase_reset{};
+      if (events) {
+        // the phase control and scatter continue across each crossing.
+        const double at = turn + (1 - remaining) * offset.step;
+        events[i] = {reset, pair, bass, at, rate + offset.step, side_rate + offset.step};
+      }
+      wrap[i] = reset.wrap;
     } else {
-      const double rate = input ? step + input->frequency[i] : step;
-      main = fraction(main + rate);
+      side = fraction(side + side_rate);
+      if (sub) {
+        *sub = fraction(*sub + step * .5);
+      }
+      if (report) {
+        wrap[i] = advance_phase(main, rate);
+      } else {
+        main = fraction(main + rate);
+      }
     }
     return sample;
   }
@@ -144,46 +166,75 @@ struct partial_sum {
   }
 };
 
-void harmonics(
-    const harmonic_state& wave,
-    const control_values& m,
-    unsigned frames,
-    double spread,
-    const auto& tick,
-    source_output& out
-) noexcept {
-  const auto count = wave.roll;
-  const std::span<const double> levels(wave.levels.data(), count);
-  const auto split = std::min(unsigned(m.split()) - 1, count);
-  const double top = m.top() * .01;
-  const double low = m.low() * .01;
+struct harmonic_voice {
+  std::span<const double> levels;
+  unsigned split;
+  double scale, low, top, spread;
 
-  const auto detuned = [&](double p) { return low * sine(p); };
-  for (unsigned start = 0; start < frames; start += partial_sum::width) {
-    partial_sum sum;
-    std::array<phase_sample, partial_sum::width> samples;
-    const unsigned n = std::min(partial_sum::width, frames - start);
-    for (unsigned i = 0; i < n; ++i) {
-      samples[i] = tick(start + i);
-      sum.start(i, samples[i].main);
-    }
+  harmonic_voice(const harmonic_state& wave, const control_values& m, double width) noexcept
+      : levels(wave.levels.data(), wave.roll),
+        split(std::min(unsigned(m.split()) - 1, wave.roll)), scale(wave.scale),
+        low(m.low() * .01), top(m.top() * .01), spread(width) {}
 
-    const auto lower = sum.add(levels.first(split));
-    const auto upper = sum.add(levels.subspan(split));
-    for (unsigned i = 0; i < n; ++i) {
-      const double value = wave.scale * (lower[i] * low + upper[i] * top);
-      out.audio[start + i] = samples[i].mix(value, spread, detuned);
-      out.detail[start + i] =
-          float(upper[i] * wave.scale * top * (1 - spread * .5) * samples[i].ring);
+  void render(unsigned frames, const auto& tick, source_output& out) const noexcept {
+    const auto detuned = [&](double p) { return low * sine(p); };
+    for (unsigned start = 0; start < frames; start += partial_sum::width) {
+      partial_sum sum;
+      std::array<phase_sample, partial_sum::width> samples;
+      const unsigned n = std::min(partial_sum::width, frames - start);
+      for (unsigned i = 0; i < n; ++i) {
+        samples[i] = tick(start + i);
+        sum.start(i, samples[i].main);
+      }
+
+      const auto lower = sum.add(levels.first(split));
+      const auto upper = sum.add(levels.subspan(split));
+      for (unsigned i = 0; i < n; ++i) {
+        const double value = scale * (lower[i] * low + upper[i] * top);
+        out.audio[start + i] = samples[i].mix(value, spread, detuned);
+        out.detail[start + i] =
+            float(upper[i] * scale * top * (1 - spread * .5) * samples[i].ring);
+      }
     }
   }
-}
+
+  sync_delta difference(const sync_jump& change) const noexcept {
+    const auto& [main, pair, bass, offset, rate, side_rate] = change;
+    const double amount = spread * .5;
+    sync_delta delta{};
+    for (unsigned i = 0; i < levels.size(); ++i) {
+      const unsigned k = i + 1;
+      const bool detail = i >= split;
+      const double level = levels[i] * scale * (detail ? top : low) * (1 - amount);
+      if (level) {
+        sync_filter::add_tone(
+            detail ? delta.detail : delta.full,
+            k * (main.before + offset),
+            k * (main.after + offset),
+            k * rate,
+            0,
+            level
+        );
+      }
+    }
+    if (amount) {
+      sync_filter::add_tone(
+          delta.full, pair.before + offset, pair.after + offset, side_rate, 0, amount * low
+      );
+    }
+    for (unsigned i = 0; i < delta.full.size(); ++i) {
+      delta.full[i] += delta.detail[i];
+    }
+    return delta;
+  }
+};
+
 } // namespace
 
 void harmonic_state::update(
     const control_values& m, const harmonic_frames& data, unsigned count
 ) noexcept {
-  // morphing costs one interpolation per partial. Rebuild the endpoints
+  // morphing costs one interpolation per partial. rebuild the endpoints
   // only when the drawing or the spectral balance changes.
   if (shape != data || tilt != m.tilt() || odd != m.odd()) {
     shape = data;
@@ -224,7 +275,7 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table] = source;
+  const auto& [model, wave, classic, input, table, changes] = source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
@@ -232,161 +283,77 @@ void oscillator_state::render(
   const auto [step, spread, side_rate] = oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate);
   const double origin = m.phase() * .01 + shift.phase.start;
 
-  const phase_clock clock{input, out.wrap, {origin, shift.phase.step}, step, side_rate};
+  std::array<sync_jump, quantum> events;
+  const bool active = changes && !clock_only;
+  const phase_clock clock{
+      input,
+      out.wrap,
+      {origin, shift.phase.step},
+      step,
+      side_rate,
+      active ? events.data() : nullptr
+  };
   const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
-
-  if (kind == module_kind::table) {
-    const double band_rate = spread ? side_rate : step;
-    double group_bend = warp;
-    const auto* group = table.group;
-    auto* workspace = group ? group->workspace : nullptr;
-    table_scan::scratch storage;
-    table_scan scan(
-        model,
-        slice,
-        band_rate,
-        shift,
-        position,
-        warp,
-        clock_only ? nullptr : &storage,
-        workspace
-    );
-    position.pass.hz = float(step * slice.rate);
-
-    table_scan::scratch extra, start, group_start;
-    std::optional<table_scan> moved, first, second;
-    table_scan::companions heads;
-    if (group) {
-      auto& cursor = group->positions[shift.slot];
-      const member_shift offset{
-          shift.phase, shift.lane, group->step.travel, table_output::group, shift.slot
-      };
-      heads.group = &moved.emplace(
-          module_view{group->controls, drawing},
-          slice,
-          band_rate,
-          offset,
-          cursor,
-          group_bend,
-          clock_only ? nullptr : &extra,
-          workspace
-      );
-      cursor.pass.hz = position.pass.hz;
+  const auto finish = [&](const auto& difference) {
+    if (!active) {
+      return;
     }
-
-    // the loop returns to the exact start. only the position survives a
-    // closing fade, even if the other path is still moving independently.
-    const auto rewind = [&](std::optional<table_scan>& head,
-                            table_scan::scratch& buffer,
-                            const control_values& controls,
-                            table_output read,
-                            table_position& cursor,
-                            bool closing) {
-      table_position initial{};
-      double bend{};
-      auto& prepared = head.emplace(
-          module_view{controls, drawing},
-          slice,
-          band_rate,
-          member_shift{shift.phase, shift.lane, 0, read, shift.slot},
-          initial,
-          bend,
-          clock_only ? nullptr : &buffer
-      );
-      if (closing) {
-        initial.pass.hz = position.pass.hz;
-        cursor = initial;
-      }
-      return &prepared;
-    };
-    if (table.home) {
-      heads.home = rewind(first, start, m, shift.read, position, table.step.closing);
-    }
-    if (table.group_home) {
-      heads.group_home = rewind(
-          second,
-          group_start,
-          group->controls,
-          table_output::group,
-          group->positions[shift.slot],
-          group->step.closing
-      );
-    }
-
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      const auto sample = tick(i);
-      if (clock_only) {
-        continue;
-      }
-      const auto frame = scan.together(heads, i, sample.main, sample.side, spread);
-      const auto write = [&](source_output& target, const table_scan::outputs& values) {
-        target.audio[i] = float(values.full * sample.ring);
-        if (shift.read == table_output::split) {
-          target.detail[i] = float(values.selected * sample.ring);
-        }
-      };
-      write(out, frame.main);
-      if (group) {
-        group->out.audio[i] = float(frame.moved * sample.ring);
-      }
-      if (table.home) {
-        write(*table.home, frame.home);
-      }
-      if (table.group_home) {
-        table.group_home->audio[i] = float(frame.group_home * sample.ring);
-      }
-    }
-    return;
-  }
-
-  const auto play = [&](const auto& voice, bool fresh, const auto& free_run) {
-    if (input && input->synced) {
-      sync.begin(slice.rate, fresh);
-      return render_synced(voice, {slice, *input, out, clock.offset, clock_only});
-    }
-
-    if (clock_only) {
-      for (unsigned i = 0; i < slice.frames; ++i) {
-        tick(i);
-        sub = fraction(sub + step * .5);
-      }
-    } else {
-      free_run();
-    }
-
-    if (sync.active()) {
-      if (clock_only) {
-        sync = {};
-      } else {
-        sync.release({out.audio.data(), slice.frames});
-      }
+    for (unsigned n = 0; n < changes->count; ++n) {
+      const auto i = changes->offsets[n];
+      changes->add(n, difference(i, events[i]), shift.level, shift.pan);
     }
   };
 
-  if (kind == module_kind::formant) {
-    const bool fresh = !formant.centre;
-    const formant_wave cycle(formant, m, slice, step, side_rate);
-    const oscillator_voice voice{cycle, step, side_rate, spread, 0.};
-    return play(voice, fresh, [&] {
-      for (unsigned i = 0; i < slice.frames; ++i) {
-        const auto sample = tick(i);
-        const double value = voice.sample(sample.main, sample.side, sub, step, i);
-        out.audio[i] = float(value * sample.ring);
-        sub = fraction(sub + step * .5);
+  if (kind == module_kind::table) {
+    const table_tuning tuning{step * slice.rate, spread ? side_rate : step, spread, clock_only};
+    table_voice voice(model, slice, tuning, shift, position, warp, table);
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const auto sample = tick(i);
+      if (!clock_only) {
+        const auto frame = voice.read(i, sample.main, sample.side);
+        out.audio[i] = float(frame.full * sample.ring);
+        if (shift.read == table_output::split) {
+          out.detail[i] = float(frame.selected * sample.ring);
+        }
       }
+    }
+    return finish([&](unsigned i, const sync_jump& change) {
+      return change.difference([&](double p, double q) { return voice.read(i, p, q); });
     });
+  }
+
+  const auto play = [&](const auto& voice) {
+    const auto bandwidth = [&](unsigned i) {
+      return active ? std::min(.5, std::abs(step + input->frequency[i])) : step;
+    };
+    for (unsigned i = 0; i < slice.frames; ++i) {
+      const double bass = sub;
+      const auto sample = clock.tick(i, phase, side, report, &sub);
+      if (!clock_only) {
+        const double value = voice.sample(sample.main, sample.side, bass, bandwidth(i), i);
+        out.audio[i] = float(value * sample.ring);
+      }
+    }
+    finish([&](unsigned i, const sync_jump& change) {
+      return change.cycle(voice, bandwidth(i), i);
+    });
+  };
+
+  if (kind == module_kind::formant) {
+    const formant_wave cycle(formant, m, slice, step, side_rate);
+    return play(oscillator_voice{cycle, step, side_rate, spread, 0.});
   }
 
   if (classic) {
     const oscillator_voice voice{*classic, step, side_rate, spread, m.sub()};
-    return play(voice, classic->fresh, [&] {
-      const auto audio = std::span(out.audio).first(slice.frames);
-      if (report) {
-        classic_run<true>(voice, *this, clock, audio);
-      } else {
-        classic_run<false>(voice, *this, clock, audio);
-      }
-    });
+    if (active || clock_only) {
+      return play(voice);
+    }
+    const auto audio = std::span(out.audio).first(slice.frames);
+    if (report) {
+      return classic_run<true>(voice, *this, clock, audio);
+    }
+    return classic_run<false>(voice, *this, clock, audio);
   }
 
   if (clock_only) {
@@ -405,7 +372,9 @@ void oscillator_state::render(
     const auto count = step > 0 ? unsigned(std::min(double(limits::harmonics), .46 / step))
                                 : limits::harmonics;
     wave->update(m, drawing_as<harmonic_frames>(drawing), count);
-    return harmonics(*wave, m, slice.frames, spread, tick, out);
+    const harmonic_voice voice(*wave, m, spread);
+    voice.render(slice.frames, tick, out);
+    return finish([&](unsigned, const sync_jump& change) { return voice.difference(change); });
   }
 
   const pulse_shape pulse(m);
@@ -414,5 +383,11 @@ void oscillator_state::render(
     const auto sample = tick(i);
     out.audio[i] = sample.mix(pulse(sample.main, motion(i)), spread, sine);
   }
+  finish([&](unsigned i, const sync_jump& change) {
+    return change.difference([&](double p, double q) {
+      const phase_sample sample{p, q, 1};
+      return std::pair{sample.mix(pulse(p, motion(i)), spread, sine), 0.};
+    });
+  });
 }
 } // namespace knf::dsp

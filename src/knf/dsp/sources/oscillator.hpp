@@ -9,7 +9,6 @@
 
 namespace knf::dsp {
 
-template <typename Wave> struct oscillator_voice;
 class classic_wave;
 struct source_input;
 struct source_output;
@@ -56,16 +55,15 @@ struct member_shift {
   double lane{}, travel{};
   table_output read{};
   unsigned slot{};
+  ramp level{1, 0}, pan{};
 };
 
-// only the scan positions differ. the outgoing and returning signals have
-// independent sums so a crossfade sees the same rounding as a single read.
 struct table_frame {
   table_step step{};
   table_output read{};
   const table_group_scan* group{};
-  source_output* home{};
-  source_output* group_home{};
+  const drawing_data* older{};
+  ramp fade{};
 };
 
 struct formant_state {
@@ -79,6 +77,7 @@ struct oscillator_source {
   const classic_wave* classic;
   const source_input* input;
   table_frame table{};
+  sync_events* events{};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -88,7 +87,6 @@ struct oscillator_state {
   table_position position{};
   double warp{};
 
-  sync_filter sync{};
   formant_state formant{};
 
   void render(
@@ -98,18 +96,6 @@ struct oscillator_state {
       member_shift shift = {},
       member_mode mode = member_mode::centre
   ) noexcept;
-
-private:
-  struct sync_block {
-    const render_slice& slice;
-    const source_input& input;
-    source_output& out;
-    ramp offset;
-    bool clock_only;
-  };
-
-  template <typename Wave>
-  void render_synced(const oscillator_voice<Wave>&, sync_block) noexcept;
 };
 
 struct unison_layout {
@@ -142,14 +128,21 @@ class oscillator_bank {
   // slot zero supplies the sync clock even when only pairs are audible.
   static constexpr auto slots = 1 + 2 * (limits::unison / 2);
   std::array<member, slots> members{};
+  sync_outputs sync{};
   unsigned active{}, resumed{};
   double walk{}, skew{-1}, shape{-1};
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
   using heads = std::array<table_position, slots>;
-  void seek(table_position position) noexcept;
-  void seek(const heads& positions) noexcept;
+
+  struct preview {
+    table_position position{};
+    sync_outputs sync{};
+  };
+
+  void seek(const preview&) noexcept;
+  void remember(preview&) const noexcept;
   void remember(heads& positions) const noexcept;
 
   double wander_cursor() const noexcept {
@@ -175,7 +168,7 @@ struct table_group_scan {
   const control_values& controls;
   table_step step;
   oscillator_bank::heads& positions;
-  source_output& out;
+  ramp amount;
   table_workspace* workspace{};
 };
 

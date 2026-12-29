@@ -54,7 +54,6 @@ struct source_input {
 
   void clear(unsigned n) noexcept;
   void add(const source_output&, const control_values&, const render_slice&) noexcept;
-  double advance(double& clock, double step, unsigned index) const noexcept;
 };
 
 struct noise_random {
@@ -137,7 +136,7 @@ class source_voices {
       std::optional<stroke> playing{};
       stroke previous{};
       double amount{};
-      table_position preview{};
+      oscillator_bank::preview preview{};
       double fading{};
       bool isolated{};
       table_heads heads{};
