@@ -51,7 +51,9 @@ bool asset_name(value id) {
          });
 }
 
-void read_recordings(reader& r, value list, recordings& out, bool samples) {
+void read_recordings(
+    reader& r, value list, recordings& out, bool samples, const recordings* prior
+) {
   constexpr auto reason = "Invalid recording";
   r.list(list, limits::parts * limits::chain * 6, reason, [&](value row) {
     const auto id = get(row, "id");
@@ -80,7 +82,18 @@ void read_recordings(reader& r, value list, recordings& out, bool samples) {
     if (!r.check(valid, reason)) {
       return;
     }
-    r.check(out.emplace(string(id), std::move(item)).second, "Duplicate recording");
+
+    // a full edit can replace one take while other readers are in flight.
+    // share only the rows that still contain the same recording.
+    recording_ptr take = std::move(item);
+    if (prior && samples) {
+      const auto old = prior->find(string(id));
+      if (old != prior->end() && old->second->rate == rate &&
+          old->second->audio == take->audio) {
+        take = old->second;
+      }
+    }
+    r.check(out.emplace(string(id), std::move(take)).second, "Duplicate recording");
   });
 }
 

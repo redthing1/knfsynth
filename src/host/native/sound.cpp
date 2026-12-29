@@ -79,16 +79,16 @@ std::unique_ptr<sound> sound::open(
     std::string bytes,
     const wave_sources& waves,
     sound* previous,
-    const document::table_cache* tables
+    document::editor_material material
 ) {
   if (bytes.size() + waves.reserved() > limits::file_bytes ||
       (previous && !previous->can_link(bytes, waves.reserved()))) {
     return {};
   }
   auto media = previous ? previous->samples : std::make_shared<sample_set>();
-  const document::editor_drawings drawings{.previous = tables, .cycles = waves.cycles()};
-  auto decoded = previous ? document::snapshot(bytes, media->audio, true, drawings)
-                          : document::open(bytes, &media->audio, drawings);
+  material.cycles = waves.cycles();
+  auto decoded = previous ? document::snapshot(bytes, media->audio, true, material)
+                          : document::open(bytes, &media->audio, material);
   if (decoded.error || !decoded.sound) {
     return {};
   }

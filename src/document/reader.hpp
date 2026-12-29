@@ -9,7 +9,9 @@ std::string convert_layout(value root);
 module_kind kind_of(value item);
 bool asset_name(value id);
 
-void read_recordings(reader&, value, recordings&, bool samples);
+void read_recordings(
+    reader&, value, recordings&, bool samples, const recordings* prior = nullptr
+);
 
 struct assets {
   const recordings& available;

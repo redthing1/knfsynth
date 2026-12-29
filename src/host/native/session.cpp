@@ -44,7 +44,11 @@ bool session::revise(std::string file, revision_options options, const wave_sour
     return false;
   }
   auto next = sound::open(
-      selected->kind, std::move(file), waves, options.reuse ? selected.get() : nullptr, &tables
+      selected->kind,
+      std::move(file),
+      waves,
+      options.reuse ? selected.get() : nullptr,
+      {.previous = &tables, .samples = &selected->samples->audio}
   );
   if (!next) {
     return false;
@@ -131,9 +135,11 @@ std::unique_ptr<player::program> session::prepare_audition(
   if (!selected || file.size() + waves.reserved() > limits::file_bytes) {
     return {};
   }
-  const document::editor_drawings drawings{.previous = &tables, .cycles = waves.cycles()};
-  auto next = reuse ? document::snapshot(file, selected->samples->audio, true, drawings)
-                    : document::open(file, nullptr, drawings);
+  const document::editor_material material{
+      .previous = &tables, .cycles = waves.cycles(), .samples = &selected->samples->audio
+  };
+  auto next = reuse ? document::snapshot(file, selected->samples->audio, true, material)
+                    : document::open(file, nullptr, material);
   const bool compatible =
       scope == audition_scope::sound ? selected->same_device(next) : selected->matches(next);
   if (!compatible) {
@@ -190,13 +196,15 @@ bool session::activate(double rate, player::note_listener* listener) {
     return false;
   }
   if (!selected->graph) {
-    const document::editor_drawings drawings{
-        .previous = &tables, .cycles = selected->waves.cycles()
+    const document::editor_material material{
+        .previous = &tables,
+        .cycles = selected->waves.cycles(),
+        .samples = &selected->samples->audio
     };
     auto decoded =
         selected->linked
-            ? document::snapshot(selected->file, selected->samples->audio, true, drawings)
-            : document::open(selected->file, &selected->samples->audio, drawings);
+            ? document::snapshot(selected->file, selected->samples->audio, true, material)
+            : document::open(selected->file, &selected->samples->audio, material);
     selected->graph = std::move(decoded.sound);
     if (!selected->graph) {
       return false;

@@ -8,7 +8,7 @@ result read_file(
     bool play,
     recordings* collected,
     const recordings* previous = nullptr,
-    editor_drawings tables = {},
+    editor_material material = {},
     std::string* converted = nullptr
 ) {
   using namespace detail;
@@ -30,16 +30,16 @@ result read_file(
     if (previous) {
       return {{}, "Unexpected recording data"};
     }
-    read_recordings(decoder, items, loaded, play || collected);
+    read_recordings(decoder, items, loaded, play || collected, material.samples);
     if (decoder.error) {
       return {{}, decoder.error};
     }
   }
 
   assets media{previous ? *previous : loaded, {}};
-  media.previous = tables.previous;
-  media.drawings = tables.supplied;
-  media.cycles = tables.cycles;
+  media.previous = material.previous;
+  media.drawings = material.supplied;
+  media.cycles = material.cycles;
   const bool pair = string(get(root, "format")) == "KNF A/B";
   out.sides = pair ? 2 : 1;
   const auto sides = get(root, "sides");
@@ -89,14 +89,14 @@ result read_file(
 
 } // namespace
 
-result open(std::string_view bytes, recordings* collected, editor_drawings tables) {
-  return read_file(bytes, true, collected, nullptr, tables);
+result open(std::string_view bytes, recordings* collected, editor_material material) {
+  return read_file(bytes, true, collected, nullptr, material);
 }
 
 result snapshot(
-    std::string_view bytes, const recordings& media, bool play, editor_drawings tables
+    std::string_view bytes, const recordings& media, bool play, editor_material material
 ) {
-  return read_file(bytes, play, nullptr, &media, tables);
+  return read_file(bytes, play, nullptr, &media, material);
 }
 
 const char* validate(std::string_view bytes, recordings* collected, std::string* converted) {

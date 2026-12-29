@@ -58,7 +58,7 @@ public:
       std::string,
       const wave_sources& waves = {},
       sound* previous = nullptr,
-      const document::table_cache* tables = nullptr
+      document::editor_material material = {}
   );
   std::string save() const;
   const parameter* find(unsigned id) const noexcept;

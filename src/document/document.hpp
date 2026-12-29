@@ -12,10 +12,11 @@ using table_cache = std::map<std::pair<node_id, stroke>, drawing_data>;
 
 using cycle_rows = std::span<const wavetable::cycle* const>;
 
-struct editor_drawings {
+struct editor_material {
   const table_cache* previous{};
   std::span<const drawing_data> supplied{};
   cycle_rows cycles{};
+  const recordings* samples{};
 };
 
 struct automation_slot {
@@ -45,13 +46,13 @@ struct result {
 };
 
 result open(
-    std::string_view file, recordings* collected = nullptr, editor_drawings tables = {}
+    std::string_view file, recordings* collected = nullptr, editor_material material = {}
 );
 
 // editor snapshots may borrow the current document's immutable recordings.
 // only full documents cross file and project boundaries.
 result snapshot(
-    std::string_view file, const recordings& media, bool play, editor_drawings tables = {}
+    std::string_view file, const recordings& media, bool play, editor_material material = {}
 );
 std::string recording_rows(std::string_view file);
 

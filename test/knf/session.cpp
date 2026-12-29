@@ -190,6 +190,24 @@ void reuse_kit(host::session& session, const std::string& edit) {
   CHECK(session.activate(44100));
   CHECK(first_take() == original);
   CHECK(session.current().save() == edited);
+
+  CHECK(session.revise(edited));
+  session.begin_block();
+  CHECK(first_take() == original);
+
+  auto replaced = edited;
+  constexpr std::string_view tag = R"("pcm":")";
+  for (size_t pos = 0; (pos = replaced.find(tag, pos)) != replaced.npos;) {
+    pos += tag.size();
+    replaced[pos] = replaced[pos] == 'A' ? 'B' : 'A';
+  }
+  CHECK(session.revise(replaced));
+  session.begin_block();
+  CHECK(first_take() != original);
+  CHECK(first_take()->audio != original->audio);
+  CHECK(session.revise(edited));
+  session.begin_block();
+  CHECK(first_take()->audio == original->audio);
 }
 
 void edit_while_holding(host::device kind, const std::string& data) {
