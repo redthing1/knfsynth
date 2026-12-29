@@ -739,13 +739,31 @@ body {
   display: flex;
   justify-content: center;
   align-items: center;
-}
-#top .clear-tap.kf-btn {
-  height: 18px;
-  font-size: 11px;
   min-width: 0;
 }
-#top .clear-tap.kf-btn:hover {
+#top #monitor .kf-btn {
+  height: 22px;
+  color: var(--knf-gold);
+}
+#top #monitor .flat {
+  font-size: 11px;
+  min-width: 0;
+  gap: 6px;
+  padding-inline: 5px;
+}
+#monitor .flat span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#top #monitor .icon {
+  flex: none;
+}
+#top #monitor .icon .kf-icon {
+  width: 13px;
+  height: 13px;
+}
+#top #monitor .kf-btn:hover {
   color: var(--knf-focus);
 }
 :is(#context, .combined-response) .desk-chain {

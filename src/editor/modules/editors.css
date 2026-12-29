@@ -944,11 +944,6 @@
   width: 17px;
   touch-action: none;
 }
-.knf .kf-btn.clear-tap span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .knf .kf-btn.solo {
   min-width: 18px;
   height: 18px;
@@ -969,14 +964,8 @@
   color: var(--knf-case);
   background: var(--knf-gold);
 }
-.knf .kf-btn.icon.monitor[aria-pressed='true'],
-.knf .kf-btn.clear-tap {
+.knf .kf-btn.icon.monitor[aria-pressed='true'] {
   color: var(--knf-gold);
-}
-.knf .kf-btn.clear-tap {
-  max-width: 100%;
-  font-size: 11px;
-  gap: 7px;
 }
 .knf .monitor .kf-icon {
   height: 13px;

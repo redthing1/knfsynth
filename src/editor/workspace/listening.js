@@ -23,6 +23,7 @@ import { harmonicRange, isolate } from '../model/harmonics.js'
 import { inStack } from '../model/stack.js'
 import { contact } from '../model/contact.js'
 import { refresh, live } from './live.js'
+import { open, openField, openPart, selectPad } from './navigation.js'
 
 function setSolo(id) {
   const s = editor.session
@@ -217,6 +218,19 @@ export function monitorName() {
   return [owner?.name, labelFor(m)].filter(Boolean).join(' · ')
 }
 
+function showSignal() {
+  const s = editor.session
+  const m = get(s.monitor) || get(s.solo)
+  if (!m) return
+  if (m.kind === 'pad') {
+    if (m.id !== s.pad) selectPad(m.id)
+    return openPart(s.recentPart)
+  }
+  if (m.kind === 'part') return s.monitor ? openField(m.amp.id, 'level', false) : openPart(m)
+  const source = s.band === 'contact' ? contactOwner(m) : m
+  open(source.id)
+}
+
 function monitorLabel() {
   const slot = $('#monitor')
   if (!slot) return
@@ -235,11 +249,14 @@ function monitorLabel() {
       : solo
         ? 'Clear solo · ' + solo.name
         : 'Return to mix'
-  const clear = short(label, '', () => (m ? listen('') : setSolo(s.solo)), 'flat clear-tap')
-  if (m) clear.append(symbol('headphones'))
-  clear.append(span('', name))
-  clear.append(symbol('close'))
-  slot.replaceChildren(clear)
+  const show = short(
+    'Show ' + name,
+    [m && symbol('headphones'), span('', name)],
+    showSignal,
+    'flat'
+  )
+  const clear = icon(label, 'close', () => (m ? listen('') : setSolo(s.solo)), 'icon clear-tap')
+  slot.replaceChildren(show, clear)
 }
 
 function soloAction(b) {
