@@ -1,5 +1,16 @@
 import { menu } from '../../fabric/controls.js'
-import { div, span, row, head, panel, gap, icon, short } from '../../fabric/elements.js'
+import {
+  div,
+  span,
+  row,
+  head,
+  panel,
+  gap,
+  icon,
+  short,
+  pressed,
+  mark
+} from '../../fabric/elements.js'
 import { canvas } from '../../fabric/plot.js'
 import { openCommands, onContext } from '../../fabric/menu.js'
 import { clamp } from '../../model/patch.js'
@@ -33,9 +44,20 @@ import { waveform } from '../waveform.js'
 
 const frame = (m) => frameData(m)[current(m)]
 
-function pencil(m) {
+function pencil(m, v) {
   const plot = canvas('Shift for a line · Alt to rotate', 'cycle-pencil bipolar')
-  let scale = cycleScale(frame(m).samples)
+  let scale = 1,
+    prior
+  const zoom = short(
+    'Fit quiet frames',
+    '',
+    () => {
+      v.fullScale = !v.fullScale
+      prior = null
+      plot.reactive()
+    },
+    'key cycle-zoom'
+  )
   const previous = cycleTrace(plot, 'cycle-guide')
   const next = cycleTrace(plot, 'cycle-guide')
   const draw = cycleTrace(plot)
@@ -77,18 +99,30 @@ function pencil(m) {
   )
   audioDrop(plot, (file) => loadCycle(m, file))
   onContext(plot, (_, point) => openCommands(plot, 'Frame', frameActions(m), point))
-  return live(plot, () => {
+  live(plot, () => {
     const data = frameData(m),
       i = current(m)
-    if (!plot.hasAttribute('data-active')) scale = cycleScale(data[i].samples)
-    plot.text(scale > 1.001 ? '±' + scale.toFixed(2) : '')
-    previous(data[i - 1]?.samples)
-    next(data[i + 1]?.samples)
+    // keep the vertical ruler fixed under the pen, including the two guides.
+    if (!plot.hasAttribute('data-active') && prior !== data[i].samples) {
+      prior = data[i].samples
+      const fit = cycleScale(prior, true)
+      scale = v.fullScale ? Math.max(1, fit) : fit
+      zoom.hidden = fit >= 1
+      if (!zoom.hidden) {
+        zoom.textContent = '×' + 1 / scale
+        mark(zoom, v.fullScale ? 'Fit quiet frames' : 'Show full scale')
+        pressed(zoom, !v.fullScale)
+      }
+      plot.text(scale > 1.001 ? '±' + scale.toFixed(2) : '')
+    }
+    previous(data[i - 1]?.samples, scale)
+    next(data[i + 1]?.samples, scale)
     draw(data[i].samples, scale)
   })
+  return { plot, zoom }
 }
 
-function tools(m, v) {
+function tools(m, v, zoom) {
   const shape = v.mode === 'Wave'
   const mode = segments(
     'Frame editor',
@@ -122,6 +156,7 @@ function tools(m, v) {
     location,
     tap(m, 'frame'),
     mode,
+    zoom,
     gap(),
     shape && row('cycle-shapes', choices),
     shape &&
@@ -181,10 +216,11 @@ export function tableEditor(m) {
   select(m, current(m))
   const view = harmonicView(m)
   const shape = view.v.mode === 'Wave'
+  const wave = shape && pencil(m, view.v)
   const edit = panel(
     'cycle-edit',
-    tools(m, view.v),
-    shape ? div('cycle-window', pencil(m)) : harmonics(m, view)
+    tools(m, view.v, wave?.zoom),
+    shape ? div('cycle-window', wave.plot) : harmonics(m, view)
   )
   const page = div(
     'cycle-editor',

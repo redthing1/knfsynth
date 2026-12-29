@@ -11,6 +11,7 @@ const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const {
   cycle,
+  cycleScale,
   readPeriod,
   normalize,
   fitCycle,
@@ -33,6 +34,19 @@ function table() {
 }
 
 const wave = (m, seek) => math.waveform({ ...m, seek }, 48000).samples.slice()
+
+test('quiet cycles zoom in steps and drawing keeps the original amplitude scale', () => {
+  const samples = [0, 0.18, 0, -0.12]
+  assert.equal(cycleScale(samples), 1)
+  const scale = cycleScale(samples, true)
+  assert.equal(scale, 0.25)
+  line(samples, { index: 1, value: 1 }, { index: 3, value: -1 }, scale)
+  assert.deepEqual(samples, [0, 0.25, 0, -0.25])
+  assert.equal(cycleScale(samples, true), scale)
+  assert.equal(cycleScale([0, 0], true), 1)
+  assert.equal(cycleScale([1e-5, -1e-5], true), 1 / 64)
+  assert.equal(cycleScale([-1.4, 0.1], true), 1.4)
+})
 
 test('a table preserves phase and relative amplitude between adjacent cycles', () => {
   const { m } = table()

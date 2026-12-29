@@ -20,10 +20,11 @@ const spaced = (waves) =>
   waves.map((samples, i) => ({ at: i / Math.max(1, waves.length - 1), samples }))
 const initialCycles = () => gridOf(spaced(Object.keys(shapes).map((name) => cycle(name))))
 
-export function cycleScale(samples) {
-  let peak = 1
+export function cycleScale(samples, fit = false) {
+  let peak = 0
   for (const v of samples) peak = Math.max(peak, Math.abs(v))
-  return peak
+  if (fit && peak > 0 && peak <= 0.5) return Math.max(1 / 64, 2 ** Math.ceil(Math.log2(peak)))
+  return Math.max(1, peak)
 }
 
 // a phase-aligned crest can be taller than either source. preserve it
