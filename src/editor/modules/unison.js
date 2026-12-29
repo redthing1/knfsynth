@@ -1,14 +1,17 @@
 import { math } from '../../host/wasm/module.js'
-import { stackControls } from '../../knf/patch/catalog.js'
-import { div, gap, row, span } from '../fabric/elements.js'
+import { stackControls, stackTunes } from '../../knf/patch/catalog.js'
+import { cmd, div, gap, row, span } from '../fabric/elements.js'
+import { onContext, openCommands } from '../fabric/menu.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
+import { clearTuning, tunedVoice } from '../model/stack.js'
 import { editor, signal, val } from '../workspace/context.js'
-import { choice, pair, drag, fader } from '../workspace/controls.js'
-import { live, activePlot, cursor } from '../workspace/live.js'
+import { choice, pair, drag, fader, number, segments } from '../workspace/controls.js'
+import { live, activePlot, cursor, refresh } from '../workspace/live.js'
+import { read } from '../workspace/readout.js'
 import { scanMap } from './table/scan.js'
 import { phaseSetting } from './tuning.js'
-import { read } from '../workspace/readout.js'
+import { stackTuning } from './stack_tuning.js'
 
 const resolution = 0.25
 const pitchScale = Math.log1p(stackControls.detune.max / resolution)
@@ -186,25 +189,74 @@ function gesture(plot, m, drawing) {
   )
 }
 
-export function unison(m) {
+function placement(m) {
   const display = div('display')
-  if (m.kind === 'table') {
-    display.append(div('voice-positions', image(m), scanMap(m, 'unison')))
-    const multi = val(m, 'cycles').rows.length > 1
-    const spread = (axis) => pair(m, 'spread' + axis, [span('spread-label', 'Spread '), axis])
-    display.append(row('spread-pairs', spread('X'), multi && spread('Y')))
-  } else display.append(image(m))
-  return row(
-    'module-content stack-content',
-    display,
-    div('voice-weight', span('', 'Outer'), fader(m, 'weight', { caption: '' }), span('', 'Inner')),
-    div(
-      'parameters',
-      pair(m, 'unison', 'Voices', true),
-      phaseStart(m),
-      phaseSetting(m),
-      pair(m, 'scatter'),
-      pair(m, 'wanderRate')
+  if (m.kind !== 'table') {
+    display.append(image(m))
+    return display
+  }
+  display.append(div('voice-positions', image(m), scanMap(m, 'unison')))
+  const multi = val(m, 'cycles').rows.length > 1
+  const spread = (axis) => pair(m, 'spread' + axis, [span('spread-label', 'Spread '), axis])
+  display.append(row('spread-pairs', spread('X'), multi && spread('Y')))
+  return display
+}
+
+export function unison(m) {
+  const state = editor.view.frames
+  const id = m.id + '.unison'
+  const spread = placement(m)
+  const weight = div(
+    'voice-weight',
+    span('', 'Outer'),
+    fader(m, 'weight', { caption: '' }),
+    span('', 'Inner')
+  )
+  const spreadControls = [phaseStart(m), phaseSetting(m), pair(m, 'scatter'), pair(m, 'wanderRate')]
+  const tabs = ['Spread', 'Tune']
+  const mode = segments('Unison view', tabs, tabs[0], (_, i) => show(i))
+  const voices = number(m, 'unison', { arrows: true, format: (n) => '×' + n })
+  const fields = div('parameters', row('stack-mode', mode, voices), ...spreadControls)
+  const body = row('module-content stack-content', spread, weight, fields)
+  let tuning
+  const tuneTab = mode.lastElementChild
+  tuneTab.title = 'Semitones per voice · Shift for fine tuning'
+  live(tuneTab, (tab) => {
+    tab.classList.toggle('tuned', !!tunedVoice(editor.session, m))
+  })
+  onContext(tuneTab, (_, point) =>
+    openCommands(
+      tuneTab,
+      m.name,
+      [cmd('Reset all intervals', () => clearTuning(editor.session, m))],
+      point
     )
   )
+
+  function show(tune, key) {
+    if (tune && !tuning) {
+      tuning = stackTuning(m, (member) => (state[id] = member || 'tune'))
+      weight.before(tuning.scale)
+      fields.append(...tuning.controls)
+    }
+    mode.parameter.set(tune ? 1 : 0, true)
+    for (const el of [spread, ...spreadControls]) el.hidden = !!tune
+    if (tuning) {
+      for (const el of [tuning.scale, ...tuning.controls]) el.hidden = !tune
+    }
+    if (tune) {
+      const member = tuning.show(key)
+      state[id] = member || 'tune'
+    } else state[id] = 'spread'
+    refresh()
+  }
+
+  body.showField = (key) => {
+    if (stackTunes.includes(key)) show(true, key)
+    else if (['phase', 'restart', 'scatter', 'wanderRate', 'spreadX', 'spreadY'].includes(key))
+      show(false)
+  }
+  const initial = state[id] ?? tunedVoice(editor.session, m)
+  if (initial && initial !== 'spread') show(true, initial === 'tune' ? undefined : initial)
+  return body
 }

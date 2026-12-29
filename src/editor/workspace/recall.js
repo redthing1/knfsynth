@@ -2,6 +2,8 @@ import {
   shapes,
   motionTargets,
   defs,
+  canDrive,
+  stackTunes,
   eqBands,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
@@ -152,7 +154,9 @@ function apply(s, v, r) {
     const [id, suffix] = key.split('.')
     if (!editors.has(id)) continue
     if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
-    else if (suffix === 'scope' || suffix === 'peaks') {
+    else if (suffix === 'unison' && canDrive(s.byId.get(id))) {
+      if (x === 'spread' || x === 'tune' || stackTunes.includes(x)) v.frames[id + '.unison'] = x
+    } else if (suffix === 'scope' || suffix === 'peaks') {
       const mode = suffix === 'scope' ? x : x === true ? 'spectrum' : x === 'edit' ? 'peak' : null
       if (scopeMode(s.byId.get(id), mode)) v.frames[id + '.scope'] = mode
     } else if (

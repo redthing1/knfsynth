@@ -19,6 +19,16 @@ export const ratioEntry = {
   }
 }
 
+// accept ratios alongside ordinary semitone and cent entries. a bare
+// number is still an interval in semitones, even between two stops.
+export const intervalEntry = {
+  parse(text) {
+    if (!/[:/]/.test(text)) return
+    const ratio = ratioEntry.parse(text)
+    return ratio > 0 ? 12 * Math.log2(ratio) : NaN
+  }
+}
+
 // the cutoff is a reference at middle C. a resonating return can
 // sound below that frequency. ask the same model the plot uses.
 function pitchAtKey(s, m, field) {

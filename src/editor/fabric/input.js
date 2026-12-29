@@ -119,7 +119,7 @@ function valueGuide(el, touch, horizontal) {
 
 // on a button, small movements still count as a click. once a drag has
 // started, releasing it should never open the button's menu as well.
-function valueDrag(el, { rail, horizontal = false, button = false }) {
+function valueDrag(el, { rail, relative, horizontal = false, button = false }) {
   const p = el.parameter
   let drag = null
   let consume = false
@@ -204,7 +204,7 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
     window.addEventListener('keyup', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
     if (touch) drag.hold = holdMenu(el, el.cancel)
-    if (box && !touch && !e.shiftKey) {
+    if (box && !relative && !touch && !e.shiftKey) {
       const pos = horizontal ? e.clientX - box.left : box.bottom - e.clientY
       const jump = pos - p.fraction() * travel
       if (Math.abs(jump) > dragThreshold) drag.move(jump)
@@ -231,7 +231,7 @@ export function adjustable(button, parameter) {
   return button
 }
 
-function editable(el, { rail, horizontal = false, disabled = false } = {}) {
+function editable(el, { rail, relative, horizontal = false, disabled = false } = {}) {
   const p = el.parameter
   const draw = el.paint
   el.paint = () => {
@@ -247,7 +247,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   el.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical')
   el.setAttribute('aria-valuemin', p.min)
   el.setAttribute('aria-valuemax', p.max)
-  valueDrag(el, { rail, horizontal })
+  valueDrag(el, { rail, relative, horizontal })
   resetGesture(el, () => p)
   el.addEventListener('keydown', (e) => {
     if (!enabled(el) || p.editing || e.ctrlKey || e.metaKey || e.altKey) return

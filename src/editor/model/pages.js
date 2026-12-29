@@ -1,4 +1,10 @@
-import { canDrive, stackControls, tableTravel, bridgeControls } from '../../knf/patch/catalog.js'
+import {
+  canDrive,
+  stackControls,
+  stackTunes,
+  tableTravel,
+  bridgeControls
+} from '../../knf/patch/catalog.js'
 import { isGroupControl } from './scans.js'
 
 const unison = {
@@ -6,7 +12,10 @@ const unison = {
   label: 'Unison',
   also: ['phase', 'restart'],
   dials: ['detune', 'spacing', 'wander', 'stereo', 'width'],
-  owns: (k) => ['width', 'spreadX', 'spreadY'].includes(k) || Object.hasOwn(stackControls, k)
+  owns: (k) =>
+    ['width', 'spreadX', 'spreadY'].includes(k) ||
+    Object.hasOwn(stackControls, k) ||
+    stackTunes.includes(k)
 }
 const scan = {
   id: 'scan',

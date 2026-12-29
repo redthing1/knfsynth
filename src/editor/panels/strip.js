@@ -1,8 +1,8 @@
-import { defs } from '../../knf/patch/catalog.js'
 import { menu, knob as controlKnob, number as controlNumber } from '../fabric/controls.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { div, head, panel, span, gap, pressed, icon, short, cmd } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
+import { offered } from '../model/assignment.js'
 import { address, title, constituents } from '../model/patch.js'
 import { strip as S } from '../model/strip.js'
 import { get, getSource, tint, editor, compactName } from '../workspace/context.js'
@@ -39,7 +39,7 @@ function addMenu() {
   const m = get(editor.view.focus)
   if (!m) return []
   const current = stripPaths()
-  return Object.keys(defs[m.kind])
+  return offered(editor.session, m)
     .map((k) => S.control(editor.session, address(m, k)))
     .filter((c) => c && (!stripState().record || S.eligible(c)))
     .map((c) =>

@@ -31,7 +31,7 @@ export function reader(api) {
     return JSON.parse(decoder.decode(bytes.subarray(updated, bytes.indexOf(0, updated))))
   }
 
-  function checkEdit(patch, files) {
+  function checkEdit(patch, files, portable = (data) => data) {
     const tables = []
     const field = shapes.table.key
     let replaced = 0
@@ -59,7 +59,7 @@ export function reader(api) {
       : 0
     const audio = files.reduce((n, row) => n + row.pcm.length, 0)
     if (graph.length + replaced + extra + audio > limits.fileBytes) {
-      const exact = encoder.encode(JSON.stringify(patch)).length
+      const exact = encoder.encode(JSON.stringify(portable(patch))).length
       if (exact + extra + audio > limits.fileBytes) throw Error('Document too large')
     }
 

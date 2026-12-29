@@ -54,7 +54,13 @@ function knob(
 
 function fader(
   param,
-  { horizontal = false, caption = horizontal ? '' : param.name, length, disabled = false } = {}
+  {
+    horizontal = false,
+    caption = horizontal ? '' : param.name,
+    length,
+    disabled = false,
+    relative = false
+  } = {}
 ) {
   const rail = span('kf-rail')
   const cls = 'kf-fader' + (horizontal ? ' horizontal' : '')
@@ -68,7 +74,7 @@ function fader(
     caption && label(caption)
   )
   if (length) view.style.setProperty('--knf-rail-size', length + 'px')
-  return editable(view, { rail, horizontal, disabled })
+  return editable(view, { rail, relative, horizontal, disabled })
 }
 
 function steps(param, { stacked = false, disabled = false } = {}) {

@@ -24,7 +24,7 @@ import {
   title as patchTitle
 } from './patch.js'
 import { inputUnits } from './oscillators.js'
-import { ratioEntry } from './intervals.js'
+import { intervalEntry, ratioEntry } from './intervals.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
@@ -527,11 +527,11 @@ class Session {
     p?.set(value, true)
     return true
   }
-  alternateUnits(m, key, unit) {
+  alternateUnits(m, key, unit, step) {
     if (m.kind === 'formant' && (key === 'centre' || key === 'bandwidth'))
       return () => scaledUnit('Hz', math.hz(60))
+    if (unit === 'st' && !step) return () => scaledUnit('ct', 100)
     if (m.kind === 'route' && key === 'amount') {
-      if (unit === 'st') return () => scaledUnit('ct', 100)
       return this.alternateUnits(this.byId.get(m.to), m.key)
     }
     // the current stroke can change the oscillator's input mode.
@@ -548,7 +548,8 @@ class Session {
       ...def,
       ...beatSettings(this, m, k),
       ...(def === oscillator.ratio ? ratioEntry : {}),
-      alternate: this.alternateUnits(m, k, def.unit),
+      ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
+      alternate: this.alternateUnits(m, k, def.unit, def.step),
       notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined,
       initial: read(this.p, m, k, scope),
       home: def.initial,

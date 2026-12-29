@@ -10,9 +10,11 @@ const { limits } = require('../../src/knf/patch/catalog.js')
 
 test('read one file at a time and keep same-name revisions distinct', async (t) => {
   const host = fileAccess()
-  const first = media.pack(library.get('relay').open().patch)
-  const next = structuredClone(first)
-  next.main.level = -13
+  const original = library.get('relay').open().patch
+  const revision = structuredClone(original)
+  revision.main.level = -13
+  const first = media.pack(original)
+  const next = media.pack(revision)
   let busy = false
   function file(name, source) {
     return {
@@ -77,8 +79,8 @@ test('read one file at a time and keep same-name revisions distinct', async (t) 
   }))
   assert.deepEqual(matching([lead, variant], { query: 'Lead 2' }), [variant])
   rows[0].open().patch.name = 'Changed'
-  assert.deepEqual(rows[0].open().patch, first)
-  assert.deepEqual(rows[1].open().patch, next)
+  assert.deepEqual(rows[0].open().patch, original)
+  assert.deepEqual(rows[1].open().patch, revision)
   assert.equal((await addFiles(files)).added, 0)
   selection = [saved]
   assert.deepEqual(await host.open(), first)

@@ -52,8 +52,9 @@ export function keyMotion(x, y, initial, locked = false) {
 
 // Give each interval equal travel, including the value we picked up. This
 // lets a drag return to a custom tuning exactly, even between two stops.
-function stepped(p, stops) {
-  const spacing = Math.min(12, Math.max(3, 200 / (stops.length - 1)))
+function stepped(p, stops, travel) {
+  const run = stops.length - 1
+  const spacing = travel ? travel / run : Math.min(12, Math.max(3, 200 / run))
   let index = stops.indexOf(p.value)
   let position = index
   return (pixels) => {
@@ -107,7 +108,7 @@ export function adjustment(p, travel) {
     if (fine !== previous) {
       const distance = fine ? Math.max(normal, 3 * steps * speed(fine)) : normal
       stops = p.stops && !fine ? p.positions() : undefined
-      move = stops ? stepped(p, stops) : continuous(p, distance, fine)
+      move = stops ? stepped(p, stops, travel) : continuous(p, distance, fine)
       previous = fine
     }
     if (pixels) move(pixels)

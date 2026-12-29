@@ -5,6 +5,7 @@ import {
   scansContour,
   defs,
   stackControls,
+  stackTunes,
   tableTravel,
   followScan,
   variationCells
@@ -12,6 +13,7 @@ import {
 import { math } from '../../host/wasm/module.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
 import { wiresFrom } from './oscillators.js'
+import { stackOrder } from './stack.js'
 import { bipolar, motionSource } from './patch.js'
 
 // moving a chain to the stereo bus preserves settings for the return trip.
@@ -19,6 +21,15 @@ import { bipolar, motionSource } from './patch.js'
 export function available(s, m, key) {
   if (m.kind === 'table' && isGroupControl(key) && !s.val(m, 'cycles').group) return false
   return !defs[m.kind]?.[key]?.noteOnly || s.owners.has(m.id)
+}
+
+// a silent member keeps its assignments. only offer sounding positions
+// when adding a new destination from the strip or routing menu.
+export function offered(s, m) {
+  const fields = Object.keys(defs[m.kind])
+  if (!canDrive(m)) return fields
+  const active = stackOrder(s.val(m, 'unison'))
+  return fields.filter((key) => !stackTunes.includes(key) || active.includes(key))
 }
 
 // each operation is monotone in one input while the other is fixed.
@@ -150,7 +161,11 @@ const scanControl = (m, key) =>
 export function tracksUsage(m, key) {
   return (
     (m.kind === 'wire' && key === 'depth') ||
-    (canDrive(m) && (key === 'duty' || Object.hasOwn(stackControls, key) || scanControl(m, key)))
+    (canDrive(m) &&
+      (key === 'duty' ||
+        stackTunes.includes(key) ||
+        Object.hasOwn(stackControls, key) ||
+        scanControl(m, key)))
   )
 }
 
@@ -181,7 +196,10 @@ export function oscillatorUse(s, m, key) {
     if (clock === 3) return { idle: true, label: 'Scan is manual' }
     if (path === 'fade' && clock !== 1) return { idle: true, label: 'Loop only' }
   }
-  if (!Object.hasOwn(stackControls, key)) return
+  const member = stackTunes.includes(key)
+  if (!member && !Object.hasOwn(stackControls, key)) return
+  if (member && !stackOrder(s.val(m, 'unison')).includes(key))
+    return { idle: true, label: 'Outside current stack' }
   if (key === 'wander') return
   if (key === 'wanderRate') {
     if (!s.val(m, 'wander') && !s.targets.has(m.id + '.wander'))

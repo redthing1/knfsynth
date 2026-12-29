@@ -128,7 +128,8 @@ class Parameter {
   }
 
   parse(text, other = this.alternate?.()) {
-    if (this.#parser) return this.#parser(text)
+    const result = this.#parser?.(text)
+    if (result !== undefined) return result
     if (this.options) {
       const i = this.options.findIndex((o) => o.name === text.trim())
       if (i >= 0) return i

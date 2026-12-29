@@ -1,6 +1,14 @@
 import { gridOf } from '../../knf/patch/cycles.js'
 import { documents } from '../../host/wasm/module.js'
-import { limits, optionalPorts, defs, shapes, feedbackPaths } from '../../knf/patch/catalog.js'
+import {
+  limits,
+  optionalPorts,
+  defs,
+  shapes,
+  feedbackPaths,
+  stackTunes,
+  canDrive
+} from '../../knf/patch/catalog.js'
 import { modeShape } from './resonator.js'
 import { clamp, unique, copy, all } from './patch.js'
 
@@ -131,7 +139,21 @@ function sides(data) {
 
 // indexing validates both sides without adding their takes to the editor.
 const inspect = (file) => sides(checked(file))
-const pack = (data) => checked(attach(copy(data)))
+
+// a single oscillator should not write sixteen unused intervals to a
+// sound file. stroke overrides are separate, including an explicit zero.
+function portable(data) {
+  const file = copy(data)
+  for (const patch of file.sides || [file]) {
+    for (const m of models(patch)) {
+      if (!canDrive(m)) continue
+      for (const key of stackTunes) if (m[key] === defs[m.kind][key].initial) delete m[key]
+    }
+  }
+  return file
+}
+
+const pack = (data) => checked(attach(portable(data)))
 
 function pair(a, b, active = 0, view) {
   return { format: 'KNF A/B', version: 1, sides: [a, b], active, view }
@@ -141,7 +163,7 @@ function snapshot(s, view) {
   return attach(pair(s.bank[0].p, s.bank[1].p, s.active, view))
 }
 
-const comparison = (s, view) => checked(copy(snapshot(s, view)))
+const comparison = (s, view) => pack(pair(s.bank[0].p, s.bank[1].p, s.active, view))
 
 function restore(patches, recordings, decoded) {
   // validate the complete document first. a bad second side cannot change
@@ -177,33 +199,39 @@ function restore(patches, recordings, decoded) {
   }
 }
 
-function fillDefaults(p) {
+function* models(p) {
   for (const m of all(p)) {
     const variants = Object.values(m.variants || {})
     const parked = variants.flatMap((v) => v.parked || [])
-    for (const model of [m, ...variants, ...parked]) {
-      if (feedbackPaths[model.kind]) model.fx ??= []
-      const normalize = model.kind === 'body' ? modeShape : model.kind === 'table' ? gridOf : null
-      if (normalize) {
-        const key = shapes[model.kind].key
-        if (Array.isArray(model[key])) model[key] = normalize(model[key])
-        const id = model.id + '.' + key
-        for (const stroke of Object.values(model.locals || p.local)) {
-          if (Array.isArray(stroke[id])) stroke[id] = normalize(stroke[id])
-        }
+    yield m
+    yield* variants
+    yield* parked
+  }
+}
+
+function fillDefaults(p) {
+  for (const model of models(p)) {
+    if (feedbackPaths[model.kind]) model.fx ??= []
+    const normalize = model.kind === 'body' ? modeShape : model.kind === 'table' ? gridOf : null
+    if (normalize) {
+      const key = shapes[model.kind].key
+      if (Array.isArray(model[key])) model[key] = normalize(model[key])
+      const id = model.id + '.' + key
+      for (const stroke of Object.values(model.locals || p.local)) {
+        if (Array.isArray(stroke[id])) stroke[id] = normalize(stroke[id])
       }
-      if ((model.kind === 'amp' || model.kind === 'env') && !Object.hasOwn(model, 'releaseBend')) {
-        model.releaseBend = documents.inheritedRelease(model.curve)
-        const key = model.id + '.curve'
-        const target = model.id + '.releaseBend'
-        for (const stroke of Object.values(model.locals || p.local)) {
-          if (Object.hasOwn(stroke, key) && !Object.hasOwn(stroke, target))
-            stroke[target] = documents.inheritedRelease(stroke[key])
-        }
+    }
+    if ((model.kind === 'amp' || model.kind === 'env') && !Object.hasOwn(model, 'releaseBend')) {
+      model.releaseBend = documents.inheritedRelease(model.curve)
+      const key = model.id + '.curve'
+      const target = model.id + '.releaseBend'
+      for (const stroke of Object.values(model.locals || p.local)) {
+        if (Object.hasOwn(stroke, key) && !Object.hasOwn(stroke, target))
+          stroke[target] = documents.inheritedRelease(stroke[key])
       }
-      for (const key of optionalPorts[model.kind] || []) {
-        if (!Object.hasOwn(model, key)) model[key] = defs[model.kind][key].initial
-      }
+    }
+    for (const key of optionalPorts[model.kind] || []) {
+      if (!Object.hasOwn(model, key)) model[key] = defs[model.kind][key].initial
     }
   }
 }
@@ -221,7 +249,7 @@ function open(input) {
 export function validate(p, other) {
   // the two sides share one file and pay for each unique recording once.
   const data = other ? pair(p, other) : p
-  documents.checkEdit(data, recordings(data))
+  documents.checkEdit(data, recordings(data), portable)
   return p
 }
 

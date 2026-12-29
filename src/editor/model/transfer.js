@@ -5,7 +5,8 @@ import {
   limits,
   oscillator,
   shapes,
-  stackControls
+  stackControls,
+  stackTunes
 } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { choke } from './choke.js'
@@ -90,6 +91,7 @@ function restoreSources(p, bundle, part, share = false) {
 const independent = new Set([
   ...Object.keys(oscillator),
   ...Object.keys(stackControls),
+  ...stackTunes,
   'spreadX',
   'spreadY',
   'sub'

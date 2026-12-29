@@ -4,7 +4,7 @@ import { div, span, row, head, panel, gap, $, short, cmd, icon } from '../fabric
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { hasMotion } from '../model/route_motion.js'
-import { available } from '../model/assignment.js'
+import { available, offered } from '../model/assignment.js'
 import { upstream } from '../model/movements.js'
 import { destinations as patchDestinations, title as patchTitle, isSource, spec } from '../model/patch.js'
 import { get, getSource, part, val, tint, editor, clipboard } from '../workspace/context.js'
@@ -51,10 +51,11 @@ function showLink(link, { created } = {}) {
 }
 
 function connectFrom(from, to) {
-  const items = Object.entries(defs[to.kind]).filter(
-    ([key, def]) => def.span && available(editor.session, to, key)
-  )
-  return items.map(([k, def]) => cmd(def.name, () => showLink(connect(from, to.id, k))))
+  const s = editor.session
+  const fields = defs[to.kind]
+  return offered(s, to)
+    .filter((key) => fields[key].span && available(s, to, key))
+    .map((key) => cmd(fields[key].name, () => showLink(connect(from, to.id, key))))
 }
 
 function targetPath(m) {

@@ -547,6 +547,8 @@ test('A comparison reopens unison and a linked envelope editor at the control be
   const part = s.p.parts[0]
   const src = part.sources[0]
   const env = s.p.mods.find((m) => m.kind === 'env')
+  v.frames[src.id + '.unison'] = 'stackTune3'
+  v.frames[part.amp.id + '.unison'] = 'stackTune4'
   v.pages = new Map([
     [src.id, 'unison'],
     [part.amp.id, 'unison'],
@@ -562,6 +564,7 @@ test('A comparison reopens unison and a linked envelope editor at the control be
     previous: { focus: src.id }
   }
   const next = read(comparison(s, capture(s, v, 'Desk'))).v
+  a.deepEqual(next.frames, { [src.id + '.unison']: 'stackTune3' })
   a.deepEqual([...next.pages], [[src.id, 'unison']])
   a.deepEqual([...next.together.pages], [])
   a.equal(next.focus, env.id)
