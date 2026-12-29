@@ -1,6 +1,7 @@
 #include "knf/player/mixer.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -8,7 +9,8 @@ namespace knf::player {
 
 void stereo_mix::clear(unsigned frames, unsigned count) noexcept {
   dry.clear(frames);
-  for (unsigned i = 0; i < count; ++i) {
+  // the direct input starts each block sharing the dry sum.
+  for (unsigned i = 1; i < count; ++i) {
     inputs[i].clear(frames);
   }
 }
@@ -98,6 +100,7 @@ void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) no
 
 void mixer::begin(unsigned frames, unsigned inputs) noexcept {
   input_count = inputs;
+  direct_is_dry = inputs != 0;
   full.clear(frames, input_count);
   if (selected) {
     isolated.clear(frames, input_count);
@@ -105,6 +108,35 @@ void mixer::begin(unsigned frames, unsigned inputs) noexcept {
   if (audition.probe || probe_gain > 0) {
     tap.clear(frames);
   }
+}
+
+std::span<const group_level> mixer::prepare_outputs(
+    const part_audio& audio, unsigned frames
+) noexcept {
+  const auto outputs = std::span(audio.outputs).first(audio.count);
+  if (!direct_is_dry) {
+    return outputs;
+  }
+
+  // outputs arrive in slot order. even a fading route needs its own sum.
+  if (!outputs.empty()) {
+    const auto& first = outputs.front();
+    if (first.slot == 0 && first.from == 1 && first.to == 1) {
+      return outputs.subspan(1);
+    }
+  }
+
+  const auto separate = [frames](stereo_mix& mix) {
+    auto& direct = mix.inputs[0];
+    std::copy_n(mix.dry.left.begin(), frames, direct.left.begin());
+    std::copy_n(mix.dry.right.begin(), frames, direct.right.begin());
+  };
+  separate(full);
+  if (selected) {
+    separate(isolated);
+  }
+  direct_is_dry = false;
+  return outputs;
 }
 
 void mixer::sum(
@@ -115,14 +147,11 @@ void mixer::sum(
   const auto level_at = [&](frame sample) {
     return audio.level * fade.level(sample) * selection.level(sample);
   };
+
+  const auto outputs = prepare_outputs(audio, time.frames);
   const auto add = [&](stereo_mix& mix, unsigned i, dsp::sample_pair dry) {
     mix.dry.add(i, dry);
-    if (audio.count == 1 && audio.outputs[0].from == 1 && audio.outputs[0].to == 1) {
-      mix.inputs[audio.outputs[0].slot].add(i, dry);
-      return;
-    }
-    for (unsigned n = 0; n < audio.count; ++n) {
-      const auto& output = audio.outputs[n];
+    for (const auto& output : outputs) {
       const double level = output.gain(i * audio.slew);
       mix.inputs[output.slot].add(i, {dry.left * level, dry.right * level});
     }
@@ -209,7 +238,8 @@ void mixer::process_bus(
   auto process = [&](stereo_mix& mix, unsigned slot, const monitor& listen) {
     std::array<insert_renderer<2>::signal, limits::bus> inputs;
     for (unsigned i = 0; i < input_count; ++i) {
-      inputs[i] = {&mix.inputs[i].left, &mix.inputs[i].right};
+      auto& input = direct_is_dry && i == 0 ? mix.dry : mix.inputs[i];
+      inputs[i] = {&input.left, &input.right};
     }
     insert_renderer<2>::block block{
         {&mix.dry.left, &mix.dry.right},

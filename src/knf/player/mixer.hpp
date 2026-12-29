@@ -32,10 +32,11 @@ class mixer {
 
   node_id selected{};
   double solo_gain{}, probe_gain{}, volume{};
-  bool pressed{};
+  bool pressed{}, direct_is_dry{};
   monitor audition;
   handover solo_change, tap_change;
 
+  std::span<const group_level> prepare_outputs(const part_audio&, unsigned frames) noexcept;
   void process_bus(
       std::span<insert>, const shared_controls&, double bpm, unsigned frames
   ) noexcept;

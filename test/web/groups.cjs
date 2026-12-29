@@ -340,6 +340,13 @@ test('multiple sends meet before the insert and follow a part solo', () => {
   mix(321)
   solo(321)
   assert.ok(difference(mix(1536).samples, solo(1536).samples) < 1e-7)
+
+  // diverting a later part must preserve the one already in the solo mix.
+  groups.assign(p, [b], lane)
+  post({ type: 'program', patch: p, solo: a.id })
+  const moved = mix(385)
+  const expected = solo(385)
+  for (const ch of ['samples', 'right']) assert.ok(difference(moved[ch], expected[ch]) < 1e-7)
 })
 
 test('a send and its modulation can belong to just one drum stroke', () => {
