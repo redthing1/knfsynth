@@ -12,7 +12,7 @@ export function preferences(store, paint, unavailable) {
   let values = new Map()
   let warned = false
   const theme = () =>
-    Object.hasOwn(themes, values.get('theme')) ? values.get('theme') : 'graphite'
+    Object.hasOwn(themes, values.get('theme')) ? values.get('theme') : 'flower'
   function set(name, value) {
     if ((values.get(name) ?? '') === value) return
     if (value) values.set(name, value)

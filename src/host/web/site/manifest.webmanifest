@@ -1,10 +1,10 @@
 {
   "name": "KNF",
-  "description": "A flexible modular synthesizer and drum machine for sound design and wave shaping.",
+  "description": "A modular synthesizer for keys and drums.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#121315",
-  "theme_color": "#121315",
+  "background_color": "#110e13",
+  "theme_color": "#110e13",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
