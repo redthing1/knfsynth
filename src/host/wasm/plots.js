@@ -172,6 +172,7 @@ export function plots(api) {
     key = null,
     duration = defs.amp.duration.initial,
     periods = 0,
+    clock = null,
     view = waveView.trace
   ) {
     // the trace includes upstream sources, pitch references and the
@@ -227,7 +228,8 @@ export function plots(api) {
       waveData(m),
       nodeNumber(m.id),
       length,
-      view
+      view,
+      ref(clock)
     )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
@@ -238,7 +240,19 @@ export function plots(api) {
     if (view === waveView.spectrum) {
       const count = new Float32Array(buffer, ptr, 1)[0]
       const peaks = new Float32Array(buffer, ptr + 4, 2 * count)
-      return { peaks, hz: api.wave_pitch() }
+      return { peaks, hz: clock ? api.wave_clock_hz() : api.wave_pitch() }
+    }
+    if (clock) {
+      const span = api.wave_clock_span()
+      const read = (at) => new Float32Array(buffer, at, Math.ceil(span) + 1)
+      return {
+        samples: read(ptr),
+        span,
+        hz: api.wave_pitch(),
+        clockHz: api.wave_clock_hz(),
+        crossings: read(api.wave_crossings()),
+        window: read(api.wave_window())
+      }
     }
     return { samples: new Float32Array(buffer, ptr, length), span, hz: api.wave_pitch() }
   }
@@ -464,11 +478,11 @@ export function plots(api) {
       }
     },
     waveform: sourcePlot,
-    sourceSpectrum(m, rate, inputs = [], key = 60, duration) {
-      return sourcePlot(m, rate, inputs, key, duration, 0, waveView.spectrum)
+    sourceSpectrum(m, rate, inputs = [], key = 60, duration, clock) {
+      return sourcePlot(m, rate, inputs, key, duration, 0, clock, waveView.spectrum)
     },
     captureWave({ tone, rate, inputs, key = 60, duration }) {
-      return sourcePlot(tone, rate, inputs, key, duration, 0, waveView.capture)
+      return sourcePlot(tone, rate, inputs, key, duration, 0, null, waveView.capture)
     },
     blendCycle,
     cycleSpectrum(samples) {

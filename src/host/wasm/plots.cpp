@@ -1152,6 +1152,22 @@ double wave_pitch() KNF_EXPORT(wave_pitch) {
   return wave.frequency;
 }
 
+double wave_clock_hz() KNF_EXPORT(wave_clock_hz) {
+  return wave.clock_hz;
+}
+
+double wave_clock_span() KNF_EXPORT(wave_clock_span) {
+  return wave.span;
+}
+
+const float* wave_crossings() KNF_EXPORT(wave_crossings) {
+  return wave.crossings.data();
+}
+
+const float* wave_window() KNF_EXPORT(wave_window) {
+  return wave.window.data();
+}
+
 unsigned wave_capture_size() KNF_EXPORT(wave_capture_size) {
   return wave.captured.size();
 }
@@ -1166,7 +1182,8 @@ const float* trace(
     unsigned rows,
     node_id id,
     unsigned length,
-    unsigned view
+    unsigned view,
+    node_id clock
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
@@ -1179,7 +1196,8 @@ const float* trace(
       hz,
       duration * .01,
       length,
-      wave_view(view)
+      wave_view(view),
+      clock
   );
 }
 

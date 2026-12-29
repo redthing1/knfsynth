@@ -15,7 +15,10 @@ class waveform {
   unsigned effect_count{};
 
 public:
-  std::array<float, 4097> buffer;
+  static constexpr unsigned capacity = 4097;
+  std::array<float, capacity> buffer;
+  std::array<float, capacity> crossings, window;
+  double clock_hz{}, span{};
   std::vector<float> captured;
   double frequency{};
 
@@ -30,7 +33,8 @@ public:
       double hz,
       double duration,
       unsigned length,
-      wave_view view
+      wave_view view,
+      node_id clock
   );
 };
 

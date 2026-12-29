@@ -78,7 +78,8 @@ const float* waveform::render(
     double hz,
     double duration,
     unsigned length,
-    wave_view view
+    wave_view view,
+    node_id clock
 ) {
   if (!count) {
     sources.clear();
@@ -129,11 +130,32 @@ const float* waveform::render(
     frequency = dsp::tuned_hz(target.model->values, target.reference);
   }
 
+  // show two turns of the selected clock. pitch references may differ
+  // from the key, and an fm input can move individual crossings.
+  clock_hz = 0;
+  if (clock) {
+    const auto it =
+        std::ranges::find(order, clock, [](const auto& item) { return item.node->module.id; });
+    if (it == order.end() || clock == 1 || view == wave_view::capture) {
+      return nullptr;
+    }
+    const auto& timing = settings[it - order.begin()];
+    clock_hz = dsp::tuned_hz(timing.model->values, timing.reference);
+  }
+  const bool show_clock = clock && view == wave_view::trace;
+  if (show_clock) {
+    span = std::clamp(2. * rate / clock_hz, 1., double(buffer.size() - 1));
+    length = unsigned(std::ceil(span)) + 1;
+    std::fill_n(crossings.begin(), length, 0.f);
+    std::fill_n(window.begin(), length, 1.f);
+  }
+
   const auto& tone = output.module.base;
   const double width = tone.has(param::peak_width) ? tone.peak_width() : 0.;
   auto samples = std::span(buffer).first(length);
   if (view == wave_view::spectrum) {
-    samples = peaks.prepare(rate, frequency, width);
+    const double base = clock ? std::min(frequency, clock_hz) : frequency;
+    samples = peaks.prepare(rate, base, width);
   } else if (view == wave_view::capture) {
     if (!(frequency > 0 && hz > 0)) {
       return nullptr;
@@ -206,7 +228,19 @@ const float* waveform::render(
       const auto send = [&](const player::modulation_stop& stop) {
         for (const auto index : stop.wires) {
           const auto& wire = outputs[index];
-          channels[*wire.to].modulation.add(block, m, wire.settings->base, slice);
+          auto& input = channels[*wire.to].modulation;
+          const auto previous = input.window_count;
+          input.add(block, m, wire.settings->base, slice);
+
+          if (show_clock && node->module.id == clock && order[*wire.to].node == &output) {
+            std::copy_n(block.wrap.begin(), frames, crossings.begin() + start);
+            if (input.window_count > previous) {
+              const auto& [track, amount] = input.windows[previous];
+              for (unsigned j = 0; j < frames; ++j) {
+                window[start + j] = float(track->window(j, 0, amount) / (1 + amount));
+              }
+            }
+          }
         }
       };
       mono.modulate(state.mod_fx, stops, io, {.measure = false}, read, send);
