@@ -1,4 +1,5 @@
 #include "knf/player/render.hpp"
+#include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/signal.hpp"
 
@@ -25,8 +26,8 @@ double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
   double release = 0;
   for (const auto& effect : chain) {
     const auto& spec = effect.controls.spec();
-    if (is_ringing_filter(spec.kind()) && spec.values(note.scope).on()) {
-      // a self-oscillating filter can excite the next one until it settles.
+    if (dsp::uses_resonant_circuit(spec.kind()) && spec.values(note.scope).on()) {
+      // each resonant stage can excite the next one until it settles.
       release += dsp::resonance_tail_ms;
     } else if (spec.kind() == module_kind::body || spec.kind() == module_kind::string) {
       const auto& model = spec.values(note.scope);

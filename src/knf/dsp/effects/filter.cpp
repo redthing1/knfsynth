@@ -148,7 +148,7 @@ filter_tuning filter_pitches(const control_values& m, double key, double rate) n
 
 // the trace is the small-signal response. drive compression depends on the played level.
 std::complex<double> filter_response(
-    const control_values& m, double frequency, double key, double rate
+    const control_values& m, double frequency, double key, double rate, cutoff_range played
 ) noexcept {
   if (!m.on() || m.mix() == 0) {
     return 1.;
@@ -162,6 +162,8 @@ std::complex<double> filter_response(
     wet = transistor_response(m, x, at);
   } else if (m.kind() == module_kind::edge) {
     wet = edge_response(m, x, at);
+  } else if (m.kind() == module_kind::rise) {
+    wet = rise_response(m, x, played.damping ? played.high : at, played.damping);
   } else if (m.kind() == module_kind::ladder) {
     wet = ladder_response(m, x, at);
   } else {
@@ -187,7 +189,9 @@ void filter_state::run(
     std::span<const float> driver
 ) noexcept {
   const double base = cutoff(settings, key, rate) / rate;
-  cutoff_motion frequency(base, rate, settings.fm(), depth, driver, peaks.range);
+  // rise measures the corner inside the circuit, after the input has moved it.
+  auto* range = settings.kind() == module_kind::rise ? nullptr : &peaks.range;
+  cutoff_motion frequency(base, rate, settings.fm(), depth, driver, range);
   if (settings.kind() == module_kind::filter) {
     run_svf(select<filter_registers>(circuit), settings, frequency, audio);
   } else if (settings.kind() == module_kind::sweep) {
@@ -196,6 +200,8 @@ void filter_state::run(
     select<transistor_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::edge) {
     select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+  } else if (settings.kind() == module_kind::rise) {
+    select<rise_state>(circuit).run(settings, frequency, audio, peaks.range, rate, gated);
   } else {
     select<ladder_state>(circuit).run(settings, frequency, audio, peaks.input);
   }

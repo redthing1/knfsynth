@@ -212,12 +212,14 @@ export function plots(api) {
     return filterCurve(m, [freq], key, rate)
   }
 
-  function filterStage(m, frequencies, key, rate) {
+  function filterStage(m, frequencies, key, rate, played) {
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)
     let depth = 0
+    const high = played?.high || 0
+    const damping = played?.damping || 0
     for (let i = 0; i < frequencies.length; i++) {
-      const at = api.transfer(type, frequencies[i], key, rate) / 8
+      const at = api.transfer(type, frequencies[i], key, rate, high, damping) / 8
       curve[i * 2] = values[at]
       curve[i * 2 + 1] = values[at + 1]
       depth = values[at + 2]
@@ -225,8 +227,8 @@ export function plots(api) {
     return { curve, depth }
   }
 
-  function filterCurve(m, frequencies, key, rate) {
-    return filterStage(m, frequencies, key, rate).curve
+  function filterCurve(m, frequencies, key, rate, played) {
+    return filterStage(m, frequencies, key, rate, played).curve
   }
 
   function filterReference(frequencies, rate) {
@@ -317,6 +319,7 @@ export function plots(api) {
     levels,
     transfer,
     filterCurve,
+    riseLimit: (hz, lift, rate) => api.rise_limit(hz / rate, lift) * rate,
     filterStage,
     filterReference,
     echo,

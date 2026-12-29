@@ -2,6 +2,7 @@
 
 #include "knf/dsp/effects/edge.hpp"
 #include "knf/dsp/effects/ladder.hpp"
+#include "knf/dsp/effects/rise.hpp"
 #include "knf/dsp/effects/sweep.hpp"
 #include "knf/dsp/effects/transistor.hpp"
 #include "knf/patch/module.hpp"
@@ -23,7 +24,7 @@ struct filter_tuning {
 filter_tuning filter_pitches(const control_values&, double key, double rate) noexcept;
 
 std::complex<double> filter_response(
-    const control_values&, double frequency, double key, double rate
+    const control_values& m, double frequency, double key, double rate, cutoff_range played = {}
 ) noexcept;
 
 struct filter_registers {
@@ -35,7 +36,13 @@ struct filter_registers {
 };
 
 struct filter_state {
-  std::variant<filter_registers, ladder_state, sweep_state, transistor_state, edge_state>
+  std::variant<
+      filter_registers,
+      ladder_state,
+      sweep_state,
+      transistor_state,
+      edge_state,
+      rise_state>
       circuit;
   filter_peaks peaks;
   std::optional<double> depth;

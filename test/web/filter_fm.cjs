@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { filterEngines } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -55,6 +56,7 @@ test('The cutoff follows a signed audio input. Placement, amp delay and source p
   for (const kind of filterEngines) {
     for (const before of [true, false]) {
       const { p, s, fx } = start(kind, before)
+      if (kind === 'rise') fx.lift = 0
       const dry = play(p)()
       const op = filterInputChoice(s, fx, 'new').commit()
       const high = play(p)(4800)
@@ -70,6 +72,30 @@ test('The cutoff follows a signed audio input. Placement, amp delay and source p
       assert.ok(difference(dry.samples, play(p)().samples) < 1e-6, kind)
     }
   }
+})
+
+test('Rise meters the played cutoff after both the input and driver have moved it', () => {
+  const { p, s, fx } = start('rise')
+  fx.lift = 24
+  const read = () => play(p)(4800).info().cutoff[fx.id]
+  const base = fx.cut / 48000
+  const played = read()
+  const ceiling = math.riseLimit(fx.cut, fx.lift, 48000)
+  assert.ok(played.high > 2 * base && played.high < ceiling / 48000)
+  assert.ok(played.damping > 0)
+
+  // the live response uses the damping at the same instant as the highest corner.
+  const hz = played.high * 48000
+  const peak = math.filterCurve(fx, [hz], 60, 48000, played)
+  const still = math.filterCurve(fx, [fx.cut], 60, 48000)
+  assert.ok(Math.hypot(...peak) < Math.hypot(...still) * 0.7)
+  assert.ok(Math.abs(Math.hypot(...peak) * played.damping - 1) < 0.01)
+
+  filterInputChoice(s, fx, 'new').commit()
+  const driven = read()
+  // the driver alone reaches an octave below the knob.
+  assert.ok(driven.low > 0.55 * base && driven.low < base)
+  assert.ok(driven.high > played.high)
 })
 
 test('Filter exchanges keep the input, including across a detour through a drive', () => {

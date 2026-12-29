@@ -114,13 +114,17 @@ void check_sweep() {
   }
 }
 
-void check_folded_energy(control_values m, double frequency = 10541, double cutoff = 16500) {
+void check_folded_energy(
+    control_values m, double frequency = 10541, double cutoff = 16500, double resonance = 73
+) {
   constexpr double rate = 48000;
   // the third harmonic and above lie outside the audible band. bound
   // their folded energy relative to the fundamental at maximum drive.
   m[param::cut] = cutoff;
-  m[param::push] = 36;
-  m[param::q] = 73;
+  if (port(m.kind(), "push")) {
+    m[param::push] = 36;
+  }
+  m[param::q] = resonance;
   const double step = signal::tau * frequency / rate;
   std::array<float, 8192> wave{};
   for (unsigned i = 0; i < wave.size(); ++i) {
@@ -205,7 +209,9 @@ void check_clipped_fm(control_values m) {
   constexpr unsigned lower = 2 * n - (carrier + 7 * driver);
   constexpr unsigned upper = 4 * n - (carrier + 14 * driver);
   m[param::cut] = 9000;
-  m[param::push] = 22;
+  if (port(m.kind(), "push")) {
+    m[param::push] = 22;
+  }
   m[param::q] = 60;
   m[param::fm] = 36;
 
@@ -230,6 +236,42 @@ void check_clipped_fm(control_values m) {
     }
     CHECK(2 * std::norm(folded) < 1e-6 * n * energy);
   }
+}
+
+void check_rise() {
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::rise);
+  m[param::cut] = 1000;
+  m[param::q] = 50;
+  m[param::lift] = 24;
+  check_complex_gain(m);
+  check_folded_energy(m);
+  check_clipped_fm(m);
+
+  // compare gain two octaves above the resting cutoff at two levels.
+  const auto gain = [&](double level) {
+    std::array<float, 3072> tone;
+    for (unsigned i = 0; i < tone.size(); ++i) {
+      tone[i] = float(level * std::sin(signal::tau * i / 12));
+    }
+    filter_state state;
+    state.run(m, 60, rate, {tone});
+    double energy = 0;
+    for (double x : std::span(tone).last(tone.size() / 2)) {
+      energy += x * x;
+    }
+    return std::sqrt(4 * energy / tone.size()) / level;
+  };
+  const double quiet = gain(.004);
+  const double loud = gain(.5);
+  CHECK(quiet < .1 && loud > .6);
+  m[param::sense] = 20;
+  CHECK(std::abs(gain(.05) - loud) < .001);
+  m[param::sense] = -20;
+  CHECK(std::abs(gain(.5) - gain(.05)) > .001);
+  m[param::lift] = 0;
+  CHECK(std::abs(gain(.5) - quiet) < .001);
+  check_folded_energy(m, 19000, 19000, 100);
 }
 
 void check_transistor() {
@@ -671,15 +713,18 @@ void check_effects() {
   check_return();
   check_edge();
   check_edge_motion();
+  check_rise();
   for (auto kind :
        {module_kind::filter,
         module_kind::ladder,
         module_kind::transistor,
         module_kind::sweep,
-        module_kind::edge}) {
+        module_kind::edge,
+        module_kind::rise}) {
     check_filter_fm(kind);
   }
-  for (auto kind : {module_kind::transistor, module_kind::edge, module_kind::sweep}) {
+  for (auto kind :
+       {module_kind::transistor, module_kind::edge, module_kind::sweep, module_kind::rise}) {
     check_filter_wake(kind);
   }
   check_filter_widen();

@@ -212,7 +212,7 @@ const ladderPorts = {
 }
 const ringingFilters = ['sweep', 'transistor', 'edge']
 const resonanceOnset = 90
-const filterEngines = ['filter', 'ladder', ...ringingFilters]
+const filterEngines = ['filter', 'ladder', ...ringingFilters, 'rise']
 const operations = {
   add: 'Add',
   multiply: 'Multiply',
@@ -682,6 +682,15 @@ const defs = {
     widthTrack: { ...bandControls.tracking, name: 'Width tracking' },
     core: { ...range('Core', 30), hint: 'Mix in the fundamental' },
     ...stackControls
+  },
+  rise: {
+    ...filterPorts,
+    lift: number('Lift', 16, 0, 24, 'st', 24, {
+      digits: 1,
+      hint: 'Cutoff rise at high levels'
+    }),
+    sense: { ...db('Sense', 0, -24, 24), hint: 'Raise to open on quieter notes' },
+    trim: filterTrim()
   }
 }
 const labels = {
@@ -700,6 +709,7 @@ const labels = {
   sweep: 'Sweep',
   transistor: 'Transistor',
   edge: 'Edge',
+  rise: 'Rise',
   body: 'Resonator',
   string: 'String',
   drive: 'Drive',

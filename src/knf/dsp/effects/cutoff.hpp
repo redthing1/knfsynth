@@ -15,10 +15,14 @@ inline double prewarp(double normalized) noexcept {
 
 struct cutoff_range {
   double low{1}, high{};
+  double damping{}; // at the highest corner, even when the two move together
 
   void include(cutoff_range other) noexcept {
     low = std::min(low, other.low);
-    high = std::max(high, other.high);
+    if (other.high > high) {
+      high = other.high;
+      damping = other.damping;
+    }
   }
 };
 
@@ -29,7 +33,7 @@ class cutoff_motion {
   double minimum, amount, slew;
   double lower{}, upper{};
   double& depth;
-  cutoff_range& range;
+  cutoff_range* range;
 
 public:
   double base;
@@ -40,7 +44,7 @@ public:
       double semitones,
       std::optional<double>& previous,
       std::span<const float> driver,
-      cutoff_range& measured
+      cutoff_range* measured
   ) noexcept
       : input(driver), minimum(18 / rate), amount(semitones / 12),
         depth(previous ? *previous : previous.emplace(amount)), range(measured),
@@ -74,7 +78,9 @@ public:
   double tune(double octaves) const noexcept {
     const double at =
         std::clamp(base * std::exp2(std::clamp(octaves, -16., 16.)), minimum, frequency_limit);
-    range.include({at, at});
+    if (range) {
+      range->include({at, at});
+    }
     return at;
   }
 };

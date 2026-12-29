@@ -62,7 +62,8 @@ test('a bright parallel blend keeps the circuit phase without a converter notch'
   for (const [kind, hz] of [
     ['transistor', 6100],
     ['edge', 6624],
-    ['sweep', 11488]
+    ['sweep', 11488],
+    ['rise', 8400]
   ]) {
     const p = build('Open')
     const b = addPart(p)

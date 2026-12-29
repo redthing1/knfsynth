@@ -13,6 +13,7 @@ constexpr unsigned cutoff_port = held_port + 1;
 constexpr unsigned ringing_port = cutoff_port + 2;
 constexpr unsigned group_port = ringing_port + 1;
 constexpr unsigned excursion_port = group_port + 3;
+constexpr unsigned damping_port = excursion_port + 2;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -168,6 +169,9 @@ void monitor::filter(node_id id, const dsp::filter_peaks& peak) noexcept {
   if (peak.range.high > 0) {
     record(cutoff_port, id, peak.range.low);
     record(cutoff_port + 1, id, peak.range.high);
+    if (peak.range.damping > 0) {
+      record(damping_port, id, peak.range.damping);
+    }
   }
 }
 

@@ -213,6 +213,10 @@ double zone(int key, int velocity) KNF_EXPORT(zone) {
   return signal::zone(read(module_kind::part), key, velocity);
 }
 
+double rise_limit(double cutoff, double lift) KNF_EXPORT(rise_limit) {
+  return dsp::rise_limit(std::min(cutoff, dsp::frequency_limit), lift);
+}
+
 const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
     filter_pitches
 ) {
@@ -224,15 +228,15 @@ const double* filter_pitches(unsigned kind, double key, double rate) KNF_EXPORT(
   return result.data();
 }
 
-const double* transfer(unsigned kind, double freq, double key, double rate) KNF_EXPORT(
-    transfer
-) {
+const double* transfer(
+    unsigned kind, double freq, double key, double rate, double high, double damping
+) KNF_EXPORT(transfer) {
   const auto k = module_kind(kind);
   if (!is_filter(k)) {
     return nullptr;
   }
   const auto settings = read(k);
-  const auto z = dsp::filter_response(settings, freq, key, rate);
+  const auto z = dsp::filter_response(settings, freq, key, rate, {0, high, damping});
   result = {z.real(), z.imag(), double(dsp::needs_alignment(settings))};
   return result.data();
 }

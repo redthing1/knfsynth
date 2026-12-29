@@ -148,6 +148,7 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort + 13) scan[key].groupHome = value
       else if (type === scanPort + 14) excursion[key] = { low: value }
       else if (type === scanPort + 15) excursion[key].high = value
+      else if (type === scanPort + 16) cutoff[key].damping = value
       else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
