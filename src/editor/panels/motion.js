@@ -1,4 +1,10 @@
-import { modulators, motionProcessors, labels, envelopes } from '../../knf/patch/catalog.js'
+import {
+  stepSources,
+  modulators,
+  motionProcessors,
+  labels,
+  envelopes
+} from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
@@ -15,7 +21,8 @@ import { scopeMark } from '../workspace/readout.js'
 import { combination } from './combine.js'
 import { responsePanel } from './response.js'
 import { repeatPreview } from './repeat.js'
-import { variation } from './variation.js'
+import { stepDestination } from './step_controls.js'
+import { stepRow } from './step_row.js'
 
 function sources() {
   const { p } = editor.session
@@ -25,7 +32,7 @@ function sources() {
   return signals(p).filter((m) => m.id !== 'stackIndex' || stacked || paths(p, m.id).length)
 }
 
-function modHead(m) {
+function modHead(m, units) {
   const n = live(
     short('See where ' + m.name + ' goes', '', () => follow({ from: m.id }), 'flat use-count'),
     (b) => {
@@ -42,6 +49,7 @@ function modHead(m) {
     envelopes.includes(m.kind) ? envelope.start(m) : null,
     m.kind === 'follower' ? choice(m, 'type', { arrows: false }) : null,
     m.kind === 'hold' ? choice(m, 'clock', { arrows: false }) : null,
+    units,
     n,
     power(m),
     menu(m.name + ' actions', () => modActions(m), '', 'plain')
@@ -72,14 +80,15 @@ function outputs(m) {
 }
 
 function modPanel(m, large = false) {
-  const h = modHead(m),
+  const steps = stepSources.includes(m.kind) && stepDestination(m)
+  const h = modHead(m, steps?.picker),
     section = panel('motion-panel inset', h)
   tint(section, m)
   section.dataset.module = m.id
   if (m.kind === 'repeat') {
     section.append(repeatPreview(m))
-  } else if (m.kind === 'variation') {
-    section.append(variation(m))
+  } else if (steps) {
+    section.append(stepRow(m, steps.link))
   } else if (m.kind === 'follower' || motionProcessors.includes(m.kind)) {
     if (motionProcessors.includes(m.kind)) section.classList.add('process-panel')
     section.append(responsePanel(m))

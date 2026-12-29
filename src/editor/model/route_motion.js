@@ -9,10 +9,10 @@ export const hasMotion = (m) => envelopes.includes(m.kind) || m.kind === 'lfo'
 
 // before a key arrives, keep only positions determined by the controls.
 // a velocity or other unknown input can still span a range.
-export function idleScan(s, m, controls) {
+export function idleScan(s, m, controls, input = 'seek') {
   const cache = new Map()
   for (const [key, value] of Object.entries(controls)) cache.set(s.byId.get(key), [value, value])
-  const [low, high] = inputRange(s, m, 'seek', cache)
+  const [low, high] = inputRange(s, m, input, cache)
   if (low !== high) return
   return {
     x: low * 0.01,

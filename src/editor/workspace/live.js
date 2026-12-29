@@ -95,17 +95,19 @@ export function controllersChanged() {
   for (const n of visible) if (n.isConnected) n.scan?.()
 }
 
-export function trackContourInput(node, m, show) {
-  if (m.kind !== 'contour') return
+export function trackScan(node, m, show) {
+  const steps = m.kind === 'steps'
+  if (!steps && m.kind !== 'contour') return
+  const input = steps ? 'level' : 'seek'
   const update = (info = editor.audio?.info) => {
-    if (!drivenContour(m) || !m.on || info?.preview) return show()
+    if ((!steps && !drivenContour(m)) || !m.on || info?.preview) return show()
     const triggered = triggersContour(m)
     if (!triggered && !info?.count) {
       const values = { pressure: pressure.value / 127, wheel: wheel.value / 127 }
-      return show(idleScan(editor.session, m, values))
+      return show(idleScan(editor.session, m, values, input))
     }
     if (!info || (!triggered && info.x[m.id] == null)) return show()
-    const x = triggered ? info.cursor?.[m.id] : signal(m, 'seek', info.controls) * 0.01
+    const x = triggered ? info.cursor?.[m.id] : signal(m, input, info.controls) * 0.01
     if (x == null) return show()
     const read = (id) => (id === 'pressure' ? info.notePressure : info.x[id])
     show({ x, read }, info)

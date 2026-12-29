@@ -29,7 +29,7 @@ export function drawSteps(lane, label, width, controls, level, paint) {
         step(index, a.value + ((value - a.value) * i) / distance)
       }
       step(at, value)
-      paint(changes)
+      paint(changes, a.fine)
       a.index = at
       a.value = value
     }

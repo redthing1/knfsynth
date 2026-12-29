@@ -1,13 +1,22 @@
-.variation-editor {
+.motion-header .step-units {
+  min-width: 0;
+  max-width: min(38%, 128px);
+}
+.step-units span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-editor {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   gap: 6px;
   padding: 7px 9px;
-  container: variation / inline-size;
+  container: steps / inline-size;
 }
 .offset-lane {
+  position: relative;
   --zero: 50%;
   flex: 1;
   display: grid;
@@ -19,6 +28,16 @@
   cursor: crosshair;
   touch-action: none;
   background: var(--knf-panel);
+}
+.step-position {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  margin-left: -2px;
+  width: 4px;
+  height: 5px;
+  background: var(--knf-ink);
+  border-radius: 0 0 2px 2px;
 }
 .offset-cell {
   position: relative;
@@ -85,51 +104,67 @@
 }
 .knf .offset-cell .kf-number {
   position: absolute;
-  inset: 0;
+  top: 100%;
+  left: 0;
   width: 100%;
-  height: 100%;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
+  height: 15px;
+  font-size: 10px;
+  color: var(--knf-muted);
+  cursor: text;
   background: none;
   box-shadow: none;
-  border-radius: 0;
-  text-shadow: 0 1px 3px var(--knf-deep-shadow);
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.offset-cell:is(.sounding, :hover, :focus-within) .kf-number {
   color: var(--knf-ink);
-  white-space: nowrap;
+}
+@container step (width >= 74px) {
+  .offset-index {
+    left: calc(50% - 36px);
+    width: 14px;
+  }
+  .knf .offset-cell .kf-number {
+    left: calc(50% - 21px);
+    width: min(64px, 100% - 16px);
+  }
+}
+@container step (48px <= width < 74px) {
+  .offset-index {
+    display: none;
+  }
 }
 @container step (width < 48px) {
   .knf .offset-cell .kf-number {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .offset-index[data-brief] {
     font-size: 0;
   }
-}
-@container step (width >= 74px) {
-  .knf .offset-cell .kf-number {
-    inset: 100% auto auto calc(50% - 12px);
-    width: 44px;
-    height: 15px;
+  .offset-index[data-brief]::after {
+    content: attr(data-brief);
     font-size: 10px;
-    color: var(--knf-muted);
-    text-shadow: none;
-    cursor: text;
-    pointer-events: auto;
-  }
-  .offset-index {
-    left: calc(50% - 36px);
-    width: 20px;
-  }
-  .knf .route-item .offset-cell .kf-number {
-    left: calc(50% - 22px);
-    width: min(64px, 100% - 16px);
-  }
-  .route-item .offset-index {
-    width: 14px;
+    font-variant-numeric: tabular-nums;
   }
 }
-@container step (width < 64px) {
-  .knf .route-item .offset-cell .kf-number {
-    font-size: 0;
+@container step (width < 25px) {
+  .offset-index[data-brief]::after {
+    font-size: 9px;
   }
+}
+.step-input {
+  flex: 0 1 198px;
+}
+.route-item .step-input {
+  flex-basis: 146px;
+}
+.step-input .kf-number {
+  flex-shrink: 0;
+  --knf-number-width: 46px;
+}
+.step-input .kf-btn {
+  max-width: 110px;
 }
 .knf .offset-tools {
   gap: 4px;
@@ -156,17 +191,17 @@
   place-items: center;
   color: var(--knf-muted);
 }
-@container variation (width < 360px) {
+@container steps (width < 360px) {
   .offset-value:has(+ button + button) {
     visibility: hidden;
   }
 }
-@container variation (width < 300px) {
+@container steps (width < 350px) {
   .offset-value {
     visibility: hidden;
   }
 }
-@container variation (width < 400px) {
+@container steps (width < 400px) {
   .knf .offset-tools .kf-btn {
     padding-inline: 3px;
     font-size: var(--knf-compact);

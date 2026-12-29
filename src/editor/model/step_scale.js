@@ -1,10 +1,11 @@
 import { math } from '../../host/wasm/module.js'
+import { oscillator } from '../../knf/patch/catalog.js'
 import { interval, transfer } from './assignment.js'
 import { spec } from './patch.js'
 
 // The source is shared. Express the effect of this route alone, without
 // baking in other movements or rewriting an offset when a limit clips it.
-export function variationScale(s, link) {
+export function stepScale(s, link) {
   const m = s.byId.get(link.to)
   const d = spec(s.p, m, link.key)
   const target = s.param(m, link.key)
@@ -15,12 +16,13 @@ export function variationScale(s, link) {
 
   // A fixed Via has a known gain. Trim before a moving Via so the steps
   // stay still under the pointer, even when the source scales itself.
-  const { minimum, maximum, at } = transfer(s, link)
+  const { minimum, maximum, signed, at } = transfer(s, link)
   const beforeVia =
     !!link.via && !!s.val(link, 'viaAmount') && (minimum !== maximum || link.via === link.from)
   const via = beforeVia ? 1 : maximum
   const request = (raw) => amount * at(raw / 100, via)
-  const first = request(-100)
+  const start = signed ? -100 : 0
+  const first = request(start)
   const last = request(100)
   if (first === last) return { idle: 'Via at zero' }
 
@@ -39,22 +41,35 @@ export function variationScale(s, link) {
 
   // Negating the bend inverts it. The two endpoints retain the polarity,
   // depth and Via gain, including for a unipolar or inverted connection.
+  const peak = Math.max(Math.abs(first), Math.abs(last))
   const inverse = { curve: -s.val(link, 'curve') }
   function write(y) {
-    const linear = math.response(inverse, offset(y) / last) * last
-    return ((linear - first) / (last - first)) * 200 - 100
+    const linear = math.response(inverse, offset(y) / peak) * peak
+    return start + ((linear - first) / (last - first)) * (100 - start)
   }
 
-  // A cutoff travels in semitones but reads and accepts a frequency or note.
+  // frequency and ratio entries name the result. tuning names an interval.
+  const ratio = d === oscillator.ratio
+  const absolute = d.logPitch || ratio
   function parse(text) {
-    const n = d.logPitch ? interval(d, base, target.parse(text)) : depth.parse(text)
+    const n = absolute ? interval(d, base, target.parse(text)) : depth.parse(text)
     return position(n)
   }
   function format(y, showResult = false) {
-    if (d.logPitch) return target.format(value(y))
+    if (absolute) return target.format(value(y))
     const n = offset(y)
     const trim = (n > 0 ? '+' : '') + depth.format(n)
     return showResult && base ? trim + ' → ' + target.format(value(y), true) : trim
   }
-  return { read, write, format, parse, value, zero, beforeVia }
+  const notes = d.unit === 'st' && height >= 2
+  const stops = ratio
+    ? d.stops.map((v) => position(v - base)).filter((y) => Math.abs(y) <= 100)
+    : []
+  function snap(y) {
+    if (Math.abs(y) >= 100) return y
+    if (notes) return position(Math.round(offset(y)))
+    if (stops.length < 3) return y
+    return stops.reduce((a, b) => (Math.abs(a - y) <= Math.abs(b - y) ? a : b))
+  }
+  return { read, write, format, parse, value, zero, beforeVia, snap, intervals: notes || ratio }
 }

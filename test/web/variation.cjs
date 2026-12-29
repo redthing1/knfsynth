@@ -8,7 +8,7 @@ const { fields, variationModes } = require('../../src/knf/patch/catalog.js')
 const { sourceRange } = require('../../src/editor/model/assignment.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { variationScale } = require('../../src/editor/model/variation.js')
+const { stepScale } = require('../../src/editor/model/step_scale.js')
 
 const mode = (name) => Object.keys(variationModes).indexOf(name)
 
@@ -196,8 +196,8 @@ test('a held offset entered in cents and a cutoff in note names edit one shared 
   const cut = route(p, m, filter, 'cut', 24)
   const s = new Session(p)
   const current = s.byId.get(m.id)
-  const pitch = variationScale(s, s.byId.get(fine.id))
-  const freq = variationScale(s, s.byId.get(cut.id))
+  const pitch = stepScale(s, s.byId.get(fine.id))
+  const freq = stepScale(s, s.byId.get(cut.id))
   assert.equal(pitch.format(pitch.read(-50)), '-4.5 ct')
   s.update(current, 'offset1', pitch.write(pitch.parse('4.5 ct')))
   assert.equal(current.offset1, 50)
@@ -222,14 +222,14 @@ test('negative depth, curved responses and target limits leave other steps intac
     s.update(link, 'scale', scale)
     for (const curve of [-100, 0, 100]) {
       s.update(link, 'curve', curve)
-      const lane = variationScale(s, link)
+      const lane = stepScale(s, link)
       for (const raw of [-100, -70, 0, 37, 100]) {
         assert.ok(Math.abs(lane.write(lane.read(raw)) - raw) < 1e-8)
       }
     }
   }
   s.update(osc, 'cents', 99)
-  const lane = variationScale(s, link)
+  const lane = stepScale(s, link)
   assert.equal(lane.value(lane.read(100)), 100)
   assert.equal(lane.write(Number(lane.zero.toPrecision(13))), 0)
   assert.ok(lane.read(100) > 100)
@@ -238,7 +238,7 @@ test('negative depth, curved responses and target limits leave other steps intac
   assert.equal(lane.format(lane.read(m.offset1)), '-3 ct')
   assert.equal(m.offset2, 100)
   s.update(link, 'amount', 0)
-  assert.ok(variationScale(s, link).idle)
+  assert.ok(stepScale(s, link).idle)
 })
 
 test('a new stroke cycles at local depth, before velocity scales each hit', () => {
@@ -251,10 +251,10 @@ test('a new stroke cycles at local depth, before velocity scales each hit', () =
   assert.equal(s.byId.get(link.from).order, mode('cycle'))
   s.update(link, 'amount', 3)
   link.via = 'velocity'
-  const lane = variationScale(s, link)
+  const lane = stepScale(s, link)
   assert.ok(lane.beforeVia)
   assert.equal(lane.write(lane.parse('150 ct')), 50)
   s.select(pad.id, 'A')
   assert.equal(s.val(link, 'on'), 0)
-  assert.equal(variationScale(s, link).format(50), '+0.1 st')
+  assert.equal(stepScale(s, link).format(50), '+0.1 st')
 })

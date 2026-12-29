@@ -1,0 +1,108 @@
+import { stepCells, variationModes } from '../../knf/patch/catalog.js'
+import { menu, number as readout } from '../fabric/controls.js'
+import { cmd, row, short, span } from '../fabric/elements.js'
+import { fmt } from '../fabric/parameter.js'
+import { incoming, paths, spec, title } from '../model/patch.js'
+import { inputButton } from '../workspace/assignments.js'
+import { editor, get, getSource, param } from '../workspace/context.js'
+import { choice, number } from '../workspace/controls.js'
+
+// choosing units edits the same row through one of its destinations.
+export function stepDestination(m) {
+  const { session, view } = editor
+  const links = paths(session.p, m.id).filter((l) => l.from === m.id)
+  if (!links.length) return {}
+  const selected = view.stepUnits.get(m.id)
+  const link =
+    selected === undefined && links.length === 1 ? links[0] : links.find((l) => l.id === selected)
+
+  const name = (l) => (l ? title(session.p, get(l.to), l.key) : 'Source %')
+  const choices = () =>
+    [undefined, ...links].map((l) => ({
+      name: name(l),
+      current: link === l,
+      action() {
+        if (link === l) return
+        view.stepUnits.set(m.id, l?.id ?? '')
+        editor.redraw.all()
+      }
+    }))
+  const label = link ? spec(session.p, get(link.to), link.key).name : '%'
+  const picker = menu(
+    'Edit steps · ' + name(link),
+    choices,
+    span('', label),
+    'select step-units',
+    'down'
+  )
+  return { picker, link }
+}
+
+function shapes(m, scale) {
+  const keys = stepCells.slice(0, m.slots)
+  const values = keys.map((key) => m[key])
+  const offset = (v) => (scale ? scale.write(v) : v)
+  const low = !scale && m.kind === 'steps' ? 0 : -100
+  const fill = (name, value) =>
+    cmd(name, () => {
+      const s = editor.session
+      s.begin(name + ' · ' + m.name, m)
+      keys.forEach((key, i) => s.update(m, key, value(i)))
+      s.finish()
+    })
+  return [
+    fill(m.kind === 'steps' ? 'Zero' : 'Centre', () => offset(scale?.zero ?? 0)),
+    fill('Alternate', (i) => offset(i % 2 ? 100 : low)),
+    fill('Spread', (i) => offset(low + ((100 - low) * i) / (keys.length - 1))),
+    fill('Scatter', () => offset(Math.round(low + (100 - low) * Math.random()))),
+    fill('Reverse', (i) => values.at(-i - 1)),
+    fill('Rotate right', (i) => values.at(i - 1))
+  ]
+}
+
+function stepInput(m, detail) {
+  if (!detail) {
+    const field = number(m, 'level', { format: (v) => '+' + fmt(v) + ' %' })
+    const { button, source, macro } = inputButton(m, 'level', field, 'Input', true)
+    const hand = macro && number(source, 'value')
+    return row('combine-input step-input', button, hand, field)
+  }
+  const links = incoming(editor.session.p, m.id, 'level')
+  const source = links.length ? getSource(links[0].from) : null
+  const label = links.length > 1 ? source.name + ' +' + (links.length - 1) : source?.name
+  const input = links.length
+    ? short('Edit input · ' + label, span('source-name', label), detail.edit, 'key')
+    : menu('Choose input', detail.choices, '+ Source')
+  const macro = links.length === 1 && source.kind === 'macro'
+  const value = macro ? param(source, 'value') : param(m, 'level')
+  const field = readout(value, macro ? {} : { format: (v) => '+' + fmt(v) + ' %' })
+  field.title = macro ? source.name : 'Input before modulation'
+  return row('combine-input step-input', input, field)
+}
+
+function order(m) {
+  const by = choice(m, 'order', { group: true })
+  const hints = {
+    cycle: 'Next step on each attack · separate cycle per pad',
+    held: 'Held keys keep their places · release one to free it',
+    key: 'Repeat across the keyboard · choose 12 for one octave',
+    rotate: 'Next free voice · skip held positions'
+  }
+  Object.keys(variationModes).forEach((key, i) => (by.children[i].title = hints[key]))
+  return by
+}
+
+export function stepControls(m, { separate, input }, scale) {
+  const by = m.kind === 'steps' ? stepInput(m, input) : order(m)
+  const reading = span('offset-value')
+  const shape = menu('Shape offsets', () => shapes(m, scale()), 'Shape')
+  const tools = row(
+    'offset-tools',
+    by,
+    number(m, 'slots', { arrows: true }),
+    reading,
+    separate && short(separate.name, 'Separate', separate.action),
+    shape
+  )
+  return { tools, shape, reading }
+}

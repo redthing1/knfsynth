@@ -391,11 +391,11 @@
   gap: 6px;
 }
 .route-item.muted .route-summary > :not(:first-child),
-.route-item.muted .variation-editor,
+.route-item.muted .step-editor,
 .route-item.muted .route-response {
   opacity: 0.55;
 }
-.route-item .variation-editor {
+.route-item .step-editor {
   height: 122px;
   padding-top: 2px;
 }

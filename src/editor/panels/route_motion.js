@@ -4,7 +4,7 @@ import { onContext, openCommands } from '../fabric/menu.js'
 import { routeMotion } from '../model/route_motion.js'
 import { editor, get, param, part } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
-import { live, refresh, trackContourInput, triggerAge } from '../workspace/live.js'
+import { live, refresh, trackScan, triggerAge } from '../workspace/live.js'
 import { ask, say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 
@@ -33,7 +33,7 @@ export function motionPlot(link, source) {
   const current = () => routeMotion(s, link, source)
   const owner = part(link.to)
   let active, model, y, dot, guide
-  const scan = trackContourInput(plot, source, (point, info) => {
+  const scan = trackScan(plot, source, (point, info) => {
     const now = info && triggerAge(info, owner) < 0 ? null : model?.reading(point)
     const text = now ? target.format(now.value) : ''
     const end = text === high.textContent || text === low.textContent

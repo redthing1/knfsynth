@@ -11,7 +11,7 @@ import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
 import { choice, drag, number } from '../workspace/controls.js'
 import { inputButton } from '../workspace/assignments.js'
-import { live, trackContourInput } from '../workspace/live.js'
+import { live, trackScan } from '../workspace/live.js'
 import { beatMenu } from './beats.js'
 import { positionText, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
 import { read } from '../workspace/readout.js'
@@ -103,7 +103,7 @@ function paint(plot, m) {
   const line = plot.trace()
   const handles = []
   const position = plot.handle('Position', 'locator')
-  const scan = trackContourInput(plot, m, (point) => position(point?.x ?? -1, 0))
+  const scan = trackScan(plot, m, (point) => position(point?.x ?? -1, 0))
   live(plot, () => {
     const split = heldWidth(m)
     const start = m.line.held[m.line.loop].at * split * 360

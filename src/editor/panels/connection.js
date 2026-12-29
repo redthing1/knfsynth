@@ -66,7 +66,7 @@ export function responseAction(l, visit, kind = 'contour', curve) {
   return cmd(name, () => {
     try {
       const node = editor.session.edit(name, (p) => processResponse(p, l, kind, curve))
-      if (visit) visit(node.id)
+      if (visit) visit(node.id, kind)
       else follow({ from: node.id }, l.id)
     } catch (error) {
       say(error.message)

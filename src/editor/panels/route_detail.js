@@ -1,3 +1,4 @@
+import { stepSources } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
 import { clamp, paths, spec, title } from '../model/patch.js'
@@ -26,7 +27,7 @@ import {
   separateSource
 } from './connection.js'
 import { controlHistory } from './control_trace.js'
-import { variation } from './variation.js'
+import { stepRow } from './step_row.js'
 
 // the dock remains playable. remember a control address so a structural
 // edit can replace the controls under the open panel.
@@ -100,7 +101,7 @@ function visit(target, route, control = '.source') {
 function compact(link, meter) {
   const { origin } = active
   const src = getSource(link.from)
-  const show = (from) => visit({ from }, link.id)
+  const show = (from, kind) => (kind === 'steps' ? select(link) : visit({ from }, link.id))
   const controls = routeControls(link, show, (from) => visit({ from }, link.id, '.via'))
   const draw = responseAction(link, show)
   const count = paths(editor.session.p, src.id).length
@@ -130,7 +131,16 @@ function compact(link, meter) {
     controls.viaLevel && row('via-amount', span('', 'Via'), controls.viaLevel),
     controls.follow
   )
-  const steps = src.kind === 'variation' && variation(src, link, count > 1 && separateSource(link))
+  const input = { to: src.id, key: 'level' }
+  const steps =
+    stepSources.includes(src.kind) &&
+    stepRow(src, link, {
+      separate: count > 1 && separateSource(link),
+      input: {
+        edit: () => visit(input, link.id),
+        choices: () => sourceChoices(input, () => select(link))
+      }
+    })
   const line = tint(div('route-item', main, response, steps), src)
   line.dataset.route = link.id
   more.classList.add('disclosure')
@@ -150,7 +160,7 @@ function expand() {
 
 function select(link, { created } = {}) {
   if (!active) return
-  if (created && getSource(link.from).kind !== 'variation')
+  if (created && !stepSources.includes(getSource(link.from).kind))
     return visit({ from: link.from }, link.id)
   const { box } = active
   const row = $('[data-route="' + link.id + '"]', box)
