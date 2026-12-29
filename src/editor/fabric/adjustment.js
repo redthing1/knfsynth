@@ -27,22 +27,26 @@ export function relativeMotion() {
   }
 }
 
-// lock to the sounding key once an upward slide begins, even when
-// the finger crosses another key on its way out of the keyboard.
-export function keyMotion(x, y, initial) {
-  const slack = 4
-  let pressing = false
+// slide across notes until the finger commits to one. give a pressure
+// gesture some room to drift sideways before it starts bending the note.
+export function keyMotion(x, y, initial, locked = false) {
+  const travel = (pixels, slack) => {
+    const distance = Math.abs(pixels) - slack
+    return distance > 0 ? Math.sign(pixels) * clamp(distance / 80) : 0
+  }
+  let centre = locked ? x : null
   return (nextX, nextY) => {
     const rise = y - nextY
-    const horizontal = Math.abs(nextX - x)
-    const vertical = Math.abs(rise)
-    if (!pressing) {
-      if (Math.max(horizontal, vertical) < slack) return
-      if (horizontal > vertical) return { glide: true }
-      pressing = true
+    if (centre === null) {
+      const across = Math.abs(nextX - x)
+      if (Math.max(across, Math.abs(rise)) < 4) return
+      if (across > Math.abs(rise)) return { glide: true }
+      centre = nextX
     }
-    const travel = Math.sign(rise) * Math.max(0, vertical - slack)
-    return { pressure: clamp(initial + travel / 80) }
+    return {
+      pressure: clamp(initial + travel(rise, 4)),
+      bend: travel(nextX - centre, locked ? 4 : 10)
+    }
   }
 }
 

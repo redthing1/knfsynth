@@ -67,6 +67,7 @@ function shortcuts() {
         ]
       : []),
     [kit ? 'Pads' : 'Notes', playing.toUpperCase().split('').join(' ')],
+    [kit ? 'On a pad' : 'On a key', kit ? '↑ Pressure · ↔ Bend' : '↑ Pressure · then ↔ Bend'],
     ['Shift', kit ? 'Alternate stroke' : 'Soft note'],
     ...(kit ? [] : [['Z · X', 'Octave down · up']]),
     ['Space · Esc', 'Loop · stop all'],

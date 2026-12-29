@@ -22,6 +22,18 @@ test('a finger glides between keys or changes pressure on just the key it holds'
   assert.equal(second(96, 101).pressure, 0.5)
 })
 
+test('a bend belongs to one finger and leaves the pressure axis independent', () => {
+  const note = keyMotion(30, 130, 0)
+  const pad = keyMotion(70, 70, 0.5, true)
+  assert.deepEqual(note(34, 86), { pressure: 0.5, bend: 0 })
+  assert.deepEqual(note(41, 86), { pressure: 0.5, bend: 0 })
+  assert.deepEqual(note(84, 86), { pressure: 0.5, bend: 0.5 })
+  assert.deepEqual(pad(-15, 70), { pressure: 0.5, bend: -1 })
+  assert.deepEqual(note(84, 130), { pressure: 0, bend: 0.5 })
+  assert.deepEqual(note(30, 130), { pressure: 0, bend: 0 })
+  assert.deepEqual(pad(70, 70), { pressure: 0.5, bend: 0 })
+})
+
 test('plot travel changes speed without rescaling the previous gesture', () => {
   const move = relativeMotion()
   assert.equal(move(40, 10, false).dx, 40)

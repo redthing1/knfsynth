@@ -693,21 +693,41 @@
   border-radius: 0 0 2px 2px;
   overflow: hidden;
 }
-.key-pressure {
+.key-touch {
   position: absolute;
   pointer-events: none;
-  top: 4px;
-  bottom: 17px;
-  left: calc(50% - 1px);
-  width: 2px;
-  background: currentColor;
-  transform-origin: bottom;
+  inset: 4px 2px 17px;
 }
-.black .key-pressure {
+.black .key-touch {
   bottom: 4px;
 }
-.pad-key .key-pressure {
-  inset: 3px 4px 3px auto;
+.pad-key .key-touch {
+  inset: 3px 4px;
+}
+.key-touch::before,
+.key-touch::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  background: currentColor;
+}
+.key-touch::before {
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 100%;
+  transform-origin: bottom;
+  transform: scaleY(var(--pressure));
+}
+.pad-key .key-touch::before {
+  left: auto;
+  right: 0;
+}
+.key-touch::after {
+  left: 50%;
+  width: 50%;
+  height: 2px;
+  transform-origin: left;
+  transform: scaleX(var(--bend));
 }
 .knf .note.white {
   background: var(--knf-ivory);

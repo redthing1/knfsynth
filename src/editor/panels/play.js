@@ -109,9 +109,9 @@ function pressFinger(e, target, key, velocity, options) {
   const previous = fingers.get(e.pointerId)
   const id = 'finger' + ++serial
   const value = pressure.value / 127
-  const move = keyMotion(e.clientX, e.clientY, value)
+  const move = keyMotion(e.clientX, e.clientY, value, e.altKey || !!options?.pad)
   const name = options?.pad ? target.textContent : midi(key)
-  fingers.set(e.pointerId, { id, target, move, value, name })
+  fingers.set(e.pointerId, { id, target, move, value, bend: 0, name })
 
   // overlap the two keys so the player can glide without a new attack.
   down(id, key, velocity, options)
@@ -125,16 +125,26 @@ function moveFinger(e, press) {
   if (!change) return
   if (change.glide) return press(e, finger.target)
 
-  const value = change.pressure
-  if (finger.value === value) return
+  const { pressure: value, bend } = change
+  const tuning = bend * 2
+  const bent = bend !== finger.bend
+  if (!bent && value === finger.value) return
+  if (bent) editor.audio.keyTuning(finger.id, tuning)
+  if (value !== finger.value) editor.audio.keyPressure(finger.id, value)
+  finger.bend = bend
   finger.value = value
-  input.keyPressure(finger.id, value)
-  if (!finger.bar) {
-    finger.bar = span('key-pressure')
-    finger.target.append(finger.bar)
+
+  if (!finger.mark) {
+    finger.mark = span('key-touch')
+    finger.target.append(finger.mark)
   }
-  finger.bar.style.transform = 'scaleY(' + value + ')'
-  read(finger.name + ' · Pressure', Math.round(value * 127))
+  finger.mark.style.setProperty('--pressure', value)
+  finger.mark.style.setProperty('--bend', bend)
+  const amount = Math.round(value * 127)
+  if (bend || bent) {
+    const pitch = (tuning > 0 ? '+' : '') + fmt(tuning * 100) + ' ct'
+    read(finger.name, pitch + (amount ? ' · Pressure ' + amount : ''))
+  } else read(finger.name + ' · Pressure', amount)
 }
 
 function playable(node, press) {
@@ -163,7 +173,7 @@ function piano() {
       () => {},
       'note ' + (black ? 'black' : 'white')
     )
-    n.title += ' · Drag up for pressure'
+    n.title += ' · Pressure ↑ · Alt ↔ Bend'
     n.dataset.trigger = key
     n.tabIndex = -1
     n.style.setProperty('--index', white)
@@ -226,7 +236,7 @@ function triggerStrip() {
           'key pad-key'
         )
         padTarget(key, d, alt ? 'B' : 'A')
-        key.title += choke.suffix(d) + ' · Drag up for pressure'
+        key.title += choke.suffix(d) + ' · Pressure ↑ · Bend ↔'
         key.dataset.trigger = d.id + key.dataset.stroke
         return playable(key, (e, previous) => {
           if (!previous) pressFinger(e, key, d.key, padVelocity(d, alt), { pad: d, alt })
@@ -260,7 +270,7 @@ function refreshLoop() {
 }
 
 function clearKeys() {
-  for (const finger of fingers.values()) finger.bar?.remove()
+  for (const finger of fingers.values()) finger.mark?.remove()
   fingers.clear()
   pressedKeys.clear()
   for (const timer of timers.values()) clearTimeout(timer)
@@ -388,7 +398,7 @@ export function raiseFinger(pointer) {
   const finger = fingers.get(pointer)
   if (!finger) return
   fingers.delete(pointer)
-  finger.bar?.remove()
+  finger.mark?.remove()
   up(finger.id)
 }
 
