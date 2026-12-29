@@ -3,6 +3,7 @@
 #include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/phase_match.hpp"

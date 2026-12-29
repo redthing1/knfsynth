@@ -210,6 +210,16 @@ public:
     return raw + amount * (filtered - raw);
   }
 
+  bool dry() const noexcept {
+    return blend.amount == 0;
+  }
+
+  // discard history after the fade. a later wake starts from dry.
+  void retire() noexcept {
+    *this = {};
+    blend.amount = 0;
+  }
+
   // the same traversal around unity for an independently processed path.
   double through(double x) noexcept {
     return down(input.up(x).centres());

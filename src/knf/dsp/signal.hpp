@@ -26,6 +26,32 @@ struct sample_curve {
   static sample_curve through(double left, double centre, double right) noexcept {
     return {centre, .5 * (right - left), centre - .5 * (right + left)};
   }
+
+  double clamped(double lower, double upper) const noexcept {
+    const double span = std::abs(slope) + std::abs(curvature);
+    if (value - span >= lower && value + span <= upper) {
+      return value;
+    }
+
+    // offset the centre of the two triangle-weighted halves to reproduce
+    // the unclipped signal exactly.
+    const double centre = value + curvature / 3;
+    const double width = std::abs(slope);
+    const auto spill = [](double reach, double gap) {
+      if (reach <= gap) {
+        return 0.;
+      }
+      const double length = 1 - gap / reach;
+      return reach * length * length * length / 6;
+    };
+    const auto corner = [&](double boundary) {
+      const double gap = std::abs(centre - boundary);
+      const double bend = centre >= boundary ? curvature : -curvature;
+      return spill(bend + width, gap) + spill(bend - width, gap);
+    };
+    const double clipped = centre < lower ? lower : centre >= upper ? upper : value;
+    return clipped + corner(lower) - corner(upper);
+  }
 };
 
 inline double unit(double x) noexcept {
@@ -206,15 +232,19 @@ inline double modulate(const port_info& port, double base, double amount) noexce
 }
 
 // the [7/6] Padé approximant agrees with tanh to 2e-12 on the unit interval.
-// use the full transfer function outside that range.
+inline auto tanh_fraction(double x) noexcept {
+  const double t = x * x;
+  const double numerator = 135135 + t * (17325 + t * (378 + t));
+  const double denominator = 135135 + t * (62370 + t * (3150 + t * 28));
+  return std::array{x * numerator, denominator};
+}
+
 inline double saturation(double x) noexcept {
   if (std::abs(x) > 1) {
     return std::tanh(x);
   }
-  const double t = x * x;
-  const double numerator = 135135 + t * (17325 + t * (378 + t));
-  const double denominator = 135135 + t * (62370 + t * (3150 + t * 28));
-  return x * numerator / denominator;
+  const auto [n, d] = tanh_fraction(x);
+  return n / d;
 }
 
 inline double protect(double x) noexcept {

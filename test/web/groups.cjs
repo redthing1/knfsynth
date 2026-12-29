@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const strike = require('./support/render.cjs')
-const { play, difference } = require('./support/stereo.cjs')
+const { play, aligned, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -40,6 +40,7 @@ test('two parts drive one common nonlinear insert while the bass goes straight t
   const bass = copy(p)
   bass.parts.splice(0, 2)
   const untouched = render(bass)
+  const matched = aligned(bass)(frames)
   const pair = copy(p)
   pair.parts.pop()
   insert(pair, null, 'drive', drive)
@@ -62,7 +63,7 @@ test('two parts drive one common nonlinear insert while the bass goes straight t
     assert.deepEqual(before[channel], dry[channel])
     assert.deepEqual(heard[channel], together[channel])
     assert.deepEqual(all[channel], still[channel])
-    assert.ok(difference(all[channel], sum(untouched[channel], together[channel])) < 1e-7)
+    assert.ok(difference(all[channel], sum(matched[channel], together[channel])) < 1e-7)
   }
 
   wind.on = 0
@@ -295,7 +296,7 @@ test('dropping the last mixer mid-fade resets direct gain for the next mixer', (
 
 test('multiple sends meet before the insert and follow a part solo', () => {
   const { p, a, b } = chord()
-  const dry = render(p)
+  const dry = aligned(p)(frames)
   const lane = groups.add(p, [], 'Edge')
   const sends = [a, b].map((part) => groups.send(p, part, lane, { level: 100 }))
   const drive = { drive: 20, type: 1, mix: 100 }
@@ -426,14 +427,16 @@ test('a copy can join after a shared effect without sending the whole mix throug
   delete alone.parts[0].sends
   delete alone.parts[0].output
   const raw = render(alone)
+  const matched = aligned(alone)(frames)
 
   for (const ch of ['samples', 'right']) {
-    assert.deepEqual(heard[ch], source[ch])
-    assert.ok(
-      difference(
-        heard[ch],
-        raw[ch].map((v) => v * 0.5)
-      ) < 1e-7
+    assert.deepEqual(
+      source[ch],
+      raw[ch].map((v) => v * 0.5)
+    )
+    assert.deepEqual(
+      heard[ch],
+      matched[ch].map((v) => v * 0.5)
     )
     assert.ok(difference(after[ch], sum(before[ch], heard[ch])) < 1e-7)
   }
@@ -462,6 +465,7 @@ test('successive returns stay on their own inputs as the earlier mix changes', (
   const drive = insert(p, null, 'drive', { drive: 19 })
   const filtered = render(p)
   const snap = groups.addReturn(p, 'Snap', [b])
+  const dry = render(p, groups.feed(b, snap))
   const two = render(p, snap)
   const result = render(p)
   assert.ok(difference(two.samples, one.samples) > 1e-4)
@@ -472,7 +476,7 @@ test('successive returns stay on their own inputs as the earlier mix changes', (
   drive.on = 0
   assert.deepEqual(render(p).samples, base.samples)
   p.bus.at(-1).mix = 100
-  assert.deepEqual(render(p, snap).samples, two.samples)
+  assert.deepEqual(render(p, snap).samples, dry.samples)
   const invalid = copy(p)
   invalid.bus[1].lanes[0].fx.push(invalid.bus.pop())
   assert.throws(() => validate(invalid))

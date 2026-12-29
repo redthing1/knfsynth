@@ -22,7 +22,7 @@ unsigned prepare_chain(std::span<insert> chain, unsigned count) {
     node.processor.prepare(kind, count);
     if (!is_mixer(kind)) {
       // any filter can be exchanging places with a fourfold model.
-      depth += is_filter(kind);
+      depth += is_filter(kind) || dsp::uses_converter(kind);
       continue;
     }
 

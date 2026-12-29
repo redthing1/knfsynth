@@ -71,6 +71,29 @@ test('editing the dry path keeps the same hit through bypass and a filter change
   }
 })
 
+test('Drive Mix follows an independent dry branch through silence and wake', () => {
+  const { patch, part } = strike()
+  const split = insert(patch, part, 'parallel')
+  const drive = insert(patch, split.lanes[1], 'drive', { type: 1, drive: 20, mix: 100 })
+  const branched = play(patch)
+  part.fx = [{ ...drive, mix: 50 }]
+  const mixed = play(patch)
+  for (const [frames, mix] of [
+    [71, 0],
+    [145, 100],
+    [83, 0],
+    [27, 100],
+    [267, 0]
+  ]) {
+    const left = branched(frames)
+    const right = mixed(frames)
+    assert.ok(difference(left.samples, right.samples) < 1e-7)
+    const change = (value) => ({ type: 'panel', changes: [{ id: drive.id, key: 'mix', value }] })
+    left.post(change(mix))
+    right.post(change(mix / 2))
+  }
+})
+
 test('Sweep keeps its attack alongside Edge or Transistor under cutoff FM', () => {
   for (const kind of ['edge', 'transistor']) {
     const { patch, part, pad } = strike(true)

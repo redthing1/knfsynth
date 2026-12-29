@@ -9,8 +9,7 @@
 
 namespace knf::dsp {
 
-double saturate(int type, double x) noexcept;
-
+struct drive_state;
 struct filter_peaks;
 struct filter_slot;
 struct resonator_state;
@@ -72,10 +71,6 @@ struct effect_block {
 };
 
 class effect {
-  struct drive_state {
-    double low{};
-  };
-
   template <typename Model> using pair = std::array<Model, 2>;
 
   channels<

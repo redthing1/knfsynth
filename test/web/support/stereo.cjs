@@ -2,6 +2,10 @@
 const { engine } = require('../setup.cjs')
 const { validate } = require('../../../src/editor/model/material.js')
 
+const { copy } = require('../../../src/editor/model/patch.js')
+const { groups } = require('../../../src/editor/model/groups.js')
+const { insert } = require('../../../src/editor/model/compose.js')
+
 function play(patch, probe, band = '', index = 0) {
   validate(patch)
   const audio = engine(48000)
@@ -18,10 +22,17 @@ function play(patch, probe, band = '', index = 0) {
   }
 }
 
+// a silent parallel insert gives this dry reference the same converter phase.
+function aligned(p) {
+  const reference = copy(p)
+  insert(reference, groups.add(reference, [], 'Empty'), 'drive')
+  return play(reference)
+}
+
 function difference(a, b) {
   let peak = 0
   for (const [i, sample] of a.entries()) peak = Math.max(peak, Math.abs(sample - b[i]))
   return peak
 }
 
-module.exports = { play, difference }
+module.exports = { play, aligned, difference }

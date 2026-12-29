@@ -260,7 +260,7 @@ test('A choke cuts the open-hat tail, changing the trigger key leaves the drum t
   const p = library.get('kit').open().patch,
     open = p.pads[3],
     closed = p.pads[2]
-  p.bus.at(-1).on = 0
+  for (const stage of p.bus) stage.on = 0
   const a = host(p)
   a.post({ type: 'solo', id: open.id })
   a.on(46, 'a', 118, { pad: open.id })
@@ -371,6 +371,7 @@ test('A damping gesture bends the ringing body, including while listening to tha
 test('A live edit can renumber choke groups without retargeting the open hat', () => {
   const p = library.get('kit').open().patch
   const [kick, , shut, open] = p.pads
+  for (const stage of p.bus) stage.on = 0
   const a = host(p)
   a.post({ type: 'solo', id: open.id })
   a.on(open.key)

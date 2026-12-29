@@ -68,29 +68,7 @@ public:
   }
 
   double tune(const signal::sample_curve& p) const noexcept {
-    const double span = std::abs(p.slope) + std::abs(p.curvature);
-    if (p.value - span >= lower && p.value + span <= upper) {
-      return tune(p.value);
-    }
-
-    // only average where a pitch ramp crosses a limit. offset its centre
-    // so the two triangle-weighted halves reproduce unclipped fm exactly.
-    const double centre = p.value + p.curvature / 3;
-    const double width = std::abs(p.slope);
-    const auto spill = [](double reach, double gap) {
-      if (reach <= gap) {
-        return 0.;
-      }
-      const double length = 1 - gap / reach;
-      return reach * length * length * length / 6;
-    };
-    const auto corner = [&](double boundary) {
-      const double gap = std::abs(centre - boundary);
-      const double bend = centre >= boundary ? p.curvature : -p.curvature;
-      return spill(bend + width, gap) + spill(bend - width, gap);
-    };
-    const double pitch = centre < lower ? lower : centre >= upper ? upper : p.value;
-    return tune(pitch + corner(lower) - corner(upper));
+    return tune(p.clamped(lower, upper));
   }
 
   double tune(double octaves) const noexcept {

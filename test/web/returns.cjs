@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { library } = require('./setup.cjs')
-const { play, difference } = require('./support/stereo.cjs')
+const { play, aligned, difference } = require('./support/stereo.cjs')
 const { build, create } = require('../../src/editor/model/create.js')
 const {
   addMod,
@@ -62,6 +62,7 @@ test('a source can send its spectrum to several returns ahead of the part insert
   const m = b.sources[0]
   p.main.level = -21
   const original = play(p)(5639)
+  const matched = aligned(p)(5639)
   const first = groups.addReturn(p, 'Low')
   const second = groups.addReturn(p, 'High')
   const rest = groups.send(p, b, first, { from: m.id, outlet: 'rest', level: 100 })
@@ -70,14 +71,14 @@ test('a source can send its spectrum to several returns ahead of the part insert
   assert.equal(groups.send(p, b, first, { from: m.id, outlet: 'rest' }), rest)
   assert.deepEqual(groups.connections(p, first), [rest, full])
   addSource(p, b, 'osc', { pitch: 17 })
-  insert(p, b, 'drive', { drive: 29 })
+  const drive = insert(p, b, 'drive', { drive: 29 })
   const low = play(p, rest)(5639),
     high = play(p, band)(5639),
     reed = play(p, full)(5639)
   for (const channel of ['samples', 'right']) {
     assert.ok(peak(high[channel]) > 1e-5)
     assert.ok(peak(low[channel]) > 1e-5)
-    assert.ok(difference(original[channel], reed[channel]) < 1e-7)
+    assert.ok(difference(matched[channel], reed[channel]) < 1e-7)
     assert.ok(difference(reed[channel], sum(low[channel], high[channel])) < 1e-7)
   }
   const all = play(p)(5639)
@@ -85,6 +86,11 @@ test('a source can send its spectrum to several returns ahead of the part insert
   const pair = play(p)(5639)
   for (const channel of ['samples', 'right'])
     assert.ok(difference(all[channel], sum(pair[channel], reed[channel])) < 1e-7)
+  drive.on = 0
+  full.on = 1
+  const direct = play(p, full)(5639)
+  for (const channel of ['samples', 'right'])
+    assert.ok(difference(original[channel], direct[channel]) < 1e-7)
 })
 
 test('a send follows the chosen source through split, duplicate and delete', () => {

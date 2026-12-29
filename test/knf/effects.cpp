@@ -1,5 +1,6 @@
 #include "check.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/resonator.hpp"
@@ -135,6 +136,38 @@ void check_folded_energy(control_values m, double frequency = 10541, double cuto
     power += wave[i] * wave[i];
   }
   CHECK(power > 1 && residual < 1e-4 * power);
+}
+
+void check_drive(int type) {
+  // only dc and the fundamental fit below nyquist. asymmetry can
+  // create a mean under load but must leave a silent input alone.
+  constexpr unsigned n = 1024;
+  constexpr double step = signal::tau * 293 / n;
+  auto m = defaults(module_kind::drive);
+  m[param::type] = type;
+  m[param::drive] = 18;
+  m[param::tone] = 13500;
+  m[param::mix] = 100;
+  drive_state drive;
+  std::array<float, 2 * n> audio{};
+  drive.run(m, 48000, audio);
+  CHECK(std::ranges::all_of(audio, [](float x) { return x == 0; }));
+
+  for (unsigned i = 0; i < audio.size(); ++i) {
+    audio[i] = float(.42 * std::sin(i * step));
+  }
+  drive.run(m, 48000, audio);
+
+  double power = 0, dc = 0;
+  std::complex<double> fundamental{};
+  for (unsigned i = 0; i < n; ++i) {
+    const double sample = audio[n + i];
+    power += sample * sample;
+    dc += sample;
+    fundamental += sample * std::polar(1., step * i);
+  }
+  const double folded = power - (dc * dc + 2 * std::norm(fundamental)) / n;
+  CHECK(power > 1 && folded < 1e-6 * power);
 }
 
 void check_ladder() {
@@ -614,6 +647,7 @@ void check_chorus() {
 void check_effects() {
   for (int type = 0; type < 4; ++type) {
     CHECK(saturate(type, 0) == 0);
+    check_drive(type);
   }
 
   check_modes();

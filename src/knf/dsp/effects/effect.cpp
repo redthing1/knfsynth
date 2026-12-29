@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
@@ -10,38 +11,6 @@
 #include <utility>
 
 namespace knf::dsp {
-double saturate(int type, double x) noexcept {
-  switch (type) {
-  case 1:
-    return signal::sine(x * .23);
-  case 2: {
-    constexpr double bias = .47;
-    return signal::saturation(x * .85 + bias) - signal::saturation(bias);
-  }
-  case 3:
-    return std::clamp(x, -.8, .8);
-  default:
-    return signal::saturation(x);
-  }
-}
-
-namespace {
-void drive(
-    double& low, const control_values& settings, double rate, std::span<float> audio
-) noexcept {
-  const double input = signal::gain(settings.drive());
-  const double output = signal::gain(settings.trim());
-  const double coefficient = 1 - std::exp(-signal::tau * settings.tone() / rate);
-  const double mix = settings.mix() * .01;
-
-  for (auto& sample : audio) {
-    const double wet = saturate(int(settings.type()), sample * input);
-    low += coefficient * (wet - low);
-    sample = float(sample + mix * (low * output - sample));
-  }
-}
-
-} // namespace
 
 void return_gain::combine(
     const control_values& settings,
@@ -188,7 +157,7 @@ void effect::process(
         string.run(m, key, rate, block.samples(0), right);
       },
       [&](pair<drive_state>& sides) {
-        each(sides, [&](auto& shaper, auto audio) { drive(shaper.low, m, rate, audio); });
+        each(sides, [&](auto& shaper, auto audio) { shaper.run(m, rate, audio); });
       },
       [&](pair<return_gain>& sides) {
         for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
