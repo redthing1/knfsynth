@@ -125,13 +125,14 @@ export function plots(api) {
     return Array.from(new Float32Array(buffer, ptr, a.samples.length))
   }
 
-  function waveform(
+  function sourcePlot(
     m,
     rate,
     inputs = [],
     key = null,
     duration = defs.amp.duration.initial,
-    periods = 0
+    periods = 0,
+    spectrum = false
   ) {
     function ref(id) {
       if (!id) return 0
@@ -168,10 +169,16 @@ export function plots(api) {
       duration,
       waveData(m),
       nodeNumber(m.id),
-      length
+      length,
+      spectrum
     )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
+    if (spectrum) {
+      const count = new Float32Array(buffer, ptr, 1)[0]
+      const peaks = new Float32Array(buffer, ptr + 4, 2 * count)
+      return { peaks, hz: api.wave_pitch() }
+    }
     return { samples: new Float32Array(buffer, ptr, length), span, hz: api.wave_pitch() }
   }
 
@@ -286,7 +293,10 @@ export function plots(api) {
   }
 
   return {
-    waveform,
+    waveform: sourcePlot,
+    sourceSpectrum(m, rate, inputs = [], key = 60, duration) {
+      return sourcePlot(m, rate, inputs, key, duration, 0, true)
+    },
     blendCycle,
     cycleSpectrum(samples) {
       writeCycle(0, { at: 0, samples })

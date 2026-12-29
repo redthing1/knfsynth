@@ -38,7 +38,8 @@ const float* waveform::render(
     double rate,
     double hz,
     double duration,
-    unsigned length
+    unsigned length,
+    bool spectrum
 ) {
   if (!count) {
     sources.clear();
@@ -63,13 +64,12 @@ const float* waveform::render(
   if (length < 2 || length > buffer.size()) {
     return nullptr;
   }
-  const auto samples = std::span(buffer).first(length);
 
   // connected oscillators share a key and time window. a lone shape
   // editor normalizes pitch so warp and the sub cycle stay visible.
   if (hz <= 0 && kind != module_kind::noise) {
     const double periods = kind == module_kind::osc ? 2. : 1.;
-    hz = periods * rate / (samples.size() - 1);
+    hz = periods * rate / (length - 1);
     output.module.base[param::pitch] = output.module.base[param::cents] = 0;
     output.module.base[param::ratio] = 1;
   }
@@ -88,6 +88,8 @@ const float* waveform::render(
     frequency = dsp::tuned_hz(target.model->values, target.reference);
   }
 
+  const auto samples =
+      spectrum ? peaks.prepare(rate, frequency) : std::span(buffer).first(length);
   std::vector<channel> channels(order.size());
   dsp::noise_source noise;
   dsp::source_output block;
@@ -130,7 +132,7 @@ const float* waveform::render(
     }
     std::copy_n(block.audio.begin(), frames, samples.begin() + start);
   }
-  return samples.data();
+  return spectrum ? peaks.measure(rate) : samples.data();
 }
 
 } // namespace knf::host::plots

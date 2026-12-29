@@ -666,13 +666,21 @@ const float* trace(
     double duration,
     unsigned rows,
     node_id id,
-    unsigned length
+    unsigned length,
+    bool spectrum
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
   return wave.render(
-      oscillator(module_kind(kind), id, rows), follows, count, rate, hz, duration * .01, length
+      oscillator(module_kind(kind), id, rows),
+      follows,
+      count,
+      rate,
+      hz,
+      duration * .01,
+      length,
+      spectrum
   );
 }
 

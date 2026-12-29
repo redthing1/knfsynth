@@ -1,5 +1,6 @@
 #pragma once
 
+#include "host/wasm/peaks.hpp"
 #include "knf/patch/patch.hpp"
 
 namespace knf::host::plots {
@@ -7,6 +8,7 @@ namespace knf::host::plots {
 // one editor query owns its sources and returns a borrowed, pre-fader trace.
 class waveform {
   std::vector<generator> sources;
+  source_peaks peaks;
 
 public:
   std::array<float, 4097> buffer;
@@ -20,7 +22,8 @@ public:
       double rate,
       double hz,
       double duration,
-      unsigned length
+      unsigned length,
+      bool spectrum
   );
 };
 

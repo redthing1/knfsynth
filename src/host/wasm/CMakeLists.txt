@@ -5,6 +5,7 @@ add_executable(knf_web
   memory.cpp
   tables.cpp
   keyboard.cpp
+  peaks.cpp
   plots.cpp
   waveform.cpp
 )

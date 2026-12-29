@@ -97,6 +97,46 @@ test('plot queries stay independent of a sounding instrument', () => {
   assert.deepEqual(render(players[1]), expected)
 })
 
+test('source peaks measure the tuned note and keep a fixed gain scale through cancellation', () => {
+  const osc = create('osc', 'n1', 'Wave', { shape: 0, width: 0 })
+  for (const rate of [44100, 48000, 96000]) {
+    for (const key of [12, 33, 60, 81, 108]) {
+      const { hz, peaks } = math.sourceSpectrum(osc, rate, [], key)
+      assert.equal(peaks.length, 2)
+      assert.equal(hz, math.hz(key))
+      assert.ok(Math.abs(peaks[0] / hz - 1) < 0.002)
+      assert.ok(Math.abs(peaks[1]) < 0.05)
+    }
+  }
+
+  const saw = { ...osc, shape: 2, skew: 50 }
+  const reference = math.sourceSpectrum(saw, 48000, [], 69).peaks.slice()
+  const { peaks } = math.sourceSpectrum({ ...saw, pulseMix: -100, duty: 50 }, 48000, [], 69)
+  assert.ok(Math.abs(reference[0] - 440) < 1)
+  assert.ok(Math.abs(peaks[0] - 880) < 1)
+  assert.ok(Math.abs(peaks[1] - reference[3]) < 0.05)
+  assert.ok(Math.abs(peaks[2] - 1760) < 1)
+})
+
+test('a linked spectrum shows the sum and difference even when the carrier fader is closed', () => {
+  const carrier = create('osc', 'n1', 'Sine', { shape: 0, width: 0, level: 0 })
+  const mod = create('osc', 'n2', 'Ring', { shape: 0, width: 0, ratio: 3, depth: 20 })
+  mod.link = defs.osc.link.options.indexOf('Ring mod')
+  mod.to = carrier.id
+  const { peaks } = math.sourceSpectrum(carrier, 48000, [mod], 69)
+  assert.equal(peaks.length, 6)
+  assert.ok(Math.abs(peaks[2] - 880) < 1)
+  assert.ok(Math.abs(peaks[4] - 1760) < 1)
+  for (const db of [peaks[3], peaks[5]]) assert.ok(Math.abs(db + 20) < 0.05)
+
+  for (const kind of ['table', 'pulse']) {
+    const model = create(kind, 'n1', 'Wave', { ratio: 2 })
+    const result = math.sourceSpectrum(model, 48000, [], 69)
+    assert.equal(result.hz, 880)
+    assert.ok(Math.abs(result.peaks[0] - 880) < 1)
+  }
+})
+
 test('connected waves share two key periods even when only part of a bass cycle fits the usual trace', () => {
   const bar = create('osc', 'n1', 'Bar', { shape: 0, width: 0 })
   const tine = create('osc', 'n2', 'Tine', { shape: 0, width: 0, ratio: 3 })
