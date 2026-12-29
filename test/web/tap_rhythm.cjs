@@ -35,6 +35,46 @@ test('One trip fits the written bar, including the swing of an odd-length pickup
   assert.equal(second.tapLevel8, 0)
 })
 
+test('Melody tunes from the first accent before wrapping the downbeat to End', () => {
+  const seq = {
+    bpm: 125,
+    steps: 16,
+    swing: 0,
+    events: [
+      { ...note(4, 91), key: 67 },
+      { ...note(0, 76), key: 64 },
+      { ...note(12, 70), key: 31 },
+      { ...note(0, 97), key: 60 },
+      { ...note(8, 80), key: 86 }
+    ]
+  }
+  const [
+    {
+      phrases: [phrase]
+    }
+  ] = tapRhythms({ seq, pads: [] })
+  const melody = rhythmLevels(phrase, true)
+  const rhythm = rhythmLevels(phrase)
+  assert.deepEqual(
+    [melody.tapTune1, melody.tapTune2, melody.tapTune3, melody.tapTune8],
+    [7, 14, -17, 0]
+  )
+  for (const [key, value] of Object.entries(melody)) {
+    assert.equal(rhythm[key], key.startsWith('tapTune') ? 0 : value)
+  }
+  const p = library.get('knock').open().patch
+  const s = new Session(p)
+  const m = s.p.bus.find((n) => n.kind === 'echo')
+  const edit = drawingChoice(s, m, 'Melody', melody)
+  assert.equal(edit.key, 'tapTune1')
+  const heard = edit.choice.hear().patch
+  assert.equal(m.tapTune1, 0)
+  assert.equal(edit.choice.commit().tapTune1, 7)
+  assert.deepEqual(s.p, heard)
+  s.undo()
+  assert.equal(s.byId.get(m.id).tapTune1, 0)
+})
+
 test('A continuous roll offers every strike, without empty choices or lost upbeats', () => {
   const seq = {
     bpm: 170,

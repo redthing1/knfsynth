@@ -519,8 +519,11 @@ export function drawingChoice(s, target, name, values) {
     for (const [k, value] of changes) write(p, m, k, value, scope)
     return m
   }
-  const key =
-    target.kind === 'echo' ? delayTaps.find((t) => values[t.level])?.level : changes[0]?.[0]
+  let key = changes[0]?.[0]
+  if (target.kind === 'echo') {
+    const audible = delayTaps.filter((t) => values[t.level])
+    key = audible.find((t) => values[t.tune])?.tune ?? audible[0]?.level
+  }
   return {
     name,
     key,
