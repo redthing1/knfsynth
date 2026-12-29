@@ -50,7 +50,7 @@ import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
 import { showParam } from './readout.js'
 import { recall } from './recall.js'
 import { resizeSurface } from './resize.js'
-import { changeHistory, historyButtons, renderTop } from './toolbar.js'
+import { changeHistory, historyButtons, monitorLabel, renderTop } from './toolbar.js'
 
 const views = recall.layouts
 
@@ -387,6 +387,7 @@ export const start = (host) => {
     editors: workspace,
     context,
     toolbar: renderTop,
+    monitor: monitorLabel,
     dock: lower,
     routes: routeDetail.open,
     pattern: showPattern

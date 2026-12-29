@@ -37,7 +37,7 @@ import { get, part, partName, val, editor, contactOwner, harmonicSelection } fro
 import { level, power } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
-import { listen, tap as viewTap, monitorLabel, solo, followSelection } from './listening.js'
+import { listen, tap as viewTap, solo, followSelection } from './listening.js'
 import { live, paintControls, refresh } from './live.js'
 import {
   closeDrawing,
@@ -403,7 +403,7 @@ function swapEditor(id) {
   restore()
 
   read()
-  if (editor.session.monitor === id) monitorLabel()
+  if (editor.session.monitor === id) editor.redraw.monitor()
   if (['Routes', 'Pattern', 'Motion', 'Repeat'].includes(v.aux)) lower()
   else refreshStrip()
   refresh()

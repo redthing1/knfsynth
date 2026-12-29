@@ -4,15 +4,15 @@ import { menu } from '../fabric/controls.js'
 import { div, span, row, pressed, id, $, $$, icon, short, cmd } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
-import { editor } from './context.js'
+import { editor, get, contactOwner } from './context.js'
 import { segments } from './controls.js'
 import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
 import { settings } from './settings.js'
-import { monitorLabel } from './listening.js'
+import { listen, monitorName, setSolo } from './listening.js'
 import { captureActions, captureButton, catchButton, showCapture } from './capture.js'
 import { ask, say } from './messages.js'
-import { setView } from './navigation.js'
+import { setView, open, openField, openPart, selectPad } from './navigation.js'
 import { read, readout } from './readout.js'
 import { recall } from './recall.js'
 import { browse } from '../library/browser.js'
@@ -130,6 +130,47 @@ function renderTop() {
   monitorLabel()
 }
 
+function showSignal() {
+  const s = editor.session
+  const m = get(s.monitor) || get(s.solo)
+  if (!m) return
+  if (m.kind === 'pad') {
+    if (m.id !== s.pad) selectPad(m.id)
+    return openPart(s.recentPart)
+  }
+  if (m.kind === 'part') return s.monitor ? openField(m.amp.id, 'level', false) : openPart(m)
+  const source = s.band === 'contact' ? contactOwner(m) : m
+  open(source.id)
+}
+
+function monitorLabel() {
+  const slot = $('#monitor')
+  if (!slot) return
+  const { session: s } = editor
+  const m = get(s.monitor),
+    solo = get(s.solo)
+  slot.hidden = !m && !solo
+  if (slot.hidden) {
+    slot.replaceChildren()
+    return
+  }
+  const name = m ? monitorName() : 'Solo · ' + solo.name
+  const label =
+    m && solo
+      ? 'Return to solo · ' + solo.name
+      : solo
+        ? 'Clear solo · ' + solo.name
+        : 'Return to mix'
+  const show = short(
+    'Show ' + name,
+    [m && symbol('headphones'), span('', name)],
+    showSignal,
+    'flat'
+  )
+  const clear = icon(label, 'close', () => (m ? listen('') : setSolo(s.solo)), 'icon clear-tap')
+  slot.replaceChildren(show, clear)
+}
+
 function historyButtons() {
   const s = editor.session
   for (const [id, list] of [
@@ -143,4 +184,4 @@ function historyButtons() {
   }
 }
 
-export { renderTop, historyButtons }
+export { renderTop, monitorLabel, historyButtons }
