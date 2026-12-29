@@ -1,6 +1,7 @@
 import { fields, modulators } from '../../knf/patch/catalog.js'
 import { $, $$, marker, short, span } from '../fabric/elements.js'
 import { indicator } from '../fabric/indicator.js'
+import { adjustable } from '../fabric/input.js'
 import { incoming } from '../model/patch.js'
 import { reach } from '../model/assignment.js'
 import { editor, get, getSource, tint, val, color } from './context.js'
@@ -59,6 +60,7 @@ export function assignmentMark(m, key, node, control) {
   )
   button.setAttribute('aria-haspopup', 'dialog')
   button.setAttribute('aria-expanded', 'false')
+  if (node.matches('.kf-knob:not(.bare)')) adjustable(button, node.parameter)
   if (!links.length) {
     button.title = 'Modulate ' + control
     button.append(span('mark-add', '+'))

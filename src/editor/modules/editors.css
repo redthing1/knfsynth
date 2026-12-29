@@ -235,6 +235,19 @@
   gap: 2px;
   z-index: 2;
 }
+/* The caption is part of the assignment button. A drag here still
+   moves the knob, just like dragging its face. */
+.setting > .kf-knob:not(.bare) + .mod-mark {
+  width: 100%;
+}
+.setting > .kf-knob:not(.bare) + .mod-mark::before {
+  content: '';
+  position: absolute;
+  inset: -14px 0 0;
+}
+.setting:has(> .mod-mark:hover) .kf-caption {
+  color: var(--knf-focus);
+}
 .setting .kf-range {
   opacity: 0;
 }
