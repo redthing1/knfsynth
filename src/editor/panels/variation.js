@@ -1,13 +1,16 @@
 import { variationCells, variationModes } from '../../knf/patch/catalog.js'
+import { compareChoice } from '../fabric/choice_hold.js'
 import { menu, number as readout } from '../fabric/controls.js'
-import { cmd, div, gap, row, short, span } from '../fabric/elements.js'
+import { cmd, div, row, short, span } from '../fabric/elements.js'
 import { entry, valueMenu } from '../fabric/input.js'
 import { onContext } from '../fabric/menu.js'
 import { fmt, midi, Parameter } from '../fabric/parameter.js'
+import { listenFixed } from '../model/choices.js'
 import { variationScale } from '../model/variation.js'
 import { editor, get, param } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { activePlot, live } from '../workspace/live.js'
+import { inspectCandidates } from '../workspace/model_comparison.js'
 import { read } from '../workspace/readout.js'
 import { columnAt, drawSteps } from './draw_steps.js'
 
@@ -35,10 +38,20 @@ function shapes(m, scale) {
   ]
 }
 
+// hear one position on every key, through all the routes that share the row.
+function comparePositions(m, preview) {
+  const listen = (key) => {
+    const active = variationCells.slice(0, m.slots)
+    const values = Object.fromEntries(active.map((name) => [name, m[key]]))
+    return listenFixed(editor.session, m, values)
+  }
+  return inspectCandidates(variationCells, listen, preview, '', compareChoice)
+}
+
 function column(m, field, i) {
   const label = span('offset-index')
   const value = span('offset-fill')
-  const cell = div('offset-cell', value, field, label)
+  const cell = div('offset-cell listen-across', value, field, label)
   onContext(cell, (_, point) => valueMenu(field, [], point))
   cell.paint = (scale) => {
     cell.hidden = i >= m.slots
@@ -59,6 +72,7 @@ function column(m, field, i) {
     label.textContent = step + limit
     cell.title = p.name + ' · ' + field.textContent
     if (scale) cell.title += ' · ' + m.name + ' alone' + (limit ? ' · at limit' : '')
+    cell.title += ' · M to compare'
     value.style.height = Math.abs(v) / 2 + '%'
     value.classList.toggle('below', v < 0)
   }
@@ -112,7 +126,6 @@ export function variation(m, link, separate) {
     'offset-tools',
     by,
     number(m, 'slots', { arrows: true }),
-    gap(),
     reading,
     separate && short(separate.name, 'Separate', separate.action),
     shape
@@ -122,15 +135,24 @@ export function variation(m, link, separate) {
   const lane = div('offset-lane', ...cells)
   lane.addEventListener('pointerdown', enterStep, true)
   const idle = link && span('offset-idle')
-  let selected,
+  let compared,
+    selected,
     focused,
     latest,
     held = 0
   const show = () => {
-    const at = selected ?? focused ?? latest
+    const at = compared ?? selected ?? focused ?? latest
     const field = !scale?.idle && at != null && at < m.slots && fields[at]
     reading.textContent = field ? field.textContent : scale?.beforeVia ? 'Pre-Via' : ''
   }
+  const inspect = comparePositions(m, (key, patch) => {
+    const at = patch ? variationCells.indexOf(key) : undefined
+    if (at === compared) return
+    compared = at
+    if (at != null && scale && !scale.idle) describe(fields[at].parameter)
+    show()
+  })
+  cells.forEach((cell, i) => inspect(cell, i))
   live(lane, () => {
     if (link) {
       scale = variationScale(editor.session, link)

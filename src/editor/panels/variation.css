@@ -71,6 +71,15 @@
 .offset-cell.latest .offset-fill {
   border-color: var(--knf-ink);
 }
+.offset-cell[data-heard] {
+  --ink: var(--knf-gold);
+}
+.offset-cell[data-heard] .offset-index {
+  color: var(--ink);
+}
+.offset-cell[data-heard] .offset-fill {
+  background: var(--ink);
+}
 .offset-cell:is(:hover, :focus-within) {
   background: var(--knf-row);
 }
@@ -131,12 +140,13 @@
   padding-inline: 6px;
 }
 .offset-value {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: right;
   color: var(--knf-muted);
   font-variant-numeric: tabular-nums;
   font-size: var(--knf-compact);
   white-space: nowrap;
-}
-.route-item .offset-value {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -146,9 +156,19 @@
   place-items: center;
   color: var(--knf-muted);
 }
-@container variation (width < 272px) {
+@container variation (width < 360px) {
+  .offset-value:has(+ button + button) {
+    visibility: hidden;
+  }
+}
+@container variation (width < 300px) {
+  .offset-value {
+    visibility: hidden;
+  }
+}
+@container variation (width < 400px) {
   .knf .offset-tools .kf-btn {
-    padding-inline: 4px;
+    padding-inline: 3px;
     font-size: var(--knf-compact);
   }
 }
