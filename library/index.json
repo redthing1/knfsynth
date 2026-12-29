@@ -106,6 +106,7 @@
     "offcut": { "category": "Kits", "style": "Percussion", "pad": "n9", "dock": "Strip", "zoom": 250, "velocity": 110 },
     "latch": { "category": "Kits", "style": "Tight kit", "dock": "Strip", "zoom": 250, "velocity": 110 },
     "hold": { "category": "Kits", "style": "Damped kit", "dock": "Pattern", "velocity": 108 },
+    "bowline": { "category": "Kits", "style": "Struck string", "pad": "n1", "dock": "Strip", "velocity": 110 },
     "palm": { "category": "Kits", "style": "Hand drums", "dock": "Strip", "zoom": 125, "velocity": 110 },
     "squeeze": {
       "category": "Kits",
