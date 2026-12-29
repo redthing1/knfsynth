@@ -1,4 +1,5 @@
 import { recorder } from './capture.js'
+import { changes } from '../editor/model/changes.js'
 
 // The editor describes gestures and notes once. Hosts supply the connection
 // and decide which physical events need to wake a suspended audio device.
@@ -85,6 +86,16 @@ function playback(port, { update, error }) {
   function audition(p, { whole = false, monitor = '' } = {}) {
     if (!active || (!trial && !p)) return
     flush()
+    // Scrubbing one candidate should move the controls of the playing
+    // graph. A new path, drawing or whole instrument starts a new trial.
+    if (p && trial && p !== trial.patch && !whole && !trial.whole && trial.monitor === monitor) {
+      const edits = changes(trial.patch, p)
+      if (edits?.every((change) => Number.isFinite(change.value))) {
+        trial.patch = p
+        if (edits.length) post({ type: 'panel', changes: edits, audition: true })
+        return
+      }
+    }
     trial = p && { patch: p, whole, monitor }
     if (deliver) publishTrial()
   }

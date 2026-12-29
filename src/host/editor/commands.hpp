@@ -35,6 +35,10 @@ struct audition {
   std::unique_ptr<player::program> graph;
 };
 
+struct audition_edits {
+  std::vector<player::edit> values;
+};
+
 struct preview {
   bool play;
 };
@@ -81,6 +85,7 @@ using action = std::variant<
     release,
     key_expression,
     audition,
+    audition_edits,
     preview,
     listen,
     solo,

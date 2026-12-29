@@ -84,6 +84,10 @@ void commands::apply(
   auto& synth = output.player();
   if (auto* trial = std::get_if<audition>(&command)) {
     output.audition(trial->graph, trial->scope);
+  } else if (auto* edits = std::get_if<audition_edits>(&command)) {
+    if (current) {
+      output.adjust_audition(edits->values);
+    }
   } else if (auto* curve = std::get_if<shape>(&command)) {
     synth.replace_drawing(curve->target, curve->local, curve->data);
   } else if (auto* step = std::get_if<holds>(&command)) {

@@ -96,6 +96,7 @@ public:
   bool set(unsigned id, double position) noexcept;
   void play(std::span<const player::key_action>) noexcept;
   void audition(std::unique_ptr<player::program>& trial, audition_scope scope) noexcept;
+  void adjust_audition(std::span<const player::edit>) noexcept;
   void end_audition() noexcept;
   void restore_expression() noexcept;
   void reset() noexcept;

@@ -53,7 +53,29 @@ std::optional<revision_options> read_revision(value data, const sound& previous)
   return options;
 }
 
+std::optional<player::edit> read_edit(value item) {
+  const auto id = number(item, "target");
+  const auto scope = number(item, "local");
+  auto data = get(item, "value");
+  if (!id || scope > 2 || !yyjson_is_uint(get(item, "index")) ||
+      yyjson_get_uint(get(item, "index")) >= limits::ports ||
+      (!yyjson_is_num(data) && !yyjson_is_null(data))) {
+    return {};
+  }
+  player::edit edit{id, number(item, "index"), stroke(scope), std::nullopt};
+  if (yyjson_is_num(data)) {
+    edit.value = yyjson_get_num(data);
+  }
+  return edit;
+}
+
 std::optional<action> change(value item, session& project, document::cycle_rows rows) {
+  if (get(item, "index")) {
+    if (auto edit = read_edit(item)) {
+      return control{*edit};
+    }
+    return {};
+  }
   const auto id = number(item, "target");
   const auto scope = number(item, "local");
   if (!id || scope > 2) {
@@ -103,17 +125,7 @@ std::optional<action> change(value item, session& project, document::cycle_rows 
     return shape{id, stroke(scope), std::move(payload)};
   }
 
-  auto data = get(item, "value");
-  if (!yyjson_is_uint(get(item, "index")) ||
-      yyjson_get_uint(get(item, "index")) >= limits::ports ||
-      (!yyjson_is_num(data) && !yyjson_is_null(data))) {
-    return {};
-  }
-  player::edit edit{id, number(item, "index"), stroke(scope), std::nullopt};
-  if (yyjson_is_num(data)) {
-    edit.value = yyjson_get_num(data);
-  }
-  return control{edit};
+  return {};
 }
 } // namespace
 
@@ -183,6 +195,22 @@ result connection::receive(std::string_view packet) {
   if (type == "audition") {
     if (!preview_enabled) {
       return result::ignored;
+    }
+    if (auto changes = get(data, "changes")) {
+      if (!yyjson_is_arr(changes)) {
+        return result::invalid;
+      }
+      audition_edits edits;
+      edits.values.reserve(yyjson_arr_size(changes));
+      auto iter = yyjson_arr_iter_with(changes);
+      while (auto* item = yyjson_arr_iter_next(&iter)) {
+        auto edit = read_edit(item);
+        if (!edit || !edit->value) {
+          return result::invalid;
+        }
+        edits.values.push_back(*edit);
+      }
+      return send(std::move(edits)) ? result::sent : result::invalid;
     }
     auto file = get(data, "file");
     if (!file) {

@@ -54,6 +54,15 @@ void performance::audition(
   }
 }
 
+void performance::adjust_audition(std::span<const player::edit> edits) noexcept {
+  // Even a control with a host binding belongs only to the temporary graph.
+  if (listening == audition_scope::parts) {
+    for (const auto& change : edits) {
+      synth->set(change);
+    }
+  }
+}
+
 void performance::end_audition() noexcept {
   if (listening == audition_scope::none) {
     return;

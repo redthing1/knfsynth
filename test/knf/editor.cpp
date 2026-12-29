@@ -34,12 +34,12 @@ struct gestures : gesture_sink {
 
 using fixture::preset_file;
 
-std::string panel(const sound& patch, double value) {
+std::string panel(const sound& patch, double value, std::string type = "panel") {
   const auto* p = patch.find(101);
   CHECK(p && p->node);
-  return R"({"type":"panel","changes":[{"local":0,"target":)" + std::to_string(p->node) +
-         R"(,"index":)" + std::to_string(p->port) + R"(,"value":)" + std::to_string(value) +
-         "}]}";
+  return R"({"type":")" + type + R"(","changes":[{"local":0,"target":)" +
+         std::to_string(p->node) + R"(,"index":)" + std::to_string(p->port) + R"(,"value":)" +
+         std::to_string(value) + "}]}";
 }
 
 void live_material() {
@@ -641,7 +641,16 @@ void audition() {
   consume();
   const auto macro = project.current().find(101)->node;
   CHECK(player.current()->find(macro)->base.value() == 27.25);
+  // A drag can move a bound control in the audition. It must never open
+  // a host gesture or write through to the retained parameter.
+  const auto scrub = panel(project.current(), 58, "audition");
+  const auto candidate = player.current();
+  CHECK(window.receive(scrub) == result::sent);
+  consume();
+  CHECK(player.current() == candidate && player.current()->find(macro)->base.value() == 58);
+  CHECK(!sink.count && project.current().save() == automated);
   CHECK(window.receive(R"({"type":"audition"})") == result::sent);
+  CHECK(window.receive(scrub) == result::sent);
   consume();
   CHECK(player.current() == original);
   CHECK(player.current()->find(macro)->base.value() == 27.25);

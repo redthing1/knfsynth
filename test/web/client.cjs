@@ -350,6 +350,31 @@ test('a temporary sound never publishes its new knobs or recordings to the host 
   assert.ok(!kept.reuse)
 })
 
+test('scrubbing an audition sends only changed controls and keeps them out of the document', () => {
+  const { audio, s, packets, types } = studio('luma')
+  const original = copy(s.p)
+  const first = copy(original)
+  first.main.level = -9
+  audio.audition(first)
+  const next = copy(first)
+  next.main.level = -14
+  audio.audition(next)
+  audio.audition(copy(next))
+  assert.deepEqual(types(), ['audition', 'solo', 'listen', 'audition'])
+  assert.equal(packets[3].file, undefined)
+  assert.deepEqual(
+    packets[3].changes.map((c) => c.value),
+    [-14]
+  )
+  const other = copy(next)
+  addPart(other, 'noise')
+  audio.audition(other)
+  assert.equal(packets[4].file.parts.length, original.parts.length + 1)
+  audio.audition(null)
+  assert.deepEqual(s.p, original)
+  assert.equal(s.hasHistory, false)
+})
+
 test('showing a hidden window clears the audition without sending commands or losing undo', async () => {
   const { U, s, host, audio, packets } = studio()
   const dial = s.param(s.p.main, 'level')
