@@ -188,6 +188,48 @@ test('A tap across parts returns to the same solo, then the same full mix and ta
   assert.equal(error(back.slice(256), uninterrupted.slice(256)), 0)
 })
 
+test('A part tap includes its last insert and stops before the shared chain', () => {
+  const p = build('Part out')
+  const layer = addPart(p, 'osc', 'Tone', '', { shape: 0 }, { s: 70, pan: -15 })
+  insert(p, layer, 'drive', { drive: 15, mix: 100 })
+  const expected = play(p, 80)
+
+  addPart(p, 'osc', 'Other')
+  insert(p, null, 'drive', { drive: 12, mix: 100 })
+  const hear = (id) => {
+    const a = host(p)
+    a.post({ type: 'listen', id })
+    a.on()
+    return a.run(80)
+  }
+  assert.ok(error(expected, hear(layer.amp.id)) > 1e-5)
+  assert.ok(error(expected, play(p, 80)) > 1e-5)
+  assert.equal(error(expected, hear(layer.id)), 0)
+})
+
+test('A pad tap follows both strokes and collects only the parts on that pad', () => {
+  const p = build('Pad out', 'Drum')
+  const pad = addPad(p, 'Skin', 48)
+  const part = addPart(p, 'osc', 'Skin', pad.id)
+  addPart(p, 'contact', 'Hand', pad.id)
+  p.local[pad.id + 'B'] = { [part.amp.id + '.level']: -18 }
+  const other = addPad(p, 'Bell', 50)
+  addPart(p, 'osc', 'Bell', other.id)
+  const hear = (stroke, id, both = false) => {
+    const a = host(p)
+    a.post({ type: 'listen', id })
+    a.on(pad.key, 'skin', 90, { pad: pad.id, alt: stroke === 'B' })
+    if (both) a.on(other.key, 'bell', 90, { pad: other.id })
+    return a.run(80)
+  }
+  const first = hear('A', '')
+  const second = hear('B', '')
+  assert.ok(error(first, second) > 1e-5)
+  assert.ok(error(first, hear('A', '', true)) > 1e-5)
+  assert.equal(error(first, hear('A', pad.id, true)), 0)
+  assert.equal(error(second, hear('B', pad.id, true)), 0)
+})
+
 test('Moving between opposite taps or solos joins at the last sample', () => {
   const p = build('Compare')
   const parts = [0, 50].map((phase) =>

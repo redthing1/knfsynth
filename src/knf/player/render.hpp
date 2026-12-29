@@ -72,7 +72,7 @@ struct group_level {
 };
 
 struct part_audio {
-  enum class probe { none, tap, group };
+  enum class probe { none, tap, part, group };
 
   dsp::source_mix left, right;
   std::array<dsp::stereo, limits::bus> copied;

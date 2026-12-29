@@ -49,6 +49,10 @@ void route_outputs(
     node_id probe,
     auto read
 ) noexcept {
+  if (probe && (probe == layer.data.settings.id || probe == layer.data.pad)) {
+    audio.capture = part_audio::probe::part;
+  }
+
   audio.count = 0;
   if (!layer.outputs) {
     return;

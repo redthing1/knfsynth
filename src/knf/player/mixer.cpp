@@ -184,6 +184,8 @@ void mixer::sum(
       }
       if (audio.capture == part_audio::probe::tap) {
         tap.add(i, position(audio.left.tap[i] * gain, other.tap[i] * gain));
+      } else if (audio.capture == part_audio::probe::part) {
+        tap.add(i, dry);
       } else if (audio.capture == part_audio::probe::group) {
         const double level = audio.tapped.gain(i * audio.slew);
         tap.add(i, {dry.left * level, dry.right * level});
