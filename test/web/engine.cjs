@@ -188,6 +188,33 @@ test('A tap across parts returns to the same solo, then the same full mix and ta
   assert.equal(error(back.slice(256), uninterrupted.slice(256)), 0)
 })
 
+test('Moving between opposite taps or solos joins at the last sample', () => {
+  const p = build('Compare')
+  const parts = [0, 50].map((phase) =>
+    addPart(p, 'osc', 'Tone', '', { shape: 0, width: 0, phase }, { a: 0.1, s: 100 })
+  )
+  for (const type of ['listen', 'solo']) {
+    const [a, b] = parts.map((m) => ({ type, id: type === 'solo' ? m.id : m.sources[0].id }))
+    const live = host(p)
+    const ref = host(p)
+    live.post(a)
+    ref.post(b)
+    live.on(45)
+    ref.on(45)
+    const last = live.run(25).at(-1)
+    ref.run(25)
+
+    live.post(b)
+    const first = live.run(1)
+    const second = live.run(4)
+    const steady = ref.run(5)
+    assert.ok(Math.abs(steady[0] - last) > 0.2)
+    assert.equal(first[0], last)
+    assert.ok(Math.abs(second[0] - first.at(-1)) < 0.005)
+    assert.deepEqual(second.slice(48), steady.slice(96))
+  }
+})
+
 test('Changing an unheard stack leaves even the quietest solo and probe tails alone', () => {
   const p = build('Isolation')
   const root = addPart(p, 'osc', 'Root', '', { shape: 0, width: 0 }, { s: 70, r: 80 })

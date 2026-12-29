@@ -14,6 +14,15 @@ struct stereo_mix {
 // solo runs a second copy of the shared effects only. the original mix keeps
 // its delay, feedback and filter histories while the player listens elsewhere.
 class mixer {
+  // a single tap buffer is shared by all listening points.
+  struct handover {
+    dsp::sample_pair last{}, from{};
+    double position{1};
+
+    void start() noexcept;
+    void apply(dsp::stereo&, unsigned frames, double rate) noexcept;
+  };
+
   const double rate;
   stereo_mix full, isolated;
   dsp::stereo tap;
@@ -25,6 +34,7 @@ class mixer {
   double solo_gain{}, probe_gain{}, volume{};
   bool pressed{};
   monitor audition;
+  handover solo_change, tap_change;
 
   void process_bus(
       std::span<insert>, const shared_controls&, double bpm, unsigned frames

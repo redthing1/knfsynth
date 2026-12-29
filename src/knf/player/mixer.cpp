@@ -13,6 +13,26 @@ void stereo_mix::clear(unsigned frames, unsigned count) noexcept {
   }
 }
 
+void mixer::handover::start() noexcept {
+  from = last;
+  position = 0;
+}
+
+void mixer::handover::apply(dsp::stereo& audio, unsigned frames, double rate) noexcept {
+  if (!frames) {
+    return;
+  }
+  // join at the last sample for two milliseconds. listening never needs
+  // another copy of a voice or a detour through the full mix.
+  for (unsigned i = 0; i < frames && position < 1; ++i) {
+    const auto gain = signal::smoothstep(position);
+    audio.left[i] = std::lerp(from.left, audio.left[i], gain);
+    audio.right[i] = std::lerp(from.right, audio.right[i], gain);
+    position += 500 / rate;
+  }
+  last = {audio.left[frames - 1], audio.right[frames - 1]};
+}
+
 void mixer::reset(std::span<insert> bus) noexcept {
   for (auto& effect : bus) {
     for (unsigned slot = 0; slot < effect.processor.size(); ++slot) {
@@ -23,6 +43,8 @@ void mixer::reset(std::span<insert> bus) noexcept {
   selected = audition.solo;
   solo_gain = selected ? 1 : 0;
   probe_gain = pressed ? 1 : 0;
+  tap_change = {};
+  solo_change = {};
   volume = peak = 0;
 }
 
@@ -33,6 +55,9 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
   audition.solo = id;
 
   if (id && id != selected) {
+    if (solo_gain > 0) {
+      solo_change.start();
+    }
     selected = id;
     for (auto& effect : bus) {
       effect.reset(1);
@@ -48,6 +73,12 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
 void mixer::listen(node_id id, unsigned outlet, bool immediate) noexcept {
   pressed = id != 0;
   if (pressed || immediate) {
+    if (immediate) {
+      tap_change = {};
+    } else if (probe_gain > 0 && audition.probe != id) {
+      // a source owns transitions between its own outlets.
+      tap_change.start();
+    }
     audition.probe = id;
     audition.outlet = outlet;
   }
@@ -200,6 +231,12 @@ void mixer::finish(
 ) noexcept {
   const auto frames = unsigned(left.size());
   process_bus(bus, controls, bpm, frames);
+  if (selected) {
+    solo_change.apply(isolated.dry, frames, rate);
+  }
+  if (audition.probe || probe_gain > 0) {
+    tap_change.apply(tap, frames, rate);
+  }
   const auto& output = main.read(current, controls).values;
   const double target = signal::gain(output.level());
   // preroll silence must not change the attack of the first note.
