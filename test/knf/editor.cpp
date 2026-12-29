@@ -731,6 +731,14 @@ void record_output() {
     in_audio_callback = false;
   };
   play();
+  CHECK(
+      window.receive(R"({"type":"capture","id":6,"rate":48000,"recent":true})") ==
+      editor::result::sent
+  );
+  CHECK(
+      window.display(48000).find(R"("id":6,"done":true,"samples":[0.25,-0.125])") !=
+      std::string::npos
+  );
   CHECK(window.receive(R"({"type":"capture","id":7,"rate":48000})") == editor::result::sent);
   play();
   play();
@@ -754,7 +762,42 @@ void record_output() {
   window.show(false);
   window.show(true);
   CHECK(window.display(48000).find("capture") == std::string::npos);
+  window.receive(R"({"type":"capture","id":10,"rate":48000,"recent":true})");
+  CHECK(window.display(48000).find(R"("id":10,"done":true,"samples":[])") != std::string::npos);
   project.deactivate();
+}
+
+void recent_output() {
+  constexpr unsigned rate = 8000;
+  constexpr unsigned length = rate * knf::limits::recent_seconds;
+  constexpr unsigned n = length * 3 + 225;
+  editor::recorder recorder;
+  recorder.watch(rate);
+  std::vector<float> samples(n);
+  for (unsigned i = 0; i < n; ++i) {
+    samples[i] = float(i);
+  }
+  in_audio_callback = true;
+  recorder.append(rate, samples, samples);
+  in_audio_callback = false;
+  for (unsigned pass = 1; pass <= 2; ++pass) {
+    recorder.start(pass, rate, true);
+    unsigned i = n - length;
+    while (i < n) {
+      const auto clip = recorder.read();
+      CHECK(clip.id == pass && !clip.frames.empty());
+      for (const auto x : clip.frames) {
+        CHECK(x == float(i++));
+      }
+      CHECK(clip.done == (i == n));
+      if (pass == 2) {
+        recorder.append(rate, samples, samples);
+      }
+    }
+  }
+  recorder.watch(44100);
+  recorder.start(3, 44100, true);
+  CHECK(recorder.read().frames.empty());
 }
 
 void status_without_capture() {
@@ -995,6 +1038,7 @@ void switch_instrument() {
 
 int main() {
   record_output();
+  recent_output();
   replacement_during_poll();
   audition();
   status_without_capture();

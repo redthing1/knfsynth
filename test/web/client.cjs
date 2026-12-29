@@ -113,6 +113,16 @@ test('Native captures follow audio across meter polls and stop on a host replace
   audio.capture.stop()
   host.receive({ rate, values: [], capture: { id, samples: [0.125], done: true } })
   assert.deepEqual(await take, { rate, samples: Float32Array.of(-0.125, 0.25, 0.125) })
+  const recent = audio.capture.recent()
+  await Promise.resolve()
+  const request = packets.at(-1)
+  assert.ok(request.recent && request.rate === rate)
+  host.receive({
+    rate,
+    values: [],
+    capture: { id: request.id, samples: [0.375, 0.25], done: true }
+  })
+  assert.deepEqual(await recent, { rate, samples: Float32Array.of(0.375, 0.25) })
   const next = audio.capture.start()
   await Promise.resolve()
   host.receive({ rate, values: [], capture: { id, samples: [0.5], done: true } })

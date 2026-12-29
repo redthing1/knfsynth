@@ -9,6 +9,7 @@ std::string connection::display(double rate) {
   if (!attached) {
     return {};
   }
+  take.watch(visible ? unsigned(rate + .5) : 0);
   std::unique_ptr<yyjson_mut_doc, decltype(&yyjson_mut_doc_free)> tree(
       yyjson_mut_doc_new(nullptr), yyjson_mut_doc_free
   );

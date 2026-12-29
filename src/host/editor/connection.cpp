@@ -179,7 +179,7 @@ result connection::receive(std::string_view packet) {
     } else if (!rate) {
       take.stop();
     } else if (rate >= limits::min_rate && rate <= limits::max_rate && visible) {
-      take.start(id, rate);
+      take.start(id, rate, flag(data, "recent"));
     } else {
       return result::invalid;
     }
@@ -374,6 +374,7 @@ void connection::show(bool on) noexcept {
   }
   meters.watch(on);
   if (!on) {
+    take.watch(0);
     take.cancel();
     send(signal::close);
     clear_preview = true;
@@ -382,6 +383,7 @@ void connection::show(bool on) noexcept {
 
 void connection::detach() noexcept {
   if (attached) {
+    take.watch(0);
     take.cancel();
     meters.watch(false);
     send(signal::close);

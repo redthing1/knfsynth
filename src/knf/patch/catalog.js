@@ -1206,6 +1206,7 @@ const limits = {
   views: 64,
   viewFields: 256,
   recordingSeconds: 12,
+  recentSeconds: 6,
   minRate: 8000,
   maxRate: 192000,
   ports: Math.max(...Object.values(fields).map((f) => f.length)),

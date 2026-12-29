@@ -5,7 +5,7 @@ export function register(scope) {
   class Processor extends scope.AudioWorkletProcessor {
     constructor(options) {
       super()
-      const { module, nodeIds, initial } = options.processorOptions
+      const { module, nodeIds, initial, recent } = options.processorOptions
       const announce = (message) => this.port.postMessage(message)
       this.player = runtime(module, scope.sampleRate, nodeIds, announce)
       for (const m of initial) this.player.message(m)
@@ -13,6 +13,8 @@ export function register(scope) {
       const recycle = (buffer) => this.port.postMessage({ type: 'spare', buffer }, [buffer])
       this.inbox = delivery(this.player, report, recycle)
       this.next = 0
+      this.history = new Float32Array(Math.round(scope.sampleRate) * recent)
+      this.written = 0
 
       // one meter frame may be in flight. notes and capture events always
       // travel separately, even while the editor is too busy to draw.
@@ -21,6 +23,7 @@ export function register(scope) {
         if (data.type === 'meters') this.frame = data.frame
         else if (data.type === 'capture') {
           if (!data.id) this.take = null
+          else if (data.recent) this.recent(data)
           else if (data.samples) this.take = { id: data.id, samples: data.samples, at: 0 }
           else if (data.id === this.take?.id) this.finish()
         } else this.inbox.receive(data)
@@ -36,6 +39,18 @@ export function register(scope) {
       }
     }
 
+    recent({ id, samples }) {
+      // The window supplies the destination. Keep collecting during
+      // transfer, even if the player requests the same passage twice.
+      const n = Math.min(samples.length, this.history.length, this.written)
+      const first = (this.written - n) % this.history.length
+      const size = Math.min(n, this.history.length - first)
+      samples.set(this.history.subarray(first, first + size))
+      if (size < n) samples.set(this.history.subarray(0, n - size), size)
+      this.take = { id, samples, at: n }
+      this.finish()
+    }
+
     finish() {
       const { id, samples, at } = this.take
       this.take = null
@@ -49,11 +64,15 @@ export function register(scope) {
       const [left, right] = outputs[0]
       this.player.render(left, right)
       const take = this.take
-      if (take) {
-        const n = Math.min(left.length, take.samples.length - take.at)
-        for (let i = 0; i < n; i++) take.samples[take.at++] = (left[i] + right[i]) * 0.5
-        if (take.at === take.samples.length) this.finish()
+      let head = this.written % this.history.length
+      for (let i = 0; i < left.length; i++) {
+        const sample = (left[i] + right[i]) * 0.5
+        this.history[head++] = sample
+        if (head === this.history.length) head = 0
+        if (take && take.at < take.samples.length) take.samples[take.at++] = sample
       }
+      this.written += left.length
+      if (take && take.at === take.samples.length) this.finish()
       if (this.frame && scope.currentFrame >= this.next) {
         this.next = scope.currentFrame + scope.sampleRate / 30
         this.player.info(this.publish)

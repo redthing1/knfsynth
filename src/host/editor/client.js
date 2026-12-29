@@ -145,8 +145,15 @@ function client(ui, send) {
   }
 
   function connect(events) {
-    port.capture = (id, samples) =>
-      send(JSON.stringify({ type: 'capture', id, rate: samples && Math.round(port.sampleRate) }))
+    port.capture = (id, samples, recent) =>
+      send(
+        JSON.stringify({
+          type: 'capture',
+          id,
+          rate: samples && Math.round(port.sampleRate),
+          recent
+        })
+      )
     audio = playback(port, events)
     meters = monitor(nodeIds, audio.receive)
     audio.commit = commit

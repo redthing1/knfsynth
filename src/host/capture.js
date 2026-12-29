@@ -6,7 +6,7 @@ export function recorder(port) {
   let current,
     serial = 0
 
-  async function start() {
+  async function begin(recent) {
     if (current) throw Error('Already recording')
     const take = { id: ++serial, length: 0 }
     current = take
@@ -16,10 +16,12 @@ export function recorder(port) {
       const rate = Math.round(port.sampleRate)
       if (!(rate >= limits.minRate && rate <= limits.maxRate)) throw Error('Audio unavailable')
       take.rate = rate
-      take.samples = new Float32Array(rate * limits.recordingSeconds)
+      take.samples = new Float32Array(
+        rate * (recent ? limits.recentSeconds : limits.recordingSeconds)
+      )
       return await new Promise((resolve) => {
         take.resolve = resolve
-        port.capture(take.id, take.samples)
+        port.capture(take.id, take.samples, recent)
       })
     } finally {
       if (current === take) current = null
@@ -52,7 +54,8 @@ export function recorder(port) {
   }
 
   return {
-    start,
+    start: () => begin(false),
+    recent: () => begin(true),
     stop,
     cancel,
     receive,

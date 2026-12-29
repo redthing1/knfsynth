@@ -43,7 +43,7 @@ public:
       std::span<const float> left,
       std::span<const float> right
   ) noexcept {
-    take.append(left, right);
+    take.append(unsigned(rate + .5), left, right);
     meters.capture(synth, rate, left, right);
   }
 };

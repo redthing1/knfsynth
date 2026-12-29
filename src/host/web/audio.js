@@ -3,7 +3,7 @@ import { playback } from '../playback.js'
 import { encodeTo } from '../wasm/messages.js'
 import { tableQueue } from './tables.js'
 import { wasmModule } from '../wasm/module.js'
-import { nodeIds } from '../../knf/patch/catalog.js'
+import { limits, nodeIds } from '../../knf/patch/catalog.js'
 
 function workletPort(port, receive, tables) {
   const meters = createMonitor(nodeIds, receive)
@@ -55,7 +55,7 @@ function workletOptions(initial = []) {
     numberOfInputs: 0,
     numberOfOutputs: 1,
     outputChannelCount: [2],
-    processorOptions: { module: wasmModule(), nodeIds: nodeIds, initial }
+    processorOptions: { module: wasmModule(), nodeIds, initial, recent: limits.recentSeconds }
   }
 }
 
@@ -132,9 +132,9 @@ function host(callbacks, processor, surface = window, script) {
   const controls = playback(
     {
       wake,
-      capture(id, samples) {
+      capture(id, samples, recent) {
         current.node.port.postMessage(
-          { type: 'capture', id, samples },
+          { type: 'capture', id, samples, recent },
           samples ? [samples.buffer] : []
         )
       },

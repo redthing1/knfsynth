@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace knf::host::editor {
 // A take belongs to a window, independent of the patch and meter frames.
@@ -23,6 +24,25 @@ class recorder {
   position writing{};
   unsigned generation{}, ticket{}, sent{}, limit{};
 
+  // A reader on the window thread can ask for the recent output even
+  // after the host has stopped making audio callbacks.
+  static_assert(std::atomic_ref<float>::is_always_lock_free);
+
+  struct format {
+    uint32_t generation{}, rate{};
+  };
+
+  static_assert(std::atomic<format>::is_always_lock_free);
+  std::unique_ptr<float[]> history;
+  std::atomic<format> window{};
+  std::atomic<position> head{};
+  position cursor{};
+  std::vector<float> snapshot;
+  bool recent{};
+
+  void remember(unsigned rate, std::span<const float>, std::span<const float>) noexcept;
+  void recall(unsigned rate);
+
 public:
   struct chunk {
     unsigned id;
@@ -30,8 +50,11 @@ public:
     bool done;
   };
 
-  void start(unsigned id, unsigned rate);
-  void append(std::span<const float> left, std::span<const float> right) noexcept;
+  void watch(unsigned rate);
+  void start(unsigned id, unsigned rate, bool past);
+  void append(
+      unsigned rate, std::span<const float> left, std::span<const float> right
+  ) noexcept;
   chunk read() noexcept;
 
   void stop() noexcept {

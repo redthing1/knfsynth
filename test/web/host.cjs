@@ -136,8 +136,8 @@ test('Capture returns the played signal even across uneven blocks and a partial 
   const audio = playback(
     {
       sampleRate: 48000,
-      capture(id, samples) {
-        const packet = { type: 'capture', id, samples }
+      capture(id, samples, recent) {
+        const packet = { type: 'capture', id, samples, recent }
         const data = structuredClone(packet, { transfer: samples ? [samples.buffer] : [] })
         node.port.onmessage({ data })
       }
@@ -150,14 +150,24 @@ test('Capture returns the played signal even across uneven blocks and a partial 
     node.process([], [[l, r]])
     return l.map((sample, i) => (sample + r[i]) * 0.5)
   }
-  render(79)
+  const before = render(79)
   const kept = audio.capture.start()
   await Promise.resolve()
   const expected = new Float32Array([...render(65), ...render(191)])
   audio.capture.stop()
-  render(11)
+  const after = render(11)
   assert.ok(expected.some((v) => v !== 0))
   assert.deepEqual(await kept, { rate: 48000, samples: expected })
+  const recent = await audio.capture.recent()
+  assert.deepEqual(recent.samples, new Float32Array([...before, ...expected, ...after]))
+  assert.deepEqual(await audio.capture.recent(), recent)
+  const count = require('../../src/knf/patch/catalog.js').limits.recentSeconds * 48000
+  const bars = render(count + 177)
+  assert.deepEqual((await audio.capture.recent()).samples, bars.slice(-count))
+  const more = render(305)
+  const end = await audio.capture.recent()
+  assert.deepEqual(end.samples.slice(-more.length), more)
+  assert.deepEqual(end.samples.slice(0, -more.length), bars.slice(-(count - more.length)))
   const short = new Float32Array(43)
   let full
   node.port.postMessage = (m) => {
