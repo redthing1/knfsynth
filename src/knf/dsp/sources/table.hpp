@@ -318,14 +318,36 @@ public:
   }
 
   template <std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  // let the scan and the phase clock keep their values in registers.
+  [[gnu::always_inline]]
+#endif
   outputs stream(
       const table_scan* group, unsigned frame, double main, double side, double spread
   ) noexcept {
-    if (group) {
-      return paired<n>(*group, frame, main, side, spread);
+    const auto p = warp(frame).project<n>(main, side);
+    const auto whole = !group || single_period()
+                           ? read_period<n>(frame, p, spread)
+                           : evaluate<n, lookup::full>(frame, p, spread).full;
+    if (!group) {
+      return {whole, 0};
     }
-    const auto time = warp(frame).project<n>(main, side);
-    return {read_period<n>(frame, time, spread), 0};
+
+    // both rows share phase and interpolation weights. mix each position
+    // separately so the split and the original keep the same rounding.
+    const auto phase = phases<n>(p);
+    const auto [offset, location] = addresses<n>(waves.storage().selected, phase, 1);
+    const auto first = cycle_windows<n>::load(detail().at(frame), offset);
+    const auto next = cycle_windows<n>::load(group->detail().at(frame), offset);
+
+    std::array<double, n> before, after;
+    for (unsigned i = 0; i < n; ++i) {
+      const cycle_kernel kernel(location[i], table::reconstruction);
+      before[i] = kernel(first, i);
+      after[i] = kernel(next, i);
+    }
+    const auto moved = mix(p, spread, after);
+    return {whole - mix(p, spread, before) + moved, moved};
   }
 
   outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
@@ -566,31 +588,6 @@ private:
     return output == table_output::remainder && !sweep && !group.sweep && !held_blend &&
            pitch.nominal.group.upper == 1 && group.isolated(pitch.nominal) && detail().data &&
            group.detail().data;
-  }
-
-  template <std::size_t n>
-  outputs paired(
-      const table_scan& other, unsigned frame, double main, double side, double spread
-  ) noexcept {
-    const auto p = warp(frame).project<n>(main, side);
-    const auto phase = phases<n>(p);
-    const auto whole = single_period() ? read_period<n>(frame, p, spread)
-                                       : evaluate<n, lookup::full>(frame, p, spread).full;
-
-    // both rows share phase and interpolation weights. mix each position
-    // separately so the split and the original keep the same rounding.
-    const auto [offset, location] = addresses<n>(waves.storage().selected, phase, 1);
-    const auto first = cycle_windows<n>::load(detail().at(frame), offset);
-    const auto next = cycle_windows<n>::load(other.detail().at(frame), offset);
-
-    std::array<double, n> before, after;
-    for (unsigned i = 0; i < n; ++i) {
-      const cycle_kernel kernel(location[i], table::reconstruction);
-      before[i] = kernel(first, i);
-      after[i] = kernel(next, i);
-    }
-    const auto moved = mix(p, spread, after);
-    return {whole - mix(p, spread, before) + moved, moved};
   }
 
   enum class lookup { full, split, prepared };

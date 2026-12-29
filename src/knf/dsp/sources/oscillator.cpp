@@ -171,7 +171,6 @@ void oscillator_state::render(
     launch[shift.slot] = std::uint8_t(unsigned(start * 256 + .5));
   }
 
-  const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
   const auto finish = [&](const auto& difference) {
     if (!active) {
       return;
@@ -187,8 +186,14 @@ void oscillator_state::render(
     table_voice voice(model, slice, tuning, shift, position, table);
     const bool split = shift.read == table_output::split;
     std::array<phase_sample, quantum> samples;
+
+    // keep both clocks local through the scan, including resets.
+    double first = phase, second = side;
+#if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
+    [[clang::always_inline]]
+#endif
     for (unsigned i = 0; i < slice.frames; ++i) {
-      const auto sample = tick(i);
+      const auto sample = clock.tick(i, first, second, report);
       if (clock_only) {
         continue;
       }
@@ -204,6 +209,9 @@ void oscillator_state::render(
         out.detail[i] = float(frame.selected * weight);
       }
     }
+    phase = first;
+    side = second;
+
     if (projector && !clock_only) {
       const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
       const auto played = std::span(samples).first(slice.frames);
@@ -257,6 +265,7 @@ void oscillator_state::render(
     return classic_run<false>(voice, *this, clock, audio, shift);
   }
 
+  const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
   if (clock_only) {
     for (unsigned i = 0; i < slice.frames; ++i) {
       tick(i);
