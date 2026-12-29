@@ -104,8 +104,9 @@ test('borrow a processor by its name, engine, path or receiving group without op
   for (const e of entries) e.open = () => assert.fail('opened a patch to filter its effects')
   const part = effectCandidates(entries, patch, patch.parts[0])
   const bus = effectCandidates(entries, patch, null)
-  assert.deepEqual(matching(part, { query: 'Chorus' }), [])
-  const [chorus] = matching(bus, { query: 'Chorus' })
+  const queryChorus = { query: 'Sateen Chorus' }
+  assert.deepEqual(matching(part, queryChorus), [])
+  const [chorus] = matching(bus, queryChorus)
   assert.equal(chorus.key, 'sateen')
   assert.equal(suggestedSide(chorus, 'Chorus'), 0)
   const [loft] = matching(bus, { query: 'Loft Room' })
