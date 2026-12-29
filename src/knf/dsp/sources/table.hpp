@@ -239,8 +239,11 @@ public:
         storage && workspace && active_group && active_group->upper && !active_group->below &&
         waves.interpolation() == table_mode::spectral
     ) {
+      // without xy spread, members can share periods even as their pitches drift.
+      // the workspace still checks the exact path during live edits.
       auto& lanes = shift.read == table_output::group ? workspace->group : workspace->primary;
-      share(lanes[shift.slot], slice.frames, m.width() > 0);
+      const unsigned slot = m.spread_x() || m.spread_y() ? shift.slot : 0;
+      share(lanes[slot], slice.frames, m.width() > 0);
     }
   }
 
@@ -286,19 +289,27 @@ private:
   template <bool selected>
   void materialize(std::span<float> out, unsigned first, const point& p) const noexcept {
     // each band, guards included, consists of whole kernel windows.
-    for (unsigned i = 0; i < out.size(); i += cycle_kernel::size) {
+    constexpr unsigned width = cycle_kernel::size;
+    unsigned i = 0;
+    for (; i + 2 * width <= out.size(); i += 2 * width) {
+      window<selected>(std::array{first + i, first + i + width}, p).store(out.data() + i);
+    }
+    if (i < out.size()) {
       window<selected>(std::array{first + i}, p).store(out.data() + i);
     }
   }
 
   // apply the same half-turn mix as a live window before rebuilding the guards.
-  static void balance_cycle(float* start, unsigned length, float amount) noexcept {
-    const unsigned half = length / 2;
-    for (unsigned i = 0; i < half; ++i) {
-      const float a = start[i], b = start[i + half];
-      start[i] = a - std::abs(amount) * a - amount * b;
-      start[i + half] = b - std::abs(amount) * b - amount * a;
+  static void finish_cycle(float* start, unsigned length, float amount) noexcept {
+    if (amount) {
+      const unsigned half = length / 2;
+      for (unsigned i = 0; i < half; ++i) {
+        const float a = start[i], b = start[i + half];
+        start[i] = a - std::abs(amount) * a - amount * b;
+        start[i + half] = b - std::abs(amount) * b - amount * a;
+      }
     }
+
     constexpr auto guard = wavetable::guard;
     std::copy_n(start + length - guard, guard, start - guard);
     std::copy_n(start, guard, start + length);
@@ -311,8 +322,7 @@ private:
   void share(table_workspace::lane& lane, unsigned frames, bool stereo) noexcept {
     const auto& level = waves.storage().selected;
     constexpr auto guard = wavetable::guard;
-    const unsigned count = level.length + 2 * guard;
-    if (count > table_workspace::width) {
+    if (level.length + 2 * guard > table_workspace::width) {
       return;
     }
 
@@ -326,15 +336,14 @@ private:
         odd.step,
         frames
     };
-    periods = lane.read(path, taps(stereo), count, [&](float* data) {
+    periods = lane.read(path, taps(stereo), level.length, [&](float* data) {
       // walking a copy leaves the main bands at the beginning of their ramp.
       auto cursor = *this;
       for (unsigned i = 0; i < frames; ++i) {
         const auto p = cursor.at(i);
-        cursor.materialize<true>({data, count}, level.offset - guard, p);
-        if (p.odd) {
-          balance_cycle(data + guard, level.length, float(p.odd));
-        }
+        auto* start = data + guard;
+        cursor.materialize<true>({start, level.length}, level.offset, p);
+        finish_cycle(start, level.length, float(p.odd));
         data += table_workspace::width;
       }
     });
@@ -390,7 +399,7 @@ private:
 
     if (p.odd) {
       const auto fold = [&](const wavetable::band& level, unsigned base) {
-        balance_cycle(samples.data() + (level.offset - base), level.length, float(p.odd));
+        finish_cycle(samples.data() + (level.offset - base), level.length, float(p.odd));
       };
       if (!selection_only) {
         fold(*band, origin);
@@ -538,49 +547,41 @@ private:
       }
     };
 
-    // the second playhead usually fits entirely below the pitch limit.
-    // in that case the prepared group already contains everything it needs.
-    if (mode != lookup::full && selection_only) {
-      if (!active_group->upper) {
-        return {};
-      }
-      auto selected = sample<held, true>(waves.storage().selected, phase, where, row);
-      // two adjacent pitch bands can straddle an entire narrow group.
-      for (auto& value : selected) {
-        value *= active_group->upper;
-      }
-      return {0, combine(selected)};
-    }
-
-    const auto wide = sample<held>(*band, phase, where);
-    auto full = wide;
-    std::array<double, n> narrow{};
-    if (blend) {
-      narrow = sample<held>(band[-1], phase, where);
+    std::array<double, n> full{}, detail{};
+    const auto include = [&](const auto& extra, double scale) {
       for (unsigned i = 0; i < n; ++i) {
-        full[i] += blend * (narrow[i] - wide[i]);
-      }
-    }
-
-    if (mode == lookup::full || (held && !active_group)) {
-      return {combine(full), 0};
-    }
-
-    std::array<double, n> detail;
-    for (unsigned i = 0; i < n; ++i) {
-      detail[i] = active_group->wide * wide[i] + active_group->narrow * narrow[i];
-    }
-    const auto include = [&](double level_gain, const wavetable::band& level) {
-      if (level_gain) {
-        const auto extra = sample<held, true>(level, phase, where, row);
-        for (unsigned i = 0; i < n; ++i) {
-          detail[i] += level_gain * extra[i];
-        }
+        detail[i] += scale * extra[i];
       }
     };
-    const auto& layout = waves.storage();
-    include(active_group->below, layout.below);
-    include(active_group->upper, layout.selected);
+
+    // the moved head needs the primary pitch bands only when they cut
+    // through the selected group. otherwise its own period is enough.
+    if (mode == lookup::full || !selection_only) {
+      const auto wide = sample<held>(*band, phase, where);
+      full = wide;
+      std::array<double, n> narrow{};
+      if (blend) {
+        narrow = sample<held>(band[-1], phase, where);
+        for (unsigned i = 0; i < n; ++i) {
+          full[i] += blend * (narrow[i] - wide[i]);
+        }
+      }
+
+      if (mode == lookup::full || (held && !active_group)) {
+        return {combine(full), 0};
+      }
+
+      for (unsigned i = 0; i < n; ++i) {
+        detail[i] = active_group->wide * wide[i] + active_group->narrow * narrow[i];
+      }
+      if (const auto gain = active_group->below) {
+        include(sample<held, true>(waves.storage().below, phase, where, row), gain);
+      }
+    }
+
+    if (const auto gain = active_group->upper) {
+      include(sample<held, true>(waves.storage().selected, phase, where, row), gain);
+    }
     return {combine(full), combine(detail)};
   }
 };

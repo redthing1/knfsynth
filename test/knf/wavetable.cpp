@@ -209,23 +209,23 @@ void shared_scan(const drawing_data& drawing) {
   m[param::row] = 44;
   m[param::warp] = 35;
   m[param::width] = 70;
-  m[param::odd] = -38;
   auto workspace = std::make_unique_for_overwrite<table_workspace>();
 
-  // build a chord with two distinct paths. each note has its own pitch,
-  // bend and phase. the last key takes a different path under the same mask.
+  // a stack shares xy motion but each member has its own pitch, bend
+  // and phase. the last member takes a different path under the same mask.
   for (unsigned block = 0; block < 3; ++block) {
+    m[param::odd] = block == 1 ? 0 : -38;
     for (unsigned note = 0; note < 7; ++note) {
       for (auto read : {table_output::split, table_output::group}) {
         const unsigned count = block == 2 ? 23 : quantum;
         const double step = .002 + note * .001;
         const render_slice slice{48000, step * 48000, 0, count};
         const double start = read == table_output::split ? .11 : .91;
-        table_position a{start + .01 * block, .26, 0, note == 6 && block == 2 ? -.21 : .17},
-            b = a;
+        const double odd = block == 1 ? 0 : note == 6 && block == 2 ? -.21 : .17;
+        table_position a{start + .01 * block, .26, 0, odd}, b = a;
         a.warp = b.warp = -.1 + .03 * note;
         table_scan::scratch storage;
-        const member_shift shift{.read = read};
+        const member_shift shift{.lane = note / 3. - 1, .read = read, .slot = note};
         table_scan reference({m, drawing}, slice, step, shift, a);
         table_scan shared({m, drawing}, slice, step, shift, b, &storage, workspace.get());
         const auto compare = [&](unsigned i, double phase) {
@@ -247,6 +247,10 @@ void shared_scan(const drawing_data& drawing) {
           }
         }
       }
+    }
+    if (block == 1) {
+      CHECK(workspace->primary.front().ready);
+      CHECK(workspace->group.front().ready);
     }
   }
 }
