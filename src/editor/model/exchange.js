@@ -13,6 +13,7 @@ import { separated } from './outlets.js'
 import { clean } from './cleanup.js'
 import { chain } from './chain.js'
 import { create } from './create.js'
+import { setDriver, setTap } from './mod_path.js'
 import { incoming, insertNodes, partOf, unique } from './patch.js'
 
 // the chooser and the actual edit ask the same question. a compatible
@@ -77,7 +78,8 @@ function takeControls(target, saved, live) {
 
   if (shared('fm') && saved.driver) {
     target.driver = saved.driver
-    delete saved.driver
+    setTap(target, saved.modTap)
+    setDriver(saved)
   }
   if (!canDrive(target) || !canDrive(saved)) return
   if (live || saved.follows) target.follows = saved.follows

@@ -6,6 +6,7 @@ import {
   imprintBands,
   trailBands,
   splitInputs,
+  modStop,
   fields as patchFields,
   defs,
   followScan,
@@ -181,7 +182,9 @@ export function plots(api) {
     for (const wire of inputs) {
       if (wire.kind !== 'wire') continue
       set('wire', wire)
-      const ok = api.wave_link(ref(wire.from), ref(wire.to))
+      const from = ref(wire.from)
+      const stop = modStop(sources[from - 2], wire.modTap)
+      const ok = api.wave_link(from, ref(wire.to), stop)
       bind()
       if (!ok) throw Error('Invalid oscillator connection')
     }

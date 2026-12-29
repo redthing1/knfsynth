@@ -1,16 +1,17 @@
 import {
-  audioLinks,
   effects,
   feedbackPaths,
   labels,
   limits,
   mixers,
   modEffects,
+  modStop,
   sharedEffects
 } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { clean } from './cleanup.js'
-import { audioGraph, inputTree, sourceReferences } from './oscillators.js'
+import { modCount, modOutputs, modPrefix, modTaps, modTargets, storedInputs } from './mod_path.js'
+import { inputTree, sourceReferences } from './oscillators.js'
 import {
   chainNodes,
   flattenStroke,
@@ -30,30 +31,17 @@ function modSource(part, node) {
   return part?.sources.find((source) => source.modFx?.includes(node))
 }
 
-// a reset follows the raw clock. all other wires and filter inputs hear the
-// same processed outlet, even when the driver's direct level is zero.
-function modOutputs(p, part, scope) {
-  const outputs = new Map()
-  function connect(id, target) {
-    if (!outputs.has(id)) outputs.set(id, [])
-    outputs.get(id).push(target)
-  }
-  for (const { wire } of audioGraph(part).edges) {
-    if (!audioLinks[read(p, wire, 'link', scope)].clock) connect(wire.from, wire)
-  }
-  for (const fx of chainNodes(part.fx)) if (fx.driver) connect(fx.driver, fx)
-  return outputs
-}
-
-const modTargets = (p, part, source, scope = '') => modOutputs(p, part, scope).get(source.id) || []
-
 // reading a gap, including a new destination in a menu, never creates a path.
 function stagesAt(p, { owner, source }) {
   if (source) return source.modFx || []
   return owner ? owner.fx || [] : p.bus
 }
 
-const orderAt = (p, path) => orderOf(p, stagesAt(p, path))
+function orderAt(p, path) {
+  const order = orderOf(p, stagesAt(p, path))
+  if (!path.pin) return order
+  return order.slice(0, modStop(path.source, path.pin.modTap))
+}
 
 // indices always address the audible order. only the root of a part
 // stores the envelope separately, so it stays out of insert budgets.
@@ -84,8 +72,15 @@ function put(p, target, node, at) {
   editOrder(p, fx, (order) => order.splice(at ?? order.length, 0, node))
 }
 
-function erase(p, fx, at, count = 1) {
-  return editOrder(p, fx, (order) => order.splice(at, count))
+function erase(p, { fx, index, stage, part, source }) {
+  if (source) {
+    // keep receivers at the gap left by a removed processor, before any later stages.
+    const previous = fx[index - 1]?.id ?? ''
+    for (const plug of storedInputs(part)) {
+      if (plug.modTap === stage.id) plug.modTap = previous
+    }
+  }
+  editOrder(p, fx, (order) => order.splice(index, 1))
 }
 
 function find(fx, target, through = [], order = fx) {
@@ -323,7 +318,7 @@ function split(p, node, count = 1) {
   // a single wrapped processor keeps the sound. spreading a series
   // across the same input starts each return at an equal share.
   const stage = insert(p, through.at(-1)?.lane || part, 'parallel', {}, index)
-  const items = erase(p, fx, index + 1, count)
+  const items = editOrder(p, fx, (order) => order.splice(index + 1, count))
   for (const [i, item] of items.entries()) {
     const lane = stage.lanes[i] ?? addPath(p, stage)
     lane.level = equalLevel(count)
@@ -370,7 +365,8 @@ function stereoOnly(node) {
 // 'at' addresses a gap in the original list. moving a whole split carries
 // the identities, processors, parked models and assignments of its paths.
 function move(p, node, to, at, scope = '') {
-  const { fx, index, part } = locate(p, node)
+  const place = locate(p, node)
+  const { fx, index, part } = place
   const list = Array.isArray(to)
   if (!list && !p.parts.some((b) => b.sources.includes(to))) throw Error('Choose an insert path')
   if (!list || p.parts.some((b) => b.sources.some((m) => m.modFx === to))) checkModulation(node)
@@ -403,7 +399,7 @@ function move(p, node, to, at, scope = '') {
       order.splice(gap - Number(index < gap), 0, node)
     })
   } else {
-    erase(p, fx, index)
+    erase(p, place)
     put(p, to, node, at)
   }
   clean(p)
@@ -429,6 +425,9 @@ const isInsert = (node) => isMixer(node) || effects.includes(node.kind)
 const movable = (node) => isInsert(node) && node.kind !== 'groups'
 
 export const chain = {
+  modCount,
+  modPrefix,
+  modTaps,
   modTargets,
   modSource,
   stagesAt,

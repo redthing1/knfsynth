@@ -1,7 +1,8 @@
 import { reunite } from './outlets.js'
 import { defs, shapes } from '../../knf/patch/catalog.js'
 import { canFollow } from './oscillators.js'
-import { chainNodes, groupMixer, sendTargets, modules, partOf, signals, spec } from './patch.js'
+import { driverId, storedInputs } from './mod_path.js'
+import { groupMixer, sendTargets, modules, partOf, signals, spec } from './patch.js'
 import { pruneLanes } from './automation.js'
 
 // prune outputs first. their removal may retire modulation targets,
@@ -46,9 +47,13 @@ export function clean(p, previousEngine) {
   for (const b of p.parts) {
     if (b.rule && known.get(b.rule)?.kind !== 'repeat') delete b.rule
     const sources = new Map(b.sources.map((m) => [m.id, m]))
-    for (const fx of chainNodes(b.fx))
-      for (const model of [fx, ...Object.values(fx.variants || {})])
-        if (model.driver && !sources.has(model.driver)) delete model.driver
+    for (const plug of storedInputs(b)) {
+      const input = sources.get(driverId(plug))
+      if (plug.driver && !input) delete plug.driver
+      if (plug.modTap === undefined) continue
+      if (!input || (plug.modTap && !input.modFx?.some((m) => m.id === plug.modTap)))
+        delete plug.modTap
+    }
     for (const m of b.sources) {
       const take = m.kind === 'take' ? m : m.variants?.take
       if (take?.triggerFrom && !sources.has(take.triggerFrom)) delete take.triggerFrom

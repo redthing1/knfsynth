@@ -128,6 +128,7 @@ export function waveSettings(node, info) {
   if (node.kind === 'wire') {
     settings.from = node.from
     settings.to = node.to
+    settings.modTap = node.modTap
   }
   for (const key of fields[node.kind]) settings[key] = sounding(node, key, info)
   const drawing = shapes[node.kind]?.key

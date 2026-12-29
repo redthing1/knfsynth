@@ -63,6 +63,30 @@ test('the held wave includes processed inputs and survives subsequent plots and 
   assert.deepEqual(extractWave(clean, clean.choice, 0.5), cleanFrame)
 })
 
+test('the scope and kept tone stop at the same modulation tap as the wire', () => {
+  const { patch, tone, inputs } = pair(3)
+  const [hammer, wire] = inputs
+  const view = () => math.waveform(tone, 48000, inputs, 57).samples.slice()
+  const raw = view()
+  const drive = create('drive', uid(patch), '', { drive: 24 })
+  hammer.modFx = [drive]
+  const first = view()
+  hammer.modFx.push(create('ladder', uid(patch)))
+  const end = view()
+  assert.notDeepEqual(first, raw)
+  assert.notDeepEqual(end, first)
+  for (const [tap, expected] of [
+    ['', raw],
+    [drive.id, first],
+    [undefined, end]
+  ]) {
+    wire.modTap = tap
+    assert.deepEqual(view(), expected)
+    const take = captureWave({ tone, inputs, key: 57, rate: 48000 })
+    assert.deepEqual(take.samples.slice(0, expected.length), expected)
+  }
+})
+
 test('capture every oscillator, including a muted driver, into independent editable parts', () => {
   for (const kind of oscillators) {
     const p = build('Original')

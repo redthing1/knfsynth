@@ -200,7 +200,7 @@ function remove(p, m) {
   if (chain.isInsert(m)) {
     const place = chain.locate(p, m)
     if (!place) return false
-    chain.erase(p, place.fx, place.index)
+    chain.erase(p, place)
     clean(p)
     return true
   }

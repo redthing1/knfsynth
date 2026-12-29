@@ -6,6 +6,7 @@ import {
   grainRead,
   labels,
   modEffects,
+  modStop,
   variationModes,
   eqBands,
   imprintBands,
@@ -19,6 +20,7 @@ import { build } from './create.js'
 import { addMod, addSource } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint } from './imprint.js'
+import { driverId, setDriver, setTap } from './mod_path.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
 import { address, copy, incoming, lookup, partEnabled, read, unique, write } from './patch.js'
@@ -231,7 +233,7 @@ export function extensionChoice(s, part, pivot, kind, input, mode, selected) {
     const [from, to] = input ? [node, fixed] : [fixed, node]
     if (selected) {
       const wire = owner.wires.find((w) => w.id === selected.id)
-      wire.from = from.id
+      setDriver(wire, from.id)
       wire.to = to.id
     } else addWire(p, owner, from, to, settings.wire)
     return { node, sources: [node] }
@@ -254,6 +256,24 @@ export function companionChoice(s, part, parent, mode) {
   })
 }
 
+export function modTapChoice(s, plug, tap) {
+  const part = s.owners.get(plug.id)
+  const source = part?.sources.find((m) => m.id === driverId(plug))
+  if (!source || s.byId.get(plug.id) !== plug) throw Error('Choose an input in this part')
+  modStop(source, tap)
+  return choice(
+    s,
+    part,
+    'Change modulation tap',
+    (p) => {
+      const target = lookup(p, plug.id)
+      setTap(target, tap)
+      return target
+    },
+    destination(s, plug)
+  )
+}
+
 // a filter reads a source before its level. one source can colour several
 // filters and still supply a pitch reference or another oscillator's input.
 export function filterInputChoice(s, filter, source) {
@@ -270,7 +290,7 @@ export function filterInputChoice(s, filter, source) {
     (p, owner) => {
       const fx = lookup(p, filter.id)
       if (!source) {
-        delete fx.driver
+        setDriver(fx)
         return fx
       }
       const node = make
@@ -285,7 +305,7 @@ export function filterInputChoice(s, filter, source) {
       const scope = s.scopeFor(filter)
       if (!fx.driver && !read(p, fx, 'fm', scope) && !s.targets.has(fx.id + '.fm'))
         write(p, fx, 'fm', 12, scope)
-      fx.driver = node.id
+      setDriver(fx, node.id)
       return node
     },
     destination(s, filter)
@@ -371,7 +391,7 @@ export function feedChoice(s, source, target, mode, selected) {
       return s.localize(addWire(p, owner, from, receiver, options), owner.pad, p)
     }
     const current = owner.wires.find((w) => w.id === wire.id)
-    current.from = source.id
+    setDriver(current, source.id)
     current.to = to
     if (mode != null && read(p, current, 'link', scope) !== mode)
       write(p, current, 'link', mode, scope)
@@ -395,7 +415,13 @@ function insertTarget(p, owner, source) {
   return node
 }
 
-function processorChoice(s, target, action, { index, band, parallel, division, source }, make) {
+function processorChoice(
+  s,
+  target,
+  action,
+  { index, band, parallel, division, source, pin },
+  make
+) {
   const owner = s.owners.get(target?.id)
   const apply = (p) => {
     if (source && (parallel || band)) throw Error('Keep the modulation path in series')
@@ -414,7 +440,13 @@ function processorChoice(s, target, action, { index, band, parallel, division, s
       s.localize(split, owner?.pad, p)
       return make(p, split.lanes[(division?.input ?? 2) - 1])
     }
-    return s.localize(make(p, at, index), owner?.pad, p)
+    // appending in a pinned receiver extends just its tap. inserting
+    // earlier leaves all receivers attached to the same stages.
+    const extend = pin && index == null
+    const gap = extend ? modStop(source, pin.modTap) : index
+    const node = s.localize(make(p, at, gap), owner?.pad, p)
+    if (extend) setTap(lookup(p, pin.id), node.id)
+    return node
   }
   return choice(s, owner, action, apply, destination(s, target))
 }

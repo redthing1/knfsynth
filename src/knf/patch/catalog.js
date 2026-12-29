@@ -46,6 +46,16 @@ const audioLinks = [
   { id: 'ring', name: 'Ring mod', short: 'Ring' },
   { id: 'indexed', name: 'Indexed FM', short: 'FM×', range: 8, unit: '×' }
 ]
+
+// a missing tap follows the end. a pinned final stage stays put on append.
+export function modStop(source, tap) {
+  if (tap === undefined) return -1
+  if (tap === '') return 0
+  const index = source.modFx?.findIndex((fx) => fx.id === tap) ?? -1
+  if (index < 0) throw Error('Choose a processor on this modulation path')
+  return index + 1
+}
+
 const stackControls = {
   unison: number('Voices', 1, 1, 16, '', 0, { step: 1 }),
   detune: number('Detune', 9, 0, 100, 'ct', 100, {
