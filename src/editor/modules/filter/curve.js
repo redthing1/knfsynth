@@ -23,11 +23,19 @@ export function responseHeight(level) {
   return clamp(0.4 - 0.31 * Math.log10(Math.max(0.001, level)), 0.06, 0.94)
 }
 
+const gainAt = (values, i) => Math.hypot(values[2 * i], values[2 * i + 1])
+
+export function responseTick(grid, values, x) {
+  const i = grid.x.indexOf(x)
+  if (i < 0) return ''
+  const y = responseHeight(gainAt(values, i))
+  return 'M' + (360 * x).toFixed(2) + ' ' + (100 * y - 2.5).toFixed(2) + 'v5'
+}
+
 export function responseLine(grid, values) {
   let path = ''
   for (const [i, x] of grid.x.entries()) {
-    const level = Math.hypot(values[2 * i], values[2 * i + 1])
-    const y = responseHeight(level)
+    const y = responseHeight(gainAt(values, i))
     path += (i ? 'L' : 'M') + (360 * x).toFixed(2) + ' ' + (100 * y).toFixed(2)
   }
   return grid.x.at(-1) < 1 ? path + 'V102' : path
@@ -91,7 +99,7 @@ export function probe(plot, handle) {
     if (hidden) return mark('')
     let i = 0
     while (i + 1 < grid.x.length && Math.abs(grid.x[i + 1] - x) <= Math.abs(grid.x[i] - x)) i++
-    const gain = Math.hypot(levels[2 * i], levels[2 * i + 1])
+    const gain = gainAt(levels, i)
     const u = (360 * grid.x[i]).toFixed(2),
       v = (100 * responseHeight(gain)).toFixed(2)
     mark('M' + u + ' 0V100M' + (+u - 3) + ' ' + v + 'h6')

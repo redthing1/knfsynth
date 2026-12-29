@@ -166,6 +166,14 @@
   --grid-x: 10%;
   --grid-y: 20%;
 }
+.plot.filter-result .legend {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--knf-panel) 88%, transparent);
+}
 .plot .filter-point {
   width: 16px;
   height: 16px;
@@ -178,15 +186,36 @@
   color: var(--knf-label);
 }
 .plot.filter-result .node.filter-point {
+  z-index: 1;
   background: var(--knf-panel);
 }
+.plot.filter-result:not([data-active]) .filter-point {
+  pointer-events: auto;
+  cursor: grab;
+}
 .plot.filter-result .node.selected {
-  z-index: 1;
+  z-index: 2;
   background: var(--knf-label);
   color: var(--knf-panel);
 }
 .plot .filter-point.off {
   opacity: 0.5;
+}
+.plot .filter-pins {
+  stroke: var(--knf-subtle);
+  stroke-width: 1;
+}
+.plot .filter-tick {
+  stroke: var(--knf-label);
+  stroke-width: 2.5;
+}
+.knf .combined-response .node-button.preview,
+.plot.filter-result .node.preview {
+  background: var(--knf-gold);
+  color: var(--knf-panel);
+}
+.plot.filter-result:has(.preview) :is(.base-line, .filter-tick) {
+  stroke: var(--knf-gold);
 }
 @container (width < 320px) {
   .knf .module-title .response-link .kf-icon {

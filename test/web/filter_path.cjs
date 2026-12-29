@@ -2,11 +2,52 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
+const { limits } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
+const { filterHandles } = require('../../src/editor/modules/filter/handles.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
 const { measure } = require('./support/response.cjs')
+
+test('overlapping filter numbers stay independently reachable through a crossing', () => {
+  let dragging = false
+  const plot = {
+    clientWidth: 310,
+    clientHeight: 130,
+    trace: () => () => {},
+    hasAttribute: () => dragging
+  }
+  const controls = Array.from({ length: limits.chain }, () => ({
+    cut: { fraction: () => 0.98 },
+    q: { fraction: () => 0.5 },
+    handle(x, y) {
+      this.point = { x, y, w: plot.clientWidth, h: plot.clientHeight }
+    }
+  }))
+  const [a, b] = controls
+  const handles = filterHandles(plot, controls)
+  handles.position()
+  for (const c of controls) assert.equal(handles.closest(a, c.point), c)
+
+  const start = b.point
+  assert.equal(start.x, a.point.x)
+  assert.ok(Math.abs(start.y - a.point.y) * start.h >= 16)
+
+  dragging = true
+  b.q.fraction = () => 0.52
+  handles.position()
+  assert.ok(Math.abs(b.point.y - start.y + 0.02 * 0.82) < 1e-9)
+  dragging = false
+  handles.position()
+  assert.equal(b.point.y, start.y)
+
+  b.cut.fraction = () => 0.2
+  handles.position()
+  assert.equal(b.point.x, 0.2)
+  assert.equal(b.point.y, 0.91 - 0.82 * 0.52)
+  assert.equal(a.point.x, 0.98)
+})
 
 function verify(stages, frequencies) {
   const expected = responseOf(
