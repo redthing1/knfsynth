@@ -9,7 +9,7 @@ const site = join(import.meta.dir, '../src/host/web/site')
 export function webPages(html, output, assets) {
   const app = JSON.parse(readFileSync(join(site, 'manifest.webmanifest'), 'utf8'))
   const icon = app.icons[0].src
-  const png = readFileSync(join(site, icon)).toString('base64')
+  const mark = readFileSync(join(site, 'icon.svg')).toString('base64')
   const title = Bun.escapeHTML(app.name)
   const description = Bun.escapeHTML(app.description)
   const base = process.env.KNF_SITE_URL
@@ -34,7 +34,7 @@ export function webPages(html, output, assets) {
     <meta property="og:image:alt" content="The Slow glass patch in KNF Voice" />
     <meta name="twitter:card" content="summary_large_image" />`
   const favicon = `
-    <link rel="icon" type="image/png" href="data:image/png;base64,${png}" />`
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${mark}" />`
   const head = (extra) => html.replace('</title>', () => '</title>' + tags + extra + favicon)
   write(output, head(''))
   write(join(assets, 'index.html'), head(links))

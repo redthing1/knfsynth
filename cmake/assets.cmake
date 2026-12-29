@@ -41,7 +41,7 @@ if(KNF_WEB_ONLY)
     COMMAND ${run} "${tools}/bundle.js" "${page}" "${KNF_GENERATED}"
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     DEPENDS ${editor} "${engine}" "${bank}" tools/site.js
-            "${site}/manifest.webmanifest" "${site}/icon-192.png"
+            "${site}/manifest.webmanifest" "${site}/icon.svg"
     VERBATIM)
   add_custom_target(knf_browser ALL DEPENDS "${page}" "${hosted}")
   install(FILES "${hosted}" DESTINATION . COMPONENT browser)
