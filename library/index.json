@@ -1,5 +1,5 @@
 {
-  "defaults": { "Voice": "sunroom", "Drum": "pocket" },
+  "defaults": { "Voice": "sunroom", "Drum": "cruise" },
   "presets": {
     "sunroom": { "category": "Keys & chords", "style": "Warm keys" },
     "luma": { "category": "Keys & chords", "style": "FM keys" },
@@ -78,6 +78,7 @@
     "frost": { "category": "Textures", "style": "Noise shimmer", "first": 36, "hold": 900 },
     "rain": { "title": "Rain", "category": "Textures", "style": "Noise wash", "zoom": 4000, "hold": 3000 },
     "crosswind": { "title": "Crosswind", "category": "Textures", "style": "Noise sweep", "first": 36, "hold": 330 },
+    "cruise": { "category": "Kits", "style": "Synthwave" },
     "pocket": { "category": "Kits", "style": "Funk kit" },
     "slip": { "category": "Breakbeats", "style": "Garage" },
     "rush": { "category": "Breakbeats", "style": "Jungle" },
