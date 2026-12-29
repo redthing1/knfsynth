@@ -152,6 +152,17 @@ test('a source send can audition and join a return on just the alternate stroke'
   assert.deepEqual(s.p, start)
 })
 
+test('Plate fits in one slot and opens straight onto the late field of a Room', () => {
+  const s = sound('init')
+  const plate = insertOptions(null, 1).find((o) => o.processor?.name === 'Plate')
+  const room = insertChoice(s, null, plate).commit()
+  assert.equal(room.kind, 'room')
+  assert.deepEqual(room.fx, [])
+  assert.equal(room.balance, 100)
+  assert.equal(room.time, 0)
+  assert.ok(room.bassTime < 1)
+})
+
 test('Shimmer auditions, edits and undoes as a Room with one processor in its tail', () => {
   const s = sound('init')
   const start = copy(s.p)

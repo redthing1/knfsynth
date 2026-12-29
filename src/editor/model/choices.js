@@ -2,10 +2,8 @@ import {
   audioLinks,
   contactLaunch,
   defs,
-  effectsFor,
   grainRead,
   labels,
-  modEffects,
   modStop,
   variationModes,
   eqBands,
@@ -451,40 +449,6 @@ function processorChoice(
   return choice(s, owner, action, apply, destination(s, target))
 }
 
-// A starting sound is an ordinary copied chain. It uses the same slot
-// budget, audition and editing path as one borrowed from another patch.
-function shimmer() {
-  const p = build('Shimmer')
-  const room = insert(p, null, 'room', {
-    name: p.name,
-    time: 18,
-    size: 84,
-    bloom: 83,
-    decay: 5800,
-    damp: 58,
-    motion: 26,
-    cut: 190,
-    width: 100,
-    mix: 32
-  })
-  insert(p, room, 'transpose', { tune: 12, time: 72, blur: 9, mix: 64 })
-  return copyInsert(p, room)
-}
-
-function flange() {
-  const p = build('Flange')
-  const pair = insert(p, null, 'parallel', { name: p.name, mix: 82 })
-  const [reference, sweep] = pair.lanes
-  reference.name = 'Head 1'
-  sweep.name = 'Head 2'
-  sweep.invert = 1
-  const voice = { type: 0, rate: 0.16, spread: 0, cut: 20, mix: 100 }
-  // The moving head passes the fixed one twice each turn.
-  insert(p, reference, 'chorus', { ...voice, name: 'Fixed', time: 2.5, depth: 0 })
-  insert(p, sweep, 'chorus', { ...voice, name: 'Sweep', time: 0.5, depth: 2 })
-  return copyInsert(p, pair)
-}
-
 export function imprintChoice(s, source, target) {
   const settings = heldImprint(source)
   return choice(
@@ -583,21 +547,7 @@ export function drawingChoices(s, target, bundle) {
   return items
 }
 
-export function insertOptions(part, slots, source) {
-  if (slots <= 0) return []
-  if (source) return [...modEffects]
-  const options = [...effectsFor(part)]
-  if (!part) {
-    for (const [after, sound] of [
-      ['room', shimmer()],
-      ['chorus', flange()]
-    ]) {
-      if (chain.accepts(part, slots, chain.requirements(sound.processor)))
-        options.splice(options.indexOf(after) + 1, 0, sound)
-    }
-  }
-  return options
-}
+export { insertOptions } from './effect_recipes.js'
 
 export function insertChoice(s, target, option, place = {}) {
   if (option.processor) return pasteChoice(s, target, option, place, 'Add')
