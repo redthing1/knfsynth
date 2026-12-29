@@ -44,7 +44,10 @@ struct repeat_step {
 using repeat_grid = std::array<repeat_step, limits::repeat_steps>;
 
 struct recording {
-  node_id id{};
+  // Sounding readers can survive a document change. Only a shared recording
+  // keeps its identity, even if both documents call their first take "1".
+  static node_id next_id() noexcept;
+  node_id id = next_id();
   double rate{};
   std::vector<float> audio;
 };

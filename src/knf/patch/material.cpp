@@ -1,9 +1,16 @@
 #include "knf/patch/material.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace knf {
+
+node_id recording::next_id() noexcept {
+  static std::atomic<node_id> counter{1};
+  return counter.fetch_add(1, std::memory_order_relaxed);
+}
+
 namespace {
 
 bool within(const auto& values, double low, double high) noexcept {

@@ -42,7 +42,6 @@ const char* converted_file() KNF_EXPORT(converted_file) {
 // import. these headers are sufficient for validation and never enter a player.
 void reference(const char* id, unsigned size, double rate) KNF_EXPORT(reference) {
   auto item = std::make_shared<recording>();
-  item->id = node_id(decoded.size() + 1);
   item->rate = rate;
   decoded.emplace(std::string(id, size), std::move(item));
 }

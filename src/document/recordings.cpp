@@ -72,7 +72,6 @@ void read_recordings(reader& r, value list, recordings& out, bool samples) {
       return;
     }
     auto item = std::make_shared<recording>();
-    item->id = node_id(out.size() + 1);
     item->rate = rate;
     // indexing needs valid references and base64, but no playback buffers.
     const auto valid =

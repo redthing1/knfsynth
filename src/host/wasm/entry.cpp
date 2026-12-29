@@ -12,7 +12,6 @@ using namespace knf;
 document::recordings media;
 document::drawing_cache drawings;
 document::drawing_batch edits;
-node_id recording_id{};
 
 struct transfer {
   std::string key;
@@ -61,7 +60,6 @@ bool begin_recording(
 
   // reserve address space once. touch only the pages the host is about to fill.
   pending = {std::string(key, size), std::make_shared<knf::recording>(), count};
-  pending.item->id = ++recording_id;
   pending.item->rate = sample_rate;
   pending.item->audio.reserve(count);
   return true;

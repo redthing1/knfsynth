@@ -131,7 +131,7 @@ void move() {
 // response is longer than the fade and the controls change mid-block.
 void change_material() {
   cut a(5800, 96000), b(5800, 96000);
-  b.take->id = 2;
+  CHECK(a.take->id != b.take->id);
   for (unsigned tap : {51, 116, 295, 543, 1397, 2889, 5753}) {
     a.take->audio[tap] = .25f;
     b.take->audio[tap] = -.25f;
