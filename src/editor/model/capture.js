@@ -1,8 +1,10 @@
 import { defs } from '../../knf/patch/catalog.js'
 import { clamp } from './patch.js'
 import { media } from './material.js'
-import { addPart } from './compose.js'
+import { addPart, insert } from './compose.js'
+import { contact } from './contact.js'
 import { extractTable } from './extract.js'
+import { extractBody } from './ringing.js'
 import { sampleCut } from './wavetable.js'
 
 // Leave the gaps between hits alone. Keep a millisecond either side
@@ -62,10 +64,28 @@ export function takePart(s, take, grains) {
 
 export function selectedCut(s, m) {
   const { samples, rate } = media.frames.get(s.val(m, 'asset').id)
-  return { samples: sampleCut(samples, s.val(m, 'start'), s.val(m, 'end')), rate }
+  const root = s.val(m, 'root')
+  return { samples: sampleCut(samples, s.val(m, 'start'), s.val(m, 'end')), rate, root }
 }
 
 export function tablePart(s, take) {
   const source = extractTable(take)
   return addPart(s.p, 'table', 'Wavetable', s.pad, { ...source, level: 42 })
+}
+
+export function bodyPart(s, take) {
+  const body = extractBody(take, s.kit ? 60 : take.root)
+  if (s.kit) body.key = 0
+  // Strike just after the Amp attack, leaving the resonator free to ring.
+  const tap = { ...contact.make([], 0.2), rise: 0.06, decay: 0.12, level: 95 }
+  const b = addPart(
+    s.p,
+    'contact',
+    'Resonator',
+    s.pad,
+    { contacts: [tap], level: 80 },
+    { level: 0 }
+  )
+  insert(s.p, b, 'body', { ...body, name: 'Shell' })
+  return b
 }

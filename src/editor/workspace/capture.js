@@ -2,9 +2,10 @@ import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
-import { cutTake, takePart, tablePart, selectedCut } from '../model/capture.js'
+import { cutTake, takePart, tablePart, bodyPart, selectedCut } from '../model/capture.js'
+import { readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
-import { get, editor } from './context.js'
+import { get, editor, clipboard } from './context.js'
 import { motion } from './live.js'
 import { say } from './messages.js'
 
@@ -15,31 +16,41 @@ export function captureKey(key) {
 }
 
 export function fromCut(m) {
-  return cmd('Add Wavetable from cut', () => {
-    try {
-      newPart((s) => tablePart(s, selectedCut(s, m)))
-    } catch (e) {
-      say(e.message)
-    }
-  })
+  return cmd('From cut…', (anchor) => useTake(anchor, m))
 }
 
-function useTake(anchor) {
-  const take = ready
-  const add = (create) => {
-    try {
-      newPart(create)
-      ready = null
-      showCapture()
-    } catch (e) {
-      say(e.message)
-    }
-  }
-  openCommands(anchor, take.title, [
-    cmd('Add Sample', () => add((s) => takePart(s, take, false))),
-    cmd('Add Grains', () => add((s) => takePart(s, take, true))),
-    cmd('Add Wavetable', () => add((s) => tablePart(s, take)))
-  ])
+function useTake(anchor, from) {
+  const take = from ? selectedCut(editor.session, from) : ready
+  const add = (name, create) =>
+    cmd('Add ' + name, () => {
+      try {
+        newPart((s) => create(s, take))
+        if (!from) {
+          ready = null
+          showCapture()
+        }
+      } catch (e) {
+        say(e.message)
+      }
+    })
+  const items = [add('Wavetable', tablePart), add('Resonator', bodyPart)]
+  if (from)
+    items.push(
+      cmd('Copy cut as frame', () => {
+        try {
+          clipboard.cycle = readPeriod(take.samples)
+          say('Copied cut · paste in a wavetable')
+        } catch (e) {
+          say(e.message)
+        }
+      })
+    )
+  else
+    items.unshift(
+      add('Sample', takePart),
+      add('Grains', (s, t) => takePart(s, t, true))
+    )
+  openCommands(anchor, from ? 'From cut' : take.title, items)
 }
 
 function finish() {

@@ -20,7 +20,7 @@ export function newPart(create) {
   const b = s.edit('Add part', () => s.localize(create(s), s.pad), {
     select: (b) => hearAddition(b.pad)
   })
-  open(b.sources[0].id)
+  open((b.fx[0] ?? b.sources[0]).id)
 }
 
 function addPart(kind, bundle = null, share = false) {

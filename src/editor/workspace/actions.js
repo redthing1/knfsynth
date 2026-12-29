@@ -13,10 +13,8 @@ import { cmd } from '../fabric/elements.js'
 import { openMenu, openCommands } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
 import { remove, publish } from '../model/compose.js'
-import { media } from '../model/material.js'
 import { companions } from '../modules/tuning.js'
 import { wirePicker } from './wire_picker.js'
-import { readPeriod } from '../model/wavetable.js'
 import { available } from '../model/assignment.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { hostPath } from '../model/automation.js'
@@ -32,7 +30,7 @@ import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
 import { fromCut } from './capture.js'
-import { get, part, editor, strokeLabel, clipboard, val, hasBand } from './context.js'
+import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
@@ -140,16 +138,6 @@ function branch(m, split) {
   }
 }
 
-function copyCut(m) {
-  try {
-    const frame = media.frames.get(val(m, 'asset').id)
-    clipboard.cycle = readPeriod(frame.samples, val(m, 'start'), val(m, 'end'))
-    say('Copied cut · paste in a wavetable')
-  } catch (e) {
-    say(e.message)
-  }
-}
-
 function moduleActions(m) {
   const s = editor.session,
     b = part(m.id),
@@ -171,7 +159,7 @@ function moduleActions(m) {
     cmd('Rename', () => rename(m))
   )
   if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), ...listenerActions(b))
-  if (m.kind === 'take') list.push(fromCut(m), cmd('Copy cut as frame', () => copyCut(m)))
+  if (m.kind === 'take') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (synths.includes(m.kind)) {

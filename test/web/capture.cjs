@@ -3,7 +3,13 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, math, renderNote } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
-const { cutTake, takePart, tablePart, selectedCut } = require('../../src/editor/model/capture.js')
+const {
+  cutTake,
+  takePart,
+  tablePart,
+  bodyPart,
+  selectedCut
+} = require('../../src/editor/model/capture.js')
 const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -103,4 +109,81 @@ test('A click has no stable cycle to turn into a wavetable', () => {
   const samples = new Float32Array(12000)
   samples[4500] = 1
   assert.throws(() => extractTable({ samples, rate: 48000 }), /Grains/)
+})
+
+const bell = [
+  [218.25, 820, 1],
+  [343.18, 510, 0.67],
+  [401.72, 305, 0.47],
+  [877.71, 190, 0.21],
+  [1991.24, 340, 0.11]
+]
+
+function strike(rate) {
+  const samples = tone(rate, (t) =>
+    bell.reduce((v, [hz, ms, gain]) => v + 0.3 * gain * sine(hz, t) * 0.001 ** ((1000 * t) / ms), 0)
+  )
+  return cutTake({ rate, samples }, 'Chime', 53)
+}
+
+test('A hit becomes independent, pitched modes that ring beyond a new Contact', () => {
+  for (const rate of [44100, 96000]) {
+    const s = new Session(library.get('init').open().patch)
+    const source = takePart(s, strike(rate), false).sources[0]
+    const part = bodyPart(s, selectedCut(s, source))
+    const body = part.fx[0]
+    const modes = math.resonances(body, source.root).filter((m) => m.level)
+    assert.equal(modes.length, bell.length)
+    for (const [i, [hz, ms, gain]] of bell.entries()) {
+      assert.ok(Math.abs(modes[i].frequency - hz) < 0.12)
+      assert.ok(Math.abs(modes[i].decay - ms) < 5)
+      assert.ok(Math.abs(modes[i].level / modes[0].level - gain) < 0.04)
+    }
+    assert.equal(math.resonances(body, source.root + 12)[0].frequency, modes[0].frequency * 2)
+    s.p.parts = [part]
+    const file = media.pack(s.p)
+    assert.equal(file.recordings, undefined)
+    const note = { rate, keys: [source.root], frames: 15000, gate: 1200 }
+    const samples = renderNote(media.open(file).patch, note)
+    assert.ok(samples.subarray(6000).some((x) => Math.abs(x) > 0.01))
+    part.sources[0].contacts[0].level = 0
+    assert.ok(renderNote(s.p, note).every((x) => x === 0))
+  }
+})
+
+test('Borrowing a shell on a pad keeps the original pitch and only the selected stroke', () => {
+  const s = new Session(library.get('metro').open().patch)
+  s.select(s.pad, 'B')
+  const b = s.edit('Layer', () => s.localize(bodyPart(s, strike(48000)), s.pad))
+  assert.equal(s.val(b, 'on'), 1)
+  assert.ok(Math.abs(math.resonances(b.fx[0], 39)[0].frequency - bell[0][0]) < 0.12)
+  s.select(s.pad, 'A')
+  assert.equal(s.val(b, 'on'), 0)
+})
+
+test('Beating inside one spectral peak yields two independently editable modes', () => {
+  const s = new Session(library.get('init').open().patch)
+  const rate = 48000
+  const samples = tone(
+    rate,
+    (t) => 0.35 * sine(261.63, t) * 0.001 ** (t / 2.7) + 0.24 * sine(266.34, t) * 0.001 ** (t / 1.6)
+  )
+  const part = bodyPart(s, { rate, samples })
+  const rings = math.resonances(part.fx[0]).filter((m) => m.level)
+  assert.equal(rings.length, 2)
+  assert.ok(Math.abs(rings[0].frequency - 261.63) < 0.02)
+  assert.ok(Math.abs(rings[1].frequency - 266.34) < 0.02)
+  assert.ok(Math.abs(rings[0].decay - 2700) < 3)
+  assert.ok(Math.abs(rings[1].decay - 1600) < 3)
+})
+
+test('A burst of noise leaves the part list alone', () => {
+  const s = new Session(library.get('init').open().patch)
+  let seed = 482
+  const samples = tone(48000, (t) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return (seed / 2 ** 32 - 0.5) * Math.exp(-12 * t)
+  })
+  assert.throws(() => bodyPart(s, { rate: 48000, samples }), /No clear ringing/)
+  assert.equal(s.p.parts.length, 1)
 })
