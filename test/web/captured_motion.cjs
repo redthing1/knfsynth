@@ -88,6 +88,25 @@ test('pitch keeps real vibrato and interval changes without following a brief ov
   assert.ok(motionContour(vibrato).line.held.length <= limits.frames)
 })
 
+test('a fast kick keeps its dive, a steady tone revealing lower harmonics has no dive', () => {
+  const rate = 48000
+  const kick = wave(rate, 0.35, 48, (t) => 27 * Math.max(0, 1 - t / 0.065) ** 2)
+  const sweep = motionTrace(kick, 'Pitch')
+  assert.ok(sweep.depth > 22 && sweep.depth < 28)
+  assert.ok(sweep.points.filter((p) => p.at > 0.3).every((p) => Math.abs(p.level - 0.5) < 0.02))
+
+  const samples = Float32Array.from({ length: rate }, (_, i) => {
+    const t = i / rate
+    const a = 2 * Math.PI * 110 * t
+    return (
+      0.45 * Math.sin(4 * a) +
+      0.32 * Math.sin(2 * a) * Math.min(1, t * 8) +
+      0.31 * Math.sin(a) * Math.min(1, t * 3)
+    )
+  })
+  assert.throws(() => motionTrace({ samples, rate }, 'Pitch'), /No clear pitch|Steady pitch/)
+})
+
 test('no invented motion from a silent cut, steady tone or noise', () => {
   const rate = 48000
   const take = { rate, samples: new Float32Array(rate / 3) }
