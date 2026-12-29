@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs'
 import { dirname, join } from 'path'
+import { finish } from './finish.js'
 
 const editor = join(import.meta.dir, '../src/editor')
 const read = (file) => readFileSync(file, 'utf8')
@@ -16,6 +17,7 @@ const policy = [
 function css(file) {
   return read(file)
     .replace(/@import url\('([^']+)'\);/g, (_, href) => css(join(dirname(file), href)))
+    .replace(/url\('finish:(\w+)'\)/g, (_, name) => finish(name))
     .replace("url('type/inter-variable.ttf')", () => {
       const bytes = readFileSync(join(editor, 'fabric/type/inter-variable.ttf'))
       return "url('data:font/ttf;base64," + bytes.toString('base64') + "')"

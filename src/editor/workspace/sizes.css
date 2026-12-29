@@ -779,6 +779,10 @@
 
 /* Make room for fingers without scaling the editor or its plots. */
 @media (pointer: coarse) {
+  .knf .themes .swatches .segment {
+    width: min(39px, 12vw);
+    height: 40px;
+  }
   #instrument {
     min-height: 0;
   }

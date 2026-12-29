@@ -31,7 +31,7 @@ add_custom_command(OUTPUT "${engine}"
 
 file(GLOB_RECURSE editor CONFIGURE_DEPENDS
   "src/*.js" "src/editor/*.html" "src/editor/*.css" "src/editor/*.ttf")
-list(APPEND editor tools/bundle.js tools/page.js tools/output.js)
+list(APPEND editor tools/bundle.js tools/page.js tools/finish.js tools/output.js)
 
 if(KNF_WEB_ONLY)
   set(page "${PROJECT_BINARY_DIR}/index.html")

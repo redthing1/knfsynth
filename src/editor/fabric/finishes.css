@@ -1,0 +1,206 @@
+/* Each swatch uses the same turned face as the instrument. */
+[data-theme='finish-copper'] {
+  --kf-face: url('finish:copper');
+}
+[data-theme='finish-champagne'] {
+  --kf-face: url('finish:champagne');
+}
+[data-theme='finish-camellia'] {
+  --kf-face: url('finish:camellia');
+}
+.themes .swatch[data-theme^='finish-'] {
+  background: var(--kf-face) center / cover;
+}
+
+/* The deck, the control panels and the displays have independent inks. */
+.knf[data-theme^='finish-'] {
+  --knf-bevel: 3px;
+  --knf-depth: 0.65;
+  --knf-weight: 650;
+  --knf-index: #321812;
+  --knf-label-shadow: none;
+  --knf-head-shadow: inset 0 -1px var(--knf-divider);
+  --knf-key-edge: 0 1px 1px #1b0e1947, inset 0 -1px #14091326;
+  --knf-key-glaze: linear-gradient(#fff1, transparent 34%, #10030d0d);
+  --knf-thumb-shadow: 0 1px 2px #1608178c;
+  --knf-thumb-height: 5px;
+  --kf-grain: url('finish:brush');
+  --kf-brush: linear-gradient(105deg, #1800120d, #fff7df0c 24%, #1405170b 68%, #fff3da09);
+  --kf-roll: linear-gradient(transparent 5%, #fff8df08 33%, #1a061310);
+}
+
+.knf[data-theme='finish-copper'],
+.knf[data-theme^='finish-'] :is(.plot, #sources, #play),
+.knf[data-theme='finish-camellia'] :is(.motion-header, .pattern-head, .current > .kf-head) {
+  --knf-blue: #79c5ff;
+  --knf-red: #ff8e70;
+  --knf-green: #68d8ae;
+  --knf-lime: #b8d864;
+  --knf-gold: #ffc755;
+  --knf-violet: #c1aaff;
+  --knf-pink: #ff90ae;
+}
+.knf[data-theme='finish-copper'] {
+  --kf-deck: #32252a;
+  --kf-inlay: #f4b288;
+  --kf-glass: #161316;
+  --kf-trace: #ffcc8f;
+  --kf-lamp: #ffc47b;
+  --knf-case: #180f14;
+  --knf-panel: #403236;
+  --knf-well: #291e24;
+  --knf-bar: #37292e;
+  --knf-key: #513d43;
+  --knf-pressed: #754a43;
+  --knf-current: #594040;
+  --knf-ink: #fff2e4;
+  --knf-muted: #efd3c7;
+  --knf-off: #e5c8bc;
+  --knf-cap: #edb58e;
+  --knf-rotor: #715157;
+  --knf-track: #664a49;
+  --knf-arc: #ffc48c;
+  --knf-rail: #211819;
+  --knf-fill: #ce8b62;
+  --knf-thumb: #ffd0a5;
+  --knf-focus: #fffdf6;
+  --knf-signal: #ffbd79;
+  --knf-segment: var(--kf-inlay);
+  --knf-selected: #301817;
+  --knf-white-key: #533937;
+  --knf-black-key: #f8d5bf;
+  --knf-ivory: linear-gradient(#976d64, #f4d9c6 18%, #f5dbcd 91%, #ba8976 97%);
+  --knf-ebony: linear-gradient(#241b1f, #392b2a 84%, #64463c 88%, #1a1114 96%);
+}
+
+.knf[data-theme='finish-champagne'],
+.knf[data-theme='finish-camellia'] {
+  --knf-scheme: light;
+  --knf-shadow: #20152729;
+  --knf-deep-shadow: #170a194d;
+  --knf-popup-shadow: 0 6px 20px #210f1c5c;
+  --knf-divider: #2e171d2b;
+  --knf-library: #fff5;
+  --knf-key-glaze: linear-gradient(#fff3, transparent 40%, #4a0f170e);
+  --knf-focus: #160f20;
+  --knf-pointer: var(--knf-ink);
+  --knf-selected: #fff8ed;
+  --knf-clip: #a91f24;
+  --knf-warning: #763c05;
+  --knf-blue: #155e93;
+  --knf-red: #a82a11;
+  --knf-green: #06543e;
+  --knf-lime: #465c0a;
+  --knf-gold: #633104;
+  --knf-violet: #6b3594;
+  --knf-pink: #94144c;
+}
+.knf[data-theme='finish-champagne'] {
+  --kf-deck: #393632;
+  --kf-inlay: #efd6c1;
+  --kf-glass: #212724;
+  --kf-trace: #ffad98;
+  --kf-lamp: #98e5d2;
+  --knf-case: #d1b5a5;
+  --knf-panel: #eddbcb;
+  --knf-bar: #e2cbbd;
+  --knf-well: #e1c7b6;
+  --knf-key: #e5cab8;
+  --knf-pressed: #d4ab94;
+  --knf-current: #fceddf;
+  --knf-ink: #33252a;
+  --knf-muted: #503734;
+  --knf-off: #593c35;
+  --knf-cap: #ecd5bf;
+  --knf-rotor: #d6b8a5;
+  --knf-track: #947463;
+  --knf-arc: #743829;
+  --knf-rail: #80655b;
+  --knf-fill: #ad6753;
+  --knf-thumb: #3d292b;
+  --knf-signal: #963320;
+  --knf-segment: #643f36;
+  --knf-white-key: #513937;
+  --knf-black-key: #f9e1cf;
+  --knf-ivory: linear-gradient(#ab8c79, #fff1e2 17%, #f8e8d5 90%, #bda593 97%);
+  --knf-ebony: linear-gradient(#191416, #3b3431 84%, #61524d 88%, #181214 96%);
+}
+.knf[data-theme='finish-camellia'] {
+  --kf-grain: url('finish:enamel');
+  --kf-deck: #24233e;
+  --kf-inlay: #ff9bae;
+  --kf-glass: #191c38;
+  --kf-trace: #ffb3c3;
+  --kf-lamp: #ff96ae;
+  --knf-case: #d9b9c5;
+  --knf-panel: #f9dfe4;
+  --knf-bar: #f2ced7;
+  --knf-well: #eacbd3;
+  --knf-key: #ebc8d1;
+  --knf-pressed: #e195a7;
+  --knf-current: #fff0e8;
+  --knf-ink: #201e3a;
+  --knf-muted: #422d47;
+  --knf-off: #5c3452;
+  --knf-cap: #ffd5de;
+  --knf-rotor: #e9b7c5;
+  --knf-index: #151833;
+  --knf-track: #a67a88;
+  --knf-arc: #9e163a;
+  --knf-rail: #79516b;
+  --knf-fill: #d83260;
+  --knf-thumb: #28213f;
+  --knf-signal: #a40b3d;
+  --knf-segment: #a41b44;
+  --knf-white-key: #442544;
+  --knf-black-key: #fae2f0;
+  --knf-ivory: linear-gradient(#b78c91, #fff1ef 18%, #ffe4e6 90%, #be979f 97%);
+  --knf-ebony: linear-gradient(#19152b, #302b48 84%, #534b68 88%, #151126 96%);
+}
+
+/* Keep the cap stationary under its moving index and modulation marks. */
+.knf[data-theme^='finish-'] .kf-knob.ivory .kf-dial::before {
+  inset: 2%;
+  background: var(--kf-face) center / contain no-repeat;
+  box-shadow: 0 1px 1px #16091170, 1px 3px 3px #15091259, 2px 5px 6px #210f1c26;
+}
+.knf[data-theme^='finish-'] .kf-knob.ivory .kf-dial::after {
+  display: none;
+}
+.knf[data-theme^='finish-'] .kf-knob.ivory .kf-pointer {
+  d: path('M36 6V25');
+  stroke-width: 3.8;
+}
+.knf[data-theme='finish-camellia'] .kf-knob.ivory .kf-pointer {
+  d: path('M36 6V27');
+  stroke-width: 5.5;
+}
+.knf[data-theme^='finish-'] .kf-ticks {
+  stroke: var(--knf-muted);
+  stroke-width: 2.2;
+  opacity: 0.78;
+}
+.knf[data-theme^='finish-'] .kf-knob:is(:hover, [data-active]) .kf-ticks {
+  stroke: var(--knf-focus);
+  opacity: 1;
+}
+.knf[data-theme^='finish-'] .setting:is(:hover, :focus-within, :has(.related))
+  .kf-dial:has(.kf-range) .kf-ticks {
+  opacity: 0.18;
+}
+.knf[data-theme^='finish-'] .kf-rail {
+  box-shadow: inset 0 1px 1px #140c1380;
+}
+.knf[data-theme^='finish-'] .kf-rail::after {
+  background-image: linear-gradient(transparent 60%, #2e141f38);
+}
+.knf[data-theme^='finish-'] .kf-number {
+  --knf-key-glaze: none;
+  --knf-key-edge: inset 0 1px 2px #1e0c162e;
+}
+.knf[data-theme^='finish-'] .kf-group:not(.swatches) {
+  box-shadow: inset 0 1px 2px #1e0c1633;
+}
+.knf[data-theme^='finish-'] .kf-btn.segment {
+  box-shadow: none;
+}

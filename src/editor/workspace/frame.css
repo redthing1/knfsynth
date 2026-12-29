@@ -610,18 +610,38 @@ body {
   display: grid;
   gap: 3px;
 }
-.knf .settings .segment {
-  justify-content: flex-start;
-  gap: 7px;
-  height: 32px;
-  padding: 0 10px;
+.themes {
+  padding: 7px 3px 5px;
+  border-bottom: 1px solid var(--knf-edge);
+}
+.themes .kf-row {
+  padding: 0 8px 4px;
+  color: var(--knf-muted);
+}
+.knf .themes .swatches,
+.knf .themes .swatches .segment {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.knf .themes .swatches .segment {
+  width: 32px;
+  height: 34px;
+  color: var(--knf-ink);
 }
 .settings .swatch {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--knf-cap) 47%, var(--knf-panel) 51%);
   box-shadow: inset 0 0 0 1px var(--knf-edge);
+}
+.swatches .segment[aria-checked='true'] .swatch {
+  outline: 1.5px solid currentColor;
+  outline-offset: 3px;
+}
+.swatches .segment:hover .swatch {
+  transform: scale(1.08);
 }
 .settings .rate {
   display: flex;

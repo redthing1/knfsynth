@@ -1,0 +1,179 @@
+@import url('../fabric/finishes.css');
+
+/* A dark chassis behind the plates. Dialogs and other workspaces still use
+   the theme's regular foreground/background pair. */
+#instrument[data-theme^='finish-'] {
+  background: color-mix(in srgb, var(--kf-deck), black 42%);
+}
+.knf[data-theme^='finish-'] :is(.map-parts, #editors:has(> .rack), .strip-rail) {
+  background: var(--kf-grain), color-mix(in srgb, var(--kf-deck), black 23%);
+}
+.knf[data-theme^='finish-'] .rack {
+  background: transparent;
+}
+.knf[data-theme^='finish-'] .kf-panel {
+  background: var(--kf-grain), var(--kf-brush), var(--kf-roll), var(--knf-panel);
+}
+.knf[data-theme^='finish-'] .kf-panel:nth-child(even) {
+  background-position: 89px 72px, center, center;
+}
+.knf[data-theme^='finish-'] .kf-head {
+  background: var(--kf-grain), var(--kf-brush), var(--knf-bar);
+}
+.knf[data-theme^='finish-'] .module.current > .kf-head {
+  background-color: var(--knf-current);
+}
+.knf[data-theme^='finish-'] .rotaries .kf-caption {
+  font-weight: 720;
+}
+.knf[data-theme^='finish-'] .strip-card .kf-dial {
+  --kf-size: 44px;
+}
+
+/* Controls mounted on the chassis. */
+.knf[data-theme^='finish-'] :is(#top, #sources, #play, .rack-bar, .group-label) {
+  --knf-panel: var(--kf-deck);
+  --knf-well: color-mix(in srgb, var(--kf-deck), black 22%);
+  --knf-bar: var(--knf-well);
+  --knf-row: var(--knf-well);
+  --knf-key: color-mix(in srgb, var(--kf-deck), white 10%);
+  --knf-rotor: color-mix(in srgb, var(--kf-deck), white 17%);
+  --knf-pressed: color-mix(in srgb, var(--kf-deck), var(--kf-inlay) 27%);
+  --knf-ink: #fff3eb;
+  --knf-label: var(--knf-ink);
+  --knf-muted: #ecdcd5;
+  --knf-off: #d9c8c4;
+  --knf-quiet: var(--knf-off);
+  --knf-subtle: var(--knf-muted);
+  --knf-focus: #fff;
+  --knf-segment: var(--kf-inlay);
+  --knf-selected: #221920;
+  --knf-rail: #130e16;
+  --knf-fill: var(--knf-pressed);
+  --knf-thumb: var(--kf-inlay);
+  --knf-hover: #fff1;
+  --knf-key-glaze: none;
+  color: var(--knf-ink);
+  background: var(--kf-grain), linear-gradient(var(--kf-deck), var(--knf-well));
+}
+.knf[data-theme^='finish-'] #top .brand svg {
+  color: var(--kf-inlay);
+}
+.knf[data-theme^='finish-'] #top .kf-row {
+  border-color: #0003;
+  box-shadow: none;
+}
+.knf[data-theme^='finish-'] #play {
+  --knf-tray: var(--knf-well);
+  --knf-canvas: var(--knf-well);
+  --knf-signal: var(--kf-lamp);
+  --knf-playing: var(--kf-lamp);
+  --knf-warning: #ffe481;
+  --knf-clip: #ff6540;
+  --knf-note-on: linear-gradient(var(--knf-pressed), var(--kf-lamp) 29%, var(--kf-inlay));
+}
+.knf[data-theme^='finish-'] .out-meter {
+  background: var(--knf-well);
+}
+.knf[data-theme^='finish-'] #play .play-loop[aria-pressed='true'] {
+  color: var(--knf-selected);
+  background: var(--kf-lamp);
+}
+.knf[data-theme^='finish-'] .cell {
+  border-radius: 3px;
+}
+.knf[data-theme^='finish-'] .cell:not(.is-held, .playing) {
+  box-shadow: inset 0 -1px #27121c26;
+}
+.knf[data-theme^='finish-'] .cell[data-event]:not(.picked)::after {
+  content: '';
+  position: absolute;
+  top: 15%;
+  left: 29%;
+  width: 42%;
+  height: clamp(1px, 6%, 3px);
+  border-radius: 1px;
+  background: var(--kf-pip, var(--kf-lamp));
+  pointer-events: none;
+}
+.knf[data-theme^='finish-'] .cell.alt {
+  --kf-pip: var(--knf-case);
+}
+.knf[data-theme='finish-copper'] .cell {
+  --knf-label: #e6a674;
+  --knf-signal: #eb7977;
+  --kf-pip: #35151d;
+}
+.knf[data-theme^='finish-'] .cell.playing {
+  outline: 1px solid var(--knf-blue);
+  outline-offset: -1px;
+}
+
+/* Recessed displays. Frequency captions below a waveform stay on the plate. */
+.knf[data-theme^='finish-'] :is(#top .library, .strip-card .kf-number, .plot) {
+  background-color: var(--kf-glass);
+  color: var(--kf-lamp);
+  box-shadow: inset 0 1px 3px #0009;
+}
+.knf[data-theme^='finish-'] #top .preset {
+  color: var(--kf-lamp);
+}
+.knf[data-theme^='finish-'] .strip-card.changed .kf-number {
+  color: var(--kf-trace);
+}
+.knf[data-theme^='finish-'] .plot {
+  --knf-case: var(--kf-glass);
+  --knf-panel: var(--kf-glass);
+  --knf-well: var(--kf-glass);
+  --knf-tray: var(--kf-glass);
+  --knf-canvas: var(--kf-glass);
+  --knf-bar: var(--kf-glass);
+  --knf-pointer: #fff7ea;
+  --knf-quiet: #d7cac2;
+  --knf-minor-grid: #fff1;
+  --knf-grid: #fff2;
+  --knf-ink: #fff4e9;
+  --knf-focus: #fff;
+  --knf-muted: #f7e7dc;
+  --knf-subtle: #e6d8d3;
+  --knf-label: #efded6;
+  --knf-signal: var(--kf-lamp);
+  --knf-curve: var(--kf-trace);
+  border-radius: 2px;
+}
+:where(.knf[data-theme^='finish-']) .plot {
+  --ink: var(--knf-curve);
+}
+.knf[data-theme^='finish-'] .plot.filter .legend {
+  background: var(--kf-glass);
+  padding: 1px 3px;
+}
+.knf[data-theme^='finish-'] .plot.waveform .legend {
+  color: var(--knf-index);
+  text-shadow: none;
+}
+.knf[data-theme='finish-copper'] .plot.waveform .legend {
+  color: var(--knf-label);
+}
+.knf[data-theme='finish-champagne'] .plot:is(.waveform, .scope) {
+  --ink: var(--kf-lamp);
+}
+.knf[data-theme='finish-camellia'] :is(
+  #top .identity, .strip .kf-head, .motion-panel .kf-head, .pattern-head, .module.current > .kf-head
+) {
+  --knf-ink: #fff9ef;
+  --knf-muted: #ffe4e5;
+  --knf-label: var(--knf-ink);
+  --knf-quiet: var(--knf-muted);
+  --knf-off: var(--knf-muted);
+  --knf-key: #80163b;
+  --knf-row: var(--knf-key);
+  --knf-hover: #fff2;
+  --knf-pressed: #631337;
+  --knf-segment: #ffe1e6;
+  --knf-selected: #1c2037;
+  --knf-focus: #fff;
+  --kf-inlay: var(--knf-ink);
+  background: var(--kf-grain), linear-gradient(114deg, #c01745, #a1143a 82%);
+  color: var(--knf-ink);
+}

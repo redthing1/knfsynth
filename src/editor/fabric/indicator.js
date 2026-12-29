@@ -7,6 +7,11 @@ function point(f, radius) {
   return [36 + radius * Math.sin(a), 36 - radius * Math.cos(a)]
 }
 
+const graduations = Array.from({ length: 21 }, (_, i) => {
+  const at = (r) => point(i / 20, r).map((n) => n.toFixed(2))
+  return `M${at(37)}L${at(i % 5 ? 42 : 45)}`
+}).join('')
+
 function arc(start, end, radius = 32.6) {
   const [a, b] = start < end ? [start, end] : [end, start]
   if (b - a < 0.0001) return ''
@@ -27,6 +32,7 @@ function dial(face, origin, accent) {
     return p
   }
   const light = face === 'ivory'
+  if (light && !accent) add('kf-ticks', graduations)
   if (!light) add('kf-track', arc(0, 1))
   const line = !light || accent ? add('kf-arc') : null
   if (accent) line.style.setProperty('--kf-source', accent)

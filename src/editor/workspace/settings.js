@@ -1,4 +1,4 @@
-import { el, head, panel, gap, icon, div, span, button, $$ } from '../fabric/elements.js'
+import { el, head, panel, gap, icon, div, row, span, button } from '../fabric/elements.js'
 import { popup } from '../fabric/menu.js'
 import { keys, pads } from '../panels/play.js'
 import { editor } from './context.js'
@@ -7,24 +7,30 @@ import { dialog } from './messages.js'
 import { themes } from './preferences.js'
 import { recall } from './recall.js'
 
+function themePicker(preferences) {
+  const codes = Object.keys(themes)
+  const swatches = codes.map((code) => {
+    const text = span('swatch')
+    text.dataset.theme = code
+    return { name: themes[code], text }
+  })
+  const current = span('', themes[preferences.theme])
+  const choose = segments(
+    'Theme',
+    swatches,
+    current.textContent,
+    (name, i) => {
+      current.textContent = name
+      preferences.theme = codes[i]
+    },
+    { style: 'swatches' }
+  )
+  return div('themes', row('', 'Theme', gap(), current), choose)
+}
+
 function settings(event) {
   const anchor = event.currentTarget
   const { preferences, audio } = editor
-  const codes = Object.keys(themes)
-  const choose = segments(
-    'Theme',
-    Object.values(themes),
-    themes[preferences.theme],
-    (_, i) => {
-      preferences.theme = codes[i]
-    },
-    { columns: 2 }
-  )
-  for (const [i, item] of $$('button', choose).entries()) {
-    const swatch = span('swatch')
-    swatch.dataset.theme = codes[i]
-    item.prepend(swatch)
-  }
   const item = (name, action) =>
     button(name, {
       style: 'menu-item',
@@ -36,7 +42,12 @@ function settings(event) {
   const help = item('Shortcuts', shortcuts)
   help.append(gap(), span('', '?'))
   const fullscreen = editor.host.fullscreen?.()
-  const content = div('settings', choose, fullscreen && item(fullscreen.name, fullscreen.action), help)
+  const content = div(
+    'settings',
+    themePicker(preferences),
+    fullscreen && item(fullscreen.name, fullscreen.action),
+    help
+  )
   if (audio.sampleRate) {
     content.append(div('rate', audio.mode, gap(), audio.sampleRate / 1000 + ' kHz'))
   }

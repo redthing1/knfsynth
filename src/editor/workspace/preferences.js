@@ -2,7 +2,10 @@ export const themes = {
   graphite: 'Graphite',
   plum: 'Deep plum',
   flower: 'Flower Gold',
-  light: 'Light'
+  light: 'Light',
+  'finish-copper': 'Copper',
+  'finish-champagne': 'Champagne',
+  'finish-camellia': 'Camellia'
 }
 
 export function preferences(store, paint, unavailable) {
