@@ -90,7 +90,7 @@ function connection(m, wire) {
 }
 
 export function wires(m) {
-  const links = wiresAt(part(m.id), m)
+  const links = wiresAt(part(m.id), m).sort((a, b) => Number(b.to === m.id) - Number(a.to === m.id))
   const input = pickerButton('Add input to ' + m.name, '+ Input', (anchor) =>
     wirePicker(anchor, m, true)
   )

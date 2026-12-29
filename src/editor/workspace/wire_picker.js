@@ -6,6 +6,8 @@ import { audibleItem, endAudition } from './audition.js'
 import { editor, part, val } from './context.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
+import { openField } from './navigation.js'
+import { say } from './messages.js'
 import { entries, showPicker } from './module_picker.js'
 
 export const modes = audioLinks.map(({ name, short }) => ({ name, text: short }))
@@ -22,6 +24,16 @@ export function wirePicker(anchor, pivot, input, move) {
     : segments('Connection', modes, modes[mode].name, (_, i) => show(i))
   const header = row('add-as routing-head', span('from', name), type)
 
+  function reveal(item) {
+    const wire =
+      item.kind === 'wire'
+        ? item
+        : input
+          ? wireBetween(owner, item, pivot)
+          : wireBetween(owner, pivot, item)
+    openField(wire.id, 'depth', false, pivot.id)
+  }
+
   function show(index) {
     endAudition()
     const existing = []
@@ -29,13 +41,15 @@ export function wirePicker(anchor, pivot, input, move) {
       const [from, to] = input ? [m, pivot] : [pivot, m]
       if (!canFeed(owner, from, to) || wireBetween(owner, from, to)) continue
       const choice = () => feedChoice(s, from, to, move ? undefined : index, move)
-      existing.push(audibleItem(m.name, choice))
+      existing.push(audibleItem(m.name, choice, reveal))
     }
     const options = scoped(existing, !move)
     if (owner.sources.length < limits.chain) {
       const add = oscillators.map((kind) =>
-        audibleItem('+ ' + labels[kind], () =>
-          extensionChoice(s, owner, pivot, kind, input, index, move)
+        audibleItem(
+          '+ ' + labels[kind],
+          () => extensionChoice(s, owner, pivot, kind, input, index, move),
+          reveal
         )
       )
       add[0].separate = true
@@ -46,4 +60,5 @@ export function wirePicker(anchor, pivot, input, move) {
     return true
   }
   if (show(mode)) showPicker(anchor, name, header, list)
+  else say('No free oscillators')
 }

@@ -299,9 +299,10 @@ function open(target, detail = false) {
   reveal(id)
 }
 
-function openField(id, key, detail = true) {
-  open(id, detail)
-  const card = $('#editors [data-module="' + editor.session.panelId(id) + '"]')
+function openField(id, key, detail = true, panel = editor.session.panelId(id)) {
+  // a connection can be edited on either oscillator. keep that oscillator focused.
+  open(get(id)?.kind === 'wire' ? panel : id, detail)
+  const card = $('#editors [data-module="' + panel + '"]')
   if (!card) return
   card.showField?.(key, id)
   const area = card.querySelector('[data-wire="' + id + '"]') || card

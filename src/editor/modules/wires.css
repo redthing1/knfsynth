@@ -28,7 +28,7 @@
 }
 .knf .wire-list {
   flex: 1 1 0;
-  min-height: 36px;
+  min-height: 29px;
   overflow: auto;
   position: relative;
   scrollbar-width: thin;
@@ -38,8 +38,8 @@
   gap: 4px;
   align-items: center;
   grid-template-columns: 18px minmax(33px, 1fr) 52px minmax(33px, 1fr) minmax(78px, 1.45fr) 18px;
-  min-height: 35px;
-  padding: 2px 0 11px;
+  min-height: 26px;
+  padding: 2px 0 5px;
   --knf-number-width: 43px;
 }
 .knf .audio-wire + .audio-wire {
