@@ -69,7 +69,8 @@ class side : public reader {
   drawing_data material(const module_spec&, stroke, value);
   void apply(module_spec&, node_id, overrides&, bool inherit_release);
   void settings(value, module_spec&, node_id, overrides&);
-  module_spec module(value, node_id pad = 0);
+  module_spec module(value, node_id pad = 0, node_id owner = 0);
+  module_spec member(value, const part*);
   void variants(node_id, value, std::span<const player::target>);
   void connection(value, route&, module_kind);
 

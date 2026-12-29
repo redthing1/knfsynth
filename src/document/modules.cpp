@@ -169,7 +169,11 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
   check(spec.valid(), reason(spec.kind()));
 }
 
-module_spec side::module(value data, node_id pad) {
+module_spec side::member(value data, const part* owner) {
+  return owner ? module(data, owner->pad, owner->settings.id) : module(data);
+}
+
+module_spec side::module(value data, node_id pad, node_id owner) {
   const auto kind = kind_of(data);
   const auto identity = reference(get(data, "id"));
   module_spec spec(kind, identity);
@@ -180,7 +184,7 @@ module_spec side::module(value data, node_id pad) {
   if (!check(identities.insert(identity).second, "Invalid duplicate identity")) {
     return spec;
   }
-  slots.emplace(identity, slot{kind, pad, data});
+  slots.emplace(identity, slot{kind, pad, data, owner});
   // a save needs the live nodes, without preparing samples or drawings again.
   if (!media) {
     return spec;

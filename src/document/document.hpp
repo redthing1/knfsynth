@@ -22,7 +22,7 @@ struct automation_slot {
   node_id id{};
   module_kind kind{};
   const port_info* field{};
-  std::string name;
+  std::string name, part;
 };
 
 using assignments = std::array<automation_slot, limits::macro_slots>;

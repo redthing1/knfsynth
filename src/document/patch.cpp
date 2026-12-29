@@ -64,7 +64,6 @@ void side::read_pads(value data, patch& sound) {
 }
 
 void side::inserts(value data, patch& sound, part* owner) {
-  const auto pad = owner ? owner->pad : 0;
   unsigned limit = owner ? limits::chain : limits::bus;
   // count the whole tree against one chain budget, including the returns.
   const auto read = [&](const auto& self, value rows, insert_chain& output) -> void {
@@ -73,13 +72,10 @@ void side::inserts(value data, patch& sound, part* owner) {
         return;
       }
       --limit;
-      auto& stage = output.emplace_back(module(item, pad));
+      auto& stage = output.emplace_back(member(item, owner));
       stage.driver = reference(get(item, "driver"), true);
       if (auto source = get(item, "listen")) {
         sound.listeners.push_back({stage.module.id, reference(source)});
-      }
-      if (!error && owner) {
-        slots.at(stage.module.id).part = owner->settings.id;
       }
       const auto paths = get(item, "lanes");
       const auto fx = get(item, "fx");
@@ -117,7 +113,7 @@ void side::layers(value data, patch& sound) {
       used.insert(layer.pad);
     }
     layer.settings = module(row, layer.pad);
-    layer.amp = module(get(row, "amp"), layer.pad);
+    layer.amp = member(get(row, "amp"), &layer);
     for (auto scope : {stroke::shared, stroke::main, stroke::alternate}) {
       const auto& c = layer.settings.values(scope);
       check(c.vel_low() <= c.vel_high() && c.key_low() <= c.key_high(), "Invalid part range");
@@ -125,16 +121,13 @@ void side::layers(value data, patch& sound) {
 
     list(get(row, "sources"), limits::chain, "Invalid sources", [&](value src) {
       layer.sources.push_back(
-          {module(src, layer.pad),
+          {member(src, &layer),
            reference(get(src, "to"), true),
            reference(get(src, "output"), true),
            reference(get(src, "follows"), true)}
       );
       if (const auto band = get(src, "bandOutput")) {
         layer.sources.back().band_output = reference(band, true);
-      }
-      if (!error) {
-        slots.at(layer.sources.back().module.id).part = layer.settings.id;
       }
     });
     inserts(get(row, "fx"), sound, &layer);
@@ -150,9 +143,7 @@ void side::layers(value data, patch& sound) {
           check(from && (name == "band" || name == "rest"), "Invalid send outlet");
           port = name == "band" ? source_port::band : source_port::rest;
         }
-        layer.sends.push_back(
-            {module(item, layer.pad), reference(get(item, "to")), from, port}
-        );
+        layer.sends.push_back({member(item, &layer), reference(get(item, "to")), from, port});
       });
     }
   });
@@ -238,8 +229,16 @@ void side::automation(value data, assignments* out) {
     if (!check(assigned.emplace(target, position).second, reason)) {
       return;
     }
-    if (out) {
-      (*out)[lane] = {target, node.kind, field, node.name()};
+    if (out && !error) {
+      auto label = node.name();
+      if (node.kind == module_kind::feed) {
+        const auto end = slots.find(reference(get(node.data, "to")));
+        if (end != slots.end()) {
+          label = end->second.name();
+        }
+      }
+      auto owner = node.part ? slots.at(node.part).name() : std::string{};
+      (*out)[lane] = {target, node.kind, field, std::move(label), std::move(owner)};
     }
   });
 }

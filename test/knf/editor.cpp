@@ -338,6 +338,7 @@ void assigned_controls() {
   edit.follow.set();
   CHECK(project.revise(fixture::published("skein", R"("n4.q","n9.playback")"), edit));
   CHECK(project.current().find(101)->read() == 23);
+  CHECK(project.current().find(101)->label == "Slot 1 · Chords · Felt · Reso");
   auto& revised = project.begin_block();
   CHECK(revised.set(102, 49) && project.current().find(102)->read() == 0);
   CHECK(revised.set(102, 50) && project.current().find(102)->read() == 1);

@@ -30,7 +30,11 @@ sound::sound(
     if (kind == module_kind::macro) {
       control.label = "Macro " + number + " · " + (slot.id ? slot.name : "Unassigned");
     } else {
-      control.label = "Slot " + number + " · " + slot.name + " · " + control.label;
+      auto title = "Slot " + number + " · ";
+      if (!slot.part.empty() && slot.part != slot.name) {
+        title += slot.part + " · ";
+      }
+      control.label = title + slot.name + " · " + control.label;
     }
   }
 }

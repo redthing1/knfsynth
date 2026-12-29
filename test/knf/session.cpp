@@ -32,7 +32,7 @@ void published_controls() {
   CHECK(!slots[1].id && !slots[1].field);
   CHECK(slots[2].field == port(module_kind::repeat, "playback"));
   CHECK(opened.sound->find(5)->base.playback() == 1);
-  CHECK(slots[3].id == slots[4].id && slots[3].name == "Bite");
+  CHECK(slots[3].id == slots[4].id && slots[3].name == "Bite" && slots[3].part == "Fingers");
 
   const std::array edits{
       slot_edit(slots[0], 47.5),
@@ -72,6 +72,7 @@ void published_paths() {
   const auto mix = published("relay", R"("n51.feedback","n52.level")");
   const auto loaded = document::open(mix);
   CHECK(!loaded.error);
+  CHECK(loaded.automation[1].name == "Echo" && loaded.automation[1].part == "Wire");
   const std::array changes{
       slot_edit(loaded.automation[0], 31), slot_edit(loaded.automation[1], 17)
   };
