@@ -618,6 +618,34 @@ void check_oscillator_charge() {
   }
 }
 
+void check_moving_morph() {
+  constexpr ramp warp{.1875, 1. / 512};
+  constexpr double step = 1. / 512;
+  const classic_wave saw({{2}, warp}), pulse({{3}, warp});
+  for (double slew : {-1. / 128, 1. / 128}) {
+    const ramp shape{2.5 - slew * quantum / 2, slew};
+    const classic_wave moving({shape, warp});
+
+    // visit both resets and the pulse's moving edge. the phase path
+    // is quadratic, so its centred difference gives the exact velocity.
+    for (double centre : {.0625, .1875, .8125}) {
+      for (unsigned i = 0; i < quantum; ++i) {
+        const double p = centre + (double(i) - quantum / 2) * step;
+        const auto sample = [&](const classic_wave& wave, double stop) {
+          const auto phase = [&](double t) {
+            const double turn = -.25 - .5 * (warp(i) + t * warp.step);
+            return p + step * t + (shape(i) - stop + slew * t) * turn;
+          };
+          const double speed = .5 * (phase(1) - phase(-1));
+          return wave(signal::fraction(phase(0)), speed, i);
+        };
+        const double a = sample(saw, 2), b = sample(pulse, 3);
+        CHECK(std::abs(moving(p, step, i) - (a + (shape(i) - 2) * (b - a))) < 1e-10);
+      }
+    }
+  }
+}
+
 void check_oscillator_spectrum(double charge) {
   // choose a pitch that visits the whole cycle before repeating. only
   // four harmonics fit below nyquist and any other bin is an alias.
@@ -1111,6 +1139,7 @@ void check_harmonic_blocks() {
 
 void check_sources() {
   check_oscillator_charge();
+  check_moving_morph();
   check_oscillator_spectrum(0);
   check_oscillator_spectrum(100);
   check_partial_seek();
