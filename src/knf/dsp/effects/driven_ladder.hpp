@@ -24,16 +24,8 @@ inline double peak(double x, pair_value y) noexcept {
 }
 #endif
 
-// the two ladders use the same input pair and junction law. their
-// wiring determines which voltage each junction sees.
-struct junctions {
-  double cells, scale;
-  double input_loss = 1, depth = 0;
-
-  explicit junctions(const control_values& m) noexcept {
-    cells = .2 + .01 * m.cells();
-    scale = cells * cells / 15;
-  }
+struct input_pair {
+  double input_loss = 1;
 
   // central differences underestimate the rate at a steep crossing.
   // fit the local bend against the first alias band for each circuit.
@@ -44,14 +36,6 @@ struct junctions {
   ) const noexcept {
     const Value power = 4 + input * input + weight * rate * rate + .5 * curvature * curvature;
     return rate * (1 + bend * input * curvature / power);
-  }
-
-  // the [3/2] Padé current v * (1+t) / (1+6t) keeps a positive
-  // slope even under extreme drive.
-  template <typename Value> Value load(Value voltage) noexcept {
-    const Value t = scale * voltage * voltage;
-    depth = peak(depth, t);
-    return t;
   }
 
   // average the differential pair over a local ramp with triangular weights.
@@ -70,9 +54,34 @@ struct junctions {
     return x * numerator / (denominator + loop * numerator);
   }
 
+  double loss() const noexcept {
+    return input_loss * input_loss - 1;
+  }
+};
+
+// the two ladders use the same input pair and junction law. their
+// wiring determines which voltage each junction sees.
+struct junctions {
+  double cells, scale;
+  input_pair pair;
+  double depth{};
+
+  explicit junctions(const control_values& m) noexcept {
+    cells = .2 + .01 * m.cells();
+    scale = cells * cells / 15;
+  }
+
+  // the [3/2] Padé current v * (1+t) / (1+6t) keeps a positive
+  // slope even under extreme drive.
+  template <typename Value> Value load(Value voltage) noexcept {
+    const Value t = scale * voltage * voltage;
+    depth = peak(depth, t);
+    return t;
+  }
+
   filter_peaks peaks() const noexcept {
     const double cell_loss = (1 + 6 * depth) / (1 + depth);
-    return {input_loss * input_loss - 1, cell_loss * cell_loss - 1};
+    return {pair.loss(), cell_loss * cell_loss - 1};
   }
 };
 

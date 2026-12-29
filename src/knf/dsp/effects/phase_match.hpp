@@ -15,7 +15,8 @@ inline bool uses_resonant_circuit(module_kind kind) noexcept {
 }
 
 inline bool uses_converter(module_kind kind) noexcept {
-  return uses_resonant_circuit(kind) || kind == module_kind::drive;
+  return uses_resonant_circuit(kind) || kind == module_kind::drive ||
+         kind == module_kind::ladder;
 }
 
 inline bool needs_alignment(const control_values& m) noexcept {

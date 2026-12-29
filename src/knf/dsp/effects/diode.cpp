@@ -101,7 +101,7 @@ struct ladder {
 
   template <typename Value>
   Value step(std::span<Value, 4> state, Value input, Value slope, Value curvature) noexcept {
-    slope = junctions.slope(input, slope, curvature, .6875, .25);
+    slope = junctions.pair.slope(input, slope, curvature, .6875, .25);
 
     // the small first capacitor can cross the knee in one substep.
     // predict its midpoint with a bounded input before closing the loop.
@@ -126,8 +126,9 @@ struct ladder {
     // include the resulting feedback inside this same substep.
     const Value change = charge.at(first.offset);
     const Value loop = feedback * g * charge.gain * first.gain;
-    const Value source =
-        junctions.excite(delta - feedback * g * change, slope - slope_scale * change, loop);
+    const Value source = junctions.pair.excite(
+        delta - feedback * g * change, slope - slope_scale * change, loop
+    );
 
     const Value i1 = first.at(source);
     const Value i2 = second.at(i1);

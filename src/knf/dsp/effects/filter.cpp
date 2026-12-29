@@ -15,13 +15,12 @@ template <class Model> Model& select(auto& circuit) noexcept {
 }
 
 // map the zero of the output numerator through the same frequency warp
-// as the circuit. only the buffered Ladder runs at the host rate.
+// as the circuit.
 struct dip_axis {
   double scale, centre;
 
   dip_axis(const control_values& m, double hz, double rate) noexcept {
-    const bool plain = m.kind() == module_kind::ladder;
-    scale = (plain ? rate : 4 * rate) / signal::pi;
+    scale = 4 * rate / signal::pi;
     if (m.kind() == module_kind::transistor) {
       centre = transistor_return(m).tuning(hz / rate, m.feedback());
     } else {

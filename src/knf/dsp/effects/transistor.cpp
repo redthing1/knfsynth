@@ -58,7 +58,7 @@ struct ladder {
       std::span<Value, count> state, Value input, Value slope, Value curvature
   ) noexcept {
     constexpr bool coupled = count == 6;
-    slope = junctions.slope(input, slope, curvature, .625, .15625);
+    slope = junctions.pair.slope(input, slope, curvature, .625, .15625);
 
     // estimate the return energy at the predicted fourth-cell voltage.
     // the limiter can run in parallel with the four cell tangents.
@@ -101,7 +101,7 @@ struct ladder {
       feedback -= send * (coupling * g);
     }
 
-    const Value source = junctions.excite(delta, gradient, feedback * gain[3]);
+    const Value source = junctions.pair.excite(delta, gradient, feedback * gain[3]);
 
     stages<Value> current;
     for (unsigned i = 0; i < 4; ++i) {

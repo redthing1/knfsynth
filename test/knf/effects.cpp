@@ -1234,6 +1234,7 @@ void check_effects() {
     check_ladder_bass(kind);
   }
   check_ladder();
+  check_clipped_fm(defaults(module_kind::ladder));
   check_driven_ladder(module_kind::transistor);
   check_driven_ladder(module_kind::diode);
   check_diode();
@@ -1321,7 +1322,7 @@ void check_effects() {
         block[i] = float(25 * std::sin(.17 * (j * block.size() + i)));
       }
       state.run(next, 60, rate, {block});
-      const auto& [a, b, c, d] = std::get<ladder_state>(state.circuit).sides[0].poles;
+      const auto& [a, b, c, d] = std::get<ladder_state>(state.circuit).sides[0].circuit.state;
       CHECK(std::isfinite(a) && std::isfinite(b));
       CHECK(std::isfinite(c) && std::isfinite(d));
       for (float x : block) {

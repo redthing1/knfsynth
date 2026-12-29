@@ -86,18 +86,10 @@ inline std::complex<double> ladder_transfer(
 }
 
 struct ladder_state {
-  struct sample {
-    double voltage{}, current{};
-  };
+  using sampler = oversampler_4x;
 
-  struct channel {
-    std::array<double, 4> poles{};
-    sample previous, older;
-    double body{};
-  };
-
-  std::array<channel, 2> sides{};
-  double previous_drive{1};
+  std::array<ladder_channel<4>, 2> sides{};
+  sampler::side_input modulator;
   ladder_motion motion;
 
   void run(
