@@ -55,6 +55,7 @@ test('changing either end keeps one send with both strokes and its modulation', 
   const from = b.sources[0].id
   const link = route(s.p, 'velocity', wire, 'level', 12)
   s.p.local[s.local] = { ...s.p.local[s.local], [wire.id + '.level']: 51, [wire.id + '.on']: 1 }
+  s.index()
   const start = copy(s.p)
 
   const move = sendChoice(s, [b], { from }, { lane, moving: wire })
@@ -83,6 +84,31 @@ test('changing either end keeps one send with both strokes and its modulation', 
   assert.deepEqual(s.p, trial.patch)
   s.undo()
   assert.deepEqual(s.p, start)
+})
+
+test('Return can hear an inactive wire without writing through or opening the mix', () => {
+  const s = sound('init')
+  const b = s.p.parts[0]
+  const lane = groups.addReturn(s.p, 'Space', [], 'room')
+  const wire = groups.send(s.p, b, lane, { level: 39, on: 0 })
+  const check = () => {
+    const choice = sendChoice(s, [b], {}, { lane })
+    const probe = choice.hear(true)
+    const send = probe.parts[0].sends[0]
+    assert.equal(send.on, 1)
+    assert.equal(send.level, choice.listenLevel)
+    assert.deepEqual(choice.hear().patch, s.p)
+    assert.equal(choice.commit(), wire)
+    assert.equal(wire.on, 0)
+    return send.level
+  }
+  assert.equal(check(), 39)
+  wire.level = 0
+  assert.ok(check() > 0)
+  assert.equal(wire.level, 0)
+  route(s.p, 'velocity', wire, 'level', 30)
+  assert.equal(check(), 0)
+  assert.equal(s.hasHistory, false)
 })
 
 test('moving a send rejects a duplicate and leaves the other copy alone', () => {

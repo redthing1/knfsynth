@@ -1,5 +1,6 @@
 import {
   audioLinks,
+  defs,
   effectsFor,
   labels,
   variationModes,
@@ -15,7 +16,7 @@ import { groups } from './groups.js'
 import { heldImprint } from './imprint.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
-import { copy, lookup, partEnabled, read, unique, write } from './patch.js'
+import { copy, incoming, lookup, partEnabled, read, unique, write } from './patch.js'
 import {
   addWire,
   canFeed,
@@ -85,6 +86,15 @@ function choice(session, owner, name, apply, path) {
   }
 }
 
+// A muted send can still be inspected in Return. Leave a zero base alone
+// when a gesture supplies the throw, including one that only fires on B.
+export function listenLevel(s, wire) {
+  if (!wire) return
+  const level = s.val(wire, 'level')
+  if (!level && !incoming(s.p, wire.id, 'level').length) return defs.feed.level.initial
+  if (!s.val(wire, 'on')) return level
+}
+
 // the return is part of the candidate, including its wet path and any
 // stroke-specific power. auditioning must not reserve ids in the live patch.
 export function sendChoice(s, parts, input, { lane, kind, moving }) {
@@ -97,6 +107,8 @@ export function sendChoice(s, parts, input, { lane, kind, moving }) {
       const wire = groups.feed(b, lane, input)
       return moving ? wire === moving : wire
     })
+  const current = moving || (parts.length === 1 && lane && groups.feed(first, lane, input))
+  const heard = listenLevel(s, current)
   const title = moving
     ? 'Move send'
     : lane
@@ -125,9 +137,17 @@ export function sendChoice(s, parts, input, { lane, kind, moving }) {
 
   return {
     current: !!existing,
+    listenLevel: heard,
     hear(isolate) {
       let send
-      const result = preview(s, first, (p) => (send = apply(p)))
+      const result = preview(s, first, (p) => {
+        send = apply(p)
+        if (isolate && heard != null) {
+          const scope = s.scopeFor(current)
+          write(p, send, 'on', 1, scope)
+          write(p, send, 'level', heard, scope)
+        }
+      })
       if (isolate) result.monitor = send.to
       return result
     },
