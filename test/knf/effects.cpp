@@ -765,6 +765,7 @@ void check_filter_wake(module_kind kind) {
   // the new excitation must see the current knob settings immediately
   // and read the matching driver frame, even partway through the block.
   m[param::cut] = 1800;
+  m[param::q] = 96;
   right.fill(0);
   for (unsigned i = wake; i < quantum; ++i) {
     right[i] = .3f;
@@ -772,15 +773,22 @@ void check_filter_wake(module_kind kind) {
   }
   auto other = right;
   auto reference = right;
+  auto boundary = right;
+  auto resting = solo;
   pair.run(m, 60, rate, {left, right}, false, driver);
   solo.run(m, 60, rate, {other}, false, driver);
 
+  const auto attack = [&](filter_state& state, sample_block& signal) {
+    state.run(
+        m, 60, rate, {std::span(signal).subspan(wake)}, false, std::span(driver).subspan(wake)
+    );
+  };
   filter_state fresh;
-  fresh.run(
-      m, 60, rate, {std::span(reference).subspan(wake)}, false, std::span(driver).subspan(wake)
-  );
+  attack(fresh, reference);
+  attack(resting, boundary);
   CHECK(right == reference);
   CHECK(other == reference);
+  CHECK(boundary == reference);
 }
 
 void check_filter_widen() {

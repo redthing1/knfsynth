@@ -132,7 +132,7 @@ void resonate(
       }
       if (!awake) {
         // forget shared control history when the last channel goes to sleep.
-        pitch.settle();
+        pitch.sleep();
         if constexpr (requires { filter.sleep(); }) {
           filter.sleep();
         }

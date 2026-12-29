@@ -36,6 +36,12 @@ template <ramp_scale scale> class filter_ramp {
   unsigned left{};
   bool initialized{};
 
+  void settle() noexcept {
+    initialized = true;
+    value = target;
+    left = 0;
+  }
+
 public:
   void set(double next, double rate) noexcept {
     if (initialized && target == next) {
@@ -43,7 +49,6 @@ public:
     }
     target = next;
     if (!initialized || value == next) {
-      initialized = true;
       settle();
       return;
     }
@@ -59,13 +64,16 @@ public:
     return left != 0;
   }
 
-  void settle() noexcept {
-    value = target;
+  void sleep() noexcept {
+    initialized = false;
     left = 0;
   }
 
   double next() noexcept {
-    if (left) {
+    // a hit can wake this block or arrive with a new target on the next.
+    if (!initialized) {
+      settle();
+    } else if (left) {
       --left;
       if (!left) {
         value = target;
@@ -116,8 +124,8 @@ public:
     slew = depth == amount ? 0 : 1 - std::exp(-4000 / rate);
   }
 
-  void settle() noexcept {
-    knob.settle();
+  void sleep() noexcept {
+    knob.sleep();
   }
 
   // update the base once per sample, before the driver at each substep.
