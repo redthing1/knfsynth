@@ -363,16 +363,14 @@
   top: -2px;
   bottom: -2px;
 }
+/* Rotate just the tick. A dial-sized square grows the scroll area
+   as it turns, making a narrow list jump under the pointer. */
 .kf-dial .kf-travel {
   position: absolute;
-  inset: -3px;
   pointer-events: none;
-}
-.kf-dial .kf-travel:before {
-  content: '';
-  position: absolute;
-  top: 0;
+  top: -3px;
   left: calc(50% - 1.5px);
+  transform-origin: 50% calc(var(--kf-size) / 2 + 3px);
   width: 3px;
   height: 4px;
   border-radius: 1px;
