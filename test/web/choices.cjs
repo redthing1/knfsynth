@@ -9,6 +9,7 @@ const { copy, lookup, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
+const { addWetReturn, sendOptions } = require('../../src/editor/model/effect_recipes.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const {
   sourceChoice,
@@ -29,7 +30,7 @@ test('a new send previews either its return or the mix and commits exactly that 
   const s = sound('init')
   const b = s.p.parts[0]
   const before = copy(s.p)
-  const add = sendChoice(s, [b], {}, { kind: 'echo' })
+  const add = sendChoice(s, [b], {}, { effect: 'echo' })
   const full = add.hear()
   const wet = add.hear(true)
   assert.deepEqual(s.p, before)
@@ -48,11 +49,35 @@ test('a new send previews either its return or the mix and commits exactly that 
   assert.deepEqual(s.p, before)
 })
 
+test('send a snare to Spring in one edit, with no duplicate dry hit', () => {
+  const s = sound('metro')
+  const b = s.p.parts.find((b) => b.name === 'Snare')
+  const start = copy(s.p)
+  const spring = () => sendOptions(s.p).find((o) => o.processor?.name === 'Spring')
+  const effect = spring()
+  const add = sendChoice(s, [b], {}, { effect })
+  const trial = add.hear(true)
+  const send = add.commit()
+  const lane = lookup(s.p, send.to)
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(trial.monitor, lane.id)
+  assert.equal(lane.fx[0].mix, 100)
+  assert.equal(lane.fx[0].fx[0].kind, 'phaser')
+  assert.ok(effect.processor.mix < 100)
+  assert.equal(s.p.parts.filter((part) => groups.feed(part, lane)).length, 1)
+  assert.doesNotThrow(() => media.pack(s.p))
+  s.undo()
+  assert.deepEqual(s.p, start)
+  while (groups.returnSlots(s.p) > 2) groups.addReturn(s.p, 'Aux')
+  assert.equal(spring(), undefined)
+  assert.ok(sendOptions(s.p).some((o) => o.processor?.name === 'Plate'))
+})
+
 test('changing either end keeps one send with both strokes and its modulation', () => {
   const s = sound('kit')
   const b = s.p.parts.find((b) => b.name === 'Wires')
   s.select(b.pad, 'B')
-  const lane = groups.addReturn(s.p, 'Hall', [], 'room')
+  const lane = addWetReturn(s.p, 'room', 'Hall')
   const wire = groups.send(s.p, b, lane, { level: 18, on: 0 })
   const from = b.sources[0].id
   const link = route(s.p, 'velocity', wire, 'level', 12)
@@ -71,7 +96,7 @@ test('changing either end keeps one send with both strokes and its modulation', 
   assert.equal(groups.feed(b, lane, { from }), wire)
   assert.equal(sendChoice(s, [b], { from }, { lane, moving: wire }).current, true)
 
-  const delay = sendChoice(s, [b], wire, { kind: 'echo', moving: wire })
+  const delay = sendChoice(s, [b], wire, { effect: 'echo', moving: wire })
   const heard = delay.hear()
   assert.equal(delay.commit(), wire)
   assert.deepEqual(s.p, heard.patch)
@@ -91,7 +116,7 @@ test('changing either end keeps one send with both strokes and its modulation', 
 test('Return can hear an inactive wire without writing through or opening the mix', () => {
   const s = sound('init')
   const b = s.p.parts[0]
-  const lane = groups.addReturn(s.p, 'Space', [], 'room')
+  const lane = addWetReturn(s.p, 'room', 'Space')
   const wire = groups.send(s.p, b, lane, { level: 39, on: 0 })
   const check = () => {
     const choice = sendChoice(s, [b], {}, { lane })
@@ -116,7 +141,7 @@ test('Return can hear an inactive wire without writing through or opening the mi
 test('moving a send rejects a duplicate and leaves the other copy alone', () => {
   const s = sound('init')
   const b = s.p.parts[0]
-  const lane = groups.addReturn(s.p, 'Space', [], 'echo')
+  const lane = addWetReturn(s.p, 'echo', 'Space')
   const moving = groups.send(s.p, b, lane)
   const source = { from: b.sources[0].id }
   const second = groups.send(s.p, b, lane, source)
@@ -132,7 +157,7 @@ test('moving a send rejects a duplicate and leaves the other copy alone', () => 
 test('a source send can audition and join a return on just the alternate stroke', () => {
   const s = sound('kit')
   const b = s.p.parts.find((b) => b.name === 'Wires')
-  const to = groups.addReturn(s.p, 'Room', [], 'room')
+  const to = addWetReturn(s.p, 'room', 'Room')
   s.select(b.pad, 'B')
   const start = copy(s.p)
   const from = b.sources[0].id

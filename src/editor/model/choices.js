@@ -15,6 +15,7 @@ import {
 import { chain, insert } from './chain.js'
 import { contact } from './contact.js'
 import { build } from './create.js'
+import { addEffect, addWetReturn, effectName } from './effect_recipes.js'
 import { addMod, addSource } from './compose.js'
 import { groups } from './groups.js'
 import { heldImprint } from './imprint.js'
@@ -31,7 +32,7 @@ import {
   wiresFrom
 } from './oscillators.js'
 import { validate } from './material.js'
-import { addTone, copyInsert, pasteInsert, pasteSource } from './transfer.js'
+import { addTone, copyInsert, pasteSource } from './transfer.js'
 
 // keep a latched return in headphones if the candidate feeds it.
 // a muted branch farther inside still needs its own pre-level tap.
@@ -102,7 +103,7 @@ export function listenLevel(s, wire) {
 
 // the return is part of the candidate, including its wet path and any
 // stroke-specific power. auditioning must not reserve ids in the live patch.
-export function sendChoice(s, parts, input, { lane, kind, moving }) {
+export function sendChoice(s, parts, input, { lane, effect, moving }) {
   const first = parts.find((b) => b.pad === s.pad) || parts[0]
   if (moving && (parts.length !== 1 || !first.sends?.includes(moving)))
     throw Error('Choose a send in this part')
@@ -118,12 +119,10 @@ export function sendChoice(s, parts, input, { lane, kind, moving }) {
     ? 'Move send'
     : lane
       ? 'Send to ' + lane.name
-      : 'Add ' + labels[kind] + ' send'
+      : 'Add ' + effectName(effect) + ' send'
 
   function apply(p) {
-    const target = lane
-      ? lookup(p, lane.id)
-      : groups.addReturn(p, labels[kind] + ' return', [], kind)
+    const target = lane ? lookup(p, lane.id) : addWetReturn(p, effect)
     if (moving) {
       const b = p.parts.find((b) => b.id === first.id)
       const send = b.sends.find((m) => m.id === moving.id)
@@ -547,20 +546,17 @@ export function drawingChoices(s, target, bundle) {
   return items
 }
 
-export { insertOptions } from './effect_recipes.js'
+export { insertOptions, sendOptions } from './effect_recipes.js'
 
-export function insertChoice(s, target, option, place = {}) {
-  if (option.processor) return pasteChoice(s, target, option, place, 'Add')
+export function insertChoice(s, target, option, place = {}, action = 'Add') {
   const settings = option === 'parallel' && place.division ? { type: place.division.type } : {}
-  return processorChoice(s, target, 'Add ' + labels[option], place, (p, at, index) =>
-    insert(p, at, option, settings, index)
+  return processorChoice(s, target, action + ' ' + effectName(option), place, (p, at, index) =>
+    addEffect(p, at, option, index, settings)
   )
 }
 
-export function pasteChoice(s, target, bundle, place = {}, action = 'Paste') {
-  return processorChoice(s, target, action + ' ' + bundle.processor.name, place, (p, at, index) =>
-    pasteInsert(p, bundle, at, index)
-  )
+export function pasteChoice(s, target, bundle, place) {
+  return insertChoice(s, target, bundle, place, 'Paste')
 }
 
 export function moveChoice(s, node, path) {

@@ -16,6 +16,7 @@ import {
   pasteSourceChoice
 } from '../model/choices.js'
 import { chain } from '../model/chain.js'
+import { effectName } from '../model/effect_recipes.js'
 import { inputTree, sourceReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
@@ -56,7 +57,7 @@ export function moduleItem(name, choice, accepted) {
 }
 
 export function insertItem(place, option) {
-  const name = option.processor?.name || labels[option]
+  const name = effectName(option)
   const choice = insertChoice(editor.session, place.owner, option, place)
   const show = (node) => open(node.id)
   if (option === 'parallel') {

@@ -52,8 +52,7 @@ export function sendActions(m) {
   const mute = val(m, 'on')
   const scope = s.scopeFor(m) ? ' · ' + strokeLabel(s) : ''
   const both = b.pad ? ' · both strokes' : ''
-  const canMove =
-    groups.available(s.p, b, m).length || groups.canAdd(s.p, 1, groups.returnStage(s.p))
+  const canMove = groups.available(s.p, b, m).length || groups.returnSlots(s.p) >= 1
   const who = sendName(m)
   const items = [
     cmd(s.monitor === m.id ? 'Stop listening' : 'Listen · ' + who + ' → ' + lane.name, () =>

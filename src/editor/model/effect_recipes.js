@@ -1,7 +1,8 @@
-import { effectsFor, modEffects } from '../../knf/patch/catalog.js'
+import { effectsFor, labels, modEffects, stereoEffects } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
 import { build } from './create.js'
-import { copyInsert } from './transfer.js'
+import { groups } from './groups.js'
+import { copyInsert, pasteInsert } from './transfer.js'
 
 // A starting sound is an ordinary copied chain. It uses the same slot
 // budget, audition and editing path as one borrowed from another patch.
@@ -83,17 +84,40 @@ function flange() {
 
 const recipes = { echo: [spring], room: [plate, shimmer], chorus: [flange] }
 
+function sharedOptions(kinds, slots) {
+  if (slots <= 0) return []
+  const options = []
+  for (const kind of kinds) {
+    options.push(kind)
+    for (const make of recipes[kind] || []) {
+      const sound = make()
+      if (chain.accepts(null, slots, chain.requirements(sound.processor))) options.push(sound)
+    }
+  }
+  return options
+}
+
 export function insertOptions(part, slots, source) {
   if (slots <= 0) return []
   if (source) return [...modEffects]
   if (part) return [...effectsFor(part)]
-  const options = []
-  for (const kind of effectsFor(part)) {
-    options.push(kind)
-    for (const make of recipes[kind] || []) {
-      const sound = make()
-      if (chain.accepts(part, slots, chain.requirements(sound.processor))) options.push(sound)
-    }
-  }
-  return options
+  return sharedOptions(effectsFor(part), slots)
+}
+
+export function sendOptions(p) {
+  return sharedOptions(stereoEffects, groups.returnSlots(p))
+}
+
+export const effectName = (option) => option.processor?.name || labels[option]
+
+export function addEffect(p, target, option, index, settings) {
+  return option.processor
+    ? pasteInsert(p, option, target, index)
+    : insert(p, target, option, settings, index)
+}
+
+export function addWetReturn(p, option, name = effectName(option) + ' return') {
+  const lane = groups.addReturn(p, name)
+  addEffect(p, lane, option).mix = 100
+  return lane
 }

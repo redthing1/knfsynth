@@ -213,7 +213,7 @@ function insertActions(node) {
   const place = chain.locate(s.p, node)
   if (node.kind === 'groups') {
     const list = [cmd('Capture balance as macro', () => captureBalance(node))]
-    if (groups.canAdd(place.part || s.p, 0, node)) {
+    if (groups.canAdd(place.part || s.p, node)) {
       const label = place.part ? 'Group sources…' : place.index ? 'New return…' : 'New group…'
       list.unshift(cmd(label, () => editGroup(null, { part: place.part, stage: node })))
     }

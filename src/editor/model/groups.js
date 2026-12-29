@@ -1,6 +1,6 @@
 import { separated, bandName, connectBand, reunite } from './outlets.js'
 import { labels, limits } from '../../knf/patch/catalog.js'
-import { chain, insert } from './chain.js'
+import { chain } from './chain.js'
 import { clean } from './cleanup.js'
 import { create } from './create.js'
 import {
@@ -49,7 +49,8 @@ const feed = (b, lane, { from, outlet } = {}) =>
 const connections = (p, lane) =>
   (p.parts || []).flatMap((b) => (b.sends || []).filter((m) => m.to === lane.id))
 const senders = (p, lane) => (p.parts || []).filter((b) => feed(b, lane))
-const canAdd = (p, effects = 0, stage = mixer(p)) => chain.freeSlots(p) >= (stage ? 1 : 2) + effects
+const space = (p, stage) => chain.freeSlots(p) - (stage ? 1 : 2)
+const canAdd = (p, stage = mixer(p)) => space(p, stage) >= 0
 
 const targets = (p) => (p.sources ? lanes(p) : sendTargets(p))
 const later = (p, lane) => !p.sources && !lanes(p).includes(lane)
@@ -158,7 +159,7 @@ function setTaps(p, lane, selected) {
 function add(p, parts, name, options = {}) {
   const { owner = p, copies = [], bands = [], end = false } = options
   let stage = options.stage ?? (end ? returnStage(p) : mixer(owner))
-  if (!canAdd(owner, 0, stage)) throw Error('No free inserts')
+  if (!canAdd(owner, stage)) throw Error('No free inserts')
   check(owner, [...parts, ...copies, ...bands])
   const fx = owner.fx || owner.bus
   if (!stage) {
@@ -177,10 +178,8 @@ function returnStage(p) {
   return last?.kind === 'groups' ? last : null
 }
 
-function addReturn(p, name, copies = [], effect) {
-  const lane = add(p, [], name, { copies, end: true })
-  if (effect) insert(p, lane, effect, { mix: 100 })
-  return lane
+function addReturn(p, name, copies = []) {
+  return add(p, [], name, { copies, end: true })
 }
 
 function remove(p, lane) {
@@ -213,7 +212,7 @@ export const groups = {
   accepts,
   move,
   canAdd,
-  returnStage,
+  returnSlots: (p) => space(p, returnStage(p)),
   addReturn,
   assign,
   send,

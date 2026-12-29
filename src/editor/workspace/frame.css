@@ -930,7 +930,10 @@ body {
 }
 .knf .send-picker .fx-route {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr) minmax(0, 0.8fr);
+}
+.send-picker .fx-slot {
+  max-width: 100%;
 }
 .knf .send-picker .fx-path[aria-pressed] {
   justify-content: center;

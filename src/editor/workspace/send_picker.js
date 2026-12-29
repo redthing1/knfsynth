@@ -1,10 +1,11 @@
-import { defs, labels, stereoEffects } from '../../knf/patch/catalog.js'
+import { defs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, div, row, span, short, pressed } from '../fabric/elements.js'
 import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { chain } from '../model/chain.js'
-import { sendChoice, listenLevel } from '../model/choices.js'
+import { sendChoice, listenLevel, sendOptions } from '../model/choices.js'
+import { effectName } from '../model/effect_recipes.js'
 import { groups } from '../model/groups.js'
 import { audibleItem } from './audition.js'
 import { editor, get, part, partName, sourceName, strokeLabel, val } from './context.js'
@@ -35,8 +36,7 @@ function destinations(p, parts, input, moving) {
     )
     if (eligible.length) targets.push({ lane, parts: eligible, input })
   }
-  if (groups.canAdd(p, 1, groups.returnStage(p)))
-    for (const kind of stereoEffects) targets.push({ kind, parts, input })
+  for (const effect of sendOptions(p)) targets.push({ effect, parts, input })
   return targets
 }
 
@@ -86,13 +86,13 @@ function picker(anchor, parts, { moving, end, input = moving }) {
     sends.refresh()
   })
 
-  function choose({ lane, kind, parts, input, name, hint }) {
-    const choice = sendChoice(s, parts, input, { lane, kind, moving })
-    const returnName = lane?.name || labels[kind]
+  function choose({ lane, effect, parts, input, name, hint }, icon = '') {
+    const choice = sendChoice(s, parts, input, { lane, effect, moving })
+    const returnName = lane?.name || effectName(effect)
     const item = audibleItem(
       name || returnName,
       () => ({ ...choice, hear: () => choice.hear(wet) }),
-      (send) => open(kind && !moving ? get(send.to).fx[0].id : send.id)
+      (send) => open(effect && !moving ? get(send.to).fx[0].id : send.id)
     )
     const next = lane && s.p.bus[chain.locate(s.p, lane).index + 1]
     return {
@@ -101,10 +101,10 @@ function picker(anchor, parts, { moving, end, input = moving }) {
       listenLevel: choice.listenLevel,
       returnName,
       current: choice.current,
-      icon: kind ? 'plus' : '',
-      help: kind ? 'New ' + returnName + ' return' : lane.fx.map((m) => m.name).join(' › '),
+      icon,
+      help: effect ? 'New ' + returnName + ' return' : lane.fx.map((m) => m.name).join(' › '),
       hint: name ? hint : lane?.fx[0]?.name,
-      effect: name ? input : lane?.id || kind,
+      effect: name ? input : lane?.id || returnName,
       level: sendLevel(parts, lane, input, moving),
       next: (next || s.p.main).name
     }
@@ -112,16 +112,18 @@ function picker(anchor, parts, { moving, end, input = moving }) {
 
   function returns(candidate) {
     const options = destinations(s.p, parts, candidate, moving)
-    const custom = !moving && groups.canAdd(s.p, 0, groups.returnStage(s.p))
+    const custom = !moving && groups.returnSlots(s.p) >= 0
     if (!options.length && !custom) return false
     input = candidate
-    const items = options.map(choose)
-    const firstNew = items.find((o) => o.icon)
-    if (firstNew) firstNew.separate = true
+    // A plus distinguishes a new return only when some already exist.
+    const add = options.some((o) => o.lane) ? 'plus' : ''
+    const items = options.map((o) => choose(o, o.effect ? add : ''))
     if (custom) {
       const route = input.from ? { taps: [{ part: b, input }] } : { copies: parts }
-      items.push(cmd('Custom return…', () => editGroup(null, { ...route, end: true }), 'plus'))
+      items.push(cmd('Custom return…', () => editGroup(null, { ...route, end: true }), add))
     }
+    const firstNew = items.find((o) => o.icon)
+    if (firstNew) firstNew.separate = true
     sends.replace(items)
     return true
   }
