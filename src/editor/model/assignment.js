@@ -30,10 +30,16 @@ import { chain } from './chain.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
 import { wiresFrom } from './oscillators.js'
 import { stackOrder } from './stack.js'
-import { bipolar, motionSource } from './patch.js'
+import { bipolar, motionSource, signalChain } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (
+    m.kind === 'amp' &&
+    key === 'velocityOut' &&
+    signalChain(s.owners.get(m.id)).at(-1)?.kind === 'amp'
+  )
+    return 'Effect after Amp'
   if (m.kind === 'contact') {
     const points = s.val(m, 'contacts')
     if ((key === 'texture' || key === 'seed') && !points.some((p) => p.width)) return 'Noise band'

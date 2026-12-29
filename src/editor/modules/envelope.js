@@ -1,3 +1,4 @@
+import { math } from '../../host/wasm/module.js'
 import { drivenContour } from '../../knf/patch/catalog.js'
 import { $, div, row, span, gap } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
@@ -20,6 +21,7 @@ import { partClock } from '../model/timing.js'
 import { val, param, signal, part as viewPart, editor, tempo } from '../workspace/context.js'
 import { choice, drag, number, pair, plotField, slides } from '../workspace/controls.js'
 import { showParam } from '../workspace/readout.js'
+import { namedStops } from '../workspace/stops.js'
 import { live, motion, cursor, triggerAge } from '../workspace/live.js'
 
 function duration(m) {
@@ -312,4 +314,46 @@ function controls(m, large) {
   return content
 }
 
-export const envelope = { start, track, controls, duration }
+// keep the last stroke on screen between played or auditioned notes.
+function velocity(m) {
+  const owner = viewPart(m.id)
+  const output = editor.session.p.main
+  const left = span(''),
+    right = span('')
+  const values = row('velocity-values', left, right)
+  const db = (x) => (Math.round(200 * Math.log10(x)) / 10).toFixed(1)
+  let played, lastGain, lastOut, preview
+
+  function show(controls) {
+    if (!played) return
+    const gain = math.touch(played / 127, output.velocity, output.floor)
+    const out = controls?.[m.id]
+      ? signal(m, 'velocityOut', controls)
+      : (preview ?? val(m, 'velocityOut'))
+    if (gain === lastGain && out === lastOut) return
+    lastGain = gain
+    lastOut = out
+    const amp = math.ampTouch(gain, out)
+    left.textContent = db(amp)
+    right.textContent = db(gain / amp)
+  }
+  function hear(info) {
+    if (info && triggerAge(info, owner) < 0) return
+    if (info) played = info.timing[owner.id].velocity
+    show(info?.controls)
+  }
+
+  function compare(value, patch, info) {
+    preview = value
+    hear(info)
+  }
+
+  const strip = namedStops(m, 'velocityOut', ['Amp', 'Out'], compare, { assigned: true })
+  const title = span('kf-caption', 'Velocity', span('velocity-unit', ' dB'))
+  const box = div('amp-velocity', title, strip, values)
+  values.title = 'Velocity gain at Amp and Part out'
+  live(box, () => show())
+  return motion(box, hear)
+}
+
+export const envelope = { start, track, controls, duration, velocity }

@@ -299,7 +299,7 @@ function toneDials(m, big) {
 function dials(m, big) {
   switch (m.kind) {
     case 'amp':
-      return ['wait', 'pitch', 'pan', ['level', 'Out']]
+      return ['wait', 'pitch', 'velocityOut', 'pan', ['level', 'Out']]
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
     case 'junction':
@@ -423,7 +423,7 @@ function modulePanel(m, big = false, tree = false) {
   for (const item of strip) {
     const [key, caption, model = m] = typeof item === 'string' ? [item] : item
     if (!available(editor.session, model, key)) continue
-    const control = knob(model, key, caption)
+    const control = key === 'velocityOut' ? envelope.velocity(model) : knob(model, key, caption)
     controls.push(control)
     if (pages && !pages.shared(key)) tone.push(control)
   }
