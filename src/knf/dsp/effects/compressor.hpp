@@ -32,8 +32,6 @@ class compressor {
   double adapt(double target, double rate) noexcept;
 
 public:
-  static constexpr unsigned detector_outlet = 2;
-
   void run(
       const control_values&,
       double rate,

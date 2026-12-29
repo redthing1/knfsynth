@@ -122,6 +122,11 @@ const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
 const chordNotes = { all: 'All notes', lowest: 'Lowest', inner: 'Inner', highest: 'Highest' }
 const keyRoles = Object.fromEntries(Object.keys(chordNotes).map((key, i) => [key, i]))
 const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
+export const imprintStep = 4
+export const imprintBands = Array.from({ length: 25 }, (_, i) => ({
+  key: 'band' + (i + 1),
+  hz: 62.5 * 2 ** ((i * imprintStep) / 12)
+}))
 const eqShapes = { bell: 'Bell', low: 'Low shelf', high: 'High shelf' }
 const eqBands = [
   ['low', 120],
@@ -791,6 +796,20 @@ const defs = {
     mid: db('Mid', 0, -12, 12),
     high: db('High', 0, -12, 12)
   },
+  imprint: {
+    on: toggle,
+    shift: { ...transpose('Shift', 24), excursion: () => 7 },
+    depth: number('Detail', 85, 0, 125, '%', 100, { digits: 1, detents: [100] }),
+    r: time('Release', 94, 2000, 8),
+    motion: range('Follow', 100),
+    mix: range('Mix', 100),
+    ...Object.fromEntries(
+      imprintBands.map(({ key, hz }) => [
+        key,
+        { ...db(Math.round(hz) + ' Hz', 0, -30, 12), detents: [0] }
+      ])
+    )
+  },
   shifter: {
     on: toggle,
     shift: number('Shift', 4, -900, 900, 'Hz', 900, {
@@ -961,6 +980,7 @@ const labels = {
   compressor: 'Compressor',
   eq: 'EQ',
   lift: 'Lift',
+  imprint: 'Imprint',
   shifter: 'Frequency Shifter',
   transpose: 'Pitch Shifter',
   chorus: 'Chorus',
@@ -1152,6 +1172,7 @@ const feedbackPaths = { echo: 'Repeats', room: 'Tail' }
 const stereoTaps = {
   compressor: ['wet', 'detector'],
   lift: ['wet', 'low', 'mid', 'high'],
+  imprint: ['wet', 'detector'],
   chorus: ['wet'],
   ...Object.fromEntries(
     Object.entries(feedbackPaths).map(([kind, name]) => [kind, ['wet', name.toLowerCase()]])
@@ -1160,6 +1181,7 @@ const stereoTaps = {
   transpose: ['wet']
 }
 const stereoEffects = Object.keys(stereoTaps)
+export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
 const effectTaps = {
   ...stereoTaps,
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]

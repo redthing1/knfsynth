@@ -32,4 +32,11 @@ struct lift_meter {
   double dry_energy{}, wet_energy{};
 };
 
+using imprint_curve = std::array<double, std::size(imprint_bands)>;
+
+struct imprint_meter {
+  imprint_curve source{}, output{};
+  double level{};
+};
+
 } // namespace knf::dsp

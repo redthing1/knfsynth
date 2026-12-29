@@ -6,6 +6,7 @@
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/eq.hpp"
 #include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/imprint.hpp"
 #include "knf/dsp/effects/lift.hpp"
 #include "knf/dsp/effects/pitch_shift.hpp"
 #include "knf/dsp/effects/resonator.hpp"
@@ -112,6 +113,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<chorus>(count);
   } else if (kind == module_kind::compressor) {
     states.prepare<compressor>(count);
+  } else if (kind == module_kind::imprint) {
+    states.prepare<imprint>(count);
   } else if (kind == module_kind::lift) {
     states.prepare<lift>(count);
   } else if (kind == module_kind::eq) {
@@ -164,6 +167,16 @@ void effect::process(
     unsigned slot, module_view model, double key, double rate, const effect_block& block
 ) noexcept {
   const auto& m = model.values;
+  const auto detect = [&](auto& effect) {
+    effect.run(
+        m,
+        rate,
+        block.stereo(),
+        block.sidechain,
+        block.probe.outlet == stereo_block::detector_outlet,
+        block.sidechain_offset
+    );
+  };
   const auto each = [&](auto& sides, auto run) {
     for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
       run(sides[ch], block.samples(ch));
@@ -214,16 +227,8 @@ void effect::process(
           path.gain[ch].combine(m, rate, block.samples(ch), source, block.measure);
         }
       },
-      [&](compressor& comp) {
-        comp.run(
-            m,
-            rate,
-            block.stereo(),
-            block.sidechain,
-            block.probe.outlet == compressor::detector_outlet,
-            block.sidechain_offset
-        );
-      },
+      [&](compressor& comp) { detect(comp); },
+      [&](imprint& shape) { detect(shape); },
       [&](lift& bands) { bands.run(m, rate, block.stereo(), block.probe.outlet); },
       [&](delay& line) {
         line.run(m, rate, block.bpm, block.stereo(), block.feedback, block.probe.outlet);
@@ -249,6 +254,10 @@ compression_meter effect::take_compression(unsigned slot) noexcept {
 
 lift_meter effect::take_lift(unsigned slot) noexcept {
   return states.get<lift>(slot).take_meter();
+}
+
+const imprint_meter& effect::tone(unsigned slot) const noexcept {
+  return states.get<imprint>(slot).meter;
 }
 
 double effect::control_output(unsigned slot) const noexcept {

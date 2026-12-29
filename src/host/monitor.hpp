@@ -18,10 +18,14 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
   static constexpr auto per_source = 2 * 5 + 3 + 6 + 3 + launch_words + 4;
   static_assert(per_source >= 6 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grains)>);
-  static constexpr auto inserts = limits::parts * limits::chain + limits::bus;
   static constexpr auto per_insert = 2 + 2 * limits::modes;
+  static constexpr auto per_bus = 3 + 2 * std::size(imprint_bands);
+  static_assert(per_bus >= per_insert);
   static_assert(per_insert >= 2 * 3 + 5); // both drive meters and a cutoff range
-  std::array<double, header + 3 * records + per_source * sources + per_insert * inserts> data{};
+  std::array<
+      double,
+      header + 3 * records + (per_source + per_insert) * sources + per_bus * limits::bus>
+      data{};
   strike_packet hits{};
   unsigned end{}, count{};
 
@@ -47,6 +51,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void levels(node_id, double input, double output) noexcept override;
   void compression(node_id, const dsp::compression_meter&) noexcept override;
   void lift(node_id, const dsp::lift_meter&) noexcept override;
+  void imprint(node_id, const dsp::imprint_meter&) noexcept override;
   void filter(node_id, const dsp::filter_peaks&) noexcept override;
   void ringing(node_id, const dsp::modal_energy&) noexcept override;
 

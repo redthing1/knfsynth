@@ -24,7 +24,7 @@ bool program::build_listeners() {
     }
 
     const auto& node = receiver->second;
-    if (node.module->kind() == module_kind::compressor) {
+    if (has_detector(node.module->kind())) {
       if (node.processor->sidechain) {
         return false;
       }

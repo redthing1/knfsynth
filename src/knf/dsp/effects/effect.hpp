@@ -19,6 +19,8 @@ struct resonator_state;
 struct modal_energy;
 class chorus;
 class compressor;
+class imprint;
+struct imprint_meter;
 class equalizer;
 struct compression_meter;
 struct lift_meter;
@@ -86,6 +88,7 @@ class effect {
       string_state,
       chorus,
       compressor,
+      imprint,
       lift,
       delay,
       shifter,
@@ -110,6 +113,7 @@ public:
   ) noexcept;
   input_range take_drive(unsigned slot) noexcept;
   compression_meter take_compression(unsigned slot) noexcept;
+  const imprint_meter& tone(unsigned slot) const noexcept;
   lift_meter take_lift(unsigned slot) noexcept;
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;

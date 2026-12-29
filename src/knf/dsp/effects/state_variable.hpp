@@ -45,6 +45,13 @@ struct state_variable_stage {
   }
 };
 
+struct bell_gain {
+  double damping, band;
+
+  bell_gain(double width, double root_gain) noexcept
+      : damping(width / root_gain), band(damping * (root_gain * root_gain - 1)) {}
+};
+
 struct low_shelf {
   double g, band, low;
 

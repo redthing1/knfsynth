@@ -44,6 +44,7 @@ struct meter_sink {
   virtual void levels(node_id, double input, double output) noexcept = 0;
   virtual void compression(node_id, const dsp::compression_meter&) noexcept = 0;
   virtual void lift(node_id, const dsp::lift_meter&) noexcept = 0;
+  virtual void imprint(node_id, const dsp::imprint_meter&) noexcept = 0;
   virtual void filter(node_id, const dsp::filter_peaks&) noexcept = 0;
   virtual void ringing(node_id, const dsp::modal_energy&) noexcept = 0;
   virtual ~meter_sink() = default;

@@ -29,6 +29,7 @@ struct stereo_levels {
 
 struct stereo_block {
   static constexpr unsigned wet_outlet = 1;
+  static constexpr unsigned detector_outlet = 2;
   std::span<float> left, right;
   std::array<std::span<float>, 2> tap{};
 

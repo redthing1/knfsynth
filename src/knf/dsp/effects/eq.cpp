@@ -16,8 +16,9 @@ eq_band::eq_band(const control_values& m, eq_controls ids, double rate) noexcept
   const double width = ratio - 1 / ratio;
   dry = 1;
   if (shape == eq_shape::bell) {
-    damping = width / a;
-    band = damping * (a * a - 1);
+    const bell_gain gain(width, a);
+    damping = gain.damping;
+    band = gain.band;
     return;
   }
 

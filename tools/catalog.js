@@ -26,6 +26,9 @@ import {
   effects,
   mixers,
   stereoEffects,
+  detectorEffects,
+  imprintStep,
+  imprintBands,
   effectTaps,
   feedbackPaths,
   sharedEffects,
@@ -132,6 +135,11 @@ ${audioLinks
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 inline constexpr param variation_cells[] = {${variationCells.map((key) => 'param::' + snake(key)).join(', ')}};
 enum class eq_shape { ${Object.keys(eqShapes).join(', ')} };
+inline constexpr double imprint_step = ${imprintStep};
+struct imprint_point { param key; double hz; };
+inline constexpr imprint_point imprint_bands[] = {
+${imprintBands.map(({ key, hz }) => '  {param::' + snake(key) + ', ' + hz + '},').join('\n')}
+};
 struct eq_controls { param shape, freq, gain, width; };
 inline constexpr eq_controls eq_bands[] = {
 ${eqBands.map(({ shape, freq, gain, width }) =>
@@ -267,6 +275,7 @@ constexpr bool is_ringing_filter(module_kind k) noexcept { return ${kindTest(rin
 constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngines)}; }
 constexpr bool shared_only(module_kind k) noexcept { return ${kindTest(sharedEffects)}; }
 constexpr bool stereo_effect(module_kind k) noexcept { return ${kindTest(stereoEffects)}; }
+constexpr bool has_detector(module_kind k) noexcept { return ${kindTest(detectorEffects)}; }
 constexpr bool has_feedback_path(module_kind k) noexcept { return ${kindTest(Object.keys(feedbackPaths))}; }
 constexpr bool effect_tap(module_kind k, unsigned outlet) noexcept {
   if (!outlet) return false;

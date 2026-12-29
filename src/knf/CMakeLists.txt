@@ -15,6 +15,7 @@ add_library(knf STATIC
   dsp/effects/divider.cpp
   dsp/effects/drive.cpp
   dsp/effects/eq.cpp
+  dsp/effects/imprint.cpp
   dsp/effects/edge.cpp
   dsp/effects/effect.cpp
   dsp/effects/filter.cpp

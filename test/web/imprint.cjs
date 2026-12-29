@@ -1,0 +1,130 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { play, difference } = require('./support/stereo.cjs')
+const { imprintBands } = require('../../src/knf/patch/catalog.js')
+const { build } = require('../../src/editor/model/create.js')
+const { addPart, insert, remove, route } = require('../../src/editor/model/compose.js')
+const { groups } = require('../../src/editor/model/groups.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { copy } = require('../../src/editor/model/patch.js')
+const { freezeImprint, drawImprint } = require('../../src/editor/model/imprint.js')
+const { copyInsert, pasteInsert } = require('../../src/editor/model/transfer.js')
+
+function pair() {
+  const p = build('Borrow tone')
+  p.main.level = -12
+  // A 1 kHz key on the right controls a separately tuned tone on the left.
+  const tone = { shape: 0, pitch: 35, cents: 21, level: 42 }
+  const key = addPart(p, 'osc', 'Key', '', tone, { s: 100, a: 0.1, pan: 100 })
+  const carrier = addPart(p, 'osc', 'Voice', '', tone, { s: 100, a: 0.1, pan: -100 })
+  const lane = groups.add(p, [carrier], 'Colour')
+  const fx = insert(p, lane, 'imprint', { listen: key.id, depth: 100 })
+  return { p, key, tone: carrier.sources[0], fx }
+}
+
+const centre = (curve) => imprintBands[curve.indexOf(Math.max(...curve))].hz
+const energy = (samples) => samples.subarray(8000).reduce((sum, x) => sum + x * x, 0)
+
+test('Imprint shifts the spectral envelope without adding the other part or tuning the carrier', () => {
+  const { p, tone, fx } = pair()
+  const detector = play(p, fx, 'detector')(4000)
+  assert.equal(Math.max(...detector.samples), 0)
+  assert.ok(Math.max(...detector.right) > 0.01)
+  const response = (pitch, shift) => {
+    tone.pitch = pitch
+    fx.shift = shift
+    const wet = play(p, fx, 'wet')(17600)
+    const meter = wet.info().imprint[fx.id]
+    assert.equal(centre(meter.source), 1000)
+    assert.equal(centre(meter.output), 1000 * 2 ** (shift / 12))
+    assert.equal(Math.max(...wet.right), 0)
+    const after = wet.samples.subarray(8000)
+    const crossings = after.filter((x, i) => x > 0 && after[i - 1] <= 0).length
+    assert.ok(Math.abs(crossings - 200 * 2 ** ((pitch - 35) / 12)) <= 1)
+    return energy(wet.samples)
+  }
+  assert.ok(response(35, 0) > 120 * response(23, 0))
+  assert.ok(response(23, -12) > 120 * response(35, -12))
+})
+
+test('A flat imprint passes cleanly and the live response ignores render boundaries', () => {
+  const { p, fx } = pair()
+  fx.mix = 0
+  const dry = play(p)().samples
+  fx.mix = 100
+  fx.motion = 0
+  assert.deepEqual(play(p)().samples, dry)
+  fx.motion = 100
+  const contiguous = play(p)().samples
+  assert.ok(difference(dry, contiguous) > 0.005)
+  const render = play(p)
+  const cut = [53, 6622, 27, 11298].flatMap((n) => [...render(n).samples])
+  assert.deepEqual(Float32Array.from(cut), contiguous)
+})
+
+test('Sweeping opposing bands through each other keeps the average level under control', () => {
+  const p = build('Sweep')
+  addPart(p, 'noise', 'Air', '', { level: 16 }, { s: 100 })
+  const dry = play(p)(16384)
+  const fx = insert(p, null, 'imprint', { motion: 0, depth: 125 })
+  imprintBands.forEach(({ key }, i) => (fx[key] = i % 2 ? 12 : -30))
+  const wet = play(p)
+  const after = new Float32Array(dry.samples.length)
+  for (let i = 0; i < after.length; i += 64) {
+    const { samples, post } = wet(64)
+    after.set(samples, i)
+    post({
+      type: 'panel',
+      changes: [{ id: fx.id, key: 'shift', value: i % 128 ? 0 : 4, scope: '' }]
+    })
+  }
+  assert.ok(energy(after) < energy(dry.samples))
+})
+
+test('A frozen colour survives removing the key, modulating an individual point and borrowing', () => {
+  const patch = pair()
+  const s = new Session(patch.p)
+  const { p } = s
+  const key = s.byId.get(patch.key.id)
+  const fx = s.byId.get(patch.fx.id)
+  fx.shift = -12
+  const meter = play(p)().info().imprint[fx.id]
+  freezeImprint(s, fx, meter.source)
+  assert.equal(fx.motion, 0)
+  assert.equal(centre(imprintBands.map(({ key }) => fx[key])), 1000)
+  assert.equal(s.state.past.length, 1)
+  const held = play(p, fx, 'wet')()
+  assert.equal(centre(held.info().imprint[fx.id].output), 500)
+  remove(p, key)
+  assert.equal(fx.listen, undefined)
+  assert.deepEqual(play(p, fx, 'wet')().samples, held.samples)
+  route(p, 'velocity', fx, 'band13', -10)
+  assert.ok(difference(play(p, fx, 'wet')().samples, held.samples) > 0.00001)
+  const other = build('Borrowed')
+  addPart(other)
+  const pasted = pasteInsert(other, copyInsert(p, fx), null)
+  assert.equal(pasted.band13, fx.band13)
+  assert.equal(pasted.motion, 0)
+  assert.equal(other.links[0].to, pasted.id)
+  assert.equal(other.links[0].key, 'band13')
+})
+
+test('One drawing stroke captures the live shape, fills skipped bands and undoes together', () => {
+  const patch = pair()
+  const s = new Session(patch.p)
+  const fx = s.byId.get(patch.fx.id)
+  const before = copy(s.p)
+  const source = play(s.p)().info().imprint[fx.id].source
+  s.begin('Draw')
+  const paint = drawImprint(s, fx, source)
+  paint(18, 6)
+  paint(10, -10)
+  s.finish()
+  assert.equal(fx.motion, 0)
+  assert.equal(fx.band15, -2)
+  assert.equal(fx.band1, -30)
+  assert.equal(s.state.past.length, 1)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})

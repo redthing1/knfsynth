@@ -186,6 +186,16 @@ void monitor::lift(node_id id, const dsp::lift_meter& meter) noexcept {
   }
 }
 
+void monitor::imprint(node_id id, const dsp::imprint_meter& meter) noexcept {
+  if (begin(report::imprint, id, 1 + 2 * meter.source.size())) {
+    data[end++] = meter.level;
+    for (const auto* curve : {&meter.source, &meter.output}) {
+      std::copy(curve->begin(), curve->end(), data.begin() + end);
+      end += curve->size();
+    }
+  }
+}
+
 void monitor::ringing(node_id id, const dsp::modal_energy& energy) noexcept {
   if (!begin(report::ringing, id, 2 * limits::modes)) {
     return;

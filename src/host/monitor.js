@@ -1,4 +1,4 @@
-import { limits } from '../knf/patch/catalog.js'
+import { imprintBands, limits } from '../knf/patch/catalog.js'
 
 // both hosts write these tags. the final tag starts the range of control indices.
 const ports = [
@@ -26,6 +26,7 @@ const ports = [
   'compression',
   'grains',
   'lift',
+  'imprint',
   'tuning',
   'control'
 ]
@@ -140,6 +141,7 @@ function monitor(nodeIds, announce) {
       levels = {},
       compression = {},
       lift = {},
+      imprint = {},
       excursion = {},
       ringing = {},
       controls = {}
@@ -220,6 +222,15 @@ function monitor(nodeIds, announce) {
       else if (type === report.grains) {
         grains[key] = numbers.slice(i, i + value * 2)
         i += value * 2
+      } else if (type === report.imprint) {
+        const middle = i + imprintBands.length
+        const end = middle + imprintBands.length
+        imprint[key] = {
+          level: value,
+          source: numbers.slice(i, middle),
+          output: numbers.slice(middle, end)
+        }
+        i = end
       } else if (type === report.lift) {
         lift[key] = {
           gain: [value, numbers[i++], numbers[i++]],
@@ -251,6 +262,7 @@ function monitor(nodeIds, announce) {
       levels,
       compression,
       lift,
+      imprint,
       excursion,
       ringing,
       step,

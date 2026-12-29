@@ -240,7 +240,7 @@ void side::variants(node_id identity, value alternatives, const player::modulati
     if (const auto source = reference(get(data, "listen"), true)) {
       const auto it = slots.find(source);
       check(
-          kind == module_kind::compressor && !live.part && it != slots.end() &&
+          has_detector(kind) && !live.part && it != slots.end() &&
               it->second.kind == module_kind::part,
           "Invalid saved detector input"
       );
