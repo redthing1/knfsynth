@@ -9,7 +9,7 @@ import { pair, knob } from '../../workspace/controls.js'
 import { listen, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
-import { current, index, name, rename, selected, invert, points } from './state.js'
+import { contactDials, current, index, name, rename, selected, invert, points } from './state.js'
 import { groupFields } from './group.js'
 import { timeline } from './timeline.js'
 import { overview } from './wave.js'
@@ -111,7 +111,7 @@ export function contactEditor(m) {
   const { track, axis } = timeline(m, hearing.receiver)
   const controls = row(
     'rotaries',
-    ...['pitch', 'track', 'stretch', 'touch', 'level'].map((key) =>
+    ...[...contactDials(m, true), 'level'].map((key) =>
       knob(m, key, key === 'level' && hearing.picker ? 'Direct' : undefined)
     )
   )

@@ -51,6 +51,7 @@ import {
   setView
 } from '../workspace/navigation.js'
 import { contactBody } from './contact/overview.js'
+import { contactDials } from './contact/state.js'
 import { bankLink } from './partials/overview.js'
 import { tableLink } from './table/frames.js'
 import { envelope } from './envelope.js'
@@ -285,7 +286,7 @@ function toneDials(m, big) {
     case 'noise':
       return ['tone', 'grain']
     case 'contact':
-      return big ? ['pitch', 'track', 'stretch', 'touch'] : ['pitch', 'stretch', 'touch']
+      return contactDials(m, big)
     case 'field':
       return [...scanDials(m, big), 'ridges', 'tilt', 'shift', ...(big ? ['focus', 'key'] : [])]
     case 'pulse':

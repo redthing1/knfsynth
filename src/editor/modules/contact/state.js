@@ -16,6 +16,15 @@ import { refresh } from '../../workspace/live.js'
 import { ask } from '../../workspace/messages.js'
 
 const points = (m) => val(m, 'contacts')
+
+export const hasDelay = (m) => points(m).some((p) => p.at > 0)
+
+export function contactDials(m, big) {
+  const pitch = big ? ['pitch', 'track'] : ['pitch']
+  const timing = hasDelay(m) ? ['spacing', 'stretch'] : ['stretch']
+  return [...pitch, ...timing, 'touch']
+}
+
 const index = (m) => contactSelection(m).i
 const selected = (m) => contactSelection(m).indices
 const current = (m) => points(m)[index(m)]

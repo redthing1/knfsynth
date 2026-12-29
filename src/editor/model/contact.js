@@ -86,6 +86,18 @@ function move(point, mode, dt, dy) {
   return { at, level }
 }
 
+// the right edge follows whichever tail ends last. solve the spacing
+// against every end so the grabbed start stays at x as that tail changes.
+function spacingAt(hits, start, x) {
+  let factor = 0
+  for (const { at, tail } of hits) {
+    const gap = start - x * at
+    if (gap <= 0) return Infinity
+    factor = Math.max(factor, (x * tail) / gap)
+  }
+  return factor
+}
+
 export const contact = {
   make,
   add,
@@ -94,6 +106,7 @@ export const contact = {
   total,
   extent,
   move,
+  spacingAt,
   name,
   select,
   mask,

@@ -40,6 +40,22 @@ test('Additional bands have independent grains. A duplicate keeps its noise and 
   assert.throws(() => contact.add(points, 0, 'band'))
 })
 
+test('dragging a contact start tracks the pointer as the longest tail changes', () => {
+  const hits = [
+    { at: 0, tail: 60 },
+    { at: 20, tail: 40 },
+    { at: 35, tail: 5 }
+  ]
+  for (const scale of [0.125, 0.94, 1, 1.5, 3, 4]) {
+    const end = Math.max(...hits.map((p) => p.at * scale + p.tail))
+    for (const { at } of hits.slice(1)) {
+      const x = (at * scale) / end
+      assert.ok(Math.abs(contact.spacingAt(hits, at, x) - scale) < 1e-10)
+    }
+  }
+  assert.equal(contact.spacingAt(hits, 20, 1), Infinity)
+})
+
 test('The pitch curve and envelope show independent clocks under transposition and stretch', () => {
   const p = { ...contact.make(), at: 2, rise: 1, decay: 40, hz: 110, bend: 12, sweep: 6 }
   const v = math.contact({ track: 100, stretch: 2 }, p, 72, 150)

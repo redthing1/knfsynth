@@ -60,7 +60,12 @@
   stroke: var(--knf-signal);
 }
 .contact-summary.plot {
-  cursor: zoom-in;
+  cursor: move;
+}
+.plot .contact-start {
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
 }
 .contact-summary .noise {
   --ink: var(--knf-green);
@@ -430,11 +435,20 @@
     min-height: 646px;
   }
   .knf .contact-base {
-    flex-wrap: wrap;
-    gap: 5px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 46px auto;
+    gap: 5px 10px;
+  }
+  .knf .contact-base .pair {
+    grid-area: 1 / 2;
+  }
+  .knf .contact-base .rotaries {
+    grid-column: 1/-1;
+    justify-self: center;
   }
   .plot.contact-wave {
-    flex: 0 0 100%;
+    width: 100%;
     height: 46px;
   }
   .knf .contact-actions {
