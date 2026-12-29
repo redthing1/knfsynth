@@ -1,9 +1,9 @@
 import { math } from '../../host/wasm/module.js'
-import { defs } from '../../knf/patch/catalog.js'
+import { resetGesture } from '../fabric/input.js'
 import { canvas } from '../fabric/plot.js'
 import { span } from '../fabric/elements.js'
-import { editor, signal, val } from '../workspace/context.js'
-import { drag } from '../workspace/controls.js'
+import { signal, val } from '../workspace/context.js'
+import { dragAxis, plotField } from '../workspace/controls.js'
 import { live, activePlot } from '../workspace/live.js'
 
 export function chorus(m) {
@@ -17,7 +17,8 @@ export function chorus(m) {
   // the ruler stays fixed through drags, modulation and model switches.
   const ruler = math.chorus(m, 0).limit
   const width = 314
-  const x = (v) => (36 + (width * v) / ruler).toFixed(2)
+  const x = (v) => 36 + (width * v) / ruler
+  let first
   const paint = (info) => {
     const { taps: voices } = math.chorus(
       {
@@ -28,13 +29,16 @@ export function chorus(m) {
       },
       info?.cursor?.[m.id] ?? 0
     )
+    first = x(voices[0].start) / 360
+    const step = Math.min(11, 34 / voices.length)
+    const height = Math.min(6, step - 1)
     channels.forEach(({ side, rail, taps }, ch) => {
       let lines = '',
         points = ''
       for (const [i, voice] of voices.entries()) {
-        const y = 22 + ch * 41 + (i - (voices.length - 1) / 2) * 11
-        lines += 'M' + x(voice.start) + ' ' + y + 'H' + x(voice.end)
-        points += 'M' + x(voice[side]) + ' ' + (y - 3) + 'v6'
+        const y = 22 + ch * 41 + (i - (voices.length - 1) / 2) * step
+        lines += `M${x(voice.start).toFixed(2)} ${y.toFixed(2)}H${x(voice.end).toFixed(2)}`
+        points += `M${x(voice[side]).toFixed(2)} ${(y - height / 2).toFixed(2)}v${height}`
       }
       rail(lines)
       taps(points)
@@ -44,15 +48,10 @@ export function chorus(m) {
   live(plot, () => paint(null))
   activePlot(plot, m, paint)
 
-  drag(
-    plot,
-    'Chorus sweep',
-    () => ({ start: val(m, 'time'), depth: val(m, 'depth'), scale: (ruler * 360) / width }),
-    (p, from) => {
-      const { dx, dy } = p.travel()
-      editor.session.update(m, 'time', from.start + dx * from.scale)
-      editor.session.update(m, 'depth', from.depth - dy * defs.chorus.depth.max)
-    }
-  )
-  return plot
+  plotField(plot, m, (q) => (q.x * q.w < first * q.w + 12 ? 'time' : 'depth'))
+  resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
+  return dragAxis(plot, m, 'Chorus sweep', 'time', 'depth', (key, control) => {
+    if (key === 'time')
+      return (p) => control.set(control.value + (p.travel('x').stepX * ruler * 360) / width)
+  })
 }

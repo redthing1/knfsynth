@@ -767,7 +767,7 @@ const defs = {
   },
   chorus: {
     on: toggle,
-    type: choice('Voices', ['Single', 'Trio'], 1),
+    type: choice('Voices', ['Single', 'Trio', 'Ensemble'], 1),
     time: number('Delay', 9, 0.5, 20, 'ms', 20, { digits: 2, log: true }),
     rate: number('Rate', 0.36, 0.02, 6, 'Hz', 6, { digits: 2, log: true }),
     depth: number('Depth', 1.8, 0, 8, 'ms', 8, { digits: 2 }),

@@ -768,7 +768,38 @@ void check_modes() {
   CHECK(std::abs(strike(96000) / strike(48000) - 1) < .005);
 }
 
+void check_ensemble() {
+  constexpr unsigned rate = 48000;
+  auto m = defaults(module_kind::chorus);
+  m[param::type] = 2;
+  m[param::rate] = 1.3;
+  chorus voices;
+  for (const double hz : {55., 880.}) {
+    voices.reset();
+    double direct = 0, mid = 0, side = 0;
+    std::array<float, 512> left, right;
+    for (unsigned tick = 0; tick < 2 * rate; tick += left.size()) {
+      for (unsigned i = 0; i < left.size(); ++i) {
+        left[i] = right[i] = float(signal::sine((tick + i) * hz / rate));
+        direct += left[i] * left[i];
+      }
+      voices.run(m, rate, {left, right});
+      for (unsigned i = 0; i < left.size(); ++i) {
+        const double sum = .5 * (left[i] + right[i]);
+        const double diff = .5 * (left[i] - right[i]);
+        mid += sum * sum;
+        side += diff * diff;
+      }
+    }
+    // Keep bass centred and present, spread the higher notes.
+    CHECK(mid > .55 * direct);
+    CHECK(hz == 55 ? side < .01 * mid : side > .05 * mid);
+    CHECK(voices.position() > 2.5 && voices.position() < 2.7);
+  }
+}
+
 void check_chorus() {
+  check_ensemble();
   auto m = defaults(module_kind::chorus);
   m[param::mix] = 100;
   m[param::depth] = 0;
@@ -798,7 +829,7 @@ void check_chorus() {
     for (unsigned n = 0; n < 90; n++) {
       m[param::time] = n % 3 ? 20 : .5;
       m[param::depth] = n % 3 ? 8 : 0;
-      m[param::type] = n % 4 ? 1 : 0;
+      m[param::type] = n % 3;
       m[param::rate] = 6;
       m[param::feedback] = n % 2 ? 75 : -75;
       for (unsigned i = 0; i < impulse.size(); ++i) {

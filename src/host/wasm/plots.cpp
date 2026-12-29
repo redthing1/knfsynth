@@ -373,16 +373,21 @@ const double* shifts() KNF_EXPORT(shifts) {
 const double* chorus(double phase) KNF_EXPORT(chorus) {
   const auto values = read(module_kind::chorus);
   const dsp::chorus_sweep sweep(values);
-  static std::array<double, 2 + 4 * dsp::chorus_sweep::voices> view;
-  const unsigned count = values.type() ? dsp::chorus_sweep::voices : 1;
+  static std::array<double, 2 + 4 * dsp::chorus_sweep::ensemble> view;
+  const unsigned count = sweep.voices(values);
   view[0] = count;
   view[1] = dsp::chorus_sweep::longest;
   for (unsigned i = 0; i < count; ++i) {
-    const double start = sweep.start(i);
+    const double start = sweep.start(i, count);
     view[2 + i * 4] = start;
     view[3 + i * 4] = start + 2 * sweep.depth;
-    view[4 + i * 4] = sweep.delay(i, phase, false);
-    view[5 + i * 4] = sweep.delay(i, phase, true);
+  }
+  for (unsigned side = 0; side < 2; ++side) {
+    const auto path =
+        count == sweep.ensemble ? sweep.pairs(phase, side) : dsp::chorus_sweep::positions{};
+    for (unsigned i = 0; i < count; ++i) {
+      view[4 + i * 4 + side] = count == sweep.ensemble ? path[i] : sweep.delay(i, phase, side);
+    }
   }
   return view.data();
 }

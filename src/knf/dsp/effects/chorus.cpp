@@ -14,19 +14,47 @@ static_assert(port(module_kind::chorus, "time")->minimum * .001 * minimum_rate >
 
 } // namespace
 
+chorus_sweep::positions chorus_sweep::pairs(double cycles, bool right) const noexcept {
+  // Each slow sweep carries a lighter, faster ripple. Give each pair
+  // its own speeds and a common clock, so the plot can follow exactly.
+  struct motion {
+    unsigned slow, fast;
+    double start, width;
+  };
+
+  constexpr motion paths[trio]{
+      {91, 613, .14, .93}, {119, 827, .47, -.67}, {151, 1039, .82, .79}
+  };
+  const double clock = cycles / period;
+  positions times;
+  for (unsigned i = 0; i < trio; ++i) {
+    const auto& path = paths[i];
+    const double side = (right ? spread : -spread) * path.width;
+    const double slow = signal::sine(clock * path.slow + path.start + side);
+    const double fast = signal::sine(clock * path.fast - path.start - side);
+    const double shift = .92 * slow + .08 * fast;
+    // As one line lengthens the other shortens by the same amount.
+    times[i] = start(i, ensemble) + depth * (1 + shift);
+    times[i + trio] = start(i + trio, ensemble) + depth * (1 - shift);
+  }
+  return times;
+}
+
 chorus_settings::chorus_settings(const control_values& m, double sample_rate) noexcept
     : sweep(m), rate(m.rate() / sample_rate),
       high_pass(1 - std::exp(-signal::tau * m.cut() / sample_rate)),
-      feedback(m.feedback() * .01), stack(m.type()),
-      // compensate for three decorrelated taps only outside the feedback loop.
-      trim(stack ? std::sqrt(3.) : 1.), gain(m.mix(), trim) {}
+      feedback(m.feedback() * .01), trio(sweep.voices(m) == sweep.trio),
+      ensemble(sweep.voices(m) == sweep.ensemble),
+      // Compensate for decorrelated taps only outside the feedback loop.
+      trim(std::sqrt(double(chorus_sweep::voices(m)))), gain(m.mix(), trim) {}
 
 chorus::line::line() : history(std::make_unique_for_overwrite<float[]>(capacity)) {}
 
 void chorus::reset() noexcept {
   // a reset invalidates all old taps without walking the delay line.
-  head = filled = 0;
-  phase = left.low = right.low = 0;
+  head = filled = turn = 0;
+  phase = 0;
+  left.low = right.low = {};
 }
 
 double chorus::tap(const line& channel, double samples) const noexcept {
@@ -79,7 +107,8 @@ void chorus::run(const control_values& model, double sample_rate, stereo_block a
       smooth(current.rate, target.rate, blend);
       smooth(current.high_pass, target.high_pass, blend);
       smooth(current.feedback, target.feedback, blend);
-      smooth(current.stack, target.stack, blend);
+      smooth(current.trio, target.trio, blend);
+      smooth(current.ensemble, target.ensemble, blend);
       smooth(current.trim, target.trim, blend);
       current.gain.approach(target.gain, blend);
     }
@@ -89,12 +118,18 @@ void chorus::run(const control_values& model, double sample_rate, stereo_block a
     audio.mix(i, {l, r}, current.gain, current.trim);
     head = (head + 1) & mask;
     filled = std::min(filled + 1, capacity);
-    phase = signal::fraction(phase + current.rate);
+    phase += current.rate;
+    if (phase >= 1) {
+      phase -= 1;
+      turn = (turn + 1) % chorus_sweep::period;
+    }
   }
 
   for (auto* channel : {&left, &right}) {
-    if (std::abs(channel->low) < 1e-30) {
-      channel->low = 0;
+    for (auto& level : channel->low) {
+      if (std::abs(level) < 1e-30) {
+        level = 0;
+      }
     }
   }
 }
@@ -103,15 +138,30 @@ double chorus::process(line& channel, float sample, bool is_right, double ms) co
   const auto voice = [&](unsigned i) {
     return tap(channel, ms * current.sweep.delay(i, phase, is_right));
   };
-  double wet = voice(0);
-  if (current.stack > 0) {
-    wet += current.stack * ((wet + voice(1) + voice(2)) / 3 - wet);
+  const double single = current.ensemble < 1 ? voice(0) : 0;
+  double wet = single;
+  if (current.trio > 0) {
+    wet += current.trio * ((single + voice(1) + voice(2)) / 3 - single);
+  }
+  if (current.ensemble > 0) {
+    const auto delays = current.sweep.pairs(turn + phase, is_right);
+    double sum = 0;
+    for (const double delay : delays) {
+      sum += tap(channel, ms * delay);
+    }
+    wet += current.ensemble * (sum / delays.size() - single);
   }
 
-  const double difference = sample - channel.low;
-  channel.low += current.high_pass * difference;
-  const double high = difference * (1 - .5 * current.high_pass);
-  const double next = high + wet * current.feedback;
+  // Six lines can add almost coherently in the bass. Steepen the low
+  // cut on their input so they leave the fundamental in the dry path.
+  const auto high_pass = [&](double x, double& low) {
+    const double difference = x - low;
+    low += current.high_pass * difference;
+    return difference * (1 - .5 * current.high_pass);
+  };
+  const double high = high_pass(sample, channel.low[0]);
+  const double light = high_pass(high, channel.low[1]);
+  const double next = high + current.ensemble * (light - high) + wet * current.feedback;
   channel.history[head] = std::abs(next) < 1e-30 ? 0.f : float(next);
   return wet;
 }

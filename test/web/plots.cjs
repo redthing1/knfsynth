@@ -365,3 +365,25 @@ test('chorus shows the actual sweeps on a fixed ruler across modes', () => {
     }
   }
 })
+
+test('the six Chorus taps move in opposing pairs over a longer cycle', () => {
+  const m = create('chorus', 'n7', 'Strings', { type: 2, time: 0.5, depth: 8, spread: 100 })
+  const taps = (phase) => math.chorus(m, phase).taps
+  assert.equal(taps(0).length, 6)
+  assert.notDeepEqual(taps(0), taps(1))
+  const first = taps(0)
+  for (const phase of [0, 0.23, 1, 2.74, 71.5, 128]) {
+    const sweep = taps(phase)
+    for (const side of ['left', 'right']) {
+      for (const [i, tap] of sweep.entries()) {
+        assert.ok(tap[side] >= tap.start && tap[side] <= tap.end)
+        const other = sweep[(i + 3) % sweep.length]
+        const centre = (t) => (t.start + t.end) / 2
+        assert.ok(Math.abs(tap[side] + other[side] - centre(tap) - centre(other)) < 1e-10)
+        if (phase === 128) assert.ok(Math.abs(tap[side] - first[i][side]) < 1e-9)
+      }
+    }
+  }
+  m.spread = 0
+  assert.ok(taps(3.12).every((tap) => tap.left === tap.right))
+})
