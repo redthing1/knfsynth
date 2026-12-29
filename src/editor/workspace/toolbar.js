@@ -10,7 +10,7 @@ import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
 import { settings } from './settings.js'
 import { monitorLabel } from './listening.js'
-import { captureAction, captureButton, showCapture } from './capture.js'
+import { captureActions, captureButton, showCapture } from './capture.js'
 import { ask, say } from './messages.js'
 import { setView } from './navigation.js'
 import { read, readout } from './readout.js'
@@ -43,7 +43,7 @@ function patchActions() {
     { ...cmd('Browse sounds…', () => browse('open')), hint: '/' },
     cmd('Save patch…', () => save()),
     cmd('Save A + B…', () => save(true)),
-    captureAction(),
+    ...captureActions(),
     cmd('Open patch…', () => openFile(), 'folder'),
     ...(editor.host.recent ? [cmd('Recent edits…', recentEdits)] : []),
     ...(editor.host.device

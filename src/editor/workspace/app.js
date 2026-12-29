@@ -26,7 +26,7 @@ import {
 } from '../panels/play.js'
 import { keep, learnMacro } from './strip.js'
 import { cancelCapture, captureKey } from './capture.js'
-import { endAudition } from './audition.js'
+import { auditionFrame, endAudition } from './audition.js'
 import { get, param, editor, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
 import { save, openFile } from './files.js'
@@ -182,7 +182,7 @@ function paintMeters(m, time) {
     }
     previousStep = m.step
   }
-  if (m.preview) return
+  if (m.preview) return auditionFrame(m)
   if (editor.audio.mode === 'Native' && m.x) {
     if (!wheel.editing) wheel.set(m.x.wheel * 127, true)
     if (!pressure.editing) pressure.set(m.x.pressure * 127, true)

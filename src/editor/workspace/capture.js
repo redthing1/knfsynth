@@ -1,10 +1,11 @@
 import { grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
-import { openCommands } from '../fabric/menu.js'
+import { onContext, openCommands } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import {
   cutTake,
+  takeRange,
   takePart,
   tablePart,
   partialPart,
@@ -18,14 +19,16 @@ import {
 import { limitEnergy, readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
+import { chooseCut } from './take_picker.js'
 import { get, editor, clipboard } from './context.js'
 import { motion } from './live.js'
 import { monitorName } from './listening.js'
 import { say } from './messages.js'
 
-let recording, ready
+let recording, ready, latestKey
 
 export function captureKey(key) {
+  latestKey = key
   if (recording) recording.key ??= key
 }
 
@@ -48,7 +51,7 @@ export function fromCycle(visible, { level, pan }, transpose) {
 }
 
 function used(take) {
-  if (ready !== take) return
+  if (ready?.take !== take) return
   ready = null
   showCapture()
 }
@@ -68,8 +71,7 @@ function apply(name, take, change) {
   })
 }
 
-export function useIn(m, focused = false) {
-  const take = ready
+export function useIn(m, focused = false, take = ready?.take) {
   if (take && m?.kind === 'imprint')
     return imprint(focused ? 'Replace tone · ' + m.name : 'Tone from take', take, m)
   const shape = take && takeTarget(m)
@@ -79,7 +81,12 @@ export function useIn(m, focused = false) {
 }
 
 function useTake(anchor, from) {
-  const take = from ? selectedCut(editor.session, from) : ready
+  if (from)
+    return openCommands(anchor, 'From cut', takeCommands(selectedCut(editor.session, from), true))
+  chooseCut(anchor, ready, takeCommands)
+}
+
+function takeCommands(take, from) {
   const add = (name, create) => apply('Add ' + name, take, () => newPart((s) => create(s, take)))
   const items = [
     add('Wavetable', tablePart),
@@ -102,10 +109,10 @@ function useTake(anchor, from) {
       add('Grains', (s, t) => takePart(s, t, grainRead)),
       add('Orbit', (s, t) => takePart(s, t, orbitRead))
     )
-    const replace = useIn(focus, true)
-    if (replace) items.push({ ...replace, separate: true })
+    const replace = useIn(focus, true, take)
+    if (replace) items.push(replace)
   }
-  openCommands(anchor, from ? 'From cut' : take.title, items)
+  return items
 }
 
 function finish() {
@@ -121,16 +128,17 @@ export function cancelCapture() {
   showCapture()
 }
 
-async function start() {
+async function start(recent = false) {
   const s = editor.session
   const title = monitorName() || s.p.name
-  const active = {}
+  const active = recent ? { recent, choose: true, key: latestKey } : {}
   recording = active
   showCapture()
   try {
-    const result = await editor.audio.capture.start()
+    const capture = editor.audio.capture
+    const result = await (recent ? capture.recent() : capture.start())
     if (result && recording === active)
-      ready = cutTake(result, title, active.key ?? editor.view.note)
+      ready = takeRange(cutTake(result, title, active.key ?? editor.view.note))
   } catch (e) {
     say(e.message)
   } finally {
@@ -142,10 +150,17 @@ async function start() {
   }
 }
 
-export function captureAction() {
+function captureAction() {
+  if (recording?.recent) return cmd('Cancel capture', cancelCapture, 'close')
   if (recording) return cmd('Stop capture', finish, 'stop')
   if (ready) return cmd('Use take…', useTake)
-  return cmd('Capture audio', start, 'record')
+  return cmd('Capture audio', () => start(), 'record')
+}
+
+export function captureActions() {
+  const items = [captureAction()]
+  if (!recording && !ready) items.push(cmd('Catch recent audio…', () => start(true)))
+  return items
 }
 
 function showButton(b) {
@@ -157,6 +172,7 @@ function showButton(b) {
 
 export function captureButton() {
   const b = icon('', '', () => captureAction().action(b), 'icon capture-output')
+  onContext(b, (_, point) => openCommands(b, 'Capture', captureActions(), point))
   showButton(b)
   return b
 }
@@ -167,7 +183,9 @@ export function showCapture() {
   if (!bar) return
   bar.hidden = !recording && !ready
   bar.replaceChildren()
-  if (recording) {
+  if (recording?.recent) {
+    bar.append(short('Cancel capture', 'Catching…', cancelCapture, 'flat'))
+  } else if (recording) {
     const elapsed = span('', '0.0 s')
     const stop = short('Stop capture', elapsed, finish, 'flat capturing')
     stop.prepend(symbol('stop'))
@@ -176,8 +194,9 @@ export function showCapture() {
     })
     bar.append(stop, icon('Cancel capture', 'close', cancelCapture))
   } else if (ready) {
-    const time = ms((1000 * ready.samples.length) / ready.rate)
-    const use = short('Use take · ' + ready.title, 'Take · ' + time, () => useTake(use), 'flat')
+    const { samples, rate, title } = ready.source
+    const time = ms((1000 * samples.length) / rate)
+    const use = short('Use take · ' + title, 'Take · ' + time, () => useTake(use), 'flat')
     use.append(symbol('down'))
     bar.append(
       use,

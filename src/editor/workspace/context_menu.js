@@ -63,11 +63,16 @@ export function contextMenus(root) {
   holdForMenu(
     root,
     `
-    .preset, ${names}, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
+    .preset, .capture-output, ${names}, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
   `
   )
   onContext(root, (target, point) => {
-    if (!editor.session || editor.session.pending || target.closest('dialog')) return
+    if (!editor.session || editor.session.pending) return
+    if (target.closest('dialog')) {
+      const field = target.closest('.kf-edit')
+      if (field?.parameter) return valueMenu(field, [], point)
+      return
+    }
     const plot = point && target.closest('.plot')
     const plotted = plot?.fieldAt?.(point)
     if (plotted) {

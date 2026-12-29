@@ -5,12 +5,16 @@ import { say } from './messages.js'
 import { editor } from './context.js'
 
 let current
-const endAudition = () => current?.()
-function ownAudition(stop) {
+const endAudition = () => current?.stop()
+export const auditionFrame = (info) => current?.draw?.(info)
+function ownAudition(stop, draw) {
   endAudition()
-  current = stop
+  current = { stop, draw }
   return () => {
-    if (current === stop) current = undefined
+    if (current?.stop === stop) {
+      current = undefined
+      draw?.()
+    }
   }
 }
 
@@ -68,6 +72,7 @@ function audition(prepare, report, label) {
     sounding = false,
     note = false,
     timeout,
+    duration,
     pressedAt
 
   // handing a running loop to another button keeps the patch sounding
@@ -104,15 +109,22 @@ function audition(prepare, report, label) {
   function sound(candidate, shiftKey) {
     endNote()
     const { patch, pad, parts, scope, monitor } = candidate
-    audio.audition(patch, { monitor })
+    duration = candidate.duration
+    audio.audition(patch, { monitor, whole: !!duration })
     if (editor.playing && patch.seq.events.some((e) => e.pad === (pad?.id || ''))) return
     const alt = pad && scope ? scope === 'B' : shiftKey
     note = true
-    audio.hit(previewNote(patch, pad, parts, alt))
+    const strike = previewNote(patch, pad, parts, alt)
+    if (duration) {
+      strike.whenIdle = false
+      strike.v = 127
+    }
+    audio.hit(strike)
   }
 
   function start(event) {
     if (button.disabled || editor.session !== s) return
+    if (event && sounding && duration) return stop()
     const active = trial.loop?.current
     // a path change can rebuild the list while space is still down.
     const press = event || active?.held()
@@ -124,7 +136,7 @@ function audition(prepare, report, label) {
           return
         }
         active?.leave()
-        release = ownAudition(stop)
+        release = ownAudition(stop, trial.draw)
         sounding = true
         window.addEventListener('blur', stop)
         dialog = button.closest('dialog')
@@ -173,7 +185,7 @@ function audition(prepare, report, label) {
     // a tap toggles the loop. a hold compares against the last selection.
     if (tap) {
       if (old === trial) stop()
-      else if (!trial.loop || note) timeout = setTimeout(stop, 1000)
+      else if (!trial.loop || note) timeout = setTimeout(stop, duration ?? 1000)
     } else if (!old) stop()
     else if (old !== trial) old.play()
   }

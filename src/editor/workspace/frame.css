@@ -194,6 +194,37 @@ body {
 .knf .kf-btn.capturing {
   color: var(--knf-clip);
 }
+.module-picker:has(.take-trim) {
+  width: min(416px, calc(100vw - 30px));
+}
+.knf .take-trim .recording {
+  width: calc(100% - 16px);
+  margin: 0 auto;
+  min-height: clamp(52px, 12vh, 104px);
+  cursor: ew-resize;
+}
+.knf .take-trim .locator {
+  background: var(--knf-pointer);
+}
+.knf .take-trim .kf-btn.hear[aria-pressed='true'] {
+  color: var(--knf-gold);
+}
+.take-trim .cut-options {
+  padding: 4px;
+}
+.take-trim .cut-length {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.knf .take-trim .kf-number {
+  width: 74px;
+}
+@media (pointer: coarse) {
+  .knf .take-trim :is(.kf-btn, .kf-number) {
+    min-height: 32px;
+    min-width: 44px;
+  }
+}
 .readout {
   container-type: inline-size;
   flex: 1;
