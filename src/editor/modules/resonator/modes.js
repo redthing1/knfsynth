@@ -18,6 +18,7 @@ import {
   soundingPitch
 } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { tap, followSelection } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
@@ -159,7 +160,7 @@ export function resonator(m) {
   const v = modeSelection(m)
   const data = () => val(m, 'modes')
   const plot = canvas(
-    'Drag to draw · Shift for one mode',
+    'Drag to draw · Shift for one mode · M to listen',
     'mode-bars'
   )
   const legend = indicator()
@@ -212,6 +213,11 @@ export function resonator(m) {
     followSelection(m, 'mode')
     refresh()
   }
+  listenAcross(plot, m, 'mode', {
+    at: (x) => Math.min(count - 1, Math.floor(count * x)),
+    current: () => v.i,
+    select: choose
+  })
   const ring = (i) => (measured || measure(m)).rows[i]
   live(plot, () => paint(null))
   activePlot(plot, m, paint)

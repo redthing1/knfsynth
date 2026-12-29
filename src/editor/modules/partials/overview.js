@@ -4,6 +4,7 @@ import { canvas, curve } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { editor, val, part, signal } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { tap } from '../../workspace/listening.js'
 import { cursor, live, triggerAge } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
@@ -133,6 +134,8 @@ function spectrumPlot(m, detail = false) {
     line(dry)
     chosen(wet)
   }
+  const at = (x) => clamp(Math.floor(size * x), 0, size - 1)
+  listenAcross(spectrum, m, 'partial', { at, current: () => index(m), select: (i) => choose(m, i) })
   const rest = ringMeter(m, spectrum, render)
   live(spectrum, () => {
     rest()
@@ -144,7 +147,7 @@ function spectrumPlot(m, detail = false) {
   }
   spectrum.onclick = (e) => {
     const box = spectrum.getBoundingClientRect()
-    choose(m, clamp(Math.floor((size * (e.clientX - box.left)) / box.width), 0, size - 1))
+    choose(m, at((e.clientX - box.left) / box.width))
   }
   if (detail) return spectrum
   spectrum.ondblclick = () => openDrawing(m)

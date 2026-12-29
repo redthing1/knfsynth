@@ -96,8 +96,17 @@ function compare(press, cancel) {
   endTap?.()
   const s = editor.session
   const { monitor: old, band: oldBand } = s
-  const hear = (id, band) => {
+  let restore
+  const hear = (id, band, detail) => {
     if (editor.session !== s) return
+    if (detail) {
+      // a latched single voice must still return to that exact voice.
+      if (!restore && id === old && band === oldBand) {
+        const original = detail.current()
+        restore = () => detail.select(original)
+      }
+      detail.select(detail.value)
+    }
     if (s.monitor !== id || s.band !== band) monitor(id, band)
   }
   endTap = cancel ?? (() => finish(false))
@@ -106,6 +115,8 @@ function compare(press, cancel) {
   function finish(latched) {
     endTap = null
     const moved = stop()
+    if (editor.session !== s) return
+    restore?.()
     if (!latched || moved) hear(old, oldBand)
     else if (s.monitor === old && s.band === oldBand) hear('', '')
   }

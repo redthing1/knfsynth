@@ -1,5 +1,5 @@
 import { $$ } from '../fabric/elements.js'
-import { audioTypes } from '../model/patch.js'
+import { audioTypes, clamp } from '../model/patch.js'
 import { get, hasBand } from './context.js'
 import { names, subjectAt } from './subjects.js'
 
@@ -18,7 +18,22 @@ const labels = [
   '.pad-name'
 ].join(',')
 
-function pointAt(target) {
+// use the editor's ordinary selection, so the last thing heard is
+// immediately ready to edit without writing into the drawing.
+export function listenAcross(el, m, band, { at, current, select }) {
+  el.dataset.listen = m.id
+  el.dataset.band = band
+  el.classList.add('listen-across')
+  let hover
+  el.addEventListener('pointermove', (e) => (hover = e.clientX))
+  el.listenAt = (x = hover) => {
+    if (x == null) return { current, select, value: current() }
+    const box = el.getBoundingClientRect()
+    return { current, select, value: at(clamp((x - box.left) / box.width)) }
+  }
+}
+
+function pointAt(target, x) {
   const label = target?.closest?.(labels)
   if (!label) return
   const { tap, listen, band, outlet } = label.dataset
@@ -32,7 +47,7 @@ function pointAt(target) {
   if (m.kind === 'main') return { label, id: '', band: '' }
   const input = label.matches('.split-in > .signal-label')
   const output = outlet && hasBand(m) ? outlet : ''
-  return { label, id: m.id, band: input ? 'input' : band || output }
+  return { label, id: m.id, band: input ? 'input' : band || output, detail: label.listenAt?.(x) }
 }
 
 // pointer capture stays with the original headphones. gaps between
@@ -43,22 +58,22 @@ export function followPath(press, hear, cancel) {
   let current
   let moved = false
 
-  function visit(target) {
-    const point = pointAt(target)
+  function visit(target, x) {
+    const point = pointAt(target, x)
     if (!point) return false
-    if (current?.label === point.label) return true
+    if (current?.label === point.label && current.detail?.value === point.detail?.value) return true
     if (current) {
       current.label.removeAttribute('data-heard')
       moved = true
     }
     current = point
     current.label.setAttribute('data-heard', '')
-    hear(current.id, current.band)
+    hear(current.id, current.band, current.detail)
     return true
   }
   function move(e) {
     if (press && press.pointerId !== e.pointerId) return
-    visit(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target)
+    visit(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e.clientX)
   }
 
   if (press) visit(press.currentTarget)

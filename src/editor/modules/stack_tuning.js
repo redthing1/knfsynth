@@ -4,6 +4,7 @@ import { fmt } from '../fabric/parameter.js'
 import { stackOrder, inStack } from '../model/stack.js'
 import { param, val, stackSelection } from '../workspace/context.js'
 import { fader, pair, number } from '../workspace/controls.js'
+import { listenAcross } from '../workspace/listen_path.js'
 import { tap, followSelection } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
 
@@ -84,7 +85,11 @@ export function stackTuning(m) {
     if (order !== next) {
       order = next
       const columns = order.map((k) => {
-        if (!cells.has(k)) cells.set(k, member(m, k, select))
+        if (!cells.has(k)) {
+          const cell = member(m, k, select)
+          listenAcross(cell, m, 'member', { at: () => k, current: () => selected, select })
+          cells.set(k, cell)
+        }
         return cells.get(k)
       })
       lines.replaceChildren(...columns)

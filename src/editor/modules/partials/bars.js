@@ -5,6 +5,7 @@ import { canvas, svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { val, editor } from '../../workspace/context.js'
 import { live, activePlot } from '../../workspace/live.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { read } from '../../workspace/readout.js'
 import { drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
@@ -45,7 +46,7 @@ function actions(m, plot, iAt) {
 export function barGraph(m) {
   const v = state(m),
     n = data(m).group.length
-  const plot = canvas('Drag to draw · Shift for one bar', 'bank-bars')
+  const plot = canvas('Drag to draw · Shift for one bar · M to listen', 'bank-bars')
   const axis = div('bank-axis')
   axis.style.gridTemplateColumns = 'repeat(' + n + ',1fr)'
   const band = svg('rect', { width: 360 / n, height: 100, y: 0, class: 'partial-focus' })
@@ -61,6 +62,9 @@ export function barGraph(m) {
     return bar
   })
   const iAt = (x) => Math.min(n - 1, Math.floor(n * x))
+  const pick = { at: iAt, current: () => index(m), select: (i) => choose(m, i) }
+  listenAcross(plot, m, 'partial', pick)
+  listenAcross(axis, m, 'partial', pick)
   actions(m, plot, iAt)
   const axisChoose = (e) => {
     const r = axis.getBoundingClientRect()

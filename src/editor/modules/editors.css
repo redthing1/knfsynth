@@ -861,7 +861,11 @@
 .knf .kf-btn.solo[aria-pressed='true'] {
   color: var(--knf-gold);
 }
-#instrument [data-heard]:not(.monitor) {
+#instrument .listen-across[data-heard] :is(.partial-focus, .mode-focus) {
+  fill: var(--knf-gold);
+  opacity: 0.32;
+}
+#instrument [data-heard]:not(.monitor, .listen-across) {
   color: var(--knf-case);
   background: var(--knf-gold);
 }
