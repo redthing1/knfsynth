@@ -1,11 +1,27 @@
 import { math } from '../../host/wasm/module.js'
 import { envelopes, routeDepth } from '../../knf/patch/catalog.js'
-import { interval, sourceRange, transfer } from './assignment.js'
+import { available, inputRange, interval, sourceRange, transfer } from './assignment.js'
 import { contour } from './contour.js'
 import { envelopeShape, envelopeTrace } from './envelope_shape.js'
 import { motionSource, spec } from './patch.js'
 
 export const hasMotion = (m) => envelopes.includes(m.kind) || m.kind === 'lfo'
+
+// before a key arrives, keep only positions determined by the controls.
+// a velocity or other unknown input can still span a range.
+export function idleScan(s, m, controls) {
+  const cache = new Map()
+  for (const [key, value] of Object.entries(controls)) cache.set(s.byId.get(key), [value, value])
+  const [low, high] = inputRange(s, m, 'seek', cache)
+  if (low !== high) return
+  return {
+    x: low * 0.01,
+    read(id) {
+      const [a, b] = sourceRange(s, motionSource(s.byId.get(id)), cache)
+      if (a === b) return a
+    }
+  }
+}
 
 function trace(s, m, visit) {
   if (m.kind === 'lfo') {
@@ -25,8 +41,7 @@ function trace(s, m, visit) {
 
 // the other input can vary while the gesture plays. draw both bounds
 // and let the same drag adjust either Depth or Via, as in the dial view.
-function motionInput(s, link, m) {
-  const { at, atFull, minimum, maximum } = transfer(s, link)
+function motionInput(s, link, m, { at, atFull, minimum, maximum }) {
   if (m.id === link.from)
     return {
       key: 'amount',
@@ -51,7 +66,8 @@ export function routeMotion(s, link, m) {
   const value = (n) => math.modulate(target.kind, link.key, base, n)
   const offset = (n) => interval(control, base, value(n))
 
-  const motion = motionInput(s, link, m)
+  const response = transfer(s, link)
+  const motion = motionInput(s, link, m, response)
   const {
     key,
     limits: [minimum, maximum]
@@ -78,6 +94,18 @@ export function routeMotion(s, link, m) {
 
   const edge = (depth) => value(peak.start + depth * peak.slope)
   const depth = (n) => (interval(control, base, n) - peak.start) / peak.slope
+
+  // isolate this assignment even when several others reach the same destination.
+  function reading(point) {
+    if (!point || !s.val(link, 'on') || motionSource(s.byId.get(link.from)).on === 0) return
+    if (!available(s, target, link.key) || s.val(target, 'on') === 0) return
+    const from = point.read(link.from)
+    const via = link.via && s.val(link, 'viaAmount') ? point.read(link.via) : 1
+    if (from == null || via == null) return
+    const level = value(s.val(link, 'amount') * response.at(from, via))
+    return { x: point.x, offset: interval(control, base, level), value: level }
+  }
+
   return {
     samples,
     gate,
@@ -86,6 +114,7 @@ export function routeMotion(s, link, m) {
     peak,
     edge,
     depth,
+    reading,
     low,
     high,
     value,

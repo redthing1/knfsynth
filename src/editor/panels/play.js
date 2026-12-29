@@ -14,11 +14,11 @@ import {
   short,
   icon
 } from '../fabric/elements.js'
-import { Parameter, fmt, midi } from '../fabric/parameter.js'
+import { fmt, midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
-import { editor } from '../workspace/context.js'
+import { editor, pressure, wheel } from '../workspace/context.js'
 import { number, knob, segments } from '../workspace/controls.js'
 import { motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
@@ -391,10 +391,6 @@ export function raiseFinger(pointer) {
   finger.bar?.remove()
   up(finger.id)
 }
-
-const controller = (name) => new Parameter({ name, min: 0, max: 127, initial: 0, step: 1 })
-export const pressure = controller('Pressure'),
-  wheel = controller('Wheel')
 
 export {
   renderPlay,

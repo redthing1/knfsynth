@@ -73,11 +73,11 @@ function track(plot, m, position, resolve, createHead) {
       const value = position(Math.max(0, age + shift), gate, info, beats + (held * tempo()) / 60000)
       heads[index](value, 0)
     }
-    if (info.count) {
+    if (info.count && !scansContour(m)) {
       if (amp) {
         const age = triggerAge(info, owner)
         if (age >= 0) show(age, info.timing[owner.id].gate, info.beats, elapsed)
-      } else if (scansContour(m) || !m.clock || !receivers.size) {
+      } else if (!m.clock || !receivers.size) {
         show(info.age, info.gate, info.beats, elapsed)
       } else {
         for (const part of receivers) {

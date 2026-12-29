@@ -3,6 +3,7 @@ import { field, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
+import { Parameter } from '../fabric/parameter.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
 import { contact } from '../model/contact.js'
@@ -41,6 +42,10 @@ export function workspaceState() {
 }
 
 export const editor = workspaceState()
+const controller = (name) => new Parameter({ name, min: 0, max: 127, initial: 0, step: 1 })
+export const pressure = controller('Pressure')
+export const wheel = controller('Wheel')
+
 export const clipboard = {
   part: null,
   pad: null,

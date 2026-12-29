@@ -393,7 +393,7 @@
 }
 .motion-range {
   flex: 0 0 var(--knf-width, 56px);
-  min-width: 0;
+  min-width: 64px;
   height: 92%;
   display: flex;
   flex-direction: column;
@@ -407,6 +407,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.motion-now {
+  color: var(--knf-lit);
 }
 .depth-column:only-child .depth-response {
   display: flex;

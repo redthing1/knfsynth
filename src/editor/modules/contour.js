@@ -10,7 +10,7 @@ import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
 import { choice, drag, number } from '../workspace/controls.js'
 import { inputButton } from '../workspace/assignments.js'
-import { live } from '../workspace/live.js'
+import { live, trackScan } from '../workspace/live.js'
 import { beatMenu } from './beats.js'
 import { positionText, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
 import { read } from '../workspace/readout.js'
@@ -100,6 +100,8 @@ function paint(plot, m) {
   const shade = plot.trace('shade')
   const line = plot.trace()
   const handles = []
+  const position = plot.handle('Position', 'locator')
+  const scan = trackScan(plot, m, (point) => position(point?.x ?? -1, 0))
   live(plot, () => {
     const split = heldWidth(m)
     const start = m.line.held[m.line.loop].at * split * 360
@@ -119,9 +121,9 @@ function paint(plot, m) {
     for (let i = count; i < handles.length; i++) handles[i](-1, 0)
     line(path)
     shade(fill(path))
+    scan()
   })
   envelope.track(plot, m, (age, gate, info, beats) => {
-    if (scansContour(m)) return signal(m, 'seek', info.controls) * 0.01
     if (age < 0) return -1
     const split = heldWidth(m)
     if (!m.lift && gate != null && age > gate) {

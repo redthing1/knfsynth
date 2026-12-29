@@ -44,41 +44,32 @@ export function inputRange(s, m, key, cache = new Map()) {
 export function sourceRange(s, m, cache = new Map()) {
   if (!m) return [1, 1]
   if (m.on === 0 || (m.kind === 'follower' && !m.listen)) return [0, 0]
+  if (cache.has(m)) return cache.get(m)
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
   if (m.kind === 'variation') {
     const offsets = variationCells.slice(0, m.slots).map((key) => m[key] * 0.01)
     return [Math.min(...offsets), Math.max(...offsets)]
   }
   if (scansContour(m)) {
-    if (!cache.has(m)) {
-      const [lo, hi] = inputRange(s, m, 'seek', cache).map((x) => x * 0.01)
-      const range = math.traceContour(m, (sample) => {
-        // each segment is monotone, so include only its ends and the input limits.
-        const levels = [sample(lo * m.time, Infinity), sample(hi * m.time, Infinity)]
-        for (const p of m.line.held) if (p.at > lo && p.at < hi) levels.push(p.level)
-        return [Math.min(...levels), Math.max(...levels)]
-      })
-      cache.set(m, range)
-    }
-    return cache.get(m)
-  }
-  if (motionProcessors.includes(m.kind)) {
-    if (!cache.has(m)) {
-      const [low, high] = inputRange(s, m, 'level', cache)
-      cache.set(m, [0.01 * Math.min(m.level, low), 0.01 * Math.max(m.level, high)])
-    }
-    return cache.get(m)
-  }
-  if (m.kind !== 'combine') return [bipolar(m) ? -1 : 0, 1]
-
-  if (!cache.has(m)) {
+    const [lo, hi] = inputRange(s, m, 'seek', cache).map((x) => x * 0.01)
+    const range = math.traceContour(m, (sample) => {
+      // each segment is monotone, so include only its ends and the input limits.
+      const levels = [sample(lo * m.time, Infinity), sample(hi * m.time, Infinity)]
+      for (const p of m.line.held) if (p.at > lo && p.at < hi) levels.push(p.level)
+      return [Math.min(...levels), Math.max(...levels)]
+    })
+    cache.set(m, range)
+  } else if (motionProcessors.includes(m.kind)) {
+    const [low, high] = inputRange(s, m, 'level', cache)
+    cache.set(m, [0.01 * Math.min(m.level, low), 0.01 * Math.max(m.level, high)])
+  } else if (m.kind === 'combine') {
     const a = inputRange(s, m, 'left', cache)
     const b = inputRange(s, m, 'right', cache)
     const range = corners(a, b, (left, right) =>
       math.combine({ operation: m.operation, left, right })
     )
     cache.set(m, range)
-  }
+  } else return [bipolar(m) ? -1 : 0, 1]
   return cache.get(m)
 }
 

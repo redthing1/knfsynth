@@ -1,10 +1,11 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { math } = require('./setup.cjs')
+const { engine, math } = require('./setup.cjs')
+const { fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
-const { addMod, addPart, insert, route } = require('../../src/editor/model/compose.js')
-const { routeMotion } = require('../../src/editor/model/route_motion.js')
+const { addMod, addPart, processResponse, insert, route } = require('../../src/editor/model/compose.js')
+const { idleScan, routeMotion } = require('../../src/editor/model/route_motion.js')
 const { Session } = require('../../src/editor/model/session.js')
 
 test('a shared gesture can land at a new pitch without retuning the filter', () => {
@@ -47,6 +48,67 @@ test('the motion plot resolves a shallow vibrato and still has a scale at zero',
   assert.ok(high - low > span / 2)
   s.update(link, 'amount', 0)
   assert.ok(motion().span > 0)
+})
+
+test('a pressure drawing reads its own cutoff through wheel depth before any key is down', () => {
+  const p = build('Touch')
+  const part = addPart(p)
+  const filter = insert(p, part, 'filter', { cut: 800 })
+  const link = route(p, 'pressure', filter, 'cut', 72, 'wheel')
+  const shape = processResponse(p, link)
+  route(p, 'velocity', filter, 'cut', -12)
+  const s = new Session(p)
+  const assignment = s.byId.get(link.id)
+  const move = routeMotion(s, assignment, shape)
+  const read = (pressure, wheel) => move.reading(idleScan(s, shape, { pressure, wheel }))
+  assert.deepEqual(read(0.5, 0), { x: 0.5, offset: 0, value: 800 })
+  assert.equal(read(0.5, 0.5).offset, 18)
+  assert.equal(read(1, 1).value, 20000)
+  s.update(assignment, 'on', 0)
+  assert.equal(read(1, 1), undefined)
+})
+
+test('a drawing can scale a bipolar movement without guessing velocity', () => {
+  const p = build('Weight')
+  const part = addPart(p)
+  const shape = processResponse(p, route(p, 'pressure', part.amp, 'level', 4))
+  const key = processResponse(p, route(p, 'velocity', part.amp, 'pan', 12))
+  const macro = addMod(p, 'macro', 'Pull', { value: 25 })
+  const link = route(p, macro, part.amp, 'pitch', 8, shape, { scale: 1, viaAmount: 50 })
+  const s = new Session(p)
+  const controls = { pressure: 0.5 }
+  assert.equal(idleScan(s, key, controls), undefined)
+  const read = () => routeMotion(s, link, shape).reading(idleScan(s, shape, controls))
+  assert.deepEqual(read(), { x: 0.5, value: -3, offset: -3 })
+  s.update(s.byId.get(macro.id), 'value', 75)
+  assert.deepEqual(read(), { x: 0.5, value: 3, offset: 3 })
+})
+
+test('an unknown Via waits for its note and preserves the sign of the sounding input', () => {
+  const p = build('Touch')
+  const part = addPart(p)
+  const via = addMod(p, 'lfo', 'Depth', { rate: 9 })
+  const link = route(p, 'pressure', part.amp, 'pitch', -8, via, { curve: 35, scale: 2 })
+  const shape = processResponse(p, link)
+  const s = new Session(p)
+  const move = routeMotion(s, link, shape)
+  const idle = idleScan(s, shape, { pressure: 0.25 })
+  assert.equal(move.reading(idle), undefined)
+
+  const live = engine(48000)
+  live.message({ type: 'program', patch: p, restart: true })
+  live.message({ type: 'on', id: 'a', key: 60, v: 110 })
+  live.message({ type: 'keyPressure', id: 'a', value: 0.25 })
+  const levels = []
+  for (let i = 0; i < 12; ++i) {
+    live.render(new Float32Array(512), new Float32Array(512))
+    const { x, controls } = live.info()
+    const pitch = controls[part.amp.id][fields.amp.indexOf('pitch')]
+    const point = move.reading({ x: idle.x, read: (id) => x[id] })
+    assert.ok(Math.abs(point.value - pitch) < 1e-6)
+    levels.push(pitch)
+  }
+  assert.ok(Math.min(...levels) < 0 && Math.max(...levels) > 0)
 })
 
 test('depth and via show the contribution of the same route from either end', () => {

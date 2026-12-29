@@ -2,9 +2,9 @@ import { cmd, row, div, span } from '../fabric/elements.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { routeMotion } from '../model/route_motion.js'
-import { editor, get, param } from '../workspace/context.js'
+import { editor, get, param, part } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
-import { live, refresh } from '../workspace/live.js'
+import { live, refresh, trackScan, triggerAge } from '../workspace/live.js'
 import { ask, say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 
@@ -27,14 +27,31 @@ export function motionPlot(link, source) {
   const line = plot.trace()
   const handle = plot.handle(role)
   const high = span(''),
+    actual = span('motion-now'),
     low = span('')
-  const view = row('route-curve route-motion', plot, div('motion-range', high, low))
+  const view = row('route-curve route-motion', plot, div('motion-range', high, actual, low))
   const current = () => routeMotion(s, link, source)
-  let active
+  const owner = part(link.to)
+  let active, model, y, dot, guide
+  const scan = trackScan(plot, source, (point, info) => {
+    const now = info && triggerAge(info, owner) < 0 ? null : model?.reading(point)
+    const text = now ? target.format(now.value) : ''
+    const end = text === high.textContent || text === low.textContent
+    high.classList.toggle('motion-now', !!now && text === high.textContent)
+    low.classList.toggle('motion-now', !!now && text === low.textContent)
+    const middle = end ? '' : text
+    if (actual.textContent !== middle) actual.textContent = middle
+    // with a variable via, the sounding point lies between the two traces.
+    if (now && model.secondary) guide ??= plot.handle('Position', 'locator')
+    guide?.(now && model.secondary ? now.x : -1, 0)
+    if (!now) return dot?.(-1, 0)
+    dot ??= plot.handle('Position', 'sounding')
+    dot(now.x, y(now.offset))
+  })
 
   live(plot, () => {
-    const model = current()
-    const { y } = active || scale(model)
+    model = current()
+    y = (active || scale(model)).y
     let path = '',
       faint = ''
     for (const { x, main, other } of model.samples) {
@@ -51,6 +68,7 @@ export function motionPlot(link, source) {
     const bottom = target.format(model.value(model.low))
     high.textContent = top
     low.textContent = top === bottom ? '' : bottom
+    scan?.()
   })
 
   drag(

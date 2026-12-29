@@ -15,8 +15,6 @@ import { showPattern } from '../panels/pattern.js'
 import {
   renderPlay,
   firing,
-  pressure,
-  wheel,
   stop,
   setLoop,
   shiftOct,
@@ -29,7 +27,7 @@ import {
 } from '../panels/play.js'
 import { keep } from './strip.js'
 import { endAudition } from './audition.js'
-import { get, param, editor, hasBand } from './context.js'
+import { get, param, editor, hasBand, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
 import { save, openFile } from './files.js'
 import { browse } from '../library/browser.js'
@@ -37,7 +35,7 @@ import { reveal, toggleMap, selected } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
 import { listen as viewListen, setSolo } from './listening.js'
-import { refresh, animate, advanceCursors } from './live.js'
+import { refresh, animate, advanceCursors, controllersChanged } from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, returnListener, setView } from './navigation.js'
 import { interruptTakes, dismissPreview as resetPreview } from './preview.js'
@@ -255,6 +253,8 @@ function listen() {
   )
   wheel.onValue((m, external) => editor.audio.wheel(m.value / 127, external))
   pressure.onValue((m, external) => editor.audio.pressure(m.value / 127, external))
+  wheel.onValue(controllersChanged)
+  pressure.onValue(controllersChanged)
   window.addEventListener('keydown', (e) => {
     if ($('dialog[open]') || e.defaultPrevented || e.target.closest('input,textarea')) return
     const k = e.key.toLowerCase()
