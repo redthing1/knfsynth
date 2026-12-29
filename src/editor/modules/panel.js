@@ -55,6 +55,7 @@ import { beatMenu } from './beats.js'
 import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
 import { tuning, companion } from './tuning.js'
 import { modulePages } from './pages.js'
+import { phaseStart } from './unison.js'
 import { tracking } from './formant.js'
 import { takeChooser } from './take.js'
 
@@ -320,10 +321,7 @@ function moduleBody(m, big) {
     graphBlock.append(row('cycles', shapes(m), big && sub))
     if (!big && sub) columns.push(sub)
   }
-  if (big && canDrive(m)) {
-    const mode = choice(m, 'restart', { arrows: false })
-    columns.push(row('pair phase-start', span('pair-name', 'Start'), gap(), mode))
-  }
+  if (big && canDrive(m)) columns.push(phaseStart(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
   if (columns.length) mid.append(div('parameters', ...columns))
   if (!big && m.kind === 'wave') graphBlock.append(bandRoute(m, true))

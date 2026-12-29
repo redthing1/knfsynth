@@ -390,7 +390,7 @@
     --knf-select-width: 94px;
   }
 }
-.knf .module.large .phase-start .kf-select {
+.knf .module .parameters .phase-start .kf-select {
   --knf-select-width: 62px;
 }
 @container (width < 322px) {
@@ -1025,6 +1025,11 @@
   left: 50%;
   transform: translateX(-50%);
   background: var(--knf-curve);
+}
+
+.plot.unison.struck .placement:before {
+  width: 2px;
+  background: var(--knf-signal);
 }
 
 .drawing-name {

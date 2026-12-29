@@ -1,10 +1,10 @@
 import { math } from '../../host/wasm/module.js'
 import { stackControls } from '../../knf/patch/catalog.js'
-import { div, row, span } from '../fabric/elements.js'
+import { div, gap, row, span } from '../fabric/elements.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { editor, signal, val } from '../workspace/context.js'
-import { pair, drag, fader } from '../workspace/controls.js'
+import { choice, pair, drag, fader } from '../workspace/controls.js'
 import { live, activePlot, cursor } from '../workspace/live.js'
 import { scanMap } from './table/scan.js'
 import { read } from '../workspace/readout.js'
@@ -24,20 +24,26 @@ function height(pitch, range) {
   return limit ? (pitch / limit) * extent(limit) : 0
 }
 
+export function phaseStart(m) {
+  const mode = choice(m, 'restart', { arrows: false })
+  return row('pair phase-start', span('pair-name', 'Start'), gap(), mode)
+}
+
 function image(m) {
-  const plot = canvas('Stereo ↔ · Detune ↕ · Inner dots set spacing', 'unison')
+  const plot = canvas(
+    'Stereo ↔ · Detune ↕ · Inner dots set spacing · Ticks show start phase',
+    'unison'
+  )
   const axis = plot.trace('gate-line')
   axis('M180 0V100M0 50H360')
   plot.append(span('ear left', 'L'), span('ear right', 'R'))
   const markers = [],
     pitches = []
   let positions = []
-  let previous
+  let previous, launch, origin
+  let playing = false
   const stems = plot.trace('wanders')
-  const paint = (info) => {
-    const settings = { kind: m.kind }
-    for (const key of fields) settings[key] = signal(m, key, info?.controls)
-    if (previous && fields.every((k) => previous[k] === settings[k])) return
+  function arrange(settings) {
     previous = settings
     const voices = math.unison(settings)
     positions = voices
@@ -59,13 +65,37 @@ function image(m) {
       pitches[i].style.setProperty('--voice-weight', voice.weight)
       dot.style.left = (0.5 + voice.pan * xRadius) * 100 + '%'
       dot.style.top = (0.5 - height(voice.cents, settings.detune) * yRadius) * 100 + '%'
-      dot.style.transform = 'translate(-50%,-50%) rotate(' + voice.phase + 'turn)'
     }
     for (let i = voices.length; i < markers.length; ++i) {
       markers[i].hidden = pitches[i].hidden = true
     }
   }
-  live(plot, () => paint())
+
+  function paint(info) {
+    playing = !!info
+    const settings = { kind: m.kind }
+    for (const key of fields) settings[key] = signal(m, key, info?.controls)
+    const moved = !previous || fields.some((k) => previous[k] !== settings[k])
+    if (moved) arrange(settings)
+
+    const phase = signal(m, 'phase', info?.controls) * 0.01
+    const played = info?.launch?.[m.id]
+    // adding a member during a note invalidates the old launch order.
+    const next = played?.length === positions.length ? played : null
+    const same = launch === next || next?.every((v, i) => v === launch?.[i])
+    if (!moved && phase === origin && same) return
+
+    launch = next
+    origin = phase
+    plot.classList.toggle('struck', !!launch)
+    for (const [i, voice] of positions.entries()) {
+      const angle = launch?.[i] ?? phase + voice.phase
+      markers[i].style.transform = 'translate(-50%,-50%) rotate(' + angle + 'turn)'
+    }
+  }
+  live(plot, () => {
+    if (!playing) paint()
+  })
   activePlot(plot, m, paint)
   cursor(plot, (info, elapsed) => {
     if (!previous) return
@@ -167,6 +197,13 @@ export function unison(m) {
     'module-content stack-content',
     display,
     div('voice-weight', span('', 'Outer'), fader(m, 'weight', { caption: '' }), span('', 'Inner')),
-    div('parameters', pair(m, 'unison', 'Voices', true), pair(m, 'scatter'), pair(m, 'wanderRate'))
+    div(
+      'parameters',
+      pair(m, 'unison', 'Voices', true),
+      phaseStart(m),
+      pair(m, 'phase'),
+      pair(m, 'scatter'),
+      pair(m, 'wanderRate')
+    )
   )
 }

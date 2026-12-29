@@ -4,6 +4,7 @@ import { isGroupControl } from './scans.js'
 const unison = {
   id: 'unison',
   label: 'Unison',
+  also: ['phase', 'restart'],
   dials: ['detune', 'spacing', 'wander', 'stereo', 'width'],
   owns: (k) => ['width', 'spreadX', 'spreadY'].includes(k) || Object.hasOwn(stackControls, k)
 }
