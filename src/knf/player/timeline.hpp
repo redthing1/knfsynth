@@ -58,6 +58,7 @@ struct beat_span {
   double first{};
   double step{};
   double change{};
+  double input_rounding{};
 
   // allow a millionth of a sample for roundoff in accumulated beat distances.
   double tolerance() const noexcept {

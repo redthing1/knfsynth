@@ -87,6 +87,29 @@ void downbeat() {
   CHECK(!cycle.tick(spec, {.3 + .5001 * straight.step, straight.step, 0}).hit);
 }
 
+void rounded_input() {
+  auto spec = figure();
+  spec.base[param::clock] = double(repeat_start::beat);
+  project_clock project;
+  project.sync({.beat = 0., .bpm = 114, .playing = true}, 0, rate, 120);
+  const auto at = [&](frame sample) { return project.window(sample, rate, 120, {}); };
+
+  // beat 20 in an item starting on beat 16. both offsets round up.
+  const auto sample = [&](double beat) { return std::llround(beat * rate * 60 / 114); };
+  const auto onset = sample(16) + sample(4);
+  CHECK(onset == sample(20) + 1);
+
+  repeat_cycle cycle;
+  CHECK(cycle.tick(spec, at(onset)).hit);
+  CHECK(cycle.position().step == 0);
+  CHECK(cycle.available(at(onset), 10000) == sample(20.175) - onset);
+
+  cycle.seek(spec.base, at(onset));
+  CHECK(!cycle.tick(spec, at(onset)).hit);
+  cycle = {};
+  CHECK(!cycle.tick(spec, at(onset + 1)).hit);
+}
+
 void join_the_grid() {
   auto spec = figure();
   spec.base[param::clock] = double(repeat_start::join);
@@ -756,6 +779,7 @@ void check_repeat() {
   independent_cycles();
   halfway();
   downbeat();
+  rounded_input();
   join_the_grid();
   held_order();
   moving_chord();

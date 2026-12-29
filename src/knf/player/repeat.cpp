@@ -65,11 +65,12 @@ void repeat_cycle::start(const control_values& m, beat_span time, repeat_start m
   // for the next edge. join chooses the nearest, breaking a tie forward.
   const double span = period(m);
   const double phase = std::clamp(time.first / span, -1e12, 1e12);
+  const double late = .5 * time.step + time.input_rounding + time.tolerance();
   index = frame(std::floor(phase)) - 1;
   for (unsigned n = 0; n < 4; ++n, ++index) {
     remaining = (index + swing(m, index) - phase) * span;
     const bool nearest = remaining > -.5 * width(m, index) + time.tolerance();
-    const bool ahead = remaining >= -.5 * time.step - time.tolerance();
+    const bool ahead = remaining >= -late;
     if (mode == repeat_start::join ? nearest : ahead) {
       break;
     }
@@ -80,6 +81,7 @@ void repeat_cycle::seek(const control_values& m, beat_span time) noexcept {
   if (started) {
     // a transport jump under a held chord is not a fresh press.
     *this = {};
+    time.input_rounding = 0;
     start(m, time, repeat_start::beat);
   }
 }

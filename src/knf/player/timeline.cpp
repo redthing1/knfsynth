@@ -75,7 +75,9 @@ beat_span project_clock::window(
     return {preview.value_or(now) * step, step, 0};
   }
   const double slope = tempo_at(now, local_bpm) / (60 * rate);
-  return {beat_at(now, rate), slope, increment / (60 * rate)};
+  // a host can round the clip origin and its note offset independently.
+  const double input_rounding = rolling ? .5 * slope : 0.;
+  return {beat_at(now, rate), slope, increment / (60 * rate), input_rounding};
 }
 
 double project_clock::tempo_at(double sample, double fallback) const noexcept {
