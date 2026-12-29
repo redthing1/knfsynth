@@ -14,7 +14,8 @@ import { bodyPair } from './resonator/pair.js'
 import { strike } from './resonator/strike.js'
 import { touch } from './resonator/touch.js'
 import { taps } from './taps.js'
-import { place, absorption } from './room.js'
+import { absorption } from './room.js'
+import { place } from './room_place.js'
 
 const views = { partStack, unison, wires, strike, touch, pair: bodyPair, taps, place, absorption }
 

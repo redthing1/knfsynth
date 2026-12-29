@@ -241,9 +241,19 @@ const scanControl = (m, key) =>
 
 const spreadControl = (m, key) => m.kind === 'amp' && (key === 'stackPan' || key === 'stackDetune')
 
+export function hasEarly(s, m) {
+  return ['position', 'distance'].some((key) => {
+    const id = m.id + '.' + key
+    return s.val(m, key) || s.targets.has(id) || s.p.automation?.includes(id)
+  })
+}
+
+const wallControl = (m, key) => m.kind === 'room' && (key === 'wallSpan' || key === 'ceiling')
+
 export function tracksUsage(m, key) {
   return (
     spreadControl(m, key) ||
+    wallControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
     (m.kind === 'wire' && (key === 'depth' || key === 'window')) ||
     (canDrive(m) &&
@@ -275,6 +285,7 @@ function usesCharge(s, m) {
 }
 
 export function controlUse(s, m, key) {
+  if (wallControl(m, key) && !hasEarly(s, m)) return { idle: true, label: 'Place the source first' }
   if (spreadControl(m, key) && s.val(s.owners.get(m.id), 'stack') === 1)
     return { idle: true, label: 'One voice' }
   if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)

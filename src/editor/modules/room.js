@@ -22,10 +22,10 @@ const timeAt = (u) => 12 * Math.expm1(((u - 0.035) * scale) / 0.93)
 const point = (t) => (360 * x(t)).toFixed(2)
 
 // The room and its floor plan read one geometry, including modulation.
-function trackRoom(plot, m, draw, axis) {
+export function trackRoom(plot, m, draw, axis) {
   const keys = ['size', 'decay', 'bassTime', 'damp']
   if (axis) keys.push('bassFreq', 'dampFreq')
-  else keys.push('time', 'bloom', 'position', 'distance', 'balance')
+  else keys.push('time', 'bloom', 'position', 'distance', 'wallSpan', 'ceiling', 'balance')
   const update = plotChanges(m, keys, (model, rate, held) => {
     const grid = axis && frequencyGrid(axis, [], rate, 128)
     draw(math.room(model, rate, grid?.hz), held, model, grid)
@@ -145,8 +145,8 @@ export function absorption(m) {
   const grips = plotHandles(plot, [low, high], (s) => s.position)
   const nearest = (q) => grips.closest(low, q)
   const text = span('arrival-time')
-  const tail = tap(m, 'tail')
-  tail.append(span('tap-name', 'Tail'))
+  const tail = tap(m, 'late')
+  tail.append(span('tap-name', 'Late'))
   const tools = row('feedback-path', tail, text, gap(), freeze(m))
   trackRoom(
     plot,
@@ -195,74 +195,5 @@ export function absorption(m) {
     'module-content',
     div('display', plot, tools),
     div('parameters', pair(m, 'bassFreq', 'Bass'), pair(m, 'dampFreq', 'High'), pair(m, 'cut'))
-  )
-}
-
-export function place(m) {
-  const plot = canvas('Drag the source · Side ↔ · Depth ↕', 'room-place')
-  const direct = plot.trace('direct-path')
-  const paths = []
-  const origin = plot.handle('Listener', 'ear-point')
-  const dot = plot.handle('Source', 'node source-point')
-  const time = span('arrival-time')
-  const early = tap(m, 'early')
-  early.append(span('', 'Early'))
-  const tools = row('feedback-path', early, time, gap(), freeze(m))
-  const side = param(m, 'position')
-  const depth = param(m, 'distance')
-  let stage
-  trackRoom(plot, m, (geometry) => {
-    stage = geometry
-    const { source, listener, early } = stage
-    origin(listener.x, listener.y)
-    dot(source.x, source.y)
-    const start = plotPoint(source.x, source.y, true)
-    const end = plotPoint(listener.x, listener.y, false)
-    direct(start + end)
-    // Floor and ceiling project onto the direct line in plan view.
-    for (const [i, ray] of early.entries()) {
-      if (!ray.contact) continue
-      const { x, y } = ray.contact
-      const path = (paths[i] ??= plot.trace('wall-path'))
-      path(ray.ms ? start + plotPoint(x, y, false) + end : '')
-      path.element.style.opacity = 0.2 + Math.hypot(ray.left, ray.right)
-    }
-    const first = Math.min(...early.map((r) => r.ms))
-    time.textContent = first ? ms(first) : 'Drag the dot'
-  })
-  plotField(plot, m, (q) => (Math.abs(q.x - 0.5) > 0.23 ? 'position' : 'distance'))
-  const home = {
-    reset() {
-      const s = editor.session
-      s.begin('Centre source')
-      side.reset()
-      depth.reset()
-      s.finish()
-    }
-  }
-  resetGesture(plot, () => home)
-  drag(
-    plot,
-    'Place source',
-    (q) => {
-      const { source, listener, reach } = stage
-      const close = Math.hypot((q.x - source.x) * q.w, (q.y - source.y) * q.h) < 10 || q.ev.shiftKey
-      return {
-        side: close ? side.value : (100 * (q.x - listener.x)) / reach.x,
-        depth: close ? depth.value : (100 * (listener.y - q.y)) / reach.y
-      }
-    },
-    (q, start) => {
-      const { dx, dy, fine } = q.travel()
-      const next = start.side + (100 * dx) / stage.reach.x
-      side.set(!fine && Math.abs(next) < 3 ? 0 : next)
-      depth.set(start.depth - (100 * dy) / stage.reach.y)
-      read('Place', side.format(side.value) + ' · ' + depth.format(depth.value))
-    }
-  )
-  return row(
-    'module-content',
-    div('display', plot, tools),
-    div('parameters', pair(m, 'time', 'Pre'), pair(m, 'cut'))
   )
 }

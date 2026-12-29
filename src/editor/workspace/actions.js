@@ -17,7 +17,7 @@ import { branch as patchBranch } from '../model/branch.js'
 import { remove, publish } from '../model/compose.js'
 import { companions } from '../modules/tuning.js'
 import { wirePicker } from './wire_picker.js'
-import { available } from '../model/assignment.js'
+import { available, hasEarly } from '../model/assignment.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { hostPath } from '../model/automation.js'
 import { copy, modules, partEnabled } from '../model/patch.js'
@@ -159,7 +159,7 @@ function moduleActions(m) {
   const pinned = editor.view.kept.includes(m.id)
   const keep = cmd(pinned ? 'Unpin from Desk' : 'Pin on Desk', () => pin(m.id))
   if (m.kind === 'main') return [keep]
-  const taps = menuTaps[m.kind]
+  const taps = menuTaps[m.kind]?.filter((tap) => tap !== 'early' || hasEarly(s, m))
   const listenTo = (band) => {
     const hearing = s.monitor === m.id && s.band === band
     const name = taps ? band || 'output' : tapName(m, band)

@@ -1479,18 +1479,30 @@
 .plot.room-tone .node.bass-decay {
   background: var(--knf-gold);
 }
-.plot.room-place .wall-path {
+.room-views {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  flex: 1;
+}
+.room-views .plot {
+  background: none;
+}
+.room-views .room-frame {
+  fill: var(--knf-well);
+  stroke: var(--knf-grid);
+  stroke-width: 1;
+}
+.room-views .wall-path {
   stroke: var(--knf-blue);
-  stroke-width: 1px;
+  stroke-width: 1.1;
 }
-.plot.room-place {
-  box-shadow: inset 0 0 0 1px var(--knf-grid);
-}
-.plot.room-place .direct-path {
+.room-views .direct-path {
   stroke: var(--ink);
   stroke-dasharray: 2 3;
 }
-.room-place .ear-point {
+.room-views .ear-point {
   position: absolute;
   transform: translate(-50%, -50%);
   width: 12px;
@@ -1500,9 +1512,37 @@
   border-radius: 50%;
   pointer-events: none;
 }
-.room-place .node.source-point {
-  width: 10px;
-  height: 10px;
+.room-height .ear-point {
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+.room-views .node.source-point {
+  width: 9px;
+  height: 9px;
+}
+.room-views .node:is(.wall-grip, .roof-grip) {
+  width: 4px;
+  height: 13px;
+  background: var(--knf-subtle);
+  border-radius: 1px;
+}
+.room-views .node.roof-grip {
+  width: 13px;
+  height: 4px;
+}
+.room-views .plot.room-height {
+  cursor: ns-resize;
+}
+#instrument .room-views[data-heard] .wall-path {
+  stroke: var(--knf-gold);
+}
+.room-views + .feedback-path {
+  container-type: inline-size;
+  gap: 6px;
+}
+@container (width < 214px) {
+  .room-views + .feedback-path .arrival-time {
+    display: none;
+  }
 }
 .feedback-path .arrival-time {
   white-space: nowrap;
