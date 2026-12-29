@@ -29,31 +29,13 @@ struct response {
 
 } // namespace
 
-void lift::filter::step(double x, double g) noexcept {
-  const double hp = (x - (damping + g) * band - low) / (1 + g * (damping + g));
-  const double bp = band + g * hp;
-  const double lp = low + g * bp;
-  band = 2 * bp - band;
-  low = 2 * lp - low;
-}
-
-void lift::filter::clear_tiny() noexcept {
-  if (std::abs(low) < 1e-30) {
-    low = 0;
-  }
-  if (std::abs(band) < 1e-30) {
-    band = 0;
-  }
-}
-
 std::array<double, 2> lift::crossover::split(double x, double g) noexcept {
   // Fourth-order Linkwitz-Riley for the meters and band headphones.
   // The two sides sum to the allpass of the first Butterworth section.
-  const auto a = first, b = second;
-  first.step(x, g);
-  second.step(.5 * (first.low + a.low), g);
-  const double lp = .5 * (second.low + b.low);
-  const double all = x - damping * (first.band + a.band);
+  const state_variable_stage stage(g, damping);
+  const auto [band, low] = stage.advance(x, first);
+  const double lp = stage.advance(low, second).low;
+  const double all = x - 2 * damping * band;
   return {lp, all - lp};
 }
 
@@ -71,19 +53,6 @@ void lift::channel::clear_tiny() noexcept {
 
 // The audio stays in one path. Two moving shelves follow the gain ratios
 // between neighbours. Equal gains leave the phase and waveform untouched.
-lift::shelf::shelf(double edge, double ratio) noexcept {
-  const double root = std::sqrt(ratio);
-  g = edge / std::sqrt(root);
-  band = .5 * damping * (root - 1);
-  low = .5 * (ratio - 1);
-}
-
-double lift::shelf::apply(filter& memory, double x) const noexcept {
-  const auto before = memory;
-  memory.step(x, g);
-  return x + band * (memory.band + before.band) + low * (memory.low + before.low);
-}
-
 void lift::run(
     const control_values& m, double rate, stereo_block audio, unsigned outlet
 ) noexcept {
@@ -134,10 +103,14 @@ void lift::run(
     }
     tick = (tick + 1) % 8;
     const double high = section[2].gain;
-    const shelf bass(lower, section[0].gain / section[1].gain);
-    const shelf treble(upper, section[1].gain / high);
+    const low_shelf bass(lower, section[0].gain / section[1].gain, damping);
+    const low_shelf treble(upper, section[1].gain / high, damping);
+    const auto apply = [](const low_shelf& shelf, state_variable_memory& state, double x) {
+      const auto [band, low] = state_variable_stage(shelf.g, damping).advance(x, state);
+      return x + shelf.band * band + shelf.low * low;
+    };
     const auto process = [&](channel& side, double x) {
-      return high * treble.apply(side.treble, bass.apply(side.bass, x));
+      return high * apply(treble, side.treble, apply(bass, side.bass, x));
     };
     const double x = process(left, l), y = process(right, r);
     audio.left[i] = float(x * trim);

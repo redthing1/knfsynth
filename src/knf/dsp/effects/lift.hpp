@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/effects/dynamics.hpp"
+#include "knf/dsp/effects/state_variable.hpp"
 #include "knf/dsp/effects/stereo.hpp"
 
 namespace knf::dsp {
@@ -8,28 +9,16 @@ namespace knf::dsp {
 class lift {
   using bands = std::array<double, 3>;
 
-  struct filter {
-    double band{}, low{};
-    void step(double input, double g) noexcept;
-    void clear_tiny() noexcept;
-  };
-
   struct crossover {
-    filter first, second;
+    state_variable_memory first, second;
     std::array<double, 2> split(double input, double g) noexcept;
   };
 
   struct channel {
     crossover lower, upper;
-    filter bass, treble;
+    state_variable_memory bass, treble;
     bands detect(double x, double lo, double hi) noexcept;
     void clear_tiny() noexcept;
-  };
-
-  struct shelf {
-    double g, band, low;
-    shelf(double edge, double ratio) noexcept;
-    double apply(filter&, double x) const noexcept;
   };
 
   struct band {

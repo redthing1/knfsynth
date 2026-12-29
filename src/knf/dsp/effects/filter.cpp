@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
+#include "knf/dsp/effects/state_variable.hpp"
 #include "knf/dsp/effects/transistor_return.hpp"
 #include "knf/dsp/signal.hpp"
 
@@ -17,30 +18,6 @@ constexpr double formant_ratio = 1.76;
 template <typename Sample> Sample formants(Sample first, Sample second) noexcept {
   return .85 * first + .65 * second;
 }
-
-struct state_variable_stage {
-  double a, b, c;
-
-  state_variable_stage(double tangent, double damping) {
-    a = 1 / (1 + tangent * (tangent + damping));
-    b = tangent * a;
-    c = tangent * b;
-  }
-
-  struct taps {
-    double band, low;
-  };
-
-  taps advance(double input, double& first, double& second) const noexcept {
-    const double delta = input - second;
-    const double band = a * first + b * delta;
-    const double low = second + b * first + c * delta;
-
-    first = 2 * band - first;
-    second = 2 * low - second;
-    return {band, low};
-  }
-};
 
 void run_svf(
     filter_registers& state,
