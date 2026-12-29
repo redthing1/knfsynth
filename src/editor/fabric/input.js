@@ -187,7 +187,7 @@ function entry(el, p = el.parameter) {
   const initial = p.format()
   input.value = initial
   input.autocomplete = 'off'
-  input.inputMode = p.notes || p.min < 0 ? 'text' : 'decimal'
+  input.inputMode = p.inputMode
   input.spellcheck = false
   label.append(input)
   const apply = button('Set', { icon: 'check' })

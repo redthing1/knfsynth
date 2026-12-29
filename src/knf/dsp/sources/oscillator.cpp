@@ -270,8 +270,7 @@ void harmonic_state::update(
 }
 
 double tuned_hz(const control_values& m, double reference) noexcept {
-  const double ratio = has_ratio(m.kind()) ? m.ratio() : 1;
-  return reference * ratio * std::exp2((m.pitch() + m.cents() * .01) / 12);
+  return reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12);
 }
 
 void oscillator_state::render(

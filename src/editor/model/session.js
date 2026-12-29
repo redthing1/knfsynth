@@ -19,7 +19,7 @@ import {
   constituents,
   title as patchTitle
 } from './patch.js'
-import { inputUnits } from './oscillators.js'
+import { inputUnits, ratioEntry } from './oscillators.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
@@ -520,6 +520,7 @@ class Session {
     const p = new Parameter({
       ...def,
       ...beatSettings(this, m, k),
+      ...(k === 'ratio' ? ratioEntry : {}),
       alternate: this.alternateUnits(m, k, def.unit),
       notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined,
       initial: read(this.p, m, k, scope),

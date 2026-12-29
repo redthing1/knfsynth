@@ -160,3 +160,27 @@ test('a sub audition on one pad stroke is the same edit as committing it and und
   s.undo()
   assert.deepEqual(s.p, before)
 })
+
+test('a frequency ratio, its gesture and its reference travel through every oscillator', () => {
+  const { p, top, low, s } = voice()
+  const ratio = s.param(top, 'ratio')
+  assert.equal(ratio.parse(' 3:2 '), 1.5)
+  assert.equal(ratio.parse('1,375'), 1.375)
+  assert.ok(Number.isNaN(ratio.parse('3:0')))
+  assert.ok(Number.isNaN(ratio.parse('3:2:1')))
+  ratio.set(ratio.parse('7 / 6'))
+  assert.equal(ratio.format(), '7:6')
+
+  const bend = route(p, 'pressure', top, 'ratio', 1.5)
+  const hz = math.tuned(top, 220)
+  Object.assign(top, { on: 0 })
+  const reference = play(p)().samples
+  for (const kind of ['pulse', 'wave', 'table', 'formant', 'osc']) {
+    replace(p, top, kind)
+    assert.equal(low.follows, top.id)
+    assert.equal(math.tuned(top, 220), hz)
+    assert.ok(p.links.includes(bend))
+    assert.deepEqual(play(p)().samples, reference)
+    validate(p)
+  }
+})

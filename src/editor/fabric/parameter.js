@@ -66,6 +66,7 @@ class Parameter {
     this.home = this.clamp(home)
     this.#current = this.initial
     this.alternate = alternate
+    this.inputMode = notes || parse || min < 0 ? 'text' : 'decimal'
     this.notes = notes
     this.#formatter = format
     this.#parser = parse

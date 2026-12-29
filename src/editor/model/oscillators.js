@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, defs, oscillators } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, oscillators } from '../../knf/patch/catalog.js'
 
 import { scaledUnit } from '../fabric/parameter.js'
 
@@ -53,6 +53,24 @@ export function inputTree(part, root) {
   return part.sources.filter((source) => keep.has(source))
 }
 
+// recover a small whole-number ratio when a saved value still matches it.
+// arbitrary detuning stays a decimal, even when it is close to an interval.
+export const ratioEntry = {
+  format(value) {
+    for (let bottom = 1; bottom <= 16; bottom++) {
+      const top = Math.round(value * bottom)
+      if (Math.abs(value - top / bottom) < 1e-10) return top + ':' + bottom
+    }
+    return String(Number(value.toPrecision(5)))
+  },
+  parse(text) {
+    const raw = text.trim().replace(',', '.')
+    const pair = raw.match(/^(\d+)\s*[:/]\s*(\d+)$/)
+    if (pair) return Number(pair[2]) ? Number(pair[1]) / Number(pair[2]) : NaN
+    return raw ? Number(raw) : NaN
+  }
+}
+
 export function inputUnits(index) {
   const mode = audioLinks[index]
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null
@@ -64,8 +82,7 @@ function inputSettings(kind, mode) {
   const role = audioLinks[mode]?.id
   if (!oscillators.includes(kind) || !role) throw Error('Choose an oscillator and input type')
   const sync = role === 'sync'
-  const tuning = defs[kind].ratio ? { ratio: sync ? 0.5 : 2 } : { pitch: sync ? -12 : 12 }
-  const settings = { ...tuning, link: mode, width: 0 }
+  const settings = { ratio: sync ? 0.5 : 2, link: mode, width: 0 }
   if (kind === 'osc') settings.shape = 0
   if (sync) settings.depth = 100
   return settings

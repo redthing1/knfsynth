@@ -205,17 +205,15 @@ function pinButton(m) {
 }
 
 function lines(m, big) {
+  if (canDrive(m)) {
+    const ratio = pair(m, 'ratio')
+    if (big) return [tuning(m), ratio, pair(m, 'cents'), pair(m, 'phase')]
+    if (m.kind === 'wave')
+      return [frameSwitch(m), ratio, row('split-row', tap(m, 'high'), pair(m, 'split'))]
+    if (m.kind === 'pulse') return [tuning(m), ratio, pair(m, 'motion')]
+    return [tuning(m), ratio]
+  }
   switch (m.kind) {
-    case 'osc':
-    case 'formant':
-    case 'table':
-      return big
-        ? [tuning(m), pair(m, 'ratio', null), pair(m, 'cents', 'Fine')]
-        : [tuning(m), pair(m, 'ratio')]
-    case 'wave':
-      return big
-        ? [tuning(m), pair(m, 'cents'), pair(m, 'phase')]
-        : [frameSwitch(m), row('split-row', tap(m, 'high'), pair(m, 'split'))]
     case 'bank':
       return big
         ? [
@@ -235,8 +233,6 @@ function lines(m, big) {
         : [pair(m, 'pitch', 'Tune', true), pair(m, 'track')]
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
-    case 'pulse':
-      return big ? [tuning(m), pair(m, 'cents'), pair(m, 'phase')] : [tuning(m), pair(m, 'motion')]
     case 'string':
       return !big && available(editor.session, m, 'key') ? [pair(m, 'key')] : []
     case 'room':
@@ -253,15 +249,12 @@ function lines(m, big) {
 function toneDials(m, big) {
   switch (m.kind) {
     case 'osc':
-    case 'table': {
-      const shape =
-        m.kind === 'osc'
-          ? ['shape', 'skew', 'sub']
-          : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
-      return big ? [...shape, 'phase'] : shape
-    }
+    case 'table':
+      return m.kind === 'osc'
+        ? ['shape', 'skew', 'sub']
+        : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
     case 'formant':
-      return big ? ['centre', 'bandwidth', 'core', 'phase'] : ['centre', 'bandwidth', 'core']
+      return ['centre', 'bandwidth', 'core']
     case 'wave':
       return big ? ['morph', 'tilt', 'odd', 'low', 'top'] : ['morph', 'tilt', 'odd']
     case 'bank': {

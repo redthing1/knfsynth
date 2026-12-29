@@ -15,10 +15,6 @@ struct source_output;
 struct table_group_scan;
 struct table_workspace;
 
-constexpr bool has_ratio(module_kind kind) noexcept {
-  return catalog::positions[unsigned(param::ratio)][unsigned(kind)] < limits::ports;
-}
-
 double tuned_hz(const control_values&, double reference) noexcept;
 
 struct oscillator_rates {

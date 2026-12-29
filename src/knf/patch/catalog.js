@@ -28,8 +28,6 @@ const time = (name, initial, max = 6000, min = 0.1) =>
   number(name, initial, min, max, 'ms', 2000, { digits: 1, log: true })
 const hz = (name, initial, min = 20, max = 20000) =>
   number(name, initial, min, max, 'Hz', 72, { log: true, logPitch: true, digits: 1 })
-const ratio = (name, initial, min, max) =>
-  number(name, initial, min, max, '', max - min, { digits: 2 })
 const toggle = flag('Power')
 const pitch = number('Tune', 0, -48, 48, 'st', 48, { step: 1 })
 // the array order is part of the patch format. amounts are stored as percentages.
@@ -61,7 +59,6 @@ const stackControls = {
     hint: 'Drift speed'
   })
 }
-const tuningRatio = ratio('Ratio', 1, 0.125, 12)
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
 const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.length - 1, {
   digits: 2,
@@ -97,6 +94,11 @@ const sourceLevel = (initial) => ({
 const oscillator = {
   on: toggle,
   pitch,
+  ratio: number('Ratio', 1, 1 / 8, 12, '', 12 - 1 / 8, {
+    digits: 4,
+    log: true,
+    hint: 'Frequency ratio · 3:2 or 1.5'
+  }),
   cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
   phase: range('Phase'),
   restart: {
@@ -345,7 +347,6 @@ const defs = {
       ...range('Divide'),
       hint: 'Mix in a sine one octave down'
     },
-    ratio: tuningRatio,
     ...stackControls
   },
   wave: {
@@ -643,7 +644,6 @@ const defs = {
     ...oscillator,
     ...tableCoordinates,
     warp: { ...percent('Warp'), hint: 'Bend phase' },
-    ratio: tuningRatio,
     ...stackControls,
     ...tableTravel,
     odd: { ...percent('Odd'), hint: 'Even to odd harmonics' },
@@ -662,7 +662,6 @@ const defs = {
   formant: {
     ...oscillator,
     width: { ...oscillator.width, initial: 0 },
-    ratio: tuningRatio,
     centre: number('Centre', 4, 0.1, 64, '×', 24, {
       digits: 2,
       log: true,
@@ -749,8 +748,8 @@ const optionalPorts = {
   route: ['follow'],
   repeat: ['channel', 'playback'],
   osc: ['restart', ...Object.keys(stackControls)],
-  pulse: ['restart', ...Object.keys(stackControls)],
-  wave: ['restart', 'low', ...Object.keys(stackControls)],
+  pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
+  wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
   table: [
     'restart',
     'spacing',
