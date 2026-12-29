@@ -228,12 +228,23 @@ void shared_scan(const drawing_data& drawing) {
         const member_shift shift{.read = read};
         table_scan reference({m, drawing}, slice, step, shift, a);
         table_scan shared({m, drawing}, slice, step, shift, b, &storage, workspace.get());
-        for (unsigned i = 0; i < count; ++i) {
-          const double phase = signal::fraction(.071 * i + .13 * note);
+        const auto compare = [&](unsigned i, double phase) {
           const auto single = reference.render(i, phase, .37 - phase, .7);
           const auto chord = shared.render(i, phase, .37 - phase, .7);
           CHECK(chord.full == single.full);
           CHECK(chord.selected == single.selected);
+        };
+        for (unsigned i = 0; i < count; ++i) {
+          compare(i, signal::fraction(.071 * i + .13 * note));
+        }
+
+        // several resets in one sweep must each use their own coordinates,
+        // including the moving balance and the shared selected period.
+        for (unsigned i : {0u, count / 2, count - 1}) {
+          shared.hold(storage, i, sync_jump::probe_reads, true);
+          for (double phase : {.03, .41, .87}) {
+            compare(i, phase);
+          }
         }
       }
     }

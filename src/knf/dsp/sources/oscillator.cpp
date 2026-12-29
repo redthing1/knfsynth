@@ -324,7 +324,7 @@ void oscillator_state::render(
       }
     }
     return finish([&](unsigned i, const sync_jump& change) {
-      return change.difference([&](double p, double q) { return voice.read(i, p, q); });
+      return voice.difference(i, change);
     });
   }
 

@@ -84,6 +84,8 @@ struct sync_jump {
   template <typename Wave>
   sync_delta cycle(const oscillator_voice<Wave>&, double bandwidth, unsigned i) const noexcept;
 
+  static constexpr unsigned probe_reads = 2 * sync_filter::probes{}.size();
+
   sync_delta difference(const auto& read) const noexcept {
     sync_delta delta;
     for (unsigned i = 0; i < delta.full.size(); ++i) {

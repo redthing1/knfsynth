@@ -96,6 +96,13 @@ class table_voice {
       }
     }
 
+    void hold(unsigned i, bool stereo) noexcept {
+      primary->hold(storage, i, sync_jump::probe_reads, stereo);
+      if (moved) {
+        moved->hold(extra, i, sync_jump::probe_reads, stereo);
+      }
+    }
+
     outputs read(
         const table_frame& table, unsigned i, double main, double side, double spread
     ) noexcept {
@@ -151,6 +158,14 @@ public:
       return mix(value, older.read(table, i, main, side, spread), table.fade(i));
     }
     return value;
+  }
+
+  sync_delta difference(unsigned i, const sync_jump& change) noexcept {
+    current.hold(i, spread > 0);
+    if (table.older && table.fade(i) > 0) {
+      older.hold(i, spread > 0);
+    }
+    return change.difference([&](double p, double q) { return read(i, p, q); });
   }
 };
 

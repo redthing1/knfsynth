@@ -120,7 +120,8 @@ class table_scan {
       const float* prepared = nullptr
   ) const noexcept {
     const unsigned base = selected ? group_origin : origin;
-    const unsigned start = level.offset - base - (wavetable::guard - 1);
+    // a shared row starts at the guard of its only period.
+    const unsigned start = prepared ? 1 : level.offset - base - (wavetable::guard - 1);
     std::array<unsigned, n> offset;
     std::array<double, n> location;
     for (unsigned i = 0; i < n; ++i) {
@@ -243,6 +244,14 @@ public:
     }
   }
 
+  // after playback, each reset revisits one frame at many phases. reuse the
+  // scratch period until the next reset. static and shared reads stay ready.
+  void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
+    if ((position.step || height.step) && !(periods && selection_only)) {
+      prepare(samples, reads, stereo, frame);
+    }
+  }
+
   struct outputs {
     double full, selected;
   };
@@ -329,14 +338,16 @@ private:
         data += table_workspace::width;
       }
     });
-    if (periods) {
-      group_origin = level.offset - guard;
-    }
   }
 
   // with fixed x and y, overlapping reads repeat exactly the same blends.
   // build the active periods once if that costs fewer taps than direct playback.
-  void prepare(scratch& samples, unsigned frames, bool stereo) noexcept {
+  void prepare(
+      scratch& samples, unsigned frames, bool stereo, std::optional<unsigned> held = {}
+  ) noexcept {
+    direct = nullptr;
+    origin = group_origin = 0;
+
     const unsigned first = (blend ? band[-1] : *band).offset - wavetable::guard;
     const unsigned count =
         selection_only ? 0 : band->offset + band->length + wavetable::guard - first;
@@ -354,8 +365,9 @@ private:
       return;
     }
 
-    const auto p = at(0);
-    if (!p.a && !p.y && !odd.start && !odd.step) {
+    const auto p = at(held.value_or(0));
+    const bool balance_moves = !held && odd.step;
+    if (!p.a && !p.y && !p.odd && !balance_moves) {
       direct = lower.first;
       return;
     }
@@ -369,16 +381,16 @@ private:
     }
 
     origin = first;
-    if (odd.step) {
+    if (balance_moves) {
       // the balance still moves. keep reading both halves of the prepared row.
       rows = {0, 0, 0, 1};
       lower = {samples.data(), nullptr, 0, 1};
       return;
     }
 
-    if (odd.start) {
+    if (p.odd) {
       const auto fold = [&](const wavetable::band& level, unsigned base) {
-        balance_cycle(samples.data() + (level.offset - base), level.length, float(odd.start));
+        balance_cycle(samples.data() + (level.offset - base), level.length, float(p.odd));
       };
       if (!selection_only) {
         fold(*band, origin);
