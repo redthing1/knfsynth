@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { defs, contactPoint, routeDepth } = require('../../src/knf/patch/catalog.js')
-const { adjustment, relativeMotion } = require('../../src/editor/fabric/adjustment.js')
+const { adjustment, plotAxis, relativeMotion } = require('../../src/editor/fabric/adjustment.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 
 test('plot travel changes speed without rescaling the previous gesture', () => {
@@ -13,6 +13,17 @@ test('plot travel changes speed without rescaling the previous gesture', () => {
   assert.equal(move(60, 30, false, -40).dy, 12)
   assert.equal(move(60, 40, false, -25).dy, 13)
   assert.equal(move(60, 50, false, -12).dy, 23)
+})
+
+test('a short plot can give a sweep more room without scaling its pickup', () => {
+  const p = new Parameter(defs.string.stiffness)
+  const move = plotAxis(p, 50, 100)
+  move(2 / 50)
+  assert.equal(p.value, 0)
+  move(32 / 50)
+  assert.equal(p.value, 30)
+  move(42 / 50, true)
+  assert.equal(p.value, 31)
 })
 
 test('a ratio drag walks intervals, ignores a wobble and can retrace a custom tuning', () => {

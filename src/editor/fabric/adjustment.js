@@ -88,8 +88,8 @@ export function adjustment(p, travel) {
 
 // pick up each axis independently. subtract the first two pixels so
 // crossing the threshold doesn't jump, even on a short trace.
-export function plotAxis(control, size) {
-  const move = adjustment(control, size)
+export function plotAxis(control, size, travel = size) {
+  const move = adjustment(control, travel)
   let previous = 0
   return (fraction, fine) => {
     const pixels = fraction * size

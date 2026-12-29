@@ -1212,8 +1212,38 @@
   fill: var(--ink);
   opacity: 1;
 }
+.string-modes.plot .inspect .column {
+  fill: var(--knf-label);
+  opacity: 0.72;
+}
+.string-modes.plot .inspect .ring {
+  fill: var(--knf-signal);
+  opacity: 1;
+}
 .string-modes.plot .legend {
-  background: color-mix(in srgb, var(--knf-panel) 80%, transparent);
+  height: 14px;
+  width: 100%;
+  background: var(--knf-panel);
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  cursor: ew-resize;
+}
+.string-modes.plot .legend span {
+  pointer-events: none;
+  white-space: nowrap;
+  line-height: 14px;
+}
+.string-modes.plot .legend span:empty {
+  display: none;
+}
+.string-modes.plot .legend span:not(:empty) ~ span::before {
+  content: ' · ';
+  white-space: pre;
+}
+.string-modes.plot .legend:hover {
+  color: var(--knf-lit);
 }
 .plot.pick-line {
   background: none;

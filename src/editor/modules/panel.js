@@ -288,8 +288,8 @@ function dials(m, big) {
       return ['cut', 'q', 'key', 'mix']
     case 'string':
       return big
-        ? ['tune', 'decay', 'damp', 'position', 'key', 'mix']
-        : ['tune', 'decay', 'damp', 'mix']
+        ? ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'position', 'key', 'mix']
+        : ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'mix']
     case 'body':
       return big
         ? ['tune', 'decay', 'damp', 'position', 'stretch', 'key', 'mix']
