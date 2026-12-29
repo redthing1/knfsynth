@@ -228,6 +228,10 @@ void solo(node_id id) KNF_EXPORT(solo) {
   audio->synth.solo(id);
 }
 
+void compare_power(node_id id, unsigned scope) KNF_EXPORT(compare_power) {
+  audio->synth.compare_power(id, stroke(scope));
+}
+
 void freeze(node_id id, bool down) KNF_EXPORT(freeze) {
   audio->synth.freeze(id, down);
 }

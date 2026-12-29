@@ -318,6 +318,8 @@ result connection::receive(std::string_view packet) {
     message = preview{flag(data, "play")};
   } else if (type == "solo") {
     message = solo{number(data, "id")};
+  } else if (type == "comparePower") {
+    message = compare_power{number(data, "id"), stroke(number(data, "local"))};
   } else if (type == "freeze") {
     message = freeze{number(data, "id"), flag(data, "down")};
   } else if (type == "listen") {

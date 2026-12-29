@@ -53,6 +53,11 @@ struct solo {
   node_id id;
 };
 
+struct compare_power {
+  node_id id;
+  stroke scope;
+};
+
 struct freeze {
   node_id id;
   bool down;
@@ -94,6 +99,7 @@ using action = std::variant<
     preview,
     listen,
     solo,
+    compare_power,
     freeze,
     expression,
     signal>;

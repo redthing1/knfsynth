@@ -189,6 +189,11 @@ function playback(port, { update, error }) {
       active.solo = id
       post({ type: 'solo', id })
     },
+    comparePower(id = '', scope = '') {
+      // complete a tap before asking the player to lift the temporary switch.
+      flush()
+      post({ type: 'comparePower', id, scope })
+    },
     freeze(id, down) {
       post({ type: 'freeze', id, down })
     },

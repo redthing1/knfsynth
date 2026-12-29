@@ -196,6 +196,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
       case 'solo':
         api.solo(m.id)
         break
+      case 'comparePower':
+        api.compare_power(m.id, m.local)
+        break
       case 'freeze':
         api.freeze(m.id, m.down)
         break

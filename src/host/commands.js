@@ -91,6 +91,8 @@ function commands() {
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }
+      case 'comparePower':
+        return { type: m.type, id: id(m.id), local: scope(m.scope) }
       case 'freeze':
         return { type: m.type, id: id(m.id), down: m.down }
       case 'on': {

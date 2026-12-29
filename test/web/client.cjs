@@ -61,6 +61,24 @@ function studio(key = 'undertow', switchable = false, update = () => {}) {
   return { U, s: U.s, audio: U.audio, host, packets, types: () => packets.map((p) => p.type) }
 }
 
+test('a power comparison sends no patch and a tap lands before the comparison ends', () => {
+  const { s, audio, packets, types } = studio('latch')
+  const m = s.p.parts[0].sources[0]
+  packets.length = 0
+  audio.comparePower(m.id, s.p.parts[0].pad + 'B')
+  audio.comparePower()
+  assert.deepEqual(packets, [
+    { type: 'comparePower', id: Number(m.id.slice(1)), local: 2 },
+    { type: 'comparePower', id: 0, local: 0 }
+  ])
+
+  packets.length = 0
+  audio.comparePower(m.id)
+  audio.value(m, 'on', 0)
+  audio.comparePower()
+  assert.deepEqual(types(), ['comparePower', 'panel', 'comparePower'])
+})
+
 test('native defaults start in the factory list and edits keep their own slot', () => {
   const { entries } = require('../../tools/library.js').pack()
   const { host, U } = studio()
