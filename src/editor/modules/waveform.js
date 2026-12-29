@@ -1,5 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { fields, shapes } from '../../knf/patch/catalog.js'
+import { adjustment } from '../fabric/adjustment.js'
 import { fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
@@ -15,6 +16,19 @@ export function waveSettings(node, info) {
   const drawing = shapes[node.kind]?.key
   if (drawing) settings[drawing] = val(node, drawing)
   return settings
+}
+
+// pick up each axis independently. subtract the first two pixels so
+// crossing the threshold doesn't jump, even on a short trace.
+function axis(control, size) {
+  const move = adjustment(control, size)
+  let previous = 0
+  return (fraction, fine) => {
+    const pixels = fraction * size
+    const offset = Math.sign(pixels) * Math.max(0, Math.abs(pixels) - 2)
+    move(offset - previous, fine)
+    previous = offset
+  }
 }
 
 export function waveform(m) {
@@ -57,25 +71,22 @@ export function waveform(m) {
     })
   }
 
-  const wave = m.kind === 'osc'
   drag(
     g,
     'Shape ' + m.name,
-    () => ({ x: val(m, x), y: val(m, y) }),
-    (q, initial) => {
-      if (wave) {
-        // allow a little hand movement on either axis without changing the other.
-        const dx = Math.abs(q.dx * q.w) > 2 ? q.dx : 0
-        const dy = Math.abs(q.dy * q.h) > 2 ? q.dy : 0
-        const scale = q.ev.shiftKey ? 0.1 : 1
-        editor.session.update(m, x, initial.x + dx * param(m, x).max * scale)
-        editor.session.update(m, y, initial.y - dy * 100 * scale)
-        read(param(m, x).format(), 'Warp ' + param(m, y).format())
-        return
+    ({ w, h }) => {
+      const a = param(m, x),
+        b = param(m, y)
+      const horizontal = axis(a, w),
+        vertical = axis(b, h)
+      return ({ dx, dy, ev }) => {
+        horizontal(dx, ev.shiftKey)
+        vertical(-dy, ev.shiftKey)
+        const first = x === 'shape' ? a.format() : a.name + ' ' + a.format()
+        read(first, b.name + ' ' + b.format())
       }
-      editor.session.update(m, x, param(m, x).at(q.x))
-      editor.session.update(m, y, y === 'warp' ? initial.y - 200 * q.dy : 100 * (1 - q.y))
-    }
+    },
+    (point, move) => move(point)
   )
 
   if (coupled) {
