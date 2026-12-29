@@ -1,20 +1,23 @@
 import { variationCells, variationModes } from '../../knf/patch/catalog.js'
 import { menu, number as readout } from '../fabric/controls.js'
-import { cmd, div, gap, row, span } from '../fabric/elements.js'
-import { valueMenu } from '../fabric/input.js'
+import { cmd, div, gap, row, short, span } from '../fabric/elements.js'
+import { entry, valueMenu } from '../fabric/input.js'
 import { onContext } from '../fabric/menu.js'
-import { fmt, midi } from '../fabric/parameter.js'
-import { editor, param } from '../workspace/context.js'
+import { fmt, midi, Parameter } from '../fabric/parameter.js'
+import { variationScale } from '../model/variation.js'
+import { editor, get, param } from '../workspace/context.js'
 import { choice, number } from '../workspace/controls.js'
 import { activePlot, live } from '../workspace/live.js'
+import { read } from '../workspace/readout.js'
 import { columnAt, drawSteps } from './draw_steps.js'
 
 const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
 const keyMode = Object.keys(variationModes).indexOf('key')
 
-function shapes(m) {
+function shapes(m, scale) {
   const keys = variationCells.slice(0, m.slots)
   const values = keys.map((key) => m[key])
+  const offset = (v) => (scale ? scale.write(v) : v)
   const fill = (name, value) =>
     cmd(name, () => {
       const s = editor.session
@@ -23,10 +26,10 @@ function shapes(m) {
       s.finish()
     })
   return [
-    fill('Centre', () => 0),
-    fill('Alternate', (i) => (i % 2 ? 100 : -100)),
-    fill('Spread', (i) => (200 * i) / (keys.length - 1) - 100),
-    fill('Scatter', () => Math.round(200 * Math.random() - 100)),
+    fill('Centre', () => offset(scale?.zero ?? 0)),
+    fill('Alternate', (i) => offset(i % 2 ? 100 : -100)),
+    fill('Spread', (i) => offset((200 * i) / (keys.length - 1) - 100)),
+    fill('Scatter', () => offset(Math.round(200 * Math.random() - 100))),
     fill('Reverse', (i) => values.at(-i - 1)),
     fill('Rotate right', (i) => values.at(i - 1))
   ]
@@ -37,18 +40,64 @@ function column(m, field, i) {
   const value = span('offset-fill')
   const cell = div('offset-cell', value, field, label)
   onContext(cell, (_, point) => valueMenu(field, [], point))
-  return live(cell, (n) => {
-    n.hidden = i >= m.slots
-    if (n.hidden) return
-    const v = field.parameter.value
-    label.textContent = m.order === keyMode && m.slots === 12 ? midi(60 + i).slice(0, -1) : i + 1
-    n.title = field.parameter.name + ' · ' + signed(v)
+  cell.paint = (scale) => {
+    cell.hidden = i >= m.slots
+    if (cell.hidden) return
+    const p = field.parameter
+    let limit = ''
+    if (scale) {
+      p.home = scale.zero
+      p.detents = [scale.zero]
+      const y = scale.read(m[variationCells[i]])
+      limit = y < p.min ? '↓' : y > p.max ? '↑' : ''
+      // A depth change can alter the reading without moving the step.
+      if (p.value === p.clamp(y)) field.paint()
+      else p.set(y, true)
+    }
+    const v = p.value - (scale?.zero ?? 0)
+    const step = m.order === keyMode && m.slots === 12 ? midi(60 + i).slice(0, -1) : i + 1
+    label.textContent = step + limit
+    cell.title = p.name + ' · ' + field.textContent
+    if (scale) cell.title += ' · ' + m.name + ' alone' + (limit ? ' · at limit' : '')
     value.style.height = Math.abs(v) / 2 + '%'
     value.classList.toggle('below', v < 0)
-  })
+  }
+  return cell
 }
 
-export function variation(m) {
+// the index stays clickable when a long row has no room for numbers.
+function enterStep(e) {
+  const label = e.target.closest('.offset-index, .kf-number')
+  if (!label || e.button || e.ctrlKey) return
+  e.stopPropagation()
+  e.preventDefault()
+  entry(label.closest('.offset-cell').querySelector('.kf-number'))
+}
+
+export function variation(m, link, separate) {
+  const target = link && param(get(link.to), link.key)
+  let scale
+  function describe(p) {
+    read(p.name, scale.format(p.value, true), scale.beforeVia ? 'Pre-Via' : '')
+  }
+  function step(key) {
+    const raw = param(m, key)
+    if (!link) return readout(raw, { format: signed })
+    const p = new Parameter({
+      name: target.name + ' · ' + raw.name,
+      min: -100,
+      max: 100,
+      format: (v) => scale?.format?.(v) ?? '',
+      parse: (text) => scale.parse?.(text),
+      change: (q) => {
+        if (scale.idle) return
+        raw.set(scale.write(q.value))
+        describe(q)
+      }
+    })
+    return readout(p)
+  }
+
   const by = choice(m, 'order', { group: true })
   const hints = {
     cycle: 'Next step on each attack · separate cycle per pad',
@@ -57,25 +106,45 @@ export function variation(m) {
   }
   Object.keys(variationModes).forEach((key, i) => (by.children[i].title = hints[key]))
   const reading = span('offset-value')
+  const shape = menu('Shape offsets', () => shapes(m, scale), 'Shape')
   const tools = row(
     'offset-tools',
     by,
     number(m, 'slots', { arrows: true }),
     gap(),
     reading,
-    menu('Shape offsets', () => shapes(m), 'Shape')
+    separate && short(separate.name, 'Separate', separate.action),
+    shape
   )
-  const fields = variationCells.map((key) => readout(param(m, key), { format: signed }))
+  const fields = variationCells.map(step)
   const cells = fields.map((field, i) => column(m, field, i))
   const lane = div('offset-lane', ...cells)
+  lane.addEventListener('pointerdown', enterStep, true)
+  const idle = link && span('offset-idle')
   let selected,
+    focused,
     latest,
     held = 0
   const show = () => {
-    const at = selected ?? latest
-    reading.textContent = at != null && at < m.slots ? signed(fields[at].parameter.value) : ''
+    const at = selected ?? focused ?? latest
+    const field = !scale?.idle && at != null && at < m.slots && fields[at]
+    reading.textContent = field ? field.textContent : scale?.beforeVia ? 'Pre-Via' : ''
   }
-  live(lane, show)
+  live(lane, () => {
+    if (link) {
+      scale = variationScale(editor.session, link)
+      lane.hidden = shape.disabled = !!scale.idle
+      idle.hidden = !lane.hidden
+      idle.textContent = scale.idle ?? ''
+      if (scale.idle) {
+        reading.textContent = ''
+        return
+      }
+      lane.style.setProperty('--zero', 50 - scale.zero / 2 + '%')
+    }
+    for (const cell of cells) cell.paint(scale)
+    show()
+  })
   activePlot(lane, m, (info) => {
     const step = info?.steps?.[m.id]
     const mask = info?.heldSteps?.[m.id] || 0
@@ -88,9 +157,19 @@ export function variation(m) {
     })
     show()
   })
+  lane.onfocusin = (e) => {
+    focused = fields.indexOf(e.target)
+    show()
+  }
+  lane.onfocusout = () => {
+    focused = undefined
+    show()
+  }
   lane.onpointermove = (e) => {
     const box = lane.getBoundingClientRect()
-    selected = columnAt(Math.max(0, (e.clientX - box.left) / box.width), m.slots)
+    const i = columnAt(Math.max(0, (e.clientX - box.left) / box.width), m.slots)
+    if (scale && !scale.idle && selected !== i) describe(fields[i].parameter)
+    selected = i
     show()
   }
   lane.onpointerleave = () => {
@@ -108,5 +187,5 @@ export function variation(m) {
       for (const [i, v] of changes) fields[i].parameter.set(v)
     }
   )
-  return div('variation-editor', lane, tools)
+  return div('variation-editor', lane, idle, tools)
 }

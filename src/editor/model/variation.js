@@ -1,0 +1,60 @@
+import { math } from '../../host/wasm/module.js'
+import { interval, transfer } from './assignment.js'
+import { spec } from './patch.js'
+
+// The source is shared. Express the effect of this route alone, without
+// baking in other movements or rewriting an offset when a limit clips it.
+export function variationScale(s, link) {
+  const m = s.byId.get(link.to)
+  const d = spec(s.p, m, link.key)
+  const target = s.param(m, link.key)
+  const base = target.value
+  const depth = s.param(link, 'amount')
+  const amount = depth.value
+  if (!amount) return { idle: 'Zero depth' }
+
+  // A fixed Via has a known gain. Trim before a moving Via so the steps
+  // stay still under the pointer, even when the source scales itself.
+  const { minimum, maximum, at } = transfer(s, link)
+  const beforeVia =
+    !!link.via && !!s.val(link, 'viaAmount') && (minimum !== maximum || link.via === link.from)
+  const via = beforeVia ? 1 : maximum
+  const request = (raw) => amount * at(raw / 100, via)
+  const first = request(-100)
+  const last = request(100)
+  if (first === last) return { idle: 'Via at zero' }
+
+  // Give the entire drawable height to the reachable interval. It can
+  // be one-sided or asymmetric near an end stop.
+  const low = Math.max(Math.min(first, last), interval(d, base, d.min))
+  const high = Math.min(Math.max(first, last), interval(d, base, d.max))
+  if (low >= high) return { idle: target.name + ' at limit' }
+  const height = high - low
+  const position = (v) => ((v - low) / height) * 200 - 100
+  const zero = position(0)
+  // A control rounds its position. Keep an off-centre reset exactly neutral.
+  const offset = (y) => (Math.abs(y - zero) < 1e-10 ? 0 : ((y - zero) / 200) * height)
+  const value = (y) => math.modulate(m.kind, link.key, base, offset(y))
+  const read = (raw) => position(request(raw))
+
+  // Negating the bend inverts it. The two endpoints retain the polarity,
+  // depth and Via gain, including for a unipolar or inverted connection.
+  const inverse = { curve: -s.val(link, 'curve') }
+  function write(y) {
+    const linear = math.response(inverse, offset(y) / last) * last
+    return ((linear - first) / (last - first)) * 200 - 100
+  }
+
+  // A cutoff travels in semitones but reads and accepts a frequency or note.
+  function parse(text) {
+    const n = d.logPitch ? interval(d, base, target.parse(text)) : depth.parse(text)
+    return position(n)
+  }
+  function format(y, showResult = false) {
+    if (d.logPitch) return target.format(value(y))
+    const n = offset(y)
+    const trim = (n > 0 ? '+' : '') + depth.format(n)
+    return showResult && base ? trim + ' → ' + target.format(value(y), true) : trim
+  }
+  return { read, write, format, parse, value, zero, beforeVia }
+}

@@ -37,11 +37,14 @@ function pasteResponse(f, select) {
   }
 }
 
-function independent(l) {
-  editor.session.edit('Separate ' + getSource(l.from).name, (p) => {
-    const m = separate(p, get(l.from))
-    if (editor.view.follow.from === l.from) editor.view.follow = { from: m.id }
-    l.from = m.id
+export function separateSource(l) {
+  const name = getSource(l.from).name
+  return cmd('Give this route its own ' + name, () => {
+    editor.session.edit('Separate ' + name, (p) => {
+      const m = separate(p, get(l.from))
+      if (editor.view.follow.from === l.from) editor.view.follow = { from: m.id }
+      l.from = m.id
+    })
   })
 }
 
@@ -49,7 +52,7 @@ function routeActions(l) {
   const from = getSource(l.from)
   const list = []
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
-    list.push(cmd('Give this route its own ' + from.name, () => independent(l)))
+    list.push(separateSource(l))
   list.push(
     cmd('Remove assignment', () => editor.session.edit('Remove assignment', (p) => remove(p, l)))
   )

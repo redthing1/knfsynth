@@ -7,7 +7,15 @@ import { live, refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { follow, openField, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
-import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
+import {
+  routeControls,
+  pasteResponse,
+  connect,
+  quickSources,
+  sourceChoices,
+  separateSource
+} from './connection.js'
+import { variation } from './variation.js'
 
 // the dock remains playable. remember a control address so a structural
 // edit can replace the controls under the open panel.
@@ -113,7 +121,8 @@ function compact(link) {
     controls.viaLevel && row('via-amount', span('', 'Via'), controls.viaLevel),
     controls.follow
   )
-  const line = tint(div('route-item', main, response), src)
+  const steps = src.kind === 'variation' && variation(src, link, count > 1 && separateSource(link))
+  const line = tint(div('route-item', main, response, steps), src)
   line.dataset.route = link.id
   more.classList.add('disclosure')
   return live(line, (n) => n.classList.toggle('muted', !val(link, 'on')))
@@ -132,7 +141,8 @@ function expand() {
 
 function select(link, { created } = {}) {
   if (!active) return
-  if (created) return visit({ from: link.from }, link.id)
+  if (created && getSource(link.from).kind !== 'variation')
+    return visit({ from: link.from }, link.id)
   const { box } = active
   const row = $('[data-route="' + link.id + '"]', box)
   if (!row) return
@@ -143,7 +153,7 @@ function select(link, { created } = {}) {
 function render() {
   const { box, origin, name } = active
   const s = editor.session
-  const { to } = origin.target
+  const { to, key } = origin.target
   const links = s.targets.get(origin.path) || []
   const paste =
     clipboard.response &&
@@ -157,6 +167,8 @@ function render() {
     gap(),
     scope && span('route-scope', scope),
     paste,
+    !links.some((l) => getSource(l.from).kind === 'variation') &&
+      short('Add variation to ' + name, '+ Vary', () => select(s.addModulation('variation', to, key))),
     links.length > 0 &&
       menu('Connect to ' + name, () => sourceChoices(origin.target, select), '+ Source'),
     short('Show in Routes', 'Routes', () => visit(origin.target, origin.expand), 'key show-routes'),

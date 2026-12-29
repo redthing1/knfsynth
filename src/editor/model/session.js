@@ -1,4 +1,4 @@
-import { fields, shapes, labels, oscillator } from '../../knf/patch/catalog.js'
+import { fields, shapes, labels, oscillator, variationModes } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
@@ -459,6 +459,10 @@ class Session {
   addModulation(kind, to, key) {
     return this.edit('Connect ' + labels[kind], () => {
       const source = this.newMovement(kind, this.owners.get(to))
+      if (kind === 'variation' && !this.kit) {
+        source.order = Object.keys(variationModes).indexOf('held')
+        source.slots = 4
+      }
       return this.newConnection(source, to, key)
     })
   }

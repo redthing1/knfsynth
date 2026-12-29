@@ -3,10 +3,12 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { host } = require('./support/host.cjs')
 const { build } = require('../../src/editor/model/create.js')
-const { addMod, addPad, addPart, route } = require('../../src/editor/model/compose.js')
+const { addMod, addPad, addPart, insert, route } = require('../../src/editor/model/compose.js')
 const { fields, variationModes } = require('../../src/knf/patch/catalog.js')
 const { sourceRange } = require('../../src/editor/model/assignment.js')
 const { validate } = require('../../src/editor/model/material.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { variationScale } = require('../../src/editor/model/variation.js')
 
 const mode = (name) => Object.keys(variationModes).indexOf(name)
 
@@ -117,4 +119,76 @@ test('route travel follows just the active steps, including the ends of a sixtee
   assert.deepEqual(sourceRange(null, m), [-0.5, 0.25])
   m.slots = 16
   assert.deepEqual(sourceRange(null, m), [-1, 1])
+})
+
+test('a held offset entered in cents and a cutoff in note names edit one shared step', () => {
+  const { p, b, m } = voice('held')
+  const osc = b.sources[0]
+  const filter = insert(p, b, 'filter', { cut: 220 })
+  const lean = addMod(p, 'macro', 'Lean', { value: 80 })
+  const fine = route(p, m, osc, 'cents', 10, lean, { viaAmount: 50 })
+  const cut = route(p, m, filter, 'cut', 24)
+  const s = new Session(p)
+  const current = s.byId.get(m.id)
+  const pitch = variationScale(s, s.byId.get(fine.id))
+  const freq = variationScale(s, s.byId.get(cut.id))
+  assert.equal(pitch.format(pitch.read(-50)), '-4.5 ct')
+  s.update(current, 'offset1', pitch.write(pitch.parse('4.5 ct')))
+  assert.equal(current.offset1, 50)
+  assert.equal(freq.format(freq.read(current.offset1)), '440 Hz')
+  s.update(current, 'offset1', freq.write(freq.parse('A2')))
+  assert.equal(current.offset1, -50)
+  assert.equal(s.byId.get(filter.id).cut, 220)
+  s.undo()
+  assert.equal(s.byId.get(m.id).offset1, 50)
+})
+
+test('negative depth, curved responses and target limits leave other steps intact', () => {
+  const p = build('Trim')
+  addPart(p)
+  const s = new Session(p)
+  const osc = s.group[0].sources[0]
+  const link = s.addModulation('variation', osc.id, 'cents')
+  const m = s.byId.get(link.from)
+  assert.equal(m.order, mode('held'))
+  s.update(link, 'amount', -8)
+  for (const scale of [0, 1, 2]) {
+    s.update(link, 'scale', scale)
+    for (const curve of [-100, 0, 100]) {
+      s.update(link, 'curve', curve)
+      const lane = variationScale(s, link)
+      for (const raw of [-100, -70, 0, 37, 100]) {
+        assert.ok(Math.abs(lane.write(lane.read(raw)) - raw) < 1e-8)
+      }
+    }
+  }
+  s.update(osc, 'cents', 99)
+  const lane = variationScale(s, link)
+  assert.equal(lane.value(lane.read(100)), 100)
+  assert.equal(lane.write(Number(lane.zero.toPrecision(13))), 0)
+  assert.ok(lane.read(100) > 100)
+  assert.ok(lane.parse('2 ct') > 100)
+  s.update(m, 'offset1', lane.write(lane.parse('-3 ct')))
+  assert.equal(lane.format(lane.read(m.offset1)), '-3 ct')
+  assert.equal(m.offset2, 100)
+  s.update(link, 'amount', 0)
+  assert.ok(variationScale(s, link).idle)
+})
+
+test('a new stroke cycles at local depth, before velocity scales each hit', () => {
+  const p = build('Strokes', 'Drum')
+  const pad = addPad(p, 'Rim', 41)
+  const b = addPart(p, 'osc', 'Shell', pad.id)
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const link = s.addModulation('variation', b.amp.id, 'pitch')
+  assert.equal(s.byId.get(link.from).order, mode('cycle'))
+  s.update(link, 'amount', 3)
+  link.via = 'velocity'
+  const lane = variationScale(s, link)
+  assert.ok(lane.beforeVia)
+  assert.equal(lane.write(lane.parse('150 ct')), 50)
+  s.select(pad.id, 'A')
+  assert.equal(s.val(link, 'on'), 0)
+  assert.equal(variationScale(s, link).format(50), '+0.1 st')
 })
