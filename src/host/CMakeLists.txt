@@ -17,6 +17,7 @@ add_library(knf_native STATIC
   native/sound.cpp
   native/waves.cpp
 )
+add_dependencies(knf_native knf_meters)
 target_link_libraries(knf_native PUBLIC knf_document PRIVATE knf_json)
 knf_warnings(knf_native)
 

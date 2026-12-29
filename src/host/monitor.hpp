@@ -9,23 +9,25 @@ using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<
 
 class monitor : public player::note_listener, private player::meter_sink {
   // source and insert chains can fill independently. a moving table sends
-  // seven records for both heads and cursor, a passband and a launch.
+  // two scan heads, a cursor, a passband and a launch.
   static constexpr unsigned header = 16;
   static constexpr auto records =
       5 * limits::parts + player::input_count + 1 + 3 * limits::modulators + limits::routes;
   static constexpr auto sources = limits::parts * limits::chain;
   static constexpr unsigned ticks_per_word = 6;
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
-  static constexpr auto per_source = 7 * 3 + 6 + 3 + launch_words;
+  static constexpr auto per_source = 2 * 5 + 3 + 6 + 3 + launch_words;
+  static_assert(per_source >= 6 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grains)>);
   static constexpr auto inserts = limits::parts * limits::chain + limits::bus;
   static constexpr auto per_insert = 2 + 2 * limits::modes;
-  static_assert(per_insert >= 4 * 3); // four records for a driven filter
+  static_assert(per_insert >= 2 * 3 + 5); // both drive meters and a cutoff range
   std::array<double, header + 3 * records + per_source * sources + per_insert * inserts> data{};
   strike_packet hits{};
   unsigned end{}, count{};
 
   bool begin(unsigned type, node_id id, unsigned values) noexcept;
-  void record(unsigned type, node_id id, double value) noexcept;
+  template <typename... Values>
+  void record(unsigned type, node_id id, Values... values) noexcept;
   void append(strike_record) noexcept;
   void struck(const player::note&, node_id) noexcept override;
   void generated(const player::key_state&, player::gate_stamp, int) noexcept override;

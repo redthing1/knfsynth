@@ -1,6 +1,33 @@
 import { limits } from '../knf/patch/catalog.js'
 
-const scanPort = 16 + limits.ports
+// both hosts write these tags. the final tag starts the range of control indices.
+const ports = [
+  'active',
+  'release',
+  'cursor',
+  'loss',
+  'cells',
+  'value',
+  'hold',
+  'step',
+  'accent',
+  'beats',
+  'levels',
+  'decay',
+  'scan',
+  'band',
+  'group',
+  'launch',
+  'variation',
+  'cutoff',
+  'ringing',
+  'excursion',
+  'compression',
+  'grains',
+  'lift',
+  'control'
+]
+export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
 
 function monitor(nodeIds, announce) {
   const names = new Map(Object.entries(nodeIds).map(([k, id]) => [id, k]))
@@ -112,20 +139,24 @@ function monitor(nodeIds, announce) {
       excursion = {},
       ringing = {},
       controls = {}
-    const groups = [null, cursor, loss, x, locks, steps, accents]
     for (let i = at + header; i < at + size; ) {
       const type = numbers[i++],
         key = name(numbers[i++])
-      if (type === scanPort + 10) {
+      if (type === report.ringing) {
         const end = i + 2 * limits.modes
         ringing[key] = numbers.slice(i, end)
         i = end
         continue
       }
       const value = numbers[i++]
+      if (type >= report.control) {
+        const fields = (controls[key] ??= [])
+        fields[type - report.control] = value
+        continue
+      }
       // a held split can still sound without belonging to the latest attack.
-      if (type === 0 || type === 9) {
-        if (type === 0) parts.push(key)
+      if (type === report.active || type === report.release) {
+        if (type === report.active) parts.push(key)
         const gate = numbers[i++]
         timing[key] = {
           age: value,
@@ -135,18 +166,30 @@ function monitor(nodeIds, announce) {
           key: numbers[i++],
           velocity: numbers[i++]
         }
-      } else if (type === 10) levels[key] = { input: value }
-      else if (type === 11) levels[key].output = value
-      else if (type === 12) beats = value
-      else if (type === 13) decay[key] = { age: value }
-      else if (type === 14) decay[key].selected = value
-      else if (type === 15) cells[key] = value
-      else if (type === scanPort) scan[key] = { seek: value }
-      else if (type === scanPort + 1) scan[key].row = value
-      else if (type === scanPort + 2) scan[key].home = value
-      else if (type === scanPort + 3)
+      } else if (type === report.cursor) cursor[key] = value
+      else if (type === report.value) x[key] = value
+      else if (type === report.hold) locks[key] = value
+      else if (type === report.step) steps[key] = value
+      else if (type === report.accent) accents[key] = value
+      else if (type === report.beats) beats = value
+      else if (type === report.loss) loss[key] = value
+      else if (type === report.cells) cells[key] = value
+      else if (type === report.levels) levels[key] = { input: value, output: numbers[i++] }
+      else if (type === report.decay) decay[key] = { age: value, selected: numbers[i++] }
+      else if (type === report.variation) {
+        steps[key] = value
+        heldSteps[key] = numbers[i++]
+      } else if (type === report.scan)
+        scan[key] = { seek: value, row: numbers[i++], home: numbers[i++] }
+      else if (type === report.group)
+        Object.assign((scan[key] ??= {}), {
+          groupSeek: value,
+          groupRow: numbers[i++],
+          groupHome: numbers[i++]
+        })
+      else if (type === report.band)
         passband[key] = { hz: value, full: numbers[i++], upper: numbers[i++], gain: numbers[i++] }
-      else if (type === scanPort + 4) {
+      else if (type === report.launch) {
         const phases = []
         let word
         for (let j = 0; j < value; ++j) {
@@ -155,33 +198,29 @@ function monitor(nodeIds, announce) {
           word = Math.floor(word / 256)
         }
         launch[key] = phases
-      } else if (type === scanPort + 7) heldSteps[key] = value
-      else if (type === scanPort + 8) cutoff[key] = { low: value }
-      else if (type === scanPort + 9) cutoff[key].high = value
-      else if (type === scanPort + 11) (scan[key] ??= {}).groupSeek = value
-      else if (type === scanPort + 12) scan[key].groupRow = value
-      else if (type === scanPort + 13) scan[key].groupHome = value
-      else if (type === scanPort + 14) excursion[key] = { low: value }
-      else if (type === scanPort + 15) excursion[key].high = value
-      else if (type === scanPort + 16) cutoff[key].damping = value
-      else if (type === scanPort + 17)
+      } else if (type === report.cutoff) {
+        const range = { low: value, high: numbers[i++] }
+        const damping = numbers[i++]
+        if (damping) range.damping = damping
+        cutoff[key] = range
+      } else if (type === report.excursion) excursion[key] = { low: value, high: numbers[i++] }
+      else if (type === report.compression)
         compression[key] = {
           detector: value,
           reduction: numbers[i++],
           dryEnergy: numbers[i++],
           wetEnergy: numbers[i++]
         }
-      else if (type === scanPort + 18) {
+      else if (type === report.grains) {
         grains[key] = numbers.slice(i, i + value * 2)
         i += value * 2
-      } else if (type === scanPort + 19) {
+      } else if (type === report.lift) {
         lift[key] = {
           gain: [value, numbers[i++], numbers[i++]],
           dryEnergy: numbers[i++],
           wetEnergy: numbers[i++]
         }
-      } else if (type >= 16) (controls[key] ??= [])[type - 16] = value
-      else groups[type][key] = value
+      }
     }
     const result = {
       type: 'tick',

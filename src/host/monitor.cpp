@@ -1,4 +1,5 @@
 #include "host/monitor.hpp"
+#include "host/meters.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
@@ -6,19 +7,6 @@
 #include <algorithm>
 
 namespace knf::host {
-namespace {
-constexpr unsigned scan_port = 16 + limits::ports;
-constexpr unsigned launch_port = scan_port + 4;
-constexpr unsigned held_port = scan_port + 7;
-constexpr unsigned cutoff_port = held_port + 1;
-constexpr unsigned ringing_port = cutoff_port + 2;
-constexpr unsigned group_port = ringing_port + 1;
-constexpr unsigned excursion_port = group_port + 3;
-constexpr unsigned damping_port = excursion_port + 2;
-constexpr unsigned compression_port = damping_port + 1;
-constexpr unsigned grains_port = compression_port + 1;
-constexpr unsigned lift_port = grains_port + 1;
-} // namespace
 
 void monitor::append(strike_record record) noexcept {
   if (count == limits::events) {
@@ -94,30 +82,24 @@ bool monitor::begin(unsigned type, node_id id, unsigned values) noexcept {
   return true;
 }
 
-void monitor::record(unsigned type, node_id id, double value) noexcept {
-  if (begin(type, id, 1)) {
-    data[end++] = value;
+template <typename... Values>
+void monitor::record(unsigned type, node_id id, Values... values) noexcept {
+  if (begin(type, id, sizeof...(values))) {
+    ((data[end++] = values), ...);
   }
 }
 
 void monitor::active(node_id id, player::part_meter value) noexcept {
-  if (begin(value.newest ? 0 : 9, id, 6)) {
-    data[end++] = value.age;
-    data[end++] = value.gate;
-    data[end++] = value.pitch;
-    data[end++] = value.beats;
-    data[end++] = value.key;
-    data[end++] = value.velocity;
-  }
+  const auto type = value.newest ? report::active : report::release;
+  record(type, id, value.age, value.gate, value.pitch, value.beats, value.key, value.velocity);
 }
 
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {
-  record(16 + port, id, value);
+  record(report::control + port, id, value);
 }
 
 void monitor::decay(node_id id, double age, double selected) noexcept {
-  record(13, id, age);
-  record(14, id, selected);
+  record(report::decay, id, age, selected);
 }
 
 void monitor::table(
@@ -125,28 +107,18 @@ void monitor::table(
 ) noexcept {
   // leave the resolved controls intact. the moving playhead can be far
   // from either endpoint, especially under modulation.
-  constexpr auto first = scan_port;
   if (moving) {
-    record(first, id, head.x * 100);
-    record(first + 1, id, head.y * 100);
-    record(first + 2, id, head.returning);
+    record(report::scan, id, head.x * 100, head.y * 100, head.returning);
   }
-  if (begin(first + 3, id, 4)) {
-    data[end++] = head.pass.hz;
-    data[end++] = head.pass.full;
-    data[end++] = head.pass.upper;
-    data[end++] = head.pass.gain;
-  }
+  record(report::band, id, head.pass.hz, head.pass.full, head.pass.upper, head.pass.gain);
   if (head.group_x >= 0) {
-    record(group_port, id, head.group_x * 100);
-    record(group_port + 1, id, head.group_y * 100);
-    record(group_port + 2, id, head.group_returning);
+    record(report::group, id, head.group_x * 100, head.group_y * 100, head.group_returning);
   }
 }
 
 void monitor::launch(node_id id, std::span<const std::uint8_t> ticks) noexcept {
   const auto words = (ticks.size() + ticks_per_word - 1) / ticks_per_word;
-  if (!begin(launch_port, id, 1 + words)) {
+  if (!begin(report::launch, id, 1 + words)) {
     return;
   }
 
@@ -164,26 +136,23 @@ void monitor::launch(node_id id, std::span<const std::uint8_t> ticks) noexcept {
 }
 
 void monitor::cursor(node_id id, double value) noexcept {
-  record(1, id, value);
+  record(report::cursor, id, value);
 }
 
 void monitor::variation(node_id id, unsigned step, unsigned held) noexcept {
-  record(5, id, step);
-  record(held_port, id, held);
+  record(report::variation, id, step, held);
 }
 
 void monitor::excursion(node_id id, double low, double high) noexcept {
-  record(excursion_port, id, low);
-  record(excursion_port + 1, id, high);
+  record(report::excursion, id, low, high);
 }
 
 void monitor::levels(node_id id, double input, double output) noexcept {
-  record(10, id, input);
-  record(11, id, output);
+  record(report::levels, id, input, output);
 }
 
 void monitor::grains(node_id id, std::span<const dsp::sample_source::grain> grains) noexcept {
-  if (begin(grains_port, id, 1 + 2 * unsigned(grains.size()))) {
+  if (begin(report::grains, id, 1 + 2 * unsigned(grains.size()))) {
     data[end++] = grains.size();
     for (const auto& g : grains) {
       data[end++] = g.cursor;
@@ -193,16 +162,18 @@ void monitor::grains(node_id id, std::span<const dsp::sample_source::grain> grai
 }
 
 void monitor::compression(node_id id, const dsp::compression_meter& meter) noexcept {
-  if (begin(compression_port, id, 4)) {
-    data[end++] = meter.detector;
-    data[end++] = meter.reduction;
-    data[end++] = meter.dry_energy;
-    data[end++] = meter.wet_energy;
-  }
+  record(
+      report::compression,
+      id,
+      meter.detector,
+      meter.reduction,
+      meter.dry_energy,
+      meter.wet_energy
+  );
 }
 
 void monitor::lift(node_id id, const dsp::lift_meter& meter) noexcept {
-  if (begin(lift_port, id, 5)) {
+  if (begin(report::lift, id, 5)) {
     for (double gain : meter.gain) {
       data[end++] = gain;
     }
@@ -212,7 +183,7 @@ void monitor::lift(node_id id, const dsp::lift_meter& meter) noexcept {
 }
 
 void monitor::ringing(node_id id, const dsp::modal_energy& energy) noexcept {
-  if (!begin(ringing_port, id, 2 * limits::modes)) {
+  if (!begin(report::ringing, id, 2 * limits::modes)) {
     return;
   }
   for (const auto* side : {&energy.a, &energy.b}) {
@@ -223,17 +194,13 @@ void monitor::ringing(node_id id, const dsp::modal_energy& energy) noexcept {
 
 void monitor::filter(node_id id, const dsp::filter_peaks& peak) noexcept {
   if (peak.input > 0) {
-    record(2, id, 10 * std::log10(1 + peak.input));
+    record(report::loss, id, 10 * std::log10(1 + peak.input));
   }
   if (peak.cells > 0) {
-    record(15, id, 10 * std::log10(1 + peak.cells));
+    record(report::cells, id, 10 * std::log10(1 + peak.cells));
   }
   if (peak.range.high > 0) {
-    record(cutoff_port, id, peak.range.low);
-    record(cutoff_port + 1, id, peak.range.high);
-    if (peak.range.damping > 0) {
-      record(damping_port, id, peak.range.damping);
-    }
+    record(report::cutoff, id, peak.range.low, peak.range.high, peak.range.damping);
   }
 }
 
@@ -251,13 +218,13 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
 
   if (player.current()) {
     for (const auto& output : player.current()->modulation().outputs) {
-      record(3, output.id, output.value);
+      record(report::value, output.id, output.value);
     }
     for (const auto& rule : player.current()->rules()) {
       const auto& active = rule.cycle.position();
       if (active.step >= 0) {
-        record(5, rule.settings.id, active.step);
-        record(6, rule.settings.id, active.accent);
+        record(report::step, rule.settings.id, active.step);
+        record(report::accent, rule.settings.id, active.accent);
       }
     }
   }
@@ -273,26 +240,26 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
     data[13] = v->phase;
     data[14] = status.pitch;
 
-    record(12, 0, v->controls.key.beats.elapsed);
+    record(report::beats, 0, v->controls.key.beats.elapsed);
     const auto& values = v->controls.values;
     for (unsigned i = 0; i < player::input_count; ++i) {
-      record(3, ids::inputs[i], values[i]);
+      record(report::value, ids::inputs[i], values[i]);
     }
     const auto& mods = player.current()->settings().modulators;
     for (unsigned i = 0; i < mods.size(); ++i) {
       const auto& mod = mods[i];
-      record(3, mod.id, values[player::input_count + i]);
+      record(report::value, mod.id, values[player::input_count + i]);
       if (mod.kind() == module_kind::lfo && mod.base.on()) {
         cursor(mod.id, signal::fraction(v->cycles[i]));
       }
       if (v->controls.held[i]) {
-        record(4, mod.id, v->locks[i]);
+        record(report::hold, mod.id, v->locks[i]);
       }
     }
   } else {
     const auto live = player.expression();
-    record(3, ids::pressure, live.pressure);
-    record(3, ids::wheel, live.wheel);
+    record(report::value, ids::pressure, live.pressure);
+    record(report::value, ids::wheel, live.wheel);
   }
 
   data[0] = end;

@@ -56,10 +56,10 @@ add_custom_command(OUTPUT "${knf_wasm_file}"
     "-DFETCHCONTENT_SOURCE_DIR_YYJSON=${FETCHCONTENT_SOURCE_DIR_YYJSON}"
     -DCMAKE_BUILD_TYPE=Release
   COMMAND ${wasm_build}
-  DEPENDS ${wasm_sources} src/host/monitor.cpp src/host/monitor.hpp "${catalog}"
+  DEPENDS ${wasm_sources} src/host/monitor.cpp src/host/monitor.hpp "${catalog}" "${meters}"
           CMakeLists.txt cmake/wasi.cmake cmake/yyjson.cmake src/knf/CMakeLists.txt
           src/document/CMakeLists.txt src/host/wasm/CMakeLists.txt
           "${wasi_sdk}/share/cmake/wasi-sdk-p1.cmake"
   VERBATIM)
 add_custom_target(knf_wasm DEPENDS "${knf_wasm_file}")
-add_dependencies(knf_wasm knf_catalog)
+add_dependencies(knf_wasm knf_catalog knf_meters)

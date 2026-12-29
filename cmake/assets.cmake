@@ -10,6 +10,13 @@ add_custom_command(OUTPUT "${catalog}"
   VERBATIM)
 add_custom_target(knf_catalog DEPENDS "${catalog}")
 
+set(meters "${KNF_GENERATED}/host/meters.hpp")
+add_custom_command(OUTPUT "${meters}"
+  COMMAND ${run} "${tools}/meters.js" "${meters}"
+  DEPENDS tools/meters.js tools/output.js src/host/monitor.js
+  VERBATIM)
+add_custom_target(knf_meters DEPENDS "${meters}")
+
 file(GLOB_RECURSE sounds CONFIGURE_DEPENDS "library/*.json")
 set(bank "${KNF_GENERATED}/library.js")
 add_custom_command(OUTPUT "${bank}" "${KNF_GENERATED}/presets.inc"
