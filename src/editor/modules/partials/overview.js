@@ -26,9 +26,9 @@ function add(wave, level, phase, cycles) {
   }
 }
 
-function solo(m, band) {
+function listening(m) {
   const s = editor.session
-  return s.monitor === m.id && s.band === band
+  return s.monitor === m.id ? s.band : ''
 }
 
 // Phase is easier to judge in a waveform. Reconstruct just the selected
@@ -41,12 +41,13 @@ function preview(m) {
     const wave = new Float64Array(1025)
     let peak = 1e-8
     const { ratios, weights, gain, transpose } = measure(m)
-    const selected = solo(m, 'group')
-    const single = solo(m, 'partial') ? index(m) : -1
+    const heard = listening(m)
+    const single = heard === 'partial' ? index(m) : -1
     for (let i = 0; i < ratios.length; i++) {
       if (single >= 0 && single !== i) continue
-      if (!selected) add(wave, f.levels[i] * (1 - weights[i]), f.phases[i], ratios[i])
-      add(wave, f.levels[i] * weights[i] * gain, f.phases[i], ratios[i] * transpose)
+      if (heard !== 'band') add(wave, f.levels[i] * (1 - weights[i]), f.phases[i], ratios[i])
+      if (heard !== 'rest')
+        add(wave, f.levels[i] * weights[i] * gain, f.phases[i], ratios[i] * transpose)
     }
     for (const sample of wave) peak = Math.max(peak, Math.abs(sample))
     draw(curve(1024, (_, t) => 0.5 - (0.46 * wave[Math.round(t * 1024)]) / peak))
@@ -110,7 +111,7 @@ function spectrumPlot(m, detail = false) {
   function render(info, age = 0, selected = 0) {
     const t = info?.cursor?.[m.id] ?? start()
     const { weights, gain } = measure(m, info)
-    const only = solo(m, 'group')
+    const heard = listening(m)
     const { points, rings } = data(m)
     math.spectrum(points, t, values)
     let dry = '',
@@ -118,8 +119,10 @@ function spectrumPlot(m, detail = false) {
     for (let i = 0; i < size; i++) {
       const amp = Math.hypot(values[i * 2], values[i * 2 + 1])
       const ring = rings?.[i]
-      const plain = only ? 0 : amp * (1 - weights[i]) * (ring ? math.retention(age, ring) : 1)
-      const group = amp * weights[i] * gain * (ring ? math.retention(selected, ring) : 1)
+      const plain =
+        heard === 'band' ? 0 : amp * (1 - weights[i]) * (ring ? math.retention(age, ring) : 1)
+      const group =
+        heard === 'rest' ? 0 : amp * weights[i] * gain * (ring ? math.retention(selected, ring) : 1)
       const total = 92 * height(plain + group)
       const bottom = (total * plain) / (plain + group || 1)
       const x = ((360 * (i + 0.5)) / size).toFixed(2)
