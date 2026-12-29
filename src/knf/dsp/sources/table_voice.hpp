@@ -31,21 +31,18 @@ class table_voice {
         table_tuning tuning,
         member_shift shift,
         table_position& position,
-        double& warp,
         table_position* cursor,
         const table_frame& table
     ) noexcept {
       const auto& [m, shape] = model;
       const auto* group = table.group;
       auto* workspace = group ? group->workspace : nullptr;
-      auto group_bend = warp;
       primary.emplace(
           model,
           slice,
           tuning.step,
           shift,
           position,
-          warp,
           tuning.clock_only ? nullptr : &storage,
           workspace
       );
@@ -60,7 +57,6 @@ class table_voice {
             tuning.step,
             offset,
             *cursor,
-            group_bend,
             tuning.clock_only ? nullptr : &extra,
             workspace
         );
@@ -78,14 +74,12 @@ class table_voice {
           return nullptr;
         }
         table_position initial{};
-        double bend{};
         auto& prepared = head.emplace(
             module_view{controls, shape},
             slice,
             tuning.step,
             member_shift{shift.phase, shift.lane, 0, read, shift.slot},
             initial,
-            bend,
             tuning.clock_only ? nullptr : &buffer
         );
         if (step.closing) {
@@ -137,7 +131,6 @@ public:
       table_tuning tuning,
       member_shift shift,
       table_position& position,
-      double& warp,
       const table_frame& frame
   ) noexcept
       : table(frame), spread(tuning.spread) {
@@ -145,12 +138,11 @@ public:
     if (table.older) {
       auto before = position;
       auto group_before = cursor ? *cursor : table_position{};
-      auto bend = warp;
       older.prepare(
-          {model.values, *table.older}, slice, tuning, shift, before, bend, &group_before, table
+          {model.values, *table.older}, slice, tuning, shift, before, &group_before, table
       );
     }
-    current.prepare(model, slice, tuning, shift, position, warp, cursor, table);
+    current.prepare(model, slice, tuning, shift, position, cursor, table);
   }
 
   outputs read(unsigned i, double main, double side) noexcept {

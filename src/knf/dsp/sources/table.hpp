@@ -162,7 +162,6 @@ public:
       double step,
       member_shift shift,
       table_position& cursor,
-      double& bend,
       scratch* storage = nullptr,
       table_workspace* workspace = nullptr
   ) noexcept
@@ -183,7 +182,7 @@ public:
     if (fresh) {
       cursor.x = offset(m.seek(), m.spread_x());
       cursor.y = offset(m.row(), m.spread_y());
-      bend = amount;
+      cursor.warp = amount;
       cursor.odd = balance;
     }
     if (waves.interpolation() == table_mode::step) {
@@ -203,7 +202,7 @@ public:
     }
     height = slice.ramp_to(cursor.y, destination);
     locate(position.start, height.start);
-    warp = slice.ramp_to(bend, amount);
+    warp = slice.ramp_to(cursor.warp, amount);
     odd = slice.ramp_to(cursor.odd, balance);
 
     // cross into the next narrower band before its predecessor aliases.

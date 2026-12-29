@@ -147,12 +147,13 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
 void oscillator_bank::seek(const preview& audition) noexcept {
   sync = audition.sync;
   for (unsigned i = 0; i < active; ++i) {
-    members[i].oscillator.position = audition.position;
+    members[i].oscillator.position = audition.positions[i];
   }
 }
 
 void oscillator_bank::remember(preview& audition) const noexcept {
-  audition = {position(), sync};
+  remember(audition.positions);
+  audition.sync = sync;
 }
 
 void oscillator_bank::remember(heads& positions) const noexcept {

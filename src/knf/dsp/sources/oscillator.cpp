@@ -306,7 +306,7 @@ void oscillator_state::render(
 
   if (kind == module_kind::table) {
     const table_tuning tuning{step * slice.rate, spread ? side_rate : step, spread, clock_only};
-    table_voice voice(model, slice, tuning, shift, position, warp, table);
+    table_voice voice(model, slice, tuning, shift, position, table);
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
       if (!clock_only) {

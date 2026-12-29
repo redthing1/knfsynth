@@ -44,7 +44,7 @@ struct table_passband {
 };
 
 struct table_position {
-  double x{-1}, y{}, from{}, odd{};
+  double x{-1}, y{}, from{}, odd{}, warp{};
   table_passband pass{};
 };
 
@@ -85,7 +85,6 @@ enum class member_mode { centre, clock, pair };
 struct oscillator_state {
   double phase{}, side{.13}, sub{}, density{};
   table_position position{};
-  double warp{};
 
   formant_state formant{};
 
@@ -137,7 +136,7 @@ public:
   using heads = std::array<table_position, slots>;
 
   struct preview {
-    table_position position{};
+    heads positions{};
     sync_outputs sync{};
   };
 

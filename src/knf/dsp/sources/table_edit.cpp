@@ -86,7 +86,7 @@ void source_voices::table_edit::render(
     if (detail.stereo) {
       std::copy_n(detail.side.begin(), time.frames, out.preview_side.begin());
     }
-  } else if (note.preview.position.x >= 0) {
+  } else if (note.preview.positions.front().x >= 0) {
     note.preview = {};
     note.isolated = false;
   }

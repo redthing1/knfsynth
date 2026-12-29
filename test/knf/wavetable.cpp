@@ -1,4 +1,5 @@
 #include "check.hpp"
+#include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/table.hpp"
 
 #include <cmath>
@@ -14,8 +15,7 @@ double sample(const drawing_data& drawing, double x, double y, double phase, dou
   values[param::seek] = 100 * x;
   values[param::row] = 100 * y;
   table_position position{};
-  double bend{};
-  table_scan scan({values, drawing}, {48000, step * 48000, 0, 64}, step, {}, position, bend);
+  table_scan scan({values, drawing}, {48000, step * 48000, 0, 64}, step, {}, position);
   return scan.render(0, phase).full;
 }
 
@@ -105,17 +105,14 @@ void harmonic_group() {
       const auto only = make(mode, range, true);
       for (double step : {.0003, .019, .037, .055, .073, .09}) {
         table_position cursor{};
-        double bend{};
         table_scan scan(
             {values, both},
             {48000, step * 48000, 0, 64},
             step,
             {.read = table_output::split},
-            cursor,
-            bend
+            cursor
         );
         table_position solo{};
-        double warp{};
         table_scan::scratch storage;
         table_scan group_only(
             {values, both},
@@ -123,7 +120,6 @@ void harmonic_group() {
             step,
             {.read = table_output::group},
             solo,
-            warp,
             &storage
         );
 
@@ -163,31 +159,27 @@ void held_surface(const drawing_data& drawing) {
       const render_slice slice{48000, 48000 * step, 0, quantum};
       const member_shift shift{.read = read};
       table_position a{m.seek() * .01, m.row() * .01}, b = a;
-      double from = .1, start = from;
+      a.warp = b.warp = .1;
       table_scan::scratch storage;
-      table_scan direct({m, drawing}, slice, step, shift, a, from);
-      table_scan held({m, drawing}, slice, step, shift, b, start, &storage);
+      table_scan direct({m, drawing}, slice, step, shift, a);
+      table_scan held({m, drawing}, slice, step, shift, b, &storage);
 
       // a newly detached scan starts at its own position and may still
       // have a different warp ramp from the held scan.
       table_position moved{.86, .17};
-      double depth = step < .01 ? .1 : -.2;
-      table_scan group({m, drawing}, slice, step, {.read = table_output::group}, moved, depth);
+      moved.warp = step < .01 ? .1 : -.2;
+      table_scan group({m, drawing}, slice, step, {.read = table_output::group}, moved);
 
       // both returning heads start with the target warp and a fixed odd/even
       // balance, even while the outgoing heads follow different ramps.
       auto start_m = m;
       start_m[param::seek] = 62;
       table_position first{}, next{};
-      double home_bend{}, group_bend{};
       table_scan::scratch prepared;
-      table_scan home({start_m, drawing}, slice, step, shift, first, home_bend, &prepared);
+      table_scan home({start_m, drawing}, slice, step, shift, first, &prepared);
       table_position independent{};
-      double warp{};
-      table_scan live({start_m, drawing}, slice, step, shift, independent, warp);
-      table_scan other(
-          {m, drawing}, slice, step, {.read = table_output::group}, next, group_bend
-      );
+      table_scan live({start_m, drawing}, slice, step, shift, independent);
+      table_scan other({m, drawing}, slice, step, {.read = table_output::group}, next);
 
       for (unsigned i = 0; i < quantum; ++i) {
         const double phase = signal::fraction(.073 * i);
@@ -231,13 +223,11 @@ void shared_scan(const drawing_data& drawing) {
         const double start = read == table_output::split ? .11 : .91;
         table_position a{start + .01 * block, .26, 0, note == 6 && block == 2 ? -.21 : .17},
             b = a;
-        double bend = -.1 + .03 * note, depth = bend;
+        a.warp = b.warp = -.1 + .03 * note;
         table_scan::scratch storage;
         const member_shift shift{.read = read};
-        table_scan reference({m, drawing}, slice, step, shift, a, bend);
-        table_scan shared(
-            {m, drawing}, slice, step, shift, b, depth, &storage, workspace.get()
-        );
+        table_scan reference({m, drawing}, slice, step, shift, a);
+        table_scan shared({m, drawing}, slice, step, shift, b, &storage, workspace.get());
         for (unsigned i = 0; i < count; ++i) {
           const double phase = signal::fraction(.071 * i + .13 * note);
           const auto single = reference.render(i, phase, .37 - phase, .7);
@@ -247,6 +237,39 @@ void shared_scan(const drawing_data& drawing) {
         }
       }
     }
+  }
+}
+
+void detached_warp(const drawing_data& drawing) {
+  // detach a band while sweeping warp. the new head starts at the target
+  // warp and must not jump back to the main ramp on the next host call.
+  const auto render = [&](unsigned block) {
+    auto m = defaults(module_kind::table);
+    m[param::clock] = 3;
+    m[param::group_clock] = follow_scan;
+    table_heads heads;
+    oscillator_bank bank;
+    source_output out{};
+    const render_slice start{48000, 441, 0, quantum};
+    table_reader(start, nullptr).render(heads, bank, {m, drawing}, out);
+
+    m[param::warp] = 91;
+    m[param::group_clock] = 0;
+    m[param::group_seek] = 86;
+    sample_block result;
+    for (unsigned i = 0; i < quantum; i += block) {
+      const auto n = std::min(block, quantum - i);
+      const render_slice time{48000, 441, (quantum + i) / 48., n, i, quantum - i - n};
+      table_reader(time, nullptr).render(heads, bank, {m, drawing}, out, true);
+      std::copy_n(out.detail.begin(), n, result.begin() + i);
+    }
+    return result;
+  };
+
+  const auto whole = render(quantum);
+  const auto split = render(7);
+  for (unsigned i = 0; i < quantum; ++i) {
+    CHECK(std::abs(whole[i] - split[i]) < 1e-7);
   }
 }
 
@@ -296,6 +319,7 @@ void dense_surface() {
   CHECK(bytes < 82 * 1024 * 1024);
   held_surface(drawing);
   shared_scan(drawing);
+  detached_warp(drawing);
 
   // editing the first frame of a row changes only its outgoing edge.
   points[16].samples[0] += .1f;
