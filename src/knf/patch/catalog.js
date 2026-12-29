@@ -22,8 +22,8 @@ const choice = (name, options, initial = 0) => ({
   step: 1
 })
 const flag = (name, initial = 1) => number(name, initial, 0, 1, '', 0, { step: 1 })
-const ms = (name, initial, max = 4000) =>
-  number(name, initial, 0, max, 'ms', Math.min(max, 2000), { digits: 1 })
+const ms = (name, initial, max, span = Math.min(max, 2000)) =>
+  number(name, initial, 0, max, 'ms', span, { digits: 1, centerScale: 2 })
 const time = (name, initial, max = 6000, min = 0.1) =>
   number(name, initial, min, max, 'ms', 2000, { digits: 1, log: true })
 const hz = (name, initial, min = 20, max = 20000) =>
@@ -106,6 +106,8 @@ const oscillator = {
   ratio: number('Ratio', 1, 1 / 8, 12, '', 12 - 1 / 8, {
     digits: 4,
     log: true,
+    depthScale: 0.01,
+    excursion: (ratio) => ratio / 100,
     stops: [
       1 / 8, 1 / 6, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2,
       2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
@@ -124,7 +126,7 @@ const oscillator = {
     'Audio input',
     audioLinks.map((mode) => mode.name)
   ),
-  depth: range('Depth', 24)
+  depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 }
 }
 const env = {
   a: time('Attack', 2),
@@ -312,21 +314,21 @@ const bandControls = {
 // the attack drawing, in milliseconds and Hz. each noise band keeps
 // its own seed so moving one tap never changes another's sound.
 const contactPoint = {
-  at: number('Start', 0, 0, 500, 'ms', 0, { digits: 2 }),
+  at: { ...ms('Start', 0, 500, 0), digits: 2 },
   hz: hz('Pitch', 560),
   level: percent('Gain', 48),
   rise: { ...time('Rise', 0.28, 100, 0.06), digits: 2 },
   decay: { ...time('Tail', 8, 500, 0.08), digits: 2 },
-  width: number('Band', 0, 0, 14000, 'Hz', 0, { digits: 1 }),
+  width: number('Band', 0, 0, 14000, 'Hz', 0, { digits: 1, centerScale: 40 }),
   bend: number('Bend', 0, -48, 48, 'st', 0, { digits: 2 }),
   sweep: { ...time('Glide', 4, 400, 0.08), digits: 2 },
   seed: number('Grain', 1, 1, 65535, '', 0, { step: 1 })
 }
 
-const restrike = number('Re-strike', 0, 0, 500, 'ms', 0, {
-  digits: 1,
+const restrike = {
+  ...ms('Re-strike', 0, 500, 0),
   hint: 'Same pitch only · 0 lets it ring'
-})
+}
 const cutAt = number('Full cut at', 1, 1, 127, '', 0, {
   step: 1,
   hint: 'Softer hits damp the ringing note'
@@ -352,6 +354,7 @@ const defs = {
     restrike,
     cutTime: number('Damping', 8, 0.1, 500, 'ms', 0, {
       digits: 1,
+      log: true,
       hint: 'Time to damp a ringing hit'
     })
   },
@@ -520,7 +523,11 @@ const defs = {
     pan: percent('Pan'),
     gate: choice('Trigger', ['Key down', 'Key up']),
     length: ms('Hold', 0, 1800),
-    duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 }),
+    duration: number('Duration', 100, 25, 400, '%', 300, {
+      digits: 1,
+      log: true,
+      detents: [50, 100, 200]
+    }),
     pitch: {
       ...transpose('Pitch', 48),
       hint: 'Transpose part'
@@ -596,7 +603,7 @@ const defs = {
     stereo: range('Width', 100),
     tune: number('Transpose', 0, -24, 24, 'st', 0, { step: 1 }),
     mode: choice('Playing', ['Poly', 'Mono', 'Legato']),
-    glide: number('Glide', 65, 0, 1600, 'ms', 0, { digits: 1 }),
+    glide: ms('Glide', 65, 1600, 0),
     restrike,
     voices: number('Voices', 16, 1, 24, '', 0, { step: 1 }),
     velocity: number('Touch', 0, -100, 100, '%', 0, { digits: 1 }),
@@ -626,6 +633,8 @@ const defs = {
     hold: number('Gate', 0.8, 0.08, 32, 'steps', 0, {
       singular: 'step',
       digits: 2,
+      log: true,
+      detents: [0.5, 1, 2, 4, 8, 16],
       hint: 'Amp Hold overrides note length'
     }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
@@ -881,12 +890,12 @@ function carries(a, b, key) {
 const canDrive = (m) => oscillators.includes(m?.kind)
 const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
+const depthScales = { st: 0.25, ms: 0.5 }
 function routeDepth(t) {
   const unit = t.logPitch ? 'st' : t.unit
-  const centerScale = unit === 'st' ? 0.25 : unit === 'ms' && t.span >= 100 ? 0.5 : undefined
   return number('Depth', 0, -t.span, t.span, unit, 0, {
-    centerScale,
-    digits: t.span > 100 ? 1 : 2
+    centerScale: t.depthScale ?? depthScales[unit] ?? t.centerScale ?? t.span / 10,
+    digits: t.span > 100 ? 1 : Math.max(2, t.digits ?? 0)
   })
 }
 

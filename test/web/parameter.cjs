@@ -8,6 +8,7 @@ test('linear, bipolar and logarithmic controls round-trip native values', () => 
     { min: -24, max: 24 },
     { min: -2000, max: 2000, centerScale: 0.5 },
     { min: -72, max: 72, centerScale: 0.25 },
+    { min: 0, max: 100, centerScale: 4 },
     { min: 20, max: 20000, log: true }
   ]) {
     const p = new Parameter({ name: 'Frequency', ...config })

@@ -9,6 +9,7 @@ import {
   limits
 } from '../../knf/patch/catalog.js'
 import { blockedSources, copyMovement, pasteMovement } from './movements.js'
+import { initialDepth } from './assignment.js'
 import { create } from './create.js'
 import { chain, insert } from './chain.js'
 import { groups } from './groups.js'
@@ -65,12 +66,12 @@ function addSource(p, b, kind = 'osc', options = {}, to) {
   return m
 }
 
-function route(p, src, target, key, amount, via = '', details = {}) {
+function route(p, src, target, key, amount, via = '', { scope, ...details } = {}) {
   const from = src.id || src,
     to = target.id || target
   const node = lookup(p, to)
-  const span = targetTypes.has(node?.kind) && spec(p, node, key)?.span
-  if (!span) throw Error('This value has no modulation input')
+  const field = targetTypes.has(node?.kind) && spec(p, node, key)
+  if (!field?.span) throw Error('This value has no modulation input')
   const canSend = (id) => p.mods.some((m) => m.id === id) || fixed.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
   const blocked = blockedSources(p, node)
@@ -79,12 +80,13 @@ function route(p, src, target, key, amount, via = '', details = {}) {
   const found = p.links.find((l) => l.from === from && l.to === to && l.key === key)
   if (found) return found
   // a blank operand should pass its first input at full strength.
-  const direct = node.kind === 'combine' && !node[key] && !incoming(p, to, key).length
+  const base = patchRead(p, node, key, scope)
+  const direct = node.kind === 'combine' && !base && !incoming(p, to, key).length
   const l = create('route', uid(p), 'Route', {
     from,
     to,
     key,
-    amount: amount ?? (direct ? span : span * 0.2),
+    amount: amount ?? (direct ? field.span : initialDepth(field, base)),
     via: via.id || via,
     ...details
   })

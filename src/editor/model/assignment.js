@@ -99,6 +99,21 @@ export function interval(d, base, value) {
   return d.logPitch ? 12 * Math.log2(value / base) : value - base
 }
 
+// Keep the first gesture audible even when the destination is already at
+// its upper limit. Short times and log controls follow the current sound.
+export function initialDepth(d, base) {
+  let amount
+  if (d.excursion) amount = d.excursion(base)
+  else if (d.logPitch) amount = 12
+  else if (d.unit === 'st') amount = 0.2
+  else if (d.unit === 'dB') amount = 3
+  else if (d.unit === 'ms') amount = base ? base / 2 : 5
+  else if (d.log) amount = base / 4
+  else amount = d.span / 10
+  amount = Math.min(amount, d.span / 5)
+  return interval(d, base, d.max) < amount ? -amount : amount
+}
+
 export function reach(s, link) {
   const target = s.byId.get(link.to)
   if (!available(s, target, link.key) || s.val(target, 'on') === 0) return

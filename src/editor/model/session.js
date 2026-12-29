@@ -423,13 +423,7 @@ class Session {
   }
 
   newConnection(source, to, key) {
-    const link = route(this.p, source, to, key)
-    const target = this.byId.get(to)
-    const field = spec(this.p, target, key)
-    // a sub-millisecond strike should still sound like a strike when
-    // adding movement. use the current stroke's time as the reference.
-    if (field.log && field.unit === 'ms')
-      link.amount = Math.min(link.amount, this.val(target, key) * 0.5)
+    const link = route(this.p, source, to, key, undefined, '', { scope: this.local })
     return this.localize(link, this.owners.get(to)?.pad)
   }
 

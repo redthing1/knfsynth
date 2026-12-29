@@ -5,7 +5,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { feedChoice, sourceChoice } = require('../../src/editor/model/choices.js')
-const { addMod, copyResponse, route, uid } = require('../../src/editor/model/compose.js')
+const { addMod, addPart, copyResponse, route, uid } = require('../../src/editor/model/compose.js')
+const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
 const { copy, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -55,6 +56,21 @@ test('new depth follows a short stroke and accepts pitch movement in cents', () 
   assert.equal(pitch.parse('-1 st'), -1)
   assert.equal(pitch.secondary(0.105), '10.5 ct')
   assert.equal(pitch.format(0.105), '0.105 st')
+})
+
+test('new connections start in the target units with room to move', () => {
+  const p = build('Motion')
+  const b = addPart(p, 'osc', 'Tone', '', { ratio: 5, level: 100 })
+  const osc = b.sources[0]
+  const filter = insert(p, b, 'filter')
+  const s = new Session(p)
+  const depth = (m, key) => s.connect('pressure', m.id, key).link.amount
+  assert.equal(depth(osc, 'pitch'), 0.2)
+  assert.equal(depth(osc, 'ratio'), 0.05)
+  assert.equal(depth(osc, 'level'), -10)
+  assert.equal(depth(b.amp, 'level'), 3)
+  assert.equal(depth(filter, 'cut'), 12)
+  assert.equal(route(p, 'velocity', osc, 'pitch', -7).amount, -7)
 })
 
 test('connecting the other stroke enables its own power and keeps the first response', () => {

@@ -57,12 +57,14 @@ class Parameter {
     ) {
       throw new RangeError('Invalid control range for ' + name)
     }
-    // a symmetric log scale gives fine travel through zero and still
-    // reaches the extremes in one drag. only the control position bends.
+    // Linear near zero, logarithmic further out. A depth or time can
+    // start at zero or travel through it without a discontinuity.
     if (centerScale !== undefined) {
-      if (!Number.isFinite(centerScale) || centerScale <= 0 || min !== -max || log || step)
+      const valid = Number.isFinite(centerScale) && centerScale > 0 && (min === 0 || min === -max)
+      if (!valid || log || step)
         throw new RangeError('Invalid center scale for ' + name)
-      this.#center = { scale: centerScale, extent: Math.asinh(max / centerScale) }
+      const low = Math.asinh(min / centerScale)
+      this.#center = { scale: centerScale, low, extent: Math.asinh(max / centerScale) - low }
     }
 
     const precision = digits ?? (step && Number.isInteger(step) ? 0 : 2)
@@ -70,7 +72,8 @@ class Parameter {
       throw new RangeError('Invalid display precision for ' + name)
     Object.assign(this, { name, min, max, step, log, unit, digits: precision, change, settle })
     this.stops = stops?.filter((v) => v >= min && v <= max).map((v) => this.clamp(v))
-    this.detents = detents ?? (!step && min < 0 && max > 0 ? [0] : [])
+    const neutral = min >= 0 && unit === '×' ? 1 : 0
+    this.detents = detents ?? (!step && min < neutral && max > neutral ? [neutral] : [])
     this.initial = this.clamp(initial)
     this.home = this.clamp(home)
     this.#current = this.initial
@@ -94,8 +97,8 @@ class Parameter {
     const { min, max } = this
     const n = clip(v, min, max)
     if (this.#center) {
-      const { scale, extent } = this.#center
-      return 0.5 + (0.5 * Math.asinh(n / scale)) / extent
+      const { scale, low, extent } = this.#center
+      return (Math.asinh(n / scale) - low) / extent
     }
     return this.log ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
   }
@@ -103,8 +106,8 @@ class Parameter {
   at(fraction) {
     const t = clip(fraction, 0, 1)
     if (this.#center) {
-      const { scale, extent } = this.#center
-      return this.clamp(scale * Math.sinh((2 * t - 1) * extent))
+      const { scale, low, extent } = this.#center
+      return this.clamp(scale * Math.sinh(low + t * extent))
     }
     const { min, max } = this
     return this.clamp(this.log ? min * (max / min) ** t : min + (max - min) * t)

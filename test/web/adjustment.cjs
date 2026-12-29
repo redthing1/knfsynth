@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { defs } = require('../../src/knf/patch/catalog.js')
+const { defs, contactPoint, routeDepth } = require('../../src/knf/patch/catalog.js')
 const { adjustment } = require('../../src/editor/fabric/adjustment.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 
@@ -62,4 +62,23 @@ test('soft marks catch a sweep and leave precise edits alone', () => {
   assert.ok(p.value < 0 && p.value > -0.2)
   fine(-1, true)
   assert.equal(p.value, -0.2)
+})
+
+test('short times and shallow depths have room for small movements without losing range', () => {
+  for (const [field, start, limit] of [
+    [contactPoint.at, 0, 0.1],
+    [defs.osc.depth, 1.28, 1.4],
+    [routeDepth(defs.osc.ratio), 0.01, 0.012],
+    [routeDepth(defs.osc.depth), 0.5, 0.7],
+    [defs.event.hold, 0.8, 0.85]
+  ]) {
+    const p = new Parameter({ ...field, initial: start })
+    const move = adjustment(p)
+    move(1)
+    assert.ok(p.value > start && p.value < limit, field.name + ' ' + p.value)
+    move(200)
+    assert.equal(p.value, p.max)
+    move(-200)
+    assert.equal(p.value, p.min)
+  }
 })
