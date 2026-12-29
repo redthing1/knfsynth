@@ -262,7 +262,8 @@ function drag(n, label, start, move, up) {
     }
     const stop = (e) => {
       if (e.pointerId === p) {
-        if (e.type === 'pointerup') onmove(e)
+        // A double tap can finish the edit by resetting a whole plot.
+        if (e.type === 'pointerup' && s.pending) onmove(e)
         finish(e.type !== 'pointerup')
       }
     }

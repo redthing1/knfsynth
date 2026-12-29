@@ -11,8 +11,9 @@ import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
 import { taps } from './taps.js'
+import { place } from './room.js'
 
-const views = { unison, wires, pair: bodyPair, taps }
+const views = { unison, wires, pair: bodyPair, taps, place }
 
 function badge(button, m, id) {
   if (id === 'unison') {

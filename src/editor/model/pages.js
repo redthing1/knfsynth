@@ -50,6 +50,20 @@ const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
+const room = {
+  toggle: true,
+  pages: [
+    { id: 'room', label: 'Room' },
+    {
+      id: 'place',
+      label: 'Place',
+      dials: ['position', 'distance', 'width'],
+      owns: (key) => ['position', 'distance'].includes(key),
+      also: ['width', 'time', 'cut']
+    }
+  ],
+  shared: ['size', 'mix']
+}
 const delay = {
   toggle: true,
   pages: [
@@ -66,6 +80,7 @@ export function scopeMode(source, view) {
 
 export function pagesFor(m) {
   if (m?.kind === 'echo') return delay
+  if (m?.kind === 'room') return room
   if (m?.kind === 'body') return body
   if (m?.kind === 'table') return table
   if (canDrive(m)) return stack

@@ -1182,6 +1182,37 @@
   stroke-width: 1px;
   opacity: 0.52;
 }
+.plot.room .first-reflections,
+.plot.room-place .wall-path {
+  stroke: var(--knf-blue);
+  stroke-width: 1px;
+}
+.plot.room-place {
+  box-shadow: inset 0 0 0 1px var(--knf-grid);
+}
+.plot.room-place .direct-path {
+  stroke: var(--ink);
+  stroke-dasharray: 2 3;
+}
+.room-place .ear-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--knf-subtle);
+  border-top-color: transparent;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.room-place .node.source-point {
+  width: 10px;
+  height: 10px;
+}
+.feedback-path .arrival-time {
+  color: var(--knf-subtle);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .plot.room .legend {
   top: 0;
   bottom: auto;
