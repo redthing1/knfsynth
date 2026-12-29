@@ -43,3 +43,12 @@ if(KNF_BUILD_STANDALONE)
   include(audio)
   add_subdirectory(standalone)
 endif()
+
+if(TARGET knf_app AND TARGET knf_clap)
+  add_custom_target(knf_install
+    COMMAND "${CMAKE_COMMAND}" "-Dplatform=${CMAKE_SYSTEM_NAME}" "-Dconfig=$<CONFIG>"
+            -P "${PROJECT_SOURCE_DIR}/cmake/install.cmake"
+    WORKING_DIRECTORY "${PROJECT_BINARY_DIR}"
+    DEPENDS knf_app knf_clap
+    VERBATIM)
+endif()

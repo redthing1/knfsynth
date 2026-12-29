@@ -25,7 +25,11 @@
     }
   ],
   "buildPresets": [
-    { "name": "desktop", "configurePreset": "desktop", "configuration": "Release" },
+    { "name": "desktop", "inherits": "desktop-checks", "targets": ["knf_app", "knf_clap"] },
+    { "name": "install", "inherits": "desktop", "targets": ["knf_install"] },
+    { "name": "app", "inherits": "desktop", "targets": ["knf_app"] },
+    { "name": "plugin", "inherits": "desktop", "targets": ["knf_clap"] },
+    { "name": "desktop-checks", "configurePreset": "desktop", "configuration": "Release" },
     { "name": "web", "configurePreset": "web" }
   ],
   "testPresets": [
@@ -44,7 +48,7 @@
       "displayName": "Build and check the app and both instruments",
       "steps": [
         { "type": "configure", "name": "desktop" },
-        { "type": "build", "name": "desktop" },
+        { "type": "build", "name": "desktop-checks" },
         { "type": "test", "name": "desktop" }
       ]
     },
