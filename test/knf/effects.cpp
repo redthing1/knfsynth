@@ -345,7 +345,7 @@ void check_diode() {
     filter.run(m, 60, 48000, {wave});
     const auto tail = std::span(wave).last(1024);
     const auto peak = *std::max_element(tail.begin(), tail.end());
-    CHECK(q < 90 ? peak < 1e-5f : peak > .08f);
+    CHECK(q < catalog::resonance_onset ? peak < 1e-5f : peak > .08f);
     for (unsigned i = 6; i < tail.size(); ++i) {
       CHECK(std::abs(tail[i] - tail[i - 6]) < .001f);
     }

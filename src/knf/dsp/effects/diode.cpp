@@ -29,11 +29,42 @@ template <typename Value> struct branch {
   Value offset, link, diagonal;
 };
 
+template <typename Value> struct current {
+  Value offset, gain;
+
+  Value at(Value input) const noexcept {
+    return offset + gain * input;
+  }
+};
+
+// solve the three passive rows in parallel with the first predictor.
+// each branch current is affine in the first junction current.
+template <typename Value>
+std::array<current<Value>, 3> solve_load(
+    branch<Value> b, branch<Value> c, branch<Value> d
+) noexcept {
+  const Value bc = b.link * c.link;
+  const Value upper = b.diagonal * c.diagonal - bc;
+  const Value lower = c.diagonal * d.diagonal - c.link * d.link;
+  const Value inverse = 1 / (b.diagonal * lower - bc * d.diagonal);
+  const Value left = b.diagonal * c.offset + c.link * b.offset;
+  const Value right = d.diagonal * c.offset + c.link * d.offset;
+
+  const Value offset2 = lower * b.offset + b.link * right;
+  const Value offset3 = d.diagonal * left + b.diagonal * c.link * d.offset;
+  const Value offset4 = upper * d.offset + d.link * left;
+  return {
+      current<Value>{offset2 * inverse, b.link * lower * inverse},
+      current<Value>{offset3 * inverse, bc * d.diagonal * inverse},
+      current<Value>{offset4 * inverse, bc * d.link * inverse}
+  };
+}
+
 struct ladder {
   driven_ladder::junctions junctions;
   unsigned tap;
   double feedback, g, predictor, slope_scale;
-  double power{}, load{};
+  double ring_power{}, cell_pull{};
 
   explicit ladder(const control_values& m) noexcept
       : junctions(m), tap(ladder_tap(m)), feedback(ladder_feedback(m, onset)) {
@@ -43,23 +74,24 @@ struct ladder {
       // of the pair and cells, then refine for finite amplitude.
       const double extra = feedback - onset;
       const double cells = junctions.cells * junctions.cells;
-      power = extra / (1365 - 148 * cells + extra * (142 - 20 * cells));
-      load = 9.5 * cells + .07 * extra;
+      ring_power = extra / (1365 - 148 * cells + extra * (142 - 20 * cells));
+      cell_pull = 9.5 * cells + .07 * extra;
     }
   }
 
   void tune(double cutoff) noexcept {
     g = diode_clock(cutoff);
-    if (power) {
+    if (ring_power) {
       const double warp = g * g;
-      g *= 1 + power * (load * (1 - 1.8 * warp) + 136 * warp * warp);
+      g *= 1 + ring_power * (cell_pull * (1 - 1.8 * warp) + 136 * warp * warp);
     }
     predictor = 1 / (1 + 3 * g);
     slope_scale = feedback * 2 * g / (1 + 2 * g * g);
   }
 
-  // linearise current at the predicted voltage drop. each row relates
-  // this current to both adjacent currents, even during overload.
+  // linearise at the predicted voltage drop. the resulting row is
+  // diagonal * current = offset + link * (left + right).
+  // positive slopes keep this system diagonally dominant under load.
   template <typename Value>
   branch<Value> linearize(Value state, Value drop, double neighbours) noexcept {
     const Value t = junctions.load(drop);
@@ -79,43 +111,32 @@ struct ladder {
     const Value delta = input - feedback * state[3];
     const Value voltage = junctions.drive * delta;
     const Value guess = delta / driven_ladder::root(1 + voltage * voltage);
-    const Value first = predictor * (state[0] + g * (2 * guess + state[1]));
+    const Value drop = predictor * (state[0] + g * (2 * guess + state[1]));
 
-    const auto a = linearize(state[0], first, 3);
+    const auto a = linearize(state[0], drop, 3);
     const auto b = linearize(state[1], state[1], 2);
     const auto c = linearize(state[2], state[2], 2);
     const auto d = linearize(state[3], state[3], 1);
 
-    // eliminate both outer currents, leaving a two by two system.
-    const Value left = 1 / a.diagonal;
-    const Value right = 1 / d.diagonal;
-    const Value offset1 = a.offset * left;
-    const Value offset4 = d.offset * right;
-    const Value gain1 = a.link * left;
-    const Value gain4 = d.link * right;
+    // close the first junction against this load. the last capacitor
+    // is charged by the difference of the third and fourth currents.
+    const auto [second, third, fourth] = solve_load(b, c, d);
+    const Value inverse = 1 / (a.diagonal - second.gain * a.link);
+    const current<Value> first{
+        (a.offset + a.link * second.offset) * inverse, 2 * a.link * inverse
+    };
+    const current<Value> charge{third.offset - fourth.offset, third.gain - fourth.gain};
 
-    const Value upper = b.diagonal - b.link * gain1;
-    const Value lower = c.diagonal - c.link * gain4;
-    const Value inverse = 1 / (upper * lower - b.link * c.link);
-    const Value p = b.offset + b.link * offset1;
-    const Value q = c.offset + c.link * offset4;
-
-    // currents are now affine in the input pair current. close the
-    // feedback around the last capacitor voltage without a sample delay.
-    const Value offset2 = (lower * p + b.link * q) * inverse;
-    const Value offset3 = (upper * q + c.link * p) * inverse;
-    const Value coupling = 2 * b.link * gain1 * inverse;
-    const Value gain2 = lower * coupling;
-    const Value gain3 = c.link * coupling;
-    const Value change = (1 - gain4) * offset3 - offset4;
-    const Value loop = feedback * g * (1 - gain4) * gain3;
+    // include the resulting feedback inside this same substep.
+    const Value change = charge.at(first.offset);
+    const Value loop = feedback * g * charge.gain * first.gain;
     const Value source =
         junctions.excite(delta - feedback * g * change, slope - slope_scale * change, loop);
 
-    const Value i2 = offset2 + gain2 * source;
-    const Value i3 = offset3 + gain3 * source;
-    const Value i1 = offset1 + gain1 * (2 * source + i2);
-    const Value i4 = offset4 + gain4 * i3;
+    const Value i1 = first.at(source);
+    const Value i2 = second.at(i1);
+    const Value i3 = third.at(i1);
+    const Value i4 = fourth.at(i1);
 
     // store voltage differences so each junction sees its own drop.
     state[0] += 2 * g * (2 * (source - i1) + i2 - i1);
@@ -165,6 +186,7 @@ std::complex<double> diode_response(
     const control_values& m, double frequency, double cutoff
 ) noexcept {
   const double feedback = ladder_feedback(m, onset);
+  const double loop = feedback < onset ? feedback : onset - .001;
   const double g = diode_clock(cutoff);
   const unsigned tap = ladder_tap(m);
 
@@ -177,8 +199,7 @@ std::complex<double> diode_response(
            const auto second = (2. + s) * third - fourth;
            const auto first = (2. + s) * second - third;
            const auto input = .5 * ((3. + s) * first - second);
-           return output(tap, second, third, fourth) /
-                  (input + std::min(feedback, onset - .001));
+           return output(tap, second, third, fourth) / (input + loop);
          });
 }
 
