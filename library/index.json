@@ -98,6 +98,9 @@
     "slowBurn": { "category": "Trip Hop", "pad": "n12", "dock": "Pattern", "velocity": 112 },
     "magnet": { "category": "Trip Hop", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "blindfold": { "category": "Trip Hop", "pad": "n11", "dock": "Pattern", "velocity": 112 },
+    "blueHour": { "category": "Jazz", "pad": "n8", "dock": "Pattern", "velocity": 112 },
+    "parasol": { "category": "Jazz", "pad": "n11", "dock": "Pattern", "velocity": 112 },
+    "splitPea": { "category": "Jazz", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "palm": { "category": "Hand drums", "dock": "Strip", "zoom": 125, "velocity": 110 },
     "squeeze": {
       "category": "Hand drums",
