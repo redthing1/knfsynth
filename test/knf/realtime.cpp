@@ -22,6 +22,9 @@ int main() {
 
   auto& pair = layer.inserts.emplace_back(module_spec{module_kind::body, 312}).module;
   pair.base[param::coupling] = 6;
+  pair.base[param::mode] = 2;
+  pair.base[param::press] = 62;
+  pair.base[param::breadth] = 28;
   mode_shape shape;
   shape.levels.fill(.6);
   pair.drawing = make_drawing(shape);
@@ -131,6 +134,7 @@ int main() {
   const auto swing = fixture::parameter(module_kind::transport, "swing");
   const auto gain = fixture::parameter(module_kind::lane, "level");
   const auto felt = fixture::parameter(module_kind::body, "felt");
+  const auto spot = fixture::parameter(module_kind::body, "spot");
 
   in_audio_callback = true;
   player.loop(true);
@@ -140,6 +144,7 @@ int main() {
     player.key_pressure(100 + i, 1 - i / 32.);
     player.key_tuning(100 + i, i / 8. - 2);
     CHECK(player.set({312, felt, stroke::shared, double(3 * i)}));
+    CHECK(player.set({312, spot, stroke::shared, double(3 * i)}));
     CHECK(player.set({317, centre, stroke::shared, 1. + i}));
     CHECK(player.replace_drawing(8, stroke::shared, steps));
     CHECK(player.replace_drawing(7, stroke::shared, replacement));

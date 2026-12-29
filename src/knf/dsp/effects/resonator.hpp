@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/effects/modal_bridge.hpp"
+#include "knf/dsp/effects/modal_touch.hpp"
 #include "knf/patch/module.hpp"
 
 #include <optional>
@@ -9,11 +10,15 @@
 namespace knf::dsp {
 
 struct resonance {
-  double frequency, decay, level;
+  double frequency, decay, level, loss;
+
+  double duration() const noexcept;
 };
 
 struct resonator_tuning {
-  double pitch{}, geometry{}, stretch{}, damping{}, decay{}, position{};
+  double pitch{}, stretch{}, damping{}, decay{}, position{};
+  surface geometry{};
+  modal_touch touch;
 
   resonator_tuning() = default;
   resonator_tuning(const control_values&, double key) noexcept;
@@ -49,11 +54,7 @@ private:
     modal_joint joint;
 
     double tune(
-        const resonator_tuning&,
-        const mode_shape&,
-        double rate,
-        bool calibrated,
-        double felt = 0
+        const resonator_tuning&, const mode_shape&, double rate, bool calibrated
     ) noexcept;
     double advance(double sample, double loss, mode_values* monitor = nullptr) noexcept;
   };
@@ -61,7 +62,7 @@ private:
   struct settings {
     resonator_tuning first;
     std::optional<resonator_tuning> second{};
-    double coupling{}, felt{};
+    double coupling{};
 
     bool operator==(const settings&) const = default;
   };

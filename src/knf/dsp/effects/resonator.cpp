@@ -7,6 +7,7 @@
 namespace knf::dsp {
 namespace {
 
+constexpr double fade = 6.907755;
 constexpr double ratios[][limits::modes]{
     {1, 2, 3, 4, 5, 6, 7, 8},
     {1, 1.44, 2.31, 2.99, 4.08, 5.13, 6.2, 7.25},
@@ -16,17 +17,24 @@ constexpr double ratios[][limits::modes]{
 
 } // namespace
 
+double resonance::duration() const noexcept {
+  return decay / (1 + loss * decay * .001 / fade);
+}
+
 resonator_tuning::resonator_tuning(const control_values& m, double key) noexcept
-    : pitch(m.tune() * std::exp2((key - 60) * m.key() / 1200)), geometry(m.mode()),
-      stretch(m.stretch()), damping(m.damp()), decay(m.decay()), position(m.position()) {}
+    : pitch(m.tune() * std::exp2((key - 60) * m.key() / 1200)), stretch(m.stretch()),
+      damping(m.damp()), decay(m.decay()), position(m.position()),
+      geometry(surface(unsigned(m.mode()))),
+      touch(modal_touch::point(m.press() * .01, m.spot() * .01, m.breadth() * .01)) {}
 
 resonator_tuning resonator_tuning::companion(const control_values& m) const noexcept {
   auto other = *this;
   if (m.partner()) {
-    other.geometry = m.partner() - 1;
+    other.geometry = surface(unsigned(m.partner()) - 1);
   }
   other.pitch *= std::exp2(m.interval() / 12.);
   other.decay = m.ring_b();
+  other.touch = modal_touch::felt(m.felt() * .01);
   return other;
 }
 
@@ -37,7 +45,7 @@ resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noex
   const double ring = decay / (1 + i * i * .0045 * damping);
   const double strike = signal::sine(.005 * (i + 1) * (1 + position * .98));
   const double level = shape.levels[i] * (.12 + .88 * std::abs(strike));
-  return {pitch * ratio, ring * shape.lengths[i], level};
+  return {pitch * ratio, ring * shape.lengths[i], level, touch.rate(geometry, i)};
 }
 
 double resonator_state::body::advance(
@@ -71,14 +79,9 @@ double resonator_state::body::advance(
 }
 
 double resonator_state::body::tune(
-    const resonator_tuning& tuning,
-    const mode_shape& drawing,
-    double rate,
-    bool calibrated,
-    double felt
+    const resonator_tuning& tuning, const mode_shape& drawing, double rate, bool calibrated
 ) noexcept {
-  // felt drains existing motion. moving the striker only changes the next input.
-  const double extra = 480 * felt * felt * felt;
+  // contact drains existing motion. moving the striker only changes the next input.
   const double normalization = .123 * (signal::reference_rate / rate);
   joint = {};
   double longest = 0;
@@ -86,18 +89,18 @@ double resonator_state::body::tune(
     const auto mode = tuning.mode(drawing, i);
     const double frequency = mode.frequency / rate;
     const double rolloff = signal::unit((.49 - frequency) * 16);
-    const double exponent = -6.907755 / (.001 * rate * mode.decay);
+    const double exponent = -fade / (.001 * rate * mode.decay);
     if (calibrated) {
       // a tiny radial interpolation error shortens long energy exchanges.
       // settle modes that slide beyond the playable band before they fold.
       const double angle = signal::tau * std::min(.49, frequency);
       const double settle = 3000 * (1 - rolloff);
-      const double radius = std::exp(exponent - (extra + settle) / rate);
+      const double radius = std::exp(exponent - (mode.loss + settle) / rate);
       real[i] = radius * std::cos(angle);
       imaginary[i] = radius * std::sin(angle);
       joint.add(i, drawing.levels[i] * rolloff, mode.frequency);
     } else {
-      const double radius = std::exp(exponent - extra / rate);
+      const double radius = std::exp(exponent - mode.loss / rate);
       real[i] = radius * signal::sine(frequency + .25);
       imaginary[i] = radius * signal::sine(frequency);
     }
@@ -121,7 +124,7 @@ void resonator_state::retune(
   // keep the same tuning when disconnecting while B is still ringing.
   tail_ms = a.tune(current.first, shape, rate, current.second.has_value());
   if (current.second) {
-    const double tail = b.tune(*current.second, shape, rate, true, current.felt);
+    const double tail = b.tune(*current.second, shape, rate, true);
     tail_ms = std::max(tail_ms, tail);
     bridge.connect(a.joint, b.joint, current.coupling, rate);
   }
@@ -156,7 +159,6 @@ void resonator_state::run(
   if (paired) {
     target.second = target.first.companion(m);
     target.coupling = m.coupling();
-    target.felt = m.felt() * .01;
   }
   retune(target, drawing_as<mode_shape>(model.drawing), rate);
 

@@ -73,6 +73,77 @@ void complementary_modes() {
   }
 }
 
+void pressure_nodes() {
+  const auto at = [](surface s, unsigned i, double x, double width = 0) {
+    return contact_weight(s, i, x, width);
+  };
+  CHECK(at(surface::string, 0, .5) == 1);
+  CHECK(at(surface::string, 1, .5) < 1.e-12);
+  CHECK(at(surface::string, 1, .5, .5) == .5);
+  CHECK(at(surface::plate, 3, .5) == 1);
+  CHECK(at(surface::bell, 0, .25) < 1.e-12);
+  CHECK(at(surface::bell, 2, .25) > .49);
+  CHECK(at(surface::drum, 0, 0) == 1);
+  CHECK(at(surface::drum, 1, 0) == 0);
+  CHECK(at(surface::drum, 3, 0) == 1);
+  CHECK(at(surface::drum, 3, .43565) < 1.e-8);
+
+  // a broad hand is the average over its footprint, including off-centre touches.
+  for (surface shape : {surface::string, surface::plate, surface::drum, surface::bell}) {
+    for (unsigned i = 0; i < limits::modes; ++i) {
+      for (double x : {0., .23, .5, .93, 1.}) {
+        const double expected = at(shape, i, x, .72);
+        const bool wraps = shape == surface::bell;
+        const double start = wraps ? x - .36 : std::max(0., x - .36);
+        const double end = wraps ? x + .36 : std::min(1., x + .36);
+        double sum = 0;
+        for (unsigned j = 0; j < 256; ++j) {
+          const double pos = start + (end - start) * ((j + .5) / 256);
+          sum += at(shape, i, pos - std::floor(pos));
+        }
+        CHECK(std::abs(expected - sum / 256) < .0002);
+      }
+    }
+  }
+}
+
+void touch_after_attack(double rate) {
+  pair rig;
+  rig.m[param::coupling] = 0;
+  rig.m[param::position] = 23;
+  rig.m[param::damp] = 0;
+  mode_shape shape;
+  shape.levels.fill(1);
+  rig.drawing = make_drawing(shape);
+
+  resonator_state open;
+  std::vector<float> pulse(unsigned(.02 * rate));
+  pulse[0] = .0005f;
+  open.run({rig.m, rig.drawing}, 60, rate, pulse);
+  auto stopped = open;
+  const auto decay = [&](resonator_state& state) {
+    std::fill(pulse.begin(), pulse.end(), 0);
+    state.run({rig.m, rig.drawing}, 60, rate, pulse);
+    modal_energy measured;
+    state.measure(measured);
+    return measured.a;
+  };
+
+  const auto ringing = decay(open);
+  rig.m[param::press] = 50;
+  const auto touched = decay(stopped);
+  for (unsigned i = 0; i < limits::modes; ++i) {
+    CHECK(ringing[i] > 0);
+    const double kept = i % 2 ? 1 : std::exp(-2 * .02 * 60);
+    CHECK(std::abs(touched[i] / ringing[i] - kept) < 1.e-7);
+  }
+
+  rig.m[param::press] = 0;
+  const auto lifted = decay(stopped);
+  CHECK(lifted[0] < touched[0]);
+  CHECK(lifted[1] == decay(open)[1]);
+}
+
 void matched_modes(double rate) {
   pair rig;
   resonator_state state;
@@ -146,8 +217,10 @@ void damper() {
 void check_bridge() {
   moving_joint();
   complementary_modes();
+  pressure_nodes();
   for (double rate : {8000., 44100., 48000., 96000., 192000., 384000.}) {
     matched_modes(rate);
+    touch_after_attack(rate);
   }
   damper();
 }
