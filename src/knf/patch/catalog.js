@@ -1070,7 +1070,19 @@ const defs = {
     mix: range('Mix', 22),
     position: { ...percent('Side'), detents: [0] },
     distance: range('Depth'),
-    balance: { ...percent('Early/Late'), detents: [0], hint: 'Early (−) · Both (0) · Late (+)' }
+    balance: { ...percent('Early/Late'), detents: [0], hint: 'Early (−) · Both (0) · Late (+)' },
+    wallSpan: number('Wall span', 1, 0.35, 2, '×', 1, {
+      log: true,
+      digits: 2,
+      detents: [1],
+      hint: 'Side wall spacing'
+    }),
+    ceiling: number('Ceiling', 1, 0.25, 4, '×', 2, {
+      log: true,
+      digits: 2,
+      detents: [1],
+      hint: 'Height above the listener'
+    })
   },
   groups: mixControls,
   table: {
@@ -1344,7 +1356,18 @@ const optionalPorts = {
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],
   lane: ['input', 'invert'],
-  room: ['bloom', 'motion', 'position', 'distance', 'balance', 'bassTime', 'bassFreq', 'dampFreq'],
+  room: [
+    'bloom',
+    'motion',
+    'position',
+    'distance',
+    'balance',
+    'bassTime',
+    'bassFreq',
+    'dampFreq',
+    'wallSpan',
+    'ceiling'
+  ],
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
@@ -1493,7 +1516,7 @@ const stereoEffects = Object.keys(stereoTaps)
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
 export const menuTaps = {
   ...stereoTaps,
-  room: [...stereoTaps.room, 'early'],
+  room: [...stereoTaps.room, 'early', 'late'],
   phaser: ['wet'],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
 }

@@ -433,6 +433,7 @@ export function plots(api) {
       source,
       early,
       bass: read(),
+      separation: read(),
       curve: grid?.slice()
     }
   }

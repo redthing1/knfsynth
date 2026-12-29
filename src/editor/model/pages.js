@@ -78,7 +78,7 @@ const room = {
       id: 'place',
       label: 'Place',
       dials: ['position', 'distance', 'balance', 'width'],
-      owns: (key) => ['position', 'distance', 'balance'].includes(key),
+      owns: (key) => ['position', 'distance', 'balance', 'wallSpan', 'ceiling'].includes(key),
       also: ['width', 'time', 'cut']
     },
     {

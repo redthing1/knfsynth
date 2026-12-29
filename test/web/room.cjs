@@ -36,7 +36,8 @@ test('Room follows a target to its editor and keeps common controls on screen', 
   for (const key of ['bassTime', 'dampFreq', 'decay', 'damp', 'cut', 'size', 'mix'])
     assert.equal(pageForField(layout, tone, key), tone)
   assert.equal(pageForField(layout, tone, 'bloom'), 0)
-  assert.equal(layout.pages[pageForField(layout, tone, 'distance')].label, 'Place')
+  for (const key of ['distance', 'wallSpan', 'ceiling'])
+    assert.equal(layout.pages[pageForField(layout, tone, key)].label, 'Place')
 })
 
 test('Room shows the decay of its feedback filters at the playing rate', () => {
@@ -107,6 +108,7 @@ test('Room can isolate the walls or the diffuse field without changing either on
   const early = play(p, room, 'early')()
   room.balance = -100
   const near = play(p, room, 'wet')()
+  const diffuse = play(p, room, 'late')()
   room.balance = 100
   const late = play(p, room, 'wet')()
   const rays = math.room(room).early
@@ -118,6 +120,7 @@ test('Room can isolate the walls or the diffuse field without changing either on
     assert.deepEqual(near[key], early[key])
     assert.deepEqual(monitor[key], early[key])
     assert.deepEqual(late[key], tail[key])
+    assert.deepEqual(late[key], diffuse[key])
     assert.ok(
       difference(
         mix[key],
@@ -125,6 +128,26 @@ test('Room can isolate the walls or the diffuse field without changing either on
       ) < 1e-6
     )
   }
+})
+
+test('moving walls changes the first reflections without retuning the late sound', () => {
+  const { p, room } = space()
+  Object.assign(room, { distance: 40, position: -15, bloom: 55, motion: 12 })
+  const original = math.room(room)
+  const before = play(p, room, 'early')()
+  const late = play(p, room, 'late')()
+  room.ceiling = 0.5
+  const lower = math.room(room)
+  assert.deepEqual(lower.early.slice(0, -1), original.early.slice(0, -1))
+  assert.ok(lower.early.at(-1).ms < original.early.at(-1).ms)
+  assert.ok(difference(before.samples, play(p, room, 'early')().samples) > 1e-4)
+
+  room.wallSpan = 1.75
+  const wider = math.room(room)
+  assert.ok(wider.separation > original.separation)
+  assert.ok(wider.early[0].ms > original.early[0].ms)
+  const after = play(p, room, 'late')()
+  for (const side of ['samples', 'right']) assert.deepEqual(after[side], late[side])
 })
 
 test('the tail colours the return while leaving the first reflections alone', () => {

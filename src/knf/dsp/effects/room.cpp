@@ -28,8 +28,13 @@ constexpr unsigned drift_width = 6;
 constexpr double largest_ms = 52;
 constexpr double longest_path = largest_ms * lengths.back() * (1 + max_drift);
 constexpr double max_lead = port(module_kind::room, "time")->maximum;
-// A trip to a wall and back can add at most twice the room depth.
-constexpr double longest_lead = max_lead + 2 * largest_ms;
+// the extra path to a side wall is bounded by one room width.
+constexpr double wall_span = .89;
+constexpr double headroom = .235;
+constexpr double widest = wall_span * port(module_kind::room, "wallSpan")->maximum;
+constexpr double tallest = headroom * port(module_kind::room, "ceiling")->maximum;
+constexpr double extra = std::max({2., widest, 2 * tallest});
+constexpr double longest_lead = max_lead + largest_ms * extra;
 
 double room_size(const control_values& m) noexcept {
   return largest_ms * std::exp2(.028 * (m.size() - 100));
@@ -265,27 +270,28 @@ room_stage::room_stage(const control_values& m, double rate, unsigned lead) noex
       } {
   // Mirror the source across each wall. Measure the extra distance
   // relative to the dry arrival and the pressure at the listener.
-  constexpr double width = .89;
-  constexpr double floor = .16, ceiling = .235;
+  const double width = wall_span * m.wall_span();
+  const double ceiling = headroom * m.ceiling();
+  constexpr double floor = .16;
   const auto length = [](double x, double y, double z) {
     return std::sqrt(x * x + y * y + z * z);
   };
-  const double direct = length((source.x - listener.x) * width, source.y - listener.y, 0);
-  if (direct == 0) {
+  separation = length((source.x - listener.x) * width, source.y - listener.y, 0);
+  if (separation == 0) {
     return;
   }
   const auto mirror = [&](unsigned i, double x, double y, double z, double fraction) {
     const double dx = x - listener.x, dy = y - listener.y;
     const double path = length(dx * width, dy, z);
     const double pan = .94 * dx * width / path;
-    const double gain = .44 * direct / path;
+    const double gain = .44 * separation / path;
     if (i < walls) {
       contacts[i] = {listener.x + fraction * dx, listener.y + fraction * dy};
     }
+    // reserve zero for an unplaced source even at the lowest sample rate.
+    const auto delay = unsigned(std::round((path - separation) * .001 * length_ms * rate));
     early[i] = {
-        lead + unsigned(std::round((path - direct) * .001 * length_ms * rate)),
-        gain * std::sqrt(1 - pan),
-        gain * std::sqrt(1 + pan)
+        lead + std::max(1u, delay), gain * std::sqrt(1 - pan), gain * std::sqrt(1 + pan)
     };
   };
   mirror(0, -source.x, source.y, 0, listener.x / (listener.x + source.x));
@@ -567,9 +573,12 @@ void room::run(
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);
-    if (outlet == feedback_path::outlet + 1 && !audio.tap[0].empty()) {
-      const double centre = .5 * (walls[0] + walls[1]);
-      const double spread = .5 * gain.width * (walls[0] - walls[1]);
+    if ((outlet == early_outlet || outlet == late_outlet) && !audio.tap[0].empty()) {
+      // compare the two fields before balance. the feedback tap is the
+      // signal circulating in the room, distinct from the late output.
+      const auto& heard = outlet == early_outlet ? walls : body;
+      const double centre = .5 * (heard[0] + heard[1]);
+      const double spread = .5 * gain.width * (heard[0] - heard[1]);
       audio.tap[0][i] = float(centre + spread);
       audio.tap[1][i] = float(centre - spread);
     }

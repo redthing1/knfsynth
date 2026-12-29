@@ -597,7 +597,7 @@ const double* room(double rate, unsigned count) KNF_EXPORT(room) {
   }
   static std::array<
       double,
-      5 + dsp::room_response::paths + 8 + 2 * dsp::room_stage::walls +
+      6 + dsp::room_response::paths + 8 + 2 * dsp::room_stage::walls +
           3 * dsp::room_stage::surfaces>
       view;
   view[0] = response.flight.size();
@@ -625,6 +625,7 @@ const double* room(double rate, unsigned count) KNF_EXPORT(room) {
     view[at++] = ray.right * response.early_level;
   }
   view[at++] = response.bass;
+  view[at++] = stage.separation;
   return view.data();
 }
 

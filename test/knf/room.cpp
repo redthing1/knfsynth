@@ -125,9 +125,7 @@ void check_placement() {
   }
   wet[0][0] = 1;
   processor.reset();
-  processor.run(
-      m, rate, {wet[0], wet[1], {early[0], early[1]}}, nullptr, feedback_path::outlet + 1
-  );
+  processor.run(m, rate, {wet[0], wet[1], {early[0], early[1]}}, nullptr, room::early_outlet);
   const unsigned first = std::ranges::min(rays, {}, &room_stage::reflection::delay).delay;
   CHECK(first > expected.lead);
   CHECK(first < expected.lead + expected.flight.front());
@@ -140,6 +138,42 @@ void check_placement() {
   for (unsigned i = 0; i < rate; ++i) {
     CHECK(std::abs(wet[0][i] - original.left[i] - early[0][i]) < 1e-6);
     CHECK(std::abs(wet[1][i] - original.right[i] - early[1][i]) < 1e-6);
+  }
+}
+
+void check_walls() {
+  auto m = defaults(module_kind::room);
+  m[param::distance] = 76;
+  m[param::time] = 0;
+  for (double rate : {8000., 44100., 96000., 192000.}) {
+    m[param::wall_span] = 1;
+    m[param::ceiling] = 1;
+    const auto plain = room_response(m, rate);
+    m[param::ceiling] = 4;
+    const auto high = room_response(m, rate);
+    CHECK(high.flight == plain.flight);
+    const auto& near = plain.stage.early;
+    const auto& tall = high.stage.early;
+    for (unsigned i = 0; i < near.size() - 1; ++i) {
+      CHECK(tall[i] == near[i]);
+    }
+    CHECK(tall.back().delay > near.back().delay);
+    CHECK(tall.back().left < near.back().left);
+
+    m[param::wall_span] = .35;
+    const auto narrow = room_response(m, rate).stage.early;
+    CHECK(narrow[0].delay < tall[0].delay);
+    CHECK(narrow[0].delay == narrow[1].delay);
+    for (unsigned i = 2; i < narrow.size(); ++i) {
+      CHECK(narrow[i] == tall[i]);
+    }
+  }
+
+  m[param::distance] = 100;
+  m[param::position] = -100;
+  m[param::ceiling] = .25;
+  for (const auto& ray : room_response(m, 8000).stage.early) {
+    CHECK(ray.delay > 0);
   }
 }
 
@@ -290,6 +324,7 @@ void check_room() {
   check_decay();
   check_absorption();
   check_placement();
+  check_walls();
   check_bloom();
   check_resize();
   check_tail();

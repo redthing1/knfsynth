@@ -26,7 +26,7 @@ struct room_stage {
   using arrivals = std::array<reflection, surfaces>;
   static constexpr point listener{.5, .84};
   static constexpr point reach{.44, .76};
-  double length_ms;
+  double length_ms, separation;
   point source;
   std::array<point, walls> contacts{};
   arrivals early{};
@@ -62,6 +62,9 @@ class room {
   std::unique_ptr<storage> data;
 
 public:
+  static constexpr unsigned early_outlet = feedback_path::outlet + 1;
+  static constexpr unsigned late_outlet = early_outlet + 1;
+
   room();
   ~room();
   room(room&&) noexcept;
