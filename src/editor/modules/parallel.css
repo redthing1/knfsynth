@@ -7,6 +7,44 @@
   flex: none;
   --knf-number-width: 69px;
 }
+.knf .count-setting {
+  gap: 4px;
+}
+.knf .count-setting .kf-number {
+  --knf-number-width: 28px;
+}
+.knf .count-label {
+  font-size: var(--knf-compact);
+  color: var(--knf-muted);
+}
+.plot.cycle-count {
+  --grid-y: 0;
+  flex: none;
+  width: clamp(64px, 22cqw, 120px);
+  height: 18px;
+  min-height: 18px;
+  background-color: var(--knf-well);
+  border-radius: var(--knf-corner);
+  cursor: ew-resize;
+}
+.cycle-count .picked {
+  stroke: var(--knf-green);
+  stroke-width: 1.65;
+}
+.cycle-count .other {
+  stroke: var(--knf-muted);
+  stroke-width: 1.1;
+}
+@container (width < 358px) {
+  .count-label {
+    display: none;
+  }
+}
+@container (width < 271px) {
+  .plot.cycle-count {
+    display: none;
+  }
+}
 .knf .kf-btn.split-choice {
   padding-inline: 5px 3px;
   font-size: var(--knf-compact);

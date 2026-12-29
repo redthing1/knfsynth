@@ -8,6 +8,7 @@ import {
   scansContour,
   triggersContour,
   defs,
+  splitInputs,
   stackControls,
   stackTunes,
   waveStops,
@@ -33,6 +34,10 @@ export function requires(s, m, key) {
     if (key === 'stagger' && points.length < 2) return 'Two frames'
     if (key === 'firstPan' && !group.includes(1)) return 'Group'
     if (key === 'lastPan' && group.indexOf(1) === group.lastIndexOf(1)) return 'Two in group'
+  }
+  if (m.kind === 'parallel') {
+    const target = splitInputs.find(({ control }) => control === key)
+    if (target && target !== splitInputs[s.val(m, 'type')]) return target.name
   }
   if (m.kind === 'contour') {
     if (key === 'seek' && !drivenContour(m)) return 'Scan or Trigger'

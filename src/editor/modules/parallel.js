@@ -1,21 +1,21 @@
 import { audioGraph } from '../model/oscillators.js'
 import { menu } from '../fabric/controls.js'
-import { openMenu } from '../fabric/menu.js'
 import { $, div, gap, icon, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { labels, defs, splitInputs } from '../../knf/patch/catalog.js'
+import { labels, defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
 import { editor, part, val, sendName } from '../workspace/context.js'
 import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
-import { level, number, power } from '../workspace/controls.js'
+import { level, power } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
+import { branchInput, divider } from './division.js'
 
 function meters(lane) {
   const before = span('before')
@@ -37,59 +37,6 @@ function strip(node, key) {
     rail.parentNode.title += ' · Signal before and after level'
   }
   return control
-}
-
-function splitChoice(m, key, names, change) {
-  const label = span('selection')
-  const name = m.name + ' · ' + defs[m.kind][key].name
-  const button = short(
-    name,
-    label,
-    () => {
-      const options = names().map((name) => ({ name }))
-      openMenu(button, name, options, val(m, key), change)
-    },
-    'key split-choice'
-  )
-  button.append(symbol('down'))
-  button.setAttribute('aria-haspopup', 'listbox')
-  return live(button, (b) => {
-    const text = names()[val(m, key)]
-    b.hidden = !text
-    if (text && label.textContent !== text) {
-      label.textContent = text
-      b.setAttribute('aria-label', name + ', ' + text)
-    }
-  })
-}
-
-export function divider(stage) {
-  const s = editor.session
-  const select = splitChoice(
-    stage,
-    'type',
-    () => defs.parallel.type.options,
-    (type) => {
-      if (type !== val(stage, 'type'))
-        s.edit('Divide ' + stage.name, (p) => chain.divide(p, stage, type, s.scopeFor(stage)))
-    }
-  )
-  const controls = splitInputs.flatMap(({ control }) => {
-    if (!control) return []
-    const node = number(stage, control)
-    return live(span('split-setting', node), (n) => {
-      n.hidden = splitInputs[val(stage, 'type')].control !== control
-    })
-  })
-  return row('division', select, controls)
-}
-
-function branchInput(lane, stage) {
-  const names = () => {
-    const ports = splitInputs[val(stage, 'type')].ports
-    return ports ? [defs.lane.input.options[0], ...ports] : []
-  }
-  return splitChoice(lane, 'input', names, (i) => editor.session.update(lane, 'input', i))
 }
 
 function sendRow(m, lane) {

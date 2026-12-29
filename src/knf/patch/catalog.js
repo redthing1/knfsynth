@@ -402,7 +402,7 @@ export const splitInputs = [
   { name: 'Bands', ports: ['Low', 'High'], control: 'cut' },
   { name: 'Attack', ports: ['Attack', 'Body'], control: 'window' },
   { name: 'Mid/Side', ports: ['Mid', 'Side'] },
-  { name: 'Cycles', ports: ['Nth', 'Rest'], control: 'every' }
+  { name: 'Cycles', ports: ['Alternate cycles', 'Other cycles'], control: 'every' }
 ]
 
 const partialLimit = 128
