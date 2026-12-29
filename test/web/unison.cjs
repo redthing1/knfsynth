@@ -103,6 +103,47 @@ test('An assignment to the last table member retunes just that speaker', () => {
 })
 
 
+test('A silent member keeps its played phase and follows every held key before weighting', () => {
+  for (const kind of oscillators) {
+    const { p, src } = setup(kind)
+    Object.assign(src, { width: 40, detune: 0, scatter: 0, weight: -100, stackTune4: 12 })
+    const reference = copy(p)
+    Object.assign(reference.parts[0].sources[0], { unison: 1, pitch: 12 })
+
+    const hear = play(p, src)
+    const whole = play(p, src)
+    const octave = play(reference, src)
+    const sends = [hear, whole, octave].map((run) => run(1471).post)
+    sends[0]({ type: 'listen', id: src.id, band: 'member', index: 4 })
+    for (const send of sends) send({ type: 'on', key: 57, id: 'second', v: 67 })
+    const heard = hear(2807)
+    assert.deepEqual(heard.samples, octave(2807).samples)
+    assert.deepEqual(heard.samples, heard.right)
+    assert.ok(difference(heard.samples, whole(2807).samples) > 0.01)
+
+    // removing the selected pair returns to the live stack, never a stale tap.
+    for (const send of sends.slice(0, 2))
+      send({ type: 'panel', changes: [{ id: src.id, key: 'unison', value: 2 }] })
+    assert.deepEqual(hear(823).samples, whole(823).samples)
+  }
+})
+
+test('Switching members hears the same spread as the two hard-panned table voices', () => {
+  const { p, src } = setup('table', 2)
+  Object.assign(src, { width: 37, seek: 50, spreadX: 87, detune: 0, scatter: 0, stereo: 100 })
+  const pair = play(p, src)
+  const hear = play(p, src, 'member', 1)
+  const a = hear(3457)
+  const { samples, right } = pair(3457)
+  assert.ok(difference(samples, right) > 0.01)
+  assert.ok(difference(a.samples, right) < 1e-6)
+
+  a.post({ type: 'listen', id: src.id, band: 'member', index: 2 })
+  const next = hear(1024).samples
+  assert.ok(Math.abs(next[0] - a.samples.at(-1)) < 0.001)
+  assert.ok(difference(next.subarray(96), pair(1024).samples.subarray(96)) < 1e-6)
+})
+
 test('Launch phases follow the played stack, excluding the hidden centre of even pairs', () => {
   const { p, b } = setup('osc', 1)
   for (const kind of oscillators) {

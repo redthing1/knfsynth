@@ -25,6 +25,9 @@ struct source_output {
   bool stereo = false;
   source_tap monitor{source_tap::full};
   ramp band_gain{1, 0};
+
+  // the renderer supplies a separate filter history only for a member tap.
+  member_audition* member{};
 };
 
 struct source_mix {
@@ -205,6 +208,7 @@ public:
   static constexpr unsigned selected_cycle = limits::table_frames + 1;
   static constexpr unsigned selected_group = selected_cycle + 1;
   static constexpr unsigned remaining_group = selected_group + 1;
+  static constexpr unsigned first_member = remaining_group + 1;
   bool isolate(drawing_data&) noexcept;
   void prepare(module_kind, table_workspace* = nullptr);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;

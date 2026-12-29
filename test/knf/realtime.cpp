@@ -30,6 +30,7 @@ int main() {
   auto replacement = make_drawing(std::move(bank));
 
   auto& table = layer.sources.emplace_back(module_spec(module_kind::table, 70)).module;
+  table.base[param::unison] = 2;
   std::array<wavetable::point, 2> cycles{};
   cycles.back().at = 1;
   cycles.front().samples.front() = 1;
@@ -142,7 +143,11 @@ int main() {
     CHECK(player.set({70, odd, stroke::shared, 6. * i - 93}));
     CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));
     constexpr unsigned probes[]{
-        1, 2, dsp::source_voices::selected_group, dsp::source_voices::remaining_group
+        1,
+        2,
+        dsp::source_voices::selected_group,
+        dsp::source_voices::remaining_group,
+        dsp::source_voices::first_member + 2
     };
     player.listen(70, probes[i % std::size(probes)]);
     CHECK(

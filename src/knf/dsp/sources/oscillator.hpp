@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <span>
 
 namespace knf::dsp {
@@ -99,6 +100,25 @@ struct oscillator_frame {
   table_frame table{};
 };
 
+struct stack_filters {
+  sync_outputs sync{};
+  source_peak peak;
+  phase_projection projection{};
+};
+
+// only the monitored source needs a second reconstruction history.
+struct member_audition {
+  stack_filters filters;
+  node_id source{};
+  unsigned slot{};
+  std::int64_t next{-1};
+  float last{}, from{};
+  double fade{};
+
+  void select(node_id id, unsigned member, const render_slice&) noexcept;
+  void deliver(const sample_block&, source_output&, const render_slice&, bool fresh) noexcept;
+};
+
 struct formant_state {
   double centre{}, sigma{}, peak{}, core{};
 };
@@ -183,8 +203,7 @@ class oscillator_bank {
   // slot zero supplies the sync clock even when only pairs are audible.
   static constexpr auto slots = 1 + 2 * (limits::unison / 2);
   std::array<member, slots> members{};
-  sync_outputs sync{};
-  source_peak peak;
+  stack_filters filters;
   unsigned active{}, resumed{};
   std::array<std::uint8_t, slots> launch_ticks{};
   std::uint8_t launch_first{}, launch_count{};
@@ -197,7 +216,6 @@ class oscillator_bank {
     double advance(const render_slice&, double speed) noexcept;
   } walk;
 
-  phase_projection projection{};
   classic_state classic{};
   pulse_state contour{};
 
@@ -210,6 +228,23 @@ class oscillator_bank {
         const source_input*, std::span<phase_motion>
     ) noexcept;
   } motion;
+
+  void play(
+      module_view,
+      const render_slice&,
+      const source_input*,
+      source_output&,
+      oscillator_frame,
+      std::optional<unsigned> member = {}
+  ) noexcept;
+  void audition(
+      member_audition&,
+      module_view,
+      const render_slice&,
+      const source_input*,
+      source_output&,
+      oscillator_frame
+  ) const noexcept;
 
 public:
   void reset(phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;

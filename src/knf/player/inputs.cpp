@@ -72,6 +72,12 @@ bool renderer::generate(
     const bool move_band =
         !inputs.empty() && node.can_split && band.moving(note.start, slice.frame, slice.rate);
     const bool split = node.can_split && (main.target != band.target || move_main || move_band);
+
+    buffer.member = nullptr;
+    if (outlet >= dsp::source_voices::first_member && is_oscillator(model.kind())) {
+      buffer.member = &members[note.slot];
+      buffer.member->select(listen.probe, outlet - dsp::source_voices::first_member, slice);
+    }
     node.voices.render(
         note.slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
     );

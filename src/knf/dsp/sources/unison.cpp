@@ -171,11 +171,9 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   }
   active = 0;
   launch_first = launch_count = 0;
-  sync = {};
-  peak = {};
+  filters = {};
   contour = {};
   motion = {};
-  projection = {};
   classic = {};
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
@@ -194,8 +192,8 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
 }
 
 void oscillator_bank::seek(const preview& audition) noexcept {
-  sync = audition.sync;
-  peak = audition.peak;
+  filters.sync = audition.sync;
+  filters.peak = audition.peak;
   for (unsigned i = 0; i < active; ++i) {
     members[i].oscillator.position = audition.positions[i];
   }
@@ -203,8 +201,8 @@ void oscillator_bank::seek(const preview& audition) noexcept {
 
 void oscillator_bank::remember(preview& audition) const noexcept {
   remember(audition.positions);
-  audition.sync = sync;
-  audition.peak = peak;
+  audition.sync = filters.sync;
+  audition.peak = filters.peak;
 }
 
 void oscillator_bank::remember(heads& positions) const noexcept {
@@ -276,6 +274,76 @@ double oscillator_bank::drift_clock::advance(const render_slice& slice, double s
   return start + .5 * (played + slice.remaining) * step;
 }
 
+void member_audition::select(node_id id, unsigned member, const render_slice& slice) noexcept {
+  const bool held = source == id && next == slice.frame;
+  if (!held || slot != member) {
+    const auto prior = last;
+    *this = {};
+    source = id;
+    slot = member;
+    from = prior;
+    fade = held ? 1 : 0;
+  }
+  next = slice.frame + slice.frames;
+}
+
+void member_audition::deliver(
+    const sample_block& samples, source_output& out, const render_slice& slice, bool fresh
+) noexcept {
+  // switching members changes phase instantly. join the two endpoints
+  // without running the previous member for a second time.
+  if (fresh) {
+    fade = 0;
+  }
+  unsigned i = 0;
+  for (; fade > 0 && i < slice.frames; ++i) {
+    out.preview[i] =
+        float(std::lerp(double(samples[i]), double(from), signal::smoothstep(fade)));
+    fade -= 1. / (.0015 * slice.rate);
+  }
+  std::copy(samples.begin() + i, samples.begin() + slice.frames, out.preview.begin() + i);
+  std::fill_n(out.preview_side.begin(), slice.frames, 0);
+  out.monitor = source_tap::preview;
+  last = out.preview[slice.frames - 1];
+}
+
+void oscillator_bank::audition(
+    member_audition& tap,
+    module_view model,
+    const render_slice& slice,
+    const source_input* input,
+    source_output& out,
+    oscillator_frame frame
+) const noexcept {
+  const unison_layout layout(model.values);
+  if (tap.slot < layout.first() || tap.slot >= layout.end() ||
+      (layout.count == 1 && active <= 1)) {
+    tap.next = -1;
+    return;
+  }
+
+  // follow the real clocks, but never seed a member's filter with the sum.
+  auto isolated = *this;
+  if (active) {
+    isolated.filters = tap.filters;
+  }
+
+  // a second scan has its own mutable position for each member.
+  frame.table.workspace = nullptr;
+  source_output result;
+  if (const auto* group = frame.table.group) {
+    auto positions = group->positions;
+    const table_group_scan copy{group->controls, group->step, positions, group->amount};
+    frame.table.group = &copy;
+    isolated.play(model, slice, input, result, frame, tap.slot);
+  } else {
+    isolated.play(model, slice, input, result, frame, tap.slot);
+  }
+
+  tap.filters = isolated.filters;
+  tap.deliver(result.audio, out, slice, !active);
+}
+
 void oscillator_bank::render(
     module_view model,
     const render_slice& slice,
@@ -283,7 +351,22 @@ void oscillator_bank::render(
     source_output& out,
     oscillator_frame frame
 ) noexcept {
+  if (out.member) {
+    audition(*out.member, model, slice, input, out, frame);
+  }
+  play(model, slice, input, out, frame);
+}
+
+void oscillator_bank::play(
+    module_view model,
+    const render_slice& slice,
+    const source_input* input,
+    source_output& out,
+    oscillator_frame frame,
+    std::optional<unsigned> selected
+) noexcept {
   const auto& [wave, pulses, table] = frame;
+  auto& [sync, peak, projection] = filters;
   const auto* group = table.group;
   const auto read = table.read;
   const double travel = table.step.travel;
@@ -303,6 +386,34 @@ void oscillator_bank::render(
   std::optional<unison_layout> stack;
   if (m.unison() != 1 || active > 1) {
     stack.emplace(m, cursor);
+  }
+  const auto start_pair = [&](unsigned i) {
+    auto& voice = members[i];
+    if (i >= resumed) {
+      voice.oscillator = centre.oscillator;
+      if (group) {
+        group->positions[i] = group->positions.front();
+      }
+    }
+    voice.level = voice.balance = 0;
+    voice.offset = stack->placement(i).phase;
+  };
+
+  // an isolated member uses the same single-oscillator path, including
+  // input projection, sync and the moving peak, before any weight or pan.
+  member_shift single{.travel = travel, .read = read};
+  if (selected) {
+    single.slot = *selected;
+    if (*selected) {
+      if (*selected >= active) {
+        start_pair(*selected);
+      }
+      const auto pos = stack->placement(*selected);
+      single.phase = slice.ramp_to(members[*selected].offset, pos.phase);
+      single.lane = pos.lane;
+      base = pos.transpose(slice);
+    }
+    stack.reset();
   }
   const unsigned end = stack ? std::max(active, stack->end()) : 1;
 
@@ -415,8 +526,9 @@ void oscillator_bank::render(
     }
     active = 1;
     resumed = 0;
-    centre.level = 1;
-    centre.oscillator.render(source, base, out, {.travel = travel, .read = read});
+    auto& one = members[single.slot];
+    one.level = 1;
+    one.oscillator.render(source, base, out, single);
     out.stereo = false;
     return finish();
   }
@@ -427,15 +539,7 @@ void oscillator_bank::render(
   // new members start from the same played phase as the centre. a change
   // of count fades voices in and out over the current control interval.
   for (unsigned i = std::max(1u, active); i < end; ++i) {
-    auto& voice = members[i];
-    if (i >= resumed) {
-      voice.oscillator = centre.oscillator;
-      if (group) {
-        group->positions[i] = group->positions.front();
-      }
-    }
-    voice.level = voice.balance = 0;
-    voice.offset = layout.placement(i).phase;
+    start_pair(i);
   }
   resumed = 0;
 

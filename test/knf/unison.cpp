@@ -144,6 +144,8 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
   };
 
   voice pair, low, high;
+  member_audition member{.slot = 1};
+  pair.out.member = &member;
   source_input input;
   const auto play = [&](voice& v, double hz) {
     const oscillator_frame frame{
@@ -167,6 +169,8 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
     play(high, hz * 4);
     m[param::unison] = 2;
     play(pair, hz);
+    CHECK(pair.out.monitor == source_tap::preview);
+    CHECK(pair.out.preview == low.out.audio);
 
     for (unsigned i = 0; i < quantum; ++i) {
       const auto check = [](double mid, double side, double left, double right) {
@@ -193,8 +197,10 @@ void projected_pair(const drawing_data& drawing) {
   // the 13th partial is absent on the clock, but two octaves down it
   // needs the same sideband protection as a standalone oscillator.
   oscillator_bank pair, solo;
+  member_audition member{.slot = 1};
   harmonic_state bank, reference;
   source_output both{}, single{};
+  both.member = &member;
   source_input input;
   input.clear(quantum);
   for (unsigned n = 0; n < 8; ++n) {
@@ -206,6 +212,7 @@ void projected_pair(const drawing_data& drawing) {
     solo.render({m, drawing}, {48000, 812.5, 0, quantum}, &input, single, {&reference});
     m[param::unison] = 2;
     pair.render({m, drawing}, {48000, 3250, 0, quantum}, &input, both, {&bank});
+    CHECK(both.preview == single.audio);
     for (unsigned i = 0; i < quantum; ++i) {
       CHECK(std::abs(both.audio[i] - both.side[i] - single.audio[i]) < 2.e-6);
       CHECK(std::abs(both.detail[i] - both.detail_side[i] - single.detail[i]) < 2.e-6);

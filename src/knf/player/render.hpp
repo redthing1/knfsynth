@@ -110,6 +110,7 @@ class renderer {
   std::array<dsp::sample_block, limits::chain> taps;
   std::array<control_values, limits::chain> adjustments;
   std::array<source_parameters, limits::chain> settings;
+  std::array<dsp::member_audition, limits::voices> members;
   dsp::source_output buffer;
   std::array<dsp::stereo, limits::chain> lanes;
   control_values amplitude, current;

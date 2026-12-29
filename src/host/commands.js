@@ -75,6 +75,8 @@ function commands() {
             id: id(m.id),
             outlet: limits.tableFrames + (m.band === 'rest' ? 3 : 2)
           }
+        if (m.band === 'member')
+          return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 4 + m.index }
         if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
         if (m.band === 'contact') {
           const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]

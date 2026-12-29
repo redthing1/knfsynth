@@ -174,7 +174,9 @@ void choose_monitor(
   if (outlet && kind == module_kind::contact) {
     out.monitor = source_tap::detail;
     out.band_gain = {1, 0};
-  } else if (outlet && (kind == module_kind::table || kind == module_kind::bank)) {
+  } else if (
+      outlet && !out.member && (kind == module_kind::table || kind == module_kind::bank)
+  ) {
     out.monitor = source_tap::preview;
   }
 }
