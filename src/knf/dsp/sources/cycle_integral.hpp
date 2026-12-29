@@ -28,7 +28,7 @@ struct phase_arc {
   // of its highest partial, including a possible reversal inside this arc.
   cycle_moment smooth(double upper, const auto& wave) const noexcept {
     const double turns = upper * (std::abs(right - left) + std::abs(bend));
-    const auto read = [&](double u) { return wave.read(signal::fraction(at(u))); };
+    const auto read = [&](double u) { return wave(signal::fraction(at(u))); };
     if (turns < .28) {
       constexpr double offset = .28867513459481287;
       const double a = read(.5 - offset), b = read(.5 + offset);

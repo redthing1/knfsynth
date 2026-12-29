@@ -246,10 +246,24 @@ void oscillator_state::render(
   }
 
   if (wave) {
-    const auto count = step > 0 ? unsigned(std::min(double(limits::harmonics), .46 / step))
-                                : limits::harmonics;
-    wave->update(m, drawing_as<harmonic_frames>(drawing), count);
+    wave->update(m, drawing_as<harmonic_frames>(drawing), harmonic_state::count(step));
     const harmonic_voice voice(*wave, m, spread);
+    if (projector) {
+      const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
+      std::array<phase_sample, quantum> samples;
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        samples[i] = tick(i);
+      }
+      voice.project(
+          *wave,
+          send,
+          step + shift.phase.step,
+          side_rate + shift.phase.step,
+          std::span(samples).first(slice.frames),
+          out
+      );
+      return;
+    }
     voice.render(slice.frames, tick, out.audio, out.detail);
     return finish([&](unsigned, const sync_jump& change) { return voice.difference(change); });
   }

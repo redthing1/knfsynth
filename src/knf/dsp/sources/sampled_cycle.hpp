@@ -41,7 +41,7 @@ public:
     }
   }
 
-  double read(double phase) const noexcept {
+  double operator()(double phase) const noexcept {
     const double position = phase * length;
     const auto window = cycle_windows<1>::load(samples.data() + unsigned(position));
     return cycle_kernel(position)(window);

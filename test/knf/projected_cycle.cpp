@@ -45,7 +45,9 @@ void compare(spectrum& played, const spectrum& target, unsigned turns) {
   CHECK(error < 1.e-4 * power);
 }
 
-void check_cycle(module_view model, unsigned turns, const spectrum& target) {
+void check_cycle(
+    module_view model, unsigned turns, const spectrum& target, const spectrum* upper = nullptr
+) {
   const double step = double(turns) / size;
   auto m = model.values;
   m[param::width] = 0;
@@ -56,7 +58,11 @@ void check_cycle(module_view model, unsigned turns, const spectrum& target) {
     oscillator_bank bank;
     source_output out{};
     source_input input;
-    spectrum played{};
+    harmonic_state harmonics;
+    const oscillator_frame frame{
+        .harmonics = m.kind() == module_kind::wave ? &harmonics : nullptr
+    };
+    spectrum played{}, detail{};
     for (unsigned start = 0; start < 2 * size; start += quantum) {
       input.clear(quantum);
       for (unsigned i = 0; i < quantum; ++i) {
@@ -68,19 +74,57 @@ void check_cycle(module_view model, unsigned turns, const spectrum& target) {
         }
       }
 
-      bank.render({m, model.drawing}, {rate, rate * step, 0, quantum}, &input, out);
+      bank.render({m, model.drawing}, {rate, rate * step, 0, quantum}, &input, out, frame);
       if (start >= size) {
         for (unsigned i = 0; i < quantum; ++i) {
           played[start + i - size].real = out.audio[i] / size;
+          if (upper) {
+            detail[start + i - size].real = out.detail[i] / size;
+          }
         }
       }
     }
     compare(played, target, turns);
+    if (upper) {
+      compare(detail, *upper, turns);
+    }
   }
+}
+
+void split_harmonics() {
+  harmonic_frames data{};
+  for (auto& frame : data) {
+    frame[0] = .72;
+    frame[2] = .23;
+    frame[6] = .17;
+    frame[10] = .115;
+    frame[16] = .11;
+  }
+  auto m = defaults(module_kind::wave);
+  m[param::tilt] = m[param::odd] = 0;
+  m[param::split] = 6;
+  m[param::low] = 76;
+  m[param::top] = 91;
+  const auto drawing = make_drawing(data);
+  const auto part = [&](double phase, bool high) {
+    double sum = 0;
+    for (unsigned j = 0; j < data[0].size(); ++j) {
+      if ((j + 1 >= m.split()) == high) {
+        sum += data[0][j] * std::sin((j + 1) * signal::tau * phase);
+      }
+    }
+    return .92 * (high ? .91 : .76) * sum;
+  };
+
+  const auto both =
+      reference([&](double phase) { return part(phase, false) + part(phase, true); });
+  const auto upper = reference([&](double phase) { return part(phase, true); });
+  check_cycle({m, drawing}, 45, both, &upper);
 }
 } // namespace
 
 void check_projected_cycle() {
+  split_harmonics();
   const auto m = defaults(module_kind::formant);
   for (unsigned turns : {45u, 75u, 179u}) {
     const double step = double(turns) / size;

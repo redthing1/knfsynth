@@ -234,7 +234,8 @@ class formant_wave {
     const auto project = [&](const auto& wave) {
       return send.smooth(i, phase, step + phase_step, weight, packet.top(), wave);
     };
-    const double direct = table ? project(*table) : project(packet);
+    const double direct =
+        table ? project(*table) : project([&](double p) { return packet.read(p); });
     return direct ? direct * packet.read(phase) : 0.;
   }
 

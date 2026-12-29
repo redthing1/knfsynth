@@ -30,7 +30,11 @@ struct phase_projection {
   static constexpr unsigned taps = 2 * radius;
   using line = std::array<double, taps>;
 
-  line audio{}, side{};
+  struct tail {
+    line audio{}, side{};
+  };
+
+  tail full;
   double last{}, prior{}, power{}, product{}, total{};
   unsigned fill{};
 };
@@ -48,12 +52,13 @@ class projected_cycle {
     std::array<double, divisions> bends;
     double mix;
     bool active;
-    interval audio, side;
+    interval audio, side, detail, detail_side;
 
     void trace(phase_projection&, double increment, projection_band) noexcept;
   };
 
   std::array<frame, quantum> frames;
+  phase_projection::tail* detail{};
   bool enabled{};
   unsigned horizon;
 
@@ -75,15 +80,20 @@ public:
     return value(i) + lead * value.step;
   }
 
+  double direct(unsigned i) const noexcept {
+    return 1 - frames[i].mix;
+  }
+
   struct voice {
     projected_cycle* cycle;
     ramp level, pan;
     double gain;
 
+    template <bool selected = false>
     double smooth(
         unsigned i, double phase, double rate, double weight, double upper, const auto& wave
     ) const noexcept {
-      return add(i, phase, rate, weight, [&](phase_arc path) {
+      return add<selected>(i, phase, rate, weight, [&](phase_arc path) {
         return path.smooth(upper, wave);
       });
     }
@@ -96,6 +106,7 @@ public:
     ) const noexcept;
 
   private:
+    template <bool selected = false>
     double add(
         unsigned i, double p, double rate, double weight, const auto& integrate
     ) const noexcept {
@@ -113,13 +124,22 @@ public:
         const auto point = integrate(phase_arc{left, right, frame.bends[j]});
         frame.audio[j].add(point, centre);
         frame.side[j].add(point, side);
+        if constexpr (selected) {
+          frame.detail[j].add(point, centre);
+          frame.detail_side[j].add(point, side);
+        }
         left = right;
       }
-      return 1 - frame.mix;
+      return cycle->direct(i);
     }
   };
 
-  void prepare(phase_projection&, std::span<const phase_motion>, projection_band) noexcept;
+  void prepare(
+      phase_projection&,
+      std::span<const phase_motion>,
+      projection_band,
+      phase_projection::tail* split = nullptr
+  ) noexcept;
   void finish(
       phase_projection&, source_output&, unsigned n, const source_input&
   ) const noexcept;

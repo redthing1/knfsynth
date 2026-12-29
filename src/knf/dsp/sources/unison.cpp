@@ -291,27 +291,33 @@ void oscillator_bank::render(
   }
 
   std::array<phase_motion, quantum> speeds;
-  const auto modulation = [&] {
-    return motion.measure(input, std::span(speeds).first(slice.frames));
-  };
+  const auto speed = motion.measure(input, std::span(speeds).first(slice.frames));
 
   projected_cycle projected(slice.frames + slice.remaining);
-  std::optional<classic_wave> cycle;
-  const auto predict = [&](std::span<const phase_motion> speed, projection_band band) {
+  const auto predict = [&](projection_band band) {
     // sync already supplies a fractional path and its own reconstruction.
     const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
-    projected.prepare(projection, path, band);
+    projected.prepare(projection, path, band, wave ? &wave->detail : nullptr);
   };
-  if (m.kind() == module_kind::formant) {
-    const auto speed = modulation();
+  if (wave || m.kind() == module_kind::formant) {
     projection_band band;
     if (!speed.empty()) {
       const oscillator_rates rates(m, base);
-      const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
-      band = {rates.side_rate, packet.top()};
+      band.step = rates.side_rate;
+      if (wave) {
+        wave->update(
+            m, drawing_as<harmonic_frames>(model.drawing), harmonic_state::count(rates.step)
+        );
+        band.partials = std::max(1u, wave->last);
+      } else {
+        const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
+        band.partials = packet.top();
+      }
     }
-    predict(speed, band);
+    predict(band);
   }
+
+  std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
     const bool initial = classic.shape < 0;
     const auto follow = [&](double& value, double target) {
@@ -327,10 +333,9 @@ void oscillator_bank::render(
         follow(classic.duty, m.duty() * .01)
     };
 
-    const auto speed = modulation();
     const double pitch =
         !speed.empty() && controls.sine_only() ? oscillator_rates(m, base).side_rate : 0.;
-    predict(speed, {pitch});
+    predict({pitch});
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
 
@@ -338,7 +343,7 @@ void oscillator_bank::render(
   std::optional<pulse_wave> pulse;
   if (m.kind() == module_kind::pulse) {
     assert(pulses);
-    pulse.emplace(m, slice, contour, *pulses, modulation());
+    pulse.emplace(m, slice, contour, *pulses, speed);
   }
 
   double idle_frames = 0;
@@ -359,9 +364,7 @@ void oscillator_bank::render(
       table,
       events.input ? &events : nullptr,
       pulse ? &*pulse : nullptr,
-      table_motion{
-          m.kind() == module_kind::table ? modulation() : std::span<const phase_motion>{}
-      },
+      table_motion{m.kind() == module_kind::table ? speed : std::span<const phase_motion>{}},
       idle_frames,
       fresh ? launch_ticks.data() : nullptr,
       projected.active() ? &projected : nullptr,

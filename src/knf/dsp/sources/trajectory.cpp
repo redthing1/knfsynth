@@ -131,7 +131,10 @@ void projected_cycle::frame::trace(
 }
 
 void projected_cycle::prepare(
-    phase_projection& state, std::span<const phase_motion> motion, projection_band band
+    phase_projection& state,
+    std::span<const phase_motion> motion,
+    projection_band band,
+    phase_projection::tail* split
 ) noexcept {
   if (motion.empty()) {
     if (state.power || state.fill || state.last) {
@@ -139,8 +142,13 @@ void projected_cycle::prepare(
     }
     return;
   }
+  detail = split;
   for (unsigned i = 0; i < motion.size(); ++i) {
     frames[i].trace(state, motion[i].increment, band);
+    if (detail && frames[i].active) {
+      frames[i].detail = {};
+      frames[i].detail_side = {};
+    }
     enabled |= frames[i].active;
   }
 }
@@ -346,11 +354,21 @@ void projected_cycle::finish(
     std::copy_n(work.begin() + n, taps, tail.begin());
   };
 
-  filter_channel(state.audio, out.audio, &frame::audio);
-  if (out.stereo) {
-    filter_channel(state.side, out.side, &frame::side);
-  } else {
-    state.side = {};
+  const auto render = [&](phase_projection::tail& tail,
+                          sample_block& mid,
+                          sample_block& side,
+                          interval frame::* sum,
+                          interval frame::* difference) {
+    filter_channel(tail.audio, mid, sum);
+    if (out.stereo) {
+      filter_channel(tail.side, side, difference);
+    } else {
+      tail.side = {};
+    }
+  };
+  render(state.full, out.audio, out.side, &frame::audio, &frame::side);
+  if (detail) {
+    render(*detail, out.detail, out.detail_side, &frame::detail, &frame::detail_side);
   }
 }
 

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/sources/sampled_cycle.hpp"
+#include "knf/dsp/sources/trajectory.hpp"
 #include "knf/dsp/sources/voice.hpp"
 #include "knf/patch/module.hpp"
 
@@ -17,8 +19,28 @@ struct harmonic_state {
   harmonic_frames shape{};
   std::array<double, limits::harmonics> base{}, delta{}, levels{};
   double tilt{}, odd{}, morph{-1}, scale{};
-  unsigned roll{};
+  unsigned roll{}, last{};
 
+  // two readers share the clock. each keeps just the harmonics on its side
+  // of the split, so changing either gain never rebuilds the drawing.
+  struct band {
+    sampled_cycle<limits::harmonics> cycle;
+    unsigned highest{};
+
+    void prepare(std::span<const double> amplitudes, unsigned start) noexcept;
+  };
+
+  band lower, upper;
+  phase_projection::tail detail;
+  static constexpr unsigned unset = limits::harmonics + 1;
+  unsigned partition{unset};
+
+  static unsigned count(double step) noexcept {
+    return step > 0 ? unsigned(std::min(double(limits::harmonics), .46 / step))
+                    : limits::harmonics;
+  }
+
+  void prepare(unsigned split) noexcept;
   void update(const control_values&, const harmonic_frames&, unsigned count) noexcept;
 };
 
@@ -82,6 +104,14 @@ public:
     }
   }
 
+  void project(
+      harmonic_state&,
+      const projected_cycle::voice&,
+      double step,
+      double side_rate,
+      std::span<phase_sample>,
+      source_output&
+  ) const noexcept;
   sync_delta difference(const sync_jump&) const noexcept;
 };
 
