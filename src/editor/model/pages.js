@@ -33,6 +33,11 @@ const stack = { pages: [tone, unison], shared: ['level', 'pan', 'depth'] }
 const table = { ...stack, pages: [...stack.pages, scan, groupScan] }
 const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
 
+export function scopeMode(source, view) {
+  if (view === 'warp' && source.kind === 'table') return view
+  if ((view === 'spectrum' || view === 'peak') && 'peakGain' in source) return view
+}
+
 export function pagesFor(m) {
   if (m?.kind === 'body') return body
   if (m?.kind === 'table') return table

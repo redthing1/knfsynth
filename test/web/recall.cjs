@@ -603,10 +603,18 @@ test('an oscillator page follows its engine and older comparisons still open on 
   const v = state(s)
   const id = s.p.parts[0].sources[0].id
   v.pages = new Map([[id, 'scan']])
-  for (const mode of [true, 'edit']) {
-    v.frames[id + '.peaks'] = mode
+  for (const mode of ['spectrum', 'peak', 'warp']) {
+    v.frames[id + '.scope'] = mode
     const view = capture(s, v, 'Desk')
-    a.equal(read(comparison(s, view)).v.frames[id + '.peaks'], mode)
+    a.equal(read(comparison(s, view)).v.frames[id + '.scope'], mode)
+  }
+  for (const [saved, mode] of [
+    [true, 'spectrum'],
+    ['edit', 'peak']
+  ]) {
+    const view = capture(s, v, 'Desk')
+    view.frames = { [id + '.peaks']: saved }
+    a.equal(read(comparison(s, view)).v.frames[id + '.scope'], mode)
   }
   const view = capture(s, v, 'Desk')
   const page = () => read(comparison(s, view)).v.pages.get(id)

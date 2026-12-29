@@ -1,5 +1,6 @@
 import { peakControls, warpControls } from '../../knf/patch/catalog.js'
 import { icon, mark, pressed, row, short, span } from '../fabric/elements.js'
+import { scopeMode } from '../model/pages.js'
 import { incoming } from '../model/patch.js'
 import { editor, val } from '../workspace/context.js'
 import { plotField } from '../workspace/controls.js'
@@ -10,8 +11,8 @@ import { warpEditor } from './table/warp.js'
 
 export function sourceScope(plot, source, trace, before) {
   const state = editor.view.frames
-  const id = source.id + '.' + source.kind + '.scope'
-  const mode = () => state[id]
+  const id = source.id + '.scope'
+  const mode = () => scopeMode(source, state[id])
   const warping = () => mode() === 'warp'
   const peaking = () => mode() === 'peak'
   const bars = () => peaking() || mode() === 'spectrum'

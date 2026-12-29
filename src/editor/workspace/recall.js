@@ -1,13 +1,8 @@
-import {
-  shapes,
-  motionTargets,
-  defs,
-  limits as patchLimits
-} from '../../knf/patch/catalog.js'
+import { shapes, motionTargets, defs, limits as patchLimits } from '../../knf/patch/catalog.js'
 import { canHold } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
-import { pagesFor } from '../model/pages.js'
+import { pagesFor, scopeMode } from '../model/pages.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents, isSource } from '../model/patch.js'
 
@@ -150,8 +145,10 @@ function apply(s, v, r) {
     const [id, suffix] = key.split('.')
     if (!editors.has(id)) continue
     if (!suffix && [0, 1, 2].includes(x)) v.frames[id] = x
-    else if (suffix === 'peaks' && (x === true || x === 'edit')) v.frames[key] = x
-    else if (
+    else if (suffix === 'scope' || suffix === 'peaks') {
+      const mode = suffix === 'scope' ? x : x === true ? 'spectrum' : x === 'edit' ? 'peak' : null
+      if (scopeMode(s.byId.get(id), mode)) v.frames[id + '.scope'] = mode
+    } else if (
       suffix === 'mode' &&
       axes.includes(x?.mode) &&
       Number.isInteger(x.i) &&
