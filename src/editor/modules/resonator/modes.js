@@ -1,28 +1,19 @@
 import { math } from '../../../host/wasm/module.js'
 import { limits, fields } from '../../../knf/patch/catalog.js'
-import { number } from '../../fabric/controls.js'
 import { cmd, row, span } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
-import { freq, ms, Parameter } from '../../fabric/parameter.js'
+import { freq, ms } from '../../fabric/parameter.js'
 import { canvas, svg } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
 import { notes } from '../../model/notes.js'
 import { axes, modeUnits } from '../../model/resonator.js'
-import {
-  editor,
-  modeSelection,
-  rememberMode,
-  part,
-  signal,
-  val,
-  soundingPitch
-} from '../../workspace/context.js'
+import { editor, part, signal, val, soundingPitch } from '../../workspace/context.js'
 import { choice, segments } from '../../workspace/controls.js'
-import { listenAcross } from '../../workspace/listen_path.js'
-import { tap, followSelection } from '../../workspace/listening.js'
+import { tap } from '../../workspace/listening.js'
 import { activePlot, live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { drawBars, drawingNumber, tuningScale } from '../drawing.js'
+import { modePicker } from './selection.js'
 
 const count = limits.modes
 const bottom = Math.log2(limits.modeShorten)
@@ -64,11 +55,11 @@ export function measure(m, info, pair = false) {
   const key = soundingPitch(part(m.id), info)
   const rows = math.resonances(model, key)
   const other = pair ? math.resonances(model, key, true) : null
-  return { rows, other, decay: model.decay }
+  return { rows, other, decay: model.decay, model }
 }
 
 function details(ring) {
-  return freq(ring.frequency) + ' · ' + ms(ring.decay)
+  return freq(ring.frequency) + ' · ' + ms(ring.duration)
 }
 
 function indicator() {
@@ -79,7 +70,7 @@ function indicator() {
     meter,
     show(axis, ring) {
       const hz = freq(ring.frequency)
-      const time = ms(ring.decay)
+      const time = ms(ring.duration)
       meter.classList.toggle('duration', axis === 'Ring')
       if (pitch.textContent !== hz) pitch.textContent = hz
       if (length.textContent !== time) length.textContent = time
@@ -87,19 +78,7 @@ function indicator() {
   }
 }
 
-function toolbar(m, v, choose, description, ring) {
-  const selected = new Parameter({
-    name: 'Resonance number',
-    min: 1,
-    max: count,
-    step: 1,
-    initial: v.i + 1,
-    change: (p) => choose(p.value - 1)
-  })
-  const index = live(number(selected, { format: (n) => '#' + n }), () => {
-    if (!selected.editing) selected.set(v.i + 1, true)
-  })
-  index.classList.add('mode-number')
+function toolbar(m, v, index, description, ring) {
   const edit = span('mode-amount')
   function amount() {
     const field = values[v.mode]
@@ -120,7 +99,6 @@ function toolbar(m, v, choose, description, ring) {
   amount()
   const sections = segments('Edit resonances', axes, v.mode, (name) => {
     v.mode = name
-    rememberMode(m, v)
     amount()
     refresh()
   })
@@ -157,12 +135,9 @@ function context(m, plot, v, choose) {
 }
 
 export function resonator(m) {
-  const v = modeSelection(m)
   const data = () => val(m, 'modes')
-  const plot = canvas(
-    'Drag to draw · Shift for one mode · M to listen',
-    'mode-bars'
-  )
+  const plot = canvas('Drag to draw · Shift for one mode · M to listen', 'mode-bars')
+  const { view: v, choose, index } = modePicker(m, plot)
   const legend = indicator()
   const width = 360 / count
   const band = svg('rect', { width, height: 100, class: 'mode-focus' })
@@ -201,23 +176,11 @@ export function resonator(m) {
       const ring = measured.rows[i]
       let point = pos
       if (v.mode === 'Level') point = y(field.position(ring.level * 100))
-      if (v.mode === 'Ring') point = y(field.position((100 * ring.decay) / measured.decay))
+      if (v.mode === 'Ring') point = y(field.position((100 * ring.duration) / measured.decay))
       const offset = 'translate(0 ' + point.toFixed(3) + ')'
       if (mark.getAttribute('transform') !== offset) mark.setAttribute('transform', offset)
     }
   }
-  function choose(i) {
-    if (i === v.i) return
-    v.i = i
-    rememberMode(m, v)
-    followSelection(m, 'mode')
-    refresh()
-  }
-  listenAcross(plot, m, 'mode', {
-    at: (x) => Math.min(count - 1, Math.floor(count * x)),
-    current: () => v.i,
-    select: choose
-  })
   const ring = (i) => (measured || measure(m)).rows[i]
   live(plot, () => paint(null))
   activePlot(plot, m, paint)
@@ -229,5 +192,5 @@ export function resonator(m) {
     brush: (i) => ({ ...values[v.mode], initial: values[v.mode].get(data(), i) })
   })
   context(m, plot, v, choose)
-  return [plot, toolbar(m, v, choose, legend.meter, ring)]
+  return [plot, toolbar(m, v, index, legend.meter, ring)]
 }

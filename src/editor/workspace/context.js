@@ -142,11 +142,7 @@ export function stackSelection(m) {
 
 // keep the selected ring when comparing the two strokes.
 export function modeSelection(m) {
-  return editor.view.frames[m.id + '.mode'] || { mode: axes[0], i: 0 }
-}
-
-export function rememberMode(m, view) {
-  editor.view.frames[m.id + '.mode'] = view
+  return (editor.view.frames[m.id + '.mode'] ??= { mode: axes[0], i: 0 })
 }
 
 export function playsContacts(m) {

@@ -9,7 +9,12 @@ const { addPart, insert } = require('../../src/editor/model/compose.js')
 const { copy, lookup } = require('../../src/editor/model/patch.js')
 const { notes } = require('../../src/editor/model/notes.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
-const { modeUnits, alignments, resonanceScale } = require('../../src/editor/model/resonator.js')
+const {
+  modeUnits,
+  alignments,
+  resonanceScale,
+  contactNodes
+} = require('../../src/editor/model/resonator.js')
 const { difference } = require('./support/stereo.cjs')
 
 test('each ring follows the key, stretch and damping with independent tuning and decay', () => {
@@ -30,6 +35,59 @@ test('each ring follows the key, stretch and damping with independent tuning and
   const damped = math.resonances(m)
   assert.equal(damped[0].decay, 360)
   assert.ok(damped[2].decay < changed[2].decay)
+})
+
+test('the contact view finds protected notes in all four surfaces', () => {
+  const m = create('body', 'n1', 'Shell', { tune: 255, decay: 1200, damp: 0, press: 90 })
+  for (m.mode of [0, 1, 2, 3]) {
+    for (let i = 0; i < limits.modes; ++i) {
+      const power = math.touchProfile(m.mode, i)
+      const nodes = contactNodes(power)
+      assert.ok(nodes.length)
+      for (const x of nodes) {
+        m.spot = x * 100
+        const row = math.resonances(m)[i]
+        assert.ok(row.duration > 0.999 * row.decay)
+      }
+      m.spot = (100 * power.indexOf(Math.max(...power))) / (power.length - 1)
+      assert.ok(math.resonances(m)[i].duration < 22)
+    }
+  }
+  assert.deepEqual(contactNodes(math.touchProfile(0, 1)), [0, 0.5, 1])
+  const [rim] = contactNodes(math.touchProfile(2, 3))
+  assert.ok(Math.abs(rim - 0.43565) < 0.0001)
+})
+
+test('the strike, the hand on A and the felt on B have independent effects', () => {
+  const m = create('body', 'n1', 'Skins', {
+    mode: 2,
+    partner: 1,
+    spot: 0,
+    press: 70,
+    damp: 0,
+    decay: 1250
+  })
+  const a = math.resonances(m)
+  const b = math.resonances(m, 60, true)
+  assert.deepEqual(
+    a.map((r) => Math.round(r.duration)),
+    [41, 1250, 1250, 41, 1250, 1250, 1250, 1250]
+  )
+  m.breadth = 35
+  const wide = math.resonances(m)
+  assert.ok(wide[1].duration < a[1].duration)
+  assert.ok(wide[0].duration > a[0].duration)
+  assert.deepEqual(math.resonances(m, 60, true), b)
+  m.felt = 88
+  assert.deepEqual(math.resonances(m), wide)
+  assert.ok(math.resonances(m, 60, true).every((r) => r.duration < 22))
+  m.position = 92
+  const changed = math.resonances(m)
+  assert.notEqual(changed[0].level, a[0].level)
+  assert.deepEqual(
+    changed.map((r) => r.duration),
+    wide.map((r) => r.duration)
+  )
 })
 
 test('a second geometry can line up with the third partial of the first', () => {

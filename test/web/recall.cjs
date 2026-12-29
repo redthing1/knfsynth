@@ -591,10 +591,16 @@ test('following a destination keeps visible controls and opens hidden ones', () 
   }
   const body = pagesFor({ kind: 'body' })
   for (const [current, key, expected] of [
-    [0, 'felt', 1],
-    [1, 'mode', 1],
-    [1, 'mix', 1],
-    [1, 'tune', 0]
+    [0, 'felt', 2],
+    [2, 'mode', 2],
+    [2, 'mix', 2],
+    [2, 'tune', 0],
+    [2, 'press', 1],
+    [0, 'spot', 1],
+    [0, 'breadth', 1],
+    [1, 'damp', 1],
+    [1, 'decay', 1],
+    [1, 'position', 0]
   ]) {
     a.equal(pageForField(body, current, key), expected)
   }

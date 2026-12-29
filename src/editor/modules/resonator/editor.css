@@ -185,3 +185,67 @@
     gap: 4px;
   }
 }
+
+.knf .touch-plots {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  gap: 9px;
+}
+.touch-plots .touch-map {
+  flex: 1.65;
+  --grid-x: 25%;
+}
+.touch-map .touch-surface {
+  fill: color-mix(in srgb, var(--ink) 13%, transparent);
+  stroke: color-mix(in srgb, var(--ink) 78%, transparent);
+  stroke-width: 1.2;
+}
+.touch-map .touch-area {
+  fill: var(--ink);
+  stroke: none;
+  opacity: 0.19;
+}
+.touch-map .touch-nodes {
+  stroke: var(--knf-muted);
+}
+.touch-map .touch-line {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.touch-map .touch-played,
+.touch-bars .touch-energy {
+  stroke: var(--knf-gold);
+  stroke-width: 2;
+}
+.touch-bars .column.upper {
+  fill: var(--ink);
+}
+.knf .touch-tools {
+  font-weight: var(--knf-weight);
+  color: var(--knf-muted);
+  font-size: var(--knf-compact);
+  font-variant-numeric: tabular-nums;
+}
+.touch-tools .touch-caption {
+  flex: 1;
+  padding-left: 5px;
+}
+.touch-tools .touch-detail {
+  flex: none;
+  text-align: right;
+  min-width: 108px;
+}
+@container (max-width: 372px) {
+  .touch-tools .touch-caption {
+    display: none;
+  }
+  .knf .touch-tools {
+    display: flex;
+    justify-content: space-between;
+  }
+  .touch-tools .touch-detail {
+    min-width: 0;
+  }
+}

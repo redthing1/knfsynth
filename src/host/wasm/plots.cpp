@@ -756,14 +756,27 @@ const double* resonances(double key, bool partner) KNF_EXPORT(resonances) {
   if (partner) {
     tuning = tuning.companion(m);
   }
-  static std::array<double, 3 * limits::modes> view;
+  static std::array<double, 4 * limits::modes> view;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const auto mode = tuning.mode(modes, i);
-    view[3 * i] = mode.frequency;
-    view[3 * i + 1] = mode.decay;
-    view[3 * i + 2] = mode.level;
+    view[4 * i] = mode.frequency;
+    view[4 * i + 1] = mode.decay;
+    view[4 * i + 2] = mode.level;
+    view[4 * i + 3] = mode.duration();
   }
   return view.data();
+}
+
+const double* touch_profile(unsigned mode, unsigned count) KNF_EXPORT(touch_profile) {
+  static std::array<double, 513> shape;
+  if (mode >= limits::modes || count > shape.size() || count < 2) {
+    return nullptr;
+  }
+  const auto geometry = dsp::surface(unsigned(read(module_kind::body).mode()));
+  for (unsigned i = 0; i < count; ++i) {
+    shape[i] = dsp::contact_weight(geometry, mode, double(i) / (count - 1), 0);
+  }
+  return shape.data();
 }
 
 const double* string_modes(double key, double rate, unsigned count) KNF_EXPORT(string_modes) {

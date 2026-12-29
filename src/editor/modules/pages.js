@@ -10,10 +10,11 @@ import { live, refresh } from '../workspace/live.js'
 import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
+import { touch } from './resonator/touch.js'
 import { taps } from './taps.js'
 import { place, absorption } from './room.js'
 
-const views = { unison, wires, pair: bodyPair, taps, place, absorption }
+const views = { unison, wires, touch, pair: bodyPair, taps, place, absorption }
 
 function badge(button, m, id) {
   if (id === 'unison') {

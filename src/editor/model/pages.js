@@ -5,7 +5,8 @@ import {
   waveSpread,
   tapFields,
   tableTravel,
-  bridgeControls
+  bridgeControls,
+  touchControls
 } from '../../knf/patch/catalog.js'
 import { isGroupControl } from './scans.js'
 
@@ -33,6 +34,13 @@ const groupScan = {
   dials: [...scan.dials, 'spreadX', 'spreadY'],
   owns: isGroupControl
 }
+const touch = {
+  id: 'touch',
+  label: 'Touch',
+  dials: ['spot', 'press', 'breadth', 'decay', 'damp'],
+  owns: (k) => Object.hasOwn(touchControls, k),
+  also: ['mode', 'decay', 'damp']
+}
 const pair = {
   id: 'pair',
   label: 'Pair',
@@ -51,7 +59,7 @@ const wires = {
 const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
-const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
+const body = { pages: [{ id: 'modes', label: 'Modes' }, touch, pair], shared: ['mix'] }
 const room = {
   pages: [
     { id: 'room', label: 'Time' },

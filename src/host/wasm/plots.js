@@ -257,15 +257,17 @@ export function plots(api) {
   function resonances(m, key = 60, partner = false) {
     set('body', m)
     writeModes(m.modes)
-    return modeList(api.resonances(key, partner), limits.modes)
+    return modeList(api.resonances(key, partner), limits.modes, 4)
   }
 
-  function modeList(pointer, length) {
+  function modeList(pointer, length, stride = 3) {
     if (!pointer) throw Error('Invalid resonance preview')
     const start = pointer / 8
     return Array.from({ length }, (_, i) => {
-      const j = start + i * 3
-      return { frequency: values[j], decay: values[j + 1], level: values[j + 2] }
+      const j = start + i * stride
+      const mode = { frequency: values[j], decay: values[j + 1], level: values[j + 2] }
+      if (stride === 4) mode.duration = values[j + 3]
+      return mode
     })
   }
 
@@ -595,6 +597,12 @@ export function plots(api) {
     protect: api.protect,
     stepTime: api.step_time,
     resonances,
+    touchProfile(mode, index, count = 241) {
+      set('body', {mode})
+      const pointer = api.touch_profile(index, count)
+      if (!pointer) throw Error('Invalid contact profile')
+      return values.slice(pointer / 8, pointer / 8 + count)
+    },
     stringModes(m, key, rate, count) {
       bind()
       set('string', m)

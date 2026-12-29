@@ -46,3 +46,21 @@ export function alignments(targets, source, interval) {
     .filter(({ interval: v }) => v >= defs.body.interval.min && v <= defs.body.interval.max)
     .sort((a, b) => Math.abs(a.interval - interval) - Math.abs(b.interval - interval))
 }
+
+// fit each valley between samples so a one-third touch can silence the first
+// two harmonics without eating into the third.
+export function contactNodes(profile) {
+  const last = profile.length - 1
+  const nodes = []
+  if (profile[0] < 1e-8) nodes.push(0)
+  for (let i = 1; i < last; i++) {
+    const a = profile[i - 1],
+      b = profile[i],
+      c = profile[i + 1]
+    if (b > a || b >= c) continue
+    const offset = (0.5 * (a - c)) / (a + c - 2 * b)
+    nodes.push((i + offset) / last)
+  }
+  if (profile[last] < 1e-8) nodes.push(1)
+  return nodes
+}
