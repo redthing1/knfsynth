@@ -14,7 +14,7 @@ import {
   signal,
   part,
   tint,
-  get,
+  getSource,
   editor,
   soundingPitch
 } from '../../workspace/context.js'
@@ -134,7 +134,7 @@ export function filterBody(m, big) {
   const ghost = g.trace('other-filter')
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
-  if (targets.length) tint(g, get(targets[0].from))
+  if (targets.length) tint(g, getSource(targets[0].from))
   let other, saved
   function paint(controls, key = soundingPitch(part(m.id)), played) {
     const rate = editor.audio?.sampleRate || 48000

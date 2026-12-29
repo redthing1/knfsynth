@@ -1,9 +1,9 @@
-import { audioLinks, fixed, defs } from '../../knf/patch/catalog.js'
+import { audioLinks, defs } from '../../knf/patch/catalog.js'
 import { span, marker } from '../fabric/elements.js'
 import { groups } from '../model/groups.js'
 import { bandName } from '../model/outlets.js'
 import { media } from '../model/material.js'
-import { chainNodes, constituents, partEnabled, read, signalChain } from '../model/patch.js'
+import { chainNodes, constituents, partEnabled, read, signalChain, signals } from '../model/patch.js'
 import { color } from '../workspace/context.js'
 
 export function path(p, b, pad, stroke = 'both') {
@@ -100,7 +100,7 @@ export function details(data) {
   }
   for (const part of parts) for (const m of constituents(part)) targets.set(m.id, [part, m])
   for (const m of mods) targets.set(m.id, [null, m])
-  for (const m of [...mods, ...fixed]) {
+  for (const m of signals({ mods, bus: processor ? [processor] : [] }, true)) {
     const destinations = []
     const repeated = parts.filter((b) => b.rule === m.id)
     if (repeated.length) destinations.push('Repeat ' + repeated.map((b) => b.name).join(' + '))

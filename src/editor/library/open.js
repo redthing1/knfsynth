@@ -3,7 +3,7 @@ import { meterName, stepLabel } from '../model/meter.js'
 import { div, marker, short, span, textButton } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
-import { modules, paths, spec } from '../model/patch.js'
+import { modules, motionSource, paths, signals, spec } from '../model/patch.js'
 import { color, editor, get } from '../workspace/context.js'
 import { follow, open, openPart, selectPad } from '../workspace/navigation.js'
 import { phrase } from './phrase.js'
@@ -33,11 +33,11 @@ function kit(patch, visit) {
 function movements(patch, visit) {
   const nodes = new Map([...modules(patch), ...fixed].map((m) => [m.id, m]))
   const buttons = []
-  for (const m of [...patch.mods, ...fixed]) {
+  for (const m of signals(patch, true)) {
     const destinations = new Set()
     const links = paths(patch, m.id)
     for (const link of links) {
-      if (link.from !== m.id) destinations.add('× ' + nodes.get(link.from).name)
+      if (link.from !== m.id) destinations.add('× ' + motionSource(nodes.get(link.from)).name)
       else {
         const target = nodes.get(link.to)
         destinations.add(target.name + ' · ' + spec(patch, target, link.key).name)

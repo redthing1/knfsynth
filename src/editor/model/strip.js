@@ -2,7 +2,7 @@ import { filterEngines, carries, limits, groupPath } from '../../knf/patch/catal
 import { Parameter } from '../fabric/parameter.js'
 import { available, interval } from './assignment.js'
 import { addMod, route } from './compose.js'
-import { address, paths, title, spec, targetTypes, clamp, unique } from './patch.js'
+import { address, motionSource, paths, title, spec, targetTypes, clamp, unique } from './patch.js'
 
 // The working strip, a relative edit and a macro have different lifetimes.
 // Only a named view or a musical change becomes part of the patch.
@@ -34,7 +34,7 @@ function macroTargets(s, m) {
     const target = s.byId.get(link.to)
     keys.add(target.kind === 'combine' ? target.name : spec(s.p, target, link.key).name)
     const path = title(s.p, target, link.key)
-    names.push(link.via === m.id ? s.byId.get(link.from).name + ' → ' + path : path)
+    names.push(link.via === m.id ? motionSource(s.byId.get(link.from)).name + ' → ' + path : path)
   }
   const fields = [...keys].join(' · ')
   const count = keys.size > 2 || (keys.size === 2 && fields.length > 15)

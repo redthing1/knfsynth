@@ -3,7 +3,7 @@ import { envelopes, routeDepth } from '../../knf/patch/catalog.js'
 import { interval, sourceRange, transfer } from './assignment.js'
 import { contour } from './contour.js'
 import { envelopeShape, envelopeTrace } from './envelope_shape.js'
-import { spec } from './patch.js'
+import { motionSource, spec } from './patch.js'
 
 export const hasMotion = (m) => envelopes.includes(m.kind) || m.kind === 'lfo'
 
@@ -34,7 +34,7 @@ function motionInput(s, link, m) {
       slope: at,
       start: () => 0
     }
-  const limits = sourceRange(s, s.byId.get(link.from))
+  const limits = sourceRange(s, motionSource(s.byId.get(link.from)))
   const amount = s.val(link, 'amount')
   return {
     key: 'viaAmount',

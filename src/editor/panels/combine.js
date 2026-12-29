@@ -1,7 +1,7 @@
 import { $, div, span, short, marker } from '../fabric/elements.js'
 import { inputRange, sourceRange } from '../model/assignment.js'
 import { incoming } from '../model/patch.js'
-import { editor, get, color, tint, signal, param } from '../workspace/context.js'
+import { editor, getSource, color, tint, signal, param } from '../workspace/context.js'
 import { number, knob, choice } from '../workspace/controls.js'
 import { live, activePlot } from '../workspace/live.js'
 
@@ -22,7 +22,7 @@ function meter() {
 
 function operand(m, key, label) {
   const links = incoming(editor.session.p, m.id, key)
-  const source = links.length && get(links[0].from)
+  const source = links.length && getSource(links[0].from)
   const value = param(m, key)
   const offset = number(m, key, { format: (x) => (x < 0 ? '' : '+') + value.format(x) })
   const reading = meter()
