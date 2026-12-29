@@ -4,6 +4,7 @@ const { addPart, insert, replace } = require('../../../src/editor/model/compose.
 const { chainNodes, copy, uid } = require('../../../src/editor/model/patch.js')
 const { build } = require('../../../src/editor/model/create.js')
 const { media } = require('../../../src/editor/model/material.js')
+const { sharedEffects } = require('../../../src/knf/patch/catalog.js')
 const rate = 48000
 const rms = (s) => Math.sqrt(s.reduce((sum, x) => sum + x * x, 0) / s.length)
 const db = (x) => 20 * Math.log10(Math.max(1e-12, x))
@@ -24,8 +25,11 @@ function filter(m, key, sr, input) {
     { a: 0.1, d: 0.1, s: 100, level: 0, pan: -100 }
   )
   if (Array.isArray(m)) {
-    layer.fx = copy(m)
-    for (const node of chainNodes(layer.fx)) node.id = uid(patch)
+    const stages = copy(m)
+    const nodes = chainNodes(stages)
+    if (nodes.some((node) => sharedEffects.includes(node.kind))) patch.bus = stages
+    else layer.fx = stages
+    for (const node of nodes) node.id = uid(patch)
   } else {
     const effect = insert(patch, layer, m.kind)
     Object.assign(effect, m, { id: effect.id })

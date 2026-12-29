@@ -139,6 +139,16 @@
 .combined-response {
   --ink: var(--knf-signal);
 }
+/* Leave enough height for the controls below a wide series plot. */
+@container editors (width >= 715px) and (height >= 320px) and (height < 396px) {
+  .board:has(> .combined-response.series) {
+    grid-template-rows: calc(100cqh - var(--one-editor) - var(--knf-gap) - 1px);
+    grid-auto-rows: var(--one-editor);
+  }
+  .board > .module.combined-response.series {
+    min-height: 0;
+  }
+}
 /* when two rows fit, keep the response and its first mixer above
    the scrolling filters. short windows keep the ordinary one-row flow. */
 @container editors (width >= 715px) and (height >= 396px) {
@@ -219,6 +229,10 @@
 .plot .filter-tick {
   stroke: var(--knf-label);
   stroke-width: 2.5;
+}
+.knf .combined-response .node-button.selected {
+  color: var(--knf-panel);
+  background: var(--knf-ink);
 }
 .knf .combined-response .node-button.preview,
 .plot.filter-result .node.preview {

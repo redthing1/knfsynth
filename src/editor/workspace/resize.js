@@ -133,7 +133,10 @@ function resizeSurface(selected) {
   function track() {
     width = editors.clientWidth
     height = editors.clientHeight
-    const node = $('[data-module].current', editors)
+    // Opening Response can itself resize the rack. Keep its graph in view
+    // until the player scrolls down to work on an individual processor.
+    const graph = editors.scrollTop === 0 && $('.combined-response', editors)
+    const node = graph || $('[data-module].current', editors)
     anchor = null
     if (!node) return
     const area = editorRegion(node)

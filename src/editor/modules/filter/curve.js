@@ -54,7 +54,9 @@ export function response(model, key, rate, cut, inspect, played) {
 
 export function ringing(plot) {
   const mark = plot.trace('ring-pitch')
-  return (cut, { cutoff, ring }) => {
+  return (cut, tuning) => {
+    if (!tuning) return mark('')
+    const { cutoff, ring } = tuning
     const x = (360 * cut.fraction(ring)).toFixed(2)
     mark(ring >= cut.min && ring <= cut.max ? 'M' + x + ' 0V100' : '')
     return freq(cutoff) + (ring ? ' · Ring ' + notes.format(ring) : '')

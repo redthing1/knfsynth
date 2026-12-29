@@ -1,9 +1,10 @@
-import { filterEngines, splitInputs } from '../../knf/patch/catalog.js'
+import { fields, filterEngines, splitInputs } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { chainNodes } from './patch.js'
 
+const responseControl = { eq: 'depth', phaser: 'cut', convolve: 'pitch' }
 export const isFilter = (m) =>
-  filterEngines.includes(m.kind) || m.kind === 'eq' || m.kind === 'phaser'
+  filterEngines.includes(m.kind) || Object.hasOwn(responseControl, m.kind)
 
 // a split has a single input. independent sends, different sources and
 // processors without a transfer function end a comparable run of filters.
@@ -33,8 +34,40 @@ export function filterPath(patch, anchor, read = (m, key) => m[key]) {
   const filters = nodes.filter(isFilter)
   const splits = nodes.filter((m) => m.kind === 'parallel')
   if (!filters.length || (filters.length === 1 && !splits.length)) return
-  const fields = filters.map((m) => m.id + (m.kind === 'eq' ? '.depth' : '.cut'))
-  return { stages, filters, splits, fields }
+  const paths = filters.map((m) => m.id + '.' + (responseControl[m.kind] ?? 'cut'))
+  return { stages, filters, splits, fields: paths }
+}
+
+// A moving cutoff changes just a few samples of a neighbour's spectrum.
+// Keep one grid per impulse and measure only the new frequencies. The join
+// multiplies its first curve in place, so the retained pairs are private.
+export function impulseSampler(measure) {
+  let model, rate, samples
+  return (next, hz, sr) => {
+    const reuse =
+      model &&
+      rate === sr &&
+      model.recording === next.recording &&
+      fields.convolve.every((key) => model[key] === next[key])
+    const missing = reuse ? hz.filter((f) => !samples.has(f)) : hz
+    const fresh = missing.length && measure(next, missing, sr)
+    const curve = new Float32Array(hz.length * 2)
+    const table = new Map()
+    let j = 0
+    for (const [i, f] of hz.entries()) {
+      let pair = reuse && samples.get(f)
+      if (!pair) {
+        pair = [fresh[j], fresh[j + 1]]
+        j += 2
+      }
+      table.set(f, pair)
+      curve.set(pair, 2 * i)
+    }
+    samples = table
+    model = { ...next }
+    rate = sr
+    return { curve, depth: 0 }
+  }
 }
 
 // keep phase until the last join. two paths of equal magnitude can cancel.

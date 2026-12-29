@@ -1,14 +1,14 @@
-import { eqBands, fields, splitInputs } from '../../../knf/patch/catalog.js'
+import { defs, eqBands, fields, splitInputs } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
 import { canvas, fill } from '../../fabric/plot.js'
 import { $, cmd, div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
 import { menu } from '../../fabric/controls.js'
-import { freq } from '../../fabric/parameter.js'
+import { freq, Parameter } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
-import { filterPath, responseOf } from '../../model/filter_path.js'
+import { filterPath, impulseSampler, responseOf } from '../../model/filter_path.js'
 import { chain } from '../../model/chain.js'
 import { editor, param, part, signal, soundingPitch, val } from '../../workspace/context.js'
-import { drag } from '../../workspace/controls.js'
+import { axisMotion, drag } from '../../workspace/controls.js'
 import { insertButton, splitSeries } from '../../workspace/insert_actions.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
@@ -18,6 +18,7 @@ import { frequencyGrid, responseLine, responseTick, filterDrag, probe, ringing }
 import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
 import { phaserPoints } from '../phaser.js'
+import { recordingFor } from '../recording.js'
 
 function topology({ stages, splits }) {
   if (!splits.length) return 'Series'
@@ -62,6 +63,12 @@ function bandMenu(m, name) {
 }
 
 function makeControl(m, plot, index) {
+  if (m.kind === 'convolve') {
+    const button = short('Select ' + m.name, m.name, () => highlight(m.id), 'node-button')
+    button.dataset.jump = m.id
+    const sample = impulseSampler((model, hz, rate) => math.filterStage(model, hz, 60, rate).curve)
+    return { m, button, sample, tune: param(m, 'pitch'), trim: param(m, 'trim') }
+  }
   const handle = plot.handle(m.name, 'node filter-point')
   handle.element.textContent = index + 1
   const name = index + 1 + ' ' + m.name
@@ -84,7 +91,7 @@ function makeControl(m, plot, index) {
 }
 
 function graph(path) {
-  const plot = canvas('Drag a number to adjust that filter', 'filter-result')
+  const plot = canvas('Drag a filter number or the selected impulse', 'filter-result')
   plot.trace('gate-line')('M0 40H360')
   const label = ringing(plot)
   const area = plot.trace('shade')
@@ -92,24 +99,42 @@ function graph(path) {
   const line = plot.trace()
   const tick = plot.trace('filter-tick')
   const inspect = probe(plot)
-  const controls = path.filters.map((m, i) => makeControl(m, plot, i))
-  const handles = plotHandles(plot, controls)
+  let index = 0
+  const controls = path.filters.map((m) => {
+    const c = makeControl(m, plot, index)
+    if (c.handle) index++
+    return c
+  })
+  const numbered = controls.filter((c) => c.handle)
+  const impulses = new Map(controls.filter((c) => c.sample).map((c) => [c.m, c.sample]))
+  const handles = plotHandles(plot, numbered)
+  const axis = new Parameter(defs.filter.cut)
   const owner = part(path.filters[0].id)
   let current = controls[0],
     over,
     frame
 
+  function target(p) {
+    if (!numbered.length) return current
+    const best = handles.closest(current.handle ? current : numbered[0], p)
+    // When the impulse is selected its whole curve moves. A numbered
+    // handle is still directly accessible without changing selection first.
+    if (current.handle) return best
+    const { x, y } = best.grip
+    return Math.hypot((x - p.x) * p.w, (y - p.y) * p.h) < 14 ? best : current
+  }
+
   function preview(c) {
     if (over === c || plot.hasAttribute('data-active')) return
     over = c
     for (const item of controls) {
-      item.handle.element.classList.toggle('preview', item === over)
+      item.handle?.element.classList.toggle('preview', item === over)
       item.button.classList.toggle('preview', item === over)
     }
     draw(frame)
   }
   for (const c of controls) {
-    for (const target of [c.button, c.handle.element]) {
+    for (const target of [c.button, c.handle?.element].filter(Boolean)) {
       target.addEventListener('pointerenter', (e) => {
         if (!e.buttons) preview(c)
       })
@@ -138,11 +163,13 @@ function graph(path) {
       if (split.id === 'stripes') points.push(...phaserPoints(model, rate))
       else points.push({ cutoff: model.cut })
     }
-    for (const { m, band } of controls) {
+    for (const { m, band, sample } of controls) {
       const model = { kind: m.kind }
       for (const key of fields[m.kind]) model[key] = read(m, key)
       models.set(m, model)
-      if (band) {
+      if (sample) {
+        model.recording = recordingFor(m)
+      } else if (band) {
         for (const b of eqBands) {
           const point = { cutoff: Math.min(rate * 0.48, model[b.freq]) }
           points.push(point)
@@ -158,10 +185,10 @@ function graph(path) {
         points.push(tuning)
       }
     }
-    const grid = frequencyGrid(focus.cut, points, rate, 244)
+    const grid = frequencyGrid(axis, points, rate, 244)
     const tuning = tunings.get(focus.m)
-    const x = focus.cut.fraction(tuning.cutoff)
-    const moving = info && Math.abs(x - focus.cut.fraction()) > 0.035
+    const x = tuning && axis.fraction(tuning.cutoff)
+    const moving = tuning && info && Math.abs(x - focus.cut.fraction()) > 0.035
     const active = new Set()
     let selected, mark
     const combined = responseOf(
@@ -171,7 +198,9 @@ function graph(path) {
       (m) => {
         if (m.kind === 'parallel') return math.filterStage(models.get(m), grid.hz, pitch, rate)
         active.add(m)
-        const stage = math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
+        const stage = impulses.has(m)
+          ? impulses.get(m)(models.get(m), grid.hz, rate)
+          : math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
         if (m === focus.m) {
           selected = responseLine(grid, stage.curve)
           if (moving) mark = responseTick(grid, stage.curve, x)
@@ -189,10 +218,23 @@ function graph(path) {
     inspect(grid, combined)
 
     for (const c of controls) {
-      c.handle.element.classList.toggle('off', !active.has(c.m))
+      c.handle?.element.classList.toggle('off', !active.has(c.m))
       c.button.classList.toggle('bypassed', !active.has(c.m))
     }
     let name = focus.m.name
+    if (focus.sample) {
+      label(axis)
+      const model = models.get(focus.m)
+      plot.text(
+        name +
+          ' · ' +
+          focus.tune.format(model.pitch) +
+          ' ↔ · ' +
+          focus.trim.format(model.trim) +
+          ' ↕'
+      )
+      return
+    }
     if (focus.band) name += ' · Band ' + (eqBands.indexOf(focus.band) + 1)
     const base = mark ? freq(focus.cut.value) + ' → ' : ''
     plot.text(name + ' · ' + base + label(focus.cut, tuning) + ' · ' + focus.q.format())
@@ -202,7 +244,10 @@ function graph(path) {
     for (const c of controls) if (c.band) c.bind()
     current = controls.find((c) => c.m.id === editor.view.focus) || current
     handles.position()
-    for (const c of controls) c.handle.element.classList.toggle('selected', c === current)
+    for (const c of controls) {
+      c.handle?.element.classList.toggle('selected', c === current)
+      c.button.classList.toggle('selected', c === current)
+    }
     draw(frame)
   })
   activePlot(plot, current.m, draw)
@@ -211,10 +256,10 @@ function graph(path) {
     plot,
     'Shape filter response',
     (point) => {
-      current = handles.closest(current, point)
+      current = target(point)
       highlight(current.m.id)
       preview(current)
-      return filterDrag(current)
+      return current.sample ? axisMotion(current.m, point, 'pitch', 'trim') : filterDrag(current)
     },
     (point, move) => move(point),
     (cancel) => {
@@ -232,7 +277,8 @@ function graph(path) {
       w: box.width,
       h: box.height
     }
-    return handles.closest(current, point).cut
+    const field = target(point)
+    return field.cut || field.tune
   }
   return { plot, strip: labels(path, controls) }
 }
