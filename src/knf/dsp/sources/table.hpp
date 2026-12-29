@@ -343,8 +343,9 @@ public:
     std::array<double, n> before, after;
     for (unsigned i = 0; i < n; ++i) {
       const cycle_kernel kernel(location[i], table::reconstruction);
-      before[i] = kernel(first, i);
-      after[i] = kernel(next, i);
+      const auto pair = kernel(first, next, i);
+      before[i] = pair[0];
+      after[i] = pair[1];
     }
     const auto moved = mix(p, spread, after);
     return {whole - mix(p, spread, before) + moved, moved};

@@ -23,14 +23,23 @@ double power(const sample_block& b) {
 void check_cycle_interpolation() {
   // sweep every fractional offset, including the last interval before wrap.
   constexpr double rate = signal::tau / 16;
-  std::array<float, 8> samples;
+  std::array<float, 16> samples;
   for (unsigned i = 0; i < samples.size(); ++i) {
     samples[i] = float(std::sin(rate * i));
   }
+
+  const auto mono = cycle_windows<1>::load(samples.data());
+  const auto first = cycle_windows<2>::load(samples.data(), {0, 3});
+  const auto second = cycle_windows<2>::load(samples.data(), {7, 5});
   for (unsigned i = 0; i < 4096; ++i) {
     const double t = i / 4096.;
-    const auto value = cycle_kernel(t)(cycle_windows<1>::load(samples.data()));
-    CHECK(std::abs(value - std::sin(rate * (3 + t))) < 1e-6);
+    const cycle_kernel kernel(t);
+    CHECK(std::abs(kernel(mono) - std::sin(rate * (3 + t))) < 1e-6);
+    for (unsigned channel = 0; channel < 2; ++channel) {
+      const auto pair = kernel(first, second, channel);
+      CHECK(pair[0] == kernel(first, channel));
+      CHECK(pair[1] == kernel(second, channel));
+    }
   }
 }
 

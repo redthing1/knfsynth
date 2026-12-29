@@ -28,6 +28,15 @@ template <std::size_t n> class cycle_windows {
   using offsets = std::array<unsigned, n>;
   group data[stride * n];
 
+  auto fold(const cycle_windows<1>& kernel, unsigned k) const noexcept {
+    const auto* samples = data + k * stride;
+    std::array<group, half> result;
+    for (unsigned i = 0; i < half; ++i) {
+      result[i] = kernel.data[i] * samples[i] + kernel.data[half + i] * samples[half + i];
+    }
+    return result;
+  }
+
 public:
 #if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   // keep the two windows in registers across the blend.
@@ -88,11 +97,7 @@ public:
   }
 
   double dot(const cycle_windows<1>& kernel, unsigned k) const noexcept {
-    const auto* samples = data + k * stride;
-    group halves[half];
-    for (unsigned i = 0; i < half; ++i) {
-      halves[i] = kernel.data[i] * samples[i] + kernel.data[half + i] * samples[half + i];
-    }
+    const auto halves = fold(kernel, k);
 #if defined(__clang__) || defined(__GNUC__)
     using pair = float __attribute__((vector_size(8)));
     const auto [lo, hi] = std::bit_cast<std::array<pair, 2>>(halves);
@@ -101,6 +106,23 @@ public:
 #else
     const auto pair = std::bit_cast<std::array<float, 4>>(halves);
     return double(pair[0] + pair[2]) + (pair[1] + pair[3]);
+#endif
+  }
+
+  std::array<double, 2> dot_pair(
+      const cycle_windows& other, const cycle_windows<1>& kernel, unsigned k
+  ) const noexcept {
+#if defined(__clang__) || defined(__GNUC__)
+    // interleave the two rows so one vector adds both sets of even and odd taps.
+    // keep the final addition in double, in the same order as a single window.
+    const auto a = fold(kernel, k)[0];
+    const auto b = other.fold(kernel, k)[0];
+    const group low{a[0], b[0], a[1], b[1]};
+    const group high{a[2], b[2], a[3], b[3]};
+    const auto sum = low + high;
+    return {double(sum[0]) + sum[2], double(sum[1]) + sum[3]};
+#else
+    return {dot(kernel, k), other.dot(kernel, k)};
 #endif
   }
 };
@@ -152,6 +174,13 @@ public:
   template <std::size_t n>
   double operator()(const cycle_windows<n>& samples, unsigned k = 0) const noexcept {
     return samples.dot(weights, k);
+  }
+
+  template <std::size_t n>
+  std::array<double, 2> operator()(
+      const cycle_windows<n>& first, const cycle_windows<n>& second, unsigned k
+  ) const noexcept {
+    return first.dot_pair(second, weights, k);
   }
 
   // the reverse operation places a sample at a fractional index. the grid
