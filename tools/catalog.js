@@ -42,6 +42,8 @@ import {
   nodeIds,
   fixed,
   oscillators,
+  sourceBands,
+  hasPeakBand,
   phaseModes,
   variationModes,
   keyRoles,
@@ -299,6 +301,8 @@ constexpr bool is_bipolar(module_kind k) noexcept { return ${kindTest(bipolarSou
 constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulators)}; }
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }
 constexpr bool is_oscillator(module_kind k) noexcept { return ${kindTest(oscillators)}; }
+constexpr bool has_band(module_kind k) noexcept { return ${kindTest(Object.keys(sourceBands))}; }
+constexpr bool has_peak_band(module_kind k) noexcept { return ${kindTest(synths.filter(hasPeakBand))}; }
 constexpr bool is_ringing_filter(module_kind k) noexcept { return ${kindTest(ringingFilters)}; }
 constexpr bool is_filter(module_kind k) noexcept { return ${kindTest(filterEngines)}; }
 constexpr bool shared_only(module_kind k) noexcept { return ${kindTest(sharedEffects)}; }

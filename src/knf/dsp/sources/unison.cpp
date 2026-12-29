@@ -365,7 +365,7 @@ void oscillator_bank::play(
     oscillator_frame frame,
     std::optional<unsigned> selected
 ) noexcept {
-  const auto& [wave, pulses, table] = frame;
+  const auto& [wave, pulses, table, peak_band] = frame;
   auto& [sync, peak, projection] = filters;
   const auto* group = table.group;
   const auto read = table.read;
@@ -508,8 +508,11 @@ void oscillator_bank::play(
     if (events.input || sync.audio.active()) {
       sync.render(events, slice, out, detail_output, fresh);
     }
-    if (m.has(param::peak_gain) && (m.peak_gain() || peak.active())) {
-      peak.render(m, slice, out, detail_output, fresh);
+    if (m.has(param::peak_gain) && (m.peak_gain() || peak.active() || peak_band)) {
+      const auto route = peak_band       ? peak_route::band
+                         : detail_output ? peak_route::group
+                                         : peak_route::full;
+      peak.render(m, slice, out, route, fresh);
     }
   };
 

@@ -486,7 +486,7 @@ const float* eq_curve(double rate, unsigned count, unsigned selected) KNF_EXPORT
   return out;
 }
 
-bool peak_curve(unsigned kind, double pitch, unsigned count) KNF_EXPORT(peak_curve) {
+bool peak_curve(unsigned kind, double pitch, unsigned count, bool band) KNF_EXPORT(peak_curve) {
   if (kind >= unsigned(module_kind::count) || count > wave.buffer.size() || !(pitch > 0)) {
     return false;
   }
@@ -496,7 +496,8 @@ bool peak_curve(unsigned kind, double pitch, unsigned count) KNF_EXPORT(peak_cur
   }
   const dsp::peak_response shape(m, pitch);
   for (auto& ratio : std::span(wave.buffer).first(count)) {
-    ratio = float(shape.decibels(ratio * pitch));
+    const double frequency = ratio * pitch;
+    ratio = float(band ? shape.band_gain(frequency) : shape.decibels(frequency));
   }
   return true;
 }

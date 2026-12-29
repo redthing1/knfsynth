@@ -225,6 +225,46 @@ test('the two monitors on a source add back to the sound before processing', () 
   }
 })
 
+test('a Peak path carries only the focus after stacking, even with its gain at zero dB', () => {
+  for (const kind of ['osc', 'pulse']) {
+    const p = build('Isolate')
+    p.main.level = -18
+    const b = addPart(p, kind, 'Brass', '', {
+      unison: 5,
+      detune: 18,
+      stereo: 85,
+      level: 44,
+      peakRatio: 2,
+      peakWidth: 0.38
+    })
+    const m = b.sources[0]
+    const whole = render(p)
+    const raw = render(p, m)
+    const focus = render(p, m, 'band')
+    const rest = render(p, m, 'rest')
+    const lane = groups.addBand(p, b, m, 'Bite')
+    const joined = render(p)
+    const alone = render(p, lane)
+    assert.ok(difference(focus.samples, focus.right) > 1e-5)
+
+    m.peakGain = -12
+    const quieter = render(p, lane)
+    lane.on = 0
+    const notch = render(p)
+    m.peakGain = 6
+    const louder = render(p)
+    for (const side of ['samples', 'right']) {
+      const sum = rest[side].map((x, i) => x + focus[side][i])
+      assert.ok(difference(sum, raw[side]) < 1e-7)
+      assert.ok(difference(joined[side], whole[side]) < 1e-7)
+      assert.ok(difference(notch[side], louder[side]) < 1e-7)
+      assert.ok(difference(alone[side], quieter[side]) > 1e-4)
+      const scaled = alone[side].map((x) => x * 10 ** (-12 / 20))
+      assert.ok(difference(scaled, quieter[side]) < 1e-7)
+    }
+  }
+})
+
 test('a harmonic outlet rejoins at unity and hears only its own insert', () => {
   for (const kind of ['wave', 'bank']) {
     const { p, b, m } = divided(kind)

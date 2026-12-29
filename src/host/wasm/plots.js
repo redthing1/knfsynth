@@ -456,11 +456,12 @@ export function plots(api) {
   }
 
   return {
-    peakCurve(m, pitch, ratios) {
+    peakCurve(m, pitch, ratios, band = false) {
       if (ratios.length > waveLimit) throw Error('Too many peak frequencies')
       const grid = new Float32Array(buffer, api.plot_grid(), ratios.length)
       grid.set(ratios)
-      if (!api.peak_curve(set(m.kind, m), pitch, ratios.length)) throw Error('Invalid source peak')
+      if (!api.peak_curve(set(m.kind, m), pitch, ratios.length, band))
+        throw Error('Invalid source peak')
       return grid
     },
     warpCycle(m, hz, rate, field = 'warp') {

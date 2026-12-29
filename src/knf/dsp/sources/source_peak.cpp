@@ -21,38 +21,52 @@ peak_response::peak_response(const control_values& m, double fundamental) noexce
   // disappear over the last few percent of the band instead of
   // folding the selected harmonic back into the audible range.
   const double fade = signal::smoothstep(signal::unit((.49 - at) / .05));
-  amount = .5 * (signal::gain(m.peak_gain()) - 1) * fade;
+  share = .5 * fade;
+  amount = share * (signal::gain(m.peak_gain()) - 1);
 }
 
-double peak_response::decibels(double normalized_frequency) const noexcept {
-  if (normalized_frequency <= 0 || normalized_frequency >= .5 || !amount) {
+double peak_response::fraction(double frequency) const noexcept {
+  if (frequency <= 0 || frequency >= .5) {
     return 0;
   }
 
-  const double phase = signal::tau * normalized_frequency;
+  const double phase = signal::tau * frequency;
   const double detune = (1 + width) * (std::cos(phase) - centre);
   const double band = (1 - width) * std::sin(phase);
-  const double boosted = (1 + 2 * amount) * band;
-  const double power = detune * detune;
-  return 10 * std::log10((power + boosted * boosted) / (power + band * band));
+  return band * band / (detune * detune + band * band);
+}
+
+double peak_response::decibels(double normalized_frequency) const noexcept {
+  const double boost = 1 + 2 * amount;
+  return 10 * std::log10(1 + (boost * boost - 1) * fraction(normalized_frequency));
+}
+
+double peak_response::band_gain(double normalized_frequency) const noexcept {
+  return 2 * (share + amount) * std::sqrt(fraction(normalized_frequency));
 }
 
 // the difference from a second-order allpass isolates a band with unity
 // gain at its centre. both junctions preserve energy, so moving the peak
 // rapidly cannot amplify the stored signal.
-float source_peak::memory::step(float input, const peak_response& p) noexcept {
+float source_peak::memory::step(float input, const peak_response& p, float* band) noexcept {
   const double rotated = p.width * input + p.spread * outer;
   const double next = p.spread * input - p.width * outer;
   outer = p.turn * inner - p.centre * next;
   inner = p.centre * inner + p.turn * next;
-  return float(input + p.amount * (input - rotated));
+  // both outputs use the same filter state. taking out the band leaves
+  // a notch whose level is independent of the peak's gain.
+  const double difference = input - rotated;
+  if (band) {
+    *band = float((p.share + p.amount) * difference);
+  }
+  return float(input + p.amount * difference);
 }
 
 void source_peak::render(
     const control_values& m,
     const render_slice& slice,
     source_output& out,
-    bool split,
+    peak_route route,
     bool fresh
 ) noexcept {
   const peak_response target(m, tuned_hz(m, slice.hz) / slice.rate);
@@ -71,6 +85,8 @@ void source_peak::render(
   const auto width = slice.ramp_to(current.width, target.width);
   const auto spread = slice.ramp_to(current.spread, target.spread);
   const auto amount = slice.ramp_to(current.amount, target.amount);
+  const auto share = slice.ramp_to(current.share, target.share);
+  const bool split = route == peak_route::band;
 
   peak_response p;
   for (unsigned i = 0; i < slice.frames; ++i) {
@@ -79,11 +95,12 @@ void source_peak::render(
     p.width = width(i);
     p.spread = spread(i);
     p.amount = amount(i);
-    out.audio[i] = main.step(out.audio[i], p);
+    p.share = share(i);
+    out.audio[i] = main.step(out.audio[i], p, split ? &out.detail[i] : nullptr);
     if (out.stereo) {
-      out.side[i] = side.step(out.side[i], p);
+      out.side[i] = side.step(out.side[i], p, split ? &out.detail_side[i] : nullptr);
     }
-    if (split) {
+    if (route == peak_route::group) {
       out.detail[i] = group.step(out.detail[i], p);
       if (out.stereo) {
         out.detail_side[i] = group_side.step(out.detail_side[i], p);
@@ -94,10 +111,10 @@ void source_peak::render(
   if (!out.stereo) {
     side = group_side = {};
   }
-  if (!split) {
+  if (route != peak_route::group) {
     group = group_side = {};
   }
-  if (!slice.remaining && !target.amount) {
+  if (!slice.remaining && !target.amount && !split) {
     *this = {};
   }
 }

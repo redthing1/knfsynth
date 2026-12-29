@@ -1280,6 +1280,15 @@ const fixed = [
   ['stackIndex', 'Stack position', 'lime']
 ].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
+const peakBand = ['Rest', 'Peak']
+export const sourceBands = {
+  wave: ['Low', 'High'],
+  bank: ['Rest', 'Group'],
+  table: ['Rest', 'Group'],
+  osc: peakBand,
+  pulse: peakBand
+}
+export const hasPeakBand = (kind) => sourceBands[kind] === peakBand
 const stackTunes = Array.from({ length: stackControls.unison.max }, (_, i) => 'stackTune' + (i + 1))
 for (const [i, key] of stackTunes.entries()) {
   const tune = transpose('Voice ' + (i + 1), 24)

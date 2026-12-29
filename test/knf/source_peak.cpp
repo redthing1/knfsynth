@@ -17,7 +17,7 @@ void check_response() {
 
   for (const double width : {.125, .5, 8.}) {
     m[param::peak_width] = width;
-    for (const double gain : {-36., -9., 18.}) {
+    for (const double gain : {-36., -9., 0., 18.}) {
       m[param::peak_gain] = gain;
       const peak_response response(m, frequency);
 
@@ -26,20 +26,22 @@ void check_response() {
         const double pitch = harmonic * frequency;
         source_peak filter;
         source_output out{};
-        double power = 0;
+        double power = 0, band = 0;
         for (unsigned block = 0; block < 130; ++block) {
           for (unsigned i = 0; i < quantum; ++i) {
             out.audio[i] = float(std::sin(signal::tau * pitch * (block * quantum + i)));
           }
-          filter.render(m, slice, out, false, block == 0);
+          filter.render(m, slice, out, peak_route::band, block == 0);
           if (block >= 128) {
-            for (double sample : out.audio) {
-              power += sample * sample;
+            for (unsigned i = 0; i < quantum; ++i) {
+              power += out.audio[i] * out.audio[i];
+              band += out.detail[i] * out.detail[i];
             }
           }
         }
         const double measured = 10 * std::log10(power / quantum);
         CHECK(std::abs(measured - response.decibels(pitch)) < .001);
+        CHECK(std::abs(std::sqrt(band / quantum) - response.band_gain(pitch)) < 1.e-5);
         if (harmonic == 3) {
           CHECK(std::abs(measured - gain) < .001);
         }
@@ -49,6 +51,7 @@ void check_response() {
 
   m[param::peak_ratio] = 64;
   CHECK(peak_response(m, frequency).decibels(.25) == 0);
+  CHECK(peak_response(m, frequency).band_gain(.25) == 0);
 }
 
 void check_automation() {
@@ -69,7 +72,7 @@ void check_automation() {
       out.detail[i] = -x;
       out.detail_side[i] = -.5f * x;
     }
-    peak.render(m, slice, out, true, fresh);
+    peak.render(m, slice, out, peak_route::group, fresh);
     return out;
   };
 

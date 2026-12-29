@@ -152,7 +152,9 @@ void source_voices::render(
         if (edits) {
           edits->render(slot, scope, outlet, split, bank, model, slice, input, out);
         } else {
-          bank.render(model, slice, input, out, {.pulses = pulses.get()});
+          const bool band =
+              has_peak_band(m.kind()) && (split || out.monitor == source_tap::detail);
+          bank.render(model, slice, input, out, {.pulses = pulses.get(), .peak_band = band});
         }
         cursor = m.wander() ? bank.wander_cursor() : -1;
       },

@@ -164,6 +164,9 @@ test('Peak follows each oscillator tuning and the plotted gain matches the playe
       const curve = math.peakCurve(wet, hz / 48000, [1, 2, 3])
       assert.equal(curve[0], gain)
       assert.ok(Math.abs(curve[2]) < Math.abs(curve[1]))
+      const band = math.peakCurve(wet, hz / 48000, [1, 2, 3], true)
+      assert.ok(Math.abs(band[0] - 10 ** (gain / 20)) < 1e-6)
+      assert.ok(band[0] > band[1] && band[1] > band[2])
     }
   }
 

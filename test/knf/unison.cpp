@@ -181,7 +181,7 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
         CHECK(std::abs(mid - side - right) < 2.e-6);
       };
       check(pair.out.audio[i], pair.out.side[i], high.out.audio[i], low.out.audio[i]);
-      if (has_band(kind)) {
+      if (kind == module_kind::wave || kind == module_kind::table) {
         check(
             pair.out.detail[i], pair.out.detail_side[i], high.out.detail[i], low.out.detail[i]
         );

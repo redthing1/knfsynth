@@ -1,13 +1,7 @@
-// a missing band output follows the source, including future reroutes.
-// an empty id explicitly sends just this band straight to the amp.
-const bands = {
-  wave: ['Low', 'High'],
-  bank: ['Rest', 'Group'],
-  table: ['Rest', 'Group']
-}
+import { sourceBands } from '../../knf/patch/catalog.js'
 
-export const restName = (m) => bands[m.kind]?.[0]
-export const bandName = (m) => bands[m.kind]?.[1]
+export const restName = (m) => sourceBands[m.kind]?.[0]
+export const bandName = (m) => sourceBands[m.kind]?.[1]
 export function outletName(m, outlet, { band, brief } = {}) {
   if (!outlet) return m.name
   const range = outlet === 'band' ? band || bandName(m) : restName(m)
@@ -15,6 +9,8 @@ export function outletName(m, outlet, { band, brief } = {}) {
   return brief ? name : m.name + ' · ' + name
 }
 
+// a missing band output follows the source, including future reroutes.
+// an empty id explicitly sends just this band straight to the amp.
 export const separated = (m) => m.bandOutput != null
 
 export function reunite(m) {

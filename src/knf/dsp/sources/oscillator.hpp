@@ -97,6 +97,7 @@ struct oscillator_frame {
   harmonic_state* harmonics{};
   pulse_spectrum* pulses{};
   table_frame table{};
+  bool peak_band{};
 };
 
 struct stack_filters {
