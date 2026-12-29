@@ -27,6 +27,8 @@ class Parameter {
     home = initial,
     log = false,
     centerScale,
+    stops,
+    detents,
     unit = '',
     singular,
     alternate,
@@ -67,6 +69,8 @@ class Parameter {
     if (!Number.isInteger(precision) || precision < 0 || precision > 100)
       throw new RangeError('Invalid display precision for ' + name)
     Object.assign(this, { name, min, max, step, log, unit, digits: precision, change, settle })
+    this.stops = stops?.filter((v) => v >= min && v <= max).map((v) => this.clamp(v))
+    this.detents = detents ?? (!step && min < 0 && max > 0 ? [0] : [])
     this.initial = this.clamp(initial)
     this.home = this.clamp(home)
     this.#current = this.initial
@@ -193,9 +197,18 @@ class Parameter {
       this.set(this.order[(at + direction + this.order.length) % this.order.length])
     } else if (this.step) {
       this.set(this.value + direction * this.step)
+    } else if (this.stops && !fine) {
+      const next = this.neighbour(direction)
+      if (next != null) this.set(next)
     } else {
       this.set(this.at(this.fraction() + direction * (fine ? 0.001 : 0.01)))
     }
+  }
+
+  neighbour(direction) {
+    return direction < 0
+      ? this.stops.findLast((v) => v < this.value)
+      : this.stops.find((v) => v > this.value)
   }
 
   reset() {

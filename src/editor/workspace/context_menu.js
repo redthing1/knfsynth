@@ -30,11 +30,9 @@ function parameterActions(p) {
   if (key === 'ratio')
     actions.push(
       cmd('Intervals…', (anchor) => {
-        const intervals = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2]
-        const selected = p.format()
-        const items = intervals.concat(2, 3, 4, 5, 6, 7, 8).map((ratio) => ({
+        const items = p.stops.map((ratio) => ({
           name: p.format(ratio),
-          current: p.format(ratio) === selected,
+          current: p.value === ratio,
           action: () => p.set(ratio)
         }))
         openCommands(anchor, 'Frequency ratio', items)

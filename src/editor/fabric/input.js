@@ -1,7 +1,8 @@
 import { button } from './elements.js'
+import { adjustment } from './adjustment.js'
 import { holdMenu, openCommands, popup } from './menu.js'
 
-const clamp = (x) => Math.min(1, Math.max(0, x))
+const dragThreshold = 5
 const field = (e) => ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 })[e.key]
 const enabled = (el) => el.getAttribute('aria-disabled') !== 'true'
 
@@ -49,7 +50,7 @@ export function resetGesture(el, parameterAt) {
     start = e
   })
   function moved(e) {
-    return Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= 5
+    return Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= dragThreshold
   }
   el.addEventListener('pointermove', (e) => {
     if (start && moved(e)) cancel()
@@ -91,24 +92,25 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
   }
   function move(e) {
     if (drag?.id !== e.pointerId) return
-    const dx = e.clientX - drag.x,
-      dy = e.clientY - drag.y
-    let amount = rail ? (horizontal ? dx : -dy) : dx * 0.4 - dy
+    const dx = e.clientX - drag.x
+    const dy = e.clientY - drag.y
     if (drag.wait) {
-      if (Math.hypot(dx, dy) < 5) return
+      if (Math.hypot(dx, dy) < dragThreshold) return
       clearTimeout(drag.hold)
       drag.wait = false
       consume = true
     }
-    if (drag.touch && !rail) {
-      // Move out to either side for finer vertical travel.
-      const distance = Math.abs(e.clientX - drag.origin)
-      amount = -dy * (1 - 0.9 * clamp((distance - 24) / 80))
+    if (drag.touch) {
+      const distance = Math.abs(horizontal ? dy : dx)
+      drag.fine = distance >= (drag.fine ? 18 : 32)
     }
-    drag.f = clamp(drag.f + (amount / drag.travel) * (e.shiftKey ? 0.1 : 1))
-    drag.x = e.clientX
-    drag.y = e.clientY
-    p.set(p.at(drag.f))
+    let offset = horizontal ? dx : -dy
+    if (!rail && !drag.touch) offset += dx * 0.4
+    if (drag.touch || button)
+      offset = Math.sign(offset) * Math.max(0, Math.abs(offset) - dragThreshold)
+    const delta = offset - drag.offset
+    drag.offset = offset
+    drag.move(delta, drag.fine || e.shiftKey)
   }
   function keyDuringDrag(e) {
     if (e.key === 'Escape') {
@@ -134,25 +136,27 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
     consume = valueShortcut(e, el)
     if (consume) return
     p.begin()
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, f: p.fraction(), travel: 128 }
-    drag.wait = button || e.pointerType === 'touch'
+    const touch = e.pointerType === 'touch'
+    const box = rail?.getBoundingClientRect()
+    const travel = horizontal ? box?.width : box?.height
+    drag = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      touch,
+      wait: button || touch,
+      offset: 0,
+      move: adjustment(p, travel)
+    }
     el.setAttribute('data-active', '')
     el.setPointerCapture(e.pointerId)
     window.addEventListener('keydown', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
-    if (e.pointerType === 'touch') {
-      drag.touch = true
-      drag.origin = e.clientX
-      drag.hold = holdMenu(el, el.cancel)
-    }
-    if (rail) {
-      const box = rail.getBoundingClientRect()
-      drag.travel = horizontal ? box.width : box.height
-      const pos = (horizontal ? e.clientX - box.left : box.bottom - e.clientY) / drag.travel
-      if (!drag.touch && Math.abs(pos - drag.f) * drag.travel > 5 && !e.shiftKey) {
-        drag.f = clamp(pos)
-        p.set(p.at(drag.f))
-      }
+    if (touch) drag.hold = holdMenu(el, el.cancel)
+    if (box && !touch && !e.shiftKey) {
+      const pos = horizontal ? e.clientX - box.left : box.bottom - e.clientY
+      const jump = pos - p.fraction() * travel
+      if (Math.abs(jump) > dragThreshold) drag.move(jump)
     }
   })
   el.addEventListener('pointermove', move)

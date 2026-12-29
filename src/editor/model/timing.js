@@ -59,10 +59,13 @@ export const beatUnits = {
   parse: parseBeats
 }
 
+const beatTime = { ...beatUnits, stops: steps.map((step) => step.time) }
+
 export function beatSettings(s, m, key) {
-  if (m.kind === 'route' && key === 'amount') return beatSettings(s, s.byId.get(m.to), m.key)
+  if (m.kind === 'route' && key === 'amount')
+    return beatSettings(s, s.byId.get(m.to), m.key) && beatUnits
   const keys = pathFor(key)
-  if (key === keys.time && defs[m.kind][keys.sync] && s.val(m, keys.sync)) return beatUnits
+  if (key === keys.time && defs[m.kind][keys.sync] && s.val(m, keys.sync)) return beatTime
 }
 
 // switching units keeps the base duration. picking a note sets

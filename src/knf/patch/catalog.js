@@ -30,6 +30,12 @@ const hz = (name, initial, min = 20, max = 20000) =>
   number(name, initial, min, max, 'Hz', 72, { log: true, logPitch: true, digits: 1 })
 const toggle = flag('Power')
 const pitch = number('Tune', 0, -48, 48, 'st', 48, { step: 1 })
+// Stops guide the hand. Only a step restricts values in the instrument.
+const transpose = (name, limit, digits = 2) =>
+  number(name, 0, -limit, limit, 'st', limit, {
+    digits,
+    stops: Array.from({ length: limit * 2 + 1 }, (_, i) => i - limit)
+  })
 // the array order is part of the patch format. amounts are stored as percentages.
 const audioLinks = [
   { id: 'phase', name: 'Phase mod', short: 'PM', range: 0.89, unit: 'cycles' },
@@ -64,6 +70,7 @@ const stackControls = {
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
 const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.length - 1, {
   digits: 2,
+  detents: waveStops.map((_, i) => i),
   format(v) {
     const i = Math.floor(v)
     const percent = Math.round((v - i) * 100)
@@ -99,6 +106,10 @@ const oscillator = {
   ratio: number('Ratio', 1, 1 / 8, 12, '', 12 - 1 / 8, {
     digits: 4,
     log: true,
+    stops: [
+      1 / 8, 1 / 6, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2,
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+    ],
     hint: 'Frequency ratio · 3:2 or 1.5'
   }),
   cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
@@ -182,7 +193,7 @@ const bridgeControls = {
     hint: 'Coupling · 4 Hz transfers in 125 ms'
   }),
   partner: choice('Body B', ['Same', ...geometries]),
-  interval: number('Interval', 0, -24, 24, 'st', 24, { digits: 2 }),
+  interval: transpose('Interval', 24),
   ringB: time('Ring B', 1400, 6500),
   felt: { ...range('Felt'), hint: 'Damp body B' },
   aim: { ...range('Hit B'), hint: 'Strike balance' },
@@ -408,7 +419,7 @@ const defs = {
     ...sourceLevel(64),
     ...scan,
     tilt: percent('Tilt'),
-    shift: number('Shift', 0, -24, 24, 'st', 24, { digits: 1 }),
+    shift: transpose('Shift', 24, 1),
     focus: range('Focus', 50),
     key: range('Track', 0),
     seed: number('Seed', 17, 1, 999, '', 0, { step: 1 }),
@@ -429,7 +440,7 @@ const defs = {
     follow: range('Follow', 0),
     root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
     gain: db('Group', 0, -60, 18),
-    tune: number('Shift', 0, -24, 24, 'st', 24, { digits: 2 })
+    tune: transpose('Shift', 24)
   },
   pulse: {
     ...oscillator,
@@ -510,10 +521,10 @@ const defs = {
     gate: choice('Trigger', ['Key down', 'Key up']),
     length: ms('Hold', 0, 1800),
     duration: number('Duration', 100, 25, 400, '%', 300, { digits: 1 }),
-    pitch: number('Pitch', 0, -48, 48, 'st', 48, {
-      digits: 2,
+    pitch: {
+      ...transpose('Pitch', 48),
       hint: 'Transpose part'
-    })
+    }
   },
   env: {
     on: toggle,
