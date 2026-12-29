@@ -31,6 +31,14 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+.knf .kf-btn.kf-adjust {
+  cursor: ns-resize;
+  touch-action: none;
+}
+.knf .kf-btn.kf-adjust[data-active] {
+  background-color: var(--knf-pressed);
+  color: var(--knf-ink);
+}
 .knf :where(.kf-btn:disabled, .kf-edit[aria-disabled='true']) {
   opacity: 0.37;
   cursor: default;

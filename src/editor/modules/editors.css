@@ -243,8 +243,9 @@
 .kf-travel {
   --ink: var(--knf-ink);
 }
+.knf .kf-btn.kf-adjust.related,
 .knf .source-palette .related {
-  color: var(--ink);
+  color: var(--ink, var(--knf-ink));
   background: var(--knf-current);
 }
 .knf .stripe.related {
@@ -289,6 +290,7 @@
 .knf .setting[data-drop] .kf-dial::after {
   background: var(--knf-focus);
 }
+.knf .setting.related .kf-caption,
 .knf.assigning .setting[data-target] .kf-caption {
   color: var(--knf-pointer);
 }

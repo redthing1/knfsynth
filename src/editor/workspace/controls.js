@@ -9,6 +9,7 @@ import {
   toggle as controlToggle
 } from '../fabric/controls.js'
 import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
+import { adjustable } from '../fabric/input.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
@@ -154,7 +155,7 @@ function keys(m) {
 // the same assignment can be reached on its dial or on the signal path.
 export function signalControl(button, m, key) {
   button.dataset.control = button.dataset.target = address(m, key)
-  return button
+  return adjustable(button, param(m, key))
 }
 
 export function plotField(plot, m, locate) {

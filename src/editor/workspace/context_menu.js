@@ -9,7 +9,7 @@ import { stripAction } from './strip.js'
 import { movementActions, modActions, partActions, moduleActions } from './actions.js'
 import { sendActions } from './sends.js'
 import { laneActions } from './insert_actions.js'
-import { editor, get, param } from './context.js'
+import { editor, get } from './context.js'
 import { follow } from './navigation.js'
 
 function parameterActions(p) {
@@ -85,7 +85,7 @@ export function contextMenus(root) {
   holdForMenu(
     root,
     `
-    button[data-target], .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
+    .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
     .pad-select, .mix-name, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
   `
   )
@@ -102,8 +102,7 @@ export function contextMenus(root) {
       return valueMenu(field, parameterActions(field.parameter), point)
 
     if (control?.matches('button[data-target]')) {
-      const [id, key] = control.dataset.target.split('.')
-      const amount = param(get(id), key)
+      const amount = control.parameter
       return valueMenu(control, parameterActions(amount), point, amount)
     }
 

@@ -83,7 +83,15 @@ export function traceAssignments(root) {
     if (!spot) return
 
     const { source, control, target: path } = spot.dataset
-    const [id, key] = (path || control || '').split('.')
+    const address = path || control || ''
+    const [id, key] = address.split('.')
+    if (address) {
+      const signals = $$('button[data-target="' + address + '"]', root)
+      if (signals.length) {
+        for (const button of signals) mark(button)
+        for (const dial of $$('[data-knob="' + address + '"]', root)) mark(dial)
+      }
+    }
     const m = get(id)
     const from =
       source || (!spot.closest('[data-target]') && m && modulators.includes(m.kind) && id)

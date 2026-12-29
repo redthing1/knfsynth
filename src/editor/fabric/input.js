@@ -72,32 +72,33 @@ export function resetGesture(el, parameterAt) {
   })
 }
 
-function editable(el, { rail, horizontal = false, disabled = false } = {}) {
+// on a button, small movements still count as a click. once a drag has
+// started, releasing it should never open the button's menu as well.
+function valueDrag(el, { rail, horizontal = false, button = false }) {
   const p = el.parameter
-  const draw = el.paint
   let drag = null
-  el.paint = () => {
-    draw()
-    el.setAttribute('aria-valuenow', p.value)
-    el.setAttribute('aria-valuetext', p.format())
+  let consume = false
+  if (button) {
+    el.addEventListener(
+      'click',
+      (e) => {
+        if (!consume || !e.detail) return
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      },
+      true
+    )
   }
-  el.classList.add('kf-edit')
-  el.tabIndex = disabled ? -1 : 0
-  el.setAttribute('role', 'slider')
-  el.setAttribute('aria-disabled', disabled)
-  el.setAttribute('aria-label', p.name)
-  el.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical')
-  el.setAttribute('aria-valuemin', p.min)
-  el.setAttribute('aria-valuemax', p.max)
   function move(e) {
     if (drag?.id !== e.pointerId) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
     let amount = rail ? (horizontal ? dx : -dy) : dx * 0.4 - dy
-    if (drag.hold) {
+    if (drag.wait) {
       if (Math.hypot(dx, dy) < 5) return
       clearTimeout(drag.hold)
-      drag.hold = null
+      drag.wait = false
+      consume = true
     }
     if (drag.touch && !rail) {
       // Move out to either side for finer vertical travel.
@@ -118,6 +119,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   function finish(cancel) {
     if (!drag) return
     const { id } = drag
+    if (cancel) consume = true
     clearTimeout(drag.hold)
     drag = null
     el.removeAttribute('data-active')
@@ -129,9 +131,11 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   el.cancel = () => finish(true)
   el.addEventListener('pointerdown', (e) => {
     if (!enabled(el) || e.button !== 0 || e.ctrlKey || drag || p.editing) return
-    if (valueShortcut(e, el)) return
+    consume = valueShortcut(e, el)
+    if (consume) return
     p.begin()
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, f: p.fraction(), travel: 128 }
+    drag.wait = button || e.pointerType === 'touch'
     el.setAttribute('data-active', '')
     el.setPointerCapture(e.pointerId)
     window.addEventListener('keydown', keyDuringDrag)
@@ -163,6 +167,32 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
       if (e.pointerId === drag?.id) el.cancel()
     })
   }
+}
+
+export function adjustable(button, parameter) {
+  button.classList.add('kf-adjust')
+  button.parameter = parameter
+  valueDrag(button, { button: true })
+  return button
+}
+
+function editable(el, { rail, horizontal = false, disabled = false } = {}) {
+  const p = el.parameter
+  const draw = el.paint
+  el.paint = () => {
+    draw()
+    el.setAttribute('aria-valuenow', p.value)
+    el.setAttribute('aria-valuetext', p.format())
+  }
+  el.classList.add('kf-edit')
+  el.tabIndex = disabled ? -1 : 0
+  el.setAttribute('role', 'slider')
+  el.setAttribute('aria-disabled', disabled)
+  el.setAttribute('aria-label', p.name)
+  el.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical')
+  el.setAttribute('aria-valuemin', p.min)
+  el.setAttribute('aria-valuemax', p.max)
+  valueDrag(el, { rail, horizontal })
   resetGesture(el, () => p)
   el.addEventListener('keydown', (e) => {
     if (!enabled(el) || p.editing || e.ctrlKey || e.metaKey || e.altKey) return
