@@ -13,7 +13,7 @@ instrument::instrument(double sample_rate, note_listener* listener)
       ),
       events(listener), played(listener), mix(rate) {}
 
-void instrument::fire(note key, const step* event) noexcept {
+void instrument::fire(note key, const step* event, bool audition) noexcept {
   const auto& sound = loaded->sound;
   const auto& pattern = loaded->sequence;
   const auto* pad = key.pad ? loaded->find_pad(key.pad) : nullptr;
@@ -52,7 +52,7 @@ void instrument::fire(note key, const step* event) noexcept {
   const frame end = source
                         ? now + std::llround(pace.seconds(source->settings.base.hold()) * rate)
                         : indefinite;
-  const strike hit{{key, end, bool(event)}, pad, phase};
+  const strike hit{{key, end, bool(event)}, pad, phase, audition};
 
   if (key.channel && receive(key)) {
     return;
@@ -113,7 +113,7 @@ void instrument::note_on(note key, bool when_idle) noexcept {
   if (now == control_end) {
     expire_inputs();
   }
-  fire(key, nullptr);
+  fire(key, nullptr, when_idle);
 }
 
 void instrument::note_off(node_id id, bool cut) noexcept {

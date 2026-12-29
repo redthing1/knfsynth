@@ -422,9 +422,16 @@ voice_start voices::start(
   next.phase = hit.phase;
   next.drum = hit.drum;
   next.slot = std::countr_one(sounding);
+  // compare alternatives with the same attack, leaving it for the player.
   auto& stream = sequence_for(origin);
-  next.turn = stream.next++;
-  positions.assign(next, stream.cursor);
+  auto cursor = stream.cursor;
+  next.turn = stream.next;
+  positions.assign(next, cursor);
+  if (!hit.audition) {
+    ++stream.next;
+    stream.cursor = cursor;
+  }
+
   if (trigger.pad) {
     next.scope = trigger.alternate ? stroke::alternate : stroke::main;
   }

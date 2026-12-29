@@ -130,6 +130,7 @@ struct strike {
   key_state key;
   const pad* drum;
   double phase;
+  bool audition{};
 };
 
 // a same-frame choke can silence an accepted MIDI gate before it needs a voice.

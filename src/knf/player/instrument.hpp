@@ -85,7 +85,7 @@ class instrument {
   std::optional<double> tail_pressure;
   bool have_tail{};
 
-  void fire(note, const step*) noexcept;
+  void fire(note, const step*, bool audition = false) noexcept;
   void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
   void replay(const key_state&, repeat_position = {}) noexcept;

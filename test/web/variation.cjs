@@ -85,6 +85,30 @@ test('Rotate skips held positions and keeps independent rows aligned through a l
   assert.deepEqual(read(s, m, b.amp), [0, 9, -0.5])
 })
 
+test('automatic comparison notes borrow the next attack without advancing it', () => {
+  const { p, b, m } = voice('rotate')
+  const osc = b.sources[0]
+  route(p, 'random', osc, 'cents', 9)
+  const s = host(validate(p))
+  const attack = (whenIdle) => {
+    s.on(48, 'press', 110, { whenIdle })
+    const [step] = read(s, m)
+    const cents = s.info().controls[osc.id][fields.osc.indexOf('cents')]
+    s.off('press')
+    return [step, cents]
+  }
+
+  assert.equal(attack(false)[0], 0)
+  const preview = attack(true)
+  assert.equal(preview[0], 1)
+  assert.ok(Number.isFinite(preview[1]))
+  assert.deepEqual(attack(true), preview)
+  assert.deepEqual(attack(false), preview)
+  const [step, cents] = attack(false)
+  assert.equal(step, 2)
+  assert.notEqual(cents, preview[1])
+})
+
 test('a full rotation shares a position without cutting the old note', () => {
   const { p, m, b } = voice('rotate')
   m.slots = 2
