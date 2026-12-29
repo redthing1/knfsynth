@@ -18,7 +18,7 @@ import { openGroup } from '../workspace/navigation.js'
 export function intervalAction(p) {
   const { key, node } = p
   const member = stackTunes.includes(key)
-  if (member || key === 'ratio') {
+  if (member || (key === 'ratio' && p.stops)) {
     return cmd('Intervals…', (anchor) => {
       const pitch = (r) => (member ? 12 * Math.log2(r) : r)
       const ratios = member

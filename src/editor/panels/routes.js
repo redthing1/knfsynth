@@ -4,7 +4,7 @@ import { div, span, row, head, panel, gap, $, short, cmd, icon } from '../fabric
 import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { hasMotion } from '../model/route_motion.js'
-import { available, offered } from '../model/assignment.js'
+import { available, offered, requires } from '../model/assignment.js'
 import { upstream } from '../model/movements.js'
 import { destinations as patchDestinations, title as patchTitle, isSource, spec } from '../model/patch.js'
 import { get, getSource, part, val, tint, editor, clipboard } from '../workspace/context.js'
@@ -87,14 +87,11 @@ function linkRow(l, columns) {
   const field = spec(s.p, target, l.key).name
   const path = targetPath(target)
   const name = path + ' · ' + field
-  const active = available(s, target, l.key)
   const where = columns ? columns.caption(l) : path
+  const destination = span('route-path', where)
   const go = short(
-    'Reveal ' + name + (active ? '' : ' · tracking resumes on a part'),
-    [
-      span('route-path', active ? where : 'Part only · ' + where),
-      span('route-field', ' · ' + field)
-    ],
+    'Reveal ' + name,
+    [destination, span('route-field', ' · ' + field)],
     () => {
       // a modulation destination normally opens in this same dock.
       // give it a full editor above so the source remains in reach.
@@ -112,7 +109,12 @@ function linkRow(l, columns) {
   const r = columns ? columns.column(l, target, go) : fullRow(l, go)
   tint(r, getSource(l.from))
   r.dataset.route = l.id
-  live(r, (n) => n.classList.toggle('muted', !active || !val(l, 'on')))
+  live(r, (n) => {
+    const needs = requires(s, target, l.key)
+    const text = needs ? needs + ' only · ' + where : where
+    if (destination.textContent !== text) destination.textContent = text
+    n.classList.toggle('muted', !!needs || !val(l, 'on'))
+  })
   return r
 }
 

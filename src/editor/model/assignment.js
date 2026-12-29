@@ -7,6 +7,8 @@ import {
   stackControls,
   stackTunes,
   tableTravel,
+  vowelType,
+  vowelControls,
   followScan,
   variationCells
 } from '../../knf/patch/catalog.js'
@@ -16,11 +18,16 @@ import { wiresFrom } from './oscillators.js'
 import { stackOrder } from './stack.js'
 import { bipolar, motionSource } from './patch.js'
 
-// moving a chain to the stereo bus preserves settings for the return trip.
-// the bus receives a mix and has no played note for key tracking.
+// keep assignments when the destination temporarily leaves the signal path.
+export function requires(s, m, key) {
+  if (m.kind === 'filter' && Object.hasOwn(vowelControls, key) && s.val(m, 'type') !== vowelType)
+    return 'Vowel'
+  if (m.kind === 'table' && isGroupControl(key) && !s.val(m, 'cycles').group) return 'Group'
+  if (defs[m.kind]?.[key]?.noteOnly && !s.owners.has(m.id)) return 'Part'
+}
+
 export function available(s, m, key) {
-  if (m.kind === 'table' && isGroupControl(key) && !s.val(m, 'cycles').group) return false
-  return !defs[m.kind]?.[key]?.noteOnly || s.owners.has(m.id)
+  return !requires(s, m, key)
 }
 
 // a silent member keeps its assignments. only offer sounding positions

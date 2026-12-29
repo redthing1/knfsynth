@@ -99,6 +99,18 @@
 .module:not(.large) .filter-editor .parameters {
   gap: 2px;
 }
+.knf .filter-editor .vowel-fields {
+  display: contents;
+}
+.knf .filter-editor .vowel-strip .segment {
+  padding: 0;
+  font-weight: 600;
+  cursor: ew-resize;
+}
+.knf .filter-editor .vowel-strip [aria-pressed='true'] {
+  color: var(--knf-selected, var(--knf-ink));
+  background: var(--knf-segment, var(--knf-pressed));
+}
 .knf .filter-editor .kf-group {
   width: 100%;
   flex: none;
@@ -185,7 +197,7 @@
   font-weight: 650;
   color: var(--knf-label);
 }
-.plot:is(.filter-result, .eq-curve) .node.filter-point {
+.plot:is(.filter-result, .eq-curve, .filter) .node.filter-point {
   z-index: 1;
   background: var(--knf-panel);
 }

@@ -36,6 +36,8 @@ Use **+ FX** to process a source before the amp. **Series** adds the next effect
 
 Use **Shared** to process all playing notes together.
 
+In **SVF → Vowel**, slide from **oo** to **ee** or drag either peak sideways to tune it and vertically to change the balance. **Cutoff** moves both together.
+
 For ducking, add a **Compressor** to a group and choose the kick under **Listen to**. Drag **Gain reduction** onto another control to move it with the compression. **Match** sets Trim from recent audio.
 
 In **Lift**, hold a band to hear it alone. Drag its edges sideways to set the splits or drag inside it vertically to adjust its level.

@@ -77,5 +77,9 @@ export function filterHandles(plot, controls, positionOf = filterPosition) {
     for (const c of controls) if (distance(c) < distance(current)) current = c
     return current
   }
-  return { position, closest }
+  function hide() {
+    pins('')
+    for (const c of controls) c.handle.element.hidden = true
+  }
+  return { position, closest, hide }
 }

@@ -522,6 +522,7 @@ class Session {
     return true
   }
   alternateUnits(m, key, unit, step) {
+    if (m.kind === 'filter' && key === 'ratio') return () => scaledUnit('Hz', this.val(m, 'cut'))
     if (m.kind === 'formant' && (key === 'centre' || key === 'bandwidth'))
       return () => scaledUnit('Hz', math.hz(60))
     if (unit === 'st' && !step) return () => scaledUnit('ct', 100)
@@ -539,9 +540,13 @@ class Session {
       ...def,
       ...beatSettings(this, m, k),
       ...(def === oscillator.ratio ? ratioEntry : {}),
+      ...(m.kind === 'filter' && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def.unit, def.step),
-      notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined
+      notes:
+        (def.logPitch && def.unit === 'Hz') || (m.kind === 'formant' && k === 'centre')
+          ? notes
+          : undefined
     }
   }
   param(m, k) {

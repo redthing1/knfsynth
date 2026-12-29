@@ -12,10 +12,11 @@ export const ratioEntry = {
     return String(Number(value.toPrecision(5)))
   },
   parse(text) {
-    const raw = text.trim().replace(',', '.')
+    if (!/[:/]/.test(text)) return
+    const raw = text.trim()
     const pair = raw.match(/^(\d+)\s*[:/]\s*(\d+)$/)
     if (pair) return Number(pair[2]) ? Number(pair[1]) / Number(pair[2]) : NaN
-    return raw ? Number(raw) : NaN
+    return NaN
   }
 }
 
@@ -23,8 +24,8 @@ export const ratioEntry = {
 // number is still an interval in semitones, even between two stops.
 export const intervalEntry = {
   parse(text) {
-    if (!/[:/]/.test(text)) return
     const ratio = ratioEntry.parse(text)
+    if (ratio === undefined) return
     return ratio > 0 ? 12 * Math.log2(ratio) : NaN
   }
 }

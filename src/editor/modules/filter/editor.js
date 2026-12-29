@@ -1,10 +1,11 @@
 import { response, filterDrag, probe, ringing } from './curve.js'
 import { liftHandle } from './lift.js'
+import { vowelFields, vowelHandles } from './vowel.js'
 import { filterInput } from './input.js'
 import { filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
 import { div, row, span, $, $$ } from '../../fabric/elements.js'
-import { Parameter } from '../../fabric/parameter.js'
+import { Parameter, freq } from '../../fabric/parameter.js'
 import { canvas, fill } from '../../fabric/plot.js'
 import { replace } from '../../model/compose.js'
 import { clamp, incoming, copy, lookup, read } from '../../model/patch.js'
@@ -62,7 +63,7 @@ function stops(m, key, names) {
 function controls(m, big) {
   const single = (key) => choice(m, key, { arrows: false })
   const common = big ? [pair(m, 'trim')] : []
-  if (m.kind === 'filter') return [single('type'), ...common]
+  if (m.kind === 'filter') return [single('type'), vowelFields(m), ...common]
   if (m.kind === 'rise') return [pair(m, 'sense'), pair(m, big ? 'trim' : 'key')]
   if (m.kind === 'edge') {
     const type = choice(m, 'type', {
@@ -130,7 +131,8 @@ export function filterBody(m, big) {
   const point = g.handle()
   const cut = param(m, 'cut')
   const lift = rise && liftHandle(g, m, cut)
-  const inspect = probe(g, lift)
+  const vowel = m.kind === 'filter' && vowelHandles(g, m, cut)
+  const inspect = probe(g, lift || vowel)
   const ghost = g.trace('other-filter')
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
@@ -150,16 +152,28 @@ export function filterBody(m, big) {
     line(path)
     area(fill(path))
     const height = 0.91 - 0.82 * resonance.fraction()
-    point(cut.fraction(), height)
-    g.text(pitch(cut, tuning))
-    if (lift) lift.draw(rate, height)
+    if (vowel && vowel.draw()) {
+      point.element.hidden = true
+      g.text(freq(tuning.cutoff) + ' · ' + freq(tuning.second))
+    } else {
+      point(cut.fraction(), height)
+      g.text(pitch(cut, tuning))
+      if (lift) lift.draw(rate, height)
+    }
   }
-  plotField(g, m, (q) => (lift && lift.hit(q) ? 'lift' : 'cut'))
+  plotField(g, m, (q) => {
+    if (lift && lift.hit(q)) return 'lift'
+    return (vowel && vowel.hit(q)?.key) || 'cut'
+  })
   drag(
     g,
     'Shape filter',
-    (start) =>
-      lift && lift.hit(start) ? lift.move() : filterDrag({ m, cut, q: resonance }, start),
+    (start) => {
+      if (lift && lift.hit(start)) return lift.move()
+      const peak = vowel && vowel.hit(start)
+      if (peak) return vowel.move(peak)
+      return filterDrag({ m, cut, q: resonance }, start)
+    },
     (point, move) => move(point)
   )
   live(g, () => paint(null))
