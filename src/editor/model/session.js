@@ -529,7 +529,10 @@ class Session {
       m = this.byId.get(m.to)
     }
 
-    if (m.kind === 'take' && ['start', 'end', 'seek'].includes(key)) {
+    if (
+      (m.kind === 'take' && ['start', 'end', 'seek'].includes(key)) ||
+      (m.kind === 'convolve' && key === 'start')
+    ) {
       return () => {
         const tick = sampleExtent(media.frames.get(this.val(m, 'asset').id)) / 100
         if (key !== 'seek') return scaledUnit('ms', tick)

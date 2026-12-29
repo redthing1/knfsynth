@@ -3,8 +3,8 @@ import { defs, fields } from '../../knf/patch/catalog.js'
 import { icon, pressed, row } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { Parameter, ms } from '../fabric/parameter.js'
-import { canvas, fill } from '../fabric/plot.js'
-import { impulseRange } from '../model/capture.js'
+import { canvas, fill, wavePath } from '../fabric/plot.js'
+import { impulseRange, impulseStart, impulseView } from '../model/capture.js'
 import { clamp } from '../model/patch.js'
 import { editor } from '../workspace/context.js'
 import { drag, dragAxis, pair, plotField, toggle } from '../workspace/controls.js'
@@ -13,45 +13,93 @@ import { activePlot, live, plotChanges } from '../workspace/live.js'
 import { frequencyGrid, probe, responseLine } from './filter/curve.js'
 import { dropRecording, outline, recordingFor, recordingMenu } from './recording.js'
 
+function overview(m) {
+  const plot = canvas('Tap a hit · Drag to move', 'recording ir-overview')
+  plot.wave = plot.trace('take-wave')
+  const mark = plot.trace('ir-region')
+  plot.select = ({ a, b }) => {
+    const x = Math.min(a, b) * 3.6
+    const width = Math.max(2, Math.abs(b - a) * 3.6)
+    mark('M' + x + ' 0h' + width + 'V100H' + x + 'Z')
+  }
+  plotField(plot, m, () => 'start')
+  drag(
+    plot,
+    'Move impulse',
+    (q) => {
+      const frame = recordingFor(m)
+      const { a, b } = impulseRange(frame, m)
+      const x = q.x * 100
+      const near = Math.min(a, b) - 800 / q.w <= x && x <= Math.max(a, b) + 800 / q.w
+      return { frame, home: near ? m.start : x }
+    },
+    (q, state) => {
+      if (!state.moved && Math.abs(q.dx * q.w) < 3) {
+        if (q.ev.type === 'pointerup')
+          editor.session.update(m, 'start', impulseStart(state.frame, q.x, 9 / q.w))
+        return
+      }
+      state.moved = true
+      editor.session.update(m, 'start', clamp(state.home + 100 * q.travel('x').dx, 0, 100))
+    }
+  )
+  return plot
+}
+
 function cut(m) {
+  const whole = overview(m)
   const plot = canvas('Drag the cut · Cross the ends to reverse', 'recording')
+  const graphs = row('ir-cut', whole, plot)
   const view = cutDisplay(plot)
   const fade = plot.trace('ir-fade')
-  let prev
+  let prev, viewport
   const draw = plotChanges(
     m,
     ['start', 'time', 'pitch', 'fade', 'reverse'],
     (model, rate, frame) => {
-      if (prev !== frame) {
-        view.wave(outline(frame))
+      const range = impulseRange(frame, model)
+      const zoom =
+        plot.hasAttribute('data-active') && viewport ? viewport : impulseView(frame, range)
+      const { first, width, left, scale } = zoom
+      whole.hidden = scale === 1
+      if (prev !== frame && !whole.hidden) whole.wave(outline(frame))
+      if (!whole.hidden) whole.select(range)
+      if (prev !== frame || first !== viewport?.first || width !== viewport.width) {
+        view.wave(
+          whole.hidden
+            ? outline(frame)
+            : wavePath(frame.samples.subarray(first, first + width + 1), true)
+        )
         prev = frame
       }
-      const { a, b, ms: length } = impulseRange(frame, model)
+      viewport = zoom
+      const a = (range.a - left) / scale
+      const b = (range.b - left) / scale
       view.draw(a / 100, b / 100)
-      plot.classList.toggle('cut-left', a + b < 100)
+      plot.classList.toggle('cut-left', b < 50)
       const end = 3.6 * b
       const d = (3.6 * (a - b) * model.fade) / 300
       const taper = (y) => `M${end + 3 * d} ${y}C${end + 2 * d} ${y} ${end + d} 50 ${end} 50`
       fade(d ? taper(4) + taper(96) : '')
-      plot.text((a > b ? '← ' : '') + ms(length / 2 ** (model.pitch / 12)))
+      plot.text((a > b ? '← ' : '') + ms(range.ms / 2 ** (model.pitch / 12)))
     }
   )
-  live(plot, () => draw(null, recordingFor(m)))
-  activePlot(plot, m, (info) => draw(info, recordingFor(m)))
+  live(graphs, () => draw(null, recordingFor(m)))
+  activePlot(graphs, m, (info) => draw(info, recordingFor(m)))
   function locate(q) {
     const frame = recordingFor(m)
     const { a, b } = impulseRange(frame, m)
-    const hit = cutAt(q, a, b)
-    const handle = hit.key === 'start' ? a : b
-    // On a long recording the entire cut can fit under one fingertip.
-    if (Math.abs(100 * q.x - handle) * q.w > 1200 || Math.abs(a - b) * q.w < 2400) hit.inner = true
-    return { ...hit, frame }
+    const { left, scale } = viewport
+    const hit = cutAt(q, (a - left) / scale, (b - left) / scale)
+    const handle = hit.key === 'start' ? hit.a : hit.b
+    if (Math.abs(100 * q.x - handle) * q.w > 1200) hit.inner = true
+    return { ...hit, frame, viewport }
   }
   plotField(plot, m, (q) => (locate(q).inner ? 'start' : 'time'))
   drag(plot, 'Impulse', locate, (q, state) => {
-    const { frame, inner, key } = state
-    const scale = frame.samples.length - 1
-    if (!scale) return
+    const { frame, inner, key, viewport } = state
+    const { width, reach, left, scale } = viewport
+    if (!width) return
     let { a, b } = state
     moveCut(q, state, (side, x) => {
       if (side === 'start') a = x
@@ -59,15 +107,15 @@ function cut(m) {
     })
     const session = editor.session
     if (!inner) {
-      const reach = (100 * (Math.round(defs.convolve.time.max * 0.001 * frame.rate) - 1)) / scale
-      if (key === 'start') a = clamp(a, b - reach, b + reach)
-      else b = clamp(b, a - reach, a + reach)
-      session.update(m, 'time', (1000 * (1 + Math.abs(b - a) * 0.01 * scale)) / frame.rate)
+      const length = (100 * reach) / width
+      if (key === 'start') a = clamp(a, b - length, b + length)
+      else b = clamp(b, a - length, a + length)
+      session.update(m, 'time', (1000 * (1 + Math.abs(b - a) * 0.01 * width)) / frame.rate)
       session.update(m, 'reverse', +(a > b))
     }
-    session.update(m, 'start', Math.min(a, b))
+    session.update(m, 'start', left + Math.min(a, b) * scale)
   })
-  return plot
+  return graphs
 }
 
 function spectrum(m) {

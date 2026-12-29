@@ -9,6 +9,8 @@ const { replace } = require('../../src/editor/model/exchange.js')
 const {
   convolveTake,
   impulseRange,
+  impulseStart,
+  impulseView,
   selectedCut,
   replaceMaterial
 } = require('../../src/editor/model/capture.js')
@@ -22,6 +24,37 @@ function hit(length = 326, rate = 48000) {
   samples[193] = -0.32
   return { samples, rate, title: 'Knock' }
 }
+
+test('a long take opens on a hit, with exact access to the quiet answer and both ends', () => {
+  const s = new Session(library.get('init').open().patch)
+  const rate = 44100
+  const samples = new Float32Array(rate * 3 + 1)
+  samples[rate] = 0.25
+  samples[2 * rate] = -0.8
+  const take = { samples, rate, title: 'Two hits' }
+  const ir = convolveTake(s, take)
+  const where = s.param(ir, 'start').alternate()
+  assert.ok(Math.abs(where.to(ir.start) - 2000) < 1e-8)
+  assert.equal(ir.time, 64)
+  assert.ok(Math.abs(where.to(impulseStart(take, 0.34, 0.05)) - 1000) < 1e-8)
+  assert.equal(impulseStart(take, 0.2, 0.05), 20)
+  assert.ok(selectedCut(s, ir).samples[0] < -0.79)
+  for (const start of [0, ir.start, 99.9, 100]) {
+    for (const time of [0.25, 10, 64]) {
+      const range = impulseRange(take, { start, time, reverse: 1 })
+      const zoom = impulseView(take, range)
+      assert.ok(zoom.first >= 0 && zoom.first + zoom.width < samples.length)
+      assert.ok(zoom.scale < 0.04)
+      const x = (range.b - zoom.left) / zoom.scale
+      const y = (range.a - zoom.left) / zoom.scale
+      assert.ok(x >= -1e-9 && y <= 100 + 1e-9)
+      const n = 1 + Math.round((y - x) * 0.01 * zoom.width)
+      assert.equal(n, Math.round((range.ms * rate) / 1000))
+    }
+  }
+  const click = hit()
+  assert.equal(impulseView(click, impulseRange(click, ir)).scale, 1)
+})
 
 test('a convolver carries its recording through a parked engine and a nested copy', () => {
   const s = new Session(library.get('init').open().patch)

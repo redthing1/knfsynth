@@ -80,13 +80,11 @@ export function hearTake(device, { source, start, end }, id) {
   return { patch, parts: patch.parts, pad, duration: ms + 55 }
 }
 
-// Aim the middle half of the grain at the strongest stretch in the take.
-// The energy centroid also centres a short isolated hit in a long window.
-export function takePosition(samples, rate) {
-  const width = Math.round((defs.take.size.initial * rate) / 2000)
+function strongest(samples, width) {
   let energy = 0,
     moment = 0,
     best = 0,
+    end = 0,
     centre = 0
   for (let i = 0; i < samples.length; i++) {
     const next = samples[i] ** 2
@@ -95,9 +93,17 @@ export function takePosition(samples, rate) {
     moment += next * i - prior * (i - width)
     if (energy > best) {
       best = energy
+      end = i + 1
       centre = moment / energy
     }
   }
+  return { start: Math.max(0, end - width), end, centre }
+}
+
+// Aim the middle half of the grain at the strongest stretch in the take.
+// The energy centroid also centres a short isolated hit in a long window.
+export function takePosition(samples, rate) {
+  const { centre } = strongest(samples, Math.round((defs.take.size.initial * rate) / 2000))
   return 100 * clamp(centre / Math.max(1, samples.length - 1))
 }
 
@@ -183,10 +189,28 @@ export function takePart(s, take, clock = 0) {
   return addPart(s.p, 'take', name, s.pad, src, amp)
 }
 
+// Start on the leading edge of a hit. The gap before it would be heard
+// as a delay, or could fill the entire impulse on a long recording.
+export function impulseStart({ samples, rate }, at = 0.5, radius = 0.5) {
+  const last = samples.length - 1
+  if (last < 1) return 0
+  const offset = Math.round(clamp(at - radius) * last)
+  const window = samples.subarray(offset, Math.round(clamp(at + radius) * last) + 1)
+  const { start, end } = strongest(window, Math.round(0.005 * rate))
+  let peak = 0
+  for (let i = start; i < end; ++i) peak = Math.max(peak, Math.abs(window[i]))
+  if (peak <= silence) return at * 100
+  let first = Math.max(0, start - Math.round(0.004 * rate))
+  while (first < end && Math.abs(window[first]) < peak * 0.08) ++first
+  return (100 * (offset + first)) / last
+}
+
 export function addConvolver(s, take) {
   const { min, max } = defs.convolve.time
-  const time = clamp((1000 * take.samples.length) / take.rate, min, max)
-  return insert(s.p, null, 'convolve', { ...fromRecording(take), time })
+  const duration = (1000 * take.samples.length) / take.rate
+  const time = clamp(duration, min, max)
+  const start = duration > max ? impulseStart(take) : 0
+  return insert(s.p, null, 'convolve', { ...fromRecording(take), time, start })
 }
 
 export function convolveTake(s, take) {
@@ -200,6 +224,19 @@ export function impulseRange({ samples, rate }, { start, time, reverse }) {
   const a = (100 * left) / Math.max(1, last),
     b = (100 * right) / Math.max(1, last)
   return { a: reverse ? b : a, b: reverse ? a : b, ms: (1000 * (right - left + 1)) / rate }
+}
+
+// Use the same horizontal scale for trimming and drawing. Leave room
+// either side of a short impulse without zooming into an ordinary click.
+export function impulseView({ samples, rate }, { a, b }) {
+  const last = samples.length - 1
+  const reach = Math.round(defs.convolve.time.max * 0.001 * rate) - 1
+  const cut = Math.abs(b - a) * 0.01 * last
+  const width = last > 2 * reach ? Math.ceil(Math.max(reach / 8, 1.4 * cut)) : last
+  const first = clamp(Math.round((a + b) * 0.005 * last - width / 2), 0, last - width)
+  const left = last ? (first * 100) / last : 0
+  const scale = last ? width / last : 1
+  return { first, width, left, scale, reach }
 }
 
 export function selectedCut(s, m) {
