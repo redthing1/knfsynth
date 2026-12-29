@@ -1,5 +1,5 @@
 {
-  "defaults": { "Voice": "bass", "Drum": "kit" },
+  "defaults": { "Voice": "sunroom", "Drum": "pocket" },
   "presets": {
     "bass": { "category": "Bass", "style": "FM bass", "first": 36 },
     "knuckle": { "category": "Bass", "style": "Plucked bass", "first": 36, "dock": "Strip", "hold": 420 },
@@ -17,6 +17,7 @@
     "flume": { "category": "Leads", "style": "Flute", "first": 60, "dock": "Motion", "hold": 890 },
     "sweep": { "category": "Leads", "style": "Filter sweep" },
     "turn": { "title": "Turn", "category": "Leads", "style": "Pulse lead", "first": 36 },
+    "sunroom": { "category": "Keys & chords", "style": "Warm keys" },
     "glass": { "category": "Keys & chords", "style": "Glass pad" },
     "opaline": {
       "category": "Keys & chords",
@@ -75,6 +76,7 @@
     "frost": { "category": "Textures", "style": "Noise shimmer", "first": 36, "hold": 900 },
     "rain": { "title": "Rain", "category": "Textures", "style": "Noise wash", "zoom": 4000, "hold": 3000 },
     "crosswind": { "title": "Crosswind", "category": "Textures", "style": "Noise sweep", "first": 36, "hold": 330 },
+    "pocket": { "category": "Kits", "style": "Funk kit" },
     "kit": { "category": "Kits", "style": "Studio kit", "pad": "n8" },
     "rebound": { "category": "Kits", "style": "Rimshots", "pad": "n6", "dock": "Strip", "zoom": 250, "velocity": 112 },
     "offcut": { "category": "Kits", "style": "Percussion", "pad": "n9", "dock": "Strip", "zoom": 250, "velocity": 110 },
