@@ -190,30 +190,42 @@ void oscillator_state::render(
     const bool split = shift.read == table_output::split;
     std::array<phase_sample, quantum> samples;
 
-    // keep both clocks local through the scan, including resets.
-    double first = phase, second = side;
+    const auto scan = [&]<bool modulated>(const phase_clock& playing) {
+      // keep both clocks local through the scan, including resets.
+      double first = phase, second = side;
 #if defined(NDEBUG) && __has_cpp_attribute(clang::always_inline)
-    [[clang::always_inline]]
+      [[clang::always_inline]]
 #endif
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      const auto sample = clock.tick(i, first, second, report);
-      if (clock_only) {
-        continue;
+      for (unsigned i = 0; i < slice.frames; ++i) {
+        const auto sample = playing.tick(i, first, second, report);
+        if (clock_only) {
+          continue;
+        }
+        double weight = sample.ring;
+        if (modulated && projector) {
+          samples[i] = sample;
+          weight *= projector->direct(i);
+        }
+        const auto frame =
+            weight ? voice.read(i, sample.main, sample.side) : table_scan::outputs{};
+        out.audio[i] = float(frame.full * weight);
+        if (split) {
+          out.detail[i] = float(frame.selected * weight);
+        }
       }
-      double weight = sample.ring;
-      if (projector) {
-        samples[i] = sample;
-        weight *= projector->direct(i);
-      }
-      const auto frame =
-          weight ? voice.read(i, sample.main, sample.side) : table_scan::outputs{};
-      out.audio[i] = float(frame.full * weight);
-      if (split) {
-        out.detail[i] = float(frame.selected * weight);
-      }
+      phase = first;
+      side = second;
+    };
+
+    // choose once per slice. a steady stack needs no input, sync or
+    // projection checks per sample.
+    if (input || projector || clock.offset.step) {
+      scan.template operator()<true>(clock);
+    } else {
+      scan.template operator()<false>(
+          phase_clock{nullptr, out.wrap, {origin}, step, side_rate}
+      );
     }
-    phase = first;
-    side = second;
 
     if (projector && !clock_only) {
       const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
