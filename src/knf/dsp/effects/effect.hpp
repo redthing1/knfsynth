@@ -10,6 +10,8 @@
 namespace knf::dsp {
 
 struct drive_state;
+struct return_path;
+class divider;
 struct input_range;
 struct filter_peaks;
 struct filter_slot;
@@ -34,15 +36,6 @@ struct return_peaks {
     input = std::max(input, incoming);
     output = std::max(output, outgoing);
   }
-};
-
-struct return_gain {
-  return_peaks peaks;
-  double weight = -1;
-
-  void combine(
-      const control_values&, double rate, std::span<float>, std::span<const float>, bool measure
-  ) noexcept;
 };
 
 // one slot per note or mix. stereo processors can read both channels at
@@ -89,7 +82,7 @@ class effect {
       pair<equalizer>,
       filter_slot,
       pair<resonator_state>,
-      pair<return_gain>,
+      return_path,
       string_state,
       chorus,
       compressor,
@@ -120,6 +113,7 @@ public:
   lift_meter take_lift(unsigned slot) noexcept;
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;
+  divider& input(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;
   modal_energy ringing(unsigned slot) const noexcept;
   double ringing_decay(unsigned slot, module_kind kind) const noexcept;

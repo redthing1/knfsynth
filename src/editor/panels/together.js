@@ -6,7 +6,7 @@ import { filterPath } from '../model/filter_path.js'
 import { responsePanel } from '../modules/filter/path.js'
 import { focusPath } from '../workspace/flow.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
-import { part, get, editor } from '../workspace/context.js'
+import { part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
 import { browseChain } from '../workspace/scroll.js'
@@ -52,7 +52,7 @@ function refreshGroup() {
     // undoing a split removes its mixer, but leaves the filters in reach.
     if (!get(v.focus)) v.focus = a.ids?.find((id) => get(id)) || v.focus
     const id = editor.session.panelId(v.focus)
-    const path = filterPath(editor.session.p, get(id))
+    const path = filterPath(editor.session.p, get(id), val)
     if (!path) {
       v.together = null
       return

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/program.hpp"
 
@@ -254,19 +255,40 @@ private:
       unsigned longest = start;
       unsigned index = node.input_offset;
 
-      // render each branch at its own phase before deciding what the join needs.
+      // Borrow the two join buffers until the inputs have been distributed.
+      // A nested branch is then free to reuse the dry row.
+      const auto wet = rows[&node - first].channels();
+      const auto second = rows[dry_row].channels();
+      const bool divided =
+          !grouped && node.processor.input(io.slot).render(
+                          read(node.controls).values, io.rate, io.frames, audio, wet, second
+                      );
       for (auto lanes = paths; !lanes.empty();) {
         auto [lane, effects] = next_stage(lanes);
         ++index;
         auto& result = rows[&lane - first];
         result.enabled = active(lane, effects);
-        if (!result.enabled || lane.shared_dry) {
+        if (!result.enabled) {
           continue;
         }
-        const auto& source = grouped ? io.inputs[index] : audio;
-        const auto output = result.channels();
-        copy(source, output);
-        result.depth = play(effects, output);
+        if (divided) {
+          const auto side = unsigned(read(lane.controls).values.input());
+          lane.processor.input(io.slot).select(
+              side, io.rate, io.frames, result.channels(), audio, wet, second
+          );
+        } else {
+          copy(grouped ? io.inputs[index] : audio, result.channels());
+        }
+      }
+
+      // render each branch at its own phase before deciding what the join needs.
+      for (auto lanes = paths; !lanes.empty();) {
+        auto [lane, effects] = next_stage(lanes);
+        auto& result = rows[&lane - first];
+        if (!result.enabled) {
+          continue;
+        }
+        result.depth = play(effects, result.channels());
         const auto& fader = read(lane.controls).values;
         if (fader.on() && fader.level() > 0) {
           longest = std::max(longest, result.depth);
@@ -277,7 +299,6 @@ private:
       const unsigned extra = settings.mix() > 0 ? longest - start : 0;
       const unsigned output_depth = settings.on() ? depth + extra : depth;
 
-      // a parallel mix and its empty branches share one dry traversal.
       signal aligned{};
       if (!node.alignment.empty()) {
         aligned = rows[dry_row].channels();
@@ -286,7 +307,6 @@ private:
       }
       const auto& dry = aligned[0] ? aligned : audio;
 
-      const auto wet = rows[&node - first].channels();
       if (grouped) {
         copy(node.additive ? dry : io.inputs[0], wet);
         node.direct.apply(io.slot, longest - start, wet, io.frames, io.rate);
@@ -304,11 +324,9 @@ private:
           continue;
         }
 
-        const auto output = lane.shared_dry ? dry : result.channels();
-        if (!lane.shared_dry) {
-          const auto add = longest > result.depth ? longest - result.depth : 0;
-          lane.alignment.apply(io.slot, add, output, io.frames, io.rate);
-        }
+        const auto output = result.channels();
+        const auto add = longest > result.depth ? longest - result.depth : 0;
+        lane.alignment.apply(io.slot, add, output, io.frames, io.rate);
         if (listen.probe == lane.controls.spec().id) {
           capture(output);
         }

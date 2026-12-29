@@ -75,6 +75,19 @@ function verify(stages, frequencies) {
   }
 }
 
+test('The response includes the crossover and the unprocessed complement at a band split', () => {
+  const p = build('Bands')
+  const b = addPart(p)
+  const stage = insert(p, b, 'parallel', { type: 1, cut: 750, mix: 72 })
+  const [low, high] = stage.lanes
+  low.level = 58
+  insert(p, high, 'eq', { freq2: 1800, gain2: 6.5 })
+  verify([stage], [150, 750, 1500, 3600, 12000])
+  low.input = 2
+  high.input = 1
+  verify([stage], [150, 750, 1500, 3600, 12000])
+})
+
 test('The two edges in Pincer combine in series or cancel at a parallel join', () => {
   const { patch, other } = library.get('pincer').open()
   const [first, second] = patch.parts[0].fx

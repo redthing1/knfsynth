@@ -2,7 +2,7 @@ import { effects, feedbackPaths, labels, limits, mixers, sharedEffects } from '.
 import { create } from './create.js'
 import { clean } from './cleanup.js'
 import {
-  chainNodes, flattenStroke, parkedOutput, partOf, pathsOf, signalChain, uid, unique
+  chainNodes, flattenStroke, parkedOutput, partOf, pathsOf, read, signalChain, uid, unique, write
 } from './patch.js'
 
 // indices always address the audible order. only the root of a part
@@ -165,6 +165,25 @@ function addPath(p, stage, name = '', level = 0) {
 const branchLevel = 25
 const equalLevel = (count) => 100 / count
 
+// Only rebalance the untouched pair. Extra paths, custom faders and the
+// other stroke keep their levels and their own choice of input.
+function divide(p, stage, type, scope = '') {
+  const was = read(p, stage, 'type', scope)
+  if (was === type) return
+  write(p, stage, 'type', type, scope)
+  if (!!was === !!type) return
+  const [a, b] = stage.lanes
+  const input = (lane) => read(p, lane, 'input', scope)
+  if (type && stage.lanes.every((lane) => !input(lane))) {
+    write(p, a, 'input', 1, scope)
+    write(p, b, 'input', 2, scope)
+  }
+  if (stage.lanes.length !== 2 || input(a) + input(b) !== 3) return
+  const from = type ? equalLevel(2) : 100
+  if (stage.lanes.every((lane) => read(p, lane, 'level', scope) === from))
+    for (const lane of stage.lanes) write(p, lane, 'level', type ? 100 : equalLevel(2), scope)
+}
+
 // adding a new return should be audible without rewriting the other levels
 // or their modulation. a new pair of dry branches sums to unity.
 function branch(p, stage) {
@@ -180,8 +199,9 @@ function insert(p, owner, kind, options = {}, at) {
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
   put(p, fx, node, at)
   if (kind === 'parallel') {
-    addPath(p, node, '', equalLevel(2))
-    addPath(p, node, '', equalLevel(2))
+    const level = node.type ? 100 : equalLevel(2)
+    addPath(p, node, '', level).input = 1
+    addPath(p, node, '', level).input = 2
   }
   return node
 }
@@ -306,6 +326,7 @@ export const chain = {
   branchName,
   branchLevel,
   equalLevel,
+  divide,
   split,
   parallelAt,
   branchGap,

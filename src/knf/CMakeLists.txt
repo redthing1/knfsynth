@@ -12,6 +12,7 @@ add_library(knf STATIC
   dsp/effects/chorus.cpp
   dsp/effects/compressor.cpp
   dsp/effects/delay.cpp
+  dsp/effects/divider.cpp
   dsp/effects/drive.cpp
   dsp/effects/eq.cpp
   dsp/effects/edge.cpp

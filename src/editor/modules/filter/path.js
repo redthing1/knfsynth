@@ -7,7 +7,7 @@ import { freq } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
 import { filterPath, responseOf } from '../../model/filter_path.js'
 import { chain } from '../../model/chain.js'
-import { editor, param, part, signal, soundingPitch } from '../../workspace/context.js'
+import { editor, param, part, signal, soundingPitch, val } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { insertButton, splitSeries } from '../../workspace/insert_actions.js'
 import { live, activePlot } from '../../workspace/live.js'
@@ -25,7 +25,7 @@ function topology({ stages, splits }) {
 
 export function responseButton(m) {
   if (editor.view.together?.response) return
-  const path = filterPath(editor.session.p, m)
+  const path = filterPath(editor.session.p, m, val)
   if (!path) return
   const title = topology(path)
   const button = short(
@@ -154,6 +154,8 @@ function graph(path) {
       grid.x.length,
       read,
       (m) => {
+        if (m.kind === 'parallel')
+          return math.filterStage({ kind: m.kind, cut: read(m, 'cut') }, grid.hz, pitch, rate)
         active.add(m)
         const stage = math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
         if (m === focus.m) {

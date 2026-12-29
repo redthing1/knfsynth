@@ -84,7 +84,6 @@ struct insert {
   target controls;
   dsp::effect processor;
   dsp::phase_match alignment, direct;
-  const dsp::phase_match* shared_dry{};
   unsigned extent;
   unsigned input_offset{};
   bool additive{};

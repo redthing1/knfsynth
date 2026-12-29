@@ -4,6 +4,7 @@
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/eq.hpp"
@@ -239,6 +240,11 @@ const double* transfer(
     unsigned kind, double freq, double key, double rate, double high, double damping
 ) KNF_EXPORT(transfer) {
   const auto k = module_kind(kind);
+  if (k == module_kind::parallel) {
+    const auto z = dsp::divider::response(read(k).cut(), freq, rate);
+    result = {z.real(), z.imag(), 0};
+    return result.data();
+  }
   if (!is_filter(k)) {
     return nullptr;
   }

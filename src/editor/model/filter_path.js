@@ -4,14 +4,15 @@ import { chainNodes } from './patch.js'
 
 const isFilter = (m) => filterEngines.includes(m.kind) || m.kind === 'eq'
 
-function hasResponse(stage) {
-  if (isFilter(stage)) return true
-  return stage.kind === 'parallel' && stage.lanes.every((lane) => lane.fx.every(hasResponse))
-}
-
 // a split has a single input. independent sends, different sources and
 // processors without a transfer function end a comparable run of filters.
-export function filterPath(patch, anchor) {
+export function filterPath(patch, anchor, read = (m, key) => m[key]) {
+  function hasResponse(stage) {
+    if (isFilter(stage)) return true
+    // A transient mask changes with the input. Mid/Side has two responses.
+    if (stage.kind !== 'parallel' || read(stage, 'type') > 1) return false
+    return stage.lanes.every((lane) => lane.fx.every(hasResponse))
+  }
   if (!anchor || !hasResponse(anchor)) return
   const place = chain.locate(patch, anchor)
   if (!place) return
@@ -60,11 +61,20 @@ export function responseOf(stages, count, read, transfer, reference) {
 
     const branches = []
     let depth = 0
+    let sides
     for (const lane of stage.lanes) {
       if (!read(lane, 'on')) continue
       const gain = read(lane, 'level') * 0.01 * mix
       if (!gain) continue
       const path = series(lane.fx)
+      const port = read(stage, 'type') === 1 && read(lane, 'input')
+      if (port) {
+        if (!sides) {
+          const low = transfer(stage).curve
+          sides = [null, low, flat(1).map((v, i) => v - low[i])]
+        }
+        cascade(path.curve, sides[port])
+      }
       branches.push({ path, gain })
       depth = Math.max(depth, path.depth)
     }

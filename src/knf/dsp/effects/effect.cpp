@@ -2,6 +2,7 @@
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/eq.hpp"
 #include "knf/dsp/effects/filter.hpp"
@@ -16,6 +17,20 @@
 #include <utility>
 
 namespace knf::dsp {
+
+struct return_gain {
+  return_peaks peaks;
+  double weight = -1;
+
+  void combine(
+      const control_values&, double rate, std::span<float>, std::span<const float>, bool measure
+  ) noexcept;
+};
+
+struct return_path {
+  std::array<return_gain, 2> gain;
+  divider input;
+};
 
 void return_gain::combine(
     const control_values& settings,
@@ -114,7 +129,7 @@ void effect::prepare(module_kind kind, unsigned count) {
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
   } else if (is_mixer(kind) || kind == module_kind::lane) {
-    states.prepare<pair<return_gain>>(count);
+    states.prepare<return_path>(count);
   } else {
     states.prepare<pair<drive_state>>(count);
   }
@@ -124,6 +139,10 @@ void effect::widen(unsigned slot) noexcept {
   states.visit(
       slot,
       []<typename T>(pair<T>& sides) { sides[1] = sides[0]; },
+      [](return_path& path) {
+        path.gain[1] = path.gain[0];
+        path.input.widen();
+      },
       [](filter_slot& filter) {
         filter.current.widen();
         if (filter.fading) {
@@ -189,10 +208,10 @@ void effect::process(
           shaper.run(m, rate, audio);
         });
       },
-      [&](pair<return_gain>& sides) {
+      [&](return_path& path) {
         for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
           std::span<const float> source{block.source[ch]->data(), block.frames};
-          sides[ch].combine(m, rate, block.samples(ch), source, block.measure);
+          path.gain[ch].combine(m, rate, block.samples(ch), source, block.measure);
         }
       },
       [&](compressor& comp) {
@@ -236,9 +255,13 @@ double effect::control_output(unsigned slot) const noexcept {
   return states.get<compressor>(slot).reduction();
 }
 
+divider& effect::input(unsigned slot) noexcept {
+  return states.get<return_path>(slot).input;
+}
+
 return_peaks effect::take_return(unsigned slot) noexcept {
   return_peaks mix;
-  for (auto& gain : states.get<pair<return_gain>>(slot)) {
+  for (auto& gain : states.get<return_path>(slot).gain) {
     const auto peaks = std::exchange(gain.peaks, {});
     mix.include(peaks.input, peaks.output);
   }

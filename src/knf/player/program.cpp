@@ -52,14 +52,9 @@ unsigned prepare_chain(std::span<insert> chain, unsigned count) {
       node.direct.prepare(longest, count);
     }
     while (!paths.empty()) {
-      auto [lane, effects] = next_stage(paths);
-      if (!grouped && effects.empty()) {
-        // this reference also follows the lane if it later gets its own inserts.
-        lane.shared_dry = &node.alignment;
-      } else {
-        // a branch only has to reach the length of its siblings.
-        lane.alignment.prepare(&lane == leader ? second : longest, count);
-      }
+      auto& lane = next_stage(paths).node;
+      // Even an empty branch can carry just one side of a moving split.
+      lane.alignment.prepare(&lane == leader ? second : longest, count);
     }
     depth = grouped ? longest : depth + longest;
   }

@@ -19,8 +19,7 @@ bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noe
   to.switches[slot] = {from->switches[slot].gain, false};
   if (old == next) {
     to.processor.inherit(slot, from->processor);
-    const auto& prior = from->shared_dry ? *from->shared_dry : from->alignment;
-    to.alignment.inherit(slot, prior);
+    to.alignment.inherit(slot, from->alignment);
     to.direct.inherit(slot, from->direct);
   } else if (is_filter(old) && is_filter(next)) {
     to.processor.change_filter(slot, from->processor, previous(*from));

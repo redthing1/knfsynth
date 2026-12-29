@@ -339,6 +339,13 @@ const stepCount = (name, initial, min = 1) =>
 const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
 const mixers = ['parallel', 'groups']
 const mixControls = { on: toggle, mix: range('Mix', 100) }
+const transientWindow = time('Window', 26, 200, 2)
+export const splitInputs = [
+  { name: 'Copy' },
+  { name: 'Bands', ports: ['Low', 'High'], control: 'cut' },
+  { name: 'Attack', ports: ['Attack', 'Body'], control: 'window' },
+  { name: 'Mid/Side', ports: ['Mid', 'Side'] }
+]
 
 const partialLimit = 128
 const bandControls = {
@@ -734,10 +741,16 @@ const defs = {
     }),
     offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
   },
-  parallel: mixControls,
+  parallel: {
+    ...mixControls,
+    type: choice('Divide', splitInputs.map((d) => d.name)),
+    cut: hz('Split', 620),
+    window: transientWindow
+  },
   lane: {
     on: toggle,
-    level: range('Level', 100)
+    level: range('Level', 100),
+    input: choice('Input', ['Whole', 'First', 'Second'])
   },
   eq: {
     on: toggle,
@@ -879,7 +892,7 @@ const defs = {
     r: time('Release', 125, 4000, 1),
     sense: { ...db('Sense', 6, -24, 36), hint: 'Raise to follow quieter sounds' },
     type: choice('Follow', ['Level', 'Transient']),
-    window: time('Window', 26, 200, 2)
+    window: transientWindow
   },
   slew: {
     on: toggle,
@@ -1030,6 +1043,8 @@ const optionalPorts = {
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek'],
   follower: ['type', 'window'],
+  parallel: ['type', 'cut', 'window'],
+  lane: ['input'],
   room: ['bloom', 'motion'],
   take: ['seek', 'size', 'speed', 'density', 'spray', 'spread'],
   route: ['follow'],
