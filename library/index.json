@@ -52,6 +52,7 @@
       "hold": 3000
     },
     "estuary": { "category": "Keys & chords", "style": "Bowed pad", "first": 48, "dock": "Strip", "hold": 1440 },
+    "undercurrent": { "category": "Keys & chords", "style": "Cluster pad", "first": 36, "dock": "Strip", "hold": 2040 },
     "loom": { "category": "Keys & chords", "style": "Fifth keys", "first": 48, "dock": "Strip", "hold": 810 },
     "inlay": { "category": "Keys & chords", "style": "Chord stab", "first": 48, "dock": "Motion", "hold": 1460 },
     "rill": { "category": "Keys & chords", "style": "Chord pulse", "first": 48, "dock": "Strip", "hold": 1740 },
