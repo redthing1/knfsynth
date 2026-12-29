@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert, replace } = require('../../src/editor/model/compose.js')
@@ -12,6 +13,20 @@ function space() {
   const room = insert(p, null, 'room', { mix: 100, size: 82 })
   return { p, room }
 }
+
+test('Bloom shifts the plotted peak continuously without moving pre-delay or decay', () => {
+  const { room } = space()
+  const plain = math.room(room)
+  let previous = plain.rise
+  assert.equal(previous, 0)
+  for (let bloom = 1; bloom <= 100; ++bloom) {
+    const space = math.room({ ...room, bloom })
+    assert.deepEqual(space.arrivals, plain.arrivals)
+    assert.equal(space.decay, plain.decay)
+    assert.ok(space.rise > previous)
+    previous = space.rise
+  }
+})
 
 test('the tail colours the return while leaving the first reflections alone', () => {
   const { p, room } = space()
@@ -39,6 +54,8 @@ test('exchanging a room for a delay keeps the chain inside the loop', () => {
 
 test('monitor the return through a nested delay across uneven blocks', () => {
   const { p, room } = space()
+  room.motion = 61
+  room.bloom = 82
   const delay = insert(p, room, 'echo', { time: 3, feedback: 30 })
   insert(p, delay, 'filter')
   const tail = play(p, room, 'tail')().samples

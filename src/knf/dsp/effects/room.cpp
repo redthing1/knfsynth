@@ -1,4 +1,5 @@
 #include "knf/dsp/effects/room.hpp"
+#include "knf/dsp/effects/lagrange.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <bit>
@@ -8,13 +9,24 @@ namespace knf::dsp {
 namespace {
 
 constexpr unsigned count = room_response::paths;
+constexpr unsigned stages = room_response::stages;
 using field = std::array<double, count>;
 using pair = std::array<double, 2>;
 
 constexpr field lengths{.301, .439, .593, .773, .929, 1.059, 1.277, 1.489};
 constexpr field scatter_ms{1.13, 1.43, 2.57, 2.09, 4.79, 5.21, 8.89, 7.73};
+// Increasingly wide intervals keep each new set of arrivals distinct.
+constexpr field spread_ms[stages]{
+    {.43, 6.79, 3.17, 9.29, 4.37, 8.11, 1.83, 5.71},
+    {13.91, 7.49, 18.67, 1.19, 16.73, 4.57, 11.21, 9.13},
+    {23.89, 31.33, 7.93, 36.07, 3.37, 27.71, 14.29, 17.11},
+    {48.17, 6.19, 67.37, 34.39, 75.83, 57.23, 19.31, 23.53}
+};
+constexpr field drift_hz{.671, .393, .279, .529, .223, .367, .191, .307};
+constexpr double max_drift = .018;
+constexpr unsigned drift_width = 6;
 constexpr double largest_ms = 52;
-constexpr double longest_path = largest_ms * lengths.back();
+constexpr double longest_path = largest_ms * lengths.back() * (1 + max_drift);
 constexpr double max_lead = port(module_kind::room, "time")->maximum;
 
 constexpr unsigned capacity(double ms) {
@@ -26,6 +38,21 @@ template <unsigned Channels, unsigned Length> struct history {
 
   double read(unsigned tick, unsigned ch, unsigned age, unsigned filled) const noexcept {
     return age <= filled ? frames[(tick - age) & (Length - 1)][ch] : 0;
+  }
+
+  double tap(
+      unsigned tick, unsigned ch, unsigned age, unsigned filled, double drift
+  ) const noexcept {
+    if (drift == 0) {
+      return read(tick, ch, age, filled);
+    }
+    lagrange_tap<drift_width> position;
+    position.place(age * (1 + drift));
+    double sample = 0;
+    for (unsigned j = 0; j < drift_width; ++j) {
+      sample += position.weight[j] * read(tick, ch, position.first + j, filled);
+    }
+    return sample;
   }
 
   void write(unsigned tick, unsigned ch, double x) noexcept {
@@ -61,28 +88,36 @@ struct geometry {
   }
 
   double sample(
-      const auto& bank, unsigned tick, unsigned filled, unsigned ch, unsigned a, unsigned b
+      const auto& bank,
+      unsigned tick,
+      unsigned filled,
+      unsigned ch,
+      unsigned a,
+      unsigned b,
+      double drift = 0
   ) const noexcept {
-    const double next = bank.read(tick, ch, b, filled);
+    const double next = bank.tap(tick, ch, b, filled, drift);
     if (progress == 1 || a == b) {
       return next;
     }
-    const double old = bank.read(tick, ch, a, filled);
+    const double old = bank.tap(tick, ch, a, filled, drift);
     return old + progress * (next - old);
   }
 };
 
 struct levels {
   stereo_levels mix;
-  double width{}, cut{};
+  std::array<stereo_levels, stages> diffusion{};
+  double width{}, cut{}, motion{};
   field low{}, high{}, send{};
 
   levels() = default;
 
   levels(const control_values& m, const room_response& space, double rate) noexcept
-      : mix(m.mix()) {
+      : mix(m.mix()), diffusion(space.diffusion) {
     width = .01 * m.width();
     cut = 1 - std::exp(-signal::tau * m.cut() / rate);
+    motion = .01 * m.motion() * max_drift;
 
     for (unsigned i = 0; i < count; ++i) {
       // each line loses 60 dB in the requested time, regardless of its length.
@@ -100,6 +135,10 @@ struct levels {
     mix.approach(target.mix, speed);
     smooth(width, target.width, speed);
     smooth(cut, target.cut, speed);
+    smooth(motion, target.motion, speed * .025);
+    for (unsigned i = 0; i < stages; ++i) {
+      diffusion[i].approach(target.diffusion[i], speed);
+    }
     for (unsigned i = 0; i < count; ++i) {
       smooth(low[i], target.low[i], speed);
       smooth(high[i], target.high[i], speed);
@@ -124,6 +163,54 @@ void scatter(field& x) noexcept {
   }
 }
 
+// The swell lives on the way in. Each stage scatters the field after
+// eight different delays. No extra feedback or change to decay time.
+constexpr unsigned diffusion_memory() {
+  unsigned samples = 0;
+  for (const auto& row : spread_ms) {
+    for (double ms : row) {
+      samples += unsigned(ms * .001 * maximum_rate) + 1;
+    }
+  }
+  return samples;
+}
+
+struct diffusion_stage {
+  struct tap {
+    unsigned first, end, cursor;
+  };
+
+  std::array<tap, count> taps;
+  unsigned filled{};
+
+  void prepare(const field& times, double rate, unsigned& offset) noexcept {
+    for (unsigned i = 0; i < count; ++i) {
+      const auto frames = unsigned(std::round(times[i] * .001 * rate));
+      taps[i] = {offset, offset + frames, offset};
+      offset += frames;
+    }
+  }
+
+  void run(field& x, const stereo_levels& gain, float* samples) noexcept {
+    if (!gain.wet) {
+      filled = 0;
+      return;
+    }
+    field delayed;
+    for (unsigned i = 0; i < count; ++i) {
+      auto& [first, end, cursor] = taps[i];
+      delayed[i] = filled >= end - first ? samples[cursor] : 0.;
+      samples[cursor] = float(x[i]);
+      cursor = cursor + 1 < end ? cursor + 1 : first;
+    }
+    filled = std::min(filled + 1, diffusion_memory());
+    scatter(delayed);
+    for (unsigned i = 0; i < count; ++i) {
+      x[i] = gain.dry * x[i] + gain.wet * delayed[i];
+    }
+  }
+};
+
 } // namespace
 
 room_response::room_response(const control_values& m, double rate) noexcept
@@ -133,24 +220,34 @@ room_response::room_response(const control_values& m, double rate) noexcept
   for (unsigned i = 0; i < count; ++i) {
     flight[i] = unsigned(std::round(.001 * rate * lengths[i] * scale));
   }
+  // Energy-weighted arrival of the diffused field for the editor.
+  for (unsigned i = 0; i < stages; ++i) {
+    diffusion[i] = stereo_levels(signal::unit(.01 * m.bloom() * stages - i) * 100);
+    const double wet = diffusion[i].wet;
+    for (const double ms : spread_ms[i]) {
+      rise += wet * wet * ms / count;
+    }
+  }
 }
 
 struct room::storage {
   history<2, capacity(max_lead)> pre;
   history<count, capacity(std::ranges::max(scatter_ms))> diffuser;
   history<count, capacity(longest_path)> feedback;
+  std::array<float, diffusion_memory()> diffusion;
   feedback_guard guard;
 
   struct {
     unsigned tick{}, filled{};
     pair bass{};
-    field tone{};
+    field tone{}, phase{.13, .58, .94, .44, .21, .69, .31, .84};
+    std::array<diffusion_stage, stages> spread{};
     geometry layout;
     levels gains;
   } state;
 
-  pair enter(pair x, const std::array<unsigned, count>& taps) noexcept {
-    auto& [tick, filled, bass, tone, layout, gains] = state;
+  field enter(pair x, const std::array<unsigned, count>& taps) noexcept {
+    auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
     for (unsigned ch = 0; ch < 2; ++ch) {
       const double high = x[ch] - bass[ch];
       bass[ch] += high * gains.cut;
@@ -167,15 +264,28 @@ struct room::storage {
       diffuser.write(tick, i, current + amount * next);
       current = next;
     }
-    return x;
+    field input;
+    for (unsigned i = 0; i < count; ++i) {
+      input[i] = x[i % 2];
+    }
+    for (unsigned i = 0; i < stages; ++i) {
+      spread[i].run(input, gains.diffusion[i], diffusion.data());
+    }
+    return input;
   }
 
-  pair reflect(pair x, double damp, sample_pair* tail) noexcept {
-    auto& [tick, filled, bass, tone, layout, gains] = state;
+  pair reflect(const field& x, double damp, double period, sample_pair* tail) noexcept {
+    auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
     field echoes, returning;
     for (unsigned i = 0; i < count; ++i) {
-      const double sample =
-          layout.sample(feedback, tick, filled, i, layout.from.flight[i], layout.to.flight[i]);
+      double drift = 0;
+      if (gains.motion) {
+        drift = gains.motion * signal::sine.wrapped(phase[i]);
+        phase[i] = signal::fraction(phase[i] + period * drift_hz[i]);
+      }
+      const double sample = layout.sample(
+          feedback, tick, filled, i, layout.from.flight[i], layout.to.flight[i], drift
+      );
       echoes[i] = sample;
       const double step = damp * (sample - tone[i]);
       const double low = tone[i] + step;
@@ -193,7 +303,7 @@ struct room::storage {
       };
     }
     for (unsigned i = 0; i < count; ++i) {
-      feedback.write(tick, i, returning[(i + 3) % count] + gains.send[i] * x[i % 2]);
+      feedback.write(tick, i, returning[(i + 3) % count] + gains.send[i] * x[i]);
     }
     ++tick;
     filled = std::min(filled + 1, capacity(std::max(max_lead, longest_path)));
@@ -224,7 +334,7 @@ room::room(room&&) noexcept = default;
 room& room::operator=(room&&) noexcept = default;
 
 void room::reset() noexcept {
-  // all rings share the validity clock. no need to touch old samples.
+  // Invalidate all delay lines without touching their samples.
   data->state = {};
   data->guard = {};
 }
@@ -244,6 +354,10 @@ void room::run(
   if (!state.filled) {
     state.layout.to = target;
     gain = desired;
+    unsigned offset = 0;
+    for (unsigned i = 0; i < stages; ++i) {
+      state.spread[i].prepare(spread_ms[i], rate, offset);
+    }
   }
 
   const bool resizing = state.layout.progress < 1 || state.layout.to != target;
@@ -265,7 +379,7 @@ void room::run(
       gain.approach(desired, speed);
     }
     const auto input = data->enter({audio.left[i], audio.right[i]}, taps);
-    const auto [l, r] = data->reflect(input, damp, tail);
+    const auto [l, r] = data->reflect(input, damp, 1. / rate, tail);
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);
@@ -283,10 +397,10 @@ void room::run(
       const unsigned shortest = std::min(
           {space.flight.front(),
            state.layout.to.flight.front(),
-           state.layout.progress < 1 ? state.layout.from.flight.front() : quantum}
+           state.layout.progress < 1 ? state.layout.from.flight.front() : space.flight.front()}
       );
-      const unsigned frames =
-          std::min({quantum, shortest, unsigned(audio.left.size()) - start});
+      const auto safe = unsigned(shortest * (1 - max_drift)) - (drift_width / 2 - 1);
+      const unsigned frames = std::min({quantum, safe, unsigned(audio.left.size()) - start});
       const unsigned tick = state.tick;
       for (unsigned i = 0; i < frames; ++i) {
         render(start + i, &returns[i]);

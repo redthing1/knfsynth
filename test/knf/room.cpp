@@ -60,6 +60,34 @@ void check_decay() {
   CHECK(response(processor, m, rate, false).energy(0) == 0);
 }
 
+void check_bloom() {
+  constexpr unsigned rate = 48000;
+  auto m = defaults(module_kind::room);
+  m[param::mix] = 100;
+  m[param::decay] = 1200;
+  m[param::damp] = 0;
+  room space;
+  const response plain(space, m, rate);
+
+  m[param::bloom] = 100;
+  space.reset();
+  const response full(space, m, rate);
+  // Distribute energy later in time while retaining the original decay.
+  CHECK(full.energy(0) - full.energy(rate / 20) < .06 * plain.energy(0));
+  CHECK(full.energy(rate / 10) > 1.5 * plain.energy(rate / 10));
+  CHECK(std::abs(10 * std::log10(full.energy(0) / plain.energy(0))) < 1);
+  CHECK(std::abs(10 * std::log10(full.energy(rate / 4) / full.energy(3 * rate / 4)) - 25) < 2);
+
+  m[param::motion] = 75;
+  space.reset();
+  const response moving(space, m, rate);
+  CHECK(moving.left != full.left);
+  space.reset();
+  CHECK(response(space, m, rate).left == moving.left);
+  space.reset();
+  CHECK(response(space, m, rate, false).energy(0) == 0);
+}
+
 void check_tail() {
   constexpr unsigned rate = 48000;
 
@@ -118,6 +146,8 @@ void check_resize() {
       m[param::size] = i < 100 || i % 2 ? 100 : 0;
       m[param::decay] = i % 2 ? 12000 : 90;
       m[param::damp] = i % 3 ? 0 : 100;
+      m[param::motion] = i % 4 ? 100 : 0;
+      m[param::bloom] = i < 100 ? 100 : i % 5 * 23;
       left.fill(0);
       right.fill(0);
       right.front() = 1;
@@ -135,6 +165,7 @@ void check_resize() {
 
 void check_room() {
   check_decay();
+  check_bloom();
   check_resize();
   check_tail();
 }

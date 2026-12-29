@@ -11,9 +11,11 @@ namespace knf::dsp {
 // the same arrival times and decay targets drive the small editor plot.
 struct room_response {
   static constexpr unsigned paths = 8;
+  static constexpr unsigned stages = 4;
   std::array<unsigned, paths> flight;
+  std::array<stereo_levels, stages> diffusion;
   unsigned lead;
-  double decay, treble;
+  double decay, treble, rise{};
 
   room_response(const control_values&, double sample_rate) noexcept;
 };

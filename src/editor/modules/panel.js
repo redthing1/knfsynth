@@ -302,7 +302,7 @@ function dials(m, big) {
     case 'lift':
       return ['mix', 'speed', 'up', 'down', 'threshold', 'trim']
     case 'room':
-      return ['size', 'decay', 'damp', 'mix']
+      return ['size', 'bloom', 'decay', 'damp', 'motion', 'mix']
     case 'chorus':
       return ['rate', 'depth', 'spread', 'mix']
     case 'shifter':

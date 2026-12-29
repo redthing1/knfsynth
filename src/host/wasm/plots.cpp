@@ -389,12 +389,13 @@ const double* chorus(double phase) KNF_EXPORT(chorus) {
 
 const double* room(double rate) KNF_EXPORT(room) {
   const dsp::room_response response(read(module_kind::room), rate);
-  static std::array<double, 3 + dsp::room_response::paths> view;
+  static std::array<double, 4 + dsp::room_response::paths> view;
   view[0] = response.flight.size();
   view[1] = response.decay;
   view[2] = response.treble;
+  view[3] = response.rise;
   for (unsigned i = 0; i < response.flight.size(); ++i) {
-    view[i + 3] = 1000. * (response.lead + response.flight[i]) / rate;
+    view[i + 4] = 1000. * (response.lead + response.flight[i]) / rate;
   }
   return view.data();
 }

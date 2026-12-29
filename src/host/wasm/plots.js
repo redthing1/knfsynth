@@ -270,7 +270,8 @@ export function plots(api) {
     return {
       decay: values[at + 1],
       treble: values[at + 2],
-      arrivals: values.slice(at + 3, at + 3 + values[at])
+      rise: values[at + 3],
+      arrivals: values.slice(at + 4, at + 4 + values[at])
     }
   }
 

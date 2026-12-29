@@ -780,8 +780,10 @@ const defs = {
     on: toggle,
     time: ms('Pre-delay', 8, 150),
     size: range('Size', 44),
+    bloom: { ...range('Bloom'), hint: 'Spread reflections into a swell' },
     decay: time('Decay', 980, 12000, 90),
     damp: { ...range('Damp', 42), hint: 'Fade highs faster' },
+    motion: { ...range('Motion'), hint: 'Let the reflections drift' },
     cut: hz('Low cut', 125, 20, 2400),
     width: range('Width', 94),
     mix: range('Mix', 22)
@@ -955,6 +957,7 @@ const optionalPorts = {
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift'],
   follower: ['type', 'window'],
+  room: ['bloom', 'motion'],
   take: ['seek', 'size', 'speed', 'density', 'spray', 'spread'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
