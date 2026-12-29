@@ -55,7 +55,7 @@ import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
 import { beatMenu } from './beats.js'
 import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
-import { tuning, fineTuning, companion } from './tuning.js'
+import { tuning, fineTuning, companion, phaseSetting } from './tuning.js'
 import { modulePages } from './pages.js'
 import { phaseStart } from './unison.js'
 import { bindPulseComparison } from './waveform.js'
@@ -202,7 +202,7 @@ function pinButton(m) {
 function lines(m, big) {
   if (canDrive(m)) {
     const ratio = pair(m, 'ratio')
-    if (big) return [tuning(m), ratio, fineTuning(m), pair(m, 'phase')]
+    if (big) return [tuning(m), ratio, fineTuning(m), phaseSetting(m)]
     if (m.kind === 'osc') return [tuning(m), ratio, pair(m, 'pulseMix'), pair(m, 'duty')]
     if (m.kind === 'wave')
       return [frameSwitch(m), ratio, row('split-row', tap(m, 'band'), pair(m, 'split'))]

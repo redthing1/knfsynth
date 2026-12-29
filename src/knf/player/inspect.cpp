@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/effects/resonator.hpp"
+#include "knf/dsp/signal.hpp"
 #include "knf/player/instrument.hpp"
 
 #include <cmath>
@@ -98,8 +99,10 @@ void show_layer(
   if (!sent_duration && amp.duration() != layer.data.amp.values(note.scope).duration()) {
     sink.resolved(layer.data.amp.id, duration, amp.duration());
   }
-  const auto describe = [&](const target& control) {
-    report(sink, control, control.read(current, note.scope, note.controls, &local).values);
+  const auto describe = [&](const target& control) -> const control_values& {
+    const auto& values = control.read(current, note.scope, note.controls, &local).values;
+    report(sink, control, values);
+    return values;
   };
   for (const auto& copy : layer.copies) {
     describe(copy.controls);
@@ -112,8 +115,10 @@ void show_layer(
     measure(sink, effect, note.slot);
   }
 
-  for (auto& source : layer.sources) {
-    describe(source.controls);
+  std::array<dsp::oscillator_clock, limits::chain> clocks{};
+  for (unsigned i = 0; i < layer.sources.size(); ++i) {
+    auto& source = layer.sources[i];
+    const auto& values = describe(source.controls);
     const auto& m = source.controls.spec();
     if (!m.values(note.scope).on()) {
       continue;
@@ -121,6 +126,10 @@ void show_layer(
     const auto launch = source.voices.launch(note.slot, m.kind());
     if (!launch.empty()) {
       sink.launch(m.id, launch);
+      if (!layer.tuning.empty()) {
+        clocks[i] = source.voices.clock(note.slot, m.kind());
+        clocks[i].phase += values.phase() * .01;
+      }
     }
     if (m.kind() == module_kind::table) {
       const auto head = source.voices.head(note.slot);
@@ -142,6 +151,17 @@ void show_layer(
         const auto [age_ms, selected] = source.voices.ring_times(note.slot);
         sink.decay(m.id, age_ms, selected);
       }
+    }
+  }
+
+  // compare the actual centre clocks. recomputing phase from age and
+  // pitch would jump after every tuning edit, glide or phase restart.
+  for (const auto& [from, to] : layer.tuning) {
+    const auto& a = clocks[from];
+    const auto& b = clocks[to];
+    if (a.step && b.step) {
+      const auto id = layer.sources[to].controls.spec().id;
+      sink.tuning(id, signal::fraction(b.phase - a.phase), (b.step - a.step) * rate);
     }
   }
 }

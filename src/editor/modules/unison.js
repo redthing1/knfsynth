@@ -7,6 +7,7 @@ import { editor, signal, val } from '../workspace/context.js'
 import { choice, pair, drag, fader } from '../workspace/controls.js'
 import { live, activePlot, cursor } from '../workspace/live.js'
 import { scanMap } from './table/scan.js'
+import { phaseSetting } from './tuning.js'
 import { read } from '../workspace/readout.js'
 
 const resolution = 0.25
@@ -201,7 +202,7 @@ export function unison(m) {
       'parameters',
       pair(m, 'unison', 'Voices', true),
       phaseStart(m),
-      pair(m, 'phase'),
+      phaseSetting(m),
       pair(m, 'scatter'),
       pair(m, 'wanderRate')
     )

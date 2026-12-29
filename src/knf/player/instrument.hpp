@@ -36,6 +36,7 @@ struct meter_sink {
   virtual void decay(node_id, double age, double selected) noexcept = 0;
   virtual void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept = 0;
   virtual void launch(node_id, std::span<const std::uint8_t>) noexcept = 0;
+  virtual void tuning(node_id, double phase, double hz) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept = 0;
   virtual void variation(node_id, unsigned step, unsigned held) noexcept = 0;

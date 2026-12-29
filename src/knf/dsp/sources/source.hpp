@@ -229,6 +229,10 @@ public:
     return is_oscillator(kind) && oscillator(slot, kind).free_running();
   }
 
+  oscillator_clock clock(unsigned slot, module_kind kind) const noexcept {
+    return oscillator(slot, kind).clock();
+  }
+
   std::span<const std::uint8_t> launch(unsigned slot, module_kind kind) const noexcept {
     if (!is_oscillator(kind)) {
       return {};

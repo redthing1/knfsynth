@@ -135,6 +135,10 @@ void monitor::launch(node_id id, std::span<const std::uint8_t> ticks) noexcept {
   }
 }
 
+void monitor::tuning(node_id id, double phase, double hz) noexcept {
+  record(report::tuning, id, phase, hz);
+}
+
 void monitor::cursor(node_id id, double value) noexcept {
   record(report::cursor, id, value);
 }

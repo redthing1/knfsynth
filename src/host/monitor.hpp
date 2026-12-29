@@ -9,14 +9,14 @@ using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<
 
 class monitor : public player::note_listener, private player::meter_sink {
   // source and insert chains can fill independently. a moving table sends
-  // two scan heads, a cursor, a passband and a launch.
+  // two scan heads, cursor, passband, launch and relative tuning.
   static constexpr unsigned header = 16;
   static constexpr auto records =
       5 * limits::parts + player::input_count + 1 + 3 * limits::modulators + limits::routes;
   static constexpr auto sources = limits::parts * limits::chain;
   static constexpr unsigned ticks_per_word = 6;
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
-  static constexpr auto per_source = 2 * 5 + 3 + 6 + 3 + launch_words;
+  static constexpr auto per_source = 2 * 5 + 3 + 6 + 3 + launch_words + 4;
   static_assert(per_source >= 6 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grains)>);
   static constexpr auto inserts = limits::parts * limits::chain + limits::bus;
   static constexpr auto per_insert = 2 + 2 * limits::modes;
@@ -39,6 +39,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void decay(node_id, double age, double selected) noexcept override;
   void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
   void launch(node_id, std::span<const std::uint8_t>) noexcept override;
+  void tuning(node_id, double phase, double hz) noexcept override;
   void cursor(node_id, double) noexcept override;
   void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;

@@ -129,6 +129,25 @@ test('a detuned companion keeps a steady beat across octaves and follows pitch c
   assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
 })
 
+test('the tuning dial follows the played phase through an offset reversal', () => {
+  const p = build('Phase')
+  const b = addPart(p, 'osc')
+  const from = b.sources[0]
+  const to = addSource(p, b, 'osc', { follows: from.id, offsetHz: 2, phase: 25 })
+  const render = play(p)
+  const check = (frames, hz, phase) => {
+    const { info, post } = render(frames)
+    const clocks = info().tuning
+    assert.ok(!clocks[from.id])
+    assert.ok(Math.abs(clocks[to.id].hz - hz) < 1e-8)
+    assert.ok(Math.abs(clocks[to.id].phase - phase) < 1e-8)
+    return post
+  }
+  const post = check(6144, 2, 0.25 + (6144 * 2) / 48000)
+  post({ type: 'panel', changes: [{ id: to.id, key: 'offsetHz', value: -1 }] })
+  check(6144, -1, 0.25 + 6144 / 48000)
+})
+
 test('a harmonic sub owns the drawing and the depths of the chosen strokes', () => {
   const p = build('Harmonics', 'Drum')
   const pad = addPad(p, 'Head', 43)

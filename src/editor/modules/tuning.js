@@ -8,7 +8,9 @@ import { notes } from '../model/notes.js'
 import { canFollow } from '../model/oscillators.js'
 import { companionChoice, tuningChoice } from '../model/choices.js'
 import { compactName, editor, get, part, soundingPitch } from '../workspace/context.js'
-import { number } from '../workspace/controls.js'
+import { number, pair } from '../workspace/controls.js'
+import { cursor } from '../workspace/live.js'
+import { fmt } from '../fabric/parameter.js'
 import { audibleItem } from '../workspace/audition.js'
 import { moduleMenu } from '../workspace/module_items.js'
 import { openGroup } from '../workspace/navigation.js'
@@ -86,6 +88,28 @@ function options(m) {
     list.push(item)
   }
   return list
+}
+
+export function phaseSetting(m) {
+  if (!m.follows) return pair(m, 'phase')
+
+  const reference = compactName(get(m.follows))
+  const hand = span('phase-hand')
+  const face = span('phase-dial', hand)
+  const setting = pair(m, 'phase', ['Phase', face])
+  face.hidden = true
+
+  cursor(setting, (info, elapsed) => {
+    const clock = info?.tuning?.[m.id]
+    // above the visible beat range a moving hand would alias backwards.
+    face.hidden = !clock || Math.abs(clock.hz) > 10
+    if (face.hidden) return
+    const title = 'Phase against ' + reference + ' · ' + fmt(clock.hz, 2) + ' Hz'
+    if (face.title !== title) face.title = title
+    const turn = clock.phase + 0.001 * elapsed * clock.hz
+    hand.style.transform = 'rotate(' + turn + 'turn)'
+  })
+  return setting
 }
 
 export function fineTuning(m) {

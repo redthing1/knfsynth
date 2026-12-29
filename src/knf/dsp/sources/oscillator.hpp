@@ -142,6 +142,10 @@ struct oscillator_source {
 
 enum class member_mode { centre, clock, pair };
 
+struct oscillator_clock {
+  double phase{}, step{};
+};
+
 struct oscillator_state {
   double phase{}, side{.13}, sub{};
   double last_step{}, last_side_rate{};
@@ -242,6 +246,11 @@ public:
 
   double wander_cursor() const noexcept {
     return walk.position;
+  }
+
+  oscillator_clock clock() const noexcept {
+    const auto& centre = members.front().oscillator;
+    return {centre.phase, centre.last_step};
   }
 
   table_position position() const noexcept {
