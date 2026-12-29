@@ -190,6 +190,47 @@ void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
   }
 }
 
+// split a control interval around a MIDI event. after the span closes
+// the two members can resume sharing a cycle without a discontinuity.
+void spread_shapes() {
+  auto m = defaults(module_kind::osc);
+  m[param::detune] = m[param::scatter] = 0;
+  m[param::stereo] = 100;
+  m[param::charge] = 35;
+  m[param::pulse_mix] = 12;
+  oscillator_bank stack, lower, upper;
+  source_output pair{}, a{}, b{};
+  member_audition member{.slot = 1};
+  pair.member = &member;
+
+  constexpr double spans[]{0., 1., .7, -1.5, -4., 0., 0.};
+  for (const double span : spans) {
+    for (unsigned offset : {0u, 19u}) {
+      const unsigned frames = offset ? quantum - offset : 19;
+      const render_slice slice{48000, 195, 0, frames, offset, quantum - frames - offset};
+      m[param::unison] = 2;
+      m[param::shape] = 2;
+      m[param::skew] = 50;
+      m[param::wave_span] = span;
+      m[param::warp_span] = 22 * span;
+      stack.render({m, {}}, slice, nullptr, pair);
+
+      m[param::unison] = 1;
+      m[param::shape] = std::clamp(2 - span, 0., 4.);
+      m[param::skew] = std::clamp(50 - 22 * span, 0., 100.);
+      lower.render({m, {}}, slice, nullptr, a);
+      m[param::shape] = std::clamp(2 + span, 0., 4.);
+      m[param::skew] = std::clamp(50 + 22 * span, 0., 100.);
+      upper.render({m, {}}, slice, nullptr, b);
+      for (unsigned i = 0; i < frames; ++i) {
+        CHECK(std::abs(pair.audio[i] - pair.side[i] - a.audio[i]) < 2.e-6);
+        CHECK(std::abs(pair.audio[i] + pair.side[i] - b.audio[i]) < 2.e-6);
+        CHECK(std::abs(pair.preview[i] - a.audio[i]) < 2.e-6);
+      }
+    }
+  }
+}
+
 void projected_pair(const drawing_data& drawing) {
   auto m = defaults(module_kind::wave);
   m[param::width] = m[param::detune] = m[param::scatter] = 0;
@@ -308,6 +349,7 @@ void check_unison() {
   wander_time();
   coincident();
   member_bands();
+  spread_shapes();
   for (auto kind :
        {module_kind::osc, module_kind::wave, module_kind::pulse, module_kind::formant}) {
     centre_clock(kind);

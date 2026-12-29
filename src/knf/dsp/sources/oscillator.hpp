@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/sources/classic_stack.hpp"
 #include "knf/dsp/sources/harmonics.hpp"
 #include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/pulse_spectrum.hpp"
@@ -55,10 +56,6 @@ struct table_motion {
   }
 };
 
-struct classic_state {
-  double shape{-1}, warp{}, pulse_mix{}, duty{}, charge{};
-};
-
 struct pulse_state {
   double current{}, from{}, to{};
   unsigned first{};
@@ -108,7 +105,7 @@ struct stack_filters {
 
 // only the monitored source needs a second reconstruction history.
 struct member_audition {
-  stack_filters filters;
+  stack_filters filters{};
   node_id source{};
   unsigned slot{};
   std::int64_t next{-1};
@@ -197,6 +194,7 @@ private:
 class oscillator_bank {
   struct member {
     oscillator_state oscillator;
+    classic_position tone{};
     double level{}, balance{}, offset{};
   };
 

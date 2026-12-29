@@ -11,15 +11,6 @@
 
 namespace knf::dsp {
 
-struct classic_ramps {
-  ramp shape{}, warp{.5}, pulse_mix{}, duty{.5}, charge{};
-
-  bool sine_only() const noexcept {
-    return !shape.start && !shape.step && warp.start == .5 && !warp.step && !pulse_mix.start &&
-           !pulse_mix.step;
-  }
-};
-
 class classic_wave {
   // follow the phase of the fundamental through the sweep. both waves
   // arrive at their original phase at the named stops, even with pwm.
@@ -350,8 +341,7 @@ public:
         projector(bus) {
     const auto shape = controls.shape;
 
-    // every unison member sees the same control ramps. remember where
-    // each stop or blend ends so we can evaluate whole runs of phases.
+    // remember where each stop or blend ends to evaluate whole runs of phases.
     for (unsigned end = n; end > 0; --end) {
       const unsigned i = end - 1;
       const double position = std::clamp(read(shape, i), 0., 4.);

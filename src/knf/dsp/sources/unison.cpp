@@ -454,25 +454,17 @@ void oscillator_bank::play(
     });
   }
 
+  std::optional<classic_stack> tones;
   std::optional<classic_wave> cycle;
   if (m.kind() == module_kind::osc) {
-    const bool initial = classic.shape < 0;
-    const auto follow = [&](double& value, double target) {
-      if (initial) {
-        value = target;
-      }
-      return slice.ramp_to(value, target);
-    };
-    const classic_ramps controls{
-        follow(classic.shape, m.shape()),
-        follow(classic.warp, .5 + .0093 * (m.skew() - 50)),
-        follow(classic.pulse_mix, m.pulse_mix() * .01),
-        follow(classic.duty, m.duty() * .01),
-        follow(classic.charge, m.charge() * .01)
-    };
-
+    tones.emplace(m, slice, classic, !active);
+    auto controls = tones->common;
+    if (single.slot && !tones->shared) {
+      controls = tones->member(members[single.slot].tone, single.lane, single.slot >= active);
+    }
+    const bool sine = (!stack || tones->shared) && controls.sine_only();
     predict([&](oscillator_rates rates) {
-      return projection_band{controls.sine_only() ? rates.side_rate : 0.};
+      return projection_band{sine ? rates.side_rate : 0.};
     });
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
@@ -495,7 +487,7 @@ void oscillator_bank::play(
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
   formant_cache packets;
-  const oscillator_source source{
+  oscillator_source source{
       model,
       wave,
       cycle ? &*cycle : nullptr,
@@ -590,6 +582,10 @@ void oscillator_bank::play(
 
     // keep silent pitches moving so a held note can open up again in phase.
     const bool silent = !level.start && !level.step;
+    if (tones && !tones->shared) {
+      const auto controls = tones->member(member.tone, pos.lane, slot >= active);
+      source.classic = &cycle.emplace(controls, slice.frames, speed, source.projector);
+    }
     member.oscillator.render(
         source,
         shifted,

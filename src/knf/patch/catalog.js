@@ -124,6 +124,16 @@ const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.lengt
     return Number(value.replace(',', '.'))
   }
 })
+
+const waveSpread = {
+  waveSpan: number('Wave span', 0, -waveShape.max, waveShape.max, '', waveShape.max, {
+    digits: 2,
+    detents: Array.from({ length: 2 * waveShape.max + 1 }, (_, i) => i - waveShape.max),
+    hint: 'Wave steps from the centre to each outer voice'
+  }),
+  warpSpan: { ...percent('Warp span'), hint: 'Warp change from the centre to each outer voice' }
+}
+
 const tableModes = {
   linear: 'Crossfade',
   step: 'Step',
@@ -536,6 +546,7 @@ const defs = {
       hint: 'Width of the added pulse'
     }),
     ...peakControls,
+    ...waveSpread,
     charge: {
       ...range('Charge'),
       hint: 'Curve the saw and pulse'
@@ -1256,7 +1267,14 @@ const optionalPorts = {
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
-  osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty', 'charge'],
+  osc: [
+    'restart',
+    ...Object.keys(stackControls),
+    'pulseMix',
+    'duty',
+    'charge',
+    ...Object.keys(waveSpread)
+  ],
   pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
   formant: ['weight'],
@@ -1451,6 +1469,7 @@ export {
   oscillator,
   stackControls,
   stackTunes,
+  waveSpread,
   peakControls,
   warpControls,
   bridgeControls,
