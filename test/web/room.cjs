@@ -6,6 +6,7 @@ const { play, difference } = require('./support/stereo.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert, replace } = require('../../src/editor/model/compose.js')
 const { validate } = require('../../src/editor/model/material.js')
+const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
 
 function space() {
   const p = build('Space')
@@ -26,6 +27,16 @@ test('Bloom shifts the plotted peak continuously without moving pre-delay or dec
     assert.ok(space.rise > previous)
     previous = space.rise
   }
+})
+
+test('Room follows a target to its editor and keeps common controls on screen', () => {
+  const layout = pagesFor(space().room)
+  const tone = pageForField(layout, 0, 'bassFreq')
+  assert.equal(layout.pages[tone].label, 'Tone')
+  for (const key of ['bassTime', 'dampFreq', 'decay', 'damp', 'cut', 'size', 'mix'])
+    assert.equal(pageForField(layout, tone, key), tone)
+  assert.equal(pageForField(layout, tone, 'bloom'), 0)
+  assert.equal(layout.pages[pageForField(layout, tone, 'distance')].label, 'Place')
 })
 
 test('Room shows the decay of its feedback filters at the playing rate', () => {

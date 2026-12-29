@@ -51,15 +51,21 @@ const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
 const room = {
-  toggle: true,
   pages: [
-    { id: 'room', label: 'Room' },
+    { id: 'room', label: 'Time' },
     {
       id: 'place',
       label: 'Place',
       dials: ['position', 'distance', 'balance', 'width'],
       owns: (key) => ['position', 'distance', 'balance'].includes(key),
       also: ['width', 'time', 'cut']
+    },
+    {
+      id: 'absorption',
+      label: 'Tone',
+      dials: ['decay', 'bassTime', 'damp'],
+      owns: (key) => ['bassTime', 'bassFreq', 'dampFreq'].includes(key),
+      also: ['decay', 'damp', 'cut']
     }
   ],
   shared: ['size', 'mix']
