@@ -612,6 +612,10 @@ void check_chorus() {
 } // namespace
 
 void check_effects() {
+  for (int type = 0; type < 4; ++type) {
+    CHECK(saturate(type, 0) == 0);
+  }
+
   check_modes();
   check_sweep();
   check_clipped_fm(defaults(module_kind::sweep));

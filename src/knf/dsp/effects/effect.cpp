@@ -14,8 +14,10 @@ double saturate(int type, double x) noexcept {
   switch (type) {
   case 1:
     return signal::sine(x * .23);
-  case 2:
-    return signal::saturation(x * .85 + .47) - .4381993;
+  case 2: {
+    constexpr double bias = .47;
+    return signal::saturation(x * .85 + bias) - signal::saturation(bias);
+  }
   case 3:
     return std::clamp(x, -.8, .8);
   default:
