@@ -280,6 +280,8 @@ export function motionClipboard(m) {
     })
   ]
   const curve = clipboard.motion?.source
+  const replace = m.kind === 'contour' && useIn(m)
+  if (replace) items.push(replace)
   if (m.kind === 'contour' && curve?.kind === 'contour')
     items.push(
       cmd('Paste curve · ' + curve.name, () =>

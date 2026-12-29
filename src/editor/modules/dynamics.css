@@ -141,6 +141,49 @@
   stroke: var(--knf-signal);
   stroke-width: 2;
 }
+.knf .tone-picker .curve-cut {
+  --ink: var(--knf-signal);
+  height: 104px;
+}
+.curve-cut .recording {
+  fill: var(--knf-muted);
+  stroke: none;
+  opacity: 0.24;
+}
+.curve-cut .detail,
+.curve-cut .guide {
+  stroke: var(--knf-muted);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.curve-cut .guide {
+  stroke-dasharray: 3 4;
+}
+.curve-cut circle {
+  fill: var(--ink);
+}
+.curve-cut .legend:not(:empty) {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--knf-ink);
+  background: color-mix(in srgb, var(--knf-panel) 62%, transparent);
+  font-size: inherit;
+}
+.curve-controls:not(:empty) {
+  display: grid;
+  gap: 7px;
+}
+.curve-controls:empty {
+  display: none;
+}
+.knf .curve-controls .preview-depth {
+  padding: 0;
+  border: 0;
+}
+.curve-controls .preview-depth > span:first-child {
+  min-width: 46px;
+}
 @container (width < 330px) {
   .tone-reading {
     display: none;

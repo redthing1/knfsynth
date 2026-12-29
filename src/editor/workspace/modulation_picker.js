@@ -8,13 +8,25 @@ import { acceptChoice, audibleItem, listening } from './audition.js'
 import { editor } from './context.js'
 import { entries, showPicker } from './module_picker.js'
 
+export function previewControl(p) {
+  return row(
+    'preview-depth',
+    span('', p.name),
+    fader(p, { horizontal: true }),
+    number(p, { format: (x) => (p.min < 0 && x > 0 ? '+' : '') + p.format(x) })
+  )
+}
+
+export function previewDepth(s, to, key, bend) {
+  const { amount } = routeStart(s.p, s.byId.get(to), key, s.local)
+  const spec = s.parameterSettings({ kind: 'route', to, key }, 'amount')
+  const initial = bend && spec.unit === 'st' ? Math.min(spec.max, bend) : amount
+  return new Parameter({ ...spec, initial })
+}
+
 export function chooseMovement(anchor, { to, key }, select) {
   const s = editor.session
-  const { amount } = routeStart(s.p, s.byId.get(to), key, s.local)
-  const depth = new Parameter({
-    ...s.parameterSettings({ kind: 'route', to, key }, 'amount'),
-    initial: amount
-  })
+  const depth = previewDepth(s, to, key)
   const loop = listening()
   const keep = (link) => select(link, { created: true })
   const items = []
@@ -32,12 +44,7 @@ export function chooseMovement(anchor, { to, key }, select) {
     items.push(item)
   }
   depth.onValue(() => loop.current?.refresh())
-  const header = row(
-    'preview-depth',
-    span('', depth.name),
-    fader(depth, { horizontal: true }),
-    number(depth, { format: (x) => (x > 0 ? '+' : '') + depth.format(x) })
-  )
+  const header = previewControl(depth)
   const list = div('')
   entries(list, 'New source', items, { columns: innerWidth >= 480 ? 2 : 1 })
   showPicker(anchor, 'New source', header, list)

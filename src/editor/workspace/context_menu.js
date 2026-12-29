@@ -13,6 +13,7 @@ import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { names, subjectAt } from './subjects.js'
 import { follow } from './navigation.js'
+import { shapeFromTake } from './capture.js'
 
 function parameterActions(p) {
   const { node: m, key } = p
@@ -28,6 +29,8 @@ function parameterActions(p) {
       hint: count ? String(count) : '',
       action: () => follow({ to: id, key })
     })
+    const shape = shapeFromTake(m, key)
+    if (shape) actions.push(shape)
   }
   const tuning = intervalAction(p)
   if (tuning) actions.push(tuning)

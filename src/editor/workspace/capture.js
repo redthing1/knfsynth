@@ -21,6 +21,7 @@ import { cycleBank, tableBank } from '../model/overtones.js'
 import { limitEnergy, readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
+import { chooseContour } from './contour_picker.js'
 import { chooseCut } from './take_picker.js'
 import { get, editor, clipboard, cycleSelection, val, waveSettings } from './context.js'
 import { motion } from './live.js'
@@ -81,6 +82,14 @@ function imprint(name, take, target) {
   return cmd(name + '…', (anchor) => chooseTone(anchor, take, target, () => used(take)))
 }
 
+function contour(name, take, target) {
+  return cmd(name + '…', (anchor) => chooseContour(anchor, take, target, () => used(take)))
+}
+
+export function shapeFromTake(m, key) {
+  if (ready?.take) return contour('Shape from take', ready.take, { m, key })
+}
+
 function apply(name, take, change) {
   return cmd(name, () => {
     try {
@@ -93,6 +102,8 @@ function apply(name, take, change) {
 }
 
 export function useIn(m, focused = false, take = ready?.take) {
+  if (take && m?.kind === 'contour')
+    return contour(focused ? 'Replace curve · ' + m.name : 'Curve from take', take, { m })
   if (take && m?.kind === 'imprint')
     return imprint(focused ? 'Replace tone · ' + m.name : 'Tone from take', take, m)
   const shape = take && takeTarget(m)
@@ -116,6 +127,7 @@ function takeCommands(take, from) {
     add('Noise field', fieldPart)
   ]
   const focus = get(editor.view.focus)
+  if (from || focus?.kind !== 'contour') items.push(contour('Contour', take))
   if (from || focus?.kind !== 'imprint') items.push(imprint('Imprint', take))
   if (from) {
     items.push(
