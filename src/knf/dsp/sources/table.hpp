@@ -318,7 +318,7 @@ public:
   }
 
   template <std::size_t n>
-#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   // let the scan and the phase clock keep their values in registers.
   [[gnu::always_inline]]
 #endif

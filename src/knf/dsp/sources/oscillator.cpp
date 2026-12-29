@@ -48,6 +48,9 @@ struct phase_clock {
     return input ? input->phase[i] + start : start;
   }
 
+#if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
   phase_sample tick(
       unsigned i, double& main, double& side, bool report, double* sub = nullptr
   ) const noexcept {
