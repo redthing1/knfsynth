@@ -32,14 +32,15 @@ const limits = {
 
 function capture(s, v, layout) {
   const { focus, kept, slots, detail, collapsed, drawingId, together, frames, event, lockMod } = v
-  const { aux, follow, fold } = v.returnTo || v
+  const { aux, follow, fold, route } = v.returnTo || v
   const strips = Array.from(v.strips || [], ([scope, { paths }]) => ({ scope, paths }))
   const group = together && {
     title: together.title,
     ...(together.response ? { response: true } : {}),
     paths: together.paths,
     ...(together.pages ? { pages: [...together.pages] } : {}),
-    back: together.previous.focus
+    back: together.previous.focus,
+    pad: together.previous.pad
   }
   const options = {}
   for (const k of [...switches, ...Object.keys(limits)]) options[k] = v[k]
@@ -62,6 +63,7 @@ function capture(s, v, layout) {
     drawingId,
     frames: selection,
     follow,
+    route,
     event,
     lockMod,
     ...(v.rule ? { rule: v.rule } : {}),
@@ -80,8 +82,9 @@ function apply(s, v, r) {
   const { p } = s
   if (s.kit && p.pads.some((d) => d.id === r.pad))
     s.select(r.pad, ['A', 'B'].includes(r.stroke) ? r.stroke : '')
+  const parts = r.group && !s.local ? s.p.parts : s.group
   const editors = new Set(
-    [...s.group.flatMap(constituents), ...chainNodes(p.bus), p.main]
+    [...parts.flatMap(constituents), ...chainNodes(p.bus), p.main]
       .filter((m) => m.kind !== 'lane' && m.kind !== 'feed')
       .map((n) => n.id)
   )
@@ -122,8 +125,11 @@ function apply(s, v, r) {
   if (r.lockMod === 'velocity' || s.byId.get(r.lockMod)?.kind === 'lfo') v.lockMod = r.lockMod
   const f = r.follow
   const from = s.byId.get(f?.from)
-  if (from?.kind === 'input' || modulators.includes(from?.kind)) v.follow = { from: f.from }
-  else if (
+  if (s.byId.get(r.route)?.kind === 'route') v.route = r.route
+  if (from?.kind === 'input' || modulators.includes(from?.kind)) {
+    v.follow = { from: f.from }
+    if (typeof f.mode === 'string') v.follow.mode = f.mode
+  } else if (
     (editors.has(f?.to) ||
       motionTargets.includes(s.byId.get(f?.to)?.kind) ||
       ['lane', 'feed'].includes(s.byId.get(f?.to)?.kind)) &&
@@ -188,7 +194,7 @@ function apply(s, v, r) {
       ...(r.group.response === true ? { response: true } : {}),
       ...(r.group.pages || r.group.stacks ? { pages: pages(r.group) } : {}),
       paths: paths(r.group.paths),
-      previous: { focus: id, part: part(id) }
+      previous: { focus: id, part: part(id), pad: r.group.pad || s.owners.get(id)?.pad }
     }
   }
   if (layouts.includes(r.layout)) return r.layout

@@ -36,7 +36,7 @@ import { knob, number, choice, power, segments, pair } from '../workspace/contro
 import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import {
-  selectStroke,
+  selectPad,
   highlight,
   open,
   openDrawing,
@@ -106,14 +106,15 @@ function drawingLink(n, m) {
       )
     )
   else {
-    const hit = ['A', 'B'].filter((x) => s.has(m, key, s.pad + x))
-    const titles = hit.map((t) => s.padData[t === 'A' ? 'main' : 'alt'])
+    const pad = s.padFor(m)
+    const hit = ['A', 'B'].filter((x) => s.has(m, key, pad.id + x))
+    const titles = hit.map((t) => pad[t === 'A' ? 'main' : 'alt'])
     if (hit.length)
       n.append(
         short(
           titles.join(' & ') + ' has a separate ' + name + ' drawing',
           titles.map((t) => t[0]).join(''),
-          () => selectStroke(hit[0]),
+          () => selectPad(pad.id, hit[0]),
           'flat drawing'
         )
       )
@@ -152,9 +153,10 @@ function cap(m, big, pages, homePath) {
       n.insertBefore(span('connector', '›'), label)
     } else n.insertBefore(back, label)
   } else if ((editor.layout === 'Desk' || editor.view.together) && b) {
+    const pad = editor.view.together?.multi && editor.session.padFor(m)
     const home = short(
-      'See ' + b.name + ' in Rack',
-      b.name,
+      'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' in Rack',
+      pad ? pad.name : b.name,
       () => {
         setView('Rack')
         open(m.id)

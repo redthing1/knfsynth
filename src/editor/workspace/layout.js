@@ -393,7 +393,7 @@ function workspace() {
   together.refreshGroup()
   if (!v.together && !ok.has(s.panelId(v.focus))) v.focus = s.editorFor()
   v.part = part(s.panelId(v.focus))?.id || 'bus'
-  v.kept = v.kept.filter((id) => ok.has(id))
+  if (!v.together) v.kept = v.kept.filter((id) => ok.has(id))
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null
   // a different stroke or undo can change both the selection and its audio outlet.

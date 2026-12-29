@@ -114,7 +114,7 @@ function notify(type, object) {
   refresh()
 }
 
-function draw() {
+function draw(options) {
   const s = editor.session,
     v = editor.view
   if (v.routeBack && v.routeBack.side !== s.active) v.routeBack = null
@@ -127,7 +127,8 @@ function draw() {
   $('#instrument').dataset.instrument = s.p.device
   renderTop()
   sidebar()
-  workspace()
+  if (options?.keepEditors) context()
+  else workspace()
   lower()
   renderPlay()
   routeDetail.redraw()

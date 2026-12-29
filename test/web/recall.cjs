@@ -676,3 +676,44 @@ test('the table editor restores a selected frame beyond the short gesture limit'
   a.equal(next.drawingId, node.id)
   a.equal(next.frames[key], 204)
 })
+
+test('a shared kit view can span pads and return to the original sound', () => {
+  const s = new Session(library.get('kit').open().patch)
+  const [first, second] = s.p.pads
+  const one = s.group[0].amp
+  const two = s.p.parts.find((b) => b.pad === second.id).amp
+  const timing = s.param(two, 'd')
+
+  s.select(second.id)
+  a.equal(s.param(two, 'd'), timing)
+  a.equal(s.padFor(one), first)
+  a.equal(s.applies(one), true)
+  const v = state(s)
+  v.focus = two.id
+  v.aux = 'Routes'
+  v.follow = { from: 'velocity', mode: 'Curves' }
+  v.together = {
+    title: 'Touch',
+    paths: [one.id + '.d', two.id + '.d'],
+    previous: { focus: one.id, pad: first.id }
+  }
+
+  const { s: q, v: w } = read(comparison(s, capture(s, v, 'Desk')))
+  a.equal(q.pad, second.id)
+  a.equal(w.focus, two.id)
+  a.deepEqual(w.follow, v.follow)
+  a.equal(w.together.previous.pad, first.id)
+  a.equal(w.together.previous.focus, one.id)
+  a.deepEqual(w.together.paths, v.together.paths)
+
+  s.select(second.id, 'B')
+  a.equal(s.applies(one), false)
+  a.notEqual(s.param(two, 'd'), timing)
+  const before = two.d
+  const changed = before === 42 ? 55 : 42
+  s.param(two, 'd').set(changed)
+  a.equal(two.d, before)
+  a.equal(s.p.local[second.id + 'B'][two.id + '.d'], changed)
+  s.select(second.id)
+  a.equal(s.param(two, 'd').value, before)
+})

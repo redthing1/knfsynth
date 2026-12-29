@@ -45,12 +45,7 @@ function field(m, k, node, wrap = true) {
   }
   if (s.applies(m)) {
     if (s.local) {
-      const l = icon(
-        'Restore shared ' + d.name,
-        'links',
-        () => s.clearLocal(m, k),
-        'restore'
-      )
+      const l = icon('Restore shared ' + d.name, 'links', () => s.clearLocal(m, k), 'restore')
       box.append(l)
       live(box, (n) => {
         const own = s.has(m, k)
@@ -59,13 +54,13 @@ function field(m, k, node, wrap = true) {
         if (own) l.title = 'Restore ' + param(m, k).format(m[k])
       })
     } else {
-      const stroke = ['A', 'B'].filter((x) => s.has(m, k, s.pad + x))
+      const hit = s.padFor(m)
+      const stroke = ['A', 'B'].filter((x) => s.has(m, k, hit.id + x))
       if (stroke.length) {
-        const hit = s.padData
         const badge = short(
           stroke.map((x) => (x === 'A' ? hit.main : hit.alt)).join(' & ') + ' override',
           stroke.map((x) => (x === 'A' ? hit.main : hit.alt)[0]).join(''),
-          () => selectPad(s.pad, stroke[0]),
+          () => selectPad(hit.id, stroke[0]),
           'exception-tag'
         )
         box.append(badge)
@@ -132,12 +127,7 @@ function source(m, style = 'source', name = m.name, activate) {
   const suffix = name.match(/ \d+$/)?.[0] || ''
   const label = span('source-name', name.slice(0, name.length - suffix.length))
   const b = tint(
-    short(
-      m.name + ' · Drag to assign',
-      label,
-      activate ?? (() => follow({ from: m.id })),
-      style
-    ),
+    short(m.name + ' · Drag to assign', label, activate ?? (() => follow({ from: m.id })), style),
     m
   )
   if (suffix) b.append(suffix)

@@ -345,14 +345,18 @@ class Session {
     this.compare(i)
   }
   select(pad, scope = '') {
+    // shared editors on different pads can stay mounted during a drag.
+    if (this.scope || scope) this.params.clear()
     this.pad = pad
     this.scope = scope
-    this.params.clear()
+  }
+  padFor(m) {
+    const id = m.kind === 'route' ? m.to : m.id
+    return this.byId.get(this.owners.get(id)?.pad)
   }
   applies(m) {
-    if (!this.kit) return false
-    const id = m.kind === 'route' ? m.to : m.id
-    return this.owners.get(id)?.pad === this.pad
+    const pad = this.padFor(m)
+    return !!pad && (!this.scope || pad.id === this.pad)
   }
   scopeFor(m) {
     return this.local && this.applies(m) ? this.local : ''

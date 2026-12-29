@@ -26,7 +26,7 @@ function button(title, paths) {
     label +
     ' together · ' +
     title +
-    (editor.session.kit ? ' · current pad and shared output' : '')
+    (editor.session.local ? ' · current pad and shared output' : '')
   return live(
     short(
       name,
@@ -71,12 +71,17 @@ function refreshGroup() {
 function back() {
   const { view: v } = editor
   if (!v.together) return
-  const { focus, part, width, height } = v.together.previous
+  const { focus, part, width, height, pad } = v.together.previous
   v.together = null
   v.drawingId = null
   v.focus = focus
   v.part = part
-  editor.redraw.editors()
+  const s = editor.session
+  if (s.kit && !s.local && pad && s.pad !== pad && get(pad)?.kind === 'pad') {
+    s.select(pad)
+    v.event = s.eventFor(v.event)?.id
+    editor.redraw.all()
+  } else editor.redraw.editors()
   const editors = $('#editors')
   if (editors.clientWidth !== width || editors.clientHeight !== height) reveal(v.focus)
   revealPart()
@@ -93,7 +98,10 @@ function header(region) {
   const strip = row('desk-items')
   for (const id of group.ids) {
     const m = get(id)
-    const owner = motionTargets.includes(m.kind) ? 'Motion' : part(id)?.name || 'Shared'
+    const pad = group.multi && editor.session.padFor(m)
+    const owner = motionTargets.includes(m.kind)
+      ? 'Motion'
+      : pad?.name || part(id)?.name || 'Shared'
     const name = owner + ' · ' + m.name
     const b = short('Show ' + name, name, () => open(id), 'node-button')
     b.dataset.jump = id

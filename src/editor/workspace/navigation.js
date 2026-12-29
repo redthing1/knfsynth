@@ -25,21 +25,24 @@ function setView(view) {
 // the destinations of a gesture. The regular Desk and its pins stay put.
 function groupTargets(paths) {
   const ids = new Set(),
-    fields = new Set()
+    fields = new Set(),
+    pads = new Set()
+  const s = editor.session
   for (const path of paths) {
     const [id, key] = path.split('.')
     const m = get(id),
       b = part(id)
-    if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key] || (b && b.pad !== editor.session.pad))
-      continue
+    if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key]) continue
+    if (s.local && b && b.pad !== s.pad) continue
+    if (b?.pad) pads.add(b.pad)
     fields.add(path)
-    ids.add(editor.session.panelId(id))
+    ids.add(s.panelId(id))
   }
-  return { ids: [...ids], fields }
+  return { ids: [...ids], fields, multi: pads.size > 1 }
 }
 
 function openGroup(title, paths, response = false) {
-  const { ids, fields } = groupTargets(paths)
+  const { ids, fields, multi } = groupTargets(paths)
   if (!ids.length) return
   const { view: v } = editor
   const editors = $('#editors')
@@ -47,15 +50,17 @@ function openGroup(title, paths, response = false) {
   const previous = v.together?.previous || {
     focus: v.focus,
     part: v.part,
+    pad: editor.session.pad,
     width: editors.clientWidth,
     height: editors.clientHeight
   }
-  v.together = { title, previous, paths: [...paths], ids, fields, response }
+  v.together = { title, previous, paths: [...paths], ids, fields, multi, response }
   v.drawingId = null
   v.scroll.Together = 0
   if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
   v.part = part(editor.session.panelId(v.focus))?.id || 'bus'
   toggleMap(false)
+  followGroupMember(v.focus)
   editor.redraw.editors()
 }
 
@@ -130,6 +135,16 @@ function openPart(b) {
   } else open(s.editorFor(b))
 }
 
+function followGroupMember(target) {
+  const { view: v, session: s } = editor
+  if (!s.kit || !v.together || s.local) return
+  const pad = part(target)?.pad
+  if (!pad || pad === s.pad) return
+  s.select(pad)
+  v.event = s.eventFor(v.event)?.id
+  editor.redraw.all({ keepEditors: true })
+}
+
 function open(target, detail = false) {
   toggleMap(false)
   const { session: s, view: v } = editor
@@ -154,7 +169,8 @@ function open(target, detail = false) {
     return
   }
   const source = part(target)
-  if (source && s.pad !== source.pad) selectPad(source.pad, '')
+  if (v.together?.ids.includes(id)) followGroupMember(target)
+  else if (source && s.pad !== source.pad) selectPad(source.pad, '')
   if (v.drawingId) {
     if (shapes[m.kind]?.editor && !detail) return openDrawing(m)
     v.drawingId = null
@@ -205,6 +221,7 @@ function openField(id, key) {
 
 function highlight(id) {
   if (id === editor.view.focus) return
+  followGroupMember(id)
   editor.view.focus = id
   if (!editor.view.together && editor.layout === 'Desk') editor.redraw.context()
   if (editor.view.together?.response) {
@@ -221,6 +238,10 @@ function selectPad(pad, scope = '') {
     v = editor.view,
     changed = pad !== s.pad
   if (!changed && scope === s.scope) return
+  if (changed && !scope && v.together?.multi) {
+    const member = v.together.ids.find((id) => part(id)?.pad === pad)
+    if (member) return open(member)
+  }
   s.select(pad, scope)
   if (changed) {
     listen('')
