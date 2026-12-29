@@ -3,7 +3,9 @@
 #include "knf/player/modulation.hpp"
 #include "knf/player/timeline.hpp"
 
+#include <array>
 #include <bitset>
+#include <cstdint>
 #include <optional>
 
 namespace knf::player {
@@ -89,9 +91,14 @@ struct voice_fade : gain_ramp {
   }
 };
 
+// keep each row length in step across modulators, including live length edits.
+inline constexpr unsigned row_lengths = std::size(variation_cells) + 1;
+using rotations = std::array<std::uint8_t, row_lengths>;
+
 struct voice {
   // slots index a path's DSP state. different inputs never share a path.
   unsigned slot{}, held_slot{}, turn{};
+  rotations rotated{};
   key_state playing;
   const pad* drum{};
   stroke scope{};
@@ -150,13 +157,14 @@ class voices {
   struct sequence {
     voice_origin origin;
     unsigned next{};
+    rotations cursor{};
   };
 
   // one direct input per pad or keyboard, plus at most one repeat per part.
   std::array<sequence, limits::pads + 1 + limits::parts> sequences{};
   unsigned used{};
 
-  unsigned advance(voice_origin) noexcept;
+  sequence& sequence_for(voice_origin) noexcept;
 
   void remember(const key_state&, frame) noexcept;
   key_match update_keys(node_id, frame, bool automatic, auto update) noexcept;

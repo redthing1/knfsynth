@@ -102,7 +102,8 @@ export function variation(m, link, separate) {
   const hints = {
     cycle: 'Next step on each attack · separate cycle per pad',
     held: 'Held keys keep their places · release one to free it',
-    key: 'Repeat across the keyboard · choose 12 for one octave'
+    key: 'Repeat across the keyboard · choose 12 for one octave',
+    rotate: 'Next free voice · skip held positions'
   }
   Object.keys(variationModes).forEach((key, i) => (by.children[i].title = hints[key]))
   const reading = span('offset-value')

@@ -10,6 +10,35 @@
 namespace knf::player {
 
 namespace {
+struct held_positions {
+  static_assert(row_lengths <= std::numeric_limits<unsigned>::digits);
+  unsigned slots{};
+  std::array<unsigned, row_lengths> occupied{};
+
+  void add(const voice& v) noexcept {
+    slots |= 1u << v.held_slot;
+    for (unsigned n = 2; n < occupied.size(); ++n) {
+      occupied[n] |= 1u << v.rotated[n];
+    }
+  }
+
+  void assign(voice& v, rotations& cursor) const noexcept {
+    v.held_slot = std::countr_one(slots);
+    for (unsigned n = 2; n < occupied.size(); ++n) {
+      // wrap to the first free place. a full row shares the next place.
+      unsigned place = cursor[n];
+      const auto available = ~occupied[n] & ((1u << n) - 1);
+      if (available) {
+        const auto forward = available & (~0u << place);
+        place = std::countr_zero(forward ? forward : available);
+      }
+
+      v.rotated[n] = std::uint8_t(place);
+      cursor[n] = std::uint8_t(place + 1 == n ? 0 : place + 1);
+    }
+  }
+};
+
 double choke_gain(const control_values& receiver, int velocity) noexcept {
   return signal::retained_gain(velocity, receiver.cut_at());
 }
@@ -46,6 +75,8 @@ unsigned voice::variation_step(const control_values& m) const noexcept {
   switch (variation_order(m.order())) {
   case variation_order::held:
     return held_slot % length;
+  case variation_order::rotate:
+    return rotated[length];
   case variation_order::key:
     return unsigned(playing.trigger.key) % length;
   default:
@@ -99,14 +130,14 @@ void voices::reset() noexcept {
   lead = nullptr;
 }
 
-unsigned voices::advance(voice_origin origin) noexcept {
+voices::sequence& voices::sequence_for(voice_origin origin) noexcept {
   for (unsigned i = 0; i < used; ++i) {
     if (sequences[i].origin == origin) {
-      return sequences[i].next++;
+      return sequences[i];
     }
   }
-  sequences[used++] = {origin, 1};
-  return 0;
+  sequences[used] = {origin};
+  return sequences[used++];
 }
 
 void voices::retain_sequences(std::span<const part> parts) noexcept {
@@ -355,7 +386,8 @@ voice_start voices::start(
   // displacing the next chord. audio slots can be stolen or retired independently.
   static_assert(limits::voices < std::numeric_limits<unsigned>::digits);
   const auto origin = hit.key.origin();
-  unsigned sounding = 0, held_slots = 0;
+  unsigned sounding = 0;
+  held_positions positions;
   for (unsigned i = 0; i + 1 < count; ++i) {
     auto& v = (*this)[i];
     const bool local = v.playing.origin() == origin;
@@ -379,7 +411,7 @@ voice_start voices::start(
     if (local) {
       sounding |= 1u << v.slot;
       if (v.held(now)) {
-        held_slots |= 1u << v.held_slot;
+        positions.add(v);
       }
     }
   }
@@ -390,8 +422,9 @@ voice_start voices::start(
   next.phase = hit.phase;
   next.drum = hit.drum;
   next.slot = std::countr_one(sounding);
-  next.held_slot = std::countr_one(held_slots);
-  next.turn = advance(origin);
+  auto& stream = sequence_for(origin);
+  next.turn = stream.next++;
+  positions.assign(next, stream.cursor);
   if (trigger.pad) {
     next.scope = trigger.alternate ? stroke::alternate : stroke::main;
   }

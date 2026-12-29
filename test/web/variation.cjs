@@ -58,6 +58,48 @@ test('Held keeps a chord in place while a finger moves, even through release tai
   assert.deepEqual(now(), [0, 1, -0.5])
 })
 
+test('Rotate skips held positions and keeps independent rows aligned through a length edit', () => {
+  const { p, m, b } = voice('rotate')
+  const other = addMod(p, 'variation', 'Colour', { order: mode('rotate'), slots: 3 })
+  route(p, other, b.sources[0], 'cents', 5)
+  const s = host(validate(p))
+  s.on(48, 'root')
+  for (const [four, three] of [
+    [1, 1],
+    [2, 2],
+    [3, 1],
+    [1, 2],
+    [2, 1]
+  ]) {
+    s.on(60, 'tap')
+    const [step, mask] = read(s, m, b.amp)
+    assert.deepEqual([step, mask, s.info().steps[other.id]], [four, 1 | (1 << four), three])
+    s.off('tap')
+  }
+  s.change(other, 'slots', 4)
+  s.on(67, 'fifth')
+  assert.deepEqual(read(s, m, b.amp), [3, 9, 0.75])
+  assert.equal(s.info().steps[other.id], 3)
+  s.off('root')
+  s.on(48, 'bass')
+  assert.deepEqual(read(s, m, b.amp), [0, 9, -0.5])
+})
+
+test('a full rotation shares a position without cutting the old note', () => {
+  const { p, m, b } = voice('rotate')
+  m.slots = 2
+  const s = host(p)
+  s.on(48, 'bass')
+  s.on(60, 'middle')
+  s.on(67, 'high')
+  assert.deepEqual(read(s, m, b.amp), [0, 3, -0.5])
+  assert.equal(s.info().count, 3)
+  s.off('bass')
+  s.off('middle')
+  s.on(60, 'tap')
+  assert.deepEqual(read(s, m, b.amp), [1, 3, 0.25])
+})
+
 test('Cycle advances once per fresh attack, keeps its place through legato and reads live edits', () => {
   const { p, m, b } = voice('cycle')
   p.main.mode = 2

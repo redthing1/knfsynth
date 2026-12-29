@@ -156,7 +156,7 @@ const tableModes = {
   spectral: 'Spectral',
   aligned: 'Zero phase'
 }
-const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
+const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key', rotate: 'Rotate' }
 const chordNotes = { all: 'All notes', lowest: 'Lowest', inner: 'Inner', highest: 'Highest' }
 const keyRoles = Object.fromEntries(Object.keys(chordNotes).map((key, i) => [key, i]))
 const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
