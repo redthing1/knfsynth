@@ -115,7 +115,7 @@ struct geometry {
 struct levels {
   stereo_levels mix;
   std::array<stereo_levels, stages> diffusion{};
-  double width{}, cut{}, motion{};
+  double width{}, cut{}, motion{}, early{}, late{};
   field low{}, high{}, send{};
 
   levels() = default;
@@ -123,6 +123,8 @@ struct levels {
   levels(const control_values& m, const room_response& space, double rate) noexcept
       : mix(m.mix()), diffusion(space.diffusion) {
     width = .01 * m.width();
+    early = space.early_level;
+    late = space.late_level;
     cut = 1 - std::exp(-signal::tau * m.cut() / rate);
     motion = .01 * m.motion() * max_drift;
 
@@ -141,6 +143,8 @@ struct levels {
     using signal::smooth;
     mix.approach(target.mix, speed);
     smooth(width, target.width, speed);
+    smooth(early, target.early, speed);
+    smooth(late, target.late, speed);
     smooth(cut, target.cut, speed);
     smooth(motion, target.motion, speed * .025);
     for (unsigned i = 0; i < stages; ++i) {
@@ -261,6 +265,11 @@ room_stage::room_stage(const control_values& m, double rate, unsigned lead) noex
 room_response::room_response(const control_values& m, double rate) noexcept
     : lead(unsigned(std::round(.001 * rate * m.time()))), decay(m.decay()),
       treble(decay * std::exp2(-.036 * m.damp())), stage(m, rate, lead) {
+  // Centre is the original room. Fade either return at the output so
+  // even an inaudible tail can keep ringing or be caught with Freeze.
+  const double balance = .01 * m.balance();
+  early_level = 1 - std::max(0., balance);
+  late_level = 1 + std::min(0., balance);
   for (unsigned i = 0; i < count; ++i) {
     flight[i] = unsigned(std::round(.001 * rate * lengths[i] * stage.length_ms));
   }
@@ -498,8 +507,8 @@ void room::run(
         data->enter(frozen() ? pair{} : pair{audio.left[i], audio.right[i]}, taps);
     const auto walls = data->arrivals();
     const auto body = data->reflect(input, damp, 1. / rate, lock, tail);
-    const double l = body[0] + walls[0];
-    const double r = body[1] + walls[1];
+    const double l = body[0] * gain.late + walls[0] * gain.early;
+    const double r = body[1] * gain.late + walls[1] * gain.early;
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);

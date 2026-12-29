@@ -42,6 +42,7 @@ struct room_response {
   std::array<stereo_levels, stages> diffusion;
   unsigned lead;
   double decay, treble, rise{};
+  double early_level, late_level;
   room_stage stage;
 
   room_response(const control_values&, double sample_rate) noexcept;

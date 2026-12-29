@@ -917,7 +917,8 @@ const defs = {
     width: range('Width', 94),
     mix: range('Mix', 22),
     position: { ...percent('Side'), detents: [0] },
-    distance: range('Depth')
+    distance: range('Depth'),
+    balance: { ...percent('Early/Late'), detents: [0], hint: 'Early (−) · Both (0) · Late (+)' }
   },
   groups: mixControls,
   table: {
@@ -1136,7 +1137,7 @@ const optionalPorts = {
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window'],
   lane: ['input'],
-  room: ['bloom', 'motion', 'position', 'distance'],
+  room: ['bloom', 'motion', 'position', 'distance', 'balance'],
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],

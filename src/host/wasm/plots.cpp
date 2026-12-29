@@ -457,8 +457,8 @@ const double* room(double rate) KNF_EXPORT(room) {
   view[at++] = stage.surfaces;
   for (const auto& ray : stage.early) {
     view[at++] = 1000. * ray.delay / rate;
-    view[at++] = ray.left;
-    view[at++] = ray.right;
+    view[at++] = ray.left * response.early_level;
+    view[at++] = ray.right * response.early_level;
   }
   return view.data();
 }

@@ -70,6 +70,29 @@ test('Early listens to the wall returns even at zero mix, before bloom or pitch 
   assert.deepEqual(mono.samples, mono.right)
 })
 
+test('Room can isolate the walls or the diffuse field without changing either one', () => {
+  const { p, room } = space()
+  room.distance = 62
+  room.position = -55
+  const mix = play(p, room, 'wet')()
+  const early = play(p, room, 'early')()
+  room.balance = -100
+  const near = play(p, room, 'wet')()
+  room.balance = 100
+  const late = play(p, room, 'wet')()
+  const rays = math.room(room).early
+  assert.ok(rays.every((ray) => ray.ms > 0 && !ray.left && !ray.right))
+  const monitor = play(p, room, 'early')()
+  room.position = room.distance = room.balance = 0
+  const tail = play(p, room, 'wet')()
+  for (const key of ['samples', 'right']) {
+    assert.deepEqual(near[key], early[key])
+    assert.deepEqual(monitor[key], early[key])
+    assert.deepEqual(late[key], tail[key])
+    assert.ok(difference(mix[key], near[key].map((x, i) => x + late[key][i])) < 1e-6)
+  }
+})
+
 test('the tail colours the return while leaving the first reflections alone', () => {
   const { p, room } = space()
   const plain = play(p)()
