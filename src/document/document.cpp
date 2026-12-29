@@ -14,7 +14,7 @@ result read_file(
   using namespace detail;
   constexpr auto invalid = "Invalid instrument file";
   json file(bytes);
-  auto current = convert_returns(file.root());
+  auto current = convert_layout(file.root());
   if (!current.empty()) {
     file = json(current);
   }

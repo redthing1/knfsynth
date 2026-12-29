@@ -1,5 +1,6 @@
 add_library(knf_document STATIC
   batch.cpp
+  conversion.cpp
   document.cpp
   drawing.cpp
   modules.cpp
