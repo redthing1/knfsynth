@@ -5,6 +5,7 @@ const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
 const { filterHandles } = require('../../src/editor/modules/filter/handles.js')
+const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { chain, insert } = require('../../src/editor/model/chain.js')
@@ -47,6 +48,16 @@ test('overlapping filter numbers stay independently reachable through a crossing
   assert.equal(b.point.x, 0.2)
   assert.equal(b.point.y, 0.91 - 0.82 * 0.52)
   assert.equal(a.point.x, 0.98)
+})
+
+test('stacked resonances above +22 dB retain distinct heights on the same scale', () => {
+  assert.equal(responseHeight(1), 0.4)
+  let previous = responseHeight(4)
+  for (const level of [10, 20, 40, 100, 1e6]) {
+    const y = responseHeight(level)
+    assert.ok(y > 0 && y < previous)
+    previous = y
+  }
 })
 
 function verify(stages, frequencies) {

@@ -3,7 +3,6 @@ import { span } from '../../fabric/elements.js'
 import { notes } from '../../model/notes.js'
 import { editor } from '../../workspace/context.js'
 import { math } from '../../../host/wasm/module.js'
-import { clamp } from '../../model/patch.js'
 
 // use the same log scale for a single filter and for the result of a chain.
 // always sample every tuned cutoff, even if a narrow notch falls between pixels.
@@ -20,7 +19,10 @@ export function frequencyGrid(cut, tunings, rate, count) {
 }
 
 export function responseHeight(level) {
-  return clamp(0.4 - 0.31 * Math.log10(Math.max(0.001, level)), 0.06, 0.94)
+  const y = 0.4 - 0.31 * Math.log10(Math.max(0.001, level))
+  // keep the scale fixed as peaks cross. only the top division tapers,
+  // leaving room for high resonances without clipping a flat summit.
+  return y < 0.2 ? 0.04 + 0.16 / (1 + (0.2 - y) / 0.16) : Math.min(0.94, y)
 }
 
 const gainAt = (values, i) => Math.hypot(values[2 * i], values[2 * i + 1])
