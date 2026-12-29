@@ -40,6 +40,7 @@ import {
   variationModes,
   keyRoles,
   variationCells,
+  stackTunes,
   eqBands,
   eqShapes,
   tableModes,
@@ -134,6 +135,7 @@ ${audioLinks
 
 enum class param : std::uint16_t { ${fields.map(snake).join(', ')}, count };
 inline constexpr param variation_cells[] = {${variationCells.map((key) => 'param::' + snake(key)).join(', ')}};
+inline constexpr param stack_tunes[] = {${stackTunes.map((key) => 'param::' + snake(key)).join(', ')}};
 enum class eq_shape { ${Object.keys(eqShapes).join(', ')} };
 inline constexpr double imprint_step = ${imprintStep};
 struct imprint_point { param key; double hz; };

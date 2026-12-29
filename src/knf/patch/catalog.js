@@ -1033,6 +1033,13 @@ const fixed = names.map((name, i) => ({
   name,
   color: ['gold', 'lime', 'pink', 'blue', 'violet', 'green'][i]
 }))
+const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
+const stackTunes = Array.from({ length: stackControls.unison.max }, (_, i) => 'stackTune' + (i + 1))
+for (const [i, key] of stackTunes.entries()) {
+  const tune = transpose('Voice ' + (i + 1), 24)
+  for (const kind of oscillators) defs[kind][key] = tune
+}
+
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
 // route depth has its own range at each destination.
@@ -1149,7 +1156,6 @@ const inputs = fixed.map((m) => m.id)
 const nodeIds = Object.fromEntries(
   [...inputs, 'main', 'loop'].map((id, i) => [id, limits.serial + 2 + i])
 )
-const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 // A drawing is one editable value. The arrays are large enough that it
 // matters whether a stroke inherits the current drawing or owns a copy.
 const shapes = {
@@ -1164,7 +1170,7 @@ const shapes = {
   body: { key: 'modes', name: 'Modes' }
 }
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
-for (const kind of oscillators) optionalPorts[kind].push('offsetHz')
+for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'shifter']
 const feedbackPaths = { echo: 'Repeats', room: 'Tail' }
@@ -1246,6 +1252,7 @@ export {
   followScan,
   oscillator,
   stackControls,
+  stackTunes,
   peakControls,
   warpControls,
   bridgeControls,

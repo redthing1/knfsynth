@@ -83,7 +83,7 @@ unison_layout::unison_layout(const control_values& m, double cursor) noexcept
     : count(unsigned(std::clamp(m.unison(), 1., double(limits::unison)))), detune(m.detune()),
       scatter(m.scatter() * .01), stereo(m.stereo() * .01),
       spacing(m.spacing() ? std::exp2(-m.spacing() / spacing_steps) : 1),
-      wander(cursor < 0 ? 0 : m.wander()), position_in_walk(cursor) {
+      wander(cursor < 0 ? 0 : m.wander()), position_in_walk(cursor), controls(m) {
   const double shared = overlap(detune, scatter, m.wander());
   const double bias = m.weight() * .01;
   if (!bias || count < 3) {
@@ -110,9 +110,14 @@ unison_layout::unison_layout(const control_values& m, double cursor) noexcept
   gain = 1 / std::sqrt(power + shared * (sum * sum - power));
 }
 
+double unison_layout::offset_for(unsigned slot) const noexcept {
+  return slot && slot <= std::size(stack_tunes) ? controls[stack_tunes[slot - 1]] : 0;
+}
+
 unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   if (slot >= end()) {
-    return {};
+    // a retiring pair keeps its interval until its fade is over.
+    return {.tune = offset_for(slot)};
   }
   const double offset = wander ? wander * drift(slot, position_in_walk) : 0;
   if (!slot) {
@@ -124,7 +129,7 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
   const unsigned pair = (slot + 1) / 2;
   const double direction = slot % 2 ? -1. : 1.;
   const double distance = double(pair * 2 - first()) / (count - 1);
-  const double pan = pair % 2 ? direction : -direction;
+  const double pan = pair % 2 ? -direction : direction;
   const double phase = signal::fraction(slot * .6180339887498949) - .5;
   // the outside pair sets the pitch range. spacing only moves inner
   // pitches, leaving pan, phase and the pitch of the centre independent.
@@ -134,7 +139,8 @@ unison_layout::position unison_layout::placement(unsigned slot) const noexcept {
       scatter * phase,
       stereo * distance * pan,
       direction * distance,
-      weights[pair]
+      weights[pair],
+      offset_for(slot)
   };
 }
 
@@ -294,30 +300,47 @@ void oscillator_bank::render(
   std::array<phase_motion, quantum> speeds;
   const auto speed = motion.measure(input, std::span(speeds).first(slice.frames));
 
+  std::optional<unison_layout> stack;
+  if (m.unison() != 1 || active > 1) {
+    stack.emplace(m, cursor);
+  }
+  const unsigned end = stack ? std::max(active, stack->end()) : 1;
+
   projected_cycle projected(slice.frames + slice.remaining);
-  const auto predict = [&](projection_band band) {
+  const auto predict = [&](const auto& range) {
     // sync already supplies a fractional path and its own reconstruction.
     const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
+    projection_band band;
+    if (!path.empty()) {
+      band = range(oscillator_rates(m, base));
+      // a manually voiced stack can span several octaves. all members pass
+      // through one projection filter, even when its centre is silent.
+      for (unsigned slot = 1; slot < end; ++slot) {
+        if (!stack->offset_for(slot)) {
+          continue;
+        }
+        const auto pos = stack->placement(slot);
+        if (pos.weight || (slot < active && members[slot].level)) {
+          band.include(range(oscillator_rates(m, pos.transpose(slice))));
+        }
+      }
+    }
     projected.prepare(projection, path, band, wave || read == table_output::split);
   };
   if (wave || m.kind() == module_kind::formant || m.kind() == module_kind::table) {
-    projection_band band;
-    if (!speed.empty()) {
-      const oscillator_rates rates(m, base);
-      band.step = rates.side_rate;
+    predict([&](oscillator_rates rates) -> projection_band {
       if (wave) {
         wave->update(
             m, drawing_as<harmonic_frames>(model.drawing), harmonic_state::count(rates.step)
         );
-        band.partials = std::max(1u, wave->last);
-      } else if (m.kind() == module_kind::table) {
-        band.partials = table_bands(model, rates.side_rate).highest();
-      } else {
-        const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
-        band.partials = packet.top();
+        return {rates.side_rate, double(std::max(1u, wave->last))};
       }
-    }
-    predict(band);
+      if (m.kind() == module_kind::table) {
+        return {rates.side_rate, table_bands(model, rates.side_rate).highest()};
+      }
+      const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
+      return {rates.side_rate, packet.top()};
+    });
   }
 
   std::optional<classic_wave> cycle;
@@ -336,9 +359,9 @@ void oscillator_bank::render(
         follow(classic.duty, m.duty() * .01)
     };
 
-    const double pitch =
-        !speed.empty() && controls.sine_only() ? oscillator_rates(m, base).side_rate : 0.;
-    predict({pitch});
+    predict([&](oscillator_rates rates) {
+      return projection_band{controls.sine_only() ? rates.side_rate : 0.};
+    });
     cycle.emplace(controls, slice.frames, speed, projected.active() ? &projected : nullptr);
   }
 
@@ -347,7 +370,7 @@ void oscillator_bank::render(
   if (m.kind() == module_kind::pulse) {
     assert(pulses);
     pulse.emplace(m, slice, contour, *pulses, speed);
-    predict(speed.empty() ? projection_band{} : pulse->range(oscillator_rates(m, base)));
+    predict([&](oscillator_rates rates) { return pulse->range(rates); });
   }
 
   double idle_frames = 0;
@@ -386,7 +409,7 @@ void oscillator_bank::render(
     }
   };
 
-  if (m.unison() == 1 && active <= 1) {
+  if (!stack) {
     if (fresh) {
       launch_count = 1;
     }
@@ -398,8 +421,7 @@ void oscillator_bank::render(
     return finish();
   }
 
-  const unison_layout layout(m, cursor);
-  const unsigned end = std::max(active, layout.end());
+  const auto& layout = *stack;
   out.stereo = false;
 
   // new members start from the same played phase as the centre. a change
@@ -449,16 +471,17 @@ void oscillator_bank::render(
     auto& member = members[slot];
     const auto pos = layout.placement(slot);
     const double weight = layout.gain * pos.weight;
+    // positive pan is right. the mixer adds the side signal to the left.
+    const double side = -pos.pan * weight;
     if (fresh) {
       member.level = weight;
-      member.balance = pos.pan * weight;
+      member.balance = side;
     }
     const auto level = slice.ramp_to(member.level, weight);
-    const auto balance = slice.ramp_to(member.balance, pos.pan * weight);
+    const auto balance = slice.ramp_to(member.balance, side);
     const auto phase =
         slice.ramp_to(member.offset, slot < layout.end() ? pos.phase : member.offset);
-    auto shifted = slice;
-    shifted.hz *= std::exp2(pos.cents / 1200.);
+    const auto shifted = pos.transpose(slice);
 
     // keep silent pitches moving so a held note can open up again in phase.
     const bool silent = !level.start && !level.step;

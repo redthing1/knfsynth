@@ -17,7 +17,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { validate, media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { limits, oscillators, stackControls } = require('../../src/knf/patch/catalog.js')
+const { limits, oscillators, stackControls, stackTunes } = require('../../src/knf/patch/catalog.js')
 
 function setup(kind = 'osc', n = 5) {
   const p = build('Stack')
@@ -48,6 +48,60 @@ test('Unison places centred pairs in cents and alternates their stereo sides', (
     if (n >= 4) assert.ok(voices.some((v) => v.cents < 0 && v.pan > 0))
   }
 })
+
+test('Member tuning follows the same pairs as the centre appears and disappears', () => {
+  const { src } = setup()
+  Object.assign(src, { detune: 18, wander: 7, stackTune1: -12, stackTune2: 7.25 })
+  for (const unison of [2, 3, 16, 1, 2]) {
+    const voices = math.unison({ ...src, unison }, 1.1)
+    const plain = math.unison({ ...src, unison, stackTune1: 0, stackTune2: 0 }, 1.1)
+    for (const [i, v] of voices.entries()) {
+      assert.equal(v.slot, i + (unison % 2 ? 0 : 1))
+      assert.equal(v.tune, v.slot === 1 ? -12 : v.slot === 2 ? 7.25 : 0)
+      assert.deepEqual({ ...v, tune: 0 }, plain[i])
+    }
+  }
+})
+
+test('Adding a centre on a held note leaves each tuned pair running in phase', () => {
+  for (const kind of oscillators) {
+    const { p, src } = setup(kind, 2)
+    Object.assign(src, { detune: 0, scatter: 0, stereo: 100, stackTune1: -12, stackTune2: 12 })
+    const voices = math.unison(src)
+    assert.deepEqual(voices.map((v) => v.pan), [1, -1])
+    const held = play(p, src)
+    const { post } = held(151)
+    const set = (value) => post({ type: 'panel', changes: [{ id: src.id, key: 'unison', value }] })
+    set(3)
+    held(681)
+    set(2)
+    const pair = held(4096)
+
+    src.unison = 1
+    for (const { pan, tune } of voices) {
+      const key = pan < 0 ? 'samples' : 'right'
+      src.pitch = tune
+      const single = play(p, src)(151 + 681 + 4096)
+      assert.ok(difference(pair[key].subarray(-2048), single[key].subarray(-2048)) < 1e-6, kind)
+    }
+  }
+})
+
+test('An assignment to the last table member retunes just that speaker', () => {
+  const { p, src } = setup('table', 16)
+  Object.assign(src, { detune: 0, scatter: 0, weight: 100, stereo: 100 })
+  const root = play(p, src)(4096)
+  const offset = addMod(p, 'macro', 'Offset', { value: 100 })
+  route(p, offset, src, 'stackTune16', 7.25)
+  const moved = play(p, src)(4096)
+  assert.ok(difference(root.right, moved.right) > 0.001)
+  assert.ok(difference(root.samples, moved.samples) < 1e-6)
+
+  offset.value = 0
+  src.stackTune16 = 7.25
+  assert.deepEqual(play(p, src)(4096).right, moved.right)
+})
+
 
 test('Launch phases follow the played stack, excluding the hidden centre of even pairs', () => {
   const { p, b } = setup('osc', 1)
@@ -164,6 +218,7 @@ test('Wander is independent on each voice, repeatable and immune to host block b
   for (const kind of oscillators) {
     for (const n of [1, 16]) {
       const { p, src } = setup(kind, n)
+      Object.assign(src, { stackTune1: -12, stackTune16: 7.25 })
       const reference = play(p)(9600)
       Object.assign(src, { wander: 7, wanderRate: 1.35, spacing: -64 })
       const drift = play(p)(9600)
@@ -302,28 +357,34 @@ test('A held note can gain a second filter channel without a reset or stale stat
 test('A local stack and its assignments travel with a drum stroke and through engine changes', () => {
   const p = build('Pairs', 'Drum')
   const d = addPad(p, 'Snare', 43)
-  const b = addPart(p, 'osc', 'Wires', d.id)
+  const b = addPart(p, 'table', 'Wires', d.id)
   const src = b.sources[0]
   const size = addMod(p, 'macro', 'Size', { value: 100 })
   route(p, size, src, 'detune', 9)
   const s = new Session(p)
   s.select(d.id, 'B')
-  s.update(src, 'unison', 5)
+  s.update(src, 'unison', 16)
   s.update(src, 'stereo', 91)
   const take = (patch, alt) => renderNote(patch, { frames: 8900, keys: [43], pad: d.id, alt })
   const start = take(s.p, false)
-  assert.notDeepEqual(start, take(s.p, true))
+  const other = take(s.p, true)
+  assert.notDeepEqual(start, other)
+  s.update(src, 'stackTune16', -5.75)
+  assert.deepEqual(start, take(s.p, false))
+  assert.notDeepEqual(other, take(s.p, true))
   replace(s.p, s.byId.get(src.id), 'wave')
   const opened = media.open(validate(s.p)).patch
-  assert.equal(opened.local[d.id + 'B'][src.id + '.unison'], 5)
+  assert.equal(opened.local[d.id + 'B'][src.id + '.unison'], 16)
   assert.equal(opened.local[d.id + 'B'][src.id + '.stereo'], 91)
+  assert.equal(opened.local[d.id + 'B'][src.id + '.stackTune16'], -5.75)
   assert.equal(opened.links[0].key, 'detune')
 })
 
 test('Patches saved before unison receive the defaults without a change in sound', () => {
   const p = library.get('sateen').open().patch
   const saved = copy(p)
-  for (const key in stackControls) delete saved.parts[0].sources[0][key]
+  const src = saved.parts[0].sources[0]
+  for (const key of [...Object.keys(stackControls), ...stackTunes]) delete src[key]
   const opened = media.open(saved).patch
   assert.deepEqual(opened, p)
 })

@@ -143,11 +143,19 @@ struct oscillator_state {
 
 struct unison_layout {
   struct position {
-    double cents, phase, pan, lane, weight;
+    double cents{}, phase{}, pan{}, lane{}, weight{};
+    double tune{};
+
+    render_slice transpose(render_slice slice) const noexcept {
+      slice.hz *= std::exp2((cents + 100 * tune) / 1200.);
+      return slice;
+    }
   };
 
   explicit unison_layout(const control_values& m, double cursor = -1) noexcept;
+  unison_layout(control_values&&, double = -1) = delete;
   position placement(unsigned slot) const noexcept;
+  double offset_for(unsigned slot) const noexcept;
   static double spacing_for(double distance, double tuning) noexcept;
 
   unsigned first() const noexcept {
@@ -161,6 +169,9 @@ struct unison_layout {
   unsigned count;
   std::array<double, 1 + limits::unison / 2> weights{};
   double gain, detune, scatter, stereo, spacing, wander, position_in_walk;
+
+private:
+  const control_values& controls;
 };
 
 class oscillator_bank {

@@ -122,6 +122,116 @@ void coincident() {
   }
 }
 
+void tuned_pair(module_kind kind, const drawing_data& drawing = {}) {
+  auto m = defaults(kind);
+  m[param::detune] = m[param::scatter] = 0;
+  m[param::width] = 61;
+  m[param::stereo] = 100;
+  m[param::offset_hz] = 3;
+  m[param::ratio] = 1.25;
+  m[param::pitch] = 2;
+  m[param::cents] = -13;
+  m[stack_tunes[0]] = -12;
+  m[stack_tunes[1]] = 24;
+
+  // each hard-panned speaker must match a separate oscillator with the
+  // interval applied before the fixed Hz offset, including its band limits.
+  struct voice {
+    oscillator_bank bank;
+    harmonic_state harmonics;
+    pulse_spectrum pulses;
+    source_output out{};
+  };
+
+  voice pair, low, high;
+  source_input input;
+  const auto play = [&](voice& v, double hz) {
+    const oscillator_frame frame{
+        .harmonics = kind == module_kind::wave ? &v.harmonics : nullptr,
+        .pulses = kind == module_kind::pulse ? &v.pulses : nullptr,
+        .table = {.read = kind == module_kind::table ? table_output::split : table_output::all}
+    };
+    v.bank.render({m, drawing}, {48000, hz, 0, quantum}, &input, v.out, frame);
+  };
+
+  constexpr double hz = 1150;
+  for (unsigned n = 0; n < 6; ++n) {
+    input.clear(quantum);
+    if (n > 1) {
+      input.synced = true;
+      input.sync[27] = .83f;
+      input.remaining[27] = .3125;
+    }
+    m[param::unison] = 1;
+    play(low, hz / 2);
+    play(high, hz * 4);
+    m[param::unison] = 2;
+    play(pair, hz);
+
+    for (unsigned i = 0; i < quantum; ++i) {
+      const auto check = [](double mid, double side, double left, double right) {
+        CHECK(std::abs(mid + side - left) < 2.e-6);
+        CHECK(std::abs(mid - side - right) < 2.e-6);
+      };
+      check(pair.out.audio[i], pair.out.side[i], high.out.audio[i], low.out.audio[i]);
+      if (has_band(kind)) {
+        check(
+            pair.out.detail[i], pair.out.detail_side[i], high.out.detail[i], low.out.detail[i]
+        );
+      }
+    }
+  }
+}
+
+void projected_pair(const drawing_data& drawing) {
+  auto m = defaults(module_kind::wave);
+  m[param::width] = m[param::detune] = m[param::scatter] = 0;
+  m[param::stereo] = 100;
+  m[param::split] = 10;
+  m[stack_tunes[0]] = -24;
+
+  // the 13th partial is absent on the clock, but two octaves down it
+  // needs the same sideband protection as a standalone oscillator.
+  oscillator_bank pair, solo;
+  harmonic_state bank, reference;
+  source_output both{}, single{};
+  source_input input;
+  input.clear(quantum);
+  for (unsigned n = 0; n < 8; ++n) {
+    for (unsigned i = 0; i < quantum; ++i) {
+      const double t = (n * quantum + i) / 48000.;
+      input.phase[i] = float(1.25 / signal::tau * std::sin(signal::tau * 1406.25 * t));
+    }
+    m[param::unison] = 1;
+    solo.render({m, drawing}, {48000, 812.5, 0, quantum}, &input, single, {&reference});
+    m[param::unison] = 2;
+    pair.render({m, drawing}, {48000, 3250, 0, quantum}, &input, both, {&bank});
+    for (unsigned i = 0; i < quantum; ++i) {
+      CHECK(std::abs(both.audio[i] - both.side[i] - single.audio[i]) < 2.e-6);
+      CHECK(std::abs(both.detail[i] - both.detail_side[i] - single.detail[i]) < 2.e-6);
+    }
+  }
+}
+
+void member_bands() {
+  harmonic_frames frames{};
+  frames[0][0] = frames[1][0] = .6;
+  frames[0][12] = frames[1][12] = .3;
+  const auto shape = make_drawing(frames);
+  tuned_pair(module_kind::wave, shape);
+  projected_pair(shape);
+
+  wavetable::point point;
+  for (unsigned i = 0; i < point.samples.size(); ++i) {
+    const double phase = signal::tau * i / point.samples.size();
+    point.samples[i] = float(.6 * std::sin(phase) + .3 * std::sin(13 * phase));
+  }
+  tuned_pair(module_kind::table, make_drawing(wavetable({&point, 1}, nullptr, {10, 14})));
+  for (auto kind : {module_kind::osc, module_kind::pulse, module_kind::formant}) {
+    tuned_pair(kind);
+  }
+}
+
 void centre_clock(module_kind kind) {
   harmonic_frames frames{};
   frames[0][0] = frames[1][0] = 1.;
@@ -129,6 +239,8 @@ void centre_clock(module_kind kind) {
   const auto shape = make_drawing(frames);
   const bool wave = kind == module_kind::wave;
   auto m = defaults(kind);
+  m[stack_tunes[0]] = -17.5;
+  m[stack_tunes[1]] = 12;
   source_input input;
   input.clear(quantum);
   for (unsigned i = 0; i < quantum; ++i) {
@@ -185,6 +297,7 @@ void check_unison() {
   launch_phases();
   wander_time();
   coincident();
+  member_bands();
   for (auto kind :
        {module_kind::osc, module_kind::wave, module_kind::pulse, module_kind::formant}) {
     centre_clock(kind);

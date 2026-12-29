@@ -23,6 +23,16 @@ struct cycle_edges {
 
 struct projection_band {
   double step{}, partials{1};
+
+  // the highest carrier and the partial most sensitive to modulation
+  // may belong to different members. bound the two terms independently.
+  void include(projection_band member) noexcept {
+    const double high = std::max(step * partials, member.step * member.partials);
+    partials = std::max(partials, member.partials);
+    if (partials) {
+      step = high / partials;
+    }
+  }
 };
 
 struct phase_projection {
