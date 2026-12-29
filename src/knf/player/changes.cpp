@@ -7,6 +7,10 @@
 namespace knf::player {
 namespace {
 
+node_id trigger_origin(const path& layer, const source& node) noexcept {
+  return node.trigger_from ? layer.sources[*node.trigger_from].controls.spec().id : 0;
+}
+
 bool transfer_insert(
     insert& to, insert* from, unsigned slot, auto previous, bool split = false
 ) noexcept {
@@ -366,9 +370,17 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         }
       }
 
+      const auto kind = spec.kind();
+      const bool reconnected =
+          from && kind == module_kind::take &&
+          trigger_origin(path, source) != trigger_origin(*old->owner, *from);
+      const auto& listen = mix.listening();
+      if (listen.outlet && listen.probe == spec.id && (reconnected || !from)) {
+        mix.listen(nullptr, 0, true);
+      }
+
       // carry dormant free clocks with their source. clear a stale clock if
       // this graph is returning from audition without a matching live source.
-      const auto kind = spec.kind();
       for (unsigned slot = 0; slot < limits::voices; ++slot) {
         const bool carry = from && (sounding[slot] || from->voices.free_running(slot, kind));
         if (!carry) {
@@ -381,6 +393,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
           source.voices.split(slot, from->voices, kind);
         } else {
           source.voices.inherit(slot, from->voices);
+          if (reconnected) {
+            source.voices.sample(slot).detach_contacts();
+          }
         }
       }
     }

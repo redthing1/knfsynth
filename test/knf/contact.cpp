@@ -85,6 +85,7 @@ void check_stroke(double rate) {
       for (const auto& event : split.read()) {
         CHECK(!expected.empty());
         CHECK(event.frame + j == expected.front().frame);
+        CHECK(event.row == expected.front().row);
         CHECK(event.strength == expected.front().strength);
         expected = expected.subspan(1);
         ++hits;

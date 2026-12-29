@@ -233,7 +233,8 @@ void source_voices::render(
       },
       [&](sample_source& sample) {
         const auto events = input ? input->events : std::span<const trigger_event>{};
-        cursor = sample.render(m, drawing_as<recording>(shape), slice, *orbit, out, events);
+        cursor =
+            sample.render(m, drawing_as<recording>(shape), slice, *orbit, out, events, outlet);
       }
   );
 }

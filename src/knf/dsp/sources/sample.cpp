@@ -83,7 +83,8 @@ double sample_source::render(
     const render_slice& slice,
     sample_orbit::scan& shared,
     source_output& out,
-    std::span<const trigger_event> events
+    std::span<const trigger_event> events,
+    unsigned selection
 ) noexcept {
   if (sample.audio.size() < 2) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
@@ -104,7 +105,7 @@ double sample_source::render(
     reader.emplace<playback_cursor>();
   }
   if (m.clock() == catalog::grain_read) {
-    return select<grain_player>().render(m, sample, slice, random, out, events);
+    return select<grain_player>().render(m, sample, slice, random, out, events, selection);
   }
   const cut region(m, sample, slice);
   return play_cut(select<playback_cursor>(), region, m.clock(), slice, out.audio);
@@ -116,7 +117,8 @@ double sample_source::grain_player::render(
     const render_slice& slice,
     noise_random& random,
     source_output& out,
-    std::span<const trigger_event> events
+    std::span<const trigger_event> events,
+    unsigned selection
 ) noexcept {
   const cut region(m, sample, slice);
   const bool cloud = m.gate() == 0;
@@ -129,7 +131,7 @@ double sample_source::grain_player::render(
   const double density = cloud ? m.density() : 0;
   const double home = m.seek() * .01 * (region.span - 1);
   const auto head = [&] { return region.wrap(home + play.position); };
-  const auto start = [&](double phase, double strength = 1) {
+  const auto start = [&](double phase, float strength = 1, unsigned contact = 0) {
     if (count >= capacity) {
       return;
     }
@@ -138,6 +140,7 @@ double sample_source::grain_player::render(
     g.increment = 1 / frames;
     g.gain = 2 / std::max(2., density);
     g.strength = strength;
+    g.contact = contact;
     g.pan = random.next();
     // Symmetric windows at integer overlap can reconstruct the dry cut.
     const double peak = cloud ? .5 : grain::peak(m.size(), m.skew());
@@ -173,22 +176,29 @@ double sample_source::grain_player::render(
       start(0);
     }
   }
+
   if (!contacts) {
     events = {};
+    selection = 0;
+  }
+  if (selection) {
+    out.monitor = source_tap::preview;
   }
   out.stereo = m.spread() != 0;
   for (unsigned i = 0; i < slice.frames; ++i) {
     while (!events.empty() && events.front().frame == i) {
-      const auto strength = events.front().strength;
-      peaks.observe(strength, count < capacity);
-      start(0, strength);
+      const auto& event = events.front();
+      peaks.observe(event.strength, count < capacity);
+      start(0, event.strength, 1u << event.row);
       events = events.subspan(1);
     }
     if (launch >= 1) {
       launch -= 1;
       start(0);
     }
+
     double mono = 0, side = 0, sum = 0;
+    double selected = 0, selected_side = 0;
     for (unsigned j = 0; j < count;) {
       auto& g = grains[j];
       const double envelope = signal::sine(g.window_phase() * .5);
@@ -198,6 +208,10 @@ double sample_source::grain_player::render(
       sum += weight;
       mono += value;
       side += g.pan * value;
+      if (selection & g.contact) {
+        selected += value;
+        selected_side += g.pan * value;
+      }
       g.position += region.step;
       g.phase += g.increment;
       if (g.phase >= 1) {
@@ -206,12 +220,20 @@ double sample_source::grain_player::render(
         ++j;
       }
     }
-    // A flurry of triggers should crossfade, even at the same position.
+
+    // the tap shares the real pan, scan and overlap with the running mix.
     const double scale = !cloud && sum > 1 ? 1 / sum : 1;
-    out.audio[i] = float(mono * scale);
-    if (out.stereo) {
-      out.side[i] = float(side * scale * m.spread() * .01);
+    const auto write = [&](sample_block& mid, sample_block& width, double x, double y) {
+      mid[i] = float(x * scale);
+      if (out.stereo) {
+        width[i] = float(y * scale * m.spread() * .01);
+      }
+    };
+    write(out.audio, out.side, mono, side);
+    if (selection) {
+      write(out.preview, out.preview_side, selected, selected_side);
     }
+
     launch += density / frames;
     play.advance(scan);
   }

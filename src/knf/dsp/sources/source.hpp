@@ -106,7 +106,9 @@ struct field_source {
 struct sample_source {
   struct grain {
     double phase{}, increment{}, position{}, gain{}, pan{}, cursor{};
-    double rise{}, fall{}, strength{};
+    double rise{}, fall{};
+    float strength{};
+    unsigned contact{};
 
     static double peak(double size_ms, double skew) noexcept {
       // Even a sharp edge keeps half a millisecond of fade.
@@ -136,7 +138,8 @@ struct sample_source {
         const render_slice&,
         noise_random&,
         source_output&,
-        std::span<const trigger_event>
+        std::span<const trigger_event>,
+        unsigned selection
     ) noexcept;
   };
 
@@ -158,6 +161,15 @@ public:
     return std::get_if<grain_player>(&reader);
   }
 
+  void detach_contacts() noexcept {
+    // a ringing grain survives a rewire. its row belonged to the old drawing.
+    if (auto* state = active_grains()) {
+      for (auto& g : std::span(state->grains).first(state->count)) {
+        g.contact = 0;
+      }
+    }
+  }
+
   void reset(phase_mode, unsigned seed) noexcept {
     *this = {};
     random.bits = seed;
@@ -169,7 +181,8 @@ public:
       const render_slice&,
       sample_orbit::scan&,
       source_output&,
-      std::span<const trigger_event> events = {}
+      std::span<const trigger_event> events = {},
+      unsigned selection = 0
   ) noexcept;
 };
 

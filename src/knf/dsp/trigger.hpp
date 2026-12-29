@@ -9,7 +9,7 @@
 namespace knf::dsp {
 
 struct trigger_event {
-  unsigned frame;
+  std::uint16_t frame, row;
   float strength;
 };
 
@@ -24,8 +24,8 @@ public:
     count = 0;
   }
 
-  void add(unsigned frame, double strength) noexcept {
-    if (strength <= 0 || count == events.size()) {
+  void add(unsigned frame, unsigned row, double strength) noexcept {
+    if (strength <= 0 || row >= limits::contacts || count == events.size()) {
       return;
     }
     unsigned slot = count++;
@@ -33,7 +33,7 @@ public:
       events[slot] = events[slot - 1];
       --slot;
     }
-    events[slot] = {frame, float(strength)};
+    events[slot] = {std::uint16_t(frame), std::uint16_t(row), float(strength)};
   }
 
   std::span<const trigger_event> read() const noexcept {

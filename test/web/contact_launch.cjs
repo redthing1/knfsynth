@@ -159,3 +159,44 @@ test('A parked oscillator can feed the opposite way without creating an audio cy
   assert.equal(restored.parts[0].sources[0].triggerFrom, hand.id)
   assert.equal(play(restored, take)(128).samples.findIndex(Boolean), 97)
 })
+
+test('A row tap follows grains in flight and keeps the overlapping stereo voices intact', () => {
+  const { p, take } = pair([point(3, -56), point(0, 83), point(3, 18)])
+  Object.assign(take, { size: 100, spread: 80, spray: 9 })
+  const all = play(p, take)(2048)
+  const first = play(p, take, 'contact', [1])(2048)
+  const part = play(p, take, 'contact', [0, 2])
+  const group = part(2048)
+  for (const side of ['samples', 'right']) {
+    assert.equal(group[side].findIndex(Boolean), 145)
+    assert.equal(first[side].findIndex(Boolean), 1)
+    assert.ok(all[side].every((v, i) => Math.abs(v - first[side][i] - group[side][i]) < 1e-7))
+  }
+
+  group.post({ type: 'listen', id: take.id, band: 'contact', index: [1] })
+  const retapped = part(512)
+  assert.deepEqual(
+    retapped.samples.slice(-128),
+    play(p, take, 'contact', [1])(2560).samples.slice(-128)
+  )
+  group.post({ type: 'listen', id: '' })
+  const resumed = part(1024)
+  const mix = play(p)(3584)
+  assert.deepEqual(resumed.samples.slice(-512), mix.samples.slice(-512))
+  assert.deepEqual(resumed.right.slice(-512), mix.right.slice(-512))
+})
+
+test('Reconnecting a Take leaves earlier grains sounding but retires their row assignment', () => {
+  const { p, b, take } = pair([point(0, 60)])
+  take.size = 90
+  const next = addSource(p, b, 'contact', { level: 0, contacts: [point(42, 75)] })
+  const heard = play(p, take, 'contact', [0])
+  const previous = heard(256)
+  take.triggerFrom = next.id
+  previous.post({ type: 'program', patch: p, restart: false })
+  assert.ok(heard(512).samples.some(Boolean))
+  previous.post({ type: 'listen', id: take.id, band: 'contact', index: [0] })
+  const after = heard(1536)
+  assert.ok(after.samples.slice(512, 1248).every((x) => x === 0))
+  assert.ok(after.samples.slice(1249).some(Boolean))
+})

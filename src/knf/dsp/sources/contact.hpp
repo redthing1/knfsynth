@@ -43,7 +43,7 @@ class contact_source {
 
   void strike(const contact_pattern&, unsigned noise_seed, double at, double step) noexcept;
   void render_tap(
-      tap&, const contact_controls&, const render_slice&, source_output&, bool listen
+      unsigned row, const contact_controls&, const render_slice&, source_output&, bool listen
   ) noexcept;
 
 public:

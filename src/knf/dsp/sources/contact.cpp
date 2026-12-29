@@ -162,12 +162,13 @@ void contact_source::strike(
 }
 
 void contact_source::render_tap(
-    tap& state,
+    unsigned row,
     const contact_controls& controls,
     const render_slice& slice,
     source_output& out,
     bool listen
 ) noexcept {
+  auto& state = taps[row];
   const auto& point = state.point;
   const double step = 1000. / slice.rate;
   const auto sample_at = [&](double ms) {
@@ -187,7 +188,7 @@ void contact_source::render_tap(
   if (state.pending) {
     state.pending = false;
     if (out.events) {
-      out.events->add(first, std::abs(shape.level));
+      out.events->add(first, row, std::abs(shape.level));
     }
   }
   const unsigned stop = sample_at(shape.rise + shape.decay - start);
@@ -265,7 +266,7 @@ double contact_source::render(
   }
 
   for (unsigned i = 0; i < size; ++i) {
-    render_tap(taps[i], controls, slice, out, mask & (1u << i));
+    render_tap(i, controls, slice, out, mask & (1u << i));
   }
   frames += slice.frames;
   return position();
