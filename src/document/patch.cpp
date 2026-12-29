@@ -207,9 +207,32 @@ void side::automation(value data, assignments* out) {
 }
 
 void side::notes(value data, phrase& preview) {
-  preview.steps = integer(get(data, "steps"), limits::events, "Invalid pattern length");
-  if (!check(includes(catalog::pattern_lengths, preview.steps), "Invalid pattern length")) {
+  preview.steps = integer(get(data, "steps"), limits::pattern_steps, "Invalid pattern length");
+  if (!check(preview.steps > 0, "Invalid pattern length")) {
     return;
+  }
+
+  // A cycle of grouped bars describes the grid. Playback only needs its total step count.
+  if (const auto meter = get(data, "meter")) {
+    constexpr auto reason = "Invalid pattern meter";
+    unsigned cycle = 0;
+    list(meter, preview.steps, reason, [&](value bar) {
+      const auto unit = integer(get(bar, "unit"), limits::steps_per_whole, reason);
+      if (!check(unit >= 2 && limits::steps_per_whole % unit == 0, reason)) {
+        return;
+      }
+      unsigned beats = 0;
+      list(get(bar, "groups"), preview.steps, reason, [&](value group) {
+        const auto count = integer(group, preview.steps, reason);
+        check(count > 0, reason);
+        beats += count;
+      });
+      check(beats > 0, reason);
+      cycle += beats * (limits::steps_per_whole / unit);
+    });
+    if (!check(cycle && preview.steps % cycle == 0, reason)) {
+      return;
+    }
   }
 
   std::set<std::pair<unsigned, node_id>> strikes;

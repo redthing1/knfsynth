@@ -35,7 +35,7 @@ struct tempo {
   double bpm;
 
   double seconds(double steps = 1) const noexcept {
-    return steps * 15 / bpm;
+    return steps * (60.0 * 4 / limits::steps_per_whole) / bpm;
   }
 
   static double period_beats(const control_values& lfo) noexcept;

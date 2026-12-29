@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { limits, patternLengths } from '../../knf/patch/catalog.js'
+import { limits } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import {
   span,
@@ -18,13 +18,15 @@ import { onContext, openCommands } from '../fabric/menu.js'
 import { midi, fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import { addEvent, doublePattern } from '../model/compose.js'
+import { addEvent } from '../model/compose.js'
+import { accents } from '../model/meter.js'
 import { clamp, copy } from '../model/patch.js'
 import { atStrike } from '../model/pattern_fit.js'
 import { get, tint, editor, tempo } from '../workspace/context.js'
 import { pair, drag } from '../workspace/controls.js'
 import { live, motion, refresh, timed } from '../workspace/live.js'
 import { navigateSteps, overview, ruler } from './steps.js'
+import { meterButton } from './meter.js'
 import { selectPad } from '../workspace/navigation.js'
 import { read } from '../workspace/readout.js'
 import { say } from '../workspace/messages.js'
@@ -64,25 +66,11 @@ function chooseSource(m) {
 function sequenceHeader(timeline) {
   const { session: s } = editor,
     seq = s.p.seq
-  const lengths = patternLengths.map((n) =>
-    cmd(n + ' steps', () =>
-      s.arrange('Pattern length', ({ seq }) => {
-        seq.steps = n
-        seq.events = seq.events.filter((e) => e.step < n)
-      })
-    )
-  )
-  const twice = seq.steps * 2
-  if (patternLengths.includes(twice) && seq.events.length && seq.events.length * 2 <= limits.events)
-    lengths.push({
-      ...cmd('Duplicate to ' + twice + ' steps', () => s.arrange('Duplicate pattern', doublePattern)),
-      separate: true
-    })
   return head(
     'pattern-head',
     tempoControl(true),
     pair(seq, 'swing', 'Swing'),
-    menu('Pattern length', lengths, seq.steps + ' steps'),
+    meterButton(s),
     overview(timeline, seq.steps),
     short('Try sounds with this pattern', span('', 'Try', span('try-more', ' sounds'), '…'), () =>
       browse('try')
@@ -157,7 +145,7 @@ function alternate(pad, e) {
   return e.shiftKey || (s.pad === pad?.id && s.scope === 'B')
 }
 
-function cells(seq, key, pad) {
+function cells(seq, marks, key, pad) {
   const steps = div('steps')
   const events = new Map()
   for (const e of seq.events)
@@ -175,7 +163,7 @@ function cells(seq, key, pad) {
         else if (e.shiftKey || editor.view.event === ev.id) remove(ev)
         else pick(ev)
       },
-      'cell'
+      'cell ' + marks[i]
     )
     b.dataset.step = i
     if (pad) b.dataset.slot = pad.id
@@ -187,7 +175,7 @@ function cells(seq, key, pad) {
   return steps
 }
 
-function drums(seq, table) {
+function drums(seq, table, marks) {
   const s = editor.session
   for (const pad of s.p.pads) {
     const hear = (e) => {
@@ -196,7 +184,7 @@ function drums(seq, table) {
     }
     const name = short('Play ' + pad.name, pad.name, hear, 'lane-name')
     const label = pressed(padTarget(name, pad), s.pad === pad.id)
-    table.append(row('beat-lane', label, cells(seq, pad.key, pad)))
+    table.append(row('beat-lane', label, cells(seq, marks, pad.key, pad)))
   }
 }
 
@@ -210,11 +198,11 @@ function styleHit(b, e) {
   })
 }
 
-function notes(seq, table) {
+function notes(seq, table, marks) {
   const pitches = new Set([editor.view.note, ...seq.events.map((e) => e.key)])
   for (const key of [...pitches].sort((a, b) => b - a)) {
     const name = short('Play ' + midi(key), midi(key), () => poke(key), 'lane-name')
-    table.append(row('beat-lane', name, cells(seq, key)))
+    table.append(row('beat-lane', name, cells(seq, marks, key)))
   }
 }
 
@@ -395,8 +383,9 @@ function showPattern() {
   const table = div('pattern-grid')
   const e = s.eventFor(v.event)
   v.event = e?.id
-  if (s.kit) drums(seq, table)
-  else notes(seq, table)
+  const marks = accents(seq)
+  if (s.kit) drums(seq, table, marks)
+  else notes(seq, table, marks)
   onContext(table, (target, point) => {
     const cell = target.closest('.cell')
     if (!cell) return
@@ -438,7 +427,7 @@ function showPattern() {
     )
     return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
-  const timeline = div('sequence', ruler(seq.steps), table, lane(seq, e))
+  const timeline = div('sequence', ruler(marks), table, lane(seq, e))
   const group = div('pattern-body', timeline, inspect(e))
   group.style.setProperty('--steps', seq.steps)
   area.replaceChildren(panel('pattern inset', sequenceHeader(timeline), group))

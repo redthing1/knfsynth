@@ -11,6 +11,7 @@ import { copy, clamp, incoming, flattenStroke, modules } from './patch.js'
 function audition(p, root, pad = '') {
   const other = root <= 96 ? root + 12 : root - 12
   p.seq.steps = 8
+  delete p.seq.meter
   p.seq.events = []
   addEvent(p, 0, { key: root, pad, v: 108, hold: 2 })
   addEvent(p, 4, { key: pad ? root : other, pad, alt: !!pad, v: 108, hold: 2 })

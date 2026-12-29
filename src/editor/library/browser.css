@@ -275,9 +275,12 @@
   fill: var(--knf-curve);
   shape-rendering: crispEdges;
 }
-.try-score .beat {
+.try-score :is(.beat, .bar) {
   fill: var(--knf-pressed);
   opacity: 0.44;
+}
+.try-score .bar {
+  opacity: 0.78;
 }
 .try-score .sub {
   fill: none;

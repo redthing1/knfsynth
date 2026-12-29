@@ -1,5 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { defs } from '../../knf/patch/catalog.js'
+import { accents } from '../model/meter.js'
 import { div, span } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { svg } from '../fabric/plot.js'
@@ -16,7 +17,7 @@ function score(seq, hits, pitched) {
     class: 'try-score',
     'aria-hidden': true
   })
-  for (let i = 0; i < seq.steps; i++) {
+  for (const [i, mark] of accents(seq).entries()) {
     graph.append(
       svg('rect', {
         x: i * 12,
@@ -24,7 +25,7 @@ function score(seq, hits, pitched) {
         width: 12,
         height,
         'data-step': i,
-        class: i % 4 === 0 ? 'beat' : 'sub'
+        class: mark || 'sub'
       })
     )
   }

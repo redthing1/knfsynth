@@ -4,10 +4,11 @@ import { motion } from '../workspace/live.js'
 
 const reveal = (n) => n.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
-export function ruler(steps) {
+export function ruler(marks) {
   const ticks = div('steps')
-  for (let i = 0; i < steps; i += 4) {
-    const tick = span('', i + 1)
+  for (const [i, mark] of marks.entries()) {
+    if (!mark) continue
+    const tick = span(mark, i + 1)
     tick.style.gridColumn = i + 1
     ticks.append(tick)
   }
@@ -85,8 +86,14 @@ function adjacent(button, key) {
     case 'PageUp':
     case 'PageDown': {
       const cells = $$('.cell', lane)
-      const to = Number(step || 0) + (key === 'PageUp' ? -16 : 16)
-      return cells[Math.max(0, Math.min(to, cells.length - 1))]
+      const bars = $$('.cell.bar', lane).map((c) => Number(c.dataset.step))
+      bars.push(cells.length)
+      const i = Number(step || 0)
+      const bar = bars.findIndex((start) => start > i) - 1
+      const next = bar + (key === 'PageUp' ? -1 : 1)
+      if (next < 0) return cells[0]
+      if (next + 1 === bars.length) return cells.at(-1)
+      return cells[Math.min(bars[next] + i - bars[bar], bars[next + 1] - 1)]
     }
     case 'ArrowUp':
       return at(lane.previousElementSibling)

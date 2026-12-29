@@ -11,6 +11,7 @@ import {
   textButton
 } from '../fabric/elements.js'
 import { addFiles } from '../model/library.js'
+import { meterName } from '../model/meter.js'
 import { editor } from '../workspace/context.js'
 import { segments } from '../workspace/controls.js'
 import { dialog, say } from '../workspace/messages.js'
@@ -204,7 +205,7 @@ export function browse(initial, receiver) {
       target.textContent = target.title = pane.destination
     } else if (mode === 'try') {
       pane = trySound(close)
-      target.textContent += ' · ' + patch.seq.steps + ' steps · ' + patch.seq.bpm + ' bpm'
+      target.textContent += ' · ' + meterName(patch.seq) + ' · ' + patch.seq.bpm + ' bpm'
     } else if (mode === 'open') pane = openSound(close)
     else pane = borrow(mode === 'pad', close)
     content.dataset.intent = into ? 'module' : mode

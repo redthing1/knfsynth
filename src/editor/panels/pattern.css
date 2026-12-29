@@ -88,8 +88,9 @@
 .step-ruler .steps {
   align-items: center;
 }
-.step-ruler .steps > :nth-child(4n + 1) {
+.step-ruler .bar {
   color: var(--knf-ink);
+  font-weight: 700;
 }
 .ruler-name {
   position: sticky;
@@ -131,8 +132,11 @@
   flex: 1;
   border-radius: 1px;
 }
-.knf .cell:nth-child(4n + 1) {
+.knf .cell:is(.beat, .bar) {
   background-color: var(--knf-edge);
+}
+.knf .cell.bar:not(:first-child) {
+  border-left: 2px solid var(--knf-quiet);
 }
 .knf .cell[data-event] {
   background-color: color-mix(
@@ -282,6 +286,93 @@
 }
 .pattern-head .kf-number {
   --knf-number-width: 59px;
+}
+.meter-steps {
+  color: var(--knf-off);
+}
+.knf .kf-popup .meter-editor {
+  width: min(356px, calc(100vw - 24px));
+  padding: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.meter-editor .kf-row {
+  gap: 4px;
+}
+.meter-editor .meter-tabs {
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.meter-editor .meter-groups {
+  flex-wrap: wrap;
+  overflow-y: auto;
+  max-height: calc(var(--knf-button) * 2 + 5px);
+}
+.meter-editor .meter-choices {
+  flex: 1;
+}
+.knf .meter-editor :is(.meter-choices, .meter-groups) .key {
+  padding-inline: 2px;
+  flex: 1;
+}
+.knf .meter-editor .key[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--knf-signal) 27%, var(--knf-well));
+  color: var(--knf-ink);
+}
+.knf .meter-groups .key:first-child {
+  opacity: 1;
+}
+.meter-editor .meter-line {
+  gap: 8px;
+}
+.meter-editor .meter-counter {
+  gap: 0;
+  border-radius: var(--knf-bevel);
+  background: var(--knf-key);
+}
+.knf .meter-counter input {
+  width: 40px;
+  text-align: center;
+  appearance: textfield;
+  user-select: text;
+}
+.meter-counter input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.meter-group-title,
+.meter-total {
+  color: var(--knf-off);
+}
+.meter-sum {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.meter-warning {
+  color: var(--knf-red);
+}
+.meter-total,
+.meter-warning {
+  white-space: nowrap;
+}
+.meter-actions {
+  border-top: 1px solid var(--knf-edge);
+  padding-top: 9px;
+}
+.knf .meter-actions .key:last-child {
+  background: var(--knf-signal);
+  color: var(--knf-case);
+}
+@media (pointer: coarse) {
+  .knf .kf-popup .meter-editor {
+    --knf-button: 40px;
+    width: min(398px, calc(100vw - 24px));
+  }
+  .knf .kf-popup .meter-groups .key {
+    min-width: 34px;
+  }
 }
 .step-map {
   position: relative;
@@ -448,6 +539,9 @@
 }
 
 @media (max-width: 540px) {
+  .meter-steps {
+    display: none;
+  }
   #lower[data-panel='Pattern']:not(.tall):has(.step-map:not([hidden])) {
     --rest: 240px;
   }

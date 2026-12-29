@@ -6,7 +6,6 @@ import {
   shapes,
   colors,
   optionalPorts,
-  patternLengths,
   contourModes,
   referenceBpm,
   echoLimit,
@@ -166,7 +165,6 @@ inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};
 inline constexpr double lfo_beats[] = {${Object.values(lfoRates).join(', ')}};
 inline constexpr double repeat_beats[] = {${Object.values(repeatRates).join(', ')}};
-inline constexpr unsigned pattern_lengths[] = {${patternLengths.join(', ')}};
 struct fixed_node { std::string_view name; node_id id; };
 inline constexpr fixed_node nodes[] = {
 ${Object.keys(nodeIds)

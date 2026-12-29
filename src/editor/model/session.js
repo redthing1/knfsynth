@@ -26,13 +26,17 @@ import { paste, pastePad } from './transfer.js'
 const control = (patch, id) =>
   patch.main.id === id ? patch.main : patch.mods.find((m) => m.id === id && m.kind === 'macro')
 
-const phrase = ({ serial, seq }) => ({ serial, steps: seq.steps, events: seq.events })
+const phrase = ({ serial, seq: { steps, meter, events } }) => ({ serial, steps, meter, events })
 
-const withPhrase = (p, { serial, steps, events }) => ({
-  ...p,
-  serial,
-  seq: { ...p.seq, steps, events }
-})
+function writePhrase(seq, { steps, meter, events }) {
+  seq.steps = steps
+  seq.events = events
+  if (meter) seq.meter = meter
+  else delete seq.meter
+  return seq
+}
+
+const withPhrase = (p, next) => ({ ...p, serial: next.serial, seq: writePhrase({ ...p.seq }, next) })
 
 // An undo should only rewind automation targets that this edit actually moved.
 // Decide that once, while both sides of the edit still have their original values.
@@ -260,19 +264,18 @@ class Session {
     if (this.pending) return
     const draft = copy({ serial: this.p.serial, seq: this.p.seq })
     change(draft)
-    const { steps, events } = draft.seq
-    const next = { serial: draft.serial, steps, events }
-    if (steps === this.p.seq.steps && same(events, this.p.seq.events)) return
+    const next = phrase(draft)
+    const before = phrase(this.p)
+    if (same(next, before)) return
     validate(withPhrase(this.p, next), this.other)
-    this.record({ name, pattern: phrase(this.p) })
+    this.record({ name, pattern: before })
     this.setPattern(next)
   }
   setPattern(next) {
     const { seq } = this.p
     const edits = changes(seq, { ...seq, steps: next.steps, events: next.events })
     this.p.serial = next.serial
-    seq.steps = next.steps
-    seq.events = next.events
+    writePhrase(seq, next)
 
     this.index()
     for (const [key, p] of this.params) if (p.node.kind === 'event') this.params.delete(key)

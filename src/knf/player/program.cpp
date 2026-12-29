@@ -195,7 +195,7 @@ bool program::build_routes() {
 }
 
 bool program::valid_phrase(const phrase& grid) const noexcept {
-  if (!grid.steps || grid.steps > limits::events || grid.notes.size() > limits::events) {
+  if (!grid.steps || grid.steps > limits::pattern_steps || grid.notes.size() > limits::events) {
     return false;
   }
 

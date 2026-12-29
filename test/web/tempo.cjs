@@ -5,6 +5,7 @@ const test = require('node:test')
 const { engine, math } = require('./setup.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { bar, accents, meterOf, setMeter, toggleGroup } = require('../../src/editor/model/meter.js')
 const { contour } = require('../../src/editor/model/contour.js')
 const { timeChoices, scaledTime, beatUnits } = require('../../src/editor/model/timing.js')
 const {
@@ -13,10 +14,11 @@ const {
   route,
   addMod,
   addPad,
+  doublePattern,
   addEvent
 } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
-const { defs, patternLengths } = require('../../src/knf/patch/catalog.js')
+const { defs, limits } = require('../../src/knf/patch/catalog.js')
 
 const rate = 48000
 function playback(patch) {
@@ -197,10 +199,64 @@ test('a held spectrum and noise field integrate the same beats through a ramp an
   assert.equal(sound.info().hostBpm, 90)
 })
 
+test('a grouped seven stays in time across duplication, save and wrap', () => {
+  const p = build('Seven')
+  addPart(p)
+  p.seq.bpm = 120
+  setMeter(p.seq, [bar(7, 8)], 1)
+  assert.deepEqual(p.seq.meter[0].groups, [2, 2, 3])
+  addEvent(p, 13)
+  doublePattern(p)
+  const saved = media.open(media.pack(p)).patch
+  assert.equal(saved.seq.steps, 28)
+  assert.deepEqual(saved.seq.meter, p.seq.meter)
+  const sound = playback(saved)
+  sound.loop(true)
+  sound.run(27 * (rate / 8) + 1)
+  assert.equal(sound.info().step, 27)
+  assert.equal(sound.info().count, 1)
+  sound.run(rate / 8)
+  assert.equal(sound.info().step, 0)
+})
+
+test('regrouping bars is undoable independently of the sound and clock', () => {
+  const p = build('Turn')
+  addPart(p)
+  const s = new Session(p)
+  const original = meterOf(s.p.seq)
+  const seven = bar(7, 8)
+  toggleGroup(seven, 2)
+  toggleGroup(seven, 4)
+  toggleGroup(seven, 3)
+  toggleGroup(seven, 5)
+  assert.deepEqual(seven.groups, [3, 2, 2])
+  s.arrange('Meter', ({ seq }) => setMeter(seq, [seven, bar(9, 8)], 1))
+  const marks = () => accents(s.p.seq).flatMap((m, i) => (m ? [i] : []))
+  assert.deepEqual(marks(), [0, 6, 10, 14, 20, 26])
+  s.arrange('Regroup', ({ seq }) => toggleGroup(seq.meter[0], 1))
+  assert.deepEqual(marks(), [0, 2, 6, 10, 14, 20, 26])
+  s.undo()
+  assert.deepEqual(marks(), [0, 6, 10, 14, 20, 26])
+  s.undo()
+  assert.deepEqual(meterOf(s.p.seq), original)
+  assert.equal(s.p.seq.steps, 16)
+  s.undo(true)
+  assert.equal(s.p.seq.steps, 32)
+})
+
+test('a meter must fill the pattern with complete groups', () => {
+  const p = build('Meter')
+  addPart(p)
+  for (const meter of [[], [bar(7, 8)], [{ unit: 3, groups: [3] }], [{ unit: 8, groups: [0] }]]) {
+    p.seq.meter = meter
+    assert.throws(() => media.pack(p), /meter/)
+  }
+})
+
 test('the last strike of a long loop survives a save and sounds just before wrap', () => {
   const p = build('Last step')
   addPart(p)
-  const steps = patternLengths.at(-1)
+  const steps = limits.patternSteps
   Object.assign(p.seq, { steps, bpm: 120, swing: 0 })
   addEvent(p, steps - 1)
   const sound = playback(media.open(media.pack(p)).patch)
