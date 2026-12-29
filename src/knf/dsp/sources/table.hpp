@@ -480,6 +480,19 @@ private:
     }
   }
 
+  bool single_period() const noexcept {
+    return direct.data && !sweep && !pitch.nominal.blend;
+  }
+
+  template <std::size_t n>
+  double read_period(
+      unsigned frame, const table_warp::projection& p, double spread
+  ) const noexcept {
+    const auto* row = direct.stride ? direct.at(frame) : nullptr;
+    const auto values = sample<true>(*pitch.nominal.band, phases<n>(p), {}, row);
+    return mix(p, spread, values);
+  }
+
   // a fully detached group subtracts one spectral range and puts it back
   // at a different position. only pair reads entirely inside the pitch limit.
   bool shares_band(const table_scan& group) const noexcept {
@@ -493,13 +506,8 @@ private:
       const table_scan& other, unsigned frame, const table_warp::projection& p, double spread
   ) noexcept {
     const auto phase = phases<n>(p);
-    double whole;
-    if (direct.stride && !pitch.nominal.blend) {
-      const auto values = sample<true>(*pitch.nominal.band, phase, {}, direct.at(frame));
-      whole = mix(p, spread, values);
-    } else {
-      whole = evaluate<n, lookup::full>(frame, p, spread).full;
-    }
+    const auto whole = single_period() ? read_period<n>(frame, p, spread)
+                                       : evaluate<n, lookup::full>(frame, p, spread).full;
 
     // both rows share phase and interpolation weights. mix each position
     // separately so the split and the original keep the same rounding.
@@ -523,6 +531,9 @@ private:
       const companions& heads, unsigned frame, double first, double second, double spread
   ) noexcept {
     const auto read = [&](table_scan& scan, const table_warp::projection& p) {
+      if (scan.output == table_output::all && scan.single_period()) {
+        return outputs{scan.read_period<n>(frame, p, spread), 0};
+      }
       if (scan.prepared()) {
         return scan.evaluate<n, lookup::prepared>(frame, p, spread);
       }
