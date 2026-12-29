@@ -74,7 +74,7 @@ class classic_wave {
   // the bias of a driven filter as the edges move.
   template <unsigned stop, bool extra, bool local, bool modulated = false, std::size_t n>
   void apply(
-      std::span<double, n> phase, double rate, unsigned start, pulse_layer layer
+      std::span<double, n> phase, double rate, unsigned start, const pulse_layer* layer
   ) const noexcept {
     if constexpr (stop == 0 || stop == 4) {
       return curved_wave<stop == 4>::template render<local>(phase, rate, bends.data() + start);
@@ -93,7 +93,7 @@ class classic_wave {
       };
 
       const auto& bend = bends[start + i];
-      const double p = extra ? layer.clock[i] : phase[i];
+      const double p = extra ? layer->clock[i] : phase[i];
       const double w = extra ? duty(start + i) : bend.width;
       const double split = signal::fraction(p - w);
 
@@ -101,7 +101,7 @@ class classic_wave {
         // the original pulse stop jumps up by two at reset. a positive
         // layer has the opposite polarity, reinforcing a rising saw.
         const double amount = extra ? pulse_mix(start + i) : -2.;
-        const double rise = extra ? layer.rise : 0;
+        const double rise = extra ? layer->rise : 0;
         const double value = rise * (p - .5) + amount * (w - double(p < w));
         phase[i] = value + correct(p, rate, -rise - amount) + correct(split, moving, amount);
       } else {
@@ -124,7 +124,10 @@ class classic_wave {
 
   template <unsigned stop, bool extra = false, std::size_t n>
   void render_stop(
-      std::span<double, n> phase, double step, unsigned start, pulse_layer layer = {}
+      std::span<double, n> phase,
+      double step,
+      unsigned start,
+      const pulse_layer* layer = nullptr
   ) const noexcept {
     const bool sine = stop == 0 && bends[start].width == .5 && !warp.step;
     if (!modulation.empty() && !sine) {
@@ -169,12 +172,8 @@ class classic_wave {
   }
 
   template <std::size_t n>
-  void base(std::span<double, n> phase, double step, unsigned start) const noexcept {
+  void morph(std::span<double, n> phase, double step, unsigned start) const noexcept {
     const auto& shape = points[start];
-    if (!shape.mix) {
-      return tone(shape.lower, phase, step, start);
-    }
-
     std::array<double, n == std::dynamic_extent ? quantum : n> upper;
     for (unsigned i = 0; i < phase.size(); ++i) {
       const auto& p = points[start + i];
@@ -192,23 +191,31 @@ class classic_wave {
 
   template <std::size_t n>
   void run(std::span<double, n> phase, double step, unsigned start) const noexcept {
-    if (!adding) {
-      return base(phase, step, start);
-    }
-
-    // combine coincident jumps before bandlimiting the plain saw.
     const auto& shape = points[start];
-    if (shape.lower == 2 && !shape.mix && warp.start == .5 && !warp.step) {
-      return render_stop<3, true>(phase, step, start, {phase, 2});
+    std::array<double, n == std::dynamic_extent ? quantum : n> pulse;
+    if (adding) {
+      // combine coincident jumps before bandlimiting the plain saw.
+      const bool saw = shape.lower == 2 && !shape.mix && warp.start == .5 && !warp.step;
+      const pulse_layer overlay{phase, saw ? 2. : 0.};
+      if (saw) {
+        return render_stop<3, true>(phase, step, start, &overlay);
+      }
+
+      // morphing may rotate both stops. read the pulse first.
+      const std::span<double, n> layer(pulse.data(), phase.size());
+      render_stop<3, true>(layer, step, start, &overlay);
     }
 
-    // keep the added pulse on the original clock. morphing may rotate both stops.
-    std::array<double, n == std::dynamic_extent ? quantum : n> buffer;
-    const std::span<double, n> pulse(buffer.data(), phase.size());
-    render_stop<3, true>(pulse, step, start, {phase, 0});
-    base(phase, step, start);
-    for (unsigned i = 0; i < phase.size(); ++i) {
-      phase[i] += pulse[i];
+    if (shape.mix) {
+      morph(phase, step, start);
+    } else {
+      tone(shape.lower, phase, step, start);
+    }
+
+    if (adding) {
+      for (unsigned i = 0; i < phase.size(); ++i) {
+        phase[i] += pulse[i];
+      }
     }
   }
 
