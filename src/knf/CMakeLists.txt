@@ -57,6 +57,7 @@ add_library(knf STATIC
 )
 target_include_directories(knf PUBLIC "${PROJECT_SOURCE_DIR}/src" "${KNF_GENERATED}")
 target_compile_features(knf PUBLIC cxx_std_20)
+target_precompile_headers(knf PRIVATE <algorithm> <array> <cmath> <memory> <span> <variant> <vector>)
 knf_warnings(knf)
 
 if(TARGET knf_catalog)
@@ -65,7 +66,8 @@ endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   # independent samples and resonator modes can use simd without reassociating sums.
-  set_property(SOURCE
+  # The scalar precompiled header has a different set of target features.
+  set_source_files_properties(
     math/fft.cpp
     patch/wavetable.cpp
     patch/table/interpolation.cpp
@@ -78,5 +80,5 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     dsp/sources/unison.cpp
     dsp/effects/resonator.cpp
     dsp/effects/transistor.cpp
-    APPEND PROPERTY COMPILE_OPTIONS -msimd128)
+    PROPERTIES COMPILE_OPTIONS -msimd128 SKIP_PRECOMPILE_HEADERS ON)
 endif()

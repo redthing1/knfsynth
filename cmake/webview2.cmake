@@ -27,7 +27,8 @@ if(MINGW)
   # Microsoft's static loader uses the MSVC C++ runtime. Ship its C ABI loader
   # beside each MinGW binary, including when the DAW is in a different folder.
   if(NOT CMAKE_HOST_WIN32)
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/compat/EventToken.h" "#include <eventtoken.h>\n")
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/compat/EventToken.h"
+      CONTENT "#include <eventtoken.h>\n")
     target_include_directories(knf_webview2 SYSTEM INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/compat")
   endif()
   set(knf_loader "${sdk}/${arch}/WebView2Loader.dll")
