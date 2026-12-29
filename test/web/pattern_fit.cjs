@@ -9,7 +9,17 @@ const { copy: clone } = require('../../src/editor/model/patch.js')
 const { patternFit } = require('../../src/editor/model/pattern_fit.js')
 const { Session } = require('../../src/editor/model/session.js')
 const patch = (key) => library.get(key).open().patch
-const notes = ({ seq }) => seq.events.map(({ id, ...event }) => event)
+
+function notes({ seq }, assignments) {
+  return seq.events.map(({ id, ...note }) => {
+    if (!assignments?.length) return note
+    // A held value belongs to the assigned control, even when its ID changes.
+    const holds = {}
+    for (const { source, to } of assignments)
+      if (to && source.id in note.holds) holds[to.id] = note.holds[source.id]
+    return { ...note, holds }
+  })
+}
 
 test('keep the played phrase and take the new sound’s own playing rules', () => {
   const original = patch('linden')
@@ -177,11 +187,15 @@ test('every factory side can preview every phrase on the same instrument', () =>
   for (const source of sounds) {
     for (const to of sounds) {
       if (source.device !== to.device) continue
-      const { patch: p, missing } = patternFit(source, to).build()
+      const fit = patternFit(source, to)
+      const { patch: p, missing, skipped } = fit.build()
       assert.equal(p.seq.bpm, source.seq.bpm)
       if (!missing.length) assert.equal(p.seq.events.length, source.seq.events.length)
       if (source === to) assert.deepEqual(p, source)
-      if (source.device === 'Voice') assert.deepEqual(notes(p), notes(source))
+      if (source.device === 'Voice') {
+        assert.deepEqual(notes(p), notes(source, fit.rows))
+        assert.equal(skipped, missing.reduce((sum, row) => sum + row.count, 0))
+      }
     }
   }
 })

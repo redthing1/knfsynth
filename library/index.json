@@ -35,6 +35,9 @@
     },
     "darkroom": { "category": "Keys & chords", "style": "Reverse keys", "first": 48, "dock": "Strip", "hold": 1450 },
     "parallax": { "category": "Keys & chords", "style": "Chord arp", "first": 48, "dock": "Motion", "hold": 2460 },
+    "counterpoint": { "category": "Keys & chords", "style": "Chamber ensemble", "first": 48, "dock": "Strip", "hold": 2080 },
+    "carbonPaper": { "category": "Keys & chords", "style": "Tape chords", "first": 48, "dock": "Strip", "hold": 1610 },
+    "undergrowth": { "category": "Keys & chords", "style": "Fuzz swell", "first": 36, "dock": "Strip", "hold": 2270 },
     "opaline": {
       "category": "Keys & chords",
       "style": "Bell pad",
