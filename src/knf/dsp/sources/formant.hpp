@@ -206,7 +206,7 @@ public:
     }
     if (!cached || *cached != packet) {
       cached = packet;
-      table.prepare(packet.top(), [&](auto first, unsigned length) {
+      table.prepare_odd(packet.top(), [&](auto first, unsigned length) {
         for (unsigned i = 0; i < first.size(); ++i) {
           first[i] = float(packet.read(double(i) / length));
         }

@@ -268,24 +268,10 @@ void oscillator_state::render(
     return finish([&](unsigned, const sync_jump& change) { return voice.difference(change); });
   }
 
-  const double speed = step + shift.phase.step;
-  constexpr unsigned width = pulse_wave::width;
-  for (unsigned start = 0; start < slice.frames; start += width) {
-    const unsigned n = std::min(width, slice.frames - start);
-    std::array<phase_sample, width> samples;
-    std::array<double, width> phases{};
-    for (unsigned i = 0; i < n; ++i) {
-      samples[i] = tick(start + i);
-      phases[i] = samples[i].main;
-    }
-
-    const auto audio = pulse->read(phases, start, speed);
-    for (unsigned i = 0; i < n; ++i) {
-      out.audio[start + i] = samples[i].mix(audio[i], spread, sine);
-    }
-  }
+  const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
+  pulse->render(std::span(out.audio).first(slice.frames), tick, rates, shift.phase.step, send);
   finish([&](unsigned i, const sync_jump& change) {
-    return pulse->difference(change, i, speed, spread);
+    return pulse->difference(change, i, step + shift.phase.step, spread);
   });
 }
 } // namespace knf::dsp

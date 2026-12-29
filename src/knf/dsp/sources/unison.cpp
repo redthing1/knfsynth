@@ -344,6 +344,7 @@ void oscillator_bank::render(
   if (m.kind() == module_kind::pulse) {
     assert(pulses);
     pulse.emplace(m, slice, contour, *pulses, speed);
+    predict(speed.empty() ? projection_band{} : pulse->range(oscillator_rates(m, base)));
   }
 
   double idle_frames = 0;

@@ -2,11 +2,9 @@
 
 #include "knf/dsp/signal.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
-#include "knf/math/fft.hpp"
+#include "knf/dsp/sources/voice.hpp"
 
 #include <array>
-#include <bit>
-#include <numbers>
 
 namespace knf::dsp {
 
@@ -19,10 +17,8 @@ private:
   using lanes = std::array<double, width>;
 
   static constexpr unsigned capacity = pulse_spectrum::capacity;
-  static_assert(capacity <= fft::max_size);
   static constexpr double onset = .35;
-  static constexpr double shoulder = .465;
-  static constexpr double stop = .498;
+  using band = pulse_spectrum::band;
 
   pulse_spectrum& spectrum;
   pulse_spectrum::motion motion;
@@ -54,55 +50,7 @@ private:
     return signal::sine.wrapped(.5 * u) * (1 - .54 * u);
   }
 
-  // both endpoint signals are real. pack them as the real and imaginary
-  // parts of one cycle, then separate them using conjugate symmetry.
-  void prepare() const noexcept {
-    if (spectrum.last == motion) {
-      return;
-    }
-    spectrum.last = motion;
-    const bool moving = motion.start != motion.end;
-
-    // peak / onset bounds the period in samples once projection starts.
-    // the upper fade-in limit below also keeps that period under capacity.
-    const unsigned size = std::min(capacity, std::bit_ceil(unsigned(peak / onset) + 1));
-    const unsigned half = size / 2;
-    const double ratio = std::exp2(-motion.bend / half);
-    std::array<fft::bin, capacity> work;
-    double decay = 1;
-    for (unsigned i = 0; i < half; ++i) {
-      const double u = double(i) / half;
-      const double level = window(u) / size;
-      const double travel = (1 - decay) * scale;
-      const auto a = burst(motion.start * travel);
-      const auto b = moving ? burst(motion.end * travel) : halves{};
-      work[i] = {float(level * (a.same + a.opposite)), float(level * (b.same + b.opposite))};
-      work[half + i] = {
-          float(level * (a.same - a.opposite)), float(level * (b.same - b.opposite))
-      };
-      decay *= ratio;
-    }
-
-    fft::forward({work.data(), size});
-    auto& parts = spectrum.harmonics;
-    const auto [first, last] = work[0];
-    parts[0] = {first, 0, moving ? last - first : 0, 0};
-    for (unsigned i = 1; i < half; ++i) {
-      const auto [a, b] = work[i];
-      const auto [c, d] = work[size - i];
-      const float x = a + c, y = d - b;
-      parts[i] = {x, y, moving ? b + d - x : 0, moving ? a - c - y : 0};
-    }
-  }
-
-  static double taper(unsigned k, double rate) noexcept {
-    return signal::smoothstep(signal::unit((stop - k * rate) / (stop - shoulder)));
-  }
-
-  struct band {
-    double rate, mix;
-    unsigned count, full;
-  };
+  void prepare() const noexcept;
 
   double bandwidth(double step, unsigned i) const noexcept {
     return std::abs(step + (i < modulation.size() ? modulation[i].shift : 0.));
@@ -116,7 +64,12 @@ private:
     if (!risk || !room || !bite) {
       return {rate, 0, 0, 0};
     }
-    return {rate, risk * room, std::max(1u, unsigned(stop / rate)), unsigned(shoulder / rate)};
+    return {
+        rate,
+        risk * room,
+        std::max(1u, unsigned(pulse_spectrum::stop / rate)),
+        unsigned(pulse_spectrum::shoulder / rate)
+    };
   }
 
   double direct(double phase, double t, band pitch) const noexcept {
@@ -139,6 +92,43 @@ private:
       sample += pitch.mix * correction * (value(density, rate) - (a + t * (b - a)));
     }
     return window(u) * sample;
+  }
+
+  double highest(band pitch) const noexcept {
+    if (!bite) {
+      return 1;
+    }
+    // the correction follows the same local low-pass as the spectrum.
+    return pitch.mix == 1 ? pitch.count : std::max(peak, double(pitch.count));
+  }
+
+  void project(
+      const projected_cycle::voice& send,
+      unsigned i,
+      phase_sample& sample,
+      oscillator_rates rates,
+      band pitch
+  ) const noexcept {
+    const double t = send.cycle->control(position, i);
+    const auto wave = [&](double phase) {
+      const double clock = core * signal::sine.wrapped(phase);
+      if (!bite) {
+        return clock;
+      }
+      const double residual = pitch.mix < 1 || correction ? direct(phase, t, pitch) : 0.;
+      const double series = pitch.mix ? pitch.mix * spectrum.read(phase, t) : 0.;
+      return clock + bite * (residual + series);
+    };
+
+    const double blend = .5 * rates.spread;
+    const double unfiltered =
+        send.smooth(i, sample.main, rates.step, 1 - blend, highest(pitch), wave);
+    if (blend) {
+      send.smooth(i, signal::fraction(sample.side), rates.side_rate, blend, 1., [](double p) {
+        return signal::sine.wrapped(p);
+      });
+    }
+    sample.ring *= unfiltered;
   }
 
   // Clenshaw's recurrence reads a cosine and sine series at each phase.
@@ -166,7 +156,7 @@ private:
       for (unsigned i = 0; i < width; ++i) {
         const double a = moving ? h.cosine + h.delta_cosine * time[i] : h.cosine;
         const double b = moving ? h.sine + h.delta_sine * time[i] : h.sine;
-        const double gain = k <= full ? 1. : taper(k, bands[i].rate);
+        const double gain = k <= full ? 1. : bands[i].taper(k);
         const double p = x[i], q = y[i];
         x[i] = a * gain + 2 * cosine[i] * p - u[i];
         y[i] = b * gain + 2 * cosine[i] * q - v[i];
@@ -190,39 +180,7 @@ public:
       pulse_state& state,
       pulse_spectrum& memory,
       std::span<const phase_motion> shifts
-  ) noexcept
-      : spectrum(memory), motion{.55 + .043 * m.bend(), .01 * m.detail(), 0, 0},
-        modulation(shifts), core(m.core() * .01), bite(m.bite() * .013) {
-    const double age = std::max(0., slice.age_ms - slice.elapsed * 1000. / slice.rate);
-    const double fall =
-        m.drift() * .004 * std::max(0., 1 - age / (m.motion() * slice.duration));
-    const double target = std::clamp(m.density() * (1 + fall), 1., 24.);
-
-    // a host block may split one ramp. retain its original endpoints,
-    // unless a live edit retargets the remaining samples.
-    if (slice.elapsed <= state.first || !state.current || std::abs(state.to - target) > 1e-12) {
-      state.from = state.current ? state.current : target;
-      state.to = target;
-      state.first = slice.elapsed;
-    }
-    motion.start = state.from;
-    motion.end = state.to;
-    const double elapsed = slice.elapsed - state.first;
-    const double size = elapsed + slice.frames + slice.remaining;
-    position = {elapsed / size, 1 / size};
-    state.current = slice.remaining
-                        ? motion.start + position(slice.frames) * (motion.end - motion.start)
-                        : motion.end;
-
-    scale = 1 / (1 - std::exp2(-motion.bend));
-    slope = 2 * std::numbers::ln2 * motion.bend * scale;
-
-    // reserve bandwidth for the leading edge even when detail is off.
-    const double carrier = std::max(motion.start, motion.end) * slope;
-    peak = std::max({52., carrier + 30, motion.detail ? 3 * carrier : 0.});
-    correction =
-        signal::smoothstep(signal::unit((std::abs(motion.end - motion.start) - .01) * 25));
-  }
+  ) noexcept;
 
   lanes read(const lanes& phase, unsigned start, double step) const noexcept {
     std::array<band, width> bands;
@@ -255,46 +213,60 @@ public:
     return audio;
   }
 
+  projection_band range(oscillator_rates rates) const noexcept {
+    return {rates.side_rate, highest(limit(rates.step))};
+  }
+
+  void render(
+      std::span<float> audio,
+      const auto& tick,
+      oscillator_rates rates,
+      double offset,
+      const projected_cycle::voice& send
+  ) const noexcept {
+    rates.step += offset;
+    rates.side_rate += offset;
+    band pitch{};
+    if (send.cycle) {
+      pitch = limit(std::abs(rates.step));
+      if (pitch.count) {
+        prepare();
+        spectrum.reconstruct(pitch);
+      }
+    }
+
+    const auto frames = unsigned(audio.size());
+    for (unsigned start = 0; start < frames; start += width) {
+      const unsigned n = std::min(width, frames - start);
+      std::array<phase_sample, width> samples;
+      lanes phases{};
+      bool direct = !send.cycle;
+      for (unsigned i = 0; i < n; ++i) {
+        auto& sample = samples[i];
+        sample = tick(start + i);
+        phases[i] = sample.main;
+        if (send.cycle) {
+          project(send, start + i, sample, rates, pitch);
+          direct |= sample.ring != 0;
+        }
+      }
+
+      if (!direct) {
+        std::fill_n(audio.begin() + start, n, 0.f);
+        continue;
+      }
+      const auto values = read(phases, start, rates.step);
+      for (unsigned i = 0; i < n; ++i) {
+        audio[start + i] = samples[i].mix(values[i], rates.spread, signal::sine);
+      }
+    }
+  }
+
   // the reset is linear. reuse each harmonic directly for the probes,
   // including the separate sine clock at nonzero width.
   sync_delta difference(
       const sync_jump& jump, unsigned i, double step, double spread
-  ) const noexcept {
-    const auto& [main, side, bass, offset, rate, side_rate] = jump;
-    const auto pitch = limit(bandwidth(step, i));
-    const double t = position(i);
-    const double pair = .5 * spread;
-    const double level = bite * (1 - pair);
-    sync_delta delta{};
-    if (level && (pitch.mix < 1 || correction)) {
-      delta = jump.difference([&](double phase, double) {
-        return std::pair{level * direct(phase, t, pitch), 0.};
-      });
-    }
-
-    const auto add = [&](unsigned k, double x, double y) {
-      sync_filter::add_tone(
-          delta.full, k * (main.before + offset), k * (main.after + offset), k * rate, x, y
-      );
-    };
-    if (core) {
-      add(1, 0, core * (1 - pair));
-    }
-    if (pair) {
-      sync_filter::add_tone(
-          delta.full, side.before + offset, side.after + offset, side_rate, 0, pair
-      );
-    }
-    if (pitch.count) {
-      prepare();
-      for (unsigned k = 1; k <= pitch.count; ++k) {
-        const auto& h = spectrum.harmonics[k];
-        const double gain = level * pitch.mix * taper(k, pitch.rate);
-        add(k, gain * (h.cosine + t * h.delta_cosine), gain * (h.sine + t * h.delta_sine));
-      }
-    }
-    return delta;
-  }
+  ) const noexcept;
 };
 
 } // namespace knf::dsp

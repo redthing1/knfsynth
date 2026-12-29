@@ -56,7 +56,7 @@ void harmonic_state::band::prepare(
     return;
   }
 
-  cycle.prepare(highest, [&](auto samples, unsigned length) {
+  cycle.prepare_odd(highest, [&](auto samples, unsigned length) {
     for (unsigned i = 0; i < samples.size(); ++i) {
       const double phase = double(i) / length;
       double value = 0;

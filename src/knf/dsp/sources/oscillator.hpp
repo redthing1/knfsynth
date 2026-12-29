@@ -2,6 +2,7 @@
 
 #include "knf/dsp/sources/harmonics.hpp"
 #include "knf/dsp/sources/playback.hpp"
+#include "knf/dsp/sources/pulse_spectrum.hpp"
 #include "knf/dsp/sources/slice.hpp"
 #include "knf/dsp/sources/source_peak.hpp"
 #include "knf/dsp/sources/sync.hpp"
@@ -34,25 +35,6 @@ struct oscillator_rates {
 
   oscillator_rates(const control_values& m, const render_slice& slice) noexcept
       : oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate) {}
-};
-
-// one contour per source. the two ends of a density ramp share one transform.
-// pitch, gain and phase are applied later and never invalidate this spectrum.
-struct pulse_spectrum {
-  static constexpr unsigned capacity = 1024;
-
-  struct motion {
-    double bend, detail, start, end;
-
-    bool operator==(const motion&) const = default;
-  };
-
-  struct harmonic {
-    float cosine, sine, delta_cosine, delta_sine;
-  };
-
-  motion last{};
-  std::array<harmonic, capacity / 2> harmonics;
 };
 
 struct phase_motion {

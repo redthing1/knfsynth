@@ -1,5 +1,6 @@
 #include "check.hpp"
 #include "knf/dsp/sources/formant.hpp"
+#include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/math/fft.hpp"
 
@@ -59,8 +60,10 @@ void check_cycle(
     source_output out{};
     source_input input;
     harmonic_state harmonics;
+    pulse_spectrum pulses;
     const oscillator_frame frame{
-        .harmonics = m.kind() == module_kind::wave ? &harmonics : nullptr
+        .harmonics = m.kind() == module_kind::wave ? &harmonics : nullptr,
+        .pulses = m.kind() == module_kind::pulse ? &pulses : nullptr
     };
     spectrum played{}, detail{};
     for (unsigned start = 0; start < 2 * size; start += quantum) {
@@ -88,6 +91,27 @@ void check_cycle(
     if (upper) {
       compare(detail, *upper, turns);
     }
+  }
+}
+
+void swept_pulse() {
+  auto m = defaults(module_kind::pulse);
+  m[param::density] = 3;
+  m[param::detail] = 40;
+  m[param::bend] = 40;
+  m[param::core] = m[param::bite] = 50;
+  m[param::drift] = 0;
+  for (unsigned turns : {45u, 179u}) {
+    const double step = double(turns) / size;
+    pulse_state state;
+    pulse_spectrum memory;
+    const pulse_wave wave(m, {rate, rate * step, 0, quantum}, state, memory, {});
+    const auto target = reference([&](double phase) {
+      std::array<double, pulse_wave::width> phases{};
+      phases[0] = phase;
+      return wave.read(phases, 0, step)[0];
+    });
+    check_cycle({m, {}}, turns, target);
   }
 }
 
@@ -124,6 +148,7 @@ void split_harmonics() {
 } // namespace
 
 void check_projected_cycle() {
+  swept_pulse();
   split_harmonics();
   const auto m = defaults(module_kind::formant);
   for (unsigned turns : {45u, 75u, 179u}) {

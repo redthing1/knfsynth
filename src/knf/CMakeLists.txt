@@ -35,6 +35,7 @@ add_library(knf STATIC
   dsp/sources/table_reader.cpp
   dsp/sources/harmonics.cpp
   dsp/sources/oscillator.cpp
+  dsp/sources/pulse.cpp
   dsp/sources/sync.cpp
   dsp/sources/sync_kernel.cpp
   dsp/sources/trajectory.cpp
