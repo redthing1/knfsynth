@@ -18,10 +18,11 @@ function* sounds(device) {
   }
 }
 
-// Compare both channels including effect returns. Each note begins from
-// rest with the same velocity and seed, so random routes are reproducible.
-function play(p, key, velocity = 108, pad = '', alt = false, frames = 24000) {
-  const engine = makePlayer(48000)
+// restart resets both clocks and seeds, so each comparison can reuse the wasm instance.
+const engine = makePlayer(48000)
+
+function play(p, key, velocity = 108, pad = '', alt = false) {
+  const frames = 24000
   engine.message({ type: 'program', patch: p, restart: true })
   engine.message({ type: 'on', id: 'hit', key, pad, alt, v: velocity })
   const out = [new Float32Array(frames), new Float32Array(frames)]
@@ -29,14 +30,16 @@ function play(p, key, velocity = 108, pad = '', alt = false, frames = 24000) {
     engine.render(out[0].subarray(i, i + 128), out[1].subarray(i, i + 128))
   return out
 }
+
 function compare(a, b, label) {
   let peak = 0
   for (let k = 0; k < 2; k++)
     for (let i = 0; i < a[k].length; i++) peak = Math.max(peak, Math.abs(a[k][i] - b[k][i]))
   assert.equal(peak, 0, label)
 }
-test('Each pad and stroke keeps its sound at velocity boundaries', () => {
-  for (const p of sounds('Drum')) {
+
+for (const p of sounds('Drum')) {
+  test(p.name + ' keeps each pad and stroke at velocity boundaries', () => {
     const before = clone(p)
     for (const d of p.pads)
       for (const alt of [false, true]) {
@@ -60,8 +63,8 @@ test('Each pad and stroke keeps its sound at velocity boundaries', () => {
         }
       }
     assert.deepEqual(p, before)
-  }
-})
+  })
+}
 
 test('a soft re-strike keeps its timing through a pad and back to keys', () => {
   const p = build('Bells')
