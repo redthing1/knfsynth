@@ -75,13 +75,18 @@ void instrument::initialize(voice* fresh, const step* event) noexcept {
   if (event) {
     fresh->hold(loaded->sound.modulators, event->holds);
   }
-  // Keep each input's Random stream with its parts when changing between
-  // keys and pads. The lowest ID is independent of their display order.
+
+  // anchor Random to the pad's parts across key mapping, reordering and
+  // Repeat bypass. only the paths that own this attack should reset.
+  const auto origin = fresh->playing.origin();
   node_id first{};
   for (auto& layer : loaded->paths) {
-    if (layer.origin() == fresh->playing.origin()) {
-      const auto id = layer.data.settings.id;
-      first = first ? std::min(first, id) : id;
+    if (layer.data.pad != origin.pad) {
+      continue;
+    }
+    const auto id = layer.data.settings.id;
+    first = first ? std::min(first, id) : id;
+    if (layer.origin() == origin) {
       layer.start(*fresh);
     }
   }

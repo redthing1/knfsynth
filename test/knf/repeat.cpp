@@ -2,6 +2,7 @@
 #include "knf/player/instrument.hpp"
 
 #include <cmath>
+#include <utility>
 
 using namespace knf;
 using namespace knf::player;
@@ -643,6 +644,31 @@ void independent_inputs() {
   }
 }
 
+void direct_random() {
+  auto sound = split();
+  std::swap(sound.parts[0].rule, sound.parts[1].rule);
+  auto& link = sound.routes.emplace_back();
+  link.settings.id = 8;
+  link.from = ids::random;
+  link.to = 6;
+  link.port = fixture::parameter(module_kind::osc, "pitch");
+  link.settings.base[param::amount] = 12;
+
+  // bypassing Repeat on the first layer leaves the other hand's Random intact.
+  instrument steady(rate), edited(rate);
+  for (auto* player : {&steady, &edited}) {
+    player->install(program::prepare(sound, performance()));
+    player->solo(4);
+    player->note_on({1, 53});
+  }
+  CHECK(audio(steady, 512) == audio(edited, 512));
+  const auto on = fixture::parameter(module_kind::repeat, "on");
+  CHECK(edited.set({7, on, stroke::shared, 0}));
+  steady.note_on({2, 57});
+  edited.note_on({2, 57});
+  CHECK(audio(steady, 512) == audio(edited, 512));
+}
+
 void resume_steps() {
   auto sound = split();
   sound.parts.front().rule = 7;
@@ -832,6 +858,7 @@ void check_repeat() {
   recorded_gates();
   printed_notes();
   independent_inputs();
+  direct_random();
   resume_steps();
   live_clock();
   live_assignment();
