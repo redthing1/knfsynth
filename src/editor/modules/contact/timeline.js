@@ -1,6 +1,6 @@
-import { limits, contactPoint } from '../../../knf/patch/catalog.js'
-import { cmd, div, row, span, pressed, short, icon, gap, $ } from '../../fabric/elements.js'
-import { onContext, openCommands } from '../../fabric/menu.js'
+import { limits } from '../../../knf/patch/catalog.js'
+import { div, row, span, pressed, short, icon, gap, $ } from '../../fabric/elements.js'
+import { onContext } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
 import { canvas, curve } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
@@ -9,13 +9,13 @@ import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { clamp } from '../../model/patch.js'
 import { editor, contactSelection } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
-import { listenAcross } from '../../workspace/listen_path.js'
-import { followSelection, listen } from '../../workspace/listening.js'
 import { refresh, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { bounceContacts } from './bounce.js'
-import { clipboardItems, copySelection, pasteSelection } from './clipboard.js'
+import { contactMenu } from './menu.js'
+import { copySelection, pasteSelection } from './clipboard.js'
 import {
+  listenContacts,
   points,
   name,
   index,
@@ -24,38 +24,15 @@ import {
   add,
   rename,
   remove,
-  invert,
   measure,
   travel
 } from './state.js'
 
-function trackMenu(m, lane, i, axis) {
+function trackMenu(m, lane, i, axis, receiver) {
   onContext(lane, (target, pos) => {
-    if (!selected(m).includes(i)) select(m, i)
-    const n = selected(m).length
-    const count = points(m).length
-    const commands = [
-      n > 1 ? cmd('Only ' + name(m, i), () => select(m, i)) : cmd('Rename…', () => rename(m)),
-      cmd(n > 1 ? 'Listen to selection' : 'Listen to this contact', () => listen(m.id, 'contact'))
-    ]
     const r = $('.plot', lane).getBoundingClientRect()
     const at = ((pos?.x - r.x) / r.width) * axis.span + axis.left
-    const time = pos?.x >= r.x && at <= contactPoint.at.max ? Math.round(at * 100) / 100 : null
-    commands.push(...clipboardItems(m, time))
-    if (count < limits.contacts) {
-      if (time != null) {
-        commands.push(
-          cmd('Tap at ' + time + ' ms', () => add(m, 'tap', time)),
-          cmd('Band at ' + time + ' ms', () => add(m, 'band', time))
-        )
-      }
-      if (count + n <= limits.contacts) commands.push(cmd('Duplicate', () => add(m, 'copy')))
-      if (bounceRoom(points(m), selected(m)).available)
-        commands.push(cmd('Bounce…', () => bounceContacts(m)))
-    }
-    commands.push(cmd('Flip polarity', () => invert(m)))
-    if (n < count) commands.push(cmd('Remove', () => remove(m)))
-    return openCommands(lane, n > 1 ? n + ' contacts' : name(m, i), commands, pos)
+    return contactMenu(m, receiver, i, lane, pos, pos?.x >= r.x ? at : undefined)
   })
 }
 
@@ -116,7 +93,7 @@ function gesture(m, g, i, axis, geometry) {
   )
 }
 
-function lane(m, i, axis) {
+function lane(m, i, axis, receiver) {
   const toggle = icon(
     'Include ' + name(m, i),
     'check',
@@ -160,21 +137,8 @@ function lane(m, i, axis) {
   gesture(m, g, i, axis, geometry)
   g.addEventListener('pointerdown', () => identify.focus({ preventScroll: true }))
   const node = row('contact-lane', row('contact-label', toggle, identify), g)
-  listenAcross(node, m, 'contact', {
-    at: () => i,
-    current: () => index(m),
-    select: (k) => select(m, k),
-    keepGroup() {
-      if (selected(m).length === 1) return
-      const saved = { ...contactSelection(m) }
-      return () => {
-        Object.assign(contactSelection(m), saved)
-        followSelection(m, 'contact')
-        refresh()
-      }
-    }
-  })
-  trackMenu(m, node, i, axis)
+  listenContacts(node, m, receiver, () => i)
+  trackMenu(m, node, i, axis, receiver)
   return live(node, () => {
     const p = points(m)[i]
     const active = selected(m).includes(i)
@@ -299,7 +263,7 @@ function timeAxis(m) {
   return { axis, frame, tools }
 }
 
-export function timeline(m) {
+export function timeline(m, receiver) {
   const { axis, frame, tools } = timeAxis(m)
   frame()
   const n = points(m).length
@@ -324,7 +288,7 @@ export function timeline(m) {
     erase.disabled = n === selected(m).length
   })
   const lanes = live(
-    div('contact-lanes', ruler(m, axis), ...points(m).map((_, i) => lane(m, i, axis))),
+    div('contact-lanes', ruler(m, axis), ...points(m).map((_, i) => lane(m, i, axis, receiver))),
     frame
   )
   lanes.classList.toggle('single', n === 1)

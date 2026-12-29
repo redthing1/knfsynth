@@ -209,10 +209,14 @@ class Parameter {
     else this.settle?.(this)
   }
 
+  nextOption(direction) {
+    const at = this.order.indexOf(this.value)
+    return this.order[(at + direction + this.order.length) % this.order.length]
+  }
+
   nudge(direction, fine = false) {
     if (this.options) {
-      const at = this.order.indexOf(this.value)
-      this.set(this.order[(at + direction + this.order.length) % this.order.length])
+      this.set(this.nextOption(direction))
     } else if (this.step) {
       this.set(this.value + direction * this.step)
     } else if (this.stops && !fine) {

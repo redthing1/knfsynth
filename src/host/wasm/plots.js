@@ -563,9 +563,9 @@ export function plots(api) {
       set('contact', m)
       writeContact(point, 0)
       const start = api.contact_curve(key, duration, rate) / 8
-      const [steps, at, rise, decay, sweep, width, level] = values.subarray(start, start + 7)
-      const samples = values.slice(start + 7, start + 7 + 3 * (steps + 1))
-      return { at, rise, decay, sweep, width, level, steps, samples }
+      const [steps, at, rise, decay, sweep, width, level, time] = values.subarray(start, start + 8)
+      const samples = values.slice(start + 8, start + 8 + 3 * (steps + 1))
+      return { at, rise, decay, sweep, width, level, time, steps, samples }
     },
     contactWave(points, seed, ms, mask = 0, rate = 48000) {
       if (!points.length || points.length > limits.contacts) throw Error('Invalid contact count')

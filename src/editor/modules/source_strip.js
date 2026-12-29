@@ -4,12 +4,13 @@ import { gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { hasLevel } from '../model/assignment.js'
 import { separated, restName } from '../model/outlets.js'
-import { editor, part, tableGroupName, val } from '../workspace/context.js'
+import { contactTargets, editor, part, tableGroupName, val } from '../workspace/context.js'
 import { choice } from '../workspace/controls.js'
 import { sourceOutputs, bandOutputs } from '../workspace/groups.js'
 import { insertButton, bandEffect } from '../workspace/insert_actions.js'
 import { live } from '../workspace/live.js'
 import { portName } from '../workspace/ports.js'
+import { launchControl } from './contact/grains.js'
 import { beatMenu } from './beats.js'
 import { scanDials } from './field.js'
 import { filterTargets } from './filter/input.js'
@@ -42,8 +43,7 @@ export function sourceStrip(m, pages) {
   if (pages) tools.append(pages.tab)
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
   if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
-  if (m.kind === 'take' && val(m, 'clock') === grainRead)
-    tools.append(choice(m, 'gate', { arrows: false }))
+  if (m.kind === 'take' && val(m, 'clock') === grainRead) tools.append(launchControl(m))
   if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
   const driven = filterTargets(m)
   const paths = row('source-paths', driven, gap(), span('connector', '→'))
@@ -53,7 +53,8 @@ export function sourceStrip(m, pages) {
     const prefix = span('outlet-name', restName(m) + ' → ')
     target.querySelector('.destination').prepend(prefix)
   }
-  const direct = driven || outputsOf(b, m).length
+  const direct =
+    driven || outputsOf(b, m).length || (m.kind === 'contact' && contactTargets(m).length)
   if (direct) {
     const name = target.title
     live(target, (button) => {

@@ -33,7 +33,7 @@ import { addSound } from './source_picker.js'
 import { sendButton } from './sends.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
 import { deskSlots, placeChain, deskOrder, deskSpace, sizeBoard } from './board.js'
-import { get, part, partName, val, editor, harmonicSelection } from './context.js'
+import { get, part, partName, val, editor, contactOwner, harmonicSelection } from './context.js'
 import { level, power } from './controls.js'
 import { devices, flow, sharedFlow, focusPath, workingChain } from './flow.js'
 import { selected } from './focus.js'
@@ -423,8 +423,10 @@ function workspace() {
   // a different stroke or undo can change both the selection and its audio outlet.
   const spectral = s.band === 'harmonics'
   if (['frame', 'contact', 'partial'].includes(s.band) || spectral) {
+    const owner = s.band === 'contact' ? contactOwner(get(s.monitor))?.id : s.monitor
     if (
-      s.monitor !== v.drawingId ||
+      !owner ||
+      owner !== v.drawingId ||
       (spectral && harmonicSelection(get(s.monitor)).v.mode === 'Wave')
     )
       listen('')

@@ -18,6 +18,7 @@ const {
   route
 } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const { contactEdit } = require('../../src/editor/model/contact_edit.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { sourceTree } = require('../../src/editor/model/oscillators.js')
@@ -72,6 +73,23 @@ test('A stroke chooses its own launch mode while sharing the Contact link', () =
   assert.equal(s.byId.get(take.id).triggerFrom, input.id)
   s.undo(true)
   assert.equal(s.byId.get(take.id).triggerFrom, undefined)
+})
+
+test('A bounced selection keeps the receiving sample in the headphones', () => {
+  const p = build('Rattle', 'Voice')
+  const part = addPart(p, 'take', 'Grains')
+  const input = addSource(p, part, 'contact', { level: 0 })
+  const take = part.sources[0]
+  Object.assign(take, { triggerFrom: input.id, clock: grainRead, gate: contactLaunch })
+  const s = new Session(p)
+  s.monitor = take.id
+  s.band = 'contact'
+
+  const drawing = [contact.make(), contact.make([], 47)]
+  const trial = contactEdit(s, s.byId.get(input.id), 'Add hit', drawing, [1]).hear()
+  assert.equal(trial.monitor, take.id)
+  assert.deepEqual(trial.parts[0].sources[1].contacts, [drawing[1]])
+  assert.deepEqual(s.p, p)
 })
 
 test('Borrowing brings the Contact timing and its motion without doubling the direct hit', () => {

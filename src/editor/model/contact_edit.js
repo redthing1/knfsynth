@@ -12,9 +12,10 @@ export function contactEdit(s, m, title, drawing, selection) {
     drawing,
     selection,
     hear() {
-      const alone = s.monitor === m.id && s.band === 'contact'
-      const active = alone ? selection.map((i) => drawing[i]) : drawing
-      const before = s.monitor === m.id ? m : undefined
+      const tap = s.byId.get(s.monitor)
+      const before = tap === m || tap?.triggerFrom === m.id ? tap : undefined
+      const isolate = before && s.band === 'contact'
+      const active = isolate ? selection.map((i) => drawing[i]) : drawing
       return preview(s, s.owners.get(m.id), (p) => apply(p, active), { before })
     },
     commit: (select) => s.edit(title, apply, { select })

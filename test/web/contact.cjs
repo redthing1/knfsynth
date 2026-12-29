@@ -43,6 +43,7 @@ test('Additional bands have independent grains. A duplicate keeps its noise and 
 test('The pitch curve and envelope show independent clocks under transposition and stretch', () => {
   const p = { ...contact.make(), at: 2, rise: 1, decay: 40, hz: 110, bend: 12, sweep: 6 }
   const v = math.contact({ track: 100, stretch: 2 }, p, 72, 150)
+  assert.equal(v.time, 3)
   assert.deepEqual([v.at, v.rise, v.decay, v.sweep], [6, 3, 120, 18])
   assert.deepEqual([...v.samples.slice(0, 3)], [0, 1, 440])
   assert.deepEqual([...v.samples.slice(-3)], [1, 0, 220])

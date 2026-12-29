@@ -105,16 +105,17 @@ function number(param, { arrows = false, format, horizontal = false, disabled = 
   return arrows ? row('', view, steps(param, { stacked: true, disabled })) : view
 }
 
-function select(param, { arrows = true, icon, disabled = false, inspect } = {}) {
+function select(param, { arrows = true, icon, disabled = false, inspect, pick } = {}) {
   const value = span('kf-selection')
   const b = button(param.name, { text: ' ', style: 'select', disabled })
   b.replaceChildren(...(icon ? [glyph(icon)] : []), value)
   b.setAttribute('aria-haspopup', 'listbox')
   b.setAttribute('aria-expanded', 'false')
+  const choose = (value) => (pick ? pick(value, b) : param.set(value))
   b.addEventListener('click', () => {
     const entries = param.order.map((i) => param.options[i])
     const dialog = openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
-      param.set(param.order[i])
+      choose(param.order[i])
     )
     if (inspect && dialog) {
       dialog.querySelectorAll('[role=option]').forEach((item, i) => {
@@ -124,7 +125,7 @@ function select(param, { arrows = true, icon, disabled = false, inspect } = {}) 
   })
   b.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      param.nudge(e.key === 'ArrowDown' ? 1 : -1)
+      choose(param.nextOption(e.key === 'ArrowDown' ? 1 : -1))
       e.preventDefault()
     }
   })

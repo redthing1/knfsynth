@@ -764,7 +764,7 @@ const double* contact_curve(double key, double duration, double rate) KNF_EXPORT
   );
   const dsp::contact_shape shape(point, settings, rate);
   constexpr auto steps = 32u;
-  static std::array<double, 7 + 3 * (steps + 1)> view;
+  static std::array<double, 8 + 3 * (steps + 1)> view;
   view[0] = steps;
   view[1] = point.at * settings.time;
   view[2] = shape.rise;
@@ -772,12 +772,13 @@ const double* contact_curve(double key, double duration, double rate) KNF_EXPORT
   view[4] = shape.sweep;
   view[5] = shape.width;
   view[6] = shape.level;
+  view[7] = settings.time;
   // sample each side of the peak separately so even a 0.1 ms tap keeps its shape.
   for (unsigned i = 0; i <= steps; ++i) {
     const double t = double(i) / steps;
-    view[7 + 3 * i] = shape.gain(shape.rise * t);
-    view[8 + 3 * i] = shape.gain(shape.rise + shape.decay * t);
-    view[9 + 3 * i] = shape.frequency(shape.rise + shape.sweep * t);
+    view[8 + 3 * i] = shape.gain(shape.rise * t);
+    view[9 + 3 * i] = shape.gain(shape.rise + shape.decay * t);
+    view[10 + 3 * i] = shape.frequency(shape.rise + shape.sweep * t);
   }
   return view.data();
 }

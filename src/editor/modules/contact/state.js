@@ -10,6 +10,7 @@ import {
   part,
   soundingPitch
 } from '../../workspace/context.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { followSelection } from '../../workspace/listening.js'
 import { refresh } from '../../workspace/live.js'
 import { ask } from '../../workspace/messages.js'
@@ -19,6 +20,23 @@ const index = (m) => contactSelection(m).i
 const selected = (m) => contactSelection(m).indices
 const current = (m) => points(m)[index(m)]
 const name = (m, i = index(m)) => contact.name(points(m)[i], i)
+
+export function listenContacts(node, m, receiver, at) {
+  listenAcross(node, receiver, 'contact', {
+    at,
+    current: () => index(m),
+    select: (k) => select(m, k),
+    keepGroup() {
+      if (selected(m).length === 1) return
+      const saved = { ...contactSelection(m) }
+      return () => {
+        Object.assign(contactSelection(m), saved)
+        followSelection(m, 'contact')
+        refresh()
+      }
+    }
+  })
+}
 
 function choose(m, i, mode) {
   const view = contactSelection(m)
@@ -108,6 +126,18 @@ function rename(m) {
 // transposed or stretched. the overview follows the performed note.
 function measure(m, point) {
   return math.contact({}, point, 60, 100, editor.audio.sampleRate || 48000)
+}
+
+export function performedContacts(m, draw) {
+  let last
+  return (info) => {
+    const controls = performance(m, info)
+    const key = JSON.stringify(controls)
+    if (info && key === last) return
+    last = key
+    const { model, pitch, duration, rate } = controls
+    draw(points(m).map((p) => math.contact(model, p, pitch, duration, rate)))
+  }
 }
 
 function performance(m, info) {

@@ -7,6 +7,58 @@
   --knf-number-width: 42px;
   gap: 3px;
 }
+.knf .contact-link .grain-output {
+  max-width: 44%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  min-width: 0;
+}
+.knf .contact-input {
+  --knf-button: 19px;
+  gap: 3px;
+}
+.knf .contact-input .trigger-source {
+  gap: 4px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+.knf .contact-input .contact-events {
+  flex: 1;
+  min-width: 40px;
+  max-width: none;
+  gap: 5px;
+  padding-inline: 4px;
+}
+.contact-rhythm.plot {
+  min-height: 0;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  background: linear-gradient(var(--knf-minor-grid), var(--knf-minor-grid)) no-repeat 0 90% / 100%
+    1px;
+}
+.contact-rhythm .contact-windows {
+  fill: var(--ink);
+  fill-opacity: 0.24;
+  stroke-width: 1;
+}
+.contact-rhythm .heard-grain {
+  display: none;
+  fill: var(--knf-gold);
+  stroke: var(--knf-gold);
+}
+.contact-rhythm[data-heard] .heard-grain {
+  display: block;
+}
+.contact-rhythm .contact-times {
+  stroke: var(--ink);
+  stroke-width: 2.3;
+}
+.fired .contact-rhythm .contact-times {
+  stroke: var(--knf-signal);
+}
 .contact-summary.plot {
   cursor: zoom-in;
 }
@@ -56,6 +108,17 @@
   padding-bottom: 4px;
   border-bottom: 1px solid var(--knf-edge);
   flex: none;
+}
+.knf .contact-audio {
+  max-width: 42%;
+  min-width: 40px;
+  padding: 0 4px;
+  gap: 3px;
+}
+.contact-audio .source-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .knf .contact-zoom {
   gap: 1px;

@@ -13,6 +13,7 @@ import {
   cycleSelection,
   harmonicSelection,
   outputName,
+  contactOwner,
   contactSelection,
   partialSelection,
   val,
@@ -37,7 +38,7 @@ function available(m, band) {
   if (band === 'member') return canDrive(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
   if (band === 'frame' || band === 'harmonics') return m.kind === 'table'
   if (['mode', 'bodyA', 'bodyB'].includes(band)) return m.kind === 'body'
-  if (band === 'contact') return m.kind === 'contact'
+  if (band === 'contact') return !!contactOwner(m)
   if (band === 'partial') return m.kind === 'bank'
   if (band === 'band' || band === 'rest') return hasBand(m)
   if (Object.values(effectTaps).some((taps) => taps.includes(band)))
@@ -58,7 +59,7 @@ function monitor(id, band = '') {
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'member') index = stackSelection(get(id)).i
   if (s.band === 'mode') index = modeSelection(get(id)).i
-  if (s.band === 'contact') index = contactSelection(get(id)).indices
+  if (s.band === 'contact') index = contactSelection(contactOwner(get(id))).indices
   if (s.band === 'partial') index = partialSelection(get(id)).i
   let cycle
   if (s.band === 'harmonics') {
@@ -72,7 +73,9 @@ function monitor(id, band = '') {
 
 export function followSelection(m, band) {
   const s = editor.session
-  if (s.monitor === m.id && s.band === band) monitor(m.id, band)
+  if (!s.monitor || s.band !== band) return
+  const through = band === 'contact' && contactOwner(get(s.monitor)) === m
+  if (s.monitor === m.id || through) monitor(s.monitor, band)
 }
 
 function listen(id, band = '') {
@@ -148,7 +151,8 @@ function tapName(m, band) {
   if (band === 'member') return 'Selected voice'
   if (band === 'mode') return 'Selected resonance'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
-  if (band === 'contact') return 'Selected contacts'
+  if (band === 'contact')
+    return m.kind === 'take' ? 'Selected grains · ' + m.name : 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'part') return m.name + ' · Part out'
@@ -198,9 +202,14 @@ export function monitorName() {
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
     if (s.band === 'partial') return 'Partial ' + (partialSelection(m).i + 1)
     if (s.band === 'contact') {
-      const { i, indices } = contactSelection(m)
-      if (indices.length > 1) return indices.length + ' contacts'
-      return contact.name(val(m, 'contacts')[i], i)
+      const source = contactOwner(m)
+      if (!source) return m.name
+      const { i, indices } = contactSelection(source)
+      const name =
+        indices.length > 1
+          ? indices.length + ' contacts'
+          : contact.name(val(source, 'contacts')[i], i)
+      return m === source ? name : name + ' → ' + m.name
     }
     return tapName(m, s.band)
   }

@@ -1,17 +1,18 @@
 import { math } from '../../host/wasm/module.js'
-import { grainRead, orbitRead } from '../../knf/patch/catalog.js'
+import { contactLaunch, grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { row, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
-import { canvas, plotPoint } from '../fabric/plot.js'
+import { canvas } from '../fabric/plot.js'
 import { sampleExtent } from '../model/material.js'
-import { clamp } from '../model/patch.js'
 import { val, param, part, editor } from '../workspace/context.js'
 import { inputButton } from '../workspace/assignments.js'
 import { drag, number, pair, plotField } from '../workspace/controls.js'
 import { cutAt, cutDisplay, moveCut } from '../workspace/cut.js'
 import { activePlot, live, motion, plotChanges, triggerAge } from '../workspace/live.js'
+import { grainWindow } from './grain.js'
 import { orbitDisplay } from './orbit.js'
 import { recordingFor, dropRecording, outline, recordingMenu } from './recording.js'
+import { contactInput } from './contact/grains.js'
 import { triggerFields } from './trigger.js'
 
 const granular = (m) => val(m, 'clock') === grainRead
@@ -29,42 +30,21 @@ export function sampleDials(m, big) {
 export function sampleFields(m, big) {
   const tuning = [pair(m, 'pitch', 'Tune', true), pair(m, 'track')]
   if (big) tuning.splice(1, 0, pair(m, 'cents'), pair(m, 'root', 'Root', true))
-  else if (granular(m)) tuning.push(pair(m, ['density', 'speed', 'spread'][val(m, 'gate')]))
+  else if (granular(m)) {
+    const gate = val(m, 'gate')
+    tuning.push(pair(m, !gate ? 'density' : gate === 2 ? 'spread' : 'speed'))
+  }
   return tuning
 }
 
 export function grainTrigger(m) {
-  if (!granular(m) || val(m, 'gate') !== 1) return
+  if (!granular(m)) return
+  const gate = val(m, 'gate')
+  if (gate === contactLaunch) return contactInput(m)
+  if (gate !== 1) return
   const input = number(m, 'trigger')
   const { button } = inputButton(m, 'trigger', input, 'Trigger')
   return row('grain-trigger', button, input, triggerFields(m))
-}
-
-// Draw in cut coordinates so a grain crossing either end continues on
-// the other side. A window wider than the cut reads the entire recording.
-function grainWindow(a, b, at, length, peak) {
-  if (a === b) return ''
-  const width = length / Math.abs(b - a)
-  const offset = (at - a) / (b - a) - width * peak
-  const x = (t) => a + (b - a) * t
-  if (width >= 1) return 'M' + 360 * a + ' 0H' + 360 * b + 'V100H' + 360 * a + 'Z'
-  let path = ''
-  for (let lap = Math.floor(offset); lap < offset + width; ++lap) {
-    const lo = Math.max(0, (lap - offset) / width)
-    const hi = Math.min(1, (lap + 1 - offset) / width)
-    let back = ''
-    // Sample both sides of the crest, including a very short attack.
-    for (let i = 0; i <= 24; ++i) {
-      const t = clamp(i < 12 ? (peak * i) / 12 : peak + ((1 - peak) * (i - 12)) / 12, lo, hi)
-      const p = x(offset + t * width - lap)
-      const phase = t < peak ? t / peak : (1 - t) / (1 - peak)
-      const height = 0.47 * Math.sin(Math.PI * 0.5 * phase) ** 2
-      path += plotPoint(p, 0.5 - height, i === 0)
-      back = plotPoint(p, 0.5 + height, false) + back
-    }
-    path += back + 'Z'
-  }
-  return path
 }
 
 function grainDisplay(m, plot) {

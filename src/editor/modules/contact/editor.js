@@ -1,10 +1,12 @@
 import { contactPoint } from '../../../knf/patch/catalog.js'
 import { capture } from '../../model/contact_group.js'
 import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/elements.js'
+import { menu } from '../../fabric/controls.js'
+import { symbol } from '../../fabric/symbols.js'
 import { poke } from '../../panels/play.js'
-import { editor } from '../../workspace/context.js'
+import { contactSelection, contactTargets, editor, val } from '../../workspace/context.js'
 import { pair, knob } from '../../workspace/controls.js'
-import { tap } from '../../workspace/listening.js'
+import { listen, tap } from '../../workspace/listening.js'
 import { live, refresh } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
 import { current, index, name, rename, selected, invert, points } from './state.js'
@@ -33,7 +35,38 @@ function singleFields(m) {
   ]
 }
 
-function detail(m) {
+function outlet(m) {
+  const targets = contactTargets(m)
+  const state = contactSelection(m)
+  const receiver =
+    targets.find((n) => n.id === state.through) ??
+    (!state.through && !val(m, 'level') && targets.length === 1 ? targets[0] : m)
+  if (!targets.length) return { receiver }
+  const choose = (node) => {
+    if (node === receiver) return
+    const s = editor.session
+    const playing = s.band === 'contact' && s.monitor === receiver.id
+    state.through = node.id
+    if (playing) listen(node.id, 'contact')
+    editor.redraw.editors()
+  }
+  const label = (node) => (node === m ? 'Dry' : node.name)
+  const items = [m, ...targets].map((node) => ({
+    name: label(node),
+    current: node === receiver,
+    action: () => choose(node)
+  }))
+  const picker = menu(
+    'Hear selected contacts through',
+    items,
+    span('source-name', label(receiver)),
+    'key contact-audio'
+  )
+  picker.append(symbol('down'))
+  return { receiver, picker }
+}
+
+function detail(m, { receiver, picker }) {
   const title = short('Rename contact', '', () => rename(m), 'flat contact-title')
   const count = span('contact-title')
   const hear = () => {
@@ -44,7 +77,8 @@ function detail(m) {
     'contact-actions',
     title,
     count,
-    tap(m, 'contact'),
+    tap(receiver, 'contact'),
+    picker,
     gap(),
     !editor.session.kit && icon('Play stroke', 'right', hear, 'key')
   )
@@ -73,15 +107,18 @@ function detail(m) {
 }
 
 export function contactEditor(m) {
-  const { track, axis } = timeline(m)
+  const hearing = outlet(m)
+  const { track, axis } = timeline(m, hearing.receiver)
   const controls = row(
     'rotaries',
-    ...['pitch', 'track', 'stretch', 'touch', 'level'].map((key) => knob(m, key))
+    ...['pitch', 'track', 'stretch', 'touch', 'level'].map((key) =>
+      knob(m, key, key === 'level' && hearing.picker ? 'Direct' : undefined)
+    )
   )
   return div(
     'contact-editor',
     panel('contact-taps', track),
-    detail(m),
+    detail(m, hearing),
     panel('contact-base', overview(m, axis), controls, pair(m, 'seed'))
   )
 }

@@ -1,3 +1,4 @@
+import { contactActions } from '../modules/contact/grains.js'
 import { portName } from './ports.js'
 import { bandName, separated } from '../model/outlets.js'
 import {
@@ -166,6 +167,7 @@ function moduleActions(m) {
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
   if (m.kind === 'table') list.push(fromTable(m))
+  if (m.kind === 'contact' || m.kind === 'take') list.push(...contactActions(m))
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)
     list.push(
