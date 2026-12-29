@@ -24,6 +24,13 @@ struct drive_state {
   oversampler_4x converter;
   oversampler_4x::frame low{};
 
+  struct shelves {
+    double bass{}, treble{};
+  };
+
+  shelves before, after;
+  double tilt{};
+
   void measure(std::span<const float>) noexcept;
   void run(const control_values&, double rate, std::span<float>) noexcept;
 };

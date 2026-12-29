@@ -27,16 +27,25 @@ struct sample_curve {
     return {centre, .5 * (right - left), centre - .5 * (right + left)};
   }
 
+  // Offset the centre of the two triangle-weighted halves to reproduce
+  // a linear signal exactly. Integrate only the area crossing a boundary.
+  double centre() const noexcept {
+    return value + curvature / 3;
+  }
+
+  double corner(double boundary, auto spill) const noexcept {
+    const double width = std::abs(slope);
+    const double gap = std::abs(centre() - boundary);
+    const double bend = centre() >= boundary ? curvature : -curvature;
+    return spill(bend + width, gap) + spill(bend - width, gap);
+  }
+
   double clamped(double lower, double upper) const noexcept {
     const double span = std::abs(slope) + std::abs(curvature);
     if (value - span >= lower && value + span <= upper) {
       return value;
     }
 
-    // offset the centre of the two triangle-weighted halves to reproduce
-    // the unclipped signal exactly.
-    const double centre = value + curvature / 3;
-    const double width = std::abs(slope);
     const auto spill = [](double reach, double gap) {
       if (reach <= gap) {
         return 0.;
@@ -44,13 +53,8 @@ struct sample_curve {
       const double length = 1 - gap / reach;
       return reach * length * length * length / 6;
     };
-    const auto corner = [&](double boundary) {
-      const double gap = std::abs(centre - boundary);
-      const double bend = centre >= boundary ? curvature : -curvature;
-      return spill(bend + width, gap) + spill(bend - width, gap);
-    };
-    const double clipped = centre < lower ? lower : centre >= upper ? upper : value;
-    return clipped + corner(lower) - corner(upper);
+    const double clipped = centre() < lower ? lower : centre() >= upper ? upper : value;
+    return clipped + corner(lower, spill) - corner(upper, spill);
   }
 };
 

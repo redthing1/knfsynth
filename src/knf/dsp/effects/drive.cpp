@@ -11,6 +11,30 @@ double soft(double value, double slope) noexcept {
   return 2 * n * d / (n * n + d * d);
 }
 
+double rounded(signal::sample_curve p) noexcept {
+  constexpr double ceiling = 1.4125375446227544; // +3 dB
+  constexpr double edge = 2 * ceiling;
+  // Average x * (1 - |x| / (4 * ceiling)) over the same half-step
+  // chords as Hard clip. Curvature changes at zero and both plateaus.
+  p.curvature *= .5;
+  const auto spill = [](double reach, double gap) {
+    if (reach <= gap) {
+      return 0.;
+    }
+    const double area = (reach - gap) * (1 - gap / reach);
+    return area * area / 12;
+  };
+  const double side = p.centre() < 0 ? -1 : 1;
+  const double zero = 2 * p.corner(0, spill) - p.corner(-side * edge, spill);
+  const double end = p.corner(side * edge, spill);
+  if (std::abs(p.centre()) >= edge) {
+    return side * (ceiling + (zero - end) / (2 * edge));
+  }
+  const double square =
+      p.value * p.value + p.slope * p.slope / 6 + p.curvature * p.curvature / 18;
+  return p.value - side * (square - zero - end) / (2 * edge);
+}
+
 double shape(int type, signal::sample_curve p) noexcept {
   switch (type) {
   case 1: {
@@ -29,10 +53,29 @@ double shape(int type, signal::sample_curve p) noexcept {
     // fit each side to the chord from the centre to the half step.
     p.curvature *= .5;
     return p.clamped(-.8, .8);
+  case 4:
+    return rounded(p);
   default:
     return soft(p.value, p.slope);
   }
 }
+
+// A pair of shelving filters around the shaper. Swapping the pole and zero
+// in each shelf restores the balance of any signal that stays linear.
+struct emphasis {
+  double lower{}, upper{};
+
+  double apply(double x, drive_state::shelves& z, double ratio) const noexcept {
+    const auto lowpass = [](double x, double& memory, double k) {
+      const double low = (memory + k * x) / (1 + k);
+      memory = 2 * low - memory;
+      return low;
+    };
+    const double gain = ratio * ratio;
+    x += (1 / gain - 1) * lowpass(x, z.bass, lower * ratio);
+    return x + (gain - 1) * (x - lowpass(x, z.treble, upper * ratio));
+  }
+};
 
 struct drive_curve {
   int type;
@@ -80,20 +123,38 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
   const drive_curve curve(m);
   const double coefficient = 1 - std::exp(-signal::tau * m.tone() / rate);
   const double step = signal::switch_step(rate);
+  const double target = m.tilt() ? signal::gain(m.tilt() * .5) : 1;
+  if (!tilt) {
+    tilt = target;
+  }
+  const bool colour = tilt != 1 || target != 1;
+  emphasis filters;
+  if (colour) {
+    filters.lower = std::tan(signal::pi * 500 / rate);
+    filters.upper = std::tan(signal::pi * std::min(5000 / rate, .45));
+  }
 
   // one tone history per phase keeps the original host rate pole.
   // mixing before decimation gives both paths the same phase shift.
   for (auto& sample : audio) {
-    const auto points = converter.up(sample);
+    double x = sample;
+    if (colour) {
+      signal::smooth(tilt, target, step);
+      x = filters.apply(x, before, tilt);
+    }
+    const auto points = converter.up(x);
     oversampler_4x::frame frame;
     for (unsigned i = 0; i < frame.size(); ++i) {
       low[i] += coefficient * (curve.wet(points[i]) - low[i]);
       frame[i] = curve.blend(points[i].value, low[i]);
     }
-    sample = float(converter.finish(sample, frame, curve.mix > 0, step));
+    const auto y = converter.finish(x, frame, curve.mix > 0, step);
+    sample = float(colour ? filters.apply(y, after, 1 / tilt) : y);
     if (!curve.mix && converter.dry()) {
       converter.retire();
       low = {};
+      before = after = {};
+      tilt = 0;
       return;
     }
   }
@@ -101,6 +162,10 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
   converter.clear_tiny_values();
   for (auto& value : low) {
     clear_tiny(value);
+  }
+  for (auto* z : {&before, &after}) {
+    clear_tiny(z->bass);
+    clear_tiny(z->treble);
   }
 }
 

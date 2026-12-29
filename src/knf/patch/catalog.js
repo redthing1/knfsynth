@@ -506,11 +506,15 @@ const defs = {
   },
   drive: {
     on: toggle,
-    type: choice('Drive', ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip']),
+    type: choice('Drive', ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip', 'Round']),
     drive: db('Input', 6, 0, 36),
     tone: hz('Tone', 9000, 140),
     mix: range('Mix', 65),
-    trim: db('Trim', -3, -24)
+    trim: db('Trim', -3, -24),
+    tilt: number('Tilt', 0, -10, 10, 'dB', 10, {
+      digits: 1,
+      hint: 'Drive the lows (−) or highs (+) harder'
+    })
   },
   string: {
     on: toggle,
@@ -830,6 +834,7 @@ const optionalPorts = {
     ...Object.values(groupPath)
   ],
   string: ['stiffness'],
+  drive: ['tilt'],
   body: Object.keys(bridgeControls),
   filter: ['trim'],
   edge: ['load'],

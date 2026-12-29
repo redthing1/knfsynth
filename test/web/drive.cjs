@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert } = require('../../src/editor/model/compose.js')
 const { play } = require('./support/stereo.cjs')
+const { defs } = require('../../src/knf/patch/catalog.js')
 
 for (const shared of [false, true]) {
   const where = shared ? 'on the bus' : 'on one voice'
@@ -34,7 +35,7 @@ for (const shared of [false, true]) {
 
 test('the Drive plot includes level and mix, with a common zero crossing', () => {
   const { math } = require('./setup.cjs')
-  for (const type of [0, 1, 2, 3]) {
+  for (const type of defs.drive.type.options.keys()) {
     const wet = math.drive({ type, drive: 12, mix: 100, trim: -3 }).slice()
     const mixed = math.drive({ type, drive: 12, mix: 40, trim: -3 })
     assert.equal(wet[(wet.length - 1) / 2], 0)

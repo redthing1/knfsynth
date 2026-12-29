@@ -297,7 +297,7 @@ function dials(m, big) {
         ? ['tune', 'decay', 'damp', 'position', 'stretch', 'key', 'mix']
         : ['tune', 'decay', 'damp', 'mix']
     case 'drive':
-      return ['drive', 'tone', 'trim', 'mix']
+      return ['drive', 'tilt', 'tone', 'trim', 'mix']
     case 'room':
       return ['size', 'decay', 'damp', 'mix']
     case 'chorus':

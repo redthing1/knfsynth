@@ -188,6 +188,34 @@ void check_drive(int type) {
   CHECK(power > 1 && folded < 1e-6 * power);
 }
 
+void check_drive_tilt() {
+  auto m = defaults(module_kind::drive);
+  m[param::type] = 4;
+  m[param::mix] = 100;
+  m[param::drive] = 18;
+  const auto level = [&](double hz, double input, double tilt) {
+    drive_state drive;
+    m[param::tilt] = tilt;
+    std::array<float, 1920> wave{};
+    for (unsigned i = 0; i < wave.size(); ++i) {
+      wave[i] = float(input * std::sin(signal::tau * hz * i / 48000));
+    }
+    drive.run(m, 48000, wave);
+    double power = 0;
+    for (float x : std::span(wave).last(960)) {
+      power += x * x;
+    }
+    return power;
+  };
+  // The shelves cancel at low levels. Pushing either end harder should
+  // flatten that end first once we reach the bend.
+  for (double hz : {100., 9000.}) {
+    CHECK(std::abs(level(hz, 1e-6, 10) / level(hz, 1e-6, -10) - 1) < .0001);
+  }
+  CHECK(level(100, .3, -10) < .5 * level(100, .3, 10));
+  CHECK(level(9000, .3, 10) < .5 * level(9000, .3, -10));
+}
+
 void check_ladder() {
   auto m = defaults(module_kind::ladder);
   // the fifth harmonic folds back into this passband at high drive.
@@ -753,9 +781,10 @@ void check_chorus() {
 } // namespace
 
 void check_effects() {
-  for (int type = 0; type < 4; ++type) {
+  for (int type = 0; type <= port(module_kind::drive, "type")->maximum; ++type) {
     check_drive(type);
   }
+  check_drive_tilt();
 
   check_modes();
   check_sweep();
