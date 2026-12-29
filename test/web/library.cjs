@@ -98,6 +98,35 @@ test('search includes both sides, sources, playing rules and stroke names', () =
   assert.deepEqual(matching(voice, { query: 'Snare Ghost Tight' }), [])
 })
 
+test('a sound name comes before a matching ingredient and a tie keeps the saved side', () => {
+  const sound = { title: 'Loom', keywords: ['loom', 'reverse'] }
+  const other = { title: 'Felt', keywords: ['loom'] }
+  assert.deepEqual(matching([other, sound], { query: ' LOOM ' }), [sound, other])
+  assert.equal(suggestedSide(sound, 'loom reverse'), undefined)
+  assert.equal(suggestedSide(sound, 'reverse loom'), undefined)
+})
+
+test('a renamed effect can be found and borrowed by mode or familiar name', () => {
+  const { insert } = require('../../src/editor/model/compose.js')
+  const { patch } = library.get('init').open()
+  const other = structuredClone(patch)
+  insert(other, null, 'chorus', { name: 'Wide', type: 2 })
+  insert(other, null, 'lift', { name: 'Bright' })
+  const sound = { title: 'Cloud', ...describe({ patch, other }) }
+  const effects = effectCandidates([sound], patch, null)
+  for (const [query, name] of [
+    ['OTT', 'Bright'],
+    ['multiband', 'Bright'],
+    ['Ensemble', 'Wide']
+  ]) {
+    assert.equal(matching([sound], { query })[0], sound)
+    const [entry] = matching(effects, { query })
+    assert.equal(suggestedSide(entry, query), 1)
+    const rows = entry.rows[1]
+    assert.equal(rows[suggestedModule(rows, query)].name, name)
+  }
+})
+
 test('borrow a processor by its name, engine, path or receiving group without opening files', () => {
   const { patch } = library.get('init').open()
   const entries = collection(new Map(), null, null)

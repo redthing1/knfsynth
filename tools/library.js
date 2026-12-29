@@ -4,6 +4,7 @@ import { write } from './output.js'
 
 const source = join(import.meta.dir, '../library')
 const read = (name) => JSON.parse(readFileSync(join(source, name), 'utf8'))
+const activePatch = (file) => file.sides?.[file.active ?? 0] ?? file
 
 function documents() {
   const docs = new Map()
@@ -16,7 +17,7 @@ function documents() {
         throw Error('Use lowercase snake_case for ' + name)
       const key = stem.replace(/_([a-z0-9])/g, (_, next) => next.toUpperCase())
       const file = read(group + '/' + name)
-      const patch = file.sides?.[0] ?? file
+      const patch = activePatch(file)
       if (patch.device?.toLowerCase() !== group)
         throw Error('Check the instrument folder for ' + name)
       if (docs.has(key)) throw Error('Duplicate preset ' + key)
@@ -35,7 +36,7 @@ export function pack() {
   const entries = [...ordered].map((key) => {
     const file = files.get(key)
     if (!file) throw Error('Unknown preset ' + key)
-    const { device, name } = file.sides?.[0] ?? file
+    const { device, name } = activePatch(file)
     const { title = name, category = device, ...options } = presets[key] ?? {}
     return { key, file, device, title, category, options }
   })

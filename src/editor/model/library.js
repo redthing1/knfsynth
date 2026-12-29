@@ -1,4 +1,4 @@
-import { audioLinks, labels } from '../../knf/patch/catalog.js'
+import { audioLinks, defs, grainRead, labels } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { media } from './material.js'
 import { meterOf, signature } from './meter.js'
@@ -7,6 +7,26 @@ import { copy, chainNodes } from './patch.js'
 
 export const library = new Map()
 export let defaultPresets
+
+// Search by a familiar effect or an active mode, even after renaming the module.
+const aliases = {
+  room: 'reverb',
+  parallel: 'split',
+  lift: 'ott multiband',
+  convolve: 'convolution'
+}
+
+function searchTerms(m) {
+  const terms = [aliases[m.kind]]
+  const controls = defs[m.kind]
+  for (const key of ['type', 'clock', 'mode', 'color', 'operation']) {
+    const spec = controls?.[key]
+    const option = spec?.options?.[m[key] ?? spec.initial]
+    if (option) terms.push(option.name ?? option)
+  }
+  if (m.kind === 'take' && m.clock === grainRead) terms.push('granular')
+  return terms.join(' ').trim()
+}
 
 export function initialSound(device) {
   for (const entry of library.values()) {
@@ -36,18 +56,21 @@ function ingredients(p) {
   function module(m) {
     words.add(m.name)
     words.add(labels[m.kind] ?? m.kind)
+    const terms = searchTerms(m)
+    if (terms) words.add(terms)
+    return terms
   }
 
   function effects(fx, owner, part, source) {
     for (const m of chainNodes(fx)) {
-      module(m)
+      const terms = module(m)
       if (m.driver) words.add('Filter FM')
       if (!chain.movable(m)) continue
       const { id, name, kind } = m
       const path = source ? [source.name + ' · Mod'] : []
       if (!fx.includes(m)) for (const step of chain.path(p, m)) path.push(step.lane.name)
       const { drivers } = chain.driverInputs(part, m)
-      inserts.push({ id, name, kind, owner, path, ...chain.requirements(m, drivers) })
+      inserts.push({ id, name, kind, owner, path, terms, ...chain.requirements(m, drivers) })
     }
   }
   for (const part of p.parts) {
@@ -62,12 +85,12 @@ function ingredients(p) {
       words.add(mode.short)
     }
     for (const { source, depth, size, insertCount } of sourceTree(part)) {
-      module(source)
+      const terms = module(source)
       const { id, name, kind } = source
       const outputs = graph.edges
         .filter(({ from }) => from === source)
         .map(({ wire, to }) => ({ link: wire.link, to: to.name }))
-      sources.push({ id, name, kind, owner, outputs, size, insertCount, depth })
+      sources.push({ id, name, kind, owner, outputs, size, insertCount, depth, terms })
       if (source.modFx?.length) effects(source.modFx, owner, part, source)
     }
     effects(part.fx, owner, part)
@@ -145,6 +168,7 @@ function installLibrary({ entries, defaults, recordings, defaultRecording: sampl
     let sound = file.recordings ? media.open(file) : null
     library.set(key, {
       bank: 'Factory',
+      pad: file.view?.pad,
       ...options,
       key,
       title,

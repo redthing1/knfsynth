@@ -71,18 +71,22 @@ function originName(owner) {
   return [owner.pad, owner.part].filter(Boolean).join(' · ') || 'Shared'
 }
 
-function processorRow({ id, name, kind, owner, path }) {
+function processorRow({ id, name, kind, owner, path, terms }) {
   const source = originName(owner)
   const origin = [source, ...path].join(' › ')
   const detail = name === labels[kind] ? origin : labels[kind] + ' · ' + origin
-  return { id, name, detail, owner, depth: path.length }
+  return { id, name, detail, owner, terms, depth: path.length }
 }
 
-function sourceRow({ id, name, kind, owner, outputs, depth }) {
+function sourceRow({ id, name, kind, owner, outputs, depth, terms }) {
   const mode = outputs.map(({ link, to }) => audioLinks[link].short + ' → ' + to).join(' · ')
   const parts = [name !== labels[kind] && labels[kind], mode, originName(owner)]
   const detail = parts.filter(Boolean).join(' · ')
-  return { id, name, detail, owner, depth }
+  return { id, name, detail, owner, terms, depth }
+}
+
+function rowText({ name, detail, owner, terms }) {
+  return [name, detail, owner.main, owner.alt, terms].join(' ').toLowerCase()
 }
 
 // filter the index before opening a patch. a personal file can carry several
@@ -92,14 +96,7 @@ function candidates(entries, eligible) {
     const rows = entry.ingredients.map(eligible)
     if (!rows.some((side) => side.length)) return []
     const keywords = rows.map((side, i) =>
-      side.length
-        ? [
-            entry.ingredients[i].name,
-            ...side.flatMap((m) => [m.name, m.detail, m.owner.main, m.owner.alt])
-          ]
-            .join(' ')
-            .toLowerCase()
-        : ''
+      side.length ? [entry.ingredients[i].name.toLowerCase(), ...side.map(rowText)].join(' ') : ''
     )
     return [{ ...entry, rows, keywords }]
   })
@@ -128,8 +125,8 @@ export function suggestedModule(rows, query, fallback = 0) {
   const terms = words(query)
   let best = 0
   let index = fallback
-  for (const [i, { name, detail, owner }] of rows.entries()) {
-    const text = [name, detail, owner.main, owner.alt].join(' ').toLowerCase()
+  for (const [i, row] of rows.entries()) {
+    const text = rowText(row)
     const score = terms.filter((term) => text.includes(term)).length
     if (score > best) {
       best = score
@@ -143,10 +140,11 @@ export function suggestedSide(entry, query) {
   const [a, b] = entry.keywords
   if (b == null) return
   if (!a || !b) return a ? 0 : 1
-  // a title or ingredient unique to one side should land on that side.
-  for (const term of words(query)) {
-    if (a.includes(term) !== b.includes(term)) return a.includes(term) ? 0 : 1
-  }
+  // A tie keeps the saved side. The order of search words shouldn't change the sound.
+  const terms = words(query)
+  const score = (text) => terms.filter((term) => text.includes(term)).length
+  const difference = score(b) - score(a)
+  if (difference) return difference > 0 ? 1 : 0
 }
 
 export function suggestedStroke(owner, query) {
@@ -174,7 +172,7 @@ export function matching(
   preferences
 ) {
   const terms = words(query)
-  return entries.filter((entry) => {
+  const matches = entries.filter((entry) => {
     if (bank && bank !== entry.bank) return false
     if (device && device !== entry.device) return false
     if (category && category !== entry.category) return false
@@ -195,6 +193,12 @@ export function matching(
       .toLowerCase()
     return terms.every((term) => haystack.includes(term))
   })
+  if (terms.length) {
+    const phrase = terms.join(' ')
+    const exact = (entry) => Number(entry.title.toLowerCase() === phrase)
+    matches.sort((a, b) => exact(b) - exact(a))
+  }
+  return matches
 }
 
 // only factory patches have musical families. imported filenames and the
