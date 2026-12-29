@@ -61,6 +61,7 @@ class instrument {
   channel_controls live;
 
   std::unique_ptr<program> loaded;
+  std::optional<edit> held_switch;
   timeline clock;
   project_clock project;
   voices notes;
@@ -140,6 +141,7 @@ public:
   void panic() noexcept;
   void reset() noexcept;
   void solo(node_id) noexcept;
+  void compare_power(node_id, stroke = stroke::shared) noexcept;
   void freeze(node_id, bool down) noexcept;
   void listen(node_id, unsigned outlet = 0) noexcept;
   bool listen_cycle(node_id, drawing_data&) noexcept;

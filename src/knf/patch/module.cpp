@@ -62,6 +62,19 @@ void module_spec::enable_strokes() {
   }
 }
 
+// an inherited setting and an override equal to the shared value sound
+// the same now, but only the former should follow the next shared edit.
+std::optional<double> module_spec::stored(unsigned index, stroke scope) const noexcept {
+  const auto fields = ports(kind());
+  if (index >= fields.size() || unsigned(scope) > strokes.size()) {
+    return std::nullopt;
+  }
+  if (scope != stroke::shared && !strokes[unsigned(scope) - 1].mask[index]) {
+    return std::nullopt;
+  }
+  return values(scope)[fields[index].field];
+}
+
 bool module_spec::set(unsigned index, stroke scope, std::optional<double> value) noexcept {
   const auto parameters = ports(kind());
   if (index >= parameters.size() || unsigned(scope) > strokes.size()) {

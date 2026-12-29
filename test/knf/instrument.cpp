@@ -292,6 +292,46 @@ void live_changes() {
   CHECK(edited.inspect().count == 0);
 }
 
+void power_comparison() {
+  auto data = fixture::simple_patch();
+  auto& pad = data.pads.emplace_back();
+  pad.settings.id = 4;
+  pad.key = 36;
+  data.parts.front().pad = 4;
+  auto& link = data.routes.emplace_back();
+  link.settings.id = 5;
+  link.from = ids::velocity;
+  link.to = 3;
+  link.port = fixture::parameter(module_kind::osc, "level");
+  link.settings.base[param::amount] = -45;
+
+  instrument player(48000);
+  player.install(program::prepare(data));
+  CHECK(player.current());
+  const auto on = fixture::parameter(module_kind::route, "on");
+  const auto* route = player.current()->find(5);
+  player.compare_power(5, stroke::alternate);
+  CHECK(!route->values(stroke::alternate).on() && route->values(stroke::main).on());
+  player.compare_power(0);
+  CHECK(!route->stored(on, stroke::alternate));
+
+  // a local switch can agree with the shared setting and still be independent.
+  CHECK(player.set({5, on, stroke::alternate, 1}));
+  player.compare_power(5, stroke::alternate);
+  player.compare_power(5);
+  CHECK(!route->base.on() && route->values(stroke::alternate).on());
+  CHECK(player.set({5, on, stroke::shared, 0}));
+  player.compare_power(0);
+  CHECK(!route->base.on());
+
+  player.compare_power(3);
+  CHECK(!player.current()->find(3)->base.on());
+  auto old = player.install(program::prepare(data), false);
+  CHECK(old->find(3)->base.on());
+  player.compare_power(0);
+  CHECK(player.current()->find(3)->base.on());
+}
+
 void return_from_audition() {
   auto original = fixture::simple_patch();
   auto& inserts = original.parts.front().inserts;
@@ -927,6 +967,7 @@ void check_instrument() {
   restart_after_idle();
   phase_across_rests();
   live_changes();
+  power_comparison();
   return_from_audition();
   live_phrase();
   midi_performance();

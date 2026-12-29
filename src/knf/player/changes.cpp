@@ -470,6 +470,7 @@ std::unique_ptr<program> instrument::install(
     return {};
   }
 
+  compare_power(0);
   if (restart || !loaded) {
     // a new patch starts at zero. keep an audition running across
     // browsing, while an explicit host reset still stops it.

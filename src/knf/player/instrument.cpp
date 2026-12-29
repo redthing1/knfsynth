@@ -247,6 +247,24 @@ void instrument::solo(node_id id) noexcept {
   }
 }
 
+void instrument::compare_power(node_id id, stroke scope) noexcept {
+  if (auto previous = std::exchange(held_switch, {})) {
+    set(*previous);
+  }
+  const auto* module = id && loaded ? loaded->find(id) : nullptr;
+  const auto* on = module ? port(module->kind(), "on") : nullptr;
+  if (!on) {
+    return;
+  }
+
+  const auto index = unsigned(on - ports(module->kind()).data());
+  const auto original = module->stored(index, scope);
+  const double next = module->values(scope).on() ? 0 : 1;
+  if (set({id, index, scope, next})) {
+    held_switch = {id, index, scope, original};
+  }
+}
+
 void instrument::freeze(node_id id, bool down) noexcept {
   if (!loaded) {
     return;
@@ -283,6 +301,15 @@ bool instrument::set(const edit& change) noexcept {
   }
 
   const auto result = loaded->set(change);
+  if (result == edit_result::rejected) {
+    return false;
+  }
+  // a tap or an automation write owns the switch from this point on.
+  if (held_switch && change.id == held_switch->id && change.port == held_switch->port &&
+      change.scope == held_switch->scope) {
+    held_switch.reset();
+  }
+
   if (result == edit_result::mode_changed) {
     notes.change_mode(loaded->sound.output.base, now, rate);
   } else if (result == edit_result::strokes_changed) {
@@ -324,7 +351,7 @@ bool instrument::set(const edit& change) noexcept {
     control_end = now;
     clock.rebuild(loaded->sequence, rate, project.tempo_at(now, 0));
   }
-  return result != edit_result::rejected;
+  return true;
 }
 
 bool instrument::exchange_holds(node_id id, std::vector<step::hold>& values) noexcept {
