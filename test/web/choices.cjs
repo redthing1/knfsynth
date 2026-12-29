@@ -5,7 +5,7 @@ const { engine, library, renderNote } = require('./setup.cjs')
 const { audioLinks, oscillators } = require('../../src/knf/patch/catalog.js')
 const { route } = require('../../src/editor/model/compose.js')
 const { outputsOf, wireBetween } = require('../../src/editor/model/oscillators.js')
-const { copy } = require('../../src/editor/model/patch.js')
+const { copy, lookup, read } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
@@ -14,6 +14,8 @@ const {
   sourceChoice,
   sendChoice,
   exchangeChoice,
+  listenAlone,
+  listenSetting,
   insertOptions,
   insertChoice,
   moveChoice
@@ -476,6 +478,35 @@ test('a group previews a pad feeding the insert, including a send through a nest
   const chorus = load.commit()
   assert.deepEqual(s.p, patch)
   assert.equal(exchangeChoice(s, chorus, 'room').hear().pad.id, arm.pad)
+})
+
+test('isolated listening parks conflicting assignments without changing either stroke', () => {
+  const s = sound('kit')
+  const part = s.p.parts.find((b) => b.name === 'Wires')
+  s.select(part.pad, 'B')
+  const fx = insertChoice(s, part, 'drive').commit()
+  const mix = route(s.p, 'velocity', fx, 'mix', -20)
+  const colour = route(s.p, 'pressure', fx, 'tilt', 8)
+  s.update(fx, 'mix', 42)
+  s.update(fx, 'on', 0)
+  const before = copy(s.p)
+
+  const change = listenSetting(s, fx, 'type', 2)
+  const heard = lookup(change.patch, fx.id)
+  assert.equal(read(change.patch, heard, 'type', s.local), 2)
+  assert.equal(heard.type, fx.type)
+  assert.equal(lookup(change.patch, mix.id).on, 1)
+
+  const trial = listenAlone(s, fx, { mix: 100 })
+  assert.equal(trial.scope, 'B')
+  assert.equal(trial.pad.id, part.pad)
+  assert.equal(trial.monitor, fx.id)
+  const next = lookup(trial.patch, fx.id)
+  assert.equal(read(trial.patch, next, 'on', s.local), 1)
+  assert.equal(read(trial.patch, next, 'mix', s.local), 100)
+  assert.equal(lookup(trial.patch, mix.id).on, 0)
+  assert.equal(lookup(trial.patch, colour.id).on, 1)
+  assert.deepEqual(s.p, before)
 })
 
 test('inserting on one drum stroke affects only its sound and matches the audition', () => {

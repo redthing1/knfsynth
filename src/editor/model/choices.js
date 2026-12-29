@@ -16,7 +16,7 @@ import { groups } from './groups.js'
 import { heldImprint } from './imprint.js'
 import { forStroke } from './selection.js'
 import { replace, exchangePlan } from './exchange.js'
-import { copy, incoming, lookup, partEnabled, read, unique, write } from './patch.js'
+import { address, copy, incoming, lookup, partEnabled, read, unique, write } from './patch.js'
 import {
   addWire,
   canFeed,
@@ -412,6 +412,39 @@ export function copyImprint(source) {
 
 // Borrow the drawing from a copied effect. The receiving instrument owns
 // the clock, signal path and every assignment to the points in the drawing.
+export function listenSetting(s, target, key, value) {
+  const scope = s.scopeFor(target)
+  return preview(
+    s,
+    s.owners.get(target.id),
+    (p) => write(p, lookup(p, target.id), key, value, scope),
+    destination(s, target)
+  )
+}
+
+// hear one component at a known level, including inactive sections of a sound.
+// disable only the assignments that would move the isolated controls.
+export function listenAlone(s, target, values) {
+  const owner = s.owners.get(target.id)
+  const trial = preview(
+    s,
+    owner,
+    (p) => {
+      const m = lookup(p, target.id)
+      const set = (node, key, value) => {
+        node[key] = value
+        for (const fields of Object.values(p.local)) delete fields[address(node, key)]
+      }
+      set(m, 'on', 1)
+      for (const [key, value] of Object.entries(values)) set(m, key, value)
+      for (const link of incoming(p, m.id)) if (Object.hasOwn(values, link.key)) set(link, 'on', 0)
+    },
+    destination(s, target)
+  )
+  trial.monitor = target.id
+  return trial
+}
+
 const drawings = {
   echo: { name: 'taps', keys: tapKeys },
   eq: { name: 'curve', keys: eqBands.flatMap((b) => [b.shape, b.freq, b.gain, b.width]) },
