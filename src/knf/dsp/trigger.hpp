@@ -1,10 +1,21 @@
 #pragma once
 
 #include "knf/patch/catalog.hpp"
+#include <algorithm>
 #include <cstdint>
 
 namespace knf::dsp {
 struct trigger {
+  struct meter {
+    double peak{};
+    bool fired{};
+
+    void observe(const control_values& m, bool hit) noexcept {
+      peak = std::max(peak, input(m) * .01);
+      fired |= hit;
+    }
+  };
+
   std::int64_t fired{-1};
   bool armed{true};
 

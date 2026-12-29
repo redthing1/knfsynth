@@ -43,6 +43,11 @@ export function requires(s, m, key) {
     if (key === 'seek' && clock !== grainRead && clock !== orbitRead) return 'Grains or Orbit'
     if (key === 'orbitSpan' && clock !== orbitRead) return 'Orbit'
     if (grainFields.includes(key) && clock !== grainRead) return 'Grains'
+    const gate = s.val(m, 'gate')
+    if (key === 'density' && gate) return 'Cloud'
+    if (key === 'skew' && !gate) return 'At strike or Trigger'
+    if (key === 'speed' && gate === 2) return 'Cloud or Trigger'
+    if (['trigger', 'gap', 'threshold'].includes(key) && gate !== 1) return 'Trigger'
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }
   if (m.kind === 'filter' && Object.hasOwn(vowelControls, key) && s.val(m, 'type') !== vowelType)

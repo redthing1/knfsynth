@@ -164,7 +164,7 @@ void monitor::grains(node_id id, std::span<const dsp::sample_source::grain> grai
     data[end++] = grains.size();
     for (const auto& g : grains) {
       data[end++] = g.cursor;
-      data[end++] = g.phase;
+      data[end++] = g.window_phase();
     }
   }
 }

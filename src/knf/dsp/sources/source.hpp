@@ -7,6 +7,7 @@
 #include "knf/dsp/sources/orbit.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/table_reader.hpp"
+#include "knf/dsp/trigger.hpp"
 
 namespace knf::dsp {
 
@@ -101,12 +102,27 @@ struct field_source {
 struct sample_source {
   struct grain {
     double phase{}, increment{}, position{}, gain{}, pan{}, cursor{};
+    double rise{}, fall{};
+
+    static double peak(double size_ms, double skew) noexcept {
+      // Even a sharp edge keeps half a millisecond of fade.
+      const double margin = .5 / size_ms;
+      return std::clamp(skew * .01, margin, 1 - margin);
+    }
+
+    double window_phase() const noexcept {
+      const double up = phase * rise;
+      return up <= .5 ? up : 1 - (1 - phase) * fall;
+    }
   };
 
   std::array<grain, 8> grains{};
   unsigned count{};
   noise_random random;
   double launch{};
+  trigger edge;
+  trigger::meter peaks;
+  unsigned gate{};
   playback_cursor play;
   node_id file{};
   sample_orbit orbit;
@@ -262,9 +278,8 @@ public:
     return {bank.age, bank.selected_age};
   }
 
-  std::span<const sample_source::grain> grains(unsigned slot) const noexcept {
-    const auto& source = engines.get<sample_source>(slot);
-    return std::span(source.grains).first(source.count);
+  sample_source& sample(unsigned slot) noexcept {
+    return engines.get<sample_source>(slot);
   }
 
   struct table_meter {

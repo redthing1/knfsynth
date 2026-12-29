@@ -78,7 +78,8 @@ export function routeStart(p, node, key, scope) {
   const base = patchRead(p, node, key, scope)
   const input =
     (node.kind === 'contour' && key === 'seek') ||
-    (motionProcessors.includes(node.kind) && (key === 'level' || key === 'trigger'))
+    key === 'trigger' ||
+    (motionProcessors.includes(node.kind) && key === 'level')
   // Every trigger should be able to cross the threshold on its own.
   // Other operands start at full strength only for their first input.
   const trigger = key === 'trigger' || (key === 'seek' && triggersContour(node))

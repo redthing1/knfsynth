@@ -154,9 +154,13 @@ void show_layer(
     if (cursor >= 0) {
       sink.cursor(m.id, cursor);
       if (m.kind() == module_kind::take) {
-        const auto grains = source.voices.grains(note.slot);
-        if (!grains.empty()) {
-          sink.grains(m.id, grains);
+        auto& sample = source.voices.sample(note.slot);
+        if (sample.count) {
+          sink.grains(m.id, std::span(sample.grains).first(sample.count));
+        }
+        if (values.clock() == catalog::grain_read && sample.gate == 1) {
+          const auto meter = std::exchange(sample.peaks, {});
+          sink.levels(m.id, meter.peak, meter.fired ? 1 : 0);
         }
       }
       if (m.kind() == module_kind::bank &&

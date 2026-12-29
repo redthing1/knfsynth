@@ -111,10 +111,12 @@ double sample_source::render(
     return play_cut(play, region, m.clock(), slice, out.audio);
   }
 
+  const bool cloud = m.gate() == 0;
+  const bool strike = m.gate() == 2;
   const double frames = m.size() * .001 * slice.rate;
-  const double scan = m.speed() * sample.rate / slice.rate;
+  const double scan = strike ? 0 : m.speed() * sample.rate / slice.rate;
   const double spray = std::min(.5 * region.span, m.spray() * .001 * sample.rate);
-  const double density = m.density();
+  const double density = cloud ? m.density() : 0;
   const double home = m.seek() * .01 * (region.span - 1);
   const auto head = [&] { return region.wrap(home + play.position); };
   const auto start = [&](double phase) {
@@ -126,33 +128,53 @@ double sample_source::render(
     g.increment = 1 / frames;
     g.gain = 2 / std::max(2., density);
     g.pan = random.next();
-    // Aim the centre of this window at the moving scan head. With pitch
-    // and scan at 1x, no spray and integer overlap, the windows add to unity.
-    const double lead = (.5 - phase) * frames * (scan - region.step);
+    // Symmetric windows at integer overlap can reconstruct the dry cut.
+    const double peak = cloud ? .5 : grain::peak(m.size(), m.skew());
+    g.rise = .5 / peak;
+    g.fall = .5 / (1 - peak);
+    // A pulse picks the sound under the pointer now. A cloud aims at
+    // where the moving scan head will be when the window peaks.
+    const double lead = (peak - phase) * frames * ((cloud ? scan : 0) - region.step);
     g.position = head() + lead + random.next() * spray;
   };
-  if (std::abs(slice.age_ms - play.expected) > .1) {
+  const bool fresh = std::abs(slice.age_ms - play.expected) > .1;
+  play.restart(slice, scan * slice.rate * .001);
+  if (fresh) {
     count = 0;
-    // Fill the overlapping windows immediately, including on a short drum hit.
+  }
+  if (fresh || gate != m.gate()) {
+    gate = unsigned(m.gate());
+    edge = {};
+    peaks = {};
+    launch = 0;
+    if (strike) {
+      start(0);
+    }
+    // A cloud starts full, including on a short drum hit.
     for (unsigned i = 0; i < density; ++i) {
       start(i / density);
     }
-    launch = 0;
-    play.expected = slice.age_ms;
   }
-  play.restart(slice, scan * slice.rate * .001);
+  if (gate == 1) {
+    const bool fire = edge.crosses(m, slice.frame, slice.rate) && count < grains.size();
+    peaks.observe(m, fire);
+    if (fire) {
+      start(0);
+    }
+  }
   out.stereo = m.spread() != 0;
   for (unsigned i = 0; i < slice.frames; ++i) {
     if (launch >= 1) {
       launch -= 1;
       start(0);
     }
-    double mono = 0, side = 0;
+    double mono = 0, side = 0, sum = 0;
     for (unsigned j = 0; j < count;) {
       auto& g = grains[j];
-      const double envelope = signal::sine(g.phase * .5);
-      const double value =
-          region.read(region.wrap(g.position), g.cursor) * envelope * envelope * g.gain;
+      const double envelope = signal::sine(g.window_phase() * .5);
+      const double weight = envelope * envelope * g.gain;
+      const double value = region.read(region.wrap(g.position), g.cursor) * weight;
+      sum += weight;
       mono += value;
       side += g.pan * value;
       g.position += region.step;
@@ -163,9 +185,11 @@ double sample_source::render(
         ++j;
       }
     }
-    out.audio[i] = float(mono);
+    // A flurry of triggers should crossfade, even at the same position.
+    const double scale = !cloud && sum > 1 ? 1 / sum : 1;
+    out.audio[i] = float(mono * scale);
     if (out.stereo) {
-      out.side[i] = float(side * m.spread() * .01);
+      out.side[i] = float(side * scale * m.spread() * .01);
     }
     launch += density / frames;
     play.advance(scan);

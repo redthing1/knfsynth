@@ -112,9 +112,7 @@ bool motion::transform(
     auto& state = local[i] ? frame.history[i] : shared[i];
     frame.custom(i) = state.step(input, time, &m);
     if (reads_trigger(m)) {
-      auto& meter = triggers[i];
-      meter.peak = std::max(meter.peak, dsp::trigger::input(input.values) * .01);
-      meter.fired |= state.edge.fired == time.first;
+      triggers[i].observe(input.values, state.edge.fired == time.first);
     }
     if (!local[i]) {
       frame.history[i] = state;

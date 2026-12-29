@@ -17,7 +17,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   static constexpr unsigned ticks_per_word = 6;
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
   static constexpr auto per_source = 2 * 5 + 3 + 6 + 3 + launch_words + 4;
-  static_assert(per_source >= 6 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grains)>);
+  static_assert(per_source >= 10 + 2 * std::tuple_size_v<decltype(dsp::sample_source::grains)>);
   static constexpr auto per_insert = 2 + 2 * limits::modes;
   static constexpr auto per_bus = 3 + 2 * std::size(imprint_bands);
   static_assert(per_bus >= per_insert);

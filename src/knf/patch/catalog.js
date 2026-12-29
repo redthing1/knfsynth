@@ -259,7 +259,9 @@ const bridgeControls = {
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
-export const grainFields = ['size', 'speed', 'density', 'spray', 'spread']
+export const grainFields = [
+  'size', 'speed', 'density', 'spray', 'spread', 'gate', 'skew', 'trigger', 'threshold', 'gap'
+]
 
 const svfShapes = ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']
 export const vowelType = svfShapes.indexOf('Vowel')
@@ -316,6 +318,7 @@ const triggerControls = (gap) => ({
   threshold: { ...range('Threshold', 25), min: 1 },
   gap: { ...ms('Gap', gap, 500), hint: 'Minimum time between triggers' }
 })
+const triggerInput = { trigger: range('Trigger'), ...triggerControls(0) }
 const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
 const repeatShift = 24
@@ -520,6 +523,9 @@ const defs = {
     fade: ms('Fade', 0.5, 80),
     ...sourceLevel(100),
     clock: choice('Read', sampleReaders),
+    gate: choice('Launch', ['Cloud', 'Trigger', 'At strike']),
+    ...triggerInput,
+    skew: { ...range('Peak', 8), detents: [50], hint: 'Where the grain is loudest' },
     seek: range('Position', 25),
     size: time('Size', 72, 450, 5),
     speed: number('Speed', 0, -2, 2, '×', 2, {
@@ -992,8 +998,7 @@ const defs = {
     level: range('Input'),
     clock: choice('Capture', ['Beat', 'Trigger', 'At strike']),
     division: { ...division('Period', lfoRates), initial: 1 },
-    trigger: range('Trigger'),
-    ...triggerControls(0)
+    ...triggerInput
   },
   compressor: {
     on: toggle,
