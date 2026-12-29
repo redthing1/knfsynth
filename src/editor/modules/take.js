@@ -1,24 +1,19 @@
 import { math } from '../../host/wasm/module.js'
 import { grainRead, orbitRead } from '../../knf/patch/catalog.js'
-import { menu } from '../fabric/controls.js'
-import { row, span, cmd, icon } from '../fabric/elements.js'
+import { row, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
-import { canvas, plotPoint, wavePath } from '../fabric/plot.js'
-import { symbol } from '../fabric/symbols.js'
-import { media, sampleExtent } from '../model/material.js'
+import { canvas, plotPoint } from '../fabric/plot.js'
+import { sampleExtent } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { val, param, part, editor } from '../workspace/context.js'
 import { inputButton } from '../workspace/assignments.js'
 import { drag, number, pair, plotField } from '../workspace/controls.js'
 import { cutAt, cutDisplay, moveCut } from '../workspace/cut.js'
 import { activePlot, live, motion, plotChanges, triggerAge } from '../workspace/live.js'
-import { audioDrop, openAudio } from '../workspace/audio_file.js'
-import { say } from '../workspace/messages.js'
 import { orbitDisplay } from './orbit.js'
+import { recordingFor, dropRecording, outline, recordingMenu } from './recording.js'
 import { triggerFields } from './trigger.js'
 
-const { frames, rows } = media
-const current = (m) => val(m, 'asset').id
 const granular = (m) => val(m, 'clock') === grainRead
 const orbit = (m) => val(m, 'clock') === orbitRead
 
@@ -43,27 +38,6 @@ export function grainTrigger(m) {
   const input = number(m, 'trigger')
   const { button } = inputButton(m, 'trigger', input, 'Trigger')
   return row('grain-trigger', button, input, triggerFields(m))
-}
-
-function change(m, id) {
-  if (id === current(m)) return
-  const s = editor.session
-  try {
-    s.edit('Change recording', () => s.reshape(m, (asset) => (asset.id = id)))
-  } catch (e) {
-    say('Sample · ' + e.message)
-  }
-}
-function read(m, file) {
-  return openAudio(m, file, ({ data, title }) => change(m, media.fromBuffer(data, title)))
-}
-
-const outlines = new WeakMap()
-function outline(frame) {
-  if (outlines.has(frame)) return outlines.get(frame)
-  const path = wavePath(frame.samples)
-  outlines.set(frame, path)
-  return path
 }
 
 // Draw in cut coordinates so a grain crossing either end continues on
@@ -104,7 +78,7 @@ function grainDisplay(m, plot) {
       const a = shape.start / 100
       const b = shape.end / 100
       const at = typeof cursor === 'number' ? cursor : a + ((b - a) * shape.seek) / 100
-      const duration = sampleExtent(frames.get(current(m)))
+      const duration = sampleExtent(recordingFor(m))
       const length = (shape.size * 2 ** ((shape.pitch + shape.cents * 0.01) / 12)) / duration
       const peak = shape.gate ? math.grainPeak(shape.size, shape.skew) : 0.5
       home(at, 0.5)
@@ -139,7 +113,7 @@ function waveform(m) {
   const show = grains && grainDisplay(m, plot)
   let prev
   live(plot, () => {
-    const frame = frames.get(current(m))
+    const frame = recordingFor(m)
     if (frame !== prev) {
       wave(outline(frame))
       prev = frame
@@ -193,35 +167,12 @@ function waveform(m) {
     moveCut(q, state, (k, v) => editor.session.update(m, k, v))
   })
   const display = pitched ? orbitDisplay(m, plot) : plot
-  audioDrop(display, (file) => read(m, file))
+  dropRecording(display, m)
   return display
 }
 
 function takeChooser(m, big) {
-  const chooseFile = cmd('Open audio…', () => read(m), 'folder')
-  const select = menu(
-    'Replace recording',
-    () => {
-      const recordings = Array.from(rows.values())
-      const counts = new Map()
-      for (const { name } of recordings) counts.set(name, (counts.get(name) ?? 0) + 1)
-      return [
-        chooseFile,
-        ...recordings.map(({ id, name }) => {
-          const label = counts.get(name) > 1 ? name + ' · ' + id : name
-          return cmd(label, () => change(m, id), current(m) === id ? 'check' : '')
-        })
-      ]
-    },
-    '…',
-    'key recording-select'
-  )
-  live(select, (n) => {
-    const { name } = rows.get(current(m))
-    n.replaceChildren(span('', name), symbol('down'))
-    n.title = name + ' · Replace recording'
-    n.classList.toggle('own', editor.session.has(m, 'asset'))
-  })
+  const select = recordingMenu(m)
   const flip = icon('Reverse the cut', 'flip', () => {
     const a = val(m, 'start'),
       b = val(m, 'end')
