@@ -25,10 +25,7 @@ export function bindShapeComparison(card) {
   const update = (e) => {
     const key = e.currentTarget.dataset.control.split('.')[1]
     const show = e.type === 'pointerenter' || e.type === 'focus'
-    const next = show ? (key === 'duty' ? 'pulseMix' : key) : ''
-    if (next === plot.compare) return
-    plot.compare = next
-    plot.reactive()
+    plot.compareSetting(key === 'duty' ? 'pulseMix' : key, show ? 0 : undefined)
   }
   for (const control of card.querySelectorAll(
     '[data-control$=".pulseMix"], [data-control$=".duty"], [data-control$=".charge"]'
@@ -48,6 +45,17 @@ export function waveform(m) {
   }[m.kind]
   const g = canvas(hint, 'waveform')
   const scope = drawSource(g, m, true)
+  if (m.kind === 'osc') {
+    g.compareSetting = (key, value) => {
+      if (g.compare?.[key] === value) return
+      g.compare = value == null ? null : { [key]: value }
+      g.reactive()
+    }
+    g.compareShape = (value, patch, info) => {
+      const shape = info?.controls?.[m.id] ? signal(m, 'shape', info.controls) : value
+      g.compareSetting('shape', shape === val(m, 'shape') ? undefined : shape)
+    }
+  }
   drag(
     g,
     'Shape ' + m.name,
@@ -106,7 +114,7 @@ function drawSource(g, m, editing, wire, cycles = 2) {
     if (wire) {
       const inputs = f.inputs.map((node) => (node.id === wire.id ? { ...node, on: 0 } : node))
       f.dry = { inputs }
-    } else if (g.compare && f.tone[g.compare]) f.dry = { tone: { ...f.tone, [g.compare]: 0 } }
+    } else if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }
     else if (driven) f.dry = { inputs: view.before(info) }
     return f
   }

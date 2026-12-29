@@ -370,7 +370,8 @@ function moduleBody(m, big) {
   if (m.kind === 'take') graphBlock.append(takeChooser(m, big))
   if (m.kind === 'osc') {
     const sub = companion(m)
-    graphBlock.append(row('cycles', namedStops(m, 'shape', stops), big && sub))
+    const preview = graphBlock.firstElementChild.compareShape
+    graphBlock.append(row('cycles', namedStops(m, 'shape', stops, preview), big && sub))
     if (!big && sub) columns.push(sub)
   }
   if (big && canDrive(m)) columns.push(phaseStart(m))
