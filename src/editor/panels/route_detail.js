@@ -16,6 +16,7 @@ import {
   sourceChoices,
   separateSource
 } from './connection.js'
+import { controlHistory } from './control_trace.js'
 import { variation } from './variation.js'
 
 // the dock remains playable. remember a control address so a structural
@@ -52,7 +53,8 @@ function position() {
   const above = field.top - edge
   const up = above - edge >= end - below
   const space = beside ? end - edge : up ? above - edge : end - below
-  box.style.maxHeight = Math.min(320, Math.max(80, space)) + 'px'
+  box.classList.toggle('short', space < 145)
+  box.style.maxHeight = Math.min(Math.max(320, end * 0.7), Math.max(80, space)) + 'px'
   const height = box.offsetHeight
   const limitY = end - height
   let x, y
@@ -86,7 +88,7 @@ function visit(target, route, control = '.source') {
   follow(target, route, back)
 }
 
-function compact(link) {
+function compact(link, meter) {
   const { origin } = active
   const src = getSource(link.from)
   const show = (from) => visit({ from }, link.id)
@@ -105,9 +107,7 @@ function compact(link) {
   const main = row(
     'route-summary',
     power(link),
-    controls.input,
-    controls.multiplier,
-    gap(),
+    div('route-input', row('route-names', controls.input, controls.multiplier), meter),
     controls.amount,
     controls.depth,
     more,
@@ -187,9 +187,14 @@ function render() {
     short('Show in Routes', 'Routes', () => visit(origin.target, origin.expand), 'key show-routes'),
     icon('Close modulation', 'close', () => close(true))
   )
-  const rows = div('route-lines', links.map(compact))
-  if (!links.length) rows.append(quickSources(origin.target, select))
-  box.replaceChildren(header, rows)
+  const rows = div('route-lines')
+  box.replaceChildren(header)
+  if (links.length) {
+    const { strip, meters } = controlHistory(target, key, links)
+    box.append(strip)
+    links.forEach((link, i) => rows.append(compact(link, meters[i].element)))
+  } else rows.append(quickSources(origin.target, select))
+  box.append(rows)
   rows.scrollTop = origin.scroll
   expand()
   rows.onscroll = () => {
@@ -247,7 +252,7 @@ function mount(origin, reveal = false) {
       if (
         box.contains(e.target) ||
         setting.contains(e.target) ||
-        e.target.closest('dialog,.keyboard,.pad-key,#undo,#redo')
+        e.target.closest('dialog,.play-input,#toggle,#undo,#redo')
       )
         return
       close()

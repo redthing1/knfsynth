@@ -25,7 +25,7 @@ import { hasContext, holdMenu } from '../fabric/menu.js'
 import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
-import { assignmentMark } from './assignments.js'
+import { assignmentMark, routeMeter } from './assignments.js'
 import { editor, color, tint, param, get, partName } from './context.js'
 import { showParam } from './readout.js'
 import { live, refresh } from './live.js'
@@ -49,6 +49,7 @@ function field(m, k, node, wrap = true) {
       if (n.title !== title) n.title = title
     })
   }
+  if (m.kind === 'route' && k === 'amount') routeMeter(m, node)
   if (!wrap) return node
   const box = span('setting', node)
   box.dataset.knob = a

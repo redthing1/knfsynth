@@ -240,6 +240,84 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.route-detail.short .trace-strip {
+  display: none;
+}
+.trace-strip {
+  flex: none;
+  align-items: stretch;
+  padding: 5px 8px;
+  gap: 8px;
+  background: var(--knf-canvas);
+  border-bottom: 1px solid var(--knf-edge);
+}
+.trace-reading {
+  flex: none;
+  width: 81px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: 14px 20px;
+  place-items: center;
+  --knf-number-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.trace-result,
+.trace-base {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.control-trace.plot {
+  height: 34px;
+  --ink: var(--knf-playing);
+  cursor: ew-resize;
+}
+.control-trace .trace-cursor {
+  stroke: var(--knf-ink);
+  stroke-width: 1px;
+}
+.trace-result {
+  color: var(--knf-playing);
+}
+.route-input {
+  min-width: 0;
+  flex: 1;
+}
+.route-names,
+.route-contribution {
+  gap: 5px;
+}
+.route-contribution {
+  height: 14px;
+  color: var(--ink);
+}
+.route-rail {
+  flex: 1;
+  height: 3px;
+  background: var(--knf-rail);
+  position: relative;
+}
+.route-rail::before {
+  content: '';
+  position: absolute;
+  inset: -2px 50%;
+  width: 1px;
+  background: var(--knf-off);
+}
+.route-fill {
+  position: absolute;
+  inset: 0 0 0 50%;
+  background: currentColor;
+  transform-origin: left;
+}
+.route-change {
+  width: 74px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .route-lines {
   overflow: auto;
   overscroll-behavior: contain;
@@ -262,7 +340,7 @@
   flex: none;
 }
 .knf .route-item .source {
-  flex: 0 1 101px;
+  flex: 1 1 101px;
   min-width: 50px;
   padding: 0 2px;
   justify-content: flex-start;
@@ -275,8 +353,13 @@
 .route-item .route-count {
   white-space: nowrap;
 }
+@container (width < 390px) {
+  .route-item .route-count {
+    display: none;
+  }
+}
 .knf .route-item .via {
-  flex: 0 1 91px;
+  flex: 1 1 91px;
   min-width: 44px;
   overflow: hidden;
   text-overflow: ellipsis;

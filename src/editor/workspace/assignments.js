@@ -7,6 +7,16 @@ import { reach } from '../model/assignment.js'
 import { editor, get, getSource, tint, val, color } from './context.js'
 import { live, motion } from './live.js'
 
+export function routeMeter(link, node) {
+  const gauge = indicator(node)
+  if (!gauge) return
+  const stroke = editor.session.scopeFor(link)
+  motion(gauge.surface, (info) => {
+    const active = !stroke || stroke === info.scope
+    gauge.show(active ? info.contributions?.[link.id] : undefined)
+  })
+}
+
 function movement(m, key, node, links) {
   const gauge = indicator(node)
   if (!gauge) return
