@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/effects/feedback.hpp"
+#include "knf/dsp/effects/pitch_shift.hpp"
 #include "knf/patch/module.hpp"
 
 #include <memory>
@@ -34,6 +35,9 @@ class delay {
 
     line();
     double read(double delay, unsigned head, unsigned filled, unsigned size) const noexcept;
+    double peek(
+        unsigned tap, double lead, unsigned head, unsigned filled, unsigned size
+    ) const noexcept;
     double follow(
         unsigned tap,
         double target,
@@ -46,6 +50,7 @@ class delay {
   };
 
   line left, right;
+  std::array<tap_pitch, delay_taps::count> listeners;
   std::array<tap_level, delay_taps::count> levels{};
   double after{};
   unsigned head{}, filled{};

@@ -40,6 +40,9 @@ void delay::reset() noexcept {
   head = filled = 0;
   left.heads = right.heads = {};
   levels = {};
+  for (auto& listener : listeners) {
+    listener.reset();
+  }
   guard = {};
   hold = {};
 }
@@ -73,6 +76,17 @@ double delay::line::read(
   const double a = first < filled ? history[first] : 0;
   const double b = second < filled ? history[second] : 0;
   return a + (position - first) * (b - a);
+}
+
+double delay::line::peek(
+    unsigned tap, double lead, unsigned head, unsigned filled, unsigned size
+) const noexcept {
+  const auto& c = heads[tap];
+  const auto at = [&](double time) {
+    return read(std::max(time - lead, 1.), head, filled, size);
+  };
+  const double value = at(c.samples);
+  return c.next ? std::lerp(value, at(c.next), signal::smoothstep(c.blend)) : value;
 }
 
 double delay::line::follow(
@@ -142,12 +156,18 @@ void delay::run(
   const double transition = feedback_hold::step(rate);
   std::array<unsigned, end> active;
   unsigned count = 0;
-  for (unsigned i = 0; i < end; ++i) {
-    if (levels[i].audible() || taps.levels[i].audible()) {
+  for (unsigned i = 0; i <= end; ++i) {
+    if (i != end) {
+      if (!levels[i].audible() && !taps.levels[i].audible()) {
+        left.heads[i] = right.heads[i] = {};
+        if (listeners[i].active()) {
+          listeners[i].reset();
+        }
+        continue;
+      }
       active[count++] = i;
-    } else {
-      left.heads[i] = right.heads[i] = {};
     }
+    listeners[i].set(model[catalog::echo_taps[i].tune], rate);
   }
 
   const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
@@ -157,6 +177,26 @@ void delay::run(
         left.follow(i, std::max(1., left_samples * at), step, tone, index, filled, length),
         right.follow(i, std::max(1., right_samples * at), step, tone, index, filled, length)
     };
+  };
+  // Only the listener changes pitch. Read ahead inside the line so a
+  // window can straddle the beat without adding a second delay to it.
+  const auto listen = [&](unsigned j, sample_pair sound) {
+    auto& voice = listeners[j];
+    if (voice.active()) {
+      // The processed end of the loop is only available up to this frame.
+      const double room = path && target && j == end ? 0 : tap_pitch::lookahead(rate);
+      const double lead = std::min(
+          {room, left.heads[j].distance(length) - 1, right.heads[j].distance(length) - 1}
+      );
+      auto early = sound;
+      if (lead) {
+        early = {
+            left.peek(j, lead, head, filled, length), right.peek(j, lead, head, filled, length)
+        };
+      }
+      sound = voice.process(sound, early, lead, rate, lead ? tone : 1, fade);
+    }
+    return levels[j].pan(sound);
   };
   const auto write = [&](unsigned i, sample_pair delayed, sample_pair send) {
     const sample_pair incoming{audio.left[i], audio.right[i]};
@@ -172,14 +212,15 @@ void delay::run(
     levels[end].approach(taps.levels[end], fade);
     // Move the listener across the inserts, leaving the loop untouched.
     signal::smooth(after, target, fade);
-    auto wet = levels[end].pan(
+    auto wet = listen(
+        end,
         {delayed.left + after * (send.left - delayed.left),
          delayed.right + after * (send.right - delayed.right)}
     );
     sample_pair solo = outlet == first + end ? wet : sample_pair{};
     for (auto j : std::span(active).first(count)) {
       levels[j].approach(taps.levels[j], fade);
-      const auto value = levels[j].pan(read(head, j));
+      const auto value = listen(j, read(head, j));
       wet.left += value.left;
       wet.right += value.right;
       if (outlet == first + j) {

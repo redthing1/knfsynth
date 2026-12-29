@@ -3,6 +3,7 @@ import {
   canDrive,
   delayTaps,
   tapKeys,
+  tapParams,
   motionProcessors,
   drivenContour,
   scansContour,
@@ -79,7 +80,7 @@ export function available(s, m, key) {
 
 export function usesTap(s, m, tap) {
   if (!tap.at || s.val(m, tap.level)) return true
-  return [tap.at, tap.level, tap.pan].some((key) => {
+  return tapParams(tap).some((key) => {
     const id = m.id + '.' + key
     return s.targets.has(id) || s.p.automation?.includes(id)
   })
@@ -90,10 +91,8 @@ export function usesTap(s, m, tap) {
 export function offered(s, m) {
   const fields = Object.keys(defs[m.kind])
   if (m.kind === 'echo') {
-    const active = delayTaps.filter((t) => usesTap(s, m, t))
-    return fields.filter(
-      (key) => !tapKeys.includes(key) || active.some((t) => [t.at, t.level, t.pan].includes(key))
-    )
+    const active = delayTaps.filter((t) => usesTap(s, m, t)).flatMap(tapParams)
+    return fields.filter((key) => !tapKeys.includes(key) || active.includes(key))
   }
   if (!canDrive(m)) return fields
   const active = stackOrder(s.val(m, 'unison'))

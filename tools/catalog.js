@@ -13,6 +13,7 @@ import {
   echoLimit,
   echoOffset,
   delayTaps,
+  tapParams,
   trailBands,
   trailSteps,
   lfoRates,
@@ -213,10 +214,10 @@ inline constexpr double echo_limit_ms = ${echoLimit};
 inline constexpr double echo_offset = ${echoOffset};
 inline constexpr unsigned trail_steps = ${trailSteps};
 inline constexpr param trail_bands[] = {${trailBands.map(({ key }) => 'param::' + snake(key)).join(', ')}};
-struct echo_point { param at, level, pan; };
+struct echo_point { param at, level, pan, tune; };
 inline constexpr echo_point echo_taps[] = {
-${delayTaps.map(({ at, level, pan }) =>
-  '  {' + [at, level, pan].map((key) => 'param::' + snake(key || 'count')).join(', ') + '},'
+${delayTaps.map((tap) =>
+  '  {' + tapParams(tap).map((key) => 'param::' + snake(key || 'count')).join(', ') + '},'
 ).join('\n')}
 };
 inline constexpr double lfo_beats[] = {${Object.values(lfoRates).join(', ')}};

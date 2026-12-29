@@ -384,11 +384,13 @@ export const delayTaps = [1 / 2, 1 / 4, 3 / 4, 1 / 8, 3 / 8, 5 / 8, 7 / 8, 1].ma
     at: position === 1 ? null : 'tapAt' + (i + 1),
     level: 'tapLevel' + (i + 1),
     pan: 'tapPan' + (i + 1),
+    tune: 'tapTune' + (i + 1),
     position
   })
 )
+export const tapParams = ({ at, level, pan, tune }) => [at, level, pan, tune]
 const tapControls = {}
-for (const { name, at, level, pan, position } of delayTaps) {
+for (const { name, at, level, pan, tune, position } of delayTaps) {
   if (at)
     tapControls[at] = {
       ...number(name + ' time', position * 100, 0, 100, '%', 50, { digits: 2 }),
@@ -398,6 +400,7 @@ for (const { name, at, level, pan, position } of delayTaps) {
     }
   tapControls[level] = range(name + ' level', at ? 0 : 100)
   tapControls[pan] = percent(name + ' pan')
+  tapControls[tune] = { ...transpose(name + ' tune', 24), excursion: () => 7 }
 }
 export const tapKeys = Object.keys(tapControls)
 export const tapFields = [...tapKeys, 'tapAfter']

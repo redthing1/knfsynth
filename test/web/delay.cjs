@@ -126,12 +126,30 @@ test('hearing the end after FX shapes the first echo without changing the other 
   assert.equal(pagesFor(delay).pages[pageForField(pagesFor(delay), 0, 'tapAfter')].id, 'taps')
 })
 
+test('tuning an echo changes only that listener, including the end after inserts', () => {
+  const { p, delay } = sound(85)
+  insert(p, delay, 'drive', { drive: 10 })
+  Object.assign(delay, { tapLevel1: 60, tapPan1: 70, tapAfter: 1 })
+  const hear = (tap) => play(p, delay, tap)(20480).samples
+  const repeats = hear('repeats')
+  const end = hear('end')
+  const first = hear('tap 1')
+  delay.tapTune1 = -12
+  const lowered = hear('tap 1')
+  assert.ok(difference(first, lowered) > 0.01)
+  assert.deepEqual(hear('end'), end)
+  delay.tapTune8 = 7
+  assert.ok(difference(hear('end'), end) > 0.01)
+  assert.deepEqual(hear('tap 1'), lowered)
+  assert.deepEqual(hear('repeats'), repeats)
+})
+
 test('moving a tapped rhythm keeps its positions, routes and sparse defaults on disk', () => {
   const { p, delay } = sound(240)
   const original = media.pack(p)
   assert.ok(!Object.keys(original.bus[0]).some((k) => k.startsWith('tap')))
   assert.deepEqual(media.open(original).patch.bus[0], delay)
-  Object.assign(delay, { tapAt2: 60, tapLevel2: 84, tapPan2: -64, tapLevel8: 0 })
+  Object.assign(delay, { tapAt2: 60, tapLevel2: 84, tapPan2: -64, tapTune2: 7, tapLevel8: 0 })
   route(p, 'wheel', delay, 'tapAt2', 20)
   const saved = media.open(media.pack(p)).patch
   assert.deepEqual(saved.bus[0], delay)
@@ -142,10 +160,12 @@ test('moving a tapped rhythm keeps its positions, routes and sparse defaults on 
 test('fractions place taps and only used slots appear in assignment menus', () => {
   const { p, delay } = sound(400)
   route(p, 'wheel', delay, 'tapLevel5', 70)
+  route(p, 'pressure', delay, 'tapTune6', 7)
   const s = new Session(p)
   const m = s.p.bus[0]
   const keys = () => offered(s, m)
   assert.ok(keys().includes('tapPan5'))
+  assert.ok(keys().includes('tapLevel6'))
   assert.ok(!keys().includes('tapPan2'))
   s.update(m, 'tapLevel2', 80)
   const pos = s.param(m, 'tapAt2')
@@ -155,7 +175,7 @@ test('fractions place taps and only used slots appear in assignment menus', () =
   assert.equal(pos.parse('17.3%'), 17.3)
   assert.equal(pos.format(31.2), '31.2 %')
   const layout = pagesFor(m)
-  for (const key of ['tapLevel2', 'tapAt2', 'tapPan2']) {
+  for (const key of ['tapLevel2', 'tapAt2', 'tapPan2', 'tapTune2']) {
     assert.ok(keys().includes(key))
     assert.equal(layout.pages[pageForField(layout, 0, key)].id, 'taps')
   }

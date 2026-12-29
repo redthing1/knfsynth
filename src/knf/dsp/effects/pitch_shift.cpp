@@ -118,6 +118,50 @@ sample_pair pitch_slices::next() noexcept {
   return {std::lerp(a.left, b.left, t), std::lerp(a.right, b.right, t)};
 }
 
+void tap_pitch::reset() noexcept {
+  slices.reset();
+  direct = ahead = {};
+  low = {};
+  mix = interval = 0;
+}
+
+void tap_pitch::set(double semitones, double rate) noexcept {
+  interval = semitones;
+  if (active()) {
+    direct.transient(4, 42, rate);
+    ahead.transient(4, 42, rate);
+  }
+}
+
+sample_pair tap_pitch::process(
+    sample_pair plain, sample_pair early, double advance, double rate, double tone, double fade
+) noexcept {
+  low.left += tone * (early.left - low.left);
+  low.right += tone * (early.right - low.right);
+  // Keep the leading edge on the clock. A click can otherwise fall
+  // between windows when shifting down, or play twice when shifting up.
+  const auto attack = [](follower& f, sample_pair x) {
+    const double rise = f.fraction(std::max(std::abs(x.left), std::abs(x.right)));
+    return signal::smoothstep(signal::unit(1.25 * (rise - .15)));
+  };
+  const double body = 1 - attack(ahead, low);
+  slices.push({body * low.left, body * low.right});
+  if (slices.ready()) {
+    slices.launch(rate, unsigned(std::round(hop * rate)), std::exp2(interval / 12), advance);
+  }
+  auto y = slices.next();
+  const double hit = attack(direct, plain);
+  y.left += hit * plain.left;
+  y.right += hit * plain.right;
+  if (slices.filled() > advance) {
+    signal::smooth(mix, interval != 0, fade);
+  }
+  if (!interval && !mix) {
+    reset();
+  }
+  return {std::lerp(plain.left, y.left, mix), std::lerp(plain.right, y.right, mix)};
+}
+
 // In reverse at +24 st the read position recedes by five samples per frame.
 pitch_shift::pitch_shift() : slices(5 * window + 2 * reach) {}
 
@@ -125,7 +169,7 @@ void pitch_shift::run(const control_values& m, double rate, stereo_block audio) 
   const bool unity = !m.type() && !m.tune() && !m.blur();
   const stereo_levels target(unity ? 0 : m.mix());
   const double slew = signal::response_step(rate, 5);
-  if (slices.empty()) {
+  if (!slices.filled()) {
     mix = target;
   }
   for (unsigned i = 0; i < audio.left.size(); ++i) {

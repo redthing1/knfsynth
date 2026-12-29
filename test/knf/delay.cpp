@@ -1,6 +1,9 @@
 #include "knf/dsp/effects/delay.hpp"
 #include "check.hpp"
 
+#include <complex>
+#include <vector>
+
 using namespace knf;
 using namespace knf::dsp;
 
@@ -88,6 +91,49 @@ void end_tap() {
   CHECK(a.back() == .5f);
 }
 
+void tuned_tap(unsigned rate, double semitones) {
+  auto m = defaults(module_kind::echo);
+  m[param::time] = 160;
+  m[param::spread] = m[param::feedback] = 0;
+  m[param::mix] = 100;
+  const auto& tap = catalog::echo_taps[0];
+  m[tap.at] = 50;
+  m[tap.level] = 100;
+  m[tap.tune] = semitones;
+  m[catalog::echo_taps[delay_taps::end].level] = 0;
+  std::vector<float> a(rate), b(rate);
+  const unsigned spacing = rate / 11;
+  for (unsigned i = 0; i < 3; ++i) {
+    a[i * spacing] = .8f;
+  }
+  for (unsigned i = rate / 3; i < rate; ++i) {
+    a[i] = float(.5 * std::sin(signal::tau * 220 * i / rate));
+  }
+  for (unsigned i = 0; i < rate; ++i) {
+    b[i] = -.5f * a[i];
+  }
+  delay line;
+  line.run(m, rate, 120, {a, b});
+  for (unsigned i = 0; i < 3; ++i) {
+    const unsigned at = i * spacing + rate * 80 / 1000;
+    CHECK(a[at] > .03f);
+    for (unsigned j = at + rate / 1000; j < at + spacing; ++j) {
+      CHECK(std::abs(a[j]) < .002);
+    }
+  }
+  const double hz = 220 * std::exp2(semitones / 12);
+  std::complex<double> note{};
+  double energy = 0;
+  const unsigned n = rate / 5;
+  for (unsigned i = rate - n; i < rate; ++i) {
+    CHECK(a[i] == -2 * b[i]);
+    energy += a[i] * a[i];
+    note += std::polar(double(a[i]), -signal::tau * hz * i / rate);
+  }
+  CHECK(energy > .1 * n);
+  CHECK(2 * std::norm(note) > .999 * energy * n);
+}
+
 void check_freeze() {
   auto m = defaults(module_kind::echo);
   m[param::time] = 40.01;
@@ -156,6 +202,9 @@ double movement(bool jump) {
 
 void check_delay() {
   end_tap();
+  tuned_tap(minimum_rate, -24);
+  tuned_tap(48000, 12);
+  tuned_tap(maximum_rate, 24);
   check_freeze();
   impulse(8000, .1);
   impulse(44100, 3.43);
