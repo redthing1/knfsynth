@@ -58,6 +58,30 @@ test('the contact view finds protected notes in all four surfaces', () => {
   assert.ok(Math.abs(rim - 0.43565) < 0.0001)
 })
 
+test('a point strike and a fingertip find the same nodes on every surface', () => {
+  const m = create('body', 'n1', 'Shell', { strikeMap: 1, position: 25 })
+  for (m.mode of [0, 1, 2, 3]) {
+    const rows = math.resonances(m)
+    for (const [i, mode] of rows.entries()) {
+      const profile = math.strikeProfile(m, i)
+      const power = math.touchProfile(m.mode, i)
+      assert.ok(profile.every((x, j) => Math.abs(x * x - power[j]) < 1e-12))
+      assert.equal(profile[60], mode.strike)
+      assert.equal(mode.level, Math.abs(m.modes.levels[i] * mode.strike))
+    }
+  }
+  m.mode = 2
+  m.partner = 1
+  m.position = 50
+  m.mallet = 70
+  const string = math.resonances(m, 60, true)
+  assert.ok(string[0].strike > 0.8)
+  assert.ok(Math.abs(string[1].strike) < 1e-12)
+  assert.ok(string[2].strike < 0 && string[2].strike > -0.2)
+  assert.equal(string[2].strike, math.strikeProfile(m, 2, 241, true)[120])
+  assert.ok(math.resonances(m)[1].strike > 0.7)
+})
+
 test('the strike, the hand on A and the felt on B have independent effects', () => {
   const m = create('body', 'n1', 'Skins', {
     mode: 2,
@@ -198,6 +222,21 @@ for (const shared of [false, true]) {
     }
   )
 }
+
+test('striking either side of a node launches opposite motion into a single ring', () => {
+  const p = build('Bar')
+  const part = addPart(p, 'noise', 'Tap', '', { level: 25 }, { a: 1, s: 55 })
+  const m = insert(p, part, 'body', { strikeMap: 1, position: 25, mix: 100 })
+  const left = hammer(p, m, 1).probe[0]
+  m.position = 75
+  const right = hammer(p, m, 1).probe[0]
+  assert.ok(left.some((x) => Math.abs(x) > 0.001))
+  assert.ok(left.every((x, i) => x === -right[i]))
+  m.position = 50
+  assert.ok(hammer(p, m, 1).probe[0].every((x) => Math.abs(x) < 1e-12))
+  m.strikeMap = 0
+  assert.ok(hammer(p, m, 1).probe[0].some((x) => Math.abs(x) > 0.0001))
+})
 
 test('two body taps and the mode meters follow stored energy independently of pickup', () => {
   const p = build('Tines')

@@ -25,6 +25,8 @@ int main() {
   pair.base[param::mode] = 2;
   pair.base[param::press] = 62;
   pair.base[param::breadth] = 28;
+  pair.base[param::strike_map] = 1;
+  pair.base[param::mallet] = 32;
   mode_shape shape;
   shape.levels.fill(.6);
   pair.drawing = make_drawing(shape);

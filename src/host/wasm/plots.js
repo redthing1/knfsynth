@@ -257,7 +257,14 @@ export function plots(api) {
   function resonances(m, key = 60, partner = false) {
     set('body', m)
     writeModes(m.modes)
-    return modeList(api.resonances(key, partner), limits.modes, 4)
+    return modeList(api.resonances(key, partner), limits.modes, 5)
+  }
+
+  function surfaceProfile(m, index, count, strike, partner) {
+    set('body', m)
+    const pointer = api.surface_profile(index, count, strike, partner)
+    if (!pointer) throw Error('Invalid contact profile')
+    return values.slice(pointer / 8, pointer / 8 + count)
   }
 
   function modeList(pointer, length, stride = 3) {
@@ -266,7 +273,10 @@ export function plots(api) {
     return Array.from({ length }, (_, i) => {
       const j = start + i * stride
       const mode = { frequency: values[j], decay: values[j + 1], level: values[j + 2] }
-      if (stride === 4) mode.duration = values[j + 3]
+      if (stride === 5) {
+        mode.duration = values[j + 3]
+        mode.strike = values[j + 4]
+      }
       return mode
     })
   }
@@ -599,10 +609,10 @@ export function plots(api) {
     stepTime: api.step_time,
     resonances,
     touchProfile(mode, index, count = 241) {
-      set('body', {mode})
-      const pointer = api.touch_profile(index, count)
-      if (!pointer) throw Error('Invalid contact profile')
-      return values.slice(pointer / 8, pointer / 8 + count)
+      return surfaceProfile({ mode }, index, count, false, false)
+    },
+    strikeProfile(m, index, count = 241, partner = false) {
+      return surfaceProfile(m, index, count, true, partner)
     },
     stringModes(m, key, rate, count) {
       bind()

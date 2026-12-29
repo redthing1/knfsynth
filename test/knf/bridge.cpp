@@ -107,6 +107,48 @@ void pressure_nodes() {
   }
 }
 
+void move_mallet(double rate) {
+  pair rig;
+  rig.m[param::mode] = 2;
+  rig.m[param::partner] = 1;
+  rig.m[param::aim] = 50;
+  rig.m[param::coupling] = 0;
+  rig.m[param::pickup] = 50;
+  rig.m[param::strike_map] = 1;
+  rig.m[param::position] = 0;
+  mode_shape shape;
+  shape.levels.fill(1);
+  rig.drawing = make_drawing(shape);
+
+  // the centre of a drum lines up with the fixed end of its companion string.
+  resonator_state hit;
+  std::array<float, 1> pulse{.01f};
+  hit.run({rig.m, rig.drawing}, 60, rate, pulse);
+  modal_energy first;
+  hit.measure(first);
+  for (unsigned i = 0; i < limits::modes; ++i) {
+    CHECK((first.a[i] > 0) == (i == 0 || i == 3));
+    CHECK(first.b[i] == 0);
+  }
+
+  // moving and widening the tip between hits leaves the stored motion alone.
+  auto still = hit;
+  std::array<float, 96> reference{}, moved{};
+  still.run({rig.m, rig.drawing}, 60, rate, reference);
+  rig.m[param::position] = 50;
+  rig.m[param::mallet] = 55;
+  hit.run({rig.m, rig.drawing}, 60, rate, moved);
+  CHECK(reference == moved);
+
+  pulse[0] = .01f;
+  hit.run({rig.m, rig.drawing}, 60, rate, pulse);
+  modal_energy second;
+  hit.measure(second);
+  CHECK(second.a[1] > 0 && second.b[0] > 0);
+  CHECK(second.b[1] < 1.e-24);
+  CHECK(second.b[2] < second.b[0] * .2);
+}
+
 void touch_after_attack(double rate) {
   pair rig;
   rig.m[param::coupling] = 0;
@@ -220,6 +262,7 @@ void check_bridge() {
   pressure_nodes();
   for (double rate : {8000., 44100., 48000., 96000., 192000., 384000.}) {
     matched_modes(rate);
+    move_mallet(rate);
     touch_after_attack(rate);
   }
   damper();

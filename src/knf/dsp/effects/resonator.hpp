@@ -9,14 +9,16 @@
 
 namespace knf::dsp {
 
+modal_strike strike_for(const control_values&) noexcept;
+
 struct resonance {
-  double frequency, decay, level, loss;
+  double frequency, decay, loss;
 
   double duration() const noexcept;
 };
 
 struct resonator_tuning {
-  double pitch{}, stretch{}, damping{}, decay{}, position{};
+  double pitch{}, stretch{}, damping{}, decay{};
   surface geometry{};
   modal_touch touch;
 
@@ -49,13 +51,14 @@ struct resonator_state {
 
 private:
   struct body {
-    mode_values real{}, imaginary{}, input{};
+    mode_values real{}, imaginary{}, input{}, rolloff{};
     modal_motion motion;
     modal_joint joint;
 
     double tune(
         const resonator_tuning&, const mode_shape&, double rate, bool calibrated
     ) noexcept;
+    void excite(const modal_strike&, surface, const mode_shape&, double rate) noexcept;
     double advance(double sample, double loss, mode_values* monitor = nullptr) noexcept;
   };
 
@@ -70,10 +73,11 @@ private:
   body a, b;
   modal_bridge bridge;
   settings current{};
+  modal_strike mallet;
   mode_shape shape;
   double sample_rate{}, loss{}, aim{-1}, pickup{-1};
 
-  void retune(const settings&, const mode_shape&, double rate) noexcept;
+  void retune(const settings&, const mode_shape&, double rate, const modal_strike&) noexcept;
 };
 
 } // namespace knf::dsp

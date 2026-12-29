@@ -755,31 +755,43 @@ double* mode_input(unsigned axis) KNF_EXPORT(mode_input) {
   }
 }
 
-const double* resonances(double key, bool partner) KNF_EXPORT(resonances) {
-  const auto& m = read(module_kind::body);
+dsp::resonator_tuning body_tuning(const control_values& m, double key, bool partner) noexcept {
   dsp::resonator_tuning tuning(m, key);
-  if (partner) {
-    tuning = tuning.companion(m);
-  }
-  static std::array<double, 4 * limits::modes> view;
+  return partner ? tuning.companion(m) : tuning;
+}
+
+const double* resonances(double key, bool partner) KNF_EXPORT(resonances) {
+  const auto m = read(module_kind::body);
+  const auto tuning = body_tuning(m, key, partner);
+  const auto mallet = dsp::strike_for(m);
+  static std::array<double, 5 * limits::modes> view;
   for (unsigned i = 0; i < limits::modes; ++i) {
     const auto mode = tuning.mode(modes, i);
-    view[4 * i] = mode.frequency;
-    view[4 * i + 1] = mode.decay;
-    view[4 * i + 2] = mode.level;
-    view[4 * i + 3] = mode.duration();
+    const double strike = mallet.drive(tuning.geometry, i);
+    view[5 * i] = mode.frequency;
+    view[5 * i + 1] = mode.decay;
+    view[5 * i + 2] = std::abs(modes.levels[i] * strike);
+    view[5 * i + 3] = mode.duration();
+    view[5 * i + 4] = strike;
   }
   return view.data();
 }
 
-const double* touch_profile(unsigned mode, unsigned count) KNF_EXPORT(touch_profile) {
+const double* surface_profile(
+    unsigned mode, unsigned count, bool strike, bool partner
+) KNF_EXPORT(surface_profile) {
   static std::array<double, 513> shape;
   if (mode >= limits::modes || count > shape.size() || count < 2) {
     return nullptr;
   }
-  const auto geometry = dsp::surface(unsigned(read(module_kind::body).mode()));
+  const auto m = read(module_kind::body);
+  const auto tuning = body_tuning(m, 60, partner);
+  auto mallet = dsp::strike_for(m);
   for (unsigned i = 0; i < count; ++i) {
-    shape[i] = dsp::contact_weight(geometry, mode, double(i) / (count - 1), 0);
+    const double x = double(i) / (count - 1);
+    mallet.position = 100 * x;
+    shape[i] = strike ? mallet.drive(tuning.geometry, mode)
+                      : dsp::contact_weight(tuning.geometry, mode, x, 0);
   }
   return shape.data();
 }

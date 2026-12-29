@@ -282,6 +282,10 @@ const resonatorPitch = {
 }
 
 const geometries = ['String', 'Plate', 'Drum', 'Bell']
+const strikeControls = {
+  strikeMap: choice('Strike map', ['Harmonic', 'Surface']),
+  mallet: { ...range('Mallet'), hint: 'Width of the strike' }
+}
 const touchControls = {
   spot: { ...range('Point', 50), hint: 'Where the hand touches body A' },
   press: { ...range('Press'), hint: 'Damp the motion at this point' },
@@ -764,7 +768,8 @@ const defs = {
     position: range('Strike', 30),
     mix: range('Mix', 88),
     ...bridgeControls,
-    ...touchControls
+    ...touchControls,
+    ...strikeControls
   },
   amp: {
     on: toggle,
@@ -1335,7 +1340,11 @@ const optionalPorts = {
   ],
   string: ['stiffness'],
   drive: ['tilt', ...driveHarmonics],
-  body: [...Object.keys(bridgeControls), ...Object.keys(touchControls)],
+  body: [
+    ...Object.keys(bridgeControls),
+    ...Object.keys(touchControls),
+    ...Object.keys(strikeControls)
+  ],
   filter: ['trim', ...Object.keys(vowelControls)],
   edge: ['load'],
   transistor: ['feedback'],
@@ -1515,6 +1524,7 @@ export {
   peakControls,
   warpControls,
   pullControls,
+  strikeControls,
   touchControls,
   bridgeControls,
   audioLinks,

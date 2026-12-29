@@ -7,6 +7,14 @@ enum class surface { string, plate, drum, bell };
 
 double contact_weight(surface, unsigned mode, double position, double width) noexcept;
 
+struct modal_strike {
+  double position{}, width{};
+  bool mapped{};
+
+  double drive(surface, unsigned mode) const noexcept;
+  bool operator==(const modal_strike&) const = default;
+};
+
 struct modal_touch {
   double loss{}, position{}, width{};
   bool uniform{};

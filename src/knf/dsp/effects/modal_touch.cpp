@@ -11,7 +11,11 @@ namespace {
 // each radial mode is J_order(root * radius) along one antinode.
 // tabulate once at compile time, away from the audio thread.
 constexpr unsigned intervals = 192;
-using radial_mode = std::array<float, intervals + 1>;
+
+struct radial_mode {
+  double root;
+  std::array<float, intervals + 1> level;
+};
 
 consteval double bessel(unsigned order, double x) {
   const double half = x / 2;
@@ -28,14 +32,14 @@ consteval double bessel(unsigned order, double x) {
 }
 
 consteval radial_mode radial(unsigned order, double root) {
-  radial_mode table{};
+  radial_mode table{root, {}};
   double peak = 0;
   for (unsigned i = 0; i < intervals; ++i) {
     const double value = bessel(order, root * i / intervals);
-    table[i] = float(value);
+    table.level[i] = float(value);
     peak = std::max(peak, std::max(value, -value));
   }
-  for (auto& sample : table) {
+  for (auto& sample : table.level) {
     sample = float(sample / peak);
   }
   return table;
@@ -52,22 +56,45 @@ constexpr radial_mode membrane[]{
     radial(2, 8.417244140)
 };
 
-double radial_power(const radial_mode& mode, double radius) noexcept {
+double radial_level(const radial_mode& mode, double radius) noexcept {
   const double at = radius * intervals;
   const auto i = std::min(unsigned(at), intervals - 1);
-  const double level = mode[i] + (at - i) * (double(mode[i + 1]) - mode[i]);
-  return level * level;
+  const auto& samples = mode.level;
+  return samples[i] + (at - i) * (double(samples[i + 1]) - samples[i]);
+}
+
+struct displacement {
+  double level, wave_number;
+};
+
+displacement at_point(surface shape, unsigned i, double position) noexcept {
+  if (shape == surface::drum) {
+    return {radial_level(membrane[i], position), membrane[i].root};
+  }
+
+  // half-waves along the long axis of a plate and around half the bell.
+  constexpr unsigned plate[]{1, 2, 3, 1, 2, 4, 3, 4};
+  constexpr unsigned bell[]{2, 2, 3, 3, 4, 5, 6, 7};
+  const bool rim = shape == surface::bell;
+  const unsigned n = rim ? bell[i] : shape == surface::plate ? plate[i] : i + 1;
+  const double wave = signal::sine(.5 * n * position + (rim ? .25 : 0.));
+  return {wave, signal::pi * n};
+}
+
+displacement harmonic(unsigned i, double position) noexcept {
+  const double wave = signal::sine(.005 * (i + 1) * (1 + position * .98));
+  return {.12 + .88 * std::abs(wave), signal::pi * (i + 1)};
 }
 
 double membrane_weight(unsigned i, double middle, double half) noexcept {
   const auto& mode = membrane[i];
-  if (half < 1.e-8) {
-    return radial_power(mode, middle);
-  }
-
   // integrate squared displacement across the finger with a six-point Gauss rule.
+  const auto power = [&](double x) {
+    const double wave = radial_level(mode, x);
+    return wave * wave;
+  };
   const auto both = [&](double x) {
-    return radial_power(mode, middle + half * x) + radial_power(mode, middle - half * x);
+    return power(middle + half * x) + power(middle - half * x);
   };
   return .2339569672863455 * both(.2386191860831969) +
          .1803807865240693 * both(.6612093864662645) +
@@ -81,7 +108,11 @@ double loss_rate(double pressure) noexcept {
 } // namespace
 
 double contact_weight(surface shape, unsigned i, double position, double width) noexcept {
-  // on a bell the two ends of the ruler are the same point in the mode pattern.
+  if (width < 1.e-8) {
+    const double wave = at_point(shape, i, position).level;
+    return wave * wave;
+  }
+  // a bell repeats its displacement power after a half turn.
   const bool rim = shape == surface::bell;
   const double left = rim ? position - width / 2 : std::max(0., position - width / 2);
   const double right = rim ? position + width / 2 : std::min(1., position + width / 2);
@@ -95,18 +126,22 @@ double contact_weight(surface shape, unsigned i, double position, double width) 
                  membrane_weight(i, middle + .5 * half, .5 * half));
   }
 
-  // half-waves along the long axis of a plate and around half the bell.
-  constexpr unsigned plate[]{1, 2, 3, 1, 2, 4, 3, 4};
-  constexpr unsigned bell[]{2, 2, 3, 3, 4, 5, 6, 7};
-  const unsigned n = rim ? bell[i] : shape == surface::plate ? plate[i] : i + 1;
-  const double wave = signal::sine(.5 * n * middle + (rim ? .25 : 0.));
-  if (right - left < 1.e-8) {
-    return wave * wave;
+  // the mean of sin² over an interval tends to 1/2 as the contact broadens.
+  const auto [wave, k] = at_point(shape, i, middle);
+  const double span = k * (right - left);
+  return .5 + (wave * wave - .5) * (std::sin(span) / span);
+}
+
+double modal_strike::drive(surface shape, unsigned i) const noexcept {
+  const auto [wave, k] = mapped ? at_point(shape, i, position * .01) : harmonic(i, position);
+  if (!width) {
+    return wave;
   }
 
-  // the mean of sin² over an interval tends to 1/2 as the contact broadens.
-  const double span = signal::pi * n * (right - left);
-  return .5 + (wave * wave - .5) * (std::sin(span) / span);
+  // a soft tip spreads the signed impulse over the surface. match the
+  // variance of a flat pad (width²/12) and preserve each mode's nodes.
+  const double span = k * width;
+  return wave * std::exp(-span * span / 24);
 }
 
 modal_touch modal_touch::point(double pressure, double at, double span) noexcept {
