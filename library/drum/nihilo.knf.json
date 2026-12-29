@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Nihilo",
   "device": "Drum",
-  "serial": 569,
+  "serial": 576,
   "parts": [
     {
       "id": "n16",
@@ -3561,6 +3561,24 @@
       "color": "violet"
     },
     {
+      "id": "n570",
+      "kind": "macro",
+      "name": "Duck",
+      "value": 0,
+      "color": "gold"
+    },
+    {
+      "id": "n571",
+      "kind": "follower",
+      "name": "Kick level",
+      "on": 1,
+      "a": 3,
+      "r": 182,
+      "sense": 10,
+      "color": "pink",
+      "listen": "n16"
+    },
+    {
       "id": "n403",
       "kind": "contour",
       "name": "Drop",
@@ -3868,6 +3886,16 @@
       "division": 5,
       "bend": 0,
       "color": "violet"
+    },
+    {
+      "id": "n572",
+      "kind": "combine",
+      "name": "Depth",
+      "on": 1,
+      "operation": 4,
+      "left": 0,
+      "right": 0,
+      "color": "lime"
     }
   ],
   "links": [
@@ -4532,21 +4560,6 @@
       "via": ""
     },
     {
-      "id": "n568",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
-      "scale": 0,
-      "viaAmount": 100,
-      "follow": 0,
-      "from": "wheel",
-      "to": "n563",
-      "key": "feedback",
-      "amount": 17,
-      "via": ""
-    },
-    {
       "id": "n569",
       "kind": "route",
       "name": "Route",
@@ -4560,6 +4573,66 @@
       "key": "drive",
       "amount": 6,
       "via": ""
+    },
+    {
+      "id": "n573",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n570",
+      "to": "n572",
+      "key": "left",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n574",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "wheel",
+      "to": "n572",
+      "key": "right",
+      "amount": 100,
+      "via": ""
+    },
+    {
+      "id": "n575",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n571",
+      "to": "n543",
+      "key": "level",
+      "amount": -87,
+      "via": "n572"
+    },
+    {
+      "id": "n576",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n571",
+      "to": "n544",
+      "key": "level",
+      "amount": -64,
+      "via": "n572"
     }
   ],
   "local": {
@@ -11711,6 +11784,169 @@
     "n1",
     "n2",
     "n3",
-    "n4"
+    "n4",
+    "n570"
+  ],
+  "views": [
+    {
+      "name": "Kick",
+      "pad": "n5",
+      "fields": [
+        "n17.level",
+        "n18.pitch",
+        "n17.duration",
+        "n18.level",
+        "n19.level",
+        "n570.value",
+        "n571.r"
+      ]
+    },
+    {
+      "name": "Snare",
+      "pad": "n6",
+      "fields": [
+        "n21.level",
+        "n22.pitch",
+        "n21.duration",
+        "n22.level",
+        "n23.level",
+        "n25.wait",
+        "n25.level"
+      ]
+    },
+    {
+      "name": "Rim",
+      "pad": "n7",
+      "fields": [
+        "n28.level",
+        "n29.pitch",
+        "n29.touch",
+        "n29.stretch",
+        "n28.pan"
+      ]
+    },
+    {
+      "name": "Tick",
+      "pad": "n8",
+      "fields": [
+        "n31.level",
+        "n32.pitch",
+        "n32.touch",
+        "n32.stretch",
+        "n31.pan"
+      ]
+    },
+    {
+      "name": "Dive",
+      "pad": "n11",
+      "fields": [
+        "n399.level",
+        "n399.pitch",
+        "n399.duration",
+        "n400.shape",
+        "n401.level",
+        "n402.level",
+        "n411.level"
+      ]
+    },
+    {
+      "name": "Zap",
+      "pad": "n12",
+      "fields": [
+        "n415.level",
+        "n415.pitch",
+        "n415.duration",
+        "n416.shape",
+        "n417.level",
+        "n418.level",
+        "n427.level"
+      ]
+    },
+    {
+      "name": "Flick",
+      "pad": "n13",
+      "fields": [
+        "n431.level",
+        "n431.pitch",
+        "n431.duration",
+        "n432.shape",
+        "n433.level",
+        "n434.level",
+        "n443.level"
+      ]
+    },
+    {
+      "name": "Pulse",
+      "pad": "n9",
+      "fields": [
+        "n272.level",
+        "n273.pitch",
+        "n273.touch",
+        "n272.duration",
+        "n272.length",
+        "n272.pan"
+      ]
+    },
+    {
+      "name": "Knock",
+      "pad": "n14",
+      "fields": [
+        "n275.level",
+        "n276.pitch",
+        "n276.touch",
+        "n275.duration",
+        "n275.length",
+        "n275.pan"
+      ]
+    },
+    {
+      "name": "Skip",
+      "pad": "n15",
+      "fields": [
+        "n278.level",
+        "n279.pitch",
+        "n279.touch",
+        "n278.duration",
+        "n278.length",
+        "n278.pan"
+      ]
+    },
+    {
+      "name": "Roll",
+      "pad": "n10",
+      "fields": [
+        "n281.level",
+        "n282.pitch",
+        "n281.duration",
+        "n282.level",
+        "n283.level",
+        "n283.touch"
+      ]
+    },
+    {
+      "name": "Ducking",
+      "pad": "n5",
+      "fields": [
+        "n570.value",
+        "n571.sense",
+        "n571.a",
+        "n571.r",
+        "n575.amount",
+        "n576.amount"
+      ]
+    },
+    {
+      "name": "Groove",
+      "pad": "n11",
+      "fields": [
+        "n1.value",
+        "n2.value",
+        "n3.value",
+        "n4.value",
+        "n570.value",
+        "n543.level",
+        "n544.level"
+      ]
+    }
   ]
 }
