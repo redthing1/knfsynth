@@ -46,6 +46,61 @@ test('a new send previews either its return or the mix and commits exactly that 
   assert.deepEqual(s.p, before)
 })
 
+test('changing either end keeps one send with both strokes and its modulation', () => {
+  const s = sound('kit')
+  const b = s.p.parts.find((b) => b.name === 'Wires')
+  s.select(b.pad, 'B')
+  const lane = groups.addReturn(s.p, 'Hall', [], 'room')
+  const wire = groups.send(s.p, b, lane, { level: 18, on: 0 })
+  const from = b.sources[0].id
+  const link = route(s.p, 'velocity', wire, 'level', 12)
+  s.p.local[s.local] = { ...s.p.local[s.local], [wire.id + '.level']: 51, [wire.id + '.on']: 1 }
+  const start = copy(s.p)
+
+  const move = sendChoice(s, [b], { from }, { lane, moving: wire })
+  const trial = move.hear(true)
+  assert.equal(trial.monitor, lane.id)
+  assert.deepEqual(start, s.p)
+  assert.equal(move.commit(), wire)
+  assert.deepEqual(trial.patch, s.p)
+  assert.equal(s.val(wire, 'level'), 51)
+  assert.equal(groups.feed(b, lane), undefined)
+  assert.equal(groups.feed(b, lane, { from }), wire)
+  assert.equal(sendChoice(s, [b], { from }, { lane, moving: wire }).current, true)
+
+  const delay = sendChoice(s, [b], wire, { kind: 'echo', moving: wire })
+  const heard = delay.hear()
+  assert.equal(delay.commit(), wire)
+  assert.deepEqual(s.p, heard.patch)
+  assert.notEqual(wire.to, lane.id)
+  assert.equal(wire.from, from)
+  assert.equal(link.to, wire.id)
+  assert.equal(s.val(wire, 'on'), 1)
+  s.select(b.pad, 'A')
+  assert.equal(s.val(wire, 'on'), 0)
+  assert.equal(s.val(wire, 'level'), 18)
+  s.undo()
+  assert.deepEqual(s.p, trial.patch)
+  s.undo()
+  assert.deepEqual(s.p, start)
+})
+
+test('moving a send rejects a duplicate and leaves the other copy alone', () => {
+  const s = sound('init')
+  const b = s.p.parts[0]
+  const lane = groups.addReturn(s.p, 'Space', [], 'echo')
+  const moving = groups.send(s.p, b, lane)
+  const source = { from: b.sources[0].id }
+  const second = groups.send(s.p, b, lane, source)
+  const start = copy(s.p)
+  assert.ok(!groups.accepts(b, lane, source, moving))
+  assert.ok(groups.accepts(b, lane, source, second))
+  const clash = sendChoice(s, [b], source, { lane, moving })
+  assert.throws(() => clash.hear(), /unused/)
+  assert.throws(() => clash.commit(), /unused/)
+  assert.deepEqual(s.p, start)
+})
+
 test('a source send can audition and join a return on just the alternate stroke', () => {
   const s = sound('kit')
   const b = s.p.parts.find((b) => b.name === 'Wires')

@@ -96,14 +96,28 @@ function send(p, b, lane, settings = {}) {
   return m
 }
 
-const available = (p, b, source = {}) =>
-  targets(p).filter((lane) => (source.from || lane.id !== b.output) && !feed(b, lane, source))
+function accepts(b, lane, input, moving) {
+  if (!input.from && lane.id === b.output) return false
+  const existing = feed(b, lane, input)
+  return !existing || existing === moving
+}
 
-function move(p, b, m, lane) {
+const available = (p, b, input = {}) => targets(p).filter((lane) => accepts(b, lane, input))
+
+// Reconnect the same wire so both strokes, control lanes and depths travel with it.
+function move(p, b, m, lane, input = m) {
   check(p, [b], lane)
-  if (!b.sends?.includes(m) || !available(p, b, m).includes(lane))
+  if (!b.sends?.includes(m) || !accepts(b, lane, input, m))
     throw Error('Choose an unused output group')
+  const { from, outlet } = input
+  if (from && !b.sources.some((source) => source.id === from))
+    throw Error('Choose a source in this part')
+  if (from) m.from = from
+  else delete m.from
+  if (outlet) m.outlet = outlet
+  else delete m.outlet
   m.to = lane.id
+  return m
 }
 
 function setMembers(
@@ -197,6 +211,7 @@ export const groups = {
   senders,
   connections,
   available,
+  accepts,
   move,
   canAdd,
   returnStage,

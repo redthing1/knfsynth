@@ -87,15 +87,32 @@ function choice(session, owner, name, apply, path) {
 
 // the return is part of the candidate, including its wet path and any
 // stroke-specific power. auditioning must not reserve ids in the live patch.
-export function sendChoice(s, parts, input, { lane, kind }) {
+export function sendChoice(s, parts, input, { lane, kind, moving }) {
   const first = parts.find((b) => b.pad === s.pad) || parts[0]
-  const existing = lane && parts.every((b) => groups.feed(b, lane, input))
-  const title = lane ? 'Send to ' + lane.name : 'Add ' + labels[kind] + ' send'
+  if (moving && (parts.length !== 1 || !first.sends?.includes(moving)))
+    throw Error('Choose a send in this part')
+  const existing =
+    lane &&
+    parts.every((b) => {
+      const wire = groups.feed(b, lane, input)
+      return moving ? wire === moving : wire
+    })
+  const title = moving
+    ? 'Move send'
+    : lane
+      ? 'Send to ' + lane.name
+      : 'Add ' + labels[kind] + ' send'
 
   function apply(p) {
     const target = lane
       ? lookup(p, lane.id)
       : groups.addReturn(p, labels[kind] + ' return', [], kind)
+    if (moving) {
+      const b = p.parts.find((b) => b.id === first.id)
+      const send = b.sends.find((m) => m.id === moving.id)
+      return groups.move(p, b, send, target, input)
+    }
+
     let selected
     for (const part of parts) {
       const b = p.parts.find((b) => b.id === part.id)
