@@ -19,8 +19,6 @@ class divider {
   weights blend{};
   bool ready{};
 
-  void approach(const weights&, double step) noexcept;
-
 public:
   void widen() noexcept {
     low[1] = low[0];
@@ -36,7 +34,17 @@ public:
       buffers second
   ) noexcept;
 
-  // An individual branch can take either signal or the original input.
+  static std::complex<double> response(double cut, double frequency, double rate) noexcept;
+};
+
+// Each branch only needs to remember how much of each stream it hears.
+class branch_input {
+  using buffers = std::span<sample_block* const>;
+  using weights = std::array<double, 3>;
+  weights blend{};
+  bool ready{};
+
+public:
   void select(
       unsigned port,
       double rate,
@@ -46,8 +54,6 @@ public:
       buffers first,
       buffers second
   ) noexcept;
-
-  static std::complex<double> response(double cut, double frequency, double rate) noexcept;
 };
 
 } // namespace knf::dsp

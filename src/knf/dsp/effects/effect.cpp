@@ -33,9 +33,9 @@ struct return_gain {
   ) noexcept;
 };
 
-struct return_path {
+template <class Input> struct return_path {
   std::array<return_gain, 2> gain;
-  divider input;
+  Input input;
 };
 
 void return_gain::combine(
@@ -177,8 +177,10 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<string_state>(count);
   } else if (kind == module_kind::body) {
     states.prepare<pair<resonator_state>>(count);
-  } else if (is_mixer(kind) || kind == module_kind::lane) {
-    states.prepare<return_path>(count);
+  } else if (kind == module_kind::parallel) {
+    states.prepare<return_path<divider>>(count);
+  } else if (kind == module_kind::groups || kind == module_kind::lane) {
+    states.prepare<return_path<branch_input>>(count);
   } else {
     states.prepare<pair<drive_state>>(count);
   }
@@ -188,9 +190,11 @@ void effect::widen(unsigned slot) noexcept {
   states.visit(
       slot,
       []<typename T>(pair<T>& sides) { sides[1] = sides[0]; },
-      [](return_path& path) {
+      []<class Input>(return_path<Input>& path) {
         path.gain[1] = path.gain[0];
-        path.input.widen();
+        if constexpr (std::is_same_v<Input, divider>) {
+          path.input.widen();
+        }
       },
       [](filter_slot& filter) {
         filter.current.widen();
@@ -285,7 +289,7 @@ void effect::process(
           shaper.run(m, rate, audio);
         });
       },
-      [&](return_path& path) {
+      [&]<class Input>(return_path<Input>& path) {
         for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
           std::span<const float> source{block.source[ch]->data(), block.frames};
           path.gain[ch].combine(m, rate, block.samples(ch), source, block.measure);
@@ -336,13 +340,17 @@ double effect::control_output(unsigned slot) const noexcept {
   return states.get<compressor>(slot).reduction();
 }
 
-divider& effect::input(unsigned slot) noexcept {
-  return states.get<return_path>(slot).input;
+divider& effect::split(unsigned slot) noexcept {
+  return states.get<return_path<divider>>(slot).input;
+}
+
+branch_input& effect::branch(unsigned slot) noexcept {
+  return states.get<return_path<branch_input>>(slot).input;
 }
 
 return_peaks effect::take_return(unsigned slot) noexcept {
   return_peaks mix;
-  for (auto& gain : states.get<return_path>(slot).gain) {
+  for (auto& gain : states.get<return_path<branch_input>>(slot).gain) {
     const auto peaks = std::exchange(gain.peaks, {});
     mix.include(peaks.input, peaks.output);
   }

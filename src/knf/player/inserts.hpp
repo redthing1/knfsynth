@@ -266,7 +266,7 @@ private:
       const auto wet = rows[&node - first].channels();
       const auto second = rows[dry_row].channels();
       const bool divided =
-          !grouped && node.processor.input(io.slot).render(
+          !grouped && node.processor.split(io.slot).render(
                           read(node.controls).values, io.rate, io.frames, audio, wet, second
                       );
       for (auto lanes = paths; !lanes.empty();) {
@@ -279,7 +279,7 @@ private:
         }
         if (divided) {
           const auto side = unsigned(read(lane.controls).values.input());
-          lane.processor.input(io.slot).select(
+          lane.processor.branch(io.slot).select(
               side, io.rate, io.frames, result.channels(), audio, wet, second
           );
         } else {

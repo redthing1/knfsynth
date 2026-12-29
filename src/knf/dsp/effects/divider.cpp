@@ -7,14 +7,8 @@ double prewarp(double hz, double rate) noexcept {
   return std::tan(signal::pi * std::min(hz / rate, .48));
 }
 
-} // namespace
-
-std::complex<double> divider::response(double cut, double frequency, double rate) noexcept {
-  return 1. / std::complex{1., std::tan(signal::pi * frequency / rate) / prewarp(cut, rate)};
-}
-
 // Move all weights together, even when a second edit interrupts a fade.
-void divider::approach(const weights& target, double step) noexcept {
+template <typename T> void approach(T& blend, const T& target, double step) noexcept {
   double remaining = 0;
   for (unsigned k = 0; k < blend.size(); ++k) {
     remaining = std::max(remaining, std::abs(target[k] - blend[k]));
@@ -28,7 +22,13 @@ void divider::approach(const weights& target, double step) noexcept {
   }
 }
 
-void divider::select(
+} // namespace
+
+std::complex<double> divider::response(double cut, double frequency, double rate) noexcept {
+  return 1. / std::complex{1., std::tan(signal::pi * frequency / rate) / prewarp(cut, rate)};
+}
+
+void branch_input::select(
     unsigned port,
     double rate,
     unsigned frames,
@@ -46,7 +46,7 @@ void divider::select(
   }
   unsigned i = 0;
   for (; i < frames && blend != target; ++i) {
-    approach(target, signal::switch_step(rate));
+    approach(blend, target, signal::switch_step(rate));
     for (unsigned ch = 0; ch < input.size(); ++ch) {
       (*output[ch])[i] = float(
           blend[0] * (*input[ch])[i] + blend[1] * (*first[ch])[i] + blend[2] * (*second[ch])[i]
@@ -101,7 +101,7 @@ bool divider::render(
   for (unsigned i = 0; i < frames; ++i) {
     amount = std::clamp(divided, amount - step, amount + step);
     if (blend != target) {
-      approach(target, step);
+      approach(blend, target, step);
     }
     const auto [bands, hit, mid, picked] = blend;
     const double scale = 1 / (1 + amount);
