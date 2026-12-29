@@ -175,11 +175,13 @@ inline double gate_length(
 
 struct envelope {
   const control_values& settings;
-  double gate, decay, release;
+  double gate, attack, ease, decay, release;
 
   envelope(const control_values& values, double gate_ms) noexcept
-      : settings(values), gate(gate_ms), decay(factor(values.curve())),
-        release(factor(std::min(-8., values.curve()))) {}
+      : settings(values), gate(gate_ms),
+        attack(values.attack_bend() ? factor(values.attack_bend()) : 1),
+        ease(values.ease() * .01), decay(factor(values.curve())),
+        release(factor(values.release_bend())) {}
 
   double operator()(double ms) const noexcept {
     return ms < gate ? held(ms) : releasing(ms, held(gate));
@@ -208,7 +210,9 @@ private:
     const double sustain = settings.s() * .01;
     double level = sustain;
     if (elapsed < settings.a()) {
-      level = elapsed / settings.a();
+      const double progress = elapsed / settings.a();
+      const double rise = attack == 1 ? progress : bend(progress, attack);
+      return rise + ease * (smoothstep(rise) - rise);
     } else if (elapsed < settings.a() + settings.d()) {
       const double progress = (elapsed - settings.a()) / settings.d();
       level += (1 - sustain) * bend(1 - progress, decay);

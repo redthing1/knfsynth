@@ -202,6 +202,22 @@ test('the inspector handles a full chain and recovers from an invalid connection
   assert.deepEqual(preview(), before)
 })
 
+test('an eased attack releases from the played level with its own curvature', () => {
+  const env = { a: 100, d: 100, s: 50, r: 80, curve: -40, releaseBend: 0 }
+  const at = (t, gate, extra = {}) =>
+    math.traceEnvelope({ ...env, ...extra }, (sample) => sample(t, gate))
+  assert.equal(at(25, 100), 0.25)
+  assert.ok(at(25, 100, { attackBend: 47 }) > 0.5)
+  assert.ok(at(70, 100, { attackBend: -47 }) < 0.5)
+  const quarter = at(25, 25, { ease: 100 })
+  assert.equal(quarter, 0.15625)
+  assert.equal(at(65, 25, { ease: 100 }), quarter / 2)
+  assert.equal(at(65, 25, { ease: 100, curve: 80 }), quarter / 2)
+  assert.ok(at(65, 25, { ease: 100, releaseBend: -60 }) < quarter / 2)
+  assert.equal(at(150, 300), at(150, 300, { releaseBend: 70 }))
+  assert.equal(at(105, 25, { ease: 100, releaseBend: 70 }), 0)
+})
+
 test('the ruler, the envelope head and the spectrum use one part clock', () => {
   const session = new Session(library.get('init').open().patch)
   const layer = session.p.parts[0]

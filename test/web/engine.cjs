@@ -638,6 +638,29 @@ test('Busy engine changes under a held chord stay finite and preserve the transp
   }
 })
 
+test('earlier amp and envelope shapes keep their shared and per-stroke release bends', () => {
+  const p = library.get('emptyKit').open().patch
+  const { amp, pad } = p.parts[0]
+  const env = addMod(p, 'env', 'Motion')
+  for (const m of [amp, env]) {
+    delete m.attackBend
+    delete m.ease
+    delete m.releaseBend
+  }
+  amp.curve = -47
+  env.curve = 14
+  p.local[pad + 'B'] = { [amp.id + '.curve']: -13 }
+  const opened = media.open(p).patch
+  assert.equal(opened.parts[0].amp.releaseBend, -47)
+  assert.equal(opened.parts[0].amp.attackBend, 0)
+  assert.equal(opened.mods.at(-1).releaseBend, -8)
+  assert.equal(opened.local[pad + 'B'][amp.id + '.releaseBend'], -13)
+  const shape = { attackBend: -24, ease: 64, releaseBend: 36 }
+  Object.assign(opened.parts[0].amp, shape)
+  const next = media.open(opened).patch
+  assert.deepEqual(next.parts[0].amp, opened.parts[0].amp)
+})
+
 test('Releasing a key before a zero-sustain decay ends still permits the full release', () => {
   const p = library.get('init').open().patch,
     b = p.parts[0]

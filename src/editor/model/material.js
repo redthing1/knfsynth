@@ -189,6 +189,15 @@ function fillDefaults(p) {
           if (Array.isArray(stroke[id])) stroke[id] = normalize(stroke[id])
         }
       }
+      if ((model.kind === 'amp' || model.kind === 'env') && !Object.hasOwn(model, 'releaseBend')) {
+        model.releaseBend = documents.inheritedRelease(model.curve)
+        const key = model.id + '.curve'
+        const target = model.id + '.releaseBend'
+        for (const stroke of Object.values(model.locals || p.local)) {
+          if (Object.hasOwn(stroke, key) && !Object.hasOwn(stroke, target))
+            stroke[target] = documents.inheritedRelease(stroke[key])
+        }
+      }
       for (const key of optionalPorts[model.kind] || []) {
         if (!Object.hasOwn(model, key)) model[key] = defs[model.kind][key].initial
       }

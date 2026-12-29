@@ -96,6 +96,7 @@ export function reader(api) {
   return {
     check,
     checkEdit,
+    inheritedRelease: api.inherited_release,
     open: (file) => read(file, false),
     collect: (rows) => read(rows, true)
   }

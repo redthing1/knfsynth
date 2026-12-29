@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <charconv>
 
+double knf::document::inherited_release(double decay) noexcept {
+  return std::min(-8., decay);
+}
+
 namespace knf::document::detail {
 module_kind kind_of(value item) {
   const auto name = string(get(item, "kind"));
@@ -93,7 +97,7 @@ drawing_data side::material(const module_spec& spec, stroke scope, value data) {
   );
 }
 
-void side::apply(module_spec& spec, node_id pad, overrides& edits) {
+void side::apply(module_spec& spec, node_id pad, overrides& edits, bool inherit_release) {
   const auto it = edits.find(spec.id);
   if (it == edits.end()) {
     return;
@@ -116,6 +120,20 @@ void side::apply(module_spec& spec, node_id pad, overrides& edits) {
       const auto i = unsigned(field - ports(spec.kind()).data());
       const double v = number(change.data, "Invalid stroke value");
       check(spec.set(i, change.scope, v), "Invalid stroke value");
+    }
+  }
+  if (inherit_release) {
+    const auto index = unsigned(port(spec.kind(), "releaseBend") - ports(spec.kind()).data());
+    for (const auto& change : it->second) {
+      if (change.key != "curve") {
+        continue;
+      }
+      const auto here = [&](const setting& entry) {
+        return change.scope == entry.scope && entry.key == "releaseBend";
+      };
+      if (std::none_of(it->second.begin(), it->second.end(), here)) {
+        spec.set(index, change.scope, inherited_release(spec.values(change.scope).curve()));
+      }
     }
   }
   edits.erase(it);
@@ -141,7 +159,13 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
     spec.drawing = material(spec, stroke::shared, get(data, key));
   }
 
-  apply(spec, pad, edits);
+  const bool inherited = (spec.kind() == module_kind::amp || spec.kind() == module_kind::env) &&
+                         !get(data, "releaseBend");
+  if (inherited) {
+    spec.base[param::release_bend] = inherited_release(spec.base.curve());
+  }
+
+  apply(spec, pad, edits, inherited);
   check(spec.valid(), reason(spec.kind()));
 }
 

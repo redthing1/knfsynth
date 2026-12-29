@@ -68,6 +68,9 @@ const char* validate(
 );
 const char* collect(std::string_view list, recordings&);
 
+// before independent curves, key-up followed the decay up to a fixed ceiling.
+double inherited_release(double decay) noexcept;
+
 // a live editor has already collected its samples. edits name the same nodes,
 // drawings and recordings as the full file, without retransmitting the pcm.
 struct drawing_batch {

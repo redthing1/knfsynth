@@ -119,7 +119,10 @@ const env = {
   d: time('Decay', 280),
   s: range('Sustain', 68),
   r: time('Release', 140, 9000),
-  curve: percent('Bend', -35)
+  curve: percent('Decay bend', -35),
+  attackBend: percent('Attack bend'),
+  ease: { ...range('Attack ease'), hint: 'Round the attack into an S curve' },
+  releaseBend: percent('Release bend', -35)
 }
 const sync = { ...flag('Beat sync', 0), format: (v) => (v ? 'Beats' : 'ms') }
 const scan = {
@@ -740,12 +743,13 @@ const bandEdges = [
 ]
 
 // these ports were added within version 1. earlier documents use their catalog defaults.
+const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
   main: ['floor', 'restrike', 'cutAt'],
-  amp: ['duration', 'pitch'],
-  env: ['clock'],
+  amp: ['duration', 'pitch', ...envelopeBends],
+  env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift'],
   route: ['follow'],
   repeat: ['channel', 'playback'],

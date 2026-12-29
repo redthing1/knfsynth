@@ -30,6 +30,10 @@ const char* check(unsigned mode) KNF_EXPORT(check) {
   return document::validate(data, mode == 1 ? &decoded : nullptr, &converted);
 }
 
+double inherited_release(double decay) KNF_EXPORT(inherited_release) {
+  return document::inherited_release(decay);
+}
+
 const char* converted_file() KNF_EXPORT(converted_file) {
   return converted.empty() ? nullptr : converted.c_str();
 }
