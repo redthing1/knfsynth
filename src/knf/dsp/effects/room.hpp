@@ -8,6 +8,32 @@
 
 namespace knf::dsp {
 
+// A shoebox room. The first six returns travel straight from the
+// source to a wall and then to the listener, outside the diffuse loop.
+struct room_stage {
+  struct point {
+    double x{}, y{};
+  };
+
+  struct reflection {
+    unsigned delay{};
+    double left{}, right{};
+
+    bool operator==(const reflection&) const = default;
+  };
+
+  static constexpr unsigned walls = 4, surfaces = walls + 2;
+  using arrivals = std::array<reflection, surfaces>;
+  static constexpr point listener{.5, .84};
+  static constexpr point reach{.44, .76};
+  double length_ms;
+  point source;
+  std::array<point, walls> contacts{};
+  arrivals early{};
+
+  room_stage(const control_values&, double rate, unsigned lead) noexcept;
+};
+
 // the same arrival times and decay targets drive the small editor plot.
 struct room_response {
   static constexpr unsigned paths = 8;
@@ -16,6 +42,7 @@ struct room_response {
   std::array<stereo_levels, stages> diffusion;
   unsigned lead;
   double decay, treble, rise{};
+  room_stage stage;
 
   room_response(const control_values&, double sample_rate) noexcept;
 };

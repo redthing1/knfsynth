@@ -300,13 +300,26 @@ export function plots(api) {
 
   function room(m, rate = 48000) {
     set('room', m)
-    const at = api.room(rate) / 8
-    return {
-      decay: values[at + 1],
-      treble: values[at + 2],
-      rise: values[at + 3],
-      arrivals: values.slice(at + 4, at + 4 + values[at])
-    }
+    let at = api.room(rate) / 8
+    const read = () => values[at++]
+    const n = read(),
+      decay = read(),
+      treble = read(),
+      rise = read()
+    const arrivals = values.slice(at, at + n)
+    at += n
+    const point = () => ({ x: read(), y: read() })
+    const listener = point(),
+      reach = point(),
+      source = point()
+    const walls = Array.from({ length: read() }, point)
+    const early = Array.from({ length: read() }, (_, i) => ({
+      contact: walls[i],
+      ms: read(),
+      left: read(),
+      right: read()
+    }))
+    return { decay, treble, rise, arrivals, listener, reach, source, early }
   }
 
   function echo(m, bpm = 0) {

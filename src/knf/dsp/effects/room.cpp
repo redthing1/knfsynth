@@ -28,6 +28,12 @@ constexpr unsigned drift_width = 6;
 constexpr double largest_ms = 52;
 constexpr double longest_path = largest_ms * lengths.back() * (1 + max_drift);
 constexpr double max_lead = port(module_kind::room, "time")->maximum;
+// A trip to a wall and back can add at most twice the room depth.
+constexpr double longest_lead = max_lead + 2 * largest_ms;
+
+double room_size(const control_values& m) noexcept {
+  return largest_ms * std::exp2(.028 * (m.size() - 100));
+}
 
 constexpr unsigned capacity(double ms) {
   return std::bit_ceil(unsigned(ms * .001 * maximum_rate) + 1);
@@ -67,6 +73,7 @@ template <unsigned Channels, unsigned Length> struct history {
 struct placement {
   unsigned lead{};
   std::array<unsigned, count> flight{};
+  room_stage::arrivals early{};
 
   bool operator==(const placement&) const = default;
 };
@@ -213,12 +220,49 @@ struct diffusion_stage {
 
 } // namespace
 
+room_stage::room_stage(const control_values& m, double rate, unsigned lead) noexcept
+    : length_ms(room_size(m)),
+      source{
+          listener.x + reach.x * .01 * m.position(), listener.y - reach.y * .01 * m.distance()
+      } {
+  // Mirror the source across each wall. Measure the extra distance
+  // relative to the dry arrival and the pressure at the listener.
+  constexpr double width = .89;
+  constexpr double floor = .16, ceiling = .235;
+  const auto length = [](double x, double y, double z) {
+    return std::sqrt(x * x + y * y + z * z);
+  };
+  const double direct = length((source.x - listener.x) * width, source.y - listener.y, 0);
+  if (direct == 0) {
+    return;
+  }
+  const auto mirror = [&](unsigned i, double x, double y, double z, double fraction) {
+    const double dx = x - listener.x, dy = y - listener.y;
+    const double path = length(dx * width, dy, z);
+    const double pan = .94 * dx * width / path;
+    const double gain = .44 * direct / path;
+    if (i < walls) {
+      contacts[i] = {listener.x + fraction * dx, listener.y + fraction * dy};
+    }
+    early[i] = {
+        lead + unsigned(std::round((path - direct) * .001 * length_ms * rate)),
+        gain * std::sqrt(1 - pan),
+        gain * std::sqrt(1 + pan)
+    };
+  };
+  mirror(0, -source.x, source.y, 0, listener.x / (listener.x + source.x));
+  mirror(1, 2 - source.x, source.y, 0, (1 - listener.x) / (2 - listener.x - source.x));
+  mirror(2, source.x, -source.y, 0, listener.y / (listener.y + source.y));
+  mirror(3, source.x, 2 - source.y, 0, (1 - listener.y) / (2 - listener.y - source.y));
+  mirror(4, source.x, source.y, 2 * floor, .5);
+  mirror(5, source.x, source.y, 2 * ceiling, .5);
+}
+
 room_response::room_response(const control_values& m, double rate) noexcept
     : lead(unsigned(std::round(.001 * rate * m.time()))), decay(m.decay()),
-      treble(decay * std::exp2(-.036 * m.damp())) {
-  const double scale = largest_ms * std::exp2(.028 * (m.size() - 100));
+      treble(decay * std::exp2(-.036 * m.damp())), stage(m, rate, lead) {
   for (unsigned i = 0; i < count; ++i) {
-    flight[i] = unsigned(std::round(.001 * rate * lengths[i] * scale));
+    flight[i] = unsigned(std::round(.001 * rate * lengths[i] * stage.length_ms));
   }
   // Energy-weighted arrival of the diffused field for the editor.
   for (unsigned i = 0; i < stages; ++i) {
@@ -231,7 +275,7 @@ room_response::room_response(const control_values& m, double rate) noexcept
 }
 
 struct room::storage {
-  history<2, capacity(max_lead)> pre;
+  history<2, capacity(longest_lead)> pre;
   history<count, capacity(std::ranges::max(scatter_ms))> diffuser;
   history<count, capacity(longest_path)> feedback;
   std::array<float, diffusion_memory()> diffusion;
@@ -247,6 +291,34 @@ struct room::storage {
     geometry layout;
     levels gains;
   } state;
+
+  pair early(const room_stage::arrivals& rays) const noexcept {
+    pair out{};
+    if (!rays.front().delay) {
+      return out;
+    }
+    for (const auto& ray : rays) {
+      const auto l = pre.read(state.tick, 0, ray.delay, state.filled);
+      const auto r = pre.read(state.tick, 1, ray.delay, state.filled);
+      // Retain stereo detail while either channel can reach both walls.
+      out[0] += (.75 * l + .25 * r) * ray.left;
+      out[1] += (.25 * l + .75 * r) * ray.right;
+    }
+    return out;
+  }
+
+  pair arrivals() const noexcept {
+    const auto& layout = state.layout;
+    const auto next = early(layout.to.early);
+    if (layout.progress == 1 || layout.from.early == layout.to.early) {
+      return next;
+    }
+    const auto previous = early(layout.from.early);
+    return {
+        std::lerp(previous[0], next[0], layout.progress),
+        std::lerp(previous[1], next[1], layout.progress)
+    };
+  }
 
   field enter(pair x, const std::array<unsigned, count>& taps) noexcept {
     auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
@@ -321,7 +393,7 @@ struct room::storage {
       feedback.write(tick, i, returning[(i + 3) % count] + (1 - lock) * gains.send[i] * x[i]);
     }
     ++tick;
-    filled = std::min(filled + 1, capacity(std::max(max_lead, longest_path)));
+    filled = std::min(filled + 1, capacity(std::max(longest_lead, longest_path)));
     return {
         echoes[0] - echoes[3] + echoes[4] - echoes[7],
         echoes[1] + echoes[2] - echoes[5] - echoes[6]
@@ -389,7 +461,7 @@ void room::run(
     unsigned outlet
 ) noexcept {
   const room_response space(m, rate);
-  const placement target{space.lead, space.flight};
+  const placement target{space.lead, space.flight, space.stage.early};
   const levels desired(m, space, rate);
   auto& state = data->state;
   auto& gain = state.gains;
@@ -424,10 +496,19 @@ void room::run(
     const double lock = data->hold.advance(transition);
     const auto input =
         data->enter(frozen() ? pair{} : pair{audio.left[i], audio.right[i]}, taps);
-    const auto [l, r] = data->reflect(input, damp, 1. / rate, lock, tail);
+    const auto walls = data->arrivals();
+    const auto body = data->reflect(input, damp, 1. / rate, lock, tail);
+    const double l = body[0] + walls[0];
+    const double r = body[1] + walls[1];
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);
+    if (outlet == feedback_path::outlet + 1 && !audio.tap[0].empty()) {
+      const double centre = .5 * (walls[0] + walls[1]);
+      const double spread = .5 * gain.width * (walls[0] - walls[1]);
+      audio.tap[0][i] = float(centre + spread);
+      audio.tap[1][i] = float(centre - spread);
+    }
     return lock;
   };
   const bool listen = outlet == feedback_path::outlet && !audio.tap[0].empty();

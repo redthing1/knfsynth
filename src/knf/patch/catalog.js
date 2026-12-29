@@ -911,7 +911,9 @@ const defs = {
     motion: { ...range('Motion'), hint: 'Let the reflections drift' },
     cut: hz('Low cut', 125, 20, 2400),
     width: range('Width', 94),
-    mix: range('Mix', 22)
+    mix: range('Mix', 22),
+    position: { ...percent('Side'), detents: [0] },
+    distance: range('Depth')
   },
   groups: mixControls,
   table: {
@@ -1130,7 +1132,7 @@ const optionalPorts = {
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window'],
   lane: ['input'],
-  room: ['bloom', 'motion'],
+  room: ['bloom', 'motion', 'position', 'distance'],
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
@@ -1248,6 +1250,7 @@ const stereoEffects = Object.keys(stereoTaps)
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
 export const menuTaps = {
   ...stereoTaps,
+  room: [...stereoTaps.room, 'early'],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
 }
 // The selected delay tap has its own headphones in the drawing.

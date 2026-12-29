@@ -431,13 +431,34 @@ const double* chorus(double phase) KNF_EXPORT(chorus) {
 
 const double* room(double rate) KNF_EXPORT(room) {
   const dsp::room_response response(read(module_kind::room), rate);
-  static std::array<double, 4 + dsp::room_response::paths> view;
+  static std::array<
+      double,
+      4 + dsp::room_response::paths + 8 + 2 * dsp::room_stage::walls +
+          3 * dsp::room_stage::surfaces>
+      view;
   view[0] = response.flight.size();
   view[1] = response.decay;
   view[2] = response.treble;
   view[3] = response.rise;
   for (unsigned i = 0; i < response.flight.size(); ++i) {
     view[i + 4] = 1000. * (response.lead + response.flight[i]) / rate;
+  }
+  auto at = 4 + response.flight.size();
+  const auto& stage = response.stage;
+  for (const auto p : {stage.listener, stage.reach, stage.source}) {
+    view[at++] = p.x;
+    view[at++] = p.y;
+  }
+  view[at++] = stage.walls;
+  for (const auto& point : stage.contacts) {
+    view[at++] = point.x;
+    view[at++] = point.y;
+  }
+  view[at++] = stage.surfaces;
+  for (const auto& ray : stage.early) {
+    view[at++] = 1000. * ray.delay / rate;
+    view[at++] = ray.left;
+    view[at++] = ray.right;
   }
   return view.data();
 }

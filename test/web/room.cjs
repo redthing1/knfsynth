@@ -28,6 +28,48 @@ test('Bloom shifts the plotted peak continuously without moving pre-delay or dec
   }
 })
 
+test('Room placement moves six first arrivals around the dry hit, leaving the tail in place', () => {
+  const { room } = space()
+  const near = math.room({ ...room, distance: 10 })
+  const far = math.room({ ...room, distance: 85 })
+  const first = (m) => Math.min(...m.early.map((r) => r.ms))
+  assert.ok(first(far) < first(near))
+  assert.deepEqual(near.arrivals, far.arrivals)
+  assert.equal(near.early.length, 6)
+  const walls = near.early.filter((r) => r.contact)
+  assert.equal(walls.length, 4)
+  for (const {
+    contact: { x, y }
+  } of walls) {
+    assert.ok(Math.min(x, y, 1 - x, 1 - y) < 1e-8)
+  }
+  const mirror = (position) =>
+    math.room({ ...room, distance: 62, position }).early.sort((a, b) => a.ms - b.ms)
+  const left = mirror(-81)
+  const right = mirror(81)
+  for (const [i, ray] of left.entries()) {
+    assert.equal(ray.ms, right[i].ms)
+    assert.ok(Math.abs(ray.left - right[i].right) < 1e-8)
+  }
+})
+
+test('Early listens to the wall returns even at zero mix, before bloom or pitch in the loop', () => {
+  const { p, room } = space()
+  room.mix = 0
+  const silent = play(p, room, 'early')().samples
+  assert.ok(silent.every((v) => v === 0))
+  room.distance = 80
+  room.position = 50
+  const before = play(p, room, 'early')()
+  assert.ok(difference(before.samples, before.right) > 0.005)
+  room.bloom = 70
+  insert(p, room, 'transpose', { mix: 100 })
+  assert.deepEqual(before.samples, play(p, room, 'early')().samples)
+  room.width = 0
+  const mono = play(p, room, 'early')()
+  assert.deepEqual(mono.samples, mono.right)
+})
+
 test('the tail colours the return while leaving the first reflections alone', () => {
   const { p, room } = space()
   const plain = play(p)()

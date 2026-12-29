@@ -60,6 +60,45 @@ void check_decay() {
   CHECK(response(processor, m, rate, false).energy(0) == 0);
 }
 
+void check_placement() {
+  room processor;
+  auto m = defaults(module_kind::room);
+  m[param::mix] = m[param::width] = 100;
+  m[param::size] = 72;
+  m[param::time] = 17;
+  constexpr unsigned rate = 48000;
+  const response original(processor, m, rate);
+
+  m[param::position] = 73;
+  m[param::distance] = 62;
+  const room_response expected(m, rate);
+  const auto& rays = expected.stage.early;
+  std::array<std::vector<float>, 2> wet, early;
+  for (auto* pair : {&wet, &early}) {
+    for (auto& channel : *pair) {
+      channel.resize(rate);
+    }
+  }
+  wet[0][0] = 1;
+  processor.reset();
+  processor.run(
+      m, rate, {wet[0], wet[1], {early[0], early[1]}}, nullptr, feedback_path::outlet + 1
+  );
+  const unsigned first = std::ranges::min(rays, {}, &room_stage::reflection::delay).delay;
+  CHECK(first > expected.lead);
+  CHECK(first < expected.lead + expected.flight.front());
+  for (const auto& channel : early) {
+    CHECK(std::ranges::all_of(std::span(channel).first(first), [](float x) { return x == 0; }));
+    CHECK(std::abs(channel[first]) > .001);
+  }
+  // Placing the source adds only the wall returns. Bloom and the
+  // recirculating body see exactly the same strike.
+  for (unsigned i = 0; i < rate; ++i) {
+    CHECK(std::abs(wet[0][i] - original.left[i] - early[0][i]) < 1e-6);
+    CHECK(std::abs(wet[1][i] - original.right[i] - early[1][i]) < 1e-6);
+  }
+}
+
 void check_bloom() {
   constexpr unsigned rate = 48000;
   auto m = defaults(module_kind::room);
@@ -181,6 +220,8 @@ void check_resize() {
       m[param::decay] = i % 2 ? 12000 : 90;
       m[param::damp] = i % 3 ? 0 : 100;
       m[param::motion] = i % 4 ? 100 : 0;
+      m[param::position] = i < 100 ? 5 : (i % 3 ? -100 : 100);
+      m[param::distance] = i < 100 ? 2 : (i % 4 ? 100 : 0);
       m[param::bloom] = i < 100 ? 100 : i % 5 * 23;
       left.fill(0);
       right.fill(0);
@@ -200,6 +241,7 @@ void check_resize() {
 void check_room() {
   check_freeze();
   check_decay();
+  check_placement();
   check_bloom();
   check_resize();
   check_tail();
