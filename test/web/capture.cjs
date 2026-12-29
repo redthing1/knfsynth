@@ -51,6 +51,20 @@ test('Audio capture trims only the outside silence and opens Grains on sound', (
   assert.equal(media.pack(s.p).recordings, undefined)
 })
 
+test('A new layer lifts a quiet return without changing the take or its replacement level', () => {
+  const s = new Session(library.get('init').open().patch)
+  const capture = (v) => cutTake({ samples: Float32Array.of(v, -v / 2), rate: 48000 }, 'Tail', 48)
+  const take = capture(1 / 16)
+  const sample = (m) => Array.from(media.frames.get(m.asset.id).samples)
+  const layer = (take) => s.edit('Layer', () => takePart(s, take, grainRead)).sources[0]
+  const m = layer(take)
+  assert.deepEqual(sample(m), [0.5, -0.25])
+  replaceMaterial(s, m, take)
+  assert.deepEqual(sample(m), [1 / 16, -1 / 32])
+  assert.deepEqual(sample(layer(capture(1 / 1024))), [1 / 64, -1 / 128])
+  assert.deepEqual(sample(layer(capture(0.75))), [0.75, -0.375])
+})
+
 test('Printing a drum stroke shares the recording and leaves the other stroke alone', () => {
   const s = new Session(library.get('metro').open().patch)
   s.select(s.pad, 'B')

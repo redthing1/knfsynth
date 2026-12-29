@@ -29,9 +29,10 @@ export function cutTake({ samples, rate }, title, key) {
   samples = samples.slice(Math.max(0, first - margin), end + margin)
   if (peak > 1) {
     for (let i = 0; i < samples.length; i++) samples[i] /= peak
+    peak = 1
   }
   const { initial, min, max } = defs.take.root
-  return { samples, rate, title, root: clamp(key ?? initial, min, max) }
+  return { samples, rate, title, peak, root: clamp(key ?? initial, min, max) }
 }
 
 // Aim the middle half of the grain at the strongest stretch in the take.
@@ -55,7 +56,8 @@ export function takePosition(samples, rate) {
   return 100 * clamp(centre / Math.max(1, samples.length - 1))
 }
 
-function recording({ samples, rate, title }) {
+function recording({ samples, rate, title }, gain = 1) {
+  if (gain > 1) samples = samples.map((x) => x * gain)
   return { id: media.fromSamples(samples, rate, title) }
 }
 
@@ -83,9 +85,12 @@ export function replaceMaterial(s, m, take) {
 }
 
 export function takePart(s, take, clock = 0) {
-  const { samples, rate, root } = take
+  const { samples, rate, root, peak = 1 } = take
   const scan = clock === grainRead || clock === orbitRead
-  const src = { asset: recording(take), root, clock }
+  // Lift a quiet return to −6 dBFS, by at most 24 dB. Replacements
+  // keep the recorded level, including differences between strokes.
+  const asset = recording(take, clamp(0.5 / peak, 1, 16))
+  const src = { asset, root, clock }
   if (scan) src.seek = takePosition(samples, rate)
   const amp = { a: scan ? 5 : 0.1, s: 100, r: scan ? 180 : 12 }
   if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * samples.length) / rate))
