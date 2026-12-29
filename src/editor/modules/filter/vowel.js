@@ -6,7 +6,7 @@ import { editor, param, val } from '../../workspace/context.js'
 import { drag, pair } from '../../workspace/controls.js'
 import { live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
-import { filterHandles } from './handles.js'
+import { plotHandles } from '../handles.js'
 
 function tune(m, { cut, ratio }) {
   editor.session.update(m, 'cut', cut)
@@ -73,7 +73,7 @@ export function vowelHandles(plot, m, cut) {
     handle.element.textContent = i + 1
     return { key, name, handle, second: !!i }
   })
-  const handles = filterHandles(plot, peaks, ({ second }) => ({
+  const handles = plotHandles(plot, peaks, ({ second }) => ({
     x: cut.fraction(second ? cut.value * ratio.value : cut.value),
     y: 0.09 + 0.82 * (second ? 1 - balance.fraction() : balance.fraction())
   }))

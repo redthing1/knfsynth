@@ -15,7 +15,7 @@ import { tap } from '../../workspace/listening.js'
 import { highlight, open, openGroup } from '../../workspace/navigation.js'
 import { browseChain } from '../../workspace/scroll.js'
 import { frequencyGrid, responseLine, responseTick, filterDrag, probe, ringing } from './curve.js'
-import { filterHandles } from './handles.js'
+import { plotHandles } from '../handles.js'
 import { selectedBand } from '../eq.js'
 
 function topology({ stages, splits }) {
@@ -92,7 +92,7 @@ function graph(path) {
   const tick = plot.trace('filter-tick')
   const inspect = probe(plot)
   const controls = path.filters.map((m, i) => makeControl(m, plot, i))
-  const handles = filterHandles(plot, controls)
+  const handles = plotHandles(plot, controls)
   const owner = part(path.filters[0].id)
   let current = controls[0],
     over,

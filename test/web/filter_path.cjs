@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { filterPath, responseOf } = require('../../src/editor/model/filter_path.js')
-const { filterHandles } = require('../../src/editor/modules/filter/handles.js')
+const { plotHandles } = require('../../src/editor/modules/handles.js')
 const { responseHeight } = require('../../src/editor/modules/filter/curve.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart } = require('../../src/editor/model/compose.js')
@@ -27,7 +27,7 @@ test('overlapping filter numbers stay independently reachable through a crossing
     }
   }))
   const [a, b] = controls
-  const handles = filterHandles(plot, controls)
+  const handles = plotHandles(plot, controls)
   handles.position()
   for (const c of controls) assert.equal(handles.closest(a, c.point), c)
 

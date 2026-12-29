@@ -1,9 +1,9 @@
-import { plotPoint } from '../../fabric/plot.js'
-import { clamp } from '../../model/patch.js'
+import { plotPoint } from '../fabric/plot.js'
+import { clamp } from '../model/patch.js'
 
 const spacing = 20
 
-// stay on this cutoff if possible. a blocked grip can sit at the edge of
+// stay on this x coordinate if possible. a blocked grip can sit at the edge of
 // any neighbour, favouring its previous side when the resonances cross.
 function column(x, y, height, placed, previous) {
   const edges = [clamp(y, 8, height - 8)]
@@ -48,14 +48,14 @@ function filterPosition({ cut, q }) {
   return { x: cut.fraction(), y: 0.91 - 0.82 * q.fraction() }
 }
 
-export function filterHandles(plot, controls, positionOf = filterPosition) {
+export function plotHandles(plot, controls, positionOf = filterPosition) {
   const pins = plot.trace('filter-pins')
   let offsets
 
   function position() {
     const points = controls.map(positionOf)
     // keep the grabbed number under the pointer, even when it crosses another.
-    if (!offsets || !plot.hasAttribute('data-active'))
+    if (offsets?.length !== controls.length || !plot.hasAttribute('data-active'))
       offsets = handleOffsets(points, plot.clientWidth, plot.clientHeight, offsets)
 
     let stems = ''

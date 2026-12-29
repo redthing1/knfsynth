@@ -11,7 +11,7 @@ import { activePlot, live, refresh } from '../workspace/live.js'
 import { followMonitor, tap } from '../workspace/listening.js'
 import { showParam } from '../workspace/readout.js'
 import { frequencyGrid, probe, responseLine } from './filter/curve.js'
-import { filterHandles } from './filter/handles.js'
+import { plotHandles } from './handles.js'
 
 const taps = effectTaps.eq.slice(1)
 const limit = defs.eq[eqBands[0].gain].max
@@ -41,7 +41,7 @@ function graph(m, bands, current, select, reading) {
     b.handle = plot.handle(b.label, point)
     b.actual = plot.handle('', 'node played')
   }
-  const handles = filterHandles(plot, bands, (b) => ({
+  const handles = plotHandles(plot, bands, (b) => ({
     x: b.freq.fraction(),
     y: 0.5 - (centre * b.gain.value) / limit
   }))
