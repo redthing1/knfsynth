@@ -24,7 +24,12 @@ void imprint::band::apply(sample_pair& in) noexcept {
   in.right += gain.band * stage.advance(in.right, right.tone).band;
 }
 
-void imprint::prepare(double rate) noexcept {
+void imprint::prepare(double rate, double decay) noexcept {
+  release = signal::response_step(rate, .5 * decay);
+  if (sample_rate == rate) {
+    return;
+  }
+  attack = signal::response_step(rate, 3.5);
   sample_rate = rate;
   // A private control clock keeps the envelope independent of the host
   // buffer size, including short slices inside a delay.
@@ -43,7 +48,7 @@ void imprint::prepare(double rate) noexcept {
   }
 }
 
-void imprint::update(const control_values& m, bool external) noexcept {
+double imprint::measure() noexcept {
   double peak = 0, sum = 0;
   for (unsigned i = 0; i < count; ++i) {
     const auto power = bands[i].power;
@@ -59,7 +64,21 @@ void imprint::update(const control_values& m, bool external) noexcept {
       meter.source[i] = 10 * std::log10(std::max(.001, bands[i].power / reference));
     }
   }
+  return peak;
+}
 
+void imprint::analyse(std::span<const float> samples, double rate, double decay) noexcept {
+  prepare(rate, decay);
+  for (auto& b : std::span(bands).first(count)) {
+    for (float x : samples) {
+      b.sample({x, x}, attack, release);
+    }
+  }
+  measure();
+}
+
+void imprint::update(const control_values& m, bool external) noexcept {
+  const double peak = measure();
   const double follow = m.motion() * .01;
   const double detail = m.depth() * .01;
   const double shift = m.shift() / imprint_step;
@@ -108,11 +127,7 @@ void imprint::run(
     bool listen,
     unsigned offset
 ) noexcept {
-  if (sample_rate != rate) {
-    prepare(rate);
-  }
-  const double attack = signal::response_step(rate, 3.5);
-  const double release = signal::response_step(rate, .5 * m.r());
+  prepare(rate, m.r());
   const double slew = signal::response_step(rate, 3);
   const double amount = .01 * m.mix();
   const auto active = std::span(bands).first(count);

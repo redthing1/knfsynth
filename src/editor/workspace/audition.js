@@ -38,6 +38,15 @@ function previewNote(patch, pad, parts, alt) {
   return note
 }
 
+export function listening(select) {
+  return {
+    select(trial) {
+      this.current = trial
+      select?.(trial)
+    }
+  }
+}
+
 // a tap plays one note. hold to play longer or to hear the current loop
 // through the candidate patch. the audition owns only its own key.
 function audition(prepare, report, label) {

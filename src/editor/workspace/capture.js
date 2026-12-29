@@ -13,6 +13,7 @@ import {
 } from '../model/capture.js'
 import { readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
+import { chooseTone } from './imprint_picker.js'
 import { get, editor, clipboard } from './context.js'
 import { motion } from './live.js'
 import { say } from './messages.js'
@@ -27,14 +28,21 @@ export function fromCut(m) {
   return cmd('From cut…', (anchor) => useTake(anchor, m))
 }
 
+function used(take) {
+  if (ready !== take) return
+  ready = null
+  showCapture()
+}
+
+function imprint(name, take, target) {
+  return cmd(name + '…', (anchor) => chooseTone(anchor, take, target, () => used(take)))
+}
+
 function apply(name, take, change) {
   return cmd(name, () => {
     try {
       change()
-      if (ready === take) {
-        ready = null
-        showCapture()
-      }
+      used(take)
     } catch (e) {
       say(e.message)
     }
@@ -43,6 +51,8 @@ function apply(name, take, change) {
 
 export function useIn(m, focused = false) {
   const take = ready
+  if (take && m?.kind === 'imprint')
+    return imprint(focused ? 'Replace tone · ' + m.name : 'Tone from take', take, m)
   const shape = take && takeTarget(m)
   if (!shape) return
   const title = focused ? 'Replace ' + shape.toLowerCase() + ' · ' + m.name : shape + ' from take'
@@ -53,6 +63,8 @@ function useTake(anchor, from) {
   const take = from ? selectedCut(editor.session, from) : ready
   const add = (name, create) => apply('Add ' + name, take, () => newPart((s) => create(s, take)))
   const items = [add('Wavetable', tablePart), add('Resonator', bodyPart)]
+  const focus = get(editor.view.focus)
+  if (from || focus?.kind !== 'imprint') items.push(imprint('Imprint', take))
   if (from) {
     items.push(
       apply('Copy cut as frame', take, () => {
@@ -65,7 +77,7 @@ function useTake(anchor, from) {
       add('Sample', takePart),
       add('Grains', (s, t) => takePart(s, t, true))
     )
-    const replace = useIn(get(editor.view.focus), true)
+    const replace = useIn(focus, true)
     if (replace) items.push({ ...replace, separate: true })
   }
   openCommands(anchor, from ? 'From cut' : take.title, items)

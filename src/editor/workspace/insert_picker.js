@@ -11,7 +11,7 @@ import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
 import { editor, sendName, tableGroupName } from './context.js'
-import { endAudition } from './audition.js'
+import { endAudition, listening } from './audition.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
@@ -173,15 +173,6 @@ function pathItem(p, path, active, choose) {
   let hint = order.length ? 'Before ' + order[0].name : 'Dry'
   if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
   return { ...cmd(name, () => choose(path)), hint, current: owner === active }
-}
-
-function listening(select) {
-  return {
-    select(trial) {
-      this.current = trial
-      select?.(trial)
-    }
-  }
 }
 
 // each destination remembers its own gap while comparing positions.

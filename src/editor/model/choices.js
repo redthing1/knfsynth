@@ -3,6 +3,7 @@ import { chain, insert } from './chain.js'
 import { build } from './create.js'
 import { addSource } from './compose.js'
 import { groups } from './groups.js'
+import { heldImprint } from './imprint.js'
 import { replace, exchangePlan } from './exchange.js'
 import { copy, lookup, partEnabled, read, unique, write } from './patch.js'
 import {
@@ -267,6 +268,23 @@ function shimmer() {
   })
   insert(p, room, 'transpose', { tune: 12, time: 72, blur: 9, mix: 64 })
   return copyInsert(p, room)
+}
+
+export function imprintChoice(s, source, target) {
+  const settings = heldImprint(source)
+  return choice(
+    s,
+    null,
+    target ? 'Replace tone' : 'Add Imprint',
+    (p) =>
+      target ? Object.assign(lookup(p, target.id), settings) : insert(p, null, 'imprint', settings),
+    destination(s, target)
+  )
+}
+
+export function copyImprint(source) {
+  const p = build('Imprint')
+  return copyInsert(p, insert(p, null, 'imprint', heldImprint(source)))
 }
 
 export function insertOptions(part, slots) {

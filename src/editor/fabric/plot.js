@@ -62,8 +62,14 @@ function curve(n, fn, x0 = 0, x1 = 1) {
   return d
 }
 
-export function wavePath(a) {
+export function wavePath(a, fit = false) {
   const n = Math.min(720, a.length)
+  let scale = 49
+  if (fit) {
+    let peak = 0
+    for (let i = 0; i < a.length; ++i) peak = Math.max(peak, Math.abs(a[i]))
+    if (peak) scale /= peak
+  }
   let hi = '',
     lo = ''
   for (let i = 0; i < n; i++) {
@@ -74,8 +80,8 @@ export function wavePath(a) {
       max = Math.max(max, a[j])
     }
     const x = ((i * 360) / (n - 1)).toFixed(2)
-    hi += 'L' + x + ' ' + (50 - max * 49).toFixed(2)
-    lo = 'L' + x + ' ' + (50 - min * 49).toFixed(2) + lo
+    hi += 'L' + x + ' ' + (50 - max * scale).toFixed(2)
+    lo = 'L' + x + ' ' + (50 - min * scale).toFixed(2) + lo
   }
   return 'M0 50' + hi + lo + 'Z'
 }

@@ -3,6 +3,7 @@ import { gridOf, blendIndex } from '../../knf/patch/cycles.js'
 import { framesAt } from '../../knf/patch/frames.js'
 import {
   limits,
+  imprintBands,
   fields as patchFields,
   defs,
   followScan,
@@ -53,6 +54,14 @@ export function plots(api) {
     if (!offset) throw Error('Invalid wavetable cycle')
     bind()
     new Float32Array(buffer, offset, samples.length).set(samples)
+  }
+
+  function writeCut(samples) {
+    const ptr = api.cut_input(samples.length)
+    bind()
+    if (!ptr)
+      throw Error('Choose a cut between 3 samples and ' + limits.recordingSeconds + ' seconds')
+    new Float32Array(buffer, ptr, samples.length).set(samples)
   }
 
   function unison(m, cursor = -1) {
@@ -359,15 +368,16 @@ export function plots(api) {
       return new Float32Array(buffer, wave, size)
     },
     period(samples, size = limits.cycleSamples) {
-      const ptr = api.period_input(samples.length)
-      bind()
-      if (!ptr)
-        throw Error('Choose a cut between 3 samples and ' + limits.recordingSeconds + ' seconds')
-      new Float32Array(buffer, ptr, samples.length).set(samples)
+      writeCut(samples)
       const wave = api.sampled_cycle(size)
       bind()
       if (!wave) throw Error('Invalid wavetable cycle')
       return new Float32Array(buffer, wave, size)
+    },
+    imprint(samples, rate, release) {
+      writeCut(samples)
+      const start = api.sampled_tone(rate, release) / 8
+      return { level: values[start], source: values.slice(start + 1, start + 1 + imprintBands.length) }
     },
     waveSamples,
     levels,

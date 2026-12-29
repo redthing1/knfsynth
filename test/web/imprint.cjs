@@ -8,7 +8,8 @@ const { addPart, insert, remove, route } = require('../../src/editor/model/compo
 const { groups } = require('../../src/editor/model/groups.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { freezeImprint, drawImprint } = require('../../src/editor/model/imprint.js')
+const { freezeImprint, drawImprint, imprintAt } = require('../../src/editor/model/imprint.js')
+const { imprintChoice, copyImprint, pasteChoice } = require('../../src/editor/model/choices.js')
 const { copyInsert, pasteInsert } = require('../../src/editor/model/transfer.js')
 
 function pair() {
@@ -127,4 +128,50 @@ test('One drawing stroke captures the live shape, fills skipped bands and undoes
   assert.equal(s.state.past.length, 1)
   s.undo()
   assert.deepEqual(s.p, before)
+})
+
+test('A take reads the same colour as the live detector at the selected time', () => {
+  const { p, fx } = pair()
+  const heard = play(p, fx, 'detector')(8193)
+  const rate = 48000
+  const tone = imprintAt({ samples: heard.right, rate }, 8193 / 48)
+  assert.ok(difference(tone, heard.info().imprint[fx.id].source) < 1e-4)
+
+  const take = { samples: new Float32Array(rate), rate }
+  assert.equal(imprintAt(take, 100), null)
+  take.samples.forEach((_, i, a) => {
+    const pitch = i < rate / 2 ? 500 : 2000
+    a[i] = 0.28 * Math.sin((2 * Math.PI * i * pitch) / rate)
+  })
+  assert.equal(centre(imprintAt(take, 430)), 500)
+  assert.equal(centre(imprintAt(take, 920)), 2000)
+})
+
+test('Keeping a moment preserves the wiring and matches the audition, adding it elsewhere needs no key', () => {
+  const { p, fx } = pair()
+  fx.shift = -12
+  route(p, 'pressure', fx, 'band13', -7)
+  const s = new Session(p)
+  const before = copy(s.p)
+  const source = play(p)().info().imprint[fx.id].source
+  const replace = imprintChoice(s, source, s.byId.get(fx.id))
+  const trial = replace.hear()
+  assert.deepEqual(s.p, before)
+  const changed = replace.commit()
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(changed.shift, -12)
+  assert.equal(changed.listen, fx.listen)
+  assert.equal(changed.motion, 0)
+  assert.equal(changed.band13, Math.max(...source))
+  assert.deepEqual(s.p.links, before.links)
+  s.undo()
+  assert.deepEqual(s.p, before)
+
+  const other = build('Air')
+  addPart(other, 'noise')
+  const dest = new Session(other)
+  const trialAdd = imprintChoice(dest, source).hear()
+  const pasted = pasteChoice(dest, null, copyImprint(source)).commit()
+  assert.equal(pasted.listen, undefined)
+  assert.deepEqual(dest.p, trialAdd.patch)
 })

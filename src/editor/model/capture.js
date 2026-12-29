@@ -33,7 +33,7 @@ export function cutTake({ samples, rate }, title, key) {
 
 // Aim the middle half of the grain at the strongest stretch in the take.
 // The energy centroid also centres a short isolated hit in a long window.
-function position(samples, rate) {
+export function takePosition(samples, rate) {
   const width = Math.round((defs.take.size.initial * rate) / 2000)
   let energy = 0,
     moment = 0,
@@ -49,7 +49,7 @@ function position(samples, rate) {
       centre = moment / energy
     }
   }
-  return 100 * clamp(centre / (samples.length - 1))
+  return 100 * clamp(centre / Math.max(1, samples.length - 1))
 }
 
 function recording({ samples, rate, title }) {
@@ -80,7 +80,7 @@ export function replaceMaterial(s, m, take) {
 export function takePart(s, take, grains) {
   const { samples, rate, root } = take
   const src = { asset: recording(take), root }
-  if (grains) Object.assign(src, { clock: 3, seek: position(samples, rate) })
+  if (grains) Object.assign(src, { clock: 3, seek: takePosition(samples, rate) })
   const amp = { a: grains ? 5 : 0.1, s: 100, r: grains ? 180 : 12 }
   if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * samples.length) / rate))
   return addPart(s.p, 'take', grains ? 'Grains' : 'Sample', s.pad, src, amp)

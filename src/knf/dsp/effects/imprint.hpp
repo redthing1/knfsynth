@@ -26,11 +26,15 @@ class imprint {
   unsigned count{}, interval{}, remaining{};
   double sample_rate{}, level{}, level_delta{}, mix{-1};
 
-  void prepare(double rate) noexcept;
+  double attack{}, release{};
+
+  void prepare(double rate, double decay) noexcept;
+  double measure() noexcept;
   void update(const control_values&, bool external) noexcept;
 
 public:
   imprint_meter meter;
+  void analyse(std::span<const float> samples, double rate, double decay) noexcept;
   void run(
       const control_values&,
       double rate,

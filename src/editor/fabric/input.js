@@ -119,7 +119,7 @@ function valueGuide(el, touch, horizontal) {
 
 // on a button, small movements still count as a click. once a drag has
 // started, releasing it should never open the button's menu as well.
-function valueDrag(el, { rail, relative, horizontal = false, button = false }) {
+function valueDrag(el, { rail, relative, horizontal = false, button = false, seek = false }) {
   const p = el.parameter
   let drag = null
   let consume = false
@@ -152,7 +152,7 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false }) {
     if (drag.touch) drag.fine = fineTouch(horizontal ? dy : dx, drag.fine)
     let offset = horizontal ? dx : -dy
     if (!rail && !drag.touch) offset += dx * 0.4
-    if (drag.touch || button)
+    if ((drag.touch && !seek) || button)
       offset = Math.sign(offset) * Math.max(0, Math.abs(offset) - dragThreshold)
     const delta = offset - drag.offset
     drag.offset = offset
@@ -204,10 +204,10 @@ function valueDrag(el, { rail, relative, horizontal = false, button = false }) {
     window.addEventListener('keyup', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
     if (touch) drag.hold = holdMenu(el, el.cancel)
-    if (box && !relative && !touch && !e.shiftKey) {
+    if (box && !relative && (!touch || seek) && !e.shiftKey) {
       const pos = horizontal ? e.clientX - box.left : box.bottom - e.clientY
       const jump = pos - p.fraction() * travel
-      if (Math.abs(jump) > dragThreshold) drag.move(jump)
+      if (seek || Math.abs(jump) > dragThreshold) drag.move(jump)
     }
   })
   el.addEventListener('pointermove', move)
@@ -231,7 +231,7 @@ export function adjustable(button, parameter) {
   return button
 }
 
-function editable(el, { rail, relative, horizontal = false, disabled = false } = {}) {
+function editable(el, { rail, relative, horizontal = false, disabled = false, seek = false } = {}) {
   const p = el.parameter
   const draw = el.paint
   el.paint = () => {
@@ -247,8 +247,8 @@ function editable(el, { rail, relative, horizontal = false, disabled = false } =
   el.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical')
   el.setAttribute('aria-valuemin', p.min)
   el.setAttribute('aria-valuemax', p.max)
-  valueDrag(el, { rail, relative, horizontal })
-  resetGesture(el, () => p)
+  valueDrag(el, { rail, relative, horizontal, seek })
+  if (!seek) resetGesture(el, () => p)
   el.addEventListener('keydown', (e) => {
     if (!enabled(el) || p.editing || e.ctrlKey || e.metaKey || e.altKey) return
     if (field(e)) p.nudge(field(e), e.shiftKey)

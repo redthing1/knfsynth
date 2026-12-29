@@ -9,6 +9,7 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/eq.hpp"
 #include "knf/dsp/effects/filter.hpp"
+#include "knf/dsp/effects/imprint.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
@@ -43,7 +44,7 @@ std::array<wavetable::point, 8 * limits::unison> cycles;
 std::array<wavetable::row, 4 * limits::unison> rows;
 table_mode blend;
 table_group selected;
-std::vector<float> period_samples;
+std::vector<float> cut;
 table::coefficients bins;
 dsp::harmonic_state harmonics;
 contour_shape line;
@@ -725,17 +726,27 @@ unsigned wave_size() KNF_EXPORT(wave_size) {
   return wave.buffer.size();
 }
 
-float* period_input(unsigned count) KNF_EXPORT(period_input) {
+float* cut_input(unsigned count) KNF_EXPORT(cut_input) {
   if (count < 3 || count > limits::max_rate * limits::recording_seconds) {
     return nullptr;
   }
-  period_samples.resize(count);
-  return period_samples.data();
+  cut.resize(count);
+  return cut.data();
 }
 
 const float* sampled_cycle(unsigned size) KNF_EXPORT(sampled_cycle) {
-  cycles.front().samples = wavetable::from_period(period_samples, size);
+  cycles.front().samples = wavetable::from_period(cut, size);
   return cycles.front().samples.data();
+}
+
+const double* sampled_tone(double rate, double release) KNF_EXPORT(sampled_tone) {
+  dsp::imprint reader;
+  reader.analyse(cut, rate, release);
+  const auto& frame = reader.meter;
+  static std::array<double, 1 + std::size(imprint_bands)> shape;
+  shape[0] = frame.level;
+  std::copy(frame.source.begin(), frame.source.end(), shape.begin() + 1);
+  return shape.data();
 }
 
 float* wave_cycle(unsigned index, double at, unsigned size) KNF_EXPORT(wave_cycle) {

@@ -25,7 +25,7 @@
 .compression-history .detector-fill {
   fill: var(--knf-blue);
   stroke: none;
-  opacity: .38;
+  opacity: 0.38;
 }
 .knf .reduction-meter .kf-btn.source {
   flex: 0 0 19px;
@@ -100,6 +100,46 @@
   color: var(--knf-label);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+.knf .tone-picker {
+  --ink: var(--knf-ink);
+  --knf-button: 30px;
+  --knf-number-width: 82px;
+  width: min(356px, calc(100vw - 26px));
+  display: grid;
+  gap: 7px;
+  padding: 5px;
+}
+.tone-head {
+  font-weight: var(--knf-weight);
+}
+.tone-picker .kf-row {
+  gap: 6px;
+}
+.knf .tone-actions .kf-btn.hear[aria-pressed='true'] {
+  color: var(--knf-signal);
+  background-color: color-mix(in srgb, var(--knf-signal) 13%, var(--knf-panel));
+}
+.tone-head > span:first-child {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.knf .tone-picker .plot {
+  background-color: var(--knf-panel);
+  height: 82px;
+}
+.knf .tone-picker .tone-wave {
+  height: 60px;
+  cursor: ew-resize;
+}
+.tone-wave .recording {
+  fill: var(--knf-muted);
+  stroke: none;
+}
+.tone-wave .selection {
+  stroke: var(--knf-signal);
+  stroke-width: 2;
 }
 @container (width < 330px) {
   .tone-reading {
