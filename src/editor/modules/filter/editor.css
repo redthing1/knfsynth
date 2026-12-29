@@ -197,7 +197,7 @@
   font-weight: 650;
   color: var(--knf-label);
 }
-.plot:is(.filter-result, .eq-curve, .filter) .node.filter-point {
+.plot:is(.filter-result, .eq-curve, .filter, .delay-taps) .node.filter-point {
   z-index: 1;
   background: var(--knf-panel);
 }
@@ -205,7 +205,7 @@
   pointer-events: auto;
   cursor: grab;
 }
-.plot:is(.filter-result, .eq-curve) .node.selected {
+.plot:is(.filter-result, .eq-curve, .delay-taps) .node.selected {
   z-index: 2;
   background: var(--knf-label);
   color: var(--knf-panel);

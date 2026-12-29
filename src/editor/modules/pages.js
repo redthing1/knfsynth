@@ -1,5 +1,5 @@
 import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
-import { span } from '../fabric/elements.js'
+import { span, short, pressed } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { wiresAt } from '../model/oscillators.js'
 import { wires } from './wires.js'
@@ -10,8 +10,9 @@ import { live, refresh } from '../workspace/live.js'
 import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
+import { taps } from './taps.js'
 
-const views = { unison, wires, pair: bodyPair }
+const views = { unison, wires, pair: bodyPair, taps }
 
 function badge(button, m, id) {
   if (id === 'unison') {
@@ -61,20 +62,28 @@ export function modulePages(m) {
   const last = new Map()
   const tabFor = (page) => tabs.findIndex((t) => t.id === (page.parent || page.id))
   const names = tabs.map((p) => ({ name: p.label + ' · ' + m.name, text: p.label }))
-  const tab = segments('Edit ' + m.name, names, names[tabFor(pages[current])].name, (_, i) =>
-    show(last.get(tabs[i].id) ?? pages.indexOf(tabs[i]))
-  )
-  tab.classList.add('module-pages')
-  tabs.forEach((page, i) => badge(tab.children[i], m, page.id))
+  const tab = layout.toggle
+    ? pressed(
+        short(names[1].name, names[1].text, () => show(current ? 0 : 1), 'key page-toggle'),
+        !!current
+      )
+    : segments('Edit ' + m.name, names, names[tabFor(pages[current])].name, (_, i) =>
+        show(last.get(tabs[i].id) ?? pages.indexOf(tabs[i]))
+      )
+  if (!layout.toggle) {
+    tab.classList.add('module-pages')
+    tabs.forEach((page, i) => badge(tab.children[i], m, page.id))
+  }
 
   const mounted = []
   let strip
 
   function show(index, initial = false) {
     const page = pages[index]
-    const tab = page.parent || page.id
-    if (tab === 'scan' && !initial) followBand(m, page.id === 'groupScan')
-    last.set(tab, index)
+    const section = page.parent || page.id
+    if (section === 'scan' && !initial) followBand(m, page.id === 'groupScan')
+    if (layout.toggle) pressed(tab, !!index)
+    last.set(section, index)
     if (!mounted[index]) {
       const group = page.id === 'groupScan'
       const selectScan = (group) => {
@@ -110,7 +119,7 @@ export function modulePages(m) {
         ? pages.findIndex((p) => p.id === 'wires')
         : pageForField(layout, current, key)
       if (index < 0) return
-      tab.parameter.set(tabFor(pages[index]), true)
+      tab.parameter?.set(tabFor(pages[index]), true)
       show(index)
       if (wire) mounted[index].body.reveal(source)
       else mounted[index].body.showField?.(key)

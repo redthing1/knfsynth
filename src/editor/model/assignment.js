@@ -1,6 +1,8 @@
 import {
   audioLinks,
   canDrive,
+  delayTaps,
+  tapKeys,
   motionProcessors,
   scansContour,
   defs,
@@ -30,10 +32,24 @@ export function available(s, m, key) {
   return !requires(s, m, key)
 }
 
-// a silent member keeps its assignments. only offer sounding positions
-// when adding a new destination from the strip or routing menu.
+export function usesTap(s, m, tap) {
+  if (!tap.at || s.val(m, tap.level)) return true
+  return [tap.at, tap.level, tap.pan].some((key) => {
+    const id = m.id + '.' + key
+    return s.targets.has(id) || s.p.automation?.includes(id)
+  })
+}
+
+// Only offer the taps and voices in use when adding a destination
+// from the strip or routing menu.
 export function offered(s, m) {
   const fields = Object.keys(defs[m.kind])
+  if (m.kind === 'echo') {
+    const active = delayTaps.filter((t) => usesTap(s, m, t))
+    return fields.filter(
+      (key) => !tapKeys.includes(key) || active.some((t) => [t.at, t.level, t.pan].includes(key))
+    )
+  }
   if (!canDrive(m)) return fields
   const active = stackOrder(s.val(m, 'unison'))
   return fields.filter((key) => !stackTunes.includes(key) || active.includes(key))

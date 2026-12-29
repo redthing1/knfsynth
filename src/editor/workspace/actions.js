@@ -3,7 +3,7 @@ import { bandName, separated } from '../model/outlets.js'
 import {
   modulators,
   synths,
-  effectTaps,
+  menuTaps,
   labels,
   canDrive,
   shapes,
@@ -151,7 +151,7 @@ function moduleActions(m) {
     return cmd(label, () => listen(m.id, band))
   }
   const list = []
-  for (const band of effectTaps[m.kind] ?? []) list.push(listenTo(band))
+  for (const band of menuTaps[m.kind] ?? []) list.push(listenTo(band))
   list.push(
     listenTo(),
     ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),

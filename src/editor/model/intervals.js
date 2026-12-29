@@ -20,6 +20,18 @@ export const ratioEntry = {
   }
 }
 
+// A fraction of one trip. Bare numbers still mean percent.
+export const fractionEntry = {
+  format(value) {
+    const ratio = ratioEntry.format(value / 100)
+    return ratio.includes(':') ? ratio.replace(':', '/') : Number(value.toFixed(2)) + ' %'
+  },
+  parse(text) {
+    const ratio = ratioEntry.parse(text)
+    if (ratio !== undefined) return ratio * 100
+  }
+}
+
 // accept ratios alongside ordinary semitone and cent entries. a bare
 // number is still an interval in semitones, even between two stops.
 export const intervalEntry = {

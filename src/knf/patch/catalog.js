@@ -1227,10 +1227,14 @@ const stereoTaps = {
 }
 const stereoEffects = Object.keys(stereoTaps)
 export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].includes('detector'))
-const effectTaps = {
+export const menuTaps = {
   ...stereoTaps,
-  echo: [...stereoTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
+}
+// The selected delay tap has its own headphones in the drawing.
+const effectTaps = {
+  ...menuTaps,
+  echo: [...menuTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())]
 }
 const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))
 const effects = [...voiceEffects, ...sharedEffects]

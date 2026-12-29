@@ -9,6 +9,9 @@ const { addPart, insert, route, replace } = require('../../src/editor/model/comp
 const { copyInsert, pasteInsert } = require('../../src/editor/model/transfer.js')
 const { validate, media } = require('../../src/editor/model/material.js')
 const { incoming, copy } = require('../../src/editor/model/patch.js')
+const { Session } = require('../../src/editor/model/session.js')
+const { offered } = require('../../src/editor/model/assignment.js')
+const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
 
 function sound(time) {
   const p = build('Clock')
@@ -87,6 +90,30 @@ test('moving a tapped rhythm keeps its positions, routes and sparse defaults on 
   assert.deepEqual(saved.bus[0], delay)
   assert.deepEqual(saved.links, p.links)
   assert.deepEqual(play(p)(9800).samples, play(saved)(9800).samples)
+})
+
+test('fractions place taps and only used slots appear in assignment menus', () => {
+  const { p, delay } = sound(400)
+  route(p, 'wheel', delay, 'tapLevel5', 70)
+  const s = new Session(p)
+  const m = s.p.bus[0]
+  const keys = () => offered(s, m)
+  assert.ok(keys().includes('tapPan5'))
+  assert.ok(!keys().includes('tapPan2'))
+  s.update(m, 'tapLevel2', 80)
+  const pos = s.param(m, 'tapAt2')
+  pos.set(pos.parse('2/3'))
+  assert.ok(Math.abs(pos.value - 200 / 3) < 1e-9)
+  assert.equal(pos.format(), '2/3')
+  assert.equal(pos.parse('17.3%'), 17.3)
+  assert.equal(pos.format(31.2), '31.2 %')
+  const layout = pagesFor(m)
+  for (const key of ['tapLevel2', 'tapAt2', 'tapPan2']) {
+    assert.ok(keys().includes(key))
+    assert.equal(layout.pages[pageForField(layout, 0, key)].id, 'taps')
+  }
+  assert.equal(pageForField(layout, 1, 'feedback'), 1)
+  assert.equal(pageForField(layout, 1, 'spread'), 0)
 })
 
 test('repeat processors change the second echo and leave the first alone', () => {

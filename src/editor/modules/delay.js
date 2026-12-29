@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { echoLimit, echoOffset } from '../../knf/patch/catalog.js'
+import { echoLimit, echoOffset, tapKeys } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { resetGesture } from '../fabric/input.js'
 import { ms } from '../fabric/parameter.js'
@@ -9,6 +9,7 @@ import { dragAxis, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 
 const x = (seconds) => ((seconds * 360000) / echoLimit).toFixed(2)
+const timing = ['time', 'sync', 'spread', 'feedback', 'width', ...tapKeys]
 
 function repeats(arrivals, side) {
   let d = ''
@@ -19,6 +20,24 @@ function repeats(arrivals, side) {
   return d
 }
 
+// Recalculate arrivals only when a control or the host tempo changes.
+export function delayRuler(m, draw) {
+  const taps = {}
+  let lastBpm
+  return (info, force = false) => {
+    const bpm = tempo()
+    let changed = force || lastBpm !== bpm
+    for (const key of timing) {
+      const value = signal(m, key, info?.controls)
+      if (value !== taps[key]) changed = true
+      taps[key] = value
+    }
+    if (!changed) return
+    lastBpm = bpm
+    draw(taps, bpm)
+  }
+}
+
 export function delayPlot(m) {
   const g = canvas('Time or Offset ↔ · Feedback ↕', 'echo')
   const grid = g.trace('gate-line')
@@ -26,20 +45,8 @@ export function delayPlot(m) {
   const right = g.trace('delay-line motion-line')
   const time = g.handle('Time', 'node delay')
   const offset = g.handle('Offset', 'node delay offset')
-  const taps = {}
   let first, second
-  let lastBpm
-  const paint = (info) => {
-    const bpm = tempo()
-    let changed = lastBpm !== bpm
-    for (const key of ['time', 'sync', 'spread', 'feedback', 'width']) {
-      const value = signal(m, key, info?.controls)
-      if (value !== taps[key]) changed = true
-      taps[key] = value
-    }
-    if (!changed) return
-    lastBpm = bpm
-
+  const paint = delayRuler(m, (taps, bpm) => {
     const [l, r, , arrivals] = math.echo(taps, bpm)
     const beats = taps.sync ? Math.min(32, Math.floor((echoLimit * bpm) / 60000)) : 0
     grid(Array.from({ length: beats }, (_, i) => 'M' + x(((i + 1) * 60) / bpm) + ' 0V100').join(''))
@@ -52,9 +59,9 @@ export function delayPlot(m) {
     const labels = [ms(l * 1000)]
     if (ms(r * 1000) !== labels[0]) labels.push(ms(r * 1000))
     g.text(labels.join(' / ') + (Math.max(l, r) * 1000 >= echoLimit ? ' max' : ''))
-  }
+  })
   live(g, () => paint(null))
-  motion(g, paint)
+  motion(g, (info) => paint(info))
   const rightTap = (q) => q.y > 0.5 && Math.abs(q.x - second) * q.w < 17
   plotField(g, m, (q) =>
     rightTap(q) ? 'spread' : Math.abs(q.x - first) * q.w < 17 ? 'time' : 'feedback'

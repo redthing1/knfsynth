@@ -2,6 +2,7 @@ import {
   canDrive,
   stackControls,
   stackTunes,
+  tapKeys,
   tableTravel,
   bridgeControls
 } from '../../knf/patch/catalog.js'
@@ -49,6 +50,14 @@ const tones = [tone, unison]
 const stack = { pages: [...tones, wires], shared: ['level', 'pan', 'depth'] }
 const table = { ...stack, pages: [...tones, scan, groupScan, wires] }
 const body = { pages: [{ id: 'modes', label: 'Modes' }, pair], shared: ['mix'] }
+const delay = {
+  toggle: true,
+  pages: [
+    { id: 'echo', label: 'Echo' },
+    { id: 'taps', label: 'Taps', dials: [], owns: (key) => tapKeys.includes(key) }
+  ],
+  shared: ['time', 'sync', 'feedback', 'tone', 'width', 'mix']
+}
 
 export function scopeMode(source, view) {
   if (view === 'warp' && source.kind === 'table') return view
@@ -56,6 +65,7 @@ export function scopeMode(source, view) {
 }
 
 export function pagesFor(m) {
+  if (m?.kind === 'echo') return delay
   if (m?.kind === 'body') return body
   if (m?.kind === 'table') return table
   if (canDrive(m)) return stack

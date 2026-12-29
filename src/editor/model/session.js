@@ -1,4 +1,4 @@
-import { fields, shapes, oscillator } from '../../knf/patch/catalog.js'
+import { fields, shapes, oscillator, delayTaps } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
@@ -25,7 +25,7 @@ import {
   title as patchTitle
 } from './patch.js'
 import { inputUnits } from './oscillators.js'
-import { intervalEntry, ratioEntry } from './intervals.js'
+import { intervalEntry, ratioEntry, fractionEntry } from './intervals.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
@@ -540,6 +540,7 @@ class Session {
       ...def,
       ...beatSettings(this, m, k),
       ...(def === oscillator.ratio ? ratioEntry : {}),
+      ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k) ? fractionEntry : {}),
       ...(m.kind === 'filter' && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def.unit, def.step),
