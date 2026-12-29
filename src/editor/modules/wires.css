@@ -37,10 +37,22 @@
   display: grid;
   gap: 4px;
   align-items: center;
-  grid-template-columns: 18px minmax(33px, 1fr) 52px minmax(33px, 1fr) minmax(78px, 1.45fr) 18px;
+  grid-template-columns: auto 1fr 52px 1fr var(--wire-display,) minmax(78px, 1.4fr) auto;
   min-height: 26px;
   padding: 2px 0 5px;
   --knf-number-width: 43px;
+}
+.knf .audio-wire:not(:only-child) {
+  --wire-display: minmax(44px, 0.95fr);
+  padding-block: 2px;
+}
+.knf .audio-wire .wire-curve {
+  width: calc(100% - 3px);
+  min-height: 21px;
+  background: none;
+}
+.knf .wire-curve .main-line {
+  stroke-width: 1.25;
 }
 .knf .audio-wire + .audio-wire {
   border-top: 1px solid var(--knf-edge);
@@ -62,7 +74,7 @@
   font-weight: 620;
   color: var(--knf-muted);
 }
-.knf .audio-wire.idle :is(.wire-self, .wire-depth, .wire-node, .wire-type) {
+.knf .audio-wire.idle :is(.wire-self, .wire-depth, .wire-node, .wire-type, .wire-curve) {
   opacity: 0.55;
 }
 .knf .wire-depth {
@@ -71,13 +83,19 @@
 .knf .wire-depth .kf-number {
   width: var(--knf-number-width);
 }
-@container (max-width: 340px) {
+@container (max-width: 430px) {
   .knf .module .wire-body {
-    padding-inline: 6px;
+    padding-inline: 8px;
+  }
+  .knf .wire-body .wire-node {
+    padding-inline: 1px;
   }
   .knf .audio-wire {
-    grid-template-columns: 17px minmax(27px, 1fr) 46px minmax(27px, 1fr) minmax(65px, 1.6fr) 17px;
+    grid-template-columns: auto 1fr 46px 1fr var(--wire-display,) minmax(65px, 1.38fr) auto;
     gap: 2px;
+  }
+  .knf .audio-wire:not(:only-child) {
+    --wire-display: minmax(36px, 0.88fr);
   }
 }
 

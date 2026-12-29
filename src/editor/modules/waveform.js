@@ -74,20 +74,20 @@ export function waveform(m) {
   return scope ? [g, scope.footer] : g
 }
 
-export function wireDisplay(m, wire) {
+export function wireDisplay(m, wire, inline = false) {
   const name = wire
     ? m.name + ' · Drag depth · Dashed without this input'
     : m.name + ' · Tune ↔ · Ratio ↕'
-  const plot = canvas(name, 'waveform wire-scope')
+  const plot = canvas(name, inline ? 'waveform wire-curve' : 'waveform wire-scope')
   if (wire) {
     dragAxis(plot, wire, 'Depth', 'depth', 'depth')
     plotField(plot, wire, () => 'depth')
   } else dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
-  drawSource(plot, m, false, wire)
+  drawSource(plot, m, false, wire, inline ? 1 : 2)
   return plot
 }
 
-function drawSource(g, m, editing, wire) {
+function drawSource(g, m, editing, wire, cycles = 2) {
   const owner = part(m.id)
   const graph = audioGraph(owner)
   const upstream = inputTree(owner, m)
@@ -146,7 +146,7 @@ function drawSource(g, m, editing, wire) {
   }
 
   function project({ tone, rate, inputs, key, duration, scale }) {
-    const { samples, span, hz } = math.waveform(tone, rate, inputs, key, duration, 2)
+    const { samples, span, hz } = math.waveform(tone, rate, inputs, key, duration, cycles)
     scale ??= table || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
     return { path: waveLine(samples, span, scale), hz, span, scale }
   }

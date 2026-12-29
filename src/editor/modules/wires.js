@@ -55,14 +55,17 @@ function commands(wire, from, to) {
   return list
 }
 
-function connection(m, wire) {
+function connection(m, wire, inline) {
   const from = get(wire.from),
     to = get(wire.to)
   const endpoint = (node) => {
     if (node === m) return span('wire-self', compactName(m))
     if (!node)
-      return pickerButton('Connect ' + from.name, '+ Target', (anchor) =>
-        wirePicker(anchor, from, false, wire)
+      return pickerButton(
+        'Connect ' + from.name,
+        '+ Target',
+        (anchor) => wirePicker(anchor, from, false, wire),
+        'key wire-node'
       )
     return short('Open ' + node.name, compactName(node), () => open(node.id), 'flat wire-node')
   }
@@ -75,12 +78,13 @@ function connection(m, wire) {
     endpoint(from),
     type(wire, from, to),
     endpoint(to),
+    inline && (canDrive(from) && canDrive(to) ? wireDisplay(to, wire, true) : span('')),
     level(wire, 'depth', 'wire-depth'),
     more
   )
   strip.dataset.wire = wire.id
   onContext(strip, (target, point) => {
-    if (target.closest('[data-control],.setting')) return false
+    if (target.closest('[data-control],.setting,.plot')) return false
     openCommands(more, name, options(), point)
     return true
   })
@@ -107,7 +111,7 @@ export function wires(m) {
   )
   const routes = div(
     'wire-list',
-    links.map((w) => connection(m, w))
+    links.map((w) => connection(m, w, links.length > 1))
   )
   const wire = links.length === 1 ? links[0] : null
   const targetTone = wire && canDrive(get(wire.from)) && get(wire.to)

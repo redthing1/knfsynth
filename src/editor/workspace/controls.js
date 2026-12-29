@@ -207,9 +207,10 @@ export function dragAxis(plot, m, label, across, up, bind) {
         const control = (state.control = param(m, key))
         state.move = bind?.(key, control, state.start)
         if (!state.move) {
-          const move = plotAxis(control, horizontal ? q.w : q.h)
-          state.move = (p) =>
-            move(horizontal ? p.dx : -p.dy, p.travel(horizontal ? 'x' : 'y').fine)
+          const size = horizontal ? q.w : q.h
+          // a small strip still needs a full gesture for the whole range.
+          const move = plotAxis(control, size, across === up ? Math.max(128, size) : size)
+          state.move = (p) => move(horizontal ? p.dx : -p.dy, p.travel(horizontal ? 'x' : 'y').fine)
         }
       }
       state.move(q)
