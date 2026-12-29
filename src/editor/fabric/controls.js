@@ -26,6 +26,12 @@ function bind(param, cls, paint, ...children) {
   return view
 }
 
+// A column shares a drawing gesture with its neighbours, but keeps
+// the normal keyboard and numeric entry for its own parameter.
+export function plotColumn(param) {
+  return editable(bind(param, 'plot-column', () => {}), { pointer: false })
+}
+
 function knob(
   param,
   {

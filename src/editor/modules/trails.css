@@ -1,0 +1,89 @@
+.module.trails {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(33%, 136px);
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.trails > :is(.module-title, .return-input) {
+  grid-column: 1 / -1;
+}
+.trails > .module-content {
+  grid-row: 3;
+  padding: 6px 3px 6px 8px;
+}
+.knf .trails > .rotaries {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(2, max-content);
+  align-content: center;
+  gap: 9px 1px;
+  padding: 4px 6px 7px 1px;
+}
+@container (width < 445px) {
+  .trails .trail-notes span:nth-child(even):not(:last-child) {
+    visibility: hidden;
+  }
+}
+
+.trail-panel {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  grid-template-rows: minmax(0, 1fr) 14px;
+  flex: 1;
+  width: 100%;
+  color: var(--knf-muted);
+  font-size: 10px;
+  line-height: 14px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.trail-bands {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.knf .trail-bands .plot-column {
+  flex: 1;
+  cursor: inherit;
+}
+#instrument .trail-bands .plot-column[data-heard] {
+  background: color-mix(in srgb, var(--knf-gold) 28%, transparent);
+  outline: 1px solid var(--knf-gold);
+  outline-offset: -1px;
+}
+.trail-scale {
+  position: relative;
+}
+.trail-scale span {
+  position: absolute;
+  transform: translateY(-50%);
+}
+.trail-notes,
+.trail-reading {
+  grid-column: 2;
+  text-align: center;
+  white-space: nowrap;
+}
+.trail-notes {
+  display: flex;
+}
+.trail-notes span {
+  flex: 1;
+}
+.plot .trail-stems {
+  stroke: var(--ink);
+  stroke-width: 1px;
+  opacity: 0.35;
+}
+.plot .trail-marks {
+  stroke: var(--ink);
+  stroke-width: 5px;
+}
+.plot .live-steps {
+  stroke: var(--knf-blue);
+}
+.plot .trail-levels {
+  fill: var(--knf-blue);
+  opacity: 0.22;
+  stroke: none;
+}

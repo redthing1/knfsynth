@@ -10,6 +10,7 @@ import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './partials/overview.js'
 import { delayPlot } from './delay.js'
+import { trails } from './trails.js'
 import { chorus } from './chorus.js'
 import { diffuser } from './diffuser.js'
 import { convolve } from './convolve.js'
@@ -185,6 +186,7 @@ function chart(m) {
     lfo,
     map: mapping,
     chorus,
+    trails,
     diffuser,
     convolve,
     phaser,

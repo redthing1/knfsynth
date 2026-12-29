@@ -6,6 +6,7 @@
 #include "knf/dsp/effects/convolver.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/diffuser.hpp"
+#include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
@@ -550,6 +551,16 @@ const double* room(double rate) KNF_EXPORT(room) {
     view[at++] = ray.right * response.early_level;
   }
   return view.data();
+}
+
+const double* trails(double rate, double bpm) KNF_EXPORT(trails) {
+  const dsp::trail_grid grid(read(module_kind::trails), rate, bpm);
+  static std::array<double, dsp::trail_grid::bands + 2> data;
+  data[0] = grid.spacing;
+  for (unsigned i = 0; i <= grid.bands; ++i) {
+    data[i + 1] = i == grid.bands ? rate / 2 : grid.edge(i, rate);
+  }
+  return data.data();
 }
 
 const double* echo(double bpm) KNF_EXPORT(echo) {

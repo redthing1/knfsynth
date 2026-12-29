@@ -264,7 +264,10 @@ export function adjustable(button, parameter) {
   return button
 }
 
-function editable(el, { rail, relative, horizontal = false, disabled = false, seek = false } = {}) {
+function editable(
+  el,
+  { rail, relative, horizontal = false, disabled = false, seek = false, pointer = true } = {}
+) {
   const p = el.parameter
   const draw = el.paint
   el.paint = () => {
@@ -280,8 +283,10 @@ function editable(el, { rail, relative, horizontal = false, disabled = false, se
   el.setAttribute('aria-orientation', horizontal ? 'horizontal' : 'vertical')
   el.setAttribute('aria-valuemin', p.min)
   el.setAttribute('aria-valuemax', p.max)
-  valueDrag(el, { rail, relative, horizontal, seek })
-  if (!seek) resetGesture(el, () => p)
+  if (pointer) {
+    valueDrag(el, { rail, relative, horizontal, seek })
+    if (!seek) resetGesture(el, () => p)
+  }
   el.addEventListener('keydown', (e) => {
     if (!enabled(el) || p.editing || e.ctrlKey || e.metaKey || e.altKey) return
     if (field(e)) p.nudge(field(e), e.shiftKey)

@@ -4,6 +4,7 @@ import { framesAt } from '../../knf/patch/frames.js'
 import {
   limits,
   imprintBands,
+  trailBands,
   fields as patchFields,
   defs,
   followScan,
@@ -471,6 +472,11 @@ export function plots(api) {
     },
     filterReference,
     echo,
+    trails(m, rate, bpm) {
+      set('trails', m)
+      const at = api.trails(rate, bpm) / 8
+      return { spacing: values[at], edges: values.slice(at + 1, at + 2 + trailBands.length) }
+    },
     diffusion(m, bins, rate = 48000) {
       set('diffuser', m)
       const at = api.diffusion(rate, bins)

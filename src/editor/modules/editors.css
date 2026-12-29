@@ -999,7 +999,7 @@
   --knf-button: 20px;
   touch-action: none;
 }
-.rack-strip > .module:is(.echo, .room) {
+.rack-strip > .module:is(.echo, .room, .trails) {
   flex-basis: 342px;
 }
 .rack-strip > .module:has(.module-title .path-parent):has(.module-title .kf-select) {

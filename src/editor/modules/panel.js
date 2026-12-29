@@ -176,8 +176,8 @@ function cap(m, big, pages, homePath, compareType) {
     if (combine) n.append(combine)
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
-  if (m.kind === 'echo') n.append(beatMenu(m))
-  if (m.kind === 'body' || feedbackPaths[m.kind]) n.append(pages.tab)
+  if (feedbackPaths[m.kind] && 'sync' in m) n.append(beatMenu(m))
+  if (pages && (m.kind === 'body' || feedbackPaths[m.kind])) n.append(pages.tab)
   if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
     n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))
@@ -335,6 +335,8 @@ function dials(m, big) {
       return ['tune', 'time', 'blur', 'mix']
     case 'echo':
       return ['time', 'feedback', 'tone', 'width', 'mix']
+    case 'trails':
+      return ['time', 'feedback', 'spread', 'mix']
   }
 }
 

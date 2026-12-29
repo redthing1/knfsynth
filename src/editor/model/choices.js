@@ -8,6 +8,7 @@ import {
   variationModes,
   eqBands,
   imprintBands,
+  trailBands,
   delayTaps,
   tapKeys
 } from '../../knf/patch/catalog.js'
@@ -494,6 +495,7 @@ export function listenAlone(s, target, values) {
 
 const drawings = {
   echo: { name: 'taps', keys: tapKeys },
+  trails: { name: 'steps', keys: trailBands.map((b) => b.key) },
   eq: { name: 'curve', keys: eqBands.flatMap((b) => [b.shape, b.freq, b.gain, b.width]) },
   imprint: { name: 'tone', keys: imprintBands.map((b) => b.key) }
 }
