@@ -194,6 +194,10 @@
   display: flex;
   min-height: 72px;
 }
+.cycle-result .cycle-window {
+  flex-direction: column;
+  gap: 2px;
+}
 .plot.cycle-pencil {
   --grid-x: 6.25%;
   --grid-y: 12.5%;

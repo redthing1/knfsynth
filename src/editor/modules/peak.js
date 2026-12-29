@@ -40,7 +40,7 @@ export function peakEditor(plot, source, ordinary, editing) {
   let last
   plotField(plot, source, () => (editing() ? 'peakGain' : null))
   const fields = div(
-    'parameters peak-fields',
+    ordinary.className + ' peak-fields',
     pair(source, 'peakRatio', 'Harm.'),
     pair(source, 'peakGain', 'Gain'),
     pair(source, 'peakWidth')

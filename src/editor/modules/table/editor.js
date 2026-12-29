@@ -165,14 +165,17 @@ function playback(m) {
     knob(m, 'phase'),
     knob(m, m.to ? 'depth' : 'level')
   )
-  return panel(
+  const [plot, caption] = waveform(m)
+  const result = panel(
     'cycle-result',
     header,
-    div('cycle-window', waveform(m)),
+    div('cycle-window', plot, caption),
     blendControl(m),
     tune,
     controls
   )
+  plot.attachFields(result, tune)
+  return result
 }
 
 export function tableEditor(m) {
