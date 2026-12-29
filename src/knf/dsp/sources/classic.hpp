@@ -192,30 +192,33 @@ class classic_wave {
   template <std::size_t n>
   void run(std::span<double, n> phase, double step, unsigned start) const noexcept {
     const auto& shape = points[start];
+    const auto primary = [&] {
+      if (shape.mix) {
+        morph(phase, step, start);
+      } else {
+        tone(shape.lower, phase, step, start);
+      }
+    };
+
+    if (!adding) {
+      return primary();
+    }
+
+    // combine coincident jumps before bandlimiting the plain saw.
+    const bool saw = shape.lower == 2 && !shape.mix && warp.start == .5 && !warp.step;
+    const pulse_layer overlay{phase, saw ? 2. : 0.};
+    if (saw) {
+      return render_stop<3, true>(phase, step, start, &overlay);
+    }
+
+    // morphing may rotate both stops. read the pulse first.
     std::array<double, n == std::dynamic_extent ? quantum : n> pulse;
-    if (adding) {
-      // combine coincident jumps before bandlimiting the plain saw.
-      const bool saw = shape.lower == 2 && !shape.mix && warp.start == .5 && !warp.step;
-      const pulse_layer overlay{phase, saw ? 2. : 0.};
-      if (saw) {
-        return render_stop<3, true>(phase, step, start, &overlay);
-      }
+    const std::span<double, n> layer(pulse.data(), phase.size());
+    render_stop<3, true>(layer, step, start, &overlay);
 
-      // morphing may rotate both stops. read the pulse first.
-      const std::span<double, n> layer(pulse.data(), phase.size());
-      render_stop<3, true>(layer, step, start, &overlay);
-    }
-
-    if (shape.mix) {
-      morph(phase, step, start);
-    } else {
-      tone(shape.lower, phase, step, start);
-    }
-
-    if (adding) {
-      for (unsigned i = 0; i < phase.size(); ++i) {
-        phase[i] += pulse[i];
-      }
+    primary();
+    for (unsigned i = 0; i < phase.size(); ++i) {
+      phase[i] += pulse[i];
     }
   }
 
