@@ -6,11 +6,10 @@ import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp, motionSource } from '../model/patch.js'
 import { param, signal } from '../workspace/context.js'
-import { drag, listenInput, pair, plotField, source } from '../workspace/controls.js'
-import { tap } from '../workspace/listening.js'
+import { drag, pair, plotField, source } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
-import { levelMatch } from './dynamics.js'
+import { detector, levelMatch } from './dynamics.js'
 
 const low = defs.compressor.threshold.min - 6
 const high = 12
@@ -112,13 +111,6 @@ function history(m, match) {
 export function compressor(m) {
   const match = levelMatch(m)
   const plots = row('compression-plots', transfer(m), history(m, match))
-  const input = row(
-    'compression-input',
-    span('key-label', 'Listen to'),
-    listenInput(m),
-    tap(m, 'detector'),
-    pair(m, 'cut'),
-    match.button
-  )
+  const input = detector(m, pair(m, 'cut'), match.button)
   return row('module-content', div('display', plots, input))
 }

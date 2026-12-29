@@ -1,4 +1,5 @@
 import { oscillatorUse, tracksUsage } from '../model/assignment.js'
+import { detectorEffects } from '../../knf/patch/catalog.js'
 import {
   knob as controlKnob,
   number as controlNumber,
@@ -137,7 +138,7 @@ function source(m, style = 'source', name = m.name, activate) {
 }
 
 export function listenInput(m) {
-  const self = m.kind === 'compressor'
+  const self = detectorEffects.includes(m.kind)
   const selected = get(m.listen)
   const name = selected ? partName(selected) : self ? 'Self' : 'Choose part'
   const title = self ? 'Listen to' : 'Follow'

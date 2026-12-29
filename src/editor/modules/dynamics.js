@@ -1,5 +1,17 @@
-import { short } from '../fabric/elements.js'
+import { row, short, span } from '../fabric/elements.js'
 import { param } from '../workspace/context.js'
+import { listenInput } from '../workspace/controls.js'
+import { tap } from '../workspace/listening.js'
+
+export function detector(m, ...tools) {
+  return row(
+    'detector-input',
+    span('key-label', 'Listen to'),
+    listenInput(m),
+    tap(m, 'detector'),
+    ...tools
+  )
+}
 
 // Measure before Trim. Match is a single ordinary edit, never an automatic ride.
 export function levelMatch(m) {

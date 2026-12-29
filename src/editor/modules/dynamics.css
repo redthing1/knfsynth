@@ -38,39 +38,71 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
-.knf .compression-input {
+.knf .detector-input {
   width: 100%;
   flex: none;
   gap: 5px;
   --knf-button: 19px;
 }
-.compression-input .key-label {
+.detector-input .key-label {
   font-weight: 570;
   font-size: 10.5px;
   color: var(--knf-muted);
 }
-.knf .compression-input .select {
+.knf .detector-input .select {
   height: var(--knf-button);
   padding: 0 4px 0 17px;
 }
-.knf .compression-input .select .kf-icon {
+.knf .detector-input .select .kf-icon {
   left: 4px;
 }
-.compression-input .select span {
+.detector-input .select span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.knf .compression-input .pair {
+.knf .detector-input .pair {
   margin-inline: 5px;
 }
-.knf .compression-input .kf-number {
+.knf .detector-input .kf-number {
   --knf-number-width: 48px;
 }
 @container (width < 380px) {
-  .compression-input .key-label {
+  .detector-input .key-label {
     display: none;
   }
-  .knf .compression-input .pair {
+  .knf .detector-input .pair {
     margin-inline: 0;
+  }
+}
+.rack-strip > .module.imprint {
+  flex-basis: 326px;
+}
+.imprint-plot {
+  --grid-x: 100%;
+  min-height: 56px;
+}
+.imprint-plot .tone-bands {
+  fill: var(--ink);
+  stroke: none;
+  opacity: 0.15;
+}
+.imprint-plot .tone-line {
+  stroke: var(--ink);
+}
+.imprint-plot .motion-line {
+  stroke-width: 1.8;
+}
+.knf .imprint .freeze-tone {
+  min-width: 55px;
+}
+.tone-reading {
+  font-size: var(--knf-compact);
+  color: var(--knf-label);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (width < 330px) {
+  .tone-reading {
+    display: none;
   }
 }

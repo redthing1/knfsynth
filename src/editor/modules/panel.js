@@ -53,6 +53,7 @@ import { chart } from './graph.js'
 import { compressor } from './compressor.js'
 import { feedbackPath } from './feedback.js'
 import { lift } from './lift.js'
+import { imprint } from './imprint.js'
 import { mountEQ } from './eq.js'
 import { filterBody } from './filter/editor.js'
 import { responseButton } from './filter/path.js'
@@ -305,6 +306,8 @@ function dials(m, big) {
       return ['threshold', 'ratio', 'a', 'r', 'mix', 'trim']
     case 'lift':
       return ['mix', 'speed', 'up', 'down', 'threshold', 'trim']
+    case 'imprint':
+      return ['shift', 'depth', 'r', 'motion', 'mix']
     case 'room':
       return ['size', 'bloom', 'decay', 'damp', 'motion', 'mix']
     case 'chorus':
@@ -321,6 +324,7 @@ function dials(m, big) {
 function moduleBody(m, big) {
   if (m.kind === 'compressor') return compressor(m)
   if (m.kind === 'lift') return lift(m)
+  if (m.kind === 'imprint') return imprint(m)
   if (m.kind === 'amp') return envelope.controls(m, big)
   if (filterEngines.includes(m.kind)) return filterBody(m, big)
   if (m.kind === 'contact') return contactBody(m, big)
