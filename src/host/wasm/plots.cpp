@@ -555,13 +555,13 @@ float* wave_cycle(unsigned index, double at, unsigned size) KNF_EXPORT(wave_cycl
   return cycles[index].samples.data();
 }
 
-const table::bin* wave_spectrum() KNF_EXPORT(wave_spectrum) {
-  static_assert(sizeof(table::bin) == 2 * sizeof(float));
+const fft::bin* wave_spectrum() KNF_EXPORT(wave_spectrum) {
+  static_assert(sizeof(fft::bin) == 2 * sizeof(float));
   bins = table::spectrum_of(cycles.front().samples);
   return bins.data();
 }
 
-table::bin* wave_coefficients(unsigned size) KNF_EXPORT(wave_coefficients) {
+fft::bin* wave_coefficients(unsigned size) KNF_EXPORT(wave_coefficients) {
   if (!wavetable::accepts(size)) {
     return nullptr;
   }

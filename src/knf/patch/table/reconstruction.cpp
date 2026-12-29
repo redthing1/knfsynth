@@ -62,7 +62,7 @@ double response(double omega) noexcept {
 }
 
 const auto shifts = [] {
-  std::array<std::array<bin, top + 1>, phases> result;
+  std::array<std::array<fft::bin, top + 1>, phases> result;
   for (unsigned h = 0; h <= top; ++h) {
     const double omega = 2 * std::numbers::pi * h / (phases * top);
     const double scale = 1 / response(omega);
@@ -130,13 +130,13 @@ const cycle_kernel::bank reconstruction = [] {
 namespace {
 
 void bake_pair(
-    std::span<const bin> spectrum,
+    std::span<const fft::bin> spectrum,
     std::span<float> data,
     wavetable::band lower,
     wavetable::band upper,
     unsigned start = 1
 ) noexcept {
-  std::array<bin, top> work;
+  std::array<fft::bin, top> work;
   // pair inverse transforms only when both periods have the same length.
   // the lower channel always starts at one. the upper can select a band.
   const auto first_harmonic = lower.length ? 1 : start;
@@ -147,13 +147,13 @@ void bake_pair(
   // each inverse transform covers one third of both periods. the shift
   // precedes folding, so interleaving preserves all harmonics through n.
   for (unsigned p = 0; p < phases; ++p) {
-    std::fill_n(work.begin(), n, bin{});
+    std::fill_n(work.begin(), n, fft::bin{});
     for (unsigned h = first_harmonic; h <= upper.harmonics; ++h) {
       const auto [c, s] = shifts[p][h * stride];
       const auto [x, y] = spectrum[h];
-      const bin value{x * c - y * s, y * c + x * s};
-      const bin hi = h >= start ? value : bin{};
-      const bin lo = h <= lower.harmonics ? value : bin{};
+      const fft::bin value{x * c - y * s, y * c + x * s};
+      const fft::bin hi = h >= start ? value : fft::bin{};
+      const fft::bin lo = h <= lower.harmonics ? value : fft::bin{};
       auto& a = work[h & mask];
       auto& b = work[(n - h) & mask];
       a.real += lo.real - hi.imag;
@@ -161,7 +161,7 @@ void bake_pair(
       b.real += lo.real + hi.imag;
       b.imag += hi.real - lo.imag;
     }
-    transform({work.data(), n}, true);
+    fft::inverse({work.data(), n});
     for (unsigned j = 0; j < n; ++j) {
       if (lower.length) {
         data[lower.offset + phases * j + p] = work[j].real;
@@ -182,7 +182,7 @@ void bake_pair(
 } // namespace
 
 void bake(
-    std::span<const bin> spectrum, std::span<float> data, const wavetable::layout& planes
+    std::span<const fft::bin> spectrum, std::span<float> data, const wavetable::layout& planes
 ) noexcept {
   for (unsigned i = 0; i < planes.full.size(); i += 2) {
     bake_pair(spectrum, data, planes.full[i], planes.full[i + 1]);

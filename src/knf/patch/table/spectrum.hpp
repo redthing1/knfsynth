@@ -1,18 +1,14 @@
 #pragma once
 
+#include "knf/math/fft.hpp"
 #include "knf/patch/wavetable.hpp"
 
 namespace knf::table {
 
-struct bin {
-  float real, imag;
-};
-
-using coefficients = std::vector<bin>;
+using coefficients = std::vector<fft::bin>;
 coefficients spectrum_of(const wavetable::cycle&);
-wavetable::cycle synthesize(std::span<const bin> harmonics);
-void transform(std::span<bin>, bool inverse) noexcept;
-void bake(std::span<const bin>, std::span<float>, const wavetable::layout&) noexcept;
+wavetable::cycle synthesize(std::span<const fft::bin> harmonics);
+void bake(std::span<const fft::bin>, std::span<float>, const wavetable::layout&) noexcept;
 
 // an interpolation arc belongs to the ordered pair of waves, independent of
 // the frame positions, playback pitch and all the voices sharing the table.

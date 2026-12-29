@@ -1,4 +1,5 @@
 add_library(knf STATIC
+  math/fft.cpp
   patch/material.cpp
   patch/module.cpp
   patch/table/interpolation.cpp
@@ -62,6 +63,7 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
   # independent samples and resonator modes can use simd without reassociating sums.
   set_property(SOURCE
+    math/fft.cpp
     patch/wavetable.cpp
     patch/table/interpolation.cpp
     patch/table/plan.cpp

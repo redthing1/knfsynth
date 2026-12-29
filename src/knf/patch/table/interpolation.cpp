@@ -261,7 +261,7 @@ wavetable::cycle wavetable::materialize(const cycle& a, const cycle& b, mode kin
     work[resolution - h] = {work[h].real, -work[h].imag};
   }
 
-  transform(work, true);
+  fft::inverse(work);
   for (unsigned i = 0; i < resolution; ++i) {
     result[i] = work[i].real;
   }
