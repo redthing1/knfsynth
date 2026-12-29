@@ -99,8 +99,8 @@ double zone(const control_values& m, int key, int velocity) noexcept {
   return pitch * range_gain(velocity, 1, m.vel_low(), m.vel_high(), m.fade());
 }
 
-double scan_position(const control_values& m, double cycles) noexcept {
-  double x = cycles + m.seek() * .01;
+double scan_position(const control_values& m, double cycles, double offset) noexcept {
+  double x = cycles + offset;
   if (m.clock() == 1) {
     x = fraction(x);
     if (x > 1. - 1e-10) {
@@ -109,7 +109,7 @@ double scan_position(const control_values& m, double cycles) noexcept {
   } else if (m.clock() == 2) {
     x = 1 - std::abs(2 * fraction(x * .5) - 1);
   } else if (m.clock() == 3) {
-    x = m.seek() * .01;
+    x = offset;
   }
   return unit(x);
 }

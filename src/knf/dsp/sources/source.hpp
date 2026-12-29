@@ -135,7 +135,7 @@ struct partial_source {
   };
 
   std::array<component, partial_bank::capacity> components{};
-  double age{}, selected_age{};
+  double age{}, selected_age{}, seek{};
   double render(
       const control_values&,
       const partial_bank&,

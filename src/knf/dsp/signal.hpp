@@ -282,5 +282,9 @@ double combine(const control_values&) noexcept;
 
 double response(const control_values& m, double x, double via, bool bipolar) noexcept;
 double zone(const control_values& m, int key, int velocity) noexcept;
-double scan_position(const control_values& m, double cycles) noexcept;
+double scan_position(const control_values& m, double cycles, double offset) noexcept;
+
+inline double scan_position(const control_values& m, double cycles) noexcept {
+  return scan_position(m, cycles, m.seek() * .01);
+}
 } // namespace knf::signal

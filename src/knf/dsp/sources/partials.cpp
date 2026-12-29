@@ -34,43 +34,23 @@ frame_pair bracket(const partial_bank& bank, double t) noexcept {
   return {&a, &b, a.at, b.at, (t - a.at) / (b.at - a.at)};
 }
 
-// stop at the next corner. in particular, never interpolate across a wrap.
+// stop only at a turn, a wrap or the end of a one-shot. a hand can
+// cross many frames during a single tick without restarting the bank.
 unsigned segment(
-    const control_values& m,
-    const partial_bank& bank,
-    double cycles,
-    double step,
-    unsigned remaining
+    double clock, double pos, double cursor, double step, unsigned remaining
 ) noexcept {
-  const auto& points = bank.points;
-  if (points.size() == 1 || m.clock() == 3) {
+  if (clock == 3) {
     return remaining;
   }
-  const double pos = cycles + m.seek() * .01;
-  if (m.clock() == 0 && pos >= 1) {
+  double distance = 1 - pos;
+  if (clock == 1 || clock == 2) {
+    const double phase = clock == 1 ? cursor : signal::fraction(pos);
+    distance = step > 0 ? 1 - phase : -phase;
+  } else if (distance * step <= 0) {
     return remaining;
   }
 
-  const double x = signal::scan_position(m, cycles);
-  const bool back = m.clock() == 2 && signal::fraction(pos * .5) >= .5;
-  double next = back ? 0 : 1;
-  if (back) {
-    for (auto i = points.rbegin(); i != points.rend(); ++i) {
-      if (i->at < x) {
-        next = i->at;
-        break;
-      }
-    }
-  } else {
-    for (const auto& p : points) {
-      if (p.at > x) {
-        next = p.at;
-        break;
-      }
-    }
-  }
-
-  const double length = std::abs(x - next) / step;
+  const double length = distance / step;
   return unsigned(std::clamp(std::floor(length - 1e-9), 1., double(remaining)));
 }
 
@@ -140,7 +120,7 @@ struct harmonic {
   }
 };
 
-struct group_path {
+struct partial_path {
   const partial_bank& bank;
   unsigned index;
   ramp cursor;
@@ -189,9 +169,9 @@ class partial_sum {
     count = 0;
   }
 
-  // warped time can cross a frame between two ordinary scan boundaries.
-  // only the member crossing that frame needs a new complex slope.
-  void follow(const group_path& path, partial& tone, double level, bool preview) noexcept {
+  // both a seek and a stagger can cross several frames in one segment.
+  // change the complex slope without disturbing the running rotation.
+  void follow(const partial_path& path, partial& tone, double level, bool preview) noexcept {
     auto motion = path.start();
     for (unsigned i = 0; i < length;) {
       const auto frame = bracket(path.bank, motion.position);
@@ -206,7 +186,9 @@ class partial_sum {
         const double x = motion.position - frame.lo;
         const auto y = tone.advance(a.real + dr * x, a.imag + di * x);
         output.audio[first + i] += y;
-        output.detail[first + i] += y;
+        if (tone.selected) {
+          output.detail[first + i] += y;
+        }
         if (preview) {
           output.preview[first + i] += y;
         }
@@ -227,7 +209,7 @@ public:
       segment_clock time,
       double level,
       bool selected,
-      const group_path* path = nullptr
+      const partial_path* path
   ) noexcept {
     const double start = phase;
     // both clocks advance even when this end of a moving split is silent.
@@ -311,24 +293,39 @@ double partial_source::render(
   // scale the rate at which the group rings down. a length change on
   // a held note should never bring back energy lost before the gesture.
   const double ms = 1000. / (slice.rate * slice.duration);
-  if (std::abs(slice.age_ms - play.expected) > .1) {
+  const bool fresh = std::abs(slice.age_ms - play.expected) > .1;
+  if (fresh) {
     age = slice.age_ms / slice.duration;
     selected_age = age / m.life();
   }
   const double speed = std::pow(slice.hz / signal::hz(m.root()), m.follow() * .01);
   const double scan = play.begin_scan(slice, m, speed);
-  const bool moving = bank.points.size() > 1 && m.clock() != 3;
-  double cursor = signal::scan_position(m, play.position);
+
+  // ramp only the change in offset. the running clock keeps its phase.
+  const double target = m.seek() * .01;
+  if (fresh) {
+    seek = target;
+  }
+  const auto offset = slice.ramp_to(seek, target);
+  const double travel = (m.clock() == 3 ? 0 : scan) + offset.step;
+  const bool moving = bank.points.size() > 1 && travel != 0;
+  double cursor = signal::scan_position(m, play.position, offset.start);
   auto left = bracket(bank, cursor);
   std::fill_n(out.audio.begin(), slice.frames, 0);
   std::fill_n(out.detail.begin(), slice.frames, 0);
 
   for (unsigned start = 0; start < slice.frames;) {
-    const unsigned length = segment(m, bank, play.position, scan, slice.frames - start);
+    const double pos = play.position + offset(start);
+    const unsigned remaining = slice.frames - start;
+    const unsigned length =
+        moving ? segment(m.clock(), pos, cursor, travel, remaining) : remaining;
+
     const double from = cursor;
     play.advance(scan * length);
-    cursor = signal::scan_position(m, play.position);
+    const double at = length == remaining ? seek : offset(start + length);
+    cursor = signal::scan_position(m, play.position, at);
     const auto right = moving ? bracket(bank, cursor) : left;
+    const bool crossing = length > 1 && (cursor < left.lo || cursor > left.hi);
 
     const segment_clock plain{age, ms}, selected{selected_age, ms / m.life()};
     const ramp cursor_step{from, (cursor - from) / length};
@@ -339,14 +336,16 @@ double partial_source::render(
       const bool shifted = (depth.start || depth.step) && (weight.start || weight.step);
       const double decay = bank.rings.empty() ? 0 : bank.rings[i];
       harmonic wave{{}, {}, decay, {weight(start), weight.step}, outlet == i + 2};
-      if (!shifted || weight.start != 1 || weight.step) {
+      if (!crossing && (!shifted || weight.start != 1 || weight.step)) {
         wave.first = left.read(i);
         wave.last = moving ? right.read(i) : wave.first;
       }
-      sum.add(wave, step, phase.plain, plain, 1, false);
 
-      const group_path path{bank, i, cursor_step, {depth(start), depth.step}};
-      const bool follow = shifted && (cursor_step.step || depth.step);
+      const partial_path dry{bank, i, cursor_step, {}};
+      sum.add(wave, step, phase.plain, plain, 1, false, crossing ? &dry : nullptr);
+
+      const partial_path path{bank, i, cursor_step, {depth(start), depth.step}};
+      const bool follow = crossing || (shifted && (cursor_step.step || depth.step));
       if (shifted && !follow) {
         wave.first = wave.last = bracket(bank, path.at(0)).read(i);
       }

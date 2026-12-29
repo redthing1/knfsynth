@@ -438,6 +438,48 @@ void check_hard_sync() {
   }
 }
 
+void check_partial_seek() {
+  const partial_bank bank{{{0, {0}, {0}}, {.5, {1}, {0}}, {1, {.5}, {0}}}, {0}, {0}, {}};
+  auto m = defaults(module_kind::bank);
+  m[param::time] = 8;
+  for (unsigned clock = 0; clock < 4; ++clock) {
+    m[param::clock] = clock;
+    partial_source voice;
+    source_output out{};
+    unsigned frame = 0;
+    double position = .25;
+
+    const auto move = [&](unsigned count, double target) {
+      const unsigned elapsed = frame % quantum;
+      const unsigned remaining = quantum - elapsed - count;
+      const render_slice slice{48000, 375, frame / 48., count, elapsed, remaining};
+      m[param::seek] = target * 100;
+      const auto cursor = voice.render(m, bank, slice, out, 0);
+      const double step = (target - position) / (count + remaining);
+
+      for (unsigned i = 0; i < count; ++i) {
+        const double t = signal::scan_position(m, (frame + i) / 384., position + i * step);
+        const double gain = std::min(2 * t, 1.5 - t);
+        const double phase = (frame + i) * slice.hz / slice.rate;
+        CHECK(std::abs(out.audio[i] - gain * std::cos(signal::tau * phase)) < 1e-6);
+      }
+
+      position = remaining ? position + count * step : target;
+      frame += count;
+      CHECK(std::abs(cursor - signal::scan_position(m, frame / 384., position)) < 1e-10);
+    };
+
+    // start at the requested frame, then change direction inside a tick.
+    // the next gesture also crosses a turn or wrap on the clocked scans.
+    move(17, .25);
+    move(13, 0);
+    move(quantum - 30, 1);
+    move(quantum, 0);
+    move(quantum, 1);
+    move(quantum, 1);
+  }
+}
+
 void check_partial_stagger() {
   // both ends of this gesture are silent. only the selected half of the
   // first harmonic crosses the narrow peak, a quarter of the way through.
@@ -1019,6 +1061,7 @@ void check_sources() {
   check_oscillator_charge();
   check_oscillator_spectrum(0);
   check_oscillator_spectrum(100);
+  check_partial_seek();
   check_partial_stagger();
   check_curved_taper();
   check_stepped_table();
