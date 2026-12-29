@@ -52,6 +52,8 @@ import {
   ringingFilters,
   resonanceOnset,
   vowelType,
+  grainRead,
+  orbitRead,
   kinds,
   fields as ports,
   contactPoint,
@@ -192,6 +194,8 @@ ${Object.entries(contactPoint)
   )
   .join(',\n')}
 };
+inline constexpr unsigned grain_read = ${grainRead};
+inline constexpr unsigned orbit_read = ${orbitRead};
 inline constexpr int vowel_type = ${vowelType};
 inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};

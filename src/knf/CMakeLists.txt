@@ -48,6 +48,7 @@ add_library(knf STATIC
   dsp/sources/field.cpp
   dsp/sources/playback.cpp
   dsp/sources/sample.cpp
+  dsp/sources/orbit.cpp
   dsp/sources/partials.cpp
   player/changes.cpp
   player/follower.cpp

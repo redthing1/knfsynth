@@ -3,6 +3,11 @@
 namespace knf::dsp {
 namespace {
 
+double rate_ratio(const control_values& m, double played_hz, double root) noexcept {
+  const double transpose = std::exp2((m.pitch() + .01 * m.cents()) / 12);
+  return transpose * std::pow(played_hz / root, m.track() * .01);
+}
+
 struct cut {
   std::span<const float> data;
   double last, origin, direction, span, fade, step;
@@ -13,8 +18,7 @@ struct cut {
     direction = origin < end ? 1 : -1;
     span = std::abs(end - origin) + 1;
     fade = std::min(span * .5, m.fade() * sample.rate * .001);
-    const double speed = std::exp2((m.pitch() + .01 * m.cents()) / 12) *
-                         std::pow(slice.hz / signal::hz(m.root()), m.track() * .01);
+    const double speed = rate_ratio(m, slice.hz, signal::hz(m.root()));
     step = speed * sample.rate / slice.rate;
   }
 
@@ -68,10 +72,16 @@ double play_cut(
 
 } // namespace
 
+double sample_hz(const control_values& m, double played_hz) noexcept {
+  const double root = signal::hz(m.root());
+  return root * rate_ratio(m, played_hz, root);
+}
+
 double sample_source::render(
     const control_values& m,
     const recording& sample,
     const render_slice& slice,
+    sample_orbit::scan& shared,
     source_output& out
 ) noexcept {
   if (sample.audio.size() < 2) {
@@ -79,15 +89,25 @@ double sample_source::render(
     count = 0;
     return -1;
   }
-  const cut region(m, sample, slice);
-  const bool granular = m.clock() == 3;
-  if (file != sample.id || granular != scanning) {
+  const unsigned mode = m.clock() < catalog::grain_read ? 0 : unsigned(m.clock());
+  if (file != sample.id || reader != mode) {
     file = sample.id;
-    scanning = granular;
+    if (reader == catalog::orbit_read && mode != reader) {
+      orbit = {};
+    }
+    reader = mode;
     play = {};
     count = 0;
   }
-  if (!granular) {
+  if (mode == catalog::orbit_read) {
+    const auto window = orbit_window::from(m, sample.audio.size(), sample.rate);
+    const auto hz = sample_hz(m, slice.hz);
+    orbit.render(sample, window, hz, slice, shared, std::span(out.audio).first(slice.frames));
+    return window.centre;
+  }
+
+  const cut region(m, sample, slice);
+  if (!mode) {
     return play_cut(play, region, m.clock(), slice, out.audio);
   }
 

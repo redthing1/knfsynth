@@ -256,6 +256,11 @@ const bridgeControls = {
   pickup: { ...range('Hear B'), hint: 'Output balance' }
 }
 
+const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
+export const grainRead = sampleReaders.indexOf('Grains')
+export const orbitRead = sampleReaders.indexOf('Orbit')
+export const grainFields = ['size', 'speed', 'density', 'spray', 'spread']
+
 const svfShapes = ['Low pass', 'Band pass', 'High pass', 'Notch', 'Low 24', 'Vowel']
 export const vowelType = svfShapes.indexOf('Vowel')
 export const vowelControls = {
@@ -503,7 +508,7 @@ const defs = {
     end: range('End', 100),
     fade: ms('Fade', 0.5, 80),
     ...sourceLevel(100),
-    clock: choice('Read', ['Once', 'Loop', 'Bounce', 'Grains']),
+    clock: choice('Read', sampleReaders),
     seek: range('Position', 25),
     size: time('Size', 72, 450, 5),
     speed: number('Speed', 0, -2, 2, '×', 2, {
@@ -518,7 +523,12 @@ const defs = {
       hint: 'Overlapping grains'
     }),
     spray: ms('Spray', 7, 500, 75),
-    spread: range('Spread')
+    spread: range('Spread'),
+    orbitSpan: number('Span', 4, 0.1, 100, 'ms', 24, {
+      digits: 2,
+      log: true,
+      hint: 'Recording time traversed in each half cycle'
+    })
   },
   noise: {
     on: toggle,
@@ -1112,7 +1122,7 @@ const optionalPorts = {
   parallel: ['type', 'cut', 'window'],
   lane: ['input'],
   room: ['bloom', 'motion'],
-  take: ['seek', 'size', 'speed', 'density', 'spray', 'spread'],
+  take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
   osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty'],

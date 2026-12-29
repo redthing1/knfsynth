@@ -507,6 +507,105 @@ void check_oscillator_spectrum() {
   }
 }
 
+void check_orbit() {
+  recording file{1, 32000, {}};
+  file.audio.resize(2049);
+  for (unsigned i = 0; i < file.audio.size(); ++i) {
+    file.audio[i] = i / 2048.f - .25f;
+  }
+
+  auto m = defaults(module_kind::take);
+  m[param::clock] = catalog::orbit_read;
+  m[param::orbit_span] = 16;
+  m[param::root] = 57;
+  m[param::track] = 50;
+  m[param::pitch] = 12;
+  m[param::cents] = 25;
+  const double hz = 880 * std::exp2(.25 / 12);
+  CHECK(std::abs(sample_hz(m, 880) - hz) < 1e-8);
+
+  // traversing a ramp gives a sine regardless of the recording's dc offset.
+  sample_orbit::scan shared;
+  source_output y{};
+  for (bool reverse : {false, true}) {
+    m[param::start] = reverse ? 87.5 : 12.5;
+    m[param::end] = reverse ? 12.5 : 87.5;
+    m[param::seek] = reverse ? 75 : 25;
+    sample_source voice;
+    const render_slice slice{48000, 880, 0, quantum};
+    CHECK(voice.render(m, file, slice, shared, y) == .3125);
+    for (unsigned i = 0; i < quantum; ++i) {
+      const double expected = (reverse ? -.125 : .125) * std::sin(signal::tau * hz * i / 48000);
+      CHECK(std::abs(y.audio[i] - expected) < 1e-6);
+    }
+  }
+
+  // t5(sin x) would fold onto the third harmonic at six kilohertz.
+  recording polynomial{2, 32000, {}};
+  for (unsigned i = 0; i <= 2048; ++i) {
+    const double x = i / 1024. - 1;
+    const double third = x * (4 * x * x - 3);
+    const double fifth = x * (x * x * (16 * x * x - 20) + 5);
+    polynomial.audio.push_back(float(.125 + .25 * x + .125 * third + .5 * fifth));
+  }
+  m = defaults(module_kind::take);
+  m[param::clock] = catalog::orbit_read;
+  m[param::orbit_span] = 100;
+  const auto cut = orbit_window::from(m, polynomial.audio.size(), polynomial.rate);
+  CHECK(cut.start() == 0 && cut.end() == 1);
+  sample_block cycle{};
+  orbit_cycle(polynomial.audio, cut, 6000, 48000, cycle);
+  sample_source high;
+  high.render(m, polynomial, {48000, 6000, 0, quantum}, shared, y);
+  for (unsigned i = 0; i < quantum; ++i) {
+    const double phase = signal::tau * i / quantum;
+    CHECK(std::abs(cycle[i] - .25 * std::sin(phase) + .125 * std::sin(3 * phase)) < 1e-5);
+    CHECK(y.audio[i] == cycle[8 * i % quantum]);
+  }
+}
+
+void check_orbit_scan() {
+  recording file{1, 48000, {}};
+  for (unsigned i = 0; i <= 2048; ++i) {
+    file.audio.push_back(float(std::sin(signal::tau * i / 24)));
+  }
+  auto m = defaults(module_kind::take);
+  m[param::clock] = catalog::orbit_read;
+  m[param::orbit_span] = .3;
+
+  // advance exactly one recorded cycle per played cycle. even when a
+  // difference tone reaches zero, the moving sound should stay centred.
+  sample_source whole, pieces;
+  sample_orbit::scan shared;
+  source_output y{}, part{};
+  double sum = 0, energy = 0;
+  for (unsigned j = 0; j < 384; ++j) {
+    m[param::seek] = 100. * (10 + 4 * j) / 2048;
+    const render_slice slice{48000, 125, 1000. * j * quantum / 48000, quantum};
+    whole.render(m, file, slice, shared, y);
+    if (j >= 288) {
+      for (float x : y.audio) {
+        sum += x;
+        energy += x * x;
+      }
+    }
+    if (j < 16) {
+      for (unsigned i = 0; i < quantum; i += 17) {
+        auto split = slice;
+        split.frames = std::min(17u, quantum - i);
+        split.elapsed = i;
+        split.remaining = quantum - i - split.frames;
+        shared = {};
+        pieces.render(m, file, split, shared, part);
+        for (unsigned k = 0; k < split.frames; ++k) {
+          CHECK(std::abs(y.audio[i + k] - part.audio[k]) < 1e-6);
+        }
+      }
+    }
+  }
+  CHECK(std::abs(sum) < .001 * 96 * quantum && energy > .1 * 96 * quantum);
+}
+
 void check_noise_grains() {
   noise_source block, individual;
   auto settings = defaults(module_kind::noise);
@@ -855,6 +954,8 @@ void check_sources() {
   check_pulse_spectrum();
   check_driven_edges();
   check_double_fm();
+  check_orbit();
+  check_orbit_scan();
   check_noise_grains();
   check_noise_clock();
   check_field_surface();

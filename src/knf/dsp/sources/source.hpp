@@ -4,6 +4,7 @@
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/random.hpp"
 #include "knf/dsp/sources/contact.hpp"
+#include "knf/dsp/sources/orbit.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/table_reader.hpp"
 
@@ -108,7 +109,8 @@ struct sample_source {
   double launch{};
   playback_cursor play;
   node_id file{};
-  bool scanning{};
+  sample_orbit orbit;
+  unsigned reader{};
 
   void reset(phase_mode, unsigned seed) noexcept {
     *this = {};
@@ -116,7 +118,11 @@ struct sample_source {
   }
 
   double render(
-      const control_values&, const recording&, const render_slice&, source_output&
+      const control_values&,
+      const recording&,
+      const render_slice&,
+      sample_orbit::scan&,
+      source_output&
   ) noexcept;
 };
 
@@ -186,6 +192,7 @@ class source_voices {
 
   std::unique_ptr<table_edit> edits;
   std::unique_ptr<pulse_spectrum> pulses;
+  std::unique_ptr<sample_orbit::scan> orbit;
   channels<
       oscillator_bank,
       harmonic_voice,

@@ -68,6 +68,7 @@ void source_input::add(
 void source_voices::prepare(module_kind kind, table_workspace* workspace) {
   edits.reset();
   pulses.reset();
+  orbit.reset();
   switch (kind) {
   case module_kind::table:
     engines.prepare<oscillator_bank>(limits::voices);
@@ -95,6 +96,7 @@ void source_voices::prepare(module_kind kind, table_workspace* workspace) {
     break;
   case module_kind::take:
     engines.prepare<sample_source>(limits::voices);
+    orbit = std::make_unique<sample_orbit::scan>();
     break;
   default:
     engines.prepare<oscillator_bank>(limits::voices);
@@ -230,7 +232,7 @@ void source_voices::render(
         cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out, outlet);
       },
       [&](sample_source& sample) {
-        cursor = sample.render(m, drawing_as<recording>(shape), slice, out);
+        cursor = sample.render(m, drawing_as<recording>(shape), slice, *orbit, out);
       }
   );
 }
