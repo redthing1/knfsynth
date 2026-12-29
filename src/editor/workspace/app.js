@@ -107,7 +107,7 @@ function notify(type, object) {
   editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
   showParam(ctl)
   if (
-    (k === 'clock' && (m.kind === 'bank' || m.kind === 'field')) ||
+    (k === 'clock' && ['bank', 'field', 'take'].includes(m.kind)) ||
     (m.kind === 'bank' && k === 'window')
   )
     workspace()

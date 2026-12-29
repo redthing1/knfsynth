@@ -38,6 +38,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
   void launch(node_id, std::span<const std::uint8_t>) noexcept override;
   void cursor(node_id, double) noexcept override;
+  void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;
   void levels(node_id, double input, double output) noexcept override;

@@ -39,6 +39,7 @@ add_library(knf STATIC
   dsp/sources/noise.cpp
   dsp/sources/field.cpp
   dsp/sources/playback.cpp
+  dsp/sources/sample.cpp
   dsp/sources/partials.cpp
   player/changes.cpp
   player/follower.cpp

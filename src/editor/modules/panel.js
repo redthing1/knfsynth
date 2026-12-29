@@ -59,7 +59,7 @@ import { modulePages } from './pages.js'
 import { phaseStart } from './unison.js'
 import { bindPulseComparison } from './waveform.js'
 import { tracking } from './formant.js'
-import { takeChooser } from './take.js'
+import { sampleDials, sampleFields, takeChooser } from './take.js'
 
 const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
 const stops = waveStops.map((name, i) => ({ name, icon: waveIcons[i], text: '' }))
@@ -218,14 +218,7 @@ function lines(m, big) {
           ]
         : []
     case 'take':
-      return big
-        ? [
-            pair(m, 'root', 'Root', true),
-            pair(m, 'pitch', 'Tune', true),
-            pair(m, 'cents'),
-            pair(m, 'track')
-          ]
-        : [pair(m, 'pitch', 'Tune', true), pair(m, 'track')]
+      return sampleFields(m, big)
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'string':
@@ -258,7 +251,7 @@ function toneDials(m, big) {
       return [...scan, 'gain', 'tune']
     }
     case 'take':
-      return ['start', 'end', 'fade']
+      return sampleDials(m, big)
     case 'noise':
       return ['tone', 'grain']
     case 'contact':
@@ -324,7 +317,7 @@ function moduleBody(m, big) {
   if (big && m.kind === 'formant') graphBlock.append(tracking(m))
   if (m.kind === 'bank') graphBlock.append(bankLink(m))
   if (m.kind === 'table') graphBlock.append(tableLink(m))
-  if (m.kind === 'take') graphBlock.append(takeChooser(m))
+  if (m.kind === 'take') graphBlock.append(takeChooser(m, big))
   if (m.kind === 'osc') {
     const sub = companion(m)
     graphBlock.append(row('cycles', shapes(m), big && sub))

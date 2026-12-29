@@ -869,6 +869,23 @@
   fill: var(--knf-well);
   fill-opacity: 0.73;
 }
+.knf .take .recording.granular {
+  cursor: crosshair;
+}
+.recording .grain-region {
+  fill: var(--knf-gold);
+  fill-opacity: 0.14;
+  stroke: var(--knf-gold);
+  stroke-opacity: 0.55;
+}
+.recording .grains {
+  stroke: var(--knf-pointer);
+  stroke-width: 2px;
+}
+.take-picker .pair {
+  --knf-number-width: 50px;
+  gap: 4px;
+}
 .recording .legend {
   padding: 1px 3px;
   background: color-mix(in srgb, var(--knf-case) 60%, transparent);

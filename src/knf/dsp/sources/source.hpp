@@ -94,10 +94,25 @@ struct field_source {
 };
 
 struct sample_source {
+  struct grain {
+    double phase{}, increment{}, position{}, gain{}, pan{}, cursor{};
+  };
+
+  std::array<grain, 8> grains{};
+  unsigned count{};
+  noise_random random;
+  double launch{};
   playback_cursor play;
   node_id file{};
+  bool scanning{};
+
+  void reset(phase_mode, unsigned seed) noexcept {
+    *this = {};
+    random.bits = seed;
+  }
+
   double render(
-      const control_values&, const recording&, const render_slice&, sample_block&
+      const control_values&, const recording&, const render_slice&, source_output&
   ) noexcept;
 };
 
@@ -224,6 +239,11 @@ public:
   std::array<double, 2> ring_times(unsigned slot) const noexcept {
     const auto& bank = engines.get<partial_source>(slot);
     return {bank.age, bank.selected_age};
+  }
+
+  std::span<const sample_source::grain> grains(unsigned slot) const noexcept {
+    const auto& source = engines.get<sample_source>(slot);
+    return std::span(source.grains).first(source.count);
   }
 
   struct table_meter {

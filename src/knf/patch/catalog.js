@@ -428,7 +428,22 @@ const defs = {
     end: range('End', 100),
     fade: ms('Fade', 0.5, 80),
     ...sourceLevel(100),
-    clock: choice('Read', ['Once', 'Loop', 'Bounce'])
+    clock: choice('Read', ['Once', 'Loop', 'Bounce', 'Grains']),
+    seek: range('Position', 25),
+    size: time('Size', 72, 450, 5),
+    speed: number('Speed', 0, -2, 2, '×', 2, {
+      digits: 2,
+      centerScale: 0.1,
+      detents: [-1, 0, 1],
+      hint: 'Zero holds the position'
+    }),
+    density: number('Density', 3, 0.5, 6, '×', 5, {
+      digits: 2,
+      detents: [1, 2, 3, 4, 5],
+      hint: 'Overlapping grains'
+    }),
+    spray: ms('Spray', 7, 500, 75),
+    spread: range('Spread')
   },
   noise: {
     on: toggle,
@@ -894,6 +909,7 @@ const optionalPorts = {
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift'],
   follower: ['type', 'window'],
+  take: ['seek', 'size', 'speed', 'density', 'spray', 'spread'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
   osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty'],

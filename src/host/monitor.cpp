@@ -16,6 +16,7 @@ constexpr unsigned group_port = ringing_port + 1;
 constexpr unsigned excursion_port = group_port + 3;
 constexpr unsigned damping_port = excursion_port + 2;
 constexpr unsigned compression_port = damping_port + 1;
+constexpr unsigned grains_port = compression_port + 1;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -178,6 +179,16 @@ void monitor::excursion(node_id id, double low, double high) noexcept {
 void monitor::levels(node_id id, double input, double output) noexcept {
   record(10, id, input);
   record(11, id, output);
+}
+
+void monitor::grains(node_id id, std::span<const dsp::sample_source::grain> grains) noexcept {
+  if (begin(grains_port, id, 1 + 2 * unsigned(grains.size()))) {
+    data[end++] = grains.size();
+    for (const auto& g : grains) {
+      data[end++] = g.cursor;
+      data[end++] = g.phase;
+    }
+  }
 }
 
 void monitor::compression(node_id id, const dsp::compression_meter& meter) noexcept {

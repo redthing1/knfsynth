@@ -92,6 +92,7 @@ function monitor(nodeIds, announce) {
     let beats = 0
     const parts = [],
       cursor = {},
+      grains = {},
       scan = {},
       passband = {},
       launch = {},
@@ -169,7 +170,10 @@ function monitor(nodeIds, announce) {
           dryEnergy: numbers[i++],
           wetEnergy: numbers[i++]
         }
-      else if (type >= 16) (controls[key] ??= [])[type - 16] = value
+      else if (type === scanPort + 18) {
+        grains[key] = numbers.slice(i, i + value * 2)
+        i += value * 2
+      } else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
     const result = {
@@ -183,6 +187,7 @@ function monitor(nodeIds, announce) {
       heldSteps,
       accents,
       cursor,
+      grains,
       scan,
       passband,
       launch,

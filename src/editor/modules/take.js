@@ -5,14 +5,30 @@ import { canvas, wavePath } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { media } from '../model/material.js'
 import { clamp } from '../model/patch.js'
-import { val, part, editor } from '../workspace/context.js'
-import { drag, plotField } from '../workspace/controls.js'
+import { val, param, part, editor } from '../workspace/context.js'
+import { drag, pair, plotField } from '../workspace/controls.js'
 import { live, motion, triggerAge } from '../workspace/live.js'
 import { audioDrop, openAudio } from '../workspace/audio_file.js'
 import { say } from '../workspace/messages.js'
 
 const { frames, rows } = media
 const current = (m) => val(m, 'asset').id
+const granular = (m) => val(m, 'clock') === 3
+
+export function sampleDials(m, big) {
+  if (!granular(m)) return ['start', 'end', 'fade']
+  const keys = ['seek', 'size', 'speed', 'spray']
+  if (big) keys.push('density', 'spread')
+  return keys
+}
+
+export function sampleFields(m, big) {
+  const tuning = [pair(m, 'pitch', 'Tune', true), pair(m, 'track')]
+  if (big) tuning.splice(1, 0, pair(m, 'cents'), pair(m, 'root', 'Root', true))
+  else if (granular(m)) tuning.push(pair(m, 'density'))
+  return tuning
+}
+
 function change(m, id) {
   if (id === current(m)) return
   const s = editor.session
@@ -34,17 +50,44 @@ function outline(frame) {
   return path
 }
 
+function grainDisplay(m, plot) {
+  const home = plot.handle('Position')
+  const region = plot.trace('grain-region')
+  const grains = plot.trace('grains')
+  motion(plot, (info) => {
+    const reading = info.grains?.[m.id]
+    let marks = ''
+    if (reading && triggerAge(info, part(m.id)) >= 0) {
+      for (let i = 0; i < reading.length; i += 2) {
+        const height = 44 * Math.sin(Math.PI * reading[i + 1])
+        marks += 'M' + 360 * reading[i] + ' ' + (50 - height) + 'v' + 2 * height
+      }
+    }
+    grains(marks)
+  })
+  return (a, b, duration) => {
+    const at = a + (b - a) * val(m, 'seek') * 0.01
+    home(at, 0.5)
+    const size = val(m, 'size')
+    const radius = (0.5 * size * 2 ** ((val(m, 'pitch') + val(m, 'cents') * 0.01) / 12)) / duration
+    const x = (p) => 360 * clamp(p, Math.min(a, b), Math.max(a, b))
+    region('M' + x(at - radius) + ' 0H' + x(at + radius) + 'V100H' + x(at - radius) + 'Z')
+    plot.text(ms(size))
+  }
+}
+
 function waveform(m) {
-  const plot = canvas(
-    'Drag the cut · Cross the ends to reverse',
-    'recording'
-  )
+  const grains = granular(m)
+  const plot = grains
+    ? canvas('Position ↔ · Size ↕', 'recording granular')
+    : canvas('Drag the cut · Cross the ends to reverse', 'recording')
   const wave = plot.trace('take-wave'),
     mask = plot.trace('take-mask'),
     line = plot.trace('main-line')
   const start = plot.handle('Start'),
     end = plot.handle('End'),
     now = plot.handle('Position', 'locator')
+  const show = grains && grainDisplay(m, plot)
   now(-1, 0)
   let prev
   live(plot, () => {
@@ -61,9 +104,9 @@ function waveform(m) {
       hi = Math.max(a, b) * 360
     mask('M0 0H' + lo + 'V100H0ZM360 0H' + hi + 'V100H360Z')
     line('M' + 360 * a + ' 0V100M' + 360 * b + ' 0V100')
-    plot.text(
-      (a > b ? '← ' : '') + ms((Math.abs(a - b) * 1000 * frame.samples.length) / frame.rate)
-    )
+    const duration = (1000 * frame.samples.length) / frame.rate
+    if (show) show(a, b, duration)
+    else plot.text((a > b ? '← ' : '') + ms(Math.abs(a - b) * duration))
   })
   motion(plot, (info) => {
     const t = triggerAge(info, part(m.id))
@@ -76,6 +119,7 @@ function waveform(m) {
       da = Math.abs(x - a),
       db = Math.abs(x - b)
     const inner = Math.min(da, db) * q.w > 1100 && (a - x) * (b - x) < 0
+    if (grains && inner) return { a, b, key: 'seek', size: param(m, 'size').fraction() }
     const key = Math.abs(da - db) < 0.1 ? (q.y > 0.5 ? 'end' : 'start') : da < db ? 'start' : 'end'
     return { a, b, inner, key }
   }
@@ -85,9 +129,21 @@ function waveform(m) {
   })
   drag(
     plot,
-    'Sample boundaries',
+    grains ? 'Grains' : 'Sample boundaries',
     locate,
-    (q, { a, b, inner, key }) => {
+    (q, state) => {
+      const { a, b, inner, key } = state
+      if (key === 'seek') {
+        const x = Math.abs(q.dx * q.w)
+        const y = Math.abs(q.dy * q.h)
+        if (!state.axis && Math.max(x, y) < 3 && q.ev.type !== 'pointerup') return
+        state.axis ??= y > x ? 'size' : 'seek'
+        if (state.axis === 'size') {
+          const delta = (q.travel('y').dy * q.h) / Math.max(80, q.h)
+          editor.session.update(m, 'size', param(m, 'size').at(state.size - delta))
+        } else editor.session.update(m, 'seek', (100 * (q.x * 100 - a)) / (b - a))
+        return
+      }
       const d = q.travel('x').dx * 100
       if (!inner) editor.session.update(m, key, (key === 'start' ? a : b) + d)
       else {
@@ -101,7 +157,7 @@ function waveform(m) {
   return plot
 }
 
-function takeChooser(m) {
+function takeChooser(m, big) {
   const chooseFile = cmd('Open audio…', () => read(m), 'folder')
   const select = menu(
     'Replace recording',
@@ -134,7 +190,8 @@ function takeChooser(m) {
     editor.session.update(m, 'start', b)
     editor.session.finish()
   })
-  return row('take-picker', select, flip)
+  const edges = granular(m) && big ? ['start', 'end', 'fade'].map((k) => pair(m, k)) : []
+  return row('take-picker', select, ...edges, flip)
 }
 
 export { waveform as recording, takeChooser }

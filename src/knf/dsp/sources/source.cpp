@@ -225,7 +225,7 @@ void source_voices::render(
         cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out, outlet);
       },
       [&](sample_source& sample) {
-        cursor = sample.render(m, drawing_as<recording>(shape), slice, out.audio);
+        cursor = sample.render(m, drawing_as<recording>(shape), slice, out);
       }
   );
 }

@@ -129,6 +129,12 @@ void show_layer(
     const auto cursor = source.voices.cursor(note.slot);
     if (cursor >= 0) {
       sink.cursor(m.id, cursor);
+      if (m.kind() == module_kind::take) {
+        const auto grains = source.voices.grains(note.slot);
+        if (!grains.empty()) {
+          sink.grains(m.id, grains);
+        }
+      }
       if (m.kind() == module_kind::bank &&
           !drawing_as<partial_bank>(m.shape(note.scope)).rings.empty()) {
         const auto [age_ms, selected] = source.voices.ring_times(note.slot);
