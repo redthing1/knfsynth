@@ -19,6 +19,7 @@ import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { get, editor, clipboard } from './context.js'
 import { motion } from './live.js'
+import { monitorName } from './listening.js'
 import { say } from './messages.js'
 
 let recording, ready
@@ -120,7 +121,7 @@ export function cancelCapture() {
 
 async function start() {
   const s = editor.session
-  const title = get(s.monitor || s.solo)?.name || s.p.name
+  const title = monitorName() || s.p.name
   const active = {}
   recording = active
   showCapture()

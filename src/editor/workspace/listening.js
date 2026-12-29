@@ -163,17 +163,10 @@ function tap(m, band = effectTaps[m.kind]?.[0] ?? '') {
   )
 }
 
-function monitorLabel() {
-  const slot = $('#monitor')
-  if (!slot) return
+export function monitorName() {
   const { session: s } = editor
-  const m = get(s.monitor),
-    solo = get(s.solo)
-  slot.hidden = !m && !solo
-  if (slot.hidden) {
-    slot.replaceChildren()
-    return
-  }
+  const m = get(s.monitor)
+  if (!m) return get(s.solo)?.name
   const labelFor = (m) => {
     if (s.band === 'frame') {
       const { row, i } = cycleSelection(m)
@@ -198,8 +191,22 @@ function monitorLabel() {
     }
     return tapName(m, s.band)
   }
-  const owner = m && m.kind !== 'part' && m.id !== editor.view.drawingId && part(m.id)
-  const name = m ? [owner?.name, labelFor(m)].filter(Boolean).join(' · ') : 'Solo · ' + solo.name
+  const owner = m.kind !== 'part' && m.id !== editor.view.drawingId && part(m.id)
+  return [owner?.name, labelFor(m)].filter(Boolean).join(' · ')
+}
+
+function monitorLabel() {
+  const slot = $('#monitor')
+  if (!slot) return
+  const { session: s } = editor
+  const m = get(s.monitor),
+    solo = get(s.solo)
+  slot.hidden = !m && !solo
+  if (slot.hidden) {
+    slot.replaceChildren()
+    return
+  }
+  const name = m ? monitorName() : 'Solo · ' + solo.name
   const label =
     m && solo
       ? 'Return to solo · ' + solo.name

@@ -180,6 +180,12 @@ body {
   border: 0;
   box-shadow: none;
 }
+#top:has(#monitor[hidden], #capture:not([hidden])) .capture-output {
+  display: none;
+}
+#top .kf-btn.capture-output {
+  color: var(--knf-clip);
+}
 #capture:not([hidden]) {
   display: flex;
   align-items: center;
