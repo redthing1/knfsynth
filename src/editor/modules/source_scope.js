@@ -56,7 +56,7 @@ export function sourceScope(plot, source, trace, before, clock) {
     spectrum
   )
   const linked = peakInUse(source)
-  const partials = sourceSpectrum(plot, trace, before, spectrum, caption)
+  const partials = sourceSpectrum(plot, source, trace, before, spectrum, caption)
   let band, bend, ordinary, hint
 
   function caption(text, extra = '') {
@@ -81,14 +81,17 @@ export function sourceScope(plot, source, trace, before, clock) {
       tool.button.classList.toggle('wave-only', bars())
       pressed(tool.button, active)
     }
-    if (peaking()) band ??= peakEditor(plot, source, ordinary)
+    if (peaking()) band ??= peakEditor(plot, source, ordinary, clock)
     ordinary.hidden = peaking() || warping()
     band?.show(peaking())
     partials.show(bars(), peaking() ? band : null)
 
     pressed(peak, peaking())
     pressed(spectrum, bars())
-    mark(plot, bend ? bend.hint : bars() ? 'Harmonic ↔ · Gain ↕ · Shift for fine' : hint)
+    mark(
+      plot,
+      bend ? bend.hint : bars() ? 'Harmonic ↔ · Gain ↕ · Shift for fine · M to listen' : hint
+    )
   }
 
   function setMode(next) {

@@ -21,11 +21,20 @@ const labels = [
 // use the editor's ordinary selection, so the last thing heard is
 // immediately ready to edit without writing into the drawing.
 export function listenAcross(el, m, band, pick) {
-  el.dataset.listen = m.id
-  if (Array.isArray(band)) pick = { ...pick, outlets: band }
-  else el.dataset.band = band
-  el.classList.add('listen-across')
+  const multiple = Array.isArray(band)
+  if (multiple) pick = { ...pick, outlets: band }
   let hover
+  function enable(on) {
+    el.classList.toggle('listen-across', on)
+    if (on) {
+      el.dataset.listen = m.id
+      if (!multiple) el.dataset.band = band
+    } else {
+      delete el.dataset.listen
+      delete el.dataset.band
+      hover = null
+    }
+  }
   el.addEventListener('pointermove', ({ clientX, clientY }) => {
     hover = { clientX, clientY }
   })
@@ -36,6 +45,8 @@ export function listenAcross(el, m, band, pick) {
     const y = clamp((point.clientY - box.top) / box.height)
     return { ...pick, value: pick.at(x, y) }
   }
+  enable(true)
+  return enable
 }
 
 function pointAt(target, position) {

@@ -47,6 +47,7 @@ function available(m, band) {
   if (ringBands.includes(band) || band === 'bodyA' || band === 'bodyB') return m.kind === 'body'
   if (band === 'contact') return !!contactOwner(m)
   if (band === 'partial') return m.kind === 'bank'
+  if (band === 'peak') return 'peakWidth' in m
   if (band === 'band' || band === 'rest') return hasBand(m)
   if (Object.values(effectTaps).some((taps) => taps.includes(band)))
     return effectTaps[m.kind]?.includes(band)
@@ -58,11 +59,10 @@ export function validateMonitor() {
   if (s.monitor && !available(get(s.monitor), s.band)) listen('')
 }
 
-function monitor(id, band = '') {
+function monitor(id, band = '', index = 0) {
   const s = editor.session
   s.monitor = id && available(get(id), band) ? id : ''
   s.band = s.monitor ? band : ''
-  let index = 0
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'member') index = stackSelection(get(id)).i
   if (s.band === 'stack') index = partSelection(get(id)).i
@@ -79,11 +79,11 @@ function monitor(id, band = '') {
   refresh()
 }
 
-export function followSelection(m, band) {
+export function followSelection(m, band, index) {
   const s = editor.session
   if (!s.monitor || s.band !== band) return
   const through = band === 'contact' && contactOwner(get(s.monitor)) === m
-  if (s.monitor === m.id || through) monitor(s.monitor, band)
+  if (s.monitor === m.id || through) monitor(s.monitor, band, index)
 }
 
 function listen(id, band = '') {
@@ -114,6 +114,11 @@ function compare(press, cancel) {
   let restore
   const hear = (id, band, detail) => {
     if (editor.session !== s) return
+    // a spectrum cursor is a temporary filter, with no patch selection to restore.
+    if (band === 'peak' && detail) {
+      detail.select(detail.value)
+      return monitor(id, band, detail.value)
+    }
     if (detail) {
       // keep an existing multi-selection together and return a pinned
       // listen to the exact voice it had before the gesture.
@@ -168,6 +173,7 @@ function tapName(m, band) {
   if (band === 'contact')
     return m.kind === 'take' ? 'Selected grains · ' + m.name : 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
+  if (band === 'peak') return m.name + ' · Spectrum'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'part') return m.name + ' · Part out'
   if (m.kind === 'pad') return m.name + ' · Pad out'

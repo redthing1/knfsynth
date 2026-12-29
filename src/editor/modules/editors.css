@@ -908,6 +908,9 @@
   stroke-width: 1.5;
   stroke-dasharray: none;
 }
+#instrument .source-spectrum[data-heard] .peak-focus {
+  stroke: var(--knf-gold);
+}
 .plot.source-spectrum .peak-focus {
   stroke: var(--knf-signal);
   stroke-width: 3;

@@ -20,9 +20,9 @@ export function nearest(data, x) {
   return data.points.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), data.main)
 }
 
-function harmonic(ratio) {
+export function harmonic(ratio) {
   const closest = Math.round(ratio)
-  return Math.abs(ratio - closest) < 0.035 ? closest : ratio
+  return closest > 0 && Math.abs(ratio - closest) < 0.035 ? closest : ratio
 }
 
 function response(tone, pitch, scale, curve, pass) {
@@ -50,7 +50,7 @@ function response(tone, pitch, scale, curve, pass) {
   }
 }
 
-export function peakEditor(plot, source, ordinary) {
+export function peakEditor(plot, source, ordinary, clock) {
   const split = hasPeakBand(source.kind)
   const pass = split && plot.trace('peak-pass')
   if (pass) plot.svg.prepend(pass.element)
@@ -60,7 +60,7 @@ export function peakEditor(plot, source, ordinary) {
   let last
   const fields = div(
     ordinary.className + ' peak-fields',
-    pair(source, 'peakRatio', 'Harm.'),
+    pair(source, 'peakRatio', clock ? 'Osc.' : 'Harm.'),
     pair(source, 'peakGain', 'Gain'),
     pair(source, 'peakWidth'),
     split && peakOutput(source)
