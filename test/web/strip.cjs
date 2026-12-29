@@ -13,6 +13,19 @@ const from = (s, i = 0) => S.collect(s, s.p.views[i].fields)
 const render = (p, keys = [48]) => renderNote(p, { keys, velocity: 97, frames: 33600 })
 const error = (a, b) => Math.sqrt(a.reduce((v, x, i) => v + (x - b[i]) ** 2, 0) / a.length)
 
+test('strip captions follow the parameters a macro moves, including indirect paths', () => {
+  const s = new Session(library.get('loom').open().patch)
+  const target = (name) => S.macroTargets(s, s.p.mods.find((m) => m.name === name))
+  assert.equal(target('Spread').caption, 'Detune · Stereo')
+  assert.equal(target('Bite').caption, 'Cutoff · Warp')
+  assert.match(target('Bite').hint, /Strike → Tines · Hood · Cutoff/)
+
+  const source = s.p.parts[0].sources[0]
+  const wave = S.control(s, address(source, 'shape'))
+  assert.equal(wave.d.compact(1.7), 'Saw 70%')
+  assert.equal(s.param(source, 'shape').format(1.7), 'Triangle → Saw 70%')
+})
+
 test('A named strip stores addresses. All editors still operate on the same parameter', () => {
   const s = busy(),
     set = from(s)

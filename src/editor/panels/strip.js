@@ -139,11 +139,16 @@ function choose(c, matches) {
 function card(c, bar) {
   const { m, key, d, path } = c
   const source = m.kind === 'route' ? get(m.from) : null
+  const targets = m.kind === 'macro' ? S.macroTargets(editor.session, m) : null
   const label =
-    m.kind === 'feed'
-      ? '→ ' + get(m.to).name
-      : source?.name || (m.kind === 'macro' ? 'Value' : d.name)
-  const tile = panel('strip-card', bar, knob(m, key, label), number(m, key))
+    m.kind === 'feed' ? '→ ' + get(m.to).name : source?.name || targets?.caption || d.name
+  const dial = knob(m, key, label)
+  if (targets?.hint) {
+    const control = dial.firstChild
+    control.title = targets.hint
+    control.setAttribute('aria-description', targets.hint)
+  }
+  const tile = panel('strip-card', bar, dial, number(m, key, { format: d.compact }))
   tile.dataset.path = path
   if (source) tint(tile, source)
   return tile

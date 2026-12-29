@@ -936,6 +936,11 @@
 .strip-card .kf-knob {
   --knf-width: 92px;
 }
+.strip-card .kf-knob .kf-caption {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .strip .strip-card {
   max-height: 178px;
 }

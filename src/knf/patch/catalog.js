@@ -68,16 +68,20 @@ const stackControls = {
   weight: { ...percent('Weight'), hint: 'Balance inner and outer voices' }
 }
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
+function waveLabel(value, compact = false) {
+  const i = Math.floor(value)
+  const percent = Math.round((value - i) * 100)
+  if (percent === 0) return waveStops[i]
+  if (percent === 100) return waveStops[i + 1]
+  const blend = waveStops[i + 1] + ' ' + percent + '%'
+  return compact ? blend : waveStops[i] + ' → ' + blend
+}
+
 const waveShape = number('Wave', 2, 0, waveStops.length - 1, '', waveStops.length - 1, {
   digits: 2,
   detents: waveStops.map((_, i) => i),
-  format(v) {
-    const i = Math.floor(v)
-    const percent = Math.round((v - i) * 100)
-    if (percent === 0) return waveStops[i]
-    if (percent === 100) return waveStops[i + 1]
-    return waveStops[i] + ' → ' + waveStops[i + 1] + ' ' + percent + '%'
-  },
+  format: waveLabel,
+  compact: (v) => waveLabel(v, true),
   parse(text) {
     const value = text.trim()
     const index = waveStops.findIndex((name) => name.toLowerCase() === value.toLowerCase())
