@@ -8,7 +8,7 @@ import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { title } from '../model/patch.js'
-import { audition, endAudition } from './audition.js'
+import { acceptChoice, audibleItem } from './audition.js'
 import { clipboard, editor, strokeLabel, val } from './context.js'
 import { say } from './messages.js'
 import { open } from './navigation.js'
@@ -32,23 +32,6 @@ export function moduleMenu(name, build, ...style) {
   return button
 }
 
-const report = (error) => say(error.message)
-
-function accept(make, accepted) {
-  endAudition()
-  try {
-    const result = make().commit()
-    accepted?.(result)
-  } catch (error) {
-    report(error)
-  }
-}
-
-export function audibleItem(name, make, accepted) {
-  const trial = audition(() => make().hear(), report, 'Hear ' + name)
-  return { name, trial, tool: trial.button, action: () => accept(make, accepted) }
-}
-
 function moduleItem(name, choice, accepted) {
   const item = audibleItem(name, () => choice, accepted)
   if (choice.before) {
@@ -64,7 +47,7 @@ export function insertItem(place, kind) {
   const choice = insertChoice(editor.session, place.owner, kind, place)
   const show = (node) => open(node.id)
   if (kind === 'parallel')
-    return { ...cmd('Two dry branches', () => accept(() => choice, show)), hint: '50 / 50' }
+    return { ...cmd('Two dry branches', () => acceptChoice(() => choice, show)), hint: '50 / 50' }
   return { ...moduleItem(name, choice, show), effect: kind }
 }
 

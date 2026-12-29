@@ -9,7 +9,7 @@ const { addPart } = require('../../src/editor/model/compose.js')
 const { insertChoice } = require('../../src/editor/model/choices.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { copyPad, copyParts } = require('../../src/editor/model/transfer.js')
-const { audition, ownAudition } = require('../../src/editor/workspace/audition.js')
+const { audibleItem, audition, ownAudition } = require('../../src/editor/workspace/audition.js')
 
 // exercise the same button handlers as the browser, without mounting the workspace.
 const element = () => ({
@@ -29,6 +29,7 @@ globalThis.document = {
 globalThis.window = new EventTarget()
 globalThis.IntersectionObserver = class {}
 globalThis.requestAnimationFrame = () => 0
+const { playback } = require('../../src/host/playback.js')
 const { createPad } = require('../../src/editor/workspace/build.js')
 
 const patch = (key) => library.get(key).open().patch
@@ -198,4 +199,39 @@ test('a running insert follows the gap and a momentary comparison returns to it'
   assert.deepEqual(sounds.slice(5), [expected[1], expected[0], null])
   assert.equal(s.state.past.length, 0)
   assert.deepEqual(s.p, s.initial[0])
+})
+
+test('keeping an insert goes straight from the audition to one undoable edit', (t) => {
+  const packets = []
+  const audio = playback({ started: true }, { update() {}, error: assert.fail })
+  audio.attach((m) => packets.push(m))
+
+  const s = new Session(patch('kiln'), (type, change) => {
+    if (type === 'structure') audio.program(s.p, s.solo, change)
+  })
+  editor.current = { s, v: {} }
+  editor.audio = audio
+  editor.playing = true
+  t.after(() => {
+    window.dispatchEvent(new Event('blur'))
+    editor.playing = false
+  })
+
+  const part = s.p.parts[0]
+  audio.program(s.p)
+  audio.listen(part.id)
+  const item = audibleItem('Sweep', () => insertChoice(s, part, 'sweep'))
+  press(item.trial)
+  assert.equal(packets.at(-2).audition, true)
+  packets.length = 0
+  item.action()
+  assert.deepEqual(
+    packets.map((m) => m.type),
+    ['program', 'listen']
+  )
+  assert.equal(packets[0].patch, s.p)
+  assert.ok(!('audition' in packets[0]))
+  assert.equal(packets[1].id, part.id)
+  assert.equal(part.fx.at(-1).kind, 'sweep')
+  assert.equal(s.state.past.length, 1)
 })

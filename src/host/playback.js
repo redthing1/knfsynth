@@ -99,8 +99,10 @@ function playback(port, { update, error }) {
     solo = '',
     { restart = false, phases, edits, replace = false, pattern = false } = {}
   ) {
-    // accepting the candidate hands off directly, without a block of the original.
-    if (!restart && !replace && trial) audition(null)
+    // a delta needs the saved graph. a full program can replace the audition directly.
+    const delta = !restart && !replace && (edits || pattern)
+    if (trial && delta) audition(null)
+    const restoreListen = trial || listen.cycle
     trial = null
     const changedSolo = active?.solo !== solo
 
@@ -113,7 +115,7 @@ function playback(port, { update, error }) {
       listen = { type: 'listen', id: '', band: '' }
     }
     if (!deliver) return
-    if ((edits || pattern) && !restart && !replace) {
+    if (delta) {
       if (edits) for (const change of edits) queue(change)
       flush()
       if (!edits) post({ type: 'phrase', patch: p })
@@ -122,7 +124,7 @@ function playback(port, { update, error }) {
     }
     pending.clear()
     post({ type: 'program', patch: p, solo, restart, phases, revision: ++rev })
-    if (replace || (listen.cycle && !restart)) post(listen)
+    if (replace || (restoreListen && !restart)) post(listen)
     if (restart) restore()
   }
   function queue(change) {

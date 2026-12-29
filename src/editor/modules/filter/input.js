@@ -6,7 +6,8 @@ import { filterInputChoice } from '../../model/choices.js'
 import { chainNodes } from '../../model/patch.js'
 import { signalControl } from '../../workspace/controls.js'
 import { editor, get, part } from '../../workspace/context.js'
-import { audibleItem, moduleMenu } from '../../workspace/module_items.js'
+import { audibleItem } from '../../workspace/audition.js'
+import { moduleMenu } from '../../workspace/module_items.js'
 import { open, openGroup } from '../../workspace/navigation.js'
 
 export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-link') {

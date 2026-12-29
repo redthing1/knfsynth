@@ -6,7 +6,8 @@ import { canFollow } from '../model/oscillators.js'
 import { subChoice, tuningChoice } from '../model/choices.js'
 import { compactName, editor, get, part } from '../workspace/context.js'
 import { number } from '../workspace/controls.js'
-import { moduleMenu, audibleItem } from '../workspace/module_items.js'
+import { audibleItem } from '../workspace/audition.js'
+import { moduleMenu } from '../workspace/module_items.js'
 import { openGroup } from '../workspace/navigation.js'
 
 function together(nodes) {

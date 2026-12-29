@@ -1,6 +1,7 @@
 import { pressed, textButton as viewButton } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp, partEnabled, read } from '../model/patch.js'
+import { say } from './messages.js'
 import { editor } from './context.js'
 
 let current
@@ -195,6 +196,24 @@ function audition(prepare, report, label) {
     if (!timeout && (pressedAt != null || trial.loop?.current !== trial)) stop()
   }
   return trial
+}
+
+const report = (error) => say(error.message)
+
+export function acceptChoice(make, accepted) {
+  try {
+    const result = make().commit()
+    accepted?.(result)
+  } catch (error) {
+    report(error)
+  } finally {
+    endAudition()
+  }
+}
+
+export function audibleItem(name, make, accepted) {
+  const trial = audition(() => make().hear(), report, 'Hear ' + name)
+  return { name, trial, tool: trial.button, action: () => acceptChoice(make, accepted) }
 }
 
 export { audition, ownAudition, endAudition }
