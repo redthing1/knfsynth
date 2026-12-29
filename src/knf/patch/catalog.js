@@ -423,10 +423,10 @@ const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
 const mixers = ['parallel', 'groups']
 const mixControls = { on: toggle, mix: range('Mix', 100) }
 const transientWindow = time('Window', 26, 200, 2)
-const phaseBands = (spread, focus, name, count) => ({
+const phaseBands = (spread, focus, count) => ({
   spread: number('Spread', spread, 0, 6, 'oct', 6, { digits: 2 }),
   q: { ...range('Focus', focus), hint: 'Focus delay around each band' },
-  notches: number(name, count, 1, 24, '', 0, { step: 1 })
+  notches: count
 })
 export const splitInputs = [
   { id: 'copy', name: 'Copy', linear: true },
@@ -866,7 +866,7 @@ const defs = {
     ...mixControls,
     type: choice('Divide', splitInputs.map((d) => d.name)),
     cut: hz('Split', 620),
-    ...phaseBands(5, 60, 'Count', 5),
+    ...phaseBands(5, 60, number('Count', 5, 1, 24, '', 0, { step: 1 })),
     window: transientWindow,
     every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' })
   },
@@ -1103,7 +1103,7 @@ const defs = {
   phaser: {
     on: toggle,
     cut: hz('Centre', 800),
-    ...phaseBands(1.5, 20, 'Notches', 3),
+    ...phaseBands(1.5, 20, number('Stages', 3, 1, 96, '', 0, { step: 1, log: true })),
     mix: { ...range('Mix', 50), detents: [50], hint: '50% notches · 100% dispersion' }
   },
   diffuser: {

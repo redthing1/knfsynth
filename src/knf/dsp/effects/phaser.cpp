@@ -8,6 +8,7 @@ phaser_bank::phaser_bank(const control_values& m, double sample_rate) noexcept
   // The difference at half mix selects the frequencies that the usual
   // sum rejects. The split handles its own dry/wet mix after the join.
   if (m.kind() == module_kind::parallel) {
+    count = std::min(count, stripes);
     mix = .5;
     polarity = -1;
   }
@@ -29,8 +30,7 @@ phaser_bank::response phaser_bank::at(double hz) const noexcept {
   std::complex<double> wet = polarity;
   double delay = 0;
   for (unsigned i = 0; i < count; ++i) {
-    const auto [tuning, focus] = sections[i];
-    const double alpha = (1 - focus) / (1 + focus);
+    const double tuning = sections[i].tuning, alpha = sections[i].alpha();
     const std::complex<double> z{c + tuning, alpha * s};
     wet *= std::conj(z) / z;
     // Group delays add in series, even at a cancellation in the mix.
@@ -41,56 +41,89 @@ phaser_bank::response phaser_bank::at(double hz) const noexcept {
 
 // Locate the alternating nulls and peaks between graph samples. Phase is
 // monotone even when many narrow notches occupy a single screen pixel.
-double phaser_bank::crossing(unsigned half_turns) const noexcept {
-  double lo = 0, hi = signal::pi;
-  for (unsigned step = 0; step < 26; ++step) {
-    const double w = .5 * (hi + lo);
-    const double c = std::cos(w), s = std::sin(w);
-    double angle = 0;
-    for (unsigned i = 0; i < count; ++i) {
-      const auto [tuning, focus] = sections[i];
-      angle += std::atan2((1 - focus) * s, (1 + focus) * (c + tuning));
+void phaser_bank::crossings(std::span<double> frequencies) const noexcept {
+  // Start each search at the previous crossing. The slope is half the
+  // group delay in samples. Bracket steep turns if a step jumps past one.
+  double w = 0;
+  unsigned turn = 0;
+  for (double& hz : frequencies) {
+    const double target = .5 * signal::pi * (++turn);
+    double lo = w, hi = signal::pi;
+    for (unsigned step = 0; step < 40; ++step) {
+      const double c = std::cos(w), s = std::sin(w);
+      double angle = 0, slope = 0;
+      for (auto k : std::span(sections).first(count)) {
+        const double a = k.alpha(), x = c + k.tuning, y = a * s;
+        angle += std::atan2(y, x);
+        slope += a * (1 + c * k.tuning) / (x * x + y * y);
+      }
+      if (std::abs(target - angle) < 1e-8) {
+        break;
+      }
+      if (angle < target) {
+        lo = w;
+      } else {
+        hi = w;
+      }
+      const double next = w + (target - angle) / slope;
+      w = next > lo && next < hi ? next : .5 * (lo + hi);
     }
-    if (angle < .5 * signal::pi * half_turns) {
-      lo = w;
-    } else {
-      hi = w;
-    }
+    hz = w * rate / signal::tau;
   }
-  return .5 * (lo + hi) * rate / signal::tau;
 }
 
-void phaser::cell::tune(phaser_bank::section settings) noexcept {
+void phase_cell::tune(phaser_bank::section settings) noexcept {
   k = settings;
   through = {std::sqrt(1 - k.tuning * k.tuning), std::sqrt(1 - k.focus * k.focus)};
 }
 
-double phaser::cell::step(double input) noexcept {
+double phase_cell::step(double input) noexcept {
   const double out = signal::scatter(input, outer, k.focus, through.focus);
   outer = signal::scatter(outer, inner, k.tuning, through.tuning);
   return out;
 }
 
-void phaser::run(
+template <unsigned Capacity>
+void phase_chain<Capacity>::run(
     const phaser_bank& target, std::span<float> audio, std::span<float> tap
 ) noexcept {
+  const auto count = std::min(Capacity, target.count);
   // Crossfade between taps on the same chain when the stage count
   // changes. An interrupted fade retains the current blend.
-  for (unsigned i = active; i < target.count; ++i) {
+  for (unsigned i = active; i < count; ++i) {
     cells[i] = {};
     cells[i].tune(target.sections[i]);
   }
   if (!active) {
     mix = target.mix;
-    cells[target.count - 1].level = 1;
+    cells[count - 1].level = 1;
   }
-  active = std::max(active, target.count);
+  active = std::max(active, count);
   const double speed = signal::response_step(target.rate, 3);
+  const auto render = [&](unsigned j, double wet) {
+    signal::smooth(mix, target.mix, speed);
+    audio[j] = float(audio[j] + mix * (target.polarity * wet - audio[j]));
+    if (!tap.empty()) {
+      tap[j] = float(wet);
+    }
+  };
+  bool steady = active == count && cells[active - 1].level == 1;
+  for (unsigned i = 0; steady && i < active; ++i) {
+    steady = cells[i].k == target.sections[i];
+  }
   for (unsigned j = 0; j < audio.size(); ++j) {
+    if (steady) {
+      double wet = audio[j];
+      for (auto& c : std::span(cells).first(active)) {
+        wet = c.step(wet);
+      }
+      render(j, wet);
+      continue;
+    }
     double x = audio[j], wet = 0;
     for (unsigned i = 0; i < active; ++i) {
       auto& cell = cells[i];
-      if (i < target.count && cell.k != target.sections[i]) {
+      if (i < count && cell.k != target.sections[i]) {
         const auto [tuning, focus] = target.sections[i];
         auto k = cell.k;
         signal::smooth(k.tuning, tuning, speed);
@@ -98,16 +131,12 @@ void phaser::run(
         cell.tune(k);
       }
       x = cell.step(x);
-      signal::smooth(cell.level, i + 1 == target.count ? 1. : 0., speed);
+      signal::smooth(cell.level, i + 1 == count ? 1. : 0., speed);
       wet += cell.level * x;
     }
-    signal::smooth(mix, target.mix, speed);
-    audio[j] = float(audio[j] + mix * (target.polarity * wet - audio[j]));
-    if (!tap.empty()) {
-      tap[j] = float(wet);
-    }
+    render(j, wet);
   }
-  while (active > target.count && !cells[active - 1].level) {
+  while (active > count && !cells[active - 1].level) {
     --active;
   }
   for (unsigned i = 0; i < active; ++i) {
@@ -117,5 +146,8 @@ void phaser::run(
     }
   }
 }
+
+template class phase_chain<phaser_bank::limit>;
+template class phase_chain<phaser_bank::stripes>;
 
 } // namespace knf::dsp

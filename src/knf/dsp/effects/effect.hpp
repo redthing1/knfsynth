@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/effects/feedback.hpp"
+#include "knf/dsp/effects/phaser.hpp"
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
@@ -27,7 +28,6 @@ class compressor;
 class imprint;
 struct imprint_meter;
 class equalizer;
-class phaser;
 struct compression_meter;
 struct lift_meter;
 struct trail_meter;

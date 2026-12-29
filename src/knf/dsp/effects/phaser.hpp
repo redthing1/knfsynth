@@ -13,10 +13,16 @@ namespace knf::dsp {
 // contributes one notch. The wet output remains available independently.
 struct phaser_bank {
   static constexpr unsigned limit = unsigned(port(module_kind::phaser, "notches")->maximum);
+  static constexpr unsigned stripes = unsigned(port(module_kind::parallel, "notches")->maximum);
+  static_assert(stripes <= limit);
 
   struct section {
     double tuning{}, focus{};
     bool operator==(const section&) const = default;
+
+    double alpha() const noexcept {
+      return (1 - focus) / (1 + focus);
+    }
   };
 
   struct response {
@@ -30,24 +36,26 @@ struct phaser_bank {
 
   phaser_bank(const control_values&, double rate) noexcept;
   response at(double hz) const noexcept;
-  double crossing(unsigned half_turns) const noexcept;
+  void crossings(std::span<double> frequencies) const noexcept;
 };
 
-class phaser {
-  struct cell {
-    phaser_bank::section k, through;
-    double outer{}, inner{}, level{};
+struct phase_cell {
+  phaser_bank::section k, through;
+  double outer{}, inner{}, level{};
 
-    void tune(phaser_bank::section) noexcept;
-    double step(double) noexcept;
-  };
+  void tune(phaser_bank::section) noexcept;
+  double step(double) noexcept;
+};
 
-  std::array<cell, phaser_bank::limit> cells;
+template <unsigned Capacity> class phase_chain {
+  std::array<phase_cell, Capacity> cells;
   unsigned active{};
   double mix{};
 
 public:
   void run(const phaser_bank&, std::span<float>, std::span<float> tap = {}) noexcept;
 };
+
+using phaser = phase_chain<phaser_bank::limit>;
 
 } // namespace knf::dsp

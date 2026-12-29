@@ -15,7 +15,7 @@ class divider {
   std::array<double, 2> low{};
   follower envelope;
   cycle_gate cycles;
-  std::array<phaser, 2> stripes;
+  std::array<phase_chain<phaser_bank::stripes>, 2> stripes;
   double cutoff{}, amount{};
   using weights = std::array<double, unsigned(port(module_kind::parallel, "type")->maximum)>;
   weights blend{};

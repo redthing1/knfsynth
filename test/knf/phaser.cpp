@@ -37,9 +37,28 @@ void response(double rate, double spread, double mix) {
   if (!spread && mix == 50) {
     CHECK(std::abs(bank.at(1070).value) < 1e-10);
   }
+  std::array<double, 2 * phaser_bank::limit> turns;
+  bank.crossings(std::span(turns).first(2 * bank.count - 1));
   for (unsigned i = 1; i < 2 * bank.count; ++i) {
     const double expected = i % 2 ? 1 - mix * .02 : 1;
-    CHECK(std::abs(bank.at(bank.crossing(i)).value - expected) < .0001);
+    CHECK(std::abs(bank.at(turns[i - 1]).value - expected) < .0001);
+  }
+}
+
+void dispersion(double rate) {
+  auto m = defaults(module_kind::phaser);
+  m[param::mix] = 100;
+  m[param::notches] = phaser_bank::limit;
+  m[param::cut] = 2930;
+  m[param::spread] = .23;
+  m[param::q] = 54;
+  const phaser_bank bank(m, rate);
+  CHECK(bank.at(2600).delay_ms > bank.at(200).delay_ms + 20);
+  std::array<double, 2 * phaser_bank::limit - 1> turns;
+  bank.crossings(turns);
+  for (unsigned i = 0; i < turns.size(); ++i) {
+    CHECK(!i || turns[i] > turns[i - 1]);
+    CHECK(std::abs(bank.at(turns[i]).value - (i % 2 ? 1. : -1.)) < 1e-6);
   }
 }
 
@@ -65,6 +84,7 @@ void sweep() {
 
 void check_phaser() {
   for (double rate : {32000., 44100., 96000.}) {
+    dispersion(rate);
     response(rate, 0, 50);
     response(rate, 3, 100);
     response(rate, 4, 37);

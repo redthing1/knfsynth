@@ -343,10 +343,9 @@ float* plot_grid() KNF_EXPORT(plot_grid) {
 const double* phaser_grid(double rate, bool split) KNF_EXPORT(phaser_grid) {
   static std::array<double, 2 * dsp::phaser_bank::limit> grid;
   const dsp::phaser_bank bank(read(split ? module_kind::parallel : module_kind::phaser), rate);
-  grid[0] = 2 * bank.count - 1;
-  for (unsigned i = 1; i < 2 * bank.count; ++i) {
-    grid[i] = bank.crossing(i);
-  }
+  const auto points = std::span(grid).subspan(1, 2 * bank.count - 1);
+  grid[0] = points.size();
+  bank.crossings(points);
   return grid.data();
 }
 
