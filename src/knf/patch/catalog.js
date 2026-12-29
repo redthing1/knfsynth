@@ -924,6 +924,7 @@ export {
   tableTravel,
   groupPath,
   followScan,
+  oscillator,
   stackControls,
   bridgeControls,
   audioLinks,

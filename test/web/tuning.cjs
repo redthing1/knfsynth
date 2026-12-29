@@ -6,6 +6,7 @@ const { play, difference } = require('./support/stereo.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const {
+  addMod,
   addPart,
   addPad,
   addSource,
@@ -19,7 +20,7 @@ const { branch } = require('../../src/editor/model/branch.js')
 const { subChoice, tuningChoice } = require('../../src/editor/model/choices.js')
 const { canFollow } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { validate } = require('../../src/editor/model/material.js')
+const { media, validate } = require('../../src/editor/model/material.js')
 
 function voice() {
   const p = build('Companions')
@@ -47,6 +48,83 @@ test('the lower voice follows tuning and modulation independently of the soundin
   assert.deepEqual(play(p)(8400).samples, held.samples)
   assert.deepEqual(held.samples, held.right)
   assert.equal(b.sources.length, 2)
+})
+
+test('a matching sub keeps tone and its gestures without copying the stack or FM chain', () => {
+  const p = build('Saw')
+  const b = addPart(p, 'osc', 'Top', '', { pitch: 7, cents: -11, ratio: 1.5, shape: 2, skew: 68 })
+  const [top] = b.sources
+  Object.assign(top, { sub: 20, phase: 35, restart: 1, pan: 28, width: 12 })
+  Object.assign(top, { unison: 8, detune: 21, wander: 3 })
+  const carrier = addSource(p, b, 'formant')
+  top.to = carrier.id
+  top.follows = carrier.id
+  addSource(p, b, 'pulse', { link: 1 }, top)
+  const via = addMod(p, 'macro', 'Touch')
+  const motion = route(p, 'velocity', top, 'skew', -27, via, {
+    viaAmount: 43,
+    curve: -25,
+    scale: 1
+  })
+  for (const key of ['pitch', 'phase', 'depth', 'pan', 'sub', 'detune'])
+    route(p, 'wheel', top, key, 1)
+
+  const s = new Session(p)
+  const current = s.byId.get(top.id)
+  const sine = subChoice(s, s.group[0], current).hear().parts[0].sources.at(-1)
+  const choice = subChoice(s, s.group[0], current, true)
+  const trial = choice.hear().patch
+  assert.deepEqual(s.p, p)
+  const sub = choice.commit()
+  assert.deepEqual(s.p, trial)
+  assert.equal(s.group[0].sources.length, 4)
+  assert.deepEqual(s.p.mods, p.mods)
+  assert.deepEqual(sub, { ...sine, shape: 2, skew: 68 })
+
+  const [link] = s.p.links.filter((l) => l.to === sub.id)
+  assert.equal(s.p.links.length, p.links.length + 1)
+  assert.deepEqual(link, { ...motion, to: sub.id, id: link.id })
+  assert.notEqual(link.id, motion.id)
+  assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+  s.undo()
+  assert.deepEqual(s.p, p)
+  s.undo(true)
+  s.update(s.byId.get(link.id), 'amount', 12)
+  assert.equal(s.byId.get(motion.id).amount, -27)
+})
+
+test('a harmonic sub owns the drawing and the depths of the chosen strokes', () => {
+  const p = build('Harmonics', 'Drum')
+  const pad = addPad(p, 'Head', 43)
+  const [top] = addPart(p, 'wave', 'Edge', pad.id).sources
+  top.frames[0][3] = 0.75
+  const alternate = copy(top.frames)
+  alternate[0][3] = 0.18
+  const move = route(p, 'wheel', top, 'morph', 38)
+  p.local[pad.id + 'B'] = {
+    [top.id + '.frames']: alternate,
+    [top.id + '.pitch']: -3,
+    [top.id + '.unison']: 6,
+    [move.id + '.amount']: -16
+  }
+
+  for (const scope of ['', 'B']) {
+    const s = new Session(p)
+    s.select(pad.id, scope)
+    const sub = subChoice(s, s.group[0], s.byId.get(top.id), true).commit()
+    const [link] = s.targets.get(sub.id + '.morph')
+    assert.deepEqual(sub.frames, scope ? alternate : top.frames)
+    assert.equal(link.amount, scope ? -16 : 38)
+    assert.equal(sub.on, scope ? 0 : 1)
+    s.select(pad.id, 'B')
+    assert.equal(s.val(sub, 'on'), 1)
+    assert.equal(s.val(sub, 'pitch'), -12)
+    assert.equal(s.val(sub, 'unison'), 1)
+    assert.equal(s.val(link, 'amount'), -16)
+    assert.deepEqual(s.val(sub, 'frames'), alternate)
+    assert.notEqual(s.val(sub, 'frames')[0], s.val(s.byId.get(top.id), 'frames')[0])
+    assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+  }
 })
 
 test('pitch and audio can run in opposite directions but neither graph admits a cycle', () => {

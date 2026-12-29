@@ -15,7 +15,7 @@ import { openMenu, openCommands } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
 import { remove, addMod as patchAddMod, publish } from '../model/compose.js'
 import { media } from '../model/material.js'
-import { lowerVoice } from '../modules/tuning.js'
+import { subOptions } from '../modules/tuning.js'
 import { sourceChoice } from '../model/choices.js'
 import { readPeriod } from '../model/wavetable.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
@@ -178,7 +178,7 @@ function moduleActions(m) {
     }
     if (canDrive(m) && ms.length < limits.chain)
       list.push(
-        lowerVoice(m),
+        ...subOptions(m),
         ...audioLinks.map(({ name }, i) =>
           cmd('Add ' + name + ' input', () =>
             open(sourceChoice(s, b, 'osc', m, i).commit().id, true)

@@ -6,7 +6,7 @@ import { replace, exchangePlan } from './exchange.js'
 import { copy, lookup, partEnabled, read, unique, write } from './patch.js'
 import { canFeed, canFollow, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
-import { pasteInsert, pasteSource } from './transfer.js'
+import { addTone, pasteInsert, pasteSource } from './transfer.js'
 
 // listen before the nearest muted return. this keeps the rest of the
 // audible path intact, including any processors that follow the edit.
@@ -79,17 +79,13 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
   })
 }
 
-export function subChoice(s, part, parent) {
+export function subChoice(s, part, parent, sameTone = false) {
   return addingSource(s, part, parent, 'Add sub oscillator', (p, owner, reference) => {
     const name = unique(owner.sources, 'Sub')
-    const node = addSource(p, owner, 'osc', {
-      name,
-      follows: reference.id,
-      pitch: -12,
-      shape: 0,
-      width: 0,
-      level: 40
-    })
+    const node = sameTone
+      ? addTone(p, owner, reference, s.scopeFor(reference) ? s.scope : 'both')
+      : addSource(p, owner, 'osc', { shape: 0 })
+    Object.assign(node, { name, follows: reference.id, pitch: -12, width: 0, level: 40 })
     return { node, sources: [node] }
   })
 }

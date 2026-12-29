@@ -19,11 +19,13 @@ function forStroke({ sourcePad, strokeNames, pad, strokes, ...selection }, scope
 
 // take only the movements required by this selection. overlapping paths
 // share one copy of their inputs, including assignments parked by an exchange.
-function capture(p, selection, pad, scope) {
+function capture(p, selection, pad, scope, fields) {
   const nodes = contents(selection)
   const owned = new Set(nodes.map((m) => m.id))
-  const links = p.links.filter((l) => owned.has(l.to))
-  for (const l of links) owned.add(l.id)
+  const includes = (id, key) => owned.has(id) && (!fields || fields.has(key))
+  const links = p.links.filter((l) => includes(l.to, l.key))
+  // a selected control takes the whole response, including each stroke's depth.
+  const routes = new Set(links.map((l) => l.id))
   const saved = variants(nodes)
   const parked = saved.flatMap((v) => v.parked)
   const uses = new Set([...links, ...parked].flatMap((l) => [l.from, l.via]))
@@ -33,8 +35,10 @@ function capture(p, selection, pad, scope) {
   if (pad) {
     for (const suffix of ['A', 'B']) {
       const locals = p.local[pad + suffix] || {}
-      for (const [field, value] of Object.entries(locals))
-        if (owned.has(field.split('.')[0])) (strokes[suffix] ||= {})[field] = value
+      for (const [field, value] of Object.entries(locals)) {
+        const [id, key] = field.split('.')
+        if (routes.has(id) || includes(id, key)) (strokes[suffix] ||= {})[field] = value
+      }
     }
   }
 

@@ -1,5 +1,6 @@
 import { limits } from '../../knf/patch/catalog.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
+import { onContext, openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { canFollow } from '../model/oscillators.js'
 import { subChoice, tuningChoice } from '../model/choices.js'
@@ -17,15 +18,17 @@ function together(nodes) {
 
 const followers = (m) => part(m.id).sources.filter((node) => node.follows === m.id)
 
-const addSub = (m) => 'Add sub under ' + m.name
-
-export function lowerVoice(m) {
-  return audibleItem(
-    addSub(m),
-    () => subChoice(editor.session, part(m.id), m),
+function lowerVoice(m, sameTone = false) {
+  const item = audibleItem(
+    sameTone ? 'Add sub from ' + compactName(m) : 'Add sine sub',
+    () => subChoice(editor.session, part(m.id), m, sameTone),
     (sub) => together([m, sub])
   )
+  if (sameTone) item.help = 'Copy tone controls and modulation. Follow ' + m.name + ' in pitch.'
+  return item
 }
+
+export const subOptions = (m) => [lowerVoice(m), lowerVoice(m, true)]
 
 function options(m) {
   const b = part(m.id)
@@ -34,7 +37,7 @@ function options(m) {
   if (parent) list.push(cmd('Edit with ' + parent.name, () => together([parent, m])))
   const linked = followers(m)
   for (const node of linked) list.push(cmd('Edit with ' + node.name, () => together([m, node])))
-  if (b.sources.length < limits.chain) list.push(lowerVoice(m))
+  if (b.sources.length < limits.chain) list.push(...subOptions(m))
 
   const choices = [null, ...b.sources.filter((other) => canFollow(b, m, other))]
   for (const ref of choices) {
@@ -70,6 +73,14 @@ export function companion(m) {
     return button
   }
   if (part(m.id).sources.length < limits.chain) {
-    return short(addSub(m), '+ Sub', () => lowerVoice(m).action(), 'key companion')
+    const name = 'Sub under ' + m.name
+    const button = short(
+      'Add sine sub under ' + m.name,
+      '+ Sub',
+      () => lowerVoice(m).action(),
+      'key companion'
+    )
+    onContext(button, (_, point) => openCommands(button, name, subOptions(m), point))
+    return button
   }
 }

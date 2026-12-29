@@ -1,9 +1,19 @@
-import { audioLinks, canDrive, defs, limits } from '../../knf/patch/catalog.js'
+import {
+  audioLinks,
+  canDrive,
+  defs,
+  limits,
+  oscillator,
+  shapes,
+  stackControls
+} from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { choke } from './choke.js'
 import { addPad } from './compose.js'
+import { create } from './create.js'
 import { inputTree, pitchReferences } from './oscillators.js'
 import { address, copy, unique, chainNodes } from './patch.js'
+import { mainKey } from './scans.js'
 import { capture, restoreSelection } from './selection.js'
 
 function localParts(p, parts, scope = 'both') {
@@ -62,6 +72,30 @@ function restoreSources(p, bundle, part, share = false) {
   if (part.sources.length + bundle.sources.length > limits.chain)
     throw Error('Not enough room for these sources')
   return restoreSelection(p, bundle, part.pad, share)
+}
+
+const independent = new Set([
+  ...Object.keys(oscillator),
+  ...Object.keys(stackControls),
+  'spreadX',
+  'spreadY',
+  'sub'
+])
+
+// start from a fresh engine so no audio drivers or parked variants travel
+// with the tone. both sources listen to the same movements at their own depths.
+function addTone(p, part, source, scope) {
+  const { kind, id } = source
+  const keys = Object.keys(defs[kind]).filter((key) => !independent.has(mainKey(key)))
+  const fields = new Set(keys)
+  if (shapes[kind]) fields.add(shapes[kind].key)
+
+  const tone = create(kind, id)
+  for (const key of fields) tone[key] = source[key]
+  const data = capture(p, { sources: [tone] }, part.pad, scope, fields)
+  const [node] = restoreSources(p, data, part, true).sources
+  part.sources.push(node)
+  return node
 }
 
 // a pasted input keeps its own pitch and motion. the new connection belongs
@@ -178,6 +212,7 @@ export {
   pastePad,
   nextKey,
   copySource,
+  addTone,
   restoreSources,
   pasteSource,
   copyInsert,
