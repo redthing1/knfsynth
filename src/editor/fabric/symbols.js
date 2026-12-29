@@ -2,6 +2,7 @@
 const paths = {
   star: 'M10 1.8 12.6 7l5.7.8-4.1 4 .9 5.8-5.1-2.7-5.1 2.7.9-5.8-4.1-4L7.4 7Z',
   parallel: 'M1 10h4V5h10v10H5v-5h10m0 0h4',
+  polarity: 'M16.4 10a6.4 6.4 0 1 1-12.8 0 6.4 6.4 0 1 1 12.8 0ZM4 18 16 2',
   merge: 'M1 4h4l6 6h8M1 10h10M1 16h4l6-6',
   links: 'M8 12l4-4m-5 1L4 12a3 3 0 1 0 4 4l3-3m2-2 3-3a3 3 0 1 0-4-4L9 7',
   up: 'M5 14l5-8 5 8Z',
@@ -63,6 +64,7 @@ const waves = {
 const outlines = new Set([
   'trash',
   'parallel',
+  'polarity',
   'merge',
   'headphones',
   'pin',

@@ -86,6 +86,7 @@ test('The response includes the crossover and the unprocessed complement at a ba
   verify([stage], [150, 750, 1500, 3600, 12000])
   low.input = 2
   high.input = 1
+  high.invert = 1
   verify([stage], [150, 750, 1500, 3600, 12000])
 })
 

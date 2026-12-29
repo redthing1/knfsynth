@@ -65,7 +65,7 @@ export function responseOf(stages, count, read, transfer, reference) {
     let sides
     for (const lane of stage.lanes) {
       if (!read(lane, 'on')) continue
-      const gain = read(lane, 'level') * 0.01 * mix
+      const gain = read(lane, 'level') * (read(lane, 'invert') ? -0.01 : 0.01) * mix
       if (!gain) continue
       const path = series(lane.fx)
       const port = read(stage, 'type') === 1 && read(lane, 'input')

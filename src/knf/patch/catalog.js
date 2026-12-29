@@ -22,7 +22,8 @@ const choice = (name, options, initial = 0) => ({
   step: 1
 })
 const flag = (name, initial = 1) => number(name, initial, 0, 1, '', 0, { step: 1 })
-const reverse = { ...flag('Reverse', 0), format: (value) => (value ? 'On' : 'Off') }
+const option = (name) => ({ ...flag(name, 0), format: (value) => (value ? 'On' : 'Off') })
+const reverse = option('Reverse')
 const ms = (name, initial, max, span = Math.min(max, 2000)) =>
   number(name, initial, 0, max, 'ms', span, { digits: 1, centerScale: 2 })
 const time = (name, initial, max = 6000, min = 0.1) =>
@@ -839,7 +840,8 @@ const defs = {
   lane: {
     on: toggle,
     level: range('Level', 100),
-    input: choice('Input', ['Whole', 'First', 'Second'])
+    input: choice('Input', ['Whole', 'First', 'Second']),
+    invert: option('Invert polarity')
   },
   eq: {
     on: toggle,
@@ -1193,7 +1195,7 @@ const optionalPorts = {
   hold: ['gap'],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every'],
-  lane: ['input'],
+  lane: ['input', 'invert'],
   room: ['bloom', 'motion', 'position', 'distance', 'balance'],
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],

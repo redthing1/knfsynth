@@ -9,7 +9,7 @@ import { chain } from '../model/chain.js'
 import { editor, part, val, sendName } from '../workspace/context.js'
 import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
-import { level, power } from '../workspace/controls.js'
+import { level, power, toggle } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
@@ -163,6 +163,7 @@ function branch(lane, stage, tools) {
   steps.append(current.insertTarget)
   if (current !== line) current.append(span('return-to', lane.name))
   current.append(
+    toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
     tap(lane),
     strip(lane, 'level'),
     menu(lane.name + ' options', () => laneActions(lane), '', 'plain')

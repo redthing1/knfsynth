@@ -14,7 +14,7 @@ inline constexpr double pi = std::numbers::pi;
 inline constexpr double tau = 2 * pi;
 inline constexpr double reference_rate = 48000.;
 
-// power and return controls slew over at most two milliseconds.
+// power and return controls take two milliseconds per unit of gain.
 inline constexpr double switch_step(double rate) noexcept {
   return 500. / rate;
 }

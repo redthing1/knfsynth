@@ -24,7 +24,8 @@ namespace knf::dsp {
 
 struct return_gain {
   return_peaks peaks;
-  double weight = -1;
+  double weight{};
+  bool started{};
 
   void combine(
       const control_values&, double rate, std::span<float>, std::span<const float>, bool measure
@@ -44,10 +45,12 @@ void return_gain::combine(
     bool measure
 ) noexcept {
   const bool add = settings.kind() == module_kind::lane;
-  const double target = .01 * (add ? settings.level() : settings.mix());
-  // start a new note at its own level. slew live changes over at most 2 ms.
-  if (weight < 0) {
+  const double amount = .01 * (add ? settings.level() : settings.mix());
+  const double target = add && settings.invert() ? -amount : amount;
+  // start a new note at its own level. a polarity flip slews through zero.
+  if (!started) {
     weight = target;
+    started = true;
   }
   std::size_t i = 0;
   if (weight != target) {
@@ -57,7 +60,7 @@ void return_gain::combine(
       const double source = add ? input[i] : double(input[i]) - audio[i];
       if (add && measure) {
         const double level = std::abs(source);
-        peaks.include(level, level * weight);
+        peaks.include(level, level * std::abs(weight));
       }
       audio[i] = float(audio[i] + weight * source);
     }
@@ -69,7 +72,7 @@ void return_gain::combine(
       for (const auto sample : input.subspan(i)) {
         peak = std::max(peak, std::abs(sample));
       }
-      peaks.include(peak, peak * weight);
+      peaks.include(peak, peak * std::abs(weight));
     } else {
       peaks = {};
     }

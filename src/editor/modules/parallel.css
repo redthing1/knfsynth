@@ -114,6 +114,10 @@
   flex: 0 0 22px;
   justify-content: flex-start;
 }
+.knf .return-strip .kf-btn.icon.polarity[aria-pressed='true'] {
+  color: var(--knf-case);
+  background: var(--knf-ink);
+}
 .return-strip::before,
 .return-strip::after {
   content: '';

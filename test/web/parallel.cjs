@@ -272,6 +272,7 @@ for (const shared of [false, true]) {
     const group = insert(patch, shared ? null : part, 'parallel')
     const [a, b] = group.lanes
     a.level = 33
+    a.invert = 1
     b.level = 0
     const disabled = chain.addPath(patch, group)
     disabled.on = 0
@@ -284,6 +285,23 @@ for (const shared of [false, true]) {
     assert.equal(levels[b.id].output, 0)
     assert.equal(levels[disabled.id], undefined)
     assert.deepEqual(info().levels, {})
+  })
+
+  test('opposite returns null and fade back through zero ' + where, () => {
+    const p = build('Null')
+    const part = addPart(p, 'osc', 'Tone', '', { shape: 0 }, { a: 0.1, s: 100 })
+    const [, b] = insert(p, shared ? null : part, 'parallel').lanes
+    const reference = play(copy(p))
+    b.invert = 1
+    const hear = play(p)
+    const { samples, post } = hear(600)
+    assert.ok(samples.every((x) => x === 0))
+    reference(600)
+    post({ type: 'panel', changes: [{ id: b.id, key: 'invert', value: 0, scope: '' }] })
+    const fade = hear(512).samples
+    const dry = reference(512).samples
+    assert.ok(difference(dry.subarray(0, 32), fade.subarray(0, 32)) > 0.01)
+    assert.deepEqual(dry.subarray(128), fade.subarray(128))
   })
 
   test('changing the plan ' + where + ' keeps the excitation and ringing history', () => {
