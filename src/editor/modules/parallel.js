@@ -249,12 +249,14 @@ function connection(place, input) {
   const parent = through.at(-1)
   if (parent) {
     const lane = parent.lane
-    return short(
+    const link = short(
       'Back to ' + parent.stage.name + ' · ' + lane.name,
       input ? lane.name : lane.name + ' level',
       () => open(lane.id),
       'node-button'
     )
+    link.dataset.listen = lane.id
+    return link
   }
   if (!b) return input ? span('straight', 'Dry sum') : shortcut(editor.session.p.main)
   if (!input) return outputLevel(b)

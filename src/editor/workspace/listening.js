@@ -1,6 +1,7 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
 import { canDrive, effectTaps } from '../../knf/patch/catalog.js'
 import { symbol } from '../fabric/symbols.js'
+import { followPath } from './listen_path.js'
 import { pressLatch } from '../fabric/input.js'
 import {
   get,
@@ -91,21 +92,38 @@ export function followMonitor(m, choices, next) {
   if (band !== next) listen(m.id, next)
 }
 
-function pressTap(e, id, band) {
-  if (!e.isPrimary) return
-  pressLatch(e, (cancel) => {
-    endTap?.()
-    const s = editor.session
-    const { monitor: old, band: oldBand } = s
-    endTap = cancel
-    monitor(id, band)
-    return (latched) => {
-      endTap = null
-      if (editor.session !== s) return
-      if (!latched) monitor(old, oldBand)
-      else if (id === old && band === oldBand) monitor('')
-    }
-  })
+function compare(press, cancel) {
+  endTap?.()
+  const s = editor.session
+  const { monitor: old, band: oldBand } = s
+  const hear = (id, band) => {
+    if (editor.session !== s) return
+    if (s.monitor !== id || s.band !== band) monitor(id, band)
+  }
+  endTap = cancel ?? (() => finish(false))
+  const stop = followPath(press, hear, endTap)
+
+  function finish(latched) {
+    endTap = null
+    const moved = stop()
+    if (!latched || moved) hear(old, oldBand)
+    else if (s.monitor === old && s.band === oldBand) hear('', '')
+  }
+  return finish
+}
+
+export function listenAlong() {
+  if (!endTap) compare()
+}
+
+export function cancelListen() {
+  if (!endTap) return false
+  endTap()
+  return true
+}
+
+function pressTap(e) {
+  if (e.isPrimary) pressLatch(e, (cancel) => compare(e, cancel))
 }
 
 function tapName(m, band) {
@@ -120,6 +138,8 @@ function tapName(m, band) {
   if (band === 'contact') return 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
+  if (m.kind === 'part') return m.name + ' · Part out'
+  if (m.kind === 'pad') return m.name + ' · Pad out'
   if (m.kind === 'amp') return m.name + ' output'
   return m.name
 }
@@ -134,8 +154,8 @@ function tap(m, band = effectTaps[m.kind]?.[0] ?? '') {
     },
     'icon monitor'
   )
-  el.title = name + (m.kind === 'lane' ? ' · Pre-fader' : '') + ' · Hold to listen'
-  el.addEventListener('pointerdown', (e) => pressTap(e, m.id, band))
+  el.title = name + (m.kind === 'lane' ? ' · Pre-fader' : '') + ' · Hold or drag across names'
+  el.addEventListener('pointerdown', pressTap)
   el.dataset.tap = m.id
   el.dataset.band = band
   return live(el, (n) =>
@@ -178,7 +198,7 @@ function monitorLabel() {
     }
     return tapName(m, s.band)
   }
-  const owner = m && m.id !== editor.view.drawingId && part(m.id)
+  const owner = m && m.kind !== 'part' && m.id !== editor.view.drawingId && part(m.id)
   const name = m ? [owner?.name, labelFor(m)].filter(Boolean).join(' · ') : 'Solo · ' + solo.name
   const label =
     m && solo

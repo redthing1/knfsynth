@@ -861,6 +861,10 @@
 .knf .kf-btn.solo[aria-pressed='true'] {
   color: var(--knf-gold);
 }
+#instrument [data-heard]:not(.monitor) {
+  color: var(--knf-case);
+  background: var(--knf-gold);
+}
 .knf .kf-btn.icon.monitor[aria-pressed='true'],
 .knf .kf-btn.clear-tap {
   color: var(--knf-gold);

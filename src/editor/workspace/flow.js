@@ -36,6 +36,7 @@ function shortcut(m, b, band = false, describe = false) {
   const name = (b ? b.name + ' · ' : '') + portName(m, band)
   const key = short(name, label, () => openPort(m, band), 'node-button')
   key.dataset.jump = m.id
+  if (separated(m)) key.dataset.outlet = band ? 'band' : 'rest'
   if (to?.length) key.title += ' → ' + to.join(' + ')
   if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name
   if (m.kind === 'amp') key.title = 'Drag to move envelope'
@@ -59,6 +60,7 @@ function outputLevel(b, source) {
   const label = source ? compactName(source) + ' · Direct' : 'Part out'
   const name = b.name + ' · ' + (source ? label : 'Level after inserts')
   const button = short(name, label, () => openField(m.id, 'level'), 'node-button')
+  button.dataset.listen = (source || b).id
   return signalControl(button, m, 'level')
 }
 
@@ -211,6 +213,7 @@ function destination(b, expanded) {
       'node-button output-link'
     )
     if (lane) link.dataset.lane = lane.id
+    else link.dataset.listen = b.id
     nodes.push(arrow(), link)
     if (expanded && lane) nodes.push(...series(lane.fx, null, true), join(mixer))
   }

@@ -34,7 +34,13 @@ import { browse } from '../library/browser.js'
 import { reveal, toggleMap, selected } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
-import { listen as viewListen, setSolo, validateMonitor } from './listening.js'
+import {
+  listen as viewListen,
+  setSolo,
+  validateMonitor,
+  listenAlong,
+  cancelListen
+} from './listening.js'
 import { refresh, animate, advanceCursors, controllersChanged } from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, returnListener, setView } from './navigation.js'
@@ -267,7 +273,7 @@ function listen() {
       return
     }
     if (e.altKey || e.repeat) return
-    if ($('[data-active]') && ['v', '?', 'z', 'x', '1', '2', '3', '4', 'q'].includes(k)) return
+    if ($('[data-active]') && ['v', 'm', '?', 'z', 'x', '1', '2', '3', '4', 'q'].includes(k)) return
     if (k === '/' || k === '[' || k === ']') {
       e.preventDefault()
       if (!editor.session.pending && !$('[data-active]')) {
@@ -284,12 +290,18 @@ function listen() {
       )
       return
     }
+    if (k === 'm' && !editor.session.pending) {
+      e.preventDefault()
+      listenAlong()
+      return
+    }
     if (k === 'v') {
       e.preventDefault()
       peek(true)
       return
     }
     if (k === 'escape') {
+      if (cancelListen()) return
       if (!$('[data-active]')) {
         if (routeDetail.escape()) return
         if (editor.view.drawingId) return closeDrawing()

@@ -11,6 +11,7 @@ import { hostAction, movementActions, modActions, partActions, moduleActions } f
 import { sendActions } from './sends.js'
 import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
+import { names, subjectAt } from './subjects.js'
 import { follow } from './navigation.js'
 
 function parameterActions(p) {
@@ -57,28 +58,12 @@ function actionsFor(m, stroke) {
   return []
 }
 
-const subjects = [
-  'module',
-  'jump',
-  'lane',
-  'join',
-  'feed',
-  'source',
-  'part',
-  'chain',
-  'zone',
-  'pad',
-  'mix'
-]
-const selector = subjects.map((key) => '[data-' + key + ']').join(',')
-
 export function contextMenus(root) {
   // Leave the playing surface free for sustained hits.
   holdForMenu(
     root,
     `
-    .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
-    .pad-select, .mix-name, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
+    .preset, ${names}, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
   `
   )
   onContext(root, (target, point) => {
@@ -112,13 +97,9 @@ export function contextMenus(root) {
       )
     }
 
-    // a source in a part and that same source on the map share an identity.
-    const owner = target.closest(selector)
-    if (!owner) return
-    const key = subjects.find((k) => Object.hasOwn(owner.dataset, k))
-    const m = get(owner.dataset[key])
+    const { node: m, stroke } = subjectAt(target)
     if (!m) return
-    const actions = actionsFor(m, owner.dataset.stroke)
+    const actions = actionsFor(m, stroke)
     return openCommands(target.closest('button') ?? owner, m.name, actions, point)
   })
 }

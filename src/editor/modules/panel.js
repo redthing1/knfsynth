@@ -148,6 +148,7 @@ function cap(m, big, pages, homePath) {
       'flat parent path-parent'
     )
     if (stage === lane) back.append(span('loop-name', lane.name))
+    else back.dataset.listen = lane.id
     if (b && stage.kind === 'groups' && lane.fx[0] === m && !chain.isMixer(m)) {
       n.insertBefore(groupInput(lane), label)
       n.insertBefore(span('connector', '›'), label)
@@ -163,6 +164,7 @@ function cap(m, big, pages, homePath) {
       },
       'flat parent'
     )
+    home.dataset.listen = (pad || b).id
     n.insertBefore(home, label)
   }
   n.append(gap())
