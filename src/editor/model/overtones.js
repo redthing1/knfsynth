@@ -1,7 +1,10 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, limits } from '../../knf/patch/catalog.js'
+import { gridOf } from '../../knf/patch/cycles.js'
 import { simplify } from './analysis.js'
 import { pitchedCycles } from './extract.js'
+import { spectrumOf } from './harmonics.js'
+import { rowPath } from './table_path.js'
 import { clamp } from './patch.js'
 
 const tolerance = 0.025
@@ -9,13 +12,13 @@ const silence = 0.002
 
 // each wave was levelled to help the alignment. undo that change so a
 // bright attack can fade into the same note with a much quieter tail.
-function spectrum(frame, gain) {
-  const bins = math.cycleSpectrum(frame.samples)
-  const limit = Math.min(limits.partials, Math.floor(frame.length / 2), bins.length / 2 - 1)
-  const scale = (2 * gain) / frame.gain
+function spectrum({ at, samples, length = samples.length, gain = 1 }, reference = 1) {
+  const { bins } = spectrumOf(samples)
+  const limit = Math.min(limits.partials, Math.floor(length / 2), bins.length / 2 - 1)
+  const scale = (2 * reference) / gain
   const pairs = new Float64Array(2 * limits.partials)
   for (let i = 0; i < 2 * limit; i++) pairs[i] = bins[i + 2] * scale
-  return { at: frame.at, pairs }
+  return { at, pairs }
 }
 
 // stop when the whole discarded tail is quieter than the fitting error.
@@ -59,15 +62,15 @@ function ring(path, i, time) {
   return duration
 }
 
-function point({ at, pairs }, count) {
+function point({ at, pairs }, count, floor, scale) {
   const levels = [],
     phases = []
   for (let i = 0; i < count * 2; i += 2) {
     const x = pairs[i],
       y = pairs[i + 1]
-    const level = Math.hypot(x, y)
-    levels.push(level > silence ? +level.toFixed(5) : 0)
-    phases.push(level > silence ? +(Math.atan2(y, x) / (2 * Math.PI)).toFixed(5) : -0.25)
+    const level = Math.hypot(x, y) / scale
+    levels.push(level > floor ? +level.toFixed(5) : 0)
+    phases.push(level > floor ? +(Math.atan2(y, x) / (2 * Math.PI)).toFixed(5) : -0.25)
   }
   return { at, levels, phases }
 }
@@ -91,6 +94,19 @@ function upperTones(points) {
   return power.map((_, i) => +(i >= split))
 }
 
+// fit complex amplitudes as the instrument interpolates them. crossing
+// 180 degrees should not need a row of artificial points.
+function fit(path, count, { limit, tolerance, floor = silence, scale = 1, range }) {
+  const error = tolerance / Math.sqrt(2 * limits.partials)
+  const frames = simplify(path, 'pairs', { limit, error, single: true })
+  const points = frames.map((frame) => point(frame, count, floor, scale))
+  const offsets = Array(count).fill(0)
+  const group = range
+    ? offsets.map((_, i) => +(i + 1 >= range[0] && i + 1 <= range[1]))
+    : upperTones(points)
+  return { points, offsets, group }
+}
+
 function drawing(frames, time) {
   const gain = Math.min(...frames.map((f) => f.gain))
   const path = frames.map((f) => spectrum(f, gain))
@@ -107,14 +123,7 @@ function drawing(frames, time) {
     pairs.fill(0, count * 2)
   }
 
-  // fit complex amplitudes as the instrument interpolates them. crossing
-  // 180 degrees should not need a row of artificial points.
-  const error = tolerance / Math.sqrt(2 * limits.partials)
-  const points = simplify(path, 'pairs', { limit: 8, error, single: true }).map((f) =>
-    point(f, count)
-  )
-  const offsets = Array(count).fill(0)
-  const partials = { points, offsets, group: upperTones(points) }
+  const partials = fit(path, count, { limit: 8, tolerance })
   if (rings.some(Boolean)) partials.rings = rings
   return partials
 }
@@ -130,4 +139,75 @@ export function extractBank(take) {
   const travel =
     partials.points.length > 1 ? { time: clamp(time, defs.bank.time.min, defs.bank.time.max) } : {}
   return { partials, pitch: whole, cents: fine, ...travel }
+}
+
+// a known period needs no pitch detector, alignment estimate or fitted ring.
+// zero phase aligns each harmonic to a sine before the static phase shift.
+function cycleSpectra(frames, { phase = 0, odd = 0 }, aligned) {
+  const path = frames.map((frame) => spectrum(frame))
+  const floor = 0.00001
+  let count = 0,
+    peak = 0
+  for (let h = 1; h <= limits.partials; h++) {
+    const i = 2 * (h - 1)
+    const turn = h * phase * 0.01 * 2 * Math.PI
+    const gain = 1 - Math.max(0, (h % 2 ? -odd : odd) * 0.01)
+    const c = gain * Math.cos(turn),
+      s = gain * Math.sin(turn)
+    for (const { pairs } of path) {
+      const x = pairs[i],
+        y = pairs[i + 1]
+      const magnitude = Math.hypot(x, y)
+      peak = Math.max(peak, gain * magnitude)
+      if (gain * magnitude > floor) count = h
+      pairs[i] = aligned ? s * magnitude : c * x - s * y
+      pairs[i + 1] = aligned ? -c * magnitude : s * x + c * y
+    }
+  }
+  if (!count) throw Error('No clear harmonics in the first ' + limits.partials + ' partials')
+  return { path, peak, count, floor }
+}
+
+function fromCycles(frames, source, transpose, grid = {}) {
+  const pitch = clamp(Math.round(transpose), defs.bank.pitch.min, defs.bank.pitch.max)
+  const cents = +(100 * (transpose - pitch)).toFixed(6)
+  if (cents < defs.bank.cents.min || cents > defs.bank.cents.max)
+    throw Error('Transpose closer to the keyboard before converting to Partials')
+
+  const { path, peak, count, floor } = cycleSpectra(frames, source, grid.blend === 'aligned')
+  // keep the selected range editable even if its top harmonic is silent.
+  const last = grid.group && grid.group[0] <= limits.partials ? grid.group[1] : 0
+  const size = clamp(last, count, limits.partials)
+
+  // one shared gain preserves changes of loudness across the drawing.
+  const scale = Math.max(1, peak)
+  const partials = fit(path, size, {
+    limit: limits.frames,
+    tolerance: peak * 0.005,
+    floor,
+    scale,
+    range: grid.group
+  })
+  const level = Math.min(defs.bank.level.max, (source.level ?? defs.bank.level.initial) * scale)
+  return { partials, pitch, cents, level, pan: source.pan ?? 0 }
+}
+
+export function cycleBank(frame) {
+  return fromCycles([{ at: 0, samples: frame.samples }], frame, frame.transpose ?? 0)
+}
+
+// the primary X scan becomes a piecewise linear drawing within the bank's
+// harmonic, frame and travel limits. separate heads, warp, unison and links
+// stay with the oscillator. a fixed Hz offset is exact at the reference key.
+export function tableBank(m, row = 0, index, key = 60) {
+  const grid = gridOf(m.cycles)
+  const frames = grid.rows[row].frames
+  const root = math.hz(key)
+  const transpose = 12 * Math.log2(math.tuned(m, root) / root)
+  if (index != null || frames.length === 1) {
+    const samples = frames[index ?? 0].samples
+    return fromCycles([{ at: 0, samples }], m, transpose, grid)
+  }
+  const { motion, path } = rowPath(m, frames, grid.blend)
+  return { ...fromCycles(path, m, transpose, grid), ...motion }
 }
