@@ -756,6 +756,19 @@
   transform-origin: left;
   transform: scaleX(var(--bend));
 }
+.knf #play [data-trigger].lit::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  bottom: 1px;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.75;
+  transform-origin: left;
+  transform: scaleX(var(--velocity, 0));
+}
 .knf .note.white {
   background: var(--knf-ivory);
   color: var(--knf-white-key);

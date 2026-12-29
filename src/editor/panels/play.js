@@ -16,6 +16,7 @@ import {
 } from '../fabric/elements.js'
 import { fmt, midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
+import { keyVelocity, padVelocity } from '../model/velocity.js'
 import { choke } from '../model/choke.js'
 import { clamp } from '../model/patch.js'
 import { editor, pressure, wheel } from '../workspace/context.js'
@@ -35,7 +36,10 @@ function firing(e) {
   const key = e.pad ? e.pad + (e.alt ? 'B' : 'A') : e.key
   const token = String(key)
   if (pressedKeys.has(e.id)) pressedKeys.set(e.id, token)
-  for (const n of $$('[data-trigger="' + token + '"]')) n.classList.add('lit')
+  for (const n of $$('[data-trigger="' + token + '"]')) {
+    n.style.setProperty('--velocity', e.v / 127)
+    n.classList.add('lit')
+  }
   const slot = e.pad ? $('.pad[data-pad="' + e.pad + '"]') : null
   slot?.classList.add('lit')
   clearTimeout(timers.get(token))
@@ -66,7 +70,7 @@ function down(id, key, v, { pad, alt = false, channel = 0 } = {}) {
   // velocity split and sounding pitch, then light the articulation it played.
   pressedKeys.set(id, '')
   editor.audio.hit({ key, v, id, pad: pad?.id || '', alt, channel })
-  if (!editor.session.kit) firing({ id, key })
+  if (!editor.session.kit) firing({ id, key, v })
 }
 
 function up(id, cut) {
@@ -85,11 +89,6 @@ function poke(key, e = {}) {
   setTimeout(() => up(name), editor.session.kit ? 172 : 420)
 }
 
-function padVelocity(pad, alt) {
-  // keep the chosen stroke when a take returns on an ordinary MIDI key.
-  return alt ? clamp(pad.altMax, 1, 58) : clamp(pad.altMax + 1, 110, 127)
-}
-
 function strike(pad, alt) {
   if (pad) poke(pad.key, { alt, pad: pad.id, v: padVelocity(pad, alt) })
 }
@@ -102,7 +101,9 @@ function keyboardHit(k, on, soft = false) {
   if (editor.session.kit) {
     const d = editor.session.p.pads[pads.indexOf(k)]
     if (d) down('kbd' + k, d.key, padVelocity(d, soft), { pad: d, alt: soft })
-  } else if (keys.includes(k)) down('kbd' + k, editor.view.first + keys.indexOf(k), soft ? 48 : 106)
+  } else if (keys.includes(k)) {
+    down('kbd' + k, editor.view.first + keys.indexOf(k), keyVelocity(soft))
+  }
 }
 
 function pressFinger(e, target, key, velocity, options) {
@@ -147,14 +148,35 @@ function moveFinger(e, press) {
   } else read(finger.name + ' · Pressure', amount)
 }
 
-function playable(node, press) {
+function playable(node, pad, alt = false) {
+  function contact(e, target, play) {
+    if (!target) return
+    const bounds = target.getBoundingClientRect()
+    const velocity = pad
+      ? padVelocity(pad, alt, (e.clientX - bounds.x) / bounds.width)
+      : keyVelocity(e.shiftKey, (e.clientY - bounds.y) / bounds.height)
+    const key = pad ? pad.key : +target.dataset.trigger
+    const label = pad ? pad.name + ' · ' + target.textContent : midi(key)
+    if (play) pressFinger(e, target, key, velocity, pad && { pad, alt })
+    read(label + ' · Velocity', velocity)
+  }
+
+  function press(e, previous) {
+    const target = pad ? node : document.elementFromPoint(e.clientX, e.clientY)?.closest('.note')
+    if (target !== previous) contact(e, target, true)
+  }
+
   node.onpointerdown = (e) => {
     if (e.button !== 0 || e.ctrlKey) return
     e.preventDefault()
     node.setPointerCapture(e.pointerId)
     press(e)
   }
-  node.onpointermove = (e) => moveFinger(e, press)
+  node.onpointermove = (e) => {
+    if (fingers.has(e.pointerId)) moveFinger(e, press)
+    else if (!e.buttons && !editor.session.pending)
+      contact(e, pad ? node : e.target.closest('.note'), false)
+  }
   node.onlostpointercapture = (e) => raiseFinger(e.pointerId)
   return node
 }
@@ -173,7 +195,7 @@ function piano() {
       () => {},
       'note ' + (black ? 'black' : 'white')
     )
-    n.title += ' · Pressure ↑ · Alt ↔ Bend'
+    n.title += ' · Velocity ↓ · Pressure ↑ · Alt ↔ Bend'
     n.dataset.trigger = key
     n.tabIndex = -1
     n.style.setProperty('--index', white)
@@ -183,18 +205,7 @@ function piano() {
   kb.style.setProperty('--available', white)
   kb.append(...nodes)
 
-  function keydown(e, previous) {
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.note')
-    if (!target || target === previous) return
-    const key = target.dataset.trigger
-
-    const rect = target.getBoundingClientRect()
-    const velocity = e.shiftKey
-      ? 49
-      : Math.round(50 + 76 * clamp((e.clientY - rect.y) / rect.height))
-    pressFinger(e, target, +key, velocity)
-  }
-  return playable(kb, keydown)
+  return playable(kb)
 }
 
 export function padTarget(node, pad, stroke) {
@@ -236,11 +247,9 @@ function triggerStrip() {
           'key pad-key'
         )
         padTarget(key, d, alt ? 'B' : 'A')
-        key.title += choke.suffix(d) + ' · Pressure ↑ · Bend ↔'
+        key.title += choke.suffix(d) + ' · Velocity → · Pressure ↑ · Bend ↔'
         key.dataset.trigger = d.id + key.dataset.stroke
-        return playable(key, (e, previous) => {
-          if (!previous) pressFinger(e, key, d.key, padVelocity(d, alt), { pad: d, alt })
-        })
+        return playable(key, d, alt)
       })
       const title = row('pad-title', span('', pads[i]?.toUpperCase() || ''), span('', d.name))
       return div('hit-pair', padTarget(title, d), ...pair)

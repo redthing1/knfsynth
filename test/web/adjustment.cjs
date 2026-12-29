@@ -9,6 +9,27 @@ const {
   keyMotion
 } = require('../../src/editor/fabric/adjustment.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
+const { keyVelocity, padVelocity } = require('../../src/editor/model/velocity.js')
+
+test('the keyboard plays from a ghost note to full velocity and Shift fixes the touch', () => {
+  const positions = [0.02, 0.25, 0.5, 0.75, 0.98]
+  assert.deepEqual(
+    positions.map((x) => keyVelocity(false, x)),
+    [1, 40, 88, 110, 127]
+  )
+  assert.equal(keyVelocity(false), 106)
+  assert.ok(positions.every((x) => keyVelocity(true, x) === 48))
+})
+
+test('a pad keeps the chosen stroke across its full playing surface', () => {
+  const hits = (altMax, alt) => [0, 0.5, 1].map((x) => padVelocity({ altMax }, alt, x))
+  assert.deepEqual(hits(68, true), [1, 58, 68])
+  assert.deepEqual(hits(68, false), [69, 110, 127])
+  assert.deepEqual(hits(1, true), [1, 1, 1])
+  assert.deepEqual(hits(126, false), [127, 127, 127])
+  assert.deepEqual(hits(0, true), [1, 58, 127])
+  assert.deepEqual(hits(127, false), [1, 110, 127])
+})
 
 test('a sweep catches named positions and fine travel picks up the exact blend', () => {
   const share = new Parameter({ ...defs.amp.velocityOut, initial: 63 })
