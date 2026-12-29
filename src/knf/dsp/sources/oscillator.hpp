@@ -4,6 +4,7 @@
 #include "knf/dsp/sources/slice.hpp"
 #include "knf/dsp/sources/source_peak.hpp"
 #include "knf/dsp/sources/sync.hpp"
+#include "knf/dsp/sources/table_warp.hpp"
 #include "knf/dsp/sources/trajectory.hpp"
 #include "knf/patch/module.hpp"
 
@@ -94,7 +95,8 @@ struct table_passband {
 };
 
 struct table_position {
-  double x{-1}, y{}, from{}, odd{}, warp{};
+  double x{-1}, y{}, from{}, odd{};
+  table_warp warp{};
   table_passband pass{};
 };
 

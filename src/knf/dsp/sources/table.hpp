@@ -21,7 +21,8 @@ class table_scan {
   const table_output output;
   const wavetable::band* sweep;
   unsigned origin{}, group_origin{};
-  ramp position, height, warp, odd;
+  ramp position, height, odd;
+  warp_motion warp;
   double from{}, to{};
   wavetable::range rows;
   wavetable::interval lower, upper{};
@@ -170,13 +171,12 @@ public:
     const double y = m.row() + (m.end_row() - m.row()) * shift.travel;
     const double seek = offset(x, m.spread_x());
     const double destination = offset(y, m.spread_y());
-    const double amount = pitch.amount;
     const double balance = m.odd() * .005;
     const bool fresh = cursor.x < 0;
     if (fresh) {
       cursor.x = offset(m.seek(), m.spread_x());
       cursor.y = offset(m.row(), m.spread_y());
-      cursor.warp = amount;
+      cursor.warp = pitch.warp;
       cursor.odd = balance;
     }
     if (waves.interpolation() == table_mode::step) {
@@ -196,8 +196,8 @@ public:
     }
     height = slice.ramp_to(cursor.y, destination);
     locate(position.start, height.start);
-    warp = slice.ramp_to(cursor.warp, amount);
-    sweep = pitch.sweep(warp.start);
+    warp.prepare(slice, cursor.warp, pitch.warp);
+    sweep = pitch.sweep(warp.amount.start);
     odd = slice.ramp_to(cursor.odd, balance);
 
     const auto& [band, blend, group] = pitch.nominal;
@@ -417,19 +417,6 @@ private:
     return {a, b, t, odd(i)};
   }
 
-  static double distort(double& phase, double distortion) noexcept {
-    double weight = 1;
-    if (distortion) {
-      // weight by the rate of phase travel so an asymmetric cycle
-      // still has zero mean after the bend.
-      const auto [sine, cosine] = signal::sine.quadrature(phase);
-      weight = 1 + distortion * cosine;
-      phase += distortion * sine * (1. / signal::tau);
-    }
-
-    return weight;
-  }
-
   bool isolated(const table_bands::pass& pass) const noexcept {
     return output == table_output::group && !pass.group.wide && !pass.group.narrow;
   }
@@ -444,10 +431,10 @@ private:
   readings play(
       const companions& heads, unsigned frame, double first, double second, double spread
   ) noexcept {
-    const auto project = [&](double depth) {
+    const auto project = [&](table_warp bend) {
       double main = first, side = second;
-      const double gain = distort(main, depth);
-      const double side_gain = n == 2 ? distort(side, depth) : 0;
+      const double gain = bend.apply(main);
+      const double side_gain = n == 2 ? bend.apply(side) : 0;
       return projection{main, side, gain, side_gain};
     };
     const auto read = [&](table_scan& scan, const projection& p) {
@@ -464,18 +451,20 @@ private:
       return scan.evaluate<n, lookup::full>(frame, p.main, p.side, p.gain, p.side_gain, spread);
     };
 
-    const auto time = project(warp(frame));
+    const auto shape = warp(frame);
+    const auto time = project(shape);
     readings result{read(*this, time)};
     if (auto* group = heads.group) {
       // a fresh path can start on its own warp ramp when detached under a held key.
-      const auto moved = warp.start == group->warp.start ? time : project(group->warp(frame));
+      const auto offset = group->warp(frame);
+      const auto moved = shape == offset ? time : project(offset);
       result.moved = read(*group, moved).selected;
     }
 
     if (auto* start = heads.home ? heads.home : heads.group_home) {
       // both return positions are fresh. warp may still be moving on the way out.
-      const auto depth = start->warp.start;
-      const auto initial = warp.start == depth ? time : project(depth);
+      const auto depth = start->warp(0);
+      const auto initial = shape == depth ? time : project(depth);
       if (heads.home) {
         result.home = read(*heads.home, initial);
       }

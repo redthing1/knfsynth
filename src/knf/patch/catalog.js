@@ -67,6 +67,14 @@ const stackControls = {
   }),
   weight: { ...percent('Weight'), hint: 'Balance inner and outer voices' }
 }
+const warpControls = {
+  warpBends: number('Bends', 1, 1, 16, '×', 8, {
+    digits: 2,
+    stops: Array.from({ length: 16 }, (_, i) => i + 1),
+    hint: 'Bends per cycle'
+  }),
+  warpFocus: { ...range('Focus'), hint: 'Position of the bend in the wave' }
+}
 const peakControls = {
   peakRatio: number('Harmonic', 3, 0.25, 64, '×', 12, {
     log: true,
@@ -787,7 +795,8 @@ const defs = {
     ...tableTravel,
     odd: { ...percent('Odd'), hint: 'Even to odd harmonics' },
     ...groupControls,
-    ...peakControls
+    ...peakControls,
+    ...warpControls
   },
   combine: {
     on: toggle,
@@ -964,7 +973,8 @@ const optionalPorts = {
     'spreadY',
     ...Object.keys(tableTravel),
     'odd',
-    ...Object.values(groupPath)
+    ...Object.values(groupPath),
+    ...Object.keys(warpControls)
   ],
   string: ['stiffness'],
   drive: ['tilt'],
@@ -1116,6 +1126,7 @@ export {
   oscillator,
   stackControls,
   peakControls,
+  warpControls,
   bridgeControls,
   audioLinks,
   routeScale,

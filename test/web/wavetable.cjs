@@ -172,10 +172,21 @@ test('the top of a bent cycle stays in band and an asymmetric wave stays centred
     cycle('Square'),
     cycle('Sine').map((_, i) => Math.cos((tau * i) / limits.cycleSamples))
   ])
-  for (const warp of [-100, 0, 100]) {
-    for (const bin of [17, 43, 65, 91, 157]) {
+  for (const [warp, warpBends, warpFocus] of [
+    [-100, 1, 0],
+    [0, 1, 0],
+    [100, 1, 0],
+    [1.1, 1, 37],
+    [-100, 1.8, 37],
+    [83, 3, 41],
+    [100, 7.35, 76],
+    [-80, 16, 50]
+  ]) {
+    for (const bin of [3, 9, 17, 37, 43, 65, 91, 157]) {
       const key = 69 + 12 * Math.log2((48000 * bin) / (n * 440))
-      const x = math.waveform({ ...m, warp, seek: 37 }, 48000, [], key).samples.slice(0, n)
+      const x = math
+        .waveform({ ...m, warp, warpBends, warpFocus, seek: 37 }, 48000, [], key)
+        .samples.slice(0, n)
       const energy = x.reduce((s, v) => s + v * v, 0) / n
       assert.ok(energy > 0.02)
       // only integer multiples below nyquist should carry energy.
@@ -192,6 +203,33 @@ test('the top of a bent cycle stays in band and an asymmetric wave stays centred
       assert.ok(energy - harmonics < 1e-8)
     }
   }
+})
+
+test('a moving bend stays periodic and leaves the original cycle editable', () => {
+  const { m } = table()
+  const sine = cycle('Sine')
+  m.cycles = spaced([sine])
+  const dry = wave(m, 0)
+  Object.assign(m, { warpBends: 4, warpFocus: 25 })
+  assert.deepEqual(wave(m, 0), dry)
+  m.warp = 80
+
+  const sound = wave(m, 0)
+  const quarter = (sound.length - 1) / 4
+  // the focus and its repeats stay in place. the rate there sets their gain.
+  assert.ok(Math.abs(sound[quarter] / dry[quarter] - 1.784) < 1e-4)
+  assert.ok(Math.abs(sound[0] - sound.at(-1)) < 1e-6)
+  m.warpFocus = 37.5
+  const moved = wave(m, 0)
+  assert.ok(Math.abs(moved[quarter] / dry[quarter] - 0.216) < 1e-4)
+
+  m.warpBends = 4.5
+  const middle = wave(m, 0)
+  assert.ok(difference(middle, moved) > 0.1)
+  assert.ok(Math.abs(middle[0] - middle.at(-1)) < 1e-6)
+  for (const warpBends of [3.9999, 4.0001])
+    assert.ok(difference(wave({ ...m, warpBends }, 0), moved) < 1e-5)
+  assert.deepEqual(sine, cycle('Sine'))
 })
 
 test('redrawing under held keys preserves phase and sends new notes straight to the edit', () => {

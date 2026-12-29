@@ -169,7 +169,7 @@ void held_surface(const drawing_data& drawing, bool moving) {
       const render_slice slice{48000, 48000 * step, 0, quantum};
       const member_shift shift{.read = read};
       table_position a{m.seek() * .01, m.row() * .01}, b = a;
-      a.warp = b.warp = .1;
+      a.warp.amount = b.warp.amount = .1;
       table_scan::scratch storage;
       table_bands pitch({m, drawing}, step);
       if (moving) {
@@ -183,7 +183,7 @@ void held_surface(const drawing_data& drawing, bool moving) {
       // a newly detached scan starts at its own position and may still
       // have a different warp ramp from the held scan.
       table_position moved{.86, .17};
-      moved.warp = step < .01 ? .1 : -.2;
+      moved.warp.amount = step < .01 ? .1 : -.2;
       table_scan group(m, slice, pitch, {.read = table_output::group}, moved);
 
       // both returning heads start with the target warp and a fixed odd/even
@@ -241,7 +241,7 @@ void shared_scan(const drawing_data& drawing) {
         const double start = read == table_output::split ? .11 : .91;
         const double odd = block == 1 ? 0 : note == 6 && block == 2 ? -.21 : .17;
         table_position a{start + .01 * block, .26, 0, odd}, b = a;
-        a.warp = b.warp = -.1 + .03 * note;
+        a.warp = b.warp = {-.1 + .03 * note, 1 + .25 * note, .13 * block};
         table_scan::scratch storage;
         const member_shift shift{.lane = note / 3. - 1, .read = read, .slot = note};
         table_bands pitch({m, drawing}, step);
@@ -291,6 +291,8 @@ void detached_warp(const drawing_data& drawing) {
     table_reader(start, nullptr).render(heads, bank, {m, drawing}, out);
 
     m[param::warp] = 91;
+    m[param::warp_bends] = 3.75;
+    m[param::warp_focus] = 67;
     m[param::group_clock] = 0;
     m[param::group_seek] = 86;
     sample_block result;

@@ -82,26 +82,14 @@ private:
 public:
   const wavetable& waves;
   pass nominal;
-  double amount;
+  table_warp warp;
 
   table_bands(module_view model, double step) noexcept
       : waves(drawing_as<wavetable>(model.drawing)) {
-    const auto& m = model.values;
-
-    // taper the extra harmonics of phase distortion near the top octave.
-    const double headroom = signal::unit((.16 - step) / .12);
-    amount = m.warp() * .0098 * headroom * headroom;
+    const auto [target, harmonics] = limit_warp(model.values, step);
+    warp = target;
 
     // cross into the next narrower band before its predecessor aliases.
-    // base this choice on the control target, independent of host block size.
-    const double depth = std::abs(amount);
-    const double allowed = .475 / std::max(step, .0001);
-
-    // leave room above the last partial for the sidebands introduced by warp.
-    const double modulation = allowed * depth / (1 + depth);
-    const double sidebands =
-        std::min(1., 120 * modulation) + 2.5 * std::sqrt(modulation / (1 + .12 * modulation));
-    const double harmonics = (allowed - sidebands) / (1 + depth);
     const auto levels = waves.bands();
     auto* band = &levels.back();
     while (band != levels.data() && band->harmonics > harmonics) {
@@ -128,7 +116,7 @@ public:
 
   // null when the steady pitch bands cover every read in this scan.
   const wavetable::band* sweep(double start) const noexcept {
-    const double speed = peak * (1 + std::max(std::abs(start), std::abs(amount)));
+    const double speed = peak * (1 + std::max(std::abs(start), std::abs(warp.amount)));
     return speed > onset ? limit(.5 / speed).first() : nullptr;
   }
 
