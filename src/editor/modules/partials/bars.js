@@ -13,7 +13,8 @@ import { drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
 import { harmonicAxis } from '../harmonic_axis.js'
 import { regionPlot } from './region.js'
-import { measure, data, state, frame, index, choose, height, number, values } from './state.js'
+import { measure } from './playback.js'
+import { data, state, frame, index, choose, height, number, values } from './state.js'
 
 function actions(m, plot, iAt) {
   onContext(plot, (_, point) => {

@@ -21,6 +21,20 @@ function live(n, paint) {
   n.reactive = () => paint(n)
   return n
 }
+
+export function liveSize(node, paint, bounds = node) {
+  let size
+  const observer = new ResizeObserver(([entry]) => {
+    if (!node.isConnected) return observer.disconnect()
+    size = entry.contentRect
+    node.reactive()
+  })
+  observer.observe(bounds)
+  return live(node, () => {
+    if (size?.width && size.height) paint(size)
+  })
+}
+
 // The Rack may have hundreds of off-screen plots. Keep them editable,
 // but spend animation time only on instruments visible in the window.
 const visible = new Set(),

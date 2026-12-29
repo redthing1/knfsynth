@@ -1,8 +1,7 @@
-import { math } from '../../../host/wasm/module.js'
-import { fields, limits } from '../../../knf/patch/catalog.js'
+import { limits } from '../../../knf/patch/catalog.js'
 import { ms } from '../../fabric/parameter.js'
 import { clamp } from '../../model/patch.js'
-import { val, part, partialSelection, signal, soundingPitch } from '../../workspace/context.js'
+import { val, partialSelection } from '../../workspace/context.js'
 import { followSelection } from '../../workspace/listening.js'
 import { refresh } from '../../workspace/live.js'
 import { tuningScale } from '../drawing.js'
@@ -24,11 +23,6 @@ const choose = (m, i) => {
 const level = (x) => (x ? Math.max(-96, 20 * Math.log10(x)) : -96)
 const height = (x) => clamp(1 + level(x) / 72)
 const number = (i) => i + 1
-export function measure(m, info) {
-  const model = { partials: data(m) }
-  for (const k of fields.bank) model[k] = signal(m, k, info?.controls)
-  return { ...math.partials(model, soundingPitch(part(m.id), info)), life: model.life }
-}
 
 // leave space above the log scale for a held harmonic. the document
 // stores hold as zero and omits the array in an untouched bank.

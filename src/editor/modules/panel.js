@@ -225,7 +225,9 @@ function lines(m, big) {
         ? [
             pair(m, 'pitch', 'Tune', true),
             pair(m, 'cents'),
-            ...(scanDials(m).includes('follow') ? [pair(m, 'root', 'Root', true)] : [])
+            ...(scanDials(m).includes('follow')
+              ? [pair(m, 'root', 'Root', true), pair(m, 'follow')]
+              : [])
           ]
         : []
     case 'take':
@@ -258,7 +260,8 @@ function toneDials(m, big) {
     case 'wave':
       return big ? ['morph', 'tilt', 'odd', 'low', 'top'] : ['morph', 'tilt', 'odd']
     case 'bank': {
-      const scan = scanDials(m, big)
+      const scan = scanDials(m, big).filter((key) => key !== 'follow')
+      if (big && scan.length) scan.push('stagger')
       if (big) scan.push('stretch')
       else if (!scan.length) scan.push('pitch')
       return [...scan, 'gain', 'tune']

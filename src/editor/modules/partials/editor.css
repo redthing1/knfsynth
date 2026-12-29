@@ -191,6 +191,39 @@
   gap: 4px;
   min-height: 100px;
 }
+.field-time .group-cursor {
+  stroke: var(--knf-green);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.field-time .group-cursor.guide {
+  stroke-dasharray: 2 4;
+  opacity: 0.66;
+}
+.field-time .stagger-grip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  cursor: ew-resize;
+  z-index: 1;
+  pointer-events: auto;
+}
+.stagger-grip:before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: var(--knf-well);
+  border: 1.5px solid var(--knf-green);
+  border-radius: 50%;
+}
+.stagger-grip:is(:hover, [data-active]):before {
+  background: var(--knf-green);
+}
+.partial-curve .locator.group-time,
+.partial-curve .locator.group-time:before {
+  background: var(--knf-green);
+}
 .bank-time .plot {
   background-color: var(--knf-well);
 }

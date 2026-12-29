@@ -9,7 +9,8 @@ import { tap } from '../../workspace/listening.js'
 import { cursor, live, triggerAge } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
 import { partialCurve } from './curve.js'
-import { data, height, frame, index, choose, number, values, measure } from './state.js'
+import { measure } from './playback.js'
+import { data, height, frame, index, choose, number, values } from './state.js'
 
 // rotate one component in place without a JS to wasm call per sample.
 function add(wave, level, phase, cycles) {
@@ -108,22 +109,27 @@ function spectrumPlot(m, detail = false) {
   const chosen = spectrum.trace('group-level')
   const size = data(m).group.length
   const values = new Float64Array(size * 2)
+  const shifted = new Float64Array(size * 2)
   const start = () => val(m, 'seek') * 0.01
   function render(info, age = 0, selected = 0) {
     const t = info?.cursor?.[m.id] ?? start()
-    const { weights, gain } = measure(m, info)
+    const { weights, gain, times } = measure(m, info, t)
     const heard = listening(m)
     const { points, rings } = data(m)
     math.spectrum(points, t, values)
+    const groupValues = times ? math.spectrum(points, times, shifted) : values
     let dry = '',
       wet = ''
     for (let i = 0; i < size; i++) {
       const amp = Math.hypot(values[i * 2], values[i * 2 + 1])
+      const upper = times ? Math.hypot(groupValues[i * 2], groupValues[i * 2 + 1]) : amp
       const ring = rings?.[i]
       const plain =
         heard === 'band' ? 0 : amp * (1 - weights[i]) * (ring ? math.retention(age, ring) : 1)
       const group =
-        heard === 'rest' ? 0 : amp * weights[i] * gain * (ring ? math.retention(selected, ring) : 1)
+        heard === 'rest'
+          ? 0
+          : upper * weights[i] * gain * (ring ? math.retention(selected, ring) : 1)
       const total = 92 * height(plain + group)
       const bottom = (total * plain) / (plain + group || 1)
       const x = ((360 * (i + 0.5)) / size).toFixed(2)

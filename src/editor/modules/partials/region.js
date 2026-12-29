@@ -6,7 +6,8 @@ import { canvas, curve } from '../../fabric/plot.js'
 import { editor, val } from '../../workspace/context.js'
 import { drag, field, pair } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
-import { data, measure, state } from './state.js'
+import { measure } from './playback.js'
+import { data, state } from './state.js'
 
 export function regionToggle(m) {
   const button = short('Limit group to a moving band', 'Band', () => {

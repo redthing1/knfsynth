@@ -8,6 +8,7 @@ import { drag } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { fieldIndex, frameAt, selectFrame, insertFrame } from '../field.js'
+import { measure } from './playback.js'
 
 // sample each interval separately. two close frames can contain an entire dip
 // and opposite phases can cancel even when their levels are identical.
@@ -72,7 +73,15 @@ function partialCurve(m, field, index, scale) {
   const selectedAt = plot.handle('Selected', 'knot-line')
   const locate = plot.handle('Playing', 'locator')
   locate(-1, 0)
-  activePlot(plot, m, (info) => locate(info?.cursor?.[m.id] ?? -1, 0))
+  const shifted = plot.handle('Group', 'locator group-time')
+  shifted(-1, 0)
+  activePlot(plot, m, (info) => {
+    const t = info?.cursor?.[m.id] ?? -1
+    const i = index(m)
+    const { times, weights } = t >= 0 && data().group[i] ? measure(m, info, t) : {}
+    locate(times && weights[i] === 1 ? -1 : t, 0)
+    shifted(times && weights[i] ? times[i] : -1, 0)
+  })
 
   // controls outside this source also cause a repaint. keep the drawing only
   // while the selected partial's frame times, levels and phases agree.

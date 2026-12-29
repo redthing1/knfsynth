@@ -27,6 +27,7 @@ import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from '..
 import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
 import { group } from './group.js'
+import { staggerHandles } from './playback.js'
 import { spectrumPlot, preview, levelCurve } from './overview.js'
 import { regionControls } from './region.js'
 import { data, state, index, choose, values } from './state.js'
@@ -103,8 +104,8 @@ function travel(m) {
     fieldControls(m)
   )
   const image = state(m).mode === 'Ring' ? spectrumPlot(m, true) : n > 1 ? fieldTime(m) : preview(m)
-  const chart = div('bank-time', image, footer)
-  return chart
+  if (n > 1 && state(m).mode !== 'Ring') staggerHandles(image, m)
+  return div('bank-time', image, footer)
 }
 
 function curves(m) {
@@ -181,7 +182,13 @@ export function bankEditor(m) {
     'bank-sound',
     tuning,
     row('rotaries', knob(m, 'stretch')),
-    row('rotaries group-dials', knob(m, 'gain'), knob(m, 'tune'), length),
+    row(
+      'rotaries group-dials',
+      knob(m, 'gain'),
+      knob(m, 'tune'),
+      n > 1 && knob(m, 'stagger'),
+      length
+    ),
     row('rotaries', knob(m, 'level'))
   )
   return div('bank-editor', chart, panel('bank-base', travel(m), scan, sound))

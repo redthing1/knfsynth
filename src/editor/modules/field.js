@@ -13,6 +13,7 @@ import { pair, drag } from '../workspace/controls.js'
 import { activePlot, live, refresh, timed } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
+import { groupCursor } from './partials/playback.js'
 
 let serial = 0
 const frames = (m) => (m.kind === 'bank' ? val(m, 'partials').points : val(m, 'points'))
@@ -163,10 +164,17 @@ function timeMap(m) {
   const markers = frames(m).map((_, i) => map.handle(String(i + 1), 'frame-handle'))
   const now = map.handle('Playing', 'locator')
   now(-1, 0)
-  activePlot(map, m, (info) => now(info?.cursor?.[m.id] ?? -1, 0))
+  const group = isBank && groupCursor(map, m)
+  let latest
+  activePlot(map, m, (info) => {
+    now(info?.cursor?.[m.id] ?? -1, 0)
+    latest = info
+    if (group) group(info)
+  })
   if (manual(m)) scrubArea(map, m)
   timed(map, () => {
     if (texture) texture()
+    if (group) group(latest)
     const index = selected(m)
     const points = map.querySelectorAll('.frame-handle')
     frames(m).forEach((point, j) => {
