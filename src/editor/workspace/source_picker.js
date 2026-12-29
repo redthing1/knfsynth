@@ -1,4 +1,4 @@
-import { canDrive, labels, limits, oscillators, synths } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, limits, synths } from '../../knf/patch/catalog.js'
 import { select } from '../fabric/controls.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
@@ -6,14 +6,14 @@ import { Parameter } from '../fabric/parameter.js'
 import { browse } from '../library/browser.js'
 import { afterSources } from '../model/patch.js'
 import { sourceChoice } from '../model/choices.js'
-import { outputsOf } from '../model/oscillators.js'
+import { inputOptions, outputsOf, wireBetween } from '../model/oscillators.js'
 import { audibleItem, endAudition } from './audition.js'
 import { modes } from './wire_picker.js'
 import { pasteSources } from './module_items.js'
 import { scoped } from './commands.js'
 import { editor } from './context.js'
 import { segments } from './controls.js'
-import { open } from './navigation.js'
+import { editInput, open } from './navigation.js'
 
 const roles = [{ name: 'Mix', text: 'Mix' }, ...modes]
 
@@ -63,15 +63,18 @@ function chooseSource(anchor, part) {
     endAudition()
     const drive = index > 0
     target?.connect(drive)
-    const kinds = drive ? oscillators : synths
-    const choice = (i) =>
-      sourceChoice(s, part, kinds[i], drive ? target.selected() : null, index - 1)
+    const mode = index - 1
+    const kinds = inputOptions(mode, drive ? undefined : synths)
+    const reveal = (source) => {
+      if (audioLinks[mode]?.clock) editInput(wireBetween(part, source, target.selected()).id)
+      else open(source.id, true)
+    }
     const options = scoped(
-      kinds.map((kind, i) =>
+      kinds.map(({ kind, name }) =>
         audibleItem(
-          labels[kind],
-          () => choice(i),
-          (source) => open(source.id, true)
+          name,
+          () => sourceChoice(s, part, kind, drive ? target.selected() : null, mode),
+          reveal
         )
       )
     )

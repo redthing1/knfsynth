@@ -1,4 +1,4 @@
-import { audioLinks, canDrive, limits, oscillators } from '../../knf/patch/catalog.js'
+import { audioLinks, canDrive, labels, limits, oscillators } from '../../knf/patch/catalog.js'
 
 import { scaledUnit } from '../fabric/parameter.js'
 import { create } from './create.js'
@@ -183,15 +183,30 @@ export function inputUnits(index) {
   return mode.range ? scaledUnit(mode.unit, mode.range / 100) : null
 }
 
+const newClock = { kind: 'osc', name: 'Clock' }
+
+// a silent clock supplies only crossings. the choice of a waveform
+// matters once the source is audible or drives another input.
+export function inputOptions(mode, kinds = oscillators) {
+  return audioLinks[mode]?.clock ? [newClock] : kinds.map((kind) => ({ kind, name: labels[kind] }))
+}
+
 // new drivers follow the played key at a clean octave, without doubling.
 // the sync master runs below the key to leave room between resets.
-export function inputSettings(kind, mode) {
+export function inputSettings(kind, mode, input = false) {
   const role = audioLinks[mode]?.id
   if (!oscillators.includes(kind) || !role) throw Error('Choose an oscillator and input type')
-  const sync = role === 'sync'
+  const sync = audioLinks[mode].clock
   const source = { ratio: sync ? 0.5 : 2, width: 0 }
   if (kind === 'osc') source.shape = 0
-  return { source, wire: sync ? { link: mode, depth: 100 } : { link: mode } }
+  const wire = sync ? { link: mode, depth: 100 } : { link: mode }
+  if (sync && input) {
+    // at an exact octave the free and locked cycles coincide. open a window
+    // on the lower clock without retuning the receiver.
+    wire.window = 50
+    source.name = newClock.name
+  }
+  return { source, wire }
 }
 
 // follow a single stream through the focused oscillator. stop at a fork

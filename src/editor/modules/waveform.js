@@ -19,6 +19,8 @@ import { drag, dragAxis, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { sourceTrace, fit, waveLine } from './source_trace.js'
 import { sourceScope } from './source_scope.js'
+import { linkMode } from '../workspace/driver.js'
+import { syncEditor } from './sync.js'
 
 export function bindShapeComparison(card) {
   const plot = card.querySelector('.waveform')
@@ -84,18 +86,22 @@ export function wireDisplay(m, wire, inline = false) {
     ? m.name + ' · Drag depth · Dashed without this input'
     : m.name + ' · Tune ↔ · Ratio ↕'
   const plot = canvas(name, inline ? 'waveform wire-curve' : 'waveform wire-scope')
-  if (wire) {
+  const sync = wire && linkMode(wire).clock && syncEditor(plot, wire, m)
+  if (wire && !sync) {
     dragAxis(plot, wire, 'Depth', 'depth', 'depth')
     plotField(plot, wire, () => 'depth')
-  } else dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
-  drawSource(plot, m, false, wire, inline ? 1 : 2)
-  return plot
+  } else if (!wire) dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
+  drawSource(plot, m, false, wire, inline ? 1 : 2, sync)
+  return { plot, controls: sync?.controls }
 }
 
-function drawSource(g, m, editing, wire, cycles = 2) {
+function drawSource(g, m, editing, wire, cycles = 2, sync) {
   const owner = part(m.id)
   const view = oscillatorView(owner, m)
-  const { coupled, driven } = view
+  const { coupled, driven, links } = view
+  const selected = wire || links.find((w) => w.id === editor.view.together?.receiver)
+  const input = selected || (editing && links.length === 1 && links[0])
+  const clock = input && linkMode(input).clock ? input : null
   const pulse = m.kind === 'pulse'
   const table = m.kind === 'table'
   const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
@@ -104,18 +110,19 @@ function drawSource(g, m, editing, wire, cycles = 2) {
   const before = m.kind === 'noise' ? null : g.trace('base-line')
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
-  const scope = editing && m.kind !== 'noise' ? sourceScope(g, m, trace, before) : null
+  const scope = editing && m.kind !== 'noise' ? sourceScope(g, m, trace, before, clock) : null
   if (driven && !wire) g.title += ' · Dashed before inputs'
 
   function frame(info) {
     if (scope?.warping()) return view.frame(info, true)
     const f = view.frame(info)
     // compare Pulse at the same gain, with all other inputs still playing.
-    if (wire) {
-      const inputs = f.inputs.map((node) => (node.id === wire.id ? { ...node, on: 0 } : node))
+    if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }
+    else if (wire || clock) {
+      const skip = (wire || clock).id
+      const inputs = f.inputs.map((node) => (node.id === skip ? { ...node, on: 0 } : node))
       f.dry = { inputs }
-    } else if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }
-    else if (driven) f.dry = { inputs: view.before(info) }
+    } else if (driven) f.dry = { inputs: view.before(info) }
     return f
   }
 
@@ -126,9 +133,17 @@ function drawSource(g, m, editing, wire, cycles = 2) {
   }
 
   function project({ tone, rate, inputs, key, duration, scale }) {
-    const { samples, span, hz } = math.waveform(tone, rate, inputs, key, duration, cycles)
-    scale ??= table || tone.charge || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
-    return { path: waveLine(samples, span, scale), hz, span, scale }
+    const wave = math.waveform(tone, rate, inputs, key, duration, cycles, clock?.from)
+    const { samples, span, hz } = wave
+    scale ??=
+      coupled || table || tone.charge || tone.pulseMix || tone.peakGain ? fit(gain, samples) : gain
+    const timing = sync
+      ? sync.project(
+          wave,
+          inputs.find((node) => node.id === wire.id)
+        )
+      : null
+    return { path: waveLine(samples, span, scale), hz, span, scale, timing, clockHz: wave.clockHz }
   }
   const main = sourceTrace(project)
   const reference = sourceTrace(project)
@@ -146,7 +161,13 @@ function drawSource(g, m, editing, wire, cycles = 2) {
     if (!coupled) f.key = null
     const wave = layer === motion ? liveWave(f, edited) : main(f, edited)
     layer(wave.path)
-    if (coupled && scope)
+    if (sync) sync.paint(wave.timing)
+    if (clock && scope && val(clock, 'on') && val(clock, 'depth'))
+      scope.caption(
+        'Clock ' + fmt(wave.clockHz) + ' Hz',
+        ' · ' + fmt(wave.hz / wave.clockHz, 3) + '×'
+      )
+    else if (coupled && scope)
       scope.caption(fmt(wave.hz) + ' Hz', ' · ' + fmt((wave.span * 1000) / f.rate) + ' ms')
 
     if (layer === motion || !before) return

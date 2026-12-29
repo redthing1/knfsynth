@@ -132,3 +132,44 @@
 .knf .module[data-page='wires'] > .rotaries [data-knob$='.depth'] {
   display: none;
 }
+
+.knf .sync-settings {
+  grid-column: 1 / -1;
+  flex: none;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: 20px;
+  --knf-number-width: 53px;
+}
+.knf .sync-settings .kf-row {
+  gap: 5px;
+  flex: none;
+}
+.knf .sync-settings .kf-number {
+  width: var(--knf-number-width);
+}
+.knf .sync-clock {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--knf-muted);
+  font-variant-numeric: tabular-nums;
+}
+.knf .sync-interval::before {
+  content: ' · ';
+}
+@container (max-width: 424px) {
+  .knf .sync-interval {
+    display: none;
+  }
+}
+.knf .plot .sync-crossings {
+  stroke: var(--knf-curve);
+  stroke-width: 1;
+  opacity: 0.8;
+}
+.knf .plot .sync-edges {
+  stroke: var(--knf-curve);
+  stroke-width: 1;
+  opacity: 0.64;
+}

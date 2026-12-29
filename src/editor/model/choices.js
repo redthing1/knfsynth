@@ -227,10 +227,12 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
 // adding an input starts it silent at the mixer. adding a receiver leaves
 // the existing oscillator's direct level alone. moving an end keeps its controls.
 export function extensionChoice(s, part, pivot, kind, input, mode, selected) {
-  const settings = inputSettings(kind, mode)
+  const settings = inputSettings(kind, mode, input)
   return addingSource(s, part, pivot, 'Add ' + labels[kind], (p, owner, fixed) => {
-    const receiver = audioLinks[mode].id === 'sync' ? { ratio: 1.5 } : {}
-    const node = addSource(p, owner, kind, input ? { ...settings.source, level: 0 } : receiver)
+    const receiver = audioLinks[mode].clock ? { ratio: 1.5 } : {}
+    const start = input ? { ...settings.source, level: 0 } : receiver
+    if (start.name) start.name = unique(owner.sources, start.name)
+    const node = addSource(p, owner, kind, start)
     const [from, to] = input ? [node, fixed] : [fixed, node]
     if (selected) {
       const wire = owner.wires.find((w) => w.id === selected.id)

@@ -21,5 +21,6 @@ export function oscillatorView(owner, m) {
       duration: signal(owner.amp, 'duration', info?.controls)
     }
   }
-  return { coupled, driven, frame, before: (info) => read(dry, info) }
+  const links = inputs.filter((node) => node.kind === 'wire' && node.to === m.id)
+  return { coupled, driven, links, frame, before: (info) => read(dry, info) }
 }

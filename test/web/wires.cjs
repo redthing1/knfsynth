@@ -1,8 +1,8 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { engine, renderNote } = require('./setup.cjs')
-const { fields } = require('../../src/knf/patch/catalog.js')
+const { engine, math, renderNote } = require('./setup.cjs')
+const { audioLinks, fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const {
   addPad,
@@ -16,6 +16,7 @@ const { extensionChoice, feedChoice } = require('../../src/editor/model/choices.
 const { addWire, canFeed, quickWire } = require('../../src/editor/model/oscillators.js')
 const { copy, incoming } = require('../../src/editor/model/patch.js')
 const { media, validate } = require('../../src/editor/model/material.js')
+const { available } = require('../../src/editor/model/assignment.js')
 const { Session } = require('../../src/editor/model/session.js')
 
 test('one oscillator drives two pitches and only the left input responds to pressure', () => {
@@ -106,4 +107,74 @@ test('a connection added to one stroke starts silent on the other', () => {
   assert.notDeepEqual(hit(true), before)
   s.undo()
   assert.deepEqual(s.p, original)
+})
+
+test('a sync clock opens two turns at its tuned rate and leaves the receiver alone', () => {
+  const p = build('Clock')
+  addPart(p, 'osc', 'Reed', '', { ratio: 2.38, shape: 0, width: 0 })
+  const s = new Session(p)
+  const part = s.group[0]
+  const [tone] = part.sources
+  const sync = audioLinks.findIndex((mode) => mode.clock)
+  const clock = extensionChoice(s, part, tone, 'osc', true, sync).commit()
+  const [wire] = part.wires
+  assert.equal(clock.level, 0)
+  assert.equal(tone.ratio, 2.38)
+  assert.equal(wire.depth, 100)
+  assert.equal(wire.window, 50)
+
+  const input = [clock, wire]
+  const view = () => math.waveform(tone, 48000, input, 69, 100, 2, clock.id)
+  const first = view()
+  assert.equal(first.clockHz, 220)
+  assert.ok(Math.abs(first.span - (2 * 48000) / 220) < 1e-6)
+  const index = first.crossings.findIndex(Boolean)
+  assert.ok(Math.abs(index + first.crossings[index] - first.span / 2) < 1e-5)
+  assert.ok(Math.abs(first.window[0] - 1 / 3) < 1e-6)
+  const original = first.samples.slice()
+  wire.window = 100
+  const soft = view()
+  assert.equal(soft.window[0], 0)
+  assert.notDeepEqual(soft.samples, original)
+  assert.ok(Math.abs(soft.window[Math.round(soft.span / 4)] - 1) < 0.001)
+  assert.equal(math.sourceSpectrum(tone, 48000, input, 69, 100, clock.id).hz, 220)
+
+  // a clock can follow a third source and be driven in turn. the guide
+  // follows actual crossings, including fractional movement under fm.
+  const reference = addSource(s.p, part, 'osc', { ratio: 1.5, level: 0, shape: 0 })
+  clock.follows = reference.id
+  input.push(reference)
+  assert.equal(view().clockHz, 330)
+  const before = view().crossings.slice()
+  const fm = addWire(s.p, part, reference, clock, { link: 1, depth: 5 })
+  input.push(fm)
+  assert.notDeepEqual(view().crossings, before)
+  assert.equal(tone.ratio, 2.38)
+})
+
+test('a window can be modulated and assigned, and sleeps on other input types', () => {
+  const p = build('Window')
+  const part = addPart(p, 'osc', 'Tone', '', { shape: 1, ratio: 1.64 })
+  const [tone] = part.sources
+  const clock = addSource(p, part, 'osc', { shape: 0, width: 0, level: 0 })
+  const wire = addWire(p, part, clock, tone, { link: 2, depth: 100, window: 74 })
+  const amount = route(p, 'pressure', wire, 'window', -55)
+  publish(p, wire, 1, 'window')
+  const saved = media.open(media.pack(p)).patch
+  assert.deepEqual(saved.automation, [wire.id + '.window'])
+  assert.deepEqual(incoming(saved, wire.id, 'window'), [amount])
+  const s = new Session(saved)
+  const connection = s.byId.get(wire.id)
+  assert.ok(available(s, connection, 'window'))
+  const hear = () => renderNote(s.p, { frames: 4096, keys: [57] })
+  const soft = hear()
+  connection.window = 0
+  assert.notDeepEqual(soft, hear())
+  connection.link = 1
+  assert.ok(!available(s, connection, 'window'))
+  const fm = hear()
+  connection.window = 74
+  assert.deepEqual(fm, hear())
+  connection.link = 2
+  assert.deepEqual(soft, hear())
 })

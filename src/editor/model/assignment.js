@@ -34,6 +34,8 @@ import { bipolar, motionSource } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (m.kind === 'wire' && key === 'window' && !audioLinks[s.val(m, 'link')].clock)
+    return 'Hard sync'
   if (m.kind === 'echo' && key === 'tapAfter' && !m.fx.length) return 'Repeats FX'
   if (m.kind === 'bank') {
     const { points, group } = s.val(m, 'partials')
@@ -232,7 +234,7 @@ export function tracksUsage(m, key) {
   return (
     spreadControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
-    (m.kind === 'wire' && key === 'depth') ||
+    (m.kind === 'wire' && (key === 'depth' || key === 'window')) ||
     (canDrive(m) &&
       (key === 'duty' ||
         key === 'charge' ||
@@ -266,11 +268,17 @@ export function controlUse(s, m, key) {
     return { idle: true, label: 'One voice' }
   if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)
     return { idle: true, label: 'One notch' }
-  if (m.kind === 'wire' && key === 'depth') {
+  if (m.kind === 'wire' && (key === 'depth' || key === 'window')) {
     if (!m.to) return { idle: true, label: 'No target' }
     const target = s.byId.get(m.to)
     if (!canDrive(target) || !canDrive(s.byId.get(m.from))) return { idle: true, label: 'Parked' }
-    return { label: audioLinks[s.val(m, 'link')].short + ' → ' + target.name }
+    const mode = audioLinks[s.val(m, 'link')]
+    if (key === 'window') {
+      if (!available(s, m, key)) return { idle: true, label: 'Hard sync only' }
+      if (!hasLevel(s, m, 'depth')) return { idle: true, label: 'Sync depth is zero' }
+      return
+    }
+    return { label: mode.short + ' → ' + target.name }
   }
   if (!canDrive(m)) return
   if (key === 'charge' && !usesCharge(s, m))

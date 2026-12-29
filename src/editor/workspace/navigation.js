@@ -65,6 +65,10 @@ export function inputPair(receiver) {
   if (!wire && !target.driver) return
   const mode = linkMode(plug)
   const pitch = Object.hasOwn(source, 'pitch') ? 'pitch' : 'level'
+  if (mode.clock) {
+    const paths = [address(plug, 'window'), address(plug, 'depth'), address(target, 'ratio')]
+    return { title: mode.name, paths, source, target, mode }
+  }
   const paths = [wire ? address(plug, 'depth') : address(source, pitch)]
   for (const fx of modPath(source, plug)) paths.push(address(fx, 'on'))
   paths.push(address(target, wire ? 'pitch' : 'fm'))

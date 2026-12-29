@@ -1,7 +1,7 @@
-import { audioLinks, labels, limits, oscillators } from '../../knf/patch/catalog.js'
+import { audioLinks, limits } from '../../knf/patch/catalog.js'
 import { div, row, span } from '../fabric/elements.js'
 import { extensionChoice, feedChoice } from '../model/choices.js'
-import { canFeed, wireBetween } from '../model/oscillators.js'
+import { canFeed, inputOptions, wireBetween } from '../model/oscillators.js'
 import { audibleItem, endAudition } from './audition.js'
 import { editor, part, val } from './context.js'
 import { scoped } from './commands.js'
@@ -31,6 +31,10 @@ export function wirePicker(anchor, pivot, input, move) {
         : input
           ? wireBetween(owner, item, pivot)
           : wireBetween(owner, pivot, item)
+    if (audioLinks[val(wire, 'link')].clock) {
+      if (editor.view.together?.receiver !== wire.id) editInput(wire.id)
+      return
+    }
     if (editor.view.together?.receiver && editor.view.together.ids.includes(pivot.id))
       editInput(wire.id)
     openField(wire.id, 'depth', false, pivot.id)
@@ -47,9 +51,10 @@ export function wirePicker(anchor, pivot, input, move) {
     }
     const options = scoped(existing, !move)
     if (owner.sources.length < limits.chain) {
-      const add = oscillators.map((kind) =>
+      const kinds = inputOptions(input ? index : null)
+      const add = kinds.map(({ kind, name }) =>
         audibleItem(
-          '+ ' + labels[kind],
+          '+ ' + name,
           () => extensionChoice(s, owner, pivot, kind, input, index, move),
           reveal
         )

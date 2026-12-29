@@ -97,6 +97,7 @@ function connection(m, wire, inline) {
   const name = 'Edit ' + compactName(wire)
   const options = () => commands(wire, from, to)
   const more = menu(name, options)
+  const preview = inline && canDrive(from) && canDrive(to) && wireDisplay(to, wire, true)
   const strip = div(
     'audio-wire',
     power(wire),
@@ -104,9 +105,10 @@ function connection(m, wire, inline) {
     tap(m, wire, from, to),
     type(wire, from, to),
     endpoint(to),
-    inline && (canDrive(from) && canDrive(to) ? wireDisplay(to, wire, true) : span('')),
+    inline && (preview?.plot || span('')),
     level(wire, 'depth', 'wire-depth'),
-    more
+    more,
+    preview?.controls
   )
   strip.dataset.wire = wire.id
   onContext(strip, (target, point) => {
@@ -120,7 +122,11 @@ function connection(m, wire, inline) {
 }
 
 export function wires(m) {
-  const links = wiresAt(part(m.id), m).sort((a, b) => Number(b.to === m.id) - Number(a.to === m.id))
+  const connections = wiresAt(part(m.id), m)
+  const pair = connections.find((wire) => wire.id === editor.view.together?.receiver)
+  const links = pair
+    ? [pair]
+    : connections.sort((a, b) => Number(b.to === m.id) - Number(a.to === m.id))
   const input = pickerButton('Add input to ' + m.name, '+ Input', (anchor) =>
     wirePicker(anchor, m, true)
   )
@@ -146,7 +152,13 @@ export function wires(m) {
   const display = links.length
     ? canDrive(targetTone) && wireDisplay(targetTone, wire)
     : wireDisplay(m)
-  const body = div('module-content wire-body', heading, links.length > 0 && routes, display)
+  const body = div(
+    'module-content wire-body',
+    heading,
+    links.length > 0 && routes,
+    display?.plot,
+    display?.controls
+  )
   body.reveal = (id) => {
     const item = routes.querySelector('[data-wire="' + id + '"]')
     if (item) routes.scrollTop = item.offsetTop - (routes.clientHeight - item.offsetHeight) / 2

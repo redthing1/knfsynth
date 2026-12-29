@@ -247,8 +247,9 @@ export function axisMotion(m, start, across, up, bind) {
       const horizontal = x > y
       const axis = horizontal ? across : up
       const key = typeof axis === 'function' ? axis(start) : axis
-      control = param(m, key)
-      move = bind?.(key, control, start)
+      const [node, field] = Array.isArray(key) ? key : [m, key]
+      control = param(node, field)
+      move = bind?.(field, control, start)
       if (!move) {
         const size = horizontal ? q.w : q.h
         // a small strip still needs a full gesture for the whole range.

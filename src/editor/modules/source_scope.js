@@ -9,9 +9,15 @@ import { peakEditor } from './peak.js'
 import { sourceSpectrum } from './source_spectrum.js'
 import { warpEditor } from './table/warp.js'
 
-export function sourceScope(plot, source, trace, before) {
-  const state = editor.view.frames
+export function sourceScope(plot, source, trace, before, clock) {
   const id = source.id + '.scope'
+  const pair = editor.view.together
+  // the left editor already shows the locked waveform. keep the spectrum
+  // choice local to this pairing so leaving it restores the source editor.
+  const state =
+    clock && clock.id === pair?.receiver
+      ? (pair.scopes ??= { [id]: 'spectrum' })
+      : editor.view.frames
   const mode = () => scopeMode(source, state[id])
   const warping = () => mode() === 'warp' || mode() === 'pull'
   const peaking = () => mode() === 'peak'
@@ -113,6 +119,10 @@ export function sourceScope(plot, source, trace, before) {
     warping,
     editing: () => peaking() || warping(),
     begin: (point) => (bend || partials).begin(point),
-    paint: (frame, edited) => (bend || partials).paint(frame, edited)
+    paint: (frame, edited) => {
+      if (clock && mode() === 'spectrum') frame.clock = clock.from
+      const graph = bend || partials
+      graph.paint(frame, edited)
+    }
   }
 }
