@@ -8,6 +8,7 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/imprint.hpp"
 #include "knf/dsp/effects/lift.hpp"
+#include "knf/dsp/effects/phaser.hpp"
 #include "knf/dsp/effects/pitch_shift.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
@@ -143,6 +144,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<lift>(count);
   } else if (kind == module_kind::eq) {
     states.prepare<pair<equalizer>>(count);
+  } else if (kind == module_kind::phaser) {
+    states.prepare<pair<phaser>>(count);
   } else if (kind == module_kind::echo) {
     states.prepare<delay>(count);
   } else if (kind == module_kind::room) {
@@ -239,6 +242,12 @@ void effect::process(
       [&](string_state& string) {
         const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
         string.run(m, key, rate, block.samples(0), right);
+      },
+      [&](pair<phaser>& sides) {
+        const phaser_bank bank(m, rate);
+        for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
+          sides[ch].run(bank, block.samples(ch), block.probe.channel(ch, block.frames));
+        }
       },
       [&](pair<equalizer>& sides) {
         const auto& probe = block.probe;

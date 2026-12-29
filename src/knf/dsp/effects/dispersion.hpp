@@ -75,9 +75,7 @@ public:
   double run(double input, memory& state) const noexcept {
     // each scattering step preserves energy even as stiffness changes.
     for (auto& stored : state) {
-      const double next = b * input + a * stored;
-      input = b * stored - a * input;
-      stored = next;
+      input = signal::scatter(input, stored, -a, b);
     }
     return input;
   }

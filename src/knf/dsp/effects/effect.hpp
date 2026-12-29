@@ -23,6 +23,7 @@ class compressor;
 class imprint;
 struct imprint_meter;
 class equalizer;
+class phaser;
 struct compression_meter;
 struct lift_meter;
 class lift;
@@ -83,6 +84,7 @@ class effect {
   channels<
       pair<drive_state>,
       pair<equalizer>,
+      pair<phaser>,
       filter_slot,
       pair<resonator_state>,
       return_path,

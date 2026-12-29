@@ -66,6 +66,16 @@ inline double smoothstep(double x) noexcept {
   return x * x * (3 - 2 * x);
 }
 
+// A lossless junction when reflection² + transmission² = 1. The
+// coefficients can change on each sample without creating energy.
+inline double scatter(
+    double x, double& state, double reflection, double transmission
+) noexcept {
+  const double y = transmission * state + reflection * x;
+  state = transmission * x - reflection * state;
+  return y;
+}
+
 inline void smooth(double& value, double target, double amount) noexcept {
   value += amount * (target - value);
   if (std::abs(target - value) < 1e-10) {

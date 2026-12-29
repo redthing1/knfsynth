@@ -11,6 +11,7 @@ void check_pitch_shift();
 void check_follower();
 void check_room();
 void check_shifter();
+void check_phaser();
 void check_string();
 void check_bridge();
 void check_contact();
@@ -34,6 +35,7 @@ int main() {
   check_follower();
   check_room();
   check_shifter();
+  check_phaser();
   check_string();
   check_bridge();
   check_contact();

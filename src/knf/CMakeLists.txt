@@ -21,6 +21,7 @@ add_library(knf STATIC
   dsp/effects/filter.cpp
   dsp/effects/ladder.cpp
   dsp/effects/lift.cpp
+  dsp/effects/phaser.cpp
   dsp/effects/phase_match.cpp
   dsp/effects/rise.cpp
   dsp/effects/svf.cpp

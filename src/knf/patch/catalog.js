@@ -1018,6 +1018,14 @@ const defs = {
       audioLinks.map((mode) => mode.name)
     ),
     depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 }
+  },
+  phaser: {
+    on: toggle,
+    cut: hz('Centre', 800),
+    spread: number('Spread', 1.5, 0, 6, 'oct', 6, { digits: 2 }),
+    q: { ...range('Focus', 20), hint: 'Concentrate the delay near each centre' },
+    notches: number('Notches', 3, 1, 24, '', 0, { step: 1 }),
+    mix: { ...range('Mix', 50), detents: [50], hint: '50% notches · 100% dispersion' }
   }
 }
 const labels = {
@@ -1046,6 +1054,7 @@ const labels = {
   lift: 'Lift',
   imprint: 'Imprint',
   shifter: 'Frequency Shifter',
+  phaser: 'Phaser',
   transpose: 'Pitch Shifter',
   chorus: 'Chorus',
   room: 'Room',
@@ -1237,7 +1246,7 @@ const shapes = {
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
-const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'shifter']
+const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'phaser', 'shifter']
 const feedbackPaths = { echo: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
 const stereoTaps = {
@@ -1256,6 +1265,7 @@ export const detectorEffects = stereoEffects.filter((kind) => stereoTaps[kind].i
 export const menuTaps = {
   ...stereoTaps,
   room: [...stereoTaps.room, 'early'],
+  phaser: ['wet'],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
 }
 // The selected delay tap has its own headphones in the drawing.
