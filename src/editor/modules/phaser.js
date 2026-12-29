@@ -3,9 +3,9 @@ import { fields } from '../../knf/patch/catalog.js'
 import { resetGesture } from '../fabric/input.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
-import { editor, param, signal } from '../workspace/context.js'
+import { param } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
-import { activePlot, live } from '../workspace/live.js'
+import { activePlot, live, plotChanges } from '../workspace/live.js'
 import { frequencyGrid, probe, responseLine } from './filter/curve.js'
 
 export function phaserPoints(model, rate) {
@@ -25,18 +25,7 @@ export function phaser(m) {
   const late = plot.trace('phase-delay')
   const marker = plot.trace('base-line')
   const inspect = probe(plot, null, height)
-  const model = {}
-  let rate
-  function paint(info) {
-    const hz = editor.audio?.sampleRate || 48000
-    let changed = rate !== hz
-    for (const key of fields.phaser) {
-      const value = signal(m, key, info?.controls)
-      if (model[key] !== value) changed = true
-      model[key] = value
-    }
-    if (!changed) return
-    rate = hz
+  const paint = plotChanges(m, fields.phaser, (model, rate) => {
     const grid = frequencyGrid(centre, phaserPoints(model, rate), rate, 240)
     const { curve, delay } = math.phaserCurve(model, grid.hz, rate)
     const peak = Math.max(...delay)
@@ -49,7 +38,7 @@ export function phaser(m) {
     line(responseLine(grid, curve, height))
     plot.text('Delay ' + ms(peak))
     inspect(grid, curve, delay)
-  }
+  })
   live(plot, () => paint())
   activePlot(plot, m, paint)
   plotField(plot, m, (q) => (q.y < 0.39 ? 'q' : 'cut'))

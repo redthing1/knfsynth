@@ -22,6 +22,26 @@ function live(n, paint) {
   return n
 }
 
+// Keep a plot's model between audio frames. The drawing may also depend
+// on one selection, such as the active EQ band or a played pitch.
+export function plotChanges(m, keys, draw) {
+  const model = { kind: m.kind }
+  let rate, last
+  return (info, selection) => {
+    const hz = editor.audio?.sampleRate || 48000
+    let changed = hz !== rate || last !== selection
+    for (const key of keys) {
+      const value = signal(m, key, info?.controls)
+      if (model[key] !== value) changed = true
+      model[key] = value
+    }
+    if (!changed) return
+    last = selection
+    rate = hz
+    draw(model, rate, selection)
+  }
+}
+
 export function liveSize(node, paint, bounds = node) {
   let size
   const observer = new ResizeObserver(([entry]) => {

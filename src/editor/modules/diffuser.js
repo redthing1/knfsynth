@@ -2,9 +2,9 @@ import { math } from '../../host/wasm/module.js'
 import { canvas } from '../fabric/plot.js'
 import { ms } from '../fabric/parameter.js'
 import { resetGesture } from '../fabric/input.js'
-import { editor, param, signal } from '../workspace/context.js'
+import { param } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
-import { activePlot, live } from '../workspace/live.js'
+import { activePlot, live, plotChanges } from '../workspace/live.js'
 
 export function diffuser(m) {
   const plot = canvas('Length ↔ · Density ↕', 'bipolar reflections')
@@ -12,18 +12,7 @@ export function diffuser(m) {
   const left = plot.trace('burst')
   const right = plot.trace('burst motion-line')
   const marker = plot.trace('base-line')
-  const model = {}
-  let rate
-  function draw(info) {
-    const hz = editor.audio?.sampleRate || 48000
-    let changed = hz !== rate
-    for (const key of ['time', 'density', 'balance']) {
-      const value = signal(m, key, info?.controls)
-      if (model[key] !== value) changed = true
-      model[key] = value
-    }
-    if (!changed) return
-    rate = hz
+  const draw = plotChanges(m, ['time', 'density', 'balance'], (model, rate) => {
     // Give even a 3 ms cluster room to show its individual arrivals.
     const width = 66 + 280 * length.fraction(model.time)
     const bins = Math.round(width / 3)
@@ -40,7 +29,7 @@ export function diffuser(m) {
     right(r)
     marker('M' + (width + 9) + ' 0V100')
     plot.text(ms(model.time))
-  }
+  })
   live(plot, () => draw())
   activePlot(plot, m, draw)
   plotField(plot, m, (q) => (q.y < 0.5 ? 'density' : 'time'))

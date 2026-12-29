@@ -1,9 +1,8 @@
 import { math } from '../../host/wasm/module.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
-import { signal } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
-import { live, motion } from '../workspace/live.js'
+import { live, motion, plotChanges } from '../workspace/live.js'
 
 function excursion(g) {
   const band = g.trace('shade')
@@ -28,17 +27,8 @@ export function transfer(m) {
   const dry = g.trace('gate-line')
   const line = g.trace()
   const played = excursion(g)
-  const last = {}
-  function draw(controls) {
-    let changed = false
-    for (const key of ['drive', 'mix', 'type', 'trim']) {
-      const v = signal(m, key, controls)
-      if (last[key] !== v) changed = true
-      last[key] = v
-    }
-    if (!changed) return
-
-    const samples = math.drive(last)
+  const draw = plotChanges(m, ['drive', 'mix', 'type', 'trim'], (model) => {
+    const samples = math.drive(model)
     let peak = 1
     for (const value of samples) peak = Math.max(peak, Math.abs(value))
     const scale = 0.45 / peak
@@ -49,10 +39,10 @@ export function transfer(m) {
     }
     line(path)
     played.heard(path)
-  }
+  })
   live(g, () => draw())
   motion(g, (info) => {
-    draw(info.controls)
+    draw(info)
     played.show(info.excursion?.[m.id])
   })
 

@@ -5,10 +5,10 @@ import { div, row, span, gap } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
-import { editor, param, signal } from '../workspace/context.js'
+import { editor, param } from '../workspace/context.js'
 import { drag, dragAxis, plotField, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
-import { live, motion } from '../workspace/live.js'
+import { live, motion, plotChanges } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
 import { freeze } from './feedback.js'
 
@@ -21,21 +21,10 @@ const point = (t) => (360 * x(t)).toFixed(2)
 
 // The room and its floor plan read one geometry, including modulation.
 function trackRoom(plot, m, draw) {
-  const model = {}
-  let rate, held
+  const keys = ['size', 'time', 'bloom', 'decay', 'damp', 'position', 'distance', 'balance']
+  const update = plotChanges(m, keys, (model, rate, held) => draw(math.room(model, rate), held))
   function paint(info) {
-    const hz = editor.audio?.sampleRate || 48000
-    const frozen = !!(info || editor.audio?.info)?.frozen?.[m.id]
-    let changed = hz !== rate || frozen !== held
-    for (const key of ['size', 'time', 'bloom', 'decay', 'damp', 'position', 'distance', 'balance']) {
-      const value = signal(m, key, info?.controls)
-      if (value !== model[key]) changed = true
-      model[key] = value
-    }
-    if (!changed) return
-    held = frozen
-    rate = hz
-    draw(math.room(model, rate), held)
+    update(info, !!(info || editor.audio?.info)?.frozen?.[m.id])
   }
   live(plot, () => paint(null))
   motion(plot, paint)

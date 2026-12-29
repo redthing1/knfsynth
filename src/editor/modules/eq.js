@@ -5,9 +5,9 @@ import { div, el, pressed, row, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { freq } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
-import { editor, param, signal } from '../workspace/context.js'
+import { editor, param } from '../workspace/context.js'
 import { choice, drag, knob, plotField } from '../workspace/controls.js'
-import { activePlot, live, refresh } from '../workspace/live.js'
+import { activePlot, live, plotChanges, refresh } from '../workspace/live.js'
 import { followMonitor, tap } from '../workspace/listening.js'
 import { showParam } from '../workspace/readout.js'
 import { frequencyGrid, probe, responseLine } from './filter/curve.js'
@@ -45,21 +45,7 @@ function graph(m, bands, current, select, reading) {
     x: b.freq.fraction(),
     y: 0.5 - (centre * b.gain.value) / limit
   }))
-  const model = { kind: m.kind }
-  let last, rate
-
-  function draw(info) {
-    const band = current()
-    const hz = editor.audio?.sampleRate || 48000
-    let changed = hz !== rate || last !== band
-    for (const k of fields.eq) {
-      const value = signal(m, k, info?.controls)
-      if (model[k] !== value) changed = true
-      model[k] = value
-    }
-    if (!changed) return
-    rate = hz
-    last = band
+  const draw = plotChanges(m, fields.eq, (model, rate, band) => {
     const tunings = bands.map(({ keys }) => ({ cutoff: Math.min(0.48 * rate, model[keys.freq]) }))
     const grid = frequencyGrid(band.freq, tunings, rate, 156)
     const combined = math.eqCurve(model, grid.hz, rate)
@@ -76,7 +62,7 @@ function graph(m, bands, current, select, reading) {
       if (b === band)
         reading.textContent = freq(frequency) + ' · ' + (gain > 0 ? '+' : '') + b.gain.format(gain)
     }
-  }
+  })
   live(plot, () => {
     handles.position()
     for (const band of bands) {
@@ -84,9 +70,9 @@ function graph(m, bands, current, select, reading) {
       point.classList.toggle('selected', band === current())
       pressed(point, band === current())
     }
-    draw(editor.audio?.info)
+    draw(editor.audio?.info, current())
   })
-  activePlot(plot, m, draw)
+  activePlot(plot, m, (info) => draw(info, current()))
 
   const closest = (q) => handles.closest(current(), q)
   plotField(plot, m, (q) => closest(q).keys.gain)

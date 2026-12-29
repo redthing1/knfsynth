@@ -5,9 +5,9 @@ import { div, span } from '../fabric/elements.js'
 import { freq, ms } from '../fabric/parameter.js'
 import { canvas, svg } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
-import { editor, param, part, signal, soundingPitch, val } from '../workspace/context.js'
+import { param, part, signal, soundingPitch, val } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
-import { activePlot, live } from '../workspace/live.js'
+import { activePlot, live, plotChanges } from '../workspace/live.js'
 import { read, showParam } from '../workspace/readout.js'
 
 const count = 24
@@ -136,10 +136,7 @@ function spectrum(m) {
   const g = canvas('Stiffness ↔ · Damp ↕', 'string-modes')
   const bars = Array.from({ length: count }, () => column(g))
   const legend = readout(g)
-  const model = {}
-  let key,
-    rate,
-    modes,
+  let modes,
     ratios,
     hover,
     playing = false
@@ -167,24 +164,16 @@ function spectrum(m) {
     if (modes) legend.show(modes[i ?? 0], i, ratios[i])
   }
 
-  function paint(info) {
-    playing = !!info
-    const pitch = soundingPitch(part(m.id), info)
-    const sampleRate = editor.audio.sampleRate || 48000
-    let changed = pitch !== key || sampleRate !== rate
-    for (const k of fields.string) {
-      const value = signal(m, k, info?.controls)
-      if (value !== model[k]) changed = true
-      model[k] = value
-    }
-    if (!changed) return
-    rate = sampleRate
-    key = pitch
+  const update = plotChanges(m, fields.string, (model, rate, key) => {
     modes = math.stringModes(model, key, rate, count)
     const root = modes[0].frequency
     ratios = modes.map(({ frequency }) => (root ? frequency / root : 0))
     bars.forEach(({ draw }, i) => draw(modes[i], ratios[i]))
     inspect(hover)
+  })
+  function paint(info) {
+    playing = !!info
+    update(info, soundingPitch(part(m.id), info))
   }
 
   g.addEventListener('pointermove', (e) => {
