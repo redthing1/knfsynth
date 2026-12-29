@@ -1,15 +1,15 @@
 import { response, filterDrag, probe, ringing } from './curve.js'
+import { comparison } from './comparison.js'
 import { dipHandle } from './dip.js'
 import { liftHandle } from './lift.js'
 import { vowelFields, vowelHandles } from './vowel.js'
 import { filterInput } from './input.js'
-import { defs, filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
+import { defs, filterEngines, fields, labels } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
 import { div, row, span, $ } from '../../fabric/elements.js'
 import { Parameter, freq } from '../../fabric/parameter.js'
 import { canvas, fill } from '../../fabric/plot.js'
-import { replace } from '../../model/compose.js'
-import { clamp, incoming, copy, lookup, read } from '../../model/patch.js'
+import { clamp, incoming } from '../../model/patch.js'
 import {
   val,
   param,
@@ -23,7 +23,7 @@ import {
 import { choice, pair, drag, plotField } from '../../workspace/controls.js'
 import { live, motion, activePlot } from '../../workspace/live.js'
 import { namedStops } from '../../workspace/stops.js'
-import { inspectModels } from '../../workspace/model_comparison.js'
+import { inspectModels, inspectSettings } from '../../workspace/model_comparison.js'
 import { switchType } from '../../workspace/module_items.js'
 
 function attenuation(m, label, key, description, range = 24) {
@@ -73,16 +73,21 @@ const outputs = defs.ladder.poles.labels.map((name) => {
   return { name, text: name.split(' ')[0] }
 })
 
-function controls(m, big) {
-  const single = (key) => choice(m, key, { arrows: false })
+function controls(m, big, compare) {
+  const stops = (key, options) => namedStops(m, key, options, compare.stop(key))
+  const typeOptions = (options) =>
+    choice(m, 'type', {
+      ...options,
+      inspect: inspectSettings(m, 'type', compare.stop('type'))
+    })
   const common = big ? [pair(m, 'trim')] : []
-  if (m.kind === 'filter') return [single('type'), vowelFields(m), ...common]
+  if (m.kind === 'filter') return [typeOptions({ arrows: false }), vowelFields(m), ...common]
   if (m.kind === 'rise') return [pair(m, 'sense'), pair(m, big ? 'trim' : 'key')]
   if (m.kind === 'edge' || m.kind === 'junction') {
     const type =
       m.kind === 'junction'
-        ? namedStops(m, 'morph', ['Low', 'Band', 'High'])
-        : choice(m, 'type', {
+        ? stops('morph', ['Low', 'Band', 'High'])
+        : typeOptions({
             group: true,
             options: [
               { name: 'Low pass', text: 'LP 12' },
@@ -92,10 +97,10 @@ function controls(m, big) {
     return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), circuitMeters(m)]
   }
   if (fields[m.kind].includes('poles')) {
-    const poles = namedStops(m, 'poles', outputs)
+    const poles = stops('poles', outputs)
     poles.classList.add('ladder-output')
     const cells = fields[m.kind].includes('cells') ? [metered(m, 'cells')] : []
-    const range = namedStops(m, 'bassFocus', [
+    const range = stops('bassFocus', [
       { name: 'Full range', text: 'Full' },
       { name: 'Lows only', text: 'Lows' }
     ])
@@ -105,8 +110,8 @@ function controls(m, big) {
     return [poles, metered(m), ...cells, ...boost, ...common]
   }
   return [
-    namedStops(m, 'morph', ['Low', 'Mid', 'High']),
-    namedStops(m, 'band', ['Notch', 'Band']),
+    stops('morph', ['Low', 'Mid', 'High']),
+    stops('band', ['Notch', 'Band']),
     metered(m),
     ...common
   ]
@@ -126,15 +131,6 @@ function models(m, preview) {
   return [group(engine, { inspect }), select(engine, { inspect })]
 }
 
-function exchanged(m, kind, candidate) {
-  const p = candidate || copy(editor.session.p)
-  const next = lookup(p, m.id)
-  if (!candidate) replace(p, next, kind)
-  const other = { kind }
-  for (const k of fields[kind]) other[k] = read(p, next, k, editor.session.scopeFor(m))
-  return other
-}
-
 export function filterBody(m, big) {
   const g = canvas('Cutoff ↔ · Resonance ↕', 'filter')
   const rise = m.kind === 'rise'
@@ -152,20 +148,19 @@ export function filterBody(m, big) {
   const dip = 'poles' in m && dipHandle(g, m, cut, point)
   const secondary = lift || vowel || dip
   const inspect = probe(g, secondary)
-  const ghost = g.trace('compared-response')
+  const compare = comparison(g, m, cut)
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
   if (targets.length) tint(g, getSource(targets[0].from))
-  let other, saved
+  let saved
   function paint(controls, key = soundingPitch(part(m.id)), played) {
     const rate = editor.audio?.sampleRate || 48000
     const model = { kind: m.kind }
     for (const k of fields[m.kind]) {
       model[k] = k === 'on' ? 1 : signal(m, k, controls)
-      if (other && carries(m.kind, other.kind, k)) other[k] = model[k]
     }
     const { path, tuning } = response(model, key, rate, cut, inspect, played)
-    if (other) ghost(response(other, key, rate, cut).path)
+    compare.update(model, key, rate)
     if (!controls) saved = path
     base(controls ? saved : '')
     line(path)
@@ -207,28 +202,12 @@ export function filterBody(m, big) {
   const display = div('display', g)
   const input = filterInput(m)
   if (big || input) {
-    const types =
-      big &&
-      models(m, (kind, patch, info) => {
-        if (!kind || kind === m.kind) {
-          other = null
-          ghost('')
-          return
-        }
-        if (!info || other?.kind !== kind) other = exchanged(m, kind, patch)
-        if (!info) return paint(null)
-        // the trial reuses the same module id, with its own port order.
-        const played = info.controls?.[m.id]
-        const model = { ...other }
-        if (played)
-          fields[kind].forEach((k, i) => {
-            model[k] = played[i] ?? model[k]
-          })
-        const rate = editor.audio?.sampleRate || 48000
-        const pitch = soundingPitch(part(m.id), info)
-        ghost(response(model, pitch, rate, cut, null, info.cutoff?.[m.id]).path)
-      })
+    const types = big && models(m, compare.model)
     display.append(row('filter-tools', types && div('filter-engines', types), input))
   }
-  return row('module-content filter-editor', display, div('parameters', ...controls(m, big)))
+  return row(
+    'module-content filter-editor',
+    display,
+    div('parameters', ...controls(m, big, compare))
+  )
 }
