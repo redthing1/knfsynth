@@ -1,7 +1,16 @@
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
 import { clamp, paths, spec, title } from '../model/patch.js'
-import { editor, get, getSource, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
+import {
+  editor,
+  get,
+  getSource,
+  part,
+  val,
+  tint,
+  strokeLabel,
+  clipboard
+} from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
@@ -215,6 +224,11 @@ function anchor(origin) {
   return $('.mod-mark', setting)
 }
 
+function selectingVoice(el, target) {
+  const pick = el.closest('[data-band="stack"]')
+  return pick && (pick.dataset.listen || pick.dataset.tap) === part(target)?.id
+}
+
 function mount(origin, reveal = false) {
   close()
   if (origin.side !== editor.session.active) return
@@ -252,6 +266,7 @@ function mount(origin, reveal = false) {
       if (
         box.contains(e.target) ||
         setting.contains(e.target) ||
+        selectingVoice(e.target, origin.target.to) ||
         e.target.closest('dialog,.play-input,#toggle,#undo,#redo')
       )
         return

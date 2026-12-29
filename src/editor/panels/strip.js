@@ -51,6 +51,7 @@ function addMenu() {
 
 function show(c) {
   if (c.m.kind === 'route') follow({ to: c.m.to, key: c.m.key })
+  else if (c.m.kind === 'part' && c.key === 'stack') openField(c.m.amp.id, 'stackDetune', false)
   else if (c.m.kind === 'part' || (c.m.kind === 'pad' && c.key === 'altMax')) {
     editor.view.rangeKey = c.key.startsWith('key')
     const b = c.m.kind === 'part' ? c.m : editor.session.group[0]

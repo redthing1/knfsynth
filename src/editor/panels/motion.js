@@ -2,7 +2,7 @@ import { modulators, motionProcessors, labels, envelopes } from '../../knf/patch
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
-import { paths, signals, title } from '../model/patch.js'
+import { paths, read, signals, title } from '../model/patch.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
@@ -18,7 +18,11 @@ import { repeatPreview } from './repeat.js'
 import { variation } from './variation.js'
 
 function sources() {
-  return signals(editor.session.p)
+  const { p } = editor.session
+  const stacked = p.parts.some((b) =>
+    b.pad ? ['A', 'B'].some((side) => read(p, b, 'stack', b.pad + side) > 1) : b.stack > 1
+  )
+  return signals(p).filter((m) => m.id !== 'stackIndex' || stacked || paths(p, m.id).length)
 }
 
 function modHead(m) {

@@ -8,6 +8,7 @@ import {
   editor,
   modeSelection,
   stackSelection,
+  partSelection,
   hasBand,
   cycleSelection,
   harmonicSelection,
@@ -36,6 +37,11 @@ const ringBands = ['mode', 'modeB']
 
 function available(m, band) {
   if (!m) return false
+  if (band === 'stack') {
+    if (m.kind !== 'part') return false
+    const count = val(m, 'stack')
+    return count > 1 && partSelection(m).i < count
+  }
   if (band === 'member') return canDrive(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
   if (band === 'frame' || band === 'harmonics') return m.kind === 'table'
   if (ringBands.includes(band) || band === 'bodyA' || band === 'bodyB') return m.kind === 'body'
@@ -59,6 +65,7 @@ function monitor(id, band = '') {
   let index = 0
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'member') index = stackSelection(get(id)).i
+  if (s.band === 'stack') index = partSelection(get(id)).i
   if (ringBands.includes(s.band)) index = modeSelection(get(id)).i
   if (s.band === 'contact') index = contactSelection(contactOwner(get(id))).indices
   if (s.band === 'partial') index = partialSelection(get(id)).i
@@ -154,6 +161,7 @@ function tapName(m, band) {
   if (band === 'frame') return 'Selected frame'
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'member') return 'Selected voice'
+  if (band === 'stack') return 'Selected voice of ' + m.name
   if (band === 'mode') return 'Selected resonance'
   if (band === 'modeB') return 'Selected resonance · B'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
@@ -201,6 +209,7 @@ export function monitorName() {
       const { v } = harmonicSelection(m)
       return (v.i === v.last ? 'Harmonic ' : 'Harmonics ') + harmonicRange(v.i, v.last)
     }
+    if (s.band === 'stack') return m.name + ' · Voice ' + (partSelection(m).i + 1)
     if (s.band === 'member') {
       const { i } = stackSelection(m)
       return m.name + ' · ' + (i ? 'Voice ' + i : 'Root')

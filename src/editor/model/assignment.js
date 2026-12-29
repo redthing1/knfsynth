@@ -226,8 +226,11 @@ export function hasLevel(s, m, key = 'level') {
 const scanControl = (m, key) =>
   m.kind === 'table' && (isGroupControl(key) || Object.hasOwn(mainPath, key))
 
+const spreadControl = (m, key) => m.kind === 'amp' && (key === 'stackPan' || key === 'stackDetune')
+
 export function tracksUsage(m, key) {
   return (
+    spreadControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
     (m.kind === 'wire' && key === 'depth') ||
     (canDrive(m) &&
@@ -259,6 +262,8 @@ function usesCharge(s, m) {
 }
 
 export function controlUse(s, m, key) {
+  if (spreadControl(m, key) && s.val(s.owners.get(m.id), 'stack') === 1)
+    return { idle: true, label: 'One voice' }
   if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)
     return { idle: true, label: 'One notch' }
   if (m.kind === 'wire' && key === 'depth') {

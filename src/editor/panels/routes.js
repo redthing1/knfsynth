@@ -5,8 +5,13 @@ import { openCommands } from '../fabric/menu.js'
 import { symbol } from '../fabric/symbols.js'
 import { hasMotion } from '../model/route_motion.js'
 import { available, offered, requires } from '../model/assignment.js'
-import { upstream } from '../model/movements.js'
-import { destinations as patchDestinations, title as patchTitle, isSource, spec } from '../model/patch.js'
+import { upstream, blockedSources } from '../model/movements.js'
+import {
+  destinations as patchDestinations,
+  title as patchTitle,
+  isSource,
+  spec
+} from '../model/patch.js'
 import { get, getSource, part, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
@@ -70,7 +75,7 @@ function destinations(from) {
   const nearby = [],
     rest = []
   for (const m of patchDestinations(s.p)) {
-    if (blocked.has(m.id)) continue
+    if (blocked.has(m.id) || (from === 'stackIndex' && blockedSources(s.p, m).has(from))) continue
     const fields = connectFrom(from, m)
     if (!fields.length) continue
     const name = targetPath(m)

@@ -1,5 +1,5 @@
 import { motionTargets, fixed, colors } from '../../knf/patch/catalog.js'
-import { emitters, copy, lookup, motionSource, uid, unique } from './patch.js'
+import { emitters, copy, lookup, partOf, motionSource, uid, unique } from './patch.js'
 
 // a movement and its depth source are both dependencies. keep the
 // controls in patch order even when a source appears after its target.
@@ -27,8 +27,9 @@ function upstream(p, roots) {
 }
 
 function blockedSources(p, target) {
-  if (!motionTargets.includes(target?.kind)) return new Set()
-  return connected(p, [target.id], false)
+  if (motionTargets.includes(target?.kind)) return connected(p, [target.id], false)
+  // once notes have been mixed there is no member position.
+  return target && !partOf(p, target.id) ? new Set(['stackIndex']) : new Set()
 }
 
 function collect(p, roots) {

@@ -7,6 +7,7 @@ import { editor, val, part } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
 import { followBand, followRing } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
+import { partStack } from './part_stack.js'
 import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
@@ -15,17 +16,18 @@ import { touch } from './resonator/touch.js'
 import { taps } from './taps.js'
 import { place, absorption } from './room.js'
 
-const views = { unison, wires, strike, touch, pair: bodyPair, taps, place, absorption }
+const views = { partStack, unison, wires, strike, touch, pair: bodyPair, taps, place, absorption }
 
 function badge(button, m, id) {
-  if (id === 'unison') {
+  if (id === 'unison' || id === 'partStack') {
     const count = span('stack-count')
     button.append(count)
     live(button, () => {
-      const n = val(m, 'unison')
+      const owner = id === 'partStack' ? part(m.id) : m
+      const n = val(owner, id === 'partStack' ? 'stack' : 'unison')
       count.classList.toggle('single', n === 1)
       count.textContent = '×' + n
-      button.title = m.name + ' · ' + n + (n === 1 ? ' voice' : ' voices')
+      button.title = owner.name + ' · ' + n + (n === 1 ? ' voice' : ' voices')
     })
   }
   if (id === 'wires') {
@@ -73,7 +75,8 @@ export function modulePages(m) {
     : segments('Edit ' + m.name, names, names[tabFor(pages[current])].name, (_, i) =>
         show(last.get(tabs[i].id) ?? pages.indexOf(tabs[i]))
       )
-  if (!layout.toggle) {
+  if (layout.toggle) badge(tab, m, pages[1].id)
+  else {
     tab.classList.add('module-pages')
     tabs.forEach((page, i) => badge(tab.children[i], m, page.id))
   }

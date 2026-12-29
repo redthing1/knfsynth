@@ -46,6 +46,10 @@ function peek(on) {
   }
 }
 
+export function refreshSources(list = $('#sources .source-palette')) {
+  list.replaceChildren(...sources().map((m) => (m.id === 'damp' ? dampingSource(m) : source(m))))
+}
+
 function lower() {
   const s = editor.session,
     v = editor.view,
@@ -54,10 +58,8 @@ function lower() {
   const names = recall.panels(s)
   if (!names.includes(v.aux)) v.aux = 'Motion'
   const n = v.aux
-  const list = row(
-    'source-palette',
-    sources().map((m) => (m.id === 'damp' ? dampingSource(m) : source(m)))
-  )
+  const list = row('source-palette')
+  refreshSources(list)
   const tabs = segments('Lower panel', names, n, setDock)
   const stretch = pressed(
     icon('More space for the lower panel', 'spacer', () => {

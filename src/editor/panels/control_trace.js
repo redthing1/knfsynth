@@ -62,14 +62,11 @@ export function controlHistory(m, key, links) {
     base.hidden = !!held
     original.hidden = !held
     if (held) display(original, p.compact(frame.base))
-    display(
-      caption,
-      held
-        ? Math.round((frame.time - last) * 1000) + ' ms'
-        : history.playing || !frame
-          ? 'Played'
-          : 'Last'
-    )
+    const voice = frame?.member == null ? '' : 'Voice ' + (frame.member + 1)
+    let when = history.playing || !frame ? 'Played' : 'Last'
+    if (held) when = Math.round((frame.time - last) * 1000) + ' ms'
+    else if (voice) when = history.playing ? voice : 'Last · ' + voice
+    display(caption, when)
     display(result, frame ? p.compact(frame.actual) : '—')
     cursor(held ? 'M' + x(frame.time, last) * 360 + ' 0V100' : '')
     meters.forEach((meter, i) => meter.show(frame?.amounts[i], maximum))

@@ -43,6 +43,7 @@ import {
   closeDrawing,
   listenerOrigin,
   open as viewOpen,
+  openField,
   openPart,
   returnListener,
   selectPad,
@@ -68,11 +69,23 @@ function groupCard(b) {
   const s = editor.session
   const name = short('Edit ' + b.name, b.name, () => openPart(b), 'flat part-name')
   name.addEventListener('dblclick', () => rename(b))
+  const stack = short(
+    'Edit ' + b.name + ' voice stack',
+    '',
+    () => openField(b.amp.id, 'stackDetune', false),
+    'flat part-count'
+  )
+  live(stack, () => {
+    const count = val(b, 'stack')
+    stack.hidden = count === 1
+    stack.textContent = '×' + count
+  })
   const h = row(
     'part-top',
     power(b),
     name,
     gap(),
+    stack,
     b.rule && ruleButton(b),
     solo(b),
     menu(b.name + ' options', () => partActions(b), '', 'plain')

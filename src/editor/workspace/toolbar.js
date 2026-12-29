@@ -138,6 +138,7 @@ function showSignal() {
     if (m.id !== s.pad) selectPad(m.id)
     return openPart(s.recentPart)
   }
+  if (s.band === 'stack') return openField(m.amp.id, 'stackDetune', false)
   if (m.kind === 'part') return s.monitor ? openField(m.amp.id, 'level', false) : openPart(m)
   const source = s.band === 'contact' ? contactOwner(m) : m
   open(source.id)

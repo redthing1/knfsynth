@@ -4,11 +4,12 @@ import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
 import { contextMenus } from './context_menu.js'
 import { clamp, spec, audioTypes } from '../model/patch.js'
+import { needsPreparation } from '../model/changes.js'
 import { takeFor } from '../model/midi_take.js'
 import { repeat } from '../model/repeat.js'
 import { traceAssignments } from './assignments.js'
 import { dragNode } from './drag.js'
-import { lower, peek } from '../panels/modulation.js'
+import { lower, peek, refreshSources } from '../panels/modulation.js'
 import { together } from '../panels/together.js'
 import { routeDetail } from '../panels/route_detail.js'
 import { showPattern } from '../panels/pattern.js'
@@ -102,7 +103,11 @@ function notify(type, object) {
   const m = ctl.node,
     k = ctl.key,
     scope = s.scopeFor(m)
-  editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
+  if (needsPreparation(k)) {
+    validateMonitor()
+    editor.audio.program(s.p, s.solo)
+    refreshSources()
+  } else editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
   if (k === 'unison' && s.band === 'member') validateMonitor()
   showParam(ctl)
   // changing to sync bypasses the driver's audio path on both ends of the wire.

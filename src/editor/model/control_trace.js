@@ -7,6 +7,7 @@ import { read } from './patch.js'
 export function controlTrace(s, target, key, links, seconds = 1.6) {
   const port = fields[target.kind].indexOf(key)
   const stroke = s.scopeFor(target)
+  const owner = s.owners.get(target.id)
   const frames = []
 
   const p = s.param(target, key)
@@ -21,7 +22,8 @@ export function controlTrace(s, target, key, links, seconds = 1.6) {
       playing = false
       return changed
     }
-    const separated = !playing
+    const member = owner && info.timing?.[owner.id]?.member
+    const separated = !playing || member !== frames.at(-1)?.member
     playing = true
     const previous = frames.at(-1)
     if (previous?.time === time) return false
@@ -29,7 +31,9 @@ export function controlTrace(s, target, key, links, seconds = 1.6) {
     while (frames.length && frames[0].time < time - seconds) frames.shift()
     const base = read(s.p, target, key, info.scope)
     const amounts = links.map((l) => info.contributions?.[l.id])
-    frames.push({ time, actual, base, amounts, separated })
+    const frame = { time, actual, base, amounts, separated }
+    if (member != null) frame.member = member
+    frames.push(frame)
     return true
   }
 

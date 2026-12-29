@@ -190,7 +190,7 @@ function cap(m, big, pages, homePath, compareType) {
   }
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
   if (feedbackPaths[m.kind] && 'sync' in m) n.append(beatMenu(m))
-  if (pages && (m.kind === 'body' || feedbackPaths[m.kind])) n.append(pages.tab)
+  if (pages && !synths.includes(m.kind)) n.append(pages.tab)
   if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
     n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))

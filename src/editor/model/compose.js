@@ -88,6 +88,15 @@ export function routeStart(p, node, key, scope) {
   return { amount: direct ? field.span : initialDepth(field, base), centre: direct && input }
 }
 
+function checkSources(p, node, ...sources) {
+  const blocked = blockedSources(p, node)
+  for (const id of sources) {
+    if (!blocked.has(id)) continue
+    if (id === 'stackIndex') throw Error('Stack position needs a part or a movement')
+    throw Error('That would feed a movement back into itself')
+  }
+}
+
 function route(p, src, target, key, amount, via = '', { scope, ...details } = {}) {
   const from = src.id || src,
     to = target.id || target
@@ -96,9 +105,7 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   const sources = signals(p)
   const canSend = (id) => sources.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
-  const blocked = blockedSources(p, node)
-  if (blocked.has(from) || blocked.has(via.id || via))
-    throw Error('That would feed a movement back into itself')
+  checkSources(p, node, from, via.id || via)
   const found = p.links.find((l) => l.from === from && l.to === to && l.key === key)
   if (found) return found
   const l = create('route', uid(p), 'Route', {
@@ -160,8 +167,7 @@ function processResponse(p, link, kind = 'contour', curve) {
 
 function multiplyVia(p, link, factor) {
   if (!link.via) throw Error('Choose a depth source first')
-  if (factor && blockedSources(p, lookup(p, link.to)).has(factor.id || factor))
-    throw Error('That would feed a movement back into itself')
+  if (factor) checkSources(p, lookup(p, link.to), factor.id || factor)
   if (!factor) factor = addMod(p, 'macro', 'Depth', { value: 100 })
   const product = addMod(p, 'combine', 'Product', {
     operation: Object.keys(operations).indexOf('multiply')

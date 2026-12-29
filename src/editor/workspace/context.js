@@ -136,6 +136,10 @@ export function waveSettings(node, info) {
   return settings
 }
 
+export function partSelection(b) {
+  return (editor.view.frames[b.id + '.stack'] ??= { i: 0 })
+}
+
 export function stackSelection(m) {
   return editor.view.frames[m.id + '.unison']
 }

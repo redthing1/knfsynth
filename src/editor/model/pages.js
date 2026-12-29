@@ -91,6 +91,19 @@ const room = {
   ],
   shared: ['size', 'mix']
 }
+const amp = {
+  toggle: true,
+  pages: [
+    { id: 'envelope', label: 'Envelope' },
+    {
+      id: 'partStack',
+      label: 'Stack',
+      dials: ['stackDetune', 'stackPan'],
+      owns: (key) => ['stackDetune', 'stackPan'].includes(key)
+    }
+  ],
+  shared: ['pitch', 'pan', 'level', 'gate']
+}
 const delay = {
   toggle: true,
   pages: [
@@ -106,6 +119,7 @@ export function scopeMode(source, view) {
 }
 
 export function pagesFor(m) {
+  if (m?.kind === 'amp') return amp
   if (m?.kind === 'echo') return delay
   if (m?.kind === 'room') return room
   if (m?.kind === 'body') return body

@@ -38,7 +38,16 @@ import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
-import { editInput, openDrawing, follow, open, pin, setDock, traceListener } from './navigation.js'
+import {
+  editInput,
+  openDrawing,
+  follow,
+  open,
+  openField,
+  pin,
+  setDock,
+  traceListener
+} from './navigation.js'
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
@@ -103,6 +112,7 @@ function listenerActions(b) {
 function partActions(b) {
   return [
     soloAction(b),
+    cmd('Voice stack…', () => openField(b.amp.id, 'stackDetune', false)),
     outputAction([b]),
     sendAction([b]),
     ...listenerActions(b),

@@ -608,7 +608,11 @@ test('following a destination keeps visible controls and opens hidden ones', () 
   ]) {
     a.equal(pageForField(body, current, key), expected)
   }
-  a.equal(pagesFor({ kind: 'amp' }), undefined)
+  const amp = pagesFor({ kind: 'amp' })
+  a.equal(pageForField(amp, 0, 'stackDetune'), 1)
+  a.equal(pageForField(amp, 1, 'pan'), 1)
+  a.equal(pageForField(amp, 1, 'attackBend'), 0)
+  a.equal(pagesFor({ kind: 'filter' }), undefined)
 })
 
 test('an oscillator page follows its engine and older comparisons still open on Unison', () => {
