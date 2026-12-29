@@ -86,8 +86,12 @@ double target::envelope(const modulation_frame& frame, envelope_time time) const
   return time.sample(read(current, stroke::shared, frame));
 }
 
+bool target::remembers_input() const noexcept {
+  return processes_motion(module->kind()) || triggered_contour(module->base);
+}
+
 bool target::transforms_input() const noexcept {
-  return module->kind() == module_kind::combine ||
+  return remembers_input() || module->kind() == module_kind::combine ||
          (module->kind() == module_kind::contour &&
           contour_mode(unsigned(module->base.mode())) == contour_mode::scan);
 }
@@ -112,12 +116,15 @@ double target::sample(
   const unsigned i = slot - input_count;
   // A delayed attack can be on a different portion of an envelope on
   // every layer. Meter reads have no render time and only see the result.
-  if (frame.per_part[i] && memory < part.state.movements.size()) {
+  if (remembers_input()) {
+    if (!frame.per_part[i] || memory >= part.state.movements.size()) {
+      return frame.values[slot];
+    }
     auto& history = part.state.movements[memory].history[part.state.voice];
     if (part.state.time && part.age >= 0 && history.at != part.state.time->first) {
       control_values current;
       const auto input = read(current, stroke::shared, frame, &part);
-      history.step(input.values, module->base.level(), *part.state.time);
+      history.step(input, *part.state.time, &module->base);
     }
     return history.value;
   }
@@ -301,8 +308,8 @@ bool modulation_plan::schedule() {
           if (!self(self, dependency)) {
             return false;
           }
-          // a contour can switch between a timed envelope and a transfer
-          // curve while playing. only the latter follows its input clock.
+          // A contour can switch between key time and an external
+          // input while playing. Reserve space for either in advance.
           const auto kind = nodes[i].spec().kind();
           if (kind == module_kind::combine || kind == module_kind::contour ||
               processes_motion(kind)) {
@@ -313,7 +320,8 @@ bool modulation_plan::schedule() {
         }
       }
     }
-    if (nodes[i].uses_part_clock && processes_motion(nodes[i].spec().kind())) {
+    const auto kind = nodes[i].spec().kind();
+    if (nodes[i].uses_part_clock && (processes_motion(kind) || kind == module_kind::contour)) {
       nodes[i].memory = unsigned(memories.size());
       memories.push_back(nodes[i].spec().id);
     }

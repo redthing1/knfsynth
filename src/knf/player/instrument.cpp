@@ -214,6 +214,7 @@ void instrument::panic() noexcept {
   latest = nullptr;
   have_tail = false;
   controllers.shared = {};
+  controllers.triggers = {};
   if (loaded) {
     loaded->reset_listeners();
     for (auto& rule : loaded->repeats) {

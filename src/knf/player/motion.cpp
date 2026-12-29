@@ -1,8 +1,13 @@
+#include "knf/dsp/contour.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/player/render.hpp"
 
 namespace knf::player {
 namespace {
+
+double trigger_input(const control_values& m) noexcept {
+  return m.kind() == module_kind::hold ? m.trigger() : m.seek();
+}
 
 double global_cycle(const control_values& m, const render_time& time) noexcept {
   switch (int(m.clock())) {
@@ -28,22 +33,56 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 
 } // namespace
 
+bool motion_memory::crosses(const control_values& m, const render_time& time) noexcept {
+  const double input = trigger_input(m);
+  if (input < .8 * m.threshold()) {
+    armed = true;
+  }
+  if (!armed || input < m.threshold()) {
+    return false;
+  }
+  // Consume an edge during the gap, even when it stays high past the end.
+  armed = false;
+  if (fired >= 0 && time.first - fired < m.gap() * .001 * time.rate) {
+    return false;
+  }
+  fired = time.first;
+  return true;
+}
+
 double motion_memory::step(
-    const control_values& m, double offset, const render_time& time
+    module_view source, const render_time& time, const control_values* base
 ) noexcept {
   if (at == time.first) {
     return value;
   }
-  const bool fresh = at < 0 || (m.kind() == module_kind::hold && clock != m.clock());
+  const auto& m = source.values;
+  if (m.kind() == module_kind::hold && clock != m.clock()) {
+    *this = {};
+    clock = unsigned(m.clock());
+  }
+  const bool fresh = at < 0;
   const auto elapsed = fresh ? time.until - time.first : time.first - at;
   at = time.first;
-  const double input = m.level() * .01;
-  if (fresh) {
-    value = offset * .01;
-    marker = 0;
-    if (m.kind() == module_kind::hold) {
-      clock = unsigned(m.clock());
+  if (m.kind() == module_kind::contour) {
+    if (crosses(m, time)) {
+      marker = 0;
+    } else if (fired < 0) {
+      return 0;
+    } else {
+      const double ms =
+          m.sync() ? -time.pulse.elapsed(-double(elapsed)) * (60000. / catalog::reference_bpm)
+                   : elapsed * 1000. / time.rate;
+      marker = std::min(1., marker + ms / m.time());
     }
+    value = signal::contour_level(
+        drawing_as<contour_shape>(source.drawing), marker, contour_mode::trigger
+    );
+    return value;
+  }
+  const double input = m.level() * .01;
+  if (fresh && base) {
+    value = base->level() * .01;
   }
   if (m.kind() == module_kind::slew) {
     const double ms = input > value ? m.a() : m.r();
@@ -55,12 +94,8 @@ double motion_memory::step(
     }
     marker = beat;
   } else if (clock == 1) {
-    // Hysteresis prevents a noisy edge from triggering repeatedly.
-    if (!marker && m.trigger() >= m.threshold()) {
+    if (crosses(m, time)) {
       value = input;
-      marker = 1;
-    } else if (m.trigger() < .8 * m.threshold()) {
-      marker = 0;
     }
   } else if (fresh) {
     value = input;
@@ -77,8 +112,7 @@ bool motion::transform(
     const render_time& time
 ) noexcept {
   const auto& m = node.spec().base;
-  const bool processor = processes_motion(m.kind());
-  if (!processor && !node.transforms_input()) {
+  if (!node.transforms_input()) {
     return false;
   }
   // Follow the input graph through Combine, drawn curves and via sources.
@@ -93,11 +127,16 @@ bool motion::transform(
       return slot - input_count < count && local[slot - input_count];
     });
   }
-  if (processor) {
+  if (node.remembers_input()) {
     control_values current;
     const auto input = node.read(current, stroke::shared, frame);
     auto& state = local[i] ? frame.history[i] : shared[i];
-    frame.custom(i) = state.step(input.values, m.level(), time);
+    frame.custom(i) = state.step(input, time, &m);
+    if (reads_trigger(m)) {
+      auto& meter = triggers[i];
+      meter.peak = std::max(meter.peak, trigger_input(input.values) * .01);
+      meter.fired |= state.fired == time.first;
+    }
     if (!local[i]) {
       frame.history[i] = state;
     }
@@ -143,14 +182,18 @@ void motion::sample(
         src.value = signal::lfo(m, src.phase);
       }
     }
-    if (processes_motion(mod.kind())) {
+    const auto& node = patch.modulation().nodes[i];
+    if (node.remembers_input()) {
       has_memory = true;
       keyed[i] = mod.kind() == module_kind::hold && m.clock() == 2;
       if (!m.on()) {
         shared[i] = {};
       }
     } else {
-      keyed[i] = src.per_note && !patch.modulation().nodes[i].transforms_input();
+      if (mod.kind() == module_kind::contour) {
+        shared[i] = {};
+      }
+      keyed[i] = src.per_note && !node.transforms_input();
       touch[i] = src.pressure_map;
     }
   }
@@ -160,7 +203,7 @@ void motion::sample(
     }
   }
   // The schedule reserves only possible part clocks. A contour switched
-  // to Scan follows its input, which may be shared by the whole chord.
+  // to Scan or Trigger follows its input, which may be shared by the chord.
   const auto& plan = patch.modulation();
   per_part.reset();
   if (!plan.memories.empty()) {
@@ -170,7 +213,7 @@ void motion::sample(
       if (!m.on()) {
         continue;
       }
-      if (node.transforms_input() || processes_motion(m.kind())) {
+      if (node.transforms_input()) {
         per_part[i] = node.follows_last([&](unsigned j) {
           return j >= input_count && j < input_count + count && per_part[j - input_count];
         });
@@ -213,6 +256,9 @@ void motion::apply(
 
     const auto& mod = patch.settings().modulators[i];
     const auto& m = mod.base;
+    if (mod.kind() == module_kind::contour && !triggered_contour(m)) {
+      controls.history[i] = {};
+    }
     if (mod.kind() == module_kind::map) {
       double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
       if (src.pressure_map) {

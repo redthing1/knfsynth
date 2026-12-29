@@ -209,6 +209,20 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
   if (loaded) {
     control_values scratch;
     const auto global = shared();
+    const auto* frame = status.current ? &status.current->controls : global.last;
+    for (unsigned i = 0; i < loaded->movements.nodes.size(); ++i) {
+      const auto& mod = loaded->movements.nodes[i].spec();
+      if (!reads_trigger(mod.base)) {
+        continue;
+      }
+      const auto meter = std::exchange(controllers.triggers[i], {});
+      if (mod.base.on()) {
+        sink.levels(mod.id, meter.peak, meter.fired ? 1 : 0);
+        if (triggered_contour(mod.base) && frame && frame->history[i].fired >= 0) {
+          sink.cursor(mod.id, frame->history[i].marker);
+        }
+      }
+    }
     const auto report_shared = [&](const target& controls) {
       if (global.last) {
         report(sink, controls, controls.read(scratch, global).values);

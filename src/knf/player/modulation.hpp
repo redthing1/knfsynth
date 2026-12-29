@@ -9,6 +9,15 @@ namespace knf::player {
 
 constexpr unsigned input_count = std::size(ids::inputs);
 
+inline bool triggered_contour(const control_values& m) noexcept {
+  return m.kind() == module_kind::contour &&
+         contour_mode(unsigned(m.mode())) == contour_mode::trigger;
+}
+
+inline bool reads_trigger(const control_values& m) noexcept {
+  return triggered_contour(m) || (m.kind() == module_kind::hold && m.clock() == 1);
+}
+
 struct envelope_time {
   double age{}, gate{};
   held_beats beats{};
@@ -19,11 +28,13 @@ struct envelope_time {
 // A movement with memory advances once per control interval. Host block
 // boundaries and the number of notes listening to it do not change its time.
 struct motion_memory {
-  frame at{-1};
-  double value{}, marker{};
+  frame at{-1}, fired{-1};
+  double value{}, marker{-1};
   unsigned clock{};
+  bool armed{true};
 
-  double step(const control_values&, double offset, const render_time&) noexcept;
+  bool crosses(const control_values&, const render_time&) noexcept;
+  double step(module_view, const render_time&, const control_values* base = nullptr) noexcept;
 };
 
 struct part_memory {
@@ -155,6 +166,7 @@ public:
   bool moves_gate() const noexcept;
   bool connect(const route&, const modulation_plan&);
   double envelope(const modulation_frame&, envelope_time) const noexcept;
+  bool remembers_input() const noexcept;
   bool transforms_input() const noexcept;
   double transform(const modulation_frame&, const part_clock* = nullptr) const noexcept;
   double sample(const modulation_frame&, unsigned slot, const part_clock&) const noexcept;

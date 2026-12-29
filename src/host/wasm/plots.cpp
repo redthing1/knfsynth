@@ -521,6 +521,7 @@ const float* follow(unsigned kind, unsigned samples, double seconds, double bpm)
     }
   } else if (kind < unsigned(module_kind::count) && processes_motion(module_kind(kind))) {
     auto m = read(module_kind(kind));
+    const drawing_data empty;
     player::motion_memory response;
     for (unsigned i = 0; i < samples; ++i) {
       const double t = i / rate;
@@ -532,7 +533,7 @@ const float* follow(unsigned kind, unsigned samples, double seconds, double bpm)
       }
       m[param::level] = 100 * x;
       wave.buffer[i] = float(x);
-      wave.buffer[i + samples] = float(response.step(m, 0, time));
+      wave.buffer[i + samples] = float(response.step({m, empty}, time));
     }
   } else {
     return nullptr;

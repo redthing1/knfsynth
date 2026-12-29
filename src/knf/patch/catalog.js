@@ -306,9 +306,16 @@ const operations = {
   lower: 'Lower',
   higher: 'Higher'
 }
-const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop', scan: 'Scan' }
+const contourModes = { hold: 'Hold', bounce: 'Bounce', loop: 'Loop', scan: 'Scan', trigger: 'Trigger' }
 const scanMode = Object.keys(contourModes).indexOf('scan')
+const triggerMode = Object.keys(contourModes).indexOf('trigger')
 const scansContour = (m) => m.kind === 'contour' && m.mode === scanMode
+const triggersContour = (m) => m.kind === 'contour' && m.mode === triggerMode
+const drivenContour = (m) => scansContour(m) || triggersContour(m)
+const triggerControls = (gap) => ({
+  threshold: { ...range('Threshold', 25), min: 1 },
+  gap: { ...ms('Gap', gap, 500), hint: 'Minimum time between triggers' }
+})
 const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
 const repeatShift = 24
@@ -700,7 +707,8 @@ const defs = {
       ...choice('On lift', ['Release', 'Freeze'], 0),
       hint: 'Play the release or hold the value reached at key up'
     },
-    seek: { ...scan.seek, hint: 'Read the curve from an input instead of the clock' }
+    seek: { ...range('Input'), hint: 'Scan the curve or trigger it once' },
+    ...triggerControls(50)
   },
   lfo: {
     on: toggle,
@@ -974,7 +982,7 @@ const defs = {
     clock: choice('Capture', ['Beat', 'Trigger', 'At strike']),
     division: { ...division('Period', lfoRates), initial: 1 },
     trigger: range('Trigger'),
-    threshold: { ...range('Threshold', 25), min: 1 }
+    ...triggerControls(0)
   },
   compressor: {
     on: toggle,
@@ -1117,7 +1125,8 @@ const optionalPorts = {
   main: ['floor', 'restrike', 'cutAt'],
   amp: ['duration', 'pitch', ...envelopeBends],
   env: ['clock', ...envelopeBends],
-  contour: ['sync', 'lift', 'seek'],
+  contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
+  hold: ['gap'],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window'],
   lane: ['input'],
@@ -1282,6 +1291,9 @@ export {
   optionalPorts,
   contourModes,
   scanMode,
+  triggerMode,
+  triggersContour,
+  drivenContour,
   scansContour,
   referenceBpm,
   echoLimit,

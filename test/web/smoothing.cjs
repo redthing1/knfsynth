@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, route, processResponse } = require('../../src/editor/model/compose.js')
 const { validate } = require('../../src/editor/model/material.js')
-const { fields } = require('../../src/knf/patch/catalog.js')
+const { fields, triggerMode } = require('../../src/knf/patch/catalog.js')
 const { math } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
 
@@ -107,6 +107,77 @@ test('The trigger must fall clear of its threshold before it can catch another v
   step(0.39, 0.8, 0.4)
   step(0.51, 0.9, 0.9)
   assert.throws(() => route(p, m, m, 'trigger'), /itself/)
+})
+
+function shot(p, input, settings = {}) {
+  const m = addMod(p, 'contour', 'Flick', { mode: triggerMode, time: 200, ...settings })
+  m.line.held = [
+    { at: 0, level: 1 },
+    { at: 1, level: 0 }
+  ]
+  m.line.loop = 0
+  route(p, input, m, 'seek')
+  return m
+}
+
+test('A trigger starts the drawing once, ignoring second peaks even if they outlast Gap', () => {
+  const { p, source, on } = tone()
+  const m = shot(p, 'pressure')
+  const hold = on('hold', 'wheel', { clock: 1, gap: m.gap })
+  route(p, 'pressure', hold, 'trigger')
+  route(p, m, source, 'pitch', 12)
+  const run = play(p)
+  const { post, info } = run(128)
+  assert.equal(info().x[m.id], 0)
+  assert.equal(info().cursor[m.id], undefined)
+  function hit(trigger, wheel, frames, expected, caught) {
+    post({ type: 'pressure', value: trigger })
+    post({ type: 'wheel', value: wheel })
+    const { x, cursor } = run(frames).info()
+    close(x[hold.id], caught)
+    assert.ok(Math.abs(x[m.id] - expected) < 0.01, x[m.id] + ' vs ' + expected)
+    close(cursor[m.id], 1 - x[m.id])
+  }
+  hit(0.25, 0.1, 960, 0.9, 0.1)
+  hit(0.1, 0.3, 960, 0.8, 0.1)
+  post({ type: 'on', id: 'second', key: 55, v: 96 })
+  hit(0.5, 0.4, 2880, 0.5, 0.1)
+  hit(0.24, 0.5, 960, 0.4, 0.1)
+  hit(0.6, 0.7, 4800, 0, 0.1)
+  hit(0, 0.8, 960, 0, 0.1)
+  hit(0.6, 0.9, 1920, 0.8, 0.9)
+})
+
+test('A short peak reaches both trigger meters even when it ends between screen refreshes', () => {
+  const { p, source, on } = tone()
+  const m = shot(p, 'pressure')
+  route(p, m, source, 'pitch', 12)
+  const hold = on('hold', 'wheel', { clock: 1 })
+  route(p, 'pressure', hold, 'trigger')
+  const run = play(p)
+  const { post, info } = run(128)
+  post({ type: 'pressure', value: 0.5 })
+  run(128)
+  post({ type: 'pressure', value: 0 })
+  run(1024)
+  const { levels } = info()
+  for (const id of [m.id, hold.id]) assert.deepEqual(levels[id], { input: 0.5, output: 1 })
+  run(128)
+  assert.deepEqual(info().levels[m.id], { input: 0, output: 0 })
+})
+
+test('Triggered drawings keep tempo and restart separately on delayed part attacks', () => {
+  const { p } = tone()
+  p.seq.bpm = 60
+  const late = addPart(p, 'osc', 'Late', '', { shape: 0 }, { s: 100, wait: 100 })
+  const attack = addMod(p, 'env', 'Attack', { clock: 1, a: 1, s: 100 })
+  const m = shot(p, attack, { sync: 1 })
+  for (const b of p.parts) route(p, m, b.sources[0], 'pitch', 12)
+  const run = play(p)
+  const { info } = run(9600)
+  const pitch = (b) => info().controls[b.sources[0].id][fields.osc.indexOf('pitch')]
+  assert.ok(Math.abs(pitch(p.parts[0]) - 6) < 0.1)
+  assert.ok(Math.abs(pitch(late) - 9) < 0.1)
 })
 
 test('Turning a signed movement into steps preserves the destination and its depth source', () => {

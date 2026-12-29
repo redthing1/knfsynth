@@ -432,6 +432,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
   const controller_order order(loaded->sound, next.sound);
   order.apply(controllers.shared);
+  controllers.triggers = {};
   if (have_tail) {
     order.apply(tail);
   }

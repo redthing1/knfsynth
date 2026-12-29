@@ -29,6 +29,12 @@ class motion {
   ) noexcept;
 
 public:
+  struct trigger_meter {
+    double peak{};
+    bool fired{};
+  };
+
+  std::array<trigger_meter, limits::modulators> triggers{};
   motion_history shared;
   void sample(const program&, const render_time&, channel_controls) noexcept;
   void apply(voice&, const program&, const render_time&, double pitch) noexcept;

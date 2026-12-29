@@ -7,7 +7,7 @@ double contour_position(double travel, double start, contour_mode mode) noexcept
   if (travel <= 1) {
     return travel;
   }
-  if (mode == contour_mode::hold || mode == contour_mode::scan) {
+  if (mode != contour_mode::loop && mode != contour_mode::bounce) {
     return 1;
   }
 
