@@ -300,7 +300,8 @@ void stacked_scan() {
   const auto grid = std::span(points);
   const std::array rows{wavetable::row{0, grid.first(2)}, wavetable::row{1, grid.last(2)}};
   const auto drawing = make_drawing(wavetable(rows, table_mode::spectral, nullptr, {3, 9}));
-  auto workspace = std::make_unique_for_overwrite<table_workspace>();
+  const auto budget = table_workspace::width_for(drawing_as<wavetable>(drawing));
+  auto workspace = std::make_unique<table_workspace>(budget);
 
   auto m = defaults(module_kind::table);
   m[param::seek] = 77;
@@ -313,25 +314,50 @@ void stacked_scan() {
 
   // detaching the group repartitions the same scratch. each member keeps
   // its own phase and warp, including resets partway through a short block.
-  for (auto read : {table_output::all, table_output::split, table_output::all}) {
-    const member_shift shift{.lane = .4, .read = read, .slot = 4};
+  for (auto read :
+       {table_output::all, table_output::split, table_output::remainder, table_output::all}) {
+    const member_shift shift{.lane = .4, .read = read, .slot = table_workspace::slots - 1};
     for (unsigned block = 0; block < 3; ++block) {
       const unsigned count = block == 2 ? 23 : quantum;
       for (unsigned note = 0; note < 12; ++note) {
-        const double step = .001 + .00015 * note;
+        // the highest members cross the first bandwidth boundary.
+        const double step = .001 + .00025 * note;
         const render_slice slice{48000, step * 48000, 0, count};
         table_position a{.1 + .07 * block, .26, 0, .17};
         a.warp = {-.1 + .03 * note, 1 + .25 * note, .13 * block};
         auto b = a;
+        auto moved = a;
         table_bands pitch({m, drawing}, step);
         table_scan::scratch storage;
         table_scan reference(m, slice, pitch, shift, a);
         table_scan shared(m, slice, pitch, shift, b, &storage, workspace.get());
+        if (read != table_output::all) {
+          auto other = shift;
+          other.read = table_output::group;
+          moved.x = .81 - .07 * block;
+          moved.y = .67;
+          if (note == 1) {
+            moved.warp.amount = .2;
+          }
+          table_scan::scratch extra;
+          table_scan group(m, slice, pitch, other, moved, &extra, workspace.get());
+          for (unsigned i = 0; i < count; ++i) {
+            const double phase = signal::fraction(.051 * i + .13 * note);
+            const double side = .71 - phase;
+            const double width = note % 2 ? .7 : 0;
+            const auto pair = shared.together({&group}, i, phase, side, width);
+            const auto main = reference.render(i, phase, side, width);
+            CHECK(pair.main.full == main.full);
+            CHECK(pair.main.selected == main.selected);
+            CHECK(pair.moved == group.render(i, phase, side, width).selected);
+          }
+        }
         compare_scan(reference, shared, storage, count, note);
       }
     }
     CHECK(workspace->full[shift.slot].ready);
-    CHECK(workspace->primary[shift.slot].ready == (read == table_output::split));
+    CHECK(workspace->primary[shift.slot].ready == (read != table_output::all));
+    CHECK(workspace->group[shift.slot].ready == (read != table_output::all));
   }
 }
 

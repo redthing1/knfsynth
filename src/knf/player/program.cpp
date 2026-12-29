@@ -77,13 +77,19 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
     return {};
   }
 
+  unsigned row_width = 0;
   for (auto& [id, node] : result->index) {
-    if (node.module->kind() == module_kind::table) {
-      node.module->prepare_tables();
-      if (!result->scans) {
-        result->scans = std::make_unique<dsp::table_workspace>();
+    auto& spec = *node.module;
+    if (spec.kind() == module_kind::table) {
+      spec.prepare_tables();
+      for (auto scope : {stroke::shared, stroke::main, stroke::alternate}) {
+        const auto& waves = drawing_as<wavetable>(spec.shape(scope));
+        row_width = std::max(row_width, dsp::table_workspace::width_for(waves));
       }
     }
+  }
+  if (row_width) {
+    result->scans = std::make_unique<dsp::table_workspace>(row_width);
   }
 
   // a saved comparison must validate both graphs. only the side we will hear

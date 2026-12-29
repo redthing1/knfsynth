@@ -105,6 +105,22 @@ class table_scan {
     return samples;
   }
 
+  template <std::size_t n> struct addresses {
+    std::array<unsigned, n> offset;
+    std::array<double, n> location;
+
+    addresses(
+        const wavetable::band& level, std::array<double, n> phase, unsigned start
+    ) noexcept {
+      for (unsigned i = 0; i < n; ++i) {
+        location[i] = phase[i] * level.length;
+        const auto index = unsigned(location[i]);
+        const auto wrapped = index < level.length ? index : 0;
+        offset[i] = start + wrapped;
+      }
+    }
+  };
+
   template <bool held, bool selected = false, std::size_t n>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
@@ -118,14 +134,7 @@ class table_scan {
     const unsigned base = selected ? group_origin : origin;
     // a shared row starts at the guard of its only period.
     const unsigned start = prepared ? 1 : level.offset - base - (wavetable::guard - 1);
-    std::array<unsigned, n> offset;
-    std::array<double, n> location;
-    for (unsigned i = 0; i < n; ++i) {
-      location[i] = phase[i] * level.length;
-      const auto index = unsigned(location[i]);
-      const auto wrapped = index < level.length ? index : 0;
-      offset[i] = start + wrapped;
-    }
+    auto [offset, location] = addresses<n>(level, phase, start);
 
     auto samples = held || prepared
                        ? cycle_windows<n>::load(prepared ? prepared : direct.data, offset)
@@ -216,11 +225,11 @@ public:
         periods = share<true>(*workspace, slot, slice.frames, demand);
       }
 
-      // direct playback needs the entire pass ready. a second bandwidth or
-      // moving pitch limit must keep looking up its own windows.
+      // a note at the bandwidth boundary can share the widest period
+      // and keep its own narrower read and crossfade.
       const bool whole =
           output == table_output::all || (periods.data && output != table_output::group);
-      if (whole && !sweep && !blend && band == &waves.bands().back()) {
+      if (whole && !sweep && band == &waves.bands().back()) {
         direct = share<false>(*workspace, slot, slice.frames, demand);
       }
     }
@@ -255,7 +264,8 @@ public:
   // after playback, each reset revisits one frame at many phases. reuse the
   // scratch period until the next reset. static and shared reads stay ready.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
-    const bool shared = direct.stride || (periods.data && !sweep && isolated(pitch.nominal));
+    const bool shared =
+        (direct.stride && prepared()) || (periods.data && !sweep && isolated(pitch.nominal));
     if ((position.step || height.step) && !shared) {
       prepare(samples, reads, stereo, frame);
     }
@@ -444,6 +454,68 @@ private:
     return output == table_output::group && !pass.group.wide && !pass.group.narrow;
   }
 
+  bool prepared() const noexcept {
+    // a held row includes every active band. shared rows contain just the widest.
+    return direct.data && (!direct.stride || !pitch.nominal.blend);
+  }
+
+  template <std::size_t n>
+  static std::array<double, n> phases(const table_warp::projection& p) noexcept {
+    if constexpr (n == 2) {
+      return {p.main, p.side};
+    } else {
+      return {p.main};
+    }
+  }
+
+  template <std::size_t n>
+  static double mix(
+      const table_warp::projection& p, double spread, const std::array<double, n>& audio
+  ) noexcept {
+    const double main = p.gain * audio[0];
+    if constexpr (n == 1) {
+      return main;
+    } else {
+      return main + spread * .5 * (p.side_gain * audio[1] - main);
+    }
+  }
+
+  // a fully detached group subtracts one spectral range and puts it back
+  // at a different position. only pair reads entirely inside the pitch limit.
+  bool shares_band(const table_scan& group) const noexcept {
+    return output == table_output::remainder && periods.data && group.periods.data && !sweep &&
+           !group.sweep && (!direct.data || direct.stride) && pitch.nominal.group.upper == 1 &&
+           group.isolated(pitch.nominal);
+  }
+
+  template <std::size_t n>
+  readings paired(
+      const table_scan& other, unsigned frame, const table_warp::projection& p, double spread
+  ) noexcept {
+    const auto phase = phases<n>(p);
+    double whole;
+    if (direct.stride && !pitch.nominal.blend) {
+      const auto values = sample<true>(*pitch.nominal.band, phase, {}, direct.at(frame));
+      whole = mix(p, spread, values);
+    } else {
+      whole = evaluate<n, lookup::full>(frame, p, spread).full;
+    }
+
+    // both rows share phase and interpolation weights. mix each position
+    // separately so the split and the original keep the same rounding.
+    const auto [offset, location] = addresses<n>(waves.storage().selected, phase, 1);
+    const auto first = cycle_windows<n>::load(periods.at(frame), offset);
+    const auto next = cycle_windows<n>::load(other.periods.at(frame), offset);
+
+    std::array<double, n> before, after;
+    for (unsigned i = 0; i < n; ++i) {
+      const cycle_kernel kernel(location[i], table::reconstruction);
+      before[i] = kernel(first, i);
+      after[i] = kernel(next, i);
+    }
+    return {{whole - mix(p, spread, before), 0.}, mix(p, spread, after)};
+  }
+
   enum class lookup { full, split, prepared };
 
   template <std::size_t n>
@@ -451,27 +523,30 @@ private:
       const companions& heads, unsigned frame, double first, double second, double spread
   ) noexcept {
     const auto read = [&](table_scan& scan, const table_warp::projection& p) {
-      if (scan.direct.data) {
-        return scan.evaluate<n, lookup::prepared>(
-            frame, p.main, p.side, p.gain, p.side_gain, spread
-        );
+      if (scan.prepared()) {
+        return scan.evaluate<n, lookup::prepared>(frame, p, spread);
       }
       if (scan.output != table_output::all) {
-        return scan.evaluate<n, lookup::split>(
-            frame, p.main, p.side, p.gain, p.side_gain, spread
-        );
+        return scan.evaluate<n, lookup::split>(frame, p, spread);
       }
-      return scan.evaluate<n, lookup::full>(frame, p.main, p.side, p.gain, p.side_gain, spread);
+      return scan.evaluate<n, lookup::full>(frame, p, spread);
     };
 
     const auto shape = warp(frame);
     const auto time = shape.project<n>(first, second);
-    readings result{read(*this, time)};
-    if (auto* group = heads.group) {
-      // a fresh path can start on its own warp ramp when detached under a held key.
-      const auto offset = group->warp(frame);
-      const auto moved = shape == offset ? time : offset.project<n>(first, second);
-      result.moved = read(*group, moved).selected;
+    auto* group = heads.group;
+
+    readings result;
+    if (group && shares_band(*group) && shape == group->warp(frame)) {
+      result = paired<n>(*group, frame, time, spread);
+    } else {
+      result.main = read(*this, time);
+      if (group) {
+        // a fresh path can start on its own warp ramp under a held key.
+        const auto offset = group->warp(frame);
+        const auto moved = shape == offset ? time : offset.project<n>(first, second);
+        result.moved = read(*group, moved).selected;
+      }
     }
 
     if (auto* start = heads.home ? heads.home : heads.group_home) {
@@ -489,32 +564,21 @@ private:
   }
 
   template <std::size_t n, lookup mode>
-  outputs evaluate(
-      unsigned frame, double first, double second, double gain, double side_gain, double spread
-  ) noexcept {
+  outputs evaluate(unsigned frame, const table_warp::projection& p, double spread) noexcept {
     constexpr bool held = mode == lookup::prepared;
-    const auto& pass = sweep ? pitch.active(frame, std::max(gain, side_gain)) : pitch.nominal;
+    const auto& pass =
+        sweep ? pitch.active(frame, std::max(p.gain, p.side_gain)) : pitch.nominal;
     const auto& [band, blend, group] = pass;
-    const bool selection_only = isolated(pass);
+    const bool selection_only = mode != lookup::full && isolated(pass);
     if (selection_only && !group.upper) {
       return {};
     }
 
-    const auto* ready = held && direct.stride ? direct.at(frame) : nullptr;
+    const auto* ready = direct.stride ? direct.at(frame) : nullptr;
     const auto* row = mode != lookup::full && periods.data ? periods.at(frame) : nullptr;
-    const auto where = held || (row && selection_only) ? point{} : at(frame);
-    std::array<double, n> phase{first};
-    if constexpr (n == 2) {
-      phase[1] = second;
-    }
-    const auto combine = [&](const std::array<double, n>& audio) {
-      const double main = gain * audio[0];
-      if constexpr (n == 1) {
-        return main;
-      } else {
-        return main + spread * .5 * (side_gain * audio[1] - main);
-      }
-    };
+    const bool cached = held || (ready && !blend) || (row && selection_only);
+    const auto where = cached ? point{} : at(frame);
+    const auto phase = phases<n>(p);
 
     std::array<double, n> full{}, detail{};
     const auto include = [&](const auto& extra, double scale) {
@@ -547,7 +611,7 @@ private:
       }
 
       if (mode == lookup::full || (held && output == table_output::all)) {
-        return {combine(full), 0};
+        return {mix(p, spread, full), 0};
       }
 
       for (unsigned i = 0; i < n; ++i) {
@@ -562,9 +626,9 @@ private:
       include(sample<held, true>(waves.storage().selected, phase, where, row), gain);
     }
     if (output == table_output::remainder) {
-      return {combine(full) - combine(detail), 0};
+      return {mix(p, spread, full) - mix(p, spread, detail), 0};
     }
-    return {combine(full), combine(detail)};
+    return {mix(p, spread, full), mix(p, spread, detail)};
   }
 };
 

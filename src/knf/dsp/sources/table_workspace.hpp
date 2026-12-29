@@ -4,6 +4,9 @@
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/patch/wavetable.hpp"
 
+#include <algorithm>
+#include <vector>
+
 namespace knf::dsp {
 
 // pitch, phase and warp act after the drawing is reconstructed. keys with
@@ -33,10 +36,23 @@ struct table_workspace {
 
   static constexpr auto slots = std::tuple_size_v<oscillator_bank::heads>;
 
-  // one 128-point drawing at full bandwidth per member, including guards.
-  // the two short group reads take priority when a drawing is split.
-  static constexpr unsigned capacity = 3 * 64 + 2 * wavetable::guard;
-  std::array<float, quantum * slots * capacity> samples;
+  // budget a 128-point full-bandwidth row for each member. drawings with
+  // a separate path also need two selected periods, capped at one more row.
+  static constexpr unsigned base_width = 3 * 64 + 2 * wavetable::guard;
+
+  static unsigned width_for(const wavetable& waves) noexcept {
+    const auto& layout = waves.storage();
+    if (waves.interpolation() != table_mode::spectral || !layout.group.first) {
+      return base_width;
+    }
+
+    const auto extra = 2 * (layout.selected.length + 2 * wavetable::guard);
+    return base_width + std::min(extra, base_width);
+  }
+
+  explicit table_workspace(unsigned width = base_width) : samples(quantum * slots * width) {}
+
+  std::vector<float> samples;
   std::array<lane, slots> full, primary, group;
   const wavetable* owner{};
   bool split{};
