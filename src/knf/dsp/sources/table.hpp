@@ -297,6 +297,29 @@ public:
     return play<1>(heads, frame, main, 0, 0);
   }
 
+  // only the forward pass can promise that no retrace, edit or
+  // independent warp will replace a period before the end of the slice.
+  bool can_stream(const companions& heads) const noexcept {
+    if (heads.home || heads.group_home) {
+      return false;
+    }
+    if (!heads.group) {
+      return output == table_output::all && single_period();
+    }
+    return shares_band(*heads.group) && warp == heads.group->warp;
+  }
+
+  template <std::size_t n>
+  outputs stream(
+      const table_scan* group, unsigned frame, double main, double side, double spread
+  ) noexcept {
+    const auto time = warp(frame).project<n>(main, side);
+    if (!group) {
+      return {read_period<n>(frame, time, spread), 0};
+    }
+    return paired<n>(*group, frame, time, spread);
+  }
+
   outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
     return together({}, frame, main, side, spread).main;
   }
@@ -502,7 +525,7 @@ private:
   }
 
   template <std::size_t n>
-  readings paired(
+  outputs paired(
       const table_scan& other, unsigned frame, const table_warp::projection& p, double spread
   ) noexcept {
     const auto phase = phases<n>(p);
@@ -521,7 +544,8 @@ private:
       before[i] = kernel(first, i);
       after[i] = kernel(next, i);
     }
-    return {{whole - mix(p, spread, before), 0.}, mix(p, spread, after)};
+    const auto moved = mix(p, spread, after);
+    return {whole - mix(p, spread, before) + moved, moved};
   }
 
   enum class lookup { full, split, prepared };
@@ -548,16 +572,12 @@ private:
     auto* group = heads.group;
 
     readings result;
-    if (group && shares_band(*group) && shape == group->warp(frame)) {
-      result = paired<n>(*group, frame, time, spread);
-    } else {
-      result.main = read(*this, time);
-      if (group) {
-        // a fresh path can start on its own warp ramp under a held key.
-        const auto offset = group->warp(frame);
-        const auto moved = shape == offset ? time : offset.project<n>(first, second);
-        result.moved = read(*group, moved).selected;
-      }
+    result.main = read(*this, time);
+    if (group) {
+      // a fresh path can start on its own warp ramp under a held key.
+      const auto offset = group->warp(frame);
+      const auto moved = shape == offset ? time : offset.project<n>(first, second);
+      result.moved = read(*group, moved).selected;
     }
 
     if (auto* start = heads.home ? heads.home : heads.group_home) {

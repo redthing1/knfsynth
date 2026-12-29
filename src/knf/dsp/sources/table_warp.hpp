@@ -105,6 +105,8 @@ inline warp_limit limit_warp(const control_values& m, double step) noexcept {
 struct warp_motion {
   ramp amount, bends, focus;
 
+  bool operator==(const warp_motion&) const = default;
+
   void prepare(const render_slice& slice, table_warp& current, table_warp target) noexcept {
     amount = slice.ramp_to(current.amount, target.amount);
     bends = slice.ramp_to(current.bends, target.bends);

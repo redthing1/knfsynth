@@ -146,6 +146,17 @@ class table_voice {
   const table_frame& table;
   double spread;
   drawing current, older;
+  bool continuous;
+
+  // sync probes and lookahead may revisit a different set of rows after
+  // the forward pass has finished. resolve these against the current heads.
+  outputs revisit(unsigned i, double main, double side) noexcept {
+    const auto value = current.read(table, i, main, side, spread);
+    if (table.older && table.fade(i) > 0) {
+      return mix(value, older.read(table, i, main, side, spread), table.fade(i));
+    }
+    return value;
+  }
 
 public:
   table_voice(
@@ -166,14 +177,19 @@ public:
       );
     }
     current.prepare(model, slice, tuning, shift, position, cursor, table);
+    continuous = !table.older && current.primary->can_stream(current.heads);
   }
 
   outputs read(unsigned i, double main, double side) noexcept {
-    const auto value = current.read(table, i, main, side, spread);
-    if (table.older && table.fade(i) > 0) {
-      return mix(value, older.read(table, i, main, side, spread), table.fade(i));
+    if (!continuous) {
+      return revisit(i, main, side);
     }
-    return value;
+    if (spread > 0) {
+      return current.primary->stream<2>(
+          current.heads.group, i, main, signal::fraction(side), spread
+      );
+    }
+    return current.primary->stream<1>(current.heads.group, i, main, 0, spread);
   }
 
   template <bool split>
@@ -222,7 +238,7 @@ public:
       }
       send.together<split>(
           i, sample.main, rates.step + phase_step, upper, [&](double p, double t) {
-            return read(frame, p, p + offset + t * slip);
+            return revisit(frame, p, p + offset + t * slip);
           }
       );
     }
@@ -233,7 +249,7 @@ public:
     if (table.older && table.fade(i) > 0) {
       older.hold(i, spread > 0);
     }
-    return change.difference([&](double p, double q) { return read(i, p, q); });
+    return change.difference([&](double p, double q) { return revisit(i, p, q); });
   }
 };
 

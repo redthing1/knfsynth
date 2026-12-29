@@ -7,6 +7,8 @@ namespace knf::dsp {
 struct ramp {
   double start{}, step{};
 
+  bool operator==(const ramp&) const = default;
+
   double operator()(unsigned i) const noexcept {
     return start + i * step;
   }

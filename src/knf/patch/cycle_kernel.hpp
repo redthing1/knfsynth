@@ -29,6 +29,10 @@ template <std::size_t n> class cycle_windows {
   group data[stride * n];
 
 public:
+#if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  // keep the two windows in registers across the blend.
+  [[gnu::always_inline]]
+#endif
   static cycle_windows load(const float* samples, const offsets& at = {}) noexcept {
     cycle_windows v;
     for (unsigned k = 0; k < n; ++k) {
@@ -120,6 +124,9 @@ private:
 public:
   // take the fractional part on the power-of-two subgrid. the caller
   // can supply a whole sample position without rounding it twice.
+#if defined(NDEBUG) && !defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
   explicit cycle_kernel(double position, const bank& kernels = cycle_kernel::kernels) noexcept {
     const double x = position * steps;
     const auto index = unsigned(x);
