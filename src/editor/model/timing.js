@@ -1,4 +1,4 @@
-import { defs, referenceBpm, noteLengths, limits } from '../../knf/patch/catalog.js'
+import { defs, referenceBpm, noteLengths, limits, delayTaps } from '../../knf/patch/catalog.js'
 import { fraction, ratioEntry } from './intervals.js'
 import { cycleSteps } from './meter.js'
 import { envelopeBends } from './envelope_shape.js'
@@ -35,6 +35,24 @@ export function partClock(age, gate, onset, duration) {
 export const quarter = 60000 / referenceBpm
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
 const whole = 4 * quarter
+
+// Keep the marks far enough apart for touch. Five beats and half of five
+// beats both divide into ten. Seven divides into fourteen.
+const regular = { count: 8, stops: defs.echo[delayTaps[0].at].detents }
+const grids = new Map([[regular.count, regular]])
+export function tapGrid(s, m) {
+  if (!s.val(m, 'sync')) return regular
+  let count = (s.val(m, 'time') * 2 * limits.stepsPerWhole) / whole
+  if (!Number.isInteger(count) || count <= 0) return regular
+  while (count > 15 && count % 2 === 0) count /= 2
+  while (count < 8) count *= 2
+  if (count > 15) return regular
+  if (!grids.has(count)) {
+    const stops = Array.from({ length: count - 1 }, (_, i) => (100 * (i + 1)) / count)
+    grids.set(count, { count, stops })
+  }
+  return grids.get(count)
+}
 
 export function noteName(time) {
   const named = steps.find((step) => Math.abs(step.time - time) < 1e-7)

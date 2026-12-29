@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { defs, delayTaps, effectTaps } from '../../knf/patch/catalog.js'
+import { delayTaps, effectTaps } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { div, el, row, span, gap, glyph, icon, pressed, short } from '../fabric/elements.js'
 import { openMenu } from '../fabric/menu.js'
@@ -7,6 +7,7 @@ import { ms } from '../fabric/parameter.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { usesTap } from '../model/assignment.js'
 import { clamp } from '../model/patch.js'
+import { tapGrid } from '../model/timing.js'
 import { editor, param } from '../workspace/context.js'
 import { drag, pair, plotField } from '../workspace/controls.js'
 import { tap, followMonitor } from '../workspace/listening.js'
@@ -16,12 +17,11 @@ import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
 
 const outlets = effectTaps.echo.slice(-delayTaps.length)
-const stops = defs.echo[delayTaps[0].at].detents
 const x = (at) => 0.05 + 0.009 * at
 const y = (level) => 0.88 - 0.0074 * level
 
 // New taps sit in the longest rest. On ties start at the left.
-function space(points) {
+function space(points, count) {
   const times = points.map((p) => p.at?.value ?? 100).sort((a, b) => a - b)
   let last = 0,
     width = 0,
@@ -33,7 +33,8 @@ function space(points) {
     }
     last = time
   }
-  return middle
+  const tick = (100 * Math.round((middle * count) / 100)) / count
+  return Math.abs(tick - middle) < width / 2 ? tick : middle
 }
 
 function place(p, time, gain) {
@@ -92,7 +93,7 @@ export function taps(m) {
     const p = free()
     if (!p) return
     s.begin('Add tap')
-    place(p, space(points.filter(used)), 60)
+    place(p, space(points.filter(used), tapGrid(s, m).count), 60)
     s.finish()
     select(p)
   })
@@ -112,6 +113,7 @@ export function taps(m) {
     stamp,
     () => {
       const p = current.at
+      const stops = p.detents
       const items = stops.map((v) => ({ name: p.format(v), hint: duration(v) }))
       const index = stops.findIndex((v) => p.clamp(v) === p.value)
       openMenu(position, 'Tap position', items, index, (i) => p.set(stops[i]), {
@@ -157,8 +159,18 @@ export function taps(m) {
     }
   })
 
-  grid(Array.from({ length: 9 }, (_, i) => plotPoint(x(12.5 * i), 0, true) + 'V100').join(''))
+  let divisions
   live(body, () => {
+    const { count } = tapGrid(s, m)
+    if (divisions !== count) {
+      grid(
+        Array.from(
+          { length: count + 1 },
+          (_, i) => plotPoint(x((100 * i) / count), 0, true) + 'V100'
+        ).join('')
+      )
+      divisions = count
+    }
     shown.length = 0
     for (const p of points) {
       const chosen = current === p
@@ -202,7 +214,7 @@ export function taps(m) {
         const { fine } = move.travel()
         if (first) {
           const at = clamp((move.x - 0.05) / 0.009, 0, 100)
-          const time = !fine && stops.find((t) => Math.abs(x(t) - move.x) * q.w < 6)
+          const time = !fine && point.at.detents.find((t) => Math.abs(x(t) - move.x) * q.w < 6)
           place(point, time || at, clamp((0.88 - move.y) / 0.0074, 5, 100))
           first = false
         }

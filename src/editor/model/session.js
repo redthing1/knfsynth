@@ -3,7 +3,7 @@ import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
 import { repeat } from './repeat.js'
-import { beatSettings } from './timing.js'
+import { beatSettings, tapGrid } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
 import { modulationChoice } from './choices.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
@@ -540,7 +540,9 @@ class Session {
       ...def,
       ...beatSettings(this, m, k),
       ...(def === oscillator.ratio ? ratioEntry : {}),
-      ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k) ? fractionEntry : {}),
+      ...(m.kind === 'echo' && delayTaps.some((t) => t.at === k)
+        ? { ...fractionEntry, detents: () => tapGrid(this, m).stops }
+        : {}),
       ...(m.kind === 'filter' && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def.unit, def.step),

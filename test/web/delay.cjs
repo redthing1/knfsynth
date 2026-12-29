@@ -116,6 +116,23 @@ test('fractions place taps and only used slots appear in assignment menus', () =
   assert.equal(pageForField(layout, 1, 'spread'), 0)
 })
 
+test('the tap grid follows the trip length without moving existing taps', () => {
+  const { p, delay } = sound(1250)
+  delay.sync = 1
+  const s = new Session(p)
+  const m = s.p.bus[0]
+  const pos = s.param(m, 'tapAt1')
+  assert.deepEqual(pos.detents, [10, 20, 30, 40, 50, 60, 70, 80, 90])
+  pos.set(30)
+  s.param(m, 'time').set(1750)
+  assert.equal(pos.detents.length, 13)
+  assert.equal(pos.format(pos.detents[5]), '3/7')
+  assert.equal(pos.format(), '3/10')
+  s.param(m, 'time').set(1000)
+  assert.ok(pos.detents.includes(37.5))
+  assert.ok(pos.detents.some((v) => pos.format(v) === '1/3'))
+})
+
 test('repeat processors change the second echo and leave the first alone', () => {
   const { p, delay } = sound(10)
   const plain = play(p)(3200)
