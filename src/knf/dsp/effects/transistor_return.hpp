@@ -1,6 +1,6 @@
 #pragma once
 
-#include "knf/dsp/signal.hpp"
+#include "knf/dsp/effects/ladder.hpp"
 
 namespace knf::dsp {
 
@@ -17,7 +17,7 @@ struct transistor_return {
   double feedback, damping, onset;
 
   explicit transistor_return(const control_values& m) noexcept {
-    feedback = 4 * std::pow(m.q() / catalog::resonance_onset, 1.35);
+    feedback = ladder_feedback(m, 4);
 
     // at the lower pitch, choose the pole spacing to bring the return
     // into phase. its remaining real gain sets the onset of oscillation.

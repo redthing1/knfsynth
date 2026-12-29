@@ -21,6 +21,7 @@ add_library(knf STATIC
   dsp/effects/rise.cpp
   dsp/effects/sweep.cpp
   dsp/effects/transistor.cpp
+  dsp/effects/diode.cpp
   dsp/effects/resonator.cpp
   dsp/effects/string.cpp
   dsp/effects/room.cpp
@@ -82,5 +83,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     dsp/sources/unison.cpp
     dsp/effects/resonator.cpp
     dsp/effects/transistor.cpp
+    dsp/effects/diode.cpp
     PROPERTIES COMPILE_OPTIONS -msimd128 SKIP_PRECOMPILE_HEADERS ON)
 endif()

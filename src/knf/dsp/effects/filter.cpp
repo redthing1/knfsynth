@@ -160,6 +160,8 @@ std::complex<double> filter_response(
     wet = sweep_response(m, x, at);
   } else if (m.kind() == module_kind::transistor) {
     wet = transistor_response(m, x, at);
+  } else if (m.kind() == module_kind::diode) {
+    wet = diode_response(m, x, at);
   } else if (m.kind() == module_kind::edge) {
     wet = edge_response(m, x, at);
   } else if (m.kind() == module_kind::rise) {
@@ -198,6 +200,8 @@ void filter_state::run(
     select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, rate, gated);
   } else if (settings.kind() == module_kind::transistor) {
     select<transistor_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
+  } else if (settings.kind() == module_kind::diode) {
+    select<diode_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::edge) {
     select<edge_state>(circuit).run(settings, frequency, audio, peaks, rate, gated);
   } else if (settings.kind() == module_kind::rise) {

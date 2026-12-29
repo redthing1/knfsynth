@@ -302,8 +302,8 @@ void check_rise() {
   check_folded_energy(m, 19000, 19000, 100);
 }
 
-void check_transistor() {
-  auto m = defaults(module_kind::transistor);
+void check_driven_ladder(module_kind kind) {
+  auto m = defaults(kind);
   m[param::cut] = 2200;
   m[param::q] = 80;
   for (unsigned tap = 0; tap < 3; ++tap) {
@@ -317,6 +317,39 @@ void check_transistor() {
   check_folded_energy(m, 8001);
   check_folded_energy(m, 17339);
   check_clipped_fm(m);
+}
+
+void check_diode() {
+  auto m = defaults(module_kind::diode);
+  m[param::cut] = 1600;
+  m[param::q] = 0;
+
+  // the unbuffered ladder starts losing level well below the peak.
+  const auto gain = [&](double hz) { return std::abs(filter_response(m, hz, 60, 48000)); };
+  CHECK(gain(400) > .35 && gain(400) < .4);
+  m[param::q] = 80;
+  m[param::bass] = 0;
+  CHECK(gain(0) > .06 && gain(0) < .07);
+  m[param::bass] = 100;
+  CHECK(std::abs(gain(0) - 1) < 1e-5);
+
+  // check both sides of onset and high-register pitch under full load.
+  m[param::cut] = 8000;
+  m[param::cells] = 100;
+  m[param::push] = 15;
+  for (double q : {89., 91., 100.}) {
+    m[param::q] = q;
+    filter_state filter;
+    std::array<float, 8192> wave{};
+    wave[0] = .1f;
+    filter.run(m, 60, 48000, {wave});
+    const auto tail = std::span(wave).last(1024);
+    const auto peak = *std::max_element(tail.begin(), tail.end());
+    CHECK(q < 90 ? peak < 1e-5f : peak > .08f);
+    for (unsigned i = 6; i < tail.size(); ++i) {
+      CHECK(std::abs(tail[i] - tail[i - 6]) < .001f);
+    }
+  }
 }
 
 void check_return() {
@@ -790,7 +823,9 @@ void check_effects() {
   check_sweep();
   check_clipped_fm(defaults(module_kind::sweep));
   check_ladder();
-  check_transistor();
+  check_driven_ladder(module_kind::transistor);
+  check_driven_ladder(module_kind::diode);
+  check_diode();
   check_return();
   check_edge_response(0);
   check_edge_response(100);
@@ -802,13 +837,18 @@ void check_effects() {
        {module_kind::filter,
         module_kind::ladder,
         module_kind::transistor,
+        module_kind::diode,
         module_kind::sweep,
         module_kind::edge,
         module_kind::rise}) {
     check_filter_fm(kind);
   }
   for (auto kind :
-       {module_kind::transistor, module_kind::edge, module_kind::sweep, module_kind::rise}) {
+       {module_kind::transistor,
+        module_kind::diode,
+        module_kind::edge,
+        module_kind::sweep,
+        module_kind::rise}) {
     check_filter_wake(kind);
   }
   check_filter_widen();

@@ -10,7 +10,7 @@ const { copy, incoming, lookup, read } = require('../../src/editor/model/patch.j
 const { play } = require('./support/stereo.cjs')
 const { evaluate, measure } = require('./support/response.cjs')
 test('Small-signal plots agree with measured amplitude and phase at all taps', () => {
-  for (const kind of ['ladder', 'transistor'])
+  for (const kind of ['ladder', 'transistor', 'diode'])
     for (const rate of [32000, 44100, 48000, 96000])
       for (const poles of [0, 1, 2]) {
         const m = create(kind, 'n1', 'Test', {
@@ -61,16 +61,18 @@ test('Sweeps are matched in aggregate without hiding level variation at new keys
 test('The filter reports input and internal attenuation independently', () => {
   const p = library.get('sweep').open().patch
   const m = p.parts[0].fx[0]
-  replace(p, m, 'transistor')
   const readPeak = (cells) => {
     m.cells = cells
     const { loss, cells: depth } = play(p)(4800).info()
     a.ok(loss[m.id] > 0)
     return depth[m.id]
   }
-  const quiet = readPeak(0)
-  const driven = readPeak(100)
-  a.ok(quiet > 0 && quiet < driven / 4 && driven < 16)
+  for (const kind of ['transistor', 'diode']) {
+    replace(p, m, kind)
+    const quiet = readPeak(0)
+    const driven = readPeak(100)
+    a.ok(quiet > 0 && quiet < driven / 4 && driven < 16)
+  }
 })
 test('Edge plots include the resampler phase, and the Clip tap moves attenuation out of the loop', () => {
   for (const type of [0, 1]) {
@@ -218,7 +220,7 @@ test('A three-way filter exchange retains shared motion and independent staging'
   validate(q)
 })
 
-test('Shared pressure and stroke controls follow either ladder after a detour', () => {
+test('Shared pressure and stroke controls follow each ladder after a detour', () => {
   const p = library.get('emptyKit').open().patch
   const part = p.parts[0]
   const m = insert(p, part, 'ladder')
@@ -231,6 +233,12 @@ test('Shared pressure and stroke controls follow either ladder after a detour', 
   m.trim = 3
   m.poles = 1
   m.cells = 72
+  m.feedback = 46
+  replace(p, m, 'diode')
+  a.equal(m.trim, 0)
+  a.equal(m.cells, 72)
+  m.trim = 5
+  m.cells = 58
   m.push = 21
   m.cut = 731
   replace(p, m, 'filter')
@@ -239,10 +247,12 @@ test('Shared pressure and stroke controls follow either ladder after a detour', 
   m.variants = Object.fromEntries(Object.entries(m.variants).reverse())
   const saved = validate(copy(p))
   const fx = lookup(saved, m.id)
-  for (const model of ['ladder', 'transistor', 'ladder']) {
+  const trims = { ladder: -2, transistor: 3, diode: 5 }
+  for (const model of ['ladder', 'transistor', 'diode', 'ladder']) {
     replace(saved, fx, model)
-    a.equal(fx.trim, model === 'ladder' ? -2 : 3)
-    if (model === 'transistor') a.equal(fx.cells, 72)
+    a.equal(fx.trim, trims[model])
+    if (model !== 'ladder') a.equal(fx.cells, 58)
+    if (model === 'transistor') a.equal(fx.feedback, 46)
     a.deepEqual([fx.poles, fx.push, fx.cut], [1, 21, 731])
     a.deepEqual(incoming(saved, fx.id, 'push'), [pressure])
     a.equal(read(saved, fx, 'push', scope), 24)

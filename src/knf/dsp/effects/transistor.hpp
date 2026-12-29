@@ -1,23 +1,14 @@
 #pragma once
 
-#include "knf/dsp/effects/resonance.hpp"
+#include "knf/dsp/effects/ladder.hpp"
 
 namespace knf::dsp {
 
 struct transistor_state {
   using sampler = oversampler_4x;
 
-  struct channel {
-    sampler oversample;
-    // four ladder cells and two coupling capacitors share one release.
-    resonant_filter<6> circuit;
-
-    void clear_tiny_values() noexcept {
-      oversample.clear_tiny_values();
-    }
-  };
-
-  std::array<channel, 2> sides{};
+  // four ladder cells and two coupling capacitors share one release.
+  std::array<ladder_channel<6>, 2> sides{};
   sampler::side_input modulator;
   std::optional<double> return_level;
 

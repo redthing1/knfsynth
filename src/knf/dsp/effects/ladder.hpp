@@ -7,6 +7,19 @@
 
 namespace knf::dsp {
 
+template <std::size_t count> struct ladder_channel {
+  oversampler_4x oversample;
+  resonant_filter<count> circuit;
+
+  void clear_tiny_values() noexcept {
+    oversample.clear_tiny_values();
+  }
+};
+
+inline double ladder_feedback(const control_values& m, double onset) noexcept {
+  return onset * std::pow(m.q() / catalog::resonance_onset, 1.35);
+}
+
 inline double ladder_drive(const control_values& m) noexcept {
   return .35 * signal::gain(m.push());
 }
@@ -19,7 +32,7 @@ inline double ladder_gain(const control_values& m, double feedback) noexcept {
   return signal::gain(m.trim()) * (1 + feedback * m.bass() * .01);
 }
 
-// both ladders close the loop at the fourth stage, even at the shallower taps.
+// the buffered ladders close the loop at the fourth stage, even for shallower taps.
 inline std::complex<double> ladder_transfer(
     double ratio, auto feedback, unsigned tap
 ) noexcept {

@@ -224,7 +224,7 @@ const filterPorts = {
   mix: range('Mix', 100),
   key: { ...percent('Track'), noteOnly: true }
 }
-// the two ladders share input gestures, but each model keeps its own output trim.
+// ladder models share input gestures. each keeps its own output trim.
 const filterDrive = (initial) => db('Input', initial, 0, 36)
 const filterTrim = () => ({ ...db('Trim', 0, -24), digits: 2 })
 const ladderPorts = {
@@ -233,7 +233,8 @@ const ladderPorts = {
   push: filterDrive(10),
   bass: range('Bass', 85)
 }
-const ringingFilters = ['sweep', 'transistor', 'edge']
+const ladderCells = { ...range('Cells', 75), hint: 'Drive per stage' }
+const ringingFilters = ['sweep', 'transistor', 'diode', 'edge']
 const resonanceOnset = 90
 const filterEngines = ['filter', 'ladder', ...ringingFilters, 'rise']
 const operations = {
@@ -490,7 +491,7 @@ const defs = {
   transistor: {
     ...ladderPorts,
     trim: filterTrim(),
-    cells: { ...range('Cells', 75), hint: 'Drive per stage' },
+    cells: ladderCells,
     feedback: {
       ...percent('Return'),
       hint: 'Peak at cutoff or two octaves below'
@@ -761,7 +762,8 @@ const defs = {
     }),
     mix: range('Mix', 100),
     trim: db('Trim', 0, -12, 18)
-  }
+  },
+  diode: { ...ladderPorts, trim: filterTrim(), cells: ladderCells }
 }
 const labels = {
   bank: 'Partials',
@@ -778,6 +780,7 @@ const labels = {
   ladder: 'Ladder',
   sweep: 'Sweep',
   transistor: 'Transistor',
+  diode: 'Diode',
   edge: 'Edge',
   rise: 'Rise',
   body: 'Resonator',

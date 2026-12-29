@@ -74,9 +74,9 @@ function controls(m, big) {
     })
     return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), edgeMeters(m)]
   }
-  if (m.kind === 'ladder' || m.kind === 'transistor') {
+  if (fields[m.kind].includes('poles')) {
     const poles = big ? choice(m, 'poles', { group: true }) : single('poles')
-    const cells = m.kind === 'transistor' ? [metered(m, 'cells')] : []
+    const cells = fields[m.kind].includes('cells') ? [metered(m, 'cells')] : []
     const bass = big ? [] : [pair(m, 'bass')]
     return [poles, metered(m), ...cells, ...bass, ...common]
   }

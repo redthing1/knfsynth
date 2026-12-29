@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/diode.hpp"
 #include "knf/dsp/effects/edge.hpp"
 #include "knf/dsp/effects/ladder.hpp"
 #include "knf/dsp/effects/rise.hpp"
@@ -41,6 +42,7 @@ struct filter_state {
       ladder_state,
       sweep_state,
       transistor_state,
+      diode_state,
       edge_state,
       rise_state>
       circuit;
