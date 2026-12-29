@@ -28,7 +28,13 @@ function response(m) {
   let last, preview
 
   function example() {
-    const settings = { a: val(m, 'a'), r: val(m, 'r'), sense: val(m, 'sense') }
+    const settings = {
+      type: val(m, 'type'),
+      window: val(m, 'window'),
+      a: val(m, 'a'),
+      r: val(m, 'r'),
+      sense: val(m, 'sense')
+    }
     if (Object.keys(settings).every((key) => preview?.[key] === settings[key])) return
     preview = settings
     const samples = math.follow(settings, seconds)
@@ -81,9 +87,15 @@ function response(m) {
 }
 
 export function follower(m) {
+  const attack = pair(m, 'a')
+  const width = pair(m, 'window')
+  const fields = div('mini-fields', pair(m, 'sense'), attack, width, pair(m, 'r'))
   return row(
     'mod-mid',
     div('display', response(m), input(m)),
-    div('mini-fields', pair(m, 'sense'), pair(m, 'a'), pair(m, 'r'))
+    live(fields, () => {
+      attack.hidden = !!val(m, 'type')
+      width.hidden = !attack.hidden
+    })
   )
 }

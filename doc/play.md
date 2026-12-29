@@ -15,7 +15,7 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - On touchscreens, hold a dial to type a value or reset it. Slide sideways, then drag up or down for finer control.
 - Hold the headphones beside a module to hear it alone.
 - Drag a modulation source onto a control. Select the mark beside it to adjust the depth.
-- To move one sound with another, right-click a part and choose **Follow level**. Drag **Follower** onto a control. Solo the destination to hear the effect.
+- Right-click a part and choose **Add Follower**. Follow its **Level** or just the **Transient**, then drag the Follower onto a control.
 - Drag envelope handles sideways to change timing. Drag the middle handle vertically for sustain.
 - In Drum, select a pad and edit its two strokes together or separately.
 
@@ -25,7 +25,7 @@ Use **+ FX** to process a source before the amp. **Series** adds the next effect
 
 Use **Shared** to process all playing notes together.
 
-For ducking, add a **Compressor** to a group and set **Listen to** to the kick. Drag **Gain reduction** onto any control to move it with the compression. **Match** sets Trim from recent audio.
+For ducking, add a **Compressor** to a group and choose the kick under **Listen to**. Drag **Gain reduction** onto another control to move it with the compression. **Match** sets Trim from recent audio.
 
 ## Keep a version
 

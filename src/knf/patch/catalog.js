@@ -748,7 +748,9 @@ const defs = {
     on: toggle,
     a: time('Attack', 3, 500),
     r: time('Release', 125, 4000, 1),
-    sense: { ...db('Sense', 6, -24, 36), hint: 'Raise to follow quieter sounds' }
+    sense: { ...db('Sense', 6, -24, 36), hint: 'Raise to follow quieter sounds' },
+    type: choice('Follow', ['Level', 'Transient']),
+    window: time('Window', 26, 200, 2)
   },
   compressor: {
     on: toggle,
@@ -858,6 +860,7 @@ const optionalPorts = {
   amp: ['duration', 'pitch', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift'],
+  follower: ['type', 'window'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
   osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty'],

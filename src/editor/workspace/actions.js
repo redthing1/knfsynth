@@ -75,16 +75,14 @@ function removePart(b) {
   editor.session.edit('Remove ' + b.name, (p) => remove(p, b))
 }
 
-function followLevel(b) {
+function followers(b) {
   const inputs = editor.session.p.mods.filter((m) => m.listen === b.id)
-  if (!inputs.length) return cmd('Follow level', () => addMod('follower', b))
-  if (inputs.length === 1) return cmd('Edit ' + inputs[0].name, () => open(inputs[0].id))
+  if (!inputs.length) return cmd('Add Follower', () => addMod('follower', b))
   return cmd('Followers…', (anchor) =>
-    openCommands(
-      anchor,
-      b.name,
-      inputs.map((m) => cmd(m.name, () => open(m.id)))
-    )
+    openCommands(anchor, b.name, [
+      ...inputs.map((m) => cmd(m.name, () => open(m.id))),
+      cmd('Add Follower', () => addMod('follower', b))
+    ])
   )
 }
 
@@ -93,7 +91,7 @@ function partActions(b) {
     soloAction(b),
     outputAction([b]),
     sendAction([b]),
-    followLevel(b),
+    followers(b),
     cmd('Rename', () => rename(b)),
     cmd(b.rule ? 'Edit ' + get(b.rule).name : 'Repeat ' + b.name, () =>
       b.rule ? open(b.rule) : addMod('repeat', b)
@@ -161,7 +159,7 @@ function moduleActions(m) {
     keep,
     cmd('Rename', () => rename(m))
   )
-  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), followLevel(b))
+  if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), followers(b))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))

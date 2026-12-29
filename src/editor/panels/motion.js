@@ -36,6 +36,7 @@ function modHead(m) {
     scopeMark(m),
     gap(),
     envelopes.includes(m.kind) ? envelope.start(m) : null,
+    m.kind === 'follower' ? choice(m, 'type', { arrows: false }) : null,
     n,
     power(m),
     menu(m.name + ' actions', () => modActions(m), '', 'plain')

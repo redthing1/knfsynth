@@ -27,6 +27,41 @@ void timing() {
   }
 }
 
+void transient() {
+  for (unsigned rate : {8000u, 48000u, 192000u}) {
+    auto m = defaults(module_kind::follower);
+    m[param::type] = 1;
+    m[param::window] = 20;
+    m[param::r] = 12;
+    m[param::sense] = 0;
+    dsp::follower detector;
+    detector.tune(m, rate);
+    const auto hold = [&](double input, unsigned ms) {
+      double value = 0;
+      for (unsigned i = 0; i < rate * ms / 1000; ++i) {
+        value = detector.step(input);
+      }
+      return value;
+    };
+    CHECK(hold(.25, 1) > .21);
+    CHECK(std::abs(hold(.25, 19) - .025) < 1e-9);
+    CHECK(hold(.25, 220) == 0);
+    CHECK(hold(.1, 12) == 0);
+    CHECK(hold(2, 1) == 1);
+    CHECK(hold(0, 180) == 0);
+    CHECK(detector.silent());
+
+    // Listening for transients halfway through a steady note must not retrigger it.
+    m[param::type] = 0;
+    detector.tune(m, rate);
+    CHECK(hold(1.2, 100) == 1);
+    m[param::type] = 1;
+    detector.tune(m, rate);
+    CHECK(hold(1.2, 1) == 0);
+    CHECK(hold(1.7, 1) > .43);
+  }
+}
+
 patch listening() {
   auto sound = fixture::simple_patch();
   sound.modulators.emplace_back(module_kind::follower, 4);
@@ -175,6 +210,7 @@ void muted_return() {
 
 void check_follower() {
   timing();
+  transient();
   bindings();
   stereo_sum();
   feedback();
