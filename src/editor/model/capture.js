@@ -171,12 +171,16 @@ export function cyclePart(s, { samples, transpose, level, pan }) {
   return addPart(s.p, 'table', 'Wavetable', s.pad, tone)
 }
 
+export function bankPart(s, source, name = 'Partials', amp = {}) {
+  return addPart(s.p, 'bank', name, s.pad, source, amp)
+}
+
 export function partialPart(s, take) {
   const source = extractBank(take)
   const amp = { a: 1, s: 100, r: 42 }
   if (s.kit)
     amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * take.samples.length) / take.rate))
-  return addPart(s.p, 'bank', take.title || 'Overtones', s.pad, source, amp)
+  return bankPart(s, source, take.title || 'Overtones', amp)
 }
 
 export function fieldPart(s, take) {

@@ -9,6 +9,7 @@ import {
   takePart,
   tablePart,
   partialPart,
+  bankPart,
   cyclePart,
   bodyPart,
   fieldPart,
@@ -16,11 +17,12 @@ import {
   takeTarget,
   replaceMaterial
 } from '../model/capture.js'
+import { cycleBank, tableBank } from '../model/overtones.js'
 import { limitEnergy, readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseCut } from './take_picker.js'
-import { get, editor, clipboard } from './context.js'
+import { get, editor, clipboard, cycleSelection, val, waveSettings } from './context.js'
 import { motion } from './live.js'
 import { monitorName } from './listening.js'
 import { say } from './messages.js'
@@ -36,6 +38,24 @@ export function fromCut(m) {
   return cmd('From cut…', (anchor) => useTake(anchor, m))
 }
 
+function addBank(name, make) {
+  return apply(name, null, () => {
+    const source = make()
+    newPart((s) => bankPart(s, source), { drawing: true })
+  })
+}
+
+export function fromTable(m, single = false) {
+  const { row, i } = cycleSelection(m)
+  const { rows } = val(m, 'cycles')
+  const frame = single || rows[row].frames.length === 1
+  const label = frame ? 'Add frame as Partials' : 'Add row as Partials'
+  const item = addBank(label, () => tableBank(waveSettings(m), row, frame ? i : undefined))
+  if (rows.length > 1) item.hint = 'Row ' + (row + 1)
+  if (!frame) item.help = 'Follow the main X scan before Warp and Unison'
+  return item
+}
+
 export function fromCycle(visible, { level, pan }, transpose) {
   // the note can change or end before the player chooses a command.
   const samples = Array.from(visible)
@@ -46,7 +66,8 @@ export function fromCycle(visible, { level, pan }, transpose) {
       clipboard.cycle = samples
       say('Copied frame')
     }),
-    apply('Add as Wavetable', frame, () => newPart((s) => cyclePart(s, frame)))
+    apply('Add as Wavetable', null, () => newPart((s) => cyclePart(s, frame))),
+    addBank('Add as Partials', () => cycleBank(frame))
   ]
 }
 
@@ -64,7 +85,7 @@ function apply(name, take, change) {
   return cmd(name, () => {
     try {
       change()
-      used(take)
+      if (take) used(take)
     } catch (e) {
       say(e.message)
     }

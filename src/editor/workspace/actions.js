@@ -29,7 +29,7 @@ import { outputAction, sourceOutputs, bandOutputs } from './groups.js'
 import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
-import { fromCut, useIn } from './capture.js'
+import { fromCut, fromTable, useIn } from './capture.js'
 import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
@@ -165,6 +165,7 @@ function moduleActions(m) {
   if (m.kind === 'take') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
+  if (m.kind === 'table') list.push(fromTable(m))
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)
     list.push(

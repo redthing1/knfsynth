@@ -4,7 +4,7 @@ import { pastePad, nextKey } from '../model/transfer.js'
 import { editor } from './context.js'
 import { reveal } from './focus.js'
 import { listen } from './listening.js'
-import { open } from './navigation.js'
+import { open, openDrawing } from './navigation.js'
 import { into } from './scroll.js'
 
 // after validation, keep a pad solo if it includes the new part. release
@@ -15,12 +15,13 @@ function hearAddition(pad) {
   if (s.monitor) listen('')
 }
 
-export function newPart(create) {
+export function newPart(create, { drawing = false } = {}) {
   const s = editor.session
   const b = s.edit('Add part', () => s.localize(create(s), s.pad), {
     select: (b) => hearAddition(b.pad)
   })
-  open((b.fx[0] ?? b.sources[0]).id)
+  if (drawing) openDrawing(b.sources[0])
+  else open((b.fx[0] ?? b.sources[0]).id)
 }
 
 function addPart(kind, bundle = null, share = false) {
