@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/sources/harmonics.hpp"
 #include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/slice.hpp"
 #include "knf/dsp/sources/source_peak.hpp"
@@ -33,15 +34,6 @@ struct oscillator_rates {
 
   oscillator_rates(const control_values& m, const render_slice& slice) noexcept
       : oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate) {}
-};
-
-struct harmonic_state {
-  harmonic_frames shape{};
-  std::array<double, limits::harmonics> base{}, delta{}, levels{};
-  double tilt{}, odd{}, morph{-1}, scale{};
-  unsigned roll{};
-
-  void update(const control_values&, const harmonic_frames&, unsigned count) noexcept;
 };
 
 // one contour per source. the two ends of a density ramp share one transform.

@@ -3,7 +3,6 @@
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
-#include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table_voice.hpp"
 #include "knf/dsp/sources/voice.hpp"
 
@@ -13,17 +12,6 @@ namespace knf::dsp {
 namespace {
 using signal::fraction;
 using signal::sine;
-
-struct phase_sample {
-  double main, side, ring;
-
-  float mix(double value, double spread, const auto& detuned) const noexcept {
-    if (spread > 0) {
-      value += spread * .5 * (detuned(side) - value);
-    }
-    return float(value * ring);
-  }
-};
 
 struct phase_clock {
   const source_input* input;
@@ -131,128 +119,7 @@ void classic_run(
   }
 }
 
-// consecutive samples have independent recurrences. advancing a few at a time
-// keeps the sum in harmonic order and carries the same phase across the split.
-struct partial_sum {
-  static constexpr unsigned width = 8;
-  using lanes = std::array<double, width>;
-  lanes current{}, coefficient{}, previous{};
-
-  void start(unsigned lane, double phase) noexcept {
-    current[lane] = sine(phase);
-    coefficient[lane] = 2 * sine(phase + .25);
-  }
-
-  lanes add(std::span<const double> levels) noexcept {
-    lanes value{};
-    for (double level : levels) {
-      for (unsigned i = 0; i < width; ++i) {
-        value[i] += current[i] * level;
-        const double next = coefficient[i] * current[i] - previous[i];
-        previous[i] = current[i];
-        current[i] = next;
-      }
-    }
-    return value;
-  }
-};
-
-struct harmonic_voice {
-  std::span<const double> levels;
-  unsigned split;
-  double scale, low, top, spread;
-
-  harmonic_voice(const harmonic_state& wave, const control_values& m, double width) noexcept
-      : levels(wave.levels.data(), wave.roll),
-        split(std::min(unsigned(m.split()) - 1, wave.roll)), scale(wave.scale),
-        low(m.low() * .01), top(m.top() * .01), spread(width) {}
-
-  void render(unsigned frames, const auto& tick, source_output& out) const noexcept {
-    const auto detuned = [&](double p) { return low * sine(p); };
-    for (unsigned start = 0; start < frames; start += partial_sum::width) {
-      partial_sum sum;
-      std::array<phase_sample, partial_sum::width> samples;
-      const unsigned n = std::min(partial_sum::width, frames - start);
-      for (unsigned i = 0; i < n; ++i) {
-        samples[i] = tick(start + i);
-        sum.start(i, samples[i].main);
-      }
-
-      const auto lower = sum.add(levels.first(split));
-      const auto upper = sum.add(levels.subspan(split));
-      for (unsigned i = 0; i < n; ++i) {
-        const double value = scale * (lower[i] * low + upper[i] * top);
-        out.audio[start + i] = samples[i].mix(value, spread, detuned);
-        out.detail[start + i] =
-            float(upper[i] * scale * top * (1 - spread * .5) * samples[i].ring);
-      }
-    }
-  }
-
-  sync_delta difference(const sync_jump& change) const noexcept {
-    const auto& [main, pair, bass, offset, rate, side_rate] = change;
-    const double amount = spread * .5;
-    sync_delta delta{};
-    for (unsigned i = 0; i < levels.size(); ++i) {
-      const unsigned k = i + 1;
-      const bool detail = i >= split;
-      const double level = levels[i] * scale * (detail ? top : low) * (1 - amount);
-      if (level) {
-        sync_filter::add_tone(
-            detail ? delta.detail : delta.full,
-            k * (main.before + offset),
-            k * (main.after + offset),
-            k * rate,
-            0,
-            level
-        );
-      }
-    }
-    if (amount) {
-      sync_filter::add_tone(
-          delta.full, pair.before + offset, pair.after + offset, side_rate, 0, amount * low
-      );
-    }
-    for (unsigned i = 0; i < delta.full.size(); ++i) {
-      delta.full[i] += delta.detail[i];
-    }
-    return delta;
-  }
-};
-
 } // namespace
-
-void harmonic_state::update(
-    const control_values& m, const harmonic_frames& data, unsigned count
-) noexcept {
-  // morphing costs one interpolation per partial. rebuild the endpoints
-  // only when the drawing or the spectral balance changes.
-  if (shape != data || tilt != m.tilt() || odd != m.odd()) {
-    shape = data;
-    tilt = m.tilt();
-    odd = m.odd();
-    morph = -1;
-
-    for (unsigned i = 0; i < base.size(); ++i) {
-      const double gain = emphasis(tilt, odd, i);
-      base[i] = data[0][i] * gain;
-      delta[i] = (data[1][i] * gain - base[i]) * .01;
-    }
-  }
-
-  if (morph == m.morph() && roll == count) {
-    return;
-  }
-
-  morph = m.morph();
-  roll = count;
-  double power = 0;
-  for (unsigned i = 0; i < roll; ++i) {
-    levels[i] = base[i] + morph * delta[i];
-    power += levels[i] * levels[i];
-  }
-  scale = .92 / std::sqrt(std::max(1., power));
-}
 
 double tuned_hz(const control_values& m, double reference) noexcept {
   const double base = reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12);
@@ -383,7 +250,7 @@ void oscillator_state::render(
                                 : limits::harmonics;
     wave->update(m, drawing_as<harmonic_frames>(drawing), count);
     const harmonic_voice voice(*wave, m, spread);
-    voice.render(slice.frames, tick, out);
+    voice.render(slice.frames, tick, out.audio, out.detail);
     return finish([&](unsigned, const sync_jump& change) { return voice.difference(change); });
   }
 

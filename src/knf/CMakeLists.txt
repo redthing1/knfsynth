@@ -33,6 +33,7 @@ add_library(knf STATIC
   dsp/sources/source_peak.cpp
   dsp/sources/table_edit.cpp
   dsp/sources/table_reader.cpp
+  dsp/sources/harmonics.cpp
   dsp/sources/oscillator.cpp
   dsp/sources/sync.cpp
   dsp/sources/sync_kernel.cpp
@@ -82,6 +83,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     patch/table/plan.cpp
     patch/table/reconstruction.cpp
     patch/table/spectrum.cpp
+    dsp/sources/harmonics.cpp
     dsp/sources/oscillator.cpp
     dsp/sources/sync.cpp
     dsp/sources/sync_kernel.cpp

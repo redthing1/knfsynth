@@ -6,6 +6,17 @@
 
 namespace knf::dsp {
 
+struct phase_sample {
+  double main, side, ring;
+
+  float mix(double value, double spread, const auto& detuned) const noexcept {
+    if (spread > 0) {
+      value += spread * .5 * (detuned(side) - value);
+    }
+    return float(value * ring);
+  }
+};
+
 // use the same blend for ordinary samples and for the change at reset.
 template <typename Wave> struct oscillator_voice {
   const Wave& wave;
