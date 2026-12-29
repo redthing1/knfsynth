@@ -79,7 +79,7 @@ class instrument {
   void fire(note, const step*) noexcept;
   void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
-  void replay(const key_state&, int position = -1) noexcept;
+  void replay(const key_state&, repeat_position = {}) noexcept;
   bool direct(node_id pad, node_id except = 0) const noexcept;
   void resume_direct(const program* previous, node_id disabled = 0) noexcept;
   void release_rule(node_id, std::optional<pad_stroke> input = {}) noexcept;

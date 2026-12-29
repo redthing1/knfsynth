@@ -56,7 +56,7 @@ bool instrument::receive(note key) noexcept {
   return routed;
 }
 
-void instrument::replay(const key_state& key, int position) noexcept {
+void instrument::replay(const key_state& key, repeat_position position) noexcept {
   const auto& note = key.trigger;
   const auto* pad = note.pad ? loaded->find_pad(note.pad) : nullptr;
   if (note.pad && !pad) {
@@ -70,7 +70,7 @@ void instrument::replay(const key_state& key, int position) noexcept {
 
   const auto [fresh, accepted] = notes.start(hit, loaded->sound.output.base, now, rate);
   initialize(fresh, event);
-  if (accepted && position >= 0) {
+  if (accepted && position.step >= 0) {
     played.start(key, now, position);
   }
 }
@@ -180,7 +180,7 @@ unsigned instrument::trigger_rules(unsigned frames) noexcept {
     if (change.hit) {
       const unsigned count = rule.select(notes.inputs(), selected);
       for (const auto& key : std::span(selected).first(count)) {
-        replay(key, rule.cycle.position().step);
+        replay(key, rule.cycle.position());
       }
     }
   }

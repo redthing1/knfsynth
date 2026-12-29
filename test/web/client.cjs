@@ -209,14 +209,15 @@ test('a stale control snapshot still delivers every MIDI gate to its original si
   const events = []
   const { s, host, audio } = studio('relay', false, (event) => {
     events.push(event.type)
+    if (event.type === 'generated') assert.equal(event.accent, 2)
     take.hear(event)
   })
   const rule = Number(s.p.mods.find((m) => m.kind === 'repeat').id.slice(1))
   const level = s.p.main.level
   const reply = (strikes) =>
     host.receive({ rate: 48000, values: [[nodeIds.main, 'level', level - 1]], strikes })
-  const attack = [12, 1, 60, 60, 0, 0, rule, 96, 0, 0, 0, 11]
-  const release = [12, 2, rule, 11, 12000, 0.25, 0, 0, 0, 0, 0, 0]
+  const attack = [13, 1, 60, 60, 0, 0, rule, 96, 0, 0, 0, 11, 2]
+  const release = [13, 2, rule, 11, 12000, 0.25, 0, 0, 0, 0, 0, 0, 0]
 
   take.begin()
   host.poll()

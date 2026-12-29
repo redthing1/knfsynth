@@ -1,5 +1,4 @@
 #include "host/monitor.hpp"
-#include "host/meters.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/signal.hpp"
@@ -31,7 +30,7 @@ void monitor::struck(const player::note& note, node_id rule) noexcept {
 }
 
 void monitor::generated(
-    const player::key_state& key, player::gate_stamp at, int position
+    const player::key_state& key, player::gate_stamp at, player::repeat_position position
 ) noexcept {
   const auto& note = key.trigger;
   append(
@@ -42,10 +41,11 @@ void monitor::generated(
        double(note.alternate),
        double(key.rule),
        double(note.velocity),
-       double(position),
+       double(position.step),
        double(at.sample),
        at.beat,
-       double(at.id)}
+       double(at.id),
+       double(position.accent)}
   );
 }
 

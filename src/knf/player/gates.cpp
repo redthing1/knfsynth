@@ -9,7 +9,7 @@ void gates::cycle(node_id rule, frame now, cycle_phase phase) noexcept {
   }
 }
 
-void gates::start(const key_state& key, frame now, int position) noexcept {
+void gates::start(const key_state& key, frame now, repeat_position position) noexcept {
   if (!sink) {
     return;
   }

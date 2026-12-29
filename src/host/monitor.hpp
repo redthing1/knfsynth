@@ -1,10 +1,11 @@
 #pragma once
 
+#include "host/meters.hpp"
 #include "knf/player/instrument.hpp"
 
 namespace knf::host {
 
-using strike_record = std::array<double, 11>;
+using strike_record = std::array<double, report::strike_width>;
 using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<strike_record>>;
 
 class monitor : public player::note_listener, private player::meter_sink {
@@ -36,7 +37,9 @@ class monitor : public player::note_listener, private player::meter_sink {
   void record(unsigned type, node_id id, Values... values) noexcept;
   void append(strike_record) noexcept;
   void struck(const player::note&, node_id) noexcept override;
-  void generated(const player::key_state&, player::gate_stamp, int) noexcept override;
+  void generated(
+      const player::key_state&, player::gate_stamp, player::repeat_position
+  ) noexcept override;
   void ended(node_id, player::gate_stamp) noexcept override;
   void cycle(node_id, player::frame, double, player::cycle_phase) noexcept override;
   void interrupted() noexcept override;

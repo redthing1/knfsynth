@@ -33,6 +33,7 @@ const ports = [
   'control'
 ]
 export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
+export const strikeWidth = 12
 
 function monitor(nodeIds, announce) {
   const names = new Map(Object.entries(nodeIds).map(([k, id]) => [id, k]))
@@ -40,7 +41,7 @@ function monitor(nodeIds, announce) {
 
   function strikes(numbers, at = 0, manual) {
     const end = at + numbers[at]
-    for (let i = at + 1; i < end; i += 11) {
+    for (let i = at + 1; i < end; i += strikeWidth) {
       const kind = numbers[i]
       const id = numbers[i + 1]
       if (kind === 4) {
@@ -84,7 +85,8 @@ function monitor(nodeIds, announce) {
           step: numbers[i + 7],
           frame: numbers[i + 8],
           beat: numbers[i + 9],
-          gate: numbers[i + 10]
+          gate: numbers[i + 10],
+          accent: numbers[i + 11]
         })
       } else {
         announce({

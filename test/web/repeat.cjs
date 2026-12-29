@@ -163,6 +163,14 @@ test('the monitor follows both clocks, the actual attacks and the sustained laye
   assert.equal(info.steps[rule.id], 0)
   assert.equal(info.accents[rule.id], 1)
   assert.equal(notes.length, 3)
+  assert.deepEqual(
+    notes.map((n) => [n.step, n.accent]),
+    [
+      [0, 0],
+      [1, 1],
+      [0, 1]
+    ]
+  )
   message({ type: 'off', id: 'a' })
   info = run(64000)
   assert.equal(info.steps[rule.id], undefined)

@@ -945,6 +945,7 @@ void cycle_packets() {
   auto sound = fixture::simple_patch();
   auto& rule = sound.modulators.emplace_back(module_kind::repeat, 4);
   rule.base[param::length] = 1;
+  rule.base[param::accent_length] = 3;
   rule.drawing = make_drawing(repeat_grid{});
   sound.parts.front().rule = rule.id;
   pattern phrase;
@@ -966,16 +967,20 @@ void cycle_packets() {
 
   // step zero stays visible through the entire one-step figure. markers
   // precede attacks and never repeat on a gate-only tick.
-  CHECK(packet && packet[0] == 1 + 7 * 11);
+  constexpr auto width = report::strike_width;
+  CHECK(packet && packet[0] == 1 + 7 * width);
+  const auto record = [&](unsigned i) { return packet + 1 + width * i; };
   const auto marker = [&](unsigned i, unsigned sample, unsigned phase) {
-    const auto* event = packet + 1 + 11 * i;
+    const auto* event = record(i);
     CHECK(event[0] == 4 && event[1] == rule.id && event[2] == sample);
     CHECK(std::abs(event[3] - sample / 24000.) < 1e-10 && event[4] == phase);
   };
   marker(0, 0, 1);
-  CHECK(packet[1 + 11] == 1 && packet[1 + 2 * 11] == 2);
+  CHECK(record(1)[0] == 1 && record(2)[0] == 2);
+  CHECK(record(1)[7] == 0 && record(1)[11] == 0);
   marker(3, 6000, 3);
-  CHECK(packet[1 + 4 * 11] == 1 && packet[1 + 5 * 11] == 2);
+  CHECK(record(4)[0] == 1 && record(5)[0] == 2);
+  CHECK(record(4)[7] == 0 && record(4)[11] == 1);
   marker(6, 6500, 0);
 }
 

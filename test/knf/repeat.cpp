@@ -209,7 +209,7 @@ struct trace : note_listener {
     ends.push_back(at);
   }
 
-  void generated(const key_state& key, gate_stamp at, int) noexcept override {
+  void generated(const key_state& key, gate_stamp at, repeat_position) noexcept override {
     starts.push_back(at);
     hits.push_back({at.sample, key});
   }

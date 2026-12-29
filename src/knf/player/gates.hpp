@@ -1,6 +1,6 @@
 #pragma once
 
-#include "knf/player/voices.hpp"
+#include "knf/player/repeat.hpp"
 
 namespace knf::player {
 // a wrap seals the preceding pass and starts the next at the same sample.
@@ -15,7 +15,7 @@ struct gate_stamp {
 struct note_listener {
   virtual void struck(const note&, node_id) noexcept {}
 
-  virtual void generated(const key_state&, gate_stamp, int) noexcept {}
+  virtual void generated(const key_state&, gate_stamp, repeat_position) noexcept {}
 
   virtual void ended(node_id, gate_stamp) noexcept {}
 
@@ -59,7 +59,7 @@ class gates {
 public:
   explicit gates(note_listener* listener) noexcept : sink(listener) {}
 
-  void start(const key_state&, frame now, int position) noexcept;
+  void start(const key_state&, frame now, repeat_position) noexcept;
   void cycle(node_id rule, frame now, cycle_phase) noexcept;
   void release(node_id rule, frame now, std::optional<pad_stroke> input) noexcept;
   void expire(std::span<const key_state> keys, frame now) noexcept;
