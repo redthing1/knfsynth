@@ -129,6 +129,27 @@ test('Keep oscillator detail selection and both independently edited sides of a 
   a.equal(q.val(q.byId.get(m.id), 'partials').offsets[73], 0)
 })
 
+test('a drum comparison keeps the Pitch lane and the pad editor open beside its routes', () => {
+  const s = new Session(library.get('kit').open().patch)
+  const v = state(s)
+  const pad = s.p.pads[0]
+  s.select(pad.id)
+  v.aux = 'Routes'
+  v.follow = { to: pad.id, key: 'note' }
+  v.lockMod = 'pitch'
+  v.together = {
+    title: pad.name,
+    paths: [pad.id + '.note'],
+    previous: { focus: v.focus, pad: pad.id }
+  }
+  v.focus = pad.id
+  const { v: opened } = read(comparison(s, capture(s, v, 'Rack')))
+  a.equal(opened.lockMod, 'pitch')
+  a.equal(opened.focus, pad.id)
+  a.deepEqual(opened.follow, v.follow)
+  a.deepEqual(opened.together.paths, v.together.paths)
+})
+
 test('a saved send reopens its own row in the mixer on the current stroke', () => {
   const s = new Session(library.get('kit').open().patch)
   s.select(s.p.pads.at(-1).id, 'B')

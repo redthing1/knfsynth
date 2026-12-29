@@ -62,7 +62,7 @@ function createPad(kind, data, share = false) {
   const d = editor.session.edit('Add pad', add, { select })
   reveal(editor.view.focus)
   into($('[data-pad="' + d.id + '"]'), $('.pads'))
-  into($('[data-mix="' + d.id + '"]'), $('.mixer'))
+  into($('.mixer [data-module="' + d.id + '"]'), $('.mixer'))
 }
 
 export { addPart, choosePad, createPad }

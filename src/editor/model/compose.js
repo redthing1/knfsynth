@@ -3,7 +3,6 @@ import { addWire } from './oscillators.js'
 import {
   labels,
   motionProcessors,
-  motionTargets,
   scanMode,
   triggersContour,
   operations,
@@ -21,6 +20,7 @@ import {
   copy,
   incoming,
   bipolar,
+  followsChord,
   motionSource,
   write,
   signals,
@@ -251,7 +251,7 @@ function responseValues(p, data, target, key) {
   return {
     amount: data.amount * spec(p, target, key).span,
     scale: data.scale,
-    follow: partOf(p, target.id) || motionTargets.includes(target.kind) ? 0 : (data.follow ?? 0),
+    follow: followsChord(p, target) ? (data.follow ?? 0) : 0,
     viaAmount: data.viaAmount,
     curve: data.curve
   }

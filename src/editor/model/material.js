@@ -167,6 +167,7 @@ function portable(data) {
   const file = copy(data)
   for (const patch of file.sides || [file]) {
     for (const m of models(patch)) {
+      if (m.kind === 'event' && m.pitch === defs.event.pitch.initial) delete m.pitch
       const keys = m.kind === 'echo' ? tapFields : canDrive(m) ? stackTunes : []
       for (const key of keys) if (m[key] === defs[m.kind][key].initial) delete m[key]
     }

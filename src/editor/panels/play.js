@@ -29,6 +29,14 @@ import { setDock } from '../workspace/navigation.js'
 const keys = 'awsedftgyhujkolp;'
 const pads = 'asdfghjk'
 const fingers = new Map()
+
+// One audition key, independent of held keys and released by the step clock.
+export function auditionStrike({ id: preview, key, v, pad, alt }) {
+  const id = 'step-audition'
+  editor.audio.off(id)
+  editor.audio.hit({ id, preview, key, v, pad, alt })
+}
+
 const pressedKeys = new Map(),
   timers = new Map()
 let serial = 0

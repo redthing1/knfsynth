@@ -1,5 +1,6 @@
 import { motionTargets } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
+import { kitStrip } from './performance.js'
 import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
 import { fullEditor } from '../modules/panel.js'
 import { filterPath } from '../model/filter_path.js'
@@ -151,15 +152,23 @@ function header(region) {
   for (const id of group.ids) {
     const m = get(id)
     const pad = group.multi && editor.session.padFor(m)
-    const owner = motionTargets.includes(m.kind)
-      ? 'Motion'
-      : pad?.name || part(id)?.name || 'Shared'
+    const owner =
+      m.kind === 'pad'
+        ? 'Kit'
+        : motionTargets.includes(m.kind)
+          ? 'Motion'
+          : pad?.name || part(id)?.name || 'Shared'
     const name = owner + ' · ' + m.name
     const b = short('Show ' + name, name, () => open(id), 'node-button')
     b.dataset.jump = id
     strip.append(b)
   }
   region.append(backButton, span('desk-owner', group.title), browseChain(strip))
+}
+
+function groupEditor(m) {
+  if (m.kind === 'pad') return kitStrip(m)
+  return motionTargets.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
 }
 
 function board() {
@@ -169,8 +178,7 @@ function board() {
   const n = div('board together')
   if (group.response) n.append(responsePanel(group.path))
   for (const id of group.ids) {
-    const m = get(id)
-    const panel = motionTargets.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
+    const panel = groupEditor(get(id))
     if (initial && panel.showField) {
       const path = [...group.fields].find(
         (field) => editor.session.panelId(field.split('.')[0]) === id

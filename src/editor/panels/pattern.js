@@ -17,7 +17,7 @@ import { midi } from '../fabric/parameter.js'
 import { addEvent } from '../model/compose.js'
 import { accents } from '../model/meter.js'
 import { copy } from '../model/patch.js'
-import { canHold } from '../model/pattern_lane.js'
+import { canHold, pitchLane, strikeKey } from '../model/pattern_lane.js'
 import { get, editor } from '../workspace/context.js'
 import { pair } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
@@ -26,8 +26,8 @@ import { meterButton } from './meter.js'
 import { selectPad } from '../workspace/navigation.js'
 import { say } from '../workspace/messages.js'
 import { browse } from '../library/browser.js'
-import { padTarget, poke, strike, strokeTabs, tempoControl } from './play.js'
-import { laneSource, holdControl, performanceLane } from './performance_lane.js'
+import { auditionStrike, padTarget, poke, strike, strokeTabs, tempoControl } from './play.js'
+import { performanceLane } from './performance_lane.js'
 
 function sequenceHeader(timeline) {
   const { session: s } = editor,
@@ -49,9 +49,9 @@ function sequenceHeader(timeline) {
 
 function add(step, { pad, key, alt = false, from } = {}) {
   const { session: s, view: v } = editor
-  const pitch = key ?? pad?.key ?? v.note
+  const trigger = key ?? pad?.key ?? v.note
   const found = s.p.seq.events.find(
-    (e) => e.step === step && (pad ? e.pad === pad.id : e.key === pitch)
+    (e) => e.step === step && (pad ? e.pad === pad.id : e.key === trigger)
   )
   if (found) {
     pick(found)
@@ -61,7 +61,7 @@ function add(step, { pad, key, alt = false, from } = {}) {
   if (pad && s.pad !== pad.id) selectPad(pad.id)
   s.arrange(from ? 'Paste step' : 'Add strike', (p) => {
     const e = addEvent(p, step, {
-      key: pitch,
+      key: trigger,
       v: from?.v ?? (alt ? 61 : 101),
       pad: pad?.id || '',
       alt: pad ? (from?.alt ?? alt) : false
@@ -69,6 +69,7 @@ function add(step, { pad, key, alt = false, from } = {}) {
     if (from) {
       e.hold = from.hold
       e.offset = from.offset
+      if (pad && from.pad) e.pitch = from.pitch
       for (const [id, value] of Object.entries(from.holds))
         if (canHold(get(id))) e.holds[id] = value
     }
@@ -97,13 +98,6 @@ function pick(e) {
   editor.view.event = e.id
   if (e.pad && editor.session.pad !== e.pad) selectPad(e.pad, '')
   else showPattern()
-}
-
-// one audition key, independent of held keys and released by the player's step clock.
-function audition({ id: preview, key, v, pad, alt }) {
-  const id = 'step-audition'
-  editor.audio.off(id)
-  editor.audio.hit({ id, preview, key, v, pad, alt })
 }
 
 function alternate(pad, e) {
@@ -171,7 +165,7 @@ function notes(seq, table, marks) {
   }
 }
 
-function inspect(e) {
+function inspect(e, control) {
   const { session: s, view: v } = editor,
     seq = s.p.seq
   if (!e)
@@ -203,7 +197,7 @@ function inspect(e) {
       move,
       icon('Move later', 'next', () => step(1)),
       gap(),
-      short('Audition strike', pad?.name || midi(e.key), () => audition(e)),
+      short('Audition strike', pad?.name || midi(e.key), () => auditionStrike(e)),
       gap(),
       icon(deleteName(e), 'trash', () => remove(e))
     )
@@ -215,8 +209,7 @@ function inspect(e) {
     : pair(e, 'key', 'MIDI', true)
   group.append(row('setting-line', note, pair(e, 'hold')))
   group.append(row('setting-line', pair(e, 'v', 'Vel'), pair(e, 'offset', 'Shift')))
-  const m = laneSource()
-  if (m) group.append(holdControl(m, e))
+  if (control) group.append(control)
   else if (!s.kit)
     group.append(
       short('Use the last played pitch', '+ ' + midi(v.note), () => add((e.step + 1) % seq.steps))
@@ -259,6 +252,10 @@ function showPattern() {
     const options = [cmd('Edit ' + (pad ? pad.name : midi(hit.key)), () => pick(hit))]
     if (pad)
       options.push(
+        cmd('Pitch · ' + midi(strikeKey(pad, hit)), () => {
+          v.lockMod = pitchLane.id
+          pick(hit)
+        }),
         cmd('Edit ' + (hit.alt ? pad.alt : pad.main) + ' sound', () => {
           v.event = hit.id
           if (editor.compactDock) editor.folded = true
@@ -279,8 +276,9 @@ function showPattern() {
     )
     return openCommands(cell, 'Step ' + (hit.step + 1), options, point)
   })
-  const timeline = div('sequence', ruler(marks), table, performanceLane(seq, e, showPattern))
-  const group = div('pattern-body', timeline, inspect(e))
+  const lane = performanceLane(seq, e, showPattern)
+  const timeline = div('sequence', ruler(marks), table, lane.panel)
+  const group = div('pattern-body', timeline, inspect(e, lane.control))
   group.style.setProperty('--steps', seq.steps)
   area.replaceChildren(panel('pattern inset', sequenceHeader(timeline), group))
   if (!editor.folded) {

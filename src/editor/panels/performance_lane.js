@@ -1,39 +1,31 @@
 import { math } from '../../host/wasm/module.js'
-import { menu, number } from '../fabric/controls.js'
-import { cmd, mark, pressed, row, short, span } from '../fabric/elements.js'
+import { menu } from '../fabric/controls.js'
+import { row, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
-import { Parameter, fmt, midi } from '../fabric/parameter.js'
-import { canvas, curve } from '../fabric/plot.js'
+import { midi } from '../fabric/parameter.js'
+import { canvas } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { clamp } from '../model/patch.js'
-import { atStrike, noteLane } from '../model/pattern_lane.js'
+import { defaultLane, noteLane, performanceLanes, pitchLane } from '../model/pattern_lane.js'
 import { editor, get, tempo, tint } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 import { live, motion, refresh, timed } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
+import { strikeValues } from './strike_values.js'
 
-function laneSource() {
-  const { session: s, view: v } = editor
-  if (v.lockMod === 'velocity') return null
-  const picked = get(v.lockMod)
-  if (atStrike(picked)) return picked
-  return s.p.mods.find((m) => m.kind === 'lfo' && atStrike(m))
-}
-
-function chooseSource(m, redraw) {
-  const items = [{ id: 'velocity', name: 'Velocity' }, ...editor.session.p.mods.filter(atStrike)]
+function chooseSource(m, items, redraw) {
   const picker = menu(
     'Edit performance lane',
     items.map((o) => ({
       name: o.name,
-      current: o.id === (m?.id ?? 'velocity'),
+      current: o === m,
       hint: o.kind === 'macro' ? 'Macro' : o.kind === 'lfo' ? 'LFO' : '',
       action: () => {
         editor.view.lockMod = o.id
         redraw()
       }
     })),
-    span('lane-title', m?.name ?? 'Velocity'),
+    span('lane-title', m.name),
     'key lane-picker'
   )
   picker.append(symbol('down'))
@@ -65,63 +57,6 @@ function chooseNotes(seq, selected, redraw) {
   return picker
 }
 
-function unheld(m, e) {
-  if (m.kind === 'macro') return m.value * 0.01
-  const patch = editor.session.p
-  const bpm = tempo()
-  return math.lfo(m, math.clockTime(patch.seq, e, bpm) / math.duration(patch, m, bpm))
-}
-const sampled = (m, e) => e.holds[m.id] ?? unheld(m, e)
-const label = (m, value) => (m.kind === 'macro' ? fmt(value * 100, 1) + ' %' : fmt(value, 3))
-
-function toggleHold(m, e) {
-  const value = unheld(m, e)
-  editor.session.arrange('Hold ' + m.name, ({ seq }) => {
-    const { holds } = seq.events.find((n) => n.id === e.id)
-    if (m.id in holds) delete holds[m.id]
-    else holds[m.id] = value
-  })
-}
-
-function write(m, e, value) {
-  e.holds[m.id] = value
-  editor.audio.value(e, 'holds', e.holds)
-  refresh()
-}
-
-function holdControl(m, e) {
-  const s = editor.session
-  const scale = m.kind === 'macro' ? 100 : 1
-  const field = new Parameter({
-    name: m.name + ' · Step ' + (e.step + 1),
-    min: m.kind === 'macro' ? 0 : -1,
-    max: scale,
-    initial: scale * sampled(m, e),
-    home: scale * unheld(m, e),
-    digits: m.kind === 'macro' ? 2 : 3,
-    unit: m.kind === 'macro' ? '%' : '',
-    change: () => s.finish(),
-    settle: () => s.finish(true)
-  })
-  field.onValue((p, external) => {
-    if (external) return
-    s.touch('Set ' + m.name, e)
-    write(m, e, p.value / scale)
-  })
-  const value = live(number(field), () => {
-    if (!field.editing) field.set(scale * sampled(m, e), true)
-  })
-  const hold = short('Hold ' + m.name, 'Hold', () => toggleHold(m, e))
-  hold.dataset.lock = m.id
-  live(hold, (n) => {
-    const active = m.id in e.holds
-    n.textContent = active ? 'Held' : 'Hold'
-    pressed(n, active)
-    mark(n, (active ? 'Follow ' : 'Hold ') + m.name + ' on step ' + (e.step + 1))
-  })
-  return row('hold-line', span('lock-name', m.name), value, hold)
-}
-
 function gateBar(g, steps, x) {
   const line = g.trace('gate-length')
   const end = g.handle('Gate', 'gate-end')
@@ -141,11 +76,40 @@ function gateBar(g, steps, x) {
   }
 }
 
-// the stem joins the played value to the value the free control would have supplied.
+// The bottom of the plot stays clear for the selected gate and its handle.
+function axis([low, high]) {
+  const baseline = 0.77
+  const scale = 0.66 / (high - low)
+  return {
+    y: (value) => baseline - (clamp(value, low, high) - low) * scale,
+    level: (y) => clamp(low + (baseline - y) / scale, low, high)
+  }
+}
+
+// Several pitches can share a step. Prefer the selected note on an exact tie.
+function nearest(q, events, x, y, steps) {
+  let owner
+  let distance = Infinity
+  for (const e of events) {
+    const dx = Math.abs(q.x - x(e)) * q.w
+    if (dx > Math.max(12, (q.w / steps) * 0.55)) continue
+    const d = dx + Math.abs(q.y - y(e)) * q.h * 0.24
+    if (d < distance || (d === distance && e.id === editor.view.event)) {
+      owner = e
+      distance = d
+    }
+  }
+  return owner
+}
+
 function performanceLane(seq, selected, redraw) {
   const { session: s, view: v } = editor
-  const m = laneSource(),
-    steps = seq.steps
+  const lanes = performanceLanes(s.p)
+  const m = lanes.find((m) => m.id === v.lockMod) ?? defaultLane(s.p, s.pad, lanes)
+  const pad = get(s.pad)
+  const lane = strikeValues(m, pad, seq)
+  const pitch = m === pitchLane
+  const { steps } = seq
   const key = selected?.key ?? v.note
   let events = s.kit
     ? seq.events.filter((e) => e.pad === s.pad)
@@ -155,59 +119,51 @@ function performanceLane(seq, selected, redraw) {
     v.noteLane = 'all'
     events = seq.events
   }
-  const side = row('lane-side', chooseSource(m, redraw))
+  const side = row('lane-side', chooseSource(m, lanes, redraw))
   if (!s.kit) side.append(chooseNotes(seq, selected, redraw))
+  if (pitch)
+    side.append(live(span('lane-root'), (n) => (n.textContent = 'Root ' + midi(pad.note))))
 
-  const g = canvas(
-    m ? 'Drag to set ' + m.name + ' per hit' : 'Drag to set velocity',
-    'performance-lane'
-  )
-  if (m) tint(g, m)
-  const low = m?.kind === 'lfo' ? -1 : 0
-  // leave the baseline clear for the selected gate and its handle.
-  const baseline = 0.77,
-    range = 0.66
-  const y = (value) => baseline - (range * (value - low)) / (1 - low)
-  const level = (pos) => clamp(low + ((baseline - pos) * (1 - low)) / range, low, 1)
+  const g = canvas('Drag to set ' + m.name + ' per hit', 'performance-lane')
+  if (m.kind) tint(g, m)
+  g.classList.toggle('pitch-lane', pitch)
+  let scale = axis(lane.range(events))
   const x = (e) => (math.clockTime(seq, e) / math.stepTime(seq.bpm) + 0.5) / steps
-  const at = (e) => y(m ? sampled(m, e) : e.v / 127)
-  const line = g.trace('performance-curve')
+  const at = (e) => scale.y(lane.value(e))
+  const guide = g.trace('performance-curve')
   const gate = gateBar(g, steps, x)
   const marks = events.map((e) => [e, g.trace('stem'), g.handle(e.id, 'strike-value')])
   const cursor = g.handle('Playhead', 'locator')
   cursor(-1, 0)
   motion(g, (i) => cursor(i.playing ? (i.seq / math.stepTime(tempo()) + 0.5) / steps : -1, 0))
   timed(g, () => {
+    // Refitting mid-gesture would move every other hit under the pointer.
+    if (!g.hasAttribute('data-active')) scale = axis(lane.range(events))
     gate(get(v.event))
-    if (m?.kind === 'macro') line('M0 ' + 100 * y(m.value * 0.01) + 'H360')
-    if (m?.kind === 'lfo') {
-      const bpm = tempo()
-      const cycles = (steps * math.stepTime(bpm)) / math.duration(s.p, m, bpm)
-      line(
-        curve(Math.max(240, Math.ceil(16 * cycles)), (t) =>
-          y(math.lfo(m, (t - 0.5 / steps) * cycles))
-        )
-      )
-    }
+    if (lane.guide) guide(lane.guide(scale.y))
     for (const [e, stem, place] of marks) {
       const el = place.element
       el.classList.toggle('picked', e.id === v.event)
-      el.classList.toggle('frozen', !!m && m.id in e.holds)
-      const name = e.pad ? get(e.pad).name : midi(e.key)
-      el.title = name + ' · ' + (e.step + 1) + ' · ' + (m ? label(m, sampled(m, e)) : e.v)
-      const start = m ? y(unheld(m, e)) : baseline
+      el.classList.toggle('frozen', !!lane.held?.(e))
+      const name = pad?.name ?? midi(e.key)
+      el.title = name + ' · ' + (e.step + 1) + ' · ' + lane.label(e)
       const px = x(e)
-      stem('M' + px * 360 + ' ' + 100 * start + 'V' + 100 * at(e))
-      place(px, at(e))
+      const py = at(e)
+      if (lane.mark) {
+        el.dataset.note = lane.mark(e)
+        el.classList.toggle('above', py > 0.38)
+        el.style.setProperty('--note-align', px < 0.08 ? '0%' : px > 0.92 ? '-100%' : '-50%')
+      }
+      stem('M' + px * 360 + ' ' + 100 * scale.y(lane.free(e)) + 'V' + 100 * py)
+      place(px, py)
     }
   })
 
-  if (m)
+  if (lane.command)
     onContext(g, (target, point) => {
       const e = get(target.dataset.name)
       if (e?.kind !== 'event') return
-      const toggle = cmd((m.id in e.holds ? 'Free ' : 'Hold ') + m.name, () => toggleHold(m, e))
-      return openCommands(target, 'Step ' + (e.step + 1), [toggle], point)
+      return openCommands(target, 'Step ' + (e.step + 1), [lane.command(e)], point)
     })
 
   drag(
@@ -218,22 +174,13 @@ function performanceLane(seq, selected, redraw) {
         const owner = get(v.event)
         return { owner, gate: owner.hold }
       }
-      // several pitches can share a step. prefer the selected note on an exact tie.
-      let owner,
-        distance = Infinity
-      for (const e of events) {
-        const dx = Math.abs(q.x - x(e)) * q.w
-        if (dx > Math.max(12, (q.w / steps) * 0.55)) continue
-        const d = dx + Math.abs(q.y - at(e)) * q.h * 0.24
-        if (d < distance || (d === distance && e.id === v.event)) {
-          owner = e
-          distance = d
-        }
-      }
+      const owner = nearest(q, events, x, at, steps)
       if (!owner) return false
       v.event = owner.id
+      refresh()
       const relative = q.ev.shiftKey || q.ev.pointerType === 'touch'
-      return { owner, start: relative ? at(owner) : q.y }
+      const start = relative ? at(owner) : q.y
+      return { owner, start: lane.drag ? lane.value(owner) : start }
     },
     (q, { owner: e, start, gate }) => {
       if (gate != null) {
@@ -244,15 +191,18 @@ function performanceLane(seq, selected, redraw) {
       }
       const { dy, stepY } = q.travel('y')
       if (!stepY || (Math.abs(q.dy * q.h) < 1 && dy !== 0)) return
-      const value = level(start + dy)
-      if (m) {
-        write(m, e, value)
-        read(m.name + ' · Step ' + (e.step + 1), label(m, value))
-      } else s.update(e, 'v', value * 127)
+      lane.set(e, lane.drag ? lane.drag(start, dy * q.h) : scale.level(start + dy))
+      if (lane.control) read(m.name + ' · Step ' + (e.step + 1), lane.label(e))
     },
-    () => redraw()
+    (cancel, { owner, gate }) => {
+      if (!cancel && gate == null) lane.release?.(owner)
+      redraw()
+    }
   )
-  return row('lane-controls', side, g)
+  return {
+    panel: row('lane-controls', side, g),
+    control: selected && lane.control?.(selected)
+  }
 }
 
-export { laneSource, holdControl, performanceLane }
+export { performanceLane }

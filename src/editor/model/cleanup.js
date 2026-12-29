@@ -98,7 +98,7 @@ export function clean(p, previousEngine) {
   for (const ev of p.seq.events)
     for (const id of Object.keys(ev.holds)) if (!known.has(id)) delete ev.holds[id]
   if (p.views) {
-    const ids = new Set([...known.keys(), ...saved, ...p.pads.map((x) => x.id)])
+    const ids = new Set([...known.keys(), ...saved])
     for (const v of p.views) v.fields = v.fields.filter((path) => ids.has(path.split('.')[0]))
     p.views = p.views.filter(
       (v) => v.fields.length && (!v.pad || p.pads.some((d) => d.id === v.pad))

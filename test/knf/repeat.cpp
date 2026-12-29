@@ -1,3 +1,4 @@
+#include "block.hpp"
 #include "fixture.hpp"
 #include "knf/player/instrument.hpp"
 
@@ -183,6 +184,39 @@ void held_order() {
   CHECK(rule.select(keys, out) == 1 && out[0].trigger.id == 8);
   spec.base[param::order] = 0;
   CHECK(rule.select(keys, out) == 3 && out[0].trigger.id == 2);
+}
+
+void pitched_pad() {
+  auto sound = fixture::simple_patch();
+  auto& pad = sound.pads.emplace_back();
+  pad.settings.id = 4;
+  pad.key = 36;
+  pad.settings.base[param::note] = 60;
+  auto& rule = sound.modulators.emplace_back(figure());
+  repeat_grid grid{};
+  grid[0].pitch = 12;
+  rule.drawing = make_drawing(grid);
+  sound.parts[0].rule = rule.id;
+  sound.parts[0].pad = 4;
+  pattern sequence;
+  auto& hit = sequence.grid.notes.emplace_back();
+  hit.pad = 4;
+  hit.settings.id = 5;
+  hit.settings.base[param::pitch] = -2;
+  hit.settings.base[param::hold] = 4;
+  instrument player(rate);
+  player.install(program::prepare(sound, sequence));
+  player.loop(true);
+  fixture::block audio;
+  audio.render(player);
+  const auto first = player.inspect();
+  CHECK(first.current && first.pitch == 70);
+  CHECK(first.current->playing.trigger.key == 70 && first.current->playing.shift == 10);
+  CHECK(
+      player.set({rule.id, fixture::parameter(module_kind::repeat, "on"), stroke::shared, 0})
+  );
+  audio.render(player);
+  CHECK(player.inspect().pitch == 58);
 }
 
 struct trace : note_listener {
@@ -910,6 +944,7 @@ void check_repeat() {
   rounded_input();
   join_the_grid();
   held_order();
+  pitched_pad();
   moving_chord();
   picked_strokes();
   fractional_edges();

@@ -42,7 +42,7 @@ export function pruneLanes(p, known, previous) {
   const lanes = p.automation.map((path) => {
     if (!path) return ''
     const { id, key } = hostField(path)
-    const m = known.get(id) || p.pads.find((d) => d.id === id)
+    const m = known.get(id)
     if (hostPath(m, key) !== path) return ''
     // a parked control must not drive a different port with the same spelling.
     return previous?.id === id && !carries(previous.kind, m.kind, key) ? '' : path

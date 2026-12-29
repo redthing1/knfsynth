@@ -2,7 +2,7 @@ import { defs, modulators, shapes } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
-import { get, part, editor, playsContacts } from './context.js'
+import { get, part, targetPad, editor, playsContacts } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { linkMode, modPath, receiving } from './driver.js'
 import { listen } from './listening.js'
@@ -33,10 +33,10 @@ function groupTargets(paths) {
   for (const path of paths) {
     const [id, key] = path.split('.')
     const m = get(id),
-      b = part(id)
+      pad = targetPad(id)
     if (!m || !targetTypes.has(m.kind) || !defs[m.kind][key]) continue
-    if (s.local && b && b.pad !== s.pad) continue
-    if (b?.pad) pads.add(b.pad)
+    if (s.local && pad && pad !== s.pad) continue
+    if (pad) pads.add(pad)
     fields.add(path)
     ids.add(s.panelId(id))
   }
@@ -270,7 +270,7 @@ function returnListener() {
 function followGroupMember(target) {
   const { view: v, session: s } = editor
   if (!s.kit || !v.together || s.local) return
-  const pad = part(target)?.pad
+  const pad = targetPad(target)
   if (!pad || pad === s.pad) return
   s.select(pad)
   v.event = s.eventFor(v.event)?.id
@@ -293,8 +293,9 @@ function open(target, detail = false) {
     setDock('Repeat')
     return
   }
-  if (modulators.includes(m.kind) && !v.together?.ids.includes(id)) {
-    setDock('Motion')
+  if ((m.kind === 'pad' || modulators.includes(m.kind)) && !v.together?.ids.includes(id)) {
+    if (m.kind === 'pad' && s.pad !== id) selectPad(id)
+    setDock(m.kind === 'pad' ? 'Kit' : 'Motion')
     // a timeline row and its editor can share the same module id.
     const strip = $('.motions')
     into($('[data-module="' + id + '"]', strip), strip)
@@ -348,11 +349,12 @@ function open(target, detail = false) {
 function openField(id, key, detail = true, panel = editor.session.panelId(id)) {
   // a connection can be edited on either oscillator. keep that oscillator focused.
   open(get(id)?.kind === 'wire' ? panel : id, detail)
-  const card = $('#editors [data-module="' + panel + '"]')
+  const card = $(':is(#editors, .motions) [data-module="' + panel + '"]')
   if (!card) return
   card.showField?.(key, id)
   const area = card.querySelector('[data-wire="' + id + '"]') || card
-  const control = area.querySelector('.kf-edit[data-control="' + address(get(id), key) + '"]')
+  const field = area.querySelector('[data-control="' + address(get(id), key) + '"]')
+  const control = field?.matches('.kf-edit') ? field : field?.querySelector('.kf-edit')
   control?.focus({ preventScroll: true })
 }
 
@@ -376,7 +378,7 @@ function selectPad(pad, scope = '', previous) {
     changed = pad !== s.pad
   if (!changed && scope === s.scope) return
   if (changed && !scope && !previous && v.together?.multi) {
-    const member = v.together.ids.find((id) => part(id)?.pad === pad)
+    const member = v.together.ids.find((id) => targetPad(id) === pad)
     if (member) return open(member)
   }
   s.select(pad, scope)
@@ -393,8 +395,8 @@ function selectPad(pad, scope = '', previous) {
     v.event = s.eventFor(previous?.event ?? v.event)?.id
     // only a destination on the previous pad goes out of scope.
     // a source and the full connection list both span the kit.
-    const targetPad = part(v.follow.to)?.pad
-    if (!previous && targetPad && targetPad !== pad) {
+    const target = targetPad(v.follow.to)
+    if (!previous && target && target !== pad) {
       v.routeBack = null
       if (v.aux === 'Routes') v.follow = {}
     }

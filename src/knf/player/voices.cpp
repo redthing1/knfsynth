@@ -44,6 +44,14 @@ double choke_gain(const control_values& receiver, int velocity) noexcept {
 }
 } // namespace
 
+void key_state::transpose(int semitones) noexcept {
+  // The played key drives selection and re-strikes. Keep its interval as
+  // well so a ringing pad still follows a live change of the root note.
+  const int key = std::clamp(trigger.key + semitones, 0, 127);
+  shift += key - trigger.key;
+  trigger.key = key;
+}
+
 void voice_fade::begin(frame now, double rate, std::optional<touch> hit) noexcept {
   const auto [ms, retained] = hit.value_or(touch{8, 0});
   const double length = rate * (ms * .001);

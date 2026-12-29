@@ -223,7 +223,7 @@ snapshot instrument::inspect(node_id pad) const noexcept {
       current,
       now,
       clock.position / rate,
-      current ? pitch(*current, now) : 0,
+      current ? current_pitch(*current) : 0,
       mix.peak,
       notes.size(),
       clock.running,
@@ -258,6 +258,12 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       }
     };
     if (status.current) {
+      if (const auto* drum = status.current->drum) {
+        const auto& controls = loaded->controls_for(*drum);
+        const auto root =
+            controls.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
+        report(sink, controls, root.values);
+      }
       for (const auto& movement : loaded->movements.nodes) {
         const auto settings =
             movement.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
@@ -304,7 +310,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
         }
         const auto slot = *measured[i];
         if (note.active[i] && note.slot == slot % limits::voices) {
-          show_layer(sink, layer, {note, slot}, now, rate, pitch(note, now), newest);
+          show_layer(sink, layer, {note, slot}, now, rate, current_pitch(note), newest);
           break;
         }
         newest = false;

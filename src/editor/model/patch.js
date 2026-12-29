@@ -77,6 +77,7 @@ const constituents = (p) => [
   ...(p.sends || [])
 ]
 const modules = (p) => [
+  ...p.pads,
   ...p.parts.flatMap((b) => [b, ...constituents(b)]),
   ...p.mods,
   ...chainNodes(p.bus),
@@ -104,7 +105,7 @@ const isSource = (m) => motionSource(m)?.kind === 'input' || modulators.includes
 const emitters = (p, saved = false) =>
   chainNodes(p.bus).filter((m) => motionOutputs[m.kind] || (saved && parkedOutput(m)))
 const signals = (p, saved) => [...fixed, ...p.mods, ...emitters(p, saved).map(motionSource)]
-const all = (p) => [...modules(p), ...p.links, ...p.pads, ...fixed, p.seq, ...p.seq.events]
+const all = (p) => [...modules(p), ...p.links, ...fixed, p.seq, ...p.seq.events]
 const lookup = (p, id) => all(p).find((o) => o.id === id)
 const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
@@ -125,8 +126,11 @@ const partTypes = new Set([
   'wire'
 ])
 const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'main'])
-const targetTypes = new Set([...audioTypes, ...motionTargets])
+export const dockedTargets = new Set([...motionTargets, 'pad'])
+const targetTypes = new Set([...audioTypes, ...dockedTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
+// Only the shared audio path has to choose one response for the whole chord.
+export const followsChord = (p, m) => audioTypes.has(m.kind) && !partOf(p, m.id)
 const bipolar = (m) =>
   bipolarSources.includes(m?.kind) || m?.id === 'random' || m?.id === 'stackIndex'
 const address = (obj, key) => obj.id + '.' + key

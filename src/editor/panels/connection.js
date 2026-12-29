@@ -1,11 +1,5 @@
 import { openCommands } from '../fabric/menu.js'
-import {
-  defs,
-  labels,
-  motionProcessors,
-  motionTargets,
-  scansContour
-} from '../../knf/patch/catalog.js'
+import { defs, labels, motionProcessors, scansContour } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
@@ -17,12 +11,11 @@ import {
 } from '../model/compose.js'
 import { transfer } from '../model/assignment.js'
 import { blockedSources, separate } from '../model/movements.js'
-import { paths } from '../model/patch.js'
+import { followsChord, paths } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import {
   get,
   getSource,
-  part,
   val,
   param,
   color,
@@ -223,7 +216,7 @@ function responseControls(l, visit, plot = plotRoute) {
     viaLevel: via && fader(l, 'viaAmount', { horizontal: true, length: 44 }),
     scale: choice(l, 'scale', { arrows: false }),
     curve: plot(l),
-    follow: !part(l.to) && !motionTargets.includes(get(l.to).kind) && sharedFollow(l)
+    follow: followsChord(editor.session.p, get(l.to)) && sharedFollow(l)
   }
 }
 

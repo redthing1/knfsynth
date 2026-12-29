@@ -1072,6 +1072,123 @@ void pad_keys() {
   CHECK(std::ranges::all_of(audio.left, [](float x) { return x == 0; }));
 }
 
+void pad_phrase() {
+  auto sound = fixture::simple_patch();
+  auto& pad = sound.pads.emplace_back();
+  pad.settings.id = 4;
+  pad.key = 36;
+  pad.settings.base[param::note] = 60;
+  sound.parts.front().pad = 4;
+  pattern sequence;
+  auto& hit = sequence.grid.notes.emplace_back();
+  hit.settings.id = 5;
+  hit.pad = 4;
+  hit.alternate = true;
+  hit.settings.base[param::key] = pad.key;
+  hit.settings.base[param::pitch] = -2;
+  hit.settings.base[param::v] = 100;
+
+  struct listener : note_listener {
+    note last;
+
+    void struck(const note& hit, node_id) noexcept override {
+      last = hit;
+    }
+  } heard;
+
+  const auto pitch = fixture::parameter(module_kind::event, "pitch");
+  const auto root = fixture::parameter(module_kind::pad, "note");
+  instrument loop(48000, &heard), preview(48000), keyboard(48000);
+  loop.install(program::prepare(sound, sequence));
+  preview.install(program::prepare(sound, sequence));
+  CHECK(loop.current() && preview.current());
+  loop.loop(true);
+  preview.note_on(
+      {.id = 7, .key = pad.key, .velocity = 100, .pad = 4, .alternate = true, .preview = 5}
+  );
+  block a, b;
+  a.render(loop);
+  b.render(preview);
+  CHECK(a == b && !a.silent());
+  CHECK(heard.last.pad == 4 && heard.last.key == 58 && heard.last.alternate);
+  CHECK(loop.inspect().pitch == 58 && preview.inspect().pitch == 58);
+  CHECK(loop.inspect().current->scope == stroke::alternate);
+
+  // A sounding note owns its interval, but the root remains a live control.
+  CHECK(!loop.set({5, pitch, stroke::shared, -1.5}));
+  CHECK(!loop.set({5, pitch, stroke::shared, 25}));
+  CHECK(loop.set({5, pitch, stroke::shared, 7}));
+  CHECK(loop.inspect().pitch == 58);
+  CHECK(loop.set({4, root, stroke::shared, 62}));
+  CHECK(loop.inspect().pitch == 60);
+  loop.note_on({.id = 10, .key = pad.key, .preview = 5});
+  CHECK(loop.inspect().pitch == 69);
+  loop.note_on({11, pad.key, 100});
+  CHECK(loop.inspect().pitch == 62 && loop.inspect().current->scope == stroke::main);
+
+  CHECK(loop.set({4, root, stroke::shared, 12}));
+  CHECK(loop.set({5, pitch, stroke::shared, -24}));
+  loop.note_on({.id = 12, .key = pad.key, .preview = 5});
+  CHECK(heard.last.key == 0 && loop.inspect().pitch == 0);
+  CHECK(loop.set({4, root, stroke::shared, 108}));
+  CHECK(loop.set({5, pitch, stroke::shared, 24}));
+  loop.note_on({.id = 13, .key = pad.key, .preview = 5});
+  CHECK(heard.last.key == 127 && loop.inspect().pitch == 127);
+
+  // An unpitched strike at the destination sounds identical, including its alternate.
+  pad.settings.base[param::note] = 58;
+  keyboard.install(program::prepare(sound));
+  keyboard.note_on({12, 36, 100, 4, true});
+  a.render(keyboard);
+  CHECK(a == b);
+
+  hit.pad = 0;
+  CHECK(!program::validate(fixture::simple_patch(), sequence));
+  hit.settings.base[param::pitch] = 0;
+  CHECK(keyboard.install(program::prepare(fixture::simple_patch(), sequence)));
+  CHECK(!keyboard.set({5, pitch, stroke::shared, 7}));
+}
+
+void pad_motion() {
+  auto sound = fixture::simple_patch();
+  auto& pad = sound.pads.emplace_back();
+  pad.settings.id = 4;
+  pad.settings.base[param::note] = 60;
+  pad.key = 36;
+  sound.parts.front().pad = 4;
+  sound.modulators.emplace_back(module_kind::macro, 6).base[param::value] = 0;
+  auto& link = sound.routes.emplace_back();
+  link.settings.id = 7;
+  link.from = 6;
+  link.to = 4;
+  link.port = fixture::parameter(module_kind::pad, "note");
+  link.settings.base[param::amount] = 7;
+  pattern sequence;
+  auto& hit = sequence.grid.notes.emplace_back();
+  hit.settings.id = 5;
+  hit.pad = 4;
+  hit.settings.base[param::pitch] = -2;
+  hit.holds = {{6, .5}};
+  instrument player(48000);
+  player.install(program::prepare(sound, sequence));
+  CHECK(player.current());
+  player.loop(true);
+  block audio;
+  audio.render(player);
+  CHECK(!audio.silent() && player.inspect().pitch == 61.5);
+  // The Key input hears the written note before its own modulation.
+  const auto& frame = player.inspect().current->controls;
+  CHECK(frame.values[ids::key - ids::inputs[0]] == (58. - 24) / 72.);
+  player.note_on({9, 36, 85});
+  audio.render(player);
+  CHECK(player.inspect().pitch == 60);
+  player.key_tuning(9, -.25);
+  player.pitch_bend(1);
+  CHECK(player.set({6, fixture::parameter(module_kind::macro, "value"), stroke::shared, 100}));
+  audio.render(player);
+  CHECK(player.inspect().pitch == 67.75);
+}
+
 } // namespace
 
 void check_instrument() {
@@ -1086,6 +1203,8 @@ void check_instrument() {
   midi_performance();
   playing_mode_edits();
   pad_keys();
+  pad_phrase();
+  pad_motion();
   delayed_attacks();
   silent_motion();
   amp_position();

@@ -27,6 +27,8 @@ struct key_state {
   std::optional<double> pressure{};
   double tuning{};
 
+  void transpose(int semitones) noexcept;
+
   voice_origin origin() const noexcept {
     return {trigger.pad, rule};
   }

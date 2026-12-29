@@ -104,7 +104,13 @@ class instrument {
   bool clocked_input() const noexcept;
   unsigned trigger_rules(unsigned frames) noexcept;
   void advance_rules(unsigned frames) noexcept;
-  double pitch(const voice&, double time) const noexcept;
+  double key_pitch(const voice&, double time) const noexcept;
+  double sounding_pitch(const voice&, double key) const noexcept;
+
+  double current_pitch(const voice& note) const noexcept {
+    return sounding_pitch(note, key_pitch(note, now));
+  }
+
   void begin_interval() noexcept;
   shared_controls shared() noexcept;
   bool play_voice(voice&, const render_time&) noexcept;

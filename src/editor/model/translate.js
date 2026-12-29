@@ -4,7 +4,7 @@ import { addEvent, clean, addPad } from './compose.js'
 import { choke } from './choke.js'
 import { upstream } from './movements.js'
 import { validate } from './material.js'
-import { copy, clamp, incoming, flattenStroke, chainNodes, modules } from './patch.js'
+import { copy, clamp, incoming, flattenStroke, chainNodes, modules, uid } from './patch.js'
 
 // Change the playing surface by making ordinary, independent patches. No
 // special playback mode or link back to the former instrument is required.
@@ -41,6 +41,13 @@ function asVoice(source, pad, alt) {
   p.pads = []
   p.parts = p.parts.filter((b) => b.pad === pad)
   const parked = flattenStroke([...modules(p), ...p.links], scope, p.local[scope])
+  // The keyboard replaces the root. Carry its modulation to every part
+  // and keep the original route ID for strips and automation.
+  for (const link of incoming(p, pad, 'note')) {
+    link.key = 'pitch'
+    link.to = p.parts[0].amp.id
+    for (const b of p.parts.slice(1)) p.links.push({ ...link, id: uid(p), to: b.amp.id })
+  }
   p.local = {}
   p.main.mode = 0
   // only a group that cuts its own members has a keyboard equivalent.

@@ -1,10 +1,9 @@
-import { limits, repeatOrder } from '../../knf/patch/catalog.js'
+import { limits, repeatOrder, strikePitch } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { clamp } from './patch.js'
 
-const shift = limits.repeatShift
 const fields = {
-  pitch: { name: 'Pitch', initial: 0, min: -shift, max: shift, unit: 'st' },
+  pitch: strikePitch,
   gate: { name: 'Gate', initial: 70, min: 1, max: 100, unit: '%' },
   accent: { name: 'Accent', initial: 100, min: 1, max: 127 }
 }
@@ -167,8 +166,8 @@ function capture(rule, pass) {
     return { reason: 'Use a single pad for pitch capture' }
 
   const keys = played.map((hit) => hit.key)
-  const low = Math.max(...keys) - limits.repeatShift
-  const high = Math.min(...keys) + limits.repeatShift
+  const low = Math.max(...keys) - fields.pitch.max
+  const high = Math.min(...keys) - fields.pitch.min
   if (low > high) return { reason: 'The figure exceeds the pitch range' }
   const root = clamp(first.root, low, high)
   const offsets = notes.map((chord) => (chord ? chord[0].key - root : null))

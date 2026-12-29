@@ -230,6 +230,44 @@
   --grid-x: calc(100% / var(--steps));
   background-color: var(--knf-tray);
 }
+.sequence:has(.pitch-lane) {
+  --marks: 68px;
+}
+.lane-root {
+  align-self: center;
+  color: var(--knf-muted);
+  font-size: 10px;
+}
+.plot.pitch-lane .performance-curve {
+  stroke: var(--knf-subtle);
+  stroke-width: 1;
+}
+.plot.pitch-lane .stem {
+  stroke: var(--knf-muted);
+}
+.pitch-lane .strike-value.picked {
+  background: var(--knf-signal);
+}
+.pitch-lane:where([data-active]) .picked::after,
+.pitch-lane:where(:not([data-active])) .strike-value:where(:hover)::after {
+  content: attr(data-note);
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(var(--note-align, -50%));
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: var(--knf-row);
+  color: var(--knf-ink);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pitch-lane .strike-value.above::after {
+  top: auto;
+  bottom: 8px;
+}
 .plot .performance-curve {
   stroke: var(--ink);
   stroke-width: 1.4;
@@ -297,6 +335,13 @@
 }
 .hold-line .kf-number {
   --knf-number-width: 67px;
+}
+.pitch-line .step-pitch {
+  font-weight: 600;
+  min-width: 30px;
+}
+.pitch-line .kf-number {
+  --knf-number-width: 56px;
 }
 
 .pattern-head {
@@ -517,6 +562,15 @@
   }
   .sequence {
     --marks: 36px;
+  }
+  .sequence:has(.pitch-lane) {
+    --marks: 44px;
+  }
+  .pitch-line .kf-number {
+    --knf-number-width: 45px;
+  }
+  .pitch-line .kf-btn.key {
+    padding-inline: 3px;
   }
   .note-edit {
     display: grid;

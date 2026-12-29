@@ -569,6 +569,10 @@ class Session {
   parameterSettings(m, k) {
     const def = spec(this.p, m, k)
     if (!def) throw new Error('No control ' + address(m, k))
+    if (def === defs.event.pitch && m.pad)
+      return { ...def, parse: notes.entry(() => this.byId.get(m.pad).note) }
+    if (def === defs.pad.note) return { ...def, parse: notes.entry(), format: notes.formatKey }
+    if (def === defs.event.key) return { ...def, parse: notes.entry() }
     if (m.kind === 'lane' && k === 'input') {
       const { stage } = chain.locate(this.p, m)
       return { ...def, format: (i) => this.branchInputs(stage)[i] ?? def.options[i] }

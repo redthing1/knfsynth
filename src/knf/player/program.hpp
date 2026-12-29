@@ -292,6 +292,7 @@ class program {
   std::map<node_id, entry> index;
   std::unique_ptr<dsp::table_workspace> scans;
   std::vector<dsp::oscillator_audition> auditions;
+  std::vector<target> pad_controls;
   std::vector<path> paths;
   std::vector<part_tap> taps;
   std::vector<repeat_rule> repeats;
@@ -312,6 +313,10 @@ class program {
   void reset_listeners(const program* previous = nullptr) noexcept;
   bool valid_phrase(const phrase&) const noexcept;
   bool valid_holds(std::span<const step::hold>) const noexcept;
+
+  const target& controls_for(const pad& drum) const noexcept {
+    return pad_controls[&drum - sound.pads.data()];
+  }
 
   friend class instrument;
 

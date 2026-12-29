@@ -9,7 +9,7 @@ import { get, getSource, tint, editor, compactName } from '../workspace/context.
 import { knob, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
-import { openField, setView, follow, setDock } from '../workspace/navigation.js'
+import { openField, setView, follow } from '../workspace/navigation.js'
 import { read, scopeMark } from '../workspace/readout.js'
 import {
   stripState,
@@ -58,8 +58,7 @@ function show(c) {
     editor.view.focus = editor.session.editorFor(b)
     if (editor.layout === 'Ranges') editor.redraw.editors()
     else setView('Ranges')
-  } else if (c.m.kind === 'pad') setDock('Kit')
-  else openField(c.m.id, c.key)
+  } else openField(c.m.id, c.key)
 }
 
 function recall(view) {

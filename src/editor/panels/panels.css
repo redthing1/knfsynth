@@ -880,7 +880,7 @@
   height: 17px;
 }
 .knf .kit-strip {
-  flex: 1 0 128px;
+  flex-basis: 160px;
 }
 .knf .kit-strip .motion-header {
   gap: 2px;
@@ -900,14 +900,51 @@
   padding: 3px 4px;
 }
 .kit-strip .tune-pad {
-  padding: 4px 8px 9px;
+  padding: 4px 5px 8px 8px;
   gap: 4px;
+}
+.knf .tune-pad .setting > .mod-mark {
+  position: static;
+  min-width: 20px;
+  height: 22px;
+}
+.knf .tune-pad .mod-mark .mark-add {
+  display: block;
+}
+@media (pointer: coarse) {
+  .knf .kit-strip {
+    flex-basis: 170px;
+  }
+  .knf .tune-pad .setting > .mod-mark {
+    min-width: 28px;
+    height: 28px;
+  }
+  .knf .tune-pad .mod-mark .mark-add {
+    opacity: 0.8;
+  }
 }
 .kit-strip .kf-number {
   --knf-number-width: 45px;
 }
 .kit-strip .key-name {
   color: var(--knf-muted);
+  white-space: nowrap;
+}
+.mixer .root-name {
+  display: none;
+}
+.together .kit-strip .pad-rotaries {
+  flex: none;
+  margin-top: auto;
+  padding-block: 12px;
+}
+.together .kit-strip .tune-pad {
+  align-self: center;
+  width: min(100%, 240px);
+  margin-bottom: auto;
+}
+.together .tune-pad .kf-number {
+  --knf-number-width: 54px;
 }
 .knf .pad-bank {
   max-height: 39%;

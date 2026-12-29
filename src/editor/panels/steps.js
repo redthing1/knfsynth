@@ -145,7 +145,11 @@ export function navigateSteps(table, focus, previous, remove) {
 
   if (focus?.closest('.pattern-grid')) anchor.focus({ preventScroll: true })
   if (!picked) return
-  const { event, step, pitch } = picked.dataset
-  if (previous?.event === event && (previous.step !== step || previous.pitch !== pitch))
+  const { event, step, pitch, slot } = picked.dataset
+  // Changing pads can move the active row behind the pinned performance lane.
+  if (
+    (slot && slot !== previous?.slot) ||
+    (previous?.event === event && (previous.step !== step || previous.pitch !== pitch))
+  )
     reveal(picked)
 }

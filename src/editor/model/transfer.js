@@ -18,7 +18,6 @@ import { addWire, inputTree, sourceReferences, wiresFrom } from './oscillators.j
 import {
   address,
   chainNodes,
-  copy,
   incoming,
   insertNodes,
   modulationNodes,
@@ -27,10 +26,12 @@ import {
 import { mainKey } from './scans.js'
 import { capture, internalWires, restoreSelection } from './selection.js'
 
-function captureParts(p, parts, scope, local) {
+function captureParts(p, parts, scope, local, surface) {
   const pad = parts[0]?.pad
   if (!parts.length || parts.some((b) => b.pad !== pad)) throw Error('Choose parts from one pad')
-  return capture(p, { parts, local }, pad, scope)
+  const selection = { parts: local ? parts : parts.map(dryPart), local }
+  if (surface) selection.pad = surface
+  return capture(p, selection, pad, scope)
 }
 
 function localParts(p, parts, scope = 'both') {
@@ -75,14 +76,12 @@ function copyInsert(p, processor, scope = 'both') {
 
 // a destination belongs to this mixer. a matching id in another patch
 // could be an entirely different group.
+function dryPart({ output, sends, ...part }) {
+  return part
+}
+
 function copyParts(p, parts, scope = 'both') {
-  const dry = parts.map((part) => {
-    const b = { ...part }
-    delete b.output
-    delete b.sends
-    return b
-  })
-  return captureParts(p, dry, scope, false)
+  return captureParts(p, parts, scope, false)
 }
 
 function nameInserts(owner, nodes) {
@@ -209,14 +208,8 @@ function paste(p, bundle, pad = '', share = false) {
 }
 
 function copyPad(p, d, { local = false } = {}) {
-  const capture = local ? localParts : copyParts
-  return {
-    ...capture(
-      p,
-      p.parts.filter((b) => b.pad === d.id)
-    ),
-    pad: copy(d)
-  }
+  const parts = p.parts.filter((b) => b.pad === d.id)
+  return captureParts(p, parts, 'both', local, d)
 }
 
 function nextKey(p, start = 36) {

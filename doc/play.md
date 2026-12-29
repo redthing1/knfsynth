@@ -20,6 +20,14 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - In Voice, open **Ranges → Key** and use **Chord** to follow the lowest, inner or highest notes you hold.
 - In Drum, select a pad and edit its two strokes together or separately.
 
+## Pitch a drum hit
+
+In **Pattern**, select a pad row and choose **Pitch** from the menu below the grid. Drag a dot up or down by semitones, or select a hit and enter an interval or a note name such as `Bb3`. **Root** puts that hit back on the line.
+
+The line follows the pad's note in **Kit**. If you change C4 to D4, a hit set to −2 moves from A#3 to C4. The MIDI trigger and stroke stay the same. **Repeat** adds its own interval to each hit.
+
+Drag a **Motion** source onto the note in **Kit** to bend the whole pad. For a pitch sweep on just one layer, route it to that part's **Amp → Pitch** instead.
+
 ## Connect oscillators
 
 Open **Links**. **+ Input** adds a driver. **+ Target** sends this oscillator to another. Choose a mode and try a source with the headphones. **Direct** controls how much of the driver you hear in the mix.

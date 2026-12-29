@@ -1,17 +1,16 @@
 import {
   shapes,
-  motionTargets,
   defs,
   canDrive,
   eqBands,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
-import { canHold } from '../model/pattern_lane.js'
+import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
 import { pagesFor, scopeMode } from '../model/pages.js'
 import { bank } from '../model/bank.js'
-import { chainNodes, constituents, isSource } from '../model/patch.js'
+import { chainNodes, constituents, dockedTargets, isSource } from '../model/patch.js'
 
 // Comparison files keep references to controls, never a second set of
 // their values. Rebuild the layout for the receiving window. Leave pixel
@@ -131,7 +130,7 @@ function apply(s, v, r) {
     if (Number.isInteger(r[k]) && r[k] >= lo && r[k] <= hi) v[k] = r[k]
   }
   if (s.byId.get(r.event)?.kind === 'event') v.event = r.event
-  if (r.lockMod === 'velocity' || canHold(s.byId.get(r.lockMod))) v.lockMod = r.lockMod
+  if (performanceLanes(s.p).some((m) => m.id === r.lockMod)) v.lockMod = r.lockMod
   if (['pitch', 'high', 'low'].includes(r.noteLane)) v.noteLane = r.noteLane
   const f = r.follow
   const from = s.byId.get(f?.from)
@@ -141,7 +140,7 @@ function apply(s, v, r) {
     if (typeof f.mode === 'string') v.follow.mode = f.mode
   } else if (
     (editors.has(f?.to) ||
-      motionTargets.includes(s.byId.get(f?.to)?.kind) ||
+      dockedTargets.has(s.byId.get(f?.to)?.kind) ||
       ['lane', 'feed'].includes(s.byId.get(f?.to)?.kind)) &&
     typeof f.key === 'string' &&
     defs[s.byId.get(f.to).kind][f.key]?.span
@@ -207,7 +206,7 @@ function apply(s, v, r) {
   if (r.group && typeof r.group.title === 'string') {
     const id = focus(r.group.back)
     if (
-      motionTargets.includes(s.byId.get(r.focus)?.kind) &&
+      dockedTargets.has(s.byId.get(r.focus)?.kind) &&
       paths(r.group.paths).some((path) => path.startsWith(r.focus + '.'))
     )
       v.focus = r.focus

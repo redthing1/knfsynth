@@ -222,6 +222,28 @@ test('two imported parts share one independent rule and leave the host performan
   assert.notEqual(rule.grid[0].pitch, skip.grid[0].pitch)
 })
 
+test('a pad owns its pitch routes independently of transfers of its parts', () => {
+  const source = patch('kit')
+  const d = source.pads[0]
+  const lift = addMod(source, 'macro', 'Lift')
+  route(source, lift, d, 'note', 5)
+  const parts = source.parts.filter((b) => b.pad === d.id)
+  const partial = copyParts(source, parts)
+  assert.ok(!partial.links.some((l) => l.to === d.id))
+  assert.ok(!partial.mods.some((m) => m.id === lift.id))
+
+  const bundle = copyPad(source, d)
+  const p = patch('hold')
+  const pad = pastePad(p, bundle)
+  const [link] = incoming(p, pad.id, 'note')
+  assert.equal(link.amount, 5)
+  assert.equal(lookup(p, link.from).name, lift.name)
+  assert.equal(media.open(media.pack(p)).patch.links.find((l) => l.id === link.id).to, pad.id)
+  const linked = pastePad(source, bundle, true)
+  assert.equal(incoming(source, linked.id, 'note')[0].from, lift.id)
+  validate(source)
+})
+
 test('a whole pad carries its choke direction through audition, file, undo and duplicate', () => {
   const source = patch('heelToe')
   const cut = source.pads.find((d) => d.name === 'Cut')

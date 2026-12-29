@@ -155,45 +155,46 @@ function padActions(d) {
   return list
 }
 
-function mixer() {
+export function kitStrip(d) {
   const s = editor.session
-  const n = div('motions mixer')
-  for (const d of s.p.pads) {
-    const play = icon('Hear ' + d.name, 'right', (e) => strike(d, e.shiftKey), 'icon')
-    const name = pressed(
-      short('Edit ' + d.name, d.name, () => selectPad(d.id), 'flat mix-name'),
-      s.pad === d.id
+  const play = icon('Hear ' + d.name, 'right', (e) => strike(d, e.shiftKey), 'icon')
+  const name = pressed(
+    short('Edit ' + d.name, d.name, () => selectPad(d.id), 'flat mix-name'),
+    s.pad === d.id
+  )
+  const header = head(
+    'motion-header',
+    power(d),
+    name,
+    gap(),
+    solo(d),
+    menu(d.name + ' settings', () => padActions(d), '', 'plain')
+  )
+  const level = knob(d, 'level'),
+    pan = knob(d, 'pan')
+  const pair = row(
+    'tune-pad',
+    play,
+    span('key-name', 'In ' + d.key),
+    gap(),
+    span('root-name', 'Root'),
+    number(d, 'note', { arrows: true })
+  )
+  const ch = panel('kit-strip', header, row('pad-rotaries', level, pan), pair)
+  ch.dataset.module = d.id
+  if (d.choke) ch.title = d.name + choke.suffix(d)
+  live(ch, (b) =>
+    b.classList.toggle(
+      'quiet-pad',
+      !d.on || (s.solo && s.solo !== d.id && partOf(s.p, s.solo)?.pad !== d.id)
     )
-    const header = head(
-      'motion-header',
-      power(d),
-      name,
-      gap(),
-      solo(d),
-      menu(d.name + ' settings', () => padActions(d), '', 'plain')
-    )
-    const level = knob(d, 'level'),
-      pan = knob(d, 'pan')
-    const pair = row(
-      'tune-pad',
-      play,
-      span('key-name', 'In ' + d.key),
-      gap(),
-      number(d, 'note', { arrows: true, format: midi })
-    )
-    const ch = panel('kit-strip', header, row('pad-rotaries', level, pan), pair)
-    ch.dataset.mix = d.id
-    if (d.choke) ch.title = d.name + choke.suffix(d)
-    live(ch, (b) =>
-      b.classList.toggle(
-        'quiet-pad',
-        !d.on || (s.solo && s.solo !== d.id && partOf(s.p, s.solo)?.pad !== d.id)
-      )
-    )
-    n.append(ch)
-  }
-  n.append(velocityPanel(s.p.main))
-  return n
+  )
+  return ch
+}
+
+function mixer() {
+  const { pads, main } = editor.session.p
+  return div('motions mixer', pads.map(kitStrip), velocityPanel(main))
 }
 
 function playerControl(plot, output, key) {

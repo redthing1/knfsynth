@@ -73,6 +73,20 @@ for (const p of sounds('Drum')) {
   })
 }
 
+test('pad pitch movement survives extraction into a layered voice', () => {
+  const p = build('Bell', 'Drum')
+  const pad = addPad(p, 'Bell', 39)
+  pad.note = 65
+  addPart(p, 'osc', 'Low', pad.id)
+  addPart(p, 'osc', 'High', pad.id, {}, { pitch: 7 })
+  const mod = addMod(p, 'macro', 'Lift', { value: 50 })
+  const link = route(p, mod, pad, 'note', 5)
+  const { patch: q } = asVoice(p, pad.id, false)
+  assert.equal(q.links[0].id, link.id)
+  assert.deepEqual(q.links.map((l) => l.to), q.parts.map((b) => b.amp.id))
+  compare(play(p, pad.key, 95, pad.id), play(q, pad.note, 95), 'same root and modulation')
+})
+
 test('extracting a pad keeps the trim but never ducks from a missing kick', () => {
   const p = build('Pump', 'Drum')
   const kick = addPad(p, 'Kick', 36)

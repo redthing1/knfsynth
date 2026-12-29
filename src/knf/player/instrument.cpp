@@ -52,7 +52,10 @@ void instrument::fire(note key, const step* event, bool audition) noexcept {
   const frame end = source
                         ? now + std::llround(pace.seconds(source->settings.base.hold()) * rate)
                         : indefinite;
-  const strike hit{{key, end, bool(event)}, pad, phase, audition};
+  strike hit{{key, end, bool(event)}, pad, phase, audition};
+  if (pad && source) {
+    hit.key.transpose(int(source->settings.base.pitch()));
+  }
 
   if (key.channel && receive(key)) {
     return;
@@ -63,7 +66,7 @@ void instrument::fire(note key, const step* event, bool audition) noexcept {
   }
   initialize(notes.press(hit, sound.output.base, now, rate, audible), source);
   if (events && (source || pad)) {
-    events->struck(key, 0);
+    events->struck(hit.key.trigger, 0);
   }
 }
 
@@ -362,8 +365,18 @@ bool instrument::replace_drawing(node_id id, stroke scope, drawing_data& data) n
   return loaded && loaded->replace_drawing(id, scope, data);
 }
 
-double instrument::pitch(const voice& note, double time) const noexcept {
+double instrument::key_pitch(const voice& note, double time) const noexcept {
   return note.pitch(time, rate) + loaded->sound.output.base.tune() + live.bend;
+}
+
+double instrument::sounding_pitch(const voice& note, double key) const noexcept {
+  if (!note.drum) {
+    return key;
+  }
+  const auto& controls = loaded->controls_for(*note.drum);
+  control_values scratch;
+  const auto root = controls.read(scratch, stroke::shared, note.controls).values.note();
+  return key + (root - controls.spec().base.note());
 }
 
 void instrument::begin_interval() noexcept {
@@ -408,11 +421,13 @@ bool instrument::play_voice(voice& v, const render_time& time) noexcept {
     return false;
   }
 
-  const double key = pitch(v, time.midpoint());
   const auto& output = loaded->sound.output.base;
   const double velocity =
       signal::touch(v.playing.trigger.velocity / 127., output.velocity(), output.floor());
-  controllers.apply(v, *loaded, time, key);
+  // Key follows the written note. A route from Key to the pad can't feed itself.
+  const double written = key_pitch(v, time.midpoint());
+  controllers.apply(v, *loaded, time, written);
+  const double key = sounding_pitch(v, written);
 
   const auto origin = v.playing.origin();
   bool alive = false;

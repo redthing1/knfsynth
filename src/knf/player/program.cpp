@@ -163,9 +163,11 @@ bool program::build() {
   }
 
   std::array<bool, 128> keys{};
+  pad_controls.reserve(sound.pads.size());
   for (auto& pad : sound.pads) {
-    if (pad.settings.kind() != module_kind::pad || !add(pad.settings) || pad.key < 0 ||
-        pad.key > 127 || keys[pad.key]) {
+    auto& controls = pad_controls.emplace_back(pad.settings);
+    if (pad.settings.kind() != module_kind::pad || !add(pad.settings, &controls) ||
+        pad.key < 0 || pad.key > 127 || keys[pad.key]) {
       return false;
     }
     keys[pad.key] = true;
@@ -246,7 +248,8 @@ bool program::valid_phrase(const phrase& grid) const noexcept {
     const auto& spec = event.settings;
     if (spec.kind() != module_kind::event || !spec.valid() || spec.id > limits::serial ||
         index.contains(spec.id) || event.position >= grid.steps ||
-        (sound.pads.empty() ? event.pad != 0 : !find_pad(event.pad)) ||
+        (sound.pads.empty() ? event.pad != 0 || spec.base.pitch() != 0
+                            : !find_pad(event.pad)) ||
         !valid_holds(event.holds)) {
       return false;
     }
@@ -331,6 +334,10 @@ edit_result program::set(const edit& change) noexcept {
   }
 
   const auto field = parameters[change.port].field;
+  if (spec.kind() == module_kind::event && field == param::pitch && sound.pads.empty() &&
+      change.value.value_or(0) != 0) {
+    return edit_result::rejected;
+  }
   // member count sizes the prepared banks. change it via graph exchange.
   if (field == param::stack) {
     return edit_result::rejected;

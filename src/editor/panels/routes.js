@@ -8,11 +8,21 @@ import { available, offered, requires } from '../model/assignment.js'
 import { upstream, blockedSources } from '../model/movements.js'
 import {
   destinations as patchDestinations,
+  dockedTargets,
   title as patchTitle,
   isSource,
   spec
 } from '../model/patch.js'
-import { get, getSource, part, val, tint, editor, clipboard } from '../workspace/context.js'
+import {
+  get,
+  getSource,
+  part,
+  targetPad,
+  val,
+  tint,
+  editor,
+  clipboard
+} from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { openField, openGroup, follow, allRoutes } from '../workspace/navigation.js'
@@ -79,7 +89,7 @@ function destinations(from) {
     const fields = connectFrom(from, m)
     if (!fields.length) continue
     const name = targetPath(m)
-    const items = s.kit && part(m.id)?.pad === s.pad ? nearby : rest
+    const items = s.kit && targetPad(m.id) === s.pad ? nearby : rest
     items.push(cmd(name, (anchor) => openCommands(anchor, 'Destination on ' + name, fields)))
   }
   return [...nearby, ...rest]
@@ -100,7 +110,7 @@ function linkRow(l, columns) {
     () => {
       // a modulation destination normally opens in this same dock.
       // give it a full editor above so the source remains in reach.
-      if (modulators.includes(target.kind) && !editor.view.together?.ids.includes(l.to))
+      if (dockedTargets.has(target.kind) && !editor.view.together?.ids.includes(l.to))
         openGroup(name, [l.to + '.' + l.key])
       openField(l.to, l.key)
       const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
@@ -111,7 +121,8 @@ function linkRow(l, columns) {
     },
     'key destination'
   )
-  if (!b) go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
+  if (!b && target.kind !== 'pad')
+    go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
   const r = columns ? columns.column(l, target, go) : fullRow(l, go)
   tint(r, getSource(l.from))
   r.dataset.route = l.id

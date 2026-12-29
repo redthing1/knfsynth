@@ -74,6 +74,7 @@ const tint = (n, m) => {
 const get = (id) => editor.session.byId.get(id)
 export const getSource = (id) => motionSource(get(id))
 const part = (id) => editor.session.owners.get(id)
+export const targetPad = (id) => (get(id)?.kind === 'pad' ? id : part(id)?.pad)
 export const tempo = () => editor.audio?.info?.hostBpm || editor.session.p.seq.bpm
 function val(m, k) {
   const held = editor.comparison

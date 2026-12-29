@@ -250,10 +250,8 @@ unsigned repeat_rule::select(
   const auto accent = grid[pos.accent].accent;
   for (auto& key : output.first(count)) {
     key.rule = settings.id;
+    key.transpose(hit.pitch);
     auto& note = key.trigger;
-    const auto pitch = std::clamp(note.key + hit.pitch, 0, 127);
-    key.shift = pitch - note.key;
-    note.key = pitch;
     const int scaled = (note.velocity * int(accent) + 50) / 100;
     note.velocity = m.velocity() ? int(accent) : std::clamp(scaled, 1, 127);
   }

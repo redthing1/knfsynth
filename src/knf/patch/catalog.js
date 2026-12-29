@@ -376,7 +376,7 @@ const triggerControls = (gap) => ({
 const triggerInput = { trigger: range('Trigger'), ...triggerControls(0) }
 const envelopeStart = choice('Start', ['Key', 'Part'])
 const repeatSteps = 32
-const repeatShift = 24
+const strikePitch = number('Pitch', 0, -24, 24, 'st', 0, { step: 1 })
 const repeatStarts = { press: 'Press', beat: 'Beat', join: 'Join' }
 const repeatKeys = { chord: 'Chord', up: 'Up', down: 'Down', played: 'Played', last: 'Last' }
 const repeatOrder = Object.fromEntries(Object.keys(repeatKeys).map((key, i) => [key, i]))
@@ -549,7 +549,12 @@ const defs = {
     altMax: number('Alt ≤', 75, 0, 127, '', 0, { step: 1 }),
     level: number('Level', 0, -48, 12, 'dB', 0, { digits: 1 }),
     pan: number('Pan', 0, -100, 100, '%', 0, { digits: 1 }),
-    note: number('Pitch', 48, 12, 108, '', 0, { step: 1 }),
+    note: number('Pitch', 48, 12, 108, '', 48, {
+      step: 1,
+      depthUnit: 'st',
+      excursion: () => 2,
+      hint: 'Root note for every stroke on this pad'
+    }),
     cutAt,
     restrike,
     cutTime: number('Damping', 8, 0.1, 500, 'ms', 0, {
@@ -917,7 +922,8 @@ const defs = {
       detents: [0.5, 1, 2, 4, 8, 16],
       hint: 'Amp Hold overrides note length'
     }),
-    offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 })
+    offset: number('Shift', 0, -45, 45, '%', 0, { step: 1 }),
+    pitch: { ...strikePitch, hint: 'Semitones from the pad root or enter a note name' }
   },
   parallel: {
     ...mixControls,
@@ -1324,6 +1330,7 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
+  event: ['pitch'],
   wire: ['window'],
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
@@ -1393,7 +1400,7 @@ const limits = {
   serial: 999_999_999,
   inputTap: 0x10000, // outside module outputs and the 16 contact bits
   repeatSteps,
-  repeatShift,
+  repeatShift: strikePitch.max,
   fileBytes: 64_000_000,
   name: 80,
   views: 64,
@@ -1517,7 +1524,7 @@ const colors = ['red', 'blue', 'green', 'violet', 'gold', 'pink', 'lime']
 const routeScale = choice('Scale', ['Normal', 'Unipolar', 'Inverted'])
 const depthScales = { st: 0.25, ms: 0.5 }
 function routeDepth(t) {
-  const unit = t.logPitch ? 'st' : t.unit
+  const unit = t.logPitch ? 'st' : (t.depthUnit ?? t.unit)
   return number('Depth', 0, -t.span, t.span, unit, 0, {
     centerScale: t.depthScale ?? depthScales[unit] ?? t.centerScale ?? t.span / 10,
     digits: t.span > 100 ? 1 : Math.max(2, t.digits ?? 0)
@@ -1532,6 +1539,7 @@ export {
   bandEdges,
   contactPoint,
   optionalPorts,
+  strikePitch,
   contourModes,
   scanMode,
   triggerMode,

@@ -38,6 +38,7 @@ test('keep the played phrase and take the new sound’s own playing rules', () =
 test('snare follows the name before the MIDI key and retains alternate hits', () => {
   const from = patch('hold')
   const to = patch('kit')
+  from.seq.events[0].pitch = -3
   const { patch: result, missing } = patternFit(from, to).build()
   const snare = to.pads.find((d) => d.name === 'Snare')
   assert.equal(missing.length, 0)
@@ -49,6 +50,7 @@ test('snare follows the name before the MIDI key and retains alternate hits', ()
       assert.equal(hit.pad, snare.id)
     }
     assert.equal(hit.alt, event.alt)
+    assert.equal(hit.pitch, event.pitch)
     assert.equal(hit.v, event.v)
     assert.equal(hit.offset, event.offset)
   }

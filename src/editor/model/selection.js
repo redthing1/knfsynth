@@ -28,6 +28,7 @@ function forStroke({ sourcePad, strokeNames, pad, strokes, ...selection }, scope
 function capture(p, selection, pad, scope, fields) {
   const nodes = contents(selection)
   const owned = new Set(nodes.map((m) => m.id))
+  if (selection.pad) owned.add(selection.pad.id)
   const includes = (id, key) => owned.has(id) && (!fields || fields.has(key))
   const links = p.links.filter((l) => includes(l.to, l.key))
   // a selected control takes the whole response, including each stroke's depth.
@@ -76,6 +77,7 @@ function restoreSelection(p, bundle, pad, share = false) {
   // their incoming assignments would double their effect.
   const shared = share ? new Set(p.mods.map((m) => m.id)) : null
   const ids = bundle.local || share ? localInputs(p) : new Map()
+  if (data.pad) ids.set(data.pad.id, pad)
   const saved = variants(nodes)
   function renew(m) {
     ids.set(m.id, uid(p))
