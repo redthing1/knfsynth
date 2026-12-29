@@ -53,6 +53,11 @@ struct solo {
   node_id id;
 };
 
+struct freeze {
+  node_id id;
+  bool down;
+};
+
 struct expression {
   enum kind { bend, pressure, wheel } type;
 
@@ -89,6 +94,7 @@ using action = std::variant<
     preview,
     listen,
     solo,
+    freeze,
     expression,
     signal>;
 

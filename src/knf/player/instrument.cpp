@@ -246,6 +246,18 @@ void instrument::solo(node_id id) noexcept {
   }
 }
 
+void instrument::freeze(node_id id, bool down) noexcept {
+  if (!loaded) {
+    return;
+  }
+  for (auto& effect : loaded->bus) {
+    const auto& spec = effect.controls.spec();
+    if ((spec.id == id || (!id && !down)) && has_feedback_path(spec.kind())) {
+      effect.processor.freeze(spec.kind(), down);
+    }
+  }
+}
+
 void instrument::listen(node_id id, unsigned outlet) noexcept {
   mix.listen(id, outlet, !now);
 }

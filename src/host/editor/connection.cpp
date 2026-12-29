@@ -318,6 +318,8 @@ result connection::receive(std::string_view packet) {
     message = preview{flag(data, "play")};
   } else if (type == "solo") {
     message = solo{number(data, "id")};
+  } else if (type == "freeze") {
+    message = freeze{number(data, "id"), flag(data, "down")};
   } else if (type == "listen") {
     listen probe{number(data, "id"), number(data, "outlet")};
     if (const auto wave = get(data, "cycle")) {

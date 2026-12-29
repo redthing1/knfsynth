@@ -28,6 +28,7 @@ const ports = [
   'lift',
   'imprint',
   'tuning',
+  'frozen',
   'control'
 ]
 export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
@@ -128,6 +129,7 @@ function monitor(nodeIds, announce) {
       passband = {},
       launch = {},
       tuning = {},
+      frozen = {},
       decay = {},
       loss = {},
       cutoff = {},
@@ -174,6 +176,7 @@ function monitor(nodeIds, announce) {
         }
       } else if (type === report.cursor) cursor[key] = value
       else if (type === report.tuning) tuning[key] = { phase: value, hz: numbers[i++] }
+      else if (type === report.frozen) frozen[key] = [value, numbers[i++]]
       else if (type === report.value) x[key] = value
       else if (type === report.note_pressure) notePressure = value
       else if (type === report.hold) locks[key] = value
@@ -246,6 +249,7 @@ function monitor(nodeIds, announce) {
       parts,
       timing,
       controls,
+      frozen,
       steps,
       heldSteps,
       accents,

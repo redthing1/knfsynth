@@ -228,6 +228,10 @@ void solo(node_id id) KNF_EXPORT(solo) {
   audio->synth.solo(id);
 }
 
+void freeze(node_id id, bool down) KNF_EXPORT(freeze) {
+  audio->synth.freeze(id, down);
+}
+
 void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
   audio->synth.listen(id, outlet);
 }

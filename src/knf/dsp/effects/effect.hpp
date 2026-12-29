@@ -6,6 +6,7 @@
 #include "knf/patch/module.hpp"
 
 #include <algorithm>
+#include <optional>
 
 namespace knf::dsp {
 
@@ -105,6 +106,8 @@ public:
   void prepare(module_kind, unsigned count);
   unsigned size() const noexcept;
   void reset(unsigned slot) noexcept;
+  void freeze(module_kind, bool down) noexcept;
+  std::optional<std::array<unsigned, 2>> held_loop(unsigned slot, module_kind) const noexcept;
   void widen(unsigned slot) noexcept;
   void inherit(unsigned slot, effect& prior) noexcept;
   void follow_filter(unsigned slot, const effect& prior) noexcept;

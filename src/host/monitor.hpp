@@ -45,6 +45,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void launch(node_id, std::span<const std::uint8_t>) noexcept override;
   void tuning(node_id, double phase, double hz) noexcept override;
   void cursor(node_id, double) noexcept override;
+  void frozen(node_id, std::array<unsigned, 2>) noexcept override;
   void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;

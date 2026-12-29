@@ -196,6 +196,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
       case 'solo':
         api.solo(m.id)
         break
+      case 'freeze':
+        api.freeze(m.id, m.down)
+        break
       case 'on':
         strikes(
           api.on(

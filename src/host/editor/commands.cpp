@@ -131,6 +131,8 @@ void commands::apply(
     }
   } else if (auto* part = std::get_if<solo>(&command)) {
     synth.solo(part->id);
+  } else if (auto* hold = std::get_if<freeze>(&command)) {
+    synth.freeze(hold->id, hold->down);
   } else if (auto* amount = std::get_if<expression>(&command)) {
     if (amount->type == expression::bend) {
       synth.pitch_bend(amount->value);
@@ -149,6 +151,7 @@ void commands::apply(
       output.end_audition();
       output.restore_expression();
       synth.listen(0);
+      synth.freeze(0, false);
       synth.solo(0);
       synth.loop(false);
     }

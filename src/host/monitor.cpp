@@ -139,6 +139,10 @@ void monitor::tuning(node_id id, double phase, double hz) noexcept {
   record(report::tuning, id, phase, hz);
 }
 
+void monitor::frozen(node_id id, std::array<unsigned, 2> frames) noexcept {
+  record(report::frozen, id, frames[0], frames[1]);
+}
+
 void monitor::cursor(node_id id, double value) noexcept {
   record(report::cursor, id, value);
 }

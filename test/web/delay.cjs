@@ -133,6 +133,37 @@ test('the tap grid follows the trip length without moving existing taps', () => 
   assert.ok(pos.detents.some((v) => pos.format(v) === '1/3'))
 })
 
+test('Freeze belongs to the ringing loop and never to the saved patch', () => {
+  const { p, delay } = sound(40)
+  delay.spread = 50
+  const hall = insert(p, delay, 'room')
+  const original = media.pack(p)
+  const render = play(p)
+  const { post, info } = render(7200)
+  const hold = (m, down) => post({ type: 'freeze', id: m.id, down })
+  hold(delay, true)
+  hold(hall, true)
+  render(512)
+  assert.deepEqual(info().frozen, { [delay.id]: [1920, 2496], [hall.id]: [0, 0] })
+  hold(hall, false)
+  render(512)
+  assert.deepEqual(info().frozen, { [delay.id]: [1920, 2496] })
+  assert.deepEqual(media.pack(p), original)
+  const changed = copy(p)
+  changed.bus[0].time = 120
+  post({ type: 'program', patch: changed, restart: false })
+  render(512)
+  assert.deepEqual(info().frozen[delay.id], [1920, 2496])
+  post({ type: 'panic' })
+  render(512)
+  assert.deepEqual(info().frozen, {})
+  render(2048)
+  hold(delay, true)
+  post({ type: 'program', patch: p, restart: true })
+  render(512)
+  assert.deepEqual(info().frozen, {})
+})
+
 test('repeat processors change the second echo and leave the first alone', () => {
   const { p, delay } = sound(10)
   const plain = play(p)(3200)

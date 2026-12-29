@@ -12,6 +12,12 @@ namespace {
 
 void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false) noexcept {
   const auto& spec = node.controls.spec();
+  if (has_feedback_path(spec.kind())) {
+    if (const auto held = node.processor.held_loop(slot, spec.kind())) {
+      sink.frozen(spec.id, *held);
+    }
+    return;
+  }
   if (spec.kind() == module_kind::chorus) {
     sink.cursor(spec.id, node.processor.chorus_phase(slot));
     return;

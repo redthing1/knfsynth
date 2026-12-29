@@ -91,6 +91,8 @@ function commands() {
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }
+      case 'freeze':
+        return { type: m.type, id: id(m.id), down: m.down }
       case 'on': {
         if (!down.has(m.id)) down.set(m.id, ++serial)
         return { ...m, handle: down.get(m.id), pad: id(m.pad), preview: id(m.preview) }

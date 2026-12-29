@@ -38,6 +38,7 @@ struct meter_sink {
   virtual void launch(node_id, std::span<const std::uint8_t>) noexcept = 0;
   virtual void tuning(node_id, double phase, double hz) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
+  virtual void frozen(node_id, std::array<unsigned, 2> frames) noexcept = 0;
   virtual void grains(node_id, std::span<const dsp::sample_source::grain>) noexcept = 0;
   virtual void variation(node_id, unsigned step, unsigned held) noexcept = 0;
   virtual void excursion(node_id, double low, double high) noexcept = 0;
@@ -139,6 +140,7 @@ public:
   void panic() noexcept;
   void reset() noexcept;
   void solo(node_id) noexcept;
+  void freeze(node_id, bool down) noexcept;
   void listen(node_id, unsigned outlet = 0) noexcept;
   bool listen_cycle(node_id, drawing_data&) noexcept;
 

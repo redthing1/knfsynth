@@ -102,6 +102,30 @@ void effect::reset(unsigned slot) noexcept {
   states.reset(slot);
 }
 
+void effect::freeze(module_kind kind, bool down) noexcept {
+  for (unsigned i = 0; i < size(); ++i) {
+    if (kind == module_kind::echo) {
+      states.get<delay>(i).freeze(down);
+    } else if (kind == module_kind::room) {
+      states.get<room>(i).freeze(down);
+    }
+  }
+}
+
+std::optional<std::array<unsigned, 2>> effect::held_loop(
+    unsigned slot, module_kind kind
+) const noexcept {
+  if (kind == module_kind::echo) {
+    const auto& line = states.get<delay>(slot);
+    if (line.frozen()) {
+      return line.loop_frames();
+    }
+  } else if (kind == module_kind::room && states.get<room>(slot).frozen()) {
+    return std::array<unsigned, 2>{};
+  }
+  return std::nullopt;
+}
+
 void effect::inherit(unsigned slot, effect& prior) noexcept {
   states.inherit(slot, prior.states);
 }

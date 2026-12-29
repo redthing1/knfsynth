@@ -189,6 +189,9 @@ function playback(port, { update, error }) {
       active.solo = id
       post({ type: 'solo', id })
     },
+    freeze(id, down) {
+      post({ type: 'freeze', id, down })
+    },
     listen(id, band = '', index = 0, cycle) {
       listen = { type: 'listen', id, band, index }
       if (cycle) listen.cycle = cycle
