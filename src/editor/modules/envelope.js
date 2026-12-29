@@ -13,7 +13,7 @@ import {
   stageAt,
   envelopeDrag
 } from '../model/envelope_shape.js'
-import { paths } from '../model/patch.js'
+import { paths, clamp } from '../model/patch.js'
 import { envelopePosition, releasePosition as release } from '../model/playhead.js'
 import { partClock } from '../model/timing.js'
 import { val, param, signal, part as viewPart, editor, tempo } from '../workspace/context.js'
@@ -55,12 +55,15 @@ function track(plot, m, position, resolve, createHead) {
   const heads = []
   if (resolve) motion(plot, (info) => resolve(triggerAge(info, owner) >= 0 ? info.controls : null))
 
-  cursor(plot, (info, elapsed) => {
+  cursor(plot, (info, projected, sampled) => {
+    const elapsed = createHead ? sampled : projected
     let count = 0
     const show = (age, gate, beats, shift) => {
       if (age < 0) return
       const index = count++
       heads[index] ??= createHead ? createHead() : plot.handle('Time', 'locator')
+      // a fresh attack should appear on its first frame.
+      if (createHead) shift = Math.max(shift, -age / 2)
       const held = gate == null ? shift : Math.min(shift, Math.max(0, gate - age))
       const value = position(Math.max(0, age + shift), gate, info, beats + (held * tempo()) / 60000)
       heads[index](value, 0)
@@ -121,10 +124,11 @@ function follower(plot, shape) {
 }
 
 function editShape(g, m, shape, select) {
-  function show(key) {
+  function show(key, fine) {
     const p = param(m, key)
+    const value = (control) => control.format(control.value, fine)
     const caption =
-      key === 'd' ? 'D ' + p.format() + ' · S ' + param(m, 's').format() : p.name + ' ' + p.format()
+      key === 'd' ? 'D ' + value(p) + ' · S ' + value(param(m, 's')) : p.name + ' ' + value(p)
     g.text(caption)
   }
 
@@ -161,12 +165,14 @@ function editShape(g, m, shape, select) {
       const key = stageAt(shape(), q)
       select?.(key)
       const start = new Map()
-      show(key)
+      show(key, q.ev.shiftKey)
       $('.legend', g).classList.toggle('right', q.x < 0.5)
       const move = (name, amount) => {
         const p = param(m, name)
-        if (!start.has(name)) start.set(name, p.fraction())
-        editor.session.update(m, name, p.at(start.get(name) + amount))
+        // discard travel past a limit so reversing moves the handle immediately.
+        const position = clamp((start.get(name) ?? p.fraction()) + amount)
+        start.set(name, position - amount)
+        editor.session.update(m, name, p.at(position))
       }
       let resting = q.ev.pointerType === 'touch'
       const adjust = envelopeDrag(key, q.w, q.h, resting)
@@ -174,7 +180,7 @@ function editShape(g, m, shape, select) {
         if (resting && Math.hypot(point.dx * q.w, point.dy * q.h) < 5) return
         resting = false
         const field = adjust(point.dx * q.w, point.dy * q.h, point.ev.shiftKey, move)
-        show(field || key)
+        show(field || key, point.ev.shiftKey)
       }
     },
     (q, adjust) => adjust(q)

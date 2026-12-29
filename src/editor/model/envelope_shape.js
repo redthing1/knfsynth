@@ -66,7 +66,11 @@ export function stageAt(shape, { x, y, w, h }) {
   const decay = distance(a + d, s)
   const release = distance(pivot + r, bottom)
   const nearest = Math.min(attack, decay, release)
-  if (nearest <= 14) {
+  // leave the middle of short, nearly flat stages available to bend.
+  const length = x < a ? a : x < a + d ? d : pivot - a - d
+  const pixels = w * (nearest === release ? r : length)
+  const reach = Math.min(14, Math.max(3.5, pixels * 0.4))
+  if (nearest <= reach) {
     if (nearest === attack) return 'a'
     return nearest === decay ? 'd' : 'r'
   }

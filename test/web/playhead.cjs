@@ -50,6 +50,45 @@ test('The display moves between packets and stops if the audio clock stalls', ()
   assert.equal(clock.elapsed(510), 0)
 })
 
+test('a short attack never forecasts a peak past a key-up between packets', () => {
+  const clock = new Playhead()
+  const times = { a: 70, d: 1300, r: 1630 }
+  const shape = { a: 0.17, d: 0.32, r: 0.24 }
+  const at = (now, gate = null) =>
+    envelopePosition(clock.last + clock.sampled(now), gate, times, shape).x
+
+  clock.hear(0.012, 0, true)
+  const first = at(0)
+  // the key lifts at 32 ms. the next meter packet has yet to arrive.
+  assert.equal(at(33), first)
+  clock.hear(0.047, 50, true)
+  const next = at(50, 32)
+  assert.ok(next > first && next < shape.a * (32 / 70))
+  assert.ok(at(66, 32) > next)
+
+  const prior = at(100, 32)
+  clock.hear(0.082, 155, true)
+  assert.ok(at(155, 32) > prior)
+  clock.hear(0, 170, true)
+  assert.equal(at(170), 0)
+})
+
+test('flat stages stay bendable on a narrow graph with sub-millisecond times', () => {
+  const w = 144,
+    h = 77
+  const shape = envelopeShape(() => 0, () => 0)
+  const gate = releasePosition(shape)
+  const hit = (x, y) => stageAt(shape, { x, y, w, h })
+  assert.equal(hit(gate - 1 / w, bottom), 's')
+  assert.equal(hit(gate + shape.r / 2, bottom), 'releaseBend')
+  assert.equal(hit(gate + shape.r - 2 / w, bottom), 'r')
+
+  shape.s = top
+  assert.equal(hit(shape.a, top), 'a')
+  assert.equal(hit(shape.a + shape.d / 2, top), 'curve')
+  assert.equal(hit(shape.a + shape.d, top), 'd')
+})
+
 test('compact envelope edits have fine travel and decay and sustain can move together or alone', () => {
   const diagram = envelopeShape(
     () => 0.5,

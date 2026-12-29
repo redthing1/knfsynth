@@ -73,10 +73,11 @@ export function cursor(node, paint) {
 export function advanceCursors(time) {
   if (!latest) return false
   const elapsed = playhead.elapsed(time)
+  const sampled = playhead.sampled(time)
   let active = false
   for (const n of visible) {
     if (!n.cursor || !n.isConnected) continue
-    n.cursor(latest, elapsed)
+    n.cursor(latest, elapsed, sampled)
     active = true
   }
   if (active && playhead.running && elapsed < 50) return true
