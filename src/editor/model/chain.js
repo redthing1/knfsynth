@@ -1,4 +1,4 @@
-import { effects, labels, limits, mixers, stereoEffects } from '../../knf/patch/catalog.js'
+import { effects, labels, limits, mixers, sharedEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
 import { clean } from './cleanup.js'
 import { chainNodes, flattenStroke, parkedOutput, partOf, signalChain, uid, unique } from './patch.js'
@@ -128,7 +128,7 @@ function requirements(node) {
   const driven = drivers(nodes).size
   return {
     size: nodes.length,
-    stereo: nodes.some((m) => stereoEffects.includes(m.kind) || parkedOutput(m)),
+    stereo: nodes.some((m) => sharedEffects.includes(m.kind) || parkedOutput(m)),
     ...(driven ? { driven: true } : {})
   }
 }
@@ -167,7 +167,7 @@ function insert(p, owner, kind, options = {}, at) {
   const fx = owner?.fx || p.bus
   if (kind === 'groups') throw Error('Choose the inputs to group first')
   const root = owner?.kind === 'lane' ? locate(p, owner).root : fx
-  if (root !== p.bus && stereoEffects.includes(kind))
+  if (root !== p.bus && sharedEffects.includes(kind))
     throw Error(labels[kind] + ' needs the shared stereo output')
   const node = create(kind, uid(p), unique(chainNodes(root), labels[kind]), options)
   put(p, fx, node, at)

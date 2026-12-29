@@ -25,6 +25,7 @@ add_library(knf STATIC
   dsp/effects/resonator.cpp
   dsp/effects/string.cpp
   dsp/effects/room.cpp
+  dsp/effects/shifter.cpp
   dsp/sources/source.cpp
   dsp/sources/table_edit.cpp
   dsp/sources/table_reader.cpp

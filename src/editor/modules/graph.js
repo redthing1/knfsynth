@@ -12,6 +12,7 @@ import { bankOverview } from './partials/overview.js'
 import { transfer } from './drive.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
+import { shifter } from './shifter.js'
 import { stringBody } from './string.js'
 import { resonator } from './resonator/modes.js'
 import { room } from './room.js'
@@ -182,6 +183,7 @@ function chart(m) {
     lfo,
     map: mapping,
     chorus,
+    shifter,
     room,
     echo: delayPlot
   }[m.kind](m)

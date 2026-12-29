@@ -7,6 +7,7 @@ void check_effects();
 void check_compressor();
 void check_follower();
 void check_room();
+void check_shifter();
 void check_string();
 void check_bridge();
 void check_contact();
@@ -24,6 +25,7 @@ int main() {
   check_compressor();
   check_follower();
   check_room();
+  check_shifter();
   check_string();
   check_bridge();
   check_contact();

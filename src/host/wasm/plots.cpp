@@ -10,6 +10,7 @@
 #include "knf/dsp/effects/phase_match.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
+#include "knf/dsp/effects/shifter.hpp"
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/follower.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
@@ -307,6 +308,12 @@ const double* formant(double frequency, double rate) KNF_EXPORT(formant) {
     view[7 + i] = band.harmonic(first + stride * i);
   }
   return view.data();
+}
+
+const double* shifts() KNF_EXPORT(shifts) {
+  const auto [left, right] = dsp::frequency_offsets(read(module_kind::shifter));
+  result = {left, right};
+  return result.data();
 }
 
 const double* chorus(double phase) KNF_EXPORT(chorus) {

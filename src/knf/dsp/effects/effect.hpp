@@ -20,6 +20,7 @@ class compressor;
 struct compression_meter;
 class delay;
 class room;
+class shifter;
 class string_state;
 
 struct return_peaks {
@@ -86,6 +87,7 @@ class effect {
       chorus,
       compressor,
       delay,
+      shifter,
       room>
       states;
 

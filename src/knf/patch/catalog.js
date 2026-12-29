@@ -676,6 +676,21 @@ const defs = {
     on: toggle,
     level: range('Level', 100)
   },
+  shifter: {
+    on: toggle,
+    shift: number('Shift', 4, -900, 900, 'Hz', 900, {
+      digits: 2,
+      centerScale: 1,
+      excursion: () => 8
+    }),
+    spread: number('Spread', 1.2, -60, 60, 'Hz', 60, {
+      digits: 2,
+      centerScale: 0.5,
+      excursion: () => 3
+    }),
+    feedback: number('Feedback', 0, -70, 70, '%', 100, { digits: 1 }),
+    mix: range('Mix', 40)
+  },
   chorus: {
     on: toggle,
     type: choice('Voices', ['Single', 'Trio'], 1),
@@ -795,6 +810,7 @@ const labels = {
   string: 'String',
   drive: 'Drive',
   compressor: 'Compressor',
+  shifter: 'Frequency Shifter',
   chorus: 'Chorus',
   room: 'Room',
   parallel: 'Parallel',
@@ -954,9 +970,10 @@ const shapes = {
 }
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
-const voiceEffects = [...filterEngines, 'body', 'string', 'drive']
-const stereoEffects = ['compressor', 'chorus', 'echo', 'room']
-const effects = [...voiceEffects, ...stereoEffects]
+const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'shifter']
+const sharedEffects = ['compressor', 'chorus', 'echo', 'room']
+const stereoEffects = [...sharedEffects, 'shifter']
+const effects = [...voiceEffects, ...sharedEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)
 // Reusing a definition object declares a common parameter. Identical
 // spellings alone (two unrelated "type" choices, for instance) don't.
@@ -1029,6 +1046,7 @@ export {
   effectsFor,
   mixers,
   stereoEffects,
+  sharedEffects,
   filterEngines,
   ratioStops,
   ringingFilters,

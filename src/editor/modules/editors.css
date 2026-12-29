@@ -887,13 +887,13 @@
   stroke: var(--knf-green);
 }
 
-.plot.chorus .left {
+.plot:is(.chorus, .offsets) .left {
   --side: var(--knf-green);
 }
-.plot.chorus .right {
+.plot:is(.chorus, .offsets) .right {
   --side: var(--knf-blue);
 }
-.chorus .ear {
+:is(.chorus, .offsets) .ear {
   position: absolute;
   color: var(--side);
   font-size: 10px;
@@ -905,14 +905,26 @@
 .chorus .ear.right {
   top: 63%;
 }
-.plot.chorus .sweep {
+.plot:is(.chorus, .offsets) .sweep {
   stroke: var(--side);
   stroke-width: 3px;
   opacity: 0.28;
 }
-.plot.chorus .taps {
+.plot:is(.chorus, .offsets) .taps {
   stroke: var(--side);
   stroke-width: 2.6px;
+}
+.plot.offsets svg {
+  left: 78px;
+  width: calc(100% - 78px);
+}
+.offsets .ear {
+  top: 25%;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.offsets .ear.right {
+  top: 75%;
 }
 .plot.room .reflections {
   stroke: var(--ink);

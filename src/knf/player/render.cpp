@@ -274,7 +274,7 @@ activity renderer::render(
     return activity::waiting;
   }
 
-  audio.stereo = timing.stereo;
+  audio.stereo = timing.stereo || layer.stereo_inserts;
   audio.left.clear(time.frames);
   audio.copy_count = unsigned(layer.copies.size());
   for (auto& copy : audio.copies()) {

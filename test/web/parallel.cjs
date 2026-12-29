@@ -39,6 +39,20 @@ function strike(drum = false) {
   return { patch, part, pad }
 }
 
+test('a stereo insert on a single mono layer has independent sides and a wet tap', () => {
+  const { patch, part } = strike()
+  const fx = insert(patch, part, 'shifter', { shift: 7, spread: 10, mix: 0 })
+  assert.deepEqual(math.shifts(fx), [-3, 17])
+  const { samples, right } = play(patch)()
+  assert.deepEqual(samples, right)
+  const wet = play(patch, fx, 'wet')()
+  assert.ok(difference(wet.samples, wet.right) > 0.001)
+  fx.mix = 100
+  const full = play(patch)()
+  assert.ok(difference(full.samples, full.right) > 0.001)
+  assert.ok(difference(full.samples, samples) > 0.001)
+})
+
 test('editing the dry path keeps the same hit through bypass and a filter change', () => {
   const { patch, part } = strike()
   const stage = insert(patch, part, 'parallel')

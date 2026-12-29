@@ -307,6 +307,8 @@ function dials(m, big) {
       return ['size', 'decay', 'damp', 'mix']
     case 'chorus':
       return ['rate', 'depth', 'spread', 'mix']
+    case 'shifter':
+      return ['shift', 'spread', 'feedback', 'mix']
     case 'echo':
       return ['time', 'feedback', 'tone', 'width', 'mix']
   }

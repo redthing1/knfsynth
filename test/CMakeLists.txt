@@ -30,6 +30,7 @@ add_executable(knf_test
   knf/compressor.cpp
   knf/follower.cpp
   knf/room.cpp
+  knf/shifter.cpp
   knf/string.cpp
   knf/bridge.cpp
   knf/contact.cpp

@@ -174,6 +174,7 @@ struct path {
   std::vector<pitch_link> tuning;
   input_layout inputs;
   unsigned taps{}, amp_index{};
+  bool stereo_inserts{};
   std::vector<insert> inserts;
 
   explicit path(const part& p) : data(p), amp(p.amp), inputs(p.inserts) {}

@@ -46,7 +46,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
       const auto kind = stage.module.kind();
       const bool mixer = is_mixer(kind);
       const bool allowed = lanes ? kind == module_kind::lane : mixer || is_effect(kind);
-      if (count == limit || !allowed || (owner && stereo_only(kind))) {
+      if (count == limit || !allowed || (owner && shared_only(kind))) {
         return false;
       }
       if (kind == module_kind::groups) {
@@ -90,6 +90,9 @@ bool program::build_chain(insert_chain& stages, path* owner) {
     auto& stage = *order[i].stage;
     auto& model = stage.module;
     auto& effect = plan.emplace_back(model, order[i].extent);
+    if (owner && stereo_effect(model.kind())) {
+      owner->stereo_inserts = true;
+    }
     if (!owner && (has_motion_output(model.kind()) || stage.parked_output)) {
       movements.outputs.push_back({model.id, i});
     }

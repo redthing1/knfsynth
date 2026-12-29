@@ -89,12 +89,18 @@ class nyquist_guard {
   std::array<double, denominator.size() - 1> state{};
 
 public:
-  double process(double x) noexcept {
-    const double y = numerator[0] * x + state[0];
+  struct coefficients {
+    std::array<double, numerator.size()> b, a;
+  };
+  static constexpr coefficients full{numerator, denominator};
+
+  double process(double x, const coefficients& filter = full) noexcept {
+    const auto& [b, a] = filter;
+    const double y = b[0] * x + state[0];
     for (unsigned i = 1; i < state.size(); ++i) {
-      state[i - 1] = numerator[i] * x - denominator[i] * y + state[i];
+      state[i - 1] = b[i] * x - a[i] * y + state[i];
     }
-    state.back() = numerator.back() * x - denominator.back() * y;
+    state.back() = b.back() * x - a.back() * y;
     return y;
   }
 

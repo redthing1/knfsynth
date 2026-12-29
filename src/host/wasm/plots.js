@@ -333,6 +333,11 @@ export function plots(api) {
     filterStage,
     filterReference,
     echo,
+    shifts(m) {
+      set('shifter', m)
+      const at = api.shifts() / 8
+      return [values[at], values[at + 1]]
+    },
     chorus,
     room,
     spectrum,

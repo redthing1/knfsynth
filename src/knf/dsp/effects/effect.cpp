@@ -6,6 +6,7 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
+#include "knf/dsp/effects/shifter.hpp"
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/signal.hpp"
 
@@ -97,6 +98,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<delay>(count);
   } else if (kind == module_kind::room) {
     states.prepare<room>(count);
+  } else if (kind == module_kind::shifter) {
+    states.prepare<shifter>(count);
   } else if (kind == module_kind::string) {
     states.prepare<string_state>(count);
   } else if (kind == module_kind::body) {

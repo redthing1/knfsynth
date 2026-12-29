@@ -185,7 +185,7 @@ private:
         }
         const bool preview =
             here &&
-            ((listen.outlet == dsp::stereo_block::wet_outlet && stereo_only(spec.kind())) ||
+            ((listen.outlet == dsp::stereo_block::wet_outlet && stereo_effect(spec.kind())) ||
              (listen.outlet == dsp::compressor::detector_outlet &&
               spec.kind() == module_kind::compressor));
         const bool ring = here && spec.kind() == module_kind::body && listen.outlet &&
