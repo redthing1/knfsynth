@@ -118,7 +118,10 @@ public:
   }
 
   pass at_span(table_pull clock) const noexcept {
-    return available(clock.harmonics(room));
+    // once the moving band contains the entire drawing, a second
+    // reconstruction could only differ by the interpolation error.
+    const auto part = available(clock.harmonics(room));
+    return part.first()->harmonics >= waves.bandwidth() ? nominal : part;
   }
 
   double highest() const noexcept {

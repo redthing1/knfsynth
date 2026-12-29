@@ -132,22 +132,26 @@ wavetable::interval wavetable::at(double position, unsigned index) const noexcep
   const auto end = frames.begin() + lane.end;
   const auto right =
       std::upper_bound(begin, end, position, [](double x, const key& k) { return x < k.at; });
+  const auto fixed = [](const key& k, double first, double last) {
+    return interval{k.wave->data.data(), nullptr, first, last, nullptr, k.wave->highest};
+  };
   if (right == begin) {
-    return {right->wave->data.data(), nullptr, 0, right->at};
+    return fixed(*right, 0, right->at);
   }
   const auto& left = right[-1];
   const auto* wave = left.wave->data.data();
   if (right == end) {
-    return {wave, nullptr, left.at, 1};
+    return fixed(left, left.at, 1);
   }
   if (kind == mode::step) {
     const double split = left.at + .5 * (right->at - left.at);
     if (position > split) {
-      return {right->wave->data.data(), nullptr, std::nextafter(split, right->at), right->at};
+      return fixed(*right, std::nextafter(split, right->at), right->at);
     }
-    return {wave, nullptr, left.at, split};
+    return fixed(left, left.at, split);
   }
-  return {wave, right->wave->data.data(), left.at, right->at, left.correction.get()};
+  const auto highest = std::max(left.wave->highest, right->wave->highest);
+  return {wave, right->wave->data.data(), left.at, right->at, left.correction.get(), highest};
 }
 
 } // namespace knf

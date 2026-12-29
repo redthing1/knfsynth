@@ -33,9 +33,16 @@ class table_scan {
     if (waves.interpolation() != table_mode::step) {
       return waves.at(x, row);
     }
-    const auto* old = waves.at(from, row).first;
-    const auto* next = from == to ? old : waves.at(to, row).first;
-    return {old, old == next ? nullptr : next, 0, 1};
+    const auto old = waves.at(from, row);
+    const auto next = from == to ? old : waves.at(to, row);
+    return {
+        old.first,
+        old.first == next.first ? nullptr : next.first,
+        0,
+        1,
+        nullptr,
+        std::max(old.highest, next.highest)
+    };
   }
 
   void locate(double x, double y) noexcept {
@@ -462,8 +469,8 @@ private:
     const auto* band = pass.band;
     const auto* lowest = sweep ? sweep : pass.first();
     if (pull.active()) {
-      const auto band = pull.radius.step > 0 ? pitch.at_span(pull(0)) : pitch.moving;
-      lowest = std::min(lowest, band.first());
+      const auto narrowest = pull.radius.step > 0 ? pitch.at_span(pull(0)) : pitch.moving;
+      lowest = std::min(lowest, narrowest.first());
     }
     const bool varies = lowest != pass.first();
     const bool group_only = !varies && isolated(pass);
@@ -496,8 +503,9 @@ private:
     origin = first;
     if (balance_moves) {
       // the balance still moves. keep reading both halves of the prepared row.
+      const auto highest = bandwidth();
       rows = {0, 0, 0, 1};
-      lower = {samples.data(), nullptr, 0, 1};
+      lower = {samples.data(), nullptr, 0, 1, nullptr, highest};
       return;
     }
 
@@ -537,6 +545,10 @@ private:
     const double t = rows.first == rows.second ? 0 : (y - rows.start) / (rows.end - rows.start);
     const double b = t ? follow(upper, rows.second, x) : 0;
     return {a, b, t, odd(i)};
+  }
+
+  unsigned bandwidth() const noexcept {
+    return rows.first == rows.second ? lower.highest : std::max(lower.highest, upper.highest);
   }
 
   bool isolated(const table_bands::pass& pass) const noexcept {
@@ -651,6 +663,15 @@ private:
     // a span change moves the band edge on the same ramp as the clock.
     const auto& band = pull.radius.step ? pitch.at_span(clock) : pitch.moving;
     if (band.band == pitch.nominal.band && band.blend == pitch.nominal.blend) {
+      return read_at<n>(frame, moved, spread);
+    }
+
+    // a bright drawing elsewhere in the grid needn't force two reads
+    // when every partial under the current cursor can move.
+    if (position.step || height.step) {
+      at(frame);
+    }
+    if (!sweep && band.first()->harmonics >= bandwidth()) {
       return read_at<n>(frame, moved, spread);
     }
 

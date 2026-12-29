@@ -62,6 +62,7 @@ public:
     const float* second;
     double start, end;
     const residual* correction{};
+    unsigned highest{};
 
     double mix(double x) const noexcept {
       return second ? (x - start) / (end - start) : 0;
