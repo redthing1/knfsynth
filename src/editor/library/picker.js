@@ -111,7 +111,7 @@ export function picker(library, preferences, actions, add) {
   function result(index) {
     const entry = matches[index]
     const variation = entry.ingredients.length > 1 ? 'A / B' : ''
-    const label = entry.detail ?? (folder.category ? variation : entry.category)
+    const label = entry.detail ?? entry.style ?? (folder.category ? variation : entry.category)
     const name = item(entry.title, label, () => choose(index, true, true))
     if (entry.detail)
       mark(name, [entry.title, label, entry.category, entry.filename].filter(Boolean).join(' · '))

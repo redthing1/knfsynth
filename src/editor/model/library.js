@@ -1,6 +1,7 @@
 import { audioLinks, labels } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { media } from './material.js'
+import { meterOf, signature } from './meter.js'
 import { sourceTree } from './oscillators.js'
 import { copy, chainNodes } from './patch.js'
 
@@ -19,6 +20,12 @@ export function initialSound(device) {
 function ingredients(p) {
   const words = new Set()
   words.add(p.name)
+  if (p.seq.events.length) {
+    for (const bar of meterOf(p.seq)) {
+      words.add(signature(bar))
+      words.add(bar.groups.join('+'))
+    }
+  }
   for (const pad of p.pads) {
     words.add(pad.name)
     words.add(pad.main)

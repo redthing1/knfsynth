@@ -181,6 +181,15 @@ test('the browser tree scopes both instruments and keeps open edits outside fact
   )
 })
 
+test('style and meter narrow results within a broad family', () => {
+  const entries = collection(new Map(), null, 'Drum')
+  const find = (category, query, key) =>
+    matching(entries, { category, query }).some((item) => item.key === key)
+  assert.ok(find('Electronic', 'psychedelic 7/8 3+2+2', 'mirage'))
+  assert.ok(find('Breakbeats', 'liquid dnb', 'nightFerry'))
+  assert.ok(!find('Breakbeats', 'liquid dnb', 'mirage'))
+})
+
 test('narrowing a large bank by favourite, category and name never opens patches', () => {
   const entries = Array.from({ length: 900 }, (_, i) => ({
     ...library.get('init'),

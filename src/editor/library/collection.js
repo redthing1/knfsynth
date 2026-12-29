@@ -181,6 +181,8 @@ export function matching(
       entry.title,
       entry.device,
       entry.category,
+      entry.style,
+      entry.style?.replaceAll('-', ''),
       entry.bank,
       entry.favorite,
       entry.filename,
