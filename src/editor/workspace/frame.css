@@ -894,6 +894,18 @@ body {
   justify-content: space-between;
   padding-inline: 6px 4px;
 }
+.knf .send-picker .fx-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
+}
+.send-picker .send-amount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.knf .send-picker .hear-as {
+  gap: 4px;
+  color: var(--knf-quiet);
+}
 .knf .move-picker {
   width: 334px;
   max-width: 100%;

@@ -85,6 +85,39 @@ function choice(session, owner, name, apply, path) {
   }
 }
 
+// the return is part of the candidate, including its wet path and any
+// stroke-specific power. auditioning must not reserve ids in the live patch.
+export function sendChoice(s, parts, input, { lane, kind }) {
+  const first = parts.find((b) => b.pad === s.pad) || parts[0]
+  const existing = lane && parts.every((b) => groups.feed(b, lane, input))
+  const title = lane ? 'Send to ' + lane.name : 'Add ' + labels[kind] + ' send'
+
+  function apply(p) {
+    const target = lane
+      ? lookup(p, lane.id)
+      : groups.addReturn(p, labels[kind] + ' return', [], kind)
+    let selected
+    for (const part of parts) {
+      const b = p.parts.find((b) => b.id === part.id)
+      const wire =
+        groups.feed(b, target, input) || s.localize(groups.send(p, b, target, input), b.pad, p)
+      if (part === first) selected = wire
+    }
+    return selected
+  }
+
+  return {
+    current: !!existing,
+    hear(isolate) {
+      let send
+      const result = preview(s, first, (p) => (send = apply(p)))
+      if (isolate) result.monitor = send.to
+      return result
+    },
+    commit: () => (existing ? groups.feed(first, lane, input) : s.edit(title, apply))
+  }
+}
+
 export function modulationChoice(s, kind, to, key, amount) {
   return choice(
     s,

@@ -12,6 +12,7 @@ const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
 const {
   sourceChoice,
+  sendChoice,
   exchangeChoice,
   insertOptions,
   insertChoice,
@@ -21,6 +22,52 @@ const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 
 const sound = (key) => new Session(library.get(key).open().patch)
+
+test('a new send previews either its return or the mix and commits exactly that path', () => {
+  const s = sound('init')
+  const b = s.p.parts[0]
+  const before = copy(s.p)
+  const add = sendChoice(s, [b], {}, { kind: 'echo' })
+  const full = add.hear()
+  const wet = add.hear(true)
+  assert.deepEqual(s.p, before)
+  assert.deepEqual(wet.patch, full.patch)
+  assert.equal(full.monitor, undefined)
+
+  const send = add.commit()
+  assert.deepEqual(s.p, full.patch)
+  assert.equal(wet.monitor, send.to)
+  const lane = groups.targets(s.p).find((lane) => lane.id === send.to)
+  assert.equal(lane.fx[0].mix, 100)
+  const current = sendChoice(s, [b], {}, { lane })
+  assert.equal(current.current, true)
+  assert.equal(current.commit(), send)
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('a source send can audition and join a return on just the alternate stroke', () => {
+  const s = sound('kit')
+  const b = s.p.parts.find((b) => b.name === 'Wires')
+  const to = groups.addReturn(s.p, 'Room', [], 'room')
+  s.select(b.pad, 'B')
+  const start = copy(s.p)
+  const from = b.sources[0].id
+  const add = sendChoice(s, [b], { from }, { lane: to })
+  const trial = add.hear(true)
+  assert.equal(trial.scope, 'B')
+  assert.equal(trial.pad.id, b.pad)
+  assert.equal(trial.monitor, to.id)
+  assert.deepEqual(s.p, start)
+  const wire = add.commit()
+  assert.equal(wire.from, from)
+  assert.deepEqual(s.p, trial.patch)
+  assert.equal(s.val(wire, 'on'), 1)
+  s.select(b.pad, 'A')
+  assert.equal(s.val(wire, 'on'), 0)
+  s.undo()
+  assert.deepEqual(s.p, start)
+})
 
 test('Shimmer auditions, edits and undoes as a Room with one processor in its tail', () => {
   const s = sound('init')

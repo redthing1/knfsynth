@@ -33,6 +33,14 @@ export function sendPorts(b) {
   })
 }
 
+export function sendInputs(b) {
+  const last = groups.origin(b, {})
+  const hint = b.fx.length ? 'After ' + last.name : ''
+  const taps = sendPorts(b)
+  if (b.fx.length && taps.length) taps[0].hint = 'Before FX'
+  return [{ input: {}, name: 'Part out', hint }, ...taps]
+}
+
 export function openPort(m, band = false) {
   if (m.kind === 'table' && (band || separated(m)) && hasBand(m)) {
     return openField(m.id, band ? 'groupClock' : 'clock')

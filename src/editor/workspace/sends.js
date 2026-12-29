@@ -1,16 +1,14 @@
-import { labels, stereoEffects } from '../../knf/patch/catalog.js'
-import { menu } from '../fabric/controls.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { remove } from '../model/compose.js'
 import { groups } from '../model/groups.js'
 import { editor, get, partName, part, strokeLabel, val, sendName, sourceName } from './context.js'
 import { number } from './controls.js'
-import { editGroup } from './group_picker.js'
+import { chooseSend } from './send_picker.js'
+import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
-import { openPort, sendPorts } from './ports.js'
+import { openPort, sendInputs } from './ports.js'
 import { live } from './live.js'
-import { say } from './messages.js'
 import { open } from './navigation.js'
 
 export function openSender(send) {
@@ -18,70 +16,21 @@ export function openSender(send) {
   openPort(source, send.outlet === 'band')
 }
 
-function connect(parts, origin, lane, kind) {
-  const s = editor.session
-  try {
-    const name = lane ? 'Send to ' + lane.name : 'Add ' + labels[kind] + ' send'
-    const send = s.edit(name, (p) => {
-      const target = lane || groups.addReturn(p, labels[kind] + ' return', [], kind)
-      let first
-      for (const b of parts) {
-        const wire =
-          groups.feed(b, target, origin) || s.localize(groups.send(p, b, target, origin), b.pad)
-        first ??= wire
-      }
-      return first
-    })
-    open(kind ? get(send.to).fx[0].id : send.id)
-  } catch (error) {
-    say(error.message)
-  }
-}
-
-function destinations(parts, origin) {
-  const s = editor.session
-  const p = s.p
-  const items = []
-  for (const lane of groups.targets(p)) {
-    const available = parts.filter((b) => origin.from || b.output !== lane.id)
-    if (!available.length) continue
-    const current = available.every((b) => groups.feed(b, lane, origin))
-    items.push(
-      cmd(
-        lane.name,
-        () => {
-          if (current) open(groups.feed(available[0], lane, origin).id)
-          else connect(available, origin, lane)
-        },
-        current ? 'check' : ''
-      )
-    )
-  }
-  const end = groups.returnStage(p)
-  if (groups.canAdd(p, 1, end))
-    for (const kind of stereoEffects)
-      items.push(cmd('New ' + labels[kind], () => connect(parts, origin, null, kind)))
-  if (groups.canAdd(p, 0, end)) {
-    const options = origin.from ? { taps: [{ part: parts[0], input: origin }] } : { copies: parts }
-    items.push(cmd('New return…', () => editGroup(null, { ...options, end: true })))
-  }
-  return items
-}
-
 export function sendAction(parts, origin = {}) {
   const s = editor.session
   const local = s.local && parts.some((b) => s.applies(b))
   const what = sourceName(origin)
   const label = 'Send ' + (what ? what + ' ' : '') + 'to…' + (local ? ' · ' + strokeLabel(s) : '')
-  return cmd(label, (anchor) => {
-    const items = destinations(parts, origin)
-    if (items.length) openCommands(anchor, label, items)
-    else say('No free returns')
-  })
+  return cmd(label, (anchor) => chooseSend(anchor, parts, origin))
 }
 
 export function sendButton(b) {
-  return menu('Send from ' + partName(b), () => destinations([b], {}), '+ Send')
+  return pickerButton(
+    'Send from ' + partName(b),
+    '+ Send',
+    (anchor) => chooseSend(anchor, [b]),
+    'key'
+  )
 }
 
 function changeInput(send, source) {
@@ -95,14 +44,11 @@ function changeInput(send, source) {
 
 function inputChoices(b, send, lane) {
   const items = []
-  function add(input) {
+  for (const { input, name, hint } of sendInputs(b)) {
     const current = groups.feed(b, lane, input)
-    if ((current && current !== send) || (!input.from && lane.id === b.output)) return
-    const name = sourceName(input) || partName(b)
-    items.push(cmd(name, () => changeInput(send, input), current ? 'check' : ''))
+    if ((current && current !== send) || (!input.from && lane.id === b.output)) continue
+    items.push({ ...cmd(name, () => changeInput(send, input)), hint, current: !!current })
   }
-  add({})
-  for (const { input } of sendPorts(b)) add(input)
   return items
 }
 
@@ -120,7 +66,7 @@ export function sendActions(m) {
       listen(m.id)
     ),
     cmd((mute ? 'Mute' : 'Enable') + ' send' + scope, () => s.update(m, 'on', mute ? 0 : 1)),
-    cmd('Input · ' + (sourceName(m) || partName(b)) + both, (anchor) =>
+    cmd('Input · ' + (sourceName(m) || 'Part out') + both, (anchor) =>
       openCommands(anchor, 'Send from', inputChoices(b, m, lane))
     ),
     cmd('Open ' + who, () => openSender(m)),
