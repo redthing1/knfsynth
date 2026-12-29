@@ -230,6 +230,33 @@
   justify-content: space-between;
   gap: 4px;
 }
+.contour-fields:has(.trigger-fields:not([hidden])) {
+  flex-wrap: wrap;
+}
+.knf .mod-mid:has(.trigger-fields:not([hidden])) {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  row-gap: 5px;
+}
+.trigger-fields {
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+  gap: 6px;
+  --knf-number-width: 48px;
+}
+.knf .trigger-threshold {
+  gap: 7px;
+  flex: 1;
+}
+.knf .trigger-threshold .kf-rail::before {
+  right: 0;
+  background: var(--knf-subtle);
+  transform: scaleX(var(--peak, 0));
+  transform-origin: left;
+}
+.knf .trigger-threshold.fired .kf-rail::before {
+  background: var(--ink);
+}
 .contour-body .contour-fields,
 .time-values:has(.contour-fields) {
   container-type: inline-size;

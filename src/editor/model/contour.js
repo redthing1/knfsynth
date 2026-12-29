@@ -1,4 +1,4 @@
-import { contourModes, defs, limits, scansContour } from '../../knf/patch/catalog.js'
+import { contourModes, defs, limits, scansContour, drivenContour } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { clamp } from './patch.js'
 import { noteName, quarter } from './timing.js'
@@ -108,7 +108,7 @@ function snap(m, at, pixels) {
 
 // keep a short release editable even for a long travel. the time view
 // shows both sections on the actual clock.
-const releases = (m) => !m.lift && !scansContour(m)
+const releases = (m) => !m.lift && !drivenContour(m)
 const heldWidth = (m) => (releases(m) ? 0.69 : 1)
 const sections = (m) => (releases(m) ? ['held', 'release'] : ['held'])
 const width = (m, section) => (section === 'held' ? heldWidth(m) : 1 - heldWidth(m))

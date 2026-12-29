@@ -1,5 +1,5 @@
 import { math } from '../../host/wasm/module.js'
-import { envelopes, labels, scansContour } from '../../knf/patch/catalog.js'
+import { envelopes, labels, drivenContour } from '../../knf/patch/catalog.js'
 import { contourControls } from '../modules/contour.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, pressed, short, cmd } from '../fabric/elements.js'
@@ -222,7 +222,7 @@ function timeRow(m, b) {
   if (mod) tint(r, m)
   if (contour)
     live(r, (n) => {
-      n.hidden = scansContour(m)
+      n.hidden = drivenContour(m)
     })
   return r
 }
@@ -282,7 +282,7 @@ function timeline() {
     })
     if (envs.length) {
       const title = live(head('time-sub', 'Modulation'), (n) => {
-        n.hidden = envs.every(scansContour)
+        n.hidden = envs.every(drivenContour)
       })
       block.append(title, ...envs.map((m) => timeRow(m)))
     }

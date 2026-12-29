@@ -4,7 +4,9 @@ import {
   delayTaps,
   tapKeys,
   motionProcessors,
+  drivenContour,
   scansContour,
+  triggersContour,
   defs,
   stackControls,
   stackTunes,
@@ -25,6 +27,14 @@ import { bipolar, motionSource } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (m.kind === 'contour') {
+    if (key === 'seek' && !drivenContour(m)) return 'Scan or Trigger'
+    if ((key === 'gap' || key === 'threshold') && !triggersContour(m)) return 'Trigger'
+    if (key === 'time' && scansContour(m)) return 'Travel'
+    if (key === 'r' && (drivenContour(m) || m.lift)) return 'Release'
+  }
+  if (m.kind === 'hold' && ['trigger', 'gap', 'threshold'].includes(key) && m.clock !== 1)
+    return 'Trigger'
   if (m.kind === 'take') {
     const clock = s.val(m, 'clock')
     if (key === 'seek' && clock !== grainRead && clock !== orbitRead) return 'Grains or Orbit'

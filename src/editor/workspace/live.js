@@ -1,6 +1,6 @@
 import { Playhead } from '../model/playhead.js'
 import { idleScan } from '../model/route_motion.js'
-import { scansContour } from '../../knf/patch/catalog.js'
+import { drivenContour, triggersContour } from '../../knf/patch/catalog.js'
 import { $$ } from '../fabric/elements.js'
 import { editor, part, pressure, signal, tempo, wheel } from './context.js'
 
@@ -61,16 +61,18 @@ export function controllersChanged() {
   for (const n of visible) if (n.isConnected) n.scan?.()
 }
 
-export function trackScan(node, m, show) {
+export function trackContourInput(node, m, show) {
   if (m.kind !== 'contour') return
   const update = (info = editor.audio?.info) => {
-    if (!scansContour(m) || !m.on || info?.preview) return show()
-    if (!info?.count) {
+    if (!drivenContour(m) || !m.on || info?.preview) return show()
+    const triggered = triggersContour(m)
+    if (!triggered && !info?.count) {
       const values = { pressure: pressure.value / 127, wheel: wheel.value / 127 }
       return show(idleScan(editor.session, m, values))
     }
-    if (info.x[m.id] == null) return show()
-    const x = signal(m, 'seek', info.controls) * 0.01
+    if (!info || (!triggered && info.x[m.id] == null)) return show()
+    const x = triggered ? info.cursor?.[m.id] : signal(m, 'seek', info.controls) * 0.01
+    if (x == null) return show()
     const read = (id) => (id === 'pressure' ? info.notePressure : info.x[id])
     show({ x, read }, info)
   }

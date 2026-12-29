@@ -4,6 +4,7 @@ import { div, mark, row, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
+import { triggerFields } from '../modules/trigger.js'
 import { inputButton } from '../workspace/assignments.js'
 import { signal, tempo, val } from '../workspace/context.js'
 import { choice, dragAxis, listenInput, number, pair, plotField } from '../workspace/controls.js'
@@ -102,24 +103,25 @@ function input(m, key) {
   return row('extras combine-input', span('pair-name', label), button, field)
 }
 
-function capture(m) {
+function capture(m, display) {
   const period = row('tempo', choice(m, 'division', { arrows: false }))
   const trigger = input(m, 'trigger')
-  const threshold = pair(m, 'threshold', 'Edge')
-  const group = div('mini-fields capture', period, trigger, threshold)
-  return live(group, () => {
+  const group = div('mini-fields capture', period, trigger)
+  const edge = triggerFields(m)
+  return live(row('mod-mid', display, group, edge), () => {
     const clock = val(m, 'clock')
     group.hidden = clock === 2
     period.hidden = clock !== 0
-    trigger.hidden = threshold.hidden = clock !== 1
+    trigger.hidden = edge.hidden = clock !== 1
   })
 }
 
 export function responsePanel(m) {
   const graph = response(m)
   if (m.kind !== 'follower') {
-    const times = m.kind === 'slew' ? div('mini-fields', pair(m, 'a'), pair(m, 'r')) : capture(m)
-    return row('mod-mid', div('display', graph, input(m, 'level')), times)
+    const display = div('display', graph, input(m, 'level'))
+    if (m.kind === 'hold') return capture(m, display)
+    return row('mod-mid', display, div('mini-fields', pair(m, 'a'), pair(m, 'r')))
   }
   const attack = pair(m, 'a')
   const width = pair(m, 'window')

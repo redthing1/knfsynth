@@ -1,4 +1,4 @@
-import { scansContour } from '../../knf/patch/catalog.js'
+import { scansContour, triggersContour } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { div, row, mark, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
@@ -11,11 +11,12 @@ import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
 import { choice, drag, number } from '../workspace/controls.js'
 import { inputButton } from '../workspace/assignments.js'
-import { live, trackScan } from '../workspace/live.js'
+import { live, trackContourInput } from '../workspace/live.js'
 import { beatMenu } from './beats.js'
 import { positionText, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
 import { read } from '../workspace/readout.js'
 import { envelope } from './envelope.js'
+import { triggerFields } from './trigger.js'
 
 const y = (level) => 0.91 - 0.82 * level
 const { heldWidth, sections, width, x } = contour
@@ -102,7 +103,7 @@ function paint(plot, m) {
   const line = plot.trace()
   const handles = []
   const position = plot.handle('Position', 'locator')
-  const scan = trackScan(plot, m, (point) => position(point?.x ?? -1, 0))
+  const scan = trackContourInput(plot, m, (point) => position(point?.x ?? -1, 0))
   live(plot, () => {
     const split = heldWidth(m)
     const start = m.line.held[m.line.loop].at * split * 360
@@ -218,13 +219,26 @@ function controls(m) {
   })
   const lift = row('pair', choice(m, 'lift', { arrows: false }), release)
   const position = number(m, 'seek')
-  const { button } = inputButton(m, 'seek', position, 'Position')
-  const input = row('contour-input', button, span('pair-name', 'Position'), position)
-  const fields = row('contour-fields', choice(m, 'mode', { arrows: false }), travel, lift, input)
+  const { button } = inputButton(m, 'seek', position, 'Input')
+  const label = span('pair-name', 'Position')
+  const input = row('contour-input', button, label, position)
+  const edge = triggerFields(m)
+  const fields = row(
+    'contour-fields',
+    choice(m, 'mode', { arrows: false }),
+    travel,
+    lift,
+    input,
+    edge
+  )
   return live(fields, () => {
     const scan = scansContour(m)
-    travel.hidden = lift.hidden = scan
-    input.hidden = !scan
+    const trigger = triggersContour(m)
+    travel.hidden = scan
+    lift.hidden = scan || trigger
+    input.hidden = !scan && !trigger
+    edge.hidden = !trigger
+    label.hidden = !scan
   })
 }
 

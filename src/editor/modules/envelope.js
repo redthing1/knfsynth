@@ -1,4 +1,4 @@
-import { scansContour } from '../../knf/patch/catalog.js'
+import { drivenContour } from '../../knf/patch/catalog.js'
 import { $, div, row, span, gap } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
@@ -36,7 +36,7 @@ function start(m) {
   field.title = 'Start with the key or the part'
   if (m.kind === 'contour')
     live(field, (node) => {
-      node.hidden = scansContour(m)
+      node.hidden = drivenContour(m)
     })
   return field
 }
@@ -73,7 +73,7 @@ function track(plot, m, position, resolve, createHead) {
       const value = position(Math.max(0, age + shift), gate, info, beats + (held * tempo()) / 60000)
       heads[index](value, 0)
     }
-    if (info.count && !scansContour(m)) {
+    if (info.count && !drivenContour(m)) {
       if (amp) {
         const age = triggerAge(info, owner)
         if (age >= 0) show(age, info.timing[owner.id].gate, info.beats, elapsed)
