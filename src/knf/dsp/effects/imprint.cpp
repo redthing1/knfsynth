@@ -80,11 +80,14 @@ void imprint::analyse(std::span<const float> samples, double rate, double decay)
 void imprint::update(const control_values& m, bool external) noexcept {
   const double peak = measure();
   const double follow = m.motion() * .01;
+  const double morph = m.morph() * .01;
   const double detail = m.depth() * .01;
   const double shift = m.shift() / imprint_step;
   imprint_curve shape;
   for (unsigned i = 0; i < shape.size(); ++i) {
-    shape[i] = std::lerp(m[imprint_bands[i].key], meter.source[i], follow);
+    const auto& point = imprint_bands[i];
+    const double held = std::lerp(m[point.key], m[point.to], morph);
+    shape[i] = std::lerp(held, meter.source[i], follow);
   }
   auto& curve = meter.output;
   // Glide in dB. Averaging linear boosts and cuts would turn a shape

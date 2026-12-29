@@ -158,6 +158,7 @@ const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
 export const imprintStep = 4
 export const imprintBands = Array.from({ length: 25 }, (_, i) => ({
   key: 'band' + (i + 1),
+  to: 'toBand' + (i + 1),
   hz: 62.5 * 2 ** ((i * imprintStep) / 12)
 }))
 const eqShapes = { bell: 'Bell', low: 'Low shelf', high: 'High shelf' }
@@ -961,11 +962,18 @@ const defs = {
     r: time('Release', 94, 2000, 8),
     motion: range('Follow', 100),
     mix: range('Mix', 100),
+    morph: { ...range('Morph'), detents: [50] },
     ...Object.fromEntries(
-      imprintBands.map(({ key, hz }) => [
-        key,
-        { ...db(Math.round(hz) + ' Hz', 0, -30, 12), detents: [0] }
-      ])
+      imprintBands.flatMap(({ key, to, hz }) => {
+        const point = (end) => ({
+          ...db(end + ' · ' + Math.round(hz) + ' Hz', 0, -30, 12),
+          detents: [0]
+        })
+        return [
+          [key, point('From')],
+          [to, point('To')]
+        ]
+      })
     )
   },
   shifter: {
@@ -1271,6 +1279,7 @@ const optionalPorts = {
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
   hold: ['gap'],
+  imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],
   lane: ['input', 'invert'],

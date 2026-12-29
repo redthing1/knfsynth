@@ -151,9 +151,9 @@ inline constexpr int chebyshev_drive = ${chebyshevDrive};
 inline constexpr param drive_harmonics[] = {${driveHarmonics.map((key) => 'param::' + snake(key)).join(', ')}};
 enum class eq_shape { ${Object.keys(eqShapes).join(', ')} };
 inline constexpr double imprint_step = ${imprintStep};
-struct imprint_point { param key; double hz; };
+struct imprint_point { param key, to; double hz; };
 inline constexpr imprint_point imprint_bands[] = {
-${imprintBands.map(({ key, hz }) => '  {param::' + snake(key) + ', ' + hz + '},').join('\n')}
+${imprintBands.map(({ key, to, hz }) => '  {param::' + snake(key) + ', param::' + snake(to) + ', ' + hz + '},').join('\n')}
 };
 struct eq_controls { param shape, freq, gain, width; };
 inline constexpr eq_controls eq_bands[] = {

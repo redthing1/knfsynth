@@ -7,6 +7,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { addPart, insert, remove, route } = require('../../src/editor/model/compose.js')
 const { groups } = require('../../src/editor/model/groups.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { media } = require('../../src/editor/model/material.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { freezeImprint, drawImprint, imprintAt } = require('../../src/editor/model/imprint.js')
 const { imprintChoice, copyImprint, pasteChoice } = require('../../src/editor/model/choices.js')
@@ -62,6 +63,38 @@ test('A flat imprint passes cleanly and the live response ignores render boundar
   const render = play(p)
   const cut = [53, 6622, 27, 11298].flatMap((n) => [...render(n).samples])
   assert.deepEqual(Float32Array.from(cut), contiguous)
+})
+
+test('Morph blends the two drawings in dB before Follow, Shift and Detail', () => {
+  const { p, fx } = pair()
+  Object.assign(fx, { motion: 0, depth: 80, shift: 4, band13: -20, toBand13: 10 })
+  const point = () => play(p)().info().imprint[fx.id].output[13]
+  for (const [morph, db] of [
+    [0, -16],
+    [25, -10],
+    [100, 8]
+  ]) {
+    fx.morph = morph
+    assert.ok(Math.abs(point() - db) < 0.0001)
+  }
+  const held = point()
+  fx.motion = 100
+  const live = point()
+  fx.motion = 50
+  assert.ok(Math.abs(point() - (held + live) / 2) < 0.0001)
+})
+
+test('a single tone still opens unchanged, with both ends available as ordinary controls', () => {
+  const { p, fx } = pair()
+  Object.assign(fx, { motion: 0, band13: -18 })
+  const original = play(p)().samples
+  delete fx.morph
+  for (const { to } of imprintBands) delete fx[to]
+  const { patch } = media.open(p)
+  assert.deepEqual(play(patch)().samples, original)
+  route(patch, 'velocity', fx, 'morph', 100)
+  route(patch, 'velocity', fx, 'toBand13', 6)
+  assert.ok(difference(play(patch)().samples, original) > 0.005)
 })
 
 test('Sweeping opposing bands through each other keeps the average level under control', () => {
