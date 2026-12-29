@@ -10,6 +10,7 @@ import { paths } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import {
   get,
+  getSource,
   part,
   val,
   param,
@@ -37,7 +38,7 @@ function pasteResponse(f, select) {
 }
 
 function independent(l) {
-  editor.session.edit('Separate ' + get(l.from).name, (p) => {
+  editor.session.edit('Separate ' + getSource(l.from).name, (p) => {
     const m = separate(p, get(l.from))
     if (editor.view.follow.from === l.from) editor.view.follow = { from: m.id }
     l.from = m.id
@@ -45,7 +46,7 @@ function independent(l) {
 }
 
 function routeActions(l) {
-  const from = get(l.from)
+  const from = getSource(l.from)
   const list = []
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
     list.push(cmd('Give this route its own ' + from.name, () => independent(l)))
@@ -107,7 +108,7 @@ function quickSources(target, select) {
 }
 
 function plotRoute(m) {
-  const via = get(m.via)
+  const via = getSource(m.via)
   const hint = via ? ' · dashed at minimum ' + via.name : ''
   const g = canvas('Drag the response curve' + hint, 'route-curve')
   const faint = via && g.trace('base-line')
@@ -140,7 +141,7 @@ function viaChoices(l, visit) {
     ],
     false
   )
-  const via = get(l.via)
+  const via = getSource(l.via)
   if (via) {
     const multiply = (factor) => {
       const product = editor.session.edit('Scale ' + via.name, (p) => multiplyVia(p, l, factor))
@@ -183,7 +184,7 @@ function routeOptions(l) {
 }
 
 function responseControls(l, visit, plot = plotRoute) {
-  const via = get(l.via)
+  const via = getSource(l.via)
   const multiplier = menu(
     'Scale this connection with another source',
     () => viaChoices(l, visit),
@@ -200,7 +201,7 @@ function responseControls(l, visit, plot = plotRoute) {
 }
 
 function routeControls(l, visit, visitVia = visit) {
-  const src = get(l.from)
+  const src = getSource(l.from)
   return {
     ...responseControls(l, visitVia),
     input: source(src, 'source', src.name, () => visit(src.id)),

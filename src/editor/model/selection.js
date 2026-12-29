@@ -69,15 +69,18 @@ function restoreSelection(p, bundle, pad, share = false) {
   // a linked duplicate still points to the original movements. copying
   // their incoming assignments would double their effect.
   const shared = share ? new Set(p.mods.map((m) => m.id)) : null
-  const links = shared ? inputs.filter((link) => !shared.has(link.to)) : inputs
-  const ids = bundle.local ? localInputs(p) : new Map(),
-    saved = variants(nodes),
-    connections = [...links, ...saved.flatMap((v) => v.parked)]
+  const ids = bundle.local || share ? localInputs(p) : new Map()
+  const saved = variants(nodes)
   function renew(m) {
     ids.set(m.id, uid(p))
     m.id = ids.get(m.id)
   }
-  for (const m of [...nodes, ...connections]) renew(m)
+  for (const m of nodes) renew(m)
+  install(p, mods, ids, share)
+  const links = remap(inputs.filter((link) => !shared?.has(link.to)), ids)
+  for (const v of saved) v.parked = remap(v.parked, ids)
+  const connections = [...links, ...saved.flatMap((v) => v.parked)]
+  for (const m of connections) renew(m)
   // a saved engine shares the active slot's ID. Its assignments have
   // their own IDs. Remap both before copying either stroke's settings.
   function restore(target, suffix, fields) {
@@ -112,9 +115,7 @@ function restoreSelection(p, bundle, pad, share = false) {
     mapOutputs(s, ids)
   }
   for (const m of nodes) if (m.kind === 'feed' && m.from) m.from = ids.get(m.from)
-  install(p, mods, ids, share)
   for (const part of data.parts || []) if (part.rule) part.rule = ids.get(part.rule) || part.rule
-  remap(connections, ids)
   p.links.push(...links)
   for (const [suffix, fields] of Object.entries(strokes)) restore(p.local, suffix, fields)
   return data

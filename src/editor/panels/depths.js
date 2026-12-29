@@ -1,7 +1,7 @@
 import { spec } from '../model/patch.js'
 import { motionPlot } from './route_motion.js'
 import { div, row, span } from '../fabric/elements.js'
-import { compactName, editor, get, part, tint } from '../workspace/context.js'
+import { compactName, editor, get, getSource, part, tint } from '../workspace/context.js'
 import { dialValue, power, source } from '../workspace/controls.js'
 import { follow } from '../workspace/navigation.js'
 import { responseControls, routeOptions, signedDepth } from './connection.js'
@@ -65,12 +65,12 @@ function captions(links) {
 
 function depths(m, links, travel) {
   const other = partner(links[0], m.id)
-  const shared = other && links.every((l) => partner(l, m.id) === other) && get(other)
+  const shared = other && links.every((l) => partner(l, m.id) === other) && getSource(other)
   const factor = shared && row('depth-factor', span('', '×'), source(shared))
 
   function column(link, target, go) {
     const scale = link.from !== m.id
-    const multiply = !shared && get(partner(link, m.id))
+    const multiply = !shared && getSource(partner(link, m.id))
     const role = scale ? 'Via' : 'Depth'
     const label = multiply ? role + ' × ' + multiply.name : role
     const header = row('depth-target', power(link), go, routeOptions(link))

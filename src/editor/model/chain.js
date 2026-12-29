@@ -1,6 +1,6 @@
 import { effects, labels, limits, mixers, stereoEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
-import { chainNodes, flattenStroke, partOf, signalChain, uid, unique } from './patch.js'
+import { chainNodes, flattenStroke, parkedOutput, partOf, signalChain, uid, unique } from './patch.js'
 
 // indices always address the audible order. only the root of a part
 // stores the envelope separately, so it stays out of insert budgets.
@@ -120,7 +120,7 @@ function requirements(node) {
   const driven = drivers(nodes).size
   return {
     size: nodes.length,
-    stereo: nodes.some((m) => stereoEffects.includes(m.kind)),
+    stereo: nodes.some((m) => stereoEffects.includes(m.kind) || parkedOutput(m)),
     ...(driven ? { driven: true } : {})
   }
 }

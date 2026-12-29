@@ -6,8 +6,8 @@ import { symbol } from '../fabric/symbols.js'
 import { hasMotion } from '../model/route_motion.js'
 import { available } from '../model/assignment.js'
 import { upstream } from '../model/movements.js'
-import { destinations as patchDestinations, title as patchTitle, spec } from '../model/patch.js'
-import { get, part, val, tint, editor, clipboard } from '../workspace/context.js'
+import { destinations as patchDestinations, title as patchTitle, isSource, spec } from '../model/patch.js'
+import { get, getSource, part, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { openField, openGroup, follow } from '../workspace/navigation.js'
@@ -109,7 +109,7 @@ function linkRow(l, columns) {
   )
   if (!b) go.title += modulators.includes(target.kind) ? ' · motion' : ' · shared'
   const r = columns ? columns.column(l, target, go) : fullRow(l, go)
-  tint(r, get(l.from))
+  tint(r, getSource(l.from))
   r.dataset.route = l.id
   live(r, (n) => n.classList.toggle('muted', !active || !val(l, 'on')))
   return r
@@ -142,14 +142,14 @@ function routeModes(source, count) {
 function routeTable() {
   let f = editor.view.follow
   if (
-    (f.from && !get(f.from)) ||
+    (f.from && !isSource(get(f.from))) ||
     (f.to && (!get(f.to) || !spec(editor.session.p, get(f.to), f.key)?.span))
   )
     editor.view.follow = f = {}
   const title = f.to
     ? targetPath(get(f.to)) + ' · ' + spec(editor.session.p, get(f.to), f.key).name
     : f.from
-      ? get(f.from).name
+      ? getSource(f.from).name
       : 'All connections'
   const top = head('link-header')
   const back = editor.view.routeBack
@@ -161,7 +161,7 @@ function routeTable() {
     )
   const links = assignments()
   const bySource = f.from && links.length
-  const source = f.from && get(f.from)
+  const source = f.from && getSource(f.from)
   const modes = routeModes(source, links.length)
   const mode = modes.includes(f.mode) ? f.mode : modes[0]
   const columns = bySource && mode !== 'Curves' && depths(source, links, mode === 'Travel')

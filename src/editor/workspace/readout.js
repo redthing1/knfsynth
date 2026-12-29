@@ -5,7 +5,7 @@ import { pathFor } from '../model/scans.js'
 import { choke } from '../model/choke.js'
 import { scaledTime, beatSettings } from '../model/timing.js'
 import { title } from '../model/patch.js'
-import { get, editor, signal, strokeLabel, tempo } from './context.js'
+import { get, getSource, editor, signal, strokeLabel, tempo } from './context.js'
 import { motion } from './live.js'
 
 export function readout() {
@@ -93,7 +93,7 @@ function showParam(p) {
   const value = [base, played, extra]
   let name = raw
   if (key === 'depth' && role)
-    name = m.kind === 'route' ? get(m.from).name + ' · ' + role.label : role.label
+    name = m.kind === 'route' ? getSource(m.from).name + ' · ' + role.label : role.label
   else if (role) value.push(' · ' + role.label)
 
   if (!s.targets.has(m.id + '.' + p.key)) return read(name, value, editScope(m))

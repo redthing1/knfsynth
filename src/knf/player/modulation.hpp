@@ -61,8 +61,17 @@ struct shared_controls {
   unsigned count{};
 };
 
-// every connection stores offsets into a note's frame. the graph is unchanged
-// when the user adjusts depth, edits a curve or switches articulation.
+struct modulation_plan;
+
+// A shared effect publishes one value for the whole chord. It has no
+// per-note clock, and no entry in the patch's list of modulators.
+struct control_output {
+  node_id id;
+  unsigned slot;
+  double value{};
+  bool active{};
+};
+
 class target {
   friend struct modulation_plan;
 
@@ -72,11 +81,23 @@ class target {
     const shared_controls* chord{};
   };
 
+  struct origin {
+    static constexpr unsigned absent = input_count + limits::modulators;
+    unsigned slot = absent;
+    const target* node{};
+    const control_output* output{};
+
+    explicit operator bool() const noexcept {
+      return slot != absent || output;
+    }
+
+    bool active() const noexcept;
+    double read(const modulation_frame&, const part_clock*) const noexcept;
+  };
+
   struct connection {
     const module_spec* route;
-    const target* source;
-    const target* via_source;
-    unsigned from, via;
+    origin from, via;
     bool bipolar;
 
     double amount(stroke, input) const noexcept;
@@ -104,7 +125,7 @@ public:
   }
 
   bool moves_gate() const noexcept;
-  bool connect(const route&, std::span<const target> modulators);
+  bool connect(const route&, const modulation_plan&);
   double envelope(const modulation_frame&, envelope_time) const noexcept;
   double combined(const modulation_frame&, const part_clock* = nullptr) const noexcept;
   double sample(const modulation_frame&, unsigned slot, const part_clock&) const noexcept;
@@ -137,7 +158,8 @@ public:
     for (const auto& group : groups) {
       for (const auto& link : group.incoming) {
         const auto& settings = link.route->base;
-        if (settings.on() && !settings.follow() && (moving(link.from) || moving(link.via))) {
+        if (settings.on() && !settings.follow() &&
+            (moving(link.from.slot) || moving(link.via.slot))) {
           return true;
         }
       }
@@ -157,9 +179,12 @@ public:
 // evaluation order changes when a movement feeds another movement.
 struct modulation_plan {
   std::vector<target> nodes;
+  std::vector<control_output> outputs;
   std::vector<unsigned> order;
 
+  modulation_plan() = default;
   explicit modulation_plan(std::span<const module_spec> mods);
+  target::origin find(node_id id) const noexcept;
   bool schedule();
 };
 

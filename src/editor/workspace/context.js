@@ -1,5 +1,5 @@
 import { bandName, outletName } from '../model/outlets.js'
-import { field } from '../model/patch.js'
+import { field, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
@@ -58,6 +58,7 @@ const tint = (n, m) => {
 }
 
 const get = (id) => editor.session.byId.get(id)
+export const getSource = (id) => motionSource(get(id))
 const part = (id) => editor.session.owners.get(id)
 export const tempo = () => editor.audio?.info?.hostBpm || editor.session.p.seq.bpm
 const val = (m, k) => editor.session.val(m, k)

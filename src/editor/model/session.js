@@ -14,6 +14,7 @@ import {
   snapshot,
   address,
   lookup,
+  motionSource,
   spec,
   read,
   write,
@@ -442,7 +443,7 @@ class Session {
       return { link: existing, state: 'enabled' }
     }
 
-    const source = this.byId.get(from)
+    const source = motionSource(this.byId.get(from))
     if (!source) throw Error('Unknown modulation source')
     const link = this.edit('Connect ' + source.name, () => this.newConnection(from, to, key))
     return { link, state: 'added' }
@@ -468,7 +469,7 @@ class Session {
     const local = existing && this.scopeFor(existing)
 
     // a fixed input reuses its route. both strokes share its via source.
-    if (local && !same(data.via, this.byId.get(existing.via) || null))
+    if (local && !same(data.via, motionSource(this.byId.get(existing.via)) || null))
       throw Error('Choose Shared to change Via for both strokes')
 
     return this.edit('Paste ' + data.source.name + ' response', (p) => {

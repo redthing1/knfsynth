@@ -17,6 +17,7 @@ import {
   synths,
   modulators,
   motionTargets,
+  motionOutputs,
   bipolarSources,
   operations,
   envelopes,
@@ -232,6 +233,7 @@ constexpr const port_info* port(module_kind k, std::string_view key) noexcept {
 
 constexpr bool is_envelope(module_kind k) noexcept { return ${kindTest(envelopes)}; }
 constexpr bool is_motion_target(module_kind k) noexcept { return ${kindTest(motionTargets)}; }
+constexpr bool has_motion_output(module_kind k) noexcept { return ${kindTest(Object.keys(motionOutputs))}; }
 constexpr bool is_bipolar(module_kind k) noexcept { return ${kindTest(bipolarSources)}; }
 constexpr bool is_modulator(module_kind k) noexcept { return ${kindTest(modulators)}; }
 constexpr bool is_source(module_kind k) noexcept { return ${kindTest(synths)}; }

@@ -9,7 +9,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { isGroupControl, mainKey, pathFor, mainPath } from './scans.js'
-import { bipolar } from './patch.js'
+import { bipolar, motionSource } from './patch.js'
 
 // moving a chain to the stereo bus preserves settings for the return trip.
 // the bus receives a mix and has no played note for key tracking.
@@ -62,7 +62,7 @@ export function sourceRange(s, m, cache = new Map()) {
 
 export function transfer(s, link, cache) {
   const signed = bipolar(s.byId.get(link.from))
-  const [minimum, maximum] = sourceRange(s, s.byId.get(link.via), cache)
+  const [minimum, maximum] = sourceRange(s, motionSource(s.byId.get(link.via)), cache)
   const values = {
     scale: s.val(link, 'scale'),
     curve: s.val(link, 'curve'),
@@ -81,7 +81,7 @@ export function transfer(s, link, cache) {
 }
 
 function amounts(s, link, cache, moving = false) {
-  const source = s.byId.get(link.from)
+  const source = motionSource(s.byId.get(link.from))
   if (!s.val(link, 'on') || source.on === 0) return
 
   // a dial shows the travel available when turning its assigned macro.

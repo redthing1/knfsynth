@@ -44,6 +44,10 @@ bool program::build_listeners() {
 }
 
 void program::reset_listeners(const program* previous) noexcept {
+  for (auto& output : movements.outputs) {
+    output.value = 0;
+    output.active = false;
+  }
   std::span<const part_tap> prior;
   if (previous) {
     prior = previous->listened_parts();

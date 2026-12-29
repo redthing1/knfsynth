@@ -1,6 +1,6 @@
 import { available } from '../model/assignment.js'
 import { blockedSources } from '../model/movements.js'
-import { address, spec, targetTypes, title } from '../model/patch.js'
+import { address, motionSource, spec, targetTypes, title } from '../model/patch.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
@@ -50,7 +50,8 @@ export function dragNode(start) {
   const handle = start.target.closest('[data-source],[data-insert]')
   if (!handle) return
   const mod = !!handle.dataset.source
-  const node = get(handle.dataset.source || handle.dataset.insert)
+  const origin = get(handle.dataset.source || handle.dataset.insert)
+  const node = mod ? motionSource(origin) : origin
   if (!node) return
   const find = mod ? modulationDrop : insertDrop
   const mode = mod ? 'assigning' : 'routing'
@@ -126,7 +127,7 @@ export function dragNode(start) {
       capture: true,
       signal: AbortSignal.timeout(150)
     })
-    if (event.type !== 'pointerup' || get(node.id) !== node || !drop?.element.isConnected) return
+    if (event.type !== 'pointerup' || get(node.id) !== origin || !drop?.element.isConnected) return
     // a redraw must not redirect the drag to a different control.
     const target = document.elementFromPoint(event.clientX, event.clientY)
     const final = find(node, target, event)

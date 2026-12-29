@@ -305,6 +305,14 @@ double instrument::pitch(const voice& note, double time) const noexcept {
 }
 
 void instrument::begin_interval() noexcept {
+  // Sample the full mix once, before any source or branch runs. The same
+  // route can point upstream, downstream or back to the emitter itself.
+  for (auto& output : loaded->movements.outputs) {
+    const auto& node = loaded->bus[output.slot];
+    const auto& spec = node.controls.spec();
+    output.active = has_motion_output(spec.kind()) && spec.base.on();
+    output.value = output.active ? node.processor.control_output(0) : 0;
+  }
   for (auto& input : loaded->taps) {
     input.publish();
   }

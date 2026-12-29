@@ -3,14 +3,14 @@ import { $$, short, span } from '../fabric/elements.js'
 import { indicator } from '../fabric/indicator.js'
 import { incoming } from '../model/patch.js'
 import { reach } from '../model/assignment.js'
-import { editor, get, tint, val } from './context.js'
+import { editor, get, getSource, tint, val } from './context.js'
 import { live, motion } from './live.js'
 
 function movement(m, key, node, links) {
   const gauge = indicator(node)
   if (!gauge) return
   const { surface, current, show } = gauge
-  if (links.length === 1) tint(current, get(links[0].from))
+  if (links.length === 1) tint(current, getSource(links[0].from))
 
   // observe the control itself. a hidden tick cannot signal its own
   // first intersection when the first note arrives.
@@ -19,7 +19,7 @@ function movement(m, key, node, links) {
 
   const ranges = links.map((link, index) => {
     const bar = gauge.range(index)
-    tint(bar.element, get(link.from))
+    tint(bar.element, getSource(link.from))
     bar.element.dataset.assignment = link.id
     return bar
   })
@@ -51,12 +51,12 @@ export function assignmentMark(m, key, node, control) {
   }
   const labels = []
   for (const link of links) {
-    const from = get(link.from)
+    const from = getSource(link.from)
     const stripe = tint(span('stripe'), from)
     stripe.dataset.assignment = link.id
     live(stripe, (n) => n.classList.toggle('is-off', !val(link, 'on')))
     button.append(stripe)
-    const via = get(link.via)
+    const via = getSource(link.via)
     labels.push(via ? from.name + ' × ' + via.name : from.name)
   }
   button.title = labels.join(' · ') + ' → ' + control
@@ -107,7 +107,7 @@ export function traceAssignments(root) {
     for (const n of $$('[data-assignment]', root)) {
       if (links.has(n.dataset.assignment)) mark(n)
     }
-    for (const n of $$('.source-palette [data-source]', root)) {
+    for (const n of $$('[data-source]', root)) {
       if (inputs.has(n.dataset.source)) mark(n)
     }
   }

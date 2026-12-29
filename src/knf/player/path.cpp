@@ -90,6 +90,9 @@ bool program::build_chain(insert_chain& stages, path* owner) {
     auto& stage = *order[i].stage;
     auto& model = stage.module;
     auto& effect = plan.emplace_back(model, order[i].extent);
+    if (!owner && (has_motion_output(model.kind()) || stage.parked_output)) {
+      movements.outputs.push_back({model.id, i});
+    }
     if (model.kind() == module_kind::groups) {
       effect.input_offset = assigned;
       effect.additive = i != 0;

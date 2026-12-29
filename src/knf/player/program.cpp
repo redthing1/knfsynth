@@ -181,7 +181,7 @@ bool program::build_routes() {
       return false;
     }
     auto* target = found->second.destination;
-    if (!target || !target->connect(link, movements.nodes)) {
+    if (!target || !target->connect(link, movements)) {
       return false;
     }
 

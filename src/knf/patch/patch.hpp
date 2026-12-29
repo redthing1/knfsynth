@@ -19,7 +19,8 @@ struct generator {
 struct insert_stage {
   module_spec module;
   std::vector<insert_stage> children;
-  node_id driver{}; // audio from a source in the same part, before level and pan
+  node_id driver{};     // audio from a source in the same part, before level and pan
+  bool parked_output{}; // keep assignments dormant while another effect occupies the slot
 
   explicit insert_stage(module_spec spec) : module(std::move(spec)) {}
 };

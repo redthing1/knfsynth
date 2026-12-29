@@ -1,30 +1,34 @@
-import { motionTargets, colors } from '../../knf/patch/catalog.js'
-import { copy, lookup, uid, unique } from './patch.js'
+import { motionTargets, fixed, colors } from '../../knf/patch/catalog.js'
+import { emitters, copy, lookup, motionSource, uid, unique } from './patch.js'
 
 // a movement and its depth source are both dependencies. keep the
 // controls in patch order even when a source appears after its target.
-function connected(links, roots, reverse) {
+function connected(p, roots, reverse) {
+  // Audio outputs belong to the last control interval. Only dependencies
+  // between movements need ordering within the current one.
+  const mods = new Set(p.mods.map((m) => m.id))
   const edges = new Map()
-  for (const link of links) {
+  for (const link of p.links) {
+    if (!mods.has(link.to)) continue
     for (const source of [link.from, link.via]) {
-      if (!source) continue
+      if (!mods.has(source)) continue
       const from = reverse ? link.to : source
       if (!edges.has(from)) edges.set(from, [])
       edges.get(from).push(reverse ? source : link.to)
     }
   }
-  const ids = new Set(roots)
+  const ids = new Set([...roots].filter((id) => mods.has(id)))
   for (const id of ids) for (const other of edges.get(id) || []) ids.add(other)
   return ids
 }
 
 function upstream(p, roots) {
-  return connected(p.links, roots, true)
+  return connected(p, roots, true)
 }
 
 function blockedSources(p, target) {
   if (!motionTargets.includes(target?.kind)) return new Set()
-  return connected(p.links, [target.id], false)
+  return connected(p, [target.id], false)
 }
 
 function collect(p, roots) {
@@ -36,16 +40,19 @@ function collect(p, roots) {
 }
 
 // a clipboard may outlive its patch. only local duplicates can keep
-// listening to a part outside the selection.
+// listening to a part or effect outside the selection.
 function localInputs(p) {
-  return new Map(p.parts.map((b) => [b.id, b.id]))
+  return new Map([...p.parts, ...emitters(p, true)].map((m) => [m.id, m.id]))
 }
 
 // paste always receives a private copy. remap an entire set once, including
 // shared inputs and parked assignments, before a destination is connected.
 function install(p, mods, ids, share = false) {
   for (const m of mods) {
-    if (share && p.mods.some((t) => t.id === m.id)) continue
+    if (share && p.mods.some((t) => t.id === m.id)) {
+      ids.set(m.id, m.id)
+      continue
+    }
     ids.set(m.id, uid(p))
     m.id = ids.get(m.id)
     if (m.kind === 'repeat') m.channel = 0
@@ -58,31 +65,40 @@ function install(p, mods, ids, share = false) {
   }
 }
 
+// Only built-in controls have the same identity in every sound.
+const inputs = new Set(fixed.map((m) => m.id))
+const input = (ids, id) => ids.get(id) || (inputs.has(id) ? id : '')
+
 function remap(links, ids) {
-  for (const link of links) {
-    link.from = ids.get(link.from) || link.from
-    link.via = ids.get(link.via) || link.via
+  return links.filter((link) => {
+    link.from = input(ids, link.from)
+    link.via = input(ids, link.via)
     link.to = ids.get(link.to)
-  }
+    return link.from
+  })
 }
 
 function copyMovement(p, from, via = '') {
   const data = copy(collect(p, [from, via]))
-  const find = (id) => data.mods.find((m) => m.id === id) || lookup(p, id) || null
+  const used = new Set([from, via, ...data.links.flatMap((l) => [l.from, l.via])])
+  const outputs = emitters(p).filter((m) => used.has(m.id))
+  if (outputs.length) data.outputs = outputs
+  const find = (id) => data.mods.find((m) => m.id === id) || motionSource(lookup(p, id)) || null
   return { ...data, source: find(from), via: via ? find(via) : null }
 }
 
 function pasteMovement(p, data) {
   const ids = new Map()
+  for (const m of data.outputs || []) {
+    if (lookup(p, m.id) === m) ids.set(m.id, m.id)
+    else if (data.source.id === m.id) throw Error('Choose an output in this sound')
+  }
   install(p, copy(data.mods), ids)
-  const links = copy(data.links)
-  remap(links, ids)
-  for (const link of links) {
+  for (const link of remap(copy(data.links), ids)) {
     link.id = uid(p)
     p.links.push(link)
   }
-  const id = (m) => ids.get(m.id) || m.id
-  return { source: lookup(p, id(data.source)), via: data.via ? id(data.via) : '' }
+  return { source: lookup(p, input(ids, data.source.id)), via: input(ids, data.via?.id) }
 }
 
 function separate(p, source) {

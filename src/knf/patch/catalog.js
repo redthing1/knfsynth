@@ -809,6 +809,9 @@ const labels = {
 const envelopes = ['env', 'contour']
 const modulators = [...envelopes, 'lfo', 'map', 'follower', 'variation', 'combine', 'macro', 'repeat']
 const motionTargets = [...envelopes, 'combine']
+const motionOutputs = {
+  compressor: { name: 'Gain reduction', color: 'gold' }
+}
 const bipolarSources = ['lfo', 'variation', 'combine']
 const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel', 'Damp']
 const fixed = names.map((name, i) => ({
@@ -1005,6 +1008,7 @@ export {
   synths,
   modulators,
   motionTargets,
+  motionOutputs,
   bipolarSources,
   operations,
   envelopes,

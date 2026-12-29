@@ -4,16 +4,17 @@ import {
   number as controlNumber,
   fader as controlFader,
   group,
+  menu,
   select,
   toggle as controlToggle
 } from '../fabric/controls.js'
-import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
+import { span, marker as controlMarker, mark, row, gap, short, icon, cmd } from '../fabric/elements.js'
 import { adjustable } from '../fabric/input.js'
 import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
-import { editor, color, tint, param } from './context.js'
+import { editor, color, tint, param, get, partName } from './context.js'
 import { showParam } from './readout.js'
 import { live } from './live.js'
 import { follow, selectPad } from './navigation.js'
@@ -133,6 +134,28 @@ function source(m, style = 'source', name = m.name, activate) {
   b.prepend(controlMarker(color(m)))
   b.dataset.source = m.id
   return b
+}
+
+export function listenInput(m) {
+  const self = m.kind === 'compressor'
+  const selected = get(m.listen)
+  const name = selected ? partName(selected) : self ? 'Self' : 'Choose part'
+  const title = self ? 'Listen to' : 'Follow'
+  const item = (b) => {
+    const label = b ? partName(b) : 'Self'
+    return {
+      ...cmd(label, () => {
+        if (b === selected) return
+        editor.session.edit(title + ' ' + label, () => {
+          if (b) m.listen = b.id
+          else delete m.listen
+        })
+      }),
+      current: b === selected
+    }
+  }
+  const choices = () => [...(self ? [item()] : []), ...editor.session.p.parts.map(item)]
+  return menu(title + ' · ' + name, choices, span('', name), 'select', 'down')
 }
 
 function pair(m, k, label, steps = false) {

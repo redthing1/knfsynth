@@ -1,7 +1,6 @@
 import {
   shapes,
   motionTargets,
-  modulators,
   defs,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
@@ -10,7 +9,7 @@ import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
 import { pagesFor } from '../model/pages.js'
 import { bank } from '../model/bank.js'
-import { chainNodes, constituents } from '../model/patch.js'
+import { chainNodes, constituents, isSource } from '../model/patch.js'
 
 // Comparison files keep references to controls, never a second set of
 // their values. Rebuild the layout for the receiving window. Leave pixel
@@ -131,7 +130,7 @@ function apply(s, v, r) {
   const f = r.follow
   const from = s.byId.get(f?.from)
   if (s.byId.get(r.route)?.kind === 'route') v.route = r.route
-  if (from?.kind === 'input' || modulators.includes(from?.kind)) {
+  if (isSource(from)) {
     v.follow = { from: f.from }
     if (typeof f.mode === 'string') v.follow.mode = f.mode
   } else if (

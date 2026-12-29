@@ -14,6 +14,16 @@ bool letters(text key) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
   });
 }
+
+bool parked_output(value item) {
+  auto iter = yyjson_obj_iter_with(get(item, "variants"));
+  while (auto key = yyjson_obj_iter_next(&iter)) {
+    if (has_motion_output(kind_of(yyjson_obj_iter_get_val(key)))) {
+      return true;
+    }
+  }
+  return false;
+}
 } // namespace
 
 node_id side::pad_id(value item) {
@@ -74,6 +84,7 @@ void side::inserts(value data, patch& sound, part* owner) {
       --limit;
       auto& stage = output.emplace_back(member(item, owner));
       stage.driver = reference(get(item, "driver"), true);
+      stage.parked_output = !owner && parked_output(item);
       if (auto source = get(item, "listen")) {
         sound.listeners.push_back({stage.module.id, reference(source)});
       }
@@ -350,9 +361,14 @@ std::unique_ptr<player::program> side::read(value data, bool playing, result* pu
   views(get(data, "views"));
   // parked slots may reference later sources or modulators.
   if (!saved.empty()) {
-    const player::modulation_plan movements(sound.modulators);
+    player::modulation_plan movements(sound.modulators);
+    for (const auto& [id, slot] : slots) {
+      if (has_motion_output(slot.kind) || (!slot.part && parked_output(slot.data))) {
+        movements.outputs.push_back({id, 0});
+      }
+    }
     for (const auto& [identity, alternatives] : saved) {
-      variants(identity, alternatives, movements.nodes);
+      variants(identity, alternatives, movements);
     }
   }
   if (!check(local.empty(), "Invalid stroke control")) {

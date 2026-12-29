@@ -30,6 +30,7 @@ class compressor {
   detector left, right;
   std::array<double, 8> memory{}, rates{};
   double sample_rate{}, envelope{}, loss{}, mix{-1}, trim{};
+  double gain = 1;
   compression_meter meter;
 
   double adapt(double target, double rate) noexcept;
@@ -45,6 +46,10 @@ public:
       bool listen = false
   ) noexcept;
   compression_meter take_meter() noexcept;
+
+  double reduction() const noexcept {
+    return 1 - gain;
+  }
 };
 
 } // namespace knf::dsp

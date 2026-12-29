@@ -1,6 +1,6 @@
 import { sameTable, tableSource } from './tables.js'
 import { frameCount } from '../../knf/patch/cycles.js'
-import { shapes } from '../../knf/patch/catalog.js'
+import { motionOutputs, shapes } from '../../knf/patch/catalog.js'
 
 // A drawing can sit on a module or on a pad stroke as "n42.partials".
 const tables = new Map(['bank', 'field', 'table'].map((kind) => [shapes[kind].key, kind]))
@@ -55,7 +55,12 @@ function programEncoder(prepare) {
     }
 
     function live(key, value) {
-      if (key === 'variants' || key === 'views' || key === 'automation') return
+      if (key === 'views' || key === 'automation') return
+      if (key === 'variants') {
+        // A dormant output still owns the assignments attached to its slot.
+        const ports = Object.entries(value).filter(([kind]) => motionOutputs[kind])
+        return ports.length ? Object.fromEntries(ports) : undefined
+      }
       if (!value || typeof value !== 'object') return value
 
       const dot = key.indexOf('.')

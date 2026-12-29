@@ -4,7 +4,6 @@ import {
   motionTargets,
   operations,
   colors,
-  fixed,
   canDrive,
   limits
 } from '../../knf/patch/catalog.js'
@@ -17,6 +16,7 @@ import {
   uid,
   copy,
   incoming,
+  signals,
   lookup,
   unique,
   partOf,
@@ -71,7 +71,8 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   const node = lookup(p, to)
   const field = targetTypes.has(node?.kind) && spec(p, node, key)
   if (!field?.span) throw Error('This value has no modulation input')
-  const canSend = (id) => p.mods.some((m) => m.id === id) || fixed.some((m) => m.id === id)
+  const sources = signals(p)
+  const canSend = (id) => sources.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
   const blocked = blockedSources(p, node)
   if (blocked.has(from) || blocked.has(via.id || via))

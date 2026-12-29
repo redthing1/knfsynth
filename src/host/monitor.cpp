@@ -224,6 +224,9 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
   data[15] = status.host_bpm;
 
   if (player.current()) {
+    for (const auto& output : player.current()->modulation().outputs) {
+      record(3, output.id, output.value);
+    }
     for (const auto& rule : player.current()->rules()) {
       const auto& active = rule.cycle.position();
       if (active.step >= 0) {

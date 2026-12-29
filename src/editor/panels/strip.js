@@ -5,7 +5,7 @@ import { div, head, panel, span, gap, pressed, icon, short, cmd } from '../fabri
 import { symbol } from '../fabric/symbols.js'
 import { address, title, constituents } from '../model/patch.js'
 import { strip as S } from '../model/strip.js'
-import { get, tint, editor } from '../workspace/context.js'
+import { get, getSource, tint, editor } from '../workspace/context.js'
 import { knob, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
@@ -138,7 +138,7 @@ function choose(c, matches) {
 
 function card(c, bar) {
   const { m, key, d, path } = c
-  const source = m.kind === 'route' ? get(m.from) : null
+  const source = m.kind === 'route' ? getSource(m.from) : null
   const targets = m.kind === 'macro' ? S.macroTargets(editor.session, m) : null
   const label =
     m.kind === 'feed' ? '→ ' + get(m.to).name : source?.name || targets?.caption || d.name

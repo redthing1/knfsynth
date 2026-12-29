@@ -5,30 +5,39 @@
 #include <algorithm>
 
 namespace knf::player {
-namespace {
 
-constexpr unsigned absent = input_count + limits::modulators;
-
-unsigned slot(node_id id, std::span<const target> mods) noexcept {
+target::origin modulation_plan::find(node_id id) const noexcept {
   for (unsigned i = 0; i < input_count; ++i) {
     if (ids::inputs[i] == id) {
-      return i;
+      return {i};
     }
   }
-  for (unsigned i = 0; i < mods.size(); ++i) {
-    if (mods[i].spec().id == id) {
-      return input_count + i;
+  for (unsigned i = 0; i < nodes.size(); ++i) {
+    if (nodes[i].spec().id == id) {
+      return {input_count + i, &nodes[i]};
     }
   }
-  return absent;
+  const auto it = std::ranges::find(outputs, id, &control_output::id);
+  return {.output = it == outputs.end() ? nullptr : &*it};
 }
 
-double read_source(
-    const target* source, const modulation_frame& frame, unsigned slot, const part_clock* part
-) noexcept {
-  return part && source ? source->sample(frame, slot, *part) : frame.values[slot];
+bool target::origin::active() const noexcept {
+  if (output) {
+    return output->active;
+  }
+  return !node || node->spec().kind() == module_kind::macro || node->spec().base.on();
 }
 
+double target::origin::read(
+    const modulation_frame& frame, const part_clock* part
+) const noexcept {
+  if (slot == absent) {
+    return output ? output->value : 1;
+  }
+  return part && node ? node->sample(frame, slot, *part) : frame.values[slot];
+}
+
+namespace {
 part_trigger begin_part(
     const control_values& amp,
     const envelope_time& key,
@@ -103,7 +112,7 @@ double target::sample(
   return part.values[i];
 }
 
-bool target::connect(const route& link, std::span<const target> mods) {
+bool target::connect(const route& link, const modulation_plan& plan) {
   const auto parameters = ports(module->kind());
   if (link.to != module->id || link.port >= parameters.size()) {
     return false;
@@ -119,9 +128,9 @@ bool target::connect(const route& link, std::span<const target> mods) {
     }
   }
 
-  const auto from = slot(link.from, mods);
-  const auto via = slot(link.via, mods);
-  if (from == absent || (link.via && via == absent)) {
+  const auto from = plan.find(link.from);
+  const auto via = plan.find(link.via);
+  if (!from || (link.via && !via)) {
     return false;
   }
 
@@ -133,25 +142,21 @@ bool target::connect(const route& link, std::span<const target> mods) {
     group = groups.end() - 1;
   }
 
-  const auto* source = from < input_count ? nullptr : &mods[from - input_count];
   const bool bipolar =
-      link.from == ids::random || (source && is_bipolar(source->spec().kind()));
-  const auto* via_source =
-      via < input_count || via == absent ? nullptr : &mods[via - input_count];
-  group->incoming.push_back({&link.settings, source, via_source, from, via, bipolar});
+      link.from == ids::random || (from.node && is_bipolar(from.node->spec().kind()));
+  group->incoming.push_back({&link.settings, from, via, bipolar});
   return true;
 }
 
 double target::connection::amount(stroke scope, input in) const noexcept {
   const auto& settings = route->values(scope);
-  if (!settings.on() ||
-      (source && source->spec().kind() != module_kind::macro && !source->spec().base.on())) {
+  if (!settings.on() || !from.active()) {
     return 0;
   }
 
   auto depth = [&](const modulation_frame& frame) {
-    const double value = read_source(source, frame, from, in.part);
-    const double scale = via == absent ? 1 : read_source(via_source, frame, via, in.part);
+    const double value = from.read(frame, in.part);
+    const double scale = via.read(frame, in.part);
     return settings.amount() * signal::response(settings, value, scale, bipolar);
   };
 
@@ -266,8 +271,8 @@ bool modulation_plan::schedule() {
     // even disabled assignments must be safe to enable on the audio thread.
     for (const auto& group : nodes[i].groups) {
       for (const auto& link : group.incoming) {
-        for (const unsigned source : {link.from, link.via}) {
-          if (source < input_count || source == absent) {
+        for (const unsigned source : {link.from.slot, link.via.slot}) {
+          if (source < input_count || source == target::origin::absent) {
             continue;
           }
           const auto dependency = source - input_count;

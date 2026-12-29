@@ -1,13 +1,13 @@
-import { fixed, modulators, labels, envelopes } from '../../knf/patch/catalog.js'
+import { modulators, labels, envelopes } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
-import { paths, title } from '../model/patch.js'
+import { paths, signals, title } from '../model/patch.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
 import { modActions, addMod } from '../workspace/actions.js'
-import { tint, editor, get, part } from '../workspace/context.js'
+import { tint, editor, get, getSource, part } from '../workspace/context.js'
 import { pair, knob, number, choice, power, source } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
@@ -18,7 +18,7 @@ import { repeatPreview } from './repeat.js'
 import { variation } from './variation.js'
 
 function sources() {
-  return [...fixed, ...editor.session.p.mods]
+  return signals(editor.session.p)
 }
 
 function modHead(m) {
@@ -50,7 +50,7 @@ function outputs(m) {
     if (owner && owner.pad !== s.pad) continue
     const via = link.from !== m.id
     const label = title(s.p, get(link.to), link.key)
-    const name = (via ? '× ' + get(link.from).name + ' → ' : '→ ') + label
+    const name = (via ? '× ' + getSource(link.from).name + ' → ' : '→ ') + label
     const button = short(
       'Show assignment · ' + name,
       name,

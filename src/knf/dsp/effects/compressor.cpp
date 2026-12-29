@@ -73,7 +73,7 @@ void compressor::run(
     const double next = m.type() ? held : target;
     signal::smooth(envelope, next, next > envelope ? attack : release);
     signal::smooth(loss, envelope, smooth);
-    const double gain = signal::gain(-loss);
+    gain = signal::gain(-loss);
     signal::smooth(mix, amount, slew);
     signal::smooth(trim, level, slew);
     const double wet = gain * trim;

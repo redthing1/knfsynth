@@ -1,13 +1,13 @@
 import { math } from '../../host/wasm/module.js'
-import { defs } from '../../knf/patch/catalog.js'
+import { defs, motionOutputs } from '../../knf/patch/catalog.js'
 import { plotAxis } from '../fabric/adjustment.js'
 import { div, row, short, span } from '../fabric/elements.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
-import { clamp } from '../model/patch.js'
+import { clamp, motionSource } from '../model/patch.js'
 import { param, signal } from '../workspace/context.js'
-import { drag, pair, plotField } from '../workspace/controls.js'
-import { listenInput, tap } from '../workspace/listening.js'
+import { drag, listenInput, pair, plotField, source } from '../workspace/controls.js'
+import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
 
@@ -86,6 +86,7 @@ function history(m, match) {
   let trim
   match.disabled = true
   match.onclick = () => param(m, 'trim').set(trim)
+  g.append(source(motionSource(m), 'source', motionOutputs[m.kind].name))
   g.text('0 dB')
   motion(g, (info) => {
     const now = info.seconds

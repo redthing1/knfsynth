@@ -25,6 +25,8 @@ Use **+ FX** to process a source before the amp. **Series** adds the next effect
 
 Use **Shared** to process all playing notes together.
 
+For ducking, add a **Compressor** to a group and set **Listen to** to the kick. Drag **Gain reduction** onto any control to move it with the compression. **Match** sets Trim from recent audio.
+
 ## Keep a version
 
 Switch between **A** and **B** to compare. The arrow copies the current side over the other.

@@ -1,11 +1,9 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
-import { menu } from '../fabric/controls.js'
 import { stereoEffects } from '../../knf/patch/catalog.js'
 import { symbol } from '../fabric/symbols.js'
 import {
   get,
   part,
-  partName,
   editor,
   modeSelection,
   cycleSelection,
@@ -19,28 +17,6 @@ import {
 import { harmonicRange, isolate } from '../model/harmonics.js'
 import { contact } from '../model/contact.js'
 import { refresh, live } from './live.js'
-
-export function listenInput(m) {
-  const self = m.kind === 'compressor'
-  const selected = get(m.listen)
-  const name = selected ? partName(selected) : self ? 'Self' : 'Choose part'
-  const title = self ? 'Listen to' : 'Follow'
-  const item = (b) => {
-    const label = b ? partName(b) : 'Self'
-    return {
-      ...cmd(label, () => {
-        if (b === selected) return
-        editor.session.edit(title + ' ' + label, () => {
-          if (b) m.listen = b.id
-          else delete m.listen
-        })
-      }),
-      current: b === selected
-    }
-  }
-  const choices = () => [...(self ? [item()] : []), ...editor.session.p.parts.map(item)]
-  return menu(title + ' · ' + name, choices, span('', name), 'select', 'down')
-}
 
 function setSolo(id) {
   const s = editor.session

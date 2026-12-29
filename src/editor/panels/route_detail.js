@@ -1,7 +1,7 @@
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
 import { clamp, paths, title } from '../model/patch.js'
-import { editor, get, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
+import { editor, get, getSource, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
@@ -79,7 +79,7 @@ function visit(target, route, control = '.source') {
 
 function compact(link) {
   const { origin } = active
-  const src = get(link.from)
+  const src = getSource(link.from)
   const controls = routeControls(
     link,
     (from) => visit({ from }, link.id),

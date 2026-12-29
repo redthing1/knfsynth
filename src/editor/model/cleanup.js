@@ -1,7 +1,7 @@
 import { reunite } from './outlets.js'
-import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
+import { defs, shapes } from '../../knf/patch/catalog.js'
 import { canFeed, canFollow } from './oscillators.js'
-import { chainNodes, groupMixer, sendTargets, modules, partOf, spec } from './patch.js'
+import { chainNodes, groupMixer, sendTargets, modules, partOf, signals, spec } from './patch.js'
 import { pruneLanes } from './automation.js'
 
 // prune outputs first. their removal may retire modulation targets,
@@ -33,7 +33,7 @@ function outputs(p) {
 export function clean(p, previousEngine) {
   outputs(p)
   const known = new Map(modules(p).map((m) => [m.id, m]))
-  const src = new Set([...p.mods, ...fixed].map((m) => m.id))
+  const src = new Set(signals(p, true).map((m) => m.id))
   for (const m of known.values()) {
     if (m.listen && known.get(m.listen)?.kind !== 'part') delete m.listen
   }

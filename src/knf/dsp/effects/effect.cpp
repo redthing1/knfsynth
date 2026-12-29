@@ -201,6 +201,10 @@ compression_meter effect::take_compression(unsigned slot) noexcept {
   return states.get<compressor>(slot).take_meter();
 }
 
+double effect::control_output(unsigned slot) const noexcept {
+  return states.get<compressor>(slot).reduction();
+}
+
 return_peaks effect::take_return(unsigned slot) noexcept {
   return_peaks mix;
   for (auto& gain : states.get<pair<return_gain>>(slot)) {

@@ -106,6 +106,7 @@ public:
   ) noexcept;
   input_range take_drive(unsigned slot) noexcept;
   compression_meter take_compression(unsigned slot) noexcept;
+  double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;
   modal_energy ringing(unsigned slot) const noexcept;

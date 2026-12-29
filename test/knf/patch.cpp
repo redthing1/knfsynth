@@ -264,11 +264,11 @@ void check_part_time() {
   accent.port = fixture::parameter(module_kind::env, "a");
   accent.settings.base[param::amount] = 6;
   modulation_plan plan(mods);
-  CHECK(plan.nodes.front().connect(accent, plan.nodes));
+  CHECK(plan.nodes.front().connect(accent, plan));
   CHECK(plan.schedule());
-  CHECK(dest.connect(level, plan.nodes));
-  CHECK(dest.connect(pan, plan.nodes));
-  CHECK(dest.connect(onset, plan.nodes));
+  CHECK(dest.connect(level, plan));
+  CHECK(dest.connect(pan, plan));
+  CHECK(dest.connect(onset, plan));
 
   modulation_frame frame;
   frame.input(ids::velocity) = 1;

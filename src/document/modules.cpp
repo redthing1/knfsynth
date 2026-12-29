@@ -206,9 +206,7 @@ void side::connection(value item, route& link, module_kind kind) {
   link.port = unsigned(field - ports(kind).data());
 }
 
-void side::variants(
-    node_id identity, value alternatives, std::span<const player::target> mods
-) {
+void side::variants(node_id identity, value alternatives, const player::modulation_plan& mods) {
   const auto live = slots.at(identity);
   const auto pad = live.pad;
   constexpr auto reason = "Invalid saved engine";

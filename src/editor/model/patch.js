@@ -4,6 +4,9 @@ import {
   effects,
   effectsFor,
   mixers,
+  labels,
+  modulators,
+  motionOutputs,
   motionTargets,
   bipolarSources,
   fixed,
@@ -48,6 +51,28 @@ const modules = (p) => [
   ...chainNodes(p.bus),
   p.main
 ]
+// A control output belongs to the effect slot, including when another
+// model occupies it. Only active outputs appear in the source picker.
+const parkedOutput = (m) =>
+  m?.variants && Object.values(m.variants).find((v) => motionOutputs[v.kind])
+function motionSource(m) {
+  const model = motionOutputs[m?.kind] ? m : parkedOutput(m)
+  if (!model) return m
+  const output = motionOutputs[model.kind]
+  const name =
+    model.name === labels[model.kind] ? output.name : model.name + ' · ' + output.name.toLowerCase()
+  return {
+    id: m.id,
+    kind: 'input',
+    name: model === m ? name : name + ' (parked)',
+    color: output.color,
+    on: model === m ? m.on : 0
+  }
+}
+const isSource = (m) => motionSource(m)?.kind === 'input' || modulators.includes(m?.kind)
+const emitters = (p, saved = false) =>
+  chainNodes(p.bus).filter((m) => motionOutputs[m.kind] || (saved && parkedOutput(m)))
+const signals = (p, saved) => [...fixed, ...p.mods, ...emitters(p, saved).map(motionSource)]
 const all = (p) => [...modules(p), ...p.links, ...p.pads, ...fixed, p.seq, ...p.seq.events]
 const lookup = (p, id) => all(p).find((o) => o.id === id)
 const partOf = (p, id) =>
@@ -93,7 +118,7 @@ function spec(p, m, k) {
 
 function title(p, m, k) {
   if (m.kind === 'route') {
-    const source = lookup(p, m.from)
+    const source = motionSource(lookup(p, m.from))
     const destination = title(p, lookup(p, m.to), m.key)
     const control = k && k !== 'amount' ? ' · ' + spec(p, m, k).name : ''
     return source.name + ' → ' + destination + control
@@ -179,6 +204,11 @@ export {
   clamp,
   all,
   modules,
+  motionSource,
+  parkedOutput,
+  isSource,
+  emitters,
+  signals,
   constituents,
   lookup,
   partOf,
