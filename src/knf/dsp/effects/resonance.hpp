@@ -25,13 +25,15 @@ struct filter_audio {
     }
   }
 
-  void process(auto& sides, cutoff_motion pitch, auto&& tune, auto&& step) const noexcept {
+  void process(
+      auto& sides, cutoff_motion pitch, auto&& tune, auto&& step, bool moving = false
+  ) const noexcept {
     visit([&](auto channels) {
       for (unsigned i = 0; i < left.size(); ++i) {
         const bool moved = pitch.advance();
         if (pitch.connected()) {
           tune(pitch.tune(pitch.next()));
-        } else if (moved) {
+        } else if (moved || moving) {
           tune(pitch.base);
         }
         for (unsigned ch = 0; ch < channels.size(); ++ch) {

@@ -29,22 +29,34 @@ struct cutoff_range {
 
 // a host buffer can split a control interval. keep the remaining travel
 // with the circuit and start the first attack directly at its pitch.
-class frequency_ramp {
-  double target{}, value{}, ratio{};
+enum class ramp_scale { linear, pitch };
+
+template <ramp_scale scale> class filter_ramp {
+  double target{}, value{}, step{};
   unsigned left{};
+  bool initialized{};
 
 public:
   void set(double next, double rate) noexcept {
-    if (target == next) {
+    if (initialized && target == next) {
       return;
     }
     target = next;
-    if (!value || value == next) {
+    if (!initialized || value == next) {
+      initialized = true;
       settle();
       return;
     }
     left = std::min(quantum, unsigned(rate * .0015));
-    ratio = std::exp2(std::log2(target / value) / left);
+    if constexpr (scale == ramp_scale::pitch) {
+      step = std::exp2(std::log2(target / value) / left);
+    } else {
+      step = (target - value) / left;
+    }
+  }
+
+  bool moving() const noexcept {
+    return left != 0;
   }
 
   void settle() noexcept {
@@ -55,14 +67,20 @@ public:
   double next() noexcept {
     if (left) {
       --left;
-      value = left ? value * ratio : target;
+      if (!left) {
+        value = target;
+      } else if constexpr (scale == ramp_scale::pitch) {
+        value *= step;
+      } else {
+        value += step;
+      }
     }
     return value;
   }
 };
 
 struct cutoff_state {
-  frequency_ramp pitch;
+  filter_ramp<ramp_scale::pitch> pitch;
   std::optional<double> depth;
 };
 
@@ -73,7 +91,7 @@ class cutoff_motion {
   double minimum, amount, slew;
   double lower{}, upper{};
   double& depth;
-  frequency_ramp& knob;
+  filter_ramp<ramp_scale::pitch>& knob;
   cutoff_range* range;
 
 public:

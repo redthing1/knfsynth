@@ -4,6 +4,7 @@
 #include "knf/dsp/effects/edge.hpp"
 #include "knf/dsp/effects/ladder.hpp"
 #include "knf/dsp/effects/rise.hpp"
+#include "knf/dsp/effects/svf.hpp"
 #include "knf/dsp/effects/sweep.hpp"
 #include "knf/dsp/effects/transistor.hpp"
 #include "knf/patch/module.hpp"
@@ -28,17 +29,9 @@ std::complex<double> filter_response(
     const control_values& m, double frequency, double key, double rate, cutoff_range played = {}
 ) noexcept;
 
-struct filter_registers {
-  struct channel {
-    double a{}, b{}, c{}, d{};
-  };
-
-  std::array<channel, 2> sides{};
-};
-
 struct filter_state {
   std::variant<
-      filter_registers,
+      svf_state,
       ladder_state,
       sweep_state,
       transistor_state,

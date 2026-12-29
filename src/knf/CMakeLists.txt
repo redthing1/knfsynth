@@ -23,6 +23,7 @@ add_library(knf STATIC
   dsp/effects/lift.cpp
   dsp/effects/phase_match.cpp
   dsp/effects/rise.cpp
+  dsp/effects/svf.cpp
   dsp/effects/sweep.cpp
   dsp/effects/transistor.cpp
   dsp/effects/diode.cpp

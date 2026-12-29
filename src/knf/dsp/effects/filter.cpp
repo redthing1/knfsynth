@@ -1,127 +1,11 @@
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/phase_match.hpp"
-#include "knf/dsp/effects/state_variable.hpp"
 #include "knf/dsp/effects/transistor_return.hpp"
 #include "knf/dsp/signal.hpp"
 
 namespace knf::dsp {
 namespace {
-
-double damping_for(const control_values& settings) noexcept {
-  const double resonance = settings.q() * .01;
-  return 1 / (.51 + 12 * (resonance * resonance));
-}
-
-double second_formant(const control_values& m, double at) noexcept {
-  return std::min(frequency_limit, at * m.ratio());
-}
-
-struct vowel_mix {
-  double first{.85}, second{.65};
-
-  explicit vowel_mix(double balance) noexcept {
-    if (!balance) {
-      return;
-    }
-
-    // keep the original centre and the summed power of two separated bands.
-    const double power = first * first + second * second;
-    first *= 1 - .01 * balance;
-    second *= 1 + .01 * balance;
-    const double gain = std::sqrt(power / (first * first + second * second));
-    first *= gain;
-    second *= gain;
-  }
-
-  template <typename Sample> Sample operator()(Sample a, Sample b) const noexcept {
-    return first * a + second * b;
-  }
-};
-
-void run_svf(
-    filter_registers& state,
-    const control_values& settings,
-    cutoff_motion pitch,
-    filter_audio audio
-) noexcept {
-  const double damping = damping_for(settings);
-  const double normalization = std::sqrt(damping);
-
-  const int type = int(settings.type());
-  const double trim = signal::gain(settings.trim());
-  const double mix = settings.mix() * .01;
-
-  const bool vowel = type == catalog::vowel_type;
-  const vowel_mix formants(vowel ? settings.balance() : 0);
-  state_variable_stage first(prewarp(pitch.base), damping);
-  auto second =
-      vowel ? state_variable_stage(prewarp(second_formant(settings, pitch.base)), damping)
-            : first;
-
-  const auto tune = [&](double at) {
-    first = {prewarp(at), damping};
-    if (vowel) {
-      second = {prewarp(second_formant(settings, at)), damping};
-    }
-  };
-  const auto step = [&](filter_registers::channel& side, double input) {
-    const auto [band, low] = first.advance(input, side.a, side.b);
-    const double high = input - damping * band - low;
-
-    double filtered = low;
-    switch (type) {
-    case 1:
-      filtered = band * normalization;
-      break;
-    case 2:
-      filtered = high;
-      break;
-    case 3:
-      filtered = low + high;
-      break;
-    case 4:
-      filtered = first.advance(low, side.c, side.d).low;
-      break;
-    case catalog::vowel_type: {
-      const double other = second.advance(input, side.c, side.d).band;
-      filtered = normalization * formants(band, other);
-      break;
-    }
-    }
-
-    return input + mix * (trim * filtered - input);
-  };
-  audio.process(state.sides, pitch, tune, step);
-}
-
-using complex = std::complex<double>;
-
-complex svf_response(const control_values& settings, double normalized, double at) noexcept {
-  const double r = prewarp(normalized) / prewarp(at);
-  const double damping = damping_for(settings);
-  const auto lowpass = [damping](double w) { return 1. / complex{1 - w * w, w * damping}; };
-  const auto bandpass = [&](double w) {
-    return complex{0., w * std::sqrt(damping)} * lowpass(w);
-  };
-  const auto low = lowpass(r);
-  switch (int(settings.type())) {
-  case 1:
-    return bandpass(r);
-  case 2:
-    return -r * r * low;
-  case 3:
-    return (1 - r * r) * low;
-  case 4:
-    return low * low;
-  case catalog::vowel_type: {
-    const double other = prewarp(normalized) / prewarp(second_formant(settings, at));
-    return vowel_mix(settings.balance())(bandpass(r), bandpass(other));
-  }
-  default:
-    return low;
-  }
-}
 
 template <class Model> Model& select(auto& circuit) noexcept {
   if (auto* existing = std::get_if<Model>(&circuit)) {
@@ -140,7 +24,7 @@ double cutoff(const control_values& settings, double key, double rate) noexcept 
 filter_tuning filter_pitches(const control_values& m, double key, double rate) noexcept {
   const double hz = cutoff(m, key, rate);
   if (m.kind() == module_kind::filter && m.type() == catalog::vowel_type) {
-    return {hz, rate * second_formant(m, hz / rate)};
+    return {hz, rate * second_formant(m.ratio(), hz / rate)};
   }
   if (m.kind() == module_kind::transistor) {
     const transistor_return path(m);
@@ -200,7 +84,7 @@ void filter_state::run(
   auto* range = settings.kind() == module_kind::rise ? nullptr : &peaks.range;
   cutoff_motion frequency(base, rate, settings.fm(), tuning, driver, range);
   if (settings.kind() == module_kind::filter) {
-    run_svf(select<filter_registers>(circuit), settings, frequency, audio);
+    select<svf_state>(circuit).run(settings, frequency, audio, rate);
   } else if (settings.kind() == module_kind::sweep) {
     select<sweep_state>(circuit).run(settings, frequency, audio, peaks.input, rate, gated);
   } else if (settings.kind() == module_kind::transistor) {

@@ -355,7 +355,7 @@ void check_ladder_drive(control_values m) {
   CHECK(std::ranges::all_of(note, [](float x) { return std::abs(x) < .001f; }));
 }
 
-void check_cutoff_glide(module_kind kind) {
+void check_cutoff_glide(module_kind kind, bool vowel = false) {
   auto m = defaults(kind);
   const bool driven = kind == module_kind::transistor || kind == module_kind::diode;
   // a 16 Hz sweep, a hot 320 Hz carrier and a bright 640 Hz driver
@@ -380,6 +380,12 @@ void check_cutoff_glide(module_kind kind) {
   filter_state filter;
   for (unsigned i = 0; i < audio.size(); i += quantum) {
     const double sweep = std::sin(signal::tau * i / period);
+    if (vowel) {
+      m[param::type] = catalog::vowel_type;
+      m[param::ratio] = 3.8 * std::exp2(.91 * sweep);
+      m[param::balance] = 87 * sweep;
+      m[param::q] = 65 + 20 * sweep;
+    }
     m[param::cut] = driven ? 2560 * std::exp2(1.5 * sweep) : 900 * std::exp2(1.2 * sweep);
     const auto input = std::span(audio).subspan(i, quantum);
     const auto fm = std::span(driver).subspan(i, driven ? quantum : 0);
@@ -693,7 +699,12 @@ void check_filter_fm(module_kind kind) {
     for (unsigned n = 0; n < 120; ++n) {
       sample_block audio, right, driver;
       m[param::fm] = n % 5 ? -48 : 48;
-      if (kind == module_kind::transistor) {
+      if (kind == module_kind::filter && n >= 60) {
+        m[param::type] = catalog::vowel_type;
+        m[param::ratio] = n % 3 ? .25 : 8;
+        m[param::balance] = n % 5 ? 70 : -90;
+        m[param::q] = n % 4 ? 55 : 100;
+      } else if (kind == module_kind::transistor) {
         m[param::feedback] = n % 3 ? -100 : 100;
       } else if (kind == module_kind::edge) {
         m[param::load] = n % 3 ? 100 : 0;
@@ -958,6 +969,7 @@ void check_effects() {
   check_edge_load();
   check_edge_motion();
   check_rise();
+  check_cutoff_glide(module_kind::filter, true);
   for (auto kind :
        {module_kind::filter,
         module_kind::ladder,
