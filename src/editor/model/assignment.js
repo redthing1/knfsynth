@@ -125,20 +125,30 @@ export function reach(s, link) {
 }
 
 export function hasLevel(s, m, key = 'level') {
-  if (s.val(m, key) > 0) return true
+  if (s.val(m, key)) return true
   const links = s.targets.get(m.id + '.' + key)
-  return !!links?.some((l) => reach(s, l)?.[1] > 0)
+  return !!links?.some((l) => reach(s, l)?.some(Boolean))
 }
 
-export const scanControl = (key) => isGroupControl(key) || Object.hasOwn(mainPath, key)
+const scanControl = (m, key) =>
+  m.kind === 'table' && (isGroupControl(key) || Object.hasOwn(mainPath, key))
+
+export function tracksUsage(m, key) {
+  return (
+    canDrive(m) &&
+    (key === 'depth' || key === 'duty' || Object.hasOwn(stackControls, key) || scanControl(m, key))
+  )
+}
 
 export function oscillatorUse(s, m, key) {
   if (!canDrive(m)) return
+  if (key === 'duty' && !hasLevel(s, m, 'pulseMix'))
+    return { idle: true, label: 'Pulse is at zero' }
   if (key === 'depth' && !m.to) return { idle: true, label: 'No target' }
   const mode = m.to && audioLinks[s.val(m, 'link')]
   if (mode && key === 'depth') return { label: mode.short + ' → ' + s.byId.get(m.to).name }
   if (mode && key === 'level') return { label: 'Direct level' }
-  if (m.kind === 'table' && scanControl(key)) {
+  if (scanControl(m, key)) {
     const group = isGroupControl(key)
     const path = mainKey(key)
     const clock = s.val(m, pathFor(key).clock)

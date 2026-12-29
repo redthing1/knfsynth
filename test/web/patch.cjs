@@ -226,6 +226,22 @@ test('Trace any oscillator to its mix point and stop at an ambiguous input', () 
   )
 })
 
+test('Duty is active on either side of zero and under negative pulse modulation', () => {
+  const p = library.get('init').open().patch
+  const osc = p.parts[0].sources[0]
+  const link = addRoute(p, 'wheel', osc, 'pulseMix', -50)
+  const s = new Session(p)
+  const node = s.byId.get(osc.id)
+  const idle = () => !!oscillatorUse(s, node, 'duty')?.idle
+  a.equal(idle(), false)
+  s.update(s.byId.get(link.id), 'on', 0)
+  a.equal(idle(), true)
+  for (const level of [-10, 10]) {
+    s.update(node, 'pulseMix', level)
+    a.equal(idle(), false)
+  }
+})
+
 test('The direct contribution follows the range of a modulation', () => {
   const p = library.get('init').open().patch,
     b = p.parts[0]

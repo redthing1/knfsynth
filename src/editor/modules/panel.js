@@ -56,6 +56,7 @@ import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
 import { tuning, companion } from './tuning.js'
 import { modulePages } from './pages.js'
 import { phaseStart } from './unison.js'
+import { bindPulseComparison } from './waveform.js'
 import { tracking } from './formant.js'
 import { takeChooser } from './take.js'
 
@@ -199,6 +200,7 @@ function lines(m, big) {
   if (canDrive(m)) {
     const ratio = pair(m, 'ratio')
     if (big) return [tuning(m), ratio, pair(m, 'cents'), pair(m, 'phase')]
+    if (m.kind === 'osc') return [tuning(m), ratio, pair(m, 'pulseMix'), pair(m, 'duty')]
     if (m.kind === 'wave')
       return [frameSwitch(m), ratio, row('split-row', tap(m, 'band'), pair(m, 'split'))]
     if (m.kind === 'pulse') return [tuning(m), ratio, pair(m, 'motion')]
@@ -240,10 +242,9 @@ function lines(m, big) {
 function toneDials(m, big) {
   switch (m.kind) {
     case 'osc':
+      return big ? ['shape', 'skew', 'pulseMix', 'duty', 'sub'] : ['shape', 'skew', 'sub']
     case 'table':
-      return m.kind === 'osc'
-        ? ['shape', 'skew', 'sub']
-        : ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
+      return ['seek', ...(val(m, 'cycles').rows.length > 1 ? ['row'] : []), 'odd', 'warp']
     case 'formant':
       return ['centre', 'bandwidth', 'core']
     case 'wave':
@@ -371,6 +372,7 @@ function modulePanel(m, big = false, tree = false) {
   const bottom = row('rotaries', controls)
   if (source || m.kind === 'amp') bottom.classList.add('with-mix')
   card.append(mid, bottom)
+  if (m.kind === 'osc') bindPulseComparison(card)
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
     card.showField = (key) => {

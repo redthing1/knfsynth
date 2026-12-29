@@ -18,6 +18,40 @@ export function waveSettings(node, info) {
   return settings
 }
 
+// the next render reuses the same Wasm buffer, so finish reading this
+// trace before requesting its reference.
+function waveLine(samples, span, gain) {
+  const intervals = Math.min(samples.length, math.waveSamples) - 1
+  return curve(intervals, (t) => {
+    const at = t * span
+    const i = Math.min(Math.floor(at), samples.length - 2)
+    const value = samples[i] + (at - i) * (samples[i + 1] - samples[i])
+    return clamp(0.5 - gain * value, 0.014, 0.986)
+  })
+}
+
+function fit(gain, samples) {
+  let peak = 0
+  for (const value of samples) peak = Math.max(peak, Math.abs(value))
+  return Math.min(gain, 0.48 / (peak || 1))
+}
+
+export function bindPulseComparison(card) {
+  const plot = card.querySelector('.waveform')
+  const update = (e) => {
+    const next = e.type === 'pointerenter' || e.type === 'focus'
+    if (next === !!plot.comparePulse) return
+    plot.comparePulse = next
+    plot.reactive()
+  }
+  for (const control of card.querySelectorAll(
+    '[data-control$=".pulseMix"], [data-control$=".duty"]'
+  )) {
+    for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur'])
+      control.addEventListener(type, update)
+  }
+}
+
 export function waveform(m) {
   const rows = m.kind === 'table' && val(m, 'cycles').rows.length > 1
   const [x, y, hint] = {
@@ -31,32 +65,19 @@ export function waveform(m) {
   const inputs = inputTree(owner, m).filter((node) => node !== m)
   const coupled =
     m.to || inputs.length || m.follows || owner.sources.some((s) => s.follows === m.id)
-  const reference = inputs.length ? g.trace('base-line') : null
-  const trace = g.trace()
-  const pulse = m.kind === 'pulse'
-  const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
 
-  function path(settings, rate, inputs, key, controls) {
-    const duration = signal(owner.amp, 'duration', controls)
-    const { samples, hz, span } = math.waveform(settings, rate, inputs, key, duration, 2)
-    if (key != null) {
-      g.text(fmt(hz) + ' Hz · ' + fmt((span * 1000) / rate) + ' ms')
-    }
-    let displayGain = gain
-    if (m.kind === 'table') {
-      let peak = 0
-      for (const v of samples) peak = Math.max(peak, Math.abs(v))
-      displayGain = Math.min(gain, 0.48 / (peak || 1))
-    }
-    // end at the same fraction of a cycle even when it falls between samples.
-    const intervals = Math.min(samples.length, math.waveSamples) - 1
-    return curve(intervals, (t) => {
-      const at = t * span
-      const i = Math.min(Math.floor(at), samples.length - 2)
-      const value = samples[i] + (at - i) * (samples[i + 1] - samples[i])
-      return clamp(0.5 - displayGain * value, 0.014, 0.986)
-    })
-  }
+  const pulse = m.kind === 'pulse'
+  const classic = m.kind === 'osc'
+  const table = m.kind === 'table'
+  const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
+  const moving = incoming(editor.session.p, m.id).length > 0
+  const animated = !coupled && (moving || pulse || table)
+  const before = inputs.length || classic ? g.trace('base-line') : null
+  const trace = g.trace()
+  const motion = animated ? g.trace('motion-line') : null
+  const dry = pitchReferences(owner, [m])
+  const tuning = pitchReferences(owner, [m, ...inputs])
+  if (inputs.length) g.title += ' · Dashed before inputs'
 
   drag(
     g,
@@ -76,42 +97,55 @@ export function waveform(m) {
     (point, move) => move(point)
   )
 
-  if (coupled) {
-    if (reference) g.title += ' · Dashed before inputs'
-    const dry = pitchReferences(owner, [m])
-    const tuning = pitchReferences(owner, [m, ...inputs])
-    function paint(info) {
-      const rate = editor.audio?.sampleRate || 48000
-      const key = soundingPitch(owner, info)
-      const target = waveSettings(m, info)
-      const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
-      if (reference) reference(path(target, rate, dry.map(pitch), key, info?.controls))
-      const sources = inputs.map((source) => waveSettings(source, info))
-      sources.push(...tuning.map(pitch))
-      trace(path(target, rate, sources, key, info?.controls))
+  // A second trace shows motion on a lone source. For coupled sources,
+  // compare the same note with and without its audio input instead.
+  function draw(info, layer) {
+    const duration = signal(owner.amp, 'duration', info?.controls)
+    if (layer === motion) {
+      const scan = table && (val(m, 'clock') !== 3 || info?.scan?.[m.id]?.groupSeek != null)
+      if (!info || (!moving && !scan && duration === val(owner.amp, 'duration'))) return layer('')
     }
-    let playing = false
-    live(g, () => {
-      if (!playing) paint()
-    })
+
+    const rate = editor.audio?.sampleRate || 48000
+    const key = coupled ? soundingPitch(owner, info) : null
+    const tone = waveSettings(m, info)
+    const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
+    const sources = inputs.map((node) => waveSettings(node, info))
+    sources.push(...tuning.map(pitch))
+    const sample = (settings, nodes = sources) =>
+      math.waveform(settings, rate, nodes, key, duration, 2)
+    const main = sample(tone)
+    if (key != null) g.text(fmt(main.hz) + ' Hz · ' + fmt((main.span * 1000) / rate) + ' ms')
+    const scale = table || tone.pulseMix ? fit(gain, main.samples) : gain
+    layer(waveLine(main.samples, main.span, scale))
+
+    if (layer === motion || !before) return
+    // compare the pulse at the same gain, with all other inputs still playing.
+    if (g.comparePulse && tone.pulseMix) {
+      const ref = sample({ ...tone, pulseMix: 0 })
+      before(waveLine(ref.samples, ref.span, scale))
+    } else if (inputs.length) {
+      const ref = sample(tone, dry.map(pitch))
+      before(waveLine(ref.samples, ref.span, scale))
+    } else before('')
+  }
+
+  let playing = false
+  const overlay = () => motion && !g.comparePulse
+  live(g, () => {
+    const info = playing ? editor.audio.info : null
+    if (overlay()) {
+      draw(null, trace)
+      draw(info, motion)
+    } else {
+      motion?.('')
+      draw(info, trace)
+    }
+  })
+  if (coupled || animated)
     active(g, m, (info) => {
       playing = !!info
-      paint(info)
+      draw(info, overlay() ? motion : trace)
     })
-  } else {
-    const moving = incoming(editor.session.p, m.id).length
-    const shape = (info) =>
-      path(waveSettings(m, info), editor.audio?.sampleRate || 48000, [], null, info?.controls)
-    live(g, () => trace(shape()))
-    const table = m.kind === 'table'
-    if (moving || pulse || table) {
-      const snap = g.trace('motion-line')
-      active(g, m, (i) => {
-        const stretched = signal(owner.amp, 'duration', i?.controls) !== val(owner.amp, 'duration')
-        const scan = table && (val(m, 'clock') !== 3 || i?.scan?.[m.id]?.groupSeek != null)
-        snap(i && (moving || stretched || scan) ? shape(i) : '')
-      })
-    }
-  }
   return g
 }
