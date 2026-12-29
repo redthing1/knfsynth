@@ -1128,5 +1128,5 @@
       "fields": ["n49.pitch", "n49.d", "n50.shape", "n49.level", "n49.pan"]
     }
   ],
-  "view": { "aux": "Pattern", "rangeVel": 110 }
+  "view": { "aux": "Pattern", "tall": true, "rangeVel": 110, "collapsed": ["bus"] }
 }
