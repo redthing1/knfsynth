@@ -1,7 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { library, math, renderNote } = require('./setup.cjs')
+const { engine, library, math, renderNote } = require('./setup.cjs')
 const {
   addPart,
   addSource,
@@ -1056,6 +1056,67 @@ test('Wheel and pressure stay independent between notes', () => {
   sound.run(2)
   assert.equal(sound.info().controls[part.amp.id][fields.amp.indexOf('pan')], 7)
   assert.equal(sound.info().x.pressure, 0.1)
+})
+
+test('One finger moves only its note, directly or through a pressure curve', () => {
+  for (const mapped of [false, true]) {
+    const p = build('Split keys')
+    const source = mapped ? addMod(p, 'map', 'Touch', { input: 2, curve: 36 }) : 'pressure'
+    const low = addPart(p, 'osc', 'Left', '', {}, { pan: -100 })
+    const high = addPart(p, 'osc', 'Right', '', {}, { pan: 100 })
+    low.keyHigh = 59
+    high.keyLow = 60
+    for (const part of p.parts) route(p, source, part.amp, 'level', -24)
+
+    function play(change) {
+      const a = engine(48000)
+      a.message({ type: 'program', patch: p, restart: true })
+      a.message({ type: 'on', id: 'a', key: 48, v: 98 })
+      a.message({ type: 'on', id: 'b', key: 67, v: 98 })
+      const l = new Float32Array(4096),
+        r = l.slice()
+      a.render(l, r)
+      if (change) a.message({ type: change, id: 'b', value: 0.875 })
+      a.render(l, r)
+      return { l, r, info: a.info() }
+    }
+
+    const base = play()
+    const finger = play('keyPressure')
+    const channel = play('pressure')
+    assert.ok(energy(finger.r) < energy(base.r) / 4)
+    assert.ok(energy(channel.l) < energy(base.l) / 4)
+    assert.deepEqual(finger.l, base.l)
+    assert.deepEqual(finger.r, channel.r)
+    assert.equal(finger.info.notePressure, 0.875)
+    assert.equal(finger.info.x.pressure, 0)
+    if (mapped) assert.equal(finger.info.x[source.id], channel.info.x[source.id])
+  }
+})
+
+test('Explicit zero overrides pressure until reset or a fresh key', () => {
+  const p = build('Aftertouch')
+  addPart(p)
+  const sound = host(p)
+  const check = (expected) => {
+    sound.run(4)
+    assert.equal(sound.info().notePressure, expected)
+    assert.equal(sound.info().x.pressure, 0.625)
+  }
+  sound.post({ type: 'pressure', value: 0.625 })
+  check(undefined)
+  sound.on()
+  check(0.625)
+  sound.post({ type: 'keyPressure', id: 'a', value: 0 })
+  check(0)
+  sound.post({ type: 'keyPressure', id: 'a', value: null })
+  check(0.625)
+  sound.post({ type: 'keyPressure', id: 'a', value: 0.25 })
+  sound.off()
+  sound.post({ type: 'keyPressure', id: 'a', value: 1 })
+  check(0.25)
+  sound.on()
+  check(0.625)
 })
 
 test('The map graph and the played notes agree on bends, crossed ends and thresholds', () => {

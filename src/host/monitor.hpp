@@ -12,7 +12,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   // two scan heads, cursor, passband, launch and relative tuning.
   static constexpr unsigned header = 16;
   static constexpr auto records =
-      5 * limits::parts + player::input_count + 1 + 3 * limits::modulators + limits::routes;
+      5 * limits::parts + player::input_count + 2 + 3 * limits::modulators + limits::routes;
   static constexpr auto sources = limits::parts * limits::chain;
   static constexpr unsigned ticks_per_word = 6;
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;

@@ -8,6 +8,7 @@ const ports = [
   'loss',
   'cells',
   'value',
+  'note_pressure',
   'hold',
   'step',
   'accent',
@@ -117,7 +118,8 @@ function monitor(nodeIds, announce) {
       pitch,
       hostBpm
     ] = at ? numbers.subarray(at, at + header) : numbers
-    let beats = 0
+    let beats = 0,
+      notePressure
     const parts = [],
       cursor = {},
       grains = {},
@@ -171,6 +173,7 @@ function monitor(nodeIds, announce) {
       } else if (type === report.cursor) cursor[key] = value
       else if (type === report.tuning) tuning[key] = { phase: value, hz: numbers[i++] }
       else if (type === report.value) x[key] = value
+      else if (type === report.note_pressure) notePressure = value
       else if (type === report.hold) locks[key] = value
       else if (type === report.step) steps[key] = value
       else if (type === report.accent) accents[key] = value
@@ -269,6 +272,7 @@ function monitor(nodeIds, announce) {
       gate: gate < 0 ? null : gate,
       phase,
       pitch,
+      notePressure: notePressure ?? x.pressure,
       x,
       locks
     }

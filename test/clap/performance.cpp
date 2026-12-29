@@ -9,6 +9,7 @@
 namespace {
 using event = std::variant<
     clap_event_note_t,
+    clap_event_note_expression_t,
     clap_event_midi_t,
     clap_event_param_value_t,
     clap_event_transport_t>;
@@ -49,6 +50,16 @@ std::vector<event> read_events(std::istream& input) {
               {uint8_t(a), uint8_t(b), uint8_t(c)}
           }
       );
+    } else if (type == "pressure") {
+      clap_event_note_expression_t pressure{};
+      pressure.header = {
+          sizeof(pressure), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0
+      };
+      pressure.expression_id = CLAP_NOTE_EXPRESSION_PRESSURE;
+      pressure.note_id = a;
+      pressure.key = int16_t(b);
+      pressure.value = c;
+      events.emplace_back(pressure);
     } else if (type == "transport") {
       clap_event_transport_t clock{};
       clock.header = {sizeof(clock), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0};

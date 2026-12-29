@@ -293,6 +293,16 @@ result connection::receive(std::string_view packet) {
     message = std::move(probe);
   } else if (type == "bend") {
     message = expression{expression::bend, yyjson_get_num(get(data, "value"))};
+  } else if (type == "keyPressure") {
+    key_pressure finger{number(data, "handle"), std::nullopt};
+    const auto level = get(data, "value");
+    if (!finger.handle || !(yyjson_is_num(level) || yyjson_is_null(level))) {
+      return result::invalid;
+    }
+    if (yyjson_is_num(level)) {
+      finger.value = yyjson_get_num(level);
+    }
+    message = finger;
   } else if (type == "pressure") {
     message = expression{expression::pressure, yyjson_get_num(get(data, "value"))};
   } else if (type == "wheel") {

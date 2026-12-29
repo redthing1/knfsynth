@@ -149,6 +149,12 @@ void instrument::aftertouch(double value) noexcept {
   }
 }
 
+void instrument::key_pressure(node_id id, std::optional<double> value) noexcept {
+  if (id && (!value || (*value >= 0 && *value <= 1))) {
+    notes.key_pressure(id, value, now);
+  }
+}
+
 void instrument::mod_wheel(double value) noexcept {
   if (std::isfinite(value)) {
     live.wheel = signal::unit(value);
@@ -452,6 +458,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
       } else {
         if (latest == &note) {
           tail = note.controls;
+          tail_pressure = note.playing.pressure;
           have_tail = true;
           latest = nullptr;
         }
@@ -460,7 +467,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     }
 
     if (!latest && have_tail) {
-      controllers.apply(tail, loaded->modulation());
+      controllers.apply(tail, loaded->modulation(), tail_pressure);
     }
 
     mix.finish(

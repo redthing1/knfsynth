@@ -22,6 +22,7 @@ struct key_state {
   bool automatic{};
   node_id rule{};
   int shift{};
+  std::optional<double> pressure{};
 
   voice_origin origin() const noexcept {
     return {trigger.pad, rule};
@@ -129,7 +130,7 @@ struct voice_start {
   bool accepted{};
 };
 
-struct key_release {
+struct key_match {
   bool input{}, voice{};
 };
 
@@ -157,6 +158,7 @@ class voices {
   unsigned advance(voice_origin) noexcept;
 
   void remember(const key_state&, frame) noexcept;
+  key_match update_keys(node_id, frame, bool automatic, auto update) noexcept;
   double resolve_choke_tie(const strike&, frame now, bool can_layer) noexcept;
   voice* acquire(unsigned capacity, frame now, bool generated) noexcept;
 
@@ -186,7 +188,8 @@ public:
       const strike&, const control_values&, frame now, double rate, bool audible = true
   ) noexcept;
   void release_rule(node_id, frame now, std::optional<pad_stroke> input = {}) noexcept;
-  key_release release(node_id, frame now, bool automatic = false) noexcept;
+  key_match release(node_id, frame now, bool automatic = false) noexcept;
+  void key_pressure(node_id, std::optional<double>, frame now) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
   void change_mode(const control_values&, frame now, double rate) noexcept;
   unsigned available(unsigned frames, frame now) const noexcept;

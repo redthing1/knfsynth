@@ -392,6 +392,21 @@ test('a repeating attack leaves the body meter on its own key, velocity and age'
   assert.equal(info.controls[wire.amp.id][level], wire.amp.level + (8 * 53) / 127)
 })
 
+test('Pressure reaches a sounding repeat and its next transposed attack', () => {
+  const { p, core, wire } = split()
+  for (const part of [core, wire]) route(p, 'pressure', part.amp, 'pan', 80)
+  const { message, run } = performance(p)
+  message({ type: 'on', key: 41, v: 106, id: 'a' })
+  run(240)
+  message({ type: 'keyPressure', id: 'a', value: 0.75 })
+  const pan = fields.amp.indexOf('pan')
+  for (const [n, pitch] of [[240, 41], [6000, 48]]) {
+    const info = run(n)
+    assert.equal(info.timing[wire.id].pitch, pitch)
+    for (const part of [core, wire]) assert.equal(info.controls[part.amp.id][pan], 60)
+  }
+})
+
 test('returned notes replace only one rule while accents follow the held chord', () => {
   const p = library.get('relay').open().patch
   const rule = p.mods.find((m) => m.kind === 'repeat')

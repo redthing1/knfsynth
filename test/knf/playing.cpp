@@ -109,6 +109,10 @@ void legato() {
   CHECK(first && first->start == 0);
   CHECK(!bank.press(key(2, 60, 8000), settings, 2400, rate));
   CHECK(bank.size() == 1);
+  bank.key_pressure(1, .65, 2800);
+  bank.key_pressure(2, .4, 3200);
+  CHECK(!first->playing.pressure);
+
   // editing the knob mid-slide applies to the next transition.
   settings[param::glide] = 200;
   CHECK(first->pitch(4800, rate) == 54);
@@ -116,6 +120,7 @@ void legato() {
   bank.release(0, 4800, true);
   bank.expire(settings, 4800, rate);
   CHECK(first->playing.trigger.id == 1);
+  CHECK(first->playing.pressure == .65);
   CHECK(first->playing.gate == indefinite);
   CHECK(first->pitch(4800, rate) == 54);
   CHECK(first->pitch(9600, rate) == 51);
@@ -126,6 +131,8 @@ void legato() {
   bank.release(1, 14600);
   bank.expire(settings, 14600, rate);
   CHECK(first->playing.gate == 14600);
+  bank.key_pressure(1, 0, 14600);
+  CHECK(first->playing.pressure == .65);
 }
 
 void keyboard_lifetime() {
@@ -133,6 +140,15 @@ void keyboard_lifetime() {
   const auto first = input.press({4, 60, 80}, 91).front().handle;
   const auto second = input.press({4, 60, 82}, 81).front().handle;
   CHECK(first != second);
+  CHECK(input.pressure({-2}, .375).empty());
+  CHECK(input.pressure({}, NAN).empty());
+  const auto one = input.pressure({-1, -1, 82}, .375);
+  CHECK(one.size() == 1 && one[0].handle == second && one[0].value == .375);
+  CHECK(input.midi(0xa3, 60, 121).empty());
+  CHECK(input.midi(0xa4, 61, 127).empty());
+  const auto both = input.midi(0xa4, 60, 73);
+  CHECK(both.size() == 2 && both[0].handle == first && both[1].handle == second);
+  CHECK(both[0].type == key_action::kind::key_pressure && both[0].value == 73 / 127.);
   CHECK(input.release({4, 60, 80}).front().handle == first);
   CHECK(input.release({4, 60, 80}).empty());
   CHECK(input.release({-1, 60}).front().handle == second);
@@ -149,6 +165,15 @@ void keyboard_lifetime() {
   CHECK(actions.size() == keyboard::max_events);
   CHECK(actions.back().type == key_action::kind::wheel && actions.back().value == 0);
   CHECK(input.disconnect().empty());
+
+  const auto active = input.midi(0x92, 43, 88).front().handle;
+  CHECK(input.midi(0xa2, 43, 0).front().value == 0);
+  const auto reset = input.midi(0xb2, 121, 0);
+  CHECK(reset.size() == 4 && reset.front().type == key_action::kind::clear_pressure);
+  CHECK(reset.front().handle == active);
+  CHECK(input.midi(0xb2, 121, 0).size() == 3);
+  input.midi(0xb2, 123, 0);
+  CHECK(input.midi(0xa2, 43, 90).empty());
   CHECK(input.midi(0x90, 128, 80).empty());
   CHECK(input.press({-1, 60}, 127).empty());
 }

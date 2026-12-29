@@ -204,6 +204,10 @@ void note_off(node_id id, bool cut) KNF_EXPORT(off) {
   audio->synth.note_off(id, cut);
 }
 
+void key_pressure(node_id id, double value, bool clear) KNF_EXPORT(key_pressure) {
+  audio->synth.key_pressure(id, clear ? std::nullopt : std::optional{value});
+}
+
 void pressure(double value) KNF_EXPORT(pressure) {
   audio->synth.aftertouch(value);
 }

@@ -64,6 +64,17 @@ function delivery(player, report, recycle) {
           return
         }
         break
+      case 'keyPressure':
+        // a held key responds immediately. an attack waiting for a drawing
+        // only needs the last finger position before it sounds.
+        for (let i = pending.length - 1; i >= next; i--) {
+          const key = pending[i]
+          if (key?.type === 'on' && key.handle === m.handle) {
+            key.initialPressure = m
+            return
+          }
+        }
+        break
       case 'bend':
       case 'pressure':
       case 'wheel':
@@ -114,7 +125,10 @@ function delivery(player, report, recycle) {
         }
         recycle?.(item[1].samples.buffer)
         offset = 0
-      } else if (command) apply(command)
+      } else if (command) {
+        apply(command)
+        if (command.initialPressure) apply(command.initialPressure)
+      }
       pending[next++] = null
     }
     if (next === pending.length) {

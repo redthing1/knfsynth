@@ -3,6 +3,7 @@
 #include "knf/patch/patch.hpp"
 #include "knf/player/timeline.hpp"
 #include <bitset>
+#include <optional>
 
 namespace knf::player {
 
@@ -47,8 +48,8 @@ struct modulation_frame {
 struct channel_controls {
   double pressure{}, wheel{}, bend{};
 
-  void apply(modulation_frame& frame) const noexcept {
-    frame.input(ids::pressure) = pressure;
+  void apply(modulation_frame& frame, std::optional<double> finger) const noexcept {
+    frame.input(ids::pressure) = finger.value_or(pressure);
     frame.input(ids::wheel) = wheel;
   }
 };

@@ -324,12 +324,16 @@ test('A sustained retrigger and the live key release independently, including on
     release: (id, cut) => log.push([cut ? 'cut' : 'off', id]),
     bend: (value) => log.push(['bend', value]),
     wheel: (value) => log.push(['wheel', value]),
-    pressure: (value) => log.push(['pressure', value])
+    pressure: (value) => log.push(['pressure', value]),
+    keyPressure: (id, value) => log.push(['finger', id, value])
   })
   send(0x90, 60, 94)
   send(0xb0, 64, 127)
   send(0x80, 60, 0)
+  send(0xa0, 60, 113)
   send(0x90, 60, 115)
+  send(0xa0, 60, 57)
+  send(0xa0, 60, 0)
   send(0x91, 64, 65)
   send(0x91, 64, 0)
   send(0xb0, 64, 0)
@@ -341,6 +345,8 @@ test('A sustained retrigger and the live key release independently, including on
   assert.deepEqual(log, [
     ['on', 'midikeys/1', 60, 94, 1],
     ['on', 'midikeys/2', 60, 115, 1],
+    ['finger', 'midikeys/2', 57 / 127],
+    ['finger', 'midikeys/2', 0],
     ['on', 'midikeys/3', 64, 65, 2],
     ['off', 'midikeys/3'],
     ['off', 'midikeys/1'],

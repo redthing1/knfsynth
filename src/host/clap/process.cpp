@@ -51,6 +51,19 @@ void sync(host::performance& sound, const clap_event_transport_t& event) noexcep
   sound.player().sync(update);
 }
 
+void expression(host::performance& sound, const clap_event_header_t& event) noexcept {
+  if (event.space_id != CLAP_CORE_EVENT_SPACE_ID || event.type != CLAP_EVENT_NOTE_EXPRESSION ||
+      event.size < sizeof(clap_event_note_expression_t)) {
+    return;
+  }
+
+  const auto& note = reinterpret_cast<const clap_event_note_expression_t&>(event);
+  if (note.expression_id == CLAP_NOTE_EXPRESSION_PRESSURE &&
+      (note.port_index == 0 || note.port_index == -1)) {
+    sound.play(sound.keys.pressure({note.channel, note.key, note.note_id}, note.value));
+  }
+}
+
 void apply(host::performance& sound, const clap_event_header_t& event) noexcept {
   if (event.space_id != CLAP_CORE_EVENT_SPACE_ID) {
     return;
@@ -139,26 +152,40 @@ process(const clap_plugin_t* self, const clap_process_t* block) noexcept {
   edit(get(self), sound, block->out_events);
 #endif
 
+  const auto* input = block->in_events;
+  const auto count = input ? input->size(input) : 0;
+  uint32_t first_expression = count;
   uint32_t cursor = 0;
-  auto render_to = [&](uint32_t end) {
+  auto render_to = [&](uint32_t end, uint32_t index) {
     if (end > cursor) {
+      // a host can send expression before the attack at the same sample.
+      for (auto i = first_expression; i < index; ++i) {
+        const auto* event = input->get(input, i);
+        if (event && event->time == cursor) {
+          expression(sound, *event);
+        }
+      }
+      first_expression = count;
+
       const auto n = end - cursor;
       sound.player().render({out.data32[0] + cursor, n}, {out.data32[1] + cursor, n});
       cursor = end;
     }
   };
 
-  const auto* input = block->in_events;
-  const auto count = input ? input->size(input) : 0;
   for (uint32_t i = 0; i < count; ++i) {
     const auto* event = input->get(input, i);
     if (!event || event->time < cursor || event->time >= block->frames_count) {
       continue;
     }
-    render_to(event->time);
-    apply(sound, *event);
+    render_to(event->time, i);
+    if (event->type == CLAP_EVENT_NOTE_EXPRESSION) {
+      first_expression = std::min(first_expression, i);
+    } else {
+      apply(sound, *event);
+    }
   }
-  render_to(block->frames_count);
+  render_to(block->frames_count, count);
 #ifdef KNF_EDITOR
   auto& plugin = get(self);
   plugin.ui.link.capture(

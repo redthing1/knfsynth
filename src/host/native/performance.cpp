@@ -124,6 +124,12 @@ void performance::play(std::span<const player::key_action> actions) noexcept {
     case action::cut:
       synth->note_off(e.handle, true);
       break;
+    case action::key_pressure:
+      synth->key_pressure(e.handle, e.value);
+      break;
+    case action::clear_pressure:
+      synth->key_pressure(e.handle, std::nullopt);
+      break;
     case action::pressure:
       physical.pressure = e.value / 127.;
       synth->aftertouch(physical.pressure);

@@ -62,7 +62,8 @@ function playback(port, { update, error }) {
       const opening = port.wake?.()
       if (opening) await opening
       if (token !== epoch) return
-      if (m.type === 'on' && owner !== active && owner !== trial) return
+      const keyed = m.type === 'on' || m.type === 'keyPressure'
+      if (keyed && owner !== active && owner !== trial) return
       post(m)
     } catch (e) {
       error('Audio unavailable · ' + e.message)
@@ -154,6 +155,9 @@ function playback(port, { update, error }) {
         focus = pad
         post({ type: 'focus', pad })
       }
+    },
+    keyPressure(id, value) {
+      return send({ type: 'keyPressure', id, value })
     },
     off(id, cut) {
       if (port.started) send({ type: 'off', id, cut })

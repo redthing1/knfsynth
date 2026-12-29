@@ -16,7 +16,7 @@ struct key_address {
 };
 
 struct key_action {
-  enum class kind { press, release, cut, pressure, bend, wheel };
+  enum class kind { press, release, cut, pressure, bend, wheel, key_pressure, clear_pressure };
   kind type;
   node_id handle;
   int pitch;
@@ -26,14 +26,15 @@ struct key_action {
 
 class keyboard {
 public:
-  // reset controllers can release every sustained key in the same event.
+  // a controller reset can release or clear pressure on every key
+  // before resetting pitch, channel pressure and wheel.
   static constexpr unsigned max_events = limits::held_keys + 3;
 
 private:
   struct held_key {
     key_address address;
     node_id handle;
-    bool lifted;
+    bool lifted{}, touched{};
   };
 
   std::array<held_key, limits::held_keys> held{};
@@ -48,6 +49,7 @@ private:
   void lift(key_address filter, bool cut, bool only_lifted = false) noexcept;
   void start(key_address, int velocity) noexcept;
   void controller(int channel, int number, int value) noexcept;
+  void send_pressure(key_address, key_action::kind, double value) noexcept;
 
   std::span<const key_action> output() const noexcept {
     return {events.data(), size};
@@ -58,6 +60,7 @@ public:
   std::span<const key_action> midi(int status, int first, int second) noexcept;
   std::span<const key_action> press(key_address, int velocity) noexcept;
   std::span<const key_action> release(key_address, bool cut = false) noexcept;
+  std::span<const key_action> pressure(key_address, double value) noexcept;
   std::span<const key_action> disconnect() noexcept;
   void reset() noexcept;
 };

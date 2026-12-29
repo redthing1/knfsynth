@@ -233,6 +233,8 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
     }
   }
 
+  const auto live = player.expression();
+  record(report::value, ids::pressure, live.pressure);
   if (const auto* v = status.current) {
     const auto& note = v->playing.trigger;
     data[7] = note.key;
@@ -247,7 +249,12 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
     record(report::beats, 0, v->controls.key.beats.elapsed);
     const auto& values = v->controls.values;
     for (unsigned i = 0; i < player::input_count; ++i) {
-      record(report::value, ids::inputs[i], values[i]);
+      if (ids::inputs[i] != ids::pressure) {
+        record(report::value, ids::inputs[i], values[i]);
+      }
+    }
+    if (v->playing.pressure) {
+      record(report::note_pressure, 0, *v->playing.pressure);
     }
     const auto& mods = player.current()->settings().modulators;
     for (unsigned i = 0; i < mods.size(); ++i) {
@@ -261,8 +268,6 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
       }
     }
   } else {
-    const auto live = player.expression();
-    record(report::value, ids::pressure, live.pressure);
     record(report::value, ids::wheel, live.wheel);
   }
 

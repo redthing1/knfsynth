@@ -7,9 +7,9 @@ namespace knf::player {
 using action = key_action::kind;
 
 bool key_address::matches(key_address selector) const noexcept {
-  return (selector.channel < 0 || channel == selector.channel) &&
-         (selector.pitch < 0 || pitch == selector.pitch) &&
-         (selector.identity < 0 || identity == selector.identity);
+  return (selector.channel == -1 || channel == selector.channel) &&
+         (selector.pitch == -1 || pitch == selector.pitch) &&
+         (selector.identity == -1 || identity == selector.identity);
 }
 
 void keyboard::end(unsigned index, bool cut) noexcept {
@@ -54,10 +54,34 @@ void keyboard::start(key_address address, int velocity) noexcept {
   if (++serial == 0) {
     ++serial;
   }
-  held[count++] = {address, serial, false};
+  held[count++] = {address, serial};
   events[size++] = {
       action::press, serial, address.pitch, double(velocity), address.channel + 1
   };
+}
+
+void keyboard::send_pressure(key_address filter, action type, double value) noexcept {
+  // the pedal can keep an earlier strike of the same pitch sounding.
+  // only fingers still on the keys can change their pressure.
+  for (unsigned i = 0; i < count; ++i) {
+    auto& key = held[i];
+    if (key.lifted || !key.address.matches(filter)) {
+      continue;
+    }
+    if (type == action::clear_pressure && !key.touched) {
+      continue;
+    }
+    key.touched = type == action::key_pressure;
+    events[size++] = {type, key.handle, key.address.pitch, value};
+  }
+}
+
+std::span<const key_action> keyboard::pressure(key_address filter, double value) noexcept {
+  size = 0;
+  if (value >= 0 && value <= 1) {
+    send_pressure(filter, action::key_pressure, value);
+  }
+  return output();
 }
 
 void keyboard::controller(int channel, int number, int value) noexcept {
@@ -70,6 +94,7 @@ void keyboard::controller(int channel, int number, int value) noexcept {
       lift({channel}, false, true);
     }
     if (number == 121) {
+      send_pressure({channel}, action::clear_pressure, 0);
       events[size++] = {action::bend, 0, 0, 0};
       events[size++] = {action::pressure, 0, 0, 0};
       events[size++] = {action::wheel, 0, 0, 0};
@@ -97,6 +122,8 @@ std::span<const key_action> keyboard::midi(int status, int first, int second) no
   case 0x80:
     lift(key, false);
     break;
+  case 0xa0:
+    return pressure(key, second / 127.);
   case 0xb0:
     controller(channel, first, second);
     break;

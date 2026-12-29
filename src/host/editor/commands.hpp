@@ -1,6 +1,7 @@
 #pragma once
 #include "host/native/session.hpp"
 
+#include <optional>
 #include <variant>
 
 namespace knf::host {
@@ -20,6 +21,11 @@ struct press {
 struct release {
   node_id handle;
   bool cut;
+};
+
+struct key_pressure {
+  node_id handle;
+  std::optional<double> value;
 };
 
 struct audition {
@@ -71,6 +77,7 @@ using action = std::variant<
     std::unique_ptr<phrase>,
     press,
     release,
+    key_pressure,
     audition,
     preview,
     listen,

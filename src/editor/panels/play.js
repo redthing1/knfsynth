@@ -242,6 +242,7 @@ function stop() {
 export const input = {
   press: (id, key, v, channel) => down(id, key, v, { channel }),
   release: up,
+  keyPressure: (id, value) => editor.audio.keyPressure(id, value),
   wheel(value) {
     wheel.value = value
   },

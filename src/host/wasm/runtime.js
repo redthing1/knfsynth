@@ -226,6 +226,9 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
       case 'panic':
         api.panic()
         break
+      case 'keyPressure':
+        api.key_pressure(m.handle, m.value ?? 0, m.value === null)
+        break
       case 'pressure':
       case 'wheel':
       case 'bend':

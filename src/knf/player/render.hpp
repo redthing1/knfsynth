@@ -9,7 +9,11 @@ namespace knf::player {
 class motion {
   struct reading {
     double value{}, phase{};
-    bool per_note{}, macro{};
+    bool per_note{}, macro{}, pressure_map{};
+
+    bool local(bool finger) const noexcept {
+      return per_note || (pressure_map && finger);
+    }
   };
 
   std::array<reading, limits::modulators> sampled;
@@ -19,7 +23,9 @@ class motion {
 public:
   void sample(const program&, const render_time&, channel_controls) noexcept;
   void apply(voice&, const program&, const render_time&, double pitch) const noexcept;
-  void apply(modulation_frame& tail, const modulation_plan&) const noexcept;
+  void apply(
+      modulation_frame& tail, const modulation_plan&, std::optional<double> pressure
+  ) const noexcept;
 
   bool drives_last(const target& destination) const noexcept {
     return destination.follows_last([this](unsigned slot) {

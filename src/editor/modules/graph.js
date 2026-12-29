@@ -139,7 +139,7 @@ function mapping(m) {
     end(b, 0.1)
   })
   active(g, m, (i) => {
-    const x = i && [i.pitch, i.velocity, i.x.pressure * 127, i.x.wheel * 127][m.input]
+    const x = i && [i.pitch, i.velocity, i.notePressure * 127, i.x.wheel * 127][m.input]
     cursor(x == null ? -1 : where(x), 0)
   })
   const field = ({ y }) => (y < 0.3 ? 'end' : y > 0.7 ? 'start' : 'curve')

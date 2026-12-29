@@ -203,23 +203,33 @@ void voices::change_mode(const control_values& output, frame now, double rate) n
   }
 }
 
-key_release voices::release(node_id id, frame now, bool automatic) noexcept {
-  key_release released;
-  auto lift = [&](key_state& key) {
+key_match voices::update_keys(node_id id, frame now, bool automatic, auto update) noexcept {
+  // a held key owns future repeats and mono returns. a sounding child
+  // follows the same handle until release, even after transposition.
+  auto visit = [&](key_state& key) {
     if (key.automatic != automatic || (id && key.trigger.id != id) || key.gate <= now) {
       return false;
     }
-    key.gate = now;
+    update(key);
     return true;
   };
 
+  key_match found;
   for (unsigned i = 0; i < keys; ++i) {
-    released.input |= lift(held[i]);
+    found.input |= visit(held[i]);
   }
   for (unsigned i = 0; i < count; ++i) {
-    released.voice |= lift((*this)[i].playing);
+    found.voice |= visit((*this)[i].playing);
   }
-  return released;
+  return found;
+}
+
+key_match voices::release(node_id id, frame now, bool automatic) noexcept {
+  return update_keys(id, now, automatic, [now](key_state& key) { key.gate = now; });
+}
+
+void voices::key_pressure(node_id id, std::optional<double> value, frame now) noexcept {
+  update_keys(id, now, false, [value](key_state& key) { key.pressure = value; });
 }
 
 void voices::expire(const control_values& output, frame now, double rate) noexcept {

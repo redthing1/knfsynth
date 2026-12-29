@@ -47,7 +47,8 @@ void motion::sample(
     } else if (m.on() && mod.kind() == module_kind::map) {
       src.per_note = m.input() < 2;
       if (!src.per_note) {
-        const double level = m.input() == 2 ? live.pressure : live.wheel;
+        src.pressure_map = m.input() == 2;
+        const double level = src.pressure_map ? live.pressure : live.wheel;
         src.value = signal::map_value(m, 127 * level);
       }
     } else if (mod.kind() == module_kind::variation || is_motion_target(mod.kind())) {
@@ -79,13 +80,13 @@ void motion::apply(
   clock.beats.advance(time, clock.age, clock.gate);
   controls.input(ids::key) = signal::unit((pitch - 24) / 72);
   controls.input(ids::damp) = v.fade.damping(time.first);
-  live.apply(controls);
+  live.apply(controls, v.playing.pressure);
 
   const auto& plan = patch.modulation();
   for (const unsigned i : plan.order) {
     auto& value = controls.custom(i);
     const auto& src = sampled[i];
-    if (!src.per_note) {
+    if (!src.local(v.playing.pressure.has_value())) {
       value = src.macro && controls.held[i] ? v.locks[i] : src.value;
       v.cycles[i] = src.phase;
       continue;
@@ -94,7 +95,10 @@ void motion::apply(
     const auto& mod = patch.settings().modulators[i];
     const auto& m = mod.base;
     if (mod.kind() == module_kind::map) {
-      const double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
+      double x = m.input() == 0 ? pitch : v.playing.trigger.velocity;
+      if (src.pressure_map) {
+        x = 127 * controls.input(ids::pressure);
+      }
       value = signal::map_value(m, x);
     } else if (mod.kind() == module_kind::variation) {
       value = .01 * m[variation_cells[v.variation_step(m)]];
@@ -111,11 +115,13 @@ void motion::apply(
   }
 }
 
-void motion::apply(modulation_frame& tail, const modulation_plan& plan) const noexcept {
+void motion::apply(
+    modulation_frame& tail, const modulation_plan& plan, std::optional<double> pressure
+) const noexcept {
   // keep the final strike values, while performance and clocks remain live.
-  live.apply(tail);
+  live.apply(tail, pressure);
   for (const unsigned i : plan.order) {
-    if (!sampled[i].per_note) {
+    if (!sampled[i].local(pressure.has_value())) {
       if (!sampled[i].macro || !tail.held[i]) {
         tail.custom(i) = sampled[i].value;
       }

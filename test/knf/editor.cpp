@@ -857,7 +857,19 @@ void expression_ownership() {
     CHECK(status.current->controls.values[index] == pressure);
     CHECK(status.current->controls.values[knf::ids::wheel - knf::ids::inputs[0]] == wheel);
   };
+  CHECK(window->receive(R"({"type":"on","handle":72,"key":48,"v":92})") == result::sent);
+  CHECK(window->receive(R"({"type":"keyPressure","handle":72,"value":0.42})") == result::sent);
+  check(48, .42, 0);
+  CHECK(window->receive(R"({"type":"keyPressure","handle":72,"value":null})") == result::sent);
+  check(48, 0, 0);
+  CHECK(window->receive(R"({"type":"panic"})") == result::sent);
+  window->consume(output, host);
+
   midi(0x90, 57, 100);
+  midi(0xa0, 57, 93);
+  midi(0xd0, 51, 0);
+  check(57, 93 / 127., 0);
+  midi(0xb0, 121, 0);
   midi(0xb0, 64, 127);
   midi(0x80, 57, 0);
   midi(0xe0, 0, 96);

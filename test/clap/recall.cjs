@@ -35,6 +35,7 @@ function perform(file, rate, key, phrase = []) {
     press: (id, key, v, channel) => send({ type: 'on', id, key, v, channel }),
     release: (id, cut) => send({ type: 'off', id, cut }),
     pressure: (value) => send({ type: 'pressure', value: value / 127 }),
+    keyPressure: (id, value) => send({ type: 'keyPressure', id, value }),
     bend: (value) => send({ type: 'bend', value })
   })
 
@@ -42,17 +43,20 @@ function perform(file, rate, key, phrase = []) {
   send({ type: 'program', patch, restart: true })
   const events = [
     [11, 'transport', -1, 123, 0.0001],
+    [37, 'pressure', 41, -1, 0.375],
     [37, 'on', 41, key, 94],
     [113, 'value', 101, 0, 13],
     [116, 'on', 42, key, 118],
     [189, 'midi', 0xe0, 0, 88],
     [301, 'midi', 0xd0, 74, 0],
+    [422, 'pressure', 42, key, 0.875],
     [785, 'off', 41, key, 0],
     [1047, 'value', 101, 0, 81.25],
     [1541, 'transport', 19, 92, 0],
     [2077, 'cut', 42, key, 0],
     [2901, 'midi', 0xb0, 64, 127],
     [3233, 'midi', 0x90, key, 91],
+    [3308, 'midi', 0xa0, key, 29],
     [3477, 'midi', 0x80, key, 0],
     [3610, 'value', 101, 0, 64.25],
     [5001, 'midi', 0xb0, 64, 0],
@@ -64,6 +68,8 @@ function perform(file, rate, key, phrase = []) {
     engine.render(audio.subarray(cursor, end), audio.subarray(frames + cursor, frames + end))
     cursor = end
   }
+  // the CLAP host can send pressure first. the web keyboard needs the key's handle.
+  events.sort((a, b) => a[0] - b[0] || (a[1] === 'pressure') - (b[1] === 'pressure'))
   for (const [at, type, a, b, c] of events) {
     until(at)
     if (type === 'midi') midi(a, b, c)
@@ -76,6 +82,7 @@ function perform(file, rate, key, phrase = []) {
       target[key] = value
       send({ type: 'panel', changes: [{ id, key, value }] })
     } else if (type === 'on') send({ type, id: String(a), key: b, v: c })
+    else if (type === 'pressure') send({ type: 'keyPressure', id: String(a), value: c })
     else send({ type: 'off', id: String(a), cut: type === 'cut' })
   }
   until(frames)
@@ -114,6 +121,7 @@ try {
   bass.mods.find((m) => m.kind === 'lfo').clock = 3
   const slow = addMod(bass, 'lfo', 'Swell', { clock: 4, rate: 1.25 })
   route(bass, slow, bass.parts[0].amp, 'level', 5)
+  route(bass, 'pressure', bass.parts[0].amp, 'level', -18)
   const voice = perform(bass, 48000, 32)
   const kit = editedKit()
   kit.active = 1

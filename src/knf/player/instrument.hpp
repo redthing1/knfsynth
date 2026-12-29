@@ -69,6 +69,7 @@ class instrument {
   motion controllers;
   voice* latest{};
   modulation_frame tail;
+  std::optional<double> tail_pressure;
   bool have_tail{};
 
   void fire(note, const step*) noexcept;
@@ -126,6 +127,7 @@ public:
   void note_off(node_id id = 0, bool cut = false) noexcept;
   void pitch_bend(double semitones) noexcept;
   void aftertouch(double value) noexcept;
+  void key_pressure(node_id id, std::optional<double> value) noexcept;
   void mod_wheel(double value) noexcept;
   void sync(transport) noexcept;
   void loop(bool play) noexcept;
