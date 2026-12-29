@@ -74,23 +74,7 @@ if(TARGET knf_catalog)
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
-  # independent samples and resonator modes can use simd without reassociating sums.
-  # The scalar precompiled header has a different set of target features.
-  set_source_files_properties(
-    math/fft.cpp
-    patch/wavetable.cpp
-    patch/table/interpolation.cpp
-    patch/table/plan.cpp
-    patch/table/reconstruction.cpp
-    patch/table/spectrum.cpp
-    dsp/sources/harmonics.cpp
-    dsp/sources/oscillator.cpp
-    dsp/sources/sync.cpp
-    dsp/sources/sync_kernel.cpp
-    dsp/sources/trajectory.cpp
-    dsp/sources/unison.cpp
-    dsp/effects/resonator.cpp
-    dsp/effects/transistor.cpp
-    dsp/effects/diode.cpp
-    PROPERTIES COMPILE_OPTIONS -msimd128 SKIP_PRECOMPILE_HEADERS ON)
+  # the host and the player instantiate the same kernels. the linker can
+  # keep either copy, so use the same vector instructions in both.
+  target_compile_options(knf PUBLIC -msimd128)
 endif()
