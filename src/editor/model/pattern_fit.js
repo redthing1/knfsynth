@@ -1,5 +1,6 @@
 import { uid } from './compose.js'
 import { validate } from './material.js'
+import { atStrike } from './pattern_lane.js'
 import { copy } from './patch.js'
 
 // pad and modulator IDs are local to each patch. a number in one sound
@@ -8,12 +9,13 @@ function assignments(sources, targets, uses) {
   const rows = sources
     .filter((source) => uses.has(source.id))
     .map((source) => {
-      const same = targets.filter((m) => m.name.toLowerCase() === source.name.toLowerCase())
+      const choices = targets.filter((m) => m.kind === source.kind)
+      const same = choices.filter((m) => m.name.toLowerCase() === source.name.toLowerCase())
       return {
         source,
         count: uses.get(source.id),
-        targets,
-        to: targets.includes(source) ? source : same.length === 1 ? same[0] : undefined
+        targets: choices,
+        to: choices.includes(source) ? source : same.length === 1 ? same[0] : undefined
       }
     })
   for (const row of rows) {
@@ -24,9 +26,6 @@ function assignments(sources, targets, uses) {
   return rows
 }
 
-const atStrike = (patch, keep) =>
-  patch.mods.filter((m) => m.kind === 'lfo' && (m.clock === 2 || keep?.has(m.id)))
-
 function patternFit(original, sound) {
   if (original.device !== sound.device) throw Error('Choose the same instrument')
   const uses = new Map()
@@ -36,10 +35,10 @@ function patternFit(original, sound) {
     for (const id of Object.keys(e.holds)) count(id)
   }
   // keep dormant holds when transposing or remapping the current sound.
-  const lfos = atStrike(sound, original === sound ? uses : null)
+  const matches = sound.mods.filter((m) => atStrike(m) || (sound === original && uses.has(m.id)))
   const rows = [
     ...assignments(original.pads, sound.pads, uses),
-    ...assignments(original.mods, lfos, uses)
+    ...assignments(original.mods, matches, uses)
   ]
   const route = new Map(rows.map((row) => [row.source.id, row]))
 
@@ -70,10 +69,10 @@ function patternFit(original, sound) {
       for (const [id, value] of Object.entries(hit.holds)) {
         const row = route.get(id)
         if (row.to === undefined) unresolved.add(row)
-        const lfo = row.to
-        if (!lfo) skipped++
-        else if (lfo.id in holds) throw Error(lfo.name + ' · two holds on one hit')
-        else holds[lfo.id] = value
+        const mod = row.to
+        if (!mod) skipped++
+        else if (mod.id in holds) throw Error(mod.name + ' · two holds on one hit')
+        else holds[mod.id] = value
       }
       hit.holds = holds
       if (sound !== original) hit.id = uid(patch)
@@ -86,4 +85,4 @@ function patternFit(original, sound) {
   return { rows, build }
 }
 
-export { atStrike, patternFit }
+export { patternFit }

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict')
 const { fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, addMod, addEvent, route, insert } = require('../../src/editor/model/compose.js')
+const { noteLane } = require('../../src/editor/model/pattern_lane.js')
 const { media } = require('../../src/editor/model/material.js')
 const { host } = require('./support/host.cjs')
 
@@ -97,4 +98,18 @@ test('macro holds are unipolar and LFO holds stay bipolar', () => {
   sound.run(5)
   assert.equal(sound.info().x[lfo.id], -0.7)
   assert.equal(sound.info().x[lift.id], 0.2)
+})
+
+test('highest and lowest notes follow strummed chords across different pitches', () => {
+  const upper = { step: 0, key: 65, offset: 19 }
+  const lower = { step: 0, key: 57, offset: -12 }
+  const middle = { step: 0, key: 61, offset: 16 }
+  const solo = { step: 3, key: 60 }
+  const next = { step: 7, key: 62 }
+  const last = { step: 7, key: 55 }
+  const events = [middle, upper, lower, solo, last, next]
+  assert.deepEqual(noteLane(events, 'high'), [upper, solo, next])
+  assert.deepEqual(noteLane(events, 'low'), [lower, solo, last])
+  assert.deepEqual(noteLane(events, 'pitch', 57), [lower])
+  assert.equal(noteLane(events, 'all'), events)
 })

@@ -34,7 +34,8 @@ import { addPart } from './build.js'
 import { get, part, editor, strokeLabel, clipboard, val } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
-import { openDrawing, follow, open, pin } from './navigation.js'
+import { atStrike } from '../model/pattern_lane.js'
+import { openDrawing, follow, open, pin, setDock } from './navigation.js'
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
@@ -242,9 +243,21 @@ function assignMacro(anchor, m) {
   openMenu(anchor, 'Host automation', options, selected, (i) => options[i].action())
 }
 
+function movementActions(m) {
+  const actions = [cmd('Assignments', () => follow({ from: m.id }))]
+  if (atStrike(m))
+    actions.push(
+      cmd('Edit in Pattern', () => {
+        editor.view.lockMod = m.id
+        setDock('Pattern')
+      })
+    )
+  return actions
+}
+
 function modActions(m) {
   return [
-    cmd('Assignments', () => follow({ from: m.id })),
+    ...movementActions(m),
     ...(m.kind === 'macro' ? [cmd('Host automation…', (anchor) => assignMacro(anchor, m))] : []),
     cmd('Rename', () => rename(m)),
     cmd('Copy ' + m.name, () => {
@@ -259,4 +272,13 @@ function modActions(m) {
   ]
 }
 
-export { partMenu, partActions, moduleActions, addMod, modMenu, modActions, branch }
+export {
+  partMenu,
+  partActions,
+  moduleActions,
+  addMod,
+  modMenu,
+  modActions,
+  movementActions,
+  branch
+}

@@ -5,6 +5,7 @@ import {
   defs,
   limits as patchLimits
 } from '../../knf/patch/catalog.js'
+import { canHold } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { pagesFor } from '../model/pages.js'
 import { bank } from '../model/bank.js'
@@ -66,6 +67,7 @@ function capture(s, v, layout) {
     route,
     event,
     lockMod,
+    noteLane: v.noteLane,
     ...(v.rule ? { rule: v.rule } : {}),
     ...options,
     fold
@@ -122,7 +124,8 @@ function apply(s, v, r) {
     if (Number.isInteger(r[k]) && r[k] >= lo && r[k] <= hi) v[k] = r[k]
   }
   if (s.byId.get(r.event)?.kind === 'event') v.event = r.event
-  if (r.lockMod === 'velocity' || s.byId.get(r.lockMod)?.kind === 'lfo') v.lockMod = r.lockMod
+  if (r.lockMod === 'velocity' || canHold(s.byId.get(r.lockMod))) v.lockMod = r.lockMod
+  if (['pitch', 'high', 'low'].includes(r.noteLane)) v.noteLane = r.noteLane
   const f = r.follow
   const from = s.byId.get(f?.from)
   if (s.byId.get(r.route)?.kind === 'route') v.route = r.route

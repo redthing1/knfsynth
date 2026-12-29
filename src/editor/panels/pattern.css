@@ -29,7 +29,7 @@
   --cell: 13px;
   --ruler: 16px;
   --label: 77px;
-  --marks: 46px;
+  --marks: 52px;
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -53,6 +53,7 @@
   }
   .sequence {
     --cell: 32px;
+    --marks: 64px;
   }
 }
 @media (pointer: coarse) and (min-width: 641px) {
@@ -189,6 +190,10 @@
   flex: none;
 }
 .lane-controls .lane-side {
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  gap: 2px;
   position: sticky;
   left: 0;
   z-index: 1;
@@ -197,13 +202,24 @@
   height: 100%;
   background: var(--knf-panel);
 }
+.lane-title,
+.hold-line .lock-name {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
+}
+.knf .lane-controls .lane-scope {
+  color: var(--knf-muted);
+}
+.knf .lane-controls .lane-scope,
 .knf .lane-controls .lane-picker {
   width: calc(var(--label) - 5px);
   font-size: 10.6px;
   padding: 0 2px;
   gap: 2px;
 }
-.knf .lane-picker .kf-icon {
+.knf .lane-side .kf-icon {
   width: 10px;
   height: 10px;
 }
@@ -252,8 +268,10 @@
   width: 7px;
   background: var(--knf-label);
   border: 1px solid var(--knf-tray);
+  cursor: ns-resize;
 }
 .strike-value.picked {
+  z-index: 1;
   box-shadow: 0 0 0 1px var(--knf-label);
 }
 .strike-value.frozen {
@@ -276,9 +294,8 @@
 .knf .hold-line [data-lock][aria-pressed='true'] {
   color: var(--knf-gold);
 }
-.hold-line .hold-value {
-  font-variant-numeric: tabular-nums;
-  color: var(--knf-muted);
+.hold-line .kf-number {
+  --knf-number-width: 67px;
 }
 
 .pattern-head {
@@ -522,8 +539,7 @@
   .note-edit > .kf-btn.key {
     min-width: 0;
   }
-  .knf .event-title .kf-btn.key,
-  .hold-line .lock-name {
+  .knf .event-title .kf-btn.key {
     min-width: 0;
     text-overflow: ellipsis;
     white-space: nowrap;

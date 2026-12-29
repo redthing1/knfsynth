@@ -78,6 +78,22 @@ test('strike holds require a corresponding LFO, even when numeric IDs coincide',
   assert.equal(fit.build().skipped, 1)
 })
 
+test('held macros travel by name and can only map to macros', () => {
+  const a = patch('init')
+  const leap = addMod(a, 'macro', 'Leap')
+  a.seq.events[0].holds[leap.id] = 0
+  const b = patch('init')
+  addMod(b, 'lfo', 'Leap', { clock: 2 })
+  const second = addMod(b, 'macro', 'Distance')
+  const fit = patternFit(a, b)
+  assert.deepEqual(fit.rows[0].targets, [second])
+  assert.equal(fit.build().missing.length, 1)
+  fit.rows[0].to = second
+  assert.deepEqual(fit.build().patch.seq.events[0].holds, { [second.id]: 0 })
+  second.name = 'LEAP'
+  assert.deepEqual(patternFit(a, b).build().patch.seq.events[0].holds, { [second.id]: 0 })
+})
+
 test('using a sound replaces one side and restores its selection, take and history on undo', () => {
   const s = new Session(patch('relay'))
   const original = clone(s.p)

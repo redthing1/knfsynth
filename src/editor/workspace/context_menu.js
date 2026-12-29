@@ -6,7 +6,7 @@ import { address, incoming, spec, targetTypes } from '../model/patch.js'
 import { routeActions } from '../panels/connection.js'
 import { padActions, strokeActions } from '../panels/performance.js'
 import { stripAction } from './strip.js'
-import { modActions, partActions, moduleActions } from './actions.js'
+import { movementActions, modActions, partActions, moduleActions } from './actions.js'
 import { sendActions } from './sends.js'
 import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
@@ -40,7 +40,7 @@ function parameterActions(p) {
         openCommands(anchor, 'Frequency ratio', items)
       })
     )
-  if (m.kind === 'macro') actions.push(cmd('Assignments', () => follow({ from: id })))
+  if (m.kind === 'macro') actions.push(...movementActions(m))
   const keep = stripAction(address(m, key))
   if (keep) actions.push(keep)
   if (s.local && s.applies(m) && s.has(m, key)) {
