@@ -10,7 +10,7 @@ import { destinations as patchDestinations, title as patchTitle, isSource, spec 
 import { get, getSource, part, val, tint, editor, clipboard } from '../workspace/context.js'
 import { power, segments } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
-import { openField, openGroup, follow } from '../workspace/navigation.js'
+import { openField, openGroup, follow, allRoutes } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 import { dampingEditor } from './damping.js'
@@ -95,8 +95,9 @@ function linkRow(l, columns) {
     () => {
       // a modulation destination normally opens in this same dock.
       // give it a full editor above so the source remains in reach.
-      if (columns && modulators.includes(target.kind)) openGroup(name, [l.to + '.' + l.key])
-      else openField(l.to, l.key)
+      if (modulators.includes(target.kind) && !editor.view.together?.ids.includes(l.to))
+        openGroup(name, [l.to + '.' + l.key])
+      openField(l.to, l.key)
       const box = $('#editors [data-knob="' + l.to + '.' + l.key + '"]')
       if (box) {
         into(box, $('#editors'))
@@ -157,11 +158,7 @@ function routeTable() {
   const top = head('link-header')
   const back = editor.view.routeBack
   if (back) top.append(icon('Return to ' + back.title, 'left', back.restore))
-  if (f.from || f.to)
-    top.append(
-      short('Show all connections', 'All', () => follow()),
-      symbol('right')
-    )
+  if (f.from || f.to) top.append(short('Show all connections', 'All', allRoutes), symbol('right'))
   const links = assignments()
   const bySource = f.from && links.length
   const source = f.from && getSource(f.from)

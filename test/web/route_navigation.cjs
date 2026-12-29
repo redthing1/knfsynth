@@ -5,7 +5,12 @@ const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { partActions, moduleActions } = require('../../src/editor/workspace/actions.js')
-const { follow, returnDock, listenerOrigin } = require('../../src/editor/workspace/navigation.js')
+const {
+  follow,
+  returnDock,
+  listenerOrigin,
+  setDock
+} = require('../../src/editor/workspace/navigation.js')
 const { addMod, insert, remove } = require('../../src/editor/model/compose.js')
 
 function inlay() {
@@ -51,6 +56,20 @@ test('revisiting a source through the palette does not build a loop of return bu
   v.routeBack.restore()
   assert.equal(v.routeBack, null)
   assert.deepEqual(opened, ['a'])
+})
+
+test('expanding a source to all assignments keeps the selected row and the way back', () => {
+  const { v, cutoff, attack, visit, opened } = inlay()
+  visit(cutoff)
+  visit(attack)
+  setDock('Routes')
+  assert.deepEqual(v.follow, {})
+  assert.equal(v.route, attack.id)
+
+  v.routeBack.restore()
+  assert.equal(v.route, cutoff.id)
+  v.routeBack.restore()
+  assert.deepEqual(opened, ['a', 'cut'])
 })
 
 function sidechain() {

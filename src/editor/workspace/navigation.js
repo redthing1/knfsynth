@@ -183,9 +183,13 @@ function follow(f = {}, route = '', back = returnDock()) {
   editor.redraw.dock()
 }
 
+function allRoutes() {
+  follow({}, editor.view.route)
+}
+
 function setDock(name) {
+  if (name === 'Routes' && editor.view.aux === 'Routes') return allRoutes()
   editor.view.routeBack = null
-  if (name === 'Routes' && editor.view.aux === 'Routes') return follow()
   editor.view.aux = name
   editor.folded = false
   editor.redraw.dock()
@@ -383,9 +387,10 @@ function selectPad(pad, scope = '', previous) {
     v.kept = v.listenerBack ? [...pins.filter(part), ...v.kept.filter((id) => !part(id))] : pins
     v.slots = home?.slots ?? []
     v.event = s.eventFor(previous?.event ?? v.event)?.id
-    // a source belongs to the instrument. following it across pads
-    // should leave its other destinations and the way back in reach.
-    if (!previous && !v.follow.from) {
+    // only a destination on the previous pad goes out of scope.
+    // a source and the full connection list both span the kit.
+    const targetPad = part(v.follow.to)?.pad
+    if (!previous && targetPad && targetPad !== pad) {
       v.routeBack = null
       if (v.aux === 'Routes') v.follow = {}
     }
@@ -426,6 +431,7 @@ export {
   openGroup,
   closeDrawing,
   follow,
+  allRoutes,
   dockPosition,
   returnDock,
   setDock,

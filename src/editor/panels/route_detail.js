@@ -1,6 +1,6 @@
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short, $, $$ } from '../fabric/elements.js'
-import { clamp, paths, title } from '../model/patch.js'
+import { clamp, paths, spec, title } from '../model/patch.js'
 import { editor, get, getSource, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
@@ -160,10 +160,21 @@ function render() {
     short('Paste response from ' + clipboard.response.source.name, 'Paste', () =>
       pasteResponse(origin.target, select)
     )
-  const scope = s.applies(get(to)) && strokeLabel(s)
+  const target = get(to)
+  const scope = s.applies(target) && strokeLabel(s)
+  const path = title(s.p, target)
+  const where =
+    name === path
+      ? span('where', name)
+      : row(
+          'where destination',
+          span('route-path', path),
+          span('route-field', ' · ' + spec(s.p, target, key).name)
+        )
+  where.title = name
   const header = head(
     'link-header',
-    span('where', name),
+    where,
     gap(),
     scope && span('route-scope', scope),
     paste,

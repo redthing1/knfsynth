@@ -233,6 +233,7 @@
   color: var(--knf-ink);
 }
 .route-detail .route-scope {
+  flex: none;
   color: var(--knf-muted);
   max-width: 65px;
   overflow: hidden;
