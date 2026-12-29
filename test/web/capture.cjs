@@ -16,6 +16,7 @@ const { fieldBands } = require('../../src/editor/model/bank.js')
 const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
+const { grainRead, orbitRead } = require('../../src/knf/patch/catalog.js')
 
 test('Audio capture trims only the outside silence and opens Grains on sound', () => {
   const rate = 48000
@@ -26,9 +27,10 @@ test('Audio capture trims only the outside silence and opens Grains on sound', (
   const take = cutTake({ samples, rate }, 'Held', 48)
   assert.deepEqual(take.samples, samples.slice(252, 38148))
   const s = new Session(library.get('init').open().patch)
-  const capture = (grains) => s.edit('Layer', () => takePart(s, take, grains)).sources[0]
-  const scan = capture(true)
-  const single = capture(false)
+  const capture = (clock) => s.edit('Layer', () => takePart(s, take, clock)).sources[0]
+  const scan = capture(grainRead)
+  const orbit = capture(orbitRead)
+  const single = capture()
   assert.equal(scan.root, 48)
   assert.equal(single.clock, 0)
   assert.equal(scan.clock, 3)
@@ -36,8 +38,13 @@ test('Audio capture trims only the outside silence and opens Grains on sound', (
   const file = media.pack(s.p)
   assert.equal(file.recordings.length, 1)
   assert.equal(single.asset.id, scan.asset.id)
+  assert.equal(orbit.asset.id, scan.asset.id)
+  assert.equal(orbit.seek, scan.seek)
+  assert.equal(orbit.clock, orbitRead)
+  assert.equal(s.owners.get(orbit.id).name, 'Orbit')
   const heard = play(media.open(file).patch, scan)(9600).samples
   assert.ok(heard.some((x) => Math.abs(x) > 0.05))
+  s.undo()
   s.undo()
   s.undo()
   assert.equal(media.pack(s.p).recordings, undefined)
@@ -48,7 +55,7 @@ test('Printing a drum stroke shares the recording and leaves the other stroke al
   s.select(s.pad, 'B')
   const samples = new Float32Array(12000).fill(0.2)
   const take = cutTake({ samples, rate: 48000 }, 'Brush', 39)
-  const b = s.edit('Layer', () => s.localize(takePart(s, take, false), s.pad))
+  const b = s.edit('Layer', () => s.localize(takePart(s, take), s.pad))
   assert.equal(b.amp.length, 250)
   assert.equal(b.sources[0].track, 0)
   assert.equal(s.val(b, 'on'), 1)
@@ -88,7 +95,7 @@ test('The sample cut sets frame order and travel. An extracted oscillator can st
   const rate = 48000
   const samples = tone(rate, (t) => 0.4 * sine(260, t) + t * sine(520, t))
   const s = new Session(library.get('init').open().patch)
-  const source = takePart(s, cutTake({ samples, rate }, 'Rise', 60), false).sources[0]
+  const source = takePart(s, cutTake({ samples, rate }, 'Rise', 60)).sources[0]
   source.start = 95
   source.end = 10
   const cut = selectedCut(s, source)
@@ -132,7 +139,7 @@ function strike(rate) {
 test('A hit becomes independent, pitched modes that ring beyond a new Contact', () => {
   for (const rate of [44100, 96000]) {
     const s = new Session(library.get('init').open().patch)
-    const source = takePart(s, strike(rate), false).sources[0]
+    const source = takePart(s, strike(rate)).sources[0]
     const part = bodyPart(s, selectedCut(s, source))
     const body = part.fx[0]
     const modes = math.resonances(body, source.root).filter((m) => m.level)

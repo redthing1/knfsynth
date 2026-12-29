@@ -1,4 +1,4 @@
-import { defs, shapes } from '../../knf/patch/catalog.js'
+import { defs, grainRead, orbitRead, shapes } from '../../knf/patch/catalog.js'
 import { clamp, write } from './patch.js'
 import { media } from './material.js'
 import { addPart, insert } from './compose.js'
@@ -79,13 +79,15 @@ export function replaceMaterial(s, m, take) {
   })
 }
 
-export function takePart(s, take, grains) {
+export function takePart(s, take, clock = 0) {
   const { samples, rate, root } = take
-  const src = { asset: recording(take), root }
-  if (grains) Object.assign(src, { clock: 3, seek: takePosition(samples, rate) })
-  const amp = { a: grains ? 5 : 0.1, s: 100, r: grains ? 180 : 12 }
+  const scan = clock === grainRead || clock === orbitRead
+  const src = { asset: recording(take), root, clock }
+  if (scan) src.seek = takePosition(samples, rate)
+  const amp = { a: scan ? 5 : 0.1, s: 100, r: scan ? 180 : 12 }
   if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * samples.length) / rate))
-  return addPart(s.p, 'take', grains ? 'Grains' : 'Sample', s.pad, src, amp)
+  const name = scan ? defs.take.clock.options[clock] : 'Sample'
+  return addPart(s.p, 'take', name, s.pad, src, amp)
 }
 
 export function selectedCut(s, m) {

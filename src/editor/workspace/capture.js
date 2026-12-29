@@ -1,3 +1,4 @@
+import { grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
@@ -80,7 +81,8 @@ function useTake(anchor, from) {
   } else {
     items.unshift(
       add('Sample', takePart),
-      add('Grains', (s, t) => takePart(s, t, true))
+      add('Grains', (s, t) => takePart(s, t, grainRead)),
+      add('Orbit', (s, t) => takePart(s, t, orbitRead))
     )
     const replace = useIn(focus, true)
     if (replace) items.push({ ...replace, separate: true })

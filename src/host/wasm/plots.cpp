@@ -18,6 +18,7 @@
 #include "knf/dsp/follower.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
+#include "knf/dsp/sources/orbit.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
 #include "knf/dsp/sources/source_peak.hpp"
@@ -752,11 +753,30 @@ unsigned wave_size() KNF_EXPORT(wave_size) {
 }
 
 float* cut_input(unsigned count) KNF_EXPORT(cut_input) {
-  if (count < 3 || count > limits::max_rate * limits::recording_seconds) {
+  if (count < 2 || count > limits::max_rate * limits::recording_seconds) {
     return nullptr;
   }
   cut.resize(count);
   return cut.data();
+}
+
+const double* orbit_bounds(unsigned frames, double rate, double played) KNF_EXPORT(
+    orbit_bounds
+) {
+  const auto m = read(module_kind::take);
+  const auto window = dsp::orbit_window::from(m, frames, rate);
+  result = {window.centre, window.radius, dsp::sample_hz(m, played)};
+  return result.data();
+}
+
+const float* sampled_orbit(
+    double centre, double radius, double hz, double rate, unsigned length
+) KNF_EXPORT(sampled_orbit) {
+  if (length > wave.buffer.size() || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
+    return nullptr;
+  }
+  dsp::orbit_cycle(cut, {centre, radius}, hz, rate, std::span(wave.buffer).first(length));
+  return wave.buffer.data();
 }
 
 const float* sampled_cycle(unsigned size) KNF_EXPORT(sampled_cycle) {

@@ -1029,6 +1029,29 @@
 .knf .take .recording.granular {
   cursor: crosshair;
 }
+.orbit-view {
+  width: 100%;
+  min-height: 60px;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 55px;
+  grid-template-rows: minmax(26px, 3fr) minmax(30px, 4fr);
+  gap: 2px 4px;
+}
+.orbit-view > span {
+  text-align: right;
+  align-self: center;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-muted);
+}
+.orbit-view .orbit-pitch {
+  color: var(--knf-gold);
+}
+.orbit-view .orbit-mark,
+.orbit-cycle .main-line {
+  stroke: var(--knf-gold);
+}
 .recording .grain-region {
   fill: var(--knf-gold);
   fill-opacity: 0.14;
@@ -1047,6 +1070,7 @@
   padding: 1px 3px;
   background: color-mix(in srgb, var(--knf-case) 60%, transparent);
 }
+.orbit-view.drop-file,
 .plot.drop-file {
   background: var(--knf-grid);
 }

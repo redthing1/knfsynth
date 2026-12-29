@@ -56,11 +56,13 @@ export function plots(api) {
     new Float32Array(buffer, offset, samples.length).set(samples)
   }
 
-  function writeCut(samples) {
+  function writeCut(samples, min = 3) {
     const ptr = api.cut_input(samples.length)
     bind()
-    if (!ptr)
-      throw Error('Choose a cut between 3 samples and ' + limits.recordingSeconds + ' seconds')
+    if (!ptr || samples.length < min)
+      throw Error(
+        'Choose a cut between ' + min + ' samples and ' + limits.recordingSeconds + ' seconds'
+      )
     new Float32Array(buffer, ptr, samples.length).set(samples)
   }
 
@@ -367,6 +369,32 @@ export function plots(api) {
       bind()
       return new Float32Array(buffer, wave, size)
     },
+    orbit(m, frame, played, rate) {
+      set('take', m)
+      const { samples } = frame
+      const at = api.orbit_bounds(samples.length, frame.rate, played) / 8
+      const centre = values[at],
+        radius = values[at + 1],
+        hz = values[at + 2]
+
+      // copy just the traversed samples and the neighbours used for interpolation.
+      const last = samples.length - 1
+      const lo = Math.max(0, Math.floor(last * (centre - Math.abs(radius))) - 1)
+      const hi = Math.min(last, Math.ceil(last * (centre + Math.abs(radius))) + 1)
+      writeCut(samples.subarray(lo, hi + 1), 2)
+      const length = waveSamples - 1
+      const ptr = api.sampled_orbit(
+        (centre * last - lo) / (hi - lo),
+        (radius * last) / (hi - lo),
+        hz,
+        rate,
+        length
+      )
+      if (!ptr) throw Error('Invalid sample rate')
+      const cycle = new Float32Array(buffer, ptr, length + 1)
+      cycle[length] = cycle[0]
+      return { centre, radius, hz, cycle }
+    },
     period(samples, size = limits.cycleSamples) {
       writeCut(samples)
       const wave = api.sampled_cycle(size)
@@ -377,7 +405,10 @@ export function plots(api) {
     imprint(samples, rate, release) {
       writeCut(samples)
       const start = api.sampled_tone(rate, release) / 8
-      return { level: values[start], source: values.slice(start + 1, start + 1 + imprintBands.length) }
+      return {
+        level: values[start],
+        source: values.slice(start + 1, start + 1 + imprintBands.length)
+      }
     },
     waveSamples,
     levels,

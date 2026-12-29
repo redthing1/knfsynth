@@ -9,6 +9,9 @@ import {
   stackControls,
   stackTunes,
   tableTravel,
+  grainFields,
+  grainRead,
+  orbitRead,
   vowelType,
   vowelControls,
   followScan,
@@ -22,6 +25,13 @@ import { bipolar, motionSource } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (m.kind === 'take') {
+    const clock = s.val(m, 'clock')
+    if (key === 'seek' && clock !== grainRead && clock !== orbitRead) return 'Grains or Orbit'
+    if (key === 'orbitSpan' && clock !== orbitRead) return 'Orbit'
+    if (grainFields.includes(key) && clock !== grainRead) return 'Grains'
+    if (key === 'fade' && clock === orbitRead) return 'Playback'
+  }
   if (m.kind === 'filter' && Object.hasOwn(vowelControls, key) && s.val(m, 'type') !== vowelType)
     return 'Vowel'
   if (m.kind === 'table' && isGroupControl(key) && !s.val(m, 'cycles').group) return 'Group'

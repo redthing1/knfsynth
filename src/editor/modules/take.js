@@ -1,21 +1,25 @@
+import { grainRead, orbitRead } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { row, span, cmd, icon } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas, wavePath } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import { media } from '../model/material.js'
+import { media, sampleExtent } from '../model/material.js'
 import { clamp } from '../model/patch.js'
 import { val, param, part, editor } from '../workspace/context.js'
 import { drag, pair, plotField } from '../workspace/controls.js'
 import { live, motion, triggerAge } from '../workspace/live.js'
 import { audioDrop, openAudio } from '../workspace/audio_file.js'
 import { say } from '../workspace/messages.js'
+import { orbitDisplay } from './orbit.js'
 
 const { frames, rows } = media
 const current = (m) => val(m, 'asset').id
-const granular = (m) => val(m, 'clock') === 3
+const granular = (m) => val(m, 'clock') === grainRead
+const orbit = (m) => val(m, 'clock') === orbitRead
 
 export function sampleDials(m, big) {
+  if (orbit(m)) return big ? ['seek', 'orbitSpan', 'start', 'end'] : ['seek', 'orbitSpan']
   if (!granular(m)) return ['start', 'end', 'fade']
   const keys = ['seek', 'size', 'speed', 'spray']
   if (big) keys.push('density', 'spread')
@@ -78,17 +82,18 @@ function grainDisplay(m, plot) {
 
 function waveform(m) {
   const grains = granular(m)
-  const plot = grains
-    ? canvas('Position ↔ · Size ↕', 'recording granular')
+  const pitched = orbit(m)
+  const scan = grains || pitched
+  const size = pitched ? 'orbitSpan' : 'size'
+  const plot = scan
+    ? canvas('Position ↔ · ' + param(m, size).name + ' ↕', 'recording granular')
     : canvas('Drag the cut · Cross the ends to reverse', 'recording')
   const wave = plot.trace('take-wave'),
     mask = plot.trace('take-mask'),
     line = plot.trace('main-line')
   const start = plot.handle('Start'),
-    end = plot.handle('End'),
-    now = plot.handle('Position', 'locator')
+    end = plot.handle('End')
   const show = grains && grainDisplay(m, plot)
-  now(-1, 0)
   let prev
   live(plot, () => {
     const frame = frames.get(current(m))
@@ -104,14 +109,18 @@ function waveform(m) {
       hi = Math.max(a, b) * 360
     mask('M0 0H' + lo + 'V100H0ZM360 0H' + hi + 'V100H360Z')
     line('M' + 360 * a + ' 0V100M' + 360 * b + ' 0V100')
-    const duration = (1000 * frame.samples.length) / frame.rate
+    const duration = sampleExtent(frame)
     if (show) show(a, b, duration)
-    else plot.text((a > b ? '← ' : '') + ms(Math.abs(a - b) * duration))
+    else if (!pitched) plot.text((a > b ? '← ' : '') + ms(Math.abs(a - b) * duration))
   })
-  motion(plot, (info) => {
-    const t = triggerAge(info, part(m.id))
-    now(t < 0 ? -1 : (info.cursor?.[m.id] ?? -1), 0)
-  })
+  if (!pitched) {
+    const now = plot.handle('Position', 'locator')
+    now(-1, 0)
+    motion(plot, (info) => {
+      const t = triggerAge(info, part(m.id))
+      now(t < 0 ? -1 : (info.cursor?.[m.id] ?? -1), 0)
+    })
+  }
   function locate(q) {
     const a = val(m, 'start'),
       b = val(m, 'end')
@@ -119,7 +128,11 @@ function waveform(m) {
       da = Math.abs(x - a),
       db = Math.abs(x - b)
     const inner = Math.min(da, db) * q.w > 1100 && (a - x) * (b - x) < 0
-    if (grains && inner) return { a, b, key: 'seek', size: param(m, 'size').fraction() }
+    if (scan && inner) {
+      const at = a + (b - a) * val(m, 'seek') * 0.01
+      const origin = q.ev?.shiftKey || Math.abs(x - at) * q.w < 700 ? at : x
+      return { a, b, key: 'seek', origin, size: param(m, size).fraction() }
+    }
     const key = Math.abs(da - db) < 0.1 ? (q.y > 0.5 ? 'end' : 'start') : da < db ? 'start' : 'end'
     return { a, b, inner, key }
   }
@@ -127,34 +140,33 @@ function waveform(m) {
     const edge = locate(q)
     return edge.inner ? null : edge.key
   })
-  drag(
-    plot,
-    grains ? 'Grains' : 'Sample boundaries',
-    locate,
-    (q, state) => {
-      const { a, b, inner, key } = state
-      if (key === 'seek') {
-        const x = Math.abs(q.dx * q.w)
-        const y = Math.abs(q.dy * q.h)
-        if (!state.axis && Math.max(x, y) < 3 && q.ev.type !== 'pointerup') return
-        state.axis ??= y > x ? 'size' : 'seek'
-        if (state.axis === 'size') {
-          const delta = (q.travel('y').dy * q.h) / Math.max(80, q.h)
-          editor.session.update(m, 'size', param(m, 'size').at(state.size - delta))
-        } else editor.session.update(m, 'seek', (100 * (q.x * 100 - a)) / (b - a))
-        return
+  drag(plot, scan ? (grains ? 'Grains' : 'Orbit') : 'Sample boundaries', locate, (q, state) => {
+    const { a, b, inner, key } = state
+    if (key === 'seek') {
+      const x = Math.abs(q.dx * q.w)
+      const y = Math.abs(q.dy * q.h)
+      if (!state.axis && Math.max(x, y) < 3 && q.ev.type !== 'pointerup') return
+      state.axis ??= y > x ? 'size' : 'seek'
+      if (state.axis === 'size') {
+        const delta = (q.travel('y').dy * q.h) / Math.max(pitched ? 144 : 80, q.h)
+        editor.session.update(m, size, param(m, size).at(state.size - delta))
+      } else {
+        const x = state.origin + q.travel('x').dx * 100
+        editor.session.update(m, 'seek', (100 * (x - a)) / (b - a))
       }
-      const d = q.travel('x').dx * 100
-      if (!inner) editor.session.update(m, key, (key === 'start' ? a : b) + d)
-      else {
-        const offset = clamp(d, -Math.min(a, b), 100 - Math.max(a, b))
-        editor.session.update(m, 'start', a + offset)
-        editor.session.update(m, 'end', b + offset)
-      }
+      return
     }
-  )
-  audioDrop(plot, (file) => read(m, file))
-  return plot
+    const d = q.travel('x').dx * 100
+    if (!inner) editor.session.update(m, key, (key === 'start' ? a : b) + d)
+    else {
+      const offset = clamp(d, -Math.min(a, b), 100 - Math.max(a, b))
+      editor.session.update(m, 'start', a + offset)
+      editor.session.update(m, 'end', b + offset)
+    }
+  })
+  const display = pitched ? orbitDisplay(m, plot) : plot
+  audioDrop(display, (file) => read(m, file))
+  return display
 }
 
 function takeChooser(m, big) {
