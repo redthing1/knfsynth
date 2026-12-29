@@ -199,10 +199,10 @@ function responseControls(l, visit, plot = plotRoute) {
   }
 }
 
-function routeControls(l, visit) {
+function routeControls(l, visit, visitVia = visit) {
   const src = get(l.from)
   return {
-    ...responseControls(l, visit),
+    ...responseControls(l, visitVia),
     input: source(src, 'source', src.name, () => visit(src.id)),
     depth: number(l, 'amount', { format: signedDepth(l) }),
     amount: knob(l, 'amount', '', { accent: 'var(--ink)' }),

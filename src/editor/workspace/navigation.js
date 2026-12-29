@@ -1,7 +1,7 @@
 import { defs, modulators, shapes } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
-import { address, targetTypes } from '../model/patch.js'
+import { address, paths, targetTypes } from '../model/patch.js'
 import { get, part, editor } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { listen } from './listening.js'
@@ -88,19 +88,38 @@ function dockPosition() {
   return { aux, fold, raised, follow, route, routeBack, linkScroll }
 }
 
-function returnDock() {
+function returnDock(detail) {
   const { view: v, session } = editor
-  if (v.returnTo) return null
-  if (v.aux === 'Routes') return v.routeBack
+  if (!detail) {
+    if (v.returnTo) return null
+    if (v.aux === 'Routes') return v.routeBack
+  }
 
-  // follow a chain of assignments and return to the original instrument in one step.
   const previous = dockPosition()
+  const target = detail?.target
+  const parent = previous.routeBack?.target
+  // go back through actual inputs. changing sources in the palette or
+  // reopening a Base dial must not stack visits to the same control.
+  if (target && previous.routeBack) {
+    const upstream =
+      !parent || paths(session.p, target.to).some((l) => l.to === parent.to && l.key === parent.key)
+    if (!upstream || previous.follow.from !== target.to) previous.routeBack = null
+  }
+
+  const { pad, scope } = session
+  const { focus, kept, slots, event } = v
   return {
-    title: previous.aux,
+    target,
+    title: detail?.title ?? previous.aux,
     side: session.active,
     restore() {
       Object.assign(editor.view, previous)
-      editor.redraw.dock()
+      const moved = pad !== session.pad || scope !== session.scope
+      if (detail && moved && get(pad)?.kind === 'pad')
+        selectPad(pad, scope, { focus, kept, slots, event })
+      else editor.redraw.dock()
+      if (detail && get(focus)) highlight(focus)
+      detail?.show()
     }
   }
 }
@@ -235,28 +254,28 @@ function highlight(id) {
   revealPart()
 }
 
-function selectPad(pad, scope = '') {
+function selectPad(pad, scope = '', previous) {
   toggleMap(false)
   const s = editor.session,
     v = editor.view,
     changed = pad !== s.pad
   if (!changed && scope === s.scope) return
-  if (changed && !scope && v.together?.multi) {
+  if (changed && !scope && !previous && v.together?.multi) {
     const member = v.together.ids.find((id) => part(id)?.pad === pad)
     if (member) return open(member)
   }
   s.select(pad, scope)
   if (changed) {
     listen('')
-    v.focus = s.editorFor()
+    v.focus = previous?.focus ?? s.editorFor()
     v.together = null
     if (v.drawingId) v.drawingId = shapes[get(v.focus)?.kind]?.editor ? v.focus : null
-    v.kept = []
-    v.slots = []
-    v.event = s.eventFor(v.event)?.id
+    v.kept = previous?.kept ?? []
+    v.slots = previous?.slots ?? []
+    v.event = s.eventFor(previous?.event ?? v.event)?.id
     // a source belongs to the instrument. following it across pads
     // should leave its other destinations and the way back in reach.
-    if (!v.follow.from) {
+    if (!previous && !v.follow.from) {
       v.routeBack = null
       if (v.aux === 'Routes') v.follow = {}
     }
@@ -298,6 +317,7 @@ export {
   closeDrawing,
   follow,
   dockPosition,
+  returnDock,
   setDock,
   openPart,
   open,

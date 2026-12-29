@@ -5,7 +5,7 @@ import { editor, get, val, tint, strokeLabel, clipboard } from '../workspace/con
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
-import { dockPosition, follow, openField } from '../workspace/navigation.js'
+import { follow, openField, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
 
@@ -59,31 +59,32 @@ function position() {
   box.style.top = Math.round(clamp(y, edge, limitY)) + 'px'
 }
 
-function visit(target, route) {
+function visit(target, route, control = '.source') {
   const { origin, name } = active
-  const previous = dockPosition()
-  // one return gesture. a second visit replaces the first.
-  previous.routeBack = null
-  close()
-  follow(target, route, {
+  const back = returnDock({
     title: name,
-    side: origin.side,
-    restore() {
-      Object.assign(editor.view, previous)
-      editor.redraw.dock()
+    target: origin.target,
+    show() {
       mount(origin, true)
       if (active) {
-        const source = $('[data-route="' + route + '"] .source', active.box)
-        source?.focus({ preventScroll: true })
+        const selector = target.from ? '[data-route="' + route + '"] ' + control : '.show-routes'
+        const button = $(selector, active.box) || active.mark
+        button.focus({ preventScroll: true })
       }
     }
   })
+  close()
+  follow(target, route, back)
 }
 
 function compact(link) {
   const { origin } = active
   const src = get(link.from)
-  const controls = routeControls(link, (from) => visit({ from }, link.id))
+  const controls = routeControls(
+    link,
+    (from) => visit({ from }, link.id),
+    (from) => visit({ from }, link.id, '.via')
+  )
   const count = paths(editor.session.p, src.id).length
   if (count > 1) {
     controls.input.append(span('route-count', '→ ' + count))
@@ -158,7 +159,7 @@ function render() {
     paste,
     links.length > 0 &&
       menu('Connect to ' + name, () => sourceChoices(origin.target, select), '+ Source'),
-    short('Show in Routes', 'Routes', () => visit(origin.target, origin.expand)),
+    short('Show in Routes', 'Routes', () => visit(origin.target, origin.expand), 'key show-routes'),
     icon('Close modulation', 'close', () => close(true))
   )
   const rows = div('route-lines', links.map(compact))
@@ -185,6 +186,7 @@ function mount(origin, reveal = false) {
   close()
   if (origin.side !== editor.session.active) return
   const { to, key } = origin.target
+  if (!get(to)) return
   // after a redraw, try the current panel's own page before expanding it.
   if (reveal && !anchor(origin)?.getClientRects().length) {
     $('#' + origin.region + ' [data-module="' + to + '"]')?.showField?.(key)
