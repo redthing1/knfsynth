@@ -50,7 +50,7 @@ test('a moving group follows every member and the loop return through the same p
   const lane = groups.addBand(p, b, m, 'Edge')
   m.cycles.group = [6, 9]
   const joined = play(p)(frames)
-  const group = play(p, m, 'tableGroup')(frames)
+  const group = play(p, m, 'band')(frames)
   const isolated = play(reference, target)(frames)
   insert(p, lane, 'filter', { cut: 470, q: 42 })
   const wet = play(p)(frames)
@@ -99,16 +99,52 @@ test('the selected harmonics can travel independently without a second oscillato
       groupReverse: 0
     })
     const moving = play(p)(frames)
-    const selected = play(p, m, 'tableGroup')(frames)
+    const selected = play(p, m, 'band')(frames)
+    const rest = play(p, m, 'rest')(frames)
+    const source = play(p, m)(frames)
 
     // compare the moved harmonics against the same gesture on the whole table.
     for (const [main, key] of Object.entries(groupPath)) m[main] = m[key]
     m.groupClock = followScan
-    const reference = play(p, m, 'tableGroup')(frames)
+    const reference = play(p, m, 'band')(frames)
     for (const side of ['samples', 'right']) {
+      const joined = selected[side].map((x, i) => x + rest[side][i])
+      assert.ok(difference(joined, source[side]) < 1e-7)
       assert.equal(difference(matched[side], plain[side]), 0)
       assert.ok(difference(moving[side], plain[side]) > 0.005)
       assert.ok(difference(selected[side], reference[side]) < 1e-7)
+    }
+  }
+})
+
+test('a latched listen crosses between both scans without exposing the rest of the mix', () => {
+  const { p, m } = sweep()
+  m.cycles.group = [3, 8]
+  Object.assign(m, { groupClock: 2, groupTime: 141, groupSeek: 88, groupEnd: 10 })
+  const start = 1153
+  const steps = [
+    ['rest', 61],
+    ['band', 39],
+    ['rest', 352]
+  ]
+  const frames = start + steps.reduce((n, [, count]) => n + count, 0)
+  const band = play(p, m, 'band')(frames)
+  const rest = play(p, m, 'rest')(frames)
+  const live = play(p, m, 'band')
+  const { post } = live(start)
+  let at = start
+  let blend = 1
+  for (const [side, count] of steps) {
+    post({ type: 'listen', id: m.id, band: side })
+    const heard = live(count)
+    for (let i = 0; i < count; ++i) {
+      for (const channel of ['samples', 'right']) {
+        const expected = blend * band[channel][at] + (1 - blend) * rest[channel][at]
+        assert.ok(Math.abs(heard[channel][i] - expected) < 1e-6)
+      }
+      // four milliseconds, including a change of mind in the middle of the fade.
+      blend = Math.max(0, Math.min(1, blend + (side === 'band' ? 1 : -1) / 192))
+      at++
     }
   }
 })

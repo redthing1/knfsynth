@@ -259,6 +259,9 @@
   gap: 3px;
   --knf-button: 18px;
 }
+.knf .scan-tools {
+  gap: 2px;
+}
 .knf .scan-select .kf-group {
   width: 100%;
   grid-template-columns: auto;
@@ -459,6 +462,7 @@
   display: contents;
 }
 .knf .source-tools .group-outlet,
+.knf .module[data-page='scan'] .source-tools .outlet-name,
 .knf .module[data-page='groupScan'] .source-tools .main-outlet {
   display: none;
 }

@@ -28,7 +28,7 @@ import {
 } from '../panels/play.js'
 import { keep } from './strip.js'
 import { endAudition } from './audition.js'
-import { get, param, editor } from './context.js'
+import { get, param, editor, hasBand } from './context.js'
 import { createDocuments } from './documents.js'
 import { save, openFile } from './files.js'
 import { browse } from '../library/browser.js'
@@ -77,13 +77,11 @@ function notify(type, object) {
       s.monitor &&
       (!get(s.monitor) ||
         ((s.band === 'frame' || s.band === 'harmonics') && get(s.monitor).kind !== 'table') ||
-        (s.band === 'tableGroup' &&
-          (get(s.monitor).kind !== 'table' || !s.val(get(s.monitor), 'cycles').group)) ||
         (['mode', 'bodyA', 'bodyB'].includes(s.band) && get(s.monitor).kind !== 'body') ||
         (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
         (s.band === 'wet' && !stereoEffects.includes(get(s.monitor).kind)) ||
-        (s.band === 'high' && get(s.monitor).kind !== 'wave') ||
-        (['group', 'partial'].includes(s.band) && get(s.monitor).kind !== 'bank'))
+        (s.band === 'partial' && get(s.monitor).kind !== 'bank') ||
+        (['band', 'rest'].includes(s.band) && !hasBand(get(s.monitor))))
     )
       viewListen('')
     // settle pins and module selections before the host takes its snapshot.

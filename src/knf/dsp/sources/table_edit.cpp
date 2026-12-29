@@ -57,7 +57,7 @@ void source_voices::table_edit::render(
   auto& note = notes[slot];
   note.playing = scope;
   const auto& older = history[unsigned(note.previous)];
-  if (out.monitor_preview) {
+  if (out.monitor == source_tap::preview) {
     // listen from the live phase and stereo layout. only the copy ignores
     // position modulation. switching frames glides over one control interval.
     note.isolated =
@@ -93,7 +93,7 @@ void source_voices::table_edit::render(
 
   table_reader reader(time, input, workspace);
   reader.fade_from(older, note.amount);
-  reader.render(note.heads, bank, model, out, split || out.monitor_detail);
+  reader.render(note.heads, bank, model, out, split || out.monitor == source_tap::detail);
 }
 
 } // namespace knf::dsp

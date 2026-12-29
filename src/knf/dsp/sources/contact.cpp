@@ -230,8 +230,7 @@ double contact_source::render(
     unsigned mask
 ) noexcept {
   std::fill_n(out.audio.begin(), slice.frames, 0.f);
-  out.monitor_detail = mask != 0;
-  if (out.monitor_detail) {
+  if (mask) {
     std::fill_n(out.detail.begin(), slice.frames, 0.f);
   }
 

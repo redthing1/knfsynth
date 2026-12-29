@@ -1,6 +1,6 @@
 import { math } from '../../../host/wasm/module.js'
 import { followScan, groupPath } from '../../../knf/patch/catalog.js'
-import { div, row, span, short } from '../../fabric/elements.js'
+import { div, row, span, short, icon } from '../../fabric/elements.js'
 import { canvas } from '../../fabric/plot.js'
 import { mainPath, copyPath, copyScan } from '../../model/scans.js'
 import { frameAt } from '../../model/wavetable.js'
@@ -8,6 +8,7 @@ import { editor, param, signal, tableGroupName, val } from '../../workspace/cont
 import { drag, choice, number, toggle, segments } from '../../workspace/controls.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { tap } from '../../workspace/listening.js'
+import { openHarmonics } from '../../workspace/ports.js'
 import { read } from '../../workspace/readout.js'
 import { beatMenu } from '../beats.js'
 import { grid } from './actions.js'
@@ -171,21 +172,18 @@ function coordinates(m, label, keys, linked) {
 }
 
 function chooseHead(m, group, select) {
-  if (!grid(m).group && !group) return
+  if (!grid(m).group) return
   const name = tableGroupName(m, true)
   const items = [
-    { name: 'Edit main scan', text: 'All' },
+    { name: 'Edit scan for remaining harmonics', text: 'Rest' },
     { name: 'Edit scan for ' + name, text: name }
   ]
   const tabs = segments('Scan range', items, items[+group].name, (_, i) => {
     select(!!i)
     tabs.parameter.set(+group, true)
   })
-  const rest = tabs.firstElementChild
-  return live(div('scan-select', tabs, grid(m).group && tap(m, 'tableGroup')), () => {
-    const label = separate(m) ? 'Rest' : 'All'
-    if (rest.textContent !== label) rest.textContent = label
-  })
+  const edit = icon('Edit harmonics · ' + name, 'tone', () => openHarmonics(m))
+  return div('scan-select', tabs, row('scan-tools', tap(m, group ? 'band' : 'rest'), edit))
 }
 
 function coordinatesFor(m, fields, linked = false) {
@@ -214,8 +212,8 @@ export function travel(m, group, select) {
   const copy =
     group &&
     short(
-      'Copy main scan settings to ' + tableGroupName(m, true),
-      'Copy main scan',
+      'Copy scan from Rest to ' + tableGroupName(m, true),
+      'Copy from Rest',
       action.apply,
       'key copy-path'
     )

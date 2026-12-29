@@ -210,6 +210,21 @@ function divided(kind) {
   return { p, b, m }
 }
 
+test('the two monitors on a source add back to the sound before processing', () => {
+  for (const kind of ['wave', 'bank']) {
+    const { p, m } = divided(kind)
+    const whole = render(p, m)
+    const rest = render(p, m, 'rest')
+    const band = render(p, m, 'band')
+    for (const key of ['samples', 'right']) {
+      assert.ok(difference(rest[key], whole[key]) > 1e-4)
+      assert.ok(difference(band[key], whole[key]) > 1e-4)
+      const joined = rest[key].map((v, i) => v + band[key][i])
+      assert.ok(difference(joined, whole[key]) < 1e-7)
+    }
+  }
+})
+
 test('a harmonic outlet rejoins at unity and hears only its own insert', () => {
   for (const kind of ['wave', 'bank']) {
     const { p, b, m } = divided(kind)

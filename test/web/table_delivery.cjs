@@ -90,7 +90,7 @@ test('streamed frames match direct playback through edits and a/b switches', () 
   const b = fixture('aligned')
   a.model.cycles.group = [6, 9]
   send({ type: 'program', patch: a.patch, revision: 1 })
-  send({ type: 'listen', id: a.model.id, band: 'tableGroup' })
+  send({ type: 'listen', id: a.model.id, band: 'band' })
   send({ type: 'on', id: 'press', key: 44, v: 103 })
   compare()
 

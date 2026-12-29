@@ -407,7 +407,7 @@ function workspace() {
   const draw = v.drawingId === v.focus && drawingEditors[get(v.focus)?.kind]
   if (!draw) v.drawingId = null
   // a different stroke or undo can change both the selection and its audio outlet.
-  const spectral = s.band === 'harmonics' || s.band === 'tableGroup'
+  const spectral = s.band === 'harmonics'
   if (['frame', 'contact', 'partial'].includes(s.band) || spectral) {
     if (
       s.monitor !== v.drawingId ||

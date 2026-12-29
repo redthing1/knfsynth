@@ -1,4 +1,4 @@
-import { outletName } from '../model/outlets.js'
+import { bandName, outletName } from '../model/outlets.js'
 import { field } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
@@ -146,9 +146,17 @@ export function cycleSelection(m) {
   return frameAt(val(m, 'cycles'), index, val(m, 'seek') * 0.01, val(m, 'row') * 0.01)
 }
 
-export function tableGroupName(m, compact = false) {
+function tableGroup(m) {
   const cycles = m.locals ? field(m, 'cycles', m.locals[editor.session.local]) : val(m, 'cycles')
-  const band = cycles.group
+  return cycles.group
+}
+
+export function hasBand(m) {
+  return !!bandName(m) && (m.kind !== 'table' || !!tableGroup(m))
+}
+
+export function tableGroupName(m, compact = false) {
+  const band = tableGroup(m)
   return band ? (compact ? 'H ' : 'Group ') + harmonicRange(...band) : 'Group off'
 }
 

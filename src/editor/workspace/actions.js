@@ -30,7 +30,7 @@ import { outputAction, sourceOutputs, bandOutputs } from './groups.js'
 import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
-import { get, part, editor, strokeLabel, clipboard, val } from './context.js'
+import { get, part, editor, strokeLabel, clipboard, val, hasBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
@@ -154,15 +154,14 @@ function moduleActions(m) {
   if (stereoEffects.includes(m.kind)) list.push(listenTo('wet'))
   list.push(
     listenTo(),
+    ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),
     keep,
     cmd('Rename', () => rename(m))
   )
   if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), followLevel(b))
-  if (m.kind === 'wave') list.push(cmd('Listen · high harmonics', () => listen(m.id, 'high')))
   if (m.kind === 'take') list.push(cmd('Copy cut as frame', () => copyCut(m)))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
-  if (m.kind === 'bank') list.push(cmd('Listen · partial group', () => listen(m.id, 'group')))
   if (synths.includes(m.kind)) {
     const dest = sourceOutputs(m, b)
     list.push(

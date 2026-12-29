@@ -1,8 +1,8 @@
 import { groups } from '../model/groups.js'
-import { bandName, separated } from '../model/outlets.js'
+import { separated } from '../model/outlets.js'
 import { revealBand } from '../modules/table/harmonic_range.js'
-import { editor, harmonicSelection, outputName, part, val } from './context.js'
-import { open, openDrawing, selectPad } from './navigation.js'
+import { editor, harmonicSelection, hasBand, outputName, part, val } from './context.js'
+import { open, openDrawing, openField, selectPad } from './navigation.js'
 
 export function portName(m, band = false) {
   if (!band && !separated(m)) return m.name
@@ -21,8 +21,9 @@ export function inputPorts(owner) {
 export function sendPorts(b) {
   return b.sources.flatMap((m) => {
     const ports = [{ from: m.id }]
-    if (bandName(m) && (m.kind !== 'table' || val(m, 'cycles').group))
+    if (hasBand(m)) {
       for (const outlet of ['band', 'rest']) ports.push({ from: m.id, outlet })
+    }
 
     // a band can be temporarily missing after an exchange.
     for (const send of b.sends || [])
@@ -33,7 +34,13 @@ export function sendPorts(b) {
 }
 
 export function openPort(m, band = false) {
-  if (!band || m.kind !== 'table') return open(m.id)
+  if (m.kind === 'table' && (band || separated(m)) && hasBand(m)) {
+    return openField(m.id, band ? 'groupClock' : 'clock')
+  }
+  return open(m.id)
+}
+
+export function openHarmonics(m) {
   const { pad } = part(m.id)
   if (pad && editor.session.pad !== pad) selectPad(pad)
   const { v } = harmonicSelection(m)

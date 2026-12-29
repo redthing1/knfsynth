@@ -63,7 +63,7 @@ function bankLink(m) {
       if (el.textContent !== label) el.textContent = label
     })
   }
-  return row('bank-link', button, tap(m, 'group'), bandRoute(m, true))
+  return row('bank-link', button, tap(m, 'band'), bandRoute(m, true))
 }
 
 // the two decay clocks come from the playing source. extrapolate only

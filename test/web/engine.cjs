@@ -124,7 +124,7 @@ test('Changing the upper-band split moves the echo input without changing dry ha
   function variant(split, listen, ms = 420) {
     m.split = split
     const a = host(p)
-    if (listen) a.post({ type: 'listen', id: listen, band: 'high' })
+    if (listen) a.post({ type: 'listen', id: listen, band: 'band' })
     a.on(48)
     return a.run(ms)
   }

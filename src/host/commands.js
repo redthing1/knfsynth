@@ -63,8 +63,12 @@ function commands() {
         if (m.cycle) return { type: m.type, id: id(m.id), cycle: m.cycle }
         if (m.band === 'bodyA' || m.band === 'bodyB')
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
-        if (m.band === 'tableGroup')
-          return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 2 }
+        if (m.band === 'band' || m.band === 'rest')
+          return {
+            type: m.type,
+            id: id(m.id),
+            outlet: limits.tableFrames + (m.band === 'rest' ? 3 : 2)
+          }
         if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
         if (m.band === 'contact') {
           const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]
@@ -75,7 +79,7 @@ function commands() {
           id: id(m.id),
           outlet: ['frame', 'mode'].includes(m.band)
             ? 1 + (m.index ?? 0)
-            : Number(['high', 'group', 'input', 'wet'].includes(m.band))
+            : Number(['input', 'wet'].includes(m.band))
         }
       case 'solo':
         return { type: m.type, id: id(m.id) }

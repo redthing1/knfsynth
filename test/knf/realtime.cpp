@@ -136,7 +136,10 @@ int main() {
     CHECK(player.replace_drawing(7, stroke::shared, replacement));
     CHECK(player.set({70, odd, stroke::shared, 6. * i - 93}));
     CHECK(player.replace_drawing(70, stroke::shared, revisions[i]));
-    player.listen(70, i % 3 ? 1 + i % 2 : dsp::source_voices::selected_group);
+    constexpr unsigned probes[]{
+        1, 2, dsp::source_voices::selected_group, dsp::source_voices::remaining_group
+    };
+    player.listen(70, probes[i % std::size(probes)]);
     CHECK(
         drawing_as<partial_bank>(replacement).points.front().levels.front() == (i % 2 ? .4 : 1)
     );

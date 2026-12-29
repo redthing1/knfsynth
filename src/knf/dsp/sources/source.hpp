@@ -8,6 +8,8 @@
 
 namespace knf::dsp {
 
+enum class source_tap { full, detail, preview };
+
 // modulation uses the centre signal. a source can also supply a
 // difference signal for the two channels entering a part's processors.
 //
@@ -19,7 +21,9 @@ struct source_output {
 
   // time of the centre oscillator's wrap in each sample interval.
   std::array<double, quantum> wrap;
-  bool stereo = false, monitor_detail = false, monitor_preview = false;
+  bool stereo = false;
+  source_tap monitor{source_tap::full};
+  ramp band_gain{1, 0};
 };
 
 struct source_mix {
@@ -127,7 +131,7 @@ class source_voices {
   };
 
   struct output_state {
-    double level{-1}, cursor{-1};
+    double level{-1}, cursor{-1}, heard_band{-1};
     double left{1}, right{1}, width{1};
   };
 
@@ -177,6 +181,7 @@ class source_voices {
 public:
   static constexpr unsigned selected_cycle = limits::table_frames + 1;
   static constexpr unsigned selected_group = selected_cycle + 1;
+  static constexpr unsigned remaining_group = selected_group + 1;
   bool isolate(drawing_data&) noexcept;
   void prepare(module_kind, table_workspace* = nullptr);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;

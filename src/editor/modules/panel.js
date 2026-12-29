@@ -199,7 +199,7 @@ function lines(m, big) {
     const ratio = pair(m, 'ratio')
     if (big) return [tuning(m), ratio, pair(m, 'cents'), pair(m, 'phase')]
     if (m.kind === 'wave')
-      return [frameSwitch(m), ratio, row('split-row', tap(m, 'high'), pair(m, 'split'))]
+      return [frameSwitch(m), ratio, row('split-row', tap(m, 'band'), pair(m, 'split'))]
     if (m.kind === 'pulse') return [tuning(m), ratio, pair(m, 'motion')]
     return [tuning(m), ratio]
   }
@@ -332,7 +332,7 @@ function moduleBody(m, big) {
       row(
         'split-edit',
         frameSwitch(m),
-        tap(m, 'high'),
+        tap(m, 'band'),
         number(m, 'split', { arrows: true }),
         bandRoute(m, true)
       )

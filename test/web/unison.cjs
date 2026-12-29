@@ -169,7 +169,7 @@ test('All oscillator models keep the centre while opening into stereo, including
     const listen = solo(3400)
     assert.deepEqual(listen.samples, wide.samples.subarray(800, 4200))
     assert.deepEqual(listen.right, wide.right.subarray(800, 4200))
-    for (const band of kind === 'wave' ? ['', 'high'] : ['']) {
+    for (const band of kind === 'wave' ? ['', 'band'] : ['']) {
       const probe = play(p, src, band)()
       assert.ok(difference(probe.samples, probe.right) > 0.004, kind + band)
     }

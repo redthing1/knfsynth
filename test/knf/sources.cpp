@@ -364,7 +364,7 @@ void check_hard_sync() {
     input.add(source, master, slice);
     preview.render(0, {carrier, drawing}, slice, &input, from, stroke::shared, 2);
     solo.render(0, {second, drawing}, slice, &input, to);
-    CHECK(from.monitor_preview);
+    CHECK(from.monitor == source_tap::preview);
     for (unsigned i = 0; i < slice.frames; ++i) {
       CHECK(from.preview[i] == to.audio[i]);
       CHECK(from.preview_side[i] == to.side[i]);
@@ -840,13 +840,20 @@ void check_sources() {
   source_voices stack;
   stack.prepare(module_kind::wave);
   stack.mix(0, {wave, empty}, slice, stereo, {bus, &second, nullptr, nullptr, copies, buffers});
-  stereo.monitor_detail = true;
+  stereo.monitor = source_tap::detail;
   bus.listen(stereo, quantum, 1);
   second.listen(stereo, quantum, -1);
   for (unsigned i = 0; i < quantum; ++i) {
     CHECK(bus.dry[i] == .75f && second.dry[i] == .5f);
     CHECK(sent.left[i] == -.125f && sent.right[i] == .375f);
     CHECK(bus.tap[i] == 0 && second.tap[i] == .5f);
+  }
+
+  stereo.band_gain = {0, 0};
+  bus.listen(stereo, quantum, 1);
+  second.listen(stereo, quantum, -1);
+  for (unsigned i = 0; i < quantum; ++i) {
+    CHECK(bus.tap[i] == .625f && second.tap[i] == -.125f);
   }
 
   // both bands and the high send arrive on the chosen side. the source

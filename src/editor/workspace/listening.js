@@ -8,7 +8,7 @@ import {
   modeSelection,
   cycleSelection,
   harmonicSelection,
-  tableGroupName,
+  outputName,
   contactSelection,
   partialSelection,
   val,
@@ -56,6 +56,15 @@ function listen(id, band = '') {
   monitor(id === editor.session.monitor && band === editor.session.band ? '' : id, band)
 }
 
+// switching scan ranges should follow a latched listen, but leave a
+// momentary comparison, whole source or unrelated solo alone.
+export function followBand(m, group) {
+  const { monitor, band } = editor.session
+  if (endTap || monitor !== m.id || (band !== 'band' && band !== 'rest')) return
+  const next = group ? 'band' : 'rest'
+  if (band !== next) listen(m.id, next)
+}
+
 function pressTap(e, id, band) {
   if (e.button !== 0 || e.ctrlKey || !e.isPrimary) return
   endTap?.()
@@ -88,15 +97,13 @@ function pressTap(e, id, band) {
 function tapName(m, band) {
   if (band === 'wet') return m.name + ' · wet'
   if (band === 'input') return m.name + ' input'
-  if (band === 'high') return 'High harmonics'
+  if (band === 'band' || band === 'rest') return outputName(m, band)
   if (band === 'frame') return 'Selected frame'
-  if (band === 'tableGroup') return 'Playback group'
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'mode') return 'Selected resonance'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
   if (band === 'contact') return 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
-  if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
   if (m.kind === 'amp') return m.name + ' output'
   return m.name
@@ -139,7 +146,6 @@ function monitorLabel() {
         (val(m, 'cycles').rows.length > 1 ? 'Row ' + (row + 1) + ' · ' : '') + 'Frame ' + (i + 1)
       )
     }
-    if (s.band === 'tableGroup') return tableGroupName(m)
     if (s.band === 'harmonics') {
       const { v } = harmonicSelection(m)
       return (v.i === v.last ? 'Harmonic ' : 'Harmonics ') + harmonicRange(v.i, v.last)

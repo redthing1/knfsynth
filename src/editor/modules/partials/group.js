@@ -65,5 +65,5 @@ export function group(m) {
     select.querySelector('.group-size'),
     (el) => (el.textContent = data(m).group.reduce((x, y) => x + y) + ' / ' + data(m).group.length)
   )
-  return row('bank-group', select, regionToggle(m), tap(m, 'group'), bandRoute(m), fx, split)
+  return row('bank-group', select, regionToggle(m), tap(m, 'band'), bandRoute(m), fx, split)
 }

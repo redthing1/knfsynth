@@ -3,6 +3,7 @@ import { span } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
 import { editor, val } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
+import { followBand } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
 import { unison } from './unison.js'
 import { travel } from './table/travel.js'
@@ -30,7 +31,7 @@ function badge(button, m, id) {
       button.title = 'Scan · ' + tableTravel.clock.options[mode]
       const other = val(m, 'groupClock')
       if (val(m, 'cycles').group && other !== followScan) {
-        arrow.textContent += ['→', '↻', '↔', '•'][other]
+        arrow.textContent = '×2'
         button.title += ' · Group ' + tableTravel.clock.options[other]
       }
     })
@@ -51,10 +52,11 @@ export function modulePages(m) {
     pages.findIndex((p) => p.id === selection)
   )
   const tabs = pages.filter((p) => !p.parent)
+  const last = new Map()
   const tabFor = (page) => tabs.findIndex((t) => t.id === (page.parent || page.id))
   const names = tabs.map((p) => ({ name: p.label + ' · ' + m.name, text: p.label }))
   const tab = segments('Edit ' + m.name, names, names[tabFor(pages[current])].name, (_, i) =>
-    show(pages.indexOf(tabs[i]))
+    show(last.get(tabs[i].id) ?? pages.indexOf(tabs[i]))
   )
   tab.classList.add('module-pages')
   tabs.forEach((page, i) => badge(tab.children[i], m, page.id))
@@ -62,12 +64,19 @@ export function modulePages(m) {
   const mounted = []
   let strip
 
-  function show(index) {
+  function show(index, initial = false) {
     const page = pages[index]
+    const tab = page.parent || page.id
+    if (tab === 'scan' && !initial) followBand(m, page.id === 'groupScan')
+    last.set(tab, index)
     if (!mounted[index]) {
       const group = page.id === 'groupScan'
-      const selectScan = (group) =>
+      const selectScan = (group) => {
         show(pages.findIndex((p) => p.id === (group ? 'groupScan' : 'scan')))
+        // the new page replaces the range selector under the keyboard.
+        const selected = mounted[current].body.querySelector('.scan-select [aria-checked="true"]')
+        selected?.focus({ preventScroll: true })
+      }
       const body = group || page.id === 'scan' ? travel(m, group, selectScan) : views[page.id](m)
       const dials = page.dials
         .filter((k) => k !== 'spreadY' || val(m, 'cycles').rows.length > 1)
@@ -94,7 +103,7 @@ export function modulePages(m) {
       tab.parameter.set(tabFor(pages[index]), true)
       show(index)
     }
-    if (current) show(current)
+    if (current) show(current, true)
   }
   return { tab, mount, shared: (key) => layout.shared.includes(key) }
 }

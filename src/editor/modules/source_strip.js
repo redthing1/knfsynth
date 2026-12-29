@@ -48,8 +48,11 @@ export function sourceStrip(m, pages) {
   const driven = filterTargets(m)
   const paths = row('source-paths', routing(m), driven, gap(), span('connector', '→'))
 
-  const label = separated(m) ? restName(m) + ' → ' + output : output
-  const target = outputMenu('Output of ' + portName(m), options, label)
+  const target = outputMenu('Output of ' + portName(m), options, output)
+  if (separated(m)) {
+    const prefix = span('outlet-name', restName(m) + ' → ')
+    target.querySelector('.destination').prepend(prefix)
+  }
   const direct = m.to || driven
   if (direct) {
     const name = target.title

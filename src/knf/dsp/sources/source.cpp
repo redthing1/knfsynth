@@ -141,6 +141,43 @@ void source_voices::split(
   }
 }
 
+namespace {
+
+void choose_monitor(
+    source_output& out,
+    module_kind kind,
+    unsigned outlet,
+    double& heard_band,
+    const render_slice& slice
+) noexcept {
+  if (outlet && has_band(kind) &&
+      (outlet == source_voices::selected_group || outlet == source_voices::remaining_group)) {
+    // both sides are already playing. crossfade them without bringing
+    // the rest of the patch back into the headphones.
+    out.monitor = source_tap::detail;
+    const double target = outlet == source_voices::selected_group ? 1. : 0.;
+    if (heard_band < 0) {
+      heard_band = target;
+    }
+    const double step =
+        heard_band == target ? 0 : std::copysign(250 / slice.rate, target - heard_band);
+    out.band_gain = {heard_band, step};
+    heard_band = signal::unit(out.band_gain(slice.frames));
+    return;
+  }
+
+  heard_band = -1;
+  out.monitor = source_tap::full;
+  if (outlet && kind == module_kind::contact) {
+    out.monitor = source_tap::detail;
+    out.band_gain = {1, 0};
+  } else if (outlet && (kind == module_kind::table || kind == module_kind::bank)) {
+    out.monitor = source_tap::preview;
+  }
+}
+
+} // namespace
+
 void source_voices::render(
     unsigned slot,
     module_view model,
@@ -152,23 +189,21 @@ void source_voices::render(
     bool split
 ) noexcept {
   out.stereo = false;
-  out.monitor_detail = false;
-  out.monitor_preview = false;
   const auto& m = model.values;
   if (!m.on()) {
+    out.monitor = source_tap::full;
     std::fill_n(out.audio.begin(), slice.frames, 0);
     std::fill_n(out.wrap.begin(), slice.frames, 0);
     return;
   }
 
+  choose_monitor(out, m.kind(), outlet, outputs[slot].heard_band, slice);
   const auto& shape = model.drawing;
   auto& cursor = outputs[slot].cursor;
   engines.visit(
       slot,
       [&](oscillator_bank& bank) {
         if (edits) {
-          out.monitor_detail = outlet == selected_group;
-          out.monitor_preview = outlet && !out.monitor_detail;
           edits->render(slot, scope, outlet, split, bank, model, slice, input, out);
         } else {
           bank.render(model, slice, input, out, {.pulses = pulses.get()});
@@ -176,7 +211,6 @@ void source_voices::render(
         cursor = m.wander() ? bank.wander_cursor() : -1;
       },
       [&](harmonic_voice& wave) {
-        out.monitor_detail = outlet != 0;
         wave.oscillator.render(model, slice, input, out, {.harmonics = &wave.harmonics});
         cursor = m.wander() ? wave.oscillator.wander_cursor() : -1;
       },
@@ -208,16 +242,37 @@ void source_mix::duplicate(const source_mix& other, unsigned frames, bool tapped
 }
 
 void source_mix::listen(const source_output& out, unsigned frames, int side) noexcept {
-  const auto& centre = out.monitor_detail ? out.detail : out.audio;
-  const auto& signal = out.monitor_preview ? out.preview : centre;
-  if (!out.stereo) {
-    std::copy_n(signal.begin(), frames, tap.begin());
-    return;
-  }
-  const auto& width = out.monitor_detail ? out.detail_side : out.side;
-  const auto& difference = out.monitor_preview ? out.preview_side : width;
-  for (unsigned i = 0; i < frames; ++i) {
-    tap[i] = signal[i] + side * difference[i];
+  const auto read = [&](const sample_block& centre, const sample_block& width) {
+    if (!out.stereo) {
+      std::copy_n(centre.begin(), frames, tap.begin());
+      return;
+    }
+    for (unsigned i = 0; i < frames; ++i) {
+      tap[i] = centre[i] + side * width[i];
+    }
+  };
+  switch (out.monitor) {
+  case source_tap::full:
+    read(out.audio, out.side);
+    break;
+  case source_tap::preview:
+    read(out.preview, out.preview_side);
+    break;
+  case source_tap::detail:
+    if (out.band_gain.start == 1 && !out.band_gain.step) {
+      read(out.detail, out.detail_side);
+      break;
+    }
+    for (unsigned i = 0; i < frames; ++i) {
+      const auto weight = signal::unit(out.band_gain(i));
+      const auto mix = [weight](double all, double band) {
+        return std::lerp(all - band, band, weight);
+      };
+      const auto centre = mix(out.audio[i], out.detail[i]);
+      const auto width = out.stereo ? mix(out.side[i], out.detail_side[i]) : 0;
+      tap[i] = float(centre + side * width);
+    }
+    break;
   }
 }
 

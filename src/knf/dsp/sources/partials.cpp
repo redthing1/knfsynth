@@ -203,9 +203,7 @@ double partial_source::render(
     source_output& out,
     unsigned outlet
 ) noexcept {
-  out.monitor_detail = outlet == 1;
-  out.monitor_preview = outlet > 1;
-  if (out.monitor_preview) {
+  if (out.monitor == source_tap::preview) {
     std::fill_n(out.preview.begin(), slice.frames, 0);
   }
   const partial_region region(m, slice.hz);

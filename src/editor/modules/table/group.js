@@ -7,7 +7,7 @@ import { bandEffect } from '../../workspace/insert_actions.js'
 import { tap, listen } from '../../workspace/listening.js'
 import { live } from '../../workspace/live.js'
 import { openField } from '../../workspace/navigation.js'
-import { openPort } from '../../workspace/ports.js'
+import { openHarmonics } from '../../workspace/ports.js'
 import { grid } from './actions.js'
 
 const same = (v, group) => group && v.i === group[0] && v.last === group[1]
@@ -21,7 +21,7 @@ function assign(m, band) {
       else delete table.group
     })
   )
-  if (audition && band) listen(m.id, 'tableGroup')
+  if (audition && band) listen(m.id, 'band')
 }
 
 // the selection belongs to the editor. the group follows every frame
@@ -47,7 +47,7 @@ export function groupLink(m) {
   const group = grid(m).group
   if (!group && !separated(m)) return
   const label = tableGroupName(m, true)
-  return short('Edit harmonic group', label, () => openPort(m, true), 'key table-group-link')
+  return short('Edit harmonic group', label, () => openHarmonics(m), 'key table-group-link')
 }
 
 export function groupOutput(m) {
@@ -57,7 +57,7 @@ export function groupOutput(m) {
     ? short(
         'Select playback group',
         harmonicRange(...group),
-        () => openPort(m, true),
+        () => openHarmonics(m),
         'flat group-range'
       )
     : span('group-empty', 'Off')
@@ -66,7 +66,7 @@ export function groupOutput(m) {
   return row(
     'harmonic-output',
     target,
-    group && tap(m, 'tableGroup'),
+    group && tap(m, 'band'),
     group && short('Scan ' + tableGroupName(m, true), 'Scan', () => openField(m.id, 'groupClock')),
     bandRoute(m),
     group && bandEffect(m, 'harmonic group'),
