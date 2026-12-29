@@ -8,20 +8,23 @@
 namespace knf::dsp {
 
 struct delay_taps {
-  double left, right, feedback;
+  double left, right, feedback, width;
 
   delay_taps(const control_values&, double bpm) noexcept;
+  sample_pair send(sample_pair x) const noexcept;
 };
 
 class delay {
   struct tap {
-    double samples{}, level{};
+    double samples{}, next{}, blend{}, increment{}, level{};
     std::unique_ptr<float[]> history;
 
     tap();
 
-    void follow(
-        double target, double tone, unsigned head, unsigned filled, unsigned size
+    double distance(double target) const noexcept;
+    double read(double delay, unsigned head, unsigned filled, unsigned size) const noexcept;
+    double follow(
+        double target, double step, double tone, unsigned head, unsigned filled, unsigned size
     ) noexcept;
   };
 

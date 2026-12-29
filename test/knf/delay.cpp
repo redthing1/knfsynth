@@ -66,10 +66,43 @@ void impulse(double rate, double time) {
   CHECK(energy > 0 && energy < .002);
 }
 
+double movement(bool jump) {
+  // Both times are whole periods of the probe. Two stationary heads
+  // must therefore agree throughout the crossfade.
+  auto m = defaults(module_kind::echo);
+  m[param::time] = 50;
+  m[param::mix] = 100;
+  m[param::spread] = m[param::feedback] = 0;
+  m[param::type] = jump;
+  delay fixed, changed;
+  amplifier amp;
+  stereo a{}, b{};
+  double difference = 0;
+  for (unsigned frame = 0; frame < 24000; frame += quantum) {
+    for (unsigned i = 0; i < quantum; ++i) {
+      a.left[i] = float(.2 * signal::sine(double((frame + i) % 96) / 96));
+    }
+    b = a;
+    m[param::time] = 50;
+    fixed.run(m, 48000, 120, {a.left, a.right});
+    if (frame > 12000) {
+      m[param::time] = frame > 12300 ? 80 : 150;
+    }
+    amp.next = 0;
+    changed.run(m, 48000, 120, {b.left, b.right}, &amp);
+    for (unsigned i = 0; i < quantum; ++i) {
+      difference = std::max(difference, std::abs(double(a.left[i]) - b.left[i]));
+    }
+  }
+  return difference;
+}
+
 } // namespace
 
 void check_delay() {
   impulse(8000, .1);
   impulse(44100, 3.43);
   impulse(96000, 10);
+  CHECK(movement(true) < 1e-6);
+  CHECK(movement(false) > .2);
 }

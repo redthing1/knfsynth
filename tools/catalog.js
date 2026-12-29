@@ -10,6 +10,7 @@ import {
   contourModes,
   referenceBpm,
   echoLimit,
+  echoOffset,
   lfoRates,
   repeatRates,
   repeatStarts,
@@ -171,6 +172,7 @@ ${Object.entries(contactPoint)
 inline constexpr double resonance_onset = ${resonanceOnset};
 inline constexpr double reference_bpm = ${referenceBpm};
 inline constexpr double echo_limit_ms = ${echoLimit};
+inline constexpr double echo_offset = ${echoOffset};
 inline constexpr double lfo_beats[] = {${Object.values(lfoRates).join(', ')}};
 inline constexpr double repeat_beats[] = {${Object.values(repeatRates).join(', ')}};
 struct fixed_node { std::string_view name; node_id id; };

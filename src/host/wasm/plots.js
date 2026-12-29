@@ -277,7 +277,7 @@ export function plots(api) {
   function echo(m, bpm = 0) {
     set('echo', m)
     const at = api.echo(bpm) / 8
-    return [values[at], values[at + 1], values[at + 2]]
+    return [values[at], values[at + 1], values[at + 2], values.slice(at + 4, at + values[at + 3])]
   }
 
   function spectrum(points, t, out, partial) {

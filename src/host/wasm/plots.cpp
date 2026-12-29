@@ -367,8 +367,39 @@ const double* room(double rate) KNF_EXPORT(room) {
 
 const double* echo(double bpm) KNF_EXPORT(echo) {
   const dsp::delay_taps taps(read(module_kind::echo), bpm);
-  result = {taps.left, taps.right, taps.feedback};
-  return result.data();
+  // After n repeats a path has made k right trips and n - k left
+  // trips in any order. Paths with the same arrival add together.
+  constexpr unsigned turns = 12;
+  static std::array<double, 4 + 3 * turns*(turns + 3) / 2> view;
+  view[0] = taps.left;
+  view[1] = taps.right;
+  view[2] = taps.feedback;
+  unsigned end = 4;
+  std::array<dsp::sample_pair, turns + 1> row{};
+  row[0] = {1, 1};
+  for (unsigned n = 1; n <= turns; ++n) {
+    for (int k = int(n); k >= 0; --k) {
+      const double time = (n - k) * taps.left + k * taps.right;
+      const dsp::sample_pair delayed{row[k].left, k ? row[k - 1].right : 0};
+      row[k] = taps.send(delayed);
+      if (1000 * time > catalog::echo_limit_ms || (!delayed.left && !delayed.right)) {
+        continue;
+      }
+      unsigned i = 4;
+      while (i < end && std::abs(view[i] - time) > 1e-8) {
+        i += 3;
+      }
+      if (i == end) {
+        view[i] = time;
+        view[i + 1] = view[i + 2] = 0;
+        end += 3;
+      }
+      view[i + 1] += delayed.left;
+      view[i + 2] += delayed.right;
+    }
+  }
+  view[3] = end;
+  return view.data();
 }
 
 const float* follow(unsigned samples, double seconds) KNF_EXPORT(follow) {

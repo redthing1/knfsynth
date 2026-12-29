@@ -278,6 +278,7 @@ const repeatOrder = Object.fromEntries(Object.keys(repeatKeys).map((key, i) => [
 // share one continuous scale, in milliseconds at the reference tempo.
 const referenceBpm = 120
 const echoLimit = 2000
+const echoOffset = 0.006
 const noteLengths = {
   '1/32': 1 / 8,
   '1/16T': 1 / 6,
@@ -659,6 +660,7 @@ const defs = {
   },
   echo: {
     on: toggle,
+    type: choice('Time changes', ['Bend', 'Jump']),
     time: time('Time', 325, echoLimit),
     sync,
     feedback: range('Feedback', 34),
@@ -666,7 +668,11 @@ const defs = {
     width: range('Stereo', 72),
     level: db('Wet level'),
     mix: range('Mix', 20),
-    spread: percent('Offset', 26)
+    spread: {
+      ...percent('Offset', 26),
+      detents: [1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2].map((r) => (r - 1) / echoOffset),
+      hint: 'Right delay relative to left'
+    }
   },
   main: {
     level: db('Volume', -6, -54, 3),
@@ -959,7 +965,7 @@ const optionalPorts = {
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls)],
-  echo: ['sync']
+  echo: ['sync', 'type']
 }
 
 for (const [kind, fields] of Object.entries(defs)) {
@@ -1078,6 +1084,7 @@ export {
   contourModes,
   referenceBpm,
   echoLimit,
+  echoOffset,
   noteLengths,
   lfoRates,
   repeatRates,

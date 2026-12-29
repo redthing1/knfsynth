@@ -8,8 +8,14 @@ delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
   // while a slow tempo pushes the other past the prepared history.
   const double ms = signal::time_ms(m, bpm);
   left = .001 * std::min(ms, catalog::echo_limit_ms);
-  right = .001 * std::min(ms * (1 + m.spread() * .006), catalog::echo_limit_ms);
+  right = .001 * std::min(ms * (1 + m.spread() * catalog::echo_offset), catalog::echo_limit_ms);
   feedback = m.feedback() * .0095;
+  width = m.width() * .01;
+}
+
+sample_pair delay_taps::send(sample_pair x) const noexcept {
+  const double cross = width * (x.right - x.left);
+  return {feedback * (x.left + cross), feedback * (x.right - cross)};
 }
 
 // prepare before the device rate is known. only the active span will be
@@ -25,26 +31,55 @@ void delay::reset() noexcept {
   // ignore expired history instead of clearing two seconds of audio on a solo click.
   head = filled = 0;
   left.samples = right.samples = 0;
+  left.next = right.next = left.blend = right.blend = 0;
   left.level = right.level = 0;
   reserve = 0;
   limit = 1;
 }
 
-void delay::tap::follow(
-    double target, double tone, unsigned head, unsigned filled, unsigned size
-) noexcept {
-  samples += std::clamp((target - samples) * .0007, -.6, .6);
-  double position = head + size - samples;
+double delay::tap::distance(double target) const noexcept {
+  return std::min({target, samples, next ? next : samples});
+}
+
+double delay::tap::read(
+    double delay, unsigned head, unsigned filled, unsigned size
+) const noexcept {
+  double position = head + size - delay;
   if (position >= size) {
     position -= size;
   }
 
   const auto first = unsigned(position);
-  const auto next = first + 1 == size ? 0 : first + 1;
+  const auto second = first + 1 == size ? 0 : first + 1;
   const double a = first < filled ? history[first] : 0;
-  const double b = next < filled ? history[next] : 0;
-  const double value = a + (position - first) * (b - a);
+  const double b = second < filled ? history[second] : 0;
+  return a + (position - first) * (b - a);
+}
+
+double delay::tap::follow(
+    double target, double step, double tone, unsigned head, unsigned filled, unsigned size
+) noexcept {
+  if (!next) {
+    if (step > 0 && target != samples) {
+      next = target;
+      increment = step;
+    } else {
+      samples += std::clamp((target - samples) * .0007, -.6, .6);
+    }
+  }
+  double value = read(samples, head, filled, size);
+  if (next) {
+    // Both heads stay put through the fade, even during a continuous drag.
+    // Finish this jump before taking the latest requested time.
+    blend = std::min(1., blend + increment);
+    value += signal::smoothstep(blend) * (read(next, head, filled, size) - value);
+    if (blend == 1) {
+      samples = next;
+      blend = next = 0;
+    }
+  }
   level += tone * (value - level);
+  return level;
 }
 
 double delay::protect(
@@ -77,10 +112,10 @@ void delay::run(
     feedback_path* path,
     unsigned outlet
 ) noexcept {
-  const auto [l, r, feedback] = delay_taps(model, bpm);
-  const double left_samples = std::max(1., l * rate);
-  const double right_samples = std::max(1., r * rate);
-  const double width = model.width() * .01;
+  const delay_taps taps(model, bpm);
+  const double left_samples = std::max(1., taps.left * rate);
+  const double right_samples = std::max(1., taps.right * rate);
+  const double step = model.type() ? 1 / (.018 * rate) : 0;
   const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
   const double level = signal::gain(model.level());
   const stereo_levels gain(model.mix(), level);
@@ -93,16 +128,17 @@ void delay::run(
 
   const auto length = unsigned(std::ceil(rate * .001 * catalog::echo_limit_ms));
   const auto read = [&](unsigned index) {
-    left.follow(left_samples, tone, index, filled, length);
-    right.follow(right_samples, tone, index, filled, length);
-    return sample_pair{left.level, right.level};
+    return sample_pair{
+        left.follow(left_samples, step, tone, index, filled, length),
+        right.follow(right_samples, step, tone, index, filled, length)
+    };
   };
   const auto write = [&](unsigned i, sample_pair delayed, sample_pair send) {
     const sample_pair incoming{audio.left[i], audio.right[i]};
-    const double loop = path ? feedback * protect(incoming, delayed, send, release) : feedback;
-    const auto [x, y] = send;
-    const double a = loop * (x + width * (y - x));
-    const double b = loop * (y + width * (x - y));
+    const double protection = path ? protect(incoming, delayed, send, release) : 1;
+    auto [a, b] = taps.send(send);
+    a *= protection;
+    b *= protection;
     left.history[head] = float(incoming.left + a);
     right.history[head] = float(incoming.right + b);
     audio.mix(i, delayed, gain, level);
@@ -128,7 +164,7 @@ void delay::run(
   stereo send;
   std::array<sample_pair, quantum> delayed;
   for (unsigned start = 0; start < audio.left.size();) {
-    const auto distance = std::min({left.samples, right.samples, left_samples, right_samples});
+    const auto distance = std::min(left.distance(left_samples), right.distance(right_samples));
     const auto frames =
         std::min({quantum, unsigned(distance), unsigned(audio.left.size()) - start});
     for (unsigned i = 0; i < frames; ++i) {

@@ -511,6 +511,14 @@
 .plot .node.delay {
   border-radius: 1px;
 }
+.plot.echo .node.offset {
+  background: var(--knf-blue);
+}
+.plot.echo .legend {
+  right: 2px;
+  left: auto;
+  pointer-events: none;
+}
 .plot .legend {
   position: absolute;
   bottom: 0;

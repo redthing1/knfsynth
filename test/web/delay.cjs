@@ -1,6 +1,7 @@
 'use strict'
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const { math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
 const { build } = require('../../src/editor/model/create.js')
 const { chain } = require('../../src/editor/model/chain.js')
@@ -15,6 +16,26 @@ function sound(time) {
   const delay = insert(p, null, 'echo', { time, spread: 0, feedback: 70, mix: 100 })
   return { p, delay }
 }
+
+test('the stereo ruler follows both paths through cross-feedback', () => {
+  const { delay } = sound(200)
+  delay.spread = 50
+  delay.feedback = 80
+  function arrivals(width) {
+    const [, , , taps] = math.echo({ ...delay, width })
+    const map = new Map()
+    for (let i = 0; i < taps.length; i += 3)
+      map.set(Math.round(taps[i] * 1000), [taps[i + 1], taps[i + 2]])
+    return map
+  }
+  const separate = arrivals(0)
+  assert.deepEqual(separate.get(400), [0.76, 0])
+  assert.deepEqual(separate.get(520), [0, 0.76])
+  const bounce = arrivals(100)
+  assert.deepEqual(bounce.get(460), [0.76, 0.76])
+  assert.equal(bounce.has(400), false)
+  assert.deepEqual(arrivals(50).get(460), [0.38, 0.38])
+})
 
 test('repeat processors change the second echo and leave the first alone', () => {
   const { p, delay } = sound(10)

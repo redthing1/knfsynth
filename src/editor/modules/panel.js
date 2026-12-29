@@ -230,7 +230,7 @@ function lines(m, big) {
     case 'chorus':
       return [pair(m, 'time'), pair(m, 'cut'), pair(m, 'feedback', 'Regen')]
     case 'echo':
-      return [pair(m, 'spread', 'Offset'), pair(m, 'level', 'Wet')]
+      return [choice(m, 'type', { arrows: false }), pair(m, 'spread'), pair(m, 'level', 'Wet')]
     default:
       return []
   }
