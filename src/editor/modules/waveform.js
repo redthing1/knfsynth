@@ -21,9 +21,7 @@ export function waveform(m) {
   const rows = m.kind === 'table' && val(m, 'cycles').rows.length > 1
   const [x, y, hint] = {
     osc: ['shape', 'skew', 'Wave ↔ · Warp ↕'],
-    table: rows
-      ? ['seek', 'row', 'Wave ↔ · Row ↕']
-      : ['seek', 'warp', 'Position ↔ · Warp ↕'],
+    table: rows ? ['seek', 'row', 'Wave ↔ · Row ↕'] : ['seek', 'warp', 'Position ↔ · Warp ↕'],
     pulse: ['density', 'bend', 'Density ↔ · Sweep ↕'],
     noise: ['tone', 'grain', 'Colour ↔ · Grain ↕']
   }[m.kind]
@@ -39,10 +37,9 @@ export function waveform(m) {
 
   function path(settings, rate, inputs, key, controls) {
     const duration = signal(owner.amp, 'duration', controls)
-    const { samples, hz } = math.waveform(settings, rate, inputs, key, duration)
+    const { samples, hz, span } = math.waveform(settings, rate, inputs, key, duration, 2)
     if (key != null) {
-      const span = ((samples.length - 1) * 1000) / rate
-      g.text(fmt(hz) + ' Hz · ' + fmt(span) + ' ms')
+      g.text(fmt(hz) + ' Hz · ' + fmt((span * 1000) / rate) + ' ms')
     }
     let displayGain = gain
     if (m.kind === 'table') {
@@ -50,8 +47,14 @@ export function waveform(m) {
       for (const v of samples) peak = Math.max(peak, Math.abs(v))
       displayGain = Math.min(gain, 0.48 / (peak || 1))
     }
-    const n = samples.length - 1
-    return curve(n, (t) => clamp(0.5 - displayGain * samples[Math.round(t * n)], 0.014, 0.986))
+    // end at the same fraction of a cycle even when it falls between samples.
+    const intervals = Math.min(samples.length, math.waveSamples) - 1
+    return curve(intervals, (t) => {
+      const at = t * span
+      const i = Math.min(Math.floor(at), samples.length - 2)
+      const value = samples[i] + (at - i) * (samples[i + 1] - samples[i])
+      return clamp(0.5 - displayGain * value, 0.014, 0.986)
+    })
   }
 
   const wave = m.kind === 'osc'

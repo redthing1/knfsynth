@@ -37,7 +37,8 @@ const float* waveform::render(
     unsigned count,
     double rate,
     double hz,
-    double duration
+    double duration,
+    unsigned length
 ) {
   if (!count) {
     sources.clear();
@@ -58,6 +59,11 @@ const float* waveform::render(
   if (order.empty()) {
     return nullptr;
   }
+
+  if (length < 2 || length > buffer.size()) {
+    return nullptr;
+  }
+  const auto samples = std::span(buffer).first(length);
 
   // connected oscillators share a key and time window. a lone shape
   // editor normalizes pitch so warp and the sub cycle stay visible.
@@ -84,7 +90,7 @@ const float* waveform::render(
 
   std::vector<channel> channels(order.size());
   dsp::noise_source noise;
-  dsp::source_output buffer;
+  dsp::source_output block;
   for (unsigned start = 0; start < samples.size(); start += dsp::quantum) {
     const auto frames = std::min(dsp::quantum, unsigned(samples.size()) - start);
     const double age = start * 1000. / rate;
@@ -103,23 +109,23 @@ const float* waveform::render(
       slice.hz = settings[i].reference;
       auto& state = channels[i];
       if (m.kind() == module_kind::noise) {
-        noise.render(m, slice, buffer.audio);
+        noise.render(m, slice, block.audio);
       } else {
         const auto model = *settings[i].model;
         const auto* input = receives ? &state.modulation : nullptr;
         if (m.kind() == module_kind::table) {
           const dsp::table_reader reader(slice, input);
-          reader.render(state.heads, state.oscillator, model, buffer);
+          reader.render(state.heads, state.oscillator, model, block);
         } else {
           auto* spectrum = m.kind() == module_kind::wave ? &state.harmonics : nullptr;
-          state.oscillator.render(model, spectrum, slice, input, buffer);
+          state.oscillator.render(model, spectrum, slice, input, block);
         }
       }
       if (feeds >= 0) {
-        channels[feeds].modulation.add(buffer, m, slice);
+        channels[feeds].modulation.add(block, m, slice);
       }
     }
-    std::copy_n(buffer.audio.begin(), frames, samples.begin() + start);
+    std::copy_n(block.audio.begin(), frames, samples.begin() + start);
   }
   return samples.data();
 }

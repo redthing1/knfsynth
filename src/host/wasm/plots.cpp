@@ -530,7 +530,7 @@ const double* interpolate(
 }
 
 unsigned wave_size() KNF_EXPORT(wave_size) {
-  return wave.samples.size();
+  return wave.buffer.size();
 }
 
 float* period_input(unsigned count) KNF_EXPORT(period_input) {
@@ -626,13 +626,14 @@ const float* trace(
     double hz,
     double duration,
     unsigned rows,
-    node_id id
+    node_id id,
+    unsigned length
 ) KNF_EXPORT(waveform) {
   if (kind >= unsigned(module_kind::count)) {
     return nullptr;
   }
   return wave.render(
-      oscillator(module_kind(kind), id, rows), follows, count, rate, hz, duration * .01
+      oscillator(module_kind(kind), id, rows), follows, count, rate, hz, duration * .01, length
   );
 }
 

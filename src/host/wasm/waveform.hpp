@@ -9,12 +9,18 @@ class waveform {
   std::vector<generator> sources;
 
 public:
-  std::array<float, 513> samples;
+  std::array<float, 4097> buffer;
   double frequency{};
 
   bool input(unsigned index, node_id target, node_id follows, module_spec);
   const float* render(
-      module_spec, node_id follows, unsigned count, double rate, double hz, double duration
+      module_spec,
+      node_id follows,
+      unsigned count,
+      double rate,
+      double hz,
+      double duration,
+      unsigned length
   );
 };
 

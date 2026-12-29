@@ -97,6 +97,24 @@ test('plot queries stay independent of a sounding instrument', () => {
   assert.deepEqual(render(players[1]), expected)
 })
 
+test('connected waves share two key periods even when only part of a bass cycle fits the usual trace', () => {
+  const bar = create('osc', 'n1', 'Bar', { shape: 0, width: 0 })
+  const tine = create('osc', 'n2', 'Tine', { shape: 0, width: 0, ratio: 3 })
+  const rate = 48000
+  for (const key of [33, 45, 69, 81]) {
+    const pitch = math.hz(key)
+    const view = math.waveform(bar, rate, [], key, 100, 2)
+    assert.equal(view.span, (2 * rate) / pitch)
+    const { samples, span } = math.waveform(tine, rate, [], key, 100, 2)
+    assert.equal(view.span, span)
+    assert.equal(samples.length, Math.ceil(span) + 1)
+    // the ratio stays visible even as the window gets shorter.
+    let peaks = 0
+    for (let i = 1; i < samples.length; i++) if (samples[i - 1] >= 0 && samples[i] < 0) peaks++
+    assert.equal(peaks, 6)
+  }
+})
+
 test('indexed FM follows the tuned driver while linear FM holds its deviation in Hz', () => {
   const wave = create('osc', 'n1', 'Carrier', { shape: 0, width: 32, ratio: 1.5 })
   const mod = create('osc', 'n2', 'Driver', { shape: 0, width: 0, ratio: 2 })

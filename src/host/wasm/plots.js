@@ -14,7 +14,8 @@ import {
 // has a different instance of this module and never sees these settings.
 const contactKeys = Object.keys(contactPoint)
 export function plots(api) {
-  const waveSamples = api.wave_size()
+  const waveSamples = 513
+  const waveLimit = api.wave_size() - 1
   let buffer, parameters, values, frames, modes
 
   // a first large coupled waveform can grow the private wasm memory.
@@ -123,7 +124,14 @@ export function plots(api) {
     return Array.from(new Float32Array(buffer, ptr, a.samples.length))
   }
 
-  function waveform(m, rate, inputs = [], key = null, duration = defs.amp.duration.initial) {
+  function waveform(
+    m,
+    rate,
+    inputs = [],
+    key = null,
+    duration = defs.amp.duration.initial,
+    periods = 0
+  ) {
     function ref(id) {
       if (!id) return 0
       if (id === m.id) return 1
@@ -146,6 +154,10 @@ export function plots(api) {
     }
     const pitch = key ?? (inputs.length ? 60 : null)
     const hz = pitch == null ? 0 : api.hz(pitch)
+    // keep the true sample rate. two windows with different FM units
+    // can look alike at one key and diverge as the player moves.
+    const span = hz && periods ? Math.min(waveLimit, (periods * rate) / hz) : waveSamples - 1
+    const length = Math.ceil(span) + 1
     const ptr = api.waveform(
       set(m.kind, m),
       ref(m.follows),
@@ -154,11 +166,12 @@ export function plots(api) {
       hz,
       duration,
       waveData(m),
-      nodeNumber(m.id)
+      nodeNumber(m.id),
+      length
     )
     bind()
     if (!ptr) throw Error('Missing waveform for ' + m.kind)
-    return { samples: new Float32Array(buffer, ptr, waveSamples), hz: api.wave_pitch() }
+    return { samples: new Float32Array(buffer, ptr, length), span, hz: api.wave_pitch() }
   }
 
   function traceContour(m, plot, scale = 1) {
