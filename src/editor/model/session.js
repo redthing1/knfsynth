@@ -8,7 +8,7 @@ import { changes, same, samePhrase } from './changes.js'
 import { modulationChoice } from './choices.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
 import { hostField, hostPath } from './automation.js'
-import { validate } from './material.js'
+import { media, sampleExtent, validate } from './material.js'
 import { chain } from './chain.js'
 import {
   copy,
@@ -521,14 +521,29 @@ class Session {
     p?.set(value, true)
     return true
   }
-  alternateUnits(m, key, unit, step) {
+  alternateUnits(m, key, { unit, step }) {
+    if (unit === 'st' && !step) return () => scaledUnit('ct', 100)
+    const depth = m.kind === 'route' && key === 'amount'
+    if (depth) {
+      key = m.key
+      m = this.byId.get(m.to)
+    }
+
+    if (m.kind === 'take' && ['start', 'end', 'seek'].includes(key)) {
+      return () => {
+        const tick = sampleExtent(media.frames.get(this.val(m, 'asset').id)) / 100
+        if (key !== 'seek') return scaledUnit('ms', tick)
+
+        // position addresses the original recording. a modulation amount
+        // is a distance along the cut, including its direction.
+        const start = this.val(m, 'start')
+        const span = this.val(m, 'end') - start
+        return span ? scaledUnit('ms', (tick * span) / 100, depth ? 0 : tick * start) : null
+      }
+    }
     if (m.kind === 'filter' && key === 'ratio') return () => scaledUnit('Hz', this.val(m, 'cut'))
     if (m.kind === 'formant' && (key === 'centre' || key === 'bandwidth'))
       return () => scaledUnit('Hz', math.hz(60))
-    if (unit === 'st' && !step) return () => scaledUnit('ct', 100)
-    if (m.kind === 'route' && key === 'amount') {
-      return this.alternateUnits(this.byId.get(m.to), m.key)
-    }
     // the current stroke can change the oscillator's input mode.
     if (key !== 'depth' || m.kind !== 'wire') return
     return () => inputUnits(this.val(m, 'link'))
@@ -545,7 +560,7 @@ class Session {
         : {}),
       ...(m.kind === 'filter' && k === 'ratio' ? { parse: ratioEntry.parse } : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
-      alternate: this.alternateUnits(m, k, def.unit, def.step),
+      alternate: this.alternateUnits(m, k, def),
       notes:
         (def.logPitch && def.unit === 'Hz') || (m.kind === 'formant' && k === 'centre')
           ? notes

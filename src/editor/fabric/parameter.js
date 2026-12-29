@@ -6,8 +6,8 @@ export function quantity(value, { unit, singular = unit }) {
   return value + (unit ? ' ' + (value === 1 ? singular : unit) : '')
 }
 
-export function scaledUnit(unit, factor) {
-  return { unit, from: (value) => value / factor, to: (value) => value * factor }
+export function scaledUnit(unit, factor, origin = 0) {
+  return { unit, from: (value) => (value - origin) / factor, to: (value) => origin + value * factor }
 }
 
 // A gesture can depend on the current meter or another control. Resolve

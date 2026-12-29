@@ -41,6 +41,9 @@ function free(ids) {
   return id
 }
 
+// positions run from the first sample to the last, including both endpoints.
+export const sampleExtent = ({ samples, rate }) => (1000 * (samples.length - 1)) / rate
+
 export function monoSamples(buffer) {
   if (buffer.duration > maxSeconds) throw Error('Choose audio up to ' + maxSeconds + ' seconds')
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
