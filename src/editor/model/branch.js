@@ -2,14 +2,14 @@ import { divideOutputs, mapOutputs } from './outlets.js'
 import { filterEngines, limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
 import { address, chainNodes, unique, groupMixer } from './patch.js'
-import { inputTree, outputsOf, pitchPairs } from './oscillators.js'
+import { inputTree, outputsOf, sourcePairs } from './oscillators.js'
 import { restoreSources, localParts, paste } from './transfer.js'
 import { capture, internalWires } from './selection.js'
 
 // a new part has its own key and note lifetime. move the whole connected
-// set so a pitch reference cannot end up pointing into another part.
+// set so a tuning or trigger link cannot point into another part.
 function connected(b, root) {
-  const pairs = pitchPairs(b, true)
+  const pairs = sourcePairs(b)
   for (const wire of b.wires || []) if (wire.to) pairs.push([wire.from, wire.to])
   const ids = new Set([root.id])
   for (const id of ids) {

@@ -49,6 +49,8 @@ export function clean(p, previousEngine) {
       for (const model of [fx, ...Object.values(fx.variants || {})])
         if (model.driver && !sources.has(model.driver)) delete model.driver
     for (const m of b.sources) {
+      const take = m.kind === 'take' ? m : m.variants?.take
+      if (take?.triggerFrom && !sources.has(take.triggerFrom)) delete take.triggerFrom
       if (m.follows && !canFollow(b, m, sources.get(m.follows))) delete m.follows
       for (const v of Object.values(m.variants || {})) {
         if (v.follows && !sources.has(v.follows)) delete v.follows

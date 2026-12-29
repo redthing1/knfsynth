@@ -58,8 +58,8 @@ export function requires(s, m, key) {
     if (grainFields.includes(key) && clock !== grainRead) return 'Grains'
     const gate = s.val(m, 'gate')
     if (key === 'density' && gate) return 'Cloud'
-    if (key === 'skew' && !gate) return 'At strike or Trigger'
-    if (key === 'speed' && gate === 2) return 'Cloud or Trigger'
+    if (key === 'skew' && !gate) return 'At strike, Trigger or Contacts'
+    if (key === 'speed' && gate === 2) return 'Cloud, Trigger or Contacts'
     if (['trigger', 'gap', 'threshold'].includes(key) && gate !== 1) return 'Trigger'
     if (key === 'fade' && clock === orbitRead) return 'Playback'
   }

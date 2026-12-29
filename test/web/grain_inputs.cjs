@@ -1,0 +1,178 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { renderNote } = require('./setup.cjs')
+const { contactLaunch, grainRead } = require('../../src/knf/patch/catalog.js')
+const { available } = require('../../src/editor/model/assignment.js')
+const { publish } = require('../../src/editor/model/automation.js')
+const { branch } = require('../../src/editor/model/branch.js')
+const { changes } = require('../../src/editor/model/changes.js')
+const { contactInputChoice } = require('../../src/editor/model/choices.js')
+const {
+  addPad,
+  addPart,
+  addSource,
+  insert,
+  remove,
+  replace,
+  route
+} = require('../../src/editor/model/compose.js')
+const { contact } = require('../../src/editor/model/contact.js')
+const { build } = require('../../src/editor/model/create.js')
+const { media, validate } = require('../../src/editor/model/material.js')
+const { sourceTree } = require('../../src/editor/model/oscillators.js')
+const { copy, incoming, read, write } = require('../../src/editor/model/patch.js')
+const { forStroke } = require('../../src/editor/model/selection.js')
+const { Session } = require('../../src/editor/model/session.js')
+const {
+  copyInsert,
+  copyParts,
+  copySource,
+  paste,
+  pasteInsert,
+  pasteSource
+} = require('../../src/editor/model/transfer.js')
+
+test('A stroke chooses its own launch mode while sharing the Contact link', () => {
+  const p = build('Hits', 'Drum')
+  const pad = addPad(p, 'Rim', 48)
+  const part = addPart(p, 'take', 'Body', pad.id)
+  publish(p, part.sources[0], 1, 'gate')
+  const s = new Session(p)
+  s.select(pad.id, 'B')
+  const take = s.group[0].sources[0]
+  const choose = contactInputChoice(s, take, 'new')
+  const trial = choose.hear().patch
+  assert.deepEqual(s.p, p)
+  const input = choose.commit()
+  assert.deepEqual(s.p, trial)
+  assert.equal(input.level, 0)
+  assert.equal(take.triggerFrom, input.id)
+  assert.deepEqual(contact.receivers(s.group[0], input), [take])
+  assert.equal(s.val(take, 'clock'), grainRead)
+  assert.equal(s.val(take, 'gate'), contactLaunch)
+  assert.ok(available(s, take, 'speed') && available(s, take, 'skew'))
+  assert.ok(!available(s, take, 'trigger') && !available(s, take, 'density'))
+  assert.equal(read(s.p, take, 'clock', pad.id + 'A'), 0)
+  assert.ok(s.reflect(take.id, 'gate', 1))
+  assert.equal(s.val(take, 'gate'), contactLaunch)
+  const connected = copy(s.p)
+  s.update(take, 'gate', 2)
+  assert.deepEqual(changes(connected, s.p), [
+    { id: take.id, key: 'gate', value: 2, scope: pad.id + 'B' }
+  ])
+  assert.equal(take.triggerFrom, input.id)
+  contactInputChoice(s, take, input).commit()
+  assert.deepEqual(s.p, connected)
+  contactInputChoice(s, take, null).commit()
+  assert.equal(changes(connected, s.p), null)
+  assert.equal(take.triggerFrom, undefined)
+  assert.equal(s.val(take, 'gate'), contactLaunch)
+  s.undo()
+  assert.equal(s.byId.get(take.id).triggerFrom, input.id)
+  s.undo(true)
+  assert.equal(s.byId.get(take.id).triggerFrom, undefined)
+})
+
+test('Borrowing brings the Contact timing and its motion without doubling the direct hit', () => {
+  const p = build('Hits', 'Drum')
+  const pad = addPad(p, 'Rim', 48)
+  const part = addPart(p, 'contact', 'Body', pad.id)
+  const input = part.sources[0]
+  const take = addSource(p, part, 'take', { triggerFrom: input.id, clock: grainRead })
+  write(p, take, 'gate', contactLaunch, pad.id + 'B')
+  write(p, input, 'contacts', [contact.make([], 27)], pad.id + 'B')
+  route(p, 'velocity', input, 'stretch', 0.2)
+  route(p, 'velocity', input, 'level', 10)
+  const bundle = copySource(p, part, take)
+  assert.equal(sourceTree(part, take)[0].size, 2)
+
+  const dest = build('Voice')
+  const b = addPart(dest, 'contact')
+  const { node, sources } = pasteSource(dest, forStroke(bundle, 'B'), b)
+  const driver = sources.find((m) => m.id === node.triggerFrom)
+  assert.notEqual(driver, b.sources[0])
+  assert.equal(node.gate, contactLaunch)
+  assert.equal(driver.contacts[0].at, 27)
+  assert.equal(driver.level, 0)
+  assert.equal(incoming(dest, driver.id, 'level')[0].on, 0)
+  assert.equal(incoming(dest, driver.id, 'stretch')[0].on, 1)
+  assert.deepEqual(media.open(media.pack(dest)).patch, dest)
+})
+
+test('Shared grain timing moves with both readers and a copied filter path takes it once', () => {
+  const p = build('Pair')
+  const part = addPart(p)
+  const input = addSource(p, part, 'contact')
+  const settings = { clock: grainRead, gate: contactLaunch, triggerFrom: input.id }
+  const a = addSource(p, part, 'take', settings)
+  const b = addSource(p, part, 'take', settings)
+  const moved = branch.separate(p, part, a)
+  assert.deepEqual(moved.sources, [input, a, b])
+  const clone = paste(p, copyParts(p, [moved]))
+  const [next] = contact.senders(clone)
+  assert.notEqual(next.id, input.id)
+  assert.equal(contact.receivers(clone, next).length, 2)
+
+  const pair = insert(p, moved, 'parallel')
+  insert(p, pair.lanes[0], 'filter', { driver: a.id, fm: 5 })
+  insert(p, pair.lanes[1], 'sweep', { driver: b.id, fm: -7 })
+  const copied = pasteInsert(p, copyInsert(p, pair), part)
+  const [sender] = contact.senders(part)
+  assert.notEqual(sender.id, input.id)
+  assert.equal(part.sources.length, 4)
+  assert.deepEqual(
+    contact.receivers(part, sender).map((m) => m.id),
+    copied.lanes.map((lane) => lane.fx[0].driver)
+  )
+  validate(p)
+})
+
+test('Borrowing just the timing source brings up its level unless it has a gesture', () => {
+  const p = build('Hits')
+  const part = addPart(p, 'contact', 'Attack', '', { level: 0 })
+  const input = part.sources[0]
+  addSource(p, part, 'take', { triggerFrom: input.id })
+  const dest = addPart(p)
+  const borrow = () => pasteSource(p, copySource(p, part, input), dest).node
+  assert.ok(borrow().level > 0)
+  route(p, 'velocity', input, 'level', 35)
+  assert.equal(borrow().level, 0)
+  assert.equal(dest.sources.length, 3)
+})
+
+test('A parked Contact goes quiet, reconnects on restore and clears on removal', () => {
+  const p = build('Hits')
+  const part = addPart(p, 'take')
+  const other = addPart(p, 'contact')
+  other.on = 0
+  const s = new Session(p)
+  const take = s.group[0].sources[0]
+  assert.throws(() => contactInputChoice(s, take, s.group[1].sources[0]), /same part/)
+  assert.throws(() => contactInputChoice(s, take, take), /same part/)
+  const input = contactInputChoice(s, take, 'new').commit()
+  const hit = () => renderNote(s.p, { keys: [48], frames: 4800 })
+  const sound = hit()
+  assert.ok(sound.some((x) => Math.abs(x) > 0.001))
+  s.swapModule(input, 'osc')
+  assert.equal(take.triggerFrom, input.id)
+  assert.ok(hit().every((x) => !x))
+  s.swapModule(take, 'wave')
+  input.follows = take.id
+  const bundle = copySource(s.p, s.group[0], take)
+  const { sources } = pasteSource(s.p, bundle, s.group[1])
+  const [copyTake, copyInput] = sources
+  assert.equal(sources.length, 2)
+  assert.equal(copyInput.follows, copyTake.id)
+  assert.equal(copyTake.variants.take.triggerFrom, copyInput.id)
+  replace(s.p, copyTake, 'take')
+  remove(s.p, copyInput)
+  assert.equal(copyTake.triggerFrom, undefined)
+  s.swapModule(take, 'take')
+  s.swapModule(input, 'contact')
+  assert.deepEqual(hit(), sound)
+  s.swapModule(take, 'noise')
+  remove(s.p, input)
+  assert.equal(take.variants.take.triggerFrom, undefined)
+  validate(s.p)
+})

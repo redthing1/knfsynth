@@ -90,7 +90,7 @@ export function addWire(p, part, source, target, values = {}) {
 
 // exchanging either end of a tuning link can put it to sleep.
 // a copied or moved sound should still be able to wake it up.
-export function pitchPairs(part, dormant = false) {
+function pitchPairs(part, dormant = false) {
   const pairs = []
   for (const m of part.sources) {
     if (m.follows) pairs.push([m.id, m.follows])
@@ -103,12 +103,25 @@ export function pitchPairs(part, dormant = false) {
   return pairs
 }
 
-export function pitchReferences(part, playing, dormant = false) {
-  const pairs = pitchPairs(part, dormant)
+// waveforms only need the live pitch chain. a portable sound also owns
+// its contact timing and the links restored by a model exchange.
+export function sourcePairs(part) {
+  const pairs = pitchPairs(part, true)
+  for (const m of part.sources) {
+    const input = m.triggerFrom || m.variants?.take?.triggerFrom
+    if (input) pairs.push([m.id, input])
+  }
+  return pairs
+}
+
+function references(part, playing, pairs) {
   const needed = new Set(playing.map((m) => m.id))
   for (const id of needed) for (const [child, parent] of pairs) if (child === id) needed.add(parent)
   return [...needed].slice(playing.length).map((id) => part.sources.find((m) => m.id === id))
 }
+
+export const pitchReferences = (part, playing) => references(part, playing, pitchPairs(part))
+export const sourceReferences = (part, playing) => references(part, playing, sourcePairs(part))
 
 function upstream(graph, root) {
   const keep = new Set([root])
@@ -127,7 +140,7 @@ export function sourceTree(part, root) {
     if (seen.has(source)) return
     seen.add(source)
     const inputs = [...upstream(stored, source)]
-    const size = inputs.length + pitchReferences(part, inputs, true).length
+    const size = inputs.length + sourceReferences(part, inputs).length
     rows.push({ source, target, depth, size })
     for (const input of graph.inputs(source)) visit(input, source, depth + 1)
   }

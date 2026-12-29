@@ -10,10 +10,11 @@ import {
 } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { choke } from './choke.js'
+import { contact } from './contact.js'
 import { addPad } from './compose.js'
 import { create } from './create.js'
-import { addWire, inputTree, pitchReferences, wiresFrom } from './oscillators.js'
-import { address, copy, unique, chainNodes } from './patch.js'
+import { addWire, inputTree, sourceReferences, wiresFrom } from './oscillators.js'
+import { address, copy, incoming, unique, chainNodes } from './patch.js'
 import { mainKey } from './scans.js'
 import { capture, internalWires, restoreSelection } from './selection.js'
 
@@ -36,10 +37,11 @@ function copySource(p, part, node, scope = 'both') {
   // retain one unambiguous depth gesture without importing the old receiver.
   if (outputs.length === 1) wires.push({ ...outputs[0], to: '' })
 
-  // a borrowed oscillator needs its tuning references, including the
-  // movements that bend them. don't also bring their sound into this mix.
-  const refs = pitchReferences(part, sources, true)
-  const driver = outputs.some((w) => w.to)
+  // keep the timing and tuning of borrowed sources, including their
+  // movements. don't also bring their direct sound into this mix.
+  const refs = sourceReferences(part, sources)
+  const driver =
+    outputs.some((w) => w.to) || (node.kind === 'contact' && contact.receivers(part, node).length > 0)
   const selection = { sources: [...sources, ...refs], root, wires, driver }
   const data = capture(p, selection, part.pad, scope)
   if (refs.length) quietDirect(data, data.sources.slice(sources.length))
@@ -58,7 +60,7 @@ function copyInsert(p, processor, scope = 'both') {
   for (const m of part.sources)
     if (ids.has(m.id)) for (const item of inputTree(part, m, true)) sources.add(item)
   const playing = [...sources]
-  const drivers = [...playing, ...pitchReferences(part, playing, true)]
+  const drivers = [...playing, ...sourceReferences(part, playing)]
   const wires = internalWires(part, playing)
   const bundle = capture(p, { processor, drivers, wires }, part.pad, scope)
   quietDirect(bundle, bundle.drivers)
@@ -140,7 +142,9 @@ function pasteSource(p, bundle, part, target, mode) {
       for (const fields of Object.values(p.local)) delete fields[address(wire, 'link')]
     } else wires.push(addWire(p, part, node, target, { link: mode }))
     if (!bundle.driver) quietDirect(p, sources)
-  } else if (bundle.driver && !node.level) node.level = defs[node.kind].level.initial
+  } else if (bundle.driver && !node.level && !incoming(p, node.id, 'level').length) {
+    node.level = defs[node.kind].level.initial
+  }
 
   return { node, sources, wires }
 }

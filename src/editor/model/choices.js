@@ -1,7 +1,9 @@
 import {
   audioLinks,
+  contactLaunch,
   defs,
   effectsFor,
+  grainRead,
   labels,
   variationModes,
   eqBands,
@@ -10,6 +12,7 @@ import {
   tapKeys
 } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
+import { contact } from './contact.js'
 import { build } from './create.js'
 import { addMod, addSource } from './compose.js'
 import { groups } from './groups.js'
@@ -284,6 +287,36 @@ export function filterInputChoice(s, filter, source) {
     },
     destination(s, filter)
   )
+}
+
+// the link belongs to both strokes. only the edited stroke has to switch
+// readers. a new contact supplies timing without adding its own sound.
+export function contactInputChoice(s, take, source) {
+  const part = s.owners.get(take.id)
+  const make = source === 'new'
+  if (
+    !part ||
+    !contact.receivers(part).includes(take) ||
+    (source && !make && !contact.senders(part).includes(source))
+  )
+    throw Error('Choose a Contact and Sample in the same part')
+  const name = source ? 'Connect Contact' : 'Disconnect Contact'
+  return choice(s, part, name, (p, owner) => {
+    const reader = owner.sources.find((m) => m.id === take.id)
+    if (!source) {
+      delete reader.triggerFrom
+      return reader
+    }
+    const input = make
+      ? addSource(p, owner, 'contact', { level: 0 })
+      : owner.sources.find((m) => m.id === source.id)
+    reader.triggerFrom = input.id
+    const scope = s.scopeFor(take)
+    if (read(p, reader, 'clock', scope) !== grainRead) write(p, reader, 'clock', grainRead, scope)
+    if (read(p, reader, 'gate', scope) !== contactLaunch)
+      write(p, reader, 'gate', contactLaunch, scope)
+    return input
+  })
 }
 
 export function tuningChoice(s, source, reference) {

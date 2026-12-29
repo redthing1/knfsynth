@@ -17,7 +17,7 @@ import {
   pasteSourceChoice
 } from '../model/choices.js'
 import { chain } from '../model/chain.js'
-import { inputTree, pitchReferences } from '../model/oscillators.js'
+import { inputTree, sourceReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
 import { copyInsert, copySource } from '../model/transfer.js'
 import { title } from '../model/patch.js'
@@ -85,7 +85,7 @@ export function copyModule(node, owner) {
   const fx = chain.movable(node)
   const scope = s.scopeFor(node) ? s.scope : 'both'
   const tree = fx ? [] : inputTree(owner, node, true)
-  const count = fx ? '' : inputs(tree.length - 1 + pitchReferences(owner, tree, true).length)
+  const count = fx ? '' : inputs(tree.length - 1 + sourceReferences(owner, tree).length)
   const suffix = owner?.pad ? ' · ' + strokeLabel(s, scope) : ''
   return cmd('Copy ' + node.name + count + suffix, () => {
     if (fx) clipboard.processor = copyInsert(s.p, node, scope)
