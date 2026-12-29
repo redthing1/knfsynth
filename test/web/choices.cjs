@@ -152,6 +152,28 @@ test('a source send can audition and join a return on just the alternate stroke'
   assert.deepEqual(s.p, start)
 })
 
+test('Spring disperses the first echo and keeps the two repeat effects editable', () => {
+  const s = sound('init')
+  const spring = (slots) => insertOptions(null, slots).find((o) => o.processor?.name === 'Spring')
+  assert.equal(spring(2), undefined)
+  const choice = insertChoice(s, null, spring(3))
+  const trial = choice.hear().patch
+  const delay = choice.commit()
+  assert.deepEqual(s.p, trial)
+  assert.equal(delay.kind, 'echo')
+  assert.equal(delay.tapAfter, 1)
+  assert.deepEqual(
+    delay.fx.map((m) => m.kind),
+    ['phaser', 'diffuser']
+  )
+  const first = () => play(s.p, delay, 'end')(3600).samples
+  const sweep = first()
+  s.update(delay.fx[0], 'on', 0)
+  assert.ok(difference(sweep, first()) > 0.01)
+  s.undo()
+  assert.deepEqual(sweep, first())
+})
+
 test('Plate fits in one slot and opens straight onto the late field of a Room', () => {
   const s = sound('init')
   const plate = insertOptions(null, 1).find((o) => o.processor?.name === 'Plate')

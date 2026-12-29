@@ -5,6 +5,30 @@ import { copyInsert } from './transfer.js'
 
 // A starting sound is an ordinary copied chain. It uses the same slot
 // budget, audition and editing path as one borrowed from another patch.
+function spring() {
+  const p = build('Spring')
+  const delay = insert(p, null, 'echo', {
+    name: p.name,
+    time: 27,
+    feedback: 91,
+    tone: 3640,
+    spread: 21,
+    width: 4,
+    tapAfter: 1,
+    mix: 22
+  })
+  insert(p, delay, 'phaser', {
+    name: 'Chirp',
+    cut: 2810,
+    spread: 0.28,
+    q: 56,
+    notches: 96,
+    mix: 100
+  })
+  insert(p, delay, 'diffuser', { time: 6, density: 57, balance: -41, mix: 100 })
+  return copyInsert(p, delay)
+}
+
 function plate() {
   const p = build('Plate')
   const room = insert(p, null, 'room', {
@@ -57,7 +81,7 @@ function flange() {
   return copyInsert(p, pair)
 }
 
-const recipes = { room: [plate, shimmer], chorus: [flange] }
+const recipes = { echo: [spring], room: [plate, shimmer], chorus: [flange] }
 
 export function insertOptions(part, slots, source) {
   if (slots <= 0) return []
