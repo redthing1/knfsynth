@@ -35,7 +35,7 @@ void check_timing() {
 }
 
 void check_stroke(double rate) {
-  contact_source full, divided;
+  contact_source full, divided, selected;
   std::array<contact_source, 4> tapped;
   auto m = defaults(module_kind::contact);
   source_output complete, fragment;
@@ -48,15 +48,24 @@ void check_stroke(double rate) {
     const render_slice slice{rate, 261, block * 1000. / rate, quantum};
     full.render(m, stroke_shape, slice, complete, 0);
 
-    sample_block sum{};
+    // live selection can change on a ringing note without changing the mix.
+    const unsigned mask = block < rate * .01 ? 0b1010u : 0b1101u;
+    sample_block sum{}, subset{};
     for (unsigned i = 0; i < tapped.size(); ++i) {
-      tapped[i].render(m, stroke_shape, slice, fragment, i + 1);
+      const unsigned bit = 1u << i;
+      tapped[i].render(m, stroke_shape, slice, fragment, bit);
       CHECK(fragment.audio == complete.audio);
       for (unsigned j = 0; j < quantum; ++j) {
         sum[j] += fragment.detail[j];
+        if (mask & bit) {
+          subset[j] += fragment.detail[j];
+        }
       }
     }
     CHECK(sum == complete.audio);
+    selected.render(m, stroke_shape, slice, fragment, mask);
+    CHECK(fragment.audio == complete.audio);
+    CHECK(fragment.detail == subset);
 
     // an event elsewhere may end any host block. the noise and pressure
     // trajectories are still functions of the same physical clock.

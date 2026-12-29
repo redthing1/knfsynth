@@ -4,16 +4,13 @@ import { contact } from '../../model/contact.js'
 import { clamp } from '../../model/patch.js'
 import { editor, contactSelection, val } from '../../workspace/context.js'
 import { refresh, live } from '../../workspace/live.js'
-import { index, points } from './state.js'
+import { points } from './state.js'
 
 // the entire drawing stays in view while the ruler moves above it.
 export function overview(m, axis) {
-  const g = canvas(
-    'Drag to zoom or pan · Double-click to fit',
-    'recording contact-wave'
-  )
+  const g = canvas('Drag to zoom or pan · Double-click to fit', 'recording contact-wave')
   const wave = g.trace('take-wave')
-  const mask = g.trace('take-mask')
+  const shade = g.trace('take-mask')
   const line = g.trace('main-line')
   const view = contactSelection(m)
   let key, full, start
@@ -56,21 +53,21 @@ export function overview(m, axis) {
 
   return live(g, () => {
     const s = editor.session
-    const outlet = s.monitor === m.id && s.band === 'contact' ? index(m) + 1 : 0
+    const mask = s.monitor === m.id && s.band === 'contact' ? contact.mask(view.indices) : 0
     const p = points(m),
       seed = val(m, 'seed')
     const rate = editor.audio.sampleRate || 48000
     full = contact.extent(p)
-    const next = JSON.stringify([p, seed, outlet, rate])
+    const next = JSON.stringify([p, seed, mask, rate])
     if (key !== next) {
       key = next
-      g.classList.toggle('focus', !!outlet)
-      wave(wavePath(math.contactWave(p, seed, full, outlet, rate)))
+      g.classList.toggle('focus', !!mask)
+      wave(wavePath(math.contactWave(p, seed, full, mask, rate)))
     }
     const a = 360 * clamp(axis.left / full)
     const b = 360 * clamp((axis.left + axis.span) / full)
     const visible = a > 0 || b < 360
-    mask(visible ? 'M0 0H' + a + 'V100H0ZM360 0H' + b + 'V100H360Z' : '')
+    shade(visible ? 'M0 0H' + a + 'V100H0ZM360 0H' + b + 'V100H360Z' : '')
     line(visible ? 'M' + a + ' 0V100M' + b + ' 0V100' : '')
   })
 }

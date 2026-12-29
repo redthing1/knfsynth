@@ -374,13 +374,13 @@ export function plots(api) {
       const samples = values.slice(start + 7, start + 7 + 3 * (steps + 1))
       return { at, rise, decay, sweep, width, level, steps, samples }
     },
-    contactWave(points, seed, ms, outlet = 0, rate = 48000) {
+    contactWave(points, seed, ms, mask = 0, rate = 48000) {
       if (!points.length || points.length > limits.contacts) throw Error('Invalid contact count')
       bind()
       set('contact', { seed })
       points.forEach(writeContact)
       const samples = Math.ceil(ms * rate * 0.001)
-      const ptr = api.contact_wave(points.length, outlet, samples, rate)
+      const ptr = api.contact_wave(points.length, mask, samples, rate)
       if (!ptr) throw Error('Invalid contact preview')
       bind()
       return new Float32Array(buffer, ptr, samples).slice()

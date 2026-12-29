@@ -1,12 +1,14 @@
 import { contactPoint } from '../../../knf/patch/catalog.js'
+import { capture } from '../../model/contact_group.js'
 import { div, row, span, panel, short, gap, icon, pressed } from '../../fabric/elements.js'
 import { poke } from '../../panels/play.js'
 import { editor } from '../../workspace/context.js'
 import { pair, knob } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
-import { live } from '../../workspace/live.js'
+import { live, refresh } from '../../workspace/live.js'
 import { drawingNumber } from '../drawing.js'
-import { current, index, name, rename } from './state.js'
+import { current, index, name, rename, selected, invert, points } from './state.js'
+import { groupFields } from './group.js'
 import { timeline } from './timeline.js'
 import { overview } from './wave.js'
 import { pitchGraph } from './pitch.js'
@@ -22,11 +24,18 @@ function field(m, key) {
   return row('pair', span('pair-name', spec.name), gap(), widget)
 }
 
+function singleFields(m) {
+  const fields = (...keys) => div('contact-fields', ...keys.map((k) => field(m, k)))
+  return [
+    pitchGraph(m),
+    fields('hz', 'width', 'bend', 'sweep'),
+    fields('at', 'level', 'rise', 'decay')
+  ]
+}
+
 function detail(m) {
-  const title = live(
-    short('Rename contact', '', () => rename(m), 'flat contact-title'),
-    (el) => (el.textContent = name(m))
-  )
+  const title = short('Rename contact', '', () => rename(m), 'flat contact-title')
+  const count = span('contact-title')
   const hear = () => {
     const { session: s, view } = editor
     if (!s.kit) poke(view.note ?? 60)
@@ -34,27 +43,33 @@ function detail(m) {
   const tools = row(
     'contact-actions',
     title,
+    count,
     tap(m, 'contact'),
     gap(),
     !editor.session.kit && icon('Play stroke', 'right', hear, 'key')
   )
-  const timing = div('contact-fields', ...['at', 'level', 'rise', 'decay'].map((k) => field(m, k)))
-  const colour = div('contact-fields', ...['hz', 'width', 'bend', 'sweep'].map((k) => field(m, k)))
-  const invert = live(
-    short('Flip polarity', 'Invert', () =>
-      editor.session.reshape(m, (x) => (x[index(m)].level *= -1))
-    ),
-    (el) => pressed(el, current(m).level < 0)
-  )
-  const grain = live(field(m, 'seed'), (el) => (el.hidden = !current(m).width))
-  return panel(
-    'contact-point',
-    tools,
-    pitchGraph(m),
-    colour,
-    timing,
-    row('contact-finish', invert, grain)
-  )
+  const flip = short('Flip polarity', 'Invert', () => invert(m))
+  const grain = field(m, 'seed')
+  const body = div('contact-inspect')
+  const box = panel('contact-point', tools, body, row('contact-finish', flip, grain))
+  let previous, selection
+  return live(box, () => {
+    const indices = selected(m)
+    const group = indices.length > 1
+    if (group) selection = capture(points(m), indices)
+    if (previous !== indices) {
+      previous = indices
+      title.hidden = group
+      count.hidden = !group
+      title.textContent = name(m)
+      count.textContent = indices.length + ' contacts'
+      body.replaceChildren(...(group ? groupFields(m, () => selection) : singleFields(m)))
+      refresh()
+    }
+    if (group) flip.removeAttribute('aria-pressed')
+    else pressed(flip, current(m).level < 0)
+    grain.hidden = group || !current(m).width
+  })
 }
 
 export function contactEditor(m) {

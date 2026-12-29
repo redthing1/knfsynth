@@ -1,4 +1,5 @@
 import { all } from '../editor/model/patch.js'
+import { contact } from '../editor/model/contact.js'
 import { nodeIds, fields, shapes, limits } from '../knf/patch/catalog.js'
 
 const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [kind, info.key]))
@@ -64,12 +65,15 @@ function commands() {
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
         if (m.band === 'tableGroup')
           return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 2 }
-        if (m.band === 'partial')
-          return { type: m.type, id: id(m.id), outlet: 2 + m.index }
+        if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
+        if (m.band === 'contact') {
+          const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]
+          return { type: m.type, id: id(m.id), outlet: contact.mask(selected) }
+        }
         return {
           type: m.type,
           id: id(m.id),
-          outlet: ['frame', 'mode', 'contact'].includes(m.band)
+          outlet: ['frame', 'mode'].includes(m.band)
             ? 1 + (m.index ?? 0)
             : Number(['high', 'group', 'input', 'wet'].includes(m.band))
         }

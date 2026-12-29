@@ -5,6 +5,7 @@ import { frameAt } from '../model/wavetable.js'
 import { fields } from '../../knf/patch/catalog.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
+import { contact } from '../model/contact.js'
 import { recall } from './recall.js'
 
 // one workspace per window. selecting a document also selects its view and undo history.
@@ -118,7 +119,9 @@ export function rememberMode(m, view) {
 export function contactSelection(m) {
   const id = editor.session.frameKey(m, 'contact')
   const selected = (editor.view.frames[id] ||= { i: 0 })
-  selected.i = Math.min(selected.i, val(m, 'contacts').length - 1)
+  const count = val(m, 'contacts').length
+  if (selected.count !== count)
+    Object.assign(selected, contact.select(selected, count, Math.min(selected.i, count - 1)))
   return selected
 }
 

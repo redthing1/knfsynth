@@ -84,9 +84,33 @@
   z-index: 1;
 }
 .knf .contact-unit {
-  width: var(--name-width);
   text-align: right;
   padding-right: 9px;
+}
+.knf .contact-label {
+  width: var(--name-width);
+  gap: 0;
+  flex: none;
+}
+.knf .contact-check {
+  width: 19px;
+  padding: 0;
+  flex: none;
+}
+.contact-lanes.single .contact-check {
+  display: none;
+}
+.knf .contact-check .kf-icon {
+  border: 1px solid color-mix(in srgb, var(--knf-muted) 40%, transparent);
+  border-radius: 2px;
+  width: 12px;
+  height: 12px;
+}
+.knf .contact-check[aria-pressed='false'] .kf-icon {
+  color: transparent;
+}
+.knf .contact-check[aria-pressed='true'] .kf-icon {
+  color: var(--knf-gold);
 }
 .contact-scale {
   flex: 1;
@@ -98,7 +122,7 @@
 .knf .contact-lane {
   flex: 1;
   max-height: 124px;
-  min-height: 46px;
+  min-height: 34px;
   align-items: stretch;
   gap: 0;
   padding: 2px 0;
@@ -116,10 +140,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-inline: 6px;
-  gap: 3px;
-  height: auto;
-  width: var(--name-width);
+  padding-inline: 3px;
+  gap: 1px;
+  height: 100%;
+  min-width: 0;
+  flex: 1;
   color: var(--ink);
 }
 .contact-id {
@@ -160,6 +185,9 @@
   padding-inline: 9px;
   gap: 7px;
 }
+.contact-inspect {
+  display: contents;
+}
 .knf .contact-title {
   flex: 0 1 auto;
   justify-content: flex-start;
@@ -170,6 +198,20 @@
 .contact-pitch {
   cursor: ns-resize;
   --ink: var(--knf-gold);
+}
+.plot.contact-bands {
+  --ink: var(--knf-muted);
+  cursor: move;
+}
+.contact-bands .chosen {
+  --ink: var(--knf-gold);
+}
+.contact-bands :is(.node, .contact-line):not(.chosen) {
+  opacity: 0.45;
+}
+.plot:is(.contact-bands, .contact-envelope) .node.negative {
+  border-color: var(--ink);
+  background: var(--knf-panel);
 }
 .contact-fields {
   display: grid;

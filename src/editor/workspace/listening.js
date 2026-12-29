@@ -34,7 +34,7 @@ function monitor(id, band = '') {
   let index = 0
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'mode') index = modeSelection(get(id)).i
-  if (s.band === 'contact') index = contactSelection(get(id)).i
+  if (s.band === 'contact') index = contactSelection(get(id)).indices
   if (s.band === 'partial') index = partialSelection(get(id)).i
   let cycle
   if (s.band === 'harmonics') {
@@ -94,7 +94,7 @@ function tapName(m, band) {
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'mode') return 'Selected resonance'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
-  if (band === 'contact') return 'Selected contact'
+  if (band === 'contact') return 'Selected contacts'
   if (band === 'partial') return 'Selected partial'
   if (band === 'group') return 'Partial group'
   if (m.kind === 'feed') return 'Send → ' + get(m.to).name
@@ -147,7 +147,8 @@ function monitorLabel() {
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
     if (s.band === 'partial') return 'Partial ' + (partialSelection(m).i + 1)
     if (s.band === 'contact') {
-      const i = contactSelection(m).i
+      const { i, indices } = contactSelection(m)
+      if (indices.length > 1) return indices.length + ' contacts'
       return contact.name(val(m, 'contacts')[i], i)
     }
     return tapName(m, s.band)

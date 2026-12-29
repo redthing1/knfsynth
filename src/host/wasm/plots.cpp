@@ -438,9 +438,9 @@ const double* contact_curve(double key, double duration, double rate) KNF_EXPORT
 // the ruler and this waveform both use the drawing's own clock, before
 // performance controls. render the sum so opposite polarities cancel.
 const float* contact_wave(
-    unsigned count, unsigned outlet, unsigned samples, double rate
+    unsigned count, unsigned mask, unsigned samples, double rate
 ) KNF_EXPORT(contact_wave) {
-  if (!count || count > limits::contacts || outlet > count ||
+  if (!count || count > limits::contacts || (mask >> count) ||
       !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate) || samples > 2 * rate) {
     return nullptr;
   }
@@ -458,8 +458,8 @@ const float* contact_wave(
   for (unsigned i = 0; i < samples; i += dsp::quantum) {
     const auto n = std::min(dsp::quantum, samples - i);
     const dsp::render_slice span{rate, signal::hz(60), i * 1000. / rate, n};
-    source.render(m, pattern, span, out, outlet);
-    const auto& channel = outlet ? out.detail : out.audio;
+    source.render(m, pattern, span, out, mask);
+    const auto& channel = mask ? out.detail : out.audio;
     std::copy_n(channel.begin(), n, audio.data() + i);
   }
   return audio.data();

@@ -4,9 +4,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace knf::dsp {
 namespace {
+
+static_assert(limits::contacts < std::numeric_limits<unsigned>::digits);
 
 struct phasor {
   double x, y;
@@ -209,7 +212,7 @@ void contact_source::render_tap(
     const float value = float(sample * shape.gain(t) * gain(j - first));
     out.audio[j] += value;
     if (listen) {
-      out.detail[j] = value;
+      out.detail[j] += value;
     }
   }
 
@@ -224,10 +227,10 @@ double contact_source::render(
     const contact_pattern& pattern,
     const render_slice& slice,
     source_output& out,
-    unsigned outlet
+    unsigned mask
 ) noexcept {
   std::fill_n(out.audio.begin(), slice.frames, 0.f);
-  out.monitor_detail = outlet != 0;
+  out.monitor_detail = mask != 0;
   if (out.monitor_detail) {
     std::fill_n(out.detail.begin(), slice.frames, 0.f);
   }
@@ -255,7 +258,7 @@ double contact_source::render(
   }
 
   for (unsigned i = 0; i < size; ++i) {
-    render_tap(taps[i], controls, slice, out, outlet == i + 1);
+    render_tap(taps[i], controls, slice, out, mask & (1u << i));
   }
   frames += slice.frames;
   return position();

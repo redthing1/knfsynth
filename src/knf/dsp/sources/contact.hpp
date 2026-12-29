@@ -56,7 +56,7 @@ public:
       const contact_pattern&,
       const render_slice&,
       source_output&,
-      unsigned outlet
+      unsigned mask
   ) noexcept;
 };
 

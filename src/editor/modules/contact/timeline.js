@@ -4,22 +4,37 @@ import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
 import { canvas, curve } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
+import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { clamp } from '../../model/patch.js'
 import { editor, contactSelection } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
 import { listen } from '../../workspace/listening.js'
 import { refresh, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
-import { points, name, index, select, add, rename, remove, measure } from './state.js'
+import {
+  points,
+  name,
+  index,
+  selected,
+  select,
+  add,
+  rename,
+  remove,
+  invert,
+  measure,
+  travel
+} from './state.js'
 
 function trackMenu(m, lane, i, axis) {
   onContext(lane, (target, pos) => {
-    select(m, i)
+    if (!selected(m).includes(i)) select(m, i)
+    const n = selected(m).length
+    const count = points(m).length
     const commands = [
-      cmd('Rename…', () => rename(m)),
-      cmd('Listen to this contact', () => listen(m.id, 'contact'))
+      n > 1 ? cmd('Only ' + name(m, i), () => select(m, i)) : cmd('Rename…', () => rename(m)),
+      cmd(n > 1 ? 'Listen to selection' : 'Listen to this contact', () => listen(m.id, 'contact'))
     ]
-    if (points(m).length < limits.contacts) {
+    if (count < limits.contacts) {
       const r = $('.plot', lane).getBoundingClientRect()
       const at = ((pos?.x - r.x) / r.width) * axis.span + axis.left
       if (at >= 0 && at <= contactPoint.at.max) {
@@ -29,11 +44,11 @@ function trackMenu(m, lane, i, axis) {
           cmd('Band at ' + ms(time), () => add(m, 'band', time))
         )
       }
-      commands.push(cmd('Duplicate', () => add(m, 'copy')))
+      if (count + n <= limits.contacts) commands.push(cmd('Duplicate', () => add(m, 'copy')))
     }
-    commands.push(cmd('Flip polarity', () => editor.session.reshape(m, (x) => (x[i].level *= -1))))
-    if (points(m).length > 1) commands.push(cmd('Remove', () => remove(m)))
-    return openCommands(lane, name(m, i), commands, pos)
+    commands.push(cmd('Flip polarity', () => invert(m)))
+    if (n < count) commands.push(cmd('Remove', () => remove(m)))
+    return openCommands(lane, n > 1 ? n + ' contacts' : name(m, i), commands, pos)
   })
 }
 
@@ -60,25 +75,30 @@ function gesture(m, g, i, axis, geometry) {
     g,
     'Shape contact',
     (q) => {
-      select(m, i)
+      if (!selected(m).includes(i)) select(m, i)
       axis.hold = true
-      return { origin: { ...points(m)[i] }, mode: mode(q), fine: q.ev.shiftKey }
+      const origin = capture(points(m), selected(m))
+      return { origin, mode: mode(q), fine: q.ev.shiftKey }
     },
     (q, held) => {
-      const x = q.dx * q.w,
-        y = q.dy * q.h
-      if (!held.moved && Math.hypot(x, y) < 2) return
-      held.moved = true
-      const fine = held.fine ? 0.1 : 1
-      const dt = (Math.abs(x) < Math.min(4, 0.2 * Math.abs(y)) ? 0 : q.dx) * axis.span * fine
-      const dy = (Math.abs(y) < Math.min(4, 0.2 * Math.abs(x)) ? 0 : q.dy) * fine
-      const change = contact.move(held.origin, held.mode, dt, dy)
-      editor.session.reshape(m, (x) => Object.assign(x[i], change))
+      const offset = travel(q, held)
+      if (!offset) return
+      const dt = offset.dx * axis.span
+      const dy = offset.dy
+      const { origin, mode } = held
+      const group = origin.rows.length > 1
+      const edit = group
+        ? dragGroup(origin, i, mode, dt, dy)
+        : contact.move(origin.rows[0], mode, dt, dy)
+      editor.session.reshape(m, (x) => {
+        if (group) shape(x, origin, edit)
+        else Object.assign(x[i], edit)
+      })
       const p = points(m)[i]
-      axis.guide =
-        held.mode === 'tail' ? contact.end(p) : held.mode === 'rise' ? p.at + p.rise : p.at
-      if (held.mode === 'place') read(name(m, i), ms(change.at) + ' · ' + change.level + '%')
-      else read(held.mode === 'tail' ? 'Tail' : 'Rise', ms(change.decay ?? change.rise))
+      axis.guide = mode === 'tail' ? contact.end(p) : mode === 'rise' ? p.at + p.rise : p.at
+      if (group && mode === 'tail') read('Span', ms(capture(points(m), selected(m)).span))
+      else if (mode === 'place') read(name(m, i), ms(p.at) + ' · ' + +p.level.toFixed(2) + '%')
+      else read(mode === 'tail' ? 'Tail' : 'Rise', ms(p[mode === 'tail' ? 'decay' : 'rise']))
     },
     () => {
       axis.guide = null
@@ -90,7 +110,21 @@ function gesture(m, g, i, axis, geometry) {
 }
 
 function lane(m, i, axis) {
-  const identify = short('Select ' + name(m, i), '', () => select(m, i), 'contact-name')
+  const toggle = icon(
+    'Include ' + name(m, i),
+    'check',
+    () => select(m, i, 'toggle'),
+    'flat contact-check'
+  )
+  const identify = short(
+    'Select ' + name(m, i),
+    '',
+    (e) => {
+      select(m, i, e.shiftKey ? 'range' : e.metaKey || e.ctrlKey ? 'toggle' : 'one')
+    },
+    'contact-name'
+  )
+  identify.title = 'Shift-click for range'
   const value = span('contact-id', name(m, i))
   const detail = span('contact-detail')
   identify.append(value, detail)
@@ -100,17 +134,14 @@ function lane(m, i, axis) {
     if (!d) return
     e.preventDefault()
     const next = clamp(i + d, 0, points(m).length - 1)
-    select(m, next)
+    select(m, next, e.shiftKey ? 'range' : 'one')
     const scroll = identify.closest('.contact-lanes')
     const target = scroll.children[next + 1]
     $('.contact-name', target).focus({ preventScroll: true })
     target.scrollIntoView({ block: 'nearest' })
   })
 
-  const g = canvas(
-    'Drag the tip for length · Alt-drag for rise',
-    'contact-envelope'
-  )
+  const g = canvas('Drag the tip for length · Alt-drag for rise', 'contact-envelope')
   const area = g.trace('shade'),
     line = g.trace('main-line')
   const floor = 0.91
@@ -120,19 +151,21 @@ function lane(m, i, axis) {
   const guide = g.trace('contact-cursor')
   const geometry = {}
   gesture(m, g, i, axis, geometry)
-  const node = row('contact-lane', identify, g)
+  const node = row('contact-lane', row('contact-label', toggle, identify), g)
   trackMenu(m, node, i, axis)
   return live(node, () => {
     const p = points(m)[i]
-    const selected = index(m) === i
-    pressed(identify, selected)
-    node.classList.toggle('active', selected)
+    const active = selected(m).includes(i)
+    pressed(toggle, active)
+    pressed(identify, active)
+    node.classList.toggle('active', active)
     node.classList.toggle('band', !!p.width)
+    tip.element.classList.toggle('negative', p.level < 0)
     const title = name(m, i)
     if (value.textContent !== title) {
       value.textContent = title
-      identify.title = 'Select ' + title
-      identify.setAttribute('aria-label', identify.title)
+      identify.setAttribute('aria-label', 'Select ' + title)
+      toggle.setAttribute('aria-label', 'Include ' + title)
     }
     const pitch = freq(p.hz)
     if (detail.textContent !== pitch) detail.textContent = pitch
@@ -163,14 +196,23 @@ function lane(m, i, axis) {
   })
 }
 
-function ruler(axis) {
+function ruler(m, axis) {
   const scale = div('contact-scale')
-  const label = div('contact-unit', 'ms')
+  const all = icon(
+    'Select all contacts',
+    'check',
+    () => {
+      select(m, index(m), selected(m).length === points(m).length ? 'one' : 'all')
+    },
+    'flat contact-check'
+  )
+  const label = row('contact-label', all, gap(), span('contact-unit', 'ms'))
   const count = 8
   const ticks = Array.from({ length: count }, () => span(''))
   const guide = span('contact-guide')
   scale.append(...ticks, guide)
   return live(row('contact-ruler', label, scale), () => {
+    pressed(all, selected(m).length === points(m).length)
     const x = (axis.guide - axis.left) / axis.span
     guide.hidden = axis.guide == null || x < 0 || x > 1
     if (!guide.hidden) {
@@ -249,12 +291,22 @@ export function timeline(m) {
     tools
   )
   const [tap, band, copy, erase] = controls.children
-  tap.disabled = band.disabled = copy.disabled = n >= limits.contacts
-  erase.disabled = n === 1
+  tap.disabled = band.disabled = n >= limits.contacts
+  live(controls, () => {
+    copy.disabled = n + selected(m).length > limits.contacts
+    erase.disabled = n === selected(m).length
+  })
   const lanes = live(
-    div('contact-lanes', ruler(axis), ...points(m).map((_, i) => lane(m, i, axis))),
+    div('contact-lanes', ruler(m, axis), ...points(m).map((_, i) => lane(m, i, axis))),
     frame
   )
+  lanes.classList.toggle('single', n === 1)
+  lanes.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault()
+      select(m, index(m), 'all')
+    }
+  })
   requestAnimationFrame(() => {
     if (lanes.isConnected) lanes.children[index(m) + 1].scrollIntoView({ block: 'nearest' })
   })

@@ -1,7 +1,6 @@
 import { math } from '../../../host/wasm/module.js'
 import { fields, limits } from '../../../knf/patch/catalog.js'
 import { contact } from '../../model/contact.js'
-import { clamp } from '../../model/patch.js'
 import {
   editor,
   contactSelection,
@@ -16,40 +15,82 @@ import { ask } from '../../workspace/messages.js'
 
 const points = (m) => val(m, 'contacts')
 const index = (m) => contactSelection(m).i
+const selected = (m) => contactSelection(m).indices
 const current = (m) => points(m)[index(m)]
 const name = (m, i = index(m)) => contact.name(points(m)[i], i)
 
-function select(m, i) {
+function choose(m, i, mode) {
   const view = contactSelection(m)
-  view.i = clamp(i, 0, points(m).length - 1)
+  Object.assign(view, contact.select(view, points(m).length, i, mode))
+}
+
+function select(m, i, mode) {
+  if (editor.session.pending) return
+  choose(m, i, mode)
   followSelection(m, 'contact')
   refresh()
 }
 
-function change(m, title, i, action) {
+// ignore tiny movements across the intended axis. dragging for gain
+// should not detune a group or stagger a simultaneous attack.
+export function travel(q, held) {
+  const x = Math.abs(q.dx * q.w)
+  const y = Math.abs(q.dy * q.h)
+  if (!held.moved && Math.hypot(x, y) < 2) return
+  held.moved = true
+  const fine = held.fine ? 0.1 : 1
+  return {
+    dx: x < Math.min(4, 0.2 * y) ? 0 : q.dx * fine,
+    dy: y < Math.min(4, 0.2 * x) ? 0 : q.dy * fine
+  }
+}
+
+function change(m, title, action, after) {
   editor.session.edit(title, () => editor.session.reshape(m, action), {
-    select: () => {
-      contactSelection(m).i = i
-    }
+    select: after
   })
 }
 
 function add(m, kind, at) {
-  if (points(m).length >= limits.contacts) return
-  const i = index(m)
-  const title = kind === 'copy' ? 'Duplicate contact' : kind === 'tap' ? 'Add tap' : 'Add band'
-  change(m, title, i + 1, (x) => contact.add(x, i, kind, at))
+  const indices = selected(m)
+  const count = kind === 'copy' ? indices.length : 1
+  if (points(m).length + count > limits.contacts) return
+  const i = indices.at(-1)
+  const title = kind === 'copy' ? 'Duplicate contacts' : kind === 'tap' ? 'Add tap' : 'Add band'
+  change(
+    m,
+    title,
+    (x) => contact.add(x, i, kind, at, indices),
+    () => {
+      choose(m, i + 1)
+      if (count > 1) choose(m, i + count, 'range')
+    }
+  )
 }
 
 function remove(m) {
-  const i = index(m)
-  const n = points(m).length
-  if (n > 1) change(m, 'Remove contact', Math.min(n - 2, i), (x) => x.splice(i, 1))
+  const indices = selected(m)
+  const left = points(m).length - indices.length
+  if (!left) return
+  change(
+    m,
+    'Remove contacts',
+    (x) => {
+      for (const i of [...indices].reverse()) x.splice(i, 1)
+    },
+    () => choose(m, Math.min(left - 1, indices[0]))
+  )
+}
+
+function invert(m) {
+  editor.session.reshape(m, (x) => {
+    for (const i of selected(m)) x[i].level *= -1
+  })
 }
 
 function rename(m) {
   const i = index(m)
-  ask('Contact name', name(m), (text) => change(m, 'Rename contact', i, (x) => (x[i].name = text)))
+  ask('Contact name', name(m), (text) => change(m, 'Rename contact', (x) => (x[i].name = text)))
 }
 
 // an intrinsic drawing stays in ms and Hz while the whole stroke is
@@ -69,4 +110,17 @@ function performance(m, info) {
   return { model, pitch, duration, rate: editor.audio.sampleRate || 48000 }
 }
 
-export { points, index, current, name, select, add, remove, rename, measure, performance }
+export {
+  points,
+  index,
+  selected,
+  current,
+  name,
+  select,
+  add,
+  remove,
+  invert,
+  rename,
+  measure,
+  performance
+}

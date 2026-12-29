@@ -5,6 +5,29 @@ const defaults = Object.fromEntries(Object.entries(contactPoint).map(([k, d]) =>
 const end = (point) => point.at + point.rise + point.decay
 const name = (point, i) => point.name || (point.width ? 'Band ' : 'Tap ') + (i + 1)
 
+function select(view, count, i, mode) {
+  let anchor = i
+  let indices = [i]
+  const range = (a, b) => Array.from({ length: Math.abs(b - a) + 1 }, (_, n) => Math.min(a, b) + n)
+  if (mode === 'range') {
+    anchor = view.anchor
+    indices = range(anchor, i)
+  } else if (mode === 'all') {
+    indices = range(0, count - 1)
+  } else if (mode === 'toggle') {
+    if (!view.indices.includes(i)) indices = [...view.indices, i].sort((a, b) => a - b)
+    else if (view.indices.length > 1) {
+      indices = view.indices.filter((j) => j !== i)
+      i = indices.find((j) => j > i) ?? indices.at(-1)
+      anchor = i
+    }
+  }
+  return { count, i, anchor, indices }
+}
+
+// each selected lane contributes one bit to both the monitor and the waveform.
+const mask = (indices) => indices.reduce((bits, i) => bits | (1 << i), 0)
+
 function make(points = [], at = 0, band = false) {
   let seed = 1
   while (points.some((t) => t.seed === seed)) seed++
@@ -13,16 +36,28 @@ function make(points = [], at = 0, band = false) {
   return point
 }
 
-function add(points, after, kind, position) {
-  if (points.length >= limits.contacts) throw Error('No room for another contact')
-  const base = points[after]
+function add(points, after, kind, position, indices = [after]) {
   const copy = kind === 'copy'
+  const count = copy ? indices.length : 1
+  if (points.length + count > limits.contacts) throw Error('No room for another contact')
+  const base = points[after]
   const at = position ?? base.at + Math.max(1, Math.min(12, base.decay * 0.4))
-  const point = copy
-    ? { ...base, at: Math.min(at, contactPoint.at.max) }
-    : make(points, at, kind === 'band')
-  if (copy && base.name) point.name = unique(points, base.name)
-  points.splice(after + 1, 0, point)
+  if (!copy) {
+    points.splice(after + 1, 0, make(points, at, kind === 'band'))
+    return
+  }
+  const originals = indices.map((i) => points[i])
+  const offsets = originals.map((p) => p.at)
+  const shift = clamp(
+    at - base.at,
+    -Math.min(...offsets),
+    contactPoint.at.max - Math.max(...offsets)
+  )
+  for (const p of originals) {
+    const next = { ...p, at: clamp(p.at + shift, 0, contactPoint.at.max) }
+    if (p.name) next.name = unique(points, p.name)
+    points.splice(++after, 0, next)
+  }
 }
 
 const total = (points) => Math.max(...points.map(end))
@@ -44,4 +79,4 @@ function move(point, mode, dt, dy) {
   return { at, level }
 }
 
-export const contact = { make, add, end, total, extent, move, name }
+export const contact = { make, add, end, total, extent, move, name, select, mask }
