@@ -993,20 +993,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n89",
-          "to": "",
-          "link": 0,
-          "depth": 8.7
-        },
-        {
-          "id": "n357",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n92",
           "to": "n89",
           "link": 0,
-          "depth": 24
+          "depth": 8.7
         }
       ]
     },

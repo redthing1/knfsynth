@@ -721,20 +721,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n71",
-          "to": "",
-          "link": 0,
-          "depth": 6
-        },
-        {
-          "id": "n323",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n74",
           "to": "n71",
           "link": 0,
-          "depth": 24
+          "depth": 6
         }
       ]
     },

@@ -849,20 +849,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n87",
-          "to": "",
-          "link": 0,
-          "depth": 3.33
-        },
-        {
-          "id": "n414",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n90",
           "to": "n87",
           "link": 0,
-          "depth": 24
+          "depth": 3.33
         }
       ]
     },
@@ -981,20 +971,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n100",
-          "to": "",
-          "link": 0,
-          "depth": 3.33
-        },
-        {
-          "id": "n408",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n103",
           "to": "n100",
           "link": 0,
-          "depth": 24
+          "depth": 3.33
         }
       ]
     },
@@ -1168,20 +1148,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n113",
-          "to": "",
-          "link": 0,
-          "depth": 4.27
-        },
-        {
-          "id": "n411",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n142",
           "to": "n113",
           "link": 0,
-          "depth": 24
+          "depth": 4.27
         }
       ]
     },
@@ -1355,20 +1325,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n128",
-          "to": "",
-          "link": 0,
-          "depth": 4.27
-        },
-        {
-          "id": "n412",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n147",
           "to": "n128",
           "link": 0,
-          "depth": 24
+          "depth": 4.27
         }
       ]
     },

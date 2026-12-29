@@ -1215,20 +1215,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n117",
-          "to": "",
-          "link": 0,
-          "depth": 21.8
-        },
-        {
-          "id": "n340",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n118",
           "to": "n117",
           "link": 0,
-          "depth": 24
+          "depth": 21.8
         }
       ]
     }

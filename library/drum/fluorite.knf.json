@@ -891,20 +891,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n91",
-          "to": "",
-          "link": 0,
-          "depth": 11
-        },
-        {
-          "id": "n226",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n92",
           "to": "n91",
           "link": 0,
-          "depth": 24
+          "depth": 11
         }
       ]
     }

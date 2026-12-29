@@ -966,20 +966,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n93",
-          "to": "",
-          "link": 0,
-          "depth": 37.8
-        },
-        {
-          "id": "n400",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n95",
           "to": "n93",
           "link": 0,
-          "depth": 24
+          "depth": 37.8
         }
       ]
     },

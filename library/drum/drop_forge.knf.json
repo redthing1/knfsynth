@@ -1059,20 +1059,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n89",
-          "to": "",
-          "link": 0,
-          "depth": 11
-        },
-        {
-          "id": "n298",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n91",
           "to": "n89",
           "link": 0,
-          "depth": 24
+          "depth": 11
         }
       ]
     },

@@ -41,12 +41,17 @@ const wires = (p) => p.parts.find((b) => b.name === 'Wires')
 
 test('All factory states are ordinary JSON and all their addresses resolve', () => {
   for (const entry of library.values()) {
-    const p = entry.open().patch
-    a.deepEqual(roundtrip(p), p)
-    for (const l of p.links) {
-      a.ok(lookup(p, l.from))
-      a.ok(spec(p, lookup(p, l.to), l.key).span)
-      a.ok(spec(p, l, 'amount'))
+    const { patch, other } = entry.open()
+    for (const p of [patch, other]) {
+      if (!p) continue
+      a.deepEqual(roundtrip(p), p)
+      for (const part of p.parts)
+        for (const wire of part.wires || []) a.ok(wire.to, p.name + ' · ' + part.name)
+      for (const l of p.links) {
+        a.ok(lookup(p, l.from))
+        a.ok(spec(p, lookup(p, l.to), l.key).span)
+        a.ok(spec(p, l, 'amount'))
+      }
     }
   }
 })

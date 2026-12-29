@@ -756,20 +756,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n82",
-          "to": "",
-          "link": 0,
-          "depth": 7.3
-        },
-        {
-          "id": "n247",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n83",
           "to": "n82",
           "link": 0,
-          "depth": 24
+          "depth": 7.3
         }
       ]
     },

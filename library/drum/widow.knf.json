@@ -1132,20 +1132,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n123",
-          "to": "",
-          "link": 0,
-          "depth": 6.4
-        },
-        {
-          "id": "n273",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n124",
           "to": "n123",
           "link": 0,
-          "depth": 24
+          "depth": 6.4
         }
       ]
     },

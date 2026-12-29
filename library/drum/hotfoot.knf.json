@@ -975,20 +975,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n85",
-          "to": "",
-          "link": 0,
-          "depth": 4.46
-        },
-        {
-          "id": "n351",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n87",
           "to": "n85",
           "link": 0,
-          "depth": 24
+          "depth": 4.46
         }
       ]
     },

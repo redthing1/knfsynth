@@ -672,20 +672,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n74",
-          "to": "",
-          "link": 0,
-          "depth": 5.1
-        },
-        {
-          "id": "n374",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n75",
           "to": "n74",
           "link": 0,
-          "depth": 24
+          "depth": 5.1
         }
       ]
     },

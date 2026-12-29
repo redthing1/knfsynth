@@ -774,20 +774,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n86",
-          "to": "",
-          "link": 0,
-          "depth": 19.5
-        },
-        {
-          "id": "n297",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n87",
           "to": "n86",
           "link": 0,
-          "depth": 24
+          "depth": 19.5
         }
       ]
     },

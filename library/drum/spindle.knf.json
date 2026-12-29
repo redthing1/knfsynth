@@ -789,20 +789,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n73",
-          "to": "",
-          "link": 0,
-          "depth": 79
-        },
-        {
-          "id": "n292",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n74",
           "to": "n73",
           "link": 0,
-          "depth": 24
+          "depth": 79
         }
       ]
     },

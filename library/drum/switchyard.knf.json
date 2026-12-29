@@ -1068,20 +1068,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n82",
-          "to": "",
-          "link": 0,
-          "depth": 8.87
-        },
-        {
-          "id": "n338",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n84",
           "to": "n82",
           "link": 0,
-          "depth": 24
+          "depth": 8.87
         }
       ]
     },

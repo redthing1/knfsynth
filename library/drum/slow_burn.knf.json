@@ -1005,20 +1005,10 @@
           "kind": "wire",
           "name": "Connection",
           "on": 1,
-          "from": "n95",
-          "to": "",
-          "link": 0,
-          "depth": 3.6
-        },
-        {
-          "id": "n213",
-          "kind": "wire",
-          "name": "Connection",
-          "on": 1,
           "from": "n96",
           "to": "n95",
           "link": 0,
-          "depth": 24
+          "depth": 3.6
         }
       ]
     },
