@@ -10,11 +10,12 @@ import {
 } from '../fabric/controls.js'
 import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
 import { adjustable } from '../fabric/input.js'
-import { relativeMotion } from '../fabric/adjustment.js'
+import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
 import { editor, color, tint, param } from './context.js'
+import { showParam } from './readout.js'
 import { live } from './live.js'
 import { follow, selectPad } from './navigation.js'
 
@@ -165,6 +166,30 @@ export function plotField(plot, m, locate) {
     const key = locate({ x: (point.x - left) / w, y: (point.y - top) / h, w, h })
     if (key) return param(m, key)
   }
+}
+
+// lock to the first deliberate direction so a long sweep on a small
+// plot can leave the other setting exactly where it was.
+export function dragAxis(plot, m, label, across, up) {
+  return drag(
+    plot,
+    label,
+    () => ({}),
+    (q, state) => {
+      if (!state.control) {
+        const x = Math.abs(q.dx * q.w)
+        const y = Math.abs(q.dy * q.h)
+        if (Math.max(x, y) < 2) return
+        state.horizontal = x > y
+        state.control = param(m, state.horizontal ? across : up)
+        state.move = plotAxis(state.control, state.horizontal ? q.w : q.h)
+      }
+      const horizontal = state.horizontal
+      const { fine } = q.travel(horizontal ? 'x' : 'y')
+      state.move(horizontal ? q.dx : -q.dy, fine)
+      showParam(state.control)
+    }
+  )
 }
 
 function drag(n, label, start, move, up) {

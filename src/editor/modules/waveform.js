@@ -1,6 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { fields, shapes } from '../../knf/patch/catalog.js'
-import { adjustment } from '../fabric/adjustment.js'
+import { plotAxis } from '../fabric/adjustment.js'
 import { fmt } from '../fabric/parameter.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { clamp, incoming } from '../model/patch.js'
@@ -16,19 +16,6 @@ export function waveSettings(node, info) {
   const drawing = shapes[node.kind]?.key
   if (drawing) settings[drawing] = val(node, drawing)
   return settings
-}
-
-// pick up each axis independently. subtract the first two pixels so
-// crossing the threshold doesn't jump, even on a short trace.
-function axis(control, size) {
-  const move = adjustment(control, size)
-  let previous = 0
-  return (fraction, fine) => {
-    const pixels = fraction * size
-    const offset = Math.sign(pixels) * Math.max(0, Math.abs(pixels) - 2)
-    move(offset - previous, fine)
-    previous = offset
-  }
 }
 
 export function waveform(m) {
@@ -77,8 +64,8 @@ export function waveform(m) {
     ({ w, h }) => {
       const a = param(m, x),
         b = param(m, y)
-      const horizontal = axis(a, w),
-        vertical = axis(b, h)
+      const horizontal = plotAxis(a, w),
+        vertical = plotAxis(b, h)
       return ({ dx, dy, ev }) => {
         horizontal(dx, ev.shiftKey)
         vertical(-dy, ev.shiftKey)

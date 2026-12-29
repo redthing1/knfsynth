@@ -1,9 +1,8 @@
 import { math } from '../../host/wasm/module.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
-import { editor, signal, param } from '../workspace/context.js'
-import { drag, plotField } from '../workspace/controls.js'
-import { showParam } from '../workspace/readout.js'
+import { signal } from '../workspace/context.js'
+import { dragAxis, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 
 function excursion(g) {
@@ -22,24 +21,6 @@ function excursion(g) {
   }
   show(null)
   return { heard, show }
-}
-
-function adjust(m) {
-  let control, position
-  return (point) => {
-    if (!control) {
-      const x = Math.abs(point.w * point.dx)
-      const y = Math.abs(point.h * point.dy)
-      if (Math.max(x, y) < 2) return
-      control = param(m, x > y ? 'drive' : 'mix')
-      position = control.fraction()
-    }
-    const input = control.key === 'drive'
-    const { stepX, stepY } = point.travel(input ? 'x' : 'y')
-    position = clamp(position + (input ? stepX : -stepY))
-    editor.session.update(m, control.key, control.at(position))
-    showParam(control)
-  }
 }
 
 export function transfer(m) {
@@ -76,11 +57,5 @@ export function transfer(m) {
   })
 
   plotField(g, m, () => 'drive')
-  drag(
-    g,
-    'Drive and mix',
-    () => adjust(m),
-    (q, move) => move(q)
-  )
-  return g
+  return dragAxis(g, m, 'Drive and mix', 'drive', 'mix')
 }

@@ -85,3 +85,16 @@ export function adjustment(p, travel) {
     return stops
   }
 }
+
+// pick up each axis independently. subtract the first two pixels so
+// crossing the threshold doesn't jump, even on a short trace.
+export function plotAxis(control, size) {
+  const move = adjustment(control, size)
+  let previous = 0
+  return (fraction, fine) => {
+    const pixels = fraction * size
+    const offset = Math.sign(pixels) * Math.max(0, Math.abs(pixels) - 2)
+    move(offset - previous, fine)
+    previous = offset
+  }
+}
