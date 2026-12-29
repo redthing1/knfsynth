@@ -49,7 +49,7 @@ bool program::build_chain(
   for (const auto& input : wiring) {
     for (auto& stage : input.node->mod_fx) {
       if (count == limit || !is_mod_effect(stage.module.kind()) || stage.driver ||
-          !stage.children.empty()) {
+          stage.mod_tap || !stage.children.empty()) {
         return false;
       }
       order[count++] = {&stage, 1};
@@ -117,8 +117,8 @@ bool program::build_chain(
       effect.additive = i != mix;
       assigned += unsigned(stage.children.size());
     }
-    if (stage.driver) {
-      if (!owner || !is_filter(model.kind())) {
+    if (stage.driver || stage.mod_tap) {
+      if (!owner || !stage.driver || !is_filter(model.kind())) {
         return false;
       }
       auto& sources = owner->sources;
@@ -128,11 +128,16 @@ bool program::build_chain(
       if (from == sources.end()) {
         return false;
       }
-      // every consumer can read the same tap after this source has played.
-      if (!from->tap) {
-        from->tap = owner->taps++;
+      const auto& input = *wiring[from - sources.begin()].node;
+      const auto stop = input.mod_stop(stage.mod_tap);
+      if (!stop) {
+        return false;
       }
-      effect.driver = from->tap;
+      auto& tap = connect_stop(from->stops, *stop).filter;
+      if (!tap) {
+        tap = owner->taps++;
+      }
+      effect.driver = tap;
     }
     if (!add(model, &effect.controls, owner)) {
       return false;
@@ -235,9 +240,10 @@ bool program::build_path(part& layer) {
 
   result.tuning = std::move(plan.pitch);
   result.sources.reserve(plan.audio.size());
-  for (const auto& [node, outputs, receives] : plan.audio) {
+  for (auto& [node, outputs, receives, stops] : plan.audio) {
     auto& source = result.sources.emplace_back(node->module);
     source.receives = receives;
+    source.stops = std::move(stops);
     source.output.target = result.inputs.slot(node->output);
     if (node->output && !source.output.target) {
       return false;

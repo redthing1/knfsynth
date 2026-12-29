@@ -46,6 +46,16 @@ bool connect_pitch(source_plan& plan) {
 
 } // namespace
 
+// consumers at the same point share one signal. keep the stops in
+// processing order so playback can advance in place, without rewinding.
+modulation_stop& connect_stop(modulation_stops& stops, unsigned after) {
+  const auto it = std::ranges::lower_bound(stops, after, {}, &modulation_stop::after);
+  if (it != stops.end() && it->after == after) {
+    return *it;
+  }
+  return *stops.insert(it, {after});
+}
+
 source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wires) {
   if (sources.size() > limits::chain || wires.size() > limits::routes) {
     return {};
@@ -133,12 +143,17 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
 
   for (auto& wire : wires) {
     auto& from = order[position[index(wire.from)]];
+    const auto stop = from.node->mod_stop(wire.mod_tap);
+    if (!stop) {
+      return {};
+    }
     auto& out = from.outputs.emplace_back();
     out.settings = &wire.settings;
     if (wire.to) {
       const auto to = position[index(wire.to)];
       if (is_oscillator(from.node->module.kind()) &&
           is_oscillator(order[to].node->module.kind())) {
+        connect_stop(from.stops, *stop).wires.push_back(unsigned(from.outputs.size() - 1));
         out.to = to;
         order[to].receives = true;
       }

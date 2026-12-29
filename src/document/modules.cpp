@@ -55,6 +55,14 @@ node_id side::reference(value v, bool optional) {
   return id(name);
 }
 
+// absent follows the default. an explicit empty string selects the direct signal.
+std::optional<node_id> side::outlet(value field) {
+  if (field) {
+    return reference(field, true);
+  }
+  return std::nullopt;
+}
+
 void side::read_local(value data, overrides& edits) {
   fields(data, "Invalid articulation", [&](text owner, value fields_data) {
     if (!check(
@@ -148,6 +156,13 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
   );
   check(spec.kind() == module_kind::take || !get(data, "triggerFrom"), "Invalid trigger input");
   check(is_source(spec.kind()) || !get(data, "modFx"), "Modulation inserts need a source");
+  if (get(data, "modTap")) {
+    check(
+        spec.kind() == module_kind::wire ||
+            (is_filter(spec.kind()) && !string(get(data, "driver")).empty()),
+        "Invalid modulation tap"
+    );
+  }
   for (const auto& info : ports(spec.kind())) {
     const auto item = get(data, info.key);
     if (!item && info.optional) {
@@ -208,9 +223,26 @@ void side::connection(value item, route& link, module_kind kind) {
   link.port = unsigned(field - ports(kind).data());
 }
 
-void side::variants(node_id identity, value alternatives, const player::modulation_plan& mods) {
+void side::variants(
+    node_id identity,
+    value alternatives,
+    const patch& sound,
+    const player::modulation_plan& mods
+) {
   const auto live = slots.at(identity);
   const auto pad = live.pad;
+  const auto owner =
+      std::ranges::find(sound.parts, live.part, [](const part& p) { return p.settings.id; });
+  const auto source_in_part = [&](node_id other) -> const generator* {
+    if (owner == sound.parts.end()) {
+      return nullptr;
+    }
+    const auto source = std::ranges::find(owner->sources, other, [](const generator& s) {
+      return s.module.id;
+    });
+    return source == owner->sources.end() ? nullptr : &*source;
+  };
+
   constexpr auto reason = "Invalid saved engine";
   fields(alternatives, reason, [&](text key, value data) {
     const auto kind = kind_of(data);
@@ -235,11 +267,6 @@ void side::variants(node_id identity, value alternatives, const player::modulati
     module_spec model(kind, identity);
     settings(data, model, pad, changes);
 
-    auto source_in_part = [&](node_id other) {
-      const auto it = slots.find(other);
-      return live.part && it != slots.end() && is_source(it->second.kind) &&
-             it->second.part == live.part;
-    };
     auto sibling = [&](node_id other) {
       return is_oscillator(kind) && other != identity && source_in_part(other);
     };
@@ -252,15 +279,17 @@ void side::variants(node_id identity, value alternatives, const player::modulati
       );
     }
     if (const auto driver = reference(get(data, "driver"), true)) {
-      check(is_filter(kind) && source_in_part(driver), "Invalid saved filter input");
+      const auto* source = source_in_part(driver);
+      check(
+          is_filter(kind) && source && source->mod_stop(outlet(get(data, "modTap"))),
+          "Invalid saved filter input"
+      );
     }
     if (const auto from = reference(get(data, "triggerFrom"), true)) {
-      if (!check(from != identity && source_in_part(from), "Invalid saved trigger input")) {
-        return;
-      }
-      const auto& input = slots.at(from);
+      const auto* source = source_in_part(from);
       check(
-          input.kind == module_kind::contact || get(get(input.data, "variants"), "contact"),
+          from != identity && source &&
+              (source->module.kind() == module_kind::contact || source->parked_contact),
           "Invalid saved trigger input"
       );
     }

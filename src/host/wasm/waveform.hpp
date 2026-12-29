@@ -21,7 +21,7 @@ public:
 
   bool input(unsigned index, node_id follows, module_spec);
   bool effect(module_spec);
-  bool connect(node_id from, node_id to, control_values);
+  bool connect(node_id from, node_id to, int stop, control_values);
   const float* render(
       module_spec,
       node_id follows,

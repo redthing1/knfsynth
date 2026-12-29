@@ -65,6 +65,7 @@ class side : public reader {
   side() = default;
   node_id id(text);
   node_id reference(value, bool optional = false);
+  std::optional<node_id> outlet(value);
   node_id pad_id(value);
   void views(value);
   void read_local(value, overrides&);
@@ -73,7 +74,7 @@ class side : public reader {
   void settings(value, module_spec&, node_id, overrides&);
   module_spec module(value, node_id pad = 0, node_id owner = 0);
   module_spec member(value, const part*);
-  void variants(node_id, value, const player::modulation_plan&);
+  void variants(node_id, value, const patch&, const player::modulation_plan&);
   void connection(value, route&, module_kind);
 
   void read_pads(value, patch&);

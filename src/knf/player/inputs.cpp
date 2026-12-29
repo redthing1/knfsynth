@@ -29,27 +29,6 @@ void distribute(
   });
 }
 
-std::span<insert> modulation_path(source& node, unsigned slot, node_id probe) noexcept {
-  // a live wire can switch from sync to audio on the next tick. keep its
-  // signal running through depth and bypass moves, just like a filter tap.
-  const auto connected = [](const oscillator_output& link) { return link.to.has_value(); };
-  if (node.mod_fx.empty() || node.tap || std::ranges::any_of(node.outputs, connected)) {
-    return node.mod_fx;
-  }
-  const auto heard = [&](const insert& stage) { return stage.controls.spec().id == probe; };
-  if (probe && std::ranges::any_of(node.mod_fx, heard)) {
-    return node.mod_fx;
-  }
-
-  // retire a disconnected tail once. reconnecting must not replay old energy.
-  for (auto& stage : node.mod_fx) {
-    if (stage.switches[slot].gain >= 0) {
-      stage.reset(slot);
-    }
-  }
-  return {};
-}
-
 } // namespace
 
 bool renderer::generate(
@@ -163,40 +142,40 @@ bool renderer::generate(
       capture = true;
     }
 
-    // the mixer, copies and headphones have taken the source. process its
-    // centre once in place. sync reads the separate fractional clock edges.
-    const auto modulation = modulation_path(node, note.slot, listen.probe);
-    if (!modulation.empty() && model.values.on()) {
-      insert_renderer<1>::block io{
-          {&buffer.audio},
-          {&audio.left.tap},
-          note.slot,
-          slice.frames,
-          slice.rate,
-          pitch,
-          note.scope
-      };
-      io.before_amp = true;
-      const auto read = [&](const target& control) {
-        return control.read(current, note.scope, note.controls, &local);
-      };
-      if (mono.process(modulation, io, listen, read).tapped) {
-        if (right) {
-          std::copy_n(audio.left.tap.begin(), slice.frames, right->tap.begin());
-        }
-        capture = true;
+    if (node.stops.empty() && node.mod_fx.empty()) {
+      continue;
+    }
+    insert_renderer<1>::block io{
+        {&buffer.audio},
+        {&audio.left.tap},
+        note.slot,
+        slice.frames,
+        slice.rate,
+        pitch,
+        note.scope
+    };
+    io.before_amp = true;
+    const auto read = [&](const target& control) {
+      return control.read(current, note.scope, note.controls, &local);
+    };
+    const auto send = [&](const modulation_stop& stop) {
+      if (stop.filter) {
+        std::copy_n(buffer.audio.begin(), slice.frames, taps[*stop.filter].begin());
       }
-    }
-
-    if (node.tap) {
-      std::copy_n(buffer.audio.begin(), slice.frames, taps[*node.tap].begin());
-    }
-    for (const auto& output : node.outputs) {
-      if (output.to) {
-        control_values scratch;
-        const auto link = output.controls.read(scratch, note.scope, note.controls, &local);
+      for (const auto index : stop.wires) {
+        const auto& output = node.outputs[index];
+        const auto link = read(output.controls);
         links[*output.to].add(buffer, model.values, link.values, slice);
       }
+    };
+
+    // an off source supplies zeroes to its filter taps. freeze its effects.
+    const auto chain = model.values.on() ? node.mod_fx : std::span<insert>{};
+    if (mono.modulate(chain, node.stops, io, listen, read, send)) {
+      if (right) {
+        std::copy_n(audio.left.tap.begin(), slice.frames, right->tap.begin());
+      }
+      capture = true;
     }
   }
 

@@ -687,6 +687,21 @@ void amp_position() {
   CHECK(b.silent());
 }
 
+std::array<block, 4> audition(const patch& data, node_id probe) {
+  auto ready = program::prepare(data);
+  CHECK(ready);
+  instrument player(48000);
+  player.install(std::move(ready));
+  player.listen(probe);
+  player.note_on({11, 60, 100});
+  std::array<block, 4> sound;
+  for (auto& frame : sound) {
+    frame.render(player);
+  }
+  CHECK(!sound.front().silent());
+  return sound;
+}
+
 void amp_branches() {
   auto data = fixture::simple_patch();
   auto& layer = data.parts[0];
@@ -697,24 +712,28 @@ void amp_branches() {
     filter.driver = 3;
     filter.module.base[param::fm] = 10;
   }
-  const auto play = [](const patch& sound, node_id tap) {
-    instrument player(48000);
-    player.install(program::prepare(sound));
-    player.listen(tap);
-    player.note_on({11, 60, 100});
-    block audio;
-    audio.render(player);
-    CHECK(!audio.silent());
-    return audio;
-  };
 
   // both filters read the processed source. its own tap stays dry, even
   // though the first filter is before the envelope and the second after it.
   const auto plain = data;
   layer.sources[0].mod_fx.emplace_back(module_spec{module_kind::drive, 11});
-  CHECK(play(data, 3) == play(plain, 3));
-  CHECK(play(data, 11) != play(plain, 3));
-  CHECK(play(data, 4) != play(plain, 4));
+  CHECK(audition(data, 3) == audition(plain, 3));
+  CHECK(audition(data, 11) != audition(plain, 3));
+  CHECK(audition(data, 4) != audition(plain, 4));
+
+  // the pre-amp filter takes raw audio, the post-amp filter takes drive.
+  const auto driven = audition(data, 5);
+  layer.inserts[0].mod_tap = 0;
+  CHECK(audition(data, 4) == audition(plain, 4));
+  CHECK(audition(data, 5) != audition(plain, 5));
+  auto prepared = program::prepare(data);
+  CHECK(prepared && prepared->parts()[0].taps == 2);
+
+  // a named stage and the end currently coincide. only one copy is needed.
+  layer.inserts[0].mod_tap = 11;
+  CHECK(audition(data, 5) == driven);
+  prepared = program::prepare(data);
+  CHECK(prepared && prepared->parts()[0].taps == 1);
 
   // grouping the source and nesting the first filter in a parallel path
   // must leave both the output and each side's delayed FM clock intact.
@@ -730,12 +749,78 @@ void amp_branches() {
   chain.front() = std::move(split);
   chain.insert(chain.begin(), std::move(groups));
   for (auto tap : {0u, 4u, 5u}) {
-    CHECK(play(data, tap) == play(direct, tap));
+    CHECK(audition(data, tap) == audition(direct, tap));
   }
   layer.pre_amp = 2;
   CHECK(program::prepare(data));
   layer.pre_amp = 3;
   CHECK(!program::prepare(data));
+}
+
+void modulation_taps() {
+  auto sound = fixture::simple_patch();
+  auto& part = sound.parts.front();
+  part.sources[0].module.base[param::ratio] = 1.7;
+  for (auto id : {6u, 7u, 8u}) {
+    part.sources.emplace_back(module_spec{module_kind::osc, id});
+  }
+
+  auto& chain = part.sources[0].mod_fx;
+  chain.emplace_back(module_spec{module_kind::drive, 4});
+  chain.emplace_back(module_spec{module_kind::filter, 5}).module.base[param::cut] = 380;
+  part.wires = {
+      {module_spec(module_kind::wire, 9), 3, 6},
+      {module_spec(module_kind::wire, 10), 3, 7, 0},
+      {module_spec(module_kind::wire, 11), 3, 8, 4}
+  };
+
+  // compare each simultaneous feed with a physically shorter chain.
+  auto reference = sound;
+  auto& layer = reference.parts.front();
+  for (auto& wire : layer.wires) {
+    wire.mod_tap.reset();
+  }
+  CHECK(audition(sound, 6) == audition(reference, 6));
+  CHECK(audition(sound, 8) != audition(reference, 8));
+  layer.sources[0].mod_fx.pop_back();
+  CHECK(audition(sound, 8) == audition(reference, 8));
+  CHECK(audition(sound, 7) != audition(reference, 7));
+  layer.sources[0].mod_fx.clear();
+  CHECK(audition(sound, 7) == audition(reference, 7));
+  CHECK(audition(sound, 3) == audition(reference, 3));
+
+  // moving the drive after the filter moves its named outlet with it.
+  std::swap(chain[0], chain[1]);
+  part.wires[0].mod_tap = 0;
+  const auto stage = audition(sound, 8);
+  const auto headphones = audition(sound, 4);
+  part.wires[2].mod_tap.reset();
+  CHECK(audition(sound, 8) == stage);
+
+  // sync takes the original clock. the last processor remains available
+  // to headphones even when every connection takes the raw signal.
+  part.wires[2].settings.base[param::link] = unsigned(oscillator_input::mode::sync);
+  const auto sync = audition(sound, 8);
+  part.wires[2].mod_tap = 0;
+  CHECK(audition(sound, 8) == sync);
+  CHECK(audition(sound, 4) == headphones);
+
+  part.sources[1].mod_fx.emplace_back(module_spec{module_kind::drive, 12});
+  part.wires[2].mod_tap = 12;
+  CHECK(!program::prepare(sound));
+  part.wires[2].to = 0;
+  CHECK(!program::prepare(sound));
+  part.wires[2].mod_tap = 5;
+  CHECK(program::prepare(sound));
+
+  auto& filter = part.inserts.emplace_back(module_spec{module_kind::filter, 13});
+  filter.mod_tap = 0;
+  CHECK(!program::prepare(sound));
+  filter.driver = 3;
+  filter.mod_tap = 12;
+  CHECK(!program::prepare(sound));
+  filter.mod_tap = 4;
+  CHECK(program::prepare(sound));
 }
 
 void modulation_width() {
@@ -1009,6 +1094,7 @@ void check_instrument() {
   silent_motion();
   amp_position();
   amp_branches();
+  modulation_taps();
   modulation_width();
   amp_tap();
   for (auto kind : {module_kind::echo, module_kind::chorus, module_kind::room}) {

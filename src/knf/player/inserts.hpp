@@ -49,6 +49,52 @@ public:
     return {render.tapped, depth};
   }
 
+  // the direct mix already owns its copy. advance the modulation chain
+  // in place and deliver the current signal before any later processing.
+  bool modulate(
+      std::span<insert> chain,
+      std::span<const modulation_stop> stops,
+      const block& io,
+      const monitor& listen,
+      auto read,
+      auto send
+  ) noexcept
+    requires(Channels == 1)
+  {
+    bool captured = false;
+    unsigned played = 0;
+    const auto through = [&](unsigned after) {
+      if (played < after && !chain.empty()) {
+        const auto steps = chain.subspan(played, after - played);
+        captured |= process(steps, io, listen, read).tapped;
+        played = after;
+      }
+    };
+
+    for (const auto& stop : stops) {
+      through(stop.after);
+      send(stop);
+    }
+
+    // headphones can reach further than the last connected wire. retire
+    // unused histories once so a later connection won't replay old energy.
+    if (listen.probe && played < chain.size()) {
+      const auto tail = chain.subspan(played);
+      const auto heard = std::ranges::find(tail, listen.probe, [](const insert& effect) {
+        return effect.controls.spec().id;
+      });
+      if (heard != tail.end()) {
+        through(played + unsigned(heard - tail.begin()) + 1);
+      }
+    }
+    for (auto& effect : chain.subspan(played)) {
+      if (effect.switches[io.slot].gain >= 0) {
+        effect.reset(io.slot);
+      }
+    }
+    return captured;
+  }
+
 private:
   struct row {
     std::array<dsp::sample_block, Channels> storage;

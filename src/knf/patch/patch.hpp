@@ -10,13 +10,15 @@ namespace knf {
 struct audio_wire {
   module_spec settings{module_kind::wire};
   node_id from{}, to{};
+  std::optional<node_id> mod_tap{}; // absent follows the end, zero takes the raw signal
 };
 
 // a mixer holds paths. each path holds its own insert chain.
 struct insert_stage {
   module_spec module;
   std::vector<insert_stage> children;
-  node_id driver{};     // audio from a source in the same part, before level and pan
+  node_id driver{}; // audio from a source in the same part, before level and pan
+  std::optional<node_id> mod_tap{};
   bool parked_output{}; // keep assignments dormant while another effect occupies the slot
 
   explicit insert_stage(module_spec spec) : module(std::move(spec)) {}
@@ -33,6 +35,23 @@ struct generator {
   node_id trigger_from{};
   bool parked_contact{};
   insert_chain mod_fx{}; // shared by audio-rate consumers, before level and pan
+
+  // resolve the saved identity once, when wiring the part. the result is
+  // the number of processors to run before handing off this signal.
+  std::optional<unsigned> mod_stop(std::optional<node_id> tap) const noexcept {
+    if (!tap) {
+      return unsigned(mod_fx.size());
+    }
+    if (!*tap) {
+      return 0;
+    }
+    for (unsigned i = 0; i < mod_fx.size(); ++i) {
+      if (mod_fx[i].module.id == *tap) {
+        return i + 1;
+      }
+    }
+    return std::nullopt;
+  }
 };
 
 struct group_send {

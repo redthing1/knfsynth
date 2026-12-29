@@ -93,6 +93,7 @@ void side::inserts(value data, patch& sound, unsigned limit, part* owner) {
       --limit;
       auto& stage = output.emplace_back(member(item, owner));
       stage.driver = reference(get(item, "driver"), true);
+      stage.mod_tap = outlet(get(item, "modTap"));
       stage.parked_output = !owner && parked(item, has_motion_output);
       if (auto source = get(item, "listen")) {
         sound.listeners.push_back({stage.module.id, reference(source)});
@@ -155,9 +156,7 @@ void side::layers(value data, patch& sound) {
       source.trigger_from = reference(get(src, "triggerFrom"), true);
       source.parked_contact =
           parked(src, [](module_kind k) { return k == module_kind::contact; });
-      if (const auto band = get(src, "bandOutput")) {
-        source.band_output = reference(band, true);
-      }
+      source.band_output = outlet(get(src, "bandOutput"));
       if (const auto fx = get(src, "modFx")) {
         constexpr auto reason = "Invalid modulation inserts";
         list(fx, remaining, reason, [&](value item) {
@@ -177,7 +176,8 @@ void side::layers(value data, patch& sound) {
         layer.wires.push_back(
             {member(item, &layer),
              reference(get(item, "from")),
-             reference(get(item, "to"), true)}
+             reference(get(item, "to"), true),
+             outlet(get(item, "modTap"))}
         );
       });
     }
@@ -419,7 +419,7 @@ std::unique_ptr<player::program> side::read(value data, bool playing, result* pu
       }
     }
     for (const auto& [identity, alternatives] : saved) {
-      variants(identity, alternatives, movements);
+      variants(identity, alternatives, sound, movements);
     }
   }
   if (!check(local.empty(), "Invalid stroke control")) {

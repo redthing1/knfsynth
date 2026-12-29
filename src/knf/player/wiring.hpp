@@ -10,10 +10,20 @@ struct wired_input {
   std::optional<unsigned> to;
 };
 
+struct modulation_stop {
+  unsigned after;
+  std::optional<unsigned> filter{};
+  std::vector<unsigned> wires{};
+};
+
+using modulation_stops = std::vector<modulation_stop>;
+modulation_stop& connect_stop(modulation_stops&, unsigned after);
+
 struct wired_source {
   generator* node{};
   std::vector<wired_input> outputs;
   bool receives{};
+  modulation_stops stops{};
 };
 
 // pitch is a control dependency. a follower may supply audio to the

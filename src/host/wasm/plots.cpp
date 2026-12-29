@@ -1054,8 +1054,8 @@ bool wave_effect(unsigned kind) KNF_EXPORT(wave_effect) {
   return wave.effect(std::move(processor));
 }
 
-bool wave_link(node_id from, node_id to) KNF_EXPORT(wave_link) {
-  return wave.connect(from, to, read(module_kind::wire));
+bool wave_link(node_id from, node_id to, int stop) KNF_EXPORT(wave_link) {
+  return wave.connect(from, to, stop, read(module_kind::wire));
 }
 
 double wave_pitch() KNF_EXPORT(wave_pitch) {

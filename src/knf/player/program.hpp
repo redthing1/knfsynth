@@ -60,7 +60,7 @@ struct source {
   bool can_split{};
   std::vector<dsp::source_copy> copies;
   bool copy_band{};
-  std::optional<unsigned> tap;
+  modulation_stops stops;
   std::span<insert> mod_fx;
   dsp::source_voices voices;
 

@@ -48,12 +48,20 @@ bool waveform::effect(module_spec processor) {
   return true;
 }
 
-bool waveform::connect(node_id from, node_id to, control_values values) {
+bool waveform::connect(node_id from, node_id to, int stop, control_values values) {
   if (wires.size() >= limits::routes || !to || from < 2 || from > sources.size() + 1) {
     return false;
   }
 
+  const auto& chain = sources[from - 2].mod_fx;
+  if (stop < -1 || stop > int(chain.size())) {
+    return false;
+  }
+
   auto& wire = wires.emplace_back();
+  if (stop >= 0) {
+    wire.mod_tap = stop ? chain[stop - 1].module.id : 0;
+  }
   wire.settings.id = limits::chain + node_id(wires.size());
   wire.from = from;
   wire.to = to;
@@ -138,7 +146,10 @@ const float* waveform::render(
   std::vector<channel> channels(order.size());
   for (unsigned i = 0; i < order.size(); ++i) {
     auto& chain = channels[i].mod_fx;
-    for (const auto& stage : order[i].node->mod_fx) {
+    const auto& stops = order[i].stops;
+    const auto count = stops.empty() ? 0 : stops.back().after;
+    chain.reserve(count);
+    for (const auto& stage : std::span(order[i].node->mod_fx).first(count)) {
       auto& effect = chain.emplace_back(stage.module, 1);
       effect.processor.prepare(stage.module.kind(), 1);
     }
@@ -159,7 +170,7 @@ const float* waveform::render(
       }
     }
     for (unsigned i = 0; i < order.size(); ++i) {
-      const auto& [node, outputs, receives] = order[i];
+      const auto& [node, outputs, receives, stops] = order[i];
       if (node != &output && outputs.empty()) {
         continue;
       }
@@ -181,17 +192,22 @@ const float* waveform::render(
           );
         }
       }
-      if (!state.mod_fx.empty() && m.on()) {
-        player::insert_renderer<1>::block io{{&block.audio}, {}, 0, frames, rate, key};
-        io.before_amp = true;
-        mono.process(state.mod_fx, io, {.measure = false}, [](const player::target& control) {
-          const auto& spec = control.spec();
-          return module_view{spec.base, spec.drawing};
-        });
+      if (stops.empty() || !m.on()) {
+        continue;
       }
-      for (const auto& wire : outputs) {
-        channels[*wire.to].modulation.add(block, m, wire.settings->base, slice);
-      }
+      player::insert_renderer<1>::block io{{&block.audio}, {}, 0, frames, rate, key};
+      io.before_amp = true;
+      const auto read = [](const player::target& control) {
+        const auto& spec = control.spec();
+        return module_view{spec.base, spec.drawing};
+      };
+      const auto send = [&](const player::modulation_stop& stop) {
+        for (const auto index : stop.wires) {
+          const auto& wire = outputs[index];
+          channels[*wire.to].modulation.add(block, m, wire.settings->base, slice);
+        }
+      };
+      mono.modulate(state.mod_fx, stops, io, {.measure = false}, read, send);
     }
     std::copy_n(block.audio.begin(), frames, samples.begin() + start);
   }
