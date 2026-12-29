@@ -861,13 +861,13 @@ const double* contact_curve(double key, double duration, double rate) KNF_EXPORT
   constexpr auto steps = 32u;
   static std::array<double, 8 + 3 * (steps + 1)> view;
   view[0] = steps;
-  view[1] = point.at * settings.time;
+  view[1] = point.at * settings.time * settings.spacing;
   view[2] = shape.rise;
   view[3] = shape.decay;
   view[4] = shape.sweep;
   view[5] = shape.width;
   view[6] = shape.level;
-  view[7] = settings.time;
+  view[7] = settings.time * settings.spacing;
   // sample each side of the peak separately so even a 0.1 ms tap keeps its shape.
   for (unsigned i = 0; i <= steps; ++i) {
     const double t = double(i) / steps;

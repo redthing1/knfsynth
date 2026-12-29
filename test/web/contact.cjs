@@ -45,6 +45,8 @@ test('The pitch curve and envelope show independent clocks under transposition a
   const v = math.contact({ track: 100, stretch: 2 }, p, 72, 150)
   assert.equal(v.time, 3)
   assert.deepEqual([v.at, v.rise, v.decay, v.sweep], [6, 3, 120, 18])
+  const tight = math.contact({ track: 100, stretch: 2, spacing: 0.25 }, p, 72, 150)
+  assert.deepEqual(tight, { ...v, at: 1.5, time: 0.75 })
   assert.deepEqual([...v.samples.slice(0, 3)], [0, 1, 440])
   assert.deepEqual([...v.samples.slice(-3)], [1, 0, 220])
   assert.equal(v.samples[(3 * v.steps) / 2 + 2], 275)

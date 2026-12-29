@@ -82,6 +82,8 @@ test('One trigger connection follows the drawing and launch choice on each strok
   const playStroke = (alt) => renderNote(p, { keys: [48], frames: 512, pad, alt })
   assert.equal(playStroke(false).findIndex(Boolean), 1)
   assert.equal(playStroke(true).findIndex(Boolean), 385)
+  p.local[pad + 'B'][hand.id + '.spacing'] = 0.25
+  assert.equal(playStroke(true).findIndex(Boolean), 97)
   delete take.triggerFrom
   assert.ok(playStroke(true).every((v) => v === 0))
 })

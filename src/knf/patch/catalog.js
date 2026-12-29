@@ -652,7 +652,13 @@ const defs = {
       step: 1,
       hint: 'Reseed all bands'
     }),
-    ...sourceLevel(55)
+    ...sourceLevel(55),
+    spacing: number('Spacing', 1, 0.0625, 4, '×', 2, {
+      digits: 4,
+      log: true,
+      detents: [0.125, 0.25, 0.5, 1, 2],
+      hint: 'Move starts together or apart · keep each tail'
+    })
   },
   field: {
     on: toggle,
@@ -1308,6 +1314,7 @@ const optionalPorts = {
   amp: ['duration', 'pitch', 'stackDetune', 'stackPan', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
+  contact: ['spacing'],
   hold: ['gap'],
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],

@@ -104,6 +104,44 @@ void check_stroke(double rate) {
   CHECK(std::ranges::all_of(complete.audio, [](float value) { return value == 0; }));
 }
 
+void check_spacing() {
+  auto pattern = stroke_shape;
+  pattern.points[1].at = 6;
+  pattern.points[2].at = 17;
+  pattern.points[3].at = 1;
+
+  // at 2 ms, halve the waits to 6 and 17. at 6 ms the last hit is
+  // still 3.5 ms away. quadrupling that wait places it at 20 ms.
+  auto placed = pattern;
+  placed.points[1].at = 4;
+  placed.points[2].at = 20;
+
+  const auto base = defaults(module_kind::contact);
+  auto spaced = base;
+  contact_source changing, reference;
+  source_output a, b;
+  trigger_events events;
+  a.events = &events;
+  std::array<unsigned, 4> starts{};
+  unsigned count = 0;
+  for (unsigned frame = 0; frame < 4800; frame += 16) {
+    const render_slice slice{48000, 220, frame / 48., 16};
+    spaced[param::spacing] = frame < 96 ? 1 : frame < 288 ? .5 : 2;
+    events.clear();
+    changing.render(spaced, pattern, slice, a, 0);
+    reference.render(base, placed, slice, b, 0);
+    for (const auto& event : events.read()) {
+      starts[event.row] = frame + event.frame;
+      ++count;
+    }
+    for (unsigned j = 0; j < slice.frames; ++j) {
+      CHECK(a.audio[j] == b.audio[j]);
+    }
+  }
+  CHECK(count == 4);
+  CHECK((starts == std::array<unsigned, 4>{0, 192, 960, 48}));
+}
+
 void check_overlapping_edits() {
   contact_source changing, original;
   auto m = defaults(module_kind::contact);
@@ -125,6 +163,7 @@ void check_overlapping_edits() {
 
 void check_contact() {
   check_timing();
+  check_spacing();
   for (double rate : {8000., 22050., 44100., 48000., 96000., 192000., 384000.}) {
     check_stroke(rate);
   }

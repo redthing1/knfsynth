@@ -74,6 +74,7 @@ contact_controls::contact_controls(
     const control_values& m, double reference_hz, double duration
 ) noexcept {
   time = m.stretch() * duration;
+  spacing = m.spacing();
   pitch = std::exp2(m.pitch() / 12) * std::pow(reference_hz / signal::hz(60), m.track() * .01);
   touch = m.touch() * .01;
 }
@@ -141,23 +142,39 @@ double contact_shape::cycles(double elapsed_ms) const noexcept {
   return .001 * (t * pitch + bend * span);
 }
 
+void contact_source::place(double origin, double factor) noexcept {
+  // change only the wait still ahead of each impact. played contacts keep
+  // their original start and therefore their phase, envelope and grain.
+  const double ratio = factor / spacing;
+  spacing = factor;
+  end = 0;
+  for (auto& tap : std::span(taps).first(size)) {
+    auto& point = tap.point;
+    if (point.at > origin) {
+      point.at = origin + (point.at - origin) * ratio;
+    }
+    end = std::max(end, point.at + point.rise + point.decay);
+  }
+}
+
 // strike geometry belongs to this hit. changing a drawing or the noise
 // seed mid-roll leaves older tails intact. touch, timing and pitch stay live.
 void contact_source::strike(
-    const contact_pattern& pattern, unsigned noise_seed, double at, double step
+    const contact_pattern& pattern, unsigned noise_seed, double at, double step, double factor
 ) noexcept {
   size = unsigned(pattern.points.size());
   seed = noise_seed;
   offset = at;
   frames = 0;
-  end = 0;
-
   for (unsigned i = 0; i < size; ++i) {
-    const auto& point = pattern.points[i];
-    taps[i] = {point};
-    // waking a source in a ringing note must not replay earlier strikes.
-    taps[i].pending = point.at > at - step;
-    end = std::max(end, point.at + point.rise + point.decay);
+    taps[i] = {pattern.points[i]};
+  }
+  spacing = 1;
+  place(0, factor);
+
+  // waking a source in a ringing note must not replay earlier strikes.
+  for (auto& tap : std::span(taps).first(size)) {
+    tap.pending = tap.point.at > at - step;
   }
 }
 
@@ -247,7 +264,9 @@ double contact_source::render(
   const double time = controls.time;
   const double step = 1000. / (slice.rate * time);
   if (std::abs(expected - slice.age_ms) > .1) {
-    strike(pattern, unsigned(m.seed()), slice.age_ms / time, step);
+    strike(pattern, unsigned(m.seed()), slice.age_ms / time, step, controls.spacing);
+  } else if (controls.spacing != spacing) {
+    place(position(), controls.spacing);
   }
   expected = slice.age_ms + slice.frames * 1000. / slice.rate;
 

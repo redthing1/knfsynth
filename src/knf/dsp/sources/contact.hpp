@@ -8,7 +8,7 @@ namespace knf::dsp {
 struct source_output;
 
 struct contact_controls {
-  double time, pitch, touch;
+  double time, spacing, pitch, touch;
 
   contact_controls(const control_values&, double reference_hz, double duration) noexcept;
 };
@@ -34,14 +34,17 @@ class contact_source {
 
   std::array<tap, limits::contacts> taps{};
   unsigned size{}, seed{};
-  double expected{-1}, offset{}, interval{}, end{};
+  double expected{-1}, offset{}, interval{}, end{}, spacing{1};
   std::uint64_t frames{};
 
   double position() const noexcept {
     return offset + double(frames) * interval;
   }
 
-  void strike(const contact_pattern&, unsigned noise_seed, double at, double step) noexcept;
+  void place(double origin, double factor) noexcept;
+  void strike(
+      const contact_pattern&, unsigned noise_seed, double at, double step, double factor
+  ) noexcept;
   void render_tap(
       unsigned row, const contact_controls&, const render_slice&, source_output&, bool listen
   ) noexcept;
