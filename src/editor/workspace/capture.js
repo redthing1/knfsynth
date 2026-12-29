@@ -25,7 +25,7 @@ import { chooseContour } from './contour_picker.js'
 import { chooseCut } from './take_picker.js'
 import { get, editor, clipboard, cycleSelection, val, waveSettings } from './context.js'
 import { motion } from './live.js'
-import { monitorName } from './listening.js'
+import { listen, monitorName } from './listening.js'
 import { say } from './messages.js'
 import { open } from './navigation.js'
 
@@ -58,14 +58,18 @@ export function fromTable(m, single = false) {
   return item
 }
 
-function used(take) {
+function used(take, copied = false) {
   if (ready?.take !== take) return
+  const { point } = ready
   ready = null
+  if (!copied && point && point === get(editor.session.monitor)) listen('')
   showCapture()
 }
 
 function imprint(name, take, target) {
-  return cmd(name + '…', (anchor) => chooseTone(anchor, take, target, () => used(take)))
+  return cmd(name + '…', (anchor) =>
+    chooseTone(anchor, take, target, (copied) => used(take, copied))
+  )
 }
 
 function contour(name, take, target) {
@@ -101,22 +105,21 @@ export function useIn(m, focused = false, take = ready?.take) {
 function useTake(anchor, from) {
   if (from)
     return openCommands(anchor, 'From cut', takeCommands(selectedCut(editor.session, from), true))
-  chooseCut(anchor, ready, takeCommands)
+  const focus = get(editor.view.focus)
+  chooseCut(anchor, ready, takeCommands, (take) => useIn(focus, true, take))
 }
 
 function takeCommands(take, from) {
-  const add = (name, create) => apply('Add ' + name, take, () => newPart((s) => create(s, take)))
+  const add = (name, create) => apply(name, take, () => newPart((s) => create(s, take)))
   const items = [
     add('Wavetable', tablePart),
     add('Partials', partialPart),
     add('Resonator', bodyPart),
-    add('Noise field', fieldPart)
+    add('Noise field', fieldPart),
+    contour('Contour', take),
+    imprint('Imprint', take),
+    apply('Convolver', take, () => open(convolveTake(editor.session, take).id))
   ]
-  const focus = get(editor.view.focus)
-  if (from || focus?.kind !== 'contour') items.push(contour('Contour', take))
-  if (from || focus?.kind !== 'imprint') items.push(imprint('Imprint', take))
-  if (from || focus?.kind !== 'convolve')
-    items.push(apply('Add Convolver', take, () => open(convolveTake(editor.session, take).id)))
   if (from) {
     items.push(
       apply('Copy cut as frame', take, () => {
@@ -130,8 +133,6 @@ function takeCommands(take, from) {
       add('Grains', (s, t) => takePart(s, t, grainRead)),
       add('Orbit', (s, t) => takePart(s, t, orbitRead))
     )
-    const replace = useIn(focus, true, take)
-    if (replace) items.push(replace)
   }
   return items
 }
@@ -151,6 +152,7 @@ export function cancelCapture() {
 
 async function start(recent = false) {
   const s = editor.session
+  const point = get(s.monitor)
   const title = monitorName() || s.p.name
   const active = recent ? { recent, choose: true, key: latestKey } : {}
   recording = active
@@ -158,8 +160,10 @@ async function start(recent = false) {
   try {
     const capture = editor.audio.capture
     const result = await (recent ? capture.recent() : capture.start())
-    if (result && recording === active)
+    if (result && recording === active) {
       ready = takeRange(cutTake(result, title, active.key ?? editor.view.note))
+      ready.point = point
+    }
   } catch (e) {
     say(e.message)
   } finally {
@@ -196,6 +200,10 @@ export function captureButton() {
   onContext(b, (_, point) => openCommands(b, 'Capture', captureActions(), point))
   showButton(b)
   return b
+}
+
+export function catchButton() {
+  return short('Catch recent audio', 'Catch', () => start(true), 'key catch-recent')
 }
 
 export function showCapture() {

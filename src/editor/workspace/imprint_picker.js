@@ -54,7 +54,7 @@ export function chooseTone(anchor, take, target, used) {
         open(fx.id)
       }
       dialog.close()
-      used()
+      used(copy)
     } catch (error) {
       say(error.message)
     }

@@ -180,7 +180,7 @@ body {
   border: 0;
   box-shadow: none;
 }
-#top:has(#monitor[hidden], #capture:not([hidden])) .capture-output {
+#top:has(#monitor[hidden], #capture:not([hidden])) :is(.capture-output, .catch-recent) {
   display: none;
 }
 #top .kf-btn.capture-output {

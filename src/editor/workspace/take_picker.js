@@ -14,7 +14,7 @@ import { drag } from './controls.js'
 import { cutAt, cutDisplay, moveCut } from './cut.js'
 import { say } from './messages.js'
 
-export function chooseCut(anchor, range, commands) {
+export function chooseCut(anchor, range, commands, replacement) {
   const { source } = range
   const { device, seq } = editor.session.p
   const length = sampleExtent(source)
@@ -94,7 +94,7 @@ export function chooseCut(anchor, range, commands) {
   const buttons = row(
     'cut-options',
     hearing.button,
-    gap(),
+    span('cut-source', source.title),
     last('Last beat', 'Beat', (step * limits.stepsPerWhole) / bar.unit),
     last(
       'Last bar · ' + signature(bar),
@@ -110,20 +110,20 @@ export function chooseCut(anchor, range, commands) {
     preview?.release()
     preview = null
   }
-  const list = optionList(
-    source.title,
-    commands(source),
-    null,
-    (i) => {
-      const take = range.take
-      if (!take) return say('Choose a cut with sound')
-      release()
-      dialog.close()
-      commands(take)[i].action(anchor)
-    },
-    { columns: 2 }
-  )
-  const dialog = popup(anchor, source.title, div('module-picker', header, list))
+  function use(make) {
+    const take = range.take
+    if (!take) return say('Choose a cut with sound')
+    release()
+    dialog.close()
+    make(take).action(anchor)
+  }
+  const list = optionList(source.title, commands(source), null, (i) => use((t) => commands(t)[i]), {
+    columns: 2
+  })
+  const target = replacement(source)
+  const replace =
+    target && short(target.name, span('', target.name), () => use(replacement), 'flat cut-replace')
+  const dialog = popup(anchor, source.title, div('module-picker', header, list, replace))
   dialog.addEventListener('close', release)
   hearing.button.focus()
 }

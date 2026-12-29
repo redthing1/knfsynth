@@ -10,7 +10,7 @@ import { openFile, save, playAs } from './files.js'
 import { toggleMap } from './focus.js'
 import { settings } from './settings.js'
 import { monitorLabel } from './listening.js'
-import { captureActions, captureButton, showCapture } from './capture.js'
+import { captureActions, captureButton, catchButton, showCapture } from './capture.js'
 import { ask, say } from './messages.js'
 import { setView } from './navigation.js'
 import { read, readout } from './readout.js'
@@ -122,7 +122,7 @@ function renderTop() {
     row('ab', compare, cp),
     id(div('status', readout(), id(div('monitor-status'), 'monitor')), 'status'),
     row('views', view),
-    row('actions', captureButton(), id(div('capture'), 'capture'), options)
+    row('actions', catchButton(), captureButton(), id(div('capture'), 'capture'), options)
   )
   showCapture()
   historyButtons()
