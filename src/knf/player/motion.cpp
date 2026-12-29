@@ -255,7 +255,7 @@ void motion::apply(
       }
       value = signal::map_value(m, x);
     } else if (mod.kind() == module_kind::variation) {
-      value = .01 * m[variation_cells[v.variation_step(m)]];
+      value = .01 * m[step_cells[v.variation_step(m)]];
     } else if (transform(plan.nodes[i], i, controls, local, finger, time)) {
       continue;
     } else if (is_envelope(mod.kind())) {

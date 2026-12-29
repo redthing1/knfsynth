@@ -1,4 +1,4 @@
-import { variationCells, variationModes } from '../../knf/patch/catalog.js'
+import { stepCells, variationModes } from '../../knf/patch/catalog.js'
 import { compareChoice } from '../fabric/choice_hold.js'
 import { menu, number as readout } from '../fabric/controls.js'
 import { cmd, div, row, short, span } from '../fabric/elements.js'
@@ -18,7 +18,7 @@ const signed = (v) => (v > 0 ? '+' : '') + fmt(v) + '%'
 const keyMode = Object.keys(variationModes).indexOf('key')
 
 function shapes(m, scale) {
-  const keys = variationCells.slice(0, m.slots)
+  const keys = stepCells.slice(0, m.slots)
   const values = keys.map((key) => m[key])
   const offset = (v) => (scale ? scale.write(v) : v)
   const fill = (name, value) =>
@@ -41,11 +41,11 @@ function shapes(m, scale) {
 // hear one position on every key, through all the routes that share the row.
 function comparePositions(m, preview) {
   const listen = (key) => {
-    const active = variationCells.slice(0, m.slots)
+    const active = stepCells.slice(0, m.slots)
     const values = Object.fromEntries(active.map((name) => [name, m[key]]))
     return listenFixed(editor.session, m, values)
   }
-  return inspectCandidates(variationCells, listen, preview, '', compareChoice)
+  return inspectCandidates(stepCells, listen, preview, '', compareChoice)
 }
 
 function column(m, field, i) {
@@ -61,7 +61,7 @@ function column(m, field, i) {
     if (scale) {
       p.home = scale.zero
       p.detents = [scale.zero]
-      const y = scale.read(m[variationCells[i]])
+      const y = scale.read(m[stepCells[i]])
       limit = y < p.min ? '↓' : y > p.max ? '↑' : ''
       // A depth change can alter the reading without moving the step.
       if (p.value === p.clamp(y)) field.paint()
@@ -130,7 +130,7 @@ export function variation(m, link, separate) {
     separate && short(separate.name, 'Separate', separate.action),
     shape
   )
-  const fields = variationCells.map(step)
+  const fields = stepCells.map(step)
   const cells = fields.map((field, i) => column(m, field, i))
   const lane = div('offset-lane', ...cells)
   lane.addEventListener('pointerdown', enterStep, true)
@@ -146,7 +146,7 @@ export function variation(m, link, separate) {
     reading.textContent = field ? field.textContent : scale?.beforeVia ? 'Pre-Via' : ''
   }
   const inspect = comparePositions(m, (key, patch) => {
-    const at = patch ? variationCells.indexOf(key) : undefined
+    const at = patch ? stepCells.indexOf(key) : undefined
     if (at === compared) return
     compared = at
     if (at != null && scale && !scale.idle) describe(fields[at].parameter)

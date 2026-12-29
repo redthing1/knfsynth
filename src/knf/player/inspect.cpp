@@ -269,16 +269,28 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
             movement.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
         report(sink, movement, settings.values);
         const auto& m = settings.values;
-        if (m.kind() == module_kind::variation && m.on()) {
-          unsigned held = 0;
-          for (unsigned i = 0; i < notes.size(); ++i) {
-            const auto& v = notes[i];
-            if ((!pad || v.playing.trigger.pad == pad) && v.held(now)) {
-              held |= 1u << v.variation_step(m);
-            }
-          }
-          sink.variation(movement.spec().id, status.current->variation_step(m), held);
+        if (!m.on() || (m.kind() != module_kind::variation && m.kind() != module_kind::steps)) {
+          continue;
         }
+        // two fingers can reach different steps even on the same key.
+        const auto position = [&](const voice& v) {
+          if (m.kind() == module_kind::variation) {
+            return v.variation_step(m);
+          }
+          if (&v == status.current) {
+            return step_at(m);
+          }
+          control_values other;
+          return step_at(movement.read(other, stroke::shared, v.controls).values);
+        };
+        unsigned held = 0;
+        for (unsigned i = 0; i < notes.size(); ++i) {
+          const auto& v = notes[i];
+          if ((!pad || v.playing.trigger.pad == pad) && v.held(now)) {
+            held |= 1u << position(v);
+          }
+        }
+        sink.variation(movement.spec().id, position(*status.current), held);
       }
     }
     report_shared(loaded->output);

@@ -104,13 +104,16 @@ double target::envelope(
 }
 
 bool target::remembers_input() const noexcept {
-  return processes_motion(module->kind()) || triggered_contour(module->base);
+  return remembers_motion(module->kind()) || triggered_contour(module->base);
 }
 
 bool target::transforms_input() const noexcept {
-  return remembers_input() || module->kind() == module_kind::combine ||
-         (module->kind() == module_kind::contour &&
-          contour_mode(unsigned(module->base.mode())) == contour_mode::scan);
+  const auto kind = module->kind();
+  if (kind == module_kind::contour) {
+    const auto mode = contour_mode(unsigned(module->base.mode()));
+    return mode == contour_mode::scan || mode == contour_mode::trigger;
+  }
+  return processes_motion(kind) || kind == module_kind::combine;
 }
 
 double target::transform(const modulation_frame& frame, const part_clock* part) const noexcept {
@@ -121,6 +124,9 @@ double target::transform(const modulation_frame& frame, const part_clock* part) 
   const auto source = read(current, stroke::shared, frame, part);
   if (source.kind() == module_kind::combine) {
     return signal::combine(source.values);
+  }
+  if (source.kind() == module_kind::steps) {
+    return source.values[step_cells[step_at(source.values)]] * .01;
   }
   return signal::contour_level(
       drawing_as<contour_shape>(source.drawing), source.values.seek() * .01, contour_mode::scan
@@ -435,7 +441,7 @@ bool modulation_plan::schedule() {
     }
     const auto kind = nodes[i].spec().kind();
     if ((nodes[i].uses_part_clock || nodes[i].uses_stack) &&
-        (processes_motion(kind) || kind == module_kind::contour)) {
+        (remembers_motion(kind) || kind == module_kind::contour)) {
       nodes[i].memory = unsigned(memories.size());
       memories.push_back(nodes[i].spec().id);
     }

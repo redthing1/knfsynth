@@ -159,7 +159,17 @@ const tableModes = {
 const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key', rotate: 'Rotate' }
 const chordNotes = { all: 'All notes', lowest: 'Lowest', inner: 'Inner', highest: 'Highest' }
 const keyRoles = Object.fromEntries(Object.keys(chordNotes).map((key, i) => [key, i]))
-const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
+const stepSources = ['variation', 'steps']
+const stepCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
+const stepRow = (length, name, min, value) => ({
+  slots: number('Steps', length, 2, stepCells.length, '', 0, { step: 1 }),
+  ...Object.fromEntries(
+    stepCells.map((key, i) => [
+      key,
+      number(name + ' ' + (i + 1), value(i), min, 100, '%', 0, { digits: 1 })
+    ])
+  )
+})
 export const imprintStep = 4
 export const imprintBands = Array.from({ length: 25 }, (_, i) => ({
   key: 'band' + (i + 1),
@@ -849,13 +859,7 @@ const defs = {
   variation: {
     on: toggle,
     order: choice('By', Object.values(variationModes)),
-    slots: number('Steps', 2, 2, variationCells.length, '', 0, { step: 1 }),
-    ...Object.fromEntries(
-      variationCells.map((key, i) => [
-        key,
-        number('Offset ' + (i + 1), i % 2 ? 100 : -100, -100, 100, '%', 0, { digits: 1 })
-      ])
-    )
+    ...stepRow(2, 'Offset', -100, (i) => (i % 2 ? 100 : -100))
   },
   macro: { value: range('Value', 50) },
   route: {
@@ -1211,6 +1215,11 @@ const defs = {
     morph: { ...range('Morph'), detents: [50], hint: 'Input · low, band or high' },
     push: filterDrive(10),
     trim: filterTrim()
+  },
+  steps: {
+    on: toggle,
+    level: range('Input'),
+    ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100))
   }
 }
 const labels = {
@@ -1268,10 +1277,12 @@ const labels = {
   transport: 'Loop',
   follower: 'Follower',
   slew: 'Smooth',
-  hold: 'Sample & Hold'
+  hold: 'Sample & Hold',
+  steps: 'Steps'
 }
 const envelopes = ['env', 'contour']
-const motionProcessors = ['slew', 'hold']
+const timedProcessors = ['slew', 'hold']
+const motionProcessors = [...timedProcessors, 'steps']
 const modulators = [
   ...envelopes,
   'lfo',
@@ -1332,7 +1343,7 @@ function automatable(kind, key) {
   if (['main', 'transport', 'event'].includes(kind)) return false
   if (kind === 'part') return key === 'on'
   if (kind === 'repeat') return !['channel', 'length', 'accentLength'].includes(key)
-  return kind !== 'variation' || key !== 'slots'
+  return key !== 'slots' || !stepSources.includes(kind)
 }
 
 const bandEdges = [
@@ -1583,7 +1594,8 @@ export {
   phaseModes,
   variationModes,
   keyRoles,
-  variationCells,
+  stepCells,
+  stepSources,
   eqBands,
   eqShapes,
   tableModes,
@@ -1611,6 +1623,7 @@ export {
   modulators,
   motionTargets,
   motionProcessors,
+  timedProcessors,
   motionOutputs,
   bipolarSources,
   operations,

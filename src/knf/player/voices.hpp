@@ -94,7 +94,7 @@ struct voice_fade : gain_ramp {
 };
 
 // keep each row length in step across modulators, including live length edits.
-inline constexpr unsigned row_lengths = std::size(variation_cells) + 1;
+inline constexpr unsigned row_lengths = std::size(step_cells) + 1;
 using rotations = std::array<std::uint8_t, row_lengths>;
 
 struct voice {

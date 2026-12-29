@@ -23,7 +23,8 @@ import {
   vowelType,
   vowelControls,
   followScan,
-  variationCells
+  stepCells,
+  stepSources
 } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { chain } from './chain.js'
@@ -139,8 +140,8 @@ export function sourceRange(s, m, cache = new Map()) {
   if (m.on === 0 || (m.kind === 'follower' && !m.listen)) return [0, 0]
   if (cache.has(m)) return cache.get(m)
   if (m.kind === 'macro') return [m.value * 0.01, m.value * 0.01]
-  if (m.kind === 'variation') {
-    const offsets = variationCells.slice(0, m.slots).map((key) => m[key] * 0.01)
+  if (stepSources.includes(m.kind)) {
+    const offsets = stepCells.slice(0, m.slots).map((key) => m[key] * 0.01)
     return [Math.min(...offsets), Math.max(...offsets)]
   }
   if (scansContour(m)) {

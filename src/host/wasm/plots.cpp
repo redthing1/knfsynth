@@ -716,7 +716,7 @@ const float* follow(unsigned kind, unsigned samples, double seconds, double bpm)
       wave.buffer[i] = float(x);
       wave.buffer[i + samples] = float(detector.step(x));
     }
-  } else if (kind < unsigned(module_kind::count) && processes_motion(module_kind(kind))) {
+  } else if (kind < unsigned(module_kind::count) && remembers_motion(module_kind(kind))) {
     auto m = read(module_kind(kind));
     const drawing_data empty;
     player::motion_memory response;

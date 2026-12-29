@@ -14,6 +14,11 @@ namespace knf::player {
 constexpr unsigned input_count = std::size(ids::inputs);
 constexpr unsigned stack_slot = ids::stackIndex - ids::inputs[0];
 
+inline unsigned step_at(const control_values& m) noexcept {
+  const unsigned count = unsigned(m.slots());
+  return std::min(count - 1, unsigned(m.level() * count / 100));
+}
+
 inline bool triggered_contour(const control_values& m) noexcept {
   return m.kind() == module_kind::contour &&
          contour_mode(unsigned(m.mode())) == contour_mode::trigger;
