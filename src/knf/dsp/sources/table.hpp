@@ -229,8 +229,10 @@ public:
       prepare(*storage, slice.frames, m.width() > 0);
     } else if (storage && workspace && waves.interpolation() == table_mode::spectral) {
       // with no xy spread even members of a single key can share the row.
-      const unsigned slot = m.spread_x() || m.spread_y() ? shift.slot : 0;
-      const auto demand = taps(m.width() > 0);
+      const bool spread = m.spread_x() || m.spread_y();
+      const unsigned slot = spread ? shift.slot : 0;
+      const unsigned members = spread ? 1 : unsigned(m.unison());
+      const auto demand = members * taps(m.width() > 0);
       if (output != table_output::all && group.upper && !group.below) {
         periods = share<true>(*workspace, slot, slice.frames, demand);
       }

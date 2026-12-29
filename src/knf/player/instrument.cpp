@@ -468,8 +468,24 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     // render newest first. only measure the sounding voice that the
     // editor follows for each part, including the two sides of a key split.
     sounding_parts measured;
+    unsigned first_key = notes.size();
     for (unsigned n = notes.size(); n > 0; --n) {
       auto& note = notes[n - 1];
+
+      // only adjacent keys struck together can predict a shared scan.
+      // an earlier chord still releasing has its own playback position.
+      if (auto* scans = loaded->scans.get()) {
+        if (n == first_key) {
+          const auto origin = note.playing.origin();
+          --first_key;
+          while (first_key && notes[first_key - 1].start == note.start &&
+                 notes[first_key - 1].playing.origin() == origin) {
+            --first_key;
+          }
+        }
+        scans->keys_left = n - first_key;
+      }
+
       if (play_voice(note, time, measured)) {
         measured |= note.active;
       } else {

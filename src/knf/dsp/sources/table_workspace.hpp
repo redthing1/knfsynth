@@ -30,8 +30,7 @@ struct table_workspace {
 
   struct lane {
     motion last{};
-    unsigned uses{};
-    bool ready{};
+    bool shared{}, ready{};
   };
 
   static constexpr auto slots = std::tuple_size_v<oscillator_bank::heads>;
@@ -56,6 +55,7 @@ struct table_workspace {
   std::array<lane, slots> full, primary, group;
   const wavetable* owner{};
   bool split{};
+  unsigned keys_left{1};
 
   void clear() noexcept {
     owner = nullptr;
@@ -67,14 +67,17 @@ struct table_workspace {
       table_output output,
       unsigned slot,
       motion path,
-      unsigned taps,
+      unsigned taps_per_key,
       auto prepare
   ) noexcept {
     const bool separate = output != table_output::all;
     if (owner != &waves || split != separate) {
-      full = {};
-      primary = {};
-      group = {};
+      // a cold chord can share immediately. alternating drawings must
+      // show a matching read before spending work on an entire row.
+      const lane initial{.shared = !owner};
+      full.fill(initial);
+      primary.fill(initial);
+      group.fill(initial);
       owner = &waves;
       split = separate;
     }
@@ -96,18 +99,19 @@ struct table_workspace {
     auto& entry = lanes[slot];
     auto* data = samples.data() + start * quantum;
 
-    // matching keys can pair the selected rows during the attack. wait
-    // until the next slice to spend a full row on a sustained chord.
-    unsigned demand = 0;
+    // a per-key route can move every scan differently, even in a chord.
+    // after a miss, wait for a second reader on the same trajectory.
     if (entry.last != path) {
-      demand = entry.uses;
+      const bool shared = entry.shared;
       entry = {path};
-    } else if constexpr (selected) {
-      demand = entry.uses + 1;
+      if (!shared) {
+        return {};
+      }
+    } else {
+      entry.shared = true;
     }
-    ++entry.uses;
 
-    if (!entry.ready && demand * taps >= level.length + level.length / 3) {
+    if (!entry.ready && keys_left * taps_per_key >= level.length + level.length / 3) {
       prepare(data, level, width);
       entry.ready = true;
     }

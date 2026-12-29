@@ -250,6 +250,7 @@ void compare_scan(
 
 void shared_scan(const drawing_data& drawing) {
   auto m = defaults(module_kind::table);
+  m[param::unison] = 7;
   m[param::seek] = 77;
   m[param::row] = 44;
   m[param::warp] = 35;
@@ -317,10 +318,14 @@ void stacked_scan() {
   for (auto read :
        {table_output::all, table_output::split, table_output::remainder, table_output::all}) {
     const member_shift shift{.lane = .4, .read = read, .slot = table_workspace::slots - 1};
-    for (unsigned block = 0; block < 3; ++block) {
+    // the last four keys are still releasing under the new chord.
+    for (unsigned block = 0; block < 4; ++block) {
+      const unsigned keys = block == 3 ? 4 : 12;
       const unsigned count = block == 2 ? 23 : quantum;
       bool paired = false;
-      for (unsigned note = 0; note < 12; ++note) {
+      for (unsigned note = 0; note < keys; ++note) {
+        workspace->keys_left = keys - note;
+        const bool cold = !workspace->owner;
         // the highest members cross the first bandwidth boundary.
         const double step = .001 + .00025 * note;
         const render_slice slice{48000, step * 48000, 0, count};
@@ -332,6 +337,9 @@ void stacked_scan() {
         table_scan::scratch storage;
         table_scan reference(m, slice, pitch, shift, a);
         table_scan shared(m, slice, pitch, shift, b, &storage, workspace.get());
+        if (cold) {
+          CHECK(workspace->full[shift.slot].ready);
+        }
         if (read != table_output::all) {
           auto other = shift;
           other.read = table_output::group;
@@ -367,10 +375,10 @@ void stacked_scan() {
         compare_scan(reference, shared, storage, count, note);
       }
 
-      // the detached bands can share during the attack, before the full row is ready.
+      // the small group can still share when a full row would cost more.
       CHECK(paired == (read == table_output::remainder));
       if (block) {
-        CHECK(workspace->full[shift.slot].ready);
+        CHECK(workspace->full[shift.slot].ready == (keys == 12));
       }
       CHECK(workspace->primary[shift.slot].ready == (read != table_output::all));
       CHECK(workspace->group[shift.slot].ready == (read != table_output::all));
