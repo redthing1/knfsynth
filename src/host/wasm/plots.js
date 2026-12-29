@@ -5,6 +5,7 @@ import {
   limits,
   imprintBands,
   trailBands,
+  splitInputs,
   fields as patchFields,
   defs,
   followScan,
@@ -256,7 +257,8 @@ export function plots(api) {
   function responseGrid(kind, m, frequencies, rate, selected) {
     if (kind === 'convolve') writeCut(m.recording.samples, 1)
     bind()
-    set(kind, m)
+    const split = kind === 'phaser' && m.kind === 'parallel'
+    set(split ? m.kind : kind, m)
     const curve = new Float32Array(2 * frequencies.length)
     const delay = kind === 'phaser' ? new Float32Array(frequencies.length) : null
     const step = Math.floor(waveLimit / (delay ? 4 : 3))
@@ -265,7 +267,7 @@ export function plots(api) {
       const n = hz.length
       new Float32Array(buffer, api.plot_grid(), n).set(hz)
       const at = delay
-        ? api.phaser_curve(rate, n)
+        ? api.phaser_curve(rate, n, split)
         : kind === 'convolve'
           ? api.convolver_curve(rate, n, m.recording.rate)
           : api.eq_curve(rate, n, selected)
@@ -287,7 +289,11 @@ export function plots(api) {
   function filterStage(m, frequencies, key, rate, played) {
     if (m.kind === 'convolve') return { ...responseGrid(m.kind, m, frequencies, rate), depth: 0 }
     if (m.kind === 'eq') return { curve: eqCurve(m, frequencies, rate), depth: 0 }
-    if (m.kind === 'phaser') return { curve: phaserCurve(m, frequencies, rate).curve, depth: 0 }
+    if (
+      m.kind === 'phaser' ||
+      (m.kind === 'parallel' && splitInputs[m.type]?.id === 'stripes')
+    )
+      return { curve: phaserCurve(m, frequencies, rate).curve, depth: 0 }
     const type = set(m.kind, m)
     const curve = new Float64Array(frequencies.length * 2)
     let depth = 0
@@ -492,8 +498,9 @@ export function plots(api) {
     phaserCurve,
     phaserGrid(m, rate = 48000) {
       bind()
-      set('phaser', m)
-      const at = api.phaser_grid(rate) / 8
+      const split = m.kind === 'parallel'
+      set(split ? m.kind : 'phaser', m)
+      const at = api.phaser_grid(rate, split) / 8
       return Array.from(values.subarray(at + 1, at + 1 + values[at]))
     },
     filterReference,

@@ -15,7 +15,7 @@ import { insertButton, addPathButton, laneActions } from '../workspace/insert_ac
 import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
-import { branchInput, divider } from './division.js'
+import { branchInput, divider, stripeControl } from './division.js'
 
 function meters(lane) {
   const before = span('before')
@@ -183,6 +183,7 @@ function nestedSplit(m, tools) {
   const box = div(
     'nested-split parallel',
     divider(m),
+    stripeControl(m),
     div('returns nested-paths', lanes(m, tools)),
     mixer(m)
   )
@@ -251,7 +252,9 @@ function parallelPanel(stage, tools) {
       )
     : endpoint(stage, place, true)
   input.append(gap(), addPathButton(stage), tap(stage, 'input'))
-  return [input, paths, mixer(stage, endpoint(stage, place, false))]
+  const panels = [input]
+  if (!grouped) panels.push(stripeControl(stage))
+  return [...panels, paths, mixer(stage, endpoint(stage, place, false))]
 }
 
 export { parallelPanel }

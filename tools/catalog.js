@@ -8,6 +8,7 @@ import {
   colors,
   optionalPorts,
   contourModes,
+  splitInputs,
   referenceBpm,
   echoLimit,
   echoOffset,
@@ -129,6 +130,7 @@ enum class operation : unsigned { ${Object.keys(operations).join(', ')} };
 enum class contour_mode : unsigned { ${Object.keys(contourModes).join(', ')} };
 enum class repeat_start : unsigned { ${Object.keys(repeatStarts).join(', ')} };
 enum class table_mode : unsigned { ${Object.keys(tableModes).join(', ')} };
+enum class split_mode : unsigned { ${splitInputs.map((mode) => mode.id).join(', ')} };
 enum class phase_mode : unsigned { ${Object.keys(phaseModes).join(', ')} };
 enum class variation_order : unsigned { ${Object.keys(variationModes).join(', ')} };
 enum class key_role : unsigned { ${Object.keys(keyRoles).join(', ')} };

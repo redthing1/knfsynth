@@ -33,16 +33,20 @@ test('Splits rejoin at unity while moving, changing modes and switching back to 
   const post = same(197)
   for (const [type, frames] of [
     [1, 314],
+    [5, 101],
+    [5, 527],
     [2, 23],
     [4, 381],
     [3, 361],
     [4, 23],
     [0, 453],
     [4, 13],
+    [5, 21],
     [3, 295],
     [2, 197],
     [4, 371],
     [1, 123],
+    [5, 312],
     [0, 170]
   ]) {
     chain.divide(p, split, type)
@@ -170,6 +174,9 @@ test('Changing the split mode parks the other controls without losing their sett
   assert.equal(need('cut'), 'Bands')
   assert.equal(need('window'), 'Attack')
   assert.equal(need('every'), undefined)
+  assert.equal(need('q'), 'Stripes')
+  chain.divide(p, stage, 5)
+  for (const key of ['cut', 'spread', 'q', 'notches']) assert.equal(need(key), undefined)
   chain.divide(p, stage, 2)
   assert.equal(need('every'), 'Cycles')
   assert.equal(need('window'), undefined)
@@ -181,6 +188,8 @@ test('Only a static division has a common scalar filter response', () => {
   const p = source()
   const split = insert(p, null, 'parallel', { type: 1 })
   const f = insert(p, split.lanes[0], 'filter')
+  assert.ok(filterPath(p, f))
+  chain.divide(p, split, 5)
   assert.ok(filterPath(p, f))
   for (const type of [2, 3, 4]) {
     chain.divide(p, split, type)

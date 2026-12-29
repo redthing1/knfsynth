@@ -41,8 +41,8 @@ export function requires(s, m, key) {
   if (m.kind === 'drive' && driveHarmonics.includes(key) && s.val(m, 'type') !== chebyshevDrive)
     return defs.drive.type.options[chebyshevDrive]
   if (m.kind === 'parallel') {
-    const target = splitInputs.find(({ control }) => control === key)
-    if (target && target !== splitInputs[s.val(m, 'type')]) return target.name
+    const has = (d) => d.controls?.includes(key)
+    if (!has(splitInputs[s.val(m, 'type')])) return splitInputs.find(has)?.name
   }
   if (m.kind === 'contour') {
     if (key === 'seek' && !drivenContour(m)) return 'Scan or Trigger'

@@ -13,6 +13,37 @@
 .knf .count-setting .kf-number {
   --knf-number-width: 28px;
 }
+.knf .stripe-control {
+  flex: none;
+  gap: 8px;
+  padding: 2px 10px 5px;
+}
+.stripe-control .plot {
+  --grid-y: 0;
+  height: 40px;
+  min-height: 0;
+}
+.stripe-curve :is(.gaps, .stripes) {
+  stroke: none;
+  fill-opacity: 0.23;
+}
+.stripe-curve .stripes {
+  fill: var(--knf-gold);
+}
+.stripe-curve .gaps {
+  fill: var(--knf-blue);
+}
+.stripe-curve .centre {
+  stroke: var(--knf-ink);
+  stroke-width: 1px;
+  stroke-dasharray: 2 3;
+}
+.knf .path-chain .kf-btn[data-stripe='1'] {
+  background-color: color-mix(in srgb, var(--knf-key), var(--knf-gold) 21%);
+}
+.knf .path-chain .kf-btn[data-stripe='2'] {
+  background-color: color-mix(in srgb, var(--knf-key), var(--knf-blue) 21%);
+}
 .knf .count-label {
   font-size: var(--knf-compact);
   color: var(--knf-muted);
@@ -153,11 +184,11 @@
     gap: 2px;
   }
   .knf .return-strip:has(.split-choice:not([hidden])) .path-name {
-    flex-basis: 58px;
+    flex-basis: clamp(42px, 100cqw - 330px, 58px);
   }
   .knf .path-chain:has(.split-choice:not([hidden]) + .flow-step) > .add-insert {
     font-size: 0;
-    width: 21px;
+    width: 19px;
     gap: 0;
     padding-inline: 0;
     justify-content: center;

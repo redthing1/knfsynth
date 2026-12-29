@@ -340,9 +340,9 @@ float* plot_grid() KNF_EXPORT(plot_grid) {
   return wave.buffer.data();
 }
 
-const double* phaser_grid(double rate) KNF_EXPORT(phaser_grid) {
+const double* phaser_grid(double rate, bool split) KNF_EXPORT(phaser_grid) {
   static std::array<double, 2 * dsp::phaser_bank::limit> grid;
-  const dsp::phaser_bank bank(read(module_kind::phaser), rate);
+  const dsp::phaser_bank bank(read(split ? module_kind::parallel : module_kind::phaser), rate);
   grid[0] = 2 * bank.count - 1;
   for (unsigned i = 1; i < 2 * bank.count; ++i) {
     grid[i] = bank.crossing(i);
@@ -378,11 +378,11 @@ const float* convolver_curve(double rate, unsigned count, double input_rate) KNF
   return out;
 }
 
-const float* phaser_curve(double rate, unsigned count) KNF_EXPORT(phaser_curve) {
+const float* phaser_curve(double rate, unsigned count, bool split) KNF_EXPORT(phaser_curve) {
   if (count > wave.buffer.size() / 4 || rate < dsp::minimum_rate || rate > dsp::maximum_rate) {
     return nullptr;
   }
-  const dsp::phaser_bank bank(read(module_kind::phaser), rate);
+  const dsp::phaser_bank bank(read(split ? module_kind::parallel : module_kind::phaser), rate);
   auto* out = wave.buffer.data() + count;
   for (unsigned i = 0; i < count; ++i) {
     const auto [value, delay] = bank.at(wave.buffer[i]);

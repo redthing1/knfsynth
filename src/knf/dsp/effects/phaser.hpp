@@ -26,7 +26,7 @@ struct phaser_bank {
 
   std::array<section, limit> sections;
   unsigned count;
-  double mix, rate;
+  double mix, rate, polarity;
 
   phaser_bank(const control_values&, double rate) noexcept;
   response at(double hz) const noexcept;

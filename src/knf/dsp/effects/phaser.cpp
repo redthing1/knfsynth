@@ -4,7 +4,13 @@ namespace knf::dsp {
 
 phaser_bank::phaser_bank(const control_values& m, double sample_rate) noexcept
     : count(unsigned(std::clamp(m.notches(), 1., double(limit)))), mix(.01 * m.mix()),
-      rate(sample_rate) {
+      rate(sample_rate), polarity(1) {
+  // The difference at half mix selects the frequencies that the usual
+  // sum rejects. The split handles its own dry/wet mix after the join.
+  if (m.kind() == module_kind::parallel) {
+    mix = .5;
+    polarity = -1;
+  }
   // Q = 1/2 recovers a pair of identical first-order sections. Increase
   // it to pull the rotation into a narrower range around each frequency.
   const double q = std::exp2(.05 * m.q() - 2);
@@ -20,7 +26,7 @@ phaser_bank::phaser_bank(const control_values& m, double sample_rate) noexcept
 phaser_bank::response phaser_bank::at(double hz) const noexcept {
   const double w = signal::tau * std::min(hz / rate, .5);
   const double c = std::cos(w), s = std::sin(w);
-  std::complex<double> wet = 1;
+  std::complex<double> wet = polarity;
   double delay = 0;
   for (unsigned i = 0; i < count; ++i) {
     const auto [tuning, focus] = sections[i];
@@ -96,7 +102,7 @@ void phaser::run(
       wet += cell.level * x;
     }
     signal::smooth(mix, target.mix, speed);
-    audio[j] = float(audio[j] + mix * (wet - audio[j]));
+    audio[j] = float(audio[j] + mix * (target.polarity * wet - audio[j]));
     if (!tap.empty()) {
       tap[j] = float(wet);
     }

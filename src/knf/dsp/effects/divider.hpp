@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/cycle_gate.hpp"
+#include "knf/dsp/effects/phaser.hpp"
 #include "knf/dsp/follower.hpp"
 
 #include <complex>
@@ -14,14 +15,16 @@ class divider {
   std::array<double, 2> low{};
   follower envelope;
   cycle_gate cycles;
+  std::array<phaser, 2> stripes;
   double cutoff{}, amount{};
-  using weights = std::array<double, 4>;
+  using weights = std::array<double, unsigned(port(module_kind::parallel, "type")->maximum)>;
   weights blend{};
   bool ready{};
 
 public:
   void widen() noexcept {
     low[1] = low[0];
+    stripes[1] = stripes[0];
   }
 
   // All branches read the same division, even when only one is audible.

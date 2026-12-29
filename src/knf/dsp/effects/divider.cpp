@@ -66,22 +66,22 @@ bool divider::render(
     buffers first,
     buffers second
 ) noexcept {
-  const auto type = unsigned(m.type());
-  const double divided = type ? 1 : 0;
+  const auto type = split_mode(unsigned(m.type()));
+  const double divided = type == split_mode::copy ? 0 : 1;
   if (!ready) {
     amount = divided;
     ready = true;
   }
-  if (!type && !amount) {
+  if (!divided && !amount) {
     return false;
   }
 
   // the default pair fades from copies at 50% to complementary paths
   // at 100%. keep that ramp independent of edits between split modes.
   weights target = blend;
-  if (type) {
+  if (divided) {
     target = {};
-    target[type - 1] = 1;
+    target[unsigned(type) - 1] = 1;
     if (blend == weights{}) {
       blend = target;
     }
@@ -95,15 +95,26 @@ bool divider::render(
   }
   const double speed = signal::response_step(rate, 3);
   const double step = 2 * signal::switch_step(rate);
-  if (type == 2 || blend[1]) {
+  const auto& [bands, hit, mid, picked, stripe] = blend;
+  if (type == split_mode::attack || hit) {
     envelope.transient(m.window(), 64, rate);
+  }
+  // Borrow the first output as scratch for the phase bank. The residual
+  // is formed after the mode fade so interrupted edits still cancel.
+  const bool striped = type == split_mode::stripes || stripe;
+  if (striped) {
+    const phaser_bank bank(m, rate);
+    for (unsigned ch = 0; ch < input.size(); ++ch) {
+      std::span<float> work{first[ch]->data(), frames};
+      std::copy_n(input[ch]->data(), frames, work.data());
+      stripes[ch].run(bank, work);
+    }
   }
   for (unsigned i = 0; i < frames; ++i) {
     amount = std::clamp(divided, amount - step, amount + step);
     if (blend != target) {
       approach(blend, target, step);
     }
-    const auto [bands, hit, mid, picked] = blend;
     const double scale = 1 / (1 + amount);
     const double left = (*input.front())[i], right = (*input.back())[i];
     const double centre = .5 * (left + right);
@@ -115,6 +126,9 @@ bool divider::render(
     for (unsigned ch = 0; ch < input.size(); ++ch) {
       const double x = (*input[ch])[i];
       double a = fraction * x + mid * centre;
+      if (stripe) {
+        a += stripe * (*first[ch])[i];
+      }
       if (bands) {
         // A trapezoidal one-pole and its residual sum to the original
         // waveform, including while the split point is moving.
@@ -130,14 +144,17 @@ bool divider::render(
   if (!amount) {
     blend = {};
   }
-  if (!blend[1]) {
+  if (!hit) {
     envelope = {};
   }
-  if (!blend[3] && cycles.active()) {
+  if (!picked && cycles.active()) {
     cycles = {};
   }
+  if (striped && !stripe) {
+    stripes = {};
+  }
   for (auto& z : low) {
-    if (!blend[0] || std::abs(z) < 1e-20) {
+    if (!bands || std::abs(z) < 1e-20) {
       z = 0;
     }
   }

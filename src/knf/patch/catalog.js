@@ -412,12 +412,24 @@ const swing = number('Swing', 0, -48, 48, '%', 0, { step: 1 })
 const mixers = ['parallel', 'groups']
 const mixControls = { on: toggle, mix: range('Mix', 100) }
 const transientWindow = time('Window', 26, 200, 2)
+const phaseBands = (spread, focus, name, count) => ({
+  spread: number('Spread', spread, 0, 6, 'oct', 6, { digits: 2 }),
+  q: { ...range('Focus', focus), hint: 'Concentrate the delay near each centre' },
+  notches: number(name, count, 1, 24, '', 0, { step: 1 })
+})
 export const splitInputs = [
-  { name: 'Copy' },
-  { name: 'Bands', ports: ['Low', 'High'], control: 'cut' },
-  { name: 'Attack', ports: ['Attack', 'Body'], control: 'window' },
-  { name: 'Mid/Side', ports: ['Mid', 'Side'] },
-  { name: 'Cycles', ports: ['Alternate cycles', 'Other cycles'], control: 'every' }
+  { id: 'copy', name: 'Copy', linear: true },
+  { id: 'bands', name: 'Bands', ports: ['Low', 'High'], controls: ['cut'], linear: true },
+  { id: 'attack', name: 'Attack', ports: ['Attack', 'Body'], controls: ['window'] },
+  { id: 'mid_side', name: 'Mid/Side', ports: ['Mid', 'Side'] },
+  { id: 'cycles', name: 'Cycles', ports: ['Alternate cycles', 'Other cycles'], controls: ['every'] },
+  {
+    id: 'stripes',
+    name: 'Stripes',
+    ports: ['Stripes', 'Gaps'],
+    controls: ['cut', 'spread', 'q', 'notches'],
+    linear: true
+  }
 ]
 
 const partialLimit = 128
@@ -842,6 +854,7 @@ const defs = {
     ...mixControls,
     type: choice('Divide', splitInputs.map((d) => d.name)),
     cut: hz('Split', 620),
+    ...phaseBands(5, 60, 'Count', 5),
     window: transientWindow,
     every: number('Every', 2, 2, 8, '', 6, { step: 1, hint: 'Count cycles between picks' })
   },
@@ -1078,9 +1091,7 @@ const defs = {
   phaser: {
     on: toggle,
     cut: hz('Centre', 800),
-    spread: number('Spread', 1.5, 0, 6, 'oct', 6, { digits: 2 }),
-    q: { ...range('Focus', 20), hint: 'Concentrate the delay near each centre' },
-    notches: number('Notches', 3, 1, 24, '', 0, { step: 1 }),
+    ...phaseBands(1.5, 20, 'Notches', 3),
     mix: { ...range('Mix', 50), detents: [50], hint: '50% notches · 100% dispersion' }
   },
   diffuser: {
@@ -1227,7 +1238,7 @@ const optionalPorts = {
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
   hold: ['gap'],
   follower: ['type', 'window'],
-  parallel: ['type', 'cut', 'window', 'every'],
+  parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],
   lane: ['input', 'invert'],
   room: ['bloom', 'motion', 'position', 'distance', 'balance', 'bassTime', 'bassFreq', 'dampFreq'],
   take: ['seek', ...grainFields, 'orbitSpan'],
