@@ -77,7 +77,7 @@ class side : public reader {
   void connection(value, route&, module_kind);
 
   void read_pads(value, patch&);
-  void inserts(value, patch&, part* owner = nullptr);
+  void inserts(value, patch&, unsigned limit, part* owner = nullptr);
   void layers(value, patch&);
   void modulations(value, patch&);
   void graph(value, patch&, assignments*);

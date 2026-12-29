@@ -169,6 +169,12 @@ export function plots(api) {
       )
       bind()
       if (!ok) throw Error('Invalid oscillator input')
+      for (const fx of source.modFx || []) {
+        if (fx.kind === 'body') writeModes(fx.modes)
+        const added = api.wave_effect(set(fx.kind, fx))
+        bind()
+        if (!added) throw Error('Invalid modulation insert')
+      }
     }
     for (const wire of inputs) {
       if (wire.kind !== 'wire') continue
@@ -220,12 +226,15 @@ export function plots(api) {
     return new Float64Array(buffer, api.levels(), limits.harmonics)
   }
 
-  function resonances(m, key = 60, partner = false) {
-    set('body', m)
-    const { levels, cents, lengths } = m.modes
+  function writeModes({ levels, cents, lengths }) {
     modes[0].set(levels)
     modes[1].set(cents)
     modes[2].set(lengths)
+  }
+
+  function resonances(m, key = 60, partner = false) {
+    set('body', m)
+    writeModes(m.modes)
     return modeList(api.resonances(key, partner), limits.modes)
   }
 

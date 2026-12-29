@@ -708,6 +708,14 @@ void amp_branches() {
     return audio;
   };
 
+  // both filters read the processed source. its own tap stays dry, even
+  // though the first filter is before the envelope and the second after it.
+  const auto plain = data;
+  layer.sources[0].mod_fx.emplace_back(module_spec{module_kind::drive, 11});
+  CHECK(play(data, 3) == play(plain, 3));
+  CHECK(play(data, 11) != play(plain, 3));
+  CHECK(play(data, 4) != play(plain, 4));
+
   // grouping the source and nesting the first filter in a parallel path
   // must leave both the output and each side's delayed FM clock intact.
   const auto direct = data;
@@ -728,6 +736,30 @@ void amp_branches() {
   CHECK(program::prepare(data));
   layer.pre_amp = 3;
   CHECK(!program::prepare(data));
+}
+
+void modulation_width() {
+  auto data = fixture::simple_patch();
+  auto& layer = data.parts[0];
+  auto& driver = layer.sources.emplace_back(module_spec{module_kind::osc, 4});
+  driver.module.base[param::level] = 0;
+  driver.module.base[param::pan] = 100;
+  driver.mod_fx.emplace_back(module_spec{module_kind::drive, 5});
+  layer.wires.push_back({module_spec(module_kind::wire, 6), 4, 3});
+
+  // a panned, inaudible driver opens both channels in the part. moving
+  // its mono processor onto the carrier must keep the sound centred.
+  instrument player(48000);
+  player.install(program::prepare(data));
+  player.note_on({1, 60, 105});
+  block audio;
+  audio.render(player);
+  for (unsigned i = 0; i < 3; ++i) {
+    layer.inserts.swap(driver.mod_fx);
+    player.install(program::prepare(data), false);
+    audio.render(player);
+    CHECK(!audio.silent() && audio.left == audio.right);
+  }
 }
 
 void amp_tap() {
@@ -977,6 +1009,7 @@ void check_instrument() {
   silent_motion();
   amp_position();
   amp_branches();
+  modulation_width();
   amp_tap();
   for (auto kind : {module_kind::echo, module_kind::chorus, module_kind::room}) {
     wet_tap(kind);

@@ -1,5 +1,6 @@
 #include "host/wasm/waveform.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/player/inserts.hpp"
 #include "knf/player/wiring.hpp"
 
 #include <algorithm>
@@ -12,12 +13,14 @@ struct channel {
   dsp::table_heads heads;
   dsp::harmonic_state harmonics;
   dsp::source_input modulation;
+  std::vector<player::insert> mod_fx;
 };
 
 } // namespace
 
 bool waveform::input(unsigned index, node_id follows, module_spec source) {
   if (!index) {
+    effect_count = 0;
     sources.clear();
     wires.clear();
   }
@@ -29,6 +32,19 @@ bool waveform::input(unsigned index, node_id follows, module_spec source) {
   // id 1 is the carrier, zero is a pitch reference with no sound in the trace.
   source.id = index + 2;
   sources.emplace_back(std::move(source), 0, follows);
+  return true;
+}
+
+bool waveform::effect(module_spec processor) {
+  if (sources.empty() || effect_count == limits::chain || !is_mod_effect(processor.kind())) {
+    return false;
+  }
+  processor.id = limits::chain + limits::routes + effect_count + 1;
+  if (!processor.valid()) {
+    return false;
+  }
+  ++effect_count;
+  sources.back().mod_fx.emplace_back(std::move(processor));
   return true;
 }
 
@@ -109,6 +125,16 @@ const float* waveform::render(
   const auto samples =
       spectrum ? peaks.prepare(rate, frequency, width) : std::span(buffer).first(length);
   std::vector<channel> channels(order.size());
+  for (unsigned i = 0; i < order.size(); ++i) {
+    auto& chain = channels[i].mod_fx;
+    for (const auto& stage : order[i].node->mod_fx) {
+      auto& effect = chain.emplace_back(stage.module, 1);
+      effect.processor.prepare(stage.module.kind(), 1);
+    }
+  }
+
+  player::insert_renderer<1> mono;
+  const double key = hz > 0 ? 69 + 12 * std::log2(hz / 440) : 60;
   dsp::noise_source noise;
   dsp::source_output block;
   dsp::pulse_spectrum pulses;
@@ -143,6 +169,14 @@ const float* waveform::render(
               model, slice, input, block, {.harmonics = spectrum, .pulses = &pulses}
           );
         }
+      }
+      if (!state.mod_fx.empty() && m.on()) {
+        player::insert_renderer<1>::block io{{&block.audio}, {}, 0, frames, rate, key};
+        io.before_amp = true;
+        mono.process(state.mod_fx, io, {.measure = false}, [](const player::target& control) {
+          const auto& spec = control.spec();
+          return module_view{spec.base, spec.drawing};
+        });
       }
       for (const auto& wire : outputs) {
         channels[*wire.to].modulation.add(block, m, wire.settings->base, slice);

@@ -328,10 +328,10 @@ activity renderer::render(
         time.bpm,
         time.now + skip
     };
-    const bool raw = generate(layer, note, local, listen, source_time, audio);
+    const bool raw = generate(layer, note, local, listen, source_time, pitch, audio);
     if (audio.stereo && !timing.stereo) {
       // once widened the note stays stereo while the two tails can differ.
-      for (auto& effect : layer.inserts) {
+      for (auto& effect : layer.mix_inserts()) {
         effect.widen(note.slot);
       }
       for (auto& copy : layer.copies) {
@@ -351,7 +351,7 @@ activity renderer::render(
       }
     }
     capture = raw || processed;
-    // raw source audition precedes its level control. paths already carry that gain.
+    // both the source and its modulation outlet precede level and pan.
     audio.apply_envelope(amp, time, skip, age, gate, raw ? .72 : double(processed));
     if (listen_amp && !listen.outlet) {
       // the amp tap follows the delayed onset and stops before any effect tails.

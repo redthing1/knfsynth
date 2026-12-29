@@ -7,16 +7,6 @@
 
 namespace knf {
 
-struct generator {
-  module_spec module;
-  node_id output{};  // the audible signal can take a different path before the amp
-  node_id follows{}; // zero tunes from the played note
-  std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
-  bool parked_oscillator{};
-  node_id trigger_from{};
-  bool parked_contact{};
-};
-
 struct audio_wire {
   module_spec settings{module_kind::wire};
   node_id from{}, to{};
@@ -33,6 +23,17 @@ struct insert_stage {
 };
 
 using insert_chain = std::vector<insert_stage>;
+
+struct generator {
+  module_spec module;
+  node_id output{};  // the audible signal can take a different path before the amp
+  node_id follows{}; // zero tunes from the played note
+  std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
+  bool parked_oscillator{};
+  node_id trigger_from{};
+  bool parked_contact{};
+  insert_chain mod_fx{}; // shared by audio-rate consumers, before level and pan
+};
 
 struct group_send {
   module_spec settings;

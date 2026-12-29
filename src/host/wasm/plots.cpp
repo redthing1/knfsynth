@@ -1031,6 +1031,19 @@ bool wave_input(
   return wave.input(index, follows, oscillator(module_kind(kind), id, rows));
 }
 
+bool wave_effect(unsigned kind) KNF_EXPORT(wave_effect) {
+  if (kind >= unsigned(module_kind::count)) {
+    return false;
+  }
+  const auto model = module_kind(kind);
+  module_spec processor(model);
+  processor.base = read(model);
+  if (model == module_kind::body) {
+    processor.drawing = make_drawing(modes);
+  }
+  return wave.effect(std::move(processor));
+}
+
 bool wave_link(node_id from, node_id to) KNF_EXPORT(wave_link) {
   return wave.connect(from, to, read(module_kind::wire));
 }

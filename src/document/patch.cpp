@@ -27,6 +27,13 @@ bool parked(value item, auto accepts) {
   }
   return false;
 }
+
+// a modulation outlet is a serial path. parked models must also be safe to
+// play before subsequent sources and their filter driver taps are ready.
+bool mod_effect(value item) {
+  return is_mod_effect(kind_of(item)) && !get(item, "driver") && !get(item, "listen") &&
+         !get(item, "lanes") && !get(item, "fx");
+}
 } // namespace
 
 node_id side::pad_id(value item) {
@@ -76,8 +83,7 @@ void side::read_pads(value data, patch& sound) {
   });
 }
 
-void side::inserts(value data, patch& sound, part* owner) {
-  unsigned limit = owner ? limits::chain : limits::bus;
+void side::inserts(value data, patch& sound, unsigned limit, part* owner) {
   // count the whole tree against one chain budget, including the returns.
   const auto read = [&](const auto& self, value rows, insert_chain& output) -> void {
     list(rows, limit, "Invalid inserts", [&](value item) {
@@ -136,6 +142,7 @@ void side::layers(value data, patch& sound) {
       check(c.vel_low() <= c.vel_high() && c.key_low() <= c.key_high(), "Invalid part range");
     }
 
+    unsigned remaining = limits::chain;
     list(get(row, "sources"), limits::chain, "Invalid sources", [&](value src) {
       check(
           !get(src, "to") && !get(src, "link") && !get(src, "depth"),
@@ -151,6 +158,19 @@ void side::layers(value data, patch& sound) {
       if (const auto band = get(src, "bandOutput")) {
         source.band_output = reference(band, true);
       }
+      if (const auto fx = get(src, "modFx")) {
+        constexpr auto reason = "Invalid modulation inserts";
+        list(fx, remaining, reason, [&](value item) {
+          --remaining;
+          check(mod_effect(item), reason);
+          if (const auto parked = get(item, "variants")) {
+            fields(parked, reason, [&](text, value model) {
+              check(mod_effect(model), reason);
+            });
+          }
+          source.mod_fx.emplace_back(member(item, &layer));
+        });
+      }
     });
     if (auto wires = get(row, "wires")) {
       list(wires, limits::routes, "Invalid oscillator connections", [&](value item) {
@@ -161,7 +181,7 @@ void side::layers(value data, patch& sound) {
         );
       });
     }
-    inserts(get(row, "fx"), sound, &layer);
+    inserts(get(row, "fx"), sound, remaining, &layer);
     if (const auto before = get(row, "preAmp")) {
       layer.pre_amp = integer(before, limits::chain, "Invalid amp position");
     }
@@ -180,7 +200,7 @@ void side::layers(value data, patch& sound) {
   });
   check(used == pads, "Invalid pad without parts");
 
-  inserts(get(data, "bus"), sound);
+  inserts(get(data, "bus"), sound, limits::bus);
   sound.output = module(get(data, "main"));
 }
 

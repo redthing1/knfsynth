@@ -42,7 +42,7 @@ const transpose = (name, limit, digits = 2) =>
 const audioLinks = [
   { id: 'phase', name: 'Phase mod', short: 'PM', range: 0.89, unit: 'cycles' },
   { id: 'frequency', name: 'Linear FM', short: 'FM', range: 1650, unit: 'Hz' },
-  { id: 'sync', name: 'Hard sync', short: 'Sync' },
+  { id: 'sync', name: 'Hard sync', short: 'Sync', clock: true },
   { id: 'ring', name: 'Ring mod', short: 'Ring' },
   { id: 'indexed', name: 'Indexed FM', short: 'FM×', range: 8, unit: '×' }
 ]
@@ -1362,6 +1362,8 @@ const effectTaps = {
   trails: [...menuTaps.trails, ...trailBands.map(({ name }) => name.toLowerCase())],
   echo: [...menuTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())]
 }
+// modulation takes the centre channel before level and pan.
+export const modEffects = voiceEffects.filter((kind) => !stereoEffects.includes(kind))
 const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))
 const effects = [...voiceEffects, ...sharedEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)

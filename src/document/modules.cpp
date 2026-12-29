@@ -147,6 +147,7 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
       spec.kind() == module_kind::part || !get(data, "preAmp"), "Amp position belongs to a part"
   );
   check(spec.kind() == module_kind::take || !get(data, "triggerFrom"), "Invalid trigger input");
+  check(is_source(spec.kind()) || !get(data, "modFx"), "Modulation inserts need a source");
   for (const auto& info : ports(spec.kind())) {
     const auto item = get(data, info.key);
     if (!item && info.optional) {
@@ -221,7 +222,11 @@ void side::variants(node_id identity, value alternatives, const player::modulati
         )) {
       return;
     }
-    if (!check(reference(get(data, "id")) == identity && !get(data, "variants"), reason)) {
+    if (!check(
+            reference(get(data, "id")) == identity && !get(data, "variants") &&
+                !get(data, "modFx"),
+            reason
+        )) {
       return;
     }
 

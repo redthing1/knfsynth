@@ -30,7 +30,9 @@ unsigned input_layout::slot(node_id id) const noexcept {
   return it == lanes.end() ? 0 : 1 + unsigned(it - lanes.begin());
 }
 
-bool program::build_chain(insert_chain& stages, path* owner) {
+bool program::build_chain(
+    insert_chain& stages, path* owner, std::span<const wired_source> wiring
+) {
   // lay out a subtree in playing order. its extent lets the player skip it
   // or pass it to a branch without following names, allocating or sorting.
   struct location {
@@ -41,6 +43,19 @@ bool program::build_chain(insert_chain& stages, path* owner) {
   std::array<location, std::max(limits::chain, limits::bus)> order;
   const auto limit = owner ? limits::chain : limits::bus;
   unsigned count = 0;
+
+  // source inserts share the part's processor budget and lifetimes. only the
+  // steps from the mixer onward belong to the audible signal and its tails.
+  for (const auto& input : wiring) {
+    for (auto& stage : input.node->mod_fx) {
+      if (count == limit || !is_mod_effect(stage.module.kind()) || stage.driver ||
+          !stage.children.empty()) {
+        return false;
+      }
+      order[count++] = {&stage, 1};
+    }
+  }
+  const unsigned mix = count;
   const auto visit = [&](const auto& self, insert_chain& chain, bool lanes) -> bool {
     for (auto& stage : chain) {
       const auto kind = stage.module.kind();
@@ -50,7 +65,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
         return false;
       }
       if (kind == module_kind::groups) {
-        if (&chain != &stages || (owner && count != 0) || stage.children.empty()) {
+        if (&chain != &stages || (owner && count != mix) || stage.children.empty()) {
           return false;
         }
       }
@@ -73,6 +88,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
 
   if (owner) {
     // the source mixer always precedes the amp. cross each parallel as one step.
+    owner->mix_index = owner->amp_index = mix;
     const unsigned mixer = owner->inputs.initial != 0;
     if (owner->data.pre_amp > stages.size() - mixer) {
       return false;
@@ -98,7 +114,7 @@ bool program::build_chain(insert_chain& stages, path* owner) {
     }
     if (model.kind() == module_kind::groups) {
       effect.input_offset = assigned;
-      effect.additive = i != 0;
+      effect.additive = i != mix;
       assigned += unsigned(stage.children.size());
     }
     if (stage.driver) {
@@ -122,6 +138,15 @@ bool program::build_chain(insert_chain& stages, path* owner) {
       return false;
     }
     index.at(model.id).processor = &effect;
+  }
+
+  if (mix) {
+    auto prefix = std::span(plan).first(mix);
+    for (unsigned i = 0; i < wiring.size(); ++i) {
+      const auto size = wiring[i].node->mod_fx.size();
+      owner->sources[i].mod_fx = prefix.first(size);
+      prefix = prefix.subspan(size);
+    }
   }
   return true;
 }
@@ -241,7 +266,7 @@ bool program::build_path(part& layer) {
     result.sources[link.from].emits_triggers = true;
     result.sources[link.to].trigger_from = link.from;
   }
-  return build_outputs(layer, result) && build_chain(layer.inserts, &result);
+  return build_outputs(layer, result) && build_chain(layer.inserts, &result, plan.audio);
 }
 
 void path::reset() noexcept {

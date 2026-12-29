@@ -402,14 +402,14 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
     // a processor moved from a wider part can have a tail in each channel.
     // decide the layout before inheriting any of this part's processors.
-    for (const auto& effect : path.inserts) {
+    for (const auto& effect : path.mix_inserts()) {
       const auto* old = previous(effect.controls.spec().id, before);
       if (!old || !old->processor || old->owner == (amp ? amp->owner : nullptr)) {
         continue;
       }
       for (unsigned slot = 0; slot < sounding.size(); ++slot) {
         if (sounding[slot]) {
-          path.timing[slot].stereo |= old->owner->timing[slot].stereo;
+          path.timing[slot].stereo |= old->owner->stereo_at(*old->processor, slot);
         }
       }
     }
@@ -432,8 +432,8 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
           auto* live = prior && old->owner->can_resume(*prior, note.slot) ? prior : nullptr;
           const bool inherited =
               transfer_insert(effect, live, note.slot, settings, parent != id);
-          if (inherited && path.timing[note.slot].stereo &&
-              !old->owner->timing[note.slot].stereo) {
+          if (inherited && path.stereo_at(effect, note.slot) &&
+              !old->owner->stereo_at(*prior, note.slot)) {
             effect.widen(note.slot);
           }
           // moving a ringing insert can give an untouched part an audible tail.

@@ -43,6 +43,7 @@ struct source_route {
 };
 
 struct voice;
+struct insert;
 
 struct oscillator_output {
   target controls;
@@ -60,6 +61,7 @@ struct source {
   std::vector<dsp::source_copy> copies;
   bool copy_band{};
   std::optional<unsigned> tap;
+  std::span<insert> mod_fx;
   dsp::source_voices voices;
 
   explicit source(const module_spec& spec) : controls(spec) {}
@@ -180,7 +182,7 @@ struct path {
   std::vector<source> sources;
   std::vector<source_link> tuning;
   input_layout inputs;
-  unsigned taps{}, amp_index{};
+  unsigned taps{}, mix_index{}, amp_index{};
   bool stereo_inserts{};
   std::vector<insert> inserts;
 
@@ -190,12 +192,21 @@ struct path {
     return {data.pad, rule && rule->settings.base.on() ? rule->settings.id : 0};
   }
 
+  std::span<insert> mix_inserts() noexcept {
+    return std::span(inserts).subspan(mix_index);
+  }
+
   std::span<insert> inserts_before_amp() noexcept {
-    return std::span(inserts).first(amp_index);
+    return mix_inserts().first(amp_index - mix_index);
   }
 
   std::span<insert> inserts_after_amp() noexcept {
     return std::span(inserts).subspan(amp_index);
+  }
+
+  bool stereo_at(const insert& effect, unsigned slot) const noexcept {
+    // the modulation outlets stay mono even after the part widens.
+    return timing[slot].stereo && &effect >= inserts.data() + mix_index;
   }
 
   bool can_resume(const insert& effect, unsigned slot) const noexcept {
@@ -258,7 +269,9 @@ class program {
   bool build();
   bool build_path(part&);
   bool build_outputs(part&, path&);
-  bool build_chain(insert_chain&, path* owner = nullptr);
+  bool build_chain(
+      insert_chain&, path* owner = nullptr, std::span<const wired_source> wiring = {}
+  );
   bool build_routes();
   bool build_listeners();
   void reset_listeners(const program* previous = nullptr) noexcept;

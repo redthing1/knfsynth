@@ -97,6 +97,7 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
   for (auto& layer : result->paths) {
     for (auto& source : layer.sources) {
       source.voices.prepare(source.controls.spec().kind(), result->scans.get());
+      prepare_chain(source.mod_fx, limits::voices);
     }
     const unsigned before = prepare_chain(layer.inserts_before_amp(), limits::voices);
     const unsigned after = prepare_chain(layer.inserts_after_amp(), limits::voices);

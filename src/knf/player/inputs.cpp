@@ -1,5 +1,7 @@
 #include "knf/player/render.hpp"
 
+#include <algorithm>
+
 namespace knf::player {
 namespace {
 
@@ -27,6 +29,27 @@ void distribute(
   });
 }
 
+std::span<insert> modulation_path(source& node, unsigned slot, node_id probe) noexcept {
+  // a live wire can switch from sync to audio on the next tick. keep its
+  // signal running through depth and bypass moves, just like a filter tap.
+  const auto connected = [](const oscillator_output& link) { return link.to.has_value(); };
+  if (node.mod_fx.empty() || node.tap || std::ranges::any_of(node.outputs, connected)) {
+    return node.mod_fx;
+  }
+  const auto heard = [&](const insert& stage) { return stage.controls.spec().id == probe; };
+  if (probe && std::ranges::any_of(node.mod_fx, heard)) {
+    return node.mod_fx;
+  }
+
+  // retire a disconnected tail once. reconnecting must not replay old energy.
+  for (auto& stage : node.mod_fx) {
+    if (stage.switches[slot].gain >= 0) {
+      stage.reset(slot);
+    }
+  }
+  return {};
+}
+
 } // namespace
 
 bool renderer::generate(
@@ -35,6 +58,7 @@ bool renderer::generate(
     const part_clock& local,
     const monitor& listen,
     dsp::render_slice slice,
+    double pitch,
     part_audio& audio
 ) noexcept {
   auto inputs = std::span(lanes).first(layer.inputs.count());
@@ -131,6 +155,39 @@ bool renderer::generate(
       }
     }
 
+    if (tapped) {
+      audio.left.listen(buffer, slice.frames, 1);
+      if (right) {
+        right->listen(buffer, slice.frames, -1);
+      }
+      capture = true;
+    }
+
+    // the mixer, copies and headphones have taken the source. process its
+    // centre once in place. sync reads the separate fractional clock edges.
+    const auto modulation = modulation_path(node, note.slot, listen.probe);
+    if (!modulation.empty() && model.values.on()) {
+      insert_renderer<1>::block io{
+          {&buffer.audio},
+          {&audio.left.tap},
+          note.slot,
+          slice.frames,
+          slice.rate,
+          pitch,
+          note.scope
+      };
+      io.before_amp = true;
+      const auto read = [&](const target& control) {
+        return control.read(current, note.scope, note.controls, &local);
+      };
+      if (mono.process(modulation, io, listen, read).tapped) {
+        if (right) {
+          std::copy_n(audio.left.tap.begin(), slice.frames, right->tap.begin());
+        }
+        capture = true;
+      }
+    }
+
     if (node.tap) {
       std::copy_n(buffer.audio.begin(), slice.frames, taps[*node.tap].begin());
     }
@@ -140,14 +197,6 @@ bool renderer::generate(
         const auto link = output.controls.read(scratch, note.scope, note.controls, &local);
         links[*output.to].add(buffer, model.values, link.values, slice);
       }
-    }
-
-    if (tapped) {
-      audio.left.listen(buffer, slice.frames, 1);
-      if (right) {
-        right->listen(buffer, slice.frames, -1);
-      }
-      capture = true;
     }
   }
 

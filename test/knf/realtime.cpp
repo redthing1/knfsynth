@@ -11,6 +11,7 @@ int main() {
   auto& layer = patch.parts[0];
   layer.inserts.emplace_back(module_spec{module_kind::filter, 4});
   layer.sources.push_back({module_spec(module_kind::osc, 5)});
+  layer.sources.back().mod_fx.emplace_back(module_spec{module_kind::drive, 322});
   layer.wires.push_back({module_spec(module_kind::wire, 320), 5, 3});
   layer.wires.push_back({module_spec(module_kind::wire, 321), 5, 317});
   patch.inserts.emplace_back(module_spec{module_kind::drive, 6});
