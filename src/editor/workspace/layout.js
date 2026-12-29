@@ -130,13 +130,23 @@ function sidebar() {
   }
 }
 
-function addButtons(b) {
+function addButtons(b, focus) {
   const actions = row('builders')
   if (b) actions.append(addSound(b))
   const split = (b?.fx || editor.session.p.bus).some(chain.isMixer)
-  const end = b?.name || 'Shared'
-  const settings = split ? { name: 'Add effect at end of ' + end, text: '+ FX · End' } : {}
-  actions.append(insertButton(b, settings))
+  const gap = split && focus && chain.branchGap(editor.session.p, focus)
+  if (gap) {
+    const { owner, index } = gap
+    const name = index
+      ? 'Insert after ' + focus.name + ' on ' + owner.name
+      : 'Insert into ' + owner.name
+    const text = span('fx-caption', '+ FX · ' + owner.name)
+    actions.append(insertButton(owner, { name, index, text }))
+  } else {
+    const end = b?.name || 'Shared'
+    const settings = split ? { name: 'Add effect at end of ' + end, text: '+ FX · End' } : {}
+    actions.append(insertButton(b, settings))
+  }
   if (b) actions.append(sendButton(b))
   return actions
 }
@@ -323,7 +333,7 @@ function context() {
     const strip = focusPath(b, v.focus)
     const owner = span('desk-owner', b?.name || 'Shared')
     if (b) owner.dataset.part = b.id
-    region.append(owner, strip, addButtons(b))
+    region.append(owner, strip, addButtons(b, s.laneFor(v.focus) || get(v.focus)))
     // selection scrolls the strip synchronously, including keyboard jumps.
     paintControls(strip)
     if (v.kept.length)

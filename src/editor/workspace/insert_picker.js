@@ -1,5 +1,6 @@
-import { inputPorts, portName } from './ports.js'
+import { portName } from './ports.js'
 import { effectsFor } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
 import { button, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
@@ -7,11 +8,12 @@ import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
-import { editor, tableGroupName } from './context.js'
+import { editor, sendName, tableGroupName } from './context.js'
 import { endAudition } from './audition.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
+import { groupSources } from './groups.js'
 import { insertItem, pasteEffects } from './module_items.js'
 import { entries, showPicker } from './module_picker.js'
 
@@ -29,7 +31,7 @@ function splitInput(p, stage) {
 // name the two sides of the gap as the player hears them.
 function neighbours({ owner, index, band }, part) {
   const p = editor.session.p
-  if (owner?.kind === 'parallel') return [splitInput(p, owner), 'Join']
+  if (owner?.kind === 'parallel') return [splitInput(p, owner), owner.name + ' join']
   if (part?.sources.includes(owner)) {
     const group = owner.kind === 'table' && band ? tableGroupName(owner) : bandName(owner)
     return [band ? group : portName(owner), afterSources(part).name]
@@ -44,8 +46,8 @@ function neighbours({ owner, index, band }, part) {
     const { stage } = chain.locate(p, owner)
     if (stage.kind === 'parallel') left = splitInput(p, stage)
     else {
-      const ports = inputPorts(part || p).filter((port) => port.output === owner.id)
-      left = ports.length === 1 ? ports[0].name : owner.name
+      const { members, sent, name } = groupSources(part || p, owner)
+      left = !members.length && sent.length === 1 ? sendName(sent[0]) : name
     }
   }
   const end = lane ? owner.name + ' level' : part ? 'Level' : p.main.name
@@ -126,17 +128,40 @@ function gapControls(order, index, move) {
   }
 }
 
+function pathItem(p, path, active, choose) {
+  const { owner, parent, stage, index } = path
+  const name = [parent?.name, stage?.name, owner?.name || 'Shared'].filter(Boolean).join(' › ')
+  const order = chain.orderOf(p, owner?.fx || p.bus)
+  const left = order[(index ?? order.length) - 1]
+  let hint = order.length ? 'Before ' + order[0].name : 'Dry'
+  if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
+  return { ...cmd(name, () => choose(path)), hint, current: path === active }
+}
+
 // the preview, audition and eventual insertion all point at this gap.
 export function chooseFx(anchor, place, part, room, newPath) {
   const p = editor.session.p
-  const fx = place.owner ? place.owner.fx : p.bus
-  const order = fx ? chain.orderOf(p, fx) : []
+  const paths = chain.insertPaths(p, part, place)
+  let active = paths.find(({ owner }) => owner === place.owner)
+  const destinations = () => paths.map((path) => pathItem(p, path, active, switchPath))
   const label = span('fx-owner')
+  let location = label
+  if (paths.length > 1) {
+    location = menu('Choose effect path', destinations, label, 'key fx-path')
+    location.append(symbol('down'))
+  }
   const top = row('add-as')
   const preview = div('')
   const header = div('fx-header', top, preview)
   const list = div('')
   let nav, selected
+
+  function switchPath(path) {
+    if (active === path) return
+    active = path
+    selected = undefined
+    position(active.index)
+  }
 
   function show({ place, room, label: kind }) {
     endAudition()
@@ -150,8 +175,9 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const target = { ...place, name: name + ' · ' + description }
     const options = effects(target, part, room, newPath)
 
-    label.textContent = newBranch ? name + ' · ' + slot : name
-    label.title = target.name
+    const suffix = newBranch && paths.length === 1 ? ' · ' + slot : ''
+    label.textContent = (active.owner?.name || 'Shared') + suffix
+    location.title = target.name
     preview.replaceChildren(route(target, ends, !newBranch && nav))
     const before = options.find((o) => o.before)?.before
     if (before)
@@ -162,10 +188,14 @@ export function chooseFx(anchor, place, part, room, newPath) {
   }
 
   function position(index, direction) {
-    const gap = { ...place, index: index === order.length ? undefined : index }
+    const fx = active.owner ? active.owner.fx : p.bus
+    const order = fx ? chain.orderOf(p, fx) : []
+    index ??= order.length
+    active.index = index === order.length ? undefined : index
+    const gap = { ...place, owner: active.owner, index: active.index }
     const choices = placements(gap, room)
     const choice = choices.find((c) => c.label === selected) || choices[0]
-    top.replaceChildren(label)
+    top.replaceChildren(location)
     if (choices.length > 1)
       top.append(
         segments(
@@ -186,6 +216,6 @@ export function chooseFx(anchor, place, part, room, newPath) {
     }
   }
 
-  position(place.index ?? order.length)
+  position(active.index)
   showPicker(anchor, anchor.getAttribute('aria-label'), header, list)
 }

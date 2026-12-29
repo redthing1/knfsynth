@@ -60,6 +60,35 @@ function path(p, node) {
   return place.lane ? [...place.through, place] : place.through
 }
 
+function branchGap(p, node) {
+  if (node.kind === 'lane') return { owner: node }
+  const place = locate(p, node)
+  const lane = place?.through.at(-1)?.lane
+  if (lane) return { owner: lane, index: place.index + 1 }
+}
+
+// leaving a branch lands just after its join, even with more processing downstream.
+function insertPaths(p, part, place) {
+  const root = part?.fx || p.bus
+  const target = place.owner
+  if ((target && !target.fx) || !root.some(isMixer)) return [{ ...place }]
+
+  const through = target?.kind === 'lane' ? path(p, target) : []
+  const joins = new Map(through.map(({ fx, index }) => [fx, index + 1]))
+  const paths = []
+  function visit(owner, stage, parent) {
+    const fx = owner?.fx || p.bus
+    const index = owner === target ? place.index : joins.get(fx)
+    paths.push({ owner, stage, parent, index })
+    for (const mixer of fx) {
+      if (!isMixer(mixer)) continue
+      for (const lane of mixer.lanes) visit(lane, mixer, stage ? owner : undefined)
+    }
+  }
+  visit(target?.kind === 'lane' ? part : target)
+  return paths
+}
+
 function freeSlots(p, part) {
   return (part ? limits.chain : limits.bus) - chainNodes(part?.fx || p.bus).length
 }
@@ -263,6 +292,8 @@ export const chain = {
   equalLevel,
   split,
   parallelAt,
+  branchGap,
+  insertPaths,
   move,
   contains,
   flatten,

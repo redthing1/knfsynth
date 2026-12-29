@@ -8,6 +8,7 @@ const { copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
+const { chain } = require('../../src/editor/model/chain.js')
 const { sourceChoice, exchangeChoice, insertChoice } = require('../../src/editor/model/choices.js')
 const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
@@ -300,6 +301,35 @@ test('A fresh split stays at unity. Branch and join additions are audible in the
     s.group[0].fx.map((m) => m.id),
     [split.id, after.id, tail.id]
   )
+})
+
+test('effect paths follow the selected processor and surface immediately after each join', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const add = (owner, kind) => insertChoice(s, owner, kind).commit()
+  const split = add(part, 'parallel')
+  const tail = add(part, 'drive')
+  const outer = split.lanes[1]
+  const nested = add(outer, 'parallel')
+  add(outer, 'filter')
+  const [inner, sibling] = nested.lanes
+  const first = add(inner, 'edge')
+  add(inner, 'drive')
+
+  const gap = chain.branchGap(s.p, first)
+  const paths = chain.insertPaths(s.p, part, gap)
+  const on = (owner) => paths.find((path) => path.owner === owner)
+  assert.equal(gap.owner, inner)
+  assert.equal(on(inner).index, 1)
+  assert.equal(on(sibling).stage, nested)
+  assert.equal(on(outer).index, 1)
+
+  const choice = insertChoice(s, part, 'ladder', on(part))
+  const preview = choice.hear()
+  assert.deepEqual(part.fx, [split, tail])
+  const filter = choice.commit()
+  assert.deepEqual(part.fx, [split, filter, tail])
+  assert.deepEqual(s.p, preview.patch)
 })
 
 test('parallel audition puts the return at the exact gap and commits as one edit', () => {

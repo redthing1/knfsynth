@@ -23,11 +23,15 @@ function shortName(b) {
   return layers.length === 1 ? get(b.pad).name : b.name
 }
 
-function sourceName(list) {
-  if (!list.length) return 'No input'
-  const names = list.map((port) => port.name)
-  const summary = names.join(' + ')
-  return names.length === 1 || summary.length <= 20 ? summary : names[0] + ' +' + (list.length - 1)
+export function groupSources(owner, lane) {
+  const members = inputPorts(owner).filter((port) => port.output === lane.id)
+  const sent = groups.connections(owner, lane)
+  const names = members.map((port) => (owner.sources ? port.name : shortName(port.node)))
+  if (sent.length) names.push(sent.length === 1 ? '1 send' : sent.length + ' sends')
+  const summary = names.join(' + ') || 'No input'
+  const count = members.length + sent.length
+  const name = summary.length > 20 && names.length > 1 ? names[0] + ' +' + (count - 1) : summary
+  return { members, sent, name }
 }
 
 function outputAction(parts) {
@@ -75,20 +79,14 @@ function savedInput(lane, sources) {
 
 function groupInput(lane) {
   const owner = groups.parent(editor.session.p, lane)
-  const members = inputPorts(owner).filter((port) => port.output === lane.id)
-  if (!owner.sources) for (const port of members) port.name = shortName(port.node)
-  const sent = groups.connections(owner, lane)
+  const { members, sent, name } = groupSources(owner, lane)
   if (owner.sources && !members.length) {
     const saved = groups.savedBands(owner, lane)
     if (saved.length) return savedInput(lane, saved)
   }
   const edit = short(
     'Inputs to ' + lane.name,
-    members.length
-      ? sourceName(members)
-      : sent.length
-        ? sent.length + (sent.length === 1 ? ' send' : ' sends')
-        : 'No input',
+    name,
     () => editGroup(lane),
     members.length ? 'group-input' : 'group-input sends-only'
   )

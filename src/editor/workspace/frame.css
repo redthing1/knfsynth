@@ -469,6 +469,11 @@ body {
 #context .builders {
   margin-left: auto;
 }
+#context .fx-caption {
+  max-width: min(110px, 14vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 :is(#context, .combined-response) .desk-nav {
   flex: 1;
   gap: 2px;
@@ -791,4 +796,10 @@ body {
 }
 .module-picker .fx-header .fx-owner {
   max-width: none;
+}
+.module-picker .fx-header .fx-path {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  padding-inline: 6px 4px;
 }
