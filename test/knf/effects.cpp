@@ -390,7 +390,18 @@ void check_filter_glide(module_kind kind, filter_move move = filter_move::cutoff
     }
     if (move == filter_move::resonance) {
       m[param::q] = 55 + 42 * sweep;
-      m[param::bass] = 65 + 32 * sweep;
+      if (kind == module_kind::sweep) {
+        m[param::cut] = 320;
+        m[param::push] = 18 + 16 * sweep;
+        m[param::morph] = 50 + 49 * sweep;
+        m[param::band] = 50 + 45 * sweep;
+      } else if (kind == module_kind::rise) {
+        m[param::cut] = 320;
+        m[param::lift] = 12 + 12 * sweep;
+        m[param::sense] = 24 * sweep;
+      } else {
+        m[param::bass] = 65 + 32 * sweep;
+      }
     } else {
       m[param::cut] = driven ? 2560 * std::exp2(1.5 * sweep) : 900 * std::exp2(1.2 * sweep);
     }
@@ -985,7 +996,12 @@ void check_effects() {
   check_edge_motion();
   check_rise();
   check_filter_glide(module_kind::filter, filter_move::vowel);
-  for (auto kind : {module_kind::ladder, module_kind::transistor, module_kind::diode}) {
+  for (auto kind :
+       {module_kind::ladder,
+        module_kind::transistor,
+        module_kind::diode,
+        module_kind::sweep,
+        module_kind::rise}) {
     check_filter_glide(kind, filter_move::resonance);
   }
   for (auto kind :

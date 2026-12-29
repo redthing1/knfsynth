@@ -20,6 +20,15 @@ struct sweep_state {
 
   std::array<channel, 2> sides{};
   sampler::side_input modulator;
+  filter_ramp<ramp_scale::linear> resonance, morph, centre;
+  filter_ramp<ramp_scale::pitch> drive;
+
+  void sleep() noexcept {
+    resonance.sleep();
+    morph.sleep();
+    centre.sleep();
+    drive.sleep();
+  }
 
   void run(
       const control_values&,

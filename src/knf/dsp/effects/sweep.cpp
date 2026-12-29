@@ -10,15 +10,18 @@ struct shape {
   double damping, trim, drive;
   double low, band, high;
 
-  explicit shape(const control_values& m) noexcept {
-    const double q = (catalog::resonance_onset - m.q()) * .01;
+  explicit shape(const control_values& m) noexcept : trim(signal::gain(m.trim())) {
+    set(m.q(), .23 * signal::gain(m.push()), m.morph(), m.band());
+  }
+
+  void set(double resonance, double gain, double morph, double centre) noexcept {
+    const double q = (catalog::resonance_onset - resonance) * .01;
     damping = q * (.6 + 1.6 * q * q);
-    trim = signal::gain(m.trim());
-    drive = .23 * signal::gain(m.push());
+    drive = gain;
 
     // the centre can range from a notch (low + high) to pure bandpass.
-    const double t = m.morph() * .02;
-    band = (1 - std::abs(t - 1)) * m.band() * .01;
+    const double t = morph * .02;
+    band = (1 - std::abs(t - 1)) * centre * .01;
     low = std::min(1., 2 - t) - band;
     high = std::min(1., t) - band;
   }
@@ -45,6 +48,10 @@ struct loop {
 
   void tune(double cutoff) noexcept {
     g = std::tan(signal::pi * .25 * cutoff);
+    reshape();
+  }
+
+  void reshape() noexcept {
     const double scale = 1 / (1 + g * g);
 
     // at the corner the frequency warp at 4x is cos(2 atan g) times
@@ -111,7 +118,13 @@ void sweep_state::run(
     double rate,
     bool gated
 ) noexcept {
-  const shape mix(m);
+  shape mix(m);
+  resonance.set(m.q(), rate);
+  drive.set(mix.drive, rate);
+  morph.set(m.morph(), rate);
+  centre.set(m.band(), rate);
+  const bool moving = resonance.moving() || drive.moving() || morph.moving() || centre.moving();
+
   loop filter(mix, pitch.base);
   using point = sampler::point;
   const auto step =
@@ -127,6 +140,17 @@ void sweep_state::run(
         return out;
       };
   const auto process = [&](const auto& input, filter_mix balance) {
+    // pass through the chosen centre even on a single low-to-high edit.
+    const double q = resonance.next();
+    const double gain = drive.next();
+    const double position = morph.next();
+    const double band = centre.next();
+    if (moving) {
+      mix.set(q, gain, position, band);
+      if (!pitch.connected()) {
+        filter.reshape();
+      }
+    }
     return oversample(*this, input, pitch, balance, step);
   };
 

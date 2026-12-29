@@ -21,6 +21,14 @@ struct rise_state {
 
   std::array<channel, 2> sides{};
   sampler::side_input modulator;
+  filter_ramp<ramp_scale::linear> loss, lift;
+  filter_ramp<ramp_scale::pitch> threshold;
+
+  void sleep() noexcept {
+    loss.sleep();
+    lift.sleep();
+    threshold.sleep();
+  }
 
   void run(
       const control_values&,

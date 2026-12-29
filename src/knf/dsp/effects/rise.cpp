@@ -47,21 +47,21 @@ double output(double band, double low) noexcept {
 
 struct stage {
   lift_curve lift;
-  double loss, relief, threshold;
+  double loss{}, relief{}, threshold{};
   double base, travel;
   cutoff_range reached;
 
-  stage(const control_values& m, double cutoff) noexcept : lift(m.lift()) {
-    loss = damping(m);
-    // sense changes the energy needed to open the corner, leaving the audio gain alone.
-    threshold = .25 * .25 * signal::gain(-2 * m.sense());
-    relief = .75 * std::max(0., 1.25 - loss) * (m.lift() / maximum_lift);
+  stage(double semitones, double cutoff) noexcept : lift(semitones) {
     tune(cutoff);
+  }
+
+  void set_travel(double cutoff) noexcept {
+    travel = std::tan(warp * lift.limit(cutoff)) - base;
   }
 
   void tune(double cutoff) noexcept {
     base = std::tan(warp * cutoff);
-    travel = std::tan(warp * lift.limit(cutoff)) - base;
+    set_travel(cutoff);
   }
 
   double step(const rise_state::sampler::point& input, double& band, double& low) noexcept {
@@ -100,7 +100,13 @@ void rise_state::run(
     double rate,
     bool gated
 ) noexcept {
-  stage filter(m, pitch.base);
+  // move the detector threshold so a strike still opens the filter immediately.
+  threshold.set(.25 * .25 * signal::gain(-2 * m.sense()), rate);
+  loss.set(damping(m), rate);
+  lift.set(m.lift(), rate);
+  const bool lifting = lift.moving();
+
+  stage filter(m.lift(), pitch.base);
   using point = sampler::point;
   const auto step =
       [&]<std::size_t n>(const std::array<point, n>& points, std::optional<double> at) {
@@ -118,6 +124,17 @@ void rise_state::run(
         return out;
       };
   const auto process = [&](const auto& input, filter_mix balance) {
+    filter.threshold = threshold.next();
+    filter.loss = loss.next();
+    const double semitones = lift.next();
+    filter.relief = .75 * std::max(0., 1.25 - filter.loss) * (semitones / maximum_lift);
+
+    if (lifting) {
+      filter.lift = lift_curve(semitones);
+      if (!pitch.connected()) {
+        filter.set_travel(pitch.base);
+      }
+    }
     return oversample(*this, input, pitch, balance, step);
   };
   const filter_mix balance{signal::gain(m.trim()), m.mix() * .01, signal::switch_step(rate)};
