@@ -228,28 +228,33 @@ export function dragAxis(plot, m, label, across, up, bind) {
   return drag(
     plot,
     label,
-    (start) => ({ start }),
-    (q, state) => {
-      if (!state.control) {
-        const x = Math.abs(q.dx * q.w)
-        const y = Math.abs(q.dy * q.h)
-        if (Math.max(x, y) < 2) return
-        const horizontal = x > y
-        const axis = horizontal ? across : up
-        const key = typeof axis === 'function' ? axis(state.start) : axis
-        const control = (state.control = param(m, key))
-        state.move = bind?.(key, control, state.start)
-        if (!state.move) {
-          const size = horizontal ? q.w : q.h
-          // a small strip still needs a full gesture for the whole range.
-          const move = plotAxis(control, size, across === up ? Math.max(128, size) : size)
-          state.move = (p) => move(horizontal ? p.dx : -p.dy, p.travel(horizontal ? 'x' : 'y').fine)
-        }
-      }
-      state.move(q)
-      showParam(state.control)
-    }
+    (start) => axisMotion(m, start, across, up, bind),
+    (q, move) => move(q)
   )
+}
+
+export function axisMotion(m, start, across, up, bind) {
+  let control, move
+  return (q) => {
+    if (!move) {
+      const x = Math.abs(q.dx * q.w)
+      const y = Math.abs(q.dy * q.h)
+      if (Math.max(x, y) < 2) return
+      const horizontal = x > y
+      const axis = horizontal ? across : up
+      const key = typeof axis === 'function' ? axis(start) : axis
+      control = param(m, key)
+      move = bind?.(key, control, start)
+      if (!move) {
+        const size = horizontal ? q.w : q.h
+        // a small strip still needs a full gesture for the whole range.
+        const change = plotAxis(control, size, across === up ? Math.max(128, size) : size)
+        move = (p) => change(horizontal ? p.dx : -p.dy, p.travel(horizontal ? 'x' : 'y').fine)
+      }
+    }
+    move(q)
+    showParam(control)
+  }
 }
 
 function drag(n, label, start, move, up) {
