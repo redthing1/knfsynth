@@ -4,7 +4,7 @@ import { addEvent, clean, addPad } from './compose.js'
 import { choke } from './choke.js'
 import { upstream } from './movements.js'
 import { validate } from './material.js'
-import { copy, clamp, incoming, flattenStroke, modules } from './patch.js'
+import { copy, clamp, incoming, flattenStroke, chainNodes, modules } from './patch.js'
 
 // Change the playing surface by making ordinary, independent patches. No
 // special playback mode or link back to the former instrument is required.
@@ -81,6 +81,13 @@ function asVoice(source, pad, alt) {
   if (p.views) {
     p.views = p.views.filter((v) => v.pad === d.id)
     for (const view of p.views) moveTouch(view, d, true)
+  }
+  // A pad played alone never triggers a compressor keyed by another pad.
+  // Retain its Mix and Trim without letting the new voice duck itself.
+  for (const m of chainNodes(p.bus)) {
+    if (m.kind !== 'compressor' || !m.listen || p.parts.some((b) => b.id === m.listen)) continue
+    m.ratio = 1
+    p.links = p.links.filter((l) => l.to !== m.id || l.key !== 'ratio')
   }
   audition(p, d.note)
   clean(p)

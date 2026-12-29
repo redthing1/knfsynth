@@ -2,7 +2,14 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, engine: makePlayer } = require('./setup.cjs')
-const { addMod, route, replace, addPart } = require('../../src/editor/model/compose.js')
+const {
+  addMod,
+  route,
+  replace,
+  addPart,
+  addPad,
+  insert
+} = require('../../src/editor/model/compose.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { copy: clone } = require('../../src/editor/model/patch.js')
 const { build } = require('../../src/editor/model/create.js')
@@ -65,6 +72,28 @@ for (const p of sounds('Drum')) {
     assert.deepEqual(p, before)
   })
 }
+
+test('extracting a pad keeps the trim but never ducks from a missing kick', () => {
+  const p = build('Pump', 'Drum')
+  const kick = addPad(p, 'Kick', 36)
+  const bass = addPad(p, 'Bass', 40)
+  const key = addPart(p, 'osc', 'Thump', kick.id)
+  addPart(p, 'osc', 'Bass', bass.id)
+  const fx = insert(p, null, 'compressor', {
+    listen: key.id,
+    threshold: -42,
+    ratio: 6,
+    a: 0.2,
+    trim: -5,
+    mix: 75
+  })
+  const depth = addMod(p, 'macro', 'Depth', { value: 100 })
+  route(p, depth.id, fx, 'ratio', 3)
+  for (const pad of [kick, bass]) {
+    const { patch } = asVoice(p, pad.id, false)
+    compare(play(p, pad.key, 105, pad.id), play(patch, pad.note, 105), pad.name)
+  }
+})
 
 test('a soft re-strike keeps its timing through a pad and back to keys', () => {
   const p = build('Bells')
