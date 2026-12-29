@@ -9,6 +9,8 @@ import {
   triggersContour,
   defs,
   splitInputs,
+  driveHarmonics,
+  chebyshevDrive,
   stackControls,
   stackTunes,
   waveStops,
@@ -35,6 +37,8 @@ export function requires(s, m, key) {
     if (key === 'firstPan' && !group.includes(1)) return 'Group'
     if (key === 'lastPan' && group.indexOf(1) === group.lastIndexOf(1)) return 'Two in group'
   }
+  if (m.kind === 'drive' && driveHarmonics.includes(key) && s.val(m, 'type') !== chebyshevDrive)
+    return defs.drive.type.options[chebyshevDrive]
   if (m.kind === 'parallel') {
     const target = splitInputs.find(({ control }) => control === key)
     if (target && target !== splitInputs[s.val(m, 'type')]) return target.name

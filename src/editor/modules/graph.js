@@ -9,7 +9,6 @@ import { drag, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './partials/overview.js'
-import { transfer } from './drive.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
 import { diffuser } from './diffuser.js'
@@ -183,7 +182,6 @@ function chart(m) {
     wave: harmonics,
     body: resonator,
     string: stringBody,
-    drive: transfer,
     lfo,
     map: mapping,
     chorus,

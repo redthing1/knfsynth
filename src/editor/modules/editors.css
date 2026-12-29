@@ -479,7 +479,76 @@
   stroke-width: 1.15;
   stroke: color-mix(in srgb, var(--knf-label) 56%, transparent);
 }
+.plot .compared-response {
+  stroke: var(--knf-green);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 2;
+}
 .plot.transfer .played {
+  stroke: var(--knf-signal);
+  stroke-width: 2;
+}
+.knf .drive-editor {
+  gap: 10px;
+}
+.knf .drive-harmonics {
+  flex: 1.35;
+  min-width: 152px;
+}
+.knf .drive-readout,
+.knf .drive-axis {
+  --knf-button: 18px;
+  --knf-number-width: 54px;
+}
+.knf .drive-readout {
+  position: relative;
+}
+.drive-trim {
+  position: absolute;
+  left: calc(100% + 4px);
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--knf-muted);
+  font-variant-numeric: tabular-nums;
+}
+@container (width < 430px) {
+  .drive-trim {
+    display: none;
+  }
+}
+.knf .drive-axis {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0;
+}
+.knf .drive-axis .kf-btn {
+  font-size: 10.5px;
+  padding: 0;
+  min-width: 0;
+}
+.knf .drive-axis [aria-pressed='true'] {
+  background: var(--knf-key);
+  color: var(--knf-ink);
+}
+.harmonic-cursor {
+  position: absolute;
+  width: var(--grid-x);
+  height: 100%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  opacity: 0.075;
+  pointer-events: none;
+}
+.drive-weights .coefficients {
+  fill: var(--ink);
+  opacity: 0.54;
+  stroke: none;
+}
+.drive-weights .bar-ends {
+  stroke: var(--ink);
+}
+.drive-weights .bar-motion {
   stroke: var(--knf-signal);
   stroke-width: 2;
 }

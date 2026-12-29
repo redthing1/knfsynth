@@ -23,6 +23,8 @@ import {
 } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
+import { inspectSettings } from '../workspace/model_comparison.js'
+import { driveBody } from './drive.js'
 import { parallelPanel } from './parallel.js'
 import { divider } from './division.js'
 import { available } from '../model/assignment.js'
@@ -120,7 +122,7 @@ function drawingLink(n, m) {
   }
 }
 
-function cap(m, big, pages, homePath) {
+function cap(m, big, pages, homePath, compareType) {
   const b = part(m.id),
     title = m.name
   const effects = effectsFor(b)
@@ -178,7 +180,7 @@ function cap(m, big, pages, homePath) {
   if (m.kind === 'body' || feedbackPaths[m.kind]) n.append(pages.tab)
   if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
-    n.append(choice(m, 'type', { arrows: false }))
+    n.append(choice(m, 'type', { arrows: false, inspect: inspectSettings(m, 'type', compareType) }))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
@@ -338,6 +340,7 @@ function dials(m, big) {
 
 function moduleBody(m, big) {
   if (m.kind === 'compressor') return compressor(m)
+  if (m.kind === 'drive') return driveBody(m)
   if (m.kind === 'lift') return lift(m)
   if (m.kind === 'imprint') return imprint(m)
   if (m.kind === 'amp') return envelope.controls(m, big)
@@ -379,10 +382,11 @@ function moduleBody(m, big) {
 
 function modulePanel(m, big = false, tree = false) {
   const pages = modulePages(m)
+  const mid = chain.isMixer(m) || m.kind === 'eq' ? null : moduleBody(m, big)
   const homePath = chain.isInsert(m) ? chain.locate(editor.session.p, m).through.at(-1) : null
   const card = panel(
     'module ' + m.kind + (big ? ' large' : '') + (synths.includes(m.kind) ? ' dotted' : ''),
-    cap(m, big, pages, homePath)
+    cap(m, big, pages, homePath, mid?.compareType)
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
@@ -395,7 +399,6 @@ function modulePanel(m, big = false, tree = false) {
   if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))
     card.append(returnInput(homePath.lane))
   if (m.kind === 'eq') return mountEQ(m, card)
-  const mid = moduleBody(m, big)
   const controls = []
   const tone = []
   const strip = source ? [...toneDials(m, big), ...source.mix] : dials(m, big)

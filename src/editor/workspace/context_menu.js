@@ -80,7 +80,7 @@ export function contextMenus(root) {
     const plotted = plot?.fieldAt?.(point)
     if (plotted) {
       const actions = parameterActions(plotted)
-      if (plot.plotActions) actions.push(...plot.plotActions())
+      if (plot.plotActions) actions.push(...plot.plotActions(plotted))
       return valueMenu(plot, actions, point, plotted)
     }
     const control =

@@ -1,5 +1,6 @@
 import { defs, imprintBands } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
+import { stroke } from './stroke.js'
 
 // Read up to the cursor. Three release times put older audio 60 dB down
 // and keep scrubbing independent of the length of the recording.
@@ -36,15 +37,9 @@ export function freezeImprint(s, m, source) {
 
 export function drawImprint(s, m, source) {
   if (s.val(m, 'motion') === 100) freezeImprint(s, m, source)
-  let previous, last
-  return (index, value) => {
-    const count = previous == null ? 0 : Math.abs(index - previous)
-    for (let j = 1; j < count; ++j) {
-      const i = previous + Math.sign(index - previous) * j
-      s.update(m, imprintBands[i].key, last + ((value - last) * j) / count)
-    }
-    s.update(m, imprintBands[index].key, value)
-    previous = index
-    last = value
-  }
+  return stroke(
+    s,
+    m,
+    imprintBands.map(({ key }) => key)
+  )
 }

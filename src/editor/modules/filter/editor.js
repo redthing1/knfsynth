@@ -136,7 +136,7 @@ export function filterBody(m, big) {
   const lift = rise && liftHandle(g, m, cut)
   const vowel = m.kind === 'filter' && vowelHandles(g, m, cut)
   const inspect = probe(g, lift || vowel)
-  const ghost = g.trace('other-filter')
+  const ghost = g.trace('compared-response')
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
   if (targets.length) tint(g, getSource(targets[0].from))
