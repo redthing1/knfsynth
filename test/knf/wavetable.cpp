@@ -288,6 +288,50 @@ void shared_scan(const drawing_data& drawing) {
   }
 }
 
+void projected_rows(const drawing_data& drawing, control_values m) {
+  constexpr double step = .001;
+  const render_slice slice{48000, 48, 0, 9, 0, 12};
+  table_workspace workspace(table_workspace::width_for(drawing_as<wavetable>(drawing)));
+  workspace.keys_left = 12;
+
+  for (bool split : {false, true}) {
+    m[param::warp] = split ? 47 : 0;
+    table_bands pitch({m, drawing}, step);
+    const member_shift shift{.read = split ? table_output::remainder : table_output::all};
+    const member_shift other{.read = table_output::group};
+    table_position a{.1, .26}, b{.89, .73};
+    auto x = a, y = b;
+    table_scan main(m, slice, pitch, shift, a);
+    table_scan moved(m, slice, pitch, other, b);
+
+    workspace.clear();
+    table_scan::scratch first, second;
+    table_scan shared(m, slice, pitch, shift, x, &first, &workspace);
+    table_scan group(m, slice, pitch, other, y, &second, split ? &workspace : nullptr);
+    shared.nominal();
+    group.nominal();
+
+    // the projected clock can cross the last shared row, then return
+    // to an earlier frame as modulation subsides. each probe keeps its own xy.
+    for (unsigned frame : {8u, 9u, 13u, 7u}) {
+      shared.hold(first, frame, sync_jump::probe_reads, true);
+      group.hold(second, frame, sync_jump::probe_reads, true);
+      auto* companion = split ? &group : nullptr;
+      CHECK(shared.can_stream({companion}));
+      for (double phase : {.03, .67}) {
+        const auto result = shared.stream<2>(companion, frame, phase, .51, .7);
+        const auto original = main.render(frame, phase, .51, .7);
+        const double detail = split ? moved.render(frame, phase, .51, .7).selected : 0;
+        CHECK(result.full == original.full + detail);
+        CHECK(result.selected == detail);
+        if (shared.plain(frame)) {
+          CHECK(shared.fixed(phase) == main.render(frame, phase).full);
+        }
+      }
+    }
+  }
+}
+
 void stacked_scan() {
   std::array<wavetable::point, 4> points{};
   for (unsigned i = 0; i < points.size(); ++i) {
@@ -312,6 +356,7 @@ void stacked_scan() {
   m[param::width] = 70;
   m[param::warp] = 47;
   m[param::warp_bends] = 3.7;
+  projected_rows(drawing, m);
 
   // detaching the group repartitions the same scratch. each member keeps
   // its own phase and warp, including resets partway through a short block.

@@ -148,14 +148,12 @@ class table_voice {
   drawing current, older;
   bool continuous;
 
-  // sync probes and lookahead may revisit a different set of rows after
-  // the forward pass has finished. resolve these against the current heads.
-  outputs revisit(unsigned i, double main, double side) noexcept {
-    const auto value = current.read(table, i, main, side, spread);
+  void hold(unsigned i) noexcept {
+    current.hold(i, spread > 0);
     if (table.older && table.fade(i) > 0) {
-      return mix(value, older.read(table, i, main, side, spread), table.fade(i));
+      older.hold(i, spread > 0);
     }
-    return value;
+    continuous = !table.older && current.primary->can_stream(current.heads);
   }
 
 public:
@@ -182,7 +180,11 @@ public:
 
   outputs read(unsigned i, double main, double side) noexcept {
     if (!continuous) {
-      return revisit(i, main, side);
+      const auto value = current.read(table, i, main, side, spread);
+      if (table.older && table.fade(i) > 0) {
+        return mix(value, older.read(table, i, main, side, spread), table.fade(i));
+      }
+      return value;
     }
     if (spread > 0) {
       return current.primary->stream<2>(
@@ -207,14 +209,16 @@ public:
     }
 
     const bool alone = !table.older && !table.group && !current.heads.home;
+    std::optional<unsigned> last;
     for (unsigned i = 0; i < samples.size(); ++i) {
       if (!send.cycle->active(i)) {
         continue;
       }
       const unsigned frame = i + unsigned(send.cycle->advance(i) + .5);
-      current.hold(frame, spread > 0);
-      if (table.older && table.fade(frame) > 0) {
-        older.hold(frame, spread > 0);
+      // the last intervals can all project onto the same ramp endpoint.
+      if (last != frame) {
+        hold(frame);
+        last = frame;
       }
 
       const auto& sample = samples[i];
@@ -238,18 +242,15 @@ public:
       }
       send.together<split>(
           i, sample.main, rates.step + phase_step, upper, [&](double p, double t) {
-            return revisit(frame, p, p + offset + t * slip);
+            return read(frame, p, p + offset + t * slip);
           }
       );
     }
   }
 
   sync_delta difference(unsigned i, const sync_jump& change) noexcept {
-    current.hold(i, spread > 0);
-    if (table.older && table.fade(i) > 0) {
-      older.hold(i, spread > 0);
-    }
-    return change.difference([&](double p, double q) { return revisit(i, p, q); });
+    hold(i);
+    return change.difference([&](double p, double q) { return read(i, p, q); });
   }
 };
 

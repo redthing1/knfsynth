@@ -248,18 +248,13 @@ public:
   }
 
   // the projected clock visits the nominal pass after all direct reads.
-  // lookahead can run past this slice's shared rows.
   void nominal() noexcept {
     sweep = nullptr;
-    if (direct.stride) {
-      direct = {};
-    }
-    periods = {};
   }
 
   // when no other scans or bends are active the period is all we need.
   bool plain(unsigned frame) const noexcept {
-    return direct.data && !warp.amount(frame) && output == table_output::all;
+    return direct.data && !direct.stride && !warp.amount(frame) && output == table_output::all;
   }
 
   double fixed(double phase) const noexcept {
@@ -273,9 +268,11 @@ public:
     return a + pass.blend * (b - a);
   }
 
-  // after playback, each reset revisits one frame at many phases. reuse the
-  // scratch period until the next reset. static and shared reads stay ready.
+  // each reset or projected interval revisits one frame at many phases.
+  // use the shared rows until the projected clock passes the end of the slice.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {
+    direct.expire(frame);
+    periods.expire(frame);
     const bool shared =
         (direct.stride && prepared()) || (periods.data && !sweep && isolated(pitch.nominal));
     if ((position.step || height.step) && !shared) {
@@ -309,8 +306,7 @@ public:
     return play<1>(heads, frame, main, 0, 0);
   }
 
-  // only the forward pass can promise that no retrace, edit or
-  // independent warp will replace a period before the end of the slice.
+  // a new held frame can replace either period during lookahead.
   bool can_stream(const companions& heads) const noexcept {
     if (heads.home || heads.group_home) {
       return false;
@@ -440,7 +436,7 @@ private:
     const auto& layout = waves.storage();
     const bool split = output != table_output::all;
     const bool below = split && (pass.group.below || (varies && layout.below.length));
-    const bool above = split && pass.group.upper;
+    const bool above = split && pass.group.upper && !periods.data;
     const auto length = [](const wavetable::band& level) {
       return level.length + 2 * wavetable::guard;
     };
@@ -553,12 +549,23 @@ private:
     return mix(p, spread, values);
   }
 
+  // a shared row holds one period. a held drawing carries its own
+  // selected period after the main bands, including the leading guard.
+  table_workspace::period detail() const noexcept {
+    if (periods.data || !direct.data || direct.stride) {
+      return periods;
+    }
+    const auto start = waves.storage().selected.offset - wavetable::guard;
+    return {direct.data + (start - group_origin)};
+  }
+
   // a fully detached group subtracts one spectral range and puts it back
   // at a different position. only pair reads entirely inside the pitch limit.
   bool shares_band(const table_scan& group) const noexcept {
-    return output == table_output::remainder && periods.data && group.periods.data && !sweep &&
-           !group.sweep && (!direct.data || direct.stride) && pitch.nominal.group.upper == 1 &&
-           group.isolated(pitch.nominal);
+    const bool held_blend = direct.data && !direct.stride && pitch.nominal.blend;
+    return output == table_output::remainder && !sweep && !group.sweep && !held_blend &&
+           pitch.nominal.group.upper == 1 && group.isolated(pitch.nominal) && detail().data &&
+           group.detail().data;
   }
 
   template <std::size_t n>
@@ -573,8 +580,8 @@ private:
     // both rows share phase and interpolation weights. mix each position
     // separately so the split and the original keep the same rounding.
     const auto [offset, location] = addresses<n>(waves.storage().selected, phase, 1);
-    const auto first = cycle_windows<n>::load(periods.at(frame), offset);
-    const auto next = cycle_windows<n>::load(other.periods.at(frame), offset);
+    const auto first = cycle_windows<n>::load(detail().at(frame), offset);
+    const auto next = cycle_windows<n>::load(other.detail().at(frame), offset);
 
     std::array<double, n> before, after;
     for (unsigned i = 0; i < n; ++i) {

@@ -21,7 +21,13 @@ struct table_workspace {
 
   struct period {
     const float* data{};
-    unsigned stride{};
+    unsigned stride{}, frames{};
+
+    void expire(unsigned frame) noexcept {
+      if (stride && frame >= frames) {
+        *this = {};
+      }
+    }
 
     const float* at(unsigned frame) const noexcept {
       return data + frame * stride;
@@ -115,7 +121,7 @@ struct table_workspace {
       prepare(data, level, width);
       entry.ready = true;
     }
-    return entry.ready ? period{data, width} : period{};
+    return entry.ready ? period{data, width, path.frames} : period{};
   }
 };
 
