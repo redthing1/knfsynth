@@ -178,6 +178,13 @@ class source_voices {
       engines;
   std::array<output_state, limits::voices> outputs;
 
+  const oscillator_bank& oscillator(unsigned slot, module_kind kind) const noexcept {
+    if (kind == module_kind::wave) {
+      return engines.get<harmonic_voice>(slot).oscillator;
+    }
+    return engines.get<oscillator_bank>(slot);
+  }
+
 public:
   static constexpr unsigned selected_cycle = limits::table_frames + 1;
   static constexpr unsigned selected_group = selected_cycle + 1;
@@ -204,10 +211,14 @@ public:
   ) noexcept;
 
   bool free_running(unsigned slot, module_kind kind) const noexcept {
-    if (kind == module_kind::wave) {
-      return engines.get<harmonic_voice>(slot).oscillator.free_running();
+    return is_oscillator(kind) && oscillator(slot, kind).free_running();
+  }
+
+  std::span<const std::uint8_t> launch(unsigned slot, module_kind kind) const noexcept {
+    if (!is_oscillator(kind)) {
+      return {};
     }
-    return is_oscillator(kind) && engines.get<oscillator_bank>(slot).free_running();
+    return oscillator(slot, kind).launch();
   }
 
   std::array<double, 2> ring_times(unsigned slot) const noexcept {

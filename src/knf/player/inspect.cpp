@@ -104,14 +104,21 @@ void show_layer(
   for (auto& source : layer.sources) {
     describe(source.controls);
     const auto& m = source.controls.spec();
-    if (m.kind() == module_kind::table && m.values(note.scope).on()) {
+    if (!m.values(note.scope).on()) {
+      continue;
+    }
+    const auto launch = source.voices.launch(note.slot, m.kind());
+    if (!launch.empty()) {
+      sink.launch(m.id, launch);
+    }
+    if (m.kind() == module_kind::table) {
       const auto head = source.voices.head(note.slot);
       if (head.x >= 0) {
         sink.table(m.id, head, m.values(note.scope).clock() != 3);
       }
     }
     const auto cursor = source.voices.cursor(note.slot);
-    if (cursor >= 0 && m.values(note.scope).on()) {
+    if (cursor >= 0) {
       sink.cursor(m.id, cursor);
       if (m.kind() == module_kind::bank &&
           !drawing_as<partial_bank>(m.shape(note.scope)).rings.empty()) {

@@ -33,6 +33,7 @@ struct meter_sink {
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void decay(node_id, double age, double selected) noexcept = 0;
   virtual void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept = 0;
+  virtual void launch(node_id, std::span<const std::uint8_t>) noexcept = 0;
   virtual void cursor(node_id, double) noexcept = 0;
   virtual void variation(node_id, unsigned step, unsigned held) noexcept = 0;
   virtual void excursion(node_id, double low, double high) noexcept = 0;

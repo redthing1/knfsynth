@@ -161,6 +161,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
     walk = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
   }
   active = 0;
+  launch_first = launch_count = 0;
   sync = {};
   contour = {};
   motion = {};
@@ -314,7 +315,8 @@ void oscillator_bank::render(
       table_motion{
           m.kind() == module_kind::table ? modulation() : std::span<const phase_motion>{}
       },
-      idle_frames
+      idle_frames,
+      fresh ? launch_ticks.data() : nullptr
   };
   const auto finish = [&] {
     if (events.input || sync.audio.active()) {
@@ -323,6 +325,9 @@ void oscillator_bank::render(
   };
 
   if (m.unison() == 1 && active <= 1) {
+    if (fresh) {
+      launch_count = 1;
+    }
     active = 1;
     resumed = 0;
     centre.level = 1;
@@ -352,6 +357,8 @@ void oscillator_bank::render(
 
   const double anchor = layout.gain * layout.weights[0];
   if (fresh) {
+    launch_first = layout.first();
+    launch_count = layout.count;
     centre.level = anchor;
   }
   const bool clock_only = anchor == 0 && centre.level == 0;

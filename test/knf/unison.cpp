@@ -40,6 +40,35 @@ void paired_cycles() {
   check({0, 0}, {.5, 0}, 1);
 }
 
+void launch_phases() {
+  oscillator_bank bank;
+  source_output out{};
+  source_input input;
+  input.clear(quantum);
+  input.phase[0] = -.375f;
+  input.frequency[0] = .125f;
+
+  auto m = defaults(module_kind::osc);
+  m[param::phase] = 23;
+  m[param::unison] = 4;
+  m[param::scatter] = 87;
+  const unison_layout layout(m);
+  const render_slice slice{48000, 440, 0, quantum};
+
+  // pm offsets the first read. fm starts on the following interval.
+  bank.reset(phase_mode::random, 79);
+  bank.render({m, {}}, slice, &input, out);
+  const auto phases = bank.launch();
+  CHECK(phases.size() == layout.count);
+  for (unsigned i = 0; i < layout.count; ++i) {
+    const double offset = layout.placement(i + layout.first()).phase;
+    const double start = signal::dice(79) + .23 + offset + input.phase[0];
+    CHECK(std::abs(std::remainder(start - phases[i] / 256., 1.)) <= 1. / 512);
+  }
+  bank.reset(phase_mode::resume);
+  CHECK(bank.launch().empty());
+}
+
 void coincident() {
   const render_slice slice{48000, 547, 0, quantum};
   auto m = defaults(module_kind::osc);
@@ -125,6 +154,7 @@ void centre_clock(module_kind kind) {
 
 void check_unison() {
   paired_cycles();
+  launch_phases();
   coincident();
   for (auto kind :
        {module_kind::osc, module_kind::wave, module_kind::pulse, module_kind::formant}) {

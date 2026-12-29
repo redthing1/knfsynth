@@ -49,6 +49,40 @@ test('Unison places centred pairs in cents and alternates their stereo sides', (
   }
 })
 
+test('Launch phases follow the played stack, excluding the hidden centre of even pairs', () => {
+  const { p, b } = setup('osc', 1)
+  for (const kind of oscillators) {
+    addSource(p, b, kind, { unison: 7, scatter: 61, phase: 93 })
+  }
+  addSource(p, b, 'osc', { unison: limits.unison, scatter: 98, phase: 12 })
+  const { launch } = play(p)(127).info()
+  for (const src of b.sources) {
+    const phases = launch[src.id]
+    assert.equal(phases.length, src.unison)
+    for (const [i, voice] of math.unison(src).entries()) {
+      const delta = phases[i] - voice.phase - src.phase / 100
+      assert.ok(Math.abs(delta - Math.round(delta)) <= 1 / 512)
+    }
+  }
+})
+
+test('The newest sounding attack keeps its own launch until the note ends', () => {
+  const { p, src } = setup()
+  src.restart = 1
+  const render = play(p)
+  const { info, post } = render(17)
+  const first = info().launch[src.id]
+  post({ type: 'panel', changes: [{ id: src.id, key: 'unison', value: 6 }] })
+  assert.deepEqual(render(511).info().launch[src.id], first)
+
+  post({ type: 'on', key: 62, v: 102, id: 'next' })
+  assert.equal(render(5).info().launch[src.id].length, 6)
+  post({ type: 'off', id: 'next', cut: true })
+  assert.deepEqual(render(1024).info().launch[src.id], first)
+  post({ type: 'off', id: 'hit', cut: true })
+  assert.deepEqual(render(1024).info().launch, {})
+})
+
 test('A drag on an inner pair changes spacing without moving the edges, pan or phase', () => {
   for (const n of [4, 5, 12, 16]) {
     const { src } = setup('osc', n)

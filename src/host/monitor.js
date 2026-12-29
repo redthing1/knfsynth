@@ -94,6 +94,7 @@ function monitor(nodeIds, announce) {
       cursor = {},
       scan = {},
       passband = {},
+      launch = {},
       decay = {},
       loss = {},
       cutoff = {},
@@ -138,7 +139,16 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort + 2) scan[key].home = value
       else if (type === scanPort + 3)
         passband[key] = { hz: value, full: numbers[i++], upper: numbers[i++], gain: numbers[i++] }
-      else if (type === scanPort + 7) heldSteps[key] = value
+      else if (type === scanPort + 4) {
+        const phases = []
+        let word
+        for (let j = 0; j < value; ++j) {
+          if (j % 6 === 0) word = numbers[i++]
+          phases.push((word & 255) / 256)
+          word = Math.floor(word / 256)
+        }
+        launch[key] = phases
+      } else if (type === scanPort + 7) heldSteps[key] = value
       else if (type === scanPort + 8) cutoff[key] = { low: value }
       else if (type === scanPort + 9) cutoff[key].high = value
       else if (type === scanPort + 11) (scan[key] ??= {}).groupSeek = value
@@ -163,6 +173,7 @@ function monitor(nodeIds, announce) {
       cursor,
       scan,
       passband,
+      launch,
       cutoff,
       decay,
       loss,

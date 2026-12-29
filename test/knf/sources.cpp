@@ -67,6 +67,11 @@ void running_clocks(module_kind kind, const drawing_data& drawing) {
     if (block == 5 || block == 23) {
       voices.render(1, {m, drawing}, t, nullptr, current);
       CHECK(held.stereo && current.stereo);
+      if (block == 23) {
+        const auto resumed = voices.launch(0, kind);
+        CHECK(resumed.size() == 4);
+        CHECK(std::ranges::equal(resumed, voices.launch(1, kind)));
+      }
       for (unsigned i = 0; i < quantum; ++i) {
         CHECK(std::abs(held.audio[i] - current.audio[i]) < 1e-6);
         CHECK(std::abs(held.side[i] - current.side[i]) < 1e-6);

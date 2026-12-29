@@ -9,12 +9,14 @@ using strike_packet = std::array<double, 1 + limits::events * std::tuple_size_v<
 
 class monitor : public player::note_listener, private player::meter_sink {
   // source and insert chains can fill independently. a moving table sends
-  // seven records for its two playheads and cursor, plus one passband.
+  // seven records for both heads and cursor, a passband and a launch.
   static constexpr unsigned header = 16;
   static constexpr auto records =
       5 * limits::parts + player::input_count + 1 + 3 * limits::modulators + limits::routes;
   static constexpr auto sources = limits::parts * limits::chain;
-  static constexpr auto per_source = 7 * 3 + 6;
+  static constexpr unsigned ticks_per_word = 6;
+  static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
+  static constexpr auto per_source = 7 * 3 + 6 + 3 + launch_words;
   static constexpr auto inserts = limits::parts * limits::chain + limits::bus;
   static constexpr auto per_insert = 2 + 2 * limits::modes;
   static_assert(per_insert >= 4 * 3); // four records for a driven filter
@@ -34,6 +36,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void resolved(node_id, unsigned port, double value) noexcept override;
   void decay(node_id, double age, double selected) noexcept override;
   void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
+  void launch(node_id, std::span<const std::uint8_t>) noexcept override;
   void cursor(node_id, double) noexcept override;
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;

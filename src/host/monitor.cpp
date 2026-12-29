@@ -8,6 +8,7 @@
 namespace knf::host {
 namespace {
 constexpr unsigned scan_port = 16 + limits::ports;
+constexpr unsigned launch_port = scan_port + 4;
 constexpr unsigned held_port = scan_port + 7;
 constexpr unsigned cutoff_port = held_port + 1;
 constexpr unsigned ringing_port = cutoff_port + 2;
@@ -133,6 +134,25 @@ void monitor::table(
     record(group_port, id, head.group_x * 100);
     record(group_port + 1, id, head.group_y * 100);
     record(group_port + 2, id, head.group_returning);
+  }
+}
+
+void monitor::launch(node_id id, std::span<const std::uint8_t> ticks) noexcept {
+  const auto words = (ticks.size() + ticks_per_word - 1) / ticks_per_word;
+  if (!begin(launch_port, id, 1 + words)) {
+    return;
+  }
+
+  // six ticks fit exactly in a double, including the native JSON round trip.
+  data[end++] = ticks.size();
+  while (!ticks.empty()) {
+    const auto count = std::min<std::size_t>(ticks.size(), ticks_per_word);
+    std::uint64_t word{};
+    for (unsigned i = 0; i < count; ++i) {
+      word |= std::uint64_t(ticks[i]) << (8 * i);
+    }
+    data[end++] = double(word);
+    ticks = ticks.subspan(count);
   }
 }
 

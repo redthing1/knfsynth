@@ -55,11 +55,15 @@ struct phase_clock {
     wrap[i] = primary.wrap;
   }
 
+  double phase_offset(unsigned i) const noexcept {
+    const double start = offset(i);
+    return input ? input->phase[i] + start : start;
+  }
+
   phase_sample tick(
       unsigned i, double& main, double& side, bool report, double* sub = nullptr
   ) const noexcept {
-    const double start = offset(i);
-    const double turn = input ? input->phase[i] + start : start;
+    const double turn = phase_offset(i);
     const double ring = input && !events ? input->ring[i] : 1.;
     const phase_sample sample{fraction(main + turn), side + turn, ring};
 
@@ -258,7 +262,8 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes, pulse, trace, idle_frames] = source;
+  const auto& [model, wave, classic, input, table, changes, pulse, trace, idle_frames, launch] =
+      source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
@@ -289,6 +294,11 @@ void oscillator_state::render(
       side_rate,
       active ? events.data() : nullptr
   };
+  if (launch) {
+    const double start = fraction(phase + clock.phase_offset(0));
+    launch[shift.slot] = std::uint8_t(unsigned(start * 256 + .5));
+  }
+
   const auto tick = [&](unsigned i) { return clock.tick(i, phase, side, report); };
   const auto finish = [&](const auto& difference) {
     if (!active) {

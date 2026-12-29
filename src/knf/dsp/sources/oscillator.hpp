@@ -130,6 +130,7 @@ struct oscillator_source {
   const pulse_wave* pulse{};
   table_motion trace{};
   double idle_frames{};
+  std::uint8_t* launch{};
 };
 
 enum class member_mode { centre, clock, pair };
@@ -183,6 +184,8 @@ class oscillator_bank {
   std::array<member, slots> members{};
   sync_outputs sync{};
   unsigned active{}, resumed{};
+  std::array<std::uint8_t, slots> launch_ticks{};
+  std::uint8_t launch_first{}, launch_count{};
   std::int64_t next_frame{-1};
   double walk{}, skew{-1}, shape{-1};
   pulse_state contour{};
@@ -209,6 +212,12 @@ public:
   void seek(const preview&) noexcept;
   void remember(preview&) const noexcept;
   void remember(heads& positions) const noexcept;
+
+  // ticks in 1/256 turns, in the played layout's order. a held stack
+  // can change size or scatter without changing where the attack began.
+  std::span<const std::uint8_t> launch() const noexcept {
+    return std::span(launch_ticks).subspan(launch_first, launch_count);
+  }
 
   bool free_running() const noexcept {
     return next_frame >= 0;
