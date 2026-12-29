@@ -37,6 +37,7 @@ const paths = {
   pin: 'M6 2h8m-7 1 .5 5L4 12h12l-3.5-4 .5-5M10 12v6',
   spacer: 'M3 3v14M17 3v14M10 4v12M6 7l4-4 4 4',
   stop: 'M4 4H16V16H4Z',
+  record: 'M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0',
   settings:
     'M2 5h3m4 0h9M2 15h9m4 0h3M9 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M15 15a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   prev: 'M12 4 6 10l6 6',

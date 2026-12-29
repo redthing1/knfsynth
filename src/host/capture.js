@@ -51,5 +51,13 @@ export function recorder(port) {
     take.resolve({ samples: take.samples.subarray(0, take.length), rate: take.rate })
   }
 
-  return { start, stop, cancel, receive }
+  return {
+    start,
+    stop,
+    cancel,
+    receive,
+    get seconds() {
+      return current?.rate ? current.length / current.rate : 0
+    }
+  }
 }

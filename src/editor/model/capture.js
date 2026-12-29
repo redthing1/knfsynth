@@ -1,0 +1,59 @@
+import { defs } from '../../knf/patch/catalog.js'
+import { clamp } from './patch.js'
+import { media } from './material.js'
+import { addPart } from './compose.js'
+
+// Leave the gaps between hits alone. Keep a millisecond either side
+// of the audible region so a soft entrance doesn't turn into a click.
+export function cutTake({ samples, rate }, title, key) {
+  let first = samples.length,
+    end = 0,
+    peak = 0
+  for (let i = 0; i < samples.length; i++) {
+    const x = Math.abs(samples[i])
+    if (x <= 0.00003) continue
+    if (!Number.isFinite(x)) throw Error('Invalid sample')
+    first = Math.min(first, i)
+    end = i + 1
+    peak = Math.max(x, peak)
+  }
+  if (!end) throw Error('No sound captured')
+  const margin = Math.ceil(rate / 1000)
+  samples = samples.slice(Math.max(0, first - margin), end + margin)
+  if (peak > 1) {
+    for (let i = 0; i < samples.length; i++) samples[i] /= peak
+  }
+  const { initial, min, max } = defs.take.root
+  return { samples, rate, title, root: clamp(key ?? initial, min, max) }
+}
+
+// Aim the middle half of the grain at the strongest stretch in the take.
+// The energy centroid also centres a short isolated hit in a long window.
+function position(samples, rate) {
+  const width = Math.round((defs.take.size.initial * rate) / 2000)
+  let energy = 0,
+    moment = 0,
+    best = 0,
+    centre = 0
+  for (let i = 0; i < samples.length; i++) {
+    const next = samples[i] ** 2
+    const prior = i < width ? 0 : samples[i - width] ** 2
+    energy += next - prior
+    moment += next * i - prior * (i - width)
+    if (energy > best) {
+      best = energy
+      centre = moment / energy
+    }
+  }
+  return 100 * clamp(centre / (samples.length - 1))
+}
+
+export function takePart(s, take, grains) {
+  const { samples, rate, title, root } = take
+  const asset = { id: media.fromSamples(samples, rate, title) }
+  const src = { asset, root }
+  if (grains) Object.assign(src, { clock: 3, seek: position(samples, rate) })
+  const amp = { a: grains ? 5 : 0.1, s: 100, r: grains ? 180 : 12 }
+  if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * samples.length) / rate))
+  return addPart(s.p, 'take', grains ? 'Grains' : 'Sample', s.pad, src, amp)
+}

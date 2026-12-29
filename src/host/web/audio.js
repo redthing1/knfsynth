@@ -15,6 +15,7 @@ function workletPort(port, receive, tables) {
     if (data.type === 'consumed') return tables.consumed()
     if (data.type === 'meters') {
       const status = meters.status(data.frame, 0, data.revision)
+      if (data.seconds) status.captured = data.seconds
       port.postMessage(data, [data.frame.buffer])
       return receive(status)
     }

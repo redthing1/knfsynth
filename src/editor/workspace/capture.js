@@ -1,0 +1,113 @@
+import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
+import { openCommands } from '../fabric/menu.js'
+import { ms } from '../fabric/parameter.js'
+import { symbol } from '../fabric/symbols.js'
+import { cutTake, takePart } from '../model/capture.js'
+import { newPart } from './build.js'
+import { get, editor } from './context.js'
+import { motion } from './live.js'
+import { say } from './messages.js'
+
+let recording, ready
+
+export function captureKey(key) {
+  if (recording) recording.key ??= key
+}
+
+function useTake(anchor) {
+  const take = ready
+  const add = (grains) => {
+    try {
+      newPart((s) => takePart(s, take, grains))
+      ready = null
+      showCapture()
+    } catch (e) {
+      say(e.message)
+    }
+  }
+  openCommands(anchor, take.title, [
+    cmd('Add Sample', () => add(false)),
+    cmd('Add Grains', () => add(true))
+  ])
+}
+
+function finish() {
+  if (recording) {
+    recording.choose = true
+    editor.audio.capture.stop()
+  }
+}
+
+export function cancelCapture() {
+  recording = null
+  editor.audio?.capture.cancel()
+  showCapture()
+}
+
+async function start() {
+  const s = editor.session
+  const title = get(s.monitor || s.solo)?.name || s.p.name
+  const active = {}
+  recording = active
+  showCapture()
+  try {
+    const result = await editor.audio.capture.start()
+    if (result && recording === active)
+      ready = cutTake(result, title, active.key ?? editor.view.note)
+  } catch (e) {
+    say(e.message)
+  } finally {
+    if (recording === active) {
+      recording = null
+      showCapture()
+      if (ready && active.choose) useTake($('#capture button'))
+    }
+  }
+}
+
+export function captureAction() {
+  if (recording) return cmd('Stop capture', finish, 'stop')
+  if (ready) return cmd('Use take…', useTake)
+  return cmd('Capture audio', start, 'record')
+}
+
+function showButton(b) {
+  const action = captureAction()
+  mark(b, action.name)
+  b.classList.toggle('capturing', !!recording)
+  b.replaceChildren(symbol(action.icon || 'record'))
+}
+
+export function captureButton() {
+  const b = icon('', '', () => captureAction().action(b), 'icon capture-output')
+  showButton(b)
+  return b
+}
+
+export function showCapture() {
+  for (const b of $$('.capture-output')) showButton(b)
+  const bar = $('#capture')
+  if (!bar) return
+  bar.hidden = !recording && !ready
+  bar.replaceChildren()
+  if (recording) {
+    const elapsed = span('', '0.0 s')
+    const stop = short('Stop capture', elapsed, finish, 'flat capturing')
+    stop.prepend(symbol('stop'))
+    motion(stop, (m) => {
+      elapsed.textContent = (m.captured ?? editor.audio.capture.seconds).toFixed(1) + ' s'
+    })
+    bar.append(stop, icon('Cancel capture', 'close', cancelCapture))
+  } else if (ready) {
+    const time = ms((1000 * ready.samples.length) / ready.rate)
+    const use = short('Use take · ' + ready.title, 'Take · ' + time, () => useTake(use), 'flat')
+    use.append(symbol('down'))
+    bar.append(
+      use,
+      icon('Discard take', 'close', () => {
+        ready = null
+        showCapture()
+      })
+    )
+  }
+}

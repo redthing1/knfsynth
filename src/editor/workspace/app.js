@@ -26,6 +26,7 @@ import {
   input
 } from '../panels/play.js'
 import { keep, learnMacro } from './strip.js'
+import { cancelCapture, captureKey } from './capture.js'
 import { endAudition } from './audition.js'
 import { get, param, editor, hasBand, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
@@ -147,6 +148,7 @@ function update(info) {
     return
   }
   if (info.type === 'strike') {
+    captureKey(info.key)
     if (info.rule) {
       repeat.hear(editor.session.state.passes, get(info.rule), info)
       editor.sleeping = false
@@ -349,6 +351,7 @@ function dismissPreview() {
   resetPreview(editor, { say, endAudition, peek, clearKeys, setLoop, setSolo, pressure, wheel })
 }
 function leaveSound() {
+  cancelCapture()
   editor.view.listenerBack = null
   routeDetail.close()
   endAudition()

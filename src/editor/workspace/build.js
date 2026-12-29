@@ -15,15 +15,19 @@ function hearAddition(pad) {
   if (s.monitor) listen('')
 }
 
-function addPart(kind, bundle = null, share = false) {
+export function newPart(create) {
   const s = editor.session
-  const select = (b) => hearAddition(b.pad)
-  const b = bundle
-    ? s.pasteParts(bundle, { share, select })
-    : s.edit('Add part', (p) => s.localize(patchAddPart(p, kind, '', s.pad), s.pad), { select })
+  const b = s.edit('Add part', () => s.localize(create(s), s.pad), {
+    select: (b) => hearAddition(b.pad)
+  })
   open(b.sources[0].id)
 }
 
+function addPart(kind, bundle = null, share = false) {
+  if (!bundle) return newPart((s) => patchAddPart(s.p, kind, '', s.pad))
+  const b = editor.session.pasteParts(bundle, { share, select: (b) => hearAddition(b.pad) })
+  open(b.sources[0].id)
+}
 function choosePad(d) {
   const s = editor.session,
     v = editor.view

@@ -30,7 +30,9 @@ export function register(scope) {
         const frame = this.frame.length >= size ? this.frame : new Float64Array(size)
         for (let i = 0; i < size; ++i) frame[i] = numbers[at + i]
         this.frame = null
-        this.port.postMessage({ type: 'meters', frame, revision }, [frame.buffer])
+        const packet = { type: 'meters', frame, revision }
+        if (this.take) packet.seconds = this.take.at / scope.sampleRate
+        this.port.postMessage(packet, [frame.buffer])
       }
     }
 

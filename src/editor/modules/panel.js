@@ -33,6 +33,7 @@ import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
 import { frame, part, val, param, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
+import { captureButton } from '../workspace/capture.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import {
   selectPad,
@@ -403,7 +404,7 @@ function busPanel() {
   const p = editor.session.p
   const card = panel(
     'module final inset',
-    head('module-title', 'Output', gap(), number(p.main, 'tune'), pinButton(p.main))
+    head('module-title', 'Output', gap(), captureButton(), number(p.main, 'tune'), pinButton(p.main))
   )
   card.dataset.module = p.main.id
   const plot = canvas('Live output waveform', 'bipolar scope')

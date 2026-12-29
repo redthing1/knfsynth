@@ -48,9 +48,12 @@ export function monoSamples(buffer) {
 }
 
 function fromBuffer(buffer, title) {
-  const mono = monoSamples(buffer)
-  const bytes = new Uint8Array(buffer.length * 3)
-  for (let i = 0; i < buffer.length; i++) {
+  return fromSamples(monoSamples(buffer), buffer.sampleRate, title)
+}
+
+function fromSamples(mono, rate, title) {
+  const bytes = new Uint8Array(mono.length * 3)
+  for (let i = 0; i < mono.length; i++) {
     const f = Math.round(clamp(mono[i] * 8388608, -8388608, 8388607))
     bytes[i * 3] = f
     bytes[i * 3 + 1] = f >> 8
@@ -59,8 +62,7 @@ function fromBuffer(buffer, title) {
   let raw = ''
   for (let i = 0; i < bytes.length; i += 16384)
     raw += String.fromCharCode(...bytes.subarray(i, i + 16384))
-  const rate = buffer.sampleRate,
-    pcm = btoa(raw)
+  const pcm = btoa(raw)
   for (const r of rows.values()) if (r.rate === rate && r.pcm === pcm) return r.id
   const id = free(),
     name = unique([...rows.values()], title.slice(0, 60) || 'Take')
@@ -229,6 +231,7 @@ export const media = {
   register,
   selectDefault,
   fromBuffer,
+  fromSamples,
   active,
   recordings,
   inspect,

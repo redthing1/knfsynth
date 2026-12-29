@@ -180,6 +180,14 @@ body {
   border: 0;
   box-shadow: none;
 }
+#capture:not([hidden]) {
+  display: flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.knf .kf-btn.capturing {
+  color: var(--knf-clip);
+}
 .readout {
   container-type: inline-size;
   flex: 1;
