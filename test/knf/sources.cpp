@@ -500,6 +500,37 @@ void check_noise_clock() {
   }
 }
 
+void check_double_fm() {
+  auto m = defaults(module_kind::osc);
+  m[param::width] = 100;
+  const classic_wave wave({0, 0}, {.5, 0});
+  const module_view tone{m, {}};
+  const render_slice t{48000, 375, 0, quantum};
+  const oscillator_rates rates(m, t.hz, t.rate);
+  oscillator_state state;
+  source_input input{};
+  input.clear(quantum);
+  source_output out{};
+
+  // both clocks reverse together. the sub stays at the played pitch.
+  constexpr float deviation = -3.f / 256;
+  input.frequency.fill(deviation);
+  const double rate = rates.step + deviation;
+  const double other_rate = rates.side_rate + deviation;
+  state.render({tone, nullptr, &wave, &input}, t, out);
+  CHECK(std::abs(state.phase - signal::fraction(quantum * rate)) < 1e-12);
+  CHECK(std::abs(state.side - signal::fraction(.13 + quantum * other_rate)) < 1e-12);
+  CHECK(std::abs(state.sub - rates.step * .5 * quantum) < 1e-12);
+
+  // a reset inside the last sample leaves a fraction of that same deviation.
+  input.sync.back() = 1;
+  input.remaining.back() = .25;
+  input.synced = true;
+  state.render({tone, nullptr, &wave, &input}, t, out);
+  CHECK(std::abs(state.phase - signal::fraction(.25 * rate)) < 1e-12);
+  CHECK(std::abs(state.side - (.13 + .25 * other_rate)) < 1e-12);
+}
+
 void check_harmonic_blocks() {
   harmonic_frames levels{};
   for (unsigned i = 0; i < limits::harmonics; ++i) {
@@ -551,6 +582,7 @@ void check_sources() {
   check_curved_taper();
   check_stepped_table();
   check_hard_sync();
+  check_double_fm();
   check_noise_grains();
   check_noise_clock();
   check_field_surface();

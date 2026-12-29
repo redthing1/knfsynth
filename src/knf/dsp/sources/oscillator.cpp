@@ -65,18 +65,24 @@ struct phase_clock {
   sync_jump* events{};
 
   void reset(
-      unsigned i, double& main, double& side, double* sub, double rate, double turn
+      unsigned i,
+      double& main,
+      double& side,
+      double* sub,
+      double rate,
+      double other_rate,
+      double turn
   ) const noexcept {
     // width adds a second clock. a reset pulls both towards their note
     // origins, even when the detuned voice is temporarily inaudible.
     const double depth = input->sync[i], remaining = input->remaining[i];
     const phase_reset primary(main, rate, depth, remaining);
-    const phase_reset pair(side, side_rate, depth, remaining, .13);
+    const phase_reset pair(side, other_rate, depth, remaining, .13);
     const auto bass = sub ? phase_reset(*sub, step * .5, depth, remaining) : phase_reset{};
     if (events) {
       // the phase control and scatter continue across each crossing.
       const double at = turn + (1 - remaining) * offset.step;
-      events[i] = {primary, pair, bass, at, rate + offset.step, side_rate + offset.step};
+      events[i] = {primary, pair, bass, at, rate + offset.step, other_rate + offset.step};
     }
     wrap[i] = primary.wrap;
   }
@@ -88,12 +94,16 @@ struct phase_clock {
     const double turn = input ? input->phase[i] + start : start;
     const double ring = input && !events ? input->ring[i] : 1.;
     const phase_sample sample{fraction(main + turn), side + turn, ring};
-    const double rate = input ? step + input->frequency[i] : step;
+
+    // both tones follow the same linear deviation. the sub is independent.
+    const double deviation = input ? input->frequency[i] : 0.;
+    const double rate = step + deviation;
+    const double other_rate = side_rate + deviation;
 
     if (input && input->sync[i] > 0) [[unlikely]] {
-      reset(i, main, side, sub, rate, turn);
+      reset(i, main, side, sub, rate, other_rate, turn);
     } else {
-      side = fraction(side + side_rate);
+      side = fraction(side + other_rate);
       if (sub) {
         *sub = fraction(*sub + step * .5);
       }
