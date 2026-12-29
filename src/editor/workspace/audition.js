@@ -139,10 +139,11 @@ function audition(prepare, report, label) {
   }
 
   function refresh() {
-    if (!key || button.disabled || editor.session !== s) return stop()
+    if ((!key && trial.loop?.current !== trial) || button.disabled || editor.session !== s)
+      return stop()
     try {
       const candidate = prepare()
-      if (candidate) sound(candidate, !!key.shiftKey)
+      if (candidate) sound(candidate, !!key?.shiftKey)
       else stop()
     } catch (error) {
       stop()

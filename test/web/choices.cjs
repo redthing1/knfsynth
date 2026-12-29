@@ -9,7 +9,12 @@ const { Session } = require('../../src/editor/model/session.js')
 const { play, difference } = require('./support/stereo.cjs')
 const { groups } = require('../../src/editor/model/groups.js')
 const { chain } = require('../../src/editor/model/chain.js')
-const { sourceChoice, exchangeChoice, insertChoice } = require('../../src/editor/model/choices.js')
+const {
+  sourceChoice,
+  exchangeChoice,
+  insertChoice,
+  moveChoice
+} = require('../../src/editor/model/choices.js')
 const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 
@@ -330,6 +335,42 @@ test('effect paths follow the selected processor and surface immediately after e
   const filter = choice.commit()
   assert.deepEqual(part.fx, [split, filter, tail])
   assert.deepEqual(s.p, preview.patch)
+})
+
+test('move a processor inside a nested branch and return through either join', () => {
+  const s = sound('init')
+  const part = s.group[0]
+  const split = insertChoice(s, part.sources[0], 'parallel').commit()
+  const outer = part.fx[0].lanes[0]
+  const [lane, quiet] = split.lanes
+  quiet.level = 0
+  const filter = insertChoice(s, lane, 'filter').commit()
+  const drive = insertChoice(s, lane, 'drive').commit()
+  const fx = insertChoice(s, part, 'sweep', { index: 1 }).commit()
+  const before = copy(s.p)
+
+  const options = (node) => chain.movePaths(s.p, node)
+  const path = (owner) => options(fx).find((p) => p.owner === owner)
+  assert.deepEqual(options(split).map((p) => p.owner), [part])
+  assert.equal(moveChoice(s, fx, path(quiet)).hear().monitor, quiet.id)
+
+  const target = path(lane)
+  const choice = moveChoice(s, fx, target)
+  const end = choice.hear()
+  target.index = 1
+  const middle = choice.hear()
+  assert.deepEqual(s.p, before)
+  assert.ok(difference(play(end.patch)(4096).samples, play(middle.patch)(4096).samples) > 1e-5)
+  assert.equal(choice.commit(), fx)
+  assert.deepEqual(lane.fx, [filter, fx, drive])
+  assert.deepEqual(s.p, middle.patch)
+
+  assert.deepEqual(options(fx).map((p) => p.owner), [part, outer, quiet])
+  assert.equal(path(outer).index, 1)
+  moveChoice(s, fx, path(part)).commit()
+  assert.deepEqual(s.p, before)
+  s.undo()
+  assert.deepEqual(s.p, middle.patch)
 })
 
 test('parallel audition puts the return at the exact gap and commits as one edit', () => {

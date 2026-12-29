@@ -1,5 +1,6 @@
 import { effects, labels, limits, mixers, stereoEffects } from '../../knf/patch/catalog.js'
 import { create } from './create.js'
+import { clean } from './cleanup.js'
 import { chainNodes, flattenStroke, parkedOutput, partOf, signalChain, uid, unique } from './patch.js'
 
 // indices always address the audible order. only the root of a part
@@ -87,6 +88,13 @@ function insertPaths(p, part, place) {
   }
   visit(target?.kind === 'lane' ? part : target)
   return paths
+}
+
+function movePaths(p, node, place = locate(p, node)) {
+  const owner = place.through.at(-1)?.lane || place.part
+  return insertPaths(p, place.part, { owner }).filter(
+    (path) => path.owner !== owner && !contains(node, path.owner?.fx || p.bus)
+  )
 }
 
 function freeSlots(p, part) {
@@ -250,6 +258,8 @@ function move(p, node, target, at, scope = '') {
     erase(p, fx, index)
     put(p, target, node, at)
   }
+  clean(p)
+  return node
 }
 
 function contains(node, target) {
@@ -294,6 +304,7 @@ export const chain = {
   parallelAt,
   branchGap,
   insertPaths,
+  movePaths,
   move,
   contains,
   flatten,

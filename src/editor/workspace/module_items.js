@@ -32,7 +32,7 @@ export function moduleMenu(name, build, ...style) {
   return button
 }
 
-function moduleItem(name, choice, accepted) {
+export function moduleItem(name, choice, accepted) {
   const item = audibleItem(name, () => choice, accepted)
   if (choice.before) {
     item.before = choice.before

@@ -1,10 +1,11 @@
 import { portName } from './ports.js'
 import { effectsFor } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
-import { button, cmd, div, gap, row, span } from '../fabric/elements.js'
+import { $, button, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
+import { moveChoice } from '../model/choices.js'
 import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
@@ -14,8 +15,9 @@ import { scoped } from './commands.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
 import { groupSources } from './groups.js'
-import { insertItem, pasteEffects } from './module_items.js'
+import { insertItem, moduleItem, pasteEffects } from './module_items.js'
 import { entries, showPicker } from './module_picker.js'
+import { open } from './navigation.js'
 
 function origin(part) {
   if (!part) return 'Dry sum'
@@ -23,13 +25,14 @@ function origin(part) {
   return sources.length === 1 ? portName(sources[0]) : 'Sources'
 }
 
-function splitInput(p, stage) {
+function splitInput(p, stage, moving) {
   const { order, index, through, part } = chain.locate(p, stage)
-  return order[index - 1]?.name || through.at(-1)?.lane.name || origin(part)
+  const prior = moving && order[index - 1] === moving ? order[index - 2] : order[index - 1]
+  return prior?.name || through.at(-1)?.lane.name || origin(part)
 }
 
 // name the two sides of the gap as the player hears them.
-function neighbours({ owner, index, band }, part) {
+function neighbours({ owner, index, band }, part, moving) {
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), owner.name + ' join']
   if (part?.sources.includes(owner)) {
@@ -44,7 +47,7 @@ function neighbours({ owner, index, band }, part) {
   let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)
   if (lane && !input) {
     const { stage } = chain.locate(p, owner)
-    if (stage.kind === 'parallel') left = splitInput(p, stage)
+    if (stage.kind === 'parallel') left = splitInput(p, stage, moving)
     else {
       const { members, sent, name } = groupSources(part || p, owner)
       left = !members.length && sent.length === 1 ? sendName(sent[0]) : name
@@ -127,14 +130,89 @@ function gapControls(order, index, move) {
   }
 }
 
+function pathNames({ owner, parent, stage }) {
+  return [parent?.name, stage?.name, owner?.name || 'Shared'].filter(Boolean)
+}
+
 function pathItem(p, path, active, choose) {
-  const { owner, parent, stage, index } = path
-  const name = [parent?.name, stage?.name, owner?.name || 'Shared'].filter(Boolean).join(' › ')
+  const { owner, index } = path
+  const name = pathNames(path).join(' › ')
   const order = chain.orderOf(p, owner?.fx || p.bus)
   const left = order[(index ?? order.length) - 1]
   let hint = order.length ? 'Before ' + order[0].name : 'Dry'
   if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
   return { ...cmd(name, () => choose(path)), hint, current: owner === active }
+}
+
+function listening(select) {
+  return {
+    select(trial) {
+      this.current = trial
+      select?.(trial)
+    }
+  }
+}
+
+// each destination remembers its own gap while comparing positions.
+function movePosition(node, path, item) {
+  const s = editor.session
+  const part = s.owners.get(path.owner?.id)
+  const order = chain.orderOf(s.p, path.owner?.fx || s.p.bus)
+  const key = $('.menu-item', item.tool.parentElement)
+  const names = pathNames(path)
+  const title = row(
+    'move-path',
+    names.flatMap((name, i) => [i > 0 && span('connector', '›'), neighbour(name)])
+  )
+  const steps = row('move-steps')
+  const slot = span('fx-slot', node.name)
+  item.tool.before(steps)
+
+  function show(index) {
+    path.index = index
+    const ends = neighbours(path, part, node)
+    key.replaceChildren(title, route(path, ends, null, slot))
+    const label = [ends[0], node.name, ends[1]].join(' › ')
+    key.title = item.name + ' · ' + label
+    key.setAttribute('aria-description', label)
+    buttons = gapControls(order, index, change)
+    if (!buttons) return
+    const { earlier, later } = buttons
+    earlier.tabIndex = later.tabIndex = -1
+    steps.replaceChildren(earlier, later)
+  }
+
+  function change(index) {
+    show(index)
+    key.focus({ preventScroll: true })
+    item.trial.refresh()
+  }
+
+  let buttons
+  key.onkeydown = (e) => {
+    if (e.key === ' ') return item.trial.hold(e)
+    const step = e.key === 'ArrowLeft' ? buttons?.earlier : e.key === 'ArrowRight' && buttons?.later
+    if (!step) return
+    e.preventDefault()
+    e.stopPropagation()
+    step.click()
+  }
+  show(path.index ?? order.length)
+}
+
+export function chooseMove(anchor, node, paths) {
+  const name = 'Move ' + node.name
+  const list = div('move-picker')
+  const loop = listening()
+  const items = paths.map((path) => {
+    const choice = moveChoice(editor.session, node, path)
+    const item = moduleItem(pathNames(path).join(' › '), choice, (m) => open(m.id))
+    item.trial.loop = loop
+    return item
+  })
+  entries(list, name, items)
+  items.forEach((item, i) => movePosition(node, paths[i], item))
+  showPicker(anchor, name, null, list)
 }
 
 // the preview, audition and eventual insertion all point at this gap.
@@ -156,15 +234,12 @@ export function chooseFx(anchor, place, part, room, newPath) {
   const list = div('')
   const slot = span('fx-slot', 'FX')
   let options = []
-  const loop = {
-    select(trial) {
-      this.current = trial
-      const item = trial && options.find((o) => o.trial === trial)
-      slot.textContent = item?.name || 'FX'
-      slot.title = item?.name || ''
-      slot.classList.toggle('listening', !!item)
-    }
-  }
+  const loop = listening((trial) => {
+    const item = trial && options.find((o) => o.trial === trial)
+    slot.textContent = item?.name || 'FX'
+    slot.title = item?.name || ''
+    slot.classList.toggle('listening', !!item)
+  })
 
   function switchPath(path) {
     if (selected.place.owner === path.owner) return

@@ -1,15 +1,13 @@
 import { groupSources, inputActions } from './groups.js'
 import { cmd, short } from '../fabric/elements.js'
-import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
-import { chainNodes } from '../model/patch.js'
 import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename } from './commands.js'
 import { editor, get, part, strokeLabel } from './context.js'
-import { chooseFx } from './insert_picker.js'
+import { chooseFx, chooseMove } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
@@ -83,36 +81,8 @@ function addPathButton(stage) {
   return insertButton(stage)
 }
 
-function move(p, node, target, at) {
-  chain.move(p, node, target, at, editor.session.local)
-  clean(p)
-  return node
-}
-
 function moveInsert(node, target, at) {
-  edit('Move ' + node.name, (p) => move(p, node, target, at))
-}
-
-function destinations(node, place) {
-  const list = []
-  for (const m of chainNodes(place.root)) {
-    if (!chain.isMixer(m)) continue
-    for (const lane of m.lanes) {
-      if (lane.fx === place.fx || chain.contains(node, lane.fx)) continue
-      list.push(cmd(m.name + ' · ' + lane.name, () => moveInsert(node, lane.fx)))
-    }
-  }
-  const outside = place.through.at(-1)
-  if (outside) {
-    const { stage, fx, index } = outside
-    list.unshift(
-      ...(stage.kind === 'groups'
-        ? []
-        : [cmd('Before ' + stage.name, () => moveInsert(node, fx, index))]),
-      cmd('After ' + stage.name, () => moveInsert(node, fx, index + 1))
-    )
-  }
-  return list
+  edit('Move ' + node.name, (p) => chain.move(p, node, target, at, editor.session.local))
 }
 
 function flatten(stage, keep = stage.lanes) {
@@ -221,9 +191,8 @@ function insertActions(node) {
   const list = orderActions(node, place)
   if (node.kind !== 'amp') {
     list.unshift(copyModule(node, place.part))
-    const moves = destinations(node, place)
-    if (moves.length)
-      list.push(cmd('Move to…', (anchor) => openCommands(anchor, 'Move ' + node.name, moves)))
+    const paths = chain.movePaths(s.p, node, place)
+    if (paths.length) list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
   }
   const room = freeSlots(place.part)
   const placement = placementActions(node, place, room)
@@ -299,7 +268,7 @@ function insertDrop(node, target, pointer) {
       commit: () =>
         edit('Move to new path', (patch) => {
           const lane = chain.branch(patch, stage)
-          return move(patch, node, lane.fx)
+          return chain.move(patch, node, lane.fx, undefined, s.local)
         })
     }
   }

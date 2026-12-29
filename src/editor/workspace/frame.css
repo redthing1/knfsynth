@@ -809,7 +809,7 @@ body {
   color: var(--knf-ink);
 }
 .module-picker .fx-slot.listening,
-.knf .module-picker:has(.fx-header) .kf-option:has(.hear[aria-pressed='true']) > .kf-btn {
+.knf .module-picker:has(.fx-header, .move-picker) .kf-option:has(.hear[aria-pressed='true']) > .kf-btn {
   color: var(--knf-signal);
 }
 .module-picker .fx-fork {
@@ -855,4 +855,41 @@ body {
   min-width: 0;
   justify-content: space-between;
   padding-inline: 6px 4px;
+}
+.knf .move-picker {
+  width: 334px;
+  max-width: 100%;
+}
+.knf .move-picker .kf-option .menu-item {
+  height: 42px;
+  align-items: start;
+  justify-content: center;
+  flex-direction: column;
+  padding: 3px 8px;
+  gap: 1px;
+}
+.move-picker :is(.move-path, .fx-route) {
+  width: 100%;
+  gap: 5px;
+  justify-content: start;
+}
+.move-picker .move-path .fx-neighbour {
+  max-width: none;
+}
+.move-picker .move-path .fx-neighbour:not(:last-child) {
+  flex-shrink: 0;
+  max-width: 24%;
+  color: var(--knf-muted);
+}
+.move-picker .fx-route {
+  min-height: 16px;
+  padding: 0;
+}
+.move-picker .move-steps {
+  width: 56px;
+  gap: 2px;
+}
+.move-picker .move-steps .kf-btn {
+  min-width: 0;
+  flex: 1;
 }

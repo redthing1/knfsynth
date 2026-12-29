@@ -208,6 +208,15 @@ export function pasteChoice(s, target, bundle, place = {}) {
   )
 }
 
+export function moveChoice(s, node, path) {
+  const owner = s.owners.get(path.owner?.id)
+  const apply = (p) => {
+    const fx = path.owner ? lookup(p, path.owner.id).fx : p.bus
+    return chain.move(p, lookup(p, node.id), fx, path.index, s.local)
+  }
+  return choice(s, owner, 'Move ' + node.name, apply, destination(s, path.owner))
+}
+
 export function exchangeChoice(s, m, kind) {
   const path = destination(s, m)
   const owner = s.owners.get(m.id)
