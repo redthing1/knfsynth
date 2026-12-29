@@ -187,9 +187,12 @@ void resonator_state::run(
     pickup = balance;
   }
   const double step = 500 / rate;
-  const bool isolate = outlet && outlet <= listen_b && monitor.size() >= audio.size();
-  mode_values modes;
-  auto* taps = isolate && outlet <= limits::modes ? &modes : nullptr;
+  const bool isolate = outlet && outlet <= last_outlet && monitor.size() >= audio.size();
+  // a and b share one monitor. an unexcited second body stays silent.
+  mode_values modes{};
+  auto* tap_a = isolate && outlet <= limits::modes ? &modes : nullptr;
+  auto* tap_b = isolate && outlet > listen_b ? &modes : nullptr;
+  const unsigned index = tap_b ? outlet - listen_b : outlet;
   const auto read = [](double x) { return signal::saturation(x * .91); };
 
   for (unsigned i = 0; i < audio.size(); ++i) {
@@ -198,10 +201,10 @@ void resonator_state::run(
       aim = std::clamp(strike, aim - step, aim + step);
     }
     const double to_b = aim * sample;
-    const double primary = a.advance(sample - to_b, loss, taps);
+    const double primary = a.advance(sample - to_b, loss, tap_a);
     double response = 0;
     if (paired) {
-      response = b.advance(to_b, loss);
+      response = b.advance(to_b, loss, tap_b);
       bridge.exchange(a.joint, a.motion, b.joint, b.motion);
     }
 
@@ -213,7 +216,7 @@ void resonator_state::run(
     if (isolate) {
       const auto tap = outlet == listen_a   ? primary
                        : outlet == listen_b ? response
-                                            : modes[outlet - 1];
+                                            : modes[index - 1];
       monitor[i] = float(read(tap));
     }
   }

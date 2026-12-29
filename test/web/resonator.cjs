@@ -175,9 +175,8 @@ test('absolute entry keeps the pitch and decay heard when the editor opened', ()
   assert.equal(ring.secondary(100), '350 ms')
 })
 
-function hammer(p, node, index) {
+function hammer(p, node, index, band = typeof index === 'string' ? index : 'mode') {
   const dsp = engine(48000)
-  const band = typeof index === 'string' ? index : 'mode'
   const listen = (id) => dsp.message({ type: 'listen', id, band, index })
   dsp.message({ type: 'program', patch: p, restart: true })
   if (index != null) listen(node.id)
@@ -255,6 +254,8 @@ test('two body taps and the mode meters follow stored energy independently of pi
   assert.deepEqual(a.probe, dry.probe)
   assert.ok(difference(a.probe[0], b.probe[0]) > 0.001)
   assert.deepEqual(a.resumed, b.resumed)
+  assert.deepEqual(hammer(p, body, 0, 'modeB'), b)
+  assert.ok(hammer(p, body, 1, 'modeB').probe[0].every((value) => !value))
   body.pickup = 100
   assert.deepEqual(hammer(p, body).probe, b.probe)
 

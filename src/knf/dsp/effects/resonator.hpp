@@ -36,6 +36,7 @@ struct modal_energy {
 
 struct resonator_state {
   static constexpr unsigned listen_a = limits::modes + 1, listen_b = listen_a + 1;
+  static constexpr unsigned last_outlet = listen_b + limits::modes;
   double tail_ms{};
 
   void measure(modal_energy&) const noexcept;

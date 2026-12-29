@@ -268,7 +268,7 @@ private:
         }
         const bool preview = here && effect_tap(spec.kind(), listen.outlet);
         const bool ring = here && spec.kind() == module_kind::body && listen.outlet &&
-                          listen.outlet <= dsp::resonator_state::listen_b;
+                          listen.outlet <= dsp::resonator_state::last_outlet;
         if (ring) {
           // a bypassed resonator has no individual rings to hear.
           for (auto* channel : io.tap) {
