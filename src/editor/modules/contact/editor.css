@@ -270,6 +270,96 @@
 .contact-wave.focus .take-wave {
   --ink: var(--knf-gold);
 }
+.knf .float form.contact-bounce {
+  width: min(484px, 94vw);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  font-size: var(--knf-compact);
+  --knf-number-width: 56px;
+  --knf-button: 21px;
+}
+.knf .contact-bounce .kf-head {
+  height: 21px;
+  padding: 0;
+}
+.bounce-name,
+.bounce-status {
+  font-size: var(--knf-compact);
+  font-weight: 500;
+  color: var(--knf-label);
+  white-space: nowrap;
+}
+.bounce-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bounce-graph {
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.plot.bounce-plot {
+  height: clamp(82px, 18vh, 128px);
+  --ink: var(--knf-gold);
+  cursor: move;
+}
+.plot.bounce-plot .bounce-stems {
+  stroke: var(--ink);
+  opacity: 0.52;
+}
+.plot.bounce-plot .node:not(.chosen) {
+  background: var(--ink);
+  box-shadow: none;
+}
+.plot.bounce-wave {
+  height: 42px;
+  --ink: var(--knf-label);
+  --grid-y: 100%;
+}
+.knf .bounce-scale {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr 2fr 1fr;
+  text-align: center;
+  gap: 0;
+  color: var(--knf-muted);
+  font-size: 10.5px;
+}
+.bounce-scale span:first-child {
+  text-align: left;
+}
+.bounce-scale span:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.knf .bounce-controls {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px 8px;
+}
+.knf .bounce-control {
+  gap: 4px;
+}
+.bounce-control:first-child {
+  --knf-number-width: 40px;
+}
+.bounce-control:nth-child(2) {
+  --knf-number-width: 68px;
+}
+@media (max-width: 476px) {
+  .knf .bounce-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  .knf .bounce-control {
+    justify-content: space-between;
+  }
+}
+.knf .contact-bounce > .kf-row:last-child {
+  gap: 6px;
+  border-top: 1px solid var(--knf-edge);
+  padding-top: 8px;
+}
 @container editors (width < 665px) {
   .contact-editor {
     grid-template-columns: minmax(0, 1fr);

@@ -4,6 +4,7 @@ import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
 import { canvas, curve } from '../../fabric/plot.js'
 import { contact } from '../../model/contact.js'
+import { bounceRoom } from '../../model/contact_bounce.js'
 import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { clamp } from '../../model/patch.js'
 import { editor, contactSelection } from '../../workspace/context.js'
@@ -11,6 +12,7 @@ import { drag } from '../../workspace/controls.js'
 import { listen } from '../../workspace/listening.js'
 import { refresh, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
+import { bounceContacts } from './bounce.js'
 import {
   points,
   name,
@@ -45,6 +47,8 @@ function trackMenu(m, lane, i, axis) {
         )
       }
       if (count + n <= limits.contacts) commands.push(cmd('Duplicate', () => add(m, 'copy')))
+      if (bounceRoom(points(m), selected(m)).available)
+        commands.push(cmd('Bounce…', () => bounceContacts(m)))
     }
     commands.push(cmd('Flip polarity', () => invert(m)))
     if (n < count) commands.push(cmd('Remove', () => remove(m)))
@@ -286,14 +290,19 @@ export function timeline(m) {
     short('Add tap', '+ Tap', () => add(m, 'tap')),
     short('Add noise band', '+ Band', () => add(m, 'band')),
     short('Duplicate contact', 'Duplicate', () => add(m, 'copy')),
+    short('Bounce contacts', 'Bounce…', () => bounceContacts(m)),
     icon('Remove contact', 'close', () => remove(m)),
     gap(),
     tools
   )
-  const [tap, band, copy, erase] = controls.children
+  const [tap, band, copy, bounce, erase] = controls.children
   tap.disabled = band.disabled = n >= limits.contacts
   live(controls, () => {
     copy.disabled = n + selected(m).length > limits.contacts
+    bounce.disabled = !bounceRoom(points(m), selected(m)).available
+    bounce.title = bounce.disabled
+      ? 'No room for another strike'
+      : 'Repeat the selection with timing and gain'
     erase.disabled = n === selected(m).length
   })
   const lanes = live(

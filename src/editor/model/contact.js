@@ -46,15 +46,16 @@ function add(points, after, kind, position, indices = [after]) {
     points.splice(after + 1, 0, make(points, at, kind === 'band'))
     return
   }
+  duplicate(points, after, indices, at - base.at)
+}
+
+function duplicate(points, after, indices, offset, gain = 1) {
   const originals = indices.map((i) => points[i])
   const offsets = originals.map((p) => p.at)
-  const shift = clamp(
-    at - base.at,
-    -Math.min(...offsets),
-    contactPoint.at.max - Math.max(...offsets)
-  )
+  const shift = clamp(offset, -Math.min(...offsets), contactPoint.at.max - Math.max(...offsets))
   for (const p of originals) {
     const next = { ...p, at: clamp(p.at + shift, 0, contactPoint.at.max) }
+    next.level *= gain
     if (p.name) next.name = unique(points, p.name)
     points.splice(++after, 0, next)
   }
@@ -79,4 +80,4 @@ function move(point, mode, dt, dy) {
   return { at, level }
 }
 
-export const contact = { make, add, end, total, extent, move, name, select, mask }
+export const contact = { make, add, duplicate, end, total, extent, move, name, select, mask }

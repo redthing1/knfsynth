@@ -40,7 +40,7 @@ function inputs(s, patch, group) {
 
 // the candidate and the committed edit go through the same patch operation.
 // only listening needs a copy. the live session owns undo, ids and local scope.
-function preview(session, owner, apply, { group, before } = {}) {
+export function preview(session, owner, apply, { group, before } = {}) {
   const patch = copy(session.p)
   const part = owner && patch.parts.find((b) => b.id === owner.id)
   apply(patch, part)

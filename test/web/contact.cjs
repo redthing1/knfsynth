@@ -5,6 +5,12 @@ const { math, library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { addPart } = require('../../src/editor/model/compose.js')
 const { contact } = require('../../src/editor/model/contact.js')
+const {
+  bounce,
+  bounceRoom,
+  moveStrike,
+  strikes
+} = require('../../src/editor/model/contact_bounce.js')
 const { capture, shape, dragGroup } = require('../../src/editor/model/contact_group.js')
 const { build } = require('../../src/editor/model/create.js')
 const { validate } = require('../../src/editor/model/material.js')
@@ -174,4 +180,104 @@ test('One group drag on an alternate stroke undoes as one local edit', () => {
   assert.deepEqual(s.p, before)
   s.undo(true)
   assert.deepEqual(s.p, after)
+})
+
+test('Bending the spacing preserves hand-placed accents and keeps each hit in order', () => {
+  const settings = { hits: 4, span: 60, tighten: 0, end: 12.5 }
+  const even = strikes(settings)
+  assert.deepEqual(
+    even.map((h) => h.at),
+    [0, 20, 40, 60]
+  )
+  const fall = strikes({ ...settings, tighten: 75 })
+  const rise = strikes({ ...settings, tighten: -75 })
+  assert.ok(fall[1].at > 20 && rise[1].at < 20)
+  assert.ok(fall[2].level < fall[1].level && fall[2].level > fall[3].level)
+
+  settings.tighten = 75
+  const accents = moveStrike(fall, 1, 24, 0.78, settings.tighten)
+  const edited = strikes(settings, accents)
+  assert.ok(Math.abs(edited[1].at - 24) < 1e-10)
+  assert.equal(edited[1].level, 0.78)
+  assert.deepEqual(edited[2], fall[2])
+  const doubled = strikes({ ...settings, hits: 7, span: 120 }, accents)
+  assert.equal(doubled[2].at, edited[1].at * 2)
+  assert.equal(doubled[2].level, edited[1].level)
+  const edge = moveStrike(edited, 1, 500, -4, settings.tighten)
+  const result = strikes(settings, edge)
+  assert.ok(result[1].at < result[2].at && result[1].level > 0)
+})
+
+test('A grace note preserves a sparse strike and stops at the last complete copy', () => {
+  const p = build('Hits')
+  const points = Array.from({ length: limits.contacts - 3 }, (_, i) => contact.make([], i))
+  points[0] = { ...points[0], at: 468, name: 'Skin', level: -48 }
+  points[2] = { ...contact.make([], 474, true), name: 'Air', level: 32 }
+  const source = addPart(p, 'contact').sources[0]
+  source.contacts = points
+  const s = new Session(p)
+  const m = s.byId.get(source.id)
+  const pick = [0, 2]
+  assert.deepEqual(bounceRoom(points, pick), { hits: 2, span: 26, available: true })
+  const settings = { hits: 2, span: 26, tighten: 60, end: 100 }
+  const soft = moveStrike(strikes(settings), 0, 10, 0.25, settings.tighten)
+  const plan = bounce(s, m, pick, strikes(settings, soft))
+  assert.deepEqual(plan.selection, [0, 2, 3, 4])
+  assert.deepEqual(plan.drawing[3], { ...points[0], at: 494, name: 'Skin 2' })
+  assert.deepEqual(plan.drawing[4], { ...points[2], at: 500, name: 'Air 2' })
+  assert.equal(plan.drawing[0].level, -12)
+  assert.equal(plan.drawing[2].level, 8)
+  assert.deepEqual(plan.drawing[1], points[1])
+  assert.deepEqual(plan.drawing.slice(5), points.slice(3))
+  assert.equal(bounceRoom(plan.drawing, [4]).available, false)
+  assert.equal(bounceRoom(plan.drawing, pick).available, false)
+  for (const overflow of [{ hits: 3 }, { span: 27 }])
+    assert.throws(() => bounce(s, m, pick, strikes({ ...settings, ...overflow })))
+  assert.deepEqual(s.p, p)
+  plan.commit()
+  validate(s.p)
+})
+
+test('A bounce audition leaves no edits. Accept writes one stroke and one undo step', () => {
+  const { patch } = library.get('palm').open()
+  for (const scope of ['', 'A', 'B']) {
+    const s = new Session(patch)
+    s.select(s.pad, scope)
+    const m = s.group[0].sources.find((x) => x.kind === 'contact')
+    const before = structuredClone(s.p)
+    const hits = strikes({ hits: 3, span: 78, tighten: 35, end: 30 })
+    const plan = bounce(s, m, [0, 2], hits)
+    const trial = plan.hear()
+    assert.equal(trial.scope, scope)
+    assert.equal(trial.pad.id, s.pad)
+    s.monitor = m.id
+    s.band = 'contact'
+    const isolated = plan.hear()
+    assert.equal(isolated.monitor, m.id)
+    const drawing =
+      isolated.patch.local[s.local]?.[m.id + '.contacts'] ??
+      isolated.parts[0].sources.find((x) => x.id === m.id).contacts
+    assert.deepEqual(
+      drawing,
+      plan.selection.map((i) => plan.drawing[i])
+    )
+    const heard = math.contactWave(drawing, m.seed, 130)
+    const picked = math.contactWave(plan.drawing, m.seed, 130, contact.mask(plan.selection))
+    assert.ok(heard.some((v) => v !== 0))
+    assert.equal(difference(heard, picked), 0)
+    assert.deepEqual(s.p, before)
+    assert.equal(s.state.past.length, 0)
+    plan.commit()
+    const after = structuredClone(s.p)
+    assert.deepEqual(after, trial.patch)
+    assert.equal(s.state.past.length, 1)
+    if (scope) {
+      assert.deepEqual(after.parts, before.parts)
+      assert.notEqual(s.val(m, 'contacts')[1], m.contacts[1])
+    } else assert.deepEqual(after.local, before.local)
+    s.undo()
+    assert.deepEqual(s.p, before)
+    s.undo(true)
+    assert.deepEqual(s.p, after)
+  }
 })
