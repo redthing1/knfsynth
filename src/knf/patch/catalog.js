@@ -594,7 +594,11 @@ const defs = {
     follow: range('Follow', 0),
     root: number('Root', 60, 12, 108, '', 0, { step: 1 }),
     gain: db('Group', 0, -60, 18),
-    tune: transpose('Shift', 24)
+    tune: transpose('Shift', 24),
+    stagger: {
+      ...percent('Stagger'),
+      hint: 'Low first (+) · High first (−)'
+    }
   },
   pulse: {
     ...oscillator,
@@ -1183,7 +1187,7 @@ const optionalPorts = {
   edge: ['load'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
-  bank: ['sync', ...Object.keys(bandControls)],
+  bank: ['sync', ...Object.keys(bandControls), 'stagger'],
   echo: ['sync', 'type', ...tapKeys]
 }
 

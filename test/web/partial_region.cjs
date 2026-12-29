@@ -138,3 +138,52 @@ test('Changing Length advances both ring clocks from the energy already lost', (
   assert.ok(Math.abs(math.retention(350, 350) - 0.001) < 1e-12)
   assert.equal(math.retention(350, 0), 1)
 })
+
+test('Stagger spreads the selected times independently of the moving band', () => {
+  const { m, x } = experiment(7, { clock: 3, seek: 50, stagger: 100, centre: 4, radius: 4 })
+  x.group = [0, 1, 0, 1, 1, 0, 1]
+  const times = (t) => math.partials(m, 60, t).times
+  assert.ok(times(0.5).every((t) => t === 0.5))
+  bank.insert(x.points, 0)
+  x.points[0].levels.fill(0)
+  x.points[1].levels.fill(1)
+  const group = times(0.5)
+  assert.deepEqual([...group], [0.5, 0.75, 0.5, 0.55, 0.45, 0.5, 0.25])
+  for (const t of [0, 1]) assert.ok(times(t).every((v) => v === t))
+
+  // the split member still contributes its unshifted half at the plain time.
+  const { weights } = math.partials(m)
+  const single = new Float64Array(2)
+  const full = math.spectrum(x.points, group, new Float64Array(14))
+  const actual = synth(m, 220, 2048)
+  for (const i of group.keys()) {
+    math.spectrum(x.points, group, single, i)
+    assert.deepEqual(single, full.slice(i * 2, i * 2 + 2))
+    assert.deepEqual(single, math.spectrum(x.points, group[i], new Float64Array(2), i))
+  }
+  x.points[0].levels = Array.from(weights, (w, i) => 0.5 * (1 - w) + group[i] * w)
+  x.points.pop()
+  assert.ok(error(actual, synth(m, 220, 2048)) < 1e-6)
+  bank.insert(x.points, 0)
+  bank.mask(x, 'One', 3)
+  assert.equal(times(0.5)[3], 0.25)
+  m.stagger = -100
+  assert.equal(times(0.5)[3], 0.75)
+})
+
+test('Stagger preserves loop and bounce across host cuts and phase wraps', () => {
+  const { p, m, x } = experiment(12, { time: 11, stagger: 91, tune: -4 })
+  bank.insert(x.points, 0)
+  x.points[0].phases.fill(0.49)
+  x.points[1].phases.fill(-0.49)
+  bank.insert(x.points, 0, 0.371)
+  x.points[1].levels.fill(0.3)
+  for (const clock of [1, 2]) {
+    m.clock = clock
+    assert.ok(error(synth(m, 220, 4096), synth(m, 220, 4096, 7)) < 1e-6)
+  }
+  m.stagger = 0
+  const still = play(p)(4096).samples
+  route(p, addMod(p, 'lfo', 'Spread', { rate: 8 }), m, 'stagger', 90)
+  assert.ok(error(still, play(p)(4096).samples) > 0.01)
+})

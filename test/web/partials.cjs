@@ -168,6 +168,7 @@ test('Group split sums to the original with active modulation and separate strok
         x.points[1].levels[7] = 0.7
       })
       s.update(m, 'tune', 2.54)
+      s.update(m, 'stagger', -60)
       s.select(s.pad)
     }
     const original = copy(s.p)
@@ -193,6 +194,7 @@ test('Splitting during a held note transfers phase and elapsed time, including d
   for (const p of [library.get('fortyTwo').open().patch, library.get('taps').open().patch]) {
     const m = params(p)
     m.tune = 2.319
+    m.stagger = 78
     if (p.pads.length) m.time = 280
     const a = engine(48000),
       b = engine(48000)

@@ -788,6 +788,11 @@ double* offsets() KNF_EXPORT(partial_offsets) {
   return pitch.data();
 }
 
+std::uint8_t* partial_group() KNF_EXPORT(partial_group) {
+  static std::array<std::uint8_t, limits::partials> selected;
+  return selected.data();
+}
+
 double retention(double age, double ring) KNF_EXPORT(partial_retention) {
   return dsp::retention(age, ring);
 }
@@ -797,12 +802,17 @@ double taper(double position) KNF_EXPORT(partial_taper) {
 }
 
 // draw the same pre-shift frequency window that divides the audio.
-const double* overtones(double key, unsigned count) KNF_EXPORT(overtones) {
-  static std::array<double, 6 + 2 * limits::partials> values;
+const double* overtones(double key, unsigned count, double cursor, bool moving) KNF_EXPORT(
+    overtones
+) {
+  static std::array<double, 6 + 3 * limits::partials> values;
   if (count > limits::partials) {
     return nullptr;
   }
-  const dsp::partial_region region(read(module_kind::bank), signal::hz(key));
+  const auto bank = read(module_kind::bank);
+  const dsp::partial_region region(bank, signal::hz(key));
+  const std::span group(partial_group(), count);
+  const dsp::partial_stagger stagger(group, moving ? bank.stagger() : 0);
   values[0] = region.fundamental;
   values[1] = region.transpose;
   values[2] = region.strength;
@@ -812,7 +822,10 @@ const double* overtones(double key, unsigned count) KNF_EXPORT(overtones) {
   for (unsigned i = 0; i < count; ++i) {
     const double harmonic = region.harmonic(i, offsets()[i]);
     values[6 + i] = harmonic;
-    values[6 + count + i] = region.weight(harmonic);
+    values[6 + count + i] = group[i] ? region.weight(harmonic) : 0;
+    if (cursor >= 0) {
+      values[6 + 2 * count + i] = dsp::partial_stagger::position(cursor, stagger.depth(i));
+    }
   }
   return values.data();
 }

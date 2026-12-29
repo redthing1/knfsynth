@@ -438,6 +438,39 @@ void check_hard_sync() {
   }
 }
 
+void check_partial_stagger() {
+  // both ends of this gesture are silent. only the selected half of the
+  // first harmonic crosses the narrow peak, a quarter of the way through.
+  const partial_bank bank{
+      {{.5, {0, 0}, {0, 0}}, {.625, {1, 0}, {0, 0}}, {.75, {0, 0}, {0, 0}}}, {0, 0}, {1, 1}, {}
+  };
+  auto m = defaults(module_kind::bank);
+  m[param::clock] = 3;
+  m[param::seek] = 50;
+  m[param::window] = 1;
+  m[param::centre] = 2;
+  m[param::radius] = 2;
+  m[param::stagger] = 100;
+
+  source_output out{};
+  out.monitor = source_tap::preview;
+  partial_source voice;
+  render_slice slice{48000, 375, 0, quantum};
+  voice.render(m, bank, slice, out, 2);
+  CHECK(power(out.audio) == 0);
+
+  m[param::stagger] = -100;
+  slice.age_ms = quantum * 1000. / slice.rate;
+  voice.render(m, bank, slice, out, 2);
+  CHECK(out.audio == out.detail);
+  CHECK(out.audio == out.preview);
+  for (unsigned i = 0; i < quantum; ++i) {
+    const double gain = std::max(0., 1 - std::abs(4. * i / quantum - 1));
+    const double phase = (quantum + i) * slice.hz / slice.rate;
+    CHECK(std::abs(out.audio[i] - .5 * gain * std::cos(signal::tau * phase)) < 1e-6);
+  }
+}
+
 void check_curved_taper() {
   // measure a single partial through both corners of its fade. the
   // midpoint should keep its phase as well as half its amplitude.
@@ -986,6 +1019,7 @@ void check_sources() {
   check_oscillator_charge();
   check_oscillator_spectrum(0);
   check_oscillator_spectrum(100);
+  check_partial_stagger();
   check_curved_taper();
   check_stepped_table();
   check_hard_sync();

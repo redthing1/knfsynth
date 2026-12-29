@@ -4,24 +4,37 @@
 
 namespace knf::dsp {
 namespace {
-using spectrum_data = std::array<coefficient, partial_bank::capacity>;
+struct frame_pair {
+  const partial_bank::point* a;
+  const partial_bank::point* b;
+  double lo, hi, mix;
 
-void spectrum(const partial_bank& bank, double t, spectrum_data& out) noexcept {
+  coefficient read(unsigned i) const noexcept {
+    return blend(a->levels[i], a->phases[i], b->levels[i], b->phases[i], mix);
+  }
+};
+
+frame_pair bracket(const partial_bank& bank, double t) noexcept {
   const auto& points = bank.points;
-  unsigned right = 0;
+  if (points.size() == 1) {
+    return {&points.front(), &points.front(), 0, 1, 0};
+  }
+  if (t < points.front().at) {
+    return {&points.front(), &points.front(), 0, points.front().at, 0};
+  }
+  if (t > points.back().at) {
+    return {&points.back(), &points.back(), points.back().at, 1, 0};
+  }
+
+  unsigned right = 1;
   while (right + 1 < points.size() && t > points[right].at) {
     ++right;
   }
-
-  const auto& a = points[right ? right - 1 : 0];
-  const auto& b = points[right];
-  const double u = right ? signal::unit((t - a.at) / (b.at - a.at)) : 0;
-  for (unsigned i = 0; i < a.levels.size(); ++i) {
-    out[i] = blend(a.levels[i], a.phases[i], b.levels[i], b.phases[i], u);
-  }
+  const auto &a = points[right - 1], &b = points[right];
+  return {&a, &b, a.at, b.at, (t - a.at) / (b.at - a.at)};
 }
 
-// stop at the next corner. In particular, never interpolate across a wrap.
+// stop at the next corner. in particular, never interpolate across a wrap.
 unsigned segment(
     const control_values& m,
     const partial_bank& bank,
@@ -69,14 +82,19 @@ struct partial {
   double mix, delta;
   bool selected;
 
-  double next() noexcept {
-    const double value = (x * real - y * imag) * mix;
+  double advance(double re, double im) noexcept {
+    const double value = (x * re - y * im) * mix;
     const double previous = x;
     x = dx * x - dy * y;
     y = dx * y + dy * previous;
+    mix += delta;
+    return value;
+  }
+
+  double next() noexcept {
+    const double value = advance(real, imag);
     real += dr;
     imag += di;
-    mix += delta;
     return value;
   }
 };
@@ -92,19 +110,12 @@ struct harmonic {
   ramp selection;
   bool preview;
 
-  bool start(
-      partial& tone,
-      unsigned length,
-      double step,
-      double phase,
-      segment_clock clock,
-      double gain,
-      bool selected
+  double start(
+      partial& tone, double step, double phase, segment_clock clock, double gain, bool selected
   ) const noexcept {
     const double mix = selected ? selection.start : 1 - selection.start;
-    if (!(mix || selection.step) || step >= .49 ||
-        !(first.real || first.imag || last.real || last.imag)) {
-      return false;
+    if (!(mix || selection.step) || step >= .49) {
+      return 0;
     }
 
     double level = gain * signal::unit((.49 - step) * 22);
@@ -112,7 +123,7 @@ struct harmonic {
     if (ring) {
       // stop far below the noise floor, well before denormal arithmetic.
       if (clock.age_ms >= 5 * ring) {
-        return false;
+        return 0;
       }
       level *= retention(clock.age_ms, ring);
       retain = retention(clock.ms_per_sample, ring);
@@ -122,14 +133,39 @@ struct harmonic {
     tone.y = std::sin(phase * signal::tau);
     tone.dx = retain * std::cos(step * signal::tau);
     tone.dy = retain * std::sin(step * signal::tau);
-    tone.real = first.real * level;
-    tone.imag = first.imag * level;
-    tone.dr = (last.real * level - tone.real) / length;
-    tone.di = (last.imag * level - tone.imag) / length;
     tone.mix = mix;
     tone.delta = selected ? selection.step : -selection.step;
     tone.selected = selected;
-    return true;
+    return level;
+  }
+};
+
+struct group_path {
+  const partial_bank& bank;
+  unsigned index;
+  ramp cursor;
+  ramp depth;
+
+  double at(unsigned i) const noexcept {
+    return partial_stagger::position(cursor(i), depth(i));
+  }
+
+  // both inputs are linear ramps. advancing the resulting cubic needs
+  // just three additions per sample, even during live modulation.
+  struct motion {
+    double position, step, second, third;
+
+    void advance() noexcept {
+      position += step;
+      step += second;
+      second += third;
+    }
+  };
+
+  motion start() const noexcept {
+    const double t = at(0), next = at(1);
+    const double step = next - t;
+    return {t, step, (at(2) - next) - step, -6 * cursor.step * cursor.step * depth.step};
   }
 };
 
@@ -153,6 +189,33 @@ class partial_sum {
     count = 0;
   }
 
+  // warped time can cross a frame between two ordinary scan boundaries.
+  // only the member crossing that frame needs a new complex slope.
+  void follow(const group_path& path, partial& tone, double level, bool preview) noexcept {
+    auto motion = path.start();
+    for (unsigned i = 0; i < length;) {
+      const auto frame = bracket(path.bank, motion.position);
+      const auto read = [&](const partial_bank::point& p) {
+        return polar(level * p.levels[path.index], p.phases[path.index]);
+      };
+      const auto a = read(*frame.a), b = read(*frame.b);
+      const double scale = frame.a == frame.b ? 0 : 1 / (frame.hi - frame.lo);
+      const double dr = scale * (b.real - a.real), di = scale * (b.imag - a.imag);
+
+      do {
+        const double x = motion.position - frame.lo;
+        const auto y = tone.advance(a.real + dr * x, a.imag + di * x);
+        output.audio[first + i] += y;
+        output.detail[first + i] += y;
+        if (preview) {
+          output.preview[first + i] += y;
+        }
+        motion.advance();
+        ++i;
+      } while (i < length && motion.position >= frame.lo && motion.position <= frame.hi);
+    }
+  }
+
 public:
   partial_sum(source_output& out, unsigned from, unsigned n)
       : output(out), first(from), length(n) {}
@@ -163,23 +226,39 @@ public:
       double& phase,
       segment_clock time,
       double level,
-      bool selected
+      bool selected,
+      const group_path* path = nullptr
   ) noexcept {
     const double start = phase;
     // both clocks advance even when this end of a moving split is silent.
     phase = signal::fraction(start + step * length);
-    if (h.start(pair[count], length, step, start, time, level, selected)) {
-      if (h.preview) {
-        // A moving group boundary can give one partial two audible components.
-        auto tone = pair[count];
-        for (unsigned i = first; i < first + length; ++i) {
-          output.preview[i] += tone.next();
-        }
+    if (!path && !(h.first.real || h.first.imag || h.last.real || h.last.imag)) {
+      return;
+    }
+    auto& tone = pair[count];
+    const double gain = h.start(tone, step, start, time, level, selected);
+    if (!gain) {
+      return;
+    }
+    if (path) {
+      finish();
+      return follow(*path, tone, gain, h.preview);
+    }
+
+    tone.real = h.first.real * gain;
+    tone.imag = h.first.imag * gain;
+    tone.dr = (h.last.real * gain - tone.real) / length;
+    tone.di = (h.last.imag * gain - tone.imag) / length;
+    if (h.preview) {
+      // a moving group boundary can give one partial two audible components.
+      auto copy = tone;
+      for (unsigned i = first; i < first + length; ++i) {
+        output.preview[i] += copy.next();
       }
-      ++count;
-      if (count == pair.size()) {
-        run(std::span(pair));
-      }
+    }
+    ++count;
+    if (count == pair.size()) {
+      run(std::span(pair));
     }
   }
 
@@ -193,6 +272,7 @@ public:
 struct component_step {
   double frequency;
   ramp weight;
+  ramp stagger;
 };
 } // namespace
 
@@ -208,15 +288,24 @@ double partial_source::render(
   }
   const partial_region region(m, slice.hz);
   const auto count = bank.group.size();
+  const partial_stagger stagger(bank.group, bank.points.size() > 1 ? m.stagger() : 0);
   std::array<component_step, partial_bank::capacity> steps;
   for (unsigned i = 0; i < count; ++i) {
     const auto harmonic = region.harmonic(i, bank.offsets[i]);
     const double destination = bank.group[i] ? region.weight(harmonic) : 0;
-    auto& weight = components[i].weight;
-    if (weight < 0) {
-      weight = destination;
+    const double depth = stagger.depth(i);
+    auto& component = components[i];
+    if (component.weight < 0) {
+      component.weight = destination;
+      component.stagger = depth;
     }
-    steps[i] = {region.fundamental * harmonic / slice.rate, slice.ramp_to(weight, destination)};
+
+    // moving the group boundary can also change the depth of its neighbours.
+    steps[i] = {
+        region.fundamental * harmonic / slice.rate,
+        slice.ramp_to(component.weight, destination),
+        slice.ramp_to(component.stagger, depth)
+    };
   }
 
   // scale the rate at which the group rings down. a length change on
@@ -230,36 +319,51 @@ double partial_source::render(
   const double scan = play.begin_scan(slice, m, speed);
   const bool moving = bank.points.size() > 1 && m.clock() != 3;
   double cursor = signal::scan_position(m, play.position);
-  spectrum_data left, right;
-  spectrum(bank, cursor, left);
+  auto left = bracket(bank, cursor);
   std::fill_n(out.audio.begin(), slice.frames, 0);
   std::fill_n(out.detail.begin(), slice.frames, 0);
 
   for (unsigned start = 0; start < slice.frames;) {
     const unsigned length = segment(m, bank, play.position, scan, slice.frames - start);
+    const double from = cursor;
     play.advance(scan * length);
     cursor = signal::scan_position(m, play.position);
-    if (moving) {
-      spectrum(bank, cursor, right);
-    }
+    const auto right = moving ? bracket(bank, cursor) : left;
 
     const segment_clock plain{age, ms}, selected{selected_age, ms / m.life()};
+    const ramp cursor_step{from, (cursor - from) / length};
     partial_sum sum(out, start, length);
     for (unsigned i = 0; i < count; ++i) {
       auto& phase = components[i];
-      const auto& [step, weight] = steps[i];
-      const auto end = moving ? right[i] : left[i];
+      const auto& [step, weight, depth] = steps[i];
+      const bool shifted = (depth.start || depth.step) && (weight.start || weight.step);
       const double decay = bank.rings.empty() ? 0 : bank.rings[i];
-      const harmonic wave{left[i], end, decay, {weight(start), weight.step}, outlet == i + 2};
+      harmonic wave{{}, {}, decay, {weight(start), weight.step}, outlet == i + 2};
+      if (!shifted || weight.start != 1 || weight.step) {
+        wave.first = left.read(i);
+        wave.last = moving ? right.read(i) : wave.first;
+      }
       sum.add(wave, step, phase.plain, plain, 1, false);
-      sum.add(wave, step * region.transpose, phase.selected, selected, region.strength, true);
+
+      const group_path path{bank, i, cursor_step, {depth(start), depth.step}};
+      const bool follow = shifted && (cursor_step.step || depth.step);
+      if (shifted && !follow) {
+        wave.first = wave.last = bracket(bank, path.at(0)).read(i);
+      }
+      sum.add(
+          wave,
+          step * region.transpose,
+          phase.selected,
+          selected,
+          region.strength,
+          true,
+          follow ? &path : nullptr
+      );
     }
     sum.finish();
     age += length * plain.ms_per_sample;
     selected_age += length * selected.ms_per_sample;
-    if (moving) {
-      std::copy_n(right.begin(), count, left.begin());
-    }
+    left = right;
     start += length;
   }
   return cursor;

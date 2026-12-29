@@ -8,15 +8,16 @@ struct coefficient {
   double real, imag;
 };
 
+inline coefficient polar(double level, double phase) noexcept {
+  return {level * signal::sine(phase + .25), level * signal::sine(phase)};
+}
+
 // interpolate complex amplitudes so crossing half a cycle keeps the phase continuous.
 inline coefficient blend(
     double a, double phase_a, double b, double phase_b, double t
 ) noexcept {
-  const double left = a * (1 - t), right = b * t;
-  return {
-      left * signal::sine(phase_a + .25) + right * signal::sine(phase_b + .25),
-      left * signal::sine(phase_a) + right * signal::sine(phase_b)
-  };
+  const auto left = polar(a * (1 - t), phase_a), right = polar(b * t, phase_b);
+  return {left.real + right.real, left.imag + right.imag};
 }
 
 inline double emphasis(double tilt, double odd, unsigned index) noexcept {

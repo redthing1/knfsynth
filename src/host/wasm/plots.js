@@ -347,10 +347,11 @@ export function plots(api) {
   }
 
   function spectrum(points, t, out, partial) {
-    const [a, b, u] = framesAt(points, t)
-    const count = partial == null ? a.levels.length : 1
+    const common = typeof t === 'number' && framesAt(points, t)
+    const count = partial == null ? points[0].levels.length : 1
     for (let k = 0; k < count; k++) {
       const i = partial ?? k
+      const [a, b, u] = common || framesAt(points, t[i])
       const at = api.blend(a.levels[i], a.phases[i], b.levels[i], b.phases[i], u) / 8
       out[2 * k] = values[at]
       out[2 * k + 1] = values[at + 1]
@@ -558,20 +559,22 @@ export function plots(api) {
     },
     partialTaper: api.partial_taper,
     retention: api.partial_retention,
-    partials(m, key = 60) {
+    partials(m, key = 60, t) {
       bind()
       set('bank', m)
       const { offsets, group } = m.partials
       const n = offsets.length
       new Float64Array(buffer, api.partial_offsets(), limits.partials).set(offsets)
-      const pos = api.overtones(key, n)
+      new Uint8Array(buffer, api.partial_group(), limits.partials).set(group)
+      const moving = t != null && m.partials.points.length > 1
+      const pos = api.overtones(key, n, t ?? -1, moving)
       if (!pos) throw Error('Invalid partial count')
-      const view = new Float64Array(buffer, pos, 6 + 2 * n)
+      const view = new Float64Array(buffer, pos, 6 + (t == null ? 2 : 3) * n)
       const [fundamental, transpose, gain, centre, radius, scale] = view
       const ratios = view.slice(6, 6 + n)
-      const weights = view.slice(6 + n)
-      for (let i = 0; i < n; i++) if (!group[i]) weights[i] = 0
-      return { fundamental, transpose, gain, centre, radius, scale, ratios, weights }
+      const weights = view.slice(6 + n, 6 + 2 * n)
+      const times = t == null ? undefined : view.slice(6 + 2 * n)
+      return { fundamental, transpose, gain, centre, radius, scale, ratios, weights, times }
     },
     duration(p, m, bpm = p.seq.bpm) {
       set('lfo', m)
