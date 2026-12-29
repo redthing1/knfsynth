@@ -25,6 +25,14 @@
     "sweep": { "category": "Leads", "style": "Filter sweep" },
     "turn": { "title": "Turn", "category": "Leads", "style": "Pulse lead", "first": 36 },
     "glass": { "category": "Keys & chords", "style": "Glass pad" },
+    "halation": {
+      "category": "Keys & chords",
+      "style": "Shoegaze",
+      "first": 36,
+      "dock": "Motion",
+      "zoom": 4000,
+      "hold": 2640
+    },
     "opaline": {
       "category": "Keys & chords",
       "style": "Bell pad",
