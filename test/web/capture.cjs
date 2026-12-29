@@ -8,6 +8,7 @@ const {
   takePart,
   tablePart,
   bodyPart,
+  replaceMaterial,
   selectedCut
 } = require('../../src/editor/model/capture.js')
 const { extractTable } = require('../../src/editor/model/extract.js')
@@ -186,4 +187,43 @@ test('A burst of noise leaves the part list alone', () => {
   })
   assert.throws(() => bodyPart(s, { rate: 48000, samples }), /No clear ringing/)
   assert.equal(s.p.parts.length, 1)
+})
+
+test('Changing material keeps the player, controls and wiring and undoes as one edit', () => {
+  const rate = 48000
+  const sineTake = cutTake({ samples: tone(rate, (t) => sine(220, t)), rate }, 'Pure', 57)
+  for (const [key, field, take] of [
+    ['oriel', 'cycles', sineTake],
+    ['carbonPaper', 'asset', sineTake],
+    ['porcelain', 'modes', strike(rate)]
+  ]) {
+    const s = new Session(library.get(key).open().patch)
+    const { sources, fx } = s.p.parts[0]
+    const target = [...sources, ...fx].find((m) => m[field])
+    const before = structuredClone(s.p)
+    const original = target[field]
+    replaceMaterial(s, target, take)
+    assert.notDeepEqual(s.byId.get(target.id)[field], original)
+    assert.deepEqual(s.p.links, before.links)
+    assert.deepEqual(s.p.parts[0].amp, before.parts[0].amp)
+    if (field === 'modes') assert.equal(target.tune, before.parts[0].fx[0].tune)
+    s.undo()
+    assert.deepEqual(s.p, before)
+  }
+})
+
+test('Replacing the modes on a ghost stroke keeps the other geometry and tuning', () => {
+  const s = new Session(library.get('metro').open().patch)
+  const part = s.edit('Shell', () => bodyPart(s, strike(48000)))
+  const body = part.fx[0]
+  const rate = 48000
+  const samples = tone(rate, (t) => sine(300, t) * 0.001 ** (t / 0.7))
+  s.select(s.pad, 'B')
+  replaceMaterial(s, body, { samples, rate })
+  assert.equal(s.val(body, 'modes').levels.filter(Boolean).length, 1)
+  assert.equal(s.val(body, 'mode'), 0)
+  assert.equal(s.val(body, 'tune'), body.tune)
+  s.select(s.pad, 'A')
+  assert.equal(s.val(body, 'modes').levels.filter(Boolean).length, bell.length)
+  assert.equal(s.val(body, 'mode'), body.mode)
 })

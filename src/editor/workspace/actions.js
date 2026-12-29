@@ -29,7 +29,7 @@ import { outputAction, sourceOutputs, bandOutputs } from './groups.js'
 import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { addPart } from './build.js'
-import { fromCut } from './capture.js'
+import { fromCut, useIn } from './capture.js'
 import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
@@ -159,6 +159,8 @@ function moduleActions(m) {
     cmd('Rename', () => rename(m))
   )
   if (m.kind === 'amp') list.push(outputAction([b]), sendAction([b]), ...listenerActions(b))
+  const replace = useIn(m)
+  if (replace) list.push(replace)
   if (m.kind === 'take') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))

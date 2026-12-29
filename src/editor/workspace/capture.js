@@ -2,7 +2,15 @@ import { $, $$, cmd, icon, mark, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
-import { cutTake, takePart, tablePart, bodyPart, selectedCut } from '../model/capture.js'
+import {
+  cutTake,
+  takePart,
+  tablePart,
+  bodyPart,
+  selectedCut,
+  takeTarget,
+  replaceMaterial
+} from '../model/capture.js'
 import { readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { get, editor, clipboard } from './context.js'
@@ -19,37 +27,47 @@ export function fromCut(m) {
   return cmd('From cut…', (anchor) => useTake(anchor, m))
 }
 
+function apply(name, take, change) {
+  return cmd(name, () => {
+    try {
+      change()
+      if (ready === take) {
+        ready = null
+        showCapture()
+      }
+    } catch (e) {
+      say(e.message)
+    }
+  })
+}
+
+export function useIn(m, focused = false) {
+  const take = ready
+  const shape = take && takeTarget(m)
+  if (!shape) return
+  const title = focused ? 'Replace ' + shape.toLowerCase() + ' · ' + m.name : shape + ' from take'
+  return apply(title, take, () => replaceMaterial(editor.session, m, take))
+}
+
 function useTake(anchor, from) {
   const take = from ? selectedCut(editor.session, from) : ready
-  const add = (name, create) =>
-    cmd('Add ' + name, () => {
-      try {
-        newPart((s) => create(s, take))
-        if (!from) {
-          ready = null
-          showCapture()
-        }
-      } catch (e) {
-        say(e.message)
-      }
-    })
+  const add = (name, create) => apply('Add ' + name, take, () => newPart((s) => create(s, take)))
   const items = [add('Wavetable', tablePart), add('Resonator', bodyPart)]
-  if (from)
+  if (from) {
     items.push(
-      cmd('Copy cut as frame', () => {
-        try {
-          clipboard.cycle = readPeriod(take.samples)
-          say('Copied cut · paste in a wavetable')
-        } catch (e) {
-          say(e.message)
-        }
+      apply('Copy cut as frame', take, () => {
+        clipboard.cycle = readPeriod(take.samples)
+        say('Copied cut · paste in a wavetable')
       })
     )
-  else
+  } else {
     items.unshift(
       add('Sample', takePart),
       add('Grains', (s, t) => takePart(s, t, true))
     )
+    const replace = useIn(get(editor.view.focus), true)
+    if (replace) items.push({ ...replace, separate: true })
+  }
   openCommands(anchor, from ? 'From cut' : take.title, items)
 }
 

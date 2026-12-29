@@ -1,5 +1,5 @@
-import { defs } from '../../knf/patch/catalog.js'
-import { clamp } from './patch.js'
+import { defs, shapes } from '../../knf/patch/catalog.js'
+import { clamp, write } from './patch.js'
 import { media } from './material.js'
 import { addPart, insert } from './compose.js'
 import { contact } from './contact.js'
@@ -52,10 +52,34 @@ function position(samples, rate) {
   return 100 * clamp(centre / (samples.length - 1))
 }
 
+function recording({ samples, rate, title }) {
+  return { id: media.fromSamples(samples, rate, title) }
+}
+
+// Replacing material leaves the player's pitch, timing and connections intact.
+// The geometry is part of the drawing because each tuning is relative to it.
+const material = {
+  take: (take) => ({ asset: recording(take) }),
+  table: (take) => ({ cycles: extractTable(take).cycles }),
+  body: (take) => {
+    const { mode, modes } = extractBody(take)
+    return { mode, modes }
+  }
+}
+
+export const takeTarget = (m) => material[m?.kind] && shapes[m.kind].name
+
+export function replaceMaterial(s, m, take) {
+  const changes = material[m.kind](take)
+  const scope = s.scopeFor(m)
+  s.edit('Replace ' + takeTarget(m), (p) => {
+    for (const [key, value] of Object.entries(changes)) write(p, m, key, value, scope)
+  })
+}
+
 export function takePart(s, take, grains) {
-  const { samples, rate, title, root } = take
-  const asset = { id: media.fromSamples(samples, rate, title) }
-  const src = { asset, root }
+  const { samples, rate, root } = take
+  const src = { asset: recording(take), root }
   if (grains) Object.assign(src, { clock: 3, seek: position(samples, rate) })
   const amp = { a: grains ? 5 : 0.1, s: 100, r: grains ? 180 : 12 }
   if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil((1000 * samples.length) / rate))
