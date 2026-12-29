@@ -325,7 +325,7 @@ void path::rebind(const voices& notes) noexcept {
 }
 
 part_trigger path::trigger(
-    control_values& current, const voice& note, const render_time* time
+    control_values& current, const voice& note, const render_time* time, modulation_sink* sink
 ) const noexcept {
   const auto& clock = timing[note.slot];
   return amp.trigger(
@@ -334,7 +334,8 @@ part_trigger path::trigger(
       note.controls,
       clock.duration,
       clock.beats,
-      {time, movements, note.slot}
+      {time, movements, note.slot},
+      sink
   );
 }
 

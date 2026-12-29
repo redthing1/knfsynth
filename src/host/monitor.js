@@ -31,6 +31,7 @@ const ports = [
   'tuning',
   'frozen',
   'outlets',
+  'contribution',
   'control'
 ]
 export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
@@ -152,6 +153,7 @@ function monitor(nodeIds, announce) {
       outlets = {},
       excursion = {},
       ringing = {},
+      contributions = {},
       controls = {}
     for (let i = at + header; i < at + size; ) {
       const type = numbers[i++],
@@ -191,6 +193,7 @@ function monitor(nodeIds, announce) {
       else if (type === report.tuning) tuning[key] = { phase: value, hz: numbers[i++] }
       else if (type === report.frozen) frozen[key] = [value, numbers[i++]]
       else if (type === report.value) x[key] = value
+      else if (type === report.contribution) contributions[key] = value
       else if (type === report.note_pressure) notePressure = value
       else if (type === report.hold) locks[key] = value
       else if (type === report.step) steps[key] = value
@@ -263,6 +266,7 @@ function monitor(nodeIds, announce) {
       parts,
       timing,
       controls,
+      contributions,
       frozen,
       steps,
       heldSteps,

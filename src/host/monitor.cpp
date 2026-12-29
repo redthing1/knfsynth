@@ -94,6 +94,10 @@ void monitor::active(node_id id, player::part_meter value) noexcept {
   record(type, id, value.age, value.gate, value.pitch, value.beats, value.key, value.velocity);
 }
 
+void monitor::contribution(node_id id, double amount) noexcept {
+  record(report::contribution, id, amount);
+}
+
 void monitor::resolved(node_id id, unsigned port, double value) noexcept {
   record(report::control + port, id, value);
 }

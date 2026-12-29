@@ -946,7 +946,7 @@ test('One macro stretches pitch and spectral scans together on the next strike',
   const size = addMod(patch, 'macro', 'Size', { value: 0 })
   const pitch = patch.mods.find((m) => m.kind === 'env')
   pitch.clock = 1
-  for (const b of patch.parts) route(patch, size, b.amp, 'duration', 100)
+  const durations = patch.parts.map((b) => route(patch, size, b.amp, 'duration', 100))
 
   const { patch: saved } = media.open(media.pack(patch))
   const sound = host(saved)
@@ -959,6 +959,8 @@ test('One macro stretches pitch and spectral scans together on the next strike',
   sound.on()
   sound.run(200)
   const second = sound.info()
+  // changing the macro must not attribute its new value to an old strike.
+  for (const link of durations) assert.equal(first.contributions[link.id], undefined)
   for (const b of patch.parts) {
     const id = b.sources[0].id
     assert.equal(first.controls[b.amp.id][fields.amp.indexOf('duration')], 100)
@@ -990,12 +992,39 @@ test('A pending part keeps its captured duration through edits. Loops keep their
   assert.ok(Math.abs(cursor[loop.id] - 0.5) < 1e-5)
 })
 
+test('Cutoff routes retain signed depth through Via, clipping and stroke overrides', () => {
+  const p = build('Accent', 'Drum')
+  const pad = addPad(p, 'Rim', 48)
+  const part = addPart(p, 'osc', 'Hit', pad.id)
+  const filter = insert(p, part, 'filter', { cut: 10000 })
+  const accent = route(p, 'velocity', filter, 'cut', 36, 'pressure')
+  const shade = route(p, 'wheel', filter, 'cut', -12)
+  p.local[pad.id + 'B'] = { [accent.id + '.amount']: -24, [shade.id + '.on']: 0 }
+
+  const sound = host(p)
+  sound.post({ type: 'pressure', value: 0.5 })
+  sound.post({ type: 'wheel', value: 0.25 })
+  const cut = fields.filter.indexOf('cut')
+  function hit(alt) {
+    sound.on(pad.key, alt ? 'ghost' : 'rim', 127, { pad: pad.id, alt })
+    sound.run(4)
+    return sound.info()
+  }
+
+  const main = hit(false)
+  assert.deepEqual(main.contributions, { [accent.id]: 18, [shade.id]: -3 })
+  assert.equal(main.controls[filter.id][cut], 20000)
+  const ghost = hit(true)
+  assert.deepEqual(ghost.contributions, { [accent.id]: -12, [shade.id]: 0 })
+  assert.equal(ghost.controls[filter.id][cut], 5000)
+})
+
 test('Metered values follow each part, including a change of clock on a shared envelope', () => {
   const p = build('Flam')
   const hit = addPart(p, 'osc', 'Lead', '', {}, { length: 100 })
   const second = addPart(p, 'osc', 'Answer', '', {}, { length: 100, wait: 28 })
   const movement = addMod(p, 'env', 'Pressure', { a: 4, d: 12, s: 0, r: 7, clock: 1 })
-  for (const layer of p.parts) route(p, movement, layer.sources[0], 'pitch', 12)
+  const [first, late] = p.parts.map((layer) => route(p, movement, layer.sources[0], 'pitch', 12))
 
   const sound = host(p)
   const pitch = (layer, status) =>
@@ -1005,11 +1034,15 @@ test('Metered values follow each part, including a change of clock on a shared e
   let msg = sound.info()
   assert.ok(pitch(hit, msg) > 8)
   assert.equal(pitch(second, msg), undefined)
+  assert.equal(msg.contributions[first.id], pitch(hit, msg))
+  assert.equal(msg.contributions[late.id], undefined)
   sound.off()
   sound.run(28)
   msg = sound.info()
   assert.equal(pitch(hit, msg), 0)
   assert.ok(pitch(second, msg) > 8)
+  assert.equal(msg.contributions[first.id], 0)
+  assert.equal(msg.contributions[late.id], pitch(second, msg))
   assert.equal(msg.timing[hit.id].gate, 100)
   assert.equal(msg.timing[second.id].gate, 128)
 
@@ -1028,8 +1061,9 @@ test('Shared targets can follow the last, newest held or strongest sounding note
   const sound = host(p)
   function monitor(level, pan) {
     sound.run(4)
-    const { controls } = sound.info()
+    const { controls, contributions } = sound.info()
     const value = (m, key) => controls[m.id]?.[fields[m.kind].indexOf(key)]
+    assert.ok(Math.abs(contributions[depth.id] - (level - delay.level)) < 1e-5)
     assert.ok(Math.abs(value(delay, 'level') - level) < 1e-5, value(delay, 'level') + ' dB')
     if (pan !== undefined) assert.ok(Math.abs(value(layer.amp, 'pan') - pan) < 1e-5)
   }

@@ -84,7 +84,7 @@ void show_layer(
     bool newest
 ) noexcept {
   control_values amplitude, current;
-  const auto [amp, gate, local] = layer.trigger(amplitude, note);
+  const auto [amp, gate, local] = layer.trigger(amplitude, note, nullptr, &sink);
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
   const bool held = !amp.gate() && !amp.length() && note.playing.gate > now;
@@ -114,7 +114,7 @@ void show_layer(
     sink.resolved(layer.data.amp.id, duration, amp.duration());
   }
   const auto describe = [&](const target& control) -> const control_values& {
-    const auto& values = control.read(current, note.scope, note.controls, &local).values;
+    const auto& values = control.read(current, note.scope, note.controls, &local, &sink).values;
     report(sink, control, values);
     return values;
   };
@@ -236,12 +236,13 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
     }
     const auto report_shared = [&](const target& controls) {
       if (global.last) {
-        report(sink, controls, controls.read(scratch, global).values);
+        report(sink, controls, controls.read(scratch, global, &sink).values);
       }
     };
     if (status.current) {
       for (const auto& movement : loaded->movements.nodes) {
-        const auto settings = movement.read(scratch, stroke::shared, status.current->controls);
+        const auto settings =
+            movement.read(scratch, stroke::shared, status.current->controls, nullptr, &sink);
         report(sink, movement, settings.values);
         const auto& m = settings.values;
         if (m.kind() == module_kind::variation && m.on()) {

@@ -219,11 +219,17 @@ bool target::moves_gate() const noexcept {
   });
 }
 
-void target::group::apply(control_values& values, stroke scope, input in) const noexcept {
+void target::group::apply(
+    control_values& values, stroke scope, input in, modulation_sink* sink
+) const noexcept {
   // clamp once, so a second route can pull the sum back into range.
   double total = 0;
   for (const auto& source : incoming) {
-    total += source.amount(scope, in);
+    const double amount = source.amount(scope, in);
+    total += amount;
+    if (sink) {
+      sink->contribution(source.route->id, amount);
+    }
   }
   const auto field = port->field;
   values[field] = signal::modulate(*port, values[field], total);
@@ -235,7 +241,8 @@ part_trigger target::trigger(
     const modulation_frame& frame,
     double duration,
     held_beats beats,
-    part_state state
+    part_state state,
+    modulation_sink* sink
 ) const noexcept {
   const auto& base = module->values(scope);
   if (groups.empty() && (!duration || duration == base.duration())) {
@@ -250,19 +257,21 @@ part_trigger target::trigger(
   }
   for (const auto& group : groups) {
     if (group.timing() && !(duration && group.port->field == param::duration)) {
-      group.apply(adjusted, scope, {&frame});
+      group.apply(adjusted, scope, {&frame}, sink);
     }
   }
   const auto trigger = begin_part(adjusted, frame.key, beats, state);
   for (const auto& group : groups) {
     if (!group.timing()) {
-      group.apply(adjusted, scope, {&frame, &trigger.local});
+      group.apply(adjusted, scope, {&frame, &trigger.local}, sink);
     }
   }
   return trigger;
 }
 
-module_view target::evaluate(control_values& adjusted, stroke scope, input in) const noexcept {
+module_view target::evaluate(
+    control_values& adjusted, stroke scope, input in, modulation_sink* sink
+) const noexcept {
   const auto& base = module->values(scope);
   const auto& drawing = module->shape(scope);
   if (!in.note || groups.empty()) {
@@ -271,7 +280,7 @@ module_view target::evaluate(control_values& adjusted, stroke scope, input in) c
 
   adjusted = base;
   for (const auto& group : groups) {
-    group.apply(adjusted, scope, in);
+    group.apply(adjusted, scope, in, sink);
   }
   return {adjusted, drawing};
 }

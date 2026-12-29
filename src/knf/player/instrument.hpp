@@ -30,7 +30,7 @@ struct part_meter {
   bool newest;
 };
 
-struct meter_sink {
+struct meter_sink : modulation_sink {
   virtual void active(node_id, part_meter) noexcept = 0;
   virtual void resolved(node_id, unsigned port, double value) noexcept = 0;
   virtual void decay(node_id, double age, double selected) noexcept = 0;

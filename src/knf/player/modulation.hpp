@@ -110,6 +110,10 @@ struct control_output {
   bool active{};
 };
 
+struct modulation_sink {
+  virtual void contribution(node_id, double amount) noexcept = 0;
+};
+
 class target {
   friend struct modulation_plan;
 
@@ -145,7 +149,7 @@ class target {
     const port_info* port;
     std::vector<connection> incoming;
 
-    void apply(control_values&, stroke, input) const noexcept;
+    void apply(control_values&, stroke, input, modulation_sink*) const noexcept;
     bool timing() const noexcept;
   };
 
@@ -154,7 +158,7 @@ class target {
   unsigned memory{limits::modulators};
   std::vector<group> groups;
 
-  module_view evaluate(control_values&, stroke, input) const noexcept;
+  module_view evaluate(control_values&, stroke, input, modulation_sink*) const noexcept;
 
 public:
   explicit target(const module_spec& spec) : module(&spec) {}
@@ -177,13 +181,16 @@ public:
       control_values& scratch,
       stroke scope,
       const modulation_frame& note,
-      const part_clock* part = nullptr
+      const part_clock* part = nullptr,
+      modulation_sink* sink = nullptr
   ) const noexcept {
-    return evaluate(scratch, scope, {&note, part});
+    return evaluate(scratch, scope, {&note, part}, sink);
   }
 
-  module_view read(control_values& scratch, const shared_controls& chord) const noexcept {
-    return evaluate(scratch, stroke::shared, {chord.last, nullptr, &chord});
+  module_view read(
+      control_values& scratch, const shared_controls& chord, modulation_sink* sink = nullptr
+  ) const noexcept {
+    return evaluate(scratch, stroke::shared, {chord.last, nullptr, &chord}, sink);
   }
 
   part_trigger trigger(
@@ -192,7 +199,8 @@ public:
       const modulation_frame&,
       double duration = 0,
       held_beats beats = {},
-      part_state = {}
+      part_state = {},
+      modulation_sink* = nullptr
   ) const noexcept;
 
   bool follows_last(auto&& moving) const noexcept {

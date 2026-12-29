@@ -218,7 +218,10 @@ struct path {
   void start(const voice&) noexcept;
   void rebind(const voices&) noexcept;
   part_trigger trigger(
-      control_values&, const voice&, const render_time* time = nullptr
+      control_values&,
+      const voice&,
+      const render_time* time = nullptr,
+      modulation_sink* = nullptr
   ) const noexcept;
 };
 

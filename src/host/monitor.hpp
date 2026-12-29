@@ -13,7 +13,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   // two scan heads, cursor, passband, launch and relative tuning.
   static constexpr unsigned header = 16;
   static constexpr auto records =
-      5 * limits::parts + player::input_count + 2 + 4 * limits::modulators + limits::routes;
+      5 * limits::parts + player::input_count + 2 + 4 * limits::modulators + 2 * limits::routes;
   static constexpr auto sources = limits::parts * limits::chain;
   static constexpr unsigned ticks_per_word = 6;
   static constexpr auto launch_words = (limits::unison + ticks_per_word - 1) / ticks_per_word;
@@ -44,6 +44,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void cycle(node_id, player::frame, double, player::cycle_phase) noexcept override;
   void interrupted() noexcept override;
   void active(node_id, player::part_meter) noexcept override;
+  void contribution(node_id, double amount) noexcept override;
   void resolved(node_id, unsigned port, double value) noexcept override;
   void decay(node_id, double age, double selected) noexcept override;
   void table(node_id, const dsp::source_voices::table_meter&, bool moving) noexcept override;
