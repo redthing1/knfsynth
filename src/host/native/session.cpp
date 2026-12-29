@@ -26,7 +26,7 @@ std::vector<phase_copy> compose_splits(
   // undo may remove a destination before the player ever hears it.
   for (auto split : pending) {
     const auto* target = next.find(split.to);
-    if (target && is_source(target->kind()) &&
+    if (target && (is_source(target->kind()) || target->kind() == module_kind::repeat) &&
         std::ranges::find(direct, split.to, &phase_copy::to) == direct.end()) {
       result.push_back(split);
     }

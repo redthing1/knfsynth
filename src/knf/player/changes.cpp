@@ -181,7 +181,37 @@ struct group_order {
 
 } // namespace
 
-void instrument::transfer_rules(program& next) noexcept {
+void instrument::separate_rule(
+    node_id from, const repeat_rule* kept, const repeat_rule& copy, unsigned capacity
+) noexcept {
+  const auto to = copy.settings.id;
+  // undo and redo can both arrive before a single sample. don't let
+  // a retired copy claim a slot when its id is used again.
+  for (unsigned i = notes.size(); i > 0; --i) {
+    const auto& note = notes[i - 1];
+    if (note.playing.rule == to) {
+      if (latest == &note) {
+        latest = nullptr;
+      }
+      notes.retire(i - 1);
+    }
+  }
+  for (unsigned i = notes.size(); i > 0; --i) {
+    auto& key = notes[i - 1].playing;
+    const auto input = key.trigger.input();
+    if (key.rule != from || !copy.accepts(input)) {
+      continue;
+    }
+    if (kept && kept->accepts(input)) {
+      notes.share_attack(i - 1, to, capacity);
+    } else {
+      key.rule = to;
+    }
+  }
+}
+
+void instrument::transfer_rules(program& next, std::span<const phase_copy> phases) noexcept {
+  const auto rule_id = [](const repeat_rule& rule) { return rule.settings.id; };
   if (next.repeats.size() != loaded->repeats.size()) {
     control_end = now;
   }
@@ -190,8 +220,26 @@ void instrument::transfer_rules(program& next) noexcept {
     // only the live player keeps the position of the held chord.
     const auto cycle = std::exchange(old.cycle, {});
     const auto id = old.settings.id;
-    const auto found =
-        std::ranges::find(next.repeats, id, [](const auto& rule) { return rule.settings.id; });
+    const auto found = std::ranges::find(next.repeats, id, rule_id);
+    // keep the existing gate and open recording pass on the rule that
+    // actually generated them. only the sound and clock need to continue.
+    for (const auto& [to, from] : phases) {
+      if (from != id || loaded->find(to)) {
+        continue;
+      }
+      const auto copy = std::ranges::find(next.repeats, to, rule_id);
+      if (copy == next.repeats.end() || !copy->settings.base.on() ||
+          copy->settings.base.clock() != old.settings.base.clock()) {
+        continue;
+      }
+      if (copy->follows(notes.inputs())) {
+        copy->cycle = cycle;
+      }
+      if (old.plays_notes() && copy->plays_notes()) {
+        const auto* kept = found == next.repeats.end() ? nullptr : &*found;
+        separate_rule(id, kept, *copy, unsigned(next.sound.output.base.voices()));
+      }
+    }
     if (found == next.repeats.end()) {
       release_rule(id);
       end_cycle(old);
@@ -234,20 +282,25 @@ void instrument::transfer_rules(program& next) noexcept {
 }
 
 void instrument::transfer(program& next, std::span<const phase_copy> phases) noexcept {
-  auto previous = [this](node_id id, const path* next_path = nullptr) -> program::entry* {
+  const auto origin_of = [&](node_id id) {
+    const auto clone = std::ranges::find(phases, id, &phase_copy::to);
+    return clone == phases.end() ? id : clone->from;
+  };
+  auto previous =
+      [this](node_id id, std::optional<voice_origin> origin = {}) -> program::entry* {
     const auto it = loaded->index.find(id);
     if (it == loaded->index.end()) {
       return nullptr;
     }
     const auto* prior = it->second.owner;
     // equal slot numbers only have meaning on paths hearing the same input.
-    if (bool(prior) != bool(next_path) || (prior && prior->origin() != next_path->origin())) {
+    if (bool(prior) != bool(origin) || (prior && prior->origin() != *origin)) {
       return nullptr;
     }
     return &it->second;
   };
 
-  transfer_rules(next);
+  transfer_rules(next, phases);
   notes.retain_sequences(next.sound.parts);
 
   control_values current;
@@ -265,7 +318,11 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
   const group_order groups(loaded->inputs, next.inputs);
   for (auto& path : next.paths) {
     const auto origin = path.origin();
-    const auto* amp = previous(path.data.amp.id, &path);
+    auto before = origin;
+    if (!phases.empty() && before.rule && !loaded->find(before.rule)) {
+      before.rule = origin_of(before.rule);
+    }
+    const auto* amp = previous(path.data.amp.id, before);
     if (amp && amp->module->kind() == module_kind::amp) {
       groups.apply(path, *amp->owner);
     } else {
@@ -284,11 +341,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
     for (auto& source : path.sources) {
       const auto& spec = source.controls.spec();
-      const auto clone = std::find_if(phases.begin(), phases.end(), [&](const auto& item) {
-        return item.to == spec.id;
-      });
-      const bool twin = clone != phases.end();
-      auto* old = previous(twin ? clone->from : spec.id, &path);
+      const auto parent = origin_of(spec.id);
+      const bool twin = parent != spec.id;
+      auto* old = previous(parent, before);
       const auto* from = old && old->module->kind() == spec.kind() ? old->generator : nullptr;
       source.output.start = source.band.start = indefinite;
       if (path.inputs.count() && prior && old && old->owner == prior && old->generator) {
@@ -322,7 +377,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     // a processor moved from a wider part can have a tail in each channel.
     // decide the layout before inheriting any of this part's processors.
     for (const auto& effect : path.inserts) {
-      const auto* old = previous(effect.controls.spec().id, &path);
+      const auto* old = previous(effect.controls.spec().id, before);
       if (!old || !old->processor || old->owner == (amp ? amp->owner : nullptr)) {
         continue;
       }
@@ -335,7 +390,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
     transfer_copies(path, prior, notes);
     for (auto& effect : path.inserts) {
-      auto* old = previous(effect.controls.spec().id, &path);
+      auto* old = previous(effect.controls.spec().id, before);
       auto* prior = old ? old->processor : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {

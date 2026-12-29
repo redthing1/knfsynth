@@ -758,6 +758,66 @@ void live_assignment() {
   CHECK(!player.inspect().count);
 }
 
+void separate_during_tie() {
+  auto shared = split();
+  shared.parts.front().rule = 7;
+  repeat_grid grid{};
+  grid[1].action = articulation::tie;
+  grid[1].gate = 50;
+  shared.modulators.front().drawing = make_drawing(grid);
+
+  auto divided = shared;
+  auto copy = divided.modulators.front();
+  copy.id = 8;
+  divided.modulators.push_back(copy);
+  divided.parts.back().rule = copy.id;
+  const std::array origins{phase_copy{8, 7}};
+
+  trace heard;
+  instrument player(rate, &heard), reference(rate);
+  for (auto* voice : {&player, &reference}) {
+    voice->install(program::prepare(shared, performance()));
+    voice->solo(divided.parts.back().settings.id);
+    voice->note_on({1, 52});
+    voice->note_on({2, 59});
+    audio(*voice, 2107);
+  }
+
+  // the new part finishes what it was already sounding. the recording
+  // still has just one attack and one release per key.
+  player.install(program::prepare(divided, performance()), false, origins);
+  const auto tied = audio(player, 9893);
+  CHECK(std::abs(tied.front()) > 1e-5);
+  CHECK(tied == audio(reference, 9893));
+  CHECK(heard.hits.size() == 2 && heard.ends.size() == 2);
+  CHECK(heard.ends[0].sample == 9000 && heard.ends[1].sample == 9000);
+  CHECK(heard.cycles.size() == 1);
+
+  audio(player, 111);
+  CHECK(heard.hits.size() == 6);
+  for (unsigned i = 2; i < 6; ++i) {
+    CHECK(heard.hits[i].time == 12000);
+    CHECK(heard.hits[i].key.rule == (i < 4 ? 7 : 8));
+  }
+  // no audio callback between undo and redo.
+  const auto voices = player.inspect().count;
+  player.install(program::prepare(shared, performance()), false);
+  player.install(program::prepare(divided, performance()), false, origins);
+  audio(player, 10);
+  CHECK(player.inspect().count == voices);
+  CHECK(heard.hits.size() == 6);
+
+  // a split must not steal a held key. the separated part can join on
+  // the next real attack when all slots are in use.
+  player.install(program::prepare(shared, performance()));
+  player.note_on({1, 48});
+  audio(player, 103);
+  divided.output.base[param::voices] = 1;
+  player.install(program::prepare(divided, performance()), false, origins);
+  audio(player, 11);
+  CHECK(player.inspect().count == 1 && player.inspect().current->playing.rule == 7);
+}
+
 void reassign_during_tie() {
   auto sound = split();
   repeat_grid grid{};
@@ -863,6 +923,7 @@ void check_repeat() {
   resume_steps();
   live_clock();
   live_assignment();
+  separate_during_tie();
   reassign_during_tie();
   remove_repeat_target();
 }

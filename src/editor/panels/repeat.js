@@ -19,11 +19,13 @@ import { valueMenu } from '../fabric/input.js'
 import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
+import { separate } from '../model/movements.js'
 import { repeat } from '../model/repeat.js'
 import { addMod, modActions } from '../workspace/actions.js'
 import { get, tint, color, editor } from '../workspace/context.js'
 import { power, choice, number, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
+import { soloAction } from '../workspace/listening.js'
 import { pickLane } from './repeat_keys.js'
 import { cells, laneLabel, startHere } from './repeat_lanes.js'
 import { played, arrivals } from './repeat_output.js'
@@ -31,6 +33,7 @@ import { open as viewOpen } from '../workspace/navigation.js'
 import { repeatMidi } from './repeat_midi.js'
 
 const rules = () => editor.session.p.mods.filter((m) => m.kind === 'repeat')
+const partsFor = (m) => editor.session.p.parts.filter((b) => b.rule === m.id)
 const open = (m) => viewOpen(m.id)
 
 function ruleButton(b) {
@@ -73,25 +76,62 @@ function repeatPreview(m) {
   )
 }
 
+function independent(m, part) {
+  const { session: s, view: v } = editor
+  const phases = {}
+  const select = (copy) => {
+    v.rule = copy.id
+    v.scroll[copy.id] = v.scroll[m.id] || 0
+  }
+  const split = (p) => {
+    const copy = separate(p, m)
+    repeat.assign(part, copy)
+    phases[copy.id] = m.id
+    return copy
+  }
+  s.edit('Separate ' + part.name + ' from ' + m.name, split, { phases, select })
+}
+
+function repeatTarget(m, part, count = partsFor(m).length) {
+  const s = editor.session
+  const assigned = get(part.rule)
+  const selected = assigned === m
+  const name = selected
+    ? 'Play directly'
+    : assigned
+      ? 'Move from ' + assigned.name + ' to ' + m.name
+      : 'Play with ' + m.name
+  const toggle = cmd(name, () => s.edit(name, () => repeat.assign(part, selected ? null : m)))
+  const menu = () => {
+    const items = [toggle]
+    if (assigned && !selected) items.unshift(cmd('Edit ' + assigned.name, () => open(assigned)))
+    if (selected && count > 1 && s.p.mods.length < limits.modulators) {
+      items.unshift({
+        ...cmd('Make independent', () => independent(m, part)),
+        hint: part.name,
+        help: 'Copy the steps for ' + part.name + (m.channel ? ' · MIDI stays on ' + m.name : '')
+      })
+    }
+    items.push(soloAction(part))
+    return items
+  }
+  return { assigned, selected, toggle, menu }
+}
+
 function partTargets(m) {
   const { session: s, view: v } = editor
   const area = div('repeat-targets')
-  const others = s.p.parts.filter((b) => b.rule === m.id && b.pad !== s.pad)
-  const targets = s.kit ? [...s.group, ...others] : s.p.parts
+  const members = partsFor(m)
+  const targets = s.kit ? [...s.group, ...members.filter((b) => b.pad !== s.pad)] : s.p.parts
   for (const part of targets) {
-    const selected = part.rule === m.id
-    const assigned = get(part.rule)
-    const action = selected
-      ? 'Play directly'
-      : assigned
-        ? 'Move from ' + assigned.name + ' to ' + m.name
-        : 'Play with ' + m.name
+    const { assigned, selected, toggle, menu } = repeatTarget(m, part, members.length)
     const label = s.kit && part.pad !== s.pad ? get(part.pad).name + ' · ' + part.name : part.name
-    const b = short(label + ' · ' + action, span('', label), () => {
-      s.edit(action, () => repeat.assign(part, selected ? null : m))
-    })
+    const b = short(label + ' · ' + (assigned?.name || 'Direct'), span('', label), toggle.action)
+    if (selected && members.length > 1) b.title += ' · Shared by ' + members.length + ' parts'
+    b.title += ' · ' + toggle.name
     b.dataset.assign = part.id
-    if (assigned && !selected) b.prepend(marker(color(assigned)))
+    if (assigned) b.prepend(marker(color(assigned)))
+    onContext(b, (_, point) => openCommands(b, label, menu(), point))
     area.append(pressed(b, selected))
   }
   area.onscroll = () => {
@@ -103,7 +143,12 @@ function partTargets(m) {
 function header(m, keep) {
   const picker = menu(
     'Choose a repeat',
-    () => rules().map((rule) => cmd(rule.name, () => open(rule))),
+    () =>
+      rules().map((rule) => {
+        const parts = partsFor(rule)
+        const hint = parts.length === 1 ? parts[0].name : parts.length + ' parts'
+        return { ...cmd(rule.name, () => open(rule)), current: rule === m, hint }
+      }),
     span('', m.name),
     'flat repeat-name'
   )
@@ -329,4 +374,4 @@ function repeatEditor() {
   return live(section, (n) => n.classList.toggle('receiving', !!m.channel && !!m.playback))
 }
 
-export { repeatEditor, repeatPreview, ruleButton }
+export { repeatEditor, repeatPreview, ruleButton, repeatTarget }

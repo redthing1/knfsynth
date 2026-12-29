@@ -84,7 +84,10 @@ class instrument {
   void expire_inputs() noexcept;
   beat_span beats() const noexcept;
   void align_rules(beat_span previous) noexcept;
-  void transfer_rules(program&) noexcept;
+  void separate_rule(
+      node_id, const repeat_rule*, const repeat_rule&, unsigned capacity
+  ) noexcept;
+  void transfer_rules(program&, std::span<const phase_copy>) noexcept;
   bool clocked_input() const noexcept;
   unsigned trigger_rules(unsigned frames) noexcept;
   void advance_rules(unsigned frames) noexcept;

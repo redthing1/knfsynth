@@ -215,6 +215,7 @@ class Session {
     const snapshot = old.pattern
       ? { name: old.name, pattern: old.pattern }
       : step(old.name, old.p, this.p)
+    if (old.phases) snapshot.phases = old.phases
     this.record(snapshot, old.tuned)
     return snapshot.follow
   }
@@ -254,6 +255,7 @@ class Session {
   edit(name, fn, { phases, swapped, select } = {}) {
     this.begin(name)
     this.pending.atomic = true
+    this.pending.phases = phases
     const before = this.pending.p
     let result, edits
     try {
@@ -339,7 +341,9 @@ class Session {
     for (const [id, key] of snap.follow) control(snap.p, id)[key] = control(before, id)[key]
     dst.push({ ...snap, p: before })
     this.state.p = snap.p
-    this.refresh({ edits: changes(before, this.p), follow: snap.follow })
+    // redo creates the copy again, at the original's current position.
+    const phases = redo ? snap.phases : undefined
+    this.refresh({ edits: changes(before, this.p), follow: snap.follow, phases })
   }
   reset() {
     this.edit('Reset patch', () => {

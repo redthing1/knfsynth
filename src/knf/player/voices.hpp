@@ -188,6 +188,7 @@ public:
       const strike&, const control_values&, frame now, double rate, bool audible = true
   ) noexcept;
   void release_rule(node_id, frame now, std::optional<pad_stroke> input = {}) noexcept;
+  void share_attack(unsigned position, node_id rule, unsigned capacity) noexcept;
   key_match release(node_id, frame now, bool automatic = false) noexcept;
   void key_pressure(node_id, std::optional<double>, frame now) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;

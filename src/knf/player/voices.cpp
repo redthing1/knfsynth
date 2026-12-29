@@ -5,6 +5,7 @@
 #include <bit>
 #include <limits>
 #include <numeric>
+#include <type_traits>
 
 namespace knf::player {
 
@@ -176,6 +177,24 @@ void voices::release_rule(node_id rule, frame now, std::optional<pad_stroke> inp
       key.gate = std::min(key.gate, now);
     }
   }
+}
+
+// the parts already have their own DSP. keep the same slot on each path,
+// without a new strike, keyboard entry or voice steal.
+void voices::share_attack(unsigned position, node_id rule, unsigned capacity) noexcept {
+  if (count >= capacity) {
+    return;
+  }
+  static_assert(std::is_trivially_copyable_v<voice>);
+  const auto slot = order[count];
+  pool[slot] = (*this)[position];
+  pool[slot].playing.rule = rule;
+
+  // preserve the age order of every unrelated attack.
+  const auto here = order.begin() + position;
+  std::move_backward(here, order.begin() + count, order.begin() + count + 1);
+  *here = slot;
+  ++count;
 }
 
 void voices::change_mode(const control_values& output, frame now, double rate) noexcept {
