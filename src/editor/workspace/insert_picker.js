@@ -255,8 +255,8 @@ export function chooseFx(anchor, place, part, room, newPath) {
     selected = choice
     const { place, room } = choice
     const { owner, parallel } = place
-    const loop = feedbackPaths[owner?.kind]
-    const name = loop ? owner.name + ' › ' + loop : owner?.name || 'Shared'
+    const feedback = feedbackPaths[owner?.kind]
+    const name = feedback ? owner.name + ' › ' + feedback : owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
     const type = newBranch ? chain.branchName(p, owner) : parallel ? 'Dry + FX' : 'FX'
