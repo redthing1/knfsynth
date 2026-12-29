@@ -45,17 +45,12 @@ function domain() {
 }
 
 function rangeBadge(b) {
-  const btn = short(
-    'Edit ' + b.name + ' ranges',
-    '',
-    () => {
-      editor.view.focus = editor.session.editorFor(b)
-      editor.view.rangeKey =
-        !editor.session.kit && (val(b, 'keyLow') > 0 || val(b, 'keyHigh') < 127)
-      setView('Ranges')
-    },
-    'flat range-badge'
-  )
+  const btn = short('Edit ' + b.name + ' ranges', '', () => {
+    editor.view.focus = editor.session.editorFor(b)
+    editor.view.rangeKey =
+      !editor.session.kit && (val(b, 'keyLow') > 0 || val(b, 'keyHigh') < 127)
+    setView('Ranges')
+  })
   return live(btn, (n) => {
     const a = val(b, 'velLow'),
       z = val(b, 'velHigh'),

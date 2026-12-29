@@ -1,12 +1,5 @@
 /* The list can grow above the current chain without moving its editor.
    Keep the ruler and both sides of a split available while auditioning. */
-.knf .kf-btn.range-badge {
-  font-size: 10.7px;
-  color: var(--knf-muted);
-  padding-inline: 6px;
-  line-height: 18px;
-  background: var(--knf-scrim);
-}
 .range-tools,
 .zone-alt,
 .zone-tests {
