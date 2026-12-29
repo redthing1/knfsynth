@@ -32,8 +32,6 @@
               "width": 0,
               "level": 65,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "ratio": 1,
               "centre": 1.37,
               "bandwidth": 1.12,
@@ -46,8 +44,7 @@
               "stereo": 42,
               "spacing": 0,
               "wander": 3.8,
-              "wanderRate": 0.81,
-              "to": ""
+              "wanderRate": 0.81
             },
             {
               "id": "n8",
@@ -61,8 +58,6 @@
               "width": 0,
               "level": 17,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "ratio": 1,
               "centre": 8.6,
               "bandwidth": 1.38,
@@ -75,8 +70,7 @@
               "stereo": 68,
               "spacing": 0,
               "wander": 2.4,
-              "wanderRate": 1.23,
-              "to": ""
+              "wanderRate": 1.23
             }
           ],
           "fx": [],
@@ -609,7 +603,7 @@
       "version": 1,
       "name": "Murmur · Lock",
       "device": "Voice",
-      "serial": 42,
+      "serial": 43,
       "parts": [
         {
           "id": "n5",
@@ -635,8 +629,6 @@
               "width": 0,
               "level": 65,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "ratio": 1.66,
               "centre": 2.21,
               "bandwidth": 1.68,
@@ -649,8 +641,7 @@
               "stereo": 42,
               "spacing": 0,
               "wander": 3.8,
-              "wanderRate": 0.81,
-              "to": ""
+              "wanderRate": 0.81
             },
             {
               "id": "n8",
@@ -664,8 +655,6 @@
               "width": 0,
               "level": 17,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "ratio": 1,
               "centre": 7.85,
               "bandwidth": 1.38,
@@ -678,8 +667,7 @@
               "stereo": 68,
               "spacing": 0,
               "wander": 2.4,
-              "wanderRate": 1.23,
-              "to": ""
+              "wanderRate": 1.23
             },
             {
               "id": "n25",
@@ -693,8 +681,6 @@
               "width": 8,
               "level": 0,
               "pan": 0,
-              "link": 2,
-              "depth": 100,
               "shape": 0,
               "skew": 50,
               "sub": 0,
@@ -705,8 +691,7 @@
               "stereo": 72,
               "spacing": 0,
               "wander": 0,
-              "wanderRate": 0.72,
-              "to": "n7"
+              "wanderRate": 0.72
             }
           ],
           "fx": [],
@@ -737,6 +722,18 @@
               "on": 1,
               "level": 15,
               "to": "n40"
+            }
+          ],
+          "wires": [
+            {
+              "id": "n43",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n25",
+              "to": "n7",
+              "link": 2,
+              "depth": 100
             }
           ]
         }
@@ -1257,7 +1254,7 @@
             "n7.centre",
             "n7.ratio",
             "n8.centre",
-            "n25.depth",
+            "n43.depth",
             "n8.level",
             "n6.r"
           ]

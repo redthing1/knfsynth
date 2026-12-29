@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Redline",
   "device": "Drum",
-  "serial": 213,
+  "serial": 217,
   "parts": [
     {
       "id": "n13",
@@ -20,13 +20,10 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.45,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.703295,
-          "to": ""
+          "ratio": 0.703295
         }
       ],
       "fx": [
@@ -114,8 +111,7 @@
               "sweep": 4,
               "seed": 24
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -152,8 +148,7 @@
           "tone": 10210,
           "grain": 11,
           "color": 0,
-          "seed": 27,
-          "to": ""
+          "seed": 27
         }
       ],
       "fx": [
@@ -202,8 +197,7 @@
           "tone": 10210,
           "grain": 22,
           "color": 0,
-          "seed": 38,
-          "to": ""
+          "seed": 38
         }
       ],
       "fx": [
@@ -252,8 +246,7 @@
           "tone": 10210,
           "grain": 12,
           "color": 0,
-          "seed": 49,
-          "to": ""
+          "seed": 49
         }
       ],
       "fx": [
@@ -313,13 +306,10 @@
           "phase": 22,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 13,
           "shape": 0.27,
           "skew": 50,
           "sub": 0,
-          "ratio": 2.09763,
-          "to": ""
+          "ratio": 2.09763
         },
         {
           "id": "n44",
@@ -331,13 +321,10 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 6.524446,
-          "to": "n41"
+          "ratio": 6.524446
         }
       ],
       "fx": [],
@@ -357,7 +344,29 @@
         "pan": 0,
         "gate": 0,
         "length": 270
-      }
+      },
+      "wires": [
+        {
+          "id": "n216",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n41",
+          "to": "",
+          "link": 0,
+          "depth": 13
+        },
+        {
+          "id": "n217",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n44",
+          "to": "n41",
+          "link": 0,
+          "depth": 24
+        }
+      ]
     },
     {
       "id": "n46",
@@ -374,8 +383,7 @@
           "tone": 11900,
           "grain": 23,
           "color": 0,
-          "seed": 60,
-          "to": ""
+          "seed": 60
         }
       ],
       "fx": [
@@ -442,8 +450,7 @@
           "tone": 11785.5,
           "grain": 8,
           "color": 3,
-          "seed": 71,
-          "to": ""
+          "seed": 71
         }
       ],
       "fx": [
@@ -503,8 +510,7 @@
           "tone": 9700,
           "grain": 7,
           "color": 0,
-          "seed": 82,
-          "to": ""
+          "seed": 82
         }
       ],
       "fx": [
@@ -604,8 +610,7 @@
               "sweep": 4,
               "seed": 28
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -642,8 +647,7 @@
           "tone": 12400,
           "grain": 11,
           "color": 0,
-          "seed": 93,
-          "to": ""
+          "seed": 93
         }
       ],
       "fx": [
@@ -693,13 +697,10 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 1.34,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.471932,
-          "to": ""
+          "ratio": 0.471932
         },
         {
           "id": "n75",
@@ -711,8 +712,6 @@
           "phase": 37,
           "width": 0,
           "level": 68,
-          "link": 0,
-          "depth": 24,
           "shape": 2.74,
           "skew": 50,
           "sub": 0,
@@ -721,8 +720,7 @@
           "detune": 6.2,
           "scatter": 32,
           "stereo": 69,
-          "wander": 2.7,
-          "to": ""
+          "wander": 2.7
         }
       ],
       "fx": [
@@ -775,8 +773,6 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 2.12,
           "skew": 50,
           "sub": 0,
@@ -785,8 +781,7 @@
           "detune": 8.15,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n87",
@@ -799,8 +794,6 @@
           "width": 0,
           "level": 84,
           "pan": -25,
-          "link": 0,
-          "depth": 24,
           "shape": 2.12,
           "skew": 50,
           "sub": 0,
@@ -809,8 +802,7 @@
           "detune": 8.95,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n88",
@@ -823,8 +815,6 @@
           "width": 0,
           "level": 47,
           "pan": 27,
-          "link": 0,
-          "depth": 24,
           "shape": 2.12,
           "skew": 50,
           "sub": 0,
@@ -833,8 +823,7 @@
           "detune": 9.75,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         }
       ],
       "fx": [
@@ -910,13 +899,10 @@
           "phase": 17,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 22,
           "shape": 0.56,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.793702,
-          "to": ""
+          "ratio": 0.793702
         },
         {
           "id": "n103",
@@ -928,13 +914,10 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.587403,
-          "to": "n100"
+          "ratio": 1.587403
         }
       ],
       "fx": [],
@@ -971,6 +954,28 @@
           "on": 1,
           "level": 57,
           "to": "n205"
+        }
+      ],
+      "wires": [
+        {
+          "id": "n214",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n100",
+          "to": "",
+          "link": 0,
+          "depth": 22
+        },
+        {
+          "id": "n215",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n103",
+          "to": "n100",
+          "link": 0,
+          "depth": 24
         }
       ]
     }
@@ -1406,7 +1411,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n42",
-      "to": "n41",
+      "to": "n216",
       "key": "depth",
       "amount": 51,
       "via": ""
@@ -1707,7 +1712,7 @@
       "n99.d": 273,
       "n99.pan": -43,
       "n99.level": -10.7,
-      "n100.depth": 44
+      "n214.depth": 44
     }
   },
   "main": {
@@ -3084,7 +3089,7 @@
     {
       "name": "Rivet",
       "pad": "n7",
-      "fields": ["n40.level", "n40.d", "n40.pitch", "n41.depth", "n42.d", "n47.level"]
+      "fields": ["n40.level", "n40.d", "n40.pitch", "n216.depth", "n42.d", "n47.level"]
     },
     {
       "name": "Hat",
@@ -3109,7 +3114,7 @@
     {
       "name": "Laser",
       "pad": "n12",
-      "fields": ["n99.level", "n99.pitch", "n99.d", "n100.depth", "n101.time"]
+      "fields": ["n99.level", "n99.pitch", "n99.d", "n214.depth", "n101.time"]
     }
   ]
 }

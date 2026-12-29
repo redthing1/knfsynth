@@ -27,8 +27,6 @@
           "restart": 0,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "seek": 14,
           "row": 4,
           "spreadX": 2,
@@ -371,8 +369,7 @@
                 ]
               }
             ]
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],

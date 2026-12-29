@@ -31,8 +31,6 @@
               "restart": 0,
               "width": 0,
               "level": 81,
-              "link": 0,
-              "depth": 24,
               "shape": 0.31,
               "skew": 50,
               "sub": 0,
@@ -40,8 +38,7 @@
               "unison": 1,
               "detune": 9,
               "scatter": 56,
-              "stereo": 72,
-              "to": ""
+              "stereo": 72
             },
             {
               "id": "n4",
@@ -54,8 +51,6 @@
               "restart": 1,
               "width": 0,
               "level": 51,
-              "link": 0,
-              "depth": 24,
               "shape": 2.87,
               "skew": 44,
               "sub": 0,
@@ -64,7 +59,6 @@
               "detune": 8,
               "scatter": 31,
               "stereo": 68,
-              "to": "",
               "output": "n6"
             }
           ],
@@ -457,7 +451,7 @@
       "version": 1,
       "name": "Keel · Fray",
       "device": "Voice",
-      "serial": 36,
+      "serial": 37,
       "parts": [
         {
           "id": "n1",
@@ -482,8 +476,6 @@
               "restart": 0,
               "width": 0,
               "level": 81,
-              "link": 0,
-              "depth": 24,
               "shape": 0.31,
               "skew": 50,
               "sub": 0,
@@ -491,8 +483,7 @@
               "unison": 1,
               "detune": 9,
               "scatter": 56,
-              "stereo": 72,
-              "to": ""
+              "stereo": 72
             },
             {
               "id": "n4",
@@ -505,8 +496,6 @@
               "restart": 0,
               "width": 0,
               "level": 51,
-              "link": 0,
-              "depth": 24,
               "shape": 2.87,
               "skew": 12,
               "sub": 0,
@@ -515,7 +504,6 @@
               "detune": 8,
               "scatter": 31,
               "stereo": 68,
-              "to": "",
               "output": "n6"
             },
             {
@@ -529,8 +517,6 @@
               "restart": 0,
               "width": 0,
               "level": 9,
-              "link": 0,
-              "depth": 24,
               "shape": 2.13,
               "skew": 23,
               "sub": 0,
@@ -539,7 +525,6 @@
               "detune": 9,
               "scatter": 56,
               "stereo": 72,
-              "to": "",
               "output": "n30",
               "follows": "n4"
             },
@@ -554,8 +539,6 @@
               "restart": 0,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 10,
               "shape": 0,
               "skew": 50,
               "sub": 0,
@@ -564,7 +547,6 @@
               "detune": 9,
               "scatter": 56,
               "stereo": 72,
-              "to": "n4",
               "follows": "n4"
             }
           ],
@@ -652,7 +634,19 @@
             "length": 0,
             "duration": 100,
             "pitch": 0
-          }
+          },
+          "wires": [
+            {
+              "id": "n37",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n35",
+              "to": "n4",
+              "link": 0,
+              "depth": 10
+            }
+          ]
         }
       ],
       "pads": [],
@@ -847,7 +841,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n8",
-          "to": "n35",
+          "to": "n37",
           "key": "depth",
           "amount": 66,
           "via": ""
@@ -1034,7 +1028,7 @@
             "n3.level",
             "n4.level",
             "n30.level",
-            "n35.depth"
+            "n37.depth"
           ]
         }
       ]

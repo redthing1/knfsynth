@@ -29,8 +29,6 @@
           "width": 0,
           "level": 83,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 2,
           "skew": 50,
           "sub": 0,
@@ -43,8 +41,7 @@
           "wanderRate": 0.64,
           "weight": 6,
           "pulseMix": -100,
-          "duty": 50,
-          "to": ""
+          "duty": 50
         },
         {
           "id": "n4",
@@ -59,8 +56,6 @@
           "width": 0,
           "level": 21,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0.91,
           "skew": 50,
           "sub": 0,
@@ -74,7 +69,6 @@
           "weight": 0,
           "pulseMix": 0,
           "duty": 50,
-          "to": "",
           "follows": "n3"
         }
       ],

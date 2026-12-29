@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Shuttle",
   "device": "Voice",
-  "serial": 43,
+  "serial": 44,
   "parts": [
     {
       "id": "n1",
@@ -25,13 +25,10 @@
           "phase": 4,
           "width": 6,
           "level": 87,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 1,
-          "to": ""
+          "ratio": 1
         },
         {
           "id": "n21",
@@ -43,13 +40,10 @@
           "phase": 0,
           "width": 8,
           "level": 0,
-          "link": 0,
-          "depth": 1.5,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 3.01,
-          "to": "n3"
+          "ratio": 3.01
         }
       ],
       "fx": [],
@@ -82,6 +76,18 @@
           "level": 13,
           "to": "n40"
         }
+      ],
+      "wires": [
+        {
+          "id": "n44",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n21",
+          "to": "n3",
+          "link": 0,
+          "depth": 1.5
+        }
       ]
     },
     {
@@ -105,8 +111,7 @@
           "tone": 2830,
           "grain": 0,
           "color": 0,
-          "seed": 53,
-          "to": ""
+          "seed": 53
         }
       ],
       "fx": [
@@ -494,7 +499,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n18",
-      "to": "n21",
+      "to": "n44",
       "key": "depth",
       "amount": 24,
       "via": "velocity"
@@ -509,7 +514,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n15",
-      "to": "n21",
+      "to": "n44",
       "key": "depth",
       "amount": 12,
       "via": ""

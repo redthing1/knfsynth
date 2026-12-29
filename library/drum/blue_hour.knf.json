@@ -20,13 +20,10 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.38,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.993787,
-          "to": ""
+          "ratio": 0.993787
         }
       ],
       "fx": [],
@@ -102,8 +99,7 @@
               "sweep": 4,
               "seed": 24
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -141,13 +137,10 @@
           "phase": 19,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.17,
           "skew": 50,
           "sub": 0,
-          "ratio": 2.901267,
-          "to": ""
+          "ratio": 2.901267
         },
         {
           "id": "n26",
@@ -160,13 +153,10 @@
           "width": 0,
           "level": 36,
           "pan": 11,
-          "link": 0,
-          "depth": 24,
           "shape": 0.21,
           "skew": 50,
           "sub": 0,
-          "ratio": 4.1198,
-          "to": ""
+          "ratio": 4.1198
         }
       ],
       "fx": [],
@@ -213,8 +203,7 @@
           "tone": 9850,
           "grain": 17,
           "color": 0,
-          "seed": 27,
-          "to": ""
+          "seed": 27
         }
       ],
       "fx": [
@@ -263,8 +252,7 @@
           "tone": 10730,
           "grain": 9,
           "color": 0,
-          "seed": 38,
-          "to": ""
+          "seed": 38
         }
       ],
       "fx": [
@@ -324,8 +312,7 @@
           "tone": 13802.4,
           "grain": 13,
           "color": 0,
-          "seed": 49,
-          "to": ""
+          "seed": 49
         }
       ],
       "fx": [
@@ -385,8 +372,7 @@
           "tone": 11360,
           "grain": 7,
           "color": 3,
-          "seed": 60,
-          "to": ""
+          "seed": 60
         }
       ],
       "fx": [
@@ -486,8 +472,7 @@
               "sweep": 4,
               "seed": 28
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -534,8 +519,7 @@
           "tone": 13520,
           "grain": 7,
           "color": 0,
-          "seed": 71,
-          "to": ""
+          "seed": 71
         }
       ],
       "fx": [
@@ -658,8 +642,7 @@
               "sweep": 4,
               "seed": 33
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -696,8 +679,7 @@
           "tone": 11840,
           "grain": 11,
           "color": 0,
-          "seed": 82,
-          "to": ""
+          "seed": 82
         }
       ],
       "fx": [
@@ -757,13 +739,10 @@
           "phase": 17,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.32,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.500005,
-          "to": ""
+          "ratio": 0.500005
         },
         {
           "id": "n75",
@@ -775,13 +754,10 @@
           "phase": 32,
           "width": 0,
           "level": 68,
-          "link": 0,
-          "depth": 24,
           "shape": 0.46,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.999999,
-          "to": ""
+          "ratio": 0.999999
         },
         {
           "id": "n76",
@@ -793,13 +769,10 @@
           "phase": 47,
           "width": 0,
           "level": 24,
-          "link": 0,
-          "depth": 24,
           "shape": 1.26,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.49831,
-          "to": ""
+          "ratio": 1.49831
         }
       ],
       "fx": [
@@ -897,8 +870,7 @@
               "sweep": 4,
               "seed": 36
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -936,13 +908,10 @@
           "phase": 17,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.32,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.594599,
-          "to": ""
+          "ratio": 0.594599
         },
         {
           "id": "n87",
@@ -954,13 +923,10 @@
           "phase": 32,
           "width": 0,
           "level": 68,
-          "link": 0,
-          "depth": 24,
           "shape": 0.46,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.189208,
-          "to": ""
+          "ratio": 1.189208
         },
         {
           "id": "n88",
@@ -972,13 +938,10 @@
           "phase": 47,
           "width": 0,
           "level": 24,
-          "link": 0,
-          "depth": 24,
           "shape": 1.26,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.781796,
-          "to": ""
+          "ratio": 1.781796
         }
       ],
       "fx": [
@@ -1076,8 +1039,7 @@
               "sweep": 4,
               "seed": 39
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -1115,8 +1077,6 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.37,
           "skew": 50,
           "sub": 0,
@@ -1125,8 +1085,7 @@
           "detune": 2.6,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n99",
@@ -1139,8 +1098,6 @@
           "width": 0,
           "level": 78,
           "pan": -25,
-          "link": 0,
-          "depth": 24,
           "shape": 0.37,
           "skew": 50,
           "sub": 0,
@@ -1149,8 +1106,7 @@
           "detune": 3.4,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n100",
@@ -1163,8 +1119,6 @@
           "width": 0,
           "level": 54,
           "pan": 27,
-          "link": 0,
-          "depth": 24,
           "shape": 0.37,
           "skew": 50,
           "sub": 0,
@@ -1173,8 +1127,7 @@
           "detune": 4.2,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n101",
@@ -1187,8 +1140,6 @@
           "width": 0,
           "level": 47,
           "pan": -52,
-          "link": 0,
-          "depth": 24,
           "shape": 0.37,
           "skew": 50,
           "sub": 0,
@@ -1197,8 +1148,7 @@
           "detune": 5,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         }
       ],
       "fx": [
@@ -1258,8 +1208,6 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.16,
           "skew": 50,
           "sub": 0,
@@ -1268,8 +1216,7 @@
           "detune": 2,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n106",
@@ -1282,8 +1229,6 @@
           "width": 0,
           "level": 69,
           "pan": -25,
-          "link": 0,
-          "depth": 24,
           "shape": 0.16,
           "skew": 50,
           "sub": 0,
@@ -1292,8 +1237,7 @@
           "detune": 2.8,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n107",
@@ -1306,8 +1250,6 @@
           "width": 0,
           "level": 38,
           "pan": 27,
-          "link": 0,
-          "depth": 24,
           "shape": 0.16,
           "skew": 50,
           "sub": 0,
@@ -1316,8 +1258,7 @@
           "detune": 3.6,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         }
       ],
       "fx": [
@@ -1415,8 +1356,7 @@
               "sweep": 4,
               "seed": 42
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -1453,8 +1393,7 @@
           "tone": 9580,
           "grain": 18,
           "color": 0,
-          "seed": 93,
-          "to": ""
+          "seed": 93
         }
       ],
       "fx": [

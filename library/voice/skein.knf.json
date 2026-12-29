@@ -29,8 +29,6 @@
           "width": 0,
           "level": 48,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 1.82,
           "skew": 47,
           "sub": 0,
@@ -43,8 +41,7 @@
           "wanderRate": 0.72,
           "weight": 18,
           "pulseMix": -76,
-          "duty": 68,
-          "to": ""
+          "duty": 68
         }
       ],
       "fx": [
@@ -115,8 +112,6 @@
           "width": 0,
           "level": 85,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "centre": 3.8,
           "bandwidth": 3.5,
           "tracking": 62,
@@ -129,8 +124,7 @@
           "spacing": 0,
           "wander": 1.9,
           "wanderRate": 0.72,
-          "weight": 20,
-          "to": ""
+          "weight": 20
         }
       ],
       "fx": [

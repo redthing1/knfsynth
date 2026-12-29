@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Undergrowth",
   "device": "Voice",
-  "serial": 92,
+  "serial": 93,
   "parts": [
     {
       "id": "n9",
@@ -78,8 +78,7 @@
               "sweep": 4.31,
               "seed": 4
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [
@@ -173,8 +172,6 @@
           "width": 0,
           "level": 82,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 2.18,
           "skew": 51,
           "sub": 6.5,
@@ -187,8 +184,7 @@
           "wanderRate": 0.49,
           "weight": 0,
           "pulseMix": 34,
-          "duty": 37,
-          "to": ""
+          "duty": 37
         },
         {
           "id": "n24",
@@ -203,8 +199,6 @@
           "width": 1.8,
           "level": 0,
           "pan": 0,
-          "link": 0,
-          "depth": 3.6,
           "shape": 0.42,
           "skew": 50,
           "sub": 0,
@@ -217,8 +211,7 @@
           "wanderRate": 0.72,
           "weight": 0,
           "pulseMix": 0,
-          "duty": 50,
-          "to": "n23"
+          "duty": 50
         }
       ],
       "fx": [
@@ -258,7 +251,19 @@
         "duration": 100,
         "pitch": 0
       },
-      "output": "n47"
+      "output": "n47",
+      "wires": [
+        {
+          "id": "n93",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n24",
+          "to": "n23",
+          "link": 0,
+          "depth": 3.6
+        }
+      ]
     },
     {
       "id": "n32",
@@ -286,8 +291,6 @@
           "width": 0,
           "level": 68,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "centre": 3.04,
           "bandwidth": 1.03,
           "tracking": 95,
@@ -300,8 +303,7 @@
           "spacing": 0,
           "wander": 3.8,
           "wanderRate": 0.52,
-          "weight": 0,
-          "to": ""
+          "weight": 0
         },
         {
           "id": "n35",
@@ -313,8 +315,7 @@
           "tone": 3210,
           "grain": 17,
           "color": 1,
-          "seed": 107,
-          "to": ""
+          "seed": 107
         }
       ],
       "fx": [],
@@ -603,7 +604,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n6",
-      "to": "n24",
+      "to": "n93",
       "key": "depth",
       "amount": 2.2,
       "via": ""
@@ -618,7 +619,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n2",
-      "to": "n24",
+      "to": "n93",
       "key": "depth",
       "amount": 4.5,
       "via": ""

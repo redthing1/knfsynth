@@ -32,8 +32,6 @@
               "width": 0,
               "level": 0,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 3,
               "skew": 16,
               "sub": 0,
@@ -44,8 +42,7 @@
               "stereo": 72,
               "spacing": 0,
               "wander": 0,
-              "wanderRate": 0.72,
-              "to": ""
+              "wanderRate": 0.72
             }
           ],
           "fx": [
@@ -466,8 +463,6 @@
               "width": 0,
               "level": 0,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 3,
               "skew": 16,
               "sub": 0,
@@ -478,8 +473,7 @@
               "stereo": 72,
               "spacing": 0,
               "wander": 0,
-              "wanderRate": 0.72,
-              "to": ""
+              "wanderRate": 0.72
             }
           ],
           "fx": [

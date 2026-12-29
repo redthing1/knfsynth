@@ -20,13 +20,10 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.08,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.88371,
-          "to": ""
+          "ratio": 0.88371
         }
       ],
       "fx": [],
@@ -64,13 +61,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.24,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.75365,
-          "to": ""
+          "ratio": 1.75365
         }
       ],
       "fx": [],
@@ -107,8 +101,7 @@
           "tone": 3500,
           "grain": 18,
           "color": 0,
-          "seed": 68,
-          "to": ""
+          "seed": 68
         }
       ],
       "fx": [
@@ -158,13 +151,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.12,
           "skew": 50,
           "sub": 0,
-          "ratio": 2.84678,
-          "to": ""
+          "ratio": 2.84678
         },
         {
           "id": "n26",
@@ -176,13 +166,10 @@
           "phase": 0,
           "width": 0,
           "level": 23,
-          "link": 0,
-          "depth": 24,
           "shape": 0.17,
           "skew": 50,
           "sub": 0,
-          "ratio": 5.66,
-          "to": ""
+          "ratio": 5.66
         }
       ],
       "fx": [],
@@ -220,13 +207,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.36,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.57186,
-          "to": ""
+          "ratio": 1.57186
         }
       ],
       "fx": [],
@@ -263,8 +247,7 @@
           "tone": 11300,
           "grain": 23,
           "color": 0,
-          "seed": 81,
-          "to": ""
+          "seed": 81
         }
       ],
       "fx": [
@@ -323,8 +306,7 @@
           "tone": 9200,
           "grain": 17,
           "color": 0,
-          "seed": 94,
-          "to": ""
+          "seed": 94
         }
       ],
       "fx": [
@@ -373,8 +355,7 @@
           "tone": 14700,
           "grain": 13,
           "color": 0,
-          "seed": 107,
-          "to": ""
+          "seed": 107
         }
       ],
       "fx": [
@@ -434,8 +415,7 @@
           "tone": 14700,
           "grain": 0,
           "color": 0,
-          "seed": 120,
-          "to": ""
+          "seed": 120
         }
       ],
       "fx": [
@@ -484,8 +464,7 @@
           "tone": 14700,
           "grain": 13,
           "color": 0,
-          "seed": 133,
-          "to": ""
+          "seed": 133
         }
       ],
       "fx": [
@@ -555,8 +534,7 @@
           "tone": 14700,
           "grain": 0,
           "color": 3,
-          "seed": 146,
-          "to": ""
+          "seed": 146
         }
       ],
       "fx": [
@@ -606,13 +584,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.5,
           "skew": 50,
           "sub": 0,
-          "ratio": 9.89961,
-          "to": ""
+          "ratio": 9.89961
         },
         {
           "id": "n71",
@@ -624,13 +599,10 @@
           "phase": 0,
           "width": 0,
           "level": 31,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 9.38,
-          "to": ""
+          "ratio": 9.38
         }
       ],
       "fx": [],
@@ -667,8 +639,7 @@
           "tone": 6900,
           "grain": 12,
           "color": 0,
-          "seed": 159,
-          "to": ""
+          "seed": 159
         }
       ],
       "fx": [
@@ -717,8 +688,7 @@
           "tone": 8200,
           "grain": 12,
           "color": 0,
-          "seed": 172,
-          "to": ""
+          "seed": 172
         }
       ],
       "fx": [
@@ -767,8 +737,7 @@
           "tone": 8200,
           "grain": 12,
           "color": 0,
-          "seed": 185,
-          "to": ""
+          "seed": 185
         }
       ],
       "fx": [
@@ -817,8 +786,7 @@
           "tone": 8200,
           "grain": 12,
           "color": 0,
-          "seed": 198,
-          "to": ""
+          "seed": 198
         }
       ],
       "fx": [
@@ -878,13 +846,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.15,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.18369,
-          "to": ""
+          "ratio": 1.18369
         }
       ],
       "fx": [],
@@ -921,8 +886,7 @@
           "tone": 6700,
           "grain": 7,
           "color": 0,
-          "seed": 211,
-          "to": ""
+          "seed": 211
         }
       ],
       "fx": [
@@ -972,13 +936,10 @@
           "phase": 5,
           "width": 0,
           "level": 80,
-          "link": 0,
-          "depth": 24,
           "shape": 1.85,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.525,
-          "to": ""
+          "ratio": 0.525
         }
       ],
       "fx": [
@@ -1028,13 +989,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.7,
           "skew": 50,
           "sub": 0,
-          "ratio": 6.33636,
-          "to": ""
+          "ratio": 6.33636
         }
       ],
       "fx": [],

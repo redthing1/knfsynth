@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Slow Burn",
   "device": "Drum",
-  "serial": 211,
+  "serial": 213,
   "parts": [
     {
       "id": "n13",
@@ -20,13 +20,10 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.29,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.733873,
-          "to": ""
+          "ratio": 0.733873
         }
       ],
       "fx": [],
@@ -102,8 +99,7 @@
               "sweep": 4,
               "seed": 24
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -141,13 +137,10 @@
           "phase": 19,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.17,
           "skew": 50,
           "sub": 0,
-          "ratio": 2.492638,
-          "to": ""
+          "ratio": 2.492638
         },
         {
           "id": "n26",
@@ -160,13 +153,10 @@
           "width": 0,
           "level": 36,
           "pan": 11,
-          "link": 0,
-          "depth": 24,
           "shape": 0.21,
           "skew": 50,
           "sub": 0,
-          "ratio": 3.340135,
-          "to": ""
+          "ratio": 3.340135
         }
       ],
       "fx": [],
@@ -213,8 +203,7 @@
           "tone": 7510,
           "grain": 17,
           "color": 0,
-          "seed": 27,
-          "to": ""
+          "seed": 27
         }
       ],
       "fx": [
@@ -273,8 +262,7 @@
           "tone": 7510,
           "grain": 9,
           "color": 0,
-          "seed": 38,
-          "to": ""
+          "seed": 38
         }
       ],
       "fx": [
@@ -344,8 +332,7 @@
           "tone": 7530,
           "grain": 11,
           "color": 0,
-          "seed": 49,
-          "to": ""
+          "seed": 49
         }
       ],
       "fx": [
@@ -394,8 +381,7 @@
           "tone": 7530,
           "grain": 22,
           "color": 0,
-          "seed": 60,
-          "to": ""
+          "seed": 60
         }
       ],
       "fx": [
@@ -444,8 +430,7 @@
           "tone": 7530,
           "grain": 12,
           "color": 0,
-          "seed": 71,
-          "to": ""
+          "seed": 71
         }
       ],
       "fx": [
@@ -504,8 +489,7 @@
           "tone": 11469.6,
           "grain": 21,
           "color": 0,
-          "seed": 82,
-          "to": ""
+          "seed": 82
         }
       ],
       "fx": [
@@ -565,8 +549,7 @@
           "tone": 9440,
           "grain": 7,
           "color": 3,
-          "seed": 93,
-          "to": ""
+          "seed": 93
         }
       ],
       "fx": [
@@ -615,8 +598,7 @@
           "tone": 7720,
           "grain": 59,
           "color": 3,
-          "seed": 104,
-          "to": ""
+          "seed": 104
         }
       ],
       "fx": [
@@ -716,8 +698,7 @@
               "sweep": 4,
               "seed": 28
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -755,13 +736,10 @@
           "phase": 17,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.22,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.667415,
-          "to": ""
+          "ratio": 0.667415
         },
         {
           "id": "n79",
@@ -773,13 +751,10 @@
           "phase": 28,
           "width": 0,
           "level": 46,
-          "link": 0,
-          "depth": 24,
           "shape": 0.82,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.334841,
-          "to": ""
+          "ratio": 1.334841
         },
         {
           "id": "n80",
@@ -791,13 +766,10 @@
           "phase": 13,
           "width": 0,
           "level": 22,
-          "link": 0,
-          "depth": 24,
           "shape": 0.78,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.999999,
-          "to": ""
+          "ratio": 1.999999
         }
       ],
       "fx": [
@@ -847,8 +819,6 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.67,
           "skew": 50,
           "sub": 0,
@@ -857,8 +827,7 @@
           "detune": 3.6,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n89",
@@ -871,8 +840,6 @@
           "width": 0,
           "level": 72,
           "pan": -25,
-          "link": 0,
-          "depth": 24,
           "shape": 0.67,
           "skew": 50,
           "sub": 0,
@@ -881,8 +848,7 @@
           "detune": 4.4,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n90",
@@ -895,8 +861,6 @@
           "width": 0,
           "level": 56,
           "pan": 27,
-          "link": 0,
-          "depth": 24,
           "shape": 0.67,
           "skew": 50,
           "sub": 0,
@@ -905,8 +869,7 @@
           "detune": 5.2,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n91",
@@ -919,8 +882,6 @@
           "width": 0,
           "level": 48,
           "pan": -52,
-          "link": 0,
-          "depth": 24,
           "shape": 0.67,
           "skew": 50,
           "sub": 0,
@@ -929,8 +890,7 @@
           "detune": 6,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         }
       ],
       "fx": [
@@ -990,13 +950,10 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 3.6,
           "shape": 0.17,
           "skew": 50,
           "sub": 0,
-          "ratio": 2.669678,
-          "to": ""
+          "ratio": 2.669678
         },
         {
           "id": "n96",
@@ -1008,13 +965,10 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 7.999998,
-          "to": "n95"
+          "ratio": 7.999998
         }
       ],
       "fx": [],
@@ -1044,6 +998,28 @@
           "level": 35,
           "to": "n196"
         }
+      ],
+      "wires": [
+        {
+          "id": "n212",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n95",
+          "to": "",
+          "link": 0,
+          "depth": 3.6
+        },
+        {
+          "id": "n213",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n96",
+          "to": "n95",
+          "link": 0,
+          "depth": 24
+        }
       ]
     },
     {
@@ -1062,8 +1038,6 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 1.83,
           "skew": 50,
           "sub": 0,
@@ -1071,8 +1045,7 @@
           "unison": 2,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n108",
@@ -1085,8 +1058,6 @@
           "width": 0,
           "level": 64,
           "pan": -25,
-          "link": 0,
-          "depth": 24,
           "shape": 1.83,
           "skew": 50,
           "sub": 0,
@@ -1095,8 +1066,7 @@
           "detune": 9.8,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         },
         {
           "id": "n109",
@@ -1109,8 +1079,6 @@
           "width": 0,
           "level": 33,
           "pan": 27,
-          "link": 0,
-          "depth": 24,
           "shape": 1.83,
           "skew": 50,
           "sub": 0,
@@ -1119,8 +1087,7 @@
           "detune": 10.6,
           "scatter": 49,
           "stereo": 93,
-          "wander": 4,
-          "to": ""
+          "wander": 4
         }
       ],
       "fx": [
@@ -1672,7 +1639,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n82",
-      "to": "n95",
+      "to": "n212",
       "key": "depth",
       "amount": 16,
       "via": ""

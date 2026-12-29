@@ -31,8 +31,6 @@
               "restart": 0,
               "width": 0,
               "level": 89,
-              "link": 0,
-              "depth": 24,
               "seek": 4,
               "row": 41,
               "spreadX": 4,
@@ -889,8 +887,7 @@
                     ]
                   }
                 ]
-              },
-              "to": ""
+              }
             }
           ],
           "fx": [],
@@ -1546,8 +1543,6 @@
               "restart": 0,
               "width": 0,
               "level": 89,
-              "link": 0,
-              "depth": 24,
               "seek": 4,
               "row": 41,
               "spreadX": 4,
@@ -2406,7 +2401,6 @@
                 ],
                 "group": [2, 6]
               },
-              "to": "",
               "bandOutput": "n49"
             }
           ],

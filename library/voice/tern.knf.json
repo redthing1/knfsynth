@@ -29,8 +29,6 @@
           "width": 0,
           "level": 0,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0.1,
           "skew": 50,
           "sub": 0,
@@ -43,8 +41,7 @@
           "wanderRate": 0.72,
           "weight": 0,
           "pulseMix": 0,
-          "duty": 50,
-          "to": ""
+          "duty": 50
         },
         {
           "id": "n9",
@@ -56,8 +53,7 @@
           "tone": 3680,
           "grain": 0,
           "color": 1,
-          "seed": 2,
-          "to": ""
+          "seed": 2
         }
       ],
       "fx": [

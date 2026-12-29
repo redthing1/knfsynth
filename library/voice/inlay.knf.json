@@ -27,8 +27,6 @@
           "restart": 2,
           "width": 0,
           "level": 72,
-          "link": 0,
-          "depth": 24,
           "shape": 2.59,
           "skew": 36,
           "sub": 12,
@@ -39,8 +37,7 @@
           "stereo": 77,
           "spacing": 0,
           "wander": 1.69,
-          "wanderRate": 0.36,
-          "to": ""
+          "wanderRate": 0.36
         }
       ],
       "fx": [

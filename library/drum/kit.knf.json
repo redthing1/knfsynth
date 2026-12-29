@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Back room",
   "device": "Drum",
-  "serial": 127,
+  "serial": 128,
   "automation": ["n1", "n2", "n3", "n4"],
   "parts": [
     {
@@ -26,13 +26,10 @@
           "phase": 0,
           "width": 0,
           "level": 88,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 2.68,
-          "to": ""
+          "ratio": 2.68
         },
         {
           "id": "n12",
@@ -44,13 +41,10 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 1.3,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 4.31,
-          "to": "n11"
+          "ratio": 4.31
         }
       ],
       "fx": [],
@@ -70,7 +64,19 @@
         "pan": 0,
         "gate": 0,
         "length": 277
-      }
+      },
+      "wires": [
+        {
+          "id": "n128",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n12",
+          "to": "n11",
+          "link": 0,
+          "depth": 1.3
+        }
+      ]
     },
     {
       "id": "n16",
@@ -92,8 +98,7 @@
           "tone": 8750,
           "grain": 6,
           "color": 0,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [
@@ -158,8 +163,7 @@
           "tone": 14600,
           "grain": 0,
           "color": 0,
-          "seed": 57,
-          "to": ""
+          "seed": 57
         }
       ],
       "fx": [
@@ -215,13 +219,10 @@
           "phase": 9,
           "width": 0,
           "level": 84,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 0.804,
-          "to": ""
+          "ratio": 0.804
         }
       ],
       "fx": [
@@ -275,8 +276,7 @@
           "tone": 6220,
           "grain": 0,
           "color": 0,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [
@@ -331,8 +331,7 @@
           "tone": 15300,
           "grain": 0,
           "color": 3,
-          "seed": 34,
-          "to": ""
+          "seed": 34
         }
       ],
       "fx": [
@@ -397,8 +396,7 @@
           "tone": 15300,
           "grain": 0,
           "color": 3,
-          "seed": 34,
-          "to": ""
+          "seed": 34
         }
       ],
       "fx": [
@@ -463,8 +461,7 @@
           "tone": 6500,
           "grain": 0,
           "color": 0,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [
@@ -532,8 +529,7 @@
           "tone": 7100,
           "grain": 0,
           "color": 0,
-          "seed": 21,
-          "to": ""
+          "seed": 21
         }
       ],
       "fx": [
@@ -598,8 +594,7 @@
           "tone": 7100,
           "grain": 0,
           "color": 0,
-          "seed": 40,
-          "to": ""
+          "seed": 40
         }
       ],
       "fx": [
@@ -664,8 +659,7 @@
           "tone": 7100,
           "grain": 0,
           "color": 0,
-          "seed": 59,
-          "to": ""
+          "seed": 59
         }
       ],
       "fx": [
@@ -731,13 +725,10 @@
           "phase": 0,
           "width": 4,
           "level": 87,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.304,
-          "to": ""
+          "ratio": 1.304
         }
       ],
       "fx": [],
@@ -789,8 +780,7 @@
           "tone": 14700,
           "grain": 16,
           "color": 2,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [
@@ -1033,7 +1023,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n6",
-      "to": "n12",
+      "to": "n128",
       "key": "depth",
       "amount": 13,
       "via": ""

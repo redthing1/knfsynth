@@ -31,8 +31,7 @@
           "clock": 0,
           "asset": {
             "id": "shell"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],
@@ -81,8 +80,7 @@
           "clock": 0,
           "asset": {
             "id": "centre"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],
@@ -131,8 +129,7 @@
           "clock": 0,
           "asset": {
             "id": "edge"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],
@@ -181,8 +178,7 @@
           "clock": 0,
           "asset": {
             "id": "round"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],
@@ -231,8 +227,7 @@
           "clock": 0,
           "asset": {
             "id": "roundTap"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],
@@ -281,8 +276,7 @@
           "clock": 0,
           "asset": {
             "id": "light"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],
@@ -331,8 +325,7 @@
           "clock": 0,
           "asset": {
             "id": "full"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],

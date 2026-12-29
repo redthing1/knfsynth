@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Feral",
   "device": "Voice",
-  "serial": 48,
+  "serial": 49,
   "parts": [
     {
       "id": "n7",
@@ -29,8 +29,6 @@
           "width": 0,
           "level": 91,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 1.14,
           "skew": 36,
           "sub": 0,
@@ -41,8 +39,7 @@
           "spacing": 0,
           "wander": 0,
           "wanderRate": 0.72,
-          "weight": 0,
-          "to": ""
+          "weight": 0
         },
         {
           "id": "n10",
@@ -57,8 +54,6 @@
           "width": 0,
           "level": 0,
           "pan": 0,
-          "link": 4,
-          "depth": 16,
           "shape": 0.27,
           "skew": 50,
           "sub": 0,
@@ -69,8 +64,7 @@
           "spacing": 0,
           "wander": 0,
           "wanderRate": 0.72,
-          "weight": 0,
-          "to": "n9"
+          "weight": 0
         }
       ],
       "fx": [
@@ -144,7 +138,19 @@
         "length": 0,
         "duration": 100,
         "pitch": 0
-      }
+      },
+      "wires": [
+        {
+          "id": "n49",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n10",
+          "to": "n9",
+          "link": 4,
+          "depth": 16
+        }
+      ]
     },
     {
       "id": "n15",
@@ -171,8 +177,6 @@
           "width": 0,
           "level": 10,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "morph": 23,
           "tilt": 0,
           "odd": 0,
@@ -240,8 +244,7 @@
               0,
               0
             ]
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -466,7 +469,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n5",
-      "to": "n10",
+      "to": "n49",
       "key": "depth",
       "amount": 29,
       "via": "n3"
@@ -481,7 +484,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n6",
-      "to": "n10",
+      "to": "n49",
       "key": "depth",
       "amount": 11,
       "via": "n3"
@@ -526,7 +529,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "wheel",
-      "to": "n10",
+      "to": "n49",
       "key": "depth",
       "amount": 14,
       "via": ""
@@ -541,7 +544,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "pressure",
-      "to": "n10",
+      "to": "n49",
       "key": "depth",
       "amount": 17,
       "via": ""
@@ -586,7 +589,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n2",
-      "to": "n10",
+      "to": "n49",
       "key": "depth",
       "amount": 23,
       "via": ""

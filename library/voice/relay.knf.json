@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Relay",
   "device": "Voice",
-  "serial": 53,
+  "serial": 54,
   "automation": ["n1", "n2", "n3", "n4"],
   "parts": [
     {
@@ -26,13 +26,10 @@
           "phase": 0,
           "width": 6,
           "level": 76,
-          "link": 0,
-          "depth": 24,
           "shape": 1,
           "skew": 55,
           "sub": 13,
-          "ratio": 1,
-          "to": ""
+          "ratio": 1
         },
         {
           "id": "n11",
@@ -44,13 +41,10 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 4,
           "shape": 0,
           "skew": 53,
           "sub": 0,
-          "ratio": 2,
-          "to": "n10"
+          "ratio": 2
         }
       ],
       "fx": [
@@ -84,7 +78,19 @@
         "gate": 0,
         "length": 0
       },
-      "keyFade": 0
+      "keyFade": 0,
+      "wires": [
+        {
+          "id": "n54",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n11",
+          "to": "n10",
+          "link": 0,
+          "depth": 4
+        }
+      ]
     },
     {
       "id": "n19",
@@ -107,8 +113,6 @@
           "phase": 0,
           "width": 23,
           "level": 67,
-          "link": 0,
-          "depth": 24,
           "morph": 14,
           "tilt": -8,
           "odd": 0,
@@ -124,8 +128,7 @@
               0.1, 0.07, 0.36, 0.1, 0.1, 0.04, 0.23, 0.11, 0.08, 0.15, 0.12, 0.07, 0.03, 0.04, 0.08,
               0.03, 0.01, 0.04, 0, 0, 0, 0, 0, 0
             ]
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [
@@ -202,8 +205,7 @@
           "tone": 5700,
           "grain": 17,
           "color": 1,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [
@@ -530,7 +532,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n5",
-      "to": "n11",
+      "to": "n54",
       "key": "depth",
       "amount": 40,
       "via": "velocity"
@@ -544,7 +546,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n1",
-      "to": "n11",
+      "to": "n54",
       "key": "depth",
       "amount": 12,
       "via": ""

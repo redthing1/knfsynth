@@ -34,8 +34,7 @@
           "clock": 0,
           "asset": {
             "id": "carbonPrint"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [
@@ -128,8 +127,7 @@
           "clock": 2,
           "asset": {
             "id": "carbonPrint"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [
@@ -211,8 +209,7 @@
           "clock": 0,
           "asset": {
             "id": "carbonPrint"
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [],

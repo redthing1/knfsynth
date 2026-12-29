@@ -29,8 +29,6 @@
           "width": 0,
           "level": 61,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 2.44,
           "skew": 45,
           "sub": 0,
@@ -41,8 +39,7 @@
           "spacing": 0,
           "wander": 0,
           "wanderRate": 0.72,
-          "weight": 0,
-          "to": ""
+          "weight": 0
         },
         {
           "id": "n4",
@@ -57,8 +54,6 @@
           "width": 0,
           "level": 57,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
@@ -70,7 +65,6 @@
           "wander": 0,
           "wanderRate": 0.72,
           "weight": 0,
-          "to": "",
           "follows": "n3"
         }
       ],

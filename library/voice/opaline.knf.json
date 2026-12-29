@@ -6,7 +6,7 @@
       "version": 1,
       "name": "Opaline",
       "device": "Voice",
-      "serial": 56,
+      "serial": 58,
       "automation": ["n1", "n2", "n3", "n4"],
       "parts": [
         {
@@ -31,13 +31,10 @@
               "phase": 0,
               "width": 8,
               "level": 69,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 52,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             },
             {
               "id": "n11",
@@ -49,13 +46,10 @@
               "phase": 45,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 2.2,
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 3,
-              "to": "n10"
+              "ratio": 3
             },
             {
               "id": "n12",
@@ -67,13 +61,10 @@
               "phase": 32,
               "width": 0,
               "level": 1.2,
-              "link": 0,
-              "depth": 0.9,
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 7,
-              "to": "n10"
+              "ratio": 7
             }
           ],
           "fx": [],
@@ -103,6 +94,28 @@
               "on": 1,
               "level": 18,
               "to": "n53"
+            }
+          ],
+          "wires": [
+            {
+              "id": "n57",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n11",
+              "to": "n10",
+              "link": 0,
+              "depth": 2.2
+            },
+            {
+              "id": "n58",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n12",
+              "to": "n10",
+              "link": 0,
+              "depth": 0.9
             }
           ]
         },
@@ -169,8 +182,7 @@
                     "phases": [-0.22, 0.12, -0.13, 0.24, -0.4, -0.49, -0.15, 0.17]
                   }
                 ]
-              },
-              "to": ""
+              }
             }
           ],
           "fx": [
@@ -290,7 +302,7 @@
           "viaAmount": 77,
           "follow": 0,
           "from": "n7",
-          "to": "n11",
+          "to": "n57",
           "key": "depth",
           "amount": 18,
           "via": "velocity"
@@ -305,7 +317,7 @@
           "viaAmount": 82,
           "follow": 0,
           "from": "n7",
-          "to": "n12",
+          "to": "n58",
           "key": "depth",
           "amount": 13,
           "via": "velocity"
@@ -320,7 +332,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n1",
-          "to": "n11",
+          "to": "n57",
           "key": "depth",
           "amount": 10,
           "via": "n7"
@@ -335,7 +347,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n1",
-          "to": "n12",
+          "to": "n58",
           "key": "depth",
           "amount": 7,
           "via": "n7"
@@ -350,7 +362,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n5",
-          "to": "n12",
+          "to": "n58",
           "key": "depth",
           "amount": -8,
           "via": "n7"
@@ -848,7 +860,7 @@
       "version": 1,
       "name": "Opaline · Tide",
       "device": "Voice",
-      "serial": 58,
+      "serial": 60,
       "automation": ["n1", "n2", "n3", "n4"],
       "parts": [
         {
@@ -873,13 +885,10 @@
               "phase": 0,
               "width": 8,
               "level": 69,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 52,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             },
             {
               "id": "n11",
@@ -891,13 +900,10 @@
               "phase": 45,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 2.2,
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 3,
-              "to": "n10"
+              "ratio": 3
             },
             {
               "id": "n12",
@@ -909,13 +915,10 @@
               "phase": 32,
               "width": 0,
               "level": 1.2,
-              "link": 0,
-              "depth": 0.9,
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 7,
-              "to": "n10"
+              "ratio": 7
             }
           ],
           "fx": [],
@@ -945,6 +948,28 @@
               "on": 1,
               "level": 18,
               "to": "n55"
+            }
+          ],
+          "wires": [
+            {
+              "id": "n59",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n11",
+              "to": "n10",
+              "link": 0,
+              "depth": 2.2
+            },
+            {
+              "id": "n60",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n12",
+              "to": "n10",
+              "link": 0,
+              "depth": 0.9
             }
           ]
         },
@@ -1011,8 +1036,7 @@
                     "phases": [-0.22, 0.12, -0.13, 0.24, -0.4, -0.49, -0.15, 0.17]
                   }
                 ]
-              },
-              "to": ""
+              }
             }
           ],
           "fx": [
@@ -1153,7 +1177,7 @@
           "viaAmount": 77,
           "follow": 0,
           "from": "n7",
-          "to": "n11",
+          "to": "n59",
           "key": "depth",
           "amount": 18,
           "via": "velocity"
@@ -1168,7 +1192,7 @@
           "viaAmount": 82,
           "follow": 0,
           "from": "n7",
-          "to": "n12",
+          "to": "n60",
           "key": "depth",
           "amount": 13,
           "via": "velocity"
@@ -1183,7 +1207,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n1",
-          "to": "n11",
+          "to": "n59",
           "key": "depth",
           "amount": 10,
           "via": "n7"
@@ -1198,7 +1222,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n1",
-          "to": "n12",
+          "to": "n60",
           "key": "depth",
           "amount": 7,
           "via": "n7"
@@ -1213,7 +1237,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n5",
-          "to": "n12",
+          "to": "n60",
           "key": "depth",
           "amount": -8,
           "via": "n7"

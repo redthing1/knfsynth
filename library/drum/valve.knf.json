@@ -20,13 +20,10 @@
           "phase": 5,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.32,
           "skew": 50,
           "sub": 0,
           "ratio": 0.749147,
-          "to": "",
           "restart": 0,
           "unison": 1,
           "detune": 9,
@@ -48,13 +45,10 @@
           "phase": 21,
           "width": 0,
           "level": 23,
-          "link": 0,
-          "depth": 24,
           "shape": 0.3,
           "skew": 50,
           "sub": 0,
           "ratio": 1.498309,
-          "to": "",
           "restart": 0,
           "unison": 1,
           "detune": 9,
@@ -113,7 +107,6 @@
           "grain": 15,
           "color": 0,
           "seed": 27,
-          "to": "",
           "pan": 0
         }
       ],
@@ -264,7 +257,6 @@
               "seed": 35
             }
           ],
-          "to": "",
           "pan": 0
         },
         {
@@ -436,7 +428,6 @@
               "seed": 883
             }
           ],
-          "to": "",
           "pan": 0
         }
       ],
@@ -498,7 +489,6 @@
           "grain": 7,
           "color": 3,
           "seed": 82,
-          "to": "",
           "pan": 0
         }
       ],
@@ -576,7 +566,6 @@
           "grain": 7,
           "color": 0,
           "seed": 93,
-          "to": "",
           "pan": 0
         }
       ],
@@ -692,7 +681,6 @@
               "seed": 28
             }
           ],
-          "to": "",
           "pan": 0
         }
       ],
@@ -742,7 +730,6 @@
           "grain": 11,
           "color": 0,
           "seed": 49,
-          "to": "",
           "pan": 0
         }
       ],
@@ -806,13 +793,10 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.19,
           "skew": 50,
           "sub": 0,
           "ratio": 9.336804,
-          "to": "",
           "restart": 0,
           "unison": 1,
           "detune": 9,
@@ -835,13 +819,10 @@
           "width": 0,
           "level": 39,
           "pan": -34,
-          "link": 0,
-          "depth": 24,
           "shape": 0.32,
           "skew": 50,
           "sub": 0,
           "ratio": 7.142655,
-          "to": "",
           "restart": 0,
           "unison": 1,
           "detune": 9,
@@ -938,7 +919,6 @@
               "seed": 36
             }
           ],
-          "to": "",
           "pan": 0
         }
       ],

@@ -6,7 +6,7 @@
       "version": 1,
       "name": "Squeeze",
       "device": "Drum",
-      "serial": 79,
+      "serial": 80,
       "parts": [
         {
           "id": "n7",
@@ -30,13 +30,10 @@
               "phase": 2,
               "width": 0,
               "level": 95,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 50,
               "sub": 0,
               "ratio": 1,
-              "to": "",
               "unison": 1,
               "detune": 9,
               "scatter": 56,
@@ -52,13 +49,10 @@
               "phase": 12,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 1.6,
               "shape": 0,
               "skew": 50,
               "sub": 0,
               "ratio": 2.146,
-              "to": "n9",
               "unison": 1,
               "detune": 9,
               "scatter": 56,
@@ -95,7 +89,19 @@
             "gate": 0,
             "length": 219,
             "duration": 100
-          }
+          },
+          "wires": [
+            {
+              "id": "n80",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n10",
+              "to": "n9",
+              "link": 0,
+              "depth": 1.6
+            }
+          ]
         },
         {
           "id": "n23",
@@ -118,8 +124,7 @@
               "tone": 8300,
               "grain": 5,
               "color": 0,
-              "seed": 42,
-              "to": ""
+              "seed": 42
             }
           ],
           "fx": [
@@ -201,8 +206,7 @@
               "tone": 9900,
               "grain": 3,
               "color": 0,
-              "seed": 76,
-              "to": ""
+              "seed": 76
             }
           ],
           "fx": [
@@ -361,7 +365,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n11",
-          "to": "n10",
+          "to": "n80",
           "key": "depth",
           "amount": 17.9,
           "via": "n2"
@@ -1177,7 +1181,7 @@
       "version": 1,
       "name": "Squeeze · Weight",
       "device": "Drum",
-      "serial": 83,
+      "serial": 84,
       "parts": [
         {
           "id": "n7",
@@ -1201,13 +1205,10 @@
               "phase": 2,
               "width": 0,
               "level": 95,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 50,
               "sub": 0,
               "ratio": 1,
-              "to": "",
               "unison": 1,
               "detune": 9,
               "scatter": 56,
@@ -1223,13 +1224,10 @@
               "phase": 12,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 1.6,
               "shape": 0,
               "skew": 50,
               "sub": 0,
               "ratio": 2.146,
-              "to": "n9",
               "unison": 1,
               "detune": 9,
               "scatter": 56,
@@ -1266,7 +1264,19 @@
             "gate": 0,
             "length": 219,
             "duration": 100
-          }
+          },
+          "wires": [
+            {
+              "id": "n84",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n10",
+              "to": "n9",
+              "link": 0,
+              "depth": 1.6
+            }
+          ]
         },
         {
           "id": "n23",
@@ -1289,8 +1299,7 @@
               "tone": 8300,
               "grain": 5,
               "color": 0,
-              "seed": 42,
-              "to": ""
+              "seed": 42
             }
           ],
           "fx": [
@@ -1372,8 +1381,7 @@
               "tone": 9900,
               "grain": 3,
               "color": 0,
-              "seed": 76,
-              "to": ""
+              "seed": 76
             }
           ],
           "fx": [
@@ -1553,7 +1561,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n11",
-          "to": "n10",
+          "to": "n84",
           "key": "depth",
           "amount": 17.9,
           "via": "n2"

@@ -32,8 +32,6 @@
               "width": 0,
               "level": 59,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 0.52,
               "skew": 50,
               "sub": 0,
@@ -44,8 +42,7 @@
               "stereo": 72,
               "spacing": 0,
               "wander": 0,
-              "wanderRate": 0.72,
-              "to": ""
+              "wanderRate": 0.72
             },
             {
               "id": "n4",
@@ -59,8 +56,6 @@
               "width": 0,
               "level": 74,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 2.45,
               "skew": 35,
               "sub": 0,
@@ -72,7 +67,6 @@
               "spacing": -35,
               "wander": 0.81,
               "wanderRate": 0.63,
-              "to": "",
               "output": "n7"
             },
             {
@@ -87,8 +81,6 @@
               "width": 0,
               "level": 0,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 50,
               "sub": 0,
@@ -100,7 +92,6 @@
               "spacing": 0,
               "wander": 0,
               "wanderRate": 0.72,
-              "to": "",
               "follows": "n4"
             }
           ],
@@ -574,8 +565,6 @@
               "width": 0,
               "level": 57,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 0.52,
               "skew": 50,
               "sub": 0,
@@ -586,8 +575,7 @@
               "stereo": 72,
               "spacing": 0,
               "wander": 0,
-              "wanderRate": 0.72,
-              "to": ""
+              "wanderRate": 0.72
             },
             {
               "id": "n4",
@@ -601,8 +589,6 @@
               "width": 0,
               "level": 60,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 2.45,
               "skew": 35,
               "sub": 0,
@@ -614,7 +600,6 @@
               "spacing": -35,
               "wander": 0.81,
               "wanderRate": 0.63,
-              "to": "",
               "output": "n7"
             },
             {
@@ -629,8 +614,6 @@
               "width": 0,
               "level": 0,
               "pan": 0,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 50,
               "sub": 0,
@@ -642,7 +625,6 @@
               "spacing": 0,
               "wander": 0,
               "wanderRate": 0.72,
-              "to": "",
               "follows": "n4"
             }
           ],

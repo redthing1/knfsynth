@@ -25,8 +25,7 @@
           "tone": 540,
           "grain": 3,
           "color": 0,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [
@@ -95,13 +94,10 @@
           "phase": 0,
           "width": 0,
           "level": 78,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 1.005,
-          "to": ""
+          "ratio": 1.005
         }
       ],
       "fx": [],
@@ -143,8 +139,7 @@
           "tone": 2410,
           "grain": 25,
           "color": 2,
-          "seed": 7,
-          "to": ""
+          "seed": 7
         }
       ],
       "fx": [

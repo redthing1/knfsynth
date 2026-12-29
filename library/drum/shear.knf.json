@@ -21,12 +21,9 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.32,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [
@@ -114,8 +111,7 @@
               "sweep": 4,
               "seed": 24
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -152,8 +148,7 @@
           "tone": 9210,
           "grain": 14,
           "color": 0,
-          "seed": 27,
-          "to": ""
+          "seed": 27
         }
       ],
       "fx": [
@@ -204,12 +199,9 @@
           "phase": 19,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.17,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n33",
@@ -223,12 +215,9 @@
           "width": 0,
           "level": 36,
           "pan": 11,
-          "link": 0,
-          "depth": 24,
           "shape": 0.21,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [
@@ -277,8 +266,7 @@
           "tone": 9850,
           "grain": 17,
           "color": 0,
-          "seed": 38,
-          "to": ""
+          "seed": 38
         }
       ],
       "fx": [
@@ -337,8 +325,7 @@
           "tone": 11300,
           "grain": 9,
           "color": 0,
-          "seed": 49,
-          "to": ""
+          "seed": 49
         }
       ],
       "fx": [
@@ -459,8 +446,7 @@
               "sweep": 4,
               "seed": 28
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -497,8 +483,7 @@
           "tone": 14507.1,
           "grain": 8,
           "color": 0,
-          "seed": 60,
-          "to": ""
+          "seed": 60
         }
       ],
       "fx": [
@@ -558,8 +543,7 @@
           "tone": 11940,
           "grain": 7,
           "color": 3,
-          "seed": 71,
-          "to": ""
+          "seed": 71
         }
       ],
       "fx": [
@@ -608,8 +592,7 @@
           "tone": 16900,
           "grain": 9,
           "color": 0,
-          "seed": 82,
-          "to": ""
+          "seed": 82
         }
       ],
       "fx": [
@@ -732,8 +715,7 @@
               "sweep": 4,
               "seed": 33
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -782,12 +764,9 @@
           "phase": 17,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.23,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n78",
@@ -801,12 +780,9 @@
           "width": 0,
           "level": 27,
           "pan": 31,
-          "link": 0,
-          "depth": 24,
           "shape": 0.18,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [
@@ -855,8 +831,7 @@
           "tone": 8100,
           "grain": 19,
           "color": 0,
-          "seed": 93,
-          "to": ""
+          "seed": 93
         }
       ],
       "fx": [
@@ -978,8 +953,7 @@
               "sweep": 4,
               "seed": 38
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [
@@ -1065,8 +1039,7 @@
           "tone": 11200,
           "grain": 21,
           "color": 0,
-          "seed": 104,
-          "to": ""
+          "seed": 104
         }
       ],
       "fx": [
@@ -1117,8 +1090,6 @@
           "phase": 7,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 1.12,
           "skew": 50,
           "sub": 0,
@@ -1126,8 +1097,7 @@
           "detune": 6.2,
           "scatter": 43,
           "stereo": 84,
-          "wander": 3.83,
-          "to": ""
+          "wander": 3.83
         },
         {
           "id": "n102",
@@ -1140,8 +1110,6 @@
           "phase": 24,
           "width": 0,
           "level": 49,
-          "link": 0,
-          "depth": 24,
           "shape": 1.34,
           "skew": 50,
           "sub": 0,
@@ -1149,8 +1117,7 @@
           "detune": 6.77,
           "scatter": 51,
           "stereo": 84,
-          "wander": 3.83,
-          "to": ""
+          "wander": 3.83
         },
         {
           "id": "n103",
@@ -1163,8 +1130,6 @@
           "phase": 53,
           "width": 0,
           "level": 45,
-          "link": 0,
-          "depth": 24,
           "shape": 0.83,
           "skew": 50,
           "sub": 0,
@@ -1172,8 +1137,7 @@
           "detune": 7.34,
           "scatter": 59,
           "stereo": 84,
-          "wander": 3.83,
-          "to": ""
+          "wander": 3.83
         },
         {
           "id": "n104",
@@ -1184,8 +1148,7 @@
           "tone": 7430,
           "grain": 6,
           "color": 0,
-          "seed": 83,
-          "to": ""
+          "seed": 83
         }
       ],
       "fx": [
@@ -1312,12 +1275,9 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.79,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n126",
@@ -1330,12 +1290,9 @@
           "phase": 17,
           "width": 0,
           "level": 59,
-          "link": 0,
-          "depth": 24,
           "shape": 1.95,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [
@@ -1397,8 +1354,6 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 1.32,
           "skew": 50,
           "sub": 0,
@@ -1406,8 +1361,7 @@
           "detune": 8.6,
           "scatter": 32,
           "stereo": 89,
-          "wander": 2.75,
-          "to": ""
+          "wander": 2.75
         },
         {
           "id": "n136",
@@ -1421,12 +1375,9 @@
           "width": 0,
           "level": 31,
           "pan": -19,
-          "link": 0,
-          "depth": 24,
           "shape": 0.47,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [

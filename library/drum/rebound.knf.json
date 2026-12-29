@@ -64,8 +64,7 @@
               "seed": 3,
               "name": "Rim"
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [
@@ -200,8 +199,7 @@
               "seed": 5,
               "name": "Air"
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -248,8 +246,6 @@
           "restart": 0,
           "width": 0,
           "level": 93,
-          "link": 0,
-          "depth": 24,
           "shape": 0,
           "skew": 50,
           "sub": 0,
@@ -260,8 +256,7 @@
           "stereo": 72,
           "spacing": 0,
           "wander": 0,
-          "wanderRate": 0.72,
-          "to": ""
+          "wanderRate": 0.72
         }
       ],
       "fx": [
@@ -357,8 +352,7 @@
               "seed": 3,
               "name": "Foot"
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -454,8 +448,7 @@
               "seed": 4,
               "name": "Bell"
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -551,8 +544,7 @@
               "seed": 4,
               "name": "Shine"
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -648,8 +640,7 @@
               "seed": 4,
               "name": "Air"
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],

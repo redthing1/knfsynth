@@ -30,13 +30,10 @@
               "phase": 0,
               "width": 17,
               "level": 71,
-              "link": 0,
-              "depth": 24,
               "shape": 2,
               "skew": 54,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             },
             {
               "id": "n7",
@@ -48,13 +45,10 @@
               "phase": 11,
               "width": 9,
               "level": 46,
-              "link": 0,
-              "depth": 24,
               "shape": 3,
               "skew": 36,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             }
           ],
           "fx": [
@@ -84,8 +78,7 @@
                   "bass": 85,
                   "trim": 2.83,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "transistor": {
                   "id": "n8",
@@ -117,8 +110,7 @@
                       "via": ""
                     }
                   ],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "diode": {
                   "id": "n8",
@@ -135,8 +127,7 @@
                   "trim": 2.17,
                   "cells": 75,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "sweep": {
                   "id": "n8",
@@ -152,8 +143,7 @@
                   "push": 8,
                   "trim": 0.36,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "edge": {
                   "id": "n8",
@@ -169,8 +159,7 @@
                   "clip": 70,
                   "trim": 2.42,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "rise": {
                   "id": "n8",
@@ -186,8 +175,7 @@
                   "sense": 0,
                   "trim": 0.54,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 }
               }
             }
@@ -390,13 +378,10 @@
               "phase": 0,
               "width": 17,
               "level": 71,
-              "link": 0,
-              "depth": 24,
               "shape": 2,
               "skew": 54,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             },
             {
               "id": "n7",
@@ -408,13 +393,10 @@
               "phase": 11,
               "width": 9,
               "level": 46,
-              "link": 0,
-              "depth": 24,
               "shape": 3,
               "skew": 36,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             }
           ],
           "fx": [
@@ -444,8 +426,7 @@
                   "type": 0,
                   "trim": 0,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "transistor": {
                   "id": "n8",
@@ -462,8 +443,7 @@
                   "trim": 2.12,
                   "cells": 75,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "diode": {
                   "id": "n8",
@@ -480,8 +460,7 @@
                   "trim": 2.17,
                   "cells": 75,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "sweep": {
                   "id": "n8",
@@ -497,8 +476,7 @@
                   "push": 8,
                   "trim": 0.36,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "edge": {
                   "id": "n8",
@@ -514,8 +492,7 @@
                   "clip": 70,
                   "trim": 2.42,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 },
                 "rise": {
                   "id": "n8",
@@ -531,8 +508,7 @@
                   "sense": 0,
                   "trim": 0.54,
                   "parked": [],
-                  "locals": {},
-                  "outgoing": []
+                  "locals": {}
                 }
               }
             }

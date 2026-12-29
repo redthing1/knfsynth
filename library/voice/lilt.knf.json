@@ -26,8 +26,6 @@
           "phase": 0,
           "width": 8,
           "level": 67,
-          "link": 0,
-          "depth": 24,
           "shape": 3,
           "skew": 25,
           "sub": 0,
@@ -35,8 +33,7 @@
           "unison": 3,
           "detune": 8,
           "scatter": 80,
-          "stereo": 21,
-          "to": ""
+          "stereo": 21
         }
       ],
       "fx": [

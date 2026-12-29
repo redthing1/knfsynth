@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Darkroom",
   "device": "Voice",
-  "serial": 73,
+  "serial": 74,
   "parts": [
     {
       "id": "n8",
@@ -64,8 +64,7 @@
                 "phases": [-0.25,-0.36,-0.19,0.19,-0.29,-0.14,-0.03,0.12,0.02,0.03,-0.16,0.05,0.13,0.1,-0.21,-0.17]
               }
             ]
-          },
-          "to": ""
+          }
         }
       ],
       "fx": [
@@ -151,8 +150,6 @@
           "width": 20,
           "level": 81,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 0.29,
           "skew": 47,
           "sub": 28,
@@ -165,8 +162,7 @@
           "wanderRate": 0.72,
           "weight": 0,
           "pulseMix": 0,
-          "duty": 50,
-          "to": ""
+          "duty": 50
         },
         {
           "id": "n27",
@@ -181,8 +177,6 @@
           "width": 0,
           "level": 0,
           "pan": 0,
-          "link": 0,
-          "depth": 1.95,
           "shape": 0,
           "skew": 50,
           "sub": 0,
@@ -195,8 +189,7 @@
           "wanderRate": 0.72,
           "weight": 0,
           "pulseMix": 0,
-          "duty": 50,
-          "to": "n26"
+          "duty": 50
         }
       ],
       "fx": [
@@ -252,6 +245,18 @@
           "on": 1,
           "level": 52,
           "to": "n39"
+        }
+      ],
+      "wires": [
+        {
+          "id": "n74",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n27",
+          "to": "n26",
+          "link": 0,
+          "depth": 1.95
         }
       ]
     }
@@ -525,7 +530,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n6",
-      "to": "n27",
+      "to": "n74",
       "key": "depth",
       "amount": 26,
       "via": "velocity"
@@ -1100,7 +1105,7 @@
     },
     {
       "name": "Key up",
-      "fields": ["n27.depth", "n6.d", "n28.cut", "n25.wait", "n25.level", "n40.time"],
+      "fields": ["n74.depth", "n6.d", "n28.cut", "n25.wait", "n25.level", "n40.time"],
       "pad": ""
     }
   ]

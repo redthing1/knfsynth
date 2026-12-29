@@ -6,7 +6,7 @@
       "version": 1,
       "name": "Latch",
       "device": "Drum",
-      "serial": 103,
+      "serial": 104,
       "parts": [
         {
           "id": "n7",
@@ -29,8 +29,7 @@
               "tone": 10800,
               "grain": 0,
               "color": 0,
-              "seed": 114,
-              "to": ""
+              "seed": 114
             }
           ],
           "fx": [
@@ -173,13 +172,10 @@
               "phase": 5,
               "width": 0,
               "level": 93,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 1,
-              "to": ""
+              "ratio": 1
             },
             {
               "id": "n35",
@@ -191,13 +187,10 @@
               "phase": 6,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 0,
               "shape": 0,
               "skew": 50,
               "sub": 0,
-              "ratio": 4.136,
-              "to": "n34"
+              "ratio": 4.136
             }
           ],
           "fx": [
@@ -230,7 +223,19 @@
             "gate": 0,
             "length": 387,
             "duration": 100
-          }
+          },
+          "wires": [
+            {
+              "id": "n104",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n35",
+              "to": "n34",
+              "link": 0,
+              "depth": 0
+            }
+          ]
         },
         {
           "id": "n41",
@@ -253,8 +258,7 @@
               "tone": 16100,
               "grain": 0,
               "color": 3,
-              "seed": 66,
-              "to": ""
+              "seed": 66
             }
           ],
           "fx": [
@@ -326,8 +330,7 @@
               "tone": 16100,
               "grain": 0,
               "color": 3,
-              "seed": 17,
-              "to": ""
+              "seed": 17
             }
           ],
           "fx": [
@@ -662,7 +665,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n6",
-          "to": "n35",
+          "to": "n104",
           "key": "depth",
           "amount": 16,
           "via": "n2"
@@ -1464,7 +1467,7 @@
       "version": 1,
       "name": "Latch · Loft",
       "device": "Drum",
-      "serial": 109,
+      "serial": 110,
       "parts": [
         {
           "id": "n7",
@@ -1487,8 +1490,7 @@
               "tone": 10800,
               "grain": 0,
               "color": 0,
-              "seed": 114,
-              "to": ""
+              "seed": 114
             }
           ],
           "fx": [
@@ -1632,13 +1634,10 @@
               "phase": 5,
               "width": 0,
               "level": 93,
-              "link": 0,
-              "depth": 24,
               "shape": 0,
               "skew": 50,
               "sub": 0,
               "ratio": 1,
-              "to": "",
               "unison": 1,
               "detune": 9,
               "scatter": 56,
@@ -1654,13 +1653,10 @@
               "phase": 6,
               "width": 0,
               "level": 0,
-              "link": 0,
-              "depth": 0,
               "shape": 0,
               "skew": 50,
               "sub": 0,
               "ratio": 4.136,
-              "to": "n34",
               "unison": 1,
               "detune": 9,
               "scatter": 56,
@@ -1697,7 +1693,19 @@
             "gate": 0,
             "length": 387,
             "duration": 100
-          }
+          },
+          "wires": [
+            {
+              "id": "n110",
+              "kind": "wire",
+              "name": "Connection",
+              "on": 1,
+              "from": "n35",
+              "to": "n34",
+              "link": 0,
+              "depth": 0
+            }
+          ]
         },
         {
           "id": "n41",
@@ -1720,8 +1728,7 @@
               "tone": 16100,
               "grain": 0,
               "color": 3,
-              "seed": 66,
-              "to": ""
+              "seed": 66
             }
           ],
           "fx": [
@@ -1793,8 +1800,7 @@
               "tone": 16100,
               "grain": 0,
               "color": 3,
-              "seed": 17,
-              "to": ""
+              "seed": 17
             }
           ],
           "fx": [
@@ -2131,7 +2137,7 @@
           "viaAmount": 100,
           "follow": 0,
           "from": "n6",
-          "to": "n35",
+          "to": "n110",
           "key": "depth",
           "amount": 16,
           "via": "n2"

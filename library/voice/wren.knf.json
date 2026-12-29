@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Wren",
   "device": "Voice",
-  "serial": 54,
+  "serial": 55,
   "parts": [
     {
       "id": "n1",
@@ -29,8 +29,6 @@
           "width": 0,
           "level": 74,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 1.46,
           "skew": 47,
           "sub": 0,
@@ -41,8 +39,7 @@
           "spacing": 0,
           "wander": 1.03,
           "wanderRate": 0.72,
-          "weight": -14,
-          "to": ""
+          "weight": -14
         },
         {
           "id": "n4",
@@ -57,8 +54,6 @@
           "width": 0,
           "level": 0,
           "pan": 0,
-          "link": 4,
-          "depth": 0.88,
           "shape": 0,
           "skew": 50,
           "sub": 0,
@@ -69,8 +64,7 @@
           "spacing": 0,
           "wander": 0,
           "wanderRate": 0.72,
-          "weight": 0,
-          "to": "n3"
+          "weight": 0
         },
         {
           "id": "n27",
@@ -85,8 +79,6 @@
           "width": 0,
           "level": 40,
           "pan": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 1.46,
           "skew": 47,
           "sub": 0,
@@ -98,7 +90,6 @@
           "wander": 0,
           "wanderRate": 0.72,
           "weight": 0,
-          "to": "",
           "follows": "n3"
         }
       ],
@@ -149,6 +140,18 @@
           "from": "n3",
           "to": "n31"
         }
+      ],
+      "wires": [
+        {
+          "id": "n55",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n4",
+          "to": "n3",
+          "link": 4,
+          "depth": 0.88
+        }
       ]
     }
   ],
@@ -197,7 +200,7 @@
       "viaAmount": 82,
       "follow": 0,
       "from": "n5",
-      "to": "n4",
+      "to": "n55",
       "key": "depth",
       "amount": 32,
       "via": "velocity"
@@ -227,7 +230,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "pressure",
-      "to": "n4",
+      "to": "n55",
       "key": "depth",
       "amount": 12,
       "via": ""
@@ -317,7 +320,7 @@
       "viaAmount": 100,
       "follow": 0,
       "from": "n52",
-      "to": "n4",
+      "to": "n55",
       "key": "depth",
       "amount": 6.7,
       "via": "n5"

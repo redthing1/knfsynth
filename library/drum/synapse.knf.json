@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Synapse",
   "device": "Drum",
-  "serial": 278,
+  "serial": 282,
   "parts": [
     {
       "id": "n13",
@@ -21,12 +21,9 @@
           "phase": 11,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.31,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [],
@@ -102,8 +99,7 @@
               "sweep": 4,
               "seed": 24
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -142,12 +138,9 @@
           "phase": 34,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 0.13,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n26",
@@ -161,12 +154,9 @@
           "width": 0,
           "level": 22,
           "pan": -6,
-          "link": 0,
-          "depth": 24,
           "shape": 0.26,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [],
@@ -242,8 +232,7 @@
               "sweep": 4,
               "seed": 27
             }
-          ],
-          "to": ""
+          ]
         }
       ],
       "fx": [],
@@ -280,8 +269,7 @@
           "tone": 10300,
           "grain": 9,
           "color": 0,
-          "seed": 27,
-          "to": ""
+          "seed": 27
         }
       ],
       "fx": [
@@ -340,8 +328,7 @@
           "tone": 17400,
           "grain": 12,
           "color": 3,
-          "seed": 38,
-          "to": ""
+          "seed": 38
         }
       ],
       "fx": [
@@ -401,8 +388,7 @@
           "tone": 14760,
           "grain": 7,
           "color": 0,
-          "seed": 49,
-          "to": ""
+          "seed": 49
         }
       ],
       "fx": [
@@ -451,8 +437,7 @@
           "tone": 15370,
           "grain": 29,
           "color": 0,
-          "seed": 60,
-          "to": ""
+          "seed": 60
         }
       ],
       "fx": [
@@ -513,12 +498,9 @@
           "phase": 12,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 7,
           "shape": 1.76,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n59",
@@ -531,12 +513,9 @@
           "phase": 63,
           "width": 0,
           "level": 45,
-          "link": 0,
-          "depth": 24,
           "shape": 0.09,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n60",
@@ -549,12 +528,9 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 1.11,
           "skew": 50,
-          "sub": 0,
-          "to": "n58"
+          "sub": 0
         }
       ],
       "fx": [
@@ -590,7 +566,29 @@
         "pan": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "wires": [
+        {
+          "id": "n279",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n58",
+          "to": "",
+          "link": 0,
+          "depth": 7
+        },
+        {
+          "id": "n280",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n60",
+          "to": "n58",
+          "link": 0,
+          "depth": 24
+        }
+      ]
     },
     {
       "id": "n68",
@@ -610,8 +608,6 @@
           "restart": 0,
           "width": 8,
           "level": 89,
-          "link": 0,
-          "depth": 24,
           "centre": 4.51,
           "bandwidth": 1.52,
           "tracking": 12,
@@ -624,7 +620,6 @@
           "spacing": 0,
           "wander": 0,
           "wanderRate": 0.72,
-          "to": "",
           "shape": 0
         },
         {
@@ -640,8 +635,6 @@
           "width": 13,
           "level": 56,
           "pan": 15,
-          "link": 0,
-          "depth": 24,
           "centre": 10.8,
           "bandwidth": 3.12,
           "tracking": 17,
@@ -654,7 +647,6 @@
           "spacing": 0,
           "wander": 0,
           "wanderRate": 0.72,
-          "to": "",
           "shape": 0
         }
       ],
@@ -724,12 +716,9 @@
           "phase": 46,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 24,
           "shape": 2.97,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         }
       ],
       "fx": [
@@ -798,12 +787,9 @@
           "phase": 13,
           "width": 0,
           "level": 86,
-          "link": 0,
-          "depth": 34,
           "shape": 0.27,
           "skew": 50,
-          "sub": 0,
-          "to": ""
+          "sub": 0
         },
         {
           "id": "n91",
@@ -816,12 +802,9 @@
           "phase": 0,
           "width": 0,
           "level": 0,
-          "link": 0,
-          "depth": 24,
           "shape": 1.98,
           "skew": 50,
-          "sub": 0,
-          "to": "n90"
+          "sub": 0
         }
       ],
       "fx": [
@@ -870,6 +853,28 @@
           "on": 1,
           "level": 59,
           "to": "n271"
+        }
+      ],
+      "wires": [
+        {
+          "id": "n281",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n90",
+          "to": "",
+          "link": 0,
+          "depth": 34
+        },
+        {
+          "id": "n282",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n91",
+          "to": "n90",
+          "link": 0,
+          "depth": 24
         }
       ]
     }
@@ -1470,7 +1475,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n61",
-      "to": "n58",
+      "to": "n279",
       "key": "depth",
       "amount": 23,
       "via": ""
@@ -1666,7 +1671,7 @@
       "scale": 0,
       "viaAmount": 100,
       "from": "n92",
-      "to": "n90",
+      "to": "n281",
       "key": "depth",
       "amount": 45,
       "via": ""
@@ -4037,7 +4042,7 @@
     {
       "name": "Pulse",
       "pad": "n9",
-      "fields": ["n57.level", "n57.pitch", "n57.d", "n62.cut", "n58.depth", "n61.d"]
+      "fields": ["n57.level", "n57.pitch", "n57.d", "n62.cut", "n279.depth", "n61.d"]
     },
     {
       "name": "Mind",
@@ -4052,7 +4057,7 @@
     {
       "name": "Arc",
       "pad": "n12",
-      "fields": ["n89.level", "n89.pitch", "n89.a", "n89.d", "n90.depth", "n92.time"]
+      "fields": ["n89.level", "n89.pitch", "n89.a", "n89.d", "n281.depth", "n92.time"]
     }
   ]
 }

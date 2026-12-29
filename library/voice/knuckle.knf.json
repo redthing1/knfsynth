@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Knuckle",
   "device": "Voice",
-  "serial": 26,
+  "serial": 27,
   "automation": ["n1", "n2", "n3"],
   "parts": [
     {
@@ -27,13 +27,10 @@
           "phase": 0,
           "width": 0,
           "level": 94,
-          "link": 0,
-          "depth": 24,
           "shape": 4,
           "skew": 19,
           "sub": 0,
-          "ratio": 1,
-          "to": ""
+          "ratio": 1
         },
         {
           "id": "n9",
@@ -45,13 +42,10 @@
           "phase": 25,
           "width": 0,
           "level": 0,
-          "link": 1,
-          "depth": 0,
           "shape": 0,
           "skew": 50,
           "sub": 0,
-          "ratio": 3,
-          "to": "n8"
+          "ratio": 3
         }
       ],
       "fx": [
@@ -86,7 +80,19 @@
         "pan": 0,
         "gate": 0,
         "length": 0
-      }
+      },
+      "wires": [
+        {
+          "id": "n27",
+          "kind": "wire",
+          "name": "Connection",
+          "on": 1,
+          "from": "n9",
+          "to": "n8",
+          "link": 1,
+          "depth": 0
+        }
+      ]
     }
   ],
   "pads": [],
@@ -149,7 +155,7 @@
       "viaAmount": 92,
       "follow": 0,
       "from": "n1",
-      "to": "n9",
+      "to": "n27",
       "key": "depth",
       "amount": 80,
       "via": "n5"
@@ -164,7 +170,7 @@
       "viaAmount": 92,
       "follow": 0,
       "from": "n4",
-      "to": "n9",
+      "to": "n27",
       "key": "depth",
       "amount": 80,
       "via": "n5"
@@ -179,7 +185,7 @@
       "viaAmount": 92,
       "follow": 0,
       "from": "velocity",
-      "to": "n9",
+      "to": "n27",
       "key": "depth",
       "amount": 28,
       "via": "n5"

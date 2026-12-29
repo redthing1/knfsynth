@@ -29,8 +29,7 @@
               "tone": 1220,
               "grain": 0,
               "color": 1,
-              "seed": 59,
-              "to": ""
+              "seed": 59
             }
           ],
           "fx": [
@@ -677,8 +676,7 @@
               "tone": 1220,
               "grain": 0,
               "color": 1,
-              "seed": 59,
-              "to": ""
+              "seed": 59
             }
           ],
           "fx": [
