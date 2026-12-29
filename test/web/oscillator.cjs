@@ -54,15 +54,17 @@ test('Subtracting a half-duty pulse from a saw cancels the odd harmonics', () =>
   }
 })
 
-test('Older oscillators open dry and both pulse controls accept modulation', () => {
+test('Older oscillators open dry and accept pulse and charge modulation', () => {
   const { p, src } = layer({ shape: 1.8, skew: 63, sub: 41 })
   const dry = play(p)(2048).samples
   delete src.pulseMix
   delete src.duty
+  delete src.charge
   const opened = media.open(p).patch
   const wave = opened.parts[0].sources[0]
   assert.equal(wave.pulseMix, 0)
   assert.equal(wave.duty, 50)
+  assert.equal(wave.charge, 0)
   assert.deepEqual(play(opened)(2048).samples, dry)
 
   const move = addMod(opened, 'macro', 'Edge', { value: 100 })
@@ -72,6 +74,12 @@ test('Older oscillators open dry and both pulse controls accept modulation', () 
   const mixed = play(p)(2048).samples
   assert.ok(difference(mixed, dry) > 0.01)
   assert.deepEqual(play(opened)(2048).samples, mixed)
+
+  route(opened, move, wave, 'charge', 82)
+  src.charge = 82
+  const charged = play(p)(2048).samples
+  assert.ok(difference(charged, mixed) > 0.01)
+  assert.deepEqual(play(opened)(2048).samples, charged)
 })
 
 test('A peak and its routes follow compatible sources and survive a detour through noise', () => {

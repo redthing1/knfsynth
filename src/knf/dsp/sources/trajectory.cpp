@@ -214,23 +214,29 @@ struct projected_cycle::arc : phase_arc {
   [[gnu::always_inline]]
 #endif
   moment linear(cycle_edges edges) const noexcept {
-    const auto [width, reset, split, slope] = edges;
+    const auto [width, reset, split, slope, bow] = edges;
 
     // extend the initial line across the arc. each edge adds a step
     // and a change of slope from the crossing to the end.
     const double p = signal::fraction(left);
     const double z = width + (std::floor(left - width) - std::floor(left));
-    const double rise = -(reset + split) - slope * z;
+    const auto [rise, offset] = edges.line(z);
     const double travel = right - left;
-    moment out{
-        rise * (p - .5 + .5 * travel - bend / 6) + (split + .5 * slope * z) * z,
-        rise * travel / 6
-    };
+    const double centre = p - .5 + .5 * travel;
+    const double mean = centre - bend / 6;
+    moment out{rise * mean + offset, rise * travel / 6};
+
+    if (bow) {
+      // exact moments of the parabola along this quadratic phase arc.
+      const double variance = travel * travel / 12 + bend * bend / 180;
+      out.area += bow * (mean * mean + variance - 1. / 12);
+      out.tilt += bow * travel * (centre - bend / 10) / 3;
+    }
 
     crosses(width, [&](double t, double direction, double speed, bool second) {
       const double tail = 1 - t;
       const double jump = direction * (second ? split : reset) * tail;
-      const double change = (second ? -slope : slope) * tail * tail;
+      const double change = (second ? -slope : edges.reset_slope()) * tail * tail;
       const double ramp = change * speed;
       const double curve = change * direction * bend * tail;
       const double area = jump + ramp * .5 + curve / 3;

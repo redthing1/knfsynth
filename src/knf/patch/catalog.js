@@ -493,7 +493,11 @@ const defs = {
       digits: 1,
       hint: 'Width of the added pulse'
     }),
-    ...peakControls
+    ...peakControls,
+    charge: {
+      ...range('Charge'),
+      hint: 'Bow the saw and let the pulse top fall'
+    }
   },
   wave: {
     ...oscillator,
@@ -1136,7 +1140,7 @@ const optionalPorts = {
   take: ['seek', ...grainFields, 'orbitSpan'],
   route: ['follow'],
   repeat: ['channel', 'playback'],
-  osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty'],
+  osc: ['restart', ...Object.keys(stackControls), 'pulseMix', 'duty', 'charge'],
   pulse: ['restart', 'ratio', ...Object.keys(stackControls)],
   wave: ['restart', 'ratio', 'low', ...Object.keys(stackControls)],
   formant: ['weight'],

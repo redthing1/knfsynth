@@ -15,10 +15,23 @@ struct source_input;
 struct source_output;
 struct phase_motion;
 
-// the two corners of a piecewise-linear cycle. the slope change at
-// the second corner is the negative of the change at reset.
+// two straight segments with an optional centred parabola over the cycle.
+// the parabola adds no dc and changes the slope jump only at reset.
 struct cycle_edges {
-  double width, reset, split, slope;
+  double width, reset, split, slope, bow{};
+
+  double reset_slope() const noexcept {
+    return slope - 2 * bow;
+  }
+
+  struct segment {
+    double rise, offset;
+  };
+
+  // z is width - 1 before the split, width after it.
+  segment line(double z) const noexcept {
+    return {-(reset + split) - slope * z, (split + .5 * slope * z) * z};
+  }
 };
 
 struct projection_band {

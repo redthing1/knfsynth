@@ -56,7 +56,7 @@ struct table_motion {
 };
 
 struct classic_state {
-  double shape{-1}, warp{}, pulse_mix{}, duty{};
+  double shape{-1}, warp{}, pulse_mix{}, duty{}, charge{};
 };
 
 struct pulse_state {

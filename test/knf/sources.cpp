@@ -325,7 +325,12 @@ void check_hard_sync() {
   CHECK(blended != stack);
   CHECK(blended == render(11));
   check_spectrum(blended);
-  carrier[param::pulse_mix] = 0;
+
+  carrier[param::charge] = 87;
+  const auto tilted = render(quantum);
+  CHECK(tilted != blended && tilted == render(11));
+  check_spectrum(tilted);
+  carrier[param::charge] = carrier[param::pulse_mix] = 0;
 
   // a partial pull at an exact integer ratio must leave the natural
   // wrap in place so another oscillator can follow this clock.
@@ -463,7 +468,30 @@ void check_curved_taper() {
   check(4, .965, 8);
 }
 
-void check_oscillator_spectrum() {
+void check_oscillator_charge() {
+  // charge changes the waveform even on a straight ramp or a half-duty
+  // pulse. preserve level as warp moves either corner.
+  constexpr unsigned size = 4096;
+  for (double w : {.1, .5, .93}) {
+    for (double shape : {2., 3.}) {
+      const classic_wave plain({{shape}, {w}});
+      const classic_wave charged({{shape}, {w}, {}, {.5}, {1}});
+      double dry = 0, wet = 0, change = 0;
+      for (unsigned i = 0; i < size; ++i) {
+        const double phase = double(i) / size;
+        const double x = plain(phase, 1. / size, 0);
+        const double y = charged(phase, 1. / size, 0);
+        dry += x * x;
+        wet += y * y;
+        change += (y - x) * (y - x);
+      }
+      CHECK(std::abs(wet - dry) < .003 * dry);
+      CHECK(change > .01 * dry);
+    }
+  }
+}
+
+void check_oscillator_spectrum(double charge) {
   // choose a pitch that visits the whole cycle before repeating. only
   // four harmonics fit below nyquist and any other bin is an alias.
   constexpr unsigned size = 2048;
@@ -471,6 +499,7 @@ void check_oscillator_spectrum() {
   constexpr double frequency = 48000. * cycles / size;
   auto m = defaults(module_kind::osc);
   m[param::width] = 0;
+  m[param::charge] = charge;
   source_output output{};
   const drawing_data empty;
 
@@ -848,9 +877,16 @@ void check_driven_edges() {
       CHECK(high == render({carrier, {}}, 7, upper));
     }
 
+    carrier[param::shape] = 2;
+    carrier[param::charge] = 100;
+    carrier[param::pulse_mix] = 85;
+    const auto charged = render({carrier, {}}, quantum, upper);
+    CHECK(alias_power(charged, upper, .035) < 1.e-5);
+    CHECK(charged == render({carrier, {}}, 7, upper));
+    carrier[param::charge] = carrier[param::pulse_mix] = 0;
+
     // a rapid bipolar ramp must meet the played clock. the low-pass
     // reconstruction can round its corners without moving the ramp.
-    carrier[param::shape] = 2;
     const auto dry = render({carrier, {}}, quantum, upper);
     carrier[param::pulse_mix] = 100;
     const auto full = render({carrier, {}}, quantum, upper);
@@ -947,7 +983,9 @@ void check_harmonic_blocks() {
 } // namespace
 
 void check_sources() {
-  check_oscillator_spectrum();
+  check_oscillator_charge();
+  check_oscillator_spectrum(0);
+  check_oscillator_spectrum(100);
   check_curved_taper();
   check_stepped_table();
   check_hard_sync();

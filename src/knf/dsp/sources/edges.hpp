@@ -18,6 +18,7 @@ private:
   static constexpr unsigned density = 128;
   static constexpr unsigned count = radius * density;
   std::array<point, count + 1> curve{};
+  double area{};
 
   static double impulse(unsigned i, double bandwidth) noexcept {
     if (!i) {
@@ -41,7 +42,14 @@ public:
     for (unsigned i = count; i > 0; --i) {
       curve[i - 1].jump *= scale;
       curve[i - 1].slope = curve[i].slope - .5 * (curve[i - 1].jump + curve[i].jump) / density;
+      area += (curve[i - 1].slope + curve[i].slope) / density;
     }
+  }
+
+  // the slope residuals of a piecewise-linear cycle cancel in pairs.
+  // a bent saw leaves one at the reset. remove its small time average.
+  double slope_mean(double rate) const noexcept {
+    return area * rate * rate;
   }
 
   static bool local(double rate) noexcept {

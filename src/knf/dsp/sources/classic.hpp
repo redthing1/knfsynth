@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/sources/charge.hpp"
 #include "knf/dsp/sources/curved.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 
@@ -11,7 +12,7 @@
 namespace knf::dsp {
 
 struct classic_ramps {
-  ramp shape{}, warp{.5}, pulse_mix{}, duty{.5};
+  ramp shape{}, warp{.5}, pulse_mix{}, duty{.5}, charge{};
 
   bool sine_only() const noexcept {
     return !shape.start && !shape.step && warp.start == .5 && !warp.step && !pulse_mix.start &&
@@ -39,6 +40,10 @@ class classic_wave {
     unsigned lower, end;
     double mix, first, second;
 
+    bool uses(unsigned stop) const noexcept {
+      return lower == stop || (mix && lower + 1 == stop);
+    }
+
     double level(unsigned stop) const noexcept {
       return stop == lower ? 1 - mix : mix;
     }
@@ -46,8 +51,10 @@ class classic_wave {
 
   std::array<point, quantum> points;
   std::array<cycle_bend, quantum> bends;
+  std::array<cycle_charge, quantum> charges;
   ramp warp, pulse_mix, duty;
-  bool adding;
+  bool adding, charging;
+  unsigned charge_stride;
   std::span<const phase_motion> modulation;
   projected_cycle* projector;
 
@@ -90,12 +97,42 @@ class classic_wave {
     return {shift, signal::smoothstep(signal::unit(change * depth))};
   }
 
+  // level matching and droop are shared across unison, double and
+  // fractional sync. hold one setting until a control starts moving.
+  void prepare_charge(ramp control, unsigned n) noexcept {
+    for (unsigned i = 0; i < n; ++i) {
+      auto& frame = charges[i];
+      const double amount = read(control, i);
+      if (points[i].uses(2)) {
+        frame.saw = cycle_charge::ramp(bends[i].width, amount);
+      }
+      if (points[i].uses(3)) {
+        frame.square = cycle_charge::pulse(bends[i].width, -2., amount);
+      }
+      if (adding) {
+        frame.overlay = cycle_charge::pulse(read(duty, i), read(pulse_mix, i), amount);
+      }
+    }
+  }
+
   // a dc term here would detune a downstream fm carrier and change
   // the bias of a driven filter as the edges move.
-  template <unsigned stop, bool extra, bool local, bool modulated = false, std::size_t n>
+  template <
+      unsigned stop,
+      bool extra,
+      bool local,
+      bool modulated = false,
+      bool shaped = false,
+      std::size_t n>
   void apply(
       std::span<double, n> phase, const run_context& context, const pulse_layer* layer
   ) const noexcept {
+    if constexpr (!shaped && (stop == 2 || stop == 3)) {
+      if (charging) {
+        return apply<stop, extra, local, modulated, true>(phase, context, layer);
+      }
+    }
+
     const auto [rate, start, output] = context;
     if constexpr (stop == 0 || stop == 4) {
       return curved_wave<stop == 4>::template render<local>(phase, rate, bends.data() + start);
@@ -108,7 +145,15 @@ class classic_wave {
       const double w = extra ? read(duty, start + i) : bend.width;
       const double rise = extra ? layer->rise : 0;
       const cycle_edges corners = [&] {
-        if constexpr (stop == 3) {
+        if constexpr (shaped) {
+          const auto& frame = charges[(start + i) * charge_stride];
+          if constexpr (stop == 2) {
+            return frame.saw.edges(w, bend.saw_slope);
+          } else {
+            const auto& pulse = extra ? frame.overlay : frame.square;
+            return pulse.edges(w, rise ? &frame.saw : nullptr);
+          }
+        } else if constexpr (stop == 3) {
           // a positive layer opposes the pulse stop, reinforcing a rising saw.
           const double amount = extra ? read(pulse_mix, start + i) : -2.;
           return cycle_edges{w, -rise - amount, amount, 0};
@@ -142,7 +187,21 @@ class classic_wave {
       };
 
       const double split = signal::fraction(p - w);
-      if constexpr (stop == 3) {
+      if constexpr (shaped) {
+        const double x = p - .5;
+        const double centre = 1. / 12 - 2 * edges.slope_mean(rate);
+        const double curve = corners.bow * (x * x - centre);
+        const double reset = correct(p, rate, corners.reset, corners.reset_slope());
+        if constexpr (stop == 2) {
+          if (!corners.slope) {
+            phase[i] = direct * (curve - corners.reset * x + reset);
+            continue;
+          }
+        }
+        const auto [slope, offset] = corners.line(w - double(p < w));
+        phase[i] = direct * (curve + slope * x + offset + reset +
+                             correct(split, moving, corners.split, -corners.slope));
+      } else if constexpr (stop == 3) {
         const double value = rise * (p - .5) + corners.split * (w - double(p < w));
         phase[i] = direct * (value + correct(p, rate, corners.reset) +
                              correct(split, moving, corners.split));
@@ -286,7 +345,9 @@ public:
       projected_cycle* bus = nullptr
   ) noexcept
       : warp(controls.warp), pulse_mix(controls.pulse_mix), duty(controls.duty),
-        adding(pulse_mix.start || pulse_mix.step), modulation(shifts), projector(bus) {
+        adding(pulse_mix.start || pulse_mix.step),
+        charging(controls.charge.start || controls.charge.step), modulation(shifts),
+        projector(bus) {
     const auto shape = controls.shape;
 
     // every unison member sees the same control ramps. remember where
@@ -306,12 +367,18 @@ public:
       if (!shape.step && !warp.step) {
         std::fill_n(points.begin(), n - 1, p);
         std::fill_n(bends.begin(), n - 1, bends[i]);
-        return;
+        break;
       }
 
       if (end < n && points[end].lower == lower && bool(points[end].mix) == bool(mix)) {
         p.end = points[end].end;
       }
+    }
+
+    if (charging) {
+      charge_stride =
+          shape.step || warp.step || controls.charge.step || duty.step || pulse_mix.step;
+      prepare_charge(controls.charge, charge_stride ? n : 1);
     }
   }
 

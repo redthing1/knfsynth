@@ -467,7 +467,8 @@ void oscillator_bank::play(
         follow(classic.shape, m.shape()),
         follow(classic.warp, .5 + .0093 * (m.skew() - 50)),
         follow(classic.pulse_mix, m.pulse_mix() * .01),
-        follow(classic.duty, m.duty() * .01)
+        follow(classic.duty, m.duty() * .01),
+        follow(classic.charge, m.charge() * .01)
     };
 
     predict([&](oscillator_rates rates) {

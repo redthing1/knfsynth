@@ -13,8 +13,8 @@ namespace {
 void paired_cycles() {
   // a free-running stack batches each stop. sync can request those same
   // phases individually, with the two pitches on opposite sides of a fade.
-  const auto check = [](ramp shape, ramp skew, unsigned n, ramp mix = {}, ramp duty = {.5}) {
-    const classic_wave wave({shape, skew, mix, duty}, n);
+  const auto check = [](classic_ramps controls, unsigned n = quantum) {
+    const classic_wave wave(controls, n);
     std::array<double, quantum> first{}, second{};
     for (unsigned i = 0; i < n; ++i) {
       first[i] = signal::fraction(.17 * i);
@@ -34,12 +34,15 @@ void paired_cycles() {
     }
   };
 
-  check({0, 4. / (quantum - 1)}, {.035, .93 / (quantum - 1)}, quantum);
-  check({4, -1. / 12}, {.965, -.93 / 48}, 49);
-  check({.32, 0}, {.035, .93 / 32}, 33);
-  check({0, 0}, {.5, 0}, 1);
-  check({2}, {.5}, quantum, {-1, 2. / (quantum - 1)}, {.02, .96 / (quantum - 1)});
-  check({0, 4. / (quantum - 1)}, {.72}, quantum, {.85}, {.98, -.96 / (quantum - 1)});
+  constexpr double step = 1. / (quantum - 1);
+  check({{0, 4 * step}, {.035, .93 * step}});
+  check({{4, -1. / 12}, {.965, -.93 / 48}}, 49);
+  check({{.32}, {.035, .93 / 32}}, 33);
+  check({{0}, {.5}}, 1);
+  check({{2}, {.5}, {-1, 2 * step}, {.02, .96 * step}});
+  check({{0, 4 * step}, {.72}, {.85}, {.98, -.96 * step}});
+  check({{2}, {.5}, {-.7}, {.13}, {0, step}});
+  check({{1, 2 * step}, {.29}, {.82}, {.75}, {1, -step}});
 }
 
 void launch_phases() {
