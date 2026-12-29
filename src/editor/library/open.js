@@ -1,5 +1,5 @@
 import { fixed } from '../../knf/patch/catalog.js'
-import { meterName } from '../model/meter.js'
+import { meterName, stepLabel } from '../model/meter.js'
 import { div, marker, short, span, textButton } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
@@ -87,7 +87,7 @@ export function openSound(close) {
       entry.bank,
       entry.category,
       meterName(patch.seq),
-      steps + ' steps',
+      stepLabel(steps),
       bpm + ' bpm'
     ].join(' · ')
     const parts = session.kit

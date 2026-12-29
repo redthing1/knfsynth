@@ -2,6 +2,10 @@
 const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 const round = (x) => Number(x.toPrecision(13))
 
+export function quantity(value, { unit, singular = unit }) {
+  return value + (unit ? ' ' + (value === 1 ? singular : unit) : '')
+}
+
 export function scaledUnit(unit, factor) {
   return { unit, from: (value) => value / factor, to: (value) => value * factor }
 }
@@ -24,6 +28,7 @@ class Parameter {
     log = false,
     centerScale,
     unit = '',
+    singular,
     alternate,
     notes,
     digits,
@@ -66,6 +71,7 @@ class Parameter {
     this.home = this.clamp(home)
     this.#current = this.initial
     this.alternate = alternate
+    this.singular = singular
     this.inputMode = notes || parse || min < 0 ? 'text' : 'decimal'
     this.notes = notes
     this.#formatter = format
@@ -105,7 +111,7 @@ class Parameter {
     if (this.options) return this.options[v].name
     const small = !this.step && Math.abs(v) < 1
     const digits = small ? Math.max(this.digits, this.#center ? 3 : 2) : this.digits
-    return Number(v.toFixed(digits)) + (this.unit ? ' ' + this.unit : '')
+    return quantity(Number(v.toFixed(digits)), this)
   }
 
   secondary(v = this.value, other = this.alternate?.()) {
@@ -130,6 +136,8 @@ class Parameter {
       return value ? other.from(Number(value)) : NaN
     }
     if (this.unit && raw.endsWith(this.unit)) raw = raw.slice(0, -this.unit.length).trim()
+    else if (this.singular && raw.endsWith(this.singular))
+      raw = raw.slice(0, -this.singular.length).trim()
     return raw ? Number(raw) : NaN
   }
 

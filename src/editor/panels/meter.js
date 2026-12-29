@@ -8,6 +8,7 @@ import {
   beats,
   signature,
   meterName,
+  stepLabel,
   meterOf,
   cycleSteps,
   toggleGroup,
@@ -177,7 +178,7 @@ function edit(anchor, session) {
     )
     cycles.textContent = bars.length === 1 ? 'Bars' : 'Cycles'
     times.update(repeats, Math.max(1, max))
-    total.textContent = steps + (steps === 1 ? ' step' : ' steps')
+    total.textContent = stepLabel(steps)
     apply.disabled = !max
     warning.textContent = !max
       ? limits.patternSteps + ' max'
@@ -193,11 +194,7 @@ function edit(anchor, session) {
 
 export function meterButton(session) {
   const { seq } = session.p
-  const name = span(
-    '',
-    meterName(seq),
-    span('meter-steps', ' · ' + seq.steps + (seq.steps === 1 ? ' step' : ' steps'))
-  )
+  const name = span('', meterName(seq), span('meter-steps', ' · ' + stepLabel(seq.steps)))
   const button = short(title, name, () => edit(button, session))
   button.setAttribute('aria-haspopup', 'dialog')
   return button

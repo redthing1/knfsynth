@@ -609,6 +609,7 @@ const defs = {
     v: number('Velocity', 100, 1, 127, '', 0, { step: 1 }),
     key: number('Key', 48, 12, 108, '', 0, { step: 1 }),
     hold: number('Gate', 0.8, 0.08, 32, 'steps', 0, {
+      singular: 'step',
       digits: 2,
       hint: 'Amp Hold overrides note length'
     }),

@@ -1,4 +1,7 @@
-import { limits } from '../../knf/patch/catalog.js'
+import { defs, limits } from '../../knf/patch/catalog.js'
+import { quantity } from '../fabric/parameter.js'
+
+export const stepLabel = (value) => quantity(value, defs.event.hold)
 
 const whole = limits.stepsPerWhole
 const sum = (values) => values.reduce((a, b) => a + b, 0)

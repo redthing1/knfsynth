@@ -52,6 +52,16 @@ test('small signed depths stay readable and editable on a full-range dial', () =
   assert.equal(strike.format(0.42), '0.42 ms')
 })
 
+test('gate lengths accept both step labels with the decimal keyboard', () => {
+  const { defs } = require('../../src/knf/patch/catalog.js')
+  const gate = new Parameter(defs.event.hold)
+  assert.equal(gate.inputMode, 'decimal')
+  assert.equal(gate.format(1), '1 step')
+  assert.equal(gate.format(1.25), '1.25 steps')
+  assert.equal(gate.parse('1 step'), 1)
+  assert.equal(gate.parse('1,25 steps'), 1.25)
+})
+
 test('a whole drag is one change, while observers see each value', () => {
   const events = [],
     seen = [],
