@@ -42,6 +42,7 @@ import {
   listenAlong,
   cancelListen
 } from './listening.js'
+import { levels } from './level_match.js'
 import { refresh, animate, advanceCursors, controllersChanged } from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, returnListener, setView } from './navigation.js'
@@ -159,6 +160,7 @@ function update(info) {
     firing(info)
     return
   }
+  levels.hear(editor.session, info)
   lastHit = info
   scheduleFrame()
 }

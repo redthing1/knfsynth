@@ -1,3 +1,4 @@
+import { hasWetTrim } from '../model/levels.js'
 import { controlUse, tracksUsage } from '../model/assignment.js'
 import { detectorEffects } from '../../knf/patch/catalog.js'
 import {
@@ -39,6 +40,7 @@ function field(m, k, node, wrap = true) {
   node.setAttribute('aria-label', name)
   const hint = d.hint || (node.textContent === d.name ? '' : d.name)
   if (hint) node.title = hint
+  if (k === 'trim' && hasWetTrim(m)) node.title = 'Play, then right-click to match the wet level'
   if (tracksUsage(m, k)) {
     live(node, (n) => {
       const use = controlUse(s, m, k)

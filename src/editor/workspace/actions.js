@@ -1,3 +1,4 @@
+import { matchLevel } from './level_match.js'
 import { contactActions } from '../modules/contact/grains.js'
 import { portName } from './ports.js'
 import { bandName, separated } from '../model/outlets.js'
@@ -155,9 +156,11 @@ function moduleActions(m) {
     const label = hearing ? 'Stop listening' : 'Listen · ' + name
     return cmd(label, () => listen(m.id, band))
   }
+  const match = matchLevel(m)
   const list = [
     ...(taps ?? []).map(listenTo),
     listenTo(''),
+    ...(match ? [match] : []),
     ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),
     { ...keep, separate: !!taps },
     cmd('Rename', () => rename(m))

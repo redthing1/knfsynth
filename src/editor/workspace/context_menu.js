@@ -13,6 +13,7 @@ import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { names, subjectAt } from './subjects.js'
 import { follow } from './navigation.js'
+import { matchLevel } from './level_match.js'
 import { tapAction } from './mod_tap.js'
 import { keepWave } from './cycle_picker.js'
 import { shapeFromTake } from './capture.js'
@@ -24,6 +25,10 @@ function parameterActions(p) {
   const s = editor.session
 
   const actions = []
+  if (['trim', 'push', 'cells', 'cut', 'drive', 'mix'].includes(key)) {
+    const match = matchLevel(m)
+    if (match) actions.push(match)
+  }
   if (targetTypes.has(m.kind) && spec(s.p, m, key)?.span) {
     const count = incoming(s.p, id, key).length
     actions.push({
