@@ -2,6 +2,27 @@
   flex-basis: 406px;
   min-height: 198px;
 }
+.knf .division {
+  gap: 3px;
+  flex: none;
+  --knf-number-width: 69px;
+}
+.knf .kf-btn.split-choice {
+  padding-inline: 5px 3px;
+  font-size: var(--knf-compact);
+  gap: 1px;
+}
+.knf .split-choice .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .path-chain .split-choice {
+  --knf-button: 19px;
+  flex: none;
+}
+.knf .nested-split > .division {
+  padding: 4px 6px;
+}
 
 .board:has(> .tall-split) {
   --split-row: var(--one-editor);
@@ -84,6 +105,11 @@
   min-width: 42px;
   padding-inline: 2px;
   font-size: var(--knf-compact);
+}
+@container (min-width: 354px) and (width < 440px) {
+  .knf .return-strip:has(.split-choice:not([hidden])) .path-name {
+    flex-basis: 48px;
+  }
 }
 .knf .path-chain {
   flex: 1;

@@ -23,7 +23,7 @@ import {
 } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
-import { parallelPanel } from './parallel.js'
+import { parallelPanel, divider } from './parallel.js'
 import { available } from '../model/assignment.js'
 import { chain } from '../model/chain.js'
 import { clamp } from '../model/patch.js'
@@ -173,6 +173,7 @@ function cap(m, big, pages, homePath) {
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
   if (m.kind === 'echo') n.append(beatMenu(m))
   if (m.kind === 'body') n.append(pages.tab)
+  if (m.kind === 'parallel') n.append(divider(m))
   if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
     n.append(choice(m, 'type', { arrows: false }))
   if (!chain.isMixer(m)) n.append(tap(m))
