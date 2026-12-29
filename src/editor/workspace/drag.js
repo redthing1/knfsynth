@@ -127,17 +127,14 @@ export function dragNode(start) {
       signal: AbortSignal.timeout(150)
     })
     if (event.type !== 'pointerup' || get(node.id) !== node || !drop?.element.isConnected) return
-    if (mod) {
-      // a redraw must not redirect the drag to a different control.
-      const target = document.elementFromPoint(event.clientX, event.clientY)
-      if (!handle.isConnected || !drop.element.contains(target)) return
-      drop = modulationDrop(node, target, event)
-    }
-    drop?.commit()
+    // a redraw must not redirect the drag to a different control.
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+    const final = find(node, target, event)
+    if (handle.isConnected && final?.element === drop.element) final.commit()
   }
   window.addEventListener('pointermove', move, options)
   const capture = { ...options, capture: true }
-  if (mod) window.addEventListener('scroll', () => moving && aim(), capture)
+  window.addEventListener('scroll', () => moving && aim(), capture)
   for (const name of ['pointerup', 'pointercancel', 'blur'])
     window.addEventListener(name, end, options)
   window.addEventListener(

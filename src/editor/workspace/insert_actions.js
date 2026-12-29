@@ -261,9 +261,20 @@ function moveLabel(node, owner, fx, index) {
   return node.name + ' → ' + name + gap
 }
 
+function afterAnchor(spot, here, node, pointer) {
+  if (spot.dataset.join) return spot.dataset.side === 'after'
+  // on a neighbouring panel only a swap would change the order.
+  if (spot.dataset.module) {
+    if (here.order[here.index - 1] === node) return true
+    if (here.order[here.index + 1] === node) return false
+  }
+  const rect = spot.getBoundingClientRect()
+  return pointer.clientX >= rect.left + rect.width / 2
+}
+
 function insertDrop(node, target, pointer) {
   const hit = target?.closest(
-    '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part]'
+    '[data-insert],[data-insert-gap],[data-lane],[data-new-lane],[data-join],[data-part],.module[data-module]'
   )
   if (!hit) return
   // releasing on the row and on its add button uses the same gap.
@@ -307,12 +318,12 @@ function insertDrop(node, target, pointer) {
     fx = owner?.fx || p.bus
     index = +keys.insertGap
     label = moveLabel(node, owner, chain.orderOf(p, fx), index)
-  } else if (keys.insert || keys.join) {
-    const anchor = get(keys.join || keys.insert)
+  } else if (keys.insert || keys.join || keys.module) {
+    const anchor = get(keys.join || keys.insert || keys.module)
     if (!anchor || node === anchor) return
+    if (keys.module && (!chain.reorderable(anchor) || chain.isMixer(anchor))) return
     const here = chain.locate(p, anchor)
-    const rect = spot.getBoundingClientRect()
-    const after = keys.join ? keys.side === 'after' : pointer.clientX >= rect.left + rect.width / 2
+    const after = afterAnchor(spot, here, node, pointer)
     targetPart = here.part
     fx = here.fx
     index = here.index + Number(after)
