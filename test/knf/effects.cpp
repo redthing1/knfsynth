@@ -302,8 +302,43 @@ void check_rise() {
   check_folded_energy(m, 19000, 19000, 100);
 }
 
+void check_ladder_drive(control_values m) {
+  m[param::cut] = 1000;
+  m[param::q] = 100;
+  m[param::push] = 15;
+  filter_state held;
+  std::array<float, 4096> note{};
+  note[0] = .02f;
+  held.run(m, 60, 48000, {note});
+
+  // push the input while it rings. after the level settles, the
+  // untouched note and the quieter one should still be in phase.
+  auto fixed = held;
+  std::array<float, 2048> reference{}, moved{};
+  fixed.run(m, 60, 48000, {reference});
+  m[param::push] += 12;
+  held.run(m, 60, 48000, {moved});
+  CHECK(*std::max_element(moved.end() - 256, moved.end()) > .05f);
+  for (unsigned i = 1536; i < moved.size(); ++i) {
+    CHECK(std::abs(moved[i] - signal::gain(-12) * reference[i]) < 1e-5);
+  }
+
+  // crossing onset repeatedly must not pump a fading hit back up.
+  m[param::cut] = 125;
+  filter_state quiet;
+  note.fill(0);
+  note[0] = .02f;
+  for (unsigned i = 0; i < 8; ++i) {
+    m[param::q] = i % 2 ? 91 : 89;
+    m[param::push] = i % 2 ? 7 : 25;
+    quiet.run(m, 60, 48000, {std::span(note).subspan(i * 512, 512)});
+  }
+  CHECK(std::ranges::all_of(note, [](float x) { return std::abs(x) < .001f; }));
+}
+
 void check_driven_ladder(module_kind kind) {
   auto m = defaults(kind);
+  check_ladder_drive(m);
   m[param::cut] = 2200;
   m[param::q] = 80;
   for (unsigned tap = 0; tap < 3; ++tap) {

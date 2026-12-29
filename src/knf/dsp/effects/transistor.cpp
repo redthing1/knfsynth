@@ -20,7 +20,7 @@ struct ladder {
   ladder(const control_values& m, double start) noexcept : path(m), junctions(m) {
     tap = ladder_tap(m);
 
-    const double drive_limit = junctions.drive * transistor_return::level * path.damping;
+    const double drive_limit = transistor_return::level * path.damping;
     headroom = drive_limit * drive_limit;
     if (std::max(start, m.feedback()) > catalog::resonance_onset) {
       pull = path.pull(junctions.cells);
@@ -146,6 +146,7 @@ void transistor_state::run(
     }
     return filter.amount ? solve<6>(filter, sides, points) : solve<4>(filter, sides, points);
   };
+  const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
     if (return_level != target) {
       if (return_level) {
@@ -162,6 +163,13 @@ void transistor_state::run(
       if (!pitch.connected()) {
         filter.tune(pitch.base);
       }
+    }
+
+    // on the coupled mode the cells move at a quarter of the clock.
+    const double motion_scale = 1 + filter.weight * (1 / transistor_return::squared - 1);
+    const bool ringing = filter.path.ring(*return_level) != 0;
+    for (unsigned i = 0; i < input.size(); ++i) {
+      level.approach(sides[i], ringing, motion_scale);
     }
     return oversample(*this, input, pitch, balance, step);
   };

@@ -10,6 +10,7 @@ namespace knf::dsp {
 template <std::size_t count> struct ladder_channel {
   oversampler_4x oversample;
   resonant_filter<count> circuit;
+  double drive{}, inverse_drive{};
 
   void clear_tiny_values() noexcept {
     oversample.clear_tiny_values();

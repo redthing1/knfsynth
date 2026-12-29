@@ -27,14 +27,12 @@ inline double peak(double x, pair_value y) noexcept {
 // the two ladders use the same input pair and junction law. their
 // wiring determines which voltage each junction sees.
 struct junctions {
-  double drive, cells, scale, knee;
+  double cells, scale;
   double input_loss = 1, depth = 0;
 
   explicit junctions(const control_values& m) noexcept {
-    drive = ladder_drive(m);
     cells = .2 + .01 * m.cells();
-    scale = drive * drive * cells * cells / 15;
-    knee = 4 / (drive * drive);
+    scale = cells * cells / 15;
   }
 
   // central differences underestimate the rate at a steep crossing.
@@ -44,8 +42,7 @@ struct junctions {
   Value slope(
       Value input, Value rate, Value curvature, double bend, double weight
   ) const noexcept {
-    const Value power =
-        knee + input * input + weight * rate * rate + .5 * curvature * curvature;
+    const Value power = 4 + input * input + weight * rate * rate + .5 * curvature * curvature;
     return rate * (1 + bend * input * curvature / power);
   }
 
@@ -60,9 +57,7 @@ struct junctions {
   // average the differential pair over a local ramp with triangular weights.
   // the second primitive is x * sqrt(x*x + 2.25) / 2. its divided difference
   // below stays accurate even at zero level and zero slope.
-  template <typename Value> Value excite(Value delta, Value gradient, Value loop) noexcept {
-    const Value x = drive * delta;
-    const Value slope = drive * gradient;
+  template <typename Value> Value excite(Value x, Value slope, Value loop) noexcept {
     const Value left = x - slope;
     const Value right = x + slope;
     const Value a = root(2.25 + left * left);
@@ -72,12 +67,73 @@ struct junctions {
     const Value numerator = 3 * product + slope * slope - 4 * x * x;
     const Value denominator = (a + c) * product;
     input_loss = peak(input_loss, denominator / numerator);
-    return delta * numerator / (denominator + loop * numerator);
+    return x * numerator / (denominator + loop * numerator);
   }
 
   filter_peaks peaks() const noexcept {
     const double cell_loss = (1 + 6 * depth) / (1 + depth);
     return {input_loss * input_loss - 1, cell_loss * cell_loss - 1};
+  }
+};
+
+// the capacitors store junction volts. a live input edit shouldn't
+// multiply the energy of an already ringing loop.
+struct input_gain {
+  double target, slew;
+
+  input_gain(const control_values& m, double rate) noexcept
+      : target(ladder_drive(m)), slew(signal::response_step(rate, 3)) {}
+
+  // the four cell drops move apart as the ladder rings. use their
+  // differences so even a large steady bias leaves the drive neutral.
+  static double motion(const auto& state) noexcept {
+    double power = 0;
+    for (unsigned i = 1; i < 4; ++i) {
+      const double difference = state[i] - state[i - 1];
+      power += difference * difference;
+    }
+    return power;
+  }
+
+  double next(double gain) const noexcept {
+    if (!gain || std::abs(target - gain) < 1e-10) {
+      return target;
+    }
+
+    // a relative step gives opposite edits reciprocal gain curves.
+    const double step = slew * (target - gain) / (target + gain);
+    return gain * (1 + step) / (1 - step);
+  }
+
+  void approach(auto& side, bool ringing, double motion_scale = 1.) const noexcept {
+    if (side.drive == target || side.circuit.sleeping()) {
+      return;
+    }
+
+    const double previous = side.drive;
+    side.drive = next(previous);
+    side.inverse_drive = 1 / side.drive;
+    if (!previous) {
+      return;
+    }
+
+    // in the linear region the state follows input gain. above .05 V
+    // of movement preserve the charge. only a self-sustaining loop
+    // may grow louder as drive falls.
+    constexpr double knee = .05 * .05;
+    auto& state = side.circuit.state;
+    const bool preserve = ringing || side.drive > previous;
+    const double weight = preserve ? motion_scale * motion(state) / knee : 0;
+    if (weight >= 1) {
+      return;
+    }
+
+    // interpolate inverse power so an edit and its reverse cancel.
+    const double ratio = side.drive / previous;
+    const double scale = ratio / std::sqrt(1 + weight * (ratio * ratio - 1));
+    for (auto& voltage : state) {
+      voltage *= scale;
+    }
   }
 };
 
@@ -90,8 +146,10 @@ std::array<double, n> solve(
   std::array<double, n> out;
   for (unsigned ch = 0; ch < n; ++ch) {
     const auto [x, slope, curvature] = input[ch];
-    auto state = std::span(sides[ch].circuit.state).template first<count>();
-    out[ch] = filter.step(state, x, slope, curvature);
+    auto& side = sides[ch];
+    auto state = std::span(side.circuit.state).template first<count>();
+    out[ch] = side.inverse_drive *
+              filter.step(state, x * side.drive, slope * side.drive, curvature * side.drive);
   }
   return out;
 }
@@ -112,7 +170,10 @@ std::array<double, 2> solve(
   const pair_value x{input[0].value, input[1].value};
   const pair_value slope{input[0].slope, input[1].slope};
   const pair_value curvature{input[0].curvature, input[1].curvature};
-  const auto y = filter.step(std::span(state), x, slope, curvature);
+  const pair_value drive{sides[0].drive, sides[1].drive};
+  const pair_value inverse{sides[0].inverse_drive, sides[1].inverse_drive};
+  const auto y =
+      inverse * filter.step(std::span(state), x * drive, slope * drive, curvature * drive);
   for (unsigned i = 0; i < count; ++i) {
     left[i] = state[i][0];
     right[i] = state[i][1];

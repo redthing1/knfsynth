@@ -109,8 +109,7 @@ struct ladder {
     // the small first capacitor can cross the knee in one substep.
     // predict its midpoint with a bounded input before closing the loop.
     const Value delta = input - feedback * state[3];
-    const Value voltage = junctions.drive * delta;
-    const Value guess = delta / driven_ladder::root(1 + voltage * voltage);
+    const Value guess = delta / driven_ladder::root(1 + delta * delta);
     const Value drop = predictor * (state[0] + g * (2 * guess + state[1]));
 
     const auto a = linearize(state[0], drop, 3);
@@ -166,7 +165,11 @@ void diode_state::run(
     }
     return driven_ladder::solve<4>(filter, sides, points);
   };
+  const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
+    for (unsigned i = 0; i < input.size(); ++i) {
+      level.approach(sides[i], filter.feedback > onset);
+    }
     return oversample(*this, input, pitch, balance, step);
   };
 
