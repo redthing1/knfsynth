@@ -274,6 +274,8 @@ function dials(m, big) {
       return ['wait', 'pitch', 'level', 'pan']
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
+    case 'rise':
+      return big ? ['cut', 'q', 'lift', 'key', 'mix'] : ['cut', 'q', 'lift', 'mix']
     case 'edge':
       return big ? ['cut', 'q', 'clip', 'key', 'mix'] : ['cut', 'q', 'clip', 'mix']
     case 'transistor':

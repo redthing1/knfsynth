@@ -87,7 +87,7 @@ function graph(path) {
       grid.x.length,
       read,
       (m) => {
-        const stage = math.filterStage(models.get(m), grid.hz, pitch, rate)
+        const stage = math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
         if (m === current.m) selected = responseLine(grid, stage.curve)
         return stage
       },

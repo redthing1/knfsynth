@@ -1,4 +1,5 @@
 import { response, filterDrag, probe, ringing } from './curve.js'
+import { liftHandle } from './lift.js'
 import { filterInput } from './input.js'
 import { filterEngines, fields, labels, carries } from '../../../knf/patch/catalog.js'
 import { group, select } from '../../fabric/controls.js'
@@ -57,6 +58,7 @@ function controls(m, big) {
   const single = (key) => choice(m, key, { arrows: false })
   const common = big ? [pair(m, 'trim')] : []
   if (m.kind === 'filter') return [single('type'), ...common]
+  if (m.kind === 'rise') return [pair(m, 'sense'), pair(m, big ? 'trim' : 'key')]
   if (m.kind === 'edge') {
     const type = choice(m, 'type', {
       group: true,
@@ -113,48 +115,54 @@ function exchanged(m, kind) {
 
 export function filterBody(m, big) {
   const g = canvas('Cutoff ↔ · Resonance ↕', 'filter')
-  const travel = m.driver && g.trace('fm-range')
-  if (travel) g.title += ' · FM range shaded'
+  const rise = m.kind === 'rise'
+  const travel = (m.driver || rise) && g.trace('fm-range')
+  if (travel) g.title += ' · Played cutoff shaded'
   const pitch = ringing(g)
   const base = g.trace('base-line')
   const area = g.trace('shade')
   const line = g.trace()
   const point = g.handle()
-  const inspect = probe(g)
-  const ghost = g.trace('other-filter')
   const cut = param(m, 'cut')
+  const lift = rise && liftHandle(g, m, cut)
+  const inspect = probe(g, lift)
+  const ghost = g.trace('other-filter')
   const resonance = param(m, 'q')
   const targets = incoming(editor.session.p, m.id)
   if (targets.length) tint(g, get(targets[0].from))
   let other, saved
-  function paint(controls, key = soundingPitch(part(m.id))) {
+  function paint(controls, key = soundingPitch(part(m.id)), played) {
     const rate = editor.audio?.sampleRate || 48000
     const model = { kind: m.kind }
     for (const k of fields[m.kind]) {
       model[k] = k === 'on' ? 1 : signal(m, k, controls)
       if (other && carries(m.kind, other.kind, k)) other[k] = model[k]
     }
-    const { path, tuning } = response(model, key, rate, cut, inspect)
+    const { path, tuning } = response(model, key, rate, cut, inspect, played)
     if (other) ghost(response(other, key, rate, cut).path)
     if (!controls) saved = path
     base(controls ? saved : '')
     line(path)
     area(fill(path))
-    point(cut.fraction(), 0.91 - 0.82 * resonance.fraction())
+    const height = 0.91 - 0.82 * resonance.fraction()
+    point(cut.fraction(), height)
     g.text(pitch(cut, tuning))
+    if (lift) lift.draw(rate, height)
   }
-  plotField(g, m, () => 'cut')
+  plotField(g, m, (q) => (lift && lift.hit(q) ? 'lift' : 'cut'))
   drag(
     g,
     'Shape filter',
-    (start) => filterDrag({ m, cut, q: resonance }, start),
+    (start) =>
+      lift && lift.hit(start) ? lift.move() : filterDrag({ m, cut, q: resonance }, start),
     (point, move) => move(point)
   )
   live(g, () => paint(null))
   activePlot(g, m, (info) => {
-    if (targets.length || val(m, 'key')) paint(info?.controls, soundingPitch(part(m.id), info))
-    if (!travel) return
     const range = info?.cutoff?.[m.id]
+    if (rise || targets.length || val(m, 'key'))
+      paint(info?.controls, soundingPitch(part(m.id), info), range)
+    if (!travel) return
     if (!range || range.low >= range.high) return travel('')
     const rate = editor.audio?.sampleRate || 48000
     const x = (value) => (360 * cut.fraction(value * rate)).toFixed(2)

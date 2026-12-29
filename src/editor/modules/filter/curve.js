@@ -33,10 +33,11 @@ export function responseLine(grid, values) {
   return grid.x.at(-1) < 1 ? path + 'V102' : path
 }
 
-export function response(model, key, rate, cut, inspect) {
+export function response(model, key, rate, cut, inspect, played) {
   const tuning = math.filterPitches(model, key, rate)
-  const grid = frequencyGrid(cut, [tuning], rate, 148)
-  const levels = math.filterCurve(model, grid.hz, key, rate)
+  const peak = played?.damping ? { cutoff: played.high * rate } : tuning
+  const grid = frequencyGrid(cut, [peak], rate, 148)
+  const levels = math.filterCurve(model, grid.hz, key, rate, played)
   inspect?.(grid, levels)
   return { path: responseLine(grid, levels), tuning }
 }
@@ -80,12 +81,18 @@ export function filterDrag({ m, cut, q }, start) {
   }
 }
 
-export function probe(plot) {
+export function probe(plot, handle) {
   const mark = plot.trace('reading')
   const value = span('probe-gain')
   plot.append(value)
-  let grid, levels, x
+  let grid, levels, x, over
   function paint() {
+    if (over) {
+      value.hidden = false
+      value.classList.toggle('left', x > 0.6)
+      value.textContent = handle.text()
+      return mark('')
+    }
     const hidden = x == null || !grid || x > grid.x.at(-1)
     value.hidden = hidden
     if (hidden) return mark('')
@@ -102,10 +109,15 @@ export function probe(plot) {
   plot.addEventListener('pointermove', (e) => {
     const rect = plot.getBoundingClientRect()
     x = e.buttons ? null : (e.clientX - rect.left) / rect.width
+    over =
+      x !== null &&
+      handle &&
+      handle.hit({ x, y: (e.clientY - rect.top) / rect.height, w: rect.width, h: rect.height })
     paint()
   })
   const hide = () => {
     x = null
+    over = false
     paint()
   }
   plot.addEventListener('pointerleave', hide)

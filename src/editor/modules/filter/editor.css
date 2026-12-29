@@ -73,7 +73,16 @@
   opacity: 0.135;
   stroke: none;
 }
-@container (width < 217px) {
+.plot .lift-bar {
+  stroke: var(--knf-gold);
+  stroke-width: 1;
+}
+.plot .node.lift-end {
+  background: var(--knf-gold);
+  border-color: var(--knf-panel);
+  border-radius: 1px;
+}
+@container (width < 252px) {
   .knf .filter-engines > .kf-group {
     display: none;
   }
@@ -82,7 +91,7 @@
     --knf-button: 18px;
   }
 }
-@container (width >= 217px) {
+@container (width >= 252px) {
   .knf .filter-engines > .kf-select {
     display: none;
   }
@@ -124,7 +133,10 @@
 @container editors (width >= 715px) and (height >= 396px) {
   .board:has(.combined-response) {
     height: max-content;
-    grid-auto-rows: minmax(min-content, clamp(var(--one-editor), (100cqh - var(--knf-gap)) * 0.5, 388px));
+    grid-auto-rows: minmax(
+      min-content,
+      clamp(var(--one-editor), (100cqh - var(--knf-gap)) * 0.5, 388px)
+    );
   }
   .board > .module.combined-response,
   .board > .combined-response:not(.series) + .parallel {
