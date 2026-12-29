@@ -95,16 +95,22 @@ struct table_workspace {
     auto& lanes = selected ? (moved ? group : primary) : full;
     auto& entry = lanes[slot];
     auto* data = samples.data() + start * quantum;
+
+    // matching keys can pair the selected rows during the attack. wait
+    // until the next slice to spend a full row on a sustained chord.
+    unsigned demand = 0;
     if (entry.last != path) {
-      // previous demand predicts cost. reuse always requires an exact match.
-      entry.ready = entry.uses * taps >= level.length + level.length / 3;
-      entry.last = path;
-      entry.uses = 0;
-      if (entry.ready) {
-        prepare(data, level, width);
-      }
+      demand = entry.uses;
+      entry = {path};
+    } else if constexpr (selected) {
+      demand = entry.uses + 1;
     }
     ++entry.uses;
+
+    if (!entry.ready && demand * taps >= level.length + level.length / 3) {
+      prepare(data, level, width);
+      entry.ready = true;
+    }
     return entry.ready ? period{data, width} : period{};
   }
 };

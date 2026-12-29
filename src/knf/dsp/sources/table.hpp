@@ -55,6 +55,9 @@ class table_scan {
   // use the same interval, polynomial and crossfades for both phases.
   // their windows stay independent up to the final width mix.
   template <bool selected, std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  [[gnu::always_inline]]
+#endif
   static cycle_windows<n> read(
       const wavetable::interval& span, std::array<unsigned, n> offset, double mix
   ) noexcept {
@@ -121,6 +124,13 @@ class table_scan {
     }
   };
 
+  template <std::size_t n>
+  static cycle_windows<n> mix_odd(
+      const cycle_windows<n>& here, const cycle_windows<n>& opposite, float odd
+  ) noexcept {
+    return here.add(here, -std::abs(odd)).add(opposite, -odd);
+  }
+
   template <bool held, bool selected = false, std::size_t n>
 #if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
   [[gnu::always_inline]]
@@ -148,7 +158,7 @@ class table_scan {
         i = i < start + half ? i + half : i - half;
       }
       const auto other = window<selected>(offset, p);
-      samples = samples.add(samples, -std::abs(balance)).add(other, -balance);
+      samples = mix_odd(samples, other, balance);
     }
 
     std::array<double, n> result;
@@ -313,11 +323,11 @@ public:
   outputs stream(
       const table_scan* group, unsigned frame, double main, double side, double spread
   ) noexcept {
-    const auto time = warp(frame).project<n>(main, side);
-    if (!group) {
-      return {read_period<n>(frame, time, spread), 0};
+    if (group) {
+      return paired<n>(*group, frame, main, side, spread);
     }
-    return paired<n>(*group, frame, time, spread);
+    const auto time = warp(frame).project<n>(main, side);
+    return {read_period<n>(frame, time, spread), 0};
   }
 
   outputs render(unsigned frame, double main, double side = 0, double spread = 0) noexcept {
@@ -354,6 +364,33 @@ private:
     std::copy_n(start, guard, start + length);
   }
 
+  template <bool selected>
+  void write_periods(
+      float* data, const wavetable::band& level, unsigned width, unsigned frames
+  ) noexcept {
+    const unsigned half = level.length / 2;
+    for (unsigned frame = 0; frame < frames; ++frame) {
+      const auto p = at(frame);
+      auto* start = data + width * frame + wavetable::guard;
+      const float amount = float(p.odd);
+      if (!amount || half % cycle_kernel::size) {
+        materialize<selected>({start, level.length}, level.offset, p);
+        finish_cycle(start, level.length, amount);
+        continue;
+      }
+
+      // read opposite windows together and apply the balance before either
+      // leaves the registers. the shortest band has a partial window per half.
+      for (unsigned i = 0; i < half; i += cycle_kernel::size) {
+        const auto first = level.offset + i;
+        const auto [a, b] = window<selected>(std::array{first, first + half}, p).split();
+        mix_odd(a, b, amount).store(start + i);
+        mix_odd(b, a, amount).store(start + half + i);
+      }
+      finish_cycle(start, level.length, 0);
+    }
+  }
+
   unsigned taps(bool stereo) const noexcept {
     return cycle_kernel::size * (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
   }
@@ -368,13 +405,7 @@ private:
     const auto prepare = [&](float* data, const wavetable::band& level, unsigned width) {
       // walking a copy leaves the main bands at the beginning of their ramp.
       auto cursor = *this;
-      for (unsigned i = 0; i < frames; ++i) {
-        const auto p = cursor.at(i);
-        auto* start = data + wavetable::guard;
-        cursor.materialize<selected>({start, level.length}, level.offset, p);
-        finish_cycle(start, level.length, float(p.odd));
-        data += width;
-      }
+      cursor.write_periods<selected>(data, level, width, frames);
     };
     return workspace.read<selected>(waves, output, slot, path, demand, prepare);
   }
@@ -508,6 +539,10 @@ private:
   }
 
   template <std::size_t n>
+#if defined(NDEBUG) && __has_cpp_attribute(gnu::always_inline)
+  // keep both projected clocks and their gains in the caller.
+  [[gnu::always_inline]]
+#endif
   double read_period(
       unsigned frame, const table_warp::projection& p, double spread
   ) const noexcept {
@@ -526,8 +561,9 @@ private:
 
   template <std::size_t n>
   outputs paired(
-      const table_scan& other, unsigned frame, const table_warp::projection& p, double spread
+      const table_scan& other, unsigned frame, double main, double side, double spread
   ) noexcept {
+    const auto p = warp(frame).project<n>(main, side);
     const auto phase = phases<n>(p);
     const auto whole = single_period() ? read_period<n>(frame, p, spread)
                                        : evaluate<n, lookup::full>(frame, p, spread).full;

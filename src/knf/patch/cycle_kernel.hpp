@@ -36,13 +36,20 @@ public:
   static cycle_windows load(const float* samples, const offsets& at = {}) noexcept {
     cycle_windows v;
     for (unsigned k = 0; k < n; ++k) {
-      std::memcpy(v.data + k * stride, samples + at[k], stride * sizeof(group));
+      // load one unaligned vector at a time to avoid spilling whole windows.
+      for (unsigned i = 0; i < stride; ++i) {
+        std::memcpy(v.data + k * stride + i, samples + at[k] + lanes * i, sizeof(group));
+      }
     }
     return v;
   }
 
   void store(float* samples) const noexcept {
     std::memcpy(samples, data, sizeof(data));
+  }
+
+  std::array<cycle_windows<1>, n> split() const noexcept {
+    return std::bit_cast<std::array<cycle_windows<1>, n>>(data);
   }
 
   static cycle_windows unpack(const std::int16_t* samples, const offsets& at) noexcept {
@@ -86,8 +93,15 @@ public:
     for (unsigned i = 0; i < half; ++i) {
       halves[i] = kernel.data[i] * samples[i] + kernel.data[half + i] * samples[half + i];
     }
+#if defined(__clang__) || defined(__GNUC__)
+    using pair = float __attribute__((vector_size(8)));
+    const auto [lo, hi] = std::bit_cast<std::array<pair, 2>>(halves);
+    const auto sum = lo + hi;
+    return double(sum[0]) + sum[1];
+#else
     const auto pair = std::bit_cast<std::array<float, 4>>(halves);
     return double(pair[0] + pair[2]) + (pair[1] + pair[3]);
+#endif
   }
 };
 

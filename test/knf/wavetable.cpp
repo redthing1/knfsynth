@@ -319,6 +319,7 @@ void stacked_scan() {
     const member_shift shift{.lane = .4, .read = read, .slot = table_workspace::slots - 1};
     for (unsigned block = 0; block < 3; ++block) {
       const unsigned count = block == 2 ? 23 : quantum;
+      bool paired = false;
       for (unsigned note = 0; note < 12; ++note) {
         // the highest members cross the first bandwidth boundary.
         const double step = .001 + .00025 * note;
@@ -336,11 +337,15 @@ void stacked_scan() {
           other.read = table_output::group;
           moved.x = .81 - .07 * block;
           moved.y = .67;
-          if (note == 1) {
+          const bool same_warp = note != 1;
+          if (!same_warp) {
             moved.warp.amount = .2;
           }
           table_scan::scratch extra;
           table_scan group(m, slice, pitch, other, moved, &extra, workspace.get());
+          const bool stream = shared.can_stream({&group});
+          CHECK(!stream || same_warp);
+          paired = paired || stream;
           for (unsigned i = 0; i < count; ++i) {
             const double phase = signal::fraction(.051 * i + .13 * note);
             const double side = .71 - phase;
@@ -350,14 +355,26 @@ void stacked_scan() {
             CHECK(pair.main.full == main.full);
             CHECK(pair.main.selected == main.selected);
             CHECK(pair.moved == group.render(i, phase, side, width).selected);
+            if (stream) {
+              const auto joined =
+                  width ? shared.stream<2>(&group, i, phase, signal::fraction(side), width)
+                        : shared.stream<1>(&group, i, phase, 0, 0);
+              CHECK(joined.full == main.full + pair.moved);
+              CHECK(joined.selected == pair.moved);
+            }
           }
         }
         compare_scan(reference, shared, storage, count, note);
       }
+
+      // the detached bands can share during the attack, before the full row is ready.
+      CHECK(paired == (read == table_output::remainder));
+      if (block) {
+        CHECK(workspace->full[shift.slot].ready);
+      }
+      CHECK(workspace->primary[shift.slot].ready == (read != table_output::all));
+      CHECK(workspace->group[shift.slot].ready == (read != table_output::all));
     }
-    CHECK(workspace->full[shift.slot].ready);
-    CHECK(workspace->primary[shift.slot].ready == (read != table_output::all));
-    CHECK(workspace->group[shift.slot].ready == (read != table_output::all));
   }
 }
 
