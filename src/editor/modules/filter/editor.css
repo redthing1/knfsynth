@@ -129,6 +129,10 @@
   padding: 1px;
 }
 
+.knf .filter-editor .boost-range .kf-group {
+  flex: 1;
+  min-width: 0;
+}
 .knf .filter-editor .ladder-output .segment {
   padding: 0;
 }

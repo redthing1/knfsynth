@@ -95,8 +95,14 @@ function controls(m, big) {
     const poles = namedStops(m, 'poles', outputs)
     poles.classList.add('ladder-output')
     const cells = fields[m.kind].includes('cells') ? [metered(m, 'cells')] : []
-    const bass = big ? [] : [pair(m, 'bass')]
-    return [poles, metered(m), ...cells, ...bass, ...common]
+    const range = namedStops(m, 'bassFocus', [
+      { name: 'Full range', text: 'Full' },
+      { name: 'Lows only', text: 'Lows' }
+    ])
+    const boost = big
+      ? [row('pair boost-range', span('pair-name', 'Boost'), range)]
+      : [pair(m, 'bass'), range]
+    return [poles, metered(m), ...cells, ...boost, ...common]
   }
   return [
     namedStops(m, 'morph', ['Low', 'Mid', 'High']),
