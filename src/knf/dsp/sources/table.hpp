@@ -226,6 +226,32 @@ public:
     }
   }
 
+  // the projected clock visits the nominal pass after all direct reads.
+  // lookahead can run past this slice's shared rows.
+  void nominal() noexcept {
+    sweep = nullptr;
+    if (direct.stride) {
+      direct = {};
+    }
+    periods = {};
+  }
+
+  // when no other scans or bends are active the period is all we need.
+  bool plain(unsigned frame) const noexcept {
+    return direct.data && !warp.amount(frame) && output == table_output::all;
+  }
+
+  double fixed(double phase) const noexcept {
+    const auto& pass = pitch.nominal;
+    const std::array at{phase};
+    const double a = sample<true>(*pass.band, at, {})[0];
+    if (!pass.blend) {
+      return a;
+    }
+    const double b = sample<true>(pass.band[-1], at, {})[0];
+    return a + pass.blend * (b - a);
+  }
+
   // after playback, each reset revisits one frame at many phases. reuse the
   // scratch period until the next reset. static and shared reads stay ready.
   void hold(scratch& samples, unsigned frame, unsigned reads, bool stereo) noexcept {

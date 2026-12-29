@@ -102,6 +102,14 @@ public:
     nominal = choose(band, blend);
   }
 
+  double highest() const noexcept {
+    const double count = std::min(nominal.band->harmonics, waves.bandwidth());
+    if (!warp.amount) {
+      return count;
+    }
+    return count * (1 + std::abs(warp.amount)) + 3 * std::ceil(warp.bends);
+  }
+
   void track(const table_motion& path, double main, double side) noexcept {
     const unsigned maximum = std::min(nominal.band->harmonics, waves.bandwidth());
     if (!path.peak || maximum <= 1) {

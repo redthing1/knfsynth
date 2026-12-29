@@ -2,6 +2,7 @@
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/table.hpp"
 #include "knf/math/fft.hpp"
 
 #include <array>
@@ -63,7 +64,8 @@ void check_cycle(
     pulse_spectrum pulses;
     const oscillator_frame frame{
         .harmonics = m.kind() == module_kind::wave ? &harmonics : nullptr,
-        .pulses = m.kind() == module_kind::pulse ? &pulses : nullptr
+        .pulses = m.kind() == module_kind::pulse ? &pulses : nullptr,
+        .table = {.read = upper ? table_output::split : table_output::all}
     };
     spectrum played{}, detail{};
     for (unsigned start = 0; start < 2 * size; start += quantum) {
@@ -92,6 +94,35 @@ void check_cycle(
       compare(detail, *upper, turns);
     }
   }
+}
+
+void warped_table() {
+  constexpr unsigned turns = 45;
+  constexpr double step = double(turns) / size;
+  wavetable::point cycle;
+  for (unsigned i = 0; i < cycle.samples.size(); ++i) {
+    const double t = signal::tau * i / cycle.samples.size();
+    cycle.samples[i] = float(
+        .36 * std::sin(t) + .17 * std::cos(3 * t) + .36 * std::sin(7 * t) +
+        .10 * std::cos(9 * t)
+    );
+  }
+  const std::array rows{wavetable::row{0, {&cycle, 1}}};
+  const auto drawing = make_drawing(wavetable(rows, table_mode::linear, nullptr, {6, 8}));
+  auto m = defaults(module_kind::table);
+  m[param::warp] = 38;
+  m[param::warp_focus] = 24;
+  m[param::warp_bends] = 1.5;
+  m[param::width] = 0;
+
+  table_position position;
+  table_bands bands({m, drawing}, step);
+  table_scan scan(
+      m, {rate, rate * step, 0, quantum}, bands, {.read = table_output::split}, position
+  );
+  const auto full = reference([&](double phase) { return scan.render(0, phase).full; });
+  const auto upper = reference([&](double phase) { return scan.render(0, phase).selected; });
+  check_cycle({m, drawing}, turns, full, &upper);
 }
 
 void swept_pulse() {
@@ -148,6 +179,7 @@ void split_harmonics() {
 } // namespace
 
 void check_projected_cycle() {
+  warped_table();
   swept_pulse();
   split_harmonics();
   const auto m = defaults(module_kind::formant);

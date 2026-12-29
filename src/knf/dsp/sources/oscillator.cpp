@@ -185,15 +185,34 @@ void oscillator_state::render(
   if (kind == module_kind::table) {
     const table_tuning tuning{rates, clock_only, trace};
     table_voice voice(model, slice, tuning, shift, position, table);
+    const bool split = shift.read == table_output::split;
+    std::array<phase_sample, quantum> samples;
     for (unsigned i = 0; i < slice.frames; ++i) {
       const auto sample = tick(i);
-      if (!clock_only) {
-        const auto frame = voice.read(i, sample.main, sample.side);
-        out.audio[i] = float(frame.full * sample.ring);
-        if (shift.read == table_output::split) {
-          out.detail[i] = float(frame.selected * sample.ring);
-        }
+      if (clock_only) {
+        continue;
       }
+      double weight = sample.ring;
+      if (projector) {
+        samples[i] = sample;
+        weight *= projector->direct(i);
+      }
+      const auto frame =
+          weight ? voice.read(i, sample.main, sample.side) : table_scan::outputs{};
+      out.audio[i] = float(frame.full * weight);
+      if (split) {
+        out.detail[i] = float(frame.selected * weight);
+      }
+    }
+    if (projector && !clock_only) {
+      const projected_cycle::voice send{projector, shift.level, shift.pan, 1.};
+      const auto played = std::span(samples).first(slice.frames);
+      if (split) {
+        voice.project<true>(send, played, rates, shift.phase.step);
+      } else {
+        voice.project<false>(send, played, rates, shift.phase.step);
+      }
+      return;
     }
     return finish([&](unsigned i, const sync_jump& change) {
       return voice.difference(i, change);

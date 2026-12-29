@@ -338,15 +338,26 @@ void stacked_scan() {
 void detached_warp(const drawing_data& drawing) {
   // detach a band while sweeping warp. the new head starts at the target
   // warp and must not jump back to the main ramp on the next host call.
-  const auto render = [&](unsigned block) {
+  const auto render = [&](unsigned block, bool driven) {
     auto m = defaults(module_kind::table);
     m[param::clock] = 3;
     m[param::group_clock] = follow_scan;
+    source_input input;
+    const auto driver = [&](unsigned start) {
+      input.clear(quantum);
+      for (unsigned i = 0; i < quantum; ++i) {
+        input.phase[i] = float(.33 * std::sin(signal::tau * 3 * (start + i) / quantum));
+      }
+      return driven ? &input : nullptr;
+    };
+    if (driven) {
+      m[param::width] = 60;
+    }
     table_heads heads;
     oscillator_bank bank;
     source_output out{};
     const render_slice start{48000, 441, 0, quantum};
-    table_reader(start, nullptr).render(heads, bank, {m, drawing}, out);
+    table_reader(start, driver(0)).render(heads, bank, {m, drawing}, out, true);
 
     m[param::warp] = 91;
     m[param::warp_bends] = 3.75;
@@ -357,16 +368,18 @@ void detached_warp(const drawing_data& drawing) {
     for (unsigned i = 0; i < quantum; i += block) {
       const auto n = std::min(block, quantum - i);
       const render_slice time{48000, 441, (quantum + i) / 48., n, i, quantum - i - n};
-      table_reader(time, nullptr).render(heads, bank, {m, drawing}, out, true);
+      table_reader(time, driver(i)).render(heads, bank, {m, drawing}, out, true);
       std::copy_n(out.detail.begin(), n, result.begin() + i);
     }
     return result;
   };
 
-  const auto whole = render(quantum);
-  const auto split = render(7);
-  for (unsigned i = 0; i < quantum; ++i) {
-    CHECK(std::abs(whole[i] - split[i]) < 1e-7);
+  for (bool driven : {false, true}) {
+    const auto whole = render(quantum, driven);
+    const auto split = render(7, driven);
+    for (unsigned i = 0; i < quantum; ++i) {
+      CHECK(std::abs(whole[i] - split[i]) < 1e-7);
+    }
   }
 }
 

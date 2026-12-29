@@ -3,6 +3,7 @@
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace knf::dsp {
@@ -24,37 +25,52 @@ struct phase_arc {
     return left + u * ((right - left) + (u - 1) * bend);
   }
 
-  // use two or three gauss-legendre points. bound the number of turns
-  // of its highest partial, including a possible reversal inside this arc.
-  cycle_moment smooth(double upper, const auto& wave) const noexcept {
+  // integrate against 1 and (2u-1). all outputs on this clock share the
+  // same gauss-legendre points, including the two sides of a band split.
+  template <unsigned channels> auto smooth(double upper, const auto& wave) const noexcept {
+    using result = std::array<cycle_moment, channels>;
+    const auto read = [&](double u) { return wave(signal::fraction(at(u)), u); };
+
+    // bound the advance of the top partial, including possible reversals.
     const double turns = upper * (std::abs(right - left) + std::abs(bend));
-    const auto read = [&](double u) { return wave(signal::fraction(at(u))); };
     if (turns < .28) {
       constexpr double offset = .28867513459481287;
-      const double a = read(.5 - offset), b = read(.5 + offset);
-      return {.5 * (a + b), offset * (b - a)};
+      const auto a = read(.5 - offset), b = read(.5 + offset);
+      result sum;
+      for (unsigned k = 0; k < channels; ++k) {
+        sum[k] = {.5 * (a[k] + b[k]), offset * (b[k] - a[k])};
+      }
+      return sum;
     }
 
-    constexpr double offset = .3872983346207417;
     const auto piece = [&](double centre, double width) {
-      const double a = read(centre - offset * width), b = read(centre),
-                   c = read(centre + offset * width);
-      return cycle_moment{(5 * (a + c) + 8 * b) / 18, (5 * offset / 9) * (c - a)};
+      constexpr double offset = .3872983346207417;
+      const auto a = read(centre - offset * width);
+      const auto b = read(centre);
+      const auto c = read(centre + offset * width);
+      result sum;
+      for (unsigned k = 0; k < channels; ++k) {
+        sum[k] = {(5 * (a[k] + c[k]) + 8 * b[k]) / 18, (5 * offset / 9) * (c[k] - a[k])};
+      }
+      return sum;
     };
     constexpr double span = .68;
     if (turns < span) {
       return piece(.5, 1.);
     }
 
-    // when moments are combined, recenter the tilt on the original interval.
+    // recenter the tilt on the original interval.
     const unsigned count = 1 + unsigned(std::min(7., turns / span));
     const double width = 1. / count;
-    cycle_moment sum{};
+    result sum{};
     for (unsigned j = 0; j < count; ++j) {
       const double t = (j + .5) * width;
-      const auto [area, tilt] = piece(t, width);
-      sum.area += width * area;
-      sum.tilt += width * ((2 * t - 1) * area + width * tilt);
+      const auto point = piece(t, width);
+      for (unsigned k = 0; k < channels; ++k) {
+        const auto [area, tilt] = point[k];
+        sum[k].area += width * area;
+        sum[k].tilt += width * ((2 * t - 1) * area + width * tilt);
+      }
     }
     return sum;
   }

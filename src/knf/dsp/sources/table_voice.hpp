@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/sources/table.hpp"
+#include "knf/dsp/sources/voice.hpp"
 
 namespace knf::dsp {
 
@@ -102,6 +103,15 @@ class table_voice {
       }
     }
 
+    void nominal() noexcept {
+      primary->nominal();
+      for (auto* scan : {heads.group, heads.home, heads.group_home}) {
+        if (scan) {
+          scan->nominal();
+        }
+      }
+    }
+
     void hold(unsigned i, bool stereo) noexcept {
       primary->hold(storage, i, sync_jump::probe_reads, stereo);
       if (moved) {
@@ -164,6 +174,58 @@ public:
       return mix(value, older.read(table, i, main, side, spread), table.fade(i));
     }
     return value;
+  }
+
+  template <bool split>
+  void project(
+      const projected_cycle::voice& send,
+      std::span<const phase_sample> samples,
+      oscillator_rates rates,
+      double phase_step
+  ) noexcept {
+    current.nominal();
+    double upper = current.bands->highest();
+    if (table.older) {
+      older.nominal();
+      upper = std::max(upper, older.bands->highest());
+    }
+
+    const bool alone = !table.older && !table.group && !current.heads.home;
+    for (unsigned i = 0; i < samples.size(); ++i) {
+      if (!send.cycle->active(i)) {
+        continue;
+      }
+      const unsigned frame = i + unsigned(send.cycle->advance(i) + .5);
+      current.hold(frame, spread > 0);
+      if (table.older && table.fade(frame) > 0) {
+        older.hold(frame, spread > 0);
+      }
+
+      const auto& sample = samples[i];
+      const double offset = sample.side - sample.main;
+      const double slip = rates.side_rate - rates.step;
+      if constexpr (!split) {
+        if (alone && current.primary->plain(frame)) {
+          const auto& scan = *current.primary;
+          send.together<false>(
+              i, sample.main, rates.step + phase_step, upper, [&](double p, double t) {
+                double a = scan.fixed(p);
+                if (spread) {
+                  const double b = scan.fixed(signal::fraction(p + offset + t * slip));
+                  a += .5 * spread * (b - a);
+                }
+                return outputs{a, 0};
+              }
+          );
+          continue;
+        }
+      }
+      send.together<split>(
+          i, sample.main, rates.step + phase_step, upper, [&](double p, double t) {
+            return read(frame, p, p + offset + t * slip);
+          }
+      );
+    }
   }
 
   sync_delta difference(unsigned i, const sync_jump& change) noexcept {

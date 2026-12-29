@@ -134,7 +134,7 @@ void projected_cycle::prepare(
     phase_projection& state,
     std::span<const phase_motion> motion,
     projection_band band,
-    phase_projection::tail* split
+    bool split
 ) noexcept {
   if (motion.empty()) {
     if (state.power || state.fill || state.last) {
@@ -142,10 +142,13 @@ void projected_cycle::prepare(
     }
     return;
   }
-  detail = split;
+  if (state.split != split) {
+    state.detail = {};
+    state.split = split;
+  }
   for (unsigned i = 0; i < motion.size(); ++i) {
     frames[i].trace(state, motion[i].increment, band);
-    if (detail && frames[i].active) {
+    if (split && frames[i].active) {
       frames[i].detail = {};
       frames[i].detail_side = {};
     }
@@ -367,8 +370,8 @@ void projected_cycle::finish(
     }
   };
   render(state.full, out.audio, out.side, &frame::audio, &frame::side);
-  if (detail) {
-    render(*detail, out.detail, out.detail_side, &frame::detail, &frame::detail_side);
+  if (state.split) {
+    render(state.detail, out.detail, out.detail_side, &frame::detail, &frame::detail_side);
   }
 }
 

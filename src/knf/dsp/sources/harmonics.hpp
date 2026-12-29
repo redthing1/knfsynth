@@ -31,7 +31,6 @@ struct harmonic_state {
   };
 
   band lower, upper;
-  phase_projection::tail detail;
   static constexpr unsigned unset = limits::harmonics + 1;
   unsigned partition{unset};
 

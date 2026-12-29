@@ -3,6 +3,7 @@
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/pulse.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/table_bands.hpp"
 
 #include <algorithm>
 #include <cassert>
@@ -297,9 +298,9 @@ void oscillator_bank::render(
   const auto predict = [&](projection_band band) {
     // sync already supplies a fractional path and its own reconstruction.
     const auto path = input && input->synced ? std::span<const phase_motion>{} : speed;
-    projected.prepare(projection, path, band, wave ? &wave->detail : nullptr);
+    projected.prepare(projection, path, band, wave || read == table_output::split);
   };
-  if (wave || m.kind() == module_kind::formant) {
+  if (wave || m.kind() == module_kind::formant || m.kind() == module_kind::table) {
     projection_band band;
     if (!speed.empty()) {
       const oscillator_rates rates(m, base);
@@ -309,6 +310,8 @@ void oscillator_bank::render(
             m, drawing_as<harmonic_frames>(model.drawing), harmonic_state::count(rates.step)
         );
         band.partials = std::max(1u, wave->last);
+      } else if (m.kind() == module_kind::table) {
+        band.partials = table_bands(model, rates.side_rate).highest();
       } else {
         const formant_packet packet(m, rates.step * slice.rate, rates.side_rate);
         band.partials = packet.top();

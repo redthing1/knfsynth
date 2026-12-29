@@ -34,7 +34,8 @@ struct phase_projection {
     line audio{}, side{};
   };
 
-  tail full;
+  tail full, detail;
+  bool split{};
   double last{}, prior{}, power{}, product{}, total{};
   unsigned fill{};
 };
@@ -58,7 +59,6 @@ class projected_cycle {
   };
 
   std::array<frame, quantum> frames;
-  phase_projection::tail* detail{};
   bool enabled{};
   unsigned horizon;
 
@@ -71,13 +71,19 @@ public:
 
   // the projected interval lies ahead of the clock. read the same point
   // on each control ramp, stopping at its last known target.
+  double advance(unsigned i) const noexcept {
+    return frames[i].mix * std::min(double(horizon - i), phase_projection::radius - .5);
+  }
+
   double control(ramp value, unsigned i) const noexcept {
     if (!value.step) {
       return value.start;
     }
-    const double lead =
-        frames[i].mix * std::min(double(horizon - i), phase_projection::radius - .5);
-    return value(i) + lead * value.step;
+    return value(i) + advance(i) * value.step;
+  }
+
+  bool active(unsigned i) const noexcept {
+    return frames[i].active;
   }
 
   double direct(unsigned i) const noexcept {
@@ -94,7 +100,23 @@ public:
         unsigned i, double phase, double rate, double weight, double upper, const auto& wave
     ) const noexcept {
       return add<selected>(i, phase, rate, weight, [&](phase_arc path) {
-        return path.smooth(upper, wave);
+        return path.smooth<1>(upper, [&](double p, double) { return std::array{wave(p)}; })[0];
+      });
+    }
+
+    // the two clocks receive the same deviation. their unmodulated
+    // difference advances continuously between quadrature points.
+    template <bool split>
+    void together(
+        unsigned i, double phase, double rate, double upper, const auto& read
+    ) const noexcept {
+      accumulate<split>(i, phase, rate, 1., [&](phase_arc path, unsigned j) {
+        const auto points = path.smooth<split ? 2 : 1>(upper, [&](double p, double u) {
+          const double t = phase_projection::radius - 1 + (j + u) / divisions;
+          const auto [full, band] = read(p, t);
+          return std::array{full, band};
+        });
+        return outputs{points.front(), points.back()};
       });
     }
 
@@ -106,8 +128,22 @@ public:
     ) const noexcept;
 
   private:
+    struct outputs {
+      moment full, band;
+    };
+
     template <bool selected = false>
     double add(
+        unsigned i, double p, double rate, double weight, const auto& integrate
+    ) const noexcept {
+      return accumulate<selected>(i, p, rate, weight, [&](phase_arc path, unsigned) {
+        const auto point = integrate(path);
+        return outputs{point, point};
+      });
+    }
+
+    template <bool selected>
+    double accumulate(
         unsigned i, double p, double rate, double weight, const auto& integrate
     ) const noexcept {
       auto& frame = cycle->frames[i];
@@ -121,12 +157,12 @@ public:
       double left = origin + frame.points[0];
       for (unsigned j = 0; j < divisions; ++j) {
         const double right = origin + double(j + 1) / divisions * rate + frame.points[j + 1];
-        const auto point = integrate(phase_arc{left, right, frame.bends[j]});
+        const auto [point, band] = integrate(phase_arc{left, right, frame.bends[j]}, j);
         frame.audio[j].add(point, centre);
         frame.side[j].add(point, side);
         if constexpr (selected) {
-          frame.detail[j].add(point, centre);
-          frame.detail_side[j].add(point, side);
+          frame.detail[j].add(band, centre);
+          frame.detail_side[j].add(band, side);
         }
         left = right;
       }
@@ -135,10 +171,7 @@ public:
   };
 
   void prepare(
-      phase_projection&,
-      std::span<const phase_motion>,
-      projection_band,
-      phase_projection::tail* split = nullptr
+      phase_projection&, std::span<const phase_motion>, projection_band, bool split = false
   ) noexcept;
   void finish(
       phase_projection&, source_output&, unsigned n, const source_input&
