@@ -1,11 +1,18 @@
 import { openCommands } from '../fabric/menu.js'
-import { defs, labels, modulators, motionTargets, scansContour } from '../../knf/patch/catalog.js'
+import {
+  defs,
+  labels,
+  modulators,
+  motionProcessors,
+  motionTargets,
+  scansContour
+} from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
 import {
   copyResponse as patchCopyResponse,
-  drawResponse,
+  processResponse,
   multiplyVia,
   remove
 } from '../model/compose.js'
@@ -54,14 +61,15 @@ export function separateSource(l) {
   })
 }
 
-export function responseAction(l, visit) {
+export function responseAction(l, visit, kind = 'contour') {
   const from = getSource(l.from)
-  if (from.on === 0 || scansContour(from)) return
-  return cmd('Draw response', () => {
+  if (from.on === 0 || (kind === 'contour' && scansContour(from))) return
+  const name = kind === 'contour' ? 'Draw response' : labels[kind]
+  return cmd(name, () => {
     try {
-      const curve = editor.session.edit('Draw response', (p) => drawResponse(p, l))
-      if (visit) visit(curve.id)
-      else follow({ from: curve.id }, l.id)
+      const node = editor.session.edit(name, (p) => processResponse(p, l, kind))
+      if (visit) visit(node.id)
+      else follow({ from: node.id }, l.id)
     } catch (error) {
       say(error.message)
     }
@@ -70,8 +78,9 @@ export function responseAction(l, visit) {
 
 function routeActions(l, visit) {
   const from = getSource(l.from)
-  const draw = responseAction(l, visit)
-  const list = draw ? [draw] : []
+  const list = ['contour', ...motionProcessors]
+    .map((kind) => responseAction(l, visit, kind))
+    .filter(Boolean)
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
     list.push(separateSource(l))
   list.push(

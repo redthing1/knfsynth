@@ -196,7 +196,16 @@ bool program::build_routes() {
     const auto& port = ports(target->spec().kind())[link.port];
     index.at(link.settings.id).depth_limit = port.span;
   }
-  return movements.schedule();
+  if (!movements.schedule()) {
+    return false;
+  }
+  for (auto& path : paths) {
+    path.movements.reserve(movements.memories.size());
+    for (auto id : movements.memories) {
+      path.movements.push_back({id, {}});
+    }
+  }
+  return true;
 }
 
 bool program::valid_phrase(const phrase& grid) const noexcept {

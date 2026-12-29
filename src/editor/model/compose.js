@@ -1,6 +1,7 @@
 import { clean } from './cleanup.js'
 import {
   labels,
+  motionProcessors,
   motionTargets,
   scanMode,
   operations,
@@ -85,9 +86,11 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   if (found) return found
   // a blank operand should pass its first input at full strength.
   const base = patchRead(p, node, key, scope)
-  const position = node.kind === 'contour' && key === 'seek'
-  const direct = (node.kind === 'combine' || position) && !base && !incoming(p, to, key).length
-  const centre = direct && position && bipolar(lookup(p, from))
+  const input =
+    (node.kind === 'contour' && key === 'seek') ||
+    (motionProcessors.includes(node.kind) && (key === 'level' || key === 'trigger'))
+  const direct = (node.kind === 'combine' || input) && !base && !incoming(p, to, key).length
+  const centre = direct && input && bipolar(lookup(p, from))
   const l = create('route', uid(p), 'Route', {
     from,
     to,
@@ -101,25 +104,28 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
   return l
 }
 
-// insert a straight line before one connection. the destination owns its
+// Insert a processor before one connection. The destination owns its
 // depth, bend, via source, automation address and both stroke settings.
-function drawResponse(p, link) {
+function processResponse(p, link, kind = 'contour') {
   const input = motionSource(lookup(p, link.from))
   const signed = bipolar(input)
   const reverse = signed && link.scale === 2
-  const shape = addMod(p, 'contour', input.name + ' curve', {
-    mode: scanMode,
-    seek: signed ? 50 : 0
-  })
-  shape.line.held = [
-    { at: 0, level: reverse ? 1 : 0 },
-    { at: 1, level: reverse ? 0 : 1 }
-  ]
-  shape.line.loop = 0
-  route(p, input, shape, 'seek', signed ? 50 : 100)
+  const drawing = kind === 'contour'
+  const key = drawing ? 'seek' : 'level'
+  const name = drawing ? input.name + ' curve' : labels[kind]
+  const shape = addMod(p, kind, name, { [key]: signed ? 50 : 0 })
+  if (drawing) {
+    shape.mode = scanMode
+    shape.line.held = [
+      { at: 0, level: reverse ? 1 : 0 },
+      { at: 1, level: reverse ? 0 : 1 }
+    ]
+    shape.line.loop = 0
+  }
+  route(p, input, shape, key, signed ? (reverse && !drawing ? -50 : 50) : 100)
   link.from = shape.id
   if (signed) {
-    // centre the signed input on the drawing. an inverted stroke can
+    // Centre the signed input. An inverted stroke can
     // still run in the opposite direction from the shared sound.
     const convert = (scope) => {
       const scale = patchRead(p, link, 'scale', scope)
@@ -251,7 +257,7 @@ export {
   insert,
   route,
   multiplyVia,
-  drawResponse,
+  processResponse,
   remove,
   clean,
   removePad,

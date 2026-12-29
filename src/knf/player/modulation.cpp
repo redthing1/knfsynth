@@ -39,10 +39,7 @@ double target::origin::read(
 
 namespace {
 part_trigger begin_part(
-    const control_values& amp,
-    const envelope_time& key,
-    held_beats beats,
-    const render_time* time
+    const control_values& amp, const envelope_time& key, held_beats beats, part_state state
 ) noexcept {
   const double start = amp.gate() ? key.gate : 0;
   const double duration = amp.duration() * .01;
@@ -57,11 +54,11 @@ part_trigger begin_part(
     local.beats = key.beats;
   } else {
     local.beats = beats;
-    if (time) {
-      local.beats.advance(*time, local.age, local.gate, duration);
+    if (state.time) {
+      local.beats.advance(*state.time, local.age, local.gate, duration);
     }
   }
-  return {amp, gate, part_clock(local)};
+  return {amp, gate, part_clock(local, state)};
 }
 } // namespace
 
@@ -112,13 +109,24 @@ double target::transform(const modulation_frame& frame, const part_clock* part) 
 double target::sample(
     const modulation_frame& frame, unsigned slot, const part_clock& part
 ) const noexcept {
+  const unsigned i = slot - input_count;
+  // A delayed attack can be on a different portion of an envelope on
+  // every layer. Meter reads have no render time and only see the result.
+  if (frame.per_part[i] && memory < part.state.movements.size()) {
+    auto& history = part.state.movements[memory].history[part.state.voice];
+    if (part.state.time && part.age >= 0 && history.at != part.state.time->first) {
+      control_values current;
+      const auto input = read(current, stroke::shared, frame, &part);
+      history.step(input.values, module->base.level(), *part.state.time);
+    }
+    return history.value;
+  }
   const bool transform_input = transforms_input();
   const bool local =
       transform_input ? uses_part_clock : is_envelope(module->kind()) && module->base.clock();
   if (!local) {
     return frame.values[slot];
   }
-  const unsigned i = slot - input_count;
   if (!part.ready[i]) {
     part.values[i] = transform_input ? transform(frame, &part) : envelope(frame, part);
     part.ready.set(i);
@@ -220,11 +228,11 @@ part_trigger target::trigger(
     const modulation_frame& frame,
     double duration,
     held_beats beats,
-    const render_time* time
+    part_state state
 ) const noexcept {
   const auto& base = module->values(scope);
   if (groups.empty() && (!duration || duration == base.duration())) {
-    return begin_part(base, frame.key, beats, time);
+    return begin_part(base, frame.key, beats, state);
   }
 
   // only key time can define the part's clock. a held note keeps its original
@@ -238,7 +246,7 @@ part_trigger target::trigger(
       group.apply(adjusted, scope, {&frame});
     }
   }
-  const auto trigger = begin_part(adjusted, frame.key, beats, time);
+  const auto trigger = begin_part(adjusted, frame.key, beats, state);
   for (const auto& group : groups) {
     if (!group.timing()) {
       group.apply(adjusted, scope, {&frame, &trigger.local});
@@ -296,13 +304,18 @@ bool modulation_plan::schedule() {
           // a contour can switch between a timed envelope and a transfer
           // curve while playing. only the latter follows its input clock.
           const auto kind = nodes[i].spec().kind();
-          if (kind == module_kind::combine || kind == module_kind::contour) {
+          if (kind == module_kind::combine || kind == module_kind::contour ||
+              processes_motion(kind)) {
             const auto& parent = nodes[dependency];
             nodes[i].uses_part_clock |=
                 is_envelope(parent.spec().kind()) || parent.uses_part_clock;
           }
         }
       }
+    }
+    if (nodes[i].uses_part_clock && processes_motion(nodes[i].spec().kind())) {
+      nodes[i].memory = unsigned(memories.size());
+      memories.push_back(nodes[i].spec().id);
     }
     state[i] = visit::ready;
     order.push_back(i);

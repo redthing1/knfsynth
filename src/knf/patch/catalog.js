@@ -848,6 +848,20 @@ const defs = {
     type: choice('Follow', ['Level', 'Transient']),
     window: time('Window', 26, 200, 2)
   },
+  slew: {
+    on: toggle,
+    level: range('Input'),
+    a: time('Rise', 35, 6000, 0.1),
+    r: time('Fall', 160, 6000, 0.1)
+  },
+  hold: {
+    on: toggle,
+    level: range('Input'),
+    clock: choice('Capture', ['Beat', 'Trigger', 'At strike']),
+    division: { ...division('Period', lfoRates), initial: 1 },
+    trigger: range('Trigger'),
+    threshold: { ...range('Threshold', 25), min: 1 }
+  },
   compressor: {
     on: toggle,
     type: choice('Release mode', ['Fixed', 'Adaptive'], 1),
@@ -914,11 +928,24 @@ const labels = {
   event: 'Strike',
   route: 'Modulation',
   transport: 'Loop',
-  follower: 'Follower'
+  follower: 'Follower',
+  slew: 'Smooth',
+  hold: 'Sample & Hold'
 }
 const envelopes = ['env', 'contour']
-const modulators = [...envelopes, 'lfo', 'map', 'follower', 'variation', 'combine', 'macro', 'repeat']
-const motionTargets = [...envelopes, 'combine']
+const motionProcessors = ['slew', 'hold']
+const modulators = [
+  ...envelopes,
+  'lfo',
+  'map',
+  'follower',
+  'variation',
+  'combine',
+  ...motionProcessors,
+  'macro',
+  'repeat'
+]
+const motionTargets = [...envelopes, 'combine', ...motionProcessors]
 const motionOutputs = {
   compressor: { name: 'Gain reduction', color: 'gold' }
 }
@@ -1146,6 +1173,7 @@ export {
   synths,
   modulators,
   motionTargets,
+  motionProcessors,
   motionOutputs,
   bipolarSources,
   operations,

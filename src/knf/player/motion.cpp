@@ -28,14 +28,97 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
 
 } // namespace
 
+double motion_memory::step(
+    const control_values& m, double offset, const render_time& time
+) noexcept {
+  if (at == time.first) {
+    return value;
+  }
+  const bool fresh = at < 0 || (m.kind() == module_kind::hold && clock != m.clock());
+  const auto elapsed = fresh ? time.until - time.first : time.first - at;
+  at = time.first;
+  const double input = m.level() * .01;
+  if (fresh) {
+    value = offset * .01;
+    marker = 0;
+    if (m.kind() == module_kind::hold) {
+      clock = unsigned(m.clock());
+    }
+  }
+  if (m.kind() == module_kind::slew) {
+    const double ms = input > value ? m.a() : m.r();
+    signal::smooth(value, input, signal::response_step(time.rate / elapsed, ms));
+  } else if (clock == 0) {
+    const double beat = std::floor(time.beat / tempo::period_beats(m));
+    if (fresh || beat != marker) {
+      value = input;
+    }
+    marker = beat;
+  } else if (clock == 1) {
+    // Hysteresis prevents a noisy edge from triggering repeatedly.
+    if (!marker && m.trigger() >= m.threshold()) {
+      value = input;
+      marker = 1;
+    } else if (m.trigger() < .8 * m.threshold()) {
+      marker = 0;
+    }
+  } else if (fresh) {
+    value = input;
+  }
+  return value;
+}
+
+bool motion::transform(
+    const target& node,
+    unsigned i,
+    modulation_frame& frame,
+    mask& local,
+    bool finger,
+    const render_time& time
+) noexcept {
+  const auto& m = node.spec().base;
+  const bool processor = processes_motion(m.kind());
+  if (!processor && !node.transforms_input()) {
+    return false;
+  }
+  // Follow the input graph through Combine, drawn curves and via sources.
+  // The wheel and a drum follower keep moving when a new note arrives.
+  // A velocity, held macro or finger pressure belongs to just that note.
+  if (has_memory) {
+    local[i] = local[i] || node.follows_last([&](unsigned slot) {
+      if (slot < input_count) {
+        const auto id = ids::inputs[slot];
+        return id == ids::pressure ? finger : id != ids::wheel;
+      }
+      return slot - input_count < count && local[slot - input_count];
+    });
+  }
+  if (processor) {
+    control_values current;
+    const auto input = node.read(current, stroke::shared, frame);
+    auto& state = local[i] ? frame.history[i] : shared[i];
+    frame.custom(i) = state.step(input.values, m.level(), time);
+    if (!local[i]) {
+      frame.history[i] = state;
+    }
+  } else {
+    frame.custom(i) = node.transform(frame);
+  }
+  return true;
+}
+
 void motion::sample(
     const program& patch, const render_time& time, channel_controls input
 ) noexcept {
   live = input;
   count = 0;
+  has_memory = false;
+  keyed.reset();
+  touch.reset();
   auto rules = patch.rules();
   for (const auto& mod : patch.settings().modulators) {
-    auto& src = sampled[count++];
+    const auto i = count++;
+    auto& src = sampled[i];
     src = {};
     const auto& m = mod.base;
     if (mod.kind() == module_kind::repeat) {
@@ -60,20 +143,51 @@ void motion::sample(
         src.value = signal::lfo(m, src.phase);
       }
     }
+    if (processes_motion(mod.kind())) {
+      has_memory = true;
+      keyed[i] = mod.kind() == module_kind::hold && m.clock() == 2;
+      if (!m.on()) {
+        shared[i] = {};
+      }
+    } else {
+      keyed[i] = src.per_note && !patch.modulation().nodes[i].transforms_input();
+      touch[i] = src.pressure_map;
+    }
   }
   for (const auto& part : patch.listened_parts()) {
     for (const auto& listener : part.listeners) {
       sampled[listener.slot].value = listener.settings.base.on() ? listener.state.value : 0;
     }
   }
+  // The schedule reserves only possible part clocks. A contour switched
+  // to Scan follows its input, which may be shared by the whole chord.
+  const auto& plan = patch.modulation();
+  per_part.reset();
+  if (!plan.memories.empty()) {
+    for (const unsigned i : plan.order) {
+      const auto& node = plan.nodes[i];
+      const auto& m = node.spec().base;
+      if (!m.on()) {
+        continue;
+      }
+      if (node.transforms_input() || processes_motion(m.kind())) {
+        per_part[i] = node.follows_last([&](unsigned j) {
+          return j >= input_count && j < input_count + count && per_part[j - input_count];
+        });
+      } else if (is_envelope(m.kind())) {
+        per_part[i] = m.clock();
+      }
+    }
+  }
 }
 
 void motion::apply(
     voice& v, const program& patch, const render_time& time, double pitch
-) const noexcept {
+) noexcept {
   const double age = (time.midpoint() - v.start) / time.rate;
 
   auto& controls = v.controls;
+  controls.per_part = per_part;
   auto& clock = controls.key;
   clock.age = age * 1000;
   clock.gate = 1000. * (v.playing.gate - v.start) / time.rate;
@@ -83,12 +197,17 @@ void motion::apply(
   live.apply(controls, v.playing.pressure);
 
   const auto& plan = patch.modulation();
+  const bool finger = v.playing.pressure.has_value();
+  auto local = keyed | controls.held | (finger ? touch : mask{});
   for (const unsigned i : plan.order) {
     auto& value = controls.custom(i);
     const auto& src = sampled[i];
-    if (!src.local(v.playing.pressure.has_value())) {
+    if (!src.local(finger)) {
       value = src.macro && controls.held[i] ? v.locks[i] : src.value;
       v.cycles[i] = src.phase;
+      if (has_memory) {
+        controls.history[i] = {};
+      }
       continue;
     }
 
@@ -102,8 +221,8 @@ void motion::apply(
       value = signal::map_value(m, x);
     } else if (mod.kind() == module_kind::variation) {
       value = .01 * m[variation_cells[v.variation_step(m)]];
-    } else if (plan.nodes[i].transforms_input()) {
-      value = plan.nodes[i].transform(controls);
+    } else if (transform(plan.nodes[i], i, controls, local, finger, time)) {
+      continue;
     } else if (is_envelope(mod.kind())) {
       value = plan.nodes[i].envelope(controls, controls.key);
     } else if (m.clock() == 2) {
@@ -116,17 +235,22 @@ void motion::apply(
 }
 
 void motion::apply(
-    modulation_frame& tail, const modulation_plan& plan, std::optional<double> pressure
-) const noexcept {
+    modulation_frame& tail,
+    const modulation_plan& plan,
+    std::optional<double> pressure,
+    const render_time& time
+) noexcept {
   // keep the final strike values, while performance and clocks remain live.
   live.apply(tail, pressure);
+  const bool finger = pressure.has_value();
+  auto local = keyed | tail.held | (finger ? touch : mask{});
   for (const unsigned i : plan.order) {
-    if (!sampled[i].local(pressure.has_value())) {
+    if (!sampled[i].local(finger)) {
       if (!sampled[i].macro || !tail.held[i]) {
         tail.custom(i) = sampled[i].value;
       }
-    } else if (plan.nodes[i].transforms_input()) {
-      tail.custom(i) = plan.nodes[i].transform(tail);
+    } else {
+      transform(plan.nodes[i], i, tail, local, finger, time);
     }
   }
 }

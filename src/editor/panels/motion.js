@@ -1,4 +1,4 @@
-import { modulators, labels, envelopes } from '../../knf/patch/catalog.js'
+import { modulators, motionProcessors, labels, envelopes } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { div, span, row, head, panel, gap, icon, short } from '../fabric/elements.js'
 import { midi } from '../fabric/parameter.js'
@@ -13,7 +13,7 @@ import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
 import { scopeMark } from '../workspace/readout.js'
 import { combination } from './combine.js'
-import { follower } from './follower.js'
+import { responsePanel } from './response.js'
 import { repeatPreview } from './repeat.js'
 import { variation } from './variation.js'
 
@@ -37,6 +37,7 @@ function modHead(m) {
     gap(),
     envelopes.includes(m.kind) ? envelope.start(m) : null,
     m.kind === 'follower' ? choice(m, 'type', { arrows: false }) : null,
+    m.kind === 'hold' ? choice(m, 'clock', { arrows: false }) : null,
     n,
     power(m),
     menu(m.name + ' actions', () => modActions(m), '', 'plain')
@@ -75,8 +76,9 @@ function modPanel(m, large = false) {
     section.append(repeatPreview(m))
   } else if (m.kind === 'variation') {
     section.append(variation(m))
-  } else if (m.kind === 'follower') {
-    section.append(follower(m))
+  } else if (m.kind === 'follower' || motionProcessors.includes(m.kind)) {
+    if (motionProcessors.includes(m.kind)) section.classList.add('process-panel')
+    section.append(responsePanel(m))
   } else if (m.kind === 'combine') {
     section.append(combination(m))
   } else if (m.kind === 'map') {

@@ -87,7 +87,16 @@ struct controller_order {
     }
   }
 
+  void apply(motion_history& history) const noexcept {
+    const auto prior = history;
+    for (unsigned i = 0; i < count; ++i) {
+      const auto j = old[i];
+      history[i] = j == limits::modulators ? motion_memory{} : prior[j];
+    }
+  }
+
   void apply(modulation_frame& frame) const noexcept {
+    apply(frame.history);
     const auto values = frame.values;
     const auto held = frame.held;
     frame.held.reset();
@@ -142,6 +151,12 @@ struct group_order {
 
   void apply(path& to, const path& from) const noexcept {
     to.timing = from.timing;
+    for (auto& state : to.movements) {
+      const auto prior = std::ranges::find(from.movements, state.id, &part_memory::id);
+      if (prior != from.movements.end()) {
+        state.history = prior->history;
+      }
+    }
     for (auto& slot : to.timing) {
       if (slot.attack != onset::started) {
         continue;
@@ -347,6 +362,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
   }
 
   const controller_order order(loaded->sound, next.sound);
+  order.apply(controllers.shared);
   if (have_tail) {
     order.apply(tail);
   }

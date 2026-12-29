@@ -169,6 +169,7 @@ struct path {
   std::vector<feed> sends;
   std::vector<source_send> copies;
   target amp;
+  std::vector<part_memory> movements;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
   std::vector<pitch_link> tuning;

@@ -16,13 +16,36 @@ struct envelope_time {
   double sample(module_view shape) const noexcept;
 };
 
+// A movement with memory advances once per control interval. Host block
+// boundaries and the number of notes listening to it do not change its time.
+struct motion_memory {
+  frame at{-1};
+  double value{}, marker{};
+  unsigned clock{};
+
+  double step(const control_values&, double offset, const render_time&) noexcept;
+};
+
+struct part_memory {
+  node_id id;
+  mutable std::array<motion_memory, limits::voices> history;
+};
+
+struct part_state {
+  const render_time* time{};
+  std::span<const part_memory> movements;
+  unsigned voice{};
+};
+
 // a part has its own clock. evaluate shared expressions once per part,
 // even when a result reaches several controls by different paths.
 struct part_clock : envelope_time {
+  part_state state;
   mutable std::bitset<limits::modulators> ready;
   mutable std::array<double, limits::modulators> values{};
 
-  explicit part_clock(envelope_time time) noexcept : envelope_time(time) {}
+  explicit part_clock(envelope_time time, part_state state = {}) noexcept
+      : envelope_time(time), state(state) {}
 };
 
 struct part_trigger {
@@ -31,10 +54,13 @@ struct part_trigger {
   part_clock local;
 };
 
+using motion_history = std::array<motion_memory, limits::modulators>;
+
 struct modulation_frame {
   envelope_time key;
   std::array<double, input_count + limits::modulators> values{};
-  std::bitset<limits::modulators> held;
+  std::bitset<limits::modulators> held, per_part;
+  motion_history history;
 
   double& input(node_id id) noexcept {
     return values[id - ids::inputs[0]];
@@ -114,6 +140,7 @@ class target {
 
   const module_spec* module;
   bool uses_part_clock{};
+  unsigned memory{limits::modulators};
   std::vector<group> groups;
 
   module_view evaluate(control_values&, stroke, input) const noexcept;
@@ -153,7 +180,7 @@ public:
       const modulation_frame&,
       double duration = 0,
       held_beats beats = {},
-      const render_time* time = nullptr
+      part_state = {}
   ) const noexcept;
 
   bool follows_last(auto&& moving) const noexcept {
@@ -183,6 +210,7 @@ struct modulation_plan {
   std::vector<target> nodes;
   std::vector<control_output> outputs;
   std::vector<unsigned> order;
+  std::vector<node_id> memories;
 
   modulation_plan() = default;
   explicit modulation_plan(std::span<const module_spec> mods);

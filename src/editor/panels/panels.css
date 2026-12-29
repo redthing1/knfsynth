@@ -123,6 +123,16 @@
 .knf .motions .motion-panel.contour-panel {
   flex-basis: min(100%, 354px);
 }
+.knf .motions .motion-panel.process-panel {
+  flex-basis: min(100%, 289px);
+}
+.capture .combine-input {
+  flex-wrap: wrap;
+}
+.knf .capture .combine-input .kf-btn {
+  order: -1;
+  flex-basis: 100%;
+}
 .combine-body {
   display: grid;
   flex: 1;
@@ -233,7 +243,8 @@
   flex: 1;
   min-width: 0;
 }
-.contour-input .source-name {
+.contour-input .source-name,
+.combine-input .source-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -307,11 +318,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.plot.follower .signal-in {
+.plot.response .signal-in {
   stroke: var(--knf-subtle);
   fill: color-mix(in srgb, var(--knf-subtle) 20%, transparent);
 }
-.plot.follower.preview .signal-in {
+.plot.response.preview .signal-in {
   stroke-dasharray: 3 3;
 }
 .map-keys {

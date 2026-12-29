@@ -10,7 +10,7 @@ const {
   addPad,
   addMod,
   route,
-  drawResponse
+  processResponse
 } = require('../../src/editor/model/compose.js')
 const { contour } = require('../../src/editor/model/contour.js')
 const { media, validate } = require('../../src/editor/model/material.js')
@@ -158,7 +158,7 @@ test('an inserted curve follows a delayed part without changing its sound or its
   const play = () =>
     renderNote(validate(s.p), { frames: 9408, gate: 3520, keys: [52, 55], velocity: 109 })
   const dry = play()
-  const curve = s.edit('Draw response', (p) => drawResponse(p, s.byId.get(output.id)))
+  const curve = s.edit('Draw response', (p) => processResponse(p, s.byId.get(output.id)))
   assert.equal(curve.mode, scanMode)
   assert.deepEqual(play(), dry)
   assert.throws(() => route(s.p, curve, mod, 'time', 12), /back into itself/)
@@ -182,14 +182,14 @@ test('a signed input keeps both stroke polarities and their independent gains', 
     )
   const initial = play()
   assert.notDeepEqual(...initial)
-  drawResponse(p, output)
+  processResponse(p, output)
   assert.equal(output.amount, 4)
   assert.deepEqual(play(), initial)
 })
 
 test('scan follows key pressure in either direction without advancing on its own', () => {
   const { patch, mod } = strike()
-  const curve = drawResponse(patch, route(patch, 'pressure', mod, 'time', 30))
+  const curve = processResponse(patch, route(patch, 'pressure', mod, 'time', 30))
   curve.line.held[1].level = 0
   contour.insert(curve.line, 'held', 0.5, 1)
   curve.sync = 1

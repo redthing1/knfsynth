@@ -7,6 +7,8 @@ namespace knf::player {
 
 // one reading of channel controls and transport clocks serves the entire chord.
 class motion {
+  using mask = std::bitset<limits::modulators>;
+
   struct reading {
     double value{}, phase{};
     bool per_note{}, macro{}, pressure_map{};
@@ -19,13 +21,23 @@ class motion {
   std::array<reading, limits::modulators> sampled;
   unsigned count{};
   channel_controls live;
+  bool has_memory{};
+  mask keyed, touch, per_part;
+
+  bool transform(
+      const target&, unsigned, modulation_frame&, mask&, bool finger, const render_time&
+  ) noexcept;
 
 public:
+  motion_history shared;
   void sample(const program&, const render_time&, channel_controls) noexcept;
-  void apply(voice&, const program&, const render_time&, double pitch) const noexcept;
+  void apply(voice&, const program&, const render_time&, double pitch) noexcept;
   void apply(
-      modulation_frame& tail, const modulation_plan&, std::optional<double> pressure
-  ) const noexcept;
+      modulation_frame& tail,
+      const modulation_plan&,
+      std::optional<double> pressure,
+      const render_time&
+  ) noexcept;
 
   bool drives_last(const target& destination) const noexcept {
     return destination.follows_last([this](unsigned slot) {

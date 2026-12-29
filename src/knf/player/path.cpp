@@ -259,6 +259,9 @@ void path::start(const voice& note) noexcept {
   auto& time = timing[note.slot];
   const bool played = time.attack == onset::started;
   time = {};
+  for (auto& state : movements) {
+    state.history[note.slot] = {};
+  }
   for (auto& node : sources) {
     node.start(note, played);
   }
@@ -283,7 +286,14 @@ part_trigger path::trigger(
     control_values& current, const voice& note, const render_time* time
 ) const noexcept {
   const auto& clock = timing[note.slot];
-  return amp.trigger(current, note.scope, note.controls, clock.duration, clock.beats, time);
+  return amp.trigger(
+      current,
+      note.scope,
+      note.controls,
+      clock.duration,
+      clock.beats,
+      {time, movements, note.slot}
+  );
 }
 
 } // namespace knf::player

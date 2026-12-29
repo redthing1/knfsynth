@@ -21,6 +21,7 @@
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/dsp/sources/table.hpp"
 #include "knf/patch/table/spectrum.hpp"
+#include "knf/player/modulation.hpp"
 #include "knf/player/timeline.hpp"
 #include <algorithm>
 
@@ -442,18 +443,38 @@ const double* echo(double bpm) KNF_EXPORT(echo) {
   return view.data();
 }
 
-const float* follow(unsigned samples, double seconds) KNF_EXPORT(follow) {
+const float* follow(unsigned kind, unsigned samples, double seconds, double bpm) KNF_EXPORT(
+    follow
+) {
   if (samples < 2 || samples > wave.buffer.size() / 2 || seconds <= 0) {
     return nullptr;
   }
-  dsp::follower detector;
-  detector.tune(read(module_kind::follower), samples / seconds);
-
-  // one pulse on the same clock and scale as the live signal.
-  for (unsigned i = 0; i < samples; ++i) {
-    const double x = i >= samples / 16 && i < samples * 5 / 16 ? 0.3 : 0;
-    wave.buffer[i] = float(x);
-    wave.buffer[i + samples] = float(detector.step(x));
+  const auto rate = samples / seconds;
+  if (kind == unsigned(module_kind::follower)) {
+    dsp::follower detector;
+    detector.tune(read(module_kind::follower), rate);
+    for (unsigned i = 0; i < samples; ++i) {
+      const double x = i >= samples / 16 && i < samples * 5 / 16 ? 0.3 : 0;
+      wave.buffer[i] = float(x);
+      wave.buffer[i + samples] = float(detector.step(x));
+    }
+  } else if (kind < unsigned(module_kind::count) && processes_motion(module_kind(kind))) {
+    auto m = read(module_kind(kind));
+    player::motion_memory response;
+    for (unsigned i = 0; i < samples; ++i) {
+      const double t = i / rate;
+      player::render_time time{rate, i, 1, i, i + 1, t * bpm / 60};
+      double x = i >= samples / 12 && i < samples / 2 ? .85 : 0;
+      if (m.kind() == module_kind::hold) {
+        x = .5 + .45 * signal::sine(1.28 * t + .08);
+        m[param::trigger] = 50 + 50 * signal::sine(3 * t - .25);
+      }
+      m[param::level] = 100 * x;
+      wave.buffer[i] = float(x);
+      wave.buffer[i + samples] = float(response.step(m, 0, time));
+    }
+  } else {
+    return nullptr;
   }
   return wave.buffer.data();
 }

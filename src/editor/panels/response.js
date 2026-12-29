@@ -1,0 +1,135 @@
+import { math } from '../../host/wasm/module.js'
+import { fields, defs } from '../../knf/patch/catalog.js'
+import { div, mark, row, span } from '../fabric/elements.js'
+import { resetGesture } from '../fabric/input.js'
+import { canvas, plotPoint, fill } from '../fabric/plot.js'
+import { clamp } from '../model/patch.js'
+import { inputButton } from '../workspace/assignments.js'
+import { signal, tempo, val } from '../workspace/context.js'
+import { choice, dragAxis, listenInput, number, pair, plotField } from '../workspace/controls.js'
+import { live, motion, timed } from '../workspace/live.js'
+
+const y = (level) => 0.93 - clamp(level) * 0.86
+
+function response(m) {
+  const follow = m.kind === 'follower'
+  const steps = m.kind === 'hold'
+  const seconds = steps ? 2 : 1
+  const plot = canvas('', 'response ' + m.kind)
+  const source = plot.trace('signal-in')
+  const target = plot.trace()
+  const recent = []
+  let last, preview
+  let across, up
+
+  function example() {
+    const settings = { kind: m.kind, bpm: tempo() }
+    for (const key of fields[m.kind]) settings[key] = val(m, key)
+    if (Object.keys(settings).every((key) => preview?.[key] === settings[key])) return
+    preview = settings
+    const samples = math.follow(settings, seconds, settings.bpm)
+    const path = (data) => {
+      let trace = ''
+      for (let i = 0; i < data.length; i++) trace += plotPoint(i / (data.length - 1), y(data[i]))
+      return trace
+    }
+    source(fill(path(samples.input)))
+    target(path(samples.output))
+    plot.classList.add('preview')
+  }
+
+  timed(plot, () => {
+    if (follow) [across, up] = ['r', 'sense']
+    else if (!steps) [across, up] = ['a', 'r']
+    else {
+      const clock = val(m, 'clock')
+      across = ['division', 'trigger', 'level'][clock]
+      up = clock === 1 ? 'threshold' : 'level'
+    }
+    const name = (key) => defs[m.kind][key].name
+    mark(plot, across === up ? name(up) : name(across) + ' ↔ · ' + name(up) + ' ↕')
+    if (!recent.length) example()
+  })
+  motion(plot, (info) => {
+    // Use audio time so a beat stays the same width across skipped frames.
+    const now = info.seconds
+    const levels = info.levels?.[m.id]
+    const input = follow ? (levels?.input ?? 0) : signal(m, 'level', info.controls) * 0.01
+    const output = (follow ? levels?.output : info.x?.[m.id]) ?? 0
+    if (now < last || now - last > seconds) {
+      last = undefined
+      recent.length = 0
+    }
+    if (follow ? Math.max(input, output) > 0.001 : info.count) last = now
+    if (last == null && !info.count && !info.playing) {
+      recent.length = 0
+      if (!preview) example()
+      return
+    }
+    if (preview) {
+      preview = null
+      plot.classList.remove('preview')
+    }
+    while (recent.length && (recent[0].time < now - seconds || recent[0].time > now)) recent.shift()
+    if (recent.at(-1)?.time !== now) recent.push({ time: now, input, output })
+    const start = 1 - (now - recent[0].time) / seconds
+    let raw = plotPoint(0, y(0)) + plotPoint(Math.max(0, start - 0.01), y(0), false)
+    let result = raw
+    for (const p of recent) {
+      const x = 1 - (now - p.time) / seconds
+      raw += plotPoint(x, y(p.input), false)
+      if (steps) result += 'H' + (360 * x).toFixed(2)
+      result += plotPoint(x, y(p.output), false)
+    }
+    source(fill(raw))
+    target(result)
+  })
+  plotField(plot, m, ({ x }) => (x < 0.5 ? across : up))
+  resetGesture(plot, (e) => plot.fieldAt({ x: e.clientX, y: e.clientY }))
+  return dragAxis(
+    plot,
+    m,
+    m.name,
+    () => across,
+    () => up
+  )
+}
+
+function input(m, key) {
+  const field = number(m, key)
+  const label = defs[m.kind][key].name
+  const { button } = inputButton(m, key, field, label)
+  return row('extras combine-input', span('pair-name', label), button, field)
+}
+
+function capture(m) {
+  const period = row('tempo', choice(m, 'division', { arrows: false }))
+  const trigger = input(m, 'trigger')
+  const threshold = pair(m, 'threshold', 'Edge')
+  const group = div('mini-fields capture', period, trigger, threshold)
+  return live(group, () => {
+    const clock = val(m, 'clock')
+    group.hidden = clock === 2
+    period.hidden = clock !== 0
+    trigger.hidden = threshold.hidden = clock !== 1
+  })
+}
+
+export function responsePanel(m) {
+  const graph = response(m)
+  if (m.kind !== 'follower') {
+    const times = m.kind === 'slew' ? div('mini-fields', pair(m, 'a'), pair(m, 'r')) : capture(m)
+    return row('mod-mid', div('display', graph, input(m, 'level')), times)
+  }
+  const attack = pair(m, 'a')
+  const width = pair(m, 'window')
+  const controls = div('mini-fields', pair(m, 'sense'), attack, width, pair(m, 'r'))
+  return row(
+    'mod-mid',
+    div('display', graph, row('extras follow-input', listenInput(m))),
+    live(controls, () => {
+      attack.hidden = !!val(m, 'type')
+      width.hidden = !attack.hidden
+    })
+  )
+}

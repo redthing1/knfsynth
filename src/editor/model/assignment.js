@@ -1,6 +1,7 @@
 import {
   audioLinks,
   canDrive,
+  motionProcessors,
   scansContour,
   defs,
   stackControls,
@@ -58,6 +59,13 @@ export function sourceRange(s, m, cache = new Map()) {
         return [Math.min(...levels), Math.max(...levels)]
       })
       cache.set(m, range)
+    }
+    return cache.get(m)
+  }
+  if (motionProcessors.includes(m.kind)) {
+    if (!cache.has(m)) {
+      const [low, high] = inputRange(s, m, 'level', cache)
+      cache.set(m, [0.01 * Math.min(m.level, low), 0.01 * Math.max(m.level, high)])
     }
     return cache.get(m)
   }

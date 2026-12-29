@@ -207,6 +207,7 @@ void instrument::panic() noexcept {
   notes.reset();
   latest = nullptr;
   have_tail = false;
+  controllers.shared = {};
   if (loaded) {
     loaded->reset_listeners();
     for (auto& rule : loaded->repeats) {
@@ -467,7 +468,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     }
 
     if (!latest && have_tail) {
-      controllers.apply(tail, loaded->modulation(), tail_pressure);
+      controllers.apply(tail, loaded->modulation(), tail_pressure, time);
     }
 
     mix.finish(
