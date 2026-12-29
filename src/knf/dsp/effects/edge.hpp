@@ -8,23 +8,28 @@ struct edge_state {
   using sampler = oversampler_4x;
 
   struct controls {
-    double g{}, feedback{}, drive{}, high{}, clip{};
+    double g{}, feedback{}, drive{}, high{}, clip{}, load{};
     bool operator==(const controls&) const = default;
     void approach(const controls&, double amount) noexcept;
+  };
+
+  struct losses {
+    double limiter{}, bridge{};
   };
 
   struct channel {
     controls current;
     sampler oversample;
     resonant_filter<2> circuit;
-    double previous{}, older{};
+    double previous{}, older{}, bias{};
 
-    double step(const sampler::point&, double g, double& peak) noexcept;
+    double step(const sampler::point&, double g, double recovery, losses&) noexcept;
 
     void clear_tiny_values() noexcept {
       oversample.clear_tiny_values();
       clear_tiny(previous);
       clear_tiny(older);
+      clear_tiny(bias);
     }
   };
 

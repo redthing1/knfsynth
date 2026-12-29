@@ -279,7 +279,7 @@ function dials(m, big) {
     case 'rise':
       return big ? ['cut', 'q', 'lift', 'key', 'mix'] : ['cut', 'q', 'lift', 'mix']
     case 'edge':
-      return big ? ['cut', 'q', 'clip', 'key', 'mix'] : ['cut', 'q', 'clip', 'mix']
+      return big ? ['cut', 'q', 'load', 'clip', 'key', 'mix'] : ['cut', 'q', 'load', 'clip', 'mix']
     case 'transistor':
       return big
         ? ['cut', 'q', 'feedback', 'bass', 'key', 'mix']

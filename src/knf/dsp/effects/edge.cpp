@@ -8,6 +8,12 @@ double feedback_for(const control_values& m) noexcept {
   return q * (3 - q);
 }
 
+// the second stage draws current from the first. onset moves from 2
+// to 2 + load, so scale the return to keep it at the same knob position.
+double feedback_scale(double load) noexcept {
+  return 1 + .5 * load;
+}
+
 struct tuning {
   double tangent, low;
 
@@ -39,44 +45,78 @@ void edge_state::controls::approach(const controls& target, double amount) noexc
   smooth(drive, target.drive, amount);
   smooth(high, target.high, amount);
   smooth(clip, target.clip, amount);
+  smooth(load, target.load, amount);
 }
 
-double edge_state::channel::step(const sampler::point& input, double g, double& peak) noexcept {
+double edge_state::channel::step(
+    const sampler::point& input, double g, double recovery, losses& peak
+) noexcept {
   auto& [first, second] = circuit.state;
   const auto x = input.value;
-  const auto [centre, k, drive, high, clip] = current;
+  const auto [centre, feedback, drive, high, clip, load] = current;
+  const double k = feedback * feedback_scale(load);
 
-  const double h = g / (1 + g);
-  const double band = h * (1 - h);
-  const double low = (1 - h) * (1 - h);
-  const double feed = (1 - high) * h * h + high * (1 - h);
-  const double loop = k * band;
   const double phase = 2 * (1 - g * g) / (1 + g * g);
   const double width = 2.5 * (1 - g * g);
-  const double base = 1 - loop;
 
   // both positions share the same two integrators. the high-pass
   // injects x at the output for a gentler bottom octave.
-  const double open = first * band + second * low + feed * x;
-
-  // predict the return at the resonant pitch only to estimate slew.
-  // include the local ramp in the diode drive to round fast crossings.
+  const double rest = second + high * x;
+  const double source = (1 - high) * x;
   const double predicted = phase * previous - older;
+  double open, loop;
+  double first_rate = g, drain = 0;
+
+  if (load) {
+    // the bridge shares a finite bias current. estimate demand from
+    // the interstage current and voltage across the pair, in quadrature
+    // at resonance. use the previous charge for this substep.
+    const double between = first - second - rest;
+    const double across = source - rest;
+    const double flow = (between + g * across + k * predicted) / (1 + g * (2 + load + g));
+    const double drop = across - g * flow;
+    const double scale = drive * load;
+    const double compression = scale * scale * bias;
+    bias += recovery * (.5 * (flow * flow + drop * drop) - bias);
+    peak.bridge = std::max(peak.bridge, compression);
+
+    // the two rates move to g*r and g/r. this limits the second
+    // current without detuning a sustained note. solve both capacitors
+    // together, including the current flowing back into the first.
+    const double r = std::sqrt(1 + compression);
+    first_rate = g * r;
+    drain = load + compression;
+    const double coupled = g / (r * (1 + g * g) + g * (2 + drain));
+    open = rest + coupled * (between + first_rate * across);
+    loop = k * coupled;
+  } else {
+    // buffered stages have equal poles and no shared charge.
+    bias = 0;
+    const double h = g / (1 + g);
+    const double band = h * (1 - h);
+    const double low = (1 - h) * (1 - h);
+    const double feed = (1 - high) * h * h + high * (1 - h);
+    open = first * band + second * low + feed * x;
+    loop = k * band;
+  }
+
+  // include the local ramp in the diode drive to round fast crossings.
   const double prior = second + high * (x - .5 * input.slope);
-  const double speed = width * (open + loop * predicted - prior);
+  const double slope = width * (open + loop * predicted - prior);
 
   // solve for the limited return at the instantaneous loop gain.
   // the open-circuit voltage would grow by 1 / base without clipping.
-  const double power = drive * drive * (open * open + speed * speed);
+  const double base = 1 - loop;
+  const double power = drive * drive * (open * open + slope * slope);
   const double divisor = std::sqrt(base * base + power);
   const double limited = open / divisor;
   const double raw = open + loop * limited;
   const double loss = divisor - base;
-  peak = std::max(peak, loss);
+  peak.limiter = std::max(peak.limiter, loss);
 
   older = previous;
   previous = limited;
-  first += 2 * g * ((1 - high) * x - raw);
+  first += 2 * (first_rate * (source - raw) - drain * (raw - rest));
   second = 2 * (raw - high * x) - second;
 
   // keep headroom for the raw tap if a hot upstream mix hits the rails.
@@ -98,13 +138,13 @@ void edge_state::run(
       feedback,
       .4 * signal::gain(m.push()),
       m.type(),
-      m.clip() * .01
+      m.clip() * .01,
+      m.load() * .01
   };
 
   const double travel = 1 - std::exp(-2000 / rate);
-  const auto process = [&]<std::size_t n>(
-                           const std::array<double, n>& input, filter_mix balance
-                       ) {
+  const double recovery = 1 - std::exp(-1000 / (sampler::factor * rate));
+  const auto process = [&]<std::size_t n>(const std::array<double, n>& input, filter_mix mix) {
     // a side that slept starts at the target while its neighbour may
     // still be following an edit.
     for (unsigned ch = 0; ch < n; ++ch) {
@@ -114,7 +154,7 @@ void edge_state::run(
       }
     }
 
-    std::array<double, n> peak{};
+    std::array<losses, n> peak{};
     const auto step = [&](const auto& points, std::optional<double> at) {
       const auto pitch_gain = at ? std::optional{tuning(*at)} : std::nullopt;
       std::array<double, n> out;
@@ -126,19 +166,21 @@ void edge_state::run(
         if (pitch_gain) {
           g = std::min(.38, pitch_gain->gain(held.feedback) * (held.g / target.g));
         }
-        out[ch] = side.step(points[ch], g, peak[ch]);
+        out[ch] = side.step(points[ch], g, recovery, peak[ch]);
       }
       return out;
     };
 
-    const auto result = oversample(*this, input, pitch, balance, step);
+    const auto result = oversample(*this, input, pitch, mix, step);
     for (unsigned ch = 0; ch < n; ++ch) {
       auto& side = sides[ch];
       // the output tap divides the same voltage drop between what is
       // heard directly and what only returns to the resonator.
-      const double remaining = 1 + (1 - side.current.clip) * peak[ch];
-      const double heard = (1 + peak[ch]) / remaining;
-      peaks.include({heard * heard - 1, side.current.feedback ? remaining * remaining - 1 : 0});
+      const auto [limiter, bridge] = peak[ch];
+      const double remaining = 1 + (1 - side.current.clip) * limiter;
+      const double heard = (1 + limiter) / remaining;
+      const double loop = side.current.feedback ? remaining * remaining - 1 : 0;
+      peaks.include({heard * heard - 1, std::max(bridge, loop)});
     }
     return result;
   };
@@ -157,13 +199,14 @@ std::complex<double> edge_response(
     const control_values& m, double frequency, double cutoff
 ) noexcept {
   using complex = std::complex<double>;
-  const double damping = 2 - feedback_for(m);
+  const double load = m.load() * .01;
+  const double damping = (2 - feedback_for(m)) * feedback_scale(load);
   // a self-sustaining tone has no linear response. approach onset from below.
   const double loss = damping > 0 ? damping : .001;
   const double g = tuning(cutoff).gain(0);
   const auto stage = [&](double f) {
     const double s = std::tan(signal::pi * f) / g;
-    const auto numerator = m.type() ? complex{-s * s, s} : complex{1., 0};
+    const auto numerator = m.type() ? complex{-s * s, s * (1 + load)} : complex{1., 0};
     return numerator / complex{1 - s * s, loss * s};
   };
   return signal::gain(m.trim()) * oversampler_4x::response(frequency, stage);

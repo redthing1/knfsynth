@@ -500,7 +500,8 @@ const defs = {
     type: choice('Filter', ['Low pass', 'High pass']),
     push: filterDrive(10),
     clip: { ...range('Clip', 70), hint: 'Blend in clipping' },
-    trim: filterTrim()
+    trim: filterTrim(),
+    load: { ...range('Load'), hint: 'Let strong hits soften the resonance' }
   },
   drive: {
     on: toggle,
@@ -830,6 +831,7 @@ const optionalPorts = {
   string: ['stiffness'],
   body: Object.keys(bridgeControls),
   filter: ['trim'],
+  edge: ['load'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls)],

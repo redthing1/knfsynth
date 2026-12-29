@@ -46,7 +46,12 @@ function edgeMeters(m) {
   return row(
     'edge-loss',
     attenuation(m, span('', 'Out'), 'loss', 'Attenuation at the output tap'),
-    attenuation(m, span('', 'Loop'), 'cells', 'Further attenuation inside the resonant loop')
+    attenuation(
+      m,
+      span('', 'Loop'),
+      'cells',
+      'Strongest attenuation between stages or in the feedback loop'
+    )
   )
 }
 

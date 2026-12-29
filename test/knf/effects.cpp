@@ -361,10 +361,11 @@ void check_return() {
   CHECK(std::equal(block.begin() + 28, block.end(), expected.begin() + 28));
 }
 
-void check_edge() {
+void check_edge_response(double load) {
   constexpr double rate = 48000;
   auto m = defaults(module_kind::edge);
   m[param::q] = 80;
+  m[param::load] = load;
   for (unsigned mode = 0; mode < 2; ++mode) {
     m[param::type] = mode;
     check_complex_gain(m);
@@ -391,15 +392,20 @@ void check_edge() {
     }
   }
 
-  // the high-pass shoulder passes six more decibels per octave.
+  // loading raises the high-pass shoulder without changing its 6 dB slope.
   m[param::type] = 1;
   m[param::q] = 0;
   m[param::cut] = 2200;
   const auto gain = [&](double hz) { return std::abs(filter_response(m, hz, 60, rate)); };
-  CHECK(std::abs(gain(220) / gain(110) - 2) < .01);
+  const double low = load ? 27.5 : 110;
+  CHECK(std::abs(gain(2 * low) / gain(low) - 2) < .01);
+  CHECK(std::abs(gain(55) / .025 - (1 + .01 * load)) < .01);
+}
 
+void check_edge_clip() {
   // moving the output tap changes the timbre without changing the loop.
-  m[param::type] = 0;
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::edge);
   m[param::cut] = 1200;
   m[param::q] = 60;
   m[param::push] = 18;
@@ -426,6 +432,47 @@ void check_edge() {
   CHECK(raw.peaks.cells > 0 && raw.peaks.cells == limited.peaks.input);
 }
 
+void check_edge_load() {
+  constexpr double rate = 48000;
+  auto m = defaults(module_kind::edge);
+  m[param::type] = 1;
+  m[param::cut] = 1000;
+  m[param::q] = 97;
+  m[param::push] = 16;
+  m[param::clip] = 60;
+
+  // excite the high-pass, then play a bass tone well below the corner.
+  // the 1 kHz ring is an even harmonic, absent from the driven odd response.
+  constexpr double bass = 125;
+  constexpr unsigned cycle = unsigned(rate / bass);
+  constexpr unsigned section = 12 * cycle;
+  const auto whistle = [&](double load, double level) {
+    m[param::load] = load;
+    filter_state state;
+    std::array<float, 3 * section> wave{};
+    wave[0] = .1f;
+    for (unsigned i = 0; i < section; ++i) {
+      wave[section + i] = float(level * std::sin(signal::tau * bass * i / rate));
+    }
+    state.run(m, 60, rate, {wave});
+
+    const auto ring = [&](unsigned end) {
+      constexpr unsigned window = 5 * cycle;
+      std::complex<double> value{};
+      for (unsigned i = end - window; i < end; ++i) {
+        value += double(wave[i]) * std::polar(1., signal::tau * m.cut() * i / rate);
+      }
+      return 2 * std::abs(value) / window;
+    };
+    const double before = ring(section);
+    CHECK(before > .08 && std::abs(ring(3 * section) / before - 1) < .02);
+    return ring(2 * section) / before;
+  };
+  CHECK(whistle(0, .4) > .6);
+  CHECK(whistle(100, .2) > .6);
+  CHECK(whistle(100, .4) < .05);
+}
+
 void check_edge_motion() {
   auto m = defaults(module_kind::edge);
   m[param::key] = 100;
@@ -437,6 +484,7 @@ void check_edge_motion() {
       m[param::q] = n % 4 ? 100 : 0;
       m[param::push] = n % 5 ? 0 : 36;
       m[param::clip] = n % 7 ? 100 : 0;
+      m[param::load] = n % 3 ? 100 : 0;
       const double key = n % 5 ? 0 : 127;
       sample_block block;
       for (unsigned i = 0; i < block.size(); ++i) {
@@ -492,6 +540,8 @@ void check_filter_fm(module_kind kind) {
       m[param::fm] = n % 5 ? -48 : 48;
       if (kind == module_kind::transistor) {
         m[param::feedback] = n % 3 ? -100 : 100;
+      } else if (kind == module_kind::edge) {
+        m[param::load] = n % 3 ? 100 : 0;
       }
       m[param::cut] = n % 2 ? 16000 : 440;
       for (unsigned i = 0; i < quantum; ++i) {
@@ -527,6 +577,8 @@ void check_filter_wake(module_kind kind) {
   m[param::fm] = -24;
   if (kind == module_kind::transistor) {
     m[param::feedback] = 85;
+  } else if (kind == module_kind::edge) {
+    m[param::load] = 80;
   }
 
   // let the right channel sleep while the left keeps ringing.
@@ -711,7 +763,10 @@ void check_effects() {
   check_ladder();
   check_transistor();
   check_return();
-  check_edge();
+  check_edge_response(0);
+  check_edge_response(100);
+  check_edge_clip();
+  check_edge_load();
   check_edge_motion();
   check_rise();
   for (auto kind :
