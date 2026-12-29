@@ -195,7 +195,8 @@ try {
   const rule = keys.mods.find((m) => m.kind === 'repeat')
   rule.playback = 0
   const [filter] = keys.parts[0].fx
-  keys.automation.push(rule.id + '.playback', filter.id + '.cut')
+  filter.poles = 2.5
+  keys.automation.push(rule.id + '.playback', filter.id + '.cut', filter.id + '.poles')
   const answer = perform(keys, 48000, 45, [
     [5300, 'transport', 0, 120, 0],
     [5300, 'midi', 0x90, 45, 97],
@@ -203,7 +204,9 @@ try {
     [5300, 'midi', 0x90, 60, 91],
     [9215, 'value', 104, 0, 50],
     [14101, 'value', 103, 0, 100],
+    [14217, 'value', 105, 0, 0],
     [15200, 'midi', 0x92, 67, 106],
+    [23178, 'value', 105, 0, 16.25],
     [25000, 'midi', 0x82, 67, 0],
     [26851, 'value', 103, 0, 0],
     [45227, 'value', 104, 0, 0],

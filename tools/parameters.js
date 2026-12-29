@@ -5,11 +5,11 @@ import { write } from './output.js'
 // of the synthesis tables that also ship in the audio worklet.
 const names = new Map()
 function choices(d) {
-  let values = d.options?.map((item) => item.name ?? item)
+  let values = d.labels ?? d.options?.map((item) => item.name ?? item)
   if (!values && d.step && d.min === 0 && d.max === 1)
     values = d.format ? [d.format(0), d.format(1)] : ['Off', 'On']
   if (!values) return '{}'
-  if (!d.step || d.min !== 0 || d.max !== values.length - 1)
+  if ((!d.step && !d.labels) || d.max - d.min !== values.length - 1)
     throw Error('Invalid choices for ' + d.name)
   const text = values.map((value) => JSON.stringify(value)).join(', ')
   if (!names.has(text)) names.set(text, 'choices_' + names.size)

@@ -3,6 +3,7 @@
 #include <yyjson.h>
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstring>
 #include <optional>
@@ -44,6 +45,22 @@ bool CLAP_ABI value(const clap_plugin_t* self, clap_id id, double* out) noexcept
   return true;
 }
 
+// continuous controls share the editor's compact label at and between stops.
+bool write_stop(std::string_view name, unsigned blend, char* out, uint32_t size) noexcept {
+  const unsigned suffix = blend ? (blend < 10 ? 3 : 4) : 0;
+  if (name.size() + suffix >= size) {
+    return false;
+  }
+  out = std::copy(name.begin(), name.end(), out);
+  if (blend) {
+    *out++ = ' ';
+    out = std::to_chars(out, out + 2, blend).ptr;
+    *out++ = '%';
+  }
+  *out = '\0';
+  return true;
+}
+
 bool CLAP_ABI
 format(const clap_plugin_t* self, clap_id id, double x, char* out, uint32_t size) noexcept {
   const auto* p = get(self).session.current().find(id);
@@ -53,12 +70,9 @@ format(const clap_plugin_t* self, clap_id id, double x, char* out, uint32_t size
   x = p->from_host(x);
   const auto options = p->display->choices;
   if (!options.empty()) {
-    const auto name = options[unsigned(x)];
-    if (name.size() >= size) {
-      return false;
-    }
-    *std::copy(name.begin(), name.end(), out) = '\0';
-    return true;
+    const unsigned position = unsigned(std::round(100 * (x - p->field->minimum)));
+    const unsigned index = (position + 99) / 100;
+    return index < options.size() && write_stop(options[index], position % 100, out, size);
   }
 
   // retain the original precision on master controls and published macros.
@@ -144,10 +158,31 @@ parse(const clap_plugin_t* self, clap_id id, const char* text, double* out) noex
     input.remove_suffix(1);
   }
   const auto options = p->display->choices;
-  const auto selected = std::find(options.begin(), options.end(), input);
-  if (selected != options.end()) {
-    *out = p->to_host(double(selected - options.begin()));
-    return true;
+  if (!options.empty()) {
+    const auto start = p->field->minimum;
+    const auto find = [&](std::string_view name) {
+      return std::find(options.begin(), options.end(), name);
+    };
+    if (const auto stop = find(input); stop != options.end()) {
+      *out = p->to_host(start + double(stop - options.begin()));
+      return true;
+    }
+
+    if (!p->field->discrete && input.ends_with('%')) {
+      const auto space = input.rfind(' ');
+      if (space == input.npos) {
+        return false;
+      }
+      const auto target = find(input.substr(0, space));
+      const auto amount = decimal(input.substr(space + 1, input.size() - space - 2));
+      if (target == options.begin() || target == options.end() || !amount || *amount < 0 ||
+          *amount > 100) {
+        return false;
+      }
+      const auto from = start + double(target - options.begin() - 1);
+      *out = p->to_host(from + *amount / 100);
+      return true;
+    }
   }
 
   const auto unit = p->display->unit;

@@ -120,6 +120,14 @@ void controls(const clap_plugin_t* plugin) {
     CHECK(params.value_to_text(plugin, info.id, current, text, sizeof(text)));
     CHECK(params.text_to_value(plugin, info.id, text, &parsed) && current == parsed);
     CHECK(!params.text_to_value(plugin, info.id, "nonsense", &parsed));
+    if (std::string_view(info.name).ends_with(" · Output")) {
+      CHECK(std::string_view(text) == "Dip 50%");
+      CHECK(params.value_to_text(plugin, info.id, 0, text, sizeof(text)));
+      CHECK(std::string_view(text) == "Band");
+      CHECK(params.text_to_value(plugin, info.id, "12 dB 65%", &parsed));
+      CHECK(std::abs(parsed - 16.25) < 1e-9);
+      CHECK(!params.text_to_value(plugin, info.id, "Band 32%", &parsed));
+    }
   }
   char exact[8]{};
   double x = 0;

@@ -2,6 +2,25 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 
+test('negative and positive blend stops accept their compact and full labels', () => {
+  const { defs } = require('../../src/knf/patch/catalog.js')
+  for (const data of [defs.transistor.poles, defs.osc.shape]) {
+    const p = new Parameter(data)
+    for (const amount of [0, 0.125, 0.25, 0.5625, 0.875, 1]) {
+      const v = p.at(amount)
+      assert.equal(p.parse(p.format(v)), v)
+      assert.equal(p.parse(p.compact(v)), v)
+    }
+  }
+  const output = new Parameter(defs.transistor.poles)
+  assert.equal(output.format(2.5), '24 dB → Dip 50%')
+  assert.equal(output.parse('12'), 0)
+  assert.equal(output.parse('dip 50%'), 2.5)
+  for (const bad of ['Band 2%', '18 dB → Dip 10%', 'Dip 120%']) {
+    assert.ok(Number.isNaN(output.parse(bad)))
+  }
+})
+
 test('small fields abbreviate long times and frequencies without rounding the edit', () => {
   const initial = 1783.1
   for (const [unit, label] of [
