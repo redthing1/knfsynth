@@ -118,6 +118,32 @@ test('source peaks measure the tuned note and keep a fixed gain scale through ca
   assert.ok(Math.abs(peaks[2] - 1760) < 1)
 })
 
+test('Peak follows each oscillator tuning and the plotted gain matches the played source', () => {
+  for (const kind of ['osc', 'pulse', 'table']) {
+    const tone = create(kind, 'n1', 'Lead', { ratio: 2, peakRatio: 1 })
+    for (const gain of [-12, 9]) {
+      const dry = math.sourceSpectrum(tone, 48000, [], 69).peaks[1]
+      const wet = { ...tone, peakGain: gain }
+      const { hz, peaks } = math.sourceSpectrum(wet, 48000, [], 69)
+      assert.equal(hz, 880)
+      assert.ok(Math.abs(peaks[1] - dry - gain) < 0.18)
+      const curve = math.peakCurve(wet, hz / 48000, [1, 2, 3])
+      assert.equal(curve[0], gain)
+      assert.ok(Math.abs(curve[2]) < Math.abs(curve[1]))
+    }
+  }
+
+  const cut = create('osc', 'n1', 'Cut', {
+    shape: 0,
+    peakRatio: 1,
+    peakGain: -36,
+    peakWidth: 0.125
+  })
+  const fundamental = math.sourceSpectrum({ ...cut, peakGain: 0 }, 48000, [], 69).peaks[1]
+  const { peaks } = math.sourceSpectrum(cut, 48000, [], 69)
+  assert.ok(Math.abs(peaks[1] - fundamental + 36) < 0.25)
+})
+
 test('a linked spectrum shows the sum and difference even when the carrier fader is closed', () => {
   const carrier = create('osc', 'n1', 'Sine', { shape: 0, width: 0, level: 0 })
   const mod = create('osc', 'n2', 'Ring', { shape: 0, width: 0, ratio: 3, depth: 20 })
@@ -128,6 +154,10 @@ test('a linked spectrum shows the sum and difference even when the carrier fader
   assert.ok(Math.abs(peaks[2] - 880) < 1)
   assert.ok(Math.abs(peaks[4] - 1760) < 1)
   for (const db of [peaks[3], peaks[5]]) assert.ok(Math.abs(db + 20) < 0.05)
+
+  const boosted = { ...mod, level: 0, peakRatio: 1, peakGain: 6 }
+  const wet = math.sourceSpectrum(carrier, 48000, [boosted], 69).peaks
+  for (const db of [wet[3], wet[5]]) assert.ok(Math.abs(db + 14) < 0.05)
 
   for (const kind of ['table', 'pulse']) {
     const model = create(kind, 'n1', 'Wave', { ratio: 2 })

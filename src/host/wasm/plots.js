@@ -293,6 +293,13 @@ export function plots(api) {
   }
 
   return {
+    peakCurve(m, pitch, ratios) {
+      if (ratios.length > waveLimit) throw Error('Too many peak frequencies')
+      const grid = new Float32Array(buffer, api.peak_grid(), ratios.length)
+      grid.set(ratios)
+      if (!api.peak_curve(set(m.kind, m), pitch, ratios.length)) throw Error('Invalid source peak')
+      return grid
+    },
     waveform: sourcePlot,
     sourceSpectrum(m, rate, inputs = [], key = 60, duration) {
       return sourcePlot(m, rate, inputs, key, duration, 0, true)

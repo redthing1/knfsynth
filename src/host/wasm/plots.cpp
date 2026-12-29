@@ -17,6 +17,7 @@
 #include "knf/dsp/sources/formant.hpp"
 #include "knf/dsp/sources/partial_region.hpp"
 #include "knf/dsp/sources/source.hpp"
+#include "knf/dsp/sources/source_peak.hpp"
 #include "knf/dsp/sources/spectrum.hpp"
 #include "knf/patch/table/spectrum.hpp"
 #include "knf/player/timeline.hpp"
@@ -278,6 +279,25 @@ double tuned(unsigned kind, double reference) KNF_EXPORT(tuned) {
     return reference;
   }
   return dsp::tuned_hz(read(module_kind(kind)), reference);
+}
+
+float* peak_grid() KNF_EXPORT(peak_grid) {
+  return wave.buffer.data();
+}
+
+bool peak_curve(unsigned kind, double pitch, unsigned count) KNF_EXPORT(peak_curve) {
+  if (kind >= unsigned(module_kind::count) || count > wave.buffer.size() || !(pitch > 0)) {
+    return false;
+  }
+  const auto m = read(module_kind(kind));
+  if (!m.has(param::peak_gain)) {
+    return false;
+  }
+  const dsp::peak_response shape(m, pitch);
+  for (auto& ratio : std::span(wave.buffer).first(count)) {
+    ratio = float(shape.decibels(ratio * pitch));
+  }
+  return true;
 }
 
 const double* formant(double frequency, double rate) KNF_EXPORT(formant) {

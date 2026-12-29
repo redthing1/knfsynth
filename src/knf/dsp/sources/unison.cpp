@@ -164,6 +164,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   active = 0;
   launch_first = launch_count = 0;
   sync = {};
+  peak = {};
   contour = {};
   motion = {};
   classic = {};
@@ -185,6 +186,7 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
 
 void oscillator_bank::seek(const preview& audition) noexcept {
   sync = audition.sync;
+  peak = audition.peak;
   for (unsigned i = 0; i < active; ++i) {
     members[i].oscillator.position = audition.positions[i];
   }
@@ -193,6 +195,7 @@ void oscillator_bank::seek(const preview& audition) noexcept {
 void oscillator_bank::remember(preview& audition) const noexcept {
   remember(audition.positions);
   audition.sync = sync;
+  audition.peak = peak;
 }
 
 void oscillator_bank::remember(heads& positions) const noexcept {
@@ -352,6 +355,9 @@ void oscillator_bank::render(
     }
     if (events.input || sync.audio.active()) {
       sync.render(events, slice, out, detail_output, fresh);
+    }
+    if (m.has(param::peak_gain) && (m.peak_gain() || peak.active())) {
+      peak.render(m, slice, out, detail_output, fresh);
     }
   };
 

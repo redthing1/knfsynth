@@ -28,11 +28,12 @@ const auto& analysis_window() {
 
 } // namespace
 
-std::span<float> source_peaks::prepare(double rate, double hz) {
-  // aim for eight periods to separate neighbouring partials. limit the
-  // longest window at low pitches and keep a minimum for the high keys.
+std::span<float> source_peaks::prepare(double rate, double hz, double width) {
+  // narrow peaks need more time to settle. eight periods otherwise
+  // separate neighbouring partials without delaying high notes.
+  const double cycles = width > 0 ? std::max(8., 5. / width) : 8.;
   const double period = rate / std::max(hz, 1.);
-  const double span = std::clamp(8 * period, 512., double(fft::max_size));
+  const double span = std::clamp(cycles * period, 512., double(fft::max_size));
   samples.resize(std::bit_ceil(unsigned(std::ceil(span))));
   return samples;
 }

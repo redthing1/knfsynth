@@ -88,8 +88,10 @@ const float* waveform::render(
     frequency = dsp::tuned_hz(target.model->values, target.reference);
   }
 
+  const auto& tone = output.module.base;
+  const double width = tone.has(param::peak_width) ? tone.peak_width() : 0.;
   const auto samples =
-      spectrum ? peaks.prepare(rate, frequency) : std::span(buffer).first(length);
+      spectrum ? peaks.prepare(rate, frequency, width) : std::span(buffer).first(length);
   std::vector<channel> channels(order.size());
   dsp::noise_source noise;
   dsp::source_output block;

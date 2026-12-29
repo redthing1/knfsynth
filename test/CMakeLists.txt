@@ -35,6 +35,7 @@ add_executable(knf_test
   knf/bridge.cpp
   knf/contact.cpp
   knf/sources.cpp
+  knf/source_peak.cpp
   knf/formant.cpp
   knf/wavetable.cpp
   knf/unison.cpp

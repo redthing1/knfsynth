@@ -67,6 +67,20 @@ const stackControls = {
   }),
   weight: { ...percent('Weight'), hint: 'Balance inner and outer voices' }
 }
+const peakControls = {
+  peakRatio: number('Harmonic', 3, 0.25, 64, '×', 12, {
+    log: true,
+    digits: 2,
+    stops: [0.25, 0.5, ...Array.from({ length: 64 }, (_, i) => i + 1)],
+    hint: 'Peak frequency relative to the oscillator'
+  }),
+  peakGain: { ...db('Peak', 0, -36, 18), hint: 'Boost or cut before the oscillator output' },
+  peakWidth: number('Width', 0.5, 0.125, 16, '×', 4, {
+    log: true,
+    digits: 3,
+    hint: 'Bandwidth in harmonics'
+  })
+}
 const waveStops = ['Sine', 'Triangle', 'Saw', 'Pulse', 'Fold']
 function waveLabel(value, compact = false) {
   const i = Math.floor(value)
@@ -391,7 +405,8 @@ const defs = {
     duty: number('Duty', 50, 2, 98, '%', 96, {
       digits: 1,
       hint: 'Width of the added pulse'
-    })
+    }),
+    ...peakControls
   },
   wave: {
     ...oscillator,
@@ -479,7 +494,8 @@ const defs = {
     detail: range('Detail', 0),
     drift: percent('Fall', 10),
     motion: time('Motion', 85, 1800),
-    ...stackControls
+    ...stackControls,
+    ...peakControls
   },
   filter: {
     ...filterPorts,
@@ -720,7 +736,8 @@ const defs = {
     ...stackControls,
     ...tableTravel,
     odd: { ...percent('Odd'), hint: 'Even to odd harmonics' },
-    ...groupControls
+    ...groupControls,
+    ...peakControls
   },
   combine: {
     on: toggle,
@@ -907,6 +924,10 @@ const optionalPorts = {
   echo: ['sync']
 }
 
+for (const [kind, fields] of Object.entries(defs)) {
+  if (fields.peakGain) optionalPorts[kind].push(...Object.keys(peakControls))
+}
+
 for (const kind of filterEngines) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'fm']
 
 const limits = {
@@ -1027,6 +1048,7 @@ export {
   followScan,
   oscillator,
   stackControls,
+  peakControls,
   bridgeControls,
   audioLinks,
   routeScale,

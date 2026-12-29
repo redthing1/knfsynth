@@ -2,6 +2,7 @@
 
 #include "knf/dsp/sources/playback.hpp"
 #include "knf/dsp/sources/slice.hpp"
+#include "knf/dsp/sources/source_peak.hpp"
 #include "knf/dsp/sources/sync.hpp"
 #include "knf/dsp/sources/trajectory.hpp"
 #include "knf/patch/module.hpp"
@@ -189,6 +190,7 @@ class oscillator_bank {
   static constexpr auto slots = 1 + 2 * (limits::unison / 2);
   std::array<member, slots> members{};
   sync_outputs sync{};
+  source_peak peak;
   unsigned active{}, resumed{};
   std::array<std::uint8_t, slots> launch_ticks{};
   std::uint8_t launch_first{}, launch_count{};
@@ -221,6 +223,7 @@ public:
   struct preview {
     heads positions{};
     sync_outputs sync{};
+    source_peak peak;
   };
 
   void seek(const preview&) noexcept;

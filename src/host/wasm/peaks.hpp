@@ -12,7 +12,7 @@ class source_peaks {
   std::vector<fft::bin> work;
 
 public:
-  std::span<float> prepare(double rate, double hz);
+  std::span<float> prepare(double rate, double hz, double width);
   const float* measure(double rate);
 };
 

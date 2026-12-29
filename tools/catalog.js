@@ -214,6 +214,10 @@ public:
   explicit control_values(module_kind kind) noexcept : model(kind) {}
 
   module_kind kind() const noexcept { return model; }
+  bool has(param field) const noexcept {
+    return model < module_kind::count && field < param::count &&
+           catalog::positions[unsigned(field)][unsigned(model)] < limits::ports;
+  }
 
   double operator[](param field) const noexcept { return data[index(field)]; }
   double& operator[](param field) noexcept { return data[index(field)]; }
