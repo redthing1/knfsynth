@@ -70,6 +70,16 @@ export function plots(api) {
     new Float32Array(buffer, ptr, samples.length).set(samples)
   }
 
+  function partStack(count, detune, spread, pan = 0) {
+    bind()
+    const at = api.part_stack(count, detune, spread, pan) / 8
+    if (!at) throw Error('Invalid part stack')
+    return Array.from({ length: count }, (_, i) => {
+      const start = at + i * 3
+      return { index: values[start], cents: values[start + 1], pan: values[start + 2] }
+    })
+  }
+
   function unison(m, cursor = -1) {
     const at = api.unison(set(m.kind, m), cursor) / 8
     if (!at) throw Error('Unknown oscillator')
@@ -637,6 +647,7 @@ export function plots(api) {
       }
     },
     unison,
+    partStack,
     stackWaves,
     unisonSpacing: api.unison_spacing,
     clockTime: (seq, e, bpm = seq.bpm) => api.onset(bpm, seq.swing, e.step, e.offset),

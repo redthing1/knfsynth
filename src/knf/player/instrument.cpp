@@ -403,9 +403,7 @@ void instrument::begin_interval() noexcept {
   }
 }
 
-bool instrument::play_voice(
-    voice& v, const render_time& time, const sounding_parts& newer
-) noexcept {
+bool instrument::play_voice(voice& v, const render_time& time) noexcept {
   if (v.fade.ended(time.first)) {
     return false;
   }
@@ -417,7 +415,6 @@ bool instrument::play_voice(
   controllers.apply(v, *loaded, time, key);
 
   const auto origin = v.playing.origin();
-  const note_input input{v, key, velocity};
   bool alive = false;
   bool control_tail = false;
   v.active.reset();
@@ -427,15 +424,30 @@ bool instrument::play_voice(
       continue;
     }
 
-    auto listen = mix.listening();
-    listen.measure = !newer[i];
-    const auto state = render_path.render(layer, input, time, listen, part_buffer);
-    if (state == activity::sounding) {
-      mix.sum(layer, part_buffer, v, time);
-    }
-    alive |= state == activity::sounding || state == activity::waiting;
-    control_tail |= state == activity::controls;
-    v.active[i] = state == activity::sounding;
+    layer.each_member(v, [&](part_voice member) {
+      // a member tap follows the same signal the part is sending. keep all
+      // other members running so releasing the tap returns to the live mix.
+      auto listen = mix.listening();
+      const bool isolated = listen.probe == layer.data.settings.id && listen.outlet &&
+                            listen.outlet <= layer.timing.size() / limits::voices;
+      const bool heard = !isolated || listen.outlet == member.index() + 1;
+      if (!heard) {
+        listen.probe = 0;
+      }
+      listen.measure = heard && !measured[i];
+
+      const note_input input{member, key, velocity};
+      const auto state = render_path.render(layer, input, time, listen, part_buffer);
+      if (state == activity::sounding) {
+        if (listen.measure) {
+          measured[i] = member.slot;
+        }
+        mix.sum(layer, part_buffer, member, time);
+        v.active.set(i);
+      }
+      alive |= state == activity::sounding || state == activity::waiting;
+      control_tail |= state == activity::controls;
+    });
   }
 
   if (alive || !control_tail || latest != &v) {
@@ -494,7 +506,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     }
     // render newest first. only measure the sounding voice that the
     // editor follows for each part, including the two sides of a key split.
-    sounding_parts measured;
+    std::fill_n(measured.begin(), loaded->paths.size(), std::nullopt);
     unsigned first_key = notes.size();
     for (unsigned n = notes.size(); n > 0; --n) {
       auto& note = notes[n - 1];
@@ -513,9 +525,7 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
         scans->keys_left = n - first_key;
       }
 
-      if (play_voice(note, time, measured)) {
-        measured |= note.active;
-      } else {
+      if (!play_voice(note, time)) {
         if (latest == &note) {
           tail = note.controls;
           tail_pressure = note.playing.pressure;

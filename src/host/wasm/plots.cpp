@@ -280,6 +280,22 @@ const double* filter_reference(double frequency) KNF_EXPORT(filter_reference) {
   return result.data();
 }
 
+const double* part_stack(unsigned count, double detune, double spread, double pan) KNF_EXPORT(
+    part_stack
+) {
+  if (!count || count > limits::part_stack) {
+    return nullptr;
+  }
+  static std::array<double, 3 * limits::part_stack> positions;
+  for (unsigned i = 0; i < count; ++i) {
+    const player::stack_position member{i, count};
+    positions[3 * i] = member.index;
+    positions[3 * i + 1] = member.detune(detune);
+    positions[3 * i + 2] = member.pan(pan, spread);
+  }
+  return positions.data();
+}
+
 const double* unison(unsigned kind, double cursor) KNF_EXPORT(unison) {
   if (kind >= unsigned(module_kind::count) || !is_oscillator(module_kind(kind))) {
     return nullptr;

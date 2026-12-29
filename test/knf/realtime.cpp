@@ -119,10 +119,12 @@ int main() {
 
   instrument player(48000);
   player.install(program::prepare(patch, pattern));
+  layer.settings.base[param::stack] = 4;
   layer.inserts[0].module = module_spec(module_kind::ladder, 4);
   layer.pre_amp = 1;
   auto swap = program::prepare(patch, pattern);
   CHECK(swap);
+  layer.settings.base[param::stack] = 2;
   layer.inserts[0].module = module_spec(module_kind::edge, 4);
   layer.pre_amp = unsigned(layer.inserts.size());
   auto edge = program::prepare(patch, pattern);

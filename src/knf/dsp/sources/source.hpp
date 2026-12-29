@@ -10,6 +10,7 @@
 #include "knf/dsp/trigger.hpp"
 
 #include <variant>
+#include <vector>
 
 namespace knf::dsp {
 
@@ -234,7 +235,7 @@ class source_voices {
     table_workspace* workspace{};
     std::array<drawing_data, 3> history;
     drawing_data isolated, former;
-    std::array<transition, limits::voices> notes;
+    std::vector<transition> notes;
 
     void replace(const module_spec&, stroke, drawing_data&) noexcept;
     void render(
@@ -262,7 +263,7 @@ class source_voices {
       sample_source,
       partial_source>
       engines;
-  std::array<output_state, limits::voices> outputs;
+  std::vector<output_state> outputs;
 
   const oscillator_bank& oscillator(unsigned slot, module_kind kind) const noexcept {
     if (kind == module_kind::wave) {
@@ -282,7 +283,7 @@ public:
   }
 
   bool isolate(drawing_data&) noexcept;
-  void prepare(module_kind, table_workspace* = nullptr);
+  void prepare(module_kind, unsigned count = limits::voices, table_workspace* = nullptr);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;
   void reset(unsigned slot, phase_mode mode = phase_mode::reset, unsigned seed = 0) noexcept;
   void inherit(unsigned slot, const source_voices& previous) noexcept;

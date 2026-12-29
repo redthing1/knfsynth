@@ -19,7 +19,7 @@ unsigned prepare_chain(std::span<insert> chain, unsigned count) {
   while (!chain.empty()) {
     auto [node, paths] = next_stage(chain);
     const auto kind = node.controls.spec().kind();
-    node.processor.prepare(kind, count);
+    node.prepare(count);
     if (has_feedback_path(kind)) {
       // The feedback path has its own clock. It never delays the dry path.
       prepare_chain(paths, count);
@@ -37,7 +37,7 @@ unsigned prepare_chain(std::span<insert> chain, unsigned count) {
     insert* leader = nullptr;
     for (auto lanes = paths; !lanes.empty();) {
       auto [lane, effects] = next_stage(lanes);
-      lane.processor.prepare(module_kind::lane, count);
+      lane.prepare(count);
       const unsigned steps = prepare_chain(effects, count);
       if (steps > longest) {
         leader = &lane;
@@ -94,18 +94,37 @@ std::unique_ptr<program> program::prepare(patch data, pattern audition) {
 
   // a saved comparison must validate both graphs. only the side we will hear
   // needs per-voice state and mix buffers.
+  unsigned listeners = 0;
   for (auto& layer : result->paths) {
-    layer.amp.prepare_duration(unsigned(layer.timing.size()));
+    const auto members =
+        layer.data.pad ? std::max(layer.stack(stroke::main), layer.stack(stroke::alternate))
+                       : layer.stack(stroke::shared);
+    const unsigned count = limits::voices * members;
+    layer.timing.resize(count);
+    layer.amp.prepare_duration(count);
+    for (auto& motion : layer.movements) {
+      motion.history.resize(count);
+    }
     for (auto& source : layer.sources) {
-      source.voices.prepare(source.controls.spec().kind(), result->scans.get());
-      prepare_chain(source.mod_fx, limits::voices);
+      const auto kind = source.controls.spec().kind();
+      if (is_oscillator(kind)) {
+        listeners = std::max(listeners, count);
+      }
+      source.voices.prepare(kind, count, result->scans.get());
+      prepare_chain(source.mod_fx, count);
     }
-    const unsigned before = prepare_chain(layer.inserts_before_amp(), limits::voices);
-    const unsigned after = prepare_chain(layer.inserts_after_amp(), limits::voices);
+    const unsigned before = prepare_chain(layer.inserts_before_amp(), count);
+    const unsigned after = prepare_chain(layer.inserts_after_amp(), count);
     for (auto& copy : layer.copies) {
-      copy.before_amp.prepare(before, limits::voices);
-      copy.after_amp.prepare(after, limits::voices);
+      copy.levels.resize(count);
+      copy.before_amp.prepare(before, count);
+      copy.after_amp.prepare(after, count);
     }
+  }
+  // only one oscillator can be isolated at a time.
+  result->auditions.resize(listeners);
+  for (auto& layer : result->paths) {
+    layer.auditions = result->auditions;
   }
   prepare_chain(result->bus, 2);
   return result;
@@ -309,6 +328,10 @@ edit_result program::set(const edit& change) noexcept {
   }
 
   const auto field = parameters[change.port].field;
+  // member count sizes the prepared banks. change it via graph exchange.
+  if (field == param::stack) {
+    return edit_result::rejected;
+  }
   if (field == param::amount && change.value && std::abs(*change.value) > item.depth_limit) {
     return edit_result::rejected;
   }

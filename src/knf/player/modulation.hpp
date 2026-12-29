@@ -3,12 +3,16 @@
 #include "knf/dsp/trigger.hpp"
 #include "knf/patch/patch.hpp"
 #include "knf/player/timeline.hpp"
+
+#include <algorithm>
 #include <bitset>
 #include <optional>
+#include <vector>
 
 namespace knf::player {
 
 constexpr unsigned input_count = std::size(ids::inputs);
+constexpr unsigned stack_slot = ids::stackIndex - ids::inputs[0];
 
 inline bool triggered_contour(const control_values& m) noexcept {
   return m.kind() == module_kind::contour &&
@@ -39,30 +43,66 @@ struct motion_memory {
 
 struct part_memory {
   node_id id;
-  mutable std::array<motion_memory, limits::voices> history;
+  mutable std::vector<motion_memory> history;
+};
+
+struct stack_position {
+  double index{};
+  unsigned count{1};
+
+  constexpr stack_position() = default;
+
+  constexpr stack_position(unsigned member, unsigned count) noexcept : count(count) {
+    if (count > 1) {
+      index = (2. * member - (count - 1)) / (count - 1);
+    }
+  }
+
+  constexpr double detune(double cents) const noexcept {
+    return index * cents;
+  }
+
+  constexpr double pan(double center, double spread) const noexcept {
+    return std::clamp(center + index * spread, -100., 100.);
+  }
 };
 
 struct part_state {
   const render_time* time{};
   std::span<const part_memory> movements;
   unsigned voice{};
+  stack_position position{};
 };
 
 // a part has its own clock. evaluate shared expressions once per part,
 // even when a result reaches several controls by different paths.
 struct part_clock : envelope_time {
   part_state state;
+  bool key_time{};
   mutable std::bitset<limits::modulators> ready;
   mutable std::array<double, limits::modulators> values{};
 
   explicit part_clock(envelope_time time, part_state state = {}) noexcept
       : envelope_time(time), state(state) {}
+
+  part_clock(envelope_time key, stack_position position) noexcept
+      : envelope_time(key), key_time(true) {
+    state.position = position;
+  }
 };
 
 struct part_trigger {
   const control_values& amp;
   double gate;
   part_clock local;
+
+  double pitch(double key) const noexcept {
+    return key + amp.pitch() + local.state.position.detune(amp.stack_detune()) * .01;
+  }
+
+  double pan(double pad) const noexcept {
+    return local.state.position.pan(amp.pan() + pad, amp.stack_pan());
+  }
 };
 
 using motion_history = std::array<motion_memory, limits::modulators>;
@@ -70,7 +110,7 @@ using motion_history = std::array<motion_memory, limits::modulators>;
 struct modulation_frame {
   envelope_time key;
   std::array<double, input_count + limits::modulators> values{};
-  std::bitset<limits::modulators> held, per_part;
+  std::bitset<limits::modulators> held, per_part, per_member;
   motion_history history;
 
   double& input(node_id id) noexcept {
@@ -134,7 +174,7 @@ class target {
     }
 
     bool active() const noexcept;
-    double read(const modulation_frame&, const part_clock*) const noexcept;
+    double read(const modulation_frame&, const input&) const noexcept;
   };
 
   struct connection {
@@ -158,7 +198,7 @@ class target {
   };
 
   const module_spec* module;
-  bool uses_part_clock{};
+  bool uses_part_clock{}, uses_stack{};
   unsigned memory{limits::modulators};
   std::vector<group> groups;
 
@@ -176,7 +216,14 @@ public:
   void inherit_duration(const target&) noexcept;
   bool moves_gate() const noexcept;
   bool connect(const route&, const modulation_plan&);
-  double envelope(const modulation_frame&, envelope_time) const noexcept;
+
+  bool varies_by_member() const noexcept {
+    return uses_stack;
+  }
+
+  double envelope(
+      const modulation_frame&, envelope_time, const part_clock* = nullptr
+  ) const noexcept;
   bool remembers_input() const noexcept;
   bool transforms_input() const noexcept;
   double transform(const modulation_frame&, const part_clock* = nullptr) const noexcept;

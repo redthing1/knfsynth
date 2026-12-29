@@ -22,7 +22,7 @@ class motion {
   unsigned count{};
   channel_controls live;
   bool has_memory{};
-  mask keyed, touch, per_part;
+  mask keyed, touch, per_part, per_member;
 
   bool transform(
       const target&, unsigned, modulation_frame&, mask&, bool finger, const render_time&
@@ -53,7 +53,7 @@ public:
 enum class activity { ended, controls, waiting, sounding };
 
 struct note_input {
-  const voice& note;
+  part_voice member;
   double pitch, velocity;
 };
 
@@ -112,7 +112,6 @@ class renderer {
   std::array<dsp::sample_block, limits::chain> taps;
   std::array<control_values, limits::chain> adjustments;
   std::array<source_parameters, limits::chain> settings;
-  std::array<dsp::member_audition, limits::voices> members;
   dsp::source_output buffer;
   std::array<dsp::stereo, limits::chain> lanes;
   control_values amplitude, current;

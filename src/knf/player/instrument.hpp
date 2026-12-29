@@ -4,7 +4,8 @@
 #include "knf/player/gates.hpp"
 #include "knf/player/mixer.hpp"
 
-#include <bitset>
+#include <array>
+#include <optional>
 
 namespace knf::player {
 
@@ -24,10 +25,16 @@ struct snapshot {
   double host_bpm;
 };
 
+struct stack_meter {
+  double pitch, pan;
+};
+
 struct part_meter {
   double age, gate, pitch, beats;
   int key, velocity;
   bool newest;
+  std::span<const stack_meter> stack{};
+  unsigned member{};
 };
 
 struct meter_sink : modulation_sink {
@@ -71,6 +78,7 @@ class instrument {
   mixer mix;
   renderer render_path;
   part_audio part_buffer;
+  std::array<std::optional<unsigned>, limits::parts> measured;
   motion controllers;
   voice* latest{};
   modulation_frame tail;
@@ -99,8 +107,7 @@ class instrument {
   double pitch(const voice&, double time) const noexcept;
   void begin_interval() noexcept;
   shared_controls shared() noexcept;
-  using sounding_parts = std::bitset<limits::parts>;
-  bool play_voice(voice&, const render_time&, const sounding_parts&) noexcept;
+  bool play_voice(voice&, const render_time&) noexcept;
   void reschedule() noexcept;
   void transfer(program& next, std::span<const phase_copy>) noexcept;
 

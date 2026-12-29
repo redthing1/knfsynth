@@ -279,8 +279,10 @@ void check_part_time() {
   CHECK(hit.local.age == 4 && hit.local.gate == 40);
   CHECK(hit.amp.level() == -10 && hit.amp.pan() == 50);
 
-  // the onset stays put. both a source and a via see the same stretched contour.
-  const auto slow = dest.trigger(current, stroke::shared, frame, 200);
+  // a stack still gets onset from key time. both a source and a via
+  // see the same stretched contour once the part clock starts.
+  const auto slow =
+      dest.trigger(current, stroke::shared, frame, 200, {}, {nullptr, {}, 0, {1, 2}});
   CHECK(slow.amp.wait() == 24 && slow.gate == 104);
   CHECK(slow.local.age == 2 && slow.local.gate == 40);
   CHECK(slow.amp.level() == -12 && slow.amp.pan() == 25);

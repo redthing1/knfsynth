@@ -101,7 +101,7 @@ bool motion::transform(
     local[i] = local[i] || node.follows_last([&](unsigned slot) {
       if (slot < input_count) {
         const auto id = ids::inputs[slot];
-        return id == ids::pressure ? finger : id != ids::wheel;
+        return id == ids::pressure ? finger : id != ids::wheel && id != ids::stackIndex;
       }
       return slot - input_count < count && local[slot - input_count];
     });
@@ -129,6 +129,7 @@ void motion::sample(
   live = input;
   count = 0;
   has_memory = false;
+  bool has_positions = false;
   keyed.reset();
   touch.reset();
   auto rules = patch.rules();
@@ -160,6 +161,7 @@ void motion::sample(
       }
     }
     const auto& node = patch.modulation().nodes[i];
+    has_positions |= node.varies_by_member();
     if (node.remembers_input()) {
       has_memory = true;
       keyed[i] = mod.kind() == module_kind::hold && m.clock() == 2;
@@ -183,12 +185,21 @@ void motion::sample(
   // to Scan or Trigger follows its input, which may be shared by the chord.
   const auto& plan = patch.modulation();
   per_part.reset();
-  if (!plan.memories.empty()) {
+  per_member.reset();
+  if (has_positions || !plan.memories.empty()) {
     for (const unsigned i : plan.order) {
       const auto& node = plan.nodes[i];
       const auto& m = node.spec().base;
-      if (!m.on()) {
+      if (!is_motion_target(m.kind()) || !m.on()) {
         continue;
+      }
+      // the same movement can serve an ordinary part and a stack.
+      // only enabled links make the latter need a separate clock.
+      if (node.varies_by_member()) {
+        per_member[i] = node.follows_last([&](unsigned j) {
+          return j == stack_slot ||
+                 (j >= input_count && j < input_count + count && per_member[j - input_count]);
+        });
       }
       if (node.transforms_input()) {
         per_part[i] = node.follows_last([&](unsigned j) {
@@ -208,6 +219,7 @@ void motion::apply(
 
   auto& controls = v.controls;
   controls.per_part = per_part;
+  controls.per_member = per_member;
   auto& clock = controls.key;
   clock.age = age * 1000;
   clock.gate = 1000. * (v.playing.gate - v.start) / time.rate;

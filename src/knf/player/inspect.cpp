@@ -77,27 +77,45 @@ void report(meter_sink& sink, const target& control, const control_values& value
 void show_layer(
     meter_sink& sink,
     path& layer,
-    const voice& note,
+    part_voice member,
     frame now,
     double rate,
     double pitch,
     bool newest
 ) noexcept {
   control_values amplitude, current;
-  const auto [amp, gate, local] = layer.trigger(amplitude, note, nullptr, &sink);
+  const auto& note = member.note;
+  const auto triggered = layer.trigger(amplitude, member, nullptr, &sink);
+  const auto& [amp, gate, local] = triggered;
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   const double age = 1000. * (now - origin) / rate;
   const bool held = !amp.gate() && !amp.length() && note.playing.gate > now;
   const auto& trigger = note.playing.trigger;
+  // A movement can bend the members in opposite directions. Only the
+  // inspected voice should publish control and modulation readings.
+  const auto count = layer.stack(note.scope);
+  std::array<stack_meter, limits::part_stack> stack;
+  if (count > 1) {
+    const double pan = note.drum ? note.drum->settings.base.pan() : 0;
+    const auto read = [pan](const part_trigger& state) -> stack_meter {
+      return {state.pitch(0), state.pan(pan)};
+    };
+    layer.each_member(note, [&](part_voice other) {
+      stack[other.index()] =
+          other.slot == member.slot ? read(triggered) : read(layer.trigger(current, other));
+    });
+  }
   sink.active(
       layer.data.settings.id,
       {age,
        held ? -1 : gate,
-       pitch + amp.pitch(),
+       triggered.pitch(pitch),
        local.beats.elapsed,
        trigger.key,
        trigger.velocity,
-       newest}
+       newest,
+       std::span(stack).first(count > 1 ? count : 0),
+       member.index()}
   );
 
   // use the part's own onset and gate for both the sound and the display.
@@ -126,7 +144,7 @@ void show_layer(
   }
   for (auto& effect : layer.inserts) {
     describe(effect.controls);
-    measure(sink, effect, note.slot);
+    measure(sink, effect, member.slot);
   }
 
   std::array<dsp::oscillator_clock, limits::chain> clocks{};
@@ -142,25 +160,25 @@ void show_layer(
     if (!m.values(note.scope).on()) {
       continue;
     }
-    const auto launch = source.voices.launch(note.slot, m.kind());
+    const auto launch = source.voices.launch(member.slot, m.kind());
     if (!launch.empty()) {
       sink.launch(m.id, launch);
       if (!layer.tuning.empty()) {
-        clocks[i] = source.voices.clock(note.slot, m.kind());
+        clocks[i] = source.voices.clock(member.slot, m.kind());
         clocks[i].phase += values.phase() * .01;
       }
     }
     if (m.kind() == module_kind::table) {
-      const auto head = source.voices.head(note.slot);
+      const auto head = source.voices.head(member.slot);
       if (head.x >= 0) {
         sink.table(m.id, head, m.values(note.scope).clock() != 3);
       }
     }
-    const auto cursor = source.voices.cursor(note.slot);
+    const auto cursor = source.voices.cursor(member.slot);
     if (cursor >= 0) {
       sink.cursor(m.id, cursor);
       if (m.kind() == module_kind::take) {
-        if (auto* player = source.voices.sample(note.slot).active_grains()) {
+        if (auto* player = source.voices.sample(member.slot).active_grains()) {
           if (player->count) {
             sink.grains(m.id, std::span(player->grains).first(player->count));
           }
@@ -172,7 +190,7 @@ void show_layer(
       }
       if (m.kind() == module_kind::bank &&
           !drawing_as<partial_bank>(m.shape(note.scope)).rings.empty()) {
-        const auto [age_ms, selected] = source.voices.ring_times(note.slot);
+        const auto [age_ms, selected] = source.voices.ring_times(member.slot);
         sink.decay(m.id, age_ms, selected);
       }
     }
@@ -275,7 +293,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
     // each layer follows its own most recent sounding voice.
     for (unsigned i = 0; i < loaded->paths.size(); ++i) {
       auto& layer = loaded->paths[i];
-      if (pad && layer.data.pad != pad) {
+      if (!measured[i] || (pad && layer.data.pad != pad)) {
         continue;
       }
       bool newest = true;
@@ -284,8 +302,9 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
         if (note.playing.origin() != layer.origin()) {
           continue;
         }
-        if (note.active[i]) {
-          show_layer(sink, layer, note, now, rate, pitch(note, now), newest);
+        const auto slot = *measured[i];
+        if (note.active[i] && note.slot == slot % limits::voices) {
+          show_layer(sink, layer, {note, slot}, now, rate, pitch(note, now), newest);
           break;
         }
         newest = false;

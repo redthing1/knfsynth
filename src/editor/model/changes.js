@@ -18,6 +18,10 @@ function same(a, b) {
   return fields.every((key) => Object.hasOwn(b, key) && same(a[key], b[key]))
 }
 
+// a part owns one set of processor states per member. a count change
+// needs fresh storage, even if it only affects the alternate stroke.
+export const needsPreparation = (key) => key === 'stack'
+
 // history already owns both sides of an edit. derive the smallest player
 // update here, without keeping a shadow copy of the instrument in each host.
 function changes(before, after) {
@@ -69,7 +73,8 @@ function changes(before, after) {
     return true
   }
 
-  return visit(before, after) ? out : null
+  if (!visit(before, after) || out.some(({ key }) => needsPreparation(key))) return null
+  return out
 }
 
 // A/B can carry a different performance. a different control value,

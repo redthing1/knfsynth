@@ -29,13 +29,14 @@ bool target::origin::active() const noexcept {
   return !node || node->spec().kind() == module_kind::macro || node->spec().base.on();
 }
 
-double target::origin::read(
-    const modulation_frame& frame, const part_clock* part
-) const noexcept {
+double target::origin::read(const modulation_frame& frame, const input& in) const noexcept {
   if (slot == absent) {
     return output ? output->value : 1;
   }
-  return part && node ? node->sample(frame, slot, *part) : frame.values[slot];
+  if (slot == stack_slot) {
+    return in.part ? in.part->state.position.index : 0;
+  }
+  return in.part && node ? node->sample(frame, slot, *in.part) : frame.values[slot];
 }
 
 namespace {
@@ -87,7 +88,9 @@ double envelope_time::sample(module_view shape) const noexcept {
   return signal::envelope(shape.values, gate)(age);
 }
 
-double target::envelope(const modulation_frame& frame, envelope_time time) const noexcept {
+double target::envelope(
+    const modulation_frame& frame, envelope_time time, const part_clock* part
+) const noexcept {
   if (!module->base.on()) {
     return 0;
   }
@@ -97,7 +100,7 @@ double target::envelope(const modulation_frame& frame, envelope_time time) const
   // settings are resolved on the key clock. the same movement may
   // then be sampled at several delayed or stretched part times.
   control_values current;
-  return time.sample(read(current, stroke::shared, frame));
+  return time.sample(read(current, stroke::shared, frame, part));
 }
 
 bool target::remembers_input() const noexcept {
@@ -128,10 +131,14 @@ double target::sample(
     const modulation_frame& frame, unsigned slot, const part_clock& part
 ) const noexcept {
   const unsigned i = slot - input_count;
+  const bool stacked = part.state.position.count > 1 && frame.per_member[i];
+  if (part.key_time && !stacked) {
+    return frame.values[slot];
+  }
   // A delayed attack can be on a different portion of an envelope on
   // every layer. Meter reads have no render time and only see the result.
   if (remembers_input()) {
-    if (!frame.per_part[i] || memory >= part.state.movements.size()) {
+    if ((!stacked && !frame.per_part[i]) || memory >= part.state.movements.size()) {
       return frame.values[slot];
     }
     auto& history = part.state.movements[memory].history[part.state.voice];
@@ -145,11 +152,16 @@ double target::sample(
   const bool transform_input = transforms_input();
   const bool local =
       transform_input ? uses_part_clock : is_envelope(module->kind()) && module->base.clock();
-  if (!local) {
+  if (!local && !stacked) {
     return frame.values[slot];
   }
   if (!part.ready[i]) {
-    part.values[i] = transform_input ? transform(frame, &part) : envelope(frame, part);
+    if (transform_input) {
+      part.values[i] = transform(frame, &part);
+    } else {
+      const envelope_time& clock = module->base.clock() ? part : frame.key;
+      part.values[i] = envelope(frame, clock, stacked ? &part : nullptr);
+    }
     part.ready.set(i);
   }
   return part.values[i];
@@ -185,8 +197,8 @@ bool target::connect(const route& link, const modulation_plan& plan) {
     group = groups.end() - 1;
   }
 
-  const bool bipolar =
-      link.from == ids::random || (from.node && is_bipolar(from.node->spec().kind()));
+  const bool bipolar = link.from == ids::random || link.from == ids::stackIndex ||
+                       (from.node && is_bipolar(from.node->spec().kind()));
   group->incoming.push_back({&link.settings, from, via, bipolar});
   return true;
 }
@@ -198,8 +210,8 @@ double target::connection::amount(stroke scope, input in) const noexcept {
   }
 
   auto depth = [&](const modulation_frame& frame) {
-    const double value = from.read(frame, in.part);
-    const double scale = via.read(frame, in.part);
+    const double value = from.read(frame, in);
+    const double scale = via.read(frame, in);
     return settings.amount() * signal::response(settings, value, scale, bipolar);
   };
 
@@ -324,21 +336,30 @@ part_trigger target::trigger(
   if (duration) {
     adjusted[param::duration] = duration;
   }
+  // stack position and its transforms already exist at key time. a local
+  // clock and its movement history start only once timing is known.
+  std::optional<part_clock> before;
+  input key{&frame};
   for (const auto& group : groups) {
     if (!group.timing()) {
       continue;
     }
-    if (group.port->field != param::duration) {
-      group.apply(adjusted, scope, {&frame}, sink);
-    } else if (duration) {
+    if (group.port->field == param::duration && duration) {
       if (sink && !group.held.empty()) {
         group.recall(*sink, state.voice);
       }
+      continue;
+    }
+    if (state.position.count > 1 && !key.part) {
+      key.part = &before.emplace(frame.key, state.position);
+    }
+    if (group.port->field != param::duration) {
+      group.apply(adjusted, scope, key, sink);
     } else if (!sink && state.time && !group.held.empty()) {
       duration_capture capture(group.row(state.voice));
-      group.apply(adjusted, scope, {&frame}, &capture);
+      group.apply(adjusted, scope, key, &capture);
     } else {
-      group.apply(adjusted, scope, {&frame}, nullptr);
+      group.apply(adjusted, scope, key, nullptr);
     }
   }
   const auto trigger = begin_part(adjusted, frame.key, beats, state);
@@ -392,12 +413,14 @@ bool modulation_plan::schedule() {
       for (const auto& link : group.incoming) {
         for (const unsigned source : {link.from.slot, link.via.slot}) {
           if (source < input_count || source == target::origin::absent) {
+            nodes[i].uses_stack |= source == stack_slot;
             continue;
           }
           const auto dependency = source - input_count;
           if (!self(self, dependency)) {
             return false;
           }
+          nodes[i].uses_stack |= nodes[dependency].uses_stack;
           // A contour can switch between key time and an external
           // input while playing. Reserve space for either in advance.
           const auto kind = nodes[i].spec().kind();
@@ -411,7 +434,8 @@ bool modulation_plan::schedule() {
       }
     }
     const auto kind = nodes[i].spec().kind();
-    if (nodes[i].uses_part_clock && (processes_motion(kind) || kind == module_kind::contour)) {
+    if ((nodes[i].uses_part_clock || nodes[i].uses_stack) &&
+        (processes_motion(kind) || kind == module_kind::contour)) {
       nodes[i].memory = unsigned(memories.size());
       memories.push_back(nodes[i].spec().id);
     }

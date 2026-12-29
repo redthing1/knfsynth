@@ -27,6 +27,7 @@ void check_unison();
 void check_patch();
 void check_playing();
 void check_repeat();
+void check_part_stack();
 void check_instrument();
 
 int main() {
@@ -54,6 +55,7 @@ int main() {
   check_patch();
   check_playing();
   check_repeat();
+  check_part_stack();
   check_instrument();
 
   const auto* cutoff = port(module_kind::filter, "cut");

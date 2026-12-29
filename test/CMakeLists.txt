@@ -50,6 +50,7 @@ add_executable(knf_test
   knf/patch.cpp
   knf/playing.cpp
   knf/repeat.cpp
+  knf/part_stack.cpp
   knf/instrument.cpp
 )
 target_link_libraries(knf_test PRIVATE knf)

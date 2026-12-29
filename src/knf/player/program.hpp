@@ -16,6 +16,8 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace knf::player {
 
@@ -42,7 +44,17 @@ struct source_route {
   }
 };
 
-struct voice;
+// each stack member has its own source and insert state. the played note
+// still owns the gate, expression, glide and stealing priority.
+struct part_voice {
+  const voice& note;
+  unsigned slot;
+
+  unsigned index() const noexcept {
+    return slot / limits::voices;
+  }
+};
+
 struct insert;
 
 struct oscillator_output {
@@ -66,7 +78,7 @@ struct source {
 
   explicit source(const module_spec& spec) : controls(spec) {}
 
-  void start(const voice&, bool played) noexcept;
+  void start(part_voice, bool played) noexcept;
 };
 
 // input zero is the direct sum. only a mixer at the entrance can take
@@ -100,9 +112,14 @@ struct insert {
     bool sleeping{};
   };
 
-  std::array<power, limits::voices> switches;
+  std::vector<power> switches;
 
   insert(const module_spec& spec, unsigned extent) : controls(spec), extent(extent) {}
+
+  void prepare(unsigned count) {
+    switches.resize(count);
+    processor.prepare(controls.spec().kind(), count);
+  }
 
   void reset(unsigned slot) noexcept {
     switches[slot] = {};
@@ -142,7 +159,7 @@ struct feed {
 struct source_send {
   target controls;
   unsigned destination;
-  std::array<double, limits::voices> levels{};
+  std::vector<double> levels;
   dsp::phase_match before_amp, after_amp;
 
   void reset(unsigned slot) noexcept {
@@ -178,7 +195,8 @@ struct path {
   std::vector<source_send> copies;
   target amp;
   std::vector<part_memory> movements;
-  std::array<part_timing, limits::voices> timing{};
+  std::vector<part_timing> timing;
+  std::span<dsp::member_audition> auditions;
   std::vector<source> sources;
   std::vector<source_link> tuning;
   input_layout inputs;
@@ -214,14 +232,26 @@ struct path {
     return !timing[slot].amp_closed || &effect >= inserts.data() + amp_index;
   }
 
+  unsigned stack(stroke scope) const noexcept {
+    return unsigned(data.settings.values(scope).stack());
+  }
+
+  bool owns(part_voice member) const noexcept {
+    return member.index() < stack(member.note.scope);
+  }
+
+  void each_member(const voice& note, auto visit) const noexcept {
+    const auto count = stack(note.scope);
+    for (unsigned i = 0; i < count; ++i) {
+      visit(part_voice{note, note.slot + i * limits::voices});
+    }
+  }
+
   void reset() noexcept;
   void start(const voice&) noexcept;
   void rebind(const voices&) noexcept;
   part_trigger trigger(
-      control_values&,
-      const voice&,
-      const render_time* time = nullptr,
-      modulation_sink* = nullptr
+      control_values&, part_voice, const render_time* time = nullptr, modulation_sink* = nullptr
   ) const noexcept;
 };
 
@@ -260,6 +290,7 @@ class program {
   modulation_plan movements;
   std::map<node_id, entry> index;
   std::unique_ptr<dsp::table_workspace> scans;
+  std::vector<dsp::member_audition> auditions;
   std::vector<path> paths;
   std::vector<part_tap> taps;
   std::vector<repeat_rule> repeats;

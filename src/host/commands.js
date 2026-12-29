@@ -87,7 +87,7 @@ function commands() {
         return {
           type: m.type,
           id: id(m.id),
-          outlet: ['frame', 'mode'].includes(m.band)
+          outlet: ['frame', 'mode', 'stack'].includes(m.band)
             ? 1 + (m.index ?? 0)
             : Number(m.band === 'input')
         }

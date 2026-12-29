@@ -1,4 +1,4 @@
-#include "knf/player/instrument.hpp"
+#include "block.hpp"
 #include "fixture.hpp"
 
 #include <algorithm>
@@ -7,26 +7,9 @@
 using namespace knf;
 using namespace knf::player;
 
+using fixture::block;
+
 namespace {
-
-struct block {
-  std::array<float, 128> left{}, right{};
-
-  void render(instrument& player) {
-    player.render(left, right);
-    for (unsigned i = 0; i < left.size(); ++i) {
-      CHECK(std::isfinite(left[i]) && std::isfinite(right[i]));
-    }
-  }
-
-  bool silent() const {
-    const auto zero = [](float x) { return x == 0; };
-    return std::all_of(left.begin(), left.end(), zero) &&
-           std::all_of(right.begin(), right.end(), zero);
-  }
-
-  bool operator==(const block&) const = default;
-};
 
 void envelope_slices() {
   auto amp = defaults(module_kind::amp);
@@ -1063,7 +1046,12 @@ void pad_keys() {
   pad.settings.id = 4;
   pad.key = 36;
   pad.settings.base[param::note] = 50;
-  data.parts[0].pad = 4;
+  auto& layer = data.parts[0];
+  layer.pad = 4;
+  layer.amp.base[param::stack_pan] = 100;
+  layer.settings.enable_strokes();
+  const auto count = fixture::parameter(module_kind::part, "stack");
+  CHECK(layer.settings.set(count, stroke::alternate, 4));
 
   instrument player(96000);
   player.install(program::prepare(data));
@@ -1074,6 +1062,13 @@ void pad_keys() {
   player.note_on({5, 36, 127});
   const auto latest = player.inspect();
   CHECK(latest.pitch == 50 && latest.current->scope == stroke::main);
+
+  // only the softer stroke owns a fourth member.
+  player.listen(1, 4);
+  block audio;
+  audio.render(player);
+  CHECK(!audio.silent());
+  CHECK(std::ranges::all_of(audio.left, [](float x) { return x == 0; }));
 }
 
 } // namespace

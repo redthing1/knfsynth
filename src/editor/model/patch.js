@@ -127,7 +127,8 @@ const partTypes = new Set([
 const audioTypes = new Set([...partTypes, ...effects, ...mixers, 'main'])
 const targetTypes = new Set([...audioTypes, ...motionTargets])
 const destinations = (p) => modules(p).filter((m) => targetTypes.has(m.kind))
-const bipolar = (m) => bipolarSources.includes(m?.kind) || m?.id === 'random'
+const bipolar = (m) =>
+  bipolarSources.includes(m?.kind) || m?.id === 'random' || m?.id === 'stackIndex'
 const address = (obj, key) => obj.id + '.' + key
 const field = (obj, key, overrides) => overrides?.[address(obj, key)] ?? obj[key]
 const read = (p, obj, key, scope) => field(obj, key, scope && p.local[scope])

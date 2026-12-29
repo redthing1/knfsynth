@@ -276,10 +276,10 @@ bool program::build_path(part& layer) {
 }
 
 void path::reset() noexcept {
-  timing.fill({});
+  std::ranges::fill(timing, part_timing{});
   for (auto& source : sources) {
     const auto kind = source.controls.spec().kind();
-    for (unsigned slot = 0; slot < limits::voices; ++slot) {
+    for (unsigned slot = 0; slot < timing.size(); ++slot) {
       if (source.voices.free_running(slot, kind)) {
         source.voices.reset(slot);
       }
@@ -287,32 +287,36 @@ void path::reset() noexcept {
   }
 }
 
-void source::start(const voice& note, bool played) noexcept {
+void source::start(part_voice member, bool played) noexcept {
+  const auto& [note, slot] = member;
   const auto& spec = controls.spec();
   const auto& m = spec.values(note.scope);
   auto mode = is_oscillator(m.kind()) ? phase_mode(unsigned(m.restart())) : phase_mode::reset;
   if (!played && mode == phase_mode::resume) {
     mode = phase_mode::reset;
   }
-  voices.reset(note.slot, mode, spec.id * 0x9e3779b1u + note.seed());
+  const auto seed = spec.id * 0x9e3779b1u + note.seed() + member.index() * 0x85ebca6bu;
+  voices.reset(slot, mode, seed);
 }
 
 void path::start(const voice& note) noexcept {
-  auto& time = timing[note.slot];
-  const bool played = time.attack == onset::started;
-  time = {};
-  for (auto& state : movements) {
-    state.history[note.slot] = {};
-  }
-  for (auto& node : sources) {
-    node.start(note, played);
-  }
-  for (auto& effect : inserts) {
-    effect.reset(note.slot);
-  }
-  for (auto& copy : copies) {
-    copy.reset(note.slot);
-  }
+  each_member(note, [&](part_voice member) {
+    auto& time = timing[member.slot];
+    const bool played = time.attack == onset::started;
+    time = {};
+    for (auto& state : movements) {
+      state.history[member.slot] = {};
+    }
+    for (auto& node : sources) {
+      node.start(member, played);
+    }
+    for (auto& effect : inserts) {
+      effect.reset(member.slot);
+    }
+    for (auto& copy : copies) {
+      copy.reset(member.slot);
+    }
+  });
 }
 
 void path::rebind(const voices& notes) noexcept {
@@ -325,16 +329,18 @@ void path::rebind(const voices& notes) noexcept {
 }
 
 part_trigger path::trigger(
-    control_values& current, const voice& note, const render_time* time, modulation_sink* sink
+    control_values& current, part_voice member, const render_time* time, modulation_sink* sink
 ) const noexcept {
-  const auto& clock = timing[note.slot];
+  const auto& [note, slot] = member;
+  const auto& clock = timing[slot];
+  const stack_position position{member.index(), stack(note.scope)};
   return amp.trigger(
       current,
       note.scope,
       note.controls,
       clock.duration,
       clock.beats,
-      {time, movements, note.slot},
+      {time, movements, slot, position},
       sink
   );
 }

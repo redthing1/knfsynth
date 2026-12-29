@@ -40,6 +40,7 @@ bool renderer::generate(
     double pitch,
     part_audio& audio
 ) noexcept {
+  const auto slot = local.state.voice;
   auto inputs = std::span(lanes).first(layer.inputs.count());
   for (auto& lane : inputs) {
     std::fill_n(lane.left.begin(), slice.frames, 0);
@@ -86,11 +87,11 @@ bool renderer::generate(
 
     buffer.member = nullptr;
     if (outlet >= dsp::source_voices::first_member && is_oscillator(model.kind())) {
-      buffer.member = &members[note.slot];
+      buffer.member = &layer.auditions[slot];
       buffer.member->select(listen.probe, outlet - dsp::source_voices::first_member, slice);
     }
     node.voices.render(
-        note.slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
+        slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
     );
     const bool pan = model.values.on() && model.values.pan() != 0;
     if ((buffer.stereo || pan) && !audio.stereo) {
@@ -108,7 +109,7 @@ bool renderer::generate(
     to.copies = node.copies;
     to.buffers = audio.copies();
     if (inputs.empty()) {
-      node.voices.mix(note.slot, model, slice, buffer, to);
+      node.voices.mix(slot, model, slice, buffer, to);
     } else {
       // a note can have started between two routing edits. only the
       // outlets that have actually moved since its attack need a fade.
@@ -124,7 +125,7 @@ bool renderer::generate(
       if (split) {
         to.band = place(band, move_band, selected);
       }
-      node.voices.mix(note.slot, model, slice, buffer, to);
+      node.voices.mix(slot, model, slice, buffer, to);
 
       if (move_main) {
         distribute(inputs, rest, main, slice, audio);
@@ -146,13 +147,7 @@ bool renderer::generate(
       continue;
     }
     insert_renderer<1>::block io{
-        {&buffer.audio},
-        {&audio.left.tap},
-        note.slot,
-        slice.frames,
-        slice.rate,
-        pitch,
-        note.scope
+        {&buffer.audio}, {&audio.left.tap}, slot, slice.frames, slice.rate, pitch, note.scope
     };
     io.before_amp = true;
     const auto read = [&](const target& control) {

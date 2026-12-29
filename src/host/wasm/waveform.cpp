@@ -151,7 +151,7 @@ const float* waveform::render(
     chain.reserve(count);
     for (const auto& stage : std::span(order[i].node->mod_fx).first(count)) {
       auto& effect = chain.emplace_back(stage.module, 1);
-      effect.processor.prepare(stage.module.kind(), 1);
+      effect.prepare(1);
     }
   }
 

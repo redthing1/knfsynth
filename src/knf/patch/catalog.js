@@ -541,7 +541,8 @@ const defs = {
     keyRole: {
       ...choice('Chord', Object.values(chordNotes)),
       hint: 'One key is lowest and highest'
-    }
+    },
+    stack: number('Stack', 1, 1, 4, '', 0, { step: 1 })
   },
   pad: {
     on: toggle,
@@ -787,7 +788,9 @@ const defs = {
     pitch: {
       ...transpose('Pitch', 48),
       hint: 'Transpose part'
-    }
+    },
+    stackDetune: stackControls.detune,
+    stackPan: { ...range('Spread', 72), hint: 'Stereo spread per side' }
   },
   env: {
     on: toggle,
@@ -1254,13 +1257,15 @@ const motionOutputs = {
   compressor: { name: 'Gain reduction', color: 'gold' }
 }
 const bipolarSources = ['lfo', 'variation', 'combine']
-const names = ['Velocity', 'Key', 'Random', 'Pressure', 'Wheel', 'Damp']
-const fixed = names.map((name, i) => ({
-  id: name.toLowerCase(),
-  kind: 'input',
-  name,
-  color: ['gold', 'lime', 'pink', 'blue', 'violet', 'green'][i]
-}))
+const fixed = [
+  ['velocity', 'Velocity', 'gold'],
+  ['key', 'Key', 'lime'],
+  ['random', 'Random', 'pink'],
+  ['pressure', 'Pressure', 'blue'],
+  ['wheel', 'Wheel', 'violet'],
+  ['damp', 'Damp', 'green'],
+  ['stackIndex', 'Stack position', 'lime']
+].map(([id, name, color]) => ({ id, name, color, kind: 'input' }))
 const oscillators = ['osc', 'table', 'wave', 'pulse', 'formant']
 const stackTunes = Array.from({ length: stackControls.unison.max }, (_, i) => 'stackTune' + (i + 1))
 for (const [i, key] of stackTunes.entries()) {
@@ -1297,10 +1302,10 @@ const bandEdges = [
 // these ports were added within version 1. earlier documents use their catalog defaults.
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
-  part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole'],
+  part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
   main: ['floor', 'restrike', 'cutAt'],
-  amp: ['duration', 'pitch', ...envelopeBends],
+  amp: ['duration', 'pitch', 'stackDetune', 'stackPan', ...envelopeBends],
   env: ['clock', ...envelopeBends],
   contour: ['sync', 'lift', 'seek', 'threshold', 'gap'],
   hold: ['gap'],
@@ -1398,6 +1403,7 @@ const limits = {
   partials: partialLimit,
   partialRing: 16000,
   frames: 32,
+  partStack: defs.part.stack.max,
   voices: defs.main.voices.max
 }
 

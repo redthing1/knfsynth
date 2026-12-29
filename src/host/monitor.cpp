@@ -92,6 +92,15 @@ void monitor::record(unsigned type, node_id id, Values... values) noexcept {
 void monitor::active(node_id id, player::part_meter value) noexcept {
   const auto type = value.newest ? report::active : report::release;
   record(type, id, value.age, value.gate, value.pitch, value.beats, value.key, value.velocity);
+  const auto count = unsigned(value.stack.size());
+  if (count && begin(report::stack, id, 2 + 2 * count)) {
+    data[end++] = count;
+    data[end++] = value.member;
+    for (const auto& member : value.stack) {
+      data[end++] = member.pitch;
+      data[end++] = member.pan;
+    }
+  }
 }
 
 void monitor::contribution(node_id id, double amount) noexcept {

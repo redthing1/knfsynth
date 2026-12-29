@@ -143,10 +143,10 @@ std::span<const group_level> mixer::prepare_outputs(
 }
 
 void mixer::sum(
-    path& layer, const part_audio& audio, const voice& note, const render_time& time
+    path& layer, const part_audio& audio, part_voice member, const render_time& time
 ) noexcept {
-  const auto& fade = note.fade;
-  const auto& selection = layer.timing[note.slot].selection;
+  const auto& fade = member.note.fade;
+  const auto& selection = layer.timing[member.slot].selection;
   const auto level_at = [&](frame sample) {
     return audio.level * fade.level(sample) * selection.level(sample);
   };

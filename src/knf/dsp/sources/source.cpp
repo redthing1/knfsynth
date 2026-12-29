@@ -66,41 +66,43 @@ void source_input::add(
   }
 }
 
-void source_voices::prepare(module_kind kind, table_workspace* workspace) {
+void source_voices::prepare(module_kind kind, unsigned count, table_workspace* workspace) {
+  outputs.resize(count);
   edits.reset();
   pulses.reset();
   orbit.reset();
   switch (kind) {
   case module_kind::table:
-    engines.prepare<oscillator_bank>(limits::voices);
+    engines.prepare<oscillator_bank>(count);
     edits = std::make_unique<table_edit>();
+    edits->notes.resize(count);
     edits->workspace = workspace;
     break;
   case module_kind::pulse:
-    engines.prepare<oscillator_bank>(limits::voices);
+    engines.prepare<oscillator_bank>(count);
     pulses = std::make_unique<pulse_spectrum>();
     break;
   case module_kind::wave:
-    engines.prepare<harmonic_voice>(limits::voices);
+    engines.prepare<harmonic_voice>(count);
     break;
   case module_kind::noise:
-    engines.prepare<noise_source>(limits::voices);
+    engines.prepare<noise_source>(count);
     break;
   case module_kind::contact:
-    engines.prepare<contact_source>(limits::voices);
+    engines.prepare<contact_source>(count);
     break;
   case module_kind::field:
-    engines.prepare<field_source>(limits::voices);
+    engines.prepare<field_source>(count);
     break;
   case module_kind::bank:
-    engines.prepare<partial_source>(limits::voices);
+    engines.prepare<partial_source>(count);
     break;
   case module_kind::take:
-    engines.prepare<sample_source>(limits::voices);
+    engines.prepare<sample_source>(count);
     orbit = std::make_unique<sample_orbit::scan>();
     break;
   default:
-    engines.prepare<oscillator_bank>(limits::voices);
+    engines.prepare<oscillator_bank>(count);
     break;
   }
 }

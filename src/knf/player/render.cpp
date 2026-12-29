@@ -21,7 +21,8 @@ const control_values& timed_envelope(
   return scratch;
 }
 
-double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
+double tail_ms(std::span<const insert> chain, part_voice member) noexcept {
+  const auto& [note, slot] = member;
   double length = 18;
   double release = 0;
   for (const auto& effect : chain) {
@@ -33,7 +34,7 @@ double tail_ms(std::span<const insert> chain, const voice& note) noexcept {
       const auto& model = spec.values(note.scope);
       if (model.on()) {
         // decay can be modulated separately for every note. use the tuning that is ringing.
-        const auto decay = effect.processor.ringing_decay(note.slot, spec.kind());
+        const auto decay = effect.processor.ringing_decay(slot, spec.kind());
         length = std::max(length, decay > 0 ? decay : model.decay());
       }
     }
@@ -108,7 +109,7 @@ struct note_inserts {
   enum class position { before_amp, after_amp };
 
   part_audio& audio;
-  const voice& note;
+  part_voice member;
   double rate, pitch;
   unsigned frames;
   bool before_amp;
@@ -125,7 +126,13 @@ struct note_inserts {
   ) const noexcept {
     using processor = insert_renderer<channels>;
     typename processor::block block{
-        {&audio.left.dry}, {&audio.left.tap}, note.slot, frames, rate, pitch, note.scope
+        {&audio.left.dry},
+        {&audio.left.tap},
+        member.slot,
+        frames,
+        rate,
+        pitch,
+        member.note.scope
     };
     if constexpr (channels == 2) {
       block.audio[1] = &audio.right.dry;
@@ -152,7 +159,7 @@ struct note_inserts {
       if constexpr (channels == 2) {
         pair[1] = &copies[i].right;
       }
-      match.apply(note.slot, result.depth, pair, frames, rate);
+      match.apply(member.slot, result.depth, pair, frames, rate);
     }
     return result.tapped;
   }
@@ -227,9 +234,10 @@ activity renderer::render(
     const monitor& listen,
     part_audio& audio
 ) noexcept {
-  const auto& [note, key, velocity] = input;
+  const auto& [member, key, velocity] = input;
+  const auto& [note, slot] = member;
   const auto* pad = note.drum;
-  auto& timing = layer.timing[note.slot];
+  auto& timing = layer.timing[slot];
   const auto& part = layer.data.settings.values(note.scope);
   const auto& trigger = note.playing.trigger;
   // Start in the right part, crossfade held keys and let releases keep their last role.
@@ -240,7 +248,8 @@ activity renderer::render(
       selection.move(time.now, note.start == time.now ? 0 : .024 * time.rate, selected);
     }
   }
-  const auto [settings, gate, local] = layer.trigger(amplitude, note, &time);
+  const auto triggered = layer.trigger(amplitude, member, &time);
+  const auto& [settings, gate, local] = triggered;
   timing.beats = local.beats;
   timing.duration = settings.duration();
 
@@ -253,7 +262,7 @@ activity renderer::render(
 
   const double duration = settings.duration() * .01;
   const auto& amp = timed_envelope(settings, duration, amplitude);
-  const auto pitch = key + amp.pitch();
+  const auto pitch = triggered.pitch(key);
   const auto origin = amp.gate() ? note.playing.gate : note.start;
   if (origin == indefinite) {
     return activity::waiting;
@@ -264,7 +273,7 @@ activity renderer::render(
   const double until = age + time.frames * 1000. / time.rate;
   const double end = envelope_end(amp, gate);
   timing.amp_closed = until >= end;
-  if (first_age > end && first_age > end + tail_ms(layer.inserts_after_amp(), note)) {
+  if (first_age > end && first_age > end + tail_ms(layer.inserts_after_amp(), member)) {
     return activity::ended;
   }
 
@@ -301,7 +310,7 @@ activity renderer::render(
     }
     const auto inputs = std::span(lanes).first(before ? layer.inputs.count() : 0);
     const note_inserts block{
-        audio, note, time.rate, pitch, frames, before, inputs, active_taps, layer.copies
+        audio, member, time.rate, pitch, frames, before, inputs, active_taps, layer.copies
     };
     return audio.stereo ? block.run(stereo, chain, listen, read)
                         : block.run(mono, chain, listen, read);
@@ -332,10 +341,10 @@ activity renderer::render(
     if (audio.stereo && !timing.stereo) {
       // once widened the note stays stereo while the two tails can differ.
       for (auto& effect : layer.mix_inserts()) {
-        effect.widen(note.slot);
+        effect.widen(slot);
       }
       for (auto& copy : layer.copies) {
-        copy.widen(note.slot);
+        copy.widen(slot);
       }
       timing.stereo = true;
     }
@@ -365,11 +374,15 @@ activity renderer::render(
 
   capture |= process(position::after_amp, time.frames);
   audio.capture = capture ? part_audio::probe::tap : part_audio::probe::none;
-  route_outputs(audio, layer, note.slot, time, listen.probe, read);
+  route_outputs(audio, layer, slot, time, listen.probe, read);
   timing.attack = onset::started;
   audio.level =
       signal::gain(amp.level() + (pad ? pad->settings.base.level() : 0)) * velocity * zone;
-  audio.pan = std::clamp(amp.pan() + (pad ? pad->settings.base.pan() : 0), -100., 100.);
+  // set width and gain after the last insert, including a ringing tail.
+  if (part.stack() > 1) {
+    audio.level /= part.stack();
+  }
+  audio.pan = triggered.pan(pad ? pad->settings.base.pan() : 0);
   return activity::sounding;
 }
 } // namespace knf::player

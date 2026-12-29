@@ -14,7 +14,7 @@ node_id trigger_origin(const path& layer, const source& node) noexcept {
 bool transfer_insert(
     insert& to, insert* from, unsigned slot, auto previous, bool split = false
 ) noexcept {
-  if (!from || from->processor.size() != to.processor.size()) {
+  if (!from || slot >= from->processor.size()) {
     to.reset(slot);
     return false;
   }
@@ -46,9 +46,40 @@ bool transfer_insert(
   return true;
 }
 
+// stack size may change while a note rings. keep matching slots in place
+// without resizing the destination's prepared storage on the audio thread.
+template <class T> void carry_slots(std::vector<T>& to, const std::vector<T>& from) noexcept {
+  const auto count = std::min(to.size(), from.size());
+  std::copy_n(from.begin(), count, to.begin());
+  std::ranges::fill(std::span(to).subspan(count), T{});
+}
+
+struct playing_members {
+  std::array<const voice*, limits::voices * limits::part_stack> notes{};
+  unsigned size;
+
+  playing_members(const path& layer, const voices& sounding) noexcept
+      : size(unsigned(layer.timing.size())) {
+    for (unsigned i = 0; i < sounding.size(); ++i) {
+      const auto& note = sounding[i];
+      if (note.playing.origin() == layer.origin()) {
+        layer.each_member(note, [&](part_voice member) { notes[member.slot] = &note; });
+      }
+    }
+  }
+
+  void each(auto visit) const noexcept {
+    for (unsigned slot = 0; slot < size; ++slot) {
+      if (const auto* note = notes[slot]) {
+        visit(part_voice{*note, slot});
+      }
+    }
+  }
+};
+
 // a source copy bypasses the inserts. carry its phase through a
 // graph edit only for the notes that can still reach this part.
-void transfer_copies(path& to, const path* from, const voices& notes) noexcept {
+void transfer_copies(path& to, const path* from, const playing_members& active) noexcept {
   std::span<const source_send> copies;
   if (from) {
     copies = from->copies;
@@ -58,29 +89,26 @@ void transfer_copies(path& to, const path* from, const voices& notes) noexcept {
     const auto previous =
         std::ranges::find(copies, id, [](const auto& item) { return item.controls.spec().id; });
     if (previous != copies.end()) {
-      send.levels = previous->levels;
+      carry_slots(send.levels, previous->levels);
     } else {
-      send.levels.fill(0.);
+      std::ranges::fill(send.levels, 0.);
     }
     if (send.before_amp.empty() && send.after_amp.empty()) {
       continue;
     }
 
-    for (unsigned i = 0; i < notes.size(); ++i) {
-      if (notes[i].playing.origin() != to.origin()) {
-        continue;
-      }
-      const auto slot = notes[i].slot;
-      if (previous == copies.end()) {
+    active.each([&](part_voice member) {
+      const auto slot = member.slot;
+      if (previous == copies.end() || !from->owns(member)) {
         send.reset(slot);
-        continue;
+        return;
       }
       send.before_amp.inherit(slot, previous->before_amp);
       send.after_amp.inherit(slot, previous->after_amp);
       if (to.timing[slot].stereo && !from->timing[slot].stereo) {
         send.widen(slot);
       }
-    }
+    });
   }
 }
 
@@ -165,12 +193,14 @@ struct group_order {
   }
 
   void apply(path& to, const path& from) const noexcept {
-    to.timing = from.timing;
+    carry_slots(to.timing, from.timing);
     to.amp.inherit_duration(from.amp);
     for (auto& state : to.movements) {
       const auto prior = std::ranges::find(from.movements, state.id, &part_memory::id);
       if (prior != from.movements.end()) {
-        state.history = prior->history;
+        carry_slots(state.history, prior->history);
+      } else {
+        std::ranges::fill(state.history, motion_memory{});
       }
     }
     for (auto& slot : to.timing) {
@@ -331,6 +361,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
   }
 
+  if (mix.listening().outlet >= dsp::source_voices::first_member) {
+    carry_slots(next.auditions, loaded->auditions);
+  }
   const group_order groups(loaded->inputs, next.inputs);
   for (auto& path : next.paths) {
     const auto origin = path.origin();
@@ -342,19 +375,23 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     if (amp && amp->module->kind() == module_kind::amp) {
       groups.apply(path, *amp->owner);
     } else {
-      path.timing.fill({});
+      std::ranges::fill(path.timing, part_timing{});
     }
 
     const auto* prior = amp ? amp->owner : nullptr;
     const input_layout empty;
     const group_order inputs(prior ? prior->inputs : empty, path.inputs);
 
-    std::array<const voice*, limits::voices> sounding{};
-    for (unsigned i = 0; i < notes.size(); ++i) {
-      if (notes[i].playing.origin() == origin) {
-        sounding[notes[i].slot] = &notes[i];
+    const playing_members active(path, notes);
+    active.each([&](part_voice member) {
+      // two strokes may have different counts in the same prepared bank.
+      if (!prior || !prior->owns(member)) {
+        path.timing[member.slot] = {};
+        for (auto& state : path.movements) {
+          state.history[member.slot] = {};
+        }
       }
-    }
+    });
     for (auto& source : path.sources) {
       const auto& spec = source.controls.spec();
       const auto parent = origin_of(spec.id);
@@ -382,11 +419,14 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
       // carry dormant free clocks with their source. clear a stale clock if
       // this graph is returning from audition without a matching live source.
-      for (unsigned slot = 0; slot < limits::voices; ++slot) {
-        const bool carry = from && (sounding[slot] || from->voices.free_running(slot, kind));
+      for (unsigned slot = 0; slot < active.size; ++slot) {
+        const auto* note = active.notes[slot];
+        const bool carry = from && (note ? old->owner->owns({*note, slot})
+                                         : slot < old->owner->timing.size() &&
+                                               from->voices.free_running(slot, kind));
         if (!carry) {
-          if (sounding[slot]) {
-            source.start(*sounding[slot], false);
+          if (note) {
+            source.start({*note, slot}, false);
           } else if (source.voices.free_running(slot, kind)) {
             source.voices.reset(slot);
           }
@@ -408,41 +448,40 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       if (!old || !old->processor || old->owner == (amp ? amp->owner : nullptr)) {
         continue;
       }
-      for (unsigned slot = 0; slot < sounding.size(); ++slot) {
-        if (sounding[slot]) {
-          path.timing[slot].stereo |= old->owner->stereo_at(*old->processor, slot);
+      active.each([&](part_voice member) {
+        if (old->owner->owns(member)) {
+          path.timing[member.slot].stereo |=
+              old->owner->stereo_at(*old->processor, member.slot);
         }
-      }
+      });
     }
 
-    transfer_copies(path, prior, notes);
+    transfer_copies(path, prior, active);
     for (auto& effect : path.inserts) {
       const auto id = effect.controls.spec().id;
       const auto parent = origin_of(id);
       auto* old = previous(parent, before);
       auto* prior = old ? old->processor : nullptr;
 
-      for (unsigned i = 0; i < notes.size(); ++i) {
-        const auto& note = notes[i];
-        if (note.playing.origin() == origin) {
-          const auto settings = [&](insert& from) {
-            control_values amplitude;
-            const auto trigger = old->owner->trigger(amplitude, note);
-            return from.controls.read(current, note.scope, note.controls, &trigger.local);
-          };
-          auto* live = prior && old->owner->can_resume(*prior, note.slot) ? prior : nullptr;
-          const bool inherited =
-              transfer_insert(effect, live, note.slot, settings, parent != id);
-          if (inherited && path.stereo_at(effect, note.slot) &&
-              !old->owner->stereo_at(*prior, note.slot)) {
-            effect.widen(note.slot);
-          }
-          // moving a ringing insert can give an untouched part an audible tail.
-          if (inherited && old->owner->timing[note.slot].attack == onset::started) {
-            path.timing[note.slot].attack = onset::started;
-          }
+      active.each([&](part_voice member) {
+        const auto& [note, slot] = member;
+        const auto settings = [&](insert& from) {
+          control_values amplitude;
+          const auto trigger = old->owner->trigger(amplitude, member);
+          return from.controls.read(current, note.scope, note.controls, &trigger.local);
+        };
+        const bool present =
+            prior && old->owner->owns(member) && old->owner->can_resume(*prior, slot);
+        const bool inherited =
+            transfer_insert(effect, present ? prior : nullptr, slot, settings, parent != id);
+        if (inherited && path.stereo_at(effect, slot) && !old->owner->stereo_at(*prior, slot)) {
+          effect.widen(slot);
         }
-      }
+        // moving a ringing insert can give an untouched part an audible tail.
+        if (inherited && old->owner->timing[slot].attack == onset::started) {
+          path.timing[slot].attack = onset::started;
+        }
+      });
     }
   }
 

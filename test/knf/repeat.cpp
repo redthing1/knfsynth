@@ -506,6 +506,7 @@ void recorded_gates() {
 
 void printed_notes() {
   auto patch = split();
+  patch.parts.back().settings.base[param::stack] = 3;
   auto& rule = patch.modulators.front();
   repeat_grid rows{};
   rows[0] = {.accent = 90, .pick = key_order::chord};
