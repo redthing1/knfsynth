@@ -1,0 +1,161 @@
+.module-picker:has(.take-trim) {
+  width: min(416px, calc(100vw - 30px));
+}
+.knf .take-trim .recording {
+  width: calc(100% - 16px);
+  margin: 0 auto;
+  min-height: clamp(52px, 12vh, 104px);
+  cursor: ew-resize;
+}
+.knf .take-trim .locator {
+  background: var(--knf-pointer);
+}
+.knf .take-trim .kf-btn.hear[aria-pressed='true'] {
+  color: var(--knf-gold);
+}
+.take-trim .cut-options {
+  padding: 4px;
+}
+.take-trim .cut-length {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.knf .take-trim .kf-number {
+  width: 74px;
+}
+@media (pointer: coarse) {
+  .knf .take-trim :is(.kf-btn, .kf-number) {
+    min-height: 32px;
+    min-width: 44px;
+  }
+}
+
+.knf .kf-popup:has(.tone-picker) {
+  max-width: calc(100vw - 12px);
+}
+.knf .tone-picker {
+  --ink: var(--knf-ink);
+  --knf-button: 30px;
+  --knf-number-width: 82px;
+  width: min(356px, calc(100vw - 26px));
+  display: grid;
+  gap: 7px;
+  padding: 5px;
+}
+.tone-head {
+  font-weight: var(--knf-weight);
+}
+.tone-picker .kf-row {
+  gap: 6px;
+}
+.knf .tone-actions .kf-btn.hear[aria-pressed='true'] {
+  color: var(--knf-signal);
+  background-color: color-mix(in srgb, var(--knf-signal) 13%, var(--knf-panel));
+}
+.tone-head > span:first-child {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.knf .tone-picker .plot {
+  background-color: var(--knf-panel);
+  height: 82px;
+}
+.knf .tone-picker .tone-wave {
+  height: 60px;
+  cursor: ew-resize;
+}
+.tone-wave .recording {
+  fill: var(--knf-muted);
+  stroke: none;
+}
+.tone-wave .selection {
+  stroke: var(--knf-signal);
+  stroke-width: 2;
+}
+.knf .tone-picker .curve-cut {
+  --ink: var(--knf-signal);
+  height: 104px;
+}
+.curve-cut .recording {
+  fill: var(--knf-muted);
+  stroke: none;
+  opacity: 0.24;
+}
+.curve-cut .detail,
+.curve-cut .guide {
+  stroke: var(--knf-muted);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.curve-cut .guide {
+  stroke-dasharray: 3 4;
+}
+.curve-cut circle {
+  fill: var(--ink);
+}
+.curve-cut .legend:not(:empty) {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--knf-ink);
+  background: color-mix(in srgb, var(--knf-panel) 62%, transparent);
+  font-size: inherit;
+}
+.curve-controls:not(:empty) {
+  display: grid;
+  gap: 7px;
+}
+.curve-controls:empty {
+  display: none;
+}
+.knf .curve-controls .preview-depth {
+  padding: 0;
+  border: 0;
+}
+.curve-controls .preview-depth > span:first-child {
+  min-width: 46px;
+}
+
+.knf .cycle-picker {
+  width: min(390px, calc(100vw - 26px));
+  grid-template-columns: minmax(0, 1fr);
+}
+.cycle-picker .capture-pitch {
+  font-variant-numeric: tabular-nums;
+  color: var(--knf-ink);
+  white-space: nowrap;
+}
+.knf .cycle-picker .tone-wave {
+  height: 48px;
+}
+.cycle-picker .capture-window {
+  fill: color-mix(in srgb, var(--knf-signal) 26%, transparent);
+  stroke: var(--knf-signal);
+  stroke-width: 1;
+}
+.capture-count {
+  flex: 1;
+  min-width: 0;
+}
+.knf .capture-count .kf-group {
+  width: 100%;
+}
+.knf .capture-turns .kf-btn {
+  min-width: 0;
+  padding: 0 5px;
+}
+@media (width < 395px) {
+  .knf .cycle-picker .tone-actions .kf-btn {
+    padding: 0 5px;
+  }
+}
+@media (width < 355px) {
+  .knf .cycle-picker .tone-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .cycle-picker .tone-actions .kf-slot {
+    display: none;
+  }
+}

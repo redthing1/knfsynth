@@ -31,6 +31,7 @@ import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
 import { modTargets, targetName } from './driver.js'
 import { addPart } from './build.js'
+import { keepWave } from './cycle_picker.js'
 import { fromCut, fromTable, useIn } from './capture.js'
 import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
@@ -167,6 +168,7 @@ function moduleActions(m) {
   if (shapes[m.kind]?.key === 'asset') list.push(fromCut(m))
   const drawing = shapes[m.kind]?.editor
   if (drawing && m.id !== editor.view.drawingId) list.push(cmd(drawing, () => openDrawing(m)))
+  if (canDrive(m)) list.push(keepWave(m))
   if (m.kind === 'table') list.push(fromTable(m))
   if (m.kind === 'contact' || m.kind === 'take') list.push(...contactActions(m))
   if (synths.includes(m.kind)) {

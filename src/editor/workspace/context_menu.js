@@ -1,4 +1,4 @@
-import { modulators } from '../../knf/patch/catalog.js'
+import { canDrive, modulators } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { valueMenu } from '../fabric/input.js'
 import { holdForMenu, onContext, openCommands } from '../fabric/menu.js'
@@ -13,6 +13,7 @@ import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
 import { names, subjectAt } from './subjects.js'
 import { follow } from './navigation.js'
+import { keepWave } from './cycle_picker.js'
 import { shapeFromTake } from './capture.js'
 
 function parameterActions(p) {
@@ -81,6 +82,7 @@ export function contextMenus(root) {
     if (plotted) {
       const actions = parameterActions(plotted)
       if (plot.plotActions) actions.push(...plot.plotActions(plotted))
+      if (canDrive(plotted.node)) actions.push(keepWave(plotted.node))
       return valueMenu(plot, actions, point, plotted)
     }
     const control =

@@ -11,15 +11,14 @@ import {
   tablePart,
   partialPart,
   bankPart,
-  cyclePart,
   bodyPart,
   fieldPart,
   selectedCut,
   takeTarget,
   replaceMaterial
 } from '../model/capture.js'
-import { cycleBank, tableBank } from '../model/overtones.js'
-import { limitEnergy, readPeriod } from '../model/wavetable.js'
+import { tableBank } from '../model/overtones.js'
+import { readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseContour } from './contour_picker.js'
@@ -57,21 +56,6 @@ export function fromTable(m, single = false) {
   if (rows.length > 1) item.hint = 'Row ' + (row + 1)
   if (!frame) item.help = 'Follow the main X scan before Warp and Unison'
   return item
-}
-
-export function fromCycle(visible, { level, pan }, transpose) {
-  // the note can change or end before the player chooses a command.
-  const samples = Array.from(visible)
-  limitEnergy(samples)
-  const frame = { samples, level, pan, transpose }
-  return [
-    cmd('Copy frame', () => {
-      clipboard.cycle = samples
-      say('Copied frame')
-    }),
-    apply('Add as Wavetable', null, () => newPart((s) => cyclePart(s, frame))),
-    addBank('Add as Partials', () => cycleBank(frame))
-  ]
 }
 
 function used(take) {
