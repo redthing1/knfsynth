@@ -13,20 +13,9 @@ struct delay_taps {
   static constexpr unsigned count = std::size(catalog::echo_taps);
   static constexpr unsigned end = count - 1;
 
-  struct output {
-    double left{}, right{}, cross{};
-
-    bool audible() const noexcept {
-      return left || right;
-    }
-
-    sample_pair pan(sample_pair input) const noexcept;
-    void approach(output target, double amount) noexcept;
-  };
-
   double left, right, feedback, width;
   std::array<double, count> positions{};
-  std::array<output, count> levels{};
+  std::array<tap_level, count> levels{};
 
   delay_taps(const control_values&, double bpm) noexcept;
   sample_pair send(sample_pair x) const noexcept;
@@ -57,7 +46,7 @@ class delay {
   };
 
   line left, right;
-  std::array<delay_taps::output, delay_taps::count> levels{};
+  std::array<tap_level, delay_taps::count> levels{};
   unsigned head{}, filled{};
   feedback_guard guard;
   feedback_hold hold;
@@ -68,6 +57,7 @@ public:
   bool frozen() const noexcept {
     return hold.down;
   }
+
   std::array<unsigned, 2> loop_frames() const noexcept {
     return {left.loop, right.loop};
   }

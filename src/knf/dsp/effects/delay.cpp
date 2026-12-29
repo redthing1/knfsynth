@@ -16,21 +16,9 @@ delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
     positions[i] = i == end ? 1 : .01 * m[tap.at];
     const double level = .01 * m[tap.level];
     if (level) {
-      const auto pan = signal::panorama::source(m[tap.pan]);
-      levels[i] = {level * pan.left, level * pan.right, .5 * (1 - pan.width)};
+      levels[i] = tap_level(level, m[tap.pan]);
     }
   }
-}
-
-sample_pair delay_taps::output::pan(sample_pair x) const noexcept {
-  const double side = cross * (x.right - x.left);
-  return {left * (x.left + side), right * (x.right - side)};
-}
-
-void delay_taps::output::approach(output target, double amount) noexcept {
-  signal::smooth(left, target.left, amount);
-  signal::smooth(right, target.right, amount);
-  signal::smooth(cross, target.cross, amount);
 }
 
 sample_pair delay_taps::send(sample_pair x) const noexcept {

@@ -8,6 +8,35 @@
 
 namespace knf::dsp {
 
+// A delay tap folds stereo towards mono as it approaches either speaker.
+struct tap_level {
+  double left{}, right{}, cross{};
+
+  tap_level() = default;
+
+  tap_level(double gain, double position) noexcept {
+    const auto p = signal::panorama::source(position);
+    left = gain * p.left;
+    right = gain * p.right;
+    cross = .5 * (1 - p.width);
+  }
+
+  bool audible() const noexcept {
+    return left || right;
+  }
+
+  sample_pair pan(sample_pair x) const noexcept {
+    const double side = cross * (x.right - x.left);
+    return {left * (x.left + side), right * (x.right - side)};
+  }
+
+  void approach(tap_level target, double amount) noexcept {
+    signal::smooth(left, target.left, amount);
+    signal::smooth(right, target.right, amount);
+    signal::smooth(cross, target.cross, amount);
+  }
+};
+
 struct stereo_levels {
   double dry{}, wet{};
 
