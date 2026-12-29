@@ -37,7 +37,8 @@ export function workspaceState() {
     layout: recall.layouts[0],
     playing: false,
     sleeping: false,
-    hover: null
+    hover: null,
+    comparison: null
   }
 }
 
@@ -67,7 +68,12 @@ const get = (id) => editor.session.byId.get(id)
 export const getSource = (id) => motionSource(get(id))
 const part = (id) => editor.session.owners.get(id)
 export const tempo = () => editor.audio?.info?.hostBpm || editor.session.p.seq.bpm
-const val = (m, k) => editor.session.val(m, k)
+function val(m, k) {
+  const held = editor.comparison
+  if (k === 'on' && held && held.node === m && held.scope === editor.session.scopeFor(m))
+    return held.value
+  return editor.session.val(m, k)
+}
 const param = (m, k) => editor.session.param(m, k)
 
 // the meter includes part tuning and the played key. show middle C at rest.

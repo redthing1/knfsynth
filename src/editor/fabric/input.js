@@ -13,6 +13,7 @@ export function pressLatch(e, start) {
   const controller = new AbortController()
   const options = { capture: true, signal: controller.signal }
   function end(event) {
+    if (controller.signal.aborted) return
     if (event?.pointerId != null && event.pointerId !== e.pointerId) return
     controller.abort()
     finish(
@@ -23,6 +24,15 @@ export function pressLatch(e, start) {
   }
   for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, end, options)
   window.addEventListener('blur', end, { signal: controller.signal })
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      end()
+    },
+    options
+  )
   button.addEventListener('lostpointercapture', end, options)
   button.setPointerCapture(e.pointerId)
   const finish = start(end)

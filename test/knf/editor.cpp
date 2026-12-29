@@ -498,9 +498,21 @@ void session_edits() {
   auto restored = sound::open(device::voice, project.current().save());
   CHECK(restored && restored->find(101)->current().value == 42.5);
 
+  const auto saved = project.current().save();
+  const auto id = output.player().current()->settings().parts.front().settings.id;
+  auto powered = [&] { return output.player().current()->find(id)->base.on(); };
+  const bool was_on = powered();
+  const auto compare = R"({"type":"comparePower","id":)" + std::to_string(id) + "}";
+  CHECK(window->receive(compare) == result::sent);
+  window->consume(output, recorded);
+  CHECK(powered() != was_on);
+  CHECK(!recorded.active && recorded.count == 2);
+  CHECK(saved == project.current().save());
+
   // closing the editor lifts its own press. the track still owns its note.
   window->close();
   window->consume(output, recorded);
+  CHECK(powered() == was_on);
   for (unsigned i = 0; i < 200; ++i) {
     output.player().render(l, r);
   }

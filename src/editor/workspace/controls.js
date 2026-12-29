@@ -18,7 +18,7 @@ import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
 import { editor, color, tint, param, get, partName } from './context.js'
 import { showParam } from './readout.js'
-import { live } from './live.js'
+import { live, refresh } from './live.js'
 import { follow, selectPad, traceListener } from './navigation.js'
 
 function field(m, k, node, wrap = true) {
@@ -108,10 +108,32 @@ function toggle(m, k, opts = {}) {
   const t = controlToggle(param(m, k), opts)
   t.firstChild.dataset.control = address(m, k)
   mark(t.firstChild, title(editor.session.p, m, k))
+  if (opts.compare) t.firstChild.title += ' · Hold to compare'
   return editor.session.applies(m) ? field(m, k, t) : t
 }
 
-const power = (m) => toggle(m, 'on', { style: 'icon', icon: 'power' })
+function power(m) {
+  return toggle(m, 'on', {
+    style: 'icon',
+    icon: 'power',
+    compare(value) {
+      const p = param(m, 'on')
+      const held = { node: m, scope: editor.session.scopeFor(m), value }
+      editor.comparison = held
+      editor.audio.comparePower(m.id, held.scope)
+      showParam(p)
+      refresh()
+      return () => {
+        if (editor.comparison !== held) return
+        editor.comparison = null
+        editor.audio.comparePower()
+        if (editor.session?.byId.get(m.id) === m) showParam(p)
+        refresh()
+      }
+    }
+  })
+}
+
 function segments(name, items, current, fn, options) {
   const p = new Parameter({
     name,

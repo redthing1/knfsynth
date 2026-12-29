@@ -5,7 +5,7 @@ import { pathFor } from '../model/scans.js'
 import { choke } from '../model/choke.js'
 import { scaledTime, beatSettings } from '../model/timing.js'
 import { title } from '../model/patch.js'
-import { get, getSource, editor, signal, strokeLabel, tempo } from './context.js'
+import { get, getSource, editor, signal, strokeLabel, tempo, val } from './context.js'
 import { motion } from './live.js'
 
 export function readout() {
@@ -81,6 +81,7 @@ function showParam(p) {
   const keys = pathFor(p.key)
   if (p.key === keys.sync) p = s.param(m, keys.time)
   const raw = title(s.p, m, p.key)
+  if (p.key === 'on') return read(raw, val(m, 'on') ? 'On' : 'Off', editScope(m))
   const target = m.kind === 'route' ? get(m.to) : m
   const key = m.kind === 'route' ? m.key : p.key
   const role = m.kind !== 'route' || p.key === 'amount' ? oscillatorUse(s, target, key) : null

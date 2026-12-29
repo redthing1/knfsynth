@@ -1,6 +1,6 @@
 import { el, span, row, button, glyph, label } from './elements.js'
 import { dial } from './indicator.js'
-import { editable, trackFocus } from './input.js'
+import { editable, pressLatch, trackFocus } from './input.js'
 import { openCommands, openMenu } from './menu.js'
 
 export function installControls() {
@@ -145,22 +145,37 @@ function menu(name, list, text = '', style = 'key', glyph) {
   return b
 }
 
-function toggle(param, { text, icon, style = 'key', disabled = false } = {}) {
+function toggle(param, { text, icon, style = 'key', disabled = false, compare } = {}) {
+  const next = () => (param.value === param.min ? param.max : param.min)
   const b = button(param.name, {
     text,
     icon,
     style,
     disabled,
-    action: () => param.set(param.value === param.min ? param.max : param.min)
+    action: (e) => {
+      if (!compare || e.detail === 0) param.set(next())
+    }
   })
-  return bind(
-    param,
-    'kf-flag',
-    (view, p) => {
-      b.setAttribute('aria-pressed', p.value !== p.min)
-    },
-    b
-  )
+  const show = (value) => b.setAttribute('aria-pressed', value !== param.min)
+  const view = bind(param, 'kf-flag', () => show(param.value), b)
+  if (compare) {
+    b.addEventListener('pointerdown', (e) => {
+      if (!e.isPrimary) return
+      pressLatch(e, (cancel) => {
+        const value = next()
+        const release = compare(value)
+        view.cancel = cancel
+        show(value)
+        return (keep) => {
+          view.cancel = null
+          if (keep && view.isConnected) param.set(value)
+          release()
+          view.paint()
+        }
+      })
+    })
+  }
+  return view
 }
 
 function group(

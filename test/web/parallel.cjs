@@ -39,6 +39,23 @@ function strike(drum = false) {
   return { patch, part, pad }
 }
 
+test('a temporary power comparison lifts exactly one assignment on a held key', () => {
+  const p = build('Compare')
+  const part = addPart(p, 'osc', 'Tone', '', { shape: 0, width: 0 }, { a: 0.1, s: 100 })
+  const link = route(p, 'velocity', part.sources[0], 'level', -60)
+  const hear = play(p)
+  const steady = play(p)
+  const { post } = hear(600)
+  steady(600)
+
+  post({ type: 'comparePower', id: link.id })
+  assert.ok(difference(hear(512).samples, steady(512).samples) > 0.05)
+  post({ type: 'comparePower', id: '' })
+  hear(192)
+  steady(192)
+  assert.deepEqual(hear(1024).samples, steady(1024).samples)
+})
+
 test('Listening across a split and its join never cuts straight to a silent return', () => {
   const p = build('Split')
   const b = addPart(p, 'osc', 'Tone', '', { shape: 0, width: 0 }, { a: 0.1, s: 100 })
