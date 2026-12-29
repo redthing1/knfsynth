@@ -8,11 +8,11 @@ double feedback_for(const control_values& settings) noexcept {
 }
 
 struct ladder_tuning {
-  double h, loop, first_step, second_step, weight;
+  double g, h, loop, first_step, second_step, weight;
   unsigned steps;
 
   ladder_tuning(double cutoff, double feedback) noexcept {
-    const double g = prewarp(cutoff);
+    g = prewarp(cutoff);
     h = g / (1 + g);
     loop = feedback * h * h * h * h;
 
@@ -114,6 +114,9 @@ void ladder_state::run(
   double gain = ladder_gain(trim, feedback, settings.bass());
   ladder_tuning tuning(pitch.base, feedback);
   ladder_output output(settings.poles(), feedback);
+  ladder_bass bass;
+  bass.set(ladder_bass::gain(feedback, ladder_bass::focus(settings)));
+  bass.tune(tuning.g);
   const bool moving = motion.moving();
   const auto tune = [&](double at) {
     if (moving) {
@@ -121,8 +124,10 @@ void ladder_state::run(
       feedback = control.loop;
       gain = control.gain;
       output = {control.tap, feedback};
+      bass.set(control.balance);
     }
     tuning = {at, feedback};
+    bass.tune(tuning.g);
   };
 
   const double drive = ladder_drive(settings);
@@ -148,7 +153,7 @@ void ladder_state::run(
     c = 2 * p3 - c;
     d = 2 * p4 - d;
 
-    const double wet = output.buffered(p2, p3, p4);
+    const double wet = bass.apply(output.buffered(p2, p3, p4), side.body);
     if (audio.levels) {
       audio.levels->sample(input, gain * wet);
     }
@@ -162,7 +167,7 @@ std::complex<double> ladder_response(
 ) noexcept {
   const double feedback = feedback_for(settings);
   const double ratio = prewarp(normalized) / prewarp(at);
-  return ladder_gain(settings, feedback) *
+  return ladder_gain(settings, feedback) * ladder_bass::response(settings, feedback, ratio) *
          ladder_transfer(ratio, feedback, {settings.poles(), feedback});
 }
 

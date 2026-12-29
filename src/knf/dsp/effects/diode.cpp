@@ -53,6 +53,7 @@ std::array<current<Value>, 3> solve_load(
 struct ladder {
   driven_ladder::junctions junctions;
   ladder_output output;
+  ladder_bass bass;
   double feedback, g, predictor, slope_scale;
   double ring_power{}, cell_pull{};
 
@@ -76,6 +77,7 @@ struct ladder {
 
   void tune(double cutoff) noexcept {
     g = diode_clock(cutoff);
+    bass.tune(g * std::numbers::sqrt2);
     if (ring_power) {
       const double warp = g * g;
       g *= 1 + ring_power * (cell_pull * (1 - 1.8 * warp) + 136 * warp * warp);
@@ -159,12 +161,13 @@ void diode_state::run(
     if (at) {
       filter.tune(*at);
     }
-    return driven_ladder::solve<4>(filter, sides, points);
+    return filter.bass.apply(sides, driven_ladder::solve<4>(filter, sides, points));
   };
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
     const auto control = motion.next(balance.gain);
     balance.gain = control.gain;
+    filter.bass.set(control.balance);
     filter.output = {control.tap, control.loop, onset};
     if (control.loop != filter.feedback) {
       filter.set_feedback(control.loop);
@@ -208,7 +211,8 @@ std::complex<double> diode_response(
            const auto second = (2. + s) * third - fourth;
            const auto first = (2. + s) * second - third;
            const auto input = .5 * ((3. + s) * first - second);
-           return output.diode(second, third, fourth) / (input + loop);
+           return ladder_bass::response(m, feedback, s.imag() / std::numbers::sqrt2) *
+                  output.diode(second, third, fourth) / (input + loop);
          });
 }
 

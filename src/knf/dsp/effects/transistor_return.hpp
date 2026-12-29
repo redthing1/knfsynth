@@ -38,6 +38,11 @@ struct transistor_return {
     return signal::unit((amount - upper) / (onset - upper));
   }
 
+  static double anchor(double weight) noexcept {
+    // keep the shelf at unity on the lower mode as the return takes over.
+    return 1 + weight * (ratio - 1);
+  }
+
   double ring(double value) const noexcept {
     const double amount = send(value);
     if (amount > onset) {

@@ -346,7 +346,7 @@ const ladderPorts = {
   ...filterPorts,
   poles: blendStops('Output', 2, ladderStops, -1),
   push: filterDrive(10),
-  bass: range('Bass', 85)
+  bass: { ...range('Boost', 85), hint: 'Restore level lost to resonance' }
 }
 const ladderCells = { ...range('Cells', 75), hint: 'Drive per stage' }
 const ringingFilters = ['sweep', 'transistor', 'diode', 'edge', 'junction']
@@ -1265,6 +1265,10 @@ for (const [i, key] of stackTunes.entries()) {
 
 Object.assign(defs.table, pullControls)
 
+const ladderKinds = Object.keys(defs).filter((kind) => defs[kind].poles === ladderPorts.poles)
+const bassFocus = { ...range('Boost range'), hint: 'Full range to lows only' }
+for (const kind of ladderKinds) defs[kind].bassFocus = bassFocus
+
 const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
 // route depth has its own range at each destination.
@@ -1345,6 +1349,7 @@ for (const [kind, fields] of Object.entries(defs)) {
 }
 
 for (const kind of filterEngines) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'fm']
+for (const kind of ladderKinds) optionalPorts[kind].push('bassFocus')
 
 const limits = {
   serial: 999_999_999,

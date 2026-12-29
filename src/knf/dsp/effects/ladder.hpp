@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/ladder_bass.hpp"
 #include "knf/dsp/effects/ladder_output.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/patch/module.hpp"
@@ -11,10 +12,11 @@ namespace knf::dsp {
 template <std::size_t count> struct ladder_channel {
   oversampler_4x oversample;
   resonant_filter<count> circuit;
-  double drive{}, inverse_drive{};
+  double drive{}, inverse_drive{}, body{};
 
   void clear_tiny_values() noexcept {
     oversample.clear_tiny_values();
+    clear_tiny(body);
   }
 };
 
@@ -27,7 +29,7 @@ inline double ladder_drive(const control_values& m) noexcept {
 }
 
 inline double ladder_gain(double trim, double feedback, double bass) noexcept {
-  return trim * (1 + feedback * bass * .01);
+  return trim * ladder_bass::gain(feedback, bass);
 }
 
 inline double ladder_gain(const control_values& m, double feedback) noexcept {
@@ -37,31 +39,38 @@ inline double ladder_gain(const control_values& m, double feedback) noexcept {
 // bass compensation depends on the instantaneous loop gain. a step
 // here would amplify the previous charge before the cells can respond.
 struct ladder_motion {
-  filter_ramp<ramp_scale::linear> feedback, bass, output;
+  filter_ramp<ramp_scale::linear> feedback, bass, output, focus;
 
   void set(const control_values& m, double loop, double rate) noexcept {
     feedback.set(loop, rate);
     bass.set(m.bass(), rate);
     output.set(m.poles(), rate);
+    focus.set(ladder_bass::focus(m), rate);
   }
 
   void sleep() noexcept {
     feedback.sleep();
     bass.sleep();
     output.sleep();
+    focus.sleep();
   }
 
   bool moving() const noexcept {
-    return feedback.moving() || bass.moving() || output.moving();
+    return feedback.moving() || bass.moving() || output.moving() || focus.moving();
   }
 
   struct frame {
-    double loop, gain, tap;
+    double loop, gain, tap, balance;
   };
 
   frame next(double trim) noexcept {
     const double loop = feedback.next();
-    return {loop, ladder_gain(trim, loop, bass.next()), output.next()};
+    return {
+        loop,
+        ladder_gain(trim, loop, bass.next()),
+        output.next(),
+        ladder_bass::gain(loop, focus.next())
+    };
   }
 };
 
@@ -84,6 +93,7 @@ struct ladder_state {
   struct channel {
     std::array<double, 4> poles{};
     sample previous, older;
+    double body{};
   };
 
   std::array<channel, 2> sides{};

@@ -29,6 +29,24 @@ test('Small-signal plots agree with measured amplitude and phase at all taps', (
         a.ok(strong.error > 0.05)
       }
 })
+test('a narrower boost keeps the bass while releasing the peak', () => {
+  for (const kind of ['ladder', 'transistor', 'diode']) {
+    const m = create(kind, 'n1', 'Lift', { cut: 1200, q: 82, bass: 100, push: 24 })
+    const level = (hz) => Math.hypot(...math.transfer(m, hz, 60, 48000))
+    const bass = level(0)
+    let peak = level(m.cut)
+    for (const range of [25, 65, 100]) {
+      m.bassFocus = range
+      a.ok(Math.abs(level(0) - bass) < 1e-7)
+      a.ok(level(m.cut) < peak)
+      peak = level(m.cut)
+      a.ok(measure(m, 75, 1e-6, 48000).error < 1e-5)
+    }
+    m.bass = 0
+    a.ok(Math.abs(level(m.cut) - peak) < 1e-6)
+  }
+})
+
 test('The band stays level and the dip follows the same pitch in both directions', () => {
   for (const kind of ['ladder', 'transistor', 'diode']) {
     const m = create(kind, 'n1', 'Tap', { cut: 1600, q: 0, poles: -1, key: 100 })
@@ -260,7 +278,14 @@ test('Shared pressure and stroke controls follow each ladder after a detour', ()
   const scope = part.pad + 'A'
   const pressure = addRoute(p, 'pressure', m, 'push', 12)
   const sweep = addRoute(p, 'wheel', m, 'poles', 1.25)
-  p.local[scope] = { [m.id + '.push']: 24, [pressure.id + '.amount']: 7, [m.id + '.poles']: -0.4 }
+  const shape = addRoute(p, 'velocity', m, 'bassFocus', 63)
+  m.bassFocus = 37
+  p.local[scope] = {
+    [m.id + '.push']: 24,
+    [pressure.id + '.amount']: 7,
+    [m.id + '.poles']: -0.4,
+    [m.id + '.bassFocus']: 76
+  }
   m.trim = -2
   replace(p, m, 'transistor')
   a.equal(m.trim, 0)
@@ -290,7 +315,10 @@ test('Shared pressure and stroke controls follow each ladder after a detour', ()
     a.deepEqual([fx.poles, fx.push, fx.cut], [1, 21, 731])
     a.deepEqual(incoming(saved, fx.id, 'push'), [pressure])
     a.deepEqual(incoming(saved, fx.id, 'poles'), [sweep])
+    a.equal(fx.bassFocus, 37)
+    a.deepEqual(incoming(saved, fx.id, 'bassFocus'), [shape])
     a.equal(read(saved, fx, 'poles', scope), -0.4)
+    a.equal(read(saved, fx, 'bassFocus', scope), 76)
     a.equal(read(saved, fx, 'push', scope), 24)
     a.equal(read(saved, lookup(saved, pressure.id), 'amount', scope), 7)
     replace(saved, fx, 'sweep')

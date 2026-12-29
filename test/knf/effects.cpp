@@ -366,6 +366,40 @@ void check_ladder_output(module_kind kind) {
   CHECK(std::abs(last) < 1.e-5);
 }
 
+void check_ladder_bass(module_kind kind) {
+  auto m = defaults(kind);
+  CHECK(m.bass_focus() == 0);
+  m[param::cut] = 1200;
+  m[param::q] = 82;
+  m[param::bass] = 100;
+  const auto level = [&](double hz) { return std::abs(filter_response(m, hz, 60, 48000)); };
+  const double dc = level(0);
+  m[param::bass] = 0;
+  const double low = level(75), ring = level(m.cut());
+
+  // keep the full dc correction and take it off the ringing note.
+  m[param::bass_focus] = 100;
+  m[param::bass] = 100;
+  CHECK(std::abs(level(0) - dc) < 1.e-8);
+  CHECK(level(75) > 3 * low);
+  CHECK(std::abs(level(m.cut()) / ring - 1) < 1.e-6);
+  check_complex_gain(m);
+
+  m[param::poles] = -1;
+  CHECK(level(0) < 1.e-8);
+  m[param::poles] = 3;
+  CHECK(level(m.cut()) < 1.e-8);
+
+  if (kind == module_kind::transistor) {
+    m[param::poles] = 2;
+    m[param::feedback] = 100;
+    m[param::bass] = 0;
+    const double lower = level(m.cut() / 4);
+    m[param::bass] = 100;
+    CHECK(std::abs(level(m.cut() / 4) / lower - 1) < 1.e-5);
+  }
+}
+
 void check_ladder() {
   auto m = defaults(module_kind::ladder);
   // the fifth harmonic folds back into this passband at high drive.
@@ -1197,6 +1231,7 @@ void check_effects() {
   check_clipped_fm(defaults(module_kind::sweep));
   for (const auto kind : {module_kind::ladder, module_kind::transistor, module_kind::diode}) {
     check_ladder_output(kind);
+    check_ladder_bass(kind);
   }
   check_ladder();
   check_driven_ladder(module_kind::transistor);

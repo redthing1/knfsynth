@@ -16,6 +16,7 @@ struct ladder {
   double amount{}, weight{}, correction{};
   double coupling{}, headroom{}, slope_gain{};
   ladder_output output;
+  ladder_bass bass;
 
   ladder(const control_values& m, double start) noexcept : path(m), junctions(m) {
     move(start);
@@ -31,7 +32,9 @@ struct ladder {
   }
 
   void tune(double cutoff) noexcept {
-    g = transistor_return::prewarp(cutoff, weight) * (1 + correction);
+    const double clock = transistor_return::prewarp(cutoff, weight);
+    bass.tune(clock * path.anchor(weight));
+    g = clock * (1 + correction);
     const double feedback = path.feedback;
     const double extra = std::max(0., feedback - amount - 4);
     if (extra) {
@@ -140,12 +143,15 @@ void transistor_state::run(
     if (at) {
       filter.tune(*at);
     }
-    return filter.amount ? solve<6>(filter, sides, points) : solve<4>(filter, sides, points);
+    const auto wet =
+        filter.amount ? solve<6>(filter, sides, points) : solve<4>(filter, sides, points);
+    return filter.bass.apply(sides, wet);
   };
   const driven_ladder::input_gain level(m, rate);
   const auto process = [&](const auto& input, filter_mix balance) {
     const auto control = motion.next(balance.gain);
     balance.gain = control.gain;
+    filter.bass.set(control.balance);
     filter.output = {control.tap, control.loop};
     const bool feedback_changed = filter.path.feedback != control.loop;
     const bool return_changed = return_level != target;
@@ -204,11 +210,13 @@ std::complex<double> transistor_response(
   const double scale = feedback < 4 ? 1 : 3.999 / feedback;
   const double g = path.tuning(cutoff, m.feedback());
   const ladder_output output(m.poles(), path.feedback);
+  const double anchor = path.anchor(path.blend(raw));
   return ladder_gain(m, path.feedback) * oversampler_4x::response(frequency, [&](double f) {
            const double ratio = std::tan(signal::pi * f) / g;
            const std::complex<double> s{0., ratio};
            const auto loop = path.damping * s / (1. + s * (path.damping + s));
-           return ladder_transfer(ratio, scale * (path.feedback - amount * loop), output);
+           return ladder_bass::response(m, path.feedback, ratio / anchor) *
+                  ladder_transfer(ratio, scale * (path.feedback - amount * loop), output);
          });
 }
 
