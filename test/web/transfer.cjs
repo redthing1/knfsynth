@@ -2,7 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, renderNote } = require('./setup.cjs')
-const { pasteChoice } = require('../../src/editor/model/choices.js')
+const { imprintBands } = require('../../src/knf/patch/catalog.js')
+const { pasteChoice, drawingChoices, copyImprint } = require('../../src/editor/model/choices.js')
 const { replace, insert, addMod, route } = require('../../src/editor/model/compose.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { read, lookup, incoming, copy } = require('../../src/editor/model/patch.js')
@@ -20,6 +21,72 @@ const { forStroke } = require('../../src/editor/model/selection.js')
 const { translate } = require('../../src/editor/model/translate.js')
 
 const patch = (key) => library.get(key).open().patch
+
+test('borrow tap spacing without replacing the clock, return or connections', () => {
+  const from = patch('porcelain')
+  const fx = insert(from, null, 'echo', { tapAt1: 30, tapLevel1: 84, tapPan1: -60, tapLevel8: 0 })
+  insert(from, fx, 'drive')
+  const bundle = copyInsert(from, fx)
+  const p = patch('latch')
+  const delay = insert(p, null, 'echo', { time: 1250, sync: 1, feedback: 65 })
+  insert(p, delay, 'shifter')
+  route(p, 'wheel', delay, 'tapLevel1', -55)
+  const s = new Session(p)
+  const before = copy(s.p)
+  const options = () => drawingChoices(s, s.byId.get(delay.id), bundle)
+  const [{ name, key, choice }] = options()
+  assert.equal(name, 'Paste taps')
+  assert.equal(key, 'tapLevel1')
+  const heard = choice.hear().patch
+  assert.deepEqual(s.p, before)
+  choice.commit()
+  assert.deepEqual(s.p, heard)
+  const expected = copy(before)
+  Object.assign(lookup(expected, delay.id), {
+    tapAt1: 30,
+    tapLevel1: 84,
+    tapPan1: -60,
+    tapLevel8: 0
+  })
+  assert.deepEqual(s.p, expected)
+  assert.deepEqual(options(), [])
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
+test('a copied curve can go onto just one stroke, and an Imprint keeps its own pitch', () => {
+  const p = patch('latch')
+  const a = insert(p, p.parts[0], 'eq', { gain2: 7, freq2: 2900 })
+  const b = insert(p, p.parts[0], 'eq', { depth: -60 })
+  const fx = insert(p, null, 'imprint', { shift: -12 })
+  const s = new Session(p)
+  s.select(p.parts[0].pad, 'B')
+  const bundle = copyInsert(p, a)
+  const eq = s.byId.get(b.id)
+  const [curve] = drawingChoices(s, eq, bundle)
+  assert.equal(curve.name, 'Paste curve')
+  const trial = curve.choice.hear()
+  curve.choice.commit()
+  assert.deepEqual(s.p, trial.patch)
+  const target = s.byId.get(b.id)
+  assert.equal(s.val(target, 'freq2'), 2900)
+  assert.equal(s.val(target, 'depth'), -60)
+  assert.equal(target.gain2, 0)
+  const source = s.byId.get(a.id)
+  s.select(p.parts[0].pad, '')
+  assert.equal(s.val(target, 'gain2'), 0)
+  // B already matches the receiving curve. Only A would change it.
+  const options = drawingChoices(s, source, copyInsert(s.p, target))
+  assert.deepEqual(options.map((o) => o.name), ['Paste curve · ' + s.padData.main])
+  const tone = s.byId.get(fx.id)
+  assert.deepEqual(drawingChoices(s, tone, bundle), [])
+  const [option] = drawingChoices(s, tone, copyImprint(imprintBands.map(() => -4)))
+  assert.equal(option.name, 'Paste tone')
+  const result = option.choice.commit()
+  assert.equal(result.shift, -12)
+  assert.equal(result.motion, 0)
+  assert.equal(result.band1, -4)
+})
 
 test('paste a processor or a whole split onto the ghost without changing the main stroke', () => {
   for (const key of ['porcelain', 'kiln']) {

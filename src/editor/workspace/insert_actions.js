@@ -12,7 +12,7 @@ import { chooseFx, chooseMove, divisionOptions } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
-import { copyModule } from './module_items.js'
+import { copyModule, pasteDrawing } from './module_items.js'
 import { open } from './navigation.js'
 
 function edit(name, change) {
@@ -201,7 +201,7 @@ function insertActions(node) {
   }
   const list = orderActions(node, place)
   if (node.kind !== 'amp') {
-    list.unshift(copyModule(node, place.part))
+    list.unshift(copyModule(node, place.part), ...pasteDrawing(node))
     const paths = chain.movePaths(s.p, node, place)
     if (paths.length) list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
   }

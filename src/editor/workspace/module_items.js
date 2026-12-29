@@ -9,7 +9,13 @@ import {
 import { menu } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
-import { exchangeChoice, insertChoice, pasteChoice, pasteSourceChoice } from '../model/choices.js'
+import {
+  drawingChoices,
+  exchangeChoice,
+  insertChoice,
+  pasteChoice,
+  pasteSourceChoice
+} from '../model/choices.js'
 import { chain } from '../model/chain.js'
 import { inputTree, pitchReferences } from '../model/oscillators.js'
 import { forStroke } from '../model/selection.js'
@@ -18,7 +24,7 @@ import { title } from '../model/patch.js'
 import { acceptChoice, audibleItem } from './audition.js'
 import { clipboard, editor, strokeLabel, val } from './context.js'
 import { say } from './messages.js'
-import { open } from './navigation.js'
+import { open, openField } from './navigation.js'
 import { portName } from './ports.js'
 
 export function moduleMenu(name, build, ...style) {
@@ -83,6 +89,13 @@ export function copyModule(node, owner) {
     const destination = !fx ? '+ Source' : chain.stereoOnly(node) ? 'Shared → + FX' : '+ FX'
     say(node.name + ' copied · paste from ' + destination)
   })
+}
+
+export function pasteDrawing(target) {
+  const items = drawingChoices(editor.session, target, clipboard.processor)
+  return items.map(({ name, key, choice }) =>
+    moduleItem(name, choice, (m) => openField(m.id, key, false))
+  )
 }
 
 function pasteOptions(part, bundle, build) {
