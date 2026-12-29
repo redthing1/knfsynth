@@ -89,6 +89,9 @@
     "skylight": { "category": "Liquid DnB", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "backseat": { "category": "Liquid DnB", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "nightFerry": { "category": "Liquid DnB", "pad": "n11", "dock": "Pattern", "velocity": 112 },
+    "tailfin": { "category": "Synthwave", "pad": "n10", "dock": "Pattern", "velocity": 112 },
+    "redline": { "category": "Synthwave", "pad": "n10", "dock": "Pattern", "velocity": 112 },
+    "afterglow": { "category": "Synthwave", "pad": "n12", "dock": "Pattern", "velocity": 112 },
     "palm": { "category": "Hand drums", "dock": "Strip", "zoom": 125, "velocity": 110 },
     "squeeze": {
       "category": "Hand drums",
