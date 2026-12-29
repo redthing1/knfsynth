@@ -14,8 +14,8 @@ double soft(double value, double slope) noexcept {
 double rounded(signal::sample_curve p) noexcept {
   constexpr double ceiling = 1.4125375446227544; // +3 dB
   constexpr double edge = 2 * ceiling;
-  // Average x * (1 - |x| / (4 * ceiling)) over the same half-step
-  // chords as Hard clip. Curvature changes at zero and both plateaus.
+  // average x * (1 - |x| / (4 * ceiling)) over the same half-step
+  // chords as hard clip. curvature changes at zero and both plateaus.
   p.curvature *= .5;
   const auto spill = [](double reach, double gap) {
     if (reach <= gap) {
@@ -35,32 +35,39 @@ double rounded(signal::sample_curve p) noexcept {
   return p.value - side * (square - zero - end) / (2 * edge);
 }
 
-double shape(int type, signal::sample_curve p) noexcept {
-  switch (type) {
-  case 1: {
-    // a half-substep gaussian attenuates a local sinusoid by exp(-z).
-    // approximate its reciprocal so steep folds stay bounded.
-    constexpr double cycles = .23;
-    const double spread = .5 * signal::tau * cycles * p.slope;
-    const double z = .5 * spread * spread;
-    return signal::sine(cycles * p.value) / (1 + z * (1 + z * (.5 + z / 6)));
-  }
-  case 2: {
-    constexpr double bias = .47;
-    return soft(p.value * .85 + bias, p.slope * .85) - soft(bias, 0);
-  }
-  case 3:
-    // fit each side to the chord from the centre to the half step.
-    p.curvature *= .5;
-    return p.clamped(-.8, .8);
-  case 4:
-    return rounded(p);
-  default:
-    return soft(p.value, p.slope);
-  }
+double soft_clip(signal::sample_curve p) noexcept {
+  return soft(p.value, p.slope);
 }
 
-// A pair of shelving filters around the shaper. Swapping the pole and zero
+double fold(signal::sample_curve p) noexcept {
+  // a half-substep gaussian attenuates a local sinusoid by exp(-z).
+  // approximate its reciprocal so steep folds stay bounded.
+  constexpr double cycles = .23;
+  const double spread = .5 * signal::tau * cycles * p.slope;
+  const double z = .5 * spread * spread;
+  return signal::sine(cycles * p.value) / (1 + z * (1 + z * (.5 + z / 6)));
+}
+
+double asymmetric(signal::sample_curve p) noexcept {
+  constexpr double bias = .47;
+  return soft(p.value * .85 + bias, p.slope * .85) - soft(bias, 0);
+}
+
+double hard_clip(signal::sample_curve p) noexcept {
+  // fit each side to the chord from the centre to the half step.
+  p.curvature *= .5;
+  return p.clamped(-.8, .8);
+}
+
+template <auto shape> struct driven {
+  double gain;
+
+  double operator()(signal::sample_curve p) const noexcept {
+    return shape({gain * p.value, gain * p.slope, gain * p.curvature});
+  }
+};
+
+// a pair of shelving filters around the shaper. Swapping the pole and zero
 // in each shelf restores the balance of any signal that stays linear.
 struct emphasis {
   double lower{}, upper{};
@@ -93,13 +100,21 @@ struct drive_curve {
     }
   }
 
+  // pick once per block so the four phases share an inlined transfer.
   void with_shaper(chebyshev& harmonics, auto process) const noexcept {
-    if (type == chebyshev_drive) {
-      process([&](signal::sample_curve p) { return harmonics.apply(p, dc); });
-    } else {
-      process([&](signal::sample_curve p) {
-        return shape(type, {input * p.value, input * p.slope, input * p.curvature});
-      });
+    switch (type) {
+    case 1:
+      return process(driven<fold>{input});
+    case 2:
+      return process(driven<asymmetric>{input});
+    case 3:
+      return process(driven<hard_clip>{input});
+    case 4:
+      return process(driven<rounded>{input});
+    case chebyshev_drive:
+      return process([&](signal::sample_curve p) { return harmonics.apply(p, dc); });
+    default:
+      return process(driven<soft_clip>{input});
     }
   }
 
