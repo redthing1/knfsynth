@@ -1,6 +1,7 @@
 #pragma once
 #include "host/editor/commands.hpp"
 #include "host/editor/feedback.hpp"
+#include "host/editor/recorder.hpp"
 
 namespace knf::host::editor {
 enum class result { ignored, invalid, sent, changed, loaded, ready, poll };
@@ -11,6 +12,7 @@ class connection {
   session& project;
   commands input;
   feedback meters;
+  recorder take;
   wave_sources saved, draft;
   bool attached{}, visible{true}, clear_preview{};
   uint64_t opened{};
@@ -41,6 +43,7 @@ public:
       std::span<const float> left,
       std::span<const float> right
   ) noexcept {
+    take.append(left, right);
     meters.capture(synth, rate, left, right);
   }
 };

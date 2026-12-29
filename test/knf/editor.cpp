@@ -695,6 +695,47 @@ void audition() {
   project.deactivate();
 }
 
+void record_output() {
+  session project(device::voice);
+  editor::connection window(project);
+  CHECK(project.load(preset_file("luma")));
+  CHECK(project.activate(48000));
+  window.receive("ready");
+  window.display(48000);
+  auto& synth = project.begin_block().player();
+  const std::array left{.5f, -.75f}, right{0.f, .5f};
+  auto play = [&] {
+    in_audio_callback = true;
+    window.capture(synth, 48000, left, right);
+    in_audio_callback = false;
+  };
+  play();
+  CHECK(window.receive(R"({"type":"capture","id":7,"rate":48000})") == editor::result::sent);
+  play();
+  play();
+  const auto first = window.display(48000);
+  CHECK(
+      first.find(R"("id":7,"done":false,"samples":[0.25,-0.125,0.25,-0.125])") !=
+      std::string::npos
+  );
+  play();
+  window.receive(R"({"type":"capture","id":7})");
+  play();
+  CHECK(
+      window.display(48000).find(R"("done":true,"samples":[0.25,-0.125])") != std::string::npos
+  );
+  CHECK(window.display(48000).find("capture") == std::string::npos);
+  window.receive(R"({"type":"capture","id":8,"rate":48000})");
+  window.receive(R"({"type":"capture","id":8})");
+  CHECK(window.display(48000).find(R"("done":true,"samples":[])") != std::string::npos);
+  window.receive(R"({"type":"capture","id":9,"rate":48000})");
+  play();
+  window.show(false);
+  window.show(true);
+  CHECK(window.display(48000).find("capture") == std::string::npos);
+  project.deactivate();
+}
+
 void status_without_capture() {
   monitor meters;
   session project;
@@ -928,6 +969,7 @@ void switch_instrument() {
 } // namespace
 
 int main() {
+  record_output();
   replacement_during_poll();
   audition();
   status_without_capture();

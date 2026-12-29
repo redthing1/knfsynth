@@ -1,6 +1,9 @@
+import { recorder } from './capture.js'
+
 // The editor describes gestures and notes once. Hosts supply the connection
 // and decide which physical events need to wake a suspended audio device.
 function playback(port, { update, error }) {
+  const capture = recorder(port)
   let deliver,
     active,
     trial,
@@ -25,6 +28,7 @@ function playback(port, { update, error }) {
     deliver?.(m)
   }
   function receive(m) {
+    if (m.type === 'capture') return capture.receive(m)
     if (m.type === 'error') {
       error(m.message)
       return
@@ -51,6 +55,7 @@ function playback(port, { update, error }) {
     restore(true)
   }
   function detach() {
+    capture.cancel()
     pending.clear()
     epoch++
     deliver = latest = null
@@ -142,6 +147,7 @@ function playback(port, { update, error }) {
     return send({ ...note, type: 'on' })
   }
   return {
+    capture,
     attach,
     detach,
     receive,

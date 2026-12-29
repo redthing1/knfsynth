@@ -11,6 +11,7 @@ add_library(knf_native STATIC
   editor/connection.cpp
   editor/display.cpp
   editor/feedback.cpp
+  editor/recorder.cpp
   native/parameter.cpp
   native/performance.cpp
   native/session.cpp

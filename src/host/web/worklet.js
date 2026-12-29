@@ -19,7 +19,11 @@ export function register(scope) {
       this.frame = new Float64Array(0)
       this.port.onmessage = ({ data }) => {
         if (data.type === 'meters') this.frame = data.frame
-        else this.inbox.receive(data)
+        else if (data.type === 'capture') {
+          if (!data.id) this.take = null
+          else if (data.samples) this.take = { id: data.id, samples: data.samples, at: 0 }
+          else if (data.id === this.take?.id) this.finish()
+        } else this.inbox.receive(data)
       }
       this.publish = (numbers, at, revision) => {
         const size = numbers[at]
@@ -30,10 +34,24 @@ export function register(scope) {
       }
     }
 
+    finish() {
+      const { id, samples, at } = this.take
+      this.take = null
+      this.port.postMessage({ type: 'capture', id, samples: samples.subarray(0, at), done: true }, [
+        samples.buffer
+      ])
+    }
+
     process(inputs, outputs) {
       this.inbox.advance()
       const [left, right] = outputs[0]
       this.player.render(left, right)
+      const take = this.take
+      if (take) {
+        const n = Math.min(left.length, take.samples.length - take.at)
+        for (let i = 0; i < n; i++) take.samples[take.at++] = (left[i] + right[i]) * 0.5
+        if (take.at === take.samples.length) this.finish()
+      }
       if (this.frame && scope.currentFrame >= this.next) {
         this.next = scope.currentFrame + scope.sampleRate / 30
         this.player.info(this.publish)

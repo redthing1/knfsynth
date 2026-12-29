@@ -159,6 +159,20 @@ result connection::receive(std::string_view packet) {
   json incoming(packet);
   auto data = incoming.root();
   const auto type = string(get(data, "type"));
+  if (type == "capture") {
+    const auto id = number(data, "id");
+    const auto rate = number(data, "rate");
+    if (!id) {
+      take.cancel();
+    } else if (!rate) {
+      take.stop();
+    } else if (rate >= limits::min_rate && rate <= limits::max_rate && visible) {
+      take.start(id, rate);
+    } else {
+      return result::invalid;
+    }
+    return result::sent;
+  }
   auto waves = wave_sources::receive(data, saved, draft);
   if (!waves) {
     return result::invalid;
@@ -327,6 +341,7 @@ void connection::show(bool on) noexcept {
   }
   meters.watch(on);
   if (!on) {
+    take.cancel();
     send(signal::close);
     clear_preview = true;
   }
@@ -334,6 +349,7 @@ void connection::show(bool on) noexcept {
 
 void connection::detach() noexcept {
   if (attached) {
+    take.cancel();
     meters.watch(false);
     send(signal::close);
     attached = false;

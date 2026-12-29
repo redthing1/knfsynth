@@ -64,8 +64,8 @@ function host(callbacks, processor, surface = window, script) {
   function close() {
     if (!current) return
     const { context, monitor, node, tables } = current
-    current = null
     controls.detach()
+    current = null
     tables?.close()
 
     if (node) {
@@ -131,6 +131,12 @@ function host(callbacks, processor, surface = window, script) {
   const controls = playback(
     {
       wake,
+      capture(id, samples) {
+        current.node.port.postMessage(
+          { type: 'capture', id, samples },
+          samples ? [samples.buffer] : []
+        )
+      },
       readScope(buffer) {
         current?.monitor?.getFloatTimeDomainData(buffer)
       },

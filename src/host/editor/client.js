@@ -143,6 +143,8 @@ function client(ui, send) {
   }
 
   function connect(events) {
+    port.capture = (id, samples) =>
+      send(JSON.stringify({ type: 'capture', id, rate: samples && Math.round(port.sampleRate) }))
     audio = playback(port, events)
     meters = monitor(nodeIds, audio.receive)
     audio.commit = commit
@@ -171,6 +173,8 @@ function client(ui, send) {
     waiting = null
     port.sampleRate = data.rate
     port.running = data.rate > 0
+    if (data.file || data.clearPreview || !port.running) audio.capture.cancel()
+    else if (data.capture) audio.capture.receive(data.capture)
     if (data.file || data.clearPreview) {
       loading = {}
       try {

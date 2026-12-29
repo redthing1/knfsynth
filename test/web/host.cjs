@@ -125,6 +125,48 @@ function processor(postMessage, initial = []) {
   return node
 }
 
+test('Capture returns the played signal even across uneven blocks and a partial last block', async () => {
+  const initial = []
+  const send = encodeTo((m) => initial.push(m))
+  send({ type: 'program', patch: library.get('glass').open().patch, restart: true })
+  send({ type: 'on', id: 'held', key: 60, v: 98 })
+  const node = processor((data, transfer) => {
+    if (data.type === 'capture') audio.receive(structuredClone(data, { transfer }))
+  }, initial)
+  const audio = playback(
+    {
+      sampleRate: 48000,
+      capture(id, samples) {
+        const packet = { type: 'capture', id, samples }
+        const data = structuredClone(packet, { transfer: samples ? [samples.buffer] : [] })
+        node.port.onmessage({ data })
+      }
+    },
+    { error: assert.fail }
+  )
+  function render(frames) {
+    const l = new Float32Array(frames)
+    const r = new Float32Array(frames)
+    node.process([], [[l, r]])
+    return l.map((sample, i) => (sample + r[i]) * 0.5)
+  }
+  render(79)
+  const kept = audio.capture.start()
+  await Promise.resolve()
+  const expected = new Float32Array([...render(65), ...render(191)])
+  audio.capture.stop()
+  render(11)
+  assert.ok(expected.some((v) => v !== 0))
+  assert.deepEqual(await kept, { rate: 48000, samples: expected })
+  const short = new Float32Array(43)
+  let full
+  node.port.postMessage = (m) => {
+    if (m.type === 'capture') full = m.samples
+  }
+  node.port.onmessage({ data: { type: 'capture', id: 5, samples: short } })
+  assert.deepEqual(render(64).slice(0, 43), full)
+})
+
 test('the shipped worklet plays its first quantum and a later live edit with the same player', () => {
   const messages = []
   const initial = []

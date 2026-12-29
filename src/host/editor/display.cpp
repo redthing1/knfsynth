@@ -30,6 +30,7 @@ std::string connection::display(double rate) {
   const auto stamp = sound.identity();
   std::string bytes;
   if (opened != stamp.preset) {
+    take.cancel();
     bytes = sound.save();
     if (bytes.empty()) {
       return {};
@@ -73,6 +74,18 @@ std::string connection::display(double rate) {
       );
     }
     meters.release();
+  }
+
+  if (auto clip = take.read(); clip.id) {
+    auto* capture = yyjson_mut_obj_add_obj(doc, out, "capture");
+    yyjson_mut_obj_add_uint(doc, capture, "id", clip.id);
+    yyjson_mut_obj_add_bool(doc, capture, "done", clip.done);
+    yyjson_mut_obj_add_val(
+        doc,
+        capture,
+        "samples",
+        yyjson_mut_arr_with_float(doc, clip.frames.data(), clip.frames.size())
+    );
   }
 
   auto* params = yyjson_mut_obj_add_arr(doc, out, "values");

@@ -85,6 +85,23 @@ test('opening the editor and moving automation from the DAW sends no edits', () 
   assert.deepEqual(packets, [])
 })
 
+test('Native captures follow audio across meter polls and stop on a host replacement', async () => {
+  const { audio, host, packets } = studio()
+  const take = audio.capture.start()
+  await Promise.resolve()
+  const { id, rate } = packets[0]
+  assert.equal(rate, 44100)
+  host.receive({ rate, values: [], capture: { id, samples: [-0.125, 0.25] } })
+  audio.capture.stop()
+  host.receive({ rate, values: [], capture: { id, samples: [0.125], done: true } })
+  assert.deepEqual(await take, { rate, samples: Float32Array.of(-0.125, 0.25, 0.125) })
+  const next = audio.capture.start()
+  await Promise.resolve()
+  host.receive({ rate, values: [], capture: { id, samples: [0.5], done: true } })
+  host.receive({ rate, values: [], file: media.pack(library.get('glass').open().patch) })
+  assert.equal(await next, null)
+})
+
 test('a replacement drops the old pending save and keeps subsequent edits local', async () => {
   const { U, s, host, packets, types } = studio('glass')
   host.poll()
