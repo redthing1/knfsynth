@@ -224,12 +224,13 @@ export function plotField(plot, m, locate) {
 
 // lock to the first deliberate direction so a long sweep on a small
 // plot can leave the other setting exactly where it was.
-export function dragAxis(plot, m, label, across, up, bind) {
+export function dragAxis(plot, m, label, across, up, bind, finish) {
   return drag(
     plot,
     label,
     (start) => axisMotion(m, start, across, up, bind),
-    (q, move) => move(q)
+    (q, move) => move(q),
+    finish
   )
 }
 

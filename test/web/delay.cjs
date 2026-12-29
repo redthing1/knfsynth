@@ -12,6 +12,7 @@ const { incoming, copy } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { offered } = require('../../src/editor/model/assignment.js')
 const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
+const { echoSpan } = require('../../src/editor/model/timing.js')
 
 function sound(time) {
   const p = build('Clock')
@@ -19,6 +20,15 @@ function sound(time) {
   const delay = insert(p, null, 'echo', { time, spread: 0, feedback: 70, mix: 100 })
   return { p, delay }
 }
+
+test('the ruler brings short times into reach without flickering between scales', () => {
+  const small = echoSpan(30)
+  assert.ok(30 / small >= 1 / 8 && 30 / small <= 1 / 3)
+  const next = echoSpan(small / 3 + 1, small)
+  assert.equal(next, small * 2)
+  assert.equal(echoSpan(small / 3 - 1, next), next)
+  assert.equal(echoSpan(1400, small), echoSpan(2000))
+})
 
 test('the stereo ruler follows both paths through cross-feedback', () => {
   const { delay } = sound(200)

@@ -4,14 +4,14 @@ import { plotAxis } from '../fabric/adjustment.js'
 import { resetGesture } from '../fabric/input.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
+import { echoSpan } from '../model/timing.js'
 import { editor, signal, tempo } from '../workspace/context.js'
 import { dragAxis, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 
-const x = (seconds) => ((seconds * 360000) / echoLimit).toFixed(2)
 const timing = ['time', 'sync', 'spread', 'feedback', 'width', ...tapKeys]
 
-function repeats(arrivals, side) {
+function repeats(arrivals, side, x) {
   let d = ''
   for (let i = 0; i < arrivals.length; i += 3) {
     const height = Math.min(1, arrivals[i + (side < 0 ? 1 : 2)])
@@ -39,7 +39,8 @@ export function delayRuler(m, draw) {
     draw(
       taps,
       bpm,
-      held?.map((n) => n / editor.audio.sampleRate)
+      held?.map((n) => n / editor.audio.sampleRate),
+      !!info
     )
   }
 }
@@ -52,15 +53,23 @@ export function delayPlot(m) {
   const lock = g.trace('frozen-loop')
   const time = g.handle('Time', 'node delay')
   const offset = g.handle('Offset', 'node delay offset')
-  let first, second
-  const paint = delayRuler(m, (taps, bpm, held) => {
+  let first,
+    second,
+    span = echoLimit
+  const x = (seconds) => ((seconds * 360000) / span).toFixed(2)
+  const paint = delayRuler(m, (taps, bpm, held, playing) => {
     const [l, r, , arrivals] = math.echo(taps, bpm)
-    const beats = taps.sync ? Math.min(32, Math.floor((echoLimit * bpm) / 60000)) : 0
+    // A moving time source can expand the view, never pump it in and out.
+    if (!g.hasAttribute('data-active')) {
+      const next = echoSpan(Math.max(l, r, ...(held || [])) * 1000, span)
+      span = playing && first != null ? Math.max(span, next) : next
+    }
+    const beats = taps.sync ? Math.min(32, Math.floor((span * bpm) / 60000)) : 0
     grid(Array.from({ length: beats }, (_, i) => 'M' + x(((i + 1) * 60) / bpm) + ' 0V100').join(''))
-    left(repeats(arrivals, -1))
-    right(repeats(arrivals, 1))
-    first = (1000 * l) / echoLimit
-    second = (1000 * r) / echoLimit
+    left(repeats(arrivals, -1, x))
+    right(repeats(arrivals, 1, x))
+    first = (1000 * l) / span
+    second = (1000 * r) / span
     time(first, 0.07)
     offset(second, 0.93)
     lock(held ? 'M' + x(held[0]) + ' 5V50M' + x(held[1]) + ' 50V95' : '')
@@ -84,11 +93,12 @@ export function delayPlot(m) {
     'feedback',
     (key, control, q) => {
       if (key === 'time' && !control.stops)
-        return (p) => control.set(control.value + p.travel('x').stepX * echoLimit)
+        return (p) => control.set(control.value + p.travel('x').stepX * span)
       if (key === 'feedback') return
-      const span = key === 'spread' ? first * echoOffset * (control.max - control.min) : 1
-      const move = plotAxis(control, q.w, Math.max(92, q.w * span))
+      const reach = key === 'spread' ? first * echoOffset * (control.max - control.min) : 1
+      const move = plotAxis(control, q.w, Math.max(92, q.w * reach))
       return (p) => move(p.dx, p.travel('x').fine)
-    }
+    },
+    () => paint(null, true)
   )
 }

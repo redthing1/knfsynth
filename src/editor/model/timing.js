@@ -1,4 +1,11 @@
-import { defs, referenceBpm, noteLengths, limits, delayTaps } from '../../knf/patch/catalog.js'
+import {
+  defs,
+  referenceBpm,
+  noteLengths,
+  limits,
+  delayTaps,
+  echoLimit
+} from '../../knf/patch/catalog.js'
 import { fraction, ratioEntry } from './intervals.js'
 import { cycleSteps } from './meter.js'
 import { envelopeBends } from './envelope_shape.js'
@@ -35,6 +42,14 @@ export function partClock(age, gate, onset, duration) {
 export const quarter = 60000 / referenceBpm
 const steps = Object.entries(noteLengths).map(([name, beats]) => ({ name, time: beats * quarter }))
 const whole = 4 * quarter
+
+// Keep several repeats in sight. The overlap between adjacent zoom
+// levels stops a small change near the boundary from flipping the scale.
+export function echoSpan(ms, span = echoLimit) {
+  while (ms > 0 && ms < span / 8) span /= 2
+  while (span < echoLimit && ms > span / 3) span *= 2
+  return span
+}
 
 // Keep the marks far enough apart for touch. Five beats and half of five
 // beats both divide into ten. Seven divides into fourteen.
