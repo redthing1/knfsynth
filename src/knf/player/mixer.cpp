@@ -47,6 +47,7 @@ void mixer::reset(std::span<insert> bus) noexcept {
   probe_gain = pressed ? 1 : 0;
   tap_change = {};
   solo_change = {};
+  heard = 0;
   volume = peak = 0;
 }
 
@@ -55,6 +56,7 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
     return;
   }
   audition.solo = id;
+  heard = 0;
 
   if (id && id != selected) {
     if (solo_gain > 0) {
@@ -73,6 +75,7 @@ void mixer::solo(node_id id, std::span<insert> bus) noexcept {
 }
 
 void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) noexcept {
+  heard = 0;
   pressed = point != nullptr;
   if (pressed || immediate) {
     const node_id id = point ? point->id : 0;
@@ -272,6 +275,13 @@ void mixer::finish(
 ) noexcept {
   const auto frames = unsigned(left.size());
   process_bus(bus, controls, bpm, frames);
+  // Start counting after the crossfade. A snare caught from a short
+  // listen must not bring the previous branch along with it.
+  if (pressed || audition.solo) {
+    const bool settled = pressed ? probe_gain == 1 && tap_change.position >= 1
+                                 : !probe_gain && solo_gain == 1 && solo_change.position >= 1;
+    heard = settled ? std::min(heard + frames, history) : 0;
+  }
   if (selected) {
     solo_change.apply(isolated.dry, frames, rate);
   }

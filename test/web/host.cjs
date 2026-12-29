@@ -177,6 +177,50 @@ test('Capture returns the played signal even across uneven blocks and a partial 
   assert.deepEqual(render(64).slice(0, 43), full)
 })
 
+test('Catch separates short headphone taps and drops the handover from the previous sound', () => {
+  const patch = build('Listen')
+  const part = addPart(patch, 'osc')
+  const initial = []
+  const encode = encodeTo((data) => initial.push(data))
+  encode({ type: 'program', patch, restart: true })
+  encode({ type: 'on', id: 'held', key: 60, v: 110 })
+  let samples
+  const node = processor((m) => {
+    if (m.type === 'capture') samples = m.samples
+  }, initial)
+  function render(frames) {
+    const left = new Float32Array(frames)
+    const right = new Float32Array(frames)
+    node.process([], [[left, right]])
+    return left.map((v, i) => (v + right[i]) / 2)
+  }
+  function recent() {
+    const data = { type: 'capture', id: 1, samples: new Float32Array(48000), recent: true }
+    node.port.onmessage({ data })
+    return samples
+  }
+  function select(type, id) {
+    encode({ type, id, band: '' })
+    node.port.onmessage({ data: initial.at(-1) })
+  }
+  render(4096)
+  for (const id of [part.sources[0].id, part.amp.id]) {
+    select('listen', id)
+    render(64)
+    assert.equal(recent().length, 0)
+    const held = render(799)
+    const clip = recent()
+    assert.ok(clip.length > 512 && clip.length < held.length)
+    assert.deepEqual(clip, held.slice(-clip.length))
+  }
+  select('listen', '')
+  select('solo', part.id)
+  render(512)
+  assert.ok(recent().length > 0 && recent().length < 512)
+  select('solo', '')
+  assert.equal(recent().length, 4096 + 2 * (64 + 799) + 512)
+})
+
 test('the shipped worklet plays its first quantum and a later live edit with the same player', () => {
   const messages = []
   const initial = []

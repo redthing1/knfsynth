@@ -896,6 +896,20 @@ void recent_output() {
       }
     }
   }
+  // A new monitor can begin partway through the block. The full
+  // history remains available after the player returns to the mix.
+  const std::array last{.5f, .25f, .75f};
+  recorder.append(rate, last, last, 2);
+  recorder.start(4, rate, true);
+  const auto tail = recorder.read();
+  CHECK(tail.done && tail.frames.size() == 2);
+  CHECK(tail.frames.front() == .25f && tail.frames.back() == .75f);
+  recorder.append(rate, last, last, 0);
+  recorder.start(5, rate, true);
+  CHECK(recorder.read().frames.empty());
+  recorder.append(rate, last, last);
+  recorder.start(6, rate, true);
+  CHECK(recorder.read().frames.size() > last.size());
   recorder.watch(44100);
   recorder.start(3, 44100, true);
   CHECK(recorder.read().frames.empty());

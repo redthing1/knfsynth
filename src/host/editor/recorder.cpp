@@ -25,7 +25,10 @@ void recorder::watch(unsigned rate) {
 }
 
 void recorder::remember(
-    unsigned rate, std::span<const float> left, std::span<const float> right
+    unsigned rate,
+    std::span<const float> left,
+    std::span<const float> right,
+    unsigned recent_frames
 ) noexcept {
   const auto active = window.load(std::memory_order_acquire);
   if (!active.rate || active.rate != rate) {
@@ -50,6 +53,9 @@ void recorder::remember(
   if (cursor.frames > UINT32_MAX - size) {
     cursor.frames = size + index;
   }
+  earliest.store(
+      cursor.frames - std::min(cursor.frames, recent_frames), std::memory_order_relaxed
+  );
   head.store(cursor, std::memory_order_release);
 }
 
@@ -61,7 +67,8 @@ void recorder::recall(unsigned rate) {
     return;
   }
   const auto size = capacity(rate);
-  const auto count = std::min(end.frames, rate * limits::recent_seconds);
+  const auto start = std::min(end.frames, earliest.load(std::memory_order_relaxed));
+  const auto count = std::min(end.frames - start, rate * limits::recent_seconds);
   snapshot.resize(count);
   auto index = (end.frames - count) % size;
   for (auto& sample : snapshot) {
@@ -98,9 +105,12 @@ void recorder::start(unsigned id, unsigned rate, bool past) {
 }
 
 void recorder::append(
-    unsigned rate, std::span<const float> left, std::span<const float> right
+    unsigned rate,
+    std::span<const float> left,
+    std::span<const float> right,
+    unsigned recent_frames
 ) noexcept {
-  remember(rate, left, right);
+  remember(rate, left, right, recent_frames);
   const auto active = armed.load(std::memory_order_acquire);
   if (!active.generation) {
     return;

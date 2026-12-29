@@ -42,7 +42,7 @@ export function register(scope) {
     recent({ id, samples }) {
       // The window supplies the destination. Keep collecting during
       // transfer, even if the player requests the same passage twice.
-      const n = Math.min(samples.length, this.history.length, this.written)
+      const n = Math.min(samples.length, this.history.length, this.written, this.player.recentFrames())
       const first = (this.written - n) % this.history.length
       const size = Math.min(n, this.history.length - first)
       samples.set(this.history.subarray(first, first + size))

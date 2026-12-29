@@ -33,6 +33,8 @@ class mixer {
   node_id selected{};
   double solo_gain{}, probe_gain{}, volume{};
   bool pressed{}, direct_is_dry{};
+  static constexpr unsigned history = limits::max_rate * limits::recent_seconds;
+  unsigned heard{};
   monitor audition;
   handover solo_change, tap_change;
 
@@ -52,6 +54,11 @@ public:
 
   const monitor& listening() const noexcept {
     return audition;
+  }
+
+  // Only an isolated listen limits how far back a take may reach.
+  unsigned recent_frames() const noexcept {
+    return pressed || audition.solo ? heard : history;
   }
 
   void begin(unsigned frames, unsigned inputs) noexcept;

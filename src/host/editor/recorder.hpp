@@ -36,11 +36,14 @@ class recorder {
   std::unique_ptr<float[]> history;
   std::atomic<format> window{};
   std::atomic<position> head{};
+  std::atomic<unsigned> earliest{};
   position cursor{};
   std::vector<float> snapshot;
   bool recent{};
 
-  void remember(unsigned rate, std::span<const float>, std::span<const float>) noexcept;
+  void remember(
+      unsigned rate, std::span<const float>, std::span<const float>, unsigned
+  ) noexcept;
   void recall(unsigned rate);
 
 public:
@@ -53,7 +56,10 @@ public:
   void watch(unsigned rate);
   void start(unsigned id, unsigned rate, bool past);
   void append(
-      unsigned rate, std::span<const float> left, std::span<const float> right
+      unsigned rate,
+      std::span<const float> left,
+      std::span<const float> right,
+      unsigned recent_frames = UINT32_MAX
   ) noexcept;
   chunk read() noexcept;
 

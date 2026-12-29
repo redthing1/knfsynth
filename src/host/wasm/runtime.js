@@ -266,7 +266,7 @@ function runtime(module, rate, nodeIds, announce = () => {}) {
   const info = (read = meters.status) => read(numbers, api.status(focus) / 8, revision)
 
   refresh()
-  return { render, message, info, upload }
+  return { render, message, info, upload, recentFrames: api.recent_frames }
 }
 
 export { runtime }

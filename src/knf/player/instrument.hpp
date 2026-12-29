@@ -147,6 +147,10 @@ public:
   void listen(node_id, unsigned outlet = 0) noexcept;
   bool listen_cycle(node_id, drawing_data&) noexcept;
 
+  unsigned recent_frames() const noexcept {
+    return mix.recent_frames();
+  }
+
   void render(std::span<float> left, std::span<float> right) noexcept;
   snapshot inspect(node_id pad = 0) const noexcept;
   snapshot read_meters(meter_sink&, node_id pad) noexcept;

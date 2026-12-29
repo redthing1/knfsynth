@@ -238,6 +238,10 @@ void listen(node_id id, unsigned outlet) KNF_EXPORT(listen) {
   audio->synth.listen(id, outlet);
 }
 
+unsigned recent_frames() KNF_EXPORT(recent_frames) {
+  return audio->synth.recent_frames();
+}
+
 void sync_clock(
     double beat, double bpm, double increment, bool playing, double seconds
 ) KNF_EXPORT(sync_clock) {
