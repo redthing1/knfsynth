@@ -110,6 +110,19 @@ test('A dry return, nested filters, levels, wet mix and bypass match the audio p
   verify(run.stages, [960])
 })
 
+test('All EQ bands contribute to the response on either side of a parallel join', () => {
+  const { other: p } = library.get('pincer').open()
+  const part = p.parts[0]
+  const split = part.fx[0]
+  const inner = insert(p, split.lanes[1], 'eq', { gain2: -13, width2: 0.29, freq2: 1540 })
+  const last = insert(p, part, 'eq', { gain1: 4, gain3: -8 })
+  const path = filterPath(p, inner)
+  assert.deepEqual(path.stages, [split, last])
+  assert.ok(path.fields.includes(inner.id + '.depth'))
+  assert.deepEqual(filterPath(p, split).filters, path.filters)
+  verify(path.stages, [64, 1540, 5000, 12000])
+})
+
 test('a bright parallel blend keeps the circuit phase without a converter notch', () => {
   for (const [kind, hz] of [
     ['transistor', 6100],

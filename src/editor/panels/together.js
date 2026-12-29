@@ -57,7 +57,7 @@ function refreshGroup() {
       v.together = null
       return
     }
-    a.paths = [...path.splits.map((m) => m.id + '.mix'), ...path.filters.map((m) => m.id + '.cut')]
+    a.paths = [...path.splits.map((m) => m.id + '.mix'), ...path.fields]
     a.path = path
   }
   const current = groupTargets(a.paths)

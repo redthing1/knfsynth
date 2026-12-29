@@ -165,7 +165,7 @@ function cap(m, big, pages, homePath) {
   }
   n.append(gap())
   drawingLink(n, m)
-  if (m.kind === 'parallel' || filterEngines.includes(m.kind)) {
+  if (m.kind === 'parallel' || m.kind === 'eq' || filterEngines.includes(m.kind)) {
     const combine = responseButton(m)
     if (combine) n.append(combine)
   }

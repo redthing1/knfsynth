@@ -2,7 +2,7 @@ import { filterEngines } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { chainNodes } from './patch.js'
 
-const isFilter = (m) => filterEngines.includes(m.kind)
+const isFilter = (m) => filterEngines.includes(m.kind) || m.kind === 'eq'
 
 function hasResponse(stage) {
   if (isFilter(stage)) return true
@@ -31,7 +31,8 @@ export function filterPath(patch, anchor) {
   const filters = nodes.filter(isFilter)
   const splits = nodes.filter((m) => m.kind === 'parallel')
   if (!filters.length || (filters.length === 1 && !splits.length)) return
-  return { stages, filters, splits }
+  const fields = filters.map((m) => m.id + (m.kind === 'eq' ? '.depth' : '.cut'))
+  return { stages, filters, splits, fields }
 }
 
 // keep phase until the last join. two paths of equal magnitude can cancel.

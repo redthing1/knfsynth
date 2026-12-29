@@ -1,7 +1,8 @@
-import { fields } from '../../../knf/patch/catalog.js'
+import { eqBands, fields } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
 import { canvas, fill } from '../../fabric/plot.js'
-import { div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
+import { $, cmd, div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
+import { menu } from '../../fabric/controls.js'
 import { freq } from '../../fabric/parameter.js'
 import { symbol } from '../../fabric/symbols.js'
 import { filterPath, responseOf } from '../../model/filter_path.js'
@@ -15,6 +16,7 @@ import { highlight, open, openGroup } from '../../workspace/navigation.js'
 import { browseChain } from '../../workspace/scroll.js'
 import { frequencyGrid, responseLine, responseTick, filterDrag, probe, ringing } from './curve.js'
 import { filterHandles } from './handles.js'
+import { selectedBand } from '../eq.js'
 
 function topology({ stages, splits }) {
   if (!splits.length) return 'Series'
@@ -29,25 +31,55 @@ export function responseButton(m) {
   const button = short(
     'Edit combined filter response · ' + title,
     'Response',
-    () => {
-      const fields = path.filters.map((f) => f.id + '.cut')
-      openGroup('Filter response', fields, true)
-    },
+    () => openGroup('Filter response', path.fields, true),
     'key response-link'
   )
   button.prepend(symbol('eq'))
   return button
 }
 
+function bandMenu(m, name) {
+  const label = span()
+  const button = menu(
+    'Choose band · ' + m.name,
+    () => [
+      ...eqBands.map((b, i) =>
+        cmd('Band ' + (i + 1) + ' · ' + freq(param(m, b.freq).value), () => {
+          highlight(m.id)
+          $('#editors [data-module="' + m.id + '"]')?.showField(b.freq)
+        })
+      ),
+      cmd('Open ' + m.name, () => open(m.id))
+    ],
+    label,
+    'node-button'
+  )
+  button.append(symbol('down'))
+  return live(button, () => {
+    label.textContent = name + ' · ' + freq(param(m, selectedBand(m).freq).value)
+  })
+}
+
 function makeControl(m, plot, index) {
   const handle = plot.handle(m.name, 'node filter-point')
   handle.element.textContent = index + 1
   const name = index + 1 + ' ' + m.name
-  const button = short('Select ' + m.name, name, () => open(m.id), 'node-button')
+  const button =
+    m.kind === 'eq'
+      ? bandMenu(m, name)
+      : short('Select ' + m.name, name, () => open(m.id), 'node-button')
   button.dataset.jump = m.id
-  const cut = param(m, 'cut'),
-    q = param(m, 'q')
-  return { m, cut, q, handle, button }
+  // One number per processor. An EQ exposes the point selected on its card.
+  const control = { m, handle, button }
+  function bind() {
+    const band = m.kind === 'eq' && selectedBand(m)
+    control.cut = param(m, band ? band.freq : 'cut')
+    control.q = param(m, band ? band.gain : 'q')
+    control.band = band
+  }
+  control.bind = bind
+  bind()
+  return control
 }
 
 function graph(path) {
@@ -94,13 +126,24 @@ function graph(path) {
     const read = (m, k) => signal(m, k, info?.controls)
     const models = new Map()
     const tunings = new Map()
-    for (const { m } of controls) {
+    const points = []
+    for (const { m, band } of controls) {
       const model = { kind: m.kind }
       for (const key of fields[m.kind]) model[key] = read(m, key)
       models.set(m, model)
-      tunings.set(m, math.filterPitches(model, pitch, rate))
+      if (band) {
+        for (const b of eqBands) {
+          const point = { cutoff: Math.min(rate * 0.48, model[b.freq]) }
+          points.push(point)
+          if (b === band) tunings.set(m, point)
+        }
+      } else {
+        const tuning = math.filterPitches(model, pitch, rate)
+        tunings.set(m, tuning)
+        points.push(tuning)
+      }
     }
-    const grid = frequencyGrid(focus.cut, tunings.values(), rate, 244)
+    const grid = frequencyGrid(focus.cut, points, rate, 244)
     const tuning = tunings.get(focus.m)
     const x = focus.cut.fraction(tuning.cutoff)
     const moving = info && Math.abs(x - focus.cut.fraction()) > 0.035
@@ -133,12 +176,14 @@ function graph(path) {
       c.handle.element.classList.toggle('off', !active.has(c.m))
       c.button.classList.toggle('bypassed', !active.has(c.m))
     }
-    const name = over ? over.button.textContent : focus.m.name
+    let name = focus.m.name
+    if (focus.band) name += ' · Band ' + (eqBands.indexOf(focus.band) + 1)
     const base = mark ? freq(focus.cut.value) + ' → ' : ''
     plot.text(name + ' · ' + base + label(focus.cut, tuning) + ' · ' + focus.q.format())
   }
 
   live(plot, () => {
+    for (const c of controls) if (c.band) c.bind()
     current = controls.find((c) => c.m.id === editor.view.focus) || current
     handles.position()
     for (const c of controls) c.handle.element.classList.toggle('selected', c === current)

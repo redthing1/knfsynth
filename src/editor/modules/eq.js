@@ -111,6 +111,11 @@ function graph(m, bands, current, select, reading) {
   )
 }
 
+export function selectedBand(m) {
+  const selected = editor.view.together?.pages?.get(m.id) ?? editor.view.pages.get(m.id)
+  return eqBands.find((b) => b.freq === selected) || eqBands[1]
+}
+
 export function mountEQ(m, card) {
   const state = (editor.view.together || editor.view).pages
   const bands = eqBands.map((keys, index) => ({
@@ -123,7 +128,7 @@ export function mountEQ(m, card) {
     solo: tap(m, taps[index]),
     dials: [knob(m, keys.freq, 'Freq'), knob(m, keys.gain, 'Gain'), knob(m, keys.width, 'Width')]
   }))
-  let current = bands.find((b) => b.keys.freq === state.get(m.id)) || bands[1]
+  let current = bands[eqBands.indexOf(selectedBand(m))]
   function select(index) {
     current = bands[index]
     state.set(m.id, current.keys.freq)

@@ -78,8 +78,8 @@ export function filterDrag({ m, cut, q }, start) {
   }
   return (point) => {
     const { dx, dy, stepX, stepY } = point.travel()
-    if (place || stepX) editor.session.update(m, 'cut', cut.at(x + dx))
-    if (place || stepY) editor.session.update(m, 'q', q.at(y - dy / 0.82))
+    if (place || stepX) editor.session.update(m, cut.key, cut.at(x + dx))
+    if (place || stepY) editor.session.update(m, q.key, q.at(y - dy / 0.82))
     place = false
   }
 }
