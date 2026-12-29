@@ -6,6 +6,7 @@ import { contourTarget } from '../model/route_motion.js'
 import { clamp } from '../model/patch.js'
 import { beatUnits } from '../model/timing.js'
 import { editor } from '../workspace/context.js'
+import { motionClipboard } from '../workspace/actions.js'
 import { ask, say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 
@@ -115,5 +116,5 @@ export function contourActions(m, hit) {
     options.push(enter('Bend (%)', part.bend, bend))
     if (part.bend) options.push(cmd('Straighten', () => bend(0)))
   }
-  return options
+  return options.concat(motionClipboard(m))
 }

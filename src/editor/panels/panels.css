@@ -120,8 +120,8 @@
   gap: 10px;
   padding: 8px 12px 7px;
 }
-.knf .motions .motion-panel.contour-panel {
-  flex-basis: min(100%, 354px);
+.knf :is(.motions, .route-focus) .motion-panel.contour-panel {
+  flex-basis: min(100%, 376px);
 }
 .knf .motions .motion-panel.process-panel {
   flex-basis: min(100%, 289px);

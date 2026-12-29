@@ -62,13 +62,17 @@ export function separateSource(l) {
   })
 }
 
-export function responseAction(l, visit, kind = 'contour') {
+export function responseAction(l, visit, kind = 'contour', curve) {
   const from = getSource(l.from)
   if (from.on === 0 || (kind === 'contour' && scansContour(from))) return
-  const name = kind === 'contour' ? 'Draw response' : labels[kind]
+  const name = curve
+    ? 'Shape with ' + curve.name
+    : kind === 'contour'
+      ? 'Draw response'
+      : labels[kind]
   return cmd(name, () => {
     try {
-      const node = editor.session.edit(name, (p) => processResponse(p, l, kind))
+      const node = editor.session.edit(name, (p) => processResponse(p, l, kind, curve))
       if (visit) visit(node.id)
       else follow({ from: node.id }, l.id)
     } catch (error) {
@@ -79,9 +83,12 @@ export function responseAction(l, visit, kind = 'contour') {
 
 function routeActions(l, visit) {
   const from = getSource(l.from)
-  const list = ['contour', ...motionProcessors]
-    .map((kind) => responseAction(l, visit, kind))
-    .filter(Boolean)
+  const curve = clipboard.motion?.source
+  const list = [
+    responseAction(l, visit),
+    curve?.kind === 'contour' && responseAction(l, visit, 'contour', curve),
+    ...motionProcessors.map((kind) => responseAction(l, visit, kind))
+  ].filter(Boolean)
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
     list.push(separateSource(l))
   list.push(

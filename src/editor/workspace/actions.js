@@ -18,7 +18,7 @@ import { wirePicker } from './wire_picker.js'
 import { available } from '../model/assignment.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
 import { hostPath } from '../model/automation.js'
-import { modules, partEnabled } from '../model/patch.js'
+import { copy, modules, partEnabled } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyParts, localParts } from '../model/transfer.js'
 import { browse } from '../library/browser.js'
@@ -271,16 +271,30 @@ function movementActions(m) {
   return actions
 }
 
+export function motionClipboard(m) {
+  const items = [
+    cmd('Copy ' + m.name, () => {
+      clipboard.motion = copyMovement(editor.session.p, m.id)
+      say('Copied ' + m.name)
+    })
+  ]
+  const curve = clipboard.motion?.source
+  if (m.kind === 'contour' && curve?.kind === 'contour')
+    items.push(
+      cmd('Paste curve · ' + curve.name, () =>
+        editor.session.reshape(m, (line) => Object.assign(line, copy(curve.line)))
+      )
+    )
+  return items
+}
+
 function modActions(m) {
   const host = m.kind === 'macro' && hostAction(m, 'value')
   return [
     ...movementActions(m),
     ...(host ? [host] : []),
     cmd('Rename', () => rename(m)),
-    cmd('Copy ' + m.name, () => {
-      clipboard.motion = copyMovement(editor.session.p, m.id)
-      say(m.name + ' copied · paste from + Mod')
-    }),
+    ...motionClipboard(m),
     cmd('Duplicate', () => newMovement('Duplicate ' + m.name, (p) => separate(p, m))),
     ...changeOrder(editor.session.p.mods, m),
     cmd('Remove ' + m.name + ' and routes', () =>
