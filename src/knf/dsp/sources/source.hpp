@@ -216,6 +216,11 @@ public:
   static constexpr unsigned selected_group = selected_cycle + 1;
   static constexpr unsigned remaining_group = selected_group + 1;
   static constexpr unsigned first_member = remaining_group + 1;
+
+  static constexpr bool band_outlet(module_kind kind, unsigned outlet) noexcept {
+    return has_band(kind) && (outlet == selected_group || outlet == remaining_group);
+  }
+
   bool isolate(drawing_data&) noexcept;
   void prepare(module_kind, table_workspace* = nullptr);
   void replace_drawing(const module_spec&, stroke, drawing_data&) noexcept;

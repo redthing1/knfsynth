@@ -14,10 +14,26 @@ function partialPatch(partials) {
   addPart(p, 'bank', 'Tone', '', { partials })
   return p
 }
+const { play } = require('./support/stereo.cjs')
 const { synth, error, render: probe } = require('./support/partials.cjs')
 const params = (p) => p.parts[0].sources[0]
 const render = (p, alt = false) =>
   renderNote(p, { keys: [48], pad: p.pads[0]?.id, alt, frames: 16800 })
+
+test('Scrubbing between partials is continuous and settles on the played phase', () => {
+  const p = partialPatch(patchPartials(4))
+  const src = params(p)
+  const live = play(p, src, 'partial', 0)
+  const steady = play(p, src, 'partial', 2)
+  const { samples, post } = live(1164)
+  steady(1164)
+  post({ type: 'listen', id: src.id, band: 'partial', index: 2 })
+  const heard = live(253).samples
+  const target = steady(253).samples
+  assert.ok(Math.abs(samples.at(-1) - target[0]) > 0.01)
+  assert.equal(heard[0], samples.at(-1))
+  assert.deepEqual(heard.slice(96), target.slice(96))
+})
 
 test('Group is independent of the frame. Moving a member out recovers that partial’s pitch', () => {
   const m = params(library.get('fortyTwo').open().patch),

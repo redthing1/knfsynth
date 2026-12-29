@@ -155,8 +155,7 @@ void choose_monitor(
     double& heard_band,
     const render_slice& slice
 ) noexcept {
-  if (outlet && has_band(kind) &&
-      (outlet == source_voices::selected_group || outlet == source_voices::remaining_group)) {
+  if (source_voices::band_outlet(kind, outlet)) {
     // both sides are already playing. crossfade them without bringing
     // the rest of the patch back into the headphones.
     out.monitor = source_tap::detail;

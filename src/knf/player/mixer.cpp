@@ -74,11 +74,18 @@ void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) no
   pressed = point != nullptr;
   if (pressed || immediate) {
     const node_id id = point ? point->id : 0;
-    // sources own the fades between unison members and complementary bands.
-    const bool change_outlet = point && !is_source(point->kind()) && audition.outlet != outlet;
+    // oscillators own their preview transitions. a partial bank blends
+    // complementary bands internally but individual partials can jump.
+    const auto changes_tap = [&] {
+      if (!point || audition.outlet == outlet || is_oscillator(point->kind())) {
+        return false;
+      }
+      const auto band = dsp::source_voices::band_outlet;
+      return !band(point->kind(), audition.outlet) || !band(point->kind(), outlet);
+    };
     if (immediate) {
       tap_change = {};
-    } else if (probe_gain > 0 && (audition.probe != id || change_outlet)) {
+    } else if (probe_gain > 0 && (audition.probe != id || changes_tap())) {
       tap_change.start();
     }
     audition.probe = id;
