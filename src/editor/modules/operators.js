@@ -3,7 +3,8 @@ import { menu } from '../fabric/controls.js'
 import { cmd, short } from '../fabric/elements.js'
 import { canFeed, inputsOf } from '../model/oscillators.js'
 import { routingButton } from '../workspace/source_picker.js'
-import { editor, get, part, val } from '../workspace/context.js'
+import { signalControl } from '../workspace/controls.js'
+import { compactName, editor, get, part, val } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
 import { open, openGroup } from '../workspace/navigation.js'
 
@@ -17,9 +18,10 @@ function pair(from, to) {
 function edge(from, to, receiver = false) {
   const name = 'Edit ' + from.name + ' and ' + to.name + ' together'
   const btn = short(name, '', () => pair(from, to), receiver ? 'key feed' : 'flat audio-link')
+  signalControl(btn, from, 'depth')
   return live(btn, (n) => {
     const mode = audioLinks[val(from, 'link')]
-    const label = receiver ? '← ' + mode.short + ' ' + from.name : mode.short + ' →'
+    const label = receiver ? '← ' + mode.short + ' ' + compactName(from) : mode.short + ' →'
     if (n.textContent === label) return
     n.textContent = label
     n.title = name + ' · ' + mode.name
@@ -53,13 +55,15 @@ function routing(m) {
     return items
   }
   const btn = routingButton(m, targets, related)
+  if (m.to) signalControl(btn, m, 'depth')
+  else if (inputs.length === 1) signalControl(btn, inputs[0], 'depth')
   return live(btn, (n) => {
     const parts = []
     if (inputs.length === 1 && !m.to) {
       const src = inputs[0]
-      parts.push('← ' + audioLinks[val(src, 'link')].short + ' ' + src.name)
+      parts.push('← ' + audioLinks[val(src, 'link')].short + ' ' + compactName(src))
     } else if (inputs.length) parts.push('← ' + inputs.length)
-    if (m.to) parts.push(audioLinks[val(m, 'link')].short + ' → ' + get(m.to).name)
+    if (m.to) parts.push(audioLinks[val(m, 'link')].short + ' → ' + compactName(get(m.to)))
     const label = parts.join(' · ') || 'Modulate'
     if (n.textContent !== label || n.title === 'Oscillator routing') {
       n.textContent = label

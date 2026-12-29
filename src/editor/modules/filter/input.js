@@ -4,17 +4,19 @@ import { cmd, row, short } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
 import { filterInputChoice } from '../../model/choices.js'
 import { chainNodes } from '../../model/patch.js'
+import { signalControl } from '../../workspace/controls.js'
 import { editor, get, part } from '../../workspace/context.js'
 import { audibleItem, moduleMenu } from '../../workspace/module_items.js'
 import { open, openGroup } from '../../workspace/navigation.js'
 
 export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-link') {
-  return short(
+  const button = short(
     'Edit ' + source.name + ' and ' + fx.name + ' together',
     caption,
     () => edit(source, fx),
     style
   )
+  return signalControl(button, fx, 'fm')
 }
 
 function edit(source, fx) {

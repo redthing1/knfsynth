@@ -1,0 +1,78 @@
+import { audioLinks } from '../../knf/patch/catalog.js'
+import { menu } from '../fabric/controls.js'
+import { gap, row, span } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
+import { hasLevel } from '../model/assignment.js'
+import { separated, restName } from '../model/outlets.js'
+import { editor, part, tableGroupName, val } from '../workspace/context.js'
+import { choice } from '../workspace/controls.js'
+import { sourceOutputs, bandOutputs } from '../workspace/groups.js'
+import { insertButton, bandEffect } from '../workspace/insert_actions.js'
+import { live } from '../workspace/live.js'
+import { portName } from '../workspace/ports.js'
+import { beatMenu } from './beats.js'
+import { scanDials } from './field.js'
+import { filterTargets } from './filter/input.js'
+import { routing } from './operators.js'
+
+function mixDials(m, direct) {
+  const mix = ['pan', direct ? ['level', 'Direct'] : 'level']
+  if (m.to) {
+    const label = live(span(''), (n) => {
+      const mode = audioLinks[val(m, 'link')].short
+      if (n.textContent !== mode) n.textContent = mode
+    })
+    mix.unshift(['depth', label])
+  } else if (editor.session.targets.has(m.id + '.depth')) {
+    // a disconnected oscillator can still have assignments to edit.
+    mix.unshift('depth')
+  }
+  return mix
+}
+
+function outputMenu(name, options, label) {
+  const target = menu(name, options, span('destination', label), 'key source-out')
+  target.append(symbol('down'))
+  target.title = name + ' · ' + label
+  return target
+}
+
+export function sourceStrip(m, pages) {
+  const b = part(m.id)
+  const { current, output, options } = sourceOutputs(m, b)
+  const tools = row('source-tools')
+  if (pages) tools.append(pages.tab)
+  const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
+  if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
+  if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
+  const driven = filterTargets(m)
+  const paths = row('source-paths', routing(m), driven, gap(), span('connector', '→'))
+
+  const label = separated(m) ? restName(m) + ' → ' + output : output
+  const target = outputMenu('Output of ' + portName(m), options, label)
+  const direct = m.to || driven
+  if (direct) {
+    const name = target.title
+    live(target, (button) => {
+      const silent = !hasLevel(editor.session, m)
+      button.classList.toggle('unwired', silent)
+      const hint = silent ? name + ' · Direct level is zero' : name
+      if (button.title !== hint) button.title = hint
+    })
+  }
+
+  const scope = current || m
+  const ins = insertButton(scope, {
+    name: 'Process ' + portName(scope) + ' before amp'
+  })
+  tools.append(paths)
+  if (m.kind === 'table' && val(m, 'cycles').group) {
+    const port = bandOutputs(m, b)
+    const band = outputMenu(portName(m, true) + ' output', port.options, port.output)
+    paths.append(
+      span('main-outlet', target, ins),
+      span('group-outlet', band, bandEffect(m, tableGroupName(m, true)))
+    )
+  } else paths.append(target, ins)
+  return { tools, mix: mixDials(m, direct) }
+}

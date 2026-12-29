@@ -26,7 +26,7 @@ function position() {
   if (!active) return
   const { box, mark } = active
   if (!mark.getClientRects().length) return close()
-  const field = mark.parentElement.getBoundingClientRect()
+  const field = active.setting.getBoundingClientRect()
   const area = mark.closest('#editors,#map,#play,#lower')?.getBoundingClientRect()
   const edge = 6
   const width = box.offsetWidth
@@ -177,7 +177,8 @@ function anchor(origin) {
   const region = $('#' + origin.region)
   const targets = $$('[data-target="' + origin.path + '"]', region)
   const setting = targets[origin.index] || targets[0]
-  return setting && $('.mod-mark', setting)
+  if (!setting || setting.matches('button')) return setting
+  return $('.mod-mark', setting)
 }
 
 function mount(origin) {
@@ -195,7 +196,8 @@ function mount(origin) {
   $('#instrument').append(box)
 
   const events = new AbortController()
-  active = { box, mark, origin, name, events }
+  const setting = mark.closest('[data-target]')
+  active = { box, mark, setting, origin, name, events }
   // keyboard view changes and scrolling can take the anchor off screen.
   const visibility = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting && active?.mark === mark) close()
@@ -208,7 +210,7 @@ function mount(origin) {
     (e) => {
       if (
         box.contains(e.target) ||
-        mark.parentElement.contains(e.target) ||
+        setting.contains(e.target) ||
         e.target.closest('dialog,.keyboard,.pad-key,#undo,#redo')
       )
         return
@@ -229,7 +231,7 @@ function mount(origin) {
 
 function open(node, add) {
   const setting = node.closest('[data-target]')
-  const region = setting.closest('#editors,#map,#play,#lower,#instrument')
+  const region = setting.closest('#editors,#map,#context,#play,#lower,#instrument')
   const path = setting.dataset.target
   const index = $$('[data-target="' + path + '"]', region).indexOf(setting)
   const [to, key] = path.split('.')

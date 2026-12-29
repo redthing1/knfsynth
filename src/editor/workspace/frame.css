@@ -317,6 +317,10 @@ body {
   width: 100%;
   gap: 2px;
 }
+.knf .flow-line.processing {
+  width: auto;
+  max-width: 100%;
+}
 .knf .feed-name {
   color: var(--knf-muted);
   font-weight: 600;

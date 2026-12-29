@@ -106,4 +106,22 @@ function oscillatorPath(b, focus) {
   return steps
 }
 
+// show every unambiguous chain once, in signal order. at a junction the
+// focused operator determines which of the inputs continues along the line.
+export function oscillatorLines(b, focus) {
+  const byOutput = new Map()
+  const connected = new Set()
+  const selected = oscillatorPath(b, focus)
+  for (const m of b.sources) {
+    if (m.to || !inputsOf(b, m).length) continue
+    const steps = selected.at(-1)?.node === m ? selected : oscillatorPath(b, m)
+    byOutput.set(m, steps)
+    for (const { node } of steps) {
+      if (node.to) connected.add(node)
+    }
+  }
+  const branches = b.sources.filter((m) => m.to && !connected.has(m))
+  return { byOutput, branches }
+}
+
 export { canFeed, inputsOf, oscillatorPath, inputSettings }

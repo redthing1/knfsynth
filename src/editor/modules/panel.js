@@ -1,5 +1,3 @@
-import { portName } from '../workspace/ports.js'
-import { separated, restName } from '../model/outlets.js'
 import {
   shapes as patchShapes,
   synths,
@@ -31,7 +29,7 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
-import { frame, part, val, param, editor, tableGroupName } from '../workspace/context.js'
+import { frame, part, val, param, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { live, refresh, motion } from '../workspace/live.js'
@@ -52,17 +50,9 @@ import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
 import { filterBody } from './filter/editor.js'
 import { responseButton } from './filter/path.js'
-import { filterTargets } from './filter/input.js'
+import { sourceStrip } from './source_strip.js'
 import { beatMenu } from './beats.js'
-import { routing } from './operators.js'
-import {
-  sourceOutputs,
-  groupInput,
-  returnInput,
-  bandRoute,
-  bandOutputs
-} from '../workspace/groups.js'
-import { insertButton, bandEffect } from '../workspace/insert_actions.js'
+import { groupInput, returnInput, bandRoute } from '../workspace/groups.js'
 import { tuning, companion } from './tuning.js'
 import { modulePages } from './pages.js'
 import { tracking } from './formant.js'
@@ -279,11 +269,6 @@ function toneDials(m, big) {
 }
 
 function dials(m, big) {
-  if (synths.includes(m.kind)) {
-    const linked = m.to || editor.session.targets.has(m.id + '.depth')
-    const mix = linked ? ['depth', 'pan', ['level', 'Direct']] : ['pan', 'level']
-    return [...toneDials(m, big), ...mix]
-  }
   switch (m.kind) {
     case 'amp':
       return ['wait', 'pitch', 'level', 'pan']
@@ -354,43 +339,6 @@ function moduleBody(m, big) {
   return mid
 }
 
-function outputMenu(name, options, label) {
-  const target = menu(name, options, span('destination', label), 'key source-out')
-  target.append(symbol('down'))
-  target.title = name + ' · ' + label
-  return target
-}
-
-function sourceTools(m, pages) {
-  const b = part(m.id)
-  const { current, output, options } = sourceOutputs(m, b)
-  const tools = row('source-tools')
-  if (pages) tools.append(pages.tab)
-  const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
-  if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
-  if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
-  const links = routing(m)
-  if (links) tools.append(links)
-  const driven = filterTargets(m)
-  if (driven) tools.append(driven)
-  const label = separated(m) ? restName(m) + ' → ' + output : output
-  const target = outputMenu('Output of ' + portName(m), options, label)
-  const scope = current || m
-  const ins = insertButton(scope, {
-    name: 'Process ' + portName(scope) + ' before amp'
-  })
-  tools.append(gap(), span('connector', '→'))
-  if (m.kind === 'table' && val(m, 'cycles').group) {
-    const port = bandOutputs(m, b)
-    const band = outputMenu(portName(m, true) + ' output', port.options, port.output)
-    tools.append(
-      span('main-outlet', target, ins),
-      span('group-outlet', band, bandEffect(m, tableGroupName(m, true)))
-    )
-  } else tools.append(target, ins)
-  return tools
-}
-
 function modulePanel(m, big = false, tree = false) {
   const pages = modulePages(m)
   const homePath = chain.isInsert(m) ? chain.locate(editor.session.p, m).through.at(-1) : null
@@ -404,13 +352,14 @@ function modulePanel(m, big = false, tree = false) {
     card.append(...parallelPanel(m, tree ? splitTools : null))
     return card
   }
-  if (synths.includes(m.kind)) card.append(sourceTools(m, pages))
+  const source = synths.includes(m.kind) && sourceStrip(m, pages)
+  if (source) card.append(source.tools)
   if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))
     card.append(returnInput(homePath.lane))
   const mid = moduleBody(m, big)
   const controls = []
   const tone = []
-  const strip = dials(m, big)
+  const strip = source ? [...toneDials(m, big), ...source.mix] : dials(m, big)
   if (m.driver) strip.splice(1, 0, ['fm', 'FM'])
   for (const item of strip) {
     const [key, caption] = typeof item === 'string' ? [item] : item

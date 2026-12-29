@@ -2,7 +2,11 @@
 const test = require('node:test')
 const a = require('node:assert/strict')
 const { hasLevel, oscillatorUse } = require('../../src/editor/model/assignment.js')
-const { canFeed, oscillatorPath } = require('../../src/editor/model/oscillators.js')
+const {
+  canFeed,
+  oscillatorPath,
+  oscillatorLines
+} = require('../../src/editor/model/oscillators.js')
 const { library } = require('./setup.cjs')
 const {
   addSource,
@@ -199,12 +203,27 @@ test('Trace any oscillator to its mix point and stop at an ambiguous input', () 
   const tail = addSource(p, b, 'osc', {}, source)
   const order = (focus) => oscillatorPath(b, focus).map((x) => x.node)
   for (const m of b.sources) a.deepEqual(order(m), [tail, source, middle, carrier])
+  const rail = oscillatorLines(b)
+  a.deepEqual(
+    rail.byOutput.get(carrier).map((x) => x.node),
+    order(middle)
+  )
+  a.deepEqual(rail.branches, [])
+
   const extra = addSource(p, b, 'osc', {}, middle)
   a.deepEqual(order(carrier), [middle, carrier])
   a.deepEqual(order(source), [tail, source, middle, carrier])
   a.deepEqual(order(extra), [extra, middle, carrier])
   a.deepEqual(oscillatorPath(b, carrier)[0].inputs, [source, extra])
   a.deepEqual(order(b.amp), [])
+  a.deepEqual(oscillatorLines(b, tail).branches, [extra])
+  a.deepEqual(oscillatorLines(b, extra).branches, [source, tail])
+  a.deepEqual(
+    oscillatorLines(b, b.amp)
+      .byOutput.get(carrier)
+      .map((x) => x.node),
+    order(carrier)
+  )
 })
 
 test('The direct contribution follows the range of a modulation', () => {

@@ -6,7 +6,7 @@ import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
 import { chainNodes, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
-import { oscillatorPath, inputsOf } from '../model/oscillators.js'
+import { oscillatorLines, inputsOf } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
@@ -100,32 +100,30 @@ function series(list, b, continued = false, path = []) {
   })
 }
 
-function feedPath(b, steps) {
-  const line = []
-  for (const [i, { node, inputs }] of steps.entries()) {
-    if (i) line.push(edge(steps[i - 1].node, node))
-    line.push(shortcut(node, b))
-    if (inputs.length > 1) line.push(junction(node, inputs))
-  }
-  return line
+function feedPath(b, steps, plus) {
+  return steps.map(({ node, inputs }, i) => {
+    const lead = i ? edge(steps[i - 1].node, node) : plus && span('connector', '+')
+    const choose = inputs.length > 1 && junction(node, inputs)
+    return row('flow-step', lead, shortcut(node, b), choose)
+  })
 }
 
-function voices(b, focus, members = b.sources, bands = []) {
-  const path = oscillatorPath(b, focus)
-  const end = path.at(-1)?.node
+function voices(b, lines, members = b.sources, bands = []) {
   const driving = new Set(
     chainNodes(b.fx)
       .map((m) => m.driver)
       .filter(Boolean)
   )
-  const direct = (m) => m.to || (driving.has(m.id) && members.length > 1)
+  const direct = (m) => m.to || (driving.has(m.id) && !lines.byOutput.has(m) && members.length > 1)
   const items = []
   for (const m of members) {
     if (direct(m)) continue
-    if (m === end) {
-      if (items.length) items.push(span('connector', '+'))
-      items.push(...feedPath(b, path))
-    } else items.push(items.length ? linked(m, b, '+') : shortcut(m, b))
+    const steps = lines.byOutput.get(m)
+    if (steps) {
+      items.push(...feedPath(b, steps, items.length > 0))
+    } else {
+      items.push(items.length ? linked(m, b, '+') : shortcut(m, b))
+    }
   }
 
   for (const m of bands) {
@@ -135,21 +133,20 @@ function voices(b, focus, members = b.sources, bands = []) {
 
   // a connected oscillator may also contribute directly to the sum.
   for (const m of members.filter(direct)) {
-    const add =
-      focus && path.some((step) => step.node === m)
-        ? row(
-            'flow-step',
-            items.length && span('connector', '+'),
-            short(
-              b.name + ' · ' + m.name + ' · Direct',
-              m.name + ' · Direct',
-              () => openField(m.id, 'level'),
-              'node-button'
-            )
+    const add = m.to
+      ? row(
+          'flow-step',
+          items.length > 0 && span('connector', '+'),
+          short(
+            b.name + ' · ' + m.name + ' · Direct',
+            m.name + ' · Direct',
+            () => openField(m.id, 'level'),
+            'node-button'
           )
-        : items.length
-          ? linked(m, b, '+')
-          : shortcut(m, b)
+        )
+      : items.length
+        ? linked(m, b, '+')
+        : shortcut(m, b)
     items.push(
       live(add, (n) => {
         n.hidden = !hasLevel(editor.session, m)
@@ -161,16 +158,24 @@ function voices(b, focus, members = b.sources, bands = []) {
 
 // show the actual input of each path. summing every oscillator on the
 // left would imply a signal enters a filter that it never touches.
-function dry(b, focus, branches = []) {
+function dry(b, lines, focus, branches = []) {
   const groupsIn = groups.mixer(b)
   const chain = signalChain(b)
-  if (!groupsIn) return [...voices(b, focus), ...series(chain, b, true, branches)]
+  if (!groupsIn) {
+    const effects = series(chain, b, true, branches)
+    if (focus) return [...voices(b, lines), ...effects]
+    return [...voices(b, lines), row('flow-line processing', effects)]
+  }
 
   // the rail names the sources once. the desk follows their separate outputs.
   if (!focus) {
     const summary = shortcut(groupsIn, b)
     summary.replaceChildren(span('path-count', symbol('parallel')), 'Paths')
-    return [...voices(b), row('flow-step', arrow(), summary), ...series(chain.slice(1), b, true)]
+    return [
+      ...voices(b, lines),
+      row('flow-step', arrow(), summary),
+      ...series(chain.slice(1), b, true)
+    ]
   }
 
   const items = []
@@ -181,7 +186,7 @@ function dry(b, focus, branches = []) {
     const members = groups.members(b, lane),
       bands = groups.bandMembers(b, lane)
     if (items.length) items.push(span('connector', '+'))
-    if (members.length || bands.length) items.push(...voices(b, focus, members, bands), arrow())
+    if (members.length || bands.length) items.push(...voices(b, lines, members, bands), arrow())
     items.push(laneLink(lane))
     if (lane === active || groupsIn.lanes.length === 1)
       items.push(...series(lane.fx, b, true, lane === active ? inner : []))
@@ -189,7 +194,7 @@ function dry(b, focus, branches = []) {
   const direct = groups.members(b),
     kept = groups.bandMembers(b)
   if (direct.length || kept.length)
-    items.push(span('connector', '+'), ...voices(b, focus, direct, kept))
+    items.push(span('connector', '+'), ...voices(b, lines, direct, kept))
   if (direct.length || kept.length || groupsIn.lanes.length > 1) items.push(join(groupsIn))
   items.push(...series(chain.slice(1), b, true, inside ? [] : branches))
   return items
@@ -226,7 +231,8 @@ function sends(b) {
 
 function flow(b) {
   const lane = div('quick-flow')
-  for (const m of b.sources.filter((m) => m.to)) {
+  const lines = oscillatorLines(b)
+  for (const m of lines.branches) {
     const to = get(m.to)
     lane.append(row('audio-edge', shortcut(m, b), edge(m, to), shortcut(to, b)))
   }
@@ -235,7 +241,7 @@ function flow(b) {
     const source = get(fx.driver)
     lane.append(row('audio-edge', shortcut(source, b), filterLink(source, fx), shortcut(fx, b)))
   }
-  lane.append(div('quick-flow dry-flow', dry(b), destination(b, false), sends(b)))
+  lane.append(div('quick-flow dry-flow', dry(b, lines), destination(b, false), sends(b)))
   return lane
 }
 
@@ -281,7 +287,7 @@ function focusPath(b, id) {
         )
       }
     }
-    strip.append(...dry(b, target, path))
+    strip.append(...dry(b, oscillatorLines(b, target), target, path))
     if (b.fx.length) strip.append(arrow(), outputLevel(b))
     strip.append(destination(b, true), ...sends(b))
   } else strip.append(...outputs(path, target.kind === 'feed' ? target : null))

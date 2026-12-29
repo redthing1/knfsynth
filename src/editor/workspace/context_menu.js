@@ -9,7 +9,7 @@ import { stripAction } from './strip.js'
 import { movementActions, modActions, partActions, moduleActions } from './actions.js'
 import { sendActions } from './sends.js'
 import { laneActions } from './insert_actions.js'
-import { editor, get } from './context.js'
+import { editor, get, param } from './context.js'
 import { follow } from './navigation.js'
 
 function parameterActions(p) {
@@ -85,7 +85,7 @@ export function contextMenus(root) {
   holdForMenu(
     root,
     `
-    .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
+    button[data-target], .preset, .node-title, .part-name, .zone-name, .rack-bar .fold, :is(span,button)[data-part],
     .pad-select, .mix-name, [data-pad]:not(.pad,.key), .pattern-grid .cell, .strip-card .origin
   `
   )
@@ -100,6 +100,12 @@ export function contextMenus(root) {
     const field = target.closest('.kf-edit') ?? control?.closest('knf-bind')
     if (field?.parameter && !control?.disabled)
       return valueMenu(field, parameterActions(field.parameter), point)
+
+    if (control?.matches('button[data-target]')) {
+      const [id, key] = control.dataset.target.split('.')
+      const amount = param(get(id), key)
+      return valueMenu(control, parameterActions(amount), point, amount)
+    }
 
     const route = get(target.closest('[data-route]')?.dataset.route)
     if (route && !target.closest('[data-source]')) {

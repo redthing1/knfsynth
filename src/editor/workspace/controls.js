@@ -151,6 +151,12 @@ function keys(m) {
 
 // a graph edits the same fields as the surrounding controls. context
 // actions and exact entry should reach those fields from either place.
+// the same assignment can be reached on its dial or on the signal path.
+export function signalControl(button, m, key) {
+  button.dataset.control = button.dataset.target = address(m, key)
+  return button
+}
+
 export function plotField(plot, m, locate) {
   plot.fieldAt = (point) => {
     const { left, top, width: w, height: h } = plot.getBoundingClientRect()

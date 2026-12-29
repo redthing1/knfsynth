@@ -73,12 +73,7 @@
 .knf .kf-head .drawing {
   color: var(--knf-gold);
 }
-.knf .source-tools .feed {
-  display: block;
-  font-size: 10.7px;
-  height: 18px;
-  flex-shrink: 1;
-}
+.knf .source-out.unwired,
 .knf .setting .unwired:is(.kf-knob, .kf-number),
 .knf .pair:has(.unwired) .pair-name {
   opacity: 0.55;
@@ -982,7 +977,13 @@
   --knf-button: 18px;
   min-width: 0;
   gap: 3px;
+  flex-wrap: wrap;
   padding: 4px 10px 1px;
+}
+.knf .source-paths {
+  gap: inherit;
+  min-width: 0;
+  flex: 1 1 max-content;
 }
 .knf .source-tools .kf-select {
   --knf-select-width: 73px;
@@ -998,7 +999,14 @@
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
-  max-width: clamp(98px, 33cqi, 142px);
+}
+.knf .source-tools .feed {
+  display: block;
+  flex-shrink: 1;
+  max-width: 152px;
+  margin-inline: 3px;
+  font-size: 10.7px;
+  height: 18px;
 }
 .knf .source-tools .source-out {
   max-width: 96px;
