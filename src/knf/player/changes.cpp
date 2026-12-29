@@ -1,7 +1,7 @@
 #include "knf/player/instrument.hpp"
 
 #include <algorithm>
-#include <bitset>
+#include <array>
 #include <utility>
 
 namespace knf::player {
@@ -52,7 +52,7 @@ void transfer_copies(path& to, const path* from, const voices& notes) noexcept {
     }
 
     for (unsigned i = 0; i < notes.size(); ++i) {
-      if (notes[i].playing.trigger.pad != to.data.pad) {
+      if (notes[i].playing.origin() != to.origin()) {
         continue;
       }
       const auto slot = notes[i].slot;
@@ -225,15 +225,15 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       return nullptr;
     }
     const auto* prior = it->second.owner;
-    // a bus processor has no part clock. never transfer it into a voice.
-    if (bool(prior) != bool(next_path) || (prior && prior->data.pad != next_path->data.pad)) {
+    // equal slot numbers only have meaning on paths hearing the same input.
+    if (bool(prior) != bool(next_path) || (prior && prior->origin() != next_path->origin())) {
       return nullptr;
     }
     return &it->second;
   };
 
   transfer_rules(next);
-  notes.rekey_pads(loaded->sound.pads, next.sound.pads);
+  notes.retain_sequences(next.sound.parts);
 
   control_values current;
   const auto chord = shared();
@@ -249,7 +249,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
   const group_order groups(loaded->inputs, next.inputs);
   for (auto& path : next.paths) {
-    const auto pad = path.data.pad;
+    const auto origin = path.origin();
     const auto* amp = previous(path.data.amp.id, &path);
     if (amp && amp->module->kind() == module_kind::amp) {
       groups.apply(path, *amp->owner);
@@ -261,10 +261,10 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     const input_layout empty;
     const group_order inputs(prior ? prior->inputs : empty, path.inputs);
 
-    std::bitset<limits::voices> sounding;
+    std::array<const voice*, limits::voices> sounding{};
     for (unsigned i = 0; i < notes.size(); ++i) {
-      if (notes[i].playing.trigger.pad == pad) {
-        sounding.set(notes[i].slot);
+      if (notes[i].playing.origin() == origin) {
+        sounding[notes[i].slot] = &notes[i];
       }
     }
     for (auto& source : path.sources) {
@@ -291,7 +291,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       for (unsigned slot = 0; slot < limits::voices; ++slot) {
         const bool carry = from && (sounding[slot] || from->voices.free_running(slot, kind));
         if (!carry) {
-          if (sounding[slot] || source.voices.free_running(slot, kind)) {
+          if (sounding[slot]) {
+            source.start(*sounding[slot], false);
+          } else if (source.voices.free_running(slot, kind)) {
             source.voices.reset(slot);
           }
         } else if (twin) {
@@ -309,9 +311,10 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
       if (!old || !old->processor || old->owner == (amp ? amp->owner : nullptr)) {
         continue;
       }
-      for (unsigned i = 0; i < notes.size(); ++i) {
-        const auto slot = notes[i].slot;
-        path.timing[slot].stereo |= old->owner->timing[slot].stereo;
+      for (unsigned slot = 0; slot < sounding.size(); ++slot) {
+        if (sounding[slot]) {
+          path.timing[slot].stereo |= old->owner->timing[slot].stereo;
+        }
       }
     }
 
@@ -322,7 +325,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
       for (unsigned i = 0; i < notes.size(); ++i) {
         const auto& note = notes[i];
-        if (note.playing.trigger.pad == pad) {
+        if (note.playing.origin() == origin) {
           const auto settings = [&](insert& from) {
             control_values amplitude;
             const auto trigger = old->owner->trigger(amplitude, note);

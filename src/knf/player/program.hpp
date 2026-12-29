@@ -42,6 +42,8 @@ struct source_route {
   }
 };
 
+struct voice;
+
 struct source {
   target controls;
   int feeds = -1;
@@ -54,9 +56,9 @@ struct source {
   dsp::source_voices voices;
 
   explicit source(const module_spec& spec) : controls(spec) {}
-};
 
-struct voice;
+  void start(const voice&, bool played) noexcept;
+};
 
 // input zero is the direct sum. only a mixer at the entrance can take
 // a main output away from it. later mixers add copies to the signal so far.
@@ -174,8 +176,8 @@ struct path {
 
   explicit path(const part& p) : data(p), amp(p.amp), inputs(p.inserts) {}
 
-  node_id input() const noexcept {
-    return rule && rule->settings.base.on() ? rule->settings.id : 0;
+  voice_origin origin() const noexcept {
+    return {data.pad, rule && rule->settings.base.on() ? rule->settings.id : 0};
   }
 
   std::span<insert> inserts_before_amp() noexcept {
@@ -193,6 +195,7 @@ struct path {
 
   void reset() noexcept;
   void start(const voice&) noexcept;
+  void rebind(const voices&) noexcept;
   part_trigger trigger(
       control_values&, const voice&, const render_time* time = nullptr
   ) const noexcept;

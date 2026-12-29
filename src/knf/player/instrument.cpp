@@ -76,7 +76,7 @@ void instrument::initialize(voice* fresh, const step* event) noexcept {
     fresh->hold(loaded->sound.modulators, event->holds);
   }
   for (auto& layer : loaded->paths) {
-    if (layer.data.pad == fresh->playing.trigger.pad) {
+    if (layer.origin() == fresh->playing.origin()) {
       layer.start(*fresh);
     }
   }
@@ -268,6 +268,13 @@ bool instrument::set(const edit& change) noexcept {
       // editing the length or source of attacks preserves the accent phase.
       if (result == edit_result::rule_changed) {
         rule.cycle = {};
+        if (ports(module_kind::repeat)[change.port].field == param::on) {
+          for (auto& layer : loaded->paths) {
+            if (layer.rule == &rule) {
+              layer.rebind(notes);
+            }
+          }
+        }
         if (!rule.settings.base.on()) {
           resume_direct(nullptr, change.id);
         }
@@ -332,14 +339,14 @@ bool instrument::play_voice(
       signal::touch(v.playing.trigger.velocity / 127., output.velocity(), output.floor());
   controllers.apply(v, *loaded, time, key);
 
-  const auto id = v.playing.trigger.pad;
+  const auto origin = v.playing.origin();
   const note_input input{v, key, velocity};
   bool alive = false;
   bool control_tail = false;
   v.active.reset();
   for (unsigned i = 0; i < loaded->paths.size(); ++i) {
     auto& layer = loaded->paths[i];
-    if (layer.data.pad != id || layer.input() != v.playing.rule) {
+    if (layer.origin() != origin) {
       continue;
     }
 

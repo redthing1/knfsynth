@@ -294,12 +294,16 @@ void held_parents() {
   attack.key.rule = 7;
   auto* contact = bank.start(attack, settings, 0, rate).fresh;
   CHECK(contact && core && contact != core && core->playing.gate == indefinite);
+  CHECK(core->slot == 0 && contact->slot == 0);
+  CHECK(core->turn == 0 && contact->turn == 0);
+  CHECK(core->seed() != contact->seed());
   CHECK(bank.inputs().size() == 1);
 
   bank.release_rule(7, 100);
   CHECK(contact->playing.gate == 100 && core->playing.gate == indefinite);
   CHECK(bank.start(attack, settings, 120, rate).fresh == contact);
   CHECK(bank.start(attack, settings, 140, rate).fresh == contact);
+  CHECK(contact->turn == 2 && core->turn == 0);
 
   bank.release(1, 200);
   bank.expire(settings, 200, rate);

@@ -603,6 +603,46 @@ void printed_notes() {
   CHECK(printed.inspect().current->playing.gate == printed.inspect().now);
 }
 
+void independent_inputs() {
+  for (const auto mode : {phase_mode::free, phase_mode::random, phase_mode::resume}) {
+    auto sound = split();
+    sound.modulators.front().base[param::channel] = 3;
+    auto& oscillator = sound.parts.front().sources.front().module.base;
+    oscillator[param::restart] = double(mode);
+    sound.parts.front().amp.base[param::r] = 4;
+
+    instrument plain(rate), layered(rate);
+    for (auto* player : {&plain, &layered}) {
+      player->install(program::prepare(sound, performance()));
+      player->solo(1);
+      player->note_on({1, 53});
+      audio(*player, 1600);
+      player->note_off(1);
+      audio(*player, 6400);
+      CHECK(player->inspect().count == 0);
+    }
+
+    // the first oscillator is idle when the answer arrives. the answer must
+    // neither take its free clock nor change the next starting phase.
+    layered.note_on({.id = 2, .key = 72, .channel = 3});
+    CHECK(audio(plain, 256) == audio(layered, 256));
+    for (auto* player : {&plain, &layered}) {
+      player->note_on({3, 57});
+      const auto* note = player->inspect().current;
+      CHECK(note && note->turn == 1 && note->held_slot == 0 && note->slot == 0);
+    }
+    CHECK(layered.inspect().count == 2);
+    CHECK(audio(plain, 2048) == audio(layered, 2048));
+
+    // recompile while both inputs are sounding in their own first slot.
+    for (auto* player : {&plain, &layered}) {
+      player->install(program::prepare(sound, performance()), false);
+    }
+    layered.note_on({.id = 4, .key = 69, .channel = 3});
+    CHECK(audio(plain, 2048) == audio(layered, 2048));
+  }
+}
+
 void resume_steps() {
   auto sound = split();
   sound.parts.front().rule = 7;
@@ -791,6 +831,7 @@ void check_repeat() {
   sustained_body();
   recorded_gates();
   printed_notes();
+  independent_inputs();
   resume_steps();
   live_clock();
   live_assignment();

@@ -8,12 +8,24 @@
 
 namespace knf::player {
 
+// all parts hearing the same stream share a note. direct keys, pads and
+// their repeats can retrigger independently.
+struct voice_origin {
+  node_id pad{}, rule{};
+
+  bool operator==(const voice_origin&) const noexcept = default;
+};
+
 struct key_state {
   note trigger;
   frame gate{indefinite};
   bool automatic{};
   node_id rule{};
   int shift{};
+
+  voice_origin origin() const noexcept {
+    return {trigger.pad, rule};
+  }
 };
 
 struct voice_fade {
@@ -50,8 +62,8 @@ struct voice_fade {
 };
 
 struct voice {
-  unsigned slot{}, strike_index{};
-  unsigned turn{}, held_slot{};
+  // slots index a path's DSP state. different inputs never share a path.
+  unsigned slot{}, held_slot{}, turn{};
   key_state playing;
   const pad* drum{};
   stroke scope{};
@@ -64,6 +76,10 @@ struct voice {
   std::bitset<limits::modulators> captured;
   std::array<double, limits::modulators> locks{}, cycles{};
   std::bitset<limits::parts> active;
+
+  unsigned seed() const noexcept {
+    return turn + 1 + playing.trigger.pad * 0x21f0aaadu + playing.rule * 0x735a2d97u;
+  }
 
   bool held(frame now) const noexcept {
     return playing.gate > now && (fade.target > 0 || fade.start > now);
@@ -91,8 +107,8 @@ struct key_release {
   bool input{}, voice{};
 };
 
-// keep a fixed set of voice indices. stealing or releasing one voice never
-// moves the oscillator, filter or sample history of its neighbours.
+// polyphony and stealing are global. each input owns its own sequence of
+// attacks and chooses slots independently of the physical pool.
 class voices {
   std::array<voice, limits::voices> pool{};
   std::array<unsigned, limits::voices> order{};
@@ -102,8 +118,17 @@ class voices {
   std::array<key_state, limits::held_keys> held{};
   unsigned keys{};
   voice* lead{};
-  unsigned serial{};
-  std::array<unsigned, 128> pad_turns{};
+
+  struct sequence {
+    voice_origin origin;
+    unsigned next{};
+  };
+
+  // one direct input per pad or keyboard, plus at most one repeat per part.
+  std::array<sequence, limits::pads + 1 + limits::parts> sequences{};
+  unsigned used{};
+
+  unsigned advance(voice_origin) noexcept;
 
   void remember(const key_state&, frame) noexcept;
   double resolve_choke_tie(const strike&, frame now, bool can_layer) noexcept;
@@ -140,11 +165,10 @@ public:
   void retire(unsigned position) noexcept;
   void reset() noexcept;
 
-  void rekey_pads(std::span<const pad> before, std::span<const pad> after) noexcept;
+  void retain_sequences(std::span<const part>) noexcept;
 
   void reset_sequence() noexcept {
-    serial = 0;
-    pad_turns = {};
+    used = 0;
   }
 };
 

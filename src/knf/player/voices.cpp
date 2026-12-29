@@ -85,21 +85,25 @@ void voices::reset() noexcept {
   lead = nullptr;
 }
 
-void voices::rekey_pads(std::span<const pad> before, std::span<const pad> after) noexcept {
-  // a live remap should keep each hand on the same beat, including when keys swap.
-  if (before.empty()) {
-    return;
-  }
-  const auto old = pad_turns;
-  pad_turns = {};
-  for (const auto& current : after) {
-    const auto prior = std::ranges::find(before, current.settings.id, [](const auto& item) {
-      return item.settings.id;
-    });
-    if (prior != before.end()) {
-      pad_turns[current.key] = old[prior->key];
+unsigned voices::advance(voice_origin origin) noexcept {
+  for (unsigned i = 0; i < used; ++i) {
+    if (sequences[i].origin == origin) {
+      return sequences[i].next++;
     }
   }
+  sequences[used++] = {origin, 1};
+  return 0;
+}
+
+void voices::retain_sequences(std::span<const part> parts) noexcept {
+  // follow a pad by id across a live remap. removed rules must free their places.
+  const auto removed = [&](const sequence& s) {
+    return std::ranges::none_of(parts, [&](const part& layer) {
+      return layer.pad == s.origin.pad && (!s.origin.rule || s.origin.rule == layer.rule);
+    });
+  };
+  auto first = sequences.begin();
+  used = unsigned(std::remove_if(first, first + used, removed) - first);
 }
 
 void voices::retire(unsigned position) noexcept {
@@ -131,10 +135,8 @@ voice* voices::acquire(unsigned capacity, frame now, bool generated) noexcept {
     retire(first < count ? first : 0);
   }
 
-  const unsigned slot = order[count++];
-  auto& next = pool[slot];
+  auto& next = pool[order[count++]];
   next = {};
-  next.slot = slot;
   next.start = now;
   return &next;
 }
@@ -305,17 +307,17 @@ voice_start voices::start(
   // only held gates occupy positions. a long tail keeps its own offset without
   // displacing the next chord. audio slots can be stolen or retired independently.
   static_assert(limits::voices < std::numeric_limits<unsigned>::digits);
-  unsigned held_slots = 0;
+  const auto origin = hit.key.origin();
+  unsigned sounding = 0, held_slots = 0;
   for (unsigned i = 0; i + 1 < count; ++i) {
     auto& v = (*this)[i];
-    const bool same_rule = v.playing.rule == hit.key.rule;
+    const bool local = v.playing.origin() == origin;
     const auto& prior = v.playing.trigger;
 
     // a repeat on the same pad must leave its sustained parent alone.
-    const bool repeated =
-        restrike && same_rule && prior.pad == trigger.pad && prior.key == trigger.key;
+    const bool repeated = restrike && local && prior.key == trigger.key;
     const bool choked = grouped && v.drum && hit.drum->cuts(*v.drum) &&
-                        (!generated || prior.pad != trigger.pad || same_rule);
+                        (!generated || prior.pad != trigger.pad || local);
     if (repeated || choked) {
       const auto& receiver = repeated ? surface : v.drum->settings.base;
       const double ms = repeated ? receiver.restrike() : receiver.cut_time();
@@ -327,8 +329,11 @@ voice_start voices::start(
       }
     }
 
-    if (prior.pad == trigger.pad && v.held(now)) {
-      held_slots |= 1u << v.held_slot;
+    if (local) {
+      sounding |= 1u << v.slot;
+      if (v.held(now)) {
+        held_slots |= 1u << v.held_slot;
+      }
     }
   }
 
@@ -337,10 +342,10 @@ voice_start voices::start(
   next.retarget(hit.key, from, now, output.glide());
   next.phase = hit.phase;
   next.drum = hit.drum;
+  next.slot = std::countr_one(sounding);
   next.held_slot = std::countr_one(held_slots);
-  next.turn = hit.drum ? pad_turns[hit.drum->key]++ : serial;
-  next.strike_index = ++serial;
-  next.controls.input(ids::random) = signal::dice(next.strike_index) * 2 - 1;
+  next.turn = advance(origin);
+  next.controls.input(ids::random) = signal::dice(next.seed()) * 2 - 1;
   if (trigger.pad) {
     next.scope = trigger.alternate ? stroke::alternate : stroke::main;
   }

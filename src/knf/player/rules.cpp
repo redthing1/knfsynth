@@ -10,7 +10,7 @@ bool has_direct(const program& graph, node_id pad, node_id except = 0) noexcept 
   }
   return std::any_of(graph.parts().begin(), graph.parts().end(), [&](const auto& layer) {
     const auto id = layer.data.rule;
-    return layer.data.pad == pad && (!except || id != except) && !layer.input();
+    return (!except || id != except) && layer.origin() == voice_origin{pad, 0};
   });
 }
 } // namespace

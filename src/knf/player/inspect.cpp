@@ -207,7 +207,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       bool newest = true;
       for (unsigned n = notes.size(); n > 0; --n) {
         const auto& note = notes[n - 1];
-        if (note.playing.trigger.pad != layer.data.pad || note.playing.rule != layer.input()) {
+        if (note.playing.origin() != layer.origin()) {
           continue;
         }
         if (note.active[i]) {
