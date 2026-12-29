@@ -66,15 +66,15 @@ function showParam(p) {
   const key = m.kind === 'route' ? m.key : p.key
   const role = m.kind !== 'route' || p.key === 'amount' ? oscillatorUse(s, target, key) : null
   const factor = scaledTime(s, m, p.key, tempo())
-  const value =
-    (factor !== 1 || beatSettings(s, m, p.key)) && p.value
-      ? p.format() + ' → ' + ms(p.value * factor)
-      : [p.format(), p.secondary()].filter(Boolean).join(' · ')
+  const timed = (factor !== 1 || beatSettings(s, m, p.key)) && p.value
+  const detail = timed ? ms(p.value * factor) : p.secondary()
+  const value = [p.format(), detail && span('control-detail', timed ? ' → ' : ' · ', detail)]
   if (key === 'depth' && role) {
     const name = m.kind === 'route' ? get(m.from).name + ' · ' + role.label : role.label
     read(name, value, editScope(m))
   } else {
-    read(raw, [value, role?.label].filter(Boolean).join(' · '), editScope(m))
+    if (role) value.push(' · ' + role.label)
+    read(raw, value, editScope(m))
   }
 }
 

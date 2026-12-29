@@ -177,6 +177,7 @@ body {
   box-shadow: none;
 }
 .readout {
+  container-type: inline-size;
   flex: 1;
   display: flex;
   align-items: center;
@@ -198,6 +199,15 @@ body {
 .control-value {
   font-size: 13px;
   color: var(--knf-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+@container (width < 214px) {
+  .readout .control-detail {
+    display: none;
+  }
 }
 .patch-caption,
 .control-scope {

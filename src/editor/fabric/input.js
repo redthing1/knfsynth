@@ -1,4 +1,4 @@
-import { button } from './elements.js'
+import { button, row, span } from './elements.js'
 import { adjustment } from './adjustment.js'
 import { holdMenu, openCommands, popup } from './menu.js'
 
@@ -73,6 +73,48 @@ export function resetGesture(el, parameterAt) {
   })
 }
 
+// Anchor once, clear of a fingertip. No layout reads as the value changes.
+function valueGuide(el, touch, horizontal) {
+  const p = el.parameter
+  const value = span('reading')
+  const before = span('')
+  const after = span('')
+  const cue = span('precision', touch ? (horizontal ? '↕ Fine' : '↔ Fine') : 'Shift · Fine')
+  const guide = row('kf-guide', p.stops && before, value, p.stops && after, cue)
+  guide.setAttribute('aria-hidden', 'true')
+  const box = el.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const gap = touch ? 50 : 10
+  if (horizontal || !touch || innerWidth < 600) {
+    guide.style.left = Math.max(114, Math.min(innerWidth - 114, x)) + 'px'
+    guide.style.transform = 'translateX(-50%)'
+    if (box.top < gap + 40) guide.style.top = box.bottom + gap + 'px'
+    else guide.style.bottom = innerHeight - box.top + gap + 'px'
+  } else {
+    guide.style.top = Math.max(22, Math.min(innerHeight - 22, y)) + 'px'
+    guide.style.transform = 'translateY(-50%)'
+    if (x < innerWidth / 2) guide.style.left = box.right + gap + 'px'
+    else guide.style.right = innerWidth - box.left + gap + 'px'
+  }
+  el.closest('dialog[open], .knf').append(guide)
+  let last, precise
+  function paint(fine) {
+    if (last === p.value && precise === fine) return
+    last = p.value
+    precise = fine
+    cue.toggleAttribute('data-active', fine)
+    value.textContent = p.format(last, fine)
+    if (p.stops) {
+      const lower = p.neighbour(-1)
+      const higher = p.neighbour(1)
+      before.textContent = lower == null ? '' : p.format(lower)
+      after.textContent = higher == null ? '' : p.format(higher)
+    }
+  }
+  return { paint, remove: () => guide.remove() }
+}
+
 // on a button, small movements still count as a click. once a drag has
 // started, releasing it should never open the button's menu as well.
 function valueDrag(el, { rail, horizontal = false, button = false }) {
@@ -110,9 +152,13 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
       offset = Math.sign(offset) * Math.max(0, Math.abs(offset) - dragThreshold)
     const delta = offset - drag.offset
     drag.offset = offset
-    drag.move(delta, drag.fine || e.shiftKey)
+    const fine = drag.fine || e.shiftKey
+    if (!drag.guide && (delta || fine)) drag.guide = valueGuide(el, drag.touch, horizontal)
+    drag.move(delta, fine)
+    drag?.guide?.paint(fine)
   }
   function keyDuringDrag(e) {
+    if (e.key === 'Shift') drag.guide?.paint(drag.fine || e.shiftKey)
     if (e.key === 'Escape') {
       el.cancel()
       e.preventDefault()
@@ -123,10 +169,12 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
     const { id } = drag
     if (cancel) consume = true
     clearTimeout(drag.hold)
+    drag.guide?.remove()
     drag = null
     el.removeAttribute('data-active')
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id)
     window.removeEventListener('keydown', keyDuringDrag)
+    window.removeEventListener('keyup', keyDuringDrag)
     window.removeEventListener('blur', el.cancel)
     p.end(cancel)
   }
@@ -151,6 +199,7 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
     el.setAttribute('data-active', '')
     el.setPointerCapture(e.pointerId)
     window.addEventListener('keydown', keyDuringDrag)
+    window.addEventListener('keyup', keyDuringDrag)
     window.addEventListener('blur', el.cancel)
     if (touch) drag.hold = holdMenu(el, el.cancel)
     if (box && !touch && !e.shiftKey) {
@@ -218,7 +267,7 @@ function entry(el, p = el.parameter) {
   const units = [p.unit, alternate?.unit, p.notes && 'note'].filter(Boolean)
   label.textContent = units.length > 1 ? p.name + ' · ' + units.join(' / ') : p.name
   input.setAttribute('aria-label', p.name)
-  const initial = p.format()
+  const initial = p.format(p.value, true)
   input.value = initial
   input.autocomplete = 'off'
   input.inputMode = p.inputMode

@@ -169,6 +169,33 @@
 .knf .kf-edit[data-active] .kf-caption {
   color: var(--knf-focus);
 }
+.knf .kf-guide {
+  position: fixed;
+  z-index: 21;
+  pointer-events: none;
+  gap: 8px;
+  padding: 5px 7px;
+  background: var(--knf-well);
+  border: 1px solid var(--knf-pressed);
+  border-radius: var(--knf-corner);
+  box-shadow: var(--knf-popup-shadow);
+  color: var(--knf-quiet);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.knf .kf-guide .reading {
+  font-size: 14px;
+  color: var(--knf-focus);
+}
+.knf .kf-guide .precision {
+  padding: 3px 5px;
+  background: var(--knf-key);
+  border-radius: var(--knf-bevel);
+}
+.knf .kf-guide .precision[data-active] {
+  color: var(--knf-well);
+  background: var(--knf-signal);
+}
 
 /* Both caps share a single center, pointer rotation and optional range. */
 .knf .kf-knob {

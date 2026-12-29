@@ -113,11 +113,12 @@ class Parameter {
     return this.clamp(this.log ? min * (max / min) ** t : min + (max - min) * t)
   }
 
-  format(v = this.value) {
+  format(v = this.value, fine = false) {
     if (this.#formatter) return this.#formatter(v)
     if (this.options) return this.options[v].name
     const small = !this.step && Math.abs(v) < 1
-    const digits = small ? Math.max(this.digits, this.#center ? 3 : 2) : this.digits
+    let digits = small ? Math.max(this.digits, this.#center ? 3 : 2) : this.digits
+    if (fine && !this.step && digits < 100) digits++
     return quantity(Number(v.toFixed(digits)), this)
   }
 
