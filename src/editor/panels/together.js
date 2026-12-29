@@ -10,7 +10,7 @@ import { part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
 import { browseChain } from '../workspace/scroll.js'
-import { groupTargets, openGroup, open } from '../workspace/navigation.js'
+import { groupTargets, openGroup, open, inputPair } from '../workspace/navigation.js'
 
 function button(title, paths) {
   const { ids, fields } = groupTargets(paths)
@@ -48,6 +48,18 @@ function refreshGroup() {
   const { view: v } = editor,
     a = v.together
   if (!a) return
+  if (a.receiver) {
+    const pair = inputPair(a.receiver)
+    if (!pair) {
+      if (get(a.receiver)) v.focus = a.receiver
+      v.together = null
+      return
+    }
+    if (!get(v.focus) || (a.ids?.includes(v.focus) && v.focus !== pair.source.id))
+      v.focus = a.receiver
+    a.paths = pair.paths
+    a.title = pair.title
+  }
   if (a.response) {
     // undoing a split removes its mixer, but leaves the filters in reach.
     if (!get(v.focus)) v.focus = a.ids?.find((id) => get(id)) || v.focus

@@ -32,7 +32,7 @@ export function responseButton(m) {
   const button = short(
     'Edit combined filter response · ' + title,
     'Response',
-    () => openGroup('Filter response', path.fields, true),
+    () => openGroup('Filter response', path.fields, { response: true }),
     'key response-link'
   )
   button.prepend(symbol('eq'))

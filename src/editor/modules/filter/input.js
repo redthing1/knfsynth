@@ -8,31 +8,23 @@ import { signalControl } from '../../workspace/controls.js'
 import { editor, get, part } from '../../workspace/context.js'
 import { audibleItem } from '../../workspace/audition.js'
 import { moduleMenu } from '../../workspace/module_items.js'
-import { open, openGroup } from '../../workspace/navigation.js'
+import { editInput, open, openGroup } from '../../workspace/navigation.js'
 
 export function filterLink(source, fx, caption = 'FM →', style = 'flat audio-link') {
   const button = short(
     'Edit ' + source.name + ' and ' + fx.name + ' together',
     caption,
-    () => edit(source, fx),
+    () => editInput(fx.id),
     style
   )
   return signalControl(button, fx, 'fm')
-}
-
-function edit(source, fx) {
-  const { together, focus } = editor.view
-  if (together?.ids.includes(source.id) && together.ids.includes(fx.id))
-    return open(focus === fx.id ? source.id : fx.id)
-  const pitch = Object.hasOwn(source, 'pitch') ? 'pitch' : 'level'
-  openGroup('Filter FM', [source.id + '.' + pitch, fx.id + '.fm'])
 }
 
 function options(fx) {
   const b = part(fx.id)
   const choose = (name, source) => {
     const input = () => filterInputChoice(editor.session, fx, source)
-    const item = audibleItem(name, input, source ? (node) => edit(node, fx) : () => open(fx.id))
+    const item = audibleItem(name, input, source ? () => editInput(fx.id) : () => open(fx.id))
     if (source?.id === fx.driver && fx.driver) item.current = true
     return item
   }
@@ -65,7 +57,7 @@ export function filterTargets(m) {
       cmd('Edit together', () =>
         openGroup('Filter FM', [m.id + '.level', ...targets.map((fx) => fx.id + '.fm')])
       ),
-      ...targets.map((fx) => cmd(fx.name, () => edit(m, fx)))
+      ...targets.map((fx) => cmd(fx.name, () => editInput(fx.id)))
     ],
     'FM → ' + targets.length,
     'key feed'

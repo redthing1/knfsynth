@@ -2,7 +2,7 @@ import { bandName, outletName } from '../model/outlets.js'
 import { field, motionSource } from '../model/patch.js'
 import { harmonicRange } from '../model/harmonics.js'
 import { frameAt } from '../model/wavetable.js'
-import { fields, shapes } from '../../knf/patch/catalog.js'
+import { contactLaunch, fields, grainRead, shapes } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { axes } from '../model/resonator.js'
 import { bank } from '../model/bank.js'
@@ -146,6 +146,19 @@ export function modeSelection(m) {
 
 export function rememberMode(m, view) {
   editor.view.frames[m.id + '.mode'] = view
+}
+
+export function playsContacts(m) {
+  return m?.kind === 'take' && val(m, 'clock') === grainRead && val(m, 'gate') === contactLaunch
+}
+
+export function contactOwner(m) {
+  const source = playsContacts(m) ? get(m.triggerFrom) : m
+  if (source?.kind === 'contact') return source
+}
+
+export function contactTargets(m) {
+  return contact.receivers(part(m.id), m).filter(playsContacts)
 }
 
 export function contactSelection(m) {

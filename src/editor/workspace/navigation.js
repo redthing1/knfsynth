@@ -2,7 +2,7 @@ import { defs, modulators, shapes } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
-import { get, part, editor } from './context.js'
+import { get, part, editor, playsContacts } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { listen } from './listening.js'
 import { refresh } from './live.js'
@@ -42,7 +42,35 @@ function groupTargets(paths) {
   return { ids: [...ids], fields, multi: pads.size > 1 }
 }
 
-function openGroup(title, paths, response = false) {
+// follow the receiver through edits and undo. the sender can change
+// without either module disappearing from the instrument.
+export function inputPair(receiver) {
+  const target = get(receiver)
+  const source = get(target?.triggerFrom ?? target?.driver)
+  if (!source) return
+  if (target.triggerFrom) {
+    if (source.kind !== 'contact') return
+    return {
+      title: playsContacts(target) ? 'Contacts → Grains' : 'Contacts · Inactive',
+      paths: [address(source, 'stretch'), address(target, 'seek')],
+      source
+    }
+  }
+  const pitch = Object.hasOwn(source, 'pitch') ? 'pitch' : 'level'
+  return { title: 'Filter FM', paths: [address(source, pitch), address(target, 'fm')], source }
+}
+
+export function editInput(receiver) {
+  const pair = inputPair(receiver)
+  if (!pair) return open(receiver)
+  const { source, title, paths } = pair
+  const { together, focus } = editor.view
+  if (together?.ids.includes(source.id) && together.ids.includes(receiver))
+    return open(focus === receiver ? source.id : receiver)
+  openGroup(title, paths, { receiver })
+}
+
+function openGroup(title, paths, { response = false, receiver } = {}) {
   const { ids, fields, multi } = groupTargets(paths)
   if (!ids.length) return
   const { view: v } = editor
@@ -55,7 +83,7 @@ function openGroup(title, paths, response = false) {
     width: editors.clientWidth,
     height: editors.clientHeight
   }
-  v.together = { title, previous, paths: [...paths], ids, fields, multi, response }
+  v.together = { title, previous, paths: [...paths], ids, fields, multi, response, receiver }
   v.drawingId = null
   v.scroll.Together = 0
   if (!ids.includes(editor.session.panelId(v.focus))) v.focus = ids[0]
