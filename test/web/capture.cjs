@@ -8,6 +8,9 @@ const {
   hearTake,
   takeRange,
   takePart,
+  takeTrials,
+  materialEdit,
+  addConvolver,
   fieldPart,
   tablePart,
   partialPart,
@@ -132,6 +135,60 @@ test('Printing a drum stroke shares the recording and leaves the other stroke al
 
 const tone = (rate, fn) => Float32Array.from({ length: rate / 3 }, (_, i) => fn(i / rate))
 const sine = (hz, t) => Math.sin(2 * Math.PI * hz * t)
+
+test('a cut can try a layer, an impulse and a drawing on a running kit without keeping audio', () => {
+  const s = new Session(library.get('metro').open().patch)
+  s.select(s.pad, 'B')
+  const take = cutTake({ samples: tone(48000, (t) => 0.125 * sine(440, t)), rate: 48000 }, 'A', 69)
+  const before = structuredClone(s.p)
+  const frames = media.frames.size
+  const rows = media.rows.size
+  const trial = takeTrials(s)
+  const sample = trial.hear(take, takePart)
+  assert.equal(sample.pad.id, s.pad)
+  assert.equal(sample.scope, 'B')
+  const id = sample.parts.at(-1).sources[0].asset.id
+  assert.equal(media.frames.get(id).samples[300], -0.5)
+  assert.equal(media.rows.has(id), false)
+  assert.throws(
+    () =>
+      trial.hear(take, (s, t) => {
+        takePart(s, t)
+        throw Error('No free slots')
+      }),
+    /No free slots/
+  )
+  assert.ok(media.frames.has(id))
+  assert.equal(media.frames.size, frames + 1)
+  const fx = trial.hear(take, addConvolver).patch.bus.at(-1)
+  assert.equal(media.frames.has(id), false)
+  assert.equal(media.frames.get(fx.asset.id).samples[300], -0.125)
+  const table = trial.hear(take, tablePart)
+  assert.equal(media.frames.size, frames)
+  assert.equal(media.rows.size, rows)
+  assert.deepEqual(s.p, before)
+  assert.equal(s.hasHistory, false)
+  s.edit('Layer', () => s.localize(tablePart(s, take), s.pad))
+  assert.deepEqual(s.p, table.patch)
+  trial.release()
+})
+
+test('a replacement trial uses the existing controls and releases the temporary recording', () => {
+  const s = new Session(library.get('knock').open().patch)
+  const m = s.p.bus.find((m) => m.kind === 'convolve')
+  const original = m.asset.id
+  const take = cutTake({ samples: tone(44100, (t) => sine(200, t)), rate: 44100 }, 'Echo', 50)
+  const trial = takeTrials(s)
+  const candidate = trial.hear(take, materialEdit(s, m))
+  const fx = candidate.patch.bus.find((node) => node.id === m.id)
+  assert.deepEqual(fx, { ...m, asset: fx.asset })
+  assert.notEqual(fx.asset.id, original)
+  assert.equal(m.asset.id, original)
+  trial.release()
+  assert.ok(!media.frames.has(fx.asset.id))
+  assert.ok(media.frames.has(original))
+})
+
 function level(samples, harmonic) {
   const bins = math.cycleSpectrum(samples)
   return 2 * Math.hypot(bins[2 * harmonic], bins[2 * harmonic + 1])

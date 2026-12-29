@@ -1,7 +1,8 @@
 import { defs, grainRead, orbitRead, shapes } from '../../knf/patch/catalog.js'
 import { gridOf } from '../../knf/patch/cycles.js'
-import { clamp, write } from './patch.js'
+import { clamp, lookup, write } from './patch.js'
 import { media } from './material.js'
+import { preview } from './choices.js'
 import { addPad, addPart, insert } from './compose.js'
 import { build } from './create.js'
 import { contact } from './contact.js'
@@ -100,9 +101,40 @@ export function takePosition(samples, rate) {
   return 100 * clamp(centre / Math.max(1, samples.length - 1))
 }
 
-function recording({ samples, rate, title }, gain = 1) {
+function recording({ samples, rate, title, store = media.fromSamples }, gain = 1) {
   if (gain > 1) samples = samples.map((x) => x * gain)
-  return { id: media.fromSamples(samples, rate, title) }
+  return { id: store(samples, rate, title) }
+}
+
+// A trial runs the same conversion on a copy. Only an accepted recording
+// belongs in the sample list. Drawings need no recording at all.
+export function takeTrials(s) {
+  let frame
+  function release() {
+    frame?.release()
+    frame = null
+  }
+  function hear(take, create) {
+    if (!take) throw Error('Choose a cut with sound')
+    let next
+    function store(samples, rate) {
+      next = media.preview({ samples, rate })
+      return next.id
+    }
+    try {
+      const candidate = preview(s, null, (p) => {
+        const item = create({ p, pad: s.pad, kit: s.kit }, { ...take, store })
+        if (item.kind === 'part') s.localize(item, s.pad, p)
+      })
+      release()
+      frame = next
+      return candidate
+    } catch (error) {
+      next?.release()
+      throw error
+    }
+  }
+  return { hear, release }
 }
 
 // Replacing material leaves the player's pitch, timing and connections intact.
@@ -122,12 +154,19 @@ const material = {
 
 export const takeTarget = (m) => material[m?.kind] && shapes[m.kind].name
 
-export function replaceMaterial(s, m, take) {
-  const changes = material[m.kind](take)
+export function materialEdit(s, m) {
   const scope = s.scopeFor(m)
-  s.edit('Replace ' + takeTarget(m), (p) => {
-    for (const [key, value] of Object.entries(changes)) write(p, m, key, value, scope)
-  })
+  return ({ p }, take) => {
+    const node = lookup(p, m.id)
+    const changes = material[node.kind](take)
+    for (const [key, value] of Object.entries(changes)) write(p, node, key, value, scope)
+    return node
+  }
+}
+
+export function replaceMaterial(s, m, take) {
+  const change = materialEdit(s, m)
+  s.edit('Replace ' + takeTarget(m), () => change(s, take))
 }
 
 export function takePart(s, take, clock = 0) {
@@ -144,12 +183,14 @@ export function takePart(s, take, clock = 0) {
   return addPart(s.p, 'take', name, s.pad, src, amp)
 }
 
-export function convolveTake(s, take) {
+export function addConvolver(s, take) {
   const { min, max } = defs.convolve.time
   const time = clamp((1000 * take.samples.length) / take.rate, min, max)
-  return s.edit('Add Convolver', (p) =>
-    insert(p, null, 'convolve', { ...fromRecording(take), time })
-  )
+  return insert(s.p, null, 'convolve', { ...fromRecording(take), time })
+}
+
+export function convolveTake(s, take) {
+  return s.edit('Add Convolver', () => addConvolver(s, take))
 }
 
 export function impulseRange({ samples, rate }, { start, time, reverse }) {

@@ -7,6 +7,7 @@ import {
   cutTake,
   takeRange,
   takePart,
+  addConvolver,
   convolveTake,
   tablePart,
   partialPart,
@@ -15,6 +16,7 @@ import {
   fieldPart,
   selectedCut,
   takeTarget,
+  materialEdit,
   replaceMaterial
 } from '../model/capture.js'
 import { tableBank } from '../model/overtones.js'
@@ -22,7 +24,7 @@ import { readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { chooseContour } from './contour_picker.js'
-import { chooseCut } from './take_picker.js'
+import { chooseCut, cutMenu } from './take_picker.js'
 import { get, editor, clipboard, cycleSelection, val, waveSettings } from './context.js'
 import { motion } from './live.js'
 import { listen, monitorName } from './listening.js'
@@ -66,63 +68,73 @@ function used(take, copied = false) {
   showCapture()
 }
 
-function imprint(name, take, target) {
-  return cmd(name + '…', (anchor) =>
+function imprint(name, range, target) {
+  return cmd(name + '…', (anchor) => {
+    const { take } = range
     chooseTone(anchor, take, target, (copied) => used(take, copied))
-  )
+  })
 }
 
-function contour(name, take, target) {
-  return cmd(name + '…', (anchor) => chooseContour(anchor, take, target, () => used(take)))
+function contour(name, range, target) {
+  return cmd(name + '…', (anchor) => {
+    const { take } = range
+    chooseContour(anchor, take, target, () => used(take))
+  })
 }
 
 export function shapeFromTake(m, key) {
-  if (ready?.take) return contour('Shape from take', ready.take, { m, key })
+  if (ready?.take) return contour('Shape from take', ready, { m, key })
 }
 
-function apply(name, take, change) {
-  return cmd(name, () => {
+function apply(name, range, change, create) {
+  const item = cmd(name, () => {
+    const take = range?.take
     try {
-      change()
+      change(take)
       if (take) used(take)
     } catch (e) {
       say(e.message)
     }
   })
+  item.create = create
+  return item
 }
 
-export function useIn(m, focused = false, take = ready?.take) {
-  if (take && m?.kind === 'contour')
-    return contour(focused ? 'Replace curve · ' + m.name : 'Curve from take', take, { m })
-  if (take && m?.kind === 'imprint')
-    return imprint(focused ? 'Replace tone · ' + m.name : 'Tone from take', take, m)
-  const shape = take && takeTarget(m)
+export function useIn(m, focused = false) {
+  if (!ready || (!focused && !ready.take)) return
+  if (m?.kind === 'contour')
+    return contour(focused ? 'Replace curve · ' + m.name : 'Curve from take', ready, { m })
+  if (m?.kind === 'imprint')
+    return imprint(focused ? 'Replace tone · ' + m.name : 'Tone from take', ready, m)
+  const shape = takeTarget(m)
   if (!shape) return
   const title = focused ? 'Replace ' + shape.toLowerCase() + ' · ' + m.name : shape + ' from take'
-  return apply(title, take, () => replaceMaterial(editor.session, m, take))
+  const s = editor.session
+  return apply(title, ready, (take) => replaceMaterial(s, m, take), materialEdit(s, m))
 }
 
 function useTake(anchor, from) {
-  if (from)
-    return openCommands(anchor, 'From cut', takeCommands(selectedCut(editor.session, from), true))
-  const focus = get(editor.view.focus)
-  chooseCut(anchor, ready, takeCommands, (take) => useIn(focus, true, take))
+  const range = from ? { take: selectedCut(editor.session, from) } : ready
+  const items = takeCommands(range, from)
+  if (from) return cutMenu(anchor, range, items)
+  chooseCut(anchor, range, items, useIn(get(editor.view.focus), true))
 }
 
-function takeCommands(take, from) {
-  const add = (name, create) => apply(name, take, () => newPart((s) => create(s, take)))
+function takeCommands(range, from) {
+  const add = (name, create) =>
+    apply(name, range, (take) => newPart((s) => create(s, take)), create)
   const items = [
     add('Wavetable', tablePart),
     add('Partials', partialPart),
     add('Resonator', bodyPart),
     add('Noise field', fieldPart),
-    contour('Contour', take),
-    imprint('Imprint', take),
-    apply('Convolver', take, () => open(convolveTake(editor.session, take).id))
+    contour('Contour', range),
+    imprint('Imprint', range),
+    apply('Convolver', range, (take) => open(convolveTake(editor.session, take).id), addConvolver)
   ]
   if (from) {
     items.push(
-      apply('Copy cut as frame', take, () => {
+      apply('Copy cut as frame', range, (take) => {
         clipboard.cycle = readPeriod(take.samples)
         say('Copied cut · paste in a wavetable')
       })

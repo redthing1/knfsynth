@@ -2,19 +2,45 @@ import { math } from '../../host/wasm/module.js'
 import { limits } from '../../knf/patch/catalog.js'
 import { number } from '../fabric/controls.js'
 import { div, gap, row, short, span } from '../fabric/elements.js'
-import { optionList, popup } from '../fabric/menu.js'
+import { openCommands, optionList, popup } from '../fabric/menu.js'
 import { Parameter, ms } from '../fabric/parameter.js'
 import { canvas, wavePath } from '../fabric/plot.js'
-import { hearTake } from '../model/capture.js'
+import { hearTake, takeTrials } from '../model/capture.js'
 import { media, sampleExtent } from '../model/material.js'
 import { cycleSteps, meterOf, signature } from '../model/meter.js'
-import { audition } from './audition.js'
+import { audition, listening } from './audition.js'
 import { editor, tempo } from './context.js'
 import { drag } from './controls.js'
 import { cutAt, cutDisplay, moveCut } from './cut.js'
 import { say } from './messages.js'
 
-export function chooseCut(anchor, range, commands, replacement) {
+function previews(items, range, target) {
+  const trials = takeTrials(editor.session)
+  const loop = listening()
+  const buttons = []
+  for (const item of [...items, target]) {
+    if (!item?.create) continue
+    const trial = audition(
+      () => trials.hear(range.take, item.create),
+      (e) => say(e.message),
+      item === target ? 'Hear replacement' : 'Hear ' + item.name
+    )
+    trial.loop = loop
+    item.tool = trial.button
+    buttons.push(trial)
+  }
+  return () => {
+    for (const trial of buttons) trial.stop()
+    trials.release()
+  }
+}
+
+export function cutMenu(anchor, range, items) {
+  const stop = previews(items, range)
+  openCommands(anchor, 'From cut', items).addEventListener('close', stop)
+}
+
+export function chooseCut(anchor, range, items, target) {
   const { source } = range
   const { device, seq } = editor.session.p
   const length = sampleExtent(source)
@@ -26,6 +52,7 @@ export function chooseCut(anchor, range, commands, replacement) {
   const cursor = plot.handle('Position', 'locator')
   cursor(-1, 0)
   let preview, reader
+  const stop = previews(items, range, target)
   const hearing = audition(
     () => {
       if (!range.take) return say('Choose a cut with sound')
@@ -60,6 +87,7 @@ export function chooseCut(anchor, range, commands, replacement) {
 
   function select(a, b) {
     hearing.stop()
+    stop()
     range.start = a
     range.end = b
     start.set((a * length) / 100, true)
@@ -107,23 +135,27 @@ export function chooseCut(anchor, range, commands, replacement) {
   const header = div('fx-header take-trim', buttons, plot, times)
   function release() {
     hearing.stop()
+    stop()
     preview?.release()
     preview = null
   }
-  function use(make) {
-    const take = range.take
-    if (!take) return say('Choose a cut with sound')
+  function use(item) {
+    if (!range.take) return say('Choose a cut with sound')
     release()
     dialog.close()
-    make(take).action(anchor)
+    item.action(anchor)
   }
-  const list = optionList(source.title, commands(source), null, (i) => use((t) => commands(t)[i]), {
-    columns: 2
-  })
-  const target = replacement(source)
+  const list = optionList(source.title, items, null, (i) => use(items[i]), { columns: 2 })
   const replace =
-    target && short(target.name, span('', target.name), () => use(replacement), 'flat cut-replace')
-  const dialog = popup(anchor, source.title, div('module-picker', header, list, replace))
+    target &&
+    row(
+      'kf-option cut-replace',
+      short(target.name, span('', target.name), () => use(target), 'menu-item'),
+      target.tool
+    )
+  const picker = div('module-picker', header, list, replace)
+  picker.fitMenu = list.fitMenu
+  const dialog = popup(anchor, source.title, picker)
   dialog.addEventListener('close', release)
   hearing.button.focus()
 }
