@@ -2,6 +2,7 @@ add_library(knf STATIC
   math/fft.cpp
   patch/material.cpp
   patch/module.cpp
+  patch/table/capture.cpp
   patch/table/interpolation.cpp
   patch/table/plan.cpp
   patch/table/reconstruction.cpp

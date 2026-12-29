@@ -3,6 +3,7 @@
 #include "knf/dsp/sources/table.hpp"
 
 #include <cmath>
+#include <limits>
 #include <memory>
 
 namespace {
@@ -39,6 +40,82 @@ void legacy_cycles() {
     const double expected = (1 - 1.5 * .3) * std::sin(signal::tau * phase);
     CHECK(std::abs(sample(drawing, .3, 0, phase) - expected) < 1e-5);
   }
+}
+
+void cycle_matching() {
+  constexpr double period = 48000. / 440;
+  wavetable::cycle run(unsigned(std::ceil(4 * period)));
+  for (unsigned i = 0; i < run.size(); ++i) {
+    const auto angle = signal::tau * i / period;
+    run[i] = float(.68 * std::sin(angle + .21) + .24 * std::cos(1.5 * angle - .33));
+  }
+
+  // a 3:2 pair needs both turns. ignore any later changes in the run.
+  CHECK(wavetable::cycle_error(run, period) > .5);
+  const auto match = wavetable::cycle_error(run, 2 * period);
+  CHECK(match < .002);
+  run.push_back(std::numeric_limits<float>::quiet_NaN());
+  CHECK(wavetable::cycle_error(run, 2 * period) == match);
+  CHECK(!std::isfinite(wavetable::cycle_error(run, 2 * period + .5)));
+
+  std::array<float, 8> samples{1, 0, -1, 0, -1, 0, 1, 0};
+  CHECK(wavetable::cycle_error(samples, 4) == 2);
+  samples.fill(.25f);
+  CHECK(!std::isfinite(wavetable::cycle_error(samples, 4)));
+  CHECK(!std::isfinite(wavetable::cycle_error({}, period)));
+}
+
+void fractional_cycles() {
+  for (double period : {3.15, 4.5, 12.94, 48000. / 440, 173.2, 350.57}) {
+    const auto top = std::floor(.445 * period);
+    const auto wave = [top](double angle) {
+      return .12 + .61 * std::cos(angle + .23) - .27 * std::sin(top * angle - .4);
+    };
+
+    const double first = .5 * period + .23;
+    wavetable::cycle run(unsigned(std::ceil(first + 1.5 * period)));
+    for (unsigned i = 0; i < run.size(); ++i) {
+      run[i] = float(wave(signal::tau * i / period));
+    }
+    CHECK(wavetable::cycle_error(run, period) < .01);
+    const auto cut = wavetable::from_window(run, first, period, 512);
+    CHECK(cut.size() == 512);
+    for (unsigned i = 0; i < cut.size(); ++i) {
+      const auto angle = signal::tau * (first / period + double(i) / cut.size());
+      CHECK(std::abs(cut[i] - wave(angle)) < 1e-4);
+    }
+  }
+
+  // reject out-of-band harmonics before shrinking a wave.
+  constexpr double period = 173.2;
+  constexpr double first = .5 * period;
+  wavetable::cycle run(unsigned(std::ceil(2 * period)));
+  for (unsigned i = 0; i < run.size(); ++i) {
+    const auto angle = signal::tau * (i - first) / period;
+    run[i] = float(.3 * std::sin(7 * angle) + .7 * std::cos(36 * angle));
+  }
+  const auto small = wavetable::from_window(run, first, period, 64);
+  CHECK(small.size() == 64);
+  for (unsigned i = 0; i < small.size(); ++i) {
+    CHECK(std::abs(small[i] - .3 * std::sin(signal::tau * 7 * i / 64)) < 1e-4);
+  }
+
+  // a mismatched seam should blend without changing the interior.
+  for (unsigned i = 0; i < run.size(); ++i) {
+    run[i] = float((i - first) / period - .5);
+  }
+  const auto ramp = wavetable::from_window(run, first, period);
+  CHECK(ramp.size() == 256);
+  CHECK(std::abs(ramp.front() - ramp.back()) < .06);
+  CHECK(std::abs(ramp[64] + .25) < 1e-4);
+  CHECK(std::abs(ramp[192] - .25) < 1e-4);
+
+  CHECK(wavetable::from_window(run, -1, period).empty());
+  CHECK(wavetable::from_window(run, first, 2).empty());
+  CHECK(wavetable::from_window(run, first, period * 2).empty());
+  CHECK(wavetable::from_window(run, first, period, 65).empty());
+  run[unsigned(first)] = std::numeric_limits<float>::infinity();
+  CHECK(wavetable::from_window(run, first, period).empty());
 }
 
 void high_partials() {
@@ -545,6 +622,8 @@ void dense_surface() {
 
 void check_wavetable() {
   legacy_cycles();
+  cycle_matching();
+  fractional_cycles();
   high_partials();
   harmonic_group();
   stacked_scan();

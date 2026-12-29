@@ -100,6 +100,19 @@ public:
       std::span<const float> samples, unsigned size = limits::cycle_samples
   );
 
+  // relative RMS mismatch over the first two periods (at least three
+  // samples each). silence and insufficient input return infinity.
+  static double cycle_error(std::span<const float> signal, double period) noexcept;
+
+  // first and period are in samples. up to half a period of context on
+  // either side is used to smooth the join. invalid windows return empty.
+  static cycle from_window(
+      std::span<const float> signal,
+      double first,
+      double period,
+      unsigned size = limits::cycle_samples
+  );
+
   explicit wavetable(
       std::span<const point>, const wavetable* previous = nullptr, table_group group = {}
   );
