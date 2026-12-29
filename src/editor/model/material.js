@@ -22,7 +22,7 @@ let count = 0
 
 function register(list) {
   const decoded = documents.collect(list)
-  if (list.some((row) => rows.has(row.id))) throw Error('Duplicate recording')
+  if (list.some((row) => frames.has(row.id))) throw Error('Duplicate recording')
   for (const row of list) {
     rows.set(row.id, Object.freeze({ ...row }))
     frames.set(row.id, decoded.get(row.id))
@@ -37,7 +37,7 @@ function selectDefault(id) {
 function free(ids) {
   let id
   do id = 'user' + ++count
-  while (rows.has(id) || ids?.has(id))
+  while (frames.has(id) || ids?.has(id))
   return id
 }
 
@@ -63,7 +63,7 @@ function fromBuffer(buffer, title) {
   return fromSamples(monoSamples(buffer), buffer.sampleRate, title)
 }
 
-function fromSamples(mono, rate, title) {
+function encode(mono) {
   const bytes = new Uint8Array(mono.length * 3)
   for (let i = 0; i < mono.length; i++) {
     const f = Math.round(clamp(mono[i] * 8388608, -8388608, 8388607))
@@ -74,7 +74,19 @@ function fromSamples(mono, rate, title) {
   let raw = ''
   for (let i = 0; i < bytes.length; i += 16384)
     raw += String.fromCharCode(...bytes.subarray(i, i + 16384))
-  const pcm = btoa(raw)
+  return btoa(raw)
+}
+
+function preview({ samples, rate }) {
+  const id = free()
+  // The web player can read the original floats. Keep temporary material
+  // out of the sample list and off the permanent deduplication path.
+  frames.set(id, { samples, rate })
+  return { id, release: () => frames.delete(id) }
+}
+
+function fromSamples(mono, rate, title) {
+  const pcm = encode(mono)
   for (const r of rows.values()) if (r.rate === rate && r.pcm === pcm) return r.id
   const id = free(),
     name = unique([...rows.values()], title.slice(0, 60) || 'Take')
@@ -117,8 +129,11 @@ function recordings(data) {
   const ids = new Set(patches.flatMap((p) => references(p)).map((x) => x.id))
   return Array.from(ids, (id) => {
     const row = rows.get(id)
-    if (!row) throw Error('Missing recording')
-    return row
+    if (row) return row
+    const frame = frames.get(id)
+    if (!frame) throw Error('Missing recording')
+    // A native preview needs the same portable PCM as a saved instrument.
+    return (frame.row ??= { id, name: 'Take', rate: frame.rate, pcm: encode(frame.samples) })
   })
 }
 
@@ -189,7 +204,7 @@ function restore(patches, recordings, decoded) {
         continue
       }
     }
-    const row = Object.freeze({ ...original, id: old ? free(needed) : id })
+    const row = Object.freeze({ ...original, id: frames.has(id) ? free(needed) : id })
     mapped.set(id, row.id)
     pending.push({ row, frame: decoded.get(id) })
   }
@@ -264,6 +279,7 @@ export const media = {
   selectDefault,
   fromBuffer,
   fromSamples,
+  preview,
   active,
   recordings,
   inspect,

@@ -2,13 +2,16 @@ import { defs, grainRead, orbitRead, shapes } from '../../knf/patch/catalog.js'
 import { gridOf } from '../../knf/patch/cycles.js'
 import { clamp, write } from './patch.js'
 import { media } from './material.js'
-import { addPart, insert } from './compose.js'
+import { addPad, addPart, insert } from './compose.js'
+import { build } from './create.js'
 import { contact } from './contact.js'
 import { extractTable } from './extract.js'
 import { extractBank } from './overtones.js'
 import { extractBody } from './ringing.js'
 import { extractField } from './texture.js'
 import { sampleCut } from './wavetable.js'
+
+const silence = 0.00003
 
 // Leave the gaps between hits alone. Keep a millisecond either side
 // of the audible region so a soft entrance doesn't turn into a click.
@@ -18,7 +21,7 @@ export function cutTake({ samples, rate }, title, key) {
     peak = 0
   for (let i = 0; i < samples.length; i++) {
     const x = Math.abs(samples[i])
-    if (x <= 0.00003) continue
+    if (x <= silence) continue
     if (!Number.isFinite(x)) throw Error('Invalid sample')
     first = Math.min(first, i)
     end = i + 1
@@ -33,6 +36,47 @@ export function cutTake({ samples, rate }, title, key) {
   }
   const { initial, min, max } = defs.take.root
   return { samples, rate, title, peak, root: clamp(key ?? initial, min, max) }
+}
+
+// Trimming an already captured sound keeps the precise edges, including
+// rests. Don't re-scan a long recording on every move of a handle.
+export function takeRange(source) {
+  let a = 0,
+    b = 100,
+    selected = source
+  return {
+    source,
+    start: a,
+    end: b,
+    get take() {
+      if (this.start === a && this.end === b) return selected
+      a = this.start
+      b = this.end
+      const samples = sampleCut(source.samples, a, b)
+      let peak = 0
+      for (const x of samples) peak = Math.max(peak, Math.abs(x))
+      selected = samples.length > 1 && peak > silence ? { ...source, samples, peak } : null
+      return selected
+    }
+  }
+}
+
+// One temporary recording covers every selection, even while the player
+// moves the cut. A saved sound will only carry the chosen samples.
+export function hearTake(device, { source, start, end }, id) {
+  const patch = build('Take', device)
+  patch.main.level = 0
+  const pad = device === 'Drum' ? addPad(patch, 'Take', 60) : null
+  addPart(
+    patch,
+    'take',
+    'Take',
+    pad?.id,
+    { asset: { id }, track: 0, start, end },
+    { a: 0.1, s: 100, r: 12, level: 0, length: 0 }
+  )
+  const ms = (Math.abs(end - start) * 10 * source.samples.length) / source.rate
+  return { patch, parts: patch.parts, pad, duration: ms + 55 }
 }
 
 // Aim the middle half of the grain at the strongest stretch in the take.

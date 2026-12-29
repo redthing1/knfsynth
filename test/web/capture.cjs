@@ -5,6 +5,8 @@ const { library, math, renderNote } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
 const {
   cutTake,
+  hearTake,
+  takeRange,
   takePart,
   fieldPart,
   tablePart,
@@ -49,6 +51,56 @@ test('Audio capture trims only the outside silence and opens Grains on sound', (
   s.undo()
   s.undo()
   assert.equal(media.pack(s.p).recordings, undefined)
+})
+
+test('A take can keep a precise rest, cross the boundaries and save only the cut', () => {
+  const samples = new Float32Array(48001)
+  samples[0] = 0.9
+  samples.set([0.2, -0.5, 0.4], 30000)
+  samples[48000] = 1
+  const range = takeRange(cutTake({ samples, rate: 48000 }, 'Tap', 41))
+  range.start = 5
+  range.end = 45
+  assert.equal(range.take, null)
+  range.start = 75
+  range.end = 25
+  const take = range.take
+  assert.equal(take, range.take)
+  assert.equal(take.peak, 0.5)
+  assert.equal(take.root, 41)
+  assert.deepEqual(take.samples, samples.slice(12000, 36001).reverse())
+  const s = new Session(library.get('init').open().patch)
+  const player = s.edit('Layer', () => takePart(s, take, grainRead)).sources[0]
+  const file = media.pack(s.p)
+  assert.equal(file.recordings[0].pcm.length, 4 * take.samples.length)
+  assert.equal(media.frames.get(player.asset.id).samples[5999], -0.5)
+  range.start = 0
+  range.end = 100
+  assert.deepEqual(range.take.samples, samples)
+})
+
+test('Hearing a take plays the cut at recorded speed in both instruments', () => {
+  const samples = new Float32Array(96001).map((_, i) => (i < 48000 ? 0.4 : -0.4))
+  const range = takeRange(cutTake({ samples, rate: 48000 }, 'Hold', 41))
+  range.start = 75
+  range.end = 25
+  const preview = media.preview(range.source)
+  assert.ok(!media.rows.has(preview.id))
+  for (const device of ['Voice', 'Drum']) {
+    const { patch, pad, duration } = hearTake(device, range, preview.id)
+    assert.ok(duration > 1000 && duration < 1100)
+    const file = media.pack(patch)
+    assert.equal(file.recordings[0].pcm.length, samples.length * 4)
+    const restored = media.open(file).patch.parts[0].sources[0]
+    assert.notEqual(restored.asset.id, preview.id)
+    assert.ok(media.rows.has(restored.asset.id))
+    const heard = renderNote(patch, { keys: [pad?.key ?? 84], pad: pad?.id, frames: 63000 })
+    assert.ok(heard[21000] < -0.1)
+    assert.ok(heard[28000] > 0.1)
+    assert.ok(Math.abs(heard[62000]) < 0.001)
+  }
+  preview.release()
+  assert.ok(!media.rows.has(preview.id) && !media.frames.has(preview.id))
 })
 
 test('A new layer lifts a quiet return without changing the take or its replacement level', () => {
