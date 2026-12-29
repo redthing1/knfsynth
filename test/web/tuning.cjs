@@ -18,7 +18,7 @@ const {
 const { copySource, pasteSource, copyParts, paste } = require('../../src/editor/model/transfer.js')
 const { exchangePlan } = require('../../src/editor/model/exchange.js')
 const { branch } = require('../../src/editor/model/branch.js')
-const { subChoice, tuningChoice } = require('../../src/editor/model/choices.js')
+const { companionChoice, tuningChoice } = require('../../src/editor/model/choices.js')
 const { keyIntervals } = require('../../src/editor/model/intervals.js')
 const { canFollow } = require('../../src/editor/model/oscillators.js')
 const { copy } = require('../../src/editor/model/patch.js')
@@ -30,7 +30,7 @@ function voice() {
   const s = new Session(p)
   const b = s.p.parts[0]
   const top = b.sources[0]
-  const low = subChoice(s, b, top).commit()
+  const low = companionChoice(s, b, top, 'sine').commit()
   return { s, p: s.p, b, top, low }
 }
 
@@ -73,8 +73,8 @@ test('a matching sub keeps tone and its gestures without copying the stack or FM
 
   const s = new Session(p)
   const current = s.byId.get(top.id)
-  const sine = subChoice(s, s.group[0], current).hear().parts[0].sources.at(-1)
-  const choice = subChoice(s, s.group[0], current, true)
+  const sine = companionChoice(s, s.group[0], current, 'sine').hear().parts[0].sources.at(-1)
+  const choice = companionChoice(s, s.group[0], current, 'sub')
   const trial = choice.hear().patch
   assert.deepEqual(s.p, p)
   const sub = choice.commit()
@@ -95,6 +95,40 @@ test('a matching sub keeps tone and its gestures without copying the stack or FM
   assert.equal(s.byId.get(motion.id).amount, -27)
 })
 
+test('a detuned companion keeps a steady beat across octaves and follows pitch changes', () => {
+  const p = build('Twins')
+  const b = addPart(p, 'osc', 'Twin', '', { shape: 0, width: 0, level: 40 }, { a: 0.1, s: 100 })
+  const root = b.sources[0]
+  delete root.offsetHz
+  const s = new Session(media.open(p).patch)
+  const main = s.byId.get(root.id)
+  assert.equal(main.offsetHz, 0)
+
+  const action = companionChoice(s, s.group[0], main, 'twin')
+  const heard = action.hear()
+  const twin = action.commit()
+  assert.deepEqual(heard.patch, s.p)
+  assert.equal(twin.follows, main.id)
+  assert.equal(twin.offsetHz, 0.8)
+  for (const key of [33, 57, 81]) {
+    const rate = 48000
+    const frames = Math.round(rate / twin.offsetHz)
+    const samples = renderNote(s.p, { frames, rate, keys: [key] })
+    const peak = (at) => Math.max(...samples.subarray(at - 500, at + 500).map(Math.abs))
+    // on each key, the two fundamentals cancel halfway through a single beat.
+    assert.ok(peak(frames / 2) < 0.04 * peak(frames - 500))
+  }
+  main.offsetHz = -0.25
+  main.cents = 11
+  for (const kind of ['pulse', 'wave', 'formant', 'table', 'osc']) {
+    replace(s.p, twin, kind)
+    const reference = math.tuned(main, 220)
+    assert.ok(Math.abs(reference - (220 * 2 ** (11 / 1200) - 0.25)) < 1e-8)
+    assert.ok(Math.abs(math.tuned(twin, reference) - reference - 0.8) < 1e-8)
+  }
+  assert.deepEqual(media.open(media.pack(s.p)).patch, s.p)
+})
+
 test('a harmonic sub owns the drawing and the depths of the chosen strokes', () => {
   const p = build('Harmonics', 'Drum')
   const pad = addPad(p, 'Head', 43)
@@ -113,7 +147,7 @@ test('a harmonic sub owns the drawing and the depths of the chosen strokes', () 
   for (const scope of ['', 'B']) {
     const s = new Session(p)
     s.select(pad.id, scope)
-    const sub = subChoice(s, s.group[0], s.byId.get(top.id), true).commit()
+    const sub = companionChoice(s, s.group[0], s.byId.get(top.id), 'sub').commit()
     const [link] = s.targets.get(sub.id + '.morph')
     assert.deepEqual(sub.frames, scope ? alternate : top.frames)
     assert.equal(link.amount, scope ? -16 : 38)
@@ -155,12 +189,14 @@ test('pitch and audio can run in opposite directions but neither graph admits a 
 
 test('the scope and the player agree on chained tuning even with silent references', () => {
   const { p, b, top, low } = voice()
-  const mid = addSource(p, b, 'osc', { follows: top.id, ratio: 2, on: 0 })
+  top.offsetHz = 0.75
+  const mid = addSource(p, b, 'osc', { follows: top.id, ratio: 2, offsetHz: -0.25, on: 0 })
   low.follows = mid.id
   low.ratio = 0.75
   top.level = 0
   const plot = math.waveform(low, 48000, [mid, top], 48)
-  const expected = 440 * 2 ** ((48 + 7 - 69) / 12) * 1.25 * 0.75
+  const reference = 440 * 2 ** ((48 + 7 - 69) / 12) * 1.25 + 0.75
+  const expected = (reference * 2 - 0.25) * 0.5 * 0.75
   assert.ok(Math.abs(plot.hz - expected) < 1e-6)
   const { samples } = play(p, low)(plot.samples.length)
   const start = 12
@@ -229,7 +265,7 @@ test('a sub audition on one pad stroke is the same edit as committing it and und
   const s = new Session(p)
   s.select(pad.id, 'B')
   const b = s.p.parts[0]
-  const sub = subChoice(s, b, b.sources[0])
+  const sub = companionChoice(s, b, b.sources[0], 'sine')
   const before = copy(p)
   const hit = (patch, alt) => renderNote(patch, { pad: pad.id, keys: [48], frames: 3400, alt })
   const trial = sub.hear().patch

@@ -72,6 +72,7 @@ const float* waveform::render(
     hz = periods * rate / (length - 1);
     output.module.base[param::pitch] = output.module.base[param::cents] = 0;
     output.module.base[param::ratio] = 1;
+    output.module.base[param::offset_hz] = 0;
   }
 
   std::array<player::source_parameters, limits::chain> settings;

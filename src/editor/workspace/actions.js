@@ -15,7 +15,7 @@ import { openMenu, openCommands } from '../fabric/menu.js'
 import { branch as patchBranch } from '../model/branch.js'
 import { remove, publish } from '../model/compose.js'
 import { media } from '../model/material.js'
-import { subOptions } from '../modules/tuning.js'
+import { companions } from '../modules/tuning.js'
 import { sourceChoice } from '../model/choices.js'
 import { readPeriod } from '../model/wavetable.js'
 import { available } from '../model/assignment.js'
@@ -199,7 +199,7 @@ function moduleActions(m) {
     }
     if (canDrive(m) && ms.length < limits.chain)
       list.push(
-        ...subOptions(m),
+        ...companions(m),
         ...audioLinks.map(({ name }, i) =>
           cmd('Add ' + name + ' input', () =>
             open(sourceChoice(s, b, 'osc', m, i).commit().id, true)

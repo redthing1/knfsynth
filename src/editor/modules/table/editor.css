@@ -222,6 +222,9 @@
   gap: 4px;
   justify-content: space-between;
 }
+.cycle-tune .tune-trims {
+  width: min(100%, 116px);
+}
 .cycle-tune .pair:nth-child(2) .pair-name {
   display: none;
 }

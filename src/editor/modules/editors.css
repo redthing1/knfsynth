@@ -1232,6 +1232,16 @@
   }
 }
 
+.knf .tune-trims {
+  gap: 3px;
+}
+.knf .tune-trims .setting {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.knf .tune-trims .setting .kf-number {
+  --knf-number-width: 100%;
+}
 .knf .tuning {
   justify-content: space-between;
 }

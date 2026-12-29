@@ -255,7 +255,9 @@ void harmonic_state::update(
 }
 
 double tuned_hz(const control_values& m, double reference) noexcept {
-  return reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12);
+  const double base = reference * m.ratio() * std::exp2((m.pitch() + m.cents() * .01) / 12);
+  // the next oscillator can use this result as its own pitch reference.
+  return std::max(.001, base + m.offset_hz());
 }
 
 void oscillator_state::render(

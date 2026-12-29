@@ -141,6 +141,13 @@ const oscillator = {
     hint: 'Frequency ratio · 3:2 or 1.5'
   }),
   cents: number('Fine', 0, -100, 100, 'ct', 100, { digits: 1 }),
+  offsetHz: number('Offset', 0, -10, 10, 'Hz', 10, {
+    digits: 2,
+    centerScale: 0.18,
+    detents: [0],
+    excursion: () => 0.5,
+    hint: 'Fixed Hz after tuning · 1 Hz gives one beat per second at unison'
+  }),
   phase: range('Phase'),
   restart: {
     ...choice('Phase start', Object.values(phaseModes)),
@@ -1006,6 +1013,7 @@ const shapes = {
   body: { key: 'modes', name: 'Modes' }
 }
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
+for (const kind of oscillators) optionalPorts[kind].push('offsetHz')
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'shifter']
 const sharedEffects = ['compressor', 'chorus', 'echo', 'room']

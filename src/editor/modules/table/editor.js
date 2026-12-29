@@ -27,7 +27,7 @@ import {
   setPosition
 } from './actions.js'
 import { blendControl } from './scan.js'
-import { tuning } from '../tuning.js'
+import { fineTuning, tuning } from '../tuning.js'
 import { waveform } from '../waveform.js'
 
 const frame = (m) => frameData(m)[current(m)]
@@ -155,7 +155,7 @@ function playback(m) {
     blendControl(m, true),
     aim
   )
-  const tune = row('cycle-tune', tuning(m), pair(m, 'cents'), pair(m, 'ratio'))
+  const tune = row('cycle-tune', tuning(m), pair(m, 'ratio'), fineTuning(m))
   const controls = row(
     'rotaries',
     knob(m, 'seek'),

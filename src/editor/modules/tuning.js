@@ -6,7 +6,7 @@ import { symbol } from '../fabric/symbols.js'
 import { keyIntervals, ratioEntry } from '../model/intervals.js'
 import { notes } from '../model/notes.js'
 import { canFollow } from '../model/oscillators.js'
-import { subChoice, tuningChoice } from '../model/choices.js'
+import { companionChoice, tuningChoice } from '../model/choices.js'
 import { compactName, editor, get, part, soundingPitch } from '../workspace/context.js'
 import { number } from '../workspace/controls.js'
 import { audibleItem } from '../workspace/audition.js'
@@ -54,17 +54,20 @@ function together(nodes) {
 
 const followers = (m) => part(m.id).sources.filter((node) => node.follows === m.id)
 
-function lowerVoice(m, sameTone = false) {
+function partner(m, mode, label) {
   const item = audibleItem(
-    sameTone ? 'Add sub from ' + compactName(m) : 'Add sine sub',
-    () => subChoice(editor.session, part(m.id), m, sameTone),
-    (sub) => together([m, sub])
+    label,
+    () => companionChoice(editor.session, part(m.id), m, mode),
+    (added) => together([m, added])
   )
-  if (sameTone) item.help = 'Copy tone controls and modulation. Follow ' + m.name + ' in pitch.'
+  if (mode === 'sub') item.help = 'Copy tone and modulation. Follow ' + m.name + ' in pitch.'
+  if (mode === 'twin') item.help = 'Keep a steady beat with ' + m.name + ' across the keyboard'
   return item
 }
 
-export const subOptions = (m) => [lowerVoice(m), lowerVoice(m, true)]
+const sineSub = (m) => partner(m, 'sine', 'Add sine sub')
+const subs = (m) => [sineSub(m), partner(m, 'sub', 'Add sub from ' + compactName(m))]
+export const companions = (m) => [...subs(m), partner(m, 'twin', 'Add detuned voice')]
 
 function options(m) {
   const b = part(m.id)
@@ -73,7 +76,7 @@ function options(m) {
   if (parent) list.push(cmd('Edit with ' + parent.name, () => together([parent, m])))
   const linked = followers(m)
   for (const node of linked) list.push(cmd('Edit with ' + node.name, () => together([m, node])))
-  if (b.sources.length < limits.chain) list.push(...subOptions(m))
+  if (b.sources.length < limits.chain) list.push(...companions(m))
 
   const choices = [null, ...b.sources.filter((other) => canFollow(b, m, other))]
   for (const ref of choices) {
@@ -83,6 +86,10 @@ function options(m) {
     list.push(item)
   }
   return list
+}
+
+export function fineTuning(m) {
+  return row('tune-trims', number(m, 'cents'), number(m, 'offsetHz'))
 }
 
 export function tuning(m) {
@@ -113,10 +120,10 @@ export function companion(m) {
     const button = short(
       'Add sine sub under ' + m.name,
       '+ Sub',
-      () => lowerVoice(m).action(),
+      () => sineSub(m).action(),
       'key companion'
     )
-    onContext(button, (_, point) => openCommands(button, name, subOptions(m), point))
+    onContext(button, (_, point) => openCommands(button, name, subs(m), point))
     return button
   }
 }

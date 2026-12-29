@@ -79,13 +79,18 @@ export function sourceChoice(s, part, kind, target = null, mode = 0) {
   })
 }
 
-export function subChoice(s, part, parent, sameTone = false) {
-  return addingSource(s, part, parent, 'Add sub oscillator', (p, owner, reference) => {
-    const name = unique(owner.sources, 'Sub')
-    const node = sameTone
-      ? addTone(p, owner, reference, s.scopeFor(reference) ? s.scope : 'both')
-      : addSource(p, owner, 'osc', { shape: 0 })
-    Object.assign(node, { name, follows: reference.id, pitch: -12, width: 0, level: 40 })
+export function companionChoice(s, part, parent, mode) {
+  const twin = mode === 'twin'
+  const title = twin ? 'Add detuned voice' : 'Add sub oscillator'
+  return addingSource(s, part, parent, title, (p, owner, reference) => {
+    const name = unique(owner.sources, twin ? 'Twin' : 'Sub')
+    const node =
+      mode === 'sine'
+        ? addSource(p, owner, 'osc', { shape: 0 })
+        : addTone(p, owner, reference, s.scopeFor(reference) ? s.scope : 'both')
+    Object.assign(node, { name, follows: reference.id, width: 0, level: 40 })
+    if (twin) node.offsetHz = 0.8
+    else node.pitch = -12
     return { node, sources: [node] }
   })
 }
