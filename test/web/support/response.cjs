@@ -51,13 +51,26 @@ function measure(m, f, level = 0.00001, sr = rate, expected) {
   for (let i = 0; i < n; i++) input[i] = level * Math.cos((2 * Math.PI * i * f) / sr)
   const x = filter(m, 60, sr, input)
   const [u, v] = expected ?? math.transfer(m, f, 60, sr)
-  let a = 0,
-    b = 0
+  // A turning point need not land on an FFT bin. Fit both components
+  // together, since sine and cosine overlap in a partial cycle.
+  let cc = 0,
+    ss = 0,
+    cs = 0,
+    xc = 0,
+    xs = 0
   for (let i = n / 2; i < n; i++) {
     const rad = (2 * Math.PI * i * f) / sr
-    a += (4 * x[i] * Math.cos(rad)) / (level * n)
-    b -= (4 * x[i] * Math.sin(rad)) / (level * n)
+    const c = Math.cos(rad),
+      s = -Math.sin(rad)
+    cc += c * c
+    ss += s * s
+    cs += c * s
+    xc += x[i] * c
+    xs += x[i] * s
   }
+  const scale = level * (cc * ss - cs * cs)
+  const a = (xc * ss - xs * cs) / scale
+  const b = (xs * cc - xc * cs) / scale
   return {
     real: a,
     imag: b,
