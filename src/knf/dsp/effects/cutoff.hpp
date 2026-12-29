@@ -72,12 +72,37 @@ public:
   }
 
   double tune(const signal::sample_curve& p) const noexcept {
-    return tune(p.clamped(lower, upper));
+    // a central difference at 4x shrinks the half-step by cos(pi*f/4)
+    // at f cycles per host sample. compensate near the top of the passband.
+    const double step = .5 * (17. / 16) * p.slope;
+    const double bend = .25 * p.curvature;
+    const auto hz = [&](double value, double slope) {
+      const signal::sample_curve point{value, slope, bend};
+      const double shift = point.clamped(lower, upper);
+      if (shift <= lower) {
+        return minimum;
+      }
+      if (shift >= upper) {
+        return frequency_limit;
+      }
+      return base * std::exp2(shift);
+    };
+
+    // exp2 adds new sidebands after the stops. averaging in Hz puts
+    // a zero at the first image without another circuit solve.
+    const double left = hz(p.value - step - bend, step + 2 * bend);
+    const double mid = hz(p.value, step);
+    const double right = hz(p.value + step - bend, step - 2 * bend);
+    return record(.25 * (left + 2 * mid + right));
   }
 
   double tune(double octaves) const noexcept {
-    const double at =
-        std::clamp(base * std::exp2(std::clamp(octaves, -16., 16.)), minimum, frequency_limit);
+    const double hz = base * std::exp2(std::clamp(octaves, -16., 16.));
+    return record(std::clamp(hz, minimum, frequency_limit));
+  }
+
+private:
+  double record(double at) const noexcept {
     if (range) {
       range->include({at, at});
     }

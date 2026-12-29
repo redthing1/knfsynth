@@ -7,6 +7,7 @@
 #include "knf/dsp/signal.hpp"
 
 #include <algorithm>
+#include <initializer_list>
 
 using namespace knf;
 using namespace knf::dsp;
@@ -229,24 +230,19 @@ void check_ladder() {
   CHECK(std::abs(filter_response(m, 5911, 60, 48000)) > .9);
 }
 
-void check_clipped_fm(control_values m) {
-  // driving cutoff through the upper stop puts the 7th and 14th
-  // sidebands near the second and fourth images. both fold into earshot.
+void check_fm_images(
+    const control_values& m,
+    unsigned carrier,
+    unsigned driver,
+    double level,
+    std::initializer_list<unsigned> sidebands,
+    double limit
+) {
   constexpr unsigned n = 2048;
-  constexpr unsigned carrier = 173, driver = 547;
-  constexpr unsigned lower = 2 * n - (carrier + 7 * driver);
-  constexpr unsigned upper = 4 * n - (carrier + 14 * driver);
-  m[param::cut] = 9000;
-  if (port(m.kind(), "push")) {
-    m[param::push] = 22;
-  }
-  m[param::q] = 60;
-  m[param::fm] = 36;
-
   std::array<float, 2 * n> audio, modulation;
   for (unsigned i = 0; i < audio.size(); ++i) {
     const double phase = signal::tau * i / n;
-    audio[i] = float(.47 * std::sin(carrier * phase));
+    audio[i] = float(level * std::sin(carrier * phase));
     modulation[i] = float(std::sin(driver * phase));
   }
 
@@ -257,13 +253,36 @@ void check_clipped_fm(control_values m) {
     energy += x * x;
   }
   CHECK(energy > 1);
-  for (unsigned bin : {lower, upper}) {
+  for (unsigned order : sidebands) {
+    const unsigned bin = (carrier + order * driver) % n;
     std::complex<double> folded{};
     for (unsigned i = 0; i < n; ++i) {
       folded += double(audio[n + i]) * std::polar(1., signal::tau * bin * i / n);
     }
-    CHECK(2 * std::norm(folded) < 1e-6 * n * energy);
+    CHECK(2 * std::norm(folded) < limit * n * energy);
   }
+}
+
+void check_clipped_fm(control_values m) {
+  // driving cutoff through the upper stop puts the 7th and 14th
+  // sidebands near the second and fourth images. both fold into earshot.
+  m[param::cut] = 9000;
+  if (port(m.kind(), "push")) {
+    m[param::push] = 22;
+  }
+  m[param::q] = 60;
+  m[param::fm] = 36;
+  check_fm_images(m, 173, 547, .47, {7, 14}, 1e-6);
+
+  // a quieter carrier exposes the cutoff conversion itself. the 11th
+  // sideband crosses the circuit clock and folds back to 7406 Hz.
+  m[param::cut] = 3000;
+  if (port(m.kind(), "push")) {
+    m[param::push] = 10;
+  }
+  m[param::q] = 78;
+  m[param::fm] = 48;
+  check_fm_images(m, 379, 739, .04, {11}, 1e-5);
 }
 
 void check_rise() {
