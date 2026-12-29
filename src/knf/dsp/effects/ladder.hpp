@@ -1,55 +1,11 @@
 #pragma once
 
-#include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/patch/module.hpp"
 
 #include <complex>
 
 namespace knf::dsp {
-
-// glide in pitch before applying the audio-rate driver. a host buffer
-// can split a control interval without restarting the glide.
-class ladder_glide {
-  double target{}, current{}, ratio{};
-  unsigned remaining{};
-
-public:
-  void start(double next, double rate) noexcept {
-    if (target == next) {
-      return;
-    }
-    target = next;
-    if (!current || current == target) {
-      remaining = 0;
-      return;
-    }
-
-    // one control interval, capped at 1.5 ms on low-rate hosts.
-    remaining = std::min(quantum, unsigned(rate * .0015));
-    ratio = std::exp2(std::log2(target / current) / remaining);
-  }
-
-  void sleep() noexcept {
-    current = 0;
-    remaining = 0;
-  }
-
-  bool advance(cutoff_motion& pitch) noexcept {
-    if (remaining) {
-      --remaining;
-      current = remaining ? current * ratio : target;
-    } else {
-      current = target;
-    }
-    if (pitch.base == current) {
-      return false;
-    }
-
-    pitch.retune(current);
-    return true;
-  }
-};
 
 template <std::size_t count> struct ladder_channel {
   oversampler_4x oversample;

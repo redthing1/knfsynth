@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/block.hpp"
 #include "knf/dsp/signal.hpp"
 
 #include <optional>
@@ -26,6 +27,45 @@ struct cutoff_range {
   }
 };
 
+// a host buffer can split a control interval. keep the remaining travel
+// with the circuit and start the first attack directly at its pitch.
+class frequency_ramp {
+  double target{}, value{}, ratio{};
+  unsigned left{};
+
+public:
+  void set(double next, double rate) noexcept {
+    if (target == next) {
+      return;
+    }
+    target = next;
+    if (!value || value == next) {
+      settle();
+      return;
+    }
+    left = std::min(quantum, unsigned(rate * .0015));
+    ratio = std::exp2(std::log2(target / value) / left);
+  }
+
+  void settle() noexcept {
+    value = target;
+    left = 0;
+  }
+
+  double next() noexcept {
+    if (left) {
+      --left;
+      value = left ? value * ratio : target;
+    }
+    return value;
+  }
+};
+
+struct cutoff_state {
+  frequency_ramp pitch;
+  std::optional<double> depth;
+};
+
 // a filter reads the driver on the note clock. oversampled models interpolate
 // its voltage alongside the input, before the exponential pitch conversion.
 class cutoff_motion {
@@ -33,6 +73,7 @@ class cutoff_motion {
   double minimum, amount, slew;
   double lower{}, upper{};
   double& depth;
+  frequency_ramp& knob;
   cutoff_range* range;
 
 public:
@@ -42,12 +83,14 @@ public:
       double normalized,
       double rate,
       double semitones,
-      std::optional<double>& previous,
+      cutoff_state& state,
       std::span<const float> driver,
       cutoff_range* measured
   ) noexcept
       : input(driver), minimum(18 / rate), amount(semitones / 12),
-        depth(previous ? *previous : previous.emplace(amount)), range(measured) {
+        depth(state.depth ? *state.depth : state.depth.emplace(amount)), knob(state.pitch),
+        range(measured) {
+    knob.set(normalized, rate);
     retune(normalized);
     if (input.empty()) {
       depth = 0;
@@ -55,12 +98,18 @@ public:
     slew = depth == amount ? 0 : 1 - std::exp(-4000 / rate);
   }
 
-  void retune(double normalized) noexcept {
-    base = normalized;
-    if (connected()) {
-      lower = std::log2(minimum / base);
-      upper = std::log2(frequency_limit / base);
+  void settle() noexcept {
+    knob.settle();
+  }
+
+  // update the base once per sample, before the driver at each substep.
+  bool advance() noexcept {
+    const double value = knob.next();
+    if (value == base) {
+      return false;
     }
+    retune(value);
+    return true;
   }
 
   bool connected() const noexcept {
@@ -107,6 +156,14 @@ public:
   }
 
 private:
+  void retune(double normalized) noexcept {
+    base = normalized;
+    if (connected()) {
+      lower = std::log2(minimum / base);
+      upper = std::log2(frequency_limit / base);
+    }
+  }
+
   double record(double at) const noexcept {
     if (range) {
       range->include({at, at});

@@ -355,7 +355,9 @@ void check_ladder_drive(control_values m) {
   CHECK(std::ranges::all_of(note, [](float x) { return std::abs(x) < .001f; }));
 }
 
-void check_ladder_glide(control_values m) {
+void check_cutoff_glide(module_kind kind) {
+  auto m = defaults(kind);
+  const bool driven = kind == module_kind::transistor || kind == module_kind::diode;
   // a 16 Hz sweep, a hot 320 Hz carrier and a bright 640 Hz driver
   // repeat together every 3000 frames. the control clock does not.
   constexpr unsigned period = 3000;
@@ -370,14 +372,18 @@ void check_ladder_glide(control_values m) {
     driver[i] = float(2 * saw / signal::pi);
   }
 
-  m[param::q] = 94;
-  m[param::push] = 23;
-  m[param::fm] = 18;
+  m[param::q] = driven ? 94 : 72;
+  if (driven) {
+    m[param::push] = 23;
+    m[param::fm] = 18;
+  }
   filter_state filter;
   for (unsigned i = 0; i < audio.size(); i += quantum) {
-    m[param::cut] = 2560 * std::exp2(1.5 * std::sin(signal::tau * i / period));
+    const double sweep = std::sin(signal::tau * i / period);
+    m[param::cut] = driven ? 2560 * std::exp2(1.5 * sweep) : 900 * std::exp2(1.2 * sweep);
     const auto input = std::span(audio).subspan(i, quantum);
-    filter.run(m, 60, 48000, {input}, true, std::span(driver).subspan(i, quantum));
+    const auto fm = std::span(driver).subspan(i, driven ? quantum : 0);
+    filter.run(m, 60, 48000, {input}, true, fm);
   }
 
   double energy = 0, residual = 0;
@@ -392,7 +398,6 @@ void check_ladder_glide(control_values m) {
 void check_driven_ladder(module_kind kind) {
   auto m = defaults(kind);
   check_ladder_drive(m);
-  check_ladder_glide(m);
   m[param::cut] = 2200;
   m[param::q] = 80;
   for (unsigned tap = 0; tap < 3; ++tap) {
@@ -961,6 +966,7 @@ void check_effects() {
         module_kind::sweep,
         module_kind::edge,
         module_kind::rise}) {
+    check_cutoff_glide(kind);
     check_filter_fm(kind);
   }
   for (auto kind :

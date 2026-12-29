@@ -76,7 +76,7 @@
                   "poles": 2,
                   "push": 10,
                   "bass": 85,
-                  "trim": 2.83,
+                  "trim": 2.84,
                   "parked": [],
                   "locals": {}
                 },
@@ -124,7 +124,7 @@
                   "poles": 2,
                   "push": 10,
                   "bass": 85,
-                  "trim": 2.17,
+                  "trim": 2.18,
                   "cells": 75,
                   "parked": [],
                   "locals": {}
@@ -412,7 +412,7 @@
               "poles": 2,
               "push": 13,
               "bass": 84,
-              "trim": 2.83,
+              "trim": 2.84,
               "variants": {
                 "filter": {
                   "id": "n8",
@@ -457,7 +457,7 @@
                   "poles": 2,
                   "push": 10,
                   "bass": 85,
-                  "trim": 2.17,
+                  "trim": 2.18,
                   "cells": 75,
                   "parked": [],
                   "locals": {}

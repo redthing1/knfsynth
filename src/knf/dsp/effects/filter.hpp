@@ -47,7 +47,7 @@ struct filter_state {
       rise_state>
       circuit;
   filter_peaks peaks;
-  std::optional<double> depth;
+  cutoff_state tuning;
 
   void widen() noexcept;
 

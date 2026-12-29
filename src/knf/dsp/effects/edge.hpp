@@ -8,7 +8,7 @@ struct edge_state {
   using sampler = oversampler_4x;
 
   struct controls {
-    double g{}, feedback{}, drive{}, high{}, clip{}, load{};
+    double feedback{}, drive{}, high{}, clip{}, load{};
     bool operator==(const controls&) const = default;
     void approach(const controls&, double amount) noexcept;
   };

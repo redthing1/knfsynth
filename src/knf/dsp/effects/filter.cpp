@@ -198,7 +198,7 @@ void filter_state::run(
   const double base = cutoff(settings, key, rate) / rate;
   // rise measures the corner inside the circuit, after the input has moved it.
   auto* range = settings.kind() == module_kind::rise ? nullptr : &peaks.range;
-  cutoff_motion frequency(base, rate, settings.fm(), depth, driver, range);
+  cutoff_motion frequency(base, rate, settings.fm(), tuning, driver, range);
   if (settings.kind() == module_kind::filter) {
     run_svf(select<filter_registers>(circuit), settings, frequency, audio);
   } else if (settings.kind() == module_kind::sweep) {

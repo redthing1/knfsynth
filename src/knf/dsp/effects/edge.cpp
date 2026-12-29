@@ -34,13 +34,12 @@ struct tuning {
 
 void edge_state::controls::approach(const controls& target, double amount) noexcept {
   // after silence the first excitation must see the new settings immediately.
-  if (!g) {
+  if (!drive) {
     *this = target;
     return;
   }
 
   using signal::smooth;
-  smooth(g, target.g, amount);
   smooth(feedback, target.feedback, amount);
   smooth(drive, target.drive, amount);
   smooth(high, target.high, amount);
@@ -53,7 +52,7 @@ double edge_state::channel::step(
 ) noexcept {
   auto& [first, second] = circuit.state;
   const auto x = input.value;
-  const auto [centre, feedback, drive, high, clip, load] = current;
+  const auto [feedback, drive, high, clip, load] = current;
   const double k = feedback * feedback_scale(load);
 
   const double phase = 2 * (1 - g * g) / (1 + g * g);
@@ -133,13 +132,9 @@ void edge_state::run(
     bool gated
 ) noexcept {
   const double feedback = feedback_for(m);
+  tuning clock(pitch.base);
   const controls target{
-      tuning(pitch.base).gain(feedback),
-      feedback,
-      .4 * signal::gain(m.push()),
-      m.type(),
-      m.clip() * .01,
-      m.load() * .01
+      feedback, .4 * signal::gain(m.push()), m.type(), m.clip() * .01, m.load() * .01
   };
 
   const double travel = 1 - std::exp(-2000 / rate);
@@ -156,16 +151,14 @@ void edge_state::run(
 
     std::array<losses, n> peak{};
     const auto step = [&](const auto& points, std::optional<double> at) {
-      const auto pitch_gain = at ? std::optional{tuning(*at)} : std::nullopt;
+      if (at) {
+        clock = tuning(*at);
+      }
       std::array<double, n> out;
       for (unsigned ch = 0; ch < n; ++ch) {
         auto& side = sides[ch];
         const auto& held = side.current;
-        // slew the knob without smoothing the oscillator driving it.
-        double g = held.g;
-        if (pitch_gain) {
-          g = std::min(.38, pitch_gain->gain(held.feedback) * (held.g / target.g));
-        }
+        const double g = clock.gain(held.feedback);
         out[ch] = side.step(points[ch], g, recovery, peak[ch]);
       }
       return out;

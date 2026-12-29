@@ -28,8 +28,11 @@ struct filter_audio {
   void process(auto& sides, cutoff_motion pitch, auto&& tune, auto&& step) const noexcept {
     visit([&](auto channels) {
       for (unsigned i = 0; i < left.size(); ++i) {
+        const bool moved = pitch.advance();
         if (pitch.connected()) {
           tune(pitch.tune(pitch.next()));
+        } else if (moved) {
+          tune(pitch.base);
         }
         for (unsigned ch = 0; ch < channels.size(); ++ch) {
           auto& x = channels[ch][i];
@@ -127,6 +130,7 @@ void resonate(
       }
       if (!awake) {
         // forget shared control history when the last channel goes to sleep.
+        pitch.settle();
         if constexpr (requires { filter.sleep(); }) {
           filter.sleep();
         }
@@ -178,6 +182,7 @@ std::array<double, n> oversample(
     source[ch] = filter.sides[ch].oversample.up(input[ch]);
   }
 
+  const bool moved = pitch.advance();
   const bool moving = pitch.connected();
   const auto movement = moving ? filter.modulator.up(pitch.next()) : window{};
 
@@ -187,8 +192,12 @@ std::array<double, n> oversample(
     for (unsigned ch = 0; ch < n; ++ch) {
       points[ch] = source[ch][phase];
     }
-    const std::optional<double> at =
-        moving ? std::optional{pitch.tune(movement[phase])} : std::nullopt;
+    std::optional<double> at;
+    if (moving) {
+      at = pitch.tune(movement[phase]);
+    } else if (moved && !phase) {
+      at = pitch.base;
+    }
     const auto result = step(points, at);
     for (unsigned ch = 0; ch < n; ++ch) {
       // mix at the circuit input's phase, before decimation.
