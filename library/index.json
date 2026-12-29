@@ -50,6 +50,7 @@
       "hold": 1550
     },
     "crowded": { "category": "Keys & chords", "style": "Layered pad" },
+    "finch": { "category": "Plucks & bells", "style": "Plucked string" },
     "bronze": { "category": "Plucks & bells", "style": "Mallets" },
     "thrum": { "category": "Plucks & bells", "style": "String pluck", "first": 48, "dock": "Strip", "hold": 920 },
     "ferro": { "category": "Plucks & bells", "style": "Tines", "first": 48, "dock": "Strip", "hold": 1050 },
@@ -112,6 +113,7 @@
     "sidecar": { "category": "Breakbeats", "style": "Funk", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "pinball": { "category": "Breakbeats", "style": "Electro", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "badPenny": { "category": "Breakbeats", "style": "Hip Hop", "pad": "n12", "dock": "Pattern", "velocity": 112 },
+    "rush": { "category": "Breakbeats", "style": "Jungle" },
     "canopy": { "category": "Breakbeats", "style": "Jungle", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "wiretap": { "category": "Breakbeats", "style": "Jungle", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "kingfisher": { "category": "Breakbeats", "style": "Jungle", "pad": "n12", "dock": "Pattern", "velocity": 112 },
