@@ -206,8 +206,11 @@ void reconstruct(
           const double band = signal::unit((stop - i * speed(offset + j)) / (stop - shoulder));
           return level(j) * signal::smoothstep(band);
         });
-      } else {
+      } else if (path) {
         add(level);
+      } else {
+        // keep a held note independent of the scan interpolator on wasm.
+        add([&](unsigned) { return base; });
       }
     }
     for (unsigned j = 0; j < n; ++j) {
