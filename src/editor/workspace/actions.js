@@ -126,7 +126,7 @@ function branch(m, split) {
       split ? 'Split harmonics' : 'Separate part',
       (p) => {
         if (split) return patchBranch.split(p, b, m, phases).id
-        patchBranch.separate(p, b, m)
+        patchBranch.separate(p, b, m, phases)
         return m.id
       },
       { phases }

@@ -156,6 +156,19 @@ void effect::widen(unsigned slot) noexcept {
   );
 }
 
+void effect::follow_filter(unsigned slot, const effect& prior) noexcept {
+  auto& next = states.get<filter_slot>(slot).current;
+  const auto& old = prior.states.get<filter_slot>(slot).current;
+
+  // a split keeps the tail in the original path. both branches must
+  // keep following the same controls, even partway through a ramp.
+  next.tuning = old.tuning;
+  if (const auto* svf = std::get_if<svf_state>(&old.circuit)) {
+    auto& stage = next.circuit.emplace<svf_state>(*svf);
+    stage.sides = {};
+  }
+}
+
 void effect::change_filter(unsigned slot, const effect& prior, module_view previous) noexcept {
   auto& next = states.get<filter_slot>(slot);
   const auto& old = prior.states.get<filter_slot>(slot);

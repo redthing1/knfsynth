@@ -85,8 +85,10 @@ test('Adding the second oscillator during held notes preserves oscillator phase 
   const upper = split(p, b, m, phases)
   voices[1].message({ type: 'program', patch: copy(p), phases })
   assert.ok(rms(...block(180)) < 1e-7)
-  separate(p, b, upper)
-  voices[1].message({ type: 'program', patch: copy(p) })
+  const filters = {}
+  const part = separate(p, b, upper, filters)
+  assert.deepEqual(filters, { [part.fx[0].id]: b.fx[0].id })
+  voices[1].message({ type: 'program', patch: copy(p), phases: filters })
   assert.ok(rms(...block(240)) < 1e-7)
 })
 

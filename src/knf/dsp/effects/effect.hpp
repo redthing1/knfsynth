@@ -107,6 +107,7 @@ public:
   void reset(unsigned slot) noexcept;
   void widen(unsigned slot) noexcept;
   void inherit(unsigned slot, effect& prior) noexcept;
+  void follow_filter(unsigned slot, const effect& prior) noexcept;
   void change_filter(unsigned slot, const effect& prior, module_view previous) noexcept;
   void process(
       unsigned slot, module_view, double key, double rate, const effect_block&

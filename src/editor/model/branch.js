@@ -1,7 +1,7 @@
 import { divideOutputs, mapOutputs } from './outlets.js'
-import { limits } from '../../knf/patch/catalog.js'
+import { filterEngines, limits } from '../../knf/patch/catalog.js'
 import { clean } from './compose.js'
-import { address, unique, groupMixer } from './patch.js'
+import { address, chainNodes, unique, groupMixer } from './patch.js'
 import { inputTree, outputsOf, pitchPairs } from './oscillators.js'
 import { restoreSources, localParts, paste } from './transfer.js'
 import { capture, internalWires } from './selection.js'
@@ -73,7 +73,7 @@ function split(p, b, m, phaseOrigins = {}) {
   return upper
 }
 
-function separate(p, b, m) {
+function separate(p, b, m, phaseOrigins = {}) {
   if (!available(p, b, m).move) throw Error('Keep at least one source on the original path')
   const nodes = connected(b, m)
   const movingIds = new Set(nodes.map((n) => n.id))
@@ -81,6 +81,10 @@ function separate(p, b, m) {
   delete settings.wires
   if (b.sends) settings.sends = b.sends.filter((s) => !s.from)
   const branch = paste(p, localParts(p, [settings]), b.pad, true)
+  const original = chainNodes(b.fx)
+  for (const [i, node] of chainNodes(branch.fx).entries()) {
+    if (filterEngines.includes(node.kind)) phaseOrigins[node.id] = original[i].id
+  }
   if (b.wires) {
     branch.wires = b.wires.filter((w) => movingIds.has(w.from))
     b.wires = b.wires.filter((w) => !movingIds.has(w.from))

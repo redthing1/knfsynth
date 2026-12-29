@@ -7,7 +7,9 @@
 namespace knf::player {
 namespace {
 
-bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noexcept {
+bool transfer_insert(
+    insert& to, insert* from, unsigned slot, auto previous, bool split = false
+) noexcept {
   if (!from || from->processor.size() != to.processor.size()) {
     to.reset(slot);
     return false;
@@ -15,6 +17,16 @@ bool transfer_insert(insert& to, insert* from, unsigned slot, auto previous) noe
 
   const auto old = from->controls.spec().kind();
   const auto next = to.controls.spec().kind();
+  if (split) {
+    to.reset(slot);
+    if (old == next && is_filter(next)) {
+      to.processor.follow_filter(slot, from->processor);
+      to.switches[slot].gain = from->switches[slot].gain;
+    }
+    // no signal history moved. start the new sends at their actual levels.
+    return false;
+  }
+
   // an edited branch may have acquired a ringing processor while it was off.
   to.switches[slot] = {from->switches[slot].gain, false};
   if (old == next) {
@@ -389,7 +401,9 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 
     transfer_copies(path, prior, notes);
     for (auto& effect : path.inserts) {
-      auto* old = previous(effect.controls.spec().id, before);
+      const auto id = effect.controls.spec().id;
+      const auto parent = origin_of(id);
+      auto* old = previous(parent, before);
       auto* prior = old ? old->processor : nullptr;
 
       for (unsigned i = 0; i < notes.size(); ++i) {
@@ -401,7 +415,8 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
             return from.controls.read(current, note.scope, note.controls, &trigger.local);
           };
           auto* live = prior && old->owner->can_resume(*prior, note.slot) ? prior : nullptr;
-          const bool inherited = transfer_insert(effect, live, note.slot, settings);
+          const bool inherited =
+              transfer_insert(effect, live, note.slot, settings, parent != id);
           if (inherited && path.timing[note.slot].stereo &&
               !old->owner->timing[note.slot].stereo) {
             effect.widen(note.slot);
