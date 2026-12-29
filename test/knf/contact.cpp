@@ -39,6 +39,9 @@ void check_stroke(double rate) {
   std::array<contact_source, 4> tapped;
   auto m = defaults(module_kind::contact);
   source_output complete, fragment;
+  trigger_events whole, split;
+  complete.events = &whole;
+  unsigned hits = 0;
   double peak = 0;
 
   for (unsigned block = 0; block < rate * .12; block += quantum) {
@@ -46,6 +49,7 @@ void check_stroke(double rate) {
     m[param::pitch] = std::round(12 * std::sin(block * .001));
     m[param::stretch] = block < quantum * 5 ? .74 : 1.043;
     const render_slice slice{rate, 261, block * 1000. / rate, quantum};
+    whole.clear();
     full.render(m, stroke_shape, slice, complete, 0);
 
     // live selection can change on a ringing note without changing the mix.
@@ -69,19 +73,32 @@ void check_stroke(double rate) {
 
     // an event elsewhere may end any host block. the noise and pressure
     // trajectories are still functions of the same physical clock.
+    auto expected = whole.read();
+    fragment.events = &split;
     for (unsigned j = 0; j < quantum; j += 13) {
       const unsigned n = std::min(quantum - j, 13u);
       const render_slice piece{
           rate, slice.hz, (block + j) * 1000. / rate, n, j, quantum - j - n
       };
+      split.clear();
       divided.render(m, stroke_shape, piece, fragment, 0);
+      for (const auto& event : split.read()) {
+        CHECK(!expected.empty());
+        CHECK(event.frame + j == expected.front().frame);
+        CHECK(event.strength == expected.front().strength);
+        expected = expected.subspan(1);
+        ++hits;
+      }
       for (unsigned k = 0; k < n; ++k) {
         const double value = complete.audio[k + j];
         CHECK(std::abs(fragment.audio[k] - value) < 1e-6);
         peak = std::max(peak, std::abs(value));
       }
     }
+    fragment.events = nullptr;
+    CHECK(expected.empty());
   }
+  CHECK(hits == stroke_shape.points.size());
   CHECK(peak > .1);
   CHECK(std::ranges::all_of(complete.audio, [](float value) { return value == 0; }));
 }

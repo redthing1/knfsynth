@@ -146,6 +146,7 @@ void side::settings(value data, module_spec& spec, node_id pad, overrides& edits
   check(
       spec.kind() == module_kind::part || !get(data, "preAmp"), "Amp position belongs to a part"
   );
+  check(spec.kind() == module_kind::take || !get(data, "triggerFrom"), "Invalid trigger input");
   for (const auto& info : ports(spec.kind())) {
     const auto item = get(data, info.key);
     if (!item && info.optional) {
@@ -247,6 +248,16 @@ void side::variants(node_id identity, value alternatives, const player::modulati
     }
     if (const auto driver = reference(get(data, "driver"), true)) {
       check(is_filter(kind) && source_in_part(driver), "Invalid saved filter input");
+    }
+    if (const auto from = reference(get(data, "triggerFrom"), true)) {
+      if (!check(from != identity && source_in_part(from), "Invalid saved trigger input")) {
+        return;
+      }
+      const auto& input = slots.at(from);
+      check(
+          input.kind == module_kind::contact || get(get(input.data, "variants"), "contact"),
+          "Invalid saved trigger input"
+      );
     }
     const auto outgoing = get(data, "outgoing");
     check(

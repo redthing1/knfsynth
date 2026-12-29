@@ -9,6 +9,8 @@
 #include "knf/dsp/sources/table_reader.hpp"
 #include "knf/dsp/trigger.hpp"
 
+#include <variant>
+
 namespace knf::dsp {
 
 enum class source_tap { full, detail, preview };
@@ -30,6 +32,7 @@ struct source_output {
 
   // the renderer supplies a separate filter history only for a member tap.
   member_audition* member{};
+  trigger_events* events{};
 };
 
 struct source_mix {
@@ -61,6 +64,7 @@ struct source_input {
   // between resets, even in a block with no events.
   std::array<double, quantum> remaining;
   bool synced{};
+  std::span<const trigger_event> events{};
 
   void clear(unsigned n) noexcept;
   void add(
@@ -102,7 +106,7 @@ struct field_source {
 struct sample_source {
   struct grain {
     double phase{}, increment{}, position{}, gain{}, pan{}, cursor{};
-    double rise{}, fall{};
+    double rise{}, fall{}, strength{};
 
     static double peak(double size_ms, double skew) noexcept {
       // Even a sharp edge keeps half a millisecond of fade.
@@ -116,17 +120,43 @@ struct sample_source {
     }
   };
 
-  std::array<grain, 8> grains{};
-  unsigned count{};
+  struct grain_player {
+    static constexpr unsigned trigger_limit = 8;
+    std::array<grain, limits::contacts> grains{};
+    unsigned count{};
+    double launch{};
+    trigger edge;
+    trigger::meter peaks;
+    unsigned gate{};
+    playback_cursor play;
+
+    double render(
+        const control_values&,
+        const recording&,
+        const render_slice&,
+        noise_random&,
+        source_output&,
+        std::span<const trigger_event>
+    ) noexcept;
+  };
+
+private:
+  // a note has only one reader. the grain bank and orbit spectrum share storage.
+  std::variant<playback_cursor, grain_player, sample_orbit> reader;
   noise_random random;
-  double launch{};
-  trigger edge;
-  trigger::meter peaks;
-  unsigned gate{};
-  playback_cursor play;
   node_id file{};
-  sample_orbit orbit;
-  unsigned reader{};
+
+  template <class Mode> Mode& select() noexcept {
+    if (auto* active = std::get_if<Mode>(&reader)) {
+      return *active;
+    }
+    return reader.emplace<Mode>();
+  }
+
+public:
+  grain_player* active_grains() noexcept {
+    return std::get_if<grain_player>(&reader);
+  }
 
   void reset(phase_mode, unsigned seed) noexcept {
     *this = {};
@@ -138,7 +168,8 @@ struct sample_source {
       const recording&,
       const render_slice&,
       sample_orbit::scan&,
-      source_output&
+      source_output&,
+      std::span<const trigger_event> events = {}
   ) noexcept;
 };
 

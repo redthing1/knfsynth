@@ -13,6 +13,8 @@ struct generator {
   node_id follows{}; // zero tunes from the played note
   std::optional<node_id> band_output{}; // absent follows output, zero goes straight to the amp
   bool parked_oscillator{};
+  node_id trigger_from{};
+  bool parked_contact{};
 };
 
 struct audio_wire {

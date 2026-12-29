@@ -2,17 +2,57 @@
 
 #include "knf/patch/catalog.hpp"
 #include <algorithm>
+#include <array>
 #include <cstdint>
+#include <span>
 
 namespace knf::dsp {
+
+struct trigger_event {
+  unsigned frame;
+  float strength;
+};
+
+// one voice, one render slice. keep simultaneous events distinct and stable
+// even when the player draws the rows out of time order.
+class trigger_events {
+  std::array<trigger_event, limits::contacts> events;
+  unsigned count{};
+
+public:
+  void clear() noexcept {
+    count = 0;
+  }
+
+  void add(unsigned frame, double strength) noexcept {
+    if (strength <= 0 || count == events.size()) {
+      return;
+    }
+    unsigned slot = count++;
+    while (slot && events[slot - 1].frame > frame) {
+      events[slot] = events[slot - 1];
+      --slot;
+    }
+    events[slot] = {frame, float(strength)};
+  }
+
+  std::span<const trigger_event> read() const noexcept {
+    return std::span(events).first(count);
+  }
+};
+
 struct trigger {
   struct meter {
     double peak{};
     bool fired{};
 
-    void observe(const control_values& m, bool hit) noexcept {
-      peak = std::max(peak, input(m) * .01);
+    void observe(double strength, bool hit) noexcept {
+      peak = std::max(peak, strength);
       fired |= hit;
+    }
+
+    void observe(const control_values& m, bool hit) noexcept {
+      observe(input(m) * .01, hit);
     }
   };
 

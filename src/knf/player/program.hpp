@@ -53,6 +53,8 @@ struct source {
   target controls;
   std::vector<oscillator_output> outputs;
   bool receives = false;
+  bool emits_triggers{};
+  std::optional<unsigned> trigger_from;
   source_route output, band;
   bool can_split{};
   std::vector<dsp::source_copy> copies;
@@ -176,7 +178,7 @@ struct path {
   std::vector<part_memory> movements;
   std::array<part_timing, limits::voices> timing{};
   std::vector<source> sources;
-  std::vector<pitch_link> tuning;
+  std::vector<source_link> tuning;
   input_layout inputs;
   unsigned taps{}, amp_index{};
   bool stereo_inserts{};

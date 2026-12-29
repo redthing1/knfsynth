@@ -237,6 +237,10 @@ bool program::build_path(part& layer) {
     }
   }
 
+  for (const auto& link : plan.triggers) {
+    result.sources[link.from].emits_triggers = true;
+    result.sources[link.to].trigger_from = link.from;
+  }
   return build_outputs(layer, result) && build_chain(layer.inserts, &result);
 }
 

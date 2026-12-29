@@ -1,0 +1,161 @@
+'use strict'
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { play } = require('./support/stereo.cjs')
+const { renderNote } = require('./setup.cjs')
+const { build } = require('../../src/editor/model/create.js')
+const { addPad, addPart, addSource, replace } = require('../../src/editor/model/compose.js')
+const { media, validate } = require('../../src/editor/model/material.js')
+const { contact } = require('../../src/editor/model/contact.js')
+const { addWire } = require('../../src/editor/model/oscillators.js')
+const { contactLaunch, grainRead, limits } = require('../../src/knf/patch/catalog.js')
+
+const flat = media.fromSamples(new Float32Array(4801).fill(0.25), 48000, 'Flat')
+const point = (at, level) => ({ ...contact.make(), at, level })
+
+function pair(contacts, device) {
+  const p = build('Touch', device)
+  const pad = device === 'Drum' ? addPad(p, 'Skin', 48).id : ''
+  const b = addPart(
+    p,
+    'take',
+    'Cut',
+    pad,
+    {
+      asset: { id: flat },
+      clock: grainRead,
+      gate: contactLaunch,
+      seek: 50,
+      size: 5,
+      skew: 10,
+      spray: 0
+    },
+    { a: 0.1, s: 100 }
+  )
+  // the listener precedes its silent driver in the editor.
+  const take = b.sources[0]
+  const hand = addSource(p, b, 'contact', { contacts, level: 0 })
+  take.triggerFrom = hand.id
+  return { p, b, hand, take }
+}
+
+test('Unsorted contacts land at sample offsets with their own accents', () => {
+  const { p, take, hand } = pair([point(11.33, -20), point(1.32, 80), point(5, 0)])
+  hand.stretch = 1.5
+  const first = Math.ceil(1.32 * 1.5 * 48)
+  const next = Math.ceil(11.33 * 1.5 * 48)
+  const { samples, info } = play(p, take)(1100)
+  assert.equal(samples.findIndex(Boolean), first + 1)
+  assert.ok(samples.slice(first + 241, next + 1).every((v) => v === 0))
+  assert.ok(Math.abs(samples[next + 24] / samples[first + 24] - 0.25) < 1e-5)
+  const meter = info().levels[take.id]
+  assert.ok(Math.abs(meter.input - 0.8) < 1e-6)
+  assert.equal(meter.output, 1)
+})
+
+test('A dense drawing can launch every grain, even at the same frame', () => {
+  const points = Array.from({ length: limits.contacts }, (_, i) => point(i % 2 ? 0 : 0.5, 50))
+  const { p, b, take, hand } = pair(points)
+  const other = addSource(p, b, 'take', {
+    asset: take.asset,
+    clock: grainRead,
+    gate: contactLaunch,
+    triggerFrom: hand.id
+  })
+  const run = play(p)
+  const info = run(32).info()
+  for (const id of [take.id, other.id]) assert.equal(info.grains[id].length, 2 * limits.contacts)
+  assert.equal(run(96).info().levels[take.id].output, 0)
+  hand.on = 0
+  assert.ok(play(p)(512).samples.every((v) => v === 0))
+})
+
+test('One trigger connection follows the drawing and launch choice on each stroke', () => {
+  const { p, b, take, hand } = pair([point(1, 80)], 'Drum')
+  const pad = b.pad
+  take.gate = 2
+  p.local[pad + 'B'] = {
+    [take.id + '.gate']: contactLaunch,
+    [hand.id + '.contacts']: [point(4, 20)],
+    [hand.id + '.stretch']: 2
+  }
+  const playStroke = (alt) => renderNote(p, { keys: [48], frames: 512, pad, alt })
+  assert.equal(playStroke(false).findIndex(Boolean), 1)
+  assert.equal(playStroke(true).findIndex(Boolean), 385)
+  delete take.triggerFrom
+  assert.ok(playStroke(true).every((v) => v === 0))
+})
+
+test('Only another Contact in the same part can supply grain triggers', () => {
+  const { p, b, take, hand } = pair([point(1, 50)])
+  const foreign = addPart(p, 'contact').sources[0]
+  const wrong = addSource(p, b, 'noise')
+  for (const id of [take.id, foreign.id, wrong.id, p.main.id, 'n999', 2]) {
+    take.triggerFrom = id
+    assert.throws(() => validate(p))
+  }
+  take.triggerFrom = hand.id
+  hand.triggerFrom = take.id
+  assert.throws(() => validate(p))
+  delete hand.triggerFrom
+  validate(p)
+})
+
+test('A muted driver cannot inherit events from another part or stroke', () => {
+  const { p, b, take, hand } = pair([point(2, 76)], 'Drum')
+  const pad = b.pad
+  const second = addPart(p, 'take', 'Rim', pad, {
+    asset: take.asset,
+    clock: grainRead,
+    gate: contactLaunch
+  })
+  const other = second.sources[0]
+  const muted = addSource(p, second, 'contact', { level: 0, on: 0, contacts: [point(3, 15)] })
+  other.triggerFrom = muted.id
+  p.local[pad + 'B'] = { [hand.id + '.on']: 0 }
+  const both = (m) => {
+    const run = play(p, m)
+    run(0).post({ type: 'on', id: 'other', key: 48, pad, alt: true, v: 90 })
+    return run(512).samples
+  }
+  const one = play(p, take)(512).samples
+  assert.ok(one.some(Boolean))
+  assert.deepEqual(both(take), one)
+  assert.ok(both(other).every((v) => v === 0))
+  muted.on = 1
+  assert.equal(both(other).findIndex(Boolean), 145)
+})
+
+test('Redrawing a ringing hit affects the next strike, while Touch stays live', () => {
+  const { p, take, hand } = pair([point(5, 70)])
+  const run = play(p, take)
+  const { post } = run(96)
+  const change = (key, value) => post({ type: 'panel', changes: [{ id: hand.id, key, value }] })
+  change('contacts', [point(1, -40)])
+  change('touch', -90)
+  const sounding = run(512)
+  assert.equal(sounding.samples.findIndex(Boolean), 145)
+  assert.ok(sounding.info().levels[take.id].input < 0.65)
+  change('touch', 0)
+  post({ type: 'on', id: 'next', key: 48, v: 112 })
+  const second = run(384)
+  assert.equal(second.samples.findIndex(Boolean), 49)
+  assert.ok(Math.abs(second.info().levels[take.id].input - 0.4) < 1e-6)
+})
+
+test('A parked oscillator can feed the opposite way without creating an audio cycle', () => {
+  const { p, b, take, hand } = pair([point(2, 80)])
+  replace(p, hand, 'osc')
+  replace(p, take, 'osc')
+  addWire(p, b, take, hand)
+  validate(p)
+  const saved = take.variants.take
+  saved.triggerFrom = take.id
+  assert.throws(() => validate(p))
+  saved.triggerFrom = hand.id
+  replace(p, take, 'take')
+  replace(p, hand, 'contact')
+  const restored = media.open(media.pack(p)).patch
+  assert.equal(restored.parts[0].sources[0].triggerFrom, hand.id)
+  assert.equal(play(restored, take)(128).samples.findIndex(Boolean), 97)
+})

@@ -82,51 +82,62 @@ double sample_source::render(
     const recording& sample,
     const render_slice& slice,
     sample_orbit::scan& shared,
-    source_output& out
+    source_output& out,
+    std::span<const trigger_event> events
 ) noexcept {
   if (sample.audio.size() < 2) {
     std::fill_n(out.audio.begin(), slice.frames, 0);
-    count = 0;
+    reader.emplace<playback_cursor>();
     return -1;
   }
-  const unsigned mode = m.clock() < catalog::grain_read ? 0 : unsigned(m.clock());
-  if (file != sample.id || reader != mode) {
-    file = sample.id;
-    if (reader == catalog::orbit_read && mode != reader) {
-      orbit = {};
-    }
-    reader = mode;
-    play = {};
-    count = 0;
-  }
-  if (mode == catalog::orbit_read) {
+
+  if (m.clock() == catalog::orbit_read) {
     const auto window = orbit_window::from(m, sample.audio.size(), sample.rate);
     const auto hz = sample_hz(m, slice.hz);
+    auto& orbit = select<sample_orbit>();
     orbit.render(sample, window, hz, slice, shared, std::span(out.audio).first(slice.frames));
     return window.centre;
   }
 
-  const cut region(m, sample, slice);
-  if (!mode) {
-    return play_cut(play, region, m.clock(), slice, out.audio);
+  if (file != sample.id) {
+    file = sample.id;
+    reader.emplace<playback_cursor>();
   }
+  if (m.clock() == catalog::grain_read) {
+    return select<grain_player>().render(m, sample, slice, random, out, events);
+  }
+  const cut region(m, sample, slice);
+  return play_cut(select<playback_cursor>(), region, m.clock(), slice, out.audio);
+}
 
+double sample_source::grain_player::render(
+    const control_values& m,
+    const recording& sample,
+    const render_slice& slice,
+    noise_random& random,
+    source_output& out,
+    std::span<const trigger_event> events
+) noexcept {
+  const cut region(m, sample, slice);
   const bool cloud = m.gate() == 0;
   const bool strike = m.gate() == 2;
+  const bool contacts = m.gate() == catalog::contact_launch;
+  const auto capacity = contacts ? grains.size() : trigger_limit;
   const double frames = m.size() * .001 * slice.rate;
   const double scan = strike ? 0 : m.speed() * sample.rate / slice.rate;
   const double spray = std::min(.5 * region.span, m.spray() * .001 * sample.rate);
   const double density = cloud ? m.density() : 0;
   const double home = m.seek() * .01 * (region.span - 1);
   const auto head = [&] { return region.wrap(home + play.position); };
-  const auto start = [&](double phase) {
-    if (count == grains.size()) {
+  const auto start = [&](double phase, double strength = 1) {
+    if (count >= capacity) {
       return;
     }
     auto& g = grains[count++];
     g.phase = phase;
     g.increment = 1 / frames;
     g.gain = 2 / std::max(2., density);
+    g.strength = strength;
     g.pan = random.next();
     // Symmetric windows at integer overlap can reconstruct the dry cut.
     const double peak = cloud ? .5 : grain::peak(m.size(), m.skew());
@@ -156,14 +167,23 @@ double sample_source::render(
     }
   }
   if (gate == 1) {
-    const bool fire = edge.crosses(m, slice.frame, slice.rate) && count < grains.size();
+    const bool fire = edge.crosses(m, slice.frame, slice.rate) && count < capacity;
     peaks.observe(m, fire);
     if (fire) {
       start(0);
     }
   }
+  if (!contacts) {
+    events = {};
+  }
   out.stereo = m.spread() != 0;
   for (unsigned i = 0; i < slice.frames; ++i) {
+    while (!events.empty() && events.front().frame == i) {
+      const auto strength = events.front().strength;
+      peaks.observe(strength, count < capacity);
+      start(0, strength);
+      events = events.subspan(1);
+    }
     if (launch >= 1) {
       launch -= 1;
       start(0);
@@ -173,7 +193,8 @@ double sample_source::render(
       auto& g = grains[j];
       const double envelope = signal::sine(g.window_phase() * .5);
       const double weight = envelope * envelope * g.gain;
-      const double value = region.read(region.wrap(g.position), g.cursor) * weight;
+      // crossfade the windows, preserving the played accents even above unity.
+      const double value = region.read(region.wrap(g.position), g.cursor) * weight * g.strength;
       sum += weight;
       mono += value;
       side += g.pan * value;

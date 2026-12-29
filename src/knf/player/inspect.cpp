@@ -154,13 +154,14 @@ void show_layer(
     if (cursor >= 0) {
       sink.cursor(m.id, cursor);
       if (m.kind() == module_kind::take) {
-        auto& sample = source.voices.sample(note.slot);
-        if (sample.count) {
-          sink.grains(m.id, std::span(sample.grains).first(sample.count));
-        }
-        if (values.clock() == catalog::grain_read && sample.gate == 1) {
-          const auto meter = std::exchange(sample.peaks, {});
-          sink.levels(m.id, meter.peak, meter.fired ? 1 : 0);
+        if (auto* player = source.voices.sample(note.slot).active_grains()) {
+          if (player->count) {
+            sink.grains(m.id, std::span(player->grains).first(player->count));
+          }
+          if (player->gate == 1 || player->gate == catalog::contact_launch) {
+            const auto meter = std::exchange(player->peaks, {});
+            sink.levels(m.id, meter.peak, meter.fired ? 1 : 0);
+          }
         }
       }
       if (m.kind() == module_kind::bank &&

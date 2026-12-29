@@ -29,7 +29,7 @@ class contact_source {
   struct tap {
     contact_point point;
     double phase{}, grain{}, level{}, touch{};
-    bool active{};
+    bool active{}, pending{};
   };
 
   std::array<tap, limits::contacts> taps{};
@@ -41,7 +41,7 @@ class contact_source {
     return offset + double(frames) * interval;
   }
 
-  void strike(const contact_pattern&, unsigned noise_seed, double at) noexcept;
+  void strike(const contact_pattern&, unsigned noise_seed, double at, double step) noexcept;
   void render_tap(
       tap&, const contact_controls&, const render_slice&, source_output&, bool listen
   ) noexcept;

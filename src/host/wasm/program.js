@@ -10,6 +10,10 @@ function programEncoder(prepare) {
   let previous = new Map()
 
   return (patch, restart) => {
+    const triggers = new Set()
+    for (const part of patch.parts)
+      for (const source of part.sources) if (source.triggerFrom) triggers.add(source.triggerFrom)
+
     const current = new Map()
     const drawings = []
     const batches = []
@@ -57,9 +61,13 @@ function programEncoder(prepare) {
     function live(key, value) {
       if (key === 'views' || key === 'automation') return
       if (key === 'variants') {
-        // A dormant output still owns the assignments attached to its slot.
+        // a dormant output still owns its connections. keep the contact
+        // model only when a live sample refers to it.
         const ports = Object.entries(value).filter(
-          ([kind]) => motionOutputs[kind] || (!canDrive(this) && oscillators.includes(kind))
+          ([kind]) =>
+            motionOutputs[kind] ||
+            (kind === 'contact' && triggers.has(this.id)) ||
+            (!canDrive(this) && oscillators.includes(kind))
         )
         return ports.length ? Object.fromEntries(ports) : undefined
       }

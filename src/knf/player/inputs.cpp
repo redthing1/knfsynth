@@ -65,7 +65,15 @@ bool renderer::generate(
     slice.hz = settings[i].reference;
     const bool tapped = listen.probe == node.controls.spec().id && model.values.on();
     const auto outlet = tapped ? listen.outlet : 0;
-    const auto* input = node.receives ? &links[i] : nullptr;
+    if (node.trigger_from) {
+      links[i].events = triggers[*node.trigger_from].read();
+    }
+    const auto* input = node.receives || node.trigger_from ? &links[i] : nullptr;
+    buffer.events = node.emits_triggers ? &triggers[i] : nullptr;
+    if (buffer.events) {
+      buffer.events->clear();
+    }
+
     const auto& main = node.output;
     const auto& band = node.band;
     const bool move_main = !inputs.empty() && main.moving(note.start, slice.frame, slice.rate);

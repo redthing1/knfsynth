@@ -55,6 +55,7 @@ import {
   resonanceOnset,
   vowelType,
   grainRead,
+  contactLaunch,
   orbitRead,
   kinds,
   fields as ports,
@@ -198,6 +199,7 @@ ${Object.entries(contactPoint)
   .join(',\n')}
 };
 inline constexpr unsigned grain_read = ${grainRead};
+inline constexpr unsigned contact_launch = ${contactLaunch};
 inline constexpr unsigned orbit_read = ${orbitRead};
 inline constexpr int vowel_type = ${vowelType};
 inline constexpr double resonance_onset = ${resonanceOnset};

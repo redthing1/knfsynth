@@ -9,6 +9,7 @@ void source_input::clear(unsigned n) noexcept {
   std::fill_n(ring.begin(), n, 1);
 
   synced = false;
+  events = {};
   std::fill_n(sync.begin(), n, 0);
   std::fill_n(remaining.begin(), n, 0);
 }
@@ -231,7 +232,8 @@ void source_voices::render(
         cursor = bank.render(m, drawing_as<partial_bank>(shape), slice, out, outlet);
       },
       [&](sample_source& sample) {
-        cursor = sample.render(m, drawing_as<recording>(shape), slice, *orbit, out);
+        const auto events = input ? input->events : std::span<const trigger_event>{};
+        cursor = sample.render(m, drawing_as<recording>(shape), slice, *orbit, out, events);
       }
   );
 }

@@ -145,6 +145,9 @@ void side::layers(value data, patch& sound) {
       source.output = reference(get(src, "output"), true);
       source.follows = reference(get(src, "follows"), true);
       source.parked_oscillator = parked(src, is_oscillator);
+      source.trigger_from = reference(get(src, "triggerFrom"), true);
+      source.parked_contact =
+          parked(src, [](module_kind k) { return k == module_kind::contact; });
       if (const auto band = get(src, "bandOutput")) {
         source.band_output = reference(band, true);
       }

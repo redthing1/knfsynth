@@ -264,6 +264,8 @@ const driveWeights = [76, 0, -18, 0, 6, 0, 0, 0]
 export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
 
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
+const grainLaunches = ['Cloud', 'Trigger', 'At strike', 'Contacts']
+export const contactLaunch = grainLaunches.indexOf('Contacts')
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
 export const grainFields = [
@@ -531,7 +533,7 @@ const defs = {
     fade: ms('Fade', 0.5, 80),
     ...sourceLevel(100),
     clock: choice('Read', sampleReaders),
-    gate: choice('Launch', ['Cloud', 'Trigger', 'At strike']),
+    gate: choice('Launch', grainLaunches),
     ...triggerInput,
     skew: { ...range('Peak', 8), detents: [50], hint: 'Where the grain is loudest' },
     seek: range('Position', 25),

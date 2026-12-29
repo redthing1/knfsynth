@@ -88,7 +88,6 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
   auto& order = plan.audio;
   order.reserve(sources.size());
   mask ready;
-  std::array<unsigned, limits::chain> position{};
   while (order.size() < sources.size()) {
     unsigned i = 0;
     while (i < sources.size() && (ready[i] || (inputs[i] & ~ready).any())) {
@@ -99,8 +98,37 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
     }
 
     ready[i] = true;
-    position[i] = unsigned(order.size());
     order.push_back({&sources[i], {}});
+  }
+
+  // a live contact cannot also be an oscillator. order its events before the
+  // receiver without imposing a cycle on a parked oscillator's audio wires.
+  if (std::ranges::any_of(sources, &generator::trigger_from)) {
+    std::stable_partition(order.begin(), order.end(), [](const auto& entry) {
+      return entry.node->module.kind() == module_kind::contact;
+    });
+  }
+
+  std::array<unsigned, limits::chain> position{};
+  for (unsigned i = 0; i < order.size(); ++i) {
+    position[order[i].node - sources.data()] = i;
+  }
+
+  for (unsigned to = 0; to < order.size(); ++to) {
+    const auto& node = *order[to].node;
+    if (!node.trigger_from) {
+      continue;
+    }
+    const auto from = index(node.trigger_from);
+    if (node.module.kind() != module_kind::take || from == sources.size() ||
+        node.trigger_from == node.module.id) {
+      return {};
+    }
+    if (sources[from].module.kind() == module_kind::contact) {
+      plan.triggers.push_back({position[from], to});
+    } else if (!sources[from].parked_contact) {
+      return {};
+    }
   }
 
   for (auto& wire : wires) {
@@ -124,7 +152,7 @@ source_plan wire_sources(std::span<generator> sources, std::span<audio_wire> wir
 }
 
 void tune_sources(
-    std::span<const pitch_link> links, std::span<source_parameters> sources
+    std::span<const source_link> links, std::span<source_parameters> sources
 ) noexcept {
   for (const auto& link : links) {
     const auto& parent = sources[link.from];

@@ -18,13 +18,13 @@ struct wired_source {
 
 // pitch is a control dependency. a follower may supply audio to the
 // oscillator it follows, so tuning and audio each have their own order.
-struct pitch_link {
+struct source_link {
   unsigned from, to;
 };
 
 struct source_plan {
   std::vector<wired_source> audio;
-  std::vector<pitch_link> pitch;
+  std::vector<source_link> pitch, triggers;
 };
 
 source_plan wire_sources(std::span<generator>, std::span<audio_wire>);
@@ -34,6 +34,6 @@ struct source_parameters {
   double reference;
 };
 
-void tune_sources(std::span<const pitch_link>, std::span<source_parameters>) noexcept;
+void tune_sources(std::span<const source_link>, std::span<source_parameters>) noexcept;
 
 } // namespace knf::player

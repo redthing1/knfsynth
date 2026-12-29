@@ -144,7 +144,7 @@ double contact_shape::cycles(double elapsed_ms) const noexcept {
 // strike geometry belongs to this hit. changing a drawing or the noise
 // seed mid-roll leaves older tails intact. touch, timing and pitch stay live.
 void contact_source::strike(
-    const contact_pattern& pattern, unsigned noise_seed, double at
+    const contact_pattern& pattern, unsigned noise_seed, double at, double step
 ) noexcept {
   size = unsigned(pattern.points.size());
   seed = noise_seed;
@@ -155,6 +155,8 @@ void contact_source::strike(
   for (unsigned i = 0; i < size; ++i) {
     const auto& point = pattern.points[i];
     taps[i] = {point};
+    // waking a source in a ringing note must not replay earlier strikes.
+    taps[i].pending = point.at > at - step;
     end = std::max(end, point.at + point.rise + point.decay);
   }
 }
@@ -182,6 +184,12 @@ void contact_source::render_tap(
   }
 
   contact_shape shape(point, controls, slice.rate);
+  if (state.pending) {
+    state.pending = false;
+    if (out.events) {
+      out.events->add(first, std::abs(shape.level));
+    }
+  }
   const unsigned stop = sample_at(shape.rise + shape.decay - start);
   if (stop <= first) {
     state.active = false;
@@ -236,14 +244,14 @@ double contact_source::render(
 
   const contact_controls controls(m, slice.hz, slice.duration);
   const double time = controls.time;
+  const double step = 1000. / (slice.rate * time);
   if (std::abs(expected - slice.age_ms) > .1) {
-    strike(pattern, unsigned(m.seed()), slice.age_ms / time);
+    strike(pattern, unsigned(m.seed()), slice.age_ms / time, step);
   }
   expected = slice.age_ms + slice.frames * 1000. / slice.rate;
 
   // count integral samples while time is steady. the next slope starts
   // at the current position, even on a host block boundary.
-  const double step = 1000. / (slice.rate * time);
   if (step != interval) {
     offset = position();
     frames = 0;
