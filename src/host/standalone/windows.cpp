@@ -1,6 +1,8 @@
 #include "host/standalone/application.hpp"
 
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
 
 #include <shellapi.h>
@@ -66,12 +68,15 @@ int run(HINSTANCE instance, int show) {
     return 1;
   }
 
-  WNDCLASSW wc{};
+  WNDCLASSEXW wc{};
+  wc.cbSize = sizeof(wc);
   wc.lpfnWndProc = procedure;
   wc.hInstance = instance;
+  // Windows selects the small icon from the same multi-size resource.
+  wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
   wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
   wc.lpszClassName = L"KNF";
-  if (!RegisterClassW(&wc)) {
+  if (!RegisterClassExW(&wc)) {
     return 1;
   }
   const auto size = outer_size({}, GetDpiForSystem());
@@ -123,6 +128,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) try {
   CoUninitialize();
   return result;
 } catch (...) {
+
   MessageBoxW(nullptr, L"KNF could not start.", L"KNF", MB_ICONERROR);
   return 1;
 }

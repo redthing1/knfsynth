@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=KNF
+Exec="@CMAKE_INSTALL_PREFIX@/bin/KNF" %f
+Icon=@app_id@
+StartupWMClass=KNF
+Categories=AudioVideo;Audio;Music;Midi;

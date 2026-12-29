@@ -107,6 +107,9 @@ int main(int argc, char** argv) try {
   @autoreleasepool {
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    if (NSImage* icon = [NSImage imageNamed:@"KNF.icns"]) {
+      NSApp.applicationIconImage = icon;
+    }
     install_menus();
     auto* delegate = [KNFApplication new];
     NSApp.delegate = delegate;
