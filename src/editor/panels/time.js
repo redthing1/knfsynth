@@ -153,12 +153,11 @@ function track(m, b) {
       return { p, original, k: near?.[0] <= 14 ? near[1] : 'delay' }
     },
     (q, { original, k }) => {
-      const scale = q.ev.shiftKey ? 0.1 : 1
-      const dx = q.dx * scale * v.zoom
+      const { dx, dy } = q.travel(k === 'd' ? undefined : 'x')
       const key = k === 'delay' ? 'wait' : k
       const factor = k === 'delay' ? 1 : original.factor
-      s.update(m, key, (original[key] + dx) / factor)
-      if (k === 'd') s.update(m, 's', original.s - (q.dy * scale) / 0.0082)
+      s.update(m, key, (original[key] + dx * v.zoom) / factor)
+      if (k === 'd') s.update(m, 's', original.s - dy / 0.0082)
       viewRead((b?.name || m.name) + ' · ' + param(m, key).name, ms(val(m, key) * factor))
     }
   )

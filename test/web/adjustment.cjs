@@ -1,8 +1,19 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { defs, contactPoint, routeDepth } = require('../../src/knf/patch/catalog.js')
-const { adjustment } = require('../../src/editor/fabric/adjustment.js')
+const { adjustment, relativeMotion } = require('../../src/editor/fabric/adjustment.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
+
+test('plot travel changes speed without rescaling the previous gesture', () => {
+  const move = relativeMotion()
+  assert.equal(move(40, 10, false).dx, 40)
+  assert.equal(move(40, 10, true).dx, 40)
+  assert.equal(move(50, 20, true).dy, 11)
+  assert.equal(move(60, 20, false).dx, 51)
+  assert.equal(move(60, 30, false, -40).dy, 12)
+  assert.equal(move(60, 40, false, -25).dy, 13)
+  assert.equal(move(60, 50, false, -12).dy, 23)
+})
 
 test('a ratio drag walks intervals, ignores a wobble and can retrace a custom tuning', () => {
   const p = new Parameter(defs.osc.ratio)

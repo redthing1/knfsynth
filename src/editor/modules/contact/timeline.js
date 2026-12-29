@@ -78,7 +78,7 @@ function gesture(m, g, i, axis, geometry) {
       if (!selected(m).includes(i)) select(m, i)
       axis.hold = true
       const origin = capture(points(m), selected(m))
-      return { origin, mode: mode(q), fine: q.ev.shiftKey }
+      return { origin, mode: mode(q) }
     },
     (q, held) => {
       const offset = travel(q, held)

@@ -146,13 +146,13 @@ function gestures(plot, m) {
     (q) => (q.ev.target.closest('.loop-anchor') ? { loop: true } : hit(m, q)),
     (q, { loop, node, segment }) => {
       if (loop) return setLoop(m, contour.nearestLoop(m.line, q.x / heldWidth(m)))
-      const scale = q.ev.shiftKey ? 0.1 : 1
+      const { dx, dy, fine } = q.travel(node ? undefined : 'y')
       if (node) {
-        let at = node.at + (q.dx * scale) / width(m, node.section)
-        if (node.section === 'held' && !q.ev.shiftKey && Math.abs(q.dx * q.w) > 1)
+        let at = node.at + dx / width(m, node.section)
+        if (node.section === 'held' && !fine && Math.abs(q.dx * q.w) > 1)
           at = contour.snap(m, at, q.w * heldWidth(m))
         at = clamp(at, node.min, node.max)
-        const level = clamp(node.level - (q.dy * scale) / 0.82)
+        const level = clamp(node.level - dy / 0.82)
         const current = contour.point(m, node.section, node.index)
         if (current.at === at && current.level === level) return
         edit((line) => contour.move(line, node, at, level))
@@ -164,7 +164,7 @@ function gestures(plot, m) {
             '%'
         )
       } else {
-        const bend = clamp(segment.bend - q.dy * scale * 180, -100, 100)
+        const bend = clamp(segment.bend - dy * 180, -100, 100)
         if ((m.line[segment.section][segment.index].bend ?? 0) === bend) return
         edit((line) => {
           line[segment.section][segment.index].bend = bend

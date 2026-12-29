@@ -38,10 +38,10 @@ export function travel(q, held) {
   const y = Math.abs(q.dy * q.h)
   if (!held.moved && Math.hypot(x, y) < 2) return
   held.moved = true
-  const fine = held.fine ? 0.1 : 1
+  const { dx, dy } = q.travel()
   return {
-    dx: x < Math.min(4, 0.2 * y) ? 0 : q.dx * fine,
-    dy: y < Math.min(4, 0.2 * x) ? 0 : q.dy * fine
+    dx: x < Math.min(4, 0.2 * y) ? 0 : dx,
+    dy: y < Math.min(4, 0.2 * x) ? 0 : dy
   }
 }
 

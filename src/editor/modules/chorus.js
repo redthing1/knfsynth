@@ -49,8 +49,9 @@ export function chorus(m) {
     'Chorus sweep',
     () => ({ start: val(m, 'time'), depth: val(m, 'depth'), scale: (ruler * 360) / width }),
     (p, from) => {
-      editor.session.update(m, 'time', from.start + p.dx * from.scale)
-      editor.session.update(m, 'depth', from.depth - p.dy * defs.chorus.depth.max)
+      const { dx, dy } = p.travel()
+      editor.session.update(m, 'time', from.start + dx * from.scale)
+      editor.session.update(m, 'depth', from.depth - dy * defs.chorus.depth.max)
     }
   )
   return plot

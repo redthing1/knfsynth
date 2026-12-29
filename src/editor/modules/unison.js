@@ -132,11 +132,11 @@ function gesture(plot, m, drawing) {
       return { voice, size, offset, inner, range: settings.detune }
     },
     (q, { voice, size, offset, inner, range }) => {
-      if (voice && !q.dx && !q.dy) return
+      const move = q.travel()
+      if (voice && !move.stepX && !move.stepY) return
       if (val(m, 'unison') === 1) editor.session.update(m, 'unison', 3)
-      const scale = q.ev.shiftKey ? 0.1 : 1
-      const dx = (q.dx * scale) / xRadius,
-        dy = (-q.dy * scale) / yRadius
+      const dx = move.dx / xRadius,
+        dy = -move.dy / yRadius
       const x = size?.pan ? (voice.pan + dx) / size.pan : (q.x - 0.5) / xRadius
       const y = size?.cents ? height(voice.cents, range) + dy : (0.5 - q.y) / yRadius
       const width = quantize('stereo', Math.abs(x) * 100 + offset.stereo)
@@ -145,8 +145,8 @@ function gesture(plot, m, drawing) {
         ? math.unisonSpacing(Math.abs(size.pan), (y * Math.sign(size.cents)) / extent(range))
         : cents(Math.abs(y)) / Math.abs(size?.cents || 1)
       const tune = quantize(key, pitch + offset[key])
-      if (q.dx || !voice) editor.session.update(m, 'stereo', width)
-      if (q.dy || !voice) editor.session.update(m, key, tune)
+      if (move.stepX || !voice) editor.session.update(m, 'stereo', width)
+      if (move.stepY || !voice) editor.session.update(m, key, tune)
       read(
         m.name + ' · Unison',
         (inner ? 'Spacing ' + tune + '%' : '±' + tune + ' ct') + ' · ' + width + '%'

@@ -206,12 +206,12 @@ function spreadGesture(m, plot, multi, now) {
       return { x, y, lane: sign, X: X - dx, Y: Y - dy }
     },
     (q, { relative, x, y, lane, X, Y }) => {
-      if (relative && !q.dx && !q.dy) return
+      const { dx, dy, stepX, stepY } = q.travel(multi ? undefined : 'x')
+      if (relative && !stepX && !stepY) return
       const s = editor.session
       if (val(m, 'unison') === 1) s.update(m, 'unison', 3)
-      const scale = q.ev.shiftKey ? 10 : 100
-      const horizontal = relative ? q.dx * scale : q.x * 100 - x
-      const vertical = relative ? -q.dy * scale : (1 - q.y) * 100 - y
+      const horizontal = relative ? dx * 100 : q.x * 100 - x
+      const vertical = relative ? -dy * 100 : (1 - q.y) * 100 - y
       const place = (key, pos) => s.update(m, key, Math.round(10 * clamp(pos, -100, 100)) / 10)
       place('spreadX', X + horizontal / lane)
       if (multi) place('spreadY', Y + vertical / lane)

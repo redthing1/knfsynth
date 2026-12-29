@@ -101,12 +101,12 @@ function partialCurve(m, field, index, scale) {
       const frame = frameAt(m, q.x)
       selectFrame(m, frame)
       const i = index(m, true)
-      return { frame, i, start: scale.position(scale.get(m, i)), fine: q.ev.shiftKey }
+      return { frame, i, start: scale.position(scale.get(m, i)) }
     },
     (q, a) => {
       if (Math.abs(q.dy * q.h) < 1 && !a.moved) return
       a.moved = true
-      const h = clamp(a.start - (q.dy * (a.fine ? 0.1 : 1)) / 0.88)
+      const h = clamp(a.start - q.travel('y').dy / 0.88)
       const value = scale.value(h)
       if (value === scale.get(m, a.i)) return
       editor.session.reshape(m, (x) => scale.set(x, x.points[a.frame], a.i, value))

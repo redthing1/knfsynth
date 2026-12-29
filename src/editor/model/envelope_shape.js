@@ -1,4 +1,5 @@
 import { math } from '../../host/wasm/module.js'
+import { relativeMotion } from '../fabric/adjustment.js'
 import { releasePosition } from './playhead.js'
 
 export const top = 0.075
@@ -74,18 +75,14 @@ export function stageAt(shape, { x, y, w, h }) {
   return x >= a + d ? 's' : 'curve'
 }
 
-// the display is logarithmic. reserve at least a knob's worth of travel even
-// on a small plot. integrate deltas so pressing Shift mid-drag never jumps.
-export function envelopeDrag(key, width, height) {
+// Reserve room to edit short stages even on a small plot.
+export function envelopeDrag(key, width, height, touch = false) {
   const duration = { attackBend: 'a', curve: 'd', releaseBend: 'r' }[key]
   const time = duration || key
   const horizontal = Math.max(136, width * (span[time] || 0))
   const vertical = Math.max(96, height * (bottom - top))
+  const motion = relativeMotion()
   let direction
-  let lastX = 0,
-    lastY = 0
-  let x = 0,
-    y = 0
 
   // forgive a slight wobble at the shared decay and sustain handle.
   const axis = (value) =>
@@ -97,20 +94,16 @@ export function envelopeDrag(key, width, height) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 2) return
       direction = Math.abs(dx) > Math.abs(dy) ? 'time' : 'bend'
     }
-    const speed = fine ? 0.1 : 1
-    const stepX = axis(dx) - axis(lastX)
-    const stepY = axis(dy) - axis(lastY)
-    lastX = dx
-    lastY = dy
-
-    if (stepX && span[time] && direction !== 'bend') {
-      x += (stepX * speed) / horizontal
-      move(time, x)
-    }
-    if (stepY && key !== 'a' && key !== 'r' && direction !== 'time') {
-      y -= (stepY * speed) / vertical
-      move(duration ? key : 's', y)
-    }
+    const cross = key === 's' || direction === 'bend' ? dx : dy
+    const delta = motion(
+      axis(dx) / horizontal,
+      -axis(dy) / vertical,
+      fine,
+      touch && key !== 'd' ? cross : 0
+    )
+    if (delta.stepX && span[time] && direction !== 'bend') move(time, delta.dx)
+    if (delta.stepY && key !== 'a' && key !== 'r' && direction !== 'time')
+      move(duration ? key : 's', delta.dy)
     return direction === 'time' ? time : key
   }
 }

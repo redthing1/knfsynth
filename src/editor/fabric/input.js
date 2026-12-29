@@ -1,5 +1,5 @@
 import { button, row, span } from './elements.js'
-import { adjustment } from './adjustment.js'
+import { adjustment, fineTouch } from './adjustment.js'
 import { holdMenu, openCommands, popup } from './menu.js'
 
 const dragThreshold = 5
@@ -142,10 +142,7 @@ function valueDrag(el, { rail, horizontal = false, button = false }) {
       drag.wait = false
       consume = true
     }
-    if (drag.touch) {
-      const distance = Math.abs(horizontal ? dy : dx)
-      drag.fine = distance >= (drag.fine ? 18 : 32)
-    }
+    if (drag.touch) drag.fine = fineTouch(horizontal ? dy : dx, drag.fine)
     let offset = horizontal ? dx : -dy
     if (!rail && !drag.touch) offset += dx * 0.4
     if (drag.touch || button)

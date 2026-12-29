@@ -196,7 +196,7 @@ function plot(b, d) {
       return { key, at: val(b, key) }
     },
     (q, { key, at }) => {
-      const v = at + Math.round(q.dx * d.n * (q.ev.shiftKey ? 0.2 : 1))
+      const v = at + Math.round(q.travel('x').dx * d.n)
       editor.session.update(b, key, v)
     }
   )

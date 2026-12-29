@@ -62,14 +62,13 @@ export function motionPlot(link, source) {
       active = scale(model)
       // a clipped destination should move as soon as the drag comes back into range.
       const depth = model.depth(model.edge(model.amount))
-      return { model, last: 0, depth }
+      return { model, depth }
     },
     (q, state) => {
       const { model } = state
-      const delta = (state.last - q.dy) * (q.ev.shiftKey ? 0.1 : 1)
-      if (!delta) return
-      state.last = q.dy
-      state.depth += (delta * active.height) / model.peak.slope
+      const { stepY } = q.travel('y')
+      if (!stepY) return
+      state.depth -= (stepY * active.height) / model.peak.slope
       s.update(link, model.key, state.depth)
       state.depth = s.val(link, model.key)
       read(target.name, target.format(model.edge(state.depth)))

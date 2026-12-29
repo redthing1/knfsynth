@@ -26,18 +26,17 @@ function excursion(g) {
 
 function adjust(m) {
   let control, position
-  let previous = 0
-  return ({ dx, dy, ev, w, h }) => {
+  return (point) => {
     if (!control) {
-      const x = Math.abs(w * dx)
-      const y = Math.abs(h * dy)
+      const x = Math.abs(point.w * point.dx)
+      const y = Math.abs(point.h * point.dy)
       if (Math.max(x, y) < 2) return
       control = param(m, x > y ? 'drive' : 'mix')
       position = control.fraction()
     }
-    const offset = control.key === 'drive' ? dx : -dy
-    position = clamp(position + (offset - previous) * (ev.shiftKey ? 0.1 : 1))
-    previous = offset
+    const input = control.key === 'drive'
+    const { stepX, stepY } = point.travel(input ? 'x' : 'y')
+    position = clamp(position + (input ? stepX : -stepY))
     editor.session.update(m, control.key, control.at(position))
     showParam(control)
   }

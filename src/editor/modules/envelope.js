@@ -168,8 +168,8 @@ function editShape(g, m, shape, select) {
         if (!start.has(name)) start.set(name, p.fraction())
         editor.session.update(m, name, p.at(start.get(name) + amount))
       }
-      const adjust = envelopeDrag(key, q.w, q.h)
       let resting = q.ev.pointerType === 'touch'
+      const adjust = envelopeDrag(key, q.w, q.h, resting)
       return (point) => {
         if (resting && Math.hypot(point.dx * q.w, point.dy * q.h) < 5) return
         resting = false

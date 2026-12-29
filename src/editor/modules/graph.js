@@ -99,8 +99,9 @@ function lfo(m) {
     'Phase and skew',
     () => ({ phase: m.phase, bend: m.bend }),
     (q, v) => {
-      editor.session.update(m, 'phase', v.phase - q.dx * 100)
-      editor.session.update(m, 'bend', v.bend - q.dy * 140)
+      const { dx, dy } = q.travel()
+      editor.session.update(m, 'phase', v.phase - dx * 100)
+      editor.session.update(m, 'bend', v.bend - dy * 140)
     }
   )
   return g
@@ -150,7 +151,7 @@ function mapping(m) {
     },
     (q, v) => {
       const set = (key, x) => editor.session.update(m, key, x)
-      if (v.key === 'curve') set('curve', v.curve - 180 * q.dy)
+      if (v.key === 'curve') set('curve', v.curve - 180 * q.travel('y').dy)
       else if (v.key === 'move') {
         const dx = clamp(
           Math.round((127 * q.dx) / span),

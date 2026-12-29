@@ -88,7 +88,7 @@ function waveform(m) {
     'Sample boundaries',
     locate,
     (q, { a, b, inner, key }) => {
-      const d = q.dx * 100 * (q.ev.shiftKey ? 0.1 : 1)
+      const d = q.travel('x').dx * 100
       if (!inner) editor.session.update(m, key, (key === 'start' ? a : b) + d)
       else {
         const offset = clamp(d, -Math.min(a, b), 100 - Math.max(a, b))

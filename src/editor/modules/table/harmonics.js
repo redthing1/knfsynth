@@ -256,7 +256,7 @@ function stroke(m, v, axis, h) {
   if (v.last > v.i)
     return {
       adjust(q, preview) {
-        const amount = clamp(-q.dy * (axis.max - axis.min) * (q.ev.shiftKey ? 0.1 : 1), -180, 180)
+        const amount = clamp(-q.travel('y').dy * (axis.max - axis.min), -180, 180)
         edit.move(axis, v.i, v.last, amount)
         editor.session.reshape(m, (table) => finish(table, preview))
         read('Harmonics ' + name(v), fmt(amount) + ' ' + axis.unit)

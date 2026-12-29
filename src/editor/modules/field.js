@@ -91,9 +91,9 @@ function scrubArea(map, m) {
   drag(
     strip,
     'Scan ' + m.name,
-    () => val(m, 'seek'),
+    (q) => (q.ev.shiftKey ? val(m, 'seek') : q.x * 100),
     (q, start) => {
-      const value = q.ev.shiftKey ? start + q.dx * 10 : q.x * 100
+      const value = start + q.travel('x').dx * 100
       editor.session.update(m, 'seek', value)
       read('Position', fmt(val(m, 'seek')) + ' %')
     }
@@ -194,12 +194,13 @@ function timeMap(m) {
       return { i, start: frames(m)[i].at }
     },
     (q, { i, start }) => {
-      if (!q.dx && frames(m)[i].at === start) return
+      const { stepX, dx } = q.travel('x')
+      if (!stepX) return
       editor.session.reshape(m, (data) => {
         const a = isBank ? data.points : data
         const min = i ? a[i - 1].at + 0.003 : 0,
           max = i < a.length - 1 ? a[i + 1].at - 0.003 : 1
-        a[i].at = clamp(start + q.dx * (q.ev.shiftKey ? 0.1 : 1), min, max)
+        a[i].at = clamp(start + dx, min, max)
         read('Frame ' + (i + 1), stamp(m, a[i].at))
       })
     }

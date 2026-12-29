@@ -115,9 +115,9 @@ function spectrum(m) {
     'Ring and damp',
     () => ({ decay: val(m, 'decay'), damp: val(m, 'damp') }),
     (q, from) => {
-      const scale = q.ev.shiftKey ? 0.1 : 1
-      editor.session.update(m, 'decay', from.decay * 2 ** (4 * q.dx * scale))
-      editor.session.update(m, 'damp', from.damp + q.dy * 100 * scale)
+      const { dx, dy } = q.travel()
+      editor.session.update(m, 'decay', from.decay * 2 ** (4 * dx))
+      editor.session.update(m, 'damp', from.damp + dy * 100)
       read('Ring · Damp', ms(val(m, 'decay')) + ' · ' + Math.round(val(m, 'damp')) + '%')
     },
     () => read()

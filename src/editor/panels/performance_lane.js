@@ -232,16 +232,19 @@ function performanceLane(seq, selected, redraw) {
       }
       if (!owner) return false
       v.event = owner.id
-      return { owner, start: at(owner) }
+      const relative = q.ev.shiftKey || q.ev.pointerType === 'touch'
+      return { owner, start: relative ? at(owner) : q.y }
     },
     (q, { owner: e, start, gate }) => {
       if (gate != null) {
-        const length = gate + q.dx * steps * (q.ev.shiftKey ? 0.1 : 1)
-        s.update(e, 'hold', q.dx ? Math.round(length * 100) / 100 : gate)
+        const { dx } = q.travel('x')
+        const length = gate + dx * steps
+        s.update(e, 'hold', dx ? Math.round(length * 100) / 100 : gate)
         return
       }
-      if (Math.abs(q.dy * q.h) < 1) return
-      const value = level(q.ev.shiftKey ? start + q.dy * 0.15 : q.y)
+      const { dy, stepY } = q.travel('y')
+      if (!stepY || (Math.abs(q.dy * q.h) < 1 && dy !== 0)) return
+      const value = level(start + dy)
       if (m) {
         write(m, e, value)
         read(m.name + ' · Step ' + (e.step + 1), label(m, value))

@@ -54,30 +54,23 @@ export function ringing(plot) {
 export function filterDrag({ m, cut, q }, start) {
   let x = cut.fraction(),
     y = q.fraction()
-  let prevX = 0,
-    prevY = 0
+  let place = false
   // clicking away from a single handle places it immediately. on a
   // combined plot the closest handle always moves relative to its start.
   if (start && !start.ev.shiftKey) {
     const dx = (start.x - x) * start.w
     const dy = (start.y - 0.91 + 0.82 * y) * start.h
     if (Math.hypot(dx, dy) > 9) {
-      prevX = x - start.x
-      prevY = 0.91 - 0.82 * y - start.y
+      x = start.x
+      y = (0.91 - start.y) / 0.82
+      place = true
     }
   }
-  return ({ dx, dy, ev }) => {
-    const speed = ev.shiftKey ? 0.1 : 1
-    if (dx !== prevX) {
-      x += (dx - prevX) * speed
-      editor.session.update(m, 'cut', cut.at(x))
-      prevX = dx
-    }
-    if (dy !== prevY) {
-      y -= ((dy - prevY) * speed) / 0.82
-      editor.session.update(m, 'q', q.at(y))
-      prevY = dy
-    }
+  return (point) => {
+    const { dx, dy, stepX, stepY } = point.travel()
+    if (place || stepX) editor.session.update(m, 'cut', cut.at(x + dx))
+    if (place || stepY) editor.session.update(m, 'q', q.at(y - dy / 0.82))
+    place = false
   }
 }
 

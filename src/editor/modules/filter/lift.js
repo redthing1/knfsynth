@@ -29,10 +29,8 @@ export function liftHandle(plot, m, cut) {
     // keep the same travel in semitones even as the corner approaches its upper limit.
     const range = 12 * Math.log2(cut.max / cut.min)
     let value = lift.value
-    let last = 0
-    return ({ dx, ev }) => {
-      value = clamp(value + (dx - last) * range * (ev.shiftKey ? 0.1 : 1), lift.min, lift.max)
-      last = dx
+    return (point) => {
+      value = clamp(value + point.travel('x').stepX * range, lift.min, lift.max)
       editor.session.update(m, 'lift', value)
       showParam(lift)
     }

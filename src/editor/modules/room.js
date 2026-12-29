@@ -88,10 +88,11 @@ export function room(m) {
           }
     },
     (p, from) => {
-      const offset = timeAt(x(from.at) + p.dx) - from.at
+      const { dx, dy } = p.travel()
+      const offset = timeAt(x(from.at) + dx) - from.at
       editor.session.update(m, from.key, from.start + offset)
       const direction = from.key === 'time' ? -1 : 1
-      editor.session.update(m, from.vertical, from.height + direction * 100 * p.dy)
+      editor.session.update(m, from.vertical, from.height + direction * 100 * dy)
     }
   )
   return plot

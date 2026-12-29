@@ -80,12 +80,10 @@ function edit(g, m) {
       const p = edge ? width : centre
       const c = centre.value * unit
       let x = position(c + edge * width.value * unit * 0.5)
-      let previous = 0
       if (!edge && !q.ev.shiftKey && Math.abs(q.x - x) * q.w > 9) x = q.x
-      return ({ dx, ev }) => {
-        x += (dx - previous) * (ev.shiftKey ? 0.1 : 1)
-        previous = dx
-        const hz = edge ? (frequency(x) - c) * 2 * edge : frequency(x)
+      return (point) => {
+        const at = frequency(x + point.travel('x').dx)
+        const hz = edge ? (at - c) * 2 * edge : at
         editor.session.update(m, p.key, hz / unit)
         read(p.name + ' ' + freq(p.value * unit), p.format() + ' at C4')
       }

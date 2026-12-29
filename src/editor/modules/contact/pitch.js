@@ -75,18 +75,18 @@ export function pitchGraph(m) {
       const shape = measure(m, origin)
       held = frame(shape)
       const landing = q.x > (held.x(0) + held.x(shape.sweep)) * 0.5
-      return { origin, landing, fine: q.ev.shiftKey, frame: held }
+      return { origin, landing, frame: held }
     },
     (q, move) => {
       if (!move.moved && Math.hypot(q.dx * q.w, q.dy * q.h) < 2) return
       move.moved = true
-      const { origin, landing, fine, frame } = move
-      const scale = fine ? 0.1 : 1
-      const octaves = -q.dy * frame.octaves * scale
+      const { origin, landing, frame } = move
+      const { dx, dy } = q.travel(landing ? undefined : 'y')
+      const octaves = -dy * frame.octaves
       const point = landing
         ? {
             hz: fit('hz', origin.hz * 2 ** octaves),
-            sweep: fit('sweep', origin.sweep + ((q.dx * frame.duration) / 0.89) * scale)
+            sweep: fit('sweep', origin.sweep + (dx * frame.duration) / 0.89)
           }
         : { bend: fit('bend', origin.bend + 12 * octaves) }
       editor.session.reshape(m, (points) => Object.assign(points[index(m)], point))

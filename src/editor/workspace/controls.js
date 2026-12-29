@@ -10,6 +10,7 @@ import {
 } from '../fabric/controls.js'
 import { span, marker as controlMarker, mark, row, gap, short, icon } from '../fabric/elements.js'
 import { adjustable } from '../fabric/input.js'
+import { relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
 import { assignmentMark } from './assignments.js'
@@ -170,19 +171,26 @@ function drag(n, label, start, move, up) {
   n.classList.add('draggable')
   n.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.ctrlKey || editor.session.pending) return
-    const p = e.pointerId,
-      box = n.getBoundingClientRect(),
-      x = e.clientX,
-      y = e.clientY
-    const point = (ev) => ({
-      x: clamp((ev.clientX - box.left) / box.width),
-      y: clamp((ev.clientY - box.top) / box.height),
-      dx: (ev.clientX - x) / box.width,
-      dy: (ev.clientY - y) / box.height,
-      w: box.width,
-      h: box.height,
-      ev
-    })
+    const { pointerId: p, clientX: x, clientY: y } = e
+    const { left, top, width: w, height: h } = n.getBoundingClientRect()
+    const motion = relativeMotion()
+    const point = (ev) => {
+      const dx = (ev.clientX - x) / w
+      const dy = (ev.clientY - y) / h
+      return {
+        x: clamp((ev.clientX - left) / w),
+        y: clamp((ev.clientY - top) / h),
+        dx,
+        dy,
+        w,
+        h,
+        ev,
+        travel(axis) {
+          const cross = axis === 'x' ? dy * h : axis === 'y' ? dx * w : 0
+          return motion(dx, dy, ev.shiftKey, ev.pointerType === 'touch' ? cross : 0)
+        }
+      }
+    }
     const data = start(point(e))
     if (data === false) return
     e.preventDefault()

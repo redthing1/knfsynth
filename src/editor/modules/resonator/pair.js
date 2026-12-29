@@ -68,13 +68,12 @@ function tune(m, plot, model) {
     'Tune ' + m.name + ' · Body B',
     ({ x, w }) => {
       const { i, targets, span } = pick(x)
-      let value = interval.value,
-        last = 0
-      return ({ dx, ev }) => {
-        if (!last && !dx) return
-        value = clamp(value + (dx - last) * span * (ev.shiftKey ? 0.1 : 1), min, max)
-        last = dx
-        const snap = ev.shiftKey
+      let value = interval.value
+      return (point) => {
+        const { stepX, fine } = point.travel('x')
+        if (!stepX) return
+        value = clamp(value + stepX * span, min, max)
+        const snap = fine
           ? null
           : targets.find((t) => Math.abs(value - t.interval) < Math.min(0.28, (2 * span) / w))
         set(snap?.interval ?? value)

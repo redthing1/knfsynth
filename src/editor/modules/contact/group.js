@@ -49,7 +49,7 @@ function bands(m, selection) {
   return drag(
     plot,
     'Balance contacts',
-    (q) => ({ base: selection(), fine: q.ev.shiftKey }),
+    () => ({ base: selection() }),
     (q, held) => {
       const offset = travel(q, held)
       if (!offset) return
