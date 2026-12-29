@@ -9,17 +9,19 @@ bool program::build_listeners() {
     return false;
   }
 
-  // A single, stable stereo sum feeds every reader of this part.
+  // a null sidechain reads the processor's own input. an empty external
+  // input stays silent even when a loud signal runs through the processor.
+  static constexpr dsp::stereo silence{};
   taps.reserve(std::min(sound.listeners.size(), paths.size()));
   std::bitset<limits::modulators> assigned;
   for (const auto& link : sound.listeners) {
     const auto source =
         std::ranges::find(paths, link.part, [](const path& p) { return p.data.settings.id; });
     const auto receiver = index.find(link.listener);
-    if (source == paths.end() || receiver == index.end()) {
+    if (receiver == index.end() || (link.part && source == paths.end())) {
       return false;
     }
-    if (!source->tap) {
+    if (link.part && !source->tap) {
       source->tap = &taps.emplace_back(link.part);
     }
 
@@ -28,8 +30,8 @@ bool program::build_listeners() {
       if (node.processor->sidechain) {
         return false;
       }
-      node.processor->sidechain = source->tap;
-    } else if (node.module->kind() == module_kind::follower) {
+      node.processor->sidechain = link.part ? &source->tap->audio : &silence;
+    } else if (link.part && node.module->kind() == module_kind::follower) {
       const auto slot = unsigned(node.module - sound.modulators.data());
       if (assigned[slot]) {
         return false;

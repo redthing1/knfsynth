@@ -95,7 +95,7 @@ struct route {
 };
 
 struct part_listener {
-  node_id listener{}, part{};
+  node_id listener{}, part{}; // zero keeps an external detector connected to silence
 };
 
 struct patch {

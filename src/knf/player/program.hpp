@@ -92,7 +92,7 @@ struct insert {
   unsigned input_offset{};
   bool additive{};
   std::optional<unsigned> driver;
-  const part_tap* sidechain{};
+  const dsp::stereo* sidechain{};
 
   struct power {
     // start a new note at its chosen setting. only live switches need a fade.

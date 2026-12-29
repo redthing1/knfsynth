@@ -91,8 +91,35 @@ test('extracting a pad keeps the trim but never ducks from a missing kick', () =
   route(p, depth.id, fx, 'ratio', 3)
   for (const pad of [kick, bass]) {
     const { patch } = asVoice(p, pad.id, false)
+    const [kept] = patch.bus
+    assert.equal(kept.listen, pad === bass ? '' : key.id)
+    assert.equal(kept.ratio, fx.ratio)
+    assert.deepEqual(patch.links, p.links)
     compare(play(p, pad.key, 105, pad.id), play(patch, pad.note, 105), pad.name)
   }
+})
+
+test('an imprint with a missing key can be reconnected after a model change', () => {
+  const p = build('Follow', 'Drum')
+  const kick = addPad(p, 'Kick', 36)
+  const bass = addPad(p, 'Bass', 40)
+  const key = addPart(p, 'osc', 'Thump', kick.id)
+  const tone = addPart(p, 'osc', 'Bass', bass.id)
+  const fx = insert(p, null, 'imprint', { listen: key.id, depth: 90 })
+  const { patch } = asVoice(p, bass.id, false)
+  const [kept] = patch.bus
+  assert.equal(kept.listen, '')
+  compare(play(p, bass.key, 110, bass.id), play(patch, bass.note, 110), bass.name)
+
+  replace(p, fx, 'drive')
+  const { patch: second } = asVoice(p, bass.id, false)
+  const [restored] = second.bus
+  replace(second, restored, 'imprint')
+  assert.equal(restored.listen, '')
+  restored.listen = tone.id
+  kept.listen = tone.id
+  validate(second)
+  compare(play(second, bass.note), play(patch, bass.note), 'Reconnected')
 })
 
 test('a soft re-strike keeps its timing through a pad and back to keys', () => {

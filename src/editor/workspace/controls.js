@@ -172,22 +172,22 @@ function source(m, style = 'source', name = m.name, activate) {
 export function listenInput(m) {
   const self = detectorEffects.includes(m.kind)
   const selected = get(m.listen)
-  const name = selected ? partName(selected) : self ? 'Self' : 'Choose part'
   const title = self ? 'Listen to' : 'Follow'
-  const item = (b) => {
-    const label = b ? partName(b) : 'Self'
-    return {
-      ...cmd(label, () => {
-        if (b === selected) return
-        editor.session.edit(title + ' ' + label, () => {
-          if (b) m.listen = b.id
-          else delete m.listen
-        })
-      }),
-      current: b === selected
-    }
-  }
-  const choices = () => [...(self ? [item()] : []), ...editor.session.p.parts.map(item)]
+  const input = (id, label) => ({
+    ...cmd(label, () => {
+      if (id === m.listen) return
+      editor.session.edit(title + ' ' + label, () => {
+        if (id == null) delete m.listen
+        else m.listen = id
+      })
+    }),
+    current: id === m.listen
+  })
+  const sources = self ? [input(undefined, 'Self'), input('', 'Silence')] : []
+  const name = selected
+    ? partName(selected)
+    : sources.find((item) => item.current)?.name || 'Choose part'
+  const choices = () => [...sources, ...editor.session.p.parts.map((b) => input(b.id, partName(b)))]
   const pick = menu(title + ' · ' + name, choices, span('', name), 'select', 'down')
   if (!selected) return pick
   return [pick, icon('Show output · ' + name, 'next', () => traceListener(m, selected))]

@@ -210,10 +210,8 @@ private:
       block.bpm = io.bpm;
       block.feedback = loop;
       block.sweeps = &sweeps;
-      if (node.sidechain) {
-        block.sidechain = &node.sidechain->audio;
-        block.sidechain_offset = offset;
-      }
+      block.sidechain = node.sidechain;
+      block.sidechain_offset = offset;
       if (node.driver && !io.taps.empty()) {
         block.driver = std::span(io.taps[*node.driver]).first(io.frames);
       }

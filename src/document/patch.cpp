@@ -96,7 +96,7 @@ void side::inserts(value data, patch& sound, unsigned limit, part* owner) {
       stage.mod_tap = outlet(get(item, "modTap"));
       stage.parked_output = !owner && parked(item, has_motion_output);
       if (auto source = get(item, "listen")) {
-        sound.listeners.push_back({stage.module.id, reference(source)});
+        sound.listeners.push_back({stage.module.id, reference(source, true)});
       }
       const auto paths = get(item, "lanes");
       const auto fx = get(item, "fx");

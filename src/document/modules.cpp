@@ -55,7 +55,7 @@ node_id side::reference(value v, bool optional) {
   return id(name);
 }
 
-// absent follows the default. an explicit empty string selects the direct signal.
+// absence follows the default. an explicit empty string selects port zero.
 std::optional<node_id> side::outlet(value field) {
   if (field) {
     return reference(field, true);
@@ -270,13 +270,11 @@ void side::variants(
     auto sibling = [&](node_id other) {
       return is_oscillator(kind) && other != identity && source_in_part(other);
     };
-    if (const auto source = reference(get(data, "listen"), true)) {
-      const auto it = slots.find(source);
-      check(
-          has_detector(kind) && !live.part && it != slots.end() &&
-              it->second.kind == module_kind::part,
-          "Invalid saved detector input"
-      );
+    if (const auto source = outlet(get(data, "listen"))) {
+      const auto it = slots.find(*source);
+      const bool valid =
+          !*source || (it != slots.end() && it->second.kind == module_kind::part);
+      check(has_detector(kind) && !live.part && valid, "Invalid saved detector input");
     }
     if (const auto driver = reference(get(data, "driver"), true)) {
       const auto* source = source_in_part(driver);
