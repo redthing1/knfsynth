@@ -135,6 +135,29 @@ void legato() {
   CHECK(first->playing.pressure == .65);
 }
 
+void tuned_legato() {
+  auto settings = defaults(module_kind::main);
+  settings[param::mode] = 2;
+  settings[param::glide] = 100;
+  voices bank;
+  auto* lead = bank.press(key(1, 48), settings, 0, rate);
+  bank.key_tuning(1, .5, 0);
+  CHECK(lead && lead->pitch(0, rate) == 48.5);
+
+  bank.press(key(2, 60), settings, 480, rate);
+  bank.key_tuning(2, -.5, 480);
+  CHECK(lead->pitch(480, rate) == 48.5);
+  bank.key_tuning(1, 1.25, 640);
+  CHECK(lead->pitch(2880, rate) == 54);
+  bank.release(2, 2880);
+  bank.expire(settings, 2880, rate);
+  CHECK(lead->pitch(2880, rate) == 54);
+  CHECK(lead->pitch(7680, rate) == 49.25);
+  bank.release(1, 8000);
+  bank.key_tuning(1, 0, 8000);
+  CHECK(lead->pitch(8000, rate) == 49.25);
+}
+
 void keyboard_lifetime() {
   keyboard input;
   const auto first = input.press({4, 60, 80}, 91).front().handle;
@@ -144,6 +167,9 @@ void keyboard_lifetime() {
   CHECK(input.pressure({}, NAN).empty());
   const auto one = input.pressure({-1, -1, 82}, .375);
   CHECK(one.size() == 1 && one[0].handle == second && one[0].value == .375);
+  const auto pitch = input.tuning({-1, -1, 80}, -2.25);
+  CHECK(pitch.size() == 1 && pitch[0].handle == first && pitch[0].value == -2.25);
+  CHECK(pitch[0].type == key_action::kind::key_tuning);
   CHECK(input.midi(0xa3, 60, 121).empty());
   CHECK(input.midi(0xa4, 61, 127).empty());
   const auto both = input.midi(0xa4, 60, 73);
@@ -168,6 +194,7 @@ void keyboard_lifetime() {
 
   const auto active = input.midi(0x92, 43, 88).front().handle;
   CHECK(input.midi(0xa2, 43, 0).front().value == 0);
+  CHECK(input.tuning({}, 1.5).size() == 1);
   const auto reset = input.midi(0xb2, 121, 0);
   CHECK(reset.size() == 4 && reset.front().type == key_action::kind::clear_pressure);
   CHECK(reset.front().handle == active);
@@ -370,6 +397,7 @@ void check_playing() {
   host_seconds();
   timeline_boundaries();
   legato();
+  tuned_legato();
   restrike();
   pad_chokes();
   stealing();

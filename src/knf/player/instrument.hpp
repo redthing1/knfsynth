@@ -131,6 +131,7 @@ public:
   void pitch_bend(double semitones) noexcept;
   void aftertouch(double value) noexcept;
   void key_pressure(node_id id, std::optional<double> value) noexcept;
+  void key_tuning(node_id id, double semitones) noexcept;
   void mod_wheel(double value) noexcept;
   void sync(transport) noexcept;
   void loop(bool play) noexcept;

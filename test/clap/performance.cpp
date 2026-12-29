@@ -50,16 +50,17 @@ std::vector<event> read_events(std::istream& input) {
               {uint8_t(a), uint8_t(b), uint8_t(c)}
           }
       );
-    } else if (type == "pressure") {
-      clap_event_note_expression_t pressure{};
-      pressure.header = {
-          sizeof(pressure), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0
+    } else if (type == "pressure" || type == "tuning") {
+      clap_event_note_expression_t expression{};
+      expression.header = {
+          sizeof(expression), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_NOTE_EXPRESSION, 0
       };
-      pressure.expression_id = CLAP_NOTE_EXPRESSION_PRESSURE;
-      pressure.note_id = a;
-      pressure.key = int16_t(b);
-      pressure.value = c;
-      events.emplace_back(pressure);
+      expression.expression_id =
+          type == "pressure" ? CLAP_NOTE_EXPRESSION_PRESSURE : CLAP_NOTE_EXPRESSION_TUNING;
+      expression.note_id = a;
+      expression.key = int16_t(b);
+      expression.value = c;
+      events.emplace_back(expression);
     } else if (type == "transport") {
       clap_event_transport_t clock{};
       clock.header = {sizeof(clock), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0};

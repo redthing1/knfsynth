@@ -65,12 +65,13 @@ function delivery(player, report, recycle) {
         }
         break
       case 'keyPressure':
+      case 'keyTuning':
         // a held key responds immediately. an attack waiting for a drawing
         // only needs the last finger position before it sounds.
         for (let i = pending.length - 1; i >= next; i--) {
           const key = pending[i]
           if (key?.type === 'on' && key.handle === m.handle) {
-            key.initialPressure = m
+            key[m.type] = m
             return
           }
         }
@@ -127,7 +128,8 @@ function delivery(player, report, recycle) {
         offset = 0
       } else if (command) {
         apply(command)
-        if (command.initialPressure) apply(command.initialPressure)
+        if (command.keyPressure) apply(command.keyPressure)
+        if (command.keyTuning) apply(command.keyTuning)
       }
       pending[next++] = null
     }

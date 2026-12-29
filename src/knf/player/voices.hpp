@@ -23,6 +23,7 @@ struct key_state {
   node_id rule{};
   int shift{};
   std::optional<double> pressure{};
+  double tuning{};
 
   voice_origin origin() const noexcept {
     return {trigger.pad, rule};
@@ -191,6 +192,7 @@ public:
   void share_attack(unsigned position, node_id rule, unsigned capacity) noexcept;
   key_match release(node_id, frame now, bool automatic = false) noexcept;
   void key_pressure(node_id, std::optional<double>, frame now) noexcept;
+  void key_tuning(node_id, double semitones, frame now) noexcept;
   void expire(const control_values&, frame now, double rate) noexcept;
   void change_mode(const control_values&, frame now, double rate) noexcept;
   unsigned available(unsigned frames, frame now) const noexcept;

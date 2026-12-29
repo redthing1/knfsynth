@@ -900,13 +900,17 @@ void expression_ownership() {
   };
   CHECK(window->receive(R"({"type":"on","handle":72,"key":48,"v":92})") == result::sent);
   CHECK(window->receive(R"({"type":"keyPressure","handle":72,"value":0.42})") == result::sent);
-  check(48, .42, 0);
+  CHECK(window->receive(R"({"type":"keyTuning","handle":72,"value":-0.75})") == result::sent);
+  check(47.25, .42, 0);
   CHECK(window->receive(R"({"type":"keyPressure","handle":72,"value":null})") == result::sent);
+  check(47.25, 0, 0);
+  CHECK(window->receive(R"({"type":"keyTuning","handle":72,"value":0})") == result::sent);
   check(48, 0, 0);
   CHECK(window->receive(R"({"type":"panic"})") == result::sent);
   window->consume(output, host);
 
   midi(0x90, 57, 100);
+  CHECK(window->receive(R"({"type":"keyTuning","handle":1,"value":2})") == result::sent);
   midi(0xa0, 57, 93);
   midi(0xd0, 51, 0);
   check(57, 93 / 127., 0);

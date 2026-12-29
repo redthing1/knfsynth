@@ -155,6 +155,12 @@ void instrument::key_pressure(node_id id, std::optional<double> value) noexcept 
   }
 }
 
+void instrument::key_tuning(node_id id, double semitones) noexcept {
+  if (id && semitones >= -120 && semitones <= 120) {
+    notes.key_tuning(id, semitones, now);
+  }
+}
+
 void instrument::mod_wheel(double value) noexcept {
   if (std::isfinite(value)) {
     live.wheel = signal::unit(value);
@@ -316,11 +322,7 @@ bool instrument::replace_drawing(node_id id, stroke scope, drawing_data& data) n
 }
 
 double instrument::pitch(const voice& note, double time) const noexcept {
-  const auto& output = loaded->sound.output.base;
-  const auto* pad = note.drum;
-  const double key =
-      pad ? pad->settings.base.note() + note.playing.shift : note.pitch(time, rate);
-  return key + output.tune() + live.bend;
+  return note.pitch(time, rate) + loaded->sound.output.base.tune() + live.bend;
 }
 
 void instrument::begin_interval() noexcept {

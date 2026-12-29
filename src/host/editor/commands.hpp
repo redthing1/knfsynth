@@ -23,7 +23,9 @@ struct release {
   bool cut;
 };
 
-struct key_pressure {
+struct key_expression {
+  enum kind { pressure, tuning } type;
+
   node_id handle;
   std::optional<double> value;
 };
@@ -77,7 +79,7 @@ using action = std::variant<
     std::unique_ptr<phrase>,
     press,
     release,
-    key_pressure,
+    key_expression,
     audition,
     preview,
     listen,

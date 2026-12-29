@@ -54,7 +54,10 @@ unsigned voice::variation_step(const control_values& m) const noexcept {
 }
 
 double voice::pitch(double time, double rate) const noexcept {
-  const double key = playing.trigger.key;
+  if (drum) {
+    return drum->settings.base.note() + playing.shift + playing.tuning;
+  }
+  const double key = playing.trigger.key + playing.tuning;
   if (!glide_ms || glide_from == key) {
     return key;
   }
@@ -251,6 +254,10 @@ void voices::key_pressure(node_id id, std::optional<double> value, frame now) no
   update_keys(id, now, false, [value](key_state& key) { key.pressure = value; });
 }
 
+void voices::key_tuning(node_id id, double semitones, frame now) noexcept {
+  update_keys(id, now, false, [semitones](key_state& key) { key.tuning = semitones; });
+}
+
 void voices::expire(const control_values& output, frame now, double rate) noexcept {
   if (!keys) {
     return;
@@ -323,15 +330,16 @@ voice_start voices::start(
   const auto& trigger = hit.key.trigger;
   const bool generated = hit.key.rule != 0;
   const bool mono = !generated && !trigger.pad && output.mode() > 0;
-  const double from = mono && lead ? lead->pitch(now, rate) : trigger.key;
-  if (mono) {
-    if (lead && output.mode() == 2) {
+
+  // an isolated strike has no glide, even if its tuning arrives after note-on.
+  const bool continuing = mono && lead;
+  const double from = continuing ? lead->pitch(now, rate) : 0;
+  if (continuing) {
+    if (output.mode() == 2) {
       lead->retarget(hit.key, from, now, output.glide());
       return {.accepted = true};
     }
-    if (lead) {
-      lead->fade.begin(now, rate);
-    }
+    lead->fade.begin(now, rate);
   }
 
   auto* slot = acquire(capacity, now, generated);
@@ -378,7 +386,7 @@ voice_start voices::start(
 
   auto& next = *slot;
   next.fade.target = gain;
-  next.retarget(hit.key, from, now, output.glide());
+  next.retarget(hit.key, from, now, continuing ? output.glide() : 0);
   next.phase = hit.phase;
   next.drum = hit.drum;
   next.slot = std::countr_one(sounding);

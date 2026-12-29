@@ -307,8 +307,9 @@ result connection::receive(std::string_view packet) {
     message = std::move(probe);
   } else if (type == "bend") {
     message = expression{expression::bend, yyjson_get_num(get(data, "value"))};
-  } else if (type == "keyPressure") {
-    key_pressure finger{number(data, "handle"), std::nullopt};
+  } else if (type == "keyPressure" || type == "keyTuning") {
+    const auto kind = type == "keyPressure" ? key_expression::pressure : key_expression::tuning;
+    key_expression finger{kind, number(data, "handle"), std::nullopt};
     const auto level = get(data, "value");
     if (!finger.handle || !(yyjson_is_num(level) || yyjson_is_null(level))) {
       return result::invalid;

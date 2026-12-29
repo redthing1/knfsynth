@@ -107,9 +107,14 @@ void commands::apply(
       *found = down[--count];
       synth.note_off(key->handle, key->cut);
     }
-  } else if (auto* finger = std::get_if<key_pressure>(&command)) {
+  } else if (auto* finger = std::get_if<key_expression>(&command)) {
     const auto end = down.begin() + count;
-    if (std::find(down.begin(), end, finger->handle) != end) {
+    if (std::find(down.begin(), end, finger->handle) == end) {
+      return;
+    }
+    if (finger->type == key_expression::tuning) {
+      synth.key_tuning(finger->handle, finger->value.value_or(0));
+    } else {
       synth.key_pressure(finger->handle, finger->value);
     }
   } else if (auto* loop = std::get_if<preview>(&command)) {

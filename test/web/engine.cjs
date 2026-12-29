@@ -1098,6 +1098,39 @@ test('One finger moves only its note, directly or through a pressure curve', () 
   }
 })
 
+test('Tuning one of two strikes at the same pitch leaves its neighbour unchanged', () => {
+  for (const device of ['Voice', 'Drum']) {
+    const p = build('Split hands', device)
+    const pad = device === 'Drum' ? addPad(p, 'Head', 42) : null
+    const key = pad?.key ?? 60
+    p.main.tune = -3
+    addPart(p, 'osc', 'Left', pad?.id ?? '', {}, { pan: -100 }).velHigh = 80
+    addPart(p, 'osc', 'Right', pad?.id ?? '', {}, { pan: 100 }).velLow = 81
+
+    function strike(bend, tuning) {
+      const a = engine(48000)
+      a.message({ type: 'program', patch: p, restart: true })
+      a.message({ type: 'on', id: 'a', key, v: 64 })
+      a.message({ type: 'on', id: 'b', key, v: 96 })
+      const l = new Float32Array(2048),
+        r = l.slice()
+      a.render(l, r)
+      a.message({ type: 'bend', value: bend })
+      a.message({ type: 'keyTuning', id: 'b', value: tuning })
+      a.render(l, r)
+      return { l, r, pitch: a.info().pitch }
+    }
+
+    const base = strike(0.75, 0)
+    const shifted = strike(0.75, 1.25)
+    assert.equal(shifted.pitch, (pad?.note ?? 60) - 1)
+    assert.ok(energy(base.l) > 1e-5)
+    assert.deepEqual(shifted.l, base.l)
+    assert.ok(error(shifted.r, base.r) > 1e-5)
+    assert.deepEqual(shifted.r, strike(2, 0).r)
+  }
+})
+
 test('Explicit zero overrides pressure until reset or a fresh key', () => {
   const p = build('Aftertouch')
   addPart(p)

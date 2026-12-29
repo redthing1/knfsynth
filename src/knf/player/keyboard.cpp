@@ -60,18 +60,22 @@ void keyboard::start(key_address address, int velocity) noexcept {
   };
 }
 
-void keyboard::send_pressure(key_address filter, action type, double value) noexcept {
+void keyboard::send_expression(key_address filter, action type, double value) noexcept {
   // the pedal can keep an earlier strike of the same pitch sounding.
-  // only fingers still on the keys can change their pressure.
+  // only fingers still on the keys can change their expression.
   for (unsigned i = 0; i < count; ++i) {
     auto& key = held[i];
     if (key.lifted || !key.address.matches(filter)) {
       continue;
     }
-    if (type == action::clear_pressure && !key.touched) {
-      continue;
+    if (type == action::key_pressure) {
+      key.touched = true;
+    } else if (type == action::clear_pressure) {
+      if (!key.touched) {
+        continue;
+      }
+      key.touched = false;
     }
-    key.touched = type == action::key_pressure;
     events[size++] = {type, key.handle, key.address.pitch, value};
   }
 }
@@ -79,8 +83,14 @@ void keyboard::send_pressure(key_address filter, action type, double value) noex
 std::span<const key_action> keyboard::pressure(key_address filter, double value) noexcept {
   size = 0;
   if (value >= 0 && value <= 1) {
-    send_pressure(filter, action::key_pressure, value);
+    send_expression(filter, action::key_pressure, value);
   }
+  return output();
+}
+
+std::span<const key_action> keyboard::tuning(key_address filter, double semitones) noexcept {
+  size = 0;
+  send_expression(filter, action::key_tuning, semitones);
   return output();
 }
 
@@ -94,7 +104,7 @@ void keyboard::controller(int channel, int number, int value) noexcept {
       lift({channel}, false, true);
     }
     if (number == 121) {
-      send_pressure({channel}, action::clear_pressure, 0);
+      send_expression({channel}, action::clear_pressure, 0);
       events[size++] = {action::bend, 0, 0, 0};
       events[size++] = {action::pressure, 0, 0, 0};
       events[size++] = {action::wheel, 0, 0, 0};

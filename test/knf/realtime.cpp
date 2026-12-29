@@ -134,6 +134,7 @@ int main() {
     player.note_on({100 + i, 36 + int(i), 110});
     player.aftertouch(i / 32.);
     player.key_pressure(100 + i, 1 - i / 32.);
+    player.key_tuning(100 + i, i / 8. - 2);
     CHECK(player.set({312, felt, stroke::shared, double(3 * i)}));
     CHECK(player.set({317, centre, stroke::shared, 1. + i}));
     CHECK(player.replace_drawing(8, stroke::shared, steps));

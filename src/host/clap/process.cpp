@@ -58,9 +58,14 @@ void expression(host::performance& sound, const clap_event_header_t& event) noex
   }
 
   const auto& note = reinterpret_cast<const clap_event_note_expression_t&>(event);
-  if (note.expression_id == CLAP_NOTE_EXPRESSION_PRESSURE &&
-      (note.port_index == 0 || note.port_index == -1)) {
-    sound.play(sound.keys.pressure({note.channel, note.key, note.note_id}, note.value));
+  if (note.port_index != 0 && note.port_index != -1) {
+    return;
+  }
+  const player::key_address address{note.channel, note.key, note.note_id};
+  if (note.expression_id == CLAP_NOTE_EXPRESSION_PRESSURE) {
+    sound.play(sound.keys.pressure(address, note.value));
+  } else if (note.expression_id == CLAP_NOTE_EXPRESSION_TUNING) {
+    sound.play(sound.keys.tuning(address, note.value));
   }
 }
 

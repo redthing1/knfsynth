@@ -44,12 +44,15 @@ function perform(file, rate, key, phrase = []) {
   const events = [
     [11, 'transport', -1, 123, 0.0001],
     [37, 'pressure', 41, -1, 0.375],
+    [37, 'tuning', 41, -1, -0.625],
     [37, 'on', 41, key, 94],
     [113, 'value', 101, 0, 13],
     [116, 'on', 42, key, 118],
     [189, 'midi', 0xe0, 0, 88],
     [301, 'midi', 0xd0, 74, 0],
     [422, 'pressure', 42, key, 0.875],
+    [422, 'tuning', 42, key, 1.125],
+    [489, 'tuning', 41, -1, 0],
     [785, 'off', 41, key, 0],
     [1047, 'value', 101, 0, 81.25],
     [1541, 'transport', 19, 92, 0],
@@ -68,8 +71,9 @@ function perform(file, rate, key, phrase = []) {
     engine.render(audio.subarray(cursor, end), audio.subarray(frames + cursor, frames + end))
     cursor = end
   }
-  // the CLAP host can send pressure first. the web keyboard needs the key's handle.
-  events.sort((a, b) => a[0] - b[0] || (a[1] === 'pressure') - (b[1] === 'pressure'))
+  // the CLAP host can send expression first. the web keyboard needs the key's handle.
+  const expression = { pressure: 'keyPressure', tuning: 'keyTuning' }
+  events.sort((a, b) => a[0] - b[0] || (a[1] in expression) - (b[1] in expression))
   for (const [at, type, a, b, c] of events) {
     until(at)
     if (type === 'midi') midi(a, b, c)
@@ -82,7 +86,7 @@ function perform(file, rate, key, phrase = []) {
       target[key] = value
       send({ type: 'panel', changes: [{ id, key, value }] })
     } else if (type === 'on') send({ type, id: String(a), key: b, v: c })
-    else if (type === 'pressure') send({ type: 'keyPressure', id: String(a), value: c })
+    else if (type in expression) send({ type: expression[type], id: String(a), value: c })
     else send({ type: 'off', id: String(a), cut: type === 'cut' })
   }
   until(frames)

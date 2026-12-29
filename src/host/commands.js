@@ -93,7 +93,8 @@ function commands() {
         if (!down.has(m.id)) down.set(m.id, ++serial)
         return { ...m, handle: down.get(m.id), pad: id(m.pad), preview: id(m.preview) }
       }
-      case 'keyPressure': {
+      case 'keyPressure':
+      case 'keyTuning': {
         const handle = down.get(m.id)
         return handle ? { type: m.type, handle, value: m.value } : null
       }

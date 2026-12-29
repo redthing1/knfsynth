@@ -16,7 +16,17 @@ struct key_address {
 };
 
 struct key_action {
-  enum class kind { press, release, cut, pressure, bend, wheel, key_pressure, clear_pressure };
+  enum class kind {
+    press,
+    release,
+    cut,
+    pressure,
+    bend,
+    wheel,
+    key_pressure,
+    clear_pressure,
+    key_tuning
+  };
   kind type;
   node_id handle;
   int pitch;
@@ -49,7 +59,7 @@ private:
   void lift(key_address filter, bool cut, bool only_lifted = false) noexcept;
   void start(key_address, int velocity) noexcept;
   void controller(int channel, int number, int value) noexcept;
-  void send_pressure(key_address, key_action::kind, double value) noexcept;
+  void send_expression(key_address, key_action::kind, double value) noexcept;
 
   std::span<const key_action> output() const noexcept {
     return {events.data(), size};
@@ -61,6 +71,7 @@ public:
   std::span<const key_action> press(key_address, int velocity) noexcept;
   std::span<const key_action> release(key_address, bool cut = false) noexcept;
   std::span<const key_action> pressure(key_address, double value) noexcept;
+  std::span<const key_action> tuning(key_address, double semitones) noexcept;
   std::span<const key_action> disconnect() noexcept;
   void reset() noexcept;
 };
