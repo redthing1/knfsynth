@@ -12,6 +12,7 @@ void check_follower();
 void check_room();
 void check_shifter();
 void check_phaser();
+void check_diffuser();
 void check_string();
 void check_bridge();
 void check_contact();
@@ -36,6 +37,7 @@ int main() {
   check_room();
   check_shifter();
   check_phaser();
+  check_diffuser();
   check_string();
   check_bridge();
   check_contact();

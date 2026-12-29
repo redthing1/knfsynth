@@ -1026,6 +1026,13 @@ const defs = {
     q: { ...range('Focus', 20), hint: 'Concentrate the delay near each centre' },
     notches: number('Notches', 3, 1, 24, '', 0, { step: 1 }),
     mix: { ...range('Mix', 50), detents: [50], hint: '50% notches · 100% dispersion' }
+  },
+  diffuser: {
+    on: toggle,
+    time: number('Length', 64, 3, 240, 'ms', 120, { digits: 1, log: true }),
+    density: { ...range('Density', 78), hint: 'Separate hits to a soft cluster' },
+    balance: { ...percent('Shape'), detents: [0], hint: 'Attack (−) · Swell (+)' },
+    mix: range('Mix', 36)
   }
 }
 const labels = {
@@ -1057,6 +1064,7 @@ const labels = {
   phaser: 'Phaser',
   transpose: 'Pitch Shifter',
   chorus: 'Chorus',
+  diffuser: 'Diffuser',
   room: 'Room',
   parallel: 'Parallel',
   groups: 'Groups',
@@ -1254,6 +1262,7 @@ const stereoTaps = {
   lift: ['wet', 'low', 'mid', 'high'],
   imprint: ['wet', 'detector'],
   chorus: ['wet'],
+  diffuser: ['wet'],
   ...Object.fromEntries(
     Object.entries(feedbackPaths).map(([kind, name]) => [kind, ['wet', name.toLowerCase()]])
   ),

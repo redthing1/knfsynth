@@ -19,6 +19,7 @@ struct filter_slot;
 struct resonator_state;
 struct modal_energy;
 class chorus;
+class diffuser;
 class compressor;
 class imprint;
 struct imprint_meter;
@@ -90,6 +91,7 @@ class effect {
       return_path,
       string_state,
       chorus,
+      diffuser,
       compressor,
       imprint,
       lift,

@@ -2,6 +2,7 @@
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/delay.hpp"
+#include "knf/dsp/effects/diffuser.hpp"
 #include "knf/dsp/effects/divider.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/eq.hpp"
@@ -136,6 +137,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<filter_slot>(count);
   } else if (kind == module_kind::chorus) {
     states.prepare<chorus>(count);
+  } else if (kind == module_kind::diffuser) {
+    states.prepare<diffuser>(count);
   } else if (kind == module_kind::compressor) {
     states.prepare<compressor>(count);
   } else if (kind == module_kind::imprint) {
