@@ -11,6 +11,7 @@ import {
 } from '../fabric/controls.js'
 import { span, marker as controlMarker, mark, row, gap, short, icon, cmd } from '../fabric/elements.js'
 import { adjustable } from '../fabric/input.js'
+import { hasContext, holdMenu } from '../fabric/menu.js'
 import { plotAxis, relativeMotion } from '../fabric/adjustment.js'
 import { Parameter } from '../fabric/parameter.js'
 import { address, spec, title, targetTypes, clamp } from '../model/patch.js'
@@ -251,8 +252,19 @@ function drag(n, label, start, move, up) {
     const s = editor.session
     s.begin(label, data?.owner)
     n.dataset.active = ''
+    // Wait for movement before painting a touch that could open the plot menu.
+    let hold
+    if (e.pointerType === 'touch' && (hasContext(n) || n.fieldAt?.({ x, y })))
+      hold = holdMenu(e.target, () => finish(false), e)
     const onmove = (event) => {
-      if (event.pointerId === p) move(point(event), data)
+      if (event.pointerId !== p) return
+      if (hold) {
+        if (event.type !== 'pointerup' && Math.hypot(event.clientX - x, event.clientY - y) < 5)
+          return
+        clearTimeout(hold)
+        hold = null
+      }
+      move(point(event), data)
     }
     const key = (event) => {
       if (event.key === 'Escape') {
@@ -269,6 +281,7 @@ function drag(n, label, start, move, up) {
     }
     const blur = () => finish(true)
     function finish(cancel) {
+      clearTimeout(hold)
       window.removeEventListener('keydown', key)
       window.removeEventListener('blur', blur)
       for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])

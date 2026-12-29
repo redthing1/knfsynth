@@ -157,7 +157,11 @@ function openCommands(anchor, name, items, point) {
   return openMenu(anchor, name, items, null, (i) => items[i].action(anchor), { point })
 }
 
+const contexts = new WeakSet()
+export const hasContext = (node) => contexts.has(node)
+
 function onContext(node, show) {
+  contexts.add(node)
   function invoke(e) {
     if (e.defaultPrevented || e.target.closest('input,textarea,[contenteditable]')) return
     const mouse = e.type === 'contextmenu' && (e.clientX || e.clientY)
@@ -170,11 +174,18 @@ function onContext(node, show) {
   })
 }
 
-function holdMenu(target, prepare) {
+function holdMenu(target, prepare, point) {
   return setTimeout(() => {
     if (!target.isConnected) return
     prepare?.()
-    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+    target.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: point?.clientX,
+        clientY: point?.clientY
+      })
+    )
   }, 450)
 }
 
@@ -190,7 +201,7 @@ function holdForMenu(root, selector) {
     const target = e.target.closest(selector)
     if (!target || target.closest('dialog')) return
     start = e
-    timer = holdMenu(target)
+    timer = holdMenu(target, null, e)
   })
   root.addEventListener('pointermove', (e) => {
     if (start && Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) >= 5) cancel()
