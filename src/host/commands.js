@@ -1,6 +1,6 @@
 import { all } from '../editor/model/patch.js'
 import { contact } from '../editor/model/contact.js'
-import { nodeIds, fields, shapes, limits, effectTaps } from '../knf/patch/catalog.js'
+import { nodeIds, fields, shapes, limits, sourceTaps, effectTaps } from '../knf/patch/catalog.js'
 
 const shape = Object.fromEntries(Object.entries(shapes).map(([kind, info]) => [kind, info.key]))
 
@@ -73,13 +73,13 @@ function commands() {
         if (m.band === 'bodyA' || m.band === 'bodyB')
           return { type: m.type, id: id(m.id), outlet: limits.modes + (m.band === 'bodyA' ? 1 : 2) }
         if (m.band === 'band' || m.band === 'rest')
-          return {
-            type: m.type,
-            id: id(m.id),
-            outlet: limits.tableFrames + (m.band === 'rest' ? 3 : 2)
-          }
+          return { type: m.type, id: id(m.id), outlet: sourceTaps[m.band] }
         if (m.band === 'member')
-          return { type: m.type, id: id(m.id), outlet: limits.tableFrames + 4 + m.index }
+          return { type: m.type, id: id(m.id), outlet: sourceTaps.member + m.index }
+        if (m.band === 'peak') {
+          const steps = Math.max(1, Math.round(m.index * sourceTaps.peakSteps))
+          return { type: m.type, id: id(m.id), outlet: sourceTaps.peak + steps }
+        }
         if (m.band === 'partial') return { type: m.type, id: id(m.id), outlet: 2 + m.index }
         if (m.band === 'contact') {
           const selected = Array.isArray(m.index) ? m.index : [m.index ?? 0]

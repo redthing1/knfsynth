@@ -361,7 +361,7 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     }
   }
 
-  if (mix.listening().outlet >= dsp::source_voices::first_member) {
+  if (mix.listening().outlet >= source_taps::member) {
     carry_slots(next.auditions, loaded->auditions);
   }
   const group_order groups(loaded->inputs, next.inputs);

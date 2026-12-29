@@ -86,10 +86,10 @@ bool renderer::generate(
     const bool split = node.can_split && (main.target != band.target || move_main || move_band);
 
     buffer.clock = node.outputs.empty() ? nullptr : &clocks[i];
-    buffer.member = nullptr;
-    if (outlet >= dsp::source_voices::first_member && is_oscillator(model.kind())) {
-      buffer.member = &layer.auditions[slot];
-      buffer.member->select(listen.probe, outlet - dsp::source_voices::first_member, slice);
+    buffer.audition = nullptr;
+    if (outlet >= source_taps::member && is_oscillator(model.kind())) {
+      buffer.audition = &layer.auditions[slot];
+      buffer.audition->select(listen.probe, outlet, slice);
     }
     node.voices.render(
         slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band

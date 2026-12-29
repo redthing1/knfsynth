@@ -157,9 +157,10 @@ int main() {
     constexpr unsigned probes[]{
         1,
         2,
-        dsp::source_voices::selected_group,
-        dsp::source_voices::remaining_group,
-        dsp::source_voices::first_member + 2
+        source_taps::band,
+        source_taps::rest,
+        source_taps::member + 2,
+        source_taps::peak + source_taps::peak_steps * 3
     };
     player.listen(70, probes[i % std::size(probes)]);
     CHECK(

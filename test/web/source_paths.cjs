@@ -265,6 +265,73 @@ test('a Peak path carries only the focus after stacking, even with its gain at z
   }
 })
 
+test('a spectrum sweep follows the sounding stack without moving its real outlets', () => {
+  for (const kind of ['osc', 'pulse', 'table']) {
+    const p = build('Sweep')
+    p.main.level = -20
+    const b = addPart(p, kind, 'Keys', '', {
+      unison: 3,
+      detune: 20,
+      stereo: 90,
+      peakRatio: 2,
+      peakWidth: 0.26
+    })
+    const [m] = b.sources
+    const listen = (ratio) => play(p, m, 'peak', ratio)(4096)
+    const first = listen(2)
+    const next = listen(3.125)
+    assert.ok(difference(first.samples, first.right) > 1e-5)
+    assert.ok(difference(first.samples, next.samples) > 1e-4)
+    if (kind !== 'table') {
+      const actual = play(p, m, 'band')(4096)
+      for (const ch of ['samples', 'right']) assert.ok(difference(first[ch], actual[ch]) < 1e-7)
+      const lane = groups.addBand(p, b, m, 'Colour')
+      insert(p, lane, 'drive')
+    }
+
+    m.peakGain = 8
+    const held = play(p)
+    const steady = play(p)
+    const { post } = held(129)
+    steady(129)
+    for (const index of [1, 3.125, 4, 9, 2]) {
+      post({ type: 'listen', id: m.id, band: 'peak', index })
+      held(573)
+      steady(573)
+    }
+    post({ type: 'listen', id: '' })
+    const returned = held(2048)
+    const reference = steady(2048)
+    for (const ch of ['samples', 'right'])
+      assert.ok(difference(returned[ch].subarray(1536), reference[ch].subarray(1536)) < 1e-7)
+  }
+})
+
+test('the last unison voice and the spectrum sweep have independent filter histories', () => {
+  const p = build('Switch')
+  p.main.level = -22
+  const b = addPart(p, 'osc', 'Lead', '', {
+    unison: 16,
+    detune: 50,
+    stereo: 90,
+    peakRatio: 2,
+    peakGain: 15,
+    peakWidth: 0.16
+  })
+  const [m] = b.sources
+  const voice = { band: 'member', index: 16 }
+  const sweep = { band: 'peak', index: 2 }
+  function switchTo(target, previous = {}) {
+    const stream = play(p, m, previous.band, previous.index)
+    const { post } = stream(4889)
+    post({ type: 'listen', id: m.id, ...target })
+    // let the join from the previous signal finish.
+    return stream(4096).samples.subarray(192)
+  }
+  assert.ok(difference(switchTo(voice), switchTo(voice, sweep)) < 1e-7)
+  assert.ok(difference(switchTo(sweep), switchTo(sweep, voice)) < 1e-7)
+})
+
 test('a harmonic outlet rejoins at unity and hears only its own insert', () => {
   for (const kind of ['wave', 'bank']) {
     const { p, b, m } = divided(kind)

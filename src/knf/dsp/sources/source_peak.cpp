@@ -7,13 +7,18 @@
 
 namespace knf::dsp {
 
-peak_response::peak_response(const control_values& m, double fundamental) noexcept {
-  const double at = fundamental * m.peak_ratio();
+peak_response::peak_response(const control_values& m, double fundamental) noexcept
+    : peak_response(fundamental, m.peak_ratio(), m.peak_width(), m.peak_gain()) {}
+
+peak_response::peak_response(
+    double fundamental, double ratio, double bandwidth, double gain
+) noexcept {
+  const double at = fundamental * ratio;
   const double angle = signal::tau * std::min(.49, at);
   centre = std::cos(angle);
   turn = std::sin(angle);
 
-  const double band = std::min(.45, fundamental * m.peak_width());
+  const double band = std::min(.45, fundamental * bandwidth);
   const double tangent = std::tan(signal::pi * band);
   width = (1 - tangent) / (1 + tangent);
   spread = std::sqrt((1 - width) * (1 + width));
@@ -22,7 +27,7 @@ peak_response::peak_response(const control_values& m, double fundamental) noexce
   // folding the selected harmonic back into the audible range.
   const double fade = signal::smoothstep(signal::unit((.49 - at) / .05));
   share = .5 * fade;
-  amount = share * (signal::gain(m.peak_gain()) - 1);
+  amount = share * (signal::gain(gain) - 1);
 }
 
 double peak_response::fraction(double frequency) const noexcept {
@@ -70,6 +75,26 @@ void source_peak::render(
     bool fresh
 ) noexcept {
   const peak_response target(m, tuned_hz(m, slice.hz) / slice.rate);
+  process(target, slice, out, route, fresh);
+}
+
+void source_peak::listen(
+    const control_values& m, const render_slice& slice, source_output& out, double ratio
+) noexcept {
+  // hear the spectrum as drawn, including the existing peak. never feed
+  // the sweep back into a linked oscillator or the actual band outlet.
+  const peak_response target(tuned_hz(m, slice.hz) / slice.rate, ratio, m.peak_width(), 0);
+  process(target, slice, out, peak_route::probe, true);
+  out.monitor = source_tap::preview;
+}
+
+void source_peak::process(
+    const peak_response& target,
+    const render_slice& slice,
+    source_output& out,
+    peak_route route,
+    bool fresh
+) noexcept {
   if (!running) {
     running = true;
     current = target;
@@ -96,6 +121,13 @@ void source_peak::render(
     p.spread = spread(i);
     p.amount = amount(i);
     p.share = share(i);
+    if (route == peak_route::probe) {
+      main.step(out.audio[i], p, &out.preview[i]);
+      if (out.stereo) {
+        side.step(out.side[i], p, &out.preview_side[i]);
+      }
+      continue;
+    }
     out.audio[i] = main.step(out.audio[i], p, split ? &out.detail[i] : nullptr);
     if (out.stereo) {
       out.side[i] = side.step(out.side[i], p, split ? &out.detail_side[i] : nullptr);
@@ -114,7 +146,7 @@ void source_peak::render(
   if (route != peak_route::group) {
     group = group_side = {};
   }
-  if (!slice.remaining && !target.amount && !split) {
+  if (!slice.remaining && !target.amount && !split && route != peak_route::probe) {
     *this = {};
   }
 }

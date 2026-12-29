@@ -291,7 +291,7 @@ bool instrument::listen_cycle(node_id id, drawing_data& wave) noexcept {
   if (!source || !source->voices.isolate(wave)) {
     return false;
   }
-  listen(id, dsp::source_voices::selected_cycle);
+  listen(id, source_taps::cycle);
   return true;
 }
 

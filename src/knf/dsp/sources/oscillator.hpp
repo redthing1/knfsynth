@@ -106,16 +106,16 @@ struct stack_filters {
   phase_projection projection{};
 };
 
-// only the monitored source needs a second reconstruction history.
-struct member_audition {
+struct oscillator_audition {
   stack_filters filters{};
   node_id source{};
   unsigned slot{};
+  double ratio{};
   std::int64_t next{-1};
   float last{}, from{};
   double fade{};
 
-  void select(node_id id, unsigned member, const render_slice&) noexcept;
+  void select(node_id id, unsigned outlet, const render_slice&) noexcept;
   void deliver(const sample_block&, source_output&, const render_slice&, bool fresh) noexcept;
 };
 
@@ -239,7 +239,7 @@ class oscillator_bank {
       std::optional<unsigned> member = {}
   ) noexcept;
   void audition(
-      member_audition&,
+      oscillator_audition&,
       module_view,
       const render_slice&,
       const source_input*,

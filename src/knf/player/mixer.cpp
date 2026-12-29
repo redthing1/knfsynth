@@ -82,8 +82,12 @@ void mixer::listen(const module_spec* point, unsigned outlet, bool immediate) no
     // oscillators own their preview transitions. a partial bank blends
     // complementary bands internally but individual partials can jump.
     const auto changes_tap = [&] {
-      if (!point || audition.outlet == outlet || is_oscillator(point->kind())) {
+      if (!point || audition.outlet == outlet) {
         return false;
+      }
+      if (is_oscillator(point->kind())) {
+        // the probe glides between peaks. only join at its boundaries.
+        return (audition.outlet >= source_taps::peak) != (outlet >= source_taps::peak);
       }
       const auto band = dsp::source_voices::band_outlet;
       return !band(point->kind(), audition.outlet) || !band(point->kind(), outlet);

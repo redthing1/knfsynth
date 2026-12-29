@@ -274,8 +274,13 @@ double oscillator_bank::drift_clock::advance(const render_slice& slice, double s
   return start + .5 * (played + slice.remaining) * step;
 }
 
-void member_audition::select(node_id id, unsigned member, const render_slice& slice) noexcept {
-  const bool held = source == id && next == slice.frame;
+void oscillator_audition::select(
+    node_id id, unsigned outlet, const render_slice& slice
+) noexcept {
+  // moving the cursor should glide the same filter, with no reset at each stem.
+  const bool peak = outlet > source_taps::peak;
+  const unsigned member = peak ? 0 : outlet - source_taps::member;
+  const bool held = source == id && next == slice.frame && peak == (ratio > 0);
   if (!held || slot != member) {
     const auto prior = last;
     *this = {};
@@ -284,10 +289,11 @@ void member_audition::select(node_id id, unsigned member, const render_slice& sl
     from = prior;
     fade = held ? 1 : 0;
   }
+  ratio = peak ? double(outlet - source_taps::peak) / source_taps::peak_steps : 0;
   next = slice.frame + slice.frames;
 }
 
-void member_audition::deliver(
+void oscillator_audition::deliver(
     const sample_block& samples, source_output& out, const render_slice& slice, bool fresh
 ) noexcept {
   // switching members changes phase instantly. join the two endpoints
@@ -308,7 +314,7 @@ void member_audition::deliver(
 }
 
 void oscillator_bank::audition(
-    member_audition& tap,
+    oscillator_audition& tap,
     module_view model,
     const render_slice& slice,
     const source_input* input,
@@ -351,10 +357,14 @@ void oscillator_bank::render(
     source_output& out,
     oscillator_frame frame
 ) noexcept {
-  if (out.member) {
-    audition(*out.member, model, slice, input, out, frame);
+  auto* tap = out.audition;
+  if (tap && !tap->ratio) {
+    audition(*tap, model, slice, input, out, frame);
   }
   play(model, slice, input, out, frame);
+  if (tap && tap->ratio && model.values.has(param::peak_width)) {
+    tap->filters.peak.listen(model.values, slice, out, tap->ratio);
+  }
 }
 
 void oscillator_bank::play(

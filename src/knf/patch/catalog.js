@@ -1432,6 +1432,17 @@ const limits = {
   voices: defs.main.voices.max
 }
 
+// frame numbers start at one. spectrum probes carry a pitch ratio
+// above the range occupied by input taps and contact masks.
+export const sourceTaps = {
+  cycle: limits.tableFrames + 1,
+  band: limits.tableFrames + 2,
+  rest: limits.tableFrames + 3,
+  member: limits.tableFrames + 4,
+  peak: limits.inputTap + 1,
+  peakSteps: 4096
+}
+
 // saved files use names. the renderer reserves ids above the editor's serial range.
 const inputs = fixed.map((m) => m.id)
 const nodeIds = Object.fromEntries(

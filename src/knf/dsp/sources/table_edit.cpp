@@ -60,8 +60,8 @@ void source_voices::table_edit::render(
   if (out.monitor == source_tap::preview) {
     // listen from the live phase and stereo layout. only the copy ignores
     // position modulation. switching frames glides over one control interval.
-    note.isolated =
-        outlet == selected_cycle && std::holds_alternative<drawing_ptr<wavetable>>(isolated);
+    note.isolated = outlet == source_taps::cycle &&
+                    std::holds_alternative<drawing_ptr<wavetable>>(isolated);
     const auto& drawing = note.isolated ? isolated : model.drawing;
     const auto& waves = drawing_as<wavetable>(drawing);
     const unsigned frame = std::min(outlet, waves.size()) - 1;

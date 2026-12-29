@@ -99,7 +99,7 @@ void choose_monitor(
     // both sides are already playing. crossfade them without bringing
     // the rest of the patch back into the headphones.
     out.monitor = source_tap::detail;
-    const double target = outlet == source_voices::selected_group ? 1. : 0.;
+    const double target = outlet == source_taps::band ? 1. : 0.;
     if (heard_band < 0) {
       heard_band = target;
     }
@@ -116,7 +116,7 @@ void choose_monitor(
     out.monitor = source_tap::detail;
     out.band_gain = {1, 0};
   } else if (
-      outlet && !out.member && (kind == module_kind::table || kind == module_kind::bank)
+      outlet && !out.audition && (kind == module_kind::table || kind == module_kind::bank)
   ) {
     out.monitor = source_tap::preview;
   }

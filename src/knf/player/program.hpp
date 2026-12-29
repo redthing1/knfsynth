@@ -197,7 +197,7 @@ struct path {
   target amp;
   std::vector<part_memory> movements;
   std::vector<part_timing> timing;
-  std::span<dsp::member_audition> auditions;
+  std::span<dsp::oscillator_audition> auditions;
   std::vector<source> sources;
   std::vector<source_link> tuning;
   input_layout inputs;
@@ -291,7 +291,7 @@ class program {
   modulation_plan movements;
   std::map<node_id, entry> index;
   std::unique_ptr<dsp::table_workspace> scans;
-  std::vector<dsp::member_audition> auditions;
+  std::vector<dsp::oscillator_audition> auditions;
   std::vector<path> paths;
   std::vector<part_tap> taps;
   std::vector<repeat_rule> repeats;

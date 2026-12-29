@@ -33,8 +33,8 @@ struct source_output {
   source_tap monitor{source_tap::full};
   ramp band_gain{1, 0};
 
-  // the renderer supplies a separate filter history only for a member tap.
-  member_audition* member{};
+  // only the monitored oscillator needs a second filter history.
+  oscillator_audition* audition{};
   trigger_events* events{};
 };
 
@@ -257,13 +257,8 @@ class source_voices {
   }
 
 public:
-  static constexpr unsigned selected_cycle = limits::table_frames + 1;
-  static constexpr unsigned selected_group = selected_cycle + 1;
-  static constexpr unsigned remaining_group = selected_group + 1;
-  static constexpr unsigned first_member = remaining_group + 1;
-
   static constexpr bool band_outlet(module_kind kind, unsigned outlet) noexcept {
-    return has_band(kind) && (outlet == selected_group || outlet == remaining_group);
+    return has_band(kind) && (outlet == source_taps::band || outlet == source_taps::rest);
   }
 
   bool isolate(drawing_data&) noexcept;

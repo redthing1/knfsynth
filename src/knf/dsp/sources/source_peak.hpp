@@ -13,6 +13,7 @@ struct peak_response {
   double centre{}, turn{}, width{}, spread{}, amount{}, share{};
 
   peak_response() = default;
+  peak_response(double fundamental, double ratio, double bandwidth, double gain) noexcept;
   peak_response(const control_values&, double fundamental) noexcept;
   double decibels(double normalized_frequency) const noexcept;
   double band_gain(double normalized_frequency) const noexcept;
@@ -23,7 +24,7 @@ private:
 
 // a wavetable's existing group receives the same EQ as the full sound.
 // a source with a peak outlet splits the filtered band from the remainder.
-enum class peak_route { full, group, band };
+enum class peak_route { full, group, band, probe };
 
 class source_peak {
   struct memory {
@@ -36,11 +37,18 @@ class source_peak {
   peak_response current;
   bool running{};
 
+  void process(
+      const peak_response&, const render_slice&, source_output&, peak_route, bool fresh
+  ) noexcept;
+
 public:
   bool active() const noexcept {
     return running;
   }
 
+  void listen(
+      const control_values&, const render_slice&, source_output&, double ratio
+  ) noexcept;
   void render(
       const control_values&, const render_slice&, source_output&, peak_route, bool fresh
   ) noexcept;
