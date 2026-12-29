@@ -32,6 +32,7 @@
       "hold": 3000
     },
     "estuary": { "category": "Keys & chords", "style": "Bowed pad", "first": 48, "dock": "Strip", "hold": 1440 },
+    "loom": { "category": "Keys & chords", "style": "Fifth keys", "first": 48, "dock": "Strip", "hold": 810 },
     "inlay": { "category": "Keys & chords", "style": "Chord stab", "first": 48, "dock": "Motion", "hold": 1460 },
     "swivel": { "category": "Keys & chords", "style": "Vocal pad", "first": 48, "dock": "Strip", "hold": 1330 },
     "oriel": { "category": "Keys & chords", "style": "Reed keys", "first": 48, "dock": "Motion", "hold": 1350 },
@@ -55,6 +56,7 @@
     "crowded": { "category": "Keys & chords", "style": "Layered pad" },
     "bronze": { "category": "Plucks & bells", "style": "Mallets" },
     "thrum": { "category": "Plucks & bells", "style": "String pluck", "first": 48, "dock": "Strip", "hold": 920 },
+    "spoke": { "category": "Plucks & bells", "style": "Steel pluck", "first": 48, "dock": "Strip", "hold": 1210 },
     "ferro": { "category": "Plucks & bells", "style": "Tines", "first": 48, "dock": "Strip", "hold": 1050 },
     "porcelain": {
       "category": "Plucks & bells",
