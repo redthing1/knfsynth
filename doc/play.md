@@ -17,6 +17,7 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - Drag a modulation source onto a control. Select the mark beside it to adjust the depth.
 - Right-click a part and choose **Add Follower**. Follow its **Level** or just the **Transient**, then drag the Follower onto a control.
 - Drag envelope handles sideways to change timing. Drag the middle handle vertically for sustain.
+- In Voice, open **Ranges → Key** and use **Chord** to follow the lowest, inner or highest notes you hold.
 - In Drum, select a pad and edit its two strokes together or separately.
 
 ## Route effects
