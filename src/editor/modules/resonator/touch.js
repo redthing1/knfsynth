@@ -1,22 +1,21 @@
-import { limits } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
 import { cmd, div, mark, row, span } from '../../fabric/elements.js'
 import { resetGesture } from '../../fabric/input.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { freq, ms } from '../../fabric/parameter.js'
-import { canvas, plotPoint, svg } from '../../fabric/plot.js'
+import { canvas, plotPoint } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
-import { contactNodes } from '../../model/resonator.js'
+import { contactNodes, across, along, surfaceWidth, snapPosition } from '../../model/resonator.js'
 import { param } from '../../workspace/context.js'
 import { choice, drag, plotField } from '../../workspace/controls.js'
 import { tap } from '../../workspace/listening.js'
 import { activePlot, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
+import { modeBars } from './bars.js'
 import { modePicker } from './selection.js'
 import { measure } from './modes.js'
 
 const caption = ['Along string', 'Along plate', 'Centre → Rim', 'Around rim']
-const across = (x) => 0.025 + 0.95 * x
 const up = (level) => 0.91 - 0.82 * level
 
 // the contact has no leverage where the two sides of the ribbon meet.
@@ -103,70 +102,17 @@ function contactMap(m, plot, picker, label) {
         Math.hypot((x - across(spot.fraction())) * w, (y - up(press.fraction())) * h) < 12
       if (near || ev.shiftKey)
         return { at: spot.fraction(), amount: press.fraction(), relative: true }
-      return { at: (x - 0.025) / 0.95, amount: (0.91 - y) / 0.82 }
+      return { at: along(x), amount: (0.91 - y) / 0.82 }
     },
     (q, start) => {
       const { dx, dy, fine } = q.travel()
-      const position = clamp(start.at + dx / 0.95)
-      const snap =
-        fine || (start.relative && !dx)
-          ? undefined
-          : [0, ...nodes, 1].find((v) => Math.abs(v - position) * q.w * 0.95 < 4)
-      spot.set(100 * (snap ?? position))
+      const position = clamp(start.at + dx / surfaceWidth)
+      const snap = !fine && (!start.relative || dx)
+      spot.set(100 * (snap ? snapPosition(position, nodes, q.w) : position))
       press.set(100 * clamp(start.amount - dy / 0.82))
       read('Point ' + spot.format(), 'Press ' + press.format())
     }
   )
-  return paint
-}
-
-function decayBars(plot, picker) {
-  const width = 360 / limits.modes
-  const bars = Array.from({ length: limits.modes }, (_, i) => {
-    const left = (i + 0.1) * width
-    const bar = svg('rect', { x: left, width: width * 0.8, class: 'column' })
-    plot.svg.append(bar)
-    return bar
-  })
-  const rest = plot.trace('bar-end')
-  const liveLevel = plot.trace('touch-energy')
-  drag(
-    plot,
-    null,
-    () => true,
-    (q) => picker.choose(picker.at(q.x))
-  )
-  let heard
-  plot.addEventListener('pointermove', (e) => {
-    if (!heard || e.buttons) return
-    const i = picker.at(e.offsetX / plot.clientWidth)
-    const mode = heard[i]
-    read('#' + (i + 1) + ' · ' + freq(mode.frequency), ms(mode.decay) + ' → ' + ms(mode.duration))
-  })
-  function paint(rows, power) {
-    heard = rows
-    const longest = Math.max(...rows.map((r) => r.decay))
-    const tick = (i, level) =>
-      'M' + (i + 0.1) * width + ' ' + (95 - 90 * level).toFixed(2) + 'h' + width * 0.8
-    const height = (t) => Math.log1p(t / 12) / Math.log1p(longest / 12)
-    let outline = '',
-      active = ''
-    for (const [i, b] of bars.entries()) {
-      const r = rows[i]
-      const h = (90 * height(r.duration)).toFixed(2)
-      if (b.getAttribute('height') !== h) {
-        b.setAttribute('y', 95 - Number(h))
-        b.setAttribute('height', h)
-      }
-      b.classList.toggle('silenced', !r.level)
-      b.classList.toggle('upper', i === picker.view.i)
-      outline += tick(i, height(r.decay))
-      const energy = power?.[i]
-      if (energy > 1e-8) active += tick(i, clamp(1 + Math.log10(energy) / 8))
-    }
-    rest(outline)
-    liveLevel(active)
-  }
   return paint
 }
 
@@ -177,7 +123,8 @@ export function touch(m) {
   const label = span('touch-caption')
   const detail = span('touch-detail')
   const map = contactMap(m, plot, picker, label)
-  const levels = decayBars(bars, picker)
+  const duration = (ring) => ms(ring.decay) + ' → ' + ms(ring.duration)
+  const levels = modeBars(bars, picker, duration)
   function paint(info) {
     const { model, rows } = measure(m, info)
     const ring = rows[picker.view.i]
@@ -185,10 +132,17 @@ export function touch(m) {
     const f = freq(ring.frequency)
     const text = f + ' · ' + time
     if (detail.textContent !== text) detail.textContent = text
-    const hint = f + ' · ' + ms(ring.decay) + ' → ' + time
+    const hint = f + ' · ' + duration(ring)
     if (detail.title !== hint) mark(detail, hint)
     map(model)
-    levels(rows, info?.ringing?.[m.id])
+    const longest = Math.max(...rows.map((r) => r.decay))
+    const height = (t) => Math.log1p(t / 12) / Math.log1p(longest / 12)
+    levels(
+      rows,
+      info?.ringing?.[m.id],
+      (r) => height(r.duration),
+      (r) => height(r.decay)
+    )
   }
   live(plot, () => paint(null))
   activePlot(plot, m, paint)

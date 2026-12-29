@@ -49,8 +49,10 @@ function capture(s, v, layout) {
   const options = {}
   for (const k of [...switches, ...Object.keys(limits)]) options[k] = v[k]
   const selection = {}
-  for (const [key, x] of Object.entries(frames))
+  for (const [key, x] of Object.entries(frames)) {
     selection[key] = typeof x === 'object' ? { mode: x.mode, i: x.i } : x
+    if (key.endsWith('.mode') && x?.partner) selection[key].partner = true
+  }
   return {
     layout,
     aux,
@@ -171,9 +173,10 @@ function apply(s, v, r) {
       Number.isInteger(x.i) &&
       x.i >= 0 &&
       x.i < patchLimits.modes
-    )
+    ) {
       v.frames[key] = { mode: x.mode, i: x.i }
-    else if (
+      if (x.partner === true) v.frames[key].partner = true
+    } else if (
       /^(?:field|cycle)[01](?:n\d+[AB])?$/.test(suffix) &&
       Number.isInteger(x) &&
       x >= 0 &&

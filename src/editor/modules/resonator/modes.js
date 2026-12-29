@@ -49,9 +49,10 @@ const values = {
   }
 }
 
-export function measure(m, info, pair = false) {
+export function measure(m, info, pair = false, strikeMap) {
   const model = { modes: val(m, 'modes') }
   for (const k of fields.body) model[k] = signal(m, k, info?.controls)
+  if (strikeMap != null) model.strikeMap = strikeMap
   const key = soundingPitch(part(m.id), info)
   const rows = math.resonances(model, key)
   const other = pair ? math.resonances(model, key, true) : null

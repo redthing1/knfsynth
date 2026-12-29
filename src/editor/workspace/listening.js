@@ -32,11 +32,13 @@ function setSolo(id) {
 // The headphones override the monitor, never the solo underneath it.
 let endTap
 
+const ringBands = ['mode', 'modeB']
+
 function available(m, band) {
   if (!m) return false
   if (band === 'member') return canDrive(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
   if (band === 'frame' || band === 'harmonics') return m.kind === 'table'
-  if (['mode', 'bodyA', 'bodyB'].includes(band)) return m.kind === 'body'
+  if (ringBands.includes(band) || band === 'bodyA' || band === 'bodyB') return m.kind === 'body'
   if (band === 'contact') return !!contactOwner(m)
   if (band === 'partial') return m.kind === 'bank'
   if (band === 'band' || band === 'rest') return hasBand(m)
@@ -57,7 +59,7 @@ function monitor(id, band = '') {
   let index = 0
   if (s.band === 'frame') index = cycleSelection(get(id)).index
   if (s.band === 'member') index = stackSelection(get(id)).i
-  if (s.band === 'mode') index = modeSelection(get(id)).i
+  if (ringBands.includes(s.band)) index = modeSelection(get(id)).i
   if (s.band === 'contact') index = contactSelection(contactOwner(get(id))).indices
   if (s.band === 'partial') index = partialSelection(get(id)).i
   let cycle
@@ -86,6 +88,10 @@ function listen(id, band = '') {
 // momentary comparison, whole source or unrelated solo alone.
 export function followBand(m, group) {
   followMonitor(m, ['band', 'rest'], group ? 'band' : 'rest')
+}
+
+export function followRing(m, partner) {
+  followMonitor(m, ringBands, partner ? 'modeB' : 'mode')
 }
 
 export function followMonitor(m, choices, next) {
@@ -149,6 +155,7 @@ function tapName(m, band) {
   if (band === 'harmonics') return 'Selected harmonics'
   if (band === 'member') return 'Selected voice'
   if (band === 'mode') return 'Selected resonance'
+  if (band === 'modeB') return 'Selected resonance · B'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
   if (band === 'contact')
     return m.kind === 'take' ? 'Selected grains · ' + m.name : 'Selected contacts'
@@ -198,7 +205,10 @@ export function monitorName() {
       const { i } = stackSelection(m)
       return m.name + ' · ' + (i ? 'Voice ' + i : 'Root')
     }
-    if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
+    if (ringBands.includes(s.band)) {
+      const side = s.band === 'modeB' ? 'B · ' : ''
+      return m.name + ' · ' + side + (modeSelection(m).i + 1)
+    }
     if (s.band === 'partial') return 'Partial ' + (partialSelection(m).i + 1)
     if (s.band === 'contact') {
       const source = contactOwner(m)

@@ -12,7 +12,7 @@ export function modePicker(m, plot) {
   function choose(i) {
     if (i === view.i) return
     view.i = i
-    followSelection(m, 'mode')
+    followSelection(m, plot.dataset.band)
     refresh()
   }
   const at = (x) => Math.min(limits.modes - 1, Math.floor(limits.modes * x))

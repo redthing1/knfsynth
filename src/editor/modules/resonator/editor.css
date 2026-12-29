@@ -30,7 +30,7 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.plot.mode-bars .mode-focus {
+.plot:is(.mode-bars, .touch-bars) .mode-focus {
   fill: var(--knf-ink);
   opacity: 0.08;
 }
@@ -248,4 +248,43 @@
   .touch-tools .touch-detail {
     min-width: 0;
   }
+}
+
+.strike-map .strike-zero {
+  stroke: var(--knf-subtle);
+}
+.strike-map .touch-line {
+  stroke-width: 1.2;
+}
+.knf .strike-tools .kf-group {
+  width: auto;
+}
+.knf .strike-tools .segment {
+  min-width: 22px;
+}
+.strike-tools .touch-caption {
+  min-width: 0;
+  white-space: nowrap;
+}
+@container (max-width: 440px) {
+  .knf .strike-tools {
+    justify-content: space-between;
+  }
+  .strike-tools .touch-caption {
+    display: none;
+  }
+  .strike-tools .touch-detail {
+    min-width: 0;
+  }
+  .knf .strike-tools .segment {
+    padding-inline: 3px;
+  }
+}
+
+.plot.strike-map:not([data-active]) {
+  cursor: ew-resize;
+}
+.plot.strike-map.sizing .strike-edge {
+  background-color: var(--knf-gold);
+  box-shadow: 0 0 0 3px var(--knf-grid);
 }

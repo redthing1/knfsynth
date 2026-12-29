@@ -591,16 +591,20 @@ test('following a destination keeps visible controls and opens hidden ones', () 
   }
   const body = pagesFor({ kind: 'body' })
   for (const [current, key, expected] of [
-    [0, 'felt', 2],
-    [2, 'mode', 2],
-    [2, 'mix', 2],
-    [2, 'tune', 0],
-    [2, 'press', 1],
-    [0, 'spot', 1],
-    [0, 'breadth', 1],
-    [1, 'damp', 1],
-    [1, 'decay', 1],
-    [1, 'position', 0]
+    [0, 'felt', 3],
+    [3, 'mode', 3],
+    [3, 'mix', 3],
+    [3, 'tune', 0],
+    [3, 'press', 2],
+    [0, 'spot', 2],
+    [0, 'breadth', 2],
+    [2, 'damp', 2],
+    [2, 'decay', 2],
+    [0, 'position', 0],
+    [2, 'position', 1],
+    [1, 'tune', 1],
+    [3, 'mallet', 1],
+    [0, 'strikeMap', 1]
   ]) {
     a.equal(pageForField(body, current, key), expected)
   }
@@ -677,6 +681,22 @@ test('a comparison keeps the selected ring and axis without storing a solo', () 
   const { s: reopened, v: view } = read(comparison(s, capture(s, v, 'Desk')))
   a.equal(reopened.byId.get(body.id).modes.lengths[6], 0.7)
   a.deepEqual(view.frames[body.id + '.mode'], { mode: 'Ring', i: 6 })
+  a.ok(!reopened.monitor)
+})
+
+test('a strike comparison reopens on the same surface without a latched listen', () => {
+  const s = new Session(library.get('undergrowth').open().patch)
+  const v = state(s)
+  const body = s.group[0].fx.find((m) => m.kind === 'body')
+  v.focus = body.id
+  v.pages = new Map([[body.id, 'strike']])
+  const key = body.id + '.mode'
+  v.frames[key] = { mode: 'Level', i: 3, partner: true }
+  s.monitor = body.id
+  s.band = 'modeB'
+  const { s: reopened, v: view } = read(comparison(s, capture(s, v, 'Desk')))
+  a.equal(view.pages.get(body.id), 'strike')
+  a.deepEqual(view.frames[key], v.frames[key])
   a.ok(!reopened.monitor)
 })
 

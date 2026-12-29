@@ -5,16 +5,17 @@ import { wiresAt } from '../model/oscillators.js'
 import { wires } from './wires.js'
 import { editor, val, part } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
-import { followBand } from '../workspace/listening.js'
+import { followBand, followRing } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
 import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
+import { strike } from './resonator/strike.js'
 import { touch } from './resonator/touch.js'
 import { taps } from './taps.js'
 import { place, absorption } from './room.js'
 
-const views = { unison, wires, touch, pair: bodyPair, taps, place, absorption }
+const views = { unison, wires, strike, touch, pair: bodyPair, taps, place, absorption }
 
 function badge(button, m, id) {
   if (id === 'unison') {
@@ -102,6 +103,7 @@ export function modulePages(m) {
       strip.prepend(...dials)
       mounted[index] = { body, dials }
     }
+    if (m.kind === 'body' && !initial) followRing(m, mounted[index].body.partner?.())
     state.set(m.id, page.id)
     strip.parentElement.dataset.page = page.id
     current = index

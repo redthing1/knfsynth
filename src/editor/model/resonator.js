@@ -64,3 +64,13 @@ export function contactNodes(profile) {
   if (profile[last] < 1e-8) nodes.push(1)
   return nodes
 }
+
+// both views use the same ruler. leave room at each end to grab a point.
+export const surfaceWidth = 0.95
+export const across = (position) => 0.025 + position * surfaceWidth
+export const along = (x) => (x - 0.025) / surfaceWidth
+
+export function snapPosition(position, nodes, width) {
+  const radius = 4 / (width * surfaceWidth)
+  return [0, ...nodes, 1].find((node) => Math.abs(node - position) < radius) ?? position
+}
