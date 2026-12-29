@@ -1,4 +1,4 @@
-import { limits, stackTunes, ratioStops } from '../../knf/patch/catalog.js'
+import { limits, ratioStops } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { cmd, row, short, span } from '../fabric/elements.js'
 import { onContext, openCommands, openMenu } from '../fabric/menu.js'
@@ -17,16 +17,16 @@ import { openGroup } from '../workspace/navigation.js'
 
 export function intervalAction(p) {
   const { key, node } = p
-  const member = stackTunes.includes(key)
-  if (member || (key === 'ratio' && p.stops)) {
+  const semitones = p.unit === 'st' && p.stops
+  if (semitones || (key === 'ratio' && p.stops)) {
     return cmd('Intervals…', (anchor) => {
-      const pitch = (r) => (member ? 12 * Math.log2(r) : r)
-      const ratios = member
+      const pitch = (r) => (semitones ? 12 * Math.log2(r) : r)
+      const ratios = semitones
         ? ratioStops.filter((r) => pitch(r) >= p.min && pitch(r) <= p.max)
         : p.positions()
       const items = ratios.map((r) => ({
         name: ratioEntry.format(r),
-        hint: member ? p.format(pitch(r)) : ''
+        hint: semitones ? p.format(pitch(r)) : ''
       }))
       const current = ratios.findIndex((r) => p.clamp(pitch(r)) === p.value)
       openMenu(anchor, 'Frequency ratio', items, current, (i) => p.set(pitch(ratios[i])), {
