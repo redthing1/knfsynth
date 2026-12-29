@@ -29,6 +29,20 @@ void voice_fade::begin(frame now, double rate, std::optional<touch> hit) noexcep
   duration = length;
 }
 
+// a strike owns its values. editing the next pass can discard the whole grid.
+void voice::hold(
+    std::span<const module_spec> mods, std::span<const step::hold> holds
+) noexcept {
+  for (const auto& [target, value] : holds) {
+    const auto it = std::ranges::find(mods, target, &module_spec::id);
+    if (it != mods.end()) {
+      const unsigned slot = unsigned(it - mods.begin());
+      controls.held[slot] = true;
+      locks[slot] = value;
+    }
+  }
+}
+
 unsigned voice::variation_step(const control_values& m) const noexcept {
   const unsigned length = unsigned(m.slots());
   switch (variation_order(m.order())) {
@@ -321,7 +335,6 @@ voice_start voices::start(
   auto& next = *slot;
   next.fade.target = gain;
   next.retarget(hit.key, from, now, output.glide());
-  next.event = hit.event;
   next.phase = hit.phase;
   next.drum = hit.drum;
   next.held_slot = std::countr_one(held_slots);

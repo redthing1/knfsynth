@@ -33,6 +33,7 @@ struct part_trigger {
 struct modulation_frame {
   envelope_time key;
   std::array<double, input_count + limits::modulators> values{};
+  std::bitset<limits::modulators> held;
 
   double& input(node_id id) noexcept {
     return values[id - ids::inputs[0]];

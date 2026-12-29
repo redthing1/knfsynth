@@ -52,7 +52,7 @@ void instrument::fire(note key, const step* event) noexcept {
   const frame end = source
                         ? now + std::llround(pace.seconds(source->settings.base.hold()) * rate)
                         : indefinite;
-  const strike hit{{key, end, bool(event)}, source, pad, phase};
+  const strike hit{{key, end, bool(event)}, pad, phase};
 
   if (key.channel && receive(key)) {
     return;
@@ -61,17 +61,20 @@ void instrument::fire(note key, const step* event) noexcept {
   if (audible || clocked_input()) {
     control_end = now;
   }
-  initialize(notes.press(hit, sound.output.base, now, rate, audible));
+  initialize(notes.press(hit, sound.output.base, now, rate, audible), source);
   if (events && (source || pad)) {
     events->struck(key, 0);
   }
 }
 
-void instrument::initialize(voice* fresh) noexcept {
+void instrument::initialize(voice* fresh, const step* event) noexcept {
   if (!fresh) {
     return;
   }
   latest = fresh;
+  if (event) {
+    fresh->hold(loaded->sound.modulators, event->holds);
+  }
   for (auto& layer : loaded->paths) {
     if (layer.data.pad == fresh->playing.trigger.pad) {
       layer.start(*fresh);

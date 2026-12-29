@@ -88,8 +88,14 @@ struct controller_order {
 
   void apply(modulation_frame& frame) const noexcept {
     const auto values = frame.values;
+    const auto held = frame.held;
+    frame.held.reset();
     for (unsigned i = 0; i < count; ++i) {
-      frame.custom(i) = old[i] == limits::modulators ? 0. : values[input_count + old[i]];
+      const unsigned j = old[i];
+      frame.custom(i) = j == limits::modulators ? 0. : values[input_count + j];
+      if (j != limits::modulators) {
+        frame.held[i] = held[j];
+      }
     }
   }
 
@@ -103,10 +109,8 @@ struct controller_order {
       const auto j = old[i];
       if (j != limits::modulators) {
         note.cycles[i] = cycles[j];
-        if (captured[j]) {
-          note.captured[i] = true;
-          note.locks[i] = locks[j];
-        }
+        note.captured[i] = captured[j];
+        note.locks[i] = locks[j];
       }
     }
   }
@@ -346,15 +350,6 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
 }
 
 void instrument::reschedule() noexcept {
-  for (unsigned i = 0; i < notes.size(); ++i) {
-    // a legato key can change after the attack. follow the step that
-    // actually struck this voice while the previous grid is still alive.
-    auto& event = notes[i].event;
-    if (event) {
-      event = loaded->find_step(event->settings.id);
-    }
-  }
-
   clock.rebuild(loaded->sequence, rate, project.tempo_at(now, 0));
   // preserve the modulation grid. only a newly scheduled onset or loop
   // boundary may shorten the current interval.

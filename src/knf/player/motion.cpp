@@ -4,17 +4,6 @@
 namespace knf::player {
 namespace {
 
-double at_strike(const voice& v, const module_spec& mod) noexcept {
-  if (v.event) {
-    for (const auto& hold : v.event->holds) {
-      if (hold.target == mod.id) {
-        return hold.value;
-      }
-    }
-  }
-  return signal::lfo(mod.base, v.phase * mod.base.rate());
-}
-
 double global_cycle(const control_values& m, const render_time& time) noexcept {
   switch (int(m.clock())) {
   case 3:
@@ -30,7 +19,9 @@ double capture(voice& note, unsigned slot, const module_spec& mod) noexcept {
   if (!note.captured[slot]) {
     note.captured[slot] = true;
     note.cycles[slot] = note.phase * mod.base.rate();
-    note.locks[slot] = at_strike(note, mod);
+    if (!note.controls.held[slot]) {
+      note.locks[slot] = signal::lfo(mod.base, note.cycles[slot]);
+    }
   }
   return note.locks[slot];
 }
@@ -51,6 +42,7 @@ void motion::sample(
       src.value = rules.front().cycle.position().value;
       rules = rules.subspan(1);
     } else if (mod.kind() == module_kind::macro) {
+      src.macro = true;
       src.value = m.value() * .01;
     } else if (m.on() && mod.kind() == module_kind::map) {
       src.per_note = m.input() < 2;
@@ -89,7 +81,7 @@ void motion::apply(
     auto& value = controls.custom(i);
     const auto& src = sampled[i];
     if (!src.per_note) {
-      value = src.value;
+      value = src.macro && controls.held[i] ? v.locks[i] : src.value;
       v.cycles[i] = src.phase;
       continue;
     }
@@ -119,7 +111,9 @@ void motion::apply(modulation_frame& tail, const modulation_plan& plan) const no
   live.apply(tail);
   for (const unsigned i : plan.order) {
     if (!sampled[i].per_note) {
-      tail.custom(i) = sampled[i].value;
+      if (!sampled[i].macro || !tail.held[i]) {
+        tail.custom(i) = sampled[i].value;
+      }
     } else if (plan.nodes[i].spec().kind() == module_kind::combine) {
       tail.custom(i) = plan.nodes[i].combined(tail);
     }

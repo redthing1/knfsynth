@@ -277,13 +277,14 @@ void live_phrase() {
   auto data = fixture::simple_patch();
   data.inserts.emplace_back(module_spec{module_kind::echo, 15}).module.base[param::time] = 8;
   data.modulators.emplace_back(module_kind::lfo, 4).base[param::clock] = 2;
+  data.modulators.emplace_back(module_kind::macro, 8).base[param::value] = 50;
 
   pattern start;
   start.clock.base[param::bpm] = 120;
   auto& first = start.grid.notes.emplace_back();
   first.settings.id = 5;
   first.settings.base[param::hold] = 4;
-  first.holds.push_back({4, .75});
+  first.holds = {{4, .75}, {8, 1}};
 
   instrument edited(48000), original(48000);
   block a, b;
@@ -305,8 +306,9 @@ void live_phrase() {
 
   auto next = start.grid;
   next.notes[0].holds[0].value = -.75;
+  next.notes[0].holds[1].value = .25;
   CHECK(edited.exchange_phrase(next));
-  CHECK(edited.inspect().current->event == sound->find_step(5));
+  CHECK(sound->find_step(5)->holds[0].value == -.75);
   match();
   CHECK(edited.inspect().current->locks[0] == .75);
 
@@ -316,13 +318,15 @@ void live_phrase() {
   CHECK(edited.exchange_phrase(next));
   next = {};
   CHECK(edited.current() == sound && !sound->find(5));
-  CHECK(!edited.inspect().current->event);
+  CHECK(edited.inspect().current->controls.held.count() == 2);
+  CHECK(edited.inspect().current->locks[1] == 1);
+  CHECK(edited.inspect().current->locks[0] == .75);
   const auto key = fixture::parameter(module_kind::event, "key");
   CHECK(!edited.set({5, key, stroke::shared, 70}));
   CHECK(edited.set({6, key, stroke::shared, 70}));
-  std::vector<step::hold> locks{{4, -.5}};
+  std::vector<step::hold> locks{{4, -.5}, {8, 0}};
   CHECK(edited.exchange_holds(6, locks));
-  CHECK(locks.size() == 1 && locks[0].value == .75);
+  CHECK(locks.size() == 2 && locks[0].value == .75 && locks[1].value == 1);
 
   // at 120 bpm the first new strike is sample 12000.
   for (int i = 2; i < 93; ++i) {
@@ -333,8 +337,9 @@ void live_phrase() {
   CHECK(std::equal(a.left.begin(), a.left.begin() + 96, b.left.begin()));
   CHECK(a != b);
   const auto* hit = edited.inspect().current;
-  CHECK(hit->start == 12000 && hit->event == sound->find_step(6));
+  CHECK(hit->start == 12000 && hit->playing.trigger.id == 6);
   CHECK(hit->locks[0] == -.5 && edited.inspect().pitch == 70);
+  CHECK(hit->controls.held[1] && hit->controls.values[player::input_count + 1] == 0);
 
   for (node_id id : {0u, 3u, ids::velocity}) {
     auto bad = start.grid;
@@ -351,13 +356,13 @@ void live_phrase() {
   bad = start.grid;
   bad.notes[0].pad = 7;
   CHECK(!edited.exchange_phrase(bad));
-  CHECK(sound->find(6) && hit->event == sound->find_step(6));
+  CHECK(sound->find(6) && hit->controls.held[0] && hit->locks[0] == -.5);
 
   // a keyboard handle can have the same number as a step.
   edited.loop(false);
   edited.note_on({5, 40, 96});
   CHECK(edited.exchange_phrase(start.grid));
-  CHECK(!edited.inspect().current->event);
+  CHECK(edited.inspect().current->controls.held.none());
 }
 
 void midi_performance() {

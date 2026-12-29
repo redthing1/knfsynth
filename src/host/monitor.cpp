@@ -210,10 +210,8 @@ const double* monitor::read(player::instrument& player, node_id pad, double rate
       if (mod.kind() == module_kind::lfo && mod.base.on()) {
         cursor(mod.id, signal::fraction(v->cycles[i]));
       }
-    }
-    if (v->event) {
-      for (const auto& hold : v->event->holds) {
-        record(4, hold.target, hold.value);
+      if (v->controls.held[i]) {
+        record(4, mod.id, v->locks[i]);
       }
     }
   } else {

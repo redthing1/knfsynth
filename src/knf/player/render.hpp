@@ -9,7 +9,7 @@ namespace knf::player {
 class motion {
   struct reading {
     double value{}, phase{};
-    bool per_note{};
+    bool per_note{}, macro{};
   };
 
   std::array<reading, limits::modulators> sampled;

@@ -66,10 +66,10 @@ void instrument::replay(const key_state& key, int position) noexcept {
                           ? loaded->find_step(note.preview ? note.preview : note.id)
                           : nullptr;
   const double phase = (key.automatic ? clock.position : now) / rate;
-  const strike hit{key, event, pad, phase};
+  const strike hit{key, pad, phase};
 
   const auto [fresh, accepted] = notes.start(hit, loaded->sound.output.base, now, rate);
-  initialize(fresh);
+  initialize(fresh, event);
   if (accepted && position >= 0) {
     played.start(key, now, position);
   }

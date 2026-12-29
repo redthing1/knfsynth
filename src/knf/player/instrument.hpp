@@ -64,7 +64,7 @@ class instrument {
   bool have_tail{};
 
   void fire(note, const step*) noexcept;
-  void initialize(voice*) noexcept;
+  void initialize(voice*, const step*) noexcept;
   bool receive(note) noexcept;
   void replay(const key_state&, int position = -1) noexcept;
   bool direct(node_id pad, node_id except = 0) const noexcept;

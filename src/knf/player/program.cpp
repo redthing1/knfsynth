@@ -225,7 +225,11 @@ bool program::valid_holds(std::span<const step::hold> values) const noexcept {
     const auto& hold = values[i];
     const auto it = index.find(hold.target);
     const auto* mod = it == index.end() ? nullptr : it->second.module;
-    if (!mod || mod->kind() != module_kind::lfo || !(std::abs(hold.value) <= 1)) {
+    if (!mod || (mod->kind() != module_kind::lfo && mod->kind() != module_kind::macro)) {
+      return false;
+    }
+    const double lower = mod->kind() == module_kind::lfo ? -1 : 0;
+    if (!(hold.value >= lower && hold.value <= 1)) {
       return false;
     }
     for (unsigned j = 0; j < i; ++j) {

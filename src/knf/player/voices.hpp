@@ -64,12 +64,12 @@ struct voice {
   std::bitset<limits::modulators> captured;
   std::array<double, limits::modulators> locks{}, cycles{};
   std::bitset<limits::parts> active;
-  const step* event{};
 
   bool held(frame now) const noexcept {
     return playing.gate > now && (fade.target > 0 || fade.start > now);
   }
 
+  void hold(std::span<const module_spec>, std::span<const step::hold>) noexcept;
   unsigned variation_step(const control_values&) const noexcept;
   double pitch(double time, double rate) const noexcept;
   void retarget(key_state, double from, frame time, double glide) noexcept;
@@ -77,7 +77,6 @@ struct voice {
 
 struct strike {
   key_state key;
-  const step* event;
   const pad* drum;
   double phase;
 };
