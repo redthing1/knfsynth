@@ -1,7 +1,8 @@
 import { math } from '../../host/wasm/module.js'
 import { limits, bandEdges } from '../../knf/patch/catalog.js'
 import { nearestFrame } from '../../knf/patch/frames.js'
-import { div, row, span, gap, icon, mark } from '../fabric/elements.js'
+import { div, row, span, gap, icon, mark, short, glyph } from '../fabric/elements.js'
+import { openMenu } from '../fabric/menu.js'
 import { ms, freq, fmt } from '../fabric/parameter.js'
 import { canvas, svg, fill, curve } from '../fabric/plot.js'
 import { bank, fieldBands } from '../model/bank.js'
@@ -245,16 +246,36 @@ function spectrum(m) {
   return field
 }
 
+// Several attacks may fall within one fingertip on the time map.
+function frameMenu(m) {
+  const label = span('')
+  const button = short(
+    'Select frame',
+    label,
+    () => {
+      const items = frames(m).map(({ at }, i) => ({ name: 'Frame ' + (i + 1), hint: stamp(m, at) }))
+      openMenu(button, m.name + ' · Frame', items, selected(m), (i) => select(m, i), {
+        columns: items.length > 8 ? 2 : 1
+      })
+    },
+    'key frame-time'
+  )
+  button.append(glyph('down'))
+  button.setAttribute('aria-haspopup', 'listbox')
+  button.setAttribute('aria-expanded', 'false')
+  return timed(button, () => {
+    const i = selected(m)
+    label.textContent = stamp(m, frames(m)[i].at)
+    mark(button, 'Frame ' + (i + 1) + ' · ' + label.textContent)
+  })
+}
+
 function controls(m) {
   const sub = icon('Remove selected frame', 'minus', () => remove(m))
   const plus = icon('Insert an interpolated frame', 'plus', () => add(m))
   plus.disabled = frames(m).length >= limits.frames
   sub.disabled = frames(m).length <= minimum(m)
-  const label = timed(
-    span('frame-time'),
-    (n) => (n.textContent = stamp(m, frames(m)[selected(m)].at))
-  )
-  if (!manual(m)) label.title = 'Time at base speed'
+  const label = frames(m).length > 1 ? frameMenu(m) : span('frame-time', stamp(m, 0))
   return row('field-transport', sub, label, plus)
 }
 

@@ -3,6 +3,17 @@
   fill: var(--knf-signal);
   opacity: 0.68;
 }
+.field-transport {
+  --knf-button: 20px;
+}
+.knf .field-foot button.frame-time {
+  padding: 0 4px;
+  gap: 2px;
+  font-size: inherit;
+}
+.knf .field-foot .frame-time .kf-icon {
+  width: 10px;
+}
 .field-time.manual .frame-handle:not(.chosen) {
   height: min(14px, 36%);
 }
