@@ -6,11 +6,13 @@ const { play } = require('./support/stereo.cjs')
 const {
   cutTake,
   takePart,
+  fieldPart,
   tablePart,
   bodyPart,
   replaceMaterial,
   selectedCut
 } = require('../../src/editor/model/capture.js')
+const { fieldBands } = require('../../src/editor/model/bank.js')
 const { extractTable } = require('../../src/editor/model/extract.js')
 const { media } = require('../../src/editor/model/material.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -189,12 +191,68 @@ test('A burst of noise leaves the part list alone', () => {
   assert.equal(s.p.parts.length, 1)
 })
 
+function sweep(rate) {
+  let seed = 38,
+    low = 0,
+    prior = 0
+  const samples = tone(rate, (t) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const x = seed / 2 ** 32 - 0.5
+    low += (x - low) * (1 - Math.exp((-2 * Math.PI * 550) / rate))
+    const high = x - prior
+    prior = x
+    return 0.68 * sine(3000, t) + (t < 0.11 ? low : t > 0.19 && t < 0.29 ? high * 0.18 : 0)
+  })
+  return { samples, rate }
+}
+
+test('The noise drawing follows a dark brush, a gap and a bright brush under a held pitch', () => {
+  for (const rate of [44100, 96000]) {
+    const s = new Session(library.get('init').open().patch)
+    s.p.parts[0].on = 0
+    const part = fieldPart(s, sweep(rate))
+    const field = part.sources[0]
+    assert.ok(field.points.length >= 4 && field.points.length <= 12)
+    assert.equal(field.time, 1000 / 3)
+    const dark = fieldBands(field.points, 0.18)
+    const bright = fieldBands(field.points, 0.68)
+    assert.ok(Math.hypot(...dark.slice(0, 4)) > 3 * Math.hypot(...dark.slice(10)))
+    assert.ok(Math.hypot(...bright.slice(10)) > 4 * Math.hypot(...bright.slice(0, 4)))
+    assert.ok(Math.hypot(...fieldBands(field.points, 0.47)) < 0.15)
+    const file = media.pack(s.p)
+    assert.equal(file.recordings, undefined)
+    const sound = renderNote(media.open(file).patch, { keys: [60], frames: 24000 })
+    assert.ok(sound.some((x) => Math.abs(x) > 0.01))
+    assert.ok(sound.subarray(18000).every((x) => Math.abs(x) < 1e-5))
+  }
+})
+
+test('A pitch alone leaves no texture. A new field plays on just the chosen stroke.', () => {
+  const s = new Session(library.get('metro').open().patch)
+  const rate = 48000
+  assert.throws(
+    () => fieldPart(s, { rate, samples: tone(rate, (t) => sine(423.4, t)) }),
+    /No clear noise/
+  )
+  assert.throws(() => fieldPart(s, { rate, samples: new Float32Array(18) }), /longer cut/)
+  const count = s.p.parts.length
+  s.select(s.pad, 'B')
+  const b = s.edit('Brush', () => s.localize(fieldPart(s, sweep(rate)), s.pad))
+  assert.equal(s.val(b, 'on'), 1)
+  assert.equal(b.amp.length, 334)
+  s.select(s.pad, 'A')
+  assert.equal(s.val(b, 'on'), 0)
+  s.undo()
+  assert.equal(s.p.parts.length, count)
+})
+
 test('Changing material keeps the player, controls and wiring and undoes as one edit', () => {
   const rate = 48000
   const sineTake = cutTake({ samples: tone(rate, (t) => sine(220, t)), rate }, 'Pure', 57)
   for (const [key, field, take] of [
     ['oriel', 'cycles', sineTake],
     ['carbonPaper', 'asset', sineTake],
+    ['rain', 'points', sweep(rate)],
     ['porcelain', 'modes', strike(rate)]
   ]) {
     const s = new Session(library.get(key).open().patch)
@@ -207,6 +265,7 @@ test('Changing material keeps the player, controls and wiring and undoes as one 
     assert.deepEqual(s.p.links, before.links)
     assert.deepEqual(s.p.parts[0].amp, before.parts[0].amp)
     if (field === 'modes') assert.equal(target.tune, before.parts[0].fx[0].tune)
+    if (field === 'points') assert.equal(target.time, before.parts[0].sources[0].time)
     s.undo()
     assert.deepEqual(s.p, before)
   }

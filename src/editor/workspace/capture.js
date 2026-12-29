@@ -7,6 +7,7 @@ import {
   takePart,
   tablePart,
   bodyPart,
+  fieldPart,
   selectedCut,
   takeTarget,
   replaceMaterial
@@ -62,7 +63,11 @@ export function useIn(m, focused = false) {
 function useTake(anchor, from) {
   const take = from ? selectedCut(editor.session, from) : ready
   const add = (name, create) => apply('Add ' + name, take, () => newPart((s) => create(s, take)))
-  const items = [add('Wavetable', tablePart), add('Resonator', bodyPart)]
+  const items = [
+    add('Wavetable', tablePart),
+    add('Resonator', bodyPart),
+    add('Noise field', fieldPart)
+  ]
   const focus = get(editor.view.focus)
   if (from || focus?.kind !== 'imprint') items.push(imprint('Imprint', take))
   if (from) {

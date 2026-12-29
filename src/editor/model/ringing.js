@@ -1,5 +1,6 @@
 import { math } from '../../host/wasm/module.js'
 import { defs, limits } from '../../knf/patch/catalog.js'
+import { hann, powerSpectrum } from './analysis.js'
 import { modeShape } from './resonator.js'
 import { clamp } from './patch.js'
 
@@ -133,17 +134,8 @@ function measure(series, rate, window, bin) {
 function search(samples, rate, stride) {
   const width = stride * size
   if (samples.length < 2 * width) return []
-  const window = Float64Array.from(
-    { length: width },
-    (_, i) => 0.5 - 0.5 * Math.cos((tau * i) / width)
-  )
-  const cut = new Float32Array(size)
-  for (let i = 0; i < width; i++) cut[Math.floor(i / stride)] += (window[i] * samples[i]) / stride
-  const spectrum = math.cycleSpectrum(cut)
-  const power = Array.from(
-    { length: size / 2 },
-    (_, i) => spectrum[2 * i] ** 2 + spectrum[2 * i + 1] ** 2
-  )
+  const window = hann(width)
+  const power = powerSpectrum(samples, window, stride, size)
   const peak = Math.max(...power)
   if (peak < power.reduce((a, b) => a + b, 0) * 0.016) return []
   const floor = peak * 0.0001

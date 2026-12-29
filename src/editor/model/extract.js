@@ -1,6 +1,7 @@
 import { math } from '../../host/wasm/module.js'
 import { defs } from '../../knf/patch/catalog.js'
 import { gridOf } from '../../knf/patch/cycles.js'
+import { simplify } from './analysis.js'
 import { clamp } from './patch.js'
 
 function offset(a, centre, b) {
@@ -142,43 +143,6 @@ function align(a, b) {
   return Array.from(math.cycleFromSpectrum(bins), (v) => +v.toFixed(6))
 }
 
-function distance(x, a, b) {
-  const t = b ? (x.at - a.at) / (b.at - a.at) : 0
-  let energy = 0
-  for (let i = 0; i < x.samples.length; i++) {
-    const y = b ? (1 - t) * a.samples[i] + t * b.samples[i] : a.samples[i]
-    energy += (x.samples[i] - y) ** 2
-  }
-  return energy / x.samples.length
-}
-
-// Keep the fewest useful handles. Each new frame fills the largest
-// audible gap in the same linear crossfade the oscillator will play.
-function simplify(points) {
-  const first = points[0]
-  const tolerance = 0.035 ** 2
-  if (points.every((p) => distance(p, first) < tolerance)) return [first]
-  const kept = [0, points.length - 1]
-  while (kept.length < 8) {
-    let worst = tolerance,
-      index,
-      slot
-    for (let j = 1; j < kept.length; j++) {
-      for (let i = kept[j - 1] + 1; i < kept[j]; i++) {
-        const error = distance(points[i], points[kept[j - 1]], points[kept[j]])
-        if (error > worst) {
-          worst = error
-          index = i
-          slot = j
-        }
-      }
-    }
-    if (!index) break
-    kept.splice(slot, 0, index)
-  }
-  return kept.map((i) => points[i])
-}
-
 export function extractTable({ samples, rate }) {
   const periods = []
   const count = clamp(Math.ceil(samples.length / (0.025 * rate)), 1, 40)
@@ -209,10 +173,12 @@ export function extractTable({ samples, rate }) {
     clear[i].samples = align(clear[i - 1].samples, clear[i].samples)
   const first = clear[0].at
   const span = clear.at(-1).at - first
-  const frames = simplify(clear).map(({ at, samples }) => ({
-    at: span ? (at - first) / span : 0,
-    samples
-  }))
+  const frames = simplify(clear, 'samples', { limit: 8, error: 0.035, single: true }).map(
+    ({ at, samples }) => ({
+      at: span ? (at - first) / span : 0,
+      samples
+    })
+  )
   const { min, max } = defs.table.time
   const travel = frames.length > 1 ? { clock: 0, time: clamp((1000 * span) / rate, min, max) } : {}
   return { cycles: gridOf(frames), ...travel }

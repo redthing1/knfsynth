@@ -5,6 +5,7 @@ import { addPart, insert } from './compose.js'
 import { contact } from './contact.js'
 import { extractTable } from './extract.js'
 import { extractBody } from './ringing.js'
+import { extractField } from './texture.js'
 import { sampleCut } from './wavetable.js'
 
 // Leave the gaps between hits alone. Keep a millisecond either side
@@ -61,6 +62,7 @@ function recording({ samples, rate, title }) {
 const material = {
   take: (take) => ({ asset: recording(take) }),
   table: (take) => ({ cycles: extractTable(take).cycles }),
+  field: (take) => ({ points: extractField(take).points }),
   body: (take) => {
     const { mode, modes } = extractBody(take)
     return { mode, modes }
@@ -95,6 +97,13 @@ export function selectedCut(s, m) {
 export function tablePart(s, take) {
   const source = extractTable(take)
   return addPart(s.p, 'table', 'Wavetable', s.pad, { ...source, level: 42 })
+}
+
+export function fieldPart(s, take) {
+  const field = extractField(take)
+  const amp = { a: 0.1, s: 100, r: 24 }
+  if (s.kit) amp.length = Math.min(defs.amp.length.max, Math.ceil(field.time))
+  return addPart(s.p, 'field', 'Noise field', s.pad, field, amp)
 }
 
 export function bodyPart(s, take) {
