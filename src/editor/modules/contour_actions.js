@@ -1,4 +1,4 @@
-import { limits } from '../../knf/patch/catalog.js'
+import { limits, scansContour } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { fmt, ms } from '../fabric/parameter.js'
 import { contour } from '../model/contour.js'
@@ -9,6 +9,10 @@ import { ask, say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
 
 export const stamp = (m, time) => (m.sync ? beatUnits.format(time) : ms(time))
+export function positionText(m, section, at) {
+  if (section === 'release') return ms(at * m.r)
+  return scansContour(m) ? fmt(100 * at) + '%' : stamp(m, at * m.time)
+}
 export const loopText = (m) =>
   stamp(m, contour.loopStart(m)) + ' · Loop ' + stamp(m, contour.loopLength(m))
 
@@ -60,19 +64,23 @@ export function contourActions(m, hit) {
   const time = (name, initial, apply, synced) =>
     options.push(enter(name + (synced ? ' (beats)' : ' (ms)'), initial, apply, synced))
 
-  if (m.mode) time('Loop length', contour.loopLength(m), (n) => loopLength(m, n), m.sync)
+  if (contour.loops(m)) time('Loop length', contour.loopLength(m), (n) => loopLength(m, n), m.sync)
   if (!hit) return options
 
   const { node, section, segment } = hit
   if (node) {
-    if (m.mode && node.canLoop && m.line.loop !== node.index)
+    if (contour.loops(m) && node.canLoop && m.line.loop !== node.index)
       options.push(cmd('Start loop here', () => setLoop(m, node.index)))
     const move = (at, level) => edit((line) => contour.move(line, node, at, level))
     options.push(enter('Level (%)', node.level * 100, (n) => move(node.at, n / 100)))
     if (node.min !== node.max) {
-      const held = node.section === 'held'
-      const period = held ? m.time : m.r
-      time('Position', node.at * period, (n) => move(n / period, node.level), held && m.sync)
+      if (scansContour(m)) {
+        options.push(enter('Position (%)', node.at * 100, (n) => move(n / 100, node.level)))
+      } else {
+        const held = node.section === 'held'
+        const period = held ? m.time : m.r
+        time('Position', node.at * period, (n) => move(n / period, node.level), held && m.sync)
+      }
     }
     if (node.canRemove) options.push(cmd('Remove point', () => togglePoint(m, hit)))
   } else if (m.line[section].length < limits.frames) {

@@ -1,3 +1,4 @@
+import { scansContour } from '../../knf/patch/catalog.js'
 import { $, div, row, span, gap } from '../fabric/elements.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
@@ -33,6 +34,10 @@ function start(m) {
   const field = choice(m, 'clock', { arrows: false })
   field.classList.add('envelope-start')
   field.title = 'Start with the key or the part'
+  if (m.kind === 'contour')
+    live(field, (node) => {
+      node.hidden = scansContour(m)
+    })
   return field
 }
 
@@ -72,7 +77,7 @@ function track(plot, m, position, resolve, createHead) {
       if (amp) {
         const age = triggerAge(info, owner)
         if (age >= 0) show(age, info.timing[owner.id].gate, info.beats, elapsed)
-      } else if (!m.clock || !receivers.size) {
+      } else if (scansContour(m) || !m.clock || !receivers.size) {
         show(info.age, info.gate, info.beats, elapsed)
       } else {
         for (const part of receivers) {

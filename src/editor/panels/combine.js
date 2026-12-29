@@ -1,7 +1,7 @@
-import { $, div, span, short, marker } from '../fabric/elements.js'
+import { div, span } from '../fabric/elements.js'
 import { inputRange, sourceRange } from '../model/assignment.js'
-import { incoming } from '../model/patch.js'
-import { editor, getSource, color, tint, signal, param } from '../workspace/context.js'
+import { inputButton } from '../workspace/assignments.js'
+import { editor, tint, signal, param } from '../workspace/context.js'
 import { number, knob, choice } from '../workspace/controls.js'
 import { live, activePlot } from '../workspace/live.js'
 
@@ -21,23 +21,13 @@ function meter() {
 }
 
 function operand(m, key, label) {
-  const links = incoming(editor.session.p, m.id, key)
-  const source = links.length && getSource(links[0].from)
   const value = param(m, key)
   const offset = number(m, key, { format: (x) => (x < 0 ? '' : '+') + value.format(x) })
   const reading = meter()
-  const name = source ? source.name : '+ Source'
-  const button = short(m.name + ' · ' + label + ' inputs', span('source-name', name), () =>
-    editor.redraw.routes($('.mod-mark', offset))
-  )
-  if (links.length > 1) button.append('+' + (links.length - 1))
+  const { button, source, macro } = inputButton(m, key, offset, label, true)
   const head = div('combine-input', button)
-  if (source) {
-    tint(reading.box, source)
-    if (links.length === 1 && source.kind === 'macro')
-      head.prepend(knob(source, 'value', '', { small: true }))
-    else button.prepend(marker(color(source)))
-  }
+  if (source) tint(reading.box, source)
+  if (macro) head.prepend(knob(source, 'value', '', { small: true }))
   return {
     elements: [span('kf-caption', label), head, offset, reading.box],
     show(info, cache) {

@@ -1,9 +1,9 @@
 import { fields, modulators } from '../../knf/patch/catalog.js'
-import { $$, short, span } from '../fabric/elements.js'
+import { $, $$, marker, short, span } from '../fabric/elements.js'
 import { indicator } from '../fabric/indicator.js'
 import { incoming } from '../model/patch.js'
 import { reach } from '../model/assignment.js'
-import { editor, get, getSource, tint, val } from './context.js'
+import { editor, get, getSource, tint, val, color } from './context.js'
 import { live, motion } from './live.js'
 
 function movement(m, key, node, links) {
@@ -32,6 +32,21 @@ function movement(m, key, node, links) {
       if (extent) bar.draw(...extent)
     }
   })
+}
+
+// an input beside a diagram opens exactly the same routes as its value.
+export function inputButton(m, key, field, label, inlineMacro = false) {
+  const links = incoming(editor.session.p, m.id, key)
+  const source = links.length ? getSource(links[0].from) : null
+  const button = short(
+    m.name + ' · ' + label + ' inputs',
+    span('source-name', source?.name ?? '+ Source'),
+    () => editor.redraw.routes($('.mod-mark', field))
+  )
+  const macro = inlineMacro && links.length === 1 && source.kind === 'macro'
+  if (source && !macro) button.prepend(marker(color(source)))
+  if (links.length > 1) button.append('+' + (links.length - 1))
+  return { button, source, macro }
 }
 
 export function assignmentMark(m, key, node, control) {

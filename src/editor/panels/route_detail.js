@@ -9,6 +9,7 @@ import { follow, openField, returnDock } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import {
   routeControls,
+  responseAction,
   pasteResponse,
   connect,
   quickSources,
@@ -88,11 +89,9 @@ function visit(target, route, control = '.source') {
 function compact(link) {
   const { origin } = active
   const src = getSource(link.from)
-  const controls = routeControls(
-    link,
-    (from) => visit({ from }, link.id),
-    (from) => visit({ from }, link.id, '.via')
-  )
+  const show = (from) => visit({ from }, link.id)
+  const controls = routeControls(link, show, (from) => visit({ from }, link.id, '.via'))
+  const draw = responseAction(link, show)
   const count = paths(editor.session.p, src.id).length
   if (count > 1) {
     controls.input.append(span('route-count', '→ ' + count))
@@ -118,6 +117,7 @@ function compact(link) {
     'route-response',
     controls.scale,
     controls.curve,
+    draw && short(draw.name + ' from ' + src.name, 'Draw', draw.action, 'key draw-response'),
     controls.viaLevel && row('via-amount', span('', 'Via'), controls.viaLevel),
     controls.follow
   )
@@ -168,7 +168,9 @@ function render() {
     scope && span('route-scope', scope),
     paste,
     !links.some((l) => getSource(l.from).kind === 'variation') &&
-      short('Add variation to ' + name, '+ Vary', () => select(s.addModulation('variation', to, key))),
+      short('Add variation to ' + name, '+ Vary', () =>
+        select(s.addModulation('variation', to, key))
+      ),
     links.length > 0 &&
       menu('Connect to ' + name, () => sourceChoices(origin.target, select), '+ Source'),
     short('Show in Routes', 'Routes', () => visit(origin.target, origin.expand), 'key show-routes'),

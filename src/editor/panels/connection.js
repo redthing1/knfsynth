@@ -1,9 +1,14 @@
 import { openCommands } from '../fabric/menu.js'
-import { defs, labels, modulators, motionTargets } from '../../knf/patch/catalog.js'
+import { defs, labels, modulators, motionTargets, scansContour } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { span, row, marker, $, short, cmd } from '../fabric/elements.js'
 import { canvas, curve } from '../fabric/plot.js'
-import { copyResponse as patchCopyResponse, multiplyVia, remove } from '../model/compose.js'
+import {
+  copyResponse as patchCopyResponse,
+  drawResponse,
+  multiplyVia,
+  remove
+} from '../model/compose.js'
 import { transfer } from '../model/assignment.js'
 import { blockedSources, separate } from '../model/movements.js'
 import { paths } from '../model/patch.js'
@@ -21,6 +26,7 @@ import {
 } from '../workspace/context.js'
 import { knob, number, fader, choice, source, drag } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
+import { follow } from '../workspace/navigation.js'
 import { say } from '../workspace/messages.js'
 import { sources } from './motion.js'
 
@@ -48,9 +54,24 @@ export function separateSource(l) {
   })
 }
 
-function routeActions(l) {
+export function responseAction(l, visit) {
   const from = getSource(l.from)
-  const list = []
+  if (from.on === 0 || scansContour(from)) return
+  return cmd('Draw response', () => {
+    try {
+      const curve = editor.session.edit('Draw response', (p) => drawResponse(p, l))
+      if (visit) visit(curve.id)
+      else follow({ from: curve.id }, l.id)
+    } catch (error) {
+      say(error.message)
+    }
+  })
+}
+
+function routeActions(l, visit) {
+  const from = getSource(l.from)
+  const draw = responseAction(l, visit)
+  const list = draw ? [draw] : []
   if (from.kind !== 'input' && paths(editor.session.p, l.from).length > 1)
     list.push(separateSource(l))
   list.push(
@@ -182,8 +203,8 @@ function signedDepth(l) {
   return (value) => (value > 0 ? '+' : '') + level.format(value)
 }
 
-function routeOptions(l) {
-  return menu('Connection options', () => routeActions(l), '', 'plain')
+function routeOptions(l, visit) {
+  return menu('Connection options', () => routeActions(l, visit), '', 'plain')
 }
 
 function responseControls(l, visit, plot = plotRoute) {
@@ -210,7 +231,7 @@ function routeControls(l, visit, visitVia = visit) {
     input: source(src, 'source', src.name, () => visit(src.id)),
     depth: number(l, 'amount', { format: signedDepth(l) }),
     amount: knob(l, 'amount', '', { accent: 'var(--ink)' }),
-    options: routeOptions(l)
+    options: routeOptions(l, visit)
   }
 }
 

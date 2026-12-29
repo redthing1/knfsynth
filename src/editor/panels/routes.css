@@ -277,6 +277,14 @@
   padding: 0 9px 5px 31px;
   gap: 10px;
 }
+.knf .route-response .draw-response {
+  flex: none;
+  padding-inline: 5px;
+}
+.route-response:has(.via-amount):has(.shared-follow) {
+  gap: 5px;
+  padding-left: 6px;
+}
 .route-item .route-curve {
   flex: 1;
   height: 32px;

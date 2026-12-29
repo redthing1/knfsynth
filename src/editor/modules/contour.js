@@ -1,16 +1,18 @@
+import { scansContour } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { div, row, mark, span } from '../fabric/elements.js'
 import { onContext, openCommands } from '../fabric/menu.js'
-import { fmt, ms } from '../fabric/parameter.js'
+import { fmt } from '../fabric/parameter.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { contour } from '../model/contour.js'
 import { clamp } from '../model/patch.js'
 import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
 import { choice, drag, number } from '../workspace/controls.js'
+import { inputButton } from '../workspace/assignments.js'
 import { live } from '../workspace/live.js'
 import { beatMenu } from './beats.js'
-import { stamp, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
+import { positionText, loopText, setLoop, togglePoint, contourActions } from './contour_actions.js'
 import { read } from '../workspace/readout.js'
 import { envelope } from './envelope.js'
 
@@ -31,7 +33,7 @@ function hit(m, q) {
   }
 
   const split = heldWidth(m)
-  const section = m.lift || q.x <= split ? 'held' : 'release'
+  const section = q.x <= split ? 'held' : 'release'
   const at = section === 'held' ? q.x / split : (q.x - split) / (1 - split)
   const level = clamp((0.91 - q.y) / 0.82)
   return { node, section, at, level, segment: contour.segment(m, section, at) }
@@ -72,7 +74,7 @@ function loopMarker(plot, m) {
   const spanLine = span('loop-range', anchor)
   plot.append(spanLine)
   return (start) => {
-    spanLine.hidden = !m.mode
+    spanLine.hidden = !contour.loops(m)
     spanLine.style.left = start * 100 + '%'
     spanLine.style.width = (heldWidth(m) - start) * 100 + '%'
     anchor.setAttribute('aria-valuemax', m.line.held.length - 1)
@@ -103,8 +105,8 @@ function paint(plot, m) {
     const start = m.line.held[m.line.loop].at * split * 360
     marker(start / 360)
     grid(guides(m))
-    tint(m.mode ? `M${start} 0H${split * 360}V100H${start}Z` : '')
-    divide(m.lift ? '' : `M${split * 360} 0V100`)
+    tint(contour.loops(m) ? `M${start} 0H${split * 360}V100H${start}Z` : '')
+    divide(contour.releases(m) ? `M${split * 360} 0V100` : '')
     let path = '',
       count = 0
     contour.trace(m, (at, level, knot) => {
@@ -119,6 +121,7 @@ function paint(plot, m) {
     shade(fill(path))
   })
   envelope.track(plot, m, (age, gate, info, beats) => {
+    if (scansContour(m)) return signal(m, 'seek', info.controls) * 0.01
     if (age < 0) return -1
     const split = heldWidth(m)
     if (!m.lift && gate != null && age > gate) {
@@ -158,10 +161,7 @@ function gestures(plot, m) {
         edit((line) => contour.move(line, node, at, level))
         read(
           node.section === 'held' ? m.name : 'Release',
-          (node.section === 'held' ? stamp(m, at * m.time) : ms(at * m.r)) +
-            ' · ' +
-            fmt(100 * level, 1) +
-            '%'
+          positionText(m, node.section, at) + ' · ' + fmt(100 * level, 1) + '%'
         )
       } else {
         const bend = clamp(segment.bend - dy * 180, -100, 100)
@@ -196,7 +196,15 @@ function controls(m) {
     n.hidden = !!m.lift
   })
   const lift = row('pair', choice(m, 'lift', { arrows: false }), release)
-  return row('contour-fields', choice(m, 'mode', { arrows: false }), travel, lift)
+  const position = number(m, 'seek')
+  const { button } = inputButton(m, 'seek', position, 'Position')
+  const input = row('contour-input', button, span('pair-name', 'Position'), position)
+  const fields = row('contour-fields', choice(m, 'mode', { arrows: false }), travel, lift, input)
+  return live(fields, () => {
+    const scan = scansContour(m)
+    travel.hidden = lift.hidden = scan
+    input.hidden = !scan
+  })
 }
 
 function contourEditor(m) {
