@@ -8,19 +8,23 @@ namespace {
 
 constexpr double window = port(module_kind::transpose, "time")->maximum * .001;
 constexpr double reach = .011;
-// In reverse at +24 st the read position recedes by five samples per frame.
-constexpr unsigned capacity =
-    std::bit_ceil(unsigned((5 * window + 2 * reach) * maximum_rate) + 128);
 
 } // namespace
 
-pitch_shift::pitch_shift() : history(std::make_unique_for_overwrite<frame[]>(capacity)) {}
+pitch_slices::pitch_slices(double seconds)
+    : capacity(std::bit_ceil(unsigned(seconds * maximum_rate) + 128)),
+      history(std::make_unique_for_overwrite<frame[]>(capacity)) {}
 
-pitch_shift::frame pitch_shift::past(unsigned age) const noexcept {
+void pitch_slices::push(sample_pair x) noexcept {
+  history[state.tick & (capacity - 1)] = {float(x.left), float(x.right)};
+  state.filled = std::min(capacity, state.filled + 1);
+}
+
+pitch_slices::frame pitch_slices::past(unsigned age) const noexcept {
   return age < state.filled ? history[(state.tick - age) & (capacity - 1)] : frame{};
 }
 
-sample_pair pitch_shift::sample(head& read) const noexcept {
+sample_pair pitch_slices::sample(head& read) const noexcept {
   // The resampling filter widens as the head speeds up. Filtering each
   // reader separately also keeps an interval change out of the old slice.
   const double extent = sinc::lobes / read.band;
@@ -37,7 +41,7 @@ sample_pair pitch_shift::sample(head& read) const noexcept {
   return {result.left * read.band, result.right * read.band};
 }
 
-double pitch_shift::match(double age, unsigned radius, double rate) const noexcept {
+double pitch_slices::match(double age, unsigned radius, double rate) const noexcept {
   // Align both channels with the same offset. A coarse search for a
   // similar stretch of waveform is followed by a sample-accurate pass.
   const unsigned stride = std::max(1u, unsigned(std::round(rate / 6000)));
@@ -86,51 +90,58 @@ double pitch_shift::match(double age, unsigned radius, double rate) const noexce
   return found + fine + state.fading.age - near;
 }
 
-void pitch_shift::launch(const control_values& m, double rate) noexcept {
+void pitch_slices::launch(
+    double rate, unsigned hop, double ratio, double lead, double blur, double scatter
+) noexcept {
   const unsigned radius = unsigned(std::round(reach * rate));
-  const unsigned hop = unsigned(std::round(m.time() * .0005 * rate));
-  const double ratio = std::exp2(m.tune() / 12);
-  const double step = 1 - (m.type() ? -ratio : ratio);
-  const double band = ratio <= 1 ? 1 : .8 / ratio;
+  const double step = 1 - ratio;
+  const double band = std::abs(ratio) <= 1 ? 1 : .8 / std::abs(ratio);
   // Each reader lives through its own fade-in and the next fade-out.
   // Reserve both now so resizing can never run it past the writer.
   const bool first = !state.next;
   state.elapsed = 0;
   state.overlap = first ? hop : state.next;
   state.next = hop;
-  const double age =
+  const double safe =
       std::ceil(sinc::lobes / band) + 2 + radius + std::max(0., -step) * (state.overlap + hop);
+  const double age = std::max(safe, lead - step * state.overlap);
   state.fading = first ? head{age + step * hop, step, band} : state.rising;
-  const double tight = first || m.blur() == 100 ? age : match(age, radius, rate);
-  const double loose = age + state.random.next() * radius;
-  state.rising = {std::lerp(tight, loose, m.blur() * .01), step, band};
+  const double tight = first || blur == 1 ? age : match(age, radius, rate);
+  state.rising = {std::lerp(tight, age + scatter * radius, blur), step, band};
 }
+
+sample_pair pitch_slices::next() noexcept {
+  const auto a = sample(state.fading), b = sample(state.rising);
+  const double t = signal::smoothstep(double(state.elapsed) / state.overlap);
+  ++state.tick;
+  ++state.elapsed;
+  return {std::lerp(a.left, b.left, t), std::lerp(a.right, b.right, t)};
+}
+
+// In reverse at +24 st the read position recedes by five samples per frame.
+pitch_shift::pitch_shift() : slices(5 * window + 2 * reach) {}
 
 void pitch_shift::run(const control_values& m, double rate, stereo_block audio) noexcept {
   const bool unity = !m.type() && !m.tune() && !m.blur();
   const stereo_levels target(unity ? 0 : m.mix());
   const double slew = signal::response_step(rate, 5);
-  if (!state.filled) {
-    state.mix = target;
+  if (slices.empty()) {
+    mix = target;
   }
   for (unsigned i = 0; i < audio.left.size(); ++i) {
-    history[state.tick & (capacity - 1)] = {audio.left[i], audio.right[i]};
-    state.filled = std::min(capacity, state.filled + 1);
-    if (state.elapsed == state.overlap) {
-      launch(m, rate);
+    const sample_pair input{audio.left[i], audio.right[i]};
+    slices.push(input);
+    if (slices.ready()) {
+      const unsigned hop = unsigned(std::round(m.time() * .0005 * rate));
+      const double ratio = std::exp2(m.tune() / 12);
+      slices.launch(rate, hop, m.type() ? -ratio : ratio, 0, .01 * m.blur(), random.next());
     }
-    const auto a = sample(state.fading), b = sample(state.rising);
-    const double t = signal::smoothstep(double(state.elapsed) / state.overlap);
-    const sample_pair y{std::lerp(a.left, b.left, t), std::lerp(a.right, b.right, t)};
-    state.mix.approach(target, slew);
-    audio.mix(i, y, state.mix);
+    mix.approach(target, slew);
+    audio.mix(i, slices.next(), mix);
     if (unity && !audio.tap[0].empty()) {
-      const auto input = past(0);
-      audio.tap[0][i] = input.left;
-      audio.tap[1][i] = input.right;
+      audio.tap[0][i] = float(input.left);
+      audio.tap[1][i] = float(input.right);
     }
-    ++state.tick;
-    ++state.elapsed;
   }
 }
 } // namespace knf::dsp
