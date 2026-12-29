@@ -24,11 +24,11 @@ function dial(face, origin, accent) {
   svg.setAttribute('viewBox', '0 0 72 72')
   svg.setAttribute('aria-hidden', 'true')
   svg.setAttribute('fill', 'none')
-  function add(cls, d = '') {
+  function add(cls, d = '', parent = svg) {
     const p = document.createElementNS(ns, 'path')
     p.setAttribute('class', cls)
     p.setAttribute('d', d)
-    svg.append(p)
+    parent.append(p)
     return p
   }
   const light = face === 'ivory'
@@ -36,7 +36,10 @@ function dial(face, origin, accent) {
   if (!light) add('kf-track', arc(0, 1))
   const line = !light || accent ? add('kf-arc') : null
   if (accent) line.style.setProperty('--kf-source', accent)
-  const hand = add('kf-pointer', light ? 'M36 14V30.5' : 'M36 18V29')
+  const hand = document.createElementNS(ns, 'g')
+  svg.append(hand)
+  add('kf-pointer', light ? 'M36 14V30.5' : 'M36 18V29', hand)
+  if (light) add('kf-tip', 'M36 1L39.7 6L39 25H33L32.3 6Z', hand)
   return {
     svg,
     paint(f) {

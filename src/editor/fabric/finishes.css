@@ -167,13 +167,16 @@
 .knf[data-theme^='finish-'] .kf-knob.ivory .kf-dial::after {
   display: none;
 }
+.knf .kf-tip,
 .knf[data-theme^='finish-'] .kf-knob.ivory .kf-pointer {
-  d: path('M36 6V25');
-  stroke-width: 3.8;
+  display: none;
 }
-.knf[data-theme='finish-camellia'] .kf-knob.ivory .kf-pointer {
-  d: path('M36 6V27');
-  stroke-width: 5.5;
+.knf[data-theme^='finish-'] .kf-tip {
+  display: inline;
+  fill: color-mix(in srgb, var(--knf-index), black 28%);
+  stroke: color-mix(in srgb, var(--knf-cap), white 44%);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 .knf[data-theme^='finish-'] .kf-ticks {
   stroke: var(--knf-muted);
