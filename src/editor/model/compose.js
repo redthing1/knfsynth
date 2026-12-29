@@ -71,12 +71,23 @@ function addSource(p, b, kind = 'osc', options = {}, to, wire) {
   return m
 }
 
+export function routeStart(p, node, key, scope) {
+  const field = targetTypes.has(node?.kind) && spec(p, node, key)
+  if (!field?.span) throw Error('This value has no modulation input')
+  const base = patchRead(p, node, key, scope)
+  const input =
+    (node.kind === 'contour' && key === 'seek') ||
+    (motionProcessors.includes(node.kind) && (key === 'level' || key === 'trigger'))
+  // A blank operand should pass its first input at full strength.
+  const direct = (node.kind === 'combine' || input) && !base && !incoming(p, node.id, key).length
+  return { amount: direct ? field.span : initialDepth(field, base), centre: direct && input }
+}
+
 function route(p, src, target, key, amount, via = '', { scope, ...details } = {}) {
   const from = src.id || src,
     to = target.id || target
   const node = lookup(p, to)
-  const field = targetTypes.has(node?.kind) && spec(p, node, key)
-  if (!field?.span) throw Error('This value has no modulation input')
+  const start = routeStart(p, node, key, scope)
   const sources = signals(p)
   const canSend = (id) => sources.some((m) => m.id === id)
   if (!canSend(from) || (via && !canSend(via.id || via))) throw Error('Unknown modulation source')
@@ -85,20 +96,13 @@ function route(p, src, target, key, amount, via = '', { scope, ...details } = {}
     throw Error('That would feed a movement back into itself')
   const found = p.links.find((l) => l.from === from && l.to === to && l.key === key)
   if (found) return found
-  // a blank operand should pass its first input at full strength.
-  const base = patchRead(p, node, key, scope)
-  const input =
-    (node.kind === 'contour' && key === 'seek') ||
-    (motionProcessors.includes(node.kind) && (key === 'level' || key === 'trigger'))
-  const direct = (node.kind === 'combine' || input) && !base && !incoming(p, to, key).length
-  const centre = direct && input && bipolar(lookup(p, from))
   const l = create('route', uid(p), 'Route', {
     from,
     to,
     key,
-    amount: amount ?? (direct ? field.span : initialDepth(field, base)),
+    amount: amount ?? start.amount,
     via: via.id || via,
-    scale: centre ? 1 : 0,
+    scale: start.centre && bipolar(lookup(p, from)) ? 1 : 0,
     ...details
   })
   p.links.push(l)

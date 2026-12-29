@@ -1,10 +1,11 @@
-import { fields, shapes, labels, oscillator, variationModes } from '../../knf/patch/catalog.js'
+import { fields, shapes, oscillator } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
 import { repeat } from './repeat.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
+import { modulationChoice } from './choices.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
 import { hostField, hostPath } from './automation.js'
 import { validate } from './material.js'
@@ -440,9 +441,9 @@ class Session {
     return links?.find((l) => this.val(l, 'on')) || links?.[0]
   }
 
-  newConnection(source, to, key) {
-    const link = route(this.p, source, to, key, undefined, '', { scope: this.local })
-    return this.localize(link, this.owners.get(to)?.pad)
+  newConnection(source, to, key, p = this.p, amount) {
+    const link = route(p, source, to, key, amount, '', { scope: this.local })
+    return this.localize(link, this.owners.get(to)?.pad, p)
   }
 
   connect(from, to, key) {
@@ -459,22 +460,15 @@ class Session {
     return { link, state: 'added' }
   }
 
-  newMovement(kind, part = this.recentPart) {
-    const m = addMod(this.p, kind)
+  newMovement(kind, part = this.recentPart, p = this.p) {
+    const m = addMod(p, kind)
     if (part && kind === 'follower') m.listen = part.id
-    if (part && kind === 'repeat' && !part.rule) repeat.assign(part, m)
+    if (part && kind === 'repeat' && !part.rule) repeat.assign(lookup(p, part.id), m)
     return m
   }
 
   addModulation(kind, to, key) {
-    return this.edit('Connect ' + labels[kind], () => {
-      const source = this.newMovement(kind, this.owners.get(to))
-      if (kind === 'variation' && !this.kit) {
-        source.order = Object.keys(variationModes).indexOf('held')
-        source.slots = 4
-      }
-      return this.newConnection(source, to, key)
-    })
+    return modulationChoice(this, kind, to, key).commit()
   }
 
   pasteResponse(data, to, key) {
@@ -538,19 +532,25 @@ class Session {
     if (key !== 'depth' || m.kind !== 'wire') return
     return () => inputUnits(this.val(m, 'link'))
   }
-  param(m, k) {
-    const id = address(m, k)
-    if (this.params.has(id)) return this.params.get(id)
+  parameterSettings(m, k) {
     const def = spec(this.p, m, k)
-    if (!def) throw new Error('No control ' + id)
-    const scope = this.scopeFor(m)
-    const p = new Parameter({
+    if (!def) throw new Error('No control ' + address(m, k))
+    return {
       ...def,
       ...beatSettings(this, m, k),
       ...(def === oscillator.ratio ? ratioEntry : {}),
       ...(def.unit === 'st' && !def.step ? intervalEntry : {}),
       alternate: this.alternateUnits(m, k, def.unit, def.step),
-      notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined,
+      notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined
+    }
+  }
+  param(m, k) {
+    const id = address(m, k)
+    if (this.params.has(id)) return this.params.get(id)
+    const def = this.parameterSettings(m, k)
+    const scope = this.scopeFor(m)
+    const p = new Parameter({
+      ...def,
       initial: read(this.p, m, k, scope),
       home: def.initial,
       change: () => {

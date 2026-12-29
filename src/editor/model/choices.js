@@ -1,4 +1,4 @@
-import { audioLinks, effectsFor, labels } from '../../knf/patch/catalog.js'
+import { audioLinks, effectsFor, labels, variationModes } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
 import { build } from './create.js'
 import { addSource } from './compose.js'
@@ -73,6 +73,23 @@ function choice(session, owner, name, apply, path) {
       return session.edit(name, (p) => apply(p, owner))
     }
   }
+}
+
+export function modulationChoice(s, kind, to, key, amount) {
+  return choice(
+    s,
+    s.owners.get(to),
+    'Connect ' + labels[kind],
+    (p, part) => {
+      const source = s.newMovement(kind, part, p)
+      if (kind === 'variation' && !s.kit) {
+        source.order = Object.keys(variationModes).indexOf('held')
+        source.slots = 4
+      }
+      return s.newConnection(source, to, key, p, amount)
+    },
+    destination(s, s.byId.get(to))
+  )
 }
 
 function addingSource(s, part, target, title, make) {

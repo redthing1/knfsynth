@@ -2,7 +2,6 @@ import { openCommands } from '../fabric/menu.js'
 import {
   defs,
   labels,
-  modulators,
   motionProcessors,
   motionTargets,
   scansContour
@@ -34,6 +33,8 @@ import {
 import { knob, number, fader, choice, source, drag } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { follow } from '../workspace/navigation.js'
+import { chooseMovement } from '../workspace/modulation_picker.js'
+import { pickerButton } from '../workspace/module_picker.js'
 import { say } from '../workspace/messages.js'
 import { sources } from './motion.js'
 
@@ -99,18 +100,6 @@ function connect(from, to, key) {
   return link
 }
 
-function newSources({ to, key }, select) {
-  // a repeat needs a playing part before it can supply accents.
-  return modulators
-    .filter((kind) => kind !== 'repeat')
-    .map((kind) =>
-      cmd(labels[kind], () => {
-        const link = editor.session.addModulation(kind, to, key)
-        select(link, { created: true })
-      })
-    )
-}
-
 function available(to) {
   const blocked = blockedSources(editor.session.p, get(to))
   return sources().filter((m) => !blocked.has(m.id))
@@ -120,9 +109,7 @@ function sourceChoices(target, select) {
   const existing = available(target.to).map((m) =>
     cmd(m.name, () => select(connect(m.id, target.to, target.key)))
   )
-  const create = cmd('New source…', (anchor) =>
-    openCommands(anchor, 'New source', newSources(target, select))
-  )
+  const create = cmd('New source…', (anchor) => chooseMovement(anchor, target, select))
   return [create, ...existing]
 }
 
@@ -135,7 +122,7 @@ function quickSources(target, select) {
   })
   return row(
     'quick-sources',
-    menu('New source', () => newSources(target, select), '+ New'),
+    pickerButton('New source', '+ New', (anchor) => chooseMovement(anchor, target, select)),
     buttons
   )
 }

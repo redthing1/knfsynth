@@ -835,7 +835,7 @@ body {
   color: var(--knf-ink);
 }
 .module-picker .fx-slot.listening,
-.knf .module-picker:has(.fx-header, .move-picker) .kf-option:has(.hear[aria-pressed='true']) > .kf-btn {
+.knf .module-picker .kf-option:has(.hear[aria-pressed='true']) > .kf-btn {
   color: var(--knf-signal);
 }
 .module-picker .fx-fork {

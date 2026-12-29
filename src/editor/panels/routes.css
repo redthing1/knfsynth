@@ -78,6 +78,19 @@
   gap: 4px;
   flex-wrap: wrap;
 }
+.knf .preview-depth {
+  --knf-number-width: 74px;
+  --knf-button: 28px;
+  padding: 3px 5px 5px 11px;
+  gap: 8px;
+  border-bottom: 1px solid var(--knf-grid);
+  font-weight: var(--knf-weight);
+}
+.knf .preview-depth .kf-fader {
+  flex: 1;
+  min-width: 70px;
+  min-height: 28px;
+}
 .route-focus {
   height: 100%;
   display: flex;
