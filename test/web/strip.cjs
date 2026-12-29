@@ -2,7 +2,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, renderNote } = require('./setup.cjs')
-const { replace, remove } = require('../../src/editor/model/compose.js')
+const { insert, replace, remove } = require('../../src/editor/model/compose.js')
 const { validate } = require('../../src/editor/model/material.js')
 const { copy: clone, paths, lookup, address } = require('../../src/editor/model/patch.js')
 const { Session } = require('../../src/editor/model/session.js')
@@ -165,6 +165,47 @@ test('A fit that needs a bipolar route keeps endpoints. A wider change is reject
   assert.deepEqual(s.p, before)
 })
 
+test('Learn a graph drag from an empty strip, keep its first start and exclude one axis', () => {
+  const p = library.get('turn').open().patch
+  const { id } = insert(p, null, 'eq', { freq2: 840, gain2: 3 })
+  const s = new Session(p, (type, edit) => {
+    if (type === 'history') S.learn(s, take, edit.before)
+  })
+  const take = S.capture(s)
+  const plot = (hz, db, cancel) => {
+    const eq = s.byId.get(id)
+    s.begin('Band 2')
+    s.update(eq, 'freq2', hz)
+    s.update(eq, 'gain2', db)
+    s.finish(cancel)
+  }
+  plot(560, 0, true)
+  assert.equal(take.points.length, 0)
+  plot(510, 7)
+  assert.deepEqual(
+    take.points.map((p) => p.start),
+    [840, 3]
+  )
+  plot(420, 9)
+  const gain = S.control(s, id + '.gain2')
+  S.toggle(s, take, gain)
+  plot(320, 11)
+  assert.equal(take.points.length, 1)
+  S.toggle(s, take, gain)
+  assert.equal(S.changes(s, take).length, 1)
+  plot(210, 6)
+  const end = render(s.p)
+  const macro = S.makeMacro(s, take, 'Speak')
+  assert.deepEqual(
+    paths(s.p, macro.id).map((l) => l.amount),
+    [-24, -5]
+  )
+  assert.ok(error(render(s.p), end) < 1e-7)
+  macro.value = 0
+  lookup(p, id).gain2 = 11
+  assert.ok(error(render(s.p), render(p)) < 1e-7)
+})
+
 test('A Ghost gesture keeps its inherited base and leaves Centre unmodified', () => {
   const s = new Session(library.get('kit').open().patch)
   const snare = s.p.pads.find((p) => p.name === 'Snare')
@@ -173,11 +214,11 @@ test('A Ghost gesture keeps its inherited base and leaves Centre unmodified', ()
     amp: m,
     sends: [send]
   } = s.group[1]
-  const fields = S.collect(s, [address(m, 'wait'), address(send, 'level')])
-  const gesture = S.capture(s, fields)
+  const gesture = S.capture(s)
   const before = clone(s.p)
   s.update(m, 'wait', 1)
   s.update(send, 'level', 73)
+  assert.ok(S.learn(s, gesture, before))
   const macro = S.makeMacro(s, gesture, 'Skim')
   const links = paths(s.p, macro.id)
   assert.equal(s.has(send, 'level'), false)

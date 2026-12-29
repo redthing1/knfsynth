@@ -35,12 +35,16 @@ function captureMacro(fields) {
     return
   }
 
-  try {
-    w.record = S.capture(editor.session, fields)
-    setDock('Strip')
-  } catch (e) {
-    say(e.message)
-  }
+  w.record = S.capture(editor.session, fields)
+  setDock('Strip')
+}
+
+function learnMacro(before) {
+  if (!editor.view.strips) return
+  const { record } = stripState()
+  if (!record || !S.learn(editor.session, record, before)) return
+  record.scroll = Infinity
+  refreshStrip()
 }
 
 function captureBalance(stage) {
@@ -79,11 +83,8 @@ function keep(path) {
 
   const present = stripPaths().includes(path)
   if (record) {
-    if (present) record.points = record.points.filter((p) => p.path !== path)
-    else {
-      record.points.push(...S.capture(editor.session, [c]).points)
-      record.scroll = Infinity
-    }
+    S.toggle(editor.session, record, c)
+    if (!present) record.scroll = Infinity
     refreshStrip()
   } else {
     const w = stripState()
@@ -140,6 +141,7 @@ export {
   keep,
   stripAction,
   captureMacro,
+  learnMacro,
   captureBalance,
   saveMacro,
   updateStripTab,

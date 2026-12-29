@@ -1,8 +1,20 @@
 import { filterEngines, carries, limits, groupPath } from '../../knf/patch/catalog.js'
 import { Parameter } from '../fabric/parameter.js'
 import { available, interval } from './assignment.js'
+import { changes as edits } from './changes.js'
 import { addMod, route } from './compose.js'
-import { address, motionSource, paths, title, spec, targetTypes, clamp, unique } from './patch.js'
+import {
+  address,
+  lookup,
+  motionSource,
+  paths,
+  read,
+  title,
+  spec,
+  targetTypes,
+  clamp,
+  unique
+} from './patch.js'
 
 // The working strip, a relative edit and a macro have different lifetimes.
 // Only a named view or a musical change becomes part of the patch.
@@ -124,20 +136,53 @@ function trim(s, items, show = () => {}) {
   return delta
 }
 
-function capture(s, items) {
-  const valid = items.filter(eligible)
-  if (!valid.length) throw Error('Keep a modulatable control first')
+function point(s, { path, key, m }, p) {
+  const scope = s.scopeFor(m)
+  const original = p === s.p ? m : lookup(p, m.id)
+  return {
+    path,
+    kind: m.kind,
+    name: m.name,
+    start: read(p, original, key, scope),
+    inherited: p.local[scope]?.[path] == null
+  }
+}
+
+function capture(s, items = []) {
   return {
     active: s.active,
     pad: s.pad,
     scope: s.scope,
-    points: valid.map(({ path, key, m }) => ({
-      path,
-      kind: m.kind,
-      name: m.name,
-      start: s.val(m, key),
-      inherited: !s.has(m, key)
-    }))
+    points: items.filter(eligible).map((c) => point(s, c, s.p)),
+    ignored: new Set()
+  }
+}
+
+// One completed edit can move both axes of a plot, or several linked controls.
+// Read their starting values from that edit. A second drag keeps the first start.
+function learn(s, gesture, before) {
+  if (!before || s.pad !== gesture.pad || s.scope !== gesture.scope || s.active !== gesture.active)
+    return false
+  const count = gesture.points.length
+  for (const { id, key, scope } of edits(before, s.p) || []) {
+    const path = id + '.' + key
+    if (gesture.ignored.has(path) || gesture.points.some((p) => p.path === path)) continue
+    const c = control(s, path)
+    if (!c || !eligible(c) || scope !== s.scopeFor(c.m)) continue
+    const start = point(s, c, before)
+    if (start.start !== s.val(c.m, key)) gesture.points.push(start)
+  }
+  return gesture.points.length > count
+}
+
+function toggle(s, gesture, c) {
+  const i = gesture.points.findIndex((p) => p.path === c.path)
+  if (i >= 0) {
+    gesture.points.splice(i, 1)
+    gesture.ignored.add(c.path)
+  } else {
+    gesture.ignored.delete(c.path)
+    gesture.points.push(point(s, c, s.p))
   }
 }
 
@@ -226,6 +271,8 @@ export const strip = {
   matching,
   trim,
   capture,
+  learn,
+  toggle,
   captured,
   changes,
   makeMacro,

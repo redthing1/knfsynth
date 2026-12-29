@@ -958,6 +958,12 @@
 .knf #sources .kf-group .kf-btn[data-capture] {
   color: var(--knf-gold);
 }
+.strip.learning .strip-card {
+  width: 144px;
+}
+.strip.learning .kf-knob {
+  --knf-width: 126px;
+}
 .knf .strip .start-value {
   padding: 0 2px;
   color: var(--knf-muted);

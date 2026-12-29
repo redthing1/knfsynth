@@ -25,7 +25,7 @@ import {
   clearKeys,
   input
 } from '../panels/play.js'
-import { keep } from './strip.js'
+import { keep, learnMacro } from './strip.js'
 import { endAudition } from './audition.js'
 import { get, param, editor, hasBand, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
@@ -57,6 +57,7 @@ function notify(type, object) {
   if (type === 'history' || type === 'structure' || type === 'settle')
     editor.audio.commit?.(object?.follow)
   if (type === 'history') {
+    learnMacro(object.before)
     historyButtons()
     if (object.tuned) showPattern()
     return

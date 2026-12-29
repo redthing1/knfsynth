@@ -222,7 +222,7 @@ class Session {
     this.state.past.push(snapshot)
     if (this.state.past.length > 64) this.state.past.shift()
     this.state.future = []
-    this.notify('history', { tuned })
+    this.notify('history', { tuned, before: snapshot.p })
   }
   // Batch forms a single undo step for a drawing stroke, a linked pair
   // of handles or a drag across several parameters.

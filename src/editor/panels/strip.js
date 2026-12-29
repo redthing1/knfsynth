@@ -212,7 +212,7 @@ function captureCard({ point, c }, origin) {
   const { m, key } = c
   const cap = title(s.p, m, key)
   const go = origin(c, cap)
-  const value = s.param(m, key).format(point.start)
+  const value = c.d.compact?.(point.start) ?? s.param(m, key).format(point.start)
   const reset = short(
     'Return ' + cap + ' to ' + value,
     value,
@@ -220,7 +220,8 @@ function captureCard({ point, c }, origin) {
     'flat start-value'
   )
   reset.prepend(symbol('reset'))
-  const tile = card(c, head('motion-header', go, gap(), reset))
+  const remove = icon('Exclude ' + cap + ' from macro', 'close', () => keep(c.path))
+  const tile = card(c, head('motion-header', go, gap(), reset, remove))
   return live(tile, (n) =>
     n.classList.toggle('changed', Math.abs(point.start - s.val(m, key)) > 1e-10)
   )
@@ -281,7 +282,7 @@ function captureBar(w, fields, add) {
   })
   return panel(
     'strip-actions',
-    head('motion-header', 'Macro', gap(), cancel),
+    head('motion-header', 'Learning', gap(), cancel),
     div('strip-buttons', add, saveButton(w, fields))
   )
 }
@@ -295,8 +296,7 @@ function workingBar(fields, add) {
   const recall = menu('Recall or store a strip', views, saved?.name || 'Kept', 'flat strip-name')
   recall.append(symbol('down'))
   recall.disabled = !views().length
-  const arm = short('Move controls to record a macro', 'Start macro', () => captureMacro(fields))
-  arm.disabled = !fields.some(S.eligible)
+  const arm = short('Make a macro from your next edits', 'Learn macro', () => captureMacro(fields))
   const editors = together.button(
     saved?.name || 'Strip',
     fields.map((c) => (c.m.kind === 'route' ? c.m.to + '.' + c.m.key : c.path))
@@ -331,6 +331,7 @@ function strip() {
   const rail = div('strip-rail')
   const tray = div('strip')
   if (w.record) {
+    tray.classList.add('learning')
     const fields = w.record.points.map((point) => ({ point, c: S.captured(editor.session, point) }))
     tray.append(captureBar(w, fields, add))
     const origin = origins(fields.map((f) => f.c).filter(Boolean))
@@ -344,7 +345,13 @@ function strip() {
     const origin = origins(fields)
     rail.append(...fields.map((c) => workingCard(c, group, origin)))
   }
-  if (!rail.childElementCount) rail.append(span('quiet', 'Hover a control and press Q'))
+  if (!rail.childElementCount)
+    rail.append(
+      span(
+        'quiet',
+        w.record ? 'Drag a control or a point on a graph' : 'Keep a control here with Q or its menu'
+      )
+    )
   tray.append(rail)
   requestAnimationFrame(() => {
     if (rail.isConnected) {
