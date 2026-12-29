@@ -229,10 +229,13 @@ void side::variants(node_id identity, value alternatives, const player::modulati
     module_spec model(kind, identity);
     settings(data, model, pad, changes);
 
-    auto sibling = [&](node_id other) {
+    auto source_in_part = [&](node_id other) {
       const auto it = slots.find(other);
-      return is_oscillator(kind) && other != identity && live.part && it != slots.end() &&
-             it->second.part == live.part && is_source(it->second.kind);
+      return live.part && it != slots.end() && is_source(it->second.kind) &&
+             it->second.part == live.part;
+    };
+    auto sibling = [&](node_id other) {
+      return is_oscillator(kind) && other != identity && source_in_part(other);
     };
     if (const auto source = reference(get(data, "listen"), true)) {
       const auto it = slots.find(source);
@@ -243,12 +246,7 @@ void side::variants(node_id identity, value alternatives, const player::modulati
       );
     }
     if (const auto driver = reference(get(data, "driver"), true)) {
-      const auto it = slots.find(driver);
-      check(
-          is_filter(kind) && live.part && it != slots.end() && is_source(it->second.kind) &&
-              it->second.part == live.part,
-          "Invalid saved filter input"
-      );
+      check(is_filter(kind) && source_in_part(driver), "Invalid saved filter input");
     }
     const auto to = reference(get(data, "to"), true);
     check(!to || sibling(to), "Invalid saved audio path");

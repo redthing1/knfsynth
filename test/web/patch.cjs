@@ -314,7 +314,9 @@ test('A parked engine uses the same modulation sources and depth limits as the l
     (v) => (v.outgoing = [wires(p).sources[0].id]),
     (v) => (v.outgoing = [osc.id]),
     (v) => v.outgoing.push(...v.outgoing),
-    (v) => (v.to = part.amp.id)
+    (v) => (v.to = part.amp.id),
+    (v) => (v.follows = part.amp.id),
+    (v) => (v.followers = [part.amp.id])
   ]) {
     const file = clone(p)
     change(shell(file).sources[0].variants.osc)
