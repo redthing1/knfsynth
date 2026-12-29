@@ -22,16 +22,36 @@ double width(const control_values& m, frame step) noexcept {
   return period(m) * (1 + swing(m, step + 1) - swing(m, step));
 }
 
-unsigned key_index(key_order order, frame step, unsigned count) noexcept {
-  const unsigned key = wrap(step, count);
-  switch (order) {
-  case key_order::down:
-    return count - 1 - key;
-  case key_order::last:
-    return count - 1;
-  default:
-    return key;
+unsigned pick_keys(
+    std::span<key_state> keys, const repeat_step& hit, const control_values& m, frame cursor
+) noexcept {
+  const auto count = unsigned(keys.size());
+  key_order order;
+  unsigned index;
+
+  // a rank clamps to the available chord. only the running order wraps.
+  if (const auto* rank = std::get_if<int>(&hit.pick)) {
+    order = *rank > 0 ? key_order::up : key_order::down;
+    index = std::min(unsigned(std::abs(*rank)), count) - 1;
+  } else {
+    const auto* pick = std::get_if<key_order>(&hit.pick);
+    order = pick ? *pick : key_order(unsigned(m.order()));
+    if (order == key_order::chord) {
+      return count;
+    }
+    index = order == key_order::last
+                ? count - 1
+                : wrap(frame(std::floor(double(cursor) / m.advance())), count);
   }
+
+  if (order == key_order::up || order == key_order::down) {
+    std::sort(keys.begin(), keys.end(), [](const auto& a, const auto& b) {
+      return a.trigger.key < b.trigger.key ||
+             (a.trigger.key == b.trigger.key && a.trigger.id < b.trigger.id);
+    });
+  }
+  keys.front() = keys[order == key_order::down ? count - 1 - index : index];
+  return 1;
 }
 } // namespace
 
@@ -221,25 +241,15 @@ unsigned repeat_rule::select(
   }
 
   const auto& m = settings.base;
-  const auto order = key_order(unsigned(m.order()));
-  if (order == key_order::up || order == key_order::down) {
-    std::sort(output.begin(), output.begin() + count, [](const auto& a, const auto& b) {
-      return a.trigger.key < b.trigger.key ||
-             (a.trigger.key == b.trigger.key && a.trigger.id < b.trigger.id);
-    });
-  }
-  if (order != key_order::chord) {
-    const auto step = frame(std::floor(double(cycle.current()) / m.advance()));
-    output[0] = output[key_index(order, step, count)];
-    count = 1;
-  }
-
   const auto& grid = drawing_as<repeat_grid>(settings.drawing);
+  const auto& hit = grid[pos.step];
+
+  count = pick_keys(output.first(count), hit, m, cycle.current());
   const auto accent = grid[pos.accent].accent;
   for (auto& key : output.first(count)) {
     key.rule = settings.id;
     auto& note = key.trigger;
-    const auto pitch = std::clamp(note.key + grid[pos.step].pitch, 0, 127);
+    const auto pitch = std::clamp(note.key + hit.pitch, 0, 127);
     key.shift = pitch - note.key;
     note.key = pitch;
     const int scaled = (note.velocity * int(accent) + 50) / 100;

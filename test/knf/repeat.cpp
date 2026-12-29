@@ -217,6 +217,94 @@ pattern performance() {
   return seq;
 }
 
+void moving_chord() {
+  auto sound = split();
+  auto& rule = sound.modulators.front();
+  rule.base[param::order] = double(key_order::up);
+  rule.base[param::advance] = 2;
+  rule.base[param::length] = 6;
+  rule.base[param::accent_length] = 3;
+  repeat_grid grid{};
+  grid[0] = {.pitch = 12, .accent = 50, .pick = -2};
+  grid[2] = {.gate = 50, .accent = 70, .action = articulation::tie, .pick = -1};
+  grid[3] = {.action = articulation::rest, .pick = 1};
+  grid[5].pick = key_order::last;
+  rule.drawing = make_drawing(grid);
+
+  trace heard;
+  instrument player(rate, &heard);
+  player.install(program::prepare(sound, performance()));
+  player.note_on({10, 67, 94});
+  player.note_on({20, 55, 83});
+  player.note_on({30, 62, 96});
+  player.note_on({60, 50, 87});
+  audio(player, 2400);
+  CHECK(heard.hits.size() == 1);
+  const auto& first = heard.hits[0].key;
+  CHECK(first.trigger.id == 30 && first.trigger.key == 74 && first.trigger.velocity == 48);
+
+  // change the voicing and edit the next step during the first gate.
+  player.note_off(20);
+  player.note_off(60);
+  player.note_on({40, 52, 83});
+  grid[1].pick = key_order::chord;
+  auto edit = make_drawing(grid);
+  CHECK(player.replace_drawing(rule.id, stroke::shared, edit));
+  audio(player, 4700);
+  CHECK(heard.ends.size() == 1 && heard.ends[0].sample == 4200);
+  CHECK(heard.hits.size() == 4 && heard.hits[1].time == 6000);
+  CHECK(heard.hits[1].key.trigger.id == 10 && heard.hits[2].key.trigger.id == 30);
+  CHECK(heard.hits[3].key.trigger.id == 40 && heard.hits[3].key.trigger.velocity == 83);
+
+  // lifting one note only ends its own tie. the new key waits for a hit.
+  player.note_off(30);
+  player.note_on({50, 59, 86});
+  audio(player, 23001, 73);
+  CHECK(heard.ends.size() == 5 && heard.ends[1].sample == 7100);
+  CHECK(heard.ends[1].id == heard.starts[2].id);
+  CHECK(heard.ends[2].sample == 15000 && heard.ends[3].sample == 15000);
+
+  // the fifth step reaches the third key. the sixth takes the latest
+  // press with the third accent, independent of the two silent steps.
+  CHECK(heard.hits.size() == 6 && heard.hits[4].time == 24000);
+  CHECK(heard.hits[4].key.trigger.id == 10 && heard.hits[4].key.trigger.velocity == 94);
+  CHECK(heard.hits[5].key.trigger.id == 50 && heard.hits[5].key.trigger.velocity == 60);
+}
+
+void picked_strokes() {
+  auto sound = split();
+  auto& spec = sound.modulators.front();
+  sound.parts.front().rule = spec.id;
+  sound.parts.front().pad = 9;
+  auto& part = sound.parts.back();
+  part.pad = 10;
+  part.settings.enable_strokes();
+  const auto on = fixture::parameter(part.settings.kind(), "on");
+  CHECK(part.settings.set(on, stroke::main, 0));
+  repeat_grid grid{};
+  grid[0].pick = 2;
+  grid[1].pick = int(limits::held_keys);
+  grid[2].pick = -int(limits::held_keys);
+  grid[3].pick = key_order::last;
+  spec.drawing = make_drawing(grid);
+  repeat_rule rule(spec, sound);
+
+  const std::array keys{
+      key_state{{1, 69, 50, 10, true}},
+      key_state{{2, 55, 48, 9, false}},
+      key_state{{3, 62, 63, 10, true}},
+      key_state{{4, 49, 54, 11, true}},
+      key_state{{5, 60, 80, 10, false}}
+  };
+  std::array<key_state, keys.size()> out;
+  for (node_id id : {3, 1, 2, 3}) {
+    CHECK(rule.cycle.tick(spec, straight).hit);
+    CHECK(rule.select(keys, out) == 1);
+    CHECK(out[0].trigger.id == id && out[0].trigger.input() == keys[id - 1].trigger.input());
+    rule.cycle.advance(.25);
+  }
+}
+
 void fractional_edges() {
   // at 44.1 kHz a sixteenth lasts 5512.5 samples. both the gate and the
   // next hit can fall exactly halfway between samples.
@@ -305,19 +393,29 @@ void mixed_input() {
   step.settings.id = 8;
   step.settings.base[param::key] = 70;
   step.settings.base[param::hold] = 3;
-  player.install(program::prepare(split(), seq));
+  step.holds = {{9, .75}};
+
+  auto sound = split();
+  repeat_grid grid{};
+  grid[1].pick = -1;
+  grid[2].pick = 2;
+  sound.modulators.front().drawing = make_drawing(grid);
+  sound.modulators.emplace_back(module_kind::macro, 9);
+  player.install(program::prepare(sound, seq));
   CHECK(player.current());
   player.note_on({12, 48});
   player.loop(true);
   audio(player, 6100);
-  CHECK(events.hits.size() == 4 && events.hits[1].key.automatic);
+  CHECK(events.hits.size() == 3 && events.hits.back().key.automatic);
+  const auto* generated = player.inspect().current;
+  CHECK(generated && generated->playing.rule == 7 && generated->locks[1] == .75);
   player.loop(false);
   audio(player, 6000);
-  CHECK(events.hits.size() == 5 && events.hits.back().time == 12000);
+  CHECK(events.hits.size() == 4 && events.hits.back().time == 12000);
   CHECK(events.hits.back().key.trigger.id == 12 && !events.hits.back().key.automatic);
   player.note_off(12);
   audio(player, 12000);
-  CHECK(events.hits.size() == 5);
+  CHECK(events.hits.size() == 4);
 }
 
 void sustained_body() {
@@ -386,14 +484,15 @@ void printed_notes() {
   auto patch = split();
   auto& rule = patch.modulators.front();
   repeat_grid rows{};
-  rows[0].accent = 90;
+  rows[0] = {.accent = 90, .pick = key_order::chord};
   rows[1] = {.gate = 50, .accent = 70, .action = articulation::tie};
   rows[2] = {.accent = 80, .action = articulation::rest};
-  rows[3] = {.pitch = 7, .gate = 55, .accent = 110};
+  rows[3] = {.pitch = 7, .gate = 55, .accent = 110, .pick = -1};
   rows[4] = {.pitch = -12, .accent = 60};
   rows[5].action = articulation::rest;
   rows[6].pitch = 2;
   rows[7] = {.gate = 40, .action = articulation::tie};
+  rule.base[param::order] = double(key_order::up);
   rule.base[param::length] = 8;
   rule.base[param::accent_length] = 5;
   rule.base[param::clock] = double(repeat_start::beat);
@@ -640,6 +739,12 @@ void assignments() {
   CHECK(!program::validate(sound, {}));
   sound.parts.front().rule = mod.id;
   repeat_grid grid{};
+  for (int rank : {0, int(limits::held_keys) + 1, -int(limits::held_keys) - 1}) {
+    grid[0].pick = rank;
+    mod.drawing = make_drawing(grid);
+    CHECK(!program::validate(sound, {}));
+  }
+  grid[0] = {};
   grid[22].accent = 0;
   mod.drawing = make_drawing(grid);
   CHECK(!program::validate(sound, {}));
@@ -653,6 +758,8 @@ void check_repeat() {
   downbeat();
   join_the_grid();
   held_order();
+  moving_chord();
+  picked_strokes();
   fractional_edges();
   cycle_edges();
   cycle_edits();

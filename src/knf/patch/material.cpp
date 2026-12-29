@@ -99,6 +99,15 @@ bool valid(const noise_field& field) noexcept {
 
 bool valid(const repeat_grid& grid) noexcept {
   return std::ranges::all_of(grid, [](const repeat_step& item) {
+    const auto* rank = std::get_if<int>(&item.pick);
+    const auto* order = std::get_if<key_order>(&item.pick);
+    if (rank && !repeat_step::valid_rank(*rank)) {
+      return false;
+    }
+    if (order && *order != key_order::chord && *order != key_order::last) {
+      return false;
+    }
+
     constexpr int shift = limits::repeat_shift;
     return item.pitch >= -shift && item.pitch <= shift && item.gate >= 1 && item.gate <= 100 &&
            item.accent >= 1 && item.accent <= 127 && item.action <= articulation::tie;
@@ -125,6 +134,10 @@ template <typename T> const T* find(const drawing_data& data) noexcept {
 }
 
 } // namespace
+
+bool repeat_step::valid_rank(double rank) noexcept {
+  return rank != 0 && std::abs(rank) <= limits::held_keys && std::trunc(rank) == rank;
+}
 
 template <typename T> checked_shape<T>::checked_shape(T&& shape) {
   if (valid(shape)) {

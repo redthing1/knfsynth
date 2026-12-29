@@ -35,6 +35,10 @@ struct repeat_step {
   unsigned gate{70};
   unsigned accent{100};
   articulation action{articulation::hit};
+
+  // empty follows the running order. ranks count from the bottom (+) or top (−).
+  std::variant<std::monostate, key_order, int> pick{};
+  static bool valid_rank(double) noexcept;
 };
 
 using repeat_grid = std::array<repeat_step, limits::repeat_steps>;

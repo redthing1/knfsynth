@@ -61,6 +61,7 @@ int main() {
   rule.base[param::division] = 0;
   layer.rule = rule.id;
   repeat_grid grid{};
+  grid[0].pick = -2;
   grid[1].pitch = 12;
   auto steps = make_drawing(grid);
 

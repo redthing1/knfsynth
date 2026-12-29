@@ -30,6 +30,21 @@ repeat_grid rhythm(reader& r, value data) {
     } else {
       r.check(action == "hit", reason);
     }
+
+    if (const auto pick = get(entry, "pick")) {
+      const auto name = string(pick);
+      if (name == "all") {
+        step.pick = key_order::chord;
+      } else if (name == "last") {
+        step.pick = key_order::last;
+      } else {
+        const auto rank = r.number(pick, reason);
+        if (r.check(repeat_step::valid_rank(rank), reason)) {
+          step.pick = int(rank);
+        }
+      }
+    }
+
     const double pitch = r.number(get(entry, "pitch"), reason);
     if (r.check(
             std::trunc(pitch) == pitch && std::abs(pitch) <= limits::repeat_shift, reason
