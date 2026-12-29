@@ -20,13 +20,13 @@
   width: 0;
   transition: width 55ms linear;
 }
-.knf .edge-loss {
+.knf .filter-loss {
   gap: 8px;
   font-size: var(--knf-compact);
   color: var(--knf-muted);
   padding: 0 0 4px;
 }
-.knf .edge-loss .pre-gain {
+.knf .filter-loss .pre-gain {
   border-bottom: 2px solid var(--knf-grid);
   padding-bottom: 2px;
 }
@@ -40,6 +40,7 @@
 }
 .knf .filter-engines {
   container-type: inline-size;
+  font-size: var(--knf-compact);
   flex: 1;
   min-width: 0;
 }
@@ -82,7 +83,7 @@
   border-color: var(--knf-panel);
   border-radius: 1px;
 }
-@container (width < 296px) {
+@container (width < 32em) {
   .knf .filter-engines > .kf-group {
     display: none;
   }
@@ -91,7 +92,7 @@
     --knf-button: 18px;
   }
 }
-@container (width >= 296px) {
+@container (width >= 32em) {
   .knf .filter-engines > .kf-select {
     display: none;
   }
@@ -123,6 +124,9 @@
 }
 .knf .filter-editor .display .kf-group {
   grid-template-columns: repeat(var(--kf-cols), minmax(max-content, 1fr));
+}
+.knf .filter-editor .filter-engines .segment {
+  padding-inline: 4px;
 }
 .knf .filter-editor .parameters .shapes {
   gap: 1px;

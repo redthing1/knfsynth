@@ -3,7 +3,8 @@ import { div, short, pressed } from '../../fabric/elements.js'
 import { freq } from '../../fabric/parameter.js'
 import { vowels, vowelAt, moveFormant } from '../../model/vowels.js'
 import { editor, param, val } from '../../workspace/context.js'
-import { drag, pair } from '../../workspace/controls.js'
+import { pair } from '../../workspace/controls.js'
+import { sweepStops } from '../../workspace/stops.js'
 import { live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { plotHandles } from '../handles.js'
@@ -31,16 +32,7 @@ export function vowelFields(m) {
     )
     guide.append(button)
   }
-  drag(
-    guide,
-    'Shape vowel',
-    (p) => ({ owner: m, index: Math.floor(p.x * vowels.length) }),
-    (p, start) => {
-      const t = p.x * vowels.length
-      const pos = Math.abs(p.dx * p.w) < 3 ? start.index : t - 0.5
-      tune(m, vowelAt(pos))
-    }
-  )
+  sweepStops(guide, m, 'Shape vowel', vowels.length, (i) => tune(m, vowelAt(i)))
   const resume = short('Use Vowel', 'Use Vowel', () => param(m, 'type').set(vowelType))
   const keys = Object.keys(vowelControls)
   const fields = div(

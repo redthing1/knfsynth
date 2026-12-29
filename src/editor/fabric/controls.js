@@ -99,7 +99,16 @@ function number(param, { arrows = false, format, horizontal = false, disabled = 
   return arrows ? row('', view, steps(param, { stacked: true, disabled })) : view
 }
 
-function select(param, { arrows = true, icon, disabled = false } = {}) {
+function compareOnFocus(button, index, preview) {
+  for (const event of ['pointerenter', 'focus']) {
+    button.addEventListener(event, () => preview(index))
+  }
+  for (const event of ['pointerleave', 'blur']) {
+    button.addEventListener(event, () => preview(null))
+  }
+}
+
+function select(param, { arrows = true, icon, disabled = false, preview } = {}) {
   const value = span('kf-selection')
   const b = button(param.name, { text: ' ', style: 'select', disabled })
   b.replaceChildren(...(icon ? [glyph(icon)] : []), value)
@@ -107,9 +116,15 @@ function select(param, { arrows = true, icon, disabled = false } = {}) {
   b.setAttribute('aria-expanded', 'false')
   b.addEventListener('click', () => {
     const entries = param.order.map((i) => param.options[i])
-    openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
+    const dialog = openMenu(b, param.name, entries, param.order.indexOf(param.value), (i) =>
       param.set(param.order[i])
     )
+    if (preview && dialog) {
+      dialog.querySelectorAll('[role=option]').forEach((item, i) => {
+        compareOnFocus(item, param.order[i], preview)
+      })
+      dialog.addEventListener('close', () => preview(null))
+    }
   })
   b.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -180,13 +195,20 @@ function toggle(param, { text, icon, style = 'key', disabled = false, compare } 
 
 function group(
   param,
-  { style = 'segments', options = param.options, columns = options.length, disabled = false } = {}
+  {
+    style = 'segments',
+    options = param.options,
+    columns = options.length,
+    disabled = false,
+    preview
+  } = {}
 ) {
   // continuous controls can have named stops anywhere across their range.
   const intervals = options.length - 1
   const select = (index) => param.set(param.options ? index : param.at(index / intervals))
   const buttons = options.map(({ name, icon, text, color }, i) => {
     const b = button(name, { icon, text, style: 'segment', disabled, action: () => select(i) })
+    if (preview) compareOnFocus(b, i, preview)
     if (color) b.style.setProperty('--kf-source', color)
     b.setAttribute('role', 'radio')
     b.addEventListener('keydown', (e) => {
@@ -206,6 +228,8 @@ function group(
     'kf-group ' + style,
     (view, p) => {
       const position = p.options ? p.value : intervals * p.fraction()
+      if (!p.options)
+        view.style.setProperty('--kf-stop', ((position + 0.5) * 100) / options.length + '%')
       buttons.forEach((b, i) => {
         b.tabIndex = i === Math.round(position) ? 0 : -1
         if (!p.options) b.style.setProperty('--kf-weight', Math.max(0, 1 - Math.abs(position - i)))

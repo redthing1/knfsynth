@@ -21,6 +21,7 @@ import {
 } from '../../workspace/context.js'
 import { choice, pair, drag, plotField } from '../../workspace/controls.js'
 import { live, motion, activePlot } from '../../workspace/live.js'
+import { namedStops } from '../../workspace/stops.js'
 import { switchType } from '../../workspace/module_items.js'
 
 function attenuation(m, label, key, description, range = 24) {
@@ -43,21 +44,25 @@ function metered(m, key = 'push') {
   return control
 }
 
-function edgeMeters(m) {
+function circuitMeters(m) {
+  const junction = m.kind === 'junction'
   return row(
-    'edge-loss',
-    attenuation(m, span('', 'Out'), 'loss', 'Attenuation at the output tap'),
+    'filter-loss',
     attenuation(
       m,
-      span('', 'Loop'),
-      'cells',
-      'Strongest attenuation between stages or in the feedback loop'
-    )
+      span('', 'Out'),
+      'loss',
+      junction ? 'Limiting at the return amplifier' : 'Attenuation at the output tap'
+    ),
+    junction
+      ? attenuation(m, span('', 'Load'), 'cells', 'Shared current between the two arms', 8)
+      : attenuation(
+          m,
+          span('', 'Loop'),
+          'cells',
+          'Strongest attenuation between stages or in the feedback loop'
+        )
   )
-}
-
-function stops(m, key, names) {
-  return group(param(m, key), { style: 'shapes', options: names.map((name) => ({ name })) })
 }
 
 function controls(m, big) {
@@ -65,15 +70,18 @@ function controls(m, big) {
   const common = big ? [pair(m, 'trim')] : []
   if (m.kind === 'filter') return [single('type'), vowelFields(m), ...common]
   if (m.kind === 'rise') return [pair(m, 'sense'), pair(m, big ? 'trim' : 'key')]
-  if (m.kind === 'edge') {
-    const type = choice(m, 'type', {
-      group: true,
-      options: [
-        { name: 'Low pass', text: 'LP 12' },
-        { name: 'High pass', text: 'HP 6' }
-      ]
-    })
-    return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), edgeMeters(m)]
+  if (m.kind === 'edge' || m.kind === 'junction') {
+    const type =
+      m.kind === 'junction'
+        ? namedStops(m, 'morph', ['Low', 'Band', 'High'])
+        : choice(m, 'type', {
+            group: true,
+            options: [
+              { name: 'Low pass', text: 'LP 12' },
+              { name: 'High pass', text: 'HP 6' }
+            ]
+          })
+    return [type, pair(m, 'push'), ...(big ? common : [pair(m, 'key')]), circuitMeters(m)]
   }
   if (fields[m.kind].includes('poles')) {
     const poles = big ? choice(m, 'poles', { group: true }) : single('poles')
@@ -82,8 +90,8 @@ function controls(m, big) {
     return [poles, metered(m), ...cells, ...bass, ...common]
   }
   return [
-    stops(m, 'morph', ['Low', 'Mid', 'High']),
-    stops(m, 'band', ['Notch', 'Band']),
+    namedStops(m, 'morph', ['Low', 'Mid', 'High']),
+    namedStops(m, 'band', ['Notch', 'Band']),
     metered(m),
     ...common
   ]
@@ -99,15 +107,12 @@ function models(m, preview) {
     initial: current,
     change: (p) => switchType(m, filterEngines[p.value])
   })
-  const mode = group(engine)
-  for (const [i, btn] of $$('[role=radio]', mode).entries()) {
-    if (i === current) continue
-    if (editor.session.kit) btn.title = 'Change both strokes'
-    for (const event of ['pointerenter', 'focus'])
-      btn.addEventListener(event, () => preview(filterEngines[i]))
-    for (const event of ['pointerleave', 'blur']) btn.addEventListener(event, () => preview(null))
+  const compare = (i) => preview(i == null || i === current ? null : filterEngines[i])
+  const mode = group(engine, { preview: compare })
+  if (editor.session.kit) {
+    for (const btn of $$('[role=radio]', mode)) btn.title = 'Change both strokes'
   }
-  return [mode, select(engine)]
+  return [mode, select(engine, { preview: compare })]
 }
 
 function exchanged(m, kind) {
@@ -122,7 +127,8 @@ function exchanged(m, kind) {
 export function filterBody(m, big) {
   const g = canvas('Cutoff ↔ · Resonance ↕', 'filter')
   const rise = m.kind === 'rise'
-  const travel = (m.driver || rise) && g.trace('fm-range')
+  const dynamic = rise || m.kind === 'junction'
+  const travel = (m.driver || dynamic) && g.trace('fm-range')
   if (travel) g.title += ' · Played cutoff shaded'
   const pitch = ringing(g)
   const base = g.trace('base-line')
@@ -179,7 +185,7 @@ export function filterBody(m, big) {
   live(g, () => paint(null))
   activePlot(g, m, (info) => {
     const range = info?.cutoff?.[m.id]
-    if (rise || targets.length || val(m, 'key'))
+    if (dynamic || targets.length || val(m, 'key'))
       paint(info?.controls, soundingPitch(part(m.id), info), range)
     if (!travel) return
     if (!range || range.low >= range.high) return travel('')

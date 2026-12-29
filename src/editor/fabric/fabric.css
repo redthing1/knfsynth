@@ -576,6 +576,24 @@
   padding: 2px 1px;
   background-color: color-mix(in srgb, var(--knf-key), black 6%);
 }
+.knf .kf-group.shapes.draggable {
+  position: relative;
+  touch-action: none;
+}
+.knf .kf-group.shapes.draggable::after {
+  position: absolute;
+  content: '';
+  pointer-events: none;
+  left: var(--played, var(--kf-stop));
+  bottom: 0;
+  transform: translateX(-50%);
+  height: 2px;
+  width: 9px;
+  background: var(--knf-signal);
+}
+.knf .kf-group.shapes.draggable .segment {
+  cursor: ew-resize;
+}
 .knf .kf-group.shapes .segment {
   width: 26px;
   min-width: 0;

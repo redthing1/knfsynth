@@ -8,7 +8,7 @@ import {
   waveStops,
   canDrive
 } from '../../knf/patch/catalog.js'
-import { group, menu } from '../fabric/controls.js'
+import { menu } from '../fabric/controls.js'
 import {
   div,
   span,
@@ -31,9 +31,10 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
-import { frame, part, val, param, editor } from '../workspace/context.js'
+import { frame, part, val, editor } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
+import { namedStops } from '../workspace/stops.js'
 import { captureButton } from '../workspace/capture.js'
 import { live, refresh, motion } from '../workspace/live.js'
 import {
@@ -70,9 +71,6 @@ import { grainTrigger, sampleDials, sampleFields, takeChooser } from './take.js'
 
 const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
 const stops = waveStops.map((name, i) => ({ name, icon: waveIcons[i], text: '' }))
-function shapes(m) {
-  return group(param(m, 'shape'), { style: 'shapes', options: stops })
-}
 
 function frameSwitch(m) {
   const labels = ['A', 'B', 'Split']
@@ -287,6 +285,8 @@ function dials(m, big) {
       return ['wait', 'pitch', 'pan', ['level', 'Out']]
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
+    case 'junction':
+      return big ? ['cut', 'q', 'morph', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
     case 'rise':
       return big ? ['cut', 'q', 'lift', 'key', 'mix'] : ['cut', 'q', 'lift', 'mix']
     case 'edge':
@@ -349,7 +349,7 @@ function moduleBody(m, big) {
   if (m.kind === 'take') graphBlock.append(takeChooser(m, big))
   if (m.kind === 'osc') {
     const sub = companion(m)
-    graphBlock.append(row('cycles', shapes(m), big && sub))
+    graphBlock.append(row('cycles', namedStops(m, 'shape', stops), big && sub))
     if (!big && sub) columns.push(sub)
   }
   if (big && canDrive(m)) columns.push(phaseStart(m))
