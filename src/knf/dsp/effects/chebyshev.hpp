@@ -85,14 +85,11 @@ struct chebyshev {
 
     // never extrapolate a Chebyshev polynomial outside the unit interval.
     // a clipped chord has two possible plateaus and a trapezoid between.
-    terms result;
+    if (a == x && b == y) {
+      return triangle(a, b);
+    }
     if (a == b) {
-      double power = 1;
-      for (auto& value : result) {
-        power *= a;
-        value = power;
-      }
-      return result;
+      return {a, 1, a, 1, a, 1, a, 1};
     }
 
     const double inverse = 1 / (y - x);
@@ -101,6 +98,8 @@ struct chebyshev {
     const double width = (b - a) * inverse;
     const auto down = triangle(a, b);
     const auto up = triangle(b, a);
+
+    terms result;
     double first = start * (2 - start);
     double last = end * end;
     for (unsigned i = 0; i < result.size(); ++i) {
@@ -121,9 +120,9 @@ struct chebyshev {
     const auto left = inside ? triangle(x, mid - reach) : segment(x, mid - reach);
     const auto right = inside ? triangle(x, mid + reach) : segment(x, mid + reach);
 
-    double output = 0;
     // centre the even powers before weighting. a moving harmonic
     // level cannot modulate a stored dc offset back into the signal.
+    double output = 0;
     for (unsigned i = 0; i < bias.size(); ++i) {
       const double odd = .5 * (left[2 * i] + right[2 * i]);
       const double even = .5 * (left[2 * i + 1] + right[2 * i + 1]);
@@ -140,13 +139,14 @@ struct chebyshev {
     if (peak <= 0) {
       return;
     }
-    constexpr unsigned count = 64;
     const double level = peak * current.gain;
     const double arc = level > 1 ? std::asin(1 / level) : signal::pi / 2;
     const double fraction = 2 * arc / signal::pi;
     bias.fill({0, 1 - fraction});
+
+    constexpr unsigned count = 64;
     for (unsigned j = 0; j <= count; ++j) {
-      const double weight = j == 0 || j == count ? 1 : j % 2 == 0 ? 2 : 4;
+      const double weight = (j == 0 || j == count) ? 1 : 2 + 2 * (j % 2);
       const double x = level * std::sin(arc * j / count);
       double term = weight * fraction / (3 * count);
       for (auto& state : bias) {
