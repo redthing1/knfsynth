@@ -101,7 +101,10 @@ test('search includes both sides, sources, playing rules and stroke names', () =
 test('a sound name comes before a matching ingredient and a tie keeps the saved side', () => {
   const sound = { title: 'Loom', keywords: ['loom', 'reverse'] }
   const other = { title: 'Felt', keywords: ['loom'] }
-  assert.deepEqual(matching([other, sound], { query: ' LOOM ' }), [sound, other])
+  const partial = { title: 'Bloom', keywords: [] }
+  assert.deepEqual(matching([partial, other, sound], { query: ' LOOM ' }), [sound, other, partial])
+  assert.equal(suggestedSide({ keywords: ['bottom', 'lift ott'] }, 'OTT'), 1)
+  assert.deepEqual(matching([{ title: 'Kit', keywords: ['hit bottom'] }], { query: 'ott' }), [])
   assert.equal(suggestedSide(sound, 'loom reverse'), undefined)
   assert.equal(suggestedSide(sound, 'reverse loom'), undefined)
 })

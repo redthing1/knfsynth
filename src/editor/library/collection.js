@@ -121,15 +121,24 @@ export function sourceCandidates(entries, part, target) {
 
 const words = (query) => query.toLowerCase().split(/\s+/).filter(Boolean)
 
+function score(text, terms) {
+  const padded = ' ' + text + ' '
+  let points = 0
+  for (const term of terms) {
+    if (padded.includes(' ' + term + ' ')) points += 2
+    else if (text.includes(term)) points++
+  }
+  return points
+}
+
 export function suggestedModule(rows, query, fallback = 0) {
   const terms = words(query)
   let best = 0
   let index = fallback
   for (const [i, row] of rows.entries()) {
-    const text = rowText(row)
-    const score = terms.filter((term) => text.includes(term)).length
-    if (score > best) {
-      best = score
+    const match = score(rowText(row), terms)
+    if (match > best) {
+      best = match
       index = i
     }
   }
@@ -142,8 +151,7 @@ export function suggestedSide(entry, query) {
   if (!a || !b) return a ? 0 : 1
   // A tie keeps the saved side. The order of search words shouldn't change the sound.
   const terms = words(query)
-  const score = (text) => terms.filter((term) => text.includes(term)).length
-  const difference = score(b) - score(a)
+  const difference = score(b, terms) - score(a, terms)
   if (difference) return difference > 0 ? 1 : 0
 }
 
@@ -172,13 +180,15 @@ export function matching(
   preferences
 ) {
   const terms = words(query)
+  const phrase = terms.join(' ')
+  const rank = new Map()
   const matches = entries.filter((entry) => {
     if (bank && bank !== entry.bank) return false
     if (device && device !== entry.device) return false
     if (category && category !== entry.category) return false
     if (starred && (!entry.favorite || !preferences.starred(entry.favorite))) return false
     if (!terms.length) return true
-    const haystack = [
+    const details = [
       entry.title,
       entry.device,
       entry.category,
@@ -186,18 +196,19 @@ export function matching(
       entry.style?.replaceAll('-', ''),
       entry.bank,
       entry.favorite,
-      entry.filename,
-      ...entry.keywords
+      entry.filename
     ]
       .join(' ')
       .toLowerCase()
-    return terms.every((term) => haystack.includes(term))
+    // A fragment of the visible name is useful. Inside the patch, match
+    // the start of a word so "ott" doesn't find a part called "Bottom".
+    const tags = ' ' + entry.keywords.join(' ')
+    if (!terms.every((term) => details.includes(term) || tags.includes(' ' + term))) return false
+    const title = entry.title.toLowerCase() === phrase
+    rank.set(entry, title ? 2 * terms.length + 1 : score(details + tags, terms))
+    return true
   })
-  if (terms.length) {
-    const phrase = terms.join(' ')
-    const exact = (entry) => Number(entry.title.toLowerCase() === phrase)
-    matches.sort((a, b) => exact(b) - exact(a))
-  }
+  if (terms.length) matches.sort((a, b) => rank.get(b) - rank.get(a))
   return matches
 }
 

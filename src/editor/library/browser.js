@@ -144,7 +144,7 @@ export function browse(initial, receiver) {
   function showFiles() {
     if (reading) return reading.abort()
     report.hidden = true
-    target.hidden = false
+    target.hidden = content.dataset.intent === 'open'
     if (!offered) return
     if (!into && offered.device !== session.p.device)
       tabs.parameter.set(Object.keys(modes).indexOf('parts'))
@@ -197,7 +197,7 @@ export function browse(initial, receiver) {
   function mount(mode) {
     pane?.dispose()
     report.hidden = !reading
-    target.hidden = !!reading
+    target.hidden = !!reading || mode === 'open'
     const patch = session.p
     target.textContent = mode === 'parts' && session.kit ? session.padData.name : patch.name
     if (into) {
