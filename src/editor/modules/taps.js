@@ -9,7 +9,7 @@ import { usesTap } from '../model/assignment.js'
 import { clamp } from '../model/patch.js'
 import { tapGrid } from '../model/timing.js'
 import { editor, param } from '../workspace/context.js'
-import { drag, pair, plotField } from '../workspace/controls.js'
+import { choice, drag, pair, plotField } from '../workspace/controls.js'
 import { tap, followMonitor } from '../workspace/listening.js'
 import { live, motion, refresh } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
@@ -63,9 +63,11 @@ export function taps(m) {
       at: at && param(m, at),
       level: param(m, level),
       pan: param(m, pan),
-      fields: [at && pair(m, at, 'At'), pair(m, level, 'Level'), pair(m, pan, 'Pan')].filter(
-        Boolean
-      ),
+      fields: [
+        at ? pair(m, at, 'At') : m.fx.length && choice(m, 'tapAfter', { arrows: false }),
+        pair(m, level, 'Level'),
+        pair(m, pan, 'Pan')
+      ].filter(Boolean),
       bar: plot.trace('tap-level'),
       handle: plot.handle(name, button),
       playing: plot.handle('', 'node played')
@@ -152,7 +154,7 @@ export function taps(m) {
     )
   )
   body.showField = (key) => {
-    const p = points.find(({ keys }) => [keys.at, keys.level, keys.pan].includes(key))
+    const p = points.find(({ keys }) => [keys.at ?? 'tapAfter', keys.level, keys.pan].includes(key))
     if (p) select(p)
   }
 

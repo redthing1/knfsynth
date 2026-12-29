@@ -66,6 +66,28 @@ void impulse(double rate, double time) {
   CHECK(energy > 0 && energy < .002);
 }
 
+void end_tap() {
+  auto m = defaults(module_kind::echo);
+  m[param::time] = 10;
+  m[param::spread] = m[param::feedback] = 0;
+  m[param::mix] = 100;
+  m[param::tap_after] = 1;
+  delay line;
+  amplifier mute;
+  mute.gain = 0;
+  std::array<float, 2400> a{}, b{};
+  a.fill(.5f);
+  line.run(m, 48000, 120, {a, b}, &mute);
+  CHECK(std::ranges::all_of(a, [](float v) { return v == 0; }));
+  // Move upstream while the held note is in flight.
+  m[param::tap_after] = 0;
+  a.fill(.5f);
+  mute.next = 0;
+  line.run(m, 48000, 120, {a, b}, &mute);
+  CHECK(a.front() > 0 && a.front() < .01f);
+  CHECK(a.back() == .5f);
+}
+
 void check_freeze() {
   auto m = defaults(module_kind::echo);
   m[param::time] = 40.01;
@@ -133,6 +155,7 @@ double movement(bool jump) {
 } // namespace
 
 void check_delay() {
+  end_tap();
   check_freeze();
   impulse(8000, .1);
   impulse(44100, 3.43);

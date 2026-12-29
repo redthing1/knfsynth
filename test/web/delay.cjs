@@ -99,6 +99,23 @@ test('each tap hears the same trip without changing what feeds the next one', ()
   assert.equal(taps[4], 0)
 })
 
+test('hearing the end after FX shapes the first echo without changing the other heads or loop', () => {
+  const { p, delay } = sound(40)
+  insert(p, delay, 'drive', { drive: 18 })
+  delay.tapLevel1 = 80
+  const hear = (tap) => play(p, delay, tap)(6400).samples
+  const before = hear('end')
+  const early = hear('tap 1')
+  const loop = hear('repeats')
+  delay.tapAfter = 1
+  const after = hear('end')
+  assert.ok(difference(before.subarray(1920, 3840), after.subarray(1920, 3840)) > 0.01)
+  assert.deepEqual(hear('tap 1'), early)
+  assert.deepEqual(hear('repeats'), loop)
+  assert.equal(media.open(media.pack(p)).patch.bus[0].tapAfter, 1)
+  assert.equal(pagesFor(delay).pages[pageForField(pagesFor(delay), 0, 'tapAfter')].id, 'taps')
+})
+
 test('moving a tapped rhythm keeps its positions, routes and sparse defaults on disk', () => {
   const { p, delay } = sound(240)
   const original = media.pack(p)

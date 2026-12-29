@@ -2,7 +2,7 @@ import {
   canDrive,
   stackControls,
   stackTunes,
-  tapKeys,
+  tapFields,
   tableTravel,
   bridgeControls
 } from '../../knf/patch/catalog.js'
@@ -74,7 +74,7 @@ const delay = {
   toggle: true,
   pages: [
     { id: 'echo', label: 'Echo' },
-    { id: 'taps', label: 'Taps', dials: [], owns: (key) => tapKeys.includes(key) }
+    { id: 'taps', label: 'Taps', dials: [], owns: (key) => tapFields.includes(key) }
   ],
   shared: ['time', 'sync', 'feedback', 'tone', 'width', 'mix']
 }

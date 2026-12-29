@@ -373,6 +373,7 @@ for (const { name, at, level, pan, position } of delayTaps) {
   tapControls[pan] = percent(name + ' pan')
 }
 export const tapKeys = Object.keys(tapControls)
+export const tapFields = [...tapKeys, 'tapAfter']
 export const trailSteps = 8
 export const trailBands = [0, 0, 1, 1, 3, 2, 5, 4, 6].map((step, i, all) => ({
   key: 'arrival' + (i + 1),
@@ -817,7 +818,8 @@ const defs = {
       detents: [1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2].map((r) => (r - 1) / echoOffset),
       hint: 'Right delay relative to left'
     },
-    ...tapControls
+    ...tapControls,
+    tapAfter: choice('End tap', ['Before FX', 'After FX'])
   },
   main: {
     level: db('Volume', -6, -54, 3),
@@ -1280,7 +1282,7 @@ const optionalPorts = {
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
   bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan'],
-  echo: ['sync', 'type', ...tapKeys]
+  echo: ['sync', 'type', ...tapFields]
 }
 
 for (const [kind, fields] of Object.entries(defs)) {

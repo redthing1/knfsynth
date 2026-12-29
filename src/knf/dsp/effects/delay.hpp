@@ -47,6 +47,7 @@ class delay {
 
   line left, right;
   std::array<tap_level, delay_taps::count> levels{};
+  double after{};
   unsigned head{}, filled{};
   feedback_guard guard;
   feedback_hold hold;

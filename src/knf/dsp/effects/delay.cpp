@@ -131,7 +131,9 @@ void delay::run(
   }
 
   constexpr auto end = delay_taps::end;
+  const double target = model.tap_after();
   if (!filled) {
+    after = target;
     levels = taps.levels;
     left.heads[end].samples = left_samples;
     right.heads[end].samples = right_samples;
@@ -168,7 +170,12 @@ void delay::run(
     // can use a long feedback block because it never drives that path.
     constexpr auto first = feedback_path::outlet + 1;
     levels[end].approach(taps.levels[end], fade);
-    auto wet = levels[end].pan(delayed);
+    // Move the listener across the inserts, leaving the loop untouched.
+    signal::smooth(after, target, fade);
+    auto wet = levels[end].pan(
+        {delayed.left + after * (send.left - delayed.left),
+         delayed.right + after * (send.right - delayed.right)}
+    );
     sample_pair solo = outlet == first + end ? wet : sample_pair{};
     for (auto j : std::span(active).first(count)) {
       levels[j].approach(taps.levels[j], fade);

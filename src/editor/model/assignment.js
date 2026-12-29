@@ -32,6 +32,7 @@ import { bipolar, motionSource } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
+  if (m.kind === 'echo' && key === 'tapAfter' && !m.fx.length) return 'Repeats FX'
   if (m.kind === 'bank') {
     const { points, group } = s.val(m, 'partials')
     if (key === 'stagger' && points.length < 2) return 'Two frames'

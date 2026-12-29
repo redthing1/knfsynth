@@ -7,7 +7,7 @@ import {
   shapes,
   feedbackPaths,
   stackTunes,
-  tapKeys,
+  tapFields,
   canDrive
 } from '../../knf/patch/catalog.js'
 import { modeShape } from './resonator.js'
@@ -167,7 +167,7 @@ function portable(data) {
   const file = copy(data)
   for (const patch of file.sides || [file]) {
     for (const m of models(patch)) {
-      const keys = m.kind === 'echo' ? tapKeys : canDrive(m) ? stackTunes : []
+      const keys = m.kind === 'echo' ? tapFields : canDrive(m) ? stackTunes : []
       for (const key of keys) if (m[key] === defs[m.kind][key].initial) delete m[key]
     }
   }
