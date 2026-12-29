@@ -35,7 +35,8 @@ const audioLinks = [
   { id: 'phase', name: 'Phase mod', short: 'PM', range: 0.89, unit: 'cycles' },
   { id: 'frequency', name: 'Linear FM', short: 'FM', range: 1650, unit: 'Hz' },
   { id: 'sync', name: 'Hard sync', short: 'Sync' },
-  { id: 'ring', name: 'Ring mod', short: 'Ring' }
+  { id: 'ring', name: 'Ring mod', short: 'Ring' },
+  { id: 'indexed', name: 'Indexed FM', short: 'FM×', range: 8, unit: '×' }
 ]
 const stackControls = {
   unison: number('Voices', 1, 1, 16, '', 0, { step: 1 }),

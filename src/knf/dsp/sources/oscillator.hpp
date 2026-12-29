@@ -23,6 +23,9 @@ struct oscillator_rates {
   oscillator_rates(const control_values& m, double hz, double rate) noexcept
       : step(std::clamp(hz / rate, 0., .466)), spread(m.width() * .01),
         side_rate(step * (1 + spread * .0148)) {}
+
+  oscillator_rates(const control_values& m, const render_slice& slice) noexcept
+      : oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate) {}
 };
 
 struct harmonic_state {

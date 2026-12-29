@@ -22,14 +22,21 @@ void source_input::add(
   }
 
   using oscillator_input::mode;
-  switch (mode(unsigned(m.link()))) {
+  const auto link = mode(unsigned(m.link()));
+  switch (link) {
   case mode::phase:
     for (unsigned i = 0; i < slice.frames; ++i) {
       phase[i] += source.audio[i] * depth * oscillator_input::phase_range;
     }
     break;
-  case mode::frequency: {
-    const double cycles = depth * oscillator_input::frequency_range / slice.rate;
+  case mode::frequency:
+  case mode::indexed: {
+    // the index follows the driver's tuned centre, even when its audio
+    // contains several detuned members or is itself modulated.
+    const double cycles =
+        link == mode::indexed
+            ? depth * oscillator_input::indexed_range * oscillator_rates(m, slice).step
+            : depth * oscillator_input::frequency_range / slice.rate;
     for (unsigned i = 0; i < slice.frames; ++i) {
       frequency[i] += source.audio[i] * cycles;
     }

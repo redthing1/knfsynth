@@ -124,6 +124,7 @@ class Parameter {
       const hz = this.notes.parse(raw)
       return other?.unit === 'Hz' ? other.from(hz) : hz
     }
+    if (other?.unit === '×') raw = raw.replace(/x$/i, '×')
     if (other && raw.toLowerCase().endsWith(other.unit.toLowerCase())) {
       const value = raw.slice(0, -other.unit.length).trim()
       return value ? other.from(Number(value)) : NaN

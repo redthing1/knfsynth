@@ -223,6 +223,11 @@ test('the same oscillator depth accepts a percentage or the active input units',
   assert.equal(amount.secondary(20), '0.178 cycles')
   assert.ok(Number.isNaN(depth.parse('330 Hz')))
 
+  s.update(op, 'link', 4)
+  assert.equal(depth.parse('1.5x'), 18.75)
+  assert.equal(depth.secondary(12.5), '1 ×')
+  assert.equal(amount.parse('−2 ×'), -25)
+
   s.update(op, 'link', 2)
   assert.equal(depth.parse('40'), 40)
   assert.equal(depth.secondary(40), '')

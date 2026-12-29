@@ -97,6 +97,22 @@ test('plot queries stay independent of a sounding instrument', () => {
   assert.deepEqual(render(players[1]), expected)
 })
 
+test('indexed FM follows the tuned driver while linear FM holds its deviation in Hz', () => {
+  const wave = create('osc', 'n1', 'Carrier', { shape: 0, width: 32, ratio: 1.5 })
+  const mod = create('osc', 'n2', 'Driver', { shape: 0, width: 0, ratio: 2 })
+  mod.to = wave.id
+  mod.follows = wave.id
+  const play = (key, link, depth) =>
+    math.waveform(wave, 48000, [{ ...mod, link, depth }], key).samples.slice()
+
+  // at A2 the driver is 3 × 110 Hz. keep the same index one octave up.
+  const indexed = defs.osc.link.options.indexOf('Indexed FM')
+  const hz = defs.osc.link.options.indexOf('Linear FM')
+  assert.deepEqual(play(45, indexed, 12.5), play(45, hz, 20))
+  assert.deepEqual(play(57, indexed, 12.5), play(57, hz, 40))
+  assert.notDeepEqual(play(57, indexed, 12.5), play(57, hz, 20))
+})
+
 test('a coupled preview follows the same drivers, pulse drift and pitch as the player', () => {
   const patch = library.get('init').open().patch
   const layer = patch.parts[0]

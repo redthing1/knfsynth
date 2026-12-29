@@ -295,7 +295,7 @@ void oscillator_state::render(
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
-  const auto [step, spread, side_rate] = oscillator_rates(m, tuned_hz(m, slice.hz), slice.rate);
+  const auto [step, spread, side_rate] = oscillator_rates(m, slice);
   const double origin = m.phase() * .01 + shift.phase.start;
 
   std::array<sync_jump, quantum> events;
