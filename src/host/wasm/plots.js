@@ -506,10 +506,15 @@ export function plots(api) {
       const count = 121
       return new Float32Array(buffer, api.compression(count, low, high), count)
     },
-    drive(m) {
+    driveScale(m) {
       bind()
       set('drive', m)
-      return new Float32Array(buffer, api.drive(waveSamples), waveSamples)
+      return api.drive_scale()
+    },
+    drive(m, peak = 0, span = 1) {
+      bind()
+      set('drive', m)
+      return new Float32Array(buffer, api.drive(waveSamples, peak, span), waveSamples)
     },
     gate: (length, release, held, onset, duration = defs.amp.duration.initial) =>
       api.gate_length(length, release, held, onset, duration),

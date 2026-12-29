@@ -80,12 +80,23 @@ struct emphasis {
 struct drive_curve {
   int type;
   double input, output, mix;
+  chebyshev::controls spectrum;
+  state_variable_stage dc;
 
-  explicit drive_curve(const control_values& m) noexcept
+  explicit drive_curve(const control_values& m, double rate = 0) noexcept
       : type(int(m.type())), input(signal::gain(m.drive())), output(signal::gain(m.trim())),
-        mix(m.mix() * .01) {}
+        mix(m.mix() * .01),
+        dc(chebyshev::blocker(type == chebyshev_drive ? rate * oversampler_4x::factor : 0)) {
+    if (type == chebyshev_drive) {
+      spectrum.gain = input;
+      spectrum.shape(m);
+    }
+  }
 
-  double wet(signal::sample_curve p) const noexcept {
+  double wet(signal::sample_curve p, chebyshev& harmonics) const noexcept {
+    if (type == chebyshev_drive) {
+      return harmonics.apply(p, dc);
+    }
     return shape(type, {input * p.value, input * p.slope, input * p.curvature});
   }
 
@@ -96,16 +107,22 @@ struct drive_curve {
 
 } // namespace
 
-void drive_transfer(const control_values& m, std::span<float> output) noexcept {
+void drive_transfer(
+    const control_values& m, std::span<float> output, double peak, double span
+) noexcept {
   if (output.size() < 2) {
     return;
   }
 
   // the static response has no slew. the tone pole settles to the shaped value.
   const drive_curve curve(m);
+  chebyshev harmonics{curve.spectrum};
+  if (curve.type == chebyshev_drive) {
+    harmonics.reference(peak);
+  }
   for (std::size_t i = 0; i < output.size(); ++i) {
-    const double x = 2. * i / (output.size() - 1) - 1;
-    output[i] = float(curve.blend(x, curve.wet({x, 0, 0})));
+    const double x = span * (2. * i / (output.size() - 1) - 1);
+    output[i] = float(curve.blend(x, curve.wet({x, 0, 0}, harmonics)));
   }
 }
 
@@ -120,9 +137,14 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
     return;
   }
 
-  const drive_curve curve(m);
+  const drive_curve curve(m, rate);
   const double coefficient = 1 - std::exp(-signal::tau * m.tone() / rate);
   const double step = signal::switch_step(rate);
+  const bool harmonic = curve.type == chebyshev_drive;
+  if (harmonic != (harmonics.current.gain > 0)) {
+    harmonics = {curve.spectrum};
+  }
+  const bool moving = harmonic && curve.spectrum != harmonics.current;
   const double target = m.tilt() ? signal::gain(m.tilt() * .5) : 1;
   if (!tilt) {
     tilt = target;
@@ -142,10 +164,13 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
       signal::smooth(tilt, target, step);
       x = filters.apply(x, before, tilt);
     }
+    if (moving) {
+      harmonics.current.approach(curve.spectrum, step);
+    }
     const auto points = converter.up(x);
     oversampler_4x::frame frame;
     for (unsigned i = 0; i < frame.size(); ++i) {
-      low[i] += coefficient * (curve.wet(points[i]) - low[i]);
+      low[i] += coefficient * (curve.wet(points[i], harmonics) - low[i]);
       frame[i] = curve.blend(points[i].value, low[i]);
     }
     const auto y = converter.finish(x, frame, curve.mix > 0, step);
@@ -153,6 +178,7 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
     if (!curve.mix && converter.dry()) {
       converter.retire();
       low = {};
+      harmonics = {};
       before = after = {};
       tilt = 0;
       return;
@@ -162,6 +188,9 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
   converter.clear_tiny_values();
   for (auto& value : low) {
     clear_tiny(value);
+  }
+  for (auto& stage : harmonics.bias) {
+    stage.clear_tiny();
   }
   for (auto* z : {&before, &after}) {
     clear_tiny(z->bass);

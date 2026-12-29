@@ -217,6 +217,75 @@ void check_drive(int type) {
   CHECK(power > 1 && folded < 1e-6 * power);
 }
 
+void check_chebyshev() {
+  auto m = defaults(module_kind::drive);
+  m[param::type] = chebyshev_drive;
+  m[param::mix] = 100;
+  m[param::trim] = 0;
+  m[param::drive] = 0;
+  m[param::tone] = 18000;
+  for (auto key : drive_harmonics) {
+    m[key] = 0;
+  }
+
+  constexpr unsigned n = 2048;
+  std::array<float, 5 * n> wave;
+  const auto render = [&](unsigned cycles, double level) {
+    for (unsigned i = 0; i < wave.size(); ++i) {
+      wave[i] = float(level * std::cos(signal::tau * cycles * i / n));
+    }
+    drive_state drive;
+    drive.run(m, 48000, wave);
+    double power = 0;
+    for (double sample : std::span(wave).last(n)) {
+      power += sample * sample;
+    }
+    return 2 * power / n;
+  };
+  const auto component = [&](unsigned bin) {
+    std::complex<double> sum{};
+    for (unsigned i = 0; i < n; ++i) {
+      sum += double(wave[wave.size() - n + i]) * std::polar(1., signal::tau * bin * i / n);
+    }
+    return sum * (2. / n);
+  };
+
+  // at unit amplitude, a single weight selects a single signed harmonic.
+  unsigned order = 0;
+  for (auto key : drive_harmonics) {
+    ++order;
+    const double sign = order % 2 ? 1 : -1;
+    m[key] = 100 * sign;
+    const double power = render(7, 1);
+    const auto tone = component(order * 7);
+    CHECK(sign * tone.real() > .7 && std::abs(std::abs(tone) - 1) < .005);
+    CHECK(power - std::norm(tone) < 1e-6);
+    m[key] = 0;
+  }
+
+  // pushing H8 through both plateaus leaves only four even harmonics
+  // below nyquist. direct evaluation at 4x folds into the base band.
+  m[param::h8] = 100;
+  m[param::drive] = 12;
+  const double power = render(113, .5);
+  double rest = power;
+  for (unsigned harmonic : {2u, 4u, 6u, 8u}) {
+    rest -= std::norm(component(113 * harmonic));
+  }
+  CHECK(power > .1 && rest < 2e-5 * power);
+
+  // changing weights must not turn an existing dc offset into an attack.
+  drive_state drive;
+  m[param::drive] = 0;
+  wave.fill(.51f);
+  drive.run(m, 48000, wave);
+  m[param::h8] = 0;
+  m[param::h2] = -100;
+  wave.fill(.51f);
+  drive.run(m, 48000, wave);
+  CHECK(std::ranges::all_of(wave, [](float x) { return std::abs(x) < 1e-6; }));
+}
+
 void check_drive_tilt() {
   auto m = defaults(module_kind::drive);
   m[param::type] = 4;
@@ -1067,6 +1136,7 @@ void check_effects() {
   for (int type = 0; type <= port(module_kind::drive, "type")->maximum; ++type) {
     check_drive(type);
   }
+  check_chebyshev();
   check_drive_tilt();
 
   check_modes();

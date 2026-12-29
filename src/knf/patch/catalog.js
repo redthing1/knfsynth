@@ -257,6 +257,11 @@ const bridgeControls = {
   pickup: { ...range('Hear B'), hint: 'Output balance' }
 }
 
+const driveModels = ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip', 'Round', 'Chebyshev']
+export const chebyshevDrive = driveModels.indexOf('Chebyshev')
+const driveWeights = [76, 0, -18, 0, 6, 0, 0, 0]
+export const driveHarmonics = driveWeights.map((_, i) => 'h' + (i + 1))
+
 const sampleReaders = ['Once', 'Loop', 'Bounce', 'Grains', 'Orbit']
 export const grainRead = sampleReaders.indexOf('Grains')
 export const orbitRead = sampleReaders.indexOf('Orbit')
@@ -655,7 +660,7 @@ const defs = {
   },
   drive: {
     on: toggle,
-    type: choice('Drive', ['Soft clip', 'Fold', 'Asymmetry', 'Hard clip', 'Round']),
+    type: choice('Drive', driveModels),
     drive: db('Input', 6, 0, 36),
     tone: hz('Tone', 9000, 140),
     mix: range('Mix', 65),
@@ -663,7 +668,10 @@ const defs = {
     tilt: number('Tilt', 0, -10, 10, 'dB', 10, {
       digits: 1,
       hint: 'Drive the lows (−) or highs (+) harder'
-    })
+    }),
+    ...Object.fromEntries(
+      driveHarmonics.map((key, i) => [key, percent('H' + (i + 1), driveWeights[i])])
+    )
   },
   string: {
     on: toggle,
@@ -1209,7 +1217,7 @@ const optionalPorts = {
     ...Object.keys(warpControls)
   ],
   string: ['stiffness'],
-  drive: ['tilt'],
+  drive: ['tilt', ...driveHarmonics],
   body: Object.keys(bridgeControls),
   filter: ['trim', ...Object.keys(vowelControls)],
   edge: ['load'],

@@ -663,11 +663,17 @@ const float* compression(unsigned samples, double low, double high) KNF_EXPORT(c
   return wave.buffer.data();
 }
 
-const float* drive(unsigned samples) KNF_EXPORT(drive) {
+double drive_scale() KNF_EXPORT(drive_scale) {
+  return dsp::chebyshev::scale(read(module_kind::drive));
+}
+
+const float* drive(unsigned samples, double peak, double span) KNF_EXPORT(drive) {
   if (samples < 2 || samples > wave.buffer.size()) {
     return nullptr;
   }
-  dsp::drive_transfer(read(module_kind::drive), std::span(wave.buffer).first(samples));
+  dsp::drive_transfer(
+      read(module_kind::drive), std::span(wave.buffer).first(samples), peak, span
+  );
   return wave.buffer.data();
 }
 

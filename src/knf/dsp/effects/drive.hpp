@@ -1,5 +1,6 @@
 #pragma once
 
+#include "knf/dsp/effects/chebyshev.hpp"
 #include "knf/dsp/effects/halfband.hpp"
 
 #include <limits>
@@ -7,7 +8,9 @@
 
 namespace knf::dsp {
 
-void drive_transfer(const control_values&, std::span<float> output) noexcept;
+void drive_transfer(
+    const control_values&, std::span<float> output, double peak = 0, double span = 1
+) noexcept;
 
 struct input_range {
   float low{std::numeric_limits<float>::max()};
@@ -30,6 +33,7 @@ struct drive_state {
 
   shelves before, after;
   double tilt{};
+  chebyshev harmonics;
 
   void measure(std::span<const float>) noexcept;
   void run(const control_values&, double rate, std::span<float>) noexcept;
