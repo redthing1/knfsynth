@@ -102,6 +102,7 @@ export function modulePages(m) {
       const index = pageForField(layout, current, key)
       tab.parameter.set(tabFor(pages[index]), true)
       show(index)
+      mounted[index].body.showField?.(key)
     }
     if (current) show(current, true)
   }

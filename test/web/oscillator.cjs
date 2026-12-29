@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
 const { play, difference } = require('./support/stereo.cjs')
-const { addPart, addMod, route } = require('../../src/editor/model/compose.js')
+const { addPart, addMod, replace, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { media } = require('../../src/editor/model/material.js')
@@ -72,6 +72,38 @@ test('Older oscillators open dry and both pulse controls accept modulation', () 
   const mixed = play(p)(2048).samples
   assert.ok(difference(mixed, dry) > 0.01)
   assert.deepEqual(play(opened)(2048).samples, mixed)
+})
+
+test('A peak and its routes follow compatible sources and survive a detour through noise', () => {
+  const { p, src } = layer({ shape: 2 })
+  const keys = ['peakRatio', 'peakGain', 'peakWidth']
+  const dry = play(p)().samples
+  for (const key of keys) delete src[key]
+  const patch = media.open(p).patch
+  const osc = patch.parts[0].sources[0]
+  assert.deepEqual(play(patch)().samples, dry)
+
+  const move = addMod(patch, 'macro', 'Lift', { value: 100 })
+  Object.assign(osc, { peakRatio: 4, peakGain: -12, peakWidth: 0.3 })
+  for (const key of keys) route(patch, move, osc, key, 2)
+  const wet = play(patch)().samples
+  assert.ok(difference(wet, dry) > 0.001)
+  for (const kind of ['pulse', 'table']) {
+    replace(patch, osc, kind)
+    assert.deepEqual(
+      keys.map((key) => osc[key]),
+      [4, -12, 0.3]
+    )
+    assert.deepEqual(
+      patch.links.map((link) => link.key),
+      keys
+    )
+  }
+  replace(patch, osc, 'noise')
+  assert.equal(patch.links.length, 0)
+  const saved = media.open(patch).patch
+  replace(saved, saved.parts[0].sources[0], 'osc')
+  assert.deepEqual(play(saved)().samples, wet)
 })
 
 test('A stack can reset, vary, resume or run through rests across host note ids', () => {

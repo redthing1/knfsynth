@@ -1,13 +1,14 @@
+import { peakControls } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
-import { icon, pressed, row, span } from '../fabric/elements.js'
+import { icon, pressed, row, short, span, mark } from '../fabric/elements.js'
 import { fmt, freq } from '../fabric/parameter.js'
-import { editor } from '../workspace/context.js'
+import { incoming } from '../model/patch.js'
+import { editor, val } from '../workspace/context.js'
+import { refresh } from '../workspace/live.js'
+import { level, nearest, peakEditor, position } from './peak.js'
 
-// keep the low harmonics in the same columns when playing across octaves.
-// a third of the display remains for the upper series and FM sidebands.
-const position = (ratio) => 0.01 + (0.98 * ratio) / (ratio + 6)
 const guides =
-  'M0 9H360M0 39H360M0 69H360' +
+  [0, -20, -40].map((db) => 'M0 ' + 100 * level(db) + 'H360').join('') +
   [1, 2, 4, 8, 16, 32].map((r) => 'M' + (360 * position(r)).toFixed(2) + ' 0V100').join('')
 const stem = (p) => 'M' + (360 * p.x).toFixed(2) + ' 99V' + p.y.toFixed(2)
 
@@ -19,7 +20,7 @@ function bars({ peaks, hz }) {
     if (db < -60) continue
     const ratio = peaks[i] / hz
     const x = position(ratio)
-    const y = Math.max(1, 9 - 1.5 * db)
+    const y = 100 * level(db)
     const point = { x, y, db, ratio, hz: peaks[i] }
 
     // at the top of the scale several overtones can share one pixel.
@@ -31,7 +32,7 @@ function bars({ peaks, hz }) {
     points.push(point)
     if (!main || main.db < db) main = point
   }
-  return { points, main, path: points.map(stem).join('') }
+  return { hz, points, main, path: points.map(stem).join('') }
 }
 
 // the meter can report an identical held note many times. keep the plotted
@@ -68,50 +69,92 @@ export function sourceSpectrum(plot, source, trace, before) {
   plot.svg.prepend(grid.element)
   const focus = plot.trace('peak-focus')
   const label = span('source-reading')
-  const button = icon('Spectrum · ' + source.name, 'tone', toggle)
-  const footer = row('wave-caption', label, button)
-  let data, cursor
-  function caption(text) {
-    if (label.textContent === text) return
-    label.textContent = text
-    button.setAttribute('aria-description', text)
+  const value = span('reading-value')
+  const detail = span('reading-detail')
+  label.append(value, detail)
+  const button = icon('Spectrum · ' + source.name, 'tone', () => setMode(!enabled()))
+  const editing = () => state[id] === 'edit'
+  const edit = short('Edit peak · ' + source.name, 'Peak', () => setMode(editing() ? true : 'edit'))
+  const footer = row('wave-caption', label, edit, button)
+  const linked = incoming(editor.session.p, source.id, 'peakGain').length > 0
+  let data, cursor, centre, band, ordinary, hint
+
+  function caption(text, extra = '') {
+    edit.hidden = !enabled() && !linked && !val(source, 'peakGain')
+    if (value.textContent === text && detail.textContent === extra) return
+    value.textContent = text
+    detail.textContent = extra
+    label.title = text + extra
+    button.setAttribute('aria-description', label.title)
   }
 
   function select() {
-    const nearest =
-      cursor == null
-        ? data.main
-        : data.points.reduce(
-            (a, b) => (Math.abs(b.x - cursor) < Math.abs(a.x - cursor) ? b : a),
-            data.main
-          )
-    focus(nearest ? stem(nearest) : '')
-    if (!nearest) return caption('Below −60 dB')
-    const { ratio, hz, db } = nearest
-    caption(fmt(ratio, 2) + '×  ' + freq(hz) + '  ' + fmt(db, 0) + ' dB')
+    const at = editing() && cursor == null ? position(centre) : cursor
+    const point = nearest(data, at)
+    if (editing() && cursor == null && (!point || Math.abs(point.x - at) > 0.012)) {
+      focus('')
+      return caption(fmt(centre, 2) + '×  ' + freq(centre * data.hz))
+    }
+    focus(point ? stem(point) : '')
+    if (!point) return caption('Below −60 dB')
+    const { ratio, hz, db } = point
+    caption(fmt(ratio, 2) + '×  ' + freq(hz), '  ' + fmt(db, 0) + ' dB')
   }
 
   function paint(frame, edited) {
     data = measure(frame, edited)
     trace(data.path)
-    before?.(frame.dry ? reference(frame, edited, frame.dry).path : '')
+    let dry = frame.dry
+    if (editing()) {
+      const { tone, inputs, rate } = frame
+      dry = tone.peakGain ? { tone: { ...tone, peakGain: 0 }, inputs } : null
+      centre = tone.peakRatio
+      band.paint(tone, data.hz / rate)
+    }
+    if (!dry) before('')
+    else {
+      const ref = reference(frame, edited, dry)
+      before(
+        editing()
+          ? ref.points
+              .map((p) => 'M' + (360 * p.x - 2.5).toFixed(2) + ' ' + p.y.toFixed(2) + 'h5')
+              .join('')
+          : ref.path
+      )
+    }
     select()
   }
 
   function display() {
     pressed(button, enabled())
+    pressed(edit, editing())
     plot.classList.toggle('source-spectrum', enabled())
     grid(enabled() ? guides : '')
     button.title = button.getAttribute('aria-label') + (enabled() ? ' · ← → peaks' : '')
+    plot.classList.toggle('peak-open', editing())
+    mark(plot, editing() ? 'Harmonic ↔ · Gain ↕ · Shift for fine' : hint)
+    if (editing() && !band) band = peakEditor(plot, source, ordinary, editing)
+    band?.show()
   }
 
-  function toggle() {
-    if (enabled()) delete state[id]
-    else state[id] = true
+  function setMode(mode) {
+    if (mode === state[id]) return
+    if (mode) state[id] = mode
+    else delete state[id]
     data = cursor = null
     focus('')
     display()
-    plot.reactive()
+    refresh()
+  }
+
+  plot.attachFields = (body, fields) => {
+    ordinary = fields
+    hint = plot.title
+    body.showField = (key) => {
+      if (Object.hasOwn(peakControls, key)) setMode('edit')
+      else if (editing() && ordinary.querySelector('[data-control$=".' + key + '"]')) setMode(true)
+    }
+    display()
   }
 
   plot.addEventListener('pointermove', (event) => {
@@ -129,7 +172,7 @@ export function sourceSpectrum(plot, source, trace, before) {
   button.addEventListener('keydown', (event) => {
     if (!data?.main || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
     event.preventDefault()
-    const x = cursor ?? data.main.x
+    const x = cursor ?? (editing() ? position(centre) : data.main.x)
     const next =
       event.key === 'ArrowRight'
         ? data.points.find((p) => p.x > x)
@@ -137,6 +180,5 @@ export function sourceSpectrum(plot, source, trace, before) {
     if (next) cursor = next.x
     select()
   })
-  display()
-  return { footer, enabled, paint, caption }
+  return { footer, enabled, paint, caption, editing, begin: (point) => band.begin(data, point) }
 }

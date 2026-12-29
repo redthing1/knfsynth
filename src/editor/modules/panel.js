@@ -332,7 +332,11 @@ function moduleBody(m, big) {
   }
   if (big && canDrive(m)) columns.push(phaseStart(m))
   const mid = graphBlock ? row('module-content', graphBlock) : fieldDisplay(m, big)
-  if (columns.length) mid.append(div('parameters', ...columns))
+  if (columns.length) {
+    const fields = div('parameters', ...columns)
+    mid.append(fields)
+    graphBlock?.firstElementChild?.attachFields?.(mid, fields)
+  }
   if (!big && m.kind === 'wave') graphBlock.append(bandRoute(m, true))
   if (big && m.kind === 'wave')
     graphBlock.append(

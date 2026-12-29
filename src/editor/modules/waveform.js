@@ -69,12 +69,11 @@ export function waveform(m) {
     m.to || inputs.length || m.follows || owner.sources.some((s) => s.follows === m.id)
 
   const pulse = m.kind === 'pulse'
-  const classic = m.kind === 'osc'
   const table = m.kind === 'table'
   const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
   const moving = incoming(editor.session.p, m.id).length > 0
   const animated = !coupled && (moving || pulse || table)
-  const before = inputs.length || classic ? g.trace('base-line') : null
+  const before = m.kind === 'noise' ? null : g.trace('base-line')
   const trace = g.trace()
   const motion = animated ? g.trace('motion-line') : null
   const spectrum = m.kind === 'noise' ? null : sourceSpectrum(g, m, trace, before)
@@ -85,7 +84,9 @@ export function waveform(m) {
   drag(
     g,
     'Shape ' + m.name,
-    ({ w, h }) => {
+    (point) => {
+      if (spectrum?.editing()) return spectrum.begin(point)
+      const { w, h } = point
       const a = param(m, x),
         b = param(m, y)
       const horizontal = plotAxis(a, w),
@@ -124,7 +125,7 @@ export function waveform(m) {
   function pitchLabel(info) {
     if (!spectrum) return
     const hz = math.tuned(waveSettings(m, info), math.hz(soundingPitch(owner, info)))
-    spectrum.caption(fmt(hz) + ' Hz · ' + notes.format(hz))
+    spectrum.caption(fmt(hz) + ' Hz', ' · ' + notes.format(hz))
   }
 
   // a second line shows motion on a lone source. on coupled sources
@@ -140,8 +141,9 @@ export function waveform(m) {
     const sample = (source) =>
       math.waveform(source.tone, rate, source.inputs, coupled ? key : null, duration, 2)
     const main = sample(f)
-    if (coupled) spectrum.caption(fmt(main.hz) + ' Hz · ' + fmt((main.span * 1000) / rate) + ' ms')
-    const scale = table || tone.pulseMix ? fit(gain, main.samples) : gain
+    if (coupled)
+      spectrum.caption(fmt(main.hz) + ' Hz', ' · ' + fmt((main.span * 1000) / rate) + ' ms')
+    const scale = table || tone.pulseMix || tone.peakGain ? fit(gain, main.samples) : gain
     layer(waveLine(main.samples, main.span, scale))
 
     if (layer === motion || !before) return
