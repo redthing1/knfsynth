@@ -31,6 +31,9 @@
   cursor: pointer;
   touch-action: manipulation;
 }
+.knf .kf-btn[data-model-choice]:not(.menu-item) {
+  touch-action: none;
+}
 .knf .kf-btn.kf-adjust {
   cursor: ns-resize;
   touch-action: none;

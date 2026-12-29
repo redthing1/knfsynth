@@ -18,6 +18,7 @@ const {
 const {
   imprintChoice,
   copyImprint,
+  listenFixed,
   pasteChoice,
   drawingChoices
 } = require('../../src/editor/model/choices.js')
@@ -92,6 +93,23 @@ test('Morph blends the two drawings in dB before Follow, Shift and Detail', () =
   const live = point()
   fx.motion = 50
   assert.ok(Math.abs(point() - (held + live) / 2) < 0.0001)
+})
+
+test('holding a tone in context keeps the carrier, key, other gestures and original patch', () => {
+  const { p, fx } = pair()
+  route(p, 'pressure', fx, 'motion', -100)
+  route(p, 'wheel', fx, 'morph', 100)
+  route(p, 'velocity', fx, 'shift', 8)
+  const s = new Session(p)
+  const trial = listenFixed(s, s.byId.get(fx.id), { motion: 0, morph: 100 })
+  assert.equal(trial.monitor, undefined)
+  assert.deepEqual(
+    trial.patch.links.map((l) => l.on),
+    [0, 0, 1]
+  )
+  assert.equal(trial.patch.parts.length, 2)
+  assert.deepEqual(p, s.p)
+  assert.equal(s.hasHistory, false)
 })
 
 test('a single tone still opens unchanged, with both ends available as ordinary controls', () => {

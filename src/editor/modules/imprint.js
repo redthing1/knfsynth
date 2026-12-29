@@ -2,11 +2,13 @@ import { defs, imprintBands } from '../../knf/patch/catalog.js'
 import { div, mark, pressed, row, short } from '../fabric/elements.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { resetGesture } from '../fabric/input.js'
+import { listenFixed } from '../model/choices.js'
 import { drawImprint, freezeImprint, imprintEnd } from '../model/imprint.js'
 import { clamp } from '../model/patch.js'
 import { editor, param, val } from '../workspace/context.js'
 import { drag, fader, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
+import { inspectCandidates } from '../workspace/model_comparison.js'
 import { showParam } from '../workspace/readout.js'
 import { detector } from './dynamics.js'
 
@@ -41,9 +43,11 @@ export function toneDisplay(title) {
   return { plot, draw }
 }
 
-export function toneMorph(p, slider) {
+export function toneMorph(p, slider, inspect) {
   const from = short('Tone 1', 'Tone 1', () => p.set(0), 'flat')
   const to = short('Tone 2', 'Tone 2', () => p.set(100), 'flat')
+  inspect?.(from, 0)
+  inspect?.(to, 1)
   const view = row('tone-morph', from, slider, to)
   view.select = () => {
     const end = imprintEnd(p.value)
@@ -56,7 +60,16 @@ export function toneMorph(p, slider) {
 export function imprint(m) {
   const { plot, draw } = toneDisplay('Draw tone')
   const s = editor.session
-  const blend = toneMorph(param(m, 'morph'), fader(m, 'morph', { horizontal: true }))
+  const compare = inspectCandidates(
+    [0, 100],
+    (morph) => listenFixed(s, m, { motion: 0, morph }),
+    (morph, patch, info) => {
+      if (!patch) return paint()
+      const end = imprintEnd(morph)
+      draw((i) => val(m, imprintBands[i][end]), info?.imprint?.[m.id]?.output)
+    }
+  )
+  const blend = toneMorph(param(m, 'morph'), fader(m, 'morph', { horizontal: true }), compare)
   const keyAt = (i) => imprintBands[i][imprintEnd(val(m, 'morph'))]
   let source, output
   const freeze = short(

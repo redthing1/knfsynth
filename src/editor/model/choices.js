@@ -477,11 +477,10 @@ export function listenSetting(s, target, key, value) {
   )
 }
 
-// hear one component at a known level, including inactive sections of a sound.
-// disable only the assignments that would move the isolated controls.
-export function listenAlone(s, target, values) {
+// Hold the chosen settings still while the rest of the patch keeps moving.
+export function listenFixed(s, target, values) {
   const owner = s.owners.get(target.id)
-  const trial = preview(
+  return preview(
     s,
     owner,
     (p) => {
@@ -496,6 +495,10 @@ export function listenAlone(s, target, values) {
     },
     destination(s, target)
   )
+}
+
+export function listenAlone(s, target, values) {
+  const trial = listenFixed(s, target, values)
   trial.monitor = target.id
   return trial
 }
