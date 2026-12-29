@@ -20,8 +20,10 @@ export function fit(gain, samples) {
 
 function unchanged(node, previous, edited) {
   // drawing strokes change the grid in place.
-  if (edited && (node.cycles || node.frames)) return false
-  for (const key in node) if (node[key] !== previous[key]) return false
+  if (edited && (node.cycles || node.frames || node.modes)) return false
+  if (node.modFx?.length !== previous.modFx?.length) return false
+  if (node.modFx?.some((fx, i) => !unchanged(fx, previous.modFx[i], edited))) return false
+  for (const key in node) if (key !== 'modFx' && node[key] !== previous[key]) return false
   return true
 }
 

@@ -14,6 +14,12 @@
   flex: none;
   min-width: 65px;
 }
+.knf .wire-add .mod-slot {
+  display: block;
+  max-width: 32%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .knf .wire-owner {
   text-align: center;
   font-weight: 650;
@@ -37,10 +43,15 @@
   display: grid;
   gap: 4px;
   align-items: center;
-  grid-template-columns: auto 1fr 52px 1fr var(--wire-display,) minmax(78px, 1.4fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) 52px minmax(0, 1fr) var(
+      --wire-display,
+    ) minmax(78px, 1.4fr) auto;
   min-height: 26px;
   padding: 2px 0 5px;
   --knf-number-width: 43px;
+}
+.knf .audio-wire:has(.mod-slot, .add-insert) {
+  --mod-slot: auto;
 }
 .knf .audio-wire:not(:only-child) {
   --wire-display: minmax(44px, 0.95fr);
@@ -87,11 +98,16 @@
   .knf .module .wire-body {
     padding-inline: 8px;
   }
+  .knf .wire-add {
+    gap: 4px;
+  }
   .knf .wire-body .wire-node {
     padding-inline: 1px;
   }
   .knf .audio-wire {
-    grid-template-columns: auto 1fr 46px 1fr var(--wire-display,) minmax(65px, 1.38fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) 46px minmax(0, 1fr) var(
+        --wire-display,
+      ) minmax(65px, 1.38fr) auto;
     gap: 2px;
   }
   .knf .audio-wire:not(:only-child) {

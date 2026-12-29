@@ -31,6 +31,16 @@ test('held oscillator plots reuse their drawing until the sound or reference gai
   cycles.rows.push([])
   assert.equal(read({ ...frame(5), key: 61, scale: 0.25 }, true), 5)
   assert.equal(read({ ...frame(5), key: 61, scale: 0.25 }), 5)
+
+  const driven = (gain) => {
+    const input = frame()
+    input.inputs[0].modFx = [{ kind: 'drive', gain }]
+    return input
+  }
+  assert.equal(read(driven(6)), 6)
+  assert.equal(read(driven(6)), 6)
+  assert.equal(read(driven(9)), 7)
+  assert.equal(read(frame()), 8)
 })
 
 test('repeated meter frames leave an unchanged path and legend untouched', (t) => {

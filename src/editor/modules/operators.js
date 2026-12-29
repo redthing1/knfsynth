@@ -3,16 +3,12 @@ import { menu } from '../fabric/controls.js'
 import { cmd, short } from '../fabric/elements.js'
 import { wireBetween } from '../model/oscillators.js'
 import { signalControl } from '../workspace/controls.js'
-import { editor, part, val } from '../workspace/context.js'
+import { part, val } from '../workspace/context.js'
 import { live } from '../workspace/live.js'
-import { open, openGroup } from '../workspace/navigation.js'
+import { editInput, open, openGroup } from '../workspace/navigation.js'
 
 export function pair(wire) {
-  const { together, focus } = editor.view
-  const { from, to } = wire
-  if (together?.ids.length === 2 && together.ids.includes(from) && together.ids.includes(to))
-    return open(focus === from ? to : from)
-  openGroup('Oscillators', [wire.id + '.depth', to + '.pitch'])
+  editInput(wire.id)
 }
 
 export function edge(from, to) {

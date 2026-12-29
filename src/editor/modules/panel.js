@@ -2,6 +2,7 @@ import {
   shapes as patchShapes,
   synths,
   effectsFor,
+  modEffects,
   feedbackPaths,
   labels as patchLabels,
   filterEngines,
@@ -125,27 +126,39 @@ function drawingLink(n, m) {
 function cap(m, big, pages, homePath, compareType) {
   const b = part(m.id),
     title = m.name
-  const effects = effectsFor(b)
+  const driver = chain.modSource(b, m)
+  const effects = driver ? modEffects : effectsFor(b)
   const type = synths.includes(m.kind) ? synths : effects.includes(m.kind) ? effects : null
   const options = () => exchangeItems(m, type)
+  const caption = span('header-name', title)
   const label = type
     ? moduleMenu(
         'Exchange ' + title,
         () => (b ? scoped(options(), false) : options()),
-        title,
+        caption,
         'flat node-title'
       )
-    : button(title, () => highlight(m.id), 'flat node-title')
+    : button(title, () => highlight(m.id), 'flat node-title', caption)
   if (type) label.append(symbol('down'))
   if (chain.reorderable(m)) label.dataset.insert = m.id
   if (m.kind === 'amp') label.title = 'Drag to move envelope'
   else if (title !== patchLabels[m.kind]) label.title = patchLabels[m.kind]
   const n = head('module-title', power(m), label)
-  if (homePath) {
+  if (driver) {
+    const back = short(
+      'Modulation from ' + driver.name,
+      span('header-name', driver.name),
+      () => open(driver.id),
+      'flat parent path-parent mod-parent'
+    )
+    back.append('Mod')
+    back.dataset.listen = driver.id
+    n.insertBefore(back, label)
+  } else if (homePath) {
     const { stage, lane } = homePath
     const back = short(
       'Back to ' + stage.name + ' · ' + (feedbackPaths[stage.kind] || lane.name),
-      stage === lane ? '↻' : lane.name,
+      stage === lane ? '↻' : span('header-name', lane.name),
       () => open(lane.id),
       'flat parent path-parent'
     )
@@ -159,7 +172,7 @@ function cap(m, big, pages, homePath, compareType) {
     const pad = editor.view.together?.multi && editor.session.padFor(m)
     const home = short(
       'See ' + (pad ? pad.name + ' · ' : '') + b.name + ' in Rack',
-      pad ? pad.name : b.name,
+      span('header-name', pad ? pad.name : b.name),
       () => {
         setView('Rack')
         open(m.id)

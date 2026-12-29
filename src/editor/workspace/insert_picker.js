@@ -13,6 +13,7 @@ import { bandName } from '../model/outlets.js'
 import { editor, sendName, tableGroupName } from './context.js'
 import { listening } from './audition.js'
 import { scoped } from './commands.js'
+import { modOutput } from './driver.js'
 import { segments } from './controls.js'
 import { editGroup } from './group_picker.js'
 import { groupSources } from './groups.js'
@@ -34,7 +35,7 @@ function splitInput(p, stage, moving) {
 }
 
 // name the two sides of the gap as the player hears them.
-function neighbours({ owner, index, band }, part, moving) {
+function neighbours({ owner, index, band, source }, part, moving) {
   const p = editor.session.p
   if (owner?.kind === 'parallel') return [splitInput(p, owner), owner.name + ' join']
   if (part?.sources.includes(owner)) {
@@ -42,8 +43,9 @@ function neighbours({ owner, index, band }, part, moving) {
     return [band ? group : portName(owner), afterSources(part).name]
   }
 
-  const order = chain.orderOf(p, owner?.fx || p.bus)
+  const order = chain.orderAt(p, { owner, source })
   const gap = index ?? order.length
+  if (source) return [order[gap - 1]?.name || source.name, order[gap]?.name || modOutput(source)]
   const lane = owner?.kind === 'lane'
   const input = order[gap - 1]
   let left = input && chain.isMixer(input) ? input.name + ' join' : input?.name || origin(part)
@@ -116,11 +118,11 @@ function effects(target, part, room, newPath) {
   const adding = owner?.kind === 'parallel'
   const options = []
   if (adding) options.push(cmd('Dry branch', () => newPath(owner)))
-  options.push(...insertOptions(part, room).map((kind) => insertItem(target, kind)))
+  options.push(...insertOptions(part, room, target.source).map((kind) => insertItem(target, kind)))
   if (parallel) options.push(insertItem({ ...target, parallel: false }, 'parallel'))
   const items = [...pasteEffects(target, part, room), ...(part ? scoped(options) : options)]
   if (room > 0) items.push(cmd('Borrow FX…', () => browse('fx', target)))
-  if (!parallel && index == null) {
+  if (!target.source && !parallel && index == null) {
     if (owner?.kind === 'part' && groups.canAdd(owner))
       items.push(cmd('Group sources…', () => editGroup(null, { part: owner })))
     if (!owner && groups.canAdd(editor.session.p))
@@ -130,7 +132,7 @@ function effects(target, part, room, newPath) {
 }
 
 function placements(place, room) {
-  if (place.owner?.kind === 'parallel') return [{ place, room }]
+  if (place.source || place.owner?.kind === 'parallel') return [{ place, room }]
   const choices = [{ label: 'Series', place, room }]
   if (room >= chain.splitSlots)
     choices.push({
@@ -160,7 +162,8 @@ function gapControls(order, index, move) {
   }
 }
 
-function pathNames({ owner, parent, stage }) {
+function pathNames({ owner, parent, stage, source }) {
+  if (source) return [source.name, 'Mod FX']
   const name = stage && stage === owner ? feedbackPaths[owner.kind] : owner?.name || 'Shared'
   return [parent?.name, stage?.name, name].filter(Boolean)
 }
@@ -168,7 +171,7 @@ function pathNames({ owner, parent, stage }) {
 function pathItem(p, path, active, choose) {
   const { owner, index } = path
   const name = pathNames(path).join(' › ')
-  const order = chain.orderOf(p, owner?.fx || p.bus)
+  const order = chain.orderAt(p, path)
   const left = order[(index ?? order.length) - 1]
   let hint = order.length ? 'Before ' + order[0].name : 'Dry'
   if (left) hint = 'After ' + left.name + (chain.isMixer(left) ? ' joins' : '')
@@ -179,7 +182,7 @@ function pathItem(p, path, active, choose) {
 function movePosition(node, path, item) {
   const s = editor.session
   const part = s.owners.get(path.owner?.id)
-  const order = chain.orderOf(s.p, path.owner?.fx || s.p.bus)
+  const order = chain.orderAt(s.p, path)
   const key = $('.menu-item', item.tool.parentElement)
   const names = pathNames(path)
   const title = row(
@@ -273,7 +276,11 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const { place, room } = choice
     const { owner, parallel } = place
     const feedback = feedbackPaths[owner?.kind]
-    const name = feedback ? owner.name + ' › ' + feedback : owner?.name || 'Shared'
+    const name = place.source
+      ? pathNames(place).join(' › ')
+      : feedback
+        ? owner.name + ' › ' + feedback
+        : owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
     const split = division ? division.name + ' → FX' : 'Dry + FX'
@@ -302,8 +309,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
   }
 
   function position(index, direction) {
-    const fx = active.owner ? active.owner.fx : p.bus
-    const order = fx ? chain.orderOf(p, fx) : []
+    const order = chain.orderAt(p, active)
     index ??= order.length
     active.index = index === order.length ? undefined : index
     const gap = { ...place, owner: active.owner, index: active.index }

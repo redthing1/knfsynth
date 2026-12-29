@@ -5,7 +5,15 @@ import { canvas } from '../fabric/plot.js'
 import { incoming } from '../model/patch.js'
 import { notes } from '../model/notes.js'
 import { audioGraph, inputTree, pitchReferences } from '../model/oscillators.js'
-import { val, param, signal, part, editor, waveSettings, soundingPitch } from '../workspace/context.js'
+import {
+  val,
+  param,
+  signal,
+  part,
+  editor,
+  waveSettings,
+  soundingPitch
+} from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
 import { drag, dragAxis, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
@@ -102,7 +110,11 @@ function drawSource(g, m, editing, wire, cycles = 2) {
   if (inputs.length && !wire) g.title += ' · Dashed before inputs'
 
   function frame(info) {
-    const state = (node) => waveSettings(node, info)
+    const state = (node) => {
+      const input = waveSettings(node, info)
+      if (node.modFx?.length) input.modFx = node.modFx.map((fx) => waveSettings(fx, info))
+      return input
+    }
     const tone = waveSettings(m, info)
     const rate = editor.audio?.sampleRate || 48000
     const key = soundingPitch(owner, info)

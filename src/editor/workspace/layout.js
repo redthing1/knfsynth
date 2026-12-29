@@ -28,7 +28,7 @@ import { refreshStrip } from './strip.js'
 import { timeToolbar, timeline } from '../panels/time.js'
 import { together } from '../panels/together.js'
 import { rename } from './commands.js'
-import { insertButton } from './insert_actions.js'
+import { insertButton, modInsert } from './insert_actions.js'
 import { addSound } from './source_picker.js'
 import { sendButton } from './sends.js'
 import { partActions, partMenu, moduleActions } from './actions.js'
@@ -142,8 +142,10 @@ function addButtons(b, focus) {
   const actions = row('builders')
   if (b) actions.append(addSound(b))
   const split = (b?.fx || editor.session.p.bus).some(chain.isMixer)
-  const gap = split && focus && chain.branchGap(editor.session.p, focus)
-  if (gap) {
+  const gap = focus && chain.branchGap(editor.session.p, focus)
+  if (gap?.source) {
+    actions.append(modInsert(gap.source, '+ Mod FX', gap.index))
+  } else if (gap) {
     const { owner, index } = gap
     const name = index
       ? 'Insert after ' + focus.name + ' on ' + owner.name

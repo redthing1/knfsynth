@@ -29,13 +29,14 @@ import { sendAction } from './sends.js'
 import { outputAction, sourceOutputs, bandOutputs } from './groups.js'
 import { copyModule } from './module_items.js'
 import { insertActions } from './insert_actions.js'
+import { modTargets, targetName } from './driver.js'
 import { addPart } from './build.js'
 import { fromCut, fromTable, useIn } from './capture.js'
 import { get, part, editor, strokeLabel, clipboard, hasBand } from './context.js'
 import { setSolo, soloAction, listen, tapName } from './listening.js'
 import { say } from './messages.js'
 import { atStrike } from '../model/pattern_lane.js'
-import { openDrawing, follow, open, pin, setDock, traceListener } from './navigation.js'
+import { editInput, openDrawing, follow, open, pin, setDock, traceListener } from './navigation.js'
 
 function partMenu() {
   const list = synths.map((kind) => cmd(labels[kind], () => addPart(kind)))
@@ -200,6 +201,23 @@ function moduleActions(m) {
         cmd('Add input…', (anchor) => wirePicker(anchor, m, true)),
         cmd('Add target…', (anchor) => wirePicker(anchor, m, false))
       )
+    }
+    const targets = modTargets(m)
+    if (targets.length === 1) {
+      const [to] = targets
+      list.push(cmd('Edit ' + targetName(to), () => editInput(to.id)))
+    } else if (targets.length) {
+      list.push(
+        cmd('Edit modulation…', (anchor) =>
+          openCommands(
+            anchor,
+            m.name,
+            targets.map((to) => cmd(targetName(to), () => editInput(to.id)))
+          )
+        )
+      )
+    } else if (m.modFx?.length) {
+      list.push(cmd('Mod FX · No target', () => open(m.modFx[0].id)))
     }
     list.push(...changeOrder(ms, m))
   }

@@ -3,7 +3,6 @@ import {
   canDrive,
   feedbackPaths,
   labels,
-  limits,
   splitInputs
 } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
@@ -128,7 +127,11 @@ function pasteOptions(part, bundle, build) {
 
 export function pasteEffects(place, part, room) {
   const bundle = clipboard.processor
-  if (!bundle || !chain.accepts(part, room, chain.requirements(bundle.processor))) return []
+  if (
+    !bundle ||
+    !chain.accepts(part, room, chain.requirements(bundle.processor, bundle.drivers), place.source)
+  )
+    return []
   const items = pasteOptions(part, bundle, (name, data) =>
     moduleItem(name, pasteChoice(editor.session, place.owner, data, place), (node) => open(node.id))
   )
@@ -138,7 +141,7 @@ export function pasteEffects(place, part, room) {
 
 export function pasteSources(part, target, mode) {
   const bundle = clipboard.source
-  if (!bundle || bundle.sources.length + part.sources.length > limits.chain) return []
+  if (!bundle || !chain.fitsSources(part, bundle.sources)) return []
   if (target && !canDrive(bundle.sources[bundle.root])) return []
   return pasteOptions(part, bundle, (name, data) =>
     audibleItem(

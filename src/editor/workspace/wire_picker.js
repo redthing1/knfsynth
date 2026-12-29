@@ -6,7 +6,7 @@ import { audibleItem, endAudition } from './audition.js'
 import { editor, part, val } from './context.js'
 import { scoped } from './commands.js'
 import { segments } from './controls.js'
-import { openField } from './navigation.js'
+import { editInput, openField } from './navigation.js'
 import { say } from './messages.js'
 import { entries, showPicker } from './module_picker.js'
 
@@ -31,6 +31,8 @@ export function wirePicker(anchor, pivot, input, move) {
         : input
           ? wireBetween(owner, item, pivot)
           : wireBetween(owner, pivot, item)
+    if (editor.view.together?.receiver && editor.view.together.ids.includes(pivot.id))
+      editInput(wire.id)
     openField(wire.id, 'depth', false, pivot.id)
   }
 

@@ -1,16 +1,21 @@
 import { motionTargets } from '../../knf/patch/catalog.js'
 import { sourceEditor } from './motion.js'
-import { span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
+import { cmd, span, row, div, pressed, $, $$, short } from '../fabric/elements.js'
 import { fullEditor } from '../modules/panel.js'
 import { filterPath } from '../model/filter_path.js'
 import { responsePanel } from '../modules/filter/path.js'
-import { focusPath } from '../workspace/flow.js'
+import { menu } from '../fabric/controls.js'
+import { focusPath, shortcut, series } from '../workspace/flow.js'
+import { modInsert } from '../workspace/insert_actions.js'
+import { modTargets, targetName } from '../workspace/driver.js'
+import { edge } from '../modules/operators.js'
+import { filterLink } from '../modules/filter/input.js'
 import { deskSpace, sizeBoard } from '../workspace/board.js'
 import { part, get, editor, val } from '../workspace/context.js'
 import { reveal, revealPart } from '../workspace/focus.js'
 import { live } from '../workspace/live.js'
 import { browseChain } from '../workspace/scroll.js'
-import { groupTargets, openGroup, open, inputPair } from '../workspace/navigation.js'
+import { groupTargets, openGroup, open, inputPair, editInput } from '../workspace/navigation.js'
 
 function button(title, paths) {
   const { ids, fields } = groupTargets(paths)
@@ -48,15 +53,13 @@ function refreshGroup() {
   const { view: v } = editor,
     a = v.together
   if (!a) return
+  const pair = a.receiver && inputPair(a.receiver)
   if (a.receiver) {
-    const pair = inputPair(a.receiver)
     if (!pair) {
       if (get(a.receiver)) v.focus = a.receiver
       v.together = null
       return
     }
-    if (!get(v.focus) || (a.ids?.includes(v.focus) && v.focus !== pair.source.id))
-      v.focus = a.receiver
     a.paths = pair.paths
     a.title = pair.title
   }
@@ -73,6 +76,9 @@ function refreshGroup() {
     a.path = path
   }
   const current = groupTargets(a.paths)
+  const focused = editor.session.panelId(v.focus)
+  if (pair && (!get(v.focus) || (a.ids?.includes(focused) && !current.ids.includes(focused))))
+    v.focus = pair.target.id
   if (!current.ids.includes(editor.session.panelId(v.focus))) {
     v.together = null
     return
@@ -99,9 +105,35 @@ function back() {
   revealPart()
 }
 
+function inputStrip(plug, { source, target, mode }) {
+  const b = part(source.id)
+  const strip = row('desk-items', shortcut(source, b))
+  if (!mode.clock) {
+    strip.append(...series(source.modFx || [], b, true), modInsert(source))
+  }
+  const link = plug.kind === 'wire' ? edge(source, target) : filterLink(source, target)
+  strip.append(link, shortcut(target, b))
+
+  const others = !mode.clock && modTargets(source).filter((m) => m !== plug)
+  if (others.length) {
+    const choices = () => others.map((m) => cmd(targetName(m), () => editInput(m.id)))
+    strip.append(menu('Also driven by ' + source.name, choices, '+' + others.length, 'key feed'))
+  }
+  return browseChain(strip)
+}
+
 function header(region) {
   const group = editor.view.together
   const backButton = short('Back to ' + editor.layout, '‹ ' + editor.layout, back)
+  const input = group.receiver && inputPair(group.receiver)
+  if (input?.mode) {
+    region.append(
+      backButton,
+      span('desk-owner', part(input.source.id).name),
+      inputStrip(get(group.receiver), input)
+    )
+    return
+  }
   if (group.response) {
     const id = editor.view.focus
     region.append(backButton, span('desk-owner', group.title), focusPath(part(id), id))

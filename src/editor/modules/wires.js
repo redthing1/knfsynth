@@ -8,9 +8,11 @@ import { inputUnits, wiresAt } from '../model/oscillators.js'
 import { audibleItem } from '../workspace/audition.js'
 import { editor, compactName, get, part, val } from '../workspace/context.js'
 import { level, power } from '../workspace/controls.js'
+import { linkMode, modTargets, targetName } from '../workspace/driver.js'
 import { live } from '../workspace/live.js'
+import { modInsert } from '../workspace/insert_actions.js'
 import { pickerButton } from '../workspace/module_picker.js'
-import { open } from '../workspace/navigation.js'
+import { editInput, open } from '../workspace/navigation.js'
 import { wirePicker } from '../workspace/wire_picker.js'
 import { pair } from './operators.js'
 import { wireDisplay } from './waveform.js'
@@ -55,6 +57,17 @@ function commands(wire, from, to) {
   return list
 }
 
+function processing(source, target, compact = false) {
+  if (!source.modFx?.length) return modInsert(source, compact ? '+ FX' : '+ Mod FX')
+  const effects = source.modFx
+  const path = effects.map(compactName).join(' › ')
+  const name = [source.name, path, targetName(target)].join(' › ')
+  const caption = compact ? effects.length + ' FX' : path
+  const button = short(name, caption, () => editInput(target.id), 'key mod-slot')
+  button.dataset.listen = effects.at(-1).id
+  return button
+}
+
 function connection(m, wire, inline) {
   const from = get(wire.from),
     to = get(wire.to)
@@ -72,10 +85,12 @@ function connection(m, wire, inline) {
   const name = 'Edit ' + compactName(wire)
   const options = () => commands(wire, from, to)
   const more = menu(name, options)
+  const incoming = m === to && canDrive(from) && canDrive(to) && !linkMode(wire).clock
   const strip = div(
     'audio-wire',
     power(wire),
     endpoint(from),
+    incoming && processing(from, wire, true),
     type(wire, from, to),
     endpoint(to),
     inline && (canDrive(from) && canDrive(to) ? wireDisplay(to, wire, true) : span('')),
@@ -101,11 +116,15 @@ export function wires(m) {
   const target = pickerButton('Add target of ' + m.name, '+ Target', (anchor) =>
     wirePicker(anchor, m, false)
   )
+  // outgoing wires share one chain. incoming wires can each have a different one.
+  const outputs = modTargets(m)
+  const selected = outputs.find((item) => item.id === editor.view.together?.receiver) || outputs[0]
   const heading = row(
     'wire-add',
     input,
     span('connector', '→'),
     span('wire-owner', compactName(m)),
+    selected && processing(m, selected),
     span('connector', '→'),
     target
   )

@@ -104,7 +104,11 @@ function notify(type, object) {
   editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
   if (k === 'unison' && s.band === 'member') validateMonitor()
   showParam(ctl)
-  if (
+  // changing to sync bypasses the driver's audio path on both ends of the wire.
+  if (m.kind === 'wire' && k === 'link') {
+    sidebar()
+    workspace()
+  } else if (
     (k === 'clock' && ['bank', 'field', 'take'].includes(m.kind)) ||
     (m.kind === 'take' && k === 'gate') ||
     (m.kind === 'bank' && k === 'window')

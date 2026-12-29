@@ -6,7 +6,8 @@ import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
 import { chainNodes, pathsOf, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
-import { oscillatorLines, audioGraph } from '../model/oscillators.js'
+import { oscillatorLines, audioGraph, wireBetween } from '../model/oscillators.js'
+import { linkMode, modOutput, modTargets, receiving } from './driver.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
@@ -20,7 +21,7 @@ import { open, openField } from './navigation.js'
 function devices(b) {
   const p = editor.session.p
   const fx = chainNodes(b ? signalChain(b) : p.bus).filter((m) => m.kind !== 'lane')
-  return b ? [...b.sources, ...fx] : [...fx, p.main]
+  return b ? [...b.sources.flatMap((m) => [m, ...(m.modFx || [])]), ...fx] : [...fx, p.main]
 }
 
 function routeNames(stage) {
@@ -106,12 +107,65 @@ function series(list, b, continued = false, path = []) {
   })
 }
 
-function feedPath(b, steps, plus) {
-  return steps.map(({ node, inputs }, i) => {
-    const lead = i ? edge(steps[i - 1].node, node) : plus && span('connector', '+')
+function drive(b, from, to) {
+  const wire = wireBetween(b, from, to)
+  const fx = !linkMode(wire).clock && from.modFx
+  return [...(fx ? series(fx, b, true) : []), edge(from, to)]
+}
+
+function filterFeed(b, source, fx) {
+  return [
+    shortcut(source, b),
+    ...series(source.modFx || [], b, true),
+    filterLink(source, fx),
+    shortcut(fx, b)
+  ]
+}
+
+function feedPath(b, steps, plus, shared = false) {
+  const nodes = []
+  for (const [i, { node, inputs }] of steps.entries()) {
+    if (!i && shared) continue
+    const from = steps[i - 1]?.node
+    const lead = !from
+      ? plus && span('connector', '+')
+      : shared && i === 1
+        ? edge(from, node)
+        : drive(b, from, node)
     const choose = inputs.length > 1 && junction(node, inputs)
-    return row('flow-step', lead, shortcut(node, b), choose)
-  })
+    nodes.push(row('flow-step', lead, shortcut(node, b), choose))
+  }
+  return nodes
+}
+
+// write the common signal once. a clock can leave the same oscillator
+// without passing through its processors.
+function sourcePaths(b, outputs, lines) {
+  const feeds = new Map()
+  for (const m of outputs) {
+    const steps = lines.byOutput.get(m)
+    const source = steps?.[0].node
+    const shared = steps?.[1] && !linkMode(wireBetween(b, source, steps[1].node)).clock
+    const key = shared ? source : m
+    if (!feeds.has(key)) feeds.set(key, [])
+    if (steps) feeds.get(key).push(steps)
+  }
+
+  const items = []
+  for (const [head, paths] of feeds) {
+    if (paths.length === 1) {
+      items.push(...feedPath(b, paths[0], items.length > 0))
+      continue
+    }
+    if (!paths.length) {
+      items.push(items.length ? linked(head, b, '+') : shortcut(head, b))
+      continue
+    }
+    items.push(...feedPath(b, paths[0].slice(0, 1), items.length > 0))
+    const taps = paths.map((steps) => row('flow-tap', feedPath(b, steps, false, true)))
+    items.push(...series(head.modFx || [], b, true), row('flow-fan', taps))
+  }
+  return items
 }
 
 function voices(b, lines, members = b.sources, bands = []) {
@@ -123,16 +177,11 @@ function voices(b, lines, members = b.sources, bands = []) {
   const direct = (m) =>
     lines.graph.outputs(m).length ||
     (driving.has(m.id) && !lines.byOutput.has(m) && members.length > 1)
-  const items = []
-  for (const m of members) {
-    if (direct(m)) continue
-    const steps = lines.byOutput.get(m)
-    if (steps) {
-      items.push(...feedPath(b, steps, items.length > 0))
-    } else {
-      items.push(items.length ? linked(m, b, '+') : shortcut(m, b))
-    }
-  }
+  const items = sourcePaths(
+    b,
+    members.filter((m) => !direct(m)),
+    lines
+  )
 
   for (const m of bands) {
     if (items.length) items.push(span('connector', '+'))
@@ -233,12 +282,12 @@ function flow(b) {
   const lane = div('quick-flow')
   const lines = oscillatorLines(b)
   for (const { from: m, to } of lines.branches) {
-    lane.append(row('audio-edge', shortcut(m, b), edge(m, to), shortcut(to, b)))
+    lane.append(row('audio-edge', shortcut(m, b), drive(b, m, to), shortcut(to, b)))
   }
   for (const fx of chainNodes(b.fx)) {
     if (!fx.driver) continue
     const source = get(fx.driver)
-    lane.append(row('audio-edge', shortcut(source, b), filterLink(source, fx), shortcut(fx, b)))
+    lane.append(row('audio-edge', filterFeed(b, source, fx)))
   }
   lane.append(div('quick-flow dry-flow', dry(b, lines), destination(b, false), sends(b)))
   return lane
@@ -278,15 +327,21 @@ function focusPath(b, id) {
   const path = chain.path(s.p, s.laneFor(id) || target)
   const strip = row('desk-items')
   if (b) {
+    const source = chain.modSource(b, target) || target
     for (const fx of chainNodes(b.fx)) {
-      if (fx.driver && (fx === target || fx.driver === target.id)) {
-        const source = get(fx.driver)
-        strip.append(
-          row('flow-line fm-pair', shortcut(source, b), filterLink(source, fx), shortcut(fx, b))
-        )
-      }
+      if (fx.driver && (fx === target || fx.driver === source.id))
+        strip.append(row('flow-line fm-pair', filterFeed(b, get(fx.driver), fx)))
     }
-    strip.append(...dry(b, oscillatorLines(b, target), target, path))
+    if (source.modFx?.length && !modTargets(source).length)
+      strip.append(
+        row(
+          'flow-line fm-pair',
+          shortcut(source, b),
+          series(source.modFx, b, true),
+          span('connector', '›', modOutput(source))
+        )
+      )
+    strip.append(...dry(b, oscillatorLines(b, source), source, path))
     if (b.fx.length) strip.append(arrow(), outputLevel(b))
     strip.append(destination(b, true), ...sends(b))
   } else strip.append(...outputs(path, target.kind === 'feed' ? target : null))
@@ -303,9 +358,14 @@ function workingChain(id) {
     const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
     const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
     const graph = audioGraph(b)
-    return [...graph.inputs(m), m, ...graph.outputs(m), ...driven, ...route]
+    const upstream = graph.inputs(m).flatMap((source) => {
+      const wire = wireBetween(b, source, m)
+      return linkMode(wire).clock ? [source] : [source, ...(source.modFx || [])]
+    })
+    return [...upstream, m, ...(m.modFx || []), ...graph.outputs(m), ...driven, ...route]
   }
-  const { order, index, through } = chain.locate(editor.session.p, m)
+  const { order, index, through, source } = chain.locate(editor.session.p, m)
+  if (source) return [source, m, ...modTargets(source).map(receiving), ...order]
   const lane = through.at(-1)
   const active = editor.session.laneFor(id)
   const near = active ? [m, ...active.fx] : [order[index - 1], m, order[index + 1]].filter(Boolean)
@@ -327,7 +387,10 @@ function workingChain(id) {
 
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
-  if (m.driver) near.unshift(get(m.driver))
+  if (m.driver) {
+    const input = get(m.driver)
+    near.unshift(input, ...(input.modFx || []))
+  }
   const heads = near.flatMap((node) =>
     pathsOf(node)
       .map((l) => l.fx[0])

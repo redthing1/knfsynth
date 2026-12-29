@@ -239,6 +239,7 @@ function labels(path, controls) {
       strip.append(
         insertButton(lane || before.part, {
           index: before.index + 1,
+          source: before.source,
           name: 'Insert after ' + m.name
         })
       )
@@ -262,7 +263,10 @@ export function responsePanel(path) {
     n.classList.add('series')
     const { filters } = path
     const owner = part(filters[0].id)
-    if (chain.freeSlots(editor.session.p, owner) >= filters.length + 1) {
+    if (
+      !chain.modSource(owner, filters[0]) &&
+      chain.freeSlots(editor.session.p, owner) >= filters.length + 1
+    ) {
       const both = owner && editor.session.local ? ' · both strokes' : ''
       const name = 'Run ' + filters.length + ' filters in parallel at equal levels' + both
       const action = short(name, 'Run in parallel' + both, () =>

@@ -2,6 +2,7 @@ import { limits } from '../../../knf/patch/catalog.js'
 import { menu } from '../../fabric/controls.js'
 import { cmd, row, short } from '../../fabric/elements.js'
 import { symbol } from '../../fabric/symbols.js'
+import { chain } from '../../model/chain.js'
 import { filterInputChoice } from '../../model/choices.js'
 import { chainNodes } from '../../model/patch.js'
 import { signalControl } from '../../workspace/controls.js'
@@ -35,7 +36,8 @@ function options(fx) {
 }
 
 export function filterInput(fx) {
-  if (!part(fx.id)) return
+  const owner = part(fx.id)
+  if (!owner || chain.modSource(owner, fx)) return
   const source = get(fx.driver)
   const name = 'Filter FM input · ' + fx.name
   const pick = moduleMenu(name, () => options(fx), source ? 'FM' : '+ FM', 'key fm-select')

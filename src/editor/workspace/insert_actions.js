@@ -37,7 +37,7 @@ function limit(button, room) {
   return button
 }
 
-function insertButton(owner, { name, index, text, band } = {}) {
+function insertButton(owner, { name, index, text, band, source } = {}) {
   const branch = owner?.kind === 'parallel'
   const parent = part(owner?.id)
   const room = freeSlots(parent) - chain.extraSlots(owner, parent)
@@ -45,15 +45,25 @@ function insertButton(owner, { name, index, text, band } = {}) {
     name ||
     (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
   const caption = text || (branch ? '+ Branch' : '+ FX')
-  const show = (anchor) => chooseFx(anchor, { owner, index, band }, parent, room, newPath)
+  const place = { owner, index, band, source }
+  const show = (anchor) => chooseFx(anchor, place, parent, room, newPath)
   const button = pickerButton(label, caption, show, 'key add-insert')
   if (branch) button.dataset.newLane = owner.id
   if (index != null || (!branch && !parent?.sources.includes(owner))) {
-    button.dataset.insertGap =
-      index ?? chain.orderOf(editor.session.p, owner?.fx || editor.session.p.bus).length
+    if (source) button.dataset.modSource = source.id
+    button.dataset.insertGap = index ?? chain.orderAt(editor.session.p, place).length
     button.dataset.owner = owner?.id || ''
   }
   return limit(button, room + Number(branch))
+}
+
+export function modInsert(source, text = '+ Mod FX', index) {
+  return insertButton(part(source.id), {
+    source,
+    text,
+    index,
+    name: 'Process modulation from ' + source.name
+  })
 }
 
 export function bandEffect(m, name) {
@@ -142,7 +152,9 @@ function placementActions(node, place, room) {
   const { order, index, through, part } = place
   const owner = through.at(-1)?.lane || part
   const gap = (name, at) =>
-    cmd(name + '…', (anchor) => chooseFx(anchor, { owner, index: at }, part, room, newPath))
+    cmd(name + '…', (anchor) =>
+      chooseFx(anchor, { owner, source: place.source, index: at }, part, room, newPath)
+    )
   const add = []
   if (room) {
     add.push(gap('Insert before', index), gap('Insert after', index + 1))
@@ -151,7 +163,7 @@ function placementActions(node, place, room) {
         cmd('Add branch…', (anchor) => chooseFx(anchor, { owner: node }, part, room - 1, newPath))
       )
   }
-  if (node.kind === 'amp' || room < chain.splitSlots) return add
+  if (place.source || node.kind === 'amp' || room < chain.splitSlots) return add
   if (!chain.isMixer(node)) {
     for (const i of [index - 1, index + 1]) {
       const other = order[i]
@@ -205,7 +217,7 @@ function insertActions(node) {
     list.unshift(copyModule(node, place.part), ...pasteDrawing(node))
     if (node.kind === 'echo' && s.p.seq.events.length)
       list.push(cmd(rhythmTitle + '…', (anchor) => chooseRhythm(anchor, node)))
-    const paths = chain.movePaths(s.p, node, place)
+    const paths = chain.movePaths(s.p, node, place, s.local)
     if (paths.length) list.push(cmd('Move to…', (anchor) => chooseMove(anchor, node, paths)))
   }
   const room = freeSlots(place.part)
@@ -227,8 +239,8 @@ function insertActions(node) {
   return list
 }
 
-function moveLabel(node, owner, fx, index) {
-  const name = owner?.name || 'Shared'
+function moveLabel(node, owner, fx, index, driver) {
+  const name = driver ? driver.name + ' · Mod FX' : owner?.name || 'Shared'
   const before = fx[index],
     after = fx[index - 1]
   if (after?.kind === 'parallel') return node.name + ' → After ' + after.name + ' joins'
@@ -287,13 +299,14 @@ function insertDrop(node, target, pointer) {
     }
   }
 
-  let fx, index, side, label, targetPart
+  let fx, index, side, label, targetPart, driver
   if (keys.insertGap != null) {
     const owner = get(keys.owner)
     targetPart = owner && part(owner.id)
-    fx = owner?.fx || p.bus
+    driver = get(keys.modSource)
+    fx = chain.stagesAt(p, { owner, source: driver })
     index = +keys.insertGap
-    label = moveLabel(node, owner, chain.orderOf(p, fx), index)
+    label = moveLabel(node, owner, chain.orderOf(p, fx), index, driver)
   } else if (keys.insert || keys.join || keys.module) {
     const anchor = get(keys.join || keys.insert || keys.module)
     if (!anchor || node === anchor) return
@@ -301,6 +314,7 @@ function insertDrop(node, target, pointer) {
     const here = chain.locate(p, anchor)
     const after = afterAnchor(spot, here, node, pointer)
     targetPart = here.part
+    driver = here.source
     fx = here.fx
     index = here.index + Number(after)
     side = after ? 'after' : 'before'
@@ -308,7 +322,7 @@ function insertDrop(node, target, pointer) {
       keys.join && anchor.kind === 'parallel'
         ? node.name +
           (after ? ' → After ' + anchor.name + ' joins' : ' → Before ' + anchor.name + ' splits')
-        : moveLabel(node, here.through.at(-1)?.lane || targetPart, here.order, index)
+        : moveLabel(node, here.through.at(-1)?.lane || targetPart, here.order, index, driver)
   } else {
     const owner = get(keys.lane || keys.part)
     targetPart = owner && part(owner.id)
@@ -320,11 +334,15 @@ function insertDrop(node, target, pointer) {
 
   if (node.kind === 'amp' && fx !== source.fx) return
   if (fx[0]?.kind === 'groups' && !index) return
-  if (!chain.fits(p, targetPart, node, { from: source }) || chain.contains(node, fx)) return
+  if (
+    !chain.fits(p, targetPart, node, { from: source, source: driver }) ||
+    chain.contains(node, fx)
+  )
+    return
   if (source?.pad && s.local && !targetPart) label += ' · ' + strokeLabel(s)
   const from = chain.orderOf(p, fx).indexOf(node)
   if (from >= 0 && (index === from || index === from + 1)) return
-  return { element: spot, label, side, commit: () => moveInsert(node, fx, index) }
+  return { element: spot, label, side, commit: () => moveInsert(node, driver || fx, index) }
 }
 
 export { insertDrop, insertButton, addPathButton, laneActions, insertActions }

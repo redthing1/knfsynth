@@ -31,6 +31,20 @@
   border-right: 1px solid var(--knf-edge);
   border-radius: 0;
 }
+.module-title .header-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .module-title .path-parent.mod-parent {
+  gap: 3px;
+  max-width: 98px;
+}
+@container (width < 401px) {
+  .module-title .mod-parent .header-name {
+    display: none;
+  }
+}
 .knf .module-title .node-title {
   flex: 0 1 auto;
   color: var(--knf-label);

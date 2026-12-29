@@ -41,6 +41,7 @@ function deskOrder(nodes) {
   const order = new Set()
   for (const m of nodes) {
     order.add(m)
+    if (m.modFx) for (const fx of m.modFx) order.add(fx)
     if (byInput.has(m.id)) for (const fx of byInput.get(m.id)) order.add(fx)
   }
   return [...order]

@@ -388,6 +388,30 @@ body {
   color: var(--knf-muted);
   white-space: nowrap;
 }
+.knf .flow-fan {
+  gap: 3px;
+  border-inline: 1px solid var(--knf-divider);
+  padding-inline: 4px;
+}
+.knf .flow-tap {
+  gap: 2px;
+}
+.knf .flow-tap + .flow-tap::before {
+  content: '+';
+  color: var(--knf-muted);
+}
+.knf .quick-flow .flow-fan {
+  display: grid;
+  gap: 1px;
+  border-right: 0;
+  margin-left: 6px;
+}
+.knf .quick-flow .flow-tap {
+  flex-wrap: wrap;
+}
+.knf .quick-flow .flow-tap::before {
+  display: none;
+}
 .knf .flow-line {
   flex-wrap: wrap;
   width: 100%;

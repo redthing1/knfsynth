@@ -4,6 +4,7 @@ import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
 import { get, part, editor, playsContacts } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
+import { linkMode, receiving } from './driver.js'
 import { listen } from './listening.js'
 import { refresh } from './live.js'
 import { into } from './scroll.js'
@@ -45,28 +46,39 @@ function groupTargets(paths) {
 // follow the receiver through edits and undo. the sender can change
 // without either module disappearing from the instrument.
 export function inputPair(receiver) {
-  const target = get(receiver)
-  const source = get(target?.triggerFrom ?? target?.driver)
-  if (!source) return
-  if (target.triggerFrom) {
+  const plug = get(receiver)
+  if (!plug) return
+  const target = receiving(plug)
+  const source = get(plug.triggerFrom ?? plug.driver ?? plug.from)
+  if (!source || !target) return
+  if (plug.triggerFrom) {
     if (source.kind !== 'contact') return
     return {
       title: playsContacts(target) ? 'Contacts → Grains' : 'Contacts · Inactive',
       paths: [address(source, 'stretch'), address(target, 'seek')],
-      source
+      source,
+      target
     }
   }
+
+  const wire = plug.kind === 'wire'
+  if (!wire && !target.driver) return
+  const mode = linkMode(plug)
   const pitch = Object.hasOwn(source, 'pitch') ? 'pitch' : 'level'
-  return { title: 'Filter FM', paths: [address(source, pitch), address(target, 'fm')], source }
+  const paths = [wire ? address(plug, 'depth') : address(source, pitch)]
+  if (!mode.clock) {
+    for (const fx of source.modFx || []) paths.push(address(fx, 'on'))
+  }
+  paths.push(address(target, wire ? 'pitch' : 'fm'))
+  return { title: mode.name, paths, source, target, mode }
 }
 
 export function editInput(receiver) {
   const pair = inputPair(receiver)
   if (!pair) return open(receiver)
-  const { source, title, paths } = pair
+  const { source, target, title, paths } = pair
   const { together, focus } = editor.view
-  if (together?.ids.includes(source.id) && together.ids.includes(receiver))
-    return open(focus === receiver ? source.id : receiver)
+  if (together?.receiver === receiver) return open(focus === target.id ? source.id : target.id)
   openGroup(title, paths, { receiver })
 }
 
