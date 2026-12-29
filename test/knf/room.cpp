@@ -129,6 +129,40 @@ void check_tail() {
   CHECK(late < early * .001);
 }
 
+void check_freeze() {
+  auto m = defaults(module_kind::room);
+  m[param::mix] = m[param::motion] = m[param::damp] = 100;
+  m[param::decay] = 650;
+  m[param::size] = 25;
+  constexpr unsigned rate = 16000;
+  room a, b;
+  std::array<float, 1600> strike{}, silent{};
+  for (auto* space : {&a, &b}) {
+    strike.fill(0);
+    silent.fill(0);
+    strike[0] = 1;
+    space->run(m, rate, {strike, silent});
+    space->freeze(true);
+    CHECK(space->frozen());
+  }
+  const response first(a, m, rate, false);
+  const response second(b, m, rate, false);
+  CHECK(first.left == second.left && first.right == second.right);
+  const double early = first.energy(rate / 2);
+  CHECK(early > 1e-5);
+  m[param::size] = 100;
+  const response idle(a, m, rate, false);
+  const response busy(b, m, rate, true);
+  const double late = busy.energy(rate / 2);
+  CHECK(late > early * .8 && late < early * 1.2);
+  CHECK(idle.left == busy.left && idle.right == busy.right);
+  b.freeze(false);
+  const response released(b, m, rate, false);
+  CHECK(released.energy(rate / 2) < late * .001);
+  a.reset();
+  CHECK(!a.frozen());
+}
+
 void check_resize() {
   room processor;
   for (double rate : {minimum_rate, 44100., 96000., maximum_rate}) {
@@ -164,6 +198,7 @@ void check_resize() {
 } // namespace
 
 void check_room() {
+  check_freeze();
   check_decay();
   check_bloom();
   check_resize();

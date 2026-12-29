@@ -66,6 +66,39 @@ void impulse(double rate, double time) {
   CHECK(energy > 0 && energy < .002);
 }
 
+void check_freeze() {
+  auto m = defaults(module_kind::echo);
+  m[param::time] = 40.01;
+  m[param::spread] = m[param::feedback] = 0;
+  m[param::mix] = 100;
+  delay line;
+  amplifier repeats;
+  repeats.gain = 0;
+  constexpr unsigned rate = 48000, period = 1920;
+  std::array<float, period> a{}, b{};
+  a[900] = .5f;
+  line.run(m, rate, 120, {a, b});
+  line.freeze(true);
+  CHECK(line.frozen());
+  CHECK(line.loop_frames()[0] == period);
+  m[param::time] = 175;
+  for (int trip = 0; trip < 40; ++trip) {
+    a.fill(0);
+    b.fill(0);
+    b[850] = 1;
+    repeats.next = 0;
+    line.run(m, rate, 120, {a, b}, &repeats);
+    CHECK(a[900] > .1f);
+    CHECK(std::abs(b[850]) < 1e-6);
+  }
+  line.freeze(false);
+  line.reset();
+  a.fill(0);
+  b.fill(0);
+  line.run(m, rate, 120, {a, b});
+  CHECK(!line.frozen() && std::ranges::all_of(a, [](float x) { return x == 0; }));
+}
+
 double movement(bool jump) {
   // Both times are whole periods of the probe. Two stationary heads
   // must therefore agree throughout the crossfade.
@@ -100,6 +133,7 @@ double movement(bool jump) {
 } // namespace
 
 void check_delay() {
+  check_freeze();
   impulse(8000, .1);
   impulse(44100, 3.43);
   impulse(96000, 10);

@@ -41,6 +41,7 @@ class delay {
   struct line {
     std::unique_ptr<float[]> history;
     std::array<cursor, delay_taps::count> heads{};
+    unsigned loop{};
 
     line();
     double read(double delay, unsigned head, unsigned filled, unsigned size) const noexcept;
@@ -59,8 +60,18 @@ class delay {
   std::array<delay_taps::output, delay_taps::count> levels{};
   unsigned head{}, filled{};
   feedback_guard guard;
+  feedback_hold hold;
 
 public:
+  void freeze(bool down) noexcept;
+
+  bool frozen() const noexcept {
+    return hold.down;
+  }
+  std::array<unsigned, 2> loop_frames() const noexcept {
+    return {left.loop, right.loop};
+  }
+
   void reset() noexcept;
   void run(
       const control_values&,

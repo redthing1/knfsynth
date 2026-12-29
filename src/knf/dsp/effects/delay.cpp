@@ -53,6 +53,19 @@ void delay::reset() noexcept {
   left.heads = right.heads = {};
   levels = {};
   guard = {};
+  hold = {};
+}
+
+void delay::freeze(bool down) noexcept {
+  if (down && !hold.down && filled) {
+    // Copy whole samples around the loop. Interpolating a fractional
+    // distance on every trip would gradually erase the high end.
+    for (auto* channel : {&left, &right}) {
+      const auto& head = channel->heads[delay_taps::end];
+      channel->loop = unsigned(std::round(head.blend > .5 ? head.next : head.samples));
+    }
+  }
+  hold.down = down && filled;
 }
 
 double delay::cursor::distance(double target) const noexcept {
@@ -119,8 +132,8 @@ void delay::run(
     unsigned outlet
 ) noexcept {
   const delay_taps taps(model, bpm);
-  const double left_samples = std::max(1., taps.left * rate);
-  const double right_samples = std::max(1., taps.right * rate);
+  const double left_samples = hold.down ? left.loop : std::max(1., taps.left * rate);
+  const double right_samples = hold.down ? right.loop : std::max(1., taps.right * rate);
   const double step = model.type() ? 1 / (.018 * rate) : 0;
   const double tone = 1 - std::exp(-signal::tau * model.tone() / rate);
   const double level = signal::gain(model.level());
@@ -136,6 +149,7 @@ void delay::run(
     right.heads[end].samples = right_samples;
   }
   const double fade = signal::response_step(rate, 3);
+  const double transition = feedback_hold::step(rate);
   std::array<unsigned, end> active;
   unsigned count = 0;
   for (unsigned i = 0; i < end; ++i) {
@@ -156,7 +170,12 @@ void delay::run(
   };
   const auto write = [&](unsigned i, sample_pair delayed, sample_pair send) {
     const sample_pair incoming{audio.left[i], audio.right[i]};
-    const auto [a, b] = taps.send(path ? guard.process(incoming, delayed, send) : send);
+    auto [a, b] = taps.send(path ? guard.process(incoming, delayed, send) : send);
+    const double lock = hold.advance(transition);
+    if (lock) {
+      a = std::lerp(a, left.read(left.loop, head, filled, length), lock);
+      b = std::lerp(b, right.read(right.loop, head, filled, length), lock);
+    }
     // Read early taps here, after all earlier writes. Even a one-sample tap
     // can use a long feedback block because it never drives that path.
     constexpr auto first = feedback_path::outlet + 1;
@@ -172,8 +191,8 @@ void delay::run(
         solo = value;
       }
     }
-    left.history[head] = float(incoming.left + a);
-    right.history[head] = float(incoming.right + b);
+    left.history[head] = float((1 - lock) * incoming.left + a);
+    right.history[head] = float((1 - lock) * incoming.right + b);
     audio.mix(i, wet, gain, level);
     if (outlet >= feedback_path::outlet && !audio.tap[0].empty()) {
       audio.tap[0][i] = float(outlet == feedback_path::outlet ? a : solo.left * level);

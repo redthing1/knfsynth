@@ -9,6 +9,25 @@ struct feedback_path {
   virtual void process(stereo& audio, unsigned offset, unsigned frames) noexcept = 0;
 };
 
+// Crossfade the write, so the join is part of the captured sound. A
+// release can reverse the fade at any sample. Nothing here is patch data.
+struct feedback_hold {
+  bool down{};
+  double position{};
+
+  double advance(double increment) noexcept {
+    if (position == double(down)) {
+      return position;
+    }
+    position = std::clamp(position + (down ? increment : -increment), 0., 1.);
+    return signal::smoothstep(position);
+  }
+
+  static double step(double rate) noexcept {
+    return 1 / (.008 * rate);
+  }
+};
+
 class feedback_guard {
   double reserve{}, limit{1}, release{}, cut{}, active{};
   sample_pair dc{};

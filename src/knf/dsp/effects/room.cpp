@@ -236,6 +236,8 @@ struct room::storage {
   history<count, capacity(longest_path)> feedback;
   std::array<float, diffusion_memory()> diffusion;
   feedback_guard guard;
+  feedback_hold hold;
+  std::array<unsigned, count> loop{};
 
   struct {
     unsigned tick{}, filled{};
@@ -274,7 +276,9 @@ struct room::storage {
     return input;
   }
 
-  pair reflect(const field& x, double damp, double period, sample_pair* tail) noexcept {
+  pair reflect(
+      const field& x, double damp, double period, double lock, sample_pair* tail
+  ) noexcept {
     auto& [tick, filled, bass, tone, phase, spread, layout, gains] = state;
     field echoes, returning;
     for (unsigned i = 0; i < count; ++i) {
@@ -283,14 +287,25 @@ struct room::storage {
         drift = gains.motion * signal::sine.wrapped(phase[i]);
         phase[i] = signal::fraction(phase[i] + period * drift_hz[i]);
       }
-      const double sample = layout.sample(
-          feedback, tick, filled, i, layout.from.flight[i], layout.to.flight[i], drift
-      );
+      // At full hold the only operations in the loop are integer delays,
+      // permutation and an orthogonal scatter. The field keeps moving.
+      double sample = 0;
+      if (lock < 1) {
+        sample = layout.sample(
+            feedback, tick, filled, i, layout.from.flight[i], layout.to.flight[i], drift
+        );
+      }
+      if (lock) {
+        sample = std::lerp(sample, feedback.read(tick, i, loop[i], filled), lock);
+      }
       echoes[i] = sample;
       const double step = damp * (sample - tone[i]);
       const double low = tone[i] + step;
       tone[i] += 2 * step;
       returning[i] = gains.low[i] * low + gains.high[i] * (sample - low);
+      if (lock) {
+        returning[i] = std::lerp(returning[i], sample, lock);
+      }
     }
 
     scatter(returning);
@@ -303,7 +318,7 @@ struct room::storage {
       };
     }
     for (unsigned i = 0; i < count; ++i) {
-      feedback.write(tick, i, returning[(i + 3) % count] + gains.send[i] * x[i]);
+      feedback.write(tick, i, returning[(i + 3) % count] + (1 - lock) * gains.send[i] * x[i]);
     }
     ++tick;
     filled = std::min(filled + 1, capacity(std::max(max_lead, longest_path)));
@@ -313,8 +328,17 @@ struct room::storage {
     };
   }
 
-  sample_pair replace(unsigned tick, sample_pair before, sample_pair after) noexcept {
-    const auto send = guard.process({}, before, after);
+  sample_pair replace(
+      unsigned tick, sample_pair before, sample_pair after, double lock
+  ) noexcept {
+    if (lock == 1) {
+      return before;
+    }
+    auto send = guard.process({}, before, after);
+    if (lock) {
+      send.left = std::lerp(send.left, before.left, lock);
+      send.right = std::lerp(send.right, before.right, lock);
+    }
     const double l = .5 * (send.left - before.left);
     const double r = .5 * (send.right - before.right);
     const field difference{l, r, r, -l, l, -r, -r, -l};
@@ -337,6 +361,24 @@ void room::reset() noexcept {
   // Invalidate all delay lines without touching their samples.
   data->state = {};
   data->guard = {};
+  data->hold = {};
+}
+
+void room::freeze(bool down) noexcept {
+  const auto& state = data->state;
+  if (down && !frozen() && state.filled) {
+    const auto& layout = state.layout;
+    const auto& lengths = layout.progress > .5 ? layout.to.flight : layout.from.flight;
+    for (unsigned i = 0; i < count; ++i) {
+      const double drift = state.gains.motion * signal::sine.wrapped(state.phase[i]);
+      data->loop[i] = unsigned(std::round(lengths[i] * (1 + drift)));
+    }
+  }
+  data->hold.down = down && state.filled;
+}
+
+bool room::frozen() const noexcept {
+  return data->hold.down;
 }
 
 void room::run(
@@ -365,6 +407,7 @@ void room::run(
   const double speed = moving ? 1 - std::exp(-500. / rate) : 0;
   const double g = std::tan(signal::pi * 2200 / rate);
   const double damp = g / (1 + g);
+  const double transition = feedback_hold::step(rate);
   std::array<unsigned, count> taps;
   for (unsigned i = 0; i < count; ++i) {
     taps[i] = unsigned(std::round(scatter_ms[i] * rate * .001));
@@ -378,11 +421,14 @@ void room::run(
     if (moving) {
       gain.approach(desired, speed);
     }
-    const auto input = data->enter({audio.left[i], audio.right[i]}, taps);
-    const auto [l, r] = data->reflect(input, damp, 1. / rate, tail);
+    const double lock = data->hold.advance(transition);
+    const auto input =
+        data->enter(frozen() ? pair{} : pair{audio.left[i], audio.right[i]}, taps);
+    const auto [l, r] = data->reflect(input, damp, 1. / rate, lock, tail);
     const double mid = .5 * (l + r);
     const double side = .5 * gain.width * (l - r);
     audio.mix(i, {mid + side, mid - side}, gain.mix);
+    return lock;
   };
   const bool listen = outlet == feedback_path::outlet && !audio.tap[0].empty();
   if (!path && !listen) {
@@ -393,6 +439,7 @@ void room::run(
     data->guard.tune(rate);
     stereo send;
     std::array<sample_pair, quantum> returns;
+    std::array<double, quantum> locks;
     for (unsigned start = 0; start < audio.left.size();) {
       const unsigned shortest = std::min(
           {space.flight.front(),
@@ -400,10 +447,12 @@ void room::run(
            state.layout.progress < 1 ? state.layout.from.flight.front() : space.flight.front()}
       );
       const auto safe = unsigned(shortest * (1 - max_drift)) - (drift_width / 2 - 1);
-      const unsigned frames = std::min({quantum, safe, unsigned(audio.left.size()) - start});
+      const auto held = frozen() || data->hold.position ? data->loop.front() : safe;
+      const unsigned frames =
+          std::min({quantum, safe, held, unsigned(audio.left.size()) - start});
       const unsigned tick = state.tick;
       for (unsigned i = 0; i < frames; ++i) {
-        render(start + i, &returns[i]);
+        locks[i] = render(start + i, &returns[i]);
         send.left[i] = float(returns[i].left);
         send.right[i] = float(returns[i].right);
       }
@@ -413,7 +462,7 @@ void room::run(
       for (unsigned i = 0; i < frames; ++i) {
         auto value = returns[i];
         if (path) {
-          value = data->replace(tick + i, value, {send.left[i], send.right[i]});
+          value = data->replace(tick + i, value, {send.left[i], send.right[i]}, locks[i]);
         }
         if (listen) {
           audio.tap[0][start + i] = float(value.left);

@@ -29,6 +29,8 @@ public:
   ~room();
   room(room&&) noexcept;
   room& operator=(room&&) noexcept;
+  void freeze(bool down) noexcept;
+  bool frozen() const noexcept;
   void reset() noexcept;
   void run(
       const control_values&,
