@@ -203,6 +203,13 @@ public:
       unsigned slot, module_view, const render_slice&, const source_output&, source_destinations
   ) noexcept;
 
+  bool free_running(unsigned slot, module_kind kind) const noexcept {
+    if (kind == module_kind::wave) {
+      return engines.get<harmonic_voice>(slot).oscillator.free_running();
+    }
+    return is_oscillator(kind) && engines.get<oscillator_bank>(slot).free_running();
+  }
+
   std::array<double, 2> ring_times(unsigned slot) const noexcept {
     const auto& bank = engines.get<partial_source>(slot);
     return {bank.age, bank.selected_age};

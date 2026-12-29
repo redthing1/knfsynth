@@ -134,8 +134,61 @@ void fragmented_performance() {
   }
 }
 
+void phase_across_rests() {
+  auto data = fixture::simple_patch();
+  data.output.base[param::voices] = 1;
+  auto& layer = data.parts.front();
+  layer.amp.base[param::wait] = .5;
+  layer.amp.base[param::r] = 1;
+  auto& m = layer.sources.front().module.base;
+  m[param::restart] = unsigned(phase_mode::free);
+  m[param::unison] = 3;
+  m[param::detune] = 24;
+  m[param::sub] = 31;
+
+  const auto play = [&](unsigned chunk, bool rest) {
+    instrument player(48000);
+    player.install(program::prepare(data));
+    block audio;
+    auto until = [&](unsigned target) {
+      while (player.inspect().now < target) {
+        const unsigned n = std::min(chunk, target - unsigned(player.inspect().now));
+        player.render(std::span(audio.left).first(n), std::span(audio.right).first(n));
+      }
+    };
+    player.note_on({1, 61, 91});
+    until(107);
+    if (rest) {
+      player.note_off(1);
+      until(1477);
+      CHECK(player.inspect().count == 0);
+      player.install(program::prepare(data), false);
+      // the layer never starts on this very short gate.
+      player.note_on({2, 75, 91});
+      until(1480);
+      player.note_off(2);
+    }
+    until(3411);
+    player.note_on({3, 68, 91});
+    audio.render(player);
+    return audio;
+  };
+
+  // a stolen, still-playing slot and one that slept must agree.
+  const auto held = play(128, false);
+  CHECK(!held.silent());
+  for (unsigned chunk : {1, 17, 128}) {
+    const auto rested = play(chunk, true);
+    for (unsigned i = 0; i < held.left.size(); ++i) {
+      CHECK(std::abs(held.left[i] - rested.left[i]) < 1e-6);
+      CHECK(std::abs(held.right[i] - rested.right[i]) < 1e-6);
+    }
+  }
+}
+
 void restart_after_idle() {
   auto data = fixture::simple_patch();
+  data.parts[0].sources[0].module.base[param::restart] = unsigned(phase_mode::free);
   data.modulators.emplace_back(module_kind::lfo, 4);
   data.modulators.back().base[param::rate] = 3.25;
   for (auto id : {node_id(4), ids::random, ids::pressure}) {
@@ -872,6 +925,7 @@ void check_instrument() {
   envelope_slices();
   fragmented_performance();
   restart_after_idle();
+  phase_across_rests();
   live_changes();
   return_from_audition();
   live_phrase();

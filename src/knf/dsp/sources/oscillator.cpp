@@ -258,13 +258,25 @@ void oscillator_state::render(
     member_shift shift,
     member_mode mode
 ) noexcept {
-  const auto& [model, wave, classic, input, table, changes, pulse, trace] = source;
+  const auto& [model, wave, classic, input, table, changes, pulse, trace, idle_frames] = source;
   const bool clock_only = mode == member_mode::clock;
   const bool report = mode != member_mode::pair;
   const auto& [m, drawing] = model;
   const auto kind = m.kind();
   const oscillator_rates rates(m, slice);
   const auto& [step, spread, side_rate] = rates;
+
+  // coast at the last natural pitch, without inventing modulation or sync
+  // during silence. a new clock runs from frame zero at its first pitch.
+  if (idle_frames) {
+    const double cycles = idle_frames * (last_step ? last_step : step);
+    phase = fraction(phase + cycles);
+    side = fraction(side + idle_frames * (last_side_rate ? last_side_rate : side_rate));
+    sub = fraction(sub + cycles * .5);
+  }
+  last_step = step;
+  last_side_rate = side_rate;
+
   const double origin = m.phase() * .01 + shift.phase.start;
 
   std::array<sync_jump, quantum> events;

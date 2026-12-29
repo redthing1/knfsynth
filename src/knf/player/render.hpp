@@ -99,13 +99,7 @@ class renderer {
   insert_renderer<2> stereo;
 
   bool generate(
-      path&,
-      const voice&,
-      const part_clock&,
-      const monitor&,
-      frame now,
-      dsp::render_slice,
-      part_audio&
+      path&, const voice&, const part_clock&, const monitor&, dsp::render_slice, part_audio&
   ) noexcept;
 
 public:

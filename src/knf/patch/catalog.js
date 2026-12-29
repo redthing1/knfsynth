@@ -95,7 +95,12 @@ const tableModes = {
 const variationModes = { cycle: 'Cycle', held: 'Held', key: 'Key' }
 const variationCells = Array.from({ length: 16 }, (_, i) => 'offset' + (i + 1))
 
-const phaseModes = { reset: 'Reset', random: 'Random', flow: 'Flow' }
+const phaseModes = {
+  reset: { name: 'Reset', hint: 'Same start' },
+  random: { name: 'Random', hint: 'Each strike' },
+  resume: { name: 'Resume', hint: 'Pause in rests' },
+  free: { name: 'Free', hint: 'Run through rests' }
+}
 const sourceLevel = (initial) => ({
   level: range('Level', initial),
   pan: percent('Pan')
@@ -118,7 +123,7 @@ const oscillator = {
   phase: range('Phase'),
   restart: {
     ...choice('Phase start', Object.values(phaseModes)),
-    hint: 'Flow continues from the last note'
+    hint: 'Phase at the start of a note'
   },
   width: { ...range('Double', 8), hint: 'Second tone up to 25 cents sharp' },
   ...sourceLevel(80),

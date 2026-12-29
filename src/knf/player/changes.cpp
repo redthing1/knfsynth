@@ -1,6 +1,7 @@
 #include "knf/player/instrument.hpp"
 
 #include <algorithm>
+#include <bitset>
 #include <utility>
 
 namespace knf::player {
@@ -260,6 +261,12 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
     const input_layout empty;
     const group_order inputs(prior ? prior->inputs : empty, path.inputs);
 
+    std::bitset<limits::voices> sounding;
+    for (unsigned i = 0; i < notes.size(); ++i) {
+      if (notes[i].playing.trigger.pad == pad) {
+        sounding.set(notes[i].slot);
+      }
+    }
     for (auto& source : path.sources) {
       const auto& spec = source.controls.spec();
       const auto clone = std::find_if(phases.begin(), phases.end(), [&](const auto& item) {
@@ -278,19 +285,19 @@ void instrument::transfer(program& next, std::span<const phase_copy> phases) noe
         }
       }
 
-      for (unsigned i = 0; i < notes.size(); ++i) {
-        const auto& note = notes[i];
-        if (note.playing.trigger.pad != pad) {
-          continue;
-        }
-
-        // returning from an audition can bring back a previously used graph.
-        if (!from) {
-          source.voices.reset(note.slot);
+      // carry dormant free clocks with their source. clear a stale clock if
+      // this graph is returning from audition without a matching live source.
+      const auto kind = spec.kind();
+      for (unsigned slot = 0; slot < limits::voices; ++slot) {
+        const bool carry = from && (sounding[slot] || from->voices.free_running(slot, kind));
+        if (!carry) {
+          if (sounding[slot] || source.voices.free_running(slot, kind)) {
+            source.voices.reset(slot);
+          }
         } else if (twin) {
-          source.voices.split(note.slot, from->voices, spec.kind());
+          source.voices.split(slot, from->voices, kind);
         } else {
-          source.voices.inherit(note.slot, from->voices);
+          source.voices.inherit(slot, from->voices);
         }
       }
     }
@@ -379,6 +386,9 @@ std::unique_ptr<program> instrument::install(
     // browsing, while an explicit host reset still stops it.
     const bool running = clock.running;
     reset();
+    for (auto& layer : next->paths) {
+      layer.reset();
+    }
     mix.solo(0, next->bus);
     mix.listen(0, 0, true);
     loop(running);

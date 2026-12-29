@@ -34,7 +34,53 @@ void check_cycle_interpolation() {
   }
 }
 
+void running_clocks(module_kind kind, const drawing_data& drawing) {
+  auto m = defaults(kind);
+  m[param::restart] = unsigned(phase_mode::free);
+  m[param::unison] = 4;
+  m[param::detune] = 17;
+  m[param::width] = 61;
+  if (kind == module_kind::osc) {
+    m[param::sub] = 44;
+  } else if (kind == module_kind::pulse) {
+    m[param::drift] = 0;
+  }
+
+  source_voices voices;
+  voices.prepare(kind);
+  render_slice t{48000, 261.625, 0, quantum};
+  source_output current{}, held{};
+
+  voices.reset(0, phase_mode::free);
+  voices.reset(1, phase_mode::free);
+
+  // one slot runs continuously. the other first joins late, then rests
+  // across a change of pitch and double width at the next attack.
+  for (unsigned block = 0; block <= 23; ++block) {
+    if (block == 23) {
+      voices.reset(1, phase_mode::free);
+      voices.reset(0, phase_mode::resume);
+      t.hz = 527;
+      m[param::width] = 37;
+    }
+    voices.render(0, {m, drawing}, t, nullptr, held);
+    if (block == 5 || block == 23) {
+      voices.render(1, {m, drawing}, t, nullptr, current);
+      CHECK(held.stereo && current.stereo);
+      for (unsigned i = 0; i < quantum; ++i) {
+        CHECK(std::abs(held.audio[i] - current.audio[i]) < 1e-6);
+        CHECK(std::abs(held.side[i] - current.side[i]) < 1e-6);
+        CHECK(std::abs(held.wrap[i] - current.wrap[i]) < 1e-9);
+      }
+    }
+    t.frame += quantum;
+  }
+}
+
 void exercise(module_kind kind, const drawing_data& drawing) {
+  if (is_oscillator(kind)) {
+    running_clocks(kind, drawing);
+  }
   source_voices voices;
   voices.prepare(kind);
   const auto m = defaults(kind);

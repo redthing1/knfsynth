@@ -227,6 +227,18 @@ bool program::build_path(part& layer) {
   return build_outputs(layer, result) && build_chain(layer.inserts, &result);
 }
 
+void path::reset() noexcept {
+  timing.fill({});
+  for (auto& source : sources) {
+    const auto kind = source.controls.spec().kind();
+    for (unsigned slot = 0; slot < limits::voices; ++slot) {
+      if (source.voices.free_running(slot, kind)) {
+        source.voices.reset(slot);
+      }
+    }
+  }
+}
+
 void path::start(const voice& note) noexcept {
   auto& time = timing[note.slot];
   const bool played = time.attack == onset::started;
@@ -235,7 +247,7 @@ void path::start(const voice& note) noexcept {
     const auto& spec = node.controls.spec();
     const auto& m = spec.values(note.scope);
     auto mode = is_oscillator(m.kind()) ? phase_mode(unsigned(m.restart())) : phase_mode::reset;
-    if (!played && mode == phase_mode::flow) {
+    if (!played && mode == phase_mode::resume) {
       mode = phase_mode::reset;
     }
     const unsigned seed = spec.id * 0x9e3779b1u + note.strike_index;

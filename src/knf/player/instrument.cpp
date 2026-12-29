@@ -210,9 +210,7 @@ void instrument::reset() noexcept {
   notes.reset_sequence();
   if (loaded) {
     for (auto& layer : loaded->paths) {
-      for (auto& slot : layer.timing) {
-        slot.attack = onset::pending;
-      }
+      layer.reset();
     }
   }
 }

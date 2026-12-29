@@ -7,7 +7,6 @@ void distribute(
     std::span<dsp::stereo> inputs,
     const dsp::stereo& signal,
     const source_route& route,
-    frame now,
     const dsp::render_slice& slice,
     const part_audio& audio
 ) noexcept {
@@ -18,7 +17,7 @@ void distribute(
       }
       auto& lane = inputs[path];
       for (unsigned i = 0; i < slice.frames; ++i) {
-        const double gain = route.weight(path, route.progress(now + i, slice.rate));
+        const double gain = route.weight(path, route.progress(slice.frame + i, slice.rate));
         lane.left[i] += float(signal.left[i] * gain);
         if constexpr (wide) {
           lane.right[i] += float(signal.right[i] * gain);
@@ -35,7 +34,6 @@ bool renderer::generate(
     const voice& note,
     const part_clock& local,
     const monitor& listen,
-    frame now,
     dsp::render_slice slice,
     part_audio& audio
 ) noexcept {
@@ -70,9 +68,9 @@ bool renderer::generate(
     const auto* input = node.receives ? &links[i] : nullptr;
     const auto& main = node.output;
     const auto& band = node.band;
-    const bool move_main = !inputs.empty() && main.moving(note.start, now, slice.rate);
+    const bool move_main = !inputs.empty() && main.moving(note.start, slice.frame, slice.rate);
     const bool move_band =
-        !inputs.empty() && node.can_split && band.moving(note.start, now, slice.rate);
+        !inputs.empty() && node.can_split && band.moving(note.start, slice.frame, slice.rate);
     const bool split = node.can_split && (main.target != band.target || move_main || move_band);
     node.voices.render(
         note.slot, model, slice, input, buffer, note.scope, outlet, split || node.copy_band
@@ -112,10 +110,10 @@ bool renderer::generate(
       node.voices.mix(note.slot, model, slice, buffer, to);
 
       if (move_main) {
-        distribute(inputs, rest, main, now, slice, audio);
+        distribute(inputs, rest, main, slice, audio);
       }
       if (move_band) {
-        distribute(inputs, selected, band, now, slice, audio);
+        distribute(inputs, selected, band, slice, audio);
       }
     }
 

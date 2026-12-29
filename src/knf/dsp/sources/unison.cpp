@@ -147,7 +147,16 @@ double unison_layout::spacing_for(double distance, double tuning) noexcept {
 void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   // a resumed voice keeps the beating between the oscillators. wave,
   // level and scan ramps always start from the new note's settings.
-  resumed = mode == phase_mode::flow ? active : 0;
+  if (mode == phase_mode::free) {
+    // another gate can arrive before a delayed layer had a chance to play.
+    resumed = free_running() ? std::max(active, resumed) : 0;
+    if (!resumed) {
+      next_frame = 0;
+    }
+  } else {
+    resumed = mode == phase_mode::resume ? active : 0;
+    next_frame = -1;
+  }
   if (!resumed) {
     walk = signal::dice(seed ^ 0x91ca1a7bu) * 65536.;
   }
@@ -158,7 +167,8 @@ void oscillator_bank::reset(phase_mode mode, unsigned seed) noexcept {
   skew = shape = -1;
   for (unsigned i = 0; i < resumed; ++i) {
     auto& o = members[i].oscillator;
-    o = {.phase = o.phase, .side = o.side, .sub = o.sub};
+    o.position = {};
+    o.formant = {};
   }
   if (!resumed) {
     members.front() = {};
@@ -200,7 +210,8 @@ std::span<const phase_motion> oscillator_bank::modulation_history::measure(
     phase = input->phase[0];
     frequency = input->frequency[0];
     slope = 0;
-    last = {.mean = frequency};
+    last = {};
+    last.mean = frequency;
     valid = true;
   }
 
@@ -283,6 +294,12 @@ void oscillator_bank::render(
     pulse.emplace(m, slice, contour, *pulses, modulation());
   }
 
+  double idle_frames = 0;
+  if (free_running()) {
+    idle_frames = double(std::max<std::int64_t>(0, slice.frame - next_frame));
+    next_frame = slice.frame + slice.frames;
+  }
+
   const bool fresh = !active;
   const bool detail_output = wave || read == table_output::split;
   sync_events events(input, slice.frames);
@@ -296,7 +313,8 @@ void oscillator_bank::render(
       pulse ? &*pulse : nullptr,
       table_motion{
           m.kind() == module_kind::table ? modulation() : std::span<const phase_motion>{}
-      }
+      },
+      idle_frames
   };
   const auto finish = [&] {
     if (events.input || sync.audio.active()) {

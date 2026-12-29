@@ -190,6 +190,7 @@ struct path {
     return !timing[slot].amp_closed || &effect >= inserts.data() + amp_index;
   }
 
+  void reset() noexcept;
   void start(const voice&) noexcept;
   part_trigger trigger(
       control_values&, const voice&, const render_time* time = nullptr

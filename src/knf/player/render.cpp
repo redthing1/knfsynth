@@ -313,9 +313,10 @@ activity renderer::render(
         unsigned(time.now - time.first) + skip,
         unsigned(time.until - time.now) - time.frames,
         duration,
-        time.bpm
+        time.bpm,
+        time.now + skip
     };
-    const bool raw = generate(layer, note, local, listen, time.now + skip, source_time, audio);
+    const bool raw = generate(layer, note, local, listen, source_time, audio);
     if (audio.stereo && !timing.stereo) {
       // once widened the note stays stereo while the two tails can differ.
       for (auto& effect : layer.inserts) {

@@ -129,12 +129,14 @@ struct oscillator_source {
   sync_events* events{};
   const pulse_wave* pulse{};
   table_motion trace{};
+  double idle_frames{};
 };
 
 enum class member_mode { centre, clock, pair };
 
 struct oscillator_state {
   double phase{}, side{.13}, sub{};
+  double last_step{}, last_side_rate{};
   table_position position{};
 
   formant_state formant{};
@@ -181,6 +183,7 @@ class oscillator_bank {
   std::array<member, slots> members{};
   sync_outputs sync{};
   unsigned active{}, resumed{};
+  std::int64_t next_frame{-1};
   double walk{}, skew{-1}, shape{-1};
   pulse_state contour{};
 
@@ -206,6 +209,10 @@ public:
   void seek(const preview&) noexcept;
   void remember(preview&) const noexcept;
   void remember(heads& positions) const noexcept;
+
+  bool free_running() const noexcept {
+    return next_frame >= 0;
+  }
 
   double wander_cursor() const noexcept {
     return walk;
