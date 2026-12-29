@@ -42,13 +42,18 @@ export function moduleItem(name, choice, accepted) {
   return item
 }
 
-export function insertItem(place, kind) {
-  const name = labels[kind]
-  const choice = insertChoice(editor.session, place.owner, kind, place)
+export function insertItem(place, option) {
+  const name = option.processor?.name || labels[option]
+  const choice = insertChoice(editor.session, place.owner, option, place)
   const show = (node) => open(node.id)
-  if (kind === 'parallel')
+  if (option === 'parallel')
     return { ...cmd('Two dry branches', () => acceptChoice(() => choice, show)), hint: '50 / 50' }
-  return { ...moduleItem(name, choice, show), effect: kind }
+  const item = moduleItem(name, choice, show)
+  if (option.processor) {
+    const { fx, kind: parent } = option.processor
+    item.hint = [parent, ...fx.map((m) => m.kind)].map((id) => labels[id]).join(' + ')
+  }
+  return { ...item, effect: name }
 }
 
 function inputs(n) {

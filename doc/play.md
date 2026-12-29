@@ -31,6 +31,7 @@ For ducking, add a **Compressor** to a group and choose the kick under **Listen 
 In **Lift**, hold a band to hear it alone. Drag its edges sideways to set the splits or drag inside it vertically to adjust its level.
 
 Add FX to **Delay → Repeats** or **Room → Tail** to change the sound on each trip back. The first echo or reflection stays clear.
+**Shimmer** starts with a Pitch Shifter in the tail. Open it to change the interval or mix.
 
 ## Keep a version
 

@@ -1,11 +1,11 @@
 import { portName } from './ports.js'
-import { effectsFor, feedbackPaths } from '../../knf/patch/catalog.js'
+import { feedbackPaths } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { $, button, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { browse } from '../library/browser.js'
 import { chain } from '../model/chain.js'
-import { moveChoice } from '../model/choices.js'
+import { insertOptions, moveChoice } from '../model/choices.js'
 import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { bandName } from '../model/outlets.js'
@@ -87,7 +87,7 @@ function effects(target, part, room, newPath) {
   const adding = owner?.kind === 'parallel'
   const options = []
   if (adding) options.push(cmd('Dry branch', () => newPath(owner)))
-  if (room > 0) options.push(...effectsFor(part).map((kind) => insertItem(target, kind)))
+  options.push(...insertOptions(part, room).map((kind) => insertItem(target, kind)))
   if (parallel) options.push(insertItem({ ...target, parallel: false }, 'parallel'))
   const items = [...pasteEffects(target, part, room), ...(part ? scoped(options) : options)]
   if (room > 0) items.push(cmd('Borrow FX…', () => browse('fx', target)))

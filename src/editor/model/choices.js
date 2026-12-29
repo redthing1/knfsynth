@@ -1,12 +1,13 @@
-import { audioLinks, labels } from '../../knf/patch/catalog.js'
+import { audioLinks, effectsFor, labels } from '../../knf/patch/catalog.js'
 import { chain, insert } from './chain.js'
+import { build } from './create.js'
 import { addSource } from './compose.js'
 import { groups } from './groups.js'
 import { replace, exchangePlan } from './exchange.js'
 import { copy, lookup, partEnabled, read, unique, write } from './patch.js'
 import { canFeed, canFollow, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
-import { addTone, pasteInsert, pasteSource } from './transfer.js'
+import { addTone, copyInsert, pasteInsert, pasteSource } from './transfer.js'
 
 // keep a latched return in headphones if the candidate feeds it.
 // a muted branch farther inside still needs its own pre-level tap.
@@ -206,14 +207,46 @@ function processorChoice(s, target, action, { index, band, parallel }, make) {
   return choice(s, owner, action, apply, destination(s, target))
 }
 
-export function insertChoice(s, target, kind, place = {}) {
-  return processorChoice(s, target, 'Add ' + labels[kind], place, (p, at, index) =>
-    insert(p, at, kind, {}, index)
+// A starting sound is an ordinary copied chain. It uses the same slot
+// budget, audition and editing path as one borrowed from another patch.
+function shimmer() {
+  const p = build('Shimmer')
+  const room = insert(p, null, 'room', {
+    name: p.name,
+    time: 18,
+    size: 84,
+    bloom: 83,
+    decay: 5800,
+    damp: 58,
+    motion: 26,
+    cut: 190,
+    width: 100,
+    mix: 32
+  })
+  insert(p, room, 'transpose', { tune: 12, time: 72, blur: 9, mix: 64 })
+  return copyInsert(p, room)
+}
+
+export function insertOptions(part, slots) {
+  if (slots <= 0) return []
+  const options = [...effectsFor(part)]
+  if (!part) {
+    const sound = shimmer()
+    if (chain.accepts(part, slots, chain.requirements(sound.processor)))
+      options.splice(options.indexOf(sound.processor.kind) + 1, 0, sound)
+  }
+  return options
+}
+
+export function insertChoice(s, target, option, place = {}) {
+  if (option.processor) return pasteChoice(s, target, option, place, 'Add')
+  return processorChoice(s, target, 'Add ' + labels[option], place, (p, at, index) =>
+    insert(p, at, option, {}, index)
   )
 }
 
-export function pasteChoice(s, target, bundle, place = {}) {
-  return processorChoice(s, target, 'Paste ' + bundle.processor.name, place, (p, at, index) =>
+export function pasteChoice(s, target, bundle, place = {}, action = 'Paste') {
+  return processorChoice(s, target, action + ' ' + bundle.processor.name, place, (p, at, index) =>
     pasteInsert(p, bundle, at, index)
   )
 }

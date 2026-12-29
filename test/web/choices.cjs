@@ -12,6 +12,7 @@ const { chain } = require('../../src/editor/model/chain.js')
 const {
   sourceChoice,
   exchangeChoice,
+  insertOptions,
   insertChoice,
   moveChoice
 } = require('../../src/editor/model/choices.js')
@@ -19,6 +20,29 @@ const { media } = require('../../src/editor/model/material.js')
 const { playback } = require('../../src/host/playback.js')
 
 const sound = (key) => new Session(library.get(key).open().patch)
+
+test('Shimmer auditions, edits and undoes as a Room with one processor in its tail', () => {
+  const s = sound('init')
+  const start = copy(s.p)
+  const find = (owner, slots) =>
+    insertOptions(owner, slots).find((o) => o.processor?.name === 'Shimmer')
+  assert.equal(find(s.group[0], 3), undefined)
+  assert.equal(find(null, 1), undefined)
+  const preset = find(null, 2)
+  const add = insertChoice(s, null, preset)
+  const heard = add.hear().patch
+  assert.deepEqual(s.p, start)
+  const room = add.commit()
+  assert.deepEqual(s.p, heard)
+  assert.equal(room.kind, 'room')
+  assert.equal(room.fx[0].kind, 'transpose')
+  s.update(room.fx[0], 'tune', -7)
+  assert.equal(room.fx[0].tune, -7)
+  assert.equal(preset.processor.fx[0].tune, 12)
+  s.undo()
+  s.undo()
+  assert.deepEqual(s.p, start)
+})
 
 test('each offered input opens at the same tuning and survives one edit and a round trip', () => {
   for (const kind of oscillators) {
