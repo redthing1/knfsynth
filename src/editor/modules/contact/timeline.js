@@ -9,7 +9,8 @@ import { capture, dragGroup, shape } from '../../model/contact_group.js'
 import { clamp } from '../../model/patch.js'
 import { editor, contactSelection } from '../../workspace/context.js'
 import { drag } from '../../workspace/controls.js'
-import { listen } from '../../workspace/listening.js'
+import { listenAcross } from '../../workspace/listen_path.js'
+import { followSelection, listen } from '../../workspace/listening.js'
 import { refresh, live } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
 import { bounceContacts } from './bounce.js'
@@ -130,7 +131,7 @@ function lane(m, i, axis) {
     },
     'contact-name'
   )
-  identify.title = 'Shift-click for range'
+  identify.title = 'Shift-click for range · M to listen'
   const value = span('contact-id', name(m, i))
   const detail = span('contact-detail')
   identify.append(value, detail)
@@ -159,6 +160,20 @@ function lane(m, i, axis) {
   gesture(m, g, i, axis, geometry)
   g.addEventListener('pointerdown', () => identify.focus({ preventScroll: true }))
   const node = row('contact-lane', row('contact-label', toggle, identify), g)
+  listenAcross(node, m, 'contact', {
+    at: () => i,
+    current: () => index(m),
+    select: (k) => select(m, k),
+    keepGroup() {
+      if (selected(m).length === 1) return
+      const saved = { ...contactSelection(m) }
+      return () => {
+        Object.assign(contactSelection(m), saved)
+        followSelection(m, 'contact')
+        refresh()
+      }
+    }
+  })
   trackMenu(m, node, i, axis)
   return live(node, () => {
     const p = points(m)[i]

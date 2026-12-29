@@ -865,6 +865,11 @@
   fill: var(--knf-gold);
   opacity: 0.32;
 }
+#instrument .contact-lane[data-heard] .contact-name {
+  --knf-muted: var(--knf-case);
+}
+#instrument .contact-lane[data-heard] .contact-name,
+#instrument .bank-axis[data-heard] .chosen,
 #instrument [data-heard]:not(.monitor, .listen-across) {
   color: var(--knf-case);
   background: var(--knf-gold);

@@ -15,6 +15,7 @@ import {
 } from '../../model/harmonics.js'
 import { clamp } from '../../model/patch.js'
 import { editor, harmonicSelection, sounding } from '../../workspace/context.js'
+import { listenAcross } from '../../workspace/listen_path.js'
 import { tap, followSelection } from '../../workspace/listening.js'
 import { segments } from '../../workspace/controls.js'
 import { live, refresh, activePlot } from '../../workspace/live.js'
@@ -286,9 +287,21 @@ export function harmonics(m, { v, count, total }) {
     )
   }
   const plot = canvas(
-    'Drag to draw · Shift for one bar',
+    'Drag to draw · Shift for one bar · M to listen',
     'bank-bars harmonic-bars' + (axis === angle ? ' bipolar' : '')
   )
+  const strip = numberStrip(v, count, inspect, grid(m).group)
+  const pick = {
+    at: (x) => v.left + Math.min(count - 1, Math.floor(x * count)),
+    current: () => v.i,
+    select: (i) => selectBand(v, i),
+    keepGroup() {
+      const { i, last } = v
+      if (i !== last) return () => selectBand(v, i, last)
+    }
+  }
+  listenAcross(plot, m, 'harmonics', pick)
+  listenAcross(strip, m, 'harmonics', pick)
   const playing = columns(plot, m, v, count, axis)
   actions(plot, m, v, count)
   drawBars(m, plot, {
@@ -313,7 +326,7 @@ export function harmonics(m, { v, count, total }) {
       reach(m, v)
     ),
     plot,
-    numberStrip(v, count, inspect, grid(m).group),
+    strip,
     navigator(v, count, total, () => wave(m), grid(m).group),
     groupOutput(m)
   )

@@ -20,16 +20,16 @@ const labels = [
 
 // use the editor's ordinary selection, so the last thing heard is
 // immediately ready to edit without writing into the drawing.
-export function listenAcross(el, m, band, { at, current, select }) {
+export function listenAcross(el, m, band, pick) {
   el.dataset.listen = m.id
   el.dataset.band = band
   el.classList.add('listen-across')
   let hover
   el.addEventListener('pointermove', (e) => (hover = e.clientX))
   el.listenAt = (x = hover) => {
-    if (x == null) return { current, select, value: current() }
+    if (x == null) return { ...pick, value: pick.current() }
     const box = el.getBoundingClientRect()
-    return { current, select, value: at(clamp((x - box.left) / box.width)) }
+    return { ...pick, value: pick.at(clamp((x - box.left) / box.width)) }
   }
 }
 

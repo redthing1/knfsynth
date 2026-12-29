@@ -100,7 +100,9 @@ function compare(press, cancel) {
   const hear = (id, band, detail) => {
     if (editor.session !== s) return
     if (detail) {
-      // a latched single voice must still return to that exact voice.
+      // keep an existing multi-selection together and return a pinned
+      // listen to the exact voice it had before the gesture.
+      restore ??= detail.keepGroup?.()
       if (!restore && id === old && band === oldBand) {
         const original = detail.current()
         restore = () => detail.select(original)
