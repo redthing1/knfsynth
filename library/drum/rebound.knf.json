@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Rebound",
   "device": "Drum",
-  "serial": 88,
+  "serial": 90,
   "parts": [
     {
       "id": "n7",
@@ -1129,6 +1129,36 @@
       "to": "n55",
       "key": "pitch",
       "amount": 0.57,
+      "via": "n4"
+    },
+    {
+      "id": "n89",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n5",
+      "to": "n22",
+      "key": "texture",
+      "amount": 24,
+      "via": "n4"
+    },
+    {
+      "id": "n90",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "follow": 0,
+      "from": "n5",
+      "to": "n42",
+      "key": "texture",
+      "amount": 24,
       "via": "n4"
     }
   ],
