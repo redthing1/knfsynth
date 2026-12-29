@@ -31,7 +31,6 @@ struct imprint_meter;
 class equalizer;
 struct compression_meter;
 struct lift_meter;
-struct trail_meter;
 class lift;
 class delay;
 class trails;
@@ -134,6 +133,7 @@ public:
   const imprint_meter& tone(unsigned slot) const noexcept;
   lift_meter take_lift(unsigned slot) noexcept;
   trail_meter take_trails(unsigned slot) noexcept;
+  tap_meter take_taps(unsigned slot) noexcept;
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   divider& split(unsigned slot) noexcept;

@@ -196,10 +196,12 @@ void monitor::lift(node_id id, const dsp::lift_meter& meter) noexcept {
   }
 }
 
-void monitor::trails(node_id id, const dsp::trail_meter& meter) noexcept {
-  if (begin(report::trails, id, meter.peaks.size())) {
-    std::copy(meter.peaks.begin(), meter.peaks.end(), data.begin() + end);
-    end += meter.peaks.size();
+void monitor::outlets(node_id id, std::span<const double> peaks) noexcept {
+  if (std::ranges::any_of(peaks, [](double v) { return v > 0; }) &&
+      begin(report::outlets, id, 1 + peaks.size())) {
+    data[end++] = peaks.size();
+    std::copy(peaks.begin(), peaks.end(), data.begin() + end);
+    end += peaks.size();
   }
 }
 

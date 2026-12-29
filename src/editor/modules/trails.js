@@ -10,6 +10,7 @@ import { editor, param, signal, tempo, val } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
+import { outletMeter } from './feedback.js'
 
 const keys = trailBands.map((b) => b.key)
 const row = (y) => clamp(Math.ceil((1 - y) * trailSteps), 1, trailSteps)
@@ -34,7 +35,7 @@ export function trails(m) {
   const body = div('trail-panel', axis, plot, notes, reading)
   const index = (x) => clamp(Math.floor(x * bands), 0, bands - 1)
   let bands, clock, edges, watched, rate, held
-  const peak = new Float32Array(keys.length)
+  const meter = outletMeter(m, keys.length)
   function labels() {
     bands = edges.findIndex((v) => v === rate / 2)
     plot.style.setProperty('--grid-x', 100 / bands + '%')
@@ -100,6 +101,7 @@ export function trails(m) {
       }
     }
     const w = 360 / bands
+    const peaks = meter(info)
     let stems = '',
       steps = '',
       play = '',
@@ -114,16 +116,8 @@ export function trails(m) {
         steps += mark(step)
       }
       if (at && at !== step) play += mark(at)
-      if (info) peak[i] = Math.max(peak[i] * 0.83, info.trails?.[m.id]?.[i] || 0)
-      if (peak[i] > 0.001)
-        power +=
-          'M' +
-          (x - w * 0.4) +
-          ' 100v-' +
-          Math.round(100 * clamp(1 + Math.log10(peak[i]) / 3)) +
-          'h' +
-          w * 0.8 +
-          'V100Z'
+      const level = Math.round(peaks[i])
+      if (level) power += 'M' + (x - w * 0.4) + ' 100v-' + level + 'h' + w * 0.8 + 'V100Z'
     }
     levels(power)
     lines(stems)

@@ -1,4 +1,4 @@
-import { imprintBands, limits, trailBands } from '../knf/patch/catalog.js'
+import { imprintBands, limits } from '../knf/patch/catalog.js'
 
 // both hosts write these tags. the final tag starts the range of control indices.
 const ports = [
@@ -30,7 +30,7 @@ const ports = [
   'imprint',
   'tuning',
   'frozen',
-  'trails',
+  'outlets',
   'control'
 ]
 export const report = Object.fromEntries(ports.map((name, i) => [name, i]))
@@ -149,16 +149,17 @@ function monitor(nodeIds, announce) {
       compression = {},
       lift = {},
       imprint = {},
-      trails = {},
+      outlets = {},
       excursion = {},
       ringing = {},
       controls = {}
     for (let i = at + header; i < at + size; ) {
       const type = numbers[i++],
         key = name(numbers[i++])
-      if (type === report.trails) {
-        const end = i + trailBands.length
-        trails[key] = numbers.slice(i, end)
+      if (type === report.outlets) {
+        const count = numbers[i++]
+        const end = i + count
+        outlets[key] = numbers.slice(i, end)
         i = end
         continue
       }
@@ -281,7 +282,7 @@ function monitor(nodeIds, announce) {
       compression,
       lift,
       imprint,
-      trails,
+      outlets,
       excursion,
       ringing,
       step,

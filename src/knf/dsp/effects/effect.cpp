@@ -340,6 +340,10 @@ trail_meter effect::take_trails(unsigned slot) noexcept {
   return states.get<trails>(slot).take_meter();
 }
 
+tap_meter effect::take_taps(unsigned slot) noexcept {
+  return states.get<delay>(slot).take_meter();
+}
+
 double effect::control_output(unsigned slot) const noexcept {
   return states.get<compressor>(slot).reduction();
 }

@@ -1,6 +1,8 @@
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/signal.hpp"
 
+#include <utility>
+
 namespace knf::dsp {
 
 delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
@@ -45,6 +47,11 @@ void delay::reset() noexcept {
   }
   guard = {};
   hold = {};
+  meter = {};
+}
+
+tap_meter delay::take_meter() noexcept {
+  return std::exchange(meter, {});
 }
 
 void delay::freeze(bool down) noexcept {
@@ -196,7 +203,9 @@ void delay::run(
       }
       sound = voice.process(sound, early, lead, rate, lead ? tone : 1, fade);
     }
-    return levels[j].pan(sound);
+    const auto value = levels[j].pan(sound);
+    meter.hear(j, value);
+    return value;
   };
   const auto write = [&](unsigned i, sample_pair delayed, sample_pair send) {
     const sample_pair incoming{audio.left[i], audio.right[i]};

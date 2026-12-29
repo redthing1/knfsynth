@@ -30,7 +30,7 @@ test('the band display and headphones follow the signal even on an empty step', 
   const render = play(p)
   const { samples, info, post } = render(4096)
   assert.ok(samples.every((v) => Math.abs(v) < 1e-7))
-  assert.ok(info().trails[m.id].every((peak) => peak > 0))
+  assert.ok(info().outlets[m.id].every((peak) => peak > 0))
   const low = play(p, m, 'bass')(4096)
   const high = play(p, m, 'air')(4096)
   assert.ok(difference(low.samples, samples) > 1e-5)

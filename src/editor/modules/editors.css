@@ -700,6 +700,11 @@
   background: var(--knf-ink);
   color: var(--knf-panel);
 }
+.plot.delay-taps .tap-energy {
+  stroke: var(--knf-blue);
+  stroke-width: 9px;
+  opacity: 0.24;
+}
 .plot.delay-taps .tap-level {
   stroke: var(--knf-subtle);
   stroke-width: 2px;

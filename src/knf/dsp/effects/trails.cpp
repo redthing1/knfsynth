@@ -161,8 +161,7 @@ struct trails::storage {
     unsigned lag = 0;
     sample_pair heard{};
     const auto post = [&](unsigned band, sample_pair value) {
-      auto& peak = meter.peaks[band];
-      peak = std::max({peak, std::abs(value.left), std::abs(value.right)});
+      meter.hear(band, value);
       if (outlet == feedback_path::outlet + 1 + band) {
         heard = value;
       }

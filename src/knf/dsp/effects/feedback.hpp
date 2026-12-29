@@ -4,6 +4,17 @@
 
 namespace knf::dsp {
 
+template <std::size_t Count> struct outlet_meter {
+  std::array<double, Count> peaks{};
+
+  void hear(unsigned i, sample_pair x) noexcept {
+    peaks[i] = std::max({peaks[i], std::abs(x.left), std::abs(x.right)});
+  }
+};
+
+using trail_meter = outlet_meter<std::size(catalog::trail_bands)>;
+using tap_meter = outlet_meter<std::size(catalog::echo_taps)>;
+
 struct feedback_path {
   static constexpr unsigned outlet = 2;
   virtual void process(stereo& audio, unsigned offset, unsigned frames) noexcept = 0;

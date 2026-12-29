@@ -15,7 +15,7 @@ import { live, motion, refresh } from '../workspace/live.js'
 import { chooseRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
-import { freeze } from './feedback.js'
+import { freeze, outletMeter } from './feedback.js'
 
 const outlets = effectTaps.echo.slice(-delayTaps.length)
 const left = 0.05
@@ -66,6 +66,8 @@ export function taps(m) {
   const tuned = delayTaps.some((t) => s.val(m, t.level) && s.val(m, t.tune))
   let axis = state[id]?.axis || (tuned ? 'tune' : 'level')
   const plot = canvas('', 'delay-taps')
+  const meter = outletMeter(m, delayTaps.length)
+  const levels = plot.trace('tap-energy')
   const zero = plot.trace('base-line')
   const grid = plot.trace('gate-line')
   const points = delayTaps.map((keys, index) => {
@@ -203,8 +205,10 @@ export function taps(m) {
     for (const p of shown) {
       const at = p.at ? values[p.keys.at] : 100,
         value = values[p.keys[axis]]
-      p.playing(x(at), y(p[axis], value))
-      p.playing.element.hidden = value === p[axis].value && at === (p.at?.value ?? 100)
+      p.position = x(at)
+      p.playing(p.position, y(p[axis], value))
+      p.playing.element.hidden =
+        Math.abs(value - p[axis].value) < 0.0001 && Math.abs(at - (p.at?.value ?? 100)) < 0.0001
     }
   })
 
@@ -254,7 +258,16 @@ export function taps(m) {
     remove.disabled = !current.level.value
     paint(editor.audio?.info, true)
   })
-  motion(plot, (info) => paint(info))
+  motion(plot, (info) => {
+    paint(info)
+    const peaks = meter(info)
+    let d = ''
+    for (const p of shown) {
+      const height = Math.round(peaks[p.index])
+      if (height) d += plotPoint(p.position, 1, true) + 'v-' + height
+    }
+    levels(d)
+  })
 
   handles.listen(
     m,

@@ -56,8 +56,10 @@ class delay {
   unsigned head{}, filled{};
   feedback_guard guard;
   feedback_hold hold;
+  tap_meter meter;
 
 public:
+  tap_meter take_meter() noexcept;
   void freeze(bool down) noexcept;
 
   bool frozen() const noexcept {

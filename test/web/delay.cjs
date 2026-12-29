@@ -136,6 +136,23 @@ test('each tap hears the same trip without changing what feeds the next one', ()
   assert.equal(taps[4], 0)
 })
 
+test('tap meters follow the pitched signal in either speaker and clear after each report', () => {
+  const { p, delay } = sound(100)
+  Object.assign(delay, { tapAt1: 50, tapLevel1: 90, tapTune1: 7, tapPan1: 100, feedback: 0 })
+  const render = play(p)
+  const { info } = render(2112)
+  assert.equal(info().outlets[delay.id], undefined)
+  const { samples, right } = render(2304)
+  const taps = info().outlets[delay.id]
+  assert.ok(taps[0] > 0)
+  assert.ok(taps.slice(1).every((v) => v === 0))
+  assert.ok(samples.every((v) => Math.abs(v) < 1e-6))
+  assert.ok(right.some((v) => Math.abs(v) > 0.01))
+  assert.equal(info().outlets[delay.id], undefined)
+  render(2048)
+  assert.ok(info().outlets[delay.id].at(-1) > 0)
+})
+
 test('hearing the end after FX shapes the first echo without changing the other heads or loop', () => {
   const { p, delay } = sound(40)
   insert(p, delay, 'drive', { drive: 18 })
