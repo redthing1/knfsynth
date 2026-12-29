@@ -259,7 +259,7 @@ function editable(el, { rail, horizontal = false, disabled = false } = {}) {
   return el
 }
 
-function entry(el, p = el.parameter) {
+function entry(el, p = el.parameter, confirm) {
   const form = document.createElement('form')
   const input = document.createElement('input')
   const label = document.createElement('label')
@@ -282,18 +282,15 @@ function entry(el, p = el.parameter) {
   input.oninput = () => input.setCustomValidity('')
   form.onsubmit = (e) => {
     e.preventDefault()
-    if (input.value === initial) {
-      dialog.close()
-      return
-    }
     // keep the same reference pitch or decay if the note ends during entry.
-    const v = p.parse(input.value, alternate)
+    const v = input.value === initial ? p.value : p.parse(input.value, alternate)
     if (!Number.isFinite(v) || v < p.min || v > p.max) {
       input.setCustomValidity(p.format(p.min) + ' – ' + p.format(p.max))
       input.reportValidity()
       return
     }
     p.set(v)
+    confirm?.(p.value)
     dialog.close()
   }
 }

@@ -51,18 +51,38 @@ const accents = (rule) => rule.accentLength || rule.length
 // moving or extending the notes must leave their downbeat alone.
 function lane(rule, track) {
   if (track === 'accents') return { count: accents(rule), fields: ['accent'] }
+  if (track === 'picks') {
+    // a rest or a tie can remember a choice, but should never swallow one on rotation.
+    const slots = hits(rule).flatMap((hit, i) => (hit ? [i] : []))
+    return { count: slots.length, fields: ['pick'], slots }
+  }
 
-  const fields = ['action', 'pitch', 'gate']
+  const fields = ['action', 'pick', 'pitch', 'gate']
   if (!rule.accentLength) fields.push('accent')
   return { count: rule.length, fields }
 }
 
-function rotate(grid, { count, fields }, steps) {
+// an absent pick follows the rule's key order. copying an empty
+// position must also clear any choice at the destination.
+function write(row, key, value) {
+  if (value === undefined) delete row[key]
+  else row[key] = value
+}
+
+function pick(grid, count, first, last, value) {
+  for (let i = Math.min(first, last); i <= Math.max(first, last); i++) {
+    const step = grid[i % count]
+    if (step.action === 'hit') write(step, 'pick', value)
+  }
+}
+
+function rotate(grid, { count, fields, slots }, steps) {
+  if (count < 2) return
   const offset = ((steps % count) + count) % count
-  const source = grid.slice(0, count)
+  const source = slots ? slots.map((i) => grid[i]) : grid.slice(0, count)
   for (const key of fields) {
     const values = source.map((row) => row[key])
-    for (let i = 0; i < count; i++) grid[(i + offset) % count][key] = values[i]
+    for (let i = 0; i < count; i++) write(source[(i + offset) % count], key, values[i])
   }
 }
 
@@ -70,7 +90,7 @@ function doubleLane(rule, track) {
   const { count, fields } = lane(rule, track)
   if (count * 2 > limits.repeatSteps) return
   for (let i = 0; i < count; i++) {
-    for (const key of fields) rule.grid[i + count][key] = rule.grid[i][key]
+    for (const key of fields) write(rule.grid[i + count], key, rule.grid[i][key])
   }
   if (track === 'accents') rule.accentLength = count * 2
   else rule.length = count * 2
@@ -140,7 +160,7 @@ function capture(rule, pass) {
   if (!cycle || notes.includes(undefined) || !notes.some(Boolean))
     return { reason: 'Play a complete cycle first' }
   if (notes.some((chord) => chord?.length > 1))
-    return { reason: 'Select a key order that plays one note at a time' }
+    return { reason: 'Keep pitches needs one note per hit' }
   const played = notes.flat().filter(Boolean)
   const first = played[0]
   if (played.some((hit) => hit.pad !== first.pad))
@@ -159,12 +179,14 @@ function imprint(rule, take) {
   if (take.reason) throw Error(take.reason)
   rule.order = repeatOrder.last
   take.offsets.forEach((pitch, i) => {
+    delete rule.grid[i].pick
     if (pitch !== null) rule.grid[i].pitch = pitch
   })
 }
 
 export const repeat = {
   initial,
+  pick,
   cell,
   assign,
   accents,

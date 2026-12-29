@@ -128,7 +128,10 @@ test('reject a missing rule, bad ports and malformed hidden steps before playbac
     },
     ({ rule }) => {
       rule.grid[31].action = 'maybe'
-    }
+    },
+    ...[0, 1.5, limits.heldKeys + 1, null, 'up'].map((pick) => ({ rule }) => {
+      rule.grid[31].pick = pick
+    })
   ]) {
     const data = split()
     bad(data)
@@ -752,5 +755,84 @@ test('a silent stroke on a private return cannot trigger the pad or the steps', 
   assert.deepEqual(
     notes.map((n) => [n.rule, n.alt, n.v]),
     [[rule.id, true, 64]]
+  )
+})
+
+test('key choices move between hits, leaving silent columns and accents in place', () => {
+  const { rule } = split()
+  const grid = rule.grid
+  grid[2].pick = 'last'
+  grid[3].pick = -1
+  repeat.pick(grid, rule.length, 3, 0, 2)
+  repeat.pick(grid, rule.length, 1, 1, undefined)
+  const accents = grid.map((row) => row.accent)
+  const picks = () => grid.slice(0, 4).map((row) => row.pick)
+
+  assert.deepEqual(picks(), [2, undefined, 'last', -1])
+  repeat.rotate(grid, repeat.lane(rule, 'picks'), -1)
+  assert.deepEqual(picks(), [undefined, 2, 'last', -1])
+  assert.ok(!Object.hasOwn(grid[0], 'pick'))
+  repeat.rotate(grid, repeat.lane(rule, 'notes'), 1)
+  assert.deepEqual(picks(), [-1, undefined, 2, 'last'])
+  assert.deepEqual(
+    grid.map((row) => row.accent),
+    accents
+  )
+
+  grid[5].pick = 'all'
+  repeat.doubleLane(rule, 'notes')
+  assert.deepEqual(
+    grid.slice(4, 8).map((row) => row.pick),
+    picks()
+  )
+  assert.deepEqual(
+    grid.map((row) => row.accent),
+    accents
+  )
+  assert.ok(!Object.hasOwn(grid[5], 'pick'))
+})
+
+test('the held-key choice precedes transposition and survives edits and export', () => {
+  const { p, rule } = split()
+  rule.order = 1
+  rule.grid[0].pick = -1
+  rule.grid[1].pick = 1
+  Object.assign(rule.grid[2], { action: 'hit', pick: 'last' })
+  Object.assign(rule.grid[3], { action: 'hit', pick: 2 })
+  const s = new Session(p)
+  const m = s.byId.get(rule.id)
+  const { notes, run, message } = performance(s.p)
+  const press = (key) => message({ type: 'on', key, v: 93, id: 'k' + key })
+  for (const key of [40, 59, 48]) press(key)
+  run(18001)
+  assert.deepEqual(
+    notes.map((n) => [n.root, n.key]),
+    [
+      [59, 59],
+      [40, 47],
+      [48, 48],
+      [48, 48]
+    ]
+  )
+  const passes = new Map()
+  for (const note of notes) repeat.hear(passes, m, note)
+  const capture = repeat.capture(m, passes.get(m.id))
+  s.edit('Keep pitches', () => repeat.imprint(m, capture))
+  assert.deepEqual(
+    m.grid.slice(0, 4).map((r) => r.pitch),
+    [0, -12, -11, -11]
+  )
+  assert.ok(m.grid.every((r) => !Object.hasOwn(r, 'pick')))
+  s.undo()
+
+  const saved = media.open(media.pack(s.p)).patch
+  assert.deepEqual(saved.mods[0].grid, rule.grid)
+  const chord = saved.mods[0].grid
+  chord[0].pick = 'all'
+  message({ type: 'panel', changes: [{ id: rule.id, key: 'grid', value: chord }] })
+  run(6000)
+  assert.deepEqual(
+    notes.slice(4).map((n) => n.key),
+    [40, 59, 48]
   )
 })

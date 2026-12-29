@@ -6,14 +6,29 @@ import { repeat } from '../model/repeat.js'
 import { editor } from '../workspace/context.js'
 import { drag } from '../workspace/controls.js'
 
+// a dimmed column is a second view of the same step in the shorter cycle.
+export function cells(lane, count, width, make) {
+  for (let i = 0; i < width; i++) {
+    const index = i % count
+    const cell = make(index)
+    cell.dataset.cell = index
+    if (i >= count) {
+      cell.classList.add('cycle-copy')
+      if (!index) cell.classList.add('cycle-start')
+    }
+    lane.append(cell)
+  }
+}
+
 function rotate(m, track, amount) {
   const lane = repeat.lane(m, track)
   editor.session.reshape(m, (grid) => repeat.rotate(grid, lane, amount))
 }
 
 function startHere(m, track, i) {
-  if (!i) return []
-  const item = cmd('Start ' + track + ' here', () => rotate(m, track, -i))
+  const offset = repeat.lane(m, track).slots?.indexOf(i) ?? i
+  if (offset < 1) return []
+  const item = cmd('Start ' + track + ' here', () => rotate(m, track, -offset))
   if (track === 'notes' && !m.accentLength) item.hint = '+ accents'
   return [{ ...item, separate: true }]
 }
@@ -24,6 +39,17 @@ function laneCommands(m, track) {
     { ...cmd('Rotate left', () => rotate(m, track, -1)), hint: '←' },
     { ...cmd('Rotate right', () => rotate(m, track, 1)), hint: '→' }
   ]
+  if (track === 'picks') {
+    items.push(
+      cmd('Follow Keys on all steps', () =>
+        s.reshape(m, (grid) => {
+          for (const step of grid.slice(0, m.length)) delete step.pick
+        })
+      )
+    )
+    return items
+  }
+
   const size = 2 * repeat.lane(m, track).count
   if (size <= limits.repeatSteps)
     items.push(
@@ -40,7 +66,7 @@ function laneCommands(m, track) {
 }
 
 function laneLabel(m, track) {
-  const title = track === 'notes' ? 'Notes' : 'Accents'
+  const title = { notes: 'Notes', picks: 'Pick', accents: 'Accents' }[track]
   const name = title + ' options'
   const open = (_, point) => openCommands(button, name, laneCommands(m, track), point)
   let moved = false

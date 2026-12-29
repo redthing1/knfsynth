@@ -24,7 +24,8 @@ import { addMod, modActions } from '../workspace/actions.js'
 import { get, tint, color, editor } from '../workspace/context.js'
 import { power, choice, number, drag } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
-import { laneLabel, startHere } from './repeat_lanes.js'
+import { pickLane } from './repeat_keys.js'
+import { cells, laneLabel, startHere } from './repeat_lanes.js'
 import { played, arrivals } from './repeat_output.js'
 import { open as viewOpen } from '../workspace/navigation.js'
 import { repeatMidi } from './repeat_midi.js'
@@ -144,20 +145,6 @@ function settings(m) {
     advance,
     field('velocity')
   )
-}
-
-// a dimmed column is a second view of the same step in the shorter cycle.
-function cells(lane, count, width, make) {
-  for (let i = 0; i < width; i++) {
-    const index = i % count
-    const cell = make(index)
-    cell.dataset.cell = index
-    if (i >= count) {
-      cell.classList.add('cycle-copy')
-      if (!index) cell.classList.add('cycle-start')
-    }
-    lane.append(cell)
-  }
 }
 
 function actionLane(m, count, width) {
@@ -281,6 +268,7 @@ function tracks(m, output) {
     output.index = null
     rows = [
       actionLane(m, notes, width),
+      pickLane(m, notes, width),
       values(m, notes, width, 'pitch'),
       values(m, notes, width, 'gate'),
       accentLane(m, levels, width),
@@ -309,6 +297,7 @@ function labels(m, output) {
   return div(
     'repeat-labels',
     row('', laneLabel(m, 'notes'), length),
+    laneLabel(m, 'picks'),
     span('', 'Pitch'),
     span('', 'Gate'),
     row('', laneLabel(m, 'accents'), cycle),
