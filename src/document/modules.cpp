@@ -232,7 +232,7 @@ void side::variants(node_id identity, value alternatives, const player::modulati
     auto sibling = [&](node_id other) {
       const auto it = slots.find(other);
       return is_oscillator(kind) && other != identity && live.part && it != slots.end() &&
-             it->second.part == live.part;
+             it->second.part == live.part && is_source(it->second.kind);
     };
     if (const auto source = reference(get(data, "listen"), true)) {
       const auto it = slots.find(source);
