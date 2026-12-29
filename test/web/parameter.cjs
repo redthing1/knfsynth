@@ -2,6 +2,21 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
 
+test('small fields abbreviate long times and frequencies without rounding the edit', () => {
+  const initial = 1783.1
+  for (const [unit, label] of [
+    ['Hz', '1.78 kHz'],
+    ['ms', '1.78 s']
+  ]) {
+    const p = new Parameter({ name: 'Value', unit, initial, min: -20000, max: 20000 })
+    assert.equal(p.compact(), label)
+    assert.equal(p.parse(label), 1780)
+    assert.equal(p.parse(p.format()), initial)
+    p.set(-12300)
+    assert.equal(p.parse(p.compact()), -12300)
+  }
+})
+
 test('linear, bipolar and logarithmic controls round-trip native values', () => {
   for (const config of [
     { min: 0, max: 1 },

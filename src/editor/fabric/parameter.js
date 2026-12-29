@@ -135,6 +135,15 @@ class Parameter {
     return quantity(Number(v.toFixed(digits)), this)
   }
 
+  // Small fields only. Entry, the readout and assistive text retain precision.
+  compact() {
+    const v = this.value
+    if (this.#formatter || this.options || Math.abs(v) < 100) return this.format()
+    if (this.unit === 'Hz') return freq(Number(v.toPrecision(3)))
+    if (this.unit === 'ms') return ms(Number(v.toPrecision(3)))
+    return this.format()
+  }
+
   secondary(v = this.value, other = this.alternate?.()) {
     if (!other) return this.notes?.format(v) ?? ''
     return Number(other.to(v).toPrecision(4)) + ' ' + other.unit
@@ -157,10 +166,17 @@ class Parameter {
       const value = raw.slice(0, -other.unit.length).trim()
       return value ? other.from(Number(value)) : NaN
     }
-    if (this.unit && raw.endsWith(this.unit)) raw = raw.slice(0, -this.unit.length).trim()
+    let factor = 1
+    if (this.unit === 'Hz' && /khz$/i.test(raw)) {
+      raw = raw.slice(0, -3).trim()
+      factor = 1000
+    } else if (this.unit === 'ms' && /[\d.]\s*s$/i.test(raw)) {
+      raw = raw.slice(0, -1).trim()
+      factor = 1000
+    } else if (this.unit && raw.endsWith(this.unit)) raw = raw.slice(0, -this.unit.length).trim()
     else if (this.singular && raw.endsWith(this.singular))
       raw = raw.slice(0, -this.singular.length).trim()
-    return raw ? Number(raw) : NaN
+    return raw ? Number(raw) * factor : NaN
   }
 
   get value() {
@@ -251,7 +267,9 @@ const fmt = (x, n = 1) => Number(x.toFixed(n)).toString().replace('-', '−')
 const midi = (k) =>
   ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][k % 12] +
   (Math.floor(k / 12) - 1)
-const ms = (x) => (x >= 1000 ? fmt(x / 1000, 2) + ' s' : fmt(x, x < 10 ? 1 : 0) + ' ms')
-const freq = (x) => (x >= 1000 ? fmt(x / 1000, 2) + ' kHz' : fmt(x, x < 100 ? 1 : 0) + ' Hz')
+const ms = (x) =>
+  Math.abs(x) >= 1000 ? fmt(x / 1000, 2) + ' s' : fmt(x, Math.abs(x) < 10 ? 1 : 0) + ' ms'
+const freq = (x) =>
+  Math.abs(x) >= 1000 ? fmt(x / 1000, 2) + ' kHz' : fmt(x, Math.abs(x) < 100 ? 1 : 0) + ' Hz'
 
 export { Parameter, fmt, ms, freq, midi }
