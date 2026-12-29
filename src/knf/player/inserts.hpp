@@ -1,6 +1,7 @@
 #pragma once
 
 #include "knf/dsp/block.hpp"
+#include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/program.hpp"
 
@@ -125,6 +126,9 @@ private:
     ) noexcept {
       dsp::effect_block block{audio, input, io.frames, listen.measure, probe, io.before_amp};
       block.bpm = io.bpm;
+      if (node.sidechain) {
+        block.sidechain = &node.sidechain->audio;
+      }
       if (node.driver && !io.taps.empty()) {
         block.driver = std::span(io.taps[*node.driver]).first(io.frames);
       }
@@ -179,8 +183,11 @@ private:
         if (before) {
           capture(audio);
         }
-        const bool wet =
-            here && listen.outlet == dsp::stereo_block::wet_outlet && stereo_only(spec.kind());
+        const bool preview =
+            here &&
+            ((listen.outlet == dsp::stereo_block::wet_outlet && stereo_only(spec.kind())) ||
+             (listen.outlet == dsp::compressor::detector_outlet &&
+              spec.kind() == module_kind::compressor));
         const bool ring = here && spec.kind() == module_kind::body && listen.outlet &&
                           listen.outlet <= dsp::resonator_state::listen_b;
         if (ring) {
@@ -190,11 +197,11 @@ private:
           }
         }
         dsp::effect_probe probe;
-        if (wet || ring) {
+        if (preview || ring) {
           probe = {listen.outlet, io.tap};
           tapped = true;
         }
-        if (active(node, paths, wet)) {
+        if (active(node, paths, preview)) {
           if (paths.empty()) {
             depth += run(node, audio, {}, probe);
           } else {

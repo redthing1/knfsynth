@@ -298,7 +298,7 @@ double instrument::pitch(const voice& note, double time) const noexcept {
 }
 
 void instrument::begin_interval() noexcept {
-  for (auto& input : loaded->followed) {
+  for (auto& input : loaded->taps) {
     input.publish();
   }
   expire_inputs();
@@ -425,9 +425,6 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
       }
     }
 
-    for (auto& input : loaded->followed) {
-      input.sample(rate, frames);
-    }
     if (!latest && have_tail) {
       controllers.apply(tail, loaded->modulation());
     }
@@ -435,6 +432,9 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     mix.finish(
         loaded->bus, shared(), loaded->output, time.bpm, left.first(frames), right.first(frames)
     );
+    for (auto& input : loaded->taps) {
+      input.finish(rate, frames);
+    }
 
     if (!loaded->repeats.empty()) {
       advance_rules(frames);

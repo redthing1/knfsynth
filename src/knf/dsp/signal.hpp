@@ -73,6 +73,11 @@ inline void smooth(double& value, double target, double amount) noexcept {
   }
 }
 
+// Attack and release times cover 90% of a step.
+inline double response_step(double rate, double ms) noexcept {
+  return 1 - std::exp(-1000 * std::numbers::ln10 / rate / ms);
+}
+
 inline double fraction(double x) noexcept {
   return x - std::floor(x);
 }

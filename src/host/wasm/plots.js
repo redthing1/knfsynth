@@ -339,6 +339,12 @@ export function plots(api) {
       const pair = new Float32Array(buffer, api.follow(n, seconds), 2 * n)
       return { input: pair.subarray(0, n), output: pair.subarray(n) }
     },
+    compression(m, low, high) {
+      bind()
+      set('compressor', m)
+      const count = 121
+      return new Float32Array(buffer, api.compression(count, low, high), count)
+    },
     drive(m) {
       bind()
       set('drive', m)

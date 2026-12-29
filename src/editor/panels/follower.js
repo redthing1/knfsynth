@@ -1,31 +1,20 @@
 import { math } from '../../host/wasm/module.js'
-import { menu } from '../fabric/controls.js'
-import { cmd, div, icon, row, span } from '../fabric/elements.js'
+import { div, icon, row } from '../fabric/elements.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
-import { editor, get, partName, val } from '../workspace/context.js'
+import { get, partName, val } from '../workspace/context.js'
+import { listenInput } from '../workspace/listening.js'
 import { dragAxis, pair } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { openField } from '../workspace/navigation.js'
 
 function input(m) {
   const selected = get(m.listen)
-  const name = selected ? partName(selected) : 'Choose part'
-  const choices = () =>
-    editor.session.p.parts.map((b) => ({
-      ...cmd(partName(b), () => {
-        if (b !== selected)
-          editor.session.edit('Follow ' + partName(b), () => {
-            m.listen = b.id
-          })
-      }),
-      current: b === selected
-    }))
-  const pick = menu('Follow · ' + name, choices, span('', name), 'select', 'down')
   return row(
     'extras follow-input',
-    pick,
-    selected && icon('Show output · ' + name, 'next', () => openField(selected.amp.id, 'level'))
+    listenInput(m),
+    selected &&
+      icon('Show output · ' + partName(selected), 'next', () => openField(selected.amp.id, 'level'))
   )
 }
 

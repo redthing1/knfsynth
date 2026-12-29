@@ -15,6 +15,7 @@ constexpr unsigned ringing_port = cutoff_port + 2;
 constexpr unsigned group_port = ringing_port + 1;
 constexpr unsigned excursion_port = group_port + 3;
 constexpr unsigned damping_port = excursion_port + 2;
+constexpr unsigned compression_port = damping_port + 1;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -173,6 +174,15 @@ void monitor::excursion(node_id id, double low, double high) noexcept {
 void monitor::levels(node_id id, double input, double output) noexcept {
   record(10, id, input);
   record(11, id, output);
+}
+
+void monitor::compression(node_id id, const dsp::compression_meter& meter) noexcept {
+  if (begin(compression_port, id, 4)) {
+    data[end++] = meter.detector;
+    data[end++] = meter.reduction;
+    data[end++] = meter.dry_energy;
+    data[end++] = meter.wet_energy;
+  }
 }
 
 void monitor::ringing(node_id id, const dsp::modal_energy& energy) noexcept {

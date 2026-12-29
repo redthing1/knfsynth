@@ -5,47 +5,52 @@
 namespace knf::player {
 
 bool program::build_listeners() {
-  if (sound.listeners.size() > sound.modulators.size()) {
+  if (sound.listeners.size() > sound.modulators.size() + bus.size()) {
     return false;
   }
 
+  // A single, stable stereo sum feeds every reader of this part.
+  taps.reserve(std::min(sound.listeners.size(), paths.size()));
   std::bitset<limits::modulators> assigned;
   for (const auto& link : sound.listeners) {
-    const auto mod = std::ranges::find(sound.modulators, link.follower, &module_spec::id);
-    if (mod == sound.modulators.end() || mod->kind() != module_kind::follower) {
-      return false;
-    }
-    const auto slot = unsigned(mod - sound.modulators.begin());
-    if (assigned[slot]) {
-      return false;
-    }
-    assigned.set(slot);
-
-    const auto found = std::ranges::find(followed, link.part, &followed_part::part);
-    auto& input = found == followed.end() ? followed.emplace_back(link.part) : *found;
-    input.listeners.emplace_back(*mod, slot);
-  }
-
-  // share one stereo sum per part. only take addresses once the layout is final.
-  for (auto& input : followed) {
     const auto source =
-        std::ranges::find(paths, input.part, [](const path& p) { return p.data.settings.id; });
-    if (source == paths.end()) {
+        std::ranges::find(paths, link.part, [](const path& p) { return p.data.settings.id; });
+    const auto receiver = index.find(link.listener);
+    if (source == paths.end() || receiver == index.end()) {
       return false;
     }
-    source->follower_tap = &input.audio;
+    if (!source->tap) {
+      source->tap = &taps.emplace_back(link.part);
+    }
+
+    const auto& node = receiver->second;
+    if (node.module->kind() == module_kind::compressor) {
+      if (node.processor->sidechain) {
+        return false;
+      }
+      node.processor->sidechain = source->tap;
+    } else if (node.module->kind() == module_kind::follower) {
+      const auto slot = unsigned(node.module - sound.modulators.data());
+      if (assigned[slot]) {
+        return false;
+      }
+      assigned.set(slot);
+      source->tap->listeners.emplace_back(*node.module, slot);
+    } else {
+      return false;
+    }
   }
   return true;
 }
 
 void program::reset_listeners(const program* previous) noexcept {
-  std::span<const followed_part> prior;
+  std::span<const part_tap> prior;
   if (previous) {
     prior = previous->listened_parts();
   }
-  for (auto& input : followed) {
-    const auto part = std::ranges::find(prior, input.part, &followed_part::part);
-    std::span<const followed_part::reading> listeners;
+  for (auto& input : taps) {
+    const auto part = std::ranges::find(prior, input.part, &part_tap::part);
+    std::span<const part_tap::reading> listeners;
     if (part != prior.end()) {
       listeners = part->listeners;
     }
@@ -64,7 +69,7 @@ void program::reset_listeners(const program* previous) noexcept {
   }
 }
 
-void followed_part::publish() noexcept {
+void part_tap::publish() noexcept {
   // hold the preceding interval's peak for every note, even when listening
   // to the part being modulated or rendering in short host buffers.
   for (auto& listener : listeners) {
@@ -73,7 +78,11 @@ void followed_part::publish() noexcept {
   }
 }
 
-void followed_part::sample(double rate, unsigned frames) noexcept {
+void part_tap::finish(double rate, unsigned frames) noexcept {
+  if (listeners.empty()) {
+    audio.clear(frames);
+    return;
+  }
   // all detectors share the same full-wave signal. keep antiphase
   // channels audible to the detector by taking the larger magnitude.
   float peak = 0;

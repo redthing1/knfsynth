@@ -154,6 +154,7 @@ function moduleActions(m) {
   }
   const list = []
   if (stereoEffects.includes(m.kind)) list.push(listenTo('wet'))
+  if (m.kind === 'compressor') list.push(listenTo('detector'))
   list.push(
     listenTo(),
     ...(hasBand(m) ? [listenTo('rest'), listenTo('band')] : []),

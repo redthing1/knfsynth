@@ -16,6 +16,8 @@ struct filter_slot;
 struct resonator_state;
 struct modal_energy;
 class chorus;
+class compressor;
+struct compression_meter;
 class delay;
 class room;
 class string_state;
@@ -57,6 +59,7 @@ struct effect_block {
   bool before_amp{};
   std::span<const float> driver{};
   double bpm{};
+  const dsp::stereo* sidechain{};
 
   std::span<float> samples(unsigned channel) const noexcept {
     return {audio[channel]->data(), frames};
@@ -64,7 +67,7 @@ struct effect_block {
 
   stereo_block stereo() const noexcept {
     stereo_block result{samples(0), samples(1)};
-    if (probe.outlet == stereo_block::wet_outlet) {
+    if (probe.outlet) {
       result.tap = {probe.channel(0, frames), probe.channel(1, frames)};
     }
     return result;
@@ -81,6 +84,7 @@ class effect {
       pair<return_gain>,
       string_state,
       chorus,
+      compressor,
       delay,
       room>
       states;
@@ -101,6 +105,7 @@ public:
       unsigned slot, module_view, double key, double rate, const effect_block&
   ) noexcept;
   input_range take_drive(unsigned slot) noexcept;
+  compression_meter take_compression(unsigned slot) noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;
   modal_energy ringing(unsigned slot) const noexcept;

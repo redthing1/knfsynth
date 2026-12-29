@@ -2,6 +2,7 @@
 #include "host/wasm/waveform.hpp"
 #include "knf/dsp/contour.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/effect.hpp"
@@ -355,6 +356,18 @@ const float* follow(unsigned samples, double seconds) KNF_EXPORT(follow) {
     const double x = i >= samples / 16 && i < samples * 5 / 16 ? 0.3 : 0;
     wave.buffer[i] = float(x);
     wave.buffer[i + samples] = float(detector.step(x));
+  }
+  return wave.buffer.data();
+}
+
+const float* compression(unsigned samples, double low, double high) KNF_EXPORT(compression) {
+  if (samples < 2 || samples > wave.buffer.size()) {
+    return nullptr;
+  }
+  const dsp::compression_curve curve(read(module_kind::compressor));
+  for (unsigned i = 0; i < samples; ++i) {
+    const double input = low + (high - low) * i / (samples - 1);
+    wave.buffer[i] = float(input - curve.reduction(input));
   }
   return wave.buffer.data();
 }

@@ -232,6 +232,14 @@ void side::variants(
       return is_oscillator(kind) && other != identity && live.part && it != slots.end() &&
              it->second.part == live.part;
     };
+    if (const auto source = reference(get(data, "listen"), true)) {
+      const auto it = slots.find(source);
+      check(
+          kind == module_kind::compressor && !live.part && it != slots.end() &&
+              it->second.kind == module_kind::part,
+          "Invalid saved detector input"
+      );
+    }
     if (const auto driver = reference(get(data, "driver"), true)) {
       const auto it = slots.find(driver);
       check(

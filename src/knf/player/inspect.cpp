@@ -44,6 +44,8 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     if (range.low < 0 || range.high > 0) {
       sink.excursion(spec.id, range.low, range.high);
     }
+  } else if (spec.kind() == module_kind::compressor) {
+    sink.compression(spec.id, read(&dsp::effect::take_compression));
   } else if (is_filter(spec.kind())) {
     sink.filter(spec.id, read(&dsp::effect::take_filter));
   }
@@ -182,7 +184,7 @@ snapshot instrument::read_meters(meter_sink& sink, node_id pad) noexcept {
       }
     }
     report_shared(loaded->output);
-    for (auto& input : loaded->followed) {
+    for (auto& input : loaded->taps) {
       for (auto& listener : input.listeners) {
         const bool active = listener.settings.base.on();
         const auto in = std::exchange(listener.state.input_peak, 0.);

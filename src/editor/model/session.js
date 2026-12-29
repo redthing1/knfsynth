@@ -1,4 +1,4 @@
-import { fields, shapes, labels } from '../../knf/patch/catalog.js'
+import { fields, shapes, labels, oscillator } from '../../knf/patch/catalog.js'
 import { math } from '../../host/wasm/module.js'
 import { Parameter, scaledUnit } from '../fabric/parameter.js'
 import { notes } from './notes.js'
@@ -532,7 +532,7 @@ class Session {
     const p = new Parameter({
       ...def,
       ...beatSettings(this, m, k),
-      ...(k === 'ratio' ? ratioEntry : {}),
+      ...(def === oscillator.ratio ? ratioEntry : {}),
       alternate: this.alternateUnits(m, k, def.unit),
       notes: def.logPitch || (m.kind === 'formant' && k === 'centre') ? notes : undefined,
       initial: read(this.p, m, k, scope),

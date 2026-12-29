@@ -48,6 +48,7 @@ import { tableLink } from './table/frames.js'
 import { envelope } from './envelope.js'
 import { scanDials, fieldDisplay } from './field.js'
 import { chart } from './graph.js'
+import { compressor } from './compressor.js'
 import { filterBody } from './filter/editor.js'
 import { responseButton } from './filter/path.js'
 import { sourceStrip } from './source_strip.js'
@@ -166,7 +167,8 @@ function cap(m, big, pages, homePath) {
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
   if (m.kind === 'echo') n.append(beatMenu(m))
   if (m.kind === 'body') n.append(pages.tab)
-  if (m.kind === 'drive' || m.kind === 'chorus') n.append(choice(m, 'type', { arrows: false }))
+  if (['drive', 'compressor', 'chorus'].includes(m.kind))
+    n.append(choice(m, 'type', { arrows: false }))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
     const more = short(
@@ -298,6 +300,8 @@ function dials(m, big) {
         : ['tune', 'decay', 'damp', 'mix']
     case 'drive':
       return ['drive', 'tilt', 'tone', 'trim', 'mix']
+    case 'compressor':
+      return ['threshold', 'ratio', 'a', 'r', 'mix', 'trim']
     case 'room':
       return ['size', 'decay', 'damp', 'mix']
     case 'chorus':
@@ -308,6 +312,7 @@ function dials(m, big) {
 }
 
 function moduleBody(m, big) {
+  if (m.kind === 'compressor') return compressor(m)
   if (m.kind === 'amp') return envelope.controls(m, big)
   if (filterEngines.includes(m.kind)) return filterBody(m, big)
   if (m.kind === 'contact') return contactBody(m, big)

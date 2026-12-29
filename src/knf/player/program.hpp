@@ -82,6 +82,7 @@ struct insert {
   unsigned input_offset{};
   bool additive{};
   std::optional<unsigned> driver;
+  const part_tap* sidechain{};
 
   struct power {
     // start a new note at its chosen setting. only live switches need a fade.
@@ -158,7 +159,7 @@ struct part_timing {
 struct path {
   const part& data;
   repeat_rule* rule{};
-  dsp::stereo* follower_tap{};
+  part_tap* tap{};
   unsigned destination{};
   unsigned outputs{};
   std::vector<feed> sends;
@@ -233,7 +234,7 @@ class program {
   std::map<node_id, entry> index;
   std::unique_ptr<dsp::table_workspace> scans;
   std::vector<path> paths;
-  std::vector<followed_part> followed;
+  std::vector<part_tap> taps;
   std::vector<repeat_rule> repeats;
   input_layout inputs;
   std::vector<insert> bus;
@@ -279,8 +280,8 @@ public:
     return repeats;
   }
 
-  std::span<const followed_part> listened_parts() const noexcept {
-    return followed;
+  std::span<const part_tap> listened_parts() const noexcept {
+    return taps;
   }
 
   const module_spec* find(node_id) const noexcept;

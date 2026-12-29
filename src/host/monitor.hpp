@@ -41,6 +41,7 @@ class monitor : public player::note_listener, private player::meter_sink {
   void variation(node_id, unsigned step, unsigned held) noexcept override;
   void excursion(node_id, double low, double high) noexcept override;
   void levels(node_id, double input, double output) noexcept override;
+  void compression(node_id, const dsp::compression_meter&) noexcept override;
   void filter(node_id, const dsp::filter_peaks&) noexcept override;
   void ringing(node_id, const dsp::modal_energy&) noexcept override;
 

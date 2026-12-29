@@ -63,8 +63,9 @@ void side::read_pads(value data, patch& sound) {
   });
 }
 
-void side::inserts(value data, insert_chain& chain, unsigned limit, const part* owner) {
+void side::inserts(value data, patch& sound, part* owner) {
   const auto pad = owner ? owner->pad : 0;
+  unsigned limit = owner ? limits::chain : limits::bus;
   // count the whole tree against one chain budget, including the returns.
   const auto read = [&](const auto& self, value rows, insert_chain& output) -> void {
     list(rows, limit, "Invalid inserts", [&](value item) {
@@ -74,6 +75,9 @@ void side::inserts(value data, insert_chain& chain, unsigned limit, const part* 
       --limit;
       auto& stage = output.emplace_back(module(item, pad));
       stage.driver = reference(get(item, "driver"), true);
+      if (auto source = get(item, "listen")) {
+        sound.listeners.push_back({stage.module.id, reference(source)});
+      }
       if (!error && owner) {
         slots.at(stage.module.id).part = owner->settings.id;
       }
@@ -92,7 +96,7 @@ void side::inserts(value data, insert_chain& chain, unsigned limit, const part* 
       }
     });
   };
-  read(read, data, chain);
+  read(read, data, owner ? owner->inserts : sound.inserts);
 }
 
 void side::layers(value data, patch& sound) {
@@ -133,7 +137,7 @@ void side::layers(value data, patch& sound) {
         slots.at(layer.sources.back().module.id).part = layer.settings.id;
       }
     });
-    inserts(get(row, "fx"), layer.inserts, limits::chain, &layer);
+    inserts(get(row, "fx"), sound, &layer);
     if (const auto before = get(row, "preAmp")) {
       layer.pre_amp = integer(before, limits::chain, "Invalid amp position");
     }
@@ -154,7 +158,7 @@ void side::layers(value data, patch& sound) {
   });
   check(used == pads, "Invalid pad without parts");
 
-  inserts(get(data, "bus"), sound.inserts, limits::bus);
+  inserts(get(data, "bus"), sound);
   sound.output = module(get(data, "main"));
 }
 
@@ -163,7 +167,6 @@ void side::modulations(value data, patch& sound) {
     check(includes(catalog::colors, string(get(item, "color"))), "Invalid modulator");
     const auto& source = sound.modulators.emplace_back(module(item));
     if (auto part = get(item, "listen")) {
-      check(source.kind() == module_kind::follower, "Only a follower can listen to a part");
       sound.listeners.push_back({source.id, reference(part)});
     }
   });

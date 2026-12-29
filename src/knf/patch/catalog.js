@@ -742,6 +742,25 @@ const defs = {
     a: time('Attack', 3, 500),
     r: time('Release', 125, 4000, 1),
     sense: { ...db('Sense', 6, -24, 36), hint: 'Raise to follow quieter sounds' }
+  },
+  compressor: {
+    on: toggle,
+    type: choice('Release mode', ['Fixed', 'Adaptive'], 1),
+    threshold: db('Threshold', -18, -54, 0),
+    ratio: number('Ratio', 3, 1, 20, ':1', 19, {
+      log: true,
+      digits: 2,
+      stops: [1, 1.5, 2, 3, 4, 6, 8, 12, 20],
+      format: (v) => Number(v.toFixed(2)) + ':1'
+    }),
+    a: { ...time('Attack', 10, 120), span: 120 },
+    r: time('Release', 120, 2000, 10),
+    cut: number('Low cut', 40, 0, 600, 'Hz', 600, {
+      centerScale: 40,
+      hint: 'Filter the detector only'
+    }),
+    mix: range('Mix', 100),
+    trim: db('Trim', 0, -12, 18)
   }
 }
 const labels = {
@@ -764,6 +783,7 @@ const labels = {
   body: 'Resonator',
   string: 'String',
   drive: 'Drive',
+  compressor: 'Compressor',
   chorus: 'Chorus',
   room: 'Room',
   parallel: 'Parallel',
@@ -920,7 +940,7 @@ const shapes = {
 const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive']
-const stereoEffects = ['chorus', 'echo', 'room']
+const stereoEffects = ['compressor', 'chorus', 'echo', 'room']
 const effects = [...voiceEffects, ...stereoEffects]
 const effectsFor = (part) => (part ? voiceEffects : effects)
 // Reusing a definition object declares a common parameter. Identical

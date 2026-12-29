@@ -6,7 +6,7 @@
 
 namespace knf::player {
 
-struct followed_part {
+struct part_tap {
   struct envelope {
     dsp::follower detector;
     double pending{}, value{}, input_peak{}, output_peak{};
@@ -22,10 +22,10 @@ struct followed_part {
   dsp::stereo audio{};
   std::vector<reading> listeners;
 
-  explicit followed_part(node_id id) : part(id) {}
+  explicit part_tap(node_id id) : part(id) {}
 
   void publish() noexcept;
-  void sample(double rate, unsigned frames) noexcept;
+  void finish(double rate, unsigned frames) noexcept;
 };
 
 } // namespace knf::player

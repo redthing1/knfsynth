@@ -1,0 +1,67 @@
+.rack-strip > .module.compressor {
+  flex-basis: 330px;
+}
+.knf .compressor .compression-plots {
+  width: 100%;
+  flex: 1;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 54px;
+}
+.compression-plots .compression-curve {
+  flex: 2;
+  --grid-x: 25%;
+}
+.compression-curve .detector-level {
+  background: var(--knf-signal);
+  border-color: var(--knf-panel);
+}
+.compression-plots .compression-history {
+  flex: 3;
+}
+.compression-history .detector-fill {
+  fill: var(--knf-blue);
+  stroke: none;
+  opacity: .38;
+}
+.compression-history .legend {
+  color: var(--knf-label);
+  left: auto;
+  right: 3px;
+}
+.knf .compression-input {
+  width: 100%;
+  flex: none;
+  gap: 5px;
+  --knf-button: 19px;
+}
+.compression-input .key-label {
+  font-weight: 570;
+  font-size: 10.5px;
+  color: var(--knf-muted);
+}
+.knf .compression-input .select {
+  height: var(--knf-button);
+  padding: 0 4px 0 17px;
+}
+.knf .compression-input .select .kf-icon {
+  left: 4px;
+}
+.compression-input .select span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.knf .compression-input .pair {
+  margin-inline: 5px;
+}
+.knf .compression-input .kf-number {
+  --knf-number-width: 48px;
+}
+@container (width < 327px) {
+  .compression-input .key-label {
+    display: none;
+  }
+  .knf .compression-input .pair {
+    margin-inline: 0;
+  }
+}

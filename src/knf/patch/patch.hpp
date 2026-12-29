@@ -66,7 +66,7 @@ struct route {
 };
 
 struct part_listener {
-  node_id follower{}, part{};
+  node_id listener{}, part{};
 };
 
 struct patch {

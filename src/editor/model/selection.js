@@ -96,9 +96,11 @@ function restoreSelection(p, bundle, pad, share = false) {
     for (const [scope, fields] of Object.entries(old)) restore(v.locals, scope.slice(-1), fields)
   }
   for (const model of [...nodes, ...saved]) {
-    if (!model.driver) continue
-    if (ids.has(model.driver)) model.driver = ids.get(model.driver)
-    else if (!share) delete model.driver
+    for (const key of ['driver', 'listen']) {
+      if (!model[key]) continue
+      if (ids.has(model[key])) model[key] = ids.get(model[key])
+      else if (!share) delete model[key]
+    }
   }
   const sources = data.sources || data.drivers || (data.parts || []).flatMap((b) => b.sources)
   for (const s of [...sources, ...saved]) {

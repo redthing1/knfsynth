@@ -34,7 +34,7 @@ export function clean(p, previousEngine) {
   outputs(p)
   const known = new Map(modules(p).map((m) => [m.id, m]))
   const src = new Set([...p.mods, ...fixed].map((m) => m.id))
-  for (const m of p.mods) {
+  for (const m of known.values()) {
     if (m.listen && known.get(m.listen)?.kind !== 'part') delete m.listen
   }
   for (const b of p.parts) {
@@ -64,6 +64,7 @@ export function clean(p, previousEngine) {
   const saved = new Set()
   for (const m of known.values())
     for (const v of Object.values(m.variants || {})) {
+      if (v.listen && known.get(v.listen)?.kind !== 'part') delete v.listen
       v.parked = v.parked.filter(connected)
       for (const r of v.parked) saved.add(r.id)
       for (const fields of Object.values(v.locals))

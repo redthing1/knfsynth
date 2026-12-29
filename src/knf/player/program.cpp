@@ -161,7 +161,7 @@ bool program::build() {
     }
   }
 
-  if (!build_listeners() || !build_chain(sound.inserts)) {
+  if (!build_chain(sound.inserts) || !build_listeners()) {
     return false;
   }
 

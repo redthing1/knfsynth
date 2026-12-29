@@ -1,5 +1,6 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/chorus.hpp"
+#include "knf/dsp/effects/compressor.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/filter.hpp"
@@ -90,6 +91,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<filter_slot>(count);
   } else if (kind == module_kind::chorus) {
     states.prepare<chorus>(count);
+  } else if (kind == module_kind::compressor) {
+    states.prepare<compressor>(count);
   } else if (kind == module_kind::echo) {
     states.prepare<delay>(count);
   } else if (kind == module_kind::room) {
@@ -172,6 +175,15 @@ void effect::process(
           sides[ch].combine(m, rate, block.samples(ch), source, block.measure);
         }
       },
+      [&](compressor& comp) {
+        comp.run(
+            m,
+            rate,
+            block.stereo(),
+            block.sidechain,
+            block.probe.outlet == compressor::detector_outlet
+        );
+      },
       [&](delay& line) { line.run(m, rate, block.bpm, block.stereo()); },
       [&](auto& stereo) { stereo.run(m, rate, block.stereo()); }
   );
@@ -183,6 +195,10 @@ input_range effect::take_drive(unsigned slot) noexcept {
     input.include(std::exchange(shaper.range, {}));
   }
   return input;
+}
+
+compression_meter effect::take_compression(unsigned slot) noexcept {
+  return states.get<compressor>(slot).take_meter();
 }
 
 return_peaks effect::take_return(unsigned slot) noexcept {
