@@ -105,6 +105,7 @@ function monitor(nodeIds, announce) {
       accents = {},
       timing = {},
       levels = {},
+      excursion = {},
       ringing = {},
       controls = {}
     const groups = [null, cursor, loss, x, locks, steps, accents]
@@ -145,6 +146,8 @@ function monitor(nodeIds, announce) {
       else if (type === scanPort + 11) (scan[key] ??= {}).groupSeek = value
       else if (type === scanPort + 12) scan[key].groupRow = value
       else if (type === scanPort + 13) scan[key].groupHome = value
+      else if (type === scanPort + 14) excursion[key] = { low: value }
+      else if (type === scanPort + 15) excursion[key].high = value
       else if (type >= 16) (controls[key] ??= [])[type - 16] = value
       else groups[type][key] = value
     }
@@ -166,6 +169,7 @@ function monitor(nodeIds, announce) {
       loss,
       cells,
       levels,
+      excursion,
       ringing,
       step,
       count,

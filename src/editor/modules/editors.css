@@ -463,6 +463,10 @@
   stroke-width: 1.15;
   stroke: color-mix(in srgb, var(--knf-label) 56%, transparent);
 }
+.plot.transfer .played {
+  stroke: var(--knf-signal);
+  stroke-width: 2;
+}
 .plot .motion-line {
   stroke: var(--knf-blue);
   opacity: 0.8;

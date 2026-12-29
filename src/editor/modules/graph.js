@@ -9,6 +9,7 @@ import { drag, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { read as viewRead } from '../workspace/readout.js'
 import { bankOverview } from './partials/overview.js'
+import { transfer } from './drive.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
 import { stringBody } from './string.js'
@@ -159,29 +160,6 @@ function mapping(m) {
         set('start', v.start + dx)
         set('end', v.end + dx)
       } else set(v.key, Math.round(domain(q.x)))
-    }
-  )
-  return g
-}
-
-function transfer(m) {
-  const g = canvas('Drag to change input and mix', 'bipolar')
-  const line = g.trace()
-  live(g, () =>
-    line(
-      curve(
-        258,
-        (t) => 0.5 - 0.39 * math.drive(val(m, 'type'), (t * 2 - 1) * math.db(val(m, 'drive')))
-      )
-    )
-  )
-  drag(
-    g,
-    'Drive and mix',
-    () => true,
-    (q) => {
-      editor.session.update(m, 'drive', q.x * 36)
-      editor.session.update(m, 'mix', 100 * (1 - q.y))
     }
   )
   return g

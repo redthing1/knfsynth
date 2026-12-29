@@ -157,7 +157,14 @@ void effect::process(
         string.run(m, key, rate, block.samples(0), right);
       },
       [&](pair<drive_state>& sides) {
-        each(sides, [&](auto& shaper, auto audio) { shaper.run(m, rate, audio); });
+        each(sides, [&](auto& shaper, auto audio) {
+          if (block.measure) {
+            shaper.measure(audio);
+          } else {
+            shaper.range = {};
+          }
+          shaper.run(m, rate, audio);
+        });
       },
       [&](pair<return_gain>& sides) {
         for (unsigned ch = 0; ch < block.audio.size(); ++ch) {
@@ -168,6 +175,14 @@ void effect::process(
       [&](delay& line) { line.run(m, rate, block.bpm, block.stereo()); },
       [&](auto& stereo) { stereo.run(m, rate, block.stereo()); }
   );
+}
+
+input_range effect::take_drive(unsigned slot) noexcept {
+  input_range input;
+  for (auto& shaper : states.get<pair<drive_state>>(slot)) {
+    input.include(std::exchange(shaper.range, {}));
+  }
+  return input;
 }
 
 return_peaks effect::take_return(unsigned slot) noexcept {

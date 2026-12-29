@@ -10,6 +10,7 @@
 namespace knf::dsp {
 
 struct drive_state;
+struct input_range;
 struct filter_peaks;
 struct filter_slot;
 struct resonator_state;
@@ -99,6 +100,7 @@ public:
   void process(
       unsigned slot, module_view, double key, double rate, const effect_block&
   ) noexcept;
+  input_range take_drive(unsigned slot) noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   filter_peaks take_filter(unsigned slot) noexcept;
   modal_energy ringing(unsigned slot) const noexcept;

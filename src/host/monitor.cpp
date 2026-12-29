@@ -12,6 +12,7 @@ constexpr unsigned held_port = scan_port + 7;
 constexpr unsigned cutoff_port = held_port + 1;
 constexpr unsigned ringing_port = cutoff_port + 2;
 constexpr unsigned group_port = ringing_port + 1;
+constexpr unsigned excursion_port = group_port + 3;
 } // namespace
 
 void monitor::append(strike_record record) noexcept {
@@ -133,6 +134,11 @@ void monitor::cursor(node_id id, double value) noexcept {
 void monitor::variation(node_id id, unsigned step, unsigned held) noexcept {
   record(5, id, step);
   record(held_port, id, held);
+}
+
+void monitor::excursion(node_id id, double low, double high) noexcept {
+  record(excursion_port, id, low);
+  record(excursion_port + 1, id, high);
 }
 
 void monitor::levels(node_id id, double input, double output) noexcept {

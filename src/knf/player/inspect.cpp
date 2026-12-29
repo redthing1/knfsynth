@@ -1,3 +1,4 @@
+#include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/resonance.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/player/instrument.hpp"
@@ -17,35 +18,33 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     sink.ringing(spec.id, node.processor.ringing(slot));
     return;
   }
-  const bool lane = spec.kind() == module_kind::lane;
-  if (!lane && !is_filter(spec.kind())) {
-    return;
-  }
 
   // drain both stereo histories. a solo switch should never bring back
   // peaks collected while that mix was inaudible.
-  const unsigned start = shared ? 0 : slot;
-  const unsigned end = shared ? node.processor.size() : slot + 1;
-  dsp::return_peaks peaks;
-  dsp::filter_peaks loss;
-  for (unsigned i = start; i < end; ++i) {
-    const bool heard = i == slot;
-    if (lane) {
-      const auto side = node.processor.take_return(i);
-      if (heard) {
-        peaks.include(side.input, side.output);
-      }
-    } else {
-      const auto peak = node.processor.take_filter(i);
-      if (heard) {
-        loss.include(peak);
+  const auto read = [&](auto take) {
+    auto& processor = node.processor;
+    if (shared) {
+      for (unsigned i = 0; i < processor.size(); ++i) {
+        if (i != slot) {
+          (processor.*take)(i);
+        }
       }
     }
-  }
-  if (!lane) {
-    sink.filter(spec.id, loss);
-  } else if (peaks.input > 0) {
-    sink.levels(spec.id, peaks.input, peaks.output);
+    return (processor.*take)(slot);
+  };
+
+  if (spec.kind() == module_kind::lane) {
+    const auto peaks = read(&dsp::effect::take_return);
+    if (peaks.input > 0) {
+      sink.levels(spec.id, peaks.input, peaks.output);
+    }
+  } else if (spec.kind() == module_kind::drive) {
+    const auto range = read(&dsp::effect::take_drive);
+    if (range.low < 0 || range.high > 0) {
+      sink.excursion(spec.id, range.low, range.high);
+    }
+  } else if (is_filter(spec.kind())) {
+    sink.filter(spec.id, read(&dsp::effect::take_filter));
   }
 }
 

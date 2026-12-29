@@ -146,6 +146,20 @@ void check_drive(int type) {
   auto m = defaults(module_kind::drive);
   m[param::type] = type;
   m[param::drive] = 18;
+
+  // the transfer includes the dry path and trim. both polarities must agree
+  // with the processor once the signal has settled.
+  std::array<float, 17> curve{};
+  drive_transfer(m, curve);
+  CHECK(curve[8] == 0);
+  for (const unsigned i : {7u, 9u, 14u}) {
+    std::array<float, 1024> held{};
+    held.fill(float(i) / 8 - 1);
+    drive_state drive;
+    drive.run(m, 48000, held);
+    CHECK(std::abs(held.back() - curve[i]) < .005);
+  }
+
   m[param::tone] = 13500;
   m[param::mix] = 100;
   drive_state drive;
@@ -646,7 +660,6 @@ void check_chorus() {
 
 void check_effects() {
   for (int type = 0; type < 4; ++type) {
-    CHECK(saturate(type, 0) == 0);
     check_drive(type);
   }
 

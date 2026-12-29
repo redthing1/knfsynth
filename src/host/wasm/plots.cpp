@@ -338,8 +338,12 @@ const double* echo(double bpm) KNF_EXPORT(echo) {
   return result.data();
 }
 
-double drive(int type, double value) KNF_EXPORT(drive) {
-  return dsp::saturate(type, value);
+const float* drive(unsigned samples) KNF_EXPORT(drive) {
+  if (samples < 2 || samples > wave.buffer.size()) {
+    return nullptr;
+  }
+  dsp::drive_transfer(read(module_kind::drive), std::span(wave.buffer).first(samples));
+  return wave.buffer.data();
 }
 
 double* mode_input(unsigned axis) KNF_EXPORT(mode_input) {

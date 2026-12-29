@@ -329,7 +329,11 @@ export function plots(api) {
     frac: api.frac,
     damping: (v, fullCut) => api.damping(v, fullCut),
     touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
-    drive: api.drive,
+    drive(m) {
+      bind()
+      set('drive', m)
+      return new Float32Array(buffer, api.drive(waveSamples), waveSamples)
+    },
     gate: (length, release, held, onset, duration = defs.amp.duration.initial) =>
       api.gate_length(length, release, held, onset, duration),
     protect: api.protect,

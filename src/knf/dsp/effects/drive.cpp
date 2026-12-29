@@ -34,23 +34,52 @@ double shape(int type, signal::sample_curve p) noexcept {
   }
 }
 
+struct drive_curve {
+  int type;
+  double input, output, mix;
+
+  explicit drive_curve(const control_values& m) noexcept
+      : type(int(m.type())), input(signal::gain(m.drive())), output(signal::gain(m.trim())),
+        mix(m.mix() * .01) {}
+
+  double wet(signal::sample_curve p) const noexcept {
+    return shape(type, {input * p.value, input * p.slope, input * p.curvature});
+  }
+
+  double blend(double dry, double shaped) const noexcept {
+    return dry + mix * (shaped * output - dry);
+  }
+};
+
 } // namespace
 
-double saturate(int type, double x) noexcept {
-  return shape(type, {x, 0, 0});
-}
-
-void drive_state::run(const control_values& m, double rate, std::span<float> audio) noexcept {
-  const double mix = m.mix() * .01;
-  if (!mix && converter.dry()) {
+void drive_transfer(const control_values& m, std::span<float> output) noexcept {
+  if (output.size() < 2) {
     return;
   }
 
-  const double input = signal::gain(m.drive());
-  const double output = signal::gain(m.trim());
+  // the static response has no slew. the tone pole settles to the shaped value.
+  const drive_curve curve(m);
+  for (std::size_t i = 0; i < output.size(); ++i) {
+    const double x = 2. * i / (output.size() - 1) - 1;
+    output[i] = float(curve.blend(x, curve.wet({x, 0, 0})));
+  }
+}
+
+void drive_state::measure(std::span<const float> input) noexcept {
+  for (const float value : input) {
+    range.include({value, value});
+  }
+}
+
+void drive_state::run(const control_values& m, double rate, std::span<float> audio) noexcept {
+  if (!m.mix() && converter.dry()) {
+    return;
+  }
+
+  const drive_curve curve(m);
   const double coefficient = 1 - std::exp(-signal::tau * m.tone() / rate);
   const double step = signal::switch_step(rate);
-  const int type = int(m.type());
 
   // one tone history per phase keeps the original host rate pole.
   // mixing before decimation gives both paths the same phase shift.
@@ -58,13 +87,11 @@ void drive_state::run(const control_values& m, double rate, std::span<float> aud
     const auto points = converter.up(sample);
     oversampler_4x::frame frame;
     for (unsigned i = 0; i < frame.size(); ++i) {
-      const auto [x, slope, bend] = points[i];
-      const double wet = shape(type, {x * input, slope * input, bend * input});
-      low[i] += coefficient * (wet - low[i]);
-      frame[i] = x + mix * (low[i] * output - x);
+      low[i] += coefficient * (curve.wet(points[i]) - low[i]);
+      frame[i] = curve.blend(points[i].value, low[i]);
     }
-    sample = float(converter.finish(sample, frame, mix > 0, step));
-    if (!mix && converter.dry()) {
+    sample = float(converter.finish(sample, frame, curve.mix > 0, step));
+    if (!curve.mix && converter.dry()) {
       converter.retire();
       low = {};
       return;
