@@ -1,14 +1,27 @@
+import { available } from '../model/assignment.js'
 import { blockedSources } from '../model/movements.js'
+import { address, spec, targetTypes, title } from '../model/patch.js'
 import { $ } from '../fabric/elements.js'
 import { editor, get, tint } from './context.js'
 import { insertDrop } from './insert_actions.js'
 
-function modulationDrop(source, target) {
-  const element = target?.closest('[data-target]')
+function modulationDrop(source, target, point) {
+  const element = target?.closest('[data-target],.plot')
   if (!element) return
-  const [to] = element.dataset.target.split('.')
-  if (blockedSources(editor.session.p, get(to)).has(source.id)) return
-  return { element, commit: () => editor.redraw.routes(element, source.id) }
+  const field = element.fieldAt?.({ x: point.clientX, y: point.clientY })
+  const path = element.dataset.target ?? (field?.node && address(field.node, field.key))
+  if (!path) return
+
+  const [to, key] = path.split('.')
+  const m = get(to)
+  const s = editor.session
+  if (!targetTypes.has(m?.kind) || !spec(s.p, m, key)?.span || !available(s, m, key)) return
+  if (blockedSources(s.p, m).has(source.id)) return
+  return {
+    element,
+    label: source.name + ' → ' + title(s.p, m, key),
+    commit: () => editor.redraw.routes(element, source.id, path)
+  }
 }
 
 function edgeOf(target, x, y) {
@@ -38,6 +51,7 @@ export function dragNode(start) {
   if (!handle) return
   const mod = !!handle.dataset.source
   const node = get(handle.dataset.source || handle.dataset.insert)
+  if (!node) return
   const find = mod ? modulationDrop : insertDrop
   const mode = mod ? 'assigning' : 'routing'
   const root = $('#instrument')
@@ -112,17 +126,28 @@ export function dragNode(start) {
       capture: true,
       signal: AbortSignal.timeout(150)
     })
-    if (event.type === 'pointerup' && get(node.id) === node && drop?.element.isConnected)
-      drop.commit()
+    if (event.type !== 'pointerup' || get(node.id) !== node || !drop?.element.isConnected) return
+    if (mod) {
+      // a redraw must not redirect the drag to a different control.
+      const target = document.elementFromPoint(event.clientX, event.clientY)
+      if (!handle.isConnected || !drop.element.contains(target)) return
+      drop = modulationDrop(node, target, event)
+    }
+    drop?.commit()
   }
   window.addEventListener('pointermove', move, options)
+  const capture = { ...options, capture: true }
+  if (mod) window.addEventListener('scroll', () => moving && aim(), capture)
   for (const name of ['pointerup', 'pointercancel', 'blur'])
     window.addEventListener(name, end, options)
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key === 'Escape') end(event)
+      if (event.key !== 'Escape' || !moving) return
+      event.preventDefault()
+      if (handle.hasPointerCapture(start.pointerId)) handle.releasePointerCapture(start.pointerId)
+      end(event)
     },
-    options
+    capture
   )
 }

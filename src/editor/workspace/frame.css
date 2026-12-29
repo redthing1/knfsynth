@@ -550,6 +550,8 @@ body {
 #drag {
   position: fixed;
   z-index: 9;
+  width: max-content;
+  max-width: 94vw;
   color: var(--knf-focus);
   background: var(--knf-canvas);
   box-shadow: var(--knf-popup-shadow);
@@ -563,8 +565,6 @@ body {
   transform: translateX(-50%);
   bottom: 90px;
   text-align: center;
-  width: max-content;
-  max-width: 94vw;
 }
 #drag {
   color: var(--ink);

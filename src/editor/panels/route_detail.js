@@ -4,6 +4,7 @@ import { clamp, paths, title } from '../model/patch.js'
 import { editor, get, val, tint, strokeLabel, clipboard } from '../workspace/context.js'
 import { power } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
+import { say } from '../workspace/messages.js'
 import { dockPosition, follow, openField } from '../workspace/navigation.js'
 import { into } from '../workspace/scroll.js'
 import { routeControls, pasteResponse, connect, quickSources, sourceChoices } from './connection.js'
@@ -70,9 +71,7 @@ function visit(target, route) {
     restore() {
       Object.assign(editor.view, previous)
       editor.redraw.dock()
-      if (origin.region === 'editors' && !anchor(origin))
-        openField(origin.target.to, origin.target.key)
-      mount(origin)
+      mount(origin, true)
       if (active) {
         const source = $('[data-route="' + route + '"] .source', active.box)
         source?.focus({ preventScroll: true })
@@ -175,19 +174,25 @@ function render() {
 
 function anchor(origin) {
   const region = $('#' + origin.region)
+  if (!region) return
   const targets = $$('[data-target="' + origin.path + '"]', region)
   const setting = targets[origin.index] || targets[0]
   if (!setting || setting.matches('button')) return setting
   return $('.mod-mark', setting)
 }
 
-function mount(origin) {
+function mount(origin, reveal = false) {
   close()
   if (origin.side !== editor.session.active) return
+  const { to, key } = origin.target
+  // after a redraw, try the current panel's own page before expanding it.
+  if (reveal && !anchor(origin)?.getClientRects().length) {
+    $('#' + origin.region + ' [data-module="' + to + '"]')?.showField?.(key)
+    if (origin.region === 'editors' && !anchor(origin)) openField(to, key)
+  }
   const mark = anchor(origin)
   if (!mark?.getClientRects().length) return
   mark.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  const { to, key } = origin.target
   const name = title(editor.session.p, get(to), key)
   const box = panel('route-detail inset')
   box.setAttribute('role', 'dialog')
@@ -229,10 +234,11 @@ function mount(origin) {
   render()
 }
 
-function open(node, add) {
-  const setting = node.closest('[data-target]')
+function open(node, add, path) {
+  const setting = node.closest('[data-target]') || node
   const region = setting.closest('#editors,#map,#context,#play,#lower,#instrument')
-  const path = setting.dataset.target
+  path ??= setting.dataset.target
+  if (!path || !region) return
   const index = $$('[data-target="' + path + '"]', region).indexOf(setting)
   const [to, key] = path.split('.')
   if (active && setting.contains(active.mark) && !add) return close()
@@ -246,8 +252,13 @@ function open(node, add) {
     scroll: 0
   }
   if (add) {
-    const link = connect(add, to, key)
-    mount(origin)
+    let link
+    try {
+      link = connect(add, to, key)
+    } catch (error) {
+      return say(error.message)
+    }
+    mount(origin, true)
     select(link)
   } else {
     mount(origin)
