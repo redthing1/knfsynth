@@ -94,7 +94,9 @@ function modPanel(m, large = false) {
     section.classList.add('contour-panel')
     section.append(contourEditor(m))
   } else if (m.kind === 'env') {
-    section.append(envelope.controls(m, large))
+    const controls = envelope.controls(m, large)
+    section.append(controls)
+    section.showField = controls.showField
   } else {
     const choices = row(
       'extras lfo-mode',

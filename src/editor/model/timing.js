@@ -1,4 +1,5 @@
 import { defs, referenceBpm, noteLengths } from '../../knf/patch/catalog.js'
+import { envelopeBends } from './envelope_shape.js'
 import { mainPath, pathFor } from './scans.js'
 import { math } from '../../host/wasm/module.js'
 
@@ -15,7 +16,7 @@ export function envelopeTimes(m, value, held) {
     d: value('d') * factor,
     s: value('s'),
     r: value('r') * factor,
-    curve: value('curve'),
+    ...envelopeBends(value),
     gate,
     factor
   }

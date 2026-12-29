@@ -7,6 +7,7 @@ import {
 } from '../../knf/patch/catalog.js'
 import { canHold } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
+import { bendFields } from '../model/envelope_shape.js'
 import { pagesFor } from '../model/pages.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents } from '../model/patch.js'
@@ -105,9 +106,10 @@ function apply(s, v, r) {
     for (const entry of array(entries)) {
       if (!Array.isArray(entry)) continue
       const [id, tab] = entry
-      if (!editors.has(id)) continue
       const m = s.byId.get(id)
-      if (pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
+      if (!m || (!editors.has(id) && m.kind !== 'env')) continue
+      const bend = (m.kind === 'amp' || m.kind === 'env') && Object.hasOwn(bendFields, tab)
+      if (bend || pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
     }
     return selected
   }

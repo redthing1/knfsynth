@@ -370,6 +370,7 @@ function modulePanel(m, big = false, tree = false) {
   }
   const bottom = row('rotaries', controls)
   card.append(mid, bottom)
+  if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
     card.showField = (key) => {
       if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)

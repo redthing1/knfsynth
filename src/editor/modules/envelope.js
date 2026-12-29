@@ -1,9 +1,12 @@
-import { $, div, row } from '../fabric/elements.js'
+import { $, div, row, span, gap } from '../fabric/elements.js'
+import { menu } from '../fabric/controls.js'
+import { symbol } from '../fabric/symbols.js'
 import { resetGesture } from '../fabric/input.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import {
   bottom,
   top,
+  bendFields,
   envelopeShape,
   envelopeLevel,
   envelopeTrace,
@@ -14,7 +17,8 @@ import { paths } from '../model/patch.js'
 import { envelopePosition, releasePosition as release } from '../model/playhead.js'
 import { partClock } from '../model/timing.js'
 import { val, param, signal, part as viewPart, editor, tempo } from '../workspace/context.js'
-import { choice, drag, pair, plotField, slides } from '../workspace/controls.js'
+import { choice, drag, number, pair, plotField, slides } from '../workspace/controls.js'
+import { showParam } from '../workspace/readout.js'
 import { live, motion, cursor, triggerAge } from '../workspace/live.js'
 
 function duration(m) {
@@ -88,7 +92,15 @@ function track(plot, m, position, resolve, createHead) {
 }
 
 const matches = (x, y) =>
-  x === y || (x.a === y.a && x.d === y.d && x.s === y.s && x.r === y.r && x.b === y.b)
+  x === y ||
+  (x.a === y.a &&
+    x.d === y.d &&
+    x.s === y.s &&
+    x.r === y.r &&
+    x.attackBend === y.attackBend &&
+    x.ease === y.ease &&
+    x.curve === y.curve &&
+    x.releaseBend === y.releaseBend)
 
 const y = (level) => bottom - (bottom - top) * level
 
@@ -108,7 +120,7 @@ function follower(plot, shape) {
   }
 }
 
-function editShape(g, m, shape) {
+function editShape(g, m, shape, select) {
   function show(key) {
     const p = param(m, key)
     const caption =
@@ -116,14 +128,38 @@ function editShape(g, m, shape) {
     g.text(caption)
   }
 
+  const cue = g.handle('', 'node bend-point')
+  const highlight = () => {
+    const { a, d, r } = shape()
+    const gate = release(shape())
+    const stage = g.dataset.stage
+    const x = { attackBend: a / 2, curve: a + d / 2, releaseBend: gate + r / 2 }[stage]
+    if (x == null) return cue(-1, 0)
+    envelopeLevel(shape(), gate, (level) => cue(x, y(level(x))))
+  }
+  cue(-1, 0)
   plotField(g, m, (point) => stageAt(shape(), point))
-  resetGesture(g, (e) => g.fieldAt({ x: e.clientX, y: e.clientY }))
+  const field = (e) => g.fieldAt({ x: e.clientX, y: e.clientY })
+  resetGesture(g, field)
+  g.addEventListener('pointermove', (e) => {
+    if (e.buttons || !shape()) return
+    const p = field(e)
+    if (g.dataset.stage === p.key) return
+    g.dataset.stage = p.key
+    showParam(p)
+    highlight()
+  })
+  g.addEventListener('pointerleave', () => {
+    delete g.dataset.stage
+    cue(-1, 0)
+  })
 
   drag(
     g,
     'Shape envelope',
     (q) => {
       const key = stageAt(shape(), q)
+      select?.(key)
       const start = new Map()
       show(key)
       $('.legend', g).classList.toggle('right', q.x < 0.5)
@@ -137,16 +173,17 @@ function editShape(g, m, shape) {
       return (point) => {
         if (resting && Math.hypot(point.dx * q.w, point.dy * q.h) < 5) return
         resting = false
-        adjust(point.dx * q.w, point.dy * q.h, point.ev.shiftKey, move)
-        show(key)
+        const field = adjust(point.dx * q.w, point.dy * q.h, point.ev.shiftKey, move)
+        show(field || key)
       }
     },
     (q, adjust) => adjust(q)
   )
+  return highlight
 }
 
-function contour(m) {
-  const g = canvas('Drag a point or bend the decay', 'envelope')
+function contour(m, select) {
+  const g = canvas('Drag a point · Bend a segment ↕ · Time ↔', 'envelope')
 
   const base = g.trace('base-line'),
     area = g.trace('shade'),
@@ -156,7 +193,7 @@ function contour(m) {
     hr = g.handle('R')
   const shape = (controls) => {
     const point = (k) => param(m, k).fraction(signal(m, k, controls))
-    return envelopeShape(point, signal(m, 'curve', controls))
+    return envelopeShape(point, (k) => signal(m, k, controls))
   }
 
   // the handles stay on the editable shape. only the solid curve follows
@@ -166,6 +203,7 @@ function contour(m) {
     line(path)
     area(fill(path))
   }
+  const highlight = editShape(g, m, () => saved, select)
   live(g, () => {
     const next = shape()
     if (saved && matches(next, saved)) return
@@ -176,6 +214,7 @@ function contour(m) {
     ha(saved.a, top)
     hd(saved.a + saved.d, saved.s)
     hr(release(saved) + saved.r, bottom)
+    if (g.dataset.stage) highlight()
   })
   function play(controls) {
     if (!saved) return
@@ -186,7 +225,6 @@ function contour(m) {
     base(shifted ? original : '')
     draw(shifted ? trace(next) : original)
   }
-  editShape(g, m, () => saved)
 
   track(
     g,
@@ -211,16 +249,56 @@ function contour(m) {
   return g
 }
 
+function bends(m, large) {
+  const state = editor.view.together?.pages ?? editor.view.pages
+  const keys = Object.keys(bendFields).filter((key) => !large || key !== 'ease')
+  const label = span('')
+  const select = menu('Envelope bend', choices, label, 'flat bend')
+  select.append(symbol('down'))
+  const line = row('pair', select, gap())
+  let current
+
+  function choose(key) {
+    key = { a: 'attackBend', d: 'curve', r: 'releaseBend' }[key] || key
+    if (!keys.includes(key) || key === current) return
+    if (current) line.lastChild.remove()
+    current = key
+    if (key === 'curve') state.delete(m.id)
+    else state.set(m.id, key)
+    label.textContent = bendFields[key]
+    line.append(number(m, key))
+  }
+  function choices() {
+    return keys.map((key) => ({
+      name: param(m, key).name,
+      hint: param(m, key).format(),
+      current: key === current,
+      action: () => choose(key)
+    }))
+  }
+  const saved = state.get(m.id)
+  choose(keys.includes(saved) ? saved : 'curve')
+  return { line, choose }
+}
+
 function controls(m, large) {
   const amp = m.kind === 'amp'
-  const graph = div('display', contour(m))
+  const bend = large || !amp ? bends(m, large) : null
+  const graph = div('display', contour(m, bend?.choose))
   const faders = row(large || amp ? 'adsr' : 'env-slides', slides(m))
   if (!large && amp) return row('module-content', graph, faders)
 
   const timing = amp ? [pair(m, 'length', 'Hold'), duration(m)] : [pair(m, 'wait', 'Delay')]
-  const bend = pair(m, 'curve', 'Bend')
-  if (large) return row('module-content', graph, faders, div('parameters', ...timing, bend))
-  return div('motion-envelope', graph, faders, row('extras', ...timing, bend))
+  const content = large
+    ? row(
+        'module-content',
+        graph,
+        faders,
+        div('parameters', ...timing, bend.line, pair(m, 'ease', bendFields.ease))
+      )
+    : div('motion-envelope', graph, faders, row('extras', ...timing, bend.line))
+  content.showField = bend.choose
+  return content
 }
 
 export const envelope = { start, track, controls, duration }

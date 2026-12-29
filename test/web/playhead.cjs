@@ -51,7 +51,10 @@ test('The display moves between packets and stops if the audio clock stalls', ()
 })
 
 test('compact envelope edits have fine travel and decay and sustain can move together or alone', () => {
-  const diagram = envelopeShape(() => 0.5, -35)
+  const diagram = envelopeShape(
+    () => 0.5,
+    (key) => (key === 'curve' ? -35 : 0)
+  )
   const w = 188,
     h = 92
   const pick = (x, y) => stageAt(diagram, { x, y, w, h })
@@ -60,6 +63,8 @@ test('compact envelope edits have fine travel and decay and sustain can move tog
   assert.equal(pick(0.56, diagram.s), 's')
   assert.equal(pick(releasePosition(diagram) + diagram.r, bottom), 'r')
   assert.equal(pick(0.25, 0.26), 'curve')
+  assert.equal(pick(diagram.a / 2, 0.5), 'attackBend')
+  assert.equal(pick(releasePosition(diagram) + diagram.r / 2, 0.75), 'releaseBend')
   const moves = []
   const adjust = (key, n) => moves.push([key, n])
   const corner = envelopeDrag('d', w, h)
@@ -73,6 +78,17 @@ test('compact envelope edits have fine travel and decay and sustain can move tog
     ['d', 0],
     ['s', 0]
   ])
+
+  const rise = envelopeDrag('attackBend', w, h)
+  rise(1, 0, false, adjust)
+  rise(1, -24, false, adjust)
+  rise(80, -24, false, adjust)
+  assert.deepEqual(moves.at(-1), ['attackBend', 0.25])
+
+  const stretch = envelopeDrag('releaseBend', w, h)
+  stretch(-17, 2, false, adjust)
+  stretch(-17, 42, false, adjust)
+  assert.deepEqual(moves.at(-1), ['r', -0.125])
 
   const tail = envelopeDrag('r', w, h)
   tail(34, 0, false, adjust)

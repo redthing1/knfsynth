@@ -16,7 +16,10 @@ function trace(s, m, visit) {
     contour.trace(m, visit)
     return contour.heldWidth(m)
   }
-  const shape = envelopeShape((k) => s.param(m, k).fraction(), s.val(m, 'curve'))
+  const shape = envelopeShape(
+    (k) => s.param(m, k).fraction(),
+    (k) => s.val(m, k)
+  )
   return envelopeTrace(shape, visit)
 }
 

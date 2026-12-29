@@ -556,6 +556,26 @@
   box-shadow: 0 0 0 1px var(--knf-well);
   border-radius: 50%;
 }
+.plot.envelope:is([data-stage='a'], [data-stage='r']) {
+  cursor: ew-resize;
+}
+.plot.envelope:is([data-stage='s'], [data-stage$='Bend'], [data-stage='curve']) {
+  cursor: ns-resize;
+}
+.plot.envelope .node.bend-point {
+  border-color: var(--ink);
+  background: var(--knf-well);
+  box-shadow: none;
+}
+.knf .pair .kf-btn.bend {
+  gap: 2px;
+  padding-inline: 0;
+  font-size: 10.6px;
+  color: var(--knf-muted);
+}
+.knf .pair .bend .kf-icon {
+  width: 9px;
+}
 .plot.envelope .legend {
   display: none;
   padding: 2px 4px;
