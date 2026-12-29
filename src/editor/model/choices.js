@@ -226,7 +226,7 @@ export function feedChoice(s, source, target, mode, selected) {
   return result
 }
 
-function processorChoice(s, target, action, { index, band, parallel }, make) {
+function processorChoice(s, target, action, { index, band, parallel, division }, make) {
   const owner = s.owners.get(target?.id)
   const apply = (p) => {
     let at = target && lookup(p, target.id)
@@ -240,9 +240,9 @@ function processorChoice(s, target, action, { index, band, parallel }, make) {
     }
     if (parallel) {
       // bypass the whole split on the other stroke, even if one return is later muted.
-      const split = insert(p, at, 'parallel', {}, index)
+      const split = insert(p, at, 'parallel', { type: division?.type ?? 0 }, index)
       s.localize(split, owner?.pad, p)
-      return make(p, split.lanes[1])
+      return make(p, split.lanes[(division?.input ?? 2) - 1])
     }
     return s.localize(make(p, at, index), owner?.pad, p)
   }
@@ -282,8 +282,9 @@ export function insertOptions(part, slots) {
 
 export function insertChoice(s, target, option, place = {}) {
   if (option.processor) return pasteChoice(s, target, option, place, 'Add')
+  const settings = option === 'parallel' && place.division ? { type: place.division.type } : {}
   return processorChoice(s, target, 'Add ' + labels[option], place, (p, at, index) =>
-    insert(p, at, option, {}, index)
+    insert(p, at, option, settings, index)
   )
 }
 

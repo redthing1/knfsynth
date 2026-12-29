@@ -460,6 +460,44 @@ test('parallel audition puts the return at the exact gap and commits as one edit
   assert.deepEqual(s.p, preview.patch)
 })
 
+test('a split audition and a borrowed effect put only the chosen input through FX', () => {
+  const s = sound('init')
+  const before = copy(s.p)
+  for (const [type, input] of [[2, 1], [3, 2]]) {
+    const place = { parallel: true, division: { type, input } }
+    const option = input === 1 ? 'drive' : insertOptions(null, 8).find((m) => m.processor)
+    const choice = insertChoice(s, null, option, place)
+    const preview = choice.hear()
+    assert.deepEqual(s.p, before)
+    const fx = choice.commit()
+    const split = s.p.bus.at(-1)
+    assert.equal(split.type, type)
+    assert.deepEqual(split.lanes[input - 1].fx, [fx])
+    assert.deepEqual(split.lanes.map((l) => l.level), [100, 100])
+    assert.deepEqual(s.p, preview.patch)
+    s.undo()
+  }
+})
+
+test('an existing processor can hear only the body on one stroke without moving its links', () => {
+  const s = sound('kit')
+  const wires = s.p.parts.find((b) => b.name === 'Wires')
+  const fx = insertChoice(s, wires, 'filter').commit()
+  const link = route(s.p, 'velocity', fx, 'cut', 12)
+  s.select(wires.pad, 'B')
+  const before = copy(s.p)
+  const stage = s.edit('Split', (p) => chain.isolate(p, fx, { type: 2, input: 2 }, s.scopeFor(fx)))
+  assert.equal(s.val(stage, 'type'), 2)
+  assert.deepEqual(stage.lanes.map((l) => s.val(l, 'input')), [2, 1])
+  assert.deepEqual(stage.lanes.map((l) => s.val(l, 'level')), [100, 100])
+  assert.equal(s.byId.get(link.to), fx)
+  s.select(wires.pad, 'A')
+  assert.equal(s.val(stage, 'type'), 0)
+  assert.deepEqual(stage.lanes.map((l) => s.val(l, 'level')), [100, 0])
+  s.undo()
+  assert.deepEqual(s.p, before)
+})
+
 test('a split on a single source can belong to one drum stroke', () => {
   const s = sound('kit')
   const wires = s.p.parts.find((b) => b.name === 'Wires')

@@ -107,8 +107,22 @@
   font-size: var(--knf-compact);
 }
 @container (min-width: 354px) and (width < 440px) {
+  .knf .return-strip:has(.split-choice:not([hidden])) {
+    gap: 2px;
+  }
   .knf .return-strip:has(.split-choice:not([hidden])) .path-name {
-    flex-basis: 48px;
+    flex-basis: 58px;
+  }
+  .knf .path-chain:has(.split-choice:not([hidden]) + .flow-step) > .add-insert {
+    font-size: 0;
+    width: 21px;
+    gap: 0;
+    padding-inline: 0;
+    justify-content: center;
+  }
+  .knf .path-chain:has(.split-choice:not([hidden]) + .flow-step) > .add-insert::before {
+    content: '+';
+    font-size: 14px;
   }
 }
 .knf .path-chain {

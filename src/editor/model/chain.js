@@ -230,6 +230,18 @@ function split(p, node, count = 1) {
   return stage
 }
 
+// Keep the existing processor in place on other strokes. There it still
+// hears the full input, with the new dry return at zero.
+function isolate(p, node, { type, input }, scope = '') {
+  const stage = split(p, node)
+  const [wet, dry] = stage.lanes
+  write(p, stage, 'type', type, scope)
+  write(p, wet, 'input', input, scope)
+  write(p, dry, 'input', 3 - input, scope)
+  write(p, dry, 'level', 100, scope)
+  return stage
+}
+
 // adding alongside a lane belongs to its current split. a gap next to a
 // split in a straight chain can also feed that split directly.
 function parallelAt(p, { owner, index }) {
@@ -328,6 +340,7 @@ export const chain = {
   equalLevel,
   divide,
   split,
+  isolate,
   parallelAt,
   branchGap,
   insertPaths,

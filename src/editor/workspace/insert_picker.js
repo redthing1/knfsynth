@@ -1,6 +1,6 @@
 import { audioGraph } from '../model/oscillators.js'
 import { portName } from './ports.js'
-import { feedbackPaths } from '../../knf/patch/catalog.js'
+import { feedbackPaths, splitInputs } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { $, button, cmd, div, gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -67,14 +67,41 @@ function neighbour(name) {
   return text
 }
 
-function route(target, [from, to], position, node) {
-  const sibling = target.owner?.kind === 'parallel' && target.owner
-  const split = target.parallel || sibling
-  const amount = sibling ? chain.branchLevel : chain.equalLevel(2)
-  const other = sibling ? sibling.lanes.length + ' branches' : 'Dry ' + amount + '%'
-  const middle = split
-    ? div('fx-fork', span('unchanged', other), row('fx-added', node, span('share', amount + '%')))
-    : node
+const divisions = splitInputs.flatMap(({ ports = [] }, type) =>
+  ports.map((name, i) => ({ type, input: i + 1, name, dry: ports[1 - i] }))
+)
+
+export function divisionOptions(choose, selected) {
+  return divisions.map((pair) => ({
+    ...cmd(pair.name, () => choose(pair)),
+    hint: pair.dry + ' dry',
+    current: selected === pair
+  }))
+}
+
+function fork({ owner, division }, node, choose) {
+  let other, added
+  if (owner?.kind === 'parallel') {
+    other = owner.lanes.length + ' branches'
+    added = row('fx-added', node, span('share', chain.branchLevel + '%'))
+  } else {
+    const half = chain.equalLevel(2) + '%'
+    const options = [
+      { ...cmd('Full', () => choose()), hint: half + ' dry', current: !division },
+      ...divisionOptions(choose, division)
+    ]
+    other = division ? division.dry + ' dry' : 'Dry ' + half
+    const label = division?.name || 'Full ' + half
+    const share = menu('Send to effect', options, label, 'key fx-source')
+    share.append(symbol('down'))
+    added = row('fx-added', share, span('connector', '›'), node)
+  }
+  return div('fx-fork', span('unchanged', other), added)
+}
+
+function route(target, [from, to], position, node, choose) {
+  const split = target.parallel || target.owner?.kind === 'parallel'
+  const middle = split ? fork(target, node, choose) : node
   const edge = () => span('connector', '›')
   const line = row('fx-route', neighbour(from), edge(), middle, edge(), neighbour(to))
   if (position) {
@@ -224,7 +251,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
   const p = editor.session.p
   const paths = chain.insertPaths(p, part, place)
   let active = paths.find(({ owner }) => owner === place.owner)
-  let nav, selected
+  let nav, selected, division
   const destinations = () =>
     paths.map((path) => pathItem(p, path, selected.place.owner, switchPath))
   const label = span('fx-owner')
@@ -262,15 +289,23 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const name = feedback ? owner.name + ' › ' + feedback : owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
-    const type = newBranch ? chain.branchName(p, owner) : parallel ? 'Dry + FX' : 'FX'
+    const split = division ? division.name + ' → FX' : 'Dry + FX'
+    const type = newBranch ? chain.branchName(p, owner) : parallel ? split : 'FX'
     const description = [ends[0], type, ends[1]].join(' › ')
     const target = { ...place, name: name + ' · ' + description }
+    if (parallel) target.division = division
     options = effects(target, part, room, newPath)
 
     if (newBranch) label.textContent = paths.length === 1 ? name + ' · ' + type : type
     else label.textContent = name
     location.title = target.name
-    preview.replaceChildren(route(target, ends, !newBranch && nav, slot))
+    preview.replaceChildren(
+      route(target, ends, !newBranch && nav, slot, (next) => {
+        division = next
+        show(choice)
+        $('.fx-source', preview).focus({ preventScroll: true })
+      })
+    )
     const before = options.find((o) => o.before)?.before
     if (before)
       preview.append(

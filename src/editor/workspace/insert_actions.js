@@ -1,5 +1,6 @@
 import { groupSources, inputActions } from './groups.js'
 import { cmd, short } from '../fabric/elements.js'
+import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
 import { groups } from '../model/groups.js'
 import { clean, remove } from '../model/compose.js'
@@ -7,7 +8,7 @@ import { captureBalance } from './strip.js'
 import { editGroup } from './group_picker.js'
 import { changeOrder, rename } from './commands.js'
 import { editor, get, part, strokeLabel } from './context.js'
-import { chooseFx, chooseMove } from './insert_picker.js'
+import { chooseFx, chooseMove, divisionOptions } from './insert_picker.js'
 import { pickerButton } from './module_picker.js'
 import { listen } from './listening.js'
 import { say } from './messages.js'
@@ -163,7 +164,17 @@ function placementActions(node, place, room) {
       })
     }
   }
-  add.push({ ...cmd('Split off a dry branch', () => splitSeries(node, 1)), hint: '100 / 0' })
+  add.push(
+    cmd('Split input…', (anchor) => {
+      const scope = editor.session.scopeFor(node)
+      openCommands(anchor, 'Send to ' + node.name, [
+        { ...cmd('Dry branch', () => splitSeries(node, 1)), hint: '100 / 0' },
+        ...divisionOptions((pair) =>
+          edit('Split ' + node.name, (p) => chain.isolate(p, node, pair, scope))
+        )
+      ])
+    })
+  )
   return add
 }
 

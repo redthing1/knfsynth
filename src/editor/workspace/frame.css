@@ -870,6 +870,12 @@ body {
 .module-picker .fx-added {
   color: var(--knf-signal);
 }
+.module-picker .fx-source {
+  gap: 4px;
+  padding-inline: 6px;
+  min-height: 26px;
+  font-size: inherit;
+}
 .module-picker .fx-header .kf-group {
   flex: none;
 }

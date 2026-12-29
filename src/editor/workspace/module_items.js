@@ -1,4 +1,11 @@
-import { audioLinks, canDrive, feedbackPaths, labels, limits } from '../../knf/patch/catalog.js'
+import {
+  audioLinks,
+  canDrive,
+  feedbackPaths,
+  labels,
+  limits,
+  splitInputs
+} from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { cmd, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -46,8 +53,11 @@ export function insertItem(place, option) {
   const name = option.processor?.name || labels[option]
   const choice = insertChoice(editor.session, place.owner, option, place)
   const show = (node) => open(node.id)
-  if (option === 'parallel')
-    return { ...cmd('Two dry branches', () => acceptChoice(() => choice, show)), hint: '50 / 50' }
+  if (option === 'parallel') {
+    const pair = splitInputs[place.division?.type]?.ports
+    const title = pair ? pair.join(' + ') : 'Two dry branches'
+    return { ...cmd(title, () => acceptChoice(() => choice, show)), hint: pair ? '' : '50 / 50' }
+  }
   const item = moduleItem(name, choice, show)
   if (option.processor) {
     const { fx, kind: parent } = option.processor
