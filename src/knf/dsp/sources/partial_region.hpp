@@ -13,45 +13,18 @@ inline double retention(double age_ms, double ring_ms) noexcept {
   return ring_ms ? std::exp(log_60db * age_ms / ring_ms) : 1;
 }
 
-// the band changes level, never rank. measure from the outer members
-// so holes keep their spacing and a lone member takes the delayed end.
-class partial_stagger {
-  std::span<const std::uint8_t> members;
-  unsigned first{}, last{};
-  double amount{};
-
-public:
-  partial_stagger(std::span<const std::uint8_t> group, double percent) noexcept
-      : members(group) {
-    if (!percent) {
-      return;
-    }
-    first = unsigned(group.size());
-    for (unsigned i = 0; i < group.size(); ++i) {
-      if (group[i]) {
-        first = std::min(first, i);
-        last = i;
-      }
-    }
-    amount = .01 * percent;
-  }
-
-  double depth(unsigned i) const noexcept {
-    if (!amount || !members[i]) {
-      return 0;
-    }
-    const double rank = first == last ? 1 : double(i - first) / (last - first);
-    return amount * (1 - 2 * rank);
-  }
-
-  static double position(double t, double depth) noexcept {
-    return t + depth * t * (1 - t);
-  }
-};
+inline double staggered(double t, double depth) noexcept {
+  return t + depth * t * (1 - t);
+}
 
 // centre and radius are in harmonics at the root. as tracking approaches
 // zero, move the window through the partials to stay at a fixed frequency.
-struct partial_region {
+class partial_region {
+  std::span<const std::uint8_t> members;
+  unsigned first{}, last{};
+  double amount, first_pan, last_pan;
+
+public:
   double fundamental;
   double transpose;
   double scale;
@@ -60,8 +33,11 @@ struct partial_region {
   double strength;
   double stretch;
 
-  partial_region(const control_values& m, double hz) noexcept
-      : fundamental(hz * std::exp2((m.pitch() + .01 * m.cents()) / 12)),
+  partial_region(
+      const control_values& m, double hz, std::span<const std::uint8_t> group, bool moving
+  ) noexcept
+      : members(group), amount(moving ? .01 * m.stagger() : 0), first_pan(m.first_pan()),
+        last_pan(m.last_pan()), fundamental(hz * std::exp2((m.pitch() + .01 * m.cents()) / 12)),
         transpose(std::exp2(m.tune() / 12)), strength(signal::gain(m.gain())),
         stretch(m.stretch()) {
     scale = m.tracking() == 100
@@ -69,6 +45,17 @@ struct partial_region {
                 : std::pow(signal::hz(m.root()) / fundamental, 1 - m.tracking() * .01);
     centre = m.centre() * scale;
     radius = m.window() ? m.radius() * scale : 0;
+
+    // the moving band changes level, never rank. holes keep their spacing.
+    if (amount || first_pan || last_pan) {
+      first = unsigned(group.size());
+      for (unsigned i = 0; i < group.size(); ++i) {
+        if (group[i]) {
+          first = std::min(first, i);
+          last = i;
+        }
+      }
+    }
   }
 
   double harmonic(unsigned i, double offset) const noexcept {
@@ -87,8 +74,21 @@ struct partial_region {
     return .5 + .5 * signal::sine(.25 + x * .5);
   }
 
-  double weight(double harmonic) const noexcept {
-    return radius ? taper((harmonic - centre) / radius) : 1;
+  struct target {
+    double weight{}, depth{}, pan{};
+  };
+
+  target member(unsigned i, double harmonic) const noexcept {
+    if (!members[i]) {
+      return {};
+    }
+    const double weight = radius ? taper((harmonic - centre) / radius) : 1;
+    if (first == last) {
+      // a single tone keeps the delayed end of stagger and one pan handle.
+      return {weight, -amount, first_pan};
+    }
+    const double rank = double(i - first) / (last - first);
+    return {weight, amount * (1 - 2 * rank), std::lerp(first_pan, last_pan, rank)};
   }
 };
 } // namespace knf::dsp

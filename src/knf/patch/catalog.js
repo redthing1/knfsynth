@@ -604,7 +604,9 @@ const defs = {
     stagger: {
       ...percent('Stagger'),
       hint: 'Low first (+) · High first (−)'
-    }
+    },
+    firstPan: percent('First pan'),
+    lastPan: percent('Last pan')
   },
   pulse: {
     ...oscillator,
@@ -1199,7 +1201,7 @@ const optionalPorts = {
   edge: ['load'],
   transistor: ['feedback'],
   field: ['sync', 'ridges'],
-  bank: ['sync', ...Object.keys(bandControls), 'stagger'],
+  bank: ['sync', ...Object.keys(bandControls), 'stagger', 'firstPan', 'lastPan'],
   echo: ['sync', 'type', ...tapKeys]
 }
 

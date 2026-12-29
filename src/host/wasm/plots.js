@@ -577,12 +577,13 @@ export function plots(api) {
       const moving = t != null && m.partials.points.length > 1
       const pos = api.overtones(key, n, t ?? -1, moving)
       if (!pos) throw Error('Invalid partial count')
-      const view = new Float64Array(buffer, pos, 6 + (t == null ? 2 : 3) * n)
+      const view = new Float64Array(buffer, pos, 6 + (t == null ? 3 : 4) * n)
       const [fundamental, transpose, gain, centre, radius, scale] = view
       const ratios = view.slice(6, 6 + n)
       const weights = view.slice(6 + n, 6 + 2 * n)
-      const times = t == null ? undefined : view.slice(6 + 2 * n)
-      return { fundamental, transpose, gain, centre, radius, scale, ratios, weights, times }
+      const pans = view.slice(6 + 2 * n, 6 + 3 * n)
+      const times = t == null ? undefined : view.slice(6 + 3 * n)
+      return { fundamental, transpose, gain, centre, radius, scale, ratios, weights, pans, times }
     },
     duration(p, m, bpm = p.seq.bpm) {
       set('lfo', m)

@@ -187,3 +187,127 @@ test('Stagger preserves loop and bounce across host cuts and phase wraps', () =>
   route(p, addMod(p, 'lfo', 'Spread', { rate: 8 }), m, 'stagger', 90)
   assert.ok(error(still, play(p)(4096).samples) > 0.01)
 })
+
+test('Group pan follows the same outer members as Stagger, including holes', () => {
+  const { p, m, x } = experiment(7, { firstPan: -100, lastPan: 100, centre: 4, radius: 4 })
+  x.group = [0, 1, 0, 1, 1, 0, 1]
+  const { pans, weights } = math.partials(m, 48)
+  assert.deepEqual([...pans].map(Math.round), [0, -100, 0, -20, 20, 0, 100])
+  m.centre = 1
+  assert.deepEqual(math.partials(m, 48, 0.5).pans, pans)
+  m.centre = 4
+
+  // a partial at the edge has both a centred part and a panned part.
+  for (const i of [0, 1, 4, 6]) {
+    const { samples, right } = play(p, m, 'partial', i)(2048)
+    const pan = 0.01 * pans[i] * weights[i]
+    const expected = samples.map((v, j) => pan * (right[j] + v))
+    assert.ok(rms(samples) + rms(right) > 0.0001)
+    assert.ok(
+      difference(
+        right.map((v, j) => v - samples[j]),
+        expected
+      ) < 1e-7
+    )
+  }
+
+  bank.mask(x, 'One', 4)
+  assert.equal(math.partials(m).pans[4], -100)
+  m.lastPan = 25
+  assert.equal(math.partials(m).pans[4], -100)
+})
+
+test('Stereo motion keeps the mono sum and the rest of a moving band unchanged', () => {
+  const { p, m, x } = experiment(12, { time: 37, clock: 2, stagger: 80, tune: -3, gain: -3 })
+  bank.insert(x.points, 0)
+  x.points[1].phases.fill(0.22)
+  const lfo = addMod(p, 'lfo', 'Move', { rate: 7 })
+  route(p, lfo, m, 'centre', 5)
+  const mono = play(p)(8192)
+  const rest = play(p, m, 'rest')(8192)
+  route(p, lfo, m, 'firstPan', -93)
+  route(p, lfo, m, 'lastPan', 85)
+  const wide = play(p)(8192)
+  const raw = play(p, m)(8192)
+  const body = play(p, m, 'rest')(8192)
+  const group = play(p, m, 'band')(8192)
+  assert.ok(difference(wide.samples, wide.right) > 0.001)
+  assert.ok(
+    difference(
+      wide.samples.map((v, i) => (v + wide.right[i]) / 2),
+      mono.samples
+    ) < 1e-7
+  )
+  for (const key of ['samples', 'right']) {
+    assert.deepEqual(body[key], rest[key])
+    assert.ok(
+      difference(
+        body[key].map((v, i) => v + group[key][i]),
+        raw[key]
+      ) < 1e-7
+    )
+  }
+})
+
+test('A last-sample pan or selection change on a held note cannot jump across speakers', () => {
+  const { p, m, x } = experiment(1, { window: 0, firstPan: -100 })
+  for (const [key, value, target] of [
+    ['firstPan', 100, 1],
+    ['partials', { ...x, group: [0] }, 0]
+  ]) {
+    const render = play(p)
+    const { post } = render(767)
+    post({ type: 'panel', changes: [{ id: m.id, key, value }] })
+    const { samples, right } = render(96)
+    const pan = samples.map((v, i) => (right[i] - v) / (right[i] + v))
+    assert.equal(pan[0], -1)
+    assert.equal(pan.at(-1), target)
+    assert.ok(difference(pan.subarray(1), pan.subarray(0, -1)) < 0.05)
+  }
+})
+
+test('A held group moves out of the centre and settles back through a parallel branch', () => {
+  const { p, b, m, x } = experiment(8, { window: 0 })
+  bank.mask(x, 'Even')
+  const path = groups.addBand(p, b, m)
+  const fork = insert(p, path, 'parallel')
+  insert(p, fork.lanes[0], 'filter', { cut: 1400, q: 62 })
+  const reference = play(p)
+  const voice = play(p)
+  const { post } = voice(1303)
+  reference(1303)
+  for (const value of [90, -75, 0]) {
+    const changes = ['firstPan', 'lastPan'].map((key) => ({ id: m.id, key, value }))
+    post({ type: 'panel', changes })
+    const { samples, right } = voice(1303)
+    const expected = reference(1303).samples
+    assert.ok(
+      difference(
+        samples.map((v, i) => (v + right[i]) / 2),
+        expected
+      ) < 1e-6
+    )
+    const width = difference(samples.slice(-128), right.slice(-128))
+    assert.ok(value ? width > 0.0001 : width < 1e-7)
+  }
+})
+
+test('A bank sends stereo to the selected return and keeps its placement through feedback', () => {
+  const { p, b, m, x } = experiment(7, { window: 0 })
+  bank.mask(x, 'Even')
+  const target = groups.addReturn(p, 'Echo')
+  const send = groups.send(p, b, target, { from: m.id, outlet: 'band', level: 100 })
+  const delay = insert(p, target, 'echo', { time: 8, spread: 0, feedback: 68, mix: 0 })
+  insert(p, delay, 'filter', { cut: 2400 })
+  for (const [probe, tap] of [[send], [delay, 'wet'], [delay, 'repeats']]) {
+    m.firstPan = -100
+    m.lastPan = 100
+    const a = play(p, probe, tap)(3400)
+    m.firstPan = 100
+    m.lastPan = -100
+    const b = play(p, probe, tap)(3400)
+    assert.ok(difference(a.samples, a.right) > 0.0001)
+    assert.ok(difference(a.samples, b.right) < 1e-7)
+    assert.ok(difference(a.right, b.samples) < 1e-7)
+  }
+})

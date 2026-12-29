@@ -809,14 +809,14 @@ double taper(double position) KNF_EXPORT(partial_taper) {
 const double* overtones(double key, unsigned count, double cursor, bool moving) KNF_EXPORT(
     overtones
 ) {
-  static std::array<double, 6 + 3 * limits::partials> values;
+  static std::array<double, 6 + 4 * limits::partials> values;
   if (count > limits::partials) {
     return nullptr;
   }
   const auto bank = read(module_kind::bank);
-  const dsp::partial_region region(bank, signal::hz(key));
-  const std::span group(partial_group(), count);
-  const dsp::partial_stagger stagger(group, moving ? bank.stagger() : 0);
+  const dsp::partial_region region(
+      bank, signal::hz(key), std::span(partial_group(), count), moving
+  );
   values[0] = region.fundamental;
   values[1] = region.transpose;
   values[2] = region.strength;
@@ -825,10 +825,12 @@ const double* overtones(double key, unsigned count, double cursor, bool moving) 
   values[5] = region.scale;
   for (unsigned i = 0; i < count; ++i) {
     const double harmonic = region.harmonic(i, offsets()[i]);
+    const auto member = region.member(i, harmonic);
     values[6 + i] = harmonic;
-    values[6 + count + i] = group[i] ? region.weight(harmonic) : 0;
+    values[6 + count + i] = member.weight;
+    values[6 + 2 * count + i] = member.pan;
     if (cursor >= 0) {
-      values[6 + 2 * count + i] = dsp::partial_stagger::position(cursor, stagger.depth(i));
+      values[6 + 3 * count + i] = dsp::staggered(cursor, member.depth);
     }
   }
   return values.data();

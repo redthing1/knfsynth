@@ -147,7 +147,7 @@ struct partial_source {
 
   struct component {
     double plain{}, selected{};
-    double weight{-1}, stagger{};
+    double weight{-1}, stagger{}, side{};
   };
 
   std::array<component, partial_bank::capacity> components{};

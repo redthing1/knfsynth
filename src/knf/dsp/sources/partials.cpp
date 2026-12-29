@@ -61,6 +61,7 @@ struct partial {
   double x, y, dx, dy;
   double mix, delta;
   bool selected;
+  ramp side;
 
   double advance(double re, double im) noexcept {
     const double value = (x * re - y * im) * mix;
@@ -69,6 +70,25 @@ struct partial {
     y = dx * y + dy * previous;
     mix += delta;
     return value;
+  }
+
+  void mix_into(source_output& output, unsigned i, double value, bool preview) const noexcept {
+    output.audio[i] += value;
+    if (selected) {
+      // only the selected contribution adds width. the mono sum and
+      // every modulation destination keep the original centre signal.
+      output.detail[i] += value;
+      if (output.stereo) {
+        const double width = value * side(i);
+        output.side[i] += width;
+        if (preview) {
+          output.preview_side[i] += width;
+        }
+      }
+    }
+    if (preview) {
+      output.preview[i] += value;
+    }
   }
 
   double next() noexcept {
@@ -87,7 +107,7 @@ struct segment_clock {
 struct harmonic {
   coefficient first, last;
   double ring;
-  ramp selection;
+  ramp selection, side;
   bool preview;
 
   double start(
@@ -116,6 +136,7 @@ struct harmonic {
     tone.mix = mix;
     tone.delta = selected ? selection.step : -selection.step;
     tone.selected = selected;
+    tone.side = side;
     return level;
   }
 };
@@ -127,7 +148,7 @@ struct partial_path {
   ramp depth;
 
   double at(unsigned i) const noexcept {
-    return partial_stagger::position(cursor(i), depth(i));
+    return staggered(cursor(i), depth(i));
   }
 
   // both inputs are linear ramps. advancing the resulting cubic needs
@@ -160,10 +181,7 @@ class partial_sum {
     for (unsigned i = first; i < first + length; ++i) {
       for (auto& tone : tones) {
         const double value = tone.next();
-        output.audio[i] += value;
-        if (tone.selected) {
-          output.detail[i] += value;
-        }
+        tone.mix_into(output, i, value, false);
       }
     }
     count = 0;
@@ -185,13 +203,7 @@ class partial_sum {
       do {
         const double x = motion.position - frame.lo;
         const auto y = tone.advance(a.real + dr * x, a.imag + di * x);
-        output.audio[first + i] += y;
-        if (tone.selected) {
-          output.detail[first + i] += y;
-        }
-        if (preview) {
-          output.preview[first + i] += y;
-        }
+        tone.mix_into(output, first + i, y, preview);
         motion.advance();
         ++i;
       } while (i < length && motion.position >= frame.lo && motion.position <= frame.hi);
@@ -232,11 +244,13 @@ public:
     tone.dr = (h.last.real * gain - tone.real) / length;
     tone.di = (h.last.imag * gain - tone.imag) / length;
     if (h.preview) {
-      // a moving group boundary can give one partial two audible components.
-      auto copy = tone;
+      // both sides of a moving edge can reach the preview.
+      finish();
       for (unsigned i = first; i < first + length; ++i) {
-        output.preview[i] += copy.next();
+        const double value = tone.next();
+        tone.mix_into(output, i, value, true);
       }
+      return;
     }
     ++count;
     if (count == pair.size()) {
@@ -255,6 +269,7 @@ struct component_step {
   double frequency;
   ramp weight;
   ramp stagger;
+  ramp side;
 };
 } // namespace
 
@@ -265,28 +280,44 @@ double partial_source::render(
     source_output& out,
     unsigned outlet
 ) noexcept {
-  if (out.monitor == source_tap::preview) {
-    std::fill_n(out.preview.begin(), slice.frames, 0);
-  }
-  const partial_region region(m, slice.hz);
+  const partial_region region(m, slice.hz, bank.group, bank.points.size() > 1);
   const auto count = bank.group.size();
-  const partial_stagger stagger(bank.group, bank.points.size() > 1 ? m.stagger() : 0);
+
+  // a mask or pan edit can arrive on the last sample of a control tick.
+  // limit it to one full sweep per tick, including host buffer splits.
+  const auto move = [&](double& current, double target, double span) {
+    if (slice.elapsed) {
+      const double reach = span * (slice.frames + slice.remaining) / quantum;
+      target = std::clamp(target, current - reach, current + reach);
+    }
+    return slice.ramp_to(current, target);
+  };
+
+  out.stereo = false;
   std::array<component_step, partial_bank::capacity> steps;
   for (unsigned i = 0; i < count; ++i) {
     const auto harmonic = region.harmonic(i, bank.offsets[i]);
-    const double destination = bank.group[i] ? region.weight(harmonic) : 0;
-    const double depth = stagger.depth(i);
+    const auto [weight, depth, pan] = region.member(i, harmonic);
+    const double side = -.01 * pan;
     auto& component = components[i];
     if (component.weight < 0) {
-      component.weight = destination;
+      component.weight = weight;
       component.stagger = depth;
+      component.side = side;
     }
 
-    // moving the group boundary can also change the depth of its neighbours.
+    ramp balance;
+    if (component.side || side) {
+      out.stereo |= component.weight || weight;
+      balance = move(component.side, side, 2);
+    }
+
+    // changing the group boundary also moves the controls of its neighbours.
     steps[i] = {
         region.fundamental * harmonic / slice.rate,
-        slice.ramp_to(component.weight, destination),
-        slice.ramp_to(component.stagger, depth)
+        move(component.weight, weight, 1),
+        move(component.stagger, depth, 2),
+        balance
     };
   }
 
@@ -313,6 +344,15 @@ double partial_source::render(
   auto left = bracket(bank, cursor);
   std::fill_n(out.audio.begin(), slice.frames, 0);
   std::fill_n(out.detail.begin(), slice.frames, 0);
+  if (out.stereo) {
+    std::fill_n(out.side.begin(), slice.frames, 0);
+  }
+  if (out.monitor == source_tap::preview) {
+    std::fill_n(out.preview.begin(), slice.frames, 0);
+    if (out.stereo) {
+      std::fill_n(out.preview_side.begin(), slice.frames, 0);
+    }
+  }
 
   for (unsigned start = 0; start < slice.frames;) {
     const double pos = play.position + offset(start);
@@ -332,10 +372,10 @@ double partial_source::render(
     partial_sum sum(out, start, length);
     for (unsigned i = 0; i < count; ++i) {
       auto& phase = components[i];
-      const auto& [step, weight, depth] = steps[i];
+      const auto& [step, weight, depth, side] = steps[i];
       const bool shifted = (depth.start || depth.step) && (weight.start || weight.step);
       const double decay = bank.rings.empty() ? 0 : bank.rings[i];
-      harmonic wave{{}, {}, decay, {weight(start), weight.step}, outlet == i + 2};
+      harmonic wave{{}, {}, decay, {weight(start), weight.step}, side, outlet == i + 2};
       if (!crossing && (!shifted || weight.start != 1 || weight.step)) {
         wave.first = left.read(i);
         wave.last = moving ? right.read(i) : wave.first;
@@ -364,6 +404,9 @@ double partial_source::render(
     selected_age += length * selected.ms_per_sample;
     left = right;
     start += length;
+  }
+  if (out.stereo) {
+    std::copy_n(out.side.begin(), slice.frames, out.detail_side.begin());
   }
   return cursor;
 }

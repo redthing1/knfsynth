@@ -493,6 +493,7 @@ void check_partial_stagger() {
   m[param::centre] = 2;
   m[param::radius] = 2;
   m[param::stagger] = 100;
+  m[param::first_pan] = 100;
 
   source_output out{};
   out.monitor = source_tap::preview;
@@ -506,11 +507,62 @@ void check_partial_stagger() {
   voice.render(m, bank, slice, out, 2);
   CHECK(out.audio == out.detail);
   CHECK(out.audio == out.preview);
+  CHECK(out.side == out.detail_side);
+  CHECK(out.side == out.preview_side);
   for (unsigned i = 0; i < quantum; ++i) {
     const double gain = std::max(0., 1 - std::abs(4. * i / quantum - 1));
     const double phase = (quantum + i) * slice.hz / slice.rate;
+    CHECK(out.side[i] == -out.audio[i]);
     CHECK(std::abs(out.audio[i] - .5 * gain * std::cos(signal::tau * phase)) < 1e-6);
   }
+}
+
+void check_partial_pan() {
+  const partial_bank bank{{{0, {.25, .5, .125}, {0, 0, 0}}}, {0, 0, 0}, {0, 1, 1}, {}};
+  auto m = defaults(module_kind::bank);
+  source_output out{};
+  out.monitor = source_tap::preview;
+  partial_source voice;
+  unsigned frame = 0;
+  double position = 0;
+
+  // a held note opens and folds back to mono. reversing the gesture
+  // between host blocks still reaches the new width on the same tick.
+  const auto move = [&](unsigned count, double target) {
+    m[param::first_pan] = -100 * target;
+    m[param::last_pan] = 100 * target;
+    const unsigned elapsed = frame % quantum;
+    const unsigned remaining = quantum - elapsed - count;
+    const render_slice slice{48000, 375, frame / 48., count, elapsed, remaining};
+    voice.render(m, bank, slice, out, 3);
+    CHECK(out.stereo == bool(position || target));
+
+    const double step = (target - position) / (count + remaining);
+    for (unsigned i = 0; i < count; ++i) {
+      const double phase = signal::tau * (frame + i) * slice.hz / slice.rate;
+      const double body = .25 * std::cos(phase);
+      const double a = .5 * std::cos(2 * phase), b = .125 * std::cos(3 * phase);
+      const double balance = position + i * step;
+      CHECK(std::abs(out.audio[i] - body - a - b) < 1e-7);
+      CHECK(std::abs(out.detail[i] - a - b) < 1e-7);
+      CHECK(std::abs(out.preview[i] - a) < 1e-7);
+      if (out.stereo) {
+        CHECK(std::abs(out.side[i] - balance * (a - b)) < 1e-7);
+        CHECK(std::abs(out.preview_side[i] - balance * a) < 1e-7);
+        CHECK(out.side[i] == out.detail_side[i]);
+      }
+    }
+    position = remaining ? position + count * step : target;
+    frame += count;
+  };
+
+  move(quantum, 0);
+  move(17, 1);
+  move(quantum - 17, 1);
+  move(22, -1);
+  move(quantum - 22, .5);
+  move(quantum, 0);
+  move(quantum, 0);
 }
 
 void check_curved_taper() {
@@ -1063,6 +1115,7 @@ void check_sources() {
   check_oscillator_spectrum(100);
   check_partial_seek();
   check_partial_stagger();
+  check_partial_pan();
   check_curved_taper();
   check_stepped_table();
   check_hard_sync();
