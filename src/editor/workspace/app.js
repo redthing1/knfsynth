@@ -103,6 +103,7 @@ function notify(type, object) {
   showParam(ctl)
   if (
     (k === 'clock' && ['bank', 'field', 'take'].includes(m.kind)) ||
+    (m.kind === 'take' && k === 'gate') ||
     (m.kind === 'bank' && k === 'window')
   )
     workspace()

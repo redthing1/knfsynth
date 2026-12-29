@@ -1117,6 +1117,24 @@
   stroke: var(--knf-pointer);
   stroke-width: 2px;
 }
+.knf .grain-trigger {
+  --knf-number-width: 40px;
+  padding: 0 10px 3px;
+  gap: 5px;
+}
+.grain-trigger .trigger-fields {
+  flex: 1;
+  min-width: 0;
+  --knf-number-width: 40px;
+}
+.grain-trigger > button {
+  max-width: 96px;
+}
+.grain-trigger .source-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .knf .take .module-content:has(.take-picker .pair) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

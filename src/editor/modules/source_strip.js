@@ -1,4 +1,4 @@
-import { audioLinks } from '../../knf/patch/catalog.js'
+import { audioLinks, grainRead } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -42,6 +42,8 @@ export function sourceStrip(m, pages) {
   if (pages) tools.append(pages.tab)
   const scan = m.kind === 'field' || (m.kind === 'bank' && val(m, 'partials').points.length > 1)
   if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
+  if (m.kind === 'take' && val(m, 'clock') === grainRead)
+    tools.append(choice(m, 'gate', { arrows: false }))
   if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
   const driven = filterTargets(m)
   const paths = row('source-paths', driven, gap(), span('connector', '→'))

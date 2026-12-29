@@ -66,7 +66,7 @@ import { modulePages } from './pages.js'
 import { phaseStart } from './unison.js'
 import { bindShapeComparison } from './waveform.js'
 import { tracking } from './formant.js'
-import { sampleDials, sampleFields, takeChooser } from './take.js'
+import { grainTrigger, sampleDials, sampleFields, takeChooser } from './take.js'
 
 const waveIcons = ['sine', 'triangle', 'saw', 'square', 'bend']
 const stops = waveStops.map((name, i) => ({ name, icon: waveIcons[i], text: '' }))
@@ -406,7 +406,12 @@ function modulePanel(m, big = false, tree = false) {
   }
   const bottom = row('rotaries', controls)
   if (source || m.kind === 'amp') bottom.classList.add('with-mix')
-  card.append(mid, bottom)
+  card.append(mid)
+  if (m.kind === 'take') {
+    const trigger = grainTrigger(m)
+    if (trigger) card.append(trigger)
+  }
+  card.append(bottom)
   if (m.kind === 'osc') bindShapeComparison(card)
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')

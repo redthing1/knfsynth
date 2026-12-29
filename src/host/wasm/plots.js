@@ -479,6 +479,7 @@ export function plots(api) {
     frac: api.frac,
     damping: (v, fullCut) => api.damping(v, fullCut),
     touch: (v, curve, floor = defs.main.floor.initial) => api.touch(v, curve, floor),
+    grainPeak: api.grain_peak,
     follow(m, seconds, bpm = 120) {
       bind()
       const kind = set(m.kind ?? 'follower', m)

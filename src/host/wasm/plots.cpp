@@ -124,6 +124,10 @@ double sine(double phase) KNF_EXPORT(sine) {
   return signal::sine(phase);
 }
 
+double grain_peak(double size_ms, double skew) KNF_EXPORT(grain_peak) {
+  return dsp::sample_source::grain::peak(size_ms, skew);
+}
+
 double fraction(double phase) KNF_EXPORT(frac) {
   return signal::fraction(phase);
 }
