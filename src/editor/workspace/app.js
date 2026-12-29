@@ -1,4 +1,5 @@
 import { stereoEffects } from '../../knf/patch/catalog.js'
+import { installControls } from '../fabric/controls.js'
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
 import { contextMenus } from './context_menu.js'
@@ -355,6 +356,7 @@ function leaveSound() {
 }
 
 export const start = (host) => {
+  installControls()
   editor.redraw = {
     all: draw,
     editors: workspace,

@@ -5,13 +5,10 @@ const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { read } = require('../../src/editor/model/patch.js')
 const { editor, clipboard } = require('../../src/editor/workspace/context.js')
-
-// load the real menu commands without mounting the controls.
-globalThis.HTMLElement = class {}
-globalThis.customElements = { define() {} }
-globalThis.IntersectionObserver = class {}
-globalThis.document = { addEventListener() {}, querySelector: () => ({}) }
 const { partActions, moduleActions, partMenu } = require('../../src/editor/workspace/actions.js')
+
+// Copy commands post a notice in the workspace.
+globalThis.document = { querySelector: () => ({}) }
 
 function open(t, preset) {
   t.mock.method(globalThis, 'setTimeout', () => {})

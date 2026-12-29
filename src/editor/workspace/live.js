@@ -23,7 +23,8 @@ function live(n, paint) {
 // but spend animation time only on instruments visible in the window.
 const visible = new Set(),
   watching = new Set()
-const observer = new IntersectionObserver((records) => {
+let observer
+function visibilityChanged(records) {
   for (const { target: n, isIntersecting } of records) {
     if (!n.isConnected) continue
     if (isIntersecting) {
@@ -32,9 +33,10 @@ const observer = new IntersectionObserver((records) => {
       if (n.tick && editor.audio?.info && !editor.audio.info.preview) n.tick(editor.audio.info)
     } else visible.delete(n)
   }
-})
+}
 function watch(n) {
   if (!watching.has(n)) {
+    observer ??= new IntersectionObserver(visibilityChanged)
     watching.add(n)
     observer.observe(n)
   }

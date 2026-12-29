@@ -23,8 +23,10 @@ function focusCue(e) {
       e.type !== 'focusout' && (keyboard ?? el.matches(':focus-visible'))
     )
 }
-for (const type of ['keydown', 'pointerdown', 'focusin', 'focusout']) {
-  document.addEventListener(type, focusCue, true)
+export function trackFocus() {
+  for (const type of ['keydown', 'pointerdown', 'focusin', 'focusout']) {
+    document.addEventListener(type, focusCue, true)
+  }
 }
 
 function valueShortcut(e, el) {

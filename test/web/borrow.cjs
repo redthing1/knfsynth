@@ -10,6 +10,8 @@ const { insertChoice } = require('../../src/editor/model/choices.js')
 const { copy } = require('../../src/editor/model/patch.js')
 const { copyPad, copyParts } = require('../../src/editor/model/transfer.js')
 const { audibleItem, audition, ownAudition } = require('../../src/editor/workspace/audition.js')
+const { playback } = require('../../src/host/playback.js')
+const { createPad } = require('../../src/editor/workspace/build.js')
 
 // exercise the same button handlers as the browser, without mounting the workspace.
 const element = () => ({
@@ -27,10 +29,7 @@ globalThis.document = {
   querySelector: () => null
 }
 globalThis.window = new EventTarget()
-globalThis.IntersectionObserver = class {}
 globalThis.requestAnimationFrame = () => 0
-const { playback } = require('../../src/host/playback.js')
-const { createPad } = require('../../src/editor/workspace/build.js')
 
 const patch = (key) => library.get(key).open().patch
 const press = (trial, shiftKey = false) =>

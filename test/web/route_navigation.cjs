@@ -4,8 +4,6 @@ const assert = require('node:assert/strict')
 const { library } = require('./setup.cjs')
 const { Session } = require('../../src/editor/model/session.js')
 const { editor } = require('../../src/editor/workspace/context.js')
-
-globalThis.IntersectionObserver = class {}
 const { follow, returnDock } = require('../../src/editor/workspace/navigation.js')
 
 function inlay() {

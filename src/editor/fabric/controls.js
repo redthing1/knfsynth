@@ -1,20 +1,23 @@
 import { el, span, row, button, glyph, label } from './elements.js'
 import { dial } from './indicator.js'
-import { editable } from './input.js'
+import { editable, trackFocus } from './input.js'
 import { openCommands, openMenu } from './menu.js'
 
-// A view subscribes only while connected. Moving or removing an editor does
-// not leave the parameter holding references to obsolete DOM fragments.
-class Binding extends HTMLElement {
-  connectedCallback() {
-    this.unwatch = this.parameter.watch(this.paint)
+export function installControls() {
+  // A view subscribes only while connected. Moving or removing an editor does
+  // not leave the parameter holding references to obsolete DOM fragments.
+  class Binding extends HTMLElement {
+    connectedCallback() {
+      this.unwatch = this.parameter.watch(this.paint)
+    }
+    disconnectedCallback() {
+      this.cancel?.()
+      this.unwatch?.()
+    }
   }
-  disconnectedCallback() {
-    this.cancel?.()
-    this.unwatch?.()
-  }
+  customElements.define('knf-bind', Binding)
+  trackFocus()
 }
-customElements.define('knf-bind', Binding)
 
 function bind(param, cls, paint, ...children) {
   const view = el('knf-bind', cls, ...children)
