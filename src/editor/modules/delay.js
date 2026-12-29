@@ -4,9 +4,8 @@ import { plotAxis } from '../fabric/adjustment.js'
 import { resetGesture } from '../fabric/input.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
-import { param, signal, tempo } from '../workspace/context.js'
-import { drag, plotField } from '../workspace/controls.js'
-import { showParam } from '../workspace/readout.js'
+import { signal, tempo } from '../workspace/context.js'
+import { dragAxis, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 
 const x = (seconds) => ((seconds * 360000) / echoLimit).toFixed(2)
@@ -61,30 +60,19 @@ export function delayPlot(m) {
     rightTap(q) ? 'spread' : Math.abs(q.x - first) * q.w < 17 ? 'time' : 'feedback'
   )
   resetGesture(g, (e) => g.fieldAt({ x: e.clientX, y: e.clientY }))
-  return drag(
+  return dragAxis(
     g,
+    m,
     'Delay and feedback',
-    (q) => ({ key: rightTap(q) ? 'spread' : 'time' }),
-    (q, edit) => {
-      if (!edit.control) {
-        const dx = Math.abs(q.dx * q.w)
-        const dy = Math.abs(q.dy * q.h)
-        if (Math.max(dx, dy) < 2) return
-        edit.vertical = dy > dx
-        const key = edit.vertical ? 'feedback' : edit.key
-        const control = (edit.control = param(m, key))
-        if (key === 'time' && !control.stops) {
-          edit.move = (p) => control.set(control.value + p.travel('x').stepX * echoLimit)
-        } else {
-          const size = edit.vertical ? q.h : q.w
-          const span = key === 'spread' ? first * echoOffset * (control.max - control.min) : 1
-          const move = plotAxis(control, size, Math.max(92, size * span))
-          edit.move = (p) =>
-            move(edit.vertical ? -p.dy : p.dx, p.travel(edit.vertical ? 'y' : 'x').fine)
-        }
-      }
-      edit.move(q)
-      showParam(edit.control)
+    (q) => (rightTap(q) ? 'spread' : 'time'),
+    'feedback',
+    (key, control, q) => {
+      if (key === 'time' && !control.stops)
+        return (p) => control.set(control.value + p.travel('x').stepX * echoLimit)
+      if (key === 'feedback') return
+      const span = key === 'spread' ? first * echoOffset * (control.max - control.min) : 1
+      const move = plotAxis(control, q.w, Math.max(92, q.w * span))
+      return (p) => move(p.dx, p.travel('x').fine)
     }
   )
 }

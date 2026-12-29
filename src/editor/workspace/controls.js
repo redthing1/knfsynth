@@ -191,23 +191,28 @@ export function plotField(plot, m, locate) {
 
 // lock to the first deliberate direction so a long sweep on a small
 // plot can leave the other setting exactly where it was.
-export function dragAxis(plot, m, label, across, up) {
+export function dragAxis(plot, m, label, across, up, bind) {
   return drag(
     plot,
     label,
-    () => ({}),
+    (start) => ({ start }),
     (q, state) => {
       if (!state.control) {
         const x = Math.abs(q.dx * q.w)
         const y = Math.abs(q.dy * q.h)
         if (Math.max(x, y) < 2) return
-        state.horizontal = x > y
-        state.control = param(m, state.horizontal ? across : up)
-        state.move = plotAxis(state.control, state.horizontal ? q.w : q.h)
+        const horizontal = x > y
+        const axis = horizontal ? across : up
+        const key = typeof axis === 'function' ? axis(state.start) : axis
+        const control = (state.control = param(m, key))
+        state.move = bind?.(key, control, state.start)
+        if (!state.move) {
+          const move = plotAxis(control, horizontal ? q.w : q.h)
+          state.move = (p) =>
+            move(horizontal ? p.dx : -p.dy, p.travel(horizontal ? 'x' : 'y').fine)
+        }
       }
-      const horizontal = state.horizontal
-      const { fine } = q.travel(horizontal ? 'x' : 'y')
-      state.move(horizontal ? q.dx : -q.dy, fine)
+      state.move(q)
       showParam(state.control)
     }
   )
