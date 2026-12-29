@@ -2,7 +2,7 @@
   "version": 1,
   "name": "Canopee",
   "device": "Drum",
-  "serial": 461,
+  "serial": 495,
   "parts": [
     {
       "id": "n15",
@@ -16,14 +16,14 @@
           "name": "Tone",
           "on": 1,
           "pitch": 0,
-          "ratio": 0.791972,
+          "ratio": 0.7935,
           "cents": 0,
           "phase": 11,
           "width": 0,
           "level": 86,
           "link": 0,
           "depth": 24,
-          "shape": 0.11,
+          "shape": 0.19,
           "skew": 50,
           "sub": 0,
           "to": ""
@@ -36,13 +36,13 @@
         "kind": "amp",
         "name": "Amp",
         "on": 1,
-        "a": 1.31,
-        "d": 282,
+        "a": 0.92,
+        "d": 286,
         "s": 0,
         "r": 10,
-        "curve": -11,
+        "curve": 4,
         "wait": 0,
-        "level": 2.55,
+        "level": 2.6,
         "pan": 0,
         "gate": 0,
         "length": 490
@@ -69,11 +69,11 @@
             {
               "name": "Hide",
               "at": 0,
-              "hz": 490.5,
+              "hz": 594,
               "level": 87,
               "rise": 1.4,
-              "decay": 39.68,
-              "width": 174.4,
+              "decay": 35.2,
+              "width": 211.2,
               "bend": 9,
               "sweep": 10,
               "seed": 22
@@ -81,11 +81,11 @@
             {
               "name": "Felt",
               "at": 0.8,
-              "hz": 1090,
+              "hz": 1320,
               "level": 58.29,
               "rise": 0.8,
               "decay": 32,
-              "width": 664.9,
+              "width": 805.2,
               "bend": 0,
               "sweep": 4,
               "seed": 23
@@ -93,11 +93,11 @@
             {
               "name": "Tip",
               "at": 0,
-              "hz": 3270,
+              "hz": 3960,
               "level": 35.67,
               "rise": 0.7,
               "decay": 23,
-              "width": 1863.9,
+              "width": 2257.2,
               "bend": 0,
               "sweep": 4,
               "seed": 24
@@ -119,10 +119,10 @@
         "r": 9,
         "curve": -6,
         "wait": 0,
-        "level": -8.36,
+        "level": -6.95,
         "pan": 0,
         "gate": 0,
-        "length": 50
+        "length": 45
       }
     },
     {
@@ -144,7 +144,7 @@
           "level": 86,
           "link": 0,
           "depth": 24,
-          "shape": 0.27,
+          "shape": 0.67,
           "skew": 50,
           "sub": 0,
           "to": ""
@@ -158,15 +158,15 @@
         "name": "Amp",
         "on": 1,
         "a": 0.86,
-        "d": 99,
+        "d": 93,
         "s": 0,
         "r": 10,
         "curve": -29,
         "wait": 0,
-        "level": -7.8,
+        "level": -4.45,
         "pan": 0,
         "gate": 0,
-        "length": 190
+        "length": 180
       }
     },
     {
@@ -181,7 +181,7 @@
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 12880,
+          "tone": 11520,
           "grain": 11,
           "color": 0,
           "seed": 27,
@@ -194,7 +194,7 @@
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 1510,
+          "cut": 1430,
           "q": 21,
           "mix": 100,
           "key": 0,
@@ -213,8 +213,8 @@
         "r": 10,
         "curve": -23,
         "wait": 0,
-        "level": 2.64,
-        "pan": -37,
+        "level": -0.46,
+        "pan": -44,
         "gate": 0,
         "length": 110
       }
@@ -231,7 +231,7 @@
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 12880,
+          "tone": 11520,
           "grain": 22,
           "color": 0,
           "seed": 38,
@@ -244,7 +244,7 @@
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 2023.4,
+          "cut": 1916.2,
           "q": 22,
           "mix": 100,
           "key": 0,
@@ -262,9 +262,9 @@
         "s": 0,
         "r": 10,
         "curve": -24,
-        "wait": 6.7,
-        "level": 2.04,
-        "pan": 37,
+        "wait": 5.2,
+        "level": -1.06,
+        "pan": 44,
         "gate": 0,
         "length": 120
       }
@@ -281,7 +281,7 @@
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 12880,
+          "tone": 11520,
           "grain": 12,
           "color": 0,
           "seed": 49,
@@ -294,7 +294,7 @@
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 1691.2,
+          "cut": 1601.6,
           "q": 25,
           "mix": 100,
           "key": 0,
@@ -308,24 +308,24 @@
         "name": "Amp",
         "on": 1,
         "a": 0.85,
-        "d": 105,
+        "d": 94,
         "s": 0,
         "r": 10,
         "curve": -31,
-        "wait": 13.4,
-        "level": 1.43,
+        "wait": 10.4,
+        "level": -2.2,
         "pan": 8,
         "gate": 0,
-        "length": 200
+        "length": 190
       },
       "sends": [
         {
-          "id": "n449",
+          "id": "n482",
           "kind": "feed",
           "name": "Send",
           "on": 1,
-          "level": 35,
-          "to": "n447"
+          "level": 62,
+          "to": "n480"
         }
       ]
     },
@@ -341,14 +341,14 @@
           "name": "Tone",
           "on": 1,
           "pitch": 0,
-          "ratio": 6.068262,
+          "ratio": 9.025254,
           "cents": 0,
-          "phase": 27,
+          "phase": 13,
           "width": 0,
           "level": 86,
           "link": 0,
           "depth": 24,
-          "shape": 0.37,
+          "shape": 0.13,
           "skew": 50,
           "sub": 0,
           "to": ""
@@ -358,16 +358,35 @@
           "kind": "osc",
           "name": "Rim",
           "on": 1,
-          "pitch": 0,
-          "ratio": 10.040916,
+          "pitch": 12,
+          "ratio": 7.263915,
           "cents": 0,
-          "phase": 11,
+          "phase": 21,
           "width": 0,
-          "level": 42,
+          "level": 81,
           "pan": -18,
           "link": 0,
           "depth": 24,
-          "shape": 0.43,
+          "shape": 0.07,
+          "skew": 50,
+          "sub": 0,
+          "to": ""
+        },
+        {
+          "id": "n47",
+          "kind": "osc",
+          "name": "Ping",
+          "on": 1,
+          "pitch": 12,
+          "ratio": 8.703842,
+          "cents": 0,
+          "phase": 35,
+          "width": 0,
+          "level": 48,
+          "pan": 18,
+          "link": 0,
+          "depth": 24,
+          "shape": 0.14,
           "skew": 50,
           "sub": 0,
           "to": ""
@@ -380,32 +399,42 @@
         "kind": "amp",
         "name": "Amp",
         "on": 1,
-        "a": 1.14,
-        "d": 82,
+        "a": 0.98,
+        "d": 102,
         "s": 0,
         "r": 10,
-        "curve": -36,
+        "curve": -38,
         "wait": 0,
-        "level": -7.13,
+        "level": -13.45,
         "pan": 0,
         "gate": 0,
-        "length": 170
-      }
+        "length": 200
+      },
+      "sends": [
+        {
+          "id": "n483",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 41,
+          "to": "n480"
+        }
+      ]
     },
     {
-      "id": "n47",
+      "id": "n48",
       "kind": "part",
       "name": "Edge",
       "on": 1,
       "sources": [
         {
-          "id": "n49",
+          "id": "n50",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 13875.3,
-          "grain": 13,
+          "tone": 14385.6,
+          "grain": 11,
           "color": 3,
           "seed": 60,
           "to": ""
@@ -413,22 +442,22 @@
       ],
       "fx": [
         {
-          "id": "n50",
+          "id": "n51",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 5710,
+          "cut": 5920,
           "q": 17,
           "mix": 100,
           "key": 0,
           "type": 2
         },
         {
-          "id": "n55",
+          "id": "n56",
           "kind": "filter",
           "name": "Filter 2",
           "on": 1,
-          "cut": 14560.5,
+          "cut": 15096,
           "q": 16,
           "mix": 100,
           "key": 0,
@@ -437,35 +466,35 @@
       ],
       "pad": "n7",
       "amp": {
-        "id": "n48",
+        "id": "n49",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 0.46,
-        "d": 107,
+        "d": 102,
         "s": 0,
         "r": 10,
         "curve": -32,
         "wait": 0,
-        "level": -3.94,
-        "pan": -24,
+        "level": -4.26,
+        "pan": -32,
         "gate": 0,
-        "length": 210
+        "length": 200
       }
     },
     {
-      "id": "n51",
+      "id": "n52",
       "kind": "part",
       "name": "Stick",
       "on": 1,
       "sources": [
         {
-          "id": "n53",
+          "id": "n54",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 11420,
+          "tone": 11840,
           "grain": 7,
           "color": 0,
           "seed": 71,
@@ -474,11 +503,11 @@
       ],
       "fx": [
         {
-          "id": "n54",
+          "id": "n55",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 7251.7,
+          "cut": 7518.4,
           "q": 28,
           "mix": 100,
           "key": 0,
@@ -487,40 +516,40 @@
       ],
       "pad": "n7",
       "amp": {
-        "id": "n52",
+        "id": "n53",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 1.38,
-        "d": 77.04,
+        "d": 73.44,
         "s": 0,
         "r": 10,
         "curve": -27,
         "wait": 3,
-        "level": -2.64,
-        "pan": 24,
+        "level": -2.96,
+        "pan": 32,
         "gate": 0,
-        "length": 160
+        "length": 150
       },
       "sends": [
         {
-          "id": "n457",
+          "id": "n491",
           "kind": "feed",
           "name": "Send",
           "on": 1,
           "level": 32,
-          "to": "n447"
+          "to": "n480"
         }
       ]
     },
     {
-      "id": "n58",
+      "id": "n59",
       "kind": "part",
       "name": "Tick",
       "on": 1,
       "sources": [
         {
-          "id": "n60",
+          "id": "n61",
           "kind": "contact",
           "name": "Strike",
           "on": 1,
@@ -533,48 +562,48 @@
           "contacts": [
             {
               "name": "Lip",
-              "at": 1.21,
-              "hz": 2140.8,
+              "at": 2.36,
+              "hz": 2092.8,
               "level": 43.5,
               "rise": 3,
-              "decay": 30.48,
-              "width": 535.2,
+              "decay": 38.88,
+              "width": 523.2,
               "bend": 0,
               "sweep": 4,
               "seed": 25
             },
             {
               "name": "Rim",
-              "at": 1.81,
-              "hz": 4460,
+              "at": 2.96,
+              "hz": 4360,
               "level": 83.65,
               "rise": 3.5,
-              "decay": 36.83,
-              "width": 289.9,
+              "decay": 46.98,
+              "width": 283.4,
               "bend": 0,
               "sweep": 4,
               "seed": 26
             },
             {
               "name": "Glint",
-              "at": 1.21,
-              "hz": 5708.8,
+              "at": 2.36,
+              "hz": 5580.8,
               "level": 56.88,
               "rise": 2.6,
-              "decay": 30.48,
-              "width": 374.6,
+              "decay": 38.88,
+              "width": 366.2,
               "bend": 0,
               "sweep": 4,
               "seed": 27
             },
             {
               "name": "Strike",
-              "at": 1.63,
-              "hz": 7671.2,
+              "at": 2.78,
+              "hz": 7499.2,
               "level": 87,
               "rise": 3.7,
-              "decay": 35.56,
-              "width": 276.5,
+              "decay": 45.36,
+              "width": 270.3,
               "bend": 0,
               "sweep": 4,
               "seed": 28
@@ -586,7 +615,7 @@
       "fx": [],
       "pad": "n8",
       "amp": {
-        "id": "n59",
+        "id": "n60",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
@@ -596,20 +625,20 @@
         "r": 9,
         "curve": -6,
         "wait": 0,
-        "level": -14.27,
-        "pan": 39,
+        "level": -13.91,
+        "pan": 33,
         "gate": 0,
-        "length": 55
+        "length": 65
       }
     },
     {
-      "id": "n61",
+      "id": "n62",
       "kind": "part",
       "name": "Sift",
       "on": 1,
       "sources": [
         {
-          "id": "n63",
+          "id": "n64",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
@@ -623,11 +652,11 @@
       ],
       "fx": [
         {
-          "id": "n64",
+          "id": "n65",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 6244,
+          "cut": 6104,
           "q": 23,
           "mix": 100,
           "key": 0,
@@ -636,36 +665,36 @@
       ],
       "pad": "n8",
       "amp": {
-        "id": "n62",
+        "id": "n63",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 3,
-        "d": 120.65,
+        "d": 153.9,
         "s": 0,
         "r": 10,
         "curve": -32,
-        "wait": 3.21,
-        "level": -7.06,
-        "pan": -39,
+        "wait": 4.36,
+        "level": -7.97,
+        "pan": -33,
         "gate": 0,
-        "length": 230
+        "length": 280
       }
     },
     {
-      "id": "n67",
+      "id": "n68",
       "kind": "part",
       "name": "Brass",
       "on": 1,
       "sources": [
         {
-          "id": "n69",
+          "id": "n70",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 14760,
-          "grain": 26,
+          "tone": 12950,
+          "grain": 19,
           "color": 0,
           "seed": 93,
           "to": ""
@@ -673,12 +702,12 @@
       ],
       "fx": [
         {
-          "id": "n70",
+          "id": "n71",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 6740,
-          "q": 18,
+          "cut": 6640,
+          "q": 19,
           "mix": 100,
           "key": 0,
           "type": 2
@@ -686,30 +715,80 @@
       ],
       "pad": "n8",
       "amp": {
-        "id": "n68",
+        "id": "n69",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
-        "a": 1.63,
-        "d": 109,
+        "a": 5.36,
+        "d": 162,
         "s": 0,
         "r": 10,
-        "curve": -19,
+        "curve": -22,
         "wait": 3,
-        "level": -1.67,
-        "pan": 24,
+        "level": -2.91,
+        "pan": 17,
         "gate": 0,
-        "length": 210
+        "length": 300
       }
     },
     {
-      "id": "n72",
+      "id": "n73",
+      "kind": "part",
+      "name": "Paper",
+      "on": 1,
+      "sources": [
+        {
+          "id": "n75",
+          "kind": "noise",
+          "name": "Noise",
+          "on": 1,
+          "level": 84,
+          "tone": 12570,
+          "grain": 13,
+          "color": 0,
+          "seed": 104,
+          "to": ""
+        }
+      ],
+      "fx": [
+        {
+          "id": "n76",
+          "kind": "filter",
+          "name": "Filter",
+          "on": 1,
+          "cut": 4540,
+          "q": 31,
+          "mix": 100,
+          "key": 0,
+          "type": 1
+        }
+      ],
+      "pad": "n8",
+      "amp": {
+        "id": "n74",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 26,
+        "d": 112,
+        "s": 0,
+        "r": 10,
+        "curve": -18,
+        "wait": 3,
+        "level": -5.08,
+        "pan": -39,
+        "gate": 0,
+        "length": 240
+      }
+    },
+    {
+      "id": "n78",
       "kind": "part",
       "name": "Wood",
       "on": 1,
       "sources": [
         {
-          "id": "n74",
+          "id": "n80",
           "kind": "osc",
           "name": "Tone",
           "on": 1,
@@ -727,7 +806,7 @@
           "to": ""
         },
         {
-          "id": "n75",
+          "id": "n81",
           "kind": "osc",
           "name": "Shell",
           "on": 1,
@@ -737,7 +816,7 @@
           "phase": 41,
           "width": 0,
           "level": 39,
-          "pan": -26,
+          "pan": -24,
           "link": 0,
           "depth": 24,
           "shape": 0.32,
@@ -749,40 +828,40 @@
       "fx": [],
       "pad": "n9",
       "amp": {
-        "id": "n73",
+        "id": "n79",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 0.75,
-        "d": 51,
+        "d": 46,
         "s": 0,
         "r": 10,
         "curve": -31,
         "wait": 0,
-        "level": -8.7,
-        "pan": 26,
+        "level": -17.7,
+        "pan": 24,
         "gate": 0,
-        "length": 120
+        "length": 110
       },
       "sends": [
         {
-          "id": "n445",
+          "id": "n477",
           "kind": "feed",
           "name": "Send",
           "on": 1,
-          "level": 34,
-          "to": "n441"
+          "level": 25,
+          "to": "n473"
         }
       ]
     },
     {
-      "id": "n78",
+      "id": "n84",
       "kind": "part",
       "name": "Clack",
       "on": 1,
       "sources": [
         {
-          "id": "n80",
+          "id": "n86",
           "kind": "contact",
           "name": "Strike",
           "on": 1,
@@ -799,7 +878,7 @@
               "hz": 980.2,
               "level": 61.77,
               "rise": 0.72,
-              "decay": 28.56,
+              "decay": 25.76,
               "width": 123,
               "bend": 0,
               "sweep": 4,
@@ -808,11 +887,11 @@
             {
               "name": "Stick",
               "at": 1,
-              "hz": 1880,
+              "hz": 3160,
               "level": 87,
               "rise": 1.3,
-              "decay": 36.72,
-              "width": 582.8,
+              "decay": 33.12,
+              "width": 979.6,
               "bend": 0,
               "sweep": 4,
               "seed": 30
@@ -820,11 +899,11 @@
             {
               "name": "Snap",
               "at": 0,
-              "hz": 2914,
+              "hz": 4898,
               "level": 67.86,
               "rise": 0.71,
-              "decay": 30.09,
-              "width": 1203.2,
+              "decay": 27.14,
+              "width": 2022.4,
               "bend": 0,
               "sweep": 4,
               "seed": 31
@@ -836,7 +915,7 @@
       "fx": [],
       "pad": "n9",
       "amp": {
-        "id": "n79",
+        "id": "n85",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
@@ -846,69 +925,69 @@
         "r": 9,
         "curve": -6,
         "wait": 0,
-        "level": -7,
-        "pan": -26,
+        "level": -12.58,
+        "pan": -24,
         "gate": 0,
-        "length": 50
+        "length": 45
       }
     },
     {
-      "id": "n83",
+      "id": "n89",
       "kind": "part",
       "name": "Rail",
       "on": 1,
       "sources": [
         {
-          "id": "n85",
+          "id": "n91",
           "kind": "osc",
           "name": "Tone",
           "on": 1,
           "pitch": 0,
           "ratio": 0.500005,
           "cents": 0,
-          "phase": 9,
+          "phase": 13,
           "width": 0,
           "level": 86,
           "link": 0,
           "depth": 24,
-          "shape": 0.21,
+          "shape": 0.34,
           "skew": 50,
           "sub": 0,
           "to": ""
         },
         {
-          "id": "n86",
+          "id": "n92",
           "kind": "osc",
           "name": "Chest",
           "on": 1,
           "pitch": 0,
           "ratio": 0.999999,
           "cents": 0,
-          "phase": 27,
+          "phase": 13,
           "width": 0,
-          "level": 58,
+          "level": 70,
           "link": 0,
           "depth": 24,
-          "shape": 0.41,
+          "shape": 0.53,
           "skew": 50,
           "sub": 0,
           "to": ""
         },
         {
-          "id": "n87",
+          "id": "n93",
           "kind": "osc",
           "name": "Bite",
           "on": 1,
           "pitch": 0,
           "ratio": 1.49831,
           "cents": 0,
-          "phase": 16,
+          "phase": 11,
           "width": 0,
-          "level": 31,
+          "level": 44,
           "pan": -4,
           "link": 0,
           "depth": 24,
-          "shape": 1.32,
+          "shape": 0.87,
           "skew": 50,
           "sub": 0,
           "to": ""
@@ -916,12 +995,12 @@
       ],
       "fx": [
         {
-          "id": "n88",
+          "id": "n94",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 186,
-          "q": 25,
+          "cut": 212,
+          "q": 21,
           "mix": 100,
           "key": 0,
           "type": 4
@@ -929,30 +1008,30 @@
       ],
       "pad": "n10",
       "amp": {
-        "id": "n84",
+        "id": "n90",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
-        "a": 9,
-        "d": 183,
-        "s": 31,
-        "r": 29,
-        "curve": -25,
+        "a": 6.4,
+        "d": 103,
+        "s": 24,
+        "r": 22,
+        "curve": -20,
         "wait": 0,
-        "level": -3.28,
+        "level": -3.12,
         "pan": 0,
         "gate": 0,
         "length": 0
       }
     },
     {
-      "id": "n94",
+      "id": "n100",
       "kind": "part",
       "name": "Membrane",
       "on": 1,
       "sources": [
         {
-          "id": "n96",
+          "id": "n102",
           "kind": "osc",
           "name": "Tone",
           "on": 1,
@@ -970,7 +1049,7 @@
           "to": ""
         },
         {
-          "id": "n97",
+          "id": "n103",
           "kind": "osc",
           "name": "Ring",
           "on": 1,
@@ -980,7 +1059,7 @@
           "phase": 4,
           "width": 0,
           "level": 27,
-          "pan": 28,
+          "pan": 7,
           "link": 0,
           "depth": 24,
           "shape": 0.18,
@@ -992,30 +1071,30 @@
       "fx": [],
       "pad": "n11",
       "amp": {
-        "id": "n95",
+        "id": "n101",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 1.5,
-        "d": 226,
+        "d": 166,
         "s": 0,
         "r": 10,
         "curve": -23,
         "wait": 0,
-        "level": -4.33,
-        "pan": 28,
+        "level": -4.91,
+        "pan": 7,
         "gate": 0,
-        "length": 400
+        "length": 300
       }
     },
     {
-      "id": "n100",
+      "id": "n106",
       "kind": "part",
       "name": "Hand",
       "on": 1,
       "sources": [
         {
-          "id": "n102",
+          "id": "n108",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
@@ -1023,13 +1102,13 @@
           "tone": 8100,
           "grain": 19,
           "color": 0,
-          "seed": 104,
+          "seed": 115,
           "to": ""
         }
       ],
       "fx": [
         {
-          "id": "n103",
+          "id": "n109",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
@@ -1042,7 +1121,7 @@
       ],
       "pad": "n11",
       "amp": {
-        "id": "n101",
+        "id": "n107",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
@@ -1052,30 +1131,30 @@
         "r": 10,
         "curve": -37,
         "wait": 0,
-        "level": -6.55,
-        "pan": 28,
+        "level": -10.17,
+        "pan": 7,
         "gate": 0,
         "length": 150
       },
       "sends": [
         {
-          "id": "n452",
+          "id": "n486",
           "kind": "feed",
           "name": "Send",
           "on": 1,
           "level": 34,
-          "to": "n447"
+          "to": "n480"
         }
       ]
     },
     {
-      "id": "n106",
+      "id": "n112",
       "kind": "part",
       "name": "Membrane 2",
       "on": 1,
       "sources": [
         {
-          "id": "n108",
+          "id": "n114",
           "kind": "osc",
           "name": "Tone",
           "on": 1,
@@ -1093,17 +1172,17 @@
           "to": ""
         },
         {
-          "id": "n109",
+          "id": "n115",
           "kind": "osc",
           "name": "Ring",
           "on": 1,
           "pitch": 0,
-          "ratio": 1.354165,
+          "ratio": 1.648162,
           "cents": 0,
           "phase": 4,
           "width": 0,
           "level": 27,
-          "pan": -33,
+          "pan": -17,
           "link": 0,
           "depth": 24,
           "shape": 0.18,
@@ -1115,40 +1194,40 @@
       "fx": [],
       "pad": "n12",
       "amp": {
-        "id": "n107",
+        "id": "n113",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 1.5,
-        "d": 154,
+        "d": 157,
         "s": 0,
         "r": 10,
         "curve": -23,
         "wait": 0,
-        "level": -5.07,
-        "pan": -33,
+        "level": -7.45,
+        "pan": -17,
         "gate": 0,
-        "length": 280
+        "length": 290
       },
       "sends": [
         {
-          "id": "n453",
+          "id": "n487",
           "kind": "feed",
           "name": "Send",
           "on": 1,
           "level": 29,
-          "to": "n447"
+          "to": "n480"
         }
       ]
     },
     {
-      "id": "n112",
+      "id": "n118",
       "kind": "part",
       "name": "Hand 2",
       "on": 1,
       "sources": [
         {
-          "id": "n114",
+          "id": "n120",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
@@ -1156,13 +1235,13 @@
           "tone": 8100,
           "grain": 19,
           "color": 0,
-          "seed": 115,
+          "seed": 126,
           "to": ""
         }
       ],
       "fx": [
         {
-          "id": "n115",
+          "id": "n121",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
@@ -1175,7 +1254,7 @@
       ],
       "pad": "n12",
       "amp": {
-        "id": "n113",
+        "id": "n119",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
@@ -1185,42 +1264,42 @@
         "r": 10,
         "curve": -37,
         "wait": 0,
-        "level": -3.16,
-        "pan": -33,
+        "level": -10.26,
+        "pan": -17,
         "gate": 0,
         "length": 150
       },
       "sends": [
         {
-          "id": "n444",
+          "id": "n476",
           "kind": "feed",
           "name": "Send",
           "on": 1,
           "level": 21,
-          "to": "n441"
+          "to": "n473"
         }
       ]
     },
     {
-      "id": "n118",
+      "id": "n124",
       "kind": "part",
       "name": "Wire",
       "on": 1,
       "sources": [
         {
-          "id": "n120",
+          "id": "n126",
           "kind": "osc",
           "name": "Tone",
           "on": 1,
           "pitch": 0,
-          "ratio": 2.000003,
+          "ratio": 2.026751,
           "cents": 0,
           "phase": 19,
           "width": 0,
           "level": 86,
           "link": 0,
           "depth": 24,
-          "shape": 1.86,
+          "shape": 2.11,
           "skew": 50,
           "sub": 0,
           "unison": 2,
@@ -1233,83 +1312,15 @@
       ],
       "fx": [
         {
-          "id": "n121",
-          "kind": "filter",
-          "name": "Filter",
-          "on": 1,
-          "cut": 521,
-          "q": 51,
-          "mix": 100,
-          "key": 0,
-          "type": 4
-        }
-      ],
-      "pad": "n13",
-      "amp": {
-        "id": "n119",
-        "kind": "amp",
-        "name": "Amp",
-        "on": 1,
-        "a": 4.11,
-        "d": 79,
-        "s": 0,
-        "r": 10,
-        "curve": -26,
-        "wait": 0,
-        "level": -22.71,
-        "pan": 26,
-        "gate": 0,
-        "length": 170
-      },
-      "sends": [
-        {
-          "id": "n443",
-          "kind": "feed",
-          "name": "Send",
-          "on": 1,
-          "level": 39,
-          "to": "n441"
-        },
-        {
-          "id": "n454",
-          "kind": "feed",
-          "name": "Send",
-          "on": 1,
-          "level": 61,
-          "to": "n447"
-        }
-      ]
-    },
-    {
-      "id": "n124",
-      "kind": "part",
-      "name": "Sprig",
-      "on": 1,
-      "sources": [
-        {
-          "id": "n126",
-          "kind": "noise",
-          "name": "Noise",
-          "on": 1,
-          "level": 84,
-          "tone": 8160,
-          "grain": 18,
-          "color": 3,
-          "seed": 126,
-          "to": ""
-        }
-      ],
-      "fx": [
-        {
           "id": "n127",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 2620,
-          "q": 34,
+          "cut": 717,
+          "q": 45,
           "mix": 100,
           "key": 0,
-          "type": 1
+          "type": 4
         }
       ],
       "pad": "n13",
@@ -1318,55 +1329,123 @@
         "kind": "amp",
         "name": "Amp",
         "on": 1,
-        "a": 1.47,
-        "d": 73,
+        "a": 3.32,
+        "d": 94,
         "s": 0,
         "r": 10,
-        "curve": -31,
-        "wait": 1,
-        "level": -5.04,
-        "pan": -21,
+        "curve": -24,
+        "wait": 0,
+        "level": -19.11,
+        "pan": 26,
         "gate": 0,
-        "length": 150
+        "length": 190
       },
       "sends": [
         {
-          "id": "n455",
+          "id": "n475",
           "kind": "feed",
           "name": "Send",
           "on": 1,
-          "level": 36,
-          "to": "n447"
+          "level": 39,
+          "to": "n473"
+        },
+        {
+          "id": "n488",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 61,
+          "to": "n480"
         }
       ]
     },
     {
-      "id": "n131",
+      "id": "n130",
       "kind": "part",
-      "name": "Rush",
+      "name": "Sprig",
       "on": 1,
       "sources": [
         {
-          "id": "n133",
+          "id": "n132",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
           "level": 84,
-          "tone": 12700,
+          "tone": 9920,
           "grain": 18,
-          "color": 0,
+          "color": 3,
           "seed": 137,
           "to": ""
         }
       ],
       "fx": [
         {
-          "id": "n134",
+          "id": "n133",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
-          "cut": 3350,
-          "q": 24,
+          "cut": 3690,
+          "q": 31,
+          "mix": 100,
+          "key": 0,
+          "type": 1
+        }
+      ],
+      "pad": "n13",
+      "amp": {
+        "id": "n131",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 1.62,
+        "d": 73,
+        "s": 0,
+        "r": 10,
+        "curve": -31,
+        "wait": 1,
+        "level": -7.65,
+        "pan": -21,
+        "gate": 0,
+        "length": 150
+      },
+      "sends": [
+        {
+          "id": "n489",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 36,
+          "to": "n480"
+        }
+      ]
+    },
+    {
+      "id": "n137",
+      "kind": "part",
+      "name": "Rush",
+      "on": 1,
+      "sources": [
+        {
+          "id": "n139",
+          "kind": "noise",
+          "name": "Noise",
+          "on": 1,
+          "level": 84,
+          "tone": 13020,
+          "grain": 18,
+          "color": 0,
+          "seed": 148,
+          "to": ""
+        }
+      ],
+      "fx": [
+        {
+          "id": "n140",
+          "kind": "filter",
+          "name": "Filter",
+          "on": 1,
+          "cut": 5440,
+          "q": 36,
           "mix": 100,
           "key": 0,
           "type": 1
@@ -1374,48 +1453,48 @@
       ],
       "pad": "n14",
       "amp": {
-        "id": "n132",
+        "id": "n138",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
-        "a": 193,
-        "d": 98,
+        "a": 189,
+        "d": 107,
         "s": 0,
         "r": 10,
-        "curve": -24,
+        "curve": -21,
         "wait": 2,
-        "level": -3.55,
+        "level": -7.8,
         "pan": -16,
         "gate": 0,
-        "length": 380
+        "length": 400
       },
       "sends": [
         {
-          "id": "n446",
+          "id": "n478",
           "kind": "feed",
           "name": "Send",
           "on": 1,
-          "level": 26,
-          "to": "n441"
+          "level": 39,
+          "to": "n473"
         },
         {
-          "id": "n456",
+          "id": "n490",
           "kind": "feed",
           "name": "Send",
           "on": 1,
           "level": 53,
-          "to": "n447"
+          "to": "n480"
         }
       ]
     },
     {
-      "id": "n139",
+      "id": "n145",
       "kind": "part",
       "name": "Blade",
       "on": 1,
       "sources": [
         {
-          "id": "n141",
+          "id": "n147",
           "kind": "contact",
           "name": "Strike",
           "on": 1,
@@ -1429,11 +1508,11 @@
             {
               "name": "Tongue",
               "at": 0,
-              "hz": 1057,
-              "level": 87,
-              "rise": 1.46,
-              "decay": 185,
-              "width": 58,
+              "hz": 797,
+              "level": 68.14,
+              "rise": 3.46,
+              "decay": 250,
+              "width": 26,
               "bend": 0,
               "sweep": 4,
               "seed": 32
@@ -1441,11 +1520,11 @@
             {
               "name": "Lip",
               "at": 0,
-              "hz": 1237,
-              "level": 74.19,
-              "rise": 1.04,
-              "decay": 197,
-              "width": 69,
+              "hz": 1326,
+              "level": 87,
+              "rise": 2.04,
+              "decay": 265,
+              "width": 32,
               "bend": 0,
               "sweep": 4,
               "seed": 33
@@ -1453,11 +1532,11 @@
             {
               "name": "Edge",
               "at": 0,
-              "hz": 1641,
-              "level": 80.93,
-              "rise": 1.23,
-              "decay": 183,
-              "width": 75,
+              "hz": 1592,
+              "level": 80.92,
+              "rise": 2.23,
+              "decay": 210,
+              "width": 24,
               "bend": 0,
               "sweep": 4,
               "seed": 34
@@ -1465,11 +1544,11 @@
             {
               "name": "Ping",
               "at": 0,
-              "hz": 2371,
-              "level": 60.7,
-              "rise": 0.86,
-              "decay": 176,
-              "width": 141,
+              "hz": 1856,
+              "level": 76.05,
+              "rise": 1.86,
+              "decay": 221,
+              "width": 36,
               "bend": 0,
               "sweep": 4,
               "seed": 35
@@ -1477,11 +1556,11 @@
             {
               "name": "Air",
               "at": 0,
-              "hz": 3770,
-              "level": 64.07,
-              "rise": 1.52,
-              "decay": 130,
-              "width": 270,
+              "hz": 3525,
+              "level": 48.06,
+              "rise": 1.92,
+              "decay": 141,
+              "width": 157,
               "bend": 0,
               "sweep": 4,
               "seed": 36
@@ -1491,9 +1570,9 @@
         }
       ],
       "fx": [],
-      "pad": "n138",
+      "pad": "n144",
       "amp": {
-        "id": "n140",
+        "id": "n146",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
@@ -1503,30 +1582,30 @@
         "r": 9,
         "curve": -6,
         "wait": 0,
-        "level": -11.86,
+        "level": -12.47,
         "pan": -27,
         "gate": 0,
-        "length": 240
+        "length": 325
       },
       "sends": [
         {
-          "id": "n450",
+          "id": "n484",
           "kind": "feed",
           "name": "Send",
           "on": 1,
-          "level": 42,
-          "to": "n447"
+          "level": 44,
+          "to": "n480"
         }
       ]
     },
     {
-      "id": "n142",
+      "id": "n148",
       "kind": "part",
       "name": "Crash",
       "on": 1,
       "sources": [
         {
-          "id": "n144",
+          "id": "n150",
           "kind": "noise",
           "name": "Noise",
           "on": 1,
@@ -1534,13 +1613,13 @@
           "tone": 11330,
           "grain": 18,
           "color": 0,
-          "seed": 148,
+          "seed": 159,
           "to": ""
         }
       ],
       "fx": [
         {
-          "id": "n145",
+          "id": "n151",
           "kind": "filter",
           "name": "Filter",
           "on": 1,
@@ -1551,31 +1630,165 @@
           "type": 1
         }
       ],
-      "pad": "n138",
+      "pad": "n144",
       "amp": {
-        "id": "n143",
+        "id": "n149",
         "kind": "amp",
         "name": "Amp",
         "on": 1,
         "a": 9,
-        "d": 254,
+        "d": 281,
         "s": 0,
         "r": 10,
         "curve": -24,
         "wait": 2,
-        "level": -2.42,
+        "level": -4.32,
         "pan": 26,
         "gate": 0,
-        "length": 450
+        "length": 490
       },
       "sends": [
         {
-          "id": "n451",
+          "id": "n485",
           "kind": "feed",
           "name": "Send",
           "on": 1,
           "level": 34,
-          "to": "n447"
+          "to": "n480"
+        }
+      ]
+    },
+    {
+      "id": "n155",
+      "kind": "part",
+      "name": "Sub",
+      "on": 1,
+      "sources": [
+        {
+          "id": "n157",
+          "kind": "osc",
+          "name": "Tone",
+          "on": 1,
+          "pitch": 0,
+          "ratio": 0.471936,
+          "cents": 0,
+          "phase": 9,
+          "width": 0,
+          "level": 86,
+          "link": 0,
+          "depth": 24,
+          "shape": 0.28,
+          "skew": 50,
+          "sub": 0,
+          "to": ""
+        },
+        {
+          "id": "n158",
+          "kind": "osc",
+          "name": "Knock",
+          "on": 1,
+          "pitch": 0,
+          "ratio": 1.414209,
+          "cents": 0,
+          "phase": 9,
+          "width": 0,
+          "level": 18,
+          "link": 0,
+          "depth": 24,
+          "shape": 0.17,
+          "skew": 50,
+          "sub": 0,
+          "to": ""
+        }
+      ],
+      "fx": [],
+      "pad": "n154",
+      "amp": {
+        "id": "n156",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 1.1,
+        "d": 221,
+        "s": 62,
+        "r": 14,
+        "curve": -8,
+        "wait": 0,
+        "level": 1.95,
+        "pan": 0,
+        "gate": 0,
+        "length": 0
+      }
+    },
+    {
+      "id": "n161",
+      "kind": "part",
+      "name": "Hollow",
+      "on": 1,
+      "sources": [
+        {
+          "id": "n163",
+          "kind": "osc",
+          "name": "Tone",
+          "on": 1,
+          "pitch": 0,
+          "ratio": 1.887745,
+          "cents": 0,
+          "phase": 5,
+          "width": 0,
+          "level": 86,
+          "link": 0,
+          "depth": 17.4,
+          "shape": 1.19,
+          "skew": 50,
+          "sub": 0,
+          "to": ""
+        },
+        {
+          "id": "n164",
+          "kind": "osc",
+          "name": "Mod",
+          "on": 1,
+          "pitch": 0,
+          "ratio": 3.7755,
+          "cents": 0,
+          "phase": 0,
+          "width": 0,
+          "level": 0,
+          "link": 0,
+          "depth": 24,
+          "shape": 0,
+          "skew": 50,
+          "sub": 0,
+          "to": "n163"
+        }
+      ],
+      "fx": [],
+      "pad": "n154",
+      "amp": {
+        "id": "n162",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 2.4,
+        "d": 193,
+        "s": 0,
+        "r": 10,
+        "curve": -21,
+        "wait": 0,
+        "level": -17.22,
+        "pan": 13,
+        "gate": 0,
+        "length": 350
+      },
+      "sends": [
+        {
+          "id": "n479",
+          "kind": "feed",
+          "name": "Send",
+          "on": 1,
+          "level": 38,
+          "to": "n473"
         }
       ]
     }
@@ -1712,7 +1925,7 @@
       "choke": ""
     },
     {
-      "id": "n138",
+      "id": "n144",
       "kind": "pad",
       "name": "Flash",
       "on": 1,
@@ -1723,6 +1936,19 @@
       "main": "Shine",
       "alt": "Crash",
       "choke": "Fill"
+    },
+    {
+      "id": "n154",
+      "kind": "pad",
+      "name": "Draw",
+      "on": 1,
+      "level": 0,
+      "pan": 0,
+      "note": 45,
+      "key": 45,
+      "main": "Scoop",
+      "alt": "Chirp",
+      "choke": "Draw"
     }
   ],
   "mods": [
@@ -1761,7 +1987,7 @@
       "on": 1,
       "clock": 1,
       "mode": 0,
-      "time": 62,
+      "time": 55,
       "r": 18,
       "line": {
         "held": [
@@ -1802,7 +2028,7 @@
       "color": "gold"
     },
     {
-      "id": "n76",
+      "id": "n82",
       "kind": "env",
       "name": "Knock",
       "on": 1,
@@ -1816,26 +2042,26 @@
       "color": "pink"
     },
     {
-      "id": "n89",
+      "id": "n95",
       "kind": "env",
       "name": "Bite",
       "on": 1,
-      "a": 0.21,
-      "d": 66,
+      "a": 0.43,
+      "d": 91,
       "s": 0,
       "r": 15,
-      "curve": -37,
+      "curve": -25,
       "wait": 0,
       "clock": 1,
       "color": "lime"
     },
     {
-      "id": "n98",
+      "id": "n104",
       "kind": "env",
       "name": "Tension",
       "on": 1,
       "a": 0.15,
-      "d": 76.84,
+      "d": 56.44,
       "s": 0,
       "r": 15,
       "curve": -49,
@@ -1844,12 +2070,12 @@
       "color": "red"
     },
     {
-      "id": "n110",
+      "id": "n116",
       "kind": "env",
       "name": "Tension 2",
       "on": 1,
       "a": 0.15,
-      "d": 52.36,
+      "d": 53.38,
       "s": 0,
       "r": 15,
       "curve": -49,
@@ -1858,7 +2084,7 @@
       "color": "blue"
     },
     {
-      "id": "n122",
+      "id": "n128",
       "kind": "env",
       "name": "Strike",
       "on": 1,
@@ -1872,7 +2098,7 @@
       "color": "green"
     },
     {
-      "id": "n135",
+      "id": "n141",
       "kind": "env",
       "name": "Lift",
       "on": 1,
@@ -1884,6 +2110,58 @@
       "wait": 0,
       "clock": 1,
       "color": "violet"
+    },
+    {
+      "id": "n159",
+      "kind": "contour",
+      "name": "Fall",
+      "on": 1,
+      "clock": 1,
+      "mode": 0,
+      "time": 228,
+      "r": 18,
+      "line": {
+        "held": [
+          {
+            "at": 0,
+            "level": 1
+          },
+          {
+            "at": 0.13596,
+            "level": 0.72,
+            "bend": 0
+          },
+          {
+            "at": 0.23684,
+            "level": 0.5,
+            "bend": 0
+          },
+          {
+            "at": 0.42982,
+            "level": 0,
+            "bend": 0
+          },
+          {
+            "at": 0.58772,
+            "level": 0,
+            "bend": 0
+          },
+          {
+            "at": 1,
+            "level": 0,
+            "bend": 0
+          }
+        ],
+        "loop": 0,
+        "release": [
+          {
+            "at": 1,
+            "level": 0,
+            "bend": 8
+          }
+        ]
+      },
+      "color": "gold"
     }
   ],
   "links": [
@@ -1898,7 +2176,7 @@
       "from": "n18",
       "to": "n16",
       "key": "pitch",
-      "amount": 22,
+      "amount": 23.4,
       "via": ""
     },
     {
@@ -1926,7 +2204,7 @@
       "from": "n1",
       "to": "n16",
       "key": "d",
-      "amount": 59.22,
+      "amount": 60.06,
       "via": ""
     },
     {
@@ -1972,20 +2250,6 @@
       "via": ""
     },
     {
-      "id": "n56",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
-      "scale": 1,
-      "viaAmount": 100,
-      "from": "n3",
-      "to": "n48",
-      "key": "level",
-      "amount": 7,
-      "via": ""
-    },
-    {
       "id": "n57",
       "kind": "route",
       "name": "Route",
@@ -1994,13 +2258,13 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n3",
-      "to": "n52",
+      "to": "n49",
       "key": "level",
       "amount": 7,
       "via": ""
     },
     {
-      "id": "n65",
+      "id": "n58",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2008,7 +2272,7 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n3",
-      "to": "n59",
+      "to": "n53",
       "key": "level",
       "amount": 7,
       "via": ""
@@ -2022,13 +2286,13 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n3",
-      "to": "n62",
+      "to": "n60",
       "key": "level",
       "amount": 7,
       "via": ""
     },
     {
-      "id": "n71",
+      "id": "n67",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2036,7 +2300,21 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n3",
-      "to": "n68",
+      "to": "n63",
+      "key": "level",
+      "amount": 7,
+      "via": ""
+    },
+    {
+      "id": "n72",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "from": "n3",
+      "to": "n69",
       "key": "level",
       "amount": 8,
       "via": ""
@@ -2047,30 +2325,30 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "from": "n3",
+      "to": "n74",
+      "key": "level",
+      "amount": 6,
+      "via": ""
+    },
+    {
+      "id": "n83",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
       "scale": 0,
       "viaAmount": 100,
-      "from": "n76",
-      "to": "n73",
+      "from": "n82",
+      "to": "n79",
       "key": "pitch",
       "amount": 4.5,
       "via": ""
     },
     {
-      "id": "n81",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
-      "scale": 1,
-      "viaAmount": 100,
-      "from": "n3",
-      "to": "n73",
-      "key": "level",
-      "amount": 5,
-      "via": ""
-    },
-    {
-      "id": "n82",
+      "id": "n87",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2084,35 +2362,49 @@
       "via": ""
     },
     {
-      "id": "n90",
+      "id": "n88",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "from": "n3",
+      "to": "n85",
+      "key": "level",
+      "amount": 5,
+      "via": ""
+    },
+    {
+      "id": "n96",
       "kind": "route",
       "name": "Route",
       "on": 1,
       "curve": 0,
       "scale": 0,
       "viaAmount": 100,
-      "from": "n89",
-      "to": "n88",
+      "from": "n95",
+      "to": "n94",
       "key": "cut",
       "amount": 24,
       "via": ""
     },
     {
-      "id": "n91",
+      "id": "n97",
       "kind": "route",
       "name": "Route",
       "on": 1,
       "curve": 0,
       "scale": 0,
       "viaAmount": 100,
-      "from": "n89",
-      "to": "n84",
+      "from": "n95",
+      "to": "n90",
       "key": "pitch",
-      "amount": 1.97,
+      "amount": 3.26,
       "via": ""
     },
     {
-      "id": "n92",
+      "id": "n98",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2120,23 +2412,9 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n2",
-      "to": "n84",
+      "to": "n90",
       "key": "level",
       "amount": 7,
-      "via": ""
-    },
-    {
-      "id": "n93",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
-      "scale": 1,
-      "viaAmount": 100,
-      "from": "n2",
-      "to": "n88",
-      "key": "cut",
-      "amount": 11,
       "via": ""
     },
     {
@@ -2145,30 +2423,30 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 0,
-      "viaAmount": 100,
-      "from": "n98",
-      "to": "n95",
-      "key": "pitch",
-      "amount": 9.54,
-      "via": ""
-    },
-    {
-      "id": "n104",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
       "scale": 1,
       "viaAmount": 100,
-      "from": "n4",
-      "to": "n95",
-      "key": "level",
-      "amount": 6,
+      "from": "n2",
+      "to": "n94",
+      "key": "cut",
+      "amount": 11,
       "via": ""
     },
     {
       "id": "n105",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n104",
+      "to": "n101",
+      "key": "pitch",
+      "amount": 7.54,
+      "via": ""
+    },
+    {
+      "id": "n110",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2187,20 +2465,6 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 0,
-      "viaAmount": 100,
-      "from": "n110",
-      "to": "n107",
-      "key": "pitch",
-      "amount": 6.7,
-      "via": ""
-    },
-    {
-      "id": "n116",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
       "scale": 1,
       "viaAmount": 100,
       "from": "n4",
@@ -2211,6 +2475,20 @@
     },
     {
       "id": "n117",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n116",
+      "to": "n113",
+      "key": "pitch",
+      "amount": 5.77,
+      "via": ""
+    },
+    {
+      "id": "n122",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2229,26 +2507,12 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 0,
+      "scale": 1,
       "viaAmount": 100,
-      "from": "n122",
-      "to": "n121",
-      "key": "cut",
-      "amount": 21,
-      "via": ""
-    },
-    {
-      "id": "n128",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
-      "scale": 0,
-      "viaAmount": 100,
-      "from": "n122",
-      "to": "n127",
-      "key": "cut",
-      "amount": -14,
+      "from": "n4",
+      "to": "n119",
+      "key": "level",
+      "amount": 6,
       "via": ""
     },
     {
@@ -2257,16 +2521,30 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 1,
+      "scale": 0,
       "viaAmount": 100,
-      "from": "n4",
-      "to": "n119",
-      "key": "level",
-      "amount": 7,
+      "from": "n128",
+      "to": "n127",
+      "key": "cut",
+      "amount": 21,
       "via": ""
     },
     {
-      "id": "n130",
+      "id": "n134",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n128",
+      "to": "n133",
+      "key": "cut",
+      "amount": -14,
+      "via": ""
+    },
+    {
+      "id": "n135",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2285,30 +2563,30 @@
       "name": "Route",
       "on": 1,
       "curve": 0,
-      "scale": 0,
-      "viaAmount": 100,
-      "from": "n135",
-      "to": "n134",
-      "key": "cut",
-      "amount": -18,
-      "via": ""
-    },
-    {
-      "id": "n137",
-      "kind": "route",
-      "name": "Route",
-      "on": 1,
-      "curve": 0,
       "scale": 1,
       "viaAmount": 100,
       "from": "n4",
-      "to": "n132",
+      "to": "n131",
       "key": "level",
       "amount": 7,
       "via": ""
     },
     {
-      "id": "n146",
+      "id": "n142",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n141",
+      "to": "n140",
+      "key": "cut",
+      "amount": -18,
+      "via": ""
+    },
+    {
+      "id": "n143",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2316,13 +2594,27 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n4",
-      "to": "n140",
+      "to": "n138",
+      "key": "level",
+      "amount": 7,
+      "via": ""
+    },
+    {
+      "id": "n152",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "from": "n4",
+      "to": "n146",
       "key": "level",
       "amount": 9,
       "via": ""
     },
     {
-      "id": "n147",
+      "id": "n153",
       "kind": "route",
       "name": "Route",
       "on": 1,
@@ -2330,18 +2622,74 @@
       "scale": 1,
       "viaAmount": 100,
       "from": "n4",
-      "to": "n143",
+      "to": "n149",
       "key": "level",
       "amount": 9,
+      "via": ""
+    },
+    {
+      "id": "n160",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n159",
+      "to": "n156",
+      "key": "pitch",
+      "amount": 13.3,
+      "via": ""
+    },
+    {
+      "id": "n165",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n159",
+      "to": "n162",
+      "key": "pitch",
+      "amount": 7.16,
+      "via": ""
+    },
+    {
+      "id": "n166",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "from": "n4",
+      "to": "n156",
+      "key": "level",
+      "amount": 6,
+      "via": ""
+    },
+    {
+      "id": "n167",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 1,
+      "viaAmount": 100,
+      "from": "n4",
+      "to": "n162",
+      "key": "level",
+      "amount": 6,
       "via": ""
     }
   ],
   "local": {
     "n5B": {
-      "n16.d": 166.38,
-      "n16.level": 0.85,
-      "n16.pitch": 1,
-      "n16.a": 1.57,
+      "n16.d": 279,
+      "n16.level": 2.43,
+      "n16.pitch": 0,
+      "n16.a": 1.1,
       "n21.duration": 73,
       "n22.touch": 14,
       "n26.level": -6.9
@@ -2349,91 +2697,103 @@
     "n6B": {
       "n29.pan": -18,
       "n33.pan": 24,
-      "n33.wait": 2.34,
-      "n37.d": 48.3,
-      "n37.wait": 6.7,
-      "n37.level": -0.57,
-      "n44.pitch": 4,
-      "n44.d": 57,
-      "n44.level": -10.3
+      "n33.wait": 1.82,
+      "n37.d": 43.24,
+      "n37.wait": 5.2,
+      "n37.level": -4.2,
+      "n44.pitch": 0,
+      "n44.d": 52,
+      "n44.level": -14.97
     },
     "n7B": {
-      "n48.d": 233.26,
-      "n48.pan": 24,
-      "n48.level": -5.54,
-      "n48.curve": -27,
-      "n52.d": 170.28,
-      "n52.pan": -24,
-      "n52.wait": 6
+      "n49.d": 181.56,
+      "n49.pan": 32,
+      "n49.level": -5.86,
+      "n49.curve": -27,
+      "n53.d": 132.54,
+      "n53.pan": -32,
+      "n53.wait": 6
     },
     "n8B": {
-      "n59.pan": -39,
-      "n59.duration": 82,
-      "n59.pitch": 1,
-      "n62.d": 156.21,
-      "n62.pan": 39,
-      "n62.level": -6.26,
-      "n68.pan": -37,
-      "n68.d": 68,
-      "n68.level": -4.22
+      "n60.pan": -33,
+      "n60.duration": 82,
+      "n60.pitch": 1,
+      "n63.d": 199.26,
+      "n63.pan": 33,
+      "n63.level": -7.17,
+      "n69.pan": -35,
+      "n69.d": 129,
+      "n69.level": -3.81,
+      "n74.level": -4.15,
+      "n74.a": 8,
+      "n74.d": 146,
+      "n74.pan": 46
     },
     "n9B": {
-      "n73.pitch": -4,
-      "n73.d": 38.76,
-      "n73.pan": -26,
-      "n79.duration": 72,
-      "n79.pan": 26
+      "n79.pitch": -2,
+      "n79.d": 34.96,
+      "n79.pan": -24,
+      "n85.duration": 72,
+      "n85.pan": 24
     },
     "n10B": {
-      "n84.a": 4.3,
-      "n84.level": -2.93,
-      "n84.d": 157,
-      "n88.cut": 218,
-      "n88.q": 26
+      "n90.a": 6.4,
+      "n90.level": -3.47,
+      "n90.d": 105,
+      "n94.cut": 218,
+      "n94.q": 26
     },
     "n11B": {
-      "n95.pitch": -5,
-      "n95.pan": -28,
-      "n95.d": 342,
-      "n101.pan": -28,
-      "n95.level": -2.22
+      "n101.pitch": 0,
+      "n101.pan": -7,
+      "n101.d": 157,
+      "n107.pan": -7,
+      "n101.level": -1.42,
+      "n101.a": 0.94,
+      "n101.curve": -14
     },
     "n12B": {
-      "n107.pitch": -4,
-      "n107.pan": 33,
-      "n107.d": 203,
-      "n113.pan": 33,
-      "n107.level": -4.47,
-      "n113.level": -6.36
+      "n113.pitch": -8,
+      "n113.pan": 17,
+      "n113.d": 169,
+      "n119.pan": 17,
+      "n113.level": -7.87,
+      "n119.level": -9.48
     },
     "n13B": {
-      "n119.pitch": -2,
-      "n119.pan": -32,
-      "n119.d": 109,
-      "n119.level": -22.19,
-      "n125.d": 103,
-      "n125.pan": 24
+      "n125.pitch": -2,
+      "n125.pan": -32,
+      "n125.d": 109,
+      "n125.level": -18.87,
+      "n131.d": 103,
+      "n131.pan": 24
     },
     "n14B": {
-      "n132.a": 86,
-      "n132.d": 62,
-      "n132.pan": 41,
-      "n132.level": -6.88
+      "n138.a": 86,
+      "n138.d": 62,
+      "n138.pan": 41,
+      "n138.level": -6.88
     },
-    "n138B": {
-      "n140.pitch": 1,
-      "n140.pan": 29,
-      "n140.level": -12.96,
-      "n140.duration": 67,
-      "n143.pan": -13,
-      "n143.d": 137
+    "n144B": {
+      "n146.pitch": 0,
+      "n146.pan": 24,
+      "n146.level": -13.57,
+      "n146.duration": 67,
+      "n149.pan": -13,
+      "n149.d": 137
+    },
+    "n154B": {
+      "n156.level": -24,
+      "n162.level": -14.45,
+      "n162.d": 318,
+      "n162.pitch": 6
     }
   },
   "main": {
     "id": "main",
     "kind": "main",
     "name": "Output",
-    "level": -3.58,
+    "level": -3.23,
     "stereo": 100,
     "tune": 0,
     "mode": 0,
@@ -2444,21 +2804,21 @@
   },
   "bus": [
     {
-      "id": "n440",
+      "id": "n472",
       "kind": "groups",
       "name": "Returns",
       "on": 1,
       "mix": 100,
       "lanes": [
         {
-          "id": "n441",
+          "id": "n473",
           "kind": "lane",
           "name": "Repeats",
           "on": 1,
           "level": 100,
           "fx": [
             {
-              "id": "n442",
+              "id": "n474",
               "kind": "echo",
               "name": "Delay",
               "on": 1,
@@ -2474,14 +2834,14 @@
           ]
         },
         {
-          "id": "n447",
+          "id": "n480",
           "kind": "lane",
           "name": "Space",
           "on": 1,
           "level": 100,
           "fx": [
             {
-              "id": "n448",
+              "id": "n481",
               "kind": "room",
               "name": "Room",
               "on": 1,
@@ -2498,53 +2858,53 @@
       ]
     },
     {
-      "id": "n458",
+      "id": "n492",
       "kind": "chorus",
       "name": "Chorus",
       "on": 1,
       "type": 0,
-      "time": 7.73,
-      "rate": 0.71,
-      "depth": 1.91,
+      "time": 8.13,
+      "rate": 0.81,
+      "depth": 2.24,
       "spread": 100,
       "feedback": 0,
-      "cut": 271,
-      "mix": 15
+      "cut": 330,
+      "mix": 21
     },
     {
-      "id": "n459",
+      "id": "n493",
       "kind": "drive",
       "name": "Drive",
       "on": 1,
       "type": 0,
-      "drive": 5.71,
-      "tone": 11230,
-      "mix": 66,
-      "trim": -2.03
+      "drive": 4.52,
+      "tone": 11340,
+      "mix": 61,
+      "trim": -1.71
     },
     {
-      "id": "n460",
+      "id": "n494",
       "kind": "filter",
       "name": "Filter",
       "on": 1,
-      "cut": 15740,
+      "cut": 13790,
       "q": 16,
       "mix": 100,
       "key": 0,
       "type": 4
     },
     {
-      "id": "n461",
+      "id": "n495",
       "kind": "room",
       "name": "Room 2",
       "on": 1,
       "time": 7,
-      "size": 38.39286,
-      "decay": 431,
-      "damp": 41,
-      "cut": 308,
+      "size": 41.64286,
+      "decay": 522,
+      "damp": 42,
+      "cut": 301,
       "width": 100,
-      "mix": 12
+      "mix": 13
     }
   ],
   "seq": {
@@ -2555,10 +2915,10 @@
     "swing": 0,
     "events": [
       {
-        "id": "n190",
+        "id": "n224",
         "kind": "event",
         "name": "Strike",
-        "v": 106,
+        "v": 87,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -2568,10 +2928,10 @@
         "holds": {}
       },
       {
-        "id": "n222",
+        "id": "n256",
         "kind": "event",
         "name": "Strike",
-        "v": 87,
+        "v": 77,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -2581,10 +2941,10 @@
         "holds": {}
       },
       {
-        "id": "n174",
+        "id": "n206",
         "kind": "event",
         "name": "Strike",
-        "v": 79,
+        "v": 73,
         "key": 39,
         "hold": 1,
         "offset": -3,
@@ -2594,7 +2954,7 @@
         "holds": {}
       },
       {
-        "id": "n164",
+        "id": "n196",
         "kind": "event",
         "name": "Strike",
         "v": 124,
@@ -2607,7 +2967,7 @@
         "holds": {}
       },
       {
-        "id": "n382",
+        "id": "n416",
         "kind": "event",
         "name": "Strike",
         "v": 79,
@@ -2620,10 +2980,10 @@
         "holds": {}
       },
       {
-        "id": "n223",
+        "id": "n257",
         "kind": "event",
         "name": "Strike",
-        "v": 79,
+        "v": 96,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -2633,7 +2993,7 @@
         "holds": {}
       },
       {
-        "id": "n286",
+        "id": "n320",
         "kind": "event",
         "name": "Strike",
         "v": 104,
@@ -2646,12 +3006,12 @@
         "holds": {}
       },
       {
-        "id": "n326",
+        "id": "n360",
         "kind": "event",
         "name": "Strike",
         "v": 108,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 1,
         "pad": "n10",
@@ -2659,20 +3019,20 @@
         "holds": {}
       },
       {
-        "id": "n191",
+        "id": "n225",
         "kind": "event",
         "name": "Strike",
-        "v": 87,
+        "v": 121,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
         "step": 2,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n406",
+        "id": "n438",
         "kind": "event",
         "name": "Strike",
         "v": 107,
@@ -2685,10 +3045,10 @@
         "holds": {}
       },
       {
-        "id": "n224",
+        "id": "n258",
         "kind": "event",
         "name": "Strike",
-        "v": 106,
+        "v": 121,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -2698,7 +3058,7 @@
         "holds": {}
       },
       {
-        "id": "n287",
+        "id": "n321",
         "kind": "event",
         "name": "Strike",
         "v": 111,
@@ -2711,7 +3071,7 @@
         "holds": {}
       },
       {
-        "id": "n428",
+        "id": "n460",
         "kind": "event",
         "name": "Strike",
         "v": 86,
@@ -2724,12 +3084,12 @@
         "holds": {}
       },
       {
-        "id": "n327",
+        "id": "n361",
         "kind": "event",
         "name": "Strike",
         "v": 98,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 2,
         "pad": "n10",
@@ -2737,7 +3097,7 @@
         "holds": {}
       },
       {
-        "id": "n366",
+        "id": "n400",
         "kind": "event",
         "name": "Strike",
         "v": 74,
@@ -2750,10 +3110,10 @@
         "holds": {}
       },
       {
-        "id": "n225",
+        "id": "n259",
         "kind": "event",
         "name": "Strike",
-        "v": 85,
+        "v": 96,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -2763,7 +3123,7 @@
         "holds": {}
       },
       {
-        "id": "n288",
+        "id": "n322",
         "kind": "event",
         "name": "Strike",
         "v": 106,
@@ -2776,12 +3136,12 @@
         "holds": {}
       },
       {
-        "id": "n328",
+        "id": "n362",
         "kind": "event",
         "name": "Strike",
         "v": 105,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 3,
         "pad": "n10",
@@ -2789,7 +3149,7 @@
         "holds": {}
       },
       {
-        "id": "n383",
+        "id": "n417",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -2802,23 +3162,23 @@
         "holds": {}
       },
       {
-        "id": "n192",
+        "id": "n226",
         "kind": "event",
         "name": "Strike",
-        "v": 117,
+        "v": 98,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 4,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n226",
+        "id": "n260",
         "kind": "event",
         "name": "Strike",
-        "v": 79,
+        "v": 87,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -2828,7 +3188,7 @@
         "holds": {}
       },
       {
-        "id": "n407",
+        "id": "n439",
         "kind": "event",
         "name": "Strike",
         "v": 117,
@@ -2841,10 +3201,10 @@
         "holds": {}
       },
       {
-        "id": "n175",
+        "id": "n207",
         "kind": "event",
         "name": "Strike",
-        "v": 124,
+        "v": 125,
         "key": 39,
         "hold": 1,
         "offset": -6,
@@ -2854,25 +3214,25 @@
         "holds": {}
       },
       {
-        "id": "n148",
+        "id": "n174",
         "kind": "event",
         "name": "Strike",
-        "v": 59,
+        "v": 41,
         "key": 55,
         "hold": 1,
         "offset": -5,
         "step": 4,
-        "pad": "n138",
+        "pad": "n144",
         "alt": true,
         "holds": {}
       },
       {
-        "id": "n329",
+        "id": "n363",
         "kind": "event",
         "name": "Strike",
         "v": 96,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 4,
         "pad": "n10",
@@ -2880,10 +3240,10 @@
         "holds": {}
       },
       {
-        "id": "n227",
+        "id": "n261",
         "kind": "event",
         "name": "Strike",
-        "v": 104,
+        "v": 105,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -2893,12 +3253,12 @@
         "holds": {}
       },
       {
-        "id": "n330",
+        "id": "n364",
         "kind": "event",
         "name": "Strike",
         "v": 104,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 5,
         "pad": "n10",
@@ -2906,10 +3266,10 @@
         "holds": {}
       },
       {
-        "id": "n193",
+        "id": "n227",
         "kind": "event",
         "name": "Strike",
-        "v": 97,
+        "v": 93,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
@@ -2919,10 +3279,10 @@
         "holds": {}
       },
       {
-        "id": "n228",
+        "id": "n262",
         "kind": "event",
         "name": "Strike",
-        "v": 114,
+        "v": 112,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -2932,7 +3292,7 @@
         "holds": {}
       },
       {
-        "id": "n165",
+        "id": "n197",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -2945,7 +3305,7 @@
         "holds": {}
       },
       {
-        "id": "n289",
+        "id": "n323",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -2958,7 +3318,7 @@
         "holds": {}
       },
       {
-        "id": "n384",
+        "id": "n418",
         "kind": "event",
         "name": "Strike",
         "v": 78,
@@ -2971,10 +3331,10 @@
         "holds": {}
       },
       {
-        "id": "n229",
+        "id": "n263",
         "kind": "event",
         "name": "Strike",
-        "v": 101,
+        "v": 109,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -2984,7 +3344,7 @@
         "holds": {}
       },
       {
-        "id": "n408",
+        "id": "n440",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -2997,7 +3357,7 @@
         "holds": {}
       },
       {
-        "id": "n290",
+        "id": "n324",
         "kind": "event",
         "name": "Strike",
         "v": 97,
@@ -3010,12 +3370,12 @@
         "holds": {}
       },
       {
-        "id": "n331",
+        "id": "n365",
         "kind": "event",
         "name": "Strike",
         "v": 111,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 7,
         "pad": "n10",
@@ -3023,10 +3383,10 @@
         "holds": {}
       },
       {
-        "id": "n194",
+        "id": "n228",
         "kind": "event",
         "name": "Strike",
-        "v": 91,
+        "v": 99,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -3036,10 +3396,10 @@
         "holds": {}
       },
       {
-        "id": "n230",
+        "id": "n264",
         "kind": "event",
         "name": "Strike",
-        "v": 84,
+        "v": 80,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -3049,25 +3409,25 @@
         "holds": {}
       },
       {
-        "id": "n176",
+        "id": "n208",
         "kind": "event",
         "name": "Strike",
-        "v": 81,
+        "v": 71,
         "key": 39,
         "hold": 1,
-        "offset": -4,
+        "offset": -3,
         "step": 8,
         "pad": "n6",
         "alt": true,
         "holds": {}
       },
       {
-        "id": "n332",
+        "id": "n366",
         "kind": "event",
         "name": "Strike",
         "v": 104,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 8,
         "pad": "n10",
@@ -3075,7 +3435,7 @@
         "holds": {}
       },
       {
-        "id": "n367",
+        "id": "n401",
         "kind": "event",
         "name": "Strike",
         "v": 69,
@@ -3088,10 +3448,10 @@
         "holds": {}
       },
       {
-        "id": "n231",
+        "id": "n265",
         "kind": "event",
         "name": "Strike",
-        "v": 93,
+        "v": 95,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -3101,7 +3461,7 @@
         "holds": {}
       },
       {
-        "id": "n409",
+        "id": "n441",
         "kind": "event",
         "name": "Strike",
         "v": 81,
@@ -3114,7 +3474,7 @@
         "holds": {}
       },
       {
-        "id": "n291",
+        "id": "n325",
         "kind": "event",
         "name": "Strike",
         "v": 92,
@@ -3127,12 +3487,12 @@
         "holds": {}
       },
       {
-        "id": "n333",
+        "id": "n367",
         "kind": "event",
         "name": "Strike",
         "v": 108,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 9,
         "pad": "n10",
@@ -3140,7 +3500,7 @@
         "holds": {}
       },
       {
-        "id": "n385",
+        "id": "n419",
         "kind": "event",
         "name": "Strike",
         "v": 86,
@@ -3153,10 +3513,10 @@
         "holds": {}
       },
       {
-        "id": "n195",
+        "id": "n229",
         "kind": "event",
         "name": "Strike",
-        "v": 111,
+        "v": 93,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
@@ -3166,10 +3526,10 @@
         "holds": {}
       },
       {
-        "id": "n232",
+        "id": "n266",
         "kind": "event",
         "name": "Strike",
-        "v": 98,
+        "v": 91,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -3179,7 +3539,7 @@
         "holds": {}
       },
       {
-        "id": "n292",
+        "id": "n326",
         "kind": "event",
         "name": "Strike",
         "v": 109,
@@ -3192,20 +3552,20 @@
         "holds": {}
       },
       {
-        "id": "n149",
+        "id": "n175",
         "kind": "event",
         "name": "Strike",
-        "v": 77,
+        "v": 52,
         "key": 55,
         "hold": 1,
         "offset": -3,
         "step": 10,
-        "pad": "n138",
+        "pad": "n144",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n166",
+        "id": "n198",
         "kind": "event",
         "name": "Strike",
         "v": 118,
@@ -3218,10 +3578,10 @@
         "holds": {}
       },
       {
-        "id": "n233",
+        "id": "n267",
         "kind": "event",
         "name": "Strike",
-        "v": 116,
+        "v": 92,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -3231,7 +3591,7 @@
         "holds": {}
       },
       {
-        "id": "n410",
+        "id": "n442",
         "kind": "event",
         "name": "Strike",
         "v": 88,
@@ -3244,7 +3604,7 @@
         "holds": {}
       },
       {
-        "id": "n429",
+        "id": "n461",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -3257,7 +3617,7 @@
         "holds": {}
       },
       {
-        "id": "n293",
+        "id": "n327",
         "kind": "event",
         "name": "Strike",
         "v": 84,
@@ -3270,12 +3630,12 @@
         "holds": {}
       },
       {
-        "id": "n334",
+        "id": "n368",
         "kind": "event",
         "name": "Strike",
         "v": 103,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 11,
         "pad": "n10",
@@ -3283,7 +3643,7 @@
         "holds": {}
       },
       {
-        "id": "n386",
+        "id": "n420",
         "kind": "event",
         "name": "Strike",
         "v": 77,
@@ -3296,23 +3656,36 @@
         "holds": {}
       },
       {
-        "id": "n196",
+        "id": "n230",
         "kind": "event",
         "name": "Strike",
-        "v": 121,
+        "v": 98,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 12,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n234",
+        "id": "n209",
         "kind": "event",
         "name": "Strike",
-        "v": 89,
+        "v": 115,
+        "key": 39,
+        "hold": 1,
+        "offset": -7,
+        "step": 12,
+        "pad": "n6",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n268",
+        "kind": "event",
+        "name": "Strike",
+        "v": 82,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -3322,25 +3695,12 @@
         "holds": {}
       },
       {
-        "id": "n177",
-        "kind": "event",
-        "name": "Strike",
-        "v": 119,
-        "key": 39,
-        "hold": 1,
-        "offset": -6,
-        "step": 12,
-        "pad": "n6",
-        "alt": false,
-        "holds": {}
-      },
-      {
-        "id": "n335",
+        "id": "n369",
         "kind": "event",
         "name": "Strike",
         "v": 103,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 12,
         "pad": "n10",
@@ -3348,7 +3708,7 @@
         "holds": {}
       },
       {
-        "id": "n368",
+        "id": "n402",
         "kind": "event",
         "name": "Strike",
         "v": 77,
@@ -3361,10 +3721,10 @@
         "holds": {}
       },
       {
-        "id": "n235",
+        "id": "n269",
         "kind": "event",
         "name": "Strike",
-        "v": 84,
+        "v": 83,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -3374,12 +3734,12 @@
         "holds": {}
       },
       {
-        "id": "n336",
+        "id": "n370",
         "kind": "event",
         "name": "Strike",
         "v": 99,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 13,
         "pad": "n10",
@@ -3387,20 +3747,20 @@
         "holds": {}
       },
       {
-        "id": "n197",
+        "id": "n231",
         "kind": "event",
         "name": "Strike",
-        "v": 89,
+        "v": 122,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
         "step": 14,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n411",
+        "id": "n443",
         "kind": "event",
         "name": "Strike",
         "v": 111,
@@ -3413,10 +3773,10 @@
         "holds": {}
       },
       {
-        "id": "n236",
+        "id": "n270",
         "kind": "event",
         "name": "Strike",
-        "v": 101,
+        "v": 119,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -3426,7 +3786,7 @@
         "holds": {}
       },
       {
-        "id": "n294",
+        "id": "n328",
         "kind": "event",
         "name": "Strike",
         "v": 117,
@@ -3439,12 +3799,12 @@
         "holds": {}
       },
       {
-        "id": "n337",
+        "id": "n371",
         "kind": "event",
         "name": "Strike",
         "v": 103,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 14,
         "pad": "n10",
@@ -3452,7 +3812,7 @@
         "holds": {}
       },
       {
-        "id": "n369",
+        "id": "n403",
         "kind": "event",
         "name": "Strike",
         "v": 79,
@@ -3465,10 +3825,10 @@
         "holds": {}
       },
       {
-        "id": "n237",
+        "id": "n271",
         "kind": "event",
         "name": "Strike",
-        "v": 109,
+        "v": 90,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -3478,7 +3838,7 @@
         "holds": {}
       },
       {
-        "id": "n295",
+        "id": "n329",
         "kind": "event",
         "name": "Strike",
         "v": 109,
@@ -3491,12 +3851,12 @@
         "holds": {}
       },
       {
-        "id": "n338",
+        "id": "n372",
         "kind": "event",
         "name": "Strike",
         "v": 107,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 15,
         "pad": "n10",
@@ -3504,10 +3864,10 @@
         "holds": {}
       },
       {
-        "id": "n198",
+        "id": "n232",
         "kind": "event",
         "name": "Strike",
-        "v": 97,
+        "v": 92,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -3517,7 +3877,7 @@
         "holds": {}
       },
       {
-        "id": "n238",
+        "id": "n272",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -3530,7 +3890,7 @@
         "holds": {}
       },
       {
-        "id": "n412",
+        "id": "n444",
         "kind": "event",
         "name": "Strike",
         "v": 104,
@@ -3543,20 +3903,20 @@
         "holds": {}
       },
       {
-        "id": "n178",
+        "id": "n210",
         "kind": "event",
         "name": "Strike",
-        "v": 83,
+        "v": 76,
         "key": 39,
         "hold": 1,
-        "offset": -4,
+        "offset": -3,
         "step": 16,
         "pad": "n6",
         "alt": true,
         "holds": {}
       },
       {
-        "id": "n167",
+        "id": "n199",
         "kind": "event",
         "name": "Strike",
         "v": 124,
@@ -3569,7 +3929,7 @@
         "holds": {}
       },
       {
-        "id": "n387",
+        "id": "n421",
         "kind": "event",
         "name": "Strike",
         "v": 86,
@@ -3582,7 +3942,7 @@
         "holds": {}
       },
       {
-        "id": "n239",
+        "id": "n273",
         "kind": "event",
         "name": "Strike",
         "v": 78,
@@ -3595,7 +3955,7 @@
         "holds": {}
       },
       {
-        "id": "n296",
+        "id": "n330",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -3608,12 +3968,12 @@
         "holds": {}
       },
       {
-        "id": "n339",
+        "id": "n373",
         "kind": "event",
         "name": "Strike",
         "v": 114,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 17,
         "pad": "n10",
@@ -3621,20 +3981,20 @@
         "holds": {}
       },
       {
-        "id": "n199",
+        "id": "n233",
         "kind": "event",
         "name": "Strike",
-        "v": 86,
+        "v": 117,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
         "step": 18,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n240",
+        "id": "n274",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -3647,7 +4007,7 @@
         "holds": {}
       },
       {
-        "id": "n297",
+        "id": "n331",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -3660,7 +4020,7 @@
         "holds": {}
       },
       {
-        "id": "n430",
+        "id": "n462",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -3673,12 +4033,12 @@
         "holds": {}
       },
       {
-        "id": "n340",
+        "id": "n374",
         "kind": "event",
         "name": "Strike",
         "v": 106,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 18,
         "pad": "n10",
@@ -3686,7 +4046,7 @@
         "holds": {}
       },
       {
-        "id": "n370",
+        "id": "n404",
         "kind": "event",
         "name": "Strike",
         "v": 81,
@@ -3699,7 +4059,7 @@
         "holds": {}
       },
       {
-        "id": "n388",
+        "id": "n422",
         "kind": "event",
         "name": "Strike",
         "v": 79,
@@ -3712,7 +4072,7 @@
         "holds": {}
       },
       {
-        "id": "n241",
+        "id": "n275",
         "kind": "event",
         "name": "Strike",
         "v": 92,
@@ -3725,7 +4085,7 @@
         "holds": {}
       },
       {
-        "id": "n413",
+        "id": "n445",
         "kind": "event",
         "name": "Strike",
         "v": 82,
@@ -3738,7 +4098,7 @@
         "holds": {}
       },
       {
-        "id": "n298",
+        "id": "n332",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -3751,12 +4111,12 @@
         "holds": {}
       },
       {
-        "id": "n341",
+        "id": "n375",
         "kind": "event",
         "name": "Strike",
         "v": 104,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 19,
         "pad": "n10",
@@ -3764,7 +4124,7 @@
         "holds": {}
       },
       {
-        "id": "n389",
+        "id": "n423",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -3777,20 +4137,46 @@
         "holds": {}
       },
       {
-        "id": "n200",
+        "id": "n176",
         "kind": "event",
         "name": "Strike",
-        "v": 118,
+        "v": 81,
+        "key": 55,
+        "hold": 1,
+        "offset": -16,
+        "step": 20,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n234",
+        "kind": "event",
+        "name": "Strike",
+        "v": 94,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 20,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n242",
+        "id": "n211",
+        "kind": "event",
+        "name": "Strike",
+        "v": 98,
+        "key": 39,
+        "hold": 1,
+        "offset": -7,
+        "step": 20,
+        "pad": "n6",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n276",
         "kind": "event",
         "name": "Strike",
         "v": 76,
@@ -3803,25 +4189,25 @@
         "holds": {}
       },
       {
-        "id": "n179",
+        "id": "n168",
         "kind": "event",
         "name": "Strike",
-        "v": 118,
-        "key": 39,
+        "v": 114,
+        "key": 45,
         "hold": 1,
-        "offset": -6,
+        "offset": 0,
         "step": 20,
-        "pad": "n6",
-        "alt": false,
+        "pad": "n154",
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n342",
+        "id": "n376",
         "kind": "event",
         "name": "Strike",
         "v": 102,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 20,
         "pad": "n10",
@@ -3829,7 +4215,7 @@
         "holds": {}
       },
       {
-        "id": "n243",
+        "id": "n277",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -3842,25 +4228,25 @@
         "holds": {}
       },
       {
-        "id": "n150",
+        "id": "n177",
         "kind": "event",
         "name": "Strike",
-        "v": 94,
+        "v": 84,
         "key": 55,
         "hold": 1,
         "offset": 0,
         "step": 21,
-        "pad": "n138",
-        "alt": false,
+        "pad": "n144",
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n343",
+        "id": "n377",
         "kind": "event",
         "name": "Strike",
         "v": 107,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 21,
         "pad": "n10",
@@ -3868,10 +4254,10 @@
         "holds": {}
       },
       {
-        "id": "n201",
+        "id": "n235",
         "kind": "event",
         "name": "Strike",
-        "v": 101,
+        "v": 97,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
@@ -3881,7 +4267,7 @@
         "holds": {}
       },
       {
-        "id": "n244",
+        "id": "n278",
         "kind": "event",
         "name": "Strike",
         "v": 112,
@@ -3894,7 +4280,7 @@
         "holds": {}
       },
       {
-        "id": "n431",
+        "id": "n463",
         "kind": "event",
         "name": "Strike",
         "v": 85,
@@ -3907,20 +4293,33 @@
         "holds": {}
       },
       {
-        "id": "n151",
+        "id": "n178",
         "kind": "event",
         "name": "Strike",
         "v": 119,
         "key": 55,
         "hold": 1,
+        "offset": -4,
+        "step": 22,
+        "pad": "n144",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n169",
+        "kind": "event",
+        "name": "Strike",
+        "v": 109,
+        "key": 45,
+        "hold": 1,
         "offset": 0,
         "step": 22,
-        "pad": "n138",
+        "pad": "n154",
         "alt": true,
         "holds": {}
       },
       {
-        "id": "n168",
+        "id": "n200",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -3933,7 +4332,7 @@
         "holds": {}
       },
       {
-        "id": "n299",
+        "id": "n333",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -3946,7 +4345,7 @@
         "holds": {}
       },
       {
-        "id": "n390",
+        "id": "n424",
         "kind": "event",
         "name": "Strike",
         "v": 69,
@@ -3959,7 +4358,20 @@
         "holds": {}
       },
       {
-        "id": "n245",
+        "id": "n179",
+        "kind": "event",
+        "name": "Strike",
+        "v": 92,
+        "key": 55,
+        "hold": 1,
+        "offset": -9,
+        "step": 23,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n279",
         "kind": "event",
         "name": "Strike",
         "v": 101,
@@ -3972,7 +4384,7 @@
         "holds": {}
       },
       {
-        "id": "n300",
+        "id": "n334",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -3985,12 +4397,12 @@
         "holds": {}
       },
       {
-        "id": "n344",
+        "id": "n378",
         "kind": "event",
         "name": "Strike",
         "v": 97,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 23,
         "pad": "n10",
@@ -3998,10 +4410,10 @@
         "holds": {}
       },
       {
-        "id": "n202",
+        "id": "n236",
         "kind": "event",
         "name": "Strike",
-        "v": 91,
+        "v": 88,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -4011,7 +4423,7 @@
         "holds": {}
       },
       {
-        "id": "n246",
+        "id": "n280",
         "kind": "event",
         "name": "Strike",
         "v": 89,
@@ -4024,10 +4436,10 @@
         "holds": {}
       },
       {
-        "id": "n180",
+        "id": "n212",
         "kind": "event",
         "name": "Strike",
-        "v": 75,
+        "v": 71,
         "key": 39,
         "hold": 1,
         "offset": -3,
@@ -4037,12 +4449,12 @@
         "holds": {}
       },
       {
-        "id": "n345",
+        "id": "n379",
         "kind": "event",
         "name": "Strike",
         "v": 106,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 24,
         "pad": "n10",
@@ -4050,7 +4462,7 @@
         "holds": {}
       },
       {
-        "id": "n371",
+        "id": "n405",
         "kind": "event",
         "name": "Strike",
         "v": 73,
@@ -4063,7 +4475,7 @@
         "holds": {}
       },
       {
-        "id": "n247",
+        "id": "n281",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -4076,7 +4488,7 @@
         "holds": {}
       },
       {
-        "id": "n301",
+        "id": "n335",
         "kind": "event",
         "name": "Strike",
         "v": 114,
@@ -4089,36 +4501,49 @@
         "holds": {}
       },
       {
-        "id": "n152",
+        "id": "n180",
         "kind": "event",
         "name": "Strike",
-        "v": 92,
+        "v": 88,
         "key": 55,
         "hold": 1,
         "offset": -2,
         "step": 25,
-        "pad": "n138",
+        "pad": "n144",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n391",
+        "id": "n425",
         "kind": "event",
         "name": "Strike",
-        "v": 108,
+        "v": 111,
         "key": 43,
         "hold": 1,
         "offset": 0,
         "step": 25,
         "pad": "n12",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n203",
+        "id": "n181",
         "kind": "event",
         "name": "Strike",
-        "v": 98,
+        "v": 104,
+        "key": 55,
+        "hold": 1,
+        "offset": -9,
+        "step": 26,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n237",
+        "kind": "event",
+        "name": "Strike",
+        "v": 109,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
@@ -4128,7 +4553,7 @@
         "holds": {}
       },
       {
-        "id": "n414",
+        "id": "n446",
         "kind": "event",
         "name": "Strike",
         "v": 98,
@@ -4141,7 +4566,20 @@
         "holds": {}
       },
       {
-        "id": "n248",
+        "id": "n213",
+        "kind": "event",
+        "name": "Strike",
+        "v": 115,
+        "key": 39,
+        "hold": 1,
+        "offset": -6,
+        "step": 26,
+        "pad": "n6",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n282",
         "kind": "event",
         "name": "Strike",
         "v": 97,
@@ -4154,7 +4592,7 @@
         "holds": {}
       },
       {
-        "id": "n302",
+        "id": "n336",
         "kind": "event",
         "name": "Strike",
         "v": 102,
@@ -4167,7 +4605,7 @@
         "holds": {}
       },
       {
-        "id": "n432",
+        "id": "n464",
         "kind": "event",
         "name": "Strike",
         "v": 119,
@@ -4180,20 +4618,20 @@
         "holds": {}
       },
       {
-        "id": "n153",
+        "id": "n182",
         "kind": "event",
         "name": "Strike",
-        "v": 110,
+        "v": 92,
         "key": 55,
         "hold": 1,
-        "offset": 0,
-        "step": 26,
-        "pad": "n138",
-        "alt": true,
+        "offset": -8,
+        "step": 27,
+        "pad": "n144",
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n249",
+        "id": "n283",
         "kind": "event",
         "name": "Strike",
         "v": 111,
@@ -4206,7 +4644,7 @@
         "holds": {}
       },
       {
-        "id": "n303",
+        "id": "n337",
         "kind": "event",
         "name": "Strike",
         "v": 104,
@@ -4219,46 +4657,33 @@
         "holds": {}
       },
       {
-        "id": "n392",
+        "id": "n426",
         "kind": "event",
         "name": "Strike",
-        "v": 111,
+        "v": 119,
         "key": 43,
         "hold": 1,
         "offset": 0,
         "step": 27,
         "pad": "n12",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n204",
+        "id": "n238",
         "kind": "event",
         "name": "Strike",
-        "v": 119,
+        "v": 102,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 28,
         "pad": "n7",
-        "alt": true,
-        "holds": {}
-      },
-      {
-        "id": "n181",
-        "kind": "event",
-        "name": "Strike",
-        "v": 121,
-        "key": 39,
-        "hold": 1,
-        "offset": -7,
-        "step": 28,
-        "pad": "n6",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n250",
+        "id": "n284",
         "kind": "event",
         "name": "Strike",
         "v": 92,
@@ -4271,7 +4696,7 @@
         "holds": {}
       },
       {
-        "id": "n415",
+        "id": "n447",
         "kind": "event",
         "name": "Strike",
         "v": 113,
@@ -4284,7 +4709,20 @@
         "holds": {}
       },
       {
-        "id": "n372",
+        "id": "n214",
+        "kind": "event",
+        "name": "Strike",
+        "v": 100,
+        "key": 39,
+        "hold": 1,
+        "offset": -6,
+        "step": 28,
+        "pad": "n6",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n406",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -4297,7 +4735,7 @@
         "holds": {}
       },
       {
-        "id": "n251",
+        "id": "n285",
         "kind": "event",
         "name": "Strike",
         "v": 86,
@@ -4310,33 +4748,46 @@
         "holds": {}
       },
       {
-        "id": "n154",
+        "id": "n183",
         "kind": "event",
         "name": "Strike",
-        "v": 96,
+        "v": 88,
         "key": 55,
         "hold": 1,
-        "offset": 0,
+        "offset": -8,
         "step": 29,
-        "pad": "n138",
-        "alt": false,
+        "pad": "n144",
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n205",
+        "id": "n239",
         "kind": "event",
         "name": "Strike",
-        "v": 83,
+        "v": 121,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
         "step": 30,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n252",
+        "id": "n184",
+        "kind": "event",
+        "name": "Strike",
+        "v": 79,
+        "key": 55,
+        "hold": 1,
+        "offset": -6,
+        "step": 30,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n286",
         "kind": "event",
         "name": "Strike",
         "v": 97,
@@ -4349,7 +4800,7 @@
         "holds": {}
       },
       {
-        "id": "n433",
+        "id": "n465",
         "kind": "event",
         "name": "Strike",
         "v": 111,
@@ -4362,20 +4813,7 @@
         "holds": {}
       },
       {
-        "id": "n155",
-        "kind": "event",
-        "name": "Strike",
-        "v": 106,
-        "key": 55,
-        "hold": 1,
-        "offset": 0,
-        "step": 30,
-        "pad": "n138",
-        "alt": true,
-        "holds": {}
-      },
-      {
-        "id": "n304",
+        "id": "n338",
         "kind": "event",
         "name": "Strike",
         "v": 97,
@@ -4388,7 +4826,7 @@
         "holds": {}
       },
       {
-        "id": "n373",
+        "id": "n407",
         "kind": "event",
         "name": "Strike",
         "v": 118,
@@ -4401,7 +4839,20 @@
         "holds": {}
       },
       {
-        "id": "n253",
+        "id": "n170",
+        "kind": "event",
+        "name": "Strike",
+        "v": 117,
+        "key": 45,
+        "hold": 1.69,
+        "offset": 26,
+        "step": 30,
+        "pad": "n154",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n287",
         "kind": "event",
         "name": "Strike",
         "v": 113,
@@ -4414,7 +4865,7 @@
         "holds": {}
       },
       {
-        "id": "n416",
+        "id": "n448",
         "kind": "event",
         "name": "Strike",
         "v": 89,
@@ -4427,7 +4878,7 @@
         "holds": {}
       },
       {
-        "id": "n305",
+        "id": "n339",
         "kind": "event",
         "name": "Strike",
         "v": 112,
@@ -4440,23 +4891,10 @@
         "holds": {}
       },
       {
-        "id": "n393",
+        "id": "n240",
         "kind": "event",
         "name": "Strike",
-        "v": 118,
-        "key": 43,
-        "hold": 1,
-        "offset": 0,
-        "step": 31,
-        "pad": "n12",
-        "alt": true,
-        "holds": {}
-      },
-      {
-        "id": "n206",
-        "kind": "event",
-        "name": "Strike",
-        "v": 105,
+        "v": 92,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -4466,10 +4904,10 @@
         "holds": {}
       },
       {
-        "id": "n254",
+        "id": "n288",
         "kind": "event",
         "name": "Strike",
-        "v": 93,
+        "v": 78,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -4479,10 +4917,10 @@
         "holds": {}
       },
       {
-        "id": "n182",
+        "id": "n215",
         "kind": "event",
         "name": "Strike",
-        "v": 79,
+        "v": 66,
         "key": 39,
         "hold": 1,
         "offset": -4,
@@ -4492,7 +4930,7 @@
         "holds": {}
       },
       {
-        "id": "n169",
+        "id": "n201",
         "kind": "event",
         "name": "Strike",
         "v": 125,
@@ -4505,7 +4943,7 @@
         "holds": {}
       },
       {
-        "id": "n394",
+        "id": "n427",
         "kind": "event",
         "name": "Strike",
         "v": 81,
@@ -4518,10 +4956,10 @@
         "holds": {}
       },
       {
-        "id": "n255",
+        "id": "n289",
         "kind": "event",
         "name": "Strike",
-        "v": 78,
+        "v": 99,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -4531,7 +4969,7 @@
         "holds": {}
       },
       {
-        "id": "n306",
+        "id": "n340",
         "kind": "event",
         "name": "Strike",
         "v": 88,
@@ -4544,12 +4982,12 @@
         "holds": {}
       },
       {
-        "id": "n346",
+        "id": "n380",
         "kind": "event",
         "name": "Strike",
         "v": 112,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 33,
         "pad": "n10",
@@ -4557,20 +4995,20 @@
         "holds": {}
       },
       {
-        "id": "n207",
+        "id": "n241",
         "kind": "event",
         "name": "Strike",
-        "v": 86,
+        "v": 118,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
         "step": 34,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n417",
+        "id": "n449",
         "kind": "event",
         "name": "Strike",
         "v": 102,
@@ -4583,10 +5021,10 @@
         "holds": {}
       },
       {
-        "id": "n256",
+        "id": "n290",
         "kind": "event",
         "name": "Strike",
-        "v": 105,
+        "v": 122,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -4596,7 +5034,7 @@
         "holds": {}
       },
       {
-        "id": "n307",
+        "id": "n341",
         "kind": "event",
         "name": "Strike",
         "v": 105,
@@ -4609,12 +5047,12 @@
         "holds": {}
       },
       {
-        "id": "n347",
+        "id": "n381",
         "kind": "event",
         "name": "Strike",
         "v": 101,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 34,
         "pad": "n10",
@@ -4622,7 +5060,7 @@
         "holds": {}
       },
       {
-        "id": "n374",
+        "id": "n408",
         "kind": "event",
         "name": "Strike",
         "v": 76,
@@ -4635,10 +5073,10 @@
         "holds": {}
       },
       {
-        "id": "n257",
+        "id": "n291",
         "kind": "event",
         "name": "Strike",
-        "v": 88,
+        "v": 99,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -4648,7 +5086,7 @@
         "holds": {}
       },
       {
-        "id": "n308",
+        "id": "n342",
         "kind": "event",
         "name": "Strike",
         "v": 111,
@@ -4661,7 +5099,7 @@
         "holds": {}
       },
       {
-        "id": "n434",
+        "id": "n466",
         "kind": "event",
         "name": "Strike",
         "v": 83,
@@ -4674,12 +5112,12 @@
         "holds": {}
       },
       {
-        "id": "n348",
+        "id": "n382",
         "kind": "event",
         "name": "Strike",
         "v": 109,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 35,
         "pad": "n10",
@@ -4687,7 +5125,7 @@
         "holds": {}
       },
       {
-        "id": "n395",
+        "id": "n428",
         "kind": "event",
         "name": "Strike",
         "v": 87,
@@ -4700,23 +5138,23 @@
         "holds": {}
       },
       {
-        "id": "n208",
+        "id": "n242",
         "kind": "event",
         "name": "Strike",
-        "v": 118,
+        "v": 97,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 36,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n258",
+        "id": "n292",
         "kind": "event",
         "name": "Strike",
-        "v": 81,
+        "v": 89,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -4726,7 +5164,7 @@
         "holds": {}
       },
       {
-        "id": "n418",
+        "id": "n450",
         "kind": "event",
         "name": "Strike",
         "v": 109,
@@ -4739,10 +5177,10 @@
         "holds": {}
       },
       {
-        "id": "n183",
+        "id": "n216",
         "kind": "event",
         "name": "Strike",
-        "v": 117,
+        "v": 123,
         "key": 39,
         "hold": 1,
         "offset": -6,
@@ -4752,25 +5190,25 @@
         "holds": {}
       },
       {
-        "id": "n156",
+        "id": "n185",
         "kind": "event",
         "name": "Strike",
-        "v": 61,
+        "v": 46,
         "key": 55,
         "hold": 1,
         "offset": -4,
         "step": 36,
-        "pad": "n138",
+        "pad": "n144",
         "alt": true,
         "holds": {}
       },
       {
-        "id": "n349",
+        "id": "n383",
         "kind": "event",
         "name": "Strike",
         "v": 98,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 36,
         "pad": "n10",
@@ -4778,10 +5216,10 @@
         "holds": {}
       },
       {
-        "id": "n259",
+        "id": "n293",
         "kind": "event",
         "name": "Strike",
-        "v": 107,
+        "v": 104,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -4791,12 +5229,12 @@
         "holds": {}
       },
       {
-        "id": "n350",
+        "id": "n384",
         "kind": "event",
         "name": "Strike",
         "v": 107,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 37,
         "pad": "n10",
@@ -4804,10 +5242,10 @@
         "holds": {}
       },
       {
-        "id": "n209",
+        "id": "n243",
         "kind": "event",
         "name": "Strike",
-        "v": 93,
+        "v": 94,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
@@ -4817,10 +5255,10 @@
         "holds": {}
       },
       {
-        "id": "n260",
+        "id": "n294",
         "kind": "event",
         "name": "Strike",
-        "v": 116,
+        "v": 111,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -4830,7 +5268,7 @@
         "holds": {}
       },
       {
-        "id": "n170",
+        "id": "n202",
         "kind": "event",
         "name": "Strike",
         "v": 120,
@@ -4843,7 +5281,7 @@
         "holds": {}
       },
       {
-        "id": "n309",
+        "id": "n343",
         "kind": "event",
         "name": "Strike",
         "v": 81,
@@ -4856,7 +5294,7 @@
         "holds": {}
       },
       {
-        "id": "n396",
+        "id": "n429",
         "kind": "event",
         "name": "Strike",
         "v": 77,
@@ -4869,10 +5307,10 @@
         "holds": {}
       },
       {
-        "id": "n261",
+        "id": "n295",
         "kind": "event",
         "name": "Strike",
-        "v": 106,
+        "v": 109,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -4882,7 +5320,7 @@
         "holds": {}
       },
       {
-        "id": "n419",
+        "id": "n451",
         "kind": "event",
         "name": "Strike",
         "v": 81,
@@ -4895,7 +5333,7 @@
         "holds": {}
       },
       {
-        "id": "n310",
+        "id": "n344",
         "kind": "event",
         "name": "Strike",
         "v": 98,
@@ -4908,12 +5346,12 @@
         "holds": {}
       },
       {
-        "id": "n351",
+        "id": "n385",
         "kind": "event",
         "name": "Strike",
         "v": 112,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 39,
         "pad": "n10",
@@ -4921,10 +5359,10 @@
         "holds": {}
       },
       {
-        "id": "n210",
+        "id": "n244",
         "kind": "event",
         "name": "Strike",
-        "v": 89,
+        "v": 104,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -4934,10 +5372,10 @@
         "holds": {}
       },
       {
-        "id": "n262",
+        "id": "n296",
         "kind": "event",
         "name": "Strike",
-        "v": 89,
+        "v": 81,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -4947,10 +5385,10 @@
         "holds": {}
       },
       {
-        "id": "n184",
+        "id": "n217",
         "kind": "event",
         "name": "Strike",
-        "v": 82,
+        "v": 69,
         "key": 39,
         "hold": 1,
         "offset": -3,
@@ -4960,12 +5398,12 @@
         "holds": {}
       },
       {
-        "id": "n352",
+        "id": "n386",
         "kind": "event",
         "name": "Strike",
         "v": 107,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 40,
         "pad": "n10",
@@ -4973,7 +5411,7 @@
         "holds": {}
       },
       {
-        "id": "n375",
+        "id": "n409",
         "kind": "event",
         "name": "Strike",
         "v": 69,
@@ -4986,10 +5424,10 @@
         "holds": {}
       },
       {
-        "id": "n263",
+        "id": "n297",
         "kind": "event",
         "name": "Strike",
-        "v": 95,
+        "v": 98,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -4999,7 +5437,7 @@
         "holds": {}
       },
       {
-        "id": "n311",
+        "id": "n345",
         "kind": "event",
         "name": "Strike",
         "v": 101,
@@ -5012,12 +5450,12 @@
         "holds": {}
       },
       {
-        "id": "n353",
+        "id": "n387",
         "kind": "event",
         "name": "Strike",
         "v": 105,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 41,
         "pad": "n10",
@@ -5025,7 +5463,7 @@
         "holds": {}
       },
       {
-        "id": "n397",
+        "id": "n430",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -5038,10 +5476,10 @@
         "holds": {}
       },
       {
-        "id": "n211",
+        "id": "n245",
         "kind": "event",
         "name": "Strike",
-        "v": 106,
+        "v": 96,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
@@ -5051,10 +5489,10 @@
         "holds": {}
       },
       {
-        "id": "n264",
+        "id": "n298",
         "kind": "event",
         "name": "Strike",
-        "v": 99,
+        "v": 95,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -5064,7 +5502,7 @@
         "holds": {}
       },
       {
-        "id": "n312",
+        "id": "n346",
         "kind": "event",
         "name": "Strike",
         "v": 115,
@@ -5077,7 +5515,7 @@
         "holds": {}
       },
       {
-        "id": "n435",
+        "id": "n467",
         "kind": "event",
         "name": "Strike",
         "v": 98,
@@ -5090,20 +5528,20 @@
         "holds": {}
       },
       {
-        "id": "n157",
+        "id": "n186",
         "kind": "event",
         "name": "Strike",
-        "v": 78,
+        "v": 51,
         "key": 55,
         "hold": 1,
         "offset": -3,
         "step": 42,
-        "pad": "n138",
+        "pad": "n144",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n171",
+        "id": "n203",
         "kind": "event",
         "name": "Strike",
         "v": 118,
@@ -5116,10 +5554,10 @@
         "holds": {}
       },
       {
-        "id": "n265",
+        "id": "n299",
         "kind": "event",
         "name": "Strike",
-        "v": 112,
+        "v": 92,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -5129,7 +5567,7 @@
         "holds": {}
       },
       {
-        "id": "n313",
+        "id": "n347",
         "kind": "event",
         "name": "Strike",
         "v": 88,
@@ -5142,12 +5580,12 @@
         "holds": {}
       },
       {
-        "id": "n354",
+        "id": "n388",
         "kind": "event",
         "name": "Strike",
         "v": 106,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 43,
         "pad": "n10",
@@ -5155,7 +5593,7 @@
         "holds": {}
       },
       {
-        "id": "n398",
+        "id": "n431",
         "kind": "event",
         "name": "Strike",
         "v": 72,
@@ -5168,20 +5606,20 @@
         "holds": {}
       },
       {
-        "id": "n212",
+        "id": "n246",
         "kind": "event",
         "name": "Strike",
-        "v": 121,
+        "v": 99,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 44,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n185",
+        "id": "n218",
         "kind": "event",
         "name": "Strike",
         "v": 115,
@@ -5194,10 +5632,10 @@
         "holds": {}
       },
       {
-        "id": "n266",
+        "id": "n300",
         "kind": "event",
         "name": "Strike",
-        "v": 84,
+        "v": 83,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -5207,12 +5645,12 @@
         "holds": {}
       },
       {
-        "id": "n355",
+        "id": "n389",
         "kind": "event",
         "name": "Strike",
         "v": 108,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 44,
         "pad": "n10",
@@ -5220,7 +5658,7 @@
         "holds": {}
       },
       {
-        "id": "n376",
+        "id": "n410",
         "kind": "event",
         "name": "Strike",
         "v": 78,
@@ -5233,10 +5671,10 @@
         "holds": {}
       },
       {
-        "id": "n267",
+        "id": "n301",
         "kind": "event",
         "name": "Strike",
-        "v": 87,
+        "v": 83,
         "key": 44,
         "hold": 0.86,
         "offset": -9,
@@ -5246,12 +5684,12 @@
         "holds": {}
       },
       {
-        "id": "n356",
+        "id": "n390",
         "kind": "event",
         "name": "Strike",
         "v": 103,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 45,
         "pad": "n10",
@@ -5259,20 +5697,20 @@
         "holds": {}
       },
       {
-        "id": "n213",
+        "id": "n247",
         "kind": "event",
         "name": "Strike",
-        "v": 84,
+        "v": 123,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
         "step": 46,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n420",
+        "id": "n452",
         "kind": "event",
         "name": "Strike",
         "v": 105,
@@ -5285,10 +5723,10 @@
         "holds": {}
       },
       {
-        "id": "n268",
+        "id": "n302",
         "kind": "event",
         "name": "Strike",
-        "v": 104,
+        "v": 117,
         "key": 44,
         "hold": 0.86,
         "offset": -6,
@@ -5298,7 +5736,7 @@
         "holds": {}
       },
       {
-        "id": "n314",
+        "id": "n348",
         "kind": "event",
         "name": "Strike",
         "v": 112,
@@ -5311,12 +5749,12 @@
         "holds": {}
       },
       {
-        "id": "n357",
+        "id": "n391",
         "kind": "event",
         "name": "Strike",
         "v": 104,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 46,
         "pad": "n10",
@@ -5324,7 +5762,7 @@
         "holds": {}
       },
       {
-        "id": "n377",
+        "id": "n411",
         "kind": "event",
         "name": "Strike",
         "v": 79,
@@ -5337,10 +5775,10 @@
         "holds": {}
       },
       {
-        "id": "n269",
+        "id": "n303",
         "kind": "event",
         "name": "Strike",
-        "v": 109,
+        "v": 89,
         "key": 44,
         "hold": 0.86,
         "offset": -7,
@@ -5350,7 +5788,7 @@
         "holds": {}
       },
       {
-        "id": "n315",
+        "id": "n349",
         "kind": "event",
         "name": "Strike",
         "v": 107,
@@ -5363,12 +5801,12 @@
         "holds": {}
       },
       {
-        "id": "n358",
+        "id": "n392",
         "kind": "event",
         "name": "Strike",
         "v": 109,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 47,
         "pad": "n10",
@@ -5376,10 +5814,10 @@
         "holds": {}
       },
       {
-        "id": "n214",
+        "id": "n248",
         "kind": "event",
         "name": "Strike",
-        "v": 104,
+        "v": 89,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -5389,7 +5827,7 @@
         "holds": {}
       },
       {
-        "id": "n270",
+        "id": "n304",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -5402,7 +5840,7 @@
         "holds": {}
       },
       {
-        "id": "n421",
+        "id": "n453",
         "kind": "event",
         "name": "Strike",
         "v": 101,
@@ -5415,10 +5853,10 @@
         "holds": {}
       },
       {
-        "id": "n186",
+        "id": "n219",
         "kind": "event",
         "name": "Strike",
-        "v": 83,
+        "v": 72,
         "key": 39,
         "hold": 1,
         "offset": -3,
@@ -5428,7 +5866,7 @@
         "holds": {}
       },
       {
-        "id": "n172",
+        "id": "n204",
         "kind": "event",
         "name": "Strike",
         "v": 124,
@@ -5441,7 +5879,7 @@
         "holds": {}
       },
       {
-        "id": "n399",
+        "id": "n432",
         "kind": "event",
         "name": "Strike",
         "v": 89,
@@ -5454,7 +5892,7 @@
         "holds": {}
       },
       {
-        "id": "n271",
+        "id": "n305",
         "kind": "event",
         "name": "Strike",
         "v": 79,
@@ -5467,7 +5905,7 @@
         "holds": {}
       },
       {
-        "id": "n316",
+        "id": "n350",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -5480,12 +5918,12 @@
         "holds": {}
       },
       {
-        "id": "n359",
+        "id": "n393",
         "kind": "event",
         "name": "Strike",
         "v": 115,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 49,
         "pad": "n10",
@@ -5493,20 +5931,20 @@
         "holds": {}
       },
       {
-        "id": "n215",
+        "id": "n249",
         "kind": "event",
         "name": "Strike",
-        "v": 83,
+        "v": 119,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
         "step": 50,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n272",
+        "id": "n306",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -5519,7 +5957,7 @@
         "holds": {}
       },
       {
-        "id": "n317",
+        "id": "n351",
         "kind": "event",
         "name": "Strike",
         "v": 107,
@@ -5532,7 +5970,7 @@
         "holds": {}
       },
       {
-        "id": "n436",
+        "id": "n468",
         "kind": "event",
         "name": "Strike",
         "v": 94,
@@ -5545,12 +5983,12 @@
         "holds": {}
       },
       {
-        "id": "n360",
+        "id": "n394",
         "kind": "event",
         "name": "Strike",
         "v": 98,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 50,
         "pad": "n10",
@@ -5558,7 +5996,7 @@
         "holds": {}
       },
       {
-        "id": "n378",
+        "id": "n412",
         "kind": "event",
         "name": "Strike",
         "v": 79,
@@ -5571,7 +6009,7 @@
         "holds": {}
       },
       {
-        "id": "n400",
+        "id": "n433",
         "kind": "event",
         "name": "Strike",
         "v": 73,
@@ -5584,7 +6022,7 @@
         "holds": {}
       },
       {
-        "id": "n273",
+        "id": "n307",
         "kind": "event",
         "name": "Strike",
         "v": 92,
@@ -5597,7 +6035,7 @@
         "holds": {}
       },
       {
-        "id": "n422",
+        "id": "n454",
         "kind": "event",
         "name": "Strike",
         "v": 94,
@@ -5610,7 +6048,7 @@
         "holds": {}
       },
       {
-        "id": "n318",
+        "id": "n352",
         "kind": "event",
         "name": "Strike",
         "v": 112,
@@ -5623,12 +6061,12 @@
         "holds": {}
       },
       {
-        "id": "n361",
+        "id": "n395",
         "kind": "event",
         "name": "Strike",
         "v": 111,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 51,
         "pad": "n10",
@@ -5636,7 +6074,7 @@
         "holds": {}
       },
       {
-        "id": "n401",
+        "id": "n434",
         "kind": "event",
         "name": "Strike",
         "v": 92,
@@ -5649,20 +6087,33 @@
         "holds": {}
       },
       {
-        "id": "n216",
+        "id": "n187",
         "kind": "event",
         "name": "Strike",
-        "v": 117,
+        "v": 84,
+        "key": 55,
+        "hold": 1,
+        "offset": -16,
+        "step": 52,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n250",
+        "kind": "event",
+        "name": "Strike",
+        "v": 87,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 52,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n274",
+        "id": "n308",
         "kind": "event",
         "name": "Strike",
         "v": 82,
@@ -5675,10 +6126,10 @@
         "holds": {}
       },
       {
-        "id": "n187",
+        "id": "n220",
         "kind": "event",
         "name": "Strike",
-        "v": 121,
+        "v": 95,
         "key": 39,
         "hold": 1,
         "offset": -6,
@@ -5688,12 +6139,25 @@
         "holds": {}
       },
       {
-        "id": "n362",
+        "id": "n171",
+        "kind": "event",
+        "name": "Strike",
+        "v": 103,
+        "key": 45,
+        "hold": 1,
+        "offset": 0,
+        "step": 52,
+        "pad": "n154",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n396",
         "kind": "event",
         "name": "Strike",
         "v": 107,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 52,
         "pad": "n10",
@@ -5701,7 +6165,7 @@
         "holds": {}
       },
       {
-        "id": "n275",
+        "id": "n309",
         "kind": "event",
         "name": "Strike",
         "v": 104,
@@ -5714,7 +6178,7 @@
         "holds": {}
       },
       {
-        "id": "n423",
+        "id": "n455",
         "kind": "event",
         "name": "Strike",
         "v": 86,
@@ -5727,25 +6191,25 @@
         "holds": {}
       },
       {
-        "id": "n158",
+        "id": "n188",
         "kind": "event",
         "name": "Strike",
-        "v": 103,
+        "v": 89,
         "key": 55,
         "hold": 1,
         "offset": 0,
         "step": 53,
-        "pad": "n138",
-        "alt": true,
+        "pad": "n144",
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n363",
+        "id": "n397",
         "kind": "event",
         "name": "Strike",
         "v": 104,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 53,
         "pad": "n10",
@@ -5753,7 +6217,7 @@
         "holds": {}
       },
       {
-        "id": "n217",
+        "id": "n251",
         "kind": "event",
         "name": "Strike",
         "v": 97,
@@ -5766,7 +6230,7 @@
         "holds": {}
       },
       {
-        "id": "n276",
+        "id": "n310",
         "kind": "event",
         "name": "Strike",
         "v": 116,
@@ -5779,7 +6243,20 @@
         "holds": {}
       },
       {
-        "id": "n437",
+        "id": "n189",
+        "kind": "event",
+        "name": "Strike",
+        "v": 123,
+        "key": 55,
+        "hold": 1,
+        "offset": -4,
+        "step": 54,
+        "pad": "n144",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n469",
         "kind": "event",
         "name": "Strike",
         "v": 86,
@@ -5792,20 +6269,20 @@
         "holds": {}
       },
       {
-        "id": "n159",
+        "id": "n172",
         "kind": "event",
         "name": "Strike",
-        "v": 116,
-        "key": 55,
+        "v": 115,
+        "key": 45,
         "hold": 1,
         "offset": 0,
         "step": 54,
-        "pad": "n138",
-        "alt": false,
+        "pad": "n154",
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n173",
+        "id": "n205",
         "kind": "event",
         "name": "Strike",
         "v": 118,
@@ -5818,7 +6295,7 @@
         "holds": {}
       },
       {
-        "id": "n319",
+        "id": "n353",
         "kind": "event",
         "name": "Strike",
         "v": 87,
@@ -5831,7 +6308,7 @@
         "holds": {}
       },
       {
-        "id": "n402",
+        "id": "n435",
         "kind": "event",
         "name": "Strike",
         "v": 74,
@@ -5844,7 +6321,20 @@
         "holds": {}
       },
       {
-        "id": "n277",
+        "id": "n190",
+        "kind": "event",
+        "name": "Strike",
+        "v": 94,
+        "key": 55,
+        "hold": 1,
+        "offset": -9,
+        "step": 55,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n311",
         "kind": "event",
         "name": "Strike",
         "v": 96,
@@ -5857,7 +6347,7 @@
         "holds": {}
       },
       {
-        "id": "n424",
+        "id": "n456",
         "kind": "event",
         "name": "Strike",
         "v": 82,
@@ -5870,7 +6360,7 @@
         "holds": {}
       },
       {
-        "id": "n320",
+        "id": "n354",
         "kind": "event",
         "name": "Strike",
         "v": 93,
@@ -5883,12 +6373,12 @@
         "holds": {}
       },
       {
-        "id": "n364",
+        "id": "n398",
         "kind": "event",
         "name": "Strike",
         "v": 105,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 55,
         "pad": "n10",
@@ -5896,10 +6386,10 @@
         "holds": {}
       },
       {
-        "id": "n218",
+        "id": "n252",
         "kind": "event",
         "name": "Strike",
-        "v": 91,
+        "v": 97,
         "key": 42,
         "hold": 0.86,
         "offset": -7,
@@ -5909,7 +6399,7 @@
         "holds": {}
       },
       {
-        "id": "n278",
+        "id": "n312",
         "kind": "event",
         "name": "Strike",
         "v": 88,
@@ -5922,10 +6412,10 @@
         "holds": {}
       },
       {
-        "id": "n188",
+        "id": "n221",
         "kind": "event",
         "name": "Strike",
-        "v": 71,
+        "v": 74,
         "key": 39,
         "hold": 1,
         "offset": -3,
@@ -5935,12 +6425,12 @@
         "holds": {}
       },
       {
-        "id": "n365",
+        "id": "n399",
         "kind": "event",
         "name": "Strike",
         "v": 107,
         "key": 41,
-        "hold": 0.83,
+        "hold": 0.87,
         "offset": 0,
         "step": 56,
         "pad": "n10",
@@ -5948,7 +6438,7 @@
         "holds": {}
       },
       {
-        "id": "n379",
+        "id": "n413",
         "kind": "event",
         "name": "Strike",
         "v": 76,
@@ -5961,7 +6451,7 @@
         "holds": {}
       },
       {
-        "id": "n279",
+        "id": "n313",
         "kind": "event",
         "name": "Strike",
         "v": 91,
@@ -5974,7 +6464,7 @@
         "holds": {}
       },
       {
-        "id": "n321",
+        "id": "n355",
         "kind": "event",
         "name": "Strike",
         "v": 113,
@@ -5987,36 +6477,49 @@
         "holds": {}
       },
       {
-        "id": "n160",
+        "id": "n191",
         "kind": "event",
         "name": "Strike",
-        "v": 98,
+        "v": 87,
         "key": 55,
         "hold": 1,
-        "offset": -3,
+        "offset": -2,
         "step": 57,
-        "pad": "n138",
+        "pad": "n144",
         "alt": false,
         "holds": {}
       },
       {
-        "id": "n403",
+        "id": "n436",
         "kind": "event",
         "name": "Strike",
-        "v": 109,
+        "v": 108,
         "key": 43,
         "hold": 1,
         "offset": 0,
         "step": 57,
         "pad": "n12",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n219",
+        "id": "n192",
         "kind": "event",
         "name": "Strike",
-        "v": 111,
+        "v": 112,
+        "key": 55,
+        "hold": 1,
+        "offset": -10,
+        "step": 58,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n253",
+        "kind": "event",
+        "name": "Strike",
+        "v": 112,
         "key": 42,
         "hold": 0.86,
         "offset": -9,
@@ -6026,7 +6529,7 @@
         "holds": {}
       },
       {
-        "id": "n425",
+        "id": "n457",
         "kind": "event",
         "name": "Strike",
         "v": 109,
@@ -6039,7 +6542,20 @@
         "holds": {}
       },
       {
-        "id": "n280",
+        "id": "n222",
+        "kind": "event",
+        "name": "Strike",
+        "v": 115,
+        "key": 39,
+        "hold": 1,
+        "offset": -6,
+        "step": 58,
+        "pad": "n6",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n314",
         "kind": "event",
         "name": "Strike",
         "v": 94,
@@ -6052,7 +6568,7 @@
         "holds": {}
       },
       {
-        "id": "n322",
+        "id": "n356",
         "kind": "event",
         "name": "Strike",
         "v": 116,
@@ -6065,7 +6581,7 @@
         "holds": {}
       },
       {
-        "id": "n438",
+        "id": "n470",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -6078,20 +6594,20 @@
         "holds": {}
       },
       {
-        "id": "n161",
+        "id": "n193",
         "kind": "event",
         "name": "Strike",
-        "v": 111,
+        "v": 94,
         "key": 55,
         "hold": 1,
-        "offset": 0,
-        "step": 58,
-        "pad": "n138",
-        "alt": true,
+        "offset": -8,
+        "step": 59,
+        "pad": "n144",
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n281",
+        "id": "n315",
         "kind": "event",
         "name": "Strike",
         "v": 109,
@@ -6104,7 +6620,7 @@
         "holds": {}
       },
       {
-        "id": "n323",
+        "id": "n357",
         "kind": "event",
         "name": "Strike",
         "v": 102,
@@ -6117,7 +6633,7 @@
         "holds": {}
       },
       {
-        "id": "n404",
+        "id": "n437",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -6126,27 +6642,27 @@
         "offset": 0,
         "step": 59,
         "pad": "n12",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n220",
+        "id": "n254",
         "kind": "event",
         "name": "Strike",
-        "v": 115,
+        "v": 106,
         "key": 42,
         "hold": 0.86,
         "offset": -12,
         "step": 60,
         "pad": "n7",
-        "alt": true,
+        "alt": false,
         "holds": {}
       },
       {
-        "id": "n189",
+        "id": "n223",
         "kind": "event",
         "name": "Strike",
-        "v": 122,
+        "v": 102,
         "key": 39,
         "hold": 1,
         "offset": -7,
@@ -6156,7 +6672,7 @@
         "holds": {}
       },
       {
-        "id": "n282",
+        "id": "n316",
         "kind": "event",
         "name": "Strike",
         "v": 92,
@@ -6169,7 +6685,7 @@
         "holds": {}
       },
       {
-        "id": "n426",
+        "id": "n458",
         "kind": "event",
         "name": "Strike",
         "v": 111,
@@ -6182,7 +6698,7 @@
         "holds": {}
       },
       {
-        "id": "n380",
+        "id": "n414",
         "kind": "event",
         "name": "Strike",
         "v": 123,
@@ -6195,7 +6711,20 @@
         "holds": {}
       },
       {
-        "id": "n283",
+        "id": "n194",
+        "kind": "event",
+        "name": "Strike",
+        "v": 96,
+        "key": 55,
+        "hold": 1,
+        "offset": -9,
+        "step": 61,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n317",
         "kind": "event",
         "name": "Strike",
         "v": 84,
@@ -6208,33 +6737,33 @@
         "holds": {}
       },
       {
-        "id": "n162",
+        "id": "n255",
         "kind": "event",
         "name": "Strike",
-        "v": 93,
-        "key": 55,
-        "hold": 1,
-        "offset": 0,
-        "step": 61,
-        "pad": "n138",
-        "alt": true,
-        "holds": {}
-      },
-      {
-        "id": "n221",
-        "kind": "event",
-        "name": "Strike",
-        "v": 99,
+        "v": 122,
         "key": 42,
         "hold": 0.86,
         "offset": -8,
         "step": 62,
         "pad": "n7",
-        "alt": false,
+        "alt": true,
         "holds": {}
       },
       {
-        "id": "n284",
+        "id": "n195",
+        "kind": "event",
+        "name": "Strike",
+        "v": 81,
+        "key": 55,
+        "hold": 1,
+        "offset": -6,
+        "step": 62,
+        "pad": "n144",
+        "alt": true,
+        "holds": {}
+      },
+      {
+        "id": "n318",
         "kind": "event",
         "name": "Strike",
         "v": 99,
@@ -6247,7 +6776,7 @@
         "holds": {}
       },
       {
-        "id": "n439",
+        "id": "n471",
         "kind": "event",
         "name": "Strike",
         "v": 116,
@@ -6260,20 +6789,7 @@
         "holds": {}
       },
       {
-        "id": "n163",
-        "kind": "event",
-        "name": "Strike",
-        "v": 119,
-        "key": 55,
-        "hold": 1,
-        "offset": 0,
-        "step": 62,
-        "pad": "n138",
-        "alt": false,
-        "holds": {}
-      },
-      {
-        "id": "n324",
+        "id": "n358",
         "kind": "event",
         "name": "Strike",
         "v": 103,
@@ -6286,7 +6802,7 @@
         "holds": {}
       },
       {
-        "id": "n381",
+        "id": "n415",
         "kind": "event",
         "name": "Strike",
         "v": 121,
@@ -6299,7 +6815,20 @@
         "holds": {}
       },
       {
-        "id": "n285",
+        "id": "n173",
+        "kind": "event",
+        "name": "Strike",
+        "v": 118,
+        "key": 45,
+        "hold": 1.71,
+        "offset": 25,
+        "step": 62,
+        "pad": "n154",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n319",
         "kind": "event",
         "name": "Strike",
         "v": 117,
@@ -6312,7 +6841,7 @@
         "holds": {}
       },
       {
-        "id": "n427",
+        "id": "n459",
         "kind": "event",
         "name": "Strike",
         "v": 83,
@@ -6325,7 +6854,7 @@
         "holds": {}
       },
       {
-        "id": "n325",
+        "id": "n359",
         "kind": "event",
         "name": "Strike",
         "v": 116,
@@ -6334,19 +6863,6 @@
         "offset": 0,
         "step": 63,
         "pad": "n9",
-        "alt": true,
-        "holds": {}
-      },
-      {
-        "id": "n405",
-        "kind": "event",
-        "name": "Strike",
-        "v": 117,
-        "key": 43,
-        "hold": 1,
-        "offset": 0,
-        "step": 63,
-        "pad": "n12",
         "alt": true,
         "holds": {}
       }
@@ -6368,47 +6884,52 @@
     {
       "name": "Hat",
       "pad": "n7",
-      "fields": ["n48.level", "n48.d", "n50.cut", "n52.level", "n52.d", "n48.pan"]
+      "fields": ["n49.level", "n49.d", "n51.cut", "n53.level", "n53.d", "n49.pan"]
     },
     {
       "name": "Foil",
       "pad": "n8",
-      "fields": ["n59.level", "n59.pitch", "n59.duration", "n62.level", "n62.d", "n59.pan"]
+      "fields": ["n60.level", "n60.pitch", "n60.duration", "n63.level", "n63.d", "n60.pan"]
     },
     {
       "name": "Knock",
       "pad": "n9",
-      "fields": ["n73.level", "n73.pitch", "n73.d", "n79.level", "n79.pitch", "n79.duration"]
+      "fields": ["n79.level", "n79.pitch", "n79.d", "n85.level", "n85.pitch", "n85.duration"]
     },
     {
       "name": "Rail",
       "pad": "n10",
-      "fields": ["n84.level", "n84.pitch", "n84.d", "n84.r", "n88.cut", "n89.d"]
+      "fields": ["n90.level", "n90.pitch", "n90.d", "n90.r", "n94.cut", "n95.d"]
     },
     {
       "name": "Arc",
       "pad": "n11",
-      "fields": ["n95.level", "n95.pitch", "n95.d", "n98.d", "n97.level", "n101.level"]
+      "fields": ["n101.level", "n101.pitch", "n101.d", "n104.d", "n103.level", "n107.level"]
     },
     {
       "name": "Skip",
       "pad": "n12",
-      "fields": ["n107.level", "n107.pitch", "n107.d", "n110.d", "n109.level", "n113.level"]
+      "fields": ["n113.level", "n113.pitch", "n113.d", "n116.d", "n115.level", "n119.level"]
     },
     {
       "name": "Sprig",
       "pad": "n13",
-      "fields": ["n119.level", "n119.pitch", "n119.d", "n121.cut", "n122.d", "n125.level"]
+      "fields": ["n125.level", "n125.pitch", "n125.d", "n127.cut", "n128.d", "n131.level"]
     },
     {
       "name": "Brush",
       "pad": "n14",
-      "fields": ["n132.level", "n132.a", "n132.d", "n134.cut", "n135.d"]
+      "fields": ["n138.level", "n138.a", "n138.d", "n140.cut", "n141.d"]
     },
     {
       "name": "Flash",
-      "pad": "n138",
-      "fields": ["n140.level", "n140.pitch", "n140.duration", "n143.level", "n143.d", "n145.cut"]
+      "pad": "n144",
+      "fields": ["n146.level", "n146.pitch", "n146.duration", "n149.level", "n149.d", "n151.cut"]
+    },
+    {
+      "name": "Draw",
+      "pad": "n154",
+      "fields": ["n156.level", "n156.pitch", "n156.d", "n159.time", "n162.level", "n163.depth"]
     }
   ]
 }
