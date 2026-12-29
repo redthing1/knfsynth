@@ -90,6 +90,25 @@ test('The response includes the crossover and the unprocessed complement at a ba
   verify([stage], [150, 750, 1500, 3600, 12000])
 })
 
+test('Stripes and Gaps pass alternate phase crossings and rejoin at the dry level', () => {
+  const p = build('Stripes')
+  const b = addPart(p)
+  const m = insert(p, b, 'parallel', { type: 5, cut: 890, notches: 4, spread: 3 })
+  const turns = math.phaserGrid(m)
+  const { curve } = math.filterStage(m, turns, 60, 48000)
+  assert.equal(turns.length, 7)
+  for (const [i, f] of turns.entries()) {
+    const level = Math.hypot(curve[2 * i], curve[2 * i + 1])
+    assert.ok(Math.abs(level - (1 - i % 2)) < 0.00001, f + ' Hz')
+  }
+  verify([m], turns)
+  m.lanes[1].level = 0
+  verify([m], [...turns, 217, 379, 2437])
+  m.lanes[0].input = 2
+  m.mix = 73
+  verify([m], [216, 890, 1604, 2100])
+})
+
 test('The two edges in Pincer combine in series or cancel at a parallel join', () => {
   const { patch, other } = library.get('pincer').open()
   const [first, second] = patch.parts[0].fx

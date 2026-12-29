@@ -1,4 +1,4 @@
-import { filterEngines } from '../../knf/patch/catalog.js'
+import { filterEngines, splitInputs } from '../../knf/patch/catalog.js'
 import { chain } from './chain.js'
 import { chainNodes } from './patch.js'
 
@@ -11,7 +11,7 @@ export function filterPath(patch, anchor, read = (m, key) => m[key]) {
   function hasResponse(stage) {
     if (isFilter(stage)) return true
     // A transient mask changes with the input. Mid/Side has two responses.
-    if (stage.kind !== 'parallel' || read(stage, 'type') > 1) return false
+    if (stage.kind !== 'parallel' || !splitInputs[read(stage, 'type')]?.linear) return false
     return stage.lanes.every((lane) => lane.fx.every(hasResponse))
   }
   if (!anchor || !hasResponse(anchor)) return
@@ -68,11 +68,11 @@ export function responseOf(stages, count, read, transfer, reference) {
       const gain = read(lane, 'level') * (read(lane, 'invert') ? -0.01 : 0.01) * mix
       if (!gain) continue
       const path = series(lane.fx)
-      const port = read(stage, 'type') === 1 && read(lane, 'input')
+      const port = read(stage, 'type') && read(lane, 'input')
       if (port) {
         if (!sides) {
-          const low = transfer(stage).curve
-          sides = [null, low, flat(1).map((v, i) => v - low[i])]
+          const first = transfer(stage).curve
+          sides = [null, first, flat(1).map((v, i) => v - first[i])]
         }
         cascade(path.curve, sides[port])
       }

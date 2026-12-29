@@ -1,4 +1,4 @@
-import { eqBands, fields } from '../../../knf/patch/catalog.js'
+import { eqBands, fields, splitInputs } from '../../../knf/patch/catalog.js'
 import { math } from '../../../host/wasm/module.js'
 import { canvas, fill } from '../../fabric/plot.js'
 import { $, cmd, div, gap, head, panel, row, short, span } from '../../fabric/elements.js'
@@ -128,6 +128,16 @@ function graph(path) {
     const models = new Map()
     const tunings = new Map()
     const points = []
+    for (const m of path.splits) {
+      const type = read(m, 'type')
+      const split = splitInputs[type]
+      if (!split?.controls) continue
+      const model = { kind: m.kind, type }
+      for (const key of split.controls) model[key] = read(m, key)
+      models.set(m, model)
+      if (split.id === 'stripes') points.push(...phaserPoints(model, rate))
+      else points.push({ cutoff: model.cut })
+    }
     for (const { m, band } of controls) {
       const model = { kind: m.kind }
       for (const key of fields[m.kind]) model[key] = read(m, key)
@@ -159,8 +169,7 @@ function graph(path) {
       grid.x.length,
       read,
       (m) => {
-        if (m.kind === 'parallel')
-          return math.filterStage({ kind: m.kind, cut: read(m, 'cut') }, grid.hz, pitch, rate)
+        if (m.kind === 'parallel') return math.filterStage(models.get(m), grid.hz, pitch, rate)
         active.add(m)
         const stage = math.filterStage(models.get(m), grid.hz, pitch, rate, info?.cutoff?.[m.id])
         if (m === focus.m) {
