@@ -7,7 +7,9 @@
 namespace knf::clap {
 void instance::rescan() const noexcept {
   if (auto* params = extension<clap_host_params_t>(CLAP_EXT_PARAMS)) {
-    params->rescan(host, CLAP_PARAM_RESCAN_INFO | CLAP_PARAM_RESCAN_VALUES);
+    params->rescan(
+        host, CLAP_PARAM_RESCAN_INFO | CLAP_PARAM_RESCAN_TEXT | CLAP_PARAM_RESCAN_VALUES
+    );
   }
   if (kind == device::drum) {
     if (auto* names = extension<clap_host_note_name_t>(CLAP_EXT_NOTE_NAME)) {

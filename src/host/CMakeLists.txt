@@ -1,9 +1,17 @@
+set(controls "${KNF_GENERATED}/parameters.inc")
+add_custom_command(OUTPUT "${controls}"
+  COMMAND ${run} "${tools}/parameters.js" "${controls}"
+  DEPENDS "${tools}/parameters.js" "${tools}/output.js" ../knf/patch/catalog.js
+  VERBATIM)
+
 add_library(knf_native STATIC
+  "${controls}"
   monitor.cpp
   editor/commands.cpp
   editor/connection.cpp
   editor/display.cpp
   editor/feedback.cpp
+  native/parameter.cpp
   native/performance.cpp
   native/session.cpp
   native/sound.cpp

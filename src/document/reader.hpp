@@ -43,18 +43,24 @@ class side : public reader {
   struct slot {
     module_kind kind;
     node_id pad;
-    text name;
+    value data;
     node_id part{};
+
+    std::string name() const {
+      return std::string(string(get(data, "name")));
+    }
   };
 
-  assets& media;
+  assets* media{};
   node_id serial{limits::serial};
   std::map<node_id, slot> slots;
+  std::set<std::pair<node_id, unsigned>> assigned;
   std::set<node_id> identities;
   std::set<node_id> pads;
   overrides local;
   std::vector<std::pair<node_id, value>> saved;
 
+  side() = default;
   node_id id(text);
   node_id reference(value, bool optional = false);
   node_id pad_id(value);
@@ -71,11 +77,13 @@ class side : public reader {
   void inserts(value, insert_chain&, unsigned limit, const part* owner = nullptr);
   void layers(value, patch&);
   void modulations(value, patch&);
+  void graph(value, patch&, assignments*);
   void automation(value, assignments*);
 
 public:
-  explicit side(assets& media) : media(media) {}
+  explicit side(assets& media) : media(&media) {}
 
+  static bool edit(value, std::span<const player::edit>, bool& changed);
   void notes(value, phrase&);
   std::unique_ptr<player::program> read(value, bool playing, result* = nullptr);
 };

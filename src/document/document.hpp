@@ -18,12 +18,14 @@ struct editor_drawings {
   cycle_rows cycles{};
 };
 
-struct macro_slot {
+struct automation_slot {
   node_id id{};
+  module_kind kind{};
+  const port_info* field{};
   std::string name;
 };
 
-using assignments = std::array<macro_slot, limits::macro_slots>;
+using assignments = std::array<automation_slot, limits::macro_slots>;
 
 struct pad_name {
   int key;
@@ -37,7 +39,7 @@ struct result {
   const char* error{};
   unsigned active{};
   unsigned sides{};
-  assignments macros{};
+  assignments automation{};
   bool drum{};
   std::vector<pad_name> pads{};
 };

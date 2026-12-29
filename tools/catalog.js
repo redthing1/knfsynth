@@ -3,6 +3,7 @@
 import { write } from './output.js'
 import {
   defs,
+  automatable,
   shapes,
   colors,
   optionalPorts,
@@ -49,7 +50,7 @@ const declarations = kinds.map((k) => {
     const p = defs[k][key]
     const ref = `"${key}", param::${snake(key)}`
     if (!p) return `  {${ref}}`
-    return `  {${ref}, ${p.initial}, ${p.min}, ${p.max}, ${p.span || 0}, ${!!p.logPitch}, ${!!p.step}, ${!!optionalPorts[k]?.includes(key)}, ${JSON.stringify(p.name)}, ${JSON.stringify(p.unit ?? '')}}`
+    return `  {${ref}, ${p.initial}, ${p.min}, ${p.max}, ${p.span || 0}, ${!!p.logPitch}, ${!!p.step}, ${!!optionalPorts[k]?.includes(key)}, ${automatable(k, key)}}`
   })
   return `inline constexpr port_info ${k}_ports[] = {\n${params.join(',\n')}\n};`
 })
@@ -136,8 +137,7 @@ struct port_info {
   std::string_view key;
   param field;
   double initial{}, minimum{}, maximum{}, span{};
-  bool logarithmic{}, discrete{}, optional{};
-  std::string_view name{}, unit{};
+  bool logarithmic{}, discrete{}, optional{}, automatable{};
 };
 
 namespace catalog {

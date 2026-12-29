@@ -1,6 +1,6 @@
 #include "host/native/session.hpp"
 #include "check.hpp"
-#include "host/native/library.hpp"
+#include "preset.hpp"
 
 #include <cmath>
 #include <iostream>
@@ -14,6 +14,105 @@
 using namespace knf;
 
 namespace {
+
+using fixture::published;
+
+player::edit slot_edit(const document::automation_slot& slot, double value) {
+  CHECK(slot.field);
+  const auto index = unsigned(slot.field - ports(slot.kind).data());
+  return {slot.id, index, stroke::shared, value};
+}
+
+void published_controls() {
+  const auto file = published("tabletop", R"("n1","","n5.playback","n29.cut","n29.mix")");
+  const auto opened = document::open(file);
+  CHECK(!opened.error);
+  const auto& slots = opened.automation;
+  CHECK(slots[0].field == port(module_kind::macro, "value") && slots[0].name == "Snap");
+  CHECK(!slots[1].id && !slots[1].field);
+  CHECK(slots[2].field == port(module_kind::repeat, "playback"));
+  CHECK(opened.sound->find(5)->base.playback() == 1);
+  CHECK(slots[3].id == slots[4].id && slots[3].name == "Bite");
+
+  const std::array edits{
+      slot_edit(slots[0], 47.5),
+      slot_edit(slots[2], 0),
+      slot_edit(slots[3], 731),
+      slot_edit(slots[4], 22.5)
+  };
+  const auto saved = document::update(file, edits);
+  const auto recalled = document::open(saved);
+  CHECK(!recalled.error);
+  CHECK(recalled.sound->find(1)->base.value() == 47.5);
+  CHECK(recalled.sound->find(5)->base.playback() == 0);
+  const auto* filter = recalled.sound->find(29);
+  CHECK(filter->base.cut() == 731 && filter->base.mix() == 22.5);
+  CHECK(filter->values(stroke::alternate).cut() == 920);
+  CHECK(document::update(saved, edits) == saved);
+
+  // a missing optional field has a playback default but no shared value to edit.
+  constexpr std::string_view playback = R"("playback":1,)";
+  auto absent = file;
+  absent.erase(absent.find(playback), playback.size());
+  CHECK(document::validate(absent));
+  CHECK(document::update(absent, edits).empty());
+
+  auto invalid = slot_edit(slots[3], 12);
+  invalid.scope = stroke::alternate;
+  CHECK(document::update(file, {&invalid, 1}).empty());
+  invalid = slot_edit(slots[2], .5);
+  CHECK(document::update(file, {&invalid, 1}).empty());
+  invalid = slot_edit(slots[3], 18);
+  invalid.port = unsigned(port(slots[3].kind, "q") - ports(slots[3].kind).data());
+  CHECK(document::update(file, {&invalid, 1}).empty());
+}
+
+void published_paths() {
+  // a return nested under a mixer and a send owned by one part.
+  const auto mix = published("relay", R"("n51.feedback","n52.level")");
+  const auto loaded = document::open(mix);
+  CHECK(!loaded.error);
+  const std::array changes{
+      slot_edit(loaded.automation[0], 31), slot_edit(loaded.automation[1], 17)
+  };
+  const auto again = document::open(document::update(mix, changes));
+  CHECK(!again.error);
+  CHECK(again.sound->find(51)->base.feedback() == 31);
+  CHECK(again.sound->find(52)->base.level() == 17);
+
+  // the other side and every saved filter use the same id.
+  const auto file = published("sweep", R"("n8.cut")");
+  const auto first = document::open(file);
+  CHECK(!first.error && first.active == 0);
+  const auto change = slot_edit(first.automation[0], 742.125);
+  const auto saved = document::update(file, {&change, 1});
+  constexpr std::string_view cut = R"("cut":460)";
+  auto expected = file;
+  expected.replace(expected.find(cut), cut.size(), R"("cut":742.125)");
+  CHECK(saved == expected);
+
+  auto other = file;
+  constexpr std::string_view selected = R"("active":0)";
+  other.replace(other.find(selected), selected.size(), R"("active":1)");
+  CHECK(!document::validate(other));
+  CHECK(document::update(other, {&change, 1}).empty());
+  CHECK(document::validate(published("sweep", R"("n8.poles")")));
+
+  for (auto bad :
+       {R"("n1.value")",
+        R"("n5")",
+        R"("n05.playback")",
+        R"("n5.grid")",
+        R"("n5.length")",
+        R"("n18.amount")",
+        R"("n29.cut","n29.cut")",
+        R"("n29.cut.more")",
+        R"("n7B.n29.cut")",
+        R"("main.level")",
+        "null"}) {
+    CHECK(document::validate(published("tabletop", bad)));
+  }
+}
 
 void change_sound(host::session& session, const std::string& data) {
   CHECK(session.load(data));
@@ -171,6 +270,8 @@ void factory() {
 
 int main(int argc, char** argv) {
   if (argc == 1) {
+    published_controls();
+    published_paths();
     factory();
     return 0;
   }

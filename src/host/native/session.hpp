@@ -1,5 +1,6 @@
 #pragma once
 #include "host/native/device.hpp"
+#include "host/native/parameter.hpp"
 #include "host/native/waves.hpp"
 #include "knf/player/keyboard.hpp"
 
@@ -11,30 +12,6 @@
 
 namespace knf::host {
 enum class audition_scope { none, parts, sound };
-
-// host IDs are permanent. wire offsets into the player may change on every build.
-struct parameter {
-  unsigned id{};
-  std::string label;
-  node_id node{};
-  const port_info* field{};
-  unsigned port{};
-
-  // a live binding can outlast the graph that first exposed it. the main
-  // thread owns all references. playback only reads or writes the cell.
-  using binding = std::shared_ptr<std::atomic<double>>;
-  binding value;
-
-  double read() const noexcept {
-    return value ? value->load(std::memory_order_relaxed) : field->initial;
-  }
-
-  void write(double next) noexcept {
-    value->store(next, std::memory_order_relaxed);
-  }
-
-  player::edit current() const noexcept;
-};
 
 struct version {
   uint64_t preset{}, revision{};
@@ -62,7 +39,6 @@ class sound {
   std::vector<player::phase_copy> phases;
   version stamp{};
 
-  void bind(parameter&, unsigned id, node_id, module_kind, std::string_view key);
   sound(std::string, document::result, std::shared_ptr<sample_set>, bool, const wave_sources&);
   bool can_link(std::string_view body, std::size_t reserved);
   bool same_device(const document::result&) const noexcept;
@@ -97,6 +73,7 @@ class performance {
   player::channel_controls physical;
   audition_scope listening{};
 
+  bool apply(const parameter&, double) noexcept;
   void apply_parameters() noexcept;
   void use(sound&) noexcept;
 
@@ -115,8 +92,8 @@ public:
     return *synth;
   }
 
-  unsigned apply_binding(const parameter::binding&) noexcept;
-  bool set(unsigned id, double value) noexcept;
+  const parameter* apply_binding(const parameter::binding&) noexcept;
+  bool set(unsigned id, double position) noexcept;
   void play(std::span<const player::key_action>) noexcept;
   void audition(std::unique_ptr<player::program>& trial, audition_scope scope) noexcept;
   void end_audition() noexcept;

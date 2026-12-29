@@ -3,25 +3,6 @@
 #include <utility>
 
 namespace knf::host {
-static_assert(std::atomic<double>::is_always_lock_free);
-
-player::edit parameter::current() const noexcept {
-  return {node, port, stroke::shared, read()};
-}
-
-void sound::bind(
-    parameter& control, unsigned id, node_id node, module_kind kind, std::string_view key
-) {
-  const auto* info = port(kind, key);
-  control.id = id;
-  control.node = node;
-  control.label = info->name;
-  control.field = info;
-  control.port = unsigned(info - ports(kind).data());
-  if (node) {
-    control.value = std::make_shared<std::atomic<double>>(graph->find(node)->base[info->field]);
-  }
-}
 
 sound::sound(
     std::string bytes,
@@ -35,15 +16,22 @@ sound::sound(
       pads(std::move(decoded.pads)) {
   unsigned index = 0;
   for (const auto& [id, key] : outputs) {
-    bind(parameters[index++], id, ids::main, module_kind::main, key);
+    const auto& target = *port(module_kind::main, key);
+    parameters[index++] = parameter(id, ids::main, module_kind::main, target, *graph);
   }
 
-  for (unsigned i = 0; i < decoded.macros.size(); ++i) {
-    auto& slot = decoded.macros[i];
+  for (unsigned i = 0; i < decoded.automation.size(); ++i) {
+    const auto& slot = decoded.automation[i];
     auto& control = parameters[index++];
-    bind(control, 101 + i, slot.id, module_kind::macro, "value");
-    control.label =
-        "Macro " + std::to_string(i + 1) + " · " + (slot.id ? slot.name : "Unassigned");
+    const auto number = std::to_string(i + 1);
+    const auto kind = slot.id ? slot.kind : module_kind::macro;
+    const auto& field = slot.id ? *slot.field : *port(kind, "value");
+    control = parameter(101 + i, slot.id, kind, field, *graph);
+    if (kind == module_kind::macro) {
+      control.label = "Macro " + number + " · " + (slot.id ? slot.name : "Unassigned");
+    } else {
+      control.label = "Slot " + number + " · " + slot.name + " · " + control.label;
+    }
   }
 }
 
@@ -55,8 +43,10 @@ bool sound::matches(const document::result& other) const noexcept {
   if (!same_device(other)) {
     return false;
   }
-  for (unsigned i = 0; i < other.macros.size(); ++i) {
-    if (other.macros[i].id != parameters[std::size(outputs) + i].node) {
+  for (unsigned i = 0; i < other.automation.size(); ++i) {
+    const auto& slot = other.automation[i];
+    const auto& prior = parameters[std::size(outputs) + i];
+    if (slot.id != prior.node || (slot.id && slot.field != prior.field)) {
       return false;
     }
   }

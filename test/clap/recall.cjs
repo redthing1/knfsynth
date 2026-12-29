@@ -5,6 +5,8 @@ const { spawnSync } = require('node:child_process')
 const os = require('node:os')
 const path = require('node:path')
 const { engine: makePlayer, library } = require('../web/setup.cjs')
+const { defs } = require('../../src/knf/patch/catalog.js')
+const { Parameter } = require('../../src/editor/fabric/parameter.js')
 const { addMod, route } = require('../../src/editor/model/compose.js')
 const { media } = require('../../src/editor/model/material.js')
 const { lookup, copy } = require('../../src/editor/model/patch.js')
@@ -22,7 +24,6 @@ function perform(file, rate, key, phrase = []) {
   const patch = file.sides?.[file.active] ?? file
   const name = 'KNF ' + patch.device
   save(name + '.knf.json', JSON.stringify(file))
-  const target = patch.automation[0]
   const frames = (phrase.at(-1)?.[0] || 0) + 19403
   const audio = new Float32Array(2 * frames)
   const generated = []
@@ -69,8 +70,11 @@ function perform(file, rate, key, phrase = []) {
     else if (type === 'transport')
       send({ type, beat: a / 16, seconds: a / 8, bpm: b, increment: c, playing: true })
     else if (type === 'value') {
-      lookup(patch, target).value = c
-      send({ type: 'panel', changes: [{ id: target, key: 'value', value: c }] })
+      const [id, key = 'value'] = patch.automation[a - 101].split('.')
+      const target = lookup(patch, id)
+      const value = new Parameter(defs[target.kind][key]).at(c / 100)
+      target[key] = value
+      send({ type: 'panel', changes: [{ id, key, value }] })
     } else if (type === 'on') send({ type, id: String(a), key: b, v: c })
     else send({ type: 'off', id: String(a), cut: type === 'cut' })
   }
@@ -173,6 +177,32 @@ try {
   ])
   assert.equal(reply.generated.length + roll.generated.length, 0)
   run(reply, roll)
+
+  // a short MIDI replacement inside a held chord leaves the other steps live.
+  const keys = incoming('skein', 3)
+  const rule = keys.mods.find((m) => m.kind === 'repeat')
+  rule.playback = 0
+  const [filter] = keys.parts[0].fx
+  keys.automation.push(rule.id + '.playback', filter.id + '.cut')
+  const answer = perform(keys, 48000, 45, [
+    [5300, 'transport', 0, 120, 0],
+    [5300, 'midi', 0x90, 45, 97],
+    [5300, 'midi', 0x90, 52, 99],
+    [5300, 'midi', 0x90, 60, 91],
+    [9215, 'value', 104, 0, 50],
+    [14101, 'value', 103, 0, 100],
+    [15200, 'midi', 0x92, 67, 106],
+    [25000, 'midi', 0x82, 67, 0],
+    [26851, 'value', 103, 0, 0],
+    [45227, 'value', 104, 0, 0],
+    [53000, 'midi', 0x80, 45, 0],
+    [53000, 'midi', 0x80, 52, 0],
+    [53000, 'midi', 0x80, 60, 0]
+  ])
+  assert.ok(answer.generated.some((hit) => hit.frame < 14101))
+  assert.ok(answer.generated.some((hit) => hit.frame >= 26851))
+  assert.ok(!answer.generated.some((hit) => hit.frame >= 14101 && hit.frame < 26851))
+  run(answer, roll)
 } finally {
   fs.rmSync(work, { recursive: true, force: true })
 }

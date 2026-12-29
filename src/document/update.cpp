@@ -1,4 +1,4 @@
-#include "document/json.hpp"
+#include "document/reader.hpp"
 
 namespace knf::document {
 namespace {
@@ -9,44 +9,6 @@ value active_side(value root) {
     return yyjson_arr_get(pair, yyjson_get_num(get(root, "active")) == 1 ? 1 : 0);
   }
   return root;
-}
-
-value published_macro(value patch, node_id id) {
-  const auto key = "n" + std::to_string(id);
-  auto slots = yyjson_arr_iter_with(get(patch, "automation"));
-  while (auto assigned = yyjson_arr_iter_next(&slots)) {
-    if (string(assigned) != key) {
-      continue;
-    }
-    auto mods = yyjson_arr_iter_with(get(patch, "mods"));
-    while (auto mod = yyjson_arr_iter_next(&mods)) {
-      if (string(get(mod, "id")) == key) {
-        return mod;
-      }
-    }
-  }
-  return nullptr;
-}
-
-bool change(value patch, const player::edit& edit, bool& changed) {
-  if (edit.scope != stroke::shared || !edit.value) {
-    return false;
-  }
-  const bool main = edit.id == ids::main;
-  const auto fields = ports(main ? module_kind::main : module_kind::macro);
-  if (edit.port >= fields.size() || !accepts(fields[edit.port], *edit.value)) {
-    return false;
-  }
-  const auto node = main ? get(patch, "main") : published_macro(patch, edit.id);
-  const auto field = get(node, fields[edit.port].key);
-  if (!yyjson_is_num(field)) {
-    return false;
-  }
-  if (yyjson_get_num(field) == *edit.value) {
-    return true;
-  }
-  changed = true;
-  return yyjson_set_real(field, *edit.value);
 }
 
 std::string with_view(value root, text view) {
@@ -76,6 +38,46 @@ std::string with_view(value root, text view) {
 
 } // namespace
 
+bool detail::side::edit(value data, std::span<const player::edit> edits, bool& changed) {
+  side index;
+  if (get(data, "automation")) {
+    patch nodes;
+    index.graph(data, nodes, nullptr);
+    if (index.error) {
+      return false;
+    }
+  }
+
+  const slot output{module_kind::main, 0, get(data, "main")};
+  for (const auto& edit : edits) {
+    if (edit.scope != stroke::shared || !edit.value) {
+      return false;
+    }
+    const bool main = edit.id == ids::main;
+    if (!main && !index.assigned.contains({edit.id, edit.port})) {
+      return false;
+    }
+
+    const auto& node = main ? output : index.slots.at(edit.id);
+    const auto fields = ports(node.kind);
+    if (edit.port >= fields.size() || !accepts(fields[edit.port], *edit.value)) {
+      return false;
+    }
+    const auto target = get(node.data, fields[edit.port].key);
+    if (!yyjson_is_num(target)) {
+      return false;
+    }
+    if (yyjson_get_num(target) == *edit.value) {
+      continue;
+    }
+    if (!yyjson_set_real(target, *edit.value)) {
+      return false;
+    }
+    changed = true;
+  }
+  return true;
+}
+
 std::string recording_rows(std::string_view bytes) {
   detail::json file(bytes);
   auto rows = get(file.root(), "recordings");
@@ -95,10 +97,8 @@ std::string update(
   detail::json file(bytes);
   const auto active = active_side(file.root());
   bool changed = false;
-  for (const auto& edit : edits) {
-    if (!change(active, edit, changed)) {
-      return {};
-    }
+  if (!edits.empty() && !detail::side::edit(active, edits, changed)) {
+    return {};
   }
   if (!changed && rows.empty() && view.empty()) {
     return std::string(bytes);

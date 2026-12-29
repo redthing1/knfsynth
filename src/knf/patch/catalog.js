@@ -801,6 +801,18 @@ const kinds = Object.keys(defs)
 const fields = Object.fromEntries(kinds.map((kind) => [kind, Object.keys(defs[kind])]))
 // route depth has its own range at each destination.
 fields.route.push('amount')
+
+// Host lanes need a fixed range and a stable destination throughout a gesture.
+// Pattern data, keyboard zones and the shape of a grid belong to the editor.
+function automatable(kind, key) {
+  const field = defs[kind]?.[key]
+  if (!field || !(field.max > field.min)) return false
+  if (['main', 'transport', 'event'].includes(kind)) return false
+  if (kind === 'part') return key === 'on'
+  if (kind === 'repeat') return !['channel', 'length', 'accentLength'].includes(key)
+  return kind !== 'variation' || key !== 'slots'
+}
+
 const bandEdges = [
   0, 320, 480, 640, 960, 1280, 1840, 2480, 3280, 4240, 5360, 6560, 8000, 9680, 11680, 13920, 16560
 ]
@@ -938,6 +950,7 @@ export {
   nodeIds,
   kinds,
   fields,
+  automatable,
   bandEdges,
   contactPoint,
   optionalPorts,

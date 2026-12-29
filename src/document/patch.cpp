@@ -99,7 +99,9 @@ void side::layers(value data, patch& sound) {
   check(!get(data, "preAmp"), "Amp position belongs to a part");
   read_pads(get(data, "pads"), sound);
   check((string(get(data, "device")) == "Drum") == !pads.empty(), "Invalid pads");
-  read_local(get(data, "local"), local);
+  if (media) {
+    read_local(get(data, "local"), local);
+  }
 
   std::set<node_id> used;
   list(get(data, "parts"), limits::parts, "Invalid parts", [&](value row) {
@@ -153,7 +155,6 @@ void side::layers(value data, patch& sound) {
   check(used == pads, "Invalid pad without parts");
 
   inserts(get(data, "bus"), sound.inserts, limits::bus);
-  check(!get(data, "echo"), "Invalid delay routing");
   sound.output = module(get(data, "main"));
 }
 
@@ -168,6 +169,11 @@ void side::modulations(value data, patch& sound) {
   });
 
   list(get(data, "links"), limits::routes, "Invalid assignments", [&](value item) {
+    // a save targets a route's own controls. its destination may use a legacy path.
+    if (!media) {
+      module(item);
+      return;
+    }
     auto& link = sound.routes.emplace_back();
     link.to = reference(get(item, "to"));
 
@@ -180,33 +186,58 @@ void side::modulations(value data, patch& sound) {
   });
 }
 
+void side::graph(value data, patch& sound, assignments* out) {
+  serial = integer(get(data, "serial"), limits::serial, "Invalid serial");
+  if (!check(serial && named(get(data, "name")), "Invalid instrument name")) {
+    return;
+  }
+
+  layers(data, sound);
+  modulations(data, sound);
+  automation(data, out);
+}
+
 void side::automation(value data, assignments* out) {
   const auto lanes = get(data, "automation");
   if (!lanes) {
     return;
   }
 
-  std::set<node_id> assigned;
   unsigned index = 0;
   constexpr auto reason = "Invalid automation slot";
   list(lanes, limits::macro_slots, reason, [&](value name) {
-    if (yyjson_is_str(name) && string(name).empty()) {
-      ++index;
+    const auto lane = index++;
+    const auto path = string(name);
+    if (yyjson_is_str(name) && path.empty()) {
       return;
     }
-    const auto target = id(string(name));
+
+    const auto dot = path.find('.');
+    const auto target = id(path.substr(0, dot));
     const auto slot = slots.find(target);
+    if (!check(slot != slots.end(), reason)) {
+      return;
+    }
+
+    // macros keep their original bare id. every other control needs a port key.
+    const auto& node = slot->second;
+    const bool macro = node.kind == module_kind::macro;
+    if (!check(macro == (dot == text::npos), reason)) {
+      return;
+    }
+    const auto* field = port(node.kind, macro ? "value" : path.substr(dot + 1));
     if (!check(
-            slot != slots.end() && slot->second.kind == module_kind::macro &&
-                assigned.insert(target).second,
-            reason
+            field && field->automatable && yyjson_is_num(get(node.data, field->key)), reason
         )) {
       return;
     }
-    if (out) {
-      (*out)[index] = {target, std::string(slot->second.name)};
+    const auto position = unsigned(field - ports(node.kind).data());
+    if (!check(assigned.emplace(target, position).second, reason)) {
+      return;
     }
-    ++index;
+    if (out) {
+      (*out)[lane] = {target, node.kind, field, node.name()};
+    }
   });
 }
 
@@ -302,16 +333,15 @@ std::unique_ptr<player::program> side::read(value data, bool playing, result* pu
       )) {
     return {};
   }
-  serial = integer(get(data, "serial"), limits::serial, "Invalid serial");
-  if (!check(serial && named(get(data, "name")), "Invalid instrument name")) {
-    return {};
-  }
 
   patch sound;
   pattern preview;
-  layers(data, sound);
-  modulations(data, sound);
-  automation(data, published ? &published->macros : nullptr);
+  check(!get(data, "echo"), "Invalid delay routing");
+  graph(data, sound, published ? &published->automation : nullptr);
+  if (error) {
+    return {};
+  }
+
   auto seq = get(data, "seq");
   preview.clock = module(seq);
   notes(seq, preview.grid);
@@ -334,7 +364,7 @@ std::unique_ptr<player::program> side::read(value data, bool playing, result* pu
   }
   if (published && !error) {
     for (const auto& pad : sound.pads) {
-      published->pads.push_back({pad.key, std::string(slots.at(pad.settings.id).name)});
+      published->pads.push_back({pad.key, slots.at(pad.settings.id).name()});
     }
   }
   auto ready = player::program::prepare(std::move(sound), std::move(preview));

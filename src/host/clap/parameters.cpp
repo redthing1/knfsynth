@@ -20,7 +20,7 @@ bool CLAP_ABI info(const clap_plugin_t* self, uint32_t index, clap_param_info_t*
     return false;
   }
   const auto& p = get(self).session.current().parameters[index];
-  const auto& field = *p.field;
+  const auto& field = p.domain();
   *out = {};
   out->id = p.id;
   out->flags = CLAP_PARAM_IS_AUTOMATABLE | CLAP_PARAM_REQUIRES_PROCESS;
@@ -40,15 +40,32 @@ bool CLAP_ABI value(const clap_plugin_t* self, clap_id id, double* out) noexcept
   if (!p || !out) {
     return false;
   }
-  *out = p->read();
+  *out = p->to_host(p->read());
   return true;
 }
 
 bool CLAP_ABI
 format(const clap_plugin_t* self, clap_id id, double x, char* out, uint32_t size) noexcept {
   const auto* p = get(self).session.current().find(id);
-  if (!p || !out || !size || !std::isfinite(x)) {
+  if (!p || !out || !size || !accepts(p->domain(), x)) {
     return false;
+  }
+  x = p->from_host(x);
+  const auto options = p->display->choices;
+  if (!options.empty()) {
+    const auto name = options[unsigned(x)];
+    if (name.size() >= size) {
+      return false;
+    }
+    *std::copy(name.begin(), name.end(), out) = '\0';
+    return true;
+  }
+
+  // retain the original precision on master controls and published macros.
+  if (p->field != &p->domain() && !p->field->discrete) {
+    const auto digits = std::max(p->display->digits, std::abs(x) < 1 ? 3u : 0u);
+    const double scale = std::pow(10., int(digits));
+    x = std::round(x * scale) / scale;
   }
 
   // the patch codec also handles decimal conversion on older standard libraries.
@@ -64,7 +81,7 @@ format(const clap_plugin_t* self, clap_id id, double x, char* out, uint32_t size
     digits.remove_suffix(2);
   }
 
-  const auto unit = p->field->unit;
+  const auto unit = p->display->unit;
   const auto length = digits.size() + (unit.empty() ? 0 : unit.size() + 1);
   if (size <= length) {
     return false;
@@ -123,7 +140,17 @@ parse(const clap_plugin_t* self, clap_id id, const char* text, double* out) noex
   while (input.starts_with(' ')) {
     input.remove_prefix(1);
   }
-  const auto unit = p->field->unit;
+  while (input.ends_with(' ')) {
+    input.remove_suffix(1);
+  }
+  const auto options = p->display->choices;
+  const auto selected = std::find(options.begin(), options.end(), input);
+  if (selected != options.end()) {
+    *out = p->to_host(double(selected - options.begin()));
+    return true;
+  }
+
+  const auto unit = p->display->unit;
   if (input.ends_with(unit)) {
     input.remove_suffix(unit.size());
   }
@@ -135,7 +162,7 @@ parse(const clap_plugin_t* self, clap_id id, const char* text, double* out) noex
   if (!x || !accepts(*p->field, *x)) {
     return false;
   }
-  *out = *x;
+  *out = p->to_host(*x);
   return true;
 }
 } // namespace

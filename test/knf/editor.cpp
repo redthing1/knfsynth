@@ -1,7 +1,7 @@
 #include "check.hpp"
 #include "fixture.hpp"
 #include "host/editor/connection.hpp"
-#include "host/native/library.hpp"
+#include "preset.hpp"
 
 #include <cmath>
 
@@ -32,14 +32,7 @@ struct gestures : gesture_sink {
   }
 };
 
-std::string preset_file(std::string_view key) {
-  for (const auto& sound : library()) {
-    if (key == sound.key) {
-      return std::string(sound.file);
-    }
-  }
-  return {};
-}
+using fixture::preset_file;
 
 std::string panel(const sound& patch, double value) {
   const auto* p = patch.find(101);
@@ -305,6 +298,49 @@ void automation_while_editing() {
   CHECK(host.count == 1 && !host.active);
   CHECK(project.current().find(101)->current().value == baseline);
   CHECK(output.player().current()->find(node)->base.value() == baseline);
+  project.deactivate();
+}
+
+void assigned_controls() {
+  // two controls on the same filter must keep independent cells as the host
+  // writes percentages and the editor reads and writes physical values.
+  session project(device::voice);
+  const auto file = fixture::published("skein", R"("n4.cut","n4.q")");
+  CHECK(project.load(file));
+  CHECK(project.activate(48000));
+
+  auto window = std::make_unique<editor::connection>(project);
+  window->receive("ready");
+  window->display(48000);
+  auto& output = project.begin_block();
+  in_audio_callback = true;
+  CHECK(output.set(101, 50));
+  CHECK(output.set(102, 30));
+  in_audio_callback = false;
+  const auto& filter = output.player().current()->find(4)->base;
+  CHECK(std::abs(filter.cut() - std::sqrt(20. * 20000.)) < 1e-9);
+  CHECK(filter.q() == 30);
+
+  gestures host;
+  CHECK(window->receive(panel(project.current(), 2000)) == editor::result::sent);
+  CHECK(window->receive("finish") == editor::result::sent);
+  in_audio_callback = true;
+  window->consume(project.begin_block(), host);
+  in_audio_callback = false;
+  CHECK(host.count == 1 && !host.active);
+  CHECK(std::abs(host.last - 200. / 3) < 1e-9);
+  CHECK(filter.cut() == 2000 && filter.q() == 30);
+  const auto saved = sound::open(device::voice, project.current().save());
+  CHECK(saved && saved->find(101)->read() == 2000 && saved->find(102)->read() == 30);
+
+  // even when an edit requests continuity, a reassignment takes its new value.
+  revision_options edit;
+  edit.follow.set();
+  CHECK(project.revise(fixture::published("skein", R"("n4.q","n9.playback")"), edit));
+  CHECK(project.current().find(101)->read() == 23);
+  auto& revised = project.begin_block();
+  CHECK(revised.set(102, 49) && project.current().find(102)->read() == 0);
+  CHECK(revised.set(102, 50) && project.current().find(102)->read() == 1);
   project.deactivate();
 }
 
@@ -888,6 +924,7 @@ int main() {
   expression_ownership();
   session_edits();
   automation_while_editing();
+  assigned_controls();
   last_value_during_block();
   queued_splits();
   live_material();

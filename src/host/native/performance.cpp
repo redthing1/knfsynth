@@ -16,10 +16,25 @@ void performance::use(sound& next) noexcept {
   apply_parameters();
 }
 
+bool performance::apply(const parameter& lane, double actual) noexcept {
+  if (!synth || listening == audition_scope::sound) {
+    return true;
+  }
+  if (listening == audition_scope::parts) {
+    // a replacement may use the same node and port index for a different control.
+    // keep the change on the original, ready for the return from audition.
+    const auto* target = synth->current()->find(lane.node);
+    if (!target || port(target->kind(), lane.field->key) != lane.field) {
+      return true;
+    }
+  }
+  return synth->set({lane.node, lane.port, stroke::shared, actual});
+}
+
 void performance::apply_parameters() noexcept {
   for (const auto& p : active->parameters) {
     if (p.node) {
-      synth->set(p.current());
+      apply(p, p.read());
     }
   }
 }
@@ -60,33 +75,32 @@ void performance::reset() noexcept {
   synth->reset();
 }
 
-unsigned performance::apply_binding(const parameter::binding& binding) noexcept {
+const parameter* performance::apply_binding(const parameter::binding& binding) noexcept {
   for (const auto& p : active->parameters) {
     if (p.value != binding) {
       continue;
     }
     // the producer may already have published a later point in the drag.
     // read the current value without writing an older one back to the cell.
-    if (synth && listening != audition_scope::sound && !synth->set(p.current())) {
-      return 0;
+    if (!apply(p, p.read())) {
+      return nullptr;
     }
-    return p.id;
+    return &p;
   }
-  return 0;
+  return nullptr;
 }
 
-bool performance::set(unsigned id, double value) noexcept {
+bool performance::set(unsigned id, double position) noexcept {
   for (auto& p : active->parameters) {
     if (p.id != id) {
       continue;
     }
-    if (!p.node || !accepts(*p.field, value)) {
+    if (!p.node || !accepts(p.domain(), position)) {
       return false;
     }
-    // a different sound can assign unrelated controls to the same lane.
-    // keep recording automation into the original until the choice is made.
-    if (synth && listening != audition_scope::sound &&
-        !synth->set({p.node, p.port, stroke::shared, value})) {
+    const double value = p.from_host(position);
+
+    if (!apply(p, value)) {
       return false;
     }
     p.write(value);

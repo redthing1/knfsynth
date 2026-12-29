@@ -57,10 +57,11 @@ void commands::apply(
     }
 
     // a followed lane keeps its gesture even when its graph has changed.
-    const auto id = output.apply_binding(change->published);
-    if (!id) {
+    const auto* lane = output.apply_binding(change->published);
+    if (!lane) {
       return;
     }
+    const auto id = lane->id;
     const auto end = touched.begin() + held;
     if (std::find(touched.begin(), end, id) == end) {
       if (held == touched.size()) {
@@ -69,7 +70,7 @@ void commands::apply(
       touched[held++] = id;
       sink.begin(id);
     }
-    sink.value(id, *edit.value);
+    sink.value(id, lane->to_host(*edit.value));
     return;
   }
   auto* event = std::get_if<signal>(&command);

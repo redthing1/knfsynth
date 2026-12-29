@@ -82,18 +82,18 @@ void side::read_local(value data, overrides& edits) {
 
 drawing_data side::material(const module_spec& spec, stroke scope, value data) {
   if (spec.kind() != module_kind::table || get(data, "ref")) {
-    return drawing(*this, spec.kind(), data, media);
+    return drawing(*this, spec.kind(), data, *media);
   }
 
   const drawing_data* previous{};
-  if (media.previous) {
-    const auto found = media.previous->find({spec.id, scope});
-    if (found != media.previous->end()) {
+  if (media->previous) {
+    const auto found = media->previous->find({spec.id, scope});
+    if (found != media->previous->end()) {
       previous = &found->second;
     }
   }
   return std::make_shared<const wavetable::preparation>(
-      cycles(*this, data, previous, media.cycles)
+      cycles(*this, data, previous, media->cycles)
   );
 }
 
@@ -180,7 +180,11 @@ module_spec side::module(value data, node_id pad) {
   if (!check(identities.insert(identity).second, "Invalid duplicate identity")) {
     return spec;
   }
-  slots.emplace(identity, slot{kind, pad, string(get(data, "name"))});
+  slots.emplace(identity, slot{kind, pad, data});
+  // a save needs the live nodes, without preparing samples or drawings again.
+  if (!media) {
+    return spec;
+  }
   settings(data, spec, pad, local);
   if (auto alternatives = get(data, "variants")) {
     saved.emplace_back(identity, alternatives);
