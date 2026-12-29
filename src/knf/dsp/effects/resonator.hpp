@@ -55,7 +55,7 @@ private:
         bool calibrated,
         double felt = 0
     ) noexcept;
-    double advance(double sample, mode_values& output, double loss) noexcept;
+    double advance(double sample, double loss, mode_values* monitor = nullptr) noexcept;
   };
 
   struct settings {

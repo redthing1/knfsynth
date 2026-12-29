@@ -41,14 +41,17 @@ resonance resonator_tuning::mode(const mode_shape& shape, unsigned i) const noex
 }
 
 double resonator_state::body::advance(
-    double sample, mode_values& output, double loss
+    double sample, double loss, mode_values* monitor
 ) noexcept {
   auto& [x, y] = motion;
-  // advance independent modes together, then sum them in their original order.
+  mode_values modes;
+
+  // a monitor write could alias another mode. keep the updates local so
+  // they can run in parallel, then sum in the original order.
   for (unsigned i = 0; i < limits::modes; ++i) {
     const double next_x = x[i] * real[i] - y[i] * imaginary[i] + input[i] * sample;
     const double next_y = y[i] * real[i] + x[i] * imaginary[i];
-    output[i] = next_y;
+    modes[i] = next_y;
 
     // limit energy during sustained excitation without shortening quiet tails.
     const double energy = next_x * next_x + next_y * next_y;
@@ -58,8 +61,11 @@ double resonator_state::body::advance(
   }
 
   double wet = 0;
-  for (const double value : output) {
+  for (const double value : modes) {
     wet += value;
+  }
+  if (monitor) {
+    *monitor = modes;
   }
   return wet;
 }
@@ -163,19 +169,20 @@ void resonator_state::run(
   }
   const double step = 500 / rate;
   const bool isolate = outlet && outlet <= listen_b && monitor.size() >= audio.size();
+  mode_values modes;
+  auto* taps = isolate && outlet <= limits::modes ? &modes : nullptr;
   const auto read = [](double x) { return signal::saturation(x * .91); };
+
   for (unsigned i = 0; i < audio.size(); ++i) {
-    mode_values modes;
     auto& sample = audio[i];
     if (aim != strike) {
       aim = std::clamp(strike, aim - step, aim + step);
     }
     const double to_b = aim * sample;
-    const double primary = a.advance(sample - to_b, modes, loss);
+    const double primary = a.advance(sample - to_b, loss, taps);
     double response = 0;
     if (paired) {
-      mode_values other;
-      response = b.advance(to_b, other, loss);
+      response = b.advance(to_b, loss);
       bridge.exchange(a.joint, a.motion, b.joint, b.motion);
     }
 
