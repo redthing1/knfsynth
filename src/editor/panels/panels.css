@@ -668,6 +668,22 @@
   border-radius: 0 0 2px 2px;
   overflow: hidden;
 }
+.key-pressure {
+  position: absolute;
+  pointer-events: none;
+  top: 4px;
+  bottom: 17px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: currentColor;
+  transform-origin: bottom;
+}
+.black .key-pressure {
+  bottom: 4px;
+}
+.pad-key .key-pressure {
+  inset: 3px 4px 3px auto;
+}
 .knf .note.white {
   background: var(--knf-ivory);
   color: var(--knf-white-key);

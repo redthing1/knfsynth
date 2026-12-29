@@ -1,5 +1,19 @@
+import { keyMotion } from '../fabric/adjustment.js'
 import { fader as controlFader } from '../fabric/controls.js'
-import { div, row, span, panel, pressed, id, $, $$, mark, gap, short, icon } from '../fabric/elements.js'
+import {
+  div,
+  row,
+  span,
+  panel,
+  pressed,
+  id,
+  $,
+  $$,
+  mark,
+  gap,
+  short,
+  icon
+} from '../fabric/elements.js'
 import { Parameter, fmt, midi } from '../fabric/parameter.js'
 import { symbol } from '../fabric/symbols.js'
 import { choke } from '../model/choke.js'
@@ -8,6 +22,7 @@ import { editor } from '../workspace/context.js'
 import { number, knob, segments } from '../workspace/controls.js'
 import { motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
+import { read } from '../workspace/readout.js'
 import { setDock } from '../workspace/navigation.js'
 
 const keys = 'awsedftgyhujkolp;'
@@ -90,14 +105,36 @@ function keyboardHit(k, on, soft = false) {
   } else if (keys.includes(k)) down('kbd' + k, editor.view.first + keys.indexOf(k), soft ? 48 : 106)
 }
 
-function pressFinger(pointer, key, velocity, options) {
-  const previous = fingers.get(pointer)
+function pressFinger(e, target, key, velocity, options) {
+  const previous = fingers.get(e.pointerId)
   const id = 'finger' + ++serial
-  fingers.set(pointer, id)
+  const value = pressure.value / 127
+  const move = keyMotion(e.clientX, e.clientY, value)
+  const name = options?.pad ? target.textContent : midi(key)
+  fingers.set(e.pointerId, { id, target, move, value, name })
 
   // overlap the two keys so the player can glide without a new attack.
   down(id, key, velocity, options)
-  if (previous) up(previous)
+  if (previous) up(previous.id)
+}
+
+function moveFinger(e, press) {
+  const finger = fingers.get(e.pointerId)
+  if (!finger || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+  const change = finger.move(e.clientX, e.clientY)
+  if (!change) return
+  if (change.glide) return press(e, finger.target)
+
+  const value = change.pressure
+  if (finger.value === value) return
+  finger.value = value
+  input.keyPressure(finger.id, value)
+  if (!finger.bar) {
+    finger.bar = span('key-pressure')
+    finger.target.append(finger.bar)
+  }
+  finger.bar.style.transform = 'scaleY(' + value + ')'
+  read(finger.name + ' · Pressure', Math.round(value * 127))
 }
 
 function playable(node, press) {
@@ -107,6 +144,7 @@ function playable(node, press) {
     node.setPointerCapture(e.pointerId)
     press(e)
   }
+  node.onpointermove = (e) => moveFinger(e, press)
   node.onlostpointercapture = (e) => raiseFinger(e.pointerId)
   return node
 }
@@ -125,6 +163,7 @@ function piano() {
       () => {},
       'note ' + (black ? 'black' : 'white')
     )
+    n.title += ' · Drag up for pressure'
     n.dataset.trigger = key
     n.tabIndex = -1
     n.style.setProperty('--index', white)
@@ -134,20 +173,16 @@ function piano() {
   kb.style.setProperty('--available', white)
   kb.append(...nodes)
 
-  function keydown(e) {
+  function keydown(e, previous) {
     const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.note')
-    const key = target?.dataset.trigger
-    const previous = fingers.get(e.pointerId)
-    if (!key || (previous && pressedKeys.get(previous) === key)) return
+    if (!target || target === previous) return
+    const key = target.dataset.trigger
 
     const rect = target.getBoundingClientRect()
     const velocity = e.shiftKey
       ? 49
       : Math.round(50 + 76 * clamp((e.clientY - rect.y) / rect.height))
-    pressFinger(e.pointerId, +key, velocity)
-  }
-  kb.onpointermove = (e) => {
-    if (kb.hasPointerCapture(e.pointerId) && fingers.has(e.pointerId)) keydown(e)
+    pressFinger(e, target, +key, velocity)
   }
   return playable(kb, keydown)
 }
@@ -191,11 +226,11 @@ function triggerStrip() {
           'key pad-key'
         )
         padTarget(key, d, alt ? 'B' : 'A')
-        key.title += choke.suffix(d)
+        key.title += choke.suffix(d) + ' · Drag up for pressure'
         key.dataset.trigger = d.id + key.dataset.stroke
-        return playable(key, (e) =>
-          pressFinger(e.pointerId, d.key, padVelocity(d, alt), { pad: d, alt })
-        )
+        return playable(key, (e, previous) => {
+          if (!previous) pressFinger(e, key, d.key, padVelocity(d, alt), { pad: d, alt })
+        })
       })
       const title = row('pad-title', span('', pads[i]?.toUpperCase() || ''), span('', d.name))
       return div('hit-pair', padTarget(title, d), ...pair)
@@ -225,6 +260,7 @@ function refreshLoop() {
 }
 
 function clearKeys() {
+  for (const finger of fingers.values()) finger.bar?.remove()
   fingers.clear()
   pressedKeys.clear()
   for (const timer of timers.values()) clearTimeout(timer)
@@ -349,10 +385,11 @@ function renderPlay() {
 }
 
 export function raiseFinger(pointer) {
-  const id = fingers.get(pointer)
-  if (!id) return
+  const finger = fingers.get(pointer)
+  if (!finger) return
   fingers.delete(pointer)
-  up(id)
+  finger.bar?.remove()
+  up(finger.id)
 }
 
 const controller = (name) => new Parameter({ name, min: 0, max: 127, initial: 0, step: 1 })

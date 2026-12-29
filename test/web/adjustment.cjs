@@ -1,8 +1,26 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const { defs, contactPoint, routeDepth } = require('../../src/knf/patch/catalog.js')
-const { adjustment, plotAxis, relativeMotion } = require('../../src/editor/fabric/adjustment.js')
+const {
+  adjustment,
+  plotAxis,
+  relativeMotion,
+  keyMotion
+} = require('../../src/editor/fabric/adjustment.js')
 const { Parameter } = require('../../src/editor/fabric/parameter.js')
+
+test('a finger glides between keys or changes pressure on just the key it holds', () => {
+  const first = keyMotion(40, 100, 0)
+  const second = keyMotion(90, 100, 0.5)
+  assert.equal(first(41, 99), undefined)
+  assert.equal(second(73, 95).glide, true)
+  assert.equal(first(42, 56).pressure, 0.5)
+  assert.equal(first(80, 70).pressure, 26 / 80)
+  assert.equal(second(91, 144).pressure, 0)
+  assert.equal(first(39, 0).pressure, 1)
+  assert.equal(first(39, 110).pressure, 0)
+  assert.equal(second(96, 101).pressure, 0.5)
+})
 
 test('plot travel changes speed without rescaling the previous gesture', () => {
   const move = relativeMotion()

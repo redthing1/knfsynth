@@ -8,8 +8,10 @@ export const fineTouch = (distance, active) => Math.abs(distance) >= (active ? 1
 // Plots use the original point for hit testing. Relative edits accumulate
 // only the distance travelled at each speed, even when Shift changes.
 export function relativeMotion() {
-  let x = 0, y = 0
-  let dx = 0, dy = 0
+  let x = 0,
+    y = 0
+  let dx = 0,
+    dy = 0
   let slow = false
   return (nextX, nextY, shift, distance = 0) => {
     slow = fineTouch(distance, slow)
@@ -22,6 +24,25 @@ export function relativeMotion() {
     dx += stepX
     dy += stepY
     return { dx, dy, stepX, stepY, fine }
+  }
+}
+
+// lock to the sounding key once an upward slide begins, even when
+// the finger crosses another key on its way out of the keyboard.
+export function keyMotion(x, y, initial) {
+  const slack = 4
+  let pressing = false
+  return (nextX, nextY) => {
+    const rise = y - nextY
+    const horizontal = Math.abs(nextX - x)
+    const vertical = Math.abs(rise)
+    if (!pressing) {
+      if (Math.max(horizontal, vertical) < slack) return
+      if (horizontal > vertical) return { glide: true }
+      pressing = true
+    }
+    const travel = Math.sign(rise) * Math.max(0, vertical - slack)
+    return { pressure: clamp(initial + travel / 80) }
   }
 }
 
