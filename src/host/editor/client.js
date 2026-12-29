@@ -1,5 +1,6 @@
 import { library } from '../../editor/model/library.js'
 import { media } from '../../editor/model/material.js'
+import { hostField } from '../../editor/model/automation.js'
 import { recall } from '../../editor/workspace/recall.js'
 import { commands, nodeNumber } from '../commands.js'
 import { waves } from './waves.js'
@@ -28,7 +29,7 @@ function client(ui, send) {
 
   function bindings() {
     const s = ui.editor.session
-    const lanes = (s.p.automation || []).map((id) => [id, s.byId.get(id)?.name])
+    const lanes = (s.p.automation || []).map((path) => [path, s.byId.get(hostField(path).id)?.name])
     return JSON.stringify([s.active, lanes])
   }
 

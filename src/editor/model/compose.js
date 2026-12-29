@@ -22,7 +22,6 @@ import {
   partOf,
   spec,
   targetTypes,
-  setLanes,
   read as patchRead
 } from './patch.js'
 
@@ -127,24 +126,6 @@ function addPad(p, name, key, main = 'Centre', alt = 'Ghost', choke = '') {
   return pad
 }
 
-// slot numbers belong to a patch. copying a source or changing display
-// order must never reassign a lane that the host is already automating.
-function publish(p, macro, slot) {
-  if (macro.kind !== 'macro' || !p.mods.includes(macro)) throw Error('Choose a macro')
-  if (!Number.isInteger(slot) || slot < 0 || slot > limits.macroSlots)
-    throw Error('Invalid host slot')
-  const owner = p.automation?.[slot - 1]
-  if (owner && owner !== macro.id) throw Error('Host slot already in use')
-  setLanes(
-    p,
-    Array.from({ length: limits.macroSlots }, (_, i) => {
-      if (i + 1 === slot) return macro.id
-      const id = p.automation?.[i]
-      return id === macro.id ? '' : id || ''
-    })
-  )
-}
-
 function remove(p, m) {
   if (m.kind === 'lane' && groups.targets(groups.parent(p, m)).includes(m)) {
     groups.remove(p, m)
@@ -212,6 +193,7 @@ function pasteResponse(p, data, target, key) {
   return Object.assign(link, values, { via })
 }
 
+export { publish } from './automation.js'
 export { replace } from './exchange.js'
 
 export {
@@ -225,7 +207,6 @@ export {
   insert,
   route,
   multiplyVia,
-  publish,
   remove,
   clean,
   removePad,

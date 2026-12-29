@@ -6,12 +6,14 @@ import { repeat } from './repeat.js'
 import { beatSettings } from './timing.js'
 import { changes, same, samePhrase } from './changes.js'
 import { addMod, replace, route, responseValues, pasteResponse } from './compose.js'
+import { hostField, hostPath } from './automation.js'
 import { validate } from './material.js'
 import { chain } from './chain.js'
 import {
   copy,
   snapshot,
   address,
+  lookup,
   spec,
   read,
   write,
@@ -25,8 +27,10 @@ import { ratioEntry } from './intervals.js'
 import { ranges } from './ranges.js'
 import { paste, pastePad } from './transfer.js'
 
-const control = (patch, id) =>
-  patch.main.id === id ? patch.main : patch.mods.find((m) => m.id === id && m.kind === 'macro')
+function control(p, id) {
+  if (id === p.main.id) return p.main
+  return p.mods.find((m) => m.id === id) ?? lookup(p, id)
+}
 
 const phrase = ({ serial, seq: { steps, meter, events } }) => ({ serial, steps, meter, events })
 
@@ -46,9 +50,10 @@ function step(name, p, after) {
   const follow = fields.main
     .filter((key) => p.main[key] === after.main[key])
     .map((key) => [p.main.id, key])
-  p.automation?.forEach((id, slot) => {
-    if (id && id === after.automation?.[slot] && control(p, id).value === control(after, id).value)
-      follow.push([id, 'value'])
+  p.automation?.forEach((path, slot) => {
+    if (!path || path !== after.automation?.[slot]) return
+    const { id, key } = hostField(path)
+    if (control(p, id)[key] === control(after, id)[key]) follow.push([id, key])
   })
   return { name, p, follow }
 }
@@ -491,10 +496,14 @@ class Session {
     return m
   }
   reflect(id, key, value) {
-    const m = control(this.p, id)
-    if (!m || m[key] === value || !Number.isFinite(value) || !fields[m.kind].includes(key))
-      return false
-    const p = this.params.get(address(m, key))
+    const m = this.byId.get(id)
+    if (!m || m[key] === value || !Number.isFinite(value)) return false
+    const bound =
+      m === this.p.main ? fields.main.includes(key) : this.p.automation?.includes(hostPath(m, key))
+    if (!bound) return false
+
+    // host lanes change the shared value. a stroke's override stays on screen.
+    const p = this.has(m, key) ? null : this.params.get(address(m, key))
     const before = this.pending?.p && control(this.pending.p, id)
     if (p?.editing || (before && before[key] !== m[key])) return false
 

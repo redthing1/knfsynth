@@ -1,7 +1,8 @@
 import { reunite } from './outlets.js'
 import { defs, fixed, shapes } from '../../knf/patch/catalog.js'
 import { canFeed, canFollow } from './oscillators.js'
-import { chainNodes, groupMixer, sendTargets, modules, partOf, setLanes, spec } from './patch.js'
+import { chainNodes, groupMixer, sendTargets, modules, partOf, spec } from './patch.js'
+import { pruneLanes } from './automation.js'
 
 // prune outputs first. their removal may retire modulation targets,
 // stroke exceptions and fields on a saved strip in the same edit.
@@ -29,7 +30,7 @@ function outputs(p) {
   }
 }
 
-export function clean(p) {
+export function clean(p, previousEngine) {
   outputs(p)
   const known = new Map(modules(p).map((m) => [m.id, m]))
   const src = new Set([...p.mods, ...fixed].map((m) => m.id))
@@ -53,11 +54,6 @@ export function clean(p) {
       }
     }
   }
-  if (p.automation)
-    setLanes(
-      p,
-      p.automation.map((id) => (known.get(id)?.kind === 'macro' ? id : ''))
-    )
   const connected = (l) => {
     if (!src.has(l.via)) l.via = ''
     return src.has(l.from)
@@ -77,6 +73,7 @@ export function clean(p) {
         }
     }
   for (const l of p.links) known.set(l.id, l)
+  pruneLanes(p, known, previousEngine)
   for (const [scope, locals] of Object.entries(p.local)) {
     for (const field of Object.keys(locals)) {
       const [id, k] = field.split('.'),

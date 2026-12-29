@@ -132,5 +132,5 @@ export function replace(p, m, kind) {
   // keep references to the edited module valid through the exchange.
   for (const k of Object.keys(m)) delete m[k]
   Object.assign(m, next, { variants })
-  clean(p)
+  clean(p, saved)
 }

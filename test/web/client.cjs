@@ -218,6 +218,36 @@ test('reassigning a lane and switching sides each publish one live revision', as
   assert.deepEqual(media.open(next.file).other.automation, [macro.id])
 })
 
+test('a host slot switches Repeat between steps and MIDI without writing edits back', async () => {
+  const { s, host, packets } = studio('relay')
+  const rule = s.p.mods.find((m) => m.kind === 'repeat')
+  const node = Number(rule.id.slice(1))
+  s.edit('MIDI return', () => (rule.channel = 2))
+  await Promise.resolve()
+  s.edit('Assign', (p) => publish(p, rule, 5, 'playback'))
+  await Promise.resolve()
+  const file = packets.at(-1).file
+  assert.equal(media.open(file).patch.automation[4], rule.id + '.playback')
+  packets.length = 0
+
+  const seen = []
+  s.param(rule, 'playback').watch((p) => seen.push(p.format()))
+  for (const value of [0, 1, 0]) host.receive({ rate: 48000, values: [[node, 'playback', value]] })
+  assert.deepEqual(seen, ['MIDI', 'Steps', 'MIDI', 'Steps'])
+  assert.deepEqual(packets, [])
+
+  s.edit('Rename', () => (rule.name = 'Answer'))
+  await Promise.resolve()
+  const update = packets.at(-1)
+  assert.equal(update.type, 'program')
+  assert.ok(update.follow.some(([id, key]) => id === node && key === 'playback'))
+  s.compare(1)
+  assert.equal(s.reflect(rule.id, 'playback', 0), false)
+  assert.equal(s.byId.get(rule.id).playback, 1)
+  s.compare(0)
+  assert.equal(rule.playback, 0)
+})
+
 test('partial strokes and per-step holds reach native playback without reinstalling the patch', async () => {
   const { s, audio, packets, types } = studio()
   const source = s.p.parts[0].sources[0]

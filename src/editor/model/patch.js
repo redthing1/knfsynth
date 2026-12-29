@@ -161,12 +161,6 @@ function flattenStroke(nodes, scope, fields) {
   return parked
 }
 
-function setLanes(p, lanes) {
-  while (lanes.length && !lanes.at(-1)) lanes.pop()
-  if (lanes.length) p.automation = lanes
-  else delete p.automation
-}
-
 function unique(names, name) {
   if (!names.some((t) => t.name === name)) return name
   let i = 2
@@ -182,7 +176,6 @@ export {
   sendTargets,
   signalChain,
   afterSources,
-  setLanes,
   clamp,
   all,
   modules,

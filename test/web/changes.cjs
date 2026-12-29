@@ -156,6 +156,8 @@ test('Host automation rejects missing and duplicate targets before importing eit
   const lfo = p.mods.find((m) => m.kind === 'lfo').id
   for (const list of [
     [id, id],
+    [id + '.value'],
+    [lfo + '.rate', lfo + '.rate'],
     ['n9999'],
     [lfo],
     [p.parts[0].id],
@@ -164,6 +166,50 @@ test('Host automation rejects missing and duplicate targets before importing eit
   ]) {
     assert.throws(() => media.open({ ...p, automation: list }), /Invalid/)
   }
+})
+
+test('an engine exchange keeps shared ports and releases parked controls and routes', () => {
+  const { session: s } = editing('relay')
+  const filter = s.group[0].fx[0]
+  const route = s.p.links.find((l) => l.to === filter.id && l.key === 'cut')
+  const cut = filter.id + '.cut'
+  const on = route.id + '.on'
+  s.edit('Assign', (p) => {
+    publish(p, filter, 5, 'cut')
+    publish(p, filter, 6, 'type')
+    publish(p, route, 7, 'on')
+  })
+  assert.throws(() => publish(s.p, filter, 5, 'type'), /in use/)
+
+  // both engines have a type selector but the choices differ.
+  s.swapModule(filter, 'edge')
+  assert.deepEqual(s.p.automation.slice(4), [cut, '', on])
+  assert.equal(s.reflect(filter.id, 'type', 1), false)
+  s.swapModule(filter, 'drive')
+  assert.equal(s.p.automation.length, 4)
+  assert.throws(() => publish(s.p, route, 7, 'on'), /shared control/)
+  s.undo()
+  assert.deepEqual(s.p.automation.slice(4), [cut, '', on])
+  s.undo()
+  assert.deepEqual(s.p.automation.slice(4), [cut, filter.id + '.type', on])
+})
+
+test('shared automation follows history without changing a local stroke', () => {
+  const { session: s } = editing('kit')
+  const { amp } = s.group[0]
+  s.edit('Assign', (p) => publish(p, amp, 5, 'd'))
+  s.select(s.pad, 'A')
+  const decay = s.param(amp, 'd')
+  decay.set(410)
+  assert.ok(s.reflect(amp.id, 'd', 93))
+  assert.equal(amp.d, 93)
+  assert.equal(decay.value, 410)
+  s.undo()
+  assert.equal(s.val(s.byId.get(amp.id), 'd'), 93)
+  s.reflect(amp.id, 'd', 125)
+  s.undo(true)
+  assert.equal(s.byId.get(amp.id).d, 125)
+  assert.equal(s.val(s.byId.get(amp.id), 'd'), 410)
 })
 
 test('host playback updates every view without a gesture or history entry', () => {

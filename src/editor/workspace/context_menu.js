@@ -7,7 +7,7 @@ import { intervalAction } from '../modules/tuning.js'
 import { routeActions } from '../panels/connection.js'
 import { padActions, strokeActions } from '../panels/performance.js'
 import { stripAction } from './strip.js'
-import { movementActions, modActions, partActions, moduleActions } from './actions.js'
+import { hostAction, movementActions, modActions, partActions, moduleActions } from './actions.js'
 import { sendActions } from './sends.js'
 import { laneActions } from './insert_actions.js'
 import { editor, get } from './context.js'
@@ -33,6 +33,8 @@ function parameterActions(p) {
   if (m.kind === 'macro') actions.push(...movementActions(m))
   const keep = stripAction(address(m, key))
   if (keep) actions.push(keep)
+  const host = hostAction(m, key)
+  if (host) actions.push(host)
   if (s.local && s.applies(m) && s.has(m, key)) {
     actions.push({
       name: 'Return to shared',

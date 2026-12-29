@@ -18,7 +18,9 @@ import { media } from '../model/material.js'
 import { subOptions } from '../modules/tuning.js'
 import { sourceChoice } from '../model/choices.js'
 import { readPeriod } from '../model/wavetable.js'
+import { available } from '../model/assignment.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
+import { hostPath } from '../model/automation.js'
 import { partEnabled } from '../model/patch.js'
 import { forStroke } from '../model/selection.js'
 import { copyParts, localParts } from '../model/transfer.js'
@@ -231,21 +233,31 @@ function modMenu() {
   return items
 }
 
-function assignMacro(anchor, m) {
-  const p = editor.session.p
-  const slots = p.automation || []
-  const options = [cmd('Unassigned', () => apply(0))]
-  let selected = 0
-  function apply(number) {
-    editor.session.edit('Assign host macro', (patch) => publish(patch, m, number))
+function hostAction(m, key) {
+  const s = editor.session
+  const path = hostPath(m, key)
+  if (!path || s.byId.get(m.id) !== m || s.scopeFor(m) || !available(s, m, key)) return
+
+  const lanes = s.p.automation || []
+  const current = lanes.indexOf(path) + 1
+  const label = m.kind === 'macro' ? 'Macro ' : 'Slot '
+
+  function choose(anchor) {
+    const slots = [0]
+    for (let i = 1; i <= limits.macroSlots; i++) {
+      if (!lanes[i - 1] || i === current) slots.push(i)
+    }
+    if (slots.length === 1) return say('All host slots are in use')
+    const items = slots.map((n) => ({ name: n ? label + n : 'Unassigned' }))
+    openMenu(anchor, 'Host automation', items, slots.indexOf(current), (i) => {
+      const slot = slots[i]
+      if (slot === current) return
+      const name = slot ? 'Assign ' + label + slot : 'Unassign ' + label + current
+      s.edit(name, (p) => publish(p, m, slot, key))
+    })
   }
-  for (let i = 1; i <= limits.macroSlots; i++) {
-    const owner = slots[i - 1]
-    if (owner && owner !== m.id) continue
-    if (owner) selected = options.length
-    options.push(cmd('Macro ' + i, () => apply(i)))
-  }
-  openMenu(anchor, 'Host automation', options, selected, (i) => options[i].action())
+
+  return { name: 'Host automation…', hint: current ? label + current : '', action: choose }
 }
 
 function movementActions(m) {
@@ -261,9 +273,10 @@ function movementActions(m) {
 }
 
 function modActions(m) {
+  const host = m.kind === 'macro' && hostAction(m, 'value')
   return [
     ...movementActions(m),
-    ...(m.kind === 'macro' ? [cmd('Host automation…', (anchor) => assignMacro(anchor, m))] : []),
+    ...(host ? [host] : []),
     cmd('Rename', () => rename(m)),
     cmd('Copy ' + m.name, () => {
       clipboard.motion = copyMovement(editor.session.p, m.id)
@@ -284,6 +297,7 @@ export {
   addMod,
   modMenu,
   modActions,
+  hostAction,
   movementActions,
   branch
 }
