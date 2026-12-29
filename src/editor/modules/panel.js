@@ -380,9 +380,9 @@ function modulePanel(m, big = false, tree = false) {
   const strip = source ? [...toneDials(m, big), ...source.mix] : dials(m, big)
   if (m.driver) strip.splice(1, 0, ['fm', 'FM'])
   for (const item of strip) {
-    const [key, caption] = typeof item === 'string' ? [item] : item
-    if (!available(editor.session, m, key)) continue
-    const control = knob(m, key, caption)
+    const [key, caption, model = m] = typeof item === 'string' ? [item] : item
+    if (!available(editor.session, model, key)) continue
+    const control = knob(model, key, caption)
     controls.push(control)
     if (pages && !pages.shared(key)) tone.push(control)
   }

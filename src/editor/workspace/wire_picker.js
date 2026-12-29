@@ -1,0 +1,49 @@
+import { audioLinks, labels, limits, oscillators } from '../../knf/patch/catalog.js'
+import { div, row, span } from '../fabric/elements.js'
+import { extensionChoice, feedChoice } from '../model/choices.js'
+import { canFeed, wireBetween } from '../model/oscillators.js'
+import { audibleItem, endAudition } from './audition.js'
+import { editor, part, val } from './context.js'
+import { scoped } from './commands.js'
+import { segments } from './controls.js'
+import { entries, showPicker } from './module_picker.js'
+
+export const modes = audioLinks.map(({ name, short }) => ({ name, text: short }))
+
+// pick either end from the same pool, whether it already exists or needs building.
+export function wirePicker(anchor, pivot, input, move) {
+  const owner = part(pivot.id)
+  const s = editor.session
+  const name = (input ? 'Input to ' : 'Target of ') + pivot.name
+  const list = div('')
+  const mode = move ? val(move, 'link') : 0
+  const type = move
+    ? modes[mode].name
+    : segments('Connection', modes, modes[mode].name, (_, i) => show(i))
+  const header = row('add-as routing-head', span('from', name), type)
+
+  function show(index) {
+    endAudition()
+    const existing = []
+    for (const m of owner.sources) {
+      const [from, to] = input ? [m, pivot] : [pivot, m]
+      if (!canFeed(owner, from, to) || wireBetween(owner, from, to)) continue
+      const choice = () => feedChoice(s, from, to, move ? undefined : index, move)
+      existing.push(audibleItem(m.name, choice))
+    }
+    const options = scoped(existing, !move)
+    if (owner.sources.length < limits.chain) {
+      const add = oscillators.map((kind) =>
+        audibleItem('+ ' + labels[kind], () =>
+          extensionChoice(s, owner, pivot, kind, input, index, move)
+        )
+      )
+      add[0].separate = true
+      options.push(...scoped(add, !move))
+    }
+    if (!options.length) return false
+    entries(list, name, options)
+    return true
+  }
+  if (show(mode)) showPicker(anchor, name, header, list)
+}

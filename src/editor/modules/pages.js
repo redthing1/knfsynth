@@ -1,7 +1,9 @@
 import { tableTravel, groupPath, followScan, defs } from '../../knf/patch/catalog.js'
 import { span } from '../fabric/elements.js'
 import { pagesFor, pageForField } from '../model/pages.js'
-import { editor, val } from '../workspace/context.js'
+import { wiresAt } from '../model/oscillators.js'
+import { wires } from './wires.js'
+import { editor, val, part } from '../workspace/context.js'
 import { knob, segments } from '../workspace/controls.js'
 import { followBand } from '../workspace/listening.js'
 import { live, refresh } from '../workspace/live.js'
@@ -9,7 +11,7 @@ import { unison } from './unison.js'
 import { travel } from './table/travel.js'
 import { bodyPair } from './resonator/pair.js'
 
-const views = { unison, pair: bodyPair }
+const views = { unison, wires, pair: bodyPair }
 
 function badge(button, m, id) {
   if (id === 'unison') {
@@ -21,6 +23,10 @@ function badge(button, m, id) {
       count.textContent = '×' + n
       button.title = m.name + ' · ' + n + (n === 1 ? ' voice' : ' voices')
     })
+  }
+  if (id === 'wires') {
+    const connected = wiresAt(part(m.id), m)
+    if (connected.length) button.append(span('stack-count', connected.length))
   }
   if (id === 'scan') {
     const arrow = span('scan-status')
@@ -98,11 +104,16 @@ export function modulePages(m) {
   function mount(card, content, dials, controls) {
     strip = dials
     mounted.push({ body: content, dials: controls })
-    card.showField = (key) => {
-      const index = pageForField(layout, current, key)
+    card.showField = (key, source = m.id) => {
+      const wire = source !== m.id && editor.session.byId.get(source)?.kind === 'wire'
+      const index = wire
+        ? pages.findIndex((p) => p.id === 'wires')
+        : pageForField(layout, current, key)
+      if (index < 0) return
       tab.parameter.set(tabFor(pages[index]), true)
       show(index)
-      mounted[index].body.showField?.(key)
+      if (wire) mounted[index].body.reveal(source)
+      else mounted[index].body.showField?.(key)
     }
     if (current) show(current, true)
   }

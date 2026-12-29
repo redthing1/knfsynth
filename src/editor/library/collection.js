@@ -78,8 +78,8 @@ function processorRow({ id, name, kind, owner, path }) {
   return { id, name, detail, owner, depth: path.length }
 }
 
-function sourceRow({ id, name, kind, owner, to, link, depth }) {
-  const mode = to ? audioLinks[link].short + ' → ' + to : ''
+function sourceRow({ id, name, kind, owner, outputs, depth }) {
+  const mode = outputs.map(({ link, to }) => audioLinks[link].short + ' → ' + to).join(' · ')
   const parts = [name !== labels[kind] && labels[kind], mode, originName(owner)]
   const detail = parts.filter(Boolean).join(' · ')
   return { id, name, detail, owner, depth }

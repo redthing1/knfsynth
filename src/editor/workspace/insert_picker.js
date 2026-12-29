@@ -1,3 +1,4 @@
+import { audioGraph } from '../model/oscillators.js'
 import { portName } from './ports.js'
 import { feedbackPaths } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
@@ -21,7 +22,8 @@ import { open } from './navigation.js'
 
 function origin(part) {
   if (!part) return 'Dry sum'
-  const sources = part.sources.filter((m) => !m.to)
+  const graph = audioGraph(part)
+  const sources = part.sources.filter((m) => !graph.outputs(m).length)
   return sources.length === 1 ? portName(sources[0]) : 'Sources'
 }
 
@@ -223,7 +225,8 @@ export function chooseFx(anchor, place, part, room, newPath) {
   const paths = chain.insertPaths(p, part, place)
   let active = paths.find(({ owner }) => owner === place.owner)
   let nav, selected
-  const destinations = () => paths.map((path) => pathItem(p, path, selected.place.owner, switchPath))
+  const destinations = () =>
+    paths.map((path) => pathItem(p, path, selected.place.owner, switchPath))
   const label = span('fx-owner')
   let location = label
   if (paths.length > 1) {

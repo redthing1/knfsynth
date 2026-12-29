@@ -1,3 +1,4 @@
+import { audioGraph } from '../model/oscillators.js'
 import { menu } from '../fabric/controls.js'
 import { $, div, gap, icon, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -194,7 +195,8 @@ function connection(place, input) {
   }
   if (!b) return input ? span('straight', 'Dry sum') : shortcut(editor.session.p.main)
   if (!input) return outputLevel(b)
-  const sources = b.sources.filter((m) => !m.to)
+  const graph = audioGraph(b)
+  const sources = b.sources.filter((m) => !graph.outputs(m).length)
   return sources.length === 1 ? shortcut(sources[0], b) : span('straight', 'Sources')
 }
 

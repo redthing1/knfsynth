@@ -20,6 +20,12 @@ Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to a
 - In Voice, open **Ranges → Key** and use **Chord** to follow the lowest, inner or highest notes you hold.
 - In Drum, select a pad and edit its two strokes together or separately.
 
+## Connect oscillators
+
+Open **Links**. **+ Input** adds a driver. **+ Target** sends this oscillator to another. Choose a mode and try a source with the headphones. **Direct** controls how much of the driver you hear in the mix.
+
+Drag the waveform to set depth. The dashed line shows the receiver without that connection. Add more targets to control each depth separately. Use the row menu to change either end and keep its modulation.
+
 ## Route effects
 
 Use **+ FX** to process a source before the amp. **Series** adds the next effect. **Split here** starts parallel paths and **+ Branch** adds another. **Join** mixes the paths back together.

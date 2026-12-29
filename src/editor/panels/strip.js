@@ -5,7 +5,7 @@ import { div, head, panel, span, gap, pressed, icon, short, cmd } from '../fabri
 import { symbol } from '../fabric/symbols.js'
 import { address, title, constituents } from '../model/patch.js'
 import { strip as S } from '../model/strip.js'
-import { get, getSource, tint, editor } from '../workspace/context.js'
+import { get, getSource, tint, editor, compactName } from '../workspace/context.js'
 import { knob, number } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
@@ -161,7 +161,8 @@ function origins(fields) {
     const { m, owner } = c
     const target = m.kind === 'route' ? get(m.to) : m
     let label = target.name
-    if (m.kind === 'feed') label = owner.name
+    if (target.kind === 'wire') label = compactName(target)
+    else if (m.kind === 'feed') label = owner.name
     else if (owner && owners.size > 1 && !target.lanes && target.kind !== 'lane') {
       const other = constituents(owner).some((n) => n !== target && n.kind === target.kind)
       if (!other) label = owner.name
@@ -294,11 +295,7 @@ function workingBar(fields, add) {
   const recall = menu('Recall or store a strip', views, saved?.name || 'Kept', 'flat strip-name')
   recall.append(symbol('down'))
   recall.disabled = !views().length
-  const arm = short(
-    'Move controls to record a macro',
-    'Start macro',
-    () => captureMacro(fields)
-  )
+  const arm = short('Move controls to record a macro', 'Start macro', () => captureMacro(fields))
   arm.disabled = !fields.some(S.eligible)
   const editors = together.button(
     saved?.name || 'Strip',
@@ -347,8 +344,7 @@ function strip() {
     const origin = origins(fields)
     rail.append(...fields.map((c) => workingCard(c, group, origin)))
   }
-  if (!rail.childElementCount)
-    rail.append(span('quiet', 'Hover a control and press Q'))
+  if (!rail.childElementCount) rail.append(span('quiet', 'Hover a control and press Q'))
   tray.append(rail)
   requestAnimationFrame(() => {
     if (rail.isConnected) {

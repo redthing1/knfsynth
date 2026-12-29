@@ -4,7 +4,8 @@ import { canvas } from '../../fabric/plot.js'
 import { openCommands, onContext } from '../../fabric/menu.js'
 import { clamp } from '../../model/patch.js'
 import { line, moveFrame, smooth, cycleScale } from '../../model/wavetable.js'
-import { editor, val } from '../../workspace/context.js'
+import { quickWire } from '../../model/oscillators.js'
+import { editor, val, part } from '../../workspace/context.js'
 import { drag, knob, pair, segments } from '../../workspace/controls.js'
 import { audioDrop } from '../../workspace/audio_file.js'
 import { tap } from '../../workspace/listening.js'
@@ -33,10 +34,7 @@ import { waveform } from '../waveform.js'
 const frame = (m) => frameData(m)[current(m)]
 
 function pencil(m) {
-  const plot = canvas(
-    'Shift for a line · Alt to rotate',
-    'cycle-pencil bipolar'
-  )
+  const plot = canvas('Shift for a line · Alt to rotate', 'cycle-pencil bipolar')
   let scale = cycleScale(frame(m).samples)
   const previous = cycleTrace(plot, 'cycle-guide')
   const next = cycleTrace(plot, 'cycle-guide')
@@ -134,6 +132,7 @@ function tools(m, v) {
 }
 
 function playback(m) {
+  const wire = quickWire(part(m.id), m)
   const multi = grid(m).rows.length > 1
   const aim = short(
     'Set Position to selected frame',
@@ -163,7 +162,7 @@ function playback(m) {
     knob(m, 'odd'),
     knob(m, 'warp'),
     knob(m, 'phase'),
-    knob(m, m.to ? 'depth' : 'level')
+    wire ? knob(wire, 'depth') : knob(m, 'level')
   )
   const [plot, caption] = waveform(m)
   const result = panel(

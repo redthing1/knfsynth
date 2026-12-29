@@ -191,7 +191,10 @@ function anchor(origin) {
   const region = $('#' + origin.region)
   if (!region) return
   const targets = $$('[data-target="' + origin.path + '"]', region)
-  const setting = targets[origin.index] || targets[0]
+  const preferred = targets[origin.index]
+  const setting = preferred?.getClientRects().length
+    ? preferred
+    : targets.find((n) => n.getClientRects().length)
   if (!setting || setting.matches('button')) return setting
   return $('.mod-mark', setting)
 }
@@ -203,8 +206,9 @@ function mount(origin, reveal = false) {
   if (!get(to)) return
   // after a redraw, try the current panel's own page before expanding it.
   if (reveal && !anchor(origin)?.getClientRects().length) {
-    $('#' + origin.region + ' [data-module="' + to + '"]')?.showField?.(key)
-    if (origin.region === 'editors' && !anchor(origin)) openField(to, key)
+    const id = editor.session.panelId(to)
+    $('#' + origin.region + ' [data-module="' + id + '"]')?.showField?.(key, to)
+    if (origin.region === 'editors' && !anchor(origin)?.getClientRects().length) openField(to, key)
   }
   const mark = anchor(origin)
   if (!mark?.getClientRects().length) return

@@ -301,10 +301,11 @@ function open(target, detail = false) {
 
 function openField(id, key, detail = true) {
   open(id, detail)
-  const card = $('#editors [data-module="' + id + '"]')
+  const card = $('#editors [data-module="' + editor.session.panelId(id) + '"]')
   if (!card) return
-  card.showField?.(key)
-  const control = card.querySelector('.kf-edit[data-control="' + address(get(id), key) + '"]')
+  card.showField?.(key, id)
+  const area = card.querySelector('[data-wire="' + id + '"]') || card
+  const control = area.querySelector('.kf-edit[data-control="' + address(get(id), key) + '"]')
   control?.focus({ preventScroll: true })
 }
 

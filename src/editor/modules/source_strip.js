@@ -13,19 +13,17 @@ import { portName } from '../workspace/ports.js'
 import { beatMenu } from './beats.js'
 import { scanDials } from './field.js'
 import { filterTargets } from './filter/input.js'
-import { routing } from './operators.js'
+import { quickWire, outputsOf } from '../model/oscillators.js'
 
 function mixDials(m, direct) {
   const mix = ['pan', direct ? ['level', 'Direct'] : 'level']
-  if (m.to) {
+  const wire = quickWire(part(m.id), m)
+  if (wire) {
     const label = live(span(''), (n) => {
-      const mode = audioLinks[val(m, 'link')].short
+      const mode = audioLinks[val(wire, 'link')].short
       if (n.textContent !== mode) n.textContent = mode
     })
-    mix.unshift(['depth', label])
-  } else if (editor.session.targets.has(m.id + '.depth')) {
-    // a disconnected oscillator can still have assignments to edit.
-    mix.unshift('depth')
+    mix.unshift(['depth', label, wire])
   }
   return mix
 }
@@ -46,14 +44,14 @@ export function sourceStrip(m, pages) {
   if (scan || m.kind === 'take') tools.append(choice(m, 'clock', { arrows: false }))
   if (scan && scanDials(m).includes('time')) tools.append(beatMenu(m))
   const driven = filterTargets(m)
-  const paths = row('source-paths', routing(m), driven, gap(), span('connector', '→'))
+  const paths = row('source-paths', driven, gap(), span('connector', '→'))
 
   const target = outputMenu('Output of ' + portName(m), options, output)
   if (separated(m)) {
     const prefix = span('outlet-name', restName(m) + ' → ')
     target.querySelector('.destination').prepend(prefix)
   }
-  const direct = m.to || driven
+  const direct = driven || outputsOf(b, m).length
   if (direct) {
     const name = target.title
     live(target, (button) => {

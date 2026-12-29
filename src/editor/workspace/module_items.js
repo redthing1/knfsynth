@@ -64,8 +64,8 @@ export function copyModule(node, owner) {
   const s = editor.session
   const fx = chain.movable(node)
   const scope = s.scopeFor(node) ? s.scope : 'both'
-  const tree = fx ? [] : inputTree(owner, node)
-  const count = fx ? '' : inputs(tree.length - 1 + pitchReferences(owner, tree).length)
+  const tree = fx ? [] : inputTree(owner, node, true)
+  const count = fx ? '' : inputs(tree.length - 1 + pitchReferences(owner, tree, true).length)
   const suffix = owner?.pad ? ' · ' + strokeLabel(s, scope) : ''
   return cmd('Copy ' + node.name + count + suffix, () => {
     if (fx) clipboard.processor = copyInsert(s.p, node, scope)
@@ -123,16 +123,10 @@ export function pasteSources(part, target, mode) {
   )
 }
 
-function changes(m, { parked, inputs, output, followers, disconnect, band, driver }) {
+function changes(m, { parked, wires, followers, disconnect, band, driver }) {
   const held = parked.map((route) => title(editor.session.p, route))
-  const link = (source) =>
-    source.name +
-    ' · ' +
-    audioLinks[val(source, 'link')].short +
-    ' → ' +
-    editor.session.byId.get(source.to).name
-  for (const source of inputs) held.push(link(source))
-  if (output) held.push(link(m))
+  for (const { from, to, wire } of wires)
+    held.push(from.name + ' · ' + audioLinks[val(wire, 'link')].short + ' → ' + to.name)
   if (disconnect && m.follows)
     held.push(m.name + ' follows ' + editor.session.byId.get(m.follows).name)
   for (const node of followers) held.push(node.name + ' follows ' + m.name)

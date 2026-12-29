@@ -120,8 +120,14 @@ function board() {
     const m = get(id)
     const panel = motionTargets.includes(m.kind) ? sourceEditor(m, true) : fullEditor(m)
     if (initial && panel.showField) {
-      const path = [...group.fields].find((field) => field.startsWith(id + '.'))
-      if (path) panel.showField(path.split('.')[1])
+      const path = [...group.fields].find(
+        (field) => editor.session.panelId(field.split('.')[0]) === id
+      )
+      if (path) {
+        const [source, key] = path.split('.')
+        if (source === id || !panel.querySelector('[data-control="' + path + '"]'))
+          panel.showField(key, source)
+      }
     }
     n.append(panel)
   }

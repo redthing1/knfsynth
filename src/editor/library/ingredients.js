@@ -1,9 +1,18 @@
 import { audioLinks, defs, feedbackPaths } from '../../knf/patch/catalog.js'
 import { span, marker } from '../fabric/elements.js'
+import { audioGraph } from '../model/oscillators.js'
 import { groups } from '../model/groups.js'
 import { bandName } from '../model/outlets.js'
 import { media } from '../model/material.js'
-import { chainNodes, constituents, partEnabled, read, signalChain, signals } from '../model/patch.js'
+import {
+  chainNodes,
+  constituents,
+  wireName,
+  partEnabled,
+  read,
+  signalChain,
+  signals
+} from '../model/patch.js'
 import { color } from '../workspace/context.js'
 
 export function path(p, b, pad, stroke = 'both') {
@@ -21,8 +30,9 @@ export function path(p, b, pad, stroke = 'both') {
       .map((fx) => fx.driver)
       .filter(Boolean)
   )
+  const graph = audioGraph(b)
   const direct = (m) =>
-    (!m.to && !via.has(m.id)) ||
+    (!graph.outputs(m).length && !via.has(m.id)) ||
     read(p, m, 'level', local) > 0 ||
     p.links.some((l) => l.to === m.id && l.key === 'level' && read(p, l, 'on', local))
   const series = (stages) =>
@@ -41,12 +51,10 @@ export function path(p, b, pad, stroke = 'both') {
     return [names.join(' + '), lane && series(lane.fx)].filter(Boolean).join(' › ')
   }
 
-  const links = b.sources
-    .filter((m) => m.to)
-    .map((m) => {
-      const mode = audioLinks[read(p, m, 'link', local)]
-      return m.name + ' ' + mode.short + ' → ' + sourceName(m.to)
-    })
+  const links = graph.edges.map(({ from, to, wire }) => {
+    const mode = audioLinks[read(p, wire, 'link', local)]
+    return from.name + ' ' + mode.short + ' → ' + to.name
+  })
   const groupsIn = groups.mixer(b)
   const branches = groups.lanes(b).map(mix)
   const input = [mix(), ...branches.map((name) => '(' + name + ')')].filter(Boolean).join(' + ')
@@ -58,7 +66,7 @@ export function path(p, b, pad, stroke = 'both') {
 }
 
 export function details(data) {
-  const { mods, parts = [], processor, sources, links, strokes } = data
+  const { mods, parts = [], processor, sources, links, strokes, drivers, wires = [] } = data
   const elements = []
   function add(name, names, m) {
     if (!names.length) return
@@ -82,20 +90,26 @@ export function details(data) {
       media.recordings({ parts: recorded, local: strokes }).map((r) => r.name)
     )
   const targets = new Map()
+  for (const node of [...(drivers || []), ...wires]) targets.set(node.id, [null, node])
   if (sources) {
+    const graph = audioGraph({ sources, wires })
     for (const m of sources) {
       targets.set(m.id, [null, m])
-      const inputs = sources.filter((input) => input.to === m.id)
+      const inputs = graph.edges.filter(({ to }) => to === m)
       if (inputs.length)
         add(
           m.name,
-          inputs.map((input) => input.name + ' ' + audioLinks[input.link].short)
+          inputs.map(({ from, wire }) => from.name + ' ' + audioLinks[wire.link].short)
         )
     }
   }
   if (processor) {
     for (const m of chainNodes([processor])) targets.set(m.id, [null, m])
-    if (processor.fx?.length) add(feedbackPaths[processor.kind], processor.fx.map((m) => m.name))
+    if (processor.fx?.length)
+      add(
+        feedbackPaths[processor.kind],
+        processor.fx.map((m) => m.name)
+      )
     for (const lane of processor.lanes || [])
       add(lane.name, lane.fx.length ? lane.fx.map((m) => m.name) : ['Dry'])
   }
@@ -110,7 +124,11 @@ export function details(data) {
       const [part, node] = targets.get(link.to)
       const field = defs[node.kind][link.key].name
       const prefix = link.via === m.id ? 'Scale ' : ''
-      destinations.push(prefix + [part?.name, node.name, field].filter(Boolean).join(' / '))
+      const name =
+        node.kind === 'wire'
+          ? wireName(targets.get(node.from)[1], targets.get(node.to)?.[1])
+          : node.name
+      destinations.push(prefix + [part?.name, name, field].filter(Boolean).join(' / '))
     }
     if (m.kind !== 'input' || destinations.length)
       add(m.name, destinations.length ? destinations : ['Parked'], m)

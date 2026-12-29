@@ -1,35 +1,29 @@
-import {
-  audioLinks,
-  canDrive,
-  labels,
-  limits,
-  oscillators,
-  synths
-} from '../../knf/patch/catalog.js'
+import { canDrive, labels, limits, oscillators, synths } from '../../knf/patch/catalog.js'
 import { select } from '../fabric/controls.js'
 import { cmd, div, row, span } from '../fabric/elements.js'
 import { entries, pickerButton, showPicker } from './module_picker.js'
 import { Parameter } from '../fabric/parameter.js'
 import { browse } from '../library/browser.js'
 import { afterSources } from '../model/patch.js'
-import { feedChoice, sourceChoice } from '../model/choices.js'
-import { inputUnits } from '../model/oscillators.js'
+import { sourceChoice } from '../model/choices.js'
+import { outputsOf } from '../model/oscillators.js'
 import { audibleItem, endAudition } from './audition.js'
+import { modes } from './wire_picker.js'
 import { pasteSources } from './module_items.js'
 import { scoped } from './commands.js'
-import { editor, strokeLabel } from './context.js'
+import { editor } from './context.js'
 import { segments } from './controls.js'
 import { open } from './navigation.js'
 
-const roles = [
-  { name: 'Mix', text: 'Mix' },
-  ...audioLinks.map(({ name, short }) => ({ name, text: short }))
-]
+const roles = [{ name: 'Mix', text: 'Mix' }, ...modes]
 
-function destination(targets, focus, { change = endAudition, mix } = {}) {
-  const chosen = targets.find((m) => m.id === focus) || targets.find((m) => !m.to) || targets[0]
+function destination(part, targets, focus, mix) {
+  const chosen =
+    targets.find((m) => m.id === focus) ||
+    targets.find((m) => !outputsOf(part, m).length) ||
+    targets[0]
   const visible = span('source-target')
-  const direct = span('mix-receiver', mix?.name || '')
+  const direct = span('mix-receiver', mix.name)
   const index = targets.indexOf(chosen)
   const choices =
     targets.length > 1
@@ -37,12 +31,11 @@ function destination(targets, focus, { change = endAudition, mix } = {}) {
           name: 'Input to',
           options: targets.map((m) => m.name),
           initial: index,
-          change
+          change: endAudition
         })
       : null
   const selector = choices ? select(choices, { arrows: false }) : span('mix-receiver', chosen.name)
-  if (mix) visible.append(direct)
-  visible.append(selector)
+  visible.append(direct, selector)
   return {
     visible,
     selected: () => targets[choices?.value ?? index],
@@ -59,7 +52,7 @@ function chooseSource(anchor, part) {
   let header
   const list = div('')
   const target = targets.length
-    ? destination(targets, editor.view.focus, { mix: afterSources(part) })
+    ? destination(part, targets, editor.view.focus, afterSources(part))
     : null
   if (target) {
     const type = segments('Add as', roles, 'Mix', (_, i) => show(i))
@@ -104,52 +97,4 @@ export function addSound(part) {
     button.title = 'No free sources'
   }
   return button
-}
-
-function chooseRoute(anchor, source, targets, related) {
-  const s = editor.session
-  const target = destination(targets, source.to, { change: show })
-  target.connect(true)
-  const heading = row(
-    'add-as routing-head',
-    span('from', source.name),
-    span('connector', '→'),
-    target.visible
-  )
-  const detail =
-    s.local && row('route-scope', 'Target · both strokes', span('', 'Mode · ' + strokeLabel(s)))
-  const list = div('')
-
-  function show() {
-    endAudition()
-    const to = target.selected()
-    const current = source.to === to.id
-    const depth = s.param(source, 'depth')
-    const options = audioLinks.map((mode, i) => {
-      const item = audibleItem(mode.name, () => feedChoice(s, source, to, i))
-      item.current = current && s.val(source, 'link') === i
-      item.hint = depth.secondary(depth.value, inputUnits(i)) || depth.format()
-      return item
-    })
-    const direct = audibleItem('Mix only', () => feedChoice(s, source, null))
-    direct.hint = 'Direct ' + s.param(source, 'level').format()
-    direct.current = !source.to
-    options.push(direct)
-    if (current && s.local && s.has(source, 'link')) {
-      const shared = audioLinks[source.link].name
-      options.push(cmd('Use shared ' + shared, () => s.clearLocal(source, 'link')))
-    }
-    entries(list, 'Oscillator routing', [...options, ...related()])
-  }
-  show()
-  showPicker(anchor, 'Route ' + source.name, [heading, detail], list)
-}
-
-export function routingButton(source, targets, related) {
-  return pickerButton(
-    'Oscillator routing',
-    'Mix',
-    (anchor) => chooseRoute(anchor, source, targets, related),
-    'key feed'
-  )
 }

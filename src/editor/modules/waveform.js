@@ -5,16 +5,20 @@ import { fmt } from '../fabric/parameter.js'
 import { canvas } from '../fabric/plot.js'
 import { incoming } from '../model/patch.js'
 import { notes } from '../model/notes.js'
-import { inputTree, pitchReferences } from '../model/oscillators.js'
+import { audioGraph, inputTree, pitchReferences } from '../model/oscillators.js'
 import { val, param, signal, part, editor, sounding, soundingPitch } from '../workspace/context.js'
 import { read } from '../workspace/readout.js'
-import { drag } from '../workspace/controls.js'
+import { drag, dragAxis, plotField } from '../workspace/controls.js'
 import { live, activePlot as active } from '../workspace/live.js'
 import { sourceTrace, fit, waveLine } from './source_trace.js'
 import { sourceScope } from './source_scope.js'
 
 export function waveSettings(node, info) {
-  const settings = { kind: node.kind, id: node.id, to: node.to, follows: node.follows }
+  const settings = { kind: node.kind, id: node.id, follows: node.follows }
+  if (node.kind === 'wire') {
+    settings.from = node.from
+    settings.to = node.to
+  }
   for (const key of fields[node.kind]) settings[key] = sounding(node, key, info)
   const drawing = shapes[node.kind]?.key
   if (drawing) settings[drawing] = val(node, drawing)
@@ -46,24 +50,7 @@ export function waveform(m) {
     noise: ['tone', 'grain', 'Colour ↔ · Grain ↕']
   }[m.kind]
   const g = canvas(hint, 'waveform')
-  const owner = part(m.id)
-  const inputs = inputTree(owner, m).filter((node) => node !== m)
-  const coupled =
-    m.to || inputs.length || m.follows || owner.sources.some((s) => s.follows === m.id)
-
-  const pulse = m.kind === 'pulse'
-  const table = m.kind === 'table'
-  const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
-  const moving = incoming(editor.session.p, m.id).length > 0
-  const animated = !coupled && (moving || pulse || table)
-  const before = m.kind === 'noise' ? null : g.trace('base-line')
-  const trace = g.trace()
-  const motion = animated ? g.trace('motion-line') : null
-  const scope = m.kind === 'noise' ? null : sourceScope(g, m, trace, before)
-  const dry = pitchReferences(owner, [m])
-  const tuning = pitchReferences(owner, [m, ...inputs])
-  if (inputs.length) g.title += ' · Dashed before inputs'
-
+  const scope = drawSource(g, m, true)
   drag(
     g,
     'Shape ' + m.name,
@@ -84,21 +71,64 @@ export function waveform(m) {
     (point, move) => move(point)
   )
 
+  return scope ? [g, scope.footer] : g
+}
+
+export function wireDisplay(m, wire) {
+  const name = wire
+    ? m.name + ' · Drag depth · Dashed without this input'
+    : m.name + ' · Tune ↔ · Ratio ↕'
+  const plot = canvas(name, 'waveform wire-scope')
+  if (wire) {
+    dragAxis(plot, wire, 'Depth', 'depth', 'depth')
+    plotField(plot, wire, () => 'depth')
+  } else dragAxis(plot, m, 'Tune', 'pitch', 'ratio')
+  drawSource(plot, m, false, wire)
+  return plot
+}
+
+function drawSource(g, m, editing, wire) {
+  const owner = part(m.id)
+  const graph = audioGraph(owner)
+  const upstream = inputTree(owner, m)
+  const inputs = upstream.filter((node) => node !== m)
+  const wires = graph.edges.filter(({ to }) => upstream.includes(to)).map(({ wire }) => wire)
+  const coupled =
+    graph.outputs(m).length ||
+    inputs.length ||
+    m.follows ||
+    owner.sources.some((s) => s.follows === m.id)
+
+  const pulse = m.kind === 'pulse'
+  const table = m.kind === 'table'
+  const gain = pulse ? 0.27 : m.kind === 'noise' ? 0.33 : 0.36
+  const moving = incoming(editor.session.p, m.id).length > 0
+  const animated = !coupled && (moving || pulse || table)
+  const before = m.kind === 'noise' ? null : g.trace('base-line')
+  const trace = g.trace()
+  const motion = animated ? g.trace('motion-line') : null
+  const scope = editing && m.kind !== 'noise' ? sourceScope(g, m, trace, before) : null
+  const dry = pitchReferences(owner, [m])
+  const network = [...inputs, ...pitchReferences(owner, upstream), ...wires]
+  if (inputs.length && !wire) g.title += ' · Dashed before inputs'
+
   function frame(info) {
-    const pitch = (node) => ({ ...waveSettings(node, info), to: '' })
+    const state = (node) => waveSettings(node, info)
     const tone = waveSettings(m, info)
     const rate = editor.audio?.sampleRate || 48000
     const key = soundingPitch(owner, info)
-    if (scope?.warping()) return { tone, inputs: dry.map(pitch), rate, key }
+    if (scope?.warping()) return { tone, inputs: dry.map(state), rate, key }
 
-    const nodes = inputs.map((node) => waveSettings(node, info))
-    nodes.push(...tuning.map(pitch))
+    const nodes = network.map(state)
 
     // compare Pulse at the same gain, with all other inputs still playing.
     let reference
-    if (g.comparePulse && tone.pulseMix)
+    if (wire) {
+      const without = nodes.map((node) => (node.id === wire.id ? { ...node, on: 0 } : node))
+      reference = { tone, inputs: without }
+    } else if (g.comparePulse && tone.pulseMix)
       reference = { tone: { ...tone, pulseMix: 0 }, inputs: nodes }
-    else if (inputs.length) reference = { tone, inputs: dry.map(pitch) }
+    else if (inputs.length) reference = { tone, inputs: dry.map(state) }
     return {
       tone,
       inputs: nodes,
@@ -136,7 +166,7 @@ export function waveform(m) {
     if (!coupled) f.key = null
     const wave = layer === motion ? liveWave(f, edited) : main(f, edited)
     layer(wave.path)
-    if (coupled)
+    if (coupled && scope)
       scope.caption(fmt(wave.hz) + ' Hz', ' · ' + fmt((wave.span * 1000) / f.rate) + ' ms')
 
     if (layer === motion || !before) return
@@ -166,5 +196,5 @@ export function waveform(m) {
       playing = !!info
       update(info, true)
     })
-  return scope ? [g, scope.footer] : g
+  return scope
 }

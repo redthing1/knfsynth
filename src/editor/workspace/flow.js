@@ -6,7 +6,7 @@ import { groups } from '../model/groups.js'
 import { chain } from '../model/chain.js'
 import { chainNodes, pathsOf, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
-import { oscillatorLines, inputsOf } from '../model/oscillators.js'
+import { oscillatorLines, audioGraph } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
@@ -31,12 +31,12 @@ function routeNames(stage) {
 }
 
 function shortcut(m, b, band = false, describe = false) {
-  const to = get(m.to)
+  const to = b?.wires?.filter((w) => w.from === m.id && w.to).map((w) => get(w.to).name)
   const label = separated(m) ? portName(m, band) : compactName(m)
   const name = (b ? b.name + ' · ' : '') + portName(m, band)
   const key = short(name, label, () => openPort(m, band), 'node-button')
   key.dataset.jump = m.id
-  if (to) key.title += ' → ' + to.name
+  if (to?.length) key.title += ' → ' + to.join(' + ')
   if (m.follows) key.title += ' · Tuned from ' + get(m.follows).name
   if (m.kind === 'amp') key.title = 'Drag to move envelope'
   if (chain.reorderable(m)) key.dataset.insert = m.id
@@ -118,7 +118,9 @@ function voices(b, lines, members = b.sources, bands = []) {
       .map((m) => m.driver)
       .filter(Boolean)
   )
-  const direct = (m) => m.to || (driving.has(m.id) && !lines.byOutput.has(m) && members.length > 1)
+  const direct = (m) =>
+    lines.graph.outputs(m).length ||
+    (driving.has(m.id) && !lines.byOutput.has(m) && members.length > 1)
   const items = []
   for (const m of members) {
     if (direct(m)) continue
@@ -137,7 +139,7 @@ function voices(b, lines, members = b.sources, bands = []) {
 
   // a connected oscillator may also contribute directly to the sum.
   for (const m of members.filter(direct)) {
-    const add = m.to
+    const add = lines.graph.outputs(m).length
       ? row('flow-step', items.length > 0 && span('connector', '+'), outputLevel(b, m))
       : items.length
         ? linked(m, b, '+')
@@ -227,8 +229,7 @@ function sends(b) {
 function flow(b) {
   const lane = div('quick-flow')
   const lines = oscillatorLines(b)
-  for (const m of lines.branches) {
-    const to = get(m.to)
+  for (const { from: m, to } of lines.branches) {
     lane.append(row('audio-edge', shortcut(m, b), edge(m, to), shortcut(to, b)))
   }
   for (const fx of chainNodes(b.fx)) {
@@ -298,7 +299,8 @@ function workingChain(id) {
     const band = groups.bandTarget(b, m)
     const route = lane || band ? [groups.mixer(b), ...(lane?.fx || []), ...(band?.fx || [])] : []
     const driven = chainNodes(b.fx).filter((fx) => fx.driver === m.id)
-    return [...inputsOf(b, m), m, get(m.to), ...driven, ...route].filter(Boolean)
+    const graph = audioGraph(b)
+    return [...graph.inputs(m), m, ...graph.outputs(m), ...driven, ...route]
   }
   const { order, index, through } = chain.locate(editor.session.p, m)
   const lane = through.at(-1)
@@ -322,7 +324,11 @@ function workingChain(id) {
   // show the boundaries and then one processor from each return. a
   // long first path should not take every free slot on the desk.
   if (m.driver) near.unshift(get(m.driver))
-  const heads = near.flatMap((node) => pathsOf(node).map((l) => l.fx[0]).filter(Boolean))
+  const heads = near.flatMap((node) =>
+    pathsOf(node)
+      .map((l) => l.fx[0])
+      .filter(Boolean)
+  )
   return [...near, ...heads]
 }
 

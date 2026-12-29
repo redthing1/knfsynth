@@ -6,7 +6,6 @@ import {
   effectTaps,
   labels,
   canDrive,
-  audioLinks,
   shapes,
   limits
 } from '../../knf/patch/catalog.js'
@@ -16,7 +15,7 @@ import { branch as patchBranch } from '../model/branch.js'
 import { remove, publish } from '../model/compose.js'
 import { media } from '../model/material.js'
 import { companions } from '../modules/tuning.js'
-import { sourceChoice } from '../model/choices.js'
+import { wirePicker } from './wire_picker.js'
 import { readPeriod } from '../model/wavetable.js'
 import { available } from '../model/assignment.js'
 import { copyMovement, pasteMovement, separate } from '../model/movements.js'
@@ -80,9 +79,13 @@ function listenerActions(b) {
   const listeners = modules(p).filter((m) => m.listen === b.id)
   const items = listeners.map((m) => {
     const name = listeners.length === 1 ? 'Edit ' + m.name : m.name
-    const path = m.kind === 'follower'
-      ? 'Motion'
-      : chain.path(p, m).map(({ lane }) => lane.name).join(' › ')
+    const path =
+      m.kind === 'follower'
+        ? 'Motion'
+        : chain
+            .path(p, m)
+            .map(({ lane }) => lane.name)
+            .join(' › ')
     return { ...cmd(name, () => traceListener(b, m)), hint: path || 'Shared' }
   })
 
@@ -196,15 +199,13 @@ function moduleActions(m) {
         : 'Give ' + m.name + ' its own part'
       list.push(cmd(name + caution, () => branch(m, false)))
     }
-    if (canDrive(m) && ms.length < limits.chain)
+    if (canDrive(m)) {
+      if (ms.length < limits.chain) list.push(...companions(m))
       list.push(
-        ...companions(m),
-        ...audioLinks.map(({ name }, i) =>
-          cmd('Add ' + name + ' input', () =>
-            open(sourceChoice(s, b, 'osc', m, i).commit().id, true)
-          )
-        )
+        cmd('Add input…', (anchor) => wirePicker(anchor, m, true)),
+        cmd('Add target…', (anchor) => wirePicker(anchor, m, false))
       )
+    }
     list.push(...changeOrder(ms, m))
   }
   if (chain.isInsert(m) || m.kind === 'amp') {
