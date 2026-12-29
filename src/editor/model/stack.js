@@ -16,6 +16,11 @@ export function stackOrder(count) {
   return layouts.get(count)
 }
 
+export function inStack(count, slot) {
+  if (count < 2 || !Number.isInteger(slot)) return false
+  return stackOrder(count).includes(slot === 0 ? null : stackTunes[slot - 1])
+}
+
 export function tunedVoice(s, m) {
   return stackOrder(s.val(m, 'unison')).find(
     (k) => k && (s.val(m, k) || s.targets.has(m.id + '.' + k))

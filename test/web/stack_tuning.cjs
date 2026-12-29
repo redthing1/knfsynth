@@ -10,7 +10,7 @@ const { build } = require('../../src/editor/model/create.js')
 const { media } = require('../../src/editor/model/material.js')
 const { pagesFor, pageForField } = require('../../src/editor/model/pages.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { stackOrder, clearTuning, tunedVoice } = require('../../src/editor/model/stack.js')
+const { stackOrder, inStack, clearTuning, tunedVoice } = require('../../src/editor/model/stack.js')
 const { addTone } = require('../../src/editor/model/transfer.js')
 
 function stack(n = 5) {
@@ -36,6 +36,17 @@ test('interval columns grow outwards on their own stereo side and every destinat
       assert.equal(layout.pages[pageForField(layout, 0, key)].id, 'unison')
     }
   }
+})
+
+test('headphones follow a physical slot and stop when it leaves the stack', () => {
+  assert.equal(inStack(1, 0), false)
+  assert.equal(inStack(3, 0), true)
+  assert.equal(inStack(4, 0), false)
+  assert.equal(inStack(5, 4), true)
+  assert.equal(inStack(6, 4), true)
+  assert.equal(inStack(3, 4), false)
+  assert.equal(inStack(16, 16), true)
+  assert.equal(inStack(16, 17), false)
 })
 
 test('intervals follow rail travel, fine adjustments, exact ratios and cents', () => {

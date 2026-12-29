@@ -5,7 +5,7 @@ import { onContext, openCommands } from '../fabric/menu.js'
 import { canvas } from '../fabric/plot.js'
 import { clamp } from '../model/patch.js'
 import { clearTuning, tunedVoice } from '../model/stack.js'
-import { editor, signal, val } from '../workspace/context.js'
+import { editor, signal, val, stackSelection } from '../workspace/context.js'
 import { choice, pair, drag, fader, number, segments } from '../workspace/controls.js'
 import { live, activePlot, cursor, refresh } from '../workspace/live.js'
 import { read } from '../workspace/readout.js'
@@ -234,8 +234,9 @@ export function unison(m) {
   )
 
   function show(tune, key) {
+    state[id] = { mode: tune ? 'tune' : 'spread', i: stackSelection(m)?.i ?? 1 }
     if (tune && !tuning) {
-      tuning = stackTuning(m, (member) => (state[id] = member || 'tune'))
+      tuning = stackTuning(m)
       weight.before(tuning.scale)
       fields.append(...tuning.controls)
     }
@@ -244,10 +245,7 @@ export function unison(m) {
     if (tuning) {
       for (const el of [tuning.scale, ...tuning.controls]) el.hidden = !tune
     }
-    if (tune) {
-      const member = tuning.show(key)
-      state[id] = member || 'tune'
-    } else state[id] = 'spread'
+    if (tune) tuning.show(key)
     refresh()
   }
 
@@ -256,7 +254,11 @@ export function unison(m) {
     else if (['phase', 'restart', 'scatter', 'wanderRate', 'spreadX', 'spreadY'].includes(key))
       show(false)
   }
-  const initial = state[id] ?? tunedVoice(editor.session, m)
-  if (initial && initial !== 'spread') show(true, initial === 'tune' ? undefined : initial)
+  const view = stackSelection(m)
+  if (view?.mode === 'tune') show(true)
+  else if (!view) {
+    const tuned = tunedVoice(editor.session, m)
+    if (tuned) show(true, tuned)
+  }
   return body
 }

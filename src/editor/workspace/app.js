@@ -1,4 +1,3 @@
-import { effectTaps } from '../../knf/patch/catalog.js'
 import { installControls } from '../fabric/controls.js'
 import { $, $$ } from '../fabric/elements.js'
 import { preferences } from './preferences.js'
@@ -28,14 +27,14 @@ import {
 import { keep, learnMacro } from './strip.js'
 import { cancelCapture, captureKey } from './capture.js'
 import { endAudition } from './audition.js'
-import { get, param, editor, hasBand, pressure, wheel } from './context.js'
+import { get, param, editor, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
 import { save, openFile } from './files.js'
 import { browse } from '../library/browser.js'
 import { reveal, toggleMap, selected } from './focus.js'
 import { shortcuts } from './settings.js'
 import { swapEditor, workspace, sidebar, context } from './layout.js'
-import { listen as viewListen, setSolo } from './listening.js'
+import { listen as viewListen, setSolo, validateMonitor } from './listening.js'
 import { refresh, animate, advanceCursors, controllersChanged } from './live.js'
 import { say } from './messages.js'
 import { closeDrawing, open, highlight, returnListener, setView } from './navigation.js'
@@ -74,18 +73,7 @@ function notify(type, object) {
       routeDetail.close()
       editor.documents.reframe(object.replace)
     }
-    if (
-      s.monitor &&
-      (!get(s.monitor) ||
-        ((s.band === 'frame' || s.band === 'harmonics') && get(s.monitor).kind !== 'table') ||
-        (['mode', 'bodyA', 'bodyB'].includes(s.band) && get(s.monitor).kind !== 'body') ||
-        (s.band === 'contact' && get(s.monitor).kind !== 'contact') ||
-        (Object.values(effectTaps).some((taps) => taps.includes(s.band)) &&
-          !effectTaps[get(s.monitor).kind]?.includes(s.band)) ||
-        (s.band === 'partial' && get(s.monitor).kind !== 'bank') ||
-        (['band', 'rest'].includes(s.band) && !hasBand(get(s.monitor))))
-    )
-      viewListen('')
+    validateMonitor()
     // settle pins and module selections before the host takes its snapshot.
     if (!object.swapped || !swapEditor(object.swapped)) draw()
     else routeDetail.redraw()
@@ -105,6 +93,7 @@ function notify(type, object) {
     k = ctl.key,
     scope = s.scopeFor(m)
   editor.audio.value(m, k, scope && !s.has(m, k) ? null : ctl.value, scope)
+  if (k === 'unison' && s.band === 'member') validateMonitor()
   showParam(ctl)
   if (
     (k === 'clock' && ['bank', 'field', 'take'].includes(m.kind)) ||
@@ -229,7 +218,8 @@ function listen() {
     'pointerdown',
     (e) => {
       if (e.button !== 0 || e.ctrlKey) return
-      if (e.target.closest('[data-solo],[data-tap],[data-keep],[data-insert],.capture-output')) return
+      if (e.target.closest('[data-solo],[data-tap],[data-keep],[data-insert],.capture-output'))
+        return
       const row = e.target.closest('[data-module],[data-feed],[data-lane]')?.dataset
       const id = row?.feed || row?.lane || row?.module
       if (id && (audioTypes.has(get(id)?.kind) || editor.view.together?.ids.includes(id)))

@@ -26,6 +26,10 @@ Open **Links**. **+ Input** adds a driver. **+ Target** sends this oscillator to
 
 Drag the waveform to set depth. The dashed line shows the receiver without that connection. Add more targets to control each depth separately. Use the row menu to change either end and keep its modulation.
 
+## Tune a stack
+
+In **Unison → Tune**, drag a voice by semitones. Hold Shift for fine tuning or right-click a value to enter a ratio such as `3:2`. Click the headphones and use ← → to hear one voice at a time.
+
 ## Route effects
 
 Use **+ FX** to process a source before the amp. **Series** adds the next effect. **Split here** starts parallel paths and **+ Branch** adds another. **Join** mixes the paths back together.

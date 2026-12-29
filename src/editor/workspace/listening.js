@@ -1,11 +1,13 @@
 import { $, pressed, span, icon, short, cmd } from '../fabric/elements.js'
-import { effectTaps } from '../../knf/patch/catalog.js'
+import { canDrive, effectTaps } from '../../knf/patch/catalog.js'
 import { symbol } from '../fabric/symbols.js'
 import {
   get,
   part,
   editor,
   modeSelection,
+  stackSelection,
+  hasBand,
   cycleSelection,
   harmonicSelection,
   outputName,
@@ -15,6 +17,7 @@ import {
   sendName
 } from './context.js'
 import { harmonicRange, isolate } from '../model/harmonics.js'
+import { inStack } from '../model/stack.js'
 import { contact } from '../model/contact.js'
 import { refresh, live } from './live.js'
 
@@ -27,12 +30,31 @@ function setSolo(id) {
 // The headphones override the monitor, never the solo underneath it.
 let endTap
 
+function available(m, band) {
+  if (!m) return false
+  if (band === 'member') return canDrive(m) && inStack(val(m, 'unison'), stackSelection(m)?.i)
+  if (band === 'frame' || band === 'harmonics') return m.kind === 'table'
+  if (['mode', 'bodyA', 'bodyB'].includes(band)) return m.kind === 'body'
+  if (band === 'contact') return m.kind === 'contact'
+  if (band === 'partial') return m.kind === 'bank'
+  if (band === 'band' || band === 'rest') return hasBand(m)
+  if (Object.values(effectTaps).some((taps) => taps.includes(band)))
+    return effectTaps[m.kind]?.includes(band)
+  return true
+}
+
+export function validateMonitor() {
+  const s = editor.session
+  if (s.monitor && !available(get(s.monitor), s.band)) listen('')
+}
+
 function monitor(id, band = '') {
   const s = editor.session
-  s.monitor = id
-  s.band = id ? band : ''
+  s.monitor = id && available(get(id), band) ? id : ''
+  s.band = s.monitor ? band : ''
   let index = 0
   if (s.band === 'frame') index = cycleSelection(get(id)).index
+  if (s.band === 'member') index = stackSelection(get(id)).i
   if (s.band === 'mode') index = modeSelection(get(id)).i
   if (s.band === 'contact') index = contactSelection(get(id)).indices
   if (s.band === 'partial') index = partialSelection(get(id)).i
@@ -41,7 +63,7 @@ function monitor(id, band = '') {
     const { v, samples, aligned } = harmonicSelection(get(id))
     cycle = isolate(samples, v.i, v.last, aligned)
   }
-  editor.audio.listen(id, s.band, index, cycle)
+  editor.audio.listen(s.monitor, s.band, index, cycle)
   monitorLabel()
   refresh()
 }
@@ -103,6 +125,7 @@ function tapName(m, band) {
   if (band === 'band' || band === 'rest') return outputName(m, band)
   if (band === 'frame') return 'Selected frame'
   if (band === 'harmonics') return 'Selected harmonics'
+  if (band === 'member') return 'Selected voice'
   if (band === 'mode') return 'Selected resonance'
   if (band === 'bodyA' || band === 'bodyB') return m.name + ' · Body ' + band.at(-1)
   if (band === 'contact') return 'Selected contacts'
@@ -152,6 +175,10 @@ function monitorLabel() {
     if (s.band === 'harmonics') {
       const { v } = harmonicSelection(m)
       return (v.i === v.last ? 'Harmonic ' : 'Harmonics ') + harmonicRange(v.i, v.last)
+    }
+    if (s.band === 'member') {
+      const { i } = stackSelection(m)
+      return m.name + ' · ' + (i ? 'Voice ' + i : 'Root')
     }
     if (s.band === 'mode') return m.name + ' · ' + (modeSelection(m).i + 1)
     if (s.band === 'partial') return 'Partial ' + (partialSelection(m).i + 1)
