@@ -655,6 +655,19 @@ void check_moving_morph() {
   }
 }
 
+void check_pulse_turn() {
+  // the pulse touches zero and turns back. no reset happens, whether
+  // the turn falls on a sample or between two samples.
+  const classic_wave saw({{2}}), fold({{4}});
+  constexpr double step = 1. / 512, slew = 4 * step;
+  for (double t : {-1., -.25, 0., .25, 1.}) {
+    const classic_wave moving({{3 + t * slew, slew}});
+    const double tail = t < 0 ? saw(.5 - t * step, step, 0) : fold(t * step, step, 0);
+    const double expected = 1 + std::abs(t) * slew * (tail - 1);
+    CHECK(std::abs(moving(signal::fraction(t * step), step, 0) - expected) < 1e-10);
+  }
+}
+
 void check_oscillator_spectrum(double charge) {
   // choose a pitch that visits the whole cycle before repeating. only
   // four harmonics fit below nyquist and any other bin is an alias.
@@ -1149,6 +1162,7 @@ void check_harmonic_blocks() {
 void check_sources() {
   check_oscillator_charge();
   check_moving_morph();
+  check_pulse_turn();
   check_oscillator_spectrum(0);
   check_oscillator_spectrum(100);
   check_partial_seek();

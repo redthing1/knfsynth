@@ -54,10 +54,64 @@ class classic_wave {
     return projector ? projector->control(value, i) : value(i);
   }
 
+  static constexpr bool has_jump(unsigned stop) noexcept {
+    return stop == 2 || stop == 3;
+  }
+
+  // a reset predicted on the far side of a stop uses the wrong velocity.
+  // replace only that part of the edge filter, including a turn back.
+  struct crossing {
+    double frame{}, delta{};
+
+    double correction(
+        unsigned i, double pos, double speed, double jump, double slew
+    ) const noexcept {
+      const double time = frame - i;
+      const double reach = edges.radius - std::abs(time);
+      if (reach <= 0 || !edges.local(std::abs(speed)) ||
+          !edges.local(std::abs(speed + delta))) {
+        return 0;
+      }
+
+      // at the stop itself we use the upper segment. the other segment
+      // lies in the past for a rising sweep, in the future for a fall.
+      const double x = signal::fraction(pos + speed * time + .5) - .5;
+      const double other = time ? time : -slew;
+
+      const auto beyond = [&](double v) {
+        const double rate = std::abs(v);
+        if ((x < 0) == (v * other < 0) || std::abs(x) >= rate * reach) {
+          return 0.;
+        }
+        const double distance = std::abs(x) + rate * std::abs(time);
+        return edges.periodic<true>(distance, rate, x < 0 ? -jump : jump);
+      };
+      return beyond(speed + delta) - beyond(speed);
+    }
+  };
+
+  crossing crossing_at(
+      unsigned stop, unsigned first, unsigned last, double slew
+  ) const noexcept {
+    if (!has_jump(stop) || !slew || !modulation.empty()) {
+      return {};
+    }
+
+    const double frame = (stop - shape.start) / shape.step;
+    if (frame <= double(first) - edges.radius || frame >= last + edges.radius) {
+      return {};
+    }
+
+    const ramp width{warp.start + frame * warp.step};
+    const double change = rotation(stop, width).start - rotation(stop - 1, width).start;
+    return {frame, slew * change};
+  }
+
   struct run_context {
     ramp speed;
     unsigned start;
     const projected_cycle::voice* output{};
+    crossing corner{};
   };
 
   struct sweep {
@@ -107,7 +161,7 @@ class classic_wave {
     }
   }
 
-  enum class rate_mode { fixed, moving, modulated };
+  enum class rate_mode { fixed, moving, crossing, modulated };
 
   // a dc term here would detune a downstream fm carrier and change
   // the bias of a driven filter as the edges move.
@@ -121,13 +175,13 @@ class classic_wave {
   void apply(
       std::span<double, n> phase, const run_context& context, const pulse_layer* layer
   ) const noexcept {
-    if constexpr (!shaped && (stop == 2 || stop == 3)) {
+    if constexpr (!shaped && has_jump(stop)) {
       if (charging) {
         return apply<stop, extra, local, mode, true>(phase, context, layer);
       }
     }
 
-    const auto [speed, start, output] = context;
+    const auto [speed, start, output, corner] = context;
     if constexpr (stop == 0 || stop == 4) {
       return curved_wave<stop == 4>::template render<local>(
           phase, std::abs(speed.start), bends.data() + start
@@ -136,6 +190,11 @@ class classic_wave {
 
     constexpr bool fixed_block = mode == rate_mode::fixed && n == std::dynamic_extent;
     if constexpr (fixed_block && !extra) {
+      if constexpr (has_jump(stop)) {
+        if (corner.delta) {
+          return apply<stop, extra, local, rate_mode::crossing, shaped>(phase, context, layer);
+        }
+      }
       if (speed.step) {
         return apply<stop, extra, local, rate_mode::moving, shaped>(phase, context, layer);
       }
@@ -184,7 +243,13 @@ class classic_wave {
       const auto edge = modulated ? movement(rate, modulation[start + i]) : sweep{};
       const auto correct = [&](double pos, double nominal, double jump, double slope = 0) {
         if constexpr (!modulated) {
-          return edges.periodic<local>(pos, std::abs(nominal), jump, slope);
+          const double value = edges.periodic<local>(pos, std::abs(nominal), jump, slope);
+          if constexpr ((mode == rate_mode::crossing || n == 1) && !extra && has_jump(stop)) {
+            if (corner.delta && jump) {
+              return value + corner.correction(start + i, pos, nominal, jump, shape.step);
+            }
+          }
+          return value;
         }
 
         // use relative velocity for the moving edge, including backwards travel.
@@ -231,7 +296,7 @@ class classic_wave {
   void render_stop(
       std::span<double, n> phase, const run_context& context, const pulse_layer* layer = nullptr
   ) const noexcept {
-    const auto [speed, start, output] = context;
+    const auto [speed, start, output, corner] = context;
     const bool sine = stop == 0 && bends[start].width == .5 && !warp.step;
     if ((stop == 4 && speed.step) || (!modulation.empty() && (!sine || output))) {
       if constexpr (stop == 0 || stop == 4) {
@@ -299,12 +364,6 @@ class classic_wave {
   void morph(std::span<double, n> phase, const run_context& context) const noexcept {
     const auto start = context.start;
     const auto lower = points[start].lower;
-    std::array<double, n == std::dynamic_extent ? quantum : n> upper;
-    for (unsigned i = 0; i < phase.size(); ++i) {
-      const auto& p = points[start + i];
-      upper[i] = signal::fraction(phase[i] + p.second);
-      phase[i] = signal::fraction(phase[i] + p.first);
-    }
 
     // keep the taper steady while the sweep fits inside its transition band.
     auto first = context, second = context;
@@ -322,7 +381,24 @@ class classic_wave {
       first.speed.start += amount * drift;
       second.speed.start += amount * (drift - turn.step);
       first.speed.step = second.speed.step = 2 * amount * turn.step * shape.step;
+
+      const unsigned last = start + unsigned(phase.size()) - 1;
+      const double slew = amount * shape.step;
+      first.corner = crossing_at(lower, start, last, -slew);
+      second.corner = crossing_at(lower + 1, start, last, slew);
     }
+
+    if (!points[start].mix) {
+      return tone(lower, phase, first);
+    }
+
+    std::array<double, n == std::dynamic_extent ? quantum : n> upper;
+    for (unsigned i = 0; i < phase.size(); ++i) {
+      const auto& p = points[start + i];
+      upper[i] = signal::fraction(phase[i] + p.second);
+      phase[i] = signal::fraction(phase[i] + p.first);
+    }
+
     tone(lower, phase, first);
     tone(lower + 1, std::span<double, n>(upper.data(), phase.size()), second);
 
@@ -336,7 +412,7 @@ class classic_wave {
     const auto start = context.start;
     const auto& selection = points[start];
     const auto primary = [&] {
-      if (selection.mix) {
+      if (selection.mix || (shape.step && has_jump(selection.lower))) {
         morph(phase, context);
       } else {
         tone(selection.lower, phase, context);
@@ -348,7 +424,8 @@ class classic_wave {
     }
 
     // combine coincident jumps before bandlimiting the plain saw.
-    const bool saw = selection.lower == 2 && !selection.mix && warp.start == .5 && !warp.step;
+    const bool saw =
+        selection.lower == 2 && !selection.mix && !shape.step && warp.start == .5 && !warp.step;
     const pulse_layer overlay{phase, saw ? 2. : 0.};
     if (saw) {
       return render_stop<3, true>(phase, context, &overlay);
