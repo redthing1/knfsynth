@@ -2,14 +2,14 @@ import { inputPorts, openPort, portName } from './ports.js'
 import { menu } from '../fabric/controls.js'
 import { symbol } from '../fabric/symbols.js'
 import { bandName, separated } from '../model/outlets.js'
-import { cmd, row, short, span } from '../fabric/elements.js'
+import { cmd, icon, row, short, span } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { groups } from '../model/groups.js'
 import { afterSources } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { live } from './live.js'
-import { sendAction, sendLink } from './sends.js'
-import { editor, get, partName, part } from './context.js'
+import { sendAction, sendLink, openSender } from './sends.js'
+import { editor, get, partName, part, sendName } from './context.js'
 import { exchangeChoice } from '../model/choices.js'
 import { scoped } from './commands.js'
 import { audibleItem, moduleMenu } from './module_items.js'
@@ -77,6 +77,21 @@ function savedInput(lane, sources) {
   return button
 }
 
+function openMember(owner, { node, band }) {
+  if (owner.sources) openPort(node, band)
+  else open(editor.session.editorFor(node))
+}
+
+export function inputActions(owner, { members, sent }) {
+  const routes = members.map((member) =>
+    cmd('Open ' + (owner.sources ? member.name : partName(member.node)), () =>
+      openMember(owner, member)
+    )
+  )
+  for (const send of sent) routes.push(cmd('From ' + sendName(send), () => openSender(send)))
+  return routes
+}
+
 function groupInput(lane) {
   const owner = groups.parent(editor.session.p, lane)
   const { members, sent, name } = groupSources(owner, lane)
@@ -84,14 +99,24 @@ function groupInput(lane) {
     const saved = groups.savedBands(owner, lane)
     if (saved.length) return savedInput(lane, saved)
   }
-  const edit = short(
-    'Inputs to ' + lane.name,
-    name,
-    () => editGroup(lane),
-    members.length ? 'group-input' : 'group-input sends-only'
-  )
-  if (!members.length && !sent.length) edit.title = owner.sources ? 'Choose sources' : 'Choose parts'
-  return edit
+  const label = 'Inputs to ' + lane.name
+  const edit = () => editGroup(lane)
+  if (!members.length && !sent.length) {
+    const empty = short(label, name, edit, 'group-input sends-only')
+    empty.title = owner.sources ? 'Choose sources' : 'Choose parts'
+    return empty
+  }
+
+  const choices = inputActions(owner, { members, sent })
+  const style = members.length ? 'group-input' : 'group-input sends-only'
+  const jump =
+    choices.length === 1
+      ? short(choices[0].name, name, choices[0].action, style)
+      : menu('Go to input of ' + lane.name, choices, name, style)
+  const change = icon(label, 'down', edit, 'change-input')
+  const link = row('input-link', jump, change)
+  link.dataset.lane = lane.id
+  return link
 }
 
 export function returnInput(lane) {
@@ -115,11 +140,11 @@ export function returnInput(lane) {
 function directInputs(owner = editor.session.p) {
   const parts = inputPorts(owner).filter((port) => !port.output)
   if (!parts.length) return null
-  const buttons = parts.map(({ node: b, name, band }) =>
+  const buttons = parts.map((port) =>
     short(
-      'Open ' + (owner.sources ? name : partName(b)),
-      owner.sources ? name : shortName(b),
-      () => (owner.sources ? openPort(b, band) : open(editor.session.editorFor(b))),
+      'Open ' + (owner.sources ? port.name : partName(port.node)),
+      owner.sources ? port.name : shortName(port.node),
+      () => openMember(owner, port),
       'node-button'
     )
   )

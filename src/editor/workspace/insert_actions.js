@@ -1,4 +1,4 @@
-import { inputPorts, openPort } from './ports.js'
+import { groupSources, inputActions } from './groups.js'
 import { cmd, short } from '../fabric/elements.js'
 import { openCommands } from '../fabric/menu.js'
 import { chain } from '../model/chain.js'
@@ -135,14 +135,7 @@ function laneActions(lane) {
   if (stage.kind === 'groups') {
     list.push(cmd('Edit inputs…', () => editGroup(lane)))
     const owner = groups.parent(s.p, lane)
-    for (const { node: part, name, band } of inputPorts(owner).filter(
-      (port) => port.output === lane.id
-    ))
-      list.push(
-        cmd('Open ' + (part.pad ? get(part.pad).name + ' · ' : '') + name, () =>
-          owner.sources ? openPort(part, band) : open(s.editorFor(part))
-        )
-      )
+    list.push(...inputActions(owner, groupSources(owner, lane)))
     list.push(
       cmd('Remove ' + lane.name + (groups.later(owner, lane) ? '' : ' · route to Direct'), () =>
         edit('Remove ' + lane.name, (p) => {

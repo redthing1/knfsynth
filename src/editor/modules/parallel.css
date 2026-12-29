@@ -462,7 +462,29 @@
   max-width: 100%;
 }
 
-.knf .module-title .group-input {
+.knf .input-link {
+  min-width: 0;
+  max-width: 100%;
+  gap: 1px;
+}
+.knf .input-link .group-input {
+  min-width: 0;
+  border-radius: var(--knf-corner) 0 0 var(--knf-corner);
+}
+.knf .input-link .change-input {
+  flex: none;
+  width: 17px;
+  height: 18px;
+  padding: 0;
+  background: var(--knf-row);
+  color: var(--knf-muted);
+  border-radius: 0 var(--knf-corner) var(--knf-corner) 0;
+}
+.knf .change-input .kf-icon {
+  width: 10px;
+  height: 10px;
+}
+.knf .module-title > :is(.group-input, .input-link) {
   max-width: 35%;
   min-width: 30px;
 }
