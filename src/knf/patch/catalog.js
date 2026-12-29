@@ -519,8 +519,8 @@ const defs = {
     on: toggle,
     ...env,
     wait: ms('Onset', 0, 500),
-    level: db('Level', -5),
-    pan: percent('Pan'),
+    level: { ...db('Part out', -5), hint: 'Part level after inserts' },
+    pan: { ...percent('Pan'), hint: 'Part pan after inserts' },
     gate: choice('Trigger', ['Key down', 'Key up']),
     length: ms('Hold', 0, 1800),
     duration: number('Duration', 100, 25, 400, '%', 300, {

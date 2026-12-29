@@ -201,6 +201,9 @@
 .module > .rotaries .kf-knob {
   width: 100%;
 }
+.knf .rotaries .kf-knob:focus[data-keyboard]::after {
+  bottom: 1px;
+}
 .knf .rotaries .kf-caption {
   line-height: 16px;
   font-size: 11px;
@@ -290,7 +293,7 @@
 .knf .setting[data-drop] .kf-dial::after {
   background: var(--knf-focus);
 }
-.knf .setting.related .kf-caption,
+.knf .setting.related :is(.kf-caption, .kf-number),
 .knf.assigning .setting[data-target] .kf-caption {
   color: var(--knf-pointer);
 }
@@ -1097,14 +1100,14 @@
 .knf .source-tools ~ .module-content .parameters {
   gap: 3px;
 }
-.knf .source-tools ~ .rotaries > :nth-child(1 of :not([hidden])),
-.knf .source-tools ~ .rotaries > .setting[data-knob$='.pan'] {
+.knf .rotaries.with-mix > :nth-child(1 of :not([hidden])),
+.knf .rotaries.with-mix > .setting[data-knob$='.pan'] {
   margin-left: auto;
 }
-.knf .source-tools ~ .rotaries {
+.knf .rotaries.with-mix {
   padding-inline: clamp(2px, 7cqi - 20px, 18px);
 }
-.knf .module.large .source-tools ~ .rotaries {
+.knf .module.large .rotaries.with-mix {
   padding-block: 5px 10px;
   min-height: 71px;
 }

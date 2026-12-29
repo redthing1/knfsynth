@@ -10,6 +10,7 @@ import { oscillatorLines, inputsOf } from '../model/oscillators.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
 import { compactName, editor, get, part, partName, val } from './context.js'
+import { signalControl } from './controls.js'
 import { groupInput } from './groups.js'
 import { sendLink } from './sends.js'
 import { live } from './live.js'
@@ -53,13 +54,12 @@ function shortcut(m, b, band = false, describe = false) {
 const arrow = () => span('connector', '›')
 const linked = (m, b, link = '›') => row('flow-step', span('connector', link), shortcut(m, b))
 
-function outputLevel(b) {
-  return short(
-    'Open ' + b.name + ' level',
-    'Level',
-    () => openField(b.amp.id, 'level'),
-    'node-button'
-  )
+function outputLevel(b, source) {
+  const m = source || b.amp
+  const label = source ? compactName(source) + ' · Direct' : 'Part out'
+  const name = b.name + ' · ' + (source ? label : 'Level after inserts')
+  const button = short(name, label, () => openField(m.id, 'level'), 'node-button')
+  return signalControl(button, m, 'level')
 }
 
 function join(stage) {
@@ -134,22 +134,13 @@ function voices(b, lines, members = b.sources, bands = []) {
   // a connected oscillator may also contribute directly to the sum.
   for (const m of members.filter(direct)) {
     const add = m.to
-      ? row(
-          'flow-step',
-          items.length > 0 && span('connector', '+'),
-          short(
-            b.name + ' · ' + m.name + ' · Direct',
-            m.name + ' · Direct',
-            () => openField(m.id, 'level'),
-            'node-button'
-          )
-        )
+      ? row('flow-step', items.length > 0 && span('connector', '+'), outputLevel(b, m))
       : items.length
         ? linked(m, b, '+')
         : shortcut(m, b)
     items.push(
       live(add, (n) => {
-        n.hidden = !hasLevel(editor.session, m)
+        n.classList.toggle('silent-direct', !hasLevel(editor.session, m))
       })
     )
   }

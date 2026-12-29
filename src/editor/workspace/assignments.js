@@ -87,9 +87,10 @@ export function traceAssignments(root) {
     const [id, key] = address.split('.')
     if (address) {
       const signals = $$('button[data-target="' + address + '"]', root)
-      if (signals.length) {
+      const controls = $$('[data-knob="' + address + '"]', root)
+      if (signals.length || controls.length > 1) {
         for (const button of signals) mark(button)
-        for (const dial of $$('[data-knob="' + address + '"]', root)) mark(dial)
+        for (const control of controls) mark(control)
       }
     }
     const m = get(id)

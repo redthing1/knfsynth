@@ -359,6 +359,10 @@ body {
   max-width: 100%;
   gap: 2px;
 }
+/* keep the handle under the pointer while dragging through silence. */
+.knf .silent-direct:not(:has([data-active])) {
+  display: none;
+}
 .knf .flow-step .node-button {
   max-width: calc(100% - 9px);
 }

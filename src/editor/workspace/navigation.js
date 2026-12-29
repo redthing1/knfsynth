@@ -1,7 +1,7 @@
 import { defs, modulators, shapes } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
-import { targetTypes } from '../model/patch.js'
+import { address, targetTypes } from '../model/patch.js'
 import { get, part, editor } from './context.js'
 import { toggleMap, revealPart, reveal, selected } from './focus.js'
 import { listen } from './listening.js'
@@ -216,7 +216,10 @@ function open(target, detail = false) {
 function openField(id, key) {
   open(id, true)
   const card = $('#editors [data-module="' + id + '"]')
-  card?.showField?.(key)
+  if (!card) return
+  card.showField?.(key)
+  const control = card.querySelector('.kf-edit[data-control="' + address(get(id), key) + '"]')
+  control?.focus({ preventScroll: true })
 }
 
 function highlight(id) {

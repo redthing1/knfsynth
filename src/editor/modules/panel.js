@@ -271,7 +271,7 @@ function toneDials(m, big) {
 function dials(m, big) {
   switch (m.kind) {
     case 'amp':
-      return ['wait', 'pitch', 'level', 'pan']
+      return ['wait', 'pitch', 'pan', ['level', 'Out']]
     case 'sweep':
       return big ? ['cut', 'q', 'morph', 'band', 'key', 'mix'] : ['cut', 'q', 'morph', 'mix']
     case 'rise':
@@ -371,6 +371,7 @@ function modulePanel(m, big = false, tree = false) {
     if (pages && !pages.shared(key)) tone.push(control)
   }
   const bottom = row('rotaries', controls)
+  if (source || m.kind === 'amp') bottom.classList.add('with-mix')
   card.append(mid, bottom)
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
