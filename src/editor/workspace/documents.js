@@ -117,7 +117,6 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     if (editor.host.device) checkDevice(media.inspect(file).patch.device)
     const sound = media.open(file)
     create(sound, 'file')
-    return sound
   }
 
   function activate(entry, side) {
