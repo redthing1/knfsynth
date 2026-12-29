@@ -82,6 +82,13 @@ export function soundingPitch(b, info) {
   return info?.timing?.[b.id]?.pitch ?? 60 + val(b.amp, 'pitch')
 }
 
+export function routeNames(stage) {
+  const names = stage.lanes.map((lane) => lane.name)
+  if (names.some((n) => /^Branch [0-9]+$/.test(n))) return ''
+  const all = names.join(' + ')
+  return all.length <= 28 ? all : names[0] + ' +' + (names.length - 1)
+}
+
 export function compactName(m) {
   if (m.kind === 'wire')
     return compactName(get(m.from)) + ' → ' + (m.to ? compactName(get(m.to)) : '…')

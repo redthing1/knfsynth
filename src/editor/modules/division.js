@@ -154,20 +154,16 @@ export function divider(stage) {
 }
 
 export function branchInput(lane, stage) {
-  const names = () => {
-    const { ports, id } = division(stage)
-    if (!ports) return []
-    const whole = defs.lane.input.options[0]
-    if (id === 'cycles') return [whole, '1 in ' + val(stage, 'every'), 'Rest']
-    return [whole, ...ports]
-  }
-  return splitChoice(
+  const button = splitChoice(
     lane,
     'input',
-    names,
+    () => editor.session.branchInputs(stage),
     (i) => editor.session.update(lane, 'input', i),
     (n, i) => {
       n.dataset.stripe = division(stage) === stripes ? i : ''
     }
   )
+  button.dataset.listen = lane.id
+  button.dataset.band = 'input'
+  return button
 }

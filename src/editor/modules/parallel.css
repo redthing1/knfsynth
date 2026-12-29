@@ -85,7 +85,7 @@
   width: 10px;
   height: 10px;
 }
-.knf .path-chain .split-choice {
+.knf :is(.path-chain, .desk-chain) .split-choice {
   --knf-button: 19px;
   flex: none;
 }
@@ -184,7 +184,7 @@
     gap: 2px;
   }
   .knf .return-strip:has(.split-choice:not([hidden])) .path-name {
-    flex-basis: clamp(42px, 100cqw - 330px, 58px);
+    flex: 0 0 60px;
   }
   .knf .path-chain:has(.split-choice:not([hidden]) + .flow-step) > .add-insert {
     font-size: 0;
@@ -226,7 +226,7 @@
 .knf .path-chain .flow-step:has(.path-fold) .node-button {
   max-width: calc(100% - 33px);
 }
-.knf .path-chain .add-insert.path-gap {
+.knf .kf-btn.add-insert.path-gap {
   flex: none;
   padding: 0;
   min-width: 16px;
@@ -237,15 +237,21 @@
   background: none;
   box-shadow: none;
 }
-.knf .path-chain .add-insert.path-gap:is(:hover, :focus-visible, [aria-expanded='true']) {
+.knf .kf-btn.add-insert.path-gap:is(:hover, :focus-visible, [data-placing]) {
   background: var(--knf-hover);
   color: var(--knf-ink);
 }
-.knf .path-chain .add-insert.path-gap:is(:hover, :focus-visible, [aria-expanded='true'])::before {
+.knf .kf-btn.add-insert.path-gap:is(:hover, :focus-visible, [data-placing])::before {
   content: '+';
 }
-.knf .path-chain .add-insert.path-gap::before {
+.knf .kf-btn.add-insert.path-gap::before {
   content: '›';
+}
+.knf .desk-chain .kf-btn.path-gap,
+.knf .quick-flow .kf-btn.path-gap {
+  margin-inline: -2px;
+  min-width: 14px;
+  width: 14px;
 }
 .knf .path-chain .flow-step .node-button {
   max-width: calc(100% - 16px);
@@ -259,6 +265,10 @@
   color: var(--knf-muted);
   background: var(--knf-grid);
   box-shadow: none;
+}
+.knf .kf-btn.add-insert[data-placing] {
+  color: var(--knf-ink);
+  background: var(--knf-pressed);
 }
 .knf .path-chain .node-button {
   display: inline-flex;
@@ -553,7 +563,7 @@
   color: var(--knf-ink);
   background: color-mix(in srgb, var(--knf-gold) 18%, var(--knf-panel));
 }
-.knf.routing .path-chain .path-gap[data-drop='into']::before {
+.knf.routing .path-gap[data-drop='into']::before {
   content: '+';
 }
 

@@ -8,12 +8,14 @@ import { chainNodes, pathsOf, signalChain } from '../model/patch.js'
 import { hasLevel } from '../model/assignment.js'
 import { oscillatorLines, audioGraph, wireBetween } from '../model/oscillators.js'
 import { linkMode, modOutput, modPath, modTargets, receiving } from './driver.js'
+import { branchInput } from '../modules/division.js'
 import { edge, junction } from '../modules/operators.js'
 import { filterLink } from '../modules/filter/input.js'
-import { compactName, editor, get, part, partName, val } from './context.js'
+import { compactName, editor, get, part, partName, routeNames, val } from './context.js'
 import { signalControl } from './controls.js'
 import { groupInput } from './groups.js'
 import { sendLink } from './sends.js'
+import { insertGap } from './insert_actions.js'
 import { live } from './live.js'
 import { browseChain } from './scroll.js'
 import { open, openField } from './navigation.js'
@@ -22,13 +24,6 @@ function devices(b) {
   const p = editor.session.p
   const fx = chainNodes(b ? signalChain(b) : p.bus).filter((m) => m.kind !== 'lane')
   return b ? [...b.sources.flatMap((m) => [m, ...(m.modFx || [])]), ...fx] : [...fx, p.main]
-}
-
-function routeNames(stage) {
-  const names = stage.lanes.map((lane) => lane.name)
-  if (names.some((n) => /^Branch [0-9]+$/.test(n))) return ''
-  const all = names.join(' + ')
-  return all.length <= 28 ? all : names[0] + ' +' + (names.length - 1)
 }
 
 function shortcut(m, b, band = false, describe = false) {
@@ -87,7 +82,17 @@ function laneLink(lane) {
 // expand only the branch under the player's hand. each return belongs
 // immediately before the next processor in its parent chain.
 function series(list, b, continued = false, path = []) {
+  if (!list.length) return []
   const [edge, ...inner] = path
+  const p = editor.session.p
+  // mod taps and returns can start midway through the underlying chain.
+  const first = chain.locate(p, list[0])
+  const owner = first?.through.at(-1)?.lane || b
+  const before = (m, i) => {
+    if (m.kind === 'groups') return arrow()
+    if (m.kind === 'main') return insertGap(null, p.bus.length, m)
+    return insertGap(owner, first.index + i, m, first.source)
+  }
   return list.flatMap((m, i) => {
     const current = edge?.stage === m
     const button = shortcut(m, b, false, !current)
@@ -96,15 +101,27 @@ function series(list, b, continued = false, path = []) {
       !b &&
       !m.lanes.some((lane) => groups.members(editor.session.p, lane).length)
     const node =
-      continued || i ? row('flow-step', copy ? span('connector', '+') : arrow(), button) : button
+      continued || i
+        ? row('flow-step', copy ? span('connector', '+') : before(m, i), button)
+        : button
     if (!current) return node
     const { lane } = edge
     if (lane === m) {
       const back = short('Back to ' + m.name, '↻', () => open(m.id), 'flat join')
       return [node, ...series(lane.fx, b, true, inner), back]
     }
-    return [node, laneLink(lane), ...series(lane.fx, b, true, inner), join(m)]
+    return [
+      node,
+      laneLink(lane),
+      m.kind === 'parallel' && branchInput(lane, m),
+      ...lanePath(lane, b, inner),
+      join(m)
+    ]
   })
+}
+
+function lanePath(lane, b, inner) {
+  return [...series(lane.fx, b, true, inner), insertGap(lane, lane.fx.length)]
 }
 
 function drive(b, from, to, shared = null) {
@@ -264,7 +281,7 @@ function destination(b, expanded) {
     if (lane) link.dataset.lane = lane.id
     else link.dataset.listen = b.id
     nodes.push(arrow(), link)
-    if (expanded && lane) nodes.push(...series(lane.fx, null, true), join(mixer))
+    if (expanded && lane) nodes.push(...lanePath(lane, null), join(mixer))
   }
   if (!expanded) return nodes
 
@@ -310,7 +327,7 @@ function outputs(path = [], send) {
       input,
       arrow(),
       laneLink(lane),
-      series(lane.fx, null, true, path.slice(1)),
+      lanePath(lane, null, path.slice(1)),
       join(stage),
       series(rest, null, true)
     )
@@ -342,7 +359,7 @@ function focusPath(b, id) {
         )
       )
     strip.append(...dry(b, oscillatorLines(b, source), source, path))
-    if (b.fx.length) strip.append(arrow(), outputLevel(b))
+    if (b.fx.length) strip.append(insertGap(b, signalChain(b).length), outputLevel(b))
     strip.append(destination(b, true), ...sends(b))
   } else strip.append(...outputs(path, target.kind === 'feed' ? target : null))
   return browseChain(strip)

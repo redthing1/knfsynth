@@ -925,6 +925,9 @@ body {
 .module-picker .fx-fork > *::after {
   right: -10px;
 }
+.module-picker .fx-fork .fx-neighbour {
+  max-width: min(34vw, 140px);
+}
 .module-picker .fx-added {
   color: var(--knf-signal);
 }

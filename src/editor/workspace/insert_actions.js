@@ -47,7 +47,7 @@ function insertButton(owner, { name, index, text, band, source, pin } = {}) {
     (branch ? 'Add branch to ' + owner.name : 'Insert into ' + (owner?.name || 'shared output'))
   const caption = text || (branch ? '+ Branch' : '+ FX')
   const place = { owner, index, band, source, pin }
-  const show = (anchor) => chooseFx(anchor, place, parent, room, newPath)
+  const show = (anchor) => chooseFx(anchor, place, parent, room)
   const button = pickerButton(label, caption, show, 'key add-insert')
   if (branch) button.dataset.newLane = owner.id
   if (index != null || (!branch && !parent?.sources.includes(owner))) {
@@ -57,6 +57,19 @@ function insertButton(owner, { name, index, text, band, source, pin } = {}) {
     button.dataset.owner = owner?.id || ''
   }
   return limit(button, room + Number(branch))
+}
+
+// an arrow, a drop target and a listening point all refer to the same gap.
+export function insertGap(owner, index, next, source) {
+  const path = source ? source.name + ' · Mod FX' : owner?.name || 'Shared'
+  const action = next ? 'Insert before ' + next.name : 'Insert at end'
+  const name = action + ' on ' + path + ' · M to listen'
+  const gap = insertButton(owner, { index, name, text: '›', source })
+  gap.classList.add('path-gap')
+  gap.replaceChildren()
+  gap.dataset.listen = (next || owner).id
+  if (next) gap.dataset.band = 'input'
+  return gap
 }
 
 export function modInsert(source, { text = '+ Mod FX', index, plug } = {}) {
@@ -72,12 +85,6 @@ export function modInsert(source, { text = '+ Mod FX', index, plug } = {}) {
 export function bandEffect(m, name) {
   const lane = groups.bandTarget(part(m.id), m)
   return insertButton(lane || m, { band: !lane, name: 'Process ' + name + ' before amp' })
-}
-
-function newPath(stage) {
-  edit('Add dry branch', (p) =>
-    editor.session.localize(chain.branch(p, stage), part(stage.id)?.pad, p)
-  )
 }
 
 function addPathButton(stage) {
@@ -160,15 +167,13 @@ function placementActions(node, place, room) {
   const owner = through.at(-1)?.lane || part
   const gap = (name, at) =>
     cmd(name + '…', (anchor) =>
-      chooseFx(anchor, { owner, source: place.source, index: at }, part, room, newPath)
+      chooseFx(anchor, { owner, source: place.source, index: at }, part, room)
     )
   const add = []
   if (room) {
     add.push(gap('Insert before', index), gap('Insert after', index + 1))
     if (node.kind === 'parallel')
-      add.push(
-        cmd('Add branch…', (anchor) => chooseFx(anchor, { owner: node }, part, room - 1, newPath))
-      )
+      add.push(cmd('Add branch…', (anchor) => chooseFx(anchor, { owner: node }, part, room - 1)))
   }
   if (place.source || node.kind === 'amp' || room < chain.splitSlots) return add
   if (!chain.isMixer(node)) {

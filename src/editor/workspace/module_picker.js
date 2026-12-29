@@ -50,7 +50,8 @@ export function effectList(name, describe) {
     for (const item of items) if (item.trial) item.trial.loop = loop
 
     const columns = Math.min(3, Math.ceil(items.length / 11))
-    const selected = next || items.find((o) => o.current) || items[0]
+    const previous = pointed?.effect && items.find((o) => o.effect === pointed.effect)
+    const selected = next || items.find((o) => o.current) || previous || items[0]
     entries(list, name, items, { columns, visit, focus: items.indexOf(selected) })
     visit(selected)
     if (next?.trial) next.trial.play()
@@ -67,8 +68,9 @@ export function showPicker(anchor, name, header, list) {
   const picker = div('module-picker', header, list)
   picker.fitMenu = list.fitMenu
   const initial = list.querySelector('[tabindex="0"]')
-  popup(anchor, name, picker)
+  const dialog = popup(anchor, name, picker)
   initial.focus()
+  return dialog
 }
 
 export function pickerButton(label, text, open, style) {

@@ -11,7 +11,7 @@ import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
 import { level, power, toggle } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
-import { insertButton, addPathButton, laneActions } from '../workspace/insert_actions.js'
+import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
 import { live, motion } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
@@ -95,18 +95,6 @@ function processor(m, b) {
   return n
 }
 
-function before(lane, index) {
-  const m = lane.fx[index]
-  const gap = insertButton(lane, {
-    index,
-    name: 'Insert before ' + m.name + ' on ' + lane.name,
-    text: '›'
-  })
-  gap.classList.add('path-gap')
-  gap.replaceChildren()
-  return gap
-}
-
 function continuation(stage) {
   const join = short(
     'Back to ' + stage.name,
@@ -142,7 +130,7 @@ function branch(lane, stage, tools) {
   }
 
   for (const [index, m] of lane.fx.entries()) {
-    const next = row('flow-step', before(lane, index), processor(m, b))
+    const next = row('flow-step', insertGap(lane, index, m), processor(m, b))
     steps.append(next)
     if (!tools || !chain.isMixer(m)) continue
 
@@ -205,6 +193,7 @@ function connection(place, input) {
       'node-button'
     )
     link.dataset.listen = lane.id
+    if (input) link.dataset.band = 'input'
     return link
   }
   if (!b) return input ? span('straight', 'Dry sum') : shortcut(editor.session.p.main)
