@@ -163,6 +163,7 @@
     "fastLane": { "category": "Industrial", "style": "Cyberpunk", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "glassJaw": { "category": "Industrial", "style": "Cyberpunk", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "stampede": { "category": "Industrial", "style": "EBM", "pad": "n5", "dock": "Pattern", "velocity": 112 },
+    "nihilo": { "category": "Industrial", "style": "EBM", "pad": "n11", "dock": "Pattern", "velocity": 112 },
     "switchyard": { "category": "Industrial", "style": "Machine Funk", "pad": "n9", "dock": "Pattern", "velocity": 112 },
     "blackIce": { "category": "Industrial", "style": "Hardcore", "pad": "n10", "dock": "Pattern", "velocity": 112 },
     "blueHour": { "category": "Jazz & Pop", "style": "Jazz", "pad": "n8", "dock": "Pattern", "velocity": 112 },
