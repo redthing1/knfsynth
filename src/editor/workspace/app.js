@@ -232,7 +232,7 @@ function listen() {
       const row = e.target.closest('[data-module],[data-feed],[data-lane]')?.dataset
       const id = row?.feed || row?.lane || row?.module
       if (id && (audioTypes.has(get(id)?.kind) || editor.view.together?.ids.includes(id)))
-        highlight(id)
+        highlight(id, e.target.closest('[data-paths]'))
     },
     true
   )

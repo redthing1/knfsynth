@@ -43,7 +43,9 @@ export function browseChain(content) {
 // mixer preserve its active row, even if the title scrolls out of view.
 function showEditor(node, region) {
   if (!node || !region) return
-  const active = node.querySelector('.return-strip.current,.feed-strip.current')
+  // a nested split starts on its parent lane, above its own returns.
+  const panel = node.closest('[data-paths]') || node
+  const active = panel.querySelector('.return-strip.current,.feed-strip.current')
   const tree = (active || node).closest('[data-paths]')
   if (tree) {
     into(active || node, tree)

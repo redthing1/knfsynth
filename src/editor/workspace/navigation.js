@@ -308,7 +308,7 @@ function openField(id, key, detail = true) {
   control?.focus({ preventScroll: true })
 }
 
-function highlight(id) {
+function highlight(id, heldPaths) {
   if (id === editor.view.focus) return
   followGroupMember(id)
   editor.view.focus = id
@@ -317,7 +317,7 @@ function highlight(id) {
     editor.redraw.context()
     refresh()
   }
-  selected()
+  selected(heldPaths)
   revealPart()
 }
 

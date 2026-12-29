@@ -216,6 +216,24 @@ test('a silent branch is audible before its fader without touching the running m
   assert.deepEqual(s.p, prior)
 })
 
+test('headphones stay on the edited path while auditioning inserts', () => {
+  const s = sound('init')
+  const outer = insertChoice(s, s.group[0], 'parallel').commit().lanes[0]
+  const [left, right] = insertChoice(s, outer, 'parallel').commit().lanes
+  const trial = (lane) => insertChoice(s, lane, 'ladder').hear().monitor
+
+  s.monitor = left.id
+  assert.equal(trial(left), left.id)
+  assert.equal(trial(right), undefined)
+  assert.equal(trial(outer), undefined)
+
+  s.monitor = outer.id
+  assert.equal(trial(left), outer.id)
+  left.level = 0
+  assert.equal(trial(left), left.id)
+  assert.equal(s.monitor, outer.id)
+})
+
 test('audition follows the innermost silent return through a bypassed mixer', () => {
   const s = sound('init')
   const main = insertChoice(s, s.group[0], 'parallel').commit()
@@ -335,6 +353,16 @@ test('effect paths follow the selected processor and surface immediately after e
   const filter = choice.commit()
   assert.deepEqual(part.fx, [split, filter, tail])
   assert.deepEqual(s.p, preview.patch)
+})
+
+test('the proposed branch name accounts for returns in other splits', () => {
+  const s = sound('init')
+  const split = insertChoice(s, s.group[0], 'parallel').commit()
+  const nested = insertChoice(s, split.lanes[0], 'parallel').commit()
+  const name = chain.branchName(s.p, split)
+  assert.ok(!nested.lanes.some((lane) => lane.name === name))
+  insertChoice(s, split, 'filter').commit()
+  assert.equal(split.lanes.at(-1).name, name)
 })
 
 test('move a processor inside a nested branch and return through either join', () => {

@@ -150,9 +150,13 @@ function fits(p, target, node, move) {
   return !(move && needs.driven) && accepts(target, room, needs)
 }
 
-function addPath(p, stage, name = '', level = 0) {
+function branchName(p, stage, name) {
   const order = stage.lanes.length + 1
-  const label = unique(chainNodes(locate(p, stage).root), name || 'Branch ' + order)
+  return unique(chainNodes(locate(p, stage).root), name || 'Branch ' + order)
+}
+
+function addPath(p, stage, name = '', level = 0) {
+  const label = branchName(p, stage, name)
   const lane = create('lane', uid(p), label, { level })
   stage.lanes.push(lane)
   return lane
@@ -299,6 +303,7 @@ export const chain = {
   fits,
   addPath,
   branch,
+  branchName,
   branchLevel,
   equalLevel,
   split,

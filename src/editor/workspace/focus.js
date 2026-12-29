@@ -38,7 +38,7 @@ function revealRoute(through, focus) {
   if (changed) requestAnimationFrame(() => $('#editors .board')?.fit())
 }
 
-function selected() {
+function selected(heldPaths) {
   const { view: v, session: s } = editor
   if (!v) return
   // a send or lane owns focus inside its mixer. keep that exact row
@@ -59,8 +59,11 @@ function selected() {
       immediate && row.dataset.lane === immediate && row.querySelector('[data-jump="' + id + '"]')
     const current = row.dataset.feed === v.focus || row.dataset.lane === v.focus || !!hit
     row.classList.toggle('current', current)
-    if (hit || (current && !row.classList.contains('continued')))
-      into(row, row.closest('[data-paths]'))
+    if (hit || (current && !row.classList.contains('continued'))) {
+      // the lane header may be far above the control under the pointer.
+      const paths = row.closest('[data-paths]')
+      if (paths !== heldPaths) into(row, paths)
+    }
   }
   for (const n of $$('[data-keep]')) pressed(n, v.kept.includes(n.dataset.keep))
   for (const n of $$('[data-jump]')) {

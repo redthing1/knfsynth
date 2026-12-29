@@ -259,7 +259,7 @@ export function chooseFx(anchor, place, part, room, newPath) {
     const name = loop ? owner.name + ' › ' + loop : owner?.name || 'Shared'
     const ends = neighbours(place, part)
     const newBranch = owner?.kind === 'parallel'
-    const type = newBranch ? 'Branch ' + (owner.lanes.length + 1) : parallel ? 'Dry + FX' : 'FX'
+    const type = newBranch ? chain.branchName(p, owner) : parallel ? 'Dry + FX' : 'FX'
     const description = [ends[0], type, ends[1]].join(' › ')
     const target = { ...place, name: name + ' · ' + description }
     options = effects(target, part, room, newPath)

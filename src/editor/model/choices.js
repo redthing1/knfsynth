@@ -8,8 +8,8 @@ import { canFeed, canFollow, inputSettings } from './oscillators.js'
 import { validate } from './material.js'
 import { addTone, pasteInsert, pasteSource } from './transfer.js'
 
-// listen before the nearest muted return. this keeps the rest of the
-// audible path intact, including any processors that follow the edit.
+// keep a latched return in headphones if the candidate feeds it.
+// a muted branch farther inside still needs its own pre-level tap.
 function destination(s, target) {
   if (!target || (target.kind !== 'lane' && !chain.isInsert(target))) return {}
   const path = chain.path(s.p, target)
@@ -17,7 +17,11 @@ function destination(s, target) {
   const before = path.findLast(
     ({ lane, stage }) =>
       lane !== stage &&
-      (!s.val(lane, 'on') || !s.val(lane, 'level') || !s.val(stage, 'on') || !s.val(stage, 'mix'))
+      (lane.id === s.monitor ||
+        !s.val(lane, 'on') ||
+        !s.val(lane, 'level') ||
+        !s.val(stage, 'on') ||
+        !s.val(stage, 'mix'))
   )?.lane
   return { group, before }
 }
