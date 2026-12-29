@@ -75,7 +75,7 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     if (editor.host.device && editor.host.device !== device) throw Error('Open in KNF ' + device)
   }
 
-  function load(key, document, side) {
+  function load(key, document, side, layout) {
     if (editor.current?.key === key && !document) return
     const device = document?.patch.device ?? slots.get(key)?.s.p.device ?? library.get(key)?.device
     checkDevice(device)
@@ -96,8 +96,8 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     }
     editor.current = next
     editor.session.monitor = ''
-    if (document?.view)
-      editor.layout = recall.apply(editor.session, editor.view, document.view) || editor.layout
+    const saved = document?.view && recall.apply(editor.session, editor.view, document.view)
+    editor.layout = layout || saved || editor.layout
     last[editor.session.p.device] = key
     draw()
     editor.audio.program(editor.session.p, editor.session.solo, { restart: true })
@@ -140,10 +140,10 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
   function go(slug = '', view = '', side) {
     const key = [...library.keys()].find((name) => name.toLowerCase() === slug) || slug
     const layout = views.find((n) => n.toLowerCase() === view)
-    if (layout) editor.layout = layout
     const slot = slots.get(key)
-    if (!slot) return load(library.has(key) ? key : defaultPresets.Voice, undefined, side)
+    if (!slot) return load(library.has(key) ? key : defaultPresets.Voice, undefined, side, layout)
 
+    if (layout) editor.layout = layout
     const target = side ?? slot.home
     // select before loading so the host only receives the requested sound.
     if (editor.current === slot && slot.s.active === target) return draw()

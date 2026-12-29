@@ -363,6 +363,21 @@ test('making space for an editor in a short window keeps the saved dock preferen
   a.equal(ui.folded, true)
 })
 
+test('Parallax opens in Rack with Motion and respects an explicit layout link', () => {
+  const ui = workspace()
+  ui.documents.go('relay', 'desk')
+  a.equal(ui.view.aux, 'Repeat')
+  ui.documents.load('parallax')
+  a.equal(ui.layout, 'Rack')
+  a.equal(ui.view.aux, 'Motion')
+  a.ok(recall.panels(ui.session).includes('Repeat'))
+
+  const linked = workspace()
+  linked.documents.go('parallax', 'time')
+  a.equal(linked.layout, 'Time')
+  a.equal(linked.view.aux, 'Motion')
+})
+
 test('opening a comparison link starts on the requested side and keeps edits in this session', () => {
   const ui = workspace()
   ui.documents.go('ripple', 'desk', 1)
