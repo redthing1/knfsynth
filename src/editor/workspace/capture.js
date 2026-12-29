@@ -7,13 +7,14 @@ import {
   cutTake,
   takePart,
   tablePart,
+  cyclePart,
   bodyPart,
   fieldPart,
   selectedCut,
   takeTarget,
   replaceMaterial
 } from '../model/capture.js'
-import { readPeriod } from '../model/wavetable.js'
+import { limitEnergy, readPeriod } from '../model/wavetable.js'
 import { newPart } from './build.js'
 import { chooseTone } from './imprint_picker.js'
 import { get, editor, clipboard } from './context.js'
@@ -28,6 +29,20 @@ export function captureKey(key) {
 
 export function fromCut(m) {
   return cmd('From cut…', (anchor) => useTake(anchor, m))
+}
+
+export function fromCycle(visible, { level, pan }, transpose) {
+  // the note can change or end before the player chooses a command.
+  const samples = Array.from(visible)
+  limitEnergy(samples)
+  const frame = { samples, level, pan, transpose }
+  return [
+    cmd('Copy frame', () => {
+      clipboard.cycle = samples
+      say('Copied frame')
+    }),
+    apply('Add as Wavetable', frame, () => newPart((s) => cyclePart(s, frame)))
+  ]
 }
 
 function used(take) {

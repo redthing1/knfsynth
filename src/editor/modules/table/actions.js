@@ -179,14 +179,13 @@ export function frameActions(m) {
       clipboard.cycle = samples.slice()
     })
   ]
-  if (clipboard.cycle)
-    commands.push(
-      cmd(
-        'Paste frame' +
-          (samples.length === clipboard.cycle.length ? '' : ' · fit to ' + samples.length),
-        () => transform(m, (dest) => fitCycle(clipboard.cycle, dest.length))
-      )
-    )
+  if (clipboard.cycle) {
+    const fit = clipboard.cycle.length === samples.length ? '' : ' · fit to ' + samples.length
+    const pasted = () => fitCycle(clipboard.cycle, samples.length)
+    commands.push(cmd('Paste frame' + fit, () => transform(m, pasted)))
+    const at = insertion(m)
+    if (at >= 0) commands.push(cmd('Paste as new frame' + fit, () => add(m, at, pasted())))
+  }
   commands.push(cmd('Load single cycle…', () => loadCycle(m), 'folder'))
   const copyAt = insertAt(frames, frames[i].at)
   if (copyAt >= 0 && room(m)) commands.push(cmd('Duplicate frame', () => add(m, copyAt, samples)))

@@ -85,7 +85,11 @@ export function contextMenus(root) {
     if (!editor.session || editor.session.pending || target.closest('dialog')) return
     const plot = point && target.closest('.plot')
     const plotted = plot?.fieldAt?.(point)
-    if (plotted) return valueMenu(plot, parameterActions(plotted), point, plotted)
+    if (plotted) {
+      const actions = parameterActions(plotted)
+      if (plot.plotActions) actions.push(...plot.plotActions())
+      return valueMenu(plot, actions, point, plotted)
+    }
     const control =
       target.closest('[data-control]') ??
       target.closest('.setting')?.querySelector('[data-control]')

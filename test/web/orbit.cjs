@@ -3,6 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
 const { play } = require('./support/stereo.cjs')
+const { cyclePart } = require('../../src/editor/model/capture.js')
 const { build } = require('../../src/editor/model/create.js')
 const { addPart, route } = require('../../src/editor/model/compose.js')
 const { media, sampleExtent } = require('../../src/editor/model/material.js')
@@ -49,6 +50,54 @@ test('Orbit shows the sounding window and the played cycle in either direction',
       assert.ok(Math.abs(heard.info().cursor[m.id] - centre) < 1e-6)
     }
   }
+})
+
+test('An Orbit frame keeps the sounding pitch and level in an independent table', () => {
+  const s = new Session(
+    sample({
+      root: 69,
+      track: 0,
+      pitch: -3,
+      cents: 1200 * Math.log2(375 / 440) + 300,
+      level: 62,
+      pan: -29,
+      start: 85,
+      end: 11,
+      seek: 38
+    }).p
+  )
+  const original = s.p.parts[0]
+  const m = original.sources[0]
+  const key = math.hz(48)
+  const view = math.orbit(m, media.frames.get(m.asset.id), key, 48000)
+  const frame = {
+    samples: Array.from(view.cycle.subarray(0, -1)),
+    transpose: 12 * Math.log2(view.hz / key),
+    level: m.level,
+    pan: m.pan
+  }
+  const b = s.edit('Layer', () => cyclePart(s, frame))
+  const t = b.sources[0]
+  assert.ok(Math.abs(math.tuned(t, key) - view.hz) < 1e-8)
+  assert.equal(t.width, 0)
+  assert.equal(t.asset, undefined)
+  assert.equal(t.cycles.rows[0].frames.length, 1)
+  assert.equal(m.clock, orbitRead)
+
+  // listen at both sources with the same amplitude envelope after reopening.
+  const p = media.open(media.pack(s.p)).patch
+  p.parts[1].amp.a = p.parts[0].amp.a
+  p.parts[1].amp.s = p.parts[0].amp.s
+  const orbit = play(p, m)(1024)
+  const table = play(p, t)(1024)
+  for (const lane of ['samples', 'right']) {
+    const expected = orbit[lane].slice(256)
+    assert.ok(Math.max(...expected) > 0.0001)
+    assert.ok(expected.every((x, i) => Math.abs(x - table[lane][i + 256]) < 0.00001))
+  }
+  s.undo()
+  assert.equal(s.p.parts.length, 1)
+  assert.equal(s.p.parts[0].sources[0].asset.id, m.asset.id)
 })
 
 test('Orbit can use the last two samples or a single silent location', () => {

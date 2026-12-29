@@ -1,4 +1,5 @@
 import { defs, grainRead, orbitRead, shapes } from '../../knf/patch/catalog.js'
+import { gridOf } from '../../knf/patch/cycles.js'
 import { clamp, write } from './patch.js'
 import { media } from './material.js'
 import { addPart, insert } from './compose.js'
@@ -99,6 +100,19 @@ export function selectedCut(s, m) {
 export function tablePart(s, take) {
   const source = extractTable(take)
   return addPart(s.p, 'table', 'Wavetable', s.pad, { ...source, level: 42 })
+}
+
+// a new table follows the keyboard from the pitch of the captured note.
+export function cyclePart(s, { samples, transpose, level, pan }) {
+  const whole = Math.round(transpose)
+  const pitch = clamp(whole, defs.table.pitch.min, defs.table.pitch.max)
+  const cents = 100 * (transpose - whole)
+  const ratio = 2 ** ((whole - pitch) / 12)
+  if (ratio < defs.table.ratio.min || ratio > defs.table.ratio.max)
+    throw Error('Play a note closer to the sample root')
+  const cycles = gridOf([{ at: 0, samples }])
+  const tone = { cycles, pitch, cents, ratio, width: 0, level, pan }
+  return addPart(s.p, 'table', 'Wavetable', s.pad, tone)
 }
 
 export function fieldPart(s, take) {
