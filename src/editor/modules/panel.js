@@ -169,7 +169,7 @@ function cap(m, big, pages, homePath) {
   if (m.kind === 'amp') n.append(choice(m, 'gate', { arrows: false }))
   if (m.kind === 'echo') n.append(beatMenu(m))
   if (m.kind === 'body') n.append(pages.tab)
-  if (['drive', 'compressor', 'chorus'].includes(m.kind))
+  if (['drive', 'compressor', 'chorus', 'transpose'].includes(m.kind))
     n.append(choice(m, 'type', { arrows: false }))
   if (!chain.isMixer(m)) n.append(tap(m))
   if (!editor.view.together && (editor.layout === 'Rack' || editor.layout === 'Ranges')) {
@@ -306,6 +306,8 @@ function dials(m, big) {
       return ['rate', 'depth', 'spread', 'mix']
     case 'shifter':
       return ['shift', 'spread', 'feedback', 'mix']
+    case 'transpose':
+      return ['tune', 'time', 'blur', 'mix']
     case 'echo':
       return ['time', 'feedback', 'tone', 'width', 'mix']
   }

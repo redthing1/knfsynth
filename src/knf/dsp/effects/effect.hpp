@@ -23,6 +23,7 @@ class lift;
 class delay;
 class room;
 class shifter;
+class pitch_shift;
 class string_state;
 
 struct return_peaks {
@@ -93,6 +94,7 @@ class effect {
       lift,
       delay,
       shifter,
+      pitch_shift,
       room>
       states;
 

@@ -3,11 +3,6 @@
 
 namespace knf::dsp {
 
-double noise_random::next() noexcept {
-  bits = bits * 1664525u + 1013904223u;
-  return std::int32_t(bits) / 2147483648.;
-}
-
 void noise_source::render(
     const control_values& m, const render_slice& slice, sample_block& out
 ) noexcept {

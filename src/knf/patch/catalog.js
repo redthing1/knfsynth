@@ -749,6 +749,14 @@ const defs = {
     feedback: number('Feedback', 0, -70, 70, '%', 100, { digits: 1 }),
     mix: range('Mix', 40)
   },
+  transpose: {
+    on: toggle,
+    type: choice('Direction', ['Forward', 'Reverse']),
+    tune: { ...transpose('Interval', 24), initial: 12, excursion: () => 7 },
+    time: time('Window', 60, 120, 18),
+    blur: { ...range('Blur'), hint: 'Scatter the slice positions' },
+    mix: range('Mix', 40)
+  },
   chorus: {
     on: toggle,
     type: choice('Voices', ['Single', 'Trio'], 1),
@@ -871,6 +879,7 @@ const labels = {
   compressor: 'Compressor',
   lift: 'Lift',
   shifter: 'Frequency Shifter',
+  transpose: 'Pitch Shifter',
   chorus: 'Chorus',
   room: 'Room',
   parallel: 'Parallel',
@@ -1044,7 +1053,8 @@ const effectTaps = {
   chorus: ['wet'],
   echo: ['wet', 'repeats'],
   room: ['wet'],
-  shifter: ['wet']
+  shifter: ['wet'],
+  transpose: ['wet']
 }
 const stereoEffects = Object.keys(effectTaps)
 const sharedEffects = stereoEffects.filter((kind) => !voiceEffects.includes(kind))

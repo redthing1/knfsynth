@@ -5,6 +5,7 @@
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/lift.hpp"
+#include "knf/dsp/effects/pitch_shift.hpp"
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/shifter.hpp"
@@ -103,6 +104,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<room>(count);
   } else if (kind == module_kind::shifter) {
     states.prepare<shifter>(count);
+  } else if (kind == module_kind::transpose) {
+    states.prepare<pitch_shift>(count);
   } else if (kind == module_kind::string) {
     states.prepare<string_state>(count);
   } else if (kind == module_kind::body) {

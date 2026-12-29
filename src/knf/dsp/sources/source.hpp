@@ -2,6 +2,7 @@
 
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
+#include "knf/dsp/random.hpp"
 #include "knf/dsp/sources/contact.hpp"
 #include "knf/dsp/sources/oscillator.hpp"
 #include "knf/dsp/sources/table_reader.hpp"
@@ -58,11 +59,6 @@ struct source_input {
 
   void clear(unsigned n) noexcept;
   void add(const source_output&, const control_values&, const render_slice&) noexcept;
-};
-
-struct noise_random {
-  std::uint32_t seed{}, bits{};
-  double next() noexcept;
 };
 
 struct noise_source {

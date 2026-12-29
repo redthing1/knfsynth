@@ -519,6 +519,29 @@
   left: auto;
   pointer-events: none;
 }
+.plot.interval {
+  --grid-x: 100%;
+  --grid-y: 100%;
+}
+.plot.interval .multiple {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 570;
+  color: var(--knf-muted);
+  pointer-events: none;
+}
+.plot.interval .node.delay {
+  background: var(--knf-blue);
+}
+.plot.interval .legend {
+  top: 0;
+  left: 3px;
+  bottom: auto;
+  pointer-events: none;
+}
 .plot .legend {
   position: absolute;
   bottom: 0;

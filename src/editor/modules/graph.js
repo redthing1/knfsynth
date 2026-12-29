@@ -13,6 +13,7 @@ import { transfer } from './drive.js'
 import { delayPlot } from './delay.js'
 import { chorus } from './chorus.js'
 import { shifter } from './shifter.js'
+import { transpose } from './transpose.js'
 import { stringBody } from './string.js'
 import { resonator } from './resonator/modes.js'
 import { room } from './room.js'
@@ -184,6 +185,7 @@ function chart(m) {
     map: mapping,
     chorus,
     shifter,
+    transpose,
     room,
     echo: delayPlot
   }[m.kind](m)

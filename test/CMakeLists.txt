@@ -30,6 +30,7 @@ add_executable(knf_test
   knf/compressor.cpp
   knf/lift.cpp
   knf/delay.cpp
+  knf/pitch_shift.cpp
   knf/follower.cpp
   knf/room.cpp
   knf/shifter.cpp
