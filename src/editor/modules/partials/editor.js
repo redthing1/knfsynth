@@ -27,6 +27,7 @@ import { fieldIndex, selectFrame, fieldControls, fieldTime, scanDials } from '..
 import { barGraph } from './bars.js'
 import { partialCurve } from './curve.js'
 import { group } from './group.js'
+import { stereo } from './stereo.js'
 import { staggerHandles } from './playback.js'
 import { spectrumPlot, preview, levelCurve } from './overview.js'
 import { regionControls } from './region.js'
@@ -126,7 +127,7 @@ export function bankEditor(m) {
     n > 1 ? bank.modes : bank.modes.filter((k) => k !== 'Curves'),
     v.mode,
     (mode) => {
-      const rebuild = [v.mode, mode].some((k) => k === 'Curves' || k === 'Ring')
+      const rebuild = [v.mode, mode].some((k) => ['Group', 'Curves', 'Ring'].includes(k))
       v.mode = mode
       if (rebuild) editor.redraw.editors()
       else refresh()
@@ -149,11 +150,12 @@ export function bankEditor(m) {
     enabled
   )
   const band = !!val(m, 'window')
+  const plot = v.mode === 'Curves' ? curves(m) : barGraph(m)
   const chart = panel(
     'bank-top',
     header,
     band && regionControls(m),
-    v.mode === 'Curves' ? curves(m) : barGraph(m),
+    v.mode === 'Group' ? div('partial-group', plot, stereo(m)) : plot,
     inspect
   )
   const controls = scanDials(m)

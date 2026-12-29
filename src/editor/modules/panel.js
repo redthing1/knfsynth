@@ -31,7 +31,7 @@ import { clamp } from '../model/patch.js'
 import { scoped } from '../workspace/commands.js'
 import { moduleActions } from '../workspace/actions.js'
 import { moduleMenu, exchangeItems } from '../workspace/module_items.js'
-import { frame, part, val, editor } from '../workspace/context.js'
+import { frame, part, val, editor, partialSelection } from '../workspace/context.js'
 import { knob, number, choice, power, segments, pair } from '../workspace/controls.js'
 import { tap } from '../workspace/listening.js'
 import { namedStops } from '../workspace/stops.js'
@@ -416,7 +416,10 @@ function modulePanel(m, big = false, tree = false) {
   if (mid.showField) card.showField = mid.showField
   if (m.kind === 'bank')
     card.showField = (key) => {
-      if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)
+      if (key === 'firstPan' || key === 'lastPan') {
+        partialSelection(m, true).mode = 'Group'
+        openDrawing(m)
+      } else if (['window', 'centre', 'radius', 'tracking', 'life'].includes(key)) openDrawing(m)
     }
   if (pages) pages.mount(card, mid, bottom, tone)
   return card

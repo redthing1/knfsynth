@@ -2,13 +2,14 @@ import { math } from '../../../host/wasm/module.js'
 import { row, short } from '../../fabric/elements.js'
 import { canvas, curve } from '../../fabric/plot.js'
 import { clamp } from '../../model/patch.js'
-import { editor, val, part, signal } from '../../workspace/context.js'
+import { val } from '../../workspace/context.js'
 import { bandRoute } from '../../workspace/groups.js'
 import { listenAcross } from '../../workspace/listen_path.js'
 import { tap } from '../../workspace/listening.js'
-import { cursor, live, triggerAge } from '../../workspace/live.js'
+import { live } from '../../workspace/live.js'
 import { openDrawing } from '../../workspace/navigation.js'
 import { partialCurve } from './curve.js'
+import { listening, spectrumMeter } from './spectrum.js'
 import { measure } from './playback.js'
 import { data, height, frame, index, choose, number, values } from './state.js'
 
@@ -26,11 +27,6 @@ function add(wave, level, phase, cycles) {
     x = c * x - s * y
     y = c * y + s * last
   }
-}
-
-function listening(m) {
-  const s = editor.session
-  return s.monitor === m.id ? s.band : ''
 }
 
 // Phase is easier to judge in a waveform. Reconstruct just the selected
@@ -69,33 +65,6 @@ function bankLink(m) {
   return row('bank-link', button, tap(m, 'band'), bandRoute(m, true))
 }
 
-// the two decay clocks come from the playing source. extrapolate only
-// between meter ticks, including a live change of the group's time scale.
-function ringMeter(m, node, render) {
-  const owner = part(m.id)
-  let previous
-  cursor(node, (info, elapsed) => {
-    const now = triggerAge(info, owner) >= 0
-    if (!now) {
-      if (previous) render()
-    } else {
-      const times = info.decay?.[m.id]
-      const step = (elapsed * 100) / signal(owner.amp, 'duration', info.controls)
-      if (times)
-        render(
-          info,
-          Math.max(0, times.age + step),
-          Math.max(0, times.selected + step / signal(m, 'life', info.controls))
-        )
-      else if (previous !== info) render(info)
-    }
-    previous = now ? info : null
-  })
-  return () => {
-    if (!previous) render()
-  }
-}
-
 function spectrumPlot(m, detail = false) {
   const moving = detail || data(m).points.length > 1
   const title = detail
@@ -108,28 +77,12 @@ function spectrumPlot(m, detail = false) {
   const line = spectrum.trace()
   const chosen = spectrum.trace('group-level')
   const size = data(m).group.length
-  const values = new Float64Array(size * 2)
-  const shifted = new Float64Array(size * 2)
-  const start = () => val(m, 'seek') * 0.01
-  function render(info, age = 0, selected = 0) {
-    const t = info?.cursor?.[m.id] ?? start()
-    const { weights, gain, times } = measure(m, info, t)
-    const heard = listening(m)
-    const { points, rings } = data(m)
-    math.spectrum(points, t, values)
-    const groupValues = times ? math.spectrum(points, times, shifted) : values
+  function render(levels, selected) {
     let dry = '',
       wet = ''
     for (let i = 0; i < size; i++) {
-      const amp = Math.hypot(values[i * 2], values[i * 2 + 1])
-      const upper = times ? Math.hypot(groupValues[i * 2], groupValues[i * 2 + 1]) : amp
-      const ring = rings?.[i]
-      const plain =
-        heard === 'band' ? 0 : amp * (1 - weights[i]) * (ring ? math.retention(age, ring) : 1)
-      const group =
-        heard === 'rest'
-          ? 0
-          : upper * weights[i] * gain * (ring ? math.retention(selected, ring) : 1)
+      const plain = levels[i],
+        group = selected[i]
       const total = 92 * height(plain + group)
       const bottom = (total * plain) / (plain + group || 1)
       const x = ((360 * (i + 0.5)) / size).toFixed(2)
@@ -142,7 +95,7 @@ function spectrumPlot(m, detail = false) {
   }
   const at = (x) => clamp(Math.floor(size * x), 0, size - 1)
   listenAcross(spectrum, m, 'partial', { at, current: () => index(m), select: (i) => choose(m, i) })
-  const rest = ringMeter(m, spectrum, render)
+  const rest = spectrumMeter(m, spectrum, () => val(m, 'seek') * 0.01, render)
   live(spectrum, () => {
     rest()
     if (marker) marker((index(m) + 0.5) / size, 0)

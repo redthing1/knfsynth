@@ -25,15 +25,19 @@ export function listenAcross(el, m, band, pick) {
   el.dataset.band = band
   el.classList.add('listen-across')
   let hover
-  el.addEventListener('pointermove', (e) => (hover = e.clientX))
-  el.listenAt = (x = hover) => {
-    if (x == null) return { ...pick, value: pick.current() }
+  el.addEventListener('pointermove', ({ clientX, clientY }) => {
+    hover = { clientX, clientY }
+  })
+  el.listenAt = (point = hover) => {
+    if (!point) return { ...pick, value: pick.current() }
     const box = el.getBoundingClientRect()
-    return { ...pick, value: pick.at(clamp((x - box.left) / box.width)) }
+    const x = clamp((point.clientX - box.left) / box.width)
+    const y = clamp((point.clientY - box.top) / box.height)
+    return { ...pick, value: pick.at(x, y) }
   }
 }
 
-function pointAt(target, x) {
+function pointAt(target, position) {
   const label = target?.closest?.(labels)
   if (!label) return
   const { tap, listen, band, outlet } = label.dataset
@@ -47,7 +51,12 @@ function pointAt(target, x) {
   if (m.kind === 'main') return { label, id: '', band: '' }
   const input = label.matches('.split-in > .signal-label')
   const output = outlet && hasBand(m) ? outlet : ''
-  return { label, id: m.id, band: input ? 'input' : band || output, detail: label.listenAt?.(x) }
+  return {
+    label,
+    id: m.id,
+    band: input ? 'input' : band || output,
+    detail: label.listenAt?.(position)
+  }
 }
 
 // pointer capture stays with the original headphones. gaps between
@@ -58,8 +67,8 @@ export function followPath(press, hear, cancel) {
   let current
   let moved = false
 
-  function visit(target, x) {
-    const point = pointAt(target, x)
+  function visit(target, position) {
+    const point = pointAt(target, position)
     if (!point) return false
     if (current?.label === point.label && current.detail?.value === point.detail?.value) return true
     if (current) {
@@ -73,7 +82,7 @@ export function followPath(press, hear, cancel) {
   }
   function move(e) {
     if (press && press.pointerId !== e.pointerId) return
-    visit(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e.clientX)
+    visit(press ? document.elementFromPoint(e.clientX, e.clientY) : e.target, e)
   }
 
   if (press) visit(press.currentTarget)

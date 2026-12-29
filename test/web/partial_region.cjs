@@ -2,6 +2,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { math } = require('./setup.cjs')
+const { requires } = require('../../src/editor/model/assignment.js')
+const { Session } = require('../../src/editor/model/session.js')
 const { partials, build } = require('../../src/editor/model/create.js')
 const { addMod, addPart, route, insert } = require('../../src/editor/model/compose.js')
 const { bank } = require('../../src/editor/model/bank.js')
@@ -310,4 +312,21 @@ test('A bank sends stereo to the selected return and keeps its placement through
     assert.ok(difference(a.samples, b.right) < 1e-7)
     assert.ok(difference(a.right, b.samples) < 1e-7)
   }
+})
+
+test('A smaller group parks the unused pan endpoint and preserves its assignment', () => {
+  const { p, m } = experiment(6)
+  const link = route(p, 'pressure', m, 'lastPan', 70)
+  const s = new Session(p)
+  const source = s.p.parts[0].sources[0]
+  const select = (mode) => s.reshape(source, (x) => bank.mask(x, mode, 2))
+
+  select('None')
+  assert.equal(requires(s, source, 'firstPan'), 'Group')
+  select('One')
+  assert.equal(requires(s, source, 'firstPan'), undefined)
+  assert.equal(requires(s, source, 'lastPan'), 'Two in group')
+  select('Odd')
+  assert.equal(requires(s, source, 'lastPan'), undefined)
+  assert.ok(s.p.links.some((r) => r.id === link.id))
 })

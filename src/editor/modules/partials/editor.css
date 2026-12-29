@@ -481,3 +481,110 @@
     gap: 3px;
   }
 }
+
+.partial-group {
+  display: flex;
+  flex: 1 0 auto;
+}
+.partial-group .bank-scroll {
+  min-width: 0;
+}
+.bank-stereo {
+  flex: 0 0 clamp(224px, 28%, 314px);
+  display: flex;
+  flex-direction: column;
+  margin: 5px 10px 0 0;
+  min-height: 132px;
+  background: var(--knf-well);
+}
+.plot.partial-pan {
+  --grid-x: 25%;
+  --grid-y: 0;
+  cursor: ew-resize;
+}
+.plot.partial-pan::before,
+.plot.partial-pan::after {
+  content: 'L';
+  position: absolute;
+  top: 50%;
+  left: 6.5%;
+  z-index: -1;
+  transform: translate(-50%, -50%);
+  color: var(--knf-muted);
+  font-size: 10px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.plot.partial-pan::after {
+  content: 'R';
+  left: 93.5%;
+}
+.partial-pan.empty {
+  cursor: default;
+}
+.partial-pan.empty > * {
+  visibility: hidden;
+}
+.partial-pan .pan-grid {
+  stroke: var(--knf-grid);
+  stroke-width: 1;
+}
+.partial-pan .pan-link {
+  stroke: var(--knf-green);
+  opacity: 0.38;
+}
+.partial-pan .pan-dots {
+  stroke-width: 3;
+  stroke: var(--knf-muted);
+}
+.partial-pan .pan-dots.lit {
+  stroke-width: 4;
+  stroke: var(--knf-green);
+}
+.partial-pan .pan-focus {
+  stroke-width: 7;
+  stroke: var(--knf-pointer);
+}
+.partial-pan .pan-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 19px;
+  text-align: center;
+  padding: 0 3px;
+  border-radius: var(--knf-corner);
+  border: 1px solid var(--knf-green);
+  color: var(--knf-green);
+  background: var(--knf-well);
+  font-size: 10.5px;
+  font-weight: 625;
+  line-height: 13px;
+  pointer-events: none;
+}
+.knf .group-pans,
+.pan-empty {
+  justify-content: center;
+  padding: 4px;
+  gap: 9px;
+  background: var(--knf-shade);
+  --knf-number-width: 46px;
+  --knf-button: 18px;
+}
+.pan-empty {
+  text-align: center;
+  color: var(--knf-muted);
+}
+.knf .group-pans .pair {
+  gap: 3px;
+}
+@container editors (width < 560px) {
+  .partial-group {
+    flex-direction: column;
+  }
+  .partial-group .bank-scroll {
+    flex-basis: 158px;
+  }
+  .bank-stereo {
+    flex-basis: 136px;
+    margin-left: 10px;
+  }
+}

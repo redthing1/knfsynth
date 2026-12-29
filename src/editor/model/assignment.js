@@ -28,8 +28,12 @@ import { bipolar, motionSource } from './patch.js'
 
 // keep assignments when the destination temporarily leaves the signal path.
 export function requires(s, m, key) {
-  if (m.kind === 'bank' && key === 'stagger' && s.val(m, 'partials').points.length < 2)
-    return 'Two frames'
+  if (m.kind === 'bank') {
+    const { points, group } = s.val(m, 'partials')
+    if (key === 'stagger' && points.length < 2) return 'Two frames'
+    if (key === 'firstPan' && !group.includes(1)) return 'Group'
+    if (key === 'lastPan' && group.indexOf(1) === group.lastIndexOf(1)) return 'Two in group'
+  }
   if (m.kind === 'contour') {
     if (key === 'seek' && !drivenContour(m)) return 'Scan or Trigger'
     if ((key === 'gap' || key === 'threshold') && !triggersContour(m)) return 'Trigger'
