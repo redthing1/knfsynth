@@ -9,7 +9,12 @@ const { groups } = require('../../src/editor/model/groups.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { media } = require('../../src/editor/model/material.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { freezeImprint, drawImprint, imprintAt } = require('../../src/editor/model/imprint.js')
+const {
+  freezeImprint,
+  drawImprint,
+  imprintAt,
+  partnerTime
+} = require('../../src/editor/model/imprint.js')
 const {
   imprintChoice,
   copyImprint,
@@ -241,6 +246,23 @@ test('A take reads the same colour as the live detector at the selected time', (
   })
   assert.equal(centre(imprintAt(take, 430)), 500)
   assert.equal(centre(imprintAt(take, 920)), 2000)
+  assert.equal(centre(imprintAt(take, partnerTime(take, 920))), 500)
+  assert.equal(centre(imprintAt(take, partnerTime(take, 430))), 2000)
+})
+
+test('two short hits separated by silence make useful endpoints, even on a long recording', () => {
+  const rate = 48000
+  const take = { samples: new Float32Array(6 * rate), rate }
+  const hit = (ms, hz, level) => {
+    const first = ms * 48
+    for (let i = 0; i < 2400; i++)
+      take.samples[first + i] = level * Math.sin((2 * Math.PI * i * hz) / rate)
+  }
+  hit(40, 500, 0.4)
+  hit(3050, 2000, 0.12)
+  const other = partnerTime(take, 85)
+  assert.ok(other > 3050 && other < 3100)
+  assert.equal(centre(imprintAt(take, other)), 2000)
 })
 
 test('Keeping a moment preserves the wiring and matches the audition, adding it elsewhere needs no key', () => {

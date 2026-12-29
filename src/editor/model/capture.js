@@ -1,6 +1,7 @@
 import { defs, grainRead, orbitRead, shapes } from '../../knf/patch/catalog.js'
 import { gridOf } from '../../knf/patch/cycles.js'
 import { clamp, lookup, write } from './patch.js'
+import { strongestSpan } from './analysis.js'
 import { media } from './material.js'
 import { preview } from './choices.js'
 import { addPad, addPart, insert } from './compose.js'
@@ -80,30 +81,10 @@ export function hearTake(device, { source, start, end }, id) {
   return { patch, parts: patch.parts, pad, duration: ms + 55 }
 }
 
-function strongest(samples, width) {
-  let energy = 0,
-    moment = 0,
-    best = 0,
-    end = 0,
-    centre = 0
-  for (let i = 0; i < samples.length; i++) {
-    const next = samples[i] ** 2
-    const prior = i < width ? 0 : samples[i - width] ** 2
-    energy += next - prior
-    moment += next * i - prior * (i - width)
-    if (energy > best) {
-      best = energy
-      end = i + 1
-      centre = moment / energy
-    }
-  }
-  return { start: Math.max(0, end - width), end, centre }
-}
-
 // Aim the middle half of the grain at the strongest stretch in the take.
 // The energy centroid also centres a short isolated hit in a long window.
 export function takePosition(samples, rate) {
-  const { centre } = strongest(samples, Math.round((defs.take.size.initial * rate) / 2000))
+  const { centre } = strongestSpan(samples, Math.round((defs.take.size.initial * rate) / 2000))
   return 100 * clamp(centre / Math.max(1, samples.length - 1))
 }
 
@@ -196,7 +177,7 @@ export function impulseStart({ samples, rate }, at = 0.5, radius = 0.5) {
   if (last < 1) return 0
   const offset = Math.round(clamp(at - radius) * last)
   const window = samples.subarray(offset, Math.round(clamp(at + radius) * last) + 1)
-  const { start, end } = strongest(window, Math.round(0.005 * rate))
+  const { start, end } = strongestSpan(window, Math.round(0.005 * rate))
   let peak = 0
   for (let i = start; i < end; ++i) peak = Math.max(peak, Math.abs(window[i]))
   if (peak <= silence) return at * 100

@@ -88,6 +88,27 @@
   stroke: var(--knf-signal);
   stroke-width: 2;
 }
+.tone-wave .selection.other {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.tone-flag {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  min-width: 16px;
+  line-height: 16px;
+  color: var(--knf-panel);
+  background: var(--knf-signal);
+  border-radius: var(--knf-corner);
+  pointer-events: none;
+}
+.tone-flag.other {
+  background: var(--ink);
+}
+.knf .tone-head .kf-btn[aria-pressed='true'] {
+  color: var(--knf-signal);
+}
 .knf .tone-picker .curve-cut {
   --ink: var(--knf-signal);
   height: 104px;

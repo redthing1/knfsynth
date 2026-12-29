@@ -1,6 +1,26 @@
 import { math } from '../../host/wasm/module.js'
 import { clamp } from './patch.js'
 
+export function strongestSpan(samples, width) {
+  let energy = 0,
+    moment = 0,
+    best = 0,
+    end = 0,
+    centre = 0
+  for (let i = 0; i < samples.length; i++) {
+    const next = samples[i] ** 2
+    const prior = i < width ? 0 : samples[i - width] ** 2
+    energy += next - prior
+    moment += next * i - prior * (i - width)
+    if (energy > best) {
+      best = energy
+      end = i + 1
+      centre = moment / energy
+    }
+  }
+  return { start: Math.max(0, end - width), end, centre }
+}
+
 export function hann(width) {
   return Float64Array.from(
     { length: width },
