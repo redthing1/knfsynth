@@ -91,7 +91,8 @@ export function sendName(send) {
 }
 
 export function partName(b) {
-  return b.pad ? get(b.pad).name + ' · ' + b.name : b.name
+  const pad = get(b.pad)?.name
+  return pad && pad !== b.name ? pad + ' · ' + b.name : b.name
 }
 
 function strokeLabel(s, scope = s.scope) {

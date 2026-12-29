@@ -16,25 +16,27 @@
   background: var(--knf-signal);
   border-color: var(--knf-panel);
 }
-.compression-plots .compression-history {
+.reduction-meter {
+  display: flex;
+  flex-direction: column;
   flex: 3;
+  min-width: 0;
 }
 .compression-history .detector-fill {
   fill: var(--knf-blue);
   stroke: none;
   opacity: .38;
 }
-.knf .compression-history .kf-btn.source {
-  position: absolute;
-  left: 1px;
-  bottom: 1px;
-  max-width: calc(100% - 51px);
+.knf .reduction-meter .kf-btn.source {
+  flex: 0 0 19px;
+  justify-content: flex-start;
+  padding-inline: 2px;
   font-size: 10.5px;
 }
-.compression-history .legend {
+.reduction-db {
   color: var(--knf-label);
-  left: auto;
-  right: 3px;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .knf .compression-input {
   width: 100%;

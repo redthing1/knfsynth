@@ -78,6 +78,9 @@ function transfer(m) {
 
 function history(m, match) {
   const g = canvas('Detector and gain reduction', 'compression-history')
+  const output = source(motionSource(m), 'source', motionOutputs[m.kind].name)
+  const reading = span('reduction-db', '0 dB')
+  output.append(reading)
   const key = g.trace('detector-fill')
   const area = g.trace('shade')
   const reduction = g.trace()
@@ -86,12 +89,11 @@ function history(m, match) {
   let trim
   match.disabled = true
   match.onclick = () => param(m, 'trim').set(trim)
-  g.append(source(motionSource(m), 'source', motionOutputs[m.kind].name))
-  g.text('0 dB')
   motion(g, (info) => {
     const now = info.seconds
     if (recent.at(-1)?.time === now) return
-    while (recent.length && (recent[0].time < now - seconds || recent[0].time > now)) recent.shift()
+    if (recent.at(-1)?.time > now) recent.length = 0
+    while (recent.length && recent[0].time < now - seconds) recent.shift()
     const sample = info.compression?.[m.id]
     if (sample) recent.push({ ...sample, time: now })
 
@@ -111,15 +113,16 @@ function history(m, match) {
     reduction(line)
     area(line + 'V0H0Z')
     const db = sample?.reduction || 0
-    g.text((db < 0.05 ? '0' : '−' + db.toFixed(1)) + ' dB')
+    const text = (db < 0.05 ? '0' : '−' + db.toFixed(1)) + ' dB'
+    if (text !== reading.textContent) reading.textContent = text
 
     // Match the wet signal once. Leave an ordinary Trim edit in the patch.
-    if (wet > 1e-7) {
+    if (sample?.dryEnergy > 1e-7 && wet > 1e-7) {
       trim = Math.round(100 * Math.log10(dry / wet)) / 10
       match.disabled = false
     }
   })
-  return g
+  return div('reduction-meter', g, output)
 }
 
 export function compressor(m) {
