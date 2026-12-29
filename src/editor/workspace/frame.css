@@ -190,9 +190,21 @@ body {
 .readout span {
   white-space: nowrap;
 }
+.readout .played-value {
+  color: var(--knf-playing);
+}
 .readout .control-name {
   color: var(--knf-muted);
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-content: flex-start;
+  height: 1.3em;
+  line-height: 1.3;
   min-width: 0;
+  overflow: hidden;
+}
+.readout .control-name span {
+  white-space: pre;
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -207,7 +207,7 @@ function listen() {
     },
     { passive: true }
   )
-  $('#instrument').addEventListener('pointerover', (e) => {
+  function describe(e) {
     const dest = e.target.closest('[data-target]')
     if (dest) {
       const [to, key] = dest.dataset.target.split('.')
@@ -218,7 +218,9 @@ function listen() {
     const [id, k] = field.dataset.control.split('.'),
       m = get(id)
     if (m && spec(editor.session.p, m, k)) showParam(param(m, k))
-  })
+  }
+  $('#instrument').addEventListener('pointerover', describe)
+  $('#instrument').addEventListener('focusin', describe)
   $('#instrument').addEventListener('pointerdown', dragNode)
   $('#editors').addEventListener(
     'pointerdown',

@@ -1,15 +1,34 @@
 import { oscillatorUse } from '../model/assignment.js'
-import { span, $ } from '../fabric/elements.js'
+import { id, div, span, $ } from '../fabric/elements.js'
 import { ms } from '../fabric/parameter.js'
 import { pathFor } from '../model/scans.js'
 import { choke } from '../model/choke.js'
 import { scaledTime, beatSettings } from '../model/timing.js'
 import { title } from '../model/patch.js'
-import { get, editor, strokeLabel, tempo } from './context.js'
+import { get, editor, signal, strokeLabel, tempo } from './context.js'
+import { motion } from './live.js'
 
-function read(name, value, scope) {
+export function readout() {
+  const label = id(div('readout'), 'value')
+  return motion(label, (info) => label.follow?.(info))
+}
+
+// keep the control under the pointer readable before its longer path.
+function controlName(name) {
+  const parts = name.split(' · ').reverse()
+  const label = span(
+    'control-name',
+    parts.map((part, i) => span('', part, i ? ' · ' : ''))
+  )
+  label.setAttribute('aria-label', name)
+  return label
+}
+
+function read(name, value, scope, follow) {
   const n = $('#value')
   if (!n) return
+  n.follow = follow
+  if (follow && editor.audio?.info) follow(editor.audio.info)
   if (!name) {
     const s = editor.session
     const pad = s.padData
@@ -25,7 +44,7 @@ function read(name, value, scope) {
     n.replaceChildren(label)
   } else {
     n.replaceChildren(
-      span('control-name', name),
+      controlName(name),
       span('control-value', value ?? ''),
       ...(scope ? [span('control-scope', scope)] : [])
     )
@@ -68,14 +87,24 @@ function showParam(p) {
   const factor = scaledTime(s, m, p.key, tempo())
   const timed = (factor !== 1 || beatSettings(s, m, p.key)) && p.value
   const detail = timed ? ms(p.value * factor) : p.secondary()
-  const value = [p.format(), detail && span('control-detail', timed ? ' → ' : ' · ', detail)]
-  if (key === 'depth' && role) {
-    const name = m.kind === 'route' ? get(m.from).name + ' · ' + role.label : role.label
-    read(name, value, editScope(m))
-  } else {
-    if (role) value.push(' · ' + role.label)
-    read(raw, value, editScope(m))
-  }
+  const base = p.format()
+  const extra = span('control-detail', detail ? (timed ? ' → ' : ' · ') + detail : '')
+  const played = span('played-value')
+  const value = [base, played, extra]
+  let name = raw
+  if (key === 'depth' && role)
+    name = m.kind === 'route' ? get(m.from).name + ' · ' + role.label : role.label
+  else if (role) value.push(' · ' + role.label)
+
+  if (!s.targets.has(m.id + '.' + p.key)) return read(name, value, editScope(m))
+  // the dial and text entry always edit the base. show what the moving tick means.
+  read(name, value, editScope(m), (info) => {
+    const result = info.controls?.[m.id] ? p.format(signal(m, p.key, info.controls)) : base
+    const next = result === base ? '' : ' → ' + result
+    if (played.textContent === next) return
+    played.textContent = next
+    extra.hidden = !!next
+  })
 }
 
 export { read, showParam, scopeMark }

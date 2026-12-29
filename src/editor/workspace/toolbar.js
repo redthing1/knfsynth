@@ -12,7 +12,7 @@ import { settings } from './settings.js'
 import { monitorLabel } from './listening.js'
 import { ask, say } from './messages.js'
 import { setView } from './navigation.js'
-import { read } from './readout.js'
+import { read, readout } from './readout.js'
 import { recall } from './recall.js'
 import { browse } from '../library/browser.js'
 
@@ -118,7 +118,7 @@ function renderTop() {
     ),
     row('history', undo, redo),
     row('ab', compare, cp),
-    id(div('status', id(div('readout'), 'value'), id(div('monitor-status'), 'monitor')), 'status'),
+    id(div('status', readout(), id(div('monitor-status'), 'monitor')), 'status'),
     row('views', view),
     row('actions', options)
   )
