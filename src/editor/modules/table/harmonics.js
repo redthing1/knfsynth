@@ -20,7 +20,7 @@ import { tap, followSelection } from '../../workspace/listening.js'
 import { segments } from '../../workspace/controls.js'
 import { live, refresh, activePlot } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
-import { drawBars, drawingNumber } from '../drawing.js'
+import { barTop, drawBars, drawingNumber } from '../drawing.js'
 import { grid, frameData, current } from './actions.js'
 import { groupAction, groupButton, groupOutput } from './group.js'
 import { navigator, numberStrip, selectBand } from './harmonic_range.js'
@@ -212,7 +212,7 @@ function columns(plot, m, v, count, axis) {
     for (let i = 0; i < count; i++) {
       const h = left + i,
         bar = bars[i]
-      const top = 98 - 96 * axis.position(binValue(s, axis, h))
+      const top = barTop(axis.position(binValue(s, axis, h)))
       bar.setAttribute('y', Math.min(top, floor))
       bar.setAttribute('height', Math.max(0.65, Math.abs(top - floor)))
       bar.classList.toggle('upper', (h & (h - 1)) === 0)

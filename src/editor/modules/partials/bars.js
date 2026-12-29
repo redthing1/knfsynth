@@ -9,10 +9,11 @@ import { drag } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { listenAcross } from '../../workspace/listen_path.js'
 import { read } from '../../workspace/readout.js'
-import { drawBars } from '../drawing.js'
+import { barTop, drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
 import { harmonicAxis } from '../harmonic_axis.js'
 import { regionPlot } from './region.js'
+import { barScale } from './scale.js'
 import { measure } from './playback.js'
 import { data, state, frame, index, choose, height, number, values } from './state.js'
 
@@ -55,6 +56,7 @@ export function barGraph(m) {
     const { group } = data(m)
     return { left: 1, first: number(index(m)), assigned: (h) => group[h - 1] }
   })
+  const scale = barScale(plot, m)
   const band = svg('rect', { width: 360 / n, height: 100, y: 0, class: 'partial-focus' })
   plot.svg.append(band)
   const bars = Array.from({ length: n }, (_, i) => {
@@ -100,7 +102,7 @@ export function barGraph(m) {
     for (let i = 0; i < n; i++) {
       const bar = bars[i]
       const h = edit ? edit.position(edit.get(m, i)) : height(f.levels[i])
-      const top = 98 - 96 * h
+      const top = barTop(h)
       bar.setAttribute('y', Math.min(floor, top))
       bar.setAttribute('height', Math.max(0.85, Math.abs(floor - top)))
       bar.classList.toggle('upper', !!x.group[i])
@@ -135,7 +137,7 @@ export function barGraph(m) {
       }
     }
   })
-  const scale = plot.trace('ring-scaled')
+  const scaled = plot.trace('ring-scaled')
   function follow({ weights, life }) {
     const x = data(m)
     let ticks = ''
@@ -148,7 +150,7 @@ export function barGraph(m) {
       const opacity = String(Number((0.27 + 0.73 * weights[i]).toFixed(2)))
       if (bar.style.opacity !== opacity) bar.style.opacity = opacity
       if (v.mode !== 'Ring' || !x.rings?.[i] || weights[i] < 0.03 || life === 1) continue
-      const bottom = 98 - 96 * clamp(values.Ring.position(x.rings[i] * life))
+      const bottom = barTop(clamp(values.Ring.position(x.rings[i] * life)))
       ticks +=
         'M' +
         ((360 * (i + 0.12)) / n).toFixed(2) +
@@ -157,14 +159,14 @@ export function barGraph(m) {
         'h' +
         ((360 * 0.76) / n).toFixed(2)
     }
-    scale(ticks)
+    scaled(ticks)
   }
   const region = val(m, 'window') ? regionPlot(m, follow) : null
   if (!region && v.mode === 'Ring') {
     activePlot(plot, m, (info) => follow(measure(m, info)))
   }
-  const content = div('bank-content', region, plot, axis)
-  content.style.minWidth = n * 7 + 'px'
+  const content = div('bank-content', scale, region, plot, axis)
+  content.style.setProperty('--bars', n * 7 + 'px')
   const area = div('bank-scroll', content)
   area.onscroll = () => (v.left = area.scrollLeft)
   requestAnimationFrame(() => (area.scrollLeft = v.left))

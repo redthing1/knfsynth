@@ -52,11 +52,14 @@ export function tuningScale(range) {
   }
 }
 
+// leave the same margin when drawing a bar and reading it back.
+export const barTop = (height) => 98 - 96 * height
+export const barHeight = (y) => clamp((0.98 - y) / 0.96)
+
 // a tap selects. a stroke interpolates across missed columns, or locks
 // to one column for fine changes. a mask starts painting on contact.
 export function drawBars(m, plot, { label, count, select, inspect, brush }) {
   const index = (x) => clamp(Math.floor(count * x), 0, count - 1)
-  const height = (q) => clamp((0.98 - q.y) / 0.96)
   plot.addEventListener('pointermove', (e) => {
     if (!e.buttons) inspect(index(e.offsetX / plot.clientWidth))
   })
@@ -66,7 +69,7 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
     (q) => {
       const i = index(q.x)
       select(i)
-      return { i, start: i, h: height(q), tool: brush(i), write: false, fine: q.ev.shiftKey }
+      return { i, start: i, h: barHeight(q.y), tool: brush(i), write: false, fine: q.ev.shiftKey }
     },
     (q, a) => {
       const tool = a.tool
@@ -81,7 +84,7 @@ export function drawBars(m, plot, { label, count, select, inspect, brush }) {
         return
       }
       const i = a.fine ? a.start : index(q.x)
-      const h = height(q)
+      const h = barHeight(q.y)
       if (a.write && a.i === i && !a.fine && h === a.h && (preview || !tool.deferred)) return
       a.write = true
       select(i)

@@ -58,7 +58,7 @@ function navigator(m) {
       if (index(m) === t.value - 1) return
       choose(m, t.value - 1)
       const target = $('.bank-axis')?.children[t.value - 1]
-      if (target) into(target, $('.bank-scroll'))
+      if (target) into(target, $('.bank-scroll'), $('.bank-scale').offsetWidth)
     }
   })
   return live(controlNumber(p, { arrows: true }), () => {

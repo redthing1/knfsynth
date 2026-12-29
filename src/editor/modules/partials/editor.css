@@ -109,10 +109,76 @@
   margin: 5px 10px 0;
 }
 .bank-content {
-  display: flex;
-  flex-direction: column;
+  --ruler: 36px;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / var(--ruler) 1fr;
+  min-width: calc(var(--bars) + var(--ruler));
   height: 100%;
   background: var(--knf-well);
+}
+.bank-content > .plot.bank-bars {
+  grid-area: 2 / 2;
+  --grid-y: 0;
+}
+.bank-content > .bank-axis {
+  grid-area: 3 / 2;
+}
+.bank-content:before,
+.bank-scale,
+.bank-unit {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: linear-gradient(var(--knf-shade), var(--knf-shade)), var(--knf-well);
+  color: var(--knf-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bank-content:before {
+  content: '';
+  grid-area: 1 / 1;
+}
+.bank-unit {
+  grid-area: 3 / 1;
+  line-height: 18px;
+  text-align: center;
+}
+.bank-scale {
+  container: ruler / size;
+  grid-area: 2 / 1;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.bank-scale span {
+  position: absolute;
+  right: 6px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+@container ruler (height < 102px) {
+  .bank-scale span:nth-child(even) {
+    display: none;
+  }
+}
+.bank-scale:is(:hover, [data-active]) {
+  color: var(--knf-green);
+}
+.bank-bars .scale-grid {
+  stroke: var(--knf-grid);
+  stroke-width: 1;
+}
+.bank-bars .scale-range {
+  position: absolute;
+  inset: 0 0 calc(100% - var(--edge));
+  border-bottom: 1px solid var(--knf-green);
+  background: color-mix(in srgb, var(--knf-green) 12%, transparent);
+  pointer-events: none;
+}
+.bank-bars .scale-range.below {
+  inset: var(--edge) 0 0;
+  border-bottom: 0;
+  border-top: 1px solid var(--knf-green);
 }
 .plot.bank-bars {
   --grid-x: 0;
@@ -294,7 +360,8 @@
   min-height: 154px;
 }
 .plot.partial-region {
-  flex: 0 0 52px;
+  grid-area: 1 / 2;
+  height: 52px;
   --ink: var(--knf-green);
   --grid-x: 0;
   --grid-y: 0;
@@ -324,7 +391,7 @@
     min-height: 126px;
   }
   .knf .plot.partial-region {
-    flex-basis: 40px;
+    height: 40px;
   }
 }
 @container editors (height < 390px) {
