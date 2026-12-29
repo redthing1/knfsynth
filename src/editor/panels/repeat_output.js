@@ -1,19 +1,101 @@
-import { div, row, short, span } from '../fabric/elements.js'
+import { div, mark, row, short, span } from '../fabric/elements.js'
+import { entry, valueMenu } from '../fabric/input.js'
+import { onContext } from '../fabric/menu.js'
 import { midi } from '../fabric/parameter.js'
+import { partEnabled } from '../model/patch.js'
 import { repeat } from '../model/repeat.js'
 import { get, editor } from '../workspace/context.js'
 import { live, motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
+import { cells, startHere } from './repeat_lanes.js'
 
 const pass = (m) => editor.session.state.passes.get(m.id)
 
-function played(m) {
+function describe({ pad, alt, root, key, v }) {
+  const drum = get(pad)
+  const name = drum ? drum.name + ' · ' + (alt ? drum.alt : drum.main) + ' · ' : ''
+  const pitch = root === key ? midi(key) : midi(root) + ' → ' + midi(key)
+  return name + pitch + ' · velocity ' + v
+}
+
+function showAttack(cell, chord, accents) {
+  const first = chord?.[0]
+  cell.chord = chord
+  cell.disabled = !first || !accents[first.accent]
+  if (!first) {
+    cell.firstChild.textContent = ''
+    return mark(cell, '')
+  }
+
+  const note = get(first.pad)?.name || midi(first.key)
+  cell.firstChild.textContent = chord.length > 1 ? note + ' +' + (chord.length - 1) : note
+  const velocity = Math.max(...chord.map((n) => n.v))
+  cell.style.setProperty('--velocity', velocity / 127)
+  const hint = cell.disabled ? '' : ' · Edit accent ' + (first.accent + 1)
+  mark(cell, chord.map(describe).join(' · ') + hint)
+}
+
+function receives(part, { pad, alt }) {
+  if (part.pad !== pad) return false
+  const scope = pad && pad + (alt ? 'B' : 'A')
+  return partEnabled(part, editor.session.p.local[scope])
+}
+
+function played(m, targets) {
   const label = span('repeat-result')
   const notes = div('repeat-output')
   const source = (take) => get(take.pad)?.name || midi(take.root)
   let latest,
     preview,
+    accents,
+    inspecting,
     pointing = false
+
+  // inspect the actual attack, even as the next pass reaches the same note
+  // with a different accent. use the existing accent control for the edit.
+  function inspect(cell) {
+    if (inspecting === cell) return
+    inspecting?.classList.remove('traced')
+    inspecting = cell
+    inspecting?.classList.add('traced')
+    const chord = cell?.chord || []
+    const index = chord[0]?.accent
+    label.textContent = cell ? 'Accent ' + (index + 1) : 'Played'
+    label.title = label.textContent
+    for (const bar of accents.lane.children) {
+      bar.classList.toggle('traced', Number(bar.dataset.cell) === index)
+    }
+    for (const target of targets.children) {
+      const part = get(target.dataset.assign)
+      const hit = part?.rule === m.id && chord.some((note) => receives(part, note))
+      target.classList.toggle('traced', hit)
+    }
+  }
+
+  function makeCell() {
+    const index = () => cell.chord[0].accent
+    const cell = short('', span(''), () => entry(cell, accents.params[index()]), 'flat')
+    cell.setAttribute('aria-haspopup', 'dialog')
+    onContext(cell, (_, point) => {
+      const i = index()
+      return valueMenu(cell, startHere(m, 'accents', i), point, accents.params[i])
+    })
+    cell.onfocus = cell.onpointermove = cell.onpointerdown = () => inspect(cell)
+    cell.onblur = cell.onpointerleave = () => {
+      if (inspecting !== cell) return
+      inspect()
+      paint()
+    }
+    return cell
+  }
+
+  function fill(length, width, lane) {
+    inspect()
+    accents = lane
+    notes.replaceChildren()
+    cells(notes, length, width, makeCell)
+    notes.index = null
+  }
 
   const button = short('Keep one cycle of played pitches', 'Keep pitches', () => {
     const take = preview || repeat.capture(m, pass(m))
@@ -24,6 +106,7 @@ function played(m) {
 
   const paint = () => {
     const heard = pass(m)
+    const moving = latest !== heard?.latest
     latest = heard?.latest
     const take = preview || repeat.capture(m, heard)
     const receiving = m.channel && m.playback
@@ -31,28 +114,30 @@ function played(m) {
     button.setAttribute('aria-disabled', !!take.reason)
     button.title =
       take.reason || 'Keep these pitches on ' + source(take) + ' · retain gates and accents'
-    label.textContent = receiving ? 'MIDI in' : preview ? 'Play ' + source(take) : 'Played'
-    label.title = label.textContent
+    if (receiving || preview) inspect()
+    if (!inspecting) {
+      label.textContent = receiving ? 'MIDI in' : preview ? 'Play ' + source(take) : 'Played'
+      label.title = label.textContent
+    }
     label.classList.toggle('preview', !!preview)
     notes.classList.toggle('preview', !!preview)
 
     for (const cell of notes.children) {
+      if (cell === inspecting) continue
       const i = Number(cell.dataset.cell)
       cell.classList.toggle('earlier', !preview && !heard?.live?.[i])
       if (preview) {
         const offset = take.offsets[i]
-        cell.textContent = offset === null ? '' : midi(take.root + offset)
-        cell.title = cell.textContent
+        cell.disabled = true
+        cell.chord = null
+        cell.firstChild.textContent = offset === null ? '' : midi(take.root + offset)
+        mark(cell, cell.textContent)
         continue
       }
       const recent = heard?.live?.[i] || heard?.complete?.[i]
-      const chord = m.grid[i].action === 'hit' && recent ? recent : []
-      const played = chord.map((note) => midi(note.key))
-      cell.textContent =
-        played.length > 1 ? played[0] + ' +' + (played.length - 1) : played.join('')
-      cell.title = chord
-        .map(({ root, key }) => (root === key ? midi(key) : midi(root) + ' → ' + midi(key)))
-        .join(' · ')
+      const chord = m.grid[i].action === 'hit' ? recent : null
+      if (moving && chord && chord === cell.chord && latest?.step !== i) continue
+      showAttack(cell, chord, accents.params)
     }
   }
 
@@ -76,7 +161,7 @@ function played(m) {
   motion(live(notes, paint), () => {
     if (!preview && latest !== pass(m)?.latest) paint()
   })
-  return { button, label, notes }
+  return { button, label, notes, fill }
 }
 
 // incoming MIDI is free of the step grid. list recent arrivals, newest first.

@@ -125,7 +125,8 @@ function partTargets(m) {
   const targets = s.kit ? [...s.group, ...members.filter((b) => b.pad !== s.pad)] : s.p.parts
   for (const part of targets) {
     const { assigned, selected, toggle, menu } = repeatTarget(m, part, members.length)
-    const label = s.kit && part.pad !== s.pad ? get(part.pad).name + ' · ' + part.name : part.name
+    const pad = s.kit && part.pad !== s.pad && get(part.pad).name
+    const label = pad && pad !== part.name ? pad + ' · ' + part.name : part.name
     const b = short(label + ' · ' + (assigned?.name || 'Direct'), span('', label), toggle.action)
     if (selected && members.length > 1) b.title += ' · Shared by ' + members.length + ' parts'
     b.title += ' · ' + toggle.name
@@ -140,7 +141,7 @@ function partTargets(m) {
   return area
 }
 
-function header(m, keep) {
+function header(m, targets, keep) {
   const picker = menu(
     'Choose a repeat',
     () =>
@@ -164,7 +165,7 @@ function header(m, keep) {
       icon('New repeat', 'plus', () => addMod('repeat')),
       menu(m.name + ' actions', () => modActions(m), '', 'plain')
     ),
-    partTargets(m),
+    targets,
     ...repeatMidi(m, keep)
   )
 }
@@ -282,7 +283,7 @@ function accentLane(m, count, width) {
     })
   })
   const level = (y) => Math.max(1, Math.round((1 - y) * 127))
-  return drawSteps(
+  drawSteps(
     lane,
     'Draw accents',
     () => width,
@@ -295,9 +296,10 @@ function accentLane(m, count, width) {
       })
     }
   )
+  return { lane, params }
 }
 
-function tracks(m, output) {
+function tracks(m, result) {
   const columns = div('repeat-tracks')
   let rows = [],
     notes,
@@ -308,16 +310,15 @@ function tracks(m, output) {
     notes = m.length
     levels = a
     const width = Math.max(notes, levels)
-    output.replaceChildren()
-    cells(output, notes, width, () => span(''))
-    output.index = null
+    const accents = accentLane(m, levels, width)
+    result.fill(notes, width, accents)
     rows = [
       actionLane(m, notes, width),
       pickLane(m, notes, width),
       values(m, notes, width, 'pitch'),
       values(m, notes, width, 'gate'),
-      accentLane(m, levels, width),
-      output
+      accents.lane,
+      result.notes
     ]
     columns.style.setProperty('--cells', width)
     columns.replaceChildren(...rows, arrivals(m))
@@ -355,13 +356,18 @@ function repeatEditor() {
   const selected = get(v.rule)
   const m = selected?.kind === 'repeat' ? selected : get(s.recentPart?.rule) || rules()[0]
   v.rule = m.id
-  const result = played(m)
-  const scroll = div('repeat-scroll', labels(m, result.label), tracks(m, result.notes))
+  const targets = partTargets(m)
+  const result = played(m, targets)
+  const scroll = div('repeat-scroll', labels(m, result.label), tracks(m, result))
   scroll.onscroll = () => {
     v.scroll[m.id] = scroll.scrollLeft
   }
   const section = tint(
-    panel('repeat-editor inset', header(m, result.button), div('repeat-body', settings(m), scroll)),
+    panel(
+      'repeat-editor inset',
+      header(m, targets, result.button),
+      div('repeat-body', settings(m), scroll)
+    ),
     m
   )
   section.dataset.module = m.id

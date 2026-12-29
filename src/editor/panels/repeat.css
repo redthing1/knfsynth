@@ -320,21 +320,39 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 1.5px var(--knf-row);
 }
+.knf .repeat-output .kf-btn {
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+}
 .repeat-output span {
-  display: block;
-  text-align: center;
-  line-height: 18px;
-  white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  color: var(--knf-muted);
 }
-.repeat-output span.current {
+.repeat-output .kf-btn:enabled::before {
+  content: '';
+  position: absolute;
+  inset: auto auto 0 0;
+  width: calc(100% * var(--velocity));
+  height: 2px;
+  background: color-mix(in srgb, var(--ink) 65%, transparent);
+}
+.repeat-output .kf-btn.current {
   color: var(--knf-ink);
   background: var(--knf-hit);
 }
-.repeat-output span.earlier {
+.repeat-output .kf-btn.earlier {
   color: var(--knf-quiet);
+}
+.repeat-output .kf-btn.traced {
+  background: var(--repeat-track);
+}
+.repeat-output .kf-btn.traced::before {
+  background: var(--ink);
+}
+.repeat-targets .kf-btn.traced,
+.knf .repeat-accents .accent-bar.traced .kf-number {
+  box-shadow: inset 0 -2px var(--ink);
 }
 .repeat-result {
   overflow: hidden;
@@ -342,10 +360,11 @@
   white-space: nowrap;
 }
 .repeat-result.preview,
-.repeat-output.preview span {
+.repeat-output.preview .kf-btn {
   color: var(--ink);
+  opacity: 1;
 }
-.repeat-output.preview span.current {
+.repeat-output.preview .kf-btn.current {
   background: none;
 }
 .repeat-mini {
