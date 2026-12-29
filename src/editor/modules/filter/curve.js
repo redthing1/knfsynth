@@ -86,7 +86,7 @@ export function filterDrag({ m, cut, q }, start) {
 
 export function probe(plot, handle, height = responseHeight) {
   const mark = plot.trace('reading')
-  const value = span('probe-gain')
+  const value = span('plot-reading')
   plot.append(value)
   let grid, levels, x, over
   function paint() {

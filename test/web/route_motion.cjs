@@ -4,8 +4,14 @@ const assert = require('node:assert/strict')
 const { engine, math } = require('./setup.cjs')
 const { fields } = require('../../src/knf/patch/catalog.js')
 const { build } = require('../../src/editor/model/create.js')
-const { addMod, addPart, processResponse, insert, route } = require('../../src/editor/model/compose.js')
-const { idleScan, routeMotion } = require('../../src/editor/model/route_motion.js')
+const {
+  addMod,
+  addPart,
+  processResponse,
+  insert,
+  route
+} = require('../../src/editor/model/compose.js')
+const { contourTarget, idleScan, routeMotion } = require('../../src/editor/model/route_motion.js')
 const { Session } = require('../../src/editor/model/session.js')
 
 test('a shared gesture can land at a new pitch without retuning the filter', () => {
@@ -131,4 +137,32 @@ test('depth and via show the contribution of the same route from either end', ()
     }
     assert.ok(Math.abs(move.depth(move.edge(move.amount)) - move.amount) < 1e-8)
   }
+})
+
+test('Contour points can be set in destination units through bent or inverted depth', () => {
+  const p = build('Response')
+  const part = addPart(p)
+  const filter = insert(p, part, 'filter', { cut: 440 })
+  const drawing = addMod(p, 'contour')
+  route(p, drawing, filter, 'cut', 24)
+  const s = new Session(p)
+  const link = s.p.links[0]
+  const project = () => contourTarget(s, s.byId.get(drawing.id))
+  for (const scale of [0, 1, 2]) {
+    for (const amount of [-24, 18]) {
+      Object.assign(link, { scale, amount, curve: -37 })
+      const t = project()
+      for (const pos of [0, 0.25, 0.7, 1]) assert.ok(Math.abs(pos - t.level(t.value(pos))) < 1e-9)
+      assert.equal(t.level(t.low - 1), undefined)
+      assert.equal(t.level(t.high + 1), undefined)
+    }
+  }
+  Object.assign(link, { scale: 1, amount: 12, curve: 0 })
+  assert.equal(project().value(0.5), 440)
+  assert.ok(Math.abs(project().level(project().param.parse('A5')) - 1) < 1e-9)
+  link.via = 'pressure'
+  assert.equal(project(), undefined)
+  link.via = ''
+  route(s.p, drawing, part.amp, 'pitch', -4)
+  assert.equal(project(), undefined)
 })

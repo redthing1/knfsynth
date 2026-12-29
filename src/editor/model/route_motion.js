@@ -3,7 +3,7 @@ import { envelopes, routeDepth } from '../../knf/patch/catalog.js'
 import { available, inputRange, interval, sourceRange, transfer } from './assignment.js'
 import { contour } from './contour.js'
 import { envelopeShape, envelopeTrace } from './envelope_shape.js'
-import { motionSource, spec } from './patch.js'
+import { motionSource, soleTarget, spec } from './patch.js'
 
 export const hasMotion = (m) => envelopes.includes(m.kind) || m.kind === 'lfo'
 
@@ -21,6 +21,43 @@ export function idleScan(s, m, controls) {
       if (a === b) return a
     }
   }
+}
+
+// Project a contour point through its own assignment. Other sources may
+// still move the destination, so the point stays editable without a note.
+export function contourTarget(s, m) {
+  const link = soleTarget(s.p, m.id)
+  if (!link || !s.val(link, 'on') || (link.via && s.val(link, 'viaAmount'))) return
+  const target = s.byId.get(link.to)
+  const { key } = link
+  const amount = s.val(link, 'amount')
+  if (!amount || !available(s, target, key)) return
+
+  const base = s.val(target, key)
+  const { at } = transfer(s, link)
+  const value = (level) => math.modulate(target.kind, key, base, amount * at(level))
+  const first = value(0),
+    last = value(1)
+  if (first === last) return
+  const low = Math.min(first, last),
+    high = Math.max(first, last)
+
+  // Only exact entry needs the inverse. Use the same bend, clipping
+  // and logarithmic tuning as playback, including negative depths.
+  function level(n) {
+    if (!Number.isFinite(n) || n < low - 1e-8 || n > high + 1e-8) return
+    if (Math.abs(first - n) < 1e-8) return 0
+    if (Math.abs(last - n) < 1e-8) return 1
+    let a = 0,
+      b = 1
+    for (let i = 0; i < 40; ++i) {
+      const mid = (a + b) / 2
+      if (value(mid) < n === first < last) a = mid
+      else b = mid
+    }
+    return (a + b) / 2
+  }
+  return { param: s.param(target, key), value, level, low, high }
 }
 
 function trace(s, m, visit) {

@@ -235,21 +235,6 @@
   }
 }
 
-.plot .probe-gain {
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  padding: 1px 3px;
-  background: var(--knf-panel);
-  pointer-events: none;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--knf-compact);
-  color: var(--knf-ink);
-}
-.plot .probe-gain.left {
-  left: 3px;
-  right: auto;
-}
 .plot .reading {
   stroke: var(--knf-subtle);
   stroke-width: 1;

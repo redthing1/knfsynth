@@ -96,6 +96,11 @@ const lookup = (p, id) => all(p).find((o) => o.id === id)
 const partOf = (p, id) =>
   p.parts.find((b) => b.id === id || constituents(b).some((m) => m.id === id))
 const paths = (p, src) => p.links.filter((r) => r.from === src || r.via === src)
+export function soleTarget(p, id) {
+  const links = paths(p, id)
+  if (links.length === 1 && links[0].from === id) return links[0]
+}
+
 const incoming = (p, to, k) => p.links.filter((l) => l.to === to && (!k || l.key === k))
 const partTypes = new Set([
   ...synths,

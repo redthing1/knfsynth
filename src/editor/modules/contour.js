@@ -5,6 +5,7 @@ import { onContext, openCommands } from '../fabric/menu.js'
 import { fmt } from '../fabric/parameter.js'
 import { canvas, plotPoint, fill } from '../fabric/plot.js'
 import { contour } from '../model/contour.js'
+import { contourTarget } from '../model/route_motion.js'
 import { clamp } from '../model/patch.js'
 import { quarter } from '../model/timing.js'
 import { editor, signal } from '../workspace/context.js'
@@ -144,6 +145,23 @@ function paint(plot, m) {
 
 function gestures(plot, m) {
   const edit = (fn) => editor.session.reshape(m, fn)
+  const label = span('plot-reading')
+  label.hidden = true
+  plot.append(label)
+  function show(node) {
+    label.hidden = !node
+    if (!node) return
+    const target = contourTarget(editor.session, m)
+    const text = target
+      ? target.param.name + ' ' + target.param.format(target.value(node.level))
+      : fmt(100 * node.level, 1) + '%'
+    label.classList.toggle('left', x(m, node) > 0.55)
+    label.textContent = positionText(m, node.section, node.at) + ' · ' + text
+  }
+  plot.addEventListener('pointermove', (e) => {
+    if (!e.buttons) show(locate(plot, m, e).node)
+  })
+  plot.addEventListener('pointerleave', () => show())
 
   drag(
     plot,
@@ -161,10 +179,8 @@ function gestures(plot, m) {
         const current = contour.point(m, node.section, node.index)
         if (current.at === at && current.level === level) return
         edit((line) => contour.move(line, node, at, level))
-        read(
-          node.section === 'held' ? m.name : 'Release',
-          positionText(m, node.section, at) + ' · ' + fmt(100 * level, 1) + '%'
-        )
+        show({ section: node.section, at, level })
+        read(node.section === 'held' ? m.name : 'Release', label.textContent)
       } else {
         const bend = clamp(segment.bend - dy * 180, -100, 100)
         if ((m.line[segment.section][segment.index].bend ?? 0) === bend) return
@@ -174,7 +190,10 @@ function gestures(plot, m) {
         read('Bend', fmt(bend, 1) + '%')
       }
     },
-    () => read()
+    () => {
+      show()
+      read()
+    }
   )
 
   plot.ondblclick = (event) => {

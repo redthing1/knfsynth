@@ -9,6 +9,7 @@ import {
   lookup,
   motionSource,
   paths,
+  soleTarget,
   read,
   title,
   spec,
@@ -44,8 +45,8 @@ function macroTargets(s, m) {
   const names = []
   for (const link of routes) {
     const first = s.byId.get(link.to)
-    const outputs = link.key === 'seek' && scansContour(first) && paths(s.p, first.id)
-    const end = outputs?.length === 1 && outputs[0].from === link.to ? outputs[0] : link
+    const next = link.key === 'seek' && scansContour(first) && soleTarget(s.p, first.id)
+    const end = next || link
     const target = s.byId.get(end.to)
     keys.add(target.kind === 'combine' ? target.name : spec(s.p, target, end.key).name)
     const path = title(s.p, target, end.key)

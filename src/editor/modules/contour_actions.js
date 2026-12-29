@@ -2,6 +2,7 @@ import { limits, scansContour } from '../../knf/patch/catalog.js'
 import { cmd } from '../fabric/elements.js'
 import { fmt, ms } from '../fabric/parameter.js'
 import { contour } from '../model/contour.js'
+import { contourTarget } from '../model/route_motion.js'
 import { clamp } from '../model/patch.js'
 import { beatUnits } from '../model/timing.js'
 import { editor } from '../workspace/context.js'
@@ -58,6 +59,23 @@ function enter(label, initial, apply, beats = false) {
   })
 }
 
+function targetEntry({ param, value, level, low, high }, node, move) {
+  const current = value(node.level)
+  const label = param.name + (param.unit ? ' (' + param.unit + ')' : '')
+  const range = param.format(low) + ' – ' + param.format(high)
+  return {
+    name: param.name + '…',
+    hint: param.format(current),
+    help: 'This assignment alone · ' + range,
+    action: () =>
+      ask(label, fmt(current, 5), (text) => {
+        const y = level(param.parse(text))
+        if (y == null) return say(range)
+        move(node.at, y)
+      })
+  }
+}
+
 export function contourActions(m, hit) {
   const options = []
   const edit = (fn) => editor.session.reshape(m, fn)
@@ -72,6 +90,8 @@ export function contourActions(m, hit) {
     if (contour.loops(m) && node.canLoop && m.line.loop !== node.index)
       options.push(cmd('Start loop here', () => setLoop(m, node.index)))
     const move = (at, level) => edit((line) => contour.move(line, node, at, level))
+    const target = contourTarget(editor.session, m)
+    if (target) options.push(targetEntry(target, node, move))
     options.push(enter('Level (%)', node.level * 100, (n) => move(node.at, n / 100)))
     if (node.min !== node.max) {
       if (scansContour(m)) {

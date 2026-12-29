@@ -631,6 +631,21 @@
   bottom: auto;
   pointer-events: none;
 }
+.plot .plot-reading {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  padding: 1px 3px;
+  background: var(--knf-panel);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--knf-compact);
+  color: var(--knf-ink);
+}
+.plot .plot-reading.left {
+  left: 3px;
+  right: auto;
+}
 .plot .legend {
   position: absolute;
   bottom: 0;
