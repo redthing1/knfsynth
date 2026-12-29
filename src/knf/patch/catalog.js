@@ -22,6 +22,7 @@ const choice = (name, options, initial = 0) => ({
   step: 1
 })
 const flag = (name, initial = 1) => number(name, initial, 0, 1, '', 0, { step: 1 })
+const reverse = { ...flag('Reverse', 0), format: (value) => (value ? 'On' : 'Off') }
 const ms = (name, initial, max, span = Math.min(max, 2000)) =>
   number(name, initial, 0, max, 'ms', span, { digits: 1, centerScale: 2 })
 const time = (name, initial, max = 6000, min = 0.1) =>
@@ -201,7 +202,7 @@ const scan = {
 }
 const tableTravel = {
   clock: { ...scan.clock, initial: 3 },
-  reverse: flag('Reverse', 0),
+  reverse,
   sync,
   time: time('Travel', 1200, 30000, 20),
   end: range('End', 100),
@@ -1047,6 +1048,16 @@ const defs = {
     balance: { ...percent('Shape'), detents: [0], hint: 'Attack (−) · Swell (+)' },
     mix: range('Mix', 36)
   },
+  convolve: {
+    on: toggle,
+    start: range('Start'),
+    time: number('Length', 40, 0.25, 64, 'ms', 64, { digits: 2, log: true }),
+    pitch: number('Tune', 0, -12, 12, 'st', 24, { digits: 2 }),
+    fade: range('Fade', 32),
+    reverse,
+    trim: filterTrim(),
+    mix: range('Mix', 42)
+  },
   junction: {
     ...filterPorts,
     morph: { ...range('Morph'), detents: [50], hint: 'Input · low, band or high' },
@@ -1085,6 +1096,7 @@ const labels = {
   transpose: 'Pitch Shifter',
   chorus: 'Chorus',
   diffuser: 'Diffuser',
+  convolve: 'Convolver',
   room: 'Room',
   parallel: 'Parallel',
   groups: 'Groups',
@@ -1261,13 +1273,15 @@ const nodeIds = Object.fromEntries(
 )
 // A drawing is one editable value. The arrays are large enough that it
 // matters whether a stroke inherits the current drawing or owns a copy.
+const recordingShape = { key: 'asset', name: 'Recording' }
 const shapes = {
   contour: { key: 'line', name: 'Contour' },
   repeat: { key: 'grid', name: 'Steps' },
   wave: { key: 'frames', name: 'Harmonic frames' },
   table: { key: 'cycles', name: 'Wavetable', editor: 'Edit frames' },
   bank: { key: 'partials', name: 'Partial bank', editor: 'Edit partials' },
-  take: { key: 'asset', name: 'Recording' },
+  take: recordingShape,
+  convolve: recordingShape,
   field: { key: 'points', name: 'Noise field' },
   contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
   body: { key: 'modes', name: 'Modes' }
@@ -1284,6 +1298,7 @@ const stereoTaps = {
   imprint: ['wet', 'detector'],
   chorus: ['wet'],
   diffuser: ['wet'],
+  convolve: ['wet'],
   ...Object.fromEntries(
     Object.entries(feedbackPaths).map(([kind, name]) => [kind, ['wet', name.toLowerCase()]])
   ),

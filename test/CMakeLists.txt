@@ -36,6 +36,7 @@ add_executable(knf_test
   knf/shifter.cpp
   knf/phaser.cpp
   knf/diffuser.cpp
+  knf/convolver.cpp
   knf/string.cpp
   knf/bridge.cpp
   knf/contact.cpp

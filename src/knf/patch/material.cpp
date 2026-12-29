@@ -175,6 +175,7 @@ bool valid_drawing(module_kind kind, const drawing_data& data) noexcept {
     return find<noise_field>(data);
   case module_kind::contact:
     return find<contact_pattern>(data);
+  case module_kind::convolve:
   case module_kind::take: {
     const auto* sample = find<recording>(data);
     return sample && std::isfinite(sample->rate) && sample->rate > 0;

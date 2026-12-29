@@ -103,7 +103,8 @@ std::optional<action> change(value item, session& project, document::cycle_rows 
   if (auto data = get(item, "drawing")) {
     const auto kind = kind_of(item);
     if (unsigned(kind) >= std::size(catalog::drawing_keys) ||
-        catalog::drawing_keys[unsigned(kind)].empty() || kind == module_kind::take) {
+        catalog::drawing_keys[unsigned(kind)].empty() ||
+        catalog::drawing_keys[unsigned(kind)] == "asset") {
       return {};
     }
     drawing_data payload;

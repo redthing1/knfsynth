@@ -20,6 +20,7 @@ struct resonator_state;
 struct modal_energy;
 class chorus;
 class diffuser;
+class convolver;
 class compressor;
 class imprint;
 struct imprint_meter;
@@ -92,6 +93,7 @@ class effect {
       string_state,
       chorus,
       diffuser,
+      convolver,
       compressor,
       imprint,
       lift,

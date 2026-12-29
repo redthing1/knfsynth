@@ -168,6 +168,7 @@ drawing_data drawing(reader& r, module_kind kind, value data, assets& media) {
   }
   case module_kind::bank:
     return make_drawing(partials(r, data));
+  case module_kind::convolve:
   case module_kind::take:
     return media.resolve(r, data);
   default:

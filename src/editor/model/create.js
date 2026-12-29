@@ -1,4 +1,12 @@
-import { defs, labels, mixers, feedbackPaths, limits, bandEdges } from '../../knf/patch/catalog.js'
+import {
+  defs,
+  labels,
+  mixers,
+  feedbackPaths,
+  limits,
+  bandEdges,
+  shapes
+} from '../../knf/patch/catalog.js'
 import { contact } from './contact.js'
 import { media } from './material.js'
 import { modeShape } from './resonator.js'
@@ -29,7 +37,7 @@ function create(kind, id, name, values = {}) {
     }
   if (kind === 'table') extra = { cycles: initialCycles() }
   if (kind === 'bank') extra = { partials: partials() }
-  if (kind === 'take') extra = { asset: { id: media.defaultRecording } }
+  if (shapes[kind]?.key === 'asset') extra = { asset: { id: media.defaultRecording } }
   if (kind === 'contact') extra = { contacts: [contact.make()] }
   if (kind === 'field')
     extra = {

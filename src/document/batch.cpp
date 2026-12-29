@@ -49,7 +49,8 @@ void append_tables(value tables, assets& media, drawing_cache& cache) {
     }
 
     const auto kind = kind_of(item);
-    if (kind == module_kind::take) {
+    if (unsigned(kind) >= std::size(catalog::drawing_keys) ||
+        catalog::drawing_keys[unsigned(kind)] == "asset") {
       cache.pending.entries.emplace_back();
     } else {
       append(cache.pending, kind, get(item, "data"), media);

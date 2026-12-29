@@ -11,7 +11,7 @@ import {
   canDrive
 } from '../../knf/patch/catalog.js'
 import { modeShape } from './resonator.js'
-import { clamp, unique, copy, all } from './patch.js'
+import { clamp, unique, copy, all, modules } from './patch.js'
 
 // Undo, comparisons and the DSP exchange small stable sample IDs. A saved
 // patch carries its own recordings, including sounds parked in other engines.
@@ -100,14 +100,16 @@ function references(p, includeParked = true) {
     for (const map of Object.values(strokes))
       for (const [k, asset] of Object.entries(map)) if (k.endsWith('.asset')) result.push(asset)
   }
-  for (const b of p.parts)
-    for (const m of b.sources) {
-      if (m.kind === 'take') result.push(m.asset)
-      if (includeParked && m.variants?.take) {
-        result.push(m.variants.take.asset)
-        add(m.variants.take.locals)
+  for (const m of modules(p)) {
+    if (m.asset) result.push(m.asset)
+    if (includeParked && m.variants) {
+      for (const variant of Object.values(m.variants)) {
+        if (!variant.asset) continue
+        result.push(variant.asset)
+        if (variant.locals) add(variant.locals)
       }
     }
+  }
   add(p.local)
   return result
 }

@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/effect.hpp"
 #include "knf/dsp/effects/chorus.hpp"
 #include "knf/dsp/effects/compressor.hpp"
+#include "knf/dsp/effects/convolver.hpp"
 #include "knf/dsp/effects/delay.hpp"
 #include "knf/dsp/effects/diffuser.hpp"
 #include "knf/dsp/effects/divider.hpp"
@@ -139,6 +140,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<chorus>(count);
   } else if (kind == module_kind::diffuser) {
     states.prepare<diffuser>(count);
+  } else if (kind == module_kind::convolve) {
+    states.prepare<convolver>(count);
   } else if (kind == module_kind::compressor) {
     states.prepare<compressor>(count);
   } else if (kind == module_kind::imprint) {
@@ -277,6 +280,7 @@ void effect::process(
         }
       },
       [&](compressor& comp) { detect(comp); },
+      [&](convolver& ir) { ir.run(model, rate, block.stereo()); },
       [&](imprint& shape) { detect(shape); },
       [&](lift& bands) { bands.run(m, rate, block.stereo(), block.probe.outlet); },
       [&](delay& line) {
