@@ -1,5 +1,5 @@
 import { menu } from '../../fabric/controls.js'
-import { cmd, div, mark, row, span } from '../../fabric/elements.js'
+import { cmd, row, span } from '../../fabric/elements.js'
 import { canvas, svg } from '../../fabric/plot.js'
 import { symbol } from '../../fabric/symbols.js'
 import { amplitude, levelAt } from '../../model/harmonics.js'
@@ -7,6 +7,7 @@ import { clamp } from '../../model/patch.js'
 import { editor } from '../../workspace/context.js'
 import { live, refresh } from '../../workspace/live.js'
 import { read } from '../../workspace/readout.js'
+import { harmonicAxis } from '../harmonic_axis.js'
 
 const zooms = [16, 32, 64]
 
@@ -46,13 +47,13 @@ function slide(node, start, move) {
 }
 
 export function numberStrip(v, count, inspect, group) {
-  const strip = mark(
-    div('bank-axis harmonic-strip'),
-    'Drag numbers to group bars'
-  )
-  strip.style.gridTemplateColumns = 'repeat(' + count + ',1fr)'
-  const ticks = Array.from({ length: count }, () => span('bar-tick'))
-  strip.append(...ticks)
+  const strip = harmonicAxis(count, () => ({
+    left: v.left,
+    first: v.i,
+    last: v.last,
+    assigned: (h) => group && h >= group[0] && h <= group[1]
+  }))
+  strip.classList.add('harmonic-strip')
   const harmonic = (x) => v.left + Math.min(count - 1, Math.floor(x * count))
   slide(
     strip,
@@ -64,25 +65,7 @@ export function numberStrip(v, count, inspect, group) {
       else read('Harmonics ' + v.i + '–' + v.last, 'Drag bars together')
     }
   )
-  const observe = new ResizeObserver(() => {
-    if (!strip.isConnected) return observe.disconnect()
-    strip.reactive()
-  })
-  observe.observe(strip)
-  return live(strip, () => {
-    const spacing = strip.clientWidth / count
-    const interval =
-      [1, 2, 4, 8, 16].find((n) => n * spacing >= (v.left + count > 100 ? 32 : 23)) || 32
-    for (let i = 0; i < count; i++) {
-      const h = v.left + i
-      const tick = ticks[i]
-      const selected = h >= v.i && h <= v.last
-      tick.classList.toggle('chosen', selected)
-      if (group) tick.classList.toggle('assigned', h >= group[0] && h <= group[1])
-      const text = h % interval === 0 || (h === 1 && interval * spacing > 15) ? String(h) : ''
-      if (tick.textContent !== text) tick.textContent = text
-    }
-  })
+  return strip
 }
 
 function silhouette(wave, total) {

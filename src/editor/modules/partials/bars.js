@@ -1,14 +1,17 @@
-import { div, span, cmd } from '../../fabric/elements.js'
+import { div, cmd } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
 import { fmt } from '../../fabric/parameter.js'
 import { canvas, svg } from '../../fabric/plot.js'
+import { bank } from '../../model/bank.js'
 import { clamp } from '../../model/patch.js'
 import { val, editor } from '../../workspace/context.js'
+import { drag } from '../../workspace/controls.js'
 import { live, activePlot } from '../../workspace/live.js'
 import { listenAcross } from '../../workspace/listen_path.js'
 import { read } from '../../workspace/readout.js'
 import { drawBars } from '../drawing.js'
 import { fieldIndex } from '../field.js'
+import { harmonicAxis } from '../harmonic_axis.js'
 import { regionPlot } from './region.js'
 import { measure, data, state, frame, index, choose, height, number, values } from './state.js'
 
@@ -47,8 +50,10 @@ export function barGraph(m) {
   const v = state(m),
     n = data(m).group.length
   const plot = canvas('Drag to draw · Shift for one bar · M to listen', 'bank-bars')
-  const axis = div('bank-axis')
-  axis.style.gridTemplateColumns = 'repeat(' + n + ',1fr)'
+  const axis = harmonicAxis(n, () => {
+    const { group } = data(m)
+    return { left: 1, first: number(index(m)), assigned: (h) => group[h - 1] }
+  })
   const band = svg('rect', { width: 360 / n, height: 100, y: 0, class: 'partial-focus' })
   plot.svg.append(band)
   const bars = Array.from({ length: n }, (_, i) => {
@@ -58,7 +63,6 @@ export function barGraph(m) {
       class: 'column'
     })
     plot.svg.append(bar)
-    axis.append(span('bar-tick', number(i)))
     return bar
   })
   const iAt = (x) => Math.min(n - 1, Math.floor(n * x))
@@ -66,17 +70,23 @@ export function barGraph(m) {
   listenAcross(plot, m, 'partial', pick)
   listenAcross(axis, m, 'partial', pick)
   actions(m, plot, iAt)
-  const axisChoose = (e) => {
-    const r = axis.getBoundingClientRect()
-    choose(m, iAt(clamp((e.clientX - r.left) / r.width)))
-  }
-  axis.onpointerdown = (e) => {
-    axisChoose(e)
-    axis.setPointerCapture(e.pointerId)
-  }
-  axis.onpointermove = (e) => {
-    if (axis.hasPointerCapture(e.pointerId)) axisChoose(e)
-  }
+  drag(
+    axis,
+    'Group partials',
+    ({ x, ev }) => {
+      const start = ev.shiftKey ? index(m) : iAt(x)
+      choose(m, start)
+      return { start, last: start }
+    },
+    ({ x }, range) => {
+      const end = iAt(x)
+      if (end === range.last) return
+      range.last = end
+      choose(m, end)
+      editor.session.reshape(m, (p) => bank.mask(p, 'Range', range.start, end))
+      read('Group', bank.groupName(data(m)))
+    }
+  )
   live(plot, () => {
     const x = data(m),
       f = frame(m),
@@ -96,8 +106,7 @@ export function barGraph(m) {
       bar.classList.toggle('held', v.mode === 'Ring' && !x.rings?.[i])
     }
     band.setAttribute('x', (360 * index(m)) / n)
-    for (const a of axis.querySelectorAll('.current')) a.classList.remove('current')
-    axis.children[index(m)].classList.add('current')
+    if (!region && v.mode === 'Ring') follow(measure(m))
   })
   const hover = (i) => {
     const field = values[v.mode]
@@ -151,21 +160,12 @@ export function barGraph(m) {
   }
   const region = val(m, 'window') ? regionPlot(m, follow) : null
   if (!region && v.mode === 'Ring') {
-    live(axis, () => follow(measure(m)))
-    activePlot(axis, m, (info) => follow(measure(m, info)))
+    activePlot(plot, m, (info) => follow(measure(m, info)))
   }
   const content = div('bank-content', region, plot, axis)
   content.style.minWidth = n * 7 + 'px'
   const area = div('bank-scroll', content)
   area.onscroll = () => (v.left = area.scrollLeft)
-  const observe = new ResizeObserver(() => {
-    if (!area.isConnected) return observe.disconnect()
-    const spacing = axis.clientWidth / n
-    const interval = [1, 2, 4, 8].find((x) => x * spacing >= 27) || 8
-    for (let i = 0; i < n; i++)
-      axis.children[i].classList.toggle('numbered', (i + 1) % interval === 0 || i === 0)
-    area.scrollLeft = v.left
-  })
-  observe.observe(area)
+  requestAnimationFrame(() => (area.scrollLeft = v.left))
   return area
 }

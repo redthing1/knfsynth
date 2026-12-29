@@ -134,44 +134,32 @@
   fill: var(--knf-ink);
   opacity: 0.13;
 }
-.bank-axis {
+.knf .bank-axis {
+  --group-mark: var(--knf-green);
   display: grid;
+  overflow: hidden;
   height: 19px;
   background: var(--knf-shade);
   flex: none;
-  cursor: pointer;
+  cursor: ew-resize;
   touch-action: none;
 }
 .bank-axis .bar-tick {
-  font-weight: 610;
-  line-height: 18px;
-  color: transparent;
-  font-size: 10.5px;
-  text-align: center;
-  justify-self: stretch;
-  min-width: 0;
   display: flex;
   justify-content: center;
-}
-.bank-axis {
-  overflow: hidden;
-}
-.bank-axis .bar-tick:is(:first-child, :last-child) {
-  width: max-content;
-  min-width: 100%;
-}
-.bank-axis .bar-tick:first-child {
-  justify-self: start;
-}
-.bank-axis .bar-tick:last-child {
-  justify-self: end;
-}
-.bank-axis .numbered {
+  min-width: 0;
+  font-weight: 610;
+  line-height: 18px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--knf-muted);
 }
-.bank-axis .current {
+.bank-axis .chosen {
   background: var(--knf-key);
   color: var(--knf-ink);
+}
+.bank-axis .assigned {
+  box-shadow: inset 0 -2px var(--group-mark);
 }
 .knf .bank-inspect {
   justify-content: center;

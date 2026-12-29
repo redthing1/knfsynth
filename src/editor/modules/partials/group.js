@@ -61,9 +61,6 @@ export function group(m) {
     n.disabled = !!why
     n.title = why || n.getAttribute('aria-label')
   })
-  live(
-    select.querySelector('.group-size'),
-    (el) => (el.textContent = data(m).group.reduce((x, y) => x + y) + ' / ' + data(m).group.length)
-  )
+  live(select.querySelector('.group-size'), (el) => (el.textContent = bank.groupName(data(m))))
   return row('bank-group', select, regionToggle(m), tap(m, 'band'), bandRoute(m), fx, split)
 }

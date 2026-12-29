@@ -68,17 +68,37 @@ function insert(points, i, position) {
   points.splice(i + 1, 0, f)
 }
 
-function mask(x, mode, index) {
+const odd = (i) => 1 - (i % 2)
+const even = (i) => i % 2
+const multiple = (i, divisor) => +((i + 1) % divisor === 0)
+
+function groupName({ group }) {
+  const count = group.reduce((n, on) => n + on, 0)
+  if (!count) return 'None'
+  if (count === group.length) return 'All'
+
+  const first = group.indexOf(1) + 1
+  const last = group.lastIndexOf(1) + 1
+  if (count === 1) return 'Only ' + first
+  if (last - first + 1 === count) return first + '–' + last
+  if (group.every((on, i) => on === even(i))) return 'Even'
+  if (group.every((on, i) => on === odd(i))) return 'Odd'
+  if (group.every((on, i) => on === multiple(i, first))) return '×' + first
+  return count + ' of ' + group.length
+}
+
+function mask(x, mode, index, end = index) {
   const selected = {
     All: () => 1,
     None: () => 0,
     Invert: (i) => 1 - x.group[i],
-    Odd: (i) => 1 - (i % 2),
-    Even: (i) => i % 2,
+    Odd: odd,
+    Even: even,
     Above: (i) => +(i >= index),
     Below: (i) => +(i <= index),
     One: (i) => +(i === index),
-    Multiples: (i) => +((i + 1) % (index + 1) === 0)
+    Range: (i) => +(i >= Math.min(index, end) && i <= Math.max(index, end)),
+    Multiples: (i) => multiple(i, index + 1)
   }[mode]
   x.group = x.group.map((_, i) => selected(i))
 }
@@ -118,6 +138,6 @@ function extract(p, b, m, phases = {}) {
 }
 
 const modes = ['Level', 'Phase', 'Tune', 'Ring', 'Group', 'Curves']
-export const bank = { modes, strongest, resize, insert, mask, canSplit, extract }
+export const bank = { modes, strongest, resize, insert, mask, groupName, canSplit, extract }
 
 export { fieldBands }

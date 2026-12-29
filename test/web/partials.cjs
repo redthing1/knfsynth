@@ -71,6 +71,21 @@ test('Group is independent of the frame. Moving a member out recovers that parti
   assert.deepEqual(x.points, original.points)
 })
 
+test('A partial range follows the drag in either direction and names the sounding group', () => {
+  const x = patchPartials(82)
+  bank.mask(x, 'Range', 81, 9)
+  assert.equal(bank.groupName(x), '10–82')
+  assert.deepEqual(x.group, [...Array(9).fill(0), ...Array(73).fill(1)])
+  bank.mask(x, 'Range', 4, 7)
+  assert.equal(bank.groupName(x), '5–8')
+  x.group[1] = 1
+  assert.equal(bank.groupName(x), '5 of 82')
+  for (const name of ['Even', 'Odd', 'All', 'None']) {
+    bank.mask(x, name)
+    assert.equal(bank.groupName(x), name)
+  }
+})
+
 test('Resizing pads all frames with silent, unselected partials and bounds saved data', () => {
   const p = library.get('taps').open().patch,
     m = params(p),
