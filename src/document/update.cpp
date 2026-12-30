@@ -40,7 +40,7 @@ std::string with_view(value root, text view) {
 
 bool detail::side::edit(value data, std::span<const player::edit> edits, bool& changed) {
   side index;
-  if (get(data, "automation")) {
+  if (std::ranges::any_of(edits, [](const auto& e) { return e.id != ids::main; })) {
     patch nodes;
     index.graph(data, nodes, nullptr);
     if (index.error) {

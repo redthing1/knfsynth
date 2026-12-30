@@ -11,6 +11,7 @@ import {
   canDrive
 } from '../../knf/patch/catalog.js'
 import { modeShape } from './resonator.js'
+import { publishMacro } from './automation.js'
 import { clamp, unique, copy, all, modules } from './patch.js'
 
 // Undo, comparisons and the DSP exchange small stable sample IDs. A saved
@@ -232,6 +233,9 @@ function* models(p) {
 }
 
 function fillDefaults(p) {
+  // Saved slots take precedence, including holes reserved by the host.
+  const first = p.automation?.length ?? 0
+  for (const m of p.mods) if (m.host !== false) publishMacro(p, m, first)
   for (const model of models(p)) {
     if (feedbackPaths[model.kind]) model.fx ??= []
     const normalize = model.kind === 'body' ? modeShape : model.kind === 'table' ? gridOf : null

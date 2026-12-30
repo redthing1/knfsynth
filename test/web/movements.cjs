@@ -41,6 +41,14 @@ function phrase(p) {
   return renderNote(validate(p), { frames: 15680, keys: [51, 65], gate: 9216 })
 }
 
+test('duplicating and pasting a macro give each copy its own host control', () => {
+  const { p } = sound()
+  const macro = addMod(p, 'macro', 'Open')
+  const twin = separate(p, macro)
+  const { source } = pasteMovement(p, copyMovement(p, macro.id))
+  assert.deepEqual(p.automation, [macro.id, twin.id, source.id])
+})
+
 test('Key and part envelopes read their assigned times before shaping a note', () => {
   for (const kind of ['env', 'contour'])
     for (const clock of [0, 1]) {

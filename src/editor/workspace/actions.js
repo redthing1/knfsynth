@@ -292,7 +292,7 @@ function hostAction(m, key) {
     })
   }
 
-  return { name: 'Host automation…', hint: current ? label + current : '', action: choose }
+  return { name: 'Host automation…', hint: current ? label + current : '', slot: current, action: choose }
 }
 
 function movementActions(m) {

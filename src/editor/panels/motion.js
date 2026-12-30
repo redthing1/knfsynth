@@ -12,7 +12,7 @@ import { paths, read, signals, title } from '../model/patch.js'
 import { contourEditor } from '../modules/contour.js'
 import { envelope } from '../modules/envelope.js'
 import { chart } from '../modules/graph.js'
-import { modActions, addMod } from '../workspace/actions.js'
+import { modActions, addMod, hostAction } from '../workspace/actions.js'
 import { tint, editor, get, getSource, part } from '../workspace/context.js'
 import { pair, knob, number, choice, power, source } from '../workspace/controls.js'
 import { live } from '../workspace/live.js'
@@ -159,9 +159,15 @@ function macros(ms) {
   const dials = row('macro-set')
   for (const m of ms) {
     const label = source(m, 'source macro-source')
-    const slot = editor.session.p.automation?.indexOf(m.id) ?? -1
-    label.title += slot >= 0 ? ' · Host macro ' + (slot + 1) : ' · Right-click for automation'
-    dials.append(div('macro', knob(m, 'value', ''), label))
+    const dial = div('macro', knob(m, 'value', ''), label)
+    const host = hostAction(m, 'value')
+    if (host) {
+      const title = m.name + ' · Host automation · ' + (host.hint || 'Unassigned')
+      label.title += ' · ' + (host.slot ? 'Host macro ' + host.slot : 'Unassigned')
+      const text = host.slot ? 'Host ' + host.slot : '+ Host'
+      dial.append(short(title, text, (e) => host.action(e.currentTarget), 'flat host-slot'))
+    }
+    dials.append(dial)
   }
   box.append(dials)
   return box

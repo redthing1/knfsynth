@@ -425,6 +425,11 @@
   width: 8px;
   height: 9px;
 }
+.knf .macro .host-slot {
+  font-size: 10px;
+  height: 18px;
+  padding: 0 5px;
+}
 .add-mod {
   flex-wrap: wrap;
   justify-content: center;

@@ -1,4 +1,5 @@
 import { clean } from './cleanup.js'
+import { publishMacro } from './automation.js'
 import { addWire } from './oscillators.js'
 import {
   labels,
@@ -39,6 +40,7 @@ function addMod(p, kind = 'env', name, options = {}) {
     ...options
   })
   p.mods.push(m)
+  publishMacro(p, m)
   return m
 }
 

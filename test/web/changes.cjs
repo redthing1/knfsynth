@@ -125,6 +125,39 @@ test('a rejected structural edit leaves both the document and history intact', (
   assert.deepEqual(messages, [[]])
 })
 
+test('opening a patch finds unlisted macros and respects an explicit opt-out', () => {
+  const { session: s } = editing('init')
+  const { id } = s.edit('Macro', () => s.newMovement('macro'))
+  delete s.p.automation
+  const saved = media.open(media.pack(s.p)).patch
+  assert.deepEqual(saved.automation, [id])
+  publish(saved, lookup(saved, id), 0)
+  assert.equal(media.open(media.pack(saved)).patch.automation, undefined)
+})
+
+test('new macros fill gaps without displacing controls or reassigning saved macros', () => {
+  const { session: s } = editing('init')
+  const amp = s.p.parts[0].amp
+  s.edit('Reserve attack', (p) => publish(p, amp, 2, 'a'))
+  const add = () => s.edit('Macro', () => s.newMovement('macro'))
+  const first = add()
+  assert.deepEqual(s.p.automation, [first.id, amp.id + '.a'])
+  s.undo()
+  assert.deepEqual(s.p.automation, ['', amp.id + '.a'])
+  s.undo(true)
+  assert.equal(s.p.automation[0], first.id)
+  s.edit('Local', (p) => publish(p, lookup(p, first.id), 0))
+  const link = s.addModulation('macro', amp.id, 'd')
+  assert.deepEqual(s.p.automation, [link.from, amp.id + '.a'])
+  for (let i = 2; i < limits.macroSlots; i++) add()
+  const full = [...s.p.automation]
+  const extra = add()
+  const saved = media.open(media.pack(s.p)).patch
+  assert.deepEqual(saved.automation, full)
+  assert.equal(full.length, limits.macroSlots)
+  assert.ok(lookup(saved, extra.id) && !full.includes(extra.id) && !full.includes(first.id))
+})
+
 test('Host lanes follow identity, survive recall and never shift to a new occupant', () => {
   const { session: s, messages } = editing('bass')
   const [first, second] = s.p.automation

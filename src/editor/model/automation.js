@@ -18,6 +18,15 @@ function setLanes(p, lanes) {
   else delete p.automation
 }
 
+// Assign once, so history and reordering never renumber live controls.
+export function publishMacro(p, m, first = 0) {
+  if (m?.kind !== 'macro' || p.automation?.includes(m.id)) return
+  for (let i = first; i < limits.macroSlots; i++) {
+    if (!p.automation?.[i]) return publish(p, m, i + 1)
+  }
+  m.host = false
+}
+
 // slot numbers belong to a patch. copying a source or changing display
 // order must never reassign a lane that the host is already automating.
 export function publish(p, m, slot, key = 'value') {
@@ -27,6 +36,10 @@ export function publish(p, m, slot, key = 'value') {
     throw Error('Invalid host slot')
   const owner = p.automation?.[slot - 1]
   if (owner && owner !== path) throw Error('Host slot already in use')
+  if (m.kind === 'macro') {
+    if (slot) delete m.host
+    else m.host = false
+  }
   setLanes(
     p,
     Array.from({ length: limits.macroSlots }, (_, i) => {

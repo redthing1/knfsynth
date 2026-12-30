@@ -8,6 +8,14 @@ Tap the patch name or press **/** to search. Use **↑ ↓** to preview sounds, 
 
 **Try pattern** plays your notes with another sound. **Borrow parts** copies selected layers into your patch.
 
+## Automate a macro
+
+A new macro takes the first free host slot on the current side. When a patch opens, KNF keeps its saved slots and adds any unlisted macros after them. If all eight slots are occupied, the new macro stays local.
+
+In **Motion**, click the **Host** number beneath a macro to change its slot or choose **Unassigned** to keep it local. KNF remembers that choice. Click **+ Host** to assign it again.
+
+In REAPER, open the instrument and choose **Param → FX parameter list → Show in track controls** to pin a knob, or **Show track envelope** to draw automation. Automation follows the slot, so check its assignment on both A and B before switching sides.
+
 ## Shape a sound
 
 Use **Rack** to follow the signal path, **Desk** to group modules, **Time** to align attacks and **Ranges** to set key and velocity zones.

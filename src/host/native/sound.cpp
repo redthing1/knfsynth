@@ -28,7 +28,9 @@ sound::sound(
     const auto& field = slot.id ? *slot.field : *port(kind, "value");
     control = parameter(101 + i, slot.id, kind, field, *graph);
     if (kind == module_kind::macro) {
-      control.label = "Macro " + number + " · " + (slot.id ? slot.name : "Unassigned");
+      // Narrow track controls should show the patch's name first.
+      control.label =
+          slot.id ? slot.name + " [" + number + "]" : "Macro " + number + " · Unassigned";
     } else {
       auto title = "Slot " + number + " · ";
       if (!slot.part.empty() && slot.part != slot.name) {

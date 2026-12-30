@@ -240,6 +240,18 @@ test('a stale control snapshot still delivers every MIDI gate to its original si
   assert.deepEqual(events, ['generated', 'ended'])
 })
 
+test('a new macro reaches the host on the active side in the creation edit', async () => {
+  const { s, packets } = studio()
+  const old = [...s.p.automation]
+  const macro = s.edit('Add macro', () => s.newMovement('macro'))
+  await Promise.resolve()
+  const programs = packets.filter((p) => p.type === 'program')
+  assert.equal(programs.length, 1)
+  const { file } = programs[0]
+  assert.deepEqual(file.sides[0].automation, [...old, macro.id])
+  assert.deepEqual(file.sides[1].automation, old)
+})
+
 test('reassigning a lane and switching sides each publish one live revision', async () => {
   const { s, packets, types } = studio()
   const macro = s.byId.get(s.p.automation[0])

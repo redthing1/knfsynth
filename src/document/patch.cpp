@@ -244,16 +244,12 @@ void side::graph(value data, patch& sound, assignments* out) {
 
 void side::automation(value data, assignments* out) {
   const auto lanes = get(data, "automation");
-  if (!lanes) {
-    return;
-  }
-
   unsigned index = 0;
   constexpr auto reason = "Invalid automation slot";
-  list(lanes, limits::macro_slots, reason, [&](value name) {
-    const auto lane = index++;
+  const auto bind = [&](value name, bool automatic = false) {
     const auto path = string(name);
     if (yyjson_is_str(name) && path.empty()) {
+      ++index;
       return;
     }
 
@@ -277,9 +273,11 @@ void side::automation(value data, assignments* out) {
       return;
     }
     const auto position = unsigned(field - ports(node.kind).data());
-    if (!check(assigned.emplace(target, position).second, reason)) {
+    if (!assigned.emplace(target, position).second) {
+      check(automatic, reason);
       return;
     }
+    const auto lane = index++;
     if (out && !error) {
       auto label = node.name();
       if (node.kind == module_kind::feed) {
@@ -301,7 +299,22 @@ void side::automation(value data, assignments* out) {
       auto owner = node.part ? slots.at(node.part).name() : std::string{};
       (*out)[lane] = {target, node.kind, field, std::move(label), std::move(owner)};
     }
-  });
+  };
+  if (lanes) {
+    list(lanes, limits::macro_slots, reason, bind);
+  }
+
+  // Keep every saved address (including gaps), then expose the remaining
+  // macros in instrument order, even before the editor is opened.
+  auto mods = yyjson_arr_iter_with(get(data, "mods"));
+  while (auto m = yyjson_arr_iter_next(&mods)) {
+    if (error || index == limits::macro_slots) {
+      break;
+    }
+    if (string(get(m, "kind")) == "macro" && !yyjson_is_false(get(m, "host"))) {
+      bind(get(m, "id"), true);
+    }
+  }
 }
 
 void side::notes(value data, phrase& preview) {

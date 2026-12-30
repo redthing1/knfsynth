@@ -1,4 +1,5 @@
 import { motionTargets, fixed, colors } from '../../knf/patch/catalog.js'
+import { publishMacro } from './automation.js'
 import { emitters, copy, lookup, partOf, motionSource, uid, unique } from './patch.js'
 
 // a movement and its depth source are both dependencies. keep the
@@ -57,6 +58,8 @@ function install(p, mods, ids, share = false) {
     ids.set(m.id, uid(p))
     m.id = ids.get(m.id)
     if (m.kind === 'repeat') m.channel = 0
+    // Borrowed dependencies don't take over host controls.
+    if (m.kind === 'macro') m.host = false
     if (m.listen) {
       if (ids.has(m.listen)) m.listen = ids.get(m.listen)
       else delete m.listen
@@ -99,7 +102,9 @@ function pasteMovement(p, data) {
     link.id = uid(p)
     p.links.push(link)
   }
-  return { source: lookup(p, input(ids, data.source.id)), via: input(ids, data.via?.id) }
+  const source = lookup(p, input(ids, data.source.id))
+  publishMacro(p, source)
+  return { source, via: input(ids, data.via?.id) }
 }
 
 function separate(p, source) {
@@ -107,6 +112,7 @@ function separate(p, source) {
   const incoming = p.links.filter((l) => l.to === m.id)
   m.color = colors[p.mods.length % colors.length]
   install(p, [m], localInputs(p))
+  publishMacro(p, m)
   for (const link of incoming) p.links.push({ ...copy(link), id: uid(p), to: m.id })
   return m
 }

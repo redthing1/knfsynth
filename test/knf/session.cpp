@@ -24,6 +24,14 @@ player::edit slot_edit(const document::automation_slot& slot, double value) {
 }
 
 void published_controls() {
+  // A macro added to a saved patch must work before the editor is opened.
+  const auto legacy = published("tabletop", R"("n1")");
+  const auto old = document::open(legacy);
+  CHECK(!old.error && old.automation[1].id == 2 && old.automation[2].id == 3);
+  const auto move = slot_edit(old.automation[1], 73);
+  const auto restored = document::open(document::update(legacy, {&move, 1}));
+  CHECK(!restored.error && restored.sound->find(2)->base.value() == 73);
+
   const auto file = published("tabletop", R"("n1","","n5.playback","n29.cut","n29.mix")");
   const auto opened = document::open(file);
   CHECK(!opened.error);

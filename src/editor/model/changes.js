@@ -59,6 +59,7 @@ function changes(before, after) {
         continue
       }
       if (key === 'name' || key === 'color' || key === 'variants') continue
+      if (a.kind === 'macro' && key === 'host') continue
       if (a === before && (key === 'views' || key === 'serial' || key === 'automation')) continue
       if (a.kind === 'pad' && (key === 'main' || key === 'alt')) continue
       if (a.kind === 'transport' && key === 'meter') continue

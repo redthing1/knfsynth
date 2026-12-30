@@ -367,7 +367,7 @@ void automation_while_editing() {
   CHECK(output.set(101, 68.25));
   CHECK(output.set(1, -9.75));
   CHECK(window->receive(revise) == editor::result::loaded);
-  CHECK(project.current().find(101)->label.find("Distance") != std::string::npos);
+  CHECK(project.current().find(101)->label == "Distance [1]");
   CHECK(project.current().find(101)->current().value == 68.25);
 
   // a second edit can supersede the offer before either graph is adopted.
