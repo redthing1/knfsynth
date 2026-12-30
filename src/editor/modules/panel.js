@@ -326,6 +326,8 @@ function dials(m, big) {
       return big ? ['cut', 'q', 'bass', 'key', 'mix'] : ['cut', 'q', 'key', 'mix']
     case 'filter':
       return ['cut', 'q', 'key', 'mix']
+    case 'snare':
+      return ['tune', 'threshold', 'decay', ['bite', 'Hard'], 'spread', 'mix']
     case 'string':
       return big
         ? ['tune', 'decay', 'damp', ['stiffness', 'Stiff'], 'position', 'key', 'mix']

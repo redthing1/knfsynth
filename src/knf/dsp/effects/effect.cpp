@@ -15,6 +15,7 @@
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/shifter.hpp"
+#include "knf/dsp/effects/snare.hpp"
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/signal.hpp"
@@ -173,6 +174,8 @@ void effect::prepare(module_kind kind, unsigned count) {
     states.prepare<shifter>(count);
   } else if (kind == module_kind::transpose) {
     states.prepare<pitch_shift>(count);
+  } else if (kind == module_kind::snare) {
+    states.prepare<snare_state>(count);
   } else if (kind == module_kind::string) {
     states.prepare<string_state>(count);
   } else if (kind == module_kind::body) {
@@ -270,6 +273,7 @@ void effect::process(
           );
         }
       },
+      [&](snare_state& wires) { wires.run(m, rate, block); },
       [&](string_state& string) {
         const auto right = block.audio.size() > 1 ? block.samples(1) : std::span<float>{};
         string.run(m, key, rate, block.samples(0), right);
@@ -340,6 +344,10 @@ trail_meter effect::take_trails(unsigned slot) noexcept {
   return states.get<trails>(slot).take_meter();
 }
 
+snare_meter effect::take_snare(unsigned slot) noexcept {
+  return states.get<snare_state>(slot).take_meter();
+}
+
 tap_meter effect::take_taps(unsigned slot) noexcept {
   return states.get<delay>(slot).take_meter();
 }
@@ -383,6 +391,9 @@ double effect::chorus_phase(unsigned slot) const noexcept {
 }
 
 double effect::ringing_decay(unsigned slot, module_kind kind) const noexcept {
+  if (kind == module_kind::snare) {
+    return states.get<snare_state>(slot).tail_ms;
+  }
   if (kind == module_kind::string) {
     return states.get<string_state>(slot).tail_ms;
   }

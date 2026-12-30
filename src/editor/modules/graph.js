@@ -18,6 +18,7 @@ import { shifter } from './shifter.js'
 import { phaser } from './phaser.js'
 import { transpose } from './transpose.js'
 import { bow } from './bow.js'
+import { snare } from './snare.js'
 import { stringBody } from './string.js'
 import { resonator } from './resonator/modes.js'
 import { room } from './room.js'
@@ -184,6 +185,7 @@ function chart(m) {
     wave: harmonics,
     body: resonator,
     string: stringBody,
+    snare,
     bow,
     lfo,
     map: mapping,

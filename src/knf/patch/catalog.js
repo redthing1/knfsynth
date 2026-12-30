@@ -1242,6 +1242,15 @@ const defs = {
     damp: { ...range('Damp', 34), hint: 'Soften high harmonics' },
     decay: { ...time('Ring', 1800, 10000, 100), hint: 'Free string after lift' },
     ...sourceLevel(78)
+  },
+  snare: {
+    on: toggle,
+    tune: { ...hz('Tune', 340, 150, 1200), hint: 'Centre pitch of the wires' },
+    threshold: { ...db('Gap', -34, -66, 0), hint: 'Level that reaches the closest resting wire' },
+    decay: { ...time('Ring', 130, 800, 22), span: 350, hint: 'Time for a free wire to fade 60 dB' },
+    bite: { ...range('Hardness', 76), hint: 'Stiffness at contact' },
+    spread: { ...range('Spread', 48), hint: 'Distance between tunings' },
+    mix: range('Mix', 38)
   }
 }
 const labels = {
@@ -1301,7 +1310,8 @@ const labels = {
   slew: 'Smooth',
   hold: 'Sample & Hold',
   steps: 'Steps',
-  bow: 'Bow'
+  bow: 'Bow',
+  snare: 'Wires'
 }
 const envelopes = ['env', 'contour']
 const timedProcessors = ['slew', 'hold']
@@ -1464,6 +1474,7 @@ for (const kind of ladderKinds) optionalPorts[kind].push('bassFocus')
 const limits = {
   serial: 999_999_999,
   inputTap: 0x10000, // outside module outputs and the 16 contact bits
+  strands: 8,
   repeatSteps,
   repeatShift: strikePitch.max,
   fileBytes: 64_000_000,
@@ -1538,7 +1549,7 @@ const shapes = {
 const synths = [...oscillators, 'bow', 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
-const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'phaser', 'shifter']
+const voiceEffects = [...filterEngines, 'body', 'string', 'snare', 'drive', 'eq', 'phaser', 'shifter']
 const feedbackPaths = { echo: 'Repeats', trails: 'Repeats', room: 'Tail' }
 // The order within each effect is also the monitor outlet number, starting at 1.
 const stereoTaps = {
@@ -1560,11 +1571,13 @@ export const menuTaps = {
   ...stereoTaps,
   room: [...stereoTaps.room, 'early', 'late'],
   phaser: ['wet'],
+  snare: ['wet'],
   eq: ['wet', ...eqBands.map((_, i) => 'band ' + (i + 1))]
 }
 // Individual taps and bands are heard directly in the drawing.
 const effectTaps = {
   ...menuTaps,
+  snare: [...menuTaps.snare, ...Array.from({ length: limits.strands }, (_, i) => 'wire ' + (i + 1))],
   trails: [...menuTaps.trails, ...trailBands.map(({ name }) => name.toLowerCase())],
   echo: [...menuTaps.echo, ...delayTaps.map(({ name }) => name.toLowerCase())]
 }

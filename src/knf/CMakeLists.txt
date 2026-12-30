@@ -35,6 +35,7 @@ add_library(knf STATIC
   dsp/effects/diode.cpp
   dsp/effects/modal_touch.cpp
   dsp/effects/resonator.cpp
+  dsp/effects/snare.cpp
   dsp/effects/string.cpp
   dsp/effects/room.cpp
   dsp/effects/shifter.cpp

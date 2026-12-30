@@ -30,7 +30,10 @@ double tail_ms(std::span<const insert> chain, part_voice member) noexcept {
     if (dsp::uses_resonant_circuit(spec.kind()) && spec.values(note.scope).on()) {
       // each resonant stage can excite the next one until it settles.
       release += dsp::resonance_tail_ms;
-    } else if (spec.kind() == module_kind::body || spec.kind() == module_kind::string) {
+    } else if (
+        spec.kind() == module_kind::body || spec.kind() == module_kind::string ||
+        spec.kind() == module_kind::snare
+    ) {
       const auto& model = spec.values(note.scope);
       if (model.on()) {
         // decay can be modulated separately for every note. use the tuning that is ringing.

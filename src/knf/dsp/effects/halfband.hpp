@@ -92,6 +92,7 @@ public:
   struct coefficients {
     std::array<double, numerator.size()> b, a;
   };
+
   static constexpr coefficients full{numerator, denominator};
 
   double process(double x, const coefficients& filter = full) noexcept {
@@ -135,19 +136,21 @@ struct converter_blend {
   }
 };
 
+// minimise the half-sample phase error up to .456 and .24 of each input rate.
+inline constexpr std::array halfband_taps{
+    .0647659185227983,
+    .2297913258793681,
+    .4332904913203809,
+    .6256371881087516,
+    .7886337275313802,
+    .9301085739792700
+};
+using halfband_2x = halfband_leg<halfband_taps>;
+
 class oversampler_4x {
-  // minimise the half-sample phase error up to .456 and .24 of each input rate.
-  static constexpr std::array outer_taps{
-      .0647659185227983,
-      .2297913258793681,
-      .4332904913203809,
-      .6256371881087516,
-      .7886337275313802,
-      .9301085739792700
-  };
   static constexpr std::array inner_taps{.1349477896431418, .5796901410893522};
 
-  using outer_leg = halfband_leg<outer_taps>;
+  using outer_leg = halfband_2x;
   using inner_leg = halfband_leg<inner_taps>;
 
 public:
@@ -240,7 +243,7 @@ public:
     const auto core = [&](double f) { return std::polar(1., -signal::tau * f) * run(f); };
     const auto middle = [&](double f) { return halfband_response(inner_taps, f, core); };
     return nyquist_guard::response(frequency) *
-           halfband_response(outer_taps, frequency, middle);
+           halfband_response(halfband_taps, frequency, middle);
   }
 
   void clear_tiny_values() noexcept {

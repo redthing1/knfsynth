@@ -37,6 +37,8 @@ class trails;
 class room;
 class shifter;
 class pitch_shift;
+class snare_state;
+struct snare_meter;
 class string_state;
 
 struct return_peaks {
@@ -96,6 +98,7 @@ class effect {
       pair<resonator_state>,
       return_path<divider>,
       return_path<branch_route>,
+      snare_state,
       string_state,
       chorus,
       diffuser,
@@ -133,6 +136,7 @@ public:
   const imprint_meter& tone(unsigned slot) const noexcept;
   lift_meter take_lift(unsigned slot) noexcept;
   trail_meter take_trails(unsigned slot) noexcept;
+  snare_meter take_snare(unsigned slot) noexcept;
   tap_meter take_taps(unsigned slot) noexcept;
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;

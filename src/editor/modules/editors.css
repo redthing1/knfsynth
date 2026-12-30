@@ -1848,6 +1848,98 @@
   white-space: nowrap;
 }
 
+.knf .wire-plots {
+  width: 100%;
+  flex: 1;
+  align-items: stretch;
+  min-height: 56px;
+  gap: 12px;
+}
+.wire-plots .wire-view {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  font-size: 10.5px;
+  font-weight: 620;
+  color: var(--knf-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wire-plots .wire-motion {
+  flex: 1.6;
+  container-type: inline-size;
+}
+.wire-plots .reading {
+  line-height: 19px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.snare-gap .head-level {
+  stroke: none;
+  fill: var(--knf-blue);
+  opacity: 0.43;
+}
+.snare-gap .reflection-level {
+  stroke: var(--knf-gold);
+  stroke-width: 1.45;
+}
+.snare-gap .wire-at {
+  stroke: var(--knf-label);
+  stroke-width: 1;
+}
+.snare-gap .main-line {
+  stroke-dasharray: 4 3;
+  stroke-width: 1.15;
+}
+.knf .wire-keys {
+  height: 19px;
+  gap: 4px;
+  --knf-button: 18px;
+}
+.knf .wire-keys .kf-btn.icon.monitor {
+  width: auto;
+  gap: 3px;
+  font-size: inherit;
+}
+.knf .wire-keys [data-band='input']:not([aria-pressed='true']) {
+  color: var(--knf-blue);
+}
+.knf .wire-keys .kf-btn.monitor[data-band='wet'] {
+  color: var(--knf-gold);
+}
+.wire-keys .monitor[aria-pressed='true'] span {
+  text-decoration: underline;
+}
+@container (max-width: 150px) {
+  .wire-keys .monitor span {
+    display: none;
+  }
+}
+.strand-bed .strand {
+  stroke: var(--knf-label);
+  stroke-width: 1.3;
+  opacity: 0.76;
+}
+.strand-bed .strand.picked {
+  opacity: 1;
+  stroke: var(--knf-focus);
+  stroke-width: 2;
+}
+.strand-bed .contact {
+  opacity: 0;
+  stroke: var(--knf-gold);
+  stroke-width: 4;
+}
+.strand-bed .tip {
+  width: 7px;
+  height: 7px;
+}
+.strand-bed:hover .tip:not(.picked) {
+  background-color: var(--ink);
+  box-shadow: none;
+}
 .string-response {
   display: flex;
   flex: 1;

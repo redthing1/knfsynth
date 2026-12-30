@@ -15,6 +15,7 @@ void check_shifter();
 void check_phaser();
 void check_diffuser();
 void check_convolver();
+void check_snare();
 void check_string();
 void check_bridge();
 void check_contact();
@@ -43,6 +44,7 @@ int main() {
   check_phaser();
   check_diffuser();
   check_convolver();
+  check_snare();
   check_string();
   check_bridge();
   check_contact();

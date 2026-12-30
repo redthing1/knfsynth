@@ -1,6 +1,7 @@
 #include "knf/dsp/effects/drive.hpp"
 #include "knf/dsp/effects/filter.hpp"
 #include "knf/dsp/effects/resonator.hpp"
+#include "knf/dsp/effects/snare.hpp"
 #include "knf/dsp/signal.hpp"
 #include "knf/player/instrument.hpp"
 
@@ -44,6 +45,12 @@ void measure(meter_sink& sink, insert& node, unsigned slot, bool shared = false)
     const auto peaks = read(&dsp::effect::take_return);
     if (peaks.input > 0) {
       sink.levels(spec.id, peaks.input, peaks.output);
+    }
+  } else if (spec.kind() == module_kind::snare) {
+    const auto peaks = read(&dsp::effect::take_snare);
+    if (peaks.head > 0 || peaks.wires > 0) {
+      sink.levels(spec.id, peaks.head, peaks.wires);
+      sink.outlets(spec.id, peaks.contact);
     }
   } else if (spec.kind() == module_kind::drive) {
     const auto range = read(&dsp::effect::take_drive);

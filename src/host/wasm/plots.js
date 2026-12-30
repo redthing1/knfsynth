@@ -654,6 +654,12 @@ export function plots(api) {
       const at = api.bow_map(key, rate, count) / 8
       return at ? values.slice(at, at + count) : null
     },
+    wirePositions(m) {
+      bind()
+      set('snare', m)
+      const at = api.wire_positions() / 8
+      return values.slice(at, at + 2 * limits.strands)
+    },
     stringModes(m, key, rate, count) {
       bind()
       set('string', m)

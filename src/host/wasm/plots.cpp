@@ -17,6 +17,7 @@
 #include "knf/dsp/effects/resonator.hpp"
 #include "knf/dsp/effects/room.hpp"
 #include "knf/dsp/effects/shifter.hpp"
+#include "knf/dsp/effects/snare.hpp"
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/follower.hpp"
@@ -874,6 +875,17 @@ const double* bow_map(double key, double rate, unsigned count) KNF_EXPORT(bow_ma
     curve[i] = std::hypot(x, y) / (2 * period * stroke.speed);
   }
   return curve.data();
+}
+
+const double* wire_positions() KNF_EXPORT(wire_positions) {
+  const auto& settings = read(module_kind::snare);
+  static std::array<double, 2 * limits::strands> view;
+  for (unsigned i = 0; i < limits::strands; ++i) {
+    const dsp::wire_position at(settings, i);
+    view[2 * i] = at.hz;
+    view[2 * i + 1] = at.gap_db;
+  }
+  return view.data();
 }
 
 const double* string_modes(double key, double rate, unsigned count) KNF_EXPORT(string_modes) {
