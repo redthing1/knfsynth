@@ -84,10 +84,13 @@ function val(m, k) {
 }
 const param = (m, k) => editor.session.param(m, k)
 
-// the meter includes part tuning and the played key. show middle C at rest.
 export function soundingPitch(b, info) {
   if (!b) return 60
-  return info?.timing?.[b.id]?.pitch ?? 60 + val(b.amp, 'pitch')
+  // The playing voice already includes transposition, part tuning and motion.
+  const played = info?.timing?.[b.id]?.pitch
+  if (played !== undefined) return played
+  const root = b.pad ? get(b.pad).note : 60
+  return root + editor.session.p.main.tune + val(b.amp, 'pitch')
 }
 
 export function routeNames(stage) {

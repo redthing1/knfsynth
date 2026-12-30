@@ -20,6 +20,7 @@ const {
 } = require('../../src/editor/model/pattern_lane.js')
 const { Session } = require('../../src/editor/model/session.js')
 const { media } = require('../../src/editor/model/material.js')
+const { editor, soundingPitch } = require('../../src/editor/workspace/context.js')
 const { host } = require('./support/host.cjs')
 
 function line() {
@@ -174,6 +175,27 @@ test('a drum hit stores just its interval, even after typing a note name', () =>
 test('the displayed drum note stays within the limits of the played key', () => {
   assert.equal(strikeKey({ note: 12 }, { pitch: -24 }), 0)
   assert.equal(strikeKey({ note: 108 }, { pitch: 24 }), 127)
+})
+
+test('idle previews follow the pad root and tuning until a played pitch takes over', (t) => {
+  const previous = editor.current
+  t.after(() => (editor.current = previous))
+  const p = build('Preview', 'Drum')
+  const d = addPad(p, 'Bass', 41)
+  d.note = 29
+  p.main.tune = 2
+  const b = addPart(p, 'osc', 'Root', d.id, {}, { pitch: 0.5 })
+  const s = new Session(p)
+  editor.current = { s }
+  const pitch = (info) => soundingPitch(s.byId.get(b.id), info)
+  assert.equal(pitch(), 31.5)
+  s.param(s.byId.get(d.id), 'note').set(36)
+  assert.equal(pitch(), 38.5)
+  assert.equal(pitch({ timing: { [b.id]: { pitch: 40.25 } } }), 40.25)
+
+  const voice = line()
+  editor.current = { s: new Session(voice.p) }
+  assert.equal(soundingPitch(editor.session.group[0]), 60)
 })
 
 test('one pad route moves every layer and reports its depth in the playing voice', () => {
