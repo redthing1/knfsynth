@@ -192,14 +192,23 @@ function holdMenu(target, prepare, point) {
   return setTimeout(() => {
     if (!target.isConnected) return
     prepare?.()
-    target.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        cancelable: true,
-        clientX: point?.clientX,
-        clientY: point?.clientY
-      })
-    )
+    const menu = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: point?.clientX,
+      clientY: point?.clientY
+    })
+    if (target.dispatchEvent(menu)) return
+
+    // The popup can cover the finger. Consume the release on the original
+    // touch target before the browser clicks the command underneath.
+    function release(e) {
+      if (e.cancelable) e.preventDefault()
+      target.removeEventListener('touchend', release)
+      target.removeEventListener('touchcancel', release)
+    }
+    target.addEventListener('touchend', release)
+    target.addEventListener('touchcancel', release)
   }, 450)
 }
 
