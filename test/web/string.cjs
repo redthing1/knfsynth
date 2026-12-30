@@ -2,8 +2,30 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { library, math, renderNote } = require('./setup.cjs')
+const { amplitude, rate } = require('./support/overlap.cjs')
 const { validate } = require('../../src/editor/model/material.js')
 const { replace } = require('../../src/editor/model/compose.js')
+
+test('The bow map follows the root through a harmonic and a change of contact point', () => {
+  const patch = library.get('init').open().patch
+  const part = patch.parts[0]
+  replace(patch, part.sources[0], 'bow')
+  const bow = part.sources[0]
+  const stroke = (speed, force, position) => {
+    Object.assign(bow, { speed, force, position })
+    const response = math.bowMap(bow, 57, rate, 33)
+    const index = (32 * force) / (Math.abs(speed) + force)
+    const note = renderNote(patch, { rate, keys: [57], frames: rate })
+    return { light: response[index], root: amplitude(note, 220), octave: amplitude(note, 440) }
+  }
+
+  const light = stroke(75, 25, 12)
+  assert.ok(light.octave > 5 * light.root && light.octave > 0.01)
+  const stopped = stroke(37.5, 62.5, 6)
+  const clear = stroke(-37.5, 62.5, 12)
+  assert.ok(clear.root > 0.01 && stopped.root < clear.root * 0.1)
+  assert.ok(clear.light > 5 * Math.max(light.light, stopped.light))
+})
 
 test('String shows the position notches and actual upper-mode loss at a played note', () => {
   const modes = (position, damp = 6) =>

@@ -247,6 +247,13 @@ function lines(m, big) {
         : []
     case 'take':
       return sampleFields(m, big)
+    case 'bow':
+      return [
+        pair(m, 'pitch', 'Tune', true),
+        pair(m, 'ratio'),
+        fineTuning(m),
+        ...(!big ? [pair(m, 'decay')] : [])
+      ]
     case 'noise':
       return [choice(m, 'color', { arrows: false }), pair(m, 'seed', 'Seed', true)]
     case 'string':
@@ -283,6 +290,8 @@ function toneDials(m, big) {
     }
     case 'take':
       return sampleDials(m, big)
+    case 'bow':
+      return ['speed', 'force', 'position', 'damp', ...(big ? ['decay'] : [])]
     case 'noise':
       return ['tone', 'grain']
     case 'contact':

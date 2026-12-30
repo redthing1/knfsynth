@@ -83,4 +83,4 @@ function compare(patch, interval = 6, notes = prepare(interval).map((n) => rende
   }
 }
 
-module.exports = { compare, rms, spectrum, size, rate }
+module.exports = { compare, amplitude, rms, spectrum, size, rate }

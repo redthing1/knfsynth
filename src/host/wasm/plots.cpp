@@ -20,6 +20,7 @@
 #include "knf/dsp/effects/string.hpp"
 #include "knf/dsp/effects/trails.hpp"
 #include "knf/dsp/follower.hpp"
+#include "knf/dsp/sources/bow.hpp"
 #include "knf/dsp/sources/classic.hpp"
 #include "knf/dsp/sources/field_surface.hpp"
 #include "knf/dsp/sources/formant.hpp"
@@ -816,6 +817,49 @@ const double* surface_profile(
                       : dsp::contact_weight(tuning.geometry, mode, x, 0);
   }
   return shape.data();
+}
+
+// scaling speed and pressure together scales both travelling waves by the
+// same amount. one stroke per slope covers the entire speed/pressure plane.
+const double* bow_map(double key, double rate, unsigned count) KNF_EXPORT(bow_map) {
+  static std::array<double, 65> curve;
+  if (count < 3 || count > curve.size() ||
+      !(rate >= dsp::minimum_rate && rate <= dsp::maximum_rate)) {
+    return nullptr;
+  }
+
+  constexpr unsigned period = dsp::bowed_string::period;
+  static const auto sine = [] {
+    std::array<double, period> s{};
+    for (unsigned i = 0; i < period; ++i) {
+      s[i] = std::sin(signal::tau * i / period);
+    }
+    return s;
+  }();
+
+  auto m = read(module_kind::bow);
+  const double hz = dsp::bow_stroke::frequency(m, signal::hz(key), rate);
+  curve[0] = curve[count - 1] = 0;
+  for (unsigned i = 1; i + 1 < count; ++i) {
+    const double u = double(i) / (count - 1);
+    m[param::speed] = 100 * (1 - u);
+    m[param::force] = 100 * u;
+    const dsp::bow_stroke stroke(m, hz);
+    dsp::bowed_string string;
+    for (unsigned t = 0; t < 36 * period; ++t) {
+      string.advance(stroke);
+    }
+
+    // only the played pitch lights up. a louder squeak can lack the root.
+    double x = 0, y = 0;
+    for (unsigned t = 0; t < 4 * period; ++t) {
+      const double v = string.advance(stroke).bridge;
+      x += sine[t % period] * v;
+      y += sine[(t + period / 4) % period] * v;
+    }
+    curve[i] = std::hypot(x, y) / (2 * period * stroke.speed);
+  }
+  return curve.data();
 }
 
 const double* string_modes(double key, double rate, unsigned count) KNF_EXPORT(string_modes) {

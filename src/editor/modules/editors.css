@@ -1804,6 +1804,68 @@
   min-height: 0;
   flex-direction: column;
 }
+.bow-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ink) 46%, var(--knf-signal));
+  opacity: 0.23;
+}
+.plot .bow-cross {
+  stroke: var(--ink);
+  opacity: 0.42;
+  stroke-width: 1;
+}
+.bow-mark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border-radius: 1px;
+  background-color: var(--ink);
+}
+.bow-mark.along {
+  height: 3px;
+  width: 10px;
+}
+.bow-mark.across {
+  height: 10px;
+  width: 3px;
+}
+.bow-map[data-axis='speed'],
+.bow-speed {
+  cursor: ew-resize;
+}
+.bow-map[data-axis='force'],
+.bow-force {
+  cursor: ns-resize;
+}
+.bow-map:hover[data-axis='speed'] .along,
+.bow-map:hover[data-axis='force'] .across {
+  background-color: var(--knf-focus);
+}
+.bow-axes {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  color: var(--knf-muted);
+  font-size: 10.5px;
+  font-weight: 620;
+  line-height: 1.32;
+  white-space: nowrap;
+}
+.bow-grip {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+@container (width < 320px) {
+  .bow-grip {
+    display: none;
+  }
+  .bow-axes {
+    justify-content: space-between;
+  }
+}
 .string-modes.plot {
   --grid-x: calc(100% / 6);
   --ink: var(--knf-signal);

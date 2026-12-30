@@ -642,6 +642,12 @@ export function plots(api) {
     strikeProfile(m, index, count = 241, partner = false) {
       return surfaceProfile(m, index, count, true, partner)
     },
+    bowMap(m, key, rate, count = 33) {
+      bind()
+      set('bow', m)
+      const at = api.bow_map(key, rate, count) / 8
+      return at ? values.slice(at, at + count) : null
+    },
     stringModes(m, key, rate, count) {
       bind()
       set('string', m)
