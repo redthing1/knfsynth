@@ -55,6 +55,55 @@
 
 @end
 
+// Claim Finder patch URLs before WebKit turns the drag into a page event.
+// Other drags, including audio for a particular editor, stay with WebKit.
+@interface KNFWebView : WKWebView
+@end
+
+@implementation KNFWebView {
+  NSURL* patch;
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender {
+  NSArray* files = [sender.draggingPasteboard
+      readObjectsForClasses:@[ NSURL.class ]
+                    options:@{NSPasteboardURLReadingFileURLsOnlyKey : @YES}];
+  NSURL* url = files.firstObject;
+  const char* path = url.fileSystemRepresentation;
+  patch = path && knf::host::editor::patch_filename(path) ? url : nil;
+  return patch ? (sender.draggingSourceOperationMask & NSDragOperationCopy)
+               : [super draggingEntered:sender];
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender {
+  return patch ? (sender.draggingSourceOperationMask & NSDragOperationCopy)
+               : [super draggingUpdated:sender];
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)sender {
+  if (patch) {
+    patch = nil;
+  } else {
+    [super draggingExited:sender];
+  }
+}
+
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender {
+  return patch || [super prepareForDragOperation:sender];
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender {
+  if (!patch) {
+    return [super performDragOperation:sender];
+  }
+  NSURL* file = patch;
+  patch = nil;
+  KNFWebDelegate* handler = (KNFWebDelegate*)self.UIDelegate;
+  return handler.owner && handler.owner->drop_patch(file.fileSystemRepresentation);
+}
+
+@end
+
 namespace knf::host::editor {
 namespace {
 NSString* text(const std::string& value) {
@@ -109,7 +158,11 @@ public:
     WKWebViewConfiguration* config = [WKWebViewConfiguration new];
     config.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
     [config.userContentController addScriptMessageHandler:delegate name:@"knf"];
-    web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
+    web = [[KNFWebView alloc] initWithFrame:NSZeroRect configuration:config];
+    NSArray* types = web.registeredDraggedTypes;
+    if (![types containsObject:NSPasteboardTypeFileURL]) {
+      [web registerForDraggedTypes:[types arrayByAddingObject:NSPasteboardTypeFileURL]];
+    }
     web.UIDelegate = delegate;
     web.navigationDelegate = delegate;
     web.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;

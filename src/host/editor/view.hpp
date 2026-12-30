@@ -14,6 +14,7 @@ struct extent {
 inline constexpr extent minimum{720, 530};
 
 std::string page();
+bool patch_filename(std::string_view) noexcept;
 
 class view {
 public:
@@ -26,6 +27,7 @@ public:
   virtual void show(bool) = 0;
 
   void message(std::string_view) noexcept;
+  bool drop_patch(const char* path) noexcept;
   void terminated() noexcept;
   virtual void reply(const std::string&) = 0;
 
@@ -36,6 +38,7 @@ protected:
 
 private:
   receiver receive;
+  std::string pending_drop;
   bool recovering{};
 };
 } // namespace knf::host::editor

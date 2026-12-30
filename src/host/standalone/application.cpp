@@ -4,31 +4,10 @@
 
 #include <charconv>
 #include <cstdlib>
-#include <fstream>
 
 namespace knf::host::standalone {
-namespace {
-std::string read_patch(const std::filesystem::path& file) {
-  if (file.empty()) {
-    return initial_patch(device::voice);
-  }
-
-  std::ifstream stream(file, std::ios::binary | std::ios::ate);
-  const auto size = stream.tellg();
-  if (!stream || size <= 0 || size > std::streamoff(limits::file_bytes)) {
-    return {};
-  }
-  std::string data(size_t(size), '\0');
-  stream.seekg(0);
-  if (!stream.read(data.data(), size)) {
-    return {};
-  }
-  return data;
-}
-} // namespace
-
 bool application::open(const std::filesystem::path& file) {
-  auto bytes = read_patch(file);
+  auto bytes = file.empty() ? initial_patch(device::voice) : read_patch(file);
   if (bytes.empty() || !session.open(std::move(bytes))) {
     return false;
   }

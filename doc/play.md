@@ -8,6 +8,8 @@ Tap the patch name or press **/** to search. Use **↑ ↓** to preview sounds, 
 
 **Try pattern** plays your notes with another sound. **Borrow parts** copies selected layers into your patch.
 
+Drop a `.knf.json` or `.knf` file onto the editor. The standalone app switches between Drum and Voice automatically. In a DAW, drop a kit onto KNF Drum and a keyboard patch onto KNF Voice. If a drop fails, the current patch stays open.
+
 ## Automate a macro
 
 A new macro takes the first free host slot on the current side. When a patch opens, KNF keeps its saved slots and adds any unlisted macros after them. If all eight slots are occupied, the new macro stays local.

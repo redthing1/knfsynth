@@ -2,7 +2,7 @@ add_library(knf_view STATIC page.cpp view.cpp preferences.cpp)
 add_dependencies(knf_view knf_editor_assets)
 knf_embed(knf_view editor "${KNF_GENERATED}/editor.html")
 knf_embed(knf_view engine "${KNF_GENERATED}/engine.js")
-target_link_libraries(knf_view PUBLIC knf_library)
+target_link_libraries(knf_view PUBLIC knf_library PRIVATE knf_json)
 knf_warnings(knf_view)
 
 if(APPLE)

@@ -5,6 +5,7 @@
 #endif
 #include <windows.h>
 
+#include <ole2.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -121,11 +122,11 @@ int run(HINSTANCE instance, int show) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) try {
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-  if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+  if (FAILED(OleInitialize(nullptr))) {
     return 1;
   }
   const auto result = run(instance, show);
-  CoUninitialize();
+  OleUninitialize();
   return result;
 } catch (...) {
 

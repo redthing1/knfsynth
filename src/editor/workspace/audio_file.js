@@ -45,7 +45,7 @@ export function audioDrop(plot, load) {
   plot.ondragleave = () => plot.classList.remove('drop-file')
   plot.ondrop = (e) => {
     plot.classList.remove('drop-file')
-    const file = e.dataTransfer.files[0]
+    const file = editor.host.files.droppedFile(e.dataTransfer)
     if (!file || editor.host.files.isPatch(file)) return
     e.preventDefault()
     load(file)

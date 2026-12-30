@@ -1,9 +1,6 @@
 
 #include "host/clap/plugin.hpp"
 
-#include <filesystem>
-#include <fstream>
-
 namespace knf::clap {
 void instance::rescan() const noexcept {
   if (auto* params = extension<clap_host_params_t>(CLAP_EXT_PARAMS)) {
@@ -73,25 +70,6 @@ bool CLAP_ABI load(const clap_plugin_t* self, const clap_istream_t* stream) noex
   return false;
 }
 
-std::string read_file(const char* location) {
-  if (!location || !*location) {
-    return {};
-  }
-  const std::filesystem::path path(
-      std::u8string_view{reinterpret_cast<const char8_t*>(location)}
-  );
-  std::ifstream input(path, std::ios::binary | std::ios::ate);
-  const std::streamoff length = input.tellg();
-  if (length <= 0 || length > limits::file_bytes) {
-    return {};
-  }
-  std::string bytes(std::size_t(length), '\0');
-  if (!input.seekg(0).read(bytes.data(), length)) {
-    return {};
-  }
-  return bytes;
-}
-
 bool CLAP_ABI from_location(
     const clap_plugin_t* self, uint32_t kind, const char* location, const char* key
 ) noexcept try {
@@ -104,8 +82,8 @@ bool CLAP_ABI from_location(
         break;
       }
     }
-  } else if (kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE && !key) {
-    file = read_file(location);
+  } else if (kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE && !key && location) {
+    file = host::read_patch(std::u8string_view{reinterpret_cast<const char8_t*>(location)});
   }
   const auto* notify = plugin.extension<clap_host_preset_load_t>(CLAP_EXT_PRESET_LOAD);
   if (file.empty() || !replace(plugin, std::move(file))) {

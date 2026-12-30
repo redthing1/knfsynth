@@ -56,12 +56,16 @@ async function start(html, windows) {
     append() {}
     prepend() {}
   }
+  const notice = new Element()
+  const handlers = {}
   const frame = vm.createContext({
     atob,
     TextEncoder,
     TextDecoder,
     structuredClone,
     setInterval() {},
+    setTimeout() {},
+    clearTimeout() {},
     HTMLElement: Element,
     customElements: { define() {} },
     IntersectionObserver: class {},
@@ -78,12 +82,14 @@ async function start(html, windows) {
           }
         }
       ],
-      querySelector: () => new Element(),
+      querySelector: (selector) => (selector === '#notice' ? notice : new Element()),
       createElement: () => new Element(),
       addEventListener() {}
     },
     window: {
-      addEventListener() {},
+      addEventListener(name, fn) {
+        handlers[name] = fn
+      },
       ...(windows ? { chrome: { webview: bridge } } : { webkit: { messageHandlers: { knf: bridge } } })
     }
   })
@@ -92,6 +98,44 @@ async function start(html, windows) {
   assert.deepEqual(packets, ['font fallback', 'preferences', 'ready'])
   assert.equal(typeof frame.KNF.receive, 'function')
   if (windows) bridge.message({ data: { preferences: {} } })
+
+  // The packaged editor must claim file drops even without the browser shell.
+  const file = { name: 'Patch.knf.json', size: 1, text: async () => '{' }
+  const dataTransfer = { types: ['Files'], files: [file] }
+  const event = () => ({
+    dataTransfer,
+    preventDefault() {
+      this.defaultPrevented = true
+    }
+  })
+  const hover = event()
+  handlers.dragover(hover)
+  assert.ok(hover.defaultPrevented)
+  assert.equal(dataTransfer.dropEffect, 'copy')
+  const drop = event()
+  await handlers.drop(drop)
+  assert.ok(drop.defaultPrevented)
+  assert.match(notice.textContent, /Could not open/)
+  notice.textContent = ''
+  file.name = 'Sample.wav'
+  await handlers.drop({ ...event(), defaultPrevented: true })
+  assert.equal(notice.textContent, '')
+
+  dataTransfer.files = []
+  dataTransfer.types = ['text/uri-list']
+  const unreadable = event()
+  await handlers.drop(unreadable)
+  assert.ok(unreadable.defaultPrevented)
+  assert.match(notice.textContent, /Open patch/)
+
+  // Some views expose a file only through DataTransferItem.
+  file.name = 'Preset.KNF'
+  dataTransfer.items = [{ kind: 'file', getAsFile: () => file }]
+  await handlers.drop(event())
+  assert.match(notice.textContent, /Could not open/)
+  notice.textContent = ''
+  await frame.KNF.receive({ patchDrop: 'null' })
+  assert.match(notice.textContent, /Invalid KNF patch/)
 }
 
 check()

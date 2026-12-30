@@ -31,7 +31,7 @@ import { cancelCapture, captureKey } from './capture.js'
 import { auditionFrame, endAudition } from './audition.js'
 import { get, param, editor, pressure, wheel } from './context.js'
 import { createDocuments } from './documents.js'
-import { save, openFile } from './files.js'
+import { save, openFile, installFileDrop } from './files.js'
 import { browse } from '../library/browser.js'
 import { reveal, toggleMap, selected, markFocus, restoreFocus } from './focus.js'
 import { shortcuts } from './settings.js'
@@ -210,6 +210,7 @@ function paintMeters(m, time) {
 }
 
 function listen() {
+  installFileDrop(window)
   resizeSurface(selected)
   contextMenus($('#instrument'))
   window.addEventListener(

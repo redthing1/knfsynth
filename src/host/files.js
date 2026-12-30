@@ -5,6 +5,13 @@ const patchTypes = ['.json', '.knf']
 const choosePatches = (multiple) => choose(patchTypes.join(','), multiple)
 const isPatch = (file) => patchTypes.some((type) => file.name.toLowerCase().endsWith(type))
 
+function droppedFile(data) {
+  if (data?.files?.length) return data.files[0]
+  for (const item of data?.items ?? []) {
+    if (item.kind === 'file') return item.getAsFile()
+  }
+}
+
 async function choose(accept, multiple = false) {
   const input = document.createElement('input')
   input.type = 'file'
@@ -26,14 +33,20 @@ async function choose(accept, multiple = false) {
 }
 
 async function readPatch(file) {
-  const limit = limits.fileBytes
-  if (file.size > limit) throw Error(`Patch exceeds ${limit / 1e6} MB`)
-  return JSON.parse(await file.text())
+  // Native drops arrive as bounded UTF-8 text. A browser or picker supplies a File.
+  if (typeof file !== 'string') {
+    const limit = limits.fileBytes
+    if (file.size > limit) throw Error(`Patch exceeds ${limit / 1e6} MB`)
+    file = await file.text()
+  }
+  const data = JSON.parse(file)
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid KNF patch')
+  return data
 }
 
 async function open(dropped) {
   const file = dropped ?? (await choosePatches())[0]
-  return file ? readPatch(file) : null
+  return file == null ? null : readPatch(file)
 }
 
 async function patches() {
@@ -55,6 +68,7 @@ function fileAccess(write = download) {
   return {
     open,
     isPatch,
+    droppedFile,
     patches,
     recording,
     async wavetable(dropped) {

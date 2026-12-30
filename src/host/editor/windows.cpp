@@ -7,6 +7,7 @@
 #include <WebView2.h>
 #include <commctrl.h>
 #include <commdlg.h>
+#include <ole2.h>
 #include <shlwapi.h>
 #include <wrl/client.h>
 
@@ -341,7 +342,7 @@ public:
     if (frame) {
       DestroyWindow(frame);
     }
-    CoUninitialize();
+    OleUninitialize();
   }
 
   bool parent(uintptr_t handle) override {
@@ -421,13 +422,14 @@ public:
 } // namespace
 
 std::unique_ptr<view> view::create(receiver callback) {
-  if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+  // WebView2 owns the drop target, including when embedded on a DAW thread.
+  if (FAILED(OleInitialize(nullptr))) {
     return {};
   }
   try {
     return std::make_unique<windows_view>(std::move(callback));
   } catch (...) {
-    CoUninitialize();
+    OleUninitialize();
     throw;
   }
 }

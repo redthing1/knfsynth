@@ -53,6 +53,46 @@ class gtk_view final : public view {
     return true;
   }
 
+  // WebKitGTK can expose file manager drags as URI text with no DOM Files.
+  // Associate the local filename with the native drag, never with a page
+  // message. Only read it once the user actually drops it.
+  static void offered(
+      GtkWidget*,
+      GdkDragContext* drag,
+      gint,
+      gint,
+      GtkSelectionData* data,
+      guint,
+      guint,
+      gpointer
+  ) noexcept {
+    auto** uris = gtk_selection_data_get_uris(data);
+    if (!uris) {
+      return;
+    }
+    auto* path = uris[0] ? g_filename_from_uri(uris[0], nullptr, nullptr) : nullptr;
+    g_strfreev(uris);
+    if (!path) {
+      return;
+    }
+    if (patch_filename(path)) {
+      g_object_set_data_full(G_OBJECT(drag), "knf-patch", path, g_free);
+    } else {
+      g_free(path);
+    }
+  }
+
+  static gboolean dropped(
+      GtkWidget*, GdkDragContext* drag, gint, gint, guint time, gtk_view* self
+  ) noexcept {
+    const auto* path = static_cast<const char*>(g_object_get_data(G_OBJECT(drag), "knf-patch"));
+    if (!path) {
+      return false;
+    }
+    gtk_drag_finish(drag, self->drop_patch(path), false, time);
+    return true;
+  }
+
   void reply(const std::string& data) override {
     GVariantDict dict;
     g_variant_dict_init(&dict, nullptr);
@@ -141,6 +181,8 @@ public:
     auto* content = WEBKIT_WEB_VIEW(web);
     const GdkRGBA color{.1, .1, .1, 1};
     webkit_web_view_set_background_color(content, &color);
+    g_signal_connect(web, "drag-data-received", G_CALLBACK(offered), this);
+    g_signal_connect(web, "drag-drop", G_CALLBACK(dropped), this);
     g_signal_connect(web, "decide-policy", G_CALLBACK(navigation), this);
     g_signal_connect(web, "web-process-terminated", G_CALLBACK(crashed), this);
     return true;

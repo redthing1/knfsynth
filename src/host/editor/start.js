@@ -1,4 +1,5 @@
 import { editor } from '../../editor/workspace/context.js'
+import { openFile } from '../../editor/workspace/files.js'
 import { start as open, dismissPreview } from '../../editor/workspace/app.js'
 import { refresh } from '../../editor/workspace/live.js'
 import { say } from '../../editor/workspace/messages.js'
@@ -39,6 +40,7 @@ export async function start(bank) {
     if (data.preferences) return readPreferences(data.preferences)
     if (data.error) return say(data.error)
     try {
+      if (typeof data.patchDrop === 'string') return openFile(data.patchDrop)
       if (data.devices) return host.devices?.receive(data.devices)
       if (data.switchable && !host.devices) host.devices = devices(send)
       host.receive(data)
