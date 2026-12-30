@@ -904,6 +904,75 @@ void check_orbit_scan() {
   CHECK(std::abs(sum) < .001 * 96 * quantum && energy > .1 * 96 * quantum);
 }
 
+void check_bow_contact() {
+  auto base = defaults(module_kind::bow);
+  auto back = base;
+  back[param::speed] = -25;
+  back[param::force] = 25;
+
+  for (double rate : {44100., 48000., 96000.}) {
+    bow_source forward, reverse;
+    sample_block a{}, b{};
+    double held = 0, ringing = 0, late = 0;
+    for (unsigned frame = 0; frame < .65 * rate; frame += quantum) {
+      const double age = 1000 * frame / rate;
+      render_slice t{rate, 220, age, quantum};
+      t.gate_ms = 220;
+      const double grab = forward.render(base, t, a);
+      const double lighter = reverse.render(back, t, b);
+      // reverse at half speed and half pressure. the release should also
+      // be the same vibration, now travelling without help from the bow.
+      CHECK(std::abs(grab - lighter) < 1e-6);
+      for (unsigned i = 0; i < quantum; ++i) {
+        CHECK(std::abs(a[i] + 2 * b[i]) < 1e-6);
+      }
+      if (age > 160 && age < 200) {
+        CHECK(grab > .7 && grab < .95);
+        held += power(a);
+      }
+      if (age > 230 && age < 270) {
+        CHECK(grab == 0);
+        ringing += power(a);
+      }
+      if (age > 600 && age < 640) {
+        late += power(a);
+      }
+    }
+    CHECK(held > rate * .001);
+    CHECK(ringing > held * .4 && late < ringing * .1);
+  }
+}
+
+void check_bow_clock() {
+  auto m = defaults(module_kind::bow);
+  bow_source whole, split;
+  for (unsigned block = 0; block < 120; ++block) {
+    m[param::position] = 16 + 10 * std::sin(block * .11);
+    m[param::force] = 50 + 38 * std::sin(block * .21);
+    m[param::damp] = (block * 9) % 100;
+    // bend across one string tick per host sample in both directions.
+    const double hz = 375 + 320 * std::cos(block * .13);
+    const unsigned frame = block * quantum;
+    render_slice t{48000, hz, frame / 48., quantum};
+    t.gate_ms = 129.5;
+    sample_block reference{}, part{};
+    const double grip = whole.render(m, t, reference);
+    for (unsigned i = 0; i < quantum; i += t.frames) {
+      t.frames = std::min(quantum - i, 17u);
+      t.elapsed = i;
+      t.remaining = quantum - i - t.frames;
+      t.age_ms = (frame + i) / 48.;
+      const double partial = split.render(m, t, part);
+      for (unsigned j = 0; j < t.frames; ++j) {
+        CHECK(std::abs(reference[i + j] - part[j]) < 1e-5);
+      }
+      if (!t.remaining) {
+        CHECK(std::abs(grip - partial) < 1e-5);
+      }
+    }
+  }
+}
+
 void check_noise_grains() {
   noise_source block, individual;
   auto settings = defaults(module_kind::noise);
@@ -1270,6 +1339,8 @@ void check_sources() {
   check_double_fm();
   check_orbit();
   check_orbit_scan();
+  check_bow_contact();
+  check_bow_clock();
   check_noise_grains();
   check_noise_clock();
   check_field_surface();

@@ -41,6 +41,7 @@ add_library(knf STATIC
   dsp/effects/pitch_shift.cpp
   dsp/sources/input.cpp
   dsp/sources/source.cpp
+  dsp/sources/bow.cpp
   dsp/sources/source_peak.cpp
   dsp/sources/table_edit.cpp
   dsp/sources/table_reader.cpp

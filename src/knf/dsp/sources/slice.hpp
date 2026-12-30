@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 
 namespace knf::dsp {
 
@@ -21,6 +22,7 @@ struct render_slice {
   double duration{1.};
   double bpm{};
   std::int64_t frame{};
+  double gate_ms{std::numeric_limits<double>::infinity()};
 
   // a MIDI event or host buffer can split a control interval. the ramp
   // must still reach its destination on the original sample.

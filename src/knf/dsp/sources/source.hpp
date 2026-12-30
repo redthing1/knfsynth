@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/channels.hpp"
 #include "knf/dsp/random.hpp"
+#include "knf/dsp/sources/bow.hpp"
 #include "knf/dsp/sources/contact.hpp"
 #include "knf/dsp/sources/input.hpp"
 #include "knf/dsp/sources/orbit.hpp"
@@ -243,6 +244,7 @@ class source_voices {
       harmonic_voice,
       noise_source,
       field_source,
+      bow_source,
       contact_source,
       sample_source,
       partial_source>

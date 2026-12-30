@@ -360,7 +360,8 @@ activity renderer::render(
         unsigned(time.until - time.now) - time.frames,
         duration,
         time.bpm,
-        time.now + skip
+        time.now + skip,
+        gate - amp.wait()
     };
     const bool raw = generate(layer, note, local, listen, source_time, pitch, audio);
     if (audio.stereo && !timing.stereo) {

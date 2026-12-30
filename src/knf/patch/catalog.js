@@ -204,8 +204,7 @@ const ratioStops = [
   1 / 8, 1 / 6, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2,
   2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 ]
-const oscillator = {
-  on: toggle,
+const tuning = {
   pitch,
   ratio: number('Ratio', 1, 1 / 8, 12, '', 12 - 1 / 8, {
     digits: 4,
@@ -222,7 +221,11 @@ const oscillator = {
     detents: [0],
     excursion: () => 0.5,
     hint: '1 Hz gives one beat/s at unison'
-  }),
+  })
+}
+const oscillator = {
+  on: toggle,
+  ...tuning,
   phase: range('Phase'),
   restart: {
     ...choice('Phase start', Object.values(phaseModes)),
@@ -1220,6 +1223,19 @@ const defs = {
     on: toggle,
     level: range('Input'),
     ...stepRow(5, 'Step', 0, (i) => Math.min(i * 25, 100))
+  },
+  bow: {
+    on: toggle,
+    ...tuning,
+    speed: { ...percent('Speed', 50), detents: [0], hint: 'Reverse through zero' },
+    force: { ...range('Pressure', 50), hint: 'Lift at zero' },
+    position: number('Point', 12, 6, 26, '%', 20, {
+      digits: 1,
+      hint: 'Distance from the bridge'
+    }),
+    damp: { ...range('Damp', 34), hint: 'Soften high harmonics' },
+    decay: { ...time('Ring', 1800, 10000, 100), hint: 'Free string after lift' },
+    ...sourceLevel(78)
   }
 }
 const labels = {
@@ -1278,7 +1294,8 @@ const labels = {
   follower: 'Follower',
   slew: 'Smooth',
   hold: 'Sample & Hold',
-  steps: 'Steps'
+  steps: 'Steps',
+  bow: 'Bow'
 }
 const envelopes = ['env', 'contour']
 const timedProcessors = ['slew', 'hold']
@@ -1504,7 +1521,7 @@ const shapes = {
   contact: { key: 'contacts', name: 'Contact', editor: 'Edit contacts' },
   body: { key: 'modes', name: 'Modes' }
 }
-const synths = [...oscillators, 'noise', 'field', 'contact', 'take', 'bank']
+const synths = [...oscillators, 'bow', 'noise', 'field', 'contact', 'take', 'bank']
 for (const kind of oscillators) optionalPorts[kind].push('offsetHz', ...stackTunes)
 for (const kind of synths) optionalPorts[kind] = [...(optionalPorts[kind] ?? []), 'pan']
 const voiceEffects = [...filterEngines, 'body', 'string', 'drive', 'eq', 'phaser', 'shifter']

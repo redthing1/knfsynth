@@ -25,6 +25,9 @@ void source_voices::prepare(module_kind kind, unsigned count, table_workspace* w
   case module_kind::noise:
     engines.prepare<noise_source>(count);
     break;
+  case module_kind::bow:
+    engines.prepare<bow_source>(count);
+    break;
   case module_kind::contact:
     engines.prepare<contact_source>(count);
     break;
@@ -166,6 +169,7 @@ void source_voices::render(
       [&](field_source& field) {
         cursor = field.render(m, drawing_as<noise_field>(shape), slice, out.audio);
       },
+      [&](bow_source& bow) { cursor = bow.render(m, slice, out.audio); },
       [&](contact_source& hand) {
         cursor = hand.render(m, drawing_as<contact_pattern>(shape), slice, out, outlet);
       },
