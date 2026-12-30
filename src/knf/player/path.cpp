@@ -109,6 +109,9 @@ bool program::build_chain(
     if (owner && stereo_effect(model.kind())) {
       owner->stereo_inserts = true;
     }
+    if (owner && i >= mix && model.kind() == module_kind::lane) {
+      owner->branch_positions.push_back(&effect.controls);
+    }
     if (!owner && (has_motion_output(model.kind()) || stage.parked_output)) {
       movements.outputs.push_back({model.id, i});
     }

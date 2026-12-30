@@ -944,7 +944,13 @@ const defs = {
     on: toggle,
     level: range('Level', 100),
     input: choice('Input', ['Whole', 'First', 'Second']),
-    invert: option('Invert polarity')
+    invert: option('Invert polarity'),
+    pan: { ...percent('Pan'), detents: [0] },
+    stereo: number('Width', 100, 0, 200, '%', 100, {
+      digits: 1,
+      detents: [100],
+      hint: 'Mono at zero · original at 100%'
+    })
   },
   eq: {
     on: toggle,
@@ -1383,7 +1389,7 @@ const optionalPorts = {
   imprint: ['morph', ...imprintBands.map((b) => b.to)],
   follower: ['type', 'window'],
   parallel: ['type', 'cut', 'window', 'every', 'spread', 'q', 'notches'],
-  lane: ['input', 'invert'],
+  lane: ['input', 'invert', 'pan', 'stereo'],
   room: [
     'bloom',
     'motion',

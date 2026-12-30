@@ -343,6 +343,7 @@ private:
         }
         result.depth = play(effects, result.channels());
         const auto& fader = read(lane.controls).values;
+        lane.processor.branch(io.slot).place(fader, io.rate, io.frames, result.channels());
         if (fader.on() && fader.level() > 0) {
           longest = std::max(longest, result.depth);
         }

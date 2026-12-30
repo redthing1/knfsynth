@@ -312,7 +312,14 @@ activity renderer::render(
       layer.inserts_after_amp().empty() ? 1. : signal::amp_touch(velocity, amp.velocity_out());
   audio.amp_touch.set(timing.amp_touch, early, time);
 
-  audio.stereo = timing.stereo || layer.stereo_inserts;
+  const auto read = [&](const target& node) {
+    return node.read(current, note.scope, note.controls, &local);
+  };
+  // a centred branch can stay mono. width alone cannot add a side signal.
+  audio.stereo = timing.stereo || layer.stereo_inserts ||
+                 std::ranges::any_of(layer.branch_positions, [&](const target* lane) {
+                   return read(*lane).values.pan() != 0;
+                 });
   audio.left.clear(time.frames);
   audio.copy_count = unsigned(layer.copies.size());
   for (auto& copy : audio.copies()) {
@@ -321,13 +328,21 @@ activity renderer::render(
   if (audio.stereo) {
     audio.right.clear(time.frames);
   }
-  const auto read = [&](const target& node) {
-    return node.read(current, note.scope, note.controls, &local);
-  };
 
   std::span<dsp::sample_block> active_taps;
   using position = note_inserts::position;
   const auto process = [&](position side, unsigned frames) {
+    if (audio.stereo && !timing.stereo) {
+      // once widened the note stays stereo while the two tails can differ.
+      for (auto& effect : layer.mix_inserts()) {
+        effect.widen(slot);
+      }
+      for (auto& copy : layer.copies) {
+        copy.widen(slot);
+      }
+      timing.stereo = true;
+    }
+
     const bool before = side == position::before_amp;
     const auto chain = before ? layer.inserts_before_amp() : layer.inserts_after_amp();
     if (chain.empty()) {
@@ -364,16 +379,6 @@ activity renderer::render(
         gate - amp.wait()
     };
     const bool raw = generate(layer, note, local, listen, source_time, pitch, audio);
-    if (audio.stereo && !timing.stereo) {
-      // once widened the note stays stereo while the two tails can differ.
-      for (auto& effect : layer.mix_inserts()) {
-        effect.widen(slot);
-      }
-      for (auto& copy : layer.copies) {
-        copy.widen(slot);
-      }
-      timing.stereo = true;
-    }
     active_taps = std::span(taps).first(layer.taps);
     const bool processed = process(position::before_amp, source_time.frames);
     if (skip) {

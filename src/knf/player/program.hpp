@@ -203,6 +203,7 @@ struct path {
   input_layout inputs;
   unsigned taps{}, mix_index{}, amp_index{};
   bool stereo_inserts{};
+  std::vector<const target*> branch_positions;
   std::vector<insert> inserts;
 
   explicit path(const part& p) : data(p), amp(p.amp), inputs(p.inserts) {}

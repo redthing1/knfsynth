@@ -18,7 +18,7 @@ delay_taps::delay_taps(const control_values& m, double bpm) noexcept {
     positions[i] = i == end ? 1 : .01 * m[tap.at];
     const double level = .01 * m[tap.level];
     if (level) {
-      levels[i] = tap_level(level, m[tap.pan]);
+      levels[i] = stereo_position(level, m[tap.pan]);
     }
   }
 }

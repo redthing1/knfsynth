@@ -83,7 +83,7 @@ struct timeline {
 
 struct route {
   unsigned arrival{};
-  tap_level pan;
+  stereo_position pan;
 
   void post(timeline& output, unsigned lag, sample_pair x, double weight) const noexcept {
     if (arrival) {
@@ -101,7 +101,7 @@ struct destination {
     if (blend > 0) {
       return;
     }
-    next = {arrival, tap_level(1, spread)};
+    next = {arrival, stereo_position(1, spread)};
     if (fresh) {
       current = next;
     } else if (arrival != current.arrival || current.pan.left != next.pan.left) {

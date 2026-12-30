@@ -28,7 +28,7 @@ std::complex<double> divider::response(double cut, double frequency, double rate
   return 1. / std::complex{1., std::tan(signal::pi * frequency / rate) / prewarp(cut, rate)};
 }
 
-void branch_input::select(
+void branch_route::select(
     unsigned port,
     double rate,
     unsigned frames,
@@ -55,6 +55,32 @@ void branch_input::select(
   }
   for (unsigned ch = 0; ch < input.size(); ++ch) {
     std::copy_n(sources[port][ch]->data() + i, frames - i, output[ch]->data() + i);
+  }
+}
+
+void branch_route::place(
+    const control_values& settings, double rate, unsigned frames, buffers audio
+) noexcept {
+  const stereo_position target(1, settings.pan(), settings.stereo() * .01);
+  if (!placed || audio.size() == 1) {
+    // mono history starts at the centre. a later pan should glide out of it.
+    image = target;
+    placed = true;
+  }
+  if (audio.size() == 1 || (image == target && image == stereo_position(1, 0))) {
+    return;
+  }
+
+  auto& left = *audio[0];
+  auto& right = *audio[1];
+  const double fade = image == target ? 0 : signal::response_step(rate, 3);
+  for (unsigned i = 0; i < frames; ++i) {
+    if (fade) {
+      image.approach(target, fade);
+    }
+    const auto sample = image.pan({left[i], right[i]});
+    left[i] = float(sample.left);
+    right[i] = float(sample.right);
   }
 }
 

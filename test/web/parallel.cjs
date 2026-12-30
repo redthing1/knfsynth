@@ -251,6 +251,31 @@ test('tracking sleeps on the bus and returns with its links even inside a moved 
   check(true)
 })
 
+test('the first pan on a held mono note opens a stereo path without restarting the filter', () => {
+  const p = build('Shift')
+  const part = addPart(p, 'osc', 'Reed', '', { width: 0 }, { s: 100 })
+  const split = insert(p, part, 'parallel')
+  const [lead, other] = split.lanes
+  lead.level = 100
+  other.level = 0
+  insert(p, lead, 'filter', { cut: 720, q: 61 })
+  const moved = play(p)
+  const ref = play(p)
+  const { post } = moved(2048)
+  ref(2048)
+  post({ type: 'panel', changes: [{ id: lead.id, key: 'pan', value: 100, scope: '' }] })
+  const signal = moved(4096)
+  const centre = ref(4096).samples
+  assert.ok(difference(signal.right.slice(0, 3), centre.slice(0, 3)) < 0.01)
+  assert.ok(signal.samples.slice(2048).every((x) => x === 0))
+  assert.ok(
+    difference(
+      signal.right.slice(2048),
+      centre.slice(2048).map((x) => x * Math.SQRT2)
+    ) < 2e-6
+  )
+})
+
 for (const shared of [false, true]) {
   const where = shared ? 'at the output' : 'on a part'
   test('one strike through three paths ' + where + ', then one common drive', () => {
@@ -313,6 +338,48 @@ for (const shared of [false, true]) {
     assert.equal(levels[b.id].output, 0)
     assert.equal(levels[disabled.id], undefined)
     assert.deepEqual(info().levels, {})
+  })
+
+  test('path width keeps the centre while the pan moves just one return ' + where, () => {
+    const p = build('Image')
+    const part = addPart(p, 'osc', 'Tone', '', { width: 0, pan: -100 })
+    const split = insert(p, shared ? null : part, 'parallel')
+    const [dry, side] = split.lanes
+    dry.level = 100
+    side.level = 0
+    const signal = play(p)(4096)
+    assert.ok(signal.right.every((x) => x === 0))
+    for (const [width, left, right] of [
+      [0, 0.5, 0.5],
+      [50, 0.75, 0.25],
+      [200, 1.5, -0.5]
+    ]) {
+      dry.stereo = width
+      const moved = play(p)(4096)
+      assert.ok(
+        difference(
+          signal.samples.map((x) => left * x),
+          moved.samples
+        ) < 1e-7
+      )
+      assert.ok(
+        difference(
+          signal.samples.map((x) => right * x),
+          moved.right
+        ) < 1e-7
+      )
+    }
+    // the branch headphones hear placement even at zero on the return.
+    side.pan = 100
+    const heard = play(p, side)(4096)
+    assert.ok(heard.samples.every((x) => x === 0))
+    assert.ok(
+      difference(
+        signal.samples.map((x) => x / Math.SQRT2),
+        heard.right
+      ) < 1e-7
+    )
+    assert.deepEqual(play(p, side, 'input')(4096).samples, signal.samples)
   })
 
   test('opposite returns null and fade back through zero ' + where, () => {

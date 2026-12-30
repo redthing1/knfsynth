@@ -3,6 +3,7 @@
 #include "knf/dsp/block.hpp"
 #include "knf/dsp/effects/cycle_gate.hpp"
 #include "knf/dsp/effects/phaser.hpp"
+#include "knf/dsp/effects/stereo.hpp"
 #include "knf/dsp/follower.hpp"
 
 #include <complex>
@@ -40,14 +41,17 @@ public:
   static std::complex<double> response(double cut, double frequency, double rate) noexcept;
 };
 
-// Each branch only needs to remember how much of each stream it hears.
-class branch_input {
+class branch_route {
   using buffers = std::span<sample_block* const>;
   using weights = std::array<double, 3>;
   weights blend{};
   bool ready{};
+  stereo_position image;
+  bool placed{};
 
 public:
+  void place(const control_values&, double rate, unsigned frames, buffers) noexcept;
+
   void select(
       unsigned port,
       double rate,

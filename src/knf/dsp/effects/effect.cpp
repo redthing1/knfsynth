@@ -180,7 +180,7 @@ void effect::prepare(module_kind kind, unsigned count) {
   } else if (kind == module_kind::parallel) {
     states.prepare<return_path<divider>>(count);
   } else if (kind == module_kind::groups || kind == module_kind::lane) {
-    states.prepare<return_path<branch_input>>(count);
+    states.prepare<return_path<branch_route>>(count);
   } else {
     states.prepare<pair<drive_state>>(count);
   }
@@ -352,13 +352,13 @@ divider& effect::split(unsigned slot) noexcept {
   return states.get<return_path<divider>>(slot).input;
 }
 
-branch_input& effect::branch(unsigned slot) noexcept {
-  return states.get<return_path<branch_input>>(slot).input;
+branch_route& effect::branch(unsigned slot) noexcept {
+  return states.get<return_path<branch_route>>(slot).input;
 }
 
 return_peaks effect::take_return(unsigned slot) noexcept {
   return_peaks mix;
-  for (auto& gain : states.get<return_path<branch_input>>(slot).gain) {
+  for (auto& gain : states.get<return_path<branch_route>>(slot).gain) {
     const auto peaks = std::exchange(gain.peaks, {});
     mix.include(peaks.input, peaks.output);
   }

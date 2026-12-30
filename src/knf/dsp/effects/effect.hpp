@@ -13,7 +13,7 @@ namespace knf::dsp {
 
 struct drive_state;
 template <class Input> struct return_path;
-class branch_input;
+class branch_route;
 class divider;
 struct input_range;
 struct filter_peaks;
@@ -95,7 +95,7 @@ class effect {
       filter_slot,
       pair<resonator_state>,
       return_path<divider>,
-      return_path<branch_input>,
+      return_path<branch_route>,
       string_state,
       chorus,
       diffuser,
@@ -137,7 +137,7 @@ public:
   double control_output(unsigned slot) const noexcept;
   return_peaks take_return(unsigned slot) noexcept;
   divider& split(unsigned slot) noexcept;
-  branch_input& branch(unsigned slot) noexcept;
+  branch_route& branch(unsigned slot) noexcept;
   filter_meter take_filter(unsigned slot) noexcept;
   modal_energy ringing(unsigned slot) const noexcept;
   double ringing_decay(unsigned slot, module_kind kind) const noexcept;

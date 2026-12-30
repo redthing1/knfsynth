@@ -16,7 +16,7 @@ struct delay_taps {
 
   double left, right, feedback, width;
   std::array<double, count> positions{};
-  std::array<tap_level, count> levels{};
+  std::array<stereo_position, count> levels{};
 
   delay_taps(const control_values&, double bpm) noexcept;
   sample_pair send(sample_pair x) const noexcept;
@@ -51,7 +51,7 @@ class delay {
 
   line left, right;
   std::array<tap_pitch, delay_taps::count> listeners;
-  std::array<tap_level, delay_taps::count> levels{};
+  std::array<stereo_position, delay_taps::count> levels{};
   double after{};
   unsigned head{}, filled{};
   feedback_guard guard;
