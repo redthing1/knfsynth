@@ -197,14 +197,16 @@ function piano() {
   for (let i = 0; i <= Math.min(72, 108 - v.first); i++) {
     const key = v.first + i
     const black = [1, 3, 6, 8, 10].includes(key % 12)
+    const name = midi(key)
     const n = short(
-      midi(key) + (keys[i] ? ' · ' + keys[i].toUpperCase() : ''),
-      !black && keys[i] ? keys[i].toUpperCase() : key % 12 === 0 ? midi(key) : '',
+      name + (keys[i] ? ' · ' + keys[i].toUpperCase() : ''),
+      !black && keys[i] ? keys[i].toUpperCase() : key % 12 === 0 ? name : '',
       () => {},
       'note ' + (black ? 'black' : 'white')
     )
     n.title += ' · Velocity ↓ · Pressure ↑ · Alt ↔ Bend'
     n.dataset.trigger = key
+    if (!black) n.dataset.note = key % 12 === 0 ? name : name[0]
     n.tabIndex = -1
     n.style.setProperty('--index', white)
     nodes.push(n)

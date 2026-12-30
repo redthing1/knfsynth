@@ -660,8 +660,9 @@
   visibility: hidden;
 }
 .out-meter {
+  --meter-width: 83px;
   height: 6px;
-  width: 83px;
+  width: var(--meter-width);
   background: var(--knf-case);
   position: relative;
 }
@@ -677,7 +678,7 @@
       var(--knf-warning) 93%,
       var(--knf-clip)
     );
-  background-size: 83px;
+  background-size: var(--meter-width);
   width: 0;
 }
 .octave {

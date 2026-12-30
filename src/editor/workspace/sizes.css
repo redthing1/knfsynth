@@ -403,41 +403,6 @@
   .knf .strip-card {
     width: 99px;
   }
-  #play {
-    display: grid;
-    height: 109px;
-    grid-template-columns: 1fr auto;
-    grid-template-rows: 42px 65px;
-    grid-template-areas: 'go out' 'keys keys';
-  }
-  #play .play-input {
-    grid-area: keys;
-  }
-  #play .transport {
-    grid-area: go;
-    flex-direction: row;
-    align-items: center;
-    padding: 0 7px;
-  }
-  .knf .play-loop {
-    flex: 1;
-  }
-  #play .out-strip {
-    grid-area: out;
-    flex-direction: row;
-    padding: 0 8px;
-  }
-  .transport-small > .setting {
-    display: inline-flex;
-  }
-  .out-strip .master-info {
-    flex-direction: row;
-  }
-  .out-strip .main-title,
-  .out-strip .kf-caption,
-  .out-strip .mod-mark {
-    display: none;
-  }
 }
 @media (max-width: 660px) {
   #top {
@@ -486,20 +451,6 @@
   #top .actions {
     height: 26px;
   }
-  .knf .kf-btn.key.play-loop {
-    min-width: 58px;
-    font-size: 11px;
-    gap: 3px;
-  }
-  .master-info .out-meter {
-    width: 56px;
-  }
-  #meter {
-    background-size: 56px;
-  }
-  .knf .master-info .kf-btn.flat {
-    padding: 0 3px;
-  }
 }
 @media (max-width: 460px) {
   #sources {
@@ -518,15 +469,6 @@
   }
   #sources .source-palette {
     grid-column: 1/-1;
-  }
-  .transport-small > .setting {
-    display: none;
-  }
-  .knf .master-info .out-controls .kf-btn {
-    font-size: 10px;
-  }
-  .knf .out-strip .master-info {
-    gap: 3px;
   }
   .knf #sources .kf-group .kf-btn {
     min-width: max-content;
@@ -566,10 +508,6 @@
   }
 }
 @media (max-width: 355px) {
-  .knf .out-meter,
-  .knf .transport-small {
-    display: none;
-  }
   .knf #sources .kf-group .kf-btn {
     padding-inline: 2px;
     font-size: 10.5px;
@@ -923,15 +861,97 @@
   #sources .source-palette {
     height: 32px;
   }
+}
+
+/* Give the whole octave to the fingers. Expression moves above it, so
+   neither playing nor changing octave requires scrolling the keyboard. */
+@media (width <= 640px) {
   #play {
-    height: 146px;
-    grid-template-rows: 44px 100px;
+    --knf-button: 36px;
+    display: grid;
+    grid-template: 'go out' 46px 'keys keys' auto / minmax(0, 1fr) auto;
   }
+  #play,
   #play:has(.trigger-bank) {
-    height: 162px;
-    grid-template-rows: 44px 116px;
+    height: auto;
+  }
+  #play .transport {
+    grid-area: go;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 5px;
   }
   #play .play-loop {
+    flex: 1;
     height: 38px;
+  }
+  #play .transport-small > .setting {
+    display: inline-flex;
+  }
+  #play .transport-small > .kf-btn,
+  #play .out-strip :is(.main-title, .kf-caption, .mod-mark) {
+    display: none;
+  }
+  #play .out-strip {
+    grid-area: out;
+    padding-inline: 6px;
+  }
+  .out-strip .master-info {
+    flex-direction: row;
+  }
+  .master-info .out-meter {
+    --meter-width: clamp(24px, 36vw - 88px, 96px);
+  }
+  #play .play-input {
+    grid-area: keys;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 4px 4px;
+  }
+  #play .octave {
+    width: 100%;
+    flex-direction: row;
+    gap: 14px;
+    padding-right: 9px;
+  }
+  #play .oct-buttons {
+    width: auto;
+    gap: 4px;
+  }
+  #play .expression {
+    flex: 1;
+    gap: 8px;
+  }
+  #play .expression .kf-fader {
+    flex: 1;
+    min-height: 36px;
+  }
+  #play .keyboard {
+    flex: none;
+    height: clamp(76px, 11dvh, 108px);
+  }
+  #play .trigger-bank {
+    flex: none;
+    width: 100%;
+  }
+  #play .hit-pair {
+    min-width: 66px;
+  }
+  #play .pad-title {
+    justify-content: center;
+    line-height: 18px;
+  }
+}
+
+@media (width <= 640px), (pointer: coarse) and (height <= 500px) {
+  #play .pad-title span:first-child {
+    display: none;
+  }
+  #play .note.white {
+    font-size: 0;
+  }
+  #play .note.white::before {
+    content: attr(data-note);
+    font-size: 11px;
   }
 }
