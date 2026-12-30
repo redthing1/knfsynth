@@ -1123,9 +1123,6 @@
   min-width: 18px;
   height: 18px;
 }
-.knf .kf-btn.solo[aria-pressed='true'] {
-  color: var(--knf-gold);
-}
 #instrument .listen-across[data-heard] :is(.partial-focus, .mode-focus) {
   fill: var(--knf-gold);
   opacity: 0.32;

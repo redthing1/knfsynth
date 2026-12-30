@@ -29,6 +29,9 @@
 .knf[data-theme^='finish-'] .strip-card .kf-dial {
   --kf-size: 44px;
 }
+.knf[data-theme^='finish-'] .strip-rail > .quiet {
+  color: var(--kf-inlay);
+}
 
 /* Controls mounted on the chassis. */
 .knf[data-theme^='finish-'] :is(#top, #sources, #play, .rack-bar, .group-label) {
@@ -46,6 +49,10 @@
   --knf-quiet: var(--knf-off);
   --knf-subtle: var(--knf-muted);
   --knf-focus: #fff;
+  --knf-signal: var(--kf-lamp);
+  --knf-playing: var(--kf-lamp);
+  --knf-warning: #ffe481;
+  --knf-clip: #ff6540;
   --knf-segment: var(--kf-inlay);
   --knf-selected: #221920;
   --knf-rail: #130e16;
@@ -66,10 +73,6 @@
 .knf[data-theme^='finish-'] #play {
   --knf-tray: var(--knf-well);
   --knf-canvas: var(--knf-well);
-  --knf-signal: var(--kf-lamp);
-  --knf-playing: var(--kf-lamp);
-  --knf-warning: #ffe481;
-  --knf-clip: #ff6540;
   --knf-note-on: linear-gradient(var(--knf-pressed), var(--kf-lamp) 29%, var(--kf-inlay));
 }
 .knf[data-theme^='finish-'] .out-meter {
@@ -138,6 +141,8 @@
   --knf-subtle: #e6d8d3;
   --knf-label: #efded6;
   --knf-signal: var(--kf-lamp);
+  --knf-playing: var(--kf-lamp);
+  --knf-lit: var(--kf-trace);
   --knf-curve: var(--kf-trace);
   border-radius: 2px;
 }
@@ -148,12 +153,10 @@
   background: var(--kf-glass);
   padding: 1px 3px;
 }
-.knf[data-theme^='finish-'] .wave-caption .source-reading {
-  color: var(--knf-index);
+.knf[data-theme^='finish-'] .wave-caption .source-reading,
+.knf[data-theme^='finish-'] .plot.formant-band .legend {
+  color: var(--kf-plate-ink);
   text-shadow: none;
-}
-.knf[data-theme='finish-copper'] .wave-caption .source-reading {
-  color: var(--knf-label);
 }
 .knf[data-theme='finish-champagne'] .plot:is(.waveform, .scope) {
   --ink: var(--kf-lamp);

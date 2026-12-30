@@ -616,7 +616,7 @@
   color: var(--knf-focus);
 }
 .knf .kf-btn.solo[aria-pressed='true'] {
-  background: var(--knf-ink);
+  background: var(--knf-gold);
   color: var(--knf-well);
 }
 .knf .kf-flag .kf-btn.icon[aria-pressed='false']:hover {

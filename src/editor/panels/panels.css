@@ -1057,7 +1057,7 @@
 .knf .strip-card.linked .origin {
   color: var(--knf-gold);
 }
-.knf #sources .kf-group .kf-btn[data-capture] {
+.knf #sources .kf-btn[data-capture]:not([aria-checked='true']) {
   color: var(--knf-gold);
 }
 .strip.learning .strip-card {

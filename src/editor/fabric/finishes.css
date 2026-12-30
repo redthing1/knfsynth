@@ -18,6 +18,7 @@
   --knf-depth: 0.65;
   --knf-weight: 650;
   --knf-index: #321812;
+  --kf-plate-ink: var(--knf-label);
   --knf-label-shadow: none;
   --knf-head-shadow: inset 0 -1px var(--knf-divider);
   --knf-key-edge: 0 1px 1px #1b0e1947, inset 0 -1px #14091326;
@@ -30,7 +31,7 @@
 }
 
 .knf[data-theme='finish-copper'],
-.knf[data-theme^='finish-'] :is(.plot, #sources, #play),
+.knf[data-theme^='finish-'] :is(.plot, #top, #sources, #play, .rack-bar, .group-label),
 .knf[data-theme='finish-camellia'] :is(.motion-header, .pattern-head, .current > .kf-head) {
   --knf-blue: #79c5ff;
   --knf-red: #ff8e70;
@@ -89,7 +90,7 @@
   --knf-warning: #763c05;
   --knf-blue: #155e93;
   --knf-red: #a82a11;
-  --knf-green: #06543e;
+  --knf-green: #064836;
   --knf-lime: #465c0a;
   --knf-gold: #633104;
   --knf-violet: #6b3594;
