@@ -1,11 +1,13 @@
 import { audioGraph } from '../model/oscillators.js'
-import { menu } from '../fabric/controls.js'
+import { group, menu, select } from '../fabric/controls.js'
+import { Parameter } from '../fabric/parameter.js'
 import { $, div, gap, icon, row, span, short } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
 import { labels, defs } from '../../knf/patch/catalog.js'
 import { groups } from '../model/groups.js'
 import { clamp } from '../model/patch.js'
 import { chain } from '../model/chain.js'
+import { pathControls } from '../model/pages.js'
 import { editor, part, val, sendName } from '../workspace/context.js'
 import { sendActions, openSender, editSendButton } from '../workspace/sends.js'
 import { groupInput, directInputs } from '../workspace/groups.js'
@@ -13,7 +15,7 @@ import { level, power, toggle } from '../workspace/controls.js'
 import { shortcut, outputLevel } from '../workspace/flow.js'
 import { insertButton, insertGap, addPathButton, laneActions } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
-import { live, motion } from '../workspace/live.js'
+import { live, motion, refresh } from '../workspace/live.js'
 import { open } from '../workspace/navigation.js'
 import { branchInput, divider, stripeControl } from './division.js'
 
@@ -32,6 +34,7 @@ function meters(lane) {
 function strip(node, key) {
   const control = level(node, key, 'return-level')
   if (node.kind === 'lane') {
+    control.dataset.pathControl = key
     const rail = $('.kf-rail', control)
     rail.append(meters(node))
     rail.parentNode.title += ' · Signal before and after level'
@@ -108,7 +111,55 @@ function continuation(stage) {
   return join
 }
 
-function branch(lane, stage, tools) {
+function pathFaders(stage, card) {
+  const pages = (editor.view.together || editor.view).pages
+  const saved = pages.get(stage.id)
+  let key = pathControls.includes(saved) ? saved : 'level'
+  const faders = new Map()
+  const choice = new Parameter({
+    name: stage.name + ' · Path controls',
+    options: pathControls.map((k) => defs.lane[k].name),
+    initial: pathControls.indexOf(key),
+    change(p) {
+      key = pathControls[p.value]
+      pages.set(stage.id, key)
+      for (const [lane, current] of faders) {
+        const next = strip(lane, key)
+        current.replaceWith(next)
+        faders.set(lane, next)
+      }
+      refresh()
+    }
+  })
+  card.showField = (field, id) => {
+    const index = pathControls.indexOf(field)
+    if (index >= 0 && stage.lanes.some((lane) => lane.id === id)) choice.set(index)
+  }
+  const used = (k) =>
+    stage.lanes.some(
+      (lane) =>
+        val(lane, k) !== defs.lane[k].initial || editor.session.targets.has(lane.id + '.' + k)
+    )
+  const mark = (button, i) => button.classList.toggle('path-set', used(pathControls[i]))
+  const tabs = group(choice, { inspect: (button, i) => live(button, () => mark(button, i)) })
+  const menu = select(choice, { arrows: false, icon: 'down', inspect: mark })
+  live(menu, (n) =>
+    n.classList.toggle(
+      'path-set',
+      pathControls.some((k) => k !== key && used(k))
+    )
+  )
+  return {
+    tabs: row('path-controls', tabs, menu),
+    fader(lane) {
+      const control = strip(lane, key)
+      faders.set(lane, control)
+      return control
+    }
+  }
+}
+
+function branch(lane, stage, tools, fader) {
   const b = part(lane.id)
   const grouped = stage.kind === 'groups'
   const label = short('Select ' + lane.name, lane.name, () => open(lane.id), 'flat path-name')
@@ -153,7 +204,7 @@ function branch(lane, stage, tools) {
   current.append(
     toggle(lane, 'invert', { style: 'icon polarity', icon: 'polarity' }),
     tap(lane),
-    strip(lane, 'level'),
+    fader(lane),
     menu(lane.name + ' options', () => laneActions(lane), '', 'plain')
   )
   return live(path, (n) => n.classList.toggle('muted-path', !val(lane, 'on')))
@@ -163,16 +214,19 @@ function mixer(stage, output = addPathButton(stage)) {
   return row('return-mix', output, gap(), span('mix-name', 'Mix'), strip(stage, 'mix'), tap(stage))
 }
 
-function lanes(stage, tools) {
-  return stage.lanes.map((lane) => branch(lane, stage, tools))
+function lanes(stage, tools, fader) {
+  return stage.lanes.map((lane) => branch(lane, stage, tools, fader))
 }
 
 function nestedSplit(m, tools) {
-  const box = div(
-    'nested-split parallel',
-    divider(m),
+  const box = div('nested-split parallel')
+  const { tabs, fader } = pathFaders(m, box)
+  const header = divider(m)
+  header.append(gap(), tabs)
+  box.append(
+    header,
     stripeControl(m),
-    div('returns nested-paths', lanes(m, tools)),
+    div('returns nested-paths', lanes(m, tools, fader)),
     mixer(m)
   )
   box.dataset.module = m.id
@@ -208,7 +262,7 @@ function endpoint(stage, place, input) {
   const parent = place.through.at(-1)?.lane || place.part
   const add = insertButton(parent, {
     index: before + Number(!input),
-    text: input ? '+ FX before' : '+ FX after',
+    text: input ? span('', '+ FX', span('before-path', ' before')) : '+ FX after',
     name: (input ? 'Insert before ' : 'Insert after ') + stage.name
   })
   const connected = connection(place, input)
@@ -227,11 +281,12 @@ function endpoint(stage, place, input) {
   return link
 }
 
-function parallelPanel(stage, tools) {
+export function mountParallel(card, stage, tools) {
+  const { tabs, fader } = pathFaders(stage, card)
   const place = chain.locate(editor.session.p, stage)
   const grouped = stage.kind === 'groups'
   const first = grouped && place.index === 0
-  const paths = div('returns', lanes(stage, tools), first && directInputs(place.part))
+  const paths = div('returns', lanes(stage, tools, fader), first && directInputs(place.part))
   paths.dataset.paths = stage.id
   const input = first
     ? row(
@@ -240,10 +295,9 @@ function parallelPanel(stage, tools) {
         span('straight', place.part ? 'All sources' : 'All parts')
       )
     : endpoint(stage, place, true)
-  input.append(gap(), addPathButton(stage), tap(stage, 'input'))
+  input.append(gap(), row('path-actions', tabs, addPathButton(stage), tap(stage, 'input')))
   const panels = [input]
   if (!grouped) panels.push(stripeControl(stage))
-  return [...panels, paths, mixer(stage, endpoint(stage, place, false))]
+  card.append(...panels, paths, mixer(stage, endpoint(stage, place, false)))
+  return card
 }
-
-export { parallelPanel }

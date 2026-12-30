@@ -26,7 +26,7 @@ import { canvas, curve } from '../fabric/plot.js'
 import { symbol } from '../fabric/symbols.js'
 import { inspectSettings } from '../workspace/model_comparison.js'
 import { driveBody } from './drive.js'
-import { parallelPanel } from './parallel.js'
+import { mountParallel } from './parallel.js'
 import { divider } from './division.js'
 import { available } from '../model/assignment.js'
 import { chain } from '../model/chain.js'
@@ -416,10 +416,7 @@ function modulePanel(m, big = false, tree = false) {
   )
   card.dataset.module = m.id
   live(card, (n) => n.classList.toggle('bypassed', !val(m, 'on')))
-  if (chain.isMixer(m)) {
-    card.append(...parallelPanel(m, tree ? splitTools : null))
-    return card
-  }
+  if (chain.isMixer(m)) return mountParallel(card, m, tree ? splitTools : null)
   const source = synths.includes(m.kind) && sourceStrip(m, pages)
   if (source) card.append(source.tools)
   if (homePath?.stage.kind === 'groups' && homePath.lane.fx[0] === m && !part(m.id))

@@ -8,7 +8,7 @@ import {
 import { performanceLanes } from '../model/pattern_lane.js'
 import { axes } from '../model/resonator.js'
 import { bendFields } from '../model/envelope_shape.js'
-import { pagesFor, scopeMode } from '../model/pages.js'
+import { pagesFor, pathControls, scopeMode } from '../model/pages.js'
 import { bank } from '../model/bank.js'
 import { chainNodes, constituents, dockedTargets, isSource } from '../model/patch.js'
 
@@ -113,7 +113,9 @@ function apply(s, v, r) {
       if (!m || (!editors.has(id) && m.kind !== 'env')) continue
       const bend = (m.kind === 'amp' || m.kind === 'env') && Object.hasOwn(bendFields, tab)
       const band = m.kind === 'eq' && eqBands.some((b) => b.freq === tab)
-      if (bend || band || pagesFor(m)?.pages.some((page) => page.id === tab)) selected.set(id, tab)
+      const paths = m.lanes && pathControls.includes(tab)
+      if (bend || band || paths || pagesFor(m)?.pages.some((page) => page.id === tab))
+        selected.set(id, tab)
     }
     return selected
   }

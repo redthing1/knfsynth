@@ -730,10 +730,15 @@ test('Folding a split belongs to the workspace and survives a comparison save', 
   const v = state(s)
   const part = s.p.parts[0]
   const split = part.fx[0].lanes[0].fx[0]
+  v.pages = new Map([
+    [split.id, 'pan'],
+    [part.fx[0].id, 'stereo']
+  ])
   v.collapsed.add(split.id)
   v.collapsed.add(part.sources[0].id)
   const restored = read(comparison(s, capture(s, v, 'Desk')))
   a.deepEqual([...restored.v.collapsed], [split.id])
+  a.deepEqual(restored.v.pages, v.pages)
   a.deepEqual(s.p, restored.s.p)
 })
 

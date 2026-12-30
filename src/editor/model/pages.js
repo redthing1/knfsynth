@@ -11,6 +11,8 @@ import {
 } from '../../knf/patch/catalog.js'
 import { isGroupControl } from './scans.js'
 
+export const pathControls = ['level', 'pan', 'stereo']
+
 const unison = {
   id: 'unison',
   label: 'Unison',
