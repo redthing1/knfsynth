@@ -17,6 +17,7 @@
     "relay": { "category": "Bass", "style": "Bass arp", "first": 36, "dock": "Repeat" },
     "undertow": { "category": "Bass", "style": "Reed bass", "first": 24 },
     "updraft": { "category": "Bass", "style": "Vowel bass", "first": 36 },
+    "rosin": { "category": "Leads", "style": "Bowed string", "first": 36, "dock": "Motion", "hold": 1270 },
     "sedge": { "category": "Leads", "style": "Brass lead", "first": 48, "dock": "Strip", "hold": 1150 },
     "murmur": { "category": "Leads", "style": "Vocal lead", "first": 48, "dock": "Strip", "hold": 1110 },
     "kestrel": { "category": "Leads", "style": "Sync lead", "first": 60, "dock": "Strip", "hold": 780 },

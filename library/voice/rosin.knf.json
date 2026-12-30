@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "name": "Rosin",
+  "device": "Voice",
+  "serial": 13,
+  "parts": [
+    {
+      "id": "n1",
+      "kind": "part",
+      "name": "String",
+      "on": 1,
+      "sources": [
+        {
+          "id": "n3",
+          "kind": "bow",
+          "name": "Bow",
+          "on": 1,
+          "pitch": 0,
+          "ratio": 1,
+          "cents": 0,
+          "offsetHz": 0,
+          "speed": 34,
+          "force": 46,
+          "position": 13.5,
+          "damp": 49,
+          "decay": 2300,
+          "level": 93
+        }
+      ],
+      "fx": [
+        {
+          "id": "n6",
+          "kind": "body",
+          "name": "Wood",
+          "on": 1,
+          "mode": 1,
+          "tune": 273,
+          "key": 0,
+          "decay": 65,
+          "damp": 9,
+          "stretch": 22,
+          "position": 22,
+          "mix": 18,
+          "modes": {
+            "levels": [
+              1,
+              0.82,
+              0.63,
+              0.56,
+              0.47,
+              0.39,
+              0.3,
+              0.23
+            ],
+            "cents": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "lengths": [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ],
+      "pad": "",
+      "amp": {
+        "id": "n2",
+        "kind": "amp",
+        "name": "Amp",
+        "on": 1,
+        "a": 12,
+        "d": 420,
+        "s": 91,
+        "r": 444,
+        "curve": -35,
+        "wait": 0,
+        "level": -2,
+        "pan": 0,
+        "gate": 0,
+        "length": 0,
+        "velocityOut": 52
+      }
+    }
+  ],
+  "pads": [],
+  "mods": [
+    {
+      "id": "n8",
+      "kind": "lfo",
+      "name": "Vibrato",
+      "on": 1,
+      "rate": 5.25,
+      "phase": 0,
+      "type": 0,
+      "clock": 0,
+      "division": 2,
+      "bend": 0,
+      "color": "red"
+    }
+  ],
+  "links": [
+    {
+      "id": "n9",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "velocity",
+      "to": "n3",
+      "key": "speed",
+      "amount": 23,
+      "via": ""
+    },
+    {
+      "id": "n10",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "velocity",
+      "to": "n3",
+      "key": "damp",
+      "amount": -25,
+      "via": ""
+    },
+    {
+      "id": "n11",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "pressure",
+      "to": "n3",
+      "key": "force",
+      "amount": 19,
+      "via": ""
+    },
+    {
+      "id": "n12",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "n8",
+      "to": "n3",
+      "key": "cents",
+      "amount": 15,
+      "via": "pressure"
+    },
+    {
+      "id": "n13",
+      "kind": "route",
+      "name": "Route",
+      "on": 1,
+      "curve": 0,
+      "scale": 0,
+      "viaAmount": 100,
+      "from": "wheel",
+      "to": "n3",
+      "key": "force",
+      "amount": -25,
+      "via": ""
+    }
+  ],
+  "local": {},
+  "main": {
+    "id": "main",
+    "kind": "main",
+    "name": "Output",
+    "level": -6,
+    "stereo": 100,
+    "tune": 0,
+    "mode": 0,
+    "glide": 65,
+    "voices": 16,
+    "velocity": 0
+  },
+  "bus": [
+    {
+      "id": "n7",
+      "kind": "room",
+      "name": "Studio",
+      "on": 1,
+      "time": 16,
+      "size": 56,
+      "decay": 1520,
+      "damp": 49,
+      "cut": 164,
+      "width": 94,
+      "mix": 18,
+      "position": 21,
+      "distance": 25,
+      "balance": 38,
+      "fx": []
+    }
+  ],
+  "seq": {
+    "id": "loop",
+    "kind": "transport",
+    "name": "Loop",
+    "bpm": 110,
+    "swing": 0,
+    "events": [
+      {
+        "id": "n4",
+        "kind": "event",
+        "name": "Strike",
+        "v": 70,
+        "key": 48,
+        "hold": 5,
+        "offset": 0,
+        "step": 0,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      },
+      {
+        "id": "n5",
+        "kind": "event",
+        "name": "Strike",
+        "v": 110,
+        "key": 48,
+        "hold": 5,
+        "offset": 0,
+        "step": 8,
+        "pad": "",
+        "alt": false,
+        "holds": {}
+      }
+    ],
+    "steps": 16
+  }
+}
