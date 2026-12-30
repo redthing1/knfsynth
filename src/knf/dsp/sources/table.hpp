@@ -324,14 +324,28 @@ public:
 
   // a new held frame can replace either period during lookahead.
   bool can_stream(const companions& heads) const noexcept {
-    if (heads.home || heads.group_home || pull.active() || comb.shifted() ||
-        (heads.group && (heads.group->pull.active() || heads.group->comb.shifted()))) {
+    if (heads.home || heads.group_home || pull.active()) {
       return false;
     }
-    if (!heads.group) {
-      return output == table_output::all && single_period();
+    if (const auto* group = heads.group) {
+      if (group->pull.active() || !shares_band(*group) || warp != group->warp) {
+        return false;
+      }
+      if ((comb.shifted() || group->comb.shifted()) && comb != group->comb) {
+        return false;
+      }
+    } else if (output != table_output::all || !single_period()) {
+      return false;
     }
-    return shares_band(*heads.group) && warp == heads.group->warp;
+
+    // both comb reads can use the same rows only if the fastest delay
+    // change leaves the band and its crossfade intact.
+    if (!comb.fastest) {
+      return true;
+    }
+    const auto& base = pitch.nominal;
+    const auto limit = pitch.for_comb(base, -comb.fastest);
+    return limit.band == base.band && limit.blend == base.blend;
   }
 
   struct stream_plan {
@@ -353,7 +367,7 @@ public:
     // keep the row descriptors in the calling loop.
     [[gnu::always_inline]]
 #endif
-    outputs read(
+    outputs read_rows(
         unsigned frame, const table_warp::projection& p, double spread
     ) const noexcept {
       const auto whole =
@@ -377,8 +391,25 @@ public:
         before[i] = pair[0];
         after[i] = pair[1];
       }
-      const auto selected_value = mix(p, spread, after);
-      return {whole - mix(p, spread, before) + selected_value, selected_value};
+      // comb the remainder and the moved group separately, in the same
+      // order as two independent scans.
+      return {whole - mix(p, spread, before), mix(p, spread, after)};
+    }
+
+    template <std::size_t n>
+#if defined(NDEBUG) && defined(__clang__) && __has_cpp_attribute(gnu::always_inline)
+    [[gnu::always_inline]]
+#endif
+    outputs read(
+        unsigned frame, const table_warp::projection& p, double spread
+    ) const noexcept {
+      auto value = read_rows<n>(frame, p, spread);
+      if (scan.comb.shifted()) {
+        const auto moved = scan.delayed_phase<n>(frame, p);
+        const auto second = read_rows<n>(frame, moved, spread);
+        value = scan.comb_mix(frame, value, second);
+      }
+      return {value.full + value.selected, value.selected};
     }
 
     outputs sample(unsigned frame, double main, double side, double spread) const noexcept {
@@ -469,7 +500,9 @@ private:
   }
 
   unsigned taps(bool stereo) const noexcept {
-    return cycle_kernel::size * (stereo ? 2 : 1) * (odd.start || odd.step ? 2 : 1);
+    // a shifted comb still reads two windows even when the row itself is dry.
+    const bool twice = comb.mix.start || comb.mix.step;
+    return cycle_kernel::size * (stereo ? 2 : 1) * (twice ? 2 : 1);
   }
 
   template <bool selected>
@@ -651,6 +684,27 @@ private:
   using projection = table_warp::projection;
 
   template <std::size_t n>
+  projection delayed_phase(unsigned frame, const projection& p) const noexcept {
+    // displace the read after projecting the clock. both copies hear the
+    // same drawing, group, warp and pull, even across a loop boundary.
+    auto moved = p;
+    const double lag = comb.lag(frame);
+    moved.main = signal::fraction(p.main - lag);
+    if constexpr (n == 2) {
+      moved.side = signal::fraction(p.side - lag);
+    }
+    return moved;
+  }
+
+  outputs comb_mix(unsigned frame, outputs a, outputs b) const noexcept {
+    const double amount = comb.mix(frame);
+    return {
+        table_comb::combine(a.full, b.full, amount),
+        table_comb::combine(a.selected, b.selected, amount)
+    };
+  }
+
+  template <std::size_t n>
   outputs read_at(
       unsigned frame,
       const projection& p,
@@ -662,14 +716,6 @@ private:
       return a;
     }
 
-    // displace the read after projecting the clock. both copies hear the
-    // same drawing, group, warp and pull, even across a loop boundary.
-    auto moved = p;
-    const double lag = comb.lag(frame);
-    moved.main = signal::fraction(p.main - lag);
-    if constexpr (n == 2) {
-      moved.side = signal::fraction(p.side - lag);
-    }
     table_bands::pass safe;
     if (comb.fastest) {
       const auto& base = limited ? *limited
@@ -680,12 +726,8 @@ private:
         limited = &safe;
       }
     }
-    const auto b = read_phase<n>(frame, moved, spread, limited);
-    const double amount = comb.mix(frame);
-    return {
-        table_comb::combine(a.full, b.full, amount),
-        table_comb::combine(a.selected, b.selected, amount)
-    };
+    const auto b = read_phase<n>(frame, delayed_phase<n>(frame, p), spread, limited);
+    return comb_mix(frame, a, b);
   }
 
   template <std::size_t n>
@@ -693,7 +735,7 @@ private:
       unsigned frame, const projection& p, double spread, const table_bands::pass* limited
   ) noexcept {
     if (!limited && output == table_output::all && single_period()) {
-      return plan(nullptr).read<n>(frame, p, spread);
+      return plan(nullptr).read_rows<n>(frame, p, spread);
     }
     // a cached single row has no narrower bands. a fixed scan includes them all.
     if (prepared() && !(limited && direct.stride)) {

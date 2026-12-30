@@ -414,7 +414,7 @@ void projected_rows(const drawing_data& drawing, control_values m) {
   }
 }
 
-void stacked_scan() {
+void stacked_scan(double interval) {
   std::array<wavetable::point, 4> points{};
   for (unsigned i = 0; i < points.size(); ++i) {
     auto& point = points[i];
@@ -438,6 +438,7 @@ void stacked_scan() {
   m[param::width] = 70;
   m[param::warp] = 47;
   m[param::warp_bends] = 3.7;
+  m[param::comb_step] = interval;
   projected_rows(drawing, m);
 
   // detaching the group repartitions the same scratch. each member keeps
@@ -476,10 +477,14 @@ void stacked_scan() {
           if (!same_warp) {
             moved.warp.amount = .2;
           }
+          const bool same_comb = interval == 2 || note != 2;
+          if (!same_comb) {
+            moved.comb.history.back() = .47;
+          }
           table_scan::scratch extra;
           table_scan group(m, slice, pitch, other, moved, &extra, workspace.get());
           const bool stream = shared.can_stream({&group});
-          CHECK(!stream || same_warp);
+          CHECK(!stream || (same_warp && same_comb));
           paired = paired || stream;
           for (unsigned i = 0; i < count; ++i) {
             const double phase = signal::fraction(.051 * i + .13 * note);
@@ -634,6 +639,7 @@ void check_wavetable() {
   fractional_cycles();
   high_partials();
   harmonic_group();
-  stacked_scan();
+  stacked_scan(2);
+  stacked_scan(2.3);
   dense_surface();
 }

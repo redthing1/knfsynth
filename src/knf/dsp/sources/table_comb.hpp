@@ -38,6 +38,8 @@ class comb_motion {
   bool offset{};
 
 public:
+  bool operator==(const comb_motion&) const = default;
+
   ramp mix;
   double fastest{};
 
