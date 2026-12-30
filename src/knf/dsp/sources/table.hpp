@@ -22,6 +22,7 @@ class table_scan {
   const wavetable::band* sweep;
   unsigned origin{}, group_origin{};
   ramp position, height, odd;
+  comb_motion comb;
   warp_motion warp;
   pull_motion pull;
   double from{}, to{};
@@ -198,14 +199,12 @@ public:
     const double y = m.row() + (m.end_row() - m.row()) * shift.travel;
     const double seek = offset(x, m.spread_x());
     const double destination = offset(y, m.spread_y());
-    const double balance = m.odd() * .005;
     const bool fresh = cursor.x < 0;
     if (fresh) {
       cursor.x = offset(m.seek(), m.spread_x());
       cursor.y = offset(m.row(), m.spread_y());
       cursor.warp = pitch.warp;
       cursor.pull = pitch.pull;
-      cursor.odd = balance;
     }
     if (waves.interpolation() == table_mode::step) {
       // latch the nearest frames once per control period. fade between
@@ -232,7 +231,8 @@ public:
       pull.prepare(slice, cursor.pull, pitch.pull);
     }
     sweep = pitch.sweep(warp.amount.start);
-    odd = slice.ramp_to(cursor.odd, balance);
+    comb.prepare(slice, cursor.comb, m, fresh);
+    odd = comb.shifted() ? ramp{} : comb.mix;
 
     const auto& [band, blend, group] = pitch.nominal;
     // the editor can show the same taper even when warp changes the safe range.
@@ -270,7 +270,7 @@ public:
   // when no other scans or bends are active the period is all we need.
   bool plain(unsigned frame) const noexcept {
     return direct.data && !direct.stride && !warp.amount(frame) && !pull.active() &&
-           output == table_output::all;
+           !comb.shifted() && output == table_output::all;
   }
 
   double fixed(double phase) const noexcept {
@@ -324,8 +324,8 @@ public:
 
   // a new held frame can replace either period during lookahead.
   bool can_stream(const companions& heads) const noexcept {
-    if (heads.home || heads.group_home || pull.active() ||
-        (heads.group && heads.group->pull.active())) {
+    if (heads.home || heads.group_home || pull.active() || comb.shifted() ||
+        (heads.group && (heads.group->pull.active() || heads.group->comb.shifted()))) {
       return false;
     }
     if (!heads.group) {
@@ -431,8 +431,8 @@ private:
       const unsigned half = length / 2;
       for (unsigned i = 0; i < half; ++i) {
         const float a = start[i], b = start[i + half];
-        start[i] = a - std::abs(amount) * a - amount * b;
-        start[i + half] = b - std::abs(amount) * b - amount * a;
+        start[i] = table_comb::combine(a, b, amount);
+        start[i + half] = table_comb::combine(b, a, amount);
       }
     }
 
@@ -510,6 +510,9 @@ private:
     if (pull.active()) {
       const auto narrowest = pull.radius.step > 0 ? pitch.at_span(pull(0)) : pitch.moving;
       lowest = std::min(lowest, narrowest.first());
+    }
+    if (comb.fastest) {
+      lowest = std::min(lowest, pitch.for_comb(pass, -comb.fastest).first());
     }
     const bool varies = lowest != pass.first();
     const bool group_only = !varies && isolated(pass);
@@ -653,6 +656,41 @@ private:
       const projection& p,
       double spread,
       const table_bands::pass* limited = nullptr
+  ) noexcept {
+    const auto a = read_phase<n>(frame, p, spread, limited);
+    if (!comb.shifted()) {
+      return a;
+    }
+
+    // displace the read after projecting the clock. both copies hear the
+    // same drawing, group, warp and pull, even across a loop boundary.
+    auto moved = p;
+    const double lag = comb.lag(frame);
+    moved.main = signal::fraction(p.main - lag);
+    if constexpr (n == 2) {
+      moved.side = signal::fraction(p.side - lag);
+    }
+    table_bands::pass safe;
+    if (comb.fastest) {
+      const auto& base = limited ? *limited
+                         : sweep ? pitch.active(frame, std::max(p.gain, p.side_gain))
+                                 : pitch.nominal;
+      safe = pitch.for_comb(base, comb.speed(frame));
+      if (safe.band != base.band || safe.blend != base.blend) {
+        limited = &safe;
+      }
+    }
+    const auto b = read_phase<n>(frame, moved, spread, limited);
+    const double amount = comb.mix(frame);
+    return {
+        table_comb::combine(a.full, b.full, amount),
+        table_comb::combine(a.selected, b.selected, amount)
+    };
+  }
+
+  template <std::size_t n>
+  outputs read_phase(
+      unsigned frame, const projection& p, double spread, const table_bands::pass* limited
   ) noexcept {
     if (!limited && output == table_output::all && single_period()) {
       return plan(nullptr).read<n>(frame, p, spread);

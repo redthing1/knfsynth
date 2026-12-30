@@ -62,6 +62,10 @@ private:
     return {band, blend, group(waves.storage().group, band, blend)};
   }
 
+  static const pass& narrower(const pass& a, const pass& b) noexcept {
+    return a.band < b.band || (a.band == b.band && a.blend > b.blend) ? a : b;
+  }
+
   pass limit(double harmonics) const noexcept {
     auto* band = nominal.band;
     const auto* first = waves.bands().data();
@@ -150,11 +154,20 @@ public:
       const pass& portion
   ) noexcept {
     const double weight = std::max({dry.gain, dry.side_gain, moved.gain, moved.side_gain});
-    const auto& live = active(frame, weight);
-    if (live.band < portion.band || (live.band == portion.band && live.blend > portion.blend)) {
+    return narrower(active(frame, weight), portion);
+  }
+
+  // the second read subtracts delay from phase. a growing delay slows a
+  // forward clock, but FM can reverse it and make the two speeds add.
+  pass for_comb(const pass& live, double lag_speed) const noexcept {
+    const double rate = .475 / room;
+    const double fastest =
+        motion ? rate + std::abs(lag_speed) : std::max({rate, rate - lag_speed, lag_speed});
+    const double budget = .475 / fastest;
+    if (budget >= 1.2 * std::min(waves.bandwidth(), live.band->harmonics)) {
       return live;
     }
-    return portion;
+    return narrower(live, available(budget));
   }
 
   // null when the steady pitch bands cover every read in this scan.

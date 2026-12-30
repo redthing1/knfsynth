@@ -231,12 +231,13 @@ void sweep_pitch(table_bands& bands, double step) {
   bands.track(table_motion{motion}, step * .99, step);
 }
 
-void held_surface(const drawing_data& drawing, bool moving, double pull) {
+void held_surface(const drawing_data& drawing, bool moving, double pull, double interval = 2) {
   auto m = defaults(module_kind::table);
   m[param::seek] = 35.7;
   m[param::row] = 47.2;
   m[param::warp] = 40;
   m[param::pull] = pull;
+  m[param::comb_step] = interval;
   m[param::pull_point] = 97;
   m[param::width] = 70;
 
@@ -348,7 +349,7 @@ void shared_scan(const drawing_data& drawing) {
         const render_slice slice{48000, step * 48000, 0, count};
         const double start = read == table_output::split ? .11 : .91;
         const double odd = block == 1 ? 0 : note == 6 && block == 2 ? -.21 : .17;
-        table_position a{start + .01 * block, .26, 0, odd}, b = a;
+        table_position a{start + .01 * block, .26, 0, {odd}}, b = a;
         a.warp = b.warp = {-.1 + .03 * note, 1 + .25 * note, .13 * block};
         table_scan::scratch storage;
         const member_shift shift{.lane = note / 3. - 1, .read = read, .slot = note};
@@ -455,7 +456,7 @@ void stacked_scan() {
         // the highest members cross the first bandwidth boundary.
         const double step = .001 + .00025 * note;
         const render_slice slice{48000, step * 48000, 0, count};
-        table_position a{.1 + .07 * block, .26, 0, .17};
+        table_position a{.1 + .07 * block, .26, 0, {.17}};
         a.warp = {-.1 + .03 * note, 1 + .25 * note, .13 * block};
         auto b = a;
         auto moved = a;
@@ -607,6 +608,7 @@ void dense_surface() {
   for (bool moving : {false, true}) {
     held_surface(drawing, moving, 0);
     held_surface(drawing, moving, 100);
+    held_surface(drawing, moving, 73, 15.5);
   }
   shared_scan(drawing);
   detached_warp(drawing);

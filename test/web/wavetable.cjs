@@ -100,6 +100,56 @@ test('Odd splits a saw before Warp and the two halves restore the original', () 
   }
 })
 
+test('a moving comb interval cuts multiples before Warp and Pull', () => {
+  const { m } = table()
+  const saw = cycle('Saw')
+  m.cycles = spaced([saw])
+  for (const combStep of [4, 8]) {
+    const lag = saw.length / combStep
+    for (const odd of [-100, 100]) {
+      const folded = saw.map((v, i) => {
+        const echo = saw[(i + saw.length - lag) % saw.length]
+        return (v - Math.sign(odd) * echo) / 2
+      })
+      for (const warp of [0, -63]) {
+        const shape = { ...m, warp, pull: warp / 2 }
+        const reference = wave({ ...shape, cycles: spaced([folded]) }, 0)
+        assert.ok(difference(wave({ ...shape, combStep, odd }, 0), reference) < 2e-6)
+      }
+    }
+  }
+})
+
+test('changing comb interval on a held stack keeps its phase across host blocks', () => {
+  const { p, m } = table()
+  Object.assign(m, { cycles: spaced([cycle('Saw')]), unison: 3, width: 32, odd: 86 })
+  const whole = play(p)
+  const split = play(p)
+  const edit = (voice, value) =>
+    voice(128).post({ type: 'panel', changes: [{ id: m.id, key: 'combStep', value }] })
+  let elapsed = 0
+  for (const interval of [13.5, 2]) {
+    edit(whole, interval)
+    edit(split, interval)
+    const expected = whole(256)
+    const chunks = [17, 72, 94, 73].map((n) => split(n))
+    m.combStep = interval
+    const stable = play(p)
+    elapsed += 128 + expected.samples.length
+    stable(elapsed - 64)
+    const end = stable(64)
+    for (const side of ['samples', 'right']) {
+      assert.ok(
+        difference(
+          chunks.flatMap((c) => [...c[side]]),
+          expected[side]
+        ) < 2e-6
+      )
+      assert.ok(difference(expected[side].subarray(192), end[side]) < 2e-6)
+    }
+  }
+})
+
 test('a routed Odd edit ramps through split buffers and returns to the same held phases', () => {
   const { p, m } = table()
   Object.assign(m, { cycles: spaced([cycle('Saw')]), warp: 48, unison: 3, width: 25 })

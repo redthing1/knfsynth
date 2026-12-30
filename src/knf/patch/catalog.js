@@ -1104,7 +1104,7 @@ const defs = {
     warp: { ...percent('Warp'), hint: 'Bend phase' },
     ...stackControls,
     ...tableTravel,
-    odd: { ...percent('Odd'), hint: 'Even to odd harmonics' },
+    odd: { ...percent('Comb'), hint: 'Cut (+) or keep (−) each multiple · at 2×, odds or evens' },
     ...groupControls,
     ...peakControls,
     ...warpControls
@@ -1347,7 +1347,14 @@ for (const [i, key] of stackTunes.entries()) {
   for (const kind of oscillators) defs[kind][key] = tune
 }
 
-Object.assign(defs.table, pullControls)
+Object.assign(defs.table, pullControls, {
+  combStep: number('Interval', 2, 2, 32, '×', 8, {
+    digits: 2,
+    log: true,
+    stops: Array.from({ length: 31 }, (_, i) => i + 2),
+    hint: 'Distance between comb teeth in harmonics'
+  })
+})
 
 const ladderKinds = Object.keys(defs).filter((kind) => defs[kind].poles === ladderPorts.poles)
 const bassFocus = { ...range('Boost range'), hint: 'Full range to lows only' }
@@ -1429,7 +1436,8 @@ const optionalPorts = {
     'odd',
     ...Object.values(groupPath),
     ...Object.keys(warpControls),
-    ...Object.keys(pullControls)
+    ...Object.keys(pullControls),
+    'combStep'
   ],
   string: ['stiffness'],
   drive: ['tilt', ...driveHarmonics],
