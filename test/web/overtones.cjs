@@ -65,6 +65,20 @@ test('A chosen frame retains phase, Odd, the selected range and tuning at the pl
   }
 })
 
+test('a fractional comb interval moves the phase as well as the level of each partial', () => {
+  const frame = wave([1, 0.52], [3, 0.37, -0.44], [7, 0.16])
+  for (const odd of [-85, 100]) {
+    const source = instrument('table', {
+      cycles: spaced([frame]),
+      phase: 46,
+      width: 0,
+      odd,
+      combStep: 3.5
+    })
+    compare(source, tableBank(source.m, 0, 0, 48), 0.00005)
+  }
+})
+
 test('Manual spectral travel follows the phase arc. Step holds up to the midpoint.', () => {
   const frames = spaced([wave([1, 0.6]), wave([1, 0.5, 0.47])])
   const source = instrument('table', {

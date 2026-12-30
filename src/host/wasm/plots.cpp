@@ -487,6 +487,20 @@ const float* eq_curve(double rate, unsigned count, unsigned selected) KNF_EXPORT
   return out;
 }
 
+const float* comb_curve(double first, double stride, unsigned count) KNF_EXPORT(comb_curve) {
+  if (count > wave.buffer.size() / 2) {
+    return nullptr;
+  }
+  const auto shape = dsp::table_comb::from(read(module_kind::table));
+  auto* out = wave.buffer.data();
+  for (unsigned i = 0; i < count; ++i) {
+    const auto [real, imag] = shape.response(first + stride * i);
+    out[2 * i] = float(real);
+    out[2 * i + 1] = float(imag);
+  }
+  return out;
+}
+
 bool peak_curve(unsigned kind, double pitch, unsigned count, bool band) KNF_EXPORT(peak_curve) {
   if (kind >= unsigned(module_kind::count) || count > wave.buffer.size() || !(pitch > 0)) {
     return false;

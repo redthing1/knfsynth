@@ -458,6 +458,12 @@ export function plots(api) {
   }
 
   return {
+    combCurve(m, first, count, stride = 1) {
+      set('table', m)
+      const ptr = api.comb_curve(first, stride, count)
+      if (!ptr) throw Error('Too many comb frequencies')
+      return new Float32Array(buffer, ptr, 2 * count)
+    },
     peakCurve(m, pitch, ratios, band = false) {
       if (ratios.length > waveLimit) throw Error('Too many peak frequencies')
       const grid = new Float32Array(buffer, api.plot_grid(), ratios.length)

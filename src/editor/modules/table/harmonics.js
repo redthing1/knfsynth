@@ -1,3 +1,4 @@
+import { math } from '../../../host/wasm/module.js'
 import { menu } from '../../fabric/controls.js'
 import { div, row, span, cmd, gap } from '../../fabric/elements.js'
 import { onContext, openCommands } from '../../fabric/menu.js'
@@ -96,29 +97,32 @@ function value(m, v, axis) {
   return row('harmonic-read', label, numeric(false), numeric(true))
 }
 
-// keep the drawn heights editable. only their brightness follows the
-// two gains applied to each frame before Warp.
-function harmonicMask(plot, m, v) {
-  const sets = [svg('g'), svg('g')]
-  plot.svg.append(...sets)
-  let odd, offset
+// keep all bars editable, including harmonics cancelled during playback.
+function harmonicMask(plot, m, v, bars) {
+  const gains = new Float32Array(bars.length)
+  plot.svg.append(...bars)
+  let odd, combStep, offset
   function paint(info) {
     const amount = sounding(m, 'odd', info)
-    if (amount === odd && offset === v.left) return
+    const interval = sounding(m, 'combStep', info)
+    if (amount === odd && interval === combStep && offset === v.left) return
     odd = amount
+    combStep = interval
     offset = v.left
-    const first = offset & 1 ? odd : -odd
-    sets[0].setAttribute('opacity', 1 + 0.008 * Math.min(0, first))
-    sets[1].setAttribute('opacity', 1 - 0.008 * Math.max(0, first))
+    const curve = math.combCurve({ odd, combStep }, offset, bars.length)
+    for (let i = 0; i < bars.length; i++) {
+      const gain = Math.hypot(curve[2 * i], curve[2 * i + 1])
+      gains[i] = gain
+      bars[i].style.fillOpacity = 0.2 + 0.8 * gain
+    }
   }
   activePlot(plot, m, paint)
   return {
-    append: (i, rect) => sets[i & 1].append(rect),
     update: () => paint(),
     describe(h) {
-      const loss = h & 1 ? -odd : odd
-      if (!(loss > 0)) return ''
-      return loss >= 100 ? ' · muted before Warp' : ' · ' + fmt(100 - loss) + '% before Warp'
+      const gain = gains[h - offset]
+      if (!(gain < 0.9995)) return ''
+      return gain < 0.0005 ? ' · muted by Comb' : ' · Comb ' + fmt(100 * gain) + '%'
     }
   }
 }
@@ -170,16 +174,14 @@ function columns(plot, m, v, count, axis) {
   const phase = axis === angle
   const band = svg('rect', { class: 'partial-focus', height: 100, y: 0 })
   plot.svg.append(band)
-  const mask = harmonicMask(plot, m, v)
   const bars = Array.from({ length: count }, (_, i) => {
-    const rect = svg('rect', {
+    return svg('rect', {
       class: 'column',
       x: ((i + 0.12) * 360) / count,
       width: (360 * 0.76) / count
     })
-    mask.append(i, rect)
-    return rect
   })
+  const mask = harmonicMask(plot, m, v, bars)
   const playing = passband(plot, m, v, count)
   let cached,
     left,

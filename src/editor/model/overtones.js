@@ -143,17 +143,21 @@ export function extractBank(take) {
 
 // a known period needs no pitch detector, alignment estimate or fitted ring.
 // zero phase aligns each harmonic to a sine before the static phase shift.
-function cycleSpectra(frames, { phase = 0, odd = 0 }, aligned) {
+function cycleSpectra(frames, source, aligned) {
   const path = frames.map((frame) => spectrum(frame))
+  const phase = source.phase ?? 0
+  const comb = math.combCurve(source, 1, limits.partials)
   const floor = 0.00001
   let count = 0,
     peak = 0
   for (let h = 1; h <= limits.partials; h++) {
     const i = 2 * (h - 1)
     const turn = h * phase * 0.01 * 2 * Math.PI
-    const gain = 1 - Math.max(0, (h % 2 ? -odd : odd) * 0.01)
-    const c = gain * Math.cos(turn),
-      s = gain * Math.sin(turn)
+    const re = comb[i]
+    const im = comb[i + 1]
+    const gain = Math.hypot(re, im)
+    const c = re * Math.cos(turn) - im * Math.sin(turn)
+    const s = re * Math.sin(turn) + im * Math.cos(turn)
     for (const { pairs } of path) {
       const x = pairs[i],
         y = pairs[i + 1]
