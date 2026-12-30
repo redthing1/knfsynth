@@ -376,6 +376,15 @@
   .library-tree .nested .library-detail {
     display: none;
   }
+  .knf .library-tools {
+    max-width: none;
+  }
+  .knf .library-tools .kf-group {
+    grid-template-columns: repeat(var(--kf-cols), auto);
+  }
+  .knf .library-tools .segment {
+    padding-inline: 4px;
+  }
 }
 @media (max-width: 841px) and (pointer: coarse) {
   .library-body {
@@ -400,7 +409,7 @@
 }
 @media (max-width: 680px) {
   .library-body {
-    grid-template-columns: 110px 25% minmax(0, 1fr);
+    grid-template-columns: 124px 25% minmax(0, 1fr);
   }
   .knf .library-tree .kf-btn.flat.nested {
     padding-left: 10px;
@@ -408,8 +417,6 @@
   .knf .library-tree .kf-btn.flat {
     padding-right: 4px;
   }
-}
-@media (max-width: 630px) {
   .knf .sound-browser:not([data-intent='module']) .library-target {
     display: none;
   }
@@ -425,14 +432,11 @@
     padding-inline: 4px;
     gap: 3px;
   }
-  .knf .library-tools {
-    max-width: none;
-  }
   .knf .library-tools > .kf-btn {
     max-width: 70px;
   }
 }
-@media (width <= 640px) {
+@media (width < 520px), (width <= 640px) and (height > 500px) {
   .sound-browser {
     --knf-button: 36px;
     height: 88dvh;

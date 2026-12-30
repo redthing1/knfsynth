@@ -94,6 +94,7 @@
   #play .transport-small > .setting {
     display: inline-flex;
   }
+  #lower .pattern-head > .pair:first-child,
   #play .transport-small > .kf-btn,
   #play .out-strip :is(.main-title, .kf-caption, .mod-mark),
   #play.tucked .play-input {
@@ -211,7 +212,7 @@
     font-size: 11px;
   }
 
-  @media (width <= 640px) {
+  @media (height > 500px), (width < 520px) {
     #top {
       grid-template-columns: auto 66px minmax(0, 1fr) 34px 42px;
       grid-template-rows: 40px 37px 37px;
@@ -376,7 +377,7 @@
     }
   }
 
-  @media (width > 640px) {
+  @media (height <= 500px) and (width >= 520px) {
     #top {
       grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
       grid-template-rows: 35px 22px;
@@ -394,6 +395,13 @@
     }
     #top .library {
       container-type: inline-size;
+    }
+    @media (width < 720px) {
+      #top {
+        grid-template:
+          'identity library history actions' 36px
+          'views status ab ab' 36px / auto minmax(0, 1fr) auto auto;
+      }
     }
     @container (width < 210px) {
       #top .library .kf-btn.icon:not(.file) {

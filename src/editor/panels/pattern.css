@@ -537,9 +537,8 @@
   gap: 4px;
 }
 
-/* The transport stays visible on a phone. Use the other row for the
-   overview and let the step inspector line up under the grid. */
-@container lower (width < 640px) {
+/* Stack the inspector under the grid when the panel has room vertically. */
+@container lower (width < 500px) or (aspect-ratio < 2) {
   .pattern {
     --knf-button: 32px;
     min-height: 254px;
@@ -552,7 +551,6 @@
     gap: 4px;
     --knf-button: 32px;
   }
-  .pattern-head > .pair:first-child,
   .pattern-head > .kf-slot:not(:has(.step-map:not([hidden]))) {
     display: none;
   }
@@ -633,7 +631,7 @@
     padding-inline: 3px;
   }
 }
-@container lower (width >= 640px) and (height < 215px) {
+@container lower (width >= 500px) and (height < 215px) {
   .pattern {
     min-height: 126px;
   }
