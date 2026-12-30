@@ -1,0 +1,329 @@
+/* Small screens have room for one working surface. Both sets of tabs,
+   the modulation sources and the playing surface stay under the fingers. */
+@media (width <= 640px), (pointer: coarse) and (height <= 500px) and (width <= 1024px) {
+  #instrument {
+    display: grid;
+    min-height: 0;
+    grid-template: 'top' auto 'panel' minmax(0, 1fr) 'sources' auto 'play' auto / minmax(0, 1fr);
+  }
+  #top {
+    grid-area: top;
+    height: auto;
+    --knf-button: 36px;
+  }
+  #top .kf-row {
+    padding-inline: 3px;
+    gap: 2px;
+  }
+  #top .kf-row .segment {
+    font-size: 12px;
+    padding-inline: 5px;
+    min-width: 0;
+  }
+  #top .kf-row .kf-btn {
+    height: 36px;
+  }
+  #top .kf-btn.icon {
+    width: 35px;
+  }
+  #top .ab .kf-btn.flat {
+    padding-inline: 4px;
+  }
+  #top .actions {
+    display: contents;
+  }
+  #top .actions :is(.capture-output, .catch-recent) {
+    display: none;
+  }
+  #top #settings {
+    grid-area: actions;
+    place-self: center;
+  }
+  #top #capture {
+    grid-area: library;
+    justify-content: center;
+  }
+  #top:has(#capture:not([hidden])) .library {
+    visibility: hidden;
+  }
+  #work,
+  #lower {
+    grid-area: panel;
+  }
+  #dock {
+    display: contents;
+  }
+  #dock :is(.resize-dock, .stretch-dock) {
+    display: none;
+  }
+  #lower {
+    height: auto;
+    overflow: auto;
+    background: var(--knf-case);
+  }
+  #instrument:has(#lower:not([hidden])) #central {
+    visibility: hidden;
+  }
+  #sources {
+    grid-area: sources;
+    --knf-button: 36px;
+    height: auto;
+    gap: 4px;
+    padding: 2px 4px;
+  }
+  #instrument:has(#lower:not([hidden])) .views,
+  #dock:has(#lower[hidden]) #sources {
+    --knf-segment: transparent;
+    --knf-selected: var(--knf-off);
+  }
+  #play {
+    grid-area: play;
+  }
+  #map {
+    width: min(320px, 84vw);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    --knf-button: 32px;
+    --knf-head: 38px;
+  }
+  #map .pad-bank,
+  #map .map-parts,
+  #map .map-return .quick-flow {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+  #map .pads {
+    grid-auto-rows: 36px;
+  }
+  #map .pad .kf-btn {
+    height: 100%;
+  }
+  #map .resize-rail {
+    display: none;
+  }
+  #map .part-top {
+    height: 32px;
+  }
+  #map .kf-btn {
+    min-height: 30px;
+    min-width: 30px;
+  }
+  #map .part-name {
+    font-size: 13px;
+  }
+  #map .map-parts {
+    flex-grow: 1;
+  }
+  #map .node-button {
+    padding-inline: 7px;
+  }
+  #play .pad-title span:first-child {
+    display: none;
+  }
+  #play .note.white {
+    font-size: 0;
+  }
+  #play .note.white::before {
+    content: attr(data-note);
+    font-size: 11px;
+  }
+
+  @media (width <= 640px) {
+    #top {
+      grid-template-columns: auto 66px minmax(0, 1fr) 34px 42px;
+      grid-template-rows: 42px 38px 38px;
+      grid-template-areas: 'kind kind library library actions' 'parts views views history history' 'ab ab status status status';
+    }
+    #top .identity {
+      display: contents;
+    }
+    #top .identity > .kf-group,
+    #top .device-name {
+      grid-area: kind;
+      margin: 2px;
+      width: auto;
+    }
+    #show-map {
+      grid-area: parts;
+      align-self: center;
+      margin-inline: 2px;
+    }
+    #top .preset.kf-btn {
+      font-size: 13px;
+    }
+    #top .library .kf-btn.icon {
+      width: 32px;
+    }
+    #top .history {
+      justify-content: space-evenly;
+    }
+    #top .ab {
+      padding-left: 2px;
+    }
+    #top .ab .segment {
+      min-width: 32px;
+    }
+    #sources {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'list add' 'tabs fold';
+      gap: 2px;
+    }
+    #sources .source-palette {
+      grid-area: list;
+      mask-image: linear-gradient(to right, black calc(100% - 20px), transparent);
+      padding-right: 16px;
+    }
+    #sources > .kf-group {
+      grid-area: tabs;
+      grid-template-columns: repeat(var(--kf-cols), minmax(max-content, 1fr));
+      width: 100%;
+    }
+    .knf #sources .kf-group .kf-btn {
+      min-width: 0;
+      padding-inline: 3px;
+    }
+    #sources > .kf-btn.key {
+      grid-area: add;
+      padding-inline: 6px;
+    }
+    #sources > .kf-btn:last-child {
+      width: 100%;
+      grid-area: fold;
+    }
+    #context .scopes {
+      max-width: 100%;
+      gap: 3px;
+    }
+    #context .scopes .kf-group {
+      grid-template-columns: repeat(var(--kf-cols), auto);
+    }
+    #context .scopes .segment,
+    #context .builders .kf-btn {
+      padding-inline: 4px;
+    }
+    #context .scopes .strike {
+      padding-inline: 3px;
+      min-width: 22px;
+    }
+    #context .scopes + .desk-owner {
+      border: 0;
+      padding-inline: 3px;
+    }
+    #context .desk-nav {
+      order: 4;
+      flex: auto;
+      width: 100%;
+    }
+    #context {
+      gap: 3px;
+    }
+
+    /* Give the whole octave to the fingers. */
+    #play {
+      --knf-button: 36px;
+      display: grid;
+      grid-template: 'go out' 46px 'keys keys' auto / minmax(0, 1fr) auto;
+    }
+    #play,
+    #play:has(.trigger-bank) {
+      height: auto;
+    }
+    #play .transport {
+      grid-area: go;
+      flex-direction: row;
+      align-items: center;
+      padding: 0 5px;
+    }
+    #play .play-loop {
+      flex: 1;
+      height: 38px;
+    }
+    #play .transport-small > .setting {
+      display: inline-flex;
+    }
+    #play .transport-small > .kf-btn,
+    #play .out-strip :is(.main-title, .kf-caption, .mod-mark) {
+      display: none;
+    }
+    #play .out-strip {
+      grid-area: out;
+      padding-inline: 6px;
+    }
+    .out-strip .master-info {
+      flex-direction: row;
+    }
+    .master-info .out-meter {
+      --meter-width: clamp(24px, 36vw - 88px, 96px);
+    }
+    #play .play-input {
+      grid-area: keys;
+      flex-direction: column;
+      gap: 1px;
+      padding: 0 4px 4px;
+    }
+    #play .octave {
+      width: 100%;
+      flex-direction: row;
+      gap: 14px;
+      padding-right: 9px;
+    }
+    #play .oct-buttons {
+      width: auto;
+      gap: 4px;
+    }
+    #play .expression {
+      flex: 1;
+      gap: 8px;
+    }
+    #play .expression .kf-fader {
+      flex: 1;
+      min-height: 36px;
+    }
+    #play .keyboard {
+      flex: none;
+      height: clamp(76px, 11dvh, 108px);
+    }
+    #play .trigger-bank {
+      flex: none;
+      width: 100%;
+    }
+    #play .hit-pair {
+      min-width: 66px;
+    }
+    #play .pad-title {
+      justify-content: center;
+      line-height: 18px;
+    }
+  }
+
+  @media (width > 640px) {
+    #top {
+      grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+      grid-template-rows: 35px 22px;
+      grid-template-areas: 'identity library history ab views actions' 'identity library history ab status actions';
+    }
+    #top .views {
+      min-width: 213px;
+    }
+    #top #monitor .kf-btn {
+      min-height: 22px;
+      height: 22px;
+    }
+    #top .identity {
+      min-width: 150px;
+    }
+    #top .ab {
+      min-width: 121px;
+    }
+    #top .library {
+      container-type: inline-size;
+    }
+    @container (width < 210px) {
+      #top .library .kf-btn.icon:not(.file) {
+        display: none;
+      }
+    }
+  }
+}

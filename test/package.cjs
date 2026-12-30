@@ -67,6 +67,7 @@ async function start(html, windows) {
     setTimeout() {},
     clearTimeout() {},
     HTMLElement: Element,
+    getComputedStyle: () => ({ display: 'flex' }),
     customElements: { define() {} },
     IntersectionObserver: class {},
     ResizeObserver: class {

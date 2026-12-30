@@ -9,7 +9,14 @@ import { listen } from './listening.js'
 import { refresh } from './live.js'
 import { into } from './scroll.js'
 
+export function showWorkspace() {
+  if (editor.dockMode !== 'single' || editor.folded) return
+  editor.folded = true
+  editor.redraw.dock()
+}
+
 function setView(view, keepVisit = false) {
+  showWorkspace()
   if (view === editor.layout && !editor.view.drawingId && !editor.view.together) return
   if (!editor.view.drawingId && !editor.view.together)
     editor.view.scroll[editor.layout] = $('#editors').scrollTop
@@ -88,6 +95,7 @@ export function editInput(receiver) {
 function openGroup(title, paths, { response = false, receiver } = {}) {
   const { ids, fields, multi } = groupTargets(paths)
   if (!ids.length) return
+  showWorkspace()
   const { view: v } = editor
   const editors = $('#editors')
   if (!v.together && !v.drawingId) v.scroll[editor.layout] = editors.scrollTop
@@ -109,6 +117,7 @@ function openGroup(title, paths, { response = false, receiver } = {}) {
 }
 
 function openDrawing(m) {
+  showWorkspace()
   const v = editor.view
   if (!v.drawingId) v.scroll[$('#editors').dataset.layout] = $('#editors').scrollTop
   if (v.drawingId !== m.id) v.scroll.Drawing = 0
@@ -201,6 +210,7 @@ function setDock(name) {
 }
 
 function openPart(b) {
+  showWorkspace()
   // A part already has a lane in Time. An explicit module jump may
   // leave the timeline, but a click on the surrounding row stays here.
   const { session: s, view: v, layout } = editor
@@ -302,6 +312,7 @@ function open(target, detail = false) {
     into($('[data-module="' + id + '"]', strip), strip)
     return
   }
+  showWorkspace()
   const source = part(target)
   if (v.together?.ids.includes(id)) followGroupMember(target)
   else if (source && s.pad !== source.pad) selectPad(source.pad, '')

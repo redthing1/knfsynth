@@ -23,14 +23,16 @@ export function workspaceState() {
     documents: null,
     redraw: null,
     current: null,
-    compactDock: false,
-    // the saved fold is a preference. making space for one editor is local to this window.
+    // A narrow screen swaps panels. It must never change the saved split.
+    dockMode: 'split',
     get folded() {
-      return this.view.fold || (this.compactDock && !this.view.raised)
+      if (this.dockMode === 'single') return !this.view.raised
+      return this.view.fold || (this.dockMode === 'compact' && !this.view.raised)
     },
     set folded(value) {
-      if (!this.compactDock || !value) this.view.fold = value
-      this.view.raised = this.compactDock && !value
+      if (this.dockMode === 'split' || (this.dockMode === 'compact' && !value))
+        this.view.fold = value
+      this.view.raised = this.dockMode !== 'split' && !value
     },
     get session() {
       return this.current?.s

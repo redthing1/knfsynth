@@ -87,7 +87,7 @@ function lower() {
   )
   updateStripTab()
   $('[aria-checked="true"]', tabs)?.addEventListener('click', () => {
-    if (editor.compactDock && !editor.folded) {
+    if (editor.dockMode !== 'split' && !editor.folded) {
       editor.folded = true
       lower()
     } else if (editor.folded || n === 'Routes') setDock(n)
@@ -116,9 +116,9 @@ function lower() {
     }
     const scroll = $('.motions', area)
     if (scroll) {
-      scroll.scrollLeft = v.scroll[n] || 0
+      if (v.scroll[n]) scroll.scrollTo(v.scroll[n])
       scroll.onscroll = () => {
-        v.scroll[n] = scroll.scrollLeft
+        v.scroll[n] = { left: scroll.scrollLeft, top: scroll.scrollTop }
       }
     }
     if (v.follow.from) into($('[data-source="' + v.follow.from + '"]', list), list)

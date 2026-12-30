@@ -4,6 +4,9 @@ import { editor } from './context.js'
 import { refresh } from './live.js'
 import { editorRegion, into, showEditor } from './scroll.js'
 
+// CSS places both editors in the same grid cell on a phone.
+const singlePane = () => getComputedStyle($('#dock')).display === 'contents'
+
 // reserve one usable row. measuring both regions together makes the answer
 // independent of whether the panel is already folded or manually resized.
 function dockSpace() {
@@ -21,15 +24,19 @@ function dockSpace() {
 
 function fitDock() {
   if (!editor.view || !$('#editors').offsetWidth) return
-  const { min, max, compact } = dockSpace()
   const dock = $('#dock')
-  dock.style.setProperty('--max-lower', max + 'px')
-  dock.toggleAttribute('data-fixed', min === max)
-  if (compact === editor.compactDock) return
+  let mode = 'single'
+  if (!singlePane()) {
+    const { min, max, compact } = dockSpace()
+    dock.style.setProperty('--max-lower', max + 'px')
+    dock.toggleAttribute('data-fixed', min === max)
+    mode = compact ? 'compact' : 'split'
+  }
+  if (mode === editor.dockMode) return
 
   const wasFolded = editor.folded
-  editor.compactDock = compact
-  editor.view.raised = compact && !!$('#lower [data-active], #lower :focus')
+  editor.dockMode = mode
+  editor.view.raised = mode !== 'split' && !!$('#lower [data-active], #lower :focus')
   if (editor.folded !== wasFolded) editor.redraw.dock()
 }
 
@@ -125,6 +132,7 @@ export let trackSurface
 
 function resizeSurface(selected) {
   $('#dock').prepend(separator(false))
+  if (singlePane()) editor.dockMode = 'single'
   const editors = $('#editors')
   // A saved scrollTop can put a focused module many screens away after
   // a row wraps. Remember whether the player could actually see it. A

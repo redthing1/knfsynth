@@ -58,10 +58,11 @@ export function createDocuments(editor, { change, leave, draw, reveal }) {
     // the history entry can outlive this view. retain control identities
     // without keeping old panels, bindings or listeners alive.
     from.view = recall.capture(from, editor.view, editor.layout)
-    const { aux, note, first, rangeVel, fold } = editor.view
+    const { aux, note, first, rangeVel, fold, raised } = editor.view
     const next = view(editor.session, { first, velocity: rangeVel })
     next.note = note
     next.fold = fold
+    next.raised = raised
     if (recall.panels(editor.session).includes(aux)) next.aux = aux
     if (to?.view) recall.apply(editor.session, next, to.view)
     editor.current.v = next

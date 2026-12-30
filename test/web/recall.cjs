@@ -367,7 +367,7 @@ test('Pattern follows the current pad even if that pad has no events', () => {
 test('making space for an editor in a short window keeps the saved dock preference', () => {
   const ui = workspace()
   ui.documents.load('lilt')
-  ui.compactDock = true
+  ui.dockMode = 'compact'
   a.equal(ui.folded, true)
   a.equal(capture(ui.session, ui.view, 'Desk').fold, false)
 
@@ -375,12 +375,29 @@ test('making space for an editor in a short window keeps the saved dock preferen
   a.equal(ui.folded, false)
   a.equal('raised' in capture(ui.session, ui.view, 'Desk'), false)
   ui.folded = true
-  ui.compactDock = false
+  ui.dockMode = 'split'
   a.equal(ui.folded, false)
 
   ui.folded = true
-  ui.compactDock = true
-  ui.compactDock = false
+  ui.dockMode = 'compact'
+  ui.dockMode = 'split'
+  a.equal(ui.folded, true)
+})
+
+test('a phone can stay on Pattern across a sound change without saving a different split', () => {
+  const ui = workspace()
+  ui.documents.load('lilt')
+  ui.folded = true
+  ui.dockMode = 'single'
+  ui.view.aux = 'Pattern'
+  ui.folded = false
+  ui.session.useSound(library.get('relay').open().patch)
+  a.equal(ui.view.aux, 'Pattern')
+  a.equal(ui.folded, false)
+  ui.session.undo()
+  a.equal(ui.folded, false)
+  a.equal(capture(ui.session, ui.view, 'Desk').fold, true)
+  ui.dockMode = 'split'
   a.equal(ui.folded, true)
 })
 

@@ -258,7 +258,7 @@ function showPattern() {
         }),
         cmd('Edit ' + (hit.alt ? pad.alt : pad.main) + ' sound', () => {
           v.event = hit.id
-          if (editor.compactDock) editor.folded = true
+          if (editor.dockMode !== 'split') editor.folded = true
           const scope = hit.alt ? 'B' : 'A'
           if (s.pad === pad.id && s.scope === scope) editor.redraw.dock()
           else selectPad(pad.id, scope)

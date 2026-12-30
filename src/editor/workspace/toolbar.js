@@ -12,7 +12,7 @@ import { settings } from './settings.js'
 import { listen, monitorName, setSolo } from './listening.js'
 import { captureActions, captureButton, catchButton, showCapture } from './capture.js'
 import { ask, say } from './messages.js'
-import { setView, open, openField, openPart, selectPad } from './navigation.js'
+import { setView, showWorkspace, open, openField, openPart, selectPad } from './navigation.js'
 import { read, readout } from './readout.js'
 import { recall } from './recall.js'
 import { browse } from '../library/browser.js'
@@ -99,12 +99,16 @@ function renderTop() {
     'flat copy-side'
   )
   const view = segments('Workspace', recall.layouts, editor.layout, (name) => setView(name))
+  view.addEventListener('click', showWorkspace)
   const options = id(icon('Settings and shortcuts', 'settings', settings), 'settings')
   options.setAttribute('aria-haspopup', 'dialog')
   options.setAttribute('aria-expanded', 'false')
   const map = id(
     pressed(
-      short('Show parts and routing', 'Parts', () => toggleMap()),
+      short('Show parts and routing', 'Parts', () => {
+        showWorkspace()
+        toggleMap()
+      }),
       $('#work').classList.contains('show-map')
     ),
     'show-map'
