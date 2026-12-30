@@ -95,13 +95,13 @@ function fromSamples(mono, rate, title) {
   return id
 }
 
-function references(p, includeParked = true) {
+function sampleReferences(nodes, local, includeParked = true) {
   const result = []
   function add(strokes) {
     for (const map of Object.values(strokes))
       for (const [k, asset] of Object.entries(map)) if (k.endsWith('.asset')) result.push(asset)
   }
-  for (const m of modules(p)) {
+  for (const m of nodes) {
     if (m.asset) result.push(m.asset)
     if (includeParked && m.variants) {
       for (const variant of Object.values(m.variants)) {
@@ -111,8 +111,15 @@ function references(p, includeParked = true) {
       }
     }
   }
-  add(p.local)
+  add(local)
   return result
+}
+
+const references = (p, parked) => sampleReferences(modules(p), p.local, parked)
+
+function recordingNames(nodes, local) {
+  const ids = new Set(sampleReferences(nodes, local).map((x) => x.id))
+  return Array.from(ids, (id) => rows.get(id)?.name ?? 'Take')
 }
 
 function active(p, already) {
@@ -288,6 +295,7 @@ export const media = {
   fromSamples,
   preview,
   active,
+  recordingNames,
   recordings,
   inspect,
   sides,

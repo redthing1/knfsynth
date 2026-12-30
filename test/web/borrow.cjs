@@ -5,16 +5,19 @@ const { library } = require('./setup.cjs')
 const { limits } = require('../../src/knf/patch/catalog.js')
 const { editor } = require('../../src/editor/workspace/context.js')
 const { Session } = require('../../src/editor/model/session.js')
-const { addPart } = require('../../src/editor/model/compose.js')
+const { addMod, addPart, route } = require('../../src/editor/model/compose.js')
 const { insertChoice } = require('../../src/editor/model/choices.js')
 const { copy } = require('../../src/editor/model/patch.js')
-const { copyPad, copyParts } = require('../../src/editor/model/transfer.js')
+const { copyPad, copyParts, copySource } = require('../../src/editor/model/transfer.js')
+const { media } = require('../../src/editor/model/material.js')
+const { details } = require('../../src/editor/library/ingredients.js')
 const { audibleItem, audition, ownAudition } = require('../../src/editor/workspace/audition.js')
 const { playback } = require('../../src/host/playback.js')
 const { createPad } = require('../../src/editor/workspace/build.js')
 
 // exercise the same button handlers as the browser, without mounting the workspace.
 const element = () => ({
+  style: { setProperty() {} },
   closest() {
     return null
   },
@@ -54,6 +57,31 @@ function hear(s, data, shiftKey = false) {
   assert.equal(s.state.past.length, 0)
   return note
 }
+
+test('the library lists recordings belonging to the borrowed selection and its strokes', () => {
+  const p = patch('hold')
+  const [layer] = p.parts
+  const [take] = layer.sources
+  p.local[layer.pad + 'B'][take.id + '.asset'] = { id: 'deepTap' }
+  const names = (data) => {
+    const rows = details(data)
+    const i = rows.findIndex((row) => row.title === 'Samples')
+    return i < 0 ? '' : rows[i + 1].title
+  }
+  const samples = ['shell', 'deepTap'].map((id) => media.rows.get(id).name).join(' · ')
+  assert.equal(names(copyParts(p, [layer])), samples)
+  assert.equal(names(copySource(p, layer, take)), samples)
+  const voice = patch('init')
+  assert.equal(names(copyParts(voice, voice.parts)), '')
+})
+
+test('a borrowed pad can be a modulation destination in its own summary', () => {
+  const p = patch('kit')
+  const pad = p.pads[0]
+  route(p, addMod(p, 'macro', 'Lift'), pad, 'note', 5)
+  const summary = details(copyPad(p, pad))
+  assert.ok(summary.some((row) => row.title === pad.name + ' / Pitch'))
+})
 
 test('Hear reaches both sides of the Tip split, including a stroke override', () => {
   const s = new Session(patch('emptyKit'))

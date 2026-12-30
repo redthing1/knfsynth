@@ -127,4 +127,4 @@ function restoreSelection(p, bundle, pad, share = false) {
   return data
 }
 
-export { capture, forStroke, internalWires, restoreSelection }
+export { capture, contents, forStroke, internalWires, restoreSelection }

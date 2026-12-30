@@ -4,6 +4,7 @@ import { audioGraph } from '../model/oscillators.js'
 import { groups } from '../model/groups.js'
 import { bandName } from '../model/outlets.js'
 import { media } from '../model/material.js'
+import { contents } from '../model/selection.js'
 import {
   chainNodes,
   constituents,
@@ -66,7 +67,7 @@ export function path(p, b, pad, stroke = 'both') {
 }
 
 export function details(data) {
-  const { mods, parts = [], processor, sources, links, strokes, drivers, wires = [] } = data
+  const { mods, parts = [], processor, sources, links, strokes, wires = [] } = data
   const elements = []
   function add(name, names, m) {
     if (!names.length) return
@@ -78,23 +79,18 @@ export function details(data) {
     elements.push(label, value)
   }
 
-  if (data.pad)
+  const nodes = [...contents(data), ...mods]
+  if (data.pad) {
+    nodes.push(data.pad)
     add(
       'Parts',
       parts.map((b) => b.name)
     )
-  const recorded = sources ? [{ sources }] : parts
-  if (recorded.length)
-    add(
-      'Samples',
-      media.recordings({ parts: recorded, local: strokes }).map((r) => r.name)
-    )
-  const targets = new Map()
-  for (const node of [...(drivers || []), ...wires]) targets.set(node.id, [null, node])
+  }
+  add('Samples', media.recordingNames(nodes, strokes))
   if (sources) {
     const graph = audioGraph({ sources, wires })
     for (const m of sources) {
-      targets.set(m.id, [null, m])
       const inputs = graph.edges.filter(({ to }) => to === m)
       if (inputs.length)
         add(
@@ -104,7 +100,6 @@ export function details(data) {
     }
   }
   if (processor) {
-    for (const m of chainNodes([processor])) targets.set(m.id, [null, m])
     if (processor.fx?.length)
       add(
         feedbackPaths[processor.kind],
@@ -113,22 +108,23 @@ export function details(data) {
     for (const lane of processor.lanes || [])
       add(lane.name, lane.fx.length ? lane.fx.map((m) => m.name) : ['Dry'])
   }
-  for (const part of parts) for (const m of constituents(part)) targets.set(m.id, [part, m])
-  for (const m of mods) targets.set(m.id, [null, m])
+  const targets = new Map(nodes.map((m) => [m.id, m]))
+  const owners = new Map()
+  for (const part of parts) for (const m of constituents(part)) owners.set(m.id, part)
   for (const m of signals({ mods, bus: processor ? [processor] : [] }, true)) {
     const destinations = []
     const repeated = parts.filter((b) => b.rule === m.id)
     if (repeated.length) destinations.push('Repeat ' + repeated.map((b) => b.name).join(' + '))
     for (const link of links) {
       if (link.from !== m.id && link.via !== m.id) continue
-      const [part, node] = targets.get(link.to)
+      const node = targets.get(link.to)
       const field = defs[node.kind][link.key].name
       const prefix = link.via === m.id ? 'Scale ' : ''
       const name =
         node.kind === 'wire'
-          ? wireName(targets.get(node.from)[1], targets.get(node.to)?.[1])
+          ? wireName(targets.get(node.from), targets.get(node.to))
           : node.name
-      destinations.push(prefix + [part?.name, name, field].filter(Boolean).join(' / '))
+      destinations.push(prefix + [owners.get(link.to)?.name, name, field].filter(Boolean).join(' / '))
     }
     if (m.kind !== 'input' || destinations.length)
       add(m.name, destinations.length ? destinations : ['Parked'], m)
