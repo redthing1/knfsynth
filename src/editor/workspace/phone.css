@@ -67,7 +67,7 @@
   }
   #sources {
     grid-area: sources;
-    --knf-button: 36px;
+    --knf-button: 32px;
     height: auto;
     gap: 4px;
     padding: 2px 4px;
@@ -138,6 +138,44 @@
   #map .node-button {
     padding-inline: 7px;
   }
+  #context .desk-nav > .kf-btn,
+  #context .node-button {
+    min-width: 28px;
+    height: 28px;
+  }
+  #editors .rack-strip > .module {
+    min-width: min(100%, 328px);
+  }
+  #editors .rack-strip > .module:not(.large) {
+    min-height: 172px;
+  }
+  #editors :is(.source-tools, .module-pages, .page-toggle, .parameters, .mini-fields),
+  #editors .module-title .kf-select,
+  #editors :is(.parameters, .mini-fields, .extras) .kf-number,
+  #editors :is(.timeline, .zone-list, .zone-tests) {
+    --knf-button: 25px;
+  }
+  #editors .display .kf-group.shapes .segment,
+  #editors .source-tools .feed {
+    height: 24px;
+  }
+  #editors .input-link .group-input {
+    flex-shrink: 1;
+  }
+  #editors .time-env > .kf-row {
+    max-width: 100%;
+  }
+  @container (width < 395px) {
+    #editors .module-title:has(> .module-pages) {
+      flex-wrap: wrap;
+      height: auto;
+      padding-block: 3px;
+    }
+    #editors .module-title .module-pages {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
   #play .pad-title span:first-child {
     display: none;
   }
@@ -152,7 +190,7 @@
   @media (width <= 640px) {
     #top {
       grid-template-columns: auto 66px minmax(0, 1fr) 34px 42px;
-      grid-template-rows: 42px 38px 38px;
+      grid-template-rows: 40px 37px 37px;
       grid-template-areas: 'kind kind library library actions' 'parts views views history history' 'ab ab status status status';
     }
     #top .identity {
@@ -220,16 +258,22 @@
       grid-template-columns: repeat(var(--kf-cols), auto);
     }
     #context .scopes .segment,
-    #context .builders .kf-btn {
+    .builders .kf-btn.key {
       padding-inline: 4px;
     }
     #context .scopes .strike {
       padding-inline: 3px;
       min-width: 22px;
     }
-    #context .scopes + .desk-owner {
-      border: 0;
-      padding-inline: 3px;
+    #context:has(.desk-nav) .scopes {
+      flex: 1 1 164px;
+    }
+    #context .scopes .pad-name {
+      min-width: 0;
+      padding-inline: 2px;
+    }
+    #context .scopes + .desk-owner:has(+ .desk-nav) {
+      display: none;
     }
     #context .desk-nav {
       order: 4;
@@ -238,6 +282,7 @@
     }
     #context {
       gap: 3px;
+      padding-inline: 4px;
     }
 
     /* Give the whole octave to the fingers. */
@@ -296,7 +341,7 @@
     }
     #play .keyboard {
       flex: none;
-      height: clamp(76px, 11dvh, 108px);
+      height: clamp(76px, 10dvh, 104px);
     }
     #play .trigger-bank {
       flex: none;
@@ -317,18 +362,15 @@
       grid-template-rows: 35px 22px;
       grid-template-areas: 'identity library history ab views actions' 'identity library history ab status actions';
     }
-    #top .views {
-      min-width: 213px;
-    }
     #top #monitor .kf-btn {
       min-height: 22px;
       height: 22px;
     }
-    #top .identity {
-      min-width: 150px;
+    #top .ab .segment {
+      min-width: 30px;
     }
-    #top .ab {
-      min-width: 121px;
+    #top .kf-btn.icon {
+      width: 32px;
     }
     #top .library {
       container-type: inline-size;

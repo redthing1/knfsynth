@@ -142,6 +142,10 @@
   flex-wrap: nowrap;
   min-width: 0;
 }
+.zone-tests > .kf-row,
+.zone-run {
+  flex: none;
+}
 .zone-comparisons {
   display: flex;
   align-items: center;
