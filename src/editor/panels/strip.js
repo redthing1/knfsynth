@@ -351,9 +351,10 @@ function strip() {
   tray.append(rail)
   requestAnimationFrame(() => {
     if (rail.isConnected) {
-      rail.scrollLeft = current.scroll === Infinity ? rail.scrollWidth : current.scroll || 0
+      if (current.scroll === Infinity) rail.scrollTo(rail.scrollWidth, rail.scrollHeight)
+      else if (current.scroll) rail.scrollTo(current.scroll)
       rail.onscroll = () => {
-        current.scroll = rail.scrollLeft
+        current.scroll = { left: rail.scrollLeft, top: rail.scrollTop }
       }
     }
   })

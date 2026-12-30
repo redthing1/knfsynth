@@ -465,3 +465,42 @@
   width: 100px;
   flex: none;
 }
+
+@container lower (width < 640px) {
+  .repeat-editor {
+    --knf-button: 28px;
+    /* The Played row also leaves room to pan without painting steps. */
+    --repeat-rows: repeat(4, minmax(30px, 1fr)) minmax(40px, 2fr) 30px;
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: max-content minmax(310px, 1fr);
+  }
+  .knf .repeat-toolbar {
+    height: auto;
+    padding: 4px;
+    flex-wrap: wrap;
+  }
+  .repeat-targets {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .repeat-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 8px;
+  }
+  .repeat-setup {
+    --knf-button: 30px;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 32px);
+    gap: 2px 14px;
+    border: none;
+  }
+  .repeat-scroll {
+    --labels: 100px;
+  }
+  .repeat-labels {
+    --knf-button: 28px;
+    padding-inline: 4px;
+  }
+}

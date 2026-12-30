@@ -213,6 +213,39 @@
   }
 }
 
+@container lower (width < 640px) {
+  .route-focus {
+    display: grid;
+    grid-template-rows: clamp(155px, 42cqh, 218px) minmax(155px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connections,
+  .route-focus {
+    --knf-button: 28px;
+    --knf-head: 36px;
+  }
+  .route-focus .connections {
+    min-width: 0;
+  }
+  .connections .link-header {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .connections .link-header .kf-group {
+    order: 1;
+    width: 100%;
+  }
+  .knf .link-row {
+    min-height: 78px;
+    gap: 4px;
+  }
+  .knf .link-row .source {
+    height: var(--knf-button);
+  }
+}
+
 /* direct editing keeps the playing controls and the current dock in place. */
 .knf .route-detail {
   position: fixed;

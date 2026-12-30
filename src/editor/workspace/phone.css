@@ -57,6 +57,7 @@
     display: none;
   }
   #lower {
+    container: lower / size;
     height: auto;
     overflow: auto;
     background: var(--knf-case);
