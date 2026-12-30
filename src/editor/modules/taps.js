@@ -6,6 +6,7 @@ import { openMenu } from '../fabric/menu.js'
 import { ms } from '../fabric/parameter.js'
 import { canvas, plotPoint } from '../fabric/plot.js'
 import { usesTap } from '../model/assignment.js'
+import { outletMeter } from '../model/levels.js'
 import { clamp } from '../model/patch.js'
 import { tapGrid } from '../model/timing.js'
 import { editor, param } from '../workspace/context.js'
@@ -15,7 +16,7 @@ import { live, motion, refresh } from '../workspace/live.js'
 import { chooseRhythm, rhythmTitle } from '../workspace/rhythm_picker.js'
 import { plotHandles } from './handles.js'
 import { delayRuler } from './delay.js'
-import { freeze, outletMeter } from './feedback.js'
+import { freeze } from './feedback.js'
 
 const outlets = effectTaps.echo.slice(-delayTaps.length)
 const left = 0.05

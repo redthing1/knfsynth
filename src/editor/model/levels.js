@@ -1,4 +1,23 @@
 import { fields, filterEngines } from '../../knf/patch/catalog.js'
+import { clamp } from './patch.js'
+
+// Fall through 60 dB in a third of a second, independent of frame rate.
+export function outletMeter(m, count) {
+  const levels = new Float32Array(count)
+  let last = 0
+  return (info) => {
+    if (!info) return levels
+    const dt = info.seconds - last
+    last = info.seconds
+    const peaks = info.outlets?.[m.id]
+    for (let i = 0; i < count; i++) {
+      const peak = peaks?.[i]
+      const next = peak > 0.001 ? 100 * clamp(1 + Math.log10(peak) / 3) : 0
+      levels[i] = Math.max(next, dt < 0 ? 0 : levels[i] - dt * 300)
+    }
+    return levels
+  }
+}
 
 // Compare energies over the same passage. Hold the last useful reading
 // through silence, so releasing a key leaves time to listen and choose.

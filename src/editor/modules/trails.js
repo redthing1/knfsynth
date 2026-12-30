@@ -4,13 +4,13 @@ import { div, span } from '../fabric/elements.js'
 import { plotColumn } from '../fabric/controls.js'
 import { canvas } from '../fabric/plot.js'
 import { fmt, freq, ms } from '../fabric/parameter.js'
+import { outletMeter } from '../model/levels.js'
 import { clamp } from '../model/patch.js'
 import { stroke } from '../model/stroke.js'
 import { editor, param, signal, tempo, val } from '../workspace/context.js'
 import { drag, plotField } from '../workspace/controls.js'
 import { live, motion } from '../workspace/live.js'
 import { showParam } from '../workspace/readout.js'
-import { outletMeter } from './feedback.js'
 
 const keys = trailBands.map((b) => b.key)
 const row = (y) => clamp(Math.ceil((1 - y) * trailSteps), 1, trailSteps)
