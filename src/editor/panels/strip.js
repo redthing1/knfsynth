@@ -11,6 +11,7 @@ import { live } from '../workspace/live.js'
 import { say, ask } from '../workspace/messages.js'
 import { openField, setView, follow } from '../workspace/navigation.js'
 import { read, scopeMark } from '../workspace/readout.js'
+import { rememberScroll } from '../workspace/scroll.js'
 import {
   stripState,
   stripPaths,
@@ -350,13 +351,7 @@ function strip() {
     )
   tray.append(rail)
   requestAnimationFrame(() => {
-    if (rail.isConnected) {
-      if (current.scroll === Infinity) rail.scrollTo(rail.scrollWidth, rail.scrollHeight)
-      else if (current.scroll) rail.scrollTo(current.scroll)
-      rail.onscroll = () => {
-        current.scroll = { left: rail.scrollLeft, top: rail.scrollTop }
-      }
-    }
+    if (rail.isConnected) rememberScroll(rail, current, 'scroll')
   })
   return tray
 }

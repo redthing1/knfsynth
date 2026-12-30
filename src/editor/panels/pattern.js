@@ -24,6 +24,7 @@ import { live, refresh } from '../workspace/live.js'
 import { navigateSteps, overview, ruler } from './steps.js'
 import { meterButton } from './meter.js'
 import { selectPad } from '../workspace/navigation.js'
+import { rememberScroll } from '../workspace/scroll.js'
 import { say } from '../workspace/messages.js'
 import { browse } from '../library/browser.js'
 import { auditionStrike, padTarget, poke, strike, strokeTabs, tempoControl } from './play.js'
@@ -282,10 +283,7 @@ function showPattern() {
   group.style.setProperty('--steps', seq.steps)
   area.replaceChildren(panel('pattern inset', sequenceHeader(timeline), group))
   if (!editor.folded) {
-    if (v.patternScroll) timeline.scrollTo(v.patternScroll)
-    timeline.onscroll = () => {
-      v.patternScroll = { left: timeline.scrollLeft, top: timeline.scrollTop }
-    }
+    rememberScroll(timeline, v, 'patternScroll')
     navigateSteps(table, focus, previous, (id) => remove(get(id)))
     if (move) $('.event-title [aria-label="' + move + '"]', group)?.focus({ preventScroll: true })
   }

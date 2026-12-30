@@ -2,6 +2,8 @@
 
 Play the onscreen keys or pads, use the letter keys or connect a MIDI keyboard to the app or plug-in. **Space** toggles the pattern. **?** shows shortcuts.
 
+On a phone, tap a lower tab to fill the editor and tap it again to return. The keyboard or pads button beside the tabs makes more room without stopping playback. In Drum, swipe across the pad names to browse silently, tap a name to edit or hold it for the menu.
+
 ## Choose a sound
 
 Tap the patch name or press **/** to search. Use **↑ ↓** to preview sounds, **Enter** to open one or **Esc** to go back. **[** and **]** step through presets.

@@ -8,7 +8,7 @@ import { refresh } from '../workspace/live.js'
 import { dockPosition, follow, setDock } from '../workspace/navigation.js'
 import { recall } from '../workspace/recall.js'
 import { resetLower } from '../workspace/resize.js'
-import { into } from '../workspace/scroll.js'
+import { into, rememberScroll } from '../workspace/scroll.js'
 import { showPattern } from './pattern.js'
 import { dampingSource } from './damping.js'
 import { sources, motions } from './motion.js'
@@ -103,6 +103,7 @@ function lower() {
     foldButton()
   )
   updateStripTab()
+  rememberScroll(list, v.scroll, 'sources')
   $('[aria-checked="true"]', tabs)?.addEventListener('click', () => {
     if (editor.dockMode !== 'split' && !editor.folded) {
       editor.folded = true
@@ -132,13 +133,8 @@ function lower() {
       )
     }
     const scroll = $('.motions', area)
-    if (scroll) {
-      if (v.scroll[n]) scroll.scrollTo(v.scroll[n])
-      scroll.onscroll = () => {
-        v.scroll[n] = { left: scroll.scrollLeft, top: scroll.scrollTop }
-      }
-    }
-    if (v.follow.from) into($('[data-source="' + v.follow.from + '"]', list), list)
+    if (scroll) rememberScroll(scroll, v.scroll, n)
+    if (n === 'Routes' && v.follow.from) into($('[data-source="' + v.follow.from + '"]', list), list)
   }
   refresh()
 }

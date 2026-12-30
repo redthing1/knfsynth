@@ -805,10 +805,11 @@
   flex-direction: column;
   gap: 2px;
 }
-.pad-title {
+.knf .kf-btn.pad-title {
+  min-width: 0;
+  height: auto;
   justify-content: space-between;
   gap: 4px;
-  color: var(--knf-muted);
   line-height: 15px;
 }
 .pad-title span:first-child {

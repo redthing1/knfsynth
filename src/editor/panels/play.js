@@ -24,7 +24,8 @@ import { number, knob, segments } from '../workspace/controls.js'
 import { motion } from '../workspace/live.js'
 import { say } from '../workspace/messages.js'
 import { read } from '../workspace/readout.js'
-import { setDock } from '../workspace/navigation.js'
+import { selectPad, setDock } from '../workspace/navigation.js'
+import { rememberScroll } from '../workspace/scroll.js'
 
 const keys = 'awsedftgyhujkolp;'
 const pads = 'asdfghjk'
@@ -272,8 +273,13 @@ function triggerStrip() {
         key.dataset.trigger = d.id + key.dataset.stroke
         return playable(key, d, alt)
       })
-      const title = row('pad-title', span('', pads[i]?.toUpperCase() || ''), span('', d.name))
-      return div('hit-pair', padTarget(title, d), ...pair)
+      const title = short(
+        'Edit ' + d.name + ' pad',
+        [span('', pads[i]?.toUpperCase() || ''), span('', d.name)],
+        () => selectPad(d.id),
+        'pad-title'
+      )
+      return div('hit-pair', padTarget(pressed(title, s.pad === d.id), d), ...pair)
     })
   )
 }
@@ -419,6 +425,7 @@ function renderPlay() {
     knob(s.p.main, 'level', 'Volume')
   )
   $('#play').replaceChildren(transport, pianoPanel, output)
+  if (s.kit) rememberScroll($('.trigger-bank', pianoPanel), v.scroll, 'pads')
   for (const token of pressedKeys.values())
     for (const key of $$('[data-trigger="' + token + '"]')) key.classList.add('lit')
   refreshLoop()

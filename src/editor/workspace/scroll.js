@@ -1,5 +1,15 @@
 import { $, row, icon } from '../fabric/elements.js'
 
+// Restore both axes when a panel is rebuilt. A new pin starts at the end.
+export function rememberScroll(region, state, key) {
+  const position = state[key]
+  if (position === Infinity) region.scrollTo(region.scrollWidth, region.scrollHeight)
+  else if (position) region.scrollTo(position)
+  region.onscroll = () => {
+    state[key] = { left: region.scrollLeft, top: region.scrollTop }
+  }
+}
+
 function into(n, region, margin = 0) {
   if (!n || !region) return
   const a = n.getBoundingClientRect(),

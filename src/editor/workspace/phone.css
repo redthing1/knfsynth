@@ -138,6 +138,9 @@
   #map .node-button {
     padding-inline: 7px;
   }
+  :is(#map, #editors) .kf-fader.horizontal {
+    touch-action: pan-y;
+  }
   #context .desk-nav > .kf-btn,
   #context .node-button {
     min-width: 28px;
@@ -175,6 +178,14 @@
       order: 1;
       flex-basis: 100%;
     }
+  }
+  #play .pad-title {
+    justify-content: center;
+    height: 24px;
+    touch-action: pan-x;
+  }
+  #play .pad-title[aria-pressed='true'] {
+    color: var(--knf-pointer);
   }
   #play .pad-title span:first-child {
     display: none;
@@ -349,10 +360,6 @@
     }
     #play .hit-pair {
       min-width: 66px;
-    }
-    #play .pad-title {
-      justify-content: center;
-      line-height: 18px;
     }
   }
 
