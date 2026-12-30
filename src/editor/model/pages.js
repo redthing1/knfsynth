@@ -116,7 +116,7 @@ const delay = {
 }
 
 export function scopeMode(source, view) {
-  if ((view === 'warp' || view === 'pull') && source.kind === 'table') return view
+  if (['warp', 'pull', 'comb'].includes(view) && source.kind === 'table') return view
   if ((view === 'spectrum' || view === 'peak') && 'peakGain' in source) return view
 }
 

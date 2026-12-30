@@ -7,11 +7,15 @@ import { read } from '../../workspace/readout.js'
 import { fit, sourceTrace, waveLine } from '../source_trace.js'
 import { pullGesture } from './pull.js'
 
-function project({ tone, rate, key, inputs }, mode, gesture) {
+export function tablePitch({ tone, key, inputs }) {
   let hz = math.hz(key)
   for (let i = inputs.length - 1; i >= 0; --i) hz = math.tuned(inputs[i], hz)
-  hz = math.tuned(tone, hz)
-  const wave = math.warpCycle(tone, hz, rate, mode)
+  return math.tuned(tone, hz)
+}
+
+function project(frame, mode, gesture) {
+  const hz = tablePitch(frame)
+  const wave = math.warpCycle(frame.tone, hz, frame.rate, mode)
   const { before, after, depth } = wave
   const scale = fit(fit(0.4, before), after)
   return {

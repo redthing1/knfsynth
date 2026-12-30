@@ -56,11 +56,9 @@ export function sourceSpectrum(plot, source, trace, before, button, caption) {
     cursor = position(ratio * data.scale)
     select()
   }
-  const sweep = listenAcross(plot, source, 'peak', { current, at, select: hear })
   const keys = listenAcross(button, source, 'peak', { current, at: current, select: hear })
 
   function show(on, editor) {
-    sweep(on)
     keys(on)
     if (!on) data = null
     cursor = null
@@ -137,5 +135,10 @@ export function sourceSpectrum(plot, source, trace, before, button, caption) {
     select()
     followSelection(source, 'peak', current())
   })
-  return { show, paint, begin: (point, opening) => band.begin(data, point, opening) }
+  return {
+    show,
+    paint,
+    listen: { current, at, select: hear },
+    begin: (point, opening) => band.begin(data, point, opening)
+  }
 }

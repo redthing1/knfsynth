@@ -858,6 +858,57 @@
   stroke: var(--knf-signal);
   stroke-width: 1.4;
 }
+.plot.comb {
+  --grid-x: 0;
+  --grid-y: 0;
+}
+.plot.comb :is(.main-line, .base-line) {
+  stroke-linecap: butt;
+  stroke-dasharray: none;
+  stroke-width: 4;
+}
+@container (width < 432px) {
+  .plot.comb :is(.main-line, .base-line) {
+    stroke-width: 2;
+  }
+}
+.plot.comb .base-line {
+  stroke: var(--knf-muted);
+  opacity: 0.42;
+}
+.plot.comb .main-line {
+  stroke: var(--knf-ink);
+}
+.plot.comb .comb-response {
+  stroke: var(--knf-signal);
+  stroke-width: 1.3;
+}
+.plot .comb-heard {
+  display: none;
+}
+.plot.comb[data-heard] .comb-heard {
+  display: block;
+  position: absolute;
+  top: 0;
+  width: 22px;
+  transform: translateX(-50%);
+  background: var(--knf-canvas);
+  color: var(--knf-gold);
+  text-align: center;
+  font-size: var(--knf-compact);
+  pointer-events: none;
+}
+.plot.comb .comb-heard.bottom {
+  top: auto;
+  bottom: 0;
+}
+.plot .comb-focus {
+  stroke: none;
+}
+#instrument .comb[data-heard] .comb-focus {
+  stroke: var(--knf-gold);
+  stroke-width: 2;
+}
 .plot .warp-guide {
   stroke: var(--knf-signal);
   stroke-width: 1;

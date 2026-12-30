@@ -114,7 +114,7 @@ function drawSource(g, m, editing, wire, cycles = 2, sync) {
   if (driven && !wire) g.title += ' · Dashed before inputs'
 
   function frame(info) {
-    if (scope?.warping()) return view.frame(info, true)
+    if (scope?.shaping()) return view.frame(info, true)
     const f = view.frame(info)
     // compare Pulse at the same gain, with all other inputs still playing.
     if (g.compare) f.dry = { tone: { ...f.tone, ...g.compare } }

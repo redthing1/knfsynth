@@ -7,6 +7,8 @@ import { plotField } from '../workspace/controls.js'
 import { live, refresh } from '../workspace/live.js'
 import { peakEditor } from './peak.js'
 import { sourceSpectrum } from './source_spectrum.js'
+import { listenAcross } from '../workspace/listen_path.js'
+import { combEditor } from './table/comb.js'
 import { warpEditor } from './table/warp.js'
 
 export function sourceScope(plot, source, trace, before, clock) {
@@ -19,7 +21,7 @@ export function sourceScope(plot, source, trace, before, clock) {
       ? (pair.scopes ??= { [id]: 'spectrum' })
       : editor.view.frames
   const mode = () => scopeMode(source, state[id])
-  const warping = () => mode() === 'warp' || mode() === 'pull'
+  const shaping = () => !!shape
   const peaking = () => mode() === 'peak'
   const bars = () => peaking() || mode() === 'spectrum'
 
@@ -30,8 +32,15 @@ export function sourceScope(plot, source, trace, before, clock) {
   const tools =
     source.kind === 'table'
       ? [
-          { key: 'warp', label: 'Warp', fields: warpControls },
-          { key: 'pull', label: 'Pull', fields: pullControls }
+          {
+            key: 'comb',
+            depth: 'odd',
+            label: 'Comb',
+            fields: ['odd', 'combStep'],
+            edit: combEditor
+          },
+          { key: 'warp', label: 'Warp', fields: Object.keys(warpControls), edit: warpEditor },
+          { key: 'pull', label: 'Pull', fields: Object.keys(pullControls), edit: warpEditor }
         ]
       : []
   for (const tool of tools) {
@@ -39,8 +48,11 @@ export function sourceScope(plot, source, trace, before, clock) {
     tool.button = short('Edit ' + key + ' · ' + source.name, label, () =>
       setMode(mode() === key ? null : key)
     )
-    const assigned = incoming(editor.session.p, source.id, key).length > 0
-    live(tool.button, (button) => button.classList.toggle('shaped', assigned || !!val(source, key)))
+    const depth = tool.depth || key
+    const assigned = incoming(editor.session.p, source.id, depth).length > 0
+    live(tool.button, (button) =>
+      button.classList.toggle('shaped', assigned || !!val(source, depth))
+    )
   }
   const peak = short('Edit peak · ' + source.name, 'Peak', () =>
     setMode(peaking() ? 'spectrum' : 'peak')
@@ -57,10 +69,15 @@ export function sourceScope(plot, source, trace, before, clock) {
   )
   const linked = peakInUse(source)
   const partials = sourceSpectrum(plot, source, trace, before, spectrum, caption)
-  let band, bend, ordinary, hint
+  let band, shape, ordinary, hint, listen
+  const sweep = listenAcross(plot, source, 'peak', {
+    current: () => listen.current(),
+    at: (x) => listen.at(x),
+    select: (h) => listen.select(h)
+  })
 
   function caption(text, extra = '') {
-    const hide = warping() || !(bars() || linked || val(source, 'peakGain'))
+    const hide = shaping() || !(bars() || linked || val(source, 'peakGain'))
     if (peak.hidden !== hide) peak.hidden = hide
     if (value.textContent === text && detail.textContent === extra) return
     value.textContent = text
@@ -70,27 +87,29 @@ export function sourceScope(plot, source, trace, before, clock) {
   }
 
   function display() {
-    bend = null
+    shape = null
     for (const tool of tools) {
       const active = mode() === tool.key
       if (active) {
-        tool.view ??= warpEditor(plot, source, ordinary, trace, before, caption, tool.key)
-        bend = tool.view
+        tool.view ??= tool.edit(plot, source, ordinary, trace, before, caption, tool.key)
+        shape = tool.view
       }
       tool.view?.show(active)
       tool.button.classList.toggle('wave-only', bars())
       pressed(tool.button, active)
     }
     if (peaking()) band ??= peakEditor(plot, source, ordinary, clock)
-    ordinary.hidden = peaking() || warping()
+    ordinary.hidden = peaking() || shaping()
     band?.show(peaking())
     partials.show(bars(), peaking() ? band : null)
+    listen = bars() ? partials.listen : shape?.listen
+    sweep(!!listen)
 
     pressed(peak, peaking())
     pressed(spectrum, bars())
     mark(
       plot,
-      bend ? bend.hint : bars() ? 'Harmonic ↔ · Gain ↕ · Shift for fine · M to listen' : hint
+      shape ? shape.hint : bars() ? 'Harmonic ↔ · Gain ↕ · Shift for fine · M to listen' : hint
     )
   }
 
@@ -102,12 +121,12 @@ export function sourceScope(plot, source, trace, before, clock) {
     refresh()
   }
 
-  plotField(plot, source, (point) => (bars() ? 'peakGain' : bend?.field(point)))
+  plotField(plot, source, (point) => (bars() ? 'peakGain' : shape?.field(point)))
   plot.attachFields = (body, fields) => {
     ordinary = fields
     hint = plot.title
     body.showField = (key) => {
-      const tool = tools.find((t) => Object.hasOwn(t.fields, key))
+      const tool = tools.find((t) => t.fields.includes(key))
       if (tool) setMode(tool.key)
       else if (Object.hasOwn(peakControls, key)) setMode('peak')
       else if (ordinary.hidden && ordinary.querySelector('[data-control$=".' + key + '"]'))
@@ -119,17 +138,17 @@ export function sourceScope(plot, source, trace, before, clock) {
     footer,
     caption,
     enabled: mode,
-    warping,
-    editing: () => bars() || warping(),
+    shaping,
+    editing: () => bars() || shaping(),
     begin(point) {
-      if (bend) return bend.begin(point)
+      if (shape) return shape.begin(point)
       const opening = !peaking()
       if (opening) setMode('peak')
       return partials.begin(point, opening)
     },
     paint: (frame, edited) => {
       if (clock && bars()) frame.clock = clock.from
-      const graph = bend || partials
+      const graph = shape || partials
       graph.paint(frame, edited)
     }
   }
