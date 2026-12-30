@@ -506,15 +506,21 @@ void instrument::render(std::span<float> left, std::span<float> right) noexcept 
     }
     const auto frames = unsigned(std::min<std::size_t>(left.size(), control_end - now));
     render_time time{rate, now, frames, control_start, control_end};
-    const double middle = time.midpoint();
-    const double local =
-        (clock.running ? clock.position - (now - control_start) : middle) / rate;
     time.pulse = beats();
-    time.beat = time.pulse.first + time.pulse.elapsed(middle - now);
+    if (now == control_start) {
+      // resampling a host clock in two pieces can round the same beat
+      // differently and restart a downstream ramp halfway through.
+      const double middle = time.midpoint();
+      const double local = (clock.position + (middle - now)) / rate;
+      sampled_beat = time.pulse.first + time.pulse.elapsed(middle - now);
+      sampled_seconds = project.seconds_at(middle, rate, local, clock.running);
+    }
+    time.beat = sampled_beat;
+    time.song_seconds = sampled_seconds;
+
     // the mean tempo gives the exact distance along a linear ramp, including
     // intervals split by a MIDI event or the end of a host buffer.
     time.bpm = project.tempo_at(now + (frames - 1) * .5, loaded->sequence.clock.base.bpm());
-    time.song_seconds = project.seconds_at(middle, rate, local, clock.running);
 
     mix.begin(frames, loaded->inputs.count());
     if (notes.size() || have_tail) {

@@ -66,6 +66,7 @@ class instrument {
   gates played;
   frame now{};
   frame control_start{}, control_end{};
+  double sampled_beat{}, sampled_seconds{};
 
   channel_controls live;
 

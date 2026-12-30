@@ -329,6 +329,34 @@ test('the echo ruler predicts both arrivals, even at the end of delay memory', (
   }
 })
 
+test('a split buffer cannot retarget a moving cutoff inside one beat LFO sample', () => {
+  const patch = build('Sweep')
+  patch.seq.bpm = 113
+  const part = addPart(patch, 'noise', 'Air', '', { tone: 16300 })
+  const filter = insert(patch, part, 'filter', { cut: 8370, q: 25, type: 1 })
+  const lfo = addMod(patch, 'lfo', 'Sway', { clock: 3, division: 1, phase: 62 })
+  route(patch, lfo, filter, 'cut', 12)
+
+  function sweep(size, host) {
+    const sound = playback(patch)
+    const samples = new Float32Array(18000)
+    sound.play()
+    for (let at = 0; at < samples.length; at += size) {
+      if (host) sound.sync(113)
+      const frames = Math.min(size, samples.length - at)
+      samples.set(sound.run(frames)[0], at)
+    }
+    return samples
+  }
+
+  for (const host of [false, true]) {
+    const reference = sweep(18000, host)
+    const split = sweep(127, host)
+    assert.ok(reference.some((value) => Math.abs(value) > 0.01))
+    assert.ok(reference.every((value, i) => Math.abs(value - split[i]) < 1e-6))
+  }
+})
+
 test('beat LFO reads dotted and triplet periods without renumbering old patches', () => {
   const p = build('Tremolo')
   p.seq.bpm = 90
