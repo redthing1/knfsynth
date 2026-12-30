@@ -176,6 +176,9 @@
 .repeat-tracks .cycle-start {
   border-left: 1px dashed var(--knf-muted);
 }
+.repeat-actions {
+  touch-action: pan-y;
+}
 .knf .repeat-actions .kf-btn {
   width: auto;
   min-width: 0;
@@ -464,6 +467,17 @@
 .repeat-source {
   width: 100px;
   flex: none;
+}
+
+@container lower (width >= 640px) {
+  .repeat-editor {
+    --repeat-rows: repeat(4, 1fr) 1.4fr 1fr;
+    min-height: 144px;
+  }
+  .repeat-labels,
+  .repeat-setup {
+    --knf-button: clamp(17px, 14cqh, 26px);
+  }
 }
 
 @container lower (width < 640px) {
