@@ -214,7 +214,8 @@ void check_pulse_spectrum() {
     source_input input{};
     const render_slice t{48000, 48000. * periods / size, 0, quantum};
     input.clear(quantum);
-    input.add(constant, driver, wire, t);
+    wire_motion motion;
+    input.add(constant, driver, wire, t, motion);
 
     source_voices voice;
     voice.prepare(m.kind());
@@ -267,6 +268,56 @@ void check_wire_motion() {
   CHECK(split.move(0, block).silent());
 }
 
+void check_divided_sync() {
+  const auto driver = defaults(module_kind::osc);
+  auto wire = defaults(module_kind::wire);
+  wire[param::link] = unsigned(oscillator_input::mode::sync);
+  wire[param::depth] = 100;
+  wire[param::window] = 100;
+  wire[param::every] = 4;
+
+  // a divided clock must follow signed motion through zero, even if a
+  // reversal or an exact wrap falls on a host buffer boundary.
+  sync_clock clock;
+  source_output source{};
+  source.clock = &clock;
+  for (unsigned block : {1u, 19u, quantum}) {
+    source_input input;
+    wire_motion motion;
+    double phase = 0, slow = 0;
+    for (unsigned start = 0; start < 4096; start += block) {
+      for (unsigned i = 0; i < block; ++i) {
+        const auto step = (start + i) / 53 % 2 ? -11. / 64 : 7. / 64;
+        clock.phase[i] = float(phase);
+        clock.step[i] = float(step);
+        source.wrap[i] = advance_phase(phase, step);
+      }
+      input.clear(block);
+      input.add(source, driver, wire, {48000, 440, 0, block}, motion);
+      CHECK(input.window_count == 1);
+      for (unsigned i = 0; i < block; ++i) {
+        const auto step = clock.step[i] / 4;
+        const auto centre = slow + .5 * step;
+        const auto gain = .5 - .5 * signal::sine(centre + .25);
+        CHECK(std::abs(input.windows[0].gain(i, .5, 1) - gain) < 1e-6);
+        const auto at = advance_phase(slow, step);
+        CHECK(input.sync[i] == (at ? 1 : 0));
+        if (at) {
+          CHECK(std::abs(input.remaining[i] - (1 - at)) < 1e-9);
+        }
+      }
+    }
+  }
+
+  // changing length in the middle of an open window finishes that window.
+  sync_divider count{0, 3};
+  clock.step[0] = .25f;
+  clock.phase[0] = .75f;
+  for (unsigned turn = 1; turn <= 7; ++turn) {
+    CHECK(count.advance(clock, 0, 1, 2) == (turn == 3 || turn == 5 || turn == 7));
+  }
+}
+
 void check_hard_sync() {
   constexpr unsigned size = 2048;
   constexpr double rate = 48000;
@@ -294,6 +345,7 @@ void check_hard_sync() {
     source_input fm{}, input{};
     source_output source{}, output{};
     sync_clock track;
+    wire_motion motion;
     source.clock = &track;
     std::array<float, size> samples{};
     unsigned wraps = 0;
@@ -305,7 +357,7 @@ void check_hard_sync() {
       const render_slice slice{rate, pitch, 0, n};
       clock.render({master, {}}, slice, reverse ? &fm : nullptr, source);
       input.clear(n);
-      input.add(source, master, wire, slice);
+      input.add(source, master, wire, slice, motion);
       if (reverse) {
         input.frequency.fill(float(-4 * pitch / rate));
       }
@@ -493,10 +545,11 @@ void check_hard_sync() {
   source_input input{};
   source_output source{}, from{}, to{};
   const render_slice slice{rate, frequency(), 0, 19};
+  wire_motion motion;
   for (unsigned step = 0; step < 16; ++step) {
     clock.render({master, {}}, slice, nullptr, source);
     input.clear(slice.frames);
-    input.add(source, master, wire, slice);
+    input.add(source, master, wire, slice, motion);
     preview.render(0, {carrier, drawing}, slice, &input, from, stroke::shared, 2);
     solo.render(0, {second, drawing}, slice, &input, to);
     CHECK(from.monitor == source_tap::preview);
@@ -1122,6 +1175,7 @@ void check_driven_edges() {
         auto settings = model.values;
         oscillator_bank source, voice;
         source_input input;
+        wire_motion motion;
         source_output raw{}, out{};
         std::array<float, size> samples;
         for (unsigned start = 0; start < 2 * size;) {
@@ -1130,7 +1184,7 @@ void check_driven_edges() {
           const render_slice t{rate, rate * turns / size, 0, n, elapsed, quantum - elapsed - n};
           source.render({driver, {}}, t, nullptr, raw);
           input.clear(n);
-          input.add(raw, driver, wire, t);
+          input.add(raw, driver, wire, t, motion);
           if (sweep) {
             settings[param::pulse_mix] = (start / quantum) % 2 ? -100 : 100;
           }
@@ -1333,6 +1387,7 @@ void check_sources() {
   check_curved_taper();
   check_stepped_table();
   check_wire_motion();
+  check_divided_sync();
   check_hard_sync();
   check_pulse_spectrum();
   check_driven_edges();
@@ -1462,7 +1517,8 @@ void check_sources() {
   for (unsigned i = 0; i < shapes.size(); ++i) {
     modulation.clear(quantum);
     wire[param::link] = i;
-    modulation.add(from, m, wire, slice);
+    wire_motion motion;
+    modulation.add(from, m, wire, slice, motion);
     source_voices carrier;
     carrier.prepare(module_kind::osc);
     carrier.render(0, {defaults(module_kind::osc), {}}, slice, &modulation, to);

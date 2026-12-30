@@ -23,6 +23,32 @@ wire_curve wire_motion::control::move(double target, const render_slice& slice) 
   return curve;
 }
 
+bool sync_divider::advance(
+    const sync_clock& clock, unsigned i, double at, unsigned next
+) noexcept {
+  const double phase = clock.phase[i], step = clock.step[i];
+  if (!at) {
+    // a backwards clock leaves zero without crossing it a second time.
+    if (!phase && step < 0) {
+      turn = turn ? turn - 1 : length - 1;
+    }
+    return false;
+  }
+
+  // count signed turns, including through-zero fm. a rate change takes
+  // effect at the seam, where both windows have the same value and slope.
+  const int edge = turn + int(std::round(phase + at * step));
+  const int left = edge % length;
+  turn = std::uint8_t(left < 0 ? left + length : left);
+  if (!turn) {
+    length = std::uint8_t(next);
+  }
+  if (step < 0 && at < 1) {
+    turn = turn ? turn - 1 : length - 1;
+  }
+  return left == 0;
+}
+
 void source_input::clear(unsigned n) noexcept {
   std::fill_n(phase.begin(), n, 0);
   std::fill_n(frequency.begin(), n, 0);
@@ -40,26 +66,22 @@ void source_input::add(
     const control_values& driver,
     const control_values& wire,
     const render_slice& slice,
-    wire_motion* motion
+    wire_motion& motion,
+    std::span<float> crossings
 ) noexcept {
   using oscillator_input::mode;
   const auto link = mode(unsigned(wire.link()));
   if (!driver.on() || !wire.on()) {
-    if (motion) {
-      *motion = {};
-    }
+    motion = {};
     return;
   }
-  const double level = wire.depth() * .01;
-  const auto depth = motion ? motion->depth.move(level, slice) : wire_curve{level};
-  if (motion && link != mode::sync) {
-    motion->window = {};
-  }
-  if (depth.silent()) {
-    if (motion) {
-      motion->window = {};
+  const auto depth = motion.depth.move(wire.depth() * .01, slice);
+  if (link != mode::sync) {
+    motion.window = {};
+    motion.division = {};
+    if (depth.silent()) {
+      return;
     }
-    return;
   }
 
   switch (link) {
@@ -82,33 +104,65 @@ void source_input::add(
     break;
   }
   case mode::sync:
-    synced = true;
-    if (source.clock && window_count < windows.size()) {
-      const double target = wire.window() * .01 * level;
-      const auto amount = motion ? motion->window.move(target, slice) : wire_curve{target};
-      if (!amount.silent()) {
-        windows[window_count++] = {source.clock, amount};
-      }
-    }
-    for (unsigned i = 0; i < slice.frames; ++i) {
-      if (const double at = source.wrap[i]) {
-        // clock inputs in the same sample add their depths and share
-        // a crossing at their depth-weighted position.
-        const double pull = depth(i + at);
-        if (pull <= 0) {
-          continue;
-        }
-        const double total = sync[i] + pull;
-        remaining[i] += (1. - at - remaining[i]) * pull / total;
-        sync[i] = float(total);
-      }
-    }
+    add_clock(source, wire, slice, motion, depth, crossings);
     break;
   case mode::ring:
     for (unsigned i = 0; i < slice.frames; ++i) {
       ring[i] *= 1 + depth(i) * (source.audio[i] - 1.);
     }
     break;
+  }
+}
+
+void source_input::add_clock(
+    const source_output& source,
+    const control_values& wire,
+    const render_slice& slice,
+    wire_motion& motion,
+    wire_curve depth,
+    std::span<float> crossings
+) noexcept {
+  auto& cycle = motion.division;
+  const unsigned every = unsigned(wire.every() + .5);
+  if (!cycle.length) {
+    cycle.length = std::uint8_t(every);
+  }
+  const bool divided = source.clock && (every > 1 || cycle.length > 1);
+  const bool active = !depth.silent();
+  synced |= active;
+
+  window* taper = nullptr;
+  if (source.clock) {
+    const auto amount = motion.window.move(wire.window() * .01 * (wire.depth() * .01), slice);
+    if (active && !amount.silent() && window_count < windows.size()) {
+      taper = &windows[window_count++];
+      taper->clock = source.clock;
+      taper->amount = amount;
+      taper->divided = divided;
+    }
+  }
+
+  for (unsigned i = 0; i < slice.frames; ++i) {
+    const double at = source.wrap[i];
+    if (divided && taper) {
+      taper->cycle[i] = cycle;
+    }
+    const bool reset = divided ? cycle.advance(*source.clock, i, at, every) : at != 0;
+    // short marks in the trace show the turns between resets.
+    if (!crossings.empty()) {
+      crossings[i] = float(reset ? at : -at);
+    }
+    if (active && reset) {
+      // clock inputs in the same sample add their depths and share
+      // a crossing at their depth-weighted position.
+      const double pull = depth(i + at);
+      if (pull <= 0) {
+        continue;
+      }
+      const double total = sync[i] + pull;
+      remaining[i] += (1. - at - remaining[i]) * pull / total;
+      sync[i] = float(total);
+    }
   }
 }
 

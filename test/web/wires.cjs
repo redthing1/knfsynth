@@ -156,6 +156,46 @@ test('a sync clock opens two turns at its tuned rate and leaves the receiver alo
   assert.equal(tone.ratio, 2.38)
 })
 
+test('one sync link can count three turns without retuning the driver or its other target', () => {
+  const p = build('Clock')
+  const part = addPart(p, 'osc', 'Tone', '', { shape: 1, ratio: 1.64 })
+  const [tone] = part.sources
+  const clock = addSource(p, part, 'osc', { shape: 0, width: 0, level: 0, ratio: 1.5 })
+  const wire = addWire(p, part, clock, tone, { link: 2, depth: 100, window: 100, every: 3 })
+  const second = addSource(p, part, 'osc', { shape: 2, ratio: 2.4, level: 0 })
+  const direct = addWire(p, part, clock, second, { link: 2, depth: 100 })
+  const view = (target, input) => math.waveform(target, 48000, [clock, input], 69, 100, 2, clock.id)
+
+  assert.equal(view(second, direct).clockHz, 660)
+  const wave = view(tone, wire)
+  assert.equal(wave.clockHz, 220)
+  const edges = Array.from(wave.crossings.entries()).filter(([, x]) => x !== 0)
+  for (const [i, [index, edge]] of edges.slice(0, 5).entries()) {
+    assert.equal(edge > 0, i === 2)
+    assert.ok(Math.abs(index + Math.abs(edge) - ((i + 1) * 48000) / 660) < 1e-5)
+  }
+  assert.ok(edges.length >= 5)
+  assert.ok(wave.window[Math.round(wave.span / 4)] > 0.999)
+  assert.equal(math.sourceSpectrum(tone, 48000, [clock, wire], 69, 100, clock.id).hz, 220)
+
+  const hear = () => renderNote(p, { keys: [69], frames: 4096 })
+  const divided = hear()
+  wire.every = 1
+  assert.notDeepEqual(hear(), divided)
+  clock.ratio = 0.5
+  const low = hear()
+  for (let i = 0; i < low.length; ++i) assert.ok(Math.abs(low[i] - divided[i]) < 1e-5)
+
+  wire.every = 3
+  publish(p, wire, 1, 'every')
+  const s = new Session(media.open(media.pack(p)).patch)
+  const link = s.byId.get(wire.id)
+  assert.equal(link.every, 3)
+  assert.ok(available(s, link, 'every'))
+  link.link = 1
+  assert.ok(!available(s, link, 'every'))
+})
+
 test('a window can be modulated and assigned, and sleeps on other input types', () => {
   const p = build('Window')
   const part = addPart(p, 'osc', 'Tone', '', { shape: 1, ratio: 1.64 })

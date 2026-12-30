@@ -1,5 +1,4 @@
 import {
-  audioLinks,
   canDrive,
   feedbackPaths,
   labels,
@@ -24,6 +23,7 @@ import { title } from '../model/patch.js'
 import { inspectModels } from './model_comparison.js'
 import { acceptChoice, audibleItem } from './audition.js'
 import { clipboard, editor, strokeLabel, val } from './context.js'
+import { linkMode } from './driver.js'
 import { say } from './messages.js'
 import { open, openField } from './navigation.js'
 import { portName } from './ports.js'
@@ -150,7 +150,7 @@ export function pasteSources(part, target, mode) {
 function changes(m, { parked, wires, followers, disconnect, band, driver }) {
   const held = parked.map((route) => title(editor.session.p, route))
   for (const { from, to, wire } of wires)
-    held.push(from.name + ' · ' + audioLinks[val(wire, 'link')].short + ' → ' + to.name)
+    held.push(from.name + ' · ' + linkMode(wire).short + ' → ' + to.name)
   if (disconnect && m.follows)
     held.push(m.name + ' follows ' + editor.session.byId.get(m.follows).name)
   for (const node of followers) held.push(node.name + ' follows ' + m.name)

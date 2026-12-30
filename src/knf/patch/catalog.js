@@ -38,6 +38,15 @@ const transpose = (name, limit, digits = 2) =>
     digits,
     stops: Array.from({ length: limit * 2 + 1 }, (_, i) => i - limit)
   })
+
+export const syncControls = {
+  window: { ...range('Window'), hint: 'Fade the edges of each sync cycle' },
+  every: number('Clock division', 1, 1, 8, '', 7, {
+    step: 1,
+    hint: 'Clock turns per reset · Changes at the next reset'
+  })
+}
+
 // the array order is part of the patch format. amounts are stored as percentages.
 const audioLinks = [
   { id: 'phase', name: 'Phase mod', short: 'PM', range: 0.89, unit: 'cycles' },
@@ -1194,7 +1203,7 @@ const defs = {
       audioLinks.map((mode) => mode.name)
     ),
     depth: { ...range('Depth', 24), centerScale: 4, excursion: () => 2 },
-    window: { ...range('Window'), hint: 'Fade the edges of each sync cycle' }
+    ...syncControls
   },
   phaser: {
     on: toggle,
@@ -1394,7 +1403,7 @@ const bandEdges = [
 const envelopeBends = ['attackBend', 'ease', 'releaseBend']
 const optionalPorts = {
   event: ['pitch'],
-  wire: ['window'],
+  wire: Object.keys(syncControls),
   part: ['velLow', 'velHigh', 'keyLow', 'keyHigh', 'fade', 'keyFade', 'keyRole', 'stack'],
   pad: ['altMax', 'cutAt', 'restrike', 'cutTime'],
   main: ['floor', 'restrike', 'cutAt'],

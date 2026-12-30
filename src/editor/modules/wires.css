@@ -43,12 +43,15 @@
   display: grid;
   gap: 4px;
   align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) 52px minmax(0, 1fr) var(
+  grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) var(--wire-mode, 52px) minmax(0, 1fr) var(
       --wire-display,
     ) minmax(78px, 1.4fr) auto;
   min-height: 26px;
   padding: 2px 0 5px;
   --knf-number-width: 43px;
+}
+.knf .wire-list:has(.wire-type.divided) {
+  --wire-mode: 61px;
 }
 .knf .audio-wire:has(.mod-slot, .add-insert) {
   --mod-slot: auto;
@@ -109,7 +112,7 @@
     padding-inline: 1px;
   }
   .knf .audio-wire {
-    grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) 46px minmax(0, 1fr) var(
+    grid-template-columns: auto minmax(0, 1fr) var(--mod-slot,) var(--wire-mode, 46px) minmax(0, 1fr) var(
         --wire-display,
       ) minmax(65px, 1.38fr) auto;
     gap: 2px;
@@ -148,6 +151,9 @@
 .knf .sync-settings .kf-number {
   width: var(--knf-number-width);
 }
+.knf .sync-count {
+  --knf-number-width: 28px;
+}
 .knf .sync-clock {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -158,8 +164,20 @@
 .knf .sync-interval::before {
   content: ' · ';
 }
-@container (max-width: 424px) {
+@container (max-width: 474px) {
   .knf .sync-interval {
+    display: none;
+  }
+  .knf .sync-settings {
+    gap: 4px;
+    --knf-number-width: 45px;
+  }
+  .knf .sync-settings .kf-row {
+    gap: 3px;
+  }
+}
+@container (max-width: 370px) {
+  .knf .sync-clock {
     display: none;
   }
 }

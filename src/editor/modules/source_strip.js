@@ -1,4 +1,4 @@
-import { audioLinks, grainRead } from '../../knf/patch/catalog.js'
+import { grainRead } from '../../knf/patch/catalog.js'
 import { menu } from '../fabric/controls.js'
 import { gap, row, span } from '../fabric/elements.js'
 import { symbol } from '../fabric/symbols.js'
@@ -6,6 +6,7 @@ import { hasLevel } from '../model/assignment.js'
 import { separated, restName } from '../model/outlets.js'
 import { contactTargets, editor, part, tableGroupName, val } from '../workspace/context.js'
 import { choice } from '../workspace/controls.js'
+import { linkMode } from '../workspace/driver.js'
 import { sourceOutputs, bandOutputs } from '../workspace/groups.js'
 import { insertButton, bandEffect } from '../workspace/insert_actions.js'
 import { tap } from '../workspace/listening.js'
@@ -22,7 +23,7 @@ function mixDials(m, direct) {
   const wire = quickWire(part(m.id), m)
   if (wire) {
     const label = live(span(''), (n) => {
-      const mode = audioLinks[val(wire, 'link')].short
+      const mode = linkMode(wire).short
       if (n.textContent !== mode) n.textContent = mode
     })
     mix.unshift(['depth', label, wire])

@@ -14,11 +14,13 @@ struct source_output;
 // until every receiver in this slice has consumed it.
 struct sync_clock {
   sample_block phase, step;
+};
 
-  double window(unsigned i, double time, double amount) const noexcept {
-    const double position = phase[i] + time * step[i];
-    return 1 - amount * signal::sine(position + .25);
-  }
+// each connection can count a different number of turns of the same clock.
+struct sync_divider {
+  std::uint8_t turn, length;
+
+  bool advance(const sync_clock&, unsigned i, double at, unsigned next) noexcept;
 };
 
 struct wire_curve {
@@ -40,6 +42,7 @@ struct wire_motion {
   };
 
   control depth, window;
+  sync_divider division{};
 };
 
 struct source_input {
@@ -52,6 +55,16 @@ struct source_input {
   struct window {
     const sync_clock* clock;
     wire_curve amount;
+    bool divided;
+    std::array<sync_divider, quantum> cycle;
+
+    double gain(unsigned i, double time, double depth) const noexcept {
+      double position = clock->phase[i] + time * clock->step[i];
+      if (divided) {
+        position = (cycle[i].turn + position) / cycle[i].length;
+      }
+      return (1 - depth * signal::sine(position + .25)) / (1 + depth);
+    }
   };
 
   std::array<window, limits::chain> windows;
@@ -65,7 +78,18 @@ struct source_input {
       const control_values& driver,
       const control_values& wire,
       const render_slice&,
-      wire_motion* motion = nullptr
+      wire_motion& motion,
+      std::span<float> crossings = {}
+  ) noexcept;
+
+private:
+  void add_clock(
+      const source_output&,
+      const control_values& wire,
+      const render_slice&,
+      wire_motion&,
+      wire_curve depth,
+      std::span<float> crossings
   ) noexcept;
 };
 

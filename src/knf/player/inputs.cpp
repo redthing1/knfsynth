@@ -161,7 +161,7 @@ bool renderer::generate(
       for (const auto index : stop.wires) {
         auto& output = node.outputs[index];
         const auto link = read(output.controls);
-        links[*output.to].add(buffer, model.values, link.values, slice, &output.motion[slot]);
+        links[*output.to].add(buffer, model.values, link.values, slice, output.motion[slot]);
       }
     };
 

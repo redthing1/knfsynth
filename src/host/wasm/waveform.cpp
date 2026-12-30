@@ -15,6 +15,7 @@ struct channel {
   dsp::harmonic_state harmonics;
   dsp::source_input modulation;
   std::vector<player::insert> mod_fx;
+  std::vector<dsp::wire_motion> motion;
 };
 
 } // namespace
@@ -141,6 +142,12 @@ const float* waveform::render(
     }
     const auto& timing = settings[it - order.begin()];
     clock_hz = dsp::tuned_hz(timing.model->values, timing.reference);
+    for (const auto& link : it->outputs) {
+      if (link.to && order[*link.to].node == &output) {
+        clock_hz /= unsigned(link.settings->base.every() + .5);
+        break;
+      }
+    }
   }
   const bool show_clock = clock && view == wave_view::trace;
   if (show_clock) {
@@ -168,6 +175,7 @@ const float* waveform::render(
 
   std::vector<channel> channels(order.size());
   for (unsigned i = 0; i < order.size(); ++i) {
+    channels[i].motion.resize(order[i].outputs.size());
     auto& chain = channels[i].mod_fx;
     const auto& stops = order[i].stops;
     const auto count = stops.empty() ? 0 : stops.back().after;
@@ -230,15 +238,15 @@ const float* waveform::render(
           const auto& wire = outputs[index];
           auto& input = channels[*wire.to].modulation;
           const auto previous = input.window_count;
-          input.add(block, m, wire.settings->base, slice);
-
+          std::span<float> marks;
           if (show_clock && node->module.id == clock && order[*wire.to].node == &output) {
-            std::copy_n(block.wrap.begin(), frames, crossings.begin() + start);
-            if (input.window_count > previous) {
-              const auto& [track, amount] = input.windows[previous];
-              for (unsigned j = 0; j < frames; ++j) {
-                window[start + j] = float(track->window(j, 0, amount(j)) / (1 + amount(j)));
-              }
+            marks = std::span(crossings).subspan(start, frames);
+          }
+          input.add(block, m, wire.settings->base, slice, state.motion[index], marks);
+          if (!marks.empty() && input.window_count > previous) {
+            const auto& taper = input.windows[previous];
+            for (unsigned j = 0; j < frames; ++j) {
+              window[start + j] = float(taper.gain(j, 0, taper.amount(j)));
             }
           }
         }

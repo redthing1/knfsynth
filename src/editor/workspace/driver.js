@@ -8,7 +8,11 @@ export function receiving(plug) {
 }
 
 export function linkMode(plug) {
-  return plug.kind === 'wire' ? audioLinks[val(plug, 'link')] : { short: 'FM', name: 'Filter FM' }
+  if (plug.kind !== 'wire') return { short: 'FM', name: 'Filter FM' }
+  const mode = audioLinks[val(plug, 'link')]
+  if (!mode.clock) return mode
+  const turns = val(plug, 'every')
+  return turns > 1 ? { ...mode, short: 'Sync÷' + turns, name: mode.name + ' ÷ ' + turns } : mode
 }
 
 export function modPath(source, plug) {

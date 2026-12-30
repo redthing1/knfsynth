@@ -20,9 +20,11 @@ function sweep(key, control, start) {
 function marks(crossings, span) {
   let path = ''
   for (let i = 0; i < crossings.length; ++i) {
-    if (!crossings[i]) continue
-    const x = (i + crossings[i]) / span
-    if (x < 0.999) path += plotPoint(x, 0, true) + 'V100'
+    const edge = crossings[i]
+    if (!edge) continue
+    const x = (i + Math.abs(edge)) / span
+    if (x >= 0.999) continue
+    path += plotPoint(x, 0, true) + (edge < 0 ? 'V8' + plotPoint(x, 0.92, true) : '') + 'V100'
   }
   return path
 }
@@ -43,6 +45,7 @@ export function syncEditor(plot, wire, target) {
   const reading = span('sync-clock', frequency, relative)
   const controls = row(
     'sync-settings',
+    row('sync-count', span('', 'Clock ÷'), number(wire, 'every')),
     reading,
     row('sync-sweep', span('', 'Sweep ↔'), number(target, 'ratio')),
     row('sync-window', span('', 'Window ↕'), number(wire, 'window'))
@@ -60,7 +63,7 @@ export function syncEditor(plot, wire, target) {
   function project(wave, link) {
     const enabled = link.on && link.depth
     return {
-      reading: 'Clock ' + fmt(wave.clockHz) + ' Hz',
+      reading: fmt(wave.clockHz) + ' Hz',
       relative: fmt(wave.hz / wave.clockHz, 3) + '×',
       resets: enabled ? marks(wave.crossings, wave.span) : '',
       edges: enabled && link.window ? outline(wave.window, wave.span) : ''

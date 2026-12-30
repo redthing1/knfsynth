@@ -18,7 +18,7 @@ import { wirePicker } from '../workspace/wire_picker.js'
 import { pair } from './operators.js'
 import { wireDisplay } from './waveform.js'
 
-function type(wire, from, to) {
+function type(wire, from, to, inline) {
   const s = editor.session
   const list = () => {
     const amount = s.param(wire, 'depth')
@@ -38,8 +38,9 @@ function type(wire, from, to) {
   const button = menu(name, list, '→', 'key wire-type')
   button.disabled = !canDrive(from) || !canDrive(to)
   return live(button, (n) => {
-    const mode = audioLinks[val(wire, 'link')]
+    const mode = inline ? linkMode(wire) : audioLinks[val(wire, 'link')]
     const label = mode.short + ' →'
+    n.classList.toggle('divided', inline && !!mode.clock && val(wire, 'every') > 1)
     if (n.textContent === label) return
     n.textContent = label
     n.title = name + ' · ' + mode.name
@@ -103,7 +104,7 @@ function connection(m, wire, inline) {
     power(wire),
     endpoint(from),
     tap(m, wire, from, to),
-    type(wire, from, to),
+    type(wire, from, to, inline),
     endpoint(to),
     inline && (preview?.plot || span('')),
     level(wire, 'depth', 'wire-depth'),

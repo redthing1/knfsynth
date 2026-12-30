@@ -1,4 +1,4 @@
-import { defs, modulators, shapes } from '../../knf/patch/catalog.js'
+import { defs, modulators, shapes, syncControls } from '../../knf/patch/catalog.js'
 import { $ } from '../fabric/elements.js'
 import { chain } from '../model/chain.js'
 import { address, paths, targetTypes } from '../model/patch.js'
@@ -66,7 +66,8 @@ export function inputPair(receiver) {
   const mode = linkMode(plug)
   const pitch = Object.hasOwn(source, 'pitch') ? 'pitch' : 'level'
   if (mode.clock) {
-    const paths = [address(plug, 'window'), address(plug, 'depth'), address(target, 'ratio')]
+    const paths = Object.keys(syncControls).map((key) => address(plug, key))
+    paths.push(address(plug, 'depth'), address(target, 'ratio'))
     return { title: mode.name, paths, source, target, mode }
   }
   const paths = [wire ? address(plug, 'depth') : address(source, pitch)]

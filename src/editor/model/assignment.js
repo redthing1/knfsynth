@@ -1,5 +1,6 @@
 import {
   audioLinks,
+  syncControls,
   canDrive,
   delayTaps,
   tapKeys,
@@ -46,7 +47,7 @@ export function requires(s, m, key) {
     if ((key === 'texture' || key === 'seed') && !points.some((p) => p.width)) return 'Noise band'
     if (key === 'spacing' && !points.some((p) => p.at)) return 'Delayed contact'
   }
-  if (m.kind === 'wire' && key === 'window' && !audioLinks[s.val(m, 'link')].clock)
+  if (m.kind === 'wire' && Object.hasOwn(syncControls, key) && !audioLinks[s.val(m, 'link')].clock)
     return 'Hard sync'
   if (m.kind === 'echo' && key === 'tapAfter' && !m.fx.length) return 'Repeats FX'
   if (m.kind === 'bank') {
@@ -256,7 +257,7 @@ export function tracksUsage(m, key) {
     spreadControl(m, key) ||
     wallControl(m, key) ||
     (m.kind === 'phaser' && key === 'spread') ||
-    (m.kind === 'wire' && (key === 'depth' || key === 'window')) ||
+    (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) ||
     (canDrive(m) &&
       (key === 'duty' ||
         key === 'charge' ||
@@ -291,12 +292,12 @@ export function controlUse(s, m, key) {
     return { idle: true, label: 'One voice' }
   if (m.kind === 'phaser' && key === 'spread' && s.val(m, 'notches') === 1)
     return { idle: true, label: 'One notch' }
-  if (m.kind === 'wire' && (key === 'depth' || key === 'window')) {
+  if (m.kind === 'wire' && (key === 'depth' || Object.hasOwn(syncControls, key))) {
     if (!m.to) return { idle: true, label: 'No target' }
     const target = s.byId.get(m.to)
     if (!canDrive(target) || !canDrive(s.byId.get(m.from))) return { idle: true, label: 'Parked' }
     const mode = audioLinks[s.val(m, 'link')]
-    if (key === 'window') {
+    if (Object.hasOwn(syncControls, key)) {
       if (!available(s, m, key)) return { idle: true, label: 'Hard sync only' }
       if (!hasLevel(s, m, 'depth')) return { idle: true, label: 'Sync depth is zero' }
       return

@@ -192,10 +192,10 @@ void shape_cycle(
   // the opening further without multiplying the boost.
   const auto envelope = [&](unsigned i, double time) {
     double peak = 0, scale = 1;
-    for (const auto& [clock, amount] : windows) {
-      const double depth = signal::unit(amount(i + time));
+    for (const auto& window : windows) {
+      const double depth = signal::unit(window.amount(i + time));
       peak = std::max(peak, depth);
-      scale *= clock->window(i, time, depth) / (1 + depth);
+      scale *= window.gain(i, time, depth);
     }
     return scale * (1 + peak) / std::sqrt(1 + .5 * peak * peak);
   };
