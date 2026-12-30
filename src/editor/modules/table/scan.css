@@ -182,21 +182,6 @@
   }
 }
 @container editors (max-width:500px) {
-  .knf .cycle-result .cycle-tools {
-    justify-content: space-between;
-  }
-  .knf .cycle-result .cycle-tools .set-target span,
-  .knf .cycle-result .cycle-tools .wave-blend .kf-icon {
-    display: none;
-  }
-  .knf .cycle-result .cycle-tools .key {
-    padding-inline: 2px;
-    font-size: 10px;
-  }
-  .knf .cycle-result .cycle-tools .kf-slot {
-    display: none;
-  }
-
   .knf .table-rows {
     min-width: 136px;
     padding-inline: 4px;

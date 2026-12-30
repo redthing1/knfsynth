@@ -101,7 +101,7 @@
 .cycle-work.spectral {
   flex: 1 0 auto;
 }
-@container editors (width <= 640px) {
+@container editors (500px < width <= 640px) {
   .spectral .cycle-edit {
     flex-basis: auto;
     min-height: min-content;
@@ -110,7 +110,7 @@
     grid-template-rows: 29px minmax(min-content, 1fr) 74px;
   }
 }
-@container editors (width <= 640px) and (width > 331px) and (height < 320px) {
+@container editors (500px < width <= 640px) and (height < 320px) {
   .knf .spectral {
     grid-template-columns: minmax(212px, 1fr) minmax(111px, 24%);
   }

@@ -266,25 +266,27 @@
     margin-top: 1px;
   }
 }
-@container editors (max-width:640px) {
+@container editors (width <= 640px) {
   .cycle-work {
-    grid-template-columns: minmax(212px, 1.8fr) minmax(111px, 1fr);
-    grid-template-rows: 29px minmax(52px, 1fr) 74px;
+    grid-template:
+      'edit tools' 29px
+      'edit wave' minmax(52px, 1fr)
+      'knobs tune' 74px / 1.8fr 1fr;
   }
   .cycle-edit {
-    grid-area: 1 / 1 / 3 / 2;
+    grid-area: edit;
   }
   .knf .cycle-result {
     display: contents;
   }
   .cycle-result .cycle-tools {
-    grid-area: 1/2;
+    grid-area: tools;
   }
   .cycle-result .cycle-window {
-    grid-area: 2/2;
+    grid-area: wave;
   }
   .cycle-result .cycle-tune {
-    grid-area: 3/2;
+    grid-area: tune;
     flex-direction: column;
     justify-content: center;
     gap: 3px;
@@ -297,7 +299,7 @@
     display: block;
   }
   .cycle-result .rotaries {
-    grid-area: 3/1;
+    grid-area: knobs;
     margin-top: 0;
   }
   .cycle-result > :not(.cycle-tools) {
@@ -312,6 +314,22 @@
     min-height: 29px;
     flex-wrap: wrap;
     padding-block: 4px;
+  }
+}
+@container editors (width <= 500px) {
+  .cycle-work {
+    flex: 1 0 auto;
+    grid-template:
+      'edit edit' minmax(min-content, 1fr)
+      'tools tools' 32px
+      'wave tune' 92px
+      'knobs knobs' 74px / 1fr 124px;
+  }
+  .cycle-edit {
+    min-height: 140px;
+  }
+  .cycle-tune {
+    --knf-button: 25px;
   }
 }
 
@@ -330,60 +348,6 @@
     padding-inline: 5px;
     gap: 3px;
     --knf-number-width: 51px;
-  }
-  .cycle-tools .frame-number {
-    min-width: 14px;
-  }
-  .cycle-tools .frame-word {
-    display: none;
-  }
-}
-@container editors (max-width:535px) {
-  .knf .cycle-shapes .key {
-    width: 21px;
-  }
-  .knf .cycle-edit .frame-number {
-    min-width: 0;
-    flex: none;
-  }
-  .knf .cycle-tools {
-    --knf-number-width: 51px;
-  }
-  .cycle-tune {
-    --knf-number-width: 43px;
-    padding-inline: 5px;
-  }
-}
-@container editors (max-width:450px) {
-  .knf .cycle-tools {
-    gap: 2px;
-    padding-inline: 3px;
-  }
-  .cycle-result .result-name {
-    display: none;
-  }
-  .cycle-result .cycle-tools {
-    justify-content: center;
-  }
-  .cycle-result .cycle-tools .kf-slot {
-    display: none;
-  }
-  .knf .cycle-edit .cycle-tools > .icon:not(.plain, .monitor) {
-    display: none;
-  }
-  .cycle-tune .pair {
-    gap: 1px;
-  }
-  .knf .cycle-shapes .key {
-    width: 18px;
-    min-width: 18px;
-  }
-  .knf .cycle-result .rotaries > .setting {
-    flex-shrink: 1;
-    min-width: 0;
-  }
-  .knf .cycle-editor .rotaries .kf-caption {
-    font-size: 10px;
   }
 }
 @container editors (max-height:268px) {
@@ -411,32 +375,5 @@
   .cycle-result .rotaries {
     margin-top: 0;
     padding-block: 0 9px;
-  }
-}
-@container editors (max-width:331px) {
-  .cycle-work {
-    display: flex;
-    flex-direction: column;
-  }
-  .cycle-edit {
-    flex: 1 0 140px;
-  }
-  .knf .cycle-result {
-    display: grid;
-    grid-template-columns: 1fr 116px;
-    grid-template-rows: 29px 80px 74px;
-    flex: none;
-  }
-  .cycle-result .cycle-tools {
-    grid-area: 1/1/2/3;
-  }
-  .cycle-result .cycle-window {
-    grid-area: 2/1;
-  }
-  .cycle-result .cycle-tune {
-    grid-area: 2/2;
-  }
-  .cycle-result .rotaries {
-    grid-area: 3/1/4/3;
   }
 }

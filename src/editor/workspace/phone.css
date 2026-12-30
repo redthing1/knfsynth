@@ -142,6 +142,7 @@
     touch-action: pan-y;
   }
   #context .desk-nav > .kf-btn,
+  #context:has(.drawing-name) > .kf-btn,
   #context .node-button {
     min-width: 28px;
     height: 28px;
@@ -167,6 +168,18 @@
   }
   #editors .time-env > .kf-row {
     max-width: 100%;
+  }
+  #editors[data-layout='Drawing'],
+  #editors :is(.bank-tuning, .contact-taps, .contact-point),
+  #editors :is(.cycle-tools, .table-add, .row-controls, .harmonic-editor) {
+    --knf-button: 26px;
+  }
+  #editors .bank-group .key {
+    height: 26px;
+    padding-inline: 5px;
+  }
+  #editors[data-layout='Drawing'] .kf-btn:is(.plain, .icon) {
+    min-width: 24px;
   }
   @container (width < 395px) {
     #editors .module-title:has(> .module-pages) {

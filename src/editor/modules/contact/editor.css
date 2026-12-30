@@ -110,6 +110,7 @@
 .knf .contact-actions {
   gap: 4px;
   min-height: 25px;
+  flex-wrap: wrap;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--knf-edge);
   flex: none;
@@ -292,7 +293,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 11px;
-  height: 20px;
+  height: var(--knf-button);
   flex: none;
 }
 .knf .contact-base {
@@ -436,13 +437,13 @@
 @container editors (width < 665px) {
   .contact-editor {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(244px, 1fr) 268px 126px;
+    grid-template-rows: minmax(244px, 1fr) 268px auto;
     min-height: 646px;
   }
   .knf .contact-base {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: 46px auto;
+    padding-block: 4px;
     gap: 5px 10px;
   }
   .knf .contact-grain {
@@ -458,9 +459,6 @@
   .plot.contact-wave {
     width: 100%;
     height: 46px;
-  }
-  .knf .contact-actions {
-    flex-wrap: wrap;
   }
   .contact-lanes {
     --name-width: 76px;

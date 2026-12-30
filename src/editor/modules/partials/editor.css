@@ -245,6 +245,8 @@
 }
 .bank-base {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 7px;
   align-items: stretch;
   flex: none;
@@ -253,7 +255,7 @@
 .bank-time {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 max-content;
   gap: 4px;
   min-height: 100px;
 }
@@ -408,14 +410,9 @@
     padding-block: 5px;
   }
 }
-@container editors (width < 778px) {
-  .bank-base {
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 7px;
-  }
-  .bank-base:has(.bank-scan) .bank-sound {
-    width: 100%;
+@container editors (800px <= width < 880px) {
+  .bank-base:has(.bank-scan) {
+    --knf-width: 48px;
   }
 }
 @container editors (width < 620px) {
@@ -453,20 +450,13 @@
     flex-wrap: wrap;
     justify-content: center;
     max-width: 100%;
+    gap: 3px;
   }
-}
-@container editors (width < 366px) {
   .knf .bank-toolbar {
     padding: 4px 1px;
   }
-  .knf .bank-group {
-    gap: 2px;
-  }
   .knf .bank-base .bank-scan {
     padding: 0;
-  }
-  .knf .bank-base .bank-scan .kf-select {
-    --knf-select-width: 91px;
   }
   .knf .bank-sound .bank-tuning {
     flex-direction: row;
@@ -475,6 +465,7 @@
     flex-wrap: wrap;
   }
   .knf .bank-base .bank-sound {
+    --knf-width: min(56px, 15cqw);
     flex-wrap: wrap;
   }
   .knf .bank-sound .pair {
