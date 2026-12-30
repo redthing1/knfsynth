@@ -55,8 +55,6 @@
     --cell: 32px;
     --marks: 64px;
   }
-}
-@media (pointer: coarse) and (min-width: 641px) {
   .note-edit {
     --knf-button: 32px;
   }
@@ -539,65 +537,81 @@
   gap: 4px;
 }
 
-@media (max-width: 640px) {
-  #lower[data-panel='Pattern'] {
-    --rest: 210px;
+/* The transport stays visible on a phone. Use the other row for the
+   overview and let the step inspector line up under the grid. */
+@container lower (width < 640px) {
+  .pattern {
+    --knf-button: 32px;
+    min-height: 254px;
   }
-  .pattern-head {
-    gap: 5px;
-    overflow-x: auto;
-  }
-  .knf .pattern-head .kf-number {
-    --knf-number-width: 48px;
-  }
-  .knf .pattern-head > .pair {
-    flex: none;
-  }
-
-  .pattern-body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+  .knf .pattern-head {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    padding: 4px 6px;
+    height: auto;
     gap: 4px;
-    padding: 3px 6px 4px;
+    --knf-button: 32px;
+  }
+  .pattern-head > .pair:first-child,
+  .pattern-head > .kf-slot:not(:has(.step-map:not([hidden]))) {
+    display: none;
+  }
+  .pattern-head > .kf-slot {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .pattern-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 5px;
+    padding: 2px 6px 5px;
   }
   .sequence {
-    --marks: 36px;
+    --cell: 32px;
+    --marks: clamp(49px, 14cqh, 66px);
   }
-  .sequence:has(.pitch-lane) {
-    --marks: 44px;
-  }
-  .pitch-line .kf-number {
-    --knf-number-width: 45px;
-  }
-  .pitch-line .kf-btn.key {
-    padding-inline: 3px;
+  .lane-side {
+    --knf-button: calc((var(--marks) - 6px) / 2);
   }
   .note-edit {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 208px;
-    grid-template-rows: 21px 21px;
-    gap: 2px 6px;
-  }
-  .note-edit > :nth-child(3) {
-    grid-column: 2;
-    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) min(26cqw, 124px) min(28cqw, 129px);
+    gap: 4px 6px;
   }
   .note-edit .setting-line {
-    gap: 6px;
+    display: contents;
   }
+  .note-edit .setting-line .kf-group {
+    width: 100%;
+  }
+  .note-edit > .hold-line,
+  .note-edit > .kf-btn {
+    grid-area: 2 / 1;
+  }
+  .note-edit:has(> .setting-line:last-child) .kf-group {
+    grid-column: span 2;
+  }
+  .hold-line .kf-number,
   .note-edit .pair {
-    --knf-number-width: 56px;
+    --knf-number-width: 55px;
+  }
+  .knf .hold-line [data-lock] {
+    min-width: 40px;
+    padding-inline: 5px;
   }
   .note-edit .pair:last-child {
-    --knf-number-width: 67px;
+    --knf-number-width: 65px;
   }
-  .note-edit > .kf-btn.key {
-    min-width: 0;
+  .knf .event-title .kf-btn.icon {
+    width: clamp(24px, 7cqw, 32px);
+  }
+  .event-title .kf-slot {
+    display: none;
   }
   .knf .event-title .kf-btn.key {
     min-width: 0;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    padding-inline: 4px;
+    flex: 1;
     overflow: hidden;
   }
   .empty-inspect {
@@ -608,48 +622,33 @@
     padding: 2px;
   }
 }
-
-@media (max-width: 540px) {
+@container lower (width < 400px) {
   .meter-steps {
     display: none;
   }
-  #lower[data-panel='Pattern']:not(.tall):has(.step-map:not([hidden])) {
-    --rest: 240px;
+  .pitch-line .kf-number {
+    --knf-number-width: 45px;
   }
-  .knf .pattern-head:has(.step-map:not([hidden])) {
-    display: grid;
-    grid-template-columns: auto auto auto 1fr auto;
-    grid-template-rows: var(--knf-head) var(--knf-button);
-    height: auto;
-    gap: 0 5px;
-    padding-bottom: 3px;
-  }
-  .pattern-head > .kf-slot {
-    grid-row: 2;
-    grid-column: 1 / -1;
+  .pitch-line .kf-btn.key {
+    padding-inline: 3px;
   }
 }
-@media (max-width: 435px) {
-  .pattern-head > .pair:first-child .pair-name {
-    display: none;
+@container lower (width >= 640px) and (height < 215px) {
+  .pattern {
+    min-height: 126px;
   }
-  .knf .pattern-head > .kf-btn.key {
-    padding-inline: 5px;
+  .pattern-body {
+    gap: 7px;
+    padding-block: 2px;
   }
-  .pattern-head {
-    gap: 3px;
+  .pattern .sequence {
+    --marks: clamp(40px, 25cqh, 54px);
   }
-}
-@media (max-width: 380px) {
-  .pattern-head .try-more {
-    display: none;
+  .lane-side {
+    --knf-button: 19px;
   }
-}
-@media (max-width: 360px) {
   .note-edit {
-    grid-template-columns: minmax(0, 1fr) 188px;
-  }
-  .knf .event-title .kf-btn.key {
-    padding-inline: 4px;
+    --knf-button: clamp(19px, 16cqh, 32px);
+    gap: 4px;
   }
 }

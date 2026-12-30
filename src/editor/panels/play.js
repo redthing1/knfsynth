@@ -63,17 +63,23 @@ function firing(e) {
 }
 let followNote
 function followPitch(key) {
+  const previous = editor.view.note
   editor.view.note = clamp(key, 12, 108)
   if (followNote || editor.view.aux !== 'Pattern' || editor.folded || editor.session.pending) return
   // a chord needs a single change of pitch rows. send all the notes first.
   followNote = requestAnimationFrame(() => {
     followNote = 0
-    if (!editor.session.pending && !editor.folded) editor.redraw.pattern()
+    if (editor.session.pending || editor.folded) return
+    if (editor.view.note !== previous) editor.redraw.pattern()
+    if (editor.dockMode === 'single')
+      $('#lower [data-pitch="' + editor.view.note + '"]')
+        ?.closest('.beat-lane')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   })
 }
 
 function down(id, key, v, { pad, alt = false, channel = 0 } = {}) {
-  if (!editor.session.kit && key !== editor.view.note) followPitch(key)
+  if (!editor.session.kit) followPitch(key)
   // a raw MIDI key can be outside the kit. let the player resolve the pad,
   // velocity split and sounding pitch, then light the articulation it played.
   pressedKeys.set(id, '')

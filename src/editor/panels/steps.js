@@ -1,5 +1,6 @@
 import { $, $$, div, el, gap, mark, row, span } from '../fabric/elements.js'
 import { svg } from '../fabric/plot.js'
+import { editor } from '../workspace/context.js'
 import { motion } from '../workspace/live.js'
 
 const reveal = (n) => n.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -60,9 +61,16 @@ export function overview(timeline, steps) {
   }
   const resize = new ResizeObserver(() => {
     if (!timeline.isConnected) return resize.disconnect()
+    const initial = !width
     overflow = timeline.scrollWidth - timeline.clientWidth
     width = lanes[0].offsetWidth
     map.hidden = overflow <= 0 || !width
+    // Keep the active step in reach on rotation. A routine redraw should
+    // respect a deliberate scroll away from the selected note.
+    if (width && editor.dockMode === 'single' && (!initial || !editor.view.patternScroll)) {
+      const picked = $('.picked', timeline)
+      if (picked) reveal(picked)
+    }
     if (map.hidden) return
     range.max = overflow
     range.style.setProperty('--window', (1 - overflow / width) * 100 + '%')
@@ -149,6 +157,7 @@ export function navigateSteps(table, focus, previous, remove) {
   // Changing pads can move the active row behind the pinned performance lane.
   if (
     (slot && slot !== previous?.slot) ||
+    (editor.dockMode === 'single' && previous && previous.event !== event) ||
     (previous?.event === event && (previous.step !== step || previous.pitch !== pitch))
   )
     reveal(picked)
