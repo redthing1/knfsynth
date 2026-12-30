@@ -35,9 +35,10 @@ function fitDock() {
   if (mode === editor.dockMode) return
 
   const wasFolded = editor.folded
+  const swap = mode === 'single' || editor.dockMode === 'single'
   editor.dockMode = mode
   editor.view.raised = mode !== 'split' && !!$('#lower [data-active], #lower :focus')
-  if (editor.folded !== wasFolded) editor.redraw.dock()
+  if (swap || editor.folded !== wasFolded) editor.redraw.dock()
 }
 
 // Keep control sizes independent of the host surfaces. More room can reveal

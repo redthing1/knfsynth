@@ -72,6 +72,17 @@
     gap: 4px;
     padding: 2px 4px;
   }
+  #sources [aria-controls='play-input'] {
+    width: 44px;
+    gap: 1px;
+  }
+  #sources [aria-controls='play-input'] .kf-icon:first-child {
+    width: 20px;
+    height: 20px;
+  }
+  #sources [aria-controls='play-input'][aria-expanded='false'] .kf-icon:last-child {
+    rotate: 180deg;
+  }
   #instrument:has(#lower:not([hidden])) .views,
   #dock:has(#lower[hidden]) #sources {
     --knf-segment: transparent;
@@ -79,6 +90,14 @@
   }
   #play {
     grid-area: play;
+  }
+  #play .transport-small > .setting {
+    display: inline-flex;
+  }
+  #play .transport-small > .kf-btn,
+  #play .out-strip :is(.main-title, .kf-caption, .mod-mark),
+  #play.tucked .play-input {
+    display: none;
   }
   #map {
     width: min(320px, 84vw);
@@ -189,9 +208,9 @@
       grid-area: add;
       padding-inline: 6px;
     }
-    #sources > .kf-btn:last-child {
-      width: 100%;
+    #sources [aria-controls='play-input'] {
       grid-area: fold;
+      justify-self: center;
     }
     #context .scopes {
       max-width: 100%;
@@ -241,13 +260,6 @@
       flex: 1;
       height: 38px;
     }
-    #play .transport-small > .setting {
-      display: inline-flex;
-    }
-    #play .transport-small > .kf-btn,
-    #play .out-strip :is(.main-title, .kf-caption, .mod-mark) {
-      display: none;
-    }
     #play .out-strip {
       grid-area: out;
       padding-inline: 6px;
@@ -256,7 +268,7 @@
       flex-direction: row;
     }
     .master-info .out-meter {
-      --meter-width: clamp(24px, 36vw - 88px, 96px);
+      width: clamp(24px, 36vw - 88px, 96px);
     }
     #play .play-input {
       grid-area: keys;
@@ -325,6 +337,61 @@
       #top .library .kf-btn.icon:not(.file) {
         display: none;
       }
+    }
+    #play {
+      height: clamp(80px, 23dvh, 104px);
+    }
+    #play:has(.trigger-bank) {
+      height: clamp(90px, 26dvh, 116px);
+    }
+    #play .transport {
+      gap: 4px;
+      padding-block: 4px;
+    }
+    #play .play-loop {
+      flex: 1;
+    }
+    #play .transport-small {
+      justify-content: center;
+    }
+    #play .play-input {
+      padding-block: 3px;
+    }
+    #play .octave {
+      height: 100%;
+    }
+    #play .expression {
+      flex: 1;
+    }
+    #play .expression .kf-fader {
+      min-height: 0;
+      height: 100%;
+    }
+    #play .trigger-bank,
+    #play .hit-pair {
+      height: 100%;
+    }
+    #play .pad-key {
+      flex: 1;
+    }
+    #play.tucked {
+      height: 46px;
+    }
+    #play.tucked .transport,
+    #play.tucked .master-info {
+      flex: 1;
+      flex-direction: row;
+      align-items: center;
+    }
+    #play.tucked .play-loop {
+      height: 38px;
+    }
+    #play.tucked .out-strip {
+      flex: 2;
+      padding-inline: 9px;
+    }
+    #play.tucked .out-meter {
+      flex: 1;
     }
   }
 }

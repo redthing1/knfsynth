@@ -21,6 +21,7 @@ const paths = {
   wave: 'M0 10q5-14 10 0t10 0Z',
   clock: 'M10 3a7 7 0 1 0 .01 0M10 5v5l4 2',
   key: 'M3 6h14v9H3Zm4 0v6m3-6v6m3-6v6',
+  pads: 'M2 3h7v6H2Zm9 0h7v6h-7ZM2 11h7v6H2Zm9 0h7v6h-7Z',
   envelope: 'M1 17L6 3q2 9 5 9h4l4 5Z',
   power: 'M10 2v7M6.2 4.3A7 7 0 1 0 14 4.4',
   undo: 'M9 2 2 8l7 5V9h2c6 0 6 6 0 7H9v2c12 1 12-13 2-13H9Z',

@@ -186,6 +186,11 @@ function playable(node, pad, alt = false) {
       contact(e, pad ? node : e.target.closest('.note'), false)
   }
   node.onlostpointercapture = (e) => raiseFinger(e.pointerId)
+  // Notes play on contact. A synthetic click after rotation or folding
+  // the keyboard can land on the transport under a released finger.
+  node.ontouchend = (e) => {
+    if (e.cancelable) e.preventDefault()
+  }
   return node
 }
 
@@ -383,7 +388,7 @@ function renderPlay() {
     controlStrip(wheel),
     controlStrip(pressure)
   )
-  const pianoPanel = panel('play-input', oct, s.kit ? triggerStrip() : piano())
+  const pianoPanel = id(panel('play-input', oct, s.kit ? triggerStrip() : piano()), 'play-input')
   const meter = mark(
     div('out-meter', id(span('meter-in'), 'meter')),
     'Amber when output protection is working'

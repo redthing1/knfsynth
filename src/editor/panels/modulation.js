@@ -1,5 +1,6 @@
 import { menu } from '../fabric/controls.js'
 import { row, pressed, $, icon } from '../fabric/elements.js'
+import { symbol } from '../fabric/symbols.js'
 import { modMenu } from '../workspace/actions.js'
 import { get, editor } from '../workspace/context.js'
 import { source, segments } from '../workspace/controls.js'
@@ -50,6 +51,29 @@ export function refreshSources(list = $('#sources .source-palette')) {
   list.replaceChildren(...sources().map((m) => (m.id === 'damp' ? dampingSource(m) : source(m))))
 }
 
+// Tapping the active tab already returns to the rack on a phone.
+function foldButton() {
+  if (editor.dockMode !== 'single')
+    return icon(
+      editor.folded ? 'Open lower panel' : 'Fold lower panel',
+      editor.folded ? 'up' : 'down',
+      () => {
+        editor.folded = !editor.folded
+        lower()
+      }
+    )
+
+  const play = $('#play')
+  const kit = editor.session.kit
+  const button = icon(kit ? 'Drum pads' : 'Keyboard', kit ? 'pads' : 'key', () => {
+    button.setAttribute('aria-expanded', !play.classList.toggle('tucked'))
+  })
+  button.append(symbol('down'))
+  button.setAttribute('aria-controls', 'play-input')
+  button.setAttribute('aria-expanded', !play.classList.contains('tucked'))
+  return button
+}
+
 function lower() {
   const s = editor.session,
     v = editor.view,
@@ -76,14 +100,7 @@ function lower() {
     list,
     menu('Add modulation source', modMenu, '+ Mod'),
     stretch,
-    icon(
-      editor.folded ? 'Open lower panel' : 'Fold lower panel',
-      editor.folded ? 'up' : 'down',
-      () => {
-        editor.folded = !editor.folded
-        lower()
-      }
-    )
+    foldButton()
   )
   updateStripTab()
   $('[aria-checked="true"]', tabs)?.addEventListener('click', () => {
