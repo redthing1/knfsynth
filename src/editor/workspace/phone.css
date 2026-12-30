@@ -6,6 +6,9 @@
     min-height: 0;
     grid-template: 'top' auto 'panel' minmax(0, 1fr) 'sources' auto 'play' auto / minmax(0, 1fr);
   }
+  .knf .kf-popup {
+    max-height: 80dvh;
+  }
   #top {
     grid-area: top;
     height: auto;

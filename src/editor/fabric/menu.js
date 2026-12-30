@@ -15,7 +15,21 @@ function popup(anchor, title, child, point) {
   anchor.closest('.knf').append(dialog)
   if (anchor.hasAttribute('aria-expanded')) anchor.setAttribute('aria-expanded', 'true')
 
+  function place(at) {
+    child.fitMenu?.(dialog)
+    const box = anchor.getBoundingClientRect()
+    const x = at?.x ?? box.left
+    const y = at?.y ?? box.bottom + 4
+    const above = at ? y - dialog.offsetHeight : box.top - dialog.offsetHeight - 4
+    positionPopup(dialog, x, y + dialog.offsetHeight <= innerHeight - 6 ? y : above)
+  }
+  function realign() {
+    // After rotation the old pointer position and column width no longer apply.
+    dialog.style.left = ''
+    place()
+  }
   dialog.addEventListener('close', () => {
+    window.removeEventListener('resize', realign)
     dialog.remove()
     // a command may have opened a second dialog for the same anchor.
     const active = document.activeElement.closest('dialog[open]')
@@ -28,14 +42,8 @@ function popup(anchor, title, child, point) {
     if (e.target === dialog) dialog.close()
   })
   dialog.showModal()
-  child.fitMenu?.(dialog)
-
-  const box = anchor.getBoundingClientRect()
-  const x = point?.x ?? box.left
-  const y = point?.y ?? box.bottom + 4
-  const above = point ? y - dialog.offsetHeight : box.top - dialog.offsetHeight - 4
-  const top = y + dialog.offsetHeight <= innerHeight - 6 ? y : above
-  positionPopup(dialog, x, top)
+  place(point)
+  window.addEventListener('resize', realign)
   return dialog
 }
 
