@@ -1130,10 +1130,15 @@ void pad_phrase() {
   CHECK(loop.set({5, pitch, stroke::shared, -24}));
   loop.note_on({.id = 12, .key = pad.key, .preview = 5});
   CHECK(heard.last.key == 0 && loop.inspect().pitch == 0);
+  // Moving back into range must recover the written two-octave interval.
+  CHECK(loop.set({4, root, stroke::shared, 36}));
+  CHECK(loop.inspect().pitch == 12);
   CHECK(loop.set({4, root, stroke::shared, 108}));
   CHECK(loop.set({5, pitch, stroke::shared, 24}));
   loop.note_on({.id = 13, .key = pad.key, .preview = 5});
   CHECK(heard.last.key == 127 && loop.inspect().pitch == 127);
+  CHECK(loop.set({4, root, stroke::shared, 60}));
+  CHECK(loop.inspect().pitch == 84);
 
   // An unpitched strike at the destination sounds identical, including its alternate.
   pad.settings.base[param::note] = 58;
@@ -1187,6 +1192,15 @@ void pad_motion() {
   CHECK(player.set({6, fixture::parameter(module_kind::macro, "value"), stroke::shared, 100}));
   audio.render(player);
   CHECK(player.inspect().pitch == 67.75);
+
+  pad.settings.base[param::note] = 12;
+  hit.settings.base[param::pitch] = -24;
+  link.settings.base[param::amount] = 36;
+  instrument low(48000);
+  low.install(program::prepare(sound, sequence));
+  low.loop(true);
+  audio.render(low);
+  CHECK(low.inspect().pitch == 6);
 }
 
 } // namespace

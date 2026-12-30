@@ -3,7 +3,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { engine, library } = require('./setup.cjs')
 const { changes } = require('../../src/editor/model/changes.js')
-const { addPart, addMod, remove, route } = require('../../src/editor/model/compose.js')
+const { addEvent, addPad, addPart, addMod, remove, route } = require('../../src/editor/model/compose.js')
 const { build } = require('../../src/editor/model/create.js')
 const { media, validate } = require('../../src/editor/model/material.js')
 const { lookup } = require('../../src/editor/model/patch.js')
@@ -245,6 +245,22 @@ test('capture one roll with the triggering pad and pitches relative to the tuned
     take.offsets,
     rule.grid.slice(0, rule.length).map((step) => step.pitch)
   )
+})
+
+test('a roll keeps its root when a drum interval crosses the MIDI boundary', () => {
+  const p = build('High roll', 'Drum')
+  const pad = addPad(p, 'Wood', 42)
+  pad.note = 108
+  const rule = addMod(p, 'repeat', 'Roll', { length: 2 })
+  addPart(p, 'osc', 'Head', pad.id).rule = rule.id
+  addEvent(p, 0, { pad: pad.id, key: pad.key, pitch: 24, hold: 4 })
+  rule.grid[1].pitch = -12
+  p.seq.bpm = 120
+  const { message, run, notes } = performance(p)
+  message({ type: 'loop', play: true })
+  run(6100)
+  const hits = notes.filter((n) => n.type === 'generated')
+  assert.deepEqual(hits.map((n) => [n.root, n.key]), [[108, 127], [108, 120]])
 })
 
 test('rotating the notes moves a tie and its release without shifting a shorter accent cycle', () => {

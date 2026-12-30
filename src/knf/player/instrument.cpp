@@ -376,7 +376,8 @@ double instrument::sounding_pitch(const voice& note, double key) const noexcept 
   const auto& controls = loaded->controls_for(*note.drum);
   control_values scratch;
   const auto root = controls.read(scratch, stroke::shared, note.controls).values.note();
-  return key + (root - controls.spec().base.note());
+  const auto base = controls.spec().base.note();
+  return key + (note.playing.pitch_from(root) - note.playing.pitch_from(base));
 }
 
 void instrument::begin_interval() noexcept {

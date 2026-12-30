@@ -23,10 +23,12 @@ struct key_state {
   frame gate{indefinite};
   bool automatic{};
   node_id rule{};
+  int root{trigger.key}; // original input for Repeat capture, before any intervals
   int shift{};
   std::optional<double> pressure{};
   double tuning{};
 
+  double pitch_from(double base) const noexcept;
   void transpose(int semitones) noexcept;
 
   voice_origin origin() const noexcept {

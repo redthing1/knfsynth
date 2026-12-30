@@ -44,12 +44,15 @@ double choke_gain(const control_values& receiver, int velocity) noexcept {
 }
 } // namespace
 
+double key_state::pitch_from(double base) const noexcept {
+  return std::clamp(base + shift, 0., 127.);
+}
+
 void key_state::transpose(int semitones) noexcept {
-  // The played key drives selection and re-strikes. Keep its interval as
-  // well so a ringing pad still follows a live change of the root note.
-  const int key = std::clamp(trigger.key + semitones, 0, 127);
-  shift += key - trigger.key;
-  trigger.key = key;
+  // Only the resulting key is bounded. Repeat or a moving pad root can
+  // bring the full written interval back into range.
+  shift += semitones;
+  trigger.key = int(pitch_from(root));
 }
 
 void voice_fade::begin(frame now, double rate, std::optional<touch> hit) noexcept {
@@ -94,7 +97,7 @@ unsigned voice::variation_step(const control_values& m) const noexcept {
 
 double voice::pitch(double time, double rate) const noexcept {
   if (drum) {
-    return drum->settings.base.note() + playing.shift + playing.tuning;
+    return playing.pitch_from(drum->settings.base.note()) + playing.tuning;
   }
   const double key = playing.trigger.key + playing.tuning;
   if (!glide_ms || glide_from == key) {

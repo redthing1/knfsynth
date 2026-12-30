@@ -35,7 +35,7 @@ void monitor::generated(
   const auto& note = key.trigger;
   append(
       {1,
-       double(note.key - key.shift),
+       double(key.root),
        double(note.key),
        double(note.pad),
        double(note.alternate),

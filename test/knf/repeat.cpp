@@ -217,6 +217,17 @@ void pitched_pad() {
   );
   audio.render(player);
   CHECK(player.inspect().pitch == 58);
+
+  // A repeat brings an out-of-range strike back in range before playback.
+  pad.settings.base[param::note] = 18;
+  hit.settings.base[param::pitch] = -24;
+  instrument low(rate);
+  low.install(program::prepare(sound, sequence));
+  low.loop(true);
+  audio.render(low);
+  const auto repeated = low.inspect();
+  CHECK(repeated.current && repeated.pitch == 6);
+  CHECK(repeated.current->playing.trigger.key == 6);
 }
 
 struct trace : note_listener {
